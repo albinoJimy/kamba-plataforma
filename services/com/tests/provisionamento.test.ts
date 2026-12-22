@@ -18,7 +18,7 @@ import {
   SQL_FIXAR_IDS,
   provisionarTenant,
   type RegistoAdmin,
-} from "../src/adapters/registo/provisionamento.ts";
+} from "../src/adapters/registo_proprio/provisionamento.ts";
 
 const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 

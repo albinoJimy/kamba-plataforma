@@ -47,7 +47,7 @@ import {
   adaptadorRegisto,
   comRegisto,
   type Dependencias,
-} from "../src/adapters/registo/index.ts";
+} from "../src/adapters/registo_proprio/index.ts";
 import {
   MerchantEmFaltaError,
   TenantDesconhecidoError,

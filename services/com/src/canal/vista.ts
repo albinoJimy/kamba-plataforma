@@ -50,7 +50,7 @@
 import type { ClienteSql } from "@kamba/core-ts/eventos";
 import { ServicoDeTrust, RepositorioDeTrustSql } from "@kamba/core-ts/trust";
 
-import type { Registo } from "../adapters/registo/index.ts";
+import type { Registo } from "../adapters/registo_proprio/index.ts";
 import { ok, type Resultado } from "../port/contrato.ts";
 
 /** Os quatro estados do canal no painel (dicionário §3.56). */

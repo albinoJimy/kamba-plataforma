@@ -32,7 +32,7 @@
  * O preço e o evento precisam do cliente cru (o `evt_emitir` e o `audit_append`
  * são chamadas de função, que o repo-base recusa por não terem `WHERE`), e por
  * isso o `Registo` ganhou um `emitir` — uma porta estreita que o adaptador
- * fornece, e não o cliente inteiro. Ver `adapters/registo/index.ts`.
+ * fornece, e não o cliente inteiro. Ver `adapters/registo_proprio/index.ts`.
  *
  * ## A idempotência do critério 5 é uma leitura trancada, e não uma comparação
  *
@@ -127,7 +127,7 @@ import {
   emitirStockBaixo,
 } from "./eventos.ts";
 import { vistaDaOferta } from "./formato.ts";
-import type { Registo } from "../adapters/registo/index.ts";
+import type { Registo } from "../adapters/registo_proprio/index.ts";
 
 /** A tabela que o `inserirNoTenant` do repo-base constrói. */
 const TABELA = "platform.offer_terms";

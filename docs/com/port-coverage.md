@@ -5,7 +5,7 @@
 | Ticket | KAM-042 — Porta `CommerceRegistry` e adaptador (critério 6) |
 | Fonte normativa | [`specs/EPIC-04_Core_Comercio.md`](../../specs/EPIC-04_Core_Comercio.md), bloco KAM-042 |
 | Contrato | [`docs/tecnica/03_Core_Comercio_Medusa.md`](../tecnica/03_Core_Comercio_Medusa.md) §3.2 |
-| Código | [`services/com/src/port/contrato.ts`](../../services/com/src/port/contrato.ts), [`services/com/src/adapters/registo/`](../../services/com/src/adapters/registo/) |
+| Código | [`services/com/src/port/contrato.ts`](../../services/com/src/port/contrato.ts), [`services/com/src/adapters/registo_proprio/`](../../services/com/src/adapters/registo_proprio/) |
 | Registo activo | **opção C, variante `platform`**: o registo próprio em Postgres. D3 fechada pelo fundador a 2026-12-22 ([KAM-381](../../specs/tickets/KAM-381.md)) |
 
 > **O Medusa sai do Piloto** (KAM-417). O adaptador chamou-se `adapters/medusa`
@@ -99,7 +99,7 @@ não vivem dentro do adaptador.
 | A API interna recusa sem credencial | `api/interna.ts` → `credencialValida` | `tests/api.interna.test.ts`: as dezasseis rotas sem cabeçalho dão **401** (sete do KAM-178, duas do painel do KAM-099, as duas leituras do KAM-190, o `screen` do KAM-222, as duas do catálogo do dono do KAM-119, o contacto da encomenda do KAM-206 e a referência de pagamento do KAM-284), e cinco credenciais erradas — entre elas a **do AGR** — dão 401 também. A comparação é em tempo constante (`timingSafeEqual`) |
 | `merchant_id` do `platform.tenants` e nunca de um argumento | `repo-base/index.ts` → `idsDoRegisto` | `tests/repo-base.test.ts`: um tenant com a coluna a `NULL` falha fechado |
 | Nenhuma consulta ao Registo sem o filtro | `repo-base/index.ts` → `repoBase` | `tests/repo-base.test.ts`: a consulta recusada **não chega** à base |
-| Canal e localização por tenant, idempotentes | `adapters/registo/provisionamento.ts` | `tests/provisionamento.test.ts`: a ordem, a idempotência e o `UPDATE` que só preenche o vazio |
+| Canal e localização por tenant, idempotentes | `adapters/registo_proprio/provisionamento.ts` | `tests/provisionamento.test.ts`: a ordem, a idempotência e o `UPDATE` que só preenche o vazio |
 
 ## 4. O `xfail strict`, e porque não é um `todo`
 
@@ -137,7 +137,7 @@ NOT_FOUND, nunca a linha de B. E actualiza docs/com/port-coverage.md.
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
-| 1.12 | Dezembro 2026 | **KAM-417**, critério 1. O adaptador muda de `adapters/medusa` para `adapters/registo`, e a linha «Registo activo» passa a dizer a decisão da D3 (KAM-381). A tabela dos doze não muda. | Equipa KAMBÁ (redigido por agente) |
+| 1.12 | Dezembro 2026 | **KAM-417**, critério 1. O adaptador muda de `adapters/medusa` para `adapters/registo_proprio`, e a linha «Registo activo» passa a dizer a decisão da D3 (KAM-381). A tabela dos doze não muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.11 | Dezembro 2026 | **KAM-284.** A API interna passa de quinze a **dezasseis** rotas: a `/internal/order-payment-reference`, a leitura da referência de pagamento de uma encomenda para o consumidor de eventos do AGR (só o actor `agente`, sem telefone). | Equipa KAMBÁ |
 | 1.10 | Novembro 2026 | **KAM-206.** A API interna passa de catorze a **quinze** rotas: o `order-contact` (o contacto de uma encomenda ao dono, mascarado, decifrado como `kamba_identity` com a linha de `audit_log` na transacção da decifra; decisão do fundador de 2026-11-20). | Equipa KAMBÁ |
 | 1.9 | Novembro 2026 | **KAM-119.** A API interna passa de doze a **catorze** rotas: o `upsert-product-draft` (o `upsertProductDraft` da porta, que nunca publica) e o `publish-product` (o `assertPublishable` do KAM-088 e o `publishProduct` do módulo com o `nome` conferido sob a tranca). | Equipa KAMBÁ |
