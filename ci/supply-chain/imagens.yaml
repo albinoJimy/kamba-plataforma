@@ -591,6 +591,13 @@ fontes_adicionais:
       («com Redis indisponivel o GWY responde 503 e nunca 200»). Nao nomeia
       imagem: o `docker stop` e o `docker start` agem sobre um contentor
       existente, e a imagem e o digest da fila estao em `db/fila_do_gate.py`.
+  # KAM-390: o ensaio da retoma da importacao **mata** o processo do COM a meio,
+  # pelo nome do contentor que o `node.py` desta suite levantou.
+  - ficheiro: db/tests_entrada/test_importacao.py
+    sem_imagem: >-
+      So faz `docker kill` de um contentor que o db/tests_entrada/node.py
+      levantou (node.IMAGEM_NODE), declarado neste inventario. Nao nomeia
+      imagem nem cria contentor.
   # KAM-335: o ensaio negativo do gate 5. So pergunta se o Docker existe e
   # chama o `db/gate_bd.py` e o `infra/storage/contrato.py`, que levantam os
   # contentores com as imagens que declaram.

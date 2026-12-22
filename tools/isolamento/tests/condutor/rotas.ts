@@ -3714,12 +3714,12 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     }
     for (let vez = 0; vez < 3; vez += 1) {
       const [pagina, headers] = comTenantDeB("/painel/importacao", vez);
-      await empurrar(ITENS_DO_PAINEL[25], "GET", pagina, { headers }, sonda);
+      await empurrar(ITENS_DO_PAINEL[27], "GET", pagina, { headers }, sonda);
       const [modelo] = comTenantDeB("/painel/importacao/modelo", vez);
-      await empurrar(ITENS_DO_PAINEL[26], "GET", modelo, { headers }, () => "");
+      await empurrar(ITENS_DO_PAINEL[28], "GET", modelo, { headers }, () => "");
       daImportacao.importacoes.length = 0;
       await empurrar(
-        ITENS_DO_PAINEL[27],
+        ITENS_DO_PAINEL[29],
         "POST",
         pagina,
         { method: "POST", headers: { ...headers, "content-type": "text/csv" }, body: `sku;stock\n${canario};1\n` },
