@@ -170,7 +170,7 @@ Candidatos permanentes a `FILES_OUT_OF_SCOPE` quando há mais do que um escritor
 | `docs/tecnica/00` §8 e §13.3 | a tabela de ADRs e as decisões abertas |
 | `db/migrations/` | cada revisão encaixa na anterior — entram em **série**, nunca em paralelo |
 | `Makefile`, `.github/workflows/ci.yaml`, `docs/ci.md`, `ci/thresholds.yaml` | ficheiros de registo |
-| Tabelas-resumo do §3 de cada epic, e as linhas de «Controlo de versões» | colidem a cada ticket |
+| Tabelas-resumo do §3 de cada epic, e as linhas de «Controlo de versões» dos documentos que ainda não congelaram | colidem a cada ticket (os congelados levam fragmentos, que não colidem — KAM-419) |
 
 Os da última linha e os ficheiros de registo são a **excepção consentida**: colidem sempre, as
 colisões são mecânicas, e resolve-as quem integra. As revisões de base de dados **não** são
