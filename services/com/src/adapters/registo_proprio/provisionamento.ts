@@ -1,5 +1,5 @@
 /**
- * Provisionamento de um tenant no Registo da opção B (KAM-042, critério 5).
+ * Provisionamento de um tenant no registo de comércio (KAM-042, critério 5).
  *
  * «Cada tenant tem canal de vendas e localização de stock próprios (segunda
  * barreira) e `tenants.medusa_sales_channel_id`/`medusa_merchant_id`
@@ -22,20 +22,13 @@
  * propósito, porque a lista de candidatos é do *script* da Fase 0 e depois do
  * KAM-092.
  *
- * ## O lado do Medusa é uma porta, e isso é uma afirmação sobre o que falta
+ * ## O lado do Registo é uma porta, sem implementação de produção
  *
- * O `RegistoAdmin` abaixo é uma **porta**, não um cliente HTTP. A implementação
- * contra a Admin API do Medusa **não está escrita**, e a razão não é
- * conveniência:
- *
- *   1. a opção B é a recomendação do KAM-041 e não está ratificada (D3);
- *   2. não há Medusa em `infra/compose/` — só a base `kamba_medusa` que o
- *      `initdb` cria —, pelo que um cliente HTTP escrito aqui não teria contra
- *      o que correr, e um cliente não exercitado é *proposta* com cara de
- *      código;
- *   3. as rotas da Admin API que criariam o canal, a localização e o
- *      `merchant` não foram lidas em fonte primária nesta sessão. Escrevê-las
- *      de memória era inventar, que é o primeiro dos doze princípios.
+ * O `RegistoAdmin` abaixo é uma **porta**, desenhada quando o Registo ia ser um
+ * Medusa. A D3 fechou pelo registo próprio (2026-12-22, KAM-381), onde o
+ * `tenant_id` já é a chave: não há `merchant`, canal nem localização a criar
+ * fora do `platform`. Este ficheiro sai com as colunas `medusa_*` (KAM-417,
+ * critérios 3 e 4), e até lá mantém-se sem mudança de comportamento.
  *
  * O que **está** escrito e provado é a parte que é nossa e que não muda com a
  * opção: a ordem das três criações, a idempotência, e a escrita em
@@ -64,7 +57,7 @@ export interface RegistoAdmin {
   criarSalesChannel(tenantId: string, nome: string): Promise<string>;
   /** A Stock Location do tenant. Idempotente por `tenantId`. */
   criarStockLocation(tenantId: string, nome: string): Promise<string>;
-  /** Liga as três ao `merchant` por *link* do Medusa. */
+  /** Liga as três ao `merchant` por *link*. */
   ligar(
     merchantId: string,
     salesChannelId: string,

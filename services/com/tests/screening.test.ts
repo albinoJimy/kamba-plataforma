@@ -34,7 +34,7 @@ import {
   type LinhaDeDecisao,
 } from "@kamba/core-ts/screening";
 
-import { operacoesDoCom } from "../src/adapters/medusa/index.ts";
+import { operacoesDoCom } from "../src/adapters/registo_proprio/index.ts";
 import {
   FINALIDADE_DO_SUJEITO,
   operacaoDeScreen,

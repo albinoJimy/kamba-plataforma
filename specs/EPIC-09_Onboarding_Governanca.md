@@ -88,9 +88,14 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | KAM-304 | Off-boarding: a purga e a exportação tratam uma chave de objecto fora da forma canónica, em vez de falharem a fase | fix | S | P1 | KAM-252 |
 | KAM-332 | Off-boarding, o que ficou do KAM-248: o pedido do titular de ponta a ponta, o *token* de cada WABA pelo projecto Doppler, a Medusa, o 404 da Graph, o resto da purga e o simulacro | feature | L | P1 | KAM-248 |
 | KAM-339 | Off-boarding: a marca de acerto nas provas do titular, que o `kamba_app` não escreve | fix | M | P1 | KAM-332 |
-| [KAM-410](tickets/KAM-410.md) | O painel do dia: encomendas de hoje, pagamentos pendentes, confirmadas e em preparação, a fila operacional, e a validação de transferências no painel | feature | M | P1 | KAM-406 |
-| [KAM-411](tickets/KAM-411.md) | O painel de gestão: reservas, correcção de encomendas com autorização, histórico do cliente, vendas perdidas e carrinhos abandonados | feature | L | P2 | KAM-393, KAM-394 |
+| [KAM-410](tickets/KAM-410.md) | O painel do dia: encomendas de hoje, pagamentos pendentes, confirmadas e em preparação, a fila operacional, e a validação de transferências no painel | feature | M | P1 | KAM-406, KAM-416, KAM-430 |
+| [KAM-411](tickets/KAM-411.md) | O painel de gestão: reservas, correcção de encomendas com autorização, histórico do cliente, vendas perdidas e carrinhos abandonados | feature | L | P2 | KAM-393, KAM-394, KAM-398, KAM-404, KAM-430 |
 | [KAM-412](tickets/KAM-412.md) | Os indicadores de vendas por loja: funil, valor médio, tempo até ao pagamento, conversão de encomenda em pagamento, cancelamentos e mais procurados | feature | L | P2 | KAM-393, KAM-410 |
+| [KAM-425](tickets/KAM-425.md) | A base das definições da loja: uma tabela por loja, a leitura comum e a página do painel | feature | M | P1 | — |
+| [KAM-430](tickets/KAM-430.md) | Partir as rotas do painel por área, sem mudar comportamento | chore | S | P1 | KAM-390, KAM-425 |
+| [KAM-437](tickets/KAM-437.md) | Serviços, profissionais, horários e folgas da loja no painel | feature | L | P1 | KAM-430 |
+| [KAM-442](tickets/KAM-442.md) | A activação automática de uma loja passa pelo gate de go-live que já existe | fix | S | P1 | — |
+| [KAM-444](tickets/KAM-444.md) | O ecrã em que o dono lê e aceita os contratos no onboarding | feature | M | P1 | KAM-090, ext:KAM-104 |
 
 ---
 
@@ -739,7 +744,7 @@ Testes: unit, integração, isolamento e adversarial (inundação, lixo, auto-ap
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-086, ext:KAM-104 |
-| Bloqueia | KAM-092 |
+| Bloqueia | KAM-092, KAM-444 |
 | Responsável sugerido | Engenheiro de Plataforma (GOV) com Responsável de Segurança e jurídico externo |
 | Documentos de referência | `../docs/tecnica/10_Onboarding_Governanca.md` (§7.4, §14), `../docs/tecnica/08_Seguranca_Conformidade.md` (§8.2, §8.3.2, §8.5 req. 4), `../docs/tecnica/evidencia/E3_Regulatorio_Dados.md` (req. 4, Q19), ADR-008, ADR-010 |
 

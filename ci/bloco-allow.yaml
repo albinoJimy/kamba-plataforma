@@ -44,27 +44,24 @@ version: 1
 
 dispensas:
   - bloco: KAM-031
-    divergencias: 6
+    divergencias: 4
     onde: specs/EPIC-03_Agent_Runtime_Verticais.md
     razao: >-
       Seis criterios com a caixa por marcar e a tabela a dizer `satisfeito`
       (quatro deles com prosa atras: «satisfeito, com a aritmetica corrigida»).
       A tabela e a evidencia do KAM-031 e a decisao de marcar as caixas e de
       quem governa a convencao, nao deste ticket.
-    credor: o fundador
-
-  - bloco: KAM-035
-    divergencias: 6
-    onde: specs/EPIC-03_Agent_Runtime_Verticais.md
-    razao: >-
-      Seis criterios com a caixa por marcar e a tabela a dizer `satisfeito`.
+      2026-12-22: dois pagos com evidencia (2 e 8); ficam o 1, o 3, o 4 e o 6,
+      cuja letra ja nao descreve o codigo de hoje.
     credor: o fundador
 
   - bloco: KAM-037
-    divergencias: 4
+    divergencias: 1
     onde: specs/EPIC-03_Agent_Runtime_Verticais.md
     razao: >-
       Quatro criterios com a caixa por marcar e a tabela a dizer `satisfeito`.
+      2026-12-22: tres pagos com evidencia (4, 5 e 8); fica o 1, que a tabela
+      diz nao valer com o `concierge` activo.
     credor: o fundador
 
   - bloco: KAM-042
@@ -76,20 +73,13 @@ dispensas:
       que a divergencia nao e de uma convencao so.
     credor: o fundador
 
-  - bloco: KAM-075
-    divergencias: 4
-    onde: specs/EPIC-08_Topologia_Operacao.md
-    razao: >-
-      Quatro criterios com a caixa por marcar e a tabela a dizer `satisfeito`.
-      A tabela tem 7 linhas para 7 caixas, pelo que o emparelhamento e exacto e
-      a divergencia nao e do *parser*: verificada linha a linha.
-    credor: o fundador
-
   - bloco: KAM-076
-    divergencias: 3
+    divergencias: 1
     onde: specs/EPIC-08_Topologia_Operacao.md
     razao: >-
       Tres criterios com a caixa por marcar e a tabela a dizer `satisfeito`.
+      2026-12-22: dois pagos com evidencia (4 e 8); fica o 1, porque quatro
+      servicos do conjunto reduzido ainda estao declarados como pendentes.
     credor: o fundador
 
   - bloco: KAM-171
