@@ -10,7 +10,7 @@
  *
  * Três operações **são** métodos da porta `CommerceRegistry` — o
  * `upsertProductDraft`, o `publishProduct` e o `getOfferView` —, e o adaptador
- * (`../adapters/medusa/`) liga-as. As outras quatro não estão na porta e não vão
+ * (`../adapters/registo_proprio/`) liga-as. As outras quatro não estão na porta e não vão
  * estar: o dicionário §3.39 fecha-a em doze métodos, pinados por
  * `port.contrato.test.ts`, e o critério 8 diz por escrito que o contrato não
  * expõe a pesquisa a longo prazo.
