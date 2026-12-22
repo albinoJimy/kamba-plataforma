@@ -38,8 +38,10 @@ EIXOS = ("servico", "rede", "variavel", "subscricao", "job", "rota")
 
 #: A mensagem de um `${X:?...}` é para quem opera e difere sempre; o que conta é ser obrigatória.
 _MENSAGEM = re.compile(r"(\$\{\w+:\?)[^}]*\}")
-_ROTA = re.compile(r"^\s*handle(?:_path)?\s+(/\S*)\s*\{", re.M)
-_ROTAS_COM_NOME = re.compile(r"^\s*@\S+\s+path\s+(.+)$", re.M)
+#: Um caminho escrito na própria directiva, e um matcher com nome (que pode não ter caminho).
+_ROTA = re.compile(r"^\s*(?:handle|handle_path|route|reverse_proxy|respond|redir)\s+(/[^\s{]*|@[^\s{]+)", re.M)
+#: `path` numa linha com o nome (`@x path /a /b`) ou dentro do bloco dele.
+_CAMINHOS = re.compile(r"^\s*(?:@\S+\s+)?path\s+(.+)$", re.M)
 
 
 class NaoSeLeu(ValueError):
@@ -60,8 +62,9 @@ def _texto(raiz: Path, relativo: str) -> str:
         raise NaoSeLeu(f"{relativo}: {erro.strerror}") from erro
 
 
-def _normalizar(valor: str, ambiente: str) -> str:
-    valor = _MENSAGEM.sub(r"\1}", valor.strip().strip("\"'"))
+def _normalizar(nome: str, valor: str, ambiente: str) -> str:
+    """`${NOME:?texto}` fica `${*:?}`: a tabela diz a forma uma vez, e serve a várias variáveis."""
+    valor = _MENSAGEM.sub(r"\1}", valor.strip().strip("\"'")).replace("${" + nome + ":", "${*:")
     return "<o nome do ambiente>" if valor == ambiente else valor
 
 
@@ -69,10 +72,8 @@ def _pilha(raiz: Path, relativo: str, ambiente: str) -> tuple[dict, dict, dict]:
     _texto(raiz, relativo)
     ficheiro = compose.ler(raiz / relativo, raiz)
     servicos = {nome: "existe" for nome in ficheiro.servicos}
-    if not servicos:
-        raise NaoSeLeu(f"{relativo}: nenhum serviço")
     variaveis = {
-        f"{nome}:{variavel}": _normalizar(valor, ambiente)
+        f"{nome}:{variavel}": _normalizar(variavel, valor, ambiente)
         for nome, (_, chaves) in ficheiro.servicos.items()
         for variavel, valor in _ambiente(ficheiro, chaves).items()
     }
@@ -121,7 +122,7 @@ def por_agendar(raiz: Path) -> dict[str, str]:
 def _rotas(raiz: Path, borda: str, entrada: str) -> dict[str, str]:
     texto = "\n".join(linha for linha in _texto(raiz, borda).split("\n") if not linha.lstrip().startswith("#"))
     caminhos = set(_ROTA.findall(texto))
-    for linha in _ROTAS_COM_NOME.findall(texto):
+    for linha in _CAMINHOS.findall(texto):
         caminhos.update(linha.split())
     if not caminhos:
         raise NaoSeLeu(f"{borda}: nenhuma rota")

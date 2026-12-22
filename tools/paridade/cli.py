@@ -26,6 +26,8 @@ from . import descricao
 
 TABELA = "infra/paridade.yaml"
 ESTADOS = ("aceite", "em_falta")
+SO_STAGING, SO_PROD, OUTRO_VALOR = "só em staging", "só em produção", "valor diferente"
+DIFERENCAS = (SO_STAGING, SO_PROD, OUTRO_VALOR)
 _TICKET = re.compile(r"KAM-\d{3}")
 
 
@@ -34,6 +36,7 @@ class Diferenca:
     eixo: str
     nome: str
     o_que: str
+    valores: tuple[str, str] | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -41,6 +44,8 @@ class Linha:
     estado: str
     razao: str
     credor: str
+    o_que: str
+    valores: tuple[str, str] | None
 
 
 def diferencas(raiz: Path) -> list[Diferenca]:
@@ -53,17 +58,17 @@ def diferencas(raiz: Path) -> list[Diferenca]:
                 # As variáveis de um serviço que falta vão com ele: a linha é a do serviço.
                 if eixo == "variavel" and nome.split(":")[0] not in prod["servico"]:
                     continue
-                o_que = "só em staging"
+                o_que, valores = SO_STAGING, None
             elif nome not in s:
                 if eixo == "variavel" and nome.split(":")[0] not in staging["servico"]:
                     continue
-                o_que = "só em produção"
+                o_que, valores = SO_PROD, None
             elif s[nome] != p[nome]:
                 # O valor não se imprime: diz-se que difere, e lê-se no compose.
-                o_que = "valor diferente"
+                o_que, valores = OUTRO_VALOR, (s[nome], p[nome])
             else:
                 continue
-            saida.append(Diferenca(eixo, nome, o_que))
+            saida.append(Diferenca(eixo, nome, o_que, valores))
     return saida
 
 
@@ -82,10 +87,15 @@ def ler_tabela(raiz: Path) -> tuple[dict[tuple[str, str], Linha], list[str]]:
             defeitos.append(f"{onde}: sem `razao`")
         if estado == "em_falta" and not credor.strip():
             defeitos.append(f"{onde}: em falta e sem `credor`")
+        o_que = entrada.get("difere")
+        valores = (str(entrada.get("staging")), str(entrada.get("producao"))) if o_que == OUTRO_VALOR else None
+        if o_que not in DIFERENCAS or (valores and "None" in valores):
+            defeitos.append(f"{onde}: quer `difere` de {DIFERENCAS}, e `staging` e `producao` se for o valor")
+            continue
         for nome in entrada["nomes"]:
             if (eixo, nome) in linhas:
                 defeitos.append(f"{onde}: {eixo} `{nome}` repetido")
-            linhas[eixo, nome] = Linha(estado, " ".join(razao.split()), credor)
+            linhas[eixo, nome] = Linha(estado, " ".join(razao.split()), credor, o_que, valores)
     return linhas, defeitos
 
 
@@ -95,6 +105,9 @@ def achados(raiz: Path) -> tuple[list[str], dict[str, int]]:
     for chave, d in reais.items():
         if chave not in linhas:
             saida.append(f"{d.eixo} `{d.nome}`: {d.o_que}, e a {TABELA} não o explica")
+        elif (linhas[chave].o_que, linhas[chave].valores) != (d.o_que, d.valores):
+            # A linha explica a diferença que descreve, e não qualquer outra com o mesmo nome.
+            saida.append(f"{d.eixo} `{d.nome}`: {d.o_que}, e a {TABELA} explica outra diferença")
     for eixo, nome in linhas:
         if (eixo, nome) not in reais:
             saida.append(f"{eixo} `{nome}`: está na {TABELA} e já não é diferença; tira-se a linha")
@@ -144,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(tabela(raiz)))
             return 0
         lista, contas = achados(raiz)
-    except (OSError, ValueError, KeyError, YamlSubsetError) as erro:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, SyntaxError, YamlSubsetError) as erro:
         print(f"paridade: não se conseguiu ler: {erro}")
         return 0 if aviso else 2
     for linha in lista:

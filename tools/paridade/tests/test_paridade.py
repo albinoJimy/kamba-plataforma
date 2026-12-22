@@ -42,6 +42,7 @@ diferencas:
     nomes:
       - purga
       - particoes
+    difere: só em staging
     estado: em_falta
     razao: Produção não tem agendador.
     credor: KAM-428
@@ -83,9 +84,9 @@ class Caso(unittest.TestCase):
         self.assertIn(texto, saida)
         self.assertIn("1 por explicar", saida)
 
-    def explicar(self, eixo: str, nome: str) -> None:
+    def explicar(self, eixo: str, nome: str, difere: str = "só em staging") -> None:
         self.escrever(cli.TABELA, TABELA + (
-            f'  - eixo: {eixo}\n    nomes:\n      - "{nome}"\n    estado: aceite\n    razao: É para ser assim.\n'
+            f'  - eixo: {eixo}\n    nomes:\n      - "{nome}"\n    difere: {difere}\n    estado: aceite\n    razao: É para ser assim.\n'
         ))
 
 
@@ -103,7 +104,7 @@ class TestCheck(Caso):
                 mais = "  pay:\n    image: y\n    environment:\n      PAY_PORT: \"1\"\n"
                 self.escrever(lado, COMPOSE.format(ambiente=ambiente, mais=mais))
                 self.acusa(f"servico `pay`: {o_que}")  # e só ele: a variável vai com o serviço
-                self.explicar("servico", "pay")
+                self.explicar("servico", "pay", o_que)
                 self.assertEqual(self.correr("check")[0], 0)
 
     def test_uma_variavel_so_num_dos_lados(self):
@@ -122,6 +123,30 @@ class TestCheck(Caso):
         self.acusa("variavel `gwy:KAMBA_FLAG`: valor diferente")
         self.assertNotIn("ligada", self.correr("check")[1])
 
+    def test_a_linha_so_explica_a_diferenca_que_descreve(self):
+        """Uma flag aceite só em `staging` que apareça em produção com outro valor volta a avisar."""
+        self.explicar("variavel", "gwy:KAMBA_FLAG")
+        self.escrever(descricao.STAGING, COMPOSE.format(ambiente="staging", mais="      KAMBA_FLAG: ligada\n"))
+        self.assertEqual(self.correr("check")[0], 0)
+        self.escrever(descricao.PROD, COMPOSE.format(ambiente="prod", mais="      KAMBA_FLAG: outra\n"))
+        self.acusa("explica outra diferença")
+        self.explicar("variavel", "gwy:KAMBA_FLAG", 'valor diferente\n    staging: "ligada"\n    producao: "outra"')
+        self.assertEqual(self.correr("check")[0], 0)
+        self.escrever(descricao.PROD, COMPOSE.format(ambiente="prod", mais="      KAMBA_FLAG: terceira\n"))
+        self.acusa("explica outra diferença")
+
+    def test_uma_variavel_obrigatoria_so_num_dos_lados(self):
+        self.escrever(descricao.STAGING, COMPOSE.format(ambiente="staging", mais="      A: ${A:-}\n"))
+        self.escrever(descricao.PROD, COMPOSE.format(ambiente="prod", mais="      A: ${A:?do cofre}\n"))
+        self.acusa("variavel `gwy:A`: valor diferente")
+
+    def test_um_segredo_ou_uma_rede_so_num_dos_lados(self):
+        base = COMPOSE.format(ambiente="staging", mais="")
+        self.escrever(descricao.STAGING, base.replace("networks:", "    x-segredos:\n      B: ${B:?}\nnetworks:"))
+        self.acusa("variavel `gwy:B`: só em staging")
+        self.escrever(descricao.STAGING, base + "  outra:\n    internal: true\n")
+        self.acusa("rede `outra`: só em staging")
+
     def test_uma_subscricao_so_num_dos_lados(self):
         linha = 'LINHAS = (("pay", "order.created", 1, "cobrar", False),)\n'
         self.escrever(descricao.SUBSCRICOES_STAGING, linha)
@@ -137,6 +162,18 @@ class TestCheck(Caso):
         self.escrever(descricao.BORDA_STAGING, borda("/healthz"))
         self.escrever(descricao.ENTRADA_STAGING, "spec:\n  tls:\n    - secretName: x\n")
         self.acusa("rota `https`: só em staging")
+
+    def test_as_formas_de_escrever_uma_rota(self):
+        for texto, nome in (
+            ("\t@x path /nova/*\n", "/nova/*"),
+            ("\t@x {\n\t\tpath /nova/*\n\t}\n", "/nova/*"),
+            ("\treverse_proxy /nova/* gwy:3000\n", "/nova/*"),
+            ("\thandle @sem_caminho {\n\t}\n", "@sem_caminho"),
+            ("\ttls interno.crt interno.key\n", "https"),
+        ):
+            with self.subTest(texto):
+                self.escrever(descricao.BORDA_STAGING, borda("/healthz") + texto)
+                self.acusa(f"rota `{nome}`: só em staging")
 
     def test_uma_rota_comentada_nao_conta(self):
         self.escrever(descricao.BORDA_STAGING, borda("/healthz") + "# handle /velha {\n")
@@ -163,6 +200,8 @@ class TestCheck(Caso):
             ("    credor: KAM-428\n", "", "sem `credor`"),
             ("      - particoes\n", "      - particoes\n      - purga\n", "job `purga` repetido"),
             ("eixo: job", "eixo: outro", "quer `eixo`"),
+            ("    difere: só em staging\n", "", "quer `difere`"),
+            ("difere: só em staging", "difere: valor diferente", "quer `difere`"),
         ):
             with self.subTest(texto):
                 self.escrever(cli.TABELA, TABELA.replace(de, para))
@@ -178,10 +217,21 @@ class TestCheck(Caso):
         self.assertIn("AVISO, não bloqueia", saida)
 
     def test_um_ficheiro_que_nao_se_le_nao_e_uma_pilha_igual(self):
-        (self.raiz / descricao.PROD).unlink()
-        codigo, saida = self.correr("check")
-        self.assertEqual(codigo, 2)
-        self.assertIn("não se conseguiu ler", saida)
+        for relativo, texto in (
+            (descricao.PROD, None), (descricao.PROD, "services:\n"), (descricao.BORDA_PROD, ":8443 {\n}\n"),
+            (descricao.SUBSCRICOES_STAGING, "OUTRO = ()\n"), (descricao.SUBSCRICOES_STAGING, "LINHAS = (\n"),
+            (cli.TABELA, "version: 1\n"),
+        ):
+            with self.subTest(relativo=relativo, texto=texto):
+                self.setUp()
+                if texto is None:
+                    (self.raiz / relativo).unlink()
+                else:
+                    self.escrever(relativo, texto)
+                codigo, saida = self.correr("check")
+                self.assertEqual(codigo, 2, saida)
+                self.assertIn("não se conseguiu ler", saida)
+                self.assertEqual(self.correr("check", "--aviso")[0], 0)
 
 
 class TestTabela(Caso):

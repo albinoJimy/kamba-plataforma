@@ -246,7 +246,9 @@ jobs:
     fonte: >-
       Decisões 1A e 4A do fundador de 2026-12-03 (bloco do KAM-289) e services/pay/src/expiracao.ts; a folga é a do
       docs/tecnica/03 §6.4
-    corre_hoje: no Deployment pay, um ciclo com setInterval (agendarExpiracao), com o adaptador ProxyPay activo
+    corre_hoje: >-
+      no Deployment pay, um ciclo com setInterval (agendarExpiracao), só com o adaptador ProxyPay activo; com a
+      KAMBA_PAY_CONFORMIDADE vazia (configuracao.yaml) não corre
     quem_chama: o próprio processo
   - nome: lembretes-de-marcacao
     estado: por_agendar
@@ -286,7 +288,9 @@ jobs:
       - kamba_app
     periodicidade: a cada 5 minutos por conta activa (PERIODO_DA_RECONCILIACAO_MS)
     fonte: packages/core-ts/src/pagamentos/proxypay/reconcile.ts e docs/tecnica/04 (5 min por conta activa)
-    corre_hoje: no Deployment pay, um ciclo com setInterval (reconciliador.agendar), com o adaptador ProxyPay activo
+    corre_hoje: >-
+      no Deployment pay, um ciclo com setInterval (reconciliador.agendar), só com o adaptador ProxyPay activo; com a
+      KAMBA_PAY_CONFORMIDADE vazia (configuracao.yaml) não corre
     quem_chama: o próprio processo
   - nome: cobranca-e-regua
     estado: por_agendar

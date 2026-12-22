@@ -61,7 +61,7 @@ class TestOInventario(unittest.TestCase):
                 "onboarding-lote-ciclos", "offboarding-dados-ciclo", "reindexacao-do-idx", "reconciliador-de-eventos",
                 # KAM-289: a expiracao das cobrancas, no processo do servico de pagamentos.
                 "expiracao-das-cobrancas",
-                # KAM-428: a reconciliacao ja corria no mesmo processo, e o inventario dizia que nao.
+                # KAM-428: a reconciliacao vive no mesmo processo, atras do mesmo adaptador.
                 "reconciliacao-do-proxypay",
             },
         )
