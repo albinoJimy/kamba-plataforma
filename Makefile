@@ -123,6 +123,7 @@ export PYTHONPATH := $(PYTHONPATH_ALL)
         ci-3b ci-3c canon-lint chatwoot-spike dict-export supply-chain ruleset \
         log-lint money-lint env-lint x11 storage-contrato mermaid reuso \
         compose-prod-lint compose-prod-egress compose-prod-inspeccao \
+        paridade paridade-tabela \
         obs-lint obs-promtool \
         bloco-lint \
         subprocessadores \
@@ -452,6 +453,8 @@ ci-2:
 	@$(MAKE) money-lint
 	@$(MAKE) env-lint
 	@$(MAKE) compose-prod-lint
+	@# KAM-428: em aviso, como o ticket pede; tirar o --aviso e decisao do fundador.
+	@$(MAKE) paridade PARIDADE_AVISO=--aviso
 	@$(MAKE) subprocessadores
 	@# Nao ha linter de estilo: os gates de lint sao deste ticket, mas a escolha do
 	@# ESLint ficou declarada fora de ambito no KAM-001 (ADR-L001 §8) e nao se
@@ -610,6 +613,21 @@ compose-prod-lint:
 	@$(PYTHON) -m compose_prod --root $(ROOT) lint
 	@$(PYTHON) -m compose_prod --root $(ROOT) gerar --verificar
 	@$(PYTHON) -m compose_prod --root $(ROOT) canario
+
+# --- A paridade entre staging e producao (KAM-428) ----------------------------
+#
+# Compara o que os dois ambientes dizem que corre (servicos, redes, variaveis, subscricoes,
+# jobs e rotas) e falha com o que o `infra/paridade.yaml` nao explica. A mao sai com 1; no
+# gate 2 entra com `--aviso`. So biblioteca padrao.
+
+## paridade: o que difere entre staging e producao e nao esta explicado (KAM-428)
+paridade:
+	@echo "==> paridade: staging e producao"
+	@$(PYTHON) -m paridade --root $(ROOT) check $(PARIDADE_AVISO)
+
+## paridade-tabela: tudo o que staging tem, e se producao tem (KAM-428)
+paridade-tabela:
+	@$(PYTHON) -m paridade --root $(ROOT) tabela
 
 # --- Observabilidade: cardinalidade e runbooks (KAM-080) ----------------------
 #

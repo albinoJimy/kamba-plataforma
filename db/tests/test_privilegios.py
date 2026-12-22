@@ -1727,6 +1727,25 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: As definicoes da loja (KAM-425). **Da aplicacao**, e so de acrescentar: le,
+#: insere por coluna (ver `COLUNAS_POR_PAPEL`) e nao muda nem apaga. Quem apaga
+#: e a purga do encerramento, como `kamba_batch`, que so le o `tenant_id`.
+ESPERADO_POR_TABELA.update(
+    {
+        "tenant_settings": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: As provas do encerramento (KAM-248). **Da aplicacao**: o pedido de
 #: encerramento emite e confere os dois desafios como `kamba_app`, por coluna (ver
 #: `COLUNAS_POR_PAPEL`), e **nao apaga** (dicionario §2): marca o `usado_at`. Quem
@@ -2622,6 +2641,14 @@ COLUNAS_POR_PAPEL = {
     ("kamba_batch", "offboarding_prova", "SELECT"): {"tenant_id"},
     ("kamba_batch", "onboarding_otp", "SELECT"): {"tenant_id"},
     ("kamba_batch", "painel_revogacao", "SELECT"): {"tenant_id"},
+    # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
+    # `criado_at` e do servidor. O lote le so o `tenant_id` do `DELETE` da purga.
+    ("kamba_app", "tenant_settings", "INSERT"): {
+        "tenant_id", "chave", "versao", "valor", "actor_type", "actor_id",
+    },
+    ("kamba_batch", "tenant_settings", "SELECT"): {"tenant_id"},
+    # O servico de pagamentos le o valor em vigor, e nao quem o mudou nem quando.
+    ("kamba_pay_encomendas", "tenant_settings", "SELECT"): {"tenant_id", "chave", "versao", "valor"},
     # KAM-248 (revisao das provas do encerramento). O desafio insere-se com o
     # tenant e a prova; emitir de novo substitui o HMAC e o prazo, a resposta
     # errada soma uma tentativa, e o acerto ou o esgotamento marcam o `usado_at`.
@@ -3295,6 +3322,9 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "onboarding_otp",
     "painel_revogacao",
     "onboarding_guia",
+    # KAM-425: um `GRANT UPDATE (valor)` a mais reescrevia o historico de quem
+    # mudou o que, e um `GRANT INSERT (criado_at)` deixava-o datar para tras.
+    "tenant_settings",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.
@@ -4012,6 +4042,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.ten_usage_so_sobe": set(),
     "platform.tenant_state_log_imutavel": set(),
     "platform.tenant_transicoes": {"kamba_batch"},
+    "platform.tenant_settings_auditar": set(),
+    "platform.tenant_settings_ordenar": set(),
     "platform.tenants_exige_aceite": set(),
     "platform.tool_audit_imutavel": set(),
     "platform.transition_tenant": {"kamba_batch"},

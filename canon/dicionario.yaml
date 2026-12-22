@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.199"
+versao_dicionario: "1.200"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update}"
     literais:
       - "action"
       - "price.update"
@@ -758,6 +758,7 @@ entradas:
       - "privacy.telefones_exportados"
       - "breakglass.close"
       - "breakglass.action"
+      - "settings.update"
     nomes:
       - "action"
       - "price.update"
@@ -783,10 +784,11 @@ entradas:
       - "privacy.telefones_exportados"
       - "breakglass.close"
       - "breakglass.action"
+      - "settings.update"
     nomes_nota:
-      - "actor_id"
       - "entity_id"
       - "payload_hash"
+      - "actor_id"
       - "breakglass.open"
       - "platform.breakglass_registar"
       - "kamba_identity"
@@ -25734,6 +25736,88 @@ entradas:
       - "buttons"
       - "lista"
     variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Definições da loja"
+    canonico: "platform.tenant_settings"
+    literais:
+      - "platform.tenant_settings"
+    nomes:
+      - "platform.tenant_settings"
+    nomes_nota:
+      - "tenant_id"
+      - "chave"
+      - "versao"
+      - "FORCE"
+      - "tenant_iso"
+      - "kamba_app"
+      - "criado_at"
+      - "kamba_pay_encomendas"
+      - "kamba_batch"
+      - "relacao"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Chave de uma definição"
+    canonico: "chave"
+    literais:
+      - "chave"
+    nomes:
+      - "chave"
+    nomes_nota:
+      - "grupo.nome"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Versão de uma definição"
+    canonico: "versao"
+    literais:
+      - "versao"
+    nomes:
+      - "versao"
+    nomes_nota:
+      - "READ"
+      - "COMMITTED"
+      - "P01"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Valor de uma definição"
+    canonico: "valor"
+    literais:
+      - "valor"
+    nomes:
+      - "valor"
+    nomes_nota:
+      - "jsonb"
+      - "a"
+      - "z"
+      - "z0"
+      - "_"
+      - "_minor"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Tipo de autor de uma definição"
+    canonico: "tenant_settings.actor_type ∈ {owner, staff, system}"
+    literais:
+      - "tenant_settings.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes:
+      - "tenant_settings.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes_nota:
+      - "audit_log"
+    variantes_literais: []
+  - seccao: "3.90"
+    conceito: "Autor de uma definição"
+    canonico: "actor_id"
+    literais:
+      - "actor_id"
+    nomes:
+      - "actor_id"
+    nomes_nota:
+      - "audit_log"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -27752,6 +27836,7 @@ dominios:
       - "privacy.telefones_exportados"
       - "breakglass.close"
       - "breakglass.action"
+      - "settings.update"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false
@@ -29676,6 +29761,14 @@ dominios:
       - "lista"
     seccao: "3.89"
     conceito: "Forma de resposta de um tipo de nó (P13)"
+    so_no_registo: false
+  - coluna: "tenant_settings.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+      - "system"
+    seccao: "3.90"
+    conceito: "Tipo de autor de uma definição"
     so_no_registo: false
 
 variantes:

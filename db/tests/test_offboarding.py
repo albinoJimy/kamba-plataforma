@@ -205,6 +205,11 @@ class ComOffboarding(ComBase):
         self.cur.execute(
             "INSERT INTO platform.offboarding_prova (tenant_id, prova, segredo_hmac, expira_at) "
             "VALUES (%s, 'otp', %s, now() + interval '10 minutes')", (tenant, "a" * 64))
+        # KAM-425: uma definicao da loja. Que o historico sai todo mede-se no
+        # `test_definicoes_da_loja_schema.py`.
+        self.cur.execute(
+            "INSERT INTO platform.tenant_settings (tenant_id, chave, versao, valor, actor_type, actor_id) "
+            "VALUES (%s, 'ensaio.dias', 1, '7', 'owner', 'dono-1')", (tenant,))
         self.cur.execute(
             "INSERT INTO platform.onboarding_case "
             "(tenant_id, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, "
@@ -265,6 +270,8 @@ OPERACIONAIS_SEMEADAS = (
     # KAM-248 (decisao do fundador de 2026-12-09, P4 = A), revisao `0101`.
     "platform.offboarding_prova", "platform.onboarding_otp", "platform.onboarding_guia",
     "platform.painel_revogacao",
+    # KAM-425 (revisao das definicoes da loja).
+    "platform.tenant_settings",
 )
 SO_O_TENANT = (
     "platform.owner_actions", "platform.owner_phone_changes", "platform.quote_requests",
@@ -272,6 +279,8 @@ SO_O_TENANT = (
     # KAM-248 (revisao `0101`): a prova, o desafio do OTP e as revogacoes. O guia
     # nao: o lote ja o lia inteiro desde a `0090`.
     "platform.offboarding_prova", "platform.onboarding_otp", "platform.painel_revogacao",
+    # KAM-425 (revisao das definicoes da loja).
+    "platform.tenant_settings",
 )
 
 

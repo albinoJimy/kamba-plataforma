@@ -556,6 +556,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # tenant, marcados usados (nunca apagados pela aplicacao). Vivem com
             # o pedido de encerramento e saem pela purga dele, no D30.
             _t("platform.offboarding_prova", pendencia=_RELACAO),
+            # KAM-425 (revisao das definicoes da loja). O que a loja escolheu e
+            # quem o mudou, so de acrescentar. Nenhum dado de cliente: o `valor`
+            # e um booleano, um inteiro ou um codigo.
+            _t("platform.tenant_settings", pendencia=_RELACAO),
             # KAM-094 (revisao do catalogo minimo). As tentativas do teste
             # ponta a ponta vivem com o caso, que as aponta por FK composta, e
             # saem com ele. Nenhuma coluna de pessoa: o telefone de onde o dono

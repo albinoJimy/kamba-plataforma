@@ -209,6 +209,7 @@ CONSUMO = "tests_eventos_consumo"
 EV_CONSUMO = "packages/core-ts/src/eventos/consumo.ts"
 EV_TRABALHO = "packages/core-ts/src/eventos/trabalho.ts"
 EV_DLQ = "packages/core-ts/src/eventos/dlq.ts"
+EV_CONSULTAS_CONSUMO = "packages/core-ts/src/eventos/consultas_consumo.ts"
 EV_RECON = "packages/core-ts/src/eventos/reconciliador.ts"
 EV_TRABALHADOR = "packages/core-ts/src/eventos/trabalhador_bullmq.ts"
 EV_ACCOES = "packages/core-ts/src/eventos/accoes.ts"
@@ -388,6 +389,9 @@ REV_OFFBOARDING = _revisao_por_glob("*_offboarding.py")
 #: (`0070`, sobre a `0069` do KAM-195) fixou-o a integracao. O ensaio que a
 #: prova e o `db/tests/test_canal_do_dono_schema.py`.
 REV_CANAL_DO_DONO = _revisao_por_glob("*_canal_do_dono.py")
+#: KAM-425: a revisao das definicoes da loja. O ensaio que a prova e o
+#: `db/tests/test_definicoes_da_loja_schema.py`.
+REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -2082,6 +2086,26 @@ MUTACOES = [
     ("accoes: o once deixa de recusar a transaccao de quem o chama", EV_ACCOES,
      "  await exigirForaDeTransaccao(bd, chave);\n",
      ""),
+    # KAM-429: as tres camadas do «Reprocessar». Qualquer delas a menos e a ferramenta
+    # volta a fechar uma entrada sem o evento voltar, ou a repor o que nao devia.
+    ("reconciliador: o job que foi a DLQ fica e engole a reposicao", EV_RECON,
+     "    if (linha.reprocessada_at !== null) {",
+     "    if (false) {", CONSUMO),
+    ("filas: o job falhado sem entrada na DLQ trava a reposicao", EV_FILAS,
+     '    if (estado === "completed" && job.timestamp >= antesDe.getTime()) return false;',
+     "    if (job.timestamp >= antesDe.getTime()) return false;", CONSUMO),
+    ("filas: o job acabado que ja e a reposicao larga-se outra vez", EV_FILAS,
+     '    if (estado === "completed" && job.timestamp >= antesDe.getTime()) return false;',
+     "", CONSUMO),
+    ("filas: um job por fazer larga-se", EV_FILAS,
+     '    if (estado !== "completed" && estado !== "failed") return false;',
+     "", CONSUMO),
+    ("reconciliador: uma entrada descartada volta a fila", EV_CONSULTAS_CONSUMO,
+     "          HAVING bool_and(estado = 'reprocessada')) r",
+     "          HAVING bool_or(estado = 'reprocessada')) r", CONSUMO),
+    ("reconciliador: o reprocessado que ja teve efeito volta a fila", EV_CONSULTAS_CONSUMO,
+     "                      WHERE c.consumer = r.consumer AND c.event_id = r.event_id)",
+     "                      WHERE false)", CONSUMO),
     ("reconciliador: o evento reposto perde o tenant", EV_RECON,
      "        tenant_id: linha.tenant_id,\n",
      "", CONSUMO),
@@ -4712,6 +4736,15 @@ MUTACOES = [
      AGR),
     # A cadeia de `parent_checkpoint_id` e a viagem no tempo. Sem ela cada
     # checkpoint fica orfao e o historico nao se anda para tras.
+    # KAM-429: sem isto, um reinicio do PostgreSQL deixa a replica sem estado.
+    ('checkpointer: a ligacao morta fica', AG_CHECKPOINTER,
+     "        self._ligacao = None\n        try:\n            ligacao.close()",
+     "        try:\n            ligacao.close()",
+     AGR),
+    ('checkpointer: o turno que perdeu a tranca continua a gravar', AG_CHECKPOINTER,
+     '            raise TrancaPerdidaError("tranca_perdida")',
+     '            pass',
+     AGR_UNIT),
     ('checkpointer: a janela passa a admitir mais uma mensagem', AG_CHECKPOINTER,
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA:",
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA + 1:",
@@ -8856,6 +8889,49 @@ MUTACOES = [
      "      await c.query(SQL_TRANCAR);\n",
      "",
      "tests_lote"),
+    # ------------------------------ KAM-425 (revisao das definicoes da loja)
+    #
+    # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
+    # `test_o_valor_recusa_o_que_nao_e_uma_escolha`.
+    ("definicoes da loja: o valor aceita texto livre", REV_DEFINICOES_DA_LOJA,
+     "                                  WHEN 'string' THEN (valor #>> '{{}}') ~ '^[a-z][a-z0-9_]{{0,63}}$'\n",
+     "                                  WHEN 'string' THEN true\n",
+     "tests"),
+    # A aplicacao reescreve o historico:
+    # `test_a_aplicacao_nao_muda_nao_apaga_e_nao_escolhe_o_instante`.
+    ("definicoes da loja: a aplicacao muda uma linha escrita", REV_DEFINICOES_DA_LOJA,
+     'op.execute(f"GRANT SELECT ON {TABELA} TO kamba_app")',
+     'op.execute(f"GRANT SELECT, UPDATE ON {TABELA} TO kamba_app")',
+     "tests"),
+    # A escrita deixa de se auditar numa sessao em modo de replica:
+    # `test_os_dois_triggers_disparam_sempre`.
+    ("definicoes da loja: o trigger da auditoria perde o ALWAYS", REV_DEFINICOES_DA_LOJA,
+     '    op.execute(f"ALTER TABLE {TABELA} ENABLE ALWAYS TRIGGER tenant_settings_auditado")\n',
+     "",
+     "tests"),
+    # O registo deixa de cobrir o valor, e a linha da tabela ja nao se confere:
+    # `test_cada_escrita_da_aplicacao_deixa_uma_linha_que_se_confere`.
+    ("definicoes da loja: o resumo da auditoria perde o valor", REV_DEFINICOES_DA_LOJA,
+     "coalesce(NEW.valor::text, '')",
+     "''",
+     "tests"),
+    # Uma versao alta tranca a definicao para sempre: `test_a_versao_nao_salta`.
+    ("definicoes da loja: a versao pode saltar", REV_DEFINICOES_DA_LOJA,
+     "          IF NEW.versao > 1 AND NOT EXISTS (\n",
+     "          IF false AND NOT EXISTS (\n",
+     "tests"),
+    # Duas gravacoes da loja voltam a dar `40P01`:
+    # `test_duas_instrucoes_na_mesma_transaccao_nao_se_bloqueiam_com_outra`.
+    ("definicoes da loja: a ordem perde a tranca do tenant", REV_DEFINICOES_DA_LOJA,
+     "          PERFORM pg_advisory_xact_lock(hashtextextended('tenant_settings:' || NEW.tenant_id::text, 0));\n",
+     "",
+     "tests"),
+    # A descida deixa de dizer porque recusa, e fica so o erro do `ADD CONSTRAINT`:
+    # `test_com_registo_recusa_e_sem_ele_desce_e_volta`.
+    ("definicoes da loja: a descida nao olha para o registo", REV_DEFINICOES_DA_LOJA,
+     "    if linhas:\n",
+     "    if False:\n",
+     "tests"),
     # ------------------------------ KAM-118 (revisao do canal do dono)
     #
     # Oito, e cada uma tira uma barreira que so a base tem. O alvo e a revisao

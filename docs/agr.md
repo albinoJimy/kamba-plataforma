@@ -394,6 +394,22 @@ permitidas, 0 fora**. O fecho do AGR passa de 12 para 44. O `langgraph` do
 KAM-027 traz este fecho de qualquer maneira, pelo que este ticket paga-o um
 ticket mais cedo e não o cria.
 
+### Quando o PostgreSQL reinicia (KAM-429)
+
+A ligação do *checkpointer* abre-se no arranque e é uma só. Até ao KAM-429, uma
+queda dela deixava a réplica sem estado **para sempre**: todos os turnos
+falhavam até alguém reiniciar o serviço, com o `/healthz` a dizer que estava
+tudo bem. Hoje qualquer falha larga a ligação, e a leitura ou escrita seguinte
+abre outra, como a tranca já fazia.
+
+**A operação que apanha a queda falha na mesma, e não se repete ali.** O
+reinício larga também a tranca da conversa, e outra réplica pode já estar no
+turno seguinte: repetir a escrita gravava por cima dela. Pela mesma razão, um
+turno que tomou a tranca **antes** da queda fica recusado até ao fim
+(`TrancaPerdidaError`): o LangGraph grava em segundo plano e, sem esta guarda, o
+mesmo turno continuava a gravar pela ligação nova. Falha o turno, e ele recomeça
+com a tranca tomada.
+
 ### As duas tabelas, e porque não são três
 
 O *saver* oficial separa os valores dos canais num `checkpoint_blobs` próprio,
@@ -2293,4 +2309,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.27 | 2026-11-24 | KAM-250 | §5 (a tabela das guardas do ADR-002): o egresso do AGR deixa de ser `destinos: []` — lê as chaves virtuais do LiteLLM do projecto Doppler delas, pelo `proxy-saida`, por decisão do fundador de 2026-11-24 (`adr/ADR-L002-injeccao-de-segredos.md` §7, *proposta*). |
 | 1.28 | 2026-11-30 | KAM-264 | §5: de `tools/`, a imagem do AGR traz o `kamba_yaml.py`, que o gateway de LLM lê no arranque com os dois ficheiros de `llm/`. |
 | 1.29 | 2026-12-02 | KAM-284 | O sexto bloco do *renderer*, `referencia_pagamento`, na secção dos blocos: serve o aviso da referência por evento; o modo determinístico ainda não o usa |
-| 1.30 | 2026-12-22 | KAM-426 | §7-F: a leitura da quantidade (`vendedor/quantidade.py`), a pergunta quando há dúvida, a quantidade no resumo, o lote coalescido lido inteiro e o pedido consultado pelo `numero_publico`, com os limites |
+| 1.30 | 2026-12-22 | KAM-429 | §7-A: o *checkpointer* volta sozinho de um reinício do PostgreSQL, e porque a operação que apanha a queda não se repete no sítio |
+| 1.31 | 2026-12-22 | KAM-426 | §7-F: a leitura da quantidade (`vendedor/quantidade.py`), a pergunta quando há dúvida, a quantidade no resumo, o lote coalescido lido inteiro e o pedido consultado pelo `numero_publico`, com os limites |

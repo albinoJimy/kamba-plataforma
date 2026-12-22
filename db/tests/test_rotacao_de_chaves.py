@@ -137,10 +137,10 @@ class TestDowngradeDaRotacao(unittest.TestCase):
         # esta exclusao o oraculo esperava vinte e a base tinha dezoito. E a
         # `0086` (KAM-233) tira o `privacy.telefones_exportados`.
         # E a `0093` (KAM-259) tira o `breakglass.close`, e a `0099` (KAM-263)
-        # o `breakglass.action`.
+        # o `breakglass.action`. E a `0107` (KAM-425) tira o `settings.update`.
         posteriores = {
             "order.contact_view", "privacy.telefones_exportados", "breakglass.close",
-            "breakglass.action",
+            "breakglass.action", "settings.update",
         }
         esperadas = [a for a in ACCOES if not a.startswith("secret.") and a not in posteriores]
         for accao in esperadas:

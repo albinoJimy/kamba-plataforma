@@ -87,6 +87,10 @@ class FilasQueParam implements Filas {
     return this.#filas.profundidade(nome);
   }
 
+  largarAcabado(nome: string, jobId: string, antesDe: Date): Promise<boolean> {
+    return this.#filas.largarAcabado(nome, jobId, antesDe);
+  }
+
   async fechar(): Promise<void> {
     await this.#filas.fechar();
   }
