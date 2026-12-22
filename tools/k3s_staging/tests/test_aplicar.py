@@ -598,10 +598,21 @@ class TestCluster(Ensaio):
     def test_a_falha_diz_a_espera_dada(self):
         cluster = aplicar.Cluster(self.kubeconfig, "ensaio", 120)
         cluster.replicas = {"gwy": 2}
-        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "x", "")):
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "x", "")) as run:
             with self.assertRaises(aplicar.Falhou) as erro:
                 cluster.prontos(["gwy"])
         self.assertIn("deployment/gwy nao ficou pronto em 240 s", str(erro.exception))
+        # O processo nao morre antes do `--timeout` do `kubectl` (achado da revisao).
+        self.assertEqual(run.call_args.kwargs["timeout"], 300)
+
+    def test_as_replicas_acumulam_entre_escritas(self):
+        """A reversao chama o `prontos` depois de varias escritas: as replicas da primeira contam."""
+        cluster = Falso()
+        cluster.espera = 120
+        cluster.aplicar([{"kind": "Deployment", "metadata": {"name": "gwy"}, "spec": {"replicas": 2}}])
+        cluster.aplicar([{"kind": "Deployment", "metadata": {"name": "idx"}, "spec": {"replicas": 1}}])
+        cluster.prontos(["gwy"])
+        self.assertIn(("rollout", "status", "deployment/gwy", "--timeout=240s"), cluster.pedidos)
 
     def test_um_trabalho_que_nao_acaba(self):
         cluster = Falso()

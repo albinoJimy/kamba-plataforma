@@ -90,7 +90,8 @@ se repete sozinha e não há alerta; vê-se o registo do Pod do `puxar` (a image
 um commit novo na `main` volta a tentar. A reversão por `rollout undo` deixa as sondas antigas ao
 gestor `kubectl`; por isso, antes de cada `apply`, o `aplicar` troca por JSON patch a sonda que
 muda de tipo, que o `apply` sozinho juntaria à nova (KAM-423). O `rollout status` de cada Deployment
-espera 120 s por réplica, porque o *rolling update* troca um Pod de cada vez (KAM-424). Cinco
+espera 120 s por réplica, porque o *rolling update* troca um Pod de cada vez (KAM-424); com isso, um só
+Deployment de duas réplicas que falha já faz a reversão passar dos 300 s, e o `dentro_do_prazo` di-lo. Cinco
 desfechos: `prepull_falhou`, `implantado`,
 `revertido`, `reversao_falhou` (um Deployment novo sem anterior, uma reposição que falha
 ou não fica pronta) e `falhou_antes_dos_servicos` (nenhum Deployment nem `CronJob` mudou;

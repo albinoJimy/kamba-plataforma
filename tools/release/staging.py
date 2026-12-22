@@ -66,7 +66,7 @@ from .rolling import PRAZO_DE_REVERSAO_S
 #: Segundos que cada servico tem para ficar pronto, **por replica** (KAM-424, decisao do
 #: fundador de 2026-12-22, «ESPERA_S por replica»). *Proposta*: com dois servicos de uma
 #: replica que falham, a deteccao e a reversao cabem nos 300 s do criterio; com os de duas
-#: replicas, a espera dobra e a reversao pode passar do tecto (o `dentro_do_prazo` di-lo).
+#: replicas, a espera dobra e uma so que falhe ja passa do tecto (o `dentro_do_prazo` di-lo).
 ESPERA_S = 120
 
 #: Tecto do pre-pull (KAM-422). *Proposta*: 15 min, decisao do fundador de 2026-12-22.
