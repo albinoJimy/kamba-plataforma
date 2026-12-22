@@ -400,11 +400,9 @@ export interface Dependencias {
    */
   readonly reservarNaCriacao?: boolean;
   /**
-   * A autoridade do stock. **Ausente na Fase 0**, e é dito.
-   *
-   * Ver a `AutoridadeDeStock` do `create_order.ts`: a `offer_terms` não tem
-   * coluna de quantidade e o Registo da opção B não existe em `infra/compose/`.
-   * Credor: **KAM-045**.
+   * A autoridade do stock. Opcional: sem ela, o `createOrder` da *saga* não
+   * confere quantidades. Ver a `AutoridadeDeStock` do `create_order.ts`; a
+   * fonte são as colunas de quantidade da `offer_terms` (revisão `0033`, KAM-045).
    */
   readonly stockDisponivel?: AutoridadeDeStock;
   /**
@@ -526,13 +524,12 @@ export async function comRegisto<T>(
 /**
  * O adaptador do registo próprio.
  *
- * Os doze métodos verificam o `ctx` e devolvem `NOT_IMPLEMENTED`. **A
- * verificação não é cerimónia:** sem ela, um chamador que montasse o `ctx` mal
- * só descobria o defeito no dia em que a implementação chegasse, e descobria-o
- * como um resultado errado em vez de uma excepção. Com ela, o primeiro teste do
- * KAM-043 já corre contra a barreira que vai existir.
+ * Os doze métodos verificam o `ctx` antes de tudo o resto, incluindo o
+ * `createOrder`, o único que devolve `NOT_IMPLEMENTED`. **A verificação não é
+ * cerimónia:** sem ela, um chamador que montasse o `ctx` mal descobria-o como um
+ * resultado errado em vez de uma excepção.
  *
- * A resolução do `merchant_id` **não** corre nos métodos vazios: custava uma ida
+ * A resolução do `merchant_id` **não** corre no método vazio: custava uma ida
  * à base para devolver um erro que não depende dela. Corre no `comRegisto`, que
  * é por onde cada implementação entra, e prova-se no seu próprio teste.
  */
