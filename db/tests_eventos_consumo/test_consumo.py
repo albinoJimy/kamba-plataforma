@@ -506,6 +506,30 @@ class TestReprocessar(ComConsumidor):
         self.assertEqual(self.fila.pendentes(fila), 0, "repos um evento descartado")
 
 
+    def test_volta_so_ao_consumidor_da_entrada_e_mesmo_com_o_evento_fora_da_janela(self) -> None:
+        """A janela conta-se da resolucao: quem repara leva dias, e o evento nao rejuvenesce."""
+        identificador = self._mandar_a_dlq()
+        self.subscrever(consumer="outro_consumidor")
+        self.cursor.execute(
+            "INSERT INTO platform.events_consumed "
+            "(consumer, event_id, tenant_id, agregado_tipo, agregado_id, agregado_seq) "
+            "VALUES ('outro_consumidor', %s, %s, 'order', 'agg-outro', 1)",
+            (identificador, self.tenant),
+        )
+        self.cursor.execute(
+            "UPDATE platform.events_log SET ocorrido_em = now() - interval '20 minutes' "
+            " WHERE event_id = %s",
+            (identificador,),
+        )
+        dlq.reprocessar(self.cursor, self.na_dlq()[0]["id"], "ana")
+        self.assertTrue(
+            self.esperar_fim(self.repor_uma_vez(KAMBA_RECON_JANELA="600")), self.diagnostico()
+        )
+        self.assertEqual(self.fila.pendentes(self.nome_da_fila(identificador)), 1)
+        self.assertEqual(
+            self.fila.pendentes(self.nome_da_fila(identificador, "outro_consumidor")), 0
+        )
+
     def test_so_o_concluido_que_ja_e_a_reposicao_trava_a_seguinte(self) -> None:
         identificador = self._mandar_a_dlq()
         dlq.reprocessar(self.cursor, self.na_dlq()[0]["id"], "ana")
