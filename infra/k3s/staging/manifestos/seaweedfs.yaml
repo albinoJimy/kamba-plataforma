@@ -93,8 +93,8 @@ items:
                     - "-c"
                     - "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status && wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"
                 failureThreshold: 12
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
                   cpu: "1000m"

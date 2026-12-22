@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import io
 import shutil
 import tempfile
@@ -105,6 +106,51 @@ class TestFonte(unittest.TestCase):
             alvo.write_text(original.replace(antes, ""), encoding="utf-8")
             with self.assertRaisesRegex(fonte.FormaDesconhecida, "`seaweedfs`: a `entrypoint` de staging"):
                 fonte.ler(raiz)
+
+
+class TestSondaHttp(unittest.TestCase):
+    """KAM-421: o GET da sonda do compose vira `httpGet` so quando o `kubelet` chega a porta."""
+
+    SERVICOS = fonte.ler(RAIZ)
+
+    def test_os_do_no_medido(self):
+        """Os nossos que responderam 200 ao GET no IP do Pod (medido no no a 2026-12-22); os de terceiros ficam com o exec."""
+        com_http = {n: s.sonda_http for n, s in self.SERVICOS.items() if s.sonda_http}
+        self.assertEqual(com_http["agr"], ("/healthz", 8000))
+        self.assertEqual(com_http["onboarding-provisionamento"], ("/healthz", 3015))
+        self.assertEqual(com_http["worker-canal-ponte-agr"], ("/healthz", 3194))
+        self.assertEqual(len(com_http), 18)  # 21 contentores, com as replicas
+        # Presos ao 127.0.0.1, ou sem GET: ficam com o `exec`.
+        for nome in ("proxy-tls", "prometheus", "postgres", "queue", "chatwoot-worker"):
+            self.assertIsNone(self.SERVICOS[nome].sonda_http, nome)
+
+    def test_nenhum_get_a_si_mesmo_fica_calado_no_exec(self):
+        """Uma sonda nova de forma que o leitor nao conhece avermelha aqui, em vez de cair no `exec`."""
+        for nome, servico in self.SERVICOS.items():
+            if servico.literais.get("HOST") == "0.0.0.0" and "127.0.0.1" in " ".join(servico.sonda):
+                self.assertIsNotNone(servico.sonda_http, nome)
+
+    def test_sem_host_de_todas_as_interfaces_fica_o_exec(self):
+        gwy = self.SERVICOS["gwy"]
+        literais = {k: v for k, v in gwy.literais.items() if k != "HOST"}
+        sem_host = dataclasses.replace(gwy, literais=literais)
+        self.assertIsNone(sem_host.sonda_http)
+        self.assertIn("exec", gerar._sonda(sem_host))
+        self.assertIsNone(dataclasses.replace(gwy, literais=literais | {"HOST": "127.0.0.1"}).sonda_http)
+
+    def test_a_porta_do_ambiente_ganha_a_omissao(self):
+        agr = self.SERVICOS["agr"]
+        self.assertEqual(dataclasses.replace(agr, literais=agr.literais | {"PORT": "8123"}).sonda_http, ("/healthz", 8123))
+
+    def test_a_forma_e_os_tempos(self):
+        sonda = gerar._sonda(self.SERVICOS["gwy"])
+        self.assertEqual(sonda, {
+            "httpGet": {"path": "/healthz", "port": 3000}, "failureThreshold": self.SERVICOS["gwy"].sonda_tempos["retries"],
+            "periodSeconds": 30, "timeoutSeconds": 10,
+        })
+        postgres = gerar._sonda(self.SERVICOS["postgres"])
+        self.assertEqual((postgres["periodSeconds"], postgres["timeoutSeconds"]), (30, 10))
+        self.assertNotIn("httpGet", postgres)
 
 
 class TestGerar(unittest.TestCase):

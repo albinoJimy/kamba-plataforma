@@ -71,20 +71,18 @@ items:
                 - name: "KAMBA_ENV"
                   value: "staging"
               readinessProbe:
-                exec:
-                  command:
-                    - "python"
-                    - "-c"
-                    - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen( 'http://127.0.0.1:8061/healthz', timeout=4).status == 200 else 1)"
+                httpGet:
+                  path: "/healthz"
+                  port: 8061
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
-                  cpu: "250m"
+                  cpu: "500m"
                   memory: "192Mi"
                 requests:
-                  cpu: "25m"
+                  cpu: "50m"
                   memory: "96Mi"
               securityContext:
                 allowPrivilegeEscalation: false

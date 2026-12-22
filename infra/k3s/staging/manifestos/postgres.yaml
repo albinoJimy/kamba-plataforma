@@ -113,8 +113,8 @@ items:
                     - "-c"
                     - "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"
                 failureThreshold: 20
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
                   cpu: "2000m"

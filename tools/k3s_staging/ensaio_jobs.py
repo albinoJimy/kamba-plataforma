@@ -133,7 +133,7 @@ class Ensaio:
 
     def expira_por_si(self, encomenda: str, semeada: float) -> None:
         # O `acabadas` em cada volta: a primeira execucao sai do historico quando a segunda acaba.
-        self.esperar(lambda: self.acabadas() is not None and self.estado(encomenda).startswith("cancelada/"), 240,
+        self.esperar(lambda: self.acabadas() is not None and self.estado(encomenda).startswith("cancelada/"), 420,
                      "a encomenda vencida expirar")
         self.relatorio["1. a linha vencida expira por si"] = {
             "estado": self.estado(encomenda),
@@ -153,7 +153,7 @@ class Ensaio:
         return sorted(self.vistas.values(), key=lambda e: e["criado"])
 
     def duas_seguidas(self) -> None:
-        self.esperar(lambda: len(self.acabadas()) >= 2, 240, "duas execucoes acabadas")
+        self.esperar(lambda: len(self.acabadas()) >= 2, 720, "duas execucoes acabadas")
         self.relatorio["2. duas execucoes seguidas"] = self.acabadas()[:2]
 
     def falha_visivel(self) -> None:
@@ -170,7 +170,7 @@ class Ensaio:
         antes = len(self.execucoes())
         self.cluster.aplicar([bom | {"data": {"segredos.env": estragado}}])
         try:
-            self.esperar(lambda: any(e["falhas"] for e in self.execucoes()[antes:]), 240, "uma execucao falhada")
+            self.esperar(lambda: any(e["falhas"] for e in self.execucoes()[antes:]), 420, "uma execucao falhada")
             time.sleep(20)
             falhadas = [e for e in self.execucoes()[antes:] if e["falhas"]]
             cronjob = json.loads(self.cluster.exigir("get", "cronjob", JOB, "-o", "json"))
@@ -220,9 +220,9 @@ def verificar(r: dict) -> list[str]:
     um = r.get("1. a linha vencida expira por si", {})
     if um.get("estado") != "cancelada/expirada" or um.get("registo") != "criada>cancelada ttl sistema":
         falhas.append("1: a vencida nao ficou cancelada/expirada pelo sistema, com causa ttl")
-    # O primeiro minuto cheio, mais o arranque do Pod e uma volta.
-    if not isinstance(um.get("segundos desde o CronJob"), int) or um["segundos desde o CronJob"] > 150:
-        falhas.append("1: a vencida nao expirou dentro do primeiro minuto do agendamento")
+    # Os primeiros cinco minutos cheios (`*/5` desde o KAM-421), mais o arranque do Pod e uma volta.
+    if not isinstance(um.get("segundos desde o CronJob"), int) or um["segundos desde o CronJob"] > 390:
+        falhas.append("1: a vencida nao expirou dentro dos primeiros cinco minutos do agendamento")
     duas = r.get("2. duas execucoes seguidas", [])
     if len(duas) != 2 or any((e["sucesso"], e["pods"], e["codigos"]) != (1, 1, [0]) for e in duas):
         falhas.append("2: as duas execucoes nao acabaram ambas com 0, num Pod cada")

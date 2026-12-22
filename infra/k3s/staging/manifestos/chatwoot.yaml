@@ -93,7 +93,7 @@ items:
                     - "-c"
                     - "wget -qO- http://127.0.0.1:3000/api || exit 1"
                 failureThreshold: 10
-                periodSeconds: 15
+                periodSeconds: 30
                 timeoutSeconds: 10
               resources:
                 limits:

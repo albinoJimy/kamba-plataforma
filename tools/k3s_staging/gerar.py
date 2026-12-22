@@ -227,16 +227,27 @@ def memoria(nome: str, caminho: str, tamanho: str | None) -> tuple[dict, dict]:
     return volume, {"mountPath": caminho, "name": nome}
 
 
+#: KAM-421 (decisao do fundador de 2026-12-22): a sonda de 30 em 30 s, com 10 s de prazo, em
+#: vez dos tempos do compose. Medido no no: 36 sondas `exec` de 10 em 10 s eram o grosso dos
+#: ~2 a 3 nucleos do `k3s.service`, e o prazo de 5 s caia com o CPU estrangulado.
+PERIODO_DA_SONDA = 30
+PRAZO_DA_SONDA = 10
+
+
 def _sonda(servico: fonte.Servico) -> dict:
-    comando = ["/bin/sh", "-c", *servico.sonda] if servico.sonda_em_shell else list(servico.sonda)
-    if servico.com_lancador and servico.sonda_em_shell:
-        # O `exec` da sonda nao herda o ambiente do PID 1: o lancador da-lho, como em `prod`.
-        comando = [*fonte.LANCADOR, *comando]
-    return {
-        "exec": {"command": comando},
+    http = servico.sonda_http
+    if http:
+        forma: dict = {"httpGet": {"path": http[0], "port": http[1]}}
+    else:
+        comando = ["/bin/sh", "-c", *servico.sonda] if servico.sonda_em_shell else list(servico.sonda)
+        if servico.com_lancador and servico.sonda_em_shell:
+            # O `exec` da sonda nao herda o ambiente do PID 1: o lancador da-lho, como em `prod`.
+            comando = [*fonte.LANCADOR, *comando]
+        forma = {"exec": {"command": comando}}
+    return forma | {
         "failureThreshold": servico.sonda_tempos["retries"],
-        "periodSeconds": servico.sonda_tempos["interval"],
-        "timeoutSeconds": servico.sonda_tempos["timeout"],
+        "periodSeconds": PERIODO_DA_SONDA,
+        "timeoutSeconds": PRAZO_DA_SONDA,
     }
 
 

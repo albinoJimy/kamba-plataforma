@@ -59,8 +59,8 @@ items:
                     - "-"
                     - "http://127.0.0.1:2019/config/"
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
                   cpu: "500m"

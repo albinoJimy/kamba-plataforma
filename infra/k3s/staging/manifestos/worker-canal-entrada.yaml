@@ -82,14 +82,12 @@ items:
                 - name: "NO_PROXY"
                   value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,langfuse,.internal"
               readinessProbe:
-                exec:
-                  command:
-                    - "node"
-                    - "-e"
-                    - "fetch('http://127.0.0.1:3013/healthz') .then(r => process.exit(r.ok ? 0 : 1)) .catch(() => process.exit(1))"
+                httpGet:
+                  path: "/healthz"
+                  port: 3013
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
                   cpu: "500m"

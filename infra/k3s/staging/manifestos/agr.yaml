@@ -100,14 +100,12 @@ items:
                 - name: "PORT"
                   value: "8000"
               readinessProbe:
-                exec:
-                  command:
-                    - "python"
-                    - "-c"
-                    - "import os, sys, urllib.request; porta = os.environ.get('PORT', '8000'); sys.exit(0 if urllib.request.urlopen( f'http://127.0.0.1:{porta}/healthz', timeout=4).status == 200 else 1)"
+                httpGet:
+                  path: "/healthz"
+                  port: 8000
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
                   cpu: "2000m"

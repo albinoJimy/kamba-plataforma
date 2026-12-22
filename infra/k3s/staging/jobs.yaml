@@ -20,7 +20,7 @@ jobs:
     papeis:
       - kamba_app
       - kamba_batch
-    periodicidade: a cada minuto; o prazo é de 15 minutos de relógio (proposta), e uma encomenda vencida espera no máximo um minuto e uma volta pela expiração
+    periodicidade: a cada cinco minutos em staging (KAM-421, decisão do fundador de 2026-12-22, para cortar Pods num nó de 8 núcleos); o prazo é de 15 minutos de relógio (proposta), e uma encomenda vencida espera no máximo cinco minutos e uma volta pela expiração
     fonte: >-
       Critério 7 do KAM-046 («silêncio ao fim de N → expirada + cancelada», 15 min proposta) e
       services/com/src/orders/owner_confirmation.ts (MINUTOS_PARA_O_DONO; «quem a chama de minuto a minuto
@@ -33,7 +33,7 @@ jobs:
       - services/com/src/orders/varrer_prazo_do_dono.ts
     redes:
       - data
-    cron: "* * * * *"
+    cron: "*/5 * * * *"
     prazo_s: 50
     ambiente:
       NODE_ENV: production

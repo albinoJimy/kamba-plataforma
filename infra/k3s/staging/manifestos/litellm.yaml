@@ -87,7 +87,7 @@ items:
                     - "-c"
                     - "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=2).status==200 else 1)\""
                 failureThreshold: 8
-                periodSeconds: 15
+                periodSeconds: 30
                 timeoutSeconds: 10
               resources:
                 limits:

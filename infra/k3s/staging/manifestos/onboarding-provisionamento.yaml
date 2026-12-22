@@ -71,20 +71,18 @@ items:
                 - name: "PROVISIONAMENTO_PORT"
                   value: "3015"
               readinessProbe:
-                exec:
-                  command:
-                    - "bash"
-                    - "-c"
-                    - "{ printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -c 12 <&3; } 3<>/dev/tcp/127.0.0.1/3015 | grep -q '^HTTP/1\\.[01] 200'"
+                httpGet:
+                  path: "/healthz"
+                  port: 3015
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
-                  cpu: "250m"
+                  cpu: "500m"
                   memory: "54Mi"
                 requests:
-                  cpu: "25m"
+                  cpu: "50m"
                   memory: "27Mi"
               securityContext:
                 allowPrivilegeEscalation: false

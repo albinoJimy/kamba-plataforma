@@ -79,8 +79,8 @@ items:
                     - "-c"
                     - "${KAMBA_QUEUE_CLI:-valkey-cli} ping | grep -q PONG"
                 failureThreshold: 20
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
                   cpu: "1000m"

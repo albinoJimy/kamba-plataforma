@@ -51,8 +51,8 @@ items:
                     - "bash"
                     - "/etc/envoy/sonda.sh"
                 failureThreshold: 6
-                periodSeconds: 10
-                timeoutSeconds: 5
+                periodSeconds: 30
+                timeoutSeconds: 10
               resources:
                 limits:
                   cpu: "500m"
