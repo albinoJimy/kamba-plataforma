@@ -653,7 +653,8 @@ class TestAReferenciaDepoisDoQualPedido(unittest.TestCase):
         declaracoes = _Declaracoes(pm.Declaracao(pm.QUAL_PEDIDO))
         final, _ = self._turno(declaracoes, OUTRO_NUMERO, antes={"em": relogio.agora}, relogio=relogio)
         self.assertEqual(len(declaracoes.chamadas), 1)
-        self.assertEqual(final["avisos"], (tabela.REFERENCIA_EM_FALTA,))
+        # KAM-426: o numero publico consulta-se, e aqui nao e de pedido nenhum.
+        self.assertEqual(final["avisos"], (tabela.PEDIDO_NAO_ENCONTRADO,))
         self.assertIsNone(final["pedido_por_escolher"])
 
     def test_sem_a_pergunta_a_referencia_nao_declara(self) -> None:

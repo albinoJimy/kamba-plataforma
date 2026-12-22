@@ -104,7 +104,7 @@ interface CommerceRegistry {
   releaseReservation(ctx: Ctx, orderId: Uuid, motivo: 'expirada'|'cancelada'|'recusada_dono'): Promise<void>;
   transition(ctx: Ctx, orderId: Uuid, to: OrderState, expectedVersion: number, causa: Cause): Promise<OrderRef>;
   // Leitura
-  getOrder(ctx: Ctx, orderId: Uuid): Promise<OrderView>;
+  getOrder(ctx: Ctx, orderId: Uuid | NumeroPublico): Promise<OrderView>;  // KAM-426: o cliente só conhece o numero_publico
   listOrders(ctx: Ctx, f: OrderFilter): Promise<Page<OrderView>>;
 }
 ```

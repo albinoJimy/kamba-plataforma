@@ -334,7 +334,7 @@ Pipeline de `invoke` (falha-fecha em cada passo): (1) a tool pertence à lista `
 | `get_price_stock(skus[])` | Vendedor | read | — | tenant | Facts `price`, `stock` (com `retrieved_at`); `stock` só num `garantido` que declarou a quantidade (KAM-334) |
 | `propose_cart(items[])` | Vendedor | read | — | tenant + contacto | Calcula total no backend; devolve `cart_id` e fact `total`; sem efeitos |
 | `criar_pedido(cart_id)` | Vendedor | **money** | botão `confirm:{cart_id}` | tenant + contacto | Cria a encomenda e reserva stock 24–72 h na mesma transacção (COM); a cobrança pede-a o PAY ao ler o `order.created`, e não a tool; respeita `valor_max_pedido_minor` (ManualProvider, ADR-013) |
-| `get_order_status(order_id)` | Vendedor | read | — | tenant **e contacto** | Só encomendas do próprio contacto (evita fuga intra-tenant) |
+| `get_order_status(order_id)` | Vendedor | read | — | tenant **e contacto** | O `order_id` ou o `numero_publico`, que é o que o cliente tem (KAM-426). Só encomendas do próprio contacto (evita fuga intra-tenant) |
 | `get_store_info()` | ambas | read | — | tenant | Horário, morada, Plus Code |
 | `list_services()`, `get_availability(serviço, intervalo)` | Serviços | read | — | tenant | Slots como facts `datetime` |
 | `book_slot(slot_id, serviço)` | Serviços | **write** | botão `confirm:{hold_id}` | tenant + contacto | Idempotente por `(contact, slot_id)` |
@@ -662,6 +662,8 @@ Os guardrails determinísticos correm primeiro (custo zero); o classificador bar
   { "type": "total", "fact_id": "f_9" },
   { "type": "buttons", "ids": ["confirm:c_77", "cancel:c_77", "human"] } ] }
 ```
+
+**Quantidade no resumo (KAM-426, *proposta*).** O `show` de um `item` aceita também `qty`: as unidades da linha do carrinho, do *fact* `qty` desse `sku` que o `propose_cart` devolve com o `total`. O resumo que o cliente confirma leva-o sempre.
 
 **Lista seleccionável (bloco `lista`; KAM-375, P13 *select-first* do ADR-L015, decisão do fundador de 2026-12-18).** Distinta do `buttons`, que fica nos ≤ 3 *reply buttons*: até **dez** linhas `{id, titulo}` com `descricao` opcional — a *interactive list* da Meta (título de linha ≤ 24 caracteres, descrição ≤ 72, id ≤ 200; `MAXIMO_DE_LINHAS = 10` no `packages/core-ts/src/outbound/contrato.ts`). **O modelo não escreve ids nem rótulos:** o bloco diz o conjunto (`opcoes` ∈ {`opt`, `var`, `qty`}) e cita os `sku`, e o *renderer* monta cada linha a partir das ofertas e dos *facts* — `opt:{sku}` para um resultado e `var:{sku}` para uma variante, com o nome da oferta por título e o preço do *fact* `price` por descrição; `qty:{n}` para uma quantidade, de 1 até ao *fact* `stock` desse `sku`, no máximo dez. Um rótulo com dígitos só sai por *fact* citado (ADR-007). As linhas saem ao lado do texto, como os botões; uma mensagem leva botões **ou** uma lista, nunca as duas, e no máximo uma lista. O id que volta resolve-se na intenção **antes do LLM** (§15.1): um resultado ou uma variante mostram esse `sku`, uma quantidade é a compra do artigo mostrado.
 

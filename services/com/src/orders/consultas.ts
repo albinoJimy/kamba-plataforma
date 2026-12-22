@@ -549,6 +549,18 @@ export const SQL_VISTA = `
 `;
 
 /**
+ * A mesma vista, pelo `numero_publico`: é o que o cliente tem na mensagem do
+ * pagamento, e o `id` nunca lhe chega (KAM-426). Único por tenant na base
+ * (`orders_mirror_numero_uq`, revisão `0030`).
+ */
+export const SQL_VISTA_POR_NUMERO = `
+  SELECT id, numero_publico, estado, version, total_minor, currency,
+         contact_id, lines_snapshot, criado_at
+    FROM platform.orders_mirror
+   WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
+`;
+
+/**
  * A página do `listOrders`, com os filtros do ISO-10 e o cursor de *keyset*.
  *
  * ## Cada `$n` aparece **uma só vez**, e é o que obriga aos `COALESCE`

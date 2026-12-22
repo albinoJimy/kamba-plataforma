@@ -11,7 +11,7 @@ modulo:
 
 | Veredicto | O `kind` que precisava | Hoje |
 |---|---|---|
-| `qty_unbacked` | `qty` | cai em `stock`, que existe |
+| `qty_unbacked` | `qty` | `qty` (KAM-426) ou `stock` |
 | `datetime_unbacked` | `datetime` + `expiry` | cai em `datetime`, que existe |
 | `discount_unbacked` | `discount` | **nao existe**: toda a percentagem recusa |
 
@@ -333,7 +333,9 @@ def validar(
     por_sku = {o.sku: o for o in ofertas}
     erros: list[Erro] = []
 
-    stocks = tuple(f for f in facts if f.kind == "stock")
+    #: O `qty` (KAM-426) sustenta as unidades de uma linha do carrinho; o vinculo ao
+    #: `sku` da linha vale para os dois.
+    quantidades = tuple(f for f in facts if f.kind in ("stock", "qty"))
     datas = tuple(f for f in facts if f.kind == "datetime")
     #: As formas de cada *fact* **em separado**. Achatar tudo num conjunto so
     #: aceitava a data de um *slot* com a hora de outro: medido pela revisao
@@ -385,14 +387,14 @@ def validar(
                 # ADR-007 assinala para o preco, e a mitigacao que o §9.2 nomeia
                 # para ele e a mesma — «validacao por `kind` e por vinculo».
                 #
-                # Um stock tem sempre `sku` (e por produto), pelo que — ao
+                # Um stock e um `qty` tem sempre `sku` (sao por produto), pelo que — ao
                 # contrario do dinheiro, onde um `total` nao tem — nao ha aqui
                 # caso legitimo sem vinculo.
                 if not any(
                     _inteiro(f.value) == numero.valor
                     and f.sku
                     and f.sku in linha.skus
-                    for f in stocks
+                    for f in quantidades
                 ):
                     erros.append(Erro("qty_unbacked"))
             elif numero.classe == "percentagem":

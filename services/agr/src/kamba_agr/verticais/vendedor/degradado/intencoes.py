@@ -67,7 +67,12 @@ from ....validador.render import (
     PREFIXO_DE_RESULTADO,
     PREFIXO_DE_VARIANTE,
 )
-from ..nos import BOTAO_HUMANO, PREFIXO_DE_CONFIRMACAO, intencao_por_regras
+from ..nos import (
+    BOTAO_HUMANO,
+    PREFIXO_DE_CONFIRMACAO,
+    intencao_por_regras,
+    numero_do_pedido,
+)
 from .textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 
 #: Cada identificador de opcao, na intencao do §7.3 que ele abre. **Nenhuma
@@ -174,8 +179,14 @@ def serve(intencao: str | None) -> bool:
 
 
 def so_uma_referencia(texto: str) -> bool:
-    """Se o turno e **so** a referencia de um pedido. Ver o `_SO_REFERENCIA`."""
-    return bool(_SO_REFERENCIA.match(texto))
+    """Se o turno e **so** a referencia de um pedido. Ver o `_SO_REFERENCIA`.
+
+    Ou o numero publico, com algarismos (KAM-426): e o que o cliente tem na mensagem.
+    """
+    if _SO_REFERENCIA.match(texto):
+        return True
+    so_ela = re.fullmatch(r"\W*(\w{8})\W*", texto)
+    return so_ela is not None and numero_do_pedido(so_ela.group(1)) is not None
 
 
 def intencao_sem_llm(botao: str, texto: str) -> str:

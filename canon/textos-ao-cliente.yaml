@@ -111,6 +111,31 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_JORNADA.pesquisa_expirou"
 
+  # KAM-426: os quatro textos da encomenda, aprovados pelo fundador a 2026-12-22.
+  - id: vendedor_quantas_unidades
+    texto: "Quantas unidades quer deste artigo? Escreva o número."
+    accao_seguinte: "escrever o número de unidades"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_ENCOMENDA.quantas_unidades"
+
+  - id: vendedor_acima_do_maximo
+    texto: "São mais unidades do que consigo registar por aqui. Escreva um número menor, ou fale com a loja."
+    accao_seguinte: "escrever um número menor, ou tocar no botão para falar com a loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_ENCOMENDA.acima_do_maximo"
+
+  - id: vendedor_pedido_nao_encontrado
+    texto: "Não encontrei nenhum pedido seu com essa referência. Confirme o número e envie-o outra vez."
+    accao_seguinte: "confirmar o número do pedido e enviá-lo outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_ENCOMENDA.pedido_nao_encontrado"
+
+  - id: vendedor_compra_por_repetir
+    texto: "Para a compra, escreva-me outra vez o que quer. Trato de um assunto de cada vez."
+    accao_seguinte: "escrever outra vez o que quer comprar"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_ENCOMENDA.compra_por_repetir"
+
   - id: humano_a_caminho
     texto: "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
     accao_seguinte: "esperar: um colega responde nesta conversa"
