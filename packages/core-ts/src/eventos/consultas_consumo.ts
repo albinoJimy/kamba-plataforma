@@ -221,9 +221,27 @@ export const SQL_FECHAR_ACCAO = `
  * (§7.3): sem ele, o reconciliador re-enfileirava para consumidores que **nunca
  * deviam ter recebido** o evento — e a reposição passava a ser uma fuga de
  * finalidade.
+ *
+ * ## E o que a operação mandou reprocessar (KAM-429)
+ *
+ * O segundo ramo. Sem ele, uma entrada `reprocessada` ficava fora por ter linha na
+ * DLQ — aberta ou fechada, o primeiro ramo não distingue —, e o `dlq.py reprocessar`
+ * fechava-a sem que o evento voltasse: um `payment.*` dado como tratado e nunca
+ * aplicado. As condições:
+ *
+ * * **nenhuma** entrada `aberta` (voltou a falhar e espera por uma pessoa) nem
+ *   `descartada` (alguém decidiu que o efeito não se aplica) para o mesmo par;
+ * * sem linha em `events_consumed`: o que já produziu efeito não volta;
+ * * a janela conta-se da **resolução** e não do evento. Uma entrada pode esperar dias
+ *   por quem a repare, e com a janela do evento era aí que não voltava.
+ *
+ * A carência não se aplica: existe para não repor o que acabou de sair para a fila, e
+ * aqui foi uma pessoa que pediu. As mandadas reprocessar vêm primeiro, para um lote
+ * cheio de perdidos não as deixar à espera.
  */
 export const SQL_A_REPOR = `
-  SELECT l.event_id, l.tipo, l.tenant_id, l.agregado_id, s.consumer
+  SELECT l.event_id, l.tipo, l.tenant_id, l.agregado_id, s.consumer,
+         NULL::timestamptz AS reprocessada_at, l.ocorrido_em
     FROM platform.events_log l
     JOIN platform.evt_subscricoes s ON s.tipo = l.tipo AND s.activo
     LEFT JOIN platform.events_consumed c
@@ -234,7 +252,21 @@ export const SQL_A_REPOR = `
      AND l.registado_em < now() - make_interval(secs => $2)
      AND l.envelope->'finalidades' ? s.finalidade
      AND c.event_id IS NULL AND d.event_id IS NULL
-   ORDER BY l.ocorrido_em
+  UNION ALL
+  SELECT l.event_id, l.tipo, l.tenant_id, l.agregado_id, s.consumer,
+         r.reprocessada_at, l.ocorrido_em
+    FROM (SELECT consumer, event_id, max(resolvido_at) AS reprocessada_at
+            FROM platform.events_dlq
+           GROUP BY consumer, event_id
+          HAVING bool_and(estado = 'reprocessada')) r
+    JOIN platform.events_log l ON l.event_id = r.event_id
+    JOIN platform.evt_subscricoes s
+           ON s.consumer = r.consumer AND s.tipo = l.tipo AND s.activo
+   WHERE r.reprocessada_at > now() - make_interval(secs => $1)
+     AND l.envelope->'finalidades' ? s.finalidade
+     AND NOT EXISTS (SELECT 1 FROM platform.events_consumed c
+                      WHERE c.consumer = r.consumer AND c.event_id = r.event_id)
+   ORDER BY reprocessada_at NULLS LAST, ocorrido_em
    LIMIT $3
 `;
 

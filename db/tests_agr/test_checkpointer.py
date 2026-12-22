@@ -96,6 +96,53 @@ class ComCheckpointer(ComAgr):
             )
 
 
+class TestALigacaoCai(ComCheckpointer):
+    """O PostgreSQL larga a tomada e o checkpointer volta (KAM-429)."""
+
+    def abrir(self):
+        conexao = ligacao.ligar("agr")
+        conexao.autocommit = False
+        self.abertas.append(conexao)
+        return conexao
+
+    def cortar(self) -> None:
+        # Mata-se o processo do servidor, que e o que um reinicio faz a cada
+        # ligacao. Fechar do lado de ca provava outra coisa.
+        cursor = self.abertas[-1].cursor()
+        cursor.execute("SELECT pg_backend_pid()")
+        pid = cursor.fetchone()[0]
+        cursor.close()
+        self.abertas[-1].commit()
+        self.semente.execute("SELECT pg_terminate_backend(%s, 5000)", (pid,))
+        self.assertIs(self.semente.fetchone()[0], True)
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.abertas: list = []
+        self.saver = CheckpointerDoAgr(self.abrir(), abrir_ligacao=self.abrir)
+        self.addCleanup(self.saver.fechar)
+
+    def test_volta_a_ler_e_a_gravar_depois_de_a_ligacao_cair(self) -> None:
+        thread = self.thread()
+        asyncio.run(self.saver.aput(config(thread), checkpoint("cp-1"), {}, {}))
+        self.cortar()
+
+        # A primeira falha, de proposito: a tranca da conversa caiu com o
+        # servidor, e so a repeticao do turno a volta a tomar.
+        with self.assertRaises(Exception):
+            asyncio.run(self.saver.aput(config(thread), checkpoint("cp-2"), {}, {}))
+        self.assertEqual(len(self.abertas), 1)
+
+        lido = asyncio.run(self.saver.aget_tuple(config(thread)))
+        assert lido is not None
+        self.assertEqual(lido.checkpoint["id"], "cp-1")
+        asyncio.run(self.saver.aput(config(thread), checkpoint("cp-3"), {}, {}))
+        lido = asyncio.run(self.saver.aget_tuple(config(thread)))
+        assert lido is not None
+        self.assertEqual(lido.checkpoint["id"], "cp-3")
+        self.assertEqual(len(self.abertas), 2)
+
+
 class TestVoltaDaBase(ComCheckpointer):
     def test_o_que_se_grava_volta_igual(self) -> None:
         thread = self.thread()

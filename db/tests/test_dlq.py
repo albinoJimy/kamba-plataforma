@@ -74,13 +74,34 @@ def _inserir(
     erro: str = ERRO_TIPICO,
     idade_horas: int = 0,
     consumer: str | None = None,
+    no_arquivo: bool = True,
+    subscrito: bool = True,
+    finalidade: str = "transacao",
 ) -> int:
     """Uma entrada **aberta** da DLQ. Devolve o `id` que a identidade gerou.
+
+    Com o evento no arquivo e a subscricao activa, que e como uma entrada real nasce:
+    sem eles o `reprocessar` recusa (KAM-429), e e para isso que os dois se desligam.
 
     O envelope e obviamente sintetico e sem P2: a DLQ guarda P0/P1 apenas
     (`docs/tecnica/06` §6.4), e nada aqui e um telefone nem um nome de pessoa.
     """
     event_id = str(uuid.uuid4())
+    consumer = consumer or _consumer()
+    if subscrito:
+        cursor.execute(
+            "INSERT INTO platform.evt_subscricoes (consumer, tipo, finalidade, exige_ordem) "
+            "VALUES (%s, %s, %s, true) ON CONFLICT DO NOTHING",
+            (consumer, tipo, finalidade),
+        )
+    if no_arquivo:
+        cursor.execute(
+            "INSERT INTO platform.events_log (event_id, tipo, versao, tenant_id, agregado_tipo, "
+            "  agregado_id, agregado_seq, ocorrido_em, registado_em, classe_pii, envelope) "
+            "VALUES (%s, %s, 1, %s, 'order', 'agg-dlq', 7, now(), now(), 'P1', "
+            "        '{\"finalidades\": [\"transacao\"]}'::jsonb)",
+            (event_id, tipo, tenant),
+        )
     envelope = {
         "event_id": event_id,
         "tipo": tipo,
@@ -91,7 +112,7 @@ def _inserir(
     cursor.execute(
         SQL_INSERIR,
         (
-            consumer or _consumer(),
+            consumer,
             event_id,
             tipo,
             1,
@@ -134,6 +155,16 @@ class _ComEntradas(ComBase):
             (dlq_id,),
         )
         return tuple(self.cursor.fetchone())
+
+    def consumir(self, dlq_id: int) -> None:
+        """A marca que o consumo deixa quando o efeito se aplica."""
+        self.cursor.execute(
+            "INSERT INTO platform.events_consumed "
+            "  (consumer, event_id, tenant_id, agregado_tipo, agregado_id, agregado_seq) "
+            "SELECT consumer, event_id, tenant_id, 'order', 'agg-dlq', 7 "
+            "  FROM platform.events_dlq WHERE id = %s",
+            (dlq_id,),
+        )
 
     def aprovadores(self, dlq_id: int) -> list[str]:
         return dlq.aprovacoes(self.cursor, dlq_id)
@@ -226,10 +257,86 @@ class TestReprocessar(_ComEntradas):
         self.assertEqual(self.estado(dlq_id), ("reprocessada", True, "ana"))
         self.assertIn(str(dlq_id), mensagem)
 
-    def test_a_mensagem_diz_que_nao_re_enfileira_o_evento(self) -> None:
+    def test_a_mensagem_diz_quem_repoe_e_a_listagem_mostra_a_espera(self) -> None:
         dlq_id = self.entrada("order.created")
         mensagem = dlq.reprocessar(self.cursor, dlq_id, "ana")
-        self.assertIn("reconciliador", mensagem)
+        self.assertIn("reconciliador volta a por o evento na fila", mensagem)
+        # E fica a vista ate o efeito aparecer.
+        (espera,) = dlq.sem_efeito(self.cursor)
+        self.assertEqual(espera.id, dlq_id)
+        self.assertIn("1 reprocessada(s)", dlq.formatar_sem_efeito([espera])[0])
+        self.consumir(dlq_id)
+        self.assertEqual(dlq.sem_efeito(self.cursor), [])
+
+    def test_o_que_o_reconciliador_nao_repunha_recusa_e_fica_aberto(self) -> None:
+        """KAM-429: fechar uma destas era perder o efeito sem ninguem saber."""
+        for campos, motivo in (
+            ({"no_arquivo": False}, "o arquivo"),
+            ({"subscrito": False}, "subscricao activa"),
+            ({"finalidade": "metricas"}, "subscricao activa"),
+        ):
+            with self.subTest(motivo=motivo):
+                dlq_id = self.entrada("payment.confirmed", **campos)
+                with self.assertRaises(dlq.Recusa) as capturado:
+                    dlq.reprocessar(self.cursor, dlq_id, "ana")
+                self.assertIn(motivo, str(capturado.exception))
+                self.assertEqual(self.estado(dlq_id), ("aberta", False, None))
+
+    def _outra_entrada(self, dlq_id: int) -> int:
+        """O mesmo evento a falhar outra vez, depois de a primeira entrada fechar."""
+        self.cursor.execute(
+            "INSERT INTO platform.events_dlq "
+            "  (consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas) "
+            "SELECT consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas "
+            "  FROM platform.events_dlq WHERE id = %s RETURNING id",
+            (dlq_id,),
+        )
+        return int(self.cursor.fetchone()[0])
+
+    def _envelhecer(self, dlq_id: int) -> None:
+        self.cursor.execute(
+            "UPDATE platform.events_dlq SET resolvido_at = now() - interval '25 hours' "
+            " WHERE id = %s",
+            (dlq_id,),
+        )
+
+    def test_depois_de_um_descarte_nao_se_reprocessa(self) -> None:
+        primeira = self.entrada("order.created")
+        dlq.descartar(self.cursor, primeira, "ana")
+        segunda = self._outra_entrada(primeira)
+        with self.assertRaises(dlq.Recusa) as capturado:
+            dlq.reprocessar(self.cursor, segunda, "ana")
+        self.assertIn("ja foi descartado", str(capturado.exception))
+        self.assertEqual(self.estado(segunda)[0], "aberta")
+
+    def test_passada_a_janela_sem_efeito_manda_se_outra_vez(self) -> None:
+        """Sem isto, a que passasse as 24 h ficava sem comando que a repusesse."""
+        dlq_id = self.entrada("order.created")
+        dlq.reprocessar(self.cursor, dlq_id, "ana")
+        self._envelhecer(dlq_id)
+        dlq.reprocessar(self.cursor, dlq_id, "bruno")
+        self.assertEqual(self.estado(dlq_id), ("reprocessada", True, "bruno"))
+        self.assertLess(dlq.sem_efeito(self.cursor)[0].idade_segundos, 3600)
+
+        # Com o efeito aplicado, ou com outra entrada aberta, nao.
+        self._envelhecer(dlq_id)
+        aberta = self._outra_entrada(dlq_id)
+        with self.assertRaises(dlq.Recusa) as capturado:
+            dlq.reprocessar(self.cursor, dlq_id, "carla")
+        self.assertIn("outra entrada aberta", str(capturado.exception))
+        self.cursor.execute("DELETE FROM platform.events_dlq WHERE id = %s", (aberta,))
+        self.consumir(dlq_id)
+        with self.assertRaises(dlq.Recusa) as capturado:
+            dlq.reprocessar(self.cursor, dlq_id, "carla")
+        self.assertIn("esta aplicado", str(capturado.exception))
+        self.assertEqual(self.estado(dlq_id)[2], "bruno")
+
+    def test_o_que_ja_foi_aplicado_fecha_e_diz_que_nada_volta(self) -> None:
+        dlq_id = self.entrada("payment.confirmed")
+        self.consumir(dlq_id)
+        mensagem = dlq.reprocessar(self.cursor, dlq_id, "ana")
+        self.assertIn("ja estava aplicado", mensagem)
+        self.assertEqual(self.estado(dlq_id)[0], "reprocessada")
 
     def test_reprocessar_duas_vezes_recusa_a_segunda(self) -> None:
         dlq_id = self.entrada("order.created")
@@ -427,6 +534,11 @@ class TestComOPapelBatch(ComBase):
         )
         cursor.execute(
             "DELETE FROM platform.events_dlq WHERE starts_with(consumer, %s)",
+            (PREFIXO,),
+        )
+        cursor.execute("DELETE FROM platform.events_log WHERE tenant_id = %s", (self.tenant,))
+        cursor.execute(
+            "DELETE FROM platform.evt_subscricoes WHERE starts_with(consumer, %s)",
             (PREFIXO,),
         )
 
