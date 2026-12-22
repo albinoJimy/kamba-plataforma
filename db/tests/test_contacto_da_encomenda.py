@@ -53,6 +53,9 @@ COLUNAS_DO_AUDIT_APPEND = {
 
 #: Um telefone ficticio, com o 999 que a UIT nao atribui.
 TELEFONE = "+244 999 000 789"
+#: Os nove algarismos do numero nacional, sem o indicativo nem os espacos.
+NACIONAL = re.sub(r"\D", "", TELEFONE)[-9:]
+assert NACIONAL == "999000789"
 
 
 def _revisao() -> tuple[str, str]:
@@ -110,11 +113,15 @@ class TestAuditoriaPeloKambaIdentity(ComBase):
             self.assertEqual(bytes(linha[6]), hashlib.sha256(_texto(ordem, "paga").encode("utf-8")).digest())
             self.assertEqual(linha[7:], (True, True), "o trigger encadeou a linha")
             # Adversarial: nenhuma coluna da linha leva o telefone, nem o resumo dele.
+            # Procura os nove algarismos do numero nacional e nao o «999», que um
+            # uuid4 aleatorio contem em ~0,5% das corridas (KAM-420). Tira o que
+            # nao e algarismo, para apanhar o telefone em qualquer formatacao.
             a.execute(
                 "SELECT count(*) FROM platform.audit_log WHERE tenant_id = %s::uuid "
-                "   AND (actor_id LIKE '%%999%%' OR entity_id LIKE '%%999%%' "
+                "   AND (regexp_replace(actor_id, '[^0-9]', '', 'g') LIKE '%%' || %s || '%%' "
+                "        OR regexp_replace(entity_id, '[^0-9]', '', 'g') LIKE '%%' || %s || '%%' "
                 "        OR payload_hash = sha256(convert_to(%s, 'UTF8')))",
-                (tenant, TELEFONE),
+                (tenant, NACIONAL, NACIONAL, TELEFONE),
             )
             self.assertEqual(a.fetchone()[0], 0)
             a.execute("SELECT count(*) FROM platform.audit_heads WHERE tenant_id = %s::uuid", (tenant,))
