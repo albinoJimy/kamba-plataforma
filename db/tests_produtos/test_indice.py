@@ -706,6 +706,31 @@ class TestResposta(ComIndice):
         linhas = pesquisa.pesquisar(self.conexao, tenant, "arroz")
         self.assertEqual([l["preco_minor"] for l in linhas], [PRECO + 1])
 
+    def test_as_paginas_do_ver_mais_nao_repetem_nem_saltam(self) -> None:
+        """KAM-356: o cursor keyset sobre o `o_score` `real` de uma base real.
+
+        Com o cursor comparado como `double precision`, a ultima oferta de cada
+        pagina voltava na seguinte; o duplo dos ensaios do `libs/py-core` nao
+        tem tipos e nao o via.
+        """
+        tenant = self.tenant_em("ativo")
+        skus = [f"arroz-{i:02d}" for i in range(12)]
+        for i, sku in enumerate(skus):
+            self.criar_oferta(tenant, sku=sku, nome=f"Arroz agulha {i} kg", preco_minor=PRECO + i)
+            self.indexar(tenant, sku)
+        vistos: list[str] = []
+        cursor = None
+        for _ in range(pesquisa.LIMITE_DO_TOTAL // pesquisa.LIMITE_DA_PAGINA):
+            procura = pesquisa.procurar(
+                self.conexao, tenant, "arroz", pagina=True,
+                limite=pesquisa.LIMITE_DA_PAGINA, cursor_da_pagina=cursor,
+            )
+            vistos += [linha["sku"] for linha, _ in procura.linhas[: pesquisa.LIMITE_DA_PAGINA]]
+            if not procura.ha_mais:
+                break
+            cursor = procura.proximo_cursor
+        self.assertEqual(sorted(vistos), skus, "cada oferta uma vez: nem repete nem salta")
+
     def test_o_tecto_dito_no_texto_filtra_a_oferta_viva(self) -> None:
         """KAM-355: o tecto que o cliente diz na pergunta («ate X») corta a oferta
         acima dele, **sem** o parametro explicito.

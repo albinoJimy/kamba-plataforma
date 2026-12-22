@@ -1,6 +1,6 @@
 """A medicao de latencia do indice (KAM-061, criterio 10): instrumento, fora do CI.
 
-    python db/desempenho_indice.py [relatorio.json]
+    python db/desempenho_indice.py [--pagina] [relatorio.json]
 
 Levanta o PostgreSQL do *gate* (a mesma imagem, por *digest*), aplica os papeis e
 as migracoes ate a cabeca, semeia **um tenant de 5 000 documentos sinteticos** —
@@ -12,6 +12,14 @@ chamador do §6.2:
     lexical    idx.candidatos com `p_qvec` nulo            alvo p95 <= 80 ms
     hibrido    idx.candidatos com vector (excl. embedding) alvo p95 <= 120 ms
     resposta   kamba_core.idx.pesquisa.pesquisar, lexical  (criterio do epic: p95 <= 300 ms)
+    pagina     kamba_core.idx.pesquisa.procurar(pagina=True), a pagina de cinco do
+               «ver mais» (KAM-356): a primeira e as seguintes pelo cursor keyset,
+               ate as tres paginas                       (p95 <= 300 ms, §6.4)
+
+Com `--pagina` so corre o modo `pagina` (o gate de latencia do KAM-356). O modo
+chama o `procurar` como o executor do AGR (`tls/idx.py`) o chama, sem o limiar
+do pontuador, que e Python sobre cinco linhas; e conta as ofertas repetidas
+entre paginas da mesma pesquisa, que o keyset promete que sao zero.
 
 O relatorio leva os percentis e o **ambiente** (versoes do servidor e do
 pgvector, a imagem, o sistema, os nucleos), que e a metade do criterio que
@@ -54,7 +62,8 @@ DOCUMENTOS = 5_000
 #: Execucoes por modo (criterio 10).
 EXECUCOES = 500
 #: Os alvos do criterio 10, em ms, e o da recuperacao total (epic, §2).
-ALVOS = {"lexical": 80.0, "hibrido": 120.0, "resposta": 300.0}
+ALVOS = {"lexical": 80.0, "hibrido": 120.0, "resposta": 300.0,
+         "pagina_1": 300.0, "pagina_seguinte": 300.0}
 #: A semente do gerador: a mesma corrida gera o mesmo catalogo e as mesmas perguntas.
 SEMENTE = 61
 
@@ -137,7 +146,7 @@ def _semear(admin, tenant: str, embeddings: bool) -> None:
     cursor.execute("ANALYZE platform.offer_terms")
 
 
-def _dentro(relatorio: str | None) -> int:
+def _dentro(relatorio: str | None, so_pagina: bool = False) -> int:
     import bootstrap
     import indice
     import ligacao
@@ -166,14 +175,15 @@ def _dentro(relatorio: str | None) -> int:
     perguntas = _perguntas(gerador)
     alvo = tenants[0]
     app = ligacao.ligar("app")
-    medidas: dict[str, list[float]] = {"lexical": [], "hibrido": [], "resposta": []}
-    vazias = {"lexical": 0, "hibrido": 0, "resposta": 0}
+    modos = () if so_pagina else ("lexical", "hibrido", "resposta")
+    medidas: dict[str, list[float]] = {modo: [] for modo in modos}
+    vazias = dict.fromkeys(modos, 0)
     vector_da_pergunta = _vector(gerador)
     from kamba_core.idx.texto import consulta
 
-    servidor: dict[str, list[float]] = {"lexical": [], "hibrido": []}
+    servidor: dict[str, list[float]] = {modo: [] for modo in modos[:2]}
     planos: dict[str, object] = {}
-    for modo in ("lexical", "hibrido"):
+    for modo in modos[:2]:
         for i in range(EXECUCOES):
             pergunta = consulta(perguntas[i % len(perguntas)])
             argumentos = (alvo, pergunta.q_norm, pergunta.q_or,
@@ -203,11 +213,33 @@ def _dentro(relatorio: str | None) -> int:
             app.rollback()
             servidor[modo].append(float(plano[0]["Execution Time"]))
             planos.setdefault(modo, plano[0]["Plan"])
-    for i in range(EXECUCOES):
+    for i in range(EXECUCOES if "resposta" in modos else 0):
         t0 = time.perf_counter()
         linhas = pesquisa.pesquisar(app, alvo, perguntas[i % len(perguntas)])
         medidas["resposta"].append((time.perf_counter() - t0) * 1000)
         vazias["resposta"] += not linhas
+    # KAM-356: a pagina do «ver mais», seguida pelo cursor ate ao total de quinze.
+    medidas["pagina_1"], medidas["pagina_seguinte"] = [], []
+    vazias["pagina_1"] = vazias["pagina_seguinte"] = 0
+    repeticoes = 0
+    for i in range(EXECUCOES):
+        cursor_da_pagina = None
+        vistos: set[str] = set()
+        for n in range(pesquisa.LIMITE_DO_TOTAL // pesquisa.LIMITE_DA_PAGINA):
+            modo = "pagina_1" if n == 0 else "pagina_seguinte"
+            t0 = time.perf_counter()
+            procura = pesquisa.procurar(
+                app, alvo, perguntas[i % len(perguntas)], pagina=True,
+                limite=pesquisa.LIMITE_DA_PAGINA, cursor_da_pagina=cursor_da_pagina,
+            )
+            medidas[modo].append((time.perf_counter() - t0) * 1000)
+            mostradas = [linha["sku"] for linha, _ in procura.linhas[: pesquisa.LIMITE_DA_PAGINA]]
+            vazias[modo] += not mostradas
+            repeticoes += len(vistos.intersection(mostradas))
+            vistos.update(mostradas)
+            if not (procura.ha_mais and procura.proximo_cursor):
+                break
+            cursor_da_pagina = procura.proximo_cursor
 
     cursor.execute("SELECT version()")
     versao = cursor.fetchone()[0]
@@ -218,8 +250,9 @@ def _dentro(relatorio: str | None) -> int:
     )
     ann = cursor.fetchone()[0]
     resultado = {
-        "ticket": "KAM-061",
-        "criterio": 10,
+        "ticket": "KAM-356" if so_pagina else "KAM-061",
+        "criterio": 5 if so_pagina else 10,
+        "repeticoes_entre_paginas": repeticoes,
         "documentos_por_tenant": DOCUMENTOS,
         "tenants": len(tenants),
         "execucoes_por_modo": EXECUCOES,
@@ -237,6 +270,7 @@ def _dentro(relatorio: str | None) -> int:
                    "dentro_do_alvo": _percentis(amostras)["p95"] <= ALVOS[modo],
                    "respostas_vazias": vazias[modo]}
             for modo, amostras in medidas.items()
+            if amostras
         },
         "ambiente": {
             "servidor": versao,
@@ -258,11 +292,14 @@ def _dentro(relatorio: str | None) -> int:
         Path(relatorio).with_suffix(".planos.json").write_text(
             json.dumps(planos, indent=1), encoding="utf-8"
         )
-    return 0 if all(m["dentro_do_alvo"] for m in resultado["modos"].values()) else 1
+    dentro = all(m["dentro_do_alvo"] for m in resultado["modos"].values())
+    return 0 if dentro and repeticoes == 0 else 1
 
 
 def _correr(ambiente: dict[str, str], _suite: str) -> int:
     argumentos = [sys.executable, str(Path(__file__).resolve()), "--dentro"]
+    if os.environ.get("KAMBA_IDX_SO_PAGINA"):
+        argumentos.append("--pagina")
     if os.environ.get("KAMBA_IDX_RELATORIO"):
         argumentos.append(os.environ["KAMBA_IDX_RELATORIO"])
     return subprocess.run(argumentos, cwd=DB, env=ambiente, timeout=3600).returncode
@@ -270,7 +307,12 @@ def _correr(ambiente: dict[str, str], _suite: str) -> int:
 
 def main(argv: list[str]) -> int:
     if argv and argv[0] == "--dentro":
-        return _dentro(argv[1] if len(argv) > 1 else None)
+        so_pagina = argv[1:2] == ["--pagina"]
+        resto = argv[2:] if so_pagina else argv[1:]
+        return _dentro(resto[0] if resto else None, so_pagina)
+    if argv and argv[0] == "--pagina":
+        os.environ["KAMBA_IDX_SO_PAGINA"] = "1"
+        argv = argv[1:]
     if len(argv) > 1:
         print(__doc__, file=sys.stderr)
         return 2
