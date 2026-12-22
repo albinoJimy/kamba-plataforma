@@ -94,7 +94,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `encomenda` (aresta 14 -> `order_status`).
 #: **1.6.1:** o aviso `PAGAMENTO_JA_PAGO` (emenda de 17-12 ao KAM-318); *patch*,
 #: como a 1.3.2 que trouxe os dois do pagamento: sem campo, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.6.1"
+#: **1.7.0:** o KAM-426 acrescenta um campo ao estado, do turno
+#: (`mensagens_do_turno`), as `ofertas` ao `cart` e os avisos `QUANTIDADE_EM_FALTA`,
+#: `QUANTIDADE_ACIMA_DO_MAXIMO`, `PEDIDO_NAO_ENCONTRADO` e `COMPRA_POR_REPETIR`. Pela leitura do 1.4.0: nao e *patch*; nao e *major* (um
+#: *checkpoint* da 1.6.1 le-se sem eles). Sem nos nem arestas novos.
+VERSAO_DO_GRAFO: Final = "1.7.0"
 
 #: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -239,6 +243,20 @@ PAGAMENTO_QUAL_PEDIDO: Final = "PAGAMENTO_QUAL_PEDIDO"
 PAGAMENTO_JA_PAGO: Final = "PAGAMENTO_JA_PAGO"
 AVISOS_DO_PAGAMENTO: Final = (PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO)
 
+#: Os quatro do KAM-426. Nascem em nos nossos, pela razao do `STALE_CONFIRMATION`:
+#:
+#: * `QUANTIDADE_EM_FALTA` — o cliente quer o artigo e nao se percebe quantos («camisa
+#:   azul 5», «2 ou 3», «umas camisas»). Pergunta-se, e nao se propoe carrinho;
+#: * `PEDIDO_NAO_ENCONTRADO` — a referencia dada nao e de um pedido deste contacto. O
+#:   `NOT_FOUND` diz «esse artigo no catalogo», e isto e um pedido.
+QUANTIDADE_EM_FALTA: Final = "QUANTIDADE_EM_FALTA"
+PEDIDO_NAO_ENCONTRADO: Final = "PEDIDO_NAO_ENCONTRADO"
+#: O cliente pediu mais unidades do que o carrinho leva: diz-se, e oferece-se a loja.
+QUANTIDADE_ACIMA_DO_MAXIMO: Final = "QUANTIDADE_ACIMA_DO_MAXIMO"
+#: O lote trazia um pagamento ou um pedido por consultar **e** uma compra: trata-se o
+#: primeiro, e diz-se que a compra ficou por tratar.
+COMPRA_POR_REPETIR: Final = "COMPRA_POR_REPETIR"
+
 #: O dominio fechado de `state.avisos` (emenda 1.40, mais o do KAM-037 e os tres
 #: do KAM-062). Os sete primeiros sao erros tipados do §6.5 que o §6.5 manda o
 #: `compose` explicar; os outros nascem em nos nossos. **Fechado** porque o `compose` decide por
@@ -259,6 +277,10 @@ AVISOS: Final = (
     PESQUISA_EXPIRADA,
     *AVISOS_DO_ORCAMENTO,
     *AVISOS_DO_PAGAMENTO,
+    QUANTIDADE_EM_FALTA,
+    PEDIDO_NAO_ENCONTRADO,
+    COMPRA_POR_REPETIR,
+    QUANTIDADE_ACIMA_DO_MAXIMO,
 )
 
 #: Os desfechos da linha 4 — porque e que um turno nao corre (§3.31).

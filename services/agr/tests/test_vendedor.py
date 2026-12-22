@@ -1111,7 +1111,7 @@ class TestIsolamentoX09(unittest.TestCase):
 
         # A tool **foi** chamada, e e isso que faz deste ensaio uma prova.
         self.assertEqual(backend.chamadas.get("get_order_status"), 1)
-        self.assertIn("NOT_FOUND", final["avisos"])
+        self.assertIn("PEDIDO_NAO_ENCONTRADO", final["avisos"])
         self.assertNotIn(self.CANARIO, saida.textos[0])
         self.assertNotIn("ABC-999", saida.textos[0])
 
@@ -1457,11 +1457,12 @@ class TestOutrosNos(unittest.TestCase):
         self.assertEqual(nos_mod.SEQ_DO_ENVIO, 0)
 
     def test_a_quantidade_le_se_do_texto_e_tem_omissao(self) -> None:
-        self.assertEqual(nos_mod.quantidade_pedida("quero 3 camisas"), 3)
-        self.assertEqual(nos_mod.quantidade_pedida("quero camisas"), 1)
+        self.assertEqual(nos_mod.ler_quantidade("quero 3 camisas").valor, 3)
+        self.assertEqual(nos_mod.ler_quantidade("quero camisas"), nos_mod.SEM_QUANTIDADE)
         # Um `sku` com digitos **nao** e uma quantidade.
-        self.assertEqual(nos_mod.quantidade_pedida("quero o SKU-100"), 1)
-        self.assertEqual(nos_mod.quantidade_pedida("quero 200 camisas"), 1)
+        self.assertEqual(nos_mod.ler_quantidade("quero o SKU-100", "Camisa"), nos_mod.SEM_QUANTIDADE)
+        # KAM-426: dava uma, porque so se liam um ou dois algarismos.
+        self.assertEqual(nos_mod.ler_quantidade("quero 200 camisas").valor, 200)
 
     def test_a_apresentacao_nomeia_a_loja_com_ou_sem_digitos(self) -> None:
         """KAM-235: «Kero 24» entra tal como e.
@@ -1730,10 +1731,13 @@ class TestAchadosDaRevisao(unittest.TestCase):
         )
         for texto, esperado in casos:
             with self.subTest(texto=texto):
-                self.assertEqual(nos_mod.quantidade_pedida(texto), esperado)
+                leitura = nos_mod.ler_quantidade(texto, "Camisa Azul")
+                self.assertFalse(leitura.duvida)
+                self.assertEqual(leitura.valor or 1, esperado)
 
     def test_dois_candidatos_a_discordar_nao_se_adivinham(self) -> None:
-        self.assertEqual(nos_mod.quantidade_pedida("quero 3 camisas e 5 unidades"), 1)
+        """Voltava-se a uma; desde o KAM-426 pergunta-se."""
+        self.assertTrue(nos_mod.ler_quantidade("quero 3 camisas e 5 unidades").duvida)
 
     def test_o_carrinho_leva_a_quantidade_e_nao_o_numero_do_texto(self) -> None:
         conversa = _Conversa()

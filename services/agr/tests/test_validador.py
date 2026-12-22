@@ -204,7 +204,7 @@ class TestMoeda(unittest.TestCase):
         leia como mais forte do que e.
         """
         # Os dois de pagamento do KAM-284 sao identificadores, e nao moeda.
-        self.assertEqual(KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference"))
+        self.assertEqual(KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference", "qty"))
         self.assertNotIn("currency", KINDS)
         self.assertNotIn("discount", KINDS)
 
@@ -817,7 +817,7 @@ class TestRenderer(_ComCatalogo):
         """Criterio 5, **estrutural**: os digitos de uma descricao da PME nao
         tem bloco por onde chegar ao cliente.
         """
-        self.assertEqual(render.CAMPOS_DE_ITEM, ("name", "price", "stock"))
+        self.assertEqual(render.CAMPOS_DE_ITEM, ("name", "price", "stock", "qty"))
         self.assertNotIn("description", render.CAMPOS_DE_ITEM)
         self.assertNotIn("descricao", render.Oferta.__dataclass_fields__)
 

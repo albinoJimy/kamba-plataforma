@@ -3,7 +3,7 @@
  * (KAM-178, critérios 3 e 4).
  *
  * ```text
- * getOrder(ctx, orderId)  -> OrderView            SQL_VISTA
+ * getOrder(ctx, orderId)  -> OrderView            SQL_VISTA, ou SQL_VISTA_POR_NUMERO
  * listOrders(ctx, filtro) -> Page<OrderView>      SQL_LISTAR
  * ```
  *
@@ -59,7 +59,8 @@ import {
   type ResultadoFinal,
 } from "../port/contrato.ts";
 import type { LinhaDaEncomenda } from "./contrato.ts";
-import { SQL_LISTAR, SQL_VISTA } from "./consultas.ts";
+import { SQL_LISTAR, SQL_VISTA, SQL_VISTA_POR_NUMERO } from "./consultas.ts";
+import { ALFABETO } from "./intents.ts";
 import { concatenar, lerSegredo, type AnelDoSegredo } from "./intents.ts";
 import type { Leitura } from "./cart.ts";
 
@@ -268,6 +269,14 @@ function instante(valor: unknown): string {
   return valor instanceof Date ? valor.toISOString() : String(valor);
 }
 
+/** Os oito caracteres do `platform.order_numero_publico()`, em qualquer caixa. */
+const NUMERO_PUBLICO = new RegExp(`^[${ALFABETO}]{8}$`, "i");
+
+/** Se a referência tem a forma de um `numero_publico` (KAM-426). */
+export function eNumeroPublico(referencia: string): boolean {
+  return NUMERO_PUBLICO.test(referencia);
+}
+
 /**
  * `getOrder`: a `OrderView` de uma encomenda do tenant do `ctx`.
  *
@@ -276,13 +285,20 @@ function instante(valor: unknown): string {
  * tua é que não é»), que é exactamente a pergunta que o ISO-01..08 faz. É a
  * mesma escolha que o `get_order_status` da TLS escreveu para o seu próprio
  * âmbito.
+ *
+ * **O `orderId` pode ser o `numero_publico`** (KAM-426): o cliente só conhece esse, e o
+ * agente não tem como o traduzir. As duas formas não se confundem — um UUID tem 36
+ * caracteres. O âmbito do contacto continua a ser de quem chama.
  */
 export async function getOrder(
   l: Leitura,
   orderId: string,
 ): Promise<ResultadoFinal<OrderView>> {
-  if (!eUuid(orderId)) return erro("VALIDATION_ERROR");
-  const linhas = await l.repo.noTenant(SQL_VISTA, [orderId]);
+  const porNumero = eNumeroPublico(orderId);
+  if (!porNumero && !eUuid(orderId)) return erro("VALIDATION_ERROR");
+  const linhas = porNumero
+    ? await l.repo.noTenant(SQL_VISTA_POR_NUMERO, [orderId.toUpperCase()])
+    : await l.repo.noTenant(SQL_VISTA, [orderId]);
   const linha = linhas[0];
   if (linha === undefined) return erro("NOT_FOUND");
   return ok(comoVista(linha));

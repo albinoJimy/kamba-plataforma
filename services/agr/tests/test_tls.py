@@ -2010,8 +2010,9 @@ class TestFactParaOKam032(_Base):
         # O `quote_price` entrou com a tool que o produz (KAM-123, §3.7 do
         # dicionario), que e a regra, e o `count` com o `get_catalog_status`
         # (KAM-119), e os dois de pagamento com a leitura da cobranca no COM
-        # (KAM-284); os tres do KAM-032 continuam por entrar.
-        self.assertEqual(erros.KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference"))
+        # (KAM-284). O `qty` entrou com o `propose_cart` que o produz (KAM-426); o
+        # `name` e o `discount` do KAM-032 continuam por entrar.
+        self.assertEqual(erros.KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference", "qty"))
         dividas = (_RAIZ / "docs/dividas-documentais.md").read_text(encoding="utf-8")
         for kind in ("`name`", "`qty`", "`discount`"):
             self.assertIn(kind, dividas)

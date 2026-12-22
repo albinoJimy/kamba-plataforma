@@ -145,7 +145,11 @@ _IDENTIFICADOR_DE_PAGAMENTO: Final = re.compile(r"[0-9]+")
 #: `description`**, e e isso que torna o criterio 5 estrutural em vez de uma
 #: regra: nao ha bloco por onde um digito de uma descricao escrita pela PME
 #: possa chegar ao cliente.
-CAMPOS_DE_ITEM: Final = ("name", "price", "stock")
+#: O `qty` (KAM-426) sao as unidades da linha do carrinho, do *fact* `qty` do `sku`.
+CAMPOS_DE_ITEM: Final = ("name", "price", "stock", "qty")
+
+#: O que um `item` mostra quando o bloco nao o diz. **Sem o `qty`**: so um carrinho o tem.
+CAMPOS_POR_OMISSAO: Final = ("name", "price", "stock")
 
 #: O maximo de opcoes numa lista interactiva (`docs/tecnica/02` §8.2, limite da
 #: Meta, CONFIRMADO).
@@ -382,6 +386,12 @@ def preco_display(centimos: int, preco_tipo: str) -> str:
     return f"a partir de {valor}" if preco_tipo == PRECO_A_PARTIR_DE else valor
 
 
+def quantidade_display(unidades: int) -> str:
+    """«1 unidade», «36 unidades», «1 000 unidades» (KAM-426)."""
+    grupos = f"{unidades:,}".replace(",", " ")
+    return f"{grupos} unidade" if unidades == 1 else f"{grupos} unidades"
+
+
 def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> str:
     sku = bloco.get("sku")
     if not isinstance(sku, str) or not sku:
@@ -390,7 +400,7 @@ def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> st
     if oferta is None:
         raise BlocoInvalidoError(f"o `sku` {sku!r} nao esta no *output* da tool")
 
-    mostrar = bloco.get("show", list(CAMPOS_DE_ITEM))
+    mostrar = bloco.get("show", list(CAMPOS_POR_OMISSAO))
     if not isinstance(mostrar, (list, tuple)):
         raise BlocoInvalidoError("`show` tem de ser uma lista")
     desconhecidos = [c for c in mostrar if c not in CAMPOS_DE_ITEM]
@@ -420,6 +430,12 @@ def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> st
                 raise BlocoInvalidoError(f"sem *fact* `stock` inteiro para {sku!r}")
             # KAM-358 («Esconder os dois»): o numero exacto nao sai; so a falta.
             partes.append("sem stock" if quantos <= 0 else "em stock")
+        elif campo == "qty":
+            fact = _fact(facts, kind="qty", sku=sku)
+            unidades = _inteiro(fact.value) if fact is not None else None
+            if unidades is None or unidades <= 0:
+                raise BlocoInvalidoError(f"sem *fact* `qty` positivo para {sku!r}")
+            partes.append(quantidade_display(unidades))
     if not partes:
         # `show: []` e a lista dos pendentes ao dono (KAM-220): o lojista
         # responde pelo `sku`, e a decisao do KAM-358 e sobre o que o cliente ve.

@@ -94,6 +94,7 @@ from ...validador.veredicto import Policy, medir_validacao, validar
 from .arestas import (
     ARTIGO_EM_FALTA,
     AVISOS,
+    COMPRA_POR_REPETIR,
     INTENCOES,
     MOEDA_ESTRANGEIRA,
     ORCAMENTO_EM_CURSO,
@@ -103,14 +104,27 @@ from .arestas import (
     PAGAMENTO_DECLARADO,
     PAGAMENTO_JA_PAGO,
     PAGAMENTO_QUAL_PEDIDO,
+    PEDIDO_NAO_ENCONTRADO,
     PERGUNTAS_DO_IDX,
     PESQUISA_EXPIRADA,
+    QUANTIDADE_ACIMA_DO_MAXIMO,
+    QUANTIDADE_EM_FALTA,
     RECUSAS,
     REFERENCIA_EM_FALTA,
     STALE_CONFIRMATION,
     TERMO_AMBIGUO,
     TERMO_DESCONHECIDO,
     VERSAO_DO_GRAFO,
+)
+from .quantidade import (
+    PALAVRAS_DE_QUANTIDADE,
+    SEM_QUANTIDADE,
+    Leitura,
+    UNIDADES_DE_VENDA,
+    comeca_por_quantidade,
+    ler_quantidade,
+    nucleo_do_nome,
+    palavras_soltas,
 )
 
 # --------------------------------------------------------------------- tectos
@@ -291,13 +305,34 @@ TEXTOS_DA_JORNADA: Final = {
     # O «quero comprar» que nao nomeia o artigo, sem oferta recente.
     "qual_artigo": "Qual é o artigo que quer comprar? Diga-me o nome.",
     # O passo seguinte depois de um artigo com stock, sem carrinho no turno. Pede
-    # a forma que o `classify` e o `quantidade_pedida` leem («quero 2»): um
+    # a forma que o `classify` e o `ler_quantidade` leem («quero 2»): um
     # numero solto nao e compra, e sem digitos, que um bloco `text` nao leva.
     "passo_seguinte": "Quer encomendar? Escreva «quero» e o número de unidades.",
     # KAM-356: um «ver mais» de uma pesquisa antiga (expirada ou ja substituida),
     # aprovado pelo fundador a 2026-12-21 («Aprovo o texto»).
     # Nao reabre a pagina antiga — pede uma pesquisa nova.
     "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
+}
+
+#: KAM-426. Aprovados pelo fundador a 2026-12-22, registados em `canon/textos-ao-cliente.yaml`.
+TEXTOS_DA_ENCOMENDA: Final = {
+    # Nao se percebeu quantas unidades. A resposta pode ser so o numero.
+    "quantas_unidades": "Quantas unidades quer deste artigo? Escreva o número.",
+    # A referencia dada nao e de um pedido deste contacto. A mesma frase para um que nao
+    # existe e para um que e de outra pessoa (§6.2).
+    "pedido_nao_encontrado": (
+        "Não encontrei nenhum pedido seu com essa referência. Confirme o número e "
+        "envie-o outra vez."
+    ),
+    # Mais do que o `QUANTIDADE_MAXIMA` do carrinho. Sem o numero: o tecto e *proposta*.
+    "acima_do_maximo": (
+        "São mais unidades do que consigo registar por aqui. Escreva um número menor, "
+        "ou fale com a loja."
+    ),
+    # O cliente falou de um pagamento ou de um pedido e, no mesmo instante, de uma compra.
+    "compra_por_repetir": (
+        "Para a compra, escreva-me outra vez o que quer. Trato de um assunto de cada vez."
+    ),
 }
 
 #: Um digito, para as guardas que precisam de saber se um texto leva numeros.
@@ -324,6 +359,10 @@ FRASE_DO_AVISO: Final = {
         "Diga-me a referência do pedido e eu consulto-o."
     ),
     ARTIGO_EM_FALTA: TEXTOS_DA_JORNADA["qual_artigo"],
+    QUANTIDADE_EM_FALTA: TEXTOS_DA_ENCOMENDA["quantas_unidades"],
+    QUANTIDADE_ACIMA_DO_MAXIMO: TEXTOS_DA_ENCOMENDA["acima_do_maximo"],
+    PEDIDO_NAO_ENCONTRADO: TEXTOS_DA_ENCOMENDA["pedido_nao_encontrado"],
+    COMPRA_POR_REPETIR: TEXTOS_DA_ENCOMENDA["compra_por_repetir"],
     # KAM-356: o «ver mais» velho. Nasce no `retrieve`, mostra-se no `unknown_reply`.
     PESQUISA_EXPIRADA: TEXTOS_DA_JORNADA["pesquisa_expirou"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
@@ -661,7 +700,82 @@ def _texto_do_turno(estado: Mapping[str, Any]) -> str:
     """
     if estado.get("input_kind") == "interactive":
         return ""
-    return _texto_do_cliente(estado)
+    return _texto_a_tratar(estado)
+
+
+def _mensagens_deste_turno(estado: Mapping[str, Any]) -> list[str]:
+    """Os textos do cliente que **este** turno junta, por ordem (KAM-426).
+
+    Mensagens a menos de 1,5 s umas das outras correm num turno so (KAM-025), e ate aqui
+    so a ultima decidia: «quero a camisa azul» e «duas» davam um turno sobre «duas». Sem
+    os ids (um estado que nao veio do `turno.py`), a ultima.
+    """
+    ids = set(estado.get("mensagens_do_turno") or ())
+    textos: list[str] = []
+    for mensagem in estado.get("messages") or ():
+        e_mapa = isinstance(mensagem, Mapping)
+        quem = mensagem.get("id") if e_mapa else getattr(mensagem, "id", None)
+        conteudo = mensagem.get("content") if e_mapa else getattr(mensagem, "content", "")
+        if quem in ids and isinstance(conteudo, str) and conteudo.strip():
+            textos.append(conteudo)
+    return textos or [_texto_do_cliente(estado)]
+
+
+#: O que, depois de um «cancelar» no mesmo lote, e um pedido novo. Sem o `encomenda` nem
+#: o `pagamento_estado`: «cancela» e «a minha encomenda» sao um cancelamento em duas partes.
+#: Um «ja paguei» e um numero de pedido contam (`_fala_de_um_pedido`).
+_RECOMECA: Final = ("humano", "info_loja", "comprar", "preco_stock", "produto")
+
+
+def _fala_de_um_pedido(texto: str) -> bool:
+    """Se a mensagem declara um pagamento ou traz o numero de um pedido."""
+    return declarou_pagamento(texto) or numero_do_pedido(texto) is not None
+
+
+def _separar_o_pedido_da_compra(textos: list[str]) -> tuple[bool, list[str]]:
+    """Num lote com um pagamento (ou um pedido por consultar) e uma compra, o primeiro.
+
+    Um turno trata um assunto, e o dinheiro ja pago vem primeiro. A compra nao se perde
+    calada: o `order_status` diz para a repetir (`COMPRA_POR_REPETIR`).
+    """
+    if len(textos) < 2:
+        return False, textos
+    pedidos = [t for t in textos if _fala_de_um_pedido(t)]
+    resto = "\n".join(t for t in textos if not _fala_de_um_pedido(t))
+    if pedidos and (intencao_por_regras(resto) == "comprar" or compra_pela_quantidade(resto)):
+        return True, pedidos
+    return False, textos
+
+
+def _separar_o_cancelamento(estado: Mapping[str, Any]) -> tuple[bool, list[str]]:
+    """Se o lote largou o carrinho **e pediu outra coisa a seguir**, e o que ficou por tratar.
+
+    «cancela» e «quero 2 da azul», no mesmo lote: responder so ao «cancela» deixava a compra
+    sem resposta (I1), e tratar so a compra deixava o carrinho antigo. Vale o ultimo
+    cancelamento, e um pedido so conta se vier **depois** dele.
+    """
+    textos = _mensagens_deste_turno(estado)
+    for i in range(len(textos) - 1, -1, -1):
+        if pediu_cancelamento(textos[i]):
+            resto = textos[i + 1 :]
+            junto = "\n".join(resto)
+            if resto and (
+                intencao_por_regras(junto) in _RECOMECA
+                or compra_pela_quantidade(junto)
+                or any(_fala_de_um_pedido(t) for t in resto)
+            ):
+                return True, resto
+            break
+    return False, textos
+
+
+def _texto_a_tratar(estado: Mapping[str, Any]) -> str:
+    """O que o turno tem para tratar, uma mensagem por linha (KAM-426).
+
+    Num toque nao ha mensagem nova, e e a ultima frase guardada, como o
+    `_texto_do_cliente`: quem nao a quer pergunta ao `_texto_do_turno`.
+    """
+    return "\n".join(_separar_o_pedido_da_compra(_separar_o_cancelamento(estado)[1])[1])
 
 
 #: As frases que **oferecem** um colega, e que por isso levam o botao
@@ -685,6 +799,9 @@ def oferece_um_colega(texto: str) -> bool:
 _SIM_A_OFERTA: Final = re.compile(
     r"^\W*(?:sim|pode ser|claro|ok|quero|(?:um |o )?colega|sim,? (?:por favor|quero|pode ser|(?:um |o )?colega))\W*$"
 )
+
+
+_CORTESIA: Final = re.compile(r"^\W*(?:por favor|pfv|se faz favor|(?:muito )?obrigad[oa])?\W*$")
 
 
 def _ultima_resposta(estado: Mapping[str, Any]) -> str:
@@ -711,7 +828,15 @@ def aceitou_o_colega(estado: Mapping[str, Any], texto: str) -> bool:
 
     oferta = _ultima_resposta(estado).rstrip()
     return (
-        bool(_SIM_A_OFERTA.search(sem_acento(texto.lower())))
+        # Por mensagem (KAM-426): «sim» e «por favor» chegam no mesmo lote. O resto tem de
+        # ser cortesia: «sim» e «quero comprar 2 camisas» e uma compra.
+        any(_SIM_A_OFERTA.search(sem_acento(linha.lower())) for linha in texto.split("\n"))
+        and all(
+            _SIM_A_OFERTA.search(sem_acento(linha.lower()))
+            or e_saudacao(linha)
+            or _CORTESIA.match(sem_acento(linha.lower()))
+            for linha in texto.split("\n")
+        )
         and oferece_um_colega(oferta)
         and oferta.endswith("?")
     )
@@ -1099,6 +1224,22 @@ def violacao_de_saida(
 #: pergunta de preco. O §15.1 manda as regras primeiro e o modelo so se elas nao
 #: decidirem, e e por isso que a lista e curta — cada padrao que entra aqui e um
 #: caso que o modelo deixa de ver, e tambem um caso que ninguem reve.
+#: O que se conta e nao se compra: «manda 2 fotos», «preciso de 5 minutos».
+_NAO_SE_VENDE: Final = (
+    r"fotos?|fotografias?|imagens?|imagem|videos?|minutos?|min|horas?|dias?|semanas?|meses|"
+    r"pessoas?|clientes?|perguntas?|duvidas?|vezes|desculpas?|informac\w+|coisas?|questoes"
+)
+
+#: KAM-426. Um verbo de pedir e um numero: «quero 200», «queria duas», «manda 3 dúzias». O
+#: «um»/«uma» so com o «quero», como ate aqui: «preciso de uma ajuda» nao e uma compra.
+_PEDE_UNIDADES: Final = (
+    r"\b(?:quero|queria|queremos|preciso de|precisamos de|manda|mande|da-me)\s+"
+    r"(?:(?:mais|so|apenas|umas|uns)\s+)*"
+    rf"(?:\d+x?|{'|'.join(sorted(PALAVRAS_DE_QUANTIDADE - {'um', 'uma', 'e'}))})\b"
+    # Nem o que se conta e nao se compra, nem o que ja se pagou: «quero 2 camisas, ja paguei».
+    rf"(?!\s+(?:{_NAO_SE_VENDE})\b)(?![\s\S]*\b(?:paguei|transferi)\b)"
+)
+
 _REGRAS_DE_INTENCAO: Final = (
     # **O `humano` exige que a pessoa seja o objecto do pedido**, e nao uma
     # mencao. A revisao adversarial mediu o custo da versao larga (achado 13):
@@ -1115,7 +1256,7 @@ _REGRAS_DE_INTENCAO: Final = (
     # apanhava «quero saber da minha encomenda». E o `entrega` solto saiu do
     # `encomenda` — «quero comprar duas camisas, a entrega e em casa?» e uma
     # compra, nao uma pergunta sobre uma encomenda.
-    ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma|dois|duas|tres|\d))\b"),
+    ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma))\b|" + _PEDE_UNIDADES),
     ("preco_stock", r"\b(?:preco|precos|custa|quanto|stock|unidades|disponivel)\b"),
     ("encomenda", r"\b(?:(?:meu|minha|o|a) (?:pedido|encomenda)|encomendas?\b.{0,12}\b(?:ja|sai|chegou)|pedido [A-Za-z0-9-]+)\b"),
     # KAM-318: o «transferi» e o «depositei» sao declaracoes de pagamento, e vao
@@ -1192,24 +1333,6 @@ def pediu_uma_conta(texto: str) -> bool:
     from ...validador.normalizacao import sem_acento
 
     return bool(_PEDE_CONTA.search(sem_acento(texto.lower())))
-
-
-def quantidade_reclamada(texto: str) -> int | None:
-    """A quantidade que o cliente pediu, ou `None` se nenhuma ou mais de uma.
-
-    E a do `quantidade_pedida`, **sem a omissao de uma**: num pedido de
-    orcamento a quantidade e informacao para o dono, e uma inventada era pior do
-    que nenhuma.
-    """
-    from ...validador.normalizacao import sem_acento
-
-    normalizado = sem_acento(texto.lower())
-    candidatos = {
-        int(achado.group(1))
-        for padrao in (_QUANTIDADE_ANTES, _QUANTIDADE_DEPOIS)
-        for achado in padrao.finditer(normalizado)
-    }
-    return candidatos.pop() if len(candidatos) == 1 else None
 
 
 async def _ler_o_ultimo(deps: "Dependencias", estado: Mapping[str, Any]) -> Any:
@@ -1348,8 +1471,9 @@ _SEM_ARTIGO: Final = frozenset(
     "sim pode ser favor por pfv um uma dois duas tres quatro cinco seis sete oito "
     "nove dez unidade unidades caixa caixas par pares mesmo mesma tambem agora "
     "ele ela dele dela artigo produto ok okay quantidade o a os as de do da dos "
-    "das e me eu se so no na pra para com faz favor ja".split()
-)
+    "das e me eu se so no na pra para com faz favor ja manda mande preciso queremos "
+    "apenas umas uns ou sao seriam ate cerca unid dessas desses destas destes delas deles".split()
+) | PALAVRAS_DE_QUANTIDADE
 
 
 def nomeia_artigo(texto: str) -> bool:
@@ -1357,21 +1481,16 @@ def nomeia_artigo(texto: str) -> bool:
     from ...validador.normalizacao import sem_acento
 
     palavras = re.findall(r"[a-z0-9]+", sem_acento(texto.lower()))
-    return any(not p.isdigit() and p not in _SEM_ARTIGO for p in palavras)
+    return any(
+        not re.fullmatch(r"x?\d+x?", p) and p not in _SEM_ARTIGO for p in palavras
+    )
 
-
-#: KAM-358. Os numeros por extenso que um pedido de compra reclama («quero duas»):
-#: o `quantidade_pedida` so le digitos (achado 2 da revisao).
-_POR_EXTENSO: Final = {
-    "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5,
-    "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10,
-}
 
 #: KAM-358. Um pedido de compra sem artigo que **so** a oferta anterior completa:
 #: «quero esse», «sim, quero», «levo», ou um numero solto depois do passo seguinte
 #: (achado 3 da revisao). As regras davam-nos a `produto` ou a nada.
 _COMPRA_DA_OFERTA: Final = re.compile(
-    r"^\W*(?:\d{1,2}|(?:sim|ok|okay|quero|queria|levo|pode ser)\b.*)\W*$"
+    r"^\W*(?:\d{1,4}|(?:sim|ok|okay|quero|queria|levo|pode ser)\b.*)\W*$", re.DOTALL
 )
 
 
@@ -1381,25 +1500,90 @@ def sem_acento_minusculo(texto: str) -> str:
     return sem_acento(texto.lower()).strip()
 
 
-def quantidade_da_oferta(texto: str) -> int:
-    """A quantidade de um pedido que completa a oferta anterior (KAM-358).
+#: Uma mensagem que pergunta em vez de pedir: «2 camisas quanto custam?», «tem 3 dessas».
+_PERGUNTA: Final = re.compile(
+    r"\?|\b(?:precos?|custa\w*|quanto\w*|tem|teem|ha|vendem|disponivel|stock|saber)\b"
+)
+#: Uma mensagem que fala de uma compra ja feita, ou de outra coisa: «2 camisas vieram
+#: rasgadas», «3 vezes tentei ligar», «10 clientes reclamaram». Nao e uma compra nova.
+_NAO_E_PEDIDO: Final = re.compile(
+    r"\b(?:nao|nunca|cheg\w+|vieram|veio|vinham|rasgad\w*|errad\w*|estragad\w*|partid\w*|"
+    r"defeit\w*|troc\w+|devol\w+|reclam\w*|receb\w*|falt\w+|problema\w*|querem|tentei|liguei|"
+    r"comprei|encomendei|paguei|estou|estao)\b"
+    # Contado, e nao so dito: «bom dia» nao e «3 dias».
+    rf"|\b(?:\d+|{'|'.join(sorted(PALAVRAS_DE_QUANTIDADE - {'e'}))})\s+(?:{_NAO_SE_VENDE})\b"
+)
+_PEDE_ARTIGO: Final = re.compile(r"\b(?:quero|queria|queremos|preciso|precisamos)\b")
 
-    Um numero solto e a quantidade: o passo seguinte pediu-a. Depois, a do
-    `quantidade_pedida`; e, se ele nao a vir, um numero por extenso reclamado.
+
+def compra_pela_quantidade(texto: str) -> bool:
+    """Se o texto e uma compra porque diz o artigo **e** quantos (KAM-426).
+
+    «200 camisas azuis» nao tem verbo, e «quero a camisa azul» seguido de «duas» so tem o
+    «quero», que as regras dao a `produto`. Uma pergunta nao e compra.
     """
-    from ...validador.normalizacao import sem_acento
+    normalizado = sem_acento_minusculo(texto)
+    return (
+        not _PERGUNTA.search(normalizado)
+        and not _NAO_E_PEDIDO.search(normalizado)
+        and nomeia_artigo(texto)
+        and (
+            comeca_por_quantidade(texto)
+            or (
+                # Mais de uma: «preciso de uma prenda» e uma pergunta, e «uma» e artigo.
+                bool(_PEDE_ARTIGO.search(normalizado))
+                and (ler_quantidade(texto).valor or 0) > 1
+            )
+        )
+    )
 
-    normalizado = sem_acento(texto.lower()).strip()
-    solto = re.fullmatch(r"\W*(\d{1,2})\W*", normalizado)
-    if solto and 1 <= int(solto.group(1)) <= 99:
-        return int(solto.group(1))
-    if any(achado for padrao in (_QUANTIDADE_ANTES, _QUANTIDADE_DEPOIS) for achado in padrao.finditer(normalizado)):
-        return quantidade_pedida(texto)
-    extensos = {
-        _POR_EXTENSO[m.group(1)]
-        for m in re.finditer(rf"\b{_PEDE_ANTES}\s+({'|'.join(_POR_EXTENSO)})\b", normalizado)
-    }
-    return extensos.pop() if len(extensos) == 1 else 1
+
+def _pergunta_da_quantidade(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str] | None:
+    """O artigo de que perguntamos «quantas unidades?», se a pergunta ainda valer (KAM-426).
+
+    **Nao depende da flag da jornada**: a pergunta sai em todos os ambientes, e uma
+    pergunta cuja resposta («200») nao se percebe era pior do que nao perguntar.
+    """
+    ultima = estado.get("ultima_oferta")
+    if not isinstance(ultima, Mapping) or not ultima.get("quantidade_por_dizer"):
+        return None
+    return _ultima_oferta_valida(deps, estado)
+
+
+def _por_dizer_a_quantidade(deps: Dependencias, oferta: Mapping[str, Any]) -> dict[str, Any]:
+    """A `ultima_oferta` de um artigo que espera pela quantidade."""
+    lembrada: dict[str, Any] = dict(_oferta_crua(oferta))
+    lembrada.pop("media_ref", None)
+    return dict(lembrada, em=deps.relogio(), quantidade_por_dizer=True)
+
+
+#: As palavras de uma resposta a «quantas unidades?», alem das do `_SEM_ARTIGO`.
+_DE_RESPOSTA: Final = frozenset(
+    "obrigado obrigada ola oi bom boa dia tarde noite somente acho que disse vou eram era "
+    "seja aí ai entao bem certo muito fica".split()
+) | UNIDADES_DE_VENDA
+
+
+def _so_fala_do_artigo(texto: str, nome: str) -> bool:
+    """Se o texto nao nomeia outro artigo: «5 camisas, obrigado» sobre a «Camisa Azul»."""
+    nucleo = nucleo_do_nome(nome)
+    return all(
+        p in _SEM_ARTIGO or p in _DE_RESPOSTA or p in nucleo or p + "s" in _SEM_ARTIGO | _DE_RESPOSTA
+        for p in palavras_soltas(texto)
+    )
+
+
+def respondeu_a_quantidade(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+    """Se o texto responde ao «quantas unidades?», com um numero ou com um «sim» sem ele."""
+    perguntado = _pergunta_da_quantidade(deps, estado)
+    return (
+        perguntado is not None
+        and _so_fala_do_artigo(texto, perguntado["nome"])
+        and (
+            ler_quantidade(texto, perguntado["nome"], resposta=True) != SEM_QUANTIDADE
+            or bool(_COMPRA_DA_OFERTA.match(sem_acento_minusculo(texto)))
+        )
+    )
 
 
 def _ultima_oferta_valida(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str] | None:
@@ -1420,24 +1604,6 @@ def _ultima_oferta_valida(deps: Dependencias, estado: Mapping[str, Any]) -> dict
     return _oferta_crua(ultima)
 
 
-#: As palavras que **reclamam** um numero como quantidade. Sem uma delas, um
-#: numero no texto do cliente nao e uma quantidade: e um tamanho, um numero de
-#: porta, uma hora, ou o numero de bolsos de uma camisa.
-#:
-#: **A primeira versao lia qualquer um ou dois digitos isolados**, e a revisao
-#: adversarial mediu o que isso custava (achado 2): «quero comprar a camisa azul
-#: numero 5» dava um carrinho de **cinco** camisas, com o total certo para o
-#: carrinho errado. E nenhuma barreira do ADR-007 o pode ver — o total e um
-#: *fact* do backend, com proveniencia perfeita; o erro esta no **argumento**
-#: que inventamos, nao no numero que afirmamos. E a mesma regra que o KAM-032
-#: pagou para as palavras de numero: so conta quando algo a reclama.
-_PEDE_ANTES: Final = r"(?:quero|queria|levar|levo|comprar|compro|manda|mande|mais|da-me)"
-_UNIDADE_DEPOIS: Final = (
-    r"(?:unidades?|caixas?|pares?|garrafas?|pacotes?|sacos?|duzias?|metros?|quilos?|kg)"
-)
-_QUANTIDADE_ANTES: Final = re.compile(rf"\b{_PEDE_ANTES}\s+(\d{{1,2}})\b")
-_QUANTIDADE_DEPOIS: Final = re.compile(rf"\b(\d{{1,2}})\s+{_UNIDADE_DEPOIS}\b")
-
 #: A referencia de uma encomenda no texto do cliente.
 _REFERENCIA: Final = re.compile(r"\b([A-Za-z]{1,4}-?\d{1,12})\b")
 
@@ -1456,29 +1622,13 @@ def _query_de(texto: str) -> str:
     Uma mensagem vazia continua a ser recusada pelo `min_length`, e isso esta
     certo: nao se pesquisa o nada.
     """
-    return texto[:LIMITE_DA_QUERY]
-
-
-def quantidade_pedida(texto: str) -> int:
-    """Quantas unidades o cliente pediu. **Uma, se nao houver quem a reclame.**
-
-    Dois candidatos, e se discordarem **nao se adivinha**: volta a uma. O cliente
-    confirma o **total** antes de pagar, pelo que uma quantidade a menos custa
-    uma segunda pergunta e uma a mais custa uma encomenda errada — e nao sao o
-    mesmo erro. Pedir a confirmacao da quantidade era melhor do que as duas, e
-    nao ha no no §7.3 para isso: o `item` do §9.1 nao mostra quantidade, que e a
-    divida 124.
-    """
-    from ...validador.normalizacao import sem_acento
-
-    normalizado = sem_acento(texto.lower())
-    candidatos = {
-        int(achado.group(1))
-        for padrao in (_QUANTIDADE_ANTES, _QUANTIDADE_DEPOIS)
-        for achado in padrao.finditer(normalizado)
-    }
-    validos = {q for q in candidatos if 1 <= q <= 99}
-    return validos.pop() if len(validos) == 1 else 1
+    # KAM-426: num lote, a saudacao nao se pesquisa, e o que se corta sao as mensagens mais
+    # antigas: «quero a camisa azul» depois de um texto longo e que diz o produto.
+    linhas = [linha for linha in texto.split("\n") if linha.strip()]
+    linhas = [linha for linha in linhas if not e_saudacao(linha)] or linhas
+    while len(linhas) > 1 and len(" ".join(linhas)) > LIMITE_DA_QUERY:
+        linhas.pop(0)
+    return " ".join(linhas)[:LIMITE_DA_QUERY] if linhas else texto[:LIMITE_DA_QUERY]
 
 
 # --------------------------------------------------------------------- os nos
@@ -1835,6 +1985,18 @@ def classify(deps: Dependencias):
             # aqui, ou um token de oito letras meia hora depois («campanha») ainda
             # ia ao pagamento. O que vai ao `order_status` larga-a la.
             delta = dict(delta, pedido_por_escolher=None)
+        if _separar_o_cancelamento(estado)[0] and estado.get("input_kind") != "interactive":
+            # KAM-426: «cancela» e, no mesmo lote, outro pedido. O carrinho larga-se na
+            # mesma: o botao dele continua no ecra.
+            delta = {"cart": None, "stage": "browsing", **delta}
+        if _pergunta_da_quantidade(deps, estado) is not None and (
+            delta.get("cart", ...) is None or delta.get("intent") not in ("comprar", "outro", "info_loja")
+        ):
+            # KAM-426: o cliente largou o artigo ou mudou de assunto, e um «2» daqui a dez
+            # minutos ja nao e a resposta. Com a jornada o artigo continua a ser «esse».
+            ultima = dict(estado["ultima_oferta"])
+            ultima.pop("quantidade_por_dizer")
+            delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
         return delta
 
     async def _intencao(estado: dict[str, Any]) -> dict[str, Any]:
@@ -1895,6 +2057,10 @@ def classify(deps: Dependencias):
             # sai dos identificadores de botao/lista e das palavras-chave, que e
             # o criterio 4 — e o botao decide antes do texto, pela razao escrita
             # no `intencao_sem_llm`.
+            # KAM-426: a resposta a uma pergunta nossa nao precisa de modelo. O modo nao
+            # serve compras, e sai a explicacao dele (`MSG_SEM_CATALOGO`), e nao o menu.
+            if not botao and respondeu_a_quantidade(deps, estado, texto):
+                return {"intent": "comprar"}
             return _com_motivo_de_humano({"intent": _intencao_degradada(botao, texto)})
 
         # A condicao e escrita assim, e nao como a do `guard_in`, para a mutacao
@@ -1925,6 +2091,15 @@ def classify(deps: Dependencias):
             # se le como pagamento (achado 3); um «aceito» e do orcamento
             # (achado 6).
             return {"intent": "encomenda"}
+        if intencao in (None, "pagamento_estado", "produto") and da_o_numero_do_pedido(
+            estado, texto, intencao
+        ):
+            # KAM-426: o numero do pedido e a consulta dele, e nao vai ao modelo.
+            return {"intent": "encomenda"}
+        if intencao in (None, "produto", "preco_stock", "comprar") and (
+            respondeu_a_quantidade(deps, estado, texto) or compra_pela_quantidade(texto)
+        ):
+            return {"intent": "comprar"}
         if (
             deps.jornada
             and intencao in (None, "produto", "comprar")
@@ -2110,7 +2285,7 @@ def retrieve(deps: Dependencias):
             paginacao = {"cursor": continuacao["cursor"], "limite": LIMITE_DA_PAGINA}
             total_anterior = int(continuacao.get("total") or 0)
         else:
-            query = _query_de(_texto_do_cliente(estado))
+            query = _query_de(_texto_a_tratar(estado))
             paginacao = {"cursor": None, "limite": LIMITE_DA_PAGINA} if paginar else None
             total_anterior = 0
         resultado = await _invocar(
@@ -2262,9 +2437,24 @@ def tools_read(deps: Dependencias):
 
 
 def cart_build(deps: Dependencias):
-    """Linhas 21 e 22: o carrinho do primeiro turno da compra."""
+    """Linhas 21 e 22: o carrinho do primeiro turno da compra.
+
+    KAM-426: uma quantidade que nao se percebe **pergunta-se**, e o turno nao leva
+    carrinho; sem quantidade nenhuma e uma unidade, e o resumo mostra-a.
+    """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        delta = await _carrinho(estado)
+        if (
+            not deps.jornada
+            and "ultima_oferta" not in delta
+            and _pergunta_da_quantidade(deps, estado) is not None
+        ):
+            # A pergunta ficou respondida, ou o cliente nomeou outro artigo.
+            delta = dict(delta, ultima_oferta=None)
+        return delta
+
+    async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
         escolhida = _opcao_do_turno(estado)
         if escolhida is not None and escolhida[0] == PREFIXO_DE_QUANTIDADE:
             # KAM-375 (*select-first*): uma quantidade tocada numa `lista` e a
@@ -2279,7 +2469,15 @@ def cart_build(deps: Dependencias):
             if anterior is None:
                 return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
             return await _carrinho_de(deps, estado, anterior, int(escolhida[1]))
-        texto = _texto_do_cliente(estado)
+        texto = _texto_a_tratar(estado)
+        perguntado = _pergunta_da_quantidade(deps, estado)
+        if perguntado is not None and _so_fala_do_artigo(texto, perguntado["nome"]):
+            # A resposta ao «quantas unidades?». **Nao se pesquisa**: «200» encontrava o
+            # «Caderno 200 folhas».
+            leitura = ler_quantidade(texto, perguntado["nome"], resposta=True)
+            if leitura.valor is None:
+                return _perguntar_a_quantidade(deps, estado, perguntado, leitura)
+            return await _carrinho_de(deps, estado, perguntado, leitura.valor)
         pesquisa = await _invocar(
             deps, estado, "search_catalog", {"query": _query_de(texto)}
         )
@@ -2290,7 +2488,6 @@ def cart_build(deps: Dependencias):
             for c in pesquisa.data.get("candidatos") or ()
             if float(c.get("score", 0)) >= deps.limiar_idx
         ]
-        quantidade = quantidade_pedida(texto)
         if not candidatos and deps.jornada and not nomeia_artigo(texto):
             # KAM-358: «quero comprar 1» pesquisava a frase inteira e dizia que o
             # artigo nao existia. Sem artigo nomeado, e o da oferta anterior; sem
@@ -2299,16 +2496,44 @@ def cart_build(deps: Dependencias):
             if anterior is None:
                 return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
             candidatos = [anterior]
-            quantidade = quantidade_da_oferta(texto)
         if not candidatos:
             delta = {"avisos": _avisos_com(estado, NOT_FOUND)}
             if deps.jornada:
                 # Achado 4: o cliente nomeou outro artigo; «esse» ja nao e o de antes.
                 delta["ultima_oferta"] = None
             return delta
-        return await _carrinho_de(deps, estado, candidatos[0], quantidade)
+        escolhido = candidatos[0]
+        # Com o nome do artigo: o «13» de «quero o iPhone 13» e dele, e nao unidades.
+        leitura = ler_quantidade(texto, str(escolhido.get("nome") or ""))
+        if leitura.duvida and escolhido.get("preco_tipo") != "sob_consulta":
+            # Um `sob_consulta` nao vai a carrinho, e perguntar era prometer que ia.
+            return _perguntar_a_quantidade(deps, estado, escolhido, leitura)
+        return await _carrinho_de(deps, estado, escolhido, leitura.valor or 1)
 
     return no
+
+
+#: Os avisos que se dizem **depois** do artigo, porque esperam um numero.
+_PERGUNTAS_DA_QUANTIDADE: Final = (QUANTIDADE_EM_FALTA, QUANTIDADE_ACIMA_DO_MAXIMO)
+
+
+def _perguntar_a_quantidade(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    escolhido: Mapping[str, Any],
+    leitura: Leitura,
+) -> dict[str, Any]:
+    """O artigo e a pergunta, sem carrinho (KAM-426).
+
+    O carrinho anterior, se o houver, fica como estava: o botao dele diz o que ele leva.
+    """
+    return {
+        "ofertas": (_oferta_crua(escolhido),),
+        "avisos": _avisos_com(
+            estado, QUANTIDADE_ACIMA_DO_MAXIMO if leitura.acima else QUANTIDADE_EM_FALTA
+        ),
+        "ultima_oferta": _por_dizer_a_quantidade(deps, escolhido),
+    }
 
 
 async def _carrinho_de(
@@ -2322,11 +2547,17 @@ async def _carrinho_de(
         # oferta fica no estado para o `compose` poder nomear o artigo e o
         # aviso diz o que aconteceu. E a linha 21 — «carrinho criado, **ou**
         # item sem stock/preco alterado (explicacao)».
-        return {
+        aviso = _aviso_do_erro(proposta)
+        delta = {
             "ofertas": (_oferta_crua(escolhido),),
-            "avisos": _avisos_com(estado, _aviso_do_erro(proposta)),
+            "avisos": _avisos_com(estado, aviso),
         }
-    carrinho = _carrinho_da_proposta(deps, proposta, rascunho)
+        if aviso == OUT_OF_STOCK and quantidade > 1:
+            # KAM-426: quem pediu 200 e nao ha responde com outro numero. Se nem uma ha,
+            # perguntar outra vez era um ciclo.
+            delta["ultima_oferta"] = _por_dizer_a_quantidade(deps, escolhido)
+        return delta
+    carrinho = _carrinho_da_proposta(deps, proposta, rascunho, (_oferta_crua(escolhido),))
     if carrinho is None:
         # Um carrinho sem *fact* `total` nao se pode citar e o `compose` nao
         # tem como mostrar o valor. Trata-se como recusa do backend, em vez
@@ -2363,7 +2594,10 @@ async def _propor_o_carrinho(
 
 
 def _carrinho_da_proposta(
-    deps: Dependencias, proposta: Any, rascunho: Mapping[str, Any]
+    deps: Dependencias,
+    proposta: Any,
+    rascunho: Mapping[str, Any],
+    ofertas: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any] | None:
     """O `cart`, os *facts* e o `stage` de uma proposta aceite; `None` sem `total`."""
     total = next((f for f in proposta.facts if f.kind == "total"), None)
@@ -2382,6 +2616,11 @@ def _carrinho_da_proposta(
             # e o no a lembrar-se do que o backend devolveu.
             "total_minor": int(total.value),
             "expira_at": deps.relogio() + deps.ttl_do_carrinho_s,
+            # KAM-426: o que o carrinho leva, para o `_o_carrinho_outra_vez` o dizer com
+            # o nome e a quantidade. Sem a imagem, que nao volta.
+            "ofertas": tuple(
+                {chave: o[chave] for chave in ("sku", "nome", "preco_tipo")} for o in ofertas
+            ),
             # O rascunho do §6.3, para o `create_order` do turno seguinte o
             # reenviar **igual**: mesma `intent_key`, uma encomenda.
             **rascunho,
@@ -2420,7 +2659,9 @@ async def _o_carrinho_outra_vez(
     proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
     if not proposta.ok:
         return {"avisos": _avisos_com(estado, aviso, _aviso_do_erro(proposta))}
-    novo = _carrinho_da_proposta(deps, proposta, rascunho)
+    # Um carrinho de antes do KAM-426 nao as traz, e mostra-se so com o total.
+    ofertas = tuple(carrinho.get("ofertas") or ())
+    novo = _carrinho_da_proposta(deps, proposta, rascunho, ofertas)
     if novo is None:
         return {"avisos": _avisos_com(estado, aviso, VALIDATION_ERROR)}
     if all(rascunho[c] == carrinho.get(c) for c in ("draft_id", "draft_version")):
@@ -2433,7 +2674,7 @@ async def _o_carrinho_outra_vez(
     # A outro preco, o turno diz tambem que o preco mudou: a frase do
     # `STALE_CONFIRMATION` sozinha mostrava um valor novo sem o dizer.
     mudou = novo["cart"]["total_minor"] != carrinho.get("total_minor")
-    return {"avisos": _avisos_com(estado, aviso, *((PRICE_CHANGED,) if mudou else ())), **novo}
+    return {"avisos": _avisos_com(estado, aviso, *((PRICE_CHANGED,) if mudou else ())), "ofertas": ofertas, **novo}
 
 
 async def _propor(
@@ -2660,18 +2901,71 @@ _DECLARACAO: Final = re.compile(
 )
 _NAO_E_AGORA: Final = re.compile(r"\b(?:quando|amanha|vou|vamos)\b")
 #: Uma oracao com o sinal que a fecha, para o «?» ser so dela.
-_ORACOES: Final = re.compile(r"[^.,;!?]+[.,;!?]*")
+_ORACOES: Final = re.compile(r"[^.,;!?\n]+[.,;!?]*")
 _NAO_DECLARACAO: Final = re.compile(r"\bnao\s+(?:\w+\s+)?(?:paguei|pagamos|transferi|depositei|fiz)\b")
 
 #: Um `numero_publico` no texto (`CLASSE_DO_NUMERO` da revisao `0030`, oito
 #: caracteres). Um falso positivo nao escolhe nada: o executor so o usa se casar
-#: um pedido do proprio contacto.
-_NUMERO_DO_PEDIDO: Final = re.compile(r"\b([0-9A-HJKMNP-TV-Z]{8})\b")
+#: um pedido do proprio contacto. Sem hifen a volta: `ORC-ABCDEFGH` e um orcamento.
+_NUMERO_DO_PEDIDO: Final = re.compile(r"(?<![\w-])([0-9A-HJKMNP-TV-Z]{8})(?![\w-])")
 
 
 #: Uma frase sobre pagar (emenda ao KAM-318, achado 3): o que distingue «quero
 #: pagar o X» de «quero o X» quando as regras dao `produto` a ambas.
 _FALA_DE_PAGAR: Final = re.compile(r"\bpag")
+
+
+def numero_do_pedido(texto: str, *, perguntado: bool = False) -> str | None:
+    """O `numero_publico` que o cliente escreveu, ou `None` (KAM-426).
+
+    Oito letras do alfabeto dele tambem fazem uma palavra («chegaram»), e oito algarismos um
+    telefone ou uma data. Vale o que mistura letras e algarismos; depois, um so de letras em
+    maiusculas numa frase que as nao tem todas; e, na resposta a nossa pergunta
+    (`perguntado`), qualquer um que venha sozinho.
+
+    shortcut: um numero sem algarismos (cerca de um em vinte) em minusculas a meio de uma
+    frase, ou numa frase toda em maiusculas, nao se reconhece, e o cliente ouve a pergunta da
+    referencia. Revê-se se a
+    medicao em `staging` mostrar que acontece.
+    """
+    maiusculas = texto.upper()
+    achados = list(_NUMERO_DO_PEDIDO.finditer(maiusculas))
+    for achado in achados:
+        numero = achado.group(1)
+        if re.search(r"\d", numero) and re.search(r"[A-Z]", numero) and not _VALOR_EM_KZ.match(numero):
+            return numero
+    for achado in achados:
+        numero = achado.group(1)
+        resto = texto[: achado.start()] + texto[achado.end() :]
+        if perguntado and not re.search(r"\w", resto):
+            return numero
+        if texto[achado.start() : achado.end()].isupper() and re.search(r"[a-z]", resto) and numero.isalpha():
+            return numero
+    return None
+
+
+#: «12500KZS» tem a forma de um numero publico, e e dinheiro.
+_VALOR_EM_KZ: Final = re.compile(r"\d+(?:KZS?|AKZ)$")
+
+
+def _perguntamos_a_referencia(estado: Mapping[str, Any]) -> bool:
+    """Se a ultima resposta nossa pediu a referencia, ou disse que a dada nao serve."""
+    ultima = _ultima_resposta(estado)
+    return any(
+        FRASE_DO_AVISO[aviso] in ultima for aviso in (REFERENCIA_EM_FALTA, PEDIDO_NAO_ENCONTRADO)
+    )
+
+
+def da_o_numero_do_pedido(estado: Mapping[str, Any], texto: str, intencao: str | None) -> bool:
+    """Se a mensagem da o numero de um pedido, sozinho ou com cortesia a volta.
+
+    Sem a nossa pergunta, so onde as regras nao viram outra coisa: «quero o WH1000XM» e um
+    produto.
+    """
+    perguntado = _perguntamos_a_referencia(estado)
+    return (perguntado or intencao != "produto") and numero_do_pedido(
+        texto, perguntado=perguntado
+    ) is not None
 
 
 def declarou_pagamento(texto: str) -> bool:
@@ -2727,9 +3021,12 @@ async def _declarar_pagamento(
     Multicaixa nao e deste caminho.
     """
     argumentos: dict[str, Any] = {}
-    achado = _NUMERO_DO_PEDIDO.search(texto.upper())
-    if achado is not None:
-        argumentos["pedido"] = achado.group(1)
+    pedido = numero_do_pedido(texto, perguntado=so_o_pedido)
+    if pedido is None:
+        achado = _NUMERO_DO_PEDIDO.search(texto.upper())
+        pedido = achado.group(1) if achado is not None else None
+    if pedido is not None:
+        argumentos["pedido"] = pedido
     resultado = await _com_retry(
         lambda: _invocar(deps, estado, "declarar_pagamento", argumentos, chave=chave_do_turno(estado))
     )
@@ -2772,18 +3069,32 @@ def order_status(deps: Dependencias):
         if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta:
             # A pergunta vale um turno: o que nao a respondeu larga-a.
             delta = dict(delta, pedido_por_escolher=None)
+        if estado.get("input_kind") != "interactive" and _separar_o_pedido_da_compra(
+            _separar_o_cancelamento(estado)[1]
+        )[0]:
+            delta = dict(
+                delta,
+                avisos=_avisos_com(
+                    {"avisos": delta.get("avisos") or estado.get("avisos")}, COMPRA_POR_REPETIR
+                ),
+            )
         return delta
 
     async def _estado_ou_declaracao(estado: dict[str, Any]) -> dict[str, Any]:
-        texto = _texto_do_cliente(estado)
+        texto = _texto_a_tratar(estado)
         declarou = declarou_pagamento(texto)
         respondeu = not declarou and _pedido_por_escolher(deps, estado, texto) is not None
         if (declarou or respondeu) and "declarar_pagamento" in tuple(deps.tools_permitidas):
             declarado = await _declarar_pagamento(deps, estado, texto, so_o_pedido=respondeu)
             if declarado is not None:
                 return declarado
-        achado = _REFERENCIA.search(texto)
-        if achado is None:
+        # KAM-426: primeiro o numero publico, que e o que o cliente tem na mensagem do
+        # pagamento. O COM aceita-o no lugar do `order_id`.
+        referencia = numero_do_pedido(texto, perguntado=_perguntamos_a_referencia(estado))
+        if referencia is None:
+            achado = _REFERENCIA.search(texto)
+            referencia = achado.group(1) if achado is not None else None
+        if referencia is None:
             # **«Nao me disse qual» nao e «nao existe»**, e a primeira versao
             # confundia os dois: devolvia `NOT_FOUND`, e o `compose` dizia «Nao
             # encontrei esse **artigo** no **catalogo** da loja» a quem pediu o
@@ -2798,11 +3109,16 @@ def order_status(deps: Dependencias):
             return {"avisos": _avisos_com(estado, REFERENCIA_EM_FALTA)}
         resultado = await _com_retry(
             lambda: _invocar(
-                deps, estado, "get_order_status", {"order_id": achado.group(1)}
+                deps, estado, "get_order_status", {"order_id": referencia}
             )
         )
         if not resultado.ok:
-            return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
+            aviso = _aviso_do_erro(resultado)
+            if aviso in (NOT_FOUND, VALIDATION_ERROR):
+                # O `NOT_FOUND` fala de um artigo, e isto e um pedido; uma referencia sem a
+                # forma de nenhum e, para o cliente, a mesma coisa.
+                aviso = PEDIDO_NAO_ENCONTRADO
+            return {"avisos": _avisos_com(estado, aviso)}
         return {"draft": {"dados": dict(resultado.data)}}
 
     return no
@@ -2884,6 +3200,10 @@ def _mostrar_de(oferta: Mapping[str, str], facts: Sequence[Any]) -> list[str]:
     tem = {(f.kind, f.sku) for f in facts}
     if oferta.get("preco_tipo") == "sob_consulta" or ("price", sku) in tem:
         mostrar.append("price")
+    # KAM-426: so ha *fact* `qty` numa linha de carrinho, e o resumo di-la sempre: e a
+    # unica barreira contra uma quantidade mal lida.
+    if ("qty", sku) in tem:
+        mostrar.append("qty")
     # KAM-358 («Esconder os dois», fundador, 2026-12-15): o stock so se mostra
     # quando falta, e sai «sem stock», sem numero.
     # Num `sob_consulta` nao: o caminho dele e o orcamento, e nao o stock.
@@ -2920,6 +3240,8 @@ def compose(deps: Dependencias):
         com_o_botao = tem_o_total and estado.get("stage") == "awaiting_confirm"
 
         for aviso in avisos:
+            if aviso in _PERGUNTAS_DA_QUANTIDADE:
+                continue  # a pergunta vem depois do artigo de que fala
             frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
@@ -2931,6 +3253,10 @@ def compose(deps: Dependencias):
                     "show": _mostrar_de(oferta, facts),
                 }
             )
+        for aviso in (a for a in avisos if a in _PERGUNTAS_DA_QUANTIDADE):
+            blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
+            # A saida de quem nao consegue dizer o numero, ou quer mais do que o tecto (I1).
+            blocos.append({"type": "buttons", "ids": [BOTAO_HUMANO]})
         # KAM-357: a imagem do artigo, so quando e o unico mostrado e fora do
         # carrinho. A Meta leva uma imagem por mensagem, e a de um entre tres
         # mostrava um artigo como se fosse os outros. Sem `media_ref` nao ha
@@ -2977,7 +3303,10 @@ def compose(deps: Dependencias):
             delta["orcamento_oferecido"] = oferta
 
         if deps.jornada:
-            delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
+            if not {*_PERGUNTAS_DA_QUANTIDADE, OUT_OF_STOCK} & set(avisos):
+                # KAM-426: com um destes, o `cart_build` ja guardou o artigo, com a
+                # pergunta por responder.
+                delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
             # Com a paginacao desligada, o `com_a_jornada` do `retrieve` ja
             # limpou uma continuacao velha antes de chegar aqui.
             cont = estado.get("paginacao")
@@ -3112,7 +3441,11 @@ def _oferta_de_orcamento(
             return {
                 "oferta": _id_da_oferta(estado, sku),
                 "sku": sku,
-                "quantidade": quantidade_reclamada(_texto_do_cliente(estado)),
+                # Sem a omissao de uma: e informacao para o dono, e uma inventada era pior
+                # do que nenhuma.
+                "quantidade": ler_quantidade(
+                    _texto_a_tratar(estado), str(oferta.get("nome") or "")
+                ).valor,
                 "expira_at": deps.relogio() + deps.ttl_do_carrinho_s,
             }
     return None
@@ -3764,7 +4097,7 @@ def draft_prepare(deps: Dependencias):
             texto=texto,
             motivos=MOTIVOS,
             # KAM-377, D3: o operador ve a pergunta a que o rascunho responde.
-            pergunta=_texto_do_cliente(estado),
+            pergunta=_texto_a_tratar(estado),
         )
         return {
             "concierge": dict(
