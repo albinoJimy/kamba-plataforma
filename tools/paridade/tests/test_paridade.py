@@ -1,0 +1,204 @@
+"""O ensaio da paridade, sobre uma árvore pequena (KAM-428).
+
+A árvore a sério não se confere aqui: a diferença por explicar entra como aviso, e um
+ensaio que falhasse com ela bloqueava pelo gate 4 o que o gate 2 só avisa.
+"""
+
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+from paridade import cli, descricao
+
+COMPOSE = """services:
+  gwy:
+    image: x
+    environment:
+      KAMBA_ENV: {ambiente}
+      SEGREDO: ${{SEGREDO:?{ambiente} pede-o ao cofre}}
+{mais}networks:
+  app:
+    internal: true
+"""
+JOBS = """version: 1
+jobs:
+  - nome: purga
+    estado: agendado
+  - nome: particoes
+    estado: dentro_de
+    job: purga
+  - nome: ciclo
+    estado: ciclo_proprio
+    servico: gwy
+  - nome: parado
+    estado: por_agendar
+    razao: Falta o processo (KAM-079).
+"""
+TABELA = """version: 1
+diferencas:
+  - eixo: job
+    nomes:
+      - purga
+      - particoes
+    estado: em_falta
+    razao: Produção não tem agendador.
+    credor: KAM-428
+"""
+
+
+def borda(*rotas: str) -> str:
+    linhas = "".join(f"\thandle {r} {{\n\t}}\n" for r in rotas)
+    return f"{{\n\tauto_https off\n}}\n:8443 {{\n{linhas}}}\n"
+
+
+class Caso(unittest.TestCase):
+    def setUp(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.raiz = Path(pasta.name)
+        self.escrever(descricao.STAGING, COMPOSE.format(ambiente="staging", mais=""))
+        self.escrever(descricao.PROD, COMPOSE.format(ambiente="prod", mais=""))
+        self.escrever(descricao.JOBS_STAGING, JOBS)
+        self.escrever(descricao.SUBSCRICOES_STAGING, "LINHAS = ()\n")
+        self.escrever(descricao.BORDA_STAGING, borda("/healthz"))
+        self.escrever(descricao.BORDA_PROD, borda("/healthz"))
+        self.escrever(cli.TABELA, TABELA)
+
+    def escrever(self, relativo: str, texto: str) -> None:
+        destino = self.raiz / relativo
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(texto, encoding="utf-8")
+
+    def correr(self, *argumentos: str) -> tuple[int, str]:
+        saida = io.StringIO()
+        with contextlib.redirect_stdout(saida):
+            codigo = cli.main(["--root", str(self.raiz), *argumentos])
+        return codigo, saida.getvalue()
+
+    def acusa(self, texto: str) -> None:
+        codigo, saida = self.correr("check")
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn(texto, saida)
+        self.assertIn("1 por explicar", saida)
+
+    def explicar(self, eixo: str, nome: str) -> None:
+        self.escrever(cli.TABELA, TABELA + (
+            f'  - eixo: {eixo}\n    nomes:\n      - "{nome}"\n    estado: aceite\n    razao: É para ser assim.\n'
+        ))
+
+
+class TestCheck(Caso):
+    def test_duas_pilhas_iguais_nao_dao_achado(self):
+        """O nome do ambiente e a mensagem de um `:?` diferem sempre, e não são diferença."""
+        self.assertEqual(self.correr("check"), (0, "paridade: 0 diferença(s) aceite(s), 2 em falta num dos lados, 0 por explicar\n"))
+
+    def test_um_servico_so_num_dos_lados(self):
+        for lado, ambiente, o_que in (
+            (descricao.STAGING, "staging", "só em staging"), (descricao.PROD, "prod", "só em produção"),
+        ):
+            with self.subTest(o_que):
+                self.setUp()
+                mais = "  pay:\n    image: y\n    environment:\n      PAY_PORT: \"1\"\n"
+                self.escrever(lado, COMPOSE.format(ambiente=ambiente, mais=mais))
+                self.acusa(f"servico `pay`: {o_que}")  # e só ele: a variável vai com o serviço
+                self.explicar("servico", "pay")
+                self.assertEqual(self.correr("check")[0], 0)
+
+    def test_uma_variavel_so_num_dos_lados(self):
+        for lado, ambiente, o_que in (
+            (descricao.STAGING, "staging", "só em staging"), (descricao.PROD, "prod", "só em produção"),
+        ):
+            with self.subTest(o_que):
+                self.setUp()
+                self.escrever(lado, COMPOSE.format(ambiente=ambiente, mais="      KAMBA_FLAG: ligada\n"))
+                self.acusa(f"variavel `gwy:KAMBA_FLAG`: {o_que}")
+
+    def test_uma_variavel_com_outro_valor(self):
+        """Uma flag ligada num lado e desligada no outro é diferença; o valor não se imprime."""
+        self.escrever(descricao.STAGING, COMPOSE.format(ambiente="staging", mais="      KAMBA_FLAG: ligada\n"))
+        self.escrever(descricao.PROD, COMPOSE.format(ambiente="prod", mais="      KAMBA_FLAG: desligada\n"))
+        self.acusa("variavel `gwy:KAMBA_FLAG`: valor diferente")
+        self.assertNotIn("ligada", self.correr("check")[1])
+
+    def test_uma_subscricao_so_num_dos_lados(self):
+        linha = 'LINHAS = (("pay", "order.created", 1, "cobrar", False),)\n'
+        self.escrever(descricao.SUBSCRICOES_STAGING, linha)
+        self.acusa("subscricao `pay:order.created`: só em staging")
+        self.escrever(descricao.SUBSCRICOES_PROD, linha)
+        self.assertEqual(self.correr("check")[0], 0)
+        self.escrever(descricao.SUBSCRICOES_PROD, linha.replace("1,", "2,"))
+        self.acusa("subscricao `pay:order.created`: valor diferente")
+
+    def test_uma_rota_ou_o_https_so_num_dos_lados(self):
+        self.escrever(descricao.BORDA_STAGING, borda("/healthz", "/hooks/pay/*"))
+        self.acusa("rota `/hooks/pay/*`: só em staging")
+        self.escrever(descricao.BORDA_STAGING, borda("/healthz"))
+        self.escrever(descricao.ENTRADA_STAGING, "spec:\n  tls:\n    - secretName: x\n")
+        self.acusa("rota `https`: só em staging")
+
+    def test_uma_rota_comentada_nao_conta(self):
+        self.escrever(descricao.BORDA_STAGING, borda("/healthz") + "# handle /velha {\n")
+        self.assertEqual(self.correr("check")[0], 0)
+
+    def test_uma_linha_que_ja_nao_e_diferenca(self):
+        self.explicar("servico", "gwy")
+        self.acusa("servico `gwy`: está na infra/paridade.yaml e já não é diferença")
+
+    def test_um_job_novo_e_um_por_agendar_sem_ticket(self):
+        self.escrever(descricao.JOBS_STAGING, JOBS + "  - nome: novo\n    estado: agendado\n")
+        self.acusa("job `novo`: só em staging")
+        self.escrever(descricao.JOBS_STAGING, JOBS.replace(" (KAM-079)", ""))
+        self.acusa("job `parado`: por agendar")
+
+    def test_o_agendador_de_producao_conta_quando_existir(self):
+        self.escrever(descricao.JOBS_PROD, JOBS)
+        self.escrever(cli.TABELA, "version: 1\ndiferencas: []\n")
+        self.assertEqual(self.correr("check")[0], 0)
+
+    def test_uma_linha_sem_razao_sem_credor_ou_repetida(self):
+        for de, para, texto in (
+            ("    razao: Produção não tem agendador.\n", "", "sem `razao`"),
+            ("    credor: KAM-428\n", "", "sem `credor`"),
+            ("      - particoes\n", "      - particoes\n      - purga\n", "job `purga` repetido"),
+            ("eixo: job", "eixo: outro", "quer `eixo`"),
+        ):
+            with self.subTest(texto):
+                self.escrever(cli.TABELA, TABELA.replace(de, para))
+                codigo, saida = self.correr("check")
+                self.assertEqual(codigo, 1)
+                self.assertIn(texto, saida)
+
+    def test_o_aviso_imprime_e_sai_0(self):
+        self.escrever(descricao.STAGING, COMPOSE.format(ambiente="staging", mais="      KAMBA_FLAG: ligada\n"))
+        codigo, saida = self.correr("check", "--aviso")
+        self.assertEqual(codigo, 0)
+        self.assertIn("KAMBA_FLAG", saida)
+        self.assertIn("AVISO, não bloqueia", saida)
+
+    def test_um_ficheiro_que_nao_se_le_nao_e_uma_pilha_igual(self):
+        (self.raiz / descricao.PROD).unlink()
+        codigo, saida = self.correr("check")
+        self.assertEqual(codigo, 2)
+        self.assertIn("não se conseguiu ler", saida)
+
+
+class TestTabela(Caso):
+    def test_diz_de_cada_nome_se_producao_o_tem(self):
+        """É a do `infra/paridade.yaml`: a razão e o credor saem de lá."""
+        mais = "  pay:\n    image: y\n    environment:\n      PAY_PORT: \"1\"\n"
+        self.escrever(descricao.STAGING, COMPOSE.format(ambiente="staging", mais=mais))
+        _, saida = self.correr("tabela")
+        for linha in (
+            "| servico | `gwy` | igual | | |",
+            "| servico | `pay` | **só em staging, por explicar** | | |",
+            "| variavel | `pay:PAY_PORT` | não: falta o serviço `pay` | | |",
+            "| job | `purga` | em_falta: só em staging | Produção não tem agendador. | KAM-428 |",
+            "| job | `parado` | não corre em nenhum dos dois | Falta o processo (KAM-079). | KAM-079 |",
+        ):
+            self.assertIn(linha, saida)
+
+
+if __name__ == "__main__":
+    unittest.main()
