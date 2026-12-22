@@ -2140,15 +2140,17 @@ crítico 29 513/31 127 linhas, restante 159 186/170 854**: os mesmos números do
 
 #### A segunda metade: identidade de contacto (KAM-008)
 
-O `make ci-8` corre **dezesseis** *suites*, cada uma com a sua base
-descartável: `tests` (as migrações, acima), **`tests_identidade`** (esta
+O `make ci-8` corre uma *suite* por cada linha `@$(SUITE8)` do `Makefile`, cada
+uma com a sua base descartável, e a lista inteira, por grupo, está na tabela de
+«Em quatro grupos paralelos (KAM-418)». As que este §3 descreve são: `tests` (as migrações, acima), **`tests_identidade`** (esta
 secção), **`tests_eventos`** e **`tests_eventos_carga`** (a secção seguinte,
 KAM-005), `tests_eventos_consumo` (KAM-006), `tests_auditoria_carga` (KAM-012),
 **`tests_ten`** (KAM-009), **`tests_entrada`** e **`tests_entrada_carga`**
 (KAM-013), **`tests_chr`** (KAM-014), **`tests_outbound`** (KAM-015),
 **`tests_handoff`** (KAM-019), **`tests_media`** (KAM-020), **`tests_modos`**
 (KAM-018), **`tests_avisos`** (KAM-115) e **`tests_agr`** (KAM-025, a última
-secção).
+secção). Depois delas entraram a `tests_pagamentos`, a `tests_encomendas`, a
+`tests_lote`, a `tests_produtos` e a `tests_servicos`, que não têm subsecção aqui.
 
 > **Esta frase estava atrasada duas *suites*, e não uma.** Dizia «catorze» e
 > listava catorze; o `Makefile` corria quinze desde o KAM-115, e a linha 1.52
@@ -2157,6 +2159,11 @@ secção).
 > nomeada na lista onde faltava. Apagar o erro sem o nomear era o mesmo defeito
 > ao contrário; a dívida está registada em
 > [`dividas-documentais.md`](dividas-documentais.md).
+>
+> **E voltou a atrasar-se, cinco *suites*.** Dizia «dezesseis» desde o KAM-025,
+> e o `ci-8` chegou às 21 sem que a frase mudasse; achou-se na revisão do
+> KAM-418. Deixa de dizer um número, porque a contagem lê-se do `Makefile`, e as
+> 21 estão fixadas por ensaio no `tools/lint_arch/tests/test_ci_gates_paralelos.py`.
 A de identidade entrou com o KAM-008. Esta põe o módulo de identidade — TypeScript, em
 `packages/core-ts/src/identity/` — a correr contra o PostgreSQL com o papel
 `kamba_identity` verdadeiro e a RLS ligada. O desenho está em
