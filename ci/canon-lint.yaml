@@ -791,6 +791,19 @@ dominios_historicos:
       cobre. O passo de descida recusa-se se houver linhas breakglass.action
       escritas, porque o audit_log e append-only e nenhum papel tem DELETE.
       Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0107_definicoes_da_loja.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-425"
+    data: "2026-12-22"
+    razao: >-
+      A 0107 (KAM-425) acrescenta ao dominio settings.update, uma definicao que
+      uma loja mudou, e o dicionario §3.2 passa a declarar vinte e quatro
+      (emenda 1.199). O upgrade escreve as vinte e quatro; o downgrade repoe as
+      vinte e tres da 0099, e e essa declaracao que esta entrada cobre. O passo
+      de descida recusa-se se houver linhas settings.update escritas, porque o
+      audit_log e append-only e nenhum papel tem DELETE. Renumerar a revisao e
+      mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0070_canal_do_dono.py"
     tabela: "owner_actions"
     coluna: "tipo"

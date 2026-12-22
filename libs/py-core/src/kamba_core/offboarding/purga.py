@@ -185,6 +185,8 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.onboarding_guia"),
     # KAM-248 (decisao do fundador de 2026-12-09, P4 = A)
     Caminho("platform.painel_revogacao"),
+    # KAM-425: as definicoes da loja, com o historico delas.
+    Caminho("platform.tenant_settings"),
     Caminho(
         "platform.conversations",
         ("platform.outbound_messages", "platform.handoffs", "platform.media_assets"),

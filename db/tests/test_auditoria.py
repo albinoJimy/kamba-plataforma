@@ -136,6 +136,10 @@ ACCOES = (
     # escrita pelo portao antes de a accao correr, pela mesma porta. A mesma
     # recusa no `downgrade` se houver linhas.
     "breakglass.action",
+    # A vigesima quarta, da revisao das definicoes da loja (KAM-425): cada
+    # escolha que uma loja muda, escrita pelo *trigger* `tenant_settings_auditado`.
+    # A mesma extensao por migracao, com a mesma recusa no `downgrade`.
+    "settings.update",
 )
 
 #: O dominio de `actor_type`.

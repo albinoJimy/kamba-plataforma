@@ -1172,6 +1172,21 @@ def _prova_do_encerramento(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _definicao_da_loja(cursor, tenant_id: str, canario: str) -> None:
+    """Uma definicao da loja (KAM-425). O canario vai no `actor_id`.
+
+    No `valor` nao cabia: o `CHECK` so aceita um codigo curto. So as colunas do
+    `INSERT` por coluna do `kamba_app`, que corre esta receita no X-03/X-04.
+
+    Semeia o administrador: o `kamba_batch` so le o `tenant_id` e apaga.
+    """
+    cursor.execute(
+        "INSERT INTO platform.tenant_settings (tenant_id, chave, versao, valor, actor_type, actor_id) "
+        "VALUES (%s, 'ensaio.isolamento', 1, 'true', 'owner', %s)",
+        (tenant_id, canario),
+    )
+
+
 def _troca_do_dono(cursor, tenant_id: str, canario: str) -> None:
     """Uma troca de telefone do dono pedida (KAM-223). O canario vai no `pedido`.
 
@@ -2075,6 +2090,11 @@ RECEITAS: dict[tuple[str, str], Receita] = {
         _prova_do_encerramento, "segredo_hmac", "expira_at", "2099-01-01T00:00:00+00:00",
         semeador="admin", guardado=_resumo_hex,
     ),
+    # KAM-425: as definicoes da loja. O canario vai no `actor_id`. Sem coluna
+    # alteravel: e so de acrescentar, e nenhum papel tem `UPDATE`.
+    ("platform", "tenant_settings"): Receita(
+        _definicao_da_loja, "actor_id", None, None, semeador="admin"
+    ),
     ("platform", "events_outbox"): Receita(
         _evento_no_outbox, "agregado_id", None, None, semeador="admin"
     ),
@@ -2672,6 +2692,8 @@ ORDEM = (
     ("platform", "painel_idempotencia"),
     # KAM-248: so tem FK para `tenants`, e ninguem a aponta.
     ("platform", "offboarding_prova"),
+    # KAM-425: so tem FK para `tenants`, e ninguem a aponta.
+    ("platform", "tenant_settings"),
     # KAM-009: as duas so tem FK para `tenants`, e por isso ficam no fim.
     ("platform", "tenant_usage"),
     ("platform", "usage_ledger"),

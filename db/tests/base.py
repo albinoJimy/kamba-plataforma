@@ -806,6 +806,14 @@ TABELAS_EXPERIMENTO_DOS_MODULOS = ("module_decisions", "module_experiment_exclus
 #: coluna, e so o `kamba_batch` apaga, pela purga do encerramento).
 TABELAS_PROVAS_DO_ENCERRAMENTO = ("offboarding_prova",)
 
+#: O que a revisao das definicoes da loja (KAM-425) acrescenta, pelo nome.
+#:
+#: Uma tabela: o que cada loja escolheu, so de acrescentar (`tenant_settings`,
+#: de tenant, RLS `FORCE` pela `tenant_iso`, chave `(tenant_id, chave, versao)`
+#: e FK para `tenants`; o `kamba_app` le e insere por coluna, e so o
+#: `kamba_batch` apaga, pela purga do encerramento).
+TABELAS_DEFINICOES_DA_LOJA = ("tenant_settings",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -832,14 +840,22 @@ TABELAS = tuple(
         + TABELAS_GUIA_NA_BASE
         + TABELAS_EXPERIMENTO_DOS_MODULOS
         + TABELAS_PROVAS_DO_ENCERRAMENTO
+        + TABELAS_DEFINICOES_DA_LOJA
     )
 )
 
+#: O que existe em `platform` antes da revisao das definicoes da loja
+#: (KAM-425), que e o topo da cadeia desde ela. As `0102` a `0106`, entre ela e
+#: as provas do encerramento, nao criam tabela nenhuma.
+TABELAS_ANTES_DAS_DEFINICOES_DA_LOJA = tuple(
+    sorted(set(TABELAS) - set(TABELAS_DEFINICOES_DA_LOJA))
+)
+
 #: O que existe em `platform` antes da revisao das provas do encerramento
-#: (KAM-248), que e o topo da cadeia desde ela. As `0092` a `0100`, entre ela e
-#: o experimento dos modulos, nao criam tabela nenhuma.
+#: (KAM-248). Deriva do de cima desde o KAM-425. As `0092` a `0100`, entre ela
+#: e o experimento dos modulos, nao criam tabela nenhuma.
 TABELAS_ANTES_DAS_PROVAS_DO_ENCERRAMENTO = tuple(
-    sorted(set(TABELAS) - set(TABELAS_PROVAS_DO_ENCERRAMENTO))
+    sorted(set(TABELAS_ANTES_DAS_DEFINICOES_DA_LOJA) - set(TABELAS_PROVAS_DO_ENCERRAMENTO))
 )
 
 #: O que existe em `platform` antes da revisao do experimento dos modulos

@@ -995,6 +995,13 @@ class TestConvencoes(ComBase):
                 # A posicao e por `ORDER BY 1, 2`: depois de `tenant_channels`
                 # ("tenant_ch" < "tenant_de") e antes de `tenant_usage`.
                 ("tenant_destinations", "id", "uuid", "gen_random_uuid()"),
+                # KAM-425: as definicoes da loja, chave de negocio
+                # `(tenant_id, chave, versao)` e sem `uuid`: e a chave que faz
+                # de dois pedidos sobre a mesma versao um so («tenant_de» <
+                # «tenant_se» < «tenant_st»).
+                ("tenant_settings", "chave", "text", None),
+                ("tenant_settings", "tenant_id", "uuid", None),
+                ("tenant_settings", "versao", "integer", None),
                 # KAM-092: o registo de estados do tenant, `uuid` gerada e nao o
                 # `bigserial` do bloco («tenant_d» < «tenant_s» < «tenant_u»).
                 ("tenant_state_log", "id", "uuid", "gen_random_uuid()"),
@@ -1606,7 +1613,10 @@ class TestConvencoes(ComBase):
              # KAM-248 (revisao das provas do encerramento). O `tenant_id` e a
              # primeira coluna da chave primaria. **Com** FK para `tenants`: so
              # pede o encerramento um tenant que existe.
-             "offboarding_prova"},
+             "offboarding_prova",
+             # KAM-425 (revisao das definicoes da loja). O `tenant_id` e a
+             # primeira coluna da chave primaria. **Com** FK para `tenants`.
+             "tenant_settings"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2329,7 +2339,9 @@ class TestConvencoes(ComBase):
         #
         # **128** desde a revisao das provas do encerramento (KAM-248): a
         # `offboarding_prova_tenant_fk`, simples para `tenants(id)`.
-        self.assertEqual(len(linhas), 128)
+        # **129** desde a revisao das definicoes da loja (KAM-425): a
+        # `tenant_settings_tenant_fk`, simples para `tenants(id)`.
+        self.assertEqual(len(linhas), 129)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)
