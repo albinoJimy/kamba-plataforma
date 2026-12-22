@@ -69,6 +69,16 @@ JOBS_COBERTURA ?= $(shell nproc 2>/dev/null || echo 4)
 # do tempo em serie de todas as suites, pelo que sobreposta alongava o passo
 # em vez de o encurtar (KAM-305; medicoes em `docs/ci.md` §3, gate 4).
 SUITES_SOZINHAS := supply_chain
+# As partes do `coverage-python` (KAM-418): vazio corre tudo, como sempre; o CI
+# parte o gate 4 em *jobs* e pede `tools` (as suites de `tools/`, com o
+# `SUITES_DE_TOOLS` dado na linha de comando) ou `libs-agr`. O prefixo
+# `[ ... ] ||` salta a linha da outra parte e deixa o codigo de saida dela intacto.
+PARTE_PY ?=
+SALTA_SE_TOOLS = [ "$(PARTE_PY)" = tools ] ||
+SALTA_SE_LIBS = [ "$(PARTE_PY)" = libs-agr ] ||
+# As duas suites longas que nao precisam de correr sozinhas (296 e 250 s na
+# corrida 50923652340): no CI correm juntas num *job* proprio (KAM-418).
+SUITES_LONGAS := canon_lint k3s_staging
 # Uma suite de `tools/`, para o `xargs -I{}` do `coverage-python`: o registo
 # em `ci/coverage/python-<suite>.log` so sobrevive se a suite falhar. Numa
 # linha so, porque uma continuacao dentro de aspas simples chega literal a shell.
@@ -116,7 +126,8 @@ export PYTHONPATH := $(PYTHONPATH_ALL)
         obs-lint obs-promtool \
         bloco-lint \
         subprocessadores \
-        ordem-dos-ensaios suites-da-fabrica isolamento-a-seco ci-13-pesquisa ci-g1 jornada-staging \
+        ordem-dos-ensaios suites-da-fabrica isolamento-a-seco \
+        ci-4-curtas ci-4-longas ci-4-sozinhas ci-4-libs-agr ci-4-ordem ci-4-limiar ci-13-pesquisa ci-g1 jornada-staging \
         release-lock ci-14 ci-16 ci-17 ci-18 smoke-guarda
 
 ## help: lista os comandos disponiveis
@@ -975,6 +986,75 @@ ci-4: coverage-node
 	@if [ -x "$(VENV_PYTHON)" ]; then PY="$(VENV_PYTHON)"; else PY="$(PYTHON)"; fi; \
 	  "$$PY" tools/coverage_gate.py --root $(ROOT)
 
+# --- Gate 4 em partes (KAM-418) ----------------------------------------------
+#
+# O CI corre o gate 4 em cinco *jobs* paralelos, um por parte, e junta-os num
+# sexto, o que tem o nome do contexto exigido («gate 4 — unit e cobertura»):
+#
+#   curtas     a cobertura Node, as suites da fabrica e as suites de `tools/`
+#              que nao sao longas nem sozinhas
+#   longas     `$(SUITES_LONGAS)`, em paralelo uma com a outra
+#   sozinhas   `$(SUITES_SOZINHAS)`, pela contencao (KAM-305)
+#   libs-agr   a cobertura do `libs/py-core` e do AGR
+#   ordem      o `ordem-dos-ensaios` (KAM-173), sem `coverage`, como sempre
+#
+# O `ci-4-limiar` junta os dados de cobertura das tres partes de `tools/` num so
+# `python-tools.lcov` e corre o `coverage_gate` sobre o **total**, contra o mesmo
+# `ci/thresholds.yaml`. O `make ci-4` local continua a correr tudo num so passo.
+# Nenhum ensaio saiu e nenhum criterio mudou: preso em
+# `tools/lint_arch/tests/test_ci_gates_paralelos.py`.
+PARTES4 := curtas longas sozinhas libs-agr ordem
+SUITES_CURTAS = $(filter-out $(SUITES_SOZINHAS) $(SUITES_LONGAS),$(SUITES_DE_TOOLS))
+# O fim de uma parte de `tools/`: os dados combinados ficam para o `ci-4-limiar`,
+# o LCOV parcial apaga-se (so o do total pode chegar ao `coverage_gate`), e a
+# lista das suites verdes fica escrita para o limiar conferir a uniao.
+ARRUMA_PARTE4 = mv tools/.coverage ci/coverage/dados-tools-$(1).cov && rm -f ci/coverage/python-tools.lcov && for s in $(2); do echo "$$s"; done >ci/coverage/suites-$(1).txt
+
+## ci-4-curtas: gate 4 no CI — Node, fabrica e as suites curtas de tools/ (KAM-418)
+ci-4-curtas: coverage-node
+	@$(MAKE) suites-da-fabrica
+	@$(MAKE) coverage-python PARTE_PY=tools SUITES_DE_TOOLS="$(SUITES_CURTAS)"
+	@$(call ARRUMA_PARTE4,curtas,$(SUITES_CURTAS))
+
+## ci-4-longas: gate 4 no CI — as suites longas de tools/ (KAM-418)
+ci-4-longas:
+	@$(MAKE) coverage-python PARTE_PY=tools SUITES_DE_TOOLS="$(SUITES_LONGAS)"
+	@$(call ARRUMA_PARTE4,longas,$(SUITES_LONGAS))
+
+## ci-4-sozinhas: gate 4 no CI — as suites que correm sozinhas (KAM-418)
+ci-4-sozinhas:
+	@$(MAKE) coverage-python PARTE_PY=tools SUITES_DE_TOOLS="$(SUITES_SOZINHAS)"
+	@$(call ARRUMA_PARTE4,sozinhas,$(SUITES_SOZINHAS))
+
+## ci-4-libs-agr: gate 4 no CI — a cobertura do libs/py-core e do AGR (KAM-418)
+ci-4-libs-agr:
+	@$(MAKE) coverage-python PARTE_PY=libs-agr
+
+## ci-4-ordem: gate 4 no CI — as duas ordens dos ensaios (KAM-418)
+ci-4-ordem:
+	@$(MAKE) ordem-dos-ensaios
+
+## ci-4-limiar: gate 4 no CI — junta as partes e confere o limiar do total (KAM-418)
+# Corre depois das cinco partes, com os `ci/coverage/` delas juntos. Antes do
+# limiar, fail-closed: toda a suite de `tools/` que a descoberta ve tem de vir na
+# lista de uma parte, e cada LCOV que o `ci-4` produziria tem de estar presente.
+# O `grep` le os ficheiros e nao um `cat |`: com o `pipefail` deste Makefile, o
+# SIGPIPE do `cat` quando o `grep -q` sai cedo dava a suite por ausente.
+ci-4-limiar: exige-suites
+	@echo "==> gate 4: as partes juntam-se (KAM-418)"
+	@falta=""; \
+	for suite in $(SUITES_DE_TOOLS); do \
+	  grep -qxF "$$suite" ci/coverage/suites-*.txt 2>/dev/null || falta="$$falta $$suite"; \
+	done; \
+	for f in python-libs python-services-agr $(foreach p,$(PACOTES_NODE),node-$(subst /,-,$(p))); do \
+	  [ -s "ci/coverage/$$f.lcov" ] || falta="$$falta $$f.lcov"; \
+	done; \
+	if [ -n "$$falta" ]; then echo "    ERRO: nenhuma parte trouxe:$$falta" >&2; exit 1; fi
+	@cd tools && $(ROOT)/$(VENV_PYTHON) -m coverage combine --quiet $(ROOT)/ci/coverage/dados-tools-*.cov \
+	  && $(ROOT)/$(VENV_PYTHON) -m coverage lcov -o $(ROOT)/ci/coverage/python-tools.lcov --quiet
+	@echo "==> gate 4: cobertura contra ci/thresholds.yaml"
+	@$(VENV_PYTHON) tools/coverage_gate.py --root $(ROOT)
+
 ## ordem-dos-ensaios: nenhuma suite passa pela ordem de carregamento (KAM-173)
 #
 # Duas metades, e a segunda e que faz dele portao:
@@ -1115,6 +1195,7 @@ coverage-node:
 ## coverage-python: mede cobertura do Python (LCOV)
 coverage-python: exige-suites
 	@echo "==> cobertura Python"
+	@case "$(PARTE_PY)" in ""|tools|libs-agr) ;; *) echo "    ERRO: PARTE_PY=$(PARTE_PY) nao e tools nem libs-agr" >&2; exit 2;; esac
 	@mkdir -p ci/coverage
 	@if [ ! -x "$(VENV_PYTHON)" ]; then \
 	  echo "    ERRO: $(VENV) nao existe. Corra 'make bootstrap'." >&2; exit 1; \
@@ -1143,8 +1224,11 @@ coverage-python: exige-suites
 	@#
 	@# Dois lotes: as suites em paralelo, e depois as de `$(SUITES_SOZINHAS)`,
 	@# uma a uma (ver a variavel).
-	@rm -f tools/.coverage tools/.coverage.*
-	@falhou=""; \
+	@#
+	@# O `PARTE_PY` (KAM-418) deixa o CI correr so as suites de `tools/` ou so
+	@# as do `libs/py-core` e do AGR, cada parte no seu *job*; vazio, corre tudo.
+	@$(SALTA_SE_LIBS) rm -f tools/.coverage tools/.coverage.*
+	@if [ "$(PARTE_PY)" = libs-agr ]; then exit 0; fi; falhou=""; \
 	estado=0; \
 	for suite in $(SUITES_DE_TOOLS); do \
 	  echo "nao correu: o xargs nao a lancou" >"$(ROOT)/ci/coverage/python-$$suite.log"; \
@@ -1176,13 +1260,13 @@ coverage-python: exige-suites
 	  echo "  O registo de cada um esta em ci/coverage/python-*.log." >&2; \
 	  exit 1; \
 	fi
-	@$(VENV_PYTHON) -m coverage run --branch --source=libs/py-core/src \
+	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage run --branch --source=libs/py-core/src \
 	  -m unittest discover -s libs/py-core/tests -t libs/py-core/tests \
 	  >ci/coverage/python-libs.log 2>&1 || { \
 	    echo "    FALHA: libs/py-core" >&2; \
 	    cat ci/coverage/python-libs.log >&2; exit 1; }
-	@rm -f ci/coverage/python-libs.log
-	@$(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-libs.lcov --quiet
+	@$(SALTA_SE_TOOLS) rm -f ci/coverage/python-libs.log
+	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-libs.lcov --quiet
 	@# E a suite do AGR, que e o unico Python dentro de `services/*/src/**` — o
 	@# ambito que o `ci/thresholds.yaml` declara e que nenhum alvo media. Os
 	@# testes de `services/agr/tests/` ja existiam e exercitavam os tres
@@ -1203,13 +1287,13 @@ coverage-python: exige-suites
 	@# O nome do LCOV e `python-services-agr.lcov` por exigencia do
 	@# `coverage_gate.base_do_nome`, que le o pacote do nome do ficheiro:
 	@# `python-agr.lcov` dava a base `agr`, que nao e familia nenhuma.
-	@$(VENV_PYTHON) -m coverage run --branch --source=services/agr/src \
+	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage run --branch --source=services/agr/src \
 	  -m unittest discover -s services/agr/tests -t services/agr/tests \
 	  >ci/coverage/python-agr.log 2>&1 || { \
 	    echo "    FALHA: services/agr" >&2; \
 	    cat ci/coverage/python-agr.log >&2; exit 1; }
-	@rm -f ci/coverage/python-agr.log
-	@$(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-services-agr.lcov --quiet
+	@$(SALTA_SE_TOOLS) rm -f ci/coverage/python-agr.log
+	@$(SALTA_SE_TOOLS) $(VENV_PYTHON) -m coverage lcov -o ci/coverage/python-services-agr.lcov --quiet
 	@echo "    testes Python verdes"
 
 ## ci-9: gate 9 — varrimento de segredos
@@ -1504,8 +1588,31 @@ ci-7-meta:
 	@# A ida e volta vive no GWY porque quem e posto a prova e o consumidor.
 	@pnpm --filter @kamba/gwy exec node --test tests/kam024.ida-e-volta.test.ts
 
+# --- Gate 8 em grupos (KAM-418) ----------------------------------------------
+#
+# O CI corre o gate 8 em quatro *jobs* paralelos, um por grupo
+# (`make ci-8 GRUPO8=<grupo>`, a *matrix* do `gate-8-migracoes`), equilibrados
+# pelos tempos da corrida 50923652340 da `main` (`docs/ci.md` §3, gate 8): a
+# carga de eventos sozinha (306 s), e os outros tres entre 307 e 347 s.
+# Sem `GRUPO8`, o `make ci-8` corre tudo, em serie, como antes. Nenhuma suite
+# saiu do gate nem mudou de criterio: so mudou o *job* onde corre.
+#
+# Cada linha de suite do `ci-8` declara o seu grupo, pelo que a uniao dos grupos
+# e o `ci-8` inteiro por construcao. Um grupo fora de `GRUPOS8`, na linha ou no
+# `GRUPO8`, e erro, e nao «nada para correr». Preso em
+# `tools/lint_arch/tests/test_ci_gates_paralelos.py`, que confere tambem que a
+# *matrix* do `ci.yaml` e esta lista.
+GRUPOS8 := carga migracoes eventos dominio
+GRUPO8 ?=
+# Uma suite do gate 8, no grupo que a linha declara: corre se `GRUPO8` esta
+# vazio ou e esse grupo. O `$$0` e o interpretador do `.venv`.
+SUITE8 = bash -c 'g="$$1"; shift; case " $(GRUPOS8) " in *" $$g "*) ;; *) echo "    ERRO: grupo do gate 8 desconhecido: $$g" >&2; exit 2;; esac; if [ -n "$(GRUPO8)" ] && [ "$(GRUPO8)" != "$$g" ]; then echo "    (corre no job do grupo $$g)"; exit 0; fi; exec "$$0" db/gate_bd.py "$$@"' "$(VENV_PYTHON)"
+
 ## ci-8: gate 8 — migracoes: aplicar, reverter e voltar a aplicar (KAM-003)
 ci-8:
+	@if [ -n "$(GRUPO8)" ]; then case " $(GRUPOS8) " in *" $(GRUPO8) "*) ;; \
+	  *) echo "    ERRO: GRUPO8=$(GRUPO8) nao e um de: $(GRUPOS8)" >&2; exit 2;; esac; \
+	  echo "==> gate 8, grupo $(GRUPO8) (KAM-418): as outras suites correm noutros jobs"; fi
 	@echo "==> gate 8: migracoes contra um PostgreSQL 18.6 descartavel"
 	@# O gate levanta o seu proprio PostgreSQL, em tmpfs, e apaga-o no fim. Nao
 	@# usa o do compose de desenvolvimento, e nao pode: a suite faz
@@ -1522,8 +1629,10 @@ ci-8:
 	@# texto** leva segundos e so usa a biblioteca padrao, e e o que torna
 	@# verdadeira a frase «no PR corre o que e novo»: sem isto, um PR que mude
 	@# codigo mutado sem actualizar a lista so era apanhado na manha seguinte.
-	@$(PYTHON) db/mutacoes.py --aplicaveis
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests
+	@# Corre num job so, o do grupo `migracoes` (KAM-418), e sempre no `make ci-8`.
+	@if [ -z "$(GRUPO8)" ] || [ "$(GRUPO8)" = migracoes ]; then \
+	  $(PYTHON) db/mutacoes.py --aplicaveis; fi
+	@$(SUITE8) migracoes --suite tests
 	@# A segunda metade (KAM-008): o modulo de identidade de contacto, que e
 	@# TypeScript, contra uma base igual — resolver, fundir, rodar chaves, apagar
 	@# — com o *dump* e o registo do servidor procurados por canarios. Outra base
@@ -1531,7 +1640,7 @@ ci-8:
 	@# vazia. Fica no job do gate 8 porque precisa do mesmo PostgreSQL e das
 	@# mesmas migracoes; o gate 5 (integracao de servicos) continua reservado.
 	@echo "==> gate 8: identidade de contacto contra um PostgreSQL 18.6 descartavel"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_identidade
+	@$(SUITE8) migracoes --suite tests_identidade
 	@# A terceira metade (KAM-005): o publicador de eventos, que tambem e
 	@# TypeScript, contra a mesma base **e** uma fila real. As garantias do
 	@# BullMQ estao NAO VERIFICADO (E4 §2.10): o recuo, a republicacao depois de
@@ -1541,7 +1650,7 @@ ci-8:
 	@# apagados no fim. Leva mais tempo do que as outras duas juntas, e a razao
 	@# e o proprio criterio: o 4 para a fila 60 s, o 8 mede 5 minutos de carga.
 	@echo "==> gate 8: publicador de eventos contra PostgreSQL 18.6 e fila reais"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_eventos
+	@$(SUITE8) eventos --suite tests_eventos
 	@# A quarta (KAM-006): o **consumidor**, a DLQ e a reposicao. O que so aqui
 	@# se prova e que a marca de consumo e o efeito estao na mesma transaccao,
 	@# que seis tentativas abrem a DLQ e que o que o Redis perdeu volta a fila —
@@ -1550,15 +1659,15 @@ ci-8:
 	@# reais tem prova propria nos testes sem fila), e por isso leva segundos e
 	@# nao os 756 s por teste que a escada do §6.4 custaria.
 	@echo "==> gate 8: consumidor, DLQ e reposicao contra PostgreSQL 18.6 e fila reais"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_eventos_consumo
+	@$(SUITE8) eventos --suite tests_eventos_consumo
 	@# E a medicao de carga, em suite propria: sao cinco minutos (o numero e do
 	@# criterio 8), e uma suite custa isso **por cada mutacao** que a escolha.
 	@# Separada, as mutacoes do publicador correm em tres minutos e esta corre
 	@# uma vez. Nao e opcional: um p95 acima do limiar falha o build.
 	@echo "==> gate 8: carga de eventos (50/s durante 5 min)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_eventos_carga
+	@$(SUITE8) carga --suite tests_eventos_carga
 	@echo "==> gate 8: concorrencia da cadeia de auditoria (KAM-012)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_auditoria_carga
+	@$(SUITE8) migracoes --suite tests_auditoria_carga
 	@# E a regra de consumo de limites (KAM-009): as mil chamadas paralelas do
 	@# criterio 3, a idempotencia (incluindo a chave que uma recusa nao pode
 	@# gastar), a fronteira de mes em `Africa/Luanda` com relogio fixo e o
@@ -1566,7 +1675,7 @@ ci-8:
 	@# uma tabela nao diz o que uma funcao `SECURITY INVOKER` faz quando quem a
 	@# chama e outro tenant. Suite propria pelo custo das mil paralelas.
 	@echo "==> gate 8: consumo de limites, TEN (KAM-009)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_ten
+	@$(SUITE8) migracoes --suite tests_ten
 	@# E a entrada de canal (KAM-013). O que so aqui se prova: que o 200 sai
 	@# com o *job* **ja** na fila, que a fila parada da 503 e nunca 200 (e que o
 	@# GWY volta a aceitar sem ser reiniciado), que a mesma mensagem em dois
@@ -1576,12 +1685,12 @@ ci-8:
 	@# `services/gwy/src/server.ts` e `services/worker-canal/src/entrada.ts` —
 	@# com a assinatura calculada em Python, que e uma segunda implementacao.
 	@echo "==> gate 8: entrada de canal contra PostgreSQL 18.6 e fila reais (KAM-013)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_entrada
+	@$(SUITE8) dominio --suite tests_entrada
 	@# E a carga do criterio 7, em suite propria pela mesma razao da de eventos:
 	@# e um minuto de relogio, e uma suite custa isso por cada mutacao que a
 	@# escolha. Nao e opcional: um p99 acima de 500 ms falha o build.
 	@echo "==> gate 8: carga do webhook (200/s durante 60 s, KAM-013)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_entrada_carga
+	@$(SUITE8) eventos --suite tests_entrada_carga
 	@# E o CHR (KAM-014). O que so aqui se prova: que o `phone_number_id` de A
 	@# nao devolve o contexto de B — a propriedade vem da chave unica e da
 	@# politica `resolver_leitura`, nao do codigo —, que `kamba_app` **sem
@@ -1593,7 +1702,7 @@ ci-8:
 	@# correr** com um papel que nao ve tudo. Corre os tres papeis verdadeiros;
 	@# nao precisa de fila, porque a porta do AGR e uma interface (KAM-025).
 	@echo "==> gate 8: CHR contra PostgreSQL 18.6 (KAM-014)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_chr
+	@$(SUITE8) migracoes --suite tests_chr
 	@# E a saida de canal (KAM-015). O que so aqui se prova, e nao se simula:
 	@# que duas chamadas com a mesma `idempotency_key` deixam **uma** linha (a
 	@# unicidade e da base e nao do codigo, e e por tenant — dois tenants com a
@@ -1603,7 +1712,7 @@ ci-8:
 	@# escrita com o contexto de B. Corre contra o servidor Graph falso do
 	@# KAM-024, que e quem conta as chamadas HTTP.
 	@echo "==> gate 8: saida de canal contra PostgreSQL 18.6 (KAM-015)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_outbound
+	@$(SUITE8) migracoes --suite tests_outbound
 	@# E a passagem a humano (KAM-019). O que so aqui se prova: que cinco
 	@# `openHandoff` concorrentes em **duas ligacoes** deixam uma linha e fazem
 	@# uma chamada ao provedor (a idempotencia e da chave primaria derivada),
@@ -1614,7 +1723,7 @@ ci-8:
 	@# simulador de Chatwoot, e o que responde pelo criterio 8 e o spike contra
 	@# um Chatwoot real.
 	@echo "==> gate 8: passagem a humano contra PostgreSQL 18.6 (KAM-019)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_handoff
+	@$(SUITE8) eventos --suite tests_handoff
 	@#
 	@# KAM-020: a midia recebida. Corre as tres baterias do gate 4 **e** o
 	@# ensaio de base, e le a saida delas: o que so aqui se prova e o que uma
@@ -1625,7 +1734,7 @@ ci-8:
 	@# sobre a tabela nova. Nao corre contra simulador nenhum: a API de midia da
 	@# Meta nao tem evidencia no `E1`, e um simulador dela fingiria medicao.
 	@echo "==> gate 8: midia recebida contra PostgreSQL 18.6 (KAM-020)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_media
+	@$(SUITE8) dominio --suite tests_media
 	@#
 	@# KAM-018: os modos da conversa. O que so aqui se prova e o que o objecto
 	@# da prova obriga — o servidor: que o
@@ -1641,7 +1750,7 @@ ci-8:
 	@# por coluna. Nao corre contra simulador nenhum: a guarda recusa **antes** de
 	@# haver chamada a Meta.
 	@echo "==> gate 8: modos da conversa contra PostgreSQL 18.6 (KAM-018)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_modos
+	@$(SUITE8) eventos --suite tests_modos
 	@#
 	@# KAM-115: o aviso ao dono por canal alternativo. O que so aqui se prova e
 	@# o que o objecto da prova obriga — o servidor: que as onze cadeias de
@@ -1657,7 +1766,7 @@ ci-8:
 	@# Nao corre contra simulador nenhum: o criterio 3 manda medir com
 	@# fornecedor falso, e o verdadeiro e um subprocessador por contratar.
 	@echo "==> gate 8: aviso ao dono contra PostgreSQL 18.6 (KAM-115)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_avisos
+	@$(SUITE8) eventos --suite tests_avisos
 	@#
 	@# KAM-025: o AGR. Python puro, e o que so aqui se prova e o que o objecto
 	@# da prova obriga — o servidor: que o `pg_advisory_lock` de **sessao** e
@@ -1674,7 +1783,7 @@ ci-8:
 	@# `idempotency_key = turn_id:seq` e 0 duplicados. Nao precisa de fila: o
 	@# consumidor e um shim em TypeScript (ADR-L004).
 	@echo "==> gate 8: AGR contra PostgreSQL 18.6 (KAM-025)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_agr
+	@$(SUITE8) dominio --suite tests_agr
 	@# KAM-047: a agenda da vertical Servicos. O que so aqui se prova e o que o
 	@# objecto da prova obriga — o servidor: que a restricao de exclusao
 	@# `bookings_sem_sobreposicao` deixa **uma** marcacao em 1.000 tentativas
@@ -1699,7 +1808,7 @@ ci-8:
 	@# classe do `PACOTES_NODE`: a declaracao e enumerada de proposito, e e melhor
 	@# que seja uma alteracao visivel do que uma deteccao silenciosa.
 	@echo "==> gate 8: agenda da vertical Servicos (KAM-047)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_servicos
+	@$(SUITE8) dominio --suite tests_servicos
 	@# KAM-043: o preco opaco e o stock nao-garantido. O que so aqui se prova,
 	@# e nenhuma base falsa pode, porque o objecto da prova e o motor: que o
 	@# `offer_terms_preco_ck` recusa as **duas** metades da equivalencia do
@@ -1718,7 +1827,7 @@ ci-8:
 	@# por o `SUITES` e o `correr_suite.py` so a tornam corrivel, e uma suite
 	@# fora desta lista nunca corre no CI — em silencio, com o gate 8 verde.
 	@echo "==> gate 8: preco opaco e stock nao-garantido (KAM-043)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_produtos
+	@$(SUITE8) dominio --suite tests_produtos
 	@#
 	@# ------------------------------------------------- KAM-053: o ledger de pagamentos
 	@#
@@ -1743,7 +1852,7 @@ ci-8:
 	@#
 	@# **Esta linha e que a faz correr.** Ver a licao do `tests_servicos` acima.
 	@echo "==> gate 8: ledger de pagamentos append-only (KAM-053)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_pagamentos
+	@$(SUITE8) dominio --suite tests_pagamentos
 	@#
 	@# ------------------------------------------- KAM-044: as encomendas
 	@#
@@ -1777,7 +1886,7 @@ ci-8:
 	@# uma suite fora desta lista nunca corre no CI — em silencio, com o gate 8
 	@# verde.
 	@echo "==> gate 8: encomendas, grafo de estados e CAS (KAM-044)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_encomendas
+	@$(SUITE8) dominio --suite tests_encomendas
 	@#
 	@# KAM-198: o processo de lote do onboarding. TypeScript contra a base: uma
 	@# volta do ciclo da fila de revisao com os adaptadores SQL, o screening
@@ -1785,7 +1894,7 @@ ci-8:
 	@# vinte aberturas concorrentes (com o trinco e o controlo sem ele) e a lista
 	@# de efeitos por reaplicar que sobrevive a um processo novo.
 	@echo "==> gate 8: processo de lote do onboarding contra PostgreSQL 18.6 (KAM-198)"
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_lote
+	@$(SUITE8) dominio --suite tests_lote
 
 # --- Gate 13, a parte da pesquisa: o eval-gate do golden_search (KAM-199) ----
 #

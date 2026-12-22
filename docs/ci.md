@@ -50,11 +50,11 @@ Cada gate é um alvo `make ci-<n>`. O *workflow* só os orquestra. Três razões
 | 3 | Referências cruzadas (`KAM`, `ADR`, `D#`) e caminhos dentro dos blocos de *handoff* | `make ci-3` | Plataforma | **proposta** |
 | 3b | Nomes canónicos | `make ci-3b` | Arquitecto de Plataforma | KAM-111 (activo desde o KAM-111) |
 | 3c | Coerência do backlog: o §4 do `specs/INDICE.md`, o bloco de cada ticket e a tabela-resumo do §3 de cada epic | `make ci-3c` | Arquitecto de Plataforma | KAM-138 (activo desde o KAM-138) |
-| 4 | Unit e cobertura — e, desde o KAM-173, as suites Python nas duas ordens, ao lado da cobertura desde o KAM-311 | `make ci-4` | Plataforma | **proposta** |
+| 4 | Unit e cobertura — e, desde o KAM-173, as suites Python nas duas ordens, ao lado da cobertura desde o KAM-311 | `make ci-4`; no CI, desde o KAM-418, `make ci-4-<parte>` em cinco *jobs* e `make ci-4-limiar` | Plataforma | **proposta** |
 | 5 | Integração: cada serviço como processo, e a bateria de contrato do armazenamento, contra PostgreSQL, fila e SeaweedFS descartáveis — a lista fechada está [logo abaixo](#o-que-o-gate-5-corre-kam-335) | `make ci-5` | Arquitecto de Plataforma (sugerido no KAM-335) | KAM-335, aberto a 2026-12-09 por decisão do fundador; ligado a 2026-12-10, também por decisão dele (*job* `gate-5-integracao`, no `needs` do agregador) |
 | 6 | Isolamento de tenant e de contacto: a enumeração das superfícies e a cobertura de casos (KAM-066), o *lint* do `SET LOCAL`, os *logs* sem identificadores (X-11) e a camada SQL (RLS, X-03, X-04, X-05) | `make ci-6` | Segurança | `docs/tecnica/09` §7 (activo desde o KAM-004; o X-11 entrou com o KAM-068; a suite ponta a ponta entrou com o KAM-066) |
 | 7 | Contratos | `make ci-7` | Plataforma | KAM-007 (eventos); KAM-024 (webhooks da Meta, por fazer) |
-| 8 | Migrações: aplicar, reverter, voltar a aplicar — e, desde o KAM-336, cada revisão que o PR acrescenta declara a `fase` e tem um `downgrade()` com corpo | `release migracoes --base` e `make ci-8` | Plataforma | `docs/tecnica/09` §7 (activo desde o KAM-003) |
+| 8 | Migrações: aplicar, reverter, voltar a aplicar — e, desde o KAM-336, cada revisão que o PR acrescenta declara a `fase` e tem um `downgrade()` com corpo | `release migracoes --base` e `make ci-8`; no CI, desde o KAM-418, `make ci-8 GRUPO8=<grupo>` em quatro *jobs* | Plataforma | `docs/tecnica/09` §7 (activo desde o KAM-003) |
 | 9 | Segredos (árvore **e** história do PR) | `make ci-9` | Segurança | **proposta** |
 | 10 | SAST | — | — | **lacuna**: sem ticket |
 | 11 | SCA, licenças, vulnerabilidades e SBOM | `make ci-11` | Segurança | `docs/tecnica/09` §7 |
@@ -1127,6 +1127,48 @@ O custo de 305 a 524 s que o KAM-316 mediu era do Windows. No contentor
 `python:3.12` as 107 correm em 2,4 s, pelo que o passo não se alonga. A matriz
 de vermelhos dos três ramos está na verificação do KAM-320.
 
+#### Em cinco partes paralelas, juntas no fim (KAM-418)
+
+**Antes:** um *job* só, de **16,9 min** na corrida verde da `main` `50923652340`
+(2026-12-21): cobertura Node 75 s, o lote paralelo das suites de `tools/` 296 s
+(a `canon_lint`, com a `k3s_staging` a 250 s ao lado), a `supply_chain` sozinha
+308 s, e a cobertura do `libs/py-core` e do AGR, em série, 307 s. Com o
+*gate* 8 a 22,0 min ao lado, o CI de cada PR levava **22,3 min** até ao
+agregador. O fundador aprovou partir os dois *gates* a 2026-12-22, com os mesmos
+ensaios e o mesmo critério.
+
+**Depois:** a *matrix* `gate-4-partes` corre cinco `make ci-4-<parte>` em
+paralelo, e o `gate-4-unit` junta-as:
+
+| Parte | O que corre |
+|---|---|
+| `curtas` | a cobertura Node, as suites da fábrica e as suites de `tools/` que não são longas nem sozinhas |
+| `longas` | `canon_lint` e `k3s_staging` (`SUITES_LONGAS`), em paralelo |
+| `sozinhas` | `supply_chain` (`SUITES_SOZINHAS`), pela contenção do KAM-305 |
+| `libs-agr` | a cobertura do `libs/py-core` e do AGR |
+| `ordem` | o `ordem-dos-ensaios` (KAM-173), sem `coverage`, como sempre |
+
+- **O limiar vale sobre o total.** Cada parte de `tools/` entrega os seus dados
+  de cobertura já combinados (`ci/coverage/dados-tools-<parte>.cov`) e apaga o
+  LCOV parcial; o `make ci-4-limiar` combina-os num só `python-tools.lcov` e
+  corre o `coverage_gate` contra o mesmo `ci/thresholds.yaml`. Combinar por
+  etapas dá o mesmo total, porque o `coverage combine` é uma união.
+- **Fail-closed antes do limiar:** toda a suite que a descoberta de `tools/` vê
+  tem de vir na lista de uma parte (`ci/coverage/suites-<parte>.txt`), e cada
+  LCOV que o `make ci-4` produziria — o do `libs/py-core`, o do AGR e um por
+  pacote do `PACOTES_NODE` — tem de estar lá.
+- **O contexto exigido não mudou.** O `gate-4-unit` guarda o nome «gate 4 — unit
+  e cobertura» do *ruleset*, corre com `always()` e falha se alguma parte não
+  terminou em `success`: um contexto exigido *skipped* não trava a fusão no
+  GitHub. O agregador espera também pelas partes, e o `esperados` passou a 13.
+- **O `make ci-4` local corre tudo, como antes.** As partes usam o mesmo
+  `coverage-python`, com o `PARTE_PY` (`tools` ou `libs-agr`) e o
+  `SUITES_DE_TOOLS` dados na linha de comando. Preso em
+  `tools/lint_arch/tests/test_ci_gates_paralelos.py`.
+
+A medição de cada *job* depois da divisão está no fim desta secção, em
+«A medição da divisão (KAM-418)», debaixo do *gate* 8.
+
 #### Os dois lados passam a medir o mesmo universo (KAM-132)
 
 Vale dizê-lo antes da taxonomia, porque durante onze versões deste documento
@@ -2009,6 +2051,76 @@ os testes são saltados — pelo que o *gate* usa um corredor próprio
 *gate* 4 (`ci/thresholds.yaml`): é exercitado aqui, contra uma base real, e
 ninguém mede hoje que percentagem dele estes testes tocam. É limitação dita, não
 dispensa.
+
+#### Em quatro grupos paralelos (KAM-418)
+
+**Antes:** um *job* só, de **22,0 min** na corrida `50923652340` — 21 suites
+de `db/gate_bd.py` em série, 1 289 s no `make ci-8`. **Depois:** a *matrix* do
+`gate-8-migracoes` corre `make ci-8 GRUPO8=<grupo>`, cada grupo no seu *runner*
+e com os seus PostgreSQL. Os grupos equilibram-se pelos tempos daquela corrida:
+
+| Grupo | Suites | Soma medida antes |
+|---|---|---|
+| `carga` | `tests_eventos_carga` (50/s durante 5 min), sozinha | 306 s |
+| `migracoes` | `db/mutacoes.py --aplicaveis` e `tests`, `tests_identidade`, `tests_ten`, `tests_auditoria_carga`, `tests_chr`, `tests_outbound` | 330 s |
+| `eventos` | `tests_eventos`, `tests_eventos_consumo`, `tests_entrada_carga`, `tests_modos`, `tests_avisos`, `tests_handoff` | 307 s |
+| `dominio` | `tests_entrada`, `tests_pagamentos`, `tests_agr`, `tests_encomendas`, `tests_lote`, `tests_produtos`, `tests_servicos`, `tests_media` | 347 s |
+
+**O grupo declara-se na linha da suite** (`@$(SUITE8) <grupo> --suite <nome>`):
+a união dos grupos é o `ci-8` inteiro por construção, um grupo desconhecido é
+erro e não «nada para correr», e o `make ci-8` sem `GRUPO8` corre as 21, em
+série, como antes. O passo da fase das revisões novas (KAM-336) corre em todos
+os grupos — leva menos de um segundo. O agregador espera pelo id do *job*, e o
+`needs.gate-8-migracoes.result` de uma *matrix* só é `success` com os quatro
+grupos verdes. Preso em `tools/lint_arch/tests/test_ci_gates_paralelos.py`, que
+confere também que as 21 suites de antes continuam lá.
+
+#### A medição da divisão (KAM-418)
+
+Medida na corrida `51034331036` do PR #511 (2026-12-22), a primeira com a
+divisão. **Do arranque ao agregador: 10,8 min, contra 22,3 min antes.**
+Duração de cada *job*, do arranque ao fim (inclui o `preparar`, ~20 s):
+
+| *Job* | Antes | Depois |
+|---|---|---|
+| gate 8 — `carga` | 22,0 min, um *job* | 5,9 min |
+| gate 8 — `migracoes` | (idem) | 6,2 min |
+| gate 8 — `eventos` | (idem) | 5,8 min |
+| gate 8 — `dominio` | (idem) | 5,8 min |
+| gate 4 — `curtas` | 16,9 min, um *job* | 4,7 min (vermelho, ver abaixo) |
+| gate 4 — `longas` | (idem) | 3,9 min (`canon_lint` 196 s, `k3s_staging` 163 s) |
+| gate 4 — `sozinhas` | (idem) | **10,3 min** (`supply_chain` 584 s) |
+| gate 4 — `libs-agr` | (idem) | 9,1 min (as duas coberturas, 518 s) |
+| gate 4 — `ordem` | (idem) | 8,1 min (o AGR nas duas ordens, 391 s) |
+
+- **O gate 8 ficou onde se queria:** os quatro grupos entre 5,8 e 6,2 min.
+- **O gate 4 tem a cauda na `supply_chain`, e ela não se parte por *job*.**
+  Sozinha num *runner* frio levou 584 s. Na `main` levava 308 s, mas corria
+  depois das outras suites, e o KAM-305 mediu 531 s sozinha. O grosso dela é
+  **um** ensaio, o canário sobre a cópia do repositório (390 a 478 s no
+  KAM-306). Encurtá-la é trabalho dentro da suite, não da divisão. Com ela,
+  os ~8 min propostos e os ~7 min por *job* **não se cumprem**: a `sozinhas`,
+  a `libs-agr` e a `ordem` passam deles. A `libs-agr` levou 518 s contra os
+  307 s da `main`, e a razão não está medida (**NÃO VERIFICADO**).
+- **A `curtas` ficou vermelha por uma razão que não é da divisão.** O ensaio
+  `test_kam_cobre_o_backlog_inteiro_sem_buracos` do `lint_refs` recusa o
+  buraco entre o KAM-381 e o KAM-418, enquanto os números dos #508 e #509 não
+  fundirem. Por isso o `gate-4-unit` falhou no primeiro passo, como deve,
+  e o `ci-4-limiar` ainda não correu no *runner*. A combinação foi provada à
+  parte: os `dados-tools-*.cov` da `longas` e da `sozinhas`, vindos de dois
+  *runners*, combinam-se num contentor com o caminho do *runner*, e o
+  `coverage lcov` dá os mesmos caminhos relativos (`SF:backup_lint/...`) do
+  `python-tools.lcov` de antes.
+
+**A segunda corrida, `51058567265` (`a9c7bc9e`), já com o #508 e o #509
+fundidos, ficou toda verde em 11,3 min.** As partes: `sozinhas` 10,2 min,
+`ordem` 9,3, `libs-agr` 7,9, `longas` 3,6, `curtas` 3,3; os grupos do gate 8
+entre 5,5 e 6,6 min. O `gate 4 — unit e cobertura` juntou as partes e conferiu
+o limiar em 36 s, e o `coverage_gate` deu **1 408 ficheiros em 11 relatórios,
+crítico 29 513/31 127 linhas, restante 159 186/170 854**: os mesmos números do
+*job* único da `main` na corrida `51048851763` (`26d2914a`). A união das partes
+é o total de antes, medida no *runner*.
+
 
 #### A segunda metade: identidade de contacto (KAM-008)
 
@@ -3425,3 +3537,4 @@ sobrevivem ao PR.
 | 1.85 | Dezembro 2026 | **KAM-351: o gate G2**, a jornada do cliente contra o `staging` real depois do `aplicar` (`make jornada-staging`), **em aviso**: não é *job* do CI, não entra em contexto exigido nem no `needs` do agregador, e não muda o código de saída do `aplicar`. Os doze activos do `make ci` e o `esperados` não mudam. | Equipa KAMBÁ |
 | 1.86 | Dezembro 2026 | Escrita como 1.85 e renumerada para 1.86 na integração, depois do KAM-351. **KAM-352: o gate 3c ganha a E4**, o `lint_cliente` com quatro verificações do fluxo do cliente em aviso, aprovadas pelo fundador a 2026-12-14 com uma semana em aviso antes de bloquear, e o canário delas, que bloqueia. Nenhum contexto exigido nem o `needs` do agregador mudam | Equipa KAMBÁ |
 | 1.87 | Dezembro 2026 | Escrita como 1.86 e renumerada para 1.87 na integração, depois do KAM-352. **KAM-351, a correcção do G2 no `puxar`:** o G2 pedia o `ssh` do nó (`--jornada-ssh`, `--jornada-chave`), que o `release staging` do `puxar` não tem, e a instalação automática dizia «G2 não correu» em cada release. Corre agora sempre, com o `kubectl` do `aplicar`, e o guião deixou de ler o Secret. O portão que o teria apanhado é o `test_o_staging_do_puxar_corre_o_g2` (gate 4). | Equipa KAMBÁ |
+| 1.88 | Dezembro 2026 | **KAM-418: os gates 4 e 8 em *jobs* paralelos**, por decisão do fundador de 2026-12-22, com os mesmos ensaios, o mesmo limiar e o mesmo *ruleset*. O gate 8 passa a uma *matrix* de quatro grupos (`make ci-8 GRUPO8=<grupo>`); o gate 4 a cinco partes (`make ci-4-<parte>`) juntas no `gate-4-unit` (`make ci-4-limiar`), que confere o limiar sobre o total. O agregador espera pelas partes (`esperados=13`). Medição antes e depois no §3, gate 8: 22,3 min até ao agregador antes, 10,8 min na primeira corrida depois. | Equipa KAMBÁ (redigido por agente) |
