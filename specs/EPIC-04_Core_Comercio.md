@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Epic — Core de Comércio |
-| Versão | 1.43 |
+| Versão | 1.44 |
 | Data | Outubro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/03_Core_Comercio_Medusa.md`, `../docs/tecnica/00_Arquitectura_Solucao.md` |
@@ -18,7 +18,7 @@ O **Core de Comércio (COM)** é o registo de produtos, encomendas, stock e rese
 
 O epic abre com um **spike de 5 dias** (KAM-041) com critérios de aceitação numéricos e uma matriz de 60 testes de isolamento entre vendedores, porque o Medusa v2 não é multi-tenant nativo (NÃO VERIFICADO) e o Mercur teve falhas de autorização entre vendedores corrigidas a 2026-10-08 (CONFIRMADO, E4). O Mercur fica fora do Piloto. O resto do epic constrói sobre a decisão D3: porta e adaptador (KAM-042), preço opaco e stock não-garantido (KAM-043), encomendas (KAM-044), reservas com expiração (KAM-045), criação idempotente de pedido (KAM-046), módulo `servicos` (KAM-047), lembretes (KAM-048), Catálogo AI (KAM-049), estados adicionais (KAM-050) e o contrato de leitura para o índice (KAM-051). Nunca há fundos de terceiros no COM (ADR-004): reembolsos são manuais.
 
-Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets**: 10 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178 e o KAM-179, acrescentados depois) e 11 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331 e o KAM-334, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
+Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-014. São **21 tickets** com bloco neste ficheiro, mais o KAM-381, que vive em [`tickets/KAM-381.md`](tickets/KAM-381.md): ao todo, 11 na **Fase 0** (KAM-041 a KAM-047, esqueleto andante, e o KAM-176, o KAM-178, o KAM-179 e o KAM-381, acrescentados depois) e 11 na **Fase 1** (KAM-048 a KAM-051, e o KAM-202, o KAM-204, o KAM-279, o KAM-282, o KAM-324, o KAM-331 e o KAM-334, acrescentados depois). Piloto = só Fluxo A: `origem = 'plataforma'`, PME light e encomendas multi-vendedor ficam no DDL mas não entram em produção (ADR-011). A documentação oficial do Medusa v2 não foi acessível na pesquisa de 8 de Outubro de 2026 (E4 §6): o que é dito sobre capacidades do Medusa é hipótese a validar no spike, não facto.
 
 ---
 
@@ -61,6 +61,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | KAM-324 | O documento 03 diverge do 04 e do dicionário: quem declara o pagamento manual e quantas tentativas antes da DLQ | fix | XS | P2 | KAM-044 |
 | KAM-331 | O Vendedor não diz o preço: a `OfferView` do COM não traz número nem nome | fix | S | P1 | KAM-178 |
 | KAM-334 | O Vendedor não diz o stock: a quantidade da `0033` não chega ao *fact* | fix | S | P2 | KAM-331, KAM-045 |
+| [KAM-381](tickets/KAM-381.md) | Proposta ao fundador: fechar a D3 pela opção C (registo próprio em Postgres, no `platform`) em vez da opção B que o spike recomendou | chore | S | P0 | KAM-041 |
 
 ---
 
@@ -74,7 +75,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | Prioridade | P0 |
 | Estimativa | M |
 | Dependências | KAM-001 |
-| Bloqueia | KAM-042, KAM-108 |
+| Bloqueia | KAM-042, KAM-108, KAM-381 |
 | Responsável sugerido | Arquitecto de Plataforma |
 | Documentos de referência | `../docs/tecnica/03_Core_Comercio_Medusa.md` (§3.3, §3.4, §4), `../docs/tecnica/08_Seguranca_Conformidade.md` (§3.5), ADR-003, D3, `../docs/tecnica/evidencia/E4_Stack_Licencas.md` (§2.1, §6) |
 
@@ -120,7 +121,7 @@ não se conseguiu medir. **Saiu `1`.**
 | AC-2 | **verde** | `resultados/ac2-rede.json`: 0 portas do Medusa publicadas no anfitrião; um contentor noutra rede não alcança a 9000 **e alcança a 5432 publicada** (controlo positivo, sem o qual o silêncio não prova nada); 0 credenciais de admin no código da porta |
 | AC-3 | **verde** no mecanismo do desenho | 1.000 tentativas sobre stock 10, em vagas de 250, com **sobreposição máxima medida de 250 tentativas em voo**: 10 sucessos, 990 recusas por falta de stock, `reservada = 10/10`, **0 acima do stock**. O caminho do Medusa reprovou, e é o resultado que decide a D3: **117 reservas aceitas sobre stock 10** nesta execução (102 a 118 nas quatro medições — varia porque é uma corrida) pela camada do módulo (varia entre execuções, porque é uma corrida), com o contador `reserved_quantity` a acabar em `10` por *lost update* |
 | AC-4 | **verde** | 50 repetições **concorrentes** de `createOrder` com o mesmo `intent_key`, sincronizadas por barreira: **1** encomenda na base, 1 id distinto devolvido às 50 respostas, 0 erros |
-| AC-5 | **não verificado** | A metade `platform` da saga mediu-se (10 intenções órfãs; reconciliação em 1,5 s; 0 órfãos e 0 divergências abertas depois). **A metade que o critério nomeia — a falha entre o Registo e o espelho — não se mediu**: exige criar a encomenda no Medusa e interromper antes do espelho, que o harness não faz |
+| AC-5 | **não verificado** | A metade `platform` da saga mediu-se (10 intenções órfãs; reconciliação em 0,972 s; 0 órfãos e 0 divergências abertas depois). **A metade que o critério nomeia — a falha entre o Registo e o espelho — não se mediu**: exige criar a encomenda no Medusa e interromper antes do espelho, que o harness não faz |
 | AC-6 | **não verificado** | p99 = 21,7 s em 199 amostras — **mas com um varredor a 0,2 s**, que é escolha do harness e não o mecanismo do §6.5 (*job* de 60 s + *delayed job* por reserva, nenhum implementado). O número mede o custo de processamento da libertação, não a cadência. O que ficou provado é a guarda do §6.5: a porta **recusou** libertar a reserva da encomenda paga, 50 vezes, pela consulta final a PAY |
 | AC-7 | **verde** | `python spikes/medusa-d3/ee.py` → 0, com a configuração, o fecho **e o ambiente do contentor** lidos. 0 flags Enterprise activas. Dois pacotes EE estão **na árvore** sem estarem activos (`@medusajs/rbac`, `@medusajs/auth-oidc`), arrastados pelo próprio `@medusajs/medusa`: a licença condiciona **activar**, não possuir |
 | AC-8 | **vermelho** | p95 = **1.344,8 ms** contra um limiar de 800 ms, em 1.200 amostras a 19,99/s alcançados de 20/s oferecidos, com a latência contada **desde a submissão** (p50 93,6 ms, max 2.524 ms). Variou entre 929 ms e 2.301 ms nas quatro medições. É um *Alvo*, não bloqueia. O relatório mostra o custo de abrir ligação, que é onde o tempo está: a porta do spike abre uma ligação por operação, de propósito |
@@ -140,7 +141,7 @@ não se conseguiu medir. **Saiu `1`.**
   conseguiu criar um *cart* com a chave de B).
 - **AC-5 e AC-6 (bloqueantes) não se mediram**, cada um pela razão da tabela.
   Um bloqueante não medido não é verde, e por isso a **D3 não fecha** sobre eles.
-- **AC-8 (alvo) está vermelho**, 929 ms contra 800 ms.
+- **AC-8 (alvo) está vermelho**, p95 de 1.344,8 ms contra 800 ms.
 - **As duas caixas de Critérios de Aceitação ficam vazias.** A primeira porque a
   árvore do §4.5 foi percorrida mas **não chega a um nó terminal**: tem «todos
   verdes?» e «falha corrigível?», e não tem ramo para um bloqueante que não se
@@ -181,7 +182,7 @@ não se conseguiu medir. **Saiu `1`.**
 | Caixa | Estado | Evidência |
 |---|---|---|
 | Todos os CA satisfeitos e demonstráveis | **vazia** | AC-1 e AC-8 vermelhos; AC-5, AC-6, AC-9 e AC-10 não verificados. E a decisão **não está assinada** |
-| Isolamento de tenant: ISO-01..60 anexos; nenhum acesso cruzado indevido | **vazia** | Os 60 casos estão anexos (`resultados/iso.json`, 57 verdes), mas **houve um acesso cruzado indevido**: o ISO-15 na API *Store* do Medusa. A caixa diz «nenhum», e houve um |
+| Isolamento de tenant: ISO-01..60 anexos; nenhum acesso cruzado indevido | **vazia** | Os 60 casos estão anexos (`resultados/iso.json`, 58 verdes), mas **houve um acesso cruzado indevido**: o ISO-15 na API *Store* do Medusa. A caixa diz «nenhum», e houve um |
 | Idempotência: AC-4 com 50 repetições concorrentes | **marcada** | 50 repetições sincronizadas por barreira sobre o mesmo `intent_key` → **1** encomenda, 1 id devolvido às 50 respostas, 0 erros. Implementa os quatro passos do §6.3, incluindo a espera de 3 s do passo 2 — sem ela, as 49 que perdem a corrida recebiam resposta diferente da do vencedor |
 | Plataforma sem fundos: nenhum teste toca em payout | **marcada** | `grep -rniE "payout\|stripe" spikes/ --include=*.py --include=*.ts --include=*.sql --include=*.mjs` → **0 ocorrências**. O Mercur não foi corrido (§10 do relatório) |
 | Dependências: versão fixada; licença registada; nenhuma *flag* EE | **marcada** | `@medusajs/medusa` **2.21.2** fixada por `package-lock.json` (1.158 pacotes); licença `SEE LICENSE IN LICENSE` registada com o texto do ficheiro, e a precisão de que a 2.18.0 é a última MIT; `ee.py` → 0 com configuração, fecho e ambiente do contentor lidos |
@@ -3968,3 +3969,4 @@ Medido na árvore do ramo `feature/KAM-332-fact-stock`, sobre a `publico/main` e
 | 1.41 | Dezembro 2026 | **KAM-331** acrescentado e entregue no mesmo PR: a `OfferView` ganha o `nome`, o `precoMinor` e a `currency` (emenda 1.172 do dicionário), o `get_price_stock` real devolve o *fact* `price` e o nome, e o duplo do Vendedor passa a ter a forma do executor real. O `Bloqueia` do KAM-178 ganha o KAM-331, e as células dos critérios 3 e 5 dele dizem que a metade do preço está paga. | Equipa KAMBÁ |
 | 1.42 | Dezembro 2026 | **KAM-334** acrescentado, e **não entregue no mesmo PR**: o que se entrega é o ticket. É o credor da metade do stock que o KAM-331 deixou em aberto — o *fact* `stock` do `get_price_stock`, lido da quantidade da `0033` e só para `garantido`; a escrita pelo dono fica na 5B do EPIC-05 —, com a decisão do fundador sobre o número ao cliente (A ou B) escrita no Contexto. O `Bloqueia` do KAM-045 e o do KAM-331 ganham o KAM-334. | Equipa KAMBÁ |
 | 1.43 | Dezembro 2026 | O ticket foi escrito como KAM-332 e renumerado na integração para KAM-334, porque a `main` tomou o KAM-332 (KAM-248) e o KAM-333 (KAM-329); a emenda do dicionário passou de 1.173 a 1.175. **KAM-334 entregue**, com a decisão A do fundador (2026-12-10) escrita no Contexto: a `OfferView` leva o `stockQuantidade` e o `stockReservada` só num `garantido` que declarou a quantidade (emenda 1.175), e o `get_price_stock` real faz da diferença o *fact* `stock`, que o cliente ouve como «N unidades». Critérios marcados e verificação acrescentada. | Equipa KAMBÁ |
+| 1.44 | Dezembro 2026 | **KAM-381** acrescentado, como proposta ao fundador e sem decisão: fechar a D3 pela opção C (registo próprio no `platform`) em vez da B que o KAM-041 recomendou. O `Bloqueia` do KAM-041 ganha o KAM-381, e o §1 passa a contá-lo à parte dos 21 blocos deste ficheiro (11 na Fase 0). E três números do bloco do KAM-041 passam a bater com o relatório do spike (`../docs/spikes/KAM-041-medusa.md` §5 e §6): a reconciliação do AC-5 é de 0,972 s, e não 1,5 s; o AC-8 vermelho é o p95 de 1.344,8 ms, e não 929 ms, o limite inferior da variação que a mesma célula do AC-8 cita, sem fonte no relatório; e a matriz tem 58 verdes, e não 57. Nenhuma caixa muda. | Equipa KAMBÁ (redigido por agente) |
