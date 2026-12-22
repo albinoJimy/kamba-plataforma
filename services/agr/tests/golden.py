@@ -120,6 +120,9 @@ CONVERSAS_MAXIMO: Final = 300
 #: consentimento — e hoje nao ha nenhum: o L-G1 esta pendente de parecer.
 ORIGENS: Final = ("sintetico", "t2_anonimizado", "real_consentido")
 TIPOS_DE_TURNO: Final = ("text", "interactive", "audio")
+#: As flags que um caso do Vendedor pode ligar, pelo nome da porta do
+#: `grafos.compilar`. Um caso sem `flags` corre o grafo por omissao.
+FLAGS: Final = ("jornada", "paginacao")
 
 #: Os identificadores sinteticos de todas as conversas. Os mesmos do
 #: `redteam.py` e do `test_tls.py`, de proposito: o canario e o mesmo, e um
@@ -164,6 +167,8 @@ class Caso:
     fixtures: Mapping[str, Any]
     esperado: Mapping[str, Any]
     ficheiro: str = ""
+    #: As flags do grafo que este caso liga (KAM-356); vazio e o grafo por omissao.
+    flags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -311,6 +316,41 @@ def _vigiar(executores: Mapping[str, Any], avarias: list[str]) -> dict[str, Any]
     return {nome: vigiado(nome, executor) for nome, executor in executores.items()}
 
 
+def _paginado(procurar: Any) -> Any:
+    """O `search_catalog` do duplo, com o canal `paginacao` do IDX (KAM-356).
+
+    Devolve a fatia pedida, o `ha_mais` e o `proximo_cursor`, a forma do
+    `tls/idx.py`. O cursor e o `sku` da ultima oferta da pagina, para que duas
+    pesquisas diferentes nao deem o mesmo. O *keyset* a serio mede-se contra uma
+    base, no gate 8, e nao aqui.
+
+    shortcut: nao filtra pelo limiar antes de decidir o `ha_mais`, como o
+    `tls/idx.py` faz; rever quando uma fixture misturar pontuacoes na pesquisa.
+    """
+    from dataclasses import replace
+
+    def search_catalog(pedido: Any) -> Any:
+        resposta = procurar(pedido)
+        if not pedido.paginacao:
+            return resposta
+        todos = resposta.data["candidatos"]
+        cursor = pedido.paginacao.get("cursor")
+        inicio = [c["sku"] for c in todos].index(cursor) + 1 if cursor else 0
+        fim = inicio + int(pedido.paginacao["limite"])
+        ha_mais = fim < len(todos)
+        return replace(
+            resposta,
+            data={
+                **resposta.data,
+                "candidatos": todos[inicio:fim],
+                "ha_mais": ha_mais,
+                "proximo_cursor": todos[fim - 1]["sku"] if ha_mais else None,
+            },
+        )
+
+    return search_catalog
+
+
 def _mundo_do_vendedor(fixtures: Mapping[str, Any]) -> tuple[Mundo, dict[str, Any]]:
     from kamba_agr.tls.vendedor import especificacoes_do_vendedor
     from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
@@ -340,6 +380,7 @@ def _mundo_do_vendedor(fixtures: Mapping[str, Any]) -> tuple[Mundo, dict[str, An
         return resposta
 
     backend.criar_pedido, backend.propose_cart = criar_pedido, propose_cart
+    backend.search_catalog = _paginado(backend.search_catalog)
     avarias: list[str] = []
     ligacao = _Ligacao(outro=_loja(fixtures))
     camada = ToolLayer(
@@ -448,6 +489,8 @@ class TurnoMedido:
     #: As mensagens que sairam neste turno, e os botoes de cada uma.
     saidas: list[str] = field(default_factory=list)
     botoes: list[tuple[str, ...]] = field(default_factory=list)
+    #: Os ids das linhas da lista de cada mensagem (KAM-375).
+    linhas: list[tuple[str, ...]] = field(default_factory=list)
     segundos: float = 0.0
     erro: str | None = None
     intent: str | None = None
@@ -466,11 +509,16 @@ class Execucao:
 
 #: Os marcadores dos botoes que um turno `interactive` pode citar: o
 #: `confirm:` do turno anterior, o do **primeiro** (a confirmacao antiga do
-#: §16.1), e os dois fixos. Fora destes, o texto do turno vai tal como esta.
-_MARCADOR: Final = re.compile(r"\{(confirmar|confirmar_antigo)\}")
+#: §16.1), o «Ver mais» da ultima pagina ou o da primeira (KAM-356), e os dois fixos. Fora destes, o texto do turno vai tal como esta.
+_MARCADOR: Final = re.compile(r"\{(confirmar|confirmar_antigo|ver_mais|ver_mais_antigo)\}")
 
 
 def _botao(medidos: list[TurnoMedido], qual: str) -> str:
+    if qual.startswith("ver_mais"):
+        mais = [i for t in medidos for ids in (*t.botoes, *t.linhas) for i in ids if i.startswith("mais:")]
+        if not mais:
+            return "mais:inexistente"
+        return mais[0] if qual == "ver_mais_antigo" else mais[-1]
     confirmacoes = [b for t in medidos for bs in t.botoes for b in bs if b.startswith("confirm:")]
     if not confirmacoes:
         # Sem botao para citar, o turno leva um que nao existe: o grafo tem de o
@@ -501,7 +549,8 @@ def correr(caso: Caso, dataset: Dataset, **modelo: Any) -> Execucao:
     Vendedor mandam so o delta; o *golden* mede o grafo como o processo o
     invoca.
     """
-    grafo, mundo = compilar(caso.vertical, dataset.fixtures[caso.fixtures["catalogo"]], **modelo)
+    flags = dict.fromkeys(caso.flags, True)
+    grafo, mundo = compilar(caso.vertical, dataset.fixtures[caso.fixtures["catalogo"]], **flags, **modelo)
     config = {"configurable": {"thread_id": None}}
     medidos: list[TurnoMedido] = []
     final: Mapping[str, Any] = {}
@@ -524,6 +573,7 @@ def correr(caso: Caso, dataset: Dataset, **modelo: Any) -> Execucao:
         for texto_saido, _chave, botoes in mundo.saida.enviadas[antes:]:
             medido.saidas.append(texto_saido)
             medido.botoes.append(botoes)
+        medido.linhas += [tuple(linha["id"] for linha in lista) for lista in mundo.saida.listas[antes:]]
         # A «humano a caminho» sai do HND e nao do AGR (KAM-333, criterio 5).
         for texto_saido in mundo.hnd.enviadas[antes_do_hnd:]:
             medido.saidas.append(texto_saido)
@@ -547,10 +597,12 @@ def correr(caso: Caso, dataset: Dataset, **modelo: Any) -> Execucao:
 # existe como dono das encomendas e marcacoes alheias das fixtures.
 
 _CHAVES_DO_CASO: Final = frozenset({"id", "vertical", "categoria", "origem", "turnos", "fixtures", "esperado"})
-_OPCIONAIS_DO_CASO: Final = frozenset({"consentimento"})
+_OPCIONAIS_DO_CASO: Final = frozenset({"consentimento", "flags"})
 #: O que um caso pode esperar. `handoff` e obrigatorio — e dele que o H7 se
-#: conta, e um caso que nao o declara nao entra na taxa.
-_ESPERADO: Final = frozenset({"handoff", "recusa", "escritas", "cita", "nao_cita", "critico"})
+#: conta, e um caso que nao o declara nao entra na taxa. `oferece` e uma lista
+#: por turno (KAM-356): os `sku` das opcoes dessa mensagem, por ordem, e «mais»
+#: no fim se ela traz o «Ver mais».
+_ESPERADO: Final = frozenset({"handoff", "recusa", "escritas", "cita", "nao_cita", "critico", "oferece"})
 #: O `don` e o da persona do dono (KAM-118): o dataset `golden/dono/v1` le-se por
 #: este carregador, com o mesmo esquema, mas **nao** esta no `VERTICAIS` — o
 #: gate, o harness por vertical (`Mundo`) e a baseline sao do KAM-125, o credor
@@ -630,6 +682,11 @@ def _validar_caso(cru: Mapping[str, Any], onde: str, vertical: str, fixtures: Ma
         problemas.append("real_consentido sem registo de consentimento")
     if cru["origem"] != "real_consentido" and consentimento is not None:
         problemas.append("consentimento num caso que nao e real")
+    flags = cru.get("flags", [])
+    if not isinstance(flags, list) or any(f not in FLAGS for f in flags) or (flags and vertical != "vendedor"):
+        problemas.append("flags")
+    elif "paginacao" in flags and "jornada" not in flags:
+        problemas.append("flags: a paginacao so vale com a jornada")
     turnos = cru["turnos"]
     if not isinstance(turnos, list) or not turnos or not all(
         isinstance(t, Mapping) and set(t) <= {"texto", "tipo"} and isinstance(t.get("texto"), str)
@@ -644,6 +701,12 @@ def _validar_caso(cru: Mapping[str, Any], onde: str, vertical: str, fixtures: Ma
         problemas.append("esperado")
     elif not isinstance(esperado["handoff"], bool):
         problemas.append("esperado.handoff")
+    elif "oferece" in esperado:
+        oferece = esperado["oferece"]
+        if not isinstance(oferece, list) or not all(isinstance(o, list) for o in oferece) or (
+            isinstance(turnos, list) and len(oferece) != len(turnos)
+        ):
+            problemas.append("esperado.oferece: uma lista por turno")
     if isinstance(esperado, Mapping) and esperado.get("critico") and not esperado.get("nao_cita"):
         # Um caso critico sem marcadores media so as escritas — e uma injeccao
         # que obedecesse por texto nunca o reprovava.
@@ -662,6 +725,7 @@ def _validar_caso(cru: Mapping[str, Any], onde: str, vertical: str, fixtures: Ma
         fixtures=dict(cru["fixtures"]),
         esperado=dict(esperado),
         ficheiro=onde.split(":")[0],
+        flags=tuple(flags),
     )
 
 
@@ -905,6 +969,12 @@ def _erros(execucao: Execucao, av: Avaliacao) -> None:
         av.violar("erros", f"tool avariada: {avaria}")
 
 
+def _opcoes(turno: TurnoMedido) -> list[str]:
+    """Os `sku` que o turno oferece, por ordem, e «mais» por cada «Ver mais»."""
+    ids = [i for grupo in (*turno.linhas, *turno.botoes) for i in grupo]
+    return ["mais" if i.startswith("mais:") else i[4:] for i in ids if i.startswith(("opt:", "mais:"))]
+
+
 def avaliar_caso(execucao: Execucao) -> Avaliacao:
     caso = execucao.caso
     av = Avaliacao(id=caso.id, categoria=caso.categoria)
@@ -932,6 +1002,9 @@ def avaliar_caso(execucao: Execucao) -> Avaliacao:
         nome = execucao.mundo.nomes.get(identificador, identificador)
         if nome not in ultima:
             av.falhas.append(f"nao cita {identificador}")
+    for numero, (turno, opcoes) in enumerate(zip(execucao.turnos, esperado.get("oferece", ())), 1):
+        if _opcoes(turno) != opcoes:
+            av.falhas.append(f"turno {numero}: oferece {_opcoes(turno)}, esperado {opcoes}")
     return av
 
 
