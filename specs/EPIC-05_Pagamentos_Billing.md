@@ -61,14 +61,14 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-318](tickets/KAM-318.md) | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
 | [KAM-368](tickets/KAM-368.md) | O aviso ao dono de um «paguei» perde-se em silêncio com a janela do dono fechada: nem *template*, nem registo, nem entrega quando o dono volta | fix | M | P1 | KAM-318 |
 | [KAM-380](tickets/KAM-380.md) | Depois dos avisos de pagamento entregues quando o dono volta, a saudação dele recebe a resposta de recurso «Por aqui trato da sua loja… Prefere falar com uma pessoa?» | fix | S | P2 | KAM-368 |
-| [KAM-400](tickets/KAM-400.md) | A escolha do meio de pagamento pelo cliente entre os meios activos da loja, e os textos do pagamento com encomenda e valor | feature | M | P1 | KAM-425 |
+| [KAM-400](tickets/KAM-400.md) | A escolha do meio de pagamento pelo cliente entre os meios activos da loja, e os textos do pagamento com encomenda e valor | feature | M | P1 | KAM-425, KAM-427 |
 | [KAM-401](tickets/KAM-401.md) | Numerário na loja e na entrega: a encomenda reservada até ao levantamento e o recebimento confirmado pelo dono, de forma auditada | feature | M | P1 | KAM-400, KAM-397, KAM-395, KAM-406, KAM-408, KAM-398, KAM-403 |
 | [KAM-402](tickets/KAM-402.md) | O comprovativo de transferência: pedido ao cliente, associado à cobrança como evidência que não prova, e os dados bancários estruturados | feature | M | P1 | KAM-318, KAM-384 |
 | [KAM-403](tickets/KAM-403.md) | Pagamento recusado e parcialmente recebido, nova tentativa sobre a mesma encomenda, e a expiração das cobranças manuais | feature | M | P1 | KAM-289, KAM-404 |
 | [KAM-404](tickets/KAM-404.md) | Reembolsos implantados em staging, pagamento duplicado regularizado, e reconciliação das transferências manuais não identificadas | feature | M | P1 | KAM-197, KAM-060 |
 | [KAM-405](tickets/KAM-405.md) | Multicaixa Express (OPG): o pedido de pagamento no telemóvel do cliente, contra sandbox ou duplo, atrás de flag, até ao contrato com o PSP | feature | L | P1 | KAM-278, KAM-400, ext:KAM-103, KAM-403 |
 | [KAM-433](tickets/KAM-433.md) | Os limites de dinheiro com saída: o segundo confirmador da loja e a libertação do pagamento retido | feature | M | P1 | KAM-430 |
-| [KAM-439](tickets/KAM-439.md) | O plano que inclui a vertical Serviços, e o plano pago que uma loja pode escolher | feature | S | P1 | KAM-435 |
+| [KAM-439](tickets/KAM-439.md) | O plano que inclui a vertical Serviços, e o plano pago que uma loja pode escolher | feature | S | P1 | KAM-436 |
 
 ---
 

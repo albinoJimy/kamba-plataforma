@@ -268,12 +268,12 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-383 | A entrada do Vendedor: menu inicial com opções, cliente recorrente reconhecido e retoma proactiva do carrinho e da encomenda pendente | feature | M | P1 | 1 | KAM-393, KAM-394, KAM-397, KAM-409, KAM-416 |
 | KAM-384 | A imagem enviada pelo cliente: guardada, com a legenda lida, sem reler a frase antiga, e encaminhada para o passo em curso | feature | M | P1 | 1 | ext:KAM-104, KAM-427 |
 | KAM-387 | Sem resultados e sem stock: alternativas e categorias ao cliente, e os textos do fluxo de pesquisa | feature | S | P2 | 1 | KAM-386, KAM-427 |
-| KAM-409 | Consultar uma encomenda pela conversa: o estado das encomendas do cliente e a retoma da pendente | feature | M | P1 | 1 | KAM-397, KAM-406, KAM-427 |
+| KAM-409 | Consultar uma encomenda pela conversa: o estado das encomendas do cliente e a retoma da pendente | feature | M | P1 | 1 | KAM-427 |
 | KAM-416 | O estado de negócio da conversa explícito e guardado: os estados S01 a S20 do documento sobre o `stage` e o `mode` | feature | M | P1 | 1 | KAM-392 |
-| KAM-426 | A quantidade por extenso e acima de 99, as mensagens seguidas lidas em conjunto, e a encomenda pelo número que o cliente tem | fix | M | P1 | 1 | — |
+| KAM-426 | A quantidade por extenso e acima de 99 sem um «1» calado, as mensagens seguidas lidas em conjunto, e a encomenda pelo número que o cliente tem | fix | M | P1 | 1 | — |
 | KAM-427 | Partir o `nos.py` do Vendedor por etapas da venda, sem mudar comportamento | chore | M | P1 | 1 | KAM-426 |
 | KAM-434 | Os avisos ao dono que hoje se perdem: encomenda nova, pagamento e stock baixo, com a conversa em modo humano e com a janela fechada | feature | M | P1 | 1 | — |
-| KAM-445 | Os estados S01 a S20 completos: a correspondência de cada um e a prova por turno | feature | S | P1 | 1 | KAM-383, KAM-393, KAM-394, KAM-395, KAM-398, KAM-399, KAM-400, KAM-403, KAM-406, KAM-408, KAM-409, KAM-416 |
+| KAM-445 | Os estados S01 a S20 completos: a correspondência de cada um e a prova por turno | feature | S | P1 | 1 | KAM-383, KAM-393, KAM-394, KAM-395, KAM-398, KAM-399, KAM-400, KAM-403, KAM-406, KAM-408, KAM-409, KAM-410, KAM-416 |
 
 ### EPIC-04 — Core de Comércio
 
@@ -307,19 +307,19 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-390 | O stock escrito pelo dono e a importação de produtos, preços e stock por folha de cálculo ou CSV | feature | L | P1 | 1 | — |
 | KAM-391 | Stock por armazém ou loja física, e a localização do stock quando aplicável | feature | L | P2 | 1 | KAM-390, KAM-397, KAM-425 |
 | KAM-392 | O carrinho de várias linhas: adicionar, alterar quantidades, remover e continuar a comprar, com stock e preço revalidados a cada alteração | feature | L | P1 | 1 | KAM-426, KAM-427 |
-| KAM-393 | O carrinho guardado por cliente, recuperável noutras conversas, e o lembrete de carrinho abandonado dentro das regras de comunicação | feature | M | P1 | 1 | KAM-392, KAM-425 |
+| KAM-393 | O carrinho guardado por cliente, recuperável noutras conversas, e o lembrete de carrinho abandonado dentro das regras de comunicação | feature | M | P1 | 1 | KAM-392, KAM-425, KAM-438 |
 | KAM-394 | A identificação do cliente: nome, segundo contacto, NIF, email e observações, recolhidos só quando a operação precisa | feature | L | P1 | 1 | KAM-393, ext:KAM-104, KAM-425 |
 | KAM-395 | Entrega ao domicílio: a pergunta da modalidade e a morada por referências locais (província, município, bairro, ponto de referência, contacto) | feature | L | P1 | 1 | KAM-394, ext:KAM-104, KAM-425 |
 | KAM-396 | Zonas e custo de entrega por loja, validados ao confirmar e somados ao total definitivo da encomenda | feature | M | P1 | 1 | KAM-395, KAM-425 |
-| KAM-397 | Levantamento: a morada, o horário e o prazo de preparação da loja ao cliente, os pontos de recolha, e as informações da loja | feature | M | P1 | 1 | KAM-425 |
+| KAM-397 | Levantamento: a morada, o horário e o prazo de preparação da loja ao cliente, os pontos de recolha, e as informações da loja | feature | M | P1 | 1 | KAM-425, KAM-427 |
 | KAM-398 | A revisão final da encomenda: cliente, entrega e condições no resumo, as opções alterar dados e voltar ao carrinho, e o prazo da reserva por loja | feature | M | P1 | 1 | KAM-392, KAM-394, KAM-396, KAM-397, KAM-425 |
 | KAM-399 | O cancelamento da encomenda pelo cliente, pela política de cancelamento da loja, com a reserva libertada | feature | M | P1 | 1 | KAM-404, KAM-406, KAM-425 |
-| KAM-406 | O ciclo de preparação depois do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | 1 | KAM-050, KAM-397, KAM-425 |
+| KAM-406 | O ciclo de preparação depois do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | 1 | KAM-050, KAM-397, KAM-409, KAM-425 |
 | KAM-407 | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | 1 | KAM-406, KAM-409 |
 | KAM-408 | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | 1 | KAM-406, KAM-395 |
 | KAM-417 | Retirar o Medusa do Piloto: renomear o adaptador do COM, dar destino às colunas `medusa_*` e tirar a base `kamba_medusa` | chore | L | P1 | 0 | KAM-381 |
 | KAM-431 | Partir a API interna do COM por assunto, sem mudar comportamento | chore | S | P1 | 1 | KAM-390 |
-| KAM-432 | A encomenda que espera pelo dono: aprovação por escolha da loja e o stock «a confirmar com o dono», do pedido à cobrança | feature | L | P1 | 1 | KAM-425, KAM-431 |
+| KAM-432 | A encomenda que espera pelo dono: aprovação por escolha da loja e o stock «a confirmar com o dono», do pedido à cobrança | feature | L | P1 | 1 | KAM-425, KAM-430, KAM-431 |
 | KAM-435 | Ligar a vertical Serviços ao COM: as rotas, os executores das tools, consultar serviços e horas, e cancelar uma marcação | feature | L | P1 | 1 | KAM-431 |
 | KAM-436 | Criar e remarcar uma marcação pela conversa: prender a hora, confirmar por botão e registar | feature | L | P1 | 1 | KAM-435 |
 | KAM-438 | A fila de lembretes que sobrevive a um reinício, e os lembretes de marcação a sair | feature | M | P1 | 1 | KAM-425 |
@@ -349,14 +349,14 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-318 | O `ManualProvider` não corre em serviço nenhum: a cobrança manual, a declaração do cliente e a confirmação do dono por WhatsApp | feature | L | P1 | 1 | KAM-054, KAM-108, KAM-123, KAM-278, KAM-284 |
 | KAM-368 | O aviso ao dono de um «paguei» perde-se em silêncio com a janela do dono fechada: nem *template*, nem registo, nem entrega quando o dono volta | fix | M | P1 | 1 | KAM-318 |
 | KAM-380 | Depois dos avisos de pagamento entregues quando o dono volta, a saudação dele recebe a resposta de recurso «Por aqui trato da sua loja… Prefere falar com uma pessoa?» | fix | S | P2 | 1 | KAM-368 |
-| KAM-400 | A escolha do meio de pagamento pelo cliente entre os meios activos da loja, e os textos do pagamento com encomenda e valor | feature | M | P1 | 1 | KAM-425 |
+| KAM-400 | A escolha do meio de pagamento pelo cliente entre os meios activos da loja, e os textos do pagamento com encomenda e valor | feature | M | P1 | 1 | KAM-425, KAM-427 |
 | KAM-401 | Numerário na loja e na entrega: a encomenda reservada até ao levantamento e o recebimento confirmado pelo dono, de forma auditada | feature | M | P1 | 1 | KAM-400, KAM-397, KAM-395, KAM-406, KAM-408, KAM-398, KAM-403 |
 | KAM-402 | O comprovativo de transferência: pedido ao cliente, associado à cobrança como evidência que não prova, e os dados bancários estruturados | feature | M | P1 | 1 | KAM-318, KAM-384 |
 | KAM-403 | Pagamento recusado e parcialmente recebido, nova tentativa sobre a mesma encomenda, e a expiração das cobranças manuais | feature | M | P1 | 1 | KAM-289, KAM-404 |
 | KAM-404 | Reembolsos implantados em staging, pagamento duplicado regularizado, e reconciliação das transferências manuais não identificadas | feature | M | P1 | 1 | KAM-197, KAM-060 |
 | KAM-405 | Multicaixa Express (OPG): o pedido de pagamento no telemóvel do cliente, contra sandbox ou duplo, atrás de flag, até ao contrato com o PSP | feature | L | P1 | 1 | KAM-278, KAM-400, ext:KAM-103, KAM-403 |
 | KAM-433 | Os limites de dinheiro com saída: o segundo confirmador da loja e a libertação do pagamento retido | feature | M | P1 | 1 | KAM-430 |
-| KAM-439 | O plano que inclui a vertical Serviços, e o plano pago que uma loja pode escolher | feature | S | P1 | 1 | KAM-435 |
+| KAM-439 | O plano que inclui a vertical Serviços, e o plano pago que uma loja pode escolher | feature | S | P1 | 1 | KAM-436 |
 
 ### EPIC-06 — Índice e Pesquisa
 
@@ -516,7 +516,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-425 | A base das definições da loja: uma tabela por loja, a leitura comum e a página do painel | feature | M | P1 | 1 | — |
 | KAM-430 | Partir as rotas do painel por área, sem mudar comportamento | chore | S | P1 | 1 | KAM-390, KAM-425 |
 | KAM-437 | Serviços, profissionais, horários e folgas da loja no painel | feature | L | P1 | 1 | KAM-430 |
-| KAM-442 | A activação automática de uma loja respeita a folha de go-live | fix | S | P1 | 1 | — |
+| KAM-442 | A activação automática de uma loja passa pelo gate de go-live que já existe | fix | S | P1 | 1 | — |
 | KAM-444 | O ecrã em que o dono lê e aceita os contratos no onboarding | feature | M | P1 | 1 | KAM-090, ext:KAM-104 |
 
 ### EPIC-10 — Spikes, Validação e Gates

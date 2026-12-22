@@ -68,19 +68,19 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-390](tickets/KAM-390.md) | O stock escrito pelo dono e a importação de produtos, preços e stock por folha de cálculo ou CSV | feature | L | P1 | — |
 | [KAM-391](tickets/KAM-391.md) | Stock por armazém ou loja física, e a localização do stock quando aplicável | feature | L | P2 | KAM-390, KAM-397, KAM-425 |
 | [KAM-392](tickets/KAM-392.md) | O carrinho de várias linhas: adicionar, alterar quantidades, remover e continuar a comprar, com stock e preço revalidados a cada alteração | feature | L | P1 | KAM-426, KAM-427 |
-| [KAM-393](tickets/KAM-393.md) | O carrinho guardado por cliente, recuperável noutras conversas, e o lembrete de carrinho abandonado dentro das regras de comunicação | feature | M | P1 | KAM-392, KAM-425 |
+| [KAM-393](tickets/KAM-393.md) | O carrinho guardado por cliente, recuperável noutras conversas, e o lembrete de carrinho abandonado dentro das regras de comunicação | feature | M | P1 | KAM-392, KAM-425, KAM-438 |
 | [KAM-394](tickets/KAM-394.md) | A identificação do cliente: nome, segundo contacto, NIF, email e observações, recolhidos só quando a operação precisa | feature | L | P1 | KAM-393, ext:KAM-104, KAM-425 |
 | [KAM-395](tickets/KAM-395.md) | Entrega ao domicílio: a pergunta da modalidade e a morada por referências locais (província, município, bairro, ponto de referência, contacto) | feature | L | P1 | KAM-394, ext:KAM-104, KAM-425 |
 | [KAM-396](tickets/KAM-396.md) | Zonas e custo de entrega por loja, validados ao confirmar e somados ao total definitivo da encomenda | feature | M | P1 | KAM-395, KAM-425 |
-| [KAM-397](tickets/KAM-397.md) | Levantamento: a morada, o horário e o prazo de preparação da loja ao cliente, os pontos de recolha, e as informações da loja | feature | M | P1 | KAM-425 |
+| [KAM-397](tickets/KAM-397.md) | Levantamento: a morada, o horário e o prazo de preparação da loja ao cliente, os pontos de recolha, e as informações da loja | feature | M | P1 | KAM-425, KAM-427 |
 | [KAM-398](tickets/KAM-398.md) | A revisão final da encomenda: cliente, entrega e condições no resumo, as opções alterar dados e voltar ao carrinho, e o prazo da reserva por loja | feature | M | P1 | KAM-392, KAM-394, KAM-396, KAM-397, KAM-425 |
 | [KAM-399](tickets/KAM-399.md) | O cancelamento da encomenda pelo cliente, pela política de cancelamento da loja, com a reserva libertada | feature | M | P1 | KAM-404, KAM-406, KAM-425 |
-| [KAM-406](tickets/KAM-406.md) | O ciclo de preparação depois do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | KAM-050, KAM-397, KAM-425 |
+| [KAM-406](tickets/KAM-406.md) | O ciclo de preparação depois do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | KAM-050, KAM-397, KAM-409, KAM-425 |
 | [KAM-407](tickets/KAM-407.md) | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | KAM-406, KAM-409 |
 | [KAM-408](tickets/KAM-408.md) | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | KAM-406, KAM-395 |
 | [KAM-417](tickets/KAM-417.md) | Retirar o Medusa do Piloto: renomear o adaptador do COM, dar destino às colunas `medusa_*` e tirar a base `kamba_medusa` | chore | L | P1 | KAM-381 |
 | [KAM-431](tickets/KAM-431.md) | Partir a API interna do COM por assunto, sem mudar comportamento | chore | S | P1 | KAM-390 |
-| [KAM-432](tickets/KAM-432.md) | A encomenda que espera pelo dono: aprovação por escolha da loja e o stock «a confirmar com o dono», do pedido à cobrança | feature | L | P1 | KAM-425, KAM-431 |
+| [KAM-432](tickets/KAM-432.md) | A encomenda que espera pelo dono: aprovação por escolha da loja e o stock «a confirmar com o dono», do pedido à cobrança | feature | L | P1 | KAM-425, KAM-430, KAM-431 |
 | [KAM-435](tickets/KAM-435.md) | Ligar a vertical Serviços ao COM: as rotas, os executores das tools, consultar serviços e horas, e cancelar uma marcação | feature | L | P1 | KAM-431 |
 | [KAM-436](tickets/KAM-436.md) | Criar e remarcar uma marcação pela conversa: prender a hora, confirmar por botão e registar | feature | L | P1 | KAM-435 |
 | [KAM-438](tickets/KAM-438.md) | A fila de lembretes que sobrevive a um reinício, e os lembretes de marcação a sair | feature | M | P1 | KAM-425 |

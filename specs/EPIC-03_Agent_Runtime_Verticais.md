@@ -91,12 +91,12 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-383](tickets/KAM-383.md) | A entrada do Vendedor: menu inicial com opções, cliente recorrente reconhecido e retoma proactiva do carrinho e da encomenda pendente | feature | M | P1 | KAM-393, KAM-394, KAM-397, KAM-409, KAM-416 |
 | [KAM-384](tickets/KAM-384.md) | A imagem enviada pelo cliente: guardada, com a legenda lida, sem reler a frase antiga, e encaminhada para o passo em curso | feature | M | P1 | ext:KAM-104, KAM-427 |
 | [KAM-387](tickets/KAM-387.md) | Sem resultados e sem stock: alternativas e categorias ao cliente, e os textos do fluxo de pesquisa | feature | S | P2 | KAM-386, KAM-427 |
-| [KAM-409](tickets/KAM-409.md) | Consultar uma encomenda pela conversa: o estado das encomendas do cliente e a retoma da pendente | feature | M | P1 | KAM-397, KAM-406, KAM-427 |
+| [KAM-409](tickets/KAM-409.md) | Consultar uma encomenda pela conversa: o estado das encomendas do cliente e a retoma da pendente | feature | M | P1 | KAM-427 |
 | [KAM-416](tickets/KAM-416.md) | O estado de negócio da conversa explícito e guardado: os estados S01 a S20 do documento sobre o `stage` e o `mode` | feature | M | P1 | KAM-392 |
-| [KAM-426](tickets/KAM-426.md) | A quantidade por extenso e acima de 99, as mensagens seguidas lidas em conjunto, e a encomenda pelo número que o cliente tem | fix | M | P1 | — |
+| [KAM-426](tickets/KAM-426.md) | A quantidade por extenso e acima de 99 sem um «1» calado, as mensagens seguidas lidas em conjunto, e a encomenda pelo número que o cliente tem | fix | M | P1 | — |
 | [KAM-427](tickets/KAM-427.md) | Partir o `nos.py` do Vendedor por etapas da venda, sem mudar comportamento | chore | M | P1 | KAM-426 |
 | [KAM-434](tickets/KAM-434.md) | Os avisos ao dono que hoje se perdem: encomenda nova, pagamento e stock baixo, com a conversa em modo humano e com a janela fechada | feature | M | P1 | — |
-| [KAM-445](tickets/KAM-445.md) | Os estados S01 a S20 completos: a correspondência de cada um e a prova por turno | feature | S | P1 | KAM-383, KAM-393, KAM-394, KAM-395, KAM-398, KAM-399, KAM-400, KAM-403, KAM-406, KAM-408, KAM-409, KAM-416 |
+| [KAM-445](tickets/KAM-445.md) | Os estados S01 a S20 completos: a correspondência de cada um e a prova por turno | feature | S | P1 | KAM-383, KAM-393, KAM-394, KAM-395, KAM-398, KAM-399, KAM-400, KAM-403, KAM-406, KAM-408, KAM-409, KAM-410, KAM-416 |
 
 ---
 
@@ -4497,7 +4497,7 @@ X-03 com um `valor_alteravel` inaplicável (este **corrigiu-se**, por ser barato
 | Responsável sugerido | Engenheiro de Runtime/IA |
 | Documentos de referência | `../services/agr/src/kamba_agr/eventos/handlers.py`, `../registry/servicos.yaml`, `../contratos/eventos/payment.manual_confirmed/`, `../contratos/eventos/payment.confirmed/`, `../docs/tecnica/evidencia/validacao/Gate_Fase0.md` (§9.2 e a linha 1.6), `../docs/tecnica/02_Agent_Runtime_Verticais.md`, `KAM-035` no EPIC-03, `KAM-047` no EPIC-04 |
 
-> **Bloqueado pela decisão 1 do fundador, em aberto (2026-12-22):** a tool que prende a hora (dívida 146) decide a origem da referência da marcação de que este ticket precisa. Constrói-se no KAM-436.
+> **Nota de 2026-12-22.** A pergunta que o critério 1 devolveu ao fundador (rota a ou rota b do `booking_id`) continua sem resposta: é uma decisão em aberto além das cinco do plano, e não a mesma que a da tool que prende a hora (dívida 146). A implementação da `PortaDeMarcacao` sobre o COM fica no KAM-436; não se declara como dependência porque este ticket é de fase 0 e aquele de fase 1.
 
 ### Contexto
 

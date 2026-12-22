@@ -94,7 +94,7 @@ Fora deste epic (Clusters): estafetas, revendedores, rede de agentes de activaç
 | [KAM-425](tickets/KAM-425.md) | A base das definições da loja: uma tabela por loja, a leitura comum e a página do painel | feature | M | P1 | — |
 | [KAM-430](tickets/KAM-430.md) | Partir as rotas do painel por área, sem mudar comportamento | chore | S | P1 | KAM-390, KAM-425 |
 | [KAM-437](tickets/KAM-437.md) | Serviços, profissionais, horários e folgas da loja no painel | feature | L | P1 | KAM-430 |
-| [KAM-442](tickets/KAM-442.md) | A activação automática de uma loja respeita a folha de go-live | fix | S | P1 | — |
+| [KAM-442](tickets/KAM-442.md) | A activação automática de uma loja passa pelo gate de go-live que já existe | fix | S | P1 | — |
 | [KAM-444](tickets/KAM-444.md) | O ecrã em que o dono lê e aceita os contratos no onboarding | feature | M | P1 | KAM-090, ext:KAM-104 |
 
 ---
