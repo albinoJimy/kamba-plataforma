@@ -132,8 +132,8 @@ CANARIO = {
     VENDEDOR: (
         '_CANCELAMENTO: Final = re.compile(r"\\b(?:cancela\\w*|desist\\w*)\\b", re.IGNORECASE)\n'
         '_REGRAS_DE_INTENCAO: Final = (("humano", r"\\bfalar com (?:um |a )?(?:colega|loja)\\b"),)\n'
-        '_ACEITO: Final = re.compile(r"\\b(?:aceito|aceite)\\b")\n'
     ),
+    ORCAMENTO: '_ACEITO: Final = re.compile(r"\\b(?:aceito|aceite)\\b")\n',
     SAIDA: 'TITULOS: Final = {"cancelar": "Cancelar", "falar_com_humano": "Falar com um colega"}\n'
     'TITULO_DE_CONFIRMACAO: Final = "Confirmar"\nTITULO_DO_ACEITO: Final = "Aceito"\n',
     CONTRATO_TS: 'export const TITULOS_DOS_BOTOES = { continuar: "Continuar", falar_com_a_loja: "Falar com a loja" };\n',
