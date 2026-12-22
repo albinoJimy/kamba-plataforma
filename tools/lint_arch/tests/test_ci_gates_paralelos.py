@@ -157,6 +157,17 @@ class TestGate4EmPartes(_Base):
             "$(filter-out $(SUITES_SOZINHAS) $(SUITES_LONGAS),$(SUITES_DE_TOOLS))",
         )
 
+    def test_as_longas_e_as_sozinhas_nao_se_sobrepoem(self) -> None:
+        """Uma suite nas duas listas correria em dois jobs."""
+        longas = set(_variavel(self.makefile, "SUITES_LONGAS").split())
+        sozinhas = set(_variavel(self.makefile, "SUITES_SOZINHAS").split())
+        self.assertEqual(longas & sozinhas, set())
+
+    def test_o_parte_py_desconhecido_e_erro(self) -> None:
+        """Um erro de escrita no `PARTE_PY` nao pode correr tudo calado."""
+        receita = "\n".join(_receita(self.makefile, "coverage-python"))
+        self.assertIn('case "$(PARTE_PY)" in ""|tools|libs-agr) ;;', receita)
+
     def test_as_suites_longas_existem_no_disco(self) -> None:
         for suite in _variavel(self.makefile, "SUITES_LONGAS").split():
             with self.subTest(suite=suite):
@@ -169,9 +180,15 @@ class TestGate4EmPartes(_Base):
         comandos = [l for l in _receita(self.makefile, "coverage-python") if l.startswith("\t@")]
         self.assertTrue(comandos)
         for linha in comandos:
-            if linha.startswith('\t@echo "') or linha == "\t@mkdir -p ci/coverage":
+            if linha.startswith('\t@echo "') or linha == "\t@mkdir -p ci/coverage" \
+                    or linha.startswith('\t@case "$(PARTE_PY)" in'):
                 continue
             with self.subTest(linha=linha[:70]):
+                # `[ ... ] || a && b` le-se `([ ... ] || a) && b`: o `b` corria na
+                # parte que devia saltar a linha.
+                if linha.startswith("\t@$(SALTA_SE_"):
+                    self.assertNotIn("&&", linha)
+                    self.assertNotIn(";", linha)
                 if any(marca in linha for marca in da_parte_libs):
                     self.assertTrue(linha.startswith("\t@$(SALTA_SE_TOOLS) "), linha)
                 else:
@@ -207,8 +224,10 @@ class TestGate4EmPartes(_Base):
         self.assertEqual(self.workflow.count('name: "gate 4 — unit e cobertura"'), 1)
         job = _job(self.workflow, "gate-4-unit")
         self.assertIn('name: "gate 4 — unit e cobertura"', job)
-        self.assertIn("needs: gate-4-partes\n", job)
-        self.assertIn("if: always()\n", job)
+        # Ao nivel do job, e nao de um passo: o passo do arquivo tambem tem
+        # `if: always()`, e um `assertIn` no corpo passava sem a condicao do job
+        # (achado da revisao adversarial do KAM-418).
+        self.assertIn("\n    needs: gate-4-partes\n    if: always()\n", "\n" + job)
         self.assertIn("resultado='${{ needs.gate-4-partes.result }}'", job)
         self.assertIn('if [ "$resultado" != "success" ]; then', job)
         self.assertIn("pattern: cobertura-*", job)

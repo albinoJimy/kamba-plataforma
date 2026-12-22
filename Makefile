@@ -1195,6 +1195,7 @@ coverage-node:
 ## coverage-python: mede cobertura do Python (LCOV)
 coverage-python: exige-suites
 	@echo "==> cobertura Python"
+	@case "$(PARTE_PY)" in ""|tools|libs-agr) ;; *) echo "    ERRO: PARTE_PY=$(PARTE_PY) nao e tools nem libs-agr" >&2; exit 2;; esac
 	@mkdir -p ci/coverage
 	@if [ ! -x "$(VENV_PYTHON)" ]; then \
 	  echo "    ERRO: $(VENV) nao existe. Corra 'make bootstrap'." >&2; exit 1; \
@@ -1592,7 +1593,7 @@ ci-7-meta:
 # O CI corre o gate 8 em quatro *jobs* paralelos, um por grupo
 # (`make ci-8 GRUPO8=<grupo>`, a *matrix* do `gate-8-migracoes`), equilibrados
 # pelos tempos da corrida 50923652340 da `main` (`docs/ci.md` §3, gate 8): a
-# carga de eventos sozinha (306 s), e os outros tres a rondar os 310 a 350 s.
+# carga de eventos sozinha (306 s), e os outros tres entre 307 e 347 s.
 # Sem `GRUPO8`, o `make ci-8` corre tudo, em serie, como antes. Nenhuma suite
 # saiu do gate nem mudou de criterio: so mudou o *job* onde corre.
 #

@@ -172,7 +172,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-349 | As dívidas que exigem código ficam no registo documental sem dono nem prazo: o G4 lê-as por máquina, em aviso | chore | S | P1 | 1 | KAM-142 |
 | KAM-350 | Uma migração de um ramo por fundir chegou à base de `staging`: o `aplicar` recusa o que não está em `publico/main`, e as contagens à mão que se derivam | fix | S | P1 | 1 | KAM-272 |
 | KAM-352 | Um id de contador, a palavra com dois sentidos, o texto copiado e a recusa muda chegaram ao cliente: quatro verificações automáticas, em aviso | chore | M | P1 | 1 | KAM-345, KAM-348 |
-| KAM-418 | Os gates 4 e 8 levam ~22 min num *job* cada: partir cada um em *jobs* paralelos, com os mesmos ensaios e o mesmo critério | chore | M | P1 | 0 | KAM-002, KAM-305 |
+| KAM-418 | Os gates 4 e 8 levam 17 e 22 min num *job* cada: partir cada um em *jobs* paralelos, com os mesmos ensaios e o mesmo critério | chore | M | P1 | 0 | KAM-002, KAM-305 |
 
 ### EPIC-02 — Canais WhatsApp e Handoff
 

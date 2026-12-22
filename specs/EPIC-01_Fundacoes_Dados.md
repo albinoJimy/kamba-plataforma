@@ -144,7 +144,7 @@ KAM-144.
 | [KAM-349](tickets/KAM-349.md) | As dívidas que exigem código ficam no registo documental sem dono nem prazo: o G4 lê-as por máquina, em aviso | chore | S | P1 | KAM-142 |
 | [KAM-350](tickets/KAM-350.md) | Uma migração de um ramo por fundir chegou à base de `staging`: o `aplicar` recusa o que não está em `publico/main`, e as contagens à mão que se derivam | fix | S | P1 | KAM-272 |
 | [KAM-352](tickets/KAM-352.md) | Um id de contador, a palavra com dois sentidos, o texto copiado e a recusa muda chegaram ao cliente: quatro verificações automáticas, em aviso | chore | M | P1 | KAM-345, KAM-348 |
-| [KAM-418](tickets/KAM-418.md) | Os gates 4 e 8 levam ~22 min num *job* cada: partir cada um em *jobs* paralelos, com os mesmos ensaios e o mesmo critério | chore | M | P1 | KAM-002, KAM-305 |
+| [KAM-418](tickets/KAM-418.md) | Os gates 4 e 8 levam 17 e 22 min num *job* cada: partir cada um em *jobs* paralelos, com os mesmos ensaios e o mesmo critério | chore | M | P1 | KAM-002, KAM-305 |
 
 ---
 
