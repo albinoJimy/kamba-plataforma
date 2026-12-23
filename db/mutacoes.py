@@ -7122,9 +7122,11 @@ MUTACOES = [
     # mutavel.
     #
     # Correm na suite `tests_encomendas`, que e quem as mata.
-    ('revisao 0030: paga deixa de exigir o recibo de consumo do evento', REV30,
-     "                 SELECT 1 FROM platform.events_consumed c",
-     "                 SELECT 1 FROM platform.events_consumed c WHERE false OR true -- ",
+    ('revisao 0046: paga deixa de exigir o recibo de consumo do evento', REV_ESTADOS_ADICIONAIS,
+     '            IF NOT EXISTS (\n'
+     '                 SELECT 1 FROM platform.events_consumed c\n',
+     '            IF false AND NOT EXISTS (\n'
+     '                 SELECT 1 FROM platform.events_consumed c\n',
      "tests_encomendas"),
     # **A mutacao mais importante da lista**, e e o achado 1 da revisao
     # adversarial feito portao: sem a ancora, o `evento_id` do registo e texto
@@ -7668,7 +7670,7 @@ MUTACOES = [
     # Cinco mutacoes sobre a `v_oferta_viva`, e a **primeira e a da ligacao**:
     # uma vista correcta ligada ao sitio errado passa todos os ensaios dela, e e
     # por isso que ela vem antes das outras quatro, que atacam predicados.
-    ('revisao 0037: o product_ref passa a ser o id do Registo', REV37,
+    ('revisao 0108: o product_ref passa a ser o id do Registo', REV_STOCK_DO_DONO,
      "                 o.sku     AS product_ref,",
      "                 o.medusa_variant_id AS product_ref,", PRODUTOS),
     # **A mutacao que mede a ligacao e nao a funcao.** A coluna continua a
@@ -7683,9 +7685,9 @@ MUTACOES = [
     # `test_o_join_e_por_product_ref_e_nao_pelo_id_do_registo` tem de a matar,
     # e ele semeia o `medusa_variant_id` **preenchido e diferente do `sku`**,
     # que e a unica forma de a distinguir do caso em que os dois sao nulos.
-    ('revisao 0037: a vista deixa de correr como quem a consulta', REV37,
-     "          WITH (security_invoker = true) AS",
-     "          AS", PRODUTOS),
+    ('revisao 0108: a vista deixa de correr como quem a consulta', REV_STOCK_DO_DONO,
+     "          WITH (security_invoker = true) AS {COLUNAS_DA_0037},",
+     "          AS {COLUNAS_DA_0037},", PRODUTOS),
     # A vista volta a correr com os privilegios do **dono**. Matam-na o
     # `test_a_vista_tem_security_invoker` (pela opcao) e o
     # `test_so_o_kamba_app_le_a_vista_e_so_por_cima_do_privilegio` (pelo
@@ -7703,8 +7705,8 @@ MUTACOES = [
     # **privilegio**: so com `security_invoker` e que a leitura da vista exige
     # `SELECT` na tabela a quem a consulta. E a mesma forma que a `0015` usa, que
     # nomeia o `verificar_vistas` em vez de inventar um comportamento.
-    ('revisao 0037: o sob_consulta tambem degrada para a_partir_de', REV37,
-     """                   WHEN o.preco_tipo = {PRECO_FIXO}
+    ('revisao 0108: o sob_consulta tambem degrada para a_partir_de', REV_STOCK_DO_DONO,
+     """                   WHEN o.preco_tipo = 'fixo'
                         AND o.preco_valido_ate IS NOT NULL
 """,
      "                   WHEN o.preco_valido_ate IS NOT NULL\n", PRODUTOS),
@@ -7714,7 +7716,7 @@ MUTACOES = [
     # defeito que aquele `CHECK` recusa do outro lado, e o validador de citacao
     # do KAM-032 passava a ler um modo com numero onde nao ha numero. O
     # `test_um_sob_consulta_caducado_nao_passa_a_a_partir_de` tem de a matar.
-    ('revisao 0037: a validade do preco le-se ao contrario', REV37,
+    ('revisao 0108: a validade do preco le-se ao contrario', REV_STOCK_DO_DONO,
      "                        AND o.preco_valido_ate < now()",
      "                        AND o.preco_valido_ate > now()", PRODUTOS),
     # A regra 2 do `docs/tecnica/03` secao 7.1 inverte-se: um preco **dentro** da
@@ -7724,8 +7726,8 @@ MUTACOES = [
     # **dois** casos para morrer — o `test_um_fixo_fora_de_validade_sai_como_a_partir_de`
     # e o `test_um_fixo_dentro_da_validade_sai_fixo` —, e e por isso que o
     # controlo positivo nao e decorativo.
-    ('revisao 0037: o rascunho passa a publicado', REV37,
-     "                 (o.estado = {ESTADO_PUBLICADO}",
+    ('revisao 0108: o rascunho passa a publicado', REV_STOCK_DO_DONO,
+     "                 (o.estado = 'publicado'",
      "                 (o.estado <> 'pausado'", PRODUTOS),
     # **A mutacao que a primeira versao desta lista nao tinha, e que a revisao
     # adversarial mediu.** O `rascunho` e a **omissao** do `offer_terms.estado`
@@ -7742,7 +7744,7 @@ MUTACOES = [
     # `test_cada_condicao_sozinha_tira_o_publicado` tem de a matar no valor da
     # coluna, e o `test_a_leitura_do_indice_devolve_zero_linhas_para_cada_uma` na
     # leitura composta.
-    ('revisao 0037: o publicado deixa de olhar para o soft delete', REV37,
+    ('revisao 0108: o publicado deixa de olhar para o soft delete', REV_STOCK_DO_DONO,
      "                  AND o.deleted_at IS NULL\n",
      "", PRODUTOS),
     # Um produto **apagado** volta a `publicado = true` e chega ao indice: o
@@ -8366,9 +8368,16 @@ MUTACOES = [
     #
     # Duas, uma por direccao, como as da KAM-195. O alvo e a revisao descoberta
     # pelo *glob* (`REV_FINALIDADE_DAS_CONDICOES`).
-    ('finalidade das condicoes: o dominio nao a ganha', REV_FINALIDADE_DAS_CONDICOES,
-     "    \"'classificacao_de_condicoes'\",\n",
-     "",
+    ("arte e aprovacao: o dominio perde a finalidade das condicoes", REV_ARTE_E_APROVACAO_DO_SOCIAL,
+     'FINALIDADES_DE_TRANSFERENCIA = (\n'
+     '    "\'alojamento\'",\n'
+     '    "\'canal\'",\n'
+     '    "\'classificacao_de_catalogo\'",\n'
+     '    "\'classificacao_de_condicoes\'",\n',
+     'FINALIDADES_DE_TRANSFERENCIA = (\n'
+     '    "\'alojamento\'",\n'
+     '    "\'canal\'",\n'
+     '    "\'classificacao_de_catalogo\'",\n',
      "tests"),
     # A revisao corria e o `CHECK` ficava com as quinze: um destino da
     # finalidade das condicoes nao cabia, e o *gate* negava sempre as condicoes.
@@ -9073,7 +9082,7 @@ MUTACOES = [
      "tests"),
     # Uma reentrega da saga com outro contacto troca o dono sem OTP (criterio 3):
     # `test_o_provisionamento_de_outro_contacto_nao_troca_o_dono`.
-    ("canal do dono: o provisionamento troca o dono", REV_CANAL_DO_DONO,
+    ("canal do dono: o provisionamento troca o dono", REV_CANAL_GUARDADO,
      "          IF v_anterior IS NOT NULL AND p_origem = 'provisionamento' AND NOT v_lapide THEN\n",
      "          IF false THEN\n",
      "tests"),
@@ -9245,7 +9254,7 @@ MUTACOES = [
      "::int < 0 THEN",
      "tests"),
     # «> 60 dias» passa a «>= 60»: `test_dormente_aviso_aos_cinquenta_e_tres_e_pleno_depois_dos_sessenta`.
-    ("kpis: o dormente e pleno aos sessenta dias exactos", REV_KPIS_DE_CHURN,
+    ("kpis: o dormente e pleno aos sessenta dias exactos", REV_PUBLICACAO_SEGURA,
      "                 a.dono_at < p_agora - make_interval(days => v_dormente) FROM a\n",
      "                 a.dono_at <= p_agora - make_interval(days => v_dormente) FROM a\n",
      "tests"),

@@ -194,7 +194,7 @@ class TestFatiar(unittest.TestCase):
     def test_as_fatias_ficam_equilibradas(self) -> None:
         """Alternadamente, e nao em blocos: nenhuma fatia leva o dobro de outra."""
         todas = mutacoes.escolhidas("")
-        tamanhos = [len(mutacoes.fatiar(todas, f"{i}/12")) for i in range(1, 13)]
+        tamanhos = [len(mutacoes.fatiar(todas, f"{i}/16")) for i in range(1, 17)]
         self.assertLessEqual(max(tamanhos) - min(tamanhos), 1)
 
     def test_fatias_de_tickets_diferentes_na_mesma_fatia(self) -> None:
