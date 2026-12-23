@@ -60,5 +60,263 @@
     "de": "outro"
    }
   ]
+ },
+ "dezassete_peliculas": {
+  "loja": {
+   "nome": "Casa Bela",
+   "zona": "Maianga",
+   "plus_code": "6GCR2F"
+  },
+  "catalogo": [
+   {
+    "sku": "SKU-701",
+    "nome": "Pelicula Mate",
+    "preco_tipo": "fixo",
+    "preco_minor": 110000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-702",
+    "nome": "Pelicula Brilhante",
+    "preco_tipo": "fixo",
+    "preco_minor": 120000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-703",
+    "nome": "Pelicula Privada",
+    "preco_tipo": "fixo",
+    "preco_minor": 130000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-704",
+    "nome": "Pelicula Ceramica",
+    "preco_tipo": "fixo",
+    "preco_minor": 140000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-705",
+    "nome": "Pelicula Hidrogel",
+    "preco_tipo": "fixo",
+    "preco_minor": 150000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-706",
+    "nome": "Pelicula Curva",
+    "preco_tipo": "fixo",
+    "preco_minor": 160000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-707",
+    "nome": "Pelicula Fosca",
+    "preco_tipo": "fixo",
+    "preco_minor": 170000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-708",
+    "nome": "Pelicula Azul",
+    "preco_tipo": "fixo",
+    "preco_minor": 180000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-709",
+    "nome": "Pelicula Temperada",
+    "preco_tipo": "fixo",
+    "preco_minor": 190000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-710",
+    "nome": "Pelicula Reforcada",
+    "preco_tipo": "fixo",
+    "preco_minor": 200000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-711",
+    "nome": "Pelicula Fina",
+    "preco_tipo": "fixo",
+    "preco_minor": 210000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-712",
+    "nome": "Pelicula Espelhada",
+    "preco_tipo": "fixo",
+    "preco_minor": 220000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-713",
+    "nome": "Pelicula Dourada",
+    "preco_tipo": "fixo",
+    "preco_minor": 230000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-714",
+    "nome": "Pelicula Verde",
+    "preco_tipo": "fixo",
+    "preco_minor": 240000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-715",
+    "nome": "Pelicula Preta",
+    "preco_tipo": "fixo",
+    "preco_minor": 250000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-716",
+    "nome": "Pelicula Rosa",
+    "preco_tipo": "fixo",
+    "preco_minor": 260000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-717",
+    "nome": "Pelicula Lilas",
+    "preco_tipo": "fixo",
+    "preco_minor": 270000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-801",
+    "nome": "Capa Preta",
+    "preco_tipo": "fixo",
+    "preco_minor": 210000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-802",
+    "nome": "Capa Azul",
+    "preco_tipo": "fixo",
+    "preco_minor": 220000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-803",
+    "nome": "Capa Verde",
+    "preco_tipo": "fixo",
+    "preco_minor": 230000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-804",
+    "nome": "Capa Rosa",
+    "preco_tipo": "fixo",
+    "preco_minor": 240000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-805",
+    "nome": "Capa Lilas",
+    "preco_tipo": "fixo",
+    "preco_minor": 250000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-901",
+    "nome": "Cabo Preto",
+    "preco_tipo": "fixo",
+    "preco_minor": 310000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-902",
+    "nome": "Cabo Branco",
+    "preco_tipo": "fixo",
+    "preco_minor": 320000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-903",
+    "nome": "Cabo Curto",
+    "preco_tipo": "fixo",
+    "preco_minor": 330000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-904",
+    "nome": "Cabo Longo",
+    "preco_tipo": "fixo",
+    "preco_minor": 340000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-905",
+    "nome": "Cabo Magnetico",
+    "preco_tipo": "fixo",
+    "preco_minor": 350000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-906",
+    "nome": "Cabo Trancado",
+    "preco_tipo": "fixo",
+    "preco_minor": 360000,
+    "stock": 9
+   }
+  ],
+  "encomendas": []
+ },
+ "seis_peliculas": {
+  "loja": {
+   "nome": "Casa Bela",
+   "zona": "Maianga",
+   "plus_code": "6GCR2F"
+  },
+  "catalogo": [
+   {
+    "sku": "SKU-701",
+    "nome": "Pelicula Mate",
+    "preco_tipo": "fixo",
+    "preco_minor": 110000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-702",
+    "nome": "Pelicula Brilhante",
+    "preco_tipo": "fixo",
+    "preco_minor": 120000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-703",
+    "nome": "Pelicula Privada",
+    "preco_tipo": "fixo",
+    "preco_minor": 130000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-704",
+    "nome": "Pelicula Ceramica",
+    "preco_tipo": "fixo",
+    "preco_minor": 140000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-705",
+    "nome": "Pelicula Hidrogel",
+    "preco_tipo": "fixo",
+    "preco_minor": 150000,
+    "stock": 9
+   },
+   {
+    "sku": "SKU-706",
+    "nome": "Pelicula Curva",
+    "preco_tipo": "fixo",
+    "preco_minor": 160000,
+    "stock": 9
+   }
+  ],
+  "encomendas": []
  }
 }
