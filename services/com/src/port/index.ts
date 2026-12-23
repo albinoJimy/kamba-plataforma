@@ -17,6 +17,7 @@ export {
   ACTOR_KINDS,
   CtxEmFaltaError,
   ERROS,
+  LigacaoIndisponivelError,
   METODOS_DA_PORTA,
   MOTIVOS_DE_LIBERTACAO,
   ORDER_STATES,

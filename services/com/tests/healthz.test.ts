@@ -14,6 +14,7 @@ import { Logger } from "@kamba/core-ts/logger";
 
 import { createApp } from "../src/app.ts";
 import { SERVICE } from "../src/meta.ts";
+import { LigacaoIndisponivelError } from "../src/port/index.ts";
 
 /**
  * `Response.json()` devolve `unknown`, e é isso que se quer: a resposta vem de
@@ -134,4 +135,17 @@ test("sem logger, o erro de um tratador continua a não ir para a consola", asyn
   t.mock.restoreAll();
   assert.equal(response.status, 500);
   assert.deepEqual(consola, []);
+});
+
+test("sem ligação à base dentro do prazo responde 503 e UPSTREAM_DOWN, sem segunda linha no registo (KAM-452)", async () => {
+  let escrito = "";
+  const log = new Logger(SERVICE, { destino: { write: (pedaco: string) => (escrito += pedaco) }, estrito: true });
+  const app = createApp(log);
+  app.get("/ocupado", () => {
+    throw new LigacaoIndisponivelError();
+  });
+  const response = await app.request("/ocupado");
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { erro: "UPSTREAM_DOWN" });
+  assert.equal(escrito, "");
 });

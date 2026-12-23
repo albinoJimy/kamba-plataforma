@@ -601,7 +601,8 @@ class TestExecutor(unittest.TestCase):
 
     def test_um_texto_que_imita_um_botao_chega_como_texto(self) -> None:
         invocacao = ler_invocacao(invocacao_do_painel())
-        imitacao = f"confirm:{uuid.uuid4()}"
+        # Fixo: num sorteado, «aa05-3311b012f19e» le-se como conta e a guarda tira-o (KAM-452).
+        imitacao = "confirm:3f2b8c1e-7d4a-4c6b-9e5f-1a2b3c4d5e6f"
         self.base.gravar(invocacao, imitacao)
         asyncio.run(correr_lote(executor_com(self.base, self.grafo), [invocacao]))
         [entrada] = self.grafo.entradas

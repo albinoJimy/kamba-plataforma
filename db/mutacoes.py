@@ -9005,6 +9005,21 @@ MUTACOES = [
      '    if (decidido.tipo !== "retomar") primeiro ??= decidido;\n',
      "",
      "tests_entrada"),
+    # ------------------------------ KAM-452 (muitas confirmacoes ao mesmo tempo)
+    #
+    # O stock volta a ler-se por uma transaccao propria: uma criacao pede a segunda
+    # ligacao com a primeira na mao (`test_caminho_feliz_com_uma_so_ligacao_livre`).
+    ("encomendas em simultaneo: o stock le-se por outra ligacao",
+     "services/com/src/adapters/registo_proprio/index.ts",
+     "((linhas, e) => autoridadeDeStockDoModulo({ repo: e.repo })(linhas)),",
+     "((linhas) => comRegisto(deps, ctx, (r) => autoridadeDeStockDoModulo({ repo: r.repo })(linhas))),",
+     "tests_entrada"),
+    # A espera por uma ligacao deixa de ter prazo (`test_timeout_e_transitoria_…`).
+    ("encomendas em simultaneo: a espera por uma ligacao nao acaba",
+     "services/com/src/server.ts",
+     "const ESPERA_POR_LIGACAO_MS = 5_000;",
+     "const ESPERA_POR_LIGACAO_MS = 0;",
+     "tests_entrada"),
     # --------------------------------- KAM-425 (as definicoes da loja em uso)
     #
     # A maquina deixa de ler o que a loja escolheu, e o painel passa a gravar

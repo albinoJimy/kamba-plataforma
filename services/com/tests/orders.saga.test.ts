@@ -65,6 +65,7 @@ import {
   type MontagemDaCriacao,
   type PedidoDeCriacao,
 } from "../src/orders/index.ts";
+import { LigacaoIndisponivelError } from "../src/port/index.ts";
 // As duas leituras de preço são as do módulo `produtos` (KAM-043), e o
 // `cart.ts` importa-as de lá: reuso e não cópia. Ver a nota daquele ficheiro.
 import { SQL_COTACAO_VALIDA, SQL_TERMOS } from "../src/produtos/consultas.ts";
@@ -1386,4 +1387,72 @@ test("cada marcador aparece uma só vez: o pg8000 da suite não repete um $n", a
       `${nome} tem buracos na numeração: ${numeros.join(", ")}`,
     );
   }
+});
+
+// ------------------------------------------- uma ligação de cada vez (KAM-452)
+
+test("a autoridade do stock recebe a transacção aberta, e nenhuma se abre por dentro de outra", async () => {
+  const { m } = montar({ termos: [termos()] });
+  const abertas: Encomendas[] = [];
+  let recebida: Encomendas | undefined;
+  const r = await createOrder(
+    {
+      ...m,
+      abrir: (trabalho) =>
+        m.abrir(async (e) => {
+          assert.equal(abertas.length, 0, "uma transacção abriu-se por dentro de outra");
+          abertas.push(e);
+          try {
+            return await trabalho(e);
+          } finally {
+            abertas.pop();
+          }
+        }),
+      stockDisponivel: async (_linhas, e) => {
+        recebida = e;
+        assert.equal(e, abertas[0]);
+        return true;
+      },
+    },
+    PEDIDO,
+  );
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  assert.ok(recebida !== undefined);
+});
+
+test("sem ligação à base a criação lança, e não diz que o pedido não serve", async () => {
+  const { m } = montar({ termos: [termos()] });
+  await assert.rejects(
+    createOrder({ ...m, abrir: () => Promise.reject(new LigacaoIndisponivelError()) }, PEDIDO),
+    LigacaoIndisponivelError,
+  );
+});
+
+test("a conclusão que fica sem ligação tenta mais uma vez, e o recibo não fica em_curso", async () => {
+  // A terceira abertura é a da conclusão, com o recibo já confirmado.
+  const semLigacaoEm = (falham: readonly number[]) => {
+    const { m, o } = montar({ termos: [termos()] });
+    let aberturas = 0;
+    const abrir: typeof m.abrir = (trabalho) =>
+      falham.includes((aberturas += 1)) ? Promise.reject(new LigacaoIndisponivelError()) : m.abrir(trabalho);
+    return { o, m: { ...m, abrir }, aberturas: () => aberturas };
+  };
+  const uma = semLigacaoEm([3]);
+  const r = await createOrder(uma.m, PEDIDO);
+  assert.equal(r.tipo, "ok", comoTexto(r));
+  assert.equal(encomendas(uma.o).length, 1);
+  assert.deepEqual([...uma.o.intents.values()].map((i) => i.estado), ["concluida"]);
+  // Duas falhas seguidas já não se repetem: quem chama recebe o erro.
+  const duas = semLigacaoEm([3, 4]);
+  await assert.rejects(createOrder(duas.m, PEDIDO), LigacaoIndisponivelError);
+  assert.equal(duas.aberturas(), 4);
+  assert.equal(encomendas(duas.o).length, 0);
+});
+
+test("a leitura do stock que falha a meio desfaz a criação: nem recibo nem encomenda", async () => {
+  const { m, o } = montar({ termos: [termos()] });
+  const queda = new Error("a leitura caiu");
+  await assert.rejects(createOrder({ ...m, stockDisponivel: () => Promise.reject(queda) }, PEDIDO), queda);
+  assert.equal(o.intents.size, 0);
+  assert.equal(encomendas(o).length, 0);
 });

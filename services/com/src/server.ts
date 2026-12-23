@@ -73,7 +73,7 @@ import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
-import type { ClienteSql, ComTenant } from "./port/index.ts";
+import { LigacaoIndisponivelError, type ClienteSql, type ComTenant } from "./port/index.ts";
 
 /** A variável com a cadeia de ligação. Lida na primeira ligação, não aqui. */
 export const VARIAVEL_DA_BASE = "KAMBA_COM_DB_URL";
@@ -112,6 +112,12 @@ export const SEGREDO_DA_KEK_DE_CONTACTO = "kek_contact_dek";
  * a carga real (KAM-084).
  */
 const LIGACOES_DA_IDENTIDADE = 4;
+
+/**
+ * Quanto um pedido espera por uma ligação do conjunto (KAM-452). ***Proposta***, o valor
+ * do conjunto da identidade. Sem prazo, um conjunto preso parava o COM até o reiniciarem.
+ */
+const ESPERA_POR_LIGACAO_MS = 5_000;
 
 /** A variável que diz o ambiente. O domínio é o `AMBIENTES` do `secrets`. */
 export const VARIAVEL_DO_AMBIENTE = "KAMBA_ENV";
@@ -232,20 +238,29 @@ try {
  *
  * A cadeia de ligação pode não estar definida, e isso **não** aborta o arranque:
  * o `/healthz` tem de responder com a base em baixo. O que falha é o primeiro
- * pedido a `/internal/*`, com 500 e sem corpo revelador — que é a falha certa,
+ * pedido a `/internal/*`, com 503 e `UPSTREAM_DOWN` — que é a falha certa,
  * porque é onde a base é mesmo necessária.
  *
  * **O `application_name` não é enfeite**: é o `produtor` do envelope, por omissão
  * do `evt_emitir` (revisão `0004`). Sem ele saía vazio, e o publicador bloqueava
  * todos os eventos do COM com `envelope_invalido` (KAM-266).
  */
-const pool = new Pool({ connectionString: process.env[VARIAVEL_DA_BASE], application_name: "com" });
+const pool = new Pool({
+  connectionString: process.env[VARIAVEL_DA_BASE],
+  connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
+  application_name: "com",
+});
 // Uma ligacao que cai, parada ou emprestada, nao derruba o processo (KAM-322).
 vigiarConjunto(pool, "ligacao_da_base_caiu", log);
 
 /** Uma transacção com contexto de tenant, numa ligação tomada ao `Pool`. */
 const transaccaoDeTenant: ComTenant = async (tenantId, trabalho) => {
-  const cliente = await pool.connect();
+  // Nunca de dentro de `trabalho`: com o conjunto cheio, pedir a segunda ligação com a
+  // primeira na mão é esperar por si próprio (KAM-452).
+  const cliente = await pool.connect().catch((erro: unknown) => {
+    log.excepcao(erro, "ligacao_da_base_indisponivel");
+    throw new LigacaoIndisponivelError();
+  });
   try {
     return await comTenant(cliente, tenantId, () =>
       trabalho(cliente as unknown as ClienteSql),
@@ -284,7 +299,7 @@ async function montarContactos(): Promise<LeitorDeContactos | null> {
   const poolDaIdentidade = new Pool({
     connectionString: urlDaIdentidade,
     max: LIGACOES_DA_IDENTIDADE,
-    connectionTimeoutMillis: 5_000,
+    connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
     application_name: "com:identidade",
   });
   // Uma ligação que cai não pode derrubar o processo: inactiva, o `pg` emite
