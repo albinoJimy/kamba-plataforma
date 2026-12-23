@@ -9684,6 +9684,10 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
         shutil.copytree(RAIZ / "tools" / pacote, destino / "tools" / pacote, ignore=ignorar)
     shutil.copytree(RAIZ / "eval" / "search", destino / "eval" / "search", ignore=ignorar)
     shutil.copy(RAIZ / "tools" / "ci_waivers.py", destino / "tools" / "ci_waivers.py")
+    # KAM-143: a sonda, que o `tests_integracao/base.py` importa. Sem ela a linha
+    # de base dessa suite nao carregava, e as fatias com as duas mutacoes do
+    # KAM-425 recusavam-se a medir.
+    shutil.copy(RAIZ / "tools" / "healthz_check.py", destino / "tools" / "healthz_check.py")
     # KAM-030: o gerador, para o `TestParidadeComOLlmConfig` do
     # `test_llm_aliases` o carregar pelo caminho. E a maquina que impede a copia
     # de quatro superficies em `kamba_agr/llm/aliases.py` de divergir dele; sem
@@ -10346,12 +10350,15 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-284, pela mesma razao de sempre: sem esta linha as mutacoes da
     # referencia e do aviso de paga sobreviviam com a suite verde.
     "test_referencia_ao_cliente",
-    # KAM-143, pela mesma razao de sempre: sem estas quatro linhas dezanove
-    # mutacoes (`orc:`, `saida:`, `pm:` e `KAM-364:`) sobreviviam todas as noites.
+    # KAM-143, pela mesma razao de sempre: sem estas linhas, mais de
+    # vinte mutacoes (`orc:`, `saida:`, `pm:`, `KAM-364:`, a tranca perdida do
+    # checkpointer e a quantidade da KAM-426) sobreviviam.
     "test_orcamento",
     "test_pela_resposta",
     "test_saida",
     "test_classificadores_do_vendedor",
+    "test_checkpointer",
+    "test_quantidade",
 )
 
 
