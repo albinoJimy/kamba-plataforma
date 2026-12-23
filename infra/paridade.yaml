@@ -121,6 +121,15 @@ diferencas:
     credor: KAM-356
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-392: ligada só em `staging`, para medir, com os textos aprovados pelo fundador a 2026-12-23.
+      Falta a medição e a ordem dele para produção.
+    credor: KAM-392
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
     difere: só em staging
     estado: em_falta

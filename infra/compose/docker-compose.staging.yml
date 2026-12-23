@@ -710,6 +710,10 @@ services:
       # fundador a 2026-12-22, depois da medicao no k3s (p95 232/247 ms, 0 repeticoes);
       # prod espera. So pagina com a KAMBA_JORNADA_DO_VENDEDOR tambem ligada.
       KAMBA_PAGINACAO_DO_VENDEDOR: ligada
+      # KAM-392: varios artigos num carrinho, com os textos aprovados pelo fundador a
+      # 2026-12-23. Ligada so em staging, para medir; prod espera. Conta com a jornada, e
+      # com um COM que ja conheca o `recusa_por_linha` (#547).
+      KAMBA_CARRINHO_DE_VARIAS_LINHAS: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
       # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.
