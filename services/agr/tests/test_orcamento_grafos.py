@@ -378,6 +378,8 @@ class TestDispensaDoPasso4(unittest.TestCase):
                 "deliver_content",
                 # KAM-318: a declaracao do cliente (decisao 4 de 2026-12-07).
                 "declarar_pagamento",
+                # KAM-436: so prende a hora escolhida (decisao de 2026-12-23).
+                "hold_slot",
             ),
         )
 

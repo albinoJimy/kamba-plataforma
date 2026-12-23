@@ -152,7 +152,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/servicos/arestas.py` | Os nos e as arestas do grafo de Servicos (§8.1, e o concierge do ADR-L005). |
 | `services/agr/src/kamba_agr/verticais/servicos/datas.py` | A leitura de datas e horas do texto do cliente, e o que ela recusa ler. |
 | `services/agr/src/kamba_agr/verticais/servicos/encaminhadores.py` | Os encaminhadores do grafo de Servicos — e todos sao funcoes puras do estado. |
-| `services/agr/src/kamba_agr/verticais/servicos/fakes.py` | O backend de ensaio da agenda — um *fake* por contrato das cinco tools. |
+| `services/agr/src/kamba_agr/verticais/servicos/fakes.py` | O backend de ensaio da agenda — um *fake* por contrato das seis tools. |
 | `services/agr/src/kamba_agr/verticais/servicos/grafo.py` | O `build_graph` do grafo de Servicos. E o alvo do `registry/servicos.yaml`. |
 | `services/agr/src/kamba_agr/verticais/servicos/nos.py` | Os nos do grafo de Servicos: os oito proprios, e a tabela com os reutilizados. |
 | `services/agr/src/kamba_agr/verticais/vendedor/__init__.py` | A vertical Vendedor: o grafo de §7, as suas tools e os seus nos. |

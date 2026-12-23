@@ -1,9 +1,9 @@
-"""O backend de ensaio da agenda — um *fake* por contrato das cinco tools.
+"""O backend de ensaio da agenda — um *fake* por contrato das seis tools.
 
 ## Onde isto corre, e onde nao corre
 
 Corre na bateria e no *smoke* do *golden*. **Nao corre em producao, e nenhum
-arranque importa este modulo**: o `catalogo_do_piloto()` mantem as cinco
+arranque importa este modulo**: o `catalogo_do_piloto()` mantem as seis
 entradas `declaradas`, e a razao esta escrita em `tls/servicos.py` — um executor
 de ensaio registado no catalogo de producao devolvia *facts* `datetime` que
 nenhuma agenda tem, e o validador de citacao **aceita-os**. Era confirmar a um
@@ -120,6 +120,9 @@ class AgendaFalsa:
     #: fundador. O `_unica_na_hora` do `nos.py` ja cai para o lado seguro
     #: quando duas opcoes batem a mesma hora.
     recurso: str = "rec-1"
+    #: `slot_id` -> `inicio_at` das opcoes que esta agenda ofereceu. Faz as vezes
+    #: da assinatura do *token*: um `slot_id` que nao esteja aqui nao foi emitido.
+    emitidos: dict[str, str] = field(default_factory=dict)
     #: `hold_id` -> `{slot_id, contact_id, expira_at}`.
     holds: dict[str, dict[str, Any]] = field(default_factory=dict)
     #: `booking_id` -> `{slot_id, contact_id, estado}`. O ambito do §6.2.
@@ -168,13 +171,19 @@ class AgendaFalsa:
                 return servico
         raise ErroDeBackend(NOT_FOUND, "service_id fora do catalogo")
 
-    def _ocupados(self) -> set[str]:
+    def _ocupados(self, contact_id: str) -> set[str]:
         """Os `slot_id` que um *hold* ou uma marcacao activa ja tomam.
 
         E o predicado da restricao de exclusao da revisao `0025`: os estados
-        `hold` e `confirmada` ocupam o intervalo, e os outros dois nao.
+        `hold` e `confirmada` ocupam o intervalo, e os outros dois nao. **Um
+        *hold* vencido nao ocupa, nem o do proprio contacto**: e o que o
+        `SQL_OCUPADO` do modulo diz, porque a consulta ja nao varre a agenda.
         """
-        tomados = {h["slot_id"] for h in self.holds.values()}
+        tomados = {
+            h["slot_id"]
+            for h in self.holds.values()
+            if h["expira_at"] > self.relogio() and h["contact_id"] != contact_id
+        }
         tomados |= {
             m["slot_id"]
             for m in self.marcacoes.values()
@@ -182,7 +191,9 @@ class AgendaFalsa:
         }
         return tomados
 
-    def _grelha(self, service_id: str, dia: str) -> list[tuple[str, int]]:
+    def _grelha(
+        self, service_id: str, dia: str, contact_id: str
+    ) -> list[tuple[str, int]]:
         """Os `(slot_id, minuto_do_dia_de_luanda)` livres de um dia.
 
         O `slot_id` e deterministico no *fake* — `s:{service}:{dia}:{minutos}` —
@@ -190,7 +201,7 @@ class AgendaFalsa:
         recebe nao deve interpretar, e ninguem fora deste modulo o interpreta. O
         que se ganha e uma bateria em que o mesmo pedido da o mesmo intervalo.
         """
-        ocupados = self._ocupados()
+        ocupados = self._ocupados(contact_id)
         livres = []
         minuto = PRIMEIRO_MINUTO
         while minuto <= ULTIMO_MINUTO:
@@ -236,13 +247,10 @@ class AgendaFalsa:
         mesma regra por dois lados**, e e de proposito: confiar so no backend era
         deixar o limite da Meta a depender de um componente que nao e nosso.
 
-        ## O *hold* sai daqui quando o pedido estreita a um intervalo
+        ## Nao toma *hold* nenhum, qualquer que seja o intervalo
 
-        E a leitura ***proposta*** que a nota do `tls/servicos.py` escreve, e a
-        hipotese devolvida ao fundador: um intervalo que cubra **um** passo da
-        grelha devolve essa opcao com `hold_id` e `expira_at`, porque e o `hold`
-        curto do §8.2. Um intervalo largo devolve opcoes **sem** `hold_id`, e
-        nenhum recurso fica preso por uma pergunta.
+        Consultar horas nunca altera a agenda (decisao do fundador de
+        2026-12-23, KAM-436). Quem prende e o `hold_slot`.
         """
         self._contar("get_availability")
         self._avaria("get_availability")
@@ -251,7 +259,9 @@ class AgendaFalsa:
 
         livres = [
             (slot_id, minuto)
-            for slot_id, minuto in self._grelha(servico.service_id, dia)
+            for slot_id, minuto in self._grelha(
+                servico.service_id, dia, pedido.ctx.contact_id
+            )
             if de_minuto <= minuto <= ate_minuto
         ]
         fora_do_intervalo = False
@@ -260,7 +270,7 @@ class AgendaFalsa:
             # **alternativas**» (criterio 4): as alternativas sao o dia inteiro,
             # e quem diz ao cliente que sao doutra hora e o aviso que o no
             # escreve. Sem isto, o cliente recebia uma lista vazia e nada.
-            livres = self._grelha(servico.service_id, dia)
+            livres = self._grelha(servico.service_id, dia, pedido.ctx.contact_id)
             fora_do_intervalo = bool(livres)
 
         from .arestas import MAXIMO_DE_OPCOES
@@ -293,27 +303,7 @@ class AgendaFalsa:
                 "fact_id": fact.fact_id,
             }
             opcoes.append(opcao)
-
-        if len(opcoes) == 1 and not fora_do_intervalo:
-            # Um intervalo que estreita a **um** passo: toma-se o *hold*.
-            unica = opcoes[0]
-            hold_id = self._proximo("h")
-            expira = self._agora(pedido) + TTL_DO_HOLD_S
-            self.holds[hold_id] = {
-                "slot_id": unica["slot_id"],
-                "contact_id": pedido.ctx.contact_id,
-                "expira_at": expira,
-                "inicio_at": unica["inicio_at"],
-            }
-            unica["hold_id"] = hold_id
-            # **ISO e nao epoca**, como o `Marcacao.holdExpiresAt` do contrato
-            # (`string | null`). Devolver um `float` era o duplo a facilitar a
-            # vida ao no: com a cadeia, o `float()` que ele fazia levantava.
-            unica["hold_expires_at"] = (
-                datetime.datetime.fromtimestamp(expira, tz=datetime.timezone.utc)
-                .isoformat()
-                .replace("+00:00", "Z")
-            )
+            self.emitidos[slot_id] = inicio
 
         return Resposta(
             data={"opcoes": tuple(opcoes), "fora_do_intervalo": fora_do_intervalo},
@@ -356,6 +346,64 @@ class AgendaFalsa:
         return self.relogio()
 
     # --------------------------------------------------------------- write
+    def hold_slot(self, pedido: Pedido) -> Resposta:
+        """Prende a hora escolhida, **uma por contacto**, por `TTL_DO_HOLD_S`.
+
+        O contrato e o do `holdSlot` do modulo: o mesmo contacto a repetir o
+        mesmo `slot_id` recebe o *hold* que ja tem; prender outra hora larga a
+        anterior; e um `slot_id` que esta agenda nao emitiu e
+        `VALIDATION_ERROR`. **Sem *facts***: a hora ja saiu citada na opcao, e
+        um segundo *fact* `datetime` fazia-a sair duas vezes no corpo.
+        """
+        self._contar("hold_slot")
+        self._avaria("hold_slot")
+        contacto = pedido.ctx.contact_id
+        slot_id = pedido.args.slot_id
+        inicio = self.emitidos.get(slot_id)
+        if inicio is None:
+            raise ErroDeBackend(VALIDATION_ERROR, "slot_id nao emitido por este backend")
+        if pedido.args.booking_id is not None:
+            substituida = self._minha(pedido.args.booking_id, contacto)
+            if substituida["estado"] != "confirmada":
+                raise ErroDeBackend(NOT_FOUND, "marcacao fora do ambito do contacto")
+        if slot_id in self._ocupados(contacto):
+            raise ErroDeBackend(SLOT_TAKEN, "o intervalo esta tomado")
+
+        meus = {
+            hold_id: h for hold_id, h in self.holds.items() if h["contact_id"] == contacto
+        }
+        for hold_id, h in meus.items():
+            if h["slot_id"] == slot_id and h["expira_at"] > self._agora(pedido):
+                return self._resposta_do_hold(hold_id)
+        for hold_id in meus:
+            del self.holds[hold_id]
+
+        novo = self._proximo("h")
+        self.holds[novo] = {
+            "slot_id": slot_id,
+            "contact_id": contacto,
+            "expira_at": self._agora(pedido) + TTL_DO_HOLD_S,
+            "inicio_at": inicio,
+        }
+        return self._resposta_do_hold(novo)
+
+    def _resposta_do_hold(self, hold_id: str) -> Resposta:
+        hold = self.holds[hold_id]
+        expira = datetime.datetime.fromtimestamp(
+            hold["expira_at"], tz=datetime.timezone.utc
+        )
+        return Resposta(
+            data={
+                "hold_id": hold_id,
+                "slot_id": hold["slot_id"],
+                "estado": "hold",
+                # **ISO e nao epoca**, como o `Marcacao.holdExpiresAt` do contrato
+                # (`string | null`): com um `float`, o duplo facilitava a vida ao
+                # no, e a cadeia verdadeira rebentava-o.
+                "hold_expires_at": expira.isoformat().replace("+00:00", "Z"),
+            }
+        )
+
     def book_slot(self, pedido: Pedido) -> Resposta:
         """Confirma um *hold*. **Idempotente pela chave e por `(contact, slot)`.**
 
@@ -396,7 +444,7 @@ class AgendaFalsa:
         if hold["expira_at"] <= self._agora(pedido):
             del self.holds[pedido.args.hold_id]
             raise ErroDeBackend(HOLD_EXPIRED, "o hold venceu")
-        if hold["slot_id"] in self._ocupados() - {hold["slot_id"]}:
+        if hold["slot_id"] in self._ocupados(pedido.ctx.contact_id):
             raise ErroDeBackend(SLOT_TAKEN, "o intervalo esta tomado")
 
         booking_id = self._proximo("b")
@@ -455,6 +503,15 @@ class AgendaFalsa:
         marcacoes = copy.deepcopy(self.marcacoes)
         holds = copy.deepcopy(self.holds)
 
+        # O *hold* que o proprio contacto tem na hora nova confirma-se com a
+        # remarcacao: some daqui e nasce como marcacao.
+        for hold_id, h in self.holds.items():
+            if (
+                h["slot_id"] == pedido.args.slot_id
+                and h["contact_id"] == pedido.ctx.contact_id
+            ):
+                del holds[hold_id]
+
         marcacoes[pedido.args.booking_id]["estado"] = "cancelada"
 
         if self.falhar_a_meio_da_remarcacao:
@@ -470,12 +527,11 @@ class AgendaFalsa:
             "contact_id": pedido.ctx.contact_id,
             "estado": "confirmada",
             "hold_id": None,
-            # O modulo real le o `inicio_at` do *token* assinado; este duplo
-            # nao o sabe para um `slot_id` que nao tenha passado por uma oferta,
-            # e por isso deixa-o em `None` em vez de o adivinhar — com o efeito
-            # de o `compose` nao citar instante nenhum, que e o lado certo de
-            # errar (ADR-007: nao se cita o que nao veio de uma tool).
-            "inicio_at": None,
+            # O modulo real le o `inicio_at` do *token* assinado; este duplo so o
+            # sabe de um `slot_id` que ofereceu, e nos outros deixa `None` em vez
+            # de o adivinhar: o `compose` nao cita instante nenhum, que e o lado
+            # certo de errar (ADR-007).
+            "inicio_at": self.emitidos.get(pedido.args.slot_id),
         }
         # A publicacao: as duas escritas entram juntas.
         self.marcacoes = marcacoes
@@ -532,7 +588,7 @@ class AgendaFalsa:
 
 
 def executores_de_ensaio(agenda: AgendaFalsa) -> dict[str, Any]:
-    """Os cinco executores que o `especificacoes_de_servicos` pede.
+    """Os seis executores que o `especificacoes_de_servicos` pede.
 
     E uma funcao e nao um `dict` de modulo: um `dict` de modulo ligava **uma**
     agenda a todos os ensaios, e dois ensaios a partilhar marcacoes e a classe
@@ -541,6 +597,7 @@ def executores_de_ensaio(agenda: AgendaFalsa) -> dict[str, Any]:
     return {
         "list_services": agenda.list_services,
         "get_availability": agenda.get_availability,
+        "hold_slot": agenda.hold_slot,
         "book_slot": agenda.book_slot,
         "cancel_booking": agenda.cancel_booking,
         "reschedule_booking": agenda.reschedule_booking,
