@@ -401,6 +401,12 @@ VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
 #: a liga. Fica desligada ate a latencia da pagina de 5 estar medida no k3s.
 VARIAVEL_DA_PAGINACAO = "KAMBA_PAGINACAO_DO_VENDEDOR"
 
+#: KAM-392. O carrinho de varias linhas: so `ligada` o liga. Desligada por omissao, ate os
+#: textos serem aprovados pelo fundador e o fluxo ser medido em `staging`. **O COM sobe
+#: antes**: um COM que nao conheca o `recusa_por_linha` recusa o carrinho inteiro, e o cliente
+#: ve so que o carrinho ficou como estava.
+VARIAVEL_DAS_VARIAS_LINHAS = "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
 VARIAVEL_DOS_ESGOTADOS_NO_FIM = "KAMBA_ESGOTADOS_NO_FIM"
@@ -1128,6 +1134,7 @@ def main() -> int:
         "jornada": os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
         # KAM-356: a paginacao «ver mais», gate de latencia antes de ligar.
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
+        "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.
         "pagamento_depois_do_registo": pagamento_depois_do_registo,

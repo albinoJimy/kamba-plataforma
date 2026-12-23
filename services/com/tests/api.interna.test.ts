@@ -180,13 +180,16 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
 
   const operacoes: OperacoesDoCom = {
     porta,
-    async proposeCart() {
+    async proposeCart(_ctx, rascunho, recusaPorLinha) {
       contar("proposeCart");
       return ok({
         cartId: "C7H3Q9ABCDEFGHJKMNPQRSTVWX",
         totalMinor: 2_500_000n,
         currency: "AOA",
         linhas: [],
+        recusadas: recusaPorLinha
+          ? rascunho.linhas.map((l) => ({ ...l, erro: "OUT_OF_STOCK" as const }))
+          : [],
         exigeConfirmacaoDoDono: false,
         draftHash: Buffer.alloc(32, 1),
       });
@@ -620,6 +623,30 @@ test("o propose-cart nao devolve o draft_hash", async () => {
   assert.ok(!texto.includes("draftHash"), texto);
   assert.ok(!texto.includes("draft_hash"), texto);
   assert.ok(texto.includes('"total_minor":"2500000"'), texto);
+});
+
+test("o propose-cart so devolve as recusadas a quem as pede (KAM-392)", async () => {
+  const { aplicacao } = app();
+  const corpo = {
+    ...CTX_DO_CORPO,
+    contact_id: CONTACTO,
+    draft_id: "d1",
+    draft_version: 1,
+    entrega_modo: "levantamento",
+    linhas: [{ sku: "arroz-5kg", qty: 2 }],
+  };
+  for (const pedida of [undefined, false, "true", 1]) {
+    const r = await aplicacao.fetch(
+      pedido("/internal/propose-cart", { ...corpo, recusa_por_linha: pedida }, BONS),
+    );
+    const { valor } = (await r.json()) as { valor: Record<string, unknown> };
+    assert.equal("recusadas" in valor, false, String(pedida));
+  }
+  const r = await aplicacao.fetch(
+    pedido("/internal/propose-cart", { ...corpo, recusa_por_linha: true }, BONS),
+  );
+  const { valor } = (await r.json()) as { valor: Record<string, unknown> };
+  assert.deepEqual(valor["recusadas"], [{ sku: "arroz-5kg", qty: 2, erro: "OUT_OF_STOCK" }]);
 });
 
 // ------------------------------------------------------------------ as outras rotas

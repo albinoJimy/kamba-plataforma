@@ -25,6 +25,7 @@ from .escolha import (
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
 )
+from .frases_do_carrinho import pedido_escrito
 from .leitura import (
     _COMPRA_DA_OFERTA,
     _separar_o_cancelamento,
@@ -37,6 +38,7 @@ from .leitura import (
     pediu_cancelamento,
     sem_acento_minusculo,
 )
+from .linhas import toque_do_carrinho
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
 from .pos_venda import da_o_numero_do_pedido
@@ -68,7 +70,11 @@ def classify(deps: Dependencias):
             # aqui, ou um token de oito letras meia hora depois («campanha») ainda
             # ia ao pagamento. O que vai ao `order_status` larga-a la.
             delta = dict(delta, pedido_por_escolher=None)
-        if _separar_o_cancelamento(estado)[0] and estado.get("input_kind") != "interactive":
+        if (
+            _separar_o_cancelamento(estado)[0]
+            and estado.get("input_kind") != "interactive"
+            and not (deps.varias_linhas and pedido_escrito(deps, estado) is not None)
+        ):
             # KAM-426: «cancela» e, no mesmo lote, outro pedido. O carrinho larga-se na
             # mesma: o botao dele continua no ecra.
             delta = {"cart": None, "stage": "browsing", **delta}
@@ -103,6 +109,14 @@ def classify(deps: Dependencias):
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
+        if deps.varias_linhas and toque_do_carrinho(botao) is not None:
+            # KAM-392. Alterar, remover ou continuar e a etapa da compra: a mesma intencao, e
+            # o `cart_build` le a accao no id. Nunca passa por modelo, pela razao do `confirm:`.
+            return {"intent": "comprar"}
+        if deps.varias_linhas and not botao and pedido_escrito(deps, estado) is not None:
+            # KAM-392. «tira a camisa», «ver carrinho»: antes do cancelamento, porque «não
+            # quero o perfume» com tres artigos no carrinho nao os larga a todos.
+            return {"intent": "comprar"}
         texto_do_turno = _texto_do_turno(estado)
         if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):
             # O §7.3 nao tem no de cancelamento, e nao precisa: o cancelar e um

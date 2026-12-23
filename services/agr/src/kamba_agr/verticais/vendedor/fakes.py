@@ -227,25 +227,40 @@ class BackendDeEnsaio:
         """Total calculado no backend, `cart_id` e *fact* `total`; sem efeitos."""
         self._contar("propose_cart")
         self._avaria("propose_cart")
+        por_linha = bool((pedido.rascunho or {}).get("recusa_por_linha"))
         total = 0
         itens: list[tuple[str, int]] = []
+        precos: list[tuple[str, int]] = []
+        recusadas: list[tuple[str, int, str]] = []
         for item in pedido.args.items:
-            produto = self._produto(item.sku)
-            if produto.preco_minor is None:
-                raise ErroDeBackend(
-                    NOT_FOUND, "produto sob consulta nao entra em carrinho (KAM-123)"
-                )
-            if produto.stock < item.qty:
-                raise ErroDeBackend(OUT_OF_STOCK, f"{produto.sku} tem {produto.stock}")
+            try:
+                produto = self._produto(item.sku)
+                if produto.preco_minor is None:
+                    raise ErroDeBackend(
+                        NOT_FOUND, "produto sob consulta nao entra em carrinho (KAM-123)"
+                    )
+                if produto.stock < item.qty:
+                    raise ErroDeBackend(OUT_OF_STOCK, f"{produto.sku} tem {produto.stock}")
+            except ErroDeBackend as erro:
+                if not por_linha:
+                    raise
+                recusadas.append((item.sku, item.qty, erro.codigo))
+                continue
             total += produto.preco_minor * item.qty
             itens.append((produto.sku, item.qty))
+            precos.append((produto.sku, produto.preco_minor))
         cart_id = self._proximo("c")
         self.carrinhos[cart_id] = tuple(itens)
         return Resposta(
-            data={"cart_id": cart_id, "items": tuple(itens)},
+            data={
+                "cart_id": cart_id,
+                "items": tuple(itens),
+                **({"recusadas": tuple(recusadas)} if por_linha else {}),
+            },
             facts=(
                 self._fact("total", total),
                 *(self._fact("qty", qty, sku) for sku, qty in itens),
+                *(self._fact("price", preco, sku) for sku, preco in precos if por_linha),
             ),
         )
 

@@ -274,6 +274,10 @@ class Dependencias:
     #: depois de um «qual pedido?» a resposta so com a referencia declara-o
     #: (`state.pedido_por_escolher`). Desligada por omissao.
     paguei_escolhe_o_pedido: bool = False
+    #: KAM-392. A flag `KAMBA_CARRINHO_DE_VARIAS_LINHAS`: um artigo novo junta-se ao
+    #: carrinho em vez de o substituir, e o resumo leva a lista de o alterar. Desligada por
+    #: omissao: liga-se com os textos aprovados pelo fundador e depois de medida em `staging`.
+    varias_linhas: bool = False
 
     def __post_init__(self) -> None:
         if self.relogio is None:

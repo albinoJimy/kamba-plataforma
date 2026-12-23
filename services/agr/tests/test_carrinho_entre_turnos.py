@@ -83,15 +83,17 @@ class ComDoCarrinho(test_com.ComDeEnsaio):
 class Conversa:
     """Uma conversa turno a turno, como o processo a corre."""
 
-    def __init__(self, **portas: Any) -> None:
-        self.com = ComDoCarrinho()
+    def __init__(
+        self, *, com: test_com.ComDeEnsaio | None = None, pesquisa: Any = None, **portas: Any
+    ) -> None:
+        self.com = com or ComDoCarrinho()
         self.saida = tv.Saida()
         self.relogio = tv.Relogio()
         catalogo = Catalogo(
             especificacoes_do_vendedor(
                 {
                     **executores_do_com(self.com.cliente()),
-                    "search_catalog": tv.BackendDeEnsaio().search_catalog,
+                    "search_catalog": pesquisa or tv.BackendDeEnsaio().search_catalog,
                 }
             )
             + (
@@ -405,7 +407,7 @@ class TestOQueSeReiniciaPorTurno(ComConversa):
         "facts": [], "ofertas": [], "avisos": [], "handoff_motivo": None, "draft": None,
         "citation_retries": 0, "handoff": None, "degradado": None,
         "orcamento": None, "concierge": None, "botao": None, "asset_id": None,
-        "mensagens_do_turno": [],
+        "mensagens_do_turno": [], "carrinho_do_turno": None,
     }
     DA_INVOCACAO = {
         "schema_version", "tenant_id", "channel_id", "contact_id", "conversation_id",

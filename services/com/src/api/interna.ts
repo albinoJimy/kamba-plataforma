@@ -691,13 +691,20 @@ async function despachar(
     if (rascunho === null) {
       return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
     }
-    const resultado = await deps.operacoes.proposeCart(ctx, rascunho);
+    // KAM-392: quem sabe ler as `recusadas` pede-as; os outros têm a recusa inteira.
+    const porLinha = corpo["recusa_por_linha"] === true;
+    const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha);
     if (resultado.tipo === "erro") return responder(resultado);
     // O `draftHash` é um `Buffer` e **não sai**: é estado interno da saga, e um
     // *hash* de rascunho na resposta de uma tool `read` era um valor que o
     // modelo podia citar sem o entender.
-    const { cartId, totalMinor, currency, linhas, exigeConfirmacaoDoDono } =
+    const { cartId, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono } =
       resultado.valor;
+    if (porLinha) {
+      for (const recusada of recusadas) {
+        deps.log?.info({ outcome: "linha_do_carrinho_recusada", error_code: recusada.erro });
+      }
+    }
     return responder({
       tipo: "ok",
       valor: {
@@ -706,6 +713,7 @@ async function despachar(
         currency,
         exige_confirmacao_do_dono: exigeConfirmacaoDoDono,
         linhas,
+        ...(porLinha ? { recusadas } : {}),
       },
     });
   }

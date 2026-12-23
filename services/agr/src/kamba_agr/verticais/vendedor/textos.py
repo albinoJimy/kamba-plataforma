@@ -19,8 +19,17 @@ from ...tls.erros import (
 )
 from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
 from .arestas import (
+    ALTERAR_QUAL,
     ARTIGO_EM_FALTA,
+    ARTIGO_RETIRADO,
+    ARTIGO_RETIRADO_SEM_STOCK,
+    CARRINHO_CHEIO,
+    CARRINHO_POR_ACTUALIZAR,
+    CARRINHO_VAZIO,
+    CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
+    CONTINUAR_A_COMPRAR,
+    LISTA_ANTIGA,
     MOEDA_ESTRANGEIRA,
     ORCAMENTO_EM_CURSO,
     ORCAMENTO_FECHADO,
@@ -30,10 +39,12 @@ from .arestas import (
     PAGAMENTO_JA_PAGO,
     PAGAMENTO_QUAL_PEDIDO,
     PEDIDO_NAO_ENCONTRADO,
+    PEDIDO_POR_VERIFICAR,
     PESQUISA_EXPIRADA,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
     REFERENCIA_EM_FALTA,
+    REMOVER_QUAL,
     STALE_CONFIRMATION,
     TERMO_AMBIGUO,
     TERMO_DESCONHECIDO,
@@ -208,6 +219,38 @@ TEXTOS_DA_ENCOMENDA: Final = {
     ),
 }
 
+#: KAM-392. **Proposta, por aprovar pelo fundador**: so saem com
+#: `KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada`, e a flag so se liga depois de aprovados.
+TEXTOS_DO_CARRINHO: Final = {
+    "alterar_qual": "De que artigo quer mudar a quantidade?",
+    "remover_qual": "Que artigo quer tirar do carrinho?",
+    "vazio": "O carrinho está vazio. Diga-me o que procura, e eu ajudo.",
+    "cheio": (
+        "O carrinho já não leva mais artigos diferentes. Pode encomendar este e fazer "
+        "outro a seguir, ou remover um artigo."
+    ),
+    # Oferece o colega: o `compose` poe o botao dele ao lado (KAM-341).
+    "por_actualizar": (
+        "Não consegui mudar o carrinho agora, e ficou como estava. Pode tentar outra vez, "
+        "ou falar com um colega da loja."
+    ),
+    # Estas duas vem por baixo do nome do artigo.
+    "retirado": "Este artigo saiu do carrinho, porque já não está à venda.",
+    "retirado_sem_stock": (
+        "Este artigo saiu do carrinho, porque já não há unidades suficientes."
+    ),
+    "vencido": "O carrinho que tinha passou do prazo, e os artigos dele já não contam.",
+    "lista_antiga": "Essa lista já não está válida. Este é o seu carrinho como está agora.",
+    # A encomenda pode ter nascido sem o assistente o saber: nao convida a comprar outra vez.
+    "por_verificar": (
+        "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
+    ),
+    # O `PRICE_CHANGED` com o carrinho a vista: a confirmacao vai na lista, e nao num botao.
+    "preco_mudou": "O preço mudou desde que lhe mostrei. Este é o valor novo.",
+    # A ultima linha do resumo: a lista esconde o «Confirmar» atras do botao que a abre.
+    "como_confirmar": "Para encomendar, abra as opções e escolha «Confirmar».",
+}
+
 #: O que o `compose` diz por cada aviso. **Uma entrada por valor do dominio
 #: fechado**, e ha ensaio que o prova: um aviso sem frase era um aviso que o
 #: cliente nunca via, e o §6.5 manda explicar.
@@ -276,6 +319,18 @@ FRASE_DO_AVISO: Final = {
     ),
     # Emenda de 17-12 ao KAM-318: aprovado pelo fundador, «Sim, aprovo o texto».
     PAGAMENTO_JA_PAGO: "Esse pedido já está pago.",
+    # KAM-392.
+    CONTINUAR_A_COMPRAR: MSG_DIGA_O_QUE_PROCURA,
+    ALTERAR_QUAL: TEXTOS_DO_CARRINHO["alterar_qual"],
+    REMOVER_QUAL: TEXTOS_DO_CARRINHO["remover_qual"],
+    CARRINHO_VAZIO: TEXTOS_DO_CARRINHO["vazio"],
+    CARRINHO_VENCIDO: TEXTOS_DO_CARRINHO["vencido"],
+    LISTA_ANTIGA: TEXTOS_DO_CARRINHO["lista_antiga"],
+    PEDIDO_POR_VERIFICAR: TEXTOS_DO_CARRINHO["por_verificar"],
+    CARRINHO_CHEIO: TEXTOS_DO_CARRINHO["cheio"],
+    CARRINHO_POR_ACTUALIZAR: TEXTOS_DO_CARRINHO["por_actualizar"],
+    ARTIGO_RETIRADO: TEXTOS_DO_CARRINHO["retirado"],
+    ARTIGO_RETIRADO_SEM_STOCK: TEXTOS_DO_CARRINHO["retirado_sem_stock"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta

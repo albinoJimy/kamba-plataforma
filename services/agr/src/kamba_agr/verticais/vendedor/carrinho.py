@@ -13,6 +13,7 @@ from .apoio import (
     Dependencias,
     _aviso_do_erro,
     _avisos_com,
+    _botao_do_turno,
     _com_retry,
     _invocar,
     _oferta_crua,
@@ -146,6 +147,16 @@ def cart_build(deps: Dependencias):
         return delta
 
     async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
+        if deps.varias_linhas:
+            from .frases_do_carrinho import pedido_escrito
+            from .linhas import toque_do_carrinho, tratar_escrito, tratar_toque
+
+            toque = toque_do_carrinho(_botao_do_turno(estado))
+            if toque is not None:
+                return await tratar_toque(deps, estado, toque)
+            pedido = pedido_escrito(deps, estado)
+            if pedido is not None:
+                return await tratar_escrito(deps, estado, pedido)
         escolhida = _opcao_do_turno(estado)
         if escolhida is not None and escolhida[0] == PREFIXO_DE_QUANTIDADE:
             # KAM-375 (*select-first*): uma quantidade tocada numa `lista` e a
@@ -153,13 +164,18 @@ def cart_build(deps: Dependencias):
             # quantidade lida do rotulo.
             # shortcut: o `qty:{n}` nao leva o `sku` (dicionario §3.35), pelo que
             # o toque numa lista velha aplica-se a `ultima_oferta`, que um artigo
-            # mostrado depois substitui; o carrinho diz o nome e o `propose_cart`
-            # confere o stock antes do `confirm:`. Revê-se se o §3.35 der ao
-            # `qty:` o `sku` (`qty:{sku}:{n}`).
+            # mostrado depois substitui; o carrinho diz o nome. O `propose_cart` so
+            # confere o stock com o carrinho de varias linhas (KAM-392); sem ele, e o
+            # `criar_pedido` que o recusa, depois do `confirm:`. Revê-se se o §3.35 der
+            # ao `qty:` o `sku` (`qty:{sku}:{n}`).
             anterior = _ultima_oferta_valida(deps, estado)
             if anterior is None:
                 return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
-            return await _carrinho_de(deps, estado, anterior, int(escolhida[1]))
+            # KAM-392: um numero tocado e sempre o total da linha, e um duplo toque na mesma
+            # lista nao soma duas vezes.
+            return await _carrinho_de(
+                deps, estado, anterior, int(escolhida[1]), do_mostrado=True, total=True
+            )
         texto = _texto_a_tratar(estado)
         perguntado = _pergunta_da_quantidade(deps, estado)
         if perguntado is not None and _so_fala_do_artigo(texto, perguntado["nome"]):
@@ -168,14 +184,14 @@ def cart_build(deps: Dependencias):
             leitura = ler_quantidade(texto, perguntado["nome"], resposta=True)
             if leitura.valor is None:
                 return _perguntar_a_quantidade(deps, estado, perguntado, leitura)
-            return await _carrinho_de(deps, estado, perguntado, leitura.valor)
+            return await _carrinho_de(deps, estado, perguntado, leitura.valor, do_mostrado=True)
         mostrado = quantidade_do_artigo_mostrado(deps, estado, texto)
         if mostrado is not None:
             # KAM-426: «2 unidades» depois do carrinho. Tambem nao se pesquisa.
             artigo, leitura = mostrado
             if leitura.valor is None:
                 return _perguntar_a_quantidade(deps, estado, artigo, leitura)
-            return await _carrinho_de(deps, estado, artigo, leitura.valor)
+            return await _carrinho_de(deps, estado, artigo, leitura.valor, do_mostrado=True)
         pesquisa = await _invocar(
             deps, estado, "search_catalog", {"query": _query_de(texto)}
         )
@@ -186,6 +202,7 @@ def cart_build(deps: Dependencias):
             for c in pesquisa.data.get("candidatos") or ()
             if float(c.get("score", 0)) >= deps.limiar_idx
         ]
+        do_mostrado = False
         if not candidatos and deps.jornada and not nomeia_artigo(texto):
             # KAM-358: «quero comprar 1» pesquisava a frase inteira e dizia que o
             # artigo nao existia. Sem artigo nomeado, e o da oferta anterior; sem
@@ -194,6 +211,7 @@ def cart_build(deps: Dependencias):
             if anterior is None:
                 return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
             candidatos = [anterior]
+            do_mostrado = True
         if not candidatos:
             delta = {"avisos": _avisos_com(estado, NOT_FOUND)}
             if deps.jornada:
@@ -206,7 +224,9 @@ def cart_build(deps: Dependencias):
         if leitura.duvida and escolhido.get("preco_tipo") != "sob_consulta":
             # Um `sob_consulta` nao vai a carrinho, e perguntar era prometer que ia.
             return _perguntar_a_quantidade(deps, estado, escolhido, leitura)
-        return await _carrinho_de(deps, estado, escolhido, leitura.valor or 1)
+        return await _carrinho_de(
+            deps, estado, escolhido, leitura.valor, do_mostrado=do_mostrado
+        )
 
     return no
 
@@ -225,19 +245,48 @@ def _perguntar_a_quantidade(
 
     O carrinho anterior, se o houver, fica como estava: o botao dele diz o que ele leva.
     """
+    lembrada = _por_dizer_a_quantidade(deps, escolhido)
+    if deps.varias_linhas:
+        from .linhas import esta_no_carrinho
+
+        if esta_no_carrinho(deps, estado, lembrada["sku"]):
+            # «Quantas unidades quer deste artigo?»: a resposta e o total da linha.
+            lembrada["alterar"] = True
     return {
         "ofertas": (_oferta_crua(escolhido),),
         "avisos": _avisos_com(
             estado, QUANTIDADE_ACIMA_DO_MAXIMO if leitura.acima else QUANTIDADE_EM_FALTA
         ),
-        "ultima_oferta": _por_dizer_a_quantidade(deps, escolhido),
+        "ultima_oferta": lembrada,
     }
 
 
 async def _carrinho_de(
-    deps: Dependencias, estado: Mapping[str, Any], escolhido: Mapping[str, Any], quantidade: int
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    escolhido: Mapping[str, Any],
+    quantidade: int | None,
+    *,
+    do_mostrado: bool = False,
+    total: bool = False,
 ) -> dict[str, Any]:
-    """O carrinho de `quantidade` do artigo `escolhido` (linha 21), ou o aviso."""
+    """O carrinho de `quantidade` do artigo `escolhido` (linha 21), ou o aviso.
+
+    `do_mostrado`: o cliente deu so a quantidade, e o artigo e o ultimo falado. Com o
+    carrinho de varias linhas (KAM-392) e isso que distingue corrigir de juntar.
+    """
+    if deps.varias_linhas:
+        from .linhas import altera_o_mostrado, juntar
+
+        return await juntar(
+            deps,
+            estado,
+            escolhido,
+            quantidade,
+            substituir=total
+            or (do_mostrado and altera_o_mostrado(estado, str(escolhido["sku"]))),
+        )
+    quantidade = quantidade or 1
     itens = ({"sku": escolhido["sku"], "qty": quantidade},)
     proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
     if not proposta.ok:
@@ -268,6 +317,8 @@ async def _propor_o_carrinho(
     deps: Dependencias,
     estado: Mapping[str, Any],
     itens: tuple[Mapping[str, Any], ...],
+    *,
+    por_linha: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
     """O `propose_cart` dos `itens`, e o rascunho com que se propos.
 
@@ -280,14 +331,14 @@ async def _propor_o_carrinho(
     # `Pedido.rascunho` em vez de pelos argumentos. Ver o `rascunho_do_turno`.
     agora = deps.relogio()
     rascunho = rascunho_do_turno(estado, itens, agora)
-    proposta = await _propor(deps, estado, itens, rascunho)
+    proposta = await _propor(deps, estado, itens, rascunho, por_linha=por_linha)
     if _mudou_o_total(estado, rascunho, proposta):
         # KAM-283. O mesmo rascunho com outro total: o `cart_id` deriva da
         # identidade e nao do preco, e sem isto o botao da mensagem antiga
         # confirmava ao preco novo. Larga-se o rascunho e propoe-se um novo. A
         # `draft_version` nao sobe por preco: o §6.3 nao o escreve.
         rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora)
-        proposta = await _propor(deps, estado, itens, rascunho)
+        proposta = await _propor(deps, estado, itens, rascunho, por_linha=por_linha)
     return proposta, rascunho
 
 
@@ -354,6 +405,10 @@ async def _o_carrinho_outra_vez(
     itens = tuple(carrinho.get("linhas") or ())
     if not itens or carrinho.get("criacao_incerta"):
         return {"avisos": _avisos_com(estado, aviso)}
+    if deps.varias_linhas:
+        from .linhas import mostrar_outra_vez
+
+        return await mostrar_outra_vez(deps, estado, aviso)
     proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
     if not proposta.ok:
         return {"avisos": _avisos_com(estado, aviso, _aviso_do_erro(proposta))}
@@ -380,8 +435,16 @@ async def _propor(
     estado: Mapping[str, Any],
     itens: tuple[Mapping[str, Any], ...],
     rascunho: Mapping[str, Any],
+    *,
+    por_linha: bool = False,
 ) -> Any:
-    """O `propose_cart` com o rascunho dado e a repeticao do §6.5."""
+    """O `propose_cart` com o rascunho dado e a repeticao do §6.5.
+
+    Com `por_linha` (KAM-392), pede ao COM que confira o stock e recuse a linha em vez do
+    carrinho. Vai no canal do rascunho e nao no que se guarda: e do pedido.
+    """
+    if por_linha:
+        rascunho = dict(rascunho, recusa_por_linha=True)
     return await _com_retry(
         lambda: _invocar(
             deps, estado, "propose_cart", {"items": itens}, rascunho=rascunho
@@ -394,7 +457,7 @@ def _mudou_o_total(
 ) -> bool:
     """Se a proposta repete o rascunho do carrinho anterior com outro total."""
     anterior = estado.get("cart") or {}
-    if not proposta.ok or any(
+    if not proposta.ok or proposta.data.get("recusadas") or any(
         anterior.get(campo) != rascunho[campo] for campo in ("draft_id", "draft_version")
     ):
         return False

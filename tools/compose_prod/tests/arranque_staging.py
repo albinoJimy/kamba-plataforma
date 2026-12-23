@@ -81,6 +81,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DA_JORNADA",
     # KAM-356: o `KAMBA_PAGINACAO_DO_VENDEDOR`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DA_PAGINACAO",
+    # KAM-392: o `KAMBA_CARRINHO_DE_VARIAS_LINHAS`, opcional (sem ele a flag fica desligada).
+    "VARIAVEL_DAS_VARIAS_LINHAS",
     # KAM-390: o `KAMBA_ESGOTADOS_NO_FIM`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DOS_ESGOTADOS_NO_FIM",
     # KAM-361: o `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`, opcional (sem ele a flag fica desligada).

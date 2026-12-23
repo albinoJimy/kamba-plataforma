@@ -1030,6 +1030,8 @@ export interface OperacoesDoCom {
   proposeCart(
     ctx: Ctx,
     rascunho: RascunhoDoCarrinho,
+    /** KAM-392: confere o stock, e recusa a linha em vez do carrinho. */
+    recusaPorLinha?: boolean,
   ): Promise<ResultadoFinal<Proposta>>;
   /** A *saga* do §6.3, idempotente por `intent_key`. */
   createOrder(ctx: Ctx, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao>;
@@ -1159,13 +1161,14 @@ export function operacoesDoCom(
   return {
     porta,
 
-    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho) {
+    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false) {
       return comRegisto(deps, ctx, (r) =>
         proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
           deps.anel,
           rascunho,
           agora(),
+          recusaPorLinha ? { reservaNaCriacao: deps.reservarNaCriacao === true } : undefined,
         ),
       );
     },

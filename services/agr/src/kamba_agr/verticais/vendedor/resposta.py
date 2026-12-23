@@ -8,10 +8,18 @@ from typing import Any, Final
 
 from ...saida import PREFIXO_DE_MAIS
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
-from ...tls.erros import OUT_OF_STOCK
+from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED
 from ...validador.render import sku_cabe_no_id
 from .apoio import Dependencias, _oferta_crua
-from .arestas import PAGAMENTO_JA_PAGO
+from .arestas import (
+    ALTERAR_QUAL,
+    CARRINHO_POR_ACTUALIZAR,
+    CARRINHO_VAZIO,
+    COMPRA_POR_REPETIR,
+    PAGAMENTO_JA_PAGO,
+    REMOVER_QUAL,
+    STALE_CONFIRMATION,
+)
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .leitura import oferece_um_colega
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
@@ -25,6 +33,7 @@ from .textos import (
     MSG_ORCAMENTO_OFERTA,
     MSG_PEDIDO_REGISTADO,
     TEXTOS_DA_JORNADA,
+    TEXTOS_DO_CARRINHO,
     TEXTOS_DO_REGISTO,
 )
 
@@ -83,14 +92,27 @@ def compose(deps: Dependencias):
         # KAM-290. O carrinho mostra-se com o botao dele, e e isso que decide a
         # frase do aviso: a que o promete so sai no turno que o mostra.
         com_o_botao = tem_o_total and estado.get("stage") == "awaiting_confirm"
+        # KAM-392: so um turno do carrinho de varias linhas o traz.
+        varias = estado.get("carrinho_do_turno")
+        escolha = (varias or {}).get("escolha")
 
         for aviso in avisos:
             if aviso in _PERGUNTAS_DA_QUANTIDADE:
                 continue  # a pergunta vem depois do artigo de que fala
+            if varias is not None and aviso in (CARRINHO_VAZIO, COMPRA_POR_REPETIR):
+                continue  # a consequencia vem depois dos artigos que a explicam
+            if aviso == STALE_CONFIRMATION and CARRINHO_POR_ACTUALIZAR in avisos:
+                continue  # «diga-me o que procura» e «ficou como estava» contradiziam-se
             frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
+            if frase is not None and varias is not None and aviso == PRICE_CHANGED:
+                frase = TEXTOS_DO_CARRINHO["preco_mudou"]
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
-        for oferta in ofertas:
+        if varias is not None:
+            blocos.extend(_linhas_do_carrinho(varias, ofertas, avisos, facts))
+            if CARRINHO_VAZIO in avisos:
+                blocos.append({"type": "text", "text": FRASE_DO_AVISO[CARRINHO_VAZIO]})
+        for oferta in ofertas if varias is None else ():
             blocos.append(
                 {
                     "type": "item",
@@ -100,6 +122,8 @@ def compose(deps: Dependencias):
             )
         for aviso in (a for a in avisos if a in _PERGUNTAS_DA_QUANTIDADE):
             blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
+            if escolha is not None:
+                continue  # a lista de quantidades sai em baixo, e uma mensagem leva uma accao
             # A saida de quem nao consegue dizer o numero, ou quer mais do que o tecto (I1).
             blocos.append({"type": "buttons", "ids": [BOTAO_HUMANO]})
         # KAM-357: a imagem do artigo, so quando e o unico mostrado e fora do
@@ -111,7 +135,12 @@ def compose(deps: Dependencias):
 
         if tem_o_total:
             blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
-            if com_o_botao:
+            if com_o_botao and varias is not None:
+                blocos.append({"type": "text", "text": TEXTOS_DO_CARRINHO["como_confirmar"]})
+                blocos.append(
+                    {"type": "lista", "opcoes": "carrinho", "cart_id": carrinho["cart_id"]}
+                )
+            elif com_o_botao:
                 blocos.append(
                     {
                         "type": "buttons",
@@ -122,6 +151,11 @@ def compose(deps: Dependencias):
                         ],
                     }
                 )
+
+        if varias is not None and COMPRA_POR_REPETIR in avisos:
+            blocos.append({"type": "text", "text": FRASE_DO_AVISO[COMPRA_POR_REPETIR]})
+        if escolha is not None:
+            blocos.append({"type": "lista", **escolha})
 
         # **Do turno em que a encomenda se cria, e nao do estagio.** O
         # `awaiting_payment` atravessa turnos, pelo que a condicao anterior
@@ -148,7 +182,7 @@ def compose(deps: Dependencias):
             delta["orcamento_oferecido"] = oferta
 
         if deps.jornada:
-            if not {*_PERGUNTAS_DA_QUANTIDADE, OUT_OF_STOCK} & set(avisos):
+            if varias is None and not {*_PERGUNTAS_DA_QUANTIDADE, OUT_OF_STOCK} & set(avisos):
                 # KAM-426: com um destes, o `cart_build` ja guardou o artigo, com a
                 # pergunta por responder.
                 delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
@@ -214,6 +248,35 @@ def compose(deps: Dependencias):
         return delta
 
     return no
+
+
+def _linhas_do_carrinho(
+    varias: Mapping[str, Any],
+    ofertas: Sequence[Mapping[str, str]],
+    avisos: Sequence[str],
+    facts: Sequence[Any],
+) -> list[dict[str, Any]]:
+    """Os artigos de um turno do carrinho de varias linhas (KAM-392).
+
+    Primeiro o que nao se fez, com o nome do artigo e a frase; depois o que o carrinho leva.
+    """
+    blocos: list[dict[str, Any]] = []
+    for recusada in varias.get("recusadas") or ():
+        blocos.append({"type": "item", "sku": recusada["sku"], "show": ["name"]})
+        blocos.append({"type": "text", "text": FRASE_DO_AVISO[recusada["aviso"]]})
+    if {ALTERAR_QUAL, REMOVER_QUAL} & set(avisos):
+        return blocos  # os artigos vao nas linhas da lista
+    recusados = {r["sku"] for r in varias.get("recusadas") or ()}
+    com = {(f.kind, f.sku) for f in facts}
+    for oferta in ofertas:
+        sku = oferta["sku"]
+        if sku in recusados and ("qty", sku) not in com:
+            continue
+        mostrar = ["name", *(c for c in ("qty", "price") if (c, sku) in com)]
+        if oferta.get("preco_tipo") == "sob_consulta":
+            mostrar = ["name", "price"]  # «preço sob consulta»: e por isso que nao entrou
+        blocos.append({"type": "item", "sku": sku, "show": mostrar})
+    return blocos
 
 
 def _jornada(

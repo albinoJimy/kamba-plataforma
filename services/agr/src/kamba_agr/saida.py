@@ -154,6 +154,13 @@ TITULO_DO_ACEITO: Final = "Aceito"
 PREFIXO_DE_MAIS: Final = "mais:"
 TITULO_DE_MAIS: Final = "Ver mais"
 
+#: KAM-392 (*proposta*). As linhas da lista que acompanha o resumo do carrinho, alem do
+#: «Confirmar», do «Cancelar» e do «Falar com um colega», que ja existem. No maximo 24
+#: caracteres, o tecto do titulo de uma linha.
+TITULO_DE_CONTINUAR: Final = "Continuar a comprar"
+TITULO_DE_ALTERAR: Final = "Alterar quantidades"
+TITULO_DE_REMOVER: Final = "Remover um artigo"
+
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
