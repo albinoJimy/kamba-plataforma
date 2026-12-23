@@ -209,8 +209,8 @@ export const HOLDS_POR_VARRIMENTO = 100;
  *
  * O varrimento repete-se até libertar menos do que o tecto — é assim que
  * «o intervalo está livre para o próximo que pergunte» vale acima de
- * `HOLDS_POR_VARRIMENTO`, e não só abaixo. Mas repetir sem limite punha um
- * pedido de disponibilidade a pagar uma fila de holds que outro produziu, pelo
+ * `HOLDS_POR_VARRIMENTO`, e não só abaixo. Mas repetir sem limite punha
+ * quem marca a pagar uma fila de holds que outro produziu, pelo
  * que há um tecto de voltas: cinco, que são 500 holds por pedido. Acima disso
  * sobra para o pedido seguinte.
  */
@@ -348,7 +348,20 @@ export interface ServicosModule {
     serviceId: string,
     intervalo?: { readonly deAt?: string; readonly ateAt?: string },
   ): Promise<Resultado<readonly Opcao[]>>;
-  holdSlot(ctx: Ctx, slotId: string): Promise<Resultado<Marcacao>>;
+  /**
+   * Prende a hora que o cliente escolheu, por `TTL_DO_HOLD_MS`: a operação por
+   * trás da tool `hold_slot` (KAM-436). **Um hold por contacto**: prender outra
+   * hora larga a anterior, na mesma transacção.
+   *
+   * O `remarcaBookingId` é a marcação que esta hora vai substituir. Com ele não
+   * se consome `marcacoes_mes`, porque remarcar move uma marcação e não cria
+   * outra — a mesma regra do `rescheduleBooking`.
+   */
+  holdSlot(
+    ctx: Ctx,
+    slotId: string,
+    remarcaBookingId?: string,
+  ): Promise<Resultado<Marcacao>>;
   confirmBooking(ctx: Ctx, holdId: string): Promise<Resultado<Confirmacao>>;
   cancelBooking(ctx: Ctx, bookingId: string): Promise<Resultado<Marcacao>>;
   rescheduleBooking(

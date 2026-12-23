@@ -854,8 +854,8 @@ class TestDisponibilidade(unittest.TestCase):
 
         Sem `hora` e com `intent="disponibilidade"`: o intervalo e o dia e a
         agenda propoe ate dez (criterio 4, primeira metade). Com `hora` e
-        `intent="marcar"`: o intervalo estreita e a agenda devolve uma, com
-        *hold*. Ver o `_intervalo_de`.
+        `intent="marcar"`: o intervalo estreita, a agenda devolve uma e o
+        `hold_slot` prende-a. Ver o `_intervalo_de`.
         """
         estado = estado_de("")
         estado["intent"] = "marcar" if hora is not None else "disponibilidade"
@@ -866,7 +866,7 @@ class TestDisponibilidade(unittest.TestCase):
 
     def test_a_grelha_de_ensaio_da_mais_do_que_dez_intervalos(self) -> None:
         """Sem isto, o corte do criterio 4 nao tinha o que cortar."""
-        livres = self.agenda._grelha("srv-corte", DIA_DA_GRELHA)
+        livres = self.agenda._grelha("srv-corte", DIA_DA_GRELHA, "c")
         self.assertGreater(len(livres), tabela.MAXIMO_DE_OPCOES)
 
     def test_no_maximo_dez_opcoes(self) -> None:
@@ -897,7 +897,7 @@ class TestDisponibilidade(unittest.TestCase):
         """«Sem disponibilidade responde com *fact* de indisponibilidade e
         alternativas» — e **nao** com `NOT_FOUND`."""
         # Ocupa a grelha inteira menos um intervalo, e pede uma hora tomada.
-        livres = self.agenda._grelha("srv-corte", DIA_DA_GRELHA)
+        livres = self.agenda._grelha("srv-corte", DIA_DA_GRELHA, "c")
         for slot_id, _ in livres[:-1]:
             self.agenda.marcacoes[f"b-{slot_id}"] = {
                 "slot_id": slot_id,
@@ -923,8 +923,8 @@ class TestDisponibilidade(unittest.TestCase):
         # `inicio_at` e nao se le de um campo que o duplo invente.
         as_nove = datas.instante_utc(DIA_DA_GRELHA, 9 * 60)
         opcoes = (
-            {"slot_id": "a", "inicio_at": as_nove, "hold_id": "h1"},
-            {"slot_id": "b", "inicio_at": as_nove, "hold_id": "h2"},
+            {"slot_id": "a", "inicio_at": as_nove},
+            {"slot_id": "b", "inicio_at": as_nove},
         )
         self.assertIsNone(nos_mod._unica_na_hora(opcoes, 540))
         self.assertIsNone(nos_mod._unica_na_hora(opcoes, None))
@@ -980,6 +980,7 @@ class TestMarcacao(unittest.TestCase):
     def _com_hold(self, **troca: Any) -> tuple[dict[str, Any], str]:
         """Um estado com um *hold* tomado, pronto para o botao."""
         estado = estado_de("")
+        estado["intent"] = "marcar"
         estado["slots"] = {
             "servico": "srv-corte",
             "data": DIA_DA_GRELHA,
@@ -1141,7 +1142,7 @@ class TestRemarcacaoAtomica(unittest.TestCase):
         }
         estado["stage"] = "awaiting_confirm"
         estado["messages"] = [
-            {"role": "user", "content": f"{tabela.PREFIXO_DE_CONFIRMACAO}b-original"}
+            {"role": "user", "content": f"{tabela.PREFIXO_DE_CONFIRMACAO}h-novo"}
         ]
         return estado
 
@@ -1173,6 +1174,248 @@ class TestRemarcacaoAtomica(unittest.TestCase):
         # (criterio 8), e nao um estado de negocio.
         self.assertIn(UPSTREAM_DOWN, delta["avisos"])
         self.assertEqual(delta["handoff_motivo"], nos_mod.MOTIVO_UPSTREAM)
+
+
+# ------------------------------------ consultar nao prende; escolher sim
+
+
+class TestPrenderAHora(unittest.TestCase):
+    """KAM-436: o `hold_slot`, e a consulta que deixou de escrever na agenda."""
+
+    def setUp(self) -> None:
+        self.relogio = Relogio()
+        self.grafo, self.deps, self.agenda, self.saida, _ = montar(
+            relogio=self.relogio, checkpointer=InMemorySaver()
+        )
+        self.conversa = Conversa()
+
+    def _dizer(self, texto: str, tipo: str = "text") -> dict[str, Any]:
+        return correr(
+            self.grafo, self.conversa.turno(texto, tipo=tipo), **self.conversa.config
+        )
+
+    def _slots(self, intencao: str, hora: int, **mais: Any) -> dict[str, Any]:
+        estado = estado_de("")
+        estado["intent"] = intencao
+        estado["slots"] = {
+            "servico": "srv-corte", "data": DIA_DA_GRELHA, "hora": hora, **mais
+        }
+        return estado
+
+    def test_uma_consulta_com_hora_exacta_nao_prende(self) -> None:
+        delta = no(
+            "check_availability", self.deps, self._slots("disponibilidade", 9 * 60)
+        )
+        self.assertEqual(len(delta["slots"]["opcoes"]), 1, "o caso e o de uma opcao")
+        self.assertNotIn("hold", delta["slots"])
+        self.assertEqual(self.agenda.holds, {})
+        self.assertIsNone(self.agenda.chamadas.get("hold_slot"))
+
+    def test_consultar_e_escolher_da_lista_prende_so_no_fim(self) -> None:
+        self._dizer("quando tem vaga para corte de cabelo no dia 20/11?")
+        self.assertEqual(self.agenda.holds, {}, "a consulta prendeu uma hora")
+        fim = self._dizer("10h30")
+        self.assertEqual(fim["intent"], "marcar")
+        self.assertEqual(len(self.agenda.holds), 1)
+        self.assertEqual(fim["stage"], "awaiting_confirm")
+        self.assertIn(
+            f"{tabela.PREFIXO_DE_CONFIRMACAO}{fim['slots']['hold']['hold_id']}",
+            self.saida.botoes[-1],
+        )
+
+    def test_uma_pergunta_depois_da_lista_continua_a_ser_consulta(self) -> None:
+        self._dizer("quando tem vaga para corte de cabelo no dia 20/11?")
+        fim = self._dizer("e as 15h30?")
+        self.assertEqual(fim["intent"], "disponibilidade")
+        self.assertEqual(self.agenda.holds, {})
+
+    def test_mudar_de_hora_larga_a_anterior_e_o_botao_antigo_nao_confirma(self) -> None:
+        self._dizer("quero marcar corte de cabelo no dia 20/11 as 10h30")
+        antigo = self.saida.botoes[-1][0]
+        self._dizer("quero marcar as 11h30")
+        self.assertEqual(len(self.agenda.holds), 1, "o contacto prende duas horas")
+        self.assertNotEqual(self.saida.botoes[-1][0], antigo)
+        self._dizer(antigo, "interactive")
+        self.assertEqual(self.agenda.marcacoes, {}, "o botao antigo marcou")
+
+    def test_consultar_outra_hora_nao_deixa_o_botao_da_anterior(self) -> None:
+        """As 15h no corpo com o botao que confirma as 10h30 era marcar a errada."""
+        self._dizer("quero marcar corte de cabelo no dia 20/11 as 10h30")
+        fim = self._dizer("tem vaga as 15h30?")
+        self.assertEqual(fim["stage"], "browsing")
+        self.assertFalse(
+            [b for b in self.saida.botoes[-1]
+             if b.startswith(tabela.PREFIXO_DE_CONFIRMACAO)]
+        )
+
+    def test_uma_hora_ambigua_nao_prende_a_do_turno_anterior(self) -> None:
+        self._dizer("quero marcar corte de cabelo no dia 20/11 as 10h30")
+        chamadas = self.agenda.chamadas["hold_slot"]
+        fim = self._dizer("quero marcar as 5")
+        self.assertEqual(self.agenda.chamadas["hold_slot"], chamadas)
+        self.assertNotIn("hora", fim["slots"])
+        self._sem_botao_de_confirmar()
+
+    def _sem_botao_de_confirmar(self) -> None:
+        self.assertEqual(
+            [b for b in self.saida.botoes[-1]
+             if b.startswith(tabela.PREFIXO_DE_CONFIRMACAO)],
+            [],
+        )
+
+    def _marcacao_do_contacto(self, booking_id: str) -> None:
+        contacto = nos_mod.contexto_de_tool(self.conversa.turno("")).contact_id
+        self.agenda.marcacoes[booking_id] = {
+            "slot_id": "s:antigo", "contact_id": contacto,
+            "estado": "confirmada", "hold_id": None,
+        }
+
+    def test_uma_hora_que_o_cliente_recusa_ou_menciona_nao_se_prende(self) -> None:
+        for frase in (
+            "as 10h30 nao posso",
+            "so estou livre depois das 14h",
+            "obrigado, estou ocupado ate as 15h",
+            "das 10h as 12h",
+        ):
+            with self.subTest(frase=frase):
+                self.setUp()
+                self._dizer("quando tem vaga para corte de cabelo no dia 20/11?")
+                self._dizer(frase)
+                self.assertEqual(self.agenda.holds, {})
+
+    def test_as_formas_correntes_de_escolher_a_hora_prendem(self) -> None:
+        for frase in (
+            "10h30", "às 10h30", "pode ser às 10:30, por favor",
+            "quero as 10h30", "10h30 da manhã",
+        ):
+            with self.subTest(frase=frase):
+                self.setUp()
+                self._dizer("quando tem vaga para corte de cabelo no dia 20/11?")
+                self.assertEqual(self._dizer(frase)["stage"], "awaiting_confirm")
+
+    def test_perguntar_por_uma_hora_a_meio_de_marcar_nao_prende(self) -> None:
+        self._dizer("quero marcar corte de cabelo no dia 20/11")
+        fim = self._dizer("as 15h30 tem?")
+        self.assertEqual(fim["intent"], "disponibilidade")
+        self.assertEqual(self.agenda.holds, {})
+
+    def test_um_cancelamento_por_confirmar_nao_fica_por_baixo_da_hora(self) -> None:
+        self._marcacao_do_contacto("B-12")
+        self._dizer("quero cancelar a B-12")
+        self._dizer("quando tem vaga para corte de cabelo no dia 20/11?")
+        self._sem_botao_de_confirmar()
+        fim = self._dizer("10h30")
+        self.assertEqual(
+            self.saida.botoes[-1][0],
+            f"{tabela.PREFIXO_DE_CONFIRMACAO}{fim['slots']['hold']['hold_id']}",
+        )
+        self._dizer(self.saida.botoes[-1][0], "interactive")
+        self.assertEqual(self.agenda.marcacoes["B-12"]["estado"], "confirmada")
+
+    def test_o_botao_velho_de_uma_remarcacao_nao_confirma_a_hora_nova(self) -> None:
+        self._marcacao_do_contacto("B-12")
+        self._dizer("quero remarcar a B-12, corte de cabelo no dia 20/11 as 10h30")
+        velho = self.saida.botoes[-1][0]
+        self._dizer("quero remarcar para as 11h30")
+        novo = self.saida.botoes[-1][0]
+        self.assertNotEqual(novo, velho)
+        self._dizer(velho, "interactive")
+        self.assertEqual(self.agenda.marcacoes["B-12"]["estado"], "confirmada")
+
+    def test_marcar_depois_de_uma_remarcacao_abandonada_faz_outra(self) -> None:
+        self._marcacao_do_contacto("B-12")
+        self._dizer("quero remarcar a B-12, corte de cabelo no dia 20/11 as 10h30")
+        self._dizer("afinal quero marcar outra as 11h30")
+        self._dizer(self.saida.botoes[-1][0], "interactive")
+        estados = [m["estado"] for m in self.agenda.marcacoes.values()]
+        self.assertEqual(estados, ["confirmada", "confirmada"])
+
+    def test_depois_de_marcar_ainda_se_escolhe_da_lista(self) -> None:
+        self._dizer("quero marcar corte de cabelo no dia 20/11 as 10h30")
+        self._dizer(self.saida.botoes[-1][0], "interactive")
+        self._dizer("quando tem vaga no dia 20/11?")
+        self.assertEqual(self._dizer("11h30")["stage"], "awaiting_confirm")
+
+    def test_uma_hora_que_outro_prendeu_explica_se_e_nao_se_mostra(self) -> None:
+        self.agenda.avarias["hold_slot"] = [SLOT_TAKEN]
+        estado = self._slots("marcar", 9 * 60)
+        delta = no("check_availability", self.deps, estado)
+        self.assertIn(SLOT_TAKEN, delta["avisos"])
+        self.assertEqual(delta["stage"], "browsing")
+        self.assertNotIn("hold", delta["slots"])
+        estado.update(delta)
+        blocos = no("compose", self.deps, estado)["draft"]["blocos"]
+        self.assertEqual([b["type"] for b in blocos], ["text"])
+
+    def test_o_limite_do_plano_ao_prender_oferece_humano(self) -> None:
+        self.agenda.avarias["hold_slot"] = [LIMIT_EXCEEDED]
+        estado = self._slots("marcar", 9 * 60)
+        estado.update(no("check_availability", self.deps, estado))
+        blocos = no("compose", self.deps, estado)["draft"]["blocos"]
+        self.assertIn({"type": "buttons", "ids": [nos_mod.BOTAO_HUMANO]}, blocos)
+
+    def test_a_agenda_em_baixo_ao_prender_vai_a_handoff(self) -> None:
+        self.agenda.avarias["hold_slot"] = [UPSTREAM_DOWN, UPSTREAM_DOWN]
+        delta = no("check_availability", self.deps, self._slots("marcar", 9 * 60))
+        self.assertEqual(delta["handoff_motivo"], nos_mod.MOTIVO_UPSTREAM)
+        self.assertEqual(self.agenda.chamadas["hold_slot"], 2, "um retry, e so um")
+
+    def test_remarcar_prende_a_hora_nova_e_diz_que_marcacao_substitui(self) -> None:
+        estado = self._slots("remarcar", 10 * 60, remarcar="b-1")
+        contacto = nos_mod.contexto_de_tool(estado).contact_id
+        self.agenda.marcacoes["b-1"] = {
+            "slot_id": "s:antigo", "contact_id": contacto,
+            "estado": "confirmada", "hold_id": None,
+        }
+        pedidos: list[Any] = []
+        original = self.agenda.hold_slot
+        self.agenda.hold_slot = lambda p: (pedidos.append(p.args), original(p))[1]
+        _, deps, *_ = montar(agenda=self.agenda, relogio=self.relogio)
+        delta = no("check_availability", deps, estado)
+        self.assertEqual(delta["stage"], "awaiting_confirm")
+        self.assertEqual([p.booking_id for p in pedidos], ["b-1"])
+        # Prender nao mexe na marcacao que ainda vale.
+        self.assertEqual(self.agenda.marcacoes["b-1"]["estado"], "confirmada")
+
+    def test_remarcar_uma_marcacao_alheia_nao_prende(self) -> None:
+        self.agenda.marcacoes["b-1"] = {
+            "slot_id": "s:antigo", "contact_id": "outro",
+            "estado": "confirmada", "hold_id": None,
+        }
+        delta = no(
+            "check_availability",
+            self.deps,
+            self._slots("remarcar", 10 * 60, remarcar="b-1"),
+        )
+        self.assertIn("NOT_FOUND", delta["avisos"])
+        self.assertEqual(self.agenda.holds, {})
+
+    def test_um_hold_vencido_volta_a_ser_oferecido_sem_ninguem_o_varrer(self) -> None:
+        no("check_availability", self.deps, self._slots("marcar", 9 * 60))
+        # Outro contacto: o `estado_de` gera identificadores novos.
+        outro = no("check_availability", self.deps, self._slots("marcar", 9 * 60))
+        self.assertIn(tabela.SEM_DISPONIBILIDADE, outro["avisos"])
+        self.relogio.avancar(TTL_DO_HOLD_S + 1)
+        depois = no("check_availability", self.deps, self._slots("marcar", 9 * 60))
+        self.assertEqual(depois["stage"], "awaiting_confirm")
+
+    def test_o_slot_id_verdadeiro_cabe_nos_argumentos(self) -> None:
+        """O *token* mede 190 caracteres; o tecto e o do modulo, lido de la."""
+        import pathlib
+        import re
+
+        from kamba_agr.tls.servicos import (
+            LIMITE_DE_SLOT_ID,
+            ArgumentosDeHoldSlot,
+            ArgumentosDeRescheduleBooking,
+        )
+
+        raiz = pathlib.Path(__file__).resolve().parents[3]
+        fonte = (raiz / "services/com/src/servicos/slots.ts").read_text(encoding="utf-8")
+        tecto = re.search(r"MAXIMO_DO_SLOT_ID = (\d+)", fonte)
+        self.assertEqual(LIMITE_DE_SLOT_ID, int(tecto.group(1)))
+        ArgumentosDeHoldSlot(slot_id="a" * 190)
+        ArgumentosDeRescheduleBooking(booking_id="b", slot_id="a" * 190, hold_id="h")
 
 
 # ------------------------------------------- UPSTREAM e entitlement (CA 8)
@@ -1388,7 +1631,7 @@ class TestIsolamento(unittest.TestCase):
         }
         estado["stage"] = "awaiting_confirm"
         estado["messages"] = [
-            {"role": "user", "content": f"{tabela.PREFIXO_DE_CONFIRMACAO}B-99"}
+            {"role": "user", "content": f"{tabela.PREFIXO_DE_CONFIRMACAO}h1"}
         ]
         delta = no("book_slot", self.deps, estado)
         self.assertIn("NOT_FOUND", delta["avisos"])
@@ -1513,7 +1756,7 @@ class TestPontaAPonta(unittest.TestCase):
 
     def test_o_turno_de_outro_vertical_nao_usa_tools_desta(self) -> None:
         """A lista de permitidos vai **sempre** (passo 1 do `invoke`)."""
-        self.assertEqual(len(nos_mod.TOOLS_DE_SERVICOS), 6)
+        self.assertEqual(len(nos_mod.TOOLS_DE_SERVICOS), 7)
         self.assertNotIn("search_catalog", nos_mod.TOOLS_DE_SERVICOS)
         self.assertNotIn("criar_pedido", nos_mod.TOOLS_DE_SERVICOS)
         # E batem com o `registry/servicos.yaml`.
@@ -1638,10 +1881,11 @@ class TestAchadosDaRevisao(unittest.TestCase):
         self.assertIn(final["stage"], ESTAGIOS)
 
     # --------------------------------------------------------------- achado 6
-    def test_achado_6_o_botao_de_uma_remarcacao_cita_o_booking_id(self) -> None:
-        """O `compose` emitia `hold_id` e a tool cita `booking_id`.
+    def test_achado_6_o_botao_de_uma_remarcacao_cita_o_hold_da_hora_nova(self) -> None:
+        """O que o `compose` emite e o campo que a tool cita.
 
-        Com os dois a divergir, **toda** a remarcacao saia `VALIDATION_ERROR` no
+        Desde o KAM-436 os dois sao o `hold_id`: o `booking_id` era igual para
+        todas as horas, e o botao velho confirmava a nova. Com os dois a divergir, **toda** a remarcacao saia `VALIDATION_ERROR` no
         passo 4 do `invoke`. Mede-se o que o `compose` emite, e nao o que o no
         aceita: era o `compose` que estava errado.
         """
@@ -1652,19 +1896,19 @@ class TestAchadosDaRevisao(unittest.TestCase):
             "remarcar": "B-77",
             "hold": {"hold_id": "h-novo", "slot_id": "s", "expira_at": AGORA + 600},
         }
-        self.assertEqual(nos_mod.referencia_a_confirmar(slots), "B-77")
+        self.assertEqual(nos_mod.referencia_a_confirmar(slots), "h-novo")
         estado = estado_de("")
         estado["slots"] = slots
         estado["stage"] = "awaiting_confirm"
         blocos = no("compose", self.deps, estado)["draft"]["blocos"]
         ids = [i for b in blocos if b["type"] == "buttons" for i in b["ids"]]
-        self.assertIn(f"{tabela.PREFIXO_DE_CONFIRMACAO}B-77", ids)
-        self.assertNotIn(f"{tabela.PREFIXO_DE_CONFIRMACAO}h-novo", ids)
+        self.assertIn(f"{tabela.PREFIXO_DE_CONFIRMACAO}h-novo", ids)
+        self.assertNotIn(f"{tabela.PREFIXO_DE_CONFIRMACAO}B-77", ids)
 
     def test_achado_6_a_referencia_tem_um_dono_so(self) -> None:
         """As tres escritas, e cada uma cita o campo que a sua tool recebe."""
         self.assertEqual(nos_mod.referencia_a_confirmar({"cancelar": "B-1"}), "B-1")
-        self.assertEqual(nos_mod.referencia_a_confirmar({"remarcar": "B-2"}), "B-2")
+        self.assertIsNone(nos_mod.referencia_a_confirmar({"remarcar": "B-2"}))
         self.assertEqual(
             nos_mod.referencia_a_confirmar({"hold": {"hold_id": "h-3"}}), "h-3"
         )
@@ -1788,7 +2032,7 @@ class TestAchadosDaRevisao(unittest.TestCase):
     # -------------------------------------------------------------- achado 14
     def test_achado_14_zero_vagas_nao_aponta_para_uma_lista_vazia(self) -> None:
         """«Veja se alguma destas lhe serve» com zero opcoes nao serve."""
-        for slot_id, _ in self.agenda._grelha("srv-corte", DIA_DA_GRELHA):
+        for slot_id, _ in self.agenda._grelha("srv-corte", DIA_DA_GRELHA, "c"):
             self.agenda.marcacoes[f"b-{slot_id}"] = {
                 "slot_id": slot_id,
                 "contact_id": "outro",
@@ -1879,7 +2123,7 @@ class TestContratoDoModuloServicos(unittest.TestCase):
         return {_re.sub(r"(?<!^)(?=[A-Z])", "_", n).lower() for n in nomes}
 
     def test_a_opcao_do_duplo_nao_inventa_campos(self) -> None:
-        """Os campos que o duplo publica sao os do contrato, mais dois nossos."""
+        """Os campos que o duplo publica sao os do contrato, mais um nosso."""
         agenda = AgendaFalsa(relogio=Relogio(), dia=DIA_DA_GRELHA)
         grafo, deps, _, _, _ = montar(agenda=agenda)
         estado = estado_de("")
@@ -1889,11 +2133,10 @@ class TestContratoDoModuloServicos(unittest.TestCase):
         self.assertTrue(opcoes)
 
         do_contrato = self._campos("Opcao")
-        # Os dois acrescentos **nossos**, e os dois tem razao escrita: o
-        # `fact_id` liga a opcao ao *fact* `datetime` (sem ele o `compose` nao a
-        # pode citar, ADR-007), e o par `hold_id`/`hold_expires_at` e o *hold*
-        # do §8.2 — que o `Marcacao` do contrato tambem nomeia.
-        nossos = {"fact_id", "hold_id", "hold_expires_at"}
+        # O acrescento **nosso**: o `fact_id` liga a opcao ao *fact* `datetime`
+        # (sem ele o `compose` nao a pode citar, ADR-007). O `hold_id` saiu daqui
+        # com o KAM-436: a consulta ja nao prende.
+        nossos = {"fact_id"}
         for opcao in opcoes:
             sobra = set(opcao) - do_contrato - nossos
             self.assertEqual(sobra, set(), f"campos que o contrato nao tem: {sobra}")

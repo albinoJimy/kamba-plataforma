@@ -73,6 +73,7 @@ TOOLS_DECLARADAS = (
     "tool:get_order_status",
     "tool:list_services",
     "tool:get_availability",
+    "tool:hold_slot",
     "tool:book_slot",
     "tool:cancel_booking",
     "tool:reschedule_booking",
