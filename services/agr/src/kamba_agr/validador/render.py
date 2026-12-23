@@ -86,7 +86,14 @@ import re
 from dataclasses import dataclass
 from typing import Any, Final
 
-from ..saida import PREFIXO_DE_MAIS, TITULO_DE_MAIS
+from ..saida import (
+    PREFIXO_DE_MAIS,
+    TITULO_DE_ALTERAR,
+    TITULO_DE_CONTINUAR,
+    TITULO_DE_MAIS,
+    TITULO_DE_REMOVER,
+    TITULOS,
+)
 from .normalizacao import kz_display
 
 #: Os oito blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
@@ -109,6 +116,12 @@ OPCOES_DE_LISTA: Final = {
     "var": PREFIXO_DE_VARIANTE,
     "qty": PREFIXO_DE_QUANTIDADE,
 }
+
+#: Os conjuntos do carrinho de varias linhas (KAM-392, *proposta*): o que mudar, que
+#: artigo alterar, que artigo remover, e quantas unidades. O id leva o `cart_id` e o **indice**
+#: da linha, e nao o `sku`: o `cart_id` muda quando o carrinho muda, e um toque antigo recusa-se.
+OPCOES_DO_CARRINHO: Final = ("carrinho", "cart_alterar", "cart_remover", "cart_qtd")
+PREFIXO_DO_CARRINHO: Final = "cart:"
 
 #: Os tectos da *interactive list* da Meta (CONFIRMADO, `E1` §5; o
 #: `MAXIMO_DE_LINHAS` de `packages/core-ts/src/outbound/contrato.ts`): dez linhas,
@@ -411,6 +424,8 @@ def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> st
 
     # O `sku` fica no vinculo e nao no texto (decisao 2 do cabecalho, KAM-358).
     partes: list[str] = []
+    # KAM-392: o preco logo a seguir as unidades e o de cada uma, e le-se como conta.
+    por_unidade = any(a == "qty" and b == "price" for a, b in zip(mostrar, mostrar[1:]))
     for campo in mostrar:
         if campo == "name":
             partes.append(oferta.nome)
@@ -440,6 +455,9 @@ def _item(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> st
         # `show: []` e a lista dos pendentes ao dono (KAM-220): o lojista
         # responde pelo `sku`, e a decisao do KAM-358 e sobre o que o cliente ve.
         return sku
+    if por_unidade:
+        i = list(mostrar).index("qty")
+        partes[i : i + 2] = [f"{partes[i]} × {partes[i + 1]}"]
     return " - ".join(partes)
 
 
@@ -466,7 +484,7 @@ def _media(bloco: dict, por_sku: dict[str, Oferta]) -> str:
     return oferta.media_ref
 
 
-def _titulo_de_linha(nome: str, sku: str) -> str:
+def _titulo_de_linha(nome: str, sku: str, maximo: int = MAXIMO_DO_TITULO_DE_LINHA) -> str:
     """O nome da oferta no tecto da Meta, cortado com reticencias.
 
     **Cortado e nao recusado**: o nome e um rotulo e o `sku` vai no id, pelo que
@@ -477,12 +495,60 @@ def _titulo_de_linha(nome: str, sku: str) -> str:
     recusa uma linha sem titulo.
     """
     nome = nome.strip() or sku
-    if len(nome) <= MAXIMO_DO_TITULO_DE_LINHA:
+    if len(nome) <= maximo:
         return nome
-    corte = nome[: MAXIMO_DO_TITULO_DE_LINHA - 1]
-    if nome[MAXIMO_DO_TITULO_DE_LINHA - 1].isdigit():
+    corte = nome[: maximo - 1]
+    if nome[maximo - 1].isdigit():
         corte = corte.rstrip("0123456789")
-    return (corte.rstrip() or nome[: MAXIMO_DO_TITULO_DE_LINHA - 1]) + "…"
+    return (corte.rstrip() or nome[: maximo - 1]) + "…"
+
+
+def _lista_do_carrinho(
+    bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]
+) -> list[dict[str, str]]:
+    """As linhas de uma lista do carrinho de varias linhas (KAM-392)."""
+    cart_id = bloco.get("cart_id")
+    if not isinstance(cart_id, str) or not cart_id:
+        raise BlocoInvalidoError("uma `lista` do carrinho cita o `cart_id`")
+    opcoes = bloco["opcoes"]
+    p = PREFIXO_DO_CARRINHO
+    if opcoes == "carrinho":
+        return [
+            {"id": f"{p}mais", "titulo": TITULO_DE_CONTINUAR},
+            {"id": f"{p}alterar:{cart_id}", "titulo": TITULO_DE_ALTERAR},
+            {"id": f"{p}remover:{cart_id}", "titulo": TITULO_DE_REMOVER},
+            {"id": "falar_com_humano", "titulo": TITULOS["falar_com_humano"]},
+        ]
+    if opcoes == "cart_qtd":
+        sku, linha = bloco.get("sku"), bloco.get("linha")
+        if sku not in por_sku or not isinstance(linha, int):
+            raise BlocoInvalidoError("as quantidades do carrinho citam um `sku` e a sua linha")
+        return [
+            {"id": f"{p}qtd:{cart_id}:{linha}:{n}", "titulo": str(n)}
+            for n in _quantidades_ate_ao_stock(sku, facts)
+        ]
+    linhas: list[dict[str, str]] = []
+    accao = "alterar" if opcoes == "cart_alterar" else "remover"
+    for i, sku in enumerate(bloco.get("skus") or ()):
+        oferta = por_sku.get(sku)
+        if oferta is None:
+            raise BlocoInvalidoError(f"o `sku` {sku!r} nao esta no *output* da tool")
+        titulo = _titulo_de_linha(oferta.nome, sku)
+        linha_da_lista = {"id": f"{p}{accao}:{cart_id}:{i}", "titulo": titulo}
+        if titulo != oferta.nome.strip():
+            # Dois nomes longos iguais ate ao corte nao se distinguiam na lista.
+            linha_da_lista["descricao"] = _titulo_de_linha(oferta.nome, sku, MAXIMO_DA_DESCRICAO)
+        linhas.append(linha_da_lista)
+    return linhas
+
+
+def _quantidades_ate_ao_stock(sku: str, facts: tuple[Any, ...]) -> range:
+    """De um ate ao *fact* `stock`, no maximo dez: nenhum numero sem *fact* (ADR-007)."""
+    fact = _fact(facts, kind="stock", sku=sku)
+    quantos = _inteiro(fact.value) if fact is not None else None
+    if quantos is None or quantos <= 0:
+        raise BlocoInvalidoError(f"sem *fact* `stock` positivo para {sku!r}")
+    return range(1, min(quantos, MAXIMO_DE_LINHAS) + 1)
 
 
 def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> list[dict[str, str]]:
@@ -494,19 +560,18 @@ def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> l
     """
     opcoes = bloco.get("opcoes")
     prefixo = OPCOES_DE_LISTA.get(opcoes) if isinstance(opcoes, str) else None
-    if prefixo is None:
-        raise BlocoInvalidoError(f"`opcoes` de uma `lista` e um de {list(OPCOES_DE_LISTA)}")
     linhas: list[dict[str, str]] = []
-    if prefixo == PREFIXO_DE_QUANTIDADE:
+    if opcoes in OPCOES_DO_CARRINHO:
+        linhas = _lista_do_carrinho(bloco, facts, por_sku)
+    elif prefixo is None:
+        raise BlocoInvalidoError(
+            f"`opcoes` de uma `lista` e um de {[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO]}"
+        )
+    elif prefixo == PREFIXO_DE_QUANTIDADE:
         sku = bloco.get("sku")
         if not isinstance(sku, str) or sku not in por_sku:
             raise BlocoInvalidoError("uma `lista` de quantidades cita um `sku` do *output* da tool")
-        fact = _fact(facts, kind="stock", sku=sku)
-        quantos = _inteiro(fact.value) if fact is not None else None
-        if quantos is None or quantos <= 0:
-            raise BlocoInvalidoError(f"sem *fact* `stock` positivo para {sku!r}")
-        # Cada quantidade e limitada pelo `stock` citado: nenhum numero sem *fact*.
-        for n in range(1, min(quantos, MAXIMO_DE_LINHAS) + 1):
+        for n in _quantidades_ate_ao_stock(sku, facts):
             linhas.append({"id": f"{prefixo}{n}", "titulo": str(n)})
     else:
         skus = bloco.get("skus")

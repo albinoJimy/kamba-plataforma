@@ -9,7 +9,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO, Confirmation
-from ...tls.erros import PRICE_CHANGED, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
+from ...tls.erros import (
+    NOT_FOUND,
+    OUT_OF_STOCK,
+    PRICE_CHANGED,
+    UPSTREAM_DOWN,
+    UPSTREAM_TIMEOUT,
+)
 from ...tls.com import ENTREGA_DO_PILOTO
 from .apoio import (
     Dependencias,
@@ -115,8 +121,10 @@ def create_order(deps: Dependencias):
             "linhas": tuple(carrinho.get("linhas") or ()),
             "total_esperado_minor": carrinho.get("total_minor"),
         }
-        resultado = await _com_retry(
-            lambda: _invocar(
+        caida: list[Any] = []
+
+        async def criar() -> Any:
+            feito = await _invocar(
                 deps,
                 estado,
                 "criar_pedido",
@@ -125,7 +133,16 @@ def create_order(deps: Dependencias):
                 chave=chave_do_turno(estado),
                 rascunho=rascunho,
             )
-        )
+            if _e_upstream(feito):
+                caida.append(feito)
+            return feito
+
+        resultado = await _com_retry(criar)
+        if deps.varias_linhas and caida and not resultado.ok:
+            # KAM-392. A primeira volta pode ter criado a encomenda **e reservado o stock**, e
+            # a segunda recebe entao `OUT_OF_STOCK` da propria reserva. Propor o carrinho outra
+            # vez era pedir a segunda encomenda: trata-se como a queda que foi.
+            resultado = caida[0]
         if not resultado.ok and _aviso_do_erro(resultado) == PRICE_CHANGED:
             # KAM-290. O preco mudou entre a proposta e a confirmacao: o §6.5
             # (`docs/tecnica/02`) manda «novo `propose_cart`». O carrinho
@@ -137,6 +154,19 @@ def create_order(deps: Dependencias):
                 # A proposta caiu por `UPSTREAM_*` e a aresta 26 leva a
                 # *handoff*: com o motivo, como o ramo de baixo.
                 delta["handoff_motivo"] = MOTIVO_UPSTREAM
+            return delta
+        if (
+            not resultado.ok
+            and deps.varias_linhas
+            and _aviso_do_erro(resultado) in (OUT_OF_STOCK, NOT_FOUND)
+        ):
+            # KAM-392. A *saga* recusa a encomenda inteira e nao diz por que linha. A
+            # proposta diz: sai a que falta, e o cliente confirma o resto com outro botao.
+            delta = await _o_carrinho_outra_vez(deps, estado, _aviso_do_erro(resultado))
+            if (delta.get("carrinho_do_turno") or {}).get("recusadas"):
+                delta["avisos"] = tuple(
+                    a for a in delta["avisos"] if a != _aviso_do_erro(resultado)
+                )
             return delta
         if not resultado.ok:
             delta = {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}

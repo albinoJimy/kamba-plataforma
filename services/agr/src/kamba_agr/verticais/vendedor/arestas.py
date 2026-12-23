@@ -98,7 +98,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: (`mensagens_do_turno`), as `ofertas` ao `cart` e os avisos `QUANTIDADE_EM_FALTA`,
 #: `QUANTIDADE_ACIMA_DO_MAXIMO`, `PEDIDO_NAO_ENCONTRADO` e `COMPRA_POR_REPETIR`. Pela leitura do 1.4.0: nao e *patch*; nao e *major* (um
 #: *checkpoint* da 1.6.1 le-se sem eles). Sem nos nem arestas novos.
-VERSAO_DO_GRAFO: Final = "1.7.0"
+#: **1.8.0:** o KAM-392 acrescenta um campo ao estado, do turno (`carrinho_do_turno`), as
+#: chaves `precos`, `mudado_em` e `antes` ao `cart` e os avisos do carrinho de varias linhas,
+#: atras da flag `KAMBA_CARRINHO_DE_VARIAS_LINHAS`. Pela leitura do 1.4.0: nao e *patch*; nao
+#: e *major* (um *checkpoint* da 1.7.0 le-se sem eles). Sem nos nem arestas novos.
+VERSAO_DO_GRAFO: Final = "1.8.0"
 
 #: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -257,6 +261,46 @@ QUANTIDADE_ACIMA_DO_MAXIMO: Final = "QUANTIDADE_ACIMA_DO_MAXIMO"
 #: primeiro, e diz-se que a compra ficou por tratar.
 COMPRA_POR_REPETIR: Final = "COMPRA_POR_REPETIR"
 
+#: Os do carrinho de varias linhas (KAM-392), so com a flag dele. Nascem no `linhas.py`, pela
+#: razao do `STALE_CONFIRMATION`:
+#:
+#: * `MUDAR_O_QUE` — a resposta ao botao «Mudar carrinho»;
+#: * `CONTINUAR_A_COMPRAR`, `ALTERAR_QUAL`, `REMOVER_QUAL` — a resposta a um toque na lista;
+#: * `CARRINHO_VAZIO` — saiu a ultima linha, ou o toque veio sem carrinho;
+#: * `CARRINHO_VENCIDO` — o carrinho passou do prazo, e as linhas dele cairam;
+#: * `LISTA_ANTIGA` — o toque e de uma versao anterior do carrinho, que se mostra outra vez;
+#: * `PEDIDO_POR_VERIFICAR` — o toque e num carrinho cuja encomenda pode ter nascido;
+#: * `CARRINHO_CHEIO` — o artigo novo passava o `MAXIMO_DE_LINHAS_DO_CARRINHO`;
+#: * `CARRINHO_POR_ACTUALIZAR` — o COM nao respondeu, e o carrinho anterior fica. **Nao e um
+#:   `UPSTREAM_*`**: esse vai a uma pessoa pela aresta 22;
+#: * `ARTIGO_RETIRADO` e `ARTIGO_RETIRADO_SEM_STOCK` — o COM recusou uma linha que la estava.
+MUDAR_O_QUE: Final = "MUDAR_O_QUE"
+CONTINUAR_A_COMPRAR: Final = "CONTINUAR_A_COMPRAR"
+ALTERAR_QUAL: Final = "ALTERAR_QUAL"
+REMOVER_QUAL: Final = "REMOVER_QUAL"
+CARRINHO_VAZIO: Final = "CARRINHO_VAZIO"
+CARRINHO_VENCIDO: Final = "CARRINHO_VENCIDO"
+LISTA_ANTIGA: Final = "LISTA_ANTIGA"
+PEDIDO_POR_VERIFICAR: Final = "PEDIDO_POR_VERIFICAR"
+CARRINHO_CHEIO: Final = "CARRINHO_CHEIO"
+CARRINHO_POR_ACTUALIZAR: Final = "CARRINHO_POR_ACTUALIZAR"
+ARTIGO_RETIRADO: Final = "ARTIGO_RETIRADO"
+ARTIGO_RETIRADO_SEM_STOCK: Final = "ARTIGO_RETIRADO_SEM_STOCK"
+AVISOS_DO_CARRINHO: Final = (
+    MUDAR_O_QUE,
+    CONTINUAR_A_COMPRAR,
+    ALTERAR_QUAL,
+    REMOVER_QUAL,
+    CARRINHO_VAZIO,
+    CARRINHO_VENCIDO,
+    LISTA_ANTIGA,
+    PEDIDO_POR_VERIFICAR,
+    CARRINHO_CHEIO,
+    CARRINHO_POR_ACTUALIZAR,
+    ARTIGO_RETIRADO,
+    ARTIGO_RETIRADO_SEM_STOCK,
+)
+
 #: O dominio fechado de `state.avisos` (emenda 1.40, mais o do KAM-037 e os tres
 #: do KAM-062). Os sete primeiros sao erros tipados do §6.5 que o §6.5 manda o
 #: `compose` explicar; os outros nascem em nos nossos. **Fechado** porque o `compose` decide por
@@ -281,6 +325,7 @@ AVISOS: Final = (
     PEDIDO_NAO_ENCONTRADO,
     COMPRA_POR_REPETIR,
     QUANTIDADE_ACIMA_DO_MAXIMO,
+    *AVISOS_DO_CARRINHO,
 )
 
 #: Os desfechos da linha 4 — porque e que um turno nao corre (§3.31).

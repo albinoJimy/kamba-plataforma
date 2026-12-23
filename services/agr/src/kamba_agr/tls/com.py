@@ -364,11 +364,15 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
     def propose_cart(pedido: Pedido) -> Resposta:
         """O total somado no **backend**, com *fact* `total` (ADR-007)."""
         rascunho = _rascunho_de(pedido)
+        # KAM-392: o carrinho de varias linhas pede a recusa por linha, pelo mesmo canal do
+        # rascunho. Um COM que ainda nao a conheca ignora a chave e recusa o carrinho inteiro.
+        por_linha = bool((pedido.rascunho or {}).get("recusa_por_linha"))
         corpo = cliente.chamar(
             "/internal/propose-cart",
             pedido.ctx,
             {
                 **rascunho,
+                **({"recusa_por_linha": True} if por_linha else {}),
                 # As linhas do rascunho são a **única** fonte: o `items` dos
                 # argumentos já entrou nelas, e passar as duas era o defeito que
                 # o `RascunhoDoCarrinho` do COM descreve («um pedido com
@@ -384,12 +388,17 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             raise ErroDeBackend(
                 UPSTREAM_DOWN, "o COM devolveu um total que nao e inteiro"
             )
+        lido_em = str(corpo.get("retrieved_at") or _agora())
+        recusadas = _recusadas_de(corpo) if por_linha else ()
+        fora = {sku for sku, _qty, _erro in recusadas}
+        somadas = [linha for linha in rascunho["linhas"] if linha["sku"] not in fora]
         return Resposta(
             data={
                 "cart_id": str(corpo.get("cart_id", "")),
                 "items": tuple(
-                    (linha["sku"], linha["qty"]) for linha in rascunho["linhas"]
+                    (linha["sku"], linha["qty"]) for linha in somadas
                 ),
+                **({"recusadas": recusadas} if por_linha else {}),
                 "exige_confirmacao_do_dono": bool(
                     corpo.get("exige_confirmacao_do_dono")
                 ),
@@ -402,7 +411,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                     fact_id=proximo_fact(),
                     kind="total",
                     value=int(total),
-                    retrieved_at=str(corpo.get("retrieved_at") or _agora()),
+                    retrieved_at=lido_em,
                 ),
                 # KAM-426: as unidades de cada linha **que o COM somou**, para o
                 # resumo as dizer. Sao as do rascunho que seguiu no corpo, e o
@@ -412,10 +421,24 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                         fact_id=proximo_fact(),
                         kind="qty",
                         value=int(linha["qty"]),
-                        retrieved_at=str(corpo.get("retrieved_at") or _agora()),
+                        retrieved_at=lido_em,
                         sku=str(linha["sku"]),
                     )
-                    for linha in rascunho["linhas"]
+                    for linha in somadas
+                ),
+                # KAM-392: o preco unitario de cada linha, para o resumo o dizer. So o do
+                # catalogo: o de uma cotacao e um `quote_price`, e esse nao se cita aqui.
+                *(
+                    Fact(
+                        fact_id=proximo_fact(),
+                        kind="price",
+                        value=int(linha["precoMinor"]),
+                        retrieved_at=lido_em,
+                        sku=str(linha["sku"]),
+                    )
+                    for linha in (corpo.get("linhas") or () if por_linha else ())
+                    if linha.get("origemPreco") == "offer_terms"
+                    and str(linha.get("precoMinor", "")).isdigit()
                 ),
             ),
         )
@@ -489,6 +512,14 @@ def _agora() -> str:
     from datetime import datetime, timezone
 
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _recusadas_de(corpo: Mapping[str, Any]) -> tuple[tuple[str, int, str], ...]:
+    """As linhas que o COM deixou de fora: `(sku, qty, erro)` (KAM-392)."""
+    return tuple(
+        (str(linha["sku"]), int(linha["qty"]), str(linha["erro"]))
+        for linha in corpo.get("recusadas") or ()
+    )
 
 
 def _rascunho_de(pedido: Pedido) -> dict[str, Any]:

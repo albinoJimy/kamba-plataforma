@@ -136,6 +136,74 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.compra_por_repetir"
 
+  # KAM-392: o carrinho de varias linhas, aprovados pelo fundador a 2026-12-23. Saem so com
+  # KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada, desligada ate a medicao em staging.
+  - id: vendedor_carrinho_mudar_o_que
+    texto: "O que quer mudar no carrinho?"
+    accao_seguinte: "escolher uma opção da lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.mudar_o_que"
+
+  - id: vendedor_carrinho_alterar_qual
+    texto: "De que artigo quer mudar a quantidade?"
+    accao_seguinte: "escolher o artigo na lista, ou escrever o nome"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.alterar_qual"
+
+  - id: vendedor_carrinho_remover_qual
+    texto: "Que artigo quer tirar do carrinho?"
+    accao_seguinte: "escolher o artigo na lista, ou escrever o nome"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.remover_qual"
+
+  - id: vendedor_carrinho_vazio
+    texto: "O carrinho está vazio. Diga-me o que procura, e eu ajudo."
+    accao_seguinte: "dizer o que procura"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.vazio"
+
+  - id: vendedor_carrinho_cheio
+    texto: "O carrinho já não leva mais artigos diferentes. Pode encomendar este e fazer outro a seguir, ou remover um artigo."
+    accao_seguinte: "encomendar este carrinho, ou remover um artigo"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.cheio"
+
+  - id: vendedor_carrinho_por_actualizar
+    texto: "Não consegui mudar o carrinho agora, e ficou como estava. Pode tentar outra vez, ou falar com um colega da loja."
+    accao_seguinte: "tentar outra vez, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.por_actualizar"
+
+  - id: vendedor_carrinho_retirado
+    texto: "Este artigo saiu do carrinho, porque já não está à venda."
+    accao_seguinte: "confirmar ou mudar o carrinho, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.retirado"
+
+  - id: vendedor_carrinho_retirado_sem_stock
+    texto: "Este artigo saiu do carrinho, porque já não há unidades suficientes."
+    accao_seguinte: "confirmar ou mudar o carrinho, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.retirado_sem_stock"
+
+  - id: vendedor_carrinho_vencido
+    texto: "O carrinho que tinha passou do prazo, e os artigos dele já não contam."
+    parte_de: vendedor_carrinho_vazio
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.vencido"
+
+  - id: vendedor_carrinho_lista_antiga
+    texto: "Essa lista já não está válida. Este é o seu carrinho como está agora."
+    accao_seguinte: "confirmar ou mudar o carrinho, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.lista_antiga"
+
+  - id: vendedor_carrinho_por_verificar
+    texto: "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
+    accao_seguinte: "falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.por_verificar"
+
   - id: humano_a_caminho
     texto: "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
     accao_seguinte: "esperar: um colega responde nesta conversa"

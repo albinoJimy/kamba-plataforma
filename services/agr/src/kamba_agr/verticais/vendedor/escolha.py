@@ -98,7 +98,9 @@ def quantidade_do_artigo_mostrado(
         return None  # «pode ser 400?» tanto pode ser o preco
     carrinho = estado.get("cart") or {}
     linhas = tuple(carrinho.get("linhas") or ())
-    no_carrinho = len(linhas) == 1 and linhas[0].get("sku") == artigo["sku"]
+    no_carrinho = (deps.varias_linhas or len(linhas) == 1) and any(
+        linha.get("sku") == artigo["sku"] for linha in linhas
+    )
     if no_carrinho and (carrinho.get("draft_gasto") or carrinho.get("criacao_incerta")):
         return None
     leitura = ler_quantidade(dito, artigo["nome"])

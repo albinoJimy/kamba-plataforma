@@ -623,3 +623,62 @@ test("os cinco CONFIRMACOES_DO_DONO são o domínio do CHECK da revisão 0030", 
     (CONFIRMACOES_DO_DONO as readonly string[]).includes("nao_aplicavel"),
   );
 });
+
+// ------------------------------------------- a recusa por linha (KAM-392)
+
+const TRES = {
+  ...RASCUNHO,
+  linhas: [
+    { sku: "arroz-5kg", qty: 2 },
+    { sku: "massa", qty: 3 },
+    { sku: "sabao", qty: 1 },
+  ],
+};
+
+test("por linha, a que não tem unidades fica de fora e o total é o das outras", async () => {
+  const { l } = leitura([
+    [termos({ stock_quantidade: "5", stock_reservada: "3" })],
+    [],
+    [termos({ sku: "massa", stock_quantidade: "5", stock_reservada: "3" })],
+    [termos({ sku: "sabao", stock_quantidade: null, preco_minor: 40_000 })],
+    [],
+  ]);
+  const r = await proposeCart(l, ANEL, TRES, AGORA, { reservaNaCriacao: false });
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  assert.deepEqual(r.valor.linhas.map((x) => x.sku), ["arroz-5kg", "sabao"]);
+  assert.deepEqual(r.valor.recusadas, [{ sku: "massa", qty: 3, erro: "OUT_OF_STOCK" }]);
+  assert.equal(r.valor.totalMinor, 290_000n);
+});
+
+test("por linha, cada recusa leva o seu motivo, e todas recusadas não é um erro", async () => {
+  const { l } = leitura([
+    [termos({ estado: "rascunho" })],
+    [termos({ sku: "massa", preco_tipo: "a_partir_de" })],
+    [],
+    [],
+  ]);
+  const r = await proposeCart(l, ANEL, TRES, AGORA, { reservaNaCriacao: false });
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  assert.deepEqual(r.valor.recusadas.map((x) => x.erro), ["NOT_FOUND", "VALIDATION_ERROR", "NOT_FOUND"]);
+  assert.equal(r.valor.totalMinor, 0n);
+});
+
+test("um garantido sem quantidade só se recusa quando a encomenda reserva", async () => {
+  for (const [modo, reservaNaCriacao, recusadas] of [
+    ["garantido", true, 1],
+    ["garantido", false, 0],
+    ["indicativo", true, 0],
+  ] as const) {
+    const { l } = leitura([[termos({ stock_modo: modo, stock_quantidade: null })], []]);
+    const r = await proposeCart(l, ANEL, RASCUNHO, AGORA, { reservaNaCriacao });
+    assert.equal(r.tipo === "ok" && r.valor.recusadas.length, recusadas, `${modo} ${reservaNaCriacao}`);
+  }
+});
+
+test("sem o pedir, o stock não se confere na proposta: é o contrato de antes", async () => {
+  const { l } = leitura([[termos({ stock_quantidade: "1", stock_reservada: "0" })], []]);
+  const r = await proposeCart(l, ANEL, RASCUNHO, AGORA);
+  assert.equal(r.tipo, "ok");
+});

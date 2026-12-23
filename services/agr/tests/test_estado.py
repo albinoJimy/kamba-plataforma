@@ -62,6 +62,7 @@ CHAVES_DO_521 = (
     "facts",
     "ofertas",
     "avisos",
+    "carrinho_do_turno",
     "handoff_motivo",
     # **O `cart` NAO esta aqui desde o KAM-283**, pela razao do `stage`: o botao
     # `confirm:{cart_id}` chega no turno seguinte ao da proposta.

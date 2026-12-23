@@ -39,6 +39,8 @@ from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
+from ...validador.render import PREFIXO_DO_CARRINHO
+from .apoio import _botao_do_turno
 from .arestas import INTENCOES, STALE_CONFIRMATION, VEREDICTOS_DE_GUARDA
 from .degradado import intencoes
 
@@ -154,7 +156,13 @@ def r_intent(estado: dict[str, Any]) -> str:
     intencao = estado.get("intent")
     if intencao not in INTENCOES:
         return "other"
-    if estado.get("degradado") and not intencoes.serve(intencao):
+    if (
+        estado.get("degradado")
+        and not intencoes.serve(intencao)
+        # KAM-392: uma opcao da lista do carrinho nao precisa de modelo nem de catalogo, e so
+        # com a flag dele e que um `cart:*` chega aqui como `comprar`.
+        and not (intencao == "comprar" and _botao_do_turno(estado).startswith(PREFIXO_DO_CARRINHO))
+    ):
         return "menu"
     return CHAVE_DA_INTENCAO[intencao]
 

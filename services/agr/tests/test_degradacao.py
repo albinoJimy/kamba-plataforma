@@ -699,9 +699,10 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         `produto` pelo botão «ver mais», tambem sem nó nem aresta novos). A
         emenda ao KAM-318 de 2026-12-16 subiu-o a 1.6.0 (o campo
         `pedido_por_escolher`, sem nó, aresta nem aviso novos).
-        O KAM-426 subiu-o a 1.7.0 (o campo `mensagens_do_turno` e dois avisos).
+        O KAM-426 subiu-o a 1.7.0 (o campo `mensagens_do_turno` e dois avisos), e o KAM-392
+        a 1.8.0 (o campo `carrinho_do_turno` e os avisos do carrinho de varias linhas).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.7.0")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.8.0")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

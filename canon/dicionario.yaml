@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.203"
+versao_dicionario: "1.204"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -7980,12 +7980,16 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Campos de um bloco de lista"
-    canonico: "lista.opcoes ∈ {opt, var, qty} + lista.skus (resultados e variantes) ou lista.sku (quantidades)"
+    canonico: "lista.opcoes ∈ {opt, var, qty, carrinho, cart_alterar, cart_remover, cart_qtd} + lista.skus (resultados e variantes) ou lista.sku (quantidades)"
     literais:
       - "lista.opcoes"
       - "opt"
       - "var"
       - "qty"
+      - "carrinho"
+      - "cart_alterar"
+      - "cart_remover"
+      - "cart_qtd"
       - "lista.skus"
       - "lista.sku"
     nomes:
@@ -7993,6 +7997,10 @@ entradas:
       - "opt"
       - "var"
       - "qty"
+      - "carrinho"
+      - "cart_alterar"
+      - "cart_remover"
+      - "cart_qtd"
       - "lista.skus"
       - "lista.sku"
     nomes_nota:
@@ -8004,6 +8012,7 @@ entradas:
       - "n"
       - "stock"
       - "price"
+      - "cart_id"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Valor monetário normalizado"
@@ -8183,7 +8192,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8211,6 +8220,18 @@ entradas:
       - "PEDIDO_NAO_ENCONTRADO"
       - "COMPRA_POR_REPETIR"
       - "QUANTIDADE_ACIMA_DO_MAXIMO"
+      - "MUDAR_O_QUE"
+      - "CONTINUAR_A_COMPRAR"
+      - "ALTERAR_QUAL"
+      - "REMOVER_QUAL"
+      - "CARRINHO_VAZIO"
+      - "CARRINHO_CHEIO"
+      - "CARRINHO_POR_ACTUALIZAR"
+      - "ARTIGO_RETIRADO"
+      - "ARTIGO_RETIRADO_SEM_STOCK"
+      - "CARRINHO_VENCIDO"
+      - "LISTA_ANTIGA"
+      - "PEDIDO_POR_VERIFICAR"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8239,6 +8260,18 @@ entradas:
       - "PEDIDO_NAO_ENCONTRADO"
       - "COMPRA_POR_REPETIR"
       - "QUANTIDADE_ACIMA_DO_MAXIMO"
+      - "MUDAR_O_QUE"
+      - "CONTINUAR_A_COMPRAR"
+      - "ALTERAR_QUAL"
+      - "REMOVER_QUAL"
+      - "CARRINHO_VAZIO"
+      - "CARRINHO_CHEIO"
+      - "CARRINHO_POR_ACTUALIZAR"
+      - "ARTIGO_RETIRADO"
+      - "ARTIGO_RETIRADO_SEM_STOCK"
+      - "CARRINHO_VENCIDO"
+      - "LISTA_ANTIGA"
+      - "PEDIDO_POR_VERIFICAR"
     nomes_nota:
       - "QUANTIDADE_EM_FALTA"
       - "QUANTIDADE_ACIMA_DO_MAXIMO"
@@ -9689,11 +9722,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.7.0"
+    canonico: "1.8.0"
     literais:
-      - "1.7.0"
+      - "1.8.0"
     nomes: []
     nomes_nota:
+      - "state.carrinho_do_turno"
       - "state.mensagens_do_turno"
       - "cart.ofertas"
       - "PAGAMENTO_JA_PAGO"
@@ -26187,6 +26221,165 @@ entradas:
       - "outcome"
       - "sku"
     variantes_literais: []
+  - seccao: "3.92"
+    conceito: "Interruptor do carrinho de várias linhas"
+    canonico: "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+    literais:
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+    nomes:
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_JORNADA_DO_VENDEDOR"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "Pedido da recusa por linha"
+    canonico: "recusa_por_linha"
+    literais:
+      - "recusa_por_linha"
+    nomes:
+      - "recusa_por_linha"
+    nomes_nota:
+      - "true"
+      - "recusadas"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "Linhas que não entraram"
+    canonico: "recusadas = [{sku, qty, erro}]"
+    literais:
+      - "recusadas"
+      - "[{sku, qty, erro}]"
+    nomes:
+      - "recusadas"
+      - "sku"
+      - "qty"
+      - "erro"
+    nomes_nota:
+      - "propose"
+      - "cart"
+      - "recusa_por_linha"
+      - "erro"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "Desfecho de uma linha recusada"
+    canonico: "linha_do_carrinho_recusada"
+    literais:
+      - "linha_do_carrinho_recusada"
+    nomes:
+      - "linha_do_carrinho_recusada"
+    nomes_nota:
+      - "outcome"
+      - "error_code"
+      - "sku"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "O que o turno fez ao carrinho"
+    canonico: "state.carrinho_do_turno = {recusadas: [{sku, qty, aviso}], escolha}"
+    literais:
+      - "state.carrinho_do_turno"
+      - "{recusadas: [{sku, qty, aviso}], escolha}"
+    nomes:
+      - "state.carrinho_do_turno"
+      - "recusadas"
+      - "sku"
+      - "qty"
+      - "aviso"
+      - "escolha"
+    nomes_nota:
+      - "escolha"
+      - "None"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "Preço por linha do carrinho"
+    canonico: "cart.precos"
+    literais:
+      - "cart.precos"
+    nomes:
+      - "cart.precos"
+    nomes_nota:
+      - "sku"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "O turno que mudou o carrinho"
+    canonico: "cart.mudado_em"
+    literais:
+      - "cart.mudado_em"
+    nomes:
+      - "cart.mudado_em"
+    nomes_nota:
+      - "turn_id"
+      - "cart.antes"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "O carrinho de antes desse turno"
+    canonico: "cart.antes"
+    literais:
+      - "cart.antes"
+    nomes:
+      - "cart.antes"
+    nomes_nota:
+      - "cart_id"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "Pergunta pendente do carrinho"
+    canonico: "state.ultima_oferta = {escolher, em}"
+    literais:
+      - "state.ultima_oferta"
+      - "{escolher, em}"
+    nomes:
+      - "state.ultima_oferta"
+      - "escolher"
+      - "em"
+    nomes_nota:
+      - "escolher"
+      - "alterar"
+      - "remover"
+      - "sku"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "O número é o total da linha"
+    canonico: "state.ultima_oferta.alterar"
+    literais:
+      - "state.ultima_oferta.alterar"
+    nomes:
+      - "state.ultima_oferta.alterar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "Opções do carrinho"
+    canonico: "cart:mudar:{cart_id}, cart:mais, cart:alterar:{cart_id}[:{linha}], cart:remover:{cart_id}[:{linha}], cart:qtd:{cart_id}:{linha}:{n}"
+    literais:
+      - "cart:mudar:{cart_id}"
+      - "cart:mais"
+      - "cart:alterar:{cart_id}[:{linha}]"
+      - "cart:remover:{cart_id}[:{linha}]"
+      - "cart:qtd:{cart_id}:{linha}:{n}"
+    nomes:
+      - "cart"
+      - "mudar"
+      - "cart_id"
+      - "mais"
+      - "alterar"
+      - "linha"
+      - "remover"
+      - "qtd"
+      - "n"
+    nomes_nota:
+      - "cart"
+      - "mudar"
+      - "sku"
+      - "cart_id"
+      - "LISTA_ANTIGA"
+    variantes_literais: []
+  - seccao: "3.92"
+    conceito: "Máximo de artigos diferentes"
+    canonico: "MAXIMO_DE_LINHAS_DO_CARRINHO = 10"
+    literais:
+      - "MAXIMO_DE_LINHAS_DO_CARRINHO"
+    nomes:
+      - "MAXIMO_DE_LINHAS_DO_CARRINHO"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -28775,6 +28968,10 @@ dominios:
       - "opt"
       - "var"
       - "qty"
+      - "carrinho"
+      - "cart_alterar"
+      - "cart_remover"
+      - "cart_qtd"
     seccao: "3.30"
     conceito: "Campos de um bloco de lista"
     so_no_registo: false

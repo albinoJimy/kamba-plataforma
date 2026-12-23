@@ -1065,6 +1065,7 @@ O código parte-se por etapa da venda desde o KAM-427, um ficheiro por etapa em
 | `pesquisa.py` | `retrieve`, `tools_read`, `tools_info` |
 | `escolha.py` | que artigo da última oferta, e quantos |
 | `carrinho.py` | `cart_build` |
+| `linhas.py`, `frases_do_carrinho.py` | o carrinho de várias linhas (KAM-392): juntar, alterar, remover; o que o cliente escreve sobre ele |
 | `confirmacao.py` | `confirm_gate`, `create_order` |
 | `pagamento.py` | o «paguei» |
 | `pos_venda.py` | `order_status` |
@@ -1209,6 +1210,25 @@ encomenda criada não se propõe outra. Só com a flag da jornada, que é quem g
 **Limites:** um número sozinho numa segunda mensagem do mesmo lote («camisa azul», «38») pergunta-se, porque
 pode ser o tamanho; as verticais Serviços e Dono continuam a ler só a última
 mensagem do lote, e um carrinho leva um artigo: «2 camisas e 3 calças» pergunta.
+
+**O carrinho de várias linhas (KAM-392, atrás de `KAMBA_CARRINHO_DE_VARIAS_LINHAS`, desligada).** Com a
+flag, o `cart_build` passa por `vendedor/linhas.py`: um artigo novo junta-se, o mesmo soma, e o resumo leva
+três botões, «Confirmar», «Mudar carrinho» e «Cancelar» (decisão do fundador de 2026-12-23). O do meio abre uma
+lista com continuar, alterar, remover e falar com um colega. Cada alteração
+propõe o carrinho inteiro ao COM, que recusa **por linha**. Se houver recusas, propõe-se outra vez só o
+que ficou, para o `cart_id` do botão ser o do que o cliente vê. Quatro regras que não se vêem no caminho feliz:
+
+- **Um turno repetido** parte das linhas de antes dele (`cart.antes`), mas a identidade compara-se com a do
+  *checkpoint*. Se o preço ou o stock mudou entre as duas voltas, o botão da primeira recusa-se.
+- **Uma encomenda que pode ter nascido não se propõe outra vez.** Se uma volta do `create_order` caiu e a
+  seguinte recusou, trata-se como a queda: o COM mede o stock antes de ler o recibo, e recusa a
+  repetição pela reserva dela própria.
+- **«Tira a camisa» e «não quero o perfume»** tiram uma linha, e «finalizar» mostra o resumo. Nenhuma
+  encomenda se cria por texto. As frases estão em `frases_do_carrinho.py`, por regras, sem modelo.
+- **Um número sozinho** é do último artigo falado; se o COM recusou mais do que um, não é de nenhum.
+
+**Limites:** uma mensagem com dois artigos novos pergunta, como antes; o preço que mudou diz-se sem nomear a
+linha; e a lista de quantidades vai até dez, acima disso escreve-se o número.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2338,3 +2358,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.31 | 2026-12-22 | KAM-426 | §7-F: a leitura da quantidade (`vendedor/quantidade.py`), a pergunta quando há dúvida, a quantidade no resumo, o lote coalescido lido inteiro e o pedido consultado pelo `numero_publico`, com os limites |
 | 1.32 | 2026-12-22 | KAM-427 | §7-F: onde está cada nó do Vendedor, depois de o `nos.py` se partir por etapas da venda, sem mudança de comportamento |
 | 1.33 | 2026-12-23 | KAM-426 | §7-F: a quantidade dita sozinha, noutro turno, corrige o carrinho do artigo mostrado por último, medido em falta em `staging` |
+| 1.34 | 2026-12-23 | KAM-392 | §7-F: o carrinho de várias linhas (`vendedor/linhas.py` e `vendedor/frases_do_carrinho.py`), atrás de flag desligada, com as regras do turno repetido e da encomenda incerta |

@@ -1,0 +1,586 @@
+"""Etapa **linhas**: o carrinho de varias linhas (KAM-392), atras de flag.
+
+So corre com `Dependencias.varias_linhas` (`KAMBA_CARRINHO_DE_VARIAS_LINHAS`). Sem ela o
+`carrinho.py` continua a propor um artigo de cada vez, e nada daqui se chama.
+
+**Toda a alteracao e uma proposta ao COM**: o que esta no estado so muda com a resposta do
+`propose_cart`, que confere o stock e o preco de cada linha. Uma linha recusada nunca fica
+no carrinho com a quantidade que o COM recusou, e o carrinho que se mostra e sempre um que
+o COM somou inteiro: depois de uma recusa propoe-se outra vez sem ela, para a
+`draft_version`, o `cart_id` e o total falarem das mesmas linhas.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any, Final
+
+from ...tls.erros import (
+    OUT_OF_STOCK,
+    PRICE_CHANGED,
+    UPSTREAM_DOWN,
+    UPSTREAM_TIMEOUT,
+    VALIDATION_ERROR,
+)
+from ...tls.vendedor import QUANTIDADE_MAXIMA
+from ...validador.render import MAXIMO_DE_LINHAS, Oferta
+from .apoio import Dependencias, _aviso_do_erro, _avisos_com, _invocar, _oferta_crua
+from .arestas import (
+    ALTERAR_QUAL,
+    ARTIGO_RETIRADO,
+    ARTIGO_RETIRADO_SEM_STOCK,
+    AVISOS,
+    CARRINHO_CHEIO,
+    CARRINHO_POR_ACTUALIZAR,
+    CARRINHO_VAZIO,
+    CARRINHO_VENCIDO,
+    COMPRA_POR_REPETIR,
+    CONTINUAR_A_COMPRAR,
+    LISTA_ANTIGA,
+    MUDAR_O_QUE,
+    PEDIDO_POR_VERIFICAR,
+    QUANTIDADE_ACIMA_DO_MAXIMO,
+    QUANTIDADE_EM_FALTA,
+    REMOVER_QUAL,
+    STALE_CONFIRMATION,
+)
+from .carrinho import _carrinho_da_proposta, _linhas_canonicas, _propor_o_carrinho
+from .escolha import _por_dizer_a_quantidade
+
+#: Os artigos diferentes que um carrinho leva. ***Proposta***: e o tecto das linhas de uma
+#: lista da Meta (`MAXIMO_DE_LINHAS`), porque e numa lista que o cliente escolhe a que
+#: altera ou remove, e uma linha que nao cabe nela nao se podia tirar.
+MAXIMO_DE_LINHAS_DO_CARRINHO: Final = MAXIMO_DE_LINHAS
+
+#: As propostas de uma alteracao, no maximo: a pedida, a que repoe a quantidade anterior e
+#: a que tira a linha. Mais do que isto e o stock a mudar a cada chamada.
+_MAXIMO_DE_PROPOSTAS: Final = 3
+
+#: Os ids das opcoes do carrinho (dicionario §3.35, *proposta* do KAM-392). A linha vai pelo
+#: **indice** nas linhas ordenadas por `sku`, e nao pelo `sku`, que pode nao caber num id; e o
+#: `cart_id` ao lado que diz de que versao do carrinho e o indice.
+_TOQUE: Final = re.compile(
+    r"cart:(?:(?P<mais>mais)"
+    r"|(?P<accao>mudar|alterar|remover):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
+    r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?))"
+)
+
+
+def toque_do_carrinho(botao: str) -> dict[str, Any] | None:
+    """`{accao, cart_id, linha, n}` de um id `cart:*` nosso, ou `None`. Valida a forma."""
+    lido = _TOQUE.fullmatch(botao)
+    if lido is None:
+        return None
+    if lido["mais"]:
+        return {"accao": "mais", "cart_id": None, "linha": None, "n": None}
+    if lido["accao"]:
+        linha = None if lido["linha"] is None else int(lido["linha"])
+        if lido["accao"] == "mudar" and linha is not None:
+            return None
+        return {"accao": lido["accao"], "cart_id": lido["cart"], "linha": linha, "n": None}
+    n = int(lido["n"])
+    if n > MAXIMO_DE_LINHAS:
+        return None
+    return {"accao": "qtd", "cart_id": lido["cart_qtd"], "linha": int(lido["linha_qtd"]), "n": n}
+
+
+def carrinho_vivo(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
+    """O carrinho a que se pode juntar, ou `None`.
+
+    Um que ja virou encomenda, um vencido e um cuja criacao ficou incerta contam como
+    ausentes, pela razao do `rascunho_do_turno` e do `_o_carrinho_outra_vez`.
+    """
+    carrinho = estado.get("cart")
+    if (
+        not isinstance(carrinho, Mapping)
+        or not carrinho.get("linhas")
+        or carrinho.get("draft_gasto")
+        or carrinho.get("criacao_incerta")
+        or float(carrinho.get("expira_at", 0)) <= deps.relogio()
+        # Um carrinho de antes do KAM-426 nao traz os nomes, e uma linha sem nome nao se mostra.
+        or {l["sku"] for l in carrinho["linhas"]}
+        != {o["sku"] for o in carrinho.get("ofertas") or ()}
+    ):
+        return None
+    return dict(carrinho)
+
+
+def carrinho_de_partida(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
+    """O carrinho sobre que este turno trabalha: o vivo, ou o de **antes** dele se se repete.
+
+    O *job* volta a fila quando o envio falha, e corre sobre o *checkpoint* que ja leva a
+    alteracao: sem isto, «mais uma camisa» repetido juntava duas. **So as linhas voltam
+    atras.** A identidade (`draft_id`, `draft_version`, total) compara-se sempre com o que
+    esta no *checkpoint*, porque a primeira volta pode ter chegado ao cliente: se a segunda
+    der outras linhas ou outro total, o `cart_id` muda, e o botao que ele viu recusa-se.
+    """
+    carrinho = estado.get("cart")
+    if not _deste_turno(estado):
+        return carrinho_vivo(deps, estado)
+    antes = carrinho.get("antes")  # type: ignore[union-attr]
+    return dict(antes) if antes else None
+
+
+def _deste_turno(estado: Mapping[str, Any]) -> bool:
+    carrinho = estado.get("cart")
+    return isinstance(carrinho, Mapping) and carrinho.get("mudado_em") == estado["turn_id"]
+
+
+def _ja_encomendado(estado: Mapping[str, Any]) -> bool:
+    """Este turno ja correu, e o carrinho que ele deixou foi confirmado entretanto.
+
+    Repor o de antes ressuscitava linhas que o cliente ja comprou.
+    """
+    carrinho = estado.get("cart") or {}
+    return _deste_turno(estado) and bool(
+        carrinho.get("draft_gasto") or carrinho.get("criacao_incerta")
+    )
+
+
+def _perdeu_se(deps: Dependencias, estado: Mapping[str, Any], salvo: str | None = None) -> bool:
+    """Se ha linhas de um carrinho vencido que este turno deixa cair (alem do `salvo`)."""
+    carrinho = estado.get("cart")
+    return (
+        isinstance(carrinho, Mapping)
+        and not (carrinho.get("draft_gasto") or carrinho.get("criacao_incerta"))
+        and float(carrinho.get("expira_at", 0)) <= deps.relogio()
+        and any(l["sku"] != salvo for l in carrinho.get("linhas") or ())
+    )
+
+
+def _renovado(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """O carrinho com o prazo de agora: quem esta a escolher nas listas ainda o quer."""
+    return dict(estado["cart"], expira_at=deps.relogio() + deps.ttl_do_carrinho_s)
+
+
+def _ordenadas(carrinho: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """As linhas pela ordem dos indices dos ids: a do `sku`, que nao muda com as alteracoes."""
+    return sorted(carrinho["linhas"], key=lambda l: str(l["sku"]))
+
+
+def esta_no_carrinho(deps: Dependencias, estado: Mapping[str, Any], sku: str) -> bool:
+    vivo = carrinho_vivo(deps, estado)
+    return vivo is not None and any(l["sku"] == sku for l in vivo["linhas"])
+
+
+def _por_alterar(deps: Dependencias, oferta: Mapping[str, Any]) -> dict[str, Any]:
+    """A `ultima_oferta` de um artigo do carrinho: o numero seguinte **substitui** o dele."""
+    lembrada = _por_dizer_a_quantidade(deps, oferta)
+    lembrada.pop("quantidade_por_dizer")
+    return dict(lembrada, alterar=True)
+
+
+def altera_o_mostrado(estado: Mapping[str, Any], sku: str) -> bool:
+    """Se o ultimo artigo falado e uma linha do carrinho, e nao um resultado da pesquisa.
+
+    «2 unidades» depois do resumo corrige a linha; «quero 2» depois de procurar o artigo
+    outra vez junta duas.
+    """
+    ultima = estado.get("ultima_oferta")
+    return isinstance(ultima, Mapping) and bool(ultima.get("alterar")) and ultima.get("sku") == sku
+
+
+async def juntar(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    escolhido: Mapping[str, Any],
+    quantidade: int | None,
+    *,
+    substituir: bool,
+) -> dict[str, Any]:
+    """Junta `quantidade` do artigo ao carrinho, ou (`substituir`) da-lhe essa quantidade.
+
+    Sem quantidade: uma unidade ao juntar; ao substituir («sim, quero» depois do resumo),
+    o carrinho como esta.
+    """
+    oferta = _sem_imagem(escolhido)
+    try:
+        Oferta(sku=oferta["sku"], nome=oferta["nome"], preco_tipo=oferta["preco_tipo"])
+    except ValueError:
+        # Um nome que o *renderer* recusa (KAM-032) prendia todas as respostas do carrinho.
+        # Fica de fora, e o turno segue como hoje: o `validate` recusa-o e vai a uma pessoa.
+        return {"ofertas": (oferta,), "avisos": _avisos_com(estado, VALIDATION_ERROR)}
+    if _ja_encomendado(estado):
+        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION)}
+    vivo = carrinho_de_partida(deps, estado)
+    linhas = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]} if vivo else {}
+    ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]} if vivo else {}
+    sku = oferta["sku"]
+    if sku not in linhas and len(linhas) >= MAXIMO_DE_LINHAS_DO_CARRINHO:
+        return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=(CARRINHO_CHEIO,))
+    if substituir and sku in linhas:
+        linhas[sku] = linhas[sku] if quantidade is None else quantidade
+    else:
+        linhas[sku] = linhas.get(sku, 0) + (quantidade or 1)
+    if linhas[sku] > QUANTIDADE_MAXIMA:
+        return {
+            "ofertas": (oferta,),
+            "avisos": _avisos_com(estado, QUANTIDADE_ACIMA_DO_MAXIMO),
+            "ultima_oferta": dict(_por_dizer_a_quantidade(deps, oferta), alterar=True),
+        }
+    ofertas[sku] = oferta
+    # As linhas de um carrinho vencido nao somem caladas (I3).
+    avisos = (CARRINHO_VENCIDO,) if vivo is None and _perdeu_se(deps, estado, sku) else ()
+    return await propor_linhas(deps, estado, vivo, linhas, ofertas, sku, avisos=avisos)
+
+
+async def propor_linhas(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    vivo: Mapping[str, Any] | None,
+    linhas: Mapping[str, int],
+    ofertas: Mapping[str, Mapping[str, Any]],
+    alvo: str | None,
+    *,
+    avisos: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Propoe as `linhas` e devolve o delta: o carrinho novo, ou o anterior e o porque.
+
+    `alvo` e o artigo de que o cliente falou neste turno.
+    """
+    linhas = dict(linhas)
+    antes = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]} if vivo else {}
+    recusadas: list[dict[str, Any]] = []
+    proposta: Any = None
+    rascunho: dict[str, Any] = {}
+    for _ in range(_MAXIMO_DE_PROPOSTAS):
+        if not linhas:
+            break
+        itens = tuple({"sku": s, "qty": q} for s, q in sorted(linhas.items()))
+        proposta, rascunho = await _propor_o_carrinho(deps, estado, itens, por_linha=True)
+        if not proposta.ok:
+            return _sem_proposta(deps, estado, vivo, proposta, ofertas, alvo, avisos)
+        fora = tuple(proposta.data.get("recusadas") or ())
+        if not fora:
+            break
+        for sku, qty, erro in fora:
+            if sku not in linhas:
+                continue
+            repoe = erro == OUT_OF_STOCK and sku in antes and antes[sku] != qty
+            if repoe:
+                linhas[sku] = antes[sku]
+            else:
+                del linhas[sku]
+            recusadas = [r for r in recusadas if r["sku"] != sku]
+            recusadas.append(
+                {
+                    "sku": sku,
+                    "qty": int(qty),
+                    # Ficar como estava ou nunca ter entrado diz-se com a frase do erro; sair
+                    # do carrinho diz-se como saida, que e o que o cliente nao pediu.
+                    "aviso": _porque_saiu(erro) if sku in antes and not repoe else _do_erro(erro),
+                }
+            )
+    else:
+        return _por_actualizar(deps, estado, vivo, ofertas, alvo, avisos)
+
+    nomes = [ofertas[r["sku"]] for r in recusadas if r["sku"] not in linhas]
+    if not linhas:
+        # Tudo recusado. Com carrinho, ficou vazio; sem ele, nunca chegou a haver.
+        delta: dict[str, Any] = {
+            "ofertas": tuple(nomes),
+            "avisos": _avisos_com(estado, *avisos, *((CARRINHO_VAZIO,) if vivo else ())),
+            "carrinho_do_turno": {"recusadas": tuple(recusadas)},
+            "ultima_oferta": _depois_da_recusa(deps, recusadas, ofertas, alvo, linhas),
+        }
+        if vivo:
+            delta.update(cart=None, stage="browsing")
+        return delta
+
+    do_carrinho = tuple(ofertas[s] for s in sorted(linhas))
+    novo = _carrinho_da_proposta(deps, proposta, rascunho, do_carrinho)
+    if novo is None:
+        return _por_actualizar(deps, estado, vivo, ofertas, alvo, avisos)
+    carrinho = novo["cart"]
+    precos = {f.sku: f.value for f in proposta.facts if f.kind == "price"}
+    carrinho["precos"] = precos
+    carrinho["mudado_em"] = estado["turn_id"]
+    carrinho["antes"] = (
+        {c: v for c, v in vivo.items() if c not in ("antes", "mudado_em")} if vivo else None
+    )
+    no_estado = estado.get("cart") or {}
+    if all(rascunho[c] == no_estado.get(c) for c in ("draft_id", "draft_version")):
+        # O mesmo carrinho guarda o `cart_id` do botao que o cliente tem (KAM-290), e a marca
+        # de uma criacao incerta: a encomenda dele pode ja ter nascido no COM.
+        carrinho["cart_id"] = no_estado["cart_id"]
+        if no_estado.get("criacao_incerta"):
+            carrinho["criacao_incerta"] = True
+    if vivo and _mudou_o_preco(vivo, carrinho):
+        avisos = (*avisos, PRICE_CHANGED)
+    return {
+        **novo,
+        "ofertas": (*do_carrinho, *nomes),
+        "avisos": _avisos_com(estado, *avisos),
+        "carrinho_do_turno": {"recusadas": tuple(recusadas)},
+        "ultima_oferta": _depois_da_recusa(deps, recusadas, ofertas, alvo, linhas),
+    }
+
+
+def _mudou_o_preco(vivo: Mapping[str, Any], novo: Mapping[str, Any]) -> bool:
+    """Se uma linha que ja la estava tem outro preco (KAM-290).
+
+    O preco de uma cotacao nao vem em *fact*; para esse serve o total, quando as linhas sao
+    as mesmas.
+    """
+    antigos = vivo.get("precos") or {}
+    if any(antigos.get(sku, valor) != valor for sku, valor in novo["precos"].items()):
+        return True
+    mesmas = _linhas_canonicas(tuple(vivo["linhas"])) == _linhas_canonicas(tuple(novo["linhas"]))
+    return mesmas and vivo.get("total_minor") != novo["total_minor"]
+
+
+def _depois_da_recusa(
+    deps: Dependencias,
+    recusadas: list[dict[str, Any]],
+    ofertas: Mapping[str, Mapping[str, Any]],
+    alvo: str | None,
+    linhas: Mapping[str, int],
+) -> dict[str, Any] | None:
+    """A `ultima_oferta`: o artigo de que um numero solto fala no turno seguinte."""
+    faltou = [r for r in recusadas if r["sku"] == alvo] or recusadas
+    if faltou:
+        unica = faltou[0]
+        sem_stock = unica["aviso"] in (OUT_OF_STOCK, ARTIGO_RETIRADO_SEM_STOCK)
+        if len(faltou) > 1 or not sem_stock or unica["qty"] == 1:
+            # Se nem uma ha, ou foram varias, um numero solto nao tem resposta certa.
+            return None
+        # KAM-426: quem pediu 200 e nao ha responde com outro numero.
+        lembrada = _por_dizer_a_quantidade(deps, ofertas[unica["sku"]])
+        return dict(lembrada, alterar=True) if unica["sku"] in linhas else lembrada
+    if alvo in linhas:
+        return _por_alterar(deps, ofertas[str(alvo)])
+    if len(linhas) == 1:
+        return _por_alterar(deps, ofertas[next(iter(linhas))])
+    # Com varias linhas e nenhuma falada, «2 unidades» nao diz de qual.
+    return None
+
+
+def _sem_proposta(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    vivo: Mapping[str, Any] | None,
+    proposta: Any,
+    ofertas: Mapping[str, Mapping[str, Any]],
+    alvo: str | None,
+    avisos: tuple[str, ...],
+) -> dict[str, Any]:
+    """O COM nao respondeu, ou recusou a proposta inteira."""
+    aviso = _aviso_do_erro(proposta)
+    if aviso in (UPSTREAM_TIMEOUT, UPSTREAM_DOWN):
+        if vivo is not None:
+            return _por_actualizar(deps, estado, vivo, ofertas, alvo, avisos)
+        # Sem carrinho nada se guarda: a aresta 22 leva a uma pessoa, como sem a flag.
+        return {"avisos": _avisos_com(estado, *avisos, aviso)}
+    return {
+        "ofertas": (ofertas[alvo],) if alvo is not None else (),
+        "avisos": _avisos_com(estado, *avisos, aviso),
+        "carrinho_do_turno": {"recusadas": ()},
+        "ultima_oferta": None,
+    }
+
+
+def _por_actualizar(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    vivo: Mapping[str, Any] | None,
+    ofertas: Mapping[str, Mapping[str, Any]],
+    alvo: str | None,
+    avisos: tuple[str, ...],
+) -> dict[str, Any]:
+    """O carrinho fica como estava, e diz-se. **Nao e um `UPSTREAM_*`**: esse levava a venda
+    a uma pessoa, e aqui ha um carrinho valido com o botao dele no ecra."""
+    if vivo is None:
+        return {"avisos": _avisos_com(estado, *avisos, VALIDATION_ERROR)}
+    delta: dict[str, Any] = {
+        "avisos": _avisos_com(estado, *avisos, CARRINHO_POR_ACTUALIZAR),
+        "carrinho_do_turno": {"recusadas": ()},
+    }
+    if alvo is not None:
+        # «Pode tentar outra vez»: «2 unidades» a seguir fala do artigo que falhou.
+        delta["ultima_oferta"] = dict(
+            _por_dizer_a_quantidade(deps, ofertas[alvo]),
+            alterar=any(l["sku"] == alvo for l in vivo["linhas"]),
+        )
+    return delta
+
+
+def _do_erro(erro: str) -> str:
+    return erro if erro in AVISOS else VALIDATION_ERROR
+
+
+def _porque_saiu(erro: str) -> str:
+    return ARTIGO_RETIRADO_SEM_STOCK if erro == OUT_OF_STOCK else ARTIGO_RETIRADO
+
+
+def _sem_imagem(oferta: Mapping[str, Any]) -> dict[str, Any]:
+    crua: dict[str, Any] = dict(_oferta_crua(oferta))
+    crua.pop("media_ref", None)
+    return crua
+
+
+async def mostrar_outra_vez(
+    deps: Dependencias, estado: Mapping[str, Any], *avisos: str
+) -> dict[str, Any]:
+    """O carrinho a espera, revalidado no COM linha a linha, com os `avisos` antes."""
+    vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
+    if vivo is None:
+        return {"avisos": _avisos_com(estado, *(avisos or (CARRINHO_VAZIO,)))}
+    linhas = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]}
+    ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
+    return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=avisos)
+
+
+async def tratar_toque(
+    deps: Dependencias, estado: Mapping[str, Any], toque: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Um toque do carrinho: mudar, continuar, alterar, remover ou a quantidade."""
+    vencido = _perdeu_se(deps, estado)
+    largar = {"cart": None, "stage": "browsing"} if vencido else {}
+    if toque["accao"] == "mais":
+        # O carrinho fica como esta; o artigo seguinte junta-se a ele.
+        if carrinho_vivo(deps, estado) is not None:
+            largar = {"cart": _renovado(deps, estado)}
+        return {
+            "avisos": _avisos_com(
+                estado, *((CARRINHO_VENCIDO,) if vencido else ()), CONTINUAR_A_COMPRAR
+            ),
+            "ultima_oferta": None,
+            "carrinho_do_turno": {"recusadas": ()},
+            **largar,
+        }
+    vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
+    if vivo is None:
+        no_estado = estado.get("cart") or {}
+        if no_estado.get("criacao_incerta"):
+            # A encomenda pode ter nascido: convidar a comprar outra vez era pedir a segunda.
+            avisos = (PEDIDO_POR_VERIFICAR,)
+        elif vencido:
+            avisos = (CARRINHO_VENCIDO, CARRINHO_VAZIO)
+        else:
+            avisos = (STALE_CONFIRMATION if no_estado else CARRINHO_VAZIO,)
+        return {"avisos": _avisos_com(estado, *avisos), **largar}
+    linhas = _ordenadas(vivo)
+    indice = toque["linha"]
+    if toque["cart_id"] != vivo["cart_id"] or (indice is not None and indice >= len(linhas)):
+        # A lista e de uma versao anterior (KAM-290): o indice dela podia ser outro artigo.
+        return await mostrar_outra_vez(deps, estado, LISTA_ANTIGA)
+    if toque["accao"] == "mudar":
+        return {
+            "avisos": _avisos_com(estado, MUDAR_O_QUE),
+            "ultima_oferta": None,
+            "cart": _renovado(deps, estado),
+            "carrinho_do_turno": {
+                "recusadas": (),
+                "escolha": {"opcoes": "carrinho", "cart_id": vivo["cart_id"]},
+            },
+        }
+    if indice is None and len(linhas) == 1:
+        indice = 0
+    sku = None if indice is None else str(linhas[indice]["sku"])
+    return await _fazer(deps, estado, vivo, toque["accao"], sku, toque["n"])
+
+
+async def tratar_escrito(
+    deps: Dependencias, estado: Mapping[str, Any], pedido: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Um pedido sobre o carrinho lido por regras (`frases_do_carrinho.py`)."""
+    if pedido["accao"] == "ver":
+        delta = await mostrar_outra_vez(deps, estado)
+    else:
+        vivo = carrinho_de_partida(deps, estado)
+        if vivo is None:
+            return {"avisos": _avisos_com(estado, CARRINHO_VAZIO)}
+        if pedido["accao"] == "juntar":
+            oferta = next(o for o in vivo["ofertas"] if o["sku"] == pedido["sku"])
+            delta = await juntar(deps, estado, oferta, pedido["n"], substituir=False)
+        else:
+            delta = await _fazer(deps, estado, vivo, pedido["accao"], pedido["sku"], pedido["n"])
+    if pedido["repetir"]:
+        # A mensagem trazia tambem outro pedido, e nao se perde calado (I3).
+        delta["avisos"] = (*delta["avisos"], COMPRA_POR_REPETIR)
+    return delta
+
+
+async def _fazer(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    vivo: Mapping[str, Any],
+    accao: str,
+    sku: str | None,
+    n: int | None,
+) -> dict[str, Any]:
+    """Alterar, remover ou dar `n` unidades a uma linha; sem `sku`, pergunta qual."""
+    linhas = _ordenadas(vivo)
+    ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
+    if sku is None:
+        # Que artigo? A escolha e uma lista, sem modelo (KAM-375).
+        alterar = accao == "alterar"
+        return {
+            "ofertas": tuple(ofertas[str(l["sku"])] for l in linhas),
+            "avisos": _avisos_com(estado, ALTERAR_QUAL if alterar else REMOVER_QUAL),
+            # Sem `sku`: nenhum artigo e «esse», e o nome escrito a seguir responde a isto.
+            "ultima_oferta": {"escolher": accao, "em": deps.relogio()},
+            "cart": _renovado(deps, estado),
+            "carrinho_do_turno": {
+                "recusadas": (),
+                "escolha": {
+                    "opcoes": "cart_alterar" if alterar else "cart_remover",
+                    "cart_id": vivo["cart_id"],
+                    "skus": tuple(str(l["sku"]) for l in linhas),
+                },
+            },
+        }
+    quantidades = {str(l["sku"]): int(l["qty"]) for l in linhas}
+    if accao == "remover":
+        del quantidades[sku]
+        if not quantidades:
+            return {
+                "avisos": _avisos_com(estado, CARRINHO_VAZIO),
+                "cart": None,
+                "stage": "browsing",
+                "ultima_oferta": None,
+                "carrinho_do_turno": {"recusadas": ()},
+            }
+        return await propor_linhas(deps, estado, vivo, quantidades, ofertas, None)
+    if accao == "qtd":
+        quantidades[sku] = int(n or 1)
+        return await propor_linhas(deps, estado, vivo, quantidades, ofertas, sku)
+    indice = [str(l["sku"]) for l in linhas].index(sku)
+    return await _perguntar_quantas(deps, estado, vivo, indice, ofertas[sku])
+
+
+async def _perguntar_quantas(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    vivo: Mapping[str, Any],
+    indice: int,
+    oferta: Mapping[str, Any],
+) -> dict[str, Any]:
+    """«Quantas unidades?» de uma linha: a lista ate ao stock, ou o numero escrito.
+
+    Sem *fact* `stock` (o COM nao respondeu, ou o produto nao o garante) nao ha lista, e a
+    pergunta escrita chega: a resposta e lida na mesma (KAM-426).
+    """
+    lido = await _invocar(deps, estado, "get_price_stock", {"skus": (oferta["sku"],)})
+    stock = tuple(
+        f
+        for f in (lido.facts if lido.ok else ())
+        if f.kind == "stock" and f.sku == oferta["sku"] and (f.value or 0) > 0
+    )
+    delta: dict[str, Any] = {
+        "ofertas": (oferta,),
+        "facts": stock,
+        "avisos": _avisos_com(estado, QUANTIDADE_EM_FALTA),
+        "ultima_oferta": dict(_por_dizer_a_quantidade(deps, oferta), alterar=True),
+        "cart": _renovado(deps, estado),
+        "carrinho_do_turno": {"recusadas": ()},
+    }
+    if stock:
+        delta["carrinho_do_turno"]["escolha"] = {
+            "opcoes": "cart_qtd",
+            "cart_id": vivo["cart_id"],
+            "sku": oferta["sku"],
+            "linha": indice,
+        }
+    return delta

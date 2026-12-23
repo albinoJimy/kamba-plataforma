@@ -163,6 +163,7 @@ export {
   resolverLinha,
   totalDaProposta,
   type Leitura,
+  type LinhaRecusada,
   type LinhaResolvida,
   type OrigemDePreco,
   type PedidoDeProposta,

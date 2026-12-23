@@ -82,6 +82,7 @@ import {
   erro,
   eUuid,
   ok,
+  type Erro,
   type Resultado,
   type ResultadoFinal,
 } from "../port/contrato.ts";
@@ -151,12 +152,37 @@ export interface LinhaResolvida extends LinhaDaEncomenda {
   readonly stockModo: string;
 }
 
+/** Uma linha que a proposta deixou de fora, e porquê (KAM-392). */
+export interface LinhaRecusada {
+  readonly sku: string;
+  readonly qty: number;
+  readonly erro: Erro;
+}
+
+/**
+ * Como se propõe um carrinho de várias linhas (KAM-392, *proposta*).
+ *
+ * **Quem o pede é o chamador, por pedido**, e não uma bandeira deste serviço: um AGR que
+ * não o conheça continua a receber a recusa do carrinho inteiro, e a *saga* do
+ * `create_order.ts` também — uma encomenda com uma linha a menos do que a confirmada
+ * nunca se cria.
+ */
+export interface PorLinha {
+  /**
+   * Se a encomenda reserva o stock ao nascer. Com a reserva, um `garantido` sem quantidade
+   * declarada não se vende (`SQL_RESERVAR`), e propô-lo dava um botão que recusava sempre.
+   */
+  readonly reservaNaCriacao: boolean;
+}
+
 /** A proposta: o que a tool devolve ao grafo. */
 export interface Proposta {
   readonly cartId: string;
   readonly totalMinor: bigint;
   readonly currency: string;
   readonly linhas: readonly LinhaResolvida[];
+  /** As linhas de fora. Sempre vazia sem o `PorLinha`; o total é só o das `linhas`. */
+  readonly recusadas: readonly LinhaRecusada[];
   /** `true` se alguma linha é `confirmar_dono`. Ver o critério 7. */
   readonly exigeConfirmacaoDoDono: boolean;
   /** O `draft_hash` do rascunho proposto. O `createOrder` compara-o. */
@@ -175,6 +201,8 @@ interface Termos {
   readonly currency: string;
   readonly precoValidoAte: string | null;
   readonly stockModo: string;
+  /** Quantidade menos reservada, ou `null` sem quantidade declarada (revisão `0033`). */
+  readonly livre: number | null;
   readonly estado: string;
 }
 
@@ -209,6 +237,10 @@ function lerTermos(linha: Readonly<Record<string, unknown>>): Termos {
     currency: String(linha["currency"] ?? MOEDA),
     precoValidoAte: emInstante(linha["preco_valido_ate"]),
     stockModo: String(linha["stock_modo"]),
+    livre:
+      linha["stock_quantidade"] === null || linha["stock_quantidade"] === undefined
+        ? null
+        : Number(linha["stock_quantidade"]) - Number(linha["stock_reservada"] ?? 0),
     estado: String(linha["estado"]),
   };
 }
@@ -221,11 +253,24 @@ function lerTermos(linha: Readonly<Record<string, unknown>>): Termos {
  * caduca — é a omissão da coluna na revisão `0028` e quer dizer «sem validade
  * declarada», não «vencido».
  */
-export function precoValido(termos: Termos, agora: Date): boolean {
+export function precoValido(termos: Pick<Termos, "precoValidoAte">, agora: Date): boolean {
   if (termos.precoValidoAte === null) return true;
   const limite = Date.parse(termos.precoValidoAte);
   if (!Number.isFinite(limite)) return false;
   return limite > agora.getTime();
+}
+
+/**
+ * `true` se há unidades livres para a linha (KAM-392).
+ *
+ * A regra é a do `autoridadeDeStock` (`../reservations/reserve.ts`), que o `createOrder`
+ * aplica: sem quantidade declarada não se recusa, salvo um `garantido` que a reserva ia
+ * recusar. Lê e não reserva: entre a proposta e a encomenda outro cliente pode levar o
+ * stock, e quem fecha esse caso é a encomenda.
+ */
+function haUnidades(termos: Termos, qty: number, por: PorLinha): boolean {
+  if (termos.livre !== null) return termos.livre >= qty;
+  return !(por.reservaNaCriacao && termos.stockModo === "garantido");
 }
 
 /**
@@ -250,6 +295,7 @@ export async function resolverLinha(
   contactId: string,
   pedido: PedidoDeProposta,
   agora: Date,
+  por?: PorLinha,
 ): Promise<Resultado<LinhaResolvida>> {
   // A forma canónica, pela razão escrita no `getValidQuote` do `produtos.ts`:
   // o `exigirPartes` deste módulo já exige o `eUuid` para o mesmo
@@ -274,6 +320,9 @@ export async function resolverLinha(
   // põe, e pela mesma razão: um preço à frente de um cliente sem o dono o ter
   // publicado é o que o critério 4 daquele ticket existe para impedir.
   if (termos.estado !== "publicado") return erro("NOT_FOUND");
+  if (por !== undefined && !haUnidades(termos, pedido.qty, por)) {
+    return erro("OUT_OF_STOCK");
+  }
 
   const cotacoes = await l.repo.noTenant(SQL_COTACAO_VALIDA, [
     contactId,
@@ -366,12 +415,17 @@ export function totalDaProposta(linhas: readonly LinhaResolvida[]): bigint {
  * deliberado: é a mesma ordem que entra no `draft_hash`, pelo que quem compare a
  * resposta com o `lines_snapshot` da encomenda vê a mesma sequência. Ver o
  * `linhasCanonicas` do `intents.ts`.
+ *
+ * Com o `por` (KAM-392), uma linha que não resolve ou sem unidades vai às `recusadas`, e o
+ * total é o das que ficam. O `cart_id` é o do rascunho que veio: quem aceita um carrinho
+ * a que faltam linhas propõe-no outra vez sem elas, para a `draft_version` as contar.
  */
 export async function proposeCart(
   l: Leitura,
   anel: AnelDoSegredo,
   rascunho: RascunhoDoCarrinho,
   agora: Date,
+  por?: PorLinha,
   // **`ResultadoFinal` e nao `Resultado`**, pela emenda 1.59 do dicionario: o
   // terceiro caso do `Resultado` e so para o conflito de CAS, e esta operacao
   // nao tem CAS nenhum — le e nao escreve. Declarar o tipo largo dizia a quem
@@ -410,12 +464,18 @@ export async function proposeCart(
   }
 
   const resolvidas: LinhaResolvida[] = [];
+  const recusadas: LinhaRecusada[] = [];
   for (const item of canonicos) {
-    const linha = await resolverLinha(l, rascunho.contactId, item, agora);
-    // **Uma linha que não resolve recusa o carrinho inteiro**, e não se devolve
-    // um carrinho parcial: o total de um carrinho a que falta uma linha é um
-    // número que o cliente leria como o preço do que pediu.
-    if (linha.tipo === "erro") return erro(linha.erro);
+    const linha = await resolverLinha(l, rascunho.contactId, item, agora, por);
+    if (linha.tipo === "erro") {
+      // **Sem o `por`, uma linha que não resolve recusa o carrinho inteiro**, e não se
+      // devolve um carrinho parcial: o total de um carrinho a que falta uma linha é um
+      // número que o cliente leria como o preço do que pediu. Com ele, a linha de fora vai
+      // nomeada ao lado do total.
+      if (por === undefined) return erro(linha.erro);
+      recusadas.push({ sku: item.sku, qty: item.qty, erro: linha.erro });
+      continue;
+    }
     resolvidas.push(linha.valor);
   }
 
@@ -424,6 +484,7 @@ export async function proposeCart(
     totalMinor: totalDaProposta(resolvidas),
     currency: MOEDA,
     linhas: resolvidas,
+    recusadas,
     exigeConfirmacaoDoDono: resolvidas.some(
       (linha) => linha.stockModo === STOCK_QUE_EXIGE_O_DONO,
     ),
