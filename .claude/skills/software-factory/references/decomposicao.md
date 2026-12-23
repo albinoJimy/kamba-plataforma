@@ -23,7 +23,7 @@ Quando duas fontes discordam, **não escolhas em silêncio**. Regista o conflito
 
 | Ordem | Fonte |
 |---|---|
-| 1 | `specs/00_KAMBA_Carta.md` — forma do produto, registo de decisões e DoD do Piloto (hoje **proposta**) |
+| 1 | `specs/00_KAMBA_Carta.md` — forma do produto, registo de decisões e DoD do Piloto (**ratificada** a 2026-12-23) |
 | 2 | `docs/tecnica/00_Arquitectura_Solucao.md` §8 — ADR-001…ADR-020; §13.3 — decisões abertas D1…D13 |
 | 3 | `docs/adr/ADR-L001`…`ADR-L008` — **ADRs locais**, numeração própria; decisões de execução já tomadas (o `ADR-L003` regista uma decisão do fundador de 2026-10-18, o `ADR-L006` uma de 2026-10-30, o `ADR-L008` uma de 2026-11-03) |
 | 4 | `specs/02_Dicionario_de_Dados_Canonico.md` §3 — nomes canónicos, com `canon/dicionario.yaml` derivado dele |
