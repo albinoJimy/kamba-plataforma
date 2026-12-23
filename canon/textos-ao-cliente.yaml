@@ -136,8 +136,8 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.compra_por_repetir"
 
-  # KAM-392: o carrinho de varias linhas. **Por aprovar pelo fundador**: saem so com
-  # KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada, e a flag nao se liga antes da aprovacao dele.
+  # KAM-392: o carrinho de varias linhas, aprovados pelo fundador a 2026-12-23. Saem so com
+  # KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada, desligada ate a medicao em staging.
   - id: vendedor_carrinho_mudar_o_que
     texto: "O que quer mudar no carrinho?"
     accao_seguinte: "escolher uma opção da lista"

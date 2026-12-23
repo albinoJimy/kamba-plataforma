@@ -401,8 +401,8 @@ VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
 #: a liga. Fica desligada ate a latencia da pagina de 5 estar medida no k3s.
 VARIAVEL_DA_PAGINACAO = "KAMBA_PAGINACAO_DO_VENDEDOR"
 
-#: KAM-392. O carrinho de varias linhas: so `ligada` o liga. Desligada por omissao, ate os
-#: textos serem aprovados pelo fundador e o fluxo ser medido em `staging`. **O COM sobe
+#: KAM-392. O carrinho de varias linhas: so `ligada` o liga. Desligada por omissao, ate
+#: o fluxo ser medido em `staging`; os textos foram aprovados pelo fundador a 2026-12-23. **O COM sobe
 #: antes**: um COM que nao conheca o `recusa_por_linha` recusa o carrinho inteiro, e o cliente
 #: ve so que o carrinho ficou como estava.
 VARIAVEL_DAS_VARIAS_LINHAS = "KAMBA_CARRINHO_DE_VARIAS_LINHAS"

@@ -5631,7 +5631,7 @@ no §3.1 para ela.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Interruptor do carrinho de várias linhas | `KAMBA_CARRINHO_DE_VARIAS_LINHAS` | — | *proposta*. Só `ligada` a liga, no AGR; **desligada por omissão**. O COM sobe antes. Liga-se com os textos aprovados pelo fundador. Conta com a `KAMBA_JORNADA_DO_VENDEDOR`, que é quem guarda o último artigo |
+| Interruptor do carrinho de várias linhas | `KAMBA_CARRINHO_DE_VARIAS_LINHAS` | — | *proposta*. Só `ligada` a liga, no AGR; **desligada por omissão**. O COM sobe antes. Os textos foram aprovados pelo fundador a 2026-12-23. Conta com a `KAMBA_JORNADA_DO_VENDEDOR`, que é quem guarda o último artigo |
 | Pedido da recusa por linha | `recusa_por_linha` | — | *proposta*. Booleano no corpo do `POST /internal/propose-cart`. Só `true` a pede: o COM confere também o stock, e a linha que não entra vai às `recusadas` em vez de recusar o carrinho. Sem ele, a resposta é a de antes |
 | Linhas que não entraram | `recusadas` = `[{sku, qty, erro}]` | — | *proposta*. Na resposta do `propose-cart`, só com o `recusa_por_linha`. O total é o das linhas aceites. O `erro` é um dos do §6.4 do `../docs/tecnica/02`. Quem as recebe propõe outra vez sem elas antes de mostrar o botão |
 | Desfecho de uma linha recusada | `linha_do_carrinho_recusada` | — | *proposta*. O `outcome` da linha de registo do COM, com o `error_code`, sem `sku` |
