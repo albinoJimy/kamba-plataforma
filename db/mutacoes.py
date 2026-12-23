@@ -4773,10 +4773,11 @@ MUTACOES = [
      '                raise TrancaPerdidaError("sem_ligacao")',
      '                pass',
      AGR_UNIT),
+    # Na `tests_agr`: na de unidade, o «sem_ligacao» recusava pela razao errada.
     ('checkpointer: o turno que perdeu a tranca continua a gravar', AG_CHECKPOINTER,
      '            raise TrancaPerdidaError("tranca_perdida")',
      '            pass',
-     AGR_UNIT),
+     AGR),
     ('checkpointer: a janela passa a admitir mais uma mensagem', AG_CHECKPOINTER,
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA:",
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA + 1:",
