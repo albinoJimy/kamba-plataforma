@@ -14,8 +14,8 @@ entra aqui, pelo passo `subscricoes` do `db/preparar_staging.py`.
     pay              o `order.created` (KAM-278), que o servico de pagamentos le
                      para emitir a referencia. Sem ordem: o `order.created` nao e
                      de `payment.%`, e a ordem por encomenda que a 1A pede e a do
-                     consumidor do COM, nao esta. O `pay` tambem so corre aqui
-                     (ADR-L013, linha (m)). E o `order.cancelled` e o
+                     consumidor do COM, nao esta. O de `prod` esta
+                     descrito e por semear (KAM-428). E o `order.cancelled` e o
                      `order.expired` (KAM-297), para cancelar a referencia ainda
                      pagavel; sem ordem, pela mesma razao.
 

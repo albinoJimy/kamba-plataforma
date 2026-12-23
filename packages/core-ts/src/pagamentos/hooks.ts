@@ -1,7 +1,7 @@
 /**
  * O *handler* genérico `POST /hooks/pay/{provider}/{webhook_token}` (KAM-053).
  *
- * Corre no serviço `pay` (`services/pay/`, KAM-278, só em `staging`), que o
+ * Corre no serviço `pay` (`services/pay/`, KAM-278), que o
  * monta sobre as suas portas. Vive aqui e não lá pela decisão do KAM-052 que pôs
  * o `pay-core` em `packages/core-ts/` (dívida documental 148, paga pelo KAM-278):
  * o que ele entrega é uma **fábrica de rotas** sobre portas, e é essa forma que

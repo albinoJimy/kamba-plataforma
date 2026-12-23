@@ -98,6 +98,6 @@ destinos:
       subprocessador «sem dados pessoais» (`docs/tecnica/08` §8.3); a forma da
       API e NAO VERIFICADO. Desde o KAM-332, declarado tambem pelo
       `onboarding-lote`, pelo `worker-canal-consumidor`, pelo
-      `worker-canal-entrada` e pelo `worker-canal-hnd` (so em *staging*): o *token* de cada WABA, do projecto
+      `worker-canal-entrada` e pelo `worker-canal-hnd`: o *token* de cada WABA, do projecto
       `kamba-meta-tokens` (decisao do fundador de 2026-12-10).
     ticket: KAM-250

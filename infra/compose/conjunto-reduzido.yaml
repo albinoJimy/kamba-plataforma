@@ -163,6 +163,35 @@ servicos:
       trinta e dois *workers* — se o repouso medido os nao comportar, e aqui
       que o KAM-084 corrige.
 
+  # KAM-428 (decisao 2 do fundador, 2026-12-23): os tres processos que so `staging` tinha.
+  # Somam 832 MiB, que nao cabiam nos 0,4 MiB de folga. **Paga-os a reserva do Medusa**,
+  # de 2 048 MiB, que saiu daqui: o Medusa sai do Piloto por decisao do fundador de
+  # 2026-12-22 (D2 do KAM-381, «Retirar ja»; criterio 2 do KAM-417). A soma desce de
+  # 26 214 para 24 998 MiB, e sobram 1 216 ate ao tecto.
+  - nome: worker-canal-hnd
+    estado: presente
+    rede: atendimento
+    memoria_mib: 384
+    replicas: 2
+    razao: >-
+      O anfitriao do HND (KAM-333): a passagem a uma pessoa, e os callbacks do
+      Chatwoot. Duas replicas de 192 MiB, como em `staging`; e *proposta*, sem medicao.
+
+  - nome: pay
+    estado: presente
+    rede: app
+    memoria_mib: 256
+    razao: >-
+      O servico de pagamentos (KAM-278), preparado e sem nenhum meio activo: o ProxyPay
+      recusa arrancar ligado fora de `staging`. 256 MiB como em `staging`; *proposta*.
+
+  - nome: com-pagamentos
+    estado: presente
+    rede: data
+    memoria_mib: 192
+    razao: >-
+      O consumidor de pagamentos do COM (KAM-279). 192 MiB como em `staging`; *proposta*.
+
   - nome: agr
     estado: presente
     rede: app
@@ -248,7 +277,7 @@ servicos:
 
   - nome: chatwoot
     estado: presente
-    rede: app
+    rede: atendimento
     memoria_mib: 3072
     razao: >-
       Painel de atendimento, MIT fora de `enterprise/` (ADR-002, E4 §2.2).
@@ -258,7 +287,7 @@ servicos:
 
   - nome: chatwoot-worker
     estado: presente
-    rede: app
+    rede: atendimento
     memoria_mib: 2048
     razao: >-
       Sidekiq do Chatwoot, em contentor proprio. «Sidekiq pode exceder 1 GB em
@@ -331,19 +360,6 @@ servicos:
       cgroup sob rajada, com a sonda a correr (`docs/evidencia/KAM-225.md`).
 
   # ------------------------------------------------------------- pendentes
-  - nome: medusa
-    estado: pendente
-    ticket: KAM-042
-    memoria_mib: 2048
-    razao: >-
-      Registo de comercio, Medusa v2.21.2. **Nao ha imagem publicada do
-      Medusa** — `spikes/medusa-d3/contentor.py` apurou-o e o spike corre-o na
-      imagem oficial do Node — e nao ha `services/medusa/Dockerfile`. Construir
-      um exige gerar um lockfile, e nesta maquina nao ha `node` nem `pnpm`
-      (ADR-L001). O limite fica reservado na soma do criterio 4; o servico
-      entra com o ticket que o constroi. As *flags* EE (`rbac`, `auth-oidc`,
-      `policies`) ja sao verificadas por `tools/lint_arch/medusa.py`.
-
   - nome: alertmanager
     estado: presente
     rede: ops

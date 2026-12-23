@@ -98,7 +98,7 @@ class TestExactos(unittest.TestCase):
 class TestFormas(unittest.TestCase):
     def test_cobre_todos_os_servicos_com_imagem_construida_aqui(self):
         self.assertEqual(prod.construidos_aqui(COMPOSE), set(prod.ENTRADAS) | set(EXACTOS))
-        self.assertEqual(len(prod.ENTRADAS) + len(EXACTOS), 15)
+        self.assertEqual(len(prod.ENTRADAS) + len(EXACTOS), 18)
 
     def test_canario_um_servico_novo_construido_aqui(self):
         novo = COMPOSE.replace("\n  agr:\n", "\n  agr-novo:\n    build:\n      context: ../..\n  agr:\n", 1)
