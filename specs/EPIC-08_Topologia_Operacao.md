@@ -5004,7 +5004,7 @@ A revisão adversarial (uma, independente) levantou nove achados e matou onze hi
 
 #### A lista fechada do critério 3
 
-O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `worker-canal-hnd`, o `pay` e o `com-pagamentos`) do ambiente e o *compose* de `prod` não dá, ou dá com omissão. É a `LISTA_FECHADA` do `../tools/compose_prod/tests/arranque_prod.py`, e um ensaio compara as duas: uma entrada que deixe de ser achado avermelha, e uma linha que falte aqui também. Credor «—» quer dizer «assim por desenho». As onze «por decidir» são quatro funcionalidades que `prod` não liga (no `onboarding-web`, a conversa com o Assistente, a troca do número e o guia do ES; na entrada do `worker-canal`, a passagem do «Falar com a loja» ao HND, KAM-333); não se corrigem aqui.
+O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `worker-canal-hnd`, o `pay` e o `com-pagamentos`) do ambiente e o *compose* de `prod` não dá, ou dá com omissão. É a `LISTA_FECHADA` do `../tools/compose_prod/tests/arranque_prod.py`, e um ensaio compara as duas: uma entrada que deixe de ser achado avermelha, e uma linha que falte aqui também. Credor «—» quer dizer «assim por desenho». As «por decidir» são três funcionalidades que `prod` não liga (no `onboarding-web`, a conversa com o Assistente, a troca do número e o guia do ES); não se corrigem aqui.
 
 | Serviço | Variável | Razão | Credor |
 |---|---|---|---|

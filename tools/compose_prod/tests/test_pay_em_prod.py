@@ -30,6 +30,8 @@ PERMITIDAS = {
 def ligacoes(ambiente: dict[str, str], allowlist: set[str], borda: str) -> list[str]:
     """O que, em `prod`, ligava ou ajudava a ligar um meio de pagamento."""
     achados = [f"variavel {v}" for v in sorted(set(ambiente) - PERMITIDAS)]
+    if ambiente.get("KAMBA_ENV") != "prod":
+        achados.append("KAMBA_ENV")  # em `staging` o `config.ts` aceita a flag ligada
     if ambiente.get("KAMBA_PAY_PROXYPAY_ENABLED") != "false":
         achados.append("ProxyPay sem o `false` escrito")
     achados += [f"saida {f}" for f in sorted(allowlist) if "proxypay" in f or "appypay" in f]
@@ -57,6 +59,7 @@ class TestPayEmProd(unittest.TestCase):
             "variavel KAMBA_PAY_CONFORMIDADE": (self.ambiente | {"KAMBA_PAY_CONFORMIDADE": ""}, *nada[1:]),
             "ProxyPay sem o `false` escrito": (
                 self.ambiente | {"KAMBA_PAY_PROXYPAY_ENABLED": "${KAMBA_PAY_PROXYPAY_ENABLED:-false}"}, *nada[1:]),
+            "KAMBA_ENV": (self.ambiente | {"KAMBA_ENV": "staging"}, *nada[1:]),
             "saida api.sandbox.proxypay.co.ao": (
                 nada[0], nada[1] | {"api.sandbox.proxypay.co.ao"}, nada[2]),
             "borda": (*nada[:2], self.borda + "\n\t\thandle /hooks/pay/* {\n"),
@@ -65,8 +68,20 @@ class TestPayEmProd(unittest.TestCase):
             with self.subTest(esperado):
                 self.assertEqual(ligacoes(*caso), [esperado])
 
-    def test_a_sandbox_declarada_nao_conta_para_prod(self) -> None:
+    def test_o_ambiente_so_vem_dos_dois_blocos(self) -> None:
+        """Um `env_file` ou um `env X=y` no comando punham variaveis que a lista acima nao ve."""
+        _, chaves = self.dados.prod.servicos["pay"]
+        self.assertNotIn("env_file", chaves)
+        self.assertEqual(
+            lint._lista(self.dados.prod, chaves, "command"), ["node", "services/pay/src/server.ts"]
+        )
+
+    def test_so_a_sandbox_do_pay_se_declara_so_de_staging(self) -> None:
+        """O `so_em` tira um destino da conta de `prod`: um novo passa por aqui."""
         self.assertNotIn("pay", self.dados.declarados)
+        ficheiros = [*(RAIZ / "infra/egress").glob("*.yaml"), *(RAIZ / "services").glob("*/egress.yaml")]
+        com = {f.parent.name for f in ficheiros if re.search(r"(?m)^\s+so_em:", f.read_text(encoding="utf-8"))}
+        self.assertEqual(com, {"pay"})
 
 
 if __name__ == "__main__":

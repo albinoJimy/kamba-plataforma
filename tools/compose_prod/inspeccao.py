@@ -84,7 +84,7 @@ _VARIAVEL = re.compile(r"\$\{([A-Za-z][A-Za-z0-9_]*)(?::?([?-])([^}]*))?\}")
 _ID = re.compile(r"^  - id: ([a-z0-9_]+)\s*$", re.MULTILINE)
 
 #: «o deploy passa a cadeia de ligacao do kamba_app» -> `db_app_password`.
-_PAPEL_DA_LIGACAO = re.compile(r"\bkamba_([a-z]+)\b")
+_PAPEL_DA_LIGACAO = re.compile(r"\bkamba_([a-z]+(?:_[a-z]+)*)\b")
 
 
 @dataclass(frozen=True)

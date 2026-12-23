@@ -205,8 +205,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-279: a reserva na criação só serve onde a loja declara a quantidade. O `com-pagamentos` já está em
-      produção, mas o stock do dono (KAM-390) não está ligado lá: reservar recusava toda a oferta com stock
+      KAM-279: a reserva na criação só serve onde a loja declara a quantidade. O `com-pagamentos` já está no
+      compose de produção, mas o stock do dono (KAM-390) não está ligado lá: reservar recusava toda a oferta com stock
       garantido. Liga-se com ele.
     credor: KAM-390
   - eixo: variavel

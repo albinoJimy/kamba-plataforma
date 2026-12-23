@@ -743,6 +743,16 @@ CASOS: tuple[Caso, ...] = (
         ),
     ),
     Caso(
+        "membro-fora-do-atendimento",
+        frozenset({"membro-fora-do-atendimento"}),
+        "o Postgres perde a `atendimento-dados`, e o Chatwoot fica sem base",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^      - data\n      - atendimento-dados\n    mem_limit: 5120m$",
+            "      - data\n    mem_limit: 5120m",
+        ),
+    ),
+    Caso(
         "chatwoot-fora-do-atendimento",
         frozenset({"chatwoot-fora-do-atendimento"}),
         "o Chatwoot volta a `app`, onde estao o AGR, o COM e o PAY",
@@ -1188,6 +1198,7 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
         {
             "servico-em-edge", "dados-fora-de-data", "servico-na-sto",
             "servico-no-atendimento", "chatwoot-fora-do-atendimento",
+            "membro-fora-do-atendimento",
         }
     ),
     "r_saida_pelo_proxy": frozenset(

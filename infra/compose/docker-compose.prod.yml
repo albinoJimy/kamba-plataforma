@@ -784,9 +784,9 @@ services:
   # uma pessoa (o pedido do AGR e o da entrada, e os callbacks do Chatwoot).
   #
   # **Os *tokens* do Chatwoot sao por loja** (`KAMBA_SECRET_CHATWOOT_*__<tenant>`) e
-  # nenhum se nomeia aqui: sem eles a passagem dessa loja falha pelo nome, e o AGR
-  # degrada. Como chegam aqui os de uma loja real esta por fazer
-  # (`docs/evidencia/KAM-428.md`).
+  # nenhum se nomeia aqui. Sem eles a passagem dessa loja fica cancelada e o cliente
+  # espera por ninguem: nenhuma loja entra em `prod` sem a conta e os tres segredos.
+  # Como chegam aqui os de uma loja real esta por fazer (`docs/evidencia/KAM-428.md`).
   worker-canal-hnd:
     <<: *node
     build:

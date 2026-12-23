@@ -20,7 +20,7 @@ PROD = (RAIZ / "infra/compose/caddy/Caddyfile").read_text(encoding="utf-8")
 STAGING = (RAIZ / "infra/compose/staging/Caddyfile").read_text(encoding="utf-8")
 COMPOSE = (RAIZ / "infra/compose/docker-compose.prod.yml").read_text(encoding="utf-8")
 
-#: O que `prod` serve pela borda: o `pay` so existe em *staging* (ADR-L013).
+#: O que `prod` serve pela borda: o `pay` nao tem rota (KAM-428).
 DE_PROD = ("gwy", "onboarding-web")
 FORA = {s: borda.FORA_DA_BORDA[s] for s in DE_PROD}
 URI = "\t\t\trequest>uri regexp \\?.*$ ?\n"

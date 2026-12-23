@@ -79,7 +79,8 @@ SO_EM_EDGE = frozenset({"proxy-tls", "proxy-saida"})
 SO_EM_DATA = frozenset({"postgres", "queue", "seaweedfs"})
 
 #: KAM-428: as duas redes do Chatwoot (KAM-333, decisao do fundador de 2026-12-11, «A»),
-#: com os **unicos** membros de cada uma. Ele esta nas duas e em mais nenhuma: com o
+#: com os membros de cada uma, **nem mais nem menos**: sem a base, a fila, a borda ou o HND
+#: na rede dele, o Chatwoot arranca isolado e ninguem o ve. Ele esta nas duas e em mais nenhuma: com o
 #: `SAFE_FETCH_ALLOW_PRIVATE_NETWORK` ligado, um webhook de um administrador de conta
 #: chega a tudo o que partilhar uma rede com ele, e o AGR, o COM e o PAY estao na `app`.
 MEMBROS_DO_ATENDIMENTO = {
@@ -821,6 +822,14 @@ def r_redes_por_servico(dados: Dados) -> list[Achado]:
                 )
             )
         for rede, membros in MEMBROS_DO_ATENDIMENTO.items():
+            if nome in membros and rede not in redes and nome not in CHATWOOT:
+                achados.append(
+                    Achado(
+                        "membro-fora-do-atendimento", dados.prod.ficheiro, linha,
+                        f"o servico `{nome}` nao esta na rede `{rede}`, e o Chatwoot so "
+                        "chega a ele, ou ele ao Chatwoot, por ela (KAM-333).",
+                    )
+                )
             if rede in redes and nome not in membros:
                 achados.append(
                     Achado(
