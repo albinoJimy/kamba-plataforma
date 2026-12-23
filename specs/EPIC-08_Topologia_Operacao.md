@@ -101,6 +101,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-448](tickets/KAM-448.md) | O caminho que leva a conta e os três segredos do Chatwoot de cada loja até produção | feature | M | P1 | — |
 | [KAM-449](tickets/KAM-449.md) | O `pay`, o `com-pagamentos` e o `worker-canal-hnd` passam a ter as métricas recolhidas | chore | S | P2 | — |
 | [KAM-455](tickets/KAM-455.md) | Os ensaios de `staging` deixam de encher a fila de mortos | fix | S | P2 | — |
+| [KAM-456](tickets/KAM-456.md) | A fila de mortos guarda o motivo da última falha, e não só que as tentativas acabaram | fix | M | P2 | — |
 
 ---
 
