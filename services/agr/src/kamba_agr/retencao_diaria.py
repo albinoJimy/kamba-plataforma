@@ -3,7 +3,8 @@
 O corpo e o `kamba_core.retencao.jobs.executar` do KAM-071; este ficheiro so o liga, e e
 o que faltava para alguem o chamar a horas. Em `staging` chama-o o `CronJob`
 `retencao-e-purga`, todos os dias as 03:00 UTC (`infra/k3s/staging/jobs.yaml`, decisao do
-fundador de 2026-12-02, opcao A); o agendamento de `prod` e do KAM-078.
+fundador de 2026-12-02, opcao A); em `prod` o `CronJob` esta descrito e
+parado (`infra/k3s/prod/`, KAM-428), a espera da ordem do fundador.
 
 ```text
 kamba_batch      a purga, uma transaccao por unidade (o `BYPASSRLS` que os holds exigem)

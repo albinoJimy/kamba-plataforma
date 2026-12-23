@@ -302,3 +302,25 @@ para essas famílias, e ligá-lo antes corta esses canais.
 pedido que apaga um segredo (`A_CONFIRMAR_ESCRITA.apagar`): o `revogar` assume
 `DELETE /v3/configs/config/secret` e aceita 200 e 404. Medido só contra um Doppler
 falso que lê o texto do pedido (`packages/core-ts/tests/secrets.tokens_do_waba.test.ts`).
+
+## §10 — Emenda *proposta* (KAM-428): em k3s, o valor chega ao Pod por um objecto do cluster
+
+**Estado: proposta**, até o fundador a ratificar. A razão é a escolha dele de 2026-12-23: a produção corre em
+k3s, como `staging`, e a opção dizia que a regra dos segredos se adapta. No cluster não há *compose*, nem um
+ficheiro por serviço no anfitrião (§8, regra 1). A forma é a que `staging` já usa (linha (c) do ADR-L013):
+
+1. **Um Secret, `kamba-prod-valores`, com uma chave por segredo.** Cada Pod monta, em ficheiros só de leitura,
+   as chaves que o seu serviço lê e mais nenhuma. Nenhum valor vai no `env` do manifesto.
+2. **Um molde por serviço**, versionado e sem valores, que o lançador de `prod` carrega. O processo continua a ler
+   os segredos do ambiente, pela porta `SecretProvider`. Um obrigatório em falta recusa o arranque, como no *compose*.
+3. **Em produção tudo vem do cofre** (projecto `kamba`, configuração `prd`). Nada se gera no nó, ao contrário de
+   `staging`. Uma chave opcional sem valor existe na mesma, vazia: sem isso, a chave anterior de uma rotação
+   perdia-se sem aviso.
+
+**O que se perde.** Um Secret do k3s fica no `etcd` (ou na base do k3s), e não num `tmpfs`. Quem lê Secrets no espaço
+`kamba-prod` lê-os todos. **Antes de haver um valor real lá dentro** faltam, e são da instalação: a cifra dos Secrets
+em repouso, quem tem acesso à API do cluster, e o comando que leva os valores do cofre ao Secret. Nenhum existe
+para `prod`, e o `segredos` do `k3s_staging` recusa esse ambiente.
+
+**O que fica NÃO VERIFICADO.** Os manifestos de `prod` nunca foram aplicados a um cluster. O que se correu foi o
+molde de cada serviço no lançador, com valores a fingir (`tools/k3s_staging/tests/test_prod.py`).

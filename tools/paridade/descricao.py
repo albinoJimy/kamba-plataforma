@@ -1,10 +1,9 @@
 """O que cada ambiente diz que corre, lido dos ficheiros do repositório.
 
-**Vale para k3s e para Compose, e é por isso que se lê o compose.** Em `staging` os
-manifestos do k3s geram-se do `docker-compose.staging.yml`, e o `k3s_staging` já falha se
-um serviço aparecer só de um lado. A plataforma de produção está por decidir (decisão 2
-do fundador): se for k3s pela mesma via, a fonte continua a ser o compose de `prod`; se
-não for, muda-se o `producao()` e mais nada.
+**Lê-se o compose, e não os manifestos.** Os dois ambientes correm em k3s (decisão 2 do
+fundador, 2026-12-23) e os manifestos de cada um geram-se do compose dele; o `k3s_staging`
+já falha se um serviço aparecer só de um lado. Os jobs de produção são a excepção: o
+inventário é o de `staging`, e o que lá corre é o que o manifesto de produção agenda.
 
 Só o que está escrito: não se liga a servidor nenhum.
 """
@@ -17,17 +16,17 @@ import re
 from pathlib import Path
 
 from compose_prod.lint import _ambiente
+from k3s_staging import yaml_estrito
 from kamba_yaml import load_file
 from supply_chain import compose
 
 STAGING = "infra/compose/docker-compose.staging.yml"
 PROD = "infra/compose/docker-compose.prod.yml"
 JOBS_STAGING = "infra/k3s/staging/jobs.yaml"
-#: Nenhum existe hoje: produção não agenda nada nem semeia subscrições. Quando a decisão 2
-#: os criar, passam a contar sem se mexer aqui.
-JOBS_PROD = "infra/k3s/prod/jobs.yaml"
-SUBSCRICOES_STAGING = "db/subscricoes_staging.py"
-SUBSCRICOES_PROD = "db/subscricoes_prod.py"
+#: Os `CronJob` de produção, gerados do inventário de cima (KAM-428).
+JOBS_PROD = "infra/k3s/prod/manifestos/30-jobs.yaml"
+#: Uma fonte só para os dois ambientes: a linha conta onde o serviço que a consome existir.
+SUBSCRICOES = "db/subscricoes.py"
 BORDA_STAGING = "infra/compose/staging/Caddyfile"
 BORDA_PROD = "infra/compose/caddy/Caddyfile"
 #: Onde o TLS de `staging` termina: o `Ingress` do cluster, e não a borda.
@@ -82,29 +81,38 @@ def _pilha(raiz: Path, relativo: str, ambiente: str) -> tuple[dict, dict, dict]:
     return servicos, redes, variaveis
 
 
-def _subscricoes(raiz: Path, relativo: str) -> dict[str, str]:
+def _subscricoes(raiz: Path, servicos: dict[str, str]) -> dict[str, str]:
     """As `LINHAS` do ficheiro. As outras subscrições vêm das migrações, iguais nos dois lados."""
-    if not (raiz / relativo).exists():
-        return {}
-    for no in ast.parse(_texto(raiz, relativo)).body:
+    for no in ast.parse(_texto(raiz, SUBSCRICOES)).body:
         if isinstance(no, ast.Assign) and any(getattr(a, "id", None) == "LINHAS" for a in no.targets):
             return {
                 f"{consumer}:{tipo}": f"versao_max={versao} finalidade={finalidade} exige_ordem={ordem}"
                 for consumer, tipo, versao, finalidade, ordem in ast.literal_eval(no.value)
+                if consumer.replace("_", "-") in servicos
             }
-    raise NaoSeLeu(f"{relativo}: sem `LINHAS`")
+    raise NaoSeLeu(f"{SUBSCRICOES}: sem `LINHAS`")
 
 
-def _jobs(raiz: Path, relativo: str, servicos: dict[str, str]) -> dict[str, str]:
+def _agendados_em_producao(raiz: Path) -> set[str]:
+    """Os `CronJob` do manifesto que não estão parados (`suspend: true`)."""
+    if not (raiz / JOBS_PROD).exists():
+        return set()
+    return {
+        objecto["metadata"]["name"]
+        for objecto in yaml_estrito.ler(_texto(raiz, JOBS_PROD))["items"]
+        if objecto["kind"] == "CronJob" and objecto["spec"].get("suspend") is not True
+    }
+
+
+def _jobs(raiz: Path, servicos: dict[str, str], agendados: set[str] | None = None) -> dict[str, str]:
     """Só os que correm: agendados, dentro de um agendado, ou no ciclo de um serviço da pilha."""
-    if not (raiz / relativo).exists():
-        return {}
-    entradas = load_file(raiz / relativo)["jobs"]
-    agendados = {e["nome"] for e in entradas if e["estado"] == "agendado"}
+    entradas = load_file(raiz / JOBS_STAGING)["jobs"]
+    if agendados is None:
+        agendados = {e["nome"] for e in entradas if e["estado"] == "agendado"}
     return {
         e["nome"]: "corre"
         for e in entradas
-        if e["estado"] == "agendado"
+        if (e["estado"] == "agendado" and e["nome"] in agendados)
         or (e["estado"] == "dentro_de" and e.get("job") in agendados)
         or (e["estado"] == "ciclo_proprio" and e.get("servico") in servicos)
     }
@@ -138,22 +146,17 @@ def staging(raiz: Path) -> Ambiente:
     servicos, redes, variaveis = _pilha(raiz, STAGING, "staging")
     return Ambiente({
         "servico": servicos, "rede": redes, "variavel": variaveis,
-        "subscricao": _subscricoes(raiz, SUBSCRICOES_STAGING),
-        "job": _jobs(raiz, JOBS_STAGING, servicos),
+        "subscricao": _subscricoes(raiz, servicos),
+        "job": _jobs(raiz, servicos),
         "rota": _rotas(raiz, BORDA_STAGING, ENTRADA_STAGING),
     })
 
 
 def producao(raiz: Path) -> Ambiente:
     servicos, redes, variaveis = _pilha(raiz, PROD, "prod")
-    jobs = _jobs(raiz, JOBS_PROD, servicos)
-    # Um ciclo próprio corre onde correr o serviço que o tem, haja ou não agendador.
-    for entrada in load_file(raiz / JOBS_STAGING)["jobs"]:
-        if entrada["estado"] == "ciclo_proprio" and entrada.get("servico") in servicos:
-            jobs[entrada["nome"]] = "corre"
     return Ambiente({
         "servico": servicos, "rede": redes, "variavel": variaveis,
-        "subscricao": _subscricoes(raiz, SUBSCRICOES_PROD),
-        "job": jobs,
+        "subscricao": _subscricoes(raiz, servicos),
+        "job": _jobs(raiz, servicos, _agendados_em_producao(raiz)),
         "rota": _rotas(raiz, BORDA_PROD, ENTRADA_PROD),
     })

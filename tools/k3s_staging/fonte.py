@@ -1,4 +1,4 @@
-"""O que o `docker-compose.staging.yml` diz de cada servico, ja resolvido.
+"""O que o compose de um ambiente diz de cada servico, ja resolvido.
 
 O compose fica a fonte de verdade: aqui so se le. Uma forma que este leitor nao
 segue levanta, para que nenhuma propriedade se perca calada pelo caminho.
@@ -16,16 +16,19 @@ from kamba_yaml import load_file
 from supply_chain import arvore_yaml
 from supply_chain import compose as compose_mod
 
-COMPOSE = "infra/compose/docker-compose.staging.yml"
-PROD = "infra/compose/docker-compose.prod.yml"
-LISTA = "infra/k3s/staging/lista.yaml"
+from .ambiente import PROD as PRODUCAO
+from .ambiente import STAGING, Ambiente
+
+COMPOSE = STAGING.compose
+PROD = PRODUCAO.compose
+LISTA = STAGING.lista
 BASE_DO_COMPOSE = "infra/compose"
 
 #: As chaves de servico que se sabe traduzir. Uma nova avermelha, em vez de se perder.
 CHAVES = frozenset({
     "image", "build", "command", "entrypoint", "environment", "user", "group_add", "tmpfs", "volumes",
     "networks", "mem_limit", "memswap_limit", "cpus", "deploy", "healthcheck", "depends_on", "cap_add", "cap_drop",
-    "security_opt", "read_only", "restart", "logging", "ports", "profiles",
+    "security_opt", "read_only", "restart", "logging", "ports", "profiles", "init", segredos.CHAVE,
 })
 
 #: Os utilizadores por nome: o uid e o gid das imagens oficiais do Node e do Python.
@@ -36,6 +39,8 @@ GRUPO_POR_NOME = {"node": 1000, "nobody": 65534}
 #: compose de `prod` a arrancar pelo lancador, como o `gwy` com o KAM-293.
 ENTRADAS = {"registo-pg": ()}
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)
+#: O que o compose de `prod` monta para o lancador, e que no cluster vem do `montagem_dos_segredos`.
+DO_LANCADOR = frozenset({segredos.LANCADOR_NO_CONTENTOR, segredos.FICHEIRO_NO_CONTENTOR})
 
 
 class FormaDesconhecida(ValueError):
@@ -198,16 +203,16 @@ def entradas_de_prod(raiz: Path) -> dict[str, tuple[str, ...]]:
     return resultado
 
 
-def nomes(raiz: Path) -> set[str]:
-    """Todos os servicos do compose de `staging`, os de perfil incluidos."""
-    return set(Leitor(raiz, COMPOSE).compose.servicos)
+def nomes(raiz: Path, amb: Ambiente = STAGING) -> set[str]:
+    """Todos os servicos do compose do ambiente, os de perfil incluidos."""
+    return set(Leitor(raiz, amb.compose).compose.servicos)
 
 
-def ler(raiz: Path) -> dict[str, Servico]:
+def ler(raiz: Path, amb: Ambiente = STAGING) -> dict[str, Servico]:
     """Os servicos com manifesto: todos menos os da lista `fora`."""
-    leitor = Leitor(raiz, COMPOSE)
+    leitor = Leitor(raiz, amb.compose)
     de_prod = entradas_de_prod(raiz)
-    fora = lista(raiz)[0]
+    fora = lista(raiz, amb)[0]
     return {
         nome: _servico(leitor, raiz, nome, chaves, de_prod)
         for nome, (_, chaves) in leitor.compose.servicos.items() if nome not in fora
@@ -228,7 +233,11 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
         if imagem is None:
             raise FormaDesconhecida(f"`{nome}`: imagem sem omissao")
     dockerfile = leitor.escalar(leitor.mapa(chaves, "build")["dockerfile"]) if "build" in chaves else None
-    ambiente = {k: leitor.escalar(v).replace("$$", "\0") for k, v in leitor.mapa(chaves, "environment").items()}
+    # Em `prod` os segredos estao num bloco a parte (KAM-260), para nao ficarem no `docker inspect`.
+    ambiente = {
+        k: leitor.escalar(v).replace("$$", "\0")
+        for bloco in ("environment", segredos.CHAVE) for k, v in leitor.mapa(chaves, bloco).items()
+    }
     do_deploy = {k: v.replace("\0", "$$") for k, v in ambiente.items() if "$" in v}
     literais = {k: v.replace("\0", "$") for k, v in ambiente.items() if "$" not in v}
 
@@ -243,6 +252,8 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
                 raise FormaDesconhecida(f"`{nome}`: sem comando e sem Dockerfile")
             comando = cmd_do_dockerfile(raiz, dockerfile)
     propria = tuple(x.replace("$$", "$") for x in leitor.lista(chaves, "entrypoint"))
+    if propria[:2] == LANCADOR:
+        propria = propria[2:]
     if propria and (not do_deploy or propria != entrada[len(LANCADOR):]):
         # KAM-257: o `seaweedfs` de `staging` tem a entrada de `prod` sem o lancador, porque o
         # compose de `staging` da os segredos pelo `environment`. O manifesto usa a de `prod`;
@@ -250,15 +261,12 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
         raise FormaDesconhecida(f"`{nome}`: a `entrypoint` de staging nao e a de prod sem o lancador")
 
     saude = leitor.mapa(chaves, "healthcheck")
-    teste = leitor.lista(saude, "test")
+    # A sonda de `prod` que precisa dos segredos passa ja pelo lancador; no cluster e o gerador que
+    # lho poe a frente (`gerar._sonda`), e uma vez chega.
+    teste = [x.removeprefix(" ".join(LANCADOR) + " ") for x in leitor.lista(saude, "test")]
     if teste[0] not in ("CMD", "CMD-SHELL"):
         raise FormaDesconhecida(f"`{nome}`: sonda `{teste[0]}`")
-    volumes = []
-    for bruto in leitor.lista(chaves, "volumes"):
-        partes = bruto.split(":")
-        if len(partes) not in (2, 3) or partes[2:] not in ([], ["ro"]):
-            raise FormaDesconhecida(f"`{nome}`: volume `{bruto}`")
-        volumes.append((partes[0], partes[1], len(partes) == 3))
+    volumes = _volumes(leitor, nome, chaves)
     portas = leitor.lista(chaves, "ports")
     if portas not in ([], ["443:8443"]):
         raise FormaDesconhecida(f"`{nome}`: portas {portas}")
@@ -268,7 +276,7 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
         grupos=tuple(int(x) for x in leitor.lista(chaves, "group_add")),
         entrada=entrada, comando=comando, literais=literais, do_deploy=do_deploy,
         tmpfs=tuple(_tmpfs(x) for x in leitor.lista(chaves, "tmpfs")), volumes=tuple(volumes),
-        redes=tuple(leitor.lista(chaves, "networks")), memoria_mib=_mib(texto("mem_limit")), cpus=texto("cpus"),
+        redes=_redes(leitor, chaves), memoria_mib=_mib(texto("mem_limit")), cpus=texto("cpus"),
         replicas=int(leitor.escalar(leitor.mapa(chaves, "deploy")["replicas"])) if "deploy" in chaves else 1,
         sonda=tuple(x.replace("$$", "$") for x in teste[1:]), sonda_em_shell=teste[0] == "CMD-SHELL",
         sonda_tempos={k: _segundos(leitor.escalar(saude[k])) for k in ("interval", "timeout")}
@@ -280,21 +288,60 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
     )
 
 
-def destinos(raiz: Path) -> dict[str, frozenset[str]]:
-    """Os FQDN que cada servico declara na lista dele (`infra/egress/` e `services/*/egress.yaml`)."""
+def _redes(leitor: Leitor, chaves: dict) -> tuple[str, ...]:
+    """Uma lista de nomes, ou um mapa de nome para opcoes (um `aliases:`, que o cluster nao tem)."""
+    no = leitor.no(chaves, "networks")
+    if no is not None and no.filhos and all(f.chave is not None for f in no.filhos):
+        return tuple(leitor.mapa(chaves, "networks"))
+    return tuple(leitor.lista(chaves, "networks"))
+
+
+def _volumes(leitor: Leitor, nome: str, chaves: dict) -> list[tuple[str, str, bool]]:
+    """(origem, destino, so de leitura), sem o que o lancador de `prod` monta."""
+    no = leitor.no(chaves, "volumes")
+    volumes = []
+    for bruto in no.filhos if no is not None else ():
+        item = leitor.doc.resolver(bruto)
+        if item.filhos:
+            campos = leitor.doc.mapa(item)
+            if set(campos) - {"type", "source", "target", "read_only", "bind"}:
+                raise FormaDesconhecida(f"`{nome}`: volume com {sorted(campos)}")
+            origem, destino = leitor.escalar(campos["source"]), leitor.escalar(campos["target"])
+            so_leitura = "read_only" in campos and leitor.escalar(campos["read_only"]) == "true"
+        else:
+            texto = leitor.escalar(item)
+            partes = texto.split(":")
+            if len(partes) not in (2, 3) or partes[2:] not in ([], ["ro"]):
+                raise FormaDesconhecida(f"`{nome}`: volume `{texto}`")
+            origem, destino, so_leitura = partes[0], partes[1], len(partes) == 3
+        if destino in DO_LANCADOR:
+            continue
+        if "$" in origem:
+            raise FormaDesconhecida(f"`{nome}`: volume `{origem}`")
+        volumes.append((origem, destino, so_leitura))
+    return volumes
+
+
+def destinos(raiz: Path, amb: Ambiente = STAGING) -> dict[str, frozenset[str]]:
+    """Os FQDN que cada servico declara na lista dele (`infra/egress/` e `services/*/egress.yaml`).
+
+    Um destino com `so_em` so conta no ambiente que nomeia.
+    """
     resultado = {}
     ficheiros = [*(raiz / "infra" / "egress").glob("*.yaml"), *(raiz / "services").glob("*/egress.yaml")]
     for ficheiro in sorted(ficheiros):
         dados = load_file(ficheiro)
         if dados.get("por_omissao") != "negar":
             raise FormaDesconhecida(f"{ficheiro.name}: `por_omissao` nao e `negar`")
-        resultado[str(dados["servico"])] = frozenset(str(d["fqdn"]) for d in dados.get("destinos") or [])
+        resultado[str(dados["servico"])] = frozenset(
+            str(d["fqdn"]) for d in dados.get("destinos") or [] if d.get("so_em", amb.nome) == amb.nome
+        )
     return resultado
 
 
-def lista(raiz: Path) -> tuple[dict[str, str], dict[str, str]]:
+def lista(raiz: Path, amb: Ambiente = STAGING) -> tuple[dict[str, str], dict[str, str]]:
     """(os servicos sem manifesto, os que correm por ligar), cada um com a razao."""
-    dados = load_file(raiz / LISTA)
+    dados = load_file(raiz / amb.lista)
     return tuple(  # type: ignore[return-value]
         {str(x["nome"]): str(x["razao"]) for x in dados.get(chave) or []} for chave in ("fora", "por_ligar")
     )

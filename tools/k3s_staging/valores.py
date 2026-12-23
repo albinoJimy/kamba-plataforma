@@ -37,9 +37,10 @@ from env_dev import gerar as env_dev
 from kamba_yaml import load_file
 
 from . import fonte
+from .ambiente import STAGING, Ambiente
 
-CONFIGURACAO = "infra/k3s/staging/configuracao.yaml"
-SEGREDO = "kamba-staging-valores"
+CONFIGURACAO = STAGING.configuracao
+SEGREDO = STAGING.segredo
 #: Os nomes das chaves e uma versao que sobe quando um valor muda: tudo o que se le de fora do no.
 #: Ler o Secret, mesmo so para os nomes, traz o objecto inteiro pela API (achado da revisao).
 NOMES = "kamba-staging-valores-nomes"
@@ -89,8 +90,9 @@ def _exigir_cifrado(nome: str, como: Mapping[str, str], configuracao: "Configura
 
 
 class Configuracao:
-    def __init__(self, raiz: Path, caminho: Path | None = None) -> None:
-        dados = load_file(caminho or raiz / CONFIGURACAO)
+    def __init__(self, raiz: Path, caminho: Path | None = None, amb: Ambiente = STAGING) -> None:
+        dados = load_file(caminho or raiz / amb.configuracao)
+        self.ambiente = amb
         self.valores: dict[str, str] = {str(k): str(v) for k, v in (dados.get("valores") or {}).items()}
         self.terceiros: set[str] = {str(x) for x in dados.get("terceiros") or []}
         self.do_no: dict[str, str] = {str(k): str(v) for k, v in (dados.get("do_no") or {}).items()}
@@ -176,7 +178,12 @@ class Classificacao:
         c = self.configuracao
         # Um valor do no vai ao Secret mesmo que o compose o tenha por opcional: o
         # `KAMBA_STORAGE_ENDPOINT_PUBLICO` (KAM-255) e `:-` no compose, e sem ele o painel fecha.
-        if nome in c.valores or (
+        if nome in c.valores:
+            return
+        if c.ambiente.tudo_do_cofre:
+            self._do_cofre(nome, exigida)
+            return
+        if (
             not exigida and nome not in c.terceiros and nome not in c.cifrados and nome not in c.do_no
         ):
             return
@@ -192,6 +199,19 @@ class Classificacao:
             self.base[nome] = ("do_no", c.do_no[nome])
         else:
             self.base[nome] = ("gerado", forma(nome))
+
+    def _do_cofre(self, nome: str, exigida: bool) -> None:
+        """Em `prod` nada se gera no no: o cofre da tudo, e o que e opcional vai vazio (ADR-L002 §10).
+
+        Uma cadeia de ligacao opcional nao se monta da senha: montada, ligava sempre o que o compose
+        deixa desligado ate alguem a dar.
+        """
+        composto = compostos(nome) if exigida else None
+        if composto is None:
+            self.base[nome] = ("cofre", "")
+            return
+        for dentro in _INTERPOLACAO.finditer(composto):
+            self._classificar(dentro["nome"], True)
 
 
 def _aspas(texto: str) -> str:
@@ -240,6 +260,7 @@ def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, li
     """(o texto que o lancador carrega, as chaves do Secret que ele le)."""
     lidos: set[str] = set()
     corpo: list[str] = []
+    c = classificacao.configuracao
     for chave, modelo in sorted(servico.do_deploy.items()):
         exigida = (servico.nome, chave) in classificacao.exigidas
         corpo.append(f'{chave}="{_converter(modelo, classificacao, exigida, lidos)}"')
@@ -252,7 +273,7 @@ def molde(servico: fonte.Servico, classificacao: Classificacao) -> tuple[str, li
                 montados[nome] = _converter(composto, classificacao, True, lidos)
     cabeca = [
         "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.",
-        f"# Os valores leem-se de {PASTA}, um ficheiro por chave, do Secret `{SEGREDO}`.",
+        f"# Os valores leem-se de {PASTA}, um ficheiro por chave, do Secret `{c.ambiente.segredo}`.",
     ]
     leituras = [f"IFS= read -r {n} < {PASTA}/{n} || :" for n in sorted(lidos)]
     sobra = sorted((lidos | set(montados)) - set(servico.do_deploy))

@@ -2955,7 +2955,7 @@ alerta `pay_cobranca_recusada_<motivo>`, e a encomenda fica `criada` com o stock
 **A reconciliação** corrige o `"activa"` lendo o estado da base pelo `podeCobrar`: reconciliam-se `ativo` e
 `teste_sandbox_ok`, que é o estado da conta de `staging` (linha (q)). Com só o `ativo`, a volta não lhe tocava.
 
-**Decisão técnica minha, reversível:** a subscrição ao `order.created` entra por ambiente (a linha do `pay` no `db/subscricoes_staging.py`,
+**Decisão técnica minha, reversível:** a subscrição ao `order.created` entra por ambiente (a linha do `pay` no `db/subscricoes.py`,
 passo do `db/preparar_staging.py`) e não por revisão. **Decisão do fundador de 2026-12-02 (opção A, pela coordenação):** o
 `services/pay` é um serviço próprio, com a linha «só `staging`, ADR-L013 (m)» no
 `../docs/tecnica/09_Topologia_Operacao_Escala.md` §3.1, que o `tools/lint_arch` e o enum do `/healthz` espelham; não entra
@@ -3209,7 +3209,7 @@ As quatro perguntas, com as opções que foram ao fundador:
 **Enquanto o processo não estiver ligado**, a regra fica a do KAM-276: a limpeza só liberta stock depois do fim da
 referência (24 h) mais a folga, ou passando a encomenda a `expirada` na mesma operação. Ligado quer dizer três coisas
 juntas em `staging`: o serviço de pagamentos com esta versão (o ciclo `expiracao-das-cobrancas`), a linha
-`com_pagamentos → payment.expired` do `../db/subscricoes_staging.py` e o `CronJob` `encomendas-sem-referencia`.
+`com_pagamentos → payment.expired` do `../db/subscricoes.py` e o `CronJob` `encomendas-sem-referencia`.
 
 **Quando estiver ligado:**
 
@@ -3241,7 +3241,7 @@ juntas em `staging`: o serviço de pagamentos com esta versão (o ciclo `expirac
   caminho normal re-reserva a linha cuja reserva já saiu, ou paga com `pagamento_tardio_sem_stock`; a reserva da criação
   vive 24 h 15 min; o varrimento `../services/com/src/orders/sem_referencia.ts` cancela a `criada` sem cobrança, com a
   tranca, o motivo `sem_referencia` e a reserva libertada com o motivo `cancelada`.
-- **Configuração de `staging`**: a linha `com_pagamentos → payment.expired` no `../db/subscricoes_staging.py`, o
+- **Configuração de `staging`**: a linha `com_pagamentos → payment.expired` no `../db/subscricoes.py`, o
   `CronJob` `encomendas-sem-referencia` (de 5 em 5 min) e o ciclo `expiracao-das-cobrancas` no
   `../infra/k3s/staging/jobs.yaml`, com o manifesto gerado. **A ordem de implantação** é a que o
   `../db/preparar_staging.py` já tem: o passo `subscricoes` antes das imagens. Uma imagem nova do COM sem a linha recusa
@@ -3425,7 +3425,7 @@ Só dá `verificado` com o controlo aceite, o primeiro `DELETE` aceite e o pagam
 
 **O que o guião não resolve.** O `outcome` não leva uuids, porque o *logger* recusa mais de seis algarismos. Por isso o guião não mostra que cobrança pagou. Com uma referência pagável de outra corrida, o `pagar` pagava essa: antes do 2.7 confirma-se no painel que só a da corrida está por pagar. Outro risco: o `kubectl exec` arranca um segundo `node` no contentor do `pay` (limite de 256Mi). Não se mediu, e a `saude` da corrida apanha um reinício.
 
-**A referência pagável cancela-se com a encomenda** no `../services/pay/src/cancelamento.ts`. O consumidor do `pay` passa a receber o `order.cancelled` e o `order.expired` (`../db/subscricoes_staging.py`). Os dois eventos são validados contra o contrato, e a cobrança só se cancela pelo `cancelCharge` se estiver `emitida` e antes do `valid_until`. Os outros casos:
+**A referência pagável cancela-se com a encomenda** no `../services/pay/src/cancelamento.ts`. O consumidor do `pay` passa a receber o `order.cancelled` e o `order.expired` (`../db/subscricoes.py`). Os dois eventos são validados contra o contrato, e a cobrança só se cancela pelo `cancelCharge` se estiver `emitida` e antes do `valid_until`. Os outros casos:
 
 - **Cobrança `iniciada`:** levanta, porque o `PUT` seguinte da emissão tornava pagável o que se apagasse agora. A repetição cancela-a.
 - **Cobrança vencida, paga, expirada ou sem referência:** não pede nada.
@@ -3434,7 +3434,7 @@ Só dá `verificado` com o controlo aceite, o primeiro `DELETE` aceite e o pagam
 
 **A falha do facilitador levanta:** o consumo reverte e o BullMQ repete o evento, até à DLQ. A encomenda já está fechada no COM, numa transacção que não é esta. O `../docs/tecnica/03` §12 passa a dar ao PAY a acção nos dois eventos (versão 1.14).
 
-**A ligação ensaia-se,** e não só as funções. O efeito do consumidor vive em `../services/pay/src/consumo.ts`, que o `server.ts` usa. `../services/pay/tests/consumo.test.ts` passa os três eventos por ele e cruza o `EVENTOS_DO_PAY` com as linhas do `pay` no `../db/subscricoes_staging.py`, nos dois sentidos.
+**A ligação ensaia-se,** e não só as funções. O efeito do consumidor vive em `../services/pay/src/consumo.ts`, que o `server.ts` usa. `../services/pay/tests/consumo.test.ts` passa os três eventos por ele e cruza o `EVENTOS_DO_PAY` com as linhas do `pay` no `../db/subscricoes.py`, nos dois sentidos.
 
 **Hoje a acção está adormecida.** Com o COM de hoje, nenhum evento chega com a referência ainda pagável:
 

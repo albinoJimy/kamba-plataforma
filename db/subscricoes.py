@@ -1,11 +1,17 @@
-"""As subscricoes dos consumidores de `staging` (KAM-279). Corre como o dono das tabelas.
+"""As subscricoes dos consumidores de pagamentos, para qualquer ambiente (KAM-279). Corre como o dono das tabelas.
 
-    python db/subscricoes_staging.py
+    python db/subscricoes.py
 
 O dicionario §3.48 diz que a linha de `evt_subscricoes` de um consumidor e
-**configuracao de implantacao e nao migracao**: uma revisao subscrevia tambem
-`prod`, onde o processo nao corre, e o publicador enchia filas sem leitor. Por isso
-entra aqui, pelo passo `subscricoes` do `db/preparar_staging.py`.
+**configuracao de implantacao e nao migracao**: uma revisao subscrevia tambem um
+ambiente onde o processo nao corre, e o publicador enchia filas sem leitor. Por isso
+entra aqui, por um passo da instalacao, depois de o `alembic` acabar.
+
+**Uma lista so, para `staging` e para `prod` (KAM-428):** o ficheiro nao pergunta em
+que ambiente esta. Em `staging` corre-o o passo `subscricoes` do
+`db/preparar_staging.py`; em `prod` corre-o o mesmo passo quando houver instalacao, e
+ate la nada o chama. **Numa loja sem conta de pagamento activa**, o `order.created` do
+`pay` acaba numa recusa `sem_conta`, e o cliente recebe essa mensagem.
 
     com_pagamentos   os dois eventos que pagam, a referencia emitida (1A do
                      KAM-277) e a cobranca expirada (1A do KAM-289), activos e com
@@ -14,8 +20,7 @@ entra aqui, pelo passo `subscricoes` do `db/preparar_staging.py`.
     pay              o `order.created` (KAM-278), que o servico de pagamentos le
                      para emitir a referencia. Sem ordem: o `order.created` nao e
                      de `payment.%`, e a ordem por encomenda que a 1A pede e a do
-                     consumidor do COM, nao esta. O de `prod` esta
-                     descrito e por semear (KAM-428). E o `order.cancelled` e o
+                     consumidor do COM, nao esta. E o `order.cancelled` e o
                      `order.expired` (KAM-297), para cancelar a referencia ainda
                      pagavel; sem ordem, pela mesma razao.
 

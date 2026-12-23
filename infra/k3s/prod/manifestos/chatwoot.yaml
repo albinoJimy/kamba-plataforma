@@ -1,0 +1,206 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.prod.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "chatwoot-segredos"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "chatwoot"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-prod-valores`.\nIFS= read -r CHATWOOT_DB < /run/kamba/valores/CHATWOOT_DB || :\nIFS= read -r CHATWOOT_DB_PASSWORD < /run/kamba/valores/CHATWOOT_DB_PASSWORD || :\nIFS= read -r CHATWOOT_DB_USER < /run/kamba/valores/CHATWOOT_DB_USER || :\nIFS= read -r CHATWOOT_FRONTEND_URL < /run/kamba/valores/CHATWOOT_FRONTEND_URL || :\nIFS= read -r CHATWOOT_SECRET_KEY_BASE < /run/kamba/valores/CHATWOOT_SECRET_KEY_BASE || :\nIFS= read -r KAMBA_SECRET_QUEUE_PASSWORD < /run/kamba/valores/KAMBA_SECRET_QUEUE_PASSWORD || :\nFRONTEND_URL=\"${CHATWOOT_FRONTEND_URL:?}\"\nPOSTGRES_DATABASE=\"${CHATWOOT_DB:-kamba_chatwoot}\"\nPOSTGRES_PASSWORD=\"${CHATWOOT_DB_PASSWORD:?}\"\nPOSTGRES_USERNAME=\"${CHATWOOT_DB_USER:?}\"\nREDIS_URL=\"redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?}@queue:6379/1\"\nSECRET_KEY_BASE=\"${CHATWOOT_SECRET_KEY_BASE:?}\"\nunset CHATWOOT_DB CHATWOOT_DB_PASSWORD CHATWOOT_DB_USER CHATWOOT_FRONTEND_URL CHATWOOT_SECRET_KEY_BASE KAMBA_SECRET_QUEUE_PASSWORD\n"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "chatwoot"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "chatwoot"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "chatwoot"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "chatwoot"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "chatwoot"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "chatwoot"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "chatwoot"
+            kamba/rede-atendimento: "sim"
+            kamba/rede-atendimento-dados: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "chatwoot"
+              image: "chatwoot/chatwoot:v4.18.0@sha256:b419dded7e9d2f54a24fd427b74ba7e6069d601b500618045c1eb6c01a1cc9a1"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+              args:
+                - "bundle"
+                - "exec"
+                - "rails"
+                - "server"
+                - "-b"
+                - "0.0.0.0"
+                - "-p"
+                - "3000"
+              env:
+                - name: "DISABLE_ENTERPRISE"
+                  value: "true"
+                - name: "ENABLE_ACCOUNT_SIGNUP"
+                  value: "false"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "INSTALLATION_ENV"
+                  value: "docker"
+                - name: "NODE_ENV"
+                  value: "production"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal"
+                - name: "POSTGRES_HOST"
+                  value: "postgres"
+                - name: "RAILS_ENV"
+                  value: "production"
+                - name: "SAFE_FETCH_ALLOW_PRIVATE_NETWORK"
+                  value: "true"
+              readinessProbe:
+                exec:
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                    - "/bin/sh"
+                    - "-c"
+                    - "wget -qO- http://127.0.0.1:3000/api || exit 1"
+                failureThreshold: 10
+                periodSeconds: 30
+                timeoutSeconds: 10
+              resources:
+                limits:
+                  cpu: "2000m"
+                  memory: "3072Mi"
+                requests:
+                  cpu: "200m"
+                  memory: "1536Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1001
+                runAsNonRoot: true
+                runAsUser: 1001
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/app/tmp"
+                  name: "memoria-1"
+                - mountPath: "/app/log"
+                  name: "memoria-2"
+                - mountPath: "/app/storage"
+                  name: "memoria-3"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+                - mountPath: "/run/base-preparada"
+                  name: "base"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1001
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "128Mi"
+              name: "memoria-0"
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "256Mi"
+              name: "memoria-1"
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-2"
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "256Mi"
+              name: "memoria-3"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - configMap:
+                      name: "chatwoot-segredos"
+                  - secret:
+                      items:
+                        - key: "CHATWOOT_DB"
+                          path: "valores/CHATWOOT_DB"
+                        - key: "CHATWOOT_DB_PASSWORD"
+                          path: "valores/CHATWOOT_DB_PASSWORD"
+                        - key: "CHATWOOT_DB_USER"
+                          path: "valores/CHATWOOT_DB_USER"
+                        - key: "CHATWOOT_FRONTEND_URL"
+                          path: "valores/CHATWOOT_FRONTEND_URL"
+                        - key: "CHATWOOT_SECRET_KEY_BASE"
+                          path: "valores/CHATWOOT_SECRET_KEY_BASE"
+                        - key: "KAMBA_SECRET_QUEUE_PASSWORD"
+                          path: "valores/KAMBA_SECRET_QUEUE_PASSWORD"
+                      name: "kamba-prod-valores"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"
+          initContainers:
+            - name: "espera-pela-base"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "python"
+                - "-c"
+                - "import socket, sys, time\nfor _ in range(120):\n    try:\n        socket.create_connection((\"postgres\", 5432), 2).close()\n        sys.exit(0)\n    except OSError:\n        time.sleep(1)\nsys.exit(\"a base nao respondeu em 120 s\")\n"
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "64Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "32Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"

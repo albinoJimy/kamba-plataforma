@@ -1993,7 +1993,9 @@ services:
     memswap_limit: 5120m
     cpus: 2.0
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"]
+      # Pelo TCP, como em `staging` (KAM-273): o servidor temporario do `initdb` so escuta no
+      # *socket*, e a sonda por ele dava a base por pronta a meio do `initdb`.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"]
       interval: 10s
       timeout: 5s
       retries: 20

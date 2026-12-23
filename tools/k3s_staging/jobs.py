@@ -1,7 +1,7 @@
-"""Os *jobs* de `staging`: o inventario versionado e os `CronJob` que dele se geram (KAM-280).
+"""Os *jobs* de cada ambiente: o inventario versionado e os `CronJob` que dele se geram (KAM-280).
 
     infra/k3s/staging/jobs.yaml          o inventario, um *job* por entrada
-    infra/k3s/staging/manifestos/30-jobs.yaml   gerado: um `CronJob` por *job* agendado
+    infra/k3s/<ambiente>/manifestos/30-jobs.yaml   gerado: um `CronJob` por *job* agendado
 
 Cada entrada diz o ponto de entrada (ficheiro e simbolo, e a linha calcula-se), o papel
 da base, a periodicidade com a fonte, onde corre hoje e quem o chama. O `estado` e um
@@ -28,8 +28,10 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError, load_file
 
 from . import fonte, gerar, valores
+from .ambiente import INVENTARIO_DOS_JOBS as INVENTARIO
+from .ambiente import STAGING, Ambiente
 
-INVENTARIO = "infra/k3s/staging/jobs.yaml"
+#: O de `staging`, que o `aplicar` leva ao cluster.
 MANIFESTO = f"{gerar.MANIFESTOS}/30-jobs.yaml"
 ESTADOS = ("agendado", "ciclo_proprio", "dentro_de", "por_agendar")
 
@@ -102,7 +104,12 @@ def _texto(entrada: Mapping, chave: str, nome: str, obrigatorio: bool = True) ->
     return " ".join(valor.split())
 
 
-def ler(raiz: Path) -> list[Job]:
+def manifesto(amb: Ambiente) -> str:
+    return f"{amb.manifestos}/30-jobs.yaml"
+
+
+def ler(raiz: Path, amb: Ambiente = STAGING) -> list[Job]:
+    """O inventario, com o que o ambiente troca no que cada *job* leva."""
     try:
         dados = load_file(raiz / INVENTARIO)
     except YamlSubsetError as erro:
@@ -129,7 +136,9 @@ def ler(raiz: Path) -> list[Job]:
             modelo=str(entrada["modelo"]) if agendado else None,
             comando=tuple(str(x) for x in entrada.get("comando") or ()),
             redes=tuple(str(x) for x in entrada.get("redes") or ()),
-            ambiente={str(k): str(v) for k, v in (entrada.get("ambiente") or {}).items()},
+            ambiente={
+                str(k): amb.literais_dos_jobs.get(str(k), str(v)) for k, v in (entrada.get("ambiente") or {}).items()
+            },
             prazo=int(entrada["prazo_s"]) if agendado else None,
             cron=str(entrada["cron"]) if agendado else None,
             servico=str(entrada["servico"]) if estado == "ciclo_proprio" else None,
@@ -166,13 +175,15 @@ def molde(job: Job, modelo: fonte.Servico, classificacao: valores.Classificacao)
     return valores.molde(dataclasses.replace(modelo, nome=job.nome, do_deploy=do_deploy), classificacao)
 
 
-def cronjob(raiz: Path, job: Job, modelo: fonte.Servico, chaves: list[str]) -> dict:
+def cronjob(
+    raiz: Path, job: Job, modelo: fonte.Servico, chaves: list[str], amb: Ambiente = STAGING,
+) -> dict:
     literais, _ = literais_e_segredos(job)
     volumes: list[dict] = []
     montagens: list[dict] = []
     pares = [gerar.memoria(f"memoria-{i}", c, t) for i, (c, t) in enumerate(modelo.tmpfs)]
     # O molde do *job* e so as chaves que ele le, como num servico: o papel da base e o dele.
-    pares.append(gerar.montagem_dos_segredos(f"{job.nome}-segredos", chaves))
+    pares.append(gerar.montagem_dos_segredos(f"{job.nome}-segredos", chaves, amb))
     pares.append((
         {"configMap": {"name": gerar.MARCA, "optional": False}, "name": gerar.GATILHO},
         {"mountPath": gerar.GATILHO_EM, "name": gerar.GATILHO, "readOnly": True},
@@ -193,14 +204,14 @@ def cronjob(raiz: Path, job: Job, modelo: fonte.Servico, chaves: list[str]) -> d
         "securityContext": gerar.endurecimento(modelo.uid, modelo.gid),
         "volumeMounts": montagens,
     }
-    meta: dict = {"name": job.nome, "namespace": gerar.ESPACO, "labels": {gerar.NOME: job.nome}}
+    meta: dict = {"name": job.nome, "namespace": amb.espaco, "labels": {gerar.NOME: job.nome}}
     if modelo.dockerfile:
         meta["annotations"] = {gerar.ORIGEM: modelo.dockerfile}
     return {
         "apiVersion": "batch/v1",
         "kind": "CronJob",
         "metadata": meta,
-        "spec": {
+        "spec": ({"suspend": True} if job.nome in amb.suspensos else {}) | {
             "schedule": job.cron,
             "timeZone": "Etc/UTC",
             # Nunca dois ao mesmo tempo, e o que se atrasou mais do que um prazo nao arranca.
@@ -246,20 +257,24 @@ def modelos(servicos: Mapping[str, fonte.Servico]) -> dict[str, fonte.Servico]:
     return {**servicos, MODELO_DA_BASE: modelo_da_base()}
 
 
-def classificacao_de(raiz: Path, servicos: Mapping[str, fonte.Servico]) -> valores.Classificacao:
-    return valores.Classificacao(raiz, servicos, valores.Configuracao(raiz))
+def classificacao_de(
+    raiz: Path, servicos: Mapping[str, fonte.Servico], amb: Ambiente = STAGING,
+) -> valores.Classificacao:
+    return valores.Classificacao(raiz, servicos, valores.Configuracao(raiz, amb=amb))
 
 
-def compor(raiz: Path, servicos: Mapping[str, fonte.Servico]) -> dict:
+def compor(raiz: Path, servicos: Mapping[str, fonte.Servico], amb: Ambiente = STAGING) -> dict:
     """Os moldes e os `CronJob`, num ficheiro so."""
     lista = []
-    classificacao = classificacao_de(raiz, servicos)
+    classificacao = classificacao_de(raiz, servicos, amb)
     todos = modelos(servicos)
-    for job in agendados(ler(raiz)):
+    for job in agendados(ler(raiz, amb)):
         if job.modelo not in todos:
             raise InventarioInvalido(f"`{job.nome}`: o modelo `{job.modelo}` nao e um servico com manifesto")
         corpo, chaves = molde(job, todos[job.modelo], classificacao)
-        lista += [gerar.configmap_do_molde(job.nome, corpo), cronjob(raiz, job, todos[job.modelo], chaves)]
+        lista += [
+            gerar.configmap_do_molde(job.nome, corpo, amb), cronjob(raiz, job, todos[job.modelo], chaves, amb),
+        ]
     return {"apiVersion": "v1", "kind": "List", "items": lista}
 
 
@@ -279,7 +294,7 @@ def papel_de(variavel: str) -> str | None:
 
 
 def do_cofre(variavel: str, classificacao: valores.Classificacao) -> bool:
-    """O valor existe em `staging`: no Secret dos valores, na configuracao, ou montado de uma senha."""
+    """O valor existe no ambiente: no Secret dos valores, na configuracao, ou montado de uma senha."""
     return (
         variavel in classificacao.base or variavel in classificacao.configuracao.valores
         or valores.compostos(variavel) is not None
@@ -297,13 +312,13 @@ def linha_do_simbolo(raiz: Path, job: Job) -> int | None:
 
 
 def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str, fonte.Servico],
-           inventario: list[Job] | None = None) -> list[str]:
+           inventario: list[Job] | None = None, amb: Ambiente = STAGING) -> list[str]:
     """O inventario contra o repositorio, e os `CronJob` contra o inventario."""
-    jobs = ler(raiz) if inventario is None else inventario
+    jobs = ler(raiz, amb) if inventario is None else inventario
     achados: list[str] = []
     nomes = [j.nome for j in jobs]
     achados += [f"{n}: duas entradas no inventario" for n in sorted({n for n in nomes if nomes.count(n) > 1})]
-    classificacao = classificacao_de(raiz, servicos)
+    classificacao = classificacao_de(raiz, servicos, amb)
     implantacoes = {o["metadata"]["name"] for x in objectos.values() for o in x if o["kind"] == "Deployment"}
     for job in jobs:
         if linha_do_simbolo(raiz, job) is None:
@@ -332,7 +347,7 @@ def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str
                 achados.append(f"{job.nome}: `{chave}` nao e uma so variavel obrigatoria (`${{X:?...}}`)")
             for variavel in _REFERENCIA.findall(valor):
                 if not do_cofre(variavel, classificacao):
-                    achados.append(f"{job.nome}: `{variavel}` nao esta nos valores de staging (o cofre nao a tem)")
+                    achados.append(f"{job.nome}: `{variavel}` nao esta nos valores de {amb.nome} (o cofre nao a tem)")
                 papel = papel_de(variavel)
                 if papel:
                     papeis.add(papel)
@@ -342,7 +357,8 @@ def varrer(raiz: Path, objectos: Mapping[str, list[dict]], servicos: Mapping[str
             achados.append(f"{job.nome}: liga como dono da instancia")
         if papeis != set(job.papeis):
             achados.append(f"{job.nome}: o ambiente da os papeis {sorted(papeis)} e o inventario diz {sorted(job.papeis)}")
-    achados += cronjobs(objectos, jobs)
+    achados += [f"{n}: suspenso, e nao e um job agendado" for n in sorted(set(amb.suspensos) - {j.nome for j in agendados(jobs)})]
+    achados += cronjobs(objectos, jobs, amb)
     return achados
 
 
@@ -367,7 +383,7 @@ def _como_modulo(ficheiro: str) -> str:
     return ".".join(partes)
 
 
-def cronjobs(objectos: Mapping[str, list[dict]], jobs: list[Job]) -> list[str]:
+def cronjobs(objectos: Mapping[str, list[dict]], jobs: list[Job], amb: Ambiente = STAGING) -> list[str]:
     """Cada `CronJob` tem a sua linha, e as tres coisas do criterio: papel, concorrencia, prazo."""
     achados = []
     por_nome = {j.nome: j for j in agendados(jobs)}
@@ -396,7 +412,7 @@ def cronjobs(objectos: Mapping[str, list[dict]], jobs: list[Job]) -> list[str]:
             "o Pod so com chaves conferidas": set(pod) <= DO_POD,
             "o contentor so com chaves conferidas": all(set(c) <= DO_CONTENTOR for c in contentores),
             "volumes so dos tipos conferidos": all(set(v) - {"name"} <= VOLUMES for v in pod.get("volumes", [])),
-            "nenhum segredo alheio": set(segredos_montados) <= {valores.SEGREDO} and len(segredos_montados) <= 1,
+            "nenhum segredo alheio": set(segredos_montados) <= {amb.segredo} and len(segredos_montados) <= 1,
             "o papel da base e o declarado": job is None or papeis_montados == set(job.papeis),
             "sem $( no comando": not any(
                 "$(" in x for c in contentores for x in [*c.get("command", []), *c.get("args", [])]
@@ -407,6 +423,7 @@ def cronjobs(objectos: Mapping[str, list[dict]], jobs: list[Job]) -> list[str]:
             "prazo de arranque": isinstance(especificacao.get("startingDeadlineSeconds"), int)
             and especificacao["startingDeadlineSeconds"] > 0
             and (job is None or especificacao["startingDeadlineSeconds"] == job.prazo),
+            "parado so onde a lista o diz": especificacao.get("suspend", False) is (nome in amb.suspensos),
             "sem repeticao sem limite": trabalho.get("backoffLimit") == TENTATIVAS
             and pod.get("restartPolicy") == "Never",
             "falhas no historico": especificacao.get("failedJobsHistoryLimit") == HISTORICO_FALHAS,

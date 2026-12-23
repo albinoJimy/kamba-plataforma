@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from k3s_staging import cli, fonte, gerar, yaml_estrito
+from k3s_staging.ambiente import STAGING
 from supply_chain import arvore_yaml
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -167,12 +168,12 @@ class TestGerar(unittest.TestCase):
 
     def test_as_diferencas_sao_as_da_lista(self):
         """O que o manifesto diz diferente do compose e o que esta em duas tabelas, e mais nada."""
-        self.assertEqual(set(gerar.COMANDOS), {("prometheus", "--storage.tsdb.retention.time=15d")})
+        self.assertEqual(set(STAGING.comandos), {("prometheus", "--storage.tsdb.retention.time=15d")})
         # O valor, e nao so a chave: e o que diz que endereco conta para os limites de pedidos.
-        self.assertEqual(gerar.AMBIENTE, {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2")})
+        self.assertEqual(STAGING.literais, {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2")})
         texto = (RAIZ / gerar.MANIFESTOS / "onboarding-web.yaml").read_text(encoding="utf-8")
         self.assertIn('name: "ONBOARDING_PROXIES_DE_CONFIANCA"\n                  value: "2"\n', texto)
-        self.assertEqual(set(gerar.TROCADOS), {"./envoy/envoy.yaml", "./staging/Caddyfile"})
+        self.assertEqual(set(STAGING.trocados), {"./envoy/envoy.yaml", "./staging/Caddyfile"})
 
     def test_o_resolvedor_so_conhece_o_cluster(self):
         self.assertNotIn("forward", gerar.COREFILE)

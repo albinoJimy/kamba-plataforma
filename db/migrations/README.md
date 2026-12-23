@@ -51,8 +51,9 @@ primeiros comandos a cada `up`, e os serviços que abrem a base esperam por ele.
 
 **Em `staging` corre o `db/preparar_staging.py`** (KAM-273), entre o `up` dos dados e o
 `up` do resto. São seis passos, por esta ordem: o `bootstrap.py` (com a senha do
-LiteLLM), o `alembic upgrade head`, as subscrições dos consumidores que só este ambiente corre
-(`db/subscricoes_staging.py`, KAM-279 e KAM-278: só aqui, e por isso não são revisão), o
+LiteLLM), o `alembic upgrade head`, as subscrições dos consumidores de pagamentos
+(`db/subscricoes.py`, KAM-279 e KAM-278: configuração de implantação, e por isso não são revisão; a mesma lista serve
+produção, KAM-428), o
 `db/papel_do_chatwoot.py`, o
 `rails db:chatwoot_prepare` na imagem do Chatwoot, e o *bucket* do STO se o `seaweedfs`
 correr. O primeiro que falha pára tudo: o código é 1, o nome dele sai no `stderr` com os

@@ -1,0 +1,20 @@
+# A configuração da pilha de produção no cluster que não é segredo (KAM-428).
+#
+# `valores`: literais, que os moldes dos serviços escrevem tal e qual. **Tudo o resto vem do cofre**
+# (projecto Doppler `kamba`, configuração `prd`), pelo Secret `kamba-prod-valores`: nada se gera no nó,
+# ao contrário de `staging`. O Secret leva uma chave por cada nome que os moldes lêem, e vazia quando o
+# nome é opcional e não há valor; sem a chave, o Pod não arranca.
+#
+# O que aqui falta de propósito, porque ninguém o decidiu ainda: o *bucket*, a região e o país do
+# armazenamento, os endereços públicos e a base do Chatwoot. Entram pelo cofre até haver decisão.
+
+version: 1
+valores:
+  KAMBA_DB_NAME: kamba_platform
+  POSTGRES_DB: kamba_platform
+  POSTGRES_USER: kamba_admin
+  # A D6 fechou por SeaweedFS nos servidores do fundador (2026-12-05), que é o serviço desta pilha.
+  KAMBA_STORAGE_ENDPOINT: http://seaweedfs:8333
+  KAMBA_STORAGE_DESTINO_PROVIDER: seaweedfs
+  # A mesma do `infra/envs/prod/env.yaml`: sem a D1 e sem a APD não há dados reais, e um ensaio compara as duas.
+  KAMBA_DATA_CLASS: synthetic

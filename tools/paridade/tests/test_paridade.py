@@ -62,7 +62,7 @@ class Caso(unittest.TestCase):
         self.escrever(descricao.STAGING, COMPOSE.format(ambiente="staging", mais=""))
         self.escrever(descricao.PROD, COMPOSE.format(ambiente="prod", mais=""))
         self.escrever(descricao.JOBS_STAGING, JOBS)
-        self.escrever(descricao.SUBSCRICOES_STAGING, "LINHAS = ()\n")
+        self.escrever(descricao.SUBSCRICOES, "LINHAS = ()\n")
         self.escrever(descricao.BORDA_STAGING, borda("/healthz"))
         self.escrever(descricao.BORDA_PROD, borda("/healthz"))
         self.escrever(cli.TABELA, TABELA)
@@ -148,13 +148,15 @@ class TestCheck(Caso):
         self.acusa("rede `outra`: só em staging")
 
     def test_uma_subscricao_so_num_dos_lados(self):
-        linha = 'LINHAS = (("pay", "order.created", 1, "cobrar", False),)\n'
-        self.escrever(descricao.SUBSCRICOES_STAGING, linha)
-        self.acusa("subscricao `pay:order.created`: só em staging")
-        self.escrever(descricao.SUBSCRICOES_PROD, linha)
+        """A fonte é uma: só difere se o serviço que a consome faltar num dos lados."""
+        self.escrever(descricao.SUBSCRICOES, 'LINHAS = (("com_pagamentos", "order.created", 1, "cobrar", False),)\n')
+        mais = "  com-pagamentos:\n    image: y\n"
+        self.escrever(descricao.STAGING, COMPOSE.format(ambiente="staging", mais=mais))
+        self.explicar("servico", "com-pagamentos")
+        self.acusa("subscricao `com_pagamentos:order.created`: só em staging")
+        self.escrever(cli.TABELA, TABELA)
+        self.escrever(descricao.PROD, COMPOSE.format(ambiente="prod", mais=mais))
         self.assertEqual(self.correr("check")[0], 0)
-        self.escrever(descricao.SUBSCRICOES_PROD, linha.replace("1,", "2,"))
-        self.acusa("subscricao `pay:order.created`: valor diferente")
 
     def test_uma_rota_ou_o_https_so_num_dos_lados(self):
         self.escrever(descricao.BORDA_STAGING, borda("/healthz", "/hooks/pay/*"))
@@ -190,9 +192,15 @@ class TestCheck(Caso):
         self.acusa("job `parado`: por agendar")
 
     def test_o_agendador_de_producao_conta_quando_existir(self):
-        self.escrever(descricao.JOBS_PROD, JOBS)
+        manifesto = 'items:\n  - kind: "CronJob"\n    metadata:\n      name: "purga"\n    spec:\n      schedule: "0 3 * * *"\n'
         self.escrever(cli.TABELA, "version: 1\ndiferencas: []\n")
+        self.escrever(descricao.JOBS_PROD, manifesto)
         self.assertEqual(self.correr("check")[0], 0)
+        # Descrito e parado não corre, nem o que corre dentro dele.
+        self.escrever(descricao.JOBS_PROD, manifesto + "      suspend: true\n")
+        saida = self.correr("check")[1]
+        for nome in ("purga", "particoes"):
+            self.assertIn(f"job `{nome}`: só em staging", saida)
 
     def test_uma_linha_sem_razao_sem_credor_ou_repetida(self):
         for de, para, texto in (
@@ -219,7 +227,7 @@ class TestCheck(Caso):
     def test_um_ficheiro_que_nao_se_le_nao_e_uma_pilha_igual(self):
         for relativo, texto in (
             (descricao.PROD, None), (descricao.PROD, "services:\n"), (descricao.BORDA_PROD, ":8443 {\n}\n"),
-            (descricao.SUBSCRICOES_STAGING, "OUTRO = ()\n"), (descricao.SUBSCRICOES_STAGING, "LINHAS = (\n"),
+            (descricao.SUBSCRICOES, "OUTRO = ()\n"), (descricao.SUBSCRICOES, "LINHAS = (\n"),
             (cli.TABELA, "version: 1\n"),
         ):
             with self.subTest(relativo=relativo, texto=texto):

@@ -12,13 +12,14 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import aplicar, atendimento, conversa, definicoes, fonte, gerar, jobs, jornada, lint, valores, yaml_estrito
+from .ambiente import AMBIENTES
 
 
 def main(argv: list[str] | None = None) -> int:
     analisador = argparse.ArgumentParser(prog="k3s_staging", description=__doc__)
     analisador.add_argument("--root", type=Path, default=Path("."))
     comandos = analisador.add_subparsers(dest="comando", required=True)
-    g = comandos.add_parser("gerar", help="os manifestos, a partir do compose")
+    g = comandos.add_parser("gerar", help="os manifestos dos dois ambientes, a partir do compose de cada um")
     g.add_argument("--verificar", action="store_true")
     comandos.add_parser("check", help="os manifestos versionados contra o compose")
     comandos.add_parser("jobs", help="o inventario dos jobs, com a linha de cada ponto de entrada (KAM-280)")
@@ -54,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         if opcoes.comando == "definicoes":
             return definicoes.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
-            mudados = gerar.gerar(raiz, escrever=not opcoes.verificar)
+            mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:
                 print(f"k3s_staging: {'desactualizado' if opcoes.verificar else 'escrito'}: {ficheiro}")
             return 1 if mudados and opcoes.verificar else 0

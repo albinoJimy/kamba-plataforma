@@ -1,0 +1,126 @@
+"""O que muda de um ambiente para o outro quando se geram os manifestos (KAM-428).
+
+O fundador decidiu a 2026-12-23 que a producao corre em k3s, «como em staging». O gerador
+e um so, e a fonte de cada ambiente e o compose dele: o que difere entre os dois esta aqui
+e nos quatro ficheiros da pasta do ambiente (`lista`, `configuracao` e, em `staging`,
+`saidas` e `jobs`). As diferencas entre os dois compose tem a razao em `infra/paridade.yaml`.
+
+**So se descreve.** O `aplicar`, o `segredos` e os outros comandos que falam com um cluster
+continuam a recusar tudo o que nao seja `staging`, e nada aqui os afrouxa.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from collections.abc import Mapping
+
+#: O inventario dos *jobs* e um so, para os dois ambientes.
+INVENTARIO_DOS_JOBS = "infra/k3s/staging/jobs.yaml"
+
+
+@dataclasses.dataclass(frozen=True)
+class Ambiente:
+    nome: str
+    #: O compose que descreve a pilha, e a borda que ele monta.
+    compose: str
+    borda_do_compose: str
+    #: A lista de saidas propria, de onde se gera um Envoy proprio. `None`: o ambiente usa o
+    #: `envoy.yaml` que o compose dele ja monta, gerado da allowlist de producao.
+    saidas: str | None
+    #: O que o manifesto diz diferente do compose, e porque: `(servico, argumento) -> argumento` e
+    #: `(servico, variavel) -> (valor no compose, valor no manifesto)`.
+    comandos: Mapping[tuple[str, str], str]
+    literais: Mapping[tuple[str, str], tuple[str, str]]
+    #: O que um *job* leva diferente do inventario, se la estiver: `variavel -> valor`.
+    literais_dos_jobs: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    #: Os *jobs* que ficam descritos e parados (`suspend: true`), com a razao.
+    suspensos: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    #: Os valores vem todos do cofre, e nenhum se gera no no. Um opcional que o compose le tambem
+    #: entra no Secret, vazio se nao houver: sem isso, a chave anterior de uma rotacao perdia-se calada.
+    tudo_do_cofre: bool = False
+
+    @property
+    def pasta(self) -> str:
+        return f"infra/k3s/{self.nome}"
+
+    @property
+    def espaco(self) -> str:
+        return f"kamba-{self.nome}"
+
+    @property
+    def manifestos(self) -> str:
+        return f"{self.pasta}/manifestos"
+
+    @property
+    def lista(self) -> str:
+        return f"{self.pasta}/lista.yaml"
+
+    @property
+    def configuracao(self) -> str:
+        return f"{self.pasta}/configuracao.yaml"
+
+    @property
+    def borda(self) -> str:
+        return f"{self.pasta}/Caddyfile"
+
+    @property
+    def envoy(self) -> str:
+        return f"{self.pasta}/envoy.yaml" if self.saidas else "infra/compose/envoy/envoy.yaml"
+
+    @property
+    def segredo(self) -> str:
+        return f"{self.espaco}-valores"
+
+    @property
+    def trocados(self) -> dict[str, str]:
+        """Os ficheiros que o compose monta e que o cluster troca por um gerado."""
+        borda = "./" + self.borda_do_compose.removeprefix("infra/compose/")
+        return {borda: self.borda} | ({"./envoy/envoy.yaml": self.envoy} if self.saidas else {})
+
+
+#: A frente do `proxy-tls` ha o Traefik do cluster (KAM-271): sao dois saltos, em qualquer ambiente.
+_DOIS_SALTOS = {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2")}
+
+STAGING = Ambiente(
+    nome="staging",
+    compose="infra/compose/docker-compose.staging.yml",
+    borda_do_compose="infra/compose/staging/Caddyfile",
+    saidas="infra/k3s/staging/saidas.yaml",
+    comandos={
+        # Linha (v) do ADR-L013: o manifesto toma o valor de `prod`.
+        ("prometheus", "--storage.tsdb.retention.time=15d"): "--storage.tsdb.retention.time=31d",
+    },
+    literais=_DOIS_SALTOS,
+)
+
+PROD = Ambiente(
+    nome="prod",
+    compose="infra/compose/docker-compose.prod.yml",
+    borda_do_compose="infra/compose/caddy/Caddyfile",
+    saidas=None,
+    comandos={},
+    literais=_DOIS_SALTOS | {
+        # KAM-239: no compose, a rota interna do guia prende-se a um segundo nome, que so a rede `app`
+        # resolve. Um Pod tem um endereco so, e o segundo nome nao separava nada: escuta no Pod, e
+        # chama-se pelo nome do servico. A credencial continua obrigatoria nos dois lados.
+        ("onboarding-lote", "LOTE_INTERNO_HOST"): ("onboarding-lote-interno", "0.0.0.0"),
+        ("onboarding-web", "ONBOARDING_LOTE_INTERNO_URL"): (
+            "http://onboarding-lote-interno:3015", "http://onboarding-lote:3015",
+        ),
+    },
+    literais_dos_jobs={
+        "KAMBA_ENV": "prod",
+        # Uma so linha para a pilha toda: a da `configuracao.yaml` de `prod`.
+        "KAMBA_DATA_CLASS": "${KAMBA_DATA_CLASS:?a configuracao de prod diz a classe dos dados}",
+    },
+    suspensos={
+        "retencao-e-purga": (
+            "Apaga dados pelos prazos da politica de retencao, que ainda sao proposta; o fundador autorizou-a so para "
+            "os dados sinteticos de staging (2026-12-02). Cria tambem as particoes dos meses seguintes: "
+            "liga-se antes de haver dados reais, com a ordem dele."
+        ),
+    },
+    tudo_do_cofre=True,
+)
+
+AMBIENTES = (STAGING, PROD)
