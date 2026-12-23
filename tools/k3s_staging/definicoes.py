@@ -43,10 +43,9 @@ const r = await fetch(process.env.ONBOARDING_COM_INTERNO_URL.replace(/\\/+$/, ''
 process.stdout.write(JSON.stringify({ http: r.status, corpo: await r.json() }));
 """
 
-NODE_VERSAO = """
-process.stdout.write(JSON.stringify({ commit: process.env.KAMBA_COMMIT_SHA || null,
-                                      flag: process.env.KAMBA_DEFINICOES_DA_LOJA || null }));
-"""
+# So a flag. O commit nao se le daqui: o lancador sobrepoe ao da imagem o `KAMBA_COMMIT_SHA` do Secret, escrito no
+# ultimo `segredos` e nao em cada instalacao. A release le-se na imagem do Pod.
+NODE_FLAG = "process.stdout.write(JSON.stringify({ flag: process.env.KAMBA_DEFINICOES_DA_LOJA || null }));"
 
 
 def lido_do_pod(deployment, codigo, entrada=""):
@@ -120,11 +119,11 @@ def repor(antes):
 
 
 def medir_as_definicoes():
-    versoes = {s: lido_do_pod(s, NODE_VERSAO) for s in SERVICOS}
-    ligadas = all(v["flag"] == "ligada" for v in versoes.values())
+    flags = {s: lido_do_pod(s, NODE_FLAG)["flag"] for s in SERVICOS}
+    ligadas = all(f == "ligada" for f in flags.values())
     modo_do_canal = um("/*q:modo-do-canal*/ SELECT channel_mode FROM platform.tenant_channels "
                        "WHERE tenant_id = '%s' ORDER BY id LIMIT 1;" % TENANT)
-    emitir("a release em staging", ligadas, servicos=versoes, canal=modo_do_canal)
+    emitir("a flag em staging", ligadas, servicos=flags, canal=modo_do_canal)
     if not ligadas:
         raise Falhou("a flag KAMBA_DEFINICOES_DA_LOJA nao esta ligada nos tres servicos")
     antes = definicao()

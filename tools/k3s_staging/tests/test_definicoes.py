@@ -48,8 +48,8 @@ class No:
                 "valor": self.omissao if self.gravado is None else self.gravado}
 
     def no_pod(self, _servico, codigo, entrada):
-        if "KAMBA_COMMIT_SHA" in codigo:
-            return mock.Mock(stdout=json.dumps({"commit": "c", "flag": self.flag}), returncode=0)
+        if "KAMBA_DEFINICOES_DA_LOJA" in codigo:
+            return mock.Mock(stdout=json.dumps({"flag": self.flag}), returncode=0)
         pedido = json.loads(entrada)
         if pedido["rota"].endswith("store-settings"):
             return self.resposta(200, {"itens": [self.item()]})

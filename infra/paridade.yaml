@@ -196,8 +196,8 @@ diferencas:
     difere: só em staging
     estado: em_falta
     razao: >-
-      KAM-425: as definições da loja nascem desligadas, e os três serviços ligam-se juntos. Falta medir
-      em `staging` e a ordem do fundador para produção.
+      KAM-425: as definições da loja nascem desligadas, e os três serviços ligam-se juntos. Medido em
+      `staging` a 2026-12-23; falta a ordem do fundador para produção.
     credor: KAM-425
   - eixo: variavel
     nomes:
