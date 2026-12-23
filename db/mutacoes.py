@@ -4773,10 +4773,11 @@ MUTACOES = [
      '                raise TrancaPerdidaError("sem_ligacao")',
      '                pass',
      AGR_UNIT),
+    # Na `tests_agr`: na de unidade, o «sem_ligacao» recusava pela razao errada.
     ('checkpointer: o turno que perdeu a tranca continua a gravar', AG_CHECKPOINTER,
      '            raise TrancaPerdidaError("tranca_perdida")',
      '            pass',
-     AGR_UNIT),
+     AGR),
     ('checkpointer: a janela passa a admitir mais uma mensagem', AG_CHECKPOINTER,
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA:",
      "    if isinstance(mensagens, list) and len(mensagens) > JANELA_MAXIMA + 1:",
@@ -10365,6 +10366,8 @@ MODULOS_DO_AGR_UNIT = (
     # teste AST do criterio 2 ficava a correr sem nunca provar que morde.
     "test_handoff",
     "test_handoff_ast",
+    # KAM-429: so ela apanha «com a tranca tomada abre-se outra ligacao».
+    "test_checkpointer",
     "test_api_interna",
     # KAM-038, pela mesma razao de sempre. **Sem esta linha as trinta e seis
     # mutacoes `eventos_agr:` sobreviviam todas**, com a suite verde: o
