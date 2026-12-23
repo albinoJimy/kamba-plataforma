@@ -692,6 +692,7 @@ AG_VEN_TEXTOS = "services/agr/src/kamba_agr/verticais/vendedor/textos.py"
 AG_VEN_ENTRADA = "services/agr/src/kamba_agr/verticais/vendedor/entrada.py"
 AG_VEN_CLASSIFICACAO = "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py"
 AG_VEN_PESQUISA = "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py"
+AG_VEN_ESCOLHA = "services/agr/src/kamba_agr/verticais/vendedor/escolha.py"
 AG_VEN_CARRINHO = "services/agr/src/kamba_agr/verticais/vendedor/carrinho.py"
 AG_VEN_CONFIRMACAO = "services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py"
 AG_VEN_RESPOSTA = "services/agr/src/kamba_agr/verticais/vendedor/resposta.py"
@@ -5801,6 +5802,17 @@ MUTACOES = [
     # «quero a camisa azul, 38» volta a dar um carrinho de trinta e oito. Nenhuma
     # barreira do ADR-007 o pode ver: o total e um *fact* do backend, com
     # proveniencia perfeita. Achado 2.
+    ('grafo: «2 unidades» depois do carrinho volta a pesquisa', AG_VEN_CLASSIFICACAO,
+     "            or quantidade_do_artigo_mostrado(deps, estado, texto) is not None",
+     "            or False",
+     AGR_UNIT),
+    # Medido em `staging` a 2026-12-23: o cliente corrigia para duas, ouvia «nao
+    # encontrei», e confirmava a unidade que la estava (KAM-426).
+    ('grafo: outro artigo com uma palavra do mesmo nome vira quantidade', AG_VEN_ESCOLHA,
+     '    if not _so_fala_do_artigo(dito, ""):',
+     '    if not _so_fala_do_artigo(dito, artigo["nome"]):',
+     AGR_UNIT),
+    # «quero 2 galaxy» sobre a «Capa Galaxy» volta a dar duas capas.
     ('grafo: o cancelamento volta a depender do botao', AG_VEN_CLASSIFICACAO,
      "        if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):",
      "        if botao == BOTAO_CANCELAR:",
