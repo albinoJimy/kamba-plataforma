@@ -410,8 +410,8 @@ turno que tomou a tranca **antes** da queda fica recusado até ao fim
 mesmo turno continuava a gravar pela ligação nova. Falha o turno, e ele recomeça
 com a tranca tomada.
 
-**Uma queda com o AGR parado deixa de custar turnos** (CONFIRMADO na `tests_agr`,
-por medir em `staging`). O AGR guarda uma ligação
+**Uma queda com o AGR parado deixa de custar turnos** (CONFIRMADO na `tests_agr`
+e em `staging`, a 2026-12-23). O AGR guarda uma ligação
 por uso (tranca, leitura, estado, eventos, retoma, concierge e as vagas das
 tools), e cada uma só descobria que tinha morrido ao falhar: em `staging`, a
 2026-12-23, a primeira mensagem depois do reinício falhou quatro vezes e
