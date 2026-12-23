@@ -54,7 +54,7 @@ runs:
         # 3.12.15 passaram e o unico em 3.12.16 falhou com
         # `[Errno 2] ... '.venv/bin/python3'`, sobre um cache restaurado a 100%.
         # (A accao tem um oitavo consumidor, o `fatias` do `mutacoes.yaml`, que
-        # e uma matriz de seis: 13 jobs ao todo partilham esta entrada.)
+        # era uma matriz de seis: 13 jobs ao todo partilhavam esta entrada.)
         # Apagar a entrada nao corrigia nada **durante a rolagem**: enquanto ha
         # dois patches em servico, nenhuma entrada unica serve os dois lados.
         #

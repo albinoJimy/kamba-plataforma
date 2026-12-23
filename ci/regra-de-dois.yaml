@@ -182,7 +182,24 @@ caminho:
   # — e o numero desce nas duas pontas. E o que torna a metrica uma medida e
   # nao uma afirmacao.
   misto:
+    # O `nos.py` do Vendedor, partido por etapas no KAM-427: a regra e a mesma,
+    # sobre os ficheiros para onde os nos e as utilitarias foram.
     - "*/verticais/vendedor/nos.py"
+    - "*/verticais/vendedor/apoio.py"
+    - "*/verticais/vendedor/textos.py"
+    - "*/verticais/vendedor/leitura.py"
+    - "*/verticais/vendedor/entrada.py"
+    - "*/verticais/vendedor/classificacao.py"
+    - "*/verticais/vendedor/pesquisa.py"
+    - "*/verticais/vendedor/escolha.py"
+    - "*/verticais/vendedor/carrinho.py"
+    - "*/verticais/vendedor/confirmacao.py"
+    - "*/verticais/vendedor/orcamento.py"
+    - "*/verticais/vendedor/pagamento.py"
+    - "*/verticais/vendedor/pos_venda.py"
+    - "*/verticais/vendedor/resposta.py"
+    - "*/verticais/vendedor/envio.py"
+    - "*/verticais/vendedor/passagem.py"
     - "*/verticais/vendedor/encaminhadores.py"
     - "*/verticais/vendedor/arestas.py"
     # O `tls/com.py` **era `outra_vertical` e e misto**, por achado da revisao

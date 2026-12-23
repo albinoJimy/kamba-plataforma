@@ -29,7 +29,12 @@ import pg8000.dbapi
 
 from tests.base import sqlstate
 from tests_servicos.base import ComAgenda, intervalo
-from tests_servicos.consultas import SQL_CONFIRMAR_HOLD, SQL_EXPIRAR_HOLDS
+from tests_servicos.consultas import (
+    SQL_CONFIRMAR_HOLD,
+    SQL_EXPIRAR_HOLDS,
+    SQL_OCUPADO,
+    SQL_OUTROS_HOLDS_DO_CONTACTO,
+)
 
 VIOLACAO_DE_CHECK = "23514"
 
@@ -101,6 +106,59 @@ class TestOPrazoDoHold(ComAgenda):
             "        now() + interval '10 minutes')",
             (self.tenant, self.servico, self.recurso, fim, inicio),
         )
+
+
+class TestAConsultaNaoEscreve(ComAgenda):
+    """KAM-436: consultar horas so le, e por isso nao depende do varrimento."""
+
+    MEU = "33333333-3333-4333-8333-333333333333"
+    OUTRO = "44444444-4444-4444-8444-444444444444"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant, self.servico, self.recurso = self.criar_agenda()
+
+    def _marcacao(self, contacto: str, minutos: int, estado: str, prazo: str | None) -> None:
+        inicio, fim = intervalo(minutos)
+        self.semente.execute(
+            "INSERT INTO servicos.bookings "
+            "(tenant_id, contact_id, service_id, resource_id, slot_id, "
+            " inicio_at, fim_at, estado, hold_expires_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, now() + %s::interval)",
+            (
+                self.tenant, contacto, self.servico, self.recurso,
+                f"slot-{minutos}", inicio, fim, estado, prazo,
+            ),
+        )
+
+    def _ocupados(self, contacto: str, minutos: int) -> int:
+        inicio, fim = intervalo(minutos)
+        cursor = self.cursor_app(self.tenant)
+        cursor.execute(SQL_OCUPADO, (inicio, fim, contacto))
+        linhas = len(cursor.fetchall())
+        cursor.connection.rollback()
+        return linhas
+
+    def test_so_ocupa_o_hold_que_vale_e_que_e_de_outro(self) -> None:
+        self._marcacao(self.OUTRO, 60, "hold", "10 minutes")
+        self._marcacao(self.OUTRO, 180, "hold", "-1 minute")
+        self._marcacao(self.MEU, 300, "hold", "10 minutes")
+        self._marcacao(self.MEU, 420, "confirmada", None)
+        self.assertEqual(self._ocupados(self.MEU, 60), 1, "o hold de outro ocupa")
+        self.assertEqual(self._ocupados(self.MEU, 180), 0, "o vencido nao ocupa")
+        self.assertEqual(self._ocupados(self.MEU, 300), 0, "o proprio nao se esconde")
+        self.assertEqual(self._ocupados(self.OUTRO, 300), 1)
+        self.assertEqual(self._ocupados(self.MEU, 420), 1, "a confirmada ocupa sempre")
+
+    def test_so_se_largam_os_holds_do_contacto_noutras_horas(self) -> None:
+        self._marcacao(self.MEU, 60, "hold", "10 minutes")
+        self._marcacao(self.MEU, 180, "hold", "10 minutes")
+        self._marcacao(self.MEU, 300, "confirmada", None)
+        self._marcacao(self.OUTRO, 420, "hold", "10 minutes")
+        cursor = self.cursor_app(self.tenant)
+        cursor.execute(SQL_OUTROS_HOLDS_DO_CONTACTO, (self.MEU, "slot-180"))
+        self.assertEqual(len(cursor.fetchall()), 1, "so o das 60, e nunca a confirmada")
+        cursor.connection.rollback()
 
 
 class TestAExpiracao(ComAgenda):

@@ -22,6 +22,7 @@ from unittest import mock
 
 import test_com
 from kamba_agr.concierge import maquina
+from kamba_agr.verticais.vendedor import entrada
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from test_carrinho_entre_turnos import PEDIDO, Conversa
 
@@ -131,7 +132,7 @@ class TestORascunhoGravadoAntesDaMudanca(unittest.TestCase):
         thread = conversa.config["configurable"]["thread_id"]
         # O `ingest` de antes dava 1 ao primeiro turno: e esse o estado gravado.
         with mock.patch.object(
-            nos_mod, "ordinal_seguinte", lambda e: int(e.get("turn_seq") or 0) + 1
+            entrada, "ordinal_seguinte", lambda e: int(e.get("turn_seq") or 0) + 1
         ):
             botao = conversa.propor()
         gravado = asyncio.run(conversa.grafo.aget_state(conversa.config)).values

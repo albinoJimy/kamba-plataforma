@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+from pathlib import Path
 from typing import Any
 
 from apoio import invocacao_crua
@@ -49,7 +50,10 @@ from kamba_agr.verticais.vendedor import Dependencias, build_graph
 from kamba_agr.verticais.vendedor import arestas as tabela
 from kamba_agr.verticais.vendedor import encaminhadores as enc
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from kamba_agr.verticais.vendedor import passagem
+from kamba_agr.verticais.vendedor import textos as textos_do_vendedor
 from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio
+from kamba_agr.verticais.vendedor.quantidade import SEM_QUANTIDADE, ler_quantidade
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START
 
@@ -113,7 +117,7 @@ class Handoff:
         self, *, handoff_id, tenant_id, contact_id, conversation_id, motivo, resumo, mensagem=""
     ) -> str:
         if not self.disponivel:
-            raise nos_mod.HandoffIndisponivel("HND em baixo")
+            raise passagem.HandoffIndisponivel("HND em baixo")
         self.abertos[handoff_id] = self.abertos.get(handoff_id, 0) + 1
         # Guarda **tudo** o que recebeu, para o ensaio do achado 11 poder
         # afirmar que nada mais atravessa — e que o texto do cliente nao vem.
@@ -522,15 +526,28 @@ class TestEncaminhadores(unittest.TestCase):
 
 
 class TestTextosEstaticos(unittest.TestCase):
+    def test_os_textos_do_vendedor_vivem_todos_no_textos(self) -> None:
+        """As varreduras aos `MSG_*` leem o `textos.py`: um noutra etapa escapava-lhes (KAM-427)."""
+        import re
+
+        pasta = Path(textos_do_vendedor.__file__).parent
+        fora = [
+            f"{f.name}: {m}"
+            for f in sorted(pasta.glob("*.py"))
+            if f.name != "textos.py"
+            for m in re.findall(r"^MSG_\w+", f.read_text(encoding="utf-8"), re.M)
+        ]
+        self.assertEqual(fora, [])
+
     def test_nenhum_texto_estatico_leva_digitos(self) -> None:
         """Saem pela linha 34, ao lado do `validate`: um numero aqui nao e visto."""
         import re
 
-        for nome in dir(nos_mod):
+        for nome in dir(textos_do_vendedor):
             if not nome.startswith("MSG_"):
                 continue
             with self.subTest(texto=nome):
-                self.assertIsNone(re.search(r"\d", getattr(nos_mod, nome)))
+                self.assertIsNone(re.search(r"\d", getattr(textos_do_vendedor, nome)))
 
     def test_ha_uma_frase_por_cada_aviso_do_dominio(self) -> None:
         self.assertEqual(set(nos_mod.FRASE_DO_AVISO), set(tabela.AVISOS))
@@ -1457,12 +1474,12 @@ class TestOutrosNos(unittest.TestCase):
         self.assertEqual(nos_mod.SEQ_DO_ENVIO, 0)
 
     def test_a_quantidade_le_se_do_texto_e_tem_omissao(self) -> None:
-        self.assertEqual(nos_mod.ler_quantidade("quero 3 camisas").valor, 3)
-        self.assertEqual(nos_mod.ler_quantidade("quero camisas"), nos_mod.SEM_QUANTIDADE)
+        self.assertEqual(ler_quantidade("quero 3 camisas").valor, 3)
+        self.assertEqual(ler_quantidade("quero camisas"), SEM_QUANTIDADE)
         # Um `sku` com digitos **nao** e uma quantidade.
-        self.assertEqual(nos_mod.ler_quantidade("quero o SKU-100", "Camisa"), nos_mod.SEM_QUANTIDADE)
+        self.assertEqual(ler_quantidade("quero o SKU-100", "Camisa"), SEM_QUANTIDADE)
         # KAM-426: dava uma, porque so se liam um ou dois algarismos.
-        self.assertEqual(nos_mod.ler_quantidade("quero 200 camisas").valor, 200)
+        self.assertEqual(ler_quantidade("quero 200 camisas").valor, 200)
 
     def test_a_apresentacao_nomeia_a_loja_com_ou_sem_digitos(self) -> None:
         """KAM-235: «Kero 24» entra tal como e.
@@ -1731,13 +1748,13 @@ class TestAchadosDaRevisao(unittest.TestCase):
         )
         for texto, esperado in casos:
             with self.subTest(texto=texto):
-                leitura = nos_mod.ler_quantidade(texto, "Camisa Azul")
+                leitura = ler_quantidade(texto, "Camisa Azul")
                 self.assertFalse(leitura.duvida)
                 self.assertEqual(leitura.valor or 1, esperado)
 
     def test_dois_candidatos_a_discordar_nao_se_adivinham(self) -> None:
         """Voltava-se a uma; desde o KAM-426 pergunta-se."""
-        self.assertTrue(nos_mod.ler_quantidade("quero 3 camisas e 5 unidades").duvida)
+        self.assertTrue(ler_quantidade("quero 3 camisas e 5 unidades").duvida)
 
     def test_o_carrinho_leva_a_quantidade_e_nao_o_numero_do_texto(self) -> None:
         conversa = _Conversa()

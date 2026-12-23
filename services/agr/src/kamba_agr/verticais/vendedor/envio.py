@@ -1,0 +1,463 @@
+"""Da resposta composta ao cliente: `validate`, `guard_out`, `send` e as respostas
+de recurso (`unknown_reply`, `ask_repeat`, `safe_reply`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from ... import guardas, metricas as metricas_mod
+from ...concierge.maquina import DECISOES_QUE_ENVIAM
+from ...orcamento.regras import referencia_do_aceito
+from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
+from ...validador.veredicto import Policy, medir_validacao, validar
+from .apoio import Dependencias, MOTIVO_CITACAO, _botao_do_turno, _resposta_estatica, chave_do_turno
+from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA
+from .leitura import _texto_do_turno, e_saudacao, oferece_um_colega, pediu_cancelamento
+from .textos import (
+    BOTAO_CANCELAR,
+    BOTAO_HUMANO,
+    FRASE_DO_AVISO,
+    MSG_ABUSO,
+    MSG_APRESENTACAO_SEM_NOME,
+    MSG_CANCELADO,
+    MSG_CARTAO,
+    MSG_COOLDOWN,
+    MSG_DIGA_O_QUE_PROCURA,
+    MSG_FORA_DE_AMBITO,
+    MSG_NAO_ENTENDI,
+    MSG_PAUSADA,
+    MSG_REPETIR,
+    MSG_SAIDA_BLOQUEADA,
+    TEXTOS_DA_JORNADA,
+)
+
+
+def _ofertas_de(estado: Mapping[str, Any]) -> tuple[Oferta, ...]:
+    """As ofertas do estado como objectos `Oferta` do KAM-032."""
+    convertidas = []
+    for crua in estado.get("ofertas") or ():
+        if isinstance(crua, Oferta):
+            convertidas.append(crua)
+        else:
+            convertidas.append(
+                Oferta(
+                    sku=crua["sku"],
+                    nome=crua["nome"],
+                    preco_tipo=crua["preco_tipo"],
+                    media_ref=crua.get("media_ref"),
+                )
+            )
+    return tuple(convertidas)
+
+
+def violacao_de_saida(
+    texto: str,
+    *,
+    estado_da_tool: str | None = None,
+    dominios_permitidos: Sequence[str] = (),
+    skus: Sequence[str] = (),
+    designacoes: Sequence[str] = (),
+) -> str | None:
+    """O que a guarda de saida recusa (§8.4), ou `None` se o texto pode sair.
+
+    Devolve o nome da violacao e nao `bool`: o caminho e o mesmo, mas um painel
+    que conte violacoes sem saber de que tipo manda olhar para o sitio errado.
+    Os nomes sao os tres nao-`ok` do `guardas.VEREDICTOS_DE_SAIDA`.
+    """
+    veredicto = guardas.veredicto_de_saida(
+        texto,
+        estado_da_tool=estado_da_tool,
+        dominios_permitidos=dominios_permitidos,
+        skus=skus,
+        designacoes=designacoes,
+    )
+    return None if veredicto == "ok" else veredicto
+
+
+def _apresentacao(deps: Dependencias, estado: Mapping[str, Any] | None = None) -> str:
+    """A frase que identifica o assistente automatico da loja (criterio 8, §8.4).
+
+    **O nome e o `tenants.nome` do turno** (KAM-235), pela porta `loja`; sem ele,
+    o `loja` da persona; sem nenhum, a frase sem nome, que identifica o
+    assistente e nao a loja.
+
+    **Um nome com digitos entra tal como e** («Kero 24»): decisao A do
+    fundador, 2026-11-21, no bloco do KAM-235. So cai para a frase sem nome
+    quando o nome esta vazio. A frase junta-se no `send` e no `handoff_prepare`
+    (`com_apresentacao`), fora do *renderer* e do validador; a regra do §9.1 —
+    o modelo nao escreve numeros — nao se aplica aqui, porque este nome nao vem
+    do modelo: vem da base.
+    """
+    bruta = str(deps.persona.get("apresentacao") or "")
+    lido = deps.loja(estado) if estado is not None else None
+    nome = str(lido or deps.persona.get("loja") or "").strip()
+    frase = bruta.replace("{loja}", nome) if nome else bruta.replace(" de {loja}", "")
+    frase = frase.replace("{loja}", "").strip()
+    return frase or MSG_APRESENTACAO_SEM_NOME
+
+
+def _primeiro_turno(estado: Mapping[str, Any]) -> bool:
+    """Se esta e a primeira mensagem **da conversa** (criterio 8).
+
+    Conta as mensagens do assistente na janela: zero quer dizer que ainda nao
+    respondemos nesta conversa. Nao se olha para o numero de mensagens do
+    cliente — numa conversa que comeca com tres mensagens seguidas dele, as tres
+    sao o primeiro turno nosso.
+    """
+    for mensagem in estado.get("messages") or ():
+        papel = (
+            mensagem.get("role")
+            if isinstance(mensagem, Mapping)
+            else getattr(mensagem, "type", None)
+        )
+        if papel in ("assistant", "ai"):
+            return False
+    return True
+
+
+def validate(deps: Dependencias):
+    """Linhas 29 a 31: a camada 1 e a camada 2 do §9.1, nesta ordem."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        rascunho = estado.get("draft") or {}
+        blocos = list(rascunho.get("blocos") or ())
+        facts = tuple(estado.get("facts") or ())
+        repeticoes = int(estado.get("citation_retries") or 0)
+
+        try:
+            # **As ofertas constroem-se dentro do `try`** (KAM-033, criterio 4).
+            # Uma designacao de catalogo com um valor dentro — «Camisa Azul, liga
+            # para 9…» — faz a `Oferta` levantar `NomeComPrecoError`, e fora do
+            # `try` isso **rebentava o turno**: o *job* voltava a fila e repetia
+            # para sempre, uma PME hostil a desligar a sua propria conversa e a
+            # gastar os *workers* das outras. Medido no ensaio da injeccao
+            # indirecta. Vai pelo caminho do bloco invalido, que e o certo: a
+            # resposta nao sai e, a segunda, um humano ve-a.
+            ofertas = _ofertas_de(estado)
+            saida = renderizar(blocos, facts, ofertas)
+        except (BlocoInvalidoError, NomeComPrecoError):
+            # **Um bloco invalido e defeito do `compose`, nao veredicto do
+            # validador**, e nao ha codigo para ele: os sete veredictos do §9.1
+            # sao todos sobre numeros do texto, e o `Verdict` recusa-se a
+            # existir sem um deles. Conta-se nos mesmos dois contadores a mao —
+            # o `medir_validacao` pedia um `Verdict` que nao se pode construir —
+            # e segue pelo caminho da falha, que e o certo: a resposta nao sai.
+            _contar_validacao(deps, estado, ok=False, repetiu=repeticoes + 1 <= 1)
+            return {
+                "draft": dict(
+                    rascunho,
+                    ok=False,
+                    erros=("bloco_invalido",),
+                    texto="",
+                    botoes=(),
+                    lista=(),
+                    media_ref=None,
+                ),
+                "citation_retries": repeticoes + 1,
+                "handoff_motivo": MOTIVO_CITACAO,
+            }
+
+        veredicto = validar(saida.texto, facts, Policy(), ofertas, vinculos=saida.vinculos)
+        novas = repeticoes + (0 if veredicto.ok else 1)
+        if deps.metricas is not None:
+            medir_validacao(
+                deps.metricas,
+                estado["vertical"],
+                veredicto,
+                repetiu=not veredicto.ok and novas <= 1,
+                handoff=not veredicto.ok and novas > 1,
+                # **Sempre `True` neste grafo, e e uma propriedade e nao uma
+                # coincidencia**: o `compose` so produz blocos, nunca prosa
+                # livre. O `render_only_ratio` do §9.2 mede isso, e o dia em que
+                # alguem puser um modelo a escrever a resposta, este argumento
+                # passa a depender de onde ela veio.
+                so_blocos=True,
+            )
+        return {
+            "draft": dict(
+                rascunho,
+                ok=veredicto.ok,
+                erros=veredicto.codigos,
+                texto=saida.texto,
+                botoes=saida.botoes,
+                lista=saida.lista,
+                # KAM-357: a imagem que o bloco `media` citou, posta pelo
+                # *renderer*. **O `send` ainda nao a leva** (KAM-362): a
+                # `agent_replies.media_ref` so aceita a classe `arte` do KAM-246,
+                # e por isso fica numa chave propria e nao no `media` da arte.
+                media_ref=saida.media,
+            ),
+            "citation_retries": novas,
+            **({} if veredicto.ok else {"handoff_motivo": MOTIVO_CITACAO}),
+        }
+
+    return no
+
+
+def _contar_validacao(
+    deps: Dependencias, estado: Mapping[str, Any], *, ok: bool, repetiu: bool
+) -> None:
+    """Os contadores do §9.2 quando nao ha `Verdict` para o `medir_validacao`."""
+    if deps.metricas is None:
+        return
+    vertical = estado["vertical"]
+    deps.metricas.contar(metricas_mod.METRICA_VALIDATE, vertical)
+    if not ok:
+        deps.metricas.contar(metricas_mod.METRICA_VALIDATE_FALHAS, vertical)
+    if repetiu:
+        deps.metricas.contar(metricas_mod.METRICA_VALIDATE_REPETICOES, vertical)
+    else:
+        deps.metricas.contar(metricas_mod.METRICA_VALIDATE_HANDOFF, vertical)
+    deps.metricas.contar(metricas_mod.METRICA_RENDER_ONLY, vertical)
+
+
+def guard_out(deps: Dependencias):
+    """Linhas 32 e 33: promessas, identidade e fuga de dados (§8.4, KAM-033).
+
+    Le o `draft.texto`, que e o que o `send` envia — o texto **final**, depois do
+    *renderer*, e nao os blocos. O estado da encomenda que a tool devolveu
+    (`draft.dados.estado`) e o «evento» que deixa dizer «pago» (criterio 6).
+    """
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        rascunho = estado.get("draft") or {}
+        dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
+        estado_da_tool = dados.get("estado") if isinstance(dados, Mapping) else None
+        ofertas = [o for o in (estado.get("ofertas") or ()) if isinstance(o, Mapping)]
+        violacao = violacao_de_saida(
+            str(rascunho.get("texto") or ""),
+            estado_da_tool=estado_da_tool if isinstance(estado_da_tool, str) else None,
+            dominios_permitidos=deps.dominios_permitidos,
+            skus=[str(o.get("sku") or "") for o in ofertas],
+            designacoes=[str(o.get("nome") or "") for o in ofertas],
+        )
+        if deps.metricas is not None:
+            deps.metricas.contar(metricas_mod.METRICA_GUARD_OUT, violacao or "ok")
+        if violacao is None:
+            return {}
+        return {"draft": dict(rascunho, violacao=violacao)}
+
+    return no
+
+
+def unknown_reply(deps: Dependencias):
+    """Linha 19 -> 34: abaixo do limiar do IDX."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        # Uma pergunta da normalizacao (KAM-062), se o `retrieve` a deixou: uma
+        # so, pela ordem do `PERGUNTAS_DO_IDX`. Sem ela, o «nao encontrei».
+        avisos = tuple(estado.get("avisos") or ())
+        texto = MSG_NAO_ENTENDI
+        if PESQUISA_EXPIRADA in avisos:
+            # KAM-356: «ver mais» velho — a lista expirou, pede-se pesquisa nova.
+            texto = FRASE_DO_AVISO[PESQUISA_EXPIRADA]
+        else:
+            for pergunta in PERGUNTAS_DO_IDX:
+                if pergunta in avisos:
+                    texto = FRASE_DO_AVISO[pergunta]
+                    break
+        resposta = _resposta_estatica(texto)
+        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
+        return resposta
+
+    return no
+
+
+def ask_repeat(deps: Dependencias):
+    """Linha 6 -> 34: a nota de voz que nao se percebeu (§10)."""
+
+    async def no(_estado: dict[str, Any]) -> dict[str, Any]:
+        return _resposta_estatica(MSG_REPETIR)
+
+    return no
+
+
+def texto_seguro_da_guarda(estado: Mapping[str, Any], fora_de_ambito: str) -> str:
+    """O texto do `safe_reply`, pelo que o levou la. Partilhado pelas verticais.
+
+    `fora_de_ambito` e o texto proprio da vertical (o do Vendedor fala de
+    produtos e pedidos, o da Rececionista de marcacoes). Os outros sao da
+    plataforma e iguais nas duas.
+
+    A ordem: uma **saida bloqueada** primeiro (a guarda de entrada deixou passar,
+    e o que se recusa e a resposta), depois o veredicto de entrada.
+    """
+    rascunho = estado.get("draft")
+    if isinstance(rascunho, Mapping) and rascunho.get("violacao"):
+        return MSG_SAIDA_BLOQUEADA
+    guarda = estado.get("guard")
+    guarda = guarda if isinstance(guarda, Mapping) else {}
+    veredicto = guarda.get("veredicto")
+    if veredicto == "card_data":
+        # O §8.4 manda **avisar o cliente** e nao guardar: a mensagem e outra, e
+        # diz-lhe o que fazer.
+        return MSG_CARTAO
+    if veredicto == "abuse":
+        return MSG_PAUSADA if guarda.get("escalada") == "pausa" else MSG_ABUSO
+    if guarda.get("origem") == "cooldown":
+        return MSG_COOLDOWN
+    return fora_de_ambito
+
+
+def botoes_seguros_da_guarda(estado: Mapping[str, Any], texto: str) -> tuple[str, ...]:
+    """O botao de humano no *cool-down* e **sempre que o texto oferece um colega**.
+
+    KAM-341 (defeito 1): «Prefere falar com um colega?» saia sem o botao, e o
+    «Sim» do turno seguinte ia ao modelo sem contexto. Uma pergunta sem saida.
+    """
+    guarda = estado.get("guard")
+    if isinstance(guarda, Mapping) and guarda.get("origem") == "cooldown":
+        return (BOTAO_HUMANO,)
+    return (BOTAO_HUMANO,) if oferece_um_colega(texto) else ()
+
+
+def safe_reply(deps: Dependencias):
+    """Linhas 9, 17 e 33 -> 34: o texto seguro, escolhido pelo que o trouxe."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        fora = _fora_de_ambito_do_turno(estado)
+        if (
+            deps.jornada
+            and estado.get("intent") == "outro"
+            and e_saudacao(_texto_do_turno(estado))
+        ):
+            # KAM-358: «ola» recebia o fora de ambito com o botao de colega. So
+            # na aresta 17 (o `intent` e do turno), e as guardas decidem primeiro.
+            fora = TEXTOS_DA_JORNADA["boas_vindas"]
+        texto = texto_seguro_da_guarda(estado, fora)
+        resposta = _resposta_estatica(texto)
+        resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
+        return resposta
+
+    return no
+
+
+def _fora_de_ambito_do_turno(estado: Mapping[str, Any]) -> str:
+    """O texto de fora de ambito, ou o do «aceito» que nao se aceita (KAM-220).
+
+    Entra **no lugar** do fora de ambito, e nao antes das guardas: uma saida
+    bloqueada, um cartao ou um abuso continuam a decidir primeiro.
+    """
+    avisos = tuple(estado.get("avisos") or ())
+    for aviso in (ORCAMENTO_FECHADO, ORCAMENTO_EM_CURSO):
+        if aviso in avisos:
+            return FRASE_DO_AVISO[aviso]
+    # KAM-341: o cancelar (defeito 5) e o botao que nao conhecemos (defeito 2),
+    # **so quando foi o `classify` que mandou para aqui** (aresta 17). A aresta 9
+    # tambem chega com o fora de ambito, e la «nao quero saber de futebol» nao e
+    # cancelamento nenhum, nem o carrinho foi largado (achado 1 da revisao). O
+    # `intent` e do turno (`reiniciar`), pelo que a aresta 9 o ve a `None`.
+    if estado.get("intent") == "outro":
+        botao = _botao_do_turno(estado)
+        if botao == BOTAO_CANCELAR or pediu_cancelamento(_texto_do_turno(estado)):
+            return MSG_CANCELADO
+        # Um «Aceito» cuja proposta nao se leu e nosso e nao e desconhecido:
+        # «Obrigado» seria falso (achado 2 da revisao). Fica o fora de ambito,
+        # com o botao de colega.
+        if botao and referencia_do_aceito(botao) is None:
+            return MSG_DIGA_O_QUE_PROCURA
+    return MSG_FORA_DE_AMBITO
+
+
+def com_apresentacao(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> str:
+    """A identificacao do §8.4 na **primeira** mensagem da conversa.
+
+    **Vive aqui e nao no `compose`, e a diferenca e o criterio 8 inteiro.** A
+    primeira versao punha-a num bloco do `compose`, e a revisao adversarial
+    mediu o que isso deixava de fora (achado 5): as arestas da linha 34
+    (`unknown_reply`, `ask_repeat`, `safe_reply` -> `send`) e o ramo `degraded`
+    da linha 37 **passam ao lado do `compose`**, e o `send` escreve a resposta
+    na janela de qualquer maneira — pelo que no turno seguinte o
+    `_primeiro_turno` ja era falso e a apresentacao nunca mais acontecia. Tres
+    sondas, tres conversas, **zero** identificacoes.
+
+    O `send` e o `handoff_prepare` sao os dois unicos sitios por onde uma
+    mensagem sai (linha 35, e o §11 para a mensagem de espera), pelo que esta
+    funcao cobre os sete caminhos de saida de uma vez.
+    """
+    if not _primeiro_turno(estado):
+        return texto
+    frase = _apresentacao(deps, estado)
+    return frase + "\n" + texto if frase else texto
+
+
+def send(deps: Dependencias):
+    """Linha 35: o Outbound, com `idempotency_key = turn_id:seq`.
+
+    **E tambem a porta do concierge (KAM-114, linha 40).** Com a politica ligada
+    e sem decisao humana no estado, este no **nao envia**: devolve o pedido de
+    aprovacao e o `r_send` desvia para o `draft_prepare`. Depois da decisao o
+    grafo volta aqui, agora com `concierge.decisao` no estado, e envia.
+
+    O desvio e aqui e nao a entrada de cada caminho porque sao **cinco** as
+    arestas que chegam a este no, e uma resposta estatica e uma mensagem ao
+    cliente tanto como uma composta — ver a nota da linha 35 em `arestas.py`.
+    """
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        rascunho = estado.get("draft") or {}
+        texto = str(rascunho.get("texto") or "")
+        if not texto:
+            # Um envio vazio nao e um envio. Acontece se um no anterior falhar a
+            # escrever o rascunho, e e melhor nao enviar nada do que enviar uma
+            # mensagem em branco a um cliente.
+            return {}
+
+        concierge = dict(estado.get("concierge") or {})
+        decisao = concierge.get("decisao")
+        if decisao is None:
+            # **A politica le-se aqui, uma vez por turno.** Sem *cache*: e o que
+            # faz desactiva-la ter efeito no turno seguinte (criterio 8). Se a
+            # leitura falhar, a excepcao **sobe** e o turno falha sem enviar —
+            # ver a nota do `concierge/politica.py`.
+            if deps.concierge.activa(estado["tenant_id"]):
+                return {"concierge": dict(concierge, estado="a_aprovar")}
+        elif decisao not in DECISOES_QUE_ENVIAM:
+            # Defesa em profundidade: o `r_draft` ja nao encaminha para ca uma
+            # decisao que nao envia. Se um dia encaminhar, **nao sai mensagem**.
+            return {}
+
+        # A imagem do rascunho (KAM-246): a chave do STO da arte do social. So
+        # vai quando existe, pelo que as portas e os duplos sem `media` nao mudam.
+        media = rascunho.get("media")
+        # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
+        lista = tuple(rascunho.get("lista") or ())
+        await deps.saida.enfileirar(
+            estado,
+            com_apresentacao(deps, estado, texto),
+            chave=_chave_de_envio(estado, concierge),
+            botoes=tuple(rascunho.get("botoes") or ()),
+            **({"media": str(media)} if media else {}),
+            **({"lista": lista} if lista else {}),
+        )
+        # A resposta entra na janela: e o que faz o `_primeiro_turno` do turno
+        # seguinte saber que ja falamos, e o que o §12 manda guardar.
+        return {
+            "messages": [{"role": "assistant", "content": texto}],
+            "concierge": dict(concierge, estado="enviado"),
+        }
+
+    return no
+
+
+def _chave_de_envio(
+    estado: Mapping[str, Any], concierge: Mapping[str, Any]
+) -> str:
+    """A chave de idempotencia do envio.
+
+    `{draft_id}:send` quando o envio veio de uma decisao (criterio 2), e
+    `turn_id:seq` no caminho normal (KAM-031, criterio 4).
+
+    **Sao duas chaves e nao uma, e a razao e a do KAM-029.** No concierge, o
+    envio e consequencia da **decisao** e nao do turno: dois cliques de aprovacao
+    concorrentes sao o mesmo `draft_id` e tem de dar **um** envio, e e o que a
+    chave do rascunho garante. A chave do turno tambem o daria aqui — o turno e
+    o mesmo —, mas deixava de o dar no dia em que uma decisao pudesse chegar
+    depois de o turno ter avancado, e e a chave que o criterio nomeia.
+    """
+    draft_id = concierge.get("draft_id")
+    if draft_id:
+        return f"{draft_id}:send"
+    return chave_do_turno(estado)

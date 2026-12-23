@@ -243,9 +243,9 @@ test("o aviso da degradacao sai como nao-bot, ao contacto da conversa, com o tex
     ],
   });
   // O texto e o do AGR, que deixou de chegar ao cliente: as duas copias nao divergem.
-  const agr = readFileSync(new URL("../../agr/src/kamba_agr/verticais/vendedor/nos.py", import.meta.url), "utf8");
+  const agr = readFileSync(new URL("../../agr/src/kamba_agr/verticais/vendedor/textos.py", import.meta.url), "utf8");
   const m = /^MSG_DEGRADADO: Final = \(\n((?:\s+"[^"]*"\n)+)\)/m.exec(agr);
-  assert.ok(m, "MSG_DEGRADADO nao encontrado no nos.py do AGR");
+  assert.ok(m, "MSG_DEGRADADO nao encontrado no textos.py do AGR");
   assert.equal([...(m[1] ?? "").matchAll(/"([^"]*)"/g)].map((x) => x[1]).join(""), MSG_DEGRADADO);
 });
 

@@ -69,7 +69,7 @@ por isso confirma-as antes de as citar. A lista completa dos ficheiros está no
 
   Os textos ao cliente estão em `services/worker-canal/src/hnd_servidor.ts:106-156`.
 - **O `handoff_id` do AGR:** `id_estavel("handoff", thread_id:turn_id)`
-  (`services/agr/src/kamba_agr/verticais/vendedor/nos.py:2940-2951`), desde o KAM-333. O
+  (`_handoff_id`, em `services/agr/src/kamba_agr/verticais/vendedor/passagem.py`), desde o KAM-333. O
   `handoff_seq` só conta passagens. É o D1 de 2026-12-14, fechado.
 - **Parte-se:** I2, no que acontece ao cliente quando a passagem falha ou expira.
 
@@ -87,14 +87,15 @@ por isso confirma-as antes de as citar. A lista completa dos ficheiros está no
 
 ## Nós do AGR
 
-- **Principal:** `services/agr/src/kamba_agr/verticais/vendedor/grafo.py:73`, `build_graph`.
-  - Passagem: `handoff_prepare` (`nos.py:2954`), `handoff_wait` (`:3043`), `handoff_close` (`:3070`).
+- **Principal:** `services/agr/src/kamba_agr/verticais/vendedor/grafo.py:46`, `build_graph`.
+  - Os nós estão em `verticais/vendedor/`, um ficheiro por etapa desde o KAM-427: `entrada.py` (`ingest`, `stt`, `guard_in`), `classificacao.py`, `pesquisa.py`, `escolha.py`, `carrinho.py`, `confirmacao.py`, `pagamento.py`, `pos_venda.py`, `orcamento.py`, `resposta.py` (`compose`), `envio.py` (`validate`, `guard_out`, `send`) e `passagem.py`. As regras de leitura estão em `leitura.py`, os textos em `textos.py` e o comum em `apoio.py`; o `nos.py` só tem a tabela dos nós.
+  - Passagem: `handoff_prepare`, `handoff_wait` e `handoff_close`, em `passagem.py`.
 - **Turno:** `services/agr/src/kamba_agr/turno.py:271`, `ExecutorDeTurnos`; grafos em `services/agr/src/kamba_agr/grafos.py:248`.
 - **Degradação:** `services/agr/src/kamba_agr/degradacao.py:267`.
   - Textos determinísticos em `verticais/vendedor/degradado/textos.py`.
   - Uma falha de infraestrutura sobe como 503, e o job volta à fila.
 - **Ids por contador (I4)**, medidos com `python .claude/hooks/padroes_e8.py --medir`:
-  - `nos.py:2560`: a oferta, de `turn_seq`;
+  - `vendedor/orcamento.py`, `_id_da_oferta`: a oferta, de `turn_seq`;
   - `services/agr/src/kamba_agr/concierge/maquina.py:97`: o `draft_id`, de `turn_seq`.
 
   O `maquina.py:133` e o `guardas/classificador.py:92` também saem, mas já derivam do `turn_id`. Em Python, o *hook* recusa um novo, porque o `id_estavel` existe.
@@ -114,7 +115,7 @@ Não há catálogo: o P3 propõe-no. Os textos são constantes, e há **duplica�
 mão**: `MSG_HUMANO_A_CAMINHO`, `MSG_DEGRADADO`, `MSG_ALTERNATIVAS` e `MSG_PAUSADA`/`MSG_PAUSADA_POR_ABUSO`.
 Os principais estão em:
 
-- `services/agr/src/kamba_agr/verticais/vendedor/nos.py:161-257`;
+- `services/agr/src/kamba_agr/verticais/vendedor/textos.py`;
 - `services/worker-canal/src/hnd_servidor.ts:106-156`, incluindo `MSG_SEM_PASSAGEM` e `MSG_ASSISTENTE_FALHOU`;
 - `services/worker-canal/src/entrada.ts:281` e `:566`;
 - `packages/core-ts/src/consentimento/textos.ts:20`, `:40` e `:50`.

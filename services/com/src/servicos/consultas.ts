@@ -94,6 +94,16 @@ export const SQL_GRELHA = `
  * escrevia `inicio_at < $2 AND fim_at > $1`, a conversão trocou os dois
  * argumentos, e o teste de isolamento acusou a RLS de esconder a marcação do
  * próprio tenant. O conversor passou a recusar uma consulta fora de ordem.
+ *
+ * **Dois holds não ocupam, e é a consulta que os ignora (KAM-436).** O
+ * `getAvailability` só lê, por decisão do fundador de 2026-12-23, pelo que já
+ * não varre os holds vencidos antes de perguntar:
+ *
+ * - o **vencido** está livre a partir do instante em que venceu, corra o
+ *   varrimento ou não — é o mesmo `now()` que o `SQL_CONFIRMAR_HOLD` compara;
+ * - o do **próprio contacto** (`$3`) não lhe esconde a hora que ele prendeu:
+ *   sem isto, quem repetisse «às 9h» ouvia que a hora já estava ocupada, por
+ *   si mesmo. O `holdSlot` devolve-lhe o hold que já tem, ou troca-o.
  */
 export const SQL_OCUPADO = `
   SELECT resource_id, inicio_at, fim_at
@@ -101,6 +111,8 @@ export const SQL_OCUPADO = `
    WHERE estado IN ('hold', 'confirmada')
      AND fim_at    > $1::timestamptz
      AND inicio_at < $2::timestamptz
+     AND (estado = 'confirmada'
+          OR (hold_expires_at > now() AND contact_id <> $3::uuid))
    ORDER BY resource_id, inicio_at
 `;
 
@@ -212,6 +224,21 @@ export const SQL_TRANCAR_RECURSO = `
 `;
 
 /**
+ * Põe em fila as escritas do **mesmo contacto** (KAM-436).
+ *
+ * «Um hold por contacto» lê os outros holds antes de escrever, e duas mensagens
+ * seguidas do mesmo cliente liam as duas zero: ficavam dois. Medido também o
+ * pior caso, o do toque em confirmar a cruzar-se com a escolha de outra hora.
+ *
+ * **Toma-se antes de tudo o resto** — do balde do mês e dos recursos —, e a
+ * ordem é o que a torna segura: só o próprio contacto espera por ela.
+ */
+export const SQL_TRANCAR_CONTACTO = `
+  SELECT pg_advisory_xact_lock(
+    hashtextextended('servicos:contacto:' || $1::text || ':' || $2::text, 0))
+`;
+
+/**
  * Cria o hold. **Um `INSERT`, e nenhuma leitura antes dele.**
  *
  * Não há `SELECT` a perguntar se o intervalo está livre: entre o `SELECT` e o
@@ -261,6 +288,21 @@ export const SQL_REMARCAR = `
           $6::timestamptz, $7::timestamptz, $8, $9::timestamptz)
   RETURNING booking_id, hold_id, contact_id, service_id, resource_id, slot_id,
             inicio_at, fim_at, estado, hold_expires_at, version
+`;
+
+/**
+ * Os holds por confirmar deste contacto, menos os de um slot (KAM-436).
+ *
+ * É o que faz de «prende-se a hora que o cliente escolheu» **uma** hora e não
+ * uma por cada escolha: quem muda de ideias larga a anterior. As confirmadas
+ * não entram — essas só o `cancelBooking` larga.
+ */
+export const SQL_OUTROS_HOLDS_DO_CONTACTO = `
+  SELECT booking_id, resource_id
+    FROM servicos.bookings
+   WHERE contact_id = $1::uuid AND slot_id <> $2
+     AND estado = 'hold'
+   ORDER BY booking_id
 `;
 
 /** A marcação activa deste contacto para este slot, se existir. */
@@ -341,6 +383,21 @@ export const SQL_CANCELAR = `
      AND estado IN ('hold', 'confirmada')
   RETURNING booking_id, hold_id, contact_id, service_id, resource_id, slot_id,
             inicio_at, fim_at, estado, hold_expires_at, version
+`;
+
+/**
+ * Larga um hold que o próprio contacto trocou por outra hora (KAM-436).
+ *
+ * **Só `hold`, e não o `SQL_CANCELAR`**, que aceita também `confirmada`: com ele,
+ * um hold confirmado entre a leitura e a escrita saía **cancelado** por o
+ * cliente ter escrito outra hora.
+ */
+export const SQL_LARGAR_HOLD = `
+  UPDATE servicos.bookings
+     SET estado = 'cancelada', hold_expires_at = NULL, version = version + 1
+   WHERE booking_id = $1::uuid AND contact_id = $2::uuid
+     AND estado = 'hold'
+  RETURNING booking_id
 `;
 
 /** O varrimento do critério 3, como função da revisão `0025`. */

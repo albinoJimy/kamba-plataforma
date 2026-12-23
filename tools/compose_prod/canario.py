@@ -726,8 +726,40 @@ CASOS: tuple[Caso, ...] = (
         "o Postgres ganha `app` e deixa de estar sem rota de saida",
         lambda c: c.trocar(
             lint.PROD,
-            r"^    networks:\n      - data\n    mem_limit: 5120m$",
-            "    networks:\n      - data\n      - app\n    mem_limit: 5120m",
+            r"^    networks:\n      - data\n      - atendimento-dados\n    mem_limit: 5120m$",
+            "    networks:\n      - data\n      - atendimento-dados\n      - app\n    mem_limit: 5120m",
+        ),
+    ),
+    # KAM-333, KAM-428: o Chatwoot so esta nas duas redes dele, e mais ninguem entra nelas.
+    Caso(
+        "servico-no-atendimento",
+        frozenset({"servico-no-atendimento"}),
+        "o COM ganha a `atendimento`, e um webhook do Chatwoot passa a chegar-lhe",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^    networks:\n      - app\n      - data\n    mem_limit: 512m\n    memswap_limit: 512m\n    cpus: 1\.0$",
+            "    networks:\n      - app\n      - data\n      - atendimento\n    mem_limit: 512m\n"
+            "    memswap_limit: 512m\n    cpus: 1.0",
+        ),
+    ),
+    Caso(
+        "membro-fora-do-atendimento",
+        frozenset({"membro-fora-do-atendimento"}),
+        "o Postgres perde a `atendimento-dados`, e o Chatwoot fica sem base",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^      - data\n      - atendimento-dados\n    mem_limit: 5120m$",
+            "      - data\n    mem_limit: 5120m",
+        ),
+    ),
+    Caso(
+        "chatwoot-fora-do-atendimento",
+        frozenset({"chatwoot-fora-do-atendimento"}),
+        "o Chatwoot volta a `app`, onde estao o AGR, o COM e o PAY",
+        lambda c: c.trocar(
+            lint.PROD,
+            r"^      - atendimento\n      - atendimento-dados\n    mem_limit: 3072m$",
+            "      - atendimento\n      - atendimento-dados\n      - app\n    mem_limit: 3072m",
         ),
     ),
     # KAM-255: a `sto` e so da borda e do armazenamento.
@@ -1163,7 +1195,11 @@ MINIMO_POR_REGRA: dict[str, frozenset[str]] = {
         {"rede-em-falta", "rede-com-rota", "rede-sem-rota", "rede-nao-declarada"}
     ),
     "r_redes_por_servico": frozenset(
-        {"servico-em-edge", "dados-fora-de-data", "servico-na-sto"}
+        {
+            "servico-em-edge", "dados-fora-de-data", "servico-na-sto",
+            "servico-no-atendimento", "chatwoot-fora-do-atendimento",
+            "membro-fora-do-atendimento",
+        }
     ),
     "r_saida_pelo_proxy": frozenset(
         {"saida-sem-proxy", "allowlist-em-falta", "allowlist-sem-dono", "no-proxy-aberto"}

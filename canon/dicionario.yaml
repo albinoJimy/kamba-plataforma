@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.202"
+versao_dicionario: "1.203"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1175,6 +1175,8 @@ entradas:
       - "booking_id"
       - "p99"
       - "s"
+      - "holdSlot"
+      - "getAvailability"
     variantes_literais: []
   - seccao: "3.3"
     conceito: "Tranca da agenda de um recurso"
@@ -6303,6 +6305,22 @@ entradas:
       - "datetime"
     variantes_literais: []
   - seccao: "3.26"
+    conceito: "Tool de reserva de hora"
+    canonico: "hold_slot (tool hold_slot)"
+    literais:
+      - "hold_slot"
+    nomes:
+      - "hold_slot"
+    nomes_nota:
+      - "write"
+      - "hold_expires_at"
+      - "hold_id"
+      - "confirm"
+      - "slot_id"
+      - "booking_id"
+      - "declarada"
+    variantes_literais: []
+  - seccao: "3.26"
     conceito: "Tool de marcação"
     canonico: "book_slot (tool book_slot)"
     literais:
@@ -6567,8 +6585,6 @@ entradas:
       - "write"
       - "money"
       - "DISPENSAS_DO_PASSO_4"
-      - "submit_quote"
-      - "create_product_draft"
       - "klass"
       - "class"
     variantes_literais: []
@@ -22862,7 +22878,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Dispensa do passo 4"
-    canonico: "DISPENSAS_DO_PASSO_4 = (submit_quote, create_product_draft, update_brand_profile, generate_calendar, generate_caption, generate_art, request_approval, reject_content, deliver_content, declarar_pagamento); EspecificacaoDeTool.confirmacao_dispensada"
+    canonico: "DISPENSAS_DO_PASSO_4 = (submit_quote, create_product_draft, update_brand_profile, generate_calendar, generate_caption, generate_art, request_approval, reject_content, deliver_content, declarar_pagamento, hold_slot); EspecificacaoDeTool.confirmacao_dispensada"
     literais:
       - "DISPENSAS_DO_PASSO_4"
       - "submit_quote"
@@ -22875,6 +22891,7 @@ entradas:
       - "reject_content"
       - "deliver_content"
       - "declarar_pagamento"
+      - "hold_slot"
       - "EspecificacaoDeTool.confirmacao_dispensada"
     nomes:
       - "DISPENSAS_DO_PASSO_4"
@@ -22888,6 +22905,7 @@ entradas:
       - "reject_content"
       - "deliver_content"
       - "declarar_pagamento"
+      - "hold_slot"
       - "EspecificacaoDeTool.confirmacao_dispensada"
     nomes_nota:
       - "write"
@@ -22900,6 +22918,8 @@ entradas:
       - "rascunho"
       - "approve_content"
       - "aprovar_conteudo"
+      - "hold_slot"
+      - "hold_id"
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Tecto de uma tool"

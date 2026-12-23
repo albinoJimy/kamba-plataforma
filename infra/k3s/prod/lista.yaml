@@ -1,0 +1,26 @@
+# A lista fechada dos serviços do *compose* de `prod` no k3s (KAM-428).
+#
+# `fora`: os que não têm manifesto. `por_ligar`: os que têm manifesto e, no dia em que a pilha se
+# instalar, ainda não servem para o que existem. O `tools/k3s_staging` compara as duas com o
+# `docker-compose.prod.yml` e com os manifestos, e falha se um serviço aparecer só de um lado.
+#
+# **Nada disto está instalado.** Os manifestos descrevem a produção; aplicá-los é outro passo, com a
+# ordem do fundador, e o comando que aplica recusa hoje qualquer ambiente que não seja `staging`.
+
+version: 1
+fora: []
+por_ligar:
+  - nome: onboarding-web
+    razao: Recusa arrancar em produção enquanto não houver agregador de SMS (KAM-116); o de ensaio é proibido lá.
+  - nome: pay
+    razao: >-
+      Arranca sem nenhum meio de pagamento activo (decisão do fundador de 2026-12-23). Ligar o primeiro
+      pede a ordem dele.
+  - nome: worker-canal-hnd
+    razao: >-
+      Arranca; a passagem a uma pessoa precisa dos segredos do Chatwoot de cada loja, e o caminho deles até à
+      produção está por fazer (docs/evidencia/KAM-428.md).
+  - nome: chatwoot
+    razao: A borda só lhe encaminha o `/app/*`; o painel não abre até ter um nome próprio na entrada (KAM-077).
+  - nome: alertmanager
+    razao: As regras avaliam e ninguém é avisado, porque o canal de alertas não está escolhido (KAM-080).

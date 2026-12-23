@@ -1,0 +1,402 @@
+"""Etapa **carrinho**: o no `cart_build` e o que propoe, refaz e guarda o carrinho."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any, Final
+
+from ...concierge.maquina import draft_id as derivar_draft_id
+from ...tls.erros import NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, VALIDATION_ERROR
+from ...tls.com import ENTREGA_DO_PILOTO
+from ...validador.render import PREFIXO_DE_QUANTIDADE
+from .apoio import (
+    Dependencias,
+    _aviso_do_erro,
+    _avisos_com,
+    _com_retry,
+    _invocar,
+    _oferta_crua,
+    _opcao_do_turno,
+)
+from .arestas import ARTIGO_EM_FALTA, QUANTIDADE_ACIMA_DO_MAXIMO, QUANTIDADE_EM_FALTA
+from .escolha import (
+    _pergunta_da_quantidade,
+    _por_dizer_a_quantidade,
+    _so_fala_do_artigo,
+    _ultima_oferta_valida,
+    quantidade_do_artigo_mostrado,
+)
+from .leitura import _texto_a_tratar, nomeia_artigo
+from .pesquisa import _query_de
+from .quantidade import Leitura, ler_quantidade
+
+
+def rascunho_do_turno(
+    estado: Mapping[str, Any], linhas: tuple[Mapping[str, Any], ...], agora: float
+) -> dict[str, Any]:
+    """O rascunho `{draft_id, draft_version, linhas, entrega}` do §6.3.
+
+    ## O `draft_id` nasce **uma vez por rascunho** e sobrevive ao *checkpoint*
+
+    E a letra do §6.3 do `docs/tecnica/03`: «`draft_id` e gerado uma vez, num no
+    anterior ao de confirmacao, e persiste no checkpoint; `draft_version`
+    incrementa em qualquer alteracao de linhas, quantidades, variantes ou
+    entrega». Daí vir do `cart` que ja esta no estado, e so se gerar quando nao
+    ha nenhum: um `draft_id` novo por turno dava **duas** encomendas a um duplo
+    toque, porque a confirmacao chega num turno depois do carrinho.
+
+    ## E morre quando a encomenda nasce, senao **bloqueia a recompra**
+
+    «Uma vez» e por **rascunho**, e um rascunho que ja virou encomenda esta
+    gasto: o §6.3 escreve, na mesma frase das propriedades, «recompra ⇒ novo
+    `draft_id` ⇒ nova encomenda». Sem isto, uma recompra **identica** na mesma
+    conversa reusava o `draft_id` **e** a `draft_version` — porque as linhas nao
+    mudaram —, derivava a mesma `intent_key`, e o COM devolvia o recibo da
+    primeira: o cliente confirmava e recebia o numero da encomenda anterior, sem
+    encomenda nova e sem recusa.
+
+    **Medido, e e defeito do caminho feliz de uma tool `money`:** «quero comprar
+    uma camisa azul» → `confirm:` → encomenda; a mesma frase outra vez →
+    `confirm:` → **nenhuma** encomenda nova, com duas chamadas ao backend e a
+    mesma identidade nas duas. Achado da revisao adversarial, e a reciproca que
+    este ticket tinha escrito nao o apanhava: ela mede um carrinho **editado** (a
+    quantidade muda, e a `draft_version` sobe), e o caso que fecha e o do
+    conteudo **igual**.
+
+    Por isso o `create_order` marca o carrinho como `draft_gasto` quando a
+    encomenda nasce, e esta funcao trata um rascunho gasto como **ausente**: o
+    `draft_id` novo sai do `turn_seq`, que e outro no turno da recompra. O que
+    **nao** muda e o duplo toque: ali o `create_order` nao corre segunda vez (o
+    `stage` barra-o) e, quando corre, e sobre o mesmo *checkpoint* — o carrinho
+    que ele le ainda nao esta gasto.
+
+    **E um carrinho vencido tambem conta como ausente** (KAM-283): desde que o
+    `cart` atravessa turnos, repropor o mesmo artigo dias depois reusava o
+    rascunho, e o botao da mensagem vencida voltava a valer com o `cart_id` de
+    antes.
+
+    ## A forma e a canonica, e **nao se reescreve aqui**
+
+    `draft_id = sha256(thread_id:turn_seq)` (§3.34), e quem o deriva e o
+    `draft_id` do `concierge/maquina.py` — a mesma funcao que o KAM-114 usa, e
+    nao uma segunda com o mesmo resumo. Os dois valores vem do estado: o
+    `thread_id` e das dezanove chaves do §5.3 e o `turn_seq` sobe uma vez por
+    turno no `ingest`, que e o que o torna estavel entre re-execucoes do no.
+
+    A `draft_version` sobe quando as linhas mudam e **fica** quando nao mudam:
+    duas propostas do mesmo carrinho tem de dar a mesma `intent_key`, senao a
+    idempotencia do §6.3 nao e idempotencia nenhuma.
+    """
+    anterior = estado.get("cart") or {}
+    anteriores = tuple(anterior.get("linhas") or ())
+    morto = bool(anterior.get("draft_gasto")) or (
+        float(anterior.get("expira_at", 0)) <= agora
+    )
+    if not morto and isinstance(anterior.get("draft_id"), str) and anterior["draft_id"]:
+        draft_id = str(anterior["draft_id"])
+        versao = int(anterior.get("draft_version") or 1)
+        if _linhas_canonicas(anteriores) != _linhas_canonicas(linhas):
+            versao += 1
+    else:
+        draft_id = derivar_draft_id(
+            str(estado["thread_id"]), int(estado.get("turn_seq") or 0)
+        )
+        versao = 1
+    return {
+        "draft_id": draft_id,
+        "draft_version": versao,
+        "entrega_modo": ENTREGA_DO_PILOTO,
+        "linhas": linhas,
+    }
+
+
+def _linhas_canonicas(
+    linhas: tuple[Mapping[str, Any], ...],
+) -> tuple[tuple[str, int], ...]:
+    """As linhas por `(sku, qty)` e **ordenadas**, para as comparar.
+
+    Ordenadas porque a ordem em que o no as monta nao e conteudo: duas listas
+    com as mesmas linhas noutra ordem sao o mesmo carrinho, e tratar a ordem como
+    alteracao subia a `draft_version` sem o cliente ter mudado nada — isto e,
+    criava uma encomenda nova num segundo toque. E a mesma razao do
+    `linhasCanonicas` do `orders/intents.ts`, que e quem alimenta o `draft_hash`
+    do outro lado.
+    """
+    return tuple(
+        sorted((str(linha["sku"]), int(linha["qty"])) for linha in linhas)
+    )
+
+
+def cart_build(deps: Dependencias):
+    """Linhas 21 e 22: o carrinho do primeiro turno da compra.
+
+    KAM-426: uma quantidade que nao se percebe **pergunta-se**, e o turno nao leva
+    carrinho; sem quantidade nenhuma e uma unidade, e o resumo mostra-a.
+    """
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        delta = await _carrinho(estado)
+        if (
+            not deps.jornada
+            and "ultima_oferta" not in delta
+            and _pergunta_da_quantidade(deps, estado) is not None
+        ):
+            # A pergunta ficou respondida, ou o cliente nomeou outro artigo.
+            delta = dict(delta, ultima_oferta=None)
+        return delta
+
+    async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
+        escolhida = _opcao_do_turno(estado)
+        if escolhida is not None and escolhida[0] == PREFIXO_DE_QUANTIDADE:
+            # KAM-375 (*select-first*): uma quantidade tocada numa `lista` e a
+            # compra do artigo mostrado, com o `n` do id — nem pesquisa, nem
+            # quantidade lida do rotulo.
+            # shortcut: o `qty:{n}` nao leva o `sku` (dicionario §3.35), pelo que
+            # o toque numa lista velha aplica-se a `ultima_oferta`, que um artigo
+            # mostrado depois substitui; o carrinho diz o nome e o `propose_cart`
+            # confere o stock antes do `confirm:`. Revê-se se o §3.35 der ao
+            # `qty:` o `sku` (`qty:{sku}:{n}`).
+            anterior = _ultima_oferta_valida(deps, estado)
+            if anterior is None:
+                return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
+            return await _carrinho_de(deps, estado, anterior, int(escolhida[1]))
+        texto = _texto_a_tratar(estado)
+        perguntado = _pergunta_da_quantidade(deps, estado)
+        if perguntado is not None and _so_fala_do_artigo(texto, perguntado["nome"]):
+            # A resposta ao «quantas unidades?». **Nao se pesquisa**: «200» encontrava o
+            # «Caderno 200 folhas».
+            leitura = ler_quantidade(texto, perguntado["nome"], resposta=True)
+            if leitura.valor is None:
+                return _perguntar_a_quantidade(deps, estado, perguntado, leitura)
+            return await _carrinho_de(deps, estado, perguntado, leitura.valor)
+        mostrado = quantidade_do_artigo_mostrado(deps, estado, texto)
+        if mostrado is not None:
+            # KAM-426: «2 unidades» depois do carrinho. Tambem nao se pesquisa.
+            artigo, leitura = mostrado
+            if leitura.valor is None:
+                return _perguntar_a_quantidade(deps, estado, artigo, leitura)
+            return await _carrinho_de(deps, estado, artigo, leitura.valor)
+        pesquisa = await _invocar(
+            deps, estado, "search_catalog", {"query": _query_de(texto)}
+        )
+        if not pesquisa.ok:
+            return {"avisos": _avisos_com(estado, _aviso_do_erro(pesquisa))}
+        candidatos = [
+            c
+            for c in pesquisa.data.get("candidatos") or ()
+            if float(c.get("score", 0)) >= deps.limiar_idx
+        ]
+        if not candidatos and deps.jornada and not nomeia_artigo(texto):
+            # KAM-358: «quero comprar 1» pesquisava a frase inteira e dizia que o
+            # artigo nao existia. Sem artigo nomeado, e o da oferta anterior; sem
+            # ela, pergunta-se qual — «nao me disse qual» nao e «nao existe».
+            anterior = _ultima_oferta_valida(deps, estado)
+            if anterior is None:
+                return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
+            candidatos = [anterior]
+        if not candidatos:
+            delta = {"avisos": _avisos_com(estado, NOT_FOUND)}
+            if deps.jornada:
+                # Achado 4: o cliente nomeou outro artigo; «esse» ja nao e o de antes.
+                delta["ultima_oferta"] = None
+            return delta
+        escolhido = candidatos[0]
+        # Com o nome do artigo: o «13» de «quero o iPhone 13» e dele, e nao unidades.
+        leitura = ler_quantidade(texto, str(escolhido.get("nome") or ""))
+        if leitura.duvida and escolhido.get("preco_tipo") != "sob_consulta":
+            # Um `sob_consulta` nao vai a carrinho, e perguntar era prometer que ia.
+            return _perguntar_a_quantidade(deps, estado, escolhido, leitura)
+        return await _carrinho_de(deps, estado, escolhido, leitura.valor or 1)
+
+    return no
+
+
+#: Os avisos que se dizem **depois** do artigo, porque esperam um numero.
+_PERGUNTAS_DA_QUANTIDADE: Final = (QUANTIDADE_EM_FALTA, QUANTIDADE_ACIMA_DO_MAXIMO)
+
+
+def _perguntar_a_quantidade(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    escolhido: Mapping[str, Any],
+    leitura: Leitura,
+) -> dict[str, Any]:
+    """O artigo e a pergunta, sem carrinho (KAM-426).
+
+    O carrinho anterior, se o houver, fica como estava: o botao dele diz o que ele leva.
+    """
+    return {
+        "ofertas": (_oferta_crua(escolhido),),
+        "avisos": _avisos_com(
+            estado, QUANTIDADE_ACIMA_DO_MAXIMO if leitura.acima else QUANTIDADE_EM_FALTA
+        ),
+        "ultima_oferta": _por_dizer_a_quantidade(deps, escolhido),
+    }
+
+
+async def _carrinho_de(
+    deps: Dependencias, estado: Mapping[str, Any], escolhido: Mapping[str, Any], quantidade: int
+) -> dict[str, Any]:
+    """O carrinho de `quantidade` do artigo `escolhido` (linha 21), ou o aviso."""
+    itens = ({"sku": escolhido["sku"], "qty": quantidade},)
+    proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
+    if not proposta.ok:
+        # Um `OUT_OF_STOCK` ou um `PRICE_CHANGED` **nao** e um carrinho: a
+        # oferta fica no estado para o `compose` poder nomear o artigo e o
+        # aviso diz o que aconteceu. E a linha 21 — «carrinho criado, **ou**
+        # item sem stock/preco alterado (explicacao)».
+        aviso = _aviso_do_erro(proposta)
+        delta = {
+            "ofertas": (_oferta_crua(escolhido),),
+            "avisos": _avisos_com(estado, aviso),
+        }
+        if aviso == OUT_OF_STOCK and quantidade > 1:
+            # KAM-426: quem pediu 200 e nao ha responde com outro numero. Se nem uma ha,
+            # perguntar outra vez era um ciclo.
+            delta["ultima_oferta"] = _por_dizer_a_quantidade(deps, escolhido)
+        return delta
+    carrinho = _carrinho_da_proposta(deps, proposta, rascunho, (_oferta_crua(escolhido),))
+    if carrinho is None:
+        # Um carrinho sem *fact* `total` nao se pode citar e o `compose` nao
+        # tem como mostrar o valor. Trata-se como recusa do backend, em vez
+        # de se inventar um total.
+        return {"avisos": _avisos_com(estado, VALIDATION_ERROR)}
+    return {"ofertas": (_oferta_crua(escolhido),), **carrinho}
+
+
+async def _propor_o_carrinho(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    itens: tuple[Mapping[str, Any], ...],
+) -> tuple[Any, dict[str, Any]]:
+    """O `propose_cart` dos `itens`, e o rascunho com que se propos.
+
+    Partilhado pelo `cart_build` e pelos dois sitios que o KAM-290 faz mostrar
+    o carrinho outra vez (`_o_carrinho_outra_vez`): a regra do preco que mudou
+    e uma so, e duas copias dela eram dois botoes a divergir.
+    """
+    # O rascunho do §6.3 **antes** da chamada, e nao depois: e dele que o COM
+    # deriva a `intent_key`, e o executor recebe-o pelo canal do
+    # `Pedido.rascunho` em vez de pelos argumentos. Ver o `rascunho_do_turno`.
+    agora = deps.relogio()
+    rascunho = rascunho_do_turno(estado, itens, agora)
+    proposta = await _propor(deps, estado, itens, rascunho)
+    if _mudou_o_total(estado, rascunho, proposta):
+        # KAM-283. O mesmo rascunho com outro total: o `cart_id` deriva da
+        # identidade e nao do preco, e sem isto o botao da mensagem antiga
+        # confirmava ao preco novo. Larga-se o rascunho e propoe-se um novo. A
+        # `draft_version` nao sobe por preco: o §6.3 nao o escreve.
+        rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora)
+        proposta = await _propor(deps, estado, itens, rascunho)
+    return proposta, rascunho
+
+
+def _carrinho_da_proposta(
+    deps: Dependencias,
+    proposta: Any,
+    rascunho: Mapping[str, Any],
+    ofertas: Sequence[Mapping[str, Any]],
+) -> dict[str, Any] | None:
+    """O `cart`, os *facts* e o `stage` de uma proposta aceite; `None` sem `total`."""
+    total = next((f for f in proposta.facts if f.kind == "total"), None)
+    if total is None:
+        return None
+    return {
+        "facts": tuple(proposta.facts),
+        "cart": {
+            "cart_id": proposta.data["cart_id"],
+            "items": tuple(proposta.data.get("items") or ()),
+            "total_fact_id": total.fact_id,
+            # **O numero do backend, guardado, e nao um que o no some.** O
+            # `createOrder` do §6.3 precisa do total que o cliente
+            # confirmou para medir o `PRICE_CHANGED`, e o que o botao cita e
+            # este. Guardar o valor do *fact* nao e o modelo a somar (ADR-007):
+            # e o no a lembrar-se do que o backend devolveu.
+            "total_minor": int(total.value),
+            "expira_at": deps.relogio() + deps.ttl_do_carrinho_s,
+            # KAM-426: o que o carrinho leva, para o `_o_carrinho_outra_vez` o dizer com
+            # o nome e a quantidade. Sem a imagem, que nao volta.
+            "ofertas": tuple(
+                {chave: o[chave] for chave in ("sku", "nome", "preco_tipo")} for o in ofertas
+            ),
+            # O rascunho do §6.3, para o `create_order` do turno seguinte o
+            # reenviar **igual**: mesma `intent_key`, uma encomenda.
+            **rascunho,
+        },
+        "stage": "awaiting_confirm",
+    }
+
+
+async def _o_carrinho_outra_vez(
+    deps: Dependencias, estado: Mapping[str, Any], aviso: str
+) -> dict[str, Any]:
+    """KAM-290. O `aviso`, e o carrinho do estado proposto outra vez no COM.
+
+    **Proposto outra vez, e nao lido do *checkpoint*.** O `total` do turno em
+    que nasceu nao tem *fact* neste turno (§5.3: «so deste turno»), e mostra-lo
+    era citar um numero sem proveniencia (ADR-007). A proposta devolve um *fact*
+    novo, e e o `_propor_o_carrinho` que decide o botao: ao mesmo preco, o
+    mesmo rascunho e o mesmo `cart_id`; a outro, rascunho novo e `cart_id` novo
+    — e o botao da mensagem antiga deixa de citar o carrinho.
+
+    Se a proposta falha, o turno diz o aviso e o erro dela, e nao mostra
+    carrinho nenhum: o `compose` escolhe entao a frase que nao o promete. O
+    `cart` e o `stage` do estado ficam como estavam.
+
+    **Um carrinho com a criacao incerta nao se propoe outra vez.** Se o
+    `criar_pedido` caiu por `UPSTREAM_*`, a encomenda pode ter nascido no COM
+    sem o AGR o saber; e o `createOrder` mede o preco **antes** de ler o recibo
+    da intencao (`03` §6.3), pelo que um preco mudado devolve `PRICE_CHANGED`
+    em vez da encomenda que ja existe. Repropor dava um rascunho novo e um botao
+    que criava a segunda. Achado P1 da revisao adversarial.
+    """
+    carrinho = estado.get("cart") or {}
+    itens = tuple(carrinho.get("linhas") or ())
+    if not itens or carrinho.get("criacao_incerta"):
+        return {"avisos": _avisos_com(estado, aviso)}
+    proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
+    if not proposta.ok:
+        return {"avisos": _avisos_com(estado, aviso, _aviso_do_erro(proposta))}
+    # Um carrinho de antes do KAM-426 nao as traz, e mostra-se so com o total.
+    ofertas = tuple(carrinho.get("ofertas") or ())
+    novo = _carrinho_da_proposta(deps, proposta, rascunho, ofertas)
+    if novo is None:
+        return {"avisos": _avisos_com(estado, aviso, VALIDATION_ERROR)}
+    if all(rascunho[c] == carrinho.get(c) for c in ("draft_id", "draft_version")):
+        # **O mesmo rascunho guarda o `cart_id` que ja tinha**, e e o do botao que
+        # o cliente tem na mensagem. O COM deriva-o por HMAC com um anel de dois
+        # segredos (`orders/intents.ts`): depois de uma rotacao, a mesma proposta
+        # da outro `cart_id`, e o botao do carrinho a espera deixava de o citar.
+        # O COM continua a aceitar o antigo pelo `cartIdValido`.
+        novo["cart"]["cart_id"] = carrinho["cart_id"]
+    # A outro preco, o turno diz tambem que o preco mudou: a frase do
+    # `STALE_CONFIRMATION` sozinha mostrava um valor novo sem o dizer.
+    mudou = novo["cart"]["total_minor"] != carrinho.get("total_minor")
+    return {"avisos": _avisos_com(estado, aviso, *((PRICE_CHANGED,) if mudou else ())), "ofertas": ofertas, **novo}
+
+
+async def _propor(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    itens: tuple[Mapping[str, Any], ...],
+    rascunho: Mapping[str, Any],
+) -> Any:
+    """O `propose_cart` com o rascunho dado e a repeticao do §6.5."""
+    return await _com_retry(
+        lambda: _invocar(
+            deps, estado, "propose_cart", {"items": itens}, rascunho=rascunho
+        )
+    )
+
+
+def _mudou_o_total(
+    estado: Mapping[str, Any], rascunho: Mapping[str, Any], proposta: Any
+) -> bool:
+    """Se a proposta repete o rascunho do carrinho anterior com outro total."""
+    anterior = estado.get("cart") or {}
+    if not proposta.ok or any(
+        anterior.get(campo) != rascunho[campo] for campo in ("draft_id", "draft_version")
+    ):
+        return False
+    total = next((f for f in proposta.facts if f.kind == "total"), None)
+    return total is not None and int(total.value) != anterior.get("total_minor")

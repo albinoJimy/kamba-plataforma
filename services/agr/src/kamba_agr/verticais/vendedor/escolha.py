@@ -1,0 +1,131 @@
+"""Etapa **escolha**: que artigo da ultima oferta o cliente quer, e quantos."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any, Final
+
+from .apoio import Dependencias, _oferta_crua
+from .leitura import _COMPRA_DA_OFERTA, _SEM_ARTIGO, sem_acento_minusculo
+from .quantidade import (
+    POR_PERGUNTAR,
+    SEM_QUANTIDADE,
+    UNIDADES_DE_VENDA,
+    Leitura,
+    ler_quantidade,
+    nucleo_do_nome,
+    palavras_soltas,
+)
+
+
+def _pergunta_da_quantidade(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str] | None:
+    """O artigo de que perguntamos «quantas unidades?», se a pergunta ainda valer (KAM-426).
+
+    **Nao depende da flag da jornada**: a pergunta sai em todos os ambientes, e uma
+    pergunta cuja resposta («200») nao se percebe era pior do que nao perguntar.
+    """
+    ultima = estado.get("ultima_oferta")
+    if not isinstance(ultima, Mapping) or not ultima.get("quantidade_por_dizer"):
+        return None
+    return _ultima_oferta_valida(deps, estado)
+
+
+def _por_dizer_a_quantidade(deps: Dependencias, oferta: Mapping[str, Any]) -> dict[str, Any]:
+    """A `ultima_oferta` de um artigo que espera pela quantidade."""
+    lembrada: dict[str, Any] = dict(_oferta_crua(oferta))
+    lembrada.pop("media_ref", None)
+    return dict(lembrada, em=deps.relogio(), quantidade_por_dizer=True)
+
+
+#: As palavras de uma resposta a «quantas unidades?», alem das do `_SEM_ARTIGO`.
+_DE_RESPOSTA: Final = frozenset(
+    "obrigado obrigada ola oi bom boa dia tarde noite somente acho que disse vou eram era "
+    "seja aí ai entao bem certo muito fica afinal alias digo melhor".split()
+) | UNIDADES_DE_VENDA
+
+
+def _so_fala_do_artigo(texto: str, nome: str) -> bool:
+    """Se o texto nao nomeia outro artigo: «5 camisas, obrigado» sobre a «Camisa Azul»."""
+    nucleo = nucleo_do_nome(nome)
+    return all(
+        p in _SEM_ARTIGO or p in _DE_RESPOSTA or p in nucleo or p + "s" in _SEM_ARTIGO | _DE_RESPOSTA
+        for p in palavras_soltas(texto)
+    )
+
+
+def respondeu_a_quantidade(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+    """Se o texto responde ao «quantas unidades?», com um numero ou com um «sim» sem ele."""
+    perguntado = _pergunta_da_quantidade(deps, estado)
+    return (
+        perguntado is not None
+        and _so_fala_do_artigo(texto, perguntado["nome"])
+        and (
+            ler_quantidade(texto, perguntado["nome"], resposta=True) != SEM_QUANTIDADE
+            or bool(_COMPRA_DA_OFERTA.match(sem_acento_minusculo(texto)))
+        )
+    )
+
+
+#: «mais 2» com um carrinho a espera: sao duas, ou as que ja la estao e mais duas?
+_ACRESCENTA: Final = re.compile(r"\bmais\b")
+#: O «nao,» que corrige («nao, 2 unidades») nao nega a quantidade que vem a seguir.
+_NAO_QUE_CORRIGE: Final = re.compile(r"^\W*n[aã]o\s*[,.;:]\s*", re.IGNORECASE)
+
+
+def quantidade_do_artigo_mostrado(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str
+) -> tuple[dict[str, str], Leitura] | None:
+    """O artigo mostrado e a quantidade que o texto lhe da, se **so** disser a quantidade (KAM-426).
+
+    «quero comprar carregador» mostra o carrinho de uma unidade, e «2 unidades» um minuto
+    depois corrige-o. Ate aqui ia a pesquisa, que nao encontrava «2 unidades», e o cliente
+    confirmava a que la estava (medido em `staging` a 2026-12-23).
+
+    **Uma palavra do nome do artigo ja o manda a pesquisa**: «quero 2 galaxy» sobre a «Capa
+    Galaxy», ou «perfume 212» sobre o «Perfume 100», sao outro artigo. So com a jornada, que e
+    quem guarda o que se mostrou por ultimo: sem ela, a quantidade ia para um carrinho que o
+    cliente ja deixou para tras. **Um rascunho gasto ou de criacao incerta nao conta**: a
+    encomenda ja nasceu, ou pode ter nascido.
+    """
+    artigo = _ultima_oferta_valida(deps, estado) if deps.jornada else None
+    if artigo is None:
+        return None
+    dito = _NAO_QUE_CORRIGE.sub("", texto)
+    if not _so_fala_do_artigo(dito, ""):
+        return None
+    if "?" in dito and not UNIDADES_DE_VENDA.intersection(sem_acento_minusculo(dito).replace("?", " ").split()):
+        return None  # «pode ser 400?» tanto pode ser o preco
+    carrinho = estado.get("cart") or {}
+    linhas = tuple(carrinho.get("linhas") or ())
+    no_carrinho = len(linhas) == 1 and linhas[0].get("sku") == artigo["sku"]
+    if no_carrinho and (carrinho.get("draft_gasto") or carrinho.get("criacao_incerta")):
+        return None
+    leitura = ler_quantidade(dito, artigo["nome"])
+    if leitura == SEM_QUANTIDADE:
+        return None
+    if (
+        no_carrinho
+        and estado.get("stage") == "awaiting_confirm"
+        and _ACRESCENTA.search(sem_acento_minusculo(dito))
+    ):
+        leitura = POR_PERGUNTAR
+    return artigo, leitura
+
+
+def _ultima_oferta_valida(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, str] | None:
+    """A oferta do turno anterior, se ainda estiver no prazo (KAM-358).
+
+    O prazo e o do carrinho (`ttl_do_carrinho_s`): uma oferta mais velha do que um
+    carrinho ja nao e «essa» para o cliente.
+    """
+    ultima = estado.get("ultima_oferta")
+    if not isinstance(ultima, Mapping) or not ultima.get("sku"):
+        return None
+    if ultima.get("preco_tipo") == "sob_consulta":
+        # Um `sob_consulta` nao vai a carrinho (o `propose_cart` recusa-o): o
+        # caminho dele e o orcamento (achado 7 da revisao).
+        return None
+    if deps.relogio() - float(ultima.get("em") or 0) > deps.ttl_do_carrinho_s:
+        return None
+    return _oferta_crua(ultima)

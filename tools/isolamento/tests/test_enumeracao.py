@@ -310,6 +310,20 @@ class TestNaoCala(ComArvore):
             enumeracao.enumerar(self.raiz)
         self.assertIn("registry", str(apanhado.exception))
 
+    def test_um_tipo_vazio_com_os_outros_cheios_e_erro(self) -> None:
+        """A arvore le-se toda e so as filas desapareceram: quem o diz e a contagem.
+
+        No teste de cima e a falta do `registry/` que levanta, antes de se
+        contarem os tipos.
+        """
+        (self.raiz / "packages" / "core" / "src" / "filas.ts").write_text(
+            "export const NADA = 1;\n", encoding="utf-8"
+        )
+        with self.assertRaisesRegex(
+            enumeracao.EnumeracaoInvalida, "nenhum item de tipo"
+        ):
+            enumeracao.enumerar(self.raiz)
+
     def test_uma_subscricao_sem_versao_e_erro(self) -> None:
         vertical = self.raiz / "registry" / "ensaio.yaml"
         vertical.write_text(

@@ -1,0 +1,269 @@
+"""A passagem a pessoa (`handoff_*`) e os rascunhos do concierge (`draft_*`).
+
+O `handoff_prepare`/`handoff_wait`/`handoff_close` delegam numa porta
+`HandoffService`, com os efeitos idempotentes por `handoff_id` do §11.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from kamba_core.id_estavel import id_estavel
+from langgraph.types import interrupt
+
+from ...concierge.maquina import MOTIVOS
+from ...concierge.portas import ConciergeSemServicoError
+from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
+from .apoio import Dependencias, MOTIVO_PEDIDO, _resposta_estatica
+from .arestas import VERSAO_DO_GRAFO
+from .envio import com_apresentacao
+from .leitura import _texto_a_tratar
+from .textos import MSG_ALTERNATIVAS, MSG_DEGRADADO, MSG_HUMANO_A_CAMINHO
+
+
+def _handoff_id(estado: Mapping[str, Any]) -> str:
+    """`id_estavel("handoff", thread_id:turn_id)` — estavel entre re-execucoes (§11).
+
+    KAM-333, decisao 1A do fundador (2026-12-14). A semente e o `turn_id`, o id
+    da mensagem do cliente que disparou o pedido: imutavel, e o mesmo em cada
+    repeticao do *job*, e outro em cada mensagem nova. Era `thread_id:handoff_seq`,
+    e o contador do *checkpoint* repetia-se (o `estado_inicial` antes do #427, os
+    30 dias de retencao do *checkpoint* contra uma `handoffs` que nunca se purga):
+    o id caia numa passagem ja fechada e o HND respondia 503. O `handoff_seq`
+    continua a contar passagens, mas ja nao entra no id.
+    """
+    return id_estavel("handoff", f"{estado['thread_id']}:{estado['turn_id']}")
+
+
+def handoff_prepare(deps: Dependencias):
+    """Linhas 36 e 37: abre o *handoff*, idempotente por `handoff_id` (§11)."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        hid = _handoff_id(estado)
+        motivo = str(estado.get("handoff_motivo") or MOTIVO_PEDIDO)
+        if deps.hnd is None:
+            return _degradado(estado, hid)
+        try:
+            referencia = deps.hnd.abrir(
+                handoff_id=hid,
+                tenant_id=estado["tenant_id"],
+                contact_id=estado["contact_id"],
+                conversation_id=estado["conversation_id"],
+                motivo=motivo,
+                resumo=_resumo(estado),
+                # O texto que o HND envia, com a apresentacao do criterio 8 se for
+                # a primeira mensagem: so o AGR sabe se e (KAM-333).
+                mensagem=com_apresentacao(deps, estado, MSG_HUMANO_A_CAMINHO),
+            )
+        except ConversaPausadaPelaPlataforma:
+            # KAM-333, decisao 3A: a pausa resultou e o anfitriao do HND avisa o
+            # cliente. Sem rascunho, o `send` nao envia: a mensagem da plataforma
+            # e a unica que sai.
+            return _degradado(estado, hid, compor=False)
+        except HandoffIndisponivel:
+            # O §11: `HandoffUnavailable` -> `degraded` -> aresta 37 -> `send`.
+            # Sem pausa (sem porta de modos), a conversa continua em `bot` e o
+            # aviso e este.
+            return _degradado(estado, hid)
+        # KAM-333, criterio 5 (decisao do fundador de 2026-12-10, opcao A): a
+        # mensagem «humano a caminho» sai do anfitriao do HND, sem `doBot`,
+        # depois de a passagem ser aceite (`hnd_servidor.ts`). Daqui saia como
+        # bot numa conversa ja em `humano`, e o guarda do §10.2 calava-a.
+        # O `handoff_seq` conta as passagens da conversa; o id ja nao depende
+        # dele (decisao 1A, ver `_handoff_id`).
+        return {
+            "handoff": {
+                "id": hid,
+                "external_id": referencia,
+                "status": "waiting",
+                "motivo": motivo,
+            },
+            "handoff_seq": int(estado.get("handoff_seq") or 0) + 1,
+        }
+
+    return no
+
+
+def _degradado(
+    estado: Mapping[str, Any], hid: str, *, compor: bool = True
+) -> dict[str, Any]:
+    """O ramo `degraded` da linha 37, com a mensagem que o `send` leva.
+
+    O `handoff_seq` sobe tambem aqui (achado 9 do KAM-034), para contar a
+    passagem tentada. A propriedade que o achado protegia — o pedido seguinte
+    nao bater na linha que o `openHandoff` deixou — e hoje do `_handoff_id`:
+    outra mensagem, outro id (KAM-333, decisao 1A). Dentro da repeticao do
+    mesmo *job* o `turn_id` e o mesmo, e o id tambem.
+    """
+    resposta = _resposta_estatica(MSG_DEGRADADO) if compor else {"draft": None}
+    resposta["handoff"] = {"id": hid, "status": "degraded"}
+    resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1
+    return resposta
+
+
+def _resumo(estado: Mapping[str, Any]) -> str:
+    """O resumo que vai ao humano (§11, `summarise(state)`).
+
+    **Sem o texto do cliente.** O que o colega precisa de saber e porque foi
+    chamado e em que ponto estava a conversa; o conteudo esta no Chatwoot, que e
+    onde ele o vai ler. Copiar a mensagem para aqui era passar texto do cliente
+    por um campo que o §6.4 nao cobre.
+    """
+    partes = [f"motivo={estado.get('handoff_motivo') or MOTIVO_PEDIDO}"]
+    if estado.get("intent"):
+        partes.append(f"intencao={estado['intent']}")
+    if estado.get("stage"):
+        partes.append(f"estagio={estado['stage']}")
+    if estado.get("avisos"):
+        partes.append("avisos=" + ",".join(estado["avisos"]))
+    # KAM-220: o contexto do «aceito» — a referencia `ORC-…` (letras, sem o
+    # valor) e o estado do pedido, para o dono saber que proposta se aceitou.
+    orcamento = estado.get("orcamento")
+    if isinstance(orcamento, Mapping) and orcamento.get("referencia"):
+        partes.append(f"orcamento={orcamento['referencia']}")
+    return "; ".join(partes)
+
+
+def handoff_wait(deps: Dependencias):
+    """Linha 38: **so** o `interrupt`, na primeira linha e sem `try/except` (§11)."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        # **Primeira instrucao, e nada antes dela.** Na retoma o no reinicia do
+        # principio: um efeito antes do `interrupt` corria duas vezes, e e o
+        # defeito 6 do §7.1 que este par de nos existe para corrigir.
+        #
+        # O `from langgraph.types import interrupt` estava **aqui** e subiu para
+        # o topo do modulo (KAM-034): um `import` nao e um efeito, mas era uma
+        # instrucao antes do `interrupt`, e a politica AST do criterio 2 passava
+        # a precisar de uma excepcao para o deixar passar. Uma regra que nasce
+        # com excepcao nao e a regra, e este ficheiro ja importa o LangGraph de
+        # qualquer maneira — pelo `estado.py`, que traz o `add_messages`.
+        desfecho = interrupt(
+            {
+                "handoff_id": (estado.get("handoff") or {}).get("id"),
+                "motivo": estado.get("handoff_motivo") or MOTIVO_PEDIDO,
+            }
+        )
+        anterior = dict(estado.get("handoff") or {})
+        resultado = desfecho.get("outcome") if isinstance(desfecho, Mapping) else desfecho
+        return {"handoff": dict(anterior, status="resumed", outcome=resultado)}
+
+    return no
+
+
+def handoff_close(deps: Dependencias):
+    """Linha 39: fecha o *handoff*; no `timeout` manda as alternativas (§11)."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        handoff = dict(estado.get("handoff") or {})
+        if handoff.get("outcome") == "timeout":
+            await deps.saida.enfileirar(
+                estado, MSG_ALTERNATIVAS, chave=f"{handoff.get('id')}:timeout"
+            )
+        return {"stage": "done"}
+
+    return no
+
+
+def draft_prepare(deps: Dependencias):
+    """Linha 40: grava o rascunho e publica-o ao operador. Idempotente.
+
+    E o irmao do `handoff_prepare`: **todos os efeitos sao idempotentes por
+    `draft_id`**, porque o *worker* pode falhar a meio e repetir o no. O
+    `draft_id` e `sha256(thread_id:turn_seq)` e sai do estado, nao de um contador
+    deste processo — uma repeticao do *job* recalcula o **mesmo** valor.
+
+    **Nao envia nada ao cliente, em nenhum caminho.** Nem quando o HND esta em
+    baixo: uma mensagem de degradacao e uma mensagem, e o criterio 1 conta zero
+    mensagens sem decisao. Ver a nota do `concierge/portas.py`.
+    """
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        concierge = dict(estado.get("concierge") or {})
+        rascunho = estado.get("draft") or {}
+        texto = str(rascunho.get("texto") or "")
+        turn_seq = int(estado.get("turn_seq") or 0)
+
+        if deps.rascunho is None:
+            # **Levanta, e nao interrompe.** Sem servico nao ha linha gravada, e
+            # um `interrupt()` sem linha deixa a conversa morta em definitivo —
+            # a razao completa esta no `ConciergeSemServicoError`. O turno falha,
+            # a mensagem fica na fila, e **nao sai mensagem nenhuma**.
+            raise ConciergeSemServicoError(
+                "a politica `concierge` esta activa neste tenant e o "
+                "`ServicoDeRascunho` nao esta ligado ao grafo"
+            )
+
+        aberto = deps.rascunho.abrir(
+            tenant_id=estado["tenant_id"],
+            thread_id=estado["thread_id"],
+            turn_seq=turn_seq,
+            turn_id=str(estado.get("turn_id") or ""),
+            graph_version=VERSAO_DO_GRAFO,
+            contact_id=estado["contact_id"],
+            conversation_id=estado["conversation_id"],
+            texto=texto,
+            motivos=MOTIVOS,
+            # KAM-377, D3: o operador ve a pergunta a que o rascunho responde.
+            pergunta=_texto_a_tratar(estado),
+        )
+        return {
+            "concierge": dict(
+                concierge,
+                draft_id=aberto.draft_id,
+                estado="pendente",
+                publicado=aberto.publicado,
+            )
+        }
+
+    return no
+
+
+def draft_wait(deps: Dependencias):
+    """Linha 41: **so** o `interrupt`, na primeira linha e sem `try/except`.
+
+    A mesma politica AST do `handoff_wait` (KAM-034, criterio 2) corre sobre este
+    no — o `verificar` do `politica_ast.py` recebe o nome do no, pelo que nao
+    houve regra nova a escrever.
+
+    Na retoma o no reinicia do principio: um efeito antes do `interrupt` corria
+    duas vezes.
+    """
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        # **Primeira instrucao, e nada antes dela.**
+        decidido = interrupt(
+            {
+                "draft_id": (estado.get("concierge") or {}).get("draft_id"),
+                "texto": (estado.get("draft") or {}).get("texto"),
+                "motivos": list(MOTIVOS),
+            }
+        )
+        concierge = dict(estado.get("concierge") or {})
+        rascunho = dict(estado.get("draft") or {})
+
+        if isinstance(decidido, Mapping):
+            decisao = decidido.get("decisao")
+            editado = decidido.get("texto")
+            livre = bool(decidido.get("numero_livre"))
+        else:  # pragma: no cover — corpo de retoma ilegivel
+            decisao, editado, livre = None, None, False
+
+        delta: dict[str, Any] = {
+            "concierge": dict(
+                concierge,
+                decisao=decisao,
+                estado="decidido" if decisao else "pendente",
+                numero_livre=livre,
+            )
+        }
+        # **O texto editado substitui o rascunho**, e e por isso que o `send`
+        # nao precisa de saber que houve edicao: ele envia o `draft.texto`, que
+        # e agora o do operador. Guardar os dois no estado dava duas fontes para
+        # a mesma mensagem e um `if` em quem envia.
+        if decisao == "editado" and isinstance(editado, str) and editado.strip():
+            delta["draft"] = dict(rascunho, texto=editado)
+        return delta
+
+    return no

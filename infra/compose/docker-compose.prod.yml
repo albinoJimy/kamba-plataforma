@@ -4,7 +4,7 @@
 # fonte do criterio 1, e verificado nos dois sentidos por
 # `python -m compose_prod --root .. lint` (gate 2).
 #
-# AS QUATRO REDES, E A QUE FAZ O TRABALHO
+# AS REDES, E A QUE FAZ O TRABALHO
 #
 # `docs/tecnica/09` §3.2 regra 2 pede quatro redes e duas propriedades: «`data`
 # sem rota de saida; `app` so sai pelo proxy de saida com allowlist». As duas
@@ -30,6 +30,8 @@
 #   ops    `internal: true`. Operacao. Hoje tem um membro, o `prometheus`.
 #   sto    `internal: true`. KAM-255. So o `proxy-tls` e o `seaweedfs`: a borda le
 #          um objecto por URL assinado sem entrar em `data`.
+#   atendimento, atendimento-dados
+#          `internal: true`. KAM-333. O Chatwoot, fora de `app` e de `data`.
 #
 # **Uma rede declarada e sem membros nao e criada** — medido na mesma arvore de
 # ensaio: com o `ops` sem servicos, `docker network ls` mostrava tres redes e
@@ -107,7 +109,7 @@ x-saida: &saida
   # o COM com `trust_env=False`, que e interno e nunca passa pelo proxy.
   HTTP_PROXY: http://proxy-saida:3128
   HTTPS_PROXY: http://proxy-saida:3128
-  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,prometheus,proxy-tls,.internal
+  NO_PROXY: localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal
 
 x-node: &node
   <<: *endurecido
@@ -182,6 +184,8 @@ services:
       - edge
       - app
       - sto
+      # KAM-333: o ecra do Chatwoot, que nao esta na `app`.
+      - atendimento
     mem_limit: 512m
     memswap_limit: 512m
     cpus: 0.5
@@ -369,6 +373,8 @@ services:
       # ou sem a KEK abaixo, o `Identidade.arrancar` recusa em `prod`.
       KAMBA_ENV: prod
       KAMBA_FASE: piloto
+      # KAM-333: o «Falar com a loja» do `ConsentGate` abre uma passagem no HND.
+      KAMBA_HND_URL: http://worker-canal-hnd:3026
       KAMBA_STORAGE_ENDPOINT: ${KAMBA_STORAGE_ENDPOINT:?o deploy diz onde e o armazenamento}
       KAMBA_STORAGE_BUCKET: ${KAMBA_STORAGE_BUCKET:?o deploy nomeia o bucket}
       KAMBA_STORAGE_REGION: ${KAMBA_STORAGE_REGION:?o deploy nomeia a regiao}
@@ -406,6 +412,8 @@ services:
       KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
       KAMBA_SECRET_STORAGE_ACCESS_KEY_ID: ${KAMBA_SECRET_STORAGE_ACCESS_KEY_ID:?o cofre entrega a chave de acesso do armazenamento}
       KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY: ${KAMBA_SECRET_STORAGE_SECRET_ACCESS_KEY:?o cofre entrega o segredo do armazenamento}
+      # KAM-333 («3A»): uma credencial propria, que o HND aceita so nessa rota.
+      KAMBA_SECRET_HND_INTERNAL_TOKEN: ${KAMBA_SECRET_HND_INTERNAL_TOKEN:?o cofre entrega a credencial da entrada para o HND}
     entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
     volumes:
       - *lancador
@@ -772,6 +780,80 @@ services:
       agr:
         condition: service_healthy
 
+  # KAM-333, em producao desde o KAM-428: o anfitriao do HND, que serve a passagem a
+  # uma pessoa (o pedido do AGR e o da entrada, e os callbacks do Chatwoot).
+  #
+  # **Os *tokens* do Chatwoot sao por loja** (`KAMBA_SECRET_CHATWOOT_*__<tenant>`) e
+  # nenhum se nomeia aqui. Sem eles a passagem dessa loja fica cancelada e o cliente
+  # espera por ninguem: nenhuma loja entra em `prod` sem a conta e os tres segredos.
+  # Como chegam aqui os de uma loja real esta por fazer (`docs/evidencia/KAM-428.md`).
+  worker-canal-hnd:
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/worker-canal/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["node", "services/worker-canal/src/hnd_servidor.ts"]
+    environment:
+      # A mensagem «humano a caminho» sai daqui pela Graph, e so pelo `proxy-saida`.
+      <<: [*node-env, *saida]
+      NODE_USE_ENV_PROXY: "1"
+      HND_PORT: "3026"
+      KAMBA_ENV: prod
+      KAMBA_AGR_URL: http://agr:8000
+      KAMBA_CHATWOOT_URL: http://chatwoot:3000
+      KAMBA_HND_CALLBACK_URL: http://worker-canal-hnd:3026
+    x-segredos:
+      KAMBA_HND_DB_URL: ${KAMBA_HND_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
+      KAMBA_HND_IDENTITY_DB_URL: ${KAMBA_HND_IDENTITY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_identity}
+      KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
+      KAMBA_SECRET_KEK_TOKEN_CLIENTE: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE:?o cofre entrega a KEK dos tokens de cliente}
+      KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR: ${KAMBA_SECRET_KEK_TOKEN_CLIENTE_ANTERIOR:-}
+      # KAM-332: como no `worker-canal-entrada`. Vazio, o token le-se do ambiente.
+      KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA: ${KAMBA_SECRET_DOPPLER_META_TOKENS_LEITURA:-}
+      KAMBA_META_TOKENS_PROJECTO: ${KAMBA_META_TOKENS_PROJECTO:-}
+      KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:?o cofre entrega a KEK das DEK de contacto}
+      KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
+      KAMBA_SECRET_AGR_INTERNAL_TOKEN: ${KAMBA_SECRET_AGR_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do AGR}
+      KAMBA_SECRET_HND_INTERNAL_TOKEN: ${KAMBA_SECRET_HND_INTERNAL_TOKEN:?o cofre entrega a credencial da entrada para o HND}
+    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
+    volumes:
+      - *lancador
+      - type: bind
+        source: ${KAMBA_SEGREDOS_DIR:?o deploy escreve os ficheiros de segredos (KAM-260)}/worker-canal-hnd.env
+        target: /run/kamba/segredos.env
+        read_only: true
+        bind:
+          create_host_path: false
+    deploy:
+      replicas: 2
+    networks:
+      - app
+      - data
+      - atendimento
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3026/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+
   agr:
     <<: *endurecido
     # O AGR corre `python:3.12-slim`, onde nao existe o utilizador `node`.
@@ -790,6 +872,8 @@ services:
       KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
       KAMBA_DATA_CLASS: ${KAMBA_DATA_CLASS:-synthetic}
       KAMBA_COM_URL: ${KAMBA_COM_URL:-http://com:3002}
+      # KAM-333: o pedido de humano e a pausa vao ao anfitriao do HND.
+      KAMBA_HND_URL: http://worker-canal-hnd:3026
       # KAM-359: os dois classificadores LLM do Vendedor (kamba-router, claude-haiku-5-5),
       # ligados por decisao do fundador de 2026-12-16 (D2, «Staging e producao ja»).
       KAMBA_CLASSIFICADORES_DO_VENDEDOR: ligada
@@ -1117,6 +1201,125 @@ services:
       postgres:
         condition: service_healthy
 
+  # KAM-278, em producao desde o KAM-428: o servico de pagamentos, **preparado e sem
+  # nenhum meio de pagamento activo**. A autorizacao e a do fundador de 2026-12-23
+  # («autoriza preparar o servico de pagamentos para producao, sem o ligar»).
+  #
+  # * O ProxyPay fica desligado, e nao so por esta linha: o servico **recusa arrancar**
+  #   com a *flag* a `true` fora de `staging` (`services/pay/src/config.ts`). Liga-lo
+  #   pede a chave de producao, o endereco e a suite de conformidade, com a ordem dele.
+  # * A conta manual (KAM-318) so cobra na loja cuja conta esteja `ativo`; nenhuma
+  #   nasce assim.
+  #
+  # Sem `*saida`: sem facilitador nao fala com ninguem de fora, e a *sandbox* que o
+  # `services/pay/egress.yaml` declara e so de `staging`.
+  pay:
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/pay/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    environment:
+      <<: *node-env
+      PORT: "3030"
+      KAMBA_ENV: prod
+      KAMBA_PAY_PROXYPAY_ENABLED: "false"
+    x-segredos:
+      # KAM-288 (revisao 0097): `kamba_pay_encomendas` para cobrar e escrever pela
+      # porta do *ledger*, `kamba_pay_hooks` para o *inbox*.
+      KAMBA_PAY_DB_URL: ${KAMBA_PAY_DB_URL:?o deploy passa a cadeia de ligacao do kamba_pay_encomendas}
+      KAMBA_PAY_HOOKS_DB_URL: ${KAMBA_PAY_HOOKS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_pay_hooks}
+      KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
+    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
+    command: ["node", "services/pay/src/server.ts"]
+    volumes:
+      - *lancador
+      - type: bind
+        source: ${KAMBA_SEGREDOS_DIR:?o deploy escreve os ficheiros de segredos (KAM-260)}/pay.env
+        target: /run/kamba/segredos.env
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - app
+      - data
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3030/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+
+  # KAM-279, em producao desde o KAM-428: o consumidor de pagamentos do COM. Passa a
+  # encomenda a `aguarda_pagamento` e a `paga`. Sem a subscricao dele em
+  # `evt_subscricoes` recusa arrancar.
+  com-pagamentos:
+    <<: *node
+    build:
+      context: ../..
+      dockerfile: services/com/Dockerfile
+      args:
+        KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
+    command: ["node", "services/com/src/payments/consumidor.ts"]
+    environment:
+      <<: *node-env
+      COM_PAGAMENTOS_PORT: "3013"
+      COM_PAGAMENTOS_MODO: pagamentos
+      KAMBA_COM_PAGAMENTOS_CONSUMER: com_pagamentos
+    x-segredos:
+      KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
+      KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
+      # So para ler a `evt_subscricoes` no arranque, como `kamba_batch`.
+      KAMBA_COM_OPS_DB_URL: ${KAMBA_CONSUMIDOR_OPS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_batch}
+    entrypoint: ["/bin/sh", "/run/kamba/lancador.sh", "/usr/local/bin/docker-entrypoint.sh"]
+    volumes:
+      - *lancador
+      - type: bind
+        source: ${KAMBA_SEGREDOS_DIR:?o deploy escreve os ficheiros de segredos (KAM-260)}/com-pagamentos.env
+        target: /run/kamba/segredos.env
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - data
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3013/healthz')
+          .then(r => process.exit(r.ok ? 0 : 1))
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+
   onboarding-web:
     <<: *node
     build:
@@ -1251,8 +1454,8 @@ services:
       LOTE_PORT: "3014"
       # KAM-233 (decisao do fundador de 2026-11-21, Q1 = A): a fase `revogacao`
       # apaga a chave do tenant no LiteLLM pelo alias e suspende a conta dele no
-      # Chatwoot, os dois na rede `app` e fora do `proxy-saida` (o `NO_PROXY`
-      # do `*saida` ja os nomeia). As duas credenciais leem-se a cada chamada.
+      # Chatwoot, um na rede `app` e o outro na `atendimento` (KAM-428), fora do
+      # `proxy-saida` (o `NO_PROXY` do `*saida` ja os nomeia). As duas credenciais leem-se a cada chamada.
       # Desde o KAM-247 o LiteLLM tem base (a `kamba_litellm`), e o `/key/list`
       # que confirma a revogacao responde: medido em `docs/evidencia/KAM-247.md`.
       KAMBA_LLM_PROXY_URL: http://litellm:4000
@@ -1324,6 +1527,8 @@ services:
         aliases:
           - onboarding-lote-interno
       data: {}
+      # KAM-333: a fase `revogacao` suspende a conta do tenant no Chatwoot.
+      atendimento: {}
     # shortcut: 128m sem medicao com os dezasseis *workers* BullMQ do consumidor
     # de T&S (KAM-200), que o `worker-canal-consumidor` tem em 192m; reve-se com
     # a primeira medicao de repouso do processo em `staging`.
@@ -1459,6 +1664,8 @@ services:
       POSTGRES_DATABASE: ${CHATWOOT_DB:-kamba_chatwoot}
       POSTGRES_USERNAME: ${CHATWOOT_DB_USER:?do cofre (KAM-010)}
       FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:?o FQDN publico do painel}
+      # KAM-333 («A»): os webhooks para o `worker-canal-hnd`, que nao tem IP publico.
+      SAFE_FETCH_ALLOW_PRIVATE_NETWORK: "true"
     # KAM-260: os segredos vao no ficheiro que o lancador carrega, e nao no
     # `environment:` (ADR-L002 §1, emenda *proposta*).
     x-segredos:
@@ -1475,9 +1682,12 @@ services:
         bind:
           create_host_path: false
     command: ["bundle", "exec", "rails", "server", "-b", "0.0.0.0", "-p", "3000"]
+    # KAM-333 (decisao do fundador de 2026-12-11, «A»): fora de `app` e de `data`. Com o
+    # `SAFE_FETCH_ALLOW_PRIVATE_NETWORK` ligado, um webhook de um administrador de conta
+    # chegava ao AGR, ao COM e ao PAY. O `compose_prod` falha se voltar a uma das duas.
     networks:
-      - app
-      - data
+      - atendimento
+      - atendimento-dados
     mem_limit: 3072m
     memswap_limit: 3072m
     cpus: 2.0
@@ -1517,6 +1727,8 @@ services:
       POSTGRES_DATABASE: ${CHATWOOT_DB:-kamba_chatwoot}
       POSTGRES_USERNAME: ${CHATWOOT_DB_USER:?do cofre (KAM-010)}
       FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:?o FQDN publico do painel}
+      # KAM-333 («A»): os webhooks para o `worker-canal-hnd`, que nao tem IP publico.
+      SAFE_FETCH_ALLOW_PRIVATE_NETWORK: "true"
     # KAM-260: os segredos vao no ficheiro que o lancador carrega, e nao no
     # `environment:` (ADR-L002 §1, emenda *proposta*).
     x-segredos:
@@ -1533,9 +1745,12 @@ services:
         bind:
           create_host_path: false
     command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    # KAM-333 (decisao do fundador de 2026-12-11, «A»): fora de `app` e de `data`. Com o
+    # `SAFE_FETCH_ALLOW_PRIVATE_NETWORK` ligado, um webhook de um administrador de conta
+    # chegava ao AGR, ao COM e ao PAY. O `compose_prod` falha se voltar a uma das duas.
     networks:
-      - app
-      - data
+      - atendimento
+      - atendimento-dados
     mem_limit: 2048m
     memswap_limit: 2048m
     cpus: 1.5
@@ -1773,11 +1988,14 @@ services:
     # Docker nao publica portas de um contentor ligado so a uma rede interna.
     networks:
       - data
+      - atendimento-dados
     mem_limit: 5120m
     memswap_limit: 5120m
     cpus: 2.0
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"]
+      # Pelo TCP, como em `staging` (KAM-273): o servidor temporario do `initdb` so escuta no
+      # *socket*, e a sonda por ele dava a base por pronta a meio do `initdb`.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-kamba} -d ${POSTGRES_DB:-kamba_platform}"]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -1856,6 +2074,7 @@ services:
           create_host_path: false
     networks:
       - data
+      - atendimento-dados
     mem_limit: 768m
     memswap_limit: 768m
     cpus: 1.0
@@ -2271,6 +2490,16 @@ networks:
   # E por aqui que a borda le um objecto por URL assinado, sem entrar em `data`,
   # onde estao a base e a fila. O `compose_prod` falha com outro membro.
   sto:
+    driver: bridge
+    internal: true
+
+  # KAM-333. `internal: true`: o Chatwoot e quem fala com ele (a borda, o HND e o
+  # arquivo do `onboarding-lote`).
+  atendimento:
+    driver: bridge
+    internal: true
+  # KAM-333. `internal: true`: o Chatwoot, a base e a fila, sem o resto da `data`.
+  atendimento-dados:
     driver: bridge
     internal: true
 

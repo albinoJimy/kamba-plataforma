@@ -515,3 +515,48 @@ export async function emParalelo<T>(
     }),
   );
 }
+
+/**
+ * Corre `trabalhos` com a linha que `trinco` tranca já trancada pelo `admin`, e
+ * só a larga quando **todas** as ligações estiverem à espera dela.
+ *
+ * Um `Promise.all` de duas instruções pode não se sobrepor dentro do servidor: a
+ * segunda lê o que a primeira já confirmou, e o ensaio de concorrência passa com
+ * e sem o `FOR UPDATE` que devia medir. Aqui as duas tiram o instantâneo antes
+ * de qualquer escrita. A espera é melhor-esforço e não afirma nada: se passar do
+ * limite, a linha larga-se e decidem as asserções de quem chama.
+ */
+export async function comALinhaTrancada<T>(
+  admin: pg.Client,
+  trinco: { readonly sql: string; readonly valores: readonly unknown[] },
+  trabalhos: readonly { readonly cliente: pg.Client; readonly correr: () => Promise<T> }[],
+  limiteMs = 5_000,
+): Promise<T[]> {
+  const pids: number[] = [];
+  for (const { cliente } of trabalhos) {
+    const { rows } = await cliente.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    pids.push(rows[0]?.pid ?? 0);
+  }
+  await admin.query("BEGIN");
+  let resultados: Promise<T[]>;
+  try {
+    await admin.query(trinco.sql, [...trinco.valores]);
+    resultados = Promise.all(trabalhos.map(({ correr }) => correr()));
+    // Uma rejeição antes do `await` de baixo não pode derrubar o processo.
+    resultados.catch(() => undefined);
+    const fim = Date.now() + limiteMs;
+    while (Date.now() < fim) {
+      // `pg_blocking_pids` e não `pg_stat_activity`, que fica congelada dentro de
+      // uma transacção.
+      const { rows } = await admin.query<{ todos: boolean }>(
+        "SELECT bool_and(cardinality(pg_blocking_pids(p)) > 0) AS todos FROM unnest($1::int[]) p",
+        [pids],
+      );
+      if (rows[0]?.todos === true) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  } finally {
+    await admin.query("COMMIT");
+  }
+  return await resultados;
+}

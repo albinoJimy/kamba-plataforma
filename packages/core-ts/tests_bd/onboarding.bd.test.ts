@@ -249,13 +249,18 @@ before(async () => {
 });
 
 after(async () => {
-  for (const tenant of [tenantA, tenantB]) {
-    await admin.query("DELETE FROM platform.channel_onboarding WHERE tenant_id = $1", [tenant]);
-    await apagarTenant(admin, tenant);
+  // As três fecham mesmo que a limpeza falhe: uma ligação aberta deixa o processo
+  // pendurado, e a falha de um teste passa a ler-se como falta de tempo.
+  try {
+    for (const tenant of [tenantA, tenantB]) {
+      await admin.query("DELETE FROM platform.channel_onboarding WHERE tenant_id = $1", [tenant]);
+      await apagarTenant(admin, tenant);
+    }
+  } finally {
+    await admin.end();
+    await app.end();
+    await batch.end();
   }
-  await admin.end();
-  await app.end();
-  await batch.end();
 });
 
 // ------------------------------------------------------------------ critério 2
@@ -450,10 +455,14 @@ describe("o 409 do phone_number_id (criterio 4)", () => {
       cofre,
       vertical: "vendedor",
     });
-    await cliente.query("BEGIN");
-    await assert.rejects(() => servicoDaCorrida.ligar(e), NumeroJaUsadoError);
-    await cliente.query("ROLLBACK");
-    await cliente.end();
+    try {
+      await cliente.query("BEGIN");
+      await assert.rejects(() => servicoDaCorrida.ligar(e), NumeroJaUsadoError);
+      await cliente.query("ROLLBACK");
+    } finally {
+      // Fechar também larga os trincos, se a asserção falhou a meio.
+      await cliente.end();
+    }
 
     // **Nada mudou.** Nem um canal a mais, nem a linha do dono tocada, nem uma
     // tentativa de B escrita.

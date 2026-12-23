@@ -1,0 +1,328 @@
+"""O no `classify`: decide por regras primeiro, e o modelo so se elas nao decidirem.
+
+O §15.1 escreve-o pelo nome — «Router so se as regras nao decidem» — e o §8.4
+repete-o para os guardrails. Um botao `confirm:*` **nunca** passa por modelo: e
+dinheiro, e a intencao esta no identificador do botao, nao no texto.
+
+As regras vivem em `leitura.py`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
+from ...llm.erros import ErroDeLlm
+from ...orcamento.regras import referencia_do_aceito
+from ...saida import PREFIXO_DE_MAIS
+from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
+from .apoio import Dependencias, MOTIVO_PEDIDO, ORIGEM_SEM_DESTINO, _botao_do_turno, _fora_do_ciclo
+from .arestas import INTENCOES
+from .escolha import (
+    _pergunta_da_quantidade,
+    _ultima_oferta_valida,
+    quantidade_do_artigo_mostrado,
+    respondeu_a_quantidade,
+)
+from .leitura import (
+    _COMPRA_DA_OFERTA,
+    _separar_o_cancelamento,
+    _texto_do_turno,
+    aceitou_o_colega,
+    compra_pela_quantidade,
+    e_saudacao,
+    intencao_por_regras,
+    nomeia_artigo,
+    pediu_cancelamento,
+    sem_acento_minusculo,
+)
+from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
+from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
+from .pos_venda import da_o_numero_do_pedido
+from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
+
+
+async def _chamar_o_classificador(classificador: Any, texto: str, estado: Mapping[str, Any]) -> Any:
+    """O `deps.classificador`, pelo estado quando ele o aceita (KAM-359).
+
+    O `ClassificadorDeIntencao` precisa do *tenant* (`com_estado`); um classificador
+    so de texto — os duplos dos ensaios — chama-se como antes.
+    """
+    com_estado = getattr(classificador, "com_estado", None)
+    if com_estado is not None:
+        return await _fora_do_ciclo(com_estado, texto, estado)
+    return await _fora_do_ciclo(classificador, texto)
+
+
+def classify(deps: Dependencias):
+    """Linhas 11 a 17: a intencao. Regras primeiro, modelo so se preciso (§15.1)."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        delta = await _intencao(estado)
+        if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
+            "intent"
+        ) != "encomenda":
+            # A pergunta «qual pedido?» vale **um** turno (achado 2 da revisao da
+            # emenda ao KAM-318): o turno que nao vai ao `order_status` larga-a
+            # aqui, ou um token de oito letras meia hora depois («campanha») ainda
+            # ia ao pagamento. O que vai ao `order_status` larga-a la.
+            delta = dict(delta, pedido_por_escolher=None)
+        if _separar_o_cancelamento(estado)[0] and estado.get("input_kind") != "interactive":
+            # KAM-426: «cancela» e, no mesmo lote, outro pedido. O carrinho larga-se na
+            # mesma: o botao dele continua no ecra.
+            delta = {"cart": None, "stage": "browsing", **delta}
+        if _pergunta_da_quantidade(deps, estado) is not None and (
+            delta.get("cart", ...) is None or delta.get("intent") not in ("comprar", "outro", "info_loja")
+        ):
+            # KAM-426: o cliente largou o artigo ou mudou de assunto, e um «2» daqui a dez
+            # minutos ja nao e a resposta. Com a jornada o artigo continua a ser «esse».
+            ultima = dict(estado["ultima_oferta"])
+            ultima.pop("quantidade_por_dizer")
+            delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
+        return delta
+
+    async def _intencao(estado: dict[str, Any]) -> dict[str, Any]:
+        botao = _botao_do_turno(estado)
+        if botao.startswith(PREFIXO_DE_CONFIRMACAO):
+            # **Um botao de confirmacao nunca passa por modelo.** E dinheiro, e
+            # a intencao esta no identificador do botao e nao no texto: um
+            # classificador neste caminho era um modelo a decidir se uma
+            # encomenda se cria.
+            return {"intent": "confirmar"}
+        if botao == BOTAO_HUMANO:
+            return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
+        # KAM-037. **Um `menu:*` decide em TODOS os turnos, degradado ou nao**, e
+        # a primeira versao so o lia no caminho degradado — o achado C1 da
+        # revisao adversarial, e critico. O `degradado` e um campo do turno e o
+        # botao **fica no ecra do WhatsApp**: o turno seguinte, com o modelo
+        # recuperado, deixava de reconhecer os identificadores que nos proprios
+        # emitimos — o `menu:humano` nao abria *handoff* e o identificador cru ia
+        # ao modelo como texto do cliente, contra a regra do §15.1 que o
+        # cabecalho deste modulo escreve para o `confirm:*`.
+        opcao = _intencao_da_opcao(botao)
+        if opcao is not None:
+            return _com_motivo_de_humano({"intent": opcao})
+        texto_do_turno = _texto_do_turno(estado)
+        if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):
+            # O §7.3 nao tem no de cancelamento, e nao precisa: o cancelar e um
+            # `outro` que larga o carrinho, e o `safe_reply` (aresta 17) responde
+            # com o `MSG_CANCELADO` — ver o `_fora_de_ambito_do_turno`. O carrinho
+            # larga-se aqui porque um `confirm:` que chegasse depois encontrava
+            # `awaiting_confirm` e criava a encomenda que o cliente cancelou.
+            #
+            # KAM-341 (defeito 5): ate aqui saia com o texto de fora de ambito
+            # («So posso ajudar com os produtos…»), e era esse o limite do atalho
+            # que este comentario levava, sem credor vivo. Com a frase propria,
+            # o comportamento fica completo e o atalho pago.
+            return {"intent": "outro", "cart": None, "stage": "browsing"}
+
+        # KAM-220. O botao «Aceito» decide como os outros identificadores
+        # nossos, antes do texto e do modo degradado. Desde o KAM-226 leva a
+        # referencia da proposta, e decide por ela.
+        referencia_do_botao = referencia_do_aceito(botao)
+        if referencia_do_botao is not None:
+            aceito = await _decidir_o_aceito(deps, estado, referencia_do_botao)
+            if aceito is not None:
+                return aceito
+
+        if deps.jornada and deps.paginacao and botao.startswith(PREFIXO_DE_MAIS):
+            # KAM-356. «Ver mais» e um **botao**, nao uma 10.a intencao: reusa a
+            # intencao `produto` (aresta 11 -> `retrieve`), que le o cursor do
+            # `id` e a continuacao do estado. Um cursor velho vira «a pesquisa
+            # expirou» no `retrieve`, e as nove intencoes ficam lista fechada.
+            return {"intent": "produto"}
+
+        texto = texto_do_turno
+        if estado.get("degradado"):
+            # KAM-037. **O turno ja nasceu degradado** (disjuntor aberto,
+            # contrapressao): nao se vai ao modelo nem para tentar. A intencao
+            # sai dos identificadores de botao/lista e das palavras-chave, que e
+            # o criterio 4 — e o botao decide antes do texto, pela razao escrita
+            # no `intencao_sem_llm`.
+            # KAM-426: a resposta a uma pergunta nossa nao precisa de modelo. O modo nao
+            # serve compras, e sai a explicacao dele (`MSG_SEM_CATALOGO`), e nao o menu.
+            if not botao and respondeu_a_quantidade(deps, estado, texto):
+                return {"intent": "comprar"}
+            return _com_motivo_de_humano({"intent": _intencao_degradada(botao, texto)})
+
+        # A condicao e escrita assim, e nao como a do `guard_in`, para a mutacao
+        # do gate 8 que ancora naquela continuar a ter um so sitio.
+        e_um_toque = estado.get("input_kind") == "interactive"
+        if e_um_toque:
+            # KAM-341 (defeito 2): **um botao que nao conhecemos nao reclassifica
+            # texto** — nem o antigo da janela, nem o identificador como frase.
+            # Sai pelo `safe_reply`, que pede o que o cliente procura.
+            return {"intent": "outro"}
+        if aceitou_o_colega(estado, texto):
+            # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega?».
+            return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
+        intencao = intencao_por_regras(texto)
+        if intencao is None and deps.jornada and e_saudacao(texto):
+            # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`
+            # (aresta 17), que responde com as boas-vindas em vez do fora de ambito.
+            return {"intent": "outro"}
+        if (
+            (intencao in (None, "outro", "encomenda", "pagamento_estado")
+             or (intencao == "produto" and _FALA_DE_PAGAR.search(sem_acento_minusculo(texto))))
+            and not pediu_para_aceitar(texto)
+            and _pedido_por_escolher(deps, estado, texto)
+        ):
+            # Emenda ao KAM-318: a referencia depois de um «qual pedido?» e a
+            # resposta a ele, e vai ao `order_status` (aresta 14), que a declara.
+            # «quero pagar o X» cai em `produto` pelas regras, e so com «pag…»
+            # se le como pagamento (achado 3); um «aceito» e do orcamento
+            # (achado 6).
+            return {"intent": "encomenda"}
+        if intencao in (None, "pagamento_estado", "produto") and da_o_numero_do_pedido(
+            estado, texto, intencao
+        ):
+            # KAM-426: o numero do pedido e a consulta dele, e nao vai ao modelo.
+            return {"intent": "encomenda"}
+        if intencao in (None, "produto", "preco_stock", "comprar") and (
+            respondeu_a_quantidade(deps, estado, texto)
+            or compra_pela_quantidade(texto)
+            or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
+        ):
+            return {"intent": "comprar"}
+        if (
+            deps.jornada
+            and intencao in (None, "produto", "comprar")
+            and _COMPRA_DA_OFERTA.match(sem_acento_minusculo(texto))
+            and not nomeia_artigo(texto)
+            and _ultima_oferta_valida(deps, estado) is not None
+        ):
+            # KAM-358 (achado 3): «quero esse», «sim, quero» ou «2» depois de um
+            # artigo mostrado sao a compra desse artigo, e vao ao `cart_build`.
+            return {"intent": "comprar"}
+        # KAM-220. **Depois das regras, e so onde elas nao decidiram outra
+        # coisa** (achado 2 da revisao): «quero falar com um humano, o total esta
+        # errado» e um pedido de humano, e «qual e o total da minha encomenda?»
+        # uma consulta. O «aceito» decide-se pela base, nunca pelo modelo: e o
+        # ultimo pedido do cliente que diz se ha proposta para aceitar.
+        if intencao in (None, "outro") and pediu_para_aceitar(texto):
+            aceito = await _decidir_o_aceito(deps, estado)
+            if aceito is not None:
+                return aceito
+        # Criterio 2: **uma conta, um desconto ou um total nunca se fazem**. A
+        # frase vai ao `retrieve` como pergunta de preco; sem produto nomeado,
+        # o do ultimo orcamento do cliente volta a oferecer-se ao dono.
+        if intencao in (None, "produto", "preco_stock") and pediu_uma_conta(texto):
+            anterior = await _ultimo_sob_consulta(deps, estado)
+            if anterior is not None:
+                return {"intent": "preco_stock", "orcamento": dict(anterior, negociacao=True)}
+            if intencao is None:
+                return {"intent": "preco_stock"}
+        if intencao is None and deps.classificador is not None and not _sem_destino(estado):
+            tenant_id = estado["tenant_id"]
+            if not deps.degradacao.pode_chamar_o_llm(tenant_id):
+                # O disjuntor fechou a porta entre o `ingest` e aqui — ou
+                # abriu-a outro turno **deste tenant**. **Nao se chama**, e
+                # degrada-se: a pergunta e `pode_chamar_o_llm` e nao «esta
+                # aberto» porque e ela que consome a tentativa de meio-aberto.
+                return _degradar(deps, estado, MOTIVO_BREAKER, botao, texto)
+            decidido = False
+            try:
+                escolhida = await _chamar_o_classificador(deps.classificador, texto, estado)
+            except ErroDeLlm as erro:
+                # **A degradacao a meio do turno, e e o criterio 1.** O turno
+                # **nao** falha e **nao** volta a fila: segue pelo caminho
+                # deterministico e responde no mesmo turno.
+                #
+                # Apanha-se o `ErroDeLlm` e **mais nada**: um erro do
+                # checkpointer ou da base sobe, porque nao e degradacao (§14,
+                # linha do checkpointer indisponivel). Ver o `degradacao.py`.
+                decidido = True
+                motivo = deps.degradacao.registar_falha(tenant_id, erro)
+                if motivo != MOTIVO_DESTINO:
+                    return _degradar(deps, estado, motivo, botao, texto)
+                # KAM-364: sem destino, a intencao e a das regras, como sem a flag.
+                escolhida = None
+            else:
+                decidido = True
+                deps.degradacao.registar_sucesso(tenant_id)
+            finally:
+                # **A tentativa de meio-aberto larga-se se ninguem a julgou**, e
+                # e a correccao do achado C7. O `pode_chamar_o_llm` marcou-a como
+                # entregue; se o classificador levantar algo que **nao** e um
+                # `ErroDeLlm` — um erro da base, um defeito nosso —, a excepcao
+                # sobe (e bem: nao e degradacao) mas o disjuntor ficava com a
+                # tentativa pendurada pelo prazo da pausa. Nesse intervalo o
+                # `aberto()` e falso, pelo que os turnos nasciam normais e
+                # degradavam aqui com `motivo="breaker"` — um erro que nao e do
+                # modelo a produzir turnos degradados contados como avaria dele.
+                #
+                # O `absolver` e exactamente isto: «a resposta chegou e **nao**
+                # diz nada sobre a saude do backend». Nao toca na contagem.
+                if not decidido:
+                    deps.degradacao.absolver(tenant_id)
+            # Um valor fora das nove **nao** entra no estado: o `r_intent`
+            # mandava-o a `other` de qualquer maneira, e escrever no estado uma
+            # intencao que o dicionario nao tem punha-a a viajar no checkpoint.
+            intencao = escolhida if escolhida in INTENCOES else None
+        return _com_motivo_de_humano({"intent": intencao or "outro"})
+
+    return no
+
+
+def _sem_destino(estado: Mapping[str, Any]) -> bool:
+    """A guarda deste turno ja viu o modelo negado por destino (KAM-364)."""
+    guarda = estado.get("guard")
+    return isinstance(guarda, Mapping) and guarda.get("origem") == ORIGEM_SEM_DESTINO
+
+
+def _intencao_da_opcao(botao: str) -> str | None:
+    """A intencao que um id de opcao nosso abre — `menu:*`, ou `opt:`/`var:`/`qty:`
+    do *select-first* (KAM-375) —, ou `None`.
+
+    O *import* e no corpo pela razao do `_intencao_degradada`.
+    """
+    from .degradado.intencoes import intencao_da_opcao
+
+    return intencao_da_opcao(botao)
+
+
+def _intencao_degradada(botao: str, texto: str) -> str:
+    """A intencao sem LLM. **O `import` e no corpo e nao no topo.**
+
+    E o idioma da casa — o `_valores_derivados` do `metricas.py`, o
+    `pediu_cancelamento` do `leitura.py` — e aqui e necessidade e nao estilo: o
+    `degradado/intencoes.py` importa os ficheiros das etapas, e o `import` no corpo
+    mantem essa a unica direccao ao carregar o pacote. Ver a nota do `degradado/intencoes.py`.
+    """
+    from .degradado.intencoes import intencao_sem_llm
+
+    return intencao_sem_llm(botao, texto)
+
+
+def _com_motivo_de_humano(delta: dict[str, Any]) -> dict[str, Any]:
+    """Acrescenta o `handoff_motivo` quando a intencao e `humano`.
+
+    **Existe porque havia tres saidas do `classify` a repetir a mesma regra**, e
+    a quarta — a do modo degradado — ia ser a primeira a esquece-la: um cliente
+    que toque `menu:humano` com o LLM em baixo ia a *handoff* **sem motivo**, e o
+    `_resumo` que o colega recebe nomeia o motivo. Uma regra em quatro sitios e
+    uma regra que vai divergir.
+    """
+    if delta.get("intent") == "humano":
+        return dict(delta, handoff_motivo=MOTIVO_PEDIDO)
+    return delta
+
+
+def _degradar(
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    motivo: str,
+    botao: str,
+    texto: str,
+) -> dict[str, Any]:
+    """O delta de um turno que degradou **a meio**: o motivo e a intencao.
+
+    Promove a entrada deste turno na janela do detector de normal a degradada — o
+    `ingest` ja o contou como normal, e o `turn_id` e o que impede os dois
+    registos de valerem como dois turnos (ver o `registar_turno`).
+    """
+    deps.degradacao.registar_turno(estado["tenant_id"], estado["turn_id"], motivo)
+    return _com_motivo_de_humano(
+        {"degradado": {"motivo": motivo}, "intent": _intencao_degradada(botao, texto)}
+    )

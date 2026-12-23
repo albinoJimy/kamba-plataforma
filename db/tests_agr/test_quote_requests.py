@@ -842,17 +842,30 @@ class TestEnvioForaDaTransaccao(ComOrcamento):
         return SaidaQueEspreita("livre", durante), fio, resultado
 
     def _trancar_sem_esperar(self, quote_id: str) -> None:
-        """Outra sessao tranca a linha com `NOWAIT`: levanta se alguem a tiver."""
+        """Outra sessao tranca a linha com `NOWAIT`: falha se alguem a tiver.
+
+        O texto do `55P03` nao sai daqui: a prova por mutacao le-o como sinal de
+        maquina em carga e dava a mutacao por medir, em vez de apanhada.
+        """
+        import pg8000.dbapi
         from kamba_core import tenant_guard
 
         outra = self.ligar("app")
-        with tenant_guard.tx(outra, self.tenant) as cursor:
-            cursor.execute(
-                "SELECT 1 FROM platform.quote_requests WHERE tenant_id = %s AND quote_id = %s "
-                "FOR UPDATE NOWAIT",
-                (self.tenant, quote_id),
-            )
-            self.assertIsNotNone(cursor.fetchone())
+        trancada = False
+        try:
+            with tenant_guard.tx(outra, self.tenant) as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM platform.quote_requests WHERE tenant_id = %s AND quote_id = %s "
+                    "FOR UPDATE NOWAIT",
+                    (self.tenant, quote_id),
+                )
+                self.assertIsNotNone(cursor.fetchone())
+        except pg8000.dbapi.DatabaseError as erro:
+            if erro.args[0].get("C") != "55P03":
+                raise
+            trancada = True
+        # Fora do `except`: la dentro o encadeamento imprimia o texto do servidor.
+        self.assertFalse(trancada, "a linha do orcamento estava trancada durante o envio")
 
     def test_no_instante_do_envio_a_linha_nao_esta_trancada(self) -> None:
         """Com o Outbound dentro da transaccao, o `NOWAIT` dava `55P03`."""

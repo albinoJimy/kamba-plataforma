@@ -99,8 +99,8 @@ alcança o outro. Com só o grafo, o `eventos/handlers.py` — onde vive o consu
 cruzado do critério (b) — ficava fora do denominador.
 
 **Regra 3 — no ficheiro misto conta-se o símbolo, não o ficheiro.** Os doze nós
-que Serviços reaproveita vivem no `verticais/vendedor/nos.py`, que tem 2168
-linhas. Contar o ficheiro punha no partilhado 2168 linhas que ninguém
+que Serviços reaproveita viviam no `verticais/vendedor/nos.py`, que tinha 2168
+linhas (partido por etapas no KAM-427; a regra vale para cada ficheiro novo). Contar o ficheiro punha no partilhado 2168 linhas que ninguém
 reaproveitou; não o contar escondia o reuso inteiro. Conta-se cada símbolo
 importado, resolvido a partir dos `import` reais — e é isto que faz da métrica
 uma **medida**: copiar um nó em vez de o importar faz o `import` desaparecer, o

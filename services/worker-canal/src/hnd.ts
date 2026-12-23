@@ -144,7 +144,7 @@ function lerPedido(corpo: unknown): (PedidoDaPassagem & { readonly mensagem?: st
 /** O tecto do texto da passagem: o do corpo de uma mensagem de texto da Graph. */
 export const TECTO_DA_MENSAGEM = 4_096;
 
-/** Os dois motivos da `PortaDeModos.pausar` do AGR (`handoff/servico.py`, `vendedor/nos.py`). */
+/** Os dois motivos da `PortaDeModos.pausar` do AGR (`handoff/servico.py`, `vendedor/apoio.py`). */
 export const MOTIVOS_DA_PAUSA = ["handoff_degradado", "abuso"] as const;
 
 function lerPausa(corpo: unknown): { tenantId: string; conversationId: string; motivo: (typeof MOTIVOS_DA_PAUSA)[number] } | null {

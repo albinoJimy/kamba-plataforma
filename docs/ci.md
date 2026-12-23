@@ -2025,7 +2025,7 @@ contra linhas reais, incluindo um ensaio com a RLS que o KAM-004 vai ligar.
 >
 > **E a lista inteira saiu do caminho dos PRs** (KAM-143). No PR correm-se as
 > mutações novas, mais `--aplicaveis`; a lista completa corre **uma vez por
-> noite**, sobre `main`, repartida por seis *runners* (`--fatia i/6`) na tarefa
+> noite**, sobre `main`, repartida por dezasseis fatias (`--fatia i/16`), oito de cada vez, na tarefa
 > [`mutacoes.yaml`](../.github/workflows/mutacoes.yaml). Não é um *gate*: não
 > corre em PRs, não entra nos `needs` do resumo nem no `esperados`, e não
 > bloqueia merge nenhum.

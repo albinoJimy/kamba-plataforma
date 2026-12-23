@@ -109,6 +109,15 @@ teste da Meta, a *sandbox* do facilitador, a chave própria de LLM com *budget* 
 ([`../../infra/ENVIRONMENTS.md`](../../infra/ENVIRONMENTS.md) §2). Os agendamentos do KAM-280 existem aqui e ainda não em `prod`:
 acrescentam e não tiram.
 
+**O que mudou do lado de `prod` depois desta tabela (2026-12-23, KAM-428).** O fundador decidiu que a produção
+corre em k3s, como `staging`, e autorizou preparar o serviço de pagamentos para produção sem o ligar. Na linha (k),
+o *compose* deixa de ser a forma de correr `prod` e passa a ser a descrição de onde os manifestos se geram. Na linha
+(m), o `pay` está no *compose* de `prod` com o ProxyPay desligado, e o que continua a ser só de `staging` são as
+*flags* ligadas: o serviço recusa arrancar com elas noutro ambiente, e o `test_pay_em_prod.py` do `compose_prod`
+prende o que o ficheiro de `prod` diz. Na linha (c), os manifestos de `prod` (`infra/k3s/prod/`) levam os segredos por
+um objecto do cluster, como os de `staging`: a emenda está proposta no §10 do ADR-L002. **O que não muda:** os
+comandos que falam com um cluster recusam tudo o que não seja `staging`, e nada está instalado em `prod`.
+
 O perfil `staging-obs` fica fora, como o KAM-272 e o KAM-273 pedem.
 
 O cabeçalho do *compose* de `staging` dizia «as três diferenças face à produção, e só estas», e a linha (v) mostra

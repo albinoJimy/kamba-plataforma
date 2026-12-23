@@ -89,6 +89,7 @@ import {
   BASE_DESCARTAVEL,
   activarTenant,
   apagarTenant,
+  comALinhaTrancada,
   criarCanal,
   criarTenant,
   ligar,
@@ -360,8 +361,17 @@ describe("os modos da conversa contra a base", () => {
           throw erro;
         }
       };
-      const [um, dois] = await Promise.all([correr(app), correr(app2)]);
-      assert.equal(um + dois, 1, "as duas escritas passaram: a transicao nao e atomica");
+      // Com a linha trancada à força: num `Promise.all` solto a segunda podia só
+      // começar depois do `COMMIT` da primeira, e a mutação passava essa noite.
+      const passaram = await comALinhaTrancada(
+        admin,
+        {
+          sql: "SELECT 1 FROM platform.conversations WHERE id = $1 FOR UPDATE",
+          valores: [conversa.id],
+        },
+        [app, app2].map((cliente) => ({ cliente, correr: () => correr(cliente) })),
+      );
+      assert.deepEqual([...passaram].sort(), [0, 1], "as duas escritas passaram: a transicao nao e atomica");
       assert.equal((await estadoDe(conversa.id)).mode, "dono");
     });
 

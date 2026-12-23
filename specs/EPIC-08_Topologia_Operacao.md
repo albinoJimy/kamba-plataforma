@@ -97,6 +97,9 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-424 | O `rollout status` dava 120 s a cada Deployment, e um de duas réplicas com o nó carregado precisava de 166 s | fix | S | P1 | — |
 | [KAM-428](tickets/KAM-428.md) | A paridade entre `staging` e produção: os serviços, os jobs, as subscrições e as variáveis que faltam em produção | chore | L | P1 | — |
 | [KAM-429](tickets/KAM-429.md) | A fila de mortos que repõe de facto, e os processos que voltam a ligar-se à base sem reinício à mão | fix | M | P1 | — |
+| [KAM-446](tickets/KAM-446.md) | O commit que os processos de `staging` declaram é o da imagem que corre, e não o do último `segredos` | fix | S | P2 | — |
+| [KAM-448](tickets/KAM-448.md) | O caminho que leva a conta e os três segredos do Chatwoot de cada loja até produção | feature | M | P1 | — |
+| [KAM-449](tickets/KAM-449.md) | O `pay`, o `com-pagamentos` e o `worker-canal-hnd` passam a ter as métricas recolhidas | chore | S | P2 | — |
 
 ---
 
@@ -5004,7 +5007,7 @@ A revisão adversarial (uma, independente) levantou nove achados e matou onze hi
 
 #### A lista fechada do critério 3
 
-O que os treze serviços leem do ambiente e o *compose* de `prod` não dá, ou dá com omissão. É a `LISTA_FECHADA` do `../tools/compose_prod/tests/arranque_prod.py`, e um ensaio compara as duas: uma entrada que deixe de ser achado avermelha, e uma linha que falte aqui também. Credor «—» quer dizer «assim por desenho». As onze «por decidir» são quatro funcionalidades que `prod` não liga (no `onboarding-web`, a conversa com o Assistente, a troca do número e o guia do ES; na entrada do `worker-canal`, a passagem do «Falar com a loja» ao HND, KAM-333); não se corrigem aqui.
+O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `worker-canal-hnd`, o `pay` e o `com-pagamentos`) do ambiente e o *compose* de `prod` não dá, ou dá com omissão. É a `LISTA_FECHADA` do `../tools/compose_prod/tests/arranque_prod.py`, e um ensaio compara as duas: uma entrada que deixe de ser achado avermelha, e uma linha que falte aqui também. Credor «—» quer dizer «assim por desenho». As «por decidir» são três funcionalidades que `prod` não liga (no `onboarding-web`, a conversa com o Assistente, a troca do número e o guia do ES); não se corrigem aqui.
 
 | Serviço | Variável | Razão | Credor |
 |---|---|---|---|
@@ -5030,8 +5033,10 @@ O que os treze serviços leem do ambiente e o *compose* de `prod` não dá, ou d
 | `onboarding-lote` | `LOTE_INTERVALO_MS` | Tem omissão no código | — |
 | `onboarding-lote` | `LOTE_TRUST_INTERVALO_MS` | Tem omissão no código | — |
 | `onboarding-lote` | `LOTE_OFFBOARDING_INTERVALO_MS` | Tem omissão no código | — |
-| `worker-canal-entrada` | `KAMBA_HND_URL` | O HND (KAM-333) só corre em *staging*; sem ele o «Falar com a loja» só muda o modo | por decidir |
-| `worker-canal-entrada` | `KAMBA_SECRET_HND_INTERNAL_TOKEN` | Idem: a credencial do HND só se pede com o `KAMBA_HND_URL`; é o `hnd_internal_token` próprio da entrada (decisão «3A» do fundador de 2026-12-11, KAM-333) | por decidir |
+| `worker-canal-hnd` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`; fora dele o HND recusa-a | — |
+| `worker-canal-hnd` | `KAMBA_TEXTOS_DA_PAUSA` | Os textos da pausa (KAM-353), ligados só em `staging`; sem ela ficam os anteriores | KAM-353 |
+| `pay` | `KAMBA_PAY_PROXYPAY_BASE` | Só se exige com o ProxyPay ligado, e `prod` não o liga (KAM-428) | — |
+| `pay` | `KAMBA_PAY_CONFORMIDADE` | Idem: vazia, nenhum adaptador activa | — |
 | `idx` | `KAMBA_IDX_REINDEX_INTERVALO_S` | Tem omissão no código (60 s) | — |
 | `idx` | `KAMBA_IDX_REINDEX_LOTE` | Tem omissão no código | — |
 | `offboarding-dados` | `KAMBA_OFFBOARDING_INTERVALO_S` | Tem omissão no código | — |

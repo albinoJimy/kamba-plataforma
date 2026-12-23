@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from k3s_staging import cli, fonte, gerar, yaml_estrito
+from k3s_staging.ambiente import STAGING
 from supply_chain import arvore_yaml
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -66,12 +67,12 @@ class TestFonte(unittest.TestCase):
         self.assertEqual(servicos["gwy"].literais["KAMBA_AMBIENTE"], "staging")
 
     def test_a_entrada_que_prod_nao_lanca(self):
-        """A dos Node so de `staging` e a dos Node de `prod`, e a do `registo-pg` a dos outros da imagem do AGR."""
+        """A dos Node le-se de `prod`, e a do `registo-pg` e a dos outros da imagem do AGR."""
         prod = fonte.entradas_de_prod(RAIZ)
-        self.assertEqual(
-            {prod["gwy"], prod["com"], prod["worker-canal-entrada"]}, {fonte.ENTRADAS["pay"], fonte.ENTRADA_DO_NODE}
-        )
-        self.assertNotIn("gwy", fonte.ENTRADAS)
+        # KAM-428: os tres que so `staging` tinha arrancam em `prod` como os outros.
+        nossos = ("gwy", "com", "worker-canal-entrada", "worker-canal-hnd", "pay", "com-pagamentos")
+        self.assertEqual({prod[n] for n in nossos}, {("/usr/local/bin/docker-entrypoint.sh",)})
+        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg"})
         self.assertEqual({prod["idx"], prod["offboarding-dados"]}, {fonte.ENTRADAS["registo-pg"]})
 
     def test_uma_forma_nova_levanta(self):
@@ -167,12 +168,12 @@ class TestGerar(unittest.TestCase):
 
     def test_as_diferencas_sao_as_da_lista(self):
         """O que o manifesto diz diferente do compose e o que esta em duas tabelas, e mais nada."""
-        self.assertEqual(set(gerar.COMANDOS), {("prometheus", "--storage.tsdb.retention.time=15d")})
+        self.assertEqual(set(STAGING.comandos), {("prometheus", "--storage.tsdb.retention.time=15d")})
         # O valor, e nao so a chave: e o que diz que endereco conta para os limites de pedidos.
-        self.assertEqual(gerar.AMBIENTE, {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2")})
+        self.assertEqual(STAGING.literais, {("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2")})
         texto = (RAIZ / gerar.MANIFESTOS / "onboarding-web.yaml").read_text(encoding="utf-8")
         self.assertIn('name: "ONBOARDING_PROXIES_DE_CONFIANCA"\n                  value: "2"\n', texto)
-        self.assertEqual(set(gerar.TROCADOS), {"./envoy/envoy.yaml", "./staging/Caddyfile"})
+        self.assertEqual(set(STAGING.trocados), {"./envoy/envoy.yaml", "./staging/Caddyfile"})
 
     def test_o_resolvedor_so_conhece_o_cluster(self):
         self.assertNotIn("forward", gerar.COREFILE)

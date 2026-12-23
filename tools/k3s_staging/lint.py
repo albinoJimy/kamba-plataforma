@@ -19,6 +19,7 @@ from supply_chain import egress as egress_mod
 from supply_chain import imagens
 
 from . import fonte, gerar, jobs, valores, yaml_estrito
+from .ambiente import AMBIENTES, STAGING, Ambiente
 
 Objectos = dict[str, list[dict]]
 
@@ -27,10 +28,10 @@ class FormaDesconhecida(ValueError):
     """Um manifesto numa forma que este leitor nao sabe avaliar."""
 
 
-def ler(raiz: Path) -> Objectos:
+def ler(raiz: Path, amb: Ambiente = STAGING) -> Objectos:
     """{ficheiro: objectos} dos manifestos versionados."""
     resultado: Objectos = {}
-    for ficheiro in sorted((raiz / gerar.MANIFESTOS).iterdir()):
+    for ficheiro in sorted((raiz / amb.manifestos).iterdir()):
         valor = yaml_estrito.ler(ficheiro.read_text(encoding="utf-8"))
         if not isinstance(valor, dict):
             raise FormaDesconhecida(f"{ficheiro.name}: nao e um objecto")
@@ -133,12 +134,14 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
     return achados
 
 
-def propriedades(objectos: Objectos, servicos: Mapping[str, fonte.Servico]) -> list[str]:
+def propriedades(
+    objectos: Objectos, servicos: Mapping[str, fonte.Servico], amb: Ambiente = STAGING,
+) -> list[str]:
     achados = [f"tipo por conferir: {o['kind']}" for x in objectos.values() for o in x if o["kind"] not in TIPOS]
     for nome, implantacao in implantacoes(objectos).items():
         achados += _comuns(nome, implantacao)
         if nome in servicos:
-            achados += _como_no_compose(implantacao, servicos[nome], moldes(objectos))
+            achados += _como_no_compose(implantacao, servicos[nome], moldes(objectos), amb)
     for conta in do_tipo(objectos, "ClusterRole"):
         for regra in conta["rules"]:
             if set(regra["verbs"]) - {"list", "watch"} or set(regra["resources"]) - {
@@ -174,7 +177,7 @@ def moldes(objectos: Objectos) -> dict[str, str]:
     return {o["metadata"]["name"]: o.get("data", {}).get("segredos.env", "") for o in do_tipo(objectos, "ConfigMap")}
 
 
-def _segredo_como(fontes: list, nome: str, molde: str | None) -> bool:
+def _segredo_como(fontes: list, nome: str, molde: str | None, amb: Ambiente = STAGING) -> bool:
     """O molde do servico, as chaves que ele le e mais nenhuma, e o lancador de `prod`."""
     if molde is None or len(fontes) not in (2, 3):
         return False
@@ -188,13 +191,15 @@ def _segredo_como(fontes: list, nome: str, molde: str | None) -> bool:
     tipo, segredo = fontes[1]
     itens = segredo.get("items", [])
     return (
-        tipo == "secret" and set(segredo) == {"name", "items"} and segredo["name"] == valores.SEGREDO
+        tipo == "secret" and set(segredo) == {"name", "items"} and segredo["name"] == amb.segredo
         and all(i["path"] == f"valores/{i['key']}" for i in itens)
         and {i["key"] for i in itens} == {a for a, _ in lidas}
     )
 
 
-def _como_no_compose(implantacao: dict, servico: fonte.Servico, moldes_: Mapping[str, str]) -> list[str]:
+def _como_no_compose(
+    implantacao: dict, servico: fonte.Servico, moldes_: Mapping[str, str], amb: Ambiente = STAGING,
+) -> list[str]:
     nome = servico.nome
     modelo = implantacao["spec"]["template"]
     especificacao = modelo["spec"]
@@ -203,7 +208,7 @@ def _como_no_compose(implantacao: dict, servico: fonte.Servico, moldes_: Mapping
     limites = contentor.get("resources", {}).get("limits", {})
     ambiente = {e["name"]: e.get("value") for e in contentor.get("env", [])}
     esperado = {
-        k: gerar.AMBIENTE[(nome, k)][1] if (nome, k) in gerar.AMBIENTE else v for k, v in servico.literais.items()
+        k: amb.literais[(nome, k)][1] if (nome, k) in amb.literais else v for k, v in servico.literais.items()
     }
     # Uma montagem sem volume da um volume vazio, e o «uma montagem por volume» acusa-a.
     volumes = collections.defaultdict(dict, {v["name"]: v for v in especificacao.get("volumes", [])})
@@ -224,9 +229,9 @@ def _como_no_compose(implantacao: dict, servico: fonte.Servico, moldes_: Mapping
         "o ambiente": ambiente == esperado,
         "a entrada": tuple(contentor.get("command", ())) == servico.entrada,
         "o comando": tuple(contentor.get("args", ()))
-        == tuple(gerar.COMANDOS.get((nome, x), x) for x in servico.comando or ()),
+        == tuple(amb.comandos.get((nome, x), x) for x in servico.comando or ()),
         "o segredo por ficheiro": (
-            _segredo_como(fontes, nome, moldes_.get(f"{nome}-segredos"))
+            _segredo_como(fontes, nome, moldes_.get(f"{nome}-segredos"), amb)
             if servico.com_lancador else "segredos" not in volumes
         ),
         # O volume **e** a montagem: um volume que ninguem monta nao trava o Pod.
@@ -312,7 +317,7 @@ def _portas(regra: dict, universo: frozenset[Porta]) -> frozenset[Porta]:
     return frozenset((p["port"], p["protocol"]) for p in regra["ports"])
 
 
-def _e_o_par(regra: dict, chave: str, outro: Lado) -> bool:
+def _e_o_par(regra: dict, chave: str, outro: Lado, amb: Ambiente = STAGING) -> bool:
     if set(regra) - {chave, "ports"}:
         raise FormaDesconhecida(f"regra: {sorted(regra)}")
     if chave not in regra:
@@ -333,14 +338,15 @@ def _e_o_par(regra: dict, chave: str, outro: Lado) -> bool:
         if "namespaceSelector" in par:
             no_espaco = _casa(par["namespaceSelector"], {"kubernetes.io/metadata.name": espaco})
         else:
-            no_espaco = espaco == gerar.ESPACO
+            no_espaco = espaco == amb.espaco
         if no_espaco and _casa(par.get("podSelector", {}), rotulos):
             return True
     return False
 
 
 def _deixa(
-    politicas: list[dict], sai: bool, eu: Mapping[str, str], outro: Lado, universo: frozenset[Porta]
+    politicas: list[dict], sai: bool, eu: Mapping[str, str], outro: Lado, universo: frozenset[Porta],
+    amb: Ambiente = STAGING,
 ) -> frozenset[Porta]:
     tipo, regra_de, par = ("Egress", "egress", "to") if sai else ("Ingress", "ingress", "from")
     minhas = [p for p in politicas if tipo in p["policyTypes"] and _casa(p["podSelector"], eu)]
@@ -349,7 +355,7 @@ def _deixa(
     abertas: frozenset[Porta] = frozenset()
     for politica in minhas:
         for regra in politica.get(regra_de, []):
-            if _e_o_par(regra, par, outro):
+            if _e_o_par(regra, par, outro, amb):
                 abertas |= _portas(regra, universo)
     return abertas
 
@@ -374,16 +380,16 @@ def universo(objectos: Objectos) -> frozenset[Porta]:
     return frozenset((p, x) for p in nomeadas | {QUALQUER} for x in PROTOCOLOS)
 
 
-def caminhos(objectos: Objectos) -> set[Caminho]:
+def caminhos(objectos: Objectos, amb: Ambiente = STAGING) -> set[Caminho]:
     """Quem chega a quem, e a que porta, pelo que as politicas versionadas dizem."""
     politicas = _politicas(objectos)
     portas = universo(objectos)
     pods = {n: i["spec"]["template"]["metadata"]["labels"] for n, i in implantacoes(objectos).items()}
     pods[IMPREVISTO] = {gerar.NOME: IMPREVISTO}
     pods |= {n: gerar.etiquetas("passo-1", redes_, False) for n, redes_ in PASSOS.items()}
-    lados: dict[str, Lado] = {n: (gerar.ESPACO, r) for n, r in pods.items()} | FORA
-    sai = {(a, b): _deixa(politicas, True, pods[a], lados[b], portas) for a in pods for b in lados if a != b}
-    entra = {(a, b): _deixa(politicas, False, pods[b], lados[a], portas) for a in lados for b in pods if a != b}
+    lados: dict[str, Lado] = {n: (amb.espaco, r) for n, r in pods.items()} | FORA
+    sai = {(a, b): _deixa(politicas, True, pods[a], lados[b], portas, amb) for a in pods for b in lados if a != b}
+    entra = {(a, b): _deixa(politicas, False, pods[b], lados[a], portas, amb) for a in lados for b in pods if a != b}
     return {
         (a, b, *porta)
         for a, b in sai.keys() | entra.keys()
@@ -419,8 +425,10 @@ def caminhos_do_compose(
     return resultado
 
 
-def redes(objectos: Objectos, servicos: Mapping[str, fonte.Servico], saem: set[str]) -> list[str]:
-    real, esperado = caminhos(objectos), caminhos_do_compose(servicos, saem, universo(objectos))
+def redes(
+    objectos: Objectos, servicos: Mapping[str, fonte.Servico], saem: set[str], amb: Ambiente = STAGING,
+) -> list[str]:
+    real, esperado = caminhos(objectos, amb), caminhos_do_compose(servicos, saem, universo(objectos))
 
     def dizer(c: Caminho) -> str:
         return f"{c[0]} -> {c[1]}:{c[2]}/{c[3]}"
@@ -457,7 +465,7 @@ def saidas(raiz: Path, servicos: Mapping[str, fonte.Servico], dados: dict | None
 
 
 def proprios(raiz: Path) -> set[str]:
-    """Os ficheiros que sao so de `staging`, o que o comando das imagens escreve incluido."""
+    """Os ficheiros que o compose de `prod` nao pode ler: os so de `staging` e os do cluster."""
     pastas = ("infra/k3s", "infra/compose/staging", "infra/envs/staging")
     return {
         f.relative_to(raiz).as_posix() for p in pastas for f in (raiz / p).rglob("*") if f.is_file()
@@ -519,19 +527,31 @@ def _traz(origem: str, ficheiros: set[str]) -> bool:
 # ----------------------------------------------------------------- o todo
 
 
-def varrer(raiz: Path) -> list[str]:
-    objectos = ler(raiz)
-    servicos = fonte.ler(raiz)
-    fora, por_ligar = fonte.lista(raiz)
-    achados = [f"gerado desactualizado: {f}" for f in gerar.gerar(raiz, escrever=False)]
-    achados += listas(objectos, fonte.nomes(raiz), fora, por_ligar)
-    achados += propriedades(objectos, servicos)
-    achados += redes(objectos, servicos, gerar.com_saida(raiz))
-    achados += saidas(raiz, servicos)
+def espacos(objectos: Objectos, amb: Ambiente) -> list[str]:
+    """Cada objecto no espaco do ambiente: um que se enganasse aplicava-se na pilha do outro."""
+    sem_espaco = {"Namespace", "ClusterRole", "ClusterRoleBinding"}
+    return [
+        f"{o['metadata']['name']}: no espaco `{o['metadata'].get('namespace')}`, e nao em `{amb.espaco}`"
+        for lista in objectos.values() for o in lista
+        if o["kind"] not in sem_espaco and o["metadata"].get("namespace") != amb.espaco
+    ]
+
+
+def varrer_ambiente(raiz: Path, amb: Ambiente) -> list[str]:
+    """Os manifestos de um ambiente contra o compose dele."""
+    objectos = ler(raiz, amb)
+    servicos = fonte.ler(raiz, amb)
+    fora, por_ligar = fonte.lista(raiz, amb)
+    achados = [f"gerado desactualizado: {f}" for f in gerar.gerar(raiz, escrever=False, amb=amb)]
+    achados += listas(objectos, fonte.nomes(raiz, amb), fora, por_ligar)
+    achados += espacos(objectos, amb)
+    achados += propriedades(objectos, servicos, amb)
+    achados += redes(objectos, servicos, gerar.com_saida(raiz, amb), amb)
+    if amb.saidas:
+        # A allowlist de `prod` e do `compose_prod`, que a confere contra o que cada servico declara.
+        achados += saidas(raiz, servicos)
     achados += [f"{n}: sem lista de saidas" for n in sorted(set(servicos) - set(egress_mod.servicos_esperados(raiz)))]
-    prod = (raiz / fonte.PROD).read_text(encoding="utf-8")
-    achados += [f"prod refere staging: {x}" for x in refere(prod, proprios(raiz))]
-    achados += jobs.varrer(raiz, objectos, servicos)
+    achados += jobs.varrer(raiz, objectos, servicos, amb=amb)
     inventario = imagens.ler_inventario(raiz)
     for nome, implantacao in implantacoes(objectos).items():
         imagem = implantacao["spec"]["template"]["spec"]["containers"][0].get("image")
@@ -539,3 +559,10 @@ def varrer(raiz: Path) -> list[str]:
         if partes and not (partes.digest and inventario.procurar(partes.nome, partes.digest)):
             achados.append(f"{nome}: imagem fora do inventario")
     return achados
+
+
+def varrer(raiz: Path) -> list[str]:
+    achados = varrer_ambiente(raiz, STAGING)
+    achados += [f"{a.nome}: {x}" for a in AMBIENTES if a is not STAGING for x in varrer_ambiente(raiz, a)]
+    prod = (raiz / fonte.PROD).read_text(encoding="utf-8")
+    return achados + [f"prod refere staging: {x}" for x in refere(prod, proprios(raiz))]

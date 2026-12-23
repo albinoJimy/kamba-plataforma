@@ -1,4 +1,4 @@
-# O inventário dos *jobs* de `staging` (KAM-280). Um por entrada.
+# O inventário dos *jobs*, de `staging` e de `prod` (KAM-280, KAM-428). Um por entrada.
 #
 # `estado`: `agendado` (um `CronJob` do `manifestos/30-jobs.yaml`, gerado daqui, chama-o),
 # `ciclo_proprio` (corre dentro de um serviço com manifesto, que tem o seu ciclo) ou
@@ -7,7 +7,8 @@
 # `ponto_de_entrada`: o ficheiro e um texto que está nele; o `tools/k3s_staging` calcula a
 # linha e falha se o texto lá não estiver. `papeis`: os papéis da base com que liga; num
 # `agendado`, o lint confere-os contra as variáveis do `ambiente`, e o `Secret` do *job* só
-# leva essas. `periodicidade` com a `fonte` que a escreve. O agendamento de `prod` é do KAM-078.
+# leva essas. `periodicidade` com a `fonte` que a escreve. Os de `prod` geram-se
+# daqui para `infra/k3s/prod/`, e o que lá fica parado está no `tools/k3s_staging/ambiente.py`.
 
 version: 1
 jobs:

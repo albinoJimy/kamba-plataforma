@@ -51,32 +51,32 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
     VALIDATION_ERROR,
 )
-from ..vendedor.nos import (
-    BOTAO_HUMANO,
+from ..vendedor.apoio import (
     Dependencias,
-    botoes_seguros_da_guarda,
-    draft_prepare,
-    draft_wait,
-    guard_in,
-    guard_out,
-    handoff_close,
-    handoff_prepare,
-    handoff_wait,
-    ingest,
-    send,
-    stt,
-    texto_seguro_da_guarda,
-    tools_info,
-    validate,
-)
-from ..vendedor.nos import (
     MOTIVO_PEDIDO,
-    _blocos_dos_dados,
     _invocar,
-    _primeiro_turno,
     _resposta_estatica,
     _texto_do_cliente,
 )
+from ..vendedor.entrada import guard_in, ingest, stt
+from ..vendedor.envio import (
+    botoes_seguros_da_guarda,
+    guard_out,
+    send,
+    texto_seguro_da_guarda,
+    validate,
+    _primeiro_turno,
+)
+from ..vendedor.passagem import (
+    draft_prepare,
+    draft_wait,
+    handoff_close,
+    handoff_prepare,
+    handoff_wait,
+)
+from ..vendedor.pesquisa import tools_info
+from ..vendedor.resposta import _blocos_dos_dados
+from ..vendedor.textos import BOTAO_HUMANO
 from ...orcamento import regras
 from ...orcamento.regras import NOME_NEUTRO
 from . import catalogo

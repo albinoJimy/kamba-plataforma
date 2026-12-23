@@ -6,7 +6,7 @@
 # `../caddy/Caddyfile`: as razões do `auto_https off`, da porta 8443 e do
 # `respond 404` por omissão estão escritas lá e valem para as duas, e a forma das
 # rotas, a recusa e o registo são os mesmos nas duas (KAM-285). A diferença é o
-# `/hooks/pay/*`, porque o serviço de pagamentos só existe aqui. O TLS deste
+# `/hooks/pay/*`, porque só aqui há um facilitador ligado (KAM-428). O TLS deste
 # ambiente é do KAM-271.
 #
 # AS ROTAS DO `onboarding-web`
@@ -110,7 +110,7 @@
 		}
 
 		# KAM-278: o callback do facilitador, no caminho do §5.1, para o servico
-		# de pagamentos, que so existe em `staging` (ADR-L013, linhas (l) e (m)). O
+		# de pagamentos, que so aqui tem facilitador (ADR-L013, linhas (l) e (m)). O
 		# *token* vai no caminho e a assinatura e sobre o corpo bruto: nada aqui o
 		# reescreve. A borda de `prod` nao muda.
 		handle /hooks/pay/* {

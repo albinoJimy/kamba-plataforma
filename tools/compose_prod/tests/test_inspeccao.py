@@ -60,6 +60,13 @@ class TestAmbienteDeTeste(unittest.TestCase):
         self.assertNotEqual(self.ambiente[chave], outro[chave])
         self.assertRegex(self.ambiente[chave], r"^[A-Z2-7]{32}$")
 
+    def test_um_papel_de_nome_composto(self) -> None:
+        """KAM-428: o `kamba_pay_hooks` e o `kamba_pay_encomendas` liam-se como o `kamba_app`."""
+        for variavel, papel in (("KAMBA_PAY_DB_URL", "PAY_ENCOMENDAS"), ("KAMBA_PAY_HOOKS_DB_URL", "PAY_HOOKS")):
+            with self.subTest(variavel):
+                senha = self.ambiente[f"KAMBA_SECRET_DB_{papel}_PASSWORD"]
+                self.assertIn(f":{senha}@", self.ambiente[variavel])
+
     def test_a_cadeia_de_ligacao_leva_a_senha_do_papel_que_nomeia(self) -> None:
         # «o deploy passa a cadeia de ligacao do kamba_batch» -> db_batch_password.
         cadeia = self.ambiente["KAMBA_PUBLICADOR_DB_URL"]
