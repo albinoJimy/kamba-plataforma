@@ -7,9 +7,8 @@ minutos) e repoe os dois. Nao corras o `loja_staging semear` ao mesmo tempo: ele
 1. as tres flags estao ligadas nos Pods, e nenhuma importacao esta a meio;
 2. um ficheiro com um produto novo, um que existe e uma linha com o preco errado: entram duas, a terceira fica no
    relatorio e nao na base; o mesmo ficheiro outra vez nao escreve nada;
-3. um cliente pesquisa a familia das peliculas; o dono poe a zero a ultima da pagina
-   sem reservas; outro cliente faz a mesma
-   pesquisa, e ela saiu da pagina ou passou para o fim, e entrou a que ficara de fora;
+3. um cliente pesquisa a familia das peliculas; o dono poe a zero a ultima da pagina sem reservas; outro
+   cliente faz a mesma pesquisa, e ela saiu da pagina ou passou para o fim, e entrou a que ficara de fora;
 4. o cliente pede o artigo esgotado pelo nome: ouve que nao ha, sem carrinho e sem encomenda.
 
 **Limites.** As escritas do dono sao as chamadas que o painel faz ao COM, com a credencial do Pod do painel: a pagina
@@ -89,18 +88,19 @@ def exigir(rotulo, ok, motivo, **visto):
 
 
 def repor(antes, posto):
-    """Cada quantidade de antes. So desfaz a nossa: se outra mao gravou a meio, a escolha dela fica."""
-    por_repor = []
+    """Cada quantidade de antes. So desfaz a nossa: se outra mao gravou a meio, a escolha dela fica.
+    Escreve tudo antes de imprimir: com o `ssh` caido, a primeira linha impressa rebenta."""
+    ficou = {}
     for sku, quantidade in posto.items():
         try:
-            agora = oferta(sku)["stockQuantidade"]
-            if agora != antes[sku] and agora == quantidade:
-                agora = gravar_stock(sku, antes[sku])["stockQuantidade"]
+            ficou[sku] = oferta(sku)["stockQuantidade"]
+            if ficou[sku] != antes[sku] and ficou[sku] == quantidade:
+                ficou[sku] = gravar_stock(sku, antes[sku])["stockQuantidade"]
         except Falhou:
-            agora = None
-        emitir("reposicao", agora == antes[sku], sku=sku, stock=agora, antes=antes[sku])
-        if agora != antes[sku]:
-            por_repor.append(sku)
+            ficou[sku] = None
+    for sku in ficou:
+        emitir("reposicao", ficou[sku] == antes[sku], sku=sku, stock=ficou[sku], antes=antes[sku])
+    por_repor = [sku for sku in ficou if ficou[sku] != antes[sku]]
     if por_repor:
         raise Falhou("o stock nao voltou ao de antes em: " + ", ".join(por_repor))
 

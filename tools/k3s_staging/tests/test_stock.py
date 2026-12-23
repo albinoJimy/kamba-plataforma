@@ -50,6 +50,7 @@ class No:
         self.ajustes, self.importada, self.novo, self.corpo, self.confirmar = 0, None, False, "", False
         self.emitidos: dict[str, bool] = {}
         self.postos_a_zero: list[str] = []
+        self.cai_em, self.caido = "", False
 
     def kubectl(self, *args, **_):
         servico = args[args.index("-c") + 1]
@@ -105,6 +106,13 @@ class No:
             return "esgotado"
         return "0"
 
+    def emitir(self, passo, ok, **_) -> None:
+        if passo == self.cai_em:
+            self.caido = True
+        if self.caido:
+            raise BrokenPipeError
+        self.emitidos[passo] = ok
+
     def correr(self) -> bool:
         no = self
 
@@ -126,7 +134,7 @@ class No:
         espaco = {"json": json, "base64": base64, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
                   "TRACO": "x", "Falhou": Falhou, "Cliente": Cliente, "kubectl": self.kubectl,
                   "no_pod": self.no_pod, "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(),
-                  "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
+                  "emitir": self.emitir}
         exec(stock.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_o_stock"]()
@@ -155,6 +163,14 @@ class TestMedicao(unittest.TestCase):
         self.assertFalse(no.correr())
         self.assertEqual(no.stock["stg-pelicula-e"], 3)
         self.assertEqual(no.stock["stg-carregador"], 20)
+
+    def test_com_o_ssh_caido_a_meio_os_dois_voltam_na_mesma(self) -> None:
+        no = No()
+        no.cai_em = "a pesquisa depois"
+        with self.assertRaises(BrokenPipeError):
+            no.correr()
+        self.assertEqual(no.postos_a_zero, ["stg-pelicula-e"])
+        self.assertEqual(no.stock, no.inicial)
 
     def test_sem_a_flag_nao_muda_nada(self) -> None:
         no = No(flag="")
