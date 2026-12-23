@@ -1,0 +1,208 @@
+# GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.prod.yml
+# (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado.
+apiVersion: "v1"
+kind: "List"
+items:
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
+      name: "onboarding-web-segredos"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "onboarding-web"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-prod-valores`.\nIFS= read -r KAMBA_COMMIT_SHA < /run/kamba/valores/KAMBA_COMMIT_SHA || :\nIFS= read -r KAMBA_SECRET_COM_INTERNAL_TOKEN < /run/kamba/valores/KAMBA_SECRET_COM_INTERNAL_TOKEN || :\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_KEK_DADOS_DO_CASO < /run/kamba/valores/KAMBA_SECRET_KEK_DADOS_DO_CASO || :\nIFS= read -r KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_KEK_TELEFONE_DO_CASO < /run/kamba/valores/KAMBA_SECRET_KEK_TELEFONE_DO_CASO || :\nIFS= read -r KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_ONBOARDING_LOTE_TOKEN < /run/kamba/valores/KAMBA_SECRET_ONBOARDING_LOTE_TOKEN || :\nIFS= read -r KAMBA_SECRET_PEPPER_ONBOARDING_IDENT < /run/kamba/valores/KAMBA_SECRET_PEPPER_ONBOARDING_IDENT || :\nIFS= read -r KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_PEPPER_SMS_DESTINO < /run/kamba/valores/KAMBA_SECRET_PEPPER_SMS_DESTINO || :\nIFS= read -r KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA < /run/kamba/valores/KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA || :\nIFS= read -r KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR < /run/kamba/valores/KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID || :\nIFS= read -r KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY < /run/kamba/valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY || :\nIFS= read -r KAMBA_STORAGE_BUCKET < /run/kamba/valores/KAMBA_STORAGE_BUCKET || :\nIFS= read -r KAMBA_STORAGE_DESTINO_APD_REF < /run/kamba/valores/KAMBA_STORAGE_DESTINO_APD_REF || :\nIFS= read -r KAMBA_STORAGE_DESTINO_COUNTRY < /run/kamba/valores/KAMBA_STORAGE_DESTINO_COUNTRY || :\nIFS= read -r KAMBA_STORAGE_REGION < /run/kamba/valores/KAMBA_STORAGE_REGION || :\nONBOARDING_APP_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COMMIT_SHA=\"${KAMBA_COMMIT_SHA:?}\"\nKAMBA_DATA_CLASS=\"synthetic\"\nKAMBA_SECRET_COM_INTERNAL_TOKEN=\"${KAMBA_SECRET_COM_INTERNAL_TOKEN:?}\"\nKAMBA_SECRET_KEK_DADOS_DO_CASO=\"${KAMBA_SECRET_KEK_DADOS_DO_CASO:?}\"\nKAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR=\"${KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR:-}\"\nKAMBA_SECRET_KEK_TELEFONE_DO_CASO=\"${KAMBA_SECRET_KEK_TELEFONE_DO_CASO:?}\"\nKAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR=\"${KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR:-}\"\nKAMBA_SECRET_ONBOARDING_LOTE_TOKEN=\"${KAMBA_SECRET_ONBOARDING_LOTE_TOKEN:?}\"\nKAMBA_SECRET_PEPPER_ONBOARDING_IDENT=\"${KAMBA_SECRET_PEPPER_ONBOARDING_IDENT:?}\"\nKAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR=\"${KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR:-}\"\nKAMBA_SECRET_PEPPER_SMS_DESTINO=\"${KAMBA_SECRET_PEPPER_SMS_DESTINO:?}\"\nKAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR=\"${KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR:-}\"\nKAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA=\"${KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA:?}\"\nKAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR=\"${KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR:-}\"\nKAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID=\"${KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID:?}\"\nKAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY=\"${KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY:?}\"\nKAMBA_STORAGE_BUCKET=\"${KAMBA_STORAGE_BUCKET:?}\"\nKAMBA_STORAGE_DESTINO_APD_REF=\"${KAMBA_STORAGE_DESTINO_APD_REF:-}\"\nKAMBA_STORAGE_DESTINO_COUNTRY=\"${KAMBA_STORAGE_DESTINO_COUNTRY:?}\"\nKAMBA_STORAGE_DESTINO_PROVIDER=\"seaweedfs\"\nKAMBA_STORAGE_ENDPOINT=\"http://seaweedfs:8333\"\nKAMBA_STORAGE_REGION=\"${KAMBA_STORAGE_REGION:?}\"\nONBOARDING_APP_DB_URL=\"${ONBOARDING_APP_DB_URL:?}\"\nunset KAMBA_SECRET_DB_APP_PASSWORD\n"
+  - apiVersion: "v1"
+    kind: "Service"
+    metadata:
+      name: "onboarding-web"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "onboarding-web"
+    spec:
+      clusterIP: "None"
+      selector:
+        app.kubernetes.io/name: "onboarding-web"
+  - apiVersion: "apps/v1"
+    kind: "Deployment"
+    metadata:
+      name: "onboarding-web"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "onboarding-web"
+      annotations:
+        kamba/imagem: "services/onboarding-web/Dockerfile"
+    spec:
+      progressDeadlineSeconds: 1200
+      replicas: 1
+      revisionHistoryLimit: 3
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: "onboarding-web"
+      strategy:
+        type: "Recreate"
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: "onboarding-web"
+            kamba/rede-app: "sim"
+            kamba/rede-data: "sim"
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - name: "onboarding-web"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "/bin/sh"
+                - "/run/kamba/lancador.sh"
+                - "/usr/local/bin/docker-entrypoint.sh"
+              args:
+                - "node"
+                - "services/onboarding-web/src/server.ts"
+              env:
+                - name: "HOST"
+                  value: "0.0.0.0"
+                - name: "HTTPS_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "HTTP_PROXY"
+                  value: "http://proxy-saida:3128"
+                - name: "KAMBA_AMBIENTE"
+                  value: "prod"
+                - name: "NODE_ENV"
+                  value: "production"
+                - name: "NO_PROXY"
+                  value: "localhost,127.0.0.1,postgres,queue,seaweedfs,litellm,gwy,agr,chatwoot,onboarding-web,worker-canal,worker-canal-hnd,prometheus,proxy-tls,.internal"
+                - name: "ONBOARDING_COM_INTERNO_URL"
+                  value: "http://com:3002"
+                - name: "ONBOARDING_LOTE_INTERNO_URL"
+                  value: "http://onboarding-lote:3015"
+                - name: "ONBOARDING_PROXIES_DE_CONFIANCA"
+                  value: "2"
+                - name: "PORT"
+                  value: "3003"
+              readinessProbe:
+                httpGet:
+                  path: "/healthz"
+                  port: 3003
+                failureThreshold: 6
+                periodSeconds: 30
+                timeoutSeconds: 10
+              resources:
+                limits:
+                  cpu: "500m"
+                  memory: "768Mi"
+                requests:
+                  cpu: "50m"
+                  memory: "384Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 1000
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumeMounts:
+                - mountPath: "/tmp"
+                  name: "memoria-0"
+                - mountPath: "/run/kamba"
+                  name: "segredos"
+                  readOnly: true
+                - mountPath: "/run/base-preparada"
+                  name: "base"
+                  readOnly: true
+          dnsPolicy: "None"
+          enableServiceLinks: false
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            seccompProfile:
+              type: "RuntimeDefault"
+          volumes:
+            - emptyDir:
+                medium: "Memory"
+                sizeLimit: "64Mi"
+              name: "memoria-0"
+            - name: "segredos"
+              projected:
+                defaultMode: 288
+                sources:
+                  - configMap:
+                      name: "onboarding-web-segredos"
+                  - secret:
+                      items:
+                        - key: "KAMBA_COMMIT_SHA"
+                          path: "valores/KAMBA_COMMIT_SHA"
+                        - key: "KAMBA_SECRET_COM_INTERNAL_TOKEN"
+                          path: "valores/KAMBA_SECRET_COM_INTERNAL_TOKEN"
+                        - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                          path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                        - key: "KAMBA_SECRET_KEK_DADOS_DO_CASO"
+                          path: "valores/KAMBA_SECRET_KEK_DADOS_DO_CASO"
+                        - key: "KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR"
+                          path: "valores/KAMBA_SECRET_KEK_DADOS_DO_CASO_ANTERIOR"
+                        - key: "KAMBA_SECRET_KEK_TELEFONE_DO_CASO"
+                          path: "valores/KAMBA_SECRET_KEK_TELEFONE_DO_CASO"
+                        - key: "KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR"
+                          path: "valores/KAMBA_SECRET_KEK_TELEFONE_DO_CASO_ANTERIOR"
+                        - key: "KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"
+                          path: "valores/KAMBA_SECRET_ONBOARDING_LOTE_TOKEN"
+                        - key: "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT"
+                          path: "valores/KAMBA_SECRET_PEPPER_ONBOARDING_IDENT"
+                        - key: "KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR"
+                          path: "valores/KAMBA_SECRET_PEPPER_ONBOARDING_IDENT_ANTERIOR"
+                        - key: "KAMBA_SECRET_PEPPER_SMS_DESTINO"
+                          path: "valores/KAMBA_SECRET_PEPPER_SMS_DESTINO"
+                        - key: "KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR"
+                          path: "valores/KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR"
+                        - key: "KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA"
+                          path: "valores/KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA"
+                        - key: "KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR"
+                          path: "valores/KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR"
+                        - key: "KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID"
+                          path: "valores/KAMBA_SECRET_STORAGE_PAINEL_ACCESS_KEY_ID"
+                        - key: "KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY"
+                          path: "valores/KAMBA_SECRET_STORAGE_PAINEL_SECRET_ACCESS_KEY"
+                        - key: "KAMBA_STORAGE_BUCKET"
+                          path: "valores/KAMBA_STORAGE_BUCKET"
+                        - key: "KAMBA_STORAGE_DESTINO_APD_REF"
+                          path: "valores/KAMBA_STORAGE_DESTINO_APD_REF"
+                        - key: "KAMBA_STORAGE_DESTINO_COUNTRY"
+                          path: "valores/KAMBA_STORAGE_DESTINO_COUNTRY"
+                        - key: "KAMBA_STORAGE_REGION"
+                          path: "valores/KAMBA_STORAGE_REGION"
+                      name: "kamba-prod-valores"
+                  - configMap:
+                      name: "lancador"
+            - configMap:
+                name: "base-preparada"
+                optional: false
+              name: "base"
+          initContainers:
+            - name: "espera-pela-base"
+              imagePullPolicy: "IfNotPresent"
+              command:
+                - "python"
+                - "-c"
+                - "import socket, sys, time\nfor _ in range(120):\n    try:\n        socket.create_connection((\"postgres\", 5432), 2).close()\n        sys.exit(0)\n    except OSError:\n        time.sleep(1)\nsys.exit(\"a base nao respondeu em 120 s\")\n"
+              resources:
+                limits:
+                  cpu: "250m"
+                  memory: "64Mi"
+                requests:
+                  cpu: "25m"
+                  memory: "32Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - "ALL"
+                readOnlyRootFilesystem: true
+                runAsGroup: 65534
+                runAsNonRoot: true
+                runAsUser: 65534
+                seccompProfile:
+                  type: "RuntimeDefault"

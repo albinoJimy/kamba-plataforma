@@ -90,8 +90,9 @@ class TestOContratoComOModulo(ComAgenda):
         correr("SQL_LISTAR_SERVICOS", ())
         correr("SQL_SERVICO", (self.servico,))
         correr("SQL_GRELHA", (agora, ate))
-        correr("SQL_OCUPADO", (agora, ate))
+        correr("SQL_OCUPADO", (agora, ate, CONTACTO))
         correr("SQL_SLOT_OFERECIVEL", (self.servico, self.recurso, self.inicio, self.fim))
+        correr("SQL_TRANCAR_CONTACTO", (self.tenant, CONTACTO))
         correr("SQL_TRANCAR_RECURSO", (self.tenant, self.recurso))
 
         # -------------------------------------------------------- escritas
@@ -114,11 +115,15 @@ class TestOContratoComOModulo(ComAgenda):
         booking = str(marcacao["booking_id"])
         hold = str(marcacao["hold_id"])
 
+        outros = correr("SQL_OUTROS_HOLDS_DO_CONTACTO", (CONTACTO, "outro-slot"))
+        self.assertEqual(len(outros), 1, "o hold de outra hora e o que se larga")
         correr("SQL_MARCACAO_DO_SLOT", (CONTACTO, "slot-de-contrato"))
         correr("SQL_MARCACAO_POR_HOLD", (hold,))
         correr("SQL_MARCACAO", (booking,))
         confirmada = correr("SQL_CONFIRMAR_HOLD", (hold, CONTACTO))
         self.assertEqual(len(confirmada), 1, "o hold de ensaio tem de confirmar")
+        # Largar um hold nunca cancela o que ja se confirmou (KAM-436).
+        self.assertEqual(correr("SQL_LARGAR_HOLD", (booking, CONTACTO)), [])
 
         # A remarcacao cria uma segunda linha, noutro intervalo.
         novo_inicio, novo_fim = intervalo(300)

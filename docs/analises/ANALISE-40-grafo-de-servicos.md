@@ -173,6 +173,10 @@ HIPÓTESE
   pergunta de como se confirma uma escrita reversível e limitada por TTL.
 ```
 
+**Respondida a 2026-12-23: a opção (b).** O fundador escolheu a ferramenta
+própria, e consultar horas nunca altera a agenda. O `hold_slot` entra pelo
+KAM-436, com o passo 4 dispensado por escrito.
+
 ### H2 — Duas superfícies canónicas cujo credor está fechado
 
 ```text
@@ -214,3 +218,4 @@ que depende.**
 | Versão | Data | Descrição | Autor |
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Emissão: revisão adversarial do KAM-035, 22 achados confirmados, as duas hipóteses devolvidas ao fundador e o achado que o ensaio de um achado encontrou. | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | KAM-436: a H1 fica respondida pela decisão do fundador de 2026-12-23. | Equipa KAMBÁ (redigido por agente) |

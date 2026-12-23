@@ -255,6 +255,13 @@ MARCADORES = {
     "KAMBA_SECRET_PEPPER_CONTACT_HMAC": "marcador",
     "KAMBA_SECRET_KEK_CONTACT_DEK": "marcador",
     "KAMBA_SECRET_AGR_INTERNAL_TOKEN": "marcador",
+    # KAM-428: o `worker-canal-hnd` e o `pay` entram no compose de producao, com as
+    # ligacoes deles e a credencial da entrada para o HND. Mesma razao e mesmo sintoma.
+    "KAMBA_HND_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
+    "KAMBA_HND_IDENTITY_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
+    "KAMBA_SECRET_HND_INTERNAL_TOKEN": "marcador",
+    "KAMBA_PAY_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
+    "KAMBA_PAY_HOOKS_DB_URL": "postgresql://marcador@marcador.invalid:5432/marcador",
     "KAMBA_CONSUMER": "marcador",
     # KAM-194: o `idx` exige a credencial dele e as duas senhas da base, e a
     # ponte do IDX apresenta a mesma credencial. Mesma razao e mesmo sintoma.

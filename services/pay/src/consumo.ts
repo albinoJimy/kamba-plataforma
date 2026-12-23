@@ -9,8 +9,8 @@
  * order.cancelled, order.expired    cancela a referência ainda pagável (KAM-297)
  * ```
  *
- * `EVENTOS_DO_PAY` é a lista que as subscrições de `staging`
- * (`db/subscricoes_staging.py`) têm de ter para o consumidor `pay`, e o ensaio
+ * `EVENTOS_DO_PAY` é a lista que as subscrições
+ * (`db/subscricoes.py`) têm de ter para o consumidor `pay`, e o ensaio
  * cruza as duas nos dois sentidos.
  */
 

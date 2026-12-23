@@ -118,6 +118,9 @@ NOME_DE_TOOL: Final = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 #:   cliente escreve «paguei». **So regista** a declaracao (`manual_declarar`,
 #:   que nunca confirma: a imagem e o texto nao sao prova) e abre a accao do
 #:   dono; quem paga e a `manual_confirmar`, com o valor que o dono escreve.
+#: * `hold_slot` (KAM-436, decisao do fundador de 2026-12-23) — o cliente escolhe
+#:   uma hora. **So a prende** por um prazo curto, uma por contacto, e propoe o
+#:   botao `confirm:{hold_id}`; a marcacao e o `book_slot`, com esse botao.
 DISPENSAS_DO_PASSO_4: Final = (
     "submit_quote",
     "create_product_draft",
@@ -129,6 +132,7 @@ DISPENSAS_DO_PASSO_4: Final = (
     "reject_content",
     "deliver_content",
     "declarar_pagamento",
+    "hold_slot",
 )
 
 #: A forma de um credor: um ticket do backlog mestre. O *gate* 3 (referencias

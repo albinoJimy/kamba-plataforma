@@ -1,4 +1,4 @@
-"""Os argumentos das cinco tools de Servicos (§6.2), e so os argumentos.
+"""Os argumentos das seis tools de Servicos (§6.2), e so os argumentos.
 
 ## Porque e que os modelos estao aqui e os executores nao
 
@@ -12,7 +12,7 @@ o `invoke` nao tem como distinguir um executor de ensaio de um real: dava um
 citacao **aceita-os** — sao *facts* de uma tool. Seria confirmar a um cliente uma
 marcacao que nao existe.
 
-Por isso: os modelos aqui, as cinco entradas continuam `declaradas` no
+Por isso: os modelos aqui, as seis entradas continuam `declaradas` no
 `catalogo.py`, e os executores de ensaio vivem em `verticais/servicos/fakes.py`,
 de onde nenhum arranque os importa.
 
@@ -43,35 +43,22 @@ identificador real no dia em que ele chegasse. Quem valida a **proveniencia** e 
 backend, que e quem os emitiu. O que se verifica aqui e o comprimento, que e o
 que impede um argumento absurdo de atravessar a rede.
 
-## O `book_slot` recebe `hold_id` e o §6.2 escreve `slot_id`
+## O `hold_slot` prende, o `book_slot` confirma, o `get_availability` so le
 
-O §6.2 escreve `book_slot(slot_id, serviço)` e o §8.2 escreve «botao
-`confirm:{hold_id}`; `book_slot` mantem *hold* curto e e idempotente por
-`(contact, slot_id)`». Lidas juntas, as duas linhas pedem que a **mesma** tool
-crie o *hold* e o confirme — e nao pode: o passo 4 do `invoke` exige que uma tool
-de classe `write` traga o botao de confirmacao, e no momento de criar o *hold*
-ainda nao existe `hold_id` nenhum para o botao citar.
+O §8.2 fixa o botao `confirm:{hold_id}`, e o passo 4 do `invoke` exige que uma
+tool de escrita traga o botao: no momento de criar o *hold* ainda nao ha
+`hold_id` para ele citar. O KAM-035 punha o `get_availability` a tomar o *hold*
+quando o pedido estreitava a um intervalo, declarado como proposta (`ANALISE-40`,
+H1; divida 146).
 
-**Isto e uma lacuna de desenho que nenhum dos dois tickets resolve**, e vai como
-hipotese ao fundador em vez de se decidir aqui em silencio. O que este ticket
-implementa, declarado como ***proposta***, e a leitura que o canon ja suporta sem
-tool nova:
+**O fundador escolheu a outra saida a 2026-12-23 (KAM-436): uma tool propria, e
+consultar horas nunca altera a agenda.** Logo:
 
-* o `get_availability` (classe `read`) devolve as opcoes e, **quando o pedido
-  estreita a um unico intervalo**, devolve essa opcao ja com `hold_id` e
-  `expira_at` — o *hold* curto do §8.2, tomado pelo backend que ja tem o
-  `holdSlot` (KAM-047);
-* o `book_slot` (classe `write`, botao `confirm:{hold_id}`) **confirma** esse
-  *hold*, e e o `confirmBooking` do modulo.
-
-A alternativa — uma setima tool `hold_slot` — acrescenta um **nome** ao catalogo
-do §6.2 e ao dicionario §3.26, que e canon desde a emenda 1.35. Escolher entre as
-duas e decisao do fundador, e ambas estao escritas na hipotese.
-
-shortcut: o `get_availability` (classe `read`) devolve `hold_id` quando o pedido
-estreita a um intervalo, o que faz uma tool de leitura ter efeito de escrita;
-revê-se quando o fundador escolher entre isto e uma setima tool `hold_slot` (a
-hipotese esta na `ANALISE-40`)
+* o `get_availability` (`read`) devolve opcoes e mais nada;
+* o `hold_slot` (`write`, com o passo 4 dispensado e a razao escrita) prende por
+  um prazo curto a hora que o cliente escolheu, e devolve o `hold_id`;
+* o `book_slot` (`write`, botao `confirm:{hold_id}`) confirma esse *hold*, e e o
+  `confirmBooking` do modulo.
 """
 
 from __future__ import annotations
@@ -83,8 +70,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from .especificacoes import EspecificacaoDeTool, Executor
 
 #: O comprimento maximo de um identificador opaco do modulo `servicos`. Tem
-#: **um dono so**, e e esta constante: os quatro modelos abaixo leem-na daqui.
+#: **um dono so**, e e esta constante: os modelos abaixo leem-na daqui.
 LIMITE_DE_ID: Final = 64
+
+#: O comprimento maximo de um `slot_id`, que **nao** e um uuid: e o *token*
+#: assinado do modulo `servicos`, e mede 190 caracteres. O valor e o do
+#: `MAXIMO_DO_SLOT_ID` de `services/com/src/servicos/slots.ts`, e ha ensaio a
+#: confrontar os dois. Com o `LIMITE_DE_ID`, que era o que o
+#: `reschedule_booking` usava, todo o `slot_id` verdadeiro saia
+#: `VALIDATION_ERROR` — e so o duplo, que os faz curtos, passava.
+LIMITE_DE_SLOT_ID: Final = 256
 
 #: O credor que falta. **Nao e um `KAM-NNN`**, e e de proposito: o `CREDOR` do
 #: `especificacoes.py` exige a forma `KAM-\\d{3}`, pelo que esta constante nao
@@ -129,12 +124,31 @@ class ArgumentosDeGetAvailability(BaseModel):
     ate_at: str | None = Field(default=None, min_length=1, max_length=40)
 
 
+class ArgumentosDeHoldSlot(BaseModel):
+    """`hold_slot(slot_id, booking_id?)` — classe `write`, sem botao (KAM-436).
+
+    O `slot_id` e o que o `get_availability` devolveu, e o backend recusa um que
+    ele nao tenha assinado: prende-se uma hora oferecida, nunca uma inventada.
+
+    O `booking_id` e a marcacao que esta hora vai substituir, numa remarcacao.
+    Sem ele, prender a hora nova gastava uma marcacao do limite mensal por cada
+    mudanca de hora; com ele, o backend confere que a marcacao e do contacto.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    slot_id: str = Field(min_length=1, max_length=LIMITE_DE_SLOT_ID)
+    booking_id: str | None = Field(
+        default=None, min_length=1, max_length=LIMITE_DE_ID
+    )
+
+
 class ArgumentosDeBookSlot(BaseModel):
     """`book_slot(hold_id)` — classe `write`, botao `confirm:{hold_id}`.
 
     **`hold_id` e nao `slot_id`**, pela normalizacao que os *Detalhes Tecnicos*
     do bloco mandam e pela leitura que a nota do modulo escreve: esta tool
-    confirma um *hold* que o `get_availability` tomou, e o campo que o botao cita
+    confirma um *hold* que o `hold_slot` tomou, e o campo que o botao cita
     tem de ser o campo que a tool recebe — senao o passo 4 do `invoke` compara
     duas coisas diferentes e a verificacao da confirmacao fica decorativa.
     """
@@ -153,7 +167,7 @@ class ArgumentosDeCancelBooking(BaseModel):
 
 
 class ArgumentosDeRescheduleBooking(BaseModel):
-    """`reschedule_booking(id, novo_slot)` — atomica (cancela e marca).
+    """`reschedule_booking(id, novo_slot, hold_id)` — atomica (cancela e marca).
 
     A atomicidade e do modulo `servicos` (KAM-047, `rescheduleBooking`), e nao
     de dois argumentos: o que este modelo garante e que a operacao se pede
@@ -165,36 +179,44 @@ class ArgumentosDeRescheduleBooking(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     booking_id: str = Field(min_length=1, max_length=LIMITE_DE_ID)
-    slot_id: str = Field(min_length=1, max_length=LIMITE_DE_ID)
+    slot_id: str = Field(min_length=1, max_length=LIMITE_DE_SLOT_ID)
+    #: O *hold* da hora nova (KAM-436), e e o que o botao cita. Citava o
+    #: `booking_id`, que e o mesmo para todas as horas: quem mudasse de ideias
+    #: ficava com dois botoes iguais no ecra, e o velho confirmava a hora nova.
+    hold_id: str = Field(min_length=1, max_length=LIMITE_DE_ID)
 
 
-#: O modelo de cada tool de Servicos, pelo nome canonico. **Cinco e nao seis**:
+#: O modelo de cada tool de Servicos, pelo nome canonico. **Seis e nao sete**:
 #: o `get_store_info` e das duas verticais (§6.2, «ambas») e e a unica `ligada`
 #: do catalogo — o modelo e o executor dele estao em `tls/get_store_info.py`.
 MODELOS: Final = {
     "list_services": ArgumentosDeListServices,
     "get_availability": ArgumentosDeGetAvailability,
+    "hold_slot": ArgumentosDeHoldSlot,
     "book_slot": ArgumentosDeBookSlot,
     "cancel_booking": ArgumentosDeCancelBooking,
     "reschedule_booking": ArgumentosDeRescheduleBooking,
 }
 
-#: O backend de cada uma (§6.2), que e a unidade do disjuntor (§6.5). As cinco
+#: O backend de cada uma (§6.2), que e a unidade do disjuntor (§6.5). As seis
 #: falam com o COM, onde vive o modulo `servicos`.
 BACKENDS: Final = {nome: "com" for nome in MODELOS}
 
 #: A classe de cada uma. **Nenhuma e `money`**: um sinal de marcacao usa o PAY
-#: «como no Vendedor» (§8.2), e quem cobra e o `criar_pedido` — nao estas. As
-#: tres de escrita exigem botao de confirmacao (§6.1 passo 4).
+#: «como no Vendedor» (§8.2), e quem cobra e o `criar_pedido` — nao estas. Das
+#: quatro de escrita, tres exigem botao de confirmacao (§6.1 passo 4); o
+#: `hold_slot` dispensa-o, pela razao do `RAZAO_DA_DISPENSA_DO_HOLD`.
 CLASSES: Final = {
     "list_services": "read",
     "get_availability": "read",
+    "hold_slot": "write",
     "book_slot": "write",
     "cancel_booking": "write",
     "reschedule_booking": "write",
 }
 
-#: O campo que o botao de confirmacao cita, por tool. `None` nas de leitura.
+#: O campo que o botao de confirmacao cita, por tool. `None` nas de leitura
+#: e no `hold_slot`, que e quem cria o que o botao vai citar.
 #:
 #: **O `cancel_booking` e o `reschedule_booking` citam o `booking_id`** e nao um
 #: `hold_id`: nao ha *hold* numa marcacao que ja existe, e o §6.2 escreve «botao»
@@ -203,16 +225,26 @@ CLASSES: Final = {
 CAMPO_DE_CONFIRMACAO: Final = {
     "list_services": None,
     "get_availability": None,
+    "hold_slot": None,
     "book_slot": "hold_id",
     "cancel_booking": "booking_id",
-    "reschedule_booking": "booking_id",
+    "reschedule_booking": "hold_id",
 }
+
+
+#: A razao da dispensa do passo 4 do `hold_slot` (decisao do fundador de
+#: 2026-12-23, KAM-436). Fica na especificacao pela razao da do `submit_quote`.
+RAZAO_DA_DISPENSA_DO_HOLD: Final = (
+    "so prende por um prazo curto a hora que o cliente escolheu, uma por contacto, e "
+    "propoe o botao confirm:{hold_id}; a marcacao so nasce com esse botao, e sem ele a "
+    "hora volta a ficar livre"
+)
 
 
 def especificacoes_de_servicos(
     executores: dict[str, Executor],
 ) -> tuple[EspecificacaoDeTool, ...]:
-    """As cinco `ligadas`, com os executores que quem chama fornecer.
+    """As seis `ligadas`, com os executores que quem chama fornecer.
 
     Levanta se faltar um executor: uma especificacao com modelo e sem executor
     nao e construivel (o invariante do `EspecificacaoDeTool`), e um catalogo meio
@@ -229,6 +261,9 @@ def especificacoes_de_servicos(
             modelo=modelo,
             executor=executores[nome],
             campo_de_confirmacao=CAMPO_DE_CONFIRMACAO[nome],
+            confirmacao_dispensada=(
+                RAZAO_DA_DISPENSA_DO_HOLD if nome == "hold_slot" else None
+            ),
         )
         for nome, modelo in MODELOS.items()
     )

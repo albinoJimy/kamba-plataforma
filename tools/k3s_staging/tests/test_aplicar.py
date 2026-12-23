@@ -296,7 +296,7 @@ class TestAplicar(Ensaio):
         self.assertEqual(comandos, [
             ["python", "db/bootstrap.py"],
             ["python", "-m", "alembic", "-c", "db/migrations/alembic.ini", "upgrade", "head"],
-            ["python", "db/subscricoes_staging.py"],
+            ["python", "db/subscricoes.py"],
             ["python", "db/consentimento_staging.py"],
             ["python", "db/papel_do_chatwoot.py"],
             ["bundle", "exec", "rails", "db:chatwoot_prepare"],
@@ -376,7 +376,7 @@ class TestAplicar(Ensaio):
 
     def test_cada_passo_que_falha_para_tudo(self):
         casos = {
-            "db/bootstrap.py": 1, "alembic": 2, "db/subscricoes_staging.py": 3,
+            "db/bootstrap.py": 1, "alembic": 2, "db/subscricoes.py": 3,
             "db/consentimento_staging.py": 4, "db/papel_do_chatwoot.py": 5, "db:chatwoot_prepare": 6,
         }
         for comando, corridos in casos.items():

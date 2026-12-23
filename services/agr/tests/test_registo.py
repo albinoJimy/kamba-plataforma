@@ -1013,8 +1013,9 @@ class TestFicheirosReais(unittest.TestCase):
         # `submit_quote` no dono (§3.79). Vinte e uma desde o KAM-121: as quatro
         # do modulo `social` no dono (§3.82). Vinte e seis desde o KAM-122: as
         # cinco da arte, da aprovacao e da entrega (§3.82, emenda 1.137). Vinte
-        # e sete desde o KAM-318: a `declarar_pagamento` no Vendedor.
-        self.assertEqual(len(do_registo), 27, sorted(do_registo))
+        # e sete desde o KAM-318: a `declarar_pagamento` no Vendedor. Vinte e
+        # oito desde o KAM-436: o `hold_slot` em Servicos.
+        self.assertEqual(len(do_registo), 28, sorted(do_registo))
         for tool in sorted(do_registo):
             self.assertTrue(
                 saber.conhecido(tool, "tool"),

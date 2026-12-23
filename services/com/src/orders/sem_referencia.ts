@@ -26,7 +26,8 @@
  *
  * Não toca na encomenda que espera pelo dono (tem o prazo dela, do KAM-280) nem
  * na que tem cobrança (essa expira pelo serviço de pagamentos, com o
- * `payment.expired`). O agendamento de `prod` é do KAM-078.
+ * `payment.expired`). O `CronJob` de `prod` está descrito e por
+ * instalar (`infra/k3s/prod/`, KAM-428).
  */
 
 import {

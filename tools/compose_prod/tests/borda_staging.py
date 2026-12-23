@@ -324,6 +324,10 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "worker-canal-publicador": "so a sonda e as metricas",
 }
 
+#: KAM-428: em `prod` o `pay` corre sem facilitador, e o callback dele so entra na borda com a
+#: ordem do fundador que o ligar. Em *staging* tem rota.
+SO_SEM_ROTA_EM_PROD = {"pay": "sem facilitador ligado, ninguem de fora o chama (KAM-428)"}
+
 #: O Chatwoot e de terceiros e nao se le do codigo: a lista e fechada e escrita a mao.
 #: Em *staging* e o minimo da UI do agente (KAM-333, medido nos pedidos da pagina de
 #: entrada): o painel, os activos, a sessao, a API da conta, o *websocket* e os anexos.
