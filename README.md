@@ -5,8 +5,8 @@ Plataforma WhatsApp-native de comércio conversacional para PMEs em Angola.
 Este ficheiro é o arranque de **engenharia**. O produto, as decisões e o backlog
 estão no conjunto documental: comece por [`specs/INDICE.md`](specs/INDICE.md).
 
-> **Nada aqui está ratificado.** A Carta, o dicionário de dados e a classificação
-> dos ADRs são propostas até o fundador as aprovar.
+> **A Carta está ratificada** pelo fundador desde 2026-12-23, com a classificação dos
+> ADRs que ela traz. O dicionário de dados e o backlog continuam propostas.
 
 ---
 
