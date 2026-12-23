@@ -1200,12 +1200,12 @@ export function operacoesDoCom(
         // **O que deixou de existir é o caso «sem autoridade nenhuma».** Era um
         // *fail-open* consciente enquanto não havia fonte; com fonte, deixá-lo
         // de pé era escolher não olhar para o número que agora temos.
+        //
+        // **Lê na transacção que pergunta** (KAM-452), e nunca por outro `comRegisto`:
+        // era uma segunda ligação pedida com a primeira na mão.
         stockDisponivel:
           deps.stockDisponivel ??
-          ((linhas) =>
-            comRegisto(deps, ctx, (r) =>
-              autoridadeDeStockDoModulo({ repo: r.repo })(linhas),
-            )),
+          ((linhas, e) => autoridadeDeStockDoModulo({ repo: e.repo })(linhas)),
       };
       return createOrderDaSaga(montagem, pedido);
     },

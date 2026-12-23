@@ -87,7 +87,7 @@ import {
   type Proposta,
   type RascunhoDoCarrinho,
 } from "./cart.ts";
-import type { Erro } from "../port/contrato.ts";
+import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
 import {
   CHAVE_DO_TECTO_MANUAL,
   SQLSTATE_UNICIDADE,
@@ -372,9 +372,13 @@ function doDominio(erroDaPorta: Erro): ErroDaCriacao {
  * descuido: recusar tudo por não haver autoridade fechava o caminho da encomenda
  * em toda a Fase 0, e o que protege o cliente entretanto é o `stock_modo`
  * (`indicativo` diz «a confirmar» e `confirmar_dono` manda perguntar ao dono).
+ *
+ * **Recebe a transacção de quem pergunta, e lê nela** (KAM-452). Abrir outra pedia uma
+ * segunda ligação com a primeira na mão, e dez criações assim paravam o COM inteiro.
  */
 export type AutoridadeDeStock = (
   linhas: readonly LinhaDaEncomenda[],
+  e: Encomendas,
 ) => Promise<boolean>;
 
 /** O que o `createOrder` recebe além do pedido. */
@@ -617,7 +621,7 @@ async function revalidar(
   }
 
   if (m.stockDisponivel !== undefined) {
-    const disponivel = await m.stockDisponivel(valor.linhas);
+    const disponivel = await m.stockDisponivel(valor.linhas, e);
     if (!disponivel) return { tipo: "erro", erro: "OUT_OF_STOCK" };
   }
 
@@ -1116,7 +1120,9 @@ export async function createOrder(
         draftVersion: pedido.rascunho.draftVersion,
       } satisfies PartesDaIntencao),
     );
-  } catch {
+  } catch (erro) {
+    // Sem ligação não se validou nada: dizer que o pedido não serve calava a repetição.
+    if (erro instanceof LigacaoIndisponivelError) throw erro;
     return recusar("VALIDATION_ERROR");
   }
   const chaveActual = chaves[0] as string;
@@ -1158,7 +1164,7 @@ export async function createOrder(
   // O facto do critério 8 lê-se **antes** de escrever, e com o recibo desta
   // intenção ainda `em_curso`: assim ele não aparece como o seu próprio pedido
   // por pagar. O `$5` do `SQL_PEDIDO_POR_PAGAR` fecha o caso da repetição.
-  return await m.abrir(async (e) => {
+  const concluir = () => m.abrir(async (e) => {
     const porPagar = await pedidoPorPagar(
       e,
       pedido.rascunho.contactId,
@@ -1178,6 +1184,14 @@ export async function createOrder(
       m.reservarNaCriacao === true,
     );
   });
+  try {
+    return await concluir();
+  } catch (erro) {
+    // O recibo já está `em_curso`: desistir aqui fechava o carrinho dois minutos. Sem
+    // ligação esta transacção não chegou a abrir, e tenta-se mais uma vez (KAM-452).
+    if (!(erro instanceof LigacaoIndisponivelError)) throw erro;
+    return await concluir();
+  }
 }
 
 /** O `Ctx` reexportado, para não obrigar quem usa este módulo a importar a porta. */
