@@ -396,10 +396,10 @@ async def _o_carrinho_outra_vez(
 
     **Um carrinho com a criacao incerta nao se propoe outra vez.** Se o
     `criar_pedido` caiu por `UPSTREAM_*`, a encomenda pode ter nascido no COM
-    sem o AGR o saber; e o `createOrder` mede o preco **antes** de ler o recibo
-    da intencao (`03` §6.3), pelo que um preco mudado devolve `PRICE_CHANGED`
-    em vez da encomenda que ja existe. Repropor dava um rascunho novo e um botao
-    que criava a segunda. Achado P1 da revisao adversarial.
+    sem o AGR o saber. O `createOrder` devolve a que ja existe a quem repete o
+    **mesmo** rascunho (KAM-451); repropor a outro preco da um rascunho novo, que
+    o recibo nao conhece, e o botao dele criava a segunda. Achado P1 da revisao
+    adversarial.
     """
     carrinho = estado.get("cart") or {}
     itens = tuple(carrinho.get("linhas") or ())

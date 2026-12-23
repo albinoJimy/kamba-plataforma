@@ -645,8 +645,9 @@ class TestOPrecoQueMudouNaConfirmacao(ComAMensagem):
     def test_a_criacao_incerta_nao_ganha_botao_novo(self) -> None:
         """A encomenda nasceu no COM e o AGR nao o soube; depois o preco muda.
 
-        O COM mede o preco antes do recibo da intencao, e devolve `PRICE_CHANGED`
-        em vez da encomenda que ja existe. Um botao novo criava a segunda.
+        O COM deste ensaio mede o preco antes do recibo da intencao, como o de
+        producao fazia ate ao KAM-451, e devolve `PRICE_CHANGED` em vez da encomenda
+        que ja existe. E o pior caso: um botao novo criava a segunda.
         """
         botao = self.conversa.propor()
         self.com.perder_a_resposta = True

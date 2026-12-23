@@ -8991,6 +8991,20 @@ MUTACOES = [
      "      await c.query(SQL_TRANCAR);\n",
      "",
      "tests_lote"),
+    # ------------------------------ KAM-451 (repetir uma encomenda ja criada)
+    #
+    # O recibo deixa de decidir e tudo se revalida primeiro, como antes: a reserva da
+    # propria encomenda recusa a repeticao (`test_transitoria_a_ultima_unidade_…`).
+    ("encomenda repetida: o recibo da encomenda criada deixa de decidir", "services/com/src/orders/create_order.ts",
+     '    if (decidido.tipo === "repeticao") return decidido;\n    if (decidido.tipo !== "retomar")',
+     '    if (decidido.tipo === "repeticao") continue;\n    if (decidido.tipo !== "retomar")',
+     "tests_entrada"),
+    # So a encomenda acabada decide: com a primeira volta a meio, a repeticao recusa-se
+    # em vez de esperar (`test_timeout_a_primeira_ainda_corre_…`).
+    ("encomenda repetida: a que esta a nascer nao se espera", "services/com/src/orders/create_order.ts",
+     '    if (decidido.tipo !== "retomar") primeiro ??= decidido;\n',
+     "",
+     "tests_entrada"),
     # --------------------------------- KAM-425 (as definicoes da loja em uso)
     #
     # A maquina deixa de ler o que a loja escolheu, e o painel passa a gravar

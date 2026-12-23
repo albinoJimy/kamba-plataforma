@@ -1052,13 +1052,121 @@ test("com o anel rodado e um recibo antigo abandonado, a encomenda nasce com a c
   assert.equal(o.intents.has(intentKey(ACTUAL, PARTES)), false);
 });
 
-test("com uma versão só, a saga não paga a leitura do anel", async () => {
-  // O caso comum, e o de sempre até à primeira rotação: o `INSERT` serializa
-  // como serializava, e não há `SQL_LER_INTENCAO` nenhum no caminho que ganha.
+test("com uma versão só, uma criação nova paga uma leitura do recibo e não duas", async () => {
+  // A do KAM-451, antes de revalidar. A do anel continua a ser só de quem tem anel, e a
+  // que segue uma recusa só de quem é recusado.
   const { m, o } = montar({ termos: [termos()] });
   assert.equal((await createOrder(m, PEDIDO)).tipo, "ok");
-  assert.equal(o.consultas.includes(SQL_LER_INTENCAO), false);
+  assert.equal(o.consultas.filter((s) => s === SQL_LER_INTENCAO).length, 1);
 });
+
+// ----------------------------------- a repetição de uma encomenda criada (KAM-451)
+
+test("a primeira volta confirma enquanto a repetição mede o stock: devolve-se a encomenda", async () => {
+  // A repetição leu «sem recibo», e a reserva que encontra é a da primeira volta. Só a
+  // segunda leitura, depois da recusa, o apanha.
+  const { m, o } = montar({ termos: [termos()], stock: { "arroz-5kg": 2 } });
+  let primeira: Awaited<ReturnType<typeof createOrder>> | undefined;
+  const r = await createOrder(
+    {
+      ...m,
+      stockDisponivel: async () => {
+        primeira = await createOrder(m, PEDIDO);
+        return false;
+      },
+    },
+    PEDIDO,
+  );
+  assert.ok(primeira?.tipo === "ok" && r.tipo === "ok", comoTexto([primeira, r]));
+  assert.equal(r.valor.repeticao, true);
+  assert.equal(r.valor.numeroPublico, primeira.valor.numeroPublico);
+  assert.equal(encomendas(o).length, 1);
+});
+
+test("com a primeira volta a meio e o preço mudado espera-se, e não se diz PRICE_CHANGED", async () => {
+  // Uma recusa aqui dava ao cliente um carrinho novo com a encomenda a nascer.
+  const { m, o } = montar({
+    termos: [termos({ preco_minor: PRECO + 1 })],
+    recibos: [recibo(intentKey(ACTUAL, PARTES), "em_curso")],
+  });
+  assert.deepEqual(await createOrder(m, PEDIDO), {
+    tipo: "erro",
+    erro: "UPSTREAM_TIMEOUT",
+  });
+  assert.ok(o.avanco >= TECTO_DE_ESPERA_MS, `esperou ${o.avanco}`);
+});
+
+test("a repetição de uma encomenda criada não mede o stock nem relê o preço", async () => {
+  const { m, o } = montar({ termos: [termos()] });
+  assert.equal((await createOrder(m, PEDIDO)).tipo, "ok");
+  o.consultas.length = 0;
+  let medidas = 0;
+  const r = await createOrder(
+    { ...m, stockDisponivel: async () => (medidas += 1) > 0 },
+    PEDIDO,
+  );
+  assert.equal(r.tipo === "ok" && r.valor.repeticao, true, comoTexto(r));
+  assert.equal(medidas, 0);
+  assert.equal(o.consultas.includes(SQL_TERMOS), false);
+  assert.equal(o.consultas.includes(SQL_TECTO), false);
+});
+
+test("a primeira volta acaba sem stock durante a espera: a recusa é OUT_OF_STOCK, e já", async () => {
+  // Outro cliente levou a última unidade. Esperar os três segundos dava «não sei», e o AGR
+  // passava a conversa a uma pessoa por uma encomenda que não existe.
+  const chave = intentKey(ACTUAL, PARTES);
+  const { m, o } = montar({
+    termos: [termos()],
+    recibos: [recibo(chave, "em_curso")],
+  });
+  const dormir = m.dormir as (ms: number) => Promise<void>;
+  const r = await createOrder(
+    {
+      ...m,
+      stockDisponivel: async () => false,
+      async dormir(ms) {
+        await dormir(ms);
+        (o.intents.get(chave) as ReciboNaLoja).estado = "falhada";
+      },
+    },
+    PEDIDO,
+  );
+  assert.deepEqual(r, { tipo: "erro", erro: "OUT_OF_STOCK" });
+  assert.equal(o.dormidas.length, 1);
+});
+
+test("um recibo abandonado com o preço mudado recusa-se, e não se retoma", async () => {
+  const chave = intentKey(ACTUAL, PARTES);
+  const { m, o } = montar({
+    termos: [termos({ preco_minor: PRECO + 1 })],
+    recibos: [recibo(chave, "em_curso", 3)],
+  });
+  assert.deepEqual(await createOrder(m, PEDIDO), {
+    tipo: "erro",
+    erro: "PRICE_CHANGED",
+  });
+  assert.equal(o.intents.get(chave)?.estado, "em_curso");
+  assert.deepEqual(encomendas(o), []);
+});
+
+for (const estado of ["falhada", "em_curso"] as const) {
+  test(`com o anel rodado, um recibo ${estado} recente não esconde a encomenda do antigo`, async () => {
+    const antiga = intentKey(ANTERIOR, PARTES);
+    const { m, o } = montar({
+      termos: [termos()],
+      anel: ANEL_RODADO,
+      recibos: [
+        recibo(intentKey(ACTUAL, PARTES), estado),
+        recibo(antiga, "concluida", 5),
+      ],
+      encomendas: [{ intentKey: antiga, numero: "ANTESDAROTACAO" }],
+    });
+    const r = await createOrder(m, PEDIDO);
+    assert.equal(r.tipo === "ok" && r.valor.numeroPublico, "ANTESDAROTACAO", comoTexto(r));
+    assert.deepEqual(o.dormidas, []);
+    assert.equal(encomendas(o).length, 1);
+  });
+}
 
 // ------------------------------------------------ o facto do critério 8
 
