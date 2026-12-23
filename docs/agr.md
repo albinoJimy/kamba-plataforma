@@ -1202,7 +1202,11 @@ quantidade do *fact* `qty`. Um lote coalescido (§15.1) lê-se inteiro, pelos id
 que o cliente tem. Um lote com «já paguei»
 (ou o número de um pedido) e uma compra trata o primeiro e pede que a compra se repita. Acima
 de 9 999 unidades por linha (*proposta*; era 99) o cliente ouve-o e pode falar com a loja.
-**Limites:** um número sozinho numa segunda mensagem («camisa azul», «38») pergunta-se, porque
+**Só a quantidade, noutro turno**, é a do artigo mostrado por último: «quero comprar carregador» mostra uma
+unidade, e «2 unidades» um minuto depois corrige o carrinho, sem pesquisar. Uma palavra do nome
+do artigo volta a pesquisar («perfume 212» não é o «Perfume 100»), «mais 2» pergunta, e depois da
+encomenda criada não se propõe outra. Só com a flag da jornada, que é quem guarda o último artigo.
+**Limites:** um número sozinho numa segunda mensagem do mesmo lote («camisa azul», «38») pergunta-se, porque
 pode ser o tamanho; as verticais Serviços e Dono continuam a ler só a última
 mensagem do lote, e um carrinho leva um artigo: «2 camisas e 3 calças» pergunta.
 
@@ -2333,3 +2337,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.30 | 2026-12-22 | KAM-429 | §7-A: o *checkpointer* volta sozinho de um reinício do PostgreSQL, e porque a operação que apanha a queda não se repete no sítio |
 | 1.31 | 2026-12-22 | KAM-426 | §7-F: a leitura da quantidade (`vendedor/quantidade.py`), a pergunta quando há dúvida, a quantidade no resumo, o lote coalescido lido inteiro e o pedido consultado pelo `numero_publico`, com os limites |
 | 1.32 | 2026-12-22 | KAM-427 | §7-F: onde está cada nó do Vendedor, depois de o `nos.py` se partir por etapas da venda, sem mudança de comportamento |
+| 1.33 | 2026-12-23 | KAM-426 | §7-F: a quantidade dita sozinha, noutro turno, corrige o carrinho do artigo mostrado por último, medido em falta em `staging` |
