@@ -43,19 +43,21 @@ def hexa(texto: str) -> str:
 class No:
     """O no falso: a loja, a importacao, e um Assistente que obedece (ou nao) ao stock."""
 
-    def __init__(self, *, flag="1", desce=True, vende=False, intruso=False, repete=False, reservado=0) -> None:
+    def __init__(self, *, flag="1", desce=True, vende=False, intruso=False, repete=False, reservado=()) -> None:
         self.flag, self.desce, self.vende, self.intruso, self.repete = flag, desce, vende, intruso, repete
         self.stock = {**dict.fromkeys(FAMILIA, 20), "stg-carregador": 20}
         self.inicial, self.reservado = dict(self.stock), reservado
         self.ajustes, self.importada, self.novo, self.corpo, self.confirmar = 0, None, False, "", False
         self.emitidos: dict[str, bool] = {}
+        self.postos_a_zero: list[str] = []
+        self.cai_em, self.caido = "", False
 
     def kubectl(self, *args, **_):
         servico = args[args.index("-c") + 1]
         return mock.Mock(stdout="ligada" if servico == "agr" else self.flag, returncode=0)
 
     def oferta(self, sku) -> dict:
-        return {"versao": "v", "stockQuantidade": self.stock[sku], "stockReservada": str(self.reservado),
+        return {"versao": "v", "stockQuantidade": self.stock[sku], "stockReservada": "2" if sku in self.reservado else "0",
                 "precoTipo": "fixo", "precoMinor": "100000"}
 
     def no_pod(self, _servico, _codigo, entrada):
@@ -66,6 +68,8 @@ class No:
         elif rota.endswith("update-offer"):
             self.stock[corpo["sku"]], self.ajustes = corpo["stock"], self.ajustes + 1
             valor = self.oferta(corpo["sku"])
+            if corpo["stock"] == 0:
+                self.postos_a_zero.append(corpo["sku"])
             if self.intruso and corpo["stock"] == 0:
                 self.stock[corpo["sku"]] = 3
         elif rota.endswith("import-catalog"):
@@ -102,6 +106,13 @@ class No:
             return "esgotado"
         return "0"
 
+    def emitir(self, passo, ok, **_) -> None:
+        if passo == self.cai_em:
+            self.caido = True
+        if self.caido:
+            raise BrokenPipeError
+        self.emitidos[passo] = ok
+
     def correr(self) -> bool:
         no = self
 
@@ -123,7 +134,7 @@ class No:
         espaco = {"json": json, "base64": base64, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
                   "TRACO": "x", "Falhou": Falhou, "Cliente": Cliente, "kubectl": self.kubectl,
                   "no_pod": self.no_pod, "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(),
-                  "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
+                  "emitir": self.emitir}
         exec(stock.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_o_stock"]()
@@ -153,13 +164,27 @@ class TestMedicao(unittest.TestCase):
         self.assertEqual(no.stock["stg-pelicula-e"], 3)
         self.assertEqual(no.stock["stg-carregador"], 20)
 
+    def test_com_o_ssh_caido_a_meio_os_dois_voltam_na_mesma(self) -> None:
+        no = No()
+        no.cai_em = "a pesquisa depois"
+        with self.assertRaises(BrokenPipeError):
+            no.correr()
+        self.assertEqual(no.postos_a_zero, ["stg-pelicula-e"])
+        self.assertEqual(no.stock, no.inicial)
+
     def test_sem_a_flag_nao_muda_nada(self) -> None:
         no = No(flag="")
         self.assertFalse(no.correr())
         self.assertEqual((no.ajustes, no.importada), (0, None))
 
     def test_um_artigo_com_reservas_nao_se_poe_a_zero(self) -> None:
-        no = No(reservado=2)
+        no = No(reservado=("stg-pelicula-e",))
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertEqual(no.postos_a_zero, ["stg-pelicula-d"])
+        self.assertEqual(no.stock, no.inicial)
+
+    def test_com_a_pagina_toda_reservada_nao_se_mede(self) -> None:
+        no = No(reservado=tuple(FAMILIA))
         self.assertFalse(no.correr())
         self.assertNotIn("o dono poe a zero", no.emitidos)
         self.assertEqual(no.stock, no.inicial)
