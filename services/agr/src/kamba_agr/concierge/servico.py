@@ -41,6 +41,7 @@ from kamba_core import tenant_guard
 
 from ..metricas import METRICA_DRAFT_DECISAO, METRICA_DRAFT_ESTADO, MetricasDoAgr
 from ..handoff.retoma import partes
+from ..ligacao import aproveitar
 from .consultas import (
     SQL_DECIDIR_RASCUNHO,
     SQL_ESTADO_DO_RASCUNHO,
@@ -393,8 +394,7 @@ class Decisor:
                 raise
 
     def _sincrono(self, sql: str, parametros: tuple, tenant_id: str) -> Any:
-        if self._ligacao is None:
-            self._ligacao = self._abrir()
+        self._ligacao = aproveitar(self._ligacao, self._abrir)
         with tenant_guard.tx(self._ligacao, tenant_id) as cursor:
             cursor.execute(sql, parametros)
             return cursor.fetchone()

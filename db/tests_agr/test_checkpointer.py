@@ -13,15 +13,21 @@ reaprender.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import re
+import time
 import unittest
+from types import SimpleNamespace
 
 import ligacao
 from tests_agr.base import ComAgr, thread_id_de
 
 from kamba_agr import consultas, retencao
-from kamba_agr.checkpointer import CheckpointerDoAgr
+from kamba_agr.checkpointer import CheckpointerDoAgr, TrancaPerdidaError
+from kamba_agr.conversa import leitor
+from kamba_agr.ligacao import aproveitar
+from kamba_agr.trancas import TRANCADO_DESDE, TrancaDeConversas
 
 #: O que o criterio 2 manda procurar: um numero angolano em qualquer forma.
 #:
@@ -105,14 +111,22 @@ class TestALigacaoCai(ComCheckpointer):
         self.abertas.append(conexao)
         return conexao
 
-    def cortar(self) -> None:
+    @staticmethod
+    def fechar_calado(conexao) -> None:
+        # As que o ensaio cortou ja vem fechadas por quem as trocou.
+        with contextlib.suppress(Exception):
+            conexao.close()
+
+    def cortar(self, conexao=None) -> None:
         # Mata-se o processo do servidor, que e o que um reinicio faz a cada
         # ligacao. Fechar do lado de ca provava outra coisa.
-        cursor = self.abertas[-1].cursor()
+        conexao = conexao or self.abertas[-1]
+        cursor = conexao.cursor()
         cursor.execute("SELECT pg_backend_pid()")
         pid = cursor.fetchone()[0]
         cursor.close()
-        self.abertas[-1].commit()
+        if not conexao.autocommit:
+            conexao.commit()
         self.semente.execute("SELECT pg_terminate_backend(%s, 5000)", (pid,))
         self.assertIs(self.semente.fetchone()[0], True)
 
@@ -140,6 +154,101 @@ class TestALigacaoCai(ComCheckpointer):
         lido = asyncio.run(self.saver.aget_tuple(config(thread)))
         assert lido is not None
         self.assertEqual(lido.checkpoint["id"], "cp-3")
+        self.assertEqual(len(self.abertas), 2)
+
+    def test_renovada_antes_da_tranca_nao_custa_turno_nenhum(self) -> None:
+        thread = self.thread()
+        asyncio.run(self.saver.renovar())
+        self.assertEqual(len(self.abertas), 1, "trocou uma ligacao viva")
+
+        self.cortar()
+        asyncio.run(self.saver.renovar())
+        asyncio.run(self.saver.aput(config(thread), checkpoint("cp-1"), {}, {}))
+        self.assertEqual(len(self.abertas), 2)
+
+    def test_uma_segunda_queda_depois_de_renovar_nao_deixa_gravar_sem_tranca(self) -> None:
+        """Achado da revisao adversarial: aberta depois da tranca, gravava."""
+        thread = self.thread()
+
+        async def turno() -> None:
+            self.cortar()
+            await self.saver.renovar()
+            marca = TRANCADO_DESDE.set(time.monotonic())
+            try:
+                self.cortar()
+                for _ in range(2):
+                    with self.assertRaises(Exception):
+                        await self.saver.aput(config(thread), checkpoint("cp-1"), {}, {})
+            finally:
+                TRANCADO_DESDE.reset(marca)
+
+        asyncio.run(turno())
+        self.assertIsNone(asyncio.run(self.saver.aget_tuple(config(thread))))
+
+    def test_a_base_em_baixo_nao_custa_mais_um_turno_depois_de_voltar(self) -> None:
+        """Com o driver a serio: a fechada que ficou guardada troca-se."""
+        guardada = self.abrir()
+        self.cortar()
+
+        def em_baixo():
+            raise OSError("recusada")
+
+        with self.assertRaises(OSError):
+            aproveitar(guardada, em_baixo)
+        nova = aproveitar(guardada, self.abrir)
+        self.addCleanup(self.fechar_calado, nova)
+        self.assertIsNot(nova, guardada)
+        self.assertIs(aproveitar(nova, self.abrir), nova)
+
+    def test_o_turno_que_ja_ia_a_meio_fica_recusado_depois_de_outro_renovar(self) -> None:
+        thread = self.thread()
+
+        async def turno() -> None:
+            marca = TRANCADO_DESDE.set(time.monotonic())
+            try:
+                self.cortar()
+                await self.saver.renovar()
+                with self.assertRaises(TrancaPerdidaError):
+                    await self.saver.aput(config(thread), checkpoint("cp-1"), {}, {})
+            finally:
+                TRANCADO_DESDE.reset(marca)
+
+        asyncio.run(turno())
+
+    def test_a_tranca_e_a_leitura_da_palavra_nao_falham_a_primeira(self) -> None:
+        """O que `staging` mostrou: cada ligacao guardada custava um turno."""
+        conversa = self.criar_conversa()
+        abertas: dict[str, list] = {"tranca": [], "leitura": []}
+
+        def abrir(uso: str, autocommit: bool):
+            conexao = ligacao.ligar("app")
+            conexao.autocommit = autocommit
+            abertas[uso].append(conexao)
+            self.addCleanup(self.fechar_calado, conexao)
+            return conexao
+
+        trancas = TrancaDeConversas(
+            lambda: abrir("tranca", True), antes_de_tomar=self.saver.renovar
+        )
+        ler = leitor(lambda: abrir("leitura", False))
+        invocacao = SimpleNamespace(
+            tenant_id=conversa.tenant_id, conversation_id=conversa.conversation_id
+        )
+        thread = thread_id_de(conversa.tenant_id, conversa.contact_id)
+
+        async def turno(ident: str) -> None:
+            async with trancas.tomar(thread):
+                self.assertEqual((await ler(invocacao)).modo, "bot")
+                await self.saver.aput(config(thread), checkpoint(ident), {}, {})
+
+        async def dois_turnos() -> None:
+            await turno("cp-1")
+            for conexao in (self.abertas[-1], abertas["tranca"][-1], abertas["leitura"][-1]):
+                self.cortar(conexao)
+            await turno("cp-2")
+
+        asyncio.run(dois_turnos())
+        self.assertEqual([len(v) for v in abertas.values()], [2, 2])
         self.assertEqual(len(self.abertas), 2)
 
 

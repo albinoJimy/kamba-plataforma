@@ -35,6 +35,7 @@ from kamba_core import tenant_guard
 from .consultas import SQL_CONTACTO_BLOQUEADO, SQL_NOME_DA_LOJA, SQL_PALAVRA_DA_CONVERSA
 from .contexto import InvocacaoDoAgente
 from .dono.accoes import SQL_PAPEL_DO_CONTACTO
+from .ligacao import aproveitar
 from .turno import Palavra
 
 
@@ -77,8 +78,7 @@ def leitor(abrir_ligacao: Callable[[], Any]) -> Callable[[InvocacaoDoAgente], An
 
     async def ler(invocacao: InvocacaoDoAgente) -> Palavra | None:
         async with exclusiva:
-            if estado["ligacao"] is None:
-                estado["ligacao"] = abrir_ligacao()
+            estado["ligacao"] = aproveitar(estado["ligacao"], abrir_ligacao)
             try:
                 return await asyncio.to_thread(
                     ler_palavra_sincrono, estado["ligacao"], invocacao

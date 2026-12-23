@@ -4764,6 +4764,15 @@ MUTACOES = [
      "        self._ligacao = None\n        try:\n            ligacao.close()",
      "        try:\n            ligacao.close()",
      AGR),
+    # Sem isto, cada ligacao guardada custava um turno depois de um reinicio.
+    ('checkpointer: a ligacao que morreu parada nao se renova', AG_CHECKPOINTER,
+     "        if self._ligacao is not None and morreu_parada(self._ligacao):",
+     "        if False:",
+     AGR),
+    ('checkpointer: com a tranca tomada abre-se outra ligacao', AG_CHECKPOINTER,
+     '                raise TrancaPerdidaError("sem_ligacao")',
+     '                pass',
+     AGR_UNIT),
     ('checkpointer: o turno que perdeu a tranca continua a gravar', AG_CHECKPOINTER,
      '            raise TrancaPerdidaError("tranca_perdida")',
      '            pass',
@@ -6633,11 +6642,9 @@ MUTACOES = [
     # que aquela revisao nomeia.
     ('handoff: a tranca deixa de excluir dentro do processo', AG_TRANCAS,
      '''        trinco = self._trinco_do_thread(thread_id)
-        async with trinco:
-            await self._esperar_pela_tranca(thread_id)''',
+        async with trinco:''',
      '''        self._trinco_do_thread(thread_id)
-        if True:
-            await self._esperar_pela_tranca(thread_id)''',
+        if True:''',
      AGR_UNIT),
     # **O estado anterior ao achado 2**: os *advisory locks* de sessao sao
     # contados e esta classe tem uma ligacao por processo, pelo que a tranca da

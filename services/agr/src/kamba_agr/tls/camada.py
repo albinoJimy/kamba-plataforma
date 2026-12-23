@@ -59,6 +59,7 @@ from kamba_core import tenant_guard
 from kamba_core.ten.entitlements import Resultado
 from kamba_core.ten.hook import hook_de_tool
 
+from ..ligacao import aproveitar
 from ..metricas import (
     METRICA_TOOL_DISJUNTOR,
     METRICA_TOOL_ERROS,
@@ -729,7 +730,7 @@ class ToolLayer:
         `trancas.py`: uma tomada em estado incerto que fique guardada faz
         **todas** as invocacoes seguintes falharem ate alguem reiniciar.
         """
-        ligacao = vaga if vaga is not None else self._abrir_ligacao()
+        ligacao = aproveitar(vaga, self._abrir_ligacao)
         inv = Invocacao(
             camada=self,
             ctx=ctx,
@@ -1049,7 +1050,7 @@ class ToolLayer:
                 resultado = trabalho()
             finally:
                 vaga = asyncio.run_coroutine_threadsafe(self._tomadas.get(), laco).result()
-                inv.ligacao = vaga if vaga is not None else self._abrir_ligacao()
+                inv.ligacao = aproveitar(vaga, self._abrir_ligacao)
         finally:
             self._largas.release()
         return resultado, inv.ligacao

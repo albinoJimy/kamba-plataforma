@@ -79,6 +79,7 @@ from langgraph.checkpoint.base import (
 )
 
 from . import consultas
+from .ligacao import morreu_parada
 from .metricas import METRICA_LATENCIA_CHECKPOINT, METRICA_TAMANHO_DO_ESTADO
 from .trancas import TRANCADO_DESDE
 
@@ -318,6 +319,27 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         if instrucoes:
             await self._correr_todas(instrucoes)
 
+    async def renovar(self) -> None:
+        """Deixa uma ligacao viva e aberta. Antes de cada tranca (KAM-429).
+
+        E o unico sitio onde a troca nao custa um turno: quem vai tomar a tranca
+        ainda nao gravou nada. **Os turnos que ja iam a meio ficam recusados**,
+        pela razao do `_desfazer`, e e por isso que a hora da queda se escreve.
+
+        **Abre ja, e nao na primeira escrita**: aberta com a tranca tomada, nao
+        havia ligacao que mostrasse uma segunda queda pelo meio, e o turno gravava
+        sem tranca. Achado da revisao adversarial.
+        """
+        if self._abrir is not None:
+            await self._na_thread(self._renovar_sincrono)
+
+    def _renovar_sincrono(self) -> None:
+        assert self._abrir is not None
+        if self._ligacao is not None and morreu_parada(self._ligacao):
+            self._desfazer(self._ligacao)
+        if self._ligacao is None:
+            self._ligacao = self._abrir()
+
     def fechar(self) -> None:
         """Larga a ligacao. Corre no `lifespan`, como o `trancas.fechar`.
 
@@ -356,7 +378,11 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
     async def _correr_todas(
         self, instrucoes: Sequence[tuple[str, tuple[Any, ...]]]
     ) -> list[list[Any]]:
-        """Corre as instrucoes **numa transaccao so** e devolve a ultima leitura.
+        """Corre as instrucoes **numa transaccao so** e devolve a ultima leitura."""
+        return await self._na_thread(self._correr_sincrono, instrucoes)
+
+    async def _na_thread(self, funcao: Callable[..., Any], *argumentos: Any) -> Any:
+        """Uma *thread* de cada vez na ligacao.
 
         **A tranca nao se larga com a *thread* a meio.** O `asyncio.to_thread`
         nao cancela a *thread*: um `CancelledError` no `await` desenrolava o
@@ -368,7 +394,7 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         """
         async with self._tranca:
             tarefa = asyncio.ensure_future(
-                asyncio.to_thread(self._correr_sincrono, instrucoes)
+                asyncio.to_thread(funcao, *argumentos)
             )
             try:
                 return await asyncio.shield(tarefa)
@@ -386,6 +412,9 @@ class CheckpointerDoAgr(BaseCheckpointSaver[int]):
         if desde is not None and self._caiu_em is not None and desde <= self._caiu_em:
             raise TrancaPerdidaError("tranca_perdida")
         if self._ligacao is None:
+            # Com a tranca tomada nunca se abre: quem abre e o `renovar`, antes.
+            if desde is not None:
+                raise TrancaPerdidaError("sem_ligacao")
             # A anterior caiu e foi largada. Se o servidor ainda nao voltou,
             # isto levanta, o turno falha como falharia, e o seguinte tenta.
             assert self._abrir is not None

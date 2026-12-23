@@ -29,7 +29,7 @@ from kamba_agr.checkpointer import (
     TrancaPerdidaError,
     _coordenadas,
 )
-from kamba_agr.trancas import TrancaDeConversas
+from kamba_agr.trancas import TRANCADO_DESDE, TrancaDeConversas
 
 TENANT = "11111111-1111-4111-8111-111111111111"
 CONTACTO = "22222222-2222-4222-8222-222222222222"
@@ -154,8 +154,8 @@ class TestALigacaoCai(unittest.TestCase):
             def fetchone(self) -> list:
                 return [True]
 
-        trancas = TrancaDeConversas(Trancavel)
         saver = CheckpointerDoAgr(LigacaoMorta(), abrir_ligacao=lambda: nova)
+        trancas = TrancaDeConversas(Trancavel, antes_de_tomar=saver.renovar)
 
         async def turno() -> None:
             async with trancas.tomar(THREAD):
@@ -171,6 +171,19 @@ class TestALigacaoCai(unittest.TestCase):
 
         asyncio.run(turno())
         self.assertEqual(len(nova.chamadas), 1)
+
+    def test_com_a_tranca_tomada_nao_se_abre_ligacao_nenhuma(self) -> None:
+        """Outro turno largou-a depois do `renovar` deste, e antes da tranca."""
+        nova = LigacaoEspia()
+        saver = CheckpointerDoAgr(LigacaoMorta(), abrir_ligacao=lambda: nova)
+        with self.assertRaises(OSError):
+            asyncio.run(saver.aget_tuple(config()))
+
+        marca = TRANCADO_DESDE.set(time.monotonic())
+        self.addCleanup(TRANCADO_DESDE.reset, marca)
+        with self.assertRaises(TrancaPerdidaError):
+            asyncio.run(saver.aput(config(), checkpoint(), {}, {}))
+        self.assertEqual(nova.chamadas, [])
 
     def test_uma_confirmacao_que_falha_tambem_larga_a_ligacao(self) -> None:
         class CaiNoCommit(LigacaoEspia):

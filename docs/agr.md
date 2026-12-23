@@ -410,6 +410,21 @@ turno que tomou a tranca **antes** da queda fica recusado até ao fim
 mesmo turno continuava a gravar pela ligação nova. Falha o turno, e ele recomeça
 com a tranca tomada.
 
+**Uma queda com o AGR parado deixa de custar turnos** (CONFIRMADO na `tests_agr`,
+por medir em `staging`). O AGR guarda uma ligação
+por uso (tranca, leitura, estado, eventos, retoma, concierge e as vagas das
+tools), e cada uma só descobria que tinha morrido ao falhar: em `staging`, a
+2026-12-23, a primeira mensagem depois do reinício falhou quatro vezes e
+esperou 2 min 46 s. Hoje, quem vai usar uma ligação guardada vê antes se o
+servidor já se despediu dela, e abre outra (`ligacao.aproveitar`). Lê-se a
+tomada, sem ida à base. A do *checkpointer* só se abre **antes** de tomar a
+tranca (`renovar`), e com ela tomada nunca: aberta depois, um turno que perdeu a
+tranca numa segunda queda passava a gravar.
+
+Um turno que chegue **durante** a queda falha na mesma, e volta pela fila. E há o
+que isto não vê: um servidor que desaparece sem fechar as ligações, como um nó
+que perde a rede. Aí volta a falhar uma vez por ligação.
+
 ### As duas tabelas, e porque não são três
 
 O *saver* oficial separa os valores dos canais num `checkpoint_blobs` próprio,
@@ -2359,3 +2374,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.32 | 2026-12-22 | KAM-427 | §7-F: onde está cada nó do Vendedor, depois de o `nos.py` se partir por etapas da venda, sem mudança de comportamento |
 | 1.33 | 2026-12-23 | KAM-426 | §7-F: a quantidade dita sozinha, noutro turno, corrige o carrinho do artigo mostrado por último, medido em falta em `staging` |
 | 1.34 | 2026-12-23 | KAM-392 | §7-F: o carrinho de várias linhas (`vendedor/linhas.py` e `vendedor/frases_do_carrinho.py`), atrás de flag desligada, com as regras do turno repetido e da encomenda incerta |
+| 1.35 | 2026-12-23 | KAM-429 | §7-A: as ligações guardadas que morrem paradas trocam-se antes de se usarem, e um reinício do PostgreSQL deixa de custar um turno por ligação |

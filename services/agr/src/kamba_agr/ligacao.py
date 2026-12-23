@@ -71,6 +71,9 @@ uma variavel em falta nomeia a variavel e nunca o valor, como em `db/ligacao.py`
 from __future__ import annotations
 
 import os
+import select
+import socket
+from collections.abc import Callable
 from typing import Any, Final
 
 #: O papel com que o AGR corre. Dicionario §3.2.
@@ -163,6 +166,51 @@ def _ligar(
     )
     ligacao.autocommit = autocommit
     return ligacao
+
+
+def morreu_parada(ligacao: Any) -> bool:
+    """A ligacao caiu enquanto ninguem a usava? Sem ida a base (KAM-429).
+
+    Um servidor que reinicia despede-se de cada ligacao e fecha a tomada. Numa
+    ligacao parada nao ha nada por ler; se ha, e essa despedida. Quem nao tem uma
+    tomada a serio (os duplos das baterias) conta como viva.
+
+    shortcut: le `_usock`, que e privado do `pg8000`, e nao ve uma queda em que o
+    servidor desaparece sem fechar a tomada; revê-se ao subir o `pg8000` (ha
+    ensaio com o driver a serio na `tests_agr`) ou se essa queda aparecer.
+    """
+    tomada = getattr(ligacao, "_usock", ligacao)
+    if tomada is None:
+        return True  # o `close()` do `pg8000` deixa-a assim
+    if not isinstance(tomada, socket.socket):
+        return False
+    if tomada.fileno() < 0:
+        return True  # ja fechada deste lado
+    # `poll`, e nao `selectors`: esse gasta um descritor, e sem nenhum livre dava
+    # por morta uma ligacao viva. Fechar a da tranca larga as trancas do processo.
+    sonda = select.poll()
+    sonda.register(tomada, select.POLLIN)
+    return bool(sonda.poll(0))
+
+
+def aproveitar(ligacao: Any | None, abrir: Callable[[], Any]) -> Any:
+    """A ligacao guardada, ou uma nova se nao ha ou se morreu parada (KAM-429).
+
+    O AGR guarda uma ligacao por uso, e cada uma so descobria que tinha morrido ao
+    falhar: depois de um reinicio do PostgreSQL, um turno falhava **uma vez por
+    ligacao**. Medido em `staging` a 2026-12-23: quatro tentativas falhadas, e o cliente
+    quase tres minutos a espera.
+
+    Chama-se **antes** da primeira instrucao, e nunca a meio de uma transaccao.
+    Se `abrir` levantar, quem guarda fica com a fechada, e a vez seguinte troca-a.
+    """
+    if ligacao is not None and morreu_parada(ligacao):
+        try:
+            ligacao.close()
+        except Exception:  # noqa: BLE001 — ja esta quebrada
+            pass
+        ligacao = None
+    return abrir() if ligacao is None else ligacao
 
 
 def ligar_para_leitura(ambiente: Any = None) -> Any:

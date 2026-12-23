@@ -27,6 +27,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import re
+import socket
 import time
 import unittest
 from pathlib import Path
@@ -1720,6 +1721,34 @@ class TestIsolamentoEntreTenants(_Base):
             duracao, 10 * 0.2 / 2,
             f"dez invocacoes de dez tenants em {duracao:.2f}s: estao em serie",
         )
+
+    def test_as_tomadas_que_morreram_paradas_trocam_se_sem_falhar(self) -> None:
+        """KAM-429: depois de um reinicio da base, cada vaga custava uma invocacao."""
+        camada, ligacao, _ = self.camada(especificacoes=(
+            EspecificacaoDeTool(
+                nome="get_store_info", klass="read", backend="com",
+                modelo=ArgumentosSemCampos, executor=_executor_ok,
+            ),
+        ))
+        mortas = []
+        while not camada._tomadas.empty():
+            camada._tomadas.get_nowait()
+            morta = _Ligacao()
+            morta._usock, servidor = socket.socketpair()
+            servidor.close()
+            self.addCleanup(morta._usock.close)
+            mortas.append(morta)
+        for morta in mortas:
+            camada._tomadas.put_nowait(morta)
+
+        for morta in mortas:
+            feito = self.invocar(
+                camada, name="get_store_info", args={}, allowed=("get_store_info",)
+            )
+            self.assertTrue(feito.ok, feito.error)
+            self.assertTrue(morta.fechada)
+            self.assertEqual(morta.sql, [])
+        self.assertTrue(ligacao.sql)
 
     def test_a_fila_e_o_tecto_de_tomadas(self) -> None:
         """Mais invocacoes do que vagas nao abre mais ligacoes do que o tecto."""

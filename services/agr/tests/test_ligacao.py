@@ -9,11 +9,15 @@ mesmo problema entre Python e TypeScript.
 from __future__ import annotations
 
 import importlib.util
+import os
+import resource
+import socket
 import sys
 import unittest
 from pathlib import Path
 
 from apoio import invocacao_crua
+from kamba_agr import ligacao as modulo_do_agr
 from kamba_agr.contexto import ler_invocacao
 from kamba_agr.ligacao import (
     NOME_DA_LEITURA,
@@ -247,6 +251,124 @@ class TestLigacaoQuebrada(unittest.IsolatedAsyncioTestCase):
         except Exception:
             pass
         self.assertEqual(len(abertas), 2)
+
+
+class TestLigacaoQueMorreuParada(unittest.IsolatedAsyncioTestCase):
+    """KAM-429: um reinicio da base custa zero turnos a quem estava parado."""
+
+    class ComTomada:
+        """Uma ligacao com uma tomada a serio, do lado de ca do par."""
+
+        def __init__(self) -> None:
+            self._usock, self.servidor = socket.socketpair()
+            self.fechada = 0
+
+        def close(self) -> None:
+            self.fechada += 1
+            self._usock.close()
+
+    def nova(self) -> "TestLigacaoQueMorreuParada.ComTomada":
+        ligacao = self.ComTomada()
+        self.addCleanup(ligacao.servidor.close)
+        self.addCleanup(ligacao._usock.close)
+        return ligacao
+
+    def test_a_viva_fica_e_nao_se_abre_outra(self) -> None:
+        viva = self.nova()
+        self.assertIs(modulo_do_agr.aproveitar(viva, lambda: self.fail("abriu outra")), viva)
+
+    def test_a_que_o_servidor_fechou_troca_se_e_fecha_se(self) -> None:
+        despedida, muda, outra = self.nova(), self.nova(), object()
+        despedida.servidor.sendall(b"E")  # o aviso do servidor, antes de fechar
+        muda.servidor.close()
+        for morta in (despedida, muda):
+            with self.subTest(morta=morta):
+                self.assertIs(modulo_do_agr.aproveitar(morta, lambda: outra), outra)
+                self.assertEqual(morta.fechada, 1)
+
+    def test_a_fechada_deste_lado_troca_se(self) -> None:
+        fechada, outra = self.nova(), object()
+        fechada.close()
+        self.assertIs(modulo_do_agr.aproveitar(fechada, lambda: outra), outra)
+
+    def test_a_que_nao_se_conseguiu_trocar_troca_se_a_vez_seguinte(self) -> None:
+        """O `close()` do `pg8000` poe `_usock` a `None`, e a fechada fica guardada."""
+        morta, outra = self.nova(), object()
+        tomada = morta._usock
+        self.addCleanup(tomada.close)
+        morta.servidor.close()
+        morta.close = lambda: setattr(morta, "_usock", None)  # type: ignore[method-assign]
+
+        def em_baixo():
+            raise OSError("recusada")
+
+        with self.assertRaises(OSError):
+            modulo_do_agr.aproveitar(morta, em_baixo)
+        self.assertIs(modulo_do_agr.aproveitar(morta, lambda: outra), outra)
+
+    def test_sem_descritores_livres_a_viva_continua_viva(self) -> None:
+        viva, abertos = self.nova(), []
+        brando, duro = resource.getrlimit(resource.RLIMIT_NOFILE)
+        self.addCleanup(resource.setrlimit, resource.RLIMIT_NOFILE, (brando, duro))
+        resource.setrlimit(resource.RLIMIT_NOFILE, (min(256, brando), duro))
+        try:
+            with self.assertRaises(OSError):
+                while True:
+                    abertos.append(os.dup(0))
+            morreu = modulo_do_agr.morreu_parada(viva)
+        finally:
+            for descritor in abertos:
+                os.close(descritor)
+        self.assertFalse(morreu)
+
+    def test_cada_sitio_que_guarda_uma_ligacao_troca_a_morta(self) -> None:
+        from kamba_agr.concierge.servico import Decisor
+        from kamba_agr.concierge.substituicao import Substituidor
+        from kamba_agr.eventos.turnos import LeitorDeConversas
+        from kamba_agr.handoff.retoma import Retomador
+        from kamba_agr.trancas import TrancaDeConversas
+
+        class Abriu(Exception):
+            pass
+
+        def abrir():
+            raise Abriu
+
+        for classe, metodo, argumentos in (
+            (TrancaDeConversas, "_sincrono", ("SELECT 1", "a:b")),
+            (LeitorDeConversas, "_ler_sincrono", ("t", "c")),
+            (Retomador, "_sincrono", ("SELECT 1", (), "t")),
+            (Decisor, "_sincrono", ("SELECT 1", (), "t")),
+            (Substituidor, "_sincrono", ("t", "a:b")),
+        ):
+            with self.subTest(classe=classe.__name__):
+                morta, dono = self.nova(), object.__new__(classe)
+                morta.servidor.close()
+                dono._abrir, dono._ligacao = abrir, morta
+                with self.assertRaises(Abriu):
+                    getattr(dono, metodo)(*argumentos)
+
+    def test_sem_ligacao_abre_e_um_duplo_conta_como_viva(self) -> None:
+        outra = object()
+        self.assertIs(modulo_do_agr.aproveitar(None, lambda: outra), outra)
+        self.assertIs(modulo_do_agr.aproveitar(outra, lambda: None), outra)
+
+    async def test_o_checkpointer_renova_antes_de_a_tranca_ir_a_base(self) -> None:
+        from kamba_agr.trancas import TrancaDeConversas
+
+        ordem: list[str] = []
+
+        class Tranca(TestLigacaoQuebrada.LigacaoQuePara):
+            def cursor(self):
+                ordem.append("base")
+                return super().cursor()
+
+        async def renovar() -> None:
+            ordem.append("renovar")
+
+        trancas = TrancaDeConversas(lambda: Tranca(10), antes_de_tomar=renovar)
+        async with trancas.tomar("a:b"):
+            self.assertEqual(ordem, ["renovar", "base"])
 
 if __name__ == "__main__":
     unittest.main()
