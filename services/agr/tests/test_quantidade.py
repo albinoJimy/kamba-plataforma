@@ -151,7 +151,8 @@ class TestLerQuantidade(unittest.TestCase):
 
 
 def conversa(**portas: Any) -> _Conversa:
-    return _Conversa(backend=BackendDeEnsaio(catalogo=CATALOGO), **portas)
+    portas.setdefault("backend", BackendDeEnsaio(catalogo=CATALOGO))
+    return _Conversa(**portas)
 
 
 class TestQuantidadeNoCarrinho(unittest.TestCase):
@@ -338,6 +339,103 @@ class TestPerguntar(unittest.TestCase):
                 final = c.turno("quero comprar 501 camisa azul")
                 self.assertIn("OUT_OF_STOCK", final["avisos"])
                 self.assertEqual(c.turno("500")["cart"]["items"], (("SKU-100", 500),))
+
+
+class TestQuantidadeDepoisDoCarrinho(unittest.TestCase):
+    """«quero comprar camisa» e, um minuto depois, «2 unidades»: outro turno, o mesmo artigo.
+
+    Medido em `staging` a 2026-12-23: a segunda ia a pesquisa, dizia «nao encontrei», e o
+    cliente confirmou uma unidade a pensar em duas.
+    """
+
+    def _com_carrinho(self, artigo: str = "camisa azul", **portas: Any) -> _Conversa:
+        c = conversa(jornada=True, **portas)
+        self.assertEqual([q for _, q in c.turno(f"quero comprar {artigo}")["cart"]["items"]], [1])
+        return c
+
+    def test_a_quantidade_corrige_o_carrinho(self) -> None:
+        for texto, esperado in (
+            ("2 unidades", 2), ("2", 2), ("duas", 2), ("quero 3", 3), ("3 dúzias", 36),
+            ("afinal 4", 4), ("2 unidades por favor", 2), ("200 unidades", 200),
+            ("não, 2 unidades", 2), ("2 unidades?", 2),
+        ):
+            with self.subTest(texto=texto):
+                c = self._com_carrinho()
+                pesquisas = c.backend.chamadas["search_catalog"]
+                self.assertEqual(c.turno(texto)["cart"]["items"], (("SKU-100", esperado),))
+                self.assertEqual(c.backend.chamadas["search_catalog"], pesquisas)
+                self.assertIn(f"{esperado} unidades", c.saida.textos[-1])
+
+    def test_o_botao_da_quantidade_antiga_nao_cria_encomenda(self) -> None:
+        c = conversa(jornada=True)
+        antigo = c.turno("quero comprar camisa azul")["cart"]["cart_id"]
+        novo = c.turno("2 unidades")["cart"]["cart_id"]
+        self.assertNotEqual(novo, antigo)
+        final = c.turno(f"confirm:{antigo}", tipo="interactive")
+        self.assertIsNone(c.backend.chamadas.get("criar_pedido"))
+        self.assertEqual([tuple(i) for i in final["cart"]["items"]], [("SKU-100", 2)])
+        c.turno(f"confirm:{novo}", tipo="interactive")
+        self.assertEqual(c.backend.chamadas["criar_pedido"], 1)
+
+    def test_o_que_nao_se_percebe_pergunta_se(self) -> None:
+        for texto in ("mais 2 unidades", "quero mais duas", "2 ou 3 unidades"):
+            for resposta in ("3", "não, 3"):
+                with self.subTest(texto=texto, resposta=resposta):
+                    c = self._com_carrinho()
+                    c.turno(texto)
+                    self.assertIn(QUANTAS, c.saida.textos[-1])
+                    self.assertEqual(c.backend.chamadas["propose_cart"], 1)
+                    self.assertEqual(c.turno(resposta)["cart"]["items"], (("SKU-100", 3),))
+
+    def test_depois_de_ver_o_preco_a_quantidade_e_a_compra(self) -> None:
+        c = conversa(jornada=True)
+        c.turno("tem camisa azul?")
+        self.assertEqual(c.turno("2 unidades")["cart"]["items"], (("SKU-100", 2),))
+
+    def test_a_quantidade_e_do_artigo_mostrado_por_ultimo(self) -> None:
+        c = self._com_carrinho()
+        c.turno("tem iphone 13?")
+        self.assertEqual(c.turno("2 unidades")["cart"]["items"], (("SKU-700", 2),))
+
+    def test_uma_palavra_do_nome_volta_a_pesquisar(self) -> None:
+        """«galaxy» esta no nome da capa, e «perfume 212» e outro perfume."""
+        catalogo = (
+            Produto("SKU-1", "Capa Galaxy", "fixo", 300_000, 50),
+            Produto("SKU-2", "Galaxy", "fixo", 500_000, 50),
+            Produto("SKU-3", "Perfume 100", "fixo", 300_000, 50),
+            Produto("SKU-4", "Perfume 212", "fixo", 500_000, 50),
+        )
+        for primeiro, segundo, linha in (
+            ("capa", "quero comprar 2 galaxy", ("SKU-2", 2)),
+            ("capa", "quero um galaxy", ("SKU-2", 1)),
+            ("perfume 100", "quero comprar perfume 212", ("SKU-4", 1)),
+            ("perfume 100", "quero comprar 2 perfume 212", ("SKU-4", 2)),
+        ):
+            with self.subTest(segundo=segundo):
+                c = self._com_carrinho(primeiro, backend=BackendDeEnsaio(catalogo=catalogo))
+                self.assertEqual(c.turno(segundo)["cart"]["items"], (linha,))
+
+    def test_o_que_nao_e_a_quantidade_nao_mexe_no_carrinho(self) -> None:
+        for texto in ("às 15", "obrigado", "tem 2 unidades de sapato?", "2 horas"):
+            with self.subTest(texto=texto):
+                c = self._com_carrinho()
+                c.turno(texto)
+                self.assertEqual(c.backend.chamadas["propose_cart"], 1)
+
+    def test_depois_da_encomenda_nao_se_propoe_outra(self) -> None:
+        c = conversa(jornada=True)
+        carrinho = c.turno("quero comprar camisa azul")["cart"]["cart_id"]
+        c.turno(f"confirm:{carrinho}", tipo="interactive")
+        self.assertEqual(c.backend.chamadas["criar_pedido"], 1)
+        c.turno("2 unidades")
+        self.assertEqual(c.backend.chamadas["propose_cart"], 1)
+
+    def test_um_carrinho_vencido_nao_se_corrige(self) -> None:
+        relogio = tc.tv.Relogio()
+        c = self._com_carrinho(relogio=relogio)
+        relogio.avancar(nos_mod.TTL_DO_CARRINHO_S + 1)
+        c.turno("2 unidades")
+        self.assertEqual(c.backend.chamadas["propose_cart"], 1)
 
 
 def lote(c: _Conversa, *textos: str) -> dict[str, Any]:

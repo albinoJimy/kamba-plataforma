@@ -24,6 +24,7 @@ from .escolha import (
     _por_dizer_a_quantidade,
     _so_fala_do_artigo,
     _ultima_oferta_valida,
+    quantidade_do_artigo_mostrado,
 )
 from .leitura import _texto_a_tratar, nomeia_artigo
 from .pesquisa import _query_de
@@ -168,6 +169,13 @@ def cart_build(deps: Dependencias):
             if leitura.valor is None:
                 return _perguntar_a_quantidade(deps, estado, perguntado, leitura)
             return await _carrinho_de(deps, estado, perguntado, leitura.valor)
+        mostrado = quantidade_do_artigo_mostrado(deps, estado, texto)
+        if mostrado is not None:
+            # KAM-426: «2 unidades» depois do carrinho. Tambem nao se pesquisa.
+            artigo, leitura = mostrado
+            if leitura.valor is None:
+                return _perguntar_a_quantidade(deps, estado, artigo, leitura)
+            return await _carrinho_de(deps, estado, artigo, leitura.valor)
         pesquisa = await _invocar(
             deps, estado, "search_catalog", {"query": _query_de(texto)}
         )
