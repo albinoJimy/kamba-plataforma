@@ -102,7 +102,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: chaves `precos`, `mudado_em` e `antes` ao `cart` e os avisos do carrinho de varias linhas,
 #: atras da flag `KAMBA_CARRINHO_DE_VARIAS_LINHAS`. Pela leitura do 1.4.0: nao e *patch*; nao
 #: e *major* (um *checkpoint* da 1.7.0 le-se sem eles). Sem nos nem arestas novos.
-VERSAO_DO_GRAFO: Final = "1.8.0"
+#: **1.8.1:** o `guard_in` deixa de recusar por fora de ambito o que o cliente escreve sobre o
+#: carrinho que tem a espera ou a quantidade que se lhe perguntou (KAM-392, `staging`); *patch*, como a 1.3.1.
+VERSAO_DO_GRAFO: Final = "1.8.1"
 
 #: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

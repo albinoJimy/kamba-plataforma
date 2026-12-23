@@ -29,6 +29,8 @@ from .apoio import (
     _fora_do_ciclo,
 )
 from .arestas import RECUSAS
+from .escolha import quantidade_do_artigo_mostrado, respondeu_a_quantidade
+from .frases_do_carrinho import pedido_escrito
 
 
 def textos_do_turno(estado: Mapping[str, Any]) -> str:
@@ -265,6 +267,10 @@ def guard_in(deps: Dependencias):
                     # em baixo. Vale como modelo desligado: o turno segue pelas
                     # regras, sem degradar, e o `classify` nao volta ao modelo.
                     origem, motivo_da_falha = ORIGEM_SEM_DESTINO, None
+                if veredicto == "out_of_domain" and _fala_da_compra(deps, estado, texto):
+                    # KAM-392: so o fora de ambito cede; injeccao, abuso e assunto sensivel
+                    # continuam a mandar.
+                    veredicto, origem = "ok", "regras"
                 veredicto = veredicto or "ok"
             novos, accao = contadores_mod.contar_veredicto(contadores, veredicto, agora)
             if deps.metricas is not None:
@@ -314,6 +320,19 @@ def guard_in(deps: Dependencias):
         return delta
 
     return no
+
+
+def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+    """Se as regras leem no texto uma resposta ao carrinho ou a pergunta que esta no ecra.
+
+    O classificador ve a frase sem a conversa: «tira o carregador» ou «3» sozinhos nao falam
+    da loja, e o cliente recebia o fora de ambito (medido em `staging` a 2026-12-23).
+    """
+    return (
+        (deps.varias_linhas and pedido_escrito(deps, estado) is not None)
+        or respondeu_a_quantidade(deps, estado, texto)
+        or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
+    )
 
 
 async def _classificar_a_guarda(

@@ -1240,6 +1240,9 @@ que ficou, para o `cart_id` do botão ser o do que o cliente vê. Quatro regras 
   estreita recusa uma encomenda a nascer; os limites estão no ticket.
 - **«Tira a camisa» e «não quero o perfume»** tiram uma linha, e «finalizar» mostra o resumo. Nenhuma
   encomenda se cria por texto. As frases estão em `frases_do_carrinho.py`, por regras, sem modelo.
+  A guarda de entrada corre antes delas e o classificador vê a frase sem a conversa: se ele responder
+  `out_of_domain` a uma destas frases, ou ao número que responde a «quantas unidades?», valem as regras.
+  Injecção, abuso e assunto sensível continuam a mandar.
 - **Um número sozinho** é do último artigo falado; se o COM recusou mais do que um, não é de nenhum.
 
 **Limites:** uma mensagem com dois artigos novos pergunta, como antes; o preço que mudou diz-se sem nomear a
@@ -2375,3 +2378,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.33 | 2026-12-23 | KAM-426 | §7-F: a quantidade dita sozinha, noutro turno, corrige o carrinho do artigo mostrado por último, medido em falta em `staging` |
 | 1.34 | 2026-12-23 | KAM-392 | §7-F: o carrinho de várias linhas (`vendedor/linhas.py` e `vendedor/frases_do_carrinho.py`), atrás de flag desligada, com as regras do turno repetido e da encomenda incerta |
 | 1.35 | 2026-12-23 | KAM-429 | §7-A: as ligações guardadas que morrem paradas trocam-se antes de se usarem, e um reinício do PostgreSQL deixa de custar um turno por ligação |
+| 1.36 | 2026-12-23 | KAM-392 | §7-F: o fora de âmbito do classificador de guarda cede ao que o cliente escreve sobre o carrinho ou a quantidade perguntada, medido em falta em `staging` |
