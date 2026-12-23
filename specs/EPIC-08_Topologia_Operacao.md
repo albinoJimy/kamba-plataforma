@@ -97,6 +97,9 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | KAM-424 | O `rollout status` dava 120 s a cada Deployment, e um de duas réplicas com o nó carregado precisava de 166 s | fix | S | P1 | — |
 | [KAM-428](tickets/KAM-428.md) | A paridade entre `staging` e produção: os serviços, os jobs, as subscrições e as variáveis que faltam em produção | chore | L | P1 | — |
 | [KAM-429](tickets/KAM-429.md) | A fila de mortos que repõe de facto, e os processos que voltam a ligar-se à base sem reinício à mão | fix | M | P1 | — |
+| [KAM-446](tickets/KAM-446.md) | O commit que os processos de `staging` declaram é o da imagem que corre, e não o do último `segredos` | fix | S | P2 | — |
+| [KAM-448](tickets/KAM-448.md) | O caminho que leva a conta e os três segredos do Chatwoot de cada loja até produção | feature | M | P1 | — |
+| [KAM-449](tickets/KAM-449.md) | O `pay`, o `com-pagamentos` e o `worker-canal-hnd` passam a ter as métricas recolhidas | chore | S | P2 | — |
 
 ---
 

@@ -130,6 +130,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-379](tickets/KAM-379.md) | A abertura da passagem a meio deixa conversas órfãs no Chatwoot: a reabertura cria uma segunda, e a recusa da nota deixa a primeira sem nada a apontá-la | fix | S | P2 | KAM-378 |
 | [KAM-441](tickets/KAM-441.md) | A gestão do canal com efeito: qualidade, restrição, limites, desligação e coexistência no processo que recebe os eventos | fix | M | P1 | — |
 | [KAM-443](tickets/KAM-443.md) | O GWY serve `/internal/channels` no processo que corre, e não só nos testes | fix | S | P1 | — |
+| [KAM-447](tickets/KAM-447.md) | Sem os segredos do Chatwoot de uma loja, a passagem a pessoa fica degradada e o dono é avisado, em vez de ser cancelada | fix | M | P1 | — |
 
 ---
 
