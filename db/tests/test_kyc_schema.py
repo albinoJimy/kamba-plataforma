@@ -383,6 +383,7 @@ class TestPrivilegiosERls(unittest.TestCase):
     def test_um_tenant_nao_ve_o_caso_nem_as_verificacoes_de_outro(self) -> None:
         conexao = ligacao.ligar("admin")
         conexao.autocommit = True
+        self.addCleanup(conexao.close)
         c = conexao.cursor()
         a, ta = caso(c)
         b, tb = caso(c)
@@ -416,7 +417,6 @@ class TestPrivilegiosERls(unittest.TestCase):
         finally:
             c.execute(f"DELETE FROM {KYC} WHERE onboarding_id IN (%s, %s)", (a, b))
             c.execute(f"DELETE FROM {CASO} WHERE id IN (%s, %s)", (a, b))
-            conexao.close()
 
 
 class TestDowngrade(unittest.TestCase):

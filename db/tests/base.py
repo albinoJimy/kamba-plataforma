@@ -1480,7 +1480,11 @@ class ComBase(unittest.TestCase):
         self._conexoes = []
 
     def tearDown(self) -> None:
-        for conexao in self._conexoes:
+        self._fechar_conexoes()
+
+    def _fechar_conexoes(self) -> None:
+        while self._conexoes:
+            conexao = self._conexoes.pop()
             try:
                 conexao.rollback()
             finally:
@@ -1490,6 +1494,11 @@ class ComBase(unittest.TestCase):
         """Ligacao que nunca faz `commit`: cada teste desfaz o que escreveu."""
         conexao = ligacao.ligar(identidade)
         self._conexoes.append(conexao)
+        # O `tearDown` nao corre quando o `setUp` de uma subclasse falha, e as
+        # ligacoes ficavam abertas ate ao fim da bateria. Uma mutacao que parte
+        # um `setUp` esgotava-as assim («too many clients») e saia como `PROVA
+        # INVALIDA`, com o teste que a mata a morder.
+        self.addCleanup(self._fechar_conexoes)
         return conexao
 
     def consultar(self, sql: str, parametros: tuple = (), identidade: str = "admin"):

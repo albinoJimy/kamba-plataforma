@@ -54,6 +54,7 @@ import {
 import {
   BASE_DESCARTAVEL,
   apagarTenant,
+  comALinhaTrancada,
   criarCanal,
   criarTenant,
   ligar,
@@ -388,12 +389,20 @@ describe("o contador do free tier contra a base", () => {
       await semear(canalA, AVISO_EM - 1, "2026-10-01");
       const um = meteringDe(tenantA, ANTES_DA_MEIA_NOITE, app);
       const dois = meteringDe(tenantA, ANTES_DA_MEIA_NOITE, app2);
-      // Duas ligacoes diferentes: e o que faz os dois `UPDATE` disputarem de
-      // verdade em vez de sairem em serie pela mesma conexao.
-      const [a, b] = await Promise.all([
-        um.metering.contar(tenantA, pnidA),
-        dois.metering.contar(tenantA, pnidA),
-      ]);
+      // Duas ligacoes diferentes, e a linha trancada ate as duas estarem a
+      // espera: e o que faz os dois `UPDATE` disputarem de verdade em vez de
+      // sairem em serie.
+      const [a, b] = await comALinhaTrancada(
+        admin,
+        {
+          sql: "SELECT 1 FROM platform.tenant_channels WHERE id = $1 FOR UPDATE",
+          valores: [canalA],
+        },
+        [
+          { cliente: app, correr: () => um.metering.contar(tenantA, pnidA) },
+          { cliente: app2, correr: () => dois.metering.contar(tenantA, pnidA) },
+        ],
+      );
       assert.equal((await contadorCru(canalA)).usadas, AVISO_EM + 1);
       const avisos = [a?.nivel, b?.nivel].filter((n) => n === "aviso");
       // **Um, e nao dois.** Com uma leitura previa em vez do `FOR UPDATE`, os

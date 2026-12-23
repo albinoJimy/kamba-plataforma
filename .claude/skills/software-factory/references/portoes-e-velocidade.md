@@ -141,7 +141,7 @@ Docker. Respeita-a quando correres subconjuntos — uma referência inválida n�
 esperar que um PostgreSQL suba para se revelar.
 
 **As mutações: no PR corre o que é novo; a lista inteira corre de noite** (KAM-143, em
-`.github/workflows/mutacoes.yaml`, repartida por seis *runners*). O que o PR verifica por
+`.github/workflows/mutacoes.yaml`, repartida por fatias). O que o PR verifica por
 máquina é `--aplicaveis` (segundos, sem Docker, dentro do gate 8): confirma que nenhuma mutação
 antiga deixou de se aplicar. Correr à mão o subconjunto novo chega quando o diff só
 **acrescenta** testes e mutações; a lista inteira corre-se quando o diff toca num teste antigo
