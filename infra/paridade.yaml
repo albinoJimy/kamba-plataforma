@@ -210,6 +210,17 @@ diferencas:
     credor: KAM-353
   - eixo: variavel
     nomes:
+      - "com:COM_STOCK_DO_DONO"
+      - "onboarding-web:COM_STOCK_DO_DONO"
+      - "agr:KAMBA_ESGOTADOS_NO_FIM"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-390: o stock escrito pelo dono, a importação por CSV e os esgotados no fim da pesquisa. Falta
+      medir em `staging` e a ordem do fundador para produção; o `com` exige a `COM_RESERVA_NA_CRIACAO`.
+    credor: KAM-390
+  - eixo: variavel
+    nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
     difere: só em staging
     estado: em_falta

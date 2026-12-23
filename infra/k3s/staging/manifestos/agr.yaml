@@ -81,6 +81,8 @@ items:
                   value: "5432"
                 - name: "KAMBA_ENV"
                   value: "staging"
+                - name: "KAMBA_ESGOTADOS_NO_FIM"
+                  value: "ligada"
                 - name: "KAMBA_GOLIVE_SINTETICO"
                   value: "/etc/kamba/golive/sintetico.conf"
                 - name: "KAMBA_HND_URL"

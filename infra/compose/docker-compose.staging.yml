@@ -714,6 +714,9 @@ services:
       # 2026-12-23. Ligada so em staging, para medir; prod espera. Conta com a jornada, e
       # com um COM que ja conheca o `recusa_por_linha` (#547).
       KAMBA_CARRINHO_DE_VARIAS_LINHAS: ligada
+      # KAM-390: os esgotados no fim da pesquisa, menos o que melhor casa com a
+      # pergunta. Ligada so em staging, para medir; prod espera.
+      KAMBA_ESGOTADOS_NO_FIM: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
       # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.
@@ -987,6 +990,9 @@ services:
       # KAM-279: a encomenda nasce com a reserva (2A e 3A do KAM-277). So em
       # `staging`, onde a loja declara a quantidade e o `com-pagamentos` consome.
       COM_RESERVA_NA_CRIACAO: "1"
+      # KAM-390: o dono escreve o stock e importa por CSV. A mesma flag no
+      # `onboarding-web`; exige a de cima, e sem ela o COM nao arranca.
+      COM_STOCK_DO_DONO: "1"
       # KAM-425: as definicoes da loja. A mesma flag nos tres servicos que as
       # gravam, mostram e cumprem: `com`, `onboarding-web` e `worker-canal-entrada`.
       # Sem uma loja a gravar nada, o comportamento e o da omissao.
@@ -1139,6 +1145,8 @@ services:
       ONBOARDING_COM_INTERNO_URL: http://com:3002
       # KAM-425: a pagina das definicoes; a mesma flag do `com` e da entrada.
       KAMBA_DEFINICOES_DA_LOJA: ligada
+      # KAM-390: o campo do stock e a pagina da importacao; a mesma flag do `com`.
+      COM_STOCK_DO_DONO: "1"
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       # KAM-223: o ambiente do cofre e os tres segredos da inscricao, sem os quais
       # o `server.ts` sai no arranque. **Obrigatorios**: um registo sem a chave
