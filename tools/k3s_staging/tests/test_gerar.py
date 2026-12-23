@@ -66,12 +66,12 @@ class TestFonte(unittest.TestCase):
         self.assertEqual(servicos["gwy"].literais["KAMBA_AMBIENTE"], "staging")
 
     def test_a_entrada_que_prod_nao_lanca(self):
-        """A dos Node so de `staging` e a dos Node de `prod`, e a do `registo-pg` a dos outros da imagem do AGR."""
+        """A dos Node le-se de `prod`, e a do `registo-pg` e a dos outros da imagem do AGR."""
         prod = fonte.entradas_de_prod(RAIZ)
-        self.assertEqual(
-            {prod["gwy"], prod["com"], prod["worker-canal-entrada"]}, {fonte.ENTRADAS["pay"], fonte.ENTRADA_DO_NODE}
-        )
-        self.assertNotIn("gwy", fonte.ENTRADAS)
+        # KAM-428: os tres que so `staging` tinha arrancam em `prod` como os outros.
+        nossos = ("gwy", "com", "worker-canal-entrada", "worker-canal-hnd", "pay", "com-pagamentos")
+        self.assertEqual({prod[n] for n in nossos}, {("/usr/local/bin/docker-entrypoint.sh",)})
+        self.assertEqual(set(fonte.ENTRADAS), {"registo-pg"})
         self.assertEqual({prod["idx"], prod["offboarding-dados"]}, {fonte.ENTRADAS["registo-pg"]})
 
     def test_uma_forma_nova_levanta(self):

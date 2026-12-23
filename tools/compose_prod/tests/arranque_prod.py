@@ -48,7 +48,10 @@ ENTRADAS = {
     "worker-canal-consumidor": "services/worker-canal/src/consumidor.ts",
     "worker-canal-ponte-idx": "services/worker-canal/src/ponte.ts",
     "worker-canal-ponte-agr": "services/worker-canal/src/ponte.ts",
+    "worker-canal-hnd": "services/worker-canal/src/hnd_servidor.ts",
     "com": "services/com/src/server.ts",
+    "com-pagamentos": "services/com/src/payments/consumidor.ts",
+    "pay": "services/pay/src/server.ts",
     "onboarding-web": "services/onboarding-web/src/server.ts",
     "onboarding-lote": "services/onboarding-web/src/lote.ts",
     "onboarding-provisionamento": "services/onboarding-web/src/provisionamento.ts",
@@ -69,6 +72,30 @@ DINAMICOS: dict[tuple[str, str], tuple[str, Callable[[Mapping[str, str], Callabl
     ("services/onboarding-web/src/server.ts", "nome"): (
         "o `montarGuia` le cada valor de `VARIAVEIS_DO_GUIA` num `.map`; sem um deles, o guia nao monta",
         lambda _ambiente, constante: set(dict(constante("VARIAVEIS_DO_GUIA") or {}).values()),
+    ),
+    # KAM-428. As instancias por loja: nenhum compose as nomeia, e a falta de uma so para essa
+    # loja (o `hnd_servidor.ts` recusa a passagem dela, e nao o arranque).
+    **{
+        ("services/worker-canal/src/hnd_servidor.ts", f"`{ref}/${{{var}}}`"): (
+            "o segredo do Chatwoot de cada loja, pedido pelo `tenant_id`", lambda _ambiente, _constante: set(),
+        )
+        for ref, var in (("chatwoot_bot_secret", "t"), ("chatwoot_bot_token", "tenantId"), ("chatwoot_user_token", "tenantId"))
+    },
+    ("services/pay/src/server.ts", "ref"): (
+        "a chave do facilitador de cada conta, pela `credenciais_ref`; em `prod` nenhuma se pede, com o ProxyPay "
+        "desligado", lambda _ambiente, _constante: set(),
+    ),
+    ("services/pay/src/expiracao.ts", "accountId"): (
+        "um `Map` das contas lidas da base, com o nome `segredos`, e nao o cofre", lambda _ambiente, _constante: set(),
+    ),
+    ("services/pay/src/sandbox_real.ts", "ref"): (
+        "a chave da conta de ensaio, so para a corrida contra a *sandbox*", lambda _ambiente, _constante: set(),
+    ),
+    ("services/com/src/payments/consumidor.ts", "VARIAVEL_DA_BASE_POR_MODO[qual]"): (
+        "a cadeia do modo do processo (`VARIAVEL_DA_BASE_POR_MODO` do `arranque.ts`)",
+        lambda ambiente, _constante: {
+            {"pagamentos": "KAMBA_COM_DB_URL"}.get(ambiente.get("COM_PAGAMENTOS_MODO", ""), "modo por conhecer")
+        },
     ),
 }
 
@@ -560,12 +587,12 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
         ("onboarding-lote", nome): ("tem omissao no codigo", None)
         for nome in ("LOTE_INTERVALO_MS", "LOTE_TRUST_INTERVALO_MS", "LOTE_OFFBOARDING_INTERVALO_MS")
     },
-    ("worker-canal-entrada", "KAMBA_HND_URL"): (
-        "o HND (KAM-333) so corre em `staging`; sem ele o «Falar com a loja» so muda o modo", "por decidir",
+    ("worker-canal-hnd", "KAMBA_META_GRAPH_BASE"): ("so existe em `dev`; fora dele o HND recusa-a", None),
+    ("worker-canal-hnd", "KAMBA_TEXTOS_DA_PAUSA"): (
+        "os textos da pausa (KAM-353), ligados so em `staging`; sem ela ficam os anteriores", "KAM-353",
     ),
-    ("worker-canal-entrada", "KAMBA_SECRET_HND_INTERNAL_TOKEN"): (
-        "idem: a credencial do HND so se pede com o `KAMBA_HND_URL`", "por decidir",
-    ),
+    ("pay", "KAMBA_PAY_PROXYPAY_BASE"): ("so se exige com o ProxyPay ligado, e `prod` nao o liga (KAM-428)", None),
+    ("pay", "KAMBA_PAY_CONFORMIDADE"): ("idem: vazia, nenhum adaptador activa", None),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
     ("idx", "KAMBA_IDX_REINDEX_LOTE"): ("tem omissao no codigo", None),
     ("offboarding-dados", "KAMBA_OFFBOARDING_INTERVALO_S"): ("tem omissao no codigo", None),

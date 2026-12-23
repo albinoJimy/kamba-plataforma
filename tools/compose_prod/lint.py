@@ -61,7 +61,8 @@ ENVOY = "infra/compose/envoy/envoy.yaml"
 #: As quatro redes do `docs/tecnica/09` §3.2 regra 2, e qual delas tem rota.
 #: `edge` e a unica nao-interna: e a propriedade que faz o resto funcionar.
 #: A quinta, `sto`, e do KAM-255: interna, e so com os membros de `SO_NA_STO`.
-REDES = {"edge": False, "app": True, "data": True, "ops": True, "sto": True}
+REDES = {"edge": False, "app": True, "data": True, "ops": True, "sto": True,
+         "atendimento": True, "atendimento-dados": True}
 
 #: KAM-255: os **unicos** membros da `sto`. A borda le por ela um objecto do
 #: armazenamento por URL assinado, sem entrar em `data`, onde estao a base e a
@@ -76,6 +77,18 @@ SO_EM_EDGE = frozenset({"proxy-tls", "proxy-saida"})
 #: Servicos de dados: estao **so** em `data`. Nao e o mesmo que estar em `data`
 #: — o `gwy` tambem esta, e deve estar.
 SO_EM_DATA = frozenset({"postgres", "queue", "seaweedfs"})
+
+#: KAM-428: as duas redes do Chatwoot (KAM-333, decisao do fundador de 2026-12-11, «A»),
+#: com os **unicos** membros de cada uma. Ele esta nas duas e em mais nenhuma: com o
+#: `SAFE_FETCH_ALLOW_PRIVATE_NETWORK` ligado, um webhook de um administrador de conta
+#: chega a tudo o que partilhar uma rede com ele, e o AGR, o COM e o PAY estao na `app`.
+MEMBROS_DO_ATENDIMENTO = {
+    "atendimento": frozenset(
+        {"chatwoot", "chatwoot-worker", "onboarding-lote", "proxy-tls", "worker-canal-hnd"}
+    ),
+    "atendimento-dados": frozenset({"chatwoot", "chatwoot-worker", "postgres", "queue"}),
+}
+CHATWOOT = frozenset({"chatwoot", "chatwoot-worker"})
 
 #: Criterio 5: duas replicas e `/healthz`. O bloco diz «GWY e *workers* AGR».
 DUAS_REPLICAS = frozenset({"gwy", "agr"})
@@ -435,6 +448,10 @@ def _ler_saidas(raiz: Path) -> tuple[dict[str, set[str]], set[str]]:
         if not servico:
             raise ConfiguracaoInvalida(f"{caminho.name}: sem `servico`")
         for destino in dados.get("destinos") or []:
+            if destino.get("so_em") == "staging":
+                # KAM-428: a *sandbox* do ProxyPay. Producao nao a pede, e na
+                # allowlist dela fica `allowlist-sem-dono`.
+                continue
             fqdn = destino.get("fqdn")
             if fqdn:
                 declarados.setdefault(servico, set()).add(fqdn)
@@ -803,8 +820,29 @@ def r_redes_por_servico(dados: Dados) -> list[Achado]:
                     "objecto por URL assinado (KAM-255).",
                 )
             )
-        # O `seaweedfs` esta tambem na `sto` (KAM-255), e so ai.
-        if nome in SO_EM_DATA and redes - ({"sto"} if nome in SO_NA_STO else set()) != {"data"}:
+        for rede, membros in MEMBROS_DO_ATENDIMENTO.items():
+            if rede in redes and nome not in membros:
+                achados.append(
+                    Achado(
+                        "servico-no-atendimento", dados.prod.ficheiro, linha,
+                        f"o servico `{nome}` esta na rede `{rede}`, que e so de "
+                        f"{', '.join(sorted(membros))}: um webhook do Chatwoot passava a "
+                        "chegar-lhe (KAM-333).",
+                    )
+                )
+        if nome in CHATWOOT and redes != set(MEMBROS_DO_ATENDIMENTO):
+            achados.append(
+                Achado(
+                    "chatwoot-fora-do-atendimento", dados.prod.ficheiro, linha,
+                    f"o servico `{nome}` esta em {sorted(redes)} e devia estar so em "
+                    f"{sorted(MEMBROS_DO_ATENDIMENTO)}: noutra rede, um webhook de um "
+                    "administrador de conta chega ao que la estiver (KAM-333).",
+                )
+            )
+        # O `seaweedfs` esta tambem na `sto` (KAM-255), e a base e a fila na
+        # `atendimento-dados` (KAM-333).
+        a_mais = {"sto"} if nome in SO_NA_STO else {"atendimento-dados"}
+        if nome in SO_EM_DATA and redes - a_mais != {"data"}:
             achados.append(
                 Achado(
                     "dados-fora-de-data", dados.prod.ficheiro, linha,

@@ -143,7 +143,9 @@ class TestRotas(unittest.TestCase):
         alvos = {s for _, _, s in borda.regras(PROD)}
         # O `seaweedfs` so para ler um objecto por URL assinado (KAM-255, `borda.STO`).
         self.assertEqual(alvos, {"gwy", "onboarding-web", "chatwoot", "seaweedfs"})
-        self.assertLessEqual(set(_servicos()) - alvos, set(borda.SERVICOS_FORA_DA_BORDA))
+        self.assertLessEqual(
+            set(_servicos()) - alvos, set(borda.SERVICOS_FORA_DA_BORDA) | set(borda.SO_SEM_ROTA_EM_PROD)
+        )
 
     def test_prod_monta_esta_borda(self):
         self.assertEqual(COMPOSE.count("      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro\n"), 1)

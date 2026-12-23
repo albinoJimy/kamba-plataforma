@@ -54,9 +54,12 @@ class TestArvoreReal(unittest.TestCase):
         )
 
     def test_as_quatro_redes_e_so_a_edge_tem_rota(self) -> None:
-        # A quinta, `sto`, e interna, e so da borda e do armazenamento (KAM-255).
+        # A quinta, `sto`, e interna, e so da borda e do armazenamento (KAM-255). As duas do
+        # atendimento tambem sao internas, e isolam o Chatwoot (KAM-333, KAM-428).
         self.assertEqual(
-            lint.REDES, {"edge": False, "app": True, "data": True, "ops": True, "sto": True}
+            lint.REDES,
+            {"edge": False, "app": True, "data": True, "ops": True, "sto": True,
+             "atendimento": True, "atendimento-dados": True},
         )
         self.assertEqual(lint.SO_NA_STO, {"proxy-tls", "seaweedfs"})
 
@@ -121,12 +124,20 @@ class TestArvoreReal(unittest.TestCase):
         # KAM-225 deixou. Fica a 0,4 MiB do tecto.
         do_kam_241 = dados.manifesto["onboarding-provisionamento"].memoria_mib
         self.assertEqual(do_kam_241, 54)
+        # KAM-428: os tres processos que so `staging` tinha (2x192 + 256 + 192), pagos pela
+        # reserva do Medusa, que o fundador mandou retirar do Piloto (D2 do KAM-381).
+        do_kam_428 = sum(
+            dados.manifesto[nome].memoria_mib for nome in ("worker-canal-hnd", "pay", "com-pagamentos")
+        )
+        self.assertEqual(do_kam_428, 832)
+        do_medusa = 2048
+        self.assertNotIn("medusa", dados.manifesto)
         self.assertEqual(
             soma,
             do_bloco - do_worker_antes + do_worker_agora + do_kam_194 + do_kam_198 + do_kam_218
-            + do_kam_225 + do_kam_241,
+            + do_kam_225 + do_kam_241 + do_kam_428 - do_medusa,
         )
-        self.assertEqual(soma, 26214)
+        self.assertEqual(soma, 24998)
 
     def test_a_soma_cabe_nos_80_por_cento_da_ram_do_host(self) -> None:
         """Criterio 4: «a soma dos `mem_limit` <= 80% da RAM (<= 25,6 GB)»."""
@@ -209,9 +220,13 @@ class TestArvoreReal(unittest.TestCase):
         #
         # **KAM-241: de 24 para 25 presentes, e de 23 088 para 23 142 MiB.** O
         # consumidor `dono` (54 MiB medidos, uma replica). Ficam 0,4 MiB.
-        self.assertEqual(do_compose, 23142, "a reserva real dos 25 presentes, em MiB")
-        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 23142)
-        self.assertEqual(len(presentes), 25)
+        #
+        # **KAM-428: de 25 para 28 presentes, e de 23 142 para 23 974 MiB.** O
+        # `worker-canal-hnd` (2x192), o `pay` (256) e o `com-pagamentos` (192). O
+        # total do manifesto desce para 24 998, porque a reserva do Medusa saiu.
+        self.assertEqual(do_compose, 23974, "a reserva real dos 28 presentes, em MiB")
+        self.assertEqual(sum(s.memoria_mib for s in presentes.values()), 23974)
+        self.assertEqual(len(presentes), 28)
         self.assertLessEqual(do_compose, 26214.4)
 
     def test_cada_variavel_obrigatoria_tem_marcador(self) -> None:
@@ -369,7 +384,7 @@ class TestConfiguracaoInvalida(unittest.TestCase):
         with pasta:
             caminho = destino / lint.MANIFESTO
             texto = caminho.read_text(encoding="utf-8").replace(
-                "    estado: pendente\n    ticket: KAM-042\n", "    estado: pendente\n", 1
+                "    estado: pendente\n    ticket: KAM-079\n", "    estado: pendente\n", 1
             )
             caminho.write_text(texto, encoding="utf-8", newline="\n")
             with self.assertRaises(lint.ConfiguracaoInvalida):
@@ -451,7 +466,8 @@ class TestCli(unittest.TestCase):
 
 #: As redes do `onboarding-lote` no compose de producao, em mapa (KAM-239).
 REDES_DO_LOTE_EM_MAPA = (
-    r"^    networks:\n      app:\n        aliases:\n          - onboarding-lote-interno\n      data: \{\}$"
+    r"^    networks:\n      app:\n        aliases:\n          - onboarding-lote-interno\n      data: \{\}\n"
+    r"      # KAM-333[^\n]*\n      atendimento: \{\}$"
 )
 
 
@@ -508,12 +524,12 @@ class TestRedesEmMapa(unittest.TestCase):
         pasta, destino = _copia()
         with pasta:
             copia = canario.Copia(destino)
-            copia.trocar(lint.PROD, REDES_DO_LOTE_EM_MAPA, "    networks:\n      - app\n      - data")
+            copia.trocar(lint.PROD, REDES_DO_LOTE_EM_MAPA, "    networks:\n      - app\n      - data\n      - atendimento")
             self.assertEqual(_regras(destino), set(), "a lista das mesmas redes, conforme")
             copia.trocar(
                 lint.PROD,
-                r"^    networks:\n      - app\n      - data\n    # shortcut: 128m",
-                "    networks:\n      - app\n      - data\n      - edge\n    # shortcut: 128m",
+                r"^    networks:\n      - app\n      - data\n      - atendimento\n    # shortcut: 128m",
+                "    networks:\n      - app\n      - data\n      - atendimento\n      - edge\n    # shortcut: 128m",
             )
             self.assertEqual(_regras(destino), {"servico-em-edge"}, "e a lista com `edge`, recusada")
 
