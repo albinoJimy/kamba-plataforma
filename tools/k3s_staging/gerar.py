@@ -366,7 +366,7 @@ def pod(
     if espera_pela_base(servico):
         # KAM-321: a marca diz que a base esta preparada; a espera, que a rede do Pod ja chega a ela.
         especificacao["initContainers"] = [contentor_de_espera()]
-    if servico.nome == "queue":
+    if servico.nome in fonte.COM_INIT:
         # O `init: true` de `prod`: o servidor nao e o PID 1, e alguem recolhe os orfaos.
         especificacao["shareProcessNamespace"] = True
     return {"metadata": {"labels": etiquetas(servico.nome, servico.redes, sai)}, "spec": especificacao}
@@ -641,7 +641,7 @@ def compor_envoy(raiz: Path) -> str:
 CONFIANCA = "\tservers {\n\t\ttrusted_proxies static private_ranges\n\t}\n"
 
 
-def compor_borda(raiz: Path, amb: Ambiente = STAGING) -> str:
+def compor_borda(raiz: Path, amb: Ambiente) -> str:
     texto = (raiz / amb.borda_do_compose).read_text(encoding="utf-8")
     marca = "\tauto_https off\n"
     if texto.count(marca) != 1:

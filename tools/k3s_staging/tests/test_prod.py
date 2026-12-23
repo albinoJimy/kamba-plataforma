@@ -8,6 +8,7 @@ compose que so ele tem (`x-segredos`, `volumes` por extenso, as redes em mapa).
 from __future__ import annotations
 
 import copy
+import dataclasses
 import re
 import subprocess
 import tempfile
@@ -101,6 +102,31 @@ class TestOTodo(unittest.TestCase):
         rotulos = lint.implantacoes(OBJECTOS)["pay"]["spec"]["template"]["metadata"]["labels"]
         self.assertNotIn(gerar.SAIDA, rotulos)
 
+    def test_a_borda_e_a_do_compose_de_prod(self):
+        """A de `staging` tem o callback do facilitador: gerada dela, a de producao abria-o."""
+        gerada = (RAIZ / PROD.borda).read_text(encoding="utf-8")
+        do_compose = (RAIZ / "infra/compose/caddy/Caddyfile").read_text(encoding="utf-8")
+        self.assertEqual(gerada.count(gerar.CONFIANCA), 1)
+        self.assertEqual(gerada.replace(gerar.CONFIANCA, "").split("#\n", 1)[1], do_compose)
+        self.assertNotIn("/hooks/pay", gerada)
+
+    def test_o_que_o_cluster_nao_traduz_recusa_se(self):
+        prod = (RAIZ / PROD.compose).read_text(encoding="utf-8")
+        alias = "          - onboarding-lote-interno\n"
+        self.assertEqual(prod.count(alias), 1)
+        for de, para, erro in (
+            (alias, alias + "          - outro-nome\n", "opcoes da rede"),
+            ("  chatwoot-worker:\n", "  chatwoot-worker:\n    init: true\n", "`init`"),
+        ):
+            with self.subTest(para), tempfile.TemporaryDirectory() as pasta:
+                raiz = Path(pasta)
+                for caminho in ("infra", "services", "db"):
+                    (raiz / caminho).symlink_to(RAIZ / caminho)
+                (raiz / "prod.yml").write_text(prod.replace(de, para, 1), encoding="utf-8")
+                mexido = dataclasses.replace(PROD, compose="prod.yml")
+                with self.assertRaisesRegex(fonte.FormaDesconhecida, erro):
+                    fonte.ler(raiz, mexido)
+
     def test_o_envoy_e_o_do_compose_de_prod(self):
         """A allowlist de producao e uma so: aqui nao se gera outra."""
         self.assertFalse((RAIZ / "infra/k3s/prod/envoy.yaml").exists())
@@ -190,6 +216,18 @@ class TestSegredos(unittest.TestCase):
                     conferidas += 1
             self.assertLessEqual(set(recebido) - {"PATH", "PWD", "_", "OLDPWD", "SHLVL"}, set(servico.do_deploy), nome)
         self.assertGreater(conferidas, 100)
+
+    def test_cada_cadeia_liga_com_o_papel_que_o_compose_pede(self):
+        """O papel sai da mensagem do compose, e nao do codigo que monta a cadeia."""
+        conferidas = 0
+        for nome, servico in SERVICOS.items():
+            for modelo in servico.do_deploy.values():
+                pedido = re.fullmatch(r"\$\{(\w+_DB_URL):\?.*cadeia de ligacao do (kamba_\w+)\}", modelo)
+                if pedido:
+                    with self.subTest(nome, cadeia=pedido[1]):
+                        self.assertRegex(valores.compostos(pedido[1]) or "", f"^postgresql://{pedido[2]}:")
+                        conferidas += 1
+        self.assertGreater(conferidas, 15)
 
     def test_sem_um_obrigatorio_o_servico_nao_arranca(self):
         cofre = {n: "" if n.endswith("KEK_CONTACT_DEK") else "x" for n in CLASSIFICACAO.base}

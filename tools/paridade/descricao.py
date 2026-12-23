@@ -82,12 +82,21 @@ def _pilha(raiz: Path, relativo: str, ambiente: str) -> tuple[dict, dict, dict]:
 
 
 def _subscricoes(raiz: Path, servicos: dict[str, str]) -> dict[str, str]:
-    """As `LINHAS` do ficheiro. As outras subscrições vêm das migrações, iguais nos dois lados."""
+    """As `LINHAS` do ficheiro. As outras subscrições vêm das migrações, iguais nos dois lados.
+
+    Um consumidor que não é serviço de nenhum dos ambientes levanta: a linha desaparecia dos dois
+    lados, e a tabela não a mostrava.
+    """
+    conhecidos = {n for c in (STAGING, PROD) for n in compose.ler(raiz / c, raiz).servicos}
     for no in ast.parse(_texto(raiz, SUBSCRICOES)).body:
         if isinstance(no, ast.Assign) and any(getattr(a, "id", None) == "LINHAS" for a in no.targets):
+            linhas = ast.literal_eval(no.value)
+            sem_servico = sorted({c for c, *_ in linhas if c.replace("_", "-") not in conhecidos})
+            if sem_servico:
+                raise NaoSeLeu(f"{SUBSCRICOES}: consumidores que não são serviço de nenhum compose: {sem_servico}")
             return {
                 f"{consumer}:{tipo}": f"versao_max={versao} finalidade={finalidade} exige_ordem={ordem}"
-                for consumer, tipo, versao, finalidade, ordem in ast.literal_eval(no.value)
+                for consumer, tipo, versao, finalidade, ordem in linhas
                 if consumer.replace("_", "-") in servicos
             }
     raise NaoSeLeu(f"{SUBSCRICOES}: sem `LINHAS`")

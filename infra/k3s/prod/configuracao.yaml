@@ -5,6 +5,10 @@
 # ao contrário de `staging`. O Secret leva uma chave por cada nome que os moldes lêem, e vazia quando o
 # nome é opcional e não há valor; sem a chave, o Pod não arranca.
 #
+# **As cadeias de ligação à base não se põem no cofre**, ao contrário do que o compose pede: o molde monta cada
+# `*_DB_URL` obrigatória da senha do papel, como em `staging`. A senha entra num URL tal e qual, e por isso só pode ter
+# letras, algarismos, `-` e `_`: com um `/` ou um `#` os serviços não ligavam.
+#
 # O que aqui falta de propósito, porque ninguém o decidiu ainda: o *bucket*, a região e o país do
 # armazenamento, os endereços públicos e a base do Chatwoot. Entram pelo cofre até haver decisão.
 

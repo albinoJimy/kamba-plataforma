@@ -228,6 +228,7 @@ class TestCheck(Caso):
         for relativo, texto in (
             (descricao.PROD, None), (descricao.PROD, "services:\n"), (descricao.BORDA_PROD, ":8443 {\n}\n"),
             (descricao.SUBSCRICOES, "OUTRO = ()\n"), (descricao.SUBSCRICOES, "LINHAS = (\n"),
+            (descricao.SUBSCRICOES, 'LINHAS = (("outbound", "a.b", 1, "transacao", False),)\n'),
             (cli.TABELA, "version: 1\n"),
         ):
             with self.subTest(relativo=relativo, texto=texto):

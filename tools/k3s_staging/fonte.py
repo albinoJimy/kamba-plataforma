@@ -39,6 +39,11 @@ GRUPO_POR_NOME = {"node": 1000, "nobody": 65534}
 #: compose de `prod` a arrancar pelo lancador, como o `gwy` com o KAM-293.
 ENTRADAS = {"registo-pg": ()}
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)
+#: Os servicos com `init: true` em `prod`, que o gerador traduz por um espaco de processos partilhado.
+COM_INIT = frozenset({"queue"})
+#: Os segundos nomes que o compose da a um servico, e que o cluster nao tem. Cada um pede uma linha no
+#: `literais` do `ambiente.py`, com o nome que o substitui; um novo avermelha.
+ALIASES = {("onboarding-lote", "onboarding-lote-interno")}
 #: O que o compose de `prod` monta para o lancador, e que no cluster vem do `montagem_dos_segredos`.
 DO_LANCADOR = frozenset({segredos.LANCADOR_NO_CONTENTOR, segredos.FICHEIRO_NO_CONTENTOR})
 
@@ -224,6 +229,9 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
     if a_mais:
         raise FormaDesconhecida(f"`{nome}`: chaves que nao se sabe traduzir: {sorted(a_mais)}")
 
+    if "init" in chaves and nome not in COM_INIT:
+        raise FormaDesconhecida(f"`{nome}`: `init` que o gerador nao traduz")
+
     def texto(chave: str, omissao: str = "") -> str:
         return leitor.escalar(chaves[chave]) if chave in chaves else omissao
 
@@ -276,7 +284,7 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
         grupos=tuple(int(x) for x in leitor.lista(chaves, "group_add")),
         entrada=entrada, comando=comando, literais=literais, do_deploy=do_deploy,
         tmpfs=tuple(_tmpfs(x) for x in leitor.lista(chaves, "tmpfs")), volumes=tuple(volumes),
-        redes=_redes(leitor, chaves), memoria_mib=_mib(texto("mem_limit")), cpus=texto("cpus"),
+        redes=_redes(leitor, nome, chaves), memoria_mib=_mib(texto("mem_limit")), cpus=texto("cpus"),
         replicas=int(leitor.escalar(leitor.mapa(chaves, "deploy")["replicas"])) if "deploy" in chaves else 1,
         sonda=tuple(x.replace("$$", "$") for x in teste[1:]), sonda_em_shell=teste[0] == "CMD-SHELL",
         sonda_tempos={k: _segundos(leitor.escalar(saude[k])) for k in ("interval", "timeout")}
@@ -288,11 +296,17 @@ def _servico(leitor: Leitor, raiz: Path, nome: str, chaves: dict, de_prod: dict)
     )
 
 
-def _redes(leitor: Leitor, chaves: dict) -> tuple[str, ...]:
+def _redes(leitor: Leitor, nome: str, chaves: dict) -> tuple[str, ...]:
     """Uma lista de nomes, ou um mapa de nome para opcoes (um `aliases:`, que o cluster nao tem)."""
     no = leitor.no(chaves, "networks")
     if no is not None and no.filhos and all(f.chave is not None for f in no.filhos):
-        return tuple(leitor.mapa(chaves, "networks"))
+        redes = leitor.mapa(chaves, "networks")
+        for rede, valor in redes.items():
+            opcoes = leitor.doc.mapa(valor) if leitor.doc.resolver(valor).filhos else {}
+            segundos = {(nome, x) for x in leitor.lista(opcoes, "aliases")}
+            if set(opcoes) - {"aliases"} or segundos - ALIASES:
+                raise FormaDesconhecida(f"`{nome}`: opcoes da rede `{rede}` que o cluster nao tem")
+        return tuple(redes)
     return tuple(leitor.lista(chaves, "networks"))
 
 

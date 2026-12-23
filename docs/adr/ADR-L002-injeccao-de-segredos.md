@@ -316,6 +316,9 @@ ficheiro por serviço no anfitrião (§8, regra 1). A forma é a que `staging` j
 3. **Em produção tudo vem do cofre** (projecto `kamba`, configuração `prd`). Nada se gera no nó, ao contrário de
    `staging`. Uma chave opcional sem valor existe na mesma, vazia: sem isso, a chave anterior de uma rotação
    perdia-se sem aviso.
+4. **As cadeias de ligação obrigatórias montam-se no molde**, da senha de cada papel, e não vêm do cofre. A senha não se
+   codifica: só pode ter letras, algarismos, `-` e `_`. Em `staging` garante-o quem a gera; em `prod` tem de o
+   conferir o comando que levar os valores ao Secret, e recusar a que não servir.
 
 **O que se perde.** Um Secret do k3s fica no `etcd` (ou na base do k3s), e não num `tmpfs`. Quem lê Secrets no espaço
 `kamba-prod` lê-os todos. **Antes de haver um valor real lá dentro** faltam, e são da instalação: a cifra dos Secrets

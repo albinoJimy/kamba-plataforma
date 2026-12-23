@@ -10,7 +10,8 @@
  * A decisão continua a ser a `decidirPorSilencio` do `./owner_confirmation.ts`,
  * com os mesmos quinze minutos *proposta*; este ficheiro só lhe dá quem a corra.
  * Corre-o um `CronJob` de `staging` (`infra/k3s/staging/jobs.yaml`) a cada
- * minuto, uma volta e sai — o agendamento de `prod` é do KAM-078.
+ * minuto, uma volta e sai — o de `prod` está descrito e por instalar
+ * (`infra/k3s/prod/`, KAM-428).
  *
  * ## Idempotente, e seguro a dois
  *
