@@ -59,6 +59,13 @@ RAIZ = Path(__file__).resolve().parents[3]
 PASTA = RAIZ / "registry"
 
 
+class SaverDoArranque(InMemorySaver):
+    """O saver de memoria com o que o arranque liga a tranca (KAM-429)."""
+
+    async def renovar(self) -> None:
+        return None
+
+
 class _Entitlement(SimpleNamespace):
     pass
 
@@ -192,6 +199,7 @@ class TestLigacaoDoArranque(unittest.TestCase):
             nome: getattr(arranque, nome)
             for nome in (
                 "ExecutorDeTurnos",
+                "TrancaDeConversas",
                 "Retomador",
                 "Decisor",
                 "compilar",
@@ -257,7 +265,7 @@ class TestLigacaoDoArranque(unittest.TestCase):
 
             return nome
 
-        self.saver = InMemorySaver()
+        self.saver = SaverDoArranque()
         remendos = [
             mock.patch.object(arranque, nome, espiar(nome)) for nome in reais
         ] + [
@@ -278,6 +286,11 @@ class TestLigacaoDoArranque(unittest.TestCase):
 
     def test_o_arranque_passa(self) -> None:
         self.assertEqual(self.codigo, 0, self._arranque.saida.getvalue())
+
+    def test_a_tranca_renova_o_checkpointer_antes_de_se_tomar(self) -> None:
+        """KAM-429: sem isto, um reinicio da base volta a custar um turno, calado."""
+        _args, kwargs, _trancas = self.capturado["TrancaDeConversas"]
+        self.assertEqual(kwargs["antes_de_tomar"], self.saver.renovar)
 
     def test_a_porta_do_turno_resolve_cada_vertical_no_seu_grafo(self) -> None:
         compilados = self.capturado["compilar"][2]
@@ -513,7 +526,7 @@ class TestToolsNoArranque(unittest.TestCase):
         ambiente = dict(AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA), **extra)
         if "KAMBA_COM_URL" not in extra:
             os.environ.pop("KAMBA_COM_URL", None)
-        with mock.patch.object(arranque, "CheckpointerDoAgr", lambda *_a, **_k: InMemorySaver()):
+        with mock.patch.object(arranque, "CheckpointerDoAgr", lambda *_a, **_k: SaverDoArranque()):
             codigo, _ = arranque_._correr(ambiente)
         self.assertEqual(codigo, 0, arranque_.saida.getvalue())
         for linha in arranque_.saida.getvalue().splitlines():
@@ -934,7 +947,7 @@ class TestParDoConcierge(unittest.TestCase):
         self.addCleanup(arranque_.doCleanups)
         ambiente = dict(AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA))
         with (
-            mock.patch.object(arranque, "CheckpointerDoAgr", lambda *_a, **_k: InMemorySaver()),
+            mock.patch.object(arranque, "CheckpointerDoAgr", lambda *_a, **_k: SaverDoArranque()),
             mock.patch.object(arranque, "ServicoDeRascunho", lambda **_k: None),
         ):
             codigo, correr = arranque_._correr(ambiente)

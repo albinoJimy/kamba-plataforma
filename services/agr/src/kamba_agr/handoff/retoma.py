@@ -66,6 +66,7 @@ from ..consultas import (
     SQL_RETOMAR_HANDOFF,
     SQL_REVERTER_RETOMA,
 )
+from ..ligacao import aproveitar
 from ..metricas import METRICA_HANDOFF, METRICA_RETOMA, MetricasDoAgr
 from .maquina import estado_do_desfecho, pode_retomar
 
@@ -295,8 +296,7 @@ class Retomador:
                 raise
 
     def _sincrono(self, sql: str, parametros: tuple, tenant_id: str) -> Any:
-        if self._ligacao is None:
-            self._ligacao = self._abrir()
+        self._ligacao = aproveitar(self._ligacao, self._abrir)
         with tenant_guard.tx(self._ligacao, tenant_id) as cursor:
             cursor.execute(sql, parametros)
             return cursor.fetchone()

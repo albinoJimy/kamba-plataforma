@@ -48,6 +48,7 @@ from typing import Any
 from kamba_core import tenant_guard
 
 from ..contexto import MODO_DO_BOT, thread_id_de
+from ..ligacao import aproveitar
 from .consultas import SQL_CONVERSA_DO_CONTACTO
 
 
@@ -151,8 +152,7 @@ class LeitorDeConversas:
 
     def _ler_sincrono(self, tenant_id: str, contact_id: str) -> Conversa | None:
         """A leitura, na *thread*. Abre a tomada a primeira vez."""
-        if self._ligacao is None:
-            self._ligacao = self._abrir()
+        self._ligacao = aproveitar(self._ligacao, self._abrir)
         try:
             return ler_conversa_sincrono(self._ligacao, tenant_id, contact_id)
         except Exception:

@@ -50,6 +50,7 @@ from typing import Any
 from kamba_core import tenant_guard
 
 from ..handoff.retoma import partes
+from ..ligacao import aproveitar
 from .consultas import SQL_PENDENTES_DO_THREAD
 
 
@@ -118,8 +119,7 @@ class Substituidor:
                 raise
 
     def _sincrono(self, tenant_id: str, thread_id: str) -> list[str]:
-        if self._ligacao is None:
-            self._ligacao = self._abrir()
+        self._ligacao = aproveitar(self._ligacao, self._abrir)
         with tenant_guard.tx(self._ligacao, tenant_id) as cursor:
             cursor.execute(SQL_PENDENTES_DO_THREAD, (tenant_id, thread_id))
             return [str(linha[0]) for linha in cursor.fetchall()]

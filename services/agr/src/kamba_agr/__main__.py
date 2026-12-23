@@ -1044,7 +1044,7 @@ def main() -> int:
     #   *scheduler* do EVT, e agendar sem agendador era escrever um que ninguem
     #   pediu.
     admissao = Admissao(tectos=tectos)
-    trancas = TrancaDeConversas(ligar_para_tranca)
+    trancas = TrancaDeConversas(ligar_para_tranca, antes_de_tomar=checkpointer.renovar)
 
     # **As portas do grafo** (KAM-186, criterio 5). Cada uma tinha uma omissao
     # nas `Dependencias` que **nao faz nada** — `SemPolitica`, `SemDegradacao`,

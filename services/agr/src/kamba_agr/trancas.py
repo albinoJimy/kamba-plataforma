@@ -92,10 +92,11 @@ import asyncio
 import contextlib
 import contextvars
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
 from .consultas import SQL_DESTRANCAR_THREAD, SQL_TRANCAR_THREAD
+from .ligacao import aproveitar
 
 #: Quando este turno tomou a tranca (`time.monotonic`), ou `None` fora dela.
 #: As tarefas que o LangGraph cria dentro do turno herdam-no. Quem o le e o
@@ -155,7 +156,15 @@ class TrancaDeConversas:
         self,
         abrir_ligacao: Callable[[], Any],
         relogio: Callable[[], float] = time.monotonic,
+        *,
+        antes_de_tomar: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        """`antes_de_tomar` corre antes da ida a base: e o `renovar` do *checkpointer*.
+
+        Antes e nao depois (KAM-429): se a base cair entre as duas, e o
+        *checkpointer* que fica com a ligacao morta, e o turno falha como deve.
+        """
+        self._antes = antes_de_tomar
         self._abrir = abrir_ligacao
         self._agora = relogio
         self._ligacao: Any | None = None
@@ -174,8 +183,7 @@ class TrancaDeConversas:
             return await asyncio.to_thread(self._sincrono, sql, thread_id)
 
     def _sincrono(self, sql: str, thread_id: str) -> Any:
-        if self._ligacao is None:
-            self._ligacao = self._abrir()
+        self._ligacao = aproveitar(self._ligacao, self._abrir)
         try:
             cursor = self._ligacao.cursor()
             try:
@@ -241,6 +249,8 @@ class TrancaDeConversas:
         """
         trinco = self._trinco_do_thread(thread_id)
         async with trinco:
+            if self._antes is not None:
+                await self._antes()
             await self._esperar_pela_tranca(thread_id)
             anterior = TRANCADO_DESDE.get()
             TRANCADO_DESDE.set(time.monotonic())
