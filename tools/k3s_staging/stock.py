@@ -7,7 +7,8 @@ minutos) e repoe os dois. Nao corras o `loja_staging semear` ao mesmo tempo: ele
 1. as tres flags estao ligadas nos Pods, e nenhuma importacao esta a meio;
 2. um ficheiro com um produto novo, um que existe e uma linha com o preco errado: entram duas, a terceira fica no
    relatorio e nao na base; o mesmo ficheiro outra vez nao escreve nada;
-3. um cliente pesquisa a familia das peliculas; o dono poe a zero a ultima da pagina; outro cliente faz a mesma
+3. um cliente pesquisa a familia das peliculas; o dono poe a zero a ultima da pagina
+   sem reservas; outro cliente faz a mesma
    pesquisa, e ela saiu da pagina ou passou para o fim, e entrou a que ficara de fora;
 4. o cliente pede o artigo esgotado pelo nome: ouve que nao ha, sem carrinho e sem encomenda.
 
@@ -167,10 +168,13 @@ def medir_a_pesquisa(antes, posto):
     fora = [s for s in familia if s not in ordem]
     if len(ordem) < 2 or not fora:
         raise Falhou("inconclusivo: a pagina mostra %d de %d da familia" % (len(ordem), len(familia)))
-    esgotar = ordem[-1]
-    actual = oferta(esgotar)
-    if not actual["stockQuantidade"] or actual["stockReservada"] not in (0, "0"):
-        raise Falhou("inconclusivo: %s sem stock declarado, ou com reservas" % esgotar)
+    # A ultima da pagina que se pode por a zero: o COM recusa um stock abaixo do reservado.
+    for esgotar in reversed(ordem):
+        actual = oferta(esgotar)
+        if actual["stockQuantidade"] and actual["stockReservada"] in (0, "0"):
+            break
+    else:
+        raise Falhou("inconclusivo: nenhuma da pagina tem stock declarado e livre de reservas")
     antes[esgotar] = actual["stockQuantidade"]
     registos = ajustes()
     posto[esgotar] = 0
