@@ -220,8 +220,8 @@ TEXTOS_DA_ENCOMENDA: Final = {
     ),
 }
 
-#: KAM-392. **Proposta, por aprovar pelo fundador**: so saem com
-#: `KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada`, e a flag so se liga depois de aprovados.
+#: KAM-392. **Aprovados pelo fundador a 2026-12-23.** So saem com
+#: `KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada`, desligada ate a medicao em `staging`.
 TEXTOS_DO_CARRINHO: Final = {
     "mudar_o_que": "O que quer mudar no carrinho?",
     "alterar_qual": "De que artigo quer mudar a quantidade?",

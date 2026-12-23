@@ -156,7 +156,8 @@ TITULO_DE_MAIS: Final = "Ver mais"
 
 #: KAM-392. O resumo do carrinho leva «Confirmar», «Mudar carrinho» e «Cancelar»
 #: (decisao do fundador de 2026-12-23), e o segundo abre uma lista com os tres titulos
-#: seguintes e o «Falar com um colega». Titulos aprovados por ele no mesmo dia. No maximo 24 caracteres, o tecto de uma linha.
+#: seguintes e o «Falar com um colega». Titulos aprovados por ele no mesmo
+#: dia. No maximo 24 caracteres, o tecto de uma linha.
 PREFIXO_DE_MUDAR: Final = "cart:mudar:"
 TITULO_DE_MUDAR: Final = "Mudar carrinho"
 TITULO_DE_CONTINUAR: Final = "Continuar a comprar"
