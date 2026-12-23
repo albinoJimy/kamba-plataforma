@@ -10365,6 +10365,8 @@ MODULOS_DO_AGR_UNIT = (
     # teste AST do criterio 2 ficava a correr sem nunca provar que morde.
     "test_handoff",
     "test_handoff_ast",
+    # KAM-429: so ela apanha «com a tranca tomada abre-se outra ligacao».
+    "test_checkpointer",
     "test_api_interna",
     # KAM-038, pela mesma razao de sempre. **Sem esta linha as trinta e seis
     # mutacoes `eventos_agr:` sobreviviam todas**, com a suite verde: o
