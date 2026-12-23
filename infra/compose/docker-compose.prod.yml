@@ -1203,7 +1203,7 @@ services:
 
   # KAM-278, em producao desde o KAM-428: o servico de pagamentos, **preparado e sem
   # nenhum meio de pagamento activo**. A autorizacao e a do fundador de 2026-12-23
-  # (producao em k3s, «incluindo preparar o servico de pagamentos, sem o ligar»).
+  # («autoriza preparar o servico de pagamentos para producao, sem o ligar»).
   #
   # * O ProxyPay fica desligado, e nao so por esta linha: o servico **recusa arrancar**
   #   com a *flag* a `true` fora de `staging` (`services/pay/src/config.ts`). Liga-lo

@@ -499,7 +499,7 @@ class TestRedesEmMapa(unittest.TestCase):
                 lint.PROD,
                 REDES_DO_LOTE_EM_MAPA,
                 "    networks:\n      app:\n        aliases:\n          - onboarding-lote-interno\n"
-                "      data: {}\n      edge: {}",
+                "      data: {}\n      atendimento: {}\n      edge: {}",
             )
             self.assertEqual(_regras(destino), {"servico-em-edge"})
 
@@ -510,7 +510,7 @@ class TestRedesEmMapa(unittest.TestCase):
                 lint.PROD,
                 REDES_DO_LOTE_EM_MAPA,
                 "    networks:\n      app:\n        aliases:\n          - onboarding-lote-interno\n"
-                "      data: {}\n      outra: {}",
+                "      data: {}\n      atendimento: {}\n      outra: {}",
             )
             self.assertEqual(_regras(destino), {"rede-nao-declarada"})
 
