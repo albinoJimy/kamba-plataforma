@@ -77,6 +77,14 @@ export const DISPONIBILIDADE: Readonly<Record<StockModo, string>> = {
   confirmar_dono: "a confirmar com a loja",
 };
 
+/** O texto da disponibilidade quando o dono declarou a quantidade e não sobra nenhuma (KAM-390). */
+export const SEM_STOCK = "sem stock";
+
+/** Quantidade declarada e nenhuma livre. Uma quantidade nula **não** é zero: é «não declarada». */
+export function esgotada(termos: Pick<TermosDaOferta, "stockQuantidade" | "stockReservada">): boolean {
+  return termos.stockQuantidade !== null && termos.stockQuantidade <= termos.stockReservada;
+}
+
 /**
  * `12500n` → `«12 500 Kz»`. Unidade menor para apresentação.
  *
@@ -273,8 +281,14 @@ export function avisosDaOferta(
 export function vistaDaOferta(
   termos: TermosDaOferta,
   agora: Date,
+  opcoes: { readonly stockDoDono?: boolean } = {},
 ): VistaDaOferta {
   const efectivo = precoTipoEfectivo(termos, agora);
+  // KAM-390. Com a quantidade escrita pelo dono, «esgotado» vale em qualquer
+  // modo: o `createOrder` já recusa por ela em todos (`autoridadeDeStock`), e
+  // dizer «disponível, a confirmar» era oferecer o que a encomenda recusa.
+  const semStock = opcoes.stockDoDono === true && esgotada(termos);
+  const quantidadeVisivel = termos.stockModo === "garantido" || semStock;
   return {
     sku: termos.sku,
     precoTipo: efectivo,
@@ -284,7 +298,7 @@ export function vistaDaOferta(
     // muda com o preço: «preço sob consulta» é o `precoDisplay` (critério 2) e
     // não a disponibilidade. Um produto `sob_consulta` pode estar em stock, e
     // dizer-lhe «preço sob consulta» no campo da disponibilidade escondia-o.
-    disponibilidade: DISPONIBILIDADE[termos.stockModo],
+    disponibilidade: semStock ? SEM_STOCK : DISPONIBILIDADE[termos.stockModo],
     atualizadoAt: termos.atualizadoAt,
     // KAM-331: o número e o nome, ao lado do texto. O `precoMinor` é o da
     // coluna mesmo num preço vencido: o modo efectivo (`a_partir_de`) vai no
@@ -295,9 +309,10 @@ export function vistaDaOferta(
     // KAM-334: a quantidade só sai num `garantido`, que é o único modo em que a
     // reserva da `0033` a sustenta; nos outros dois o número está por confirmar
     // (§7.3), e o contrato não o leva. Nula também quando nunca foi declarada.
-    stockQuantidade: termos.stockModo === "garantido" ? termos.stockQuantidade : null,
+    // KAM-390: e quando não há nenhuma, para o cliente ouvir «sem stock».
+    stockQuantidade: quantidadeVisivel ? termos.stockQuantidade : null,
     stockReservada:
-      termos.stockModo === "garantido" && termos.stockQuantidade !== null
+      quantidadeVisivel && termos.stockQuantidade !== null
         ? termos.stockReservada
         : null,
     avisos: avisosDaOferta(termos, agora),

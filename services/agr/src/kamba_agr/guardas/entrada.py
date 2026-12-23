@@ -16,7 +16,7 @@ aparece no *saver*; o mesmo PAN por esta funcao, nao.
 Logo ha duas barreiras e nao uma:
 
 1. **Esta funcao**, que quem enche a janela tem de usar. O `agent_invocation`
-   nao traz o corpo (ver o cabecalho do `verticais/vendedor/nos.py`); desde o
+   nao traz o corpo (ver o cabecalho do `verticais/vendedor/leitura.py`); desde o
    KAM-223 traz o `message_id` de uma fonte persistida, e o `turno.py` le o
    texto por ele (`mensagens.py`) e pu-lo na janela **por aqui**, antes do
    `ainvoke`. A convencao **e imposta por maquina**: o

@@ -4,15 +4,14 @@
  * «Preço inteiro em Kz ≥ 0 e ≤ um máximo configurável; alteração de preço
  * > ±50% (*proposta*) pede confirmação extra; stock ≥ 0.»
  *
- * ## O painel não grava stock, e recusa-o
+ * ## O stock grava-se com a `COM_STOCK_DO_DONO` ligada (KAM-390)
  *
- * O COM não expõe a escrita da `stock_quantidade`: o `ajustarStock` audita e
- * emite o `stock.adjusted`, e a quantidade que as reservas e o agente leem
- * fica como estava (o `GRANT UPDATE` da `0033` não a inclui). Um campo de
- * stock que respondesse «gravado» deixava o dono pôr 0 e o bot continuar a
- * vender — pior do que não ter o campo. Um `stock` no corpo é por isso **400**
- * com o campo `stock_por_ligar`, até o COM ter onde o escrever (credor
- * KAM-043/049). Achado da revisão adversarial.
+ * Com ela desligada, o `ajustarStock` do COM audita e não escreve a quantidade, e
+ * um «gravado» deixava o dono pôr 0 e o bot continuar a vender. Por isso, sem a
+ * bandeira, um `stock` no corpo é **400** `stock_por_ligar`.
+ *
+ * Com ela, um corpo com `stock` e **sem** `preco_tipo` muda só o stock: o preço
+ * que lá está pode ter cêntimos, que este formulário não escreve.
  *
  * Funções puras: nenhuma vai à rede, e todas correm **antes** de o painel
  * chamar o COM. O COM repete a parte que é dele (o par modo/preço, `≥ 0`,
@@ -52,10 +51,17 @@ export const PRECO_MAXIMO_KZ_POR_OMISSAO = 100_000_000n;
 /** A variação a partir da qual se pede confirmação, em pontos percentuais. ***Proposta***: 50. */
 export const VARIACAO_QUE_PEDE_CONFIRMACAO = 50n;
 
+/**
+ * O tecto da quantidade. ***Proposta***: 1 000 000, o `STOCK_MAXIMO_DA_FOLHA` do
+ * COM, que o ensaio confronta.
+ */
+export const STOCK_MAXIMO = 1_000_000;
+
 /** O pedido já validado, e o que falta saber dele. */
 export interface PedidoValido {
-  readonly precoTipo: PrecoTipo;
-  readonly precoMinor: bigint | null;
+  /** `null` quer dizer «o preço fica como está» (KAM-390). */
+  readonly preco: { readonly tipo: PrecoTipo; readonly minor: bigint | null } | null;
+  readonly stock: number | null;
   readonly versao: string;
   readonly confirmarVariacao: boolean;
 }
@@ -78,25 +84,19 @@ export function precoMaximoKz(bruto: string | undefined): bigint {
  * `preco_minor` é cadeia de dígitos ou inteiro seguro, múltiplo de 100 (Kz
  * inteiros). Ausente ou `null` para `sob_consulta`, e obrigatório nos outros dois.
  */
-export function lerPedido(corpo: Record<string, unknown>, maximoKz: bigint): Leitura {
-  const precoTipo = corpo["preco_tipo"];
-  if (typeof precoTipo !== "string" || !(PRECO_TIPOS as readonly string[]).includes(precoTipo)) {
-    return { tipo: "erro", campo: "preco_tipo" };
+export function lerPedido(corpo: Record<string, unknown>, maximoKz: bigint, stockDoDono = false): Leitura {
+  const stock = corpo["stock"];
+  const soStock = stockDoDono && stock !== undefined && corpo["preco_tipo"] === undefined && corpo["preco_minor"] === undefined;
+  let preco: PedidoValido["preco"] = null;
+  if (!soStock) {
+    const lido = lerPreco(corpo, maximoKz);
+    if (typeof lido === "string") return { tipo: "erro", campo: lido };
+    preco = lido;
   }
-  const bruto = corpo["preco_minor"];
-  let precoMinor: bigint | null = null;
-  if (precoTipo === "sob_consulta") {
-    if (bruto !== undefined && bruto !== null) return { tipo: "erro", campo: "preco_minor" };
-  } else {
-    let minor: bigint | null = null;
-    if (typeof bruto === "string" && /^[0-9]{1,17}$/.test(bruto)) minor = BigInt(bruto);
-    if (typeof bruto === "number" && Number.isSafeInteger(bruto) && bruto >= 0) minor = BigInt(bruto);
-    if (minor === null || minor % CENTIMOS_POR_KZ !== 0n || minor > maximoKz * CENTIMOS_POR_KZ) {
-      return { tipo: "erro", campo: "preco_minor" };
-    }
-    precoMinor = minor;
+  if (stock !== undefined && !stockDoDono) return { tipo: "erro", campo: "stock_por_ligar" };
+  if (stock !== undefined && (!Number.isSafeInteger(stock) || (stock as number) < 0 || (stock as number) > STOCK_MAXIMO)) {
+    return { tipo: "erro", campo: "stock" };
   }
-  if (corpo["stock"] !== undefined) return { tipo: "erro", campo: "stock_por_ligar" };
   const versao = corpo["versao"];
   if (typeof versao !== "string" || versao.length === 0 || versao.length > 40) {
     return { tipo: "erro", campo: "versao" };
@@ -105,13 +105,30 @@ export function lerPedido(corpo: Record<string, unknown>, maximoKz: bigint): Lei
   if (confirmar !== undefined && typeof confirmar !== "boolean") return { tipo: "erro", campo: "confirmar_variacao" };
   return {
     tipo: "ok",
-    pedido: {
-      precoTipo: precoTipo as PrecoTipo,
-      precoMinor,
-      versao,
-      confirmarVariacao: confirmar === true,
-    },
+    pedido: { preco, stock: stock === undefined ? null : (stock as number), versao, confirmarVariacao: confirmar === true },
   };
+}
+
+/** O par modo e preço, ou o nome do campo que falhou. */
+function lerPreco(corpo: Record<string, unknown>, maximoKz: bigint): NonNullable<PedidoValido["preco"]> | string {
+  const precoTipo = corpo["preco_tipo"];
+  if (typeof precoTipo !== "string" || !(PRECO_TIPOS as readonly string[]).includes(precoTipo)) {
+    return "preco_tipo";
+  }
+  const bruto = corpo["preco_minor"];
+  let precoMinor: bigint | null = null;
+  if (precoTipo === "sob_consulta") {
+    if (bruto !== undefined && bruto !== null) return "preco_minor";
+  } else {
+    let minor: bigint | null = null;
+    if (typeof bruto === "string" && /^[0-9]{1,17}$/.test(bruto)) minor = BigInt(bruto);
+    if (typeof bruto === "number" && Number.isSafeInteger(bruto) && bruto >= 0) minor = BigInt(bruto);
+    if (minor === null || minor % CENTIMOS_POR_KZ !== 0n || minor > maximoKz * CENTIMOS_POR_KZ) {
+      return "preco_minor";
+    }
+    precoMinor = minor;
+  }
+  return { tipo: precoTipo as PrecoTipo, minor: precoMinor };
 }
 
 /**

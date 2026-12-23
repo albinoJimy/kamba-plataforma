@@ -70,6 +70,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AGR_URL"
                   value: "http://agr:8000"
+                - name: "KAMBA_DEFINICOES_DA_LOJA"
+                  value: "ligada"
                 - name: "KAMBA_ENV"
                   value: "staging"
                 - name: "NODE_ENV"

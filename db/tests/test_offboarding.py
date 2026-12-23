@@ -200,6 +200,12 @@ class ComOffboarding(ComBase):
         self.cur.execute(
             "INSERT INTO platform.catalog_ingestions (tenant_id, media_ref) VALUES (%s, %s)",
             (tenant, f"t/{tenant}/catalogo/2026/11/{uuid.uuid4()}"))
+        # KAM-390: uma importacao por CSV.
+        self.cur.execute(
+            "INSERT INTO platform.catalog_imports (tenant_id, ficheiro_sha256, publicar, "
+            " confirmar_variacao, linhas, total, relatorio, criado_por) "
+            "VALUES (%s, repeat('a', 64), false, false, '[]', 0, '[]', 'dono')",
+            (tenant,))
         # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a prova do encerramento
         # (`0101`), o desafio do OTP e o guia do caso, e uma revogacao do painel.
         self.cur.execute(
@@ -266,7 +272,7 @@ class ComOffboarding(ComBase):
 #: o `kamba_batch` so le o `tenant_id` (revisao `0086`).
 OPERACIONAIS_SEMEADAS = (
     "platform.owner_actions", "platform.brand_profile", "platform.content_calendar",
-    "platform.content_items", "platform.catalog_ingestions",
+    "platform.content_items", "platform.catalog_ingestions", "platform.catalog_imports",
     # KAM-248 (decisao do fundador de 2026-12-09, P4 = A), revisao `0101`.
     "platform.offboarding_prova", "platform.onboarding_otp", "platform.onboarding_guia",
     "platform.painel_revogacao",
@@ -281,6 +287,8 @@ SO_O_TENANT = (
     "platform.offboarding_prova", "platform.onboarding_otp", "platform.painel_revogacao",
     # KAM-425 (revisao das definicoes da loja).
     "platform.tenant_settings",
+    # KAM-390 (revisao do stock do dono).
+    "platform.catalog_imports",
 )
 
 

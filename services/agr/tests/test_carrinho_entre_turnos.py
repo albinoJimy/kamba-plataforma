@@ -405,6 +405,7 @@ class TestOQueSeReiniciaPorTurno(ComConversa):
         "facts": [], "ofertas": [], "avisos": [], "handoff_motivo": None, "draft": None,
         "citation_retries": 0, "handoff": None, "degradado": None,
         "orcamento": None, "concierge": None, "botao": None, "asset_id": None,
+        "mensagens_do_turno": [],
     }
     DA_INVOCACAO = {
         "schema_version", "tenant_id", "channel_id", "contact_id", "conversation_id",

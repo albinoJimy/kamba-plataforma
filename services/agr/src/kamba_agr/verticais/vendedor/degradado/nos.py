@@ -11,7 +11,7 @@ O que **nao** existia era o menu. Por isso e so este no que entra.
 ## E o `compose` que mudava, e nao mudou — porque nao tinha de mudar
 
 O bloco diz «so `classify` e `compose` mudam para versoes sem LLM». Medido: o
-`compose` do `nos.py` **nao chama modelo nenhum** — monta blocos a partir dos
+`compose` da `resposta.py` **nao chama modelo nenhum** — monta blocos a partir dos
 *facts*, das ofertas e dos avisos do estado, e o *renderer* preenche-os. O unico
 sitio do grafo do Vendedor por onde o LLM entra e o `deps.classificador` do
 `classify` (§15.1, «as regras primeiro e o modelo so se elas nao decidirem»), e
@@ -25,7 +25,7 @@ ler sem o remedir.
 
 ## O no escreve blocos e **nao** uma resposta estatica
 
-O `_resposta_estatica` do `nos.py` salta o `validate` — e o que as arestas da
+O `_resposta_estatica` do `apoio.py` salta o `validate` — e o que as arestas da
 linha 34 fazem. Aqui nao serve: o criterio 5 manda o validador aplicar-se
 **tambem** ao modo deterministico, e um menu que passasse ao lado do `validate`
 era a excepcao que o criterio fecha. Por isso o `degraded_menu` devolve
@@ -41,7 +41,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..nos import Dependencias, _primeiro_turno
+from ..apoio import Dependencias
+from ..envio import _primeiro_turno
 from .intencoes import DE_CATALOGO
 from .textos import MSG_LISTA, MSG_MENU, MSG_SEM_CATALOGO, OPCOES
 

@@ -19,7 +19,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { GATILHOS, type Gatilho, MODOS, type Modo, TABELA } from "../src/modos/index.ts";
+import { SILENCIO_DO_DONO } from "../src/definicoes/index.ts";
+import {
+  GATILHOS,
+  type Gatilho,
+  MODOS,
+  type Modo,
+  SEM_HUMANO_MS,
+  SILENCIO_DO_DONO_MS,
+  TABELA,
+} from "../src/modos/index.ts";
 
 type Quem = "prazo" | "cliente" | "terceiro";
 
@@ -109,6 +118,12 @@ describe("I2 — todo o modo não-bot tem saída para o cliente (KAM-346)", () =
         if (c !== undefined) assert.ok(conhecidas.has(c), `${de}.${gatilho}: ${c}`);
       }
     }
+  });
+
+  it("KAM-425: o maior silêncio que uma loja pode escolher acaba dentro da janela de 24 h da Meta", () => {
+    // O prazo da célula `dono + cliente_escreveu` é da loja: o tecto dele é o que mantém a saída.
+    assert.ok(SILENCIO_DO_DONO.maximo * 60_000 < SEM_HUMANO_MS);
+    assert.equal(SILENCIO_DO_DONO.omissao * 60_000, SILENCIO_DO_DONO_MS);
   });
 
   it("cada gatilho tem quem o dispara, e só os da lista", () => {

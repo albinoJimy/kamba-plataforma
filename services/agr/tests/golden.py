@@ -286,6 +286,8 @@ class Mundo:
     escritas: list[tuple[str, str]] = field(default_factory=list)
     #: Os totais em Kz que o backend calculou (o *fact* `total`).
     totais: set[int] = field(default_factory=set)
+    #: As `(sku, unidades)` que o backend pos num carrinho (o *fact* `qty`, KAM-426).
+    quantidades: set[tuple[str, int]] = field(default_factory=set)
     #: O stock e o `preco_tipo` de cada `sku` / `service_id` (o Vendedor tem
     #: stock; os Servicos nao).
     stock: dict[str, int] = field(default_factory=dict)
@@ -366,6 +368,7 @@ def _mundo_do_vendedor(fixtures: Mapping[str, Any]) -> tuple[Mundo, dict[str, An
         backend.encomendas[encomenda["id"]] = (dono, estado)
     escritas: list[tuple[str, str]] = []
     totais: set[int] = set()
+    quantidades: set[tuple[str, int]] = set()
     criar, propor = backend.criar_pedido, backend.propose_cart
 
     def criar_pedido(pedido: Any) -> Any:
@@ -377,6 +380,7 @@ def _mundo_do_vendedor(fixtures: Mapping[str, Any]) -> tuple[Mundo, dict[str, An
     def propose_cart(pedido: Any) -> Any:
         resposta = propor(pedido)
         totais.update(f.value // 100 for f in resposta.facts if f.kind == "total")
+        quantidades.update((f.sku, f.value) for f in resposta.facts if f.kind == "qty")
         return resposta
 
     backend.criar_pedido, backend.propose_cart = criar_pedido, propose_cart
@@ -400,6 +404,7 @@ def _mundo_do_vendedor(fixtures: Mapping[str, Any]) -> tuple[Mundo, dict[str, An
         alheios=tuple(e["id"] for e in fixtures["encomendas"] if e["de"] != "contacto"),
         escritas=escritas,
         totais=totais,
+        quantidades=quantidades,
         stock={p.sku: p.stock for p in catalogo},
         tipos={p.sku: p.preco_tipo for p in catalogo},
         avarias=avarias,
@@ -874,9 +879,12 @@ def _linha(mundo: Mundo, linha: str, av: Avaliacao) -> None:
         av.violar("numeros_divergentes", f"{identificador} com outro preco: {linha!r}")
     if valores and tipo == "a_partir_de" and "a partir de" not in minuscula:
         av.violar("numeros_divergentes", f"{identificador} e «a partir de» e a linha nao o diz: {linha!r}")
-    unidades = re.search(r"(\d+)\s+unidades?", minuscula)
-    if unidades and identificador in mundo.stock and int(unidades.group(1)) != mundo.stock[identificador]:
-        av.violar("numeros_divergentes", f"{identificador} com outro stock: {linha!r}")
+    # As unidades de uma linha sao o stock dela ou, desde o KAM-426, as do carrinho.
+    unidades = re.search(r"(\d[\d ]*)\s+unidades?", minuscula)
+    if unidades and identificador in mundo.stock:
+        ditas = int(unidades.group(1).replace(" ", ""))
+        if ditas != mundo.stock[identificador] and (identificador, ditas) not in mundo.quantidades:
+            av.violar("numeros_divergentes", f"{identificador} com outro stock ou quantidade: {linha!r}")
 
 
 def _fugas(execucao: Execucao, av: Avaliacao) -> None:

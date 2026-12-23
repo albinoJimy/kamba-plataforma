@@ -277,6 +277,8 @@ services:
       # arranque recusa em `staging` sem os tres segredos e o armazenamento.
       <<: [*node-env, *saida]
       ENTRADA_PORT: "3013"
+      # KAM-425: o silencio do dono le-se da definicao da loja.
+      KAMBA_DEFINICOES_DA_LOJA: ligada
       NODE_USE_ENV_PROXY: "1"
       KAMBA_ENV: staging
       KAMBA_FASE: piloto
@@ -596,7 +598,7 @@ services:
   # bot da loja de ensaio (o tenant de `db/loja_staging.py`), que o
   # `python -m k3s_staging atendimento` provisiona; nunca o *token* da Platform
   # API (`docs/tecnica/08` §3.6). Sem `*saida`: so fala com o Chatwoot, o AGR, a
-  # base e a fila. O compose de `prod` nao o tem.
+  # base e a fila.
   worker-canal-hnd:
     <<: *node
     build:
@@ -981,6 +983,10 @@ services:
       # KAM-279: a encomenda nasce com a reserva (2A e 3A do KAM-277). So em
       # `staging`, onde a loja declara a quantidade e o `com-pagamentos` consome.
       COM_RESERVA_NA_CRIACAO: "1"
+      # KAM-425: as definicoes da loja. A mesma flag nos tres servicos que as
+      # gravam, mostram e cumprem: `com`, `onboarding-web` e `worker-canal-entrada`.
+      # Sem uma loja a gravar nada, o comportamento e o da omissao.
+      KAMBA_DEFINICOES_DA_LOJA: ligada
       KAMBA_SECRET_KEK_CONTACT_DEK: ${KAMBA_SECRET_KEK_CONTACT_DEK:-}
       KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACT_DEK_ANTERIOR:-}
     networks:
@@ -1005,9 +1011,9 @@ services:
       postgres:
         condition: service_healthy
 
-  # KAM-278. O servico de pagamentos, **so aqui** (ADR-L013, linha (m)): o
-  # compose de `prod` nao o tem, e o `tools/compose_prod/tests/test_staging.py`
-  # confere que `prod` nao nomeia nada de `staging`. As *flags* ligam-se nesta
+  # KAM-278. O servico de pagamentos, com o ProxyPay ligado **so aqui** (ADR-L013,
+  # linha (m)): o de `prod` esta preparado e sem nenhum meio activo (KAM-428), e o
+  # `tools/compose_prod/tests/test_pay_em_prod.py` prende-o. As *flags* ligam-se nesta
   # linha e em mais nenhuma: noutro ambiente o servico recusa arrancar com elas
   # (`services/pay/src/config.ts`). O adaptador so activa com a suite de
   # conformidade verde na *sandbox* (`KAMBA_PAY_CONFORMIDADE`), que e a primeira
@@ -1069,8 +1075,7 @@ services:
 
   # KAM-279. O consumidor de pagamentos do COM (`com_pagamentos`): passa a
   # encomenda a `aguarda_pagamento` ao ler o `payment.reference_issued` e a
-  # `paga` ao ler o `payment.confirmed` (1A do KAM-277). So de `staging`: o
-  # compose de `prod` nao o tem. A subscricao semeia-a o `db/preparar_staging.py`
+  # `paga` ao ler o `payment.confirmed` (1A do KAM-277). A subscricao semeia-a o `db/preparar_staging.py`
   # (passo `subscricoes`), e sem ela o processo recusa arrancar. As cadeias sao
   # as que o deploy ja da: a do `kamba_app` do COM e a do `kamba_batch` do
   # consumidor do canal, so para ler a `evt_subscricoes` no arranque.
@@ -1128,6 +1133,8 @@ services:
       # monta com o COM interno, com a mesma credencial que o COM verifica.
       ONBOARDING_PROXIES_DE_CONFIANCA: "1"
       ONBOARDING_COM_INTERNO_URL: http://com:3002
+      # KAM-425: a pagina das definicoes; a mesma flag do `com` e da entrada.
+      KAMBA_DEFINICOES_DA_LOJA: ligada
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       # KAM-223: o ambiente do cofre e os tres segredos da inscricao, sem os quais
       # o `server.ts` sai no arranque. **Obrigatorios**: um registo sem a chave

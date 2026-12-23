@@ -310,10 +310,14 @@ class TestExecutores(unittest.TestCase):
                 rascunho=RASCUNHO,
             )
         )
-        self.assertEqual(len(resposta.facts), 1)
-        fact = resposta.facts[0]
+        fact, *quantidades = resposta.facts
         self.assertEqual(fact.kind, "total")
         self.assertEqual(fact.value, 2_500_000)
+        # KAM-426: as unidades de cada linha do rascunho, com o `sku` dela.
+        self.assertEqual(
+            [(f.kind, f.sku, f.value) for f in quantidades],
+            [("qty", linha["sku"], linha["qty"]) for linha in RASCUNHO["linhas"]],
+        )
         self.assertNotIn("arroz", fact.fact_id)
         self.assertNotIn("2500000", fact.fact_id)
         # E o total **nao** foi somado aqui: veio como cadeia de digitos do COM.
@@ -742,6 +746,30 @@ class TestStockComOExecutorReal(unittest.TestCase):
         pedido = Pedido(ctx=contexto(), args=ArgumentosDeGetPriceStock(skus=("SKU-400",)), timeout_ms=2000)
         resposta = executores_do_com(cliente)["get_price_stock"](pedido)
         self.assertEqual([f.kind for f in resposta.facts], ["price"])
+
+    def test_um_indicativo_esgotado_da_o_fact_a_zero_e_o_cliente_le_sem_stock(self) -> None:
+        """KAM-390, criterio 1: o COM so manda estas quantidades de uma oferta esgotada."""
+        from kamba_agr.tls.especificacoes import Pedido
+        from kamba_agr.tls.vendedor import ArgumentosDeGetPriceStock
+        from kamba_agr.validador.render import Oferta, renderizar
+
+        def transporte(url, cabecalhos, corpo, timeout):
+            valor = {"sku": corpo["sku"], "precoTipo": "fixo", "precoDisplay": "1 000 Kz", "stockModo": "indicativo",
+                     "disponibilidade": "sem stock", "atualizadoAt": "2026-12-22T10:00:00.000Z",
+                     "nome": "Sapatos", "precoMinor": "100000", "currency": "AOA",
+                     "stockQuantidade": "4", "stockReservada": "4"}
+            return RespostaDoCom(200, {"tipo": "ok", "valor": valor})
+
+        cliente = ClienteDoCom(base="http://com:3002", credencial=lambda: CREDENCIAL, transporte=transporte)
+        pedido = Pedido(ctx=contexto(), args=ArgumentosDeGetPriceStock(skus=("SKU-400",)), timeout_ms=2000)
+        resposta = executores_do_com(cliente)["get_price_stock"](pedido)
+        self.assertEqual([(f.kind, f.value) for f in resposta.facts], [("price", 100000), ("stock", 0)])
+        texto = renderizar(
+            [{"type": "item", "sku": "SKU-400", "show": ["name", "price", "stock"]}],
+            resposta.facts,
+            (Oferta(sku="SKU-400", nome="Sapatos", preco_tipo="fixo"),),
+        ).texto
+        self.assertEqual(texto, "Sapatos - 1 000 Kz - sem stock")
 
     def test_uma_unidade_diz_se_no_singular(self) -> None:
         from kamba_agr.validador.render import Oferta, renderizar

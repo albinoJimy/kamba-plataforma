@@ -94,6 +94,7 @@ SQL_ENCOMENDA_DA_CHAVE = exigir("SQL_ENCOMENDA_DA_CHAVE")
 # `SQL_LISTAR` e a unica cadeia deste modulo com `COALESCE` do lado esquerdo de
 # uma igualdade e com comparacao de linhas, e nenhuma das duas se prova lendo.
 SQL_VISTA = exigir("SQL_VISTA")
+SQL_VISTA_POR_NUMERO = exigir("SQL_VISTA_POR_NUMERO")
 SQL_LISTAR = exigir("SQL_LISTAR")
 
 # As cinco do KAM-050, exercitadas em `test_excepcoes.py`: a marca da excepcao,
@@ -167,6 +168,7 @@ EXERCITADAS = (
     "SQL_COBRANCA_DA_ENCOMENDA_EXISTE",
     "SQL_ENCOMENDA_DA_CHAVE",
     "SQL_VISTA",
+    "SQL_VISTA_POR_NUMERO",
     "SQL_LISTAR",
     "SQL_MARCAR_EXCEPCAO",
     "SQL_AUDITAR_REEMBOLSO",

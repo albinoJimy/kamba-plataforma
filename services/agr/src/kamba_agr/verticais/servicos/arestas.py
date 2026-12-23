@@ -74,7 +74,7 @@ VERSAO_DO_GRAFO: Final = "1.0.0"
 #: **Doze dos vinte e dois sao reutilizados sem uma linha nova**, e e isso que
 #: este ticket existe para provar (ADR-012): o `ingest`, o `stt`, o `guard_in`,
 #: o `tools_info`, o `validate`, o `guard_out`, o `send`, os tres `handoff_*` e
-#: os dois do concierge vem do `verticais/vendedor/nos.py` tal como estao. **A
+#: os dois do concierge vem do pacote `verticais/vendedor/` tal como estao. **A
 #: medida e o KAM-039, nao este ticket** — o que aqui fica e a lista de onde ela
 #: se le.
 #:
@@ -188,6 +188,11 @@ INTENCOES: Final = (
 #: pode desmentir, porque o conjunto que o teste compara e o mesmo. E a licao
 #: que o KAM-037 escreveu na tabela do Vendedor.
 INTENCOES_DE_SLOTS: Final = ("marcar", "remarcar", "disponibilidade")
+
+#: As intencoes em que a hora dita e uma **escolha**, e por isso se prende com o
+#: `hold_slot`. A `disponibilidade` fica de fora por decisao do fundador
+#: (2026-12-23, KAM-436): consultar horas nunca altera a agenda.
+INTENCOES_QUE_PRENDEM: Final = ("marcar", "remarcar")
 
 #: Os quatro slots do §8.2, **pela ordem em que se perguntam**. A ordem e
 #: decisao e nao arrumacao: o `servico` decide a duracao e por isso decide que

@@ -56,31 +56,31 @@ textos:
     texto: "Não encontrei nada no catálogo da loja para o que pediu. Pode dizer de outra maneira, ou falar com um colega da loja."
     accao_seguinte: "dizer de outra maneira, ou falar com um colega"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_NAO_ENTENDI"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_NAO_ENTENDI"
 
   - id: vendedor_repetir
     texto: "Não consegui ouvir a nota de voz. Pode escrever a sua mensagem?"
     accao_seguinte: "escrever a mensagem"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_REPETIR"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_REPETIR"
 
   - id: vendedor_cancelado
     texto: "Está bem, não avanço com esse pedido. Se quiser outra coisa, diga-me o que procura."
     accao_seguinte: "dizer o que procura"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_CANCELADO"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_CANCELADO"
 
   - id: vendedor_diga_o_que_procura
     texto: "Obrigado. Diga-me o que procura, e eu ajudo."
     accao_seguinte: "dizer o que procura"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_DIGA_O_QUE_PROCURA"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_DIGA_O_QUE_PROCURA"
 
   - id: vendedor_fora_de_ambito
     texto: "Só posso ajudar com os produtos, os preços e os pedidos desta loja. Prefere falar com um colega?"
     accao_seguinte: "perguntar por produtos, preços ou pedidos, ou falar com um colega"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_FORA_DE_AMBITO"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_FORA_DE_AMBITO"
 
   # KAM-358: os tres textos da jornada do Vendedor, aprovados pelo fundador a 2026-12-16
   # («Aprovo», a cada um). Saem so com KAMBA_JORNADA_DO_VENDEDOR=ligada.
@@ -88,19 +88,19 @@ textos:
     texto: "Olá! Posso dizer-lhe o preço e se há stock dos produtos desta loja, e registar o seu pedido. Que produto procura?"
     accao_seguinte: "dizer que produto procura"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_JORNADA.boas_vindas"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.boas_vindas"
 
   - id: vendedor_qual_artigo
     texto: "Qual é o artigo que quer comprar? Diga-me o nome."
     accao_seguinte: "dizer o nome do artigo"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_JORNADA.qual_artigo"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.qual_artigo"
 
   - id: vendedor_passo_seguinte
     texto: "Quer encomendar? Escreva «quero» e o número de unidades."
     accao_seguinte: "escrever «quero» e o número de unidades"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_JORNADA.passo_seguinte"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.passo_seguinte"
 
   # KAM-356: o «ver mais» de uma pesquisa antiga, aprovado pelo fundador a 2026-12-21
   # («Aprovo o texto»), com o titulo do botao «Ver mais» (saida.py, TITULO_DE_MAIS).
@@ -109,20 +109,45 @@ textos:
     texto: "Essa lista de produtos já expirou. Diga-me outra vez o que procura."
     accao_seguinte: "dizer outra vez o que procura"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DA_JORNADA.pesquisa_expirou"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.pesquisa_expirou"
+
+  # KAM-426: os quatro textos da encomenda, aprovados pelo fundador a 2026-12-22.
+  - id: vendedor_quantas_unidades
+    texto: "Quantas unidades quer deste artigo? Escreva o número."
+    accao_seguinte: "escrever o número de unidades"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.quantas_unidades"
+
+  - id: vendedor_acima_do_maximo
+    texto: "São mais unidades do que consigo registar por aqui. Escreva um número menor, ou fale com a loja."
+    accao_seguinte: "escrever um número menor, ou tocar no botão para falar com a loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.acima_do_maximo"
+
+  - id: vendedor_pedido_nao_encontrado
+    texto: "Não encontrei nenhum pedido seu com essa referência. Confirme o número e envie-o outra vez."
+    accao_seguinte: "confirmar o número do pedido e enviá-lo outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.pedido_nao_encontrado"
+
+  - id: vendedor_compra_por_repetir
+    texto: "Para a compra, escreva-me outra vez o que quer. Trato de um assunto de cada vez."
+    accao_seguinte: "escrever outra vez o que quer comprar"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.compra_por_repetir"
 
   - id: humano_a_caminho
     texto: "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."
     accao_seguinte: "esperar: um colega responde nesta conversa"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_HUMANO_A_CAMINHO"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_HUMANO_A_CAMINHO"
       - "services/worker-canal/src/hnd_servidor.ts#MSG_HUMANO_A_CAMINHO"
 
   - id: passagem_degradada
     texto: "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder."
     accao_seguinte: "esperar: a loja responde nesta conversa"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_DEGRADADO"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_DEGRADADO"
       - "services/worker-canal/src/hnd_servidor.ts#MSG_DEGRADADO"
       - "services/worker-canal/src/entrada.ts#MSG_LOJA_RESPONDE_QUANDO_PUDER"
 
@@ -130,7 +155,7 @@ textos:
     texto: "Ainda não houve resposta de um colega. Pode ligar para a loja, escrever um e-mail, ou passar por lá; ou escrever-me outra vez por aqui."
     accao_seguinte: "ligar, escrever um e-mail, ir à loja, ou escrever outra vez aqui"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_ALTERNATIVAS"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_ALTERNATIVAS"
       - "services/worker-canal/src/hnd_servidor.ts#MSG_ALTERNATIVAS"
 
   # KAM-353, decisao D3 do fundador (2026-12-15): APROVADO. O de cima diz «escrever-me outra vez
@@ -153,26 +178,26 @@ textos:
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_APRESENTACAO_SEM_NOME"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_APRESENTACAO_SEM_NOME"
 
   # Um aviso, que vai no lugar da resposta: nao diz o que fazer a seguir.
   - id: vendedor_dados_de_cartao
     texto: "Por segurança, não envie dados de cartão ou de conta por aqui. A loja nunca os pede nesta conversa."
     accao_seguinte: null
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_CARTAO"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_CARTAO"
 
   - id: vendedor_abuso
     texto: "Vamos manter a conversa com respeito. Posso ajudar com os produtos, os preços e os pedidos desta loja, ou passar a um colega."
     accao_seguinte: "perguntar por produtos, preços ou pedidos, ou pedir um colega"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_ABUSO"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_ABUSO"
 
   - id: pausa_por_abuso
     texto: "Vou fazer uma pausa nesta conversa. Quando quiser continuar, é só escrever-me."
     accao_seguinte: "escrever outra vez para continuar"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_PAUSADA"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_PAUSADA"
       - "services/worker-canal/src/hnd_servidor.ts#MSG_PAUSADA_POR_ABUSO"
 
   # KAM-353, decisao D2 do fundador (2026-12-15): APROVADO. O de cima diz «é só escrever-me», e
@@ -188,7 +213,7 @@ textos:
     texto: "Não consigo responder a isso por aqui. Prefere falar com um colega da loja?"
     accao_seguinte: "falar com um colega"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_SAIDA_BLOQUEADA"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_SAIDA_BLOQUEADA"
 
   # O texto diz «falar com humano»; o botao que vai com ele diz «Falar com um colega»
   # (`TITULOS` da `saida.py`). Na proposta ao fundador do KAM-352.
@@ -196,19 +221,19 @@ textos:
     texto: "Um colega da loja vai responder-lhe aqui. Se preferir, toque em falar com humano."
     accao_seguinte: "esperar pelo colega, ou tocar em falar com humano"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_COOLDOWN"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_COOLDOWN"
 
   - id: vendedor_oferta_de_orcamento
     texto: "O preço deste artigo é dado pelo dono da loja. Quer que lhe peça o orçamento?"
     accao_seguinte: "confirmar o pedido de orçamento"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_ORCAMENTO_OFERTA"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_ORCAMENTO_OFERTA"
 
   - id: vendedor_pedido_registado
     texto: "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
     accao_seguinte: "esperar o aviso da loja nesta conversa"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#MSG_PEDIDO_REGISTADO"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_PEDIDO_REGISTADO"
 
   # KAM-361, decisao D1 do fundador (2026-12-16): APROVADO. O pedido registado quando a
   # mensagem seguinte sao as instrucoes do pagamento manual (a de demonstracao incluida).
@@ -218,7 +243,7 @@ textos:
     texto: "O seu pedido ficou registado. Na mensagem seguinte tem as instruções de pagamento."
     accao_seguinte: "seguir as instruções de pagamento da mensagem seguinte"
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/nos.py#TEXTOS_DO_REGISTO.pedido_registado_manual"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_REGISTO.pedido_registado_manual"
 
   # --- Modo degradado do vendedor (AGR) ----------------------------------------
   - id: degradado_menu

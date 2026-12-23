@@ -3,9 +3,9 @@
 «Textos estaticos em `pt` de Angola versionados» — o bloco pede o SemVer por
 extenso, e ele esta na `VERSAO_DOS_TEXTOS`.
 
-## Estes textos passam pelo `renderizar`, e os do `nos.py` nao
+## Estes textos passam pelo `renderizar`, e os do `../textos.py` nao
 
-E a diferenca que decide como se escrevem. Os `MSG_*` do `nos.py` saem pelas
+E a diferenca que decide como se escrevem. Os `MSG_*` do `../textos.py` saem pelas
 arestas da linha 34 (`unknown_reply`, `ask_repeat`, `safe_reply` -> `send`), que
 **passam ao lado do `validate`**; os daqui vao num bloco `text` do
 `degraded_menu` e atravessam o `renderizar` e as duas camadas do §9.1 — que e o

@@ -676,7 +676,7 @@ class TestResposta(ComIndice):
         self.assertEqual(linhas[0]["sku"], "arroz")
         self.assertEqual(linhas[0]["preco_minor"], PRECO)
         self.assertEqual(linhas[0]["fonte"], "registo")
-        self.assertIsNone(linhas[0]["disponivel"], "sem nivel de stock: desconhecido")
+        self.assertIsNone(linhas[0]["disponivel"], "sem quantidade declarada: desconhecido")
 
     def test_so_sai_o_publicado(self) -> None:
         tenant = self.tenant_em("ativo")
@@ -730,6 +730,80 @@ class TestResposta(ComIndice):
                 break
             cursor = procura.proximo_cursor
         self.assertEqual(sorted(vistos), skus, "cada oferta uma vez: nem repete nem salta")
+
+    def _com_stock(
+        self, tenant: str, sku: str, quantidade: int, reservada: int = 0, *, nome: str = "Arroz agulha"
+    ) -> None:
+        self.criar_oferta(tenant, sku=sku, nome=f"{nome} {sku}")
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET stock_quantidade = %s, stock_reservada = %s "
+            " WHERE tenant_id = %s AND sku = %s",
+            (quantidade, reservada, tenant, sku),
+        )
+        self.indexar(tenant, sku)
+
+    def test_o_esgotado_sai_da_pesquisa_quando_ha_tres_disponiveis(self) -> None:
+        """KAM-390 (criterio 7 do KAM-051), e a segunda volta do §6.3.
+
+        O `y-reservado` tem unidades, todas reservadas: tambem conta.
+        """
+        tenant = self.tenant_em("ativo")
+        # Por ordem de quanto casam: o melhor esta a venda, os dois do meio nao.
+        self._com_stock(tenant, "c", 5, nome="Arroz agulha extra")
+        self._com_stock(tenant, "x-esgotado", 0)
+        self._com_stock(tenant, "y-reservado", 2, 2)
+        self._com_stock(tenant, "d", 5, nome="Arroz")
+
+        def procurar(**extra: bool) -> list[dict]:
+            return [
+                l for l, _ in pesquisa.procurar(self.conexao, tenant, "arroz agulha extra", **extra).linhas
+            ]
+
+        # Sem a opcao, os esgotados passam a frente de quem casa menos.
+        self.assertEqual([l["disponivel"] for l in procurar()], [True, False, False])
+        # Dois disponiveis: um esgotado completa a resposta, e vem no fim.
+        linhas = procurar(esgotados_no_fim=True)
+        self.assertEqual([l["disponivel"] for l in linhas], [True, True, False])
+        self.assertEqual([l["sku"] for l in linhas[:2]], ["c", "d"])
+        self._com_stock(tenant, "e", 1, nome="Arroz")
+        self.assertEqual({l["sku"] for l in procurar(esgotados_no_fim=True)}, {"c", "d", "e"})
+
+    def test_o_esgotado_pedido_pelo_nome_nao_da_o_lugar_a_outro(self) -> None:
+        """O carrinho leva o primeiro candidato: com o pedido no fim, levava uma capa."""
+        tenant = self.tenant_em("ativo")
+        self.criar_oferta(tenant, sku="alvo", nome="Carregador rapido Samsung")
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET stock_quantidade = 0 WHERE tenant_id = %s", (tenant,)
+        )
+        self.indexar(tenant, "alvo")
+        for i in range(4):
+            self.criar_oferta(tenant, sku=f"capa-{i}", nome=f"Capa Samsung modelo {i}")
+            self.indexar(tenant, f"capa-{i}")
+        linhas = pesquisa.procurar(
+            self.conexao, tenant, "carregador rapido samsung", esgotados_no_fim=True
+        ).linhas
+        self.assertEqual((linhas[0][0]["sku"], linhas[0][0]["disponivel"]), ("alvo", False))
+        self.assertEqual(len(linhas), 3)
+
+    def test_as_paginas_com_os_esgotados_no_fim_nao_repetem_nem_saltam(self) -> None:
+        tenant = self.tenant_em("ativo")
+        for i in range(12):
+            self._com_stock(tenant, f"arroz-{i:02d}", i % 2)
+        vistos: list[tuple[bool, str]] = []
+        cursor = None
+        while True:
+            procura = pesquisa.procurar(
+                self.conexao, tenant, "arroz", pagina=True, limite=5,
+                cursor_da_pagina=cursor, esgotados_no_fim=True,
+            )
+            vistos += [(linha["disponivel"] is False, linha["sku"]) for linha, _ in procura.linhas[:5]]
+            if not procura.ha_mais:
+                break
+            self.assertLess(len(vistos), 13, "a pesquisa anda as voltas")
+            cursor = procura.proximo_cursor
+        self.assertEqual(len({sku for _, sku in vistos}), 12, "cada oferta uma vez")
+        # O melhor de todos nao desce; os outros esgotados vem depois dos disponiveis.
+        self.assertEqual([e for e, _ in vistos[1:]], sorted(e for e, _ in vistos[1:]))
 
     def test_o_tecto_dito_no_texto_filtra_a_oferta_viva(self) -> None:
         """KAM-355: o tecto que o cliente diz na pergunta («ate X») corta a oferta

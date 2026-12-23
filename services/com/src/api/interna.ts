@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: dezasseis rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: vinte rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -72,9 +72,10 @@ import {
   type OrderState,
   type ProductDraft,
 } from "../port/index.ts";
+import type { AlteracaoDeDefinicao, OperacoesDasDefinicoes } from "../definicoes/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import { exposicao, TIPO_DE_CONTEUDO } from "../metricas.ts";
-import type { AlteracaoDeOferta } from "../produtos/index.ts";
+import { BYTES_MAXIMOS_DA_FOLHA, type AlteracaoDeOferta, type PedidoDeImportacao } from "../produtos/index.ts";
 import { PRAZO_MAXIMO_MS, type PedidoDePublicacao, type PedidoDeScreen } from "../screening/index.ts";
 import type {
   ErroDaCriacao,
@@ -109,10 +110,14 @@ export const SEGREDO_DA_API = "com_internal_token";
  */
 export const CORPO_MAXIMO = 8 * 1024;
 
+/** O ficheiro da importação em base64 (4/3 do `BYTES_MAXIMOS_DA_FOLHA`), com folga para o resto do corpo. */
+export const CORPO_MAXIMO_DA_IMPORTACAO = Math.ceil((BYTES_MAXIMOS_DA_FOLHA * 4) / 3) + 1024;
+
 /**
  * O tecto de uma rota que não cabe no `CORPO_MAXIMO`, em octetos (KAM-119).
  *
- * **Uma: o `/internal/screen`**, com 32 KiB. Os textos de um produto do
+ * **Duas.** O `/internal/import-catalog` leva um CSV de até 1 MiB em base64
+ * (KAM-390). O `/internal/screen` leva 32 KiB. Os textos de um produto do
  * Catálogo AI — até vinte e quatro valores de duzentos caracteres, em UTF-8 —
  * passam os oito KiB, e um 413 ali recusava o produto antes de o motor o ler.
  * O tecto global não sobe com ela: as outras rotas continuam sem pedido que o
@@ -122,6 +127,7 @@ export const CORPO_MAXIMO = 8 * 1024;
  */
 export const CORPO_MAXIMO_POR_ROTA: Readonly<Partial<Record<(typeof ROTAS)[number], number>>> = {
   "/internal/screen": 32 * 1024,
+  "/internal/import-catalog": CORPO_MAXIMO_DA_IMPORTACAO,
 };
 
 /** O tecto do corpo de uma rota: o dela, ou o `CORPO_MAXIMO`. */
@@ -130,7 +136,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As dezasseis rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As vinte rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -141,6 +147,12 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * referência de pagamento de uma encomenda ao consumidor de eventos do AGR —
  * a entidade, a referência, o valor, o prazo e o `contact_id`, lidos da
  * cobrança emitida e sem telefone (`../payments/referencia_ao_cliente.ts`).
+ * **E as duas das definições da loja** (KAM-425): a leitura e a alteração que o
+ * painel do dono pede (`../definicoes/index.ts`). Sem a flag
+ * `KAMBA_DEFINICOES_DA_LOJA` respondem 501.
+ * **E as duas últimas** (KAM-390): carregar um CSV de produtos, preços e stock, e
+ * ler a importação mais recente (`../produtos/importacao.ts`). Só o `dono`, e só
+ * com a `COM_STOCK_DO_DONO` ligada.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -165,6 +177,10 @@ export const ROTAS = [
   "/internal/publish-product",
   "/internal/order-contact",
   "/internal/order-payment-reference",
+  "/internal/store-settings",
+  "/internal/update-store-setting",
+  "/internal/import-catalog",
+  "/internal/get-import",
 ] as const;
 
 /**
@@ -199,6 +215,8 @@ export interface DependenciasDaApi {
    * segredo que roda sem corte de serviço, porque quem chama repete o pedido.
    */
   readonly credencial: string;
+  /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly definicoes?: OperacoesDasDefinicoes | undefined;
   readonly log?: Logger;
 }
 
@@ -251,6 +269,14 @@ function ctxDoPedido(
   };
 }
 
+/**
+ * As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: apanha um
+ * engano de digitação, e quem limita uma compra é o stock e o tecto em dinheiro. O mesmo
+ * número está no contrato da *tool* (`QUANTIDADE_MAXIMA`, `tls/vendedor.py` do AGR), que
+ * recusa antes de cá chegar.
+ */
+export const QUANTIDADE_MAXIMA_POR_LINHA = 9_999;
+
 /** O rascunho do carrinho que o corpo descreve, ou `null`. */
 function rascunhoDoCorpo(
   corpo: Record<string, unknown>,
@@ -273,6 +299,7 @@ function rascunhoDoCorpo(
     const qty = (item as Record<string, unknown>)["qty"];
     if (typeof sku !== "string" || sku.length === 0) return null;
     if (!Number.isInteger(qty) || (qty as number) < 1) return null;
+    if ((qty as number) > QUANTIDADE_MAXIMA_POR_LINHA) return null;
     resolvidas.push({ sku, qty: qty as number });
   }
   return {
@@ -346,16 +373,19 @@ function alteracaoDoCorpo(corpo: Record<string, unknown>): AlteracaoDeOferta | n
   const versao = corpo["versao"];
   const stock = corpo["stock"];
   if (typeof sku !== "string" || sku.length === 0) return null;
-  if (typeof precoTipo !== "string") return null;
   if (typeof versao !== "string") return null;
   const bruto = corpo["preco_minor"];
-  const precoMinor = bruto === null ? null : emMinor(bruto);
-  if (bruto !== null && precoMinor === null) return null;
+  // Sem nenhum dos dois, só o stock (KAM-390). Um sozinho é um corpo mal feito.
+  const semPreco = precoTipo === undefined && bruto === undefined;
+  if (!semPreco && typeof precoTipo !== "string") return null;
+  const precoMinor = bruto === null || semPreco ? null : emMinor(bruto);
+  if (!semPreco && bruto !== null && precoMinor === null) return null;
   if (stock !== undefined && !Number.isSafeInteger(stock)) return null;
   return {
     sku,
-    precoTipo: precoTipo as AlteracaoDeOferta["precoTipo"],
-    precoMinor,
+    preco: semPreco
+      ? null
+      : { tipo: precoTipo as NonNullable<AlteracaoDeOferta["preco"]>["tipo"], minor: precoMinor },
     versao,
     ...(stock === undefined ? {} : { stock: stock as number }),
   };
@@ -480,6 +510,29 @@ function pedidoDePublicacaoDoCorpo(corpo: Record<string, unknown>): PedidoDePubl
   };
 }
 
+/**
+ * O pedido de importação do corpo, ou `null` (KAM-390). O ficheiro vem em base64
+ * porque os seus octetos podem ser Windows-1252, que um JSON não leva; quem os lê
+ * é o módulo.
+ */
+function pedidoDeImportacaoDoCorpo(corpo: Record<string, unknown>): PedidoDeImportacao | null {
+  const conteudo = corpo["conteudo_base64"];
+  const maximo = emMinor(corpo["preco_maximo_minor"]);
+  const publicar = corpo["publicar"];
+  const confirmarVariacao = corpo["confirmar_variacao"];
+  const repetir = corpo["repetir"];
+  if (typeof conteudo !== "string" || conteudo.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(conteudo)) return null;
+  if (maximo === null) return null;
+  if (typeof publicar !== "boolean" || typeof confirmarVariacao !== "boolean" || typeof repetir !== "boolean") return null;
+  return {
+    conteudo: Buffer.from(conteudo, "base64"),
+    precoMaximoMinor: maximo,
+    publicar,
+    confirmarVariacao,
+    repetir,
+  };
+}
+
 /** O filtro do `listOrders` que o corpo descreve. A validação é do módulo. */
 function filtroDoCorpo(corpo: Record<string, unknown>): OrderFilter {
   const filtro: {
@@ -510,6 +563,19 @@ function filtroDoCorpo(corpo: Record<string, unknown>): OrderFilter {
 }
 
 /**
+ * A alteração de uma definição que o corpo descreve, ou `null` (KAM-425).
+ *
+ * Só a forma: a chave e os limites são do catálogo, que a operação confere. O
+ * `valor` tem de **vir**, porque o `null` repõe a omissão e uma ausência não é isso.
+ */
+function alteracaoDeDefinicaoDoCorpo(corpo: Record<string, unknown>): AlteracaoDeDefinicao | null {
+  const { chave, valor, versao } = corpo;
+  if (typeof chave !== "string" || typeof versao !== "number" || !Number.isInteger(versao) || versao < 0) return null;
+  if (valor !== null && typeof valor !== "boolean" && typeof valor !== "number" && typeof valor !== "string") return null;
+  return { chave, valor, versao };
+}
+
+/**
  * A API interna, montada sobre as operações do COM.
  *
  * Devolve um `Hono` para o `app.ts` montar. Não escuta nada e não lê o cofre:
@@ -522,8 +588,8 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: dezasseis rotas e dezasseis
-   * verificações era a décima quinta a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
+   * Um `app.use` e não uma linha em cada rota: vinte rotas e vinte
+   * verificações era a décima nona a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
   api.use("/internal/*", async (c, next) => {
@@ -603,7 +669,7 @@ function responder(
   );
 }
 
-/** As dezasseis rotas, uma a uma. O despacho é por igualdade e não por padrão. */
+/** As vinte rotas, uma a uma. O despacho é por igualdade e não por padrão. */
 async function despachar(
   rota: (typeof ROTAS)[number],
   ctx: Ctx,
@@ -754,12 +820,38 @@ async function despachar(
     return responder(await deps.operacoes.referenciaDaEncomenda(ctx, orderId));
   }
 
+  if (rota === "/internal/import-catalog") {
+    const pedido = pedidoDeImportacaoDoCorpo(corpo);
+    if (pedido === null) {
+      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
+    }
+    return responder(await deps.operacoes.importarCatalogo(ctx, pedido));
+  }
+
+  if (rota === "/internal/get-import") {
+    return responder(await deps.operacoes.obterImportacao(ctx));
+  }
+
   if (rota === "/internal/update-offer") {
     const alteracao = alteracaoDoCorpo(corpo);
     if (alteracao === null) {
       return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
     }
     return responder(await deps.operacoes.alterarOferta(ctx, alteracao));
+  }
+
+  if (rota === "/internal/store-settings") {
+    if (deps.definicoes === undefined) return responder({ tipo: "erro", erro: "NOT_IMPLEMENTED" });
+    return responder(await deps.definicoes.listar(ctx));
+  }
+
+  if (rota === "/internal/update-store-setting") {
+    if (deps.definicoes === undefined) return responder({ tipo: "erro", erro: "NOT_IMPLEMENTED" });
+    const alteracao = alteracaoDeDefinicaoDoCorpo(corpo);
+    if (alteracao === null) {
+      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
+    }
+    return responder(await deps.definicoes.alterar(ctx, alteracao));
   }
 
   if (rota === "/internal/transition") {

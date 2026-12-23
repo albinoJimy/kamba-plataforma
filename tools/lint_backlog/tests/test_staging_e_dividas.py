@@ -50,7 +50,7 @@ class TestStaging(unittest.TestCase):
         self.assertEqual(self.achados(piso=346), [])
 
     def test_fluxo_sem_caixa_de_staging_a_partir_do_piso(self):
-        self.epic(bloco(346, "Toca no `kamba_agr/verticais/vendedor/nos.py`.", "- [x] Ensaio"))
+        self.epic(bloco(346, "Toca no `kamba_agr/verticais/vendedor/envio.py`.", "- [x] Ensaio"))
         (achado,) = self.achados(piso=346)
         self.assertIn("fluxo_sem_staging", achado)
 

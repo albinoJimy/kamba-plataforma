@@ -7,8 +7,8 @@ resposta**».
 ## Nao ha segundo classificador, e isso e a decisao que importa
 
 A tentacao era escrever aqui um classificador por regras proprio do modo
-degradado. Nao se escreve, por uma razao medida: o `intencao_por_regras` do
-`nos.py` **ja** e um classificador por regras sem LLM, com oito padroes afinados
+degradado. Nao se escreve, por uma razao medida: o `intencao_por_regras` da
+`leitura.py` **ja** e um classificador por regras sem LLM, com oito padroes afinados
 pela revisao adversarial do KAM-031 (o `humano` que exige a pessoa como objecto
 do pedido, o `comprar` antes do `encomenda`, o `entrega` que saiu do
 `encomenda`). Uma segunda copia divergia dele no dia em que alguem corrigisse
@@ -54,11 +54,11 @@ from __future__ import annotations
 import re
 from typing import Final
 
-# **Este modulo importa o `..nos`, e o `..nos` nao importa este.** E a regra que
-# mantem o pacote sem ciclo: quem precisa de uma peca do modo degradado dentro do
-# `nos.py` (o `classify`) faz o *import* **no corpo da funcao**, que e o idioma
-# da casa (ver o `_valores_derivados` do `metricas.py` e o `pediu_cancelamento`
-# deste mesmo `nos.py`). Os nos do sub-grafo entram no grafo pelo `grafo.py`, que
+# **Este modulo importa o `apoio`, a `leitura` e os `textos` do Vendedor, e nenhum
+# deles importa este no topo.** E a regra que mantem o pacote sem ciclo: quem precisa de uma
+# peca do modo degradado (o `classify`, em `classificacao.py`; o `_opcao_do_turno`, em `apoio.py`) faz o *import* **no
+# corpo da funcao**, que e o idioma da casa (ver o `_valores_derivados` do
+# `metricas.py` e o `pediu_cancelamento` da `leitura.py`). Os nos do sub-grafo entram no grafo pelo `grafo.py`, que
 # junta as duas tabelas — e nao pelo `NOS_DO_GRAFO`, que e do `nos.py`.
 from ....validador.render import (
     MAXIMO_DE_LINHAS,
@@ -67,7 +67,10 @@ from ....validador.render import (
     PREFIXO_DE_RESULTADO,
     PREFIXO_DE_VARIANTE,
 )
-from ..nos import BOTAO_HUMANO, PREFIXO_DE_CONFIRMACAO, intencao_por_regras
+from ....tls.contexto import PREFIXO_DE_CONFIRMACAO
+from ..apoio import numero_do_pedido
+from ..leitura import intencao_por_regras
+from ..textos import BOTAO_HUMANO
 from .textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 
 #: Cada identificador de opcao, na intencao do §7.3 que ele abre. **Nenhuma
@@ -81,7 +84,7 @@ from .textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 #: nao os reconhecia. Um `menu:humano` deixava de abrir *handoff* e o
 #: identificador cru ia ao modelo como se fosse texto do cliente.
 #:
-#: E a mesma licao que o `_CANCELAMENTO` do `nos.py` pagou, escrita no proprio
+#: E a mesma licao que o `_CANCELAMENTO` da `leitura.py` pagou, escrita no proprio
 #: ficheiro: «o botao `confirm:{cart_id}` da mensagem anterior continua no ecra
 #: do WhatsApp». Um identificador nosso nao depende da saude do modelo.
 INTENCAO_DA_OPCAO: Final = {
@@ -153,7 +156,7 @@ SERVIDAS: Final = (
 #: `REFERENCIA_EM_FALTA` caia em `outro` e voltava ao menu — a capacidade «estado
 #: do pedido» ficava inalcancavel pelo menu, em ciclo.
 #:
-#: **Vive aqui e nao no `_REGRAS_DE_INTENCAO` do `nos.py`**, e e deliberado: no
+#: **Vive aqui e nao no `_REGRAS_DE_INTENCAO` da `leitura.py`**, e e deliberado: no
 #: modo normal o modelo trata um turno destes, e acrescentar o padrao as regras
 #: do §15.1 era «um caso que o modelo deixa de ver, e tambem um caso que ninguem
 #: reve» — a razao que a lista de regras tem escrita.
@@ -174,8 +177,14 @@ def serve(intencao: str | None) -> bool:
 
 
 def so_uma_referencia(texto: str) -> bool:
-    """Se o turno e **so** a referencia de um pedido. Ver o `_SO_REFERENCIA`."""
-    return bool(_SO_REFERENCIA.match(texto))
+    """Se o turno e **so** a referencia de um pedido. Ver o `_SO_REFERENCIA`.
+
+    Ou o numero publico, com algarismos (KAM-426): e o que o cliente tem na mensagem.
+    """
+    if _SO_REFERENCIA.match(texto):
+        return True
+    so_ela = re.fullmatch(r"\W*(\w{8})\W*", texto)
+    return so_ela is not None and numero_do_pedido(so_ela.group(1)) is not None
 
 
 def intencao_sem_llm(botao: str, texto: str) -> str:

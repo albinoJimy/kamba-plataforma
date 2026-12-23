@@ -171,6 +171,12 @@ export interface Dependencias {
   readonly emitir?: EmitirModoMudado | null;
   readonly metricas?: MetricasDosModos;
   readonly log?: Logger;
+  /**
+   * O silêncio do dono desta loja, em milissegundos (KAM-425; ver `silencioDaLoja`). Corre
+   * dentro do *lock*, na mesma transacção. Sem ela vale o `SILENCIO_DO_DONO_MS`. **Só faz falta
+   * a quem dispara o `cliente_escreveu`**: nenhuma outra célula a lê.
+   */
+  readonly silencioDoDonoMs?: (cliente: ClienteSql, tenantId: string) => Promise<number>;
   /** O relógio, por parâmetro. Os testes da tabela precisam de o fixar. */
   readonly agora?: () => Date;
 }
@@ -192,6 +198,7 @@ export class MaquinaDeModos {
   readonly #metricas: MetricasDosModos;
   readonly #log: Logger | undefined;
   readonly #agora: () => Date;
+  readonly #silencioDoDonoMs: Dependencias["silencioDoDonoMs"];
 
   constructor(dependencias: Dependencias) {
     this.#comTenant = dependencias.comTenant;
@@ -200,6 +207,7 @@ export class MaquinaDeModos {
     this.#metricas = dependencias.metricas ?? new MetricasDosModos();
     this.#log = dependencias.log;
     this.#agora = dependencias.agora ?? (() => new Date());
+    this.#silencioDoDonoMs = dependencias.silencioDoDonoMs;
   }
 
   get metricas(): MetricasDosModos {
@@ -249,7 +257,9 @@ export class MaquinaDeModos {
             }
           : lido.mode === "pausada" && gatilho === "handoff_resolvido"
             ? { ...lido, pausaSemParar: await this.#pausaSemParar(cliente, alvo.tenantId, alvo.conversationId) }
-            : lido;
+            : lido.mode === "dono" && gatilho === "cliente_escreveu" && this.#silencioDoDonoMs !== undefined
+              ? { ...lido, silencioDoDonoMs: await this.#silencioDoDonoMs(cliente, alvo.tenantId) }
+              : lido;
       return this.#aplicar(
         cliente,
         alvo.tenantId,

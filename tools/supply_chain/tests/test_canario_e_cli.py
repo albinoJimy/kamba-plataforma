@@ -187,7 +187,10 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-333: de 78 para 79.** O `worker-canal-hnd`, o anfitriao do HND,
         # **+1 so em *staging***.
-        self.assertEqual(resumo["servicos"], 79)
+        #
+        # **KAM-428: de 79 para 82.** O `worker-canal-hnd`, o `pay` e o
+        # `com-pagamentos` entram em producao, **+3 so la**.
+        self.assertEqual(resumo["servicos"], 82)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:

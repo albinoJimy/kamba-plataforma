@@ -50,6 +50,7 @@ from kamba_agr.metricas import (
 )
 from kamba_agr.verticais.vendedor import arestas as tabela
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from kamba_agr.verticais.vendedor import passagem
 from langgraph.graph import END
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -320,12 +321,12 @@ class TestDominios(unittest.TestCase):
         self.assertIn("decisao IS NULL", self.fonte)
 
     def test_o_no_usa_os_motivos_da_maquina_e_nao_uma_copia(self) -> None:
-        """Havia uma segunda lista dos seis motivos no `nos.py`, justificada por
+        """Havia uma segunda lista dos seis motivos no no, justificada por
         um ciclo de importacao que **nao existe** — o proprio ficheiro ja
         importava o `concierge.maquina` no topo. A revisao adversarial mediu-o,
         e a copia saiu.
         """
-        self.assertIs(nos_mod.MOTIVOS, maquina.MOTIVOS)
+        self.assertIs(passagem.MOTIVOS, maquina.MOTIVOS)
 
     def test_as_duas_vias_de_decisao_tem_dominios_disjuntos(self) -> None:
         """A barreira do criterio 1 por dentro: a varredura nao pode aprovar."""
@@ -407,7 +408,7 @@ class TestPoliticaAst(unittest.TestCase):
             / "kamba_agr"
             / "verticais"
             / "vendedor"
-            / "nos.py"
+            / "passagem.py"
         ).read_text(encoding="utf-8")
 
     def test_o_draft_wait_cumpre_a_politica(self) -> None:

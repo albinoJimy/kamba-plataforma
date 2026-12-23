@@ -134,6 +134,8 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         # seguinte. E um identificador da `media_assets`, e nao entra na janela.
         "asset_id": invocacao.asset_id,
         "messages": [],
+        # KAM-426: as deste turno. Enche-as o `turno.py`, com a janela.
+        "mensagens_do_turno": [],
         "summary": None,
         "stt": None,
         "guard": None,
@@ -357,7 +359,7 @@ class ConversaState(TypedDict, total=False):
     dia em que uma delas ganhasse um campo.
 
     `total=False` porque um no devolve **o delta** e nao o estado inteiro: um
-    `TypedDict` total obrigava cada retorno a trazer as vinte e sete chaves.
+    `TypedDict` total obrigava cada retorno a trazer as vinte e oito chaves.
 
     O unico redutor e o do `messages`, e e o `add_messages` que o §5.3 escreve.
     Os outros campos sao de ultima escrita — que e o que um turno faz com eles.
@@ -382,6 +384,14 @@ class ConversaState(TypedDict, total=False):
     #: `estado_inicial`.
     asset_id: str | None
     messages: Annotated[list[Any], add_messages]
+    #: KAM-426. Os `id` (o `message_id`) das mensagens do cliente que **este** turno
+    #: junta, por ordem. Um lote coalescido traz mais do que uma, e so com isto um no
+    #: sabe quais sao as deste turno: «as que vem depois da ultima resposta» apanhava
+    #: tambem as de um turno que ficou sem resposta na janela (uma passagem a humano),
+    #: e o «quero falar com uma pessoa» de ontem voltava a decidir. Do turno
+    #: (`CAMPOS_DO_TURNO` nao o repoe: e a **entrada** que o traz, e o `ingest` corre
+    #: depois dela); vazio num toque.
+    mensagens_do_turno: tuple[str, ...]
     summary: str | None
     stt: dict[str, Any] | None
     guard: dict[str, Any] | None

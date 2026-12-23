@@ -59,7 +59,7 @@ from ...catalogo import regras
 from ...contexto import chave_de_envio
 from ...tls.contexto import Confirmation
 from ...tls.erros import ENTITLEMENT_DENIED, NOT_FOUND, TOOL_NOT_ALLOWED, UPSTREAM_TIMEOUT, VALIDATION_ERROR
-from ..vendedor.nos import Dependencias, _invocar, _resposta_estatica, _texto_do_cliente
+from ..vendedor.apoio import Dependencias, _invocar, _resposta_estatica, _texto_do_cliente
 
 #: Quantos rascunhos a lista do estado mostra. *Proposta*: cabe numa mensagem.
 LIMITE_DA_LISTA: Final = 5

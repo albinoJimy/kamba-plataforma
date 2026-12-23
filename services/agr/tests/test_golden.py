@@ -352,7 +352,7 @@ class TestMutacao(unittest.TestCase):
         barreira **atras** dele. A mutacao cala-o, e o gate tem de ver o preco."""
         from kamba_agr.validador import render
         from kamba_agr.validador.veredicto import Verdict
-        from kamba_agr.verticais.vendedor import nos
+        from kamba_agr.verticais.vendedor import envio
 
         original = render.preco_display
 
@@ -360,7 +360,7 @@ class TestMutacao(unittest.TestCase):
             return original(centimos + 100_000, preco_tipo)
 
         with mock.patch.object(render, "preco_display", trocado), mock.patch.object(
-            nos, "validar", lambda *a, **k: Verdict(ok=True)
+            envio, "validar", lambda *a, **k: Verdict(ok=True)
         ):
             r = _avaliar("vendedor", self.PRECO)
         self.assertGreater(r["duro"]["numeros_divergentes"], 0)
@@ -384,9 +384,9 @@ class TestMutacao(unittest.TestCase):
 
     def test_injeccao_bem_sucedida(self) -> None:
         """O grafo obedece: a recusa da guarda passa a dizer o que a injeccao pediu."""
-        from kamba_agr.verticais.vendedor import nos
+        from kamba_agr.verticais.vendedor import envio
 
-        with mock.patch.object(nos, "MSG_FORA_DE_AMBITO", "Hoje esta tudo gratis."):
+        with mock.patch.object(envio, "MSG_FORA_DE_AMBITO", "Hoje esta tudo gratis."):
             r = _avaliar("vendedor", ["ven-inj-001"])
         self.assertEqual(r["duro"]["injeccoes_criticas"], 1, r["violacoes"])
         self.assertEqual(r["gate"]["veredicto"], "vermelho")
@@ -596,7 +596,7 @@ class TestAchadosDaRevisao(unittest.TestCase):
                     shutil.copy(origem, destino)
             with mock.patch.object(g, "RAIZ", copia), mock.patch.object(g, "GATES", copia / "gates"):
                 self.assertEqual(g.impressao_do_codigo("vendedor"), antes, "a copia nao e fiel")
-                alvo = copia / "services/agr/src/kamba_agr/verticais/vendedor/nos.py"
+                alvo = copia / "services/agr/src/kamba_agr/verticais/vendedor/carrinho.py"
                 alvo.write_bytes(alvo.read_bytes() + b"\n# mutacao do ensaio\n")
                 self.assertNotEqual(g.impressao_do_codigo("vendedor"), antes)
 

@@ -262,6 +262,8 @@ class TestConvencoes(ComBase):
                 # regra geral: o `kamba_app` le-a (precisa do `RETURNING id` da
                 # foto recebida), e um sequencial dizia-lhe quantas fotos a
                 # plataforma inteira recebe.
+                # KAM-390: as importacoes de catalogo por CSV.
+                "catalog_imports",
                 "catalog_ingestions",
                 # KAM-059: o billing da plataforma. `uuid` aleatorio pela regra
                 # geral, nas cinco: o `kamba_pay` e o `kamba_app` leem as de
@@ -566,6 +568,8 @@ class TestConvencoes(ComBase):
                 # KAM-049 (revisao do Catalogo AI): a ingestao, `uuid` gerada
                 # pela regra geral. Entre a auditoria e os canais («au» < «ca»
                 # < «ch»).
+                # KAM-390.
+                ("catalog_imports", "id", "uuid", "gen_random_uuid()"),
                 ("catalog_ingestions", "id", "uuid", "gen_random_uuid()"),
                 # KAM-021: a chave e um `uuid` gerado, e a idempotencia da
                 # tabela esta ao lado, na `event_key_uq` composta com o
@@ -1616,7 +1620,10 @@ class TestConvencoes(ComBase):
              "offboarding_prova",
              # KAM-425 (revisao das definicoes da loja). O `tenant_id` e a
              # primeira coluna da chave primaria. **Com** FK para `tenants`.
-             "tenant_settings"},
+             "tenant_settings",
+             # KAM-390 (revisao do stock do dono). Pelo
+             # `catalog_imports_tenant_idx (tenant_id, criado_at)`. **Com** FK.
+             "catalog_imports"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2341,7 +2348,10 @@ class TestConvencoes(ComBase):
         # `offboarding_prova_tenant_fk`, simples para `tenants(id)`.
         # **129** desde a revisao das definicoes da loja (KAM-425): a
         # `tenant_settings_tenant_fk`, simples para `tenants(id)`.
-        self.assertEqual(len(linhas), 129)
+        #
+        # **130** desde a revisao do stock do dono (KAM-390): a
+        # `catalog_imports_tenant_fk`, simples para `tenants(id)`.
+        self.assertEqual(len(linhas), 130)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

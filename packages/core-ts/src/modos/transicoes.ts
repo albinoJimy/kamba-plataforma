@@ -247,7 +247,7 @@ export const TABELA: Readonly<Record<Modo, Readonly<Record<Gatilho, Celula>>>> =
  */
 export function silencioExpirou(estado: EstadoDaConversa, agora: Date): boolean {
   if (estado.ultimaActividadeHumana === null) return true;
-  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= SILENCIO_DO_DONO_MS;
+  return agora.getTime() - estado.ultimaActividadeHumana.getTime() >= (estado.silencioDoDonoMs ?? SILENCIO_DO_DONO_MS);
 }
 
 /**

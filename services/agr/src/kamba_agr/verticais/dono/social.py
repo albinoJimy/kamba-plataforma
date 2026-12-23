@@ -67,7 +67,7 @@ from ...tls.erros import (
     VALIDATION_ERROR,
 )
 from ...tls.contexto import Confirmation
-from ..vendedor.nos import Dependencias, _invocar, _resposta_estatica, _texto_do_cliente
+from ..vendedor.apoio import Dependencias, _invocar, _resposta_estatica, _texto_do_cliente
 
 #: As palavras das redes que levam um texto livre a este modulo, pelas regras do
 #: `classify` (**depois** do humano, da informacao da loja e do orcamento, e

@@ -186,7 +186,7 @@ def compilar(
     """
     exigir_portas_coerentes(portas)
     if dependencias is None:
-        from .verticais.vendedor.nos import Dependencias as dependencias
+        from .verticais.vendedor.apoio import Dependencias as dependencias
     grafos: dict[str, Grafo] = {}
     for identificador, vertical in sorted(verticais.items()):
         deps = dependencias(

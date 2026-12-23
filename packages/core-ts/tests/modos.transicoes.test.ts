@@ -258,6 +258,22 @@ describe("o silencio do dono (criterio 1)", () => {
     assert.equal(comoTexto("dono", "cliente_escreveu", quase), "-");
   });
 
+  it("KAM-425: o silencio que a loja escolheu substitui os 30 minutos, com o limite inclusivo", () => {
+    const ha = (minutos: number, silencioDoDonoMs?: number) =>
+      silencioExpirou(
+        {
+          mode: "dono",
+          ultimaActividadeHumana: new Date(T0.getTime() - minutos * 60_000),
+          ...(silencioDoDonoMs === undefined ? {} : { silencioDoDonoMs }),
+        },
+        T0,
+      );
+    assert.equal(ha(31), true);
+    assert.equal(ha(31, 60 * 60_000), false);
+    assert.equal(ha(60, 60 * 60_000), true);
+    assert.equal(ha(5, 5 * 60_000), true);
+  });
+
   it("sem actividade humana registada, o silencio conta como expirado", () => {
     // Ver a nota de `silencioExpirou`: uma conversa em `dono` sem instante de
     // onde contar devolve a palavra ao assistente em vez de ficar presa.

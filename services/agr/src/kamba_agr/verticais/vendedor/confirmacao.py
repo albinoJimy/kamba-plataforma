@@ -1,0 +1,178 @@
+"""Etapa **confirmacao**: `confirm_gate` e `create_order`.
+
+A confirmacao e o botao, nunca o texto: e dinheiro.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from ...tls.contexto import PREFIXO_DE_CONFIRMACAO, Confirmation
+from ...tls.erros import PRICE_CHANGED, UPSTREAM_DOWN, UPSTREAM_TIMEOUT
+from ...tls.com import ENTREGA_DO_PILOTO
+from .apoio import (
+    Dependencias,
+    MOTIVO_UPSTREAM,
+    _aviso_do_erro,
+    _avisos_com,
+    _botao_do_turno,
+    _com_retry,
+    _invocar,
+    chave_do_turno,
+)
+from .arestas import STALE_CONFIRMATION
+from .carrinho import _o_carrinho_outra_vez
+
+
+def confirm_gate(deps: Dependencias):
+    """Linhas 23 e 24: as tres perguntas do criterio 4, e as tres por `and`.
+
+    **Nao se devolve qual delas falhou** — a mensagem ao cliente e a mesma, e
+    dizer qual era um oraculo, pela razao que o `Confirmation.autoriza` do
+    KAM-028 ja tinha escrito.
+    """
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        carrinho = estado.get("cart")
+        botao = _botao_do_turno(estado)
+        no_estagio = estado.get("stage") == "awaiting_confirm"
+        cita_o_carrinho = (
+            isinstance(carrinho, Mapping)
+            and bool(carrinho.get("cart_id"))
+            and botao == f"{PREFIXO_DE_CONFIRMACAO}{carrinho['cart_id']}"
+        )
+        esta_valido = (
+            isinstance(carrinho, Mapping)
+            and float(carrinho.get("expira_at", 0)) > deps.relogio()
+        )
+        if no_estagio and cita_o_carrinho and esta_valido:
+            return {}
+        if cita_o_carrinho and carrinho.get("draft_gasto") == estado["turn_id"]:
+            # KAM-283. **O mesmo turno, repetido**: o *job* volta a fila quando o
+            # envio falha, e o `create_order` deste `turn_id` ja correu. Segue, e as
+            # duas idempotencias (a da TLS pelo `cart_id`, a do COM pela intencao)
+            # devolvem a encomenda que nasceu. Recusar dizia ao cliente que a
+            # confirmacao nao valia, e a recompra dava a segunda encomenda. Um toque
+            # novo no mesmo botao e outro `turn_id`, e continua recusado.
+            return {}
+        # KAM-220. O botao `confirm:{oferta}` do orcamento oferecido no turno
+        # anterior: as mesmas duas perguntas — cita-o, e esta dentro da validade.
+        # O contacto e o turno sao os do `Confirmation` que o `quote_request`
+        # constroi, e o passo 4 confronta-os.
+        oferecido = estado.get("orcamento_oferecido")
+        if (
+            isinstance(oferecido, Mapping)
+            and oferecido.get("oferta")
+            and botao == f"{PREFIXO_DE_CONFIRMACAO}{oferecido.get('oferta')}"
+            and float(oferecido.get("expira_at", 0)) > deps.relogio()
+        ):
+            return {"orcamento_oferecido": dict(oferecido, tocado_em=estado["turn_id"])}
+        if no_estagio and esta_valido:
+            # KAM-290. **Ha um carrinho valido a espera, e o botao nao e o dele**:
+            # e o de uma mensagem anterior. O botao velho e recusado, e o carrinho
+            # que esta a espera fica — o `stage` continua em `awaiting_confirm`, e
+            # mostra-se outra vez, com o total e o botao revalidados no COM. Largar
+            # o `stage` aqui recusava tambem o botao do carrinho novo.
+            #
+            # **Nao reabre o duplo toque**: um segundo toque no botao que ja criou
+            # a encomenda encontra `awaiting_payment` (o `create_order` muda-o, no
+            # mesmo passo em que gasta o rascunho), e cai na recusa de baixo.
+            return await _o_carrinho_outra_vez(deps, estado, STALE_CONFIRMATION)
+        # O `stage` volta a `browsing`: sem isso, um segundo toque encontrava
+        # `awaiting_confirm` outra vez e o unico obstaculo passava a ser o
+        # `cart_id` — e dois toques no **mesmo** botao citam o mesmo carrinho.
+        return {"avisos": _avisos_com(estado, STALE_CONFIRMATION), "stage": "browsing"}
+
+    return no
+
+
+def create_order(deps: Dependencias):
+    """Linhas 25 e 26: a tool `money`, com o botao que o cliente tocou."""
+
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        carrinho = estado.get("cart") or {}
+        confirmacao = Confirmation(
+            # **O botao que o cliente tocou, e nao um reconstruido do carrinho.**
+            # Reconstrui-lo fazia o passo 4 do `invoke` comparar o `cart_id`
+            # consigo mesmo e dar sempre verdadeiro — a verificacao da
+            # confirmacao ficava decorativa, que e o pior defeito possivel numa
+            # tool `money`.
+            botao=_botao_do_turno(estado),
+            contact_id=estado["contact_id"],
+            turn_id=estado["turn_id"],
+        )
+        # **O mesmo rascunho do turno do carrinho, lido do *checkpoint*.** E isto
+        # que faz do duplo toque uma encomenda: o `draft_id` e a `draft_version`
+        # sao os que o `cart_build` guardou, pelo que a `intent_key` que o COM
+        # deriva e a mesma — e a segunda chamada encontra o recibo da primeira.
+        # Derivar aqui um rascunho novo era dar a cada re-execucao do no uma
+        # intencao nova, que e exactamente o defeito que o §6.3 fecha.
+        rascunho = {
+            "draft_id": carrinho.get("draft_id"),
+            "draft_version": carrinho.get("draft_version"),
+            "entrega_modo": carrinho.get("entrega_modo") or ENTREGA_DO_PILOTO,
+            "linhas": tuple(carrinho.get("linhas") or ()),
+            "total_esperado_minor": carrinho.get("total_minor"),
+        }
+        resultado = await _com_retry(
+            lambda: _invocar(
+                deps,
+                estado,
+                "criar_pedido",
+                {"cart_id": carrinho.get("cart_id", "")},
+                confirmacao=confirmacao,
+                chave=chave_do_turno(estado),
+                rascunho=rascunho,
+            )
+        )
+        if not resultado.ok and _aviso_do_erro(resultado) == PRICE_CHANGED:
+            # KAM-290. O preco mudou entre a proposta e a confirmacao: o §6.5
+            # (`docs/tecnica/02`) manda «novo `propose_cart`». O carrinho
+            # proposto outra vez leva o valor novo num *fact* deste turno e, se
+            # o total mudou, um `cart_id` novo: o botao da mensagem antiga deixa
+            # de o citar.
+            delta = await _o_carrinho_outra_vez(deps, estado, PRICE_CHANGED)
+            if any(a in (UPSTREAM_TIMEOUT, UPSTREAM_DOWN) for a in delta["avisos"]):
+                # A proposta caiu por `UPSTREAM_*` e a aresta 26 leva a
+                # *handoff*: com o motivo, como o ramo de baixo.
+                delta["handoff_motivo"] = MOTIVO_UPSTREAM
+            return delta
+        if not resultado.ok:
+            delta = {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
+            if _e_upstream(resultado):
+                delta["handoff_motivo"] = MOTIVO_UPSTREAM
+                # A encomenda pode ter nascido no COM sem o AGR o saber: o
+                # carrinho fica marcado, e nao se propoe outra vez (KAM-290).
+                if carrinho:
+                    delta["cart"] = {**carrinho, "criacao_incerta": True}
+            return delta
+        # O `stage` passa a `awaiting_payment` **e o carrinho fica**: o `compose`
+        # precisa do `total_fact_id` para mostrar o valor, e um segundo toque e
+        # barrado pelo estagio e nao pela ausencia do carrinho.
+        #
+        # **E o rascunho fica marcado como gasto**, que e o que faz a recompra
+        # funcionar: sem isto, a mesma frase outra vez na mesma conversa reusava
+        # o `draft_id` e a `draft_version` — as linhas nao mudaram — e o COM
+        # devolvia o recibo desta encomenda em vez de criar outra. Ver o
+        # `rascunho_do_turno` para a medicao. **O carrinho inteiro fica**, com o
+        # `cart_id` e o `total_fact_id`: o que se marca e o rascunho, nao o
+        # carrinho, e e por isso que o duplo toque continua barrado pelo `stage`.
+        return {
+            "stage": "awaiting_payment",
+            # O `turn_id` que o gastou, e nao `True`: e por ele que o `confirm_gate`
+            # distingue a repeticao do mesmo turno de um toque novo.
+            "cart": {**carrinho, "draft_gasto": estado["turn_id"]},
+            # A marca do turno que cria: o `get_order_status` tambem devolve o
+            # `order_id`, e uma pergunta pelo estado nao e um pedido registado.
+            "draft": {"dados": {**dict(resultado.data), "pedido_criado": True}},
+        }
+
+    return no
+
+
+def _e_upstream(resultado: Any) -> bool:
+    return bool(
+        resultado.error is not None
+        and resultado.error.codigo in (UPSTREAM_TIMEOUT, UPSTREAM_DOWN)
+    )

@@ -31,7 +31,7 @@ import uuid
 
 import ligacao
 from tests_encomendas.base import ComEncomendas
-from tests_encomendas.consultas import SQL_LISTAR, SQL_VISTA
+from tests_encomendas.consultas import SQL_LISTAR, SQL_VISTA, SQL_VISTA_POR_NUMERO
 
 #: Quantas linhas uma pagina traz por omissao no modulo. Ver o `listagem.ts`.
 LIMITE_POR_OMISSAO = 20
@@ -154,6 +154,28 @@ class TestAVistaDaEncomenda(ComEncomendas):
         )
         self.assertEqual(
             _no_app(self.tenant, SQL_VISTA, self.tenant, encomenda), []
+        )
+
+    def test_a_vista_pelo_numero_publico_e_a_mesma_e_so_do_tenant(self) -> None:
+        """KAM-426: o cliente so conhece o `numero_publico`, e o `getOrder` aceita-o."""
+        encomenda = self.criar_encomenda(self.tenant, self.contacto)
+        (pelo_id,) = _no_app(self.tenant, SQL_VISTA, self.tenant, encomenda)
+        numero = pelo_id["numero_publico"]
+        self.assertRegex(numero, r"^[0-9A-HJKMNP-TV-Z]{8}$")
+        self.assertEqual(
+            _no_app(self.tenant, SQL_VISTA_POR_NUMERO, self.tenant, numero), [pelo_id]
+        )
+
+        outro = self.criar_tenant()
+        self.assertEqual(_no_app(outro, SQL_VISTA_POR_NUMERO, outro, numero), [])
+
+        self.semente.execute(
+            "UPDATE platform.orders_mirror SET deleted_at = now() "
+            " WHERE tenant_id = %s AND id = %s",
+            (self.tenant, encomenda),
+        )
+        self.assertEqual(
+            _no_app(self.tenant, SQL_VISTA_POR_NUMERO, self.tenant, numero), []
         )
 
 

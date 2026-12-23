@@ -12,6 +12,8 @@ ate alguem o correr.
 
 from __future__ import annotations
 
+import uuid
+
 from tests_produtos import consultas
 from tests_produtos.base import PRECO, SKU_PARTILHADO, ComOfertas, daqui_a
 from tests_produtos.consultas import EXERCITADAS
@@ -478,6 +480,14 @@ class TestOContratoComOModulo(ComOfertas):
             "SQL_LISTAR_OFERTAS": (tenant, 5),
             "SQL_OFERTA_DO_PAINEL": (tenant, SKU_PARTILHADO),
             "SQL_ALTERAR_OFERTA": (tenant, SKU_PARTILHADO, "fixo", PRECO, "2026-01-01T00:00:00.000001Z", True),
+            # KAM-390. O efeito de cada uma mede-se no `test_stock_do_dono`.
+            "SQL_DECLARAR_STOCK": (tenant, SKU_PARTILHADO, 5),
+            "SQL_ULTIMA_IMPORTACAO": (tenant,),
+            "SQL_LINHAS_DA_IMPORTACAO": (tenant, str(uuid.uuid4())),
+            "SQL_TRANCAR_IMPORTACAO": (tenant, str(uuid.uuid4())),
+            "SQL_AVANCAR_IMPORTACAO": (tenant, str(uuid.uuid4()), 1, 0, 0, 0),
+            "SQL_RECUSAR_LINHA_DA_IMPORTACAO": (tenant, str(uuid.uuid4()), "[]"),
+            "SQL_CONCLUIR_IMPORTACAO": (tenant, str(uuid.uuid4())),
             # Cinco e nao quatro: o `contact_id = $2` entrou com o KAM-179.
             # A cotacao e **por contacto**, por decisao do fundador de
             # 2026-11-04: sem o predicado, dentro do mesmo tenant o contacto X

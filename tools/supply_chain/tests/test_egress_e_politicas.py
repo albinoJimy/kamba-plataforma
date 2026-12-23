@@ -119,6 +119,7 @@ class TestEgress(ComArvore):
             ("ticket: KAM-013", "ticket: depois", "`ticket`"),
             ("    ticket: KAM-013\n", "", "campos em falta: ticket"),
             ("    ticket: KAM-013", "    ticket: KAM-013\n    qualquer: sim", "desconhecida"),
+            ("    ticket: KAM-013", "    ticket: KAM-013\n    so_em: prod", "`so_em` so aceita staging"),
         ):
             with self.subTest(novo=novo):
                 self.escrever(GWY, self.ler(GWY).replace("destinos: []\n", DESTINO))
@@ -129,6 +130,12 @@ class TestEgress(ComArvore):
                     self.escrever(GWY, "version: 1\nservico: gwy\npor_omissao: negar\ndestinos: []\n")
                 self.assertEqual(set(self.regras(achados)), {"egress-invalido"})
                 self.assertTrue(any(fragmento in a.mensagem for a in achados), [a.mensagem for a in achados])
+
+    def test_um_destino_so_de_staging(self) -> None:
+        """KAM-428: o `so_em` e opcional e so diz `staging`; quem o conta por ambiente e o `compose_prod`."""
+        self.escrever(GWY, self.ler(GWY).replace("destinos: []\n", DESTINO).rstrip("\n") + "\n    so_em: staging\n")
+        achados, _ = egress.verificar(self.raiz)
+        self.assertEqual(achados, [])
 
     def test_destino_repetido(self) -> None:
         self.trocar(GWY, "destinos: []\n", DESTINO + DESTINO.split("\n", 1)[1])

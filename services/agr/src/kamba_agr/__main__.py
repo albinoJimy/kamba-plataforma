@@ -401,6 +401,10 @@ VARIAVEL_DA_JORNADA = "KAMBA_JORNADA_DO_VENDEDOR"
 #: a liga. Fica desligada ate a latencia da pagina de 5 estar medida no k3s.
 VARIAVEL_DA_PAGINACAO = "KAMBA_PAGINACAO_DO_VENDEDOR"
 
+#: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
+#: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
+VARIAVEL_DOS_ESGOTADOS_NO_FIM = "KAMBA_ESGOTADOS_NO_FIM"
+
 #: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
 #: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
 VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
@@ -650,7 +654,10 @@ def main() -> int:
     catalogo = catalogo_do_piloto(
         {
             **_executores_do_comercio(cliente_do_com),
-            **executores_do_idx(ligacao_vectorial),
+            **executores_do_idx(
+                ligacao_vectorial,
+                esgotados_no_fim=os.environ.get(VARIAVEL_DOS_ESGOTADOS_NO_FIM, "") == "ligada",
+            ),
             # KAM-220. As duas do Orcamento expresso escrevem na nossa base, como
             # a `get_store_info` le dela: ligam-se sempre.
             # KAM-228: a porta do `screen` das condicoes, pelo mesmo cliente.

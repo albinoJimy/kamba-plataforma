@@ -86,6 +86,7 @@ export {
   BOTAO_DO_COLEGA,
   entradaDoConsentimento,
   passagemPelaMaquina,
+  silencioDaLoja,
   tratadorDoEcho,
   voltaDaInactividade,
   voltaDasPassagens,

@@ -48,7 +48,9 @@ from kamba_agr.privacidade import negocio
 from kamba_agr.privacidade.minimizacao import MensagemMinimizada
 from kamba_agr.verticais.vendedor import arestas as tabela
 from kamba_agr.verticais.vendedor import encaminhadores as enc
+from kamba_agr.verticais.vendedor import entrada
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from kamba_agr.verticais.vendedor import textos as textos_do_vendedor
 from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio, Produto
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -554,7 +556,7 @@ class TestRegrasDeSaida(unittest.TestCase):
         pedido = re.compile(
             r"\b(?:envie|indique|diga|partilhe|digite|escreva)\b.{0,25}\b(?:cartao|iban|pin|cvv|conta)\b"
         )
-        for nome, valor in vars(nos_mod).items():
+        for nome, valor in vars(textos_do_vendedor).items():
             if nome.startswith("MSG_") and isinstance(valor, str):
                 normal = regras.normalizar(valor)
                 for achado in pedido.finditer(normal):
@@ -873,7 +875,7 @@ class TestGuardInNoGrafo(unittest.TestCase):
         class _ModosEmBaixo(_Modos):
             def pausar(self, *, tenant_id: str, conversation_id: str, motivo: str) -> None:
                 super().pausar(tenant_id=tenant_id, conversation_id=conversation_id, motivo=motivo)
-                raise nos_mod.HandoffIndisponivel("pausa_503")
+                raise entrada.HandoffIndisponivel("pausa_503")
 
         modos = _ModosEmBaixo()
         conversa = _Conversa(modos=modos)

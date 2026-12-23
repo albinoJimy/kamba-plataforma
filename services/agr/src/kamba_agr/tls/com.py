@@ -38,7 +38,9 @@ sem nome e sem preco. A emenda 1.172 deu a vista o `nome`, o `precoMinor` (o
   declarou a quantidade (a revisao `0033`); nos outros modos o numero esta por
   confirmar (§7.3) e vem `null`, e entao nao ha *fact*. O renderizador diz
   «N unidades» com ele (decisao A do fundador, 2026-12-10). O modo continua nos
-  dados (`stock_modo`, `disponibilidade`).
+  dados (`stock_modo`, `disponibilidade`). **Esgotado diz-se em qualquer modo**
+  (KAM-390): com a `COM_STOCK_DO_DONO` ligada, o COM manda as quantidades de uma
+  oferta sem unidades livres, e o *fact* sai a zero.
 * **`nome`**: nos dados, como no `search_catalog`, para o `tools_read` completar
   a oferta que chegou sem ele (a negociacao do KAM-220).
 
@@ -331,7 +333,10 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                     )
                 )
             livre = _livre(vista.get("stockQuantidade"), vista.get("stockReservada"))
-            if livre is not None and vista.get("stockModo") == "garantido":
+            # KAM-390: esgotado diz-se em qualquer modo. Fora do `garantido` o COM so
+            # manda as quantidades de uma oferta esgotada, e um numero positivo
+            # continua a nao ser *fact*.
+            if livre is not None and (livre == 0 or vista.get("stockModo") == "garantido"):
                 facts.append(
                     Fact(
                         fact_id=proximo_fact(),
@@ -398,6 +403,19 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                     kind="total",
                     value=int(total),
                     retrieved_at=str(corpo.get("retrieved_at") or _agora()),
+                ),
+                # KAM-426: as unidades de cada linha **que o COM somou**, para o
+                # resumo as dizer. Sao as do rascunho que seguiu no corpo, e o
+                # `total` de cima e o delas.
+                *(
+                    Fact(
+                        fact_id=proximo_fact(),
+                        kind="qty",
+                        value=int(linha["qty"]),
+                        retrieved_at=str(corpo.get("retrieved_at") or _agora()),
+                        sku=str(linha["sku"]),
+                    )
+                    for linha in rascunho["linhas"]
                 ),
             ),
         )

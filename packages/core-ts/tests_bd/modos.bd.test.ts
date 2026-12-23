@@ -78,6 +78,7 @@ import {
   avaliar,
   emitirModoMudado,
   origensDe,
+  silencioDaLoja,
   passagemPelaMaquina,
   tratadorDoEcho,
   voltaDaInactividade,
@@ -1075,8 +1076,7 @@ describe("os modos da conversa contra a base", () => {
     });
 
     /** O CHR com a porta `modos` ligada à máquina, como o `worker-canal` a monta. */
-    function chrLigado(contactId: string, jobs: AgentInvocation[], aoDono: unknown[]) {
-      const m = maquina(app);
+    function chrLigado(contactId: string, jobs: AgentInvocation[], aoDono: unknown[], m = maquina(app)) {
       return new Chr({
         resolvedor: new ResolvedorDeCanal(resolver as never),
         contacto: async () => ({ contactId }),
@@ -1125,6 +1125,51 @@ describe("os modos da conversa contra a base", () => {
       assert.equal(jobs.length, 0);
       assert.equal((await estadoDe(conversa.id)).mode, "dono");
       assert.deepEqual(await eventosDe(conversa.id), []);
+    });
+
+    it("KAM-425: o silencio do dono e o que a loja escolheu, e o da outra loja fica na omissao", async () => {
+      const chave = "atendimento.silencio_dono_min";
+      // Pelo administrador, que nao se audita: uma linha de `audit_log` nao deixava apagar o tenant.
+      const escolher = (versao: number, valor: number | null) =>
+        admin.query(
+          "INSERT INTO platform.tenant_settings (tenant_id, chave, versao, valor, actor_type, actor_id) " +
+            "VALUES ($1, $2, $3, $4::jsonb, 'owner', 'dono-ensaio')",
+          [tenantA, chave, versao, valor === null ? null : JSON.stringify(valor)],
+        );
+      const lojas = () =>
+        new MaquinaDeModos({
+          comTenant: comTenantDe(app) as never,
+          emitir: emitirModoMudado,
+          agora: () => T0,
+          silencioDoDonoMs: silencioDaLoja(),
+        });
+      const ha = (minutos: number) => new Date(T0.getTime() - minutos * 60_000);
+      const conversa = await abrir(tenantA, canalA);
+      const jobs: AgentInvocation[] = [];
+      const escreve = (marca: string) =>
+        chrLigado(conversa.contactId, jobs, [], lojas()).tratar(mensagem(marca, conversa.id));
+
+      await escolher(1, 60);
+      await forcar(conversa.id, "dono", ha(31));
+      await escreve("loja-60-31");
+      assert.equal((await estadoDe(conversa.id)).mode, "dono", "aos 31 minutos a conversa ainda e do dono");
+      assert.equal(jobs.length, 0);
+      await forcar(conversa.id, "dono", ha(60));
+      await escreve("loja-60-60");
+      assert.equal((await estadoDe(conversa.id)).mode, "bot");
+      assert.equal(jobs.length, 1);
+
+      // A outra loja nao escolheu: a definicao de A nao a alcanca.
+      const outra = await abrir(tenantB, canalB);
+      await forcar(outra.id, "dono", ha(31));
+      const r = await lojas().disparar({ tenantId: tenantB, conversationId: outra.id }, "cliente_escreveu");
+      assert.equal(r.modo, "bot");
+
+      // Reposta na omissao, volta aos 30 minutos no pedido seguinte.
+      await escolher(2, null);
+      await forcar(conversa.id, "dono", ha(31));
+      await escreve("loja-omissao");
+      assert.equal((await estadoDe(conversa.id)).mode, "bot");
     });
 
     it("em `pausada`, uma mensagem sem o aviso nao reactiva: fica, sem evento e sem AGR", async () => {

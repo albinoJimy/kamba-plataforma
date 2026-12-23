@@ -144,7 +144,7 @@ class FalhaDeMinimizacao(ErroDeLlm):
     **Vive aqui e nao em `privacidade/`, e e a mesma razao do `DestinoNegado`:**
     nao e um erro do fornecedor, e uma barreira que impede a transferencia antes
     de ela acontecer, e o que a torna util e **ser um `ErroDeLlm`** — o
-    `classify` do Vendedor ja apanha esse tipo (`verticais/vendedor/nos.py`), o
+    `classify` do Vendedor ja apanha esse tipo (`verticais/vendedor/classificacao.py`), o
     `degradacao.motivo_do_erro` ja o classifica, e o turno responde pelo menu em
     vez de falhar. Posta em `privacidade/`, esta classe obrigava o `classify` a
     um `except` novo e o `degradacao.py` a importar o pacote de privacidade —

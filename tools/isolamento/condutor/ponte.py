@@ -1,6 +1,6 @@
 """Como correr o condutor de TypeScript a partir da suite, e ler o que ele mediu.
 
-As vinte e seis rotas de TypeScript do criterio 3 e as tres leituras por contacto
+As vinte e oito rotas de TypeScript do criterio 3 e as tres leituras por contacto
 do criterio 6 vivem em Hono e em modulos de `services/*`. Uma aplicacao Hono
 responde em processo pelo `app.request()` — sem servidor, sem porta, sem espera —
 e e isso que torna o ataque deterministico. Mas o processo e `node`, e a suite e
@@ -411,7 +411,7 @@ def correr(
         else:
             raise SemNodeNemDocker(
                 "nao ha `node` no PATH nem `docker` para correr a imagem "
-                f"{IMAGEM_NODE.split('@')[0]}. As vinte e seis rotas de TypeScript "
+                f"{IMAGEM_NODE.split('@')[0]}. As vinte e oito rotas de TypeScript "
                 "do criterio 3 e as tres leituras por contacto do criterio 6 "
                 "correm em processo num `node`, e sem um dos dois este caso nao "
                 "se mede — num gate, saltar e falhar."

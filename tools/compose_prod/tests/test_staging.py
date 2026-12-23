@@ -57,6 +57,17 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(len(agr), 16, sorted(agr))
         self.assertLessEqual({s("agr_internal_token"), s("db_agr_password"), "KAMBA_DB_HOST", "KAMBA_ENV"}, agr)
 
+    def test_a_flag_das_definicoes_da_loja_e_a_mesma_nos_tres_servicos(self):
+        """KAM-425: ligada no COM e no painel e desligada na entrada, o dono grava e nada muda."""
+        documento, servicos = _servicos()
+        com_a_flag = {}
+        for nome, no in servicos.items():
+            corpo = documento.mapa(no)
+            ambiente = documento.mapa(corpo["environment"]) if "environment" in corpo else {}
+            if "KAMBA_DEFINICOES_DA_LOJA" in ambiente:
+                com_a_flag[nome] = ambiente["KAMBA_DEFINICOES_DA_LOJA"].texto()
+        self.assertEqual(com_a_flag, dict.fromkeys(("com", "onboarding-web", "worker-canal-entrada"), "ligada"))
+
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
             with self.subTest(servico):
@@ -131,7 +142,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 53)  # KAM-332: as duas do encerramento
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 58)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"
@@ -323,24 +334,8 @@ class TestProdNaoRefereStaging(unittest.TestCase):
             with self.subTest(nova):
                 self.assertEqual(len(refere_staging(self.PROD.replace(borda, nova))), 1)
 
-    # KAM-278: o servico de pagamentos so existe em `staging` (ADR-L013, linha (m)), e o
-    # compose de `prod` nao nomeia nem o servico, nem a imagem, nem a configuracao dele.
-
-    def test_o_servico_de_pagamentos_nao_existe_em_prod(self):
-        self.assertNotIn("pay", _nomes_dos_servicos(self.PROD))
-        self.assertIn("pay", _nomes_dos_servicos(COMPOSE))
-        self.assertEqual(refere_o_pay(self.PROD), [])
-
-    def test_canario_do_servico_de_pagamentos(self):
-        servicos = "\nservices:\n"
-        self.assertEqual(self.PROD.count(servicos), 1)
-        for nova in (
-            servicos + "  pay:\n    build:\n      dockerfile: services/pay/Dockerfile\n",
-            servicos + "  outro:\n    environment:\n      KAMBA_PAY_PROXYPAY_ENABLED: \"true\"\n",
-        ):
-            with self.subTest(nova):
-                self.assertEqual(len(refere_o_pay(self.PROD.replace(servicos, nova))), 1)
-        self.assertIn("pay", _nomes_dos_servicos(self.PROD.replace(servicos, servicos + "  pay:\n")))
+    # O servico de pagamentos entrou em `prod` com o KAM-428, sem nenhum meio activo: quem o
+    # prende e o `test_pay_em_prod.py`.
 
 
 def _nomes_dos_servicos(texto: str) -> set[str]:
@@ -348,14 +343,6 @@ def _nomes_dos_servicos(texto: str) -> set[str]:
     for fim in ("\nvolumes:\n", "\nnetworks:\n", "\nsecrets:\n"):
         corpo = corpo.split(fim)[0]
     return set(re.findall(r"(?m)^  ([a-z][a-z0-9-]*):\s*$", corpo))
-
-
-def refere_o_pay(texto: str) -> list[str]:
-    """As linhas nao comentadas que nomeiam o servico de pagamentos ou a configuracao dele."""
-    return [
-        linha for linha in texto.splitlines()
-        if not linha.lstrip().startswith("#") and re.search(r"services/pay/|KAMBA_PAY_", linha)
-    ]
 
 
 # ------------------------------------------------------------ o passo da base

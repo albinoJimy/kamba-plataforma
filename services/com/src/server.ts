@@ -60,6 +60,7 @@ import {
   isAmbiente,
   type Ambiente,
 } from "@kamba/core-ts/secrets";
+import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 import { EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
 import { classificadorPeloAgr, type ClassificadorDeCategorias } from "@kamba/core-ts/screening";
@@ -68,6 +69,7 @@ import { createApp } from "./app.ts";
 import { DEFAULT_PORT, SERVICE } from "./meta.ts";
 import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
+import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -133,6 +135,12 @@ export const BANDEIRA_DA_ENTREGA = "COM_DELIVERY_ENABLED";
  * `orders/create_order.ts`.
  */
 export const BANDEIRA_DA_RESERVA = "COM_RESERVA_NA_CRIACAO";
+
+/**
+ * KAM-390: o dono escreve a quantidade em stock, no painel e por CSV. Só `"1"`
+ * liga. O `onboarding-web` lê o mesmo nome para mostrar os campos.
+ */
+export const BANDEIRA_DO_STOCK_DO_DONO = "COM_STOCK_DO_DONO";
 
 /** As bandeiras ligadas, lidas do ambiente. Vazio no Piloto. */
 function bandeirasDoAmbiente(): readonly string[] {
@@ -288,21 +296,36 @@ async function montarContactos(): Promise<LeitorDeContactos | null> {
 
 const contactos = await montarContactos();
 
+// Sem reservas, o pagamento não tem o que consumir e a quantidade que o dono
+// escreve nunca desce: vendia-se sem limite o que se declarou uma vez.
+if (
+  process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1" &&
+  process.env[BANDEIRA_DA_RESERVA]?.trim() !== "1"
+) {
+  throw new Error(`${BANDEIRA_DO_STOCK_DO_DONO}=1 pede ${BANDEIRA_DA_RESERVA}=1`);
+}
+
 const operacoes = operacoesDoCom({
   comTenant: transaccaoDeTenant,
   anel,
   bandeiras: bandeirasDoAmbiente(),
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
+  stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
+  avisoDaImportacao: (desfecho, codigo) =>
+    codigo === undefined ? log.info({ outcome: desfecho }) : log.warn({ outcome: desfecho, error_code: codigo }),
   classificador,
   contactos,
 });
+
+/** As definições da loja (KAM-425), só com `KAMBA_DEFINICOES_DA_LOJA=ligada`. */
+const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(transaccaoDeTenant) : undefined;
 
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 serve(
   {
-    fetch: createApp(log, { operacoes, credencial, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, log }).fetch,
     hostname,
     port: listenPort,
   },

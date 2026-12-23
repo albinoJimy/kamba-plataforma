@@ -1,6 +1,6 @@
 """O `HandoffService` do §11: a abertura idempotente e a degradacao (KAM-034).
 
-Implementa o `Protocol` `PortaDeHandoff` que o `verticais/vendedor/nos.py`
+Implementa o `Protocol` `PortaDeHandoff` que o `verticais/vendedor/apoio.py`
 declarou (KAM-031) e que o no `handoff_prepare` chama. Nao se inventa outra
 forma e nao se muda a assinatura: os seis argumentos nomeados sao os do §11, e a
 razao de serem seis — e nao o estado inteiro — esta escrita na *docstring* do

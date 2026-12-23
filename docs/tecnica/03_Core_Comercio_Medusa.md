@@ -104,7 +104,7 @@ interface CommerceRegistry {
   releaseReservation(ctx: Ctx, orderId: Uuid, motivo: 'expirada'|'cancelada'|'recusada_dono'): Promise<void>;
   transition(ctx: Ctx, orderId: Uuid, to: OrderState, expectedVersion: number, causa: Cause): Promise<OrderRef>;
   // Leitura
-  getOrder(ctx: Ctx, orderId: Uuid): Promise<OrderView>;
+  getOrder(ctx: Ctx, orderId: Uuid | NumeroPublico): Promise<OrderView>;  // KAM-426: o cliente só conhece o numero_publico
   listOrders(ctx: Ctx, f: OrderFilter): Promise<Page<OrderView>>;
 }
 ```
@@ -561,10 +561,11 @@ A extensão `btree_gist` é necessária para o `uuid WITH =` dentro de um índic
 
 - **Disponibilidade** = `availability_rules` do recurso **menos** as marcações activas. O modelo nunca calcula horas livres (ADR-007): é tool, e sai como *facts* `datetime`. O máximo é **10 opções**, que é o limite de linhas de uma lista interactiva da Meta (CONFIRMADO, `evidencia/E1` §7) e não uma escolha nossa. Armazenamento em UTC; a apresentação em `Africa/Luanda` é da camada de renderização.
 - **Hold** com `hold_expires_at`. O TTL é **10 min, *proposta* a calibrar**, e vive no módulo e não no DDL: um número num `CHECK` obrigava a uma revisão de base de dados para o calibrar.
-- **Libertação** pela função `servicos.expirar_holds(p_limite)`, `SECURITY INVOKER`, chamada pelo `kamba_app` com contexto de tenant — e não pelo `kamba_batch`, porque o `EXECUTE` de `platform.evt_emitir` é só do produtor. Emite `booking.cancelled` com `motivo = 'hold_expirado'` pelo *outbox*, na mesma transacção. **O `p99 ≤ 60 s` do critério 3 é uma propriedade da cadência de quem a chama**: o módulo varre de forma oportunista em cada `getAvailability` e `holdSlot`, o que garante que um intervalo vencido está livre para o próximo que pergunte, mas a cadência garantida é de um agendador — **KAM-071**, que este repositório ainda não tem.
+- **Libertação** pela função `servicos.expirar_holds(p_limite)`, `SECURITY INVOKER`, chamada pelo `kamba_app` com contexto de tenant — e não pelo `kamba_batch`, porque o `EXECUTE` de `platform.evt_emitir` é só do produtor. Emite `booking.cancelled` com `motivo = 'hold_expirado'` pelo *outbox*, na mesma transacção. **O `p99 ≤ 60 s` do critério 3 é uma propriedade da cadência de quem a chama**: o módulo varre de forma oportunista em cada `holdSlot`, o que garante que um intervalo vencido está livre para o próximo que o queira prender; o `getAvailability` só lê (decisão do fundador de 2026-12-23, KAM-436) e ignora os vencidos na própria consulta. A cadência garantida é de um agendador — **KAM-071**, que este repositório ainda não tem.
 - **Confirmação** idempotente: o `UPDATE … WHERE hold_id = $1 AND estado = 'hold' AND hold_expires_at > now()` é a barreira. A primeira de N confirmações concorrentes altera a linha e as outras não encontram nada para alterar; o `hold_expires_at > now()` é o `HOLD_EXPIRED` **na base**, pelo que não depende de o varrimento ter corrido.
+- **Um hold por contacto** (KAM-436): prender outra hora larga a anterior na mesma transacção, com as escritas do mesmo contacto em fila por uma tranca própria, e um hold do próprio contacto não lhe esconde a hora na consulta.
 - **Remarcação atómica**: cancelar e marcar na mesma transacção. Uma falha na segunda metade desfaz a primeira pelo `ROLLBACK` — não há passo de compensação.
-- **Limites**: o entitlement `marcacoes_mes` é verificado no `holdSlot`, pela `platform.ten_consumir` (KAM-009), com chave de idempotência `servicos:hold:<contacto>:<slot>` — dois toques no mesmo botão gastam **uma** marcação.
+- **Limites**: o entitlement `marcacoes_mes` é verificado no `holdSlot`, pela `platform.ten_consumir` (KAM-009), com chave de idempotência `servicos:hold:<contacto>:<slot>` — dois toques no mesmo botão gastam **uma** marcação. Prender a hora nova de uma remarcação não gasta nenhuma (KAM-436), e o `confirmBooking` consome com a mesma chave, para que esse hold confirmado como marcação nova não saia de graça. O que se gastou num hold que expira ou se troca **não** se devolve.
 - **Sinal/depósito** é opcional e usa o PAY; a confirmação por `payment.confirmed`/`payment.manual_confirmed` é consumida em **KAM-038**. O lembrete `booking.reminder_due` é **KAM-048**.
 
 #### RLS e privilégios
@@ -914,7 +915,7 @@ Reviews só mostram «comprador verificado» (`evidencia/E3` req. 23). A lei de 
 |---|---|---|---|
 | **Estado do ciclo de vida** (`criada`…`reembolso_pendente`) | **`platform.orders_mirror`** (via `transition`) | nenhuma (D3: opção C) | só por transição auditada |
 | Linhas, preços, totais **no momento da encomenda** | Registo no instante da criação → **copiados** para `lines_snapshot` (imutável) | nenhuma (D3: opção C) | `lines_snapshot` imutável após `aguarda_pagamento` |
-| Stock disponível | Registo: `platform.offer_terms` (`stock_quantidade` − `stock_reservada`, revisão `0033`; D3, opção C) | nenhuma | só por reserva/consumo/ajuste do dono (a escrita da quantidade pela aplicação espera pela 5B do KAM-277) |
+| Stock disponível | Registo: `platform.offer_terms` (`stock_quantidade` − `stock_reservada`, revisão `0033`; D3, opção C) | nenhuma | só por reserva/consumo/ajuste do dono (a do dono é a `platform.stock_declarar`, KAM-390, atrás da `COM_STOCK_DO_DONO`; dicionário §3.91) |
 | Reservas e expiração | `platform.stock_reservations` | nenhuma (D3: opção C) | expiração só pelo COM |
 | Estado de pagamento | PAY (`payment_charges`/`payment_events`) | `orders_mirror.paga_*` por consumo de `payment.confirmed` ou de `payment.manual_confirmed`, um por caminho (`00` §6.2) | PAY decide; COM só aplica |
 | Termos de preço/stock | `platform.offer_terms` | nenhuma (D3: opção C) | alterações auditadas |

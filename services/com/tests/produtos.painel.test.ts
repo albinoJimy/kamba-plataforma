@@ -171,7 +171,7 @@ function ctx(tenant = TENANT_A, kind: Ctx["actor"]["kind"] = "dono"): Ctx {
 }
 
 function alteracao(extra: Partial<AlteracaoDeOferta> = {}): AlteracaoDeOferta {
-  return { sku: SKU, precoTipo: "fixo", precoMinor: 1_500_000n, versao: VERSAO_INICIAL, ...extra };
+  return { sku: SKU, preco: { tipo: "fixo", minor: 1_500_000n }, versao: VERSAO_INICIAL, ...extra };
 }
 
 // ------------------------------------------------------------------- a lista
@@ -230,7 +230,7 @@ test("KAM-099 criterio 3: gravar o preco audita, emite catalog.price_changed e m
 test("KAM-099 criterio 3: o stock passa pelo ajustarStock, com auditoria e stock.adjusted", async () => {
   const { cliente, visto } = base([linha(TENANT_A, SKU)]);
   const r = await comRegisto(deps(cliente), ctx(), (reg) =>
-    alterarOferta(reg, alteracao({ precoMinor: 1_250_000n, stock: 7 })),
+    alterarOferta(reg, alteracao({ preco: { tipo: "fixo", minor: 1_250_000n }, stock: 7 })),
   );
   assert.equal(r.tipo, "ok");
   // O CAS correu (a versão é dele) e o ajuste também; o preço não mudou e não
@@ -289,7 +289,7 @@ test("KAM-099: repetir o mesmo pedido com a versao nova nao grava, nao audita e 
 test("KAM-099: sem nada a mudar e com a versao velha, a resposta e conflito e nao ok", async () => {
   const { cliente } = base([linha(TENANT_A, SKU, { versao: "2026-11-02T11:00:00.000009Z" })]);
   const r = await comRegisto(deps(cliente), ctx(), (reg) =>
-    alterarOferta(reg, alteracao({ precoMinor: 1_250_000n })),
+    alterarOferta(reg, alteracao({ preco: { tipo: "fixo", minor: 1_250_000n } })),
   );
   assert.equal(r.tipo, "conflito");
 });
@@ -318,10 +318,11 @@ test("KAM-099: uma oferta arquivada nao se edita, e responde NOT_FOUND", async (
 
 test("KAM-099 criterio 5: precos e stocks invalidos sao VALIDATION_ERROR sem ir a base", async () => {
   const invalidas: Partial<AlteracaoDeOferta>[] = [
-    { precoMinor: -1n },
-    { precoTipo: "sob_consulta", precoMinor: 100n },
-    { precoTipo: "fixo", precoMinor: null },
-    { precoTipo: "outro" as AlteracaoDeOferta["precoTipo"] },
+    { preco: { tipo: "fixo", minor: -1n } },
+    { preco: { tipo: "sob_consulta", minor: 100n } },
+    { preco: { tipo: "fixo", minor: null } },
+    { preco: null },
+    { preco: { tipo: "outro" as "fixo", minor: 100n } },
     { stock: -1 },
     { stock: 1.5 },
     { versao: "ontem" },
@@ -339,7 +340,7 @@ test("KAM-099 criterio 5: precos e stocks invalidos sao VALIDATION_ERROR sem ir 
 test("KAM-099: sob consulta grava-se sem preco", async () => {
   const { cliente } = base([linha(TENANT_A, SKU)]);
   const r = await comRegisto(deps(cliente), ctx(), (reg) =>
-    alterarOferta(reg, alteracao({ precoTipo: "sob_consulta", precoMinor: null })),
+    alterarOferta(reg, alteracao({ preco: { tipo: "sob_consulta", minor: null } })),
   );
   assert.equal(r.tipo, "ok");
   if (r.tipo !== "ok") return;
@@ -353,7 +354,7 @@ test("KAM-099 criterio 4: o preco gravado no painel e o que o getOfferView da a 
   const { cliente } = base([linha(TENANT_A, SKU)]);
   const antes = await comRegisto(deps(cliente), ctx(), (reg) => getOfferView(reg, SKU, new Date("2026-11-10T09:00:00Z")));
   assert.equal(antes.tipo === "ok" ? antes.valor.precoDisplay?.replace(/\s/g, " ") : null, "12 500 Kz");
-  await comRegisto(deps(cliente), ctx(), (reg) => alterarOferta(reg, alteracao({ precoMinor: 1_500_000n })));
+  await comRegisto(deps(cliente), ctx(), (reg) => alterarOferta(reg, alteracao({ preco: { tipo: "fixo", minor: 1_500_000n } })));
   const depois = await comRegisto(deps(cliente), ctx(), (reg) => getOfferView(reg, SKU, new Date("2026-11-10T09:00:00Z")));
   assert.equal(depois.tipo === "ok" ? depois.valor.precoDisplay?.replace(/\s/g, " ") : null, "15 000 Kz");
 });
@@ -372,12 +373,21 @@ test("KAM-099 criterio 4: gravar o mesmo preco sobre um preco vencido renova-o, 
   const agora = new Date("2026-11-10T09:00:00Z");
   const antes = await comRegisto(deps(cliente), ctx(), (reg) => getOfferView(reg, SKU, agora));
   assert.equal(antes.tipo === "ok" ? antes.valor.precoTipo : null, "a_partir_de");
-  const r = await comRegisto(deps(cliente), ctx(), (reg) => alterarOferta(reg, alteracao({ precoMinor: 1_250_000n })));
+  const r = await comRegisto(deps(cliente), ctx(), (reg) => alterarOferta(reg, alteracao({ preco: { tipo: "fixo", minor: 1_250_000n } })));
   assert.equal(r.tipo, "ok");
   assert.deepEqual(visto.escritas, ["preco"]);
   assert.equal(visto.auditorias.length, 1);
   const depois = await comRegisto(deps(cliente), ctx(), (reg) => getOfferView(reg, SKU, agora));
   assert.equal(depois.tipo === "ok" ? depois.valor.precoTipo : null, "fixo");
+});
+
+test("KAM-390: gravar so o stock nao renova um preco vencido nem mexe na validade", async () => {
+  const vencido = linha(TENANT_A, SKU, { preco_valido_ate: "2026-11-01T00:00:00.000Z" });
+  const { cliente, visto } = base([vencido]);
+  const r = await comRegisto(deps(cliente), ctx(), (reg) => alterarOferta(reg, alteracao({ preco: null, stock: 7 })));
+  assert.equal(r.tipo, "ok");
+  assert.equal(r.tipo === "ok" ? r.valor.precoValidoAte : null, "2026-11-01T00:00:00.000Z");
+  assert.ok(!visto.eventos.includes("catalog.price_changed"));
 });
 
 /** Os ficheiros `.ts` de uma raiz, sem `node_modules` nem `dist`. */

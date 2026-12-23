@@ -64,6 +64,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/hnd/index.ts` | O HND: a passagem a humano (KAM-019). |
 | `packages/core-ts/src/hnd/metricas.ts` | As métricas do HND (KAM-019). |
 | `packages/core-ts/src/hnd/provedor.ts` | O `HandoffProvider` sobre a base e o provedor (KAM-019). |
+| `packages/core-ts/src/hnd/rascunho.ts` | O rascunho do concierge no Chatwoot e a decisão do operador (KAM-377). |
 | `packages/core-ts/src/hnd/resposta.ts` | A resposta humana que sai ao cliente pelo Outbound (KAM-019, critério 6). |
 | `packages/core-ts/src/hnd/retoma.ts` | O cliente de `POST /internal/resume`: o HND pede ao AGR que retome (KAM-019). |
 
@@ -151,19 +152,36 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/servicos/arestas.py` | Os nos e as arestas do grafo de Servicos (§8.1, e o concierge do ADR-L005). |
 | `services/agr/src/kamba_agr/verticais/servicos/datas.py` | A leitura de datas e horas do texto do cliente, e o que ela recusa ler. |
 | `services/agr/src/kamba_agr/verticais/servicos/encaminhadores.py` | Os encaminhadores do grafo de Servicos — e todos sao funcoes puras do estado. |
-| `services/agr/src/kamba_agr/verticais/servicos/fakes.py` | O backend de ensaio da agenda — um *fake* por contrato das cinco tools. |
+| `services/agr/src/kamba_agr/verticais/servicos/fakes.py` | O backend de ensaio da agenda — um *fake* por contrato das seis tools. |
 | `services/agr/src/kamba_agr/verticais/servicos/grafo.py` | O `build_graph` do grafo de Servicos. E o alvo do `registry/servicos.yaml`. |
 | `services/agr/src/kamba_agr/verticais/servicos/nos.py` | Os nos do grafo de Servicos: os oito proprios, e a tabela com os reutilizados. |
 | `services/agr/src/kamba_agr/verticais/vendedor/__init__.py` | A vertical Vendedor: o grafo de §7, as suas tools e os seus nos. |
+| `services/agr/src/kamba_agr/verticais/vendedor/apoio.py` | O que todas as etapas do Vendedor usam (KAM-427): as portas e as `Dependencias`, |
 | `services/agr/src/kamba_agr/verticais/vendedor/arestas.py` | Os nos e as arestas do grafo do Vendedor (§7.3, o concierge e o modo degradado). |
+| `services/agr/src/kamba_agr/verticais/vendedor/carrinho.py` | Etapa **carrinho**: o no `cart_build` e o que propoe, refaz e guarda o carrinho. |
+| `services/agr/src/kamba_agr/verticais/vendedor/classificacao.py` | O no `classify`: decide por regras primeiro, e o modelo so se elas nao decidirem. |
+| `services/agr/src/kamba_agr/verticais/vendedor/classificador.py` | O classificador de intencao do Vendedor: o `kamba-router`, so quando as regras nao decidem (KAM-359). |
+| `services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py` | Etapa **confirmacao**: `confirm_gate` e `create_order`. |
 | `services/agr/src/kamba_agr/verticais/vendedor/degradado/__init__.py` | O sub-grafo deterministico do Vendedor (KAM-037, `docs/tecnica/02` §14). |
 | `services/agr/src/kamba_agr/verticais/vendedor/degradado/intencoes.py` | A intencao sem LLM, e o que o modo deterministico serve (criterios 2 e 4). |
 | `services/agr/src/kamba_agr/verticais/vendedor/degradado/nos.py` | O no do sub-grafo deterministico: o `degraded_menu` (KAM-037). |
 | `services/agr/src/kamba_agr/verticais/vendedor/degradado/textos.py` | Os textos estaticos do modo deterministico, e os identificadores de opcao. |
 | `services/agr/src/kamba_agr/verticais/vendedor/encaminhadores.py` | Os encaminhadores do §7.4 — e todos sao funcoes puras do estado. |
+| `services/agr/src/kamba_agr/verticais/vendedor/entrada.py` | Os nos que recebem o turno: `ingest`, `stt` e `guard_in`. |
+| `services/agr/src/kamba_agr/verticais/vendedor/envio.py` | Da resposta composta ao cliente: `validate`, `guard_out`, `send` e as respostas |
+| `services/agr/src/kamba_agr/verticais/vendedor/escolha.py` | Etapa **escolha**: que artigo da ultima oferta o cliente quer, e quantos. |
 | `services/agr/src/kamba_agr/verticais/vendedor/fakes.py` | Os backends de ensaio das cinco tools do Vendedor — *fakes* por contrato. |
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |
+| `services/agr/src/kamba_agr/verticais/vendedor/leitura.py` | O que a mensagem do cliente quer dizer, por regras e sem modelo. |
 | `services/agr/src/kamba_agr/verticais/vendedor/nos.py` | Os **vinte e quatro** nos do grafo do Vendedor (§7.3, §7.4) — e o §7.4 fixa |
+| `services/agr/src/kamba_agr/verticais/vendedor/orcamento.py` | O pedido de orcamento e o «Aceito» a uma proposta da loja (`quote_request`). |
+| `services/agr/src/kamba_agr/verticais/vendedor/pagamento.py` | Etapa **pagamento**: o cliente diz que ja pagou. |
+| `services/agr/src/kamba_agr/verticais/vendedor/passagem.py` | A passagem a pessoa (`handoff_*`) e os rascunhos do concierge (`draft_*`). |
+| `services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py` | Etapa **pesquisa**: procurar o artigo (`retrieve`, `tools_read`) e a loja |
+| `services/agr/src/kamba_agr/verticais/vendedor/pos_venda.py` | Etapa **pos-venda**: o estado de uma encomenda ja feita (`order_status`). |
+| `services/agr/src/kamba_agr/verticais/vendedor/quantidade.py` | Quantas unidades o cliente pediu (KAM-426). Puro: texto a entrada, leitura a saida. |
+| `services/agr/src/kamba_agr/verticais/vendedor/resposta.py` | O no `compose`: junta os *facts* do turno numa resposta. |
+| `services/agr/src/kamba_agr/verticais/vendedor/textos.py` | As frases fixas do Vendedor e os botoes partilhados. |
 
 ## services/agr/src/kamba_agr/dono/
 
@@ -178,6 +196,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 |---|---|
 | `services/agr/src/kamba_agr/concierge/__init__.py` | Modo concierge: a IA rascunha e o humano aprova (KAM-114). |
 | `services/agr/src/kamba_agr/concierge/consultas.py` | As instrucoes SQL do modo concierge (KAM-114). |
+| `services/agr/src/kamba_agr/concierge/hnd.py` | O `postDraft` pela rede interna: o rascunho vai ao anfitriao do HND (KAM-377). |
 | `services/agr/src/kamba_agr/concierge/maquina.py` | A maquina do rascunho: dominios, identificador, distancia e numero livre. |
 | `services/agr/src/kamba_agr/concierge/politica.py` | A politica `concierge` por *tenant* (KAM-114). |
 | `services/agr/src/kamba_agr/concierge/portas.py` | As portas do modo concierge (KAM-114). |

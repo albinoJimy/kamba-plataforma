@@ -112,6 +112,8 @@ TESTES_OBRIGATORIOS = (
     # profundidade genuina, e por isso a prova tem de a contornar.
     "o UPDATE ganha a corrida **sem** o lock: a atomicidade e da linha",
     "um echo fora de ordem nao faz a actividade humana andar para tras",
+    # KAM-425: a primeira definicao da loja, lida no servico.
+    "KAM-425: o silencio do dono e o que a loja escolheu, e o da outra loja fica na omissao",
 )
 
 #: Os ficheiros do modulo. A cobertura mede-se em **cada um**.

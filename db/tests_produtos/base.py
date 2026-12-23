@@ -68,6 +68,7 @@ class ComOfertas(ComBase):
                 # Pela ordem inversa das FK. Nenhuma apaga em cascata, de
                 # proposito — ver o `test_as_fk_nao_apagam_em_cascata`.
                 for tabela in (
+                    "catalog_imports",
                     "price_quotes",
                     "offer_terms",
                     "events_outbox",

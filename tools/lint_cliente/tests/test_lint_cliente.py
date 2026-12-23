@@ -229,6 +229,7 @@ class TestPalavras(unittest.TestCase):
         arvore = self._limpo()
         del arvore[palavras.CONTRATO_TS]
         arvore[palavras.VENDEDOR] = '_CANCELAMENTO = re.compile(r"(")\n_REGRAS_DE_INTENCAO = ()\n'
+        del arvore[palavras.ORCAMENTO]
         achados = palavras.verificar(arvore)
         self.assertEqual([a.split(" ")[1] for a in achados], ["fonte_desaparecida:"] * 3)
 

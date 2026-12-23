@@ -6,8 +6,10 @@
  *     POST  /painel/sair            revoga a sessão do painel
  *     GET   /painel/produtos        a lista, sem formulários (KAM-206)
  *     GET   /painel/produtos/:id    um produto, com o formulário (critério 2)
- *     PATCH /painel/produtos/:id    o preço, com `Idempotency-Key` e versão; o
- *                                   stock recusa-se — ver `./validacao.ts`
+ *     PATCH /painel/produtos/:id    o preço e, com a `COM_STOCK_DO_DONO`, o stock,
+ *                                   com `Idempotency-Key` e versão
+ *           /painel/importacao      a importação por CSV (KAM-390): ver o
+ *                                   `./importacao.ts`
  *     GET   /painel/encomendas      só leitura, por estado e data (critério 6)
  *     GET   /painel/encomendas/:id  uma encomenda
  *     POST  /painel/encomendas/:id/contacto
@@ -40,6 +42,12 @@
  *                                   de descarga de 24 h, pedidas ao AGR
  *     GET   /painel/social/descarga a ligação aberta: 302 para um URL do STO de
  *                                   cinco minutos, ou 404 — ver `./social.ts`
+ *     GET   /painel/definicoes      as definições da loja (KAM-425); 503 com a flag
+ *                                   desligada
+ *     PATCH /painel/definicoes/:chave
+ *                                   uma definição, com `Idempotency-Key` e a versão
+ *                                   lida; 409 com o valor em vigor se outra
+ *                                   gravação chegou primeiro
  *     GET   /painel/conversa        a conversa do dono com o Assistente (KAM-223),
  *                                   depois de uma entrada (`?depois={id}`)
  *     POST  /painel/conversa        uma mensagem do dono ao Assistente
@@ -177,6 +185,7 @@ import {
   type NumeroDaTroca,
   type TrocaDeTelefone,
 } from "@kamba/core-ts/dono";
+import { definicaoDe, valorAceite } from "@kamba/core-ts/definicoes";
 import { FASE_DA_RELIGACAO, GuiaRecusadoError } from "@kamba/core-ts/guia";
 import type { Logger } from "@kamba/core-ts/logger";
 import { provasEmFalta, type ProvasNaBase, type RespostaDoPedido } from "@kamba/core-ts/offboarding";
@@ -185,11 +194,14 @@ import { csp } from "../pagina.ts";
 import { enderecoDoPedido } from "../rotas.ts";
 import type { LeitorDoCanal } from "./canal.ts";
 import { ESTADOS_DA_ENCOMENDA, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
+import type { DefinicoesDoPainel } from "./definicoes.ts";
+import { lerAte, rotasDaImportacao } from "./importacao.ts";
 import { FORMA_DA_CHAVE, Idempotencia, type Deduplicacao, type Guardada } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import {
   cabecalhos,
   paginaDaEncomenda,
+  paginaDasDefinicoes,
   paginaDeEncomendas,
   paginaDeProdutos,
   paginaDoProduto,
@@ -355,30 +367,7 @@ async function corpoDaFoto(
 ): Promise<Uint8Array | "tipo" | "tamanho"> {
   const tipo = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (!(TIPOS_DA_FOTO_DO_PAINEL as readonly string[]).includes(tipo)) return "tipo";
-  const declarado = Number(c.req.header("content-length") ?? Number.NaN);
-  if (Number.isFinite(declarado) && declarado > maximo) return "tamanho";
-  const corpo = c.req.raw.body;
-  if (corpo === null) return new Uint8Array();
-  const leitor = corpo.getReader();
-  const partes: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await leitor.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maximo) {
-      await leitor.cancel().catch(() => undefined);
-      return "tamanho";
-    }
-    partes.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let posicao = 0;
-  for (const parte of partes) {
-    bytes.set(parte, posicao);
-    posicao += parte.byteLength;
-  }
-  return bytes;
+  return (await lerAte(c.req.raw, maximo)) ?? "tamanho";
 }
 
 /**
@@ -441,6 +430,8 @@ export class EstadoDoEncerramentoError extends Error {
 /** O que as rotas do painel precisam. */
 export interface OpcoesDoPainel {
   readonly comercio: Comercio;
+  /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 503. */
+  readonly definicoes?: DefinicoesDoPainel | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**
@@ -483,6 +474,11 @@ export interface OpcoesDoPainel {
   readonly encerramento?: EncerramentoDoPainel | undefined;
   /** O preço máximo em Kz (critério 5). */
   readonly precoMaximoKz?: bigint | undefined;
+  /**
+   * A `COM_STOCK_DO_DONO` (KAM-390): o campo da quantidade e a importação por CSV.
+   * Desligada por omissão. É a mesma do COM, e as duas ligam-se juntas.
+   */
+  readonly stockDoDono?: boolean | undefined;
   readonly relogio?: (() => Date) | undefined;
   readonly log?: Logger | undefined;
 }
@@ -592,6 +588,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   const idempotencia = opcoes.idempotencia ?? new Idempotencia(() => relogio().getTime());
   const metricas = opcoes.metricas ?? new MetricasDoPainel();
   const maximoKz = opcoes.precoMaximoKz ?? PRECO_MAXIMO_KZ_POR_OMISSAO;
+  const stockDoDono = opcoes.stockDoDono === true;
   const { comercio, log } = opcoes;
 
   const falhou = (rota: RotaDoPainel, motivo: MotivoDeErro): void => {
@@ -635,6 +632,11 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       fase: caso.fase,
       telefoneHmac,
     };
+  }
+
+  function recusarDefinicao(motivo: MotivoDeErro, erro: string, estado: number, renovar: Record<string, string> = {}) {
+    falhou("definicao_gravar", motivo);
+    return json({ erro }, estado, renovar);
   }
 
   const actor = (s: SessaoDoPainel) => ({ id: s.dono, traceId: randomUUID() });
@@ -693,7 +695,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       falhou("produtos", "indisponivel");
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada), 200, n, sessao.renovar);
+    return html(paginaDeProdutos(n, r.valor.itens, r.valor.truncada, stockDoDono), 200, n, sessao.renovar);
   });
 
   // **Um produto, pelo `get-offer`** (KAM-206): o formulário do preço saiu da
@@ -709,7 +711,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       return html(paginaSemSessao(n), 401, n);
     }
     const r = await comercio.obterOferta(sessao.s.tenantId, actor(sessao.s), c.req.param("id"));
-    if (r.tipo === "ok") return html(paginaDoProduto(n, r.valor), 200, n, sessao.renovar);
+    if (r.tipo === "ok") return html(paginaDoProduto(n, r.valor, stockDoDono), 200, n, sessao.renovar);
     const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
     falhou("produto", indisponivel ? "indisponivel" : "nao_encontrado");
     return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
@@ -746,7 +748,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       return json({ erro: "corpo" }, 400, renovar);
     }
     const sku = c.req.param("id");
-    const leitura = lerPedido(corpo, maximoKz);
+    const leitura = lerPedido(corpo, maximoKz, stockDoDono);
     if (leitura.tipo === "erro") {
       falhou("gravar", "invalido");
       return json({ erro: "campo", campo: leitura.campo }, 400, renovar);
@@ -765,23 +767,37 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       }
       if (lida.tipo !== "ok") return { estado: 503, corpo: { erro: "indisponivel" } };
       const antes = lida.valor;
-      if (!pedido.confirmarVariacao && pedeConfirmacao(antes.precoMinor, pedido.precoMinor)) {
+      const { preco } = pedido;
+      if (preco !== null && !pedido.confirmarVariacao && pedeConfirmacao(antes.precoMinor, preco.minor)) {
         return {
           estado: 422,
-          corpo: { erro: "confirmacao", variacao_pct: String(variacaoPct(antes.precoMinor, pedido.precoMinor)) },
+          corpo: { erro: "confirmacao", variacao_pct: String(variacaoPct(antes.precoMinor, preco.minor)) },
         };
       }
       // A segunda leitura da revogação: ver a nota do módulo.
       if (await opcoes.revogacoes.revogada(s)) return { estado: 401, corpo: { erro: "sessao" }, guardar: false };
       const r = await comercio.alterarOferta(s.tenantId, actor(s), {
         sku,
-        precoTipo: pedido.precoTipo,
-        precoMinor: pedido.precoMinor,
+        preco,
         versao: pedido.versao,
+        ...(pedido.stock === null ? {} : { stock: pedido.stock }),
       });
+      if (r.tipo === "ok" && pedido.stock !== null && r.valor.stockQuantidade !== pedido.stock) {
+        // O COM tem a `COM_STOCK_DO_DONO` desligada e não gravou a quantidade: um
+        // «gravado» aqui deixava o bot vender o que o dono pôs a zero.
+        return { estado: 503, corpo: { erro: "indisponivel" } };
+      }
       if (r.tipo === "ok") return { estado: 200, corpo: semBigInt({ versao: r.valor.versao, oferta: r.valor }) };
       if (r.tipo === "conflito") return { estado: 409, corpo: semBigInt({ erro: "conflito", versao: r.valor.versao, oferta: r.valor }) };
       if (r.erro === "NOT_FOUND") return { estado: 404, corpo: { erro: "nao_encontrado" } };
+      if (r.erro === "VALIDATION_ERROR" && pedido.stock !== null) {
+        // O COM recusa uma quantidade abaixo do reservado (KAM-390). Lê-se outra
+        // vez para dizer o mínimo de agora, e não o de quando a página abriu.
+        const agora = await comercio.obterOferta(s.tenantId, actor(s), sku);
+        if (agora.tipo === "ok" && pedido.stock < agora.valor.stockReservada) {
+          return { estado: 409, corpo: { erro: "stock_reservado", minimo: agora.valor.stockReservada } };
+        }
+      }
       if (r.erro === "VALIDATION_ERROR") return { estado: 400, corpo: { erro: "campo", campo: "pedido" } };
       return { estado: 503, corpo: { erro: "indisponivel" } };
     });
@@ -797,6 +813,20 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
     if (motivo !== null) falhou("gravar", motivo);
     if (estado === 200 && desfecho.tipo === "nova") log?.info({ outcome: "painel_oferta_gravada" });
     return json(resposta, estado, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
+  });
+
+  rotasDaImportacao(app, {
+    ligada: stockDoDono,
+    comercio,
+    maximoKz,
+    sessaoDe: async (cookie) => {
+      const aberta = await sessaoDe(cookie);
+      if (aberta === null) return null;
+      const { s, renovar } = aberta;
+      return { tenantId: s.tenantId, actor: actor(s), renovar, revogada: () => opcoes.revogacoes.revogada(s) };
+    },
+    pedido: (rota) => metricas.pedido(rota),
+    falhou,
   });
 
   app.get("/painel/encomendas", async (c) => {
@@ -982,6 +1012,83 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       status: 302,
       headers: { location: r.valor, "cache-control": "no-store", "referrer-policy": "no-referrer", ...sessao.renovar },
     });
+  });
+
+  // --------------------------------------------- as definições da loja (KAM-425)
+
+  app.get("/painel/definicoes", async (c) => {
+    metricas.pedido("definicoes");
+    const n = nonce();
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao === null) {
+      falhou("definicoes", "sem_sessao");
+      return html(paginaSemSessao(n), 401, n);
+    }
+    const r = await opcoes.definicoes?.listarDefinicoes(sessao.s.tenantId, actor(sessao.s));
+    if (r?.tipo !== "ok") {
+      falhou("definicoes", "indisponivel");
+      return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
+    }
+    return html(paginaDasDefinicoes(n, r.valor), 200, n, sessao.renovar);
+  });
+
+  // As mesmas barreiras do `PATCH /painel/produtos/:id`, pelas razões de lá: só JSON,
+  // `Idempotency-Key`, corpo com tecto e a segunda leitura da revogação.
+  app.patch("/painel/definicoes/:chave", async (c) => {
+    metricas.pedido("definicao_gravar");
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao === null) return recusarDefinicao("sem_sessao", "sessao", 401);
+    const { s, renovar } = sessao;
+    const definicoes = opcoes.definicoes;
+    if (definicoes === undefined) return recusarDefinicao("indisponivel", "indisponivel", 503, renovar);
+    if (!(c.req.header("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+      return recusarDefinicao("invalido", "tipo_de_conteudo", 415, renovar);
+    }
+    const idem = c.req.header("idempotency-key") ?? "";
+    if (!FORMA_DA_CHAVE.test(idem)) return recusarDefinicao("invalido", "idempotency_key", 400, renovar);
+    const texto = await c.req.text();
+    let corpo: Corpo;
+    try {
+      const lido: unknown = Buffer.byteLength(texto, "utf8") > CORPO_MAXIMO_DO_PAINEL ? null : JSON.parse(texto);
+      if (typeof lido !== "object" || lido === null || Array.isArray(lido)) throw new Error("corpo");
+      corpo = lido as Corpo;
+    } catch {
+      return recusarDefinicao("invalido", "corpo", 400, renovar);
+    }
+    const chave = c.req.param("chave");
+    const definicao = definicaoDe(chave);
+    if (definicao === undefined) return recusarDefinicao("nao_encontrado", "nao_encontrado", 404, renovar);
+    const { valor, versao } = corpo;
+    if (typeof versao !== "number" || !Number.isInteger(versao) || versao < 0) {
+      return recusarDefinicao("invalido", "versao", 400, renovar);
+    }
+    // O COM volta a conferir: isto poupa a chamada e dá o erro ao campo.
+    if (valor !== null && !valorAceite(definicao, valor)) return recusarDefinicao("invalido", "valor", 400, renovar);
+
+    const desfecho = await idempotencia.uma(
+      s.tenantId,
+      idem,
+      `definicao\u0000${chave}\u0000${canonico(corpo)}`,
+      async (): Promise<Guardada> => {
+        if (await opcoes.revogacoes.revogada(s)) return { estado: 401, corpo: { erro: "sessao" }, guardar: false };
+        const r = await definicoes.alterarDefinicao(s.tenantId, actor(s), { chave, valor, versao });
+        if (r.tipo === "ok") return { estado: 200, corpo: { definicao: r.valor } };
+        if (r.tipo === "conflito") return { estado: 409, corpo: { erro: "conflito", definicao: r.valor } };
+        if (r.erro === "VALIDATION_ERROR") return { estado: 400, corpo: { erro: "valor" } };
+        return { estado: 503, corpo: { erro: "indisponivel" } };
+      },
+    );
+    if (desfecho.tipo === "reutilizada") return recusarDefinicao("invalido", "idempotency_key_reutilizada", 422, renovar);
+    const { estado, corpo: resposta } = desfecho.resposta;
+    if (estado !== 200) {
+      falhou(
+        "definicao_gravar",
+        estado === 409 ? "conflito" : estado === 401 ? "sem_sessao" : estado >= 500 ? "indisponivel" : "invalido",
+      );
+    } else if (desfecho.tipo === "nova") {
+      log?.info({ outcome: "painel_definicao_gravada" });
+    }
+    return json(resposta, estado, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
   });
 
   // ------------------------------------------- a reconexão e a reentrada (KAM-190)

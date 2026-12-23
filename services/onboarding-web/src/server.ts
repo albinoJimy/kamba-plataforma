@@ -56,6 +56,7 @@
 import { serve } from "@hono/node-server";
 import pg from "pg";
 import { port, vigiarConjunto } from "@kamba/core-ts";
+import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
   ConversaDoDono,
   conversaPeloPool,
@@ -734,6 +735,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
   const { conversa, foto } = await montarConversa();
   return {
     comercio,
+    // KAM-425: só com `KAMBA_DEFINICOES_DA_LOJA=ligada`, como no COM e no `worker-canal`.
+    definicoes: definicoesLigadas(process.env) ? comercio : undefined,
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,
@@ -742,6 +745,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     // base é obrigatória). Ver a nota do módulo.
     idempotencia: NA_BASE ? new IdempotenciaNaBase(poolDe(URL_DA_APP, "idempotencia", LIGACOES_DA_IDEMPOTENCIA)) : undefined,
     precoMaximoKz: precoMaximoKz(process.env["PAINEL_PRECO_MAXIMO_KZ"]),
+    // KAM-390: a mesma do COM. Só «1» a liga.
+    stockDoDono: process.env["COM_STOCK_DO_DONO"]?.trim() === "1",
     reentrada: {
       otp,
       telefoneDoCaso: (id) => registo.telefoneDoCaso(id),
