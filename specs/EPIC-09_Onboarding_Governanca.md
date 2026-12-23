@@ -1601,7 +1601,7 @@ Implementar os níveis de confiança do tenant, o cálculo automático de subida
 
 ### Critérios de Aceitação
 
-- [ ] Níveis em `trust_level`: **0** = 5.000.000 (50.000 Kz, inicial); **1** = 15.000.000 (150.000 Kz, K1 completo); **2** = 50.000.000 (500.000 Kz, K2/selo; **não atribuível no Piloto** até ao KAM-439, que o abre por decisão do fundador de 2026-12-23). Valores em `entitlements.limites.tecto_pedido_minor` e configuráveis.
+- [ ] Níveis em `trust_level`: **0** = 5.000.000 (50.000 Kz, inicial); **1** = 15.000.000 (150.000 Kz, K1 completo); **2** = 50.000.000 (500.000 Kz, K2/selo; **não atribuível no Piloto** até ao KAM-439, que o abre por decisão do fundador de 2026-12-23: 20 vendas elegíveis a 10 compradores distintos em 60 dias). Valores em `entitlements.limites.tecto_pedido_minor` e configuráveis.
 - [x] Tenant novo nasce no nível 0 se `kyc_check.resultado = k1_ok`; sem K1 não há nível (nem produção).
 - [x] Pedido conta para subida se: `entregue` com confirmação do cliente, **sem disputa durante a janela anti-fraude de 14 dias** (*proposta*), valor ≥ 10.000 Kz (*proposta*) e comprador marcado `independente` por KAM-097. Sem a marca, **não conta** (fail-closed).
 - [x] Subida ao nível 1 exige ≥ 5 pedidos elegíveis em janela móvel de 30 dias **de ≥ 3 compradores distintos** (endurecimento proposto face à regra base); recalculo diário e em `order.delivered`.
