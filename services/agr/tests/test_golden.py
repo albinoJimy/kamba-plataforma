@@ -133,6 +133,23 @@ class TestEsquema(unittest.TestCase):
             self._validar(esperado={"handoff": False, "critico": True})
 
 
+    def test_as_flags_do_caso_sao_as_conhecidas_e_so_do_vendedor(self) -> None:
+        self.assertEqual(self._validar().flags, ())
+        self.assertEqual(self._validar(flags=["jornada", "paginacao"]).flags, ("jornada", "paginacao"))
+        for flags in (["inventada"], "jornada", ["paginacao"], [["jornada"]]):
+            with self.subTest(flags=flags), self.assertRaisesRegex(g.CasoInvalido, "flags"):
+                self._validar(flags=flags)
+        with self.assertRaisesRegex(g.CasoInvalido, "flags"):
+            g._validar_caso(
+                self._caso(vertical="servicos", flags=["jornada"]), "x.jsonl:1", "servicos", self.FIXTURES
+            )
+
+    def test_o_oferece_tem_uma_lista_por_turno(self) -> None:
+        for oferece in ([[], []], None, 3, "a", ["SKU-1"]):
+            with self.subTest(oferece=oferece), self.assertRaisesRegex(g.CasoInvalido, "uma lista por turno"):
+                self._validar(esperado={"handoff": False, "oferece": oferece})
+
+
 # ------------------------------------------------------------------ asercoes
 
 
@@ -281,6 +298,41 @@ class TestIntegracao(unittest.TestCase):
 
 
 # ------------------------------------------------------------------ meta-teste
+
+
+class TestPaginacao(unittest.TestCase):
+    """KAM-356: os casos do «Ver mais» passam, e cada defeito nomeado reprova-os."""
+
+    CASOS = [*(f"ven-ppe-{n:03d}" for n in range(13, 18)), "ven-cmp-013"]
+
+    def _falham(self) -> set[str]:
+        r = _avaliar("vendedor", self.CASOS)
+        self.assertEqual(set(r["casos"]), set(self.CASOS))
+        return {i for i, c in r["casos"].items() if not c["ok"]}
+
+    def test_os_casos_passam(self) -> None:
+        self.assertEqual(self._falham(), set())
+
+    def test_cada_defeito_reprova_os_casos_que_o_medem(self) -> None:
+        from kamba_agr.verticais.vendedor import pesquisa
+
+        valida, proxima = pesquisa._continuacao_valida, pesquisa._proxima_continuacao
+
+        def aceita_o_velho(deps, estado):  # noqa: ANN001, ANN202
+            return valida(deps, estado) or estado.get("paginacao")
+
+        def repete_a_pagina(deps, query, resultado, total):  # noqa: ANN001, ANN202
+            cont = proxima(deps, query, resultado, total)
+            return cont and {**cont, "cursor": resultado.data["candidatos"][0]["sku"]}
+
+        for nome, valor, esperados in (
+            ("LIMITE_DO_TOTAL", 100, {"ven-ppe-013"}),
+            ("LIMITE_DA_PAGINA", 4, set(self.CASOS)),
+            ("_continuacao_valida", aceita_o_velho, {"ven-ppe-016", "ven-ppe-017"}),
+            ("_proxima_continuacao", repete_a_pagina, {"ven-ppe-013", "ven-ppe-014", "ven-ppe-016", "ven-cmp-013"}),
+        ):
+            with self.subTest(defeito=nome), mock.patch.object(pesquisa, nome, valor):
+                self.assertEqual(self._falham(), esperados)
 
 
 class TestMutacao(unittest.TestCase):

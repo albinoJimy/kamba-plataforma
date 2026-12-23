@@ -114,7 +114,9 @@ corre em k3s, como `staging`, e autorizou preparar o serviço de pagamentos para
 o *compose* deixa de ser a forma de correr `prod` e passa a ser a descrição de onde os manifestos se geram. Na linha
 (m), o `pay` está no *compose* de `prod` com o ProxyPay desligado, e o que continua a ser só de `staging` são as
 *flags* ligadas: o serviço recusa arrancar com elas noutro ambiente, e o `test_pay_em_prod.py` do `compose_prod`
-prende o que o ficheiro de `prod` diz.
+prende o que o ficheiro de `prod` diz. Na linha (c), os manifestos de `prod` (`infra/k3s/prod/`) levam os segredos por
+um objecto do cluster, como os de `staging`: a emenda está proposta no §10 do ADR-L002. **O que não muda:** os
+comandos que falam com um cluster recusam tudo o que não seja `staging`, e nada está instalado em `prod`.
 
 O perfil `staging-obs` fica fora, como o KAM-272 e o KAM-273 pedem.
 
