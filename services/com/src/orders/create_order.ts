@@ -2,9 +2,10 @@
  * A *saga* de `createOrder`, idempotente por `intent_key` (KAM-046).
  *
  * ```text
- * T1  INSERT order_intents … ON CONFLICT (tenant_id, intent_key) DO NOTHING
- *     perdeu?  ->  lê o recibo e decide (quatro casos)
- *     ganhou?  ->  revalida preço e stock, confronta o tecto do tenant
+ * T1  lê o recibo: se já decide, responde por ele (KAM-451)
+ *     senão, revalida preço, stock e o tecto do tenant
+ *     INSERT order_intents … ON CONFLICT (tenant_id, intent_key) DO NOTHING
+ *     perdeu?  ->  lê o recibo e decide (os casos da tabela)
  * --  Registo: criar a encomenda com metadata.intent_key   (não existe na Fase 0)
  * T2  escreve orders_mirror + order.created no outbox, e fecha o recibo
  * ```
@@ -569,96 +570,46 @@ type DesfechoDaFase1 =
   | { readonly tipo: "repeticao"; readonly orderId: string }
   | { readonly tipo: "erro"; readonly erro: ErroDaCriacao };
 
+/** O que a revalidação deu: a proposta de agora, ou a recusa. */
+type Revalidacao =
+  | { readonly tipo: "ok"; readonly proposta: Proposta }
+  | { readonly tipo: "erro"; readonly erro: ErroDaCriacao };
+
 /**
- * A fase 1 do §6.3: revalida, decide, e **só então** reserva o recibo.
+ * O recibo que já decide este pedido, ou `null` se nenhum decide (KAM-451).
  *
- * Corre inteira numa transacção que confirma antes de a fase 2 começar, e é essa
- * confirmação que torna o `em_curso` observável. Ver a nota do módulo.
- *
- * ## A ordem mudou, e a razão é que a antiga fechava o carrinho por dois minutos
- *
- * A primeira versão reservava o recibo **primeiro** e revalidava depois. O
- * `comTenant` **confirma** quando o trabalho devolve um valor e só desfaz num
- * `throw` (`packages/core-ts/src/tenant_guard/index.ts`), pelo que toda a recusa
- * posterior ao `INSERT` — `PRICE_CHANGED`, `LIMIT_EXCEEDED`, `OUT_OF_STOCK`, o
- * `VALIDATION_ERROR` do `cart_id` — **confirmava** um recibo `em_curso` e
- * devolvia o erro.
- *
- * O que isso fazia, medido: um preço que muda não muda nenhuma das quatro partes
- * da chave nem as linhas do rascunho, pelo que o cliente que aceita o preço novo
- * volta com a **mesma** `intent_key` e o **mesmo** `draft_hash`, encontra o
- * recibo `em_curso` recente, espera três segundos e recebe `UPSTREAM_TIMEOUT`.
- * O caminho normal do critério 6 ficava fechado dois minutos depois de uma
- * recusa legítima, e cada recusa deixava um recibo órfão que ninguém limpa —
- * porque um recibo sem encomenda não é nenhum dos cinco tipos de divergência do
- * §10.3. Achado da revisão adversarial.
- *
- * A correcção é a ordem: **nada se escreve antes de a decisão estar tomada**. As
- * duas leituras que a revalidação paga (os termos e a cotação) são `SELECT`, e
- * N concorrentes pagam-nas N vezes — é o preço de uma recusa não deixar rasto, e
- * é mais barato do que um carrinho envenenado.
- *
- * ## O anel procura-se **antes** do `INSERT`, e só quando há anel
- *
- * O `INSERT … ON CONFLICT (tenant_id, intent_key) DO NOTHING` desempata pela
- * chave **actual**: um recibo derivado com a versão anterior do segredo não
- * gera conflito nenhum, a saga ganha, e nasce uma **segunda** encomenda para o
- * mesmo rascunho — a unicidade da revisão `0030` não junta o que a derivação
- * separou. Medido: duas linhas em `orders_mirror`, e o `SQL_LER_INTENCAO` nunca
- * corrido. Era o anel a ser código morto na saga, com a propriedade contrária
- * escrita no §3.44 do dicionário e no inventário de segredos.
- *
- * Por isso, quando o anel tem mais do que uma versão, procura-se o recibo pelas
- * **antigas** antes de inserir pela actual. Com uma versão só — que é o caso
- * comum e o de sempre até à primeira rotação — não há leitura a mais: o `INSERT`
- * serializa como serializava.
- *
- * A janela que fica é a da própria rotação: dois chamadores concorrentes podem
- * os dois ler o recibo antigo, e aí o que os separa é o estado dele (um replay,
- * ou uma espera, ou o `UPDATE` condicional da retoma). É estreita por construção
- * e está dita.
+ * Decide um `concluida` (a encomenda existe), um `em_curso` recente (está a nascer, e
+ * espera-se) e um de outro rascunho. **Não decide** o que se retoma: esse volta a criar, e
+ * criar pede o preço e o stock de agora. Lê todas as versões do anel e não só a mais
+ * recente: com dois recibos, quem vale é a encomenda que existe.
  */
-export async function reservarIntencao(
+async function decididoPorRecibo(
   e: Encomendas,
-  m: MontagemDaCriacao,
-  pedido: PedidoDeCriacao,
   chaves: readonly string[],
   hash: Buffer,
   agora: Date,
-): Promise<DesfechoDaFase1> {
-  const chaveActual = chaves[0] as string;
+): Promise<DesfechoDaFase1 | null> {
+  let primeiro: DesfechoDaFase1 | null = null;
+  for (const recibo of await lerRecibos(e, chaves)) {
+    const decidido = decidirSobreRecibo(recibo, hash, agora);
+    if (decidido.tipo === "repeticao") return decidido;
+    if (decidido.tipo !== "retomar") primeiro ??= decidido;
+  }
+  return primeiro;
+}
 
-  // ------------------------------------------- 1. revalidar, sem escrever nada
-
+/** Preço, stock e tecto de agora (critério 6). Só lê. */
+async function revalidar(
+  e: Encomendas,
+  m: MontagemDaCriacao,
+  pedido: PedidoDeCriacao,
+  agora: Date,
+): Promise<Revalidacao> {
   const proposta = await proposeCart(e, m.anel, pedido.rascunho, agora);
   if (proposta.tipo === "erro") {
     return { tipo: "erro", erro: doDominio(proposta.erro) };
   }
   const valor = proposta.valor;
-
-  if (
-    pedido.cartId !== undefined &&
-    !cartIdValido(
-      m.anel,
-      {
-        tenantId: e.ctx.tenantId,
-        contactId: pedido.rascunho.contactId,
-        draftId: pedido.rascunho.draftId,
-        draftVersion: pedido.rascunho.draftVersion,
-      },
-      pedido.cartId,
-    )
-  ) {
-    // **Pelo `cartIdValido` e não por `!==`**, e são duas diferenças: ele
-    // compara em tempo constante — o candidato vem de fora, e uma comparação
-    // que sai no primeiro caractere diferente mede quantos acertou — e conhece
-    // as **duas** versões do anel, pelo que um `cart_id` emitido antes de uma
-    // rotação continua a valer. A primeira versão fazia
-    // `pedido.cartId !== valor.cartId`, que não tem nenhuma das duas; achado da
-    // revisão adversarial, que notou também que a caixa 5 do DoD afirmava o
-    // contrário do que o código fazia.
-    return { tipo: "erro", erro: "VALIDATION_ERROR" };
-  }
 
   // O critério 6: «mudança devolve `PRICE_CHANGED` … e não cria».
   if (valor.totalMinor !== pedido.totalEsperadoMinor) {
@@ -689,6 +640,133 @@ export async function reservarIntencao(
     Number(valor.totalMinor),
   );
   if (!tecto.cabe) return { tipo: "erro", erro: "LIMIT_EXCEEDED" };
+  return { tipo: "ok", proposta: valor };
+}
+
+/**
+ * O recibo, e só se ele não decidir é que se revalida (KAM-451).
+ *
+ * Uma recusa relê o recibo: a primeira volta pode ter confirmado entre a leitura e a
+ * medição, e então quem gastou o stock foi ela. A reserva confirma com o recibo já escrito,
+ * pelo que quem a vê também o vê. Só as recusas pagam a segunda leitura.
+ *
+ * **Fica uma janela**, anterior a isto: o recibo retomado guarda o `criado_at` antigo, que a
+ * `kamba_app` não pode escrever (revisão `0030`), e com mais de dois minutos lê-se como
+ * abandonado. Se o preço ou o tecto mudarem nesse instante, recusa-se com a encomenda a nascer.
+ */
+async function decidirOuRevalidar(
+  e: Encomendas,
+  m: MontagemDaCriacao,
+  pedido: PedidoDeCriacao,
+  chaves: readonly string[],
+  hash: Buffer,
+  agora: Date,
+): Promise<Revalidacao | DesfechoDaFase1> {
+  const decidido = await decididoPorRecibo(e, chaves, hash, agora);
+  if (decidido !== null) return decidido;
+  const revalidado = await revalidar(e, m, pedido, agora);
+  if (revalidado.tipo === "ok") return revalidado;
+  return (await decididoPorRecibo(e, chaves, hash, agora)) ?? revalidado;
+}
+
+/**
+ * A fase 1 do §6.3: lê o recibo, revalida, e **só então** o reserva.
+ *
+ * Corre inteira numa transacção que confirma antes de a fase 2 começar, e é essa
+ * confirmação que torna o `em_curso` observável. Ver a nota do módulo.
+ *
+ * ## A ordem mudou, e a razão é que a antiga fechava o carrinho por dois minutos
+ *
+ * A primeira versão reservava o recibo **primeiro** e revalidava depois. O
+ * `comTenant` **confirma** quando o trabalho devolve um valor e só desfaz num
+ * `throw` (`packages/core-ts/src/tenant_guard/index.ts`), pelo que toda a recusa
+ * posterior ao `INSERT` — `PRICE_CHANGED`, `LIMIT_EXCEEDED`, `OUT_OF_STOCK`, o
+ * `VALIDATION_ERROR` do `cart_id` — **confirmava** um recibo `em_curso` e
+ * devolvia o erro.
+ *
+ * O que isso fazia, medido: um preço que muda não muda nenhuma das quatro partes
+ * da chave nem as linhas do rascunho, pelo que o cliente que aceita o preço novo
+ * volta com a **mesma** `intent_key` e o **mesmo** `draft_hash`, encontra o
+ * recibo `em_curso` recente, espera três segundos e recebe `UPSTREAM_TIMEOUT`.
+ * O caminho normal do critério 6 ficava fechado dois minutos depois de uma
+ * recusa legítima, e cada recusa deixava um recibo órfão que ninguém limpa —
+ * porque um recibo sem encomenda não é nenhum dos cinco tipos de divergência do
+ * §10.3. Achado da revisão adversarial.
+ *
+ * A correcção é a ordem: **nada se escreve antes de a decisão estar tomada**. As
+ * duas leituras que a revalidação paga (os termos e a cotação) são `SELECT`, e
+ * N concorrentes pagam-nas N vezes — é o preço de uma recusa não deixar rasto, e
+ * é mais barato do que um carrinho envenenado.
+ *
+ * ## O recibo lê-se **antes** de revalidar (KAM-451)
+ *
+ * Se a resposta da primeira volta se perde, o AGR repete o mesmo pedido, e a
+ * revalidação recusava-o por causa da própria encomenda: `OUT_OF_STOCK` da
+ * reserva dela, ou `PRICE_CHANGED` se o preço mudou entretanto. Para o AGR são
+ * respostas definitivas, e ao preço mudado ele propõe um carrinho novo: o cliente
+ * confirmava e ficava com duas. Ler primeiro não reabre o defeito de cima, porque
+ * continua a não se escrever nada antes de decidir.
+ *
+ * ## O anel procura-se **antes** do `INSERT`, e só quando há anel
+ *
+ * O `INSERT … ON CONFLICT (tenant_id, intent_key) DO NOTHING` desempata pela
+ * chave **actual**: um recibo derivado com a versão anterior do segredo não
+ * gera conflito nenhum, a saga ganha, e nasce uma **segunda** encomenda para o
+ * mesmo rascunho — a unicidade da revisão `0030` não junta o que a derivação
+ * separou. Medido: duas linhas em `orders_mirror`, e o `SQL_LER_INTENCAO` nunca
+ * corrido. Era o anel a ser código morto na saga, com a propriedade contrária
+ * escrita no §3.44 do dicionário e no inventário de segredos.
+ *
+ * Por isso, quando o anel tem mais do que uma versão, procura-se o recibo pelas
+ * **antigas** antes de inserir pela actual. Com uma versão só, quem serializa é o
+ * `INSERT`, e a leitura do recibo que a precede não decide a corrida.
+ *
+ * A janela que fica é a da própria rotação: dois chamadores concorrentes podem
+ * os dois ler o recibo antigo, e aí o que os separa é o estado dele (um replay,
+ * ou uma espera, ou o `UPDATE` condicional da retoma). É estreita por construção
+ * e está dita.
+ */
+export async function reservarIntencao(
+  e: Encomendas,
+  m: MontagemDaCriacao,
+  pedido: PedidoDeCriacao,
+  chaves: readonly string[],
+  hash: Buffer,
+  agora: Date,
+): Promise<DesfechoDaFase1> {
+  const chaveActual = chaves[0] as string;
+
+  // **Pelo `cartIdValido` e não por `!==`**, e são duas diferenças: ele
+  // compara em tempo constante — o candidato vem de fora, e uma comparação
+  // que sai no primeiro caractere diferente mede quantos acertou — e conhece
+  // as **duas** versões do anel, pelo que um `cart_id` emitido antes de uma
+  // rotação continua a valer. A primeira versão fazia
+  // `pedido.cartId !== valor.cartId`, que não tem nenhuma das duas; achado da
+  // revisão adversarial, que notou também que a caixa 5 do DoD afirmava o
+  // contrário do que o código fazia.
+  //
+  // Antes do recibo, para que uma repetição também tenha de o citar.
+  if (
+    pedido.cartId !== undefined &&
+    !cartIdValido(
+      m.anel,
+      {
+        tenantId: e.ctx.tenantId,
+        contactId: pedido.rascunho.contactId,
+        draftId: pedido.rascunho.draftId,
+        draftVersion: pedido.rascunho.draftVersion,
+      },
+      pedido.cartId,
+    )
+  ) {
+    return { tipo: "erro", erro: "VALIDATION_ERROR" };
+  }
+
+  // --------------------- 1. o recibo, e só depois revalidar; nada se escreve
+
+  const revalidado = await decidirOuRevalidar(e, m, pedido, chaves, hash, agora);
+  if (revalidado.tipo !== "ok") return revalidado;
+  const valor = revalidado.proposta;
 
   // ----------------------------- 2. o anel: há recibo sob uma versão anterior?
 
@@ -961,8 +1039,8 @@ export async function concluirIntencao(
  */
 async function esperarPorOutra(
   m: MontagemDaCriacao,
+  pedido: PedidoDeCriacao,
   chaves: readonly string[],
-  contactId: string,
   hash: Buffer,
 ): Promise<ResultadoDaCriacao> {
   const dormir = m.dormir ?? dormirPorOmissao;
@@ -980,25 +1058,25 @@ async function esperarPorOutra(
   for (let volta = 0; volta < tecto; volta += 1) {
     await dormir(INTERVALO_DE_ESPERA_MS);
     const desfecho = await m.abrir<ResultadoDaCriacao | null>(async (e) => {
-      const recibos = await lerRecibos(e, chaves);
-      const recibo = recibos[0];
-      if (recibo === undefined) return null;
-      if (!mesmoDraftHash(recibo.draftHash, hash)) {
-        return recusar("INTENT_REUSED_WITH_DIFFERENT_CONTENT");
+      // A saga de que se espera pode ter acabado em `falhada`, sem stock: então a recusa
+      // é a de agora, e não se gasta o resto da espera para dizer «não sei».
+      const visto = await decidirOuRevalidar(e, m, pedido, chaves, hash, relogio());
+      if (visto.tipo === "erro") {
+        return visto.erro === "UPSTREAM_TIMEOUT" ? null : recusar(visto.erro);
       }
-      if (recibo.estado !== "concluida" || recibo.orderId === null) return null;
+      if (visto.tipo !== "repeticao") return null;
       // O facto do critério 8 vale também aqui, e aponta para **outra**
       // encomenda: o `$5` exclui esta chave, pelo que o que ele devolve é um
       // pedido anterior do mesmo contacto com o mesmo rascunho — que é
       // exactamente a pergunta que o agente tem de fazer.
       const porPagar = await pedidoPorPagar(
         e,
-        contactId,
+        pedido.rascunho.contactId,
         hash,
         chaveActual,
         relogio(),
       );
-      const encomenda = await encomendaDoRecibo(e, recibo.orderId, porPagar);
+      const encomenda = await encomendaDoRecibo(e, visto.orderId, porPagar);
       if (encomenda === null) return recusar("UPSTREAM_DOWN");
       return { tipo: "ok", valor: encomenda };
     });
@@ -1071,8 +1149,8 @@ export async function createOrder(
     if (fase1.erro !== "UPSTREAM_TIMEOUT") return recusar(fase1.erro);
     return await esperarPorOutra(
       m,
+      pedido,
       chaves,
-      pedido.rascunho.contactId,
       hash,
     );
   }

@@ -1221,8 +1221,8 @@ que ficou, para o `cart_id` do botão ser o do que o cliente vê. Quatro regras 
 - **Um turno repetido** parte das linhas de antes dele (`cart.antes`), mas a identidade compara-se com a do
   *checkpoint*. Se o preço ou o stock mudou entre as duas voltas, o botão da primeira recusa-se.
 - **Uma encomenda que pode ter nascido não se propõe outra vez.** Se uma volta do `create_order` caiu e a
-  seguinte recusou, trata-se como a queda: o COM mede o stock antes de ler o recibo, e recusa a
-  repetição pela reserva dela própria.
+  seguinte recusou, trata-se como a queda. O COM lê o recibo antes de medir o stock (KAM-451), e só numa janela
+  estreita recusa uma encomenda a nascer; os limites estão no ticket.
 - **«Tira a camisa» e «não quero o perfume»** tiram uma linha, e «finalizar» mostra o resumo. Nenhuma
   encomenda se cria por texto. As frases estão em `frases_do_carrinho.py`, por regras, sem modelo.
 - **Um número sozinho** é do último artigo falado; se o COM recusou mais do que um, não é de nenhum.

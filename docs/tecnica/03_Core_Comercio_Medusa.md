@@ -663,7 +663,7 @@ draft_hash = SHA-256(linhas canonicalizadas || entrega_modo)
 
 Algoritmo (`createOrder`):
 
-1. `INSERT INTO order_intents (tenant_id, intent_key, draft_hash) ... ON CONFLICT (tenant_id, intent_key) DO NOTHING RETURNING *`.
+1. Ler o recibo da `intent_key`. Se já decide (passo 2), responde-se por ele **antes** de revalidar preço, stock e tecto: a reserva da própria encomenda não pode recusar a sua repetição (KAM-451). Senão, revalida-se, e só depois `INSERT INTO order_intents (tenant_id, intent_key, draft_hash) ... ON CONFLICT (tenant_id, intent_key) DO NOTHING RETURNING *`.
 2. Se **não inseriu** (já existe): se `draft_hash` difere ⇒ erro `INTENT_REUSED_WITH_DIFFERENT_CONTENT` (bug do chamador); senão devolver a encomenda existente (`concluida`) ou aguardar `em_curso` (poll ≤ 3 s) — **mesma resposta** para N toques.
 3. Se inseriu: abrir *saga* — criar encomenda no Registo (com `metadata.intent_key`) e depois, **numa só transacção**, escrever `orders_mirror` (+ `numero_publico`), reservar o stock das linhas que o levam (§6.4), `order.created` no *outbox*, `order_intents.estado='concluida'`. Sem stock, a transacção desfaz-se: não há encomenda, reserva nem evento. As linhas `confirmar_dono` reservam depois (§7.3). Cada passo idempotente por `intent_key`.
 4. Falha a meio ⇒ o *job* de reconciliação (§10.3) procura encomendas do Registo com `intent_key` sem espelho e completa; intenções `em_curso` > 2 min são retomadas ou marcadas `falhada`.

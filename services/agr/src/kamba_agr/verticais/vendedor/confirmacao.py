@@ -141,7 +141,8 @@ def create_order(deps: Dependencias):
         if deps.varias_linhas and caida and not resultado.ok:
             # KAM-392. A primeira volta pode ter criado a encomenda **e reservado o stock**, e
             # a segunda recebe entao `OUT_OF_STOCK` da propria reserva. Propor o carrinho outra
-            # vez era pedir a segunda encomenda: trata-se como a queda que foi.
+            # vez era pedir a segunda encomenda: trata-se como a queda que foi. Desde o KAM-451 o
+            # COM devolve a que existe; isto cobre as janelas que ele deixa, escritas no ticket.
             resultado = caida[0]
         if not resultado.ok and _aviso_do_erro(resultado) == PRICE_CHANGED:
             # KAM-290. O preco mudou entre a proposta e a confirmacao: o §6.5
