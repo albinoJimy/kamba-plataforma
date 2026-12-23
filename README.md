@@ -5,8 +5,8 @@ Plataforma WhatsApp-native de comércio conversacional para PMEs em Angola.
 Este ficheiro é o arranque de **engenharia**. O produto, as decisões e o backlog
 estão no conjunto documental: comece por [`specs/INDICE.md`](specs/INDICE.md).
 
-> **Nada aqui está ratificado.** A Carta, o dicionário de dados e a classificação
-> dos ADRs são propostas até o fundador as aprovar.
+> **A Carta está ratificada** pelo fundador desde 2026-12-23, com a classificação dos
+> ADRs que ela traz. O dicionário de dados e o backlog continuam propostas.
 
 ---
 
@@ -220,7 +220,7 @@ verifica assinaturas, o AGR não tem grafo, o COM não arranca o Medusa.
 | Arquitectura, ADR-001…ADR-020, decisões abertas D1…D13 | [`docs/tecnica/00_Arquitectura_Solucao.md`](docs/tecnica/00_Arquitectura_Solucao.md) |
 | Como se chama cada coisa | [`specs/02_Dicionario_de_Dados_Canonico.md`](specs/02_Dicionario_de_Dados_Canonico.md) |
 | DoR, DoD, gates, convenções, template de PR | [`specs/01_Engineering_Standards_e_Handoff.md`](specs/01_Engineering_Standards_e_Handoff.md) |
-| Backlog mestre (451 tickets) | [`specs/INDICE.md`](specs/INDICE.md) §4 |
+| Backlog mestre (453 tickets) | [`specs/INDICE.md`](specs/INDICE.md) §4 |
 | Topologia, operação, CI/CD | [`docs/tecnica/09_Topologia_Operacao_Escala.md`](docs/tecnica/09_Topologia_Operacao_Escala.md) |
 | Segurança, conformidade, cadeia de abastecimento | [`docs/tecnica/08_Seguranca_Conformidade.md`](docs/tecnica/08_Seguranca_Conformidade.md) |
 | Licenças e versões verificadas | [`docs/tecnica/evidencia/E4_Stack_Licencas.md`](docs/tecnica/evidencia/E4_Stack_Licencas.md) |

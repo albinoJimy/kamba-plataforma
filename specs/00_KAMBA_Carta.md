@@ -4,9 +4,9 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | **Carta** — autoridade sobre a forma do produto no Piloto, as decisões e o *done* |
-| Versão | **1.0 — PROPOSTA (por ratificar pelo fundador)** |
-| Data | Outubro de 2026 |
-| Estatuto | Uma vez ratificada, é a fonte única sobre *o que construímos no Piloto* e *o que está decidido*. Até à ratificação, nenhuma decisão aqui é FIXA. |
+| Versão | **1.8 — RATIFICADA pelo fundador (2026-12-23)** |
+| Data | Dezembro de 2026 (emissão: Outubro de 2026) |
+| Estatuto | É a fonte única sobre *o que construímos no Piloto* e *o que está decidido*. As decisões FIXAS só mudam por emenda (§6); as CONDICIONAIS e as ABERTAS continuam como o §4 as dá, e os limiares marcados *proposta* continuam proposta. |
 
 ---
 
@@ -34,18 +34,19 @@ Esta Carta é deliberadamente curta. Não repete o *quê/como* (isso é o `00_Sy
 | **Execução** | `specs/EPIC-*.md` → tickets KAM-NNN | Decompõem e medem-se contra o DoD desta Carta |
 | **Engenharia** | `specs/01_Engineering_Standards_e_Handoff.md` | DoR/DoD por ticket, gates, convenções |
 
-Em divergência sobre **a forma do produto ou o estado de uma decisão**, prevalece esta Carta (depois de ratificada). Em divergência técnica de detalhe, prevalece `../docs/tecnica/`.
+Em divergência sobre **a forma do produto ou o estado de uma decisão**, prevalece esta Carta. Em divergência técnica de detalhe, prevalece `../docs/tecnica/`.
 
-## 2. A forma do produto (PROPOSTA)
+## 2. A forma do produto
 
 > **A KAMBÁ do Piloto é um serviço que dá a uma PME formal angolana um assistente de atendimento e venda no seu próprio número de WhatsApp (Fluxo A, via Cloud API com coexistência), onboardado de forma automática e self-service, que responde a clientes, vende produtos e marca serviços com números sempre vindos de ferramentas, e confirma pagamentos só por evento autenticado — sem nunca deter fundos de terceiros.**
 
 - **É:** um produto B2B por assinatura, com duas verticais de atendimento (**Vendedor** e **Serviços/Rececionista**) **e até quatro módulos de entrada** *owner-facing* (**Catálogo AI**, **Foto de produtos AI**, **Social AI** para publicação manual, **Orçamento expresso**), sobre um core partilhado, para PMEs **formais ou em formalização** (segmento A) em Luanda. Os módulos de entrada captam a PME e dão-lhe valor desde o primeiro dia, mesmo antes de o WhatsApp estar ligado (ADR-020).
+- **Inclui também (emenda 1.8, decisão do fundador de 2026-12-22):** a entrega ao domicílio feita **pela própria loja**, com zonas e taxa (KAM-395, KAM-396, KAM-408); os indicadores de vendas por loja (KAM-412); a pesquisa por significado (KAM-415), que só liga em produção com um destino autorizado *(a confirmar por parecer)*; e o comprovativo não fiscal da venda (KAM-407).
 - **NÃO é (no Piloto):**
   - um assistente de consumo no número da plataforma, nem Fluxo B, PME light ou índice federado (ADR-011; D2);
   - um marketplace com fundos retidos, escrow ou payouts (ADR-004; D8);
   - uma rede de agentes de campo (ADR-019);
-  - um Kambá Score, AdsEngine, logística ou vitrine pública (Clusters/Escala);
+  - um Kambá Score, AdsEngine, rede de logística com estafetas de terceiros ou vitrine pública (Clusters/Escala);
   - uma app móvel: a interface é o WhatsApp mais um painel web mínimo;
   - publicação automática em redes sociais, Arquivo AI, Compras AI, consignação ou clube digital (Diferidos; D13).
 - **Quem paga:** a PME, por **assinatura**; comissão sobre transacção desligada (ADR-017).
@@ -57,15 +58,15 @@ Os documentos `../docs/exploracao/01`–`../docs/exploracao/13` descrevem a **vi
 
 ## 4. Registo único de decisões
 
-Cada decisão tem um estado: **FIXA** (não se re-litiga sem emenda), **CONDICIONAL** (fixa na invariante, dependente de um gatilho externo nomeado) ou **ABERTA** (por decidir, com dono e escalada). *Todas as classificações abaixo são propostas até à ratificação.*
+Cada decisão tem um estado: **FIXA** (não se re-litiga sem emenda), **CONDICIONAL** (fixa na invariante, dependente de um gatilho externo nomeado) ou **ABERTA** (por decidir, com dono e escalada). As classificações abaixo foram ratificadas pelo fundador a 2026-12-23.
 
 ### 4.1 Decisões arquitecturais (ADRs, `../docs/tecnica/00` §8)
 
-| ADR | Assunto | Estado proposto | Gatilho / nota |
+| ADR | Assunto | Estado | Gatilho / nota |
 |---|---|---|---|
 | ADR-001 | Cloud API + coexistência; Tech Provider; Embedded Signup v4; GWY único | **CONDICIONAL** | Coexistência em +244 NÃO VERIFICADA → KAM-100 |
 | ADR-002 | LangGraph biblioteca MIT; Dify/n8n/Typebot vedados a tenants | FIXA | Licenças confirmadas (E4) |
-| ADR-003 | Medusa v2 sujeito a spike; fallback | **CONDICIONAL** | KAM-041 **feito** (2026-10-27): recomendação é a opção B com a autoridade da reserva no `platform` (`../docs/spikes/KAM-041-medusa.md`). Gatilho em falta: ratificação do fundador |
+| ADR-003 | Medusa v2 sujeito a spike; fallback | **FECHADO** pela D3 (2026-12-22): registo próprio no `platform` | O spike KAM-041 recomendava a opção B; o fundador ratificou a **C**, variante `platform` (KAM-381, §4.2). A retirada do Medusa é o KAM-417 |
 | ADR-004 | Facilitador; liquidação directa; plataforma sem fundos | FIXA (invariante) | Enquadramento BNA a confirmar por parecer (D8) |
 | ADR-005 | LLM via LiteLLM ≥ 1.83.0 por digest | FIXA | — |
 | ADR-006 | Postgres 18 único com `iterative_scan`/partição | FIXA | Reavaliar no teste de carga (KAM-084) |
@@ -78,7 +79,7 @@ Cada decisão tem um estado: **FIXA** (não se re-litiga sem emenda), **CONDICIO
 | ADR-013 | Pagamento só por evento autenticado; ManualProvider limitado | FIXA | — |
 | ADR-014 | Storage atrás de `StorageProvider`; MinIO excluído | FIXA (invariante) | Implementação: D6 |
 | ADR-015 | RLS `FORCE` + classes de tool | FIXA | — |
-| ADR-016 | Sem COD em numerário via estafeta | FIXA | Relevante em Clusters |
+| ADR-016 | Sem COD em numerário via estafeta de terceiros | FIXA | O estafeta da própria loja pode receber numerário; a encomenda só fica paga com a confirmação do dono (clarificado pelo fundador a 2026-12-23, KAM-401) |
 | ADR-017 | Comissões só após 1.ª venda paga autenticada; assinatura primeiro | FIXA | — |
 | ADR-018 | Observabilidade leve no Piloto; *golden set* pelas três origens do KAM-040 (`sintetico`, `t2_anonimizado`, `real_consentido`), com registo de consentimento obrigatório nos reais | FIXA | Origem decidida pelo fundador a 2026-10-30 (`../docs/adr/ADR-L006-origem-do-golden-set.md`) |
 | ADR-019 | Onboarding self-service automático; humano por excepção | FIXA (decisão do fundador) | Reavaliar se a fraude de registo exceder o limiar (§6) |
@@ -154,7 +155,7 @@ O **Piloto** está *feito* quando **todos** os seguintes forem verdes. Nenhum it
 5. **Árbitro:** o Arquitecto de Plataforma e o Responsável de Segurança decidem por escrito se uma invocação do ponto 4 assenta em facto novo verificável; caso contrário é re-litígio e é recusada.
 6. **Tripwire de falsificação:** se numa janela de 30 dias **≥ 2 decisões FIXAS forem reabertas**, ou **≥ 2 invocações do ponto 4 forem recusadas**, o mecanismo falhou e a Carta é revista.
 7. **Tripwire do ADR-019:** se a fraude de registo em self-service ultrapassar o limiar (*proposta*: > 5% das PMEs activadas banidas por T&S em 60 dias), reabre-se a decisão (K2 obrigatório ou agente presencial).
-8. **Fronteira de escopo:** o que está em `INDICE.md` §6 («o que fica fora») não entra no Piloto sem emenda.
+8. **Fronteira de escopo:** o que está em `INDICE.md` §6 («o que fica fora») não entra no Piloto sem emenda. A emenda 1.8 cobre o que a nota de 2026-12-22 dessa secção trouxe para a fase P.
 
 ## 7. Controlo de versões e emendas
 
@@ -168,6 +169,7 @@ O **Piloto** está *feito* quando **todos** os seguintes forem verdes. Nenhum it
 | 1.5 | Novembro 2026 | Preparação do KAM-077 (lote 24): o registo do §4.2 ganha, em **D12**, o apontador para a opção (b) da metade CDN/WAF registada como **proposta** sem dono nem data, `../docs/tecnica/evidencia/validacao/D12_CDN_WAF.md`. **Sem mudar nenhum estado**: a D12 continua ABERTA. Número **provisório**: renumera-se na integração. | Equipa KAMBÁ |
 | 1.6 | Dezembro 2026 | KAM-257: o registo do §4.2 fecha a **D6** por **SeaweedFS** no k3s dos servidores do fundador. *Porquê:* decisão do fundador de 2026-12-05, respondida no chat da coordenação e trazida por ela, com o S3 gerido de fornecedor e o adiar recusados; o ambiente real corre num k3s dele desde 2026-12-01. A recomendação do KAM-105 fica na célula, como o que havia antes. A D1 continua aberta. | Fundador (2026-12-05) |
 | 1.7 | Dezembro 2026 | KAM-381: o registo do §4.2 fecha a **D3** pela **opção C, variante `platform`** (registo próprio no esquema `platform`; o Medusa sai do Piloto). *Porquê:* decisão do fundador de 2026-12-22, respondida na sessão que coordena a avaliação do Medusa e trazida por ela, com a evidência do spike KAM-041 e do código no bloco do KAM-381. O fundador assina também os dois papéis que a D3 pedia, Arquitecto de Plataforma e Responsável de Segurança («Assumo os dois papéis»). A retirada é o KAM-417. | Fundador (2026-12-22) |
+| 1.8 | Dezembro 2026 | **Ratificação da Carta, com a emenda de âmbito da nota de 2026-12-22 do `INDICE.md` §6.** *O quê:* a Carta deixa de ser proposta e as classificações do §4 passam a valer; o §2 passa a incluir a entrega feita pela própria loja (KAM-395, KAM-396, KAM-408), os indicadores de vendas (KAM-412) e a pesquisa por significado (KAM-415). Transcrevem-se ainda duas decisões que ele já tinha tomado a 2026-12-22: o comprovativo não fiscal (KAM-407, decisão 7 da ANALISE-56 §8.2) e a D3, na linha do ADR-003. *Porquê:* o fundador pôs estes pontos na fase P a 2026-12-22 e a Carta ainda excluía a logística. *Quem aprovou:* o fundador, a 2026-12-23, ao escolher «Aprovar já com as correcções». *O que não muda:* o DoD do §5, os limiares *proposta*, e as decisões ABERTAS e CONDICIONAIS. O ADR-016 continua FIXA: a proibição é dos estafetas de terceiros, e o fundador clarificou no mesmo dia, noutra pergunta, que o estafeta da própria loja pode receber numerário (KAM-401). As assinaturas dos outros três papéis do §8 ficam por preencher. | Fundador (2026-12-23) |
 
 *Emendas futuras: uma linha datada com o quê, porquê e quem aprovou.*
 
@@ -175,7 +177,7 @@ O **Piloto** está *feito* quando **todos** os seguintes forem verdes. Nenhum it
 
 | Papel | Nome | Assinatura | Data |
 |---|---|---|---|
-| Fundador |  |  |  |
+| Fundador | Armando | Decisão registada: «Aprovar já com as correcções» | 2026-12-23 |
 | Arquitecto de Plataforma |  |  |  |
 | Responsável de Segurança |  |  |  |
 | Responsável de Produto |  |  |  |

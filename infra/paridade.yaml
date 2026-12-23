@@ -121,6 +121,15 @@ diferencas:
     credor: KAM-356
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-392: ligada só em `staging`, para medir, com os textos aprovados pelo fundador a 2026-12-23.
+      Falta a medição e a ordem dele para produção.
+    credor: KAM-392
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
     difere: só em staging
     estado: em_falta
@@ -199,6 +208,17 @@ diferencas:
       KAM-353 (D2 e D3 do fundador, 2026-12-15): os textos aprovados da pausa, ligados só em `staging`.
       Falta a ordem dele para os ligar em produção.
     credor: KAM-353
+  - eixo: variavel
+    nomes:
+      - "com:COM_STOCK_DO_DONO"
+      - "onboarding-web:COM_STOCK_DO_DONO"
+      - "agr:KAMBA_ESGOTADOS_NO_FIM"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-390: o stock escrito pelo dono, a importação por CSV e os esgotados no fim da pesquisa. Falta
+      medir em `staging` e a ordem do fundador para produção; o `com` exige a `COM_RESERVA_NA_CRIACAO`.
+    credor: KAM-390
   - eixo: variavel
     nomes:
       - "com:COM_RESERVA_NA_CRIACAO"

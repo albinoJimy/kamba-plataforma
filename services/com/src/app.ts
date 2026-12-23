@@ -46,6 +46,7 @@ import { healthz } from "@kamba/core-ts";
 import type { Logger } from "@kamba/core-ts/logger";
 
 import { SERVICE, VERSION } from "./meta.ts";
+import { LigacaoIndisponivelError } from "./port/index.ts";
 import {
   apiInterna,
   rotaDasMetricas,
@@ -60,6 +61,8 @@ export function createApp(log?: Logger, api?: DependenciasDaApi): Hono {
   // `stderr`, sem passar pelo *logger* (KAM-068, `docs/logs.md` §3.3). Sai o
   // código e a classe, e a resposta não diz o que falhou.
   app.onError((erro, c) => {
+    // O `server.ts` já a registou, e quem chama sabe repetir (KAM-452).
+    if (erro instanceof LigacaoIndisponivelError) return c.json({ erro: "UPSTREAM_DOWN" }, 503);
     log?.excepcao(erro, "tratador_falhou");
     return c.json({ error: "internal" }, 500);
   });

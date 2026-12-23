@@ -68,6 +68,12 @@ class TestArranque(unittest.TestCase):
                 com_a_flag[nome] = ambiente["KAMBA_DEFINICOES_DA_LOJA"].texto()
         self.assertEqual(com_a_flag, dict.fromkeys(("com", "onboarding-web", "worker-canal-entrada"), "ligada"))
 
+    def test_a_flag_do_stock_do_dono_e_a_mesma_nos_dois_servicos_e_com_a_reserva(self):
+        """KAM-390: so no painel, o dono grava e o COM recusa; sem a reserva, o COM nao arranca."""
+        ambientes = {nome: arranque.ambiente_de(COMPOSE, nome) for nome in ("com", "onboarding-web")}
+        self.assertEqual({n: a.get("COM_STOCK_DO_DONO") for n, a in ambientes.items()}, dict.fromkeys(ambientes, "1"))
+        self.assertEqual(ambientes["com"].get("COM_RESERVA_NA_CRIACAO"), "1")
+
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
             with self.subTest(servico):

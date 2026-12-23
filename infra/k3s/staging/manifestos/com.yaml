@@ -62,6 +62,8 @@ items:
               env:
                 - name: "COM_RESERVA_NA_CRIACAO"
                   value: "1"
+                - name: "COM_STOCK_DO_DONO"
+                  value: "1"
                 - name: "HOST"
                   value: "0.0.0.0"
                 - name: "HTTPS_PROXY"

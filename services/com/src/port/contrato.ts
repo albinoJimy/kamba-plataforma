@@ -60,6 +60,17 @@ export type ComTenant = <T>(
   trabalho: (cliente: ClienteSql) => Promise<T>,
 ) => Promise<T>;
 
+/**
+ * Não houve ligação à base dentro do prazo (KAM-452). Lança-a o `ComTenant` do
+ * `server.ts`, antes de a transacção abrir: essa transacção não leu nem escreveu nada, e
+ * repeti-la é seguro. As anteriores do mesmo pedido ficam: o `createOrder` abre várias.
+ * A API interna responde `UPSTREAM_DOWN`.
+ */
+export class LigacaoIndisponivelError extends Error {
+  override readonly name = "LigacaoIndisponivelError";
+  readonly code = "SEM_LIGACAO";
+}
+
 /** Quem está a chamar. `docs/tecnica/03` §3.2 e Detalhes Técnicos do bloco. */
 export const ACTOR_KINDS = ["agente", "dono", "sistema", "ops"] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
