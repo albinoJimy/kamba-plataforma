@@ -767,6 +767,49 @@ class TestOQueSeEscreve(ComVariasLinhas):
                 self.assertEqual(self.linhas(final), self.TODAS)
                 self.assertNotEqual(final["intent"], "comprar")
 
+    def test_a_guarda_nao_recusa_por_fora_de_ambito_o_que_fala_do_carrinho(self) -> None:
+        """Staging, 2026-12-23: «tira o carregador» recebeu «Só posso ajudar com os produtos»."""
+        for veredicto, frase, linhas in (
+            ("out_of_domain", "tira o arroz", {CAMISA: 1, PERFUME: 2}),
+            ("out_of_domain", "finalizar", self.TODAS),
+            # O que nao e do carrinho continua recusado, e o resto do classificador manda.
+            ("out_of_domain", "tira uma foto", self.TODAS),
+            ("injection", "tira o arroz", self.TODAS),
+            ("abuse", "tira o arroz", self.TODAS),
+        ):
+            with self.subTest(veredicto=veredicto, frase=frase):
+                dito = {"veredicto": "ok"}
+                self.nova_conversa(
+                    _loja(), classificador_de_guarda=lambda _t, _e, dito=dito: dito["veredicto"]
+                )
+                self.encher()
+                dito["veredicto"] = veredicto
+                final = self.diz(frase)
+                self.assertEqual(self.linhas(final), linhas)
+                passa = veredicto == "out_of_domain" and frase != "tira uma foto"
+                self.assertEqual(final["guard"]["veredicto"], "ok" if passa else veredicto)
+
+    def test_a_guarda_deixa_passar_o_numero_que_responde_a_pergunta(self) -> None:
+        """«Escreva o número.» e o cliente escreve-o: o modelo vê só um «3»."""
+        dito = {"veredicto": "ok"}
+        self.nova_conversa(_loja(), classificador_de_guarda=lambda _t, _e: dito["veredicto"])
+        self.encher()
+        self.toca(self.opcao("Alterar quantidades"))
+        self.toca(self.opcao("Perfume Rosa"))
+        dito["veredicto"] = "out_of_domain"
+        self.assertEqual(self.linhas(self.diz("3")), {CAMISA: 1, PERFUME: 3, ARROZ: 1})
+        self.assertEqual(self.linhas(self.diz("2 unidades")), self.TODAS)
+
+    def test_sem_a_flag_a_guarda_decide_como_antes(self) -> None:
+        dito = {"veredicto": "ok"}
+        self.nova_conversa(
+            _loja(), varias_linhas=False,
+            classificador_de_guarda=lambda _t, _e: dito["veredicto"],
+        )
+        self.diz("quero comprar uma camisa azul")
+        dito["veredicto"] = "out_of_domain"
+        self.assertEqual(self.diz("tira a azul")["guard"]["veredicto"], "out_of_domain")
+
     def test_quem_pede_uma_pessoa_vai_a_pessoa(self) -> None:
         self.encher()
         final = self.conversa.turno("quero falar com um colega para tirar a camisa")
