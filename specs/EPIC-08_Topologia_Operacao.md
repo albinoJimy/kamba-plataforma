@@ -100,6 +100,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-446](tickets/KAM-446.md) | O commit que os processos de `staging` declaram é o da imagem que corre, e não o do último `segredos` | fix | S | P2 | — |
 | [KAM-448](tickets/KAM-448.md) | O caminho que leva a conta e os três segredos do Chatwoot de cada loja até produção | feature | M | P1 | — |
 | [KAM-449](tickets/KAM-449.md) | O `pay`, o `com-pagamentos` e o `worker-canal-hnd` passam a ter as métricas recolhidas | chore | S | P2 | — |
+| [KAM-455](tickets/KAM-455.md) | Os ensaios de `staging` deixam de encher a fila de mortos | fix | S | P2 | — |
 
 ---
 
