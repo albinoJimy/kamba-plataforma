@@ -278,8 +278,9 @@ Vendedor e como modo. Cada lado está certo e a junção falha. Antídoto: o ter
 com um sentido, ou passa a dois nomes.
 
 **Decisão do utilizador apresentada como facto estabelecido.** Uma escolha do fundador é uma
-decisão, não uma validação de mercado. A Carta, o dicionário e a classificação dos ADRs são
-**propostas** até ratificação; apresentá-las como decididas engana quem ler depois.
+decisão, não uma validação de mercado. A Carta está ratificada desde 2026-12-23, com a
+classificação dos ADRs do seu §4; o dicionário e os limiares marcados *proposta* são **propostas**
+até ratificação, e apresentá-los como decididos engana quem ler depois.
 
 ---
 

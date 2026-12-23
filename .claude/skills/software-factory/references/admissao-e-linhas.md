@@ -320,7 +320,8 @@ SAI     ratificação registada, ou a lista do que a impede
 É aqui que esta linha difere de uma fábrica com produção: o que se entrega ao fim não é uma
 versão, é uma **decisão**. O que só o fundador pode fazer:
 
-- ratificar a Carta, o dicionário ou a classificação dos ADRs (hoje todos **proposta**);
+- ratificar uma emenda à Carta (ratificada a 2026-12-23, com a classificação dos ADRs do §4) ou o
+  dicionário (hoje **proposta**);
 - fechar uma decisão aberta `D#`;
 - aprovar um limiar, uma regra de bloqueio ou um *waiver* além dos 30 dias;
 - aceitar um parecer jurídico como resolvido;

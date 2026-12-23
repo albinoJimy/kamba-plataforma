@@ -76,8 +76,10 @@ Decisões do fundador de 2026-12-14 (E5 a E7; KAM-347 a KAM-350).
 - **Alterar um gate é decisão do fundador.** Mudar o que um gate corre, o critério
   dele, um contexto exigido do *ruleset* de `main` ou uma regra de bloqueio entrega-se
   como proposta com a medição — nunca se liga sem a resposta dele.
-- **Nada está ratificado** até o fundador o dizer. A Carta, o dicionário e a
-  classificação dos ADRs são propostas — não as apresentes como decididas.
+- **Nada está ratificado** até o fundador o dizer. A Carta está ratificada desde
+  2026-12-23, com a classificação dos ADRs do seu §4: as FIXAS só mudam por emenda, as
+  CONDICIONAIS e as ABERTAS continuam como lá estão. O dicionário e os limiares marcados
+  *proposta* são propostas — não os apresentes como decididos.
 - O ciclo, as estações, **uma revisão adversarial por ticket** e as decisões do
   fundador não se graduam por tamanho: um `KAM-NNN` passa sempre por revisão
   adversarial e fecha sempre com evidência nomeada. Onde isto e a letra de um
