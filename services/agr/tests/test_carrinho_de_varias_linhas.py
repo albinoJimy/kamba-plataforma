@@ -640,6 +640,25 @@ class TestODinheiro(ComVariasLinhas):
         self.assertFalse([b for b in self.botoes if b.startswith("confirm:")])
         self.assertEqual(len(self.com.encomendas), 1)
 
+    def test_qualquer_recusa_a_seguir_a_uma_queda_e_a_queda(self) -> None:
+        """A encomenda pode ter nascido na primeira volta, seja qual for a recusa da segunda."""
+        for recusa in ("OUT_OF_STOCK", "PRICE_CHANGED", "LIMIT_EXCEEDED"):
+            with self.subTest(recusa):
+                self.nova_conversa(_loja())
+                self.diz("quero comprar uma camisa azul")
+                botao = self.opcao("Confirmar")
+                self.com.avarias["/internal/create-order"] = [
+                    (503, "UPSTREAM_TIMEOUT"),
+                    (409, recusa),
+                ]
+                propostas = len(self.com.propostas())
+                final = self.conversa.turno(botao=botao)
+                self.assertFalse(self.com.avarias["/internal/create-order"], "falta a segunda volta")
+                self.assertTrue(final["cart"]["criacao_incerta"])
+                self.assertIsNotNone(final["handoff"])
+                self.assertEqual(len(self.com.propostas()), propostas)
+                self.assertFalse([b for b in self.botoes if b.startswith("confirm:")])
+
     def test_o_carrinho_incerto_guarda_a_marca_e_os_toques_dizem_o_que_se_passa(self) -> None:
         self._com_que_reserva()
         self.diz("quero comprar uma camisa azul")
