@@ -169,12 +169,12 @@ class TestTenantNaoVeTenant(ComAgenda):
         recurso de A escondia horas a B.
         """
         cursor = self.cursor_app(self.b)
-        cursor.execute(SQL_OCUPADO, (self.inicio, self.fim))
+        cursor.execute(SQL_OCUPADO, (self.inicio, self.fim, CONTACTO_Y))
         self.assertEqual(list(cursor.fetchall()), [])
         cursor.connection.rollback()
 
         cursor_a = self.cursor_app(self.a)
-        cursor_a.execute(SQL_OCUPADO, (self.inicio, self.fim))
+        cursor_a.execute(SQL_OCUPADO, (self.inicio, self.fim, CONTACTO_Y))
         self.assertEqual(len(cursor_a.fetchall()), 1, "e A ve a sua")
         cursor_a.connection.rollback()
 

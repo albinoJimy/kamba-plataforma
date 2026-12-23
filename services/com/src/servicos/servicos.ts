@@ -23,22 +23,21 @@
  * que este ficheiro faz é traduzir `SQLSTATE` em códigos de recusa — não é ele
  * que garante nada, e é essa a diferença que o critério 1 escreve por extenso.
  *
- * ## O varrimento é oportunista, e isso é o que o torna mensurável
+ * ## O varrimento é oportunista, e só corre em quem já ia escrever
  *
- * `getAvailability`, `holdSlot` e `rescheduleBooking` chamam `expireHolds` antes
- * de decidir. Não é uma optimização: é o que faz com que um intervalo cujo hold
- * venceu esteja livre para **o próximo que pergunte**, sem esperar por um
- * agendador que este repositório ainda não tem (KAM-071). O varrimento tem
- * tecto de linhas e repete-se até esgotar, com tecto de voltas; nunca segura a
- * transacção de quem está a marcar.
+ * `holdSlot` e `rescheduleBooking` chamam `expireHolds` antes de decidir: a
+ * restrição de exclusão conta um hold vencido como ocupado até alguém lhe mudar
+ * o estado, e sem isto a hora ficava recusada a quem a pedisse. O varrimento
+ * tem tecto de linhas e repete-se até esgotar, com tecto de voltas; nunca
+ * segura a transacção de quem está a marcar.
  *
- * **O preço disto é que o `getAvailability` escreve**, e diz-se em vez de se
- * esconder: o varrimento altera linhas e emite no *outbox* dentro do que o
- * chamador lê como uma leitura. Três consequências — a consulta de
- * disponibilidade falha se o outbox recusar a escrita, não corre numa réplica,
- * e não corre numa transacção só de leitura. É escolha deliberada, e a
- * alternativa era pior: sem ela, num tenant sem tráfego nocturno um intervalo
- * cujo hold venceu às 23h10 ficava ocupado até ao primeiro pedido da manhã.
+ * **O `getAvailability` não varre, e é decisão do fundador (2026-12-23,
+ * KAM-436): consultar horas nunca altera a agenda.** Varria, e o preço era uma
+ * leitura que mudava linhas e emitia no *outbox*. O que o varrimento garantia —
+ * um hold vencido está livre para o próximo que pergunte — passou para o
+ * `WHERE` do `SQL_OCUPADO`, que o ignora sem lhe tocar. O que se perde é
+ * cadência: num tenant onde só se pergunta, o `booking.cancelled` de um hold
+ * vencido espera pela próxima escrita ou por quem chame o `expireHolds`.
  */
 
 import {
@@ -71,14 +70,17 @@ import {
   SQL_CRIAR_HOLD,
   SQL_EXPIRAR_HOLDS,
   SQL_GRELHA,
+  SQL_LARGAR_HOLD,
   SQL_LISTAR_SERVICOS,
   SQL_MARCACAO,
   SQL_MARCACAO_DO_SLOT,
   SQL_MARCACAO_POR_HOLD,
   SQL_OCUPADO,
+  SQL_OUTROS_HOLDS_DO_CONTACTO,
   SQL_REMARCAR,
   SQL_SERVICO,
   SQL_SLOT_OFERECIVEL,
+  SQL_TRANCAR_CONTACTO,
   SQL_TRANCAR_RECURSO,
 } from "./consultas.ts";
 import { emitirBookingCancelled, emitirBookingCreated } from "./eventos.ts";
@@ -298,7 +300,7 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
       serviceId: string,
       intervalo?: { readonly deAt?: string; readonly ateAt?: string },
     ): Promise<Resultado<readonly Opcao[]>> {
-      const { tenantId } = exigirCtx(ctx);
+      const { tenantId, contactId } = exigirCtx(ctx);
       const instanteInicial = agora();
       const de =
         intervalo?.deAt === undefined
@@ -313,9 +315,6 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
       }
 
       return opcoes.comTenant(tenantId, async (cliente) => {
-        // Antes de calcular: um hold vencido não pode esconder uma hora livre.
-        await varrer(cliente);
-
         const servico = await cliente.query(SQL_SERVICO, [serviceId]);
         const linha = servico.rows[0];
         if (linha === undefined || linha["ativo"] !== true) {
@@ -336,6 +335,7 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
         const ocupadas = await cliente.query(SQL_OCUPADO, [
           de.toISOString(),
           ate.toISOString(),
+          contactId,
         ]);
         const ocupado: Ocupacao[] = ocupadas.rows.map((l) => ({
           resourceId: String(l["resource_id"]),
@@ -356,12 +356,20 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
       });
     },
 
-    async holdSlot(ctx: Ctx, slotId: string): Promise<Resultado<Marcacao>> {
+    async holdSlot(
+      ctx: Ctx,
+      slotId: string,
+      remarcaBookingId?: string,
+    ): Promise<Resultado<Marcacao>> {
       const { tenantId, contactId } = exigirCtx(ctx);
+      if (remarcaBookingId !== undefined && !eUuid(remarcaBookingId)) {
+        return erro("VALIDATION_ERROR");
+      }
       const slot = lerSlotId(opcoes.segredoDosSlots, tenantId, slotId);
       if (slot === null) return erro("VALIDATION_ERROR");
 
       return opcoes.comTenant(tenantId, async (cliente) => {
+        await cliente.query(SQL_TRANCAR_CONTACTO, [tenantId, contactId]);
         await varrer(cliente);
 
         // **O entitlement antes do limite, e os dois antes da escrita.** A
@@ -372,42 +380,91 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
         const ent = await opcoes.entitlement(cliente, tenantId, MODULO);
         if (!ent.permitido) return erro("ENTITLEMENT_DENIED");
 
-        // Já tem marcação activa para este slot? Devolve-a, sem consumir outra
-        // vez: é a idempotência de `(contact_id, slot_id)` do critério 4 a
-        // valer também no hold, e sem esta leitura o segundo toque no mesmo
-        // botão gastava uma marcação do balde para bater no índice único.
+        // A marcação a substituir tem de ser deste contacto e estar **confirmada**:
+        // é ela que dispensa o consumo do balde, e um hold ainda não foi uma
+        // marcação que se possa mover de graça.
+        if (remarcaBookingId !== undefined) {
+          const { rows } = await cliente.query(SQL_MARCACAO, [remarcaBookingId]);
+          const original = rows[0] === undefined ? null : marcacaoDe(rows[0]);
+          if (
+            original === null ||
+            original.contactId !== contactId ||
+            original.estado !== "confirmada"
+          ) {
+            return erro("NOT_FOUND");
+          }
+        }
+
         const existente = await cliente.query(SQL_MARCACAO_DO_SLOT, [
           contactId,
           slotId,
         ]);
-        const jaTem = existente.rows[0];
-        if (jaTem !== undefined) return ok(marcacaoDe(jaTem));
-
-        // A chave de idempotência do consumo é o par `(contacto, slot)`: o
-        // mesmo cliente a tocar duas vezes no mesmo botão consome **uma**
-        // marcação, e a `platform.ten_consumir` garante-o na base.
-        const consumo = await opcoes.consumir(
-          cliente,
-          tenantId,
-          CHAVE_DE_LIMITE,
-          1,
-          `servicos:hold:${contactId}:${slotId}`,
-        );
-        if (!consumo.aceite) return erro("LIMIT_EXCEEDED");
+        const jaTem =
+          existente.rows[0] === undefined ? null : marcacaoDe(existente.rows[0]);
+        // Já confirmada para este slot: devolve-a, sem consumir outra vez.
+        if (jaTem !== null && jaTem.estado !== "hold") return ok(jaTem);
 
         // **O slot ainda é oferecível?** A assinatura prova que o backend o
         // ofereceu, não que ainda o ofereceria: entre a lista e o botão a PME
         // pode ter apagado a regra, desactivado o recurso ou mudado a duração.
-        // Ver a nota do `SQL_SLOT_OFERECIVEL`.
-        if (!(await oferecivel(cliente, slot))) return erro("NOT_FOUND");
+        // Ver a nota do `SQL_SLOT_OFERECIVEL`. **Antes do consumo**: esta recusa
+        // é uma resposta e não um `ROLLBACK`, pelo que depois dele a loja pagava
+        // uma marcação que ninguém prendeu.
+        if (jaTem === null && !(await oferecivel(cliente, slot))) {
+          return erro("NOT_FOUND");
+        }
+
+        // A chave de idempotência do consumo é o par `(contacto, slot)`: o
+        // mesmo cliente a tocar duas vezes no mesmo botão consome **uma**
+        // marcação, e a `platform.ten_consumir` garante-o na base. **Corre
+        // também com o hold já tomado**: um hold que nasceu de uma remarcação
+        // não consumiu nada, e devolvê-lo a quem agora quer uma marcação nova
+        // dava-lhe uma fora do limite. Para os outros, a chave repetida não
+        // conta segunda vez.
+        if (remarcaBookingId === undefined) {
+          const consumo = await opcoes.consumir(
+            cliente,
+            tenantId,
+            CHAVE_DE_LIMITE,
+            1,
+            `servicos:hold:${contactId}:${slotId}`,
+          );
+          if (!consumo.aceite) return erro("LIMIT_EXCEEDED");
+        }
+        if (jaTem !== null) return ok(jaTem);
 
         // Em fila por recurso, **depois** do limite e antes da escrita: ver a
         // nota do `SQL_TRANCAR_RECURSO`. Não decide nada; evita o *deadlock*
         // que 486 execuções mediram.
-        await trancar(cliente, tenantId, [slot.resourceId]);
+        //
+        // Com os recursos dos holds que se vão largar, pela razão do `trancar`.
+        const outros = await cliente.query(SQL_OUTROS_HOLDS_DO_CONTACTO, [
+          contactId,
+          slotId,
+        ]);
+        await trancar(cliente, tenantId, [
+          slot.resourceId,
+          ...outros.rows.map((l) => String(l["resource_id"])),
+        ]);
 
         const expira = new Date(agora().getTime() + TTL_DO_HOLD_MS);
         try {
+          // **Um hold por contacto** (KAM-436): sem isto, quem percorresse dez
+          // horas prendia dez. Larga-se **antes** do `INSERT` porque a hora nova
+          // pode sobrepor-se à antiga do próprio; e se a nova falhar, o
+          // `ROLLBACK` devolve-lhe a antiga.
+          for (const l of outros.rows) {
+            const bookingId = String(l["booking_id"]);
+            const largada = await cliente.query(SQL_LARGAR_HOLD, [bookingId, contactId]);
+            if (largada.rows[0] !== undefined && opcoes.emitirBookingCancelled !== null) {
+              await opcoes.emitirBookingCancelled(
+                cliente,
+                tenantId,
+                bookingId,
+                "cancelado_pelo_cliente",
+              );
+            }
+          }
           const { rows } = await cliente.query(SQL_CRIAR_HOLD, [
             tenantId,
             contactId,
@@ -449,38 +506,52 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
       // `VALIDATION_ERROR`, que e o codigo que o modulo declara para isso.
       if (!eUuid(holdId)) return erro("VALIDATION_ERROR");
       return opcoes.comTenant<Resultado<Confirmacao>>(tenantId, async (cliente) => {
-        // **O contacto está no `WHERE`**, e não numa conferência posterior:
-        // ver a nota do `SQL_CONFIRMAR_HOLD`. A distinção entre `HOLD_EXPIRED`
-        // e `NOT_FOUND` resolve-se na leitura de baixo, sem escrever primeiro.
-        const { rows } = await cliente.query(SQL_CONFIRMAR_HOLD, [
-          holdId,
-          contactId,
-        ]);
-        const confirmada = rows[0];
-        if (confirmada !== undefined) {
-          const marcacao = marcacaoDe(confirmada);
-          const eventoId =
-            opcoes.emitirBookingCreated === null
-              ? null
-              : await opcoes.emitirBookingCreated(cliente, tenantId, marcacao);
-          return ok({ marcacao, confirmou: true, eventoId });
-        }
-
-        // Não alterou nada: ou já estava confirmada (e então as outras 49
-        // chamadas do critério 4 devolvem a mesma marcação), ou venceu, ou não
-        // existe.
+        await cliente.query(SQL_TRANCAR_CONTACTO, [tenantId, contactId]);
         const actual = await cliente.query(SQL_MARCACAO_POR_HOLD, [holdId]);
         const linha = actual.rows[0];
         if (linha === undefined) return erro("NOT_FOUND");
         const marcacao = marcacaoDe(linha);
         if (marcacao.contactId !== contactId) return erro("NOT_FOUND");
+        // Já confirmada: as outras 49 chamadas do critério 4 devolvem a mesma.
         if (marcacao.estado === "confirmada") {
           return ok({ marcacao, confirmou: false, eventoId: null });
         }
-        if (marcacao.estado === "hold" || marcacao.estado === "expirada") {
-          return erro("HOLD_EXPIRED");
+        if (marcacao.estado === "expirada") return erro("HOLD_EXPIRED");
+        if (marcacao.estado !== "hold") return erro("NOT_FOUND");
+
+        // **Uma marcação nova paga-se aqui se não se pagou ao prender**
+        // (KAM-436). O hold de uma remarcação não gastou nada, e confirmado como
+        // marcação nova dava duas pelo preço de uma. Nos outros, a chave é a do
+        // `holdSlot` e não conta segunda vez.
+        const consumo = await opcoes.consumir(
+          cliente,
+          tenantId,
+          CHAVE_DE_LIMITE,
+          1,
+          `servicos:hold:${contactId}:${marcacao.slotId}`,
+        );
+        if (!consumo.aceite) return erro("LIMIT_EXCEEDED");
+
+        // **O contacto e o prazo estão no `WHERE`**, e não numa conferência
+        // posterior: ver a nota do `SQL_CONFIRMAR_HOLD`.
+        const { rows } = await cliente.query(SQL_CONFIRMAR_HOLD, [
+          holdId,
+          contactId,
+        ]);
+        const confirmada = rows[0];
+        // Lança para o `ROLLBACK` levar o consumo de uma marcação que não houve.
+        if (confirmada === undefined) throw new HoldVencidoError();
+        const feita = marcacaoDe(confirmada);
+        const eventoId =
+          opcoes.emitirBookingCreated === null
+            ? null
+            : await opcoes.emitirBookingCreated(cliente, tenantId, feita);
+        return ok({ marcacao: feita, confirmou: true, eventoId });
+      }).catch((falha: unknown) => {
+        if (falha instanceof HoldVencidoError) {
+          return erro<Confirmacao>("HOLD_EXPIRED");
         }
-        return erro("NOT_FOUND");
+        throw falha;
       });
     },
 
@@ -523,6 +594,7 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
       // novo — desfaz o cancelamento: «falha injectada deixa a marcação
       // original intacta» é o `ROLLBACK`, e não um passo de compensação.
       return opcoes.comTenant<Resultado<Marcacao>>(tenantId, async (cliente) => {
+        await cliente.query(SQL_TRANCAR_CONTACTO, [tenantId, contactId]);
         await varrer(cliente);
 
         // **O entitlement confere-se, e o balde não se consome.** O critério 7
@@ -555,8 +627,53 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
         // para evitar. Ver a nota do `trancar`.
         await trancar(cliente, tenantId, [original.resourceId, slot.resourceId]);
 
+        // Os dois eventos de uma remarcação feita, nascida de um hold ou não.
+        const fecharRemarcacao = async (
+          cli: ClienteSql,
+          marcacao: Marcacao,
+        ): Promise<Marcacao> => {
+          // Uma remarcação de uma marcação **confirmada** produz outra
+          // confirmada: o KAM-048 tem de reagendar o lembrete para a hora nova,
+          // e sem `booking.created` o que ele tem é o da hora antiga.
+          if (
+            original.estado === "confirmada" &&
+            opcoes.emitirBookingCreated !== null
+          ) {
+            await opcoes.emitirBookingCreated(cli, tenantId, marcacao);
+          }
+          if (opcoes.emitirBookingCancelled !== null) {
+            await opcoes.emitirBookingCancelled(
+              cli,
+              tenantId,
+              original.bookingId,
+              "cancelado_pelo_cliente",
+            );
+          }
+          return marcacao;
+        };
+
         const cancelada = await cliente.query(SQL_CANCELAR, [bookingId, contactId]);
         if (cancelada.rows[0] === undefined) return erro("NOT_FOUND");
+
+        // **A hora nova pode já estar presa por este contacto** (KAM-436): o
+        // `holdSlot` prendeu-a antes de o cliente confirmar. Confirma-se esse
+        // hold em vez de inserir outra linha, que a restrição de exclusão
+        // recusava — era o cliente a ser impedido pela sua própria hora. Sem
+        // hold (venceu entretanto), segue o `INSERT` de baixo, que ainda ganha
+        // se a hora estiver livre.
+        const presa = await cliente.query(SQL_MARCACAO_DO_SLOT, [contactId, slotId]);
+        const jaPresa =
+          presa.rows[0] === undefined ? null : marcacaoDe(presa.rows[0]);
+        if (jaPresa !== null && original.estado === "confirmada") {
+          const { rows } = await cliente.query(SQL_CONFIRMAR_HOLD, [
+            jaPresa.holdId,
+            contactId,
+          ]);
+          // Lança pela razão do `SLOT_TAKEN` de baixo: a original já está
+          // cancelada nesta transacção, e só o `ROLLBACK` a devolve.
+          if (rows[0] === undefined) throw new SlotOcupadoNaRemarcacaoError();
+          return ok(await fecharRemarcacao(cliente, marcacaoDe(rows[0])));
+        }
 
         // **A nova nasce no estado da original**, e isto foi um defeito: com o
         // `SQL_CRIAR_HOLD`, que escreve `'hold'` literal, remarcar uma marcação
@@ -584,22 +701,7 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
           if (nova === undefined) {
             throw new Error("SQL_REMARCAR nao devolveu linha na remarcacao");
           }
-          const marcacao = marcacaoDe(nova);
-          // Uma remarcação de uma marcação **confirmada** produz outra
-          // confirmada: o KAM-048 tem de reagendar o lembrete para a hora nova,
-          // e sem `booking.created` o que ele tem é o da hora antiga.
-          if (!continuaHold && opcoes.emitirBookingCreated !== null) {
-            await opcoes.emitirBookingCreated(cliente, tenantId, marcacao);
-          }
-          if (opcoes.emitirBookingCancelled !== null) {
-            await opcoes.emitirBookingCancelled(
-              cliente,
-              tenantId,
-              original.bookingId,
-              "cancelado_pelo_cliente",
-            );
-          }
-          return ok(marcacao);
+          return ok(await fecharRemarcacao(cliente, marcacaoDe(nova)));
         } catch (falha) {
           const estado = sqlstateDe(falha);
           if (estado === SQLSTATE_SOBREPOSICAO || estado === SQLSTATE_UNICIDADE) {
@@ -645,6 +747,11 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
       return opcoes.comTenant(tenantId, varrer);
     },
   };
+}
+
+/** O hold venceu entre a leitura e o `UPDATE`. Interna, como a de baixo. */
+class HoldVencidoError extends Error {
+  override readonly name = "HoldVencidoError";
 }
 
 /**

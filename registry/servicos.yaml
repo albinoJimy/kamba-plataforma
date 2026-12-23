@@ -37,7 +37,10 @@ id: servicos
 # razao escrita no `registry/vendedor.yaml`.
 #
 # **1.2.1, KAM-323**: a `apresentacao` com acentos — o mesmo texto, logo *patch*.
-version: 1.2.1
+#
+# **1.3.0, KAM-436**: entra a tool `hold_slot`, que prende a hora que o cliente
+# escolheu. Consultar horas deixa de a prender (decisao do fundador, 2026-12-23).
+version: 1.3.0
 phase: P
 persona:
   nome: "Rececionista"
@@ -47,6 +50,7 @@ graph: kamba_agr.verticais.servicos:build_graph
 tools:
   - list_services
   - get_availability
+  - hold_slot
   - book_slot
   - cancel_booking
   - reschedule_booking

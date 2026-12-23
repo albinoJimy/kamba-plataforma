@@ -18,6 +18,7 @@ que entra aqui e o **nome**».
 | `get_store_info` | todas | `read` | **ligada** | — |
 | `list_services` | Servicos | `read` | declarada | KAM-035 |
 | `get_availability` | Servicos | `read` | declarada | KAM-035 |
+| `hold_slot` | Servicos | **`write`** | declarada, sem botao (KAM-436) | KAM-436 |
 | `book_slot` | Servicos | **`write`** | declarada | KAM-035 |
 | `cancel_booking` | Servicos | `write` | declarada | KAM-035 |
 | `reschedule_booking` | Servicos | `write` | declarada | KAM-035 |
@@ -104,9 +105,12 @@ from .especificacoes import Catalogo, EspecificacaoDeTool, Executor
 #: O credor das cinco tools de Servicos (grafo de Servicos).
 CREDOR_DE_SERVICOS: Final = "KAM-035"
 
-#: As seis que nao sao do Vendedor: a unica `ligada` do KAM-028 e as cinco de
+#: O credor do `hold_slot`: o ticket que o liga ao COM, com o `book_slot`.
+CREDOR_DO_HOLD: Final = "KAM-436"
+
+#: As sete que nao sao do Vendedor: a unica `ligada` do KAM-028 e as seis de
 #: Servicos. Separadas porque sao as que o `especificacoes_do_piloto` nao mexe.
-_AS_SEIS_QUE_NAO_SAO_DO_VENDEDOR: Final = (
+_AS_SETE_QUE_NAO_SAO_DO_VENDEDOR: Final = (
     # A `get_store_info`. `backend="plataforma"`: le a `platform.tenants`, que e
     # a nossa base, e nao o COM.
     EspecificacaoDeTool(
@@ -121,6 +125,9 @@ _AS_SEIS_QUE_NAO_SAO_DO_VENDEDOR: Final = (
     ),
     EspecificacaoDeTool(
         nome="get_availability", klass="read", backend="com", credor=CREDOR_DE_SERVICOS
+    ),
+    EspecificacaoDeTool(
+        nome="hold_slot", klass="write", backend="com", credor=CREDOR_DO_HOLD
     ),
     EspecificacaoDeTool(
         nome="book_slot", klass="write", backend="com", credor=CREDOR_DE_SERVICOS
@@ -371,7 +378,7 @@ ESPECIFICACOES_DO_PILOTO: Final = (
         )
         for nome in vendedor.MODELOS
     ),
-    *_AS_SEIS_QUE_NAO_SAO_DO_VENDEDOR,
+    *_AS_SETE_QUE_NAO_SAO_DO_VENDEDOR,
     *_AS_QUATRO_DO_DONO,
     *_AS_DUAS_DO_ORCAMENTO,
     *_AS_DO_SOCIAL,
@@ -527,7 +534,7 @@ def especificacoes_do_piloto(
     # filtrar uma tupla fixa dava duas listas a manter em sincronia.
     return (
         *do_vendedor,
-        *_AS_SEIS_QUE_NAO_SAO_DO_VENDEDOR,
+        *_AS_SETE_QUE_NAO_SAO_DO_VENDEDOR,
         *_do_catalogo(ligaveis),
         *_do_orcamento(ligaveis),
         *_do_social(ligaveis),
