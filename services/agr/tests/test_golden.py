@@ -314,9 +314,9 @@ class TestPaginacao(unittest.TestCase):
         self.assertEqual(self._falham(), set())
 
     def test_cada_defeito_reprova_os_casos_que_o_medem(self) -> None:
-        from kamba_agr.verticais.vendedor import nos
+        from kamba_agr.verticais.vendedor import pesquisa
 
-        valida, proxima = nos._continuacao_valida, nos._proxima_continuacao
+        valida, proxima = pesquisa._continuacao_valida, pesquisa._proxima_continuacao
 
         def aceita_o_velho(deps, estado):  # noqa: ANN001, ANN202
             return valida(deps, estado) or estado.get("paginacao")
@@ -331,7 +331,7 @@ class TestPaginacao(unittest.TestCase):
             ("_continuacao_valida", aceita_o_velho, {"ven-ppe-016", "ven-ppe-017"}),
             ("_proxima_continuacao", repete_a_pagina, {"ven-ppe-013", "ven-ppe-014", "ven-ppe-016", "ven-cmp-013"}),
         ):
-            with self.subTest(defeito=nome), mock.patch.object(nos, nome, valor):
+            with self.subTest(defeito=nome), mock.patch.object(pesquisa, nome, valor):
                 self.assertEqual(self._falham(), esperados)
 
 
