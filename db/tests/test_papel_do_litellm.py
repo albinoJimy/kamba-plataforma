@@ -224,6 +224,9 @@ class TestPapelDoLitellm(unittest.TestCase):
         self.cursor.execute(f"ALTER ROLE {PAPEL} SET search_path = public, platform")
         self.cursor.execute(f"GRANT kamba_app TO {PAPEL}")
         self.cursor.execute(f"GRANT {PAPEL} TO kamba_batch")
+        # As duas de cima tambem as revoga a volta dos papeis da plataforma, por
+        # serem deles. Esta so sai se o proprio `kamba_litellm` for percorrido.
+        self.cursor.execute(f"GRANT pg_read_all_data TO {PAPEL}")
         try:
             feito = bootstrap.aplicar()
             self.cursor.execute(
@@ -236,7 +239,11 @@ class TestPapelDoLitellm(unittest.TestCase):
             # seguintes. Repor o que ja esta reposto nao muda nada.
             self.cursor.execute(f"ALTER ROLE {PAPEL} NOCREATEDB NOBYPASSRLS")
             self.cursor.execute(f"ALTER ROLE {PAPEL} RESET ALL")
-            for grupo, membro in (("kamba_app", PAPEL), (PAPEL, "kamba_batch")):
+            for grupo, membro in (
+                ("kamba_app", PAPEL),
+                (PAPEL, "kamba_batch"),
+                ("pg_read_all_data", PAPEL),
+            ):
                 self.cursor.execute(
                     "SELECT 1 FROM pg_auth_members a JOIN pg_roles g ON g.oid = a.roleid "
                     "JOIN pg_roles m ON m.oid = a.member WHERE g.rolname = %s AND m.rolname = %s",
@@ -246,7 +253,7 @@ class TestPapelDoLitellm(unittest.TestCase):
                     self.cursor.execute(f"REVOKE {grupo} FROM {membro}")
         self.assertEqual(depois, (False, False, None))
         self.assertEqual(
-            sum(1 for l in feito if "pertenca revogada" in l and PAPEL in l), 2
+            sum(1 for l in feito if "pertenca revogada" in l and PAPEL in l), 3
         )
 
     def test_um_connect_dado_a_mao_na_plataforma_e_revogado(self) -> None:

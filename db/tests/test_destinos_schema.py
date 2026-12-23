@@ -691,6 +691,27 @@ class TestVistaDeAuditoriaDeTransferencias(ComBase):
         self._chamada("2026-06-01T12:00:00+00:00")
         self.assertEqual(self._violacoes(), 1)
 
+    def test_a_linha_autorizada_do_tenant_tapa_a_global_por_autorizar(self) -> None:
+        """O outro sentido da precedencia: a porta deixa passar, e a vista tambem.
+
+        No teste de cima as duas leituras dao violacao, porque basta uma linha
+        aplicavel que nao autorize. Aqui so a precedencia da conforme.
+        """
+        _inserir(self.cursor, None, provider=self.fornecedor, status="pendente")
+        _inserir(
+            self.cursor,
+            self.tenant,
+            provider=self.fornecedor,
+            status="autorizado",
+            apd_ref=APD_REF,
+            contrato_ref=CONTRATO_REF,
+            retencao_zero=True,
+            sem_treino=True,
+            autorizado_em="2026-01-01T00:00:00+00:00",
+        )
+        self._chamada("2026-06-01T12:00:00+00:00")
+        self.assertEqual(self._violacoes(), 0)
+
     def test_uma_aplicavel_que_nao_autoriza_e_violacao_na_vista(self) -> None:
         """Achado 1, segunda metade: a conjuncao do passo 4 do `porta.py`.
 

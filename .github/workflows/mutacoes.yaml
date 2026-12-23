@@ -84,16 +84,16 @@ jobs:
   # A lista inteira, repartida por fatias
   # ---------------------------------------------------------------------------
   #
-  # `--fatia i/6` leva a i-esima mutacao de cada seis, alternadamente: as
+  # `--fatia i/12` leva a i-esima mutacao de cada doze, alternadamente: as
   # mutacoes de um ticket estao juntas na lista e nao custam todas o mesmo, e em
   # blocos uma fatia levava todas as caras. Em serie nesta maquina, 95 mutacoes
   # levaram 3 h 24 min (medido a 2026-10-12); por fatias, cada runner leva a
-  # sexta parte.
+  # sua parte.
   #
   # `fail-fast: false` porque o relatorio interessa todo: saber que duas fatias
   # tem sobreviventes vale mais do que parar na primeira.
   fatias:
-    name: "mutacoes — fatia ${{ matrix.fatia }}/6"
+    name: "mutacoes — fatia ${{ matrix.fatia }}/12"
     needs: aplicaveis
     runs-on: ubuntu-latest
     # **Medido no runner a 2026-10-26**, na primeira execucao que chegou a medir
@@ -112,6 +112,12 @@ jobs:
     # queima duas horas e meia de runner em vez de cinco. Re-calibra-se quando a
     # lista crescer outra vez — e o sinal e este comentario deixar de bater com
     # o relatorio de uma noite.
+    #
+    # **Cresceu, e o que se mudou foi o numero de fatias.** Com 1437 mutacoes, de
+    # 2026-12-19 a 2026-12-22 cinco das seis fatias morriam nos 150 minutos quase
+    # todas as noites, e a que acabava levava 142 a 149: a prova nunca dizia que
+    # mutacoes ficavam por apanhar. Doze fatias levam metade da lista cada uma,
+    # e o tecto fica nos 150 pela razao de cima.
     timeout-minutes: 150
     permissions:
       contents: read
@@ -119,7 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fatia: [1, 2, 3, 4, 5, 6]
+        fatia: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v5
       # A mesma preparacao dos gates 4, 6 e 8, e **nao** uma segunda receita.
@@ -160,7 +166,7 @@ jobs:
           REGISTO: ${{ runner.temp }}/mutacoes-fatia-${{ matrix.fatia }}.log
         run: |
           set -o pipefail
-          # Com filtro (execucao a mao), a lista escolhida e curta e seis fatias
+          # Com filtro (execucao a mao), a lista escolhida e curta e doze fatias
           # deixariam fatias vazias — que saem com erro, e bem. Nesse caso corre
           # **tudo** na fatia 1 e as outras nao fazem nada: assim o teste manual
           # que o ticket exige («com um filtro curto») pode passar.
@@ -171,7 +177,7 @@ jobs:
             fi
             reparticao="1/1"
           else
-            reparticao="${FATIA}/6"
+            reparticao="${FATIA}/12"
           fi
           # Caminho absoluto: o corredor corre algumas suites com o
           # directorio de trabalho dentro da copia, e um `.venv/...` relativo
@@ -206,7 +212,13 @@ jobs:
     # As duas: se a verificacao de aplicabilidade falhar, as fatias ficam
     # saltadas, e um `needs` so com elas nao daria `failure()`.
     needs: [aplicaveis, fatias]
-    if: failure() && github.event_name == 'schedule'
+    #
+    # E `cancelled` conta: uma fatia que passa do `timeout-minutes` acaba
+    # cancelada e nao falhada. A 2026-12-20 morreram as seis assim, e o alerta
+    # ficou saltado.
+    if: >-
+      always() && github.event_name == 'schedule' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

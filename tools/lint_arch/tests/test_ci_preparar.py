@@ -2,11 +2,11 @@
 
 Isto existe pela razao de sempre neste repositorio: **nao ha *lint* de
 *workflows*** (`docs/ci.md` §7, lacuna 15), e a accao
-`.github/actions/preparar/action.yaml` e o arranque de **quinze** *jobs* — os
+`.github/actions/preparar/action.yaml` e o arranque de **vinte e um** *jobs* — os
 nove *gates* do `ci.yaml` (o oitavo, o aviso do eval da pesquisa, entrou com o
 KAM-199; o nono, o gate 5, com o KAM-335, quando passou a levantar
-servicos) mais as seis fatias do `mutacoes.yaml`, que sao um bloco so e uma
-matriz de seis. Uma alteracao de uma linha ali apaga o arranque
+servicos) mais as doze fatias do `mutacoes.yaml`, que sao um bloco so e uma
+matriz de doze. Uma alteracao de uma linha ali apaga o arranque
 de todos eles e nada o acusa.
 
 **O escape que o paga, medido a 2026-11-03 na corrida `41636240093`.** A chave
@@ -84,7 +84,7 @@ CONSUMIDORES: dict[str, dict[str, int]] = {
         # KAM-346: as jornadas levantam a pilha inteira, como o gate 5.
         "gate-g1-jornadas": 1,
     },
-    ".github/workflows/mutacoes.yaml": {"fatias": 6},
+    ".github/workflows/mutacoes.yaml": {"fatias": 12},
 }
 
 

@@ -225,6 +225,8 @@ REV29 = "db/migrations/versions/0029_ledger_de_pagamentos.py"
 #: KAM-044: as encomendas. A revisao, e a suite que a prova.
 REV30 = "db/migrations/versions/0030_encomendas_e_estados.py"
 #: KAM-176: o *trigger* por instrucao do registo passa a cobrir o `UPDATE`.
+#: A `0046` recriou a guarda do `estado` da `0030`: e nela que a regra corre.
+REV_ESTADOS_ADICIONAIS = "db/migrations/versions/0046_estados_adicionais_da_encomenda.py"
 REV31 = "db/migrations/versions/0031_registo_sem_mutacao_sem_linhas.py"
 #: KAM-055: as FK de `order_id`, o mapa do *outbox* e o `payload` do contrato.
 REV35 = "db/migrations/versions/0035_payment_order_fks.py"
@@ -323,6 +325,8 @@ REV_CATALOGO_AI = _revisao_por_glob("*_catalogo_ai.py")
 #: pelo numero (`0056`), que a fila pode mudar. O ensaio que a prova
 #: (`db/tests/test_trust_schema.py`) descobre-a pelo mesmo padrao.
 REV_TRUST = _revisao_por_glob("*_trust_e_sancoes.py")
+#: Trocou os `CHECK` do tipo de sinal da `REV_TRUST`, com `NO FORCE` a volta.
+REV_CORRELACAO = _revisao_por_glob("*_correlacao_entre_tenants.py")
 #: KAM-120: a revisao da Foto de produtos, pela razao da do Catalogo AI. O
 #: ensaio que a prova (`db/tests/test_foto_schema.py`) descobre-a pelo mesmo
 #: padrao.
@@ -388,9 +392,13 @@ REV_OFFBOARDING = _revisao_por_glob("*_offboarding.py")
 #: KAM-118: a revisao do canal do dono, pela razao da do Catalogo AI — o numero
 #: (`0070`, sobre a `0069` do KAM-195) fixou-o a integracao. O ensaio que a
 #: prova e o `db/tests/test_canal_do_dono_schema.py`.
+#: A porta que ela criou foi largada e recriada pela `REV_CANAL_GUARDADO`.
 REV_CANAL_DO_DONO = _revisao_por_glob("*_canal_do_dono.py")
+REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: KAM-425: a revisao das definicoes da loja. O ensaio que a prova e o
 #: `db/tests/test_definicoes_da_loja_schema.py`.
+#: E, enquanto for a ultima a trocar o `CHECK` da accao do `audit_log`, leva as
+#: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
@@ -1315,10 +1323,10 @@ MUTACOES = [
      "          REFERENCES platform.contacts (tenant_id, contact_id)\n"),
     ("0003: FK do dono validada com o FORCE ligado", REV3,
      '    op.execute("ALTER TABLE platform.tenants NO FORCE ROW LEVEL SECURITY")\n', ""),
-    ("0003: FORCE de tenants nao reposto (gate 8)", REV3,
-     '    op.execute("ALTER TABLE platform.tenants FORCE ROW LEVEL SECURITY")\n', ""),
-    ("0003: FORCE de tenants nao reposto (gate 6)", REV3,
-     '    op.execute("ALTER TABLE platform.tenants FORCE ROW LEVEL SECURITY")\n', "",
+    ("0070: FORCE de tenants nao reposto (gate 8)", REV_CANAL_DO_DONO,
+     '    op.execute(f"ALTER TABLE {TENANTS} FORCE ROW LEVEL SECURITY")\n', ""),
+    ("0070: FORCE de tenants nao reposto (gate 6)", REV_CANAL_DO_DONO,
+     '    op.execute(f"ALTER TABLE {TENANTS} FORCE ROW LEVEL SECURITY")\n', "",
      ISOLAMENTO),
     ("0003: contact_endpoints fica sem RLS", REV3,
      "    for tabela in TABELAS_DE_TENANT:\n        rls.enable_tenant_rls(tabela)\n",
@@ -2037,9 +2045,11 @@ MUTACOES = [
     ("revisao 0006: a aplicacao passa a ler o registo", REV6,
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
-    ("revisao 0006: o dominio de action ganha um valor", REV6,
-     '"\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\'"',
-     '"\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', \'tudo\'"'),
+    ("revisao 0107: o dominio de action ganha um valor", REV_DEFINICOES_DA_LOJA,
+     '    "\'breakglass.action\', "\n'
+     '    "\'settings.update\'"\n',
+     '    "\'breakglass.action\', "\n'
+     '    "\'settings.update\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -7121,7 +7131,7 @@ MUTACOES = [
     # que ninguem verifica, e o `kamba_app` escreve `paga` com
     # `evento_id = 'inventado'`. O `test_um_evento_inventado_e_recusado` e o
     # `test_um_evento_consumido_por_outro_tenant_e_recusado` tem de a matar.
-    ('revisao 0030: paga deixa de exigir actor sistema', REV30,
+    ('revisao 0046: paga deixa de exigir actor sistema', REV_ESTADOS_ADICIONAIS,
      "            IF v_log.actor_kind <> 'sistema'",
      "            IF false",
      "tests_encomendas"),
@@ -7372,21 +7382,21 @@ MUTACOES = [
     # plataforma confirma um pagamento sem ninguem o ter autenticado — que e
     # exactamente o que o dominio do quarto valor existe para impedir. O
     # `test_o_check_recusa_confirmado_autenticado_por_sistema` tem de o matar.
-    ('revisao 0029: a porta deixa de comparar o valor com a cobranca', REV29,
+    ('revisao 0035: a porta deixa de comparar o valor com a cobranca', REV35,
      'IF p_valor_minor <> v_charge.amount_minor THEN',
      'IF false THEN',
      "tests_pagamentos"),
     # O G4 desaparece do unico sitio onde pode viver: **nenhum `CHECK` o pode
     # fazer**, porque nenhuma restricao de `payment_events` le o `amount_minor`
     # da `payment_charges`. Um pagamento a menos passa a confirmar a cobranca.
-    ('revisao 0029: a porta deixa de comparar a conta com a cobranca', REV29,
+    ('revisao 0035: a porta deixa de comparar a conta com a cobranca', REV35,
      '''IF p_account_id IS NULL
              OR p_account_id IS DISTINCT FROM v_charge.account_id THEN''',
      'IF false THEN',
      "tests_pagamentos"),
     # O G2 do §5: um evento de outra conta (outra entidade EMIS) passa a
     # confirmar esta cobranca.
-    ('revisao 0029: o G2 volta ao <>, e um account_id nulo salta-o', REV29,
+    ('revisao 0035: o G2 volta ao <>, e um account_id nulo salta-o', REV35,
      '''IF p_account_id IS NULL
              OR p_account_id IS DISTINCT FROM v_charge.account_id THEN''',
      'IF p_account_id <> v_charge.account_id THEN',
@@ -7438,7 +7448,7 @@ MUTACOES = [
     # da que o *token* nomeia. E a forma que a revisao adversarial mediu como
     # enumeravel; aqui o que a mata e o
     # `test_um_token_desconhecido_resolve_a_zero_linhas`.
-    ('revisao 0029: a porta perde o FOR UPDATE da cobranca', REV29,
+    ('revisao 0035: a porta perde o FOR UPDATE da cobranca', REV35,
      'WHERE id = p_charge_id FOR UPDATE;',
      'WHERE id = p_charge_id;',
      "tests_pagamentos"),
@@ -7447,7 +7457,7 @@ MUTACOES = [
     # passo de canario do `test_concorrencia.py` ja constroi a mao** — esta
     # ataca a revisao de producao, e o `test_vinte_chamadas_concorrentes_dao_1_a_20`
     # tem de a matar.
-    ('revisao 0029: o payload do evento deixa de passar pela guarda de PII', REV29,
+    ('revisao 0035: o payload do evento deixa de passar pela guarda de PII', REV35,
      "IF p_payload::text ~ '\\+?244 ?9[0-9]{{8}}'",
      "IF false AND p_payload::text ~ '\\+?244 ?9[0-9]{{8}}'",
      "tests_pagamentos"),
@@ -7836,9 +7846,15 @@ MUTACOES = [
     # prazo foge. Nenhuma matriz de tabela ve a coluna a mais; quem a mata e o
     # `test_privilegios_por_coluna_nas_tabelas_com_matriz`, contra a lista
     # exacta de `COLUNAS_POR_PAPEL`.
-    ('revisao 0038: o dominio da accao fica sem a rectificacao', REV38,
-     "    \"'privacy.dsar_recusado', 'privacy.dsar_rectificado'\"",
-     "    \"'privacy.dsar_recusado'\""),
+    ("revisao 0107: o dominio da accao fica sem a rectificacao", REV_DEFINICOES_DA_LOJA,
+     'LITERAIS_DE_ACCAO = (\n'
+     '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
+     '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
+     '    "\'privacy.dsar_recusado\', \'privacy.dsar_rectificado\', "\n',
+     'LITERAIS_DE_ACCAO = (\n'
+     '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
+     '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
+     '    "\'privacy.dsar_recusado\', "\n'),
     # **A oitava lista fechada desta revisao, e vive noutra bateria.** A `0038`
     # alarga o dominio de `audit_log.action` de sete para nove, e o `CHECK`
     # alargado a oito recusa o `privacy.dsar_rectificado`: a rectificacao do
@@ -7950,9 +7966,17 @@ MUTACOES = [
     # predicado que deixa de morder. Uma linha `falhou` com contagem afirmava
     # uma eliminacao que a transaccao reverteu. Quem a mata e o
     # `test_os_dominios_mordem`, pela linha que passa a entrar.
-    ('revisao 0042: o dominio da accao fica sem o levantamento do hold', REV42,
-     "    \"'retention.hold_aplicado', 'retention.hold_levantado'\"",
-     "    \"'retention.hold_aplicado'\""),
+    ("revisao 0107: o dominio da accao fica sem o levantamento do hold", REV_DEFINICOES_DA_LOJA,
+     'LITERAIS_DE_ACCAO = (\n'
+     '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
+     '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
+     '    "\'privacy.dsar_recusado\', \'privacy.dsar_rectificado\', "\n'
+     '    "\'retention.hold_aplicado\', \'retention.hold_levantado\', "\n',
+     'LITERAIS_DE_ACCAO = (\n'
+     '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
+     '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
+     '    "\'privacy.dsar_recusado\', \'privacy.dsar_rectificado\', "\n'
+     '    "\'retention.hold_aplicado\', "\n'),
     # Um hold que nao se levanta e uma retencao para sempre. Quem a mata e o
     # `test_o_dominio_do_check_e_o_desta_bateria` do `test_auditoria.py`.
     ('particoes: a particao nova nasce sem FORCE', PARTICOES,
@@ -8363,10 +8387,18 @@ MUTACOES = [
     #
     # Quatro: a finalidade, as duas metades da descida e a marca de IA. O alvo
     # e a revisao descoberta pelo *glob* (`REV_SOCIAL_DO_DONO`).
-    ('social do dono: o dominio nao ganha a finalidade', REV_SOCIAL_DO_DONO,
-     "    \"'classificacao_de_conteudo'\",\n",
-     "",
-     "tests"),
+    ("arte e aprovacao: o dominio perde a finalidade do conteudo", REV_ARTE_E_APROVACAO_DO_SOCIAL,
+     'FINALIDADES_DE_TRANSFERENCIA = (\n'
+     '    "\'alojamento\'",\n'
+     '    "\'canal\'",\n'
+     '    "\'classificacao_de_catalogo\'",\n'
+     '    "\'classificacao_de_condicoes\'",\n'
+     '    "\'classificacao_de_conteudo\'",\n',
+     'FINALIDADES_DE_TRANSFERENCIA = (\n'
+     '    "\'alojamento\'",\n'
+     '    "\'canal\'",\n'
+     '    "\'classificacao_de_catalogo\'",\n'
+     '    "\'classificacao_de_condicoes\'",\n'),
     # A revisao corria e o `CHECK` ficava com as dezasseis: o *gate* negava
     # sempre o screening do conteudo. O
     # `test_a_finalidade_e_o_sujeito_do_conteudo_sao_aceites` tem de a matar.
@@ -8607,11 +8639,12 @@ MUTACOES = [
     #
     # Sete, e cada uma tira uma barreira que so a base tem. A suite e a
     # `tests`, e o modulo que as tem de matar e o `db/tests/test_trust_schema.py`.
-    ("trust: o sinal perde o FORCE da RLS", REV_TRUST,
-     '    rls.enable_tenant_rls("ts_signal")\n',
-     '    rls.enable_tenant_rls("ts_signal")\n'
-     '    op.execute("ALTER TABLE platform.ts_signal NO FORCE ROW LEVEL SECURITY")\n',
-     "tests"),
+    ("trust: o sinal perde o FORCE da RLS", REV_CORRELACAO,
+     '        f"ALTER TABLE {SINAIS} ADD CONSTRAINT ts_signal_severidade_ck CHECK ({severidade})"\n'
+     '    )\n'
+     '    op.execute(f"ALTER TABLE {SINAIS} FORCE ROW LEVEL SECURITY")\n',
+     '        f"ALTER TABLE {SINAIS} ADD CONSTRAINT ts_signal_severidade_ck CHECK ({severidade})"\n'
+     '    )\n'),
     # O dono da tabela via e escrevia os sinais de todos os tenants. O
     # `test_a_rls_esta_ligada_e_forcada_nas_duas` tem de a matar.
     ("trust: o kamba_app escreve a linha humana e o recurso", REV_TRUST,
@@ -8633,10 +8666,13 @@ MUTACOES = [
     # Uma suspensao sem aviso nem limitacao antes, e sem uma linha escrita a
     # dizer porque. O `test_a_humana_leva_caso_e_o_salto_leva_justificacao` tem
     # de a matar.
-    ("trust: a severidade deixa de ser a do tipo", REV_TRUST,
-     "                AND severidade = 'media')\n",
-     "                AND severidade IN ('baixa', 'media', 'alta'))\n",
-     "tests"),
+    ("trust: a severidade deixa de ser a do tipo", REV_CORRELACAO,
+     "                AND severidade = 'media')\n"
+     "            OR (tipo IN ('foto_repetida', 'preco_anomalo',\n"
+     "                         'comprador_noutra_loja_do_dono') AND severidade = 'baixa')\n",
+     "                AND severidade IN ('baixa', 'media', 'alta'))\n"
+     "            OR (tipo IN ('foto_repetida', 'preco_anomalo',\n"
+     "                         'comprador_noutra_loja_do_dono') AND severidade = 'baixa')\n"),
     # Um sinal de `confirmacao_suspeita` escrito antes do consumidor com
     # severidade `baixa` ficava com a chave e pesava menos. O
     # `test_a_severidade_da_base_e_a_do_modulo_tipo_a_tipo` tem de a matar.
@@ -9044,20 +9080,20 @@ MUTACOES = [
     # Um dono apagado ou fundido prende o lugar, e a saga recusa para sempre
     # (achado da revisao adversarial):
     # `test_um_dono_apagado_ou_fundido_nao_prende_o_lugar`.
-    ("canal do dono: a lapide prende o lugar do dono", REV_CANAL_DO_DONO,
+    ("canal do dono: a lapide prende o lugar do dono", REV_CANAL_GUARDADO,
      "          IF v_anterior IS NOT NULL AND p_origem = 'provisionamento' AND NOT v_lapide THEN\n",
      "          IF v_anterior IS NOT NULL AND p_origem = 'provisionamento' THEN\n",
      "tests"),
     # A aplicacao abre a porta: `test_so_a_identidade_executa_a_porta`.
-    ("canal do dono: a aplicacao executa a porta", REV_CANAL_DO_DONO,
-     '    op.execute(f"GRANT EXECUTE ON FUNCTION {ASSINATURA} TO {PAPEL_DA_IDENTIDADE}")\n',
-     '    op.execute(f"GRANT EXECUTE ON FUNCTION {ASSINATURA} TO {PAPEL_DA_IDENTIDADE}")\n'
-     '    op.execute(f"GRANT EXECUTE ON FUNCTION {ASSINATURA} TO kamba_app")\n',
+    ("canal do dono: a aplicacao executa a porta", REV_CANAL_GUARDADO,
+     '    op.execute(f"GRANT EXECUTE ON FUNCTION {assinatura} TO {PAPEL_DA_IDENTIDADE}")\n',
+     '    op.execute(f"GRANT EXECUTE ON FUNCTION {assinatura} TO {PAPEL_DA_IDENTIDADE}")\n'
+     '    op.execute(f"GRANT EXECUTE ON FUNCTION {assinatura} TO kamba_app")\n',
      "tests"),
     # Sem a tranca do tenant, a segunda de duas trocas concorrentes nao ve o
     # dono que a primeira deixou e perde-se com `23505`:
     # `test_duas_trocas_concorrentes_nao_deixam_dois_donos`.
-    ("canal do dono: a porta nao tranca o tenant", REV_CANAL_DO_DONO,
+    ("canal do dono: a porta nao tranca o tenant", REV_CANAL_GUARDADO,
      "          PERFORM 1 FROM {TENANTS} t WHERE t.id = v_tenant FOR UPDATE;\n",
      "          PERFORM 1 FROM {TENANTS} t WHERE t.id = v_tenant;\n",
      "tests"),
@@ -9185,7 +9221,7 @@ MUTACOES = [
      "tests"),
     # A fronteira dos 7 dias passa a estrita, e 7 d deixa de disparar:
     # `test_dono_seis_dias_e_vinte_e_tres_horas_nao_sete_dias_sim`.
-    ("kpis: sete dias exactos nao disparam", REV_KPIS_DE_CHURN,
+    ("kpis: sete dias exactos nao disparam", REV_PUBLICACAO_SEGURA,
      "           WHERE a.dono_at <= p_agora - make_interval(days => v_dono)\n",
      "           WHERE a.dono_at < p_agora - make_interval(days => v_dono)\n",
      "tests"),
@@ -9198,13 +9234,13 @@ MUTACOES = [
      "tests"),
     # As mensagens de clientes deixam de tirar a marca de dormente:
     # `test_clientes_ou_pedidos_na_janela_tiram_a_marca`.
-    ("kpis: um tenant com clientes recentes fica dormente", REV_KPIS_DE_CHURN,
+    ("kpis: um tenant com clientes recentes fica dormente", REV_PUBLICACAO_SEGURA,
      "             AND coalesce(a.cliente_at, '-infinity') <= p_agora - make_interval(days => v_janela);\n",
      "             AND true;\n",
      "tests"),
     # Um limiar a zero passa, e a funcao devolve sinais em vez de falhar:
     # `test_um_limiar_invalido_falha_fechado`.
-    ("kpis: o limiar zero e aceite", REV_KPIS_DE_CHURN,
+    ("kpis: o limiar zero e aceite", REV_PUBLICACAO_SEGURA,
      "::int <= 0 THEN",
      "::int < 0 THEN",
      "tests"),
@@ -9227,7 +9263,7 @@ MUTACOES = [
      "          SELECT date_trunc('week', c.activo_at AT TIME ZONE 'UTC')::date AS semana,\n",
      "tests"),
     # Um tenant suspenso conta sinais: `test_fora_de_ativo_nao_ha_sinais`.
-    ("kpis: os sinais contam tenants fora de ativo", REV_KPIS_DE_CHURN,
+    ("kpis: os sinais contam tenants fora de ativo", REV_PUBLICACAO_SEGURA,
      "             WHERE tn.estado = 'ativo'\n",
      "             WHERE tn.estado IS NOT NULL\n",
      "tests"),
@@ -10301,6 +10337,12 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-284, pela mesma razao de sempre: sem esta linha as mutacoes da
     # referencia e do aviso de paga sobreviviam com a suite verde.
     "test_referencia_ao_cliente",
+    # KAM-143, pela mesma razao de sempre: sem estas quatro linhas dezanove
+    # mutacoes (`orc:`, `saida:`, `pm:` e `KAM-364:`) sobreviviam todas as noites.
+    "test_orcamento",
+    "test_pela_resposta",
+    "test_saida",
+    "test_classificadores_do_vendedor",
 )
 
 
