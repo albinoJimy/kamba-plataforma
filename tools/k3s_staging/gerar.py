@@ -1,4 +1,4 @@
-"""Os manifestos versionados, gerados do `docker-compose.staging.yml`.
+"""Os manifestos versionados de cada ambiente, gerados do compose dele (KAM-272, KAM-428).
 
     python -m k3s_staging --root .. gerar              escreve
     python -m k3s_staging --root .. gerar --verificar  compara, e falha se divergir
@@ -23,14 +23,16 @@ from compose_prod import segredos
 from kamba_yaml import load_file
 
 from . import fonte, valores, yaml_estrito
+from .ambiente import STAGING, Ambiente
 
-PASTA = "infra/k3s/staging"
-MANIFESTOS = f"{PASTA}/manifestos"
-SAIDAS = f"{PASTA}/saidas.yaml"
-ENVOY = f"{PASTA}/envoy.yaml"
-BORDA = f"{PASTA}/Caddyfile"
+#: Os de `staging`, para quem so fala com esse cluster (o `aplicar`, a jornada, a loja). O que se gera
+#: para um ambiente le-se do `Ambiente` que se passa.
+MANIFESTOS = STAGING.manifestos
+SAIDAS = STAGING.saidas
+ENVOY = STAGING.envoy
+BORDA = STAGING.borda
 LANCADOR = "infra/compose/lancador/lancador.sh"
-ESPACO = "kamba-staging"
+ESPACO = STAGING.espaco
 
 #: As etiquetas e as anotacoes dos objectos.
 NOME = "app.kubernetes.io/name"
@@ -53,21 +55,8 @@ ESTADO = ("postgres", "queue", "seaweedfs")
 #: O `ConfigMap` que so existe quando o passo da base acabou bem.
 MARCA = "base-preparada"
 
-#: Os ficheiros que o compose monta e que o cluster troca por um proprio.
-TROCADOS = {"./envoy/envoy.yaml": ENVOY, "./staging/Caddyfile": BORDA}
-
 #: As redes que nao sao a Internet: o proxy de saida nao volta por elas para dentro.
 PRIVADAS = ("10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16")
-
-#: O que o manifesto diz diferente do compose, e porque. Mais nada.
-COMANDOS = {
-    # Linha (v) do ADR-L013: o manifesto toma o valor de `prod`.
-    ("prometheus", "--storage.tsdb.retention.time=15d"): "--storage.tsdb.retention.time=31d",
-}
-AMBIENTE = {
-    # A frente do `proxy-tls` ha o Traefik do cluster (KAM-271): sao dois saltos.
-    ("onboarding-web", "ONBOARDING_PROXIES_DE_CONFIANCA"): ("1", "2"),
-}
 
 #: O tamanho de cada volume. *Proposta*, sem medicao.
 VOLUMES = {
@@ -79,13 +68,13 @@ DNS_IMAGEM = (
     "rancher/mirrored-coredns-coredns:1.14.7"
     "@sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286"
 )
-COREFILE = """\
+_COREFILE = """\
 cluster.local:1053 {
     errors
     health :8080
     ready :8181
     kubernetes cluster.local {
-        namespaces kamba-staging
+        namespaces @ESPACO@
     }
 }
 .:1053 {
@@ -96,8 +85,17 @@ cluster.local:1053 {
 }
 """
 
+
+def corefile(amb: Ambiente = STAGING) -> str:
+    """O resolvedor so le os nomes do espaco do ambiente."""
+    return _COREFILE.replace("@ESPACO@", amb.espaco)
+
+
+#: O de `staging`, que o `aplicar` leva ao cluster.
+COREFILE = corefile()
+
 _CABECALHO = """\
-GERADO por `python -m k3s_staging gerar` do infra/compose/docker-compose.staging.yml
+GERADO por `python -m k3s_staging gerar` do {compose}
 (KAM-272). Nao editar a mao: o ensaio do `tools/k3s_staging` compara-o com o gerado."""
 
 _CABECALHO_DO_ENVOY = """\
@@ -155,13 +153,15 @@ def etiquetas(nome: str, redes: tuple[str, ...], sai: bool) -> dict[str, str]:
     )
 
 
-def ficheiros_de(raiz: Path, servico: fonte.Servico) -> list[tuple[str, dict[str, str], str, bool]]:
+def ficheiros_de(
+    raiz: Path, servico: fonte.Servico, amb: Ambiente = STAGING
+) -> list[tuple[str, dict[str, str], str, bool]]:
     """(caminho no contentor, {chave do ConfigMap: ficheiro do repositorio}, nome do volume, e pasta)."""
     resultado = []
     for indice, (origem, destino, _) in enumerate(servico.volumes):
         if not origem.startswith("."):
             continue
-        caminho = TROCADOS.get(origem) or relativo(origem)
+        caminho = amb.trocados.get(origem) or relativo(origem)
         alvo = raiz / caminho
         if alvo.is_dir():
             chaves = {
@@ -183,7 +183,7 @@ def relativo(origem: str) -> str:
     return "/".join(partes)
 
 
-def montagem_dos_segredos(molde: str, chaves: list[str]) -> tuple[dict, dict]:
+def montagem_dos_segredos(molde: str, chaves: list[str], amb: Ambiente = STAGING) -> tuple[dict, dict]:
     """(volume, montagem): o molde, as chaves do Secret que ele le, e o lancador de `prod`.
 
     No sitio de `prod`: o lancador carrega `/run/kamba/segredos.env`, que aqui e o molde (sem
@@ -195,7 +195,7 @@ def montagem_dos_segredos(molde: str, chaves: list[str]) -> tuple[dict, dict]:
     if chaves:
         prefixo = PurePosixPath(valores.PASTA).relative_to(pasta)
         fontes.append({"secret": {
-            "items": [{"key": c, "path": f"{prefixo}/{c}"} for c in chaves], "name": valores.SEGREDO,
+            "items": [{"key": c, "path": f"{prefixo}/{c}"} for c in chaves], "name": amb.segredo,
         }})
     fontes.append({"configMap": {"name": "lancador"}})
     volume = {"name": "segredos", "projected": {"defaultMode": 0o440, "sources": fontes}}
@@ -214,10 +214,10 @@ def montagem_do_segredo_proprio(nome: str) -> tuple[dict, dict]:
     return volume, {"mountPath": pasta, "name": "segredos", "readOnly": True}
 
 
-def configmap_do_molde(nome: str, texto: str) -> dict:
+def configmap_do_molde(nome: str, texto: str, amb: Ambiente = STAGING) -> dict:
     return {
         "apiVersion": "v1", "kind": "ConfigMap",
-        "metadata": {"name": f"{nome}-segredos", "namespace": ESPACO, "labels": {NOME: nome}},
+        "metadata": {"name": f"{nome}-segredos", "namespace": amb.espaco, "labels": {NOME: nome}},
         "data": {PurePosixPath(segredos.FICHEIRO_NO_CONTENTOR).name: texto},
     }
 
@@ -296,7 +296,9 @@ def espera_pela_base(servico: fonte.Servico) -> bool:
     return any(r in servico.redes for r in REDES_DA_BASE) and servico.nome not in ESTADO
 
 
-def pod(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None) -> dict:
+def pod(
+    raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None, amb: Ambiente = STAGING,
+) -> dict:
     volumes: list[dict] = []
     montagens: list[dict] = []
 
@@ -313,23 +315,23 @@ def pod(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None 
                  | ({"readOnly": True} if so_leitura else {})},
                 {"mountPath": destino, "name": origem} | ({"readOnly": True} if so_leitura else {}),
             ))
-    for destino, do_mapa, nome, pasta in ficheiros_de(raiz, servico):
+    for destino, do_mapa, nome, pasta in ficheiros_de(raiz, servico, amb):
         itens = [{"key": k, "path": k.partition("-")[2]} for k in do_mapa]
         volumes.append({"configMap": {"items": itens, "name": f"{servico.nome}-ficheiros"}, "name": nome})
         montagens.append(
             {"mountPath": destino, "name": nome, "readOnly": True} | ({} if pasta else {"subPath": itens[0]["path"]})
         )
     if servico.com_lancador:
-        montar(montagem_dos_segredos(f"{servico.nome}-segredos", chaves or []))
+        montar(montagem_dos_segredos(f"{servico.nome}-segredos", chaves or [], amb))
     if espera_pela_base(servico):
         montar((
             {"configMap": {"name": MARCA, "optional": False}, "name": GATILHO},
             {"mountPath": GATILHO_EM, "name": GATILHO, "readOnly": True},
         ))
 
-    comando = [COMANDOS.get((servico.nome, x), x) for x in servico.comando or ()]
+    comando = [amb.comandos.get((servico.nome, x), x) for x in servico.comando or ()]
     ambiente = [
-        {"name": k, "value": AMBIENTE[(servico.nome, k)][1] if (servico.nome, k) in AMBIENTE else v}
+        {"name": k, "value": amb.literais[(servico.nome, k)][1] if (servico.nome, k) in amb.literais else v}
         for k, v in sorted(servico.literais.items())
     ]
     contentor = {"name": servico.nome}
@@ -364,14 +366,16 @@ def pod(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None 
     if espera_pela_base(servico):
         # KAM-321: a marca diz que a base esta preparada; a espera, que a rede do Pod ja chega a ela.
         especificacao["initContainers"] = [contentor_de_espera()]
-    if servico.nome == "queue":
+    if servico.nome in fonte.COM_INIT:
         # O `init: true` de `prod`: o servidor nao e o PID 1, e alguem recolhe os orfaos.
         especificacao["shareProcessNamespace"] = True
     return {"metadata": {"labels": etiquetas(servico.nome, servico.redes, sai)}, "spec": especificacao}
 
 
-def implantacao(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None) -> dict:
-    meta: dict = {"name": servico.nome, "namespace": ESPACO, "labels": {NOME: servico.nome}}
+def implantacao(
+    raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None, amb: Ambiente = STAGING,
+) -> dict:
+    meta: dict = {"name": servico.nome, "namespace": amb.espaco, "labels": {NOME: servico.nome}}
     if servico.dockerfile:
         meta["annotations"] = {ORIGEM: servico.dockerfile}
     return {
@@ -385,12 +389,12 @@ def implantacao(raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str]
             "selector": {"matchLabels": {NOME: servico.nome}},
             # Uma replica e uma: duas ao mesmo tempo na troca partiam a ordem das filas.
             "strategy": {"type": "Recreate" if servico.replicas == 1 else "RollingUpdate"},
-            "template": pod(raiz, servico, sai, chaves),
+            "template": pod(raiz, servico, sai, chaves, amb),
         },
     }
 
 
-def _servico_de_nomes(nome: str, porta: int | None) -> dict:
+def _servico_de_nomes(nome: str, porta: int | None, amb: Ambiente = STAGING) -> dict:
     corpo: dict = {"selector": {NOME: nome}}
     if porta is None:
         # Sem endereco proprio: o nome da um endereco por replica, como no DNS do
@@ -400,14 +404,14 @@ def _servico_de_nomes(nome: str, porta: int | None) -> dict:
         corpo["ports"] = [{"name": "entrada", "port": porta, "protocol": "TCP", "targetPort": porta}]
     return {
         "apiVersion": "v1", "kind": "Service",
-        "metadata": {"name": nome, "namespace": ESPACO, "labels": {NOME: nome}}, "spec": corpo,
+        "metadata": {"name": nome, "namespace": amb.espaco, "labels": {NOME: nome}}, "spec": corpo,
     }
 
 
-def _volume(nome: str) -> dict:
+def _volume(nome: str, amb: Ambiente = STAGING) -> dict:
     return {
         "apiVersion": "v1", "kind": "PersistentVolumeClaim",
-        "metadata": {"name": nome, "namespace": ESPACO},
+        "metadata": {"name": nome, "namespace": amb.espaco},
         "spec": {"accessModes": ["ReadWriteOnce"], "resources": {"requests": {"storage": VOLUMES[nome]}}},
     }
 
@@ -416,11 +420,11 @@ def _lista(objectos: list[dict]) -> dict:
     return {"apiVersion": "v1", "kind": "List", "items": objectos}
 
 
-def espaco() -> dict:
+def espaco(amb: Ambiente = STAGING) -> dict:
     return {
         "apiVersion": "v1", "kind": "Namespace",
         "metadata": {
-            "name": ESPACO,
+            "name": amb.espaco,
             "labels": {f"pod-security.kubernetes.io/{m}": "restricted" for m in ("audit", "enforce", "warn")},
         },
     }
@@ -445,7 +449,7 @@ def _tcp(*portas: int) -> list[dict]:
     return [{"port": p, "protocol": "TCP"} for p in portas]
 
 
-def politicas(redes: list[str]) -> list[dict]:
+def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
     """Tudo negado; cada rede do compose reaberta; o proxy, a borda e o DNS, um a um."""
     objectos = [_politica("negar-tudo", {}, ingress=[], egress=[])]
     for rede in redes:
@@ -486,6 +490,8 @@ def politicas(redes: list[str]) -> list[dict]:
         # nao se versionam (`api_do_cluster`).
         _politica("resolvedor", so_o_dns, ingress=[{"from": [{"podSelector": {}}], "ports": resolver}]),
     ]
+    for objecto in objectos:
+        objecto["metadata"]["namespace"] = amb.espaco
     return objectos
 
 
@@ -496,15 +502,15 @@ def api_do_cluster(enderecos: list[str], porta: int) -> dict:
     ])
 
 
-def resolvedor() -> list[dict]:
+def resolvedor(amb: Ambiente = STAGING) -> list[dict]:
     """O resolvedor do espaco: so os nomes do cluster, e nenhum de fora.
 
     O do `kube-system` reencaminha para fora, e um Pod com a porta 53 aberta para ele
     tirava dados por uma consulta. As redes `internal` do Docker nao deixam.
     """
-    nome = f"{ESPACO}-{DNS}"
-    meta = {"name": DNS, "namespace": ESPACO, "labels": {NOME: DNS}}
-    conta = {"kind": "ServiceAccount", "name": DNS, "namespace": ESPACO}
+    nome = f"{amb.espaco}-{DNS}"
+    meta = {"name": DNS, "namespace": amb.espaco, "labels": {NOME: DNS}}
+    conta = {"kind": "ServiceAccount", "name": DNS, "namespace": amb.espaco}
     http = lambda caminho, porta: {"httpGet": {"path": caminho, "port": porta}, "periodSeconds": 10}  # noqa: E731
     return [
         {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": meta, "automountServiceAccountToken": False},
@@ -571,51 +577,53 @@ def redes_de(servicos: dict[str, fonte.Servico]) -> list[str]:
     return sorted({r for s in servicos.values() for r in s.redes} - {"edge"})
 
 
-def com_saida(raiz: Path) -> set[str]:
+def com_saida(raiz: Path, amb: Ambiente = STAGING) -> set[str]:
     """Os servicos cuja lista de saidas tem destinos."""
-    return {n for n, d in fonte.destinos(raiz).items() if d and n != PROXY}
+    return {n for n, d in fonte.destinos(raiz, amb).items() if d and n != PROXY}
 
 
-def compor(raiz: Path) -> dict[str, str]:
-    """{caminho relativo: texto} de tudo o que se gera."""
-    servicos = fonte.ler(raiz)
-    for (nome, chave), (antes, _) in AMBIENTE.items():
+def compor(raiz: Path, amb: Ambiente = STAGING) -> dict[str, str]:
+    """{caminho relativo: texto} de tudo o que se gera para um ambiente."""
+    servicos = fonte.ler(raiz, amb)
+    for (nome, chave), (antes, _) in amb.literais.items():
         if servicos[nome].literais.get(chave) != antes:
             raise fonte.FormaDesconhecida(f"`{nome}`: `{chave}` ja nao e `{antes}` no compose")
-    for nome, argumento in COMANDOS:
+    for nome, argumento in amb.comandos:
         if argumento not in (servicos[nome].comando or ()):
             raise fonte.FormaDesconhecida(f"`{nome}`: ja nao leva `{argumento}`")
-    saem = com_saida(raiz)
-    classificacao = valores.Classificacao(raiz, servicos, valores.Configuracao(raiz))
-    texto = lambda valor: yaml_estrito.escrever(valor, _CABECALHO)  # noqa: E731
+    saem = com_saida(raiz, amb)
+    classificacao = valores.Classificacao(raiz, servicos, valores.Configuracao(raiz, amb=amb))
+    cabecalho = _CABECALHO.format(compose=amb.compose)
+    texto = lambda valor: yaml_estrito.escrever(valor, cabecalho)  # noqa: E731
     resultado = {
-        f"{MANIFESTOS}/00-espaco.yaml": texto(espaco()),
-        f"{MANIFESTOS}/10-rede.yaml": texto(_lista(politicas(redes_de(servicos)))),
-        f"{MANIFESTOS}/20-dns.yaml": texto(_lista(resolvedor())),
-        ENVOY: compor_envoy(raiz),
-        BORDA: compor_borda(raiz),
+        f"{amb.manifestos}/00-espaco.yaml": texto(espaco(amb)),
+        f"{amb.manifestos}/10-rede.yaml": texto(_lista(politicas(redes_de(servicos), amb))),
+        f"{amb.manifestos}/20-dns.yaml": texto(_lista(resolvedor(amb))),
+        amb.borda: compor_borda(raiz, amb),
     }
+    if amb.saidas:
+        resultado[amb.envoy] = compor_envoy(raiz)
     # KAM-280: os `CronJob` do inventario dos *jobs*, todos num ficheiro.
     from . import jobs
 
-    resultado[jobs.MANIFESTO] = texto(jobs.compor(raiz, servicos))
+    resultado[jobs.manifesto(amb)] = texto(jobs.compor(raiz, servicos, amb))
     for nome, servico in servicos.items():
         meus = [v for v, _, so_leitura in servico.volumes if not v.startswith(".") and not so_leitura]
         moldes, chaves = [], None
         if servico.com_lancador:
             corpo, chaves = valores.molde(servico, classificacao)
-            moldes = [configmap_do_molde(nome, corpo)]
-        resultado[f"{MANIFESTOS}/{nome}.yaml"] = texto(_lista([
-            *(_volume(v) for v in meus),
+            moldes = [configmap_do_molde(nome, corpo, amb)]
+        resultado[f"{amb.manifestos}/{nome}.yaml"] = texto(_lista([
+            *(_volume(v, amb) for v in meus),
             *moldes,
-            _servico_de_nomes(nome, servico.porta_publica),
-            implantacao(raiz, servico, nome in saem, chaves),
+            _servico_de_nomes(nome, servico.porta_publica, amb),
+            implantacao(raiz, servico, nome in saem, chaves, amb),
         ]))
     return resultado
 
 
 def compor_envoy(raiz: Path) -> str:
-    """A configuracao do proxy, pelo gerador de `prod` e com a lista deste ambiente."""
+    """O proxy de `staging`, pelo gerador de `prod` e com a lista propria. `prod` usa o do compose."""
     with tempfile.TemporaryDirectory() as pasta:
         alvo = Path(pasta) / compose_lint.ALLOWLIST
         alvo.parent.mkdir(parents=True)
@@ -633,8 +641,8 @@ def compor_envoy(raiz: Path) -> str:
 CONFIANCA = "\tservers {\n\t\ttrusted_proxies static private_ranges\n\t}\n"
 
 
-def compor_borda(raiz: Path) -> str:
-    texto = (raiz / "infra/compose/staging/Caddyfile").read_text(encoding="utf-8")
+def compor_borda(raiz: Path, amb: Ambiente) -> str:
+    texto = (raiz / amb.borda_do_compose).read_text(encoding="utf-8")
     marca = "\tauto_https off\n"
     if texto.count(marca) != 1:
         raise fonte.FormaDesconhecida("a borda do compose ja nao tem um `auto_https off`")
@@ -646,14 +654,14 @@ def destinos_do_proxy(raiz: Path) -> set[str]:
     return {str(d["fqdn"]) for d in load_file(raiz / SAIDAS).get("destinos") or []}
 
 
-def gerar(raiz: Path, *, escrever: bool) -> list[str]:
+def gerar(raiz: Path, *, escrever: bool, amb: Ambiente = STAGING) -> list[str]:
     """Os ficheiros que divergem do gerado (e que ficam escritos, se `escrever`)."""
-    novo = compor(raiz)
+    novo = compor(raiz, amb)
     mudados = [
         c for c, t in novo.items() if not (raiz / c).is_file() or (raiz / c).read_text(encoding="utf-8") != t
     ]
     a_mais = [
-        f for f in sorted((raiz / MANIFESTOS).glob("*"))
+        f for f in sorted((raiz / amb.manifestos).glob("*"))
         if f.relative_to(raiz).as_posix() not in novo
     ]
     if escrever:

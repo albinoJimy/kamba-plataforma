@@ -262,35 +262,17 @@ diferencas:
       KAM-239: a rota interna do guia, entre o painel e o lote. **Falta em `staging`**, e não em
       produção: a peça nunca correu no ambiente onde se mede.
     credor: KAM-428
-  - eixo: subscricao
-    nomes:
-      - "com_pagamentos:payment.confirmed"
-      - "com_pagamentos:payment.manual_confirmed"
-      - "com_pagamentos:payment.reference_issued"
-      - "com_pagamentos:payment.expired"
-      - "pay:order.created"
-      - "pay:order.cancelled"
-      - "pay:order.expired"
-    difere: só em staging
-    estado: em_falta
-    razao: >-
-      Só o `db/subscricoes_staging.py` as semeia; as outras vêm das migrações, iguais nos dois lados.
-      Os consumidores já estão no compose de produção; o passo que as semeia lá entra com a instalação em
-      k3s (KAM-428).
-    credor: KAM-428
   - eixo: job
     nomes:
-      - "prazo-do-dono"
-      - "encomendas-sem-referencia"
       - "retencao-e-purga"
       - "particoes-dos-meses-seguintes"
-      - "verificacao-da-auditoria"
     difere: só em staging
     estado: em_falta
     razao: >-
-      Produção não tem agendador nenhum. Vão ser `CronJob` no k3s, como em `staging` (decisão 2 do fundador,
-      2026-12-23), e entram com os manifestos de produção.
-    credor: KAM-428
+      O manifesto de produção descreve-o parado (`suspend: true`): apaga dados por prazos que ainda são
+      proposta, e o fundador autorizou-o só para os dados sintéticos de `staging` (2026-12-02). As partições dos
+      meses seguintes criam-se dentro dele, e por isso liga-se antes de haver dados reais.
+    credor: KAM-071
   - eixo: rota
     nomes:
       - "https"

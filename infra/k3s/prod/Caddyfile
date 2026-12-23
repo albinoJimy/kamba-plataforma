@@ -1,0 +1,204 @@
+# GERADO por `python -m k3s_staging gerar` da borda do compose: o resto do texto e o dela.
+#
+# Proxy inverso de producao — KAM-076.
+#
+# O QUE ESTE FICHEIRO E, E O QUE NAO E
+#
+# E a forma da borda: quem escuta, em que porta, e para onde encaminha. O
+# criterio 5 do KAM-076 pede que no exterior so 443 esteja aberto, e e isto que
+# o garante do lado do proxy — nenhum outro servico do compose tem `ports:`.
+#
+# **NAO E O TLS.** Certificados, cadeia validada pela Meta (que nao aceita
+# autoassinado, CONFIRMADO em E1 §5), renovacao automatica, WAF e `rate limit`
+# na origem sao o **KAM-077**. Aqui o TLS esta deliberadamente desligado
+# (`auto_https off`) e o 443 fala HTTP: um certificado por omissao gerado pelo
+# Caddy daria um verde falso ao `openssl s_client -verify_return_error` que o
+# KAM-077 tem de correr, e um verde falso num gate de TLS e pior do que um
+# vermelho honesto.
+#
+# POR QUE TRES NOMES E NAO UM
+#
+# O criterio 5 reparte a borda em tres: o GWY e o unico que fala com a Meta
+# (ADR-001), o Chatwoot e exposto a operadores e PMEs, e o `onboarding-web` e
+# publico (ADR-019). O Medusa admin e o Grafana **nao** estao aqui, de
+# proposito: «so por VPN», e o que nao tem rota pela borda nao se expoe por
+# esquecimento.
+
+{
+	# Sem TLS automatico: ver a nota acima. O KAM-077 troca este bloco.
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+
+	# A API de administracao escuta **so** dentro do contentor. E ela que a
+	# sonda do `healthcheck` usa. Sem esta linha o Caddy abre a 2019 em todas
+	# as interfaces do contentor, e a rede `edge` nao e sitio para uma API que
+	# reescreve a configuracao do proxy.
+	admin 127.0.0.1:2019
+
+	# Logs em JSON, como o resto da pilha (ADR-010, `docs/logs.md`). Sem corpo:
+	# um proxy que registe o corpo dos webhooks guarda conversas, e isso e
+	# conteudo (`docs/tecnica/08` §7.3).
+	#
+	# Os dois registos, este e o do sitio, guardam o caminho e o `Location` sem a
+	# consulta, e nao guardam o `Referer`.
+	log {
+		output stderr
+		format filter {
+			request>uri regexp \?.*$ ?
+			request>headers>Referer delete
+			resp_headers>Location regexp \?.*$ ?
+			wrap json
+		}
+	}
+}
+
+# ------------------------------------------------- as rotas do onboarding-web
+#
+# O servico serve as rotas na raiz. Chegam-lhe por duas portas: `/<rota>` e
+# `/onboarding/<rota>`, esta sem o prefixo. As rotas vao por nome, e `*` so no
+# lugar de um identificador. O `tools/compose_prod/tests/test_borda_prod.py`
+# compara-as com as que o servico declara no codigo e com a lista fechada do que
+# fica de fora.
+(onboarding) {
+	@{args[0]} path /entrar /api/registo /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/definicoes /painel/definicoes/* /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/foto /painel/importacao /painel/importacao/modelo /painel/teste
+	handle @{args[0]} {
+		reverse_proxy onboarding-web:3003
+	}
+}
+
+# ----------------------------------------------------------------- a porta
+#
+# **Escuta em 8443 e nao em 443, e a razao foi medida.** O binario do Caddy
+# traz uma *file capability* (`cap_net_bind_service`), e um contentor com
+# `cap_drop: ALL` e `no-new-privileges:true` **nao consegue sequer executar**
+# um binario com capacidades de ficheiro: a 2026-11-03 o contentor repetia
+# `exec /usr/bin/caddy: operation not permitted` e ficava unhealthy em ciclo.
+#
+# **A capacidade tem de ser concedida de qualquer forma**, e isso tambem foi
+# medido: sem `cap_add: [NET_BIND_SERVICE]` o `exec` falha mesmo sem
+# `no-new-privileges`, porque o bit *effective* da capacidade de ficheiro nao
+# esta no *bounding set*. Nao e a porta que o impede — e o ficheiro.
+#
+# Por isso fazem-se as duas coisas: concede-se a capacidade (unica forma de o
+# binario arrancar) **e** escuta-se acima de 1024, para que ela nunca seja
+# exercida. O `ports: 443:8443` do compose mantem a porta **externa** em 443,
+# que e o que o criterio 5 exige. Uma capacidade concedida e nao usada e mais
+# barata de rever do que uma capacidade concedida e necessaria.
+
+# ------------------------------------------------------------------ webhooks
+#
+# O caminho da Meta. Vai **directo a origem**, sem CDN: e a opcao (b) da D12 em
+# `docs/tecnica/08` §15, que e a que vale por omissao de construcao ate parecer
+# em contrario — *proposta* registada em
+# `docs/tecnica/evidencia/validacao/D12_CDN_WAF.md`. Um CDN aqui veria o corpo
+# dos webhooks e seria subprocessador com acesso a conteudo (ADR-008, N1).
+#
+# **O CAMINHO E `/wa/webhook`, O DO GWY** (`services/gwy/src/webhook.ts`,
+# `CAMINHO`; `docs/tecnica/01`). A primeira versao deste ficheiro encaminhava
+# `/webhooks/*` — o literal do bloco do KAM-077 (criterio 3 e *handoff*); o
+# `docs/tecnica/08` §15 diz so «excluir o *path* de webhooks» —, que o GWY nao
+# serve: pela borda, o GET de verificacao e cada POST da Meta caiam no 404 do
+# fim do ficheiro. Corrigido na preparacao do KAM-077. Casa-se o caminho
+# exacto, e nao um prefixo: o GWY nao serve mais nada debaixo dele, e um
+# prefixo era uma porta aberta ao que lhe acrescentassem.
+:8443 {
+	log {
+		output stderr
+		format filter {
+			request>uri regexp \?.*$ ?
+			request>headers>Referer delete
+			resp_headers>Location regexp \?.*$ ?
+			wrap json
+		}
+	}
+
+	# O `route` mantem a ordem escrita: a forma do caminho confere-se primeiro, e
+	# so um caminho na forma simples se encaminha. A forma recusada e 404, em
+	# todas as rotas.
+	route {
+		@forma_estranha vars_regexp {http.request.orig_uri} (?i)^[^?]*(%2f|%5c|%2e|\\|//|/\.{1,2}(/|\?|$))
+		handle @forma_estranha {
+			respond 404
+		}
+
+		# KAM-255: o STO pela borda, **so para ler** um objecto da classe `arte` por um
+		# URL assinado de cinco minutos: a imagem e a descarga da pagina Social do painel
+		# (KAM-246), que o navegador abre. O AGR assina-os com o
+		# `KAMBA_STORAGE_ENDPOINT_PUBLICO`, que e a origem desta borda. So passa:
+		#
+		# - o `GET`: nenhuma escrita (`PUT`, `POST`, `DELETE`) e nenhum `HEAD`;
+		# - o caminho de um objecto, `/<bucket>/t/<tenant>/arte/<aaaa>/<mm>/<uuid>`: nenhuma
+		#   listagem (o *bucket* sozinho, a raiz), nenhuma outra classe, nenhuma consola;
+		# - a consulta que o `presignar_get` escreve, por inteiro e por esta ordem: nenhum
+		#   parametro a mais (`acl`, `tagging`, `response-content-type`, `list-type`);
+		# - sem `Authorization`: uma credencial nao entra por aqui, so um URL assinado;
+		# - nao com o `Host` do endpoint interno (`seaweedfs`): um URL assinado para a
+		#   rede de dentro nao se abre de fora.
+		#
+		# **A assinatura e do servidor**, e e ela que separa os tenants: o caminho e o
+		# `Host` estao assinados, e um URL de A com a chave de um objecto de B da 403
+		# (`tools/compose_prod/tests/ensaio_sto_publico.py`). O `Host` passa tal e qual,
+		# e tira-se o `X-Forwarded-Host`, que a 4.48 prefere ao `Host` quando vem: confere-
+		# se com o cabecalho `Host` que o servidor ve, que e o do navegador. O cookie da
+		# sessao do painel nao segue, a resposta nao corre como pagina (`sandbox`), e o
+		# servidor nao diz a versao nem a identidade (`Server`, `Seaweed-*`).
+		@sto_publico {
+			method GET
+			vars_regexp {http.request.orig_uri} ^/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]/t/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/arte/[0-9]{4}/(0[1-9]|1[0-2])/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=(?:[A-Za-z0-9._~-]|%[0-9A-F]{2}){1,128}%2F[0-9]{8}%2F[a-z0-9-]{1,63}%2Fs3%2Faws4_request&X-Amz-Date=[0-9]{8}T[0-9]{6}Z&X-Amz-Expires=[0-9]{1,3}&X-Amz-SignedHeaders=host&X-Amz-Signature=[0-9a-f]{64}$
+			not header Authorization *
+			not host seaweedfs
+		}
+		handle @sto_publico {
+			reverse_proxy seaweedfs:8333 {
+				header_up -Cookie
+				header_up -X-Forwarded-Host
+				header_down -Set-Cookie
+				header_down -Server
+				header_down -Seaweed-*
+				header_down Content-Security-Policy "default-src 'none'; sandbox"
+				header_down X-Content-Type-Options nosniff
+			}
+		}
+
+		# O GWY e o unico endpoint da Meta (ADR-001). Duas replicas: o Caddy
+		# reparte por elas pelo DNS do compose, que devolve os dois enderecos.
+		handle /wa/webhook {
+			reverse_proxy gwy:3000 {
+				lb_policy round_robin
+				# A assinatura `X-Hub-Signature-256` e calculada sobre o **corpo
+				# bruto** (E1 §5). O Caddy nao reescreve o corpo; esta linha e
+				# aqui para que ninguem acrescente um `request_body` que o faca.
+				header_up X-Forwarded-Proto {scheme}
+			}
+		}
+
+		handle /healthz {
+			reverse_proxy gwy:3000 {
+				lb_policy round_robin
+			}
+		}
+
+		# O painel de atendimento, para operadores e PMEs.
+		handle /app/* {
+			reverse_proxy chatwoot:3000
+		}
+
+		# O onboarding self-service da PME (ADR-019), pelas duas portas.
+		handle_path /onboarding/* {
+			import onboarding sem_prefixo
+			handle {
+				respond 404
+			}
+		}
+
+		import onboarding na_raiz
+
+		# O que nao e nenhum dos acima nao existe. Um proxy que encaminhe por
+		# omissao expoe o que alguem acrescentar ao compose sem pensar na borda.
+		handle {
+			respond 404
+		}
+	}
+}

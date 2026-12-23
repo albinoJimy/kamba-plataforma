@@ -175,9 +175,9 @@ describe("consumo: a falha tecnica na DLQ avisa o cliente (KAM-343, decisao avar
   });
 });
 
-describe("consumo: as subscricoes de staging dizem os mesmos eventos", () => {
+describe("consumo: as subscricoes dizem os mesmos eventos", () => {
   it("cada evento do efeito tem a linha do pay, e o pay nao subscreve mais nenhum", () => {
-    const texto = readFileSync(new URL("db/subscricoes_staging.py", RAIZ), "utf8");
+    const texto = readFileSync(new URL("db/subscricoes.py", RAIZ), "utf8");
     const subscritos = [...texto.matchAll(/^\s*\("pay", "([a-z_.]+)", 1, "transacao", False\),$/gm)].map((l) => l[1]);
     assert.deepEqual([...subscritos].sort(), [...EVENTOS_DO_PAY].sort());
   });

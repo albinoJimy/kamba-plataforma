@@ -13,8 +13,8 @@ corre-se outra vez do principio.
 
     bootstrap   `db/bootstrap.py`: os papeis da plataforma e a base do LiteLLM
     alembic     `alembic upgrade head`: o esquema da plataforma
-    subscricoes `db/subscricoes_staging.py`: as linhas de `evt_subscricoes` dos
-                consumidores que so `staging` corre (KAM-279)
+    subscricoes `db/subscricoes.py`: as linhas de `evt_subscricoes` dos
+                consumidores de pagamentos (KAM-279); a lista e a mesma em `prod`
     consentimento `db/consentimento_staging.py`: o texto do aviso de `transacao`, se
                 nao ha nenhum vigente (KAM-333); sem ele a loja fica muda
     papel       `db/papel_do_chatwoot.py`: o papel, a base e as extensoes do Chatwoot
@@ -160,7 +160,7 @@ def alembic(pilha: Pilha) -> str:
 
 
 def subscricoes(pilha: Pilha) -> str:
-    return pilha.na_base(DO_ALEMBIC, "python", "db/subscricoes_staging.py")
+    return pilha.na_base(DO_ALEMBIC, "python", "db/subscricoes.py")
 
 
 def consentimento(pilha: Pilha) -> str:
