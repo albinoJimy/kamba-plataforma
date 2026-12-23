@@ -1213,7 +1213,8 @@ mensagem do lote, e um carrinho leva um artigo: «2 camisas e 3 calças» pergun
 
 **O carrinho de várias linhas (KAM-392, atrás de `KAMBA_CARRINHO_DE_VARIAS_LINHAS`, desligada).** Com a
 flag, o `cart_build` passa por `vendedor/linhas.py`: um artigo novo junta-se, o mesmo soma, e o resumo leva
-uma lista com confirmar, continuar, alterar, remover, cancelar e falar com um colega. Cada alteração
+três botões, «Confirmar», «Mudar carrinho» e «Cancelar» (decisão do fundador de 2026-12-23). O do meio abre uma
+lista com continuar, alterar, remover e falar com um colega. Cada alteração
 propõe o carrinho inteiro ao COM, que recusa **por linha**. Se houver recusas, propõe-se outra vez só o
 que ficou, para o `cart_id` do botão ser o do que o cliente vê. Quatro regras que não se vêem no caminho feliz:
 

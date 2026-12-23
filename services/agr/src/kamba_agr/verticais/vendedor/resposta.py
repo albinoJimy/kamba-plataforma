@@ -6,9 +6,9 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from ...saida import PREFIXO_DE_MAIS
+from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_MUDAR
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
-from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED
+from ...tls.erros import OUT_OF_STOCK
 from ...validador.render import sku_cabe_no_id
 from .apoio import Dependencias, _oferta_crua
 from .arestas import (
@@ -16,6 +16,7 @@ from .arestas import (
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
     COMPRA_POR_REPETIR,
+    MUDAR_O_QUE,
     PAGAMENTO_JA_PAGO,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
@@ -104,8 +105,6 @@ def compose(deps: Dependencias):
             if aviso == STALE_CONFIRMATION and CARRINHO_POR_ACTUALIZAR in avisos:
                 continue  # «diga-me o que procura» e «ficou como estava» contradiziam-se
             frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
-            if frase is not None and varias is not None and aviso == PRICE_CHANGED:
-                frase = TEXTOS_DO_CARRINHO["preco_mudou"]
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
         if varias is not None:
@@ -135,20 +134,17 @@ def compose(deps: Dependencias):
 
         if tem_o_total:
             blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
-            if com_o_botao and varias is not None:
-                blocos.append({"type": "text", "text": TEXTOS_DO_CARRINHO["como_confirmar"]})
-                blocos.append(
-                    {"type": "lista", "opcoes": "carrinho", "cart_id": carrinho["cart_id"]}
-                )
-            elif com_o_botao:
+            if com_o_botao:
+                confirmar = f"{PREFIXO_DE_CONFIRMACAO}{carrinho['cart_id']}"
+                # KAM-392: com varias linhas o «Falar com um colega» vai na lista que o «Mudar
+                # carrinho» abre. A Meta leva tres botoes, e o «Confirmar» fica a vista.
+                mudar = f"{PREFIXO_DE_MUDAR}{carrinho['cart_id']}"
                 blocos.append(
                     {
                         "type": "buttons",
-                        "ids": [
-                            f"{PREFIXO_DE_CONFIRMACAO}{carrinho['cart_id']}",
-                            BOTAO_CANCELAR,
-                            BOTAO_HUMANO,
-                        ],
+                        "ids": [confirmar, BOTAO_CANCELAR, BOTAO_HUMANO]
+                        if varias is None
+                        else [confirmar, mudar, BOTAO_CANCELAR],
                     }
                 )
 
@@ -264,7 +260,7 @@ def _linhas_do_carrinho(
     for recusada in varias.get("recusadas") or ():
         blocos.append({"type": "item", "sku": recusada["sku"], "show": ["name"]})
         blocos.append({"type": "text", "text": FRASE_DO_AVISO[recusada["aviso"]]})
-    if {ALTERAR_QUAL, REMOVER_QUAL} & set(avisos):
+    if {MUDAR_O_QUE, ALTERAR_QUAL, REMOVER_QUAL} & set(avisos):
         return blocos  # os artigos vao nas linhas da lista
     recusados = {r["sku"] for r in varias.get("recusadas") or ()}
     com = {(f.kind, f.sku) for f in facts}

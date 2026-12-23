@@ -264,6 +264,7 @@ COMPRA_POR_REPETIR: Final = "COMPRA_POR_REPETIR"
 #: Os do carrinho de varias linhas (KAM-392), so com a flag dele. Nascem no `linhas.py`, pela
 #: razao do `STALE_CONFIRMATION`:
 #:
+#: * `MUDAR_O_QUE` — a resposta ao botao «Mudar carrinho»;
 #: * `CONTINUAR_A_COMPRAR`, `ALTERAR_QUAL`, `REMOVER_QUAL` — a resposta a um toque na lista;
 #: * `CARRINHO_VAZIO` — saiu a ultima linha, ou o toque veio sem carrinho;
 #: * `CARRINHO_VENCIDO` — o carrinho passou do prazo, e as linhas dele cairam;
@@ -273,6 +274,7 @@ COMPRA_POR_REPETIR: Final = "COMPRA_POR_REPETIR"
 #: * `CARRINHO_POR_ACTUALIZAR` — o COM nao respondeu, e o carrinho anterior fica. **Nao e um
 #:   `UPSTREAM_*`**: esse vai a uma pessoa pela aresta 22;
 #: * `ARTIGO_RETIRADO` e `ARTIGO_RETIRADO_SEM_STOCK` — o COM recusou uma linha que la estava.
+MUDAR_O_QUE: Final = "MUDAR_O_QUE"
 CONTINUAR_A_COMPRAR: Final = "CONTINUAR_A_COMPRAR"
 ALTERAR_QUAL: Final = "ALTERAR_QUAL"
 REMOVER_QUAL: Final = "REMOVER_QUAL"
@@ -285,6 +287,7 @@ CARRINHO_POR_ACTUALIZAR: Final = "CARRINHO_POR_ACTUALIZAR"
 ARTIGO_RETIRADO: Final = "ARTIGO_RETIRADO"
 ARTIGO_RETIRADO_SEM_STOCK: Final = "ARTIGO_RETIRADO_SEM_STOCK"
 AVISOS_DO_CARRINHO: Final = (
+    MUDAR_O_QUE,
     CONTINUAR_A_COMPRAR,
     ALTERAR_QUAL,
     REMOVER_QUAL,

@@ -288,6 +288,8 @@ class TestTitulosDosBotoes(unittest.TestCase):
             f"{vendedor.PREFIXO_DO_ACEITO_ORCAMENTO}ORC-ABCDEFGH",
             # KAM-356: o «Ver mais» da paginacao, com o cursor opaco.
             f"{saida.PREFIXO_DE_MAIS}eyJhIjoxfQ",
+            # KAM-392: o «Mudar carrinho» do resumo.
+            f"{saida.PREFIXO_DE_MUDAR}65082F18EF5FAFF61ADAF767D6",
             servicos.BOTAO_HUMANO,
             servicos.BOTAO_CANCELAR,
             f"{servicos.PREFIXO_DE_CONFIRMACAO}r1",

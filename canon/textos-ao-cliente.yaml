@@ -138,6 +138,12 @@ textos:
 
   # KAM-392: o carrinho de varias linhas. **Por aprovar pelo fundador**: saem so com
   # KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada, e a flag nao se liga antes da aprovacao dele.
+  - id: vendedor_carrinho_mudar_o_que
+    texto: "O que quer mudar no carrinho?"
+    accao_seguinte: "escolher uma opção da lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.mudar_o_que"
+
   - id: vendedor_carrinho_alterar_qual
     texto: "De que artigo quer mudar a quantidade?"
     accao_seguinte: "escolher o artigo na lista, ou escrever o nome"
@@ -170,13 +176,13 @@ textos:
 
   - id: vendedor_carrinho_retirado
     texto: "Este artigo saiu do carrinho, porque já não está à venda."
-    parte_de: vendedor_carrinho_como_confirmar
+    accao_seguinte: "confirmar ou mudar o carrinho, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.retirado"
 
   - id: vendedor_carrinho_retirado_sem_stock
     texto: "Este artigo saiu do carrinho, porque já não há unidades suficientes."
-    parte_de: vendedor_carrinho_como_confirmar
+    accao_seguinte: "confirmar ou mudar o carrinho, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.retirado_sem_stock"
 
@@ -188,7 +194,7 @@ textos:
 
   - id: vendedor_carrinho_lista_antiga
     texto: "Essa lista já não está válida. Este é o seu carrinho como está agora."
-    parte_de: vendedor_carrinho_como_confirmar
+    accao_seguinte: "confirmar ou mudar o carrinho, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.lista_antiga"
 
@@ -197,18 +203,6 @@ textos:
     accao_seguinte: "falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.por_verificar"
-
-  - id: vendedor_carrinho_preco_mudou
-    texto: "O preço mudou desde que lhe mostrei. Este é o valor novo."
-    parte_de: vendedor_carrinho_como_confirmar
-    copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.preco_mudou"
-
-  - id: vendedor_carrinho_como_confirmar
-    texto: "Para encomendar, abra as opções e escolha «Confirmar»."
-    accao_seguinte: "abrir as opções e escolher «Confirmar»"
-    copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.como_confirmar"
 
   - id: humano_a_caminho
     texto: "Vou passar a conversa a um colega da loja. Ele responde-lhe aqui."

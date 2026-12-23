@@ -13,6 +13,7 @@ import unittest
 from typing import Any
 
 import test_com
+from kamba_agr.saida import TITULO_DE_MUDAR, titulo_do_botao
 from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.validador.render import MAXIMO_DO_TITULO_DE_LINHA, Oferta, renderizar
 from kamba_agr.verticais.vendedor import arestas, encaminhadores
@@ -23,12 +24,18 @@ from kamba_agr.verticais.vendedor.linhas import (
     propor_linhas,
     toque_do_carrinho,
 )
-from kamba_agr.verticais.vendedor.textos import FRASE_DO_AVISO, TEXTOS_DO_CARRINHO
+from kamba_agr.verticais.vendedor.textos import (
+    FRASE_COM_O_CARRINHO,
+    FRASE_DO_AVISO,
+    TEXTOS_DO_CARRINHO,
+)
 from test_carrinho_entre_turnos import Conversa
 
 CAMISA, PERFUME, ARROZ = "SKU-1", "SKU 2/á", "SKU-3"
 #: O `turn_id` e o `wamid`: o mesmo e o turno repetido.
 O_MESMO = "wamid.HBgMMjQ0OTAwMDAwMDAwFQIAEhggO_MESMO"
+#: As opcoes que ficam atras do «Mudar carrinho».
+DE_MUDAR = ("Continuar a comprar", "Alterar quantidades", "Remover um artigo")
 SEM_UNIDADES = FRASE_DO_AVISO["OUT_OF_STOCK"]
 
 
@@ -154,9 +161,21 @@ class ComVariasLinhas(unittest.TestCase):
         return {l["id"]: l["titulo"] for l in self.conversa.saida.listas[-1]}
 
     def opcao(self, titulo: str) -> str:
-        ids = [i for i, t in self.lista.items() if t == titulo]
-        self.assertEqual(len(ids), 1, f"{titulo!r} em {self.lista}")
-        return ids[0]
+        """O id de um botao ou de uma linha da lista da ultima mensagem.
+
+        As opcoes que o «Mudar carrinho» abre pedem esse toque antes.
+        """
+        ids = {titulo_do_botao(b): b for b in self.botoes}
+        if titulo in DE_MUDAR and TITULO_DE_MUDAR in ids:
+            self.toca(ids[TITULO_DE_MUDAR])
+            ids = {}
+        ids.update({t: i for i, t in self.lista.items()})
+        self.assertIn(titulo, ids)
+        return ids[titulo]
+
+    def resumo(self) -> list[str]:
+        """Os titulos dos tres botoes do resumo."""
+        return [titulo_do_botao(b) for b in self.botoes]
 
     def encher(self) -> dict[str, Any]:
         self.diz("quero comprar uma camisa azul")
@@ -178,17 +197,25 @@ class TestJuntar(ComVariasLinhas):
                 "Camisa Azul - 1 unidade × 12 500 Kz",
                 "Saco Arroz - 1 unidade × 5 000 Kz",
                 "Total: 35 501 Kz",
-                TEXTOS_DO_CARRINHO["como_confirmar"],
             ],
         )
         self.assertEqual(self.linhas(final), {CAMISA: 1, PERFUME: 2, ARROZ: 1})
         self.assertEqual(len(self.com.propostas()[-1]), 3)
+        self.assertEqual(self.resumo(), ["Confirmar", "Mudar carrinho", "Cancelar"])
+        self.assertEqual(self.lista, {})
+
+    def test_mudar_carrinho_abre_as_outras_opcoes_e_nao_toca_nele(self) -> None:
+        self.encher()
+        propostas = len(self.com.propostas())
+        final = self.toca(self.opcao("Mudar carrinho"))
+        self.assertEqual(self.texto, TEXTOS_DO_CARRINHO["mudar_o_que"])
         self.assertEqual(
             list(self.lista.values()),
-            ["Confirmar", "Continuar a comprar", "Alterar quantidades", "Remover um artigo",
-             "Cancelar", "Falar com um colega"],
+            ["Continuar a comprar", "Alterar quantidades", "Remover um artigo",
+             "Falar com um colega"],
         )
-        self.assertEqual(self.botoes, ())
+        self.assertEqual(self.linhas(final), {CAMISA: 1, PERFUME: 2, ARROZ: 1})
+        self.assertEqual(len(self.com.propostas()), propostas)
 
     def test_o_mesmo_artigo_soma_na_mesma_linha(self) -> None:
         self.diz("quero comprar 2 camisa azul")
@@ -219,9 +246,9 @@ class TestJuntar(ComVariasLinhas):
 
     def test_um_toque_num_carrinho_vencido_diz_porque(self) -> None:
         self.diz("quero comprar uma camisa azul")
-        velhos = {t: i for i, t in self.lista.items()}
+        alterar = self.opcao("Alterar quantidades")
         self.conversa.relogio.avancar(1_801)
-        final = self.toca(velhos["Alterar quantidades"])
+        final = self.toca(alterar)
         self.assertEqual(
             self.texto.splitlines(), [TEXTOS_DO_CARRINHO["vencido"], TEXTOS_DO_CARRINHO["vazio"]]
         )
@@ -265,7 +292,7 @@ class TestJuntar(ComVariasLinhas):
         final = self.diz(f"quero comprar uma {nomes[-1]} {nomes[-1]}ina")
         self.assertIn(TEXTOS_DO_CARRINHO["cheio"], self.texto)
         self.assertEqual(len(self.linhas(final)), MAXIMO_DE_LINHAS_DO_CARRINHO)
-        self.assertIn("Confirmar", self.lista.values())
+        self.assertIn("Confirmar", self.resumo())
         self.toca(self.opcao("Remover um artigo"))
         self.assertEqual(len(self.lista), MAXIMO_DE_LINHAS_DO_CARRINHO)
 
@@ -379,7 +406,7 @@ class TestOsRamosDoCom(ComVariasLinhas):
         self.assertEqual(self.linhas(final), {CAMISA: 1})
         self.assertEqual(
             self.texto.splitlines(),
-            ["Saco Arroz", SEM_UNIDADES, "Camisa Azul - 1 unidade × 12 500 Kz", "Total: 12 500 Kz", TEXTOS_DO_CARRINHO["como_confirmar"]],
+            ["Saco Arroz", SEM_UNIDADES, "Camisa Azul - 1 unidade × 12 500 Kz", "Total: 12 500 Kz"],
         )
         # A proposta final e so das que ficam: a `draft_version` e o total sao dela.
         self.assertEqual(self.com.propostas()[-1], [(CAMISA, 1)])
@@ -503,7 +530,7 @@ class TestOPrecoEOsBotoesVelhos(ComVariasLinhas):
         self.com.loja[CAMISA]["preco"] = 1_300_000
         final = self.diz("quero um saco arroz")
         self.assertIn("PRICE_CHANGED", final["avisos"])
-        self.assertIn(TEXTOS_DO_CARRINHO["preco_mudou"], self.texto)
+        self.assertIn(FRASE_COM_O_CARRINHO["PRICE_CHANGED"], self.texto)
         self.assertIn("Camisa Azul - 1 unidade × 13 000 Kz", self.texto)
         self.assertIn("STALE_CONFIRMATION", self.toca(velho)["avisos"])
         self.assertEqual(self.com.encomendas, {})
@@ -531,11 +558,9 @@ class TestOPrecoEOsBotoesVelhos(ComVariasLinhas):
     def test_o_botao_de_uma_versao_anterior_recusa_se(self) -> None:
         """Concorrente: dois toques em listas de versões diferentes do carrinho."""
         self.diz("quero comprar uma camisa azul")
-        velhos = dict(self.lista)
+        velhos = {self.opcao(t): t for t in ("Confirmar", "Mudar carrinho", *DE_MUDAR[1:])}
         self.diz("quero 2 perfume rosa")
         for ident, titulo in velhos.items():
-            if titulo not in ("Confirmar", "Alterar quantidades", "Remover um artigo"):
-                continue
             aviso = "STALE_CONFIRMATION" if titulo == "Confirmar" else arestas.LISTA_ANTIGA
             with self.subTest(titulo):
                 final = self.toca(ident)
@@ -546,8 +571,9 @@ class TestOPrecoEOsBotoesVelhos(ComVariasLinhas):
 
     def test_um_toque_depois_da_encomenda_nao_mexe_nela(self) -> None:
         self.encher()
+        confirmar = self.opcao("Confirmar")
         remover = self.opcao("Remover um artigo")
-        self.toca(self.opcao("Confirmar"))
+        self.toca(confirmar)
         final = self.toca(remover)
         self.assertIn("STALE_CONFIRMATION", final["avisos"])
         self.assertEqual(len(self.com.encomendas), 1)
@@ -662,9 +688,10 @@ class TestODinheiro(ComVariasLinhas):
     def test_o_carrinho_incerto_guarda_a_marca_e_os_toques_dizem_o_que_se_passa(self) -> None:
         self._com_que_reserva()
         self.diz("quero comprar uma camisa azul")
+        confirmar = self.opcao("Confirmar")
         alterar = self.opcao("Alterar quantidades")
         self.com.perder = 2
-        self.conversa.turno(botao=self.opcao("Confirmar"))
+        self.conversa.turno(botao=confirmar)
         self.conversa.turno(botao=alterar)
         self.assertIn(TEXTOS_DO_CARRINHO["por_verificar"], self.texto)
         # O mesmo pedido e o mesmo rascunho: continua por verificar.

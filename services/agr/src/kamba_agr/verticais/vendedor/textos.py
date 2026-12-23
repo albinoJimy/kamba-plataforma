@@ -31,6 +31,7 @@ from .arestas import (
     CONTINUAR_A_COMPRAR,
     LISTA_ANTIGA,
     MOEDA_ESTRANGEIRA,
+    MUDAR_O_QUE,
     ORCAMENTO_EM_CURSO,
     ORCAMENTO_FECHADO,
     ORCAMENTO_INDISPONIVEL,
@@ -222,6 +223,7 @@ TEXTOS_DA_ENCOMENDA: Final = {
 #: KAM-392. **Proposta, por aprovar pelo fundador**: so saem com
 #: `KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada`, e a flag so se liga depois de aprovados.
 TEXTOS_DO_CARRINHO: Final = {
+    "mudar_o_que": "O que quer mudar no carrinho?",
     "alterar_qual": "De que artigo quer mudar a quantidade?",
     "remover_qual": "Que artigo quer tirar do carrinho?",
     "vazio": "O carrinho está vazio. Diga-me o que procura, e eu ajudo.",
@@ -245,10 +247,6 @@ TEXTOS_DO_CARRINHO: Final = {
     "por_verificar": (
         "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
     ),
-    # O `PRICE_CHANGED` com o carrinho a vista: a confirmacao vai na lista, e nao num botao.
-    "preco_mudou": "O preço mudou desde que lhe mostrei. Este é o valor novo.",
-    # A ultima linha do resumo: a lista esconde o «Confirmar» atras do botao que a abre.
-    "como_confirmar": "Para encomendar, abra as opções e escolha «Confirmar».",
 }
 
 #: O que o `compose` diz por cada aviso. **Uma entrada por valor do dominio
@@ -321,6 +319,7 @@ FRASE_DO_AVISO: Final = {
     PAGAMENTO_JA_PAGO: "Esse pedido já está pago.",
     # KAM-392.
     CONTINUAR_A_COMPRAR: MSG_DIGA_O_QUE_PROCURA,
+    MUDAR_O_QUE: TEXTOS_DO_CARRINHO["mudar_o_que"],
     ALTERAR_QUAL: TEXTOS_DO_CARRINHO["alterar_qual"],
     REMOVER_QUAL: TEXTOS_DO_CARRINHO["remover_qual"],
     CARRINHO_VAZIO: TEXTOS_DO_CARRINHO["vazio"],

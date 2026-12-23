@@ -87,10 +87,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from ..saida import (
-    PREFIXO_DE_CONFIRMACAO,
     PREFIXO_DE_MAIS,
     TITULO_DE_ALTERAR,
-    TITULO_DE_CONFIRMACAO,
     TITULO_DE_CONTINUAR,
     TITULO_DE_MAIS,
     TITULO_DE_REMOVER,
@@ -119,7 +117,7 @@ OPCOES_DE_LISTA: Final = {
     "qty": PREFIXO_DE_QUANTIDADE,
 }
 
-#: Os conjuntos do carrinho de varias linhas (KAM-392, *proposta*): as opcoes do resumo, que
+#: Os conjuntos do carrinho de varias linhas (KAM-392, *proposta*): o que mudar, que
 #: artigo alterar, que artigo remover, e quantas unidades. O id leva o `cart_id` e o **indice**
 #: da linha, e nao o `sku`: o `cart_id` muda quando o carrinho muda, e um toque antigo recusa-se.
 OPCOES_DO_CARRINHO: Final = ("carrinho", "cart_alterar", "cart_remover", "cart_qtd")
@@ -516,11 +514,9 @@ def _lista_do_carrinho(
     p = PREFIXO_DO_CARRINHO
     if opcoes == "carrinho":
         return [
-            {"id": f"{PREFIXO_DE_CONFIRMACAO}{cart_id}", "titulo": TITULO_DE_CONFIRMACAO},
             {"id": f"{p}mais", "titulo": TITULO_DE_CONTINUAR},
             {"id": f"{p}alterar:{cart_id}", "titulo": TITULO_DE_ALTERAR},
             {"id": f"{p}remover:{cart_id}", "titulo": TITULO_DE_REMOVER},
-            {"id": "cancelar", "titulo": TITULOS["cancelar"]},
             {"id": "falar_com_humano", "titulo": TITULOS["falar_com_humano"]},
         ]
     if opcoes == "cart_qtd":
