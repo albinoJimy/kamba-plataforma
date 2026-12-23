@@ -101,6 +101,7 @@ from .arestas import (
     HORA_AMBIGUA,
     INTENCOES,
     INTENCOES_DE_SLOTS,
+    INTENCOES_QUE_PRENDEM,
     MAXIMO_DE_OPCOES,
     PERGUNTA_DO_SLOT,
     PERGUNTAS,
@@ -125,6 +126,7 @@ from .arestas import (
 TOOLS_DE_SERVICOS: Final = (
     "list_services",
     "get_availability",
+    "hold_slot",
     "book_slot",
     "cancel_booking",
     "reschedule_booking",
@@ -351,16 +353,15 @@ def referencia_a_confirmar(slots: Mapping[str, Any]) -> str | None:
     coexistirem, **um** identificador saia e nao dois a competir pelo mesmo
     prefixo.
 
-    O `cancelar` e o `remarcar` citam o `booking_id` — e o que identifica o que
-    se altera, e e o `campo_de_confirmacao` das duas tools (`tls/servicos.py`).
-    Uma marcacao nova cita o `hold_id`, que e o que o §8.2 escreve.
+    O `cancelar` cita o `booking_id`, que e o que identifica o que se altera.
+    Uma marcacao nova **e uma remarcacao** citam o `hold_id` da hora escolhida
+    (KAM-436): e a hora que o cliente confirma, e o `booking_id` era o mesmo para
+    todas — dois botoes iguais no ecra, e o velho confirmava a hora nova. Sao os
+    `campo_de_confirmacao` das tres tools (`tls/servicos.py`).
     """
     cancelar = slots.get("cancelar")
     if isinstance(cancelar, str) and cancelar:
         return cancelar
-    remarcar = slots.get("remarcar")
-    if isinstance(remarcar, str) and remarcar:
-        return remarcar
     hold = slots.get("hold")
     if isinstance(hold, Mapping):
         hold_id = hold.get("hold_id")
@@ -448,7 +449,30 @@ def classify(deps: Dependencias):
         if intencao is None and slots_actuais.get("pergunta"):
             herdada = slots_actuais.get("intencao")
             if herdada in INTENCOES_DE_SLOTS:
+                # «as 15h30 tem?» responde a pergunta da hora com uma consulta,
+                # e uma consulta nao prende.
+                hora = datas.ler_hora(texto)
+                if "?" in texto and (hora.lida or hora.ambigua):
+                    herdada = "disponibilidade"
                 intencao = herdada
+
+        # **Escolher uma hora da lista e marcar.** A lista de disponibilidade sai
+        # sem pergunta pendente, e «14h30» a seguir a ela nao casa regra
+        # nenhuma: caia em `outro`. Com um ponto de interrogacao continua a ser
+        # consulta, e uma consulta nao prende. **So a mensagem que e a hora e
+        # mais nada**: «as 10h30 nao posso» traz uma hora e recusa-a.
+        if (
+            intencao is None
+            and slots_actuais.get("opcoes")
+            and estado.get("stage") != "done"
+            and datas.e_so_uma_hora(texto)
+        ):
+            if "?" in texto:
+                intencao = "disponibilidade"
+            elif isinstance(slots_actuais.get("remarcar"), str):
+                intencao = "remarcar"
+            else:
+                intencao = "marcar"
 
         if intencao is None and deps.classificador is not None:
             escolhida = deps.classificador(texto)
@@ -464,6 +488,16 @@ def classify(deps: Dependencias):
         slots = dict(slots_actuais)
         mudou = False
         if resolvida in INTENCOES_DE_SLOTS:
+            # **Um assunto novo larga o que estava por confirmar.** Com o
+            # `cancelar` antigo no estado, a hora escolhida saia no ecra por cima
+            # do botao que cancelava a outra marcacao; e um «quero marcar» depois
+            # de uma remarcacao abandonada trocava a marcacao em vez de fazer
+            # outra.
+            if slots.pop("cancelar", None) is not None:
+                delta["stage"] = "browsing"
+                mudou = True
+            if resolvida == "marcar" and slots.pop("remarcar", None) is not None:
+                mudou = True
             # Guarda-se a intencao que abriu o preenchimento, para a herdar nos
             # turnos das respostas — ver a nota acima.
             if slots.get("intencao") != resolvida:
@@ -570,7 +604,15 @@ def slots_collect(deps: Dependencias):
             # um palpite com uma pergunta por cima.
             slots["pergunta"] = "DESAMBIGUAR_HORA"
             slots["hora_candidatas"] = hora.candidatas
+            # A hora de um turno anterior deixa de valer: com ela no estado, o
+            # `r_slots` dava os slots por completos e prendia essa, e nao a que
+            # o cliente acabou de escrever.
+            slots.pop("hora", None)
+            # E a proposta dela sai com ela: o botao que a confirmava ia por
+            # baixo da pergunta sobre a outra.
+            slots.pop("hold", None)
             return {
+                "stage": "browsing",
                 "slots": slots,
                 "avisos": avisos_com(estado, HORA_AMBIGUA),
             }
@@ -705,10 +747,27 @@ def check_availability(deps: Dependencias):
     alternativas sao as opcoes que a tool devolve **fora** do intervalo pedido,
     cada uma com o seu *fact* `datetime`. Tratar isto como `NOT_FOUND` dizia
     «esse servico nao existe» a quem perguntou por uma terca-feira cheia.
+
+    ## A consulta nao prende; a escolha sim (KAM-436)
+
+    O `get_availability` so le. Quando o cliente quer **marcar** ou **remarcar** e
+    a hora que deu bate uma unica opcao, chama-se o `hold_slot` com o `slot_id`
+    dela. Quem so pergunta (`disponibilidade`), mesmo com hora, ve a hora e nao a
+    prende: e a decisao do fundador de 2026-12-23, para que um curioso nao
+    bloqueie a agenda da loja.
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         slots = _slots_de(estado)
+        escolhe = estado.get("intent") in INTENCOES_QUE_PRENDEM
+        # **Ver outra hora larga a proposta anterior no estado**, antes de se
+        # saber se esta corre bem: com o *hold* antigo la, «tem as 15h?» saia
+        # com as 15h no corpo e o botao que confirmava as 10h. Na agenda nada
+        # muda aqui: quem larga o *hold* antigo e o `hold_slot`, ou o prazo dele.
+        # O `stage` volta sempre a `browsing`: um `done` de uma marcacao ou de um
+        # cancelamento anterior fazia a hora escolhida da lista cair em `outro`.
+        slots.pop("hold", None)
+        solta: dict[str, Any] = {"slots": slots, "stage": "browsing"}
         intervalo = _intervalo_de(slots)
         resultado = await _com_retry(
             lambda: _invocar(
@@ -719,19 +778,17 @@ def check_availability(deps: Dependencias):
             )
         )
         if not resultado.ok:
-            delta: dict[str, Any] = {
-                "avisos": avisos_com(estado, _aviso_do_erro(resultado))
-            }
-            if _e_upstream(resultado):
-                delta["handoff_motivo"] = MOTIVO_UPSTREAM
-            return delta
+            return {**solta, **_delta_da_falha(estado, resultado)}
 
         cruas = tuple(resultado.data.get("opcoes") or ())
         # **O corte e aqui e e por `MAXIMO_DE_OPCOES`**, nao por um numero
         # escrito a mao: ver a nota da constante.
         opcoes = tuple(dict(o) for o in cruas[:MAXIMO_DE_OPCOES])
         slots["opcoes"] = opcoes
-        delta: dict[str, Any] = {"slots": slots, "facts": tuple(resultado.facts)}
+        delta: dict[str, Any] = {
+            **solta,
+            "facts": tuple(resultado.facts),
+        }
         if not opcoes:
             # **Zero opcoes e zero alternativas: aviso proprio.** O
             # `SEM_DISPONIBILIDADE` diz «veja se alguma destas lhe serve», e com
@@ -748,8 +805,31 @@ def check_availability(deps: Dependencias):
         # propor — e nao escolher por ele. O `stage` fica `awaiting_confirm`
         # apenas aqui, e e o que o `confirm_gate` exige na primeira das suas
         # tres perguntas.
-        escolhida = _unica_na_hora(opcoes, slots.get("hora"))
-        if escolhida is not None and escolhida.get("hold_id"):
+        # Uma alternativa fora do intervalo nunca se prende: o cliente nao a pediu.
+        escolhida = (
+            _unica_na_hora(opcoes, slots.get("hora"))
+            if escolhe and not resultado.data.get("fora_do_intervalo")
+            else None
+        )
+        if escolhida is not None:
+            argumentos = {"slot_id": str(escolhida.get("slot_id") or "")}
+            remarcar = slots.get("remarcar")
+            if isinstance(remarcar, str) and remarcar:
+                argumentos["booking_id"] = remarcar
+            presa = await _com_retry(
+                lambda: _invocar(
+                    deps,
+                    estado,
+                    "hold_slot",
+                    argumentos,
+                    chave=chave_do_turno(estado),
+                )
+            )
+            if not presa.ok:
+                # **A hora que nao se prendeu nao se mostra**: o *fact* dela saia
+                # citado pelo `compose` ao lado de «essa hora foi ocupada».
+                slots["opcoes"] = ()
+                return {**solta, **_delta_da_falha(estado, presa)}
             slots["hold"] = {
                 # **O `slot_id` devolve-se, nunca se monta.** E um *token*
                 # assinado (`base64url(versao|service_id|resource_id|inicio_at|
@@ -759,15 +839,23 @@ def check_availability(deps: Dependencias):
                 # §8.2 — «so tool; o modelo nao calcula horas livres» — imposto
                 # por criptografia e nao por confianca, pelo que o grafo nao tem
                 # como o contornar e nao deve tentar interpreta-lo.
-                "hold_id": str(escolhida["hold_id"]),
+                "hold_id": str(presa.data["hold_id"]),
                 "slot_id": str(escolhida.get("slot_id") or ""),
                 "fact_id": escolhida.get("fact_id"),
-                "expira_at": _epoca_de(escolhida.get("hold_expires_at")),
+                "expira_at": _epoca_de(presa.data.get("hold_expires_at")),
             }
             return {**delta, "stage": "awaiting_confirm"}
         return delta
 
     return no
+
+
+def _delta_da_falha(estado: Mapping[str, Any], resultado: Any) -> dict[str, Any]:
+    """O que o `check_availability` devolve quando uma das duas tools falha."""
+    delta: dict[str, Any] = {"avisos": avisos_com(estado, _aviso_do_erro(resultado))}
+    if _e_upstream(resultado):
+        delta["handoff_motivo"] = MOTIVO_UPSTREAM
+    return delta
 
 
 def _epoca_de(iso: Any) -> float:
@@ -847,7 +935,7 @@ def _intervalo_de(slots: Mapping[str, Any]) -> dict[str, str]:
     sao os dois caminhos do criterio 4:
 
     * `marcar` traz hora, o intervalo estreita a esse instante, a agenda
-      devolve **uma** opcao e toma-se o *hold*: o cliente recebe o botao de
+      devolve **uma** opcao e o `hold_slot` prende-a: o cliente recebe o botao de
       confirmacao e nao uma lista de dez que ele nao pediu;
     * `disponibilidade` nao traz hora (`SLOTS_PARA_DISPONIBILIDADE`), o
       intervalo e o dia, e a agenda devolve **ate dez** — que e a proposta que o
@@ -972,13 +1060,10 @@ def confirm_gate(deps: Dependencias):
         )
 
         # **A validade so se pergunta a um *hold*.** Um `booking_id` nao expira:
-        # exigir-lhe um `expira_at` fazia **todo** o cancelamento e **toda** a
-        # remarcacao sairem `stale`, porque nenhum dos dois tem *hold*.
+        # exigir-lhe um `expira_at` fazia **todo** o cancelamento sair `stale`.
         hold = slots.get("hold")
         tem_hold = isinstance(hold, Mapping) and bool(hold.get("hold_id"))
-        espera_por_hold = tem_hold and not (
-            slots.get("cancelar") or isinstance(slots.get("remarcar"), str)
-        )
+        espera_por_hold = tem_hold and not slots.get("cancelar")
         esta_valido = (not espera_por_hold) or (
             float(hold.get("expira_at", 0)) > deps.relogio()
         )
@@ -1024,7 +1109,11 @@ def book_slot(deps: Dependencias):
         if isinstance(remarcar, str) and remarcar:
             nome, argumentos = (
                 "reschedule_booking",
-                {"booking_id": remarcar, "slot_id": str(hold.get("slot_id") or "")},
+                {
+                    "booking_id": remarcar,
+                    "slot_id": str(hold.get("slot_id") or ""),
+                    "hold_id": str(hold.get("hold_id") or ""),
+                },
             )
         else:
             nome, argumentos = (
@@ -1291,8 +1380,8 @@ def compose(deps: Dependencias):
                 citados.add(fact.fact_id)
 
         # **A referencia vem do `referencia_a_confirmar`, que tem um dono so** —
-        # ver a nota dele. Escrita aqui a mao, o botao citava o `hold_id` numa
-        # remarcacao cuja tool cita o `booking_id`.
+        # ver a nota dele. Escrita aqui a mao, o botao divergia do campo que a
+        # tool cita.
         referencia = referencia_a_confirmar(slots)
         if referencia and estado.get("stage") == "awaiting_confirm":
             blocos.append(

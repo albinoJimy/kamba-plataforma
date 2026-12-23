@@ -189,6 +189,11 @@ INTENCOES: Final = (
 #: que o KAM-037 escreveu na tabela do Vendedor.
 INTENCOES_DE_SLOTS: Final = ("marcar", "remarcar", "disponibilidade")
 
+#: As intencoes em que a hora dita e uma **escolha**, e por isso se prende com o
+#: `hold_slot`. A `disponibilidade` fica de fora por decisao do fundador
+#: (2026-12-23, KAM-436): consultar horas nunca altera a agenda.
+INTENCOES_QUE_PRENDEM: Final = ("marcar", "remarcar")
+
 #: Os quatro slots do §8.2, **pela ordem em que se perguntam**. A ordem e
 #: decisao e nao arrumacao: o `servico` decide a duracao e por isso decide que
 #: horas existem, pelo que perguntar a hora antes do servico era perguntar sobre

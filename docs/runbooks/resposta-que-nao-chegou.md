@@ -10,7 +10,7 @@ Os três alertas dizem a mesma coisa de três sítios: uma mensagem ao cliente n
 ele pode ter ficado sem saída útil (invariante I1) ou sem substituta (I3). As métricas
 vêm do `/metrics` dos processos do `worker-canal` que enviam: o consumidor `outbound` (as
 respostas do AGR, `job` `consumidor`), a entrada (os avisos do gate, `job` `entrada`) e o
-anfitrião do HND (os textos dele; só em `staging`, sem *scrape* em `prod`). A etiqueta `job`
+anfitrião do HND (os textos dele; sem *scrape* em `prod`). A etiqueta `job`
 diz de qual. Nenhuma leva o *tenant* nem o contacto (OBS-I): o *tenant* lê-se do campo
 `tenant_id` do registo, e o resto da base.
 

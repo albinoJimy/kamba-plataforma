@@ -19,7 +19,12 @@ from ...saida import PREFIXO_DE_MAIS
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from .apoio import Dependencias, MOTIVO_PEDIDO, ORIGEM_SEM_DESTINO, _botao_do_turno, _fora_do_ciclo
 from .arestas import INTENCOES
-from .escolha import _pergunta_da_quantidade, _ultima_oferta_valida, respondeu_a_quantidade
+from .escolha import (
+    _pergunta_da_quantidade,
+    _ultima_oferta_valida,
+    quantidade_do_artigo_mostrado,
+    respondeu_a_quantidade,
+)
 from .leitura import (
     _COMPRA_DA_OFERTA,
     _separar_o_cancelamento,
@@ -175,7 +180,9 @@ def classify(deps: Dependencias):
             # KAM-426: o numero do pedido e a consulta dele, e nao vai ao modelo.
             return {"intent": "encomenda"}
         if intencao in (None, "produto", "preco_stock", "comprar") and (
-            respondeu_a_quantidade(deps, estado, texto) or compra_pela_quantidade(texto)
+            respondeu_a_quantidade(deps, estado, texto)
+            or compra_pela_quantidade(texto)
+            or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
         ):
             return {"intent": "comprar"}
         if (

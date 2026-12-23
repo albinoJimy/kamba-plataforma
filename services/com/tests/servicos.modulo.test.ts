@@ -24,12 +24,15 @@ import {
   SQL_CONFIRMAR_HOLD,
   SQL_CRIAR_HOLD,
   SQL_EXPIRAR_HOLDS,
+  SQL_LARGAR_HOLD,
   SQL_LISTAR_SERVICOS,
   SQL_MARCACAO,
   SQL_MARCACAO_DO_SLOT,
   SQL_MARCACAO_POR_HOLD,
+  SQL_OUTROS_HOLDS_DO_CONTACTO,
   SQL_REMARCAR,
   SQL_SLOT_OFERECIVEL,
+  SQL_TRANCAR_CONTACTO,
   SQL_TRANCAR_RECURSO,
   criarServicosModule,
   derivarSlotId,
@@ -80,6 +83,8 @@ interface Ensaio {
   readonly sqls: string[];
   readonly modulo: ReturnType<typeof criarServicosModule>;
   readonly emitidos: Marcacao[];
+  /** As chaves com que se consumiu `marcacoes_mes`, por ordem. */
+  readonly consumos: string[];
   readonly cancelados: Array<{ bookingId: string; motivo: string }>;
 }
 
@@ -94,6 +99,7 @@ function ensaio(
   respostas: Array<[(sql: string) => boolean, unknown]>,
   opcoes: { permitido?: boolean; aceite?: boolean } = {},
 ): Ensaio {
+  const consumos: string[] = [];
   const sqls: string[] = [];
   const emitidos: Marcacao[] = [];
   const cancelados: Array<{ bookingId: string; motivo: string }> = [];
@@ -122,9 +128,12 @@ function ensaio(
     agora: () => new Date("2026-11-02T08:00:00.000Z"),
     segredoDosSlots: SEGREDO,
     entitlement: async () => ({ permitido: opcoes.permitido ?? true }),
-    consumir: async () => ({ aceite: opcoes.aceite ?? true }),
+    consumir: async (_c, _t, _chave, _n, idempotencia) => {
+      consumos.push(idempotencia);
+      return { aceite: opcoes.aceite ?? true };
+    },
   });
-  return { sqls, modulo, emitidos, cancelados };
+  return { sqls, modulo, emitidos, cancelados, consumos };
 }
 
 const e = (alvo: string) => (sql: string) => sql === alvo;
@@ -209,7 +218,7 @@ test("holdSlot: entitlement antes do limite, e os dois antes da escrita", async 
 });
 
 test("holdSlot com o balde esgotado devolve LIMIT_EXCEEDED e nao escreve", async () => {
-  const { modulo, sqls } = ensaio([], { aceite: false });
+  const { modulo, sqls } = ensaio([OFERECIVEL], { aceite: false });
   const r = await modulo.holdSlot(CTX, SLOT_ID);
   assert.deepEqual(r, { tipo: "erro", erro: "LIMIT_EXCEEDED" });
   assert.ok(!sqls.includes(SQL_CRIAR_HOLD));
@@ -271,7 +280,10 @@ test("um erro de infra no hold continua a ser excepcao", async () => {
 
 test("confirmBooking emite uma vez e devolve a mesma marcacao na repeticao", async () => {
   const confirmada = linha({ estado: "confirmada", hold_expires_at: null, version: 2 });
-  const primeiro = ensaio([[e(SQL_CONFIRMAR_HOLD), [confirmada]]]);
+  const primeiro = ensaio([
+    [e(SQL_MARCACAO_POR_HOLD), [linha()]],
+    [e(SQL_CONFIRMAR_HOLD), [confirmada]],
+  ]);
   const r1 = await primeiro.modulo.confirmBooking(CTX, String(confirmada["hold_id"]));
   assert.equal(r1.tipo, "ok");
   if (r1.tipo !== "ok") return;
@@ -279,7 +291,7 @@ test("confirmBooking emite uma vez e devolve a mesma marcacao na repeticao", asy
   assert.equal(r1.valor.eventoId, "evento-de-ensaio");
   assert.equal(primeiro.emitidos.length, 1);
 
-  // A segunda das N: o `UPDATE` não altera nada, lê-se o estado actual.
+  // A segunda das N: lê-se o estado actual, e não se escreve.
   const segundo = ensaio([
     [e(SQL_CONFIRMAR_HOLD), []],
     [e(SQL_MARCACAO_POR_HOLD), [confirmada]],
@@ -519,10 +531,172 @@ test("getAvailability recusa um intervalo invertido ou ilegivel", async () => {
 test("getAvailability de um servico inactivo ou inexistente devolve NOT_FOUND", async () => {
   for (const linhas of [[], [{ service_id: SERVICO, duracao_min: 30, ativo: false }]]) {
     const { modulo } = ensaio([
-      [e(SQL_EXPIRAR_HOLDS), [{ libertados: 0 }]],
       [(sql) => sql.includes("FROM servicos.services"), linhas],
     ]);
     const r = await modulo.getAvailability(CTX, SERVICO);
     assert.deepEqual(r, { tipo: "erro", erro: "NOT_FOUND" });
   }
+});
+
+test("getAvailability so le: nenhuma consulta escreve nem varre", async () => {
+  // Decisão do fundador de 2026-12-23 (KAM-436): consultar horas nunca altera a
+  // agenda. Afirma-se sobre **todas** as consultas que saíram, e não sobre a
+  // ausência de uma: um `UPDATE` novo aqui tem de cair neste ensaio.
+  const { modulo, sqls, cancelados } = ensaio([
+    [
+      (sql) => sql.includes("FROM servicos.services"),
+      [{ service_id: SERVICO, duracao_min: 30, ativo: true }],
+    ],
+  ]);
+  const r = await modulo.getAvailability(CTX, SERVICO);
+  assert.equal(r.tipo, "ok");
+  assert.ok(sqls.length >= 3);
+  for (const sql of sqls) {
+    assert.doesNotMatch(sql, /\b(INSERT|UPDATE|DELETE|expirar_holds|pg_advisory)\b/i);
+  }
+  assert.deepEqual(cancelados, []);
+});
+
+test("holdSlot larga a hora anterior do mesmo contacto, e antes de inserir", async () => {
+  const antiga = "77777777-7777-4777-8777-777777777777";
+  const outroRecurso = "00000000-0000-4000-8000-000000000001";
+  const { modulo, sqls, cancelados } = ensaio([
+    OFERECIVEL,
+    [
+      e(SQL_OUTROS_HOLDS_DO_CONTACTO),
+      [{ booking_id: antiga, resource_id: outroRecurso }],
+    ],
+    [e(SQL_LARGAR_HOLD), [linha({ booking_id: antiga, estado: "cancelada" })]],
+    [e(SQL_CRIAR_HOLD), [linha()]],
+  ]);
+  const r = await modulo.holdSlot(CTX, SLOT_ID);
+  assert.equal(r.tipo, "ok");
+  assert.equal(sqls[0], SQL_TRANCAR_CONTACTO, "o contacto tranca-se antes de tudo");
+  assert.ok(sqls.indexOf(SQL_LARGAR_HOLD) < sqls.indexOf(SQL_CRIAR_HOLD));
+  assert.equal(
+    sqls.filter((q) => q === SQL_TRANCAR_RECURSO).length,
+    2,
+    "o recurso que se larga tambem se tranca",
+  );
+  assert.deepEqual(cancelados, [
+    { bookingId: antiga, motivo: "cancelado_pelo_cliente" },
+  ]);
+});
+
+test("holdSlot para remarcar nao consome uma marcacao do mes", async () => {
+  const original = "77777777-7777-4777-8777-777777777777";
+  const { modulo, consumos } = ensaio([
+    OFERECIVEL,
+    [
+      e(SQL_MARCACAO),
+      [linha({ booking_id: original, estado: "confirmada", hold_expires_at: null })],
+    ],
+    [e(SQL_CRIAR_HOLD), [linha()]],
+  ]);
+  const r = await modulo.holdSlot(CTX, SLOT_ID, original);
+  assert.equal(r.tipo, "ok");
+  assert.deepEqual(consumos, []);
+});
+
+test("holdSlot so dispensa o consumo com uma marcacao confirmada do proprio", async () => {
+  const original = "77777777-7777-4777-8777-777777777777";
+  for (const troca of [
+    { contact_id: SERVICO, estado: "confirmada", hold_expires_at: null },
+    { estado: "hold" },
+    { estado: "cancelada", hold_expires_at: null },
+  ]) {
+    const { modulo, sqls } = ensaio([
+      OFERECIVEL,
+      [e(SQL_MARCACAO), [linha({ booking_id: original, ...troca })]],
+      [e(SQL_CRIAR_HOLD), [linha()]],
+    ]);
+    const r = await modulo.holdSlot(CTX, SLOT_ID, original);
+    assert.deepEqual(r, { tipo: "erro", erro: "NOT_FOUND" });
+    assert.ok(!sqls.includes(SQL_CRIAR_HOLD));
+  }
+  const { modulo } = ensaio([]);
+  assert.deepEqual(await modulo.holdSlot(CTX, SLOT_ID, "abc"), {
+    tipo: "erro",
+    erro: "VALIDATION_ERROR",
+  });
+});
+
+test("um hold de remarcacao pedido como marcacao nova passa a consumir", async () => {
+  // Sem isto, prender para remarcar e confirmar como nova dava uma marcação fora
+  // do limite do plano.
+  const { modulo, consumos } = ensaio([[e(SQL_MARCACAO_DO_SLOT), [linha()]]]);
+  const r = await modulo.holdSlot(CTX, SLOT_ID);
+  assert.equal(r.tipo, "ok");
+  assert.deepEqual(consumos, [`servicos:hold:${CONTACTO}:${SLOT_ID}`]);
+});
+
+test("um slot que ja nao se oferece nao consome uma marcacao do mes", async () => {
+  const { modulo, consumos } = ensaio([]);
+  assert.deepEqual(await modulo.holdSlot(CTX, SLOT_ID), {
+    tipo: "erro",
+    erro: "NOT_FOUND",
+  });
+  assert.deepEqual(consumos, []);
+});
+
+test("remarcar para a hora que o proprio prendeu confirma o hold, sem inserir", async () => {
+  // Com um `INSERT`, a restrição de exclusão recusava ao cliente a hora que ele
+  // mesmo tinha presa.
+  const original = "77777777-7777-4777-8777-777777777777";
+  const { modulo, sqls, emitidos, cancelados } = ensaio([
+    [
+      e(SQL_MARCACAO),
+      [linha({ booking_id: original, estado: "confirmada", hold_expires_at: null })],
+    ],
+    OFERECIVEL,
+    [e(SQL_CANCELAR), [linha({ booking_id: original, estado: "cancelada" })]],
+    [e(SQL_MARCACAO_DO_SLOT), [linha()]],
+    [e(SQL_CONFIRMAR_HOLD), [linha({ estado: "confirmada", hold_expires_at: null })]],
+  ]);
+  const r = await modulo.rescheduleBooking(CTX, original, SLOT_ID);
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  assert.equal(r.valor.estado, "confirmada");
+  assert.ok(!sqls.includes(SQL_REMARCAR));
+  assert.equal(emitidos.length, 1);
+  assert.deepEqual(cancelados, [
+    { bookingId: original, motivo: "cancelado_pelo_cliente" },
+  ]);
+});
+
+test("se o hold da hora nova ja nao se confirma, a remarcacao desfaz-se", async () => {
+  const { modulo, emitidos, cancelados } = ensaio([
+    [e(SQL_MARCACAO), [linha({ estado: "confirmada", hold_expires_at: null })]],
+    OFERECIVEL,
+    [e(SQL_CANCELAR), [linha({ estado: "cancelada" })]],
+    [e(SQL_MARCACAO_DO_SLOT), [linha()]],
+    [e(SQL_CONFIRMAR_HOLD), []],
+  ]);
+  const r = await modulo.rescheduleBooking(
+    CTX,
+    "55555555-5555-4555-8555-555555555555",
+    SLOT_ID,
+  );
+  assert.deepEqual(r, { tipo: "erro", erro: "SLOT_TAKEN" });
+  assert.equal(emitidos.length + cancelados.length, 0);
+});
+
+test("confirmar gasta uma marcacao se prender nao gastou, e recusa sem saldo", async () => {
+  // Um hold de remarcação confirmado como marcação nova. A chave é a do
+  // `holdSlot`: num hold normal, repete-se e a base não conta outra vez.
+  const respostas: Array<[(sql: string) => boolean, unknown]> = [
+    [e(SQL_MARCACAO_POR_HOLD), [linha()]],
+    [e(SQL_CONFIRMAR_HOLD), [linha({ estado: "confirmada", hold_expires_at: null })]],
+  ];
+  const com = ensaio(respostas);
+  const hold = String(linha()["hold_id"]);
+  assert.equal((await com.modulo.confirmBooking(CTX, hold)).tipo, "ok");
+  assert.deepEqual(com.consumos, [`servicos:hold:${CONTACTO}:${SLOT_ID}`]);
+
+  const sem = ensaio(respostas, { aceite: false });
+  assert.deepEqual(await sem.modulo.confirmBooking(CTX, hold), {
+    tipo: "erro",
+    erro: "LIMIT_EXCEEDED",
+  });
+  assert.ok(!sem.sqls.includes(SQL_CONFIRMAR_HOLD));
 });

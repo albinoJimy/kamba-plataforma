@@ -30,6 +30,9 @@ PROTOCOLOS = ("https", "tcp", "udp", "smtps", "dns")
 
 _CHAVES = {"version", "servico", "por_omissao", "destinos"}
 _CHAVES_DESTINO = {"fqdn", "porta", "protocolo", "razao", "ticket"}
+#: KAM-428: o destino que so existe num ambiente. Opcional, e so com este valor: um destino de
+#: producao que `staging` nao tenha explica-se no `sem_destino` do `infra/k3s/staging/saidas.yaml`.
+_SO_EM = {"staging"}
 _FQDN = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$")
 _TICKET = re.compile(r"^KAM-[0-9]{3}$")
 
@@ -107,13 +110,15 @@ def _verificar_ficheiro(raiz: Path, nome: str, caminho: str) -> list[Achado]:
         if not isinstance(destino, dict):
             achados.append(achado(f"{onde}: esperava um mapa com fqdn, porta, protocolo, razao e ticket"))
             continue
-        estranhas = sorted(set(destino) - _CHAVES_DESTINO)
+        estranhas = sorted(set(destino) - _CHAVES_DESTINO - {"so_em"})
         if estranhas:
             achados.append(achado(f"{onde}: chave(s) desconhecida(s): {', '.join(estranhas)}"))
         faltam = sorted(c for c in _CHAVES_DESTINO if destino.get(c) in (None, ""))
         if faltam:
             achados.append(achado(f"{onde}: campos em falta: {', '.join(faltam)}"))
             continue
+        if "so_em" in destino and destino["so_em"] not in _SO_EM:
+            achados.append(achado(f"{onde}: `so_em` so aceita {', '.join(sorted(_SO_EM))}"))
         fqdn = str(destino["fqdn"])
         if not _FQDN.match(fqdn):
             achados.append(

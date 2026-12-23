@@ -80,7 +80,7 @@ Princípios do doc 00: 11 (custo medido por tenant), 12 (degradar, nunca calar),
 | `minio` | **Excluído** (arquivado 2026-04-24). `StorageProvider` → **SeaweedFS 4.48** (Apache-2.0) *single node* (D6, fechada a 2026-12-05 por SeaweedFS) | P | `E4` §2.11 |
 | `nominatim` | **Fora do Piloto** (GEO é Clusters); mínimo oficial 2 GB, planear 4–8 GB | C | `E4` §2.12 |
 | `typebot` | **Fora de produção**; uso interno apenas (FSL «Competing Use»); fluxos determinísticos dos tenants em LangGraph | — | `E4` §2.3 |
-| — (novo) `pay` | **Só em `staging`** (ADR-L013, linha (m)): o serviço de pagamentos, com o *callback* do facilitador pela borda de `staging`, a referência ProxyPay na *sandbox* e a reconciliação. **Não entra no *compose* de `prod`**. Corre com o papel de base próprio, o `kamba_pay_encomendas` (KAM-288, revisão `0097`), e os *callbacks* com o `kamba_pay_hooks`; pô-lo em `prod` continua a ser do fundador. A lista do `tools/lint_arch` e o enum do `/healthz` acompanham esta linha | — (só `staging`) | KAM-278; ADR-L013; decisão do fundador de 2026-12-02 |
+| — (novo) `pay` | O serviço de pagamentos. Em `staging` (ADR-L013, linha (m)), com o *callback* do facilitador pela borda, a referência ProxyPay na *sandbox* e a reconciliação. **Em `prod`, preparado e sem nenhum meio de pagamento activo** (decisão do fundador de 2026-12-23, KAM-428): sem facilitador, sem saída para fora e sem rota na borda. Corre com o papel de base próprio, o `kamba_pay_encomendas` (KAM-288, revisão `0097`), e os *callbacks* com o `kamba_pay_hooks`; ligar um meio de pagamento em `prod` continua a ser do fundador. A lista do `tools/lint_arch` e o enum do `/healthz` acompanham esta linha | P | KAM-278; KAM-428; ADR-L013; decisões do fundador de 2026-12-02 e de 2026-12-23 |
 | — (novo) | Proxy inverso com TLS (Caddy ou Traefik), **proxy de saída com allowlist de FQDN**, Prometheus, Alertmanager, Grafana, Loki + Alloy/Vector, *exporters*, **pgBackRest** (§8), **sonda sintética externa** | P | `08` §4.4 |
 
 ```mermaid
@@ -124,9 +124,9 @@ flowchart TD
 ### 3.2 Regras de topologia
 
 1. Todo o tráfego externo entra pelo GWY; Meta, facilitador e Chatwoot nunca falam com outros serviços (doc 11).
-2. Redes Docker separadas (`edge`, `app`, `data`, `ops`, e `sto`, só da borda e do armazenamento de objectos, para a leitura por URL assinado: KAM-255, decisão do fundador de 2026-12-05); `data` sem rota de saída; `app` só sai pelo proxy de saída com allowlist (`graph.facebook.com`, FQDN do facilitador, FQDN dos provedores LLM/STT/factura).
+2. Redes Docker separadas (`edge`, `app`, `data`, `ops`, e `sto`, só da borda e do armazenamento de objectos, para a leitura por URL assinado: KAM-255, decisão do fundador de 2026-12-05; e `atendimento` e `atendimento-dados`, só do Chatwoot e de quem fala com ele, para que um *webhook* dele não chegue ao AGR, ao COM nem ao PAY: KAM-333, decisão do fundador de 2026-12-11, em `prod` desde o KAM-428); `data` sem rota de saída; `app` só sai pelo proxy de saída com allowlist (`graph.facebook.com`, FQDN do facilitador, FQDN dos provedores LLM/STT/factura).
 3. Contentores com sistema de ficheiros só de leitura, utilizador não-root, limites de CPU/memória por serviço (para que um serviço não derrube os outros).
-4. Orquestração do Piloto: **Docker Compose** + `systemd` + Caddy/Traefik; **k3s/Nomad só em Clusters** (proposta). *Rolling* = 2 réplicas de GWY e de *workers* com *health checks* (§7).
+4. Orquestração do Piloto: **k3s, como em `staging`** (decisão do fundador de 2026-12-23, KAM-428; a proposta anterior era Docker Compose, com o k3s só em Clusters). O *compose* de `prod` continua a ser a descrição de onde os manifestos se geram. Nada está instalado em `prod`. *Rolling* = 2 réplicas de GWY e de *workers* com *health checks* (§7).
 5. Admin (Medusa, Grafana, n8n, Typebot) só por VPN WireGuard; sem portas públicas além de 443.
 
 ---

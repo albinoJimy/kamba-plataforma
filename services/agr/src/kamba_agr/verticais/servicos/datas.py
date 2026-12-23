@@ -239,6 +239,23 @@ class Hora:
         return self.minutos is not None
 
 
+#: Uma mensagem que e **so** uma hora, com a cortesia a volta: «10h30», «as
+#: 10h30», «pode ser as 10h30, por favor». Lista fechada, e de proposito: «as
+#: 10h30 nao posso» e «depois das 14h» trazem uma hora e nao a escolhem.
+_SO_UMA_HORA: Final = re.compile(
+    r"\s*(?:(?:e|sim|ok|entao|pode|ser|quero|prefiro|fica|marque|marca|para|tem|"
+    r"a|as|ao|pelas)[\s,]+)*"
+    r"(?:\d{1,2}(?:\s*[h:]\s*(?:\d{2})?)?|meio[\s-]dia)"
+    r"(?:[\s,]*(?:horas?|h|e|meia|da|de|a|manha|tarde|noite|por|favor|"
+    r"obrigad[oa]))*[\s.!?]*"
+)
+
+
+def e_so_uma_hora(texto: str) -> bool:
+    """O cliente escreveu uma hora e mais nada: esta a escolher da lista."""
+    return _SO_UMA_HORA.fullmatch(sem_acentos(texto)) is not None
+
+
 def ler_hora(texto: str) -> Hora:
     """A hora que o cliente escreveu, ou a ambiguidade dela.
 

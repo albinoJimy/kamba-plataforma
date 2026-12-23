@@ -1,9 +1,9 @@
 # Lista de saidas de `pay` — KAM-278.
 #
 # Negado por omissao: o que nao esta em `destinos` nao sai. So a *sandbox* do
-# facilitador: o servico so corre em `staging` (ADR-L013, linha (m)), e a
-# lista de saidas de `staging` e propria (`infra/k3s/staging/saidas.yaml`,
-# linha (e)). A de `prod` nao muda.
+# facilitador, e **so em `staging`** (`so_em`, KAM-428): em `prod` o servico nao
+# declara destino nenhum, porque o ProxyPay esta desligado, e a allowlist de la
+# recusa a *sandbox*. O endereco de producao entra com a ordem de o ligar.
 #
 # Cada destino: `fqdn`, `porta`, `protocolo`, `razao` e `ticket` (KAM-NNN).
 
@@ -16,3 +16,4 @@ destinos:
     protocolo: https
     razao: "A sandbox do ProxyPay: referencias, fila de pagamentos e reconhecimento, so em staging"
     ticket: KAM-278
+    so_em: staging

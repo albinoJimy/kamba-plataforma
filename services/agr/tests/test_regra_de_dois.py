@@ -205,9 +205,10 @@ class TestCriterioAAsDuasNoMesmoRuntime(unittest.TestCase):
         self.assertGreater(meio, antes, "o turno do Vendedor nao invocou tool nenhuma")
         self.assertGreater(depois, meio, "o turno de Servicos nao invocou tool nenhuma")
 
-    def test_o_catalogo_unico_tem_as_onze_tools_das_duas_verticais(self) -> None:
+    def test_o_catalogo_unico_tem_as_doze_tools_das_duas_verticais(self) -> None:
         nomes = set(self.r.catalogo.nomes())
-        self.assertEqual(len(nomes), 11)
+        # Doze desde o KAM-436: o `hold_slot` de Servicos.
+        self.assertEqual(len(nomes), 12)
         self.assertTrue({"search_catalog", "criar_pedido"} <= nomes)
         self.assertTrue({"list_services", "book_slot"} <= nomes)
         self.assertIn("get_store_info", nomes)
@@ -218,7 +219,7 @@ class TestCriterioAAsDuasNoMesmoRuntime(unittest.TestCase):
         A `tools_permitidas` e um campo das `Dependencias` e corre no passo 1 do
         `invoke` para qualquer vertical. E a forma do ADR-012: configuracao.
         """
-        self.assertEqual(len(nos_de_servicos.TOOLS_DE_SERVICOS), 6)
+        self.assertEqual(len(nos_de_servicos.TOOLS_DE_SERVICOS), 7)
         # Sete desde o KAM-220: o `request_quote` do Orcamento expresso. Oito
         # desde o KAM-318: a `declarar_pagamento`.
         self.assertEqual(len(nos_do_vendedor.TOOLS_DO_VENDEDOR), 8)
