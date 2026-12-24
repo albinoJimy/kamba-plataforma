@@ -61,8 +61,9 @@ _VOLTAS: Final = r"ainda|eu|sim|por favor|pfv|(?:muito )?obrigad[oa]"
 _ACEITA_O_LEMBRETE: Final = re.compile(
     rf"^\W*(?:(?:{_VOLTAS})\W+)*(?:{_QUER})(?:\W+(?:{_QUER}|{_VOLTAS}|o carrinho|a compra))*\W*$"
 )
+#: O `larg` fica: ha lembretes ja entregues com o botao antigo, «Largar carrinho» (KAM-471).
 _RECUSA_O_LEMBRETE: Final = re.compile(
-    r"^\W*(?:nao|ja nao|deixa estar|esquece|larg\w+)"
+    r"^\W*(?:nao|ja nao|deixa estar|esquece|larg\w+|esvazi\w+)"
     r"(?:\W+(?:nao|quero|mais|nada|isso|preciso|por favor|pfv|(?:muito )?obrigad[oa]))*\W*$"
 )
 
