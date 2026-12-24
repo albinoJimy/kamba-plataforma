@@ -36,6 +36,15 @@ MUTACOES_DA_SONDA = (
 )
 
 
+#: KAM-469: cada uma tem de dar o achado `a sonda de arranque`.
+MUTACOES_DO_ARRANQUE = (
+    lambda c: c.pop("startupProbe") if "startupProbe" in c else c.update(startupProbe={"exec": {"command": ["true"]}}),
+    lambda c: c.setdefault("startupProbe", {}).update(failureThreshold=5),
+    lambda c: c.setdefault("startupProbe", {}).update(periodSeconds=30),
+    lambda c: c.setdefault("startupProbe", {}).update(httpGet={"path": "/outro", "port": 1}),
+)
+
+
 def mexido() -> tuple[lint.Objectos, dict[str, dict]]:
     objectos = copy.deepcopy(OBJECTOS)
     return objectos, lint.implantacoes(objectos)
@@ -193,6 +202,11 @@ class TestPropriedades(unittest.TestCase):
                 mudar(None, None, por_nome[nome]["spec"]["template"]["spec"]["containers"][0])
                 with self.subTest(nome, sonda=indice):
                     self.exige(objectos, f"{nome}: nao e como no compose: a sonda")
+            for indice, mudar in enumerate(MUTACOES_DO_ARRANQUE):
+                objectos, por_nome = mexido()
+                mudar(por_nome[nome]["spec"]["template"]["spec"]["containers"][0])
+                with self.subTest(nome, arranque=indice):
+                    self.exige(objectos, f"{nome}: nao e como no compose: a sonda de arranque")
             if servico.com_lancador:
                 self._canarios_do_segredo(nome)
 

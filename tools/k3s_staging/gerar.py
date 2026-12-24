@@ -234,6 +234,27 @@ PERIODO_DA_SONDA = 30
 PRAZO_DA_SONDA = 10
 
 
+#: KAM-469: enquanto o contentor nao responde a primeira vez, pergunta-se de 3 em 3 s, so nos servicos com `httpGet`.
+#: Sem isto, a primeira pergunta falha com o processo por abrir a porta, e a seguinte vem 30 s depois. Quando responde,
+#: o `kubelet` corre logo a `readinessProbe`, e dai em diante valem os 30 s do KAM-421. Os `exec` ficam de fora: foram
+#: eles que pesaram no no.
+PERIODO_DO_ARRANQUE = 3
+#: Uma `startupProbe` que esgota as tentativas **reinicia** o contentor, e a `readinessProbe` nunca o faz. Por isso o
+#: prazo e folgado: 900 s, contra os 120 s por replica que a instalacao espera antes de reverter (`release/staging.py`).
+#: Um arranque que coubesse numa instalacao nunca e reiniciado. *Proposta*.
+TENTATIVAS_DO_ARRANQUE = 300
+
+
+def _sonda_de_arranque(servico: fonte.Servico) -> dict | None:
+    http = servico.sonda_http
+    return http and {
+        "failureThreshold": TENTATIVAS_DO_ARRANQUE,
+        "httpGet": {"path": http[0], "port": http[1]},
+        "periodSeconds": PERIODO_DO_ARRANQUE,
+        "timeoutSeconds": PRAZO_DA_SONDA,
+    }
+
+
 def _sonda(servico: fonte.Servico) -> dict:
     http = servico.sonda_http
     if http:
@@ -349,6 +370,9 @@ def pod(
         "securityContext": endurecimento(servico.uid, servico.gid, servico.acrescenta),
         "volumeMounts": montagens,
     }
+    arranque = _sonda_de_arranque(servico)
+    if arranque:
+        contentor["startupProbe"] = arranque
     if servico.volumes == () and not montagens:
         raise fonte.FormaDesconhecida(f"`{servico.nome}`: sem nenhuma montagem")
     especificacao: dict = {
