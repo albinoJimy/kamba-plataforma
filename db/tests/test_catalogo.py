@@ -991,6 +991,8 @@ class TestConvencoes(ComBase):
                 # screening («ref» < «rev» < «scr»).
                 ("review_case", "id", "uuid", "gen_random_uuid()"),
                 ("review_decision_log", "id", "uuid", "gen_random_uuid()"),
+                # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
+                ("saved_carts", "saved_cart_id", "uuid", "gen_random_uuid()"),
                 # KAM-088 (0044): a decisao de screening, `uuid` gerada pela
                 # regra geral e nao o `bigserial` do bloco — um sequencial
                 # dizia quantas decisoes a plataforma toma. Entre o caso de
@@ -1653,7 +1655,10 @@ class TestConvencoes(ComBase):
              "refund_decisions", "bank_entries",
              # KAM-438 (revisao da fila de lembretes). Pela
              # `reminders_referencia_uq (tenant_id, tipo, referencia_id)`. **Com** FK.
-             "reminders"},
+             "reminders",
+             # KAM-393 (revisao dos carrinhos guardados). Pelo indice parcial
+             # `saved_carts_aberto_uq (tenant_id, contact_id)`. **Com** FK.
+             "saved_carts"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -1794,6 +1799,11 @@ class TestConvencoes(ComBase):
         # `currency` explicita ao lado (`orders_mirror_currency_ck`, dominio de
         # um valor).
         ("orders_mirror", "total_minor"),
+        # KAM-393, revisao dos carrinhos guardados. O total que o cliente viu no resumo do
+        # carrinho, para se lhe dizer que mudou. **Nao e um saldo**: nao se cobra nem se deve
+        # por ele, e a encomenda nasce do total que o COM volta a somar. Em kwanzas, como o
+        # carrinho (dominio de um valor no COM).
+        ("saved_carts", "total_minor"),
         # KAM-054, revisao `0032`. O valor que **o dono escreveu** ao olhar para
         # a app do banco dele (M-4). Nao e um saldo, e aqui a distincao e mais
         # curta do que nas outras: nao e sequer um montante que a plataforma
@@ -2408,7 +2418,11 @@ class TestConvencoes(ComBase):
         #
         # **140** desde a revisao da fila de lembretes (KAM-438): a
         # `reminders_tenant_fk` e a composta `reminders_contact_fk`.
-        self.assertEqual(len(linhas), 140)
+        #
+        # **143** desde a revisao dos carrinhos guardados (KAM-393): a
+        # `saved_carts_tenant_fk` e as compostas `saved_carts_contact_fk` e
+        # `saved_carts_order_fk`: um carrinho nao aponta para a encomenda de outra loja.
+        self.assertEqual(len(linhas), 143)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

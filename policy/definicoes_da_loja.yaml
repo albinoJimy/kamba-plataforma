@@ -31,7 +31,7 @@
 #
 # OS LIMITES E AS OMISSOES SAO PROPOSTA, a calibrar no Piloto.
 
-versao: "1.1.0"
+versao: "1.2.0"
 
 definicoes:
   # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
@@ -97,3 +97,31 @@ definicoes:
   - chave: pagamento.numerario_entrega
     tipo: booleano
     omissao: false
+
+  # Quantos dias se guarda o carrinho que o cliente deixou a meio (KAM-393). O maximo
+  # e um mes: mais do que isso, os precos e o stock ja pouco dizem. Um carrinho ja
+  # guardado fica com o prazo que tinha ate o cliente lhe voltar a mexer. So tem efeito
+  # com a flag `KAMBA_CARRINHO_GUARDADO` da plataforma ligada.
+  - chave: carrinho.guardar_dias
+    tipo: inteiro
+    unidade: dias
+    omissao: 7
+    minimo: 1
+    maximo: 30
+
+  # Se a loja lembra ao cliente o carrinho que ele deixou, uma vez por carrinho e so
+  # com a janela de 24 h da Meta aberta (KAM-393). Desligada, os que estavam marcados
+  # nao saem. So tem efeito com a flag `KAMBA_LEMBRETE_DO_CARRINHO` ligada.
+  - chave: carrinho.lembrar
+    tipo: booleano
+    omissao: true
+
+  # Quantos minutos sem o cliente escrever ate ao lembrete do carrinho. O minimo de uma
+  # hora e para nao o interromper a meio da escolha; o maximo de doze deixa folga dentro
+  # da janela de 24 h, mesmo com as horas de silencio (20:00 as 08:00 de Luanda).
+  - chave: carrinho.lembrar_apos_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 120
+    minimo: 60
+    maximo: 720

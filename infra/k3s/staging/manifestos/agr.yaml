@@ -71,6 +71,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
                   value: "ligada"
+                - name: "KAMBA_CARRINHO_GUARDADO"
+                  value: "ligada"
                 - name: "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
                   value: "ligada"
                 - name: "KAMBA_CONSULTA_DA_ENCOMENDA"

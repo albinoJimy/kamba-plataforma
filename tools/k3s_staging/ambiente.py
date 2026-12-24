@@ -111,6 +111,8 @@ PROD = Ambiente(
     literais_dos_jobs={
         "KAMBA_ENV": "prod",
         "KAMBA_LEMBRETES": "desligada",
+        "KAMBA_CARRINHO_GUARDADO": "desligada",
+        "KAMBA_LEMBRETE_DO_CARRINHO": "desligada",
         "KAMBA_DEFINICOES_DA_LOJA": "desligada",
         # Uma so linha para a pilha toda: a da `configuracao.yaml` de `prod`.
         "KAMBA_DATA_CLASS": "${KAMBA_DATA_CLASS:?a configuracao de prod diz a classe dos dados}",

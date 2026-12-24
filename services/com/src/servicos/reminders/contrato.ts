@@ -337,6 +337,11 @@ export interface PortaDeSaida {
     readonly corpo:
       | { readonly tipo: "texto"; readonly texto: string }
       | {
+          readonly tipo: "botoes";
+          readonly texto: string;
+          readonly botoes: readonly { readonly id: string; readonly titulo: string }[];
+        }
+      | {
           readonly tipo: "template";
           readonly nome: string;
           readonly idioma: string;

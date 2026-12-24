@@ -563,6 +563,16 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("com", "COM_MEIOS_DE_PAGAMENTO"): ("lista do KAM-400: vazia por omissao, e `prod` nao a da", None),
     ("com", "COM_REEMBOLSOS_DO_DONO"): ("bandeira do KAM-404: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_REEMBOLSOS_DO_DONO"): ("bandeira do KAM-404: so «1» a liga, e `prod` nao a liga", None),
+    **{
+        (servico, variavel): ("interruptor do KAM-393: so «ligada» o liga, e `prod` nao o liga", None)
+        for servico, variavel in (
+            ("com", "KAMBA_CARRINHO_GUARDADO"),
+            ("com", "KAMBA_LEMBRETE_DO_CARRINHO"),
+            ("onboarding-web", "KAMBA_CARRINHO_GUARDADO"),
+            ("onboarding-web", "KAMBA_LEMBRETE_DO_CARRINHO"),
+        )
+    },
+    ("com", "KAMBA_LEMBRETES"): ("interruptor do KAM-438: le-o o *job* `lembretes`, e nao o servico", None),
     ("onboarding-web", "KAMBA_LEMBRETES"): (
         "interruptor do KAM-438: so «ligada» o liga; espera pela vertical de Servicos (KAM-435)", None,
     ),

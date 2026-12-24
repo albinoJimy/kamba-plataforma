@@ -83,6 +83,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DA_PAGINACAO",
     # KAM-392: o `KAMBA_CARRINHO_DE_VARIAS_LINHAS`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DAS_VARIAS_LINHAS",
+    # KAM-393: o `KAMBA_CARRINHO_GUARDADO`, opcional (sem ele a flag fica desligada).
+    "VARIAVEL_DO_CARRINHO_GUARDADO",
     # KAM-458: o `KAMBA_TRADUTOR_DE_ESCOLHAS`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DO_TRADUTOR",
     # KAM-409: o `KAMBA_CONSULTA_DA_ENCOMENDA`, opcional (sem ele a flag fica desligada).

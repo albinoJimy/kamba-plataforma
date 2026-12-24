@@ -99,6 +99,9 @@ jobs:
       KAMBA_ENV: staging
       # Em `prod` fica desligada, e o CronJob parado (tools/k3s_staging/ambiente.py).
       KAMBA_LEMBRETES: ligada
+      # KAM-393: o lembrete do carrinho, so com as duas. As mesmas do `com`, que o marca.
+      KAMBA_CARRINHO_GUARDADO: ligada
+      KAMBA_LEMBRETE_DO_CARRINHO: ligada
       KAMBA_DEFINICOES_DA_LOJA: ligada
       KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o cofre entrega a cadeia do kamba_app}
       # A cadeia do kamba_batch que o cofre de staging já tem; o nome do lado de dentro é o do COM.

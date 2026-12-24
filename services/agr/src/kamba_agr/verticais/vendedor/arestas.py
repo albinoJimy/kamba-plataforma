@@ -130,7 +130,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: dois avisos dele e os toques `meio:{meio}:{cart_id}` e `forma:…`, atras da flag
 #: `KAMBA_MEIOS_DE_PAGAMENTO` (KAM-400). Um *checkpoint* de antes le-se sem elas. Sem nos nem
 #: arestas novos: a pergunta toma a 23, e mudar o meio de um pedido registado a de retomar.
-VERSAO_DO_GRAFO: Final = "1.14.0"
+#: **1.15.0:** o carrinho guardado acrescenta as chaves `guardado_id`, `retomado_em`,
+#: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
+#: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
+#: novos.
+VERSAO_DO_GRAFO: Final = "1.15.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -310,6 +314,9 @@ FALHA_DE_MOMENTO: Final = "FALHA_DE_MOMENTO"
 #: * `CARRINHO_CHEIO` — o artigo novo passava o `MAXIMO_DE_LINHAS_DO_CARRINHO`;
 #: * `CARRINHO_POR_ACTUALIZAR` — o COM nao respondeu, e o carrinho anterior fica. **Nao e um
 #:   `UPSTREAM_*`**: esse vai a uma pessoa pela aresta 22;
+#: * `CARRINHO_GUARDADO` — o carrinho que o cliente deixou noutra conversa voltou (KAM-393);
+#: * `CARRINHO_SUBSTITUIDO` — o artigo novo comecou outro, e o guardado deixou de contar (KAM-393);
+#: * `ARTIGO_FORA_DA_LOJA` — o carrinho voltou sem um artigo que ja nao se pode nomear (KAM-393);
 #: * `ARTIGO_RETIRADO` e `ARTIGO_RETIRADO_SEM_STOCK` — o COM recusou uma linha que la estava.
 MUDAR_O_QUE: Final = "MUDAR_O_QUE"
 CONTINUAR_A_COMPRAR: Final = "CONTINUAR_A_COMPRAR"
@@ -323,6 +330,9 @@ CARRINHO_CHEIO: Final = "CARRINHO_CHEIO"
 CARRINHO_POR_ACTUALIZAR: Final = "CARRINHO_POR_ACTUALIZAR"
 ARTIGO_RETIRADO: Final = "ARTIGO_RETIRADO"
 ARTIGO_RETIRADO_SEM_STOCK: Final = "ARTIGO_RETIRADO_SEM_STOCK"
+CARRINHO_GUARDADO: Final = "CARRINHO_GUARDADO"
+CARRINHO_SUBSTITUIDO: Final = "CARRINHO_SUBSTITUIDO"
+ARTIGO_FORA_DA_LOJA: Final = "ARTIGO_FORA_DA_LOJA"
 AVISOS_DO_CARRINHO: Final = (
     MUDAR_O_QUE,
     CONTINUAR_A_COMPRAR,
@@ -336,6 +346,9 @@ AVISOS_DO_CARRINHO: Final = (
     CARRINHO_POR_ACTUALIZAR,
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
+    CARRINHO_GUARDADO,
+    CARRINHO_SUBSTITUIDO,
+    ARTIGO_FORA_DA_LOJA,
 )
 
 #: Os do ponto de levantamento (KAM-397), so com a flag dele. Nascem do `levantamento` que o COM

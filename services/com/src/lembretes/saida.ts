@@ -94,6 +94,7 @@ export function pelaResposta(cliente: ClienteSql, o: OpcoesDaSaida): PortaDeSaid
         template?.nome ?? null,
         template === null ? [] : [...template.parametros],
         o.validadeAte.toISOString(),
+        JSON.stringify(pedido.corpo.tipo === "botoes" ? pedido.corpo.botoes : []),
       ]);
       const replyId = escrita.rows[0]?.["reply_id"];
       if (replyId === undefined) return { ok: true, id: "", wamid: null, kind: decisao.kind, repetido: true };

@@ -525,7 +525,7 @@ estão ligados, o cliente consentiu, a loja e o canal estão activos, falta mais
 - Se a conversa parar ou passar a uma pessoa entre a promessa e a hora, se o cliente retirar o consentimento ou se a
   loja desligar os lembretes, o aviso não sai, e ninguém o diz ao cliente nem à pessoa que tem a conversa.
 - Quem marca já dentro da antecedência recebe o lembrete logo, sem promessa (critério 1 do KAM-048).
-- **Não há horas de silêncio.** Com 6 h de antecedência, uma marcação das 08:00 lembra-se às 02:00.
+- **Os de marcação não têm horas de silêncio.** Com 6 h de antecedência, uma marcação das 08:00 lembra-se às 02:00.
 - Mudar a antecedência não mexe nos lembretes já marcados. Desligar a definição da loja ou a flag trava os que estão
   `pendente`; um já `emitido` ainda sai.
 - O `booking_reminder_scheduled_total` não tem quem o alimente: a contagem por loja e por estado lê-se da
@@ -536,12 +536,49 @@ estão ligados, o cliente consentiu, a loja e o canal estão activos, falta mais
 Assistente só cancela a quem lhe escreva a referência, que o cliente não tem. O KAM-435 pede a lista das marcações para
 cancelar; falta o mesmo para remarcar (KAM-436). Sem as duas, o texto manda o cliente para um beco.
 
-**Outro tipo de lembrete** (o carrinho, KAM-393) pede três coisas: marcá-lo com `marcar`, um `Tratador` no
-`varrer.ts` que tranca e relê o que se lembra, e o texto. A tabela, a volta, os adiamentos e a validade servem os dois.
+**Outro tipo de lembrete** pede três coisas: marcá-lo com `marcar`, um `Tratador` no `varrer.ts` que tranca e relê o
+que se lembra, e o texto. A tabela, a volta, os adiamentos e a validade servem todos. O do carrinho está na §15.
 
 **A flag** é a `KAMBA_LEMBRETES`. Em `staging` está ligada **só no *job***: a vertical de Serviços não está ligada ao COM
 (KAM-435), e por isso o painel não mostra as duas definições. Quem ligar a vertical liga a flag no `com` e no
 `onboarding-web` ao mesmo tempo. Em produção o *job* está descrito e parado.
+
+## 15. O carrinho deixado a meio (KAM-393)
+
+```text
+o cliente muda o carrinho    AGR → POST /internal/save-cart       guarda, e marca o lembrete para daí a 2 h
+a encomenda nasce            services/com/src/orders/             fecha o carrinho e cala o lembrete, na mesma transacção
+job `lembretes`              services/com/src/carrinhos/lembrete.ts   confere tudo outra vez, com o carrinho trancado
+«Ver o carrinho»             AGR → saved-cart → propose-cart      mostra-o com o preço e o stock de agora
+«Largar carrinho»            AGR → POST /internal/drop-cart       larga-o e cala o lembrete
+```
+
+**Um por carrinho, no máximo.** Mexer no carrinho antes de o lembrete sair muda-lhe a hora; depois de sair, não há outro,
+mesmo que o cliente volte a mexer. Se a resposta já estiver escrita e por entregar quando ele mexe, caduca, e esse
+carrinho fica sem lembrete: prefere-se nenhum a dois.
+
+**Antes de escrever, a volta confere**, por esta ordem: o carrinho está aberto e no prazo, sem encomenda do cliente desde
+a última mexida; a loja tem o lembrete ligado; há pelo menos um artigo à venda; o cliente não escreveu PARAR; há consentimento; o cliente não escreveu
+no prazo do lembrete; não são horas de silêncio; e, na escrita, a janela aberta e a conversa com o Assistente, sem pausa.
+
+**Só com a janela de 24 h aberta.** O ticket admite o *template* aprovado fora dela, com consentimento. Não se fez: é
+*marketing*, e se o consentimento de hoje chega está (a confirmar por parecer) no KAM-104.
+
+**Entre as 20:00 e as 08:00 de Luanda não sai** (*proposta*). Quem deixou o carrinho à noite é lembrado de manhã, ainda na
+janela: com o prazo por omissão, de 2 h, nenhum a perde por causa disto. Com o máximo de 12 h, um carrinho deixado pouco
+depois das 08:00 só tem minutos para sair na manhã seguinte, e pode não sair. O que se escreveu e não se entregou até às
+20:00 caduca.
+
+**Nunca a quem escreveu PARAR**, também depois de «Continuar»: a conversa volta ao Assistente, e o consentimento que o PARAR
+retirou não. Se dentro da janela se pode lembrar quem nunca o retirou está (a confirmar por parecer) no KAM-104.
+
+**As contagens** (KAM-411 e KAM-412) lêem-se de duas tabelas: `platform.saved_carts` por `estado` diz quantos carrinhos
+deram encomenda, e a `platform.reminders` com `tipo = 'carrinho'` diz quantos lembretes saíram e porque os outros não.
+O `emitido` não é «entregue»: ver a §14.
+
+**As flags** são a `KAMBA_CARRINHO_GUARDADO` e a `KAMBA_LEMBRETE_DO_CARRINHO`, ligadas só em `staging`. No *job* são três: também a
+`KAMBA_LEMBRETES`, sem a qual a volta não corre. Desligam-se no `com` e no *job* antes de desfazer a migração. O texto e os dois
+botões são *proposta*, a aprovar pelo fundador antes de produção.
 
 ## Controlo de versões
 
@@ -553,3 +590,4 @@ cancelar; falta o mesmo para remarcar (KAM-436). Sem as duas, o texto manda o cl
 | 1.3 | Novembro 2026 | **O §12 passa a levar a especificação executável da caixa devolvida.** Três edições, duas guardas de arranque, e duas consequências que a lista de três não cobria — o SemVer do registo e a contagem «os dois» no comentário do YAML. Com a ressalva de que duas das três são escritas contra um mecanismo que ainda não fundiu. | Equipa KAMBÁ |
 | 1.4 | Novembro 2026 | **A ressalva do §12 passa a ser uma tabela de verdade.** O mecanismo do KAM-039 fundiu, e as quatro medições do `exigir_handlers` dizem que a `main` de hoje aceita, que as três edições juntas aceitam, e que **cada subconjunto próprio recusa** — por motivos diferentes. São atómicas, e não só «juntas». | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | **A fila passa para a base, KAM-438.** §14 nova; a §9 descreve a remarcação sem `jobId`; a §11 perde as quatro linhas que ficaram feitas ou sem objecto; a §13 aponta a antecedência para a definição da loja. | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | **O lembrete do carrinho, KAM-393.** §15 nova; a §14 diz que a falta de horas de silêncio é só dos de marcação. | Equipa KAMBÁ (redigido por agente) |

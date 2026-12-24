@@ -65,6 +65,8 @@ _DECLARADAS: Final = (
         textos=("mudar_para", "indisponivel_no_pedido"),
     ),
     Pergunta("confirmar", efeito=True),
+    # KAM-393. Escreve-a o COM, com botoes; aqui so se le o toque.
+    Pergunta("lembrete_do_carrinho"),
     Pergunta("orcamento", efeito=True, textos=("MSG_ORCAMENTO_OFERTA",)),
     Pergunta("aceitar_orcamento", efeito=True),
     Pergunta("ver_mais"),
@@ -158,6 +160,8 @@ _DO_ID: Final = {
     "ponto:": "ponto",
     "meio:": "meio",
     "forma:": "mudar_de_meio",
+    "cart:retomar:": "lembrete_do_carrinho",
+    "cart:largar:": "lembrete_do_carrinho",
     "confirm:": "confirmar",
     "confirm:orc_": "orcamento",
     "cancelar": "confirmar",

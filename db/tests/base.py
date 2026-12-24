@@ -849,6 +849,13 @@ TABELAS_DEVOLUCOES_E_EXTRACTO = ("bank_entries", "refund_decisions")
 #: coluna, e o `kamba_batch` le os vencidos e apaga na purga do encerramento).
 TABELAS_FILA_DE_LEMBRETES = ("reminders",)
 
+#: O que a revisao dos carrinhos guardados (KAM-393) acrescenta, pelo nome.
+#:
+#: Uma tabela: o carrinho que o cliente deixou (`saved_carts`, de tenant, RLS `FORCE`
+#: pela `tenant_iso`, FK para `tenants` e, pelo par, para `contacts` e `orders_mirror`;
+#: o `kamba_app` le, insere e muda por coluna, e o `kamba_batch` apaga na purga).
+TABELAS_CARRINHOS_GUARDADOS = ("saved_carts",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -881,12 +888,19 @@ TABELAS = tuple(
         + TABELAS_PONTOS_DE_LEVANTAMENTO
         + TABELAS_DEVOLUCOES_E_EXTRACTO
         + TABELAS_FILA_DE_LEMBRETES
+        + TABELAS_CARRINHOS_GUARDADOS
     )
 )
 
-#: O que existe em `platform` antes da revisao da fila de lembretes (KAM-438),
+#: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393),
 #: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DA_FILA_DE_LEMBRETES = tuple(sorted(set(TABELAS) - set(TABELAS_FILA_DE_LEMBRETES)))
+TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS = tuple(sorted(set(TABELAS) - set(TABELAS_CARRINHOS_GUARDADOS)))
+
+#: O que existe em `platform` antes da revisao da fila de lembretes (KAM-438).
+#: Deriva do de cima desde o KAM-393.
+TABELAS_ANTES_DA_FILA_DE_LEMBRETES = tuple(
+    sorted(set(TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS) - set(TABELAS_FILA_DE_LEMBRETES))
+)
 
 #: O que existe em `platform` antes da revisao das devolucoes e do extracto
 #: (KAM-404). Deriva do de cima desde o KAM-438.

@@ -29,13 +29,16 @@ export interface DefinicoesDoPainel {
   alterarDefinicao(tenantId: string, a: Actor, alteracao: AlteracaoDeDefinicao): Promise<Resposta<DefinicaoDaLoja>>;
 }
 
+/** Os interruptores de que uma definição pode depender. */
+type Flag = "KAMBA_LEMBRETES" | "KAMBA_CARRINHO_GUARDADO" | "KAMBA_LEMBRETE_DO_CARRINHO";
+
 interface Textos {
   readonly titulo: string;
   readonly ajuda: string;
   /** O nome de cada opção de uma `escolha`, pelo código. */
   readonly opcoes?: Readonly<Record<string, string>>;
-  /** Só tem efeito com `KAMBA_LEMBRETES=ligada` (KAM-438): até lá, a página não a mostra. */
-  readonly dosLembretes?: true;
+  /** As variáveis sem as quais a definição não tem efeito: até valerem `ligada`, a página não a mostra. */
+  readonly flags?: readonly Flag[];
 }
 
 /** O que o dono lê de cada definição, pela chave. */
@@ -56,14 +59,33 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
   "lembretes.marcacao": {
     titulo: "Lembrar as marcações aos clientes",
     ajuda: "Com «Sim», o Assistente avisa o cliente antes da hora marcada. Com «Não», nenhum aviso sai.",
-    dosLembretes: true,
+    flags: ["KAMBA_LEMBRETES"],
   },
   "lembretes.marcacao_antecedencia_h": {
     titulo: "Quanto tempo antes sai o lembrete",
     ajuda:
       "Conta para trás a partir da hora marcada. Vale para as marcações feitas depois de gravar: " +
       "as que já existem mantêm a hora do lembrete que tinham.",
-    dosLembretes: true,
+    flags: ["KAMBA_LEMBRETES"],
+  },
+  "carrinho.guardar_dias": {
+    titulo: "Quantos dias se guarda o carrinho",
+    ajuda:
+      "O cliente que deixou artigos no carrinho e volta dentro deste prazo encontra-o, com os preços e o stock do dia. " +
+      "Vale para os carrinhos a que o cliente mexer depois de gravar.",
+    flags: ["KAMBA_CARRINHO_GUARDADO"],
+  },
+  "carrinho.lembrar": {
+    titulo: "Lembrar o carrinho aos clientes",
+    ajuda:
+      "Com «Sim», quem deixou artigos no carrinho recebe um só lembrete, entre as oito da manhã e as oito da noite " +
+      "e nas vinte e quatro horas depois da última mensagem dele. Com «Não», nenhum lembrete do carrinho sai.",
+    flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
+  },
+  "carrinho.lembrar_apos_min": {
+    titulo: "Quanto tempo depois sai o lembrete do carrinho",
+    ajuda: "Conta desde a última mensagem do cliente. Vale para os carrinhos a que o cliente mexer depois de gravar.",
+    flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
   },
   // KAM-400: só aparecem os meios que a plataforma oferece.
   "pagamento.transferencia": {
@@ -132,8 +154,13 @@ export function corpoDasDefinicoes(
   ambiente: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
   const lidas = new Map(itens.map((i) => [i.chave, i]));
-  const comLembretes = (ambiente["KAMBA_LEMBRETES"] ?? "").trim() === "ligada";
-  const mostra = (d: Definicao): boolean => comLembretes || TEXTOS[d.chave]?.dosLembretes !== true;
+  const valores: Readonly<Record<Flag, string | undefined>> = {
+    KAMBA_LEMBRETES: ambiente["KAMBA_LEMBRETES"],
+    KAMBA_CARRINHO_GUARDADO: ambiente["KAMBA_CARRINHO_GUARDADO"],
+    KAMBA_LEMBRETE_DO_CARRINHO: ambiente["KAMBA_LEMBRETE_DO_CARRINHO"],
+  };
+  const mostra = (d: Definicao): boolean =>
+    (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");
   return catalogo
     .filter(mostra)
     .map((d) => {

@@ -1800,6 +1800,24 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: Os carrinhos guardados (KAM-393). **Da aplicacao**, por coluna: o COM guarda e fecha
+#: como `kamba_app`, e nao apaga. O `kamba_batch` so le o `tenant_id` do `DELETE` da purga.
+ESPERADO_POR_TABELA.update(
+    {
+        "saved_carts": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: As devolucoes e o extracto (KAM-404). O COM le e escreve como `kamba_app`, por
 #: coluna; a auditoria e o lote leem, como nas dos pagamentos. **Ninguem apaga**.
 ESPERADO_POR_TABELA.update(
@@ -2790,6 +2808,14 @@ COLUNAS_POR_PAPEL = {
     ("kamba_batch", "reminders", "SELECT"): {
         "reminder_id", "tenant_id", "tipo", "referencia_id", "estado", "proxima_at",
     },
+    # KAM-393 (revisao dos carrinhos guardados). De quem e o carrinho nao muda.
+    ("kamba_app", "saved_carts", "INSERT"): {
+        "tenant_id", "contact_id", "draft_id", "linhas", "total_minor", "expira_at",
+    },
+    ("kamba_app", "saved_carts", "UPDATE"): {
+        "draft_id", "linhas", "total_minor", "expira_at", "mexido_at", "estado", "order_id", "fechado_at",
+    },
+    ("kamba_batch", "saved_carts", "SELECT"): {"tenant_id"},
     # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
     # `criado_at` e do servidor. O lote le so o `tenant_id` do `DELETE` da purga.
     ("kamba_app", "tenant_settings", "INSERT"): {
@@ -3491,6 +3517,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # KAM-438: um `GRANT UPDATE (contact_id)` a mais mandava o lembrete de um
     # cliente a outro.
     "reminders",
+    # KAM-393: um `GRANT UPDATE (contact_id)` a mais dava o carrinho de um cliente a outro.
+    "saved_carts",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.

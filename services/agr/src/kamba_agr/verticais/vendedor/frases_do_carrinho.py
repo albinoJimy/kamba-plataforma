@@ -23,6 +23,7 @@ from .leitura import (
     aceitou_o_colega,
     e_saudacao,
     intencao_por_regras,
+    largou_o_carrinho,
     pediu_cancelamento,
     sem_acento_minusculo,
 )
@@ -106,6 +107,8 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
 
 
 def _ler(estado: Mapping[str, Any], vivo: Mapping[str, Any], texto: str) -> dict[str, Any] | None:
+    if largou_o_carrinho(texto):
+        return None  # «apaga o carrinho» larga-o todo, e nao uma linha
     dito = sem_acento_minusculo(texto)
     ultima = estado.get("ultima_oferta") or {}
     qtys = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]}

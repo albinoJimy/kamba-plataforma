@@ -22,7 +22,8 @@ from .apoio import (
     numero_do_pedido,
 )
 from .arestas import CANCELAMENTO_POR_CONFIRMAR, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO
-from .leitura import _texto_do_turno, quer_cancelar, sem_acento_minusculo
+from .guardado import largar
+from .leitura import _texto_do_turno, largou_o_carrinho, quer_cancelar, sem_acento_minusculo
 from .textos import FRASE_DO_AVISO, MSG_CANCELADO, TEXTOS_DO_CANCELAMENTO
 
 #: Os estados de uma encomenda que ainda se podia querer cancelar (dicionario, `order_state`). De
@@ -95,8 +96,15 @@ async def ler_o_que_continua(
     elif por_achar:
         abertas = ()
     # O turno que se repete ja nao encontra o carrinho que largou na primeira volta.
-    largou = _por_confirmar(deps, carrinho) or bool(anterior.get("carrinho"))
+    vivo = _por_confirmar(deps, carrinho)
     quer = not textos or responde or any(quer_cancelar(t) for t in textos)
+    # KAM-393. O guardado tambem se larga, e com ele o lembrete. Sem carrinho a vista, so com um
+    # pedido claro que nao seja de uma encomenda: «não quero essa» fala de outra coisa.
+    as_escuras = not indicado and (quer or any(largou_o_carrinho(t) for t in textos))
+    guardado = larga and (vivo or as_escuras) and await largar(
+        deps, estado, carrinho.get("guardado_id") if vivo else None
+    )
+    largou = vivo or guardado or bool(anterior.get("carrinho"))
     return {
         "cancelamento_pedido": {
             "pedidos": abertas or (),
@@ -105,6 +113,7 @@ async def ler_o_que_continua(
             "nenhum": quer and not largou and not abertas and deps.encomendas_abertas is not None,
             "quer": quer,
             "carrinho": largou,
+            "guardado": bool(guardado and not vivo) or bool(anterior.get("guardado")),
             "incerta": incerta,
             "em": deps.relogio(),
             "turn_id": estado["turn_id"],
@@ -170,6 +179,9 @@ def resposta_ao_cancelar(estado: Mapping[str, Any]) -> str:
         texto = TEXTOS_DO_CANCELAMENTO["por_achar"].format(pedido=pedido["por_achar"])
     elif pedido.get("nenhum"):
         return TEXTOS_DO_CANCELAMENTO["nenhum"]
+    elif pedido.get("guardado"):
+        # O cliente nao o tinha a vista: diz-se o que se largou.
+        return FRASE_DO_AVISO[CARRINHO_LARGADO]
     else:
         return MSG_CANCELADO
     if pedido.get("carrinho"):
@@ -195,7 +207,7 @@ def avisos_do_cancelar(estado: Mapping[str, Any], delta: Mapping[str, Any]) -> t
         if pedido["por_confirmar"] or pedido["por_achar"]
         else ()
     )
-    if codigos and pedido["carrinho"]:
+    if pedido["carrinho"] and (codigos or pedido["guardado"]):
         codigos = (CARRINHO_LARGADO, *codigos)
     return _avisos_com({"avisos": delta.get("avisos") or estado.get("avisos")}, *codigos)
 

@@ -100,7 +100,7 @@ export const SQL_ESCREVER_RESPOSTA = `
   INSERT INTO platform.agent_replies
          (tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em,
           template_nome, template_parametros, validade_ate)
-  VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'whatsapp', $5, '[]'::jsonb, $6::timestamptz,
+  VALUES ($1::uuid, $2, $3::uuid, $4::uuid, 'whatsapp', $5, $10::jsonb, $6::timestamptz,
           $7, $8::text[], $9::timestamptz)
       ON CONFLICT (tenant_id, chave) DO NOTHING
   RETURNING reply_id

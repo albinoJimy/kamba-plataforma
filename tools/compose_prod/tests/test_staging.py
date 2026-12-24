@@ -96,6 +96,16 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(lista, "transferencia,multicaixa_express,numerario_loja,numerario_entrega")
         self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_MEIOS_DE_PAGAMENTO"), "ligada")
 
+    def test_as_flags_do_carrinho_guardado_sao_as_mesmas_em_quem_as_le(self):
+        """KAM-393: o AGR sem o COM le uma rota que nao existe, e o COM sem o *job* marca e nao envia."""
+        servicos = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")}
+        self.assertEqual({a.get("KAMBA_CARRINHO_GUARDADO") for a in servicos.values()}, {"ligada"})
+        for nome in ("com", "onboarding-web"):
+            self.assertEqual(servicos[nome].get("KAMBA_LEMBRETE_DO_CARRINHO"), "ligada", nome)
+        job = (RAIZ / "infra/k3s/staging/jobs.yaml").read_text(encoding="utf-8")
+        for flag in ("KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"):
+            self.assertIn(f"{flag}: ligada", job)
+
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
             with self.subTest(servico):

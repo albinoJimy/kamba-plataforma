@@ -37,6 +37,7 @@ from .escolha import (
     respondeu_a_quantidade,
 )
 from .frases_do_carrinho import pedido_escrito
+from .guardado import botao_do_lembrete, retomar_no_classify
 from .leitura import (
     _COMPRA_DA_OFERTA,
     _separar_o_cancelamento,
@@ -124,7 +125,8 @@ def classify(deps: Dependencias):
                 estado = dict(estado, botao=actual)
         elif deps.tradutor:
             aberta = await opcoes_abertas(deps, estado)
-        delta = await _intencao(estado, aberta)
+        # KAM-393. O carrinho de outra conversa volta antes de a frase ir a qualquer regra.
+        delta = await retomar_no_classify(deps, estado) or await _intencao(estado, aberta)
         if botao and estado.get("botao") != botao and estado.get("botao"):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
@@ -233,6 +235,8 @@ def classify(deps: Dependencias):
         if deps.pontos and toque_no_ponto(botao) is not None:
             # KAM-397. Escolher onde se levanta e a etapa da compra, como as opcoes do carrinho.
             return {"intent": "comprar"}
+        if deps.carrinhos_guardados is not None and botao_do_lembrete(botao) is not None:
+            return {"intent": "comprar"}  # KAM-393: o `cart_build` traz o carrinho, ou larga-o
         if deps.varias_linhas and toque_do_carrinho(botao) is not None:
             # KAM-392. Alterar, remover ou continuar e a etapa da compra: a mesma intencao, e
             # o `cart_build` le a accao no id. Nunca passa por modelo, pela razao do `confirm:`.

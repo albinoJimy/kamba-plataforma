@@ -306,6 +306,11 @@ class Dependencias:
     #: e para a consulta do KAM-409.
     #: `None` e o AGR sem COM, que tambem nao cria encomendas. **Nao e uma tool**: nenhum modelo a ve.
     encomendas_abertas: Any | None = None
+    #: KAM-393. O carrinho guardado no COM (`carrinhos_guardados.CarrinhosGuardados`): o carrinho
+    #: sobrevive a conversa, e o cliente que volta encontra-o. `None` com a
+    #: `KAMBA_CARRINHO_GUARDADO` desligada ou sem COM. So vale com as `varias_linhas`. **Nao e uma
+    #: tool**: nenhum modelo a ve.
+    carrinhos_guardados: Any | None = None
     #: KAM-458. O registo por loja: `(tenant_id, "{pergunta}_{como}")`.
     registar_escolha: Callable[[str, str], None] | None = None
     #: KAM-409. A cobranca de uma encomenda por pagar, a mesma leitura da mensagem da
@@ -317,6 +322,8 @@ class Dependencias:
     consulta_da_encomenda: bool = False
 
     def __post_init__(self) -> None:
+        if not self.varias_linhas:
+            object.__setattr__(self, "carrinhos_guardados", None)
         if self.relogio is None:
             import time
 

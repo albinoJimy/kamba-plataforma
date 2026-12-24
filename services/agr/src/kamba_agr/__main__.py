@@ -104,6 +104,7 @@ from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
+from .carrinhos_guardados import CarrinhosGuardados
 from .encomendas_abertas import EncomendasAbertas
 from .meios_da_encomenda import MeiosPeloCom
 from .opcoes_abertas import leitor_de_opcoes
@@ -411,6 +412,11 @@ VARIAVEL_DA_PAGINACAO = "KAMBA_PAGINACAO_DO_VENDEDOR"
 #: antes**: um COM que nao conheca o `recusa_por_linha` recusa o carrinho inteiro, e o cliente
 #: ve so que o carrinho ficou como estava.
 VARIAVEL_DAS_VARIAS_LINHAS = "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+
+#: KAM-393. O carrinho guardado no COM, que o cliente encontra quando volta. So `ligada` a liga,
+#: so com a `VARIAVEL_DAS_VARIAS_LINHAS`, e **o COM sobe antes com a mesma**: sem ela as tres
+#: rotas respondem 501, e a conversa segue como se nao houvesse carrinho guardado.
+VARIAVEL_DO_CARRINHO_GUARDADO = "KAMBA_CARRINHO_GUARDADO"
 
 #: KAM-458. O tradutor de escolhas do Vendedor: a resposta escrita volta a opcao que o cliente
 #: tem no ecra, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista. So
@@ -1212,6 +1218,13 @@ def main() -> int:
         "meios": meios,
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
+        "carrinhos_guardados": CarrinhosGuardados(
+            cliente_do_com,
+            aviso=lambda motivo: log.warn(outcome="carrinho_guardado", error_code=motivo),
+        )
+        if cliente_do_com is not None
+        and os.environ.get(VARIAVEL_DO_CARRINHO_GUARDADO, "") == "ligada"
+        else None,
         **portas_do_tradutor(
             cliente_de_llm,
             log,

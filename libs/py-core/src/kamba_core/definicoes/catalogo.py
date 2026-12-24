@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.1.0"
+VERSAO: Final = "1.2.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -75,6 +75,19 @@ PAGAMENTO_MULTICAIXA_EXPRESS: Final = Booleano(chave="pagamento.multicaixa_expre
 PAGAMENTO_NUMERARIO_LOJA: Final = Booleano(chave="pagamento.numerario_loja", omissao=False)
 PAGAMENTO_NUMERARIO_ENTREGA: Final = Booleano(chave="pagamento.numerario_entrega", omissao=False)
 
+#: Quantos dias se guarda o carrinho que o cliente deixou a meio (KAM-393).
+CARRINHO_GUARDAR_DIAS: Final = Inteiro(
+    chave="carrinho.guardar_dias", unidade="dias", omissao=7, minimo=1, maximo=30
+)
+
+#: Se a loja lembra ao cliente o carrinho que ele deixou (KAM-393).
+CARRINHO_LEMBRAR: Final = Booleano(chave="carrinho.lembrar", omissao=True)
+
+#: Quantos minutos sem o cliente escrever ate ao lembrete do carrinho (KAM-393).
+CARRINHO_LEMBRAR_APOS: Final = Inteiro(
+    chave="carrinho.lembrar_apos_min", unidade="minutos", omissao=120, minimo=60, maximo=720
+)
+
 #: Todas, pela ordem da politica.
 CATALOGO: Final[tuple[Definicao, ...]] = (
     SILENCIO_DO_DONO,
@@ -85,4 +98,7 @@ CATALOGO: Final[tuple[Definicao, ...]] = (
     PAGAMENTO_MULTICAIXA_EXPRESS,
     PAGAMENTO_NUMERARIO_LOJA,
     PAGAMENTO_NUMERARIO_ENTREGA,
+    CARRINHO_GUARDAR_DIAS,
+    CARRINHO_LEMBRAR,
+    CARRINHO_LEMBRAR_APOS,
 )

@@ -607,6 +607,9 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # KAM-438 (revisao da fila de lembretes). Vive com a marcacao que lembra
             # e sai no encerramento. Sem texto e sem telefone.
             _t("platform.reminders", pendencia=_RELACAO),
+            # KAM-393 (revisao dos carrinhos guardados). Os fechados ficam para as
+            # contagens (KAM-411 e KAM-412). Sem texto e sem telefone.
+            _t("platform.saved_carts", pendencia=_RELACAO),
         ),
         fonte="docs/tecnica/08 §7.1 e §11 (PME: relacao + fiscal)",
     ),
