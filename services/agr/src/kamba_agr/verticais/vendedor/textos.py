@@ -51,6 +51,7 @@ from .arestas import (
     QUANTIDADE_EM_FALTA,
     REFERENCIA_EM_FALTA,
     REMOVER_QUAL,
+    SEM_PEDIDOS_POR_CONCLUIR,
     STALE_CONFIRMATION,
     TERMO_AMBIGUO,
     TERMO_DESCONHECIDO,
@@ -318,6 +319,49 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     "qual_das_opcoes": "Não percebi qual quer. Escolha uma destas opções.",
 }
 
+#: KAM-409. ***Proposta* ao fundador**, por aprovar antes de ligar a flag
+#: `KAMBA_CONSULTA_DA_ENCOMENDA`.
+TEXTOS_DA_CONSULTA: Final = {
+    "sem_pedidos": (
+        "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, "
+        "envie-me a referência dele. Se precisar de ajuda, pode falar com um colega da loja."
+    ),
+    "escolha_o_pedido": "Tem mais de um pedido por concluir. Qual quer ver?",
+    "ha_mais_pedidos": (
+        "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me a "
+        "referência de outro."
+    ),
+    "qual_pagou": (
+        "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na "
+        "lista, envie-me a referência."
+    ),
+    # Depois de «paguei os dois»: cada pagamento declara-se com um toque.
+    "um_de_cada_vez": (
+        "Só consigo registar um pagamento de cada vez. Escolha primeiro um dos pedidos na lista."
+    ),
+    # Estes dois saem com o botao do colega.
+    "prazo_passou": (
+        "O prazo para pagar este pedido já passou. Prefere falar com um colega da loja?"
+    ),
+    "pagamento_indisponivel": (
+        "Não consegui obter agora os dados de pagamento deste pedido. Tente outra vez daqui a "
+        "pouco, ou fale com um colega da loja."
+    ),
+}
+
+#: KAM-409, *proposta*. O estado de cada encomenda por concluir, no detalhe de uma linha da
+#: lista (com o total, ate setenta e dois caracteres). As concluidas nao estao aqui.
+ROTULO_DO_ESTADO: Final = {
+    "criada": "Registado",
+    "aguarda_pagamento": "À espera do pagamento",
+    "pendente_confirmacao": "Pagamento por confirmar",
+    "paga": "Pago",
+    "em_entrega": "A caminho",
+    "entrega_falhada": "Entrega por resolver",
+    "em_disputa": "Em análise",
+    "reembolso_pendente": "Reembolso em curso",
+}
+
 #: O que o `compose` diz por cada aviso. **Uma entrada por valor do dominio
 #: fechado**, e ha ensaio que o prova: um aviso sem frase era um aviso que o
 #: cliente nunca via, e o §6.5 manda explicar.
@@ -405,6 +449,7 @@ FRASE_DO_AVISO: Final = {
     PEDIDO_CONTINUA_REGISTADO: TEXTOS_DO_CANCELAMENTO["aviso_continua"],
     CANCELAMENTO_POR_CONFIRMAR: TEXTOS_DO_CANCELAMENTO["aviso_por_confirmar"],
     TIRAR_OU_MANTER: TEXTOS_DO_CARRINHO["tirar_ou_manter"],
+    SEM_PEDIDOS_POR_CONCLUIR: TEXTOS_DA_CONSULTA["sem_pedidos"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta

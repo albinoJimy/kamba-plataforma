@@ -181,7 +181,11 @@ _REGRAS_DE_INTENCAO: Final = (
     # compra, nao uma pergunta sobre uma encomenda.
     ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma))\b|" + _PEDE_UNIDADES),
     ("preco_stock", r"\b(?:preco|precos|custa|quanto|stock|unidades|disponivel)\b"),
-    ("encomenda", r"\b(?:(?:meu|minha|o|a) (?:pedido|encomenda)|encomendas?\b.{0,12}\b(?:ja|sai|chegou)|pedido [A-Za-z0-9-]+)\b"),
+    # KAM-409: tambem no plural e sem determinante («os meus pedidos», «estado da encomenda»). Um
+    # «encomendas» solto continua de fora: «fazem encomendas?» nao pergunta por nenhuma.
+    ("encomenda", r"\b(?:(?:meu|minha|o|a) (?:pedido|encomenda)|(?:meus|minhas) (?:pedidos|encomendas)|"
+     r"(?:estado|consultar|acompanhar|ver) (?:d?(?:[oae]s?) )?(?:pedidos?|encomendas?)|"
+     r"(?:pedidos?|encomendas?) (?:pendentes?|por pagar|por concluir|em aberto|em curso)|encomendas?\b.{0,12}\b(?:ja|sai|chegou)|pedido [A-Za-z0-9-]+)\b"),
     # KAM-318: o «transferi» e o «depositei» sao declaracoes de pagamento, e vao
     # ao `order_status` como o «paguei».
     ("pagamento_estado", r"\b(?:pagamento|paguei|pago|referencia|transferenc\w*|transferi|depositei)\b"),

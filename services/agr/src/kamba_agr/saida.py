@@ -178,6 +178,11 @@ PREFIXO_DE_MANTER: Final = "cart:ver:"
 TITULO_DE_TIRAR: Final = "Tirar"
 TITULO_DE_MANTER: Final = "Manter"
 
+#: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
+#: publico dele no `id`. O titulo e *proposta* ao fundador.
+PREFIXO_DE_RETOMAR: Final = "pagar:"
+TITULO_DE_RETOMAR: Final = "Retomar pagamento"
+
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
@@ -225,6 +230,8 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_TIRAR
     if identificador.startswith(PREFIXO_DE_MANTER) and len(identificador) > len(PREFIXO_DE_MANTER):
         return TITULO_DE_MANTER
+    if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
+        return TITULO_DE_RETOMAR
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A
