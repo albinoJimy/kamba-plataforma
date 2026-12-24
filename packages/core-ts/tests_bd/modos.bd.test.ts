@@ -840,7 +840,7 @@ describe("os modos da conversa contra a base", () => {
         "SELECT envelope->'payload' AS p FROM platform.events_outbox WHERE tenant_id = $1 AND tipo = 'conversation.notice_held'",
         [tenantA],
       );
-      const porConversa = (a: { conversation_id?: string }, b: { conversation_id?: string }) =>
+      const porConversa = (a: { conversation_id?: string | undefined }, b: { conversation_id?: string | undefined }) =>
         String(a.conversation_id) < String(b.conversation_id) ? -1 : 1;
       assert.deepEqual(
         rows.map((l) => l.p as { conversation_id?: string }).sort(porConversa),
