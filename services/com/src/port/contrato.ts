@@ -275,6 +275,18 @@ export const ORDER_STATES = [
 ] as const;
 export type OrderState = (typeof ORDER_STATES)[number];
 
+/**
+ * Os estados em que uma encomenda está **concluída** para o cliente (KAM-409, *proposta*):
+ * nada mais acontece com ela. Os outros são os «em aberto» que a consulta pela conversa
+ * mostra. A `paga` fica em aberto: falta a entrega ou o levantamento.
+ */
+export const ESTADOS_CONCLUIDOS = [
+  "expirada",
+  "entregue",
+  "reembolsada",
+  "cancelada",
+] as const satisfies readonly OrderState[];
+
 /** Os três motivos de libertação de reserva (§3.2). */
 export const MOTIVOS_DE_LIBERTACAO = [
   "expirada",
@@ -435,6 +447,11 @@ export interface OrderFilter {
    */
   readonly criadoDesde?: string | null;
   readonly criadoAte?: string | null;
+  /**
+   * Só as encomendas fora de `ESTADOS_CONCLUIDOS` (KAM-409). Não conta como filtro de
+   * domínio: sem `estado` nem `contactId` continua a ser filtro vazio.
+   */
+  readonly naoConcluidas?: boolean;
 }
 
 export interface Page<T> {

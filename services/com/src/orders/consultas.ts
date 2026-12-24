@@ -598,6 +598,11 @@ export const SQL_VISTA_POR_NUMERO = `
  * `orders_mirror_estado_idx` — `(tenant_id, estado, criado_at DESC)` — serve o
  * intervalo pelo mesmo prefixo.
  *
+ * ## Só as não concluídas (KAM-409)
+ *
+ * `$9` a `true` deixa de fora os `ESTADOS_CONCLUIDOS`. É da base e não de quem lê a
+ * página: cinco encomendas em aberto atrás de vinte concluídas não chegavam à página.
+ *
  * O `tenant_id = $1` imediatamente depois do `WHERE` é o que o repo-base exige;
  * sem ele a consulta não chega à base (`com_repo_filtro_em_falta_total`).
  */
@@ -615,6 +620,8 @@ export const SQL_LISTAR = `
          )
      AND criado_at >= COALESCE($6::timestamptz, '-infinity'::timestamptz)
      AND criado_at < COALESCE($7::timestamptz, 'infinity'::timestamptz)
+     AND (NOT $9::boolean
+          OR estado NOT IN ('expirada', 'entregue', 'reembolsada', 'cancelada'))
    ORDER BY criado_at DESC, id DESC
    LIMIT $8
 `;
