@@ -132,6 +132,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-443](tickets/KAM-443.md) | O GWY serve `/internal/channels` no processo que corre, e não só nos testes | fix | S | P1 | — |
 | [KAM-447](tickets/KAM-447.md) | Sem os segredos do Chatwoot de uma loja, a passagem a pessoa fica degradada e o dono é avisado, em vez de ser cancelada | fix | M | P1 | — |
 | [KAM-462](tickets/KAM-462.md) | O envio de uma resposta ao cliente deixa de poder ficar à espera da base sem fim | fix | S | P1 | — |
+| [KAM-466](tickets/KAM-466.md) | A entrada das mensagens e a passagem a uma pessoa deixam de poder esperar pela base sem fim | fix | S | P2 | KAM-462 |
 
 ---
 
