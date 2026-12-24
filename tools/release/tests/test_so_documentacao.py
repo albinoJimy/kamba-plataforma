@@ -60,7 +60,11 @@ def origens(dockerfile: str) -> list[str]:
 
 
 def tocam(origem: str, ignorado: str) -> bool:
-    """O `COPY` traz alguma coisa do caminho ignorado? Um `*` conta ate a primeira parte fixa."""
+    """O `COPY` traz alguma coisa do caminho ignorado? Um `*` conta ate a primeira parte fixa, dos dois lados."""
+    if "*" in ignorado:
+        ignorado = ignorado.split("*")[0].rstrip("/")
+        if not ignorado:
+            return True
     fixa = origem.split("*")[0]
     if "*" in origem:
         return ignorado.startswith(fixa) or fixa.startswith(ignorado + "/")
@@ -106,9 +110,9 @@ class TestSoDocumentacao(unittest.TestCase):
     def test_um_caminho_que_entra_numa_imagem_e_apanhado(self) -> None:
         """A lista errada mais provavel: «e Markdown, logo e documentacao»."""
         trazidos = [o for d in dockerfiles() for o in origens(d)]
-        for errado in ("packages/**/*.md", "services", "registry", "policy", "db/migrations"):
+        for errado in ("**/*.md", "packages/**/*.md", "services", "registry", "policy", "db/migrations"):
             with self.subTest(errado=errado):
-                texto = self.texto.replace("      - README.md\n", f"      - README.md\n      - {errado}/**\n", 1)
+                texto = self.texto.replace("      - README.md\n", f"      - README.md\n      - '{errado}'\n", 1)
                 self.assertIn(errado, ignorados(texto))
                 self.assertTrue(any(tocam(o, errado) for o in trazidos))
 
