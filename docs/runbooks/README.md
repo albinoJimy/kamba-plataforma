@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.15 |
+| Versão | 1.16 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -170,7 +170,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | Regra | Sev. | Aponta para | O runbook fala dela? | Nota |
 |---|---|---|---|---|
 | `ingress_parado` | P1 | RB-K01 | sim | O §9.2 dá-lhe o destino «RB-K01/K08»; a regra aponta só o RB-K01, e o caminho do *webhook* não toca na base |
-| `alvo_em_baixo` | P1 | RB-K01 | sim, **e encaminha** | `up == 0` dispara por **qualquer** alvo — o AGR e o COM incluídos —, e só o do `gwy` é ingestão. O RB-K01 §1 encaminha os outros. **E não dispara por um contentor parado** (ver §5.2) |
+| `alvo_em_baixo` | P1 | RB-K01 | sim, **e encaminha** | `up == 0`, com leituras de menos de 60 s, dispara por **qualquer** alvo — o AGR e o COM incluídos —, e só o do `gwy` é ingestão. O RB-K01 §1 encaminha os outros. **E não dispara por um contentor parado** (ver §5.2) |
 | `fila_de_entrada_a_crescer` | P2 | RB-K03 | sim, **e encaminha** | A fila de entrada a crescer é, hoje em `prod`, quase sempre falta de consumidor (o `entrada.ts` não arranca, `../identidade.md` §8 linha 2) e não o LLM |
 | `fila_do_agente_a_crescer` | P2 | RB-K03 | sim | — |
 | `latencia_de_resposta_alta` | P2 | RB-K03 | sim | — |
@@ -304,3 +304,4 @@ procedimento.
 | 1.13 | Dezembro 2026 | **KAM-353**: entra o [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), o runbook das três regras novas do `kamba.yml` (`resposta_com_janela_fechada`, `envio_desistido_pela_graph`, `resposta_suprimida_sem_turno`), na lista dos que ficam fora do §13 (passam a onze) e na tabela do §5.1 (passam a vinte). | Equipa KAMBÁ |
 | 1.14 | Dezembro 2026 | **KAM-429**: entra o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | **KAM-465**: as quatro regras da fila de mortos, com o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md). | Equipa KAMBÁ (redigido por agente) |
+| 1.16 | Dezembro 2026 | **KAM-463**: o `alvo_em_baixo` só conta leituras com menos de 60 s, para um Pod já substituído não dar um P1 falso. | Equipa KAMBÁ (redigido por agente) |
