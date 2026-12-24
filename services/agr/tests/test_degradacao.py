@@ -710,7 +710,8 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         `SEM_PEDIDOS_POR_CONCLUIR`). O KAM-397 a 1.13.0 (os quatro avisos do ponto de
         levantamento), o KAM-460 a 1.13.1 (a referencia a seguir ao «cancelar») e o KAM-400 a
         1.14.0 (os dois avisos do meio de pagamento). O KAM-393 a
-        1.15.0 (os tres avisos do carrinho guardado).
+        1.15.0 (os tres avisos do carrinho guardado), e o KAM-471 a 1.15.1 (o toque
+        `cart:abrir:` e o prazo de pagamento terminado).
         """
         self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.16.0")
 
@@ -1059,7 +1060,7 @@ class TestCriterio2(unittest.TestCase):
         self.assertEqual(final["avisos"], (tabela.REFERENCIA_EM_FALTA,))
         self.assertEqual(len(saida.enviadas), 1)
         texto = saida.enviadas[0][0]
-        self.assertIn("referência do pedido", texto)
+        self.assertIn("número do pedido", texto)
         self.assertNotIn("catálogo", texto)
 
     def test_o_ciclo_do_menu_fecha_se_com_a_referencia(self) -> None:

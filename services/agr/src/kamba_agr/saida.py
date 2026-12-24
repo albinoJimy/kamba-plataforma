@@ -177,10 +177,10 @@ PREFIXO_DE_MUDAR: Final = "cart:mudar:"
 TITULO_DE_MUDAR: Final = "Mudar carrinho"
 TITULO_DE_CONTINUAR: Final = "Continuar a comprar"
 TITULO_DE_ALTERAR: Final = "Alterar quantidades"
-TITULO_DE_REMOVER: Final = "Remover um artigo"
+TITULO_DE_REMOVER: Final = "Tirar um artigo"
 
 #: KAM-461. A pergunta «tirar ou manter?» de um artigo: o «Tirar» e o id de uma linha da lista
-#: de remover, e o «Manter» mostra o carrinho como esta. Os dois titulos sao *proposta*.
+#: de remover, e o «Manter» mostra o carrinho como esta. Titulos aprovados a 2026-12-24.
 PREFIXO_DE_TIRAR: Final = "cart:remover:"
 PREFIXO_DE_MANTER: Final = "cart:ver:"
 TITULO_DE_TIRAR: Final = "Tirar"
@@ -188,19 +188,22 @@ TITULO_DE_MANTER: Final = "Manter"
 
 #: KAM-393. Os dois botoes do lembrete do carrinho, com o id do carrinho guardado. **Quem os
 #: escreve e o COM** (`services/com/src/carrinhos/lembrete.ts`), e o AGR so os le no toque. O
-#: primeiro tambem se diz por escrito. Titulos *proposta* ao fundador.
+#: primeiro tambem se diz por escrito. Titulos aprovados a 2026-12-24.
 PREFIXO_DE_RETOMAR_CARRINHO: Final = "cart:retomar:"
 PREFIXO_DE_LARGAR: Final = "cart:largar:"
 TITULO_DE_VER_O_CARRINHO: Final = "Ver o carrinho"
-TITULO_DE_LARGAR: Final = "Largar carrinho"
+TITULO_DE_LARGAR: Final = "Esvaziar carrinho"
+#: KAM-471. O mesmo «Ver o carrinho», para o carrinho da conversa: o `cart:ver:` faz o mesmo mas
+#: chama-se «Manter», e o `cart:retomar:` e o de um carrinho guardado.
+PREFIXO_DE_ABRIR: Final = "cart:abrir:"
 
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
-#: publico dele no `id`. O titulo e *proposta* ao fundador.
+#: publico dele no `id`. Titulo aprovado a 2026-12-24.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
-TITULO_DE_RETOMAR: Final = "Retomar pagamento"
+TITULO_DE_RETOMAR: Final = "Ver como pagar"
 
 #: KAM-400. Os meios de pagamento, pela ordem do COM (`services/com/src/meios/index.ts`), com o
-#: titulo de cada um. *Proposta* ao fundador.
+#: titulo de cada um, aprovados a 2026-12-24.
 TITULO_DO_MEIO: Final = {
     "transferencia": "Transferência",
     "multicaixa_express": "Multicaixa Express",
@@ -285,6 +288,8 @@ def titulo_do_botao(identificador: str) -> str:
     if identificador.startswith(PREFIXO_DE_RETOMAR_CARRINHO) and len(identificador) > len(
         PREFIXO_DE_RETOMAR_CARRINHO
     ):
+        return TITULO_DE_VER_O_CARRINHO
+    if identificador.startswith(PREFIXO_DE_ABRIR) and len(identificador) > len(PREFIXO_DE_ABRIR):
         return TITULO_DE_VER_O_CARRINHO
     if identificador.startswith(PREFIXO_DE_LARGAR) and len(identificador) > len(PREFIXO_DE_LARGAR):
         return TITULO_DE_LARGAR

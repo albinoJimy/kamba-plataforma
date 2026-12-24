@@ -201,7 +201,7 @@ class TestGuardar(ComCarrinhoGuardado):
 
     def test_remover_o_ultimo_artigo_larga_o_guardado(self) -> None:
         self.diz("quero comprar uma camisa azul")
-        self.toca(self.opcao("Remover um artigo"))
+        self.toca(self.opcao("Tirar um artigo"))
         self.assertEqual(self.com.estados(), ["largado"])
 
     def test_cancelar_larga_o_guardado_a_vista_ou_vencido(self) -> None:
@@ -558,7 +558,7 @@ class TestLembrete(ComCarrinhoGuardado):
                 self.diz(texto)
                 self.assertTrue(self.texto.startswith(GUARDADO), self.texto)
                 self.assertEqual(self.com.quantas("/internal/create-order"), 0)
-        for texto in ("não, obrigado", "Já não quero", "não quero", "não"):
+        for texto in ("não, obrigado", "Já não quero", "não quero", "não", "largar", "esvaziar", "Esvaziar, por favor"):
             with self.subTest(texto):
                 self.nova_conversa(_loja())
                 self.deixar_a_meio()
@@ -659,7 +659,7 @@ class TestLeitura(unittest.TestCase):
     def test_os_dois_botoes_tem_titulo_e_so_um_uuid_serve(self) -> None:
         um = str(uuid.uuid4())
         self.assertEqual(titulo_do_botao(f"cart:retomar:{um}"), "Ver o carrinho")
-        self.assertEqual(titulo_do_botao(f"cart:largar:{um}"), "Largar carrinho")
+        self.assertEqual(titulo_do_botao(f"cart:largar:{um}"), "Esvaziar carrinho")
         self.assertEqual(botao_do_lembrete(f"cart:largar:{um.upper()}"), ("cart:largar:", um))
         for mau in ("cart:largar:", "cart:largar:x", f"cart:ver:{um}", f"cart:largar:{um}:0", ""):
             self.assertIsNone(botao_do_lembrete(mau), mau)
@@ -671,7 +671,8 @@ class TestLeitura(unittest.TestCase):
             self.assertFalse(pede_o_carrinho(outra), outra)
 
     def test_a_resposta_ao_lembrete_e_a_mensagem_inteira(self) -> None:
-        for outra in ("sim, mas quanto custa?", "não sei", "agora não", "quero uma camisa", "obrigado", "quero falar com alguém"):
+        for outra in ("sim, mas quanto custa?", "não sei", "agora não", "quero uma camisa", "obrigado", "quero falar com alguém",
+                      "não esvazies"):
             self.assertIsNone(resposta_ao_lembrete(outra), outra)
 
     def test_largar_o_carrinho_nao_e_falar_de_um_carrinho_da_loja(self) -> None:

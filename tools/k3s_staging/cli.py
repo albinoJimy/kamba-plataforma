@@ -12,9 +12,9 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, dados_do_cliente, definicoes, entregas, escolhas, fonte,
-    gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, pagamento, passagem_falhada, pontos_na_conversa,
-    reembolsos, reserva_cli, stock, valores, yaml_estrito,
+    aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, dados_do_cliente, definicoes, entregas,
+    escolhas, fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, pagamento, passagem_falhada,
+    pontos_na_conversa, reembolsos, reserva_cli, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
     jornada.argumentos(q)
     m = comandos.add_parser("lembretes", help="um lembrete depois de um reinicio em staging, no no: medicao, nao gate (KAM-438)")
-    jornada.argumentos(m)
+    lembretes.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
@@ -71,6 +71,12 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(d)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
+    # O lote conhece as que se correm sozinhas, e mais nenhuma: uma medicao nova entra sem se escrever outra vez.
+    medicoes = frozenset(n for n, sub in comandos.choices.items()
+                         if "--ssh" in sub._option_string_actions and n not in reserva_cli.SEM_RESERVA)
+    w = comandos.add_parser("lote", help="varias medicoes de seguida, com staging reservado e um so relatorio (KAM-470)")
+    lote.argumentos(w)
+    w.set_defaults(conhecidas=medicoes)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     if reserva_cli.pede_reserva(opcoes):
@@ -80,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
     try:
+        if opcoes.comando == "lote":
+            return lote.comando(raiz, opcoes, opcoes.conhecidas)
         if opcoes.comando == "reserva":
             return reserva_cli.comando(raiz, opcoes)
         if opcoes.comando == "aplicar":

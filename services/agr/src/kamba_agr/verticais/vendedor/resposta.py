@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...saida import (
+    PREFIXO_DE_ABRIR,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_MANTER,
     PREFIXO_DE_MUDAR,
@@ -31,6 +32,7 @@ from .arestas import (
     MEIO_INDISPONIVEL,
     MEIO_POR_ESCOLHER,
     PAGAMENTO_JA_PAGO,
+    PONTO_POR_LER,
     QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
@@ -385,6 +387,10 @@ def _o_que_falta_do_ponto(carrinho: Mapping[str, Any]) -> list[dict[str, Any]]:
         # Dez pontos enchem a lista da Meta, e o colega fica de fora: escreve-se.
         colega = (BOTAO_HUMANO,) if len(pontos) < MAXIMO_DE_LINHAS else ()
         blocos.append(perguntar("ponto", saidas=colega, opcoes="ponto", pontos=pontos))
+    elif aviso == PONTO_POR_LER and carrinho.get("cart_id"):
+        # KAM-471: a frase manda tocar em «Ver o carrinho», que torna a ler os pontos.
+        ids = (f"{PREFIXO_DE_ABRIR}{carrinho['cart_id']}",)
+        blocos.append(perguntar("ver_o_carrinho", ids=ids, saidas=(BOTAO_HUMANO,)))
     return blocos
 
 
@@ -511,11 +517,14 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
         ]
     fact_id = consulta["encomenda"]
     blocos: list[dict[str, Any]] = [{"type": "encomenda", "fact_id": fact_id}]
-    frase = frase_do_estado(estado)
+    terminado = consulta.get("prazo_terminado")
+    frase = None if terminado else frase_do_estado(estado)
     if frase is not None:
         blocos.append({"type": "text", "text": frase})
     if consulta["com_total"]:
         blocos.append({"type": "total", "fact_id": fact_id})
+    if terminado:  # KAM-471: diz-se ja aqui, e nao depois de um toque que so podia recusar
+        blocos.append({"type": "text", "text": TEXTOS_DA_CONSULTA["prazo_passou"]})
     if consulta["por_pagar"]:
         ids = [f"{PREFIXO_DE_RETOMAR}{consulta['numero']}"]
         if consulta.get("muda_de_meio"):

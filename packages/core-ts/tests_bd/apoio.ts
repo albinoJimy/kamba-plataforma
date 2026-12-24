@@ -380,9 +380,18 @@ export function bsuidDeEnsaio(marca = "ENSAIO"): string {
   return `AO.${marca}${alfanumerico(24)}`;
 }
 
-/** Um telefone sintético: indicativo `999` (não atribuído) e nove algarismos. */
+const TELEFONES_DADOS = new Set<string>();
+
+/**
+ * Um telefone sintético: indicativo `999` (não atribuído) e nove algarismos. Nunca o mesmo duas vezes no processo: em mil
+ * sorteios, dois iguais saem cerca de uma vez em 1800 corridas, e o critério dos canários ficava vermelho sem defeito.
+ */
 export function telefoneDeEnsaio(): string {
-  return `999${String(randomInt(100_000_000, 999_999_999))}`;
+  let telefone: string;
+  do telefone = `999${String(randomInt(100_000_000, 999_999_999))}`;
+  while (TELEFONES_DADOS.has(telefone));
+  TELEFONES_DADOS.add(telefone);
+  return telefone;
 }
 
 /** Um prazo de retenção no futuro, para os testes que guardam o telefone. */

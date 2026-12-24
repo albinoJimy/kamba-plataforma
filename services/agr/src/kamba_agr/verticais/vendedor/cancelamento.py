@@ -183,9 +183,8 @@ def resposta_ao_cancelar(estado: Mapping[str, Any]) -> str:
         texto = TEXTOS_DO_CANCELAMENTO["por_achar"].format(pedido=pedido["por_achar"])
     elif pedido.get("nenhum"):
         return TEXTOS_DO_CANCELAMENTO["nenhum"]
-    elif pedido.get("guardado"):
-        # O cliente nao o tinha a vista: diz-se o que se largou.
-        return FRASE_DO_AVISO[CARRINHO_LARGADO]
+    elif pedido.get("carrinho"):
+        return TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"]
     else:
         return MSG_CANCELADO
     if pedido.get("carrinho"):

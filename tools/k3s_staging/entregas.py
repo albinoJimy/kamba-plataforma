@@ -116,7 +116,8 @@ def medir_as_zonas():
                norte["nome"] not in oferecidas, "a zona desligada ainda serve, ou nao se deram as activas", http=http,
                recusa=r.get("motivo"), oferecidas=oferecidas)
     finally:
-        desligar()
+        with a_repor():
+            desligar()
 '''
 
 

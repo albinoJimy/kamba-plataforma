@@ -134,6 +134,8 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
 #: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
 #: novos.
+#: **1.15.1:** o toque `cart:abrir:{cart_id}` («Ver o carrinho») e o pedido com o prazo de pagamento
+#: terminado, que ja nao oferece pagar (KAM-471); *patch*, sem campo do estado, no nem aresta.
 #: **1.16.0:** a identificacao do cliente acrescenta um campo que atravessa turnos
 #: (`identificacao`), um do turno (`apagar_dados`), os tres avisos dela e os toques `dados:…`, atras
 #: da flag `KAMBA_IDENTIFICACAO_DO_CLIENTE` (KAM-394). Um *checkpoint* de antes le-se sem eles. Sem
@@ -188,7 +190,7 @@ NOS: Final = (
     # (`confirm:{oferta}`). E o no que chama o `request_quote` com a confirmacao do
     # passo 4, como o `create_order` chama o `criar_pedido`.
     "quote_request",
-    # KAM-409: o «Retomar pagamento» de um pedido por pagar (`pagar:{numero}`). Um no proprio
+    # KAM-409: o «Ver como pagar» de um pedido por pagar (`pagar:{numero}`). Um no proprio
     # porque sai direito ao `send`: as instrucoes de uma conta levam um IBAN, que o `guard_out`
     # recusa.
     "payment_resume",
@@ -468,7 +470,7 @@ VEREDICTOS_DE_GUARDA: Final = (
 
 #: As saidas do `classify`: a chave que o `r_intent` devolve -> o no. As
 #: intencoes do `INTENCOES` juntam-se em nove chaves (§7.3 linhas 11 a 17, mais
-#: a `menu` do modo deterministico, KAM-037, e a `pay` do toque em «Retomar pagamento», KAM-409).
+#: a `menu` do modo deterministico, KAM-037, e a `pay` do toque em «Ver como pagar», KAM-409).
 HANDLES: Final = {
     "search": "retrieve",
     "buy": "cart_build",

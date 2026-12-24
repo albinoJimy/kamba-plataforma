@@ -77,8 +77,8 @@ from .arestas import (
 # mede sobre todos os textos deste modulo.
 
 MSG_NAO_ENTENDI: Final = (
-    "Não encontrei nada no catálogo da loja para o que pediu. Pode dizer de "
-    "outra maneira, ou falar com um colega da loja."
+    "Não encontrei nada no catálogo da loja para o que pediu. Diga-me de outra "
+    "maneira. Pode também falar com um colega da loja."
 )
 MSG_REPETIR: Final = (
     "Não consegui ouvir a nota de voz. Pode escrever a sua mensagem?"
@@ -99,7 +99,7 @@ MSG_DIGA_O_QUE_PROCURA: Final = (
 )
 MSG_FORA_DE_AMBITO: Final = (
     "Só posso ajudar com os produtos, os preços e os pedidos desta loja. "
-    "Prefere falar com um colega?"
+    "Prefere falar com um colega da loja?"
 )
 
 #: KAM-333 (criterio 5): ja nao sai pelo `send` daqui. Vai ao HND no pedido da
@@ -180,7 +180,7 @@ MSG_ORCAMENTO_OFERTA: Final = (
     "O preço deste artigo é dado pelo dono da loja. Quer que lhe peça o orçamento?"
 )
 MSG_PEDIDO_REGISTADO: Final = (
-    "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui."
+    "O seu pedido ficou registado. A loja confirma o pagamento e avisa aqui."
 )
 
 #: KAM-361. **Aprovado pelo fundador a 2026-12-16** (D1). O pedido registado quando a
@@ -211,14 +211,14 @@ TEXTOS_DA_JORNADA: Final = {
     # O passo seguinte depois de um artigo com stock, sem carrinho no turno. Pede
     # a forma que o `classify` e o `ler_quantidade` leem («quero 2»): um
     # numero solto nao e compra, e sem digitos, que um bloco `text` nao leva.
-    "passo_seguinte": "Quer encomendar? Escreva «quero» e o número de unidades.",
+    "passo_seguinte": "Quer pedir? Escreva «quero» e o número de unidades.",
     # KAM-356: um «ver mais» de uma pesquisa antiga (expirada ou ja substituida),
     # aprovado pelo fundador a 2026-12-21 («Aprovo o texto»).
     # Nao reabre a pagina antiga — pede uma pesquisa nova.
     "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
 }
 
-#: KAM-460. ***Proposta* ao fundador.** O «cancelar» com uma encomenda no COM, que ele nao
+#: KAM-460. **Aprovados pelo fundador a 2026-12-24.** O «cancelar» com uma encomenda no COM, que ele nao
 #: cancela. As que oferecem o colega acabam na pergunta do colega, para o «sim» lhe responder (KAM-341),
 #: e so saem pelo `safe_reply`: as referencias vem do COM. As tres ultimas sao avisos, sem elas.
 TEXTOS_DO_CANCELAMENTO: Final = {
@@ -248,8 +248,12 @@ TEXTOS_DO_CANCELAMENTO: Final = {
     ),
     "fica_como_esta": "Está bem, não cancelei nada. Se precisar de outra coisa, diga-me.",
     "carrinho_largado": "Está bem, esvaziei o carrinho.",
+    # KAM-471: havia so um carrinho, e nenhum pedido registado.
+    "so_havia_carrinho": (
+        "Está bem, esvaziei o carrinho. Se quiser outra coisa, diga-me o que procura."
+    ),
     "aviso_continua": (
-        "O que já tinha encomendado continua registado, e não o consigo cancelar por aqui. "
+        "O que já tinha pedido continua registado, e não o consigo cancelar por aqui. "
         "Para isso, pode falar com um colega da loja."
     ),
     "aviso_por_confirmar": (
@@ -265,7 +269,7 @@ TEXTOS_DA_ENCOMENDA: Final = {
     # A referencia dada nao e de um pedido deste contacto. A mesma frase para um que nao
     # existe e para um que e de outra pessoa (§6.2).
     "pedido_nao_encontrado": (
-        "Não encontrei nenhum pedido seu com essa referência. Confirme o número e "
+        "Não encontrei nenhum pedido seu com esse número. Confirme-o e "
         "envie-o outra vez."
     ),
     # Mais do que o `QUANTIDADE_MAXIMA` do carrinho. Sem o numero: o tecto e *proposta*.
@@ -276,7 +280,7 @@ TEXTOS_DA_ENCOMENDA: Final = {
     # KAM-459. Oferece o colega: o `compose` poe o botao dele ao lado (KAM-341).
     "falha_de_momento": (
         "O sistema da loja não respondeu agora, e não consegui tratar do seu pedido. "
-        "Escreva-me o que quer outra vez daqui a pouco, ou pode falar com um colega da loja."
+        "Escreva-me o que quer outra vez daqui a pouco. Pode também falar com um colega da loja."
     ),
     # O cliente falou de um pagamento ou de um pedido e, no mesmo instante, de uma compra.
     "compra_por_repetir": (
@@ -292,15 +296,15 @@ TEXTOS_DO_CARRINHO: Final = {
     "remover_qual": "Que artigo quer tirar do carrinho?",
     "vazio": "O carrinho está vazio. Diga-me o que procura, e eu ajudo.",
     "cheio": (
-        "O carrinho já não leva mais artigos diferentes. Pode encomendar este e fazer "
-        "outro a seguir, ou remover um artigo."
+        "O carrinho já não leva mais artigos diferentes. Pode pedir este e fazer "
+        "outro a seguir, ou tirar um artigo."
     ),
     # Oferece o colega: o `compose` poe o botao dele ao lado (KAM-341).
     "por_actualizar": (
-        "Não consegui mudar o carrinho agora, e ficou como estava. Pode tentar outra vez, "
-        "ou falar com um colega da loja."
+        "Não consegui mudar o carrinho agora, e ficou como estava. Tente outra vez. "
+        "Pode também falar com um colega da loja."
     ),
-    # KAM-461, *proposta*. Vem por baixo do nome do artigo.
+    # KAM-461, aprovado a 2026-12-24. Vem por baixo do nome do artigo.
     "tirar_ou_manter": "Quer tirar este artigo do carrinho, ou mantê-lo?",
     # Estas duas vem por baixo do nome do artigo.
     "retirado": "Este artigo saiu do carrinho, porque já não está à venda.",
@@ -309,7 +313,7 @@ TEXTOS_DO_CARRINHO: Final = {
     ),
     "vencido": "O carrinho que tinha passou do prazo, e os artigos dele já não contam.",
     "lista_antiga": "Essa lista já não está válida. Este é o seu carrinho como está agora.",
-    # KAM-393, *proposta*. O carrinho de outra conversa: a primeira sai com o total e o botao, a
+    # KAM-393, aprovados a 2026-12-24. O carrinho de outra conversa: a primeira sai com o total e o botao, a
     # segunda quando nenhum artigo dele sobrou.
     "guardado": (
         "Guardei o carrinho que deixou a meio. Está assim, com os preços de agora, e pode "
@@ -320,7 +324,7 @@ TEXTOS_DO_CARRINHO: Final = {
     "fora_da_loja": "Do carrinho que deixou a meio saiu o que já não está à venda.",
     # A encomenda pode ter nascido sem o assistente o saber: nao convida a comprar outra vez.
     "por_verificar": (
-        "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
+        "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega da loja?"
     ),
 }
 
@@ -329,9 +333,9 @@ TEXTOS_DO_CARRINHO: Final = {
 #: quantidades, no lugar do `passo_seguinte` e do `quantas_unidades`, que mandavam escrever. A
 #: lista para em dez, e com mais do que isso em stock o texto diz como pedir mais.
 TEXTOS_DAS_ESCOLHAS: Final = {
-    "quantas_na_lista": "Quer encomendar? Escolha na lista quantas unidades.",
+    "quantas_na_lista": "Quer pedir? Escolha na lista quantas unidades.",
     "quantas_na_lista_ou_mais": (
-        "Quer encomendar? Escolha na lista quantas unidades, ou escreva o número se quiser mais."
+        "Quer pedir? Escolha na lista quantas unidades, ou escreva o número se quiser mais."
     ),
     "quantas_do_artigo": "Quantas unidades quer deste artigo? Escolha na lista.",
     "quantas_do_artigo_ou_mais": (
@@ -340,21 +344,21 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     "qual_das_opcoes": "Não percebi qual quer. Escolha uma destas opções.",
 }
 
-#: KAM-409. ***Proposta* ao fundador**, por aprovar antes de ligar a flag
+#: KAM-409. **Aprovados pelo fundador a 2026-12-24.** Saem com a flag
 #: `KAMBA_CONSULTA_DA_ENCOMENDA`.
 TEXTOS_DA_CONSULTA: Final = {
     "sem_pedidos": (
         "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, "
-        "envie-me a referência dele. Se precisar de ajuda, pode falar com um colega da loja."
+        "envie-me o número do pedido. Pode também falar com um colega da loja."
     ),
     "escolha_o_pedido": "Tem mais de um pedido por concluir. Qual quer ver?",
     "ha_mais_pedidos": (
-        "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me a "
-        "referência de outro."
+        "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me o "
+        "número do pedido que procura."
     ),
     "qual_pagou": (
         "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na "
-        "lista, envie-me a referência."
+        "lista, envie-me o número do pedido."
     ),
     # Depois de «paguei os dois»: cada pagamento declara-se com um toque.
     "um_de_cada_vez": (
@@ -366,11 +370,11 @@ TEXTOS_DA_CONSULTA: Final = {
     ),
     "pagamento_indisponivel": (
         "Não consegui obter agora os dados de pagamento deste pedido. Tente outra vez daqui a "
-        "pouco, ou fale com um colega da loja."
+        "pouco. Pode também falar com um colega da loja."
     ),
 }
 
-#: KAM-409, *proposta*. O estado de cada encomenda por concluir, no detalhe de uma linha da
+#: KAM-409, aprovados a 2026-12-24. O estado de cada encomenda por concluir, no detalhe de uma linha da
 #: lista (com o total, ate setenta e dois caracteres). As concluidas nao estao aqui.
 ROTULO_DO_ESTADO: Final = {
     "criada": "Registado",
@@ -383,42 +387,45 @@ ROTULO_DO_ESTADO: Final = {
     "reembolso_pendente": "Reembolso em curso",
 }
 
-#: KAM-397. ***Proposta***, por aprovar pelo fundador: so saem com
+#: KAM-471, aprovado a 2026-12-24. No lugar do «À espera do pagamento», quando ja nao se paga por aqui.
+ROTULO_DO_PRAZO_TERMINADO: Final = "Prazo de pagamento terminado"
+
+#: KAM-397. **Aprovados pelo fundador a 2026-12-24.** So saem com
 #: `KAMBA_PONTOS_DE_LEVANTAMENTO=ligada`.
 TEXTOS_DO_LEVANTAMENTO: Final = {
-    "qual_ponto": "Onde quer levantar a encomenda? Escolha o ponto na lista.",
+    "qual_ponto": "Onde quer levantar o pedido? Escolha o ponto na lista.",
     "ponto_indisponivel": (
         "Esse ponto de levantamento já não está disponível. Escolha outro na lista."
     ),
     # Estas duas oferecem o colega: o `compose` poe o botao dele ao lado (KAM-341).
     "sem_pontos": (
-        "A loja ainda não indicou onde se levantam as encomendas, e por isso não consigo "
-        "registar o pedido por aqui. Pode falar com um colega da loja."
+        "A loja ainda não indicou onde se levantam os pedidos, e por isso não consigo "
+        "registar o seu por aqui. Prefere falar com um colega da loja?"
     ),
     "ponto_por_ler": (
-        "Não consegui confirmar agora onde se levanta a encomenda. Escreva «ver carrinho» "
-        "daqui a pouco para tentar outra vez, ou pode falar com um colega da loja."
+        "Não consegui confirmar agora onde se levanta o pedido. Toque em «Ver o carrinho» "
+        "daqui a pouco para tentar outra vez. Pode também falar com um colega da loja."
     ),
     # O toque no «Confirmar» falhou por aqui, e o carrinho esta outra vez no ecra com o botao.
     "por_confirmar_outra_vez": (
-        "Não consegui registar o pedido agora, e nada foi encomendado. Pode confirmar outra "
-        "vez no botão."
+        "Não consegui registar o pedido agora. Pode confirmar outra vez no botão."
     ),
 }
 
-#: KAM-400, *proposta*. O meio de pagamento, na conversa. **Nenhum tem algarismos.** So saem com
+#: KAM-400, aprovados a 2026-12-24. O meio de pagamento, na conversa. **Nenhum tem algarismos.** So saem com
 #: `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
 TEXTOS_DOS_MEIOS: Final = {
     # A escolha fecha o carrinho, e diz-se antes do toque.
     "qual_meio": "Como quer pagar? O pedido fica registado quando escolher.",
     "meio_indisponivel": (
-        "Essa forma de pagamento já não está disponível nesta loja, e nada foi encomendado."
+        "Essa forma de pagamento já não está disponível nesta loja, e o pedido ainda "
+        "não ficou registado."
     ),
     "unico": "Forma de pagamento: {meio}.",
     "mudar_para": "Como quer pagar este pedido? Mude só se ainda não pagou.",
     "mudou": (
         "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
-        "que recebeu antes. Se os novos não chegarem já a seguir, toque em «Retomar pagamento»."
+        "que recebeu antes. Se os novos não chegarem já a seguir, toque em «Ver como pagar»."
     ),
     "mudou_para_numerario": (
         "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
@@ -435,19 +442,19 @@ TEXTOS_DOS_MEIOS: Final = {
     # Estes quatro oferecem o colega: o botao dele sai ao lado (KAM-341).
     "sem_meios": (
         "A loja ainda não tem nenhuma forma de pagamento activa, e por isso não consigo "
-        "registar o pedido por aqui. Pode falar com um colega da loja."
+        "registar o pedido por aqui. Prefere falar com um colega da loja?"
     ),
     "nao_ha_outra": (
-        "Este pedido não tem outra forma de pagamento. Se precisar de ajuda, pode falar com um "
-        "colega da loja."
+        "Este pedido não tem outra forma de pagamento. Prefere falar com um colega "
+        "da loja?"
     ),
     "ja_nao_muda": (
-        "Já não consigo mudar a forma de pagamento deste pedido. Se precisar de ajuda, pode "
-        "falar com um colega da loja."
+        "Já não consigo mudar a forma de pagamento deste pedido. Prefere falar com um colega "
+        "da loja?"
     ),
     "por_mudar": (
-        "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco, ou fale "
-        "com um colega da loja."
+        "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco. Pode "
+        "também falar com um colega da loja."
     ),
 }
 
@@ -551,7 +558,7 @@ TEXTOS_DOS_DADOS: Final = {
     "fica": "Está bem, não apaguei nada. Se quiser alguma coisa da loja, é só dizer.",
 }
 
-#: KAM-400, *proposta*. Cada meio dentro de uma frase.
+#: KAM-400, aprovados a 2026-12-24. Cada meio dentro de uma frase.
 MEIO_POR_EXTENSO: Final = {
     "transferencia": "transferência bancária",
     "multicaixa_express": "Multicaixa Express",
@@ -577,7 +584,7 @@ FRASE_DO_AVISO: Final = {
         "que procura."
     ),
     REFERENCIA_EM_FALTA: (
-        "Diga-me a referência do pedido e eu consulto-o."
+        "Diga-me o número do pedido e eu consulto-o."
     ),
     ARTIGO_EM_FALTA: TEXTOS_DA_JORNADA["qual_artigo"],
     QUANTIDADE_EM_FALTA: TEXTOS_DA_ENCOMENDA["quantas_unidades"],
@@ -601,7 +608,7 @@ FRASE_DO_AVISO: Final = {
     # `MSG_NAO_ENTENDI` — o colega da loja.
     TERMO_DESCONHECIDO: (
         "Não encontrei no catálogo da loja algumas das palavras que escreveu. "
-        "Pode dizer de outra maneira, ou falar com um colega da loja?"
+        "Diga-me de outra maneira. Pode também falar com um colega da loja."
     ),
     # KAM-220. **Nenhuma diz um valor nem faz uma conta**: o preco de um
     # `sob_consulta` e o que o dono digitar, e chega numa proposta a parte.
@@ -623,7 +630,7 @@ FRASE_DO_AVISO: Final = {
     # tem algarismos, e um bloco `text` nao os leva (ver o `_blocos_dos_dados`).
     PAGAMENTO_DECLARADO: AO_CLIENTE_SEM_NUMERO,
     PAGAMENTO_QUAL_PEDIDO: (
-        "Tem mais de um pedido à espera de pagamento. Diga-me a referência do "
+        "Tem mais de um pedido à espera de pagamento. Diga-me o número do "
         "pedido que pagou."
     ),
     # Emenda de 17-12 ao KAM-318: aprovado pelo fundador, «Sim, aprovo o texto».

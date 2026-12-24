@@ -14,6 +14,7 @@ from typing import Any
 from unittest import mock
 
 from kamba_agr.escolhas import aberta_de
+from kamba_agr.saida import titulo_do_botao
 from kamba_agr.tls import get_store_info, levantamento
 from kamba_agr.tls.catalogo import catalogo_do_piloto
 from kamba_agr.tls.com import RespostaDoCom
@@ -362,9 +363,28 @@ class TestPrazo(ComPontos):
         self.com.sem_ler = 1
         self.diz("quero comprar uma camisa azul")
         self.assertIn(TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"], self.texto)
-        self.assertEqual(self.botoes, ("falar_com_humano",))
-        self.diz("ver carrinho")
+        ver, colega = self.botoes
+        self.assertEqual((titulo_do_botao(ver), colega), ("Ver o carrinho", "falar_com_humano"))
+        self.toca(ver)
         self.assertPergunta("qual_ponto")
+
+    def test_ver_o_carrinho_enquanto_a_leitura_falha_volta_a_oferecer_se(self) -> None:
+        self.com.sem_ler = 1
+        self.diz("quero comprar uma camisa azul")
+        self.com.sem_ler = 1
+        self.toca(self.botoes[0])
+        self.assertIn(TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"], self.texto)
+        self.diz("ver carrinho")  # escrito, continua a servir
+        self.assertPergunta("qual_ponto")
+
+    def test_ver_o_carrinho_ja_sem_carrinho_tem_resposta(self) -> None:
+        self.com.sem_ler = 1
+        self.diz("quero comprar uma camisa azul")
+        ver = self.botoes[0]
+        self.diz("cancelar")
+        self.toca(ver)
+        self.assertTrue(self.texto)
+        self.assertNotIn(ver, self.botoes)
 
     def test_na_confirmacao_repete_se_uma_vez_e_o_botao_volta(self) -> None:
         self.diz("quero comprar uma camisa azul")

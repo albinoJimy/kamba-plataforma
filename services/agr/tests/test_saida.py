@@ -299,6 +299,7 @@ class TestTitulosDosBotoes(unittest.TestCase):
             saida.BOTAO_APAGAR_DADOS,
             saida.BOTAO_NAO_APAGAR_DADOS,
             *(f"{saida.PREFIXO_DE_SALTAR}{c}" for c in ("segundo_contacto", "email", "observacoes")),
+            f"{saida.PREFIXO_DE_ABRIR}65082F18EF5FAFF61ADAF767D6",
             servicos.BOTAO_HUMANO,
             servicos.BOTAO_CANCELAR,
             f"{servicos.PREFIXO_DE_CONFIRMACAO}r1",

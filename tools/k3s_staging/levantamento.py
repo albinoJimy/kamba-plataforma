@@ -115,7 +115,8 @@ def medir_os_pontos():
                sul["nome"] in restam and norte["nome"] not in restam, "encomendou num ponto desligado, ou nao deu os que restam",
                http=http, recusa=r.get("motivo"), pontos=restam, encomendas=feitas)
     finally:
-        desligar_os_pontos()
+        with a_repor():
+            desligar_os_pontos()
     ponto_da_loja()
     lojas_sem_ponto()
 '''
