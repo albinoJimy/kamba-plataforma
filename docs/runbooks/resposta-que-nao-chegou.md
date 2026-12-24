@@ -10,7 +10,7 @@ Os três alertas dizem a mesma coisa de três sítios: uma mensagem ao cliente n
 ele pode ter ficado sem saída útil (invariante I1) ou sem substituta (I3). As métricas
 vêm do `/metrics` dos processos do `worker-canal` que enviam: o consumidor `outbound` (as
 respostas do AGR, `job` `consumidor`), a entrada (os avisos do gate, `job` `entrada`) e o
-anfitrião do HND (os textos dele; sem *scrape* em `prod`). A etiqueta `job`
+anfitrião do HND (os avisos da passagem e as respostas de um colega, `job` `hnd`). A etiqueta `job`
 diz de qual. Nenhuma leva o *tenant* nem o contacto (OBS-I): o *tenant* lê-se do campo
 `tenant_id` do registo, e o resto da base.
 
@@ -18,7 +18,9 @@ diz de qual. Nenhuma leva o *tenant* nem o contacto (OBS-I): o *tenant* lê-se d
 
 A Meta só aceita *template* depois de 24 h sem mensagem do cliente, e o `Saida` recusou
 a resposta de texto sem chamada HTTP (`WINDOW_CLOSED`, registo `janela_fechada`). A linha
-da `platform.agent_replies` fica com `entregue_at` a `NULL`.
+da `platform.agent_replies` fica com `entregue_at` a `NULL`. Com o `job` `hnd` a mensagem não é do AGR e não tem
+linha ali: é um aviso da passagem ou a resposta de um colega no Chatwoot, que já recebeu
+uma nota privada a dizê-lo. O registo `janela_fechada` do HND é o ponto de partida.
 
 1. Os orçamentos voltam a sair por *template* sozinhos (`reemitir_pela_janela`, a
    varredura do AGR). Se a recusa é de uma proposta de orçamento, não há nada a fazer.

@@ -293,6 +293,7 @@ FORA_DA_BORDA: dict[str, dict[str, str]] = {
     },
     "pay": {
         "/healthz": "a sonda e do compose; na borda, o `/healthz` e o do gwy",
+        "/metrics": "so para o Prometheus, na rede `app` (KAM-449)",
     },
 }
 

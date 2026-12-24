@@ -8,7 +8,7 @@
 # saida. Hoje a configuracao so se raspa a si proprio: **as metricas, os
 # paineis e os 12 alertas do doc 09 §9.2 sao o KAM-080**.
 #
-# E o unico membro de `ops`, e esta na pilha por isso: uma rede declarada e sem
+# Foi o unico membro de `ops` ate ao KAM-080, e esta na pilha por isso: uma rede declarada e sem
 # membros **nao e criada** pelo Docker (medido a 2026-11-03,
 # `docs/evidencia/KAM-076.md` §2), e o criterio 3 pede quatro redes.
 #

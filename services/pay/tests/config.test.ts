@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { HEALTHZ_RESPONSE_V1_PATH } from "@kamba/contracts";
+import { METRICAS } from "@kamba/core-ts/eventos";
 
 import { criarApp } from "../src/app.ts";
 import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao } from "../src/config.ts";
@@ -64,5 +65,25 @@ describe("app: a sonda", () => {
   it("sem dependencias, o callback responde 503 e nao finge ter gravado", async () => {
     const r = await criarApp().request("/hooks/pay/proxypay_rps/x", { method: "POST", body: "{}" });
     assert.equal(r.status, 503);
+  });
+});
+
+describe("metrics: o que o Prometheus le (KAM-449)", () => {
+  it("formato de exposição, com o que o consumo contou e sem identificadores", async () => {
+    METRICAS.repor();
+    METRICAS.contar("evt_consumed_total", "aplicado");
+    const r = await criarApp().request("/metrics");
+    const texto = await r.text();
+    METRICAS.repor();
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type") ?? "", /^text\/plain; version=0\.0\.4/);
+    assert.match(texto, /^# TYPE evt_consumed_total counter$/m);
+    assert.match(texto, /^evt_consumed_total\{desfecho="aplicado"\} 1$/m);
+    assert.ok(texto.endsWith("\n"));
+    for (const linha of texto.trimEnd().split("\n")) {
+      if (linha.startsWith("# HELP ") || linha.startsWith("# TYPE ")) continue;
+      // Cada série: um nome, no máximo uma etiqueta de lista fechada, e um número.
+      assert.match(linha, /^evt_[a-z_]+(\{(desfecho|motivo|tipo)="[a-z_.]+"\})? -?[0-9.]+$/);
+    }
   });
 });

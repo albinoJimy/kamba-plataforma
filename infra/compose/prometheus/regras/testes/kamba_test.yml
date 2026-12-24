@@ -372,7 +372,7 @@ tests:
               job: consumidor
               instance: consumidor-1:3012
             exp_annotations:
-              resumo: "Uma resposta do bot nao saiu porque a janela de 24 h do cliente fechou."
+              resumo: "Uma resposta ao cliente nao saiu porque a janela de 24 h dele fechou."
               qual_tenant: "Le-se do campo tenant_id do registo `janela_fechada`; a metrica nao leva etiqueta de tenant (OBS-I)."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
