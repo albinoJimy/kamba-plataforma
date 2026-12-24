@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.220"
+versao_dicionario: "1.221"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28312,6 +28312,53 @@ entradas:
       - "reminder"
       - "carrinho"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Avisos recusados por assinatura"
+    canonico: "pay_callback_rejeitado_total"
+    literais:
+      - "pay_callback_rejeitado_total"
+    nomes:
+      - "pay_callback_rejeitado_total"
+    nomes_nota:
+      - "hnd_callback_rejeitado_total"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Voltas de reconciliação que falharam"
+    canonico: "pay_reconciliacao_falhada_total"
+    literais:
+      - "pay_reconciliacao_falhada_total"
+    nomes:
+      - "pay_reconciliacao_falhada_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Pagamentos que só a reconciliação encontrou"
+    canonico: "pay_reconciliacao_recuperado_total"
+    literais:
+      - "pay_reconciliacao_recuperado_total"
+    nomes:
+      - "pay_reconciliacao_recuperado_total"
+    nomes_nota:
+      - "MARGEM_DO_AVISO_MS"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Registo da conta cuja volta falhou"
+    canonico: "pay_reconciliacao_{motivo}, no outcome"
+    literais:
+      - "pay_reconciliacao_{motivo}"
+      - "outcome"
+    nomes:
+      - "pay_reconciliacao_"
+      - "motivo"
+      - "outcome"
+    nomes_nota:
+      - "motivo"
+      - "conta_por_ler"
+      - "fila_bloqueada"
+      - "pagamento_ilegivel"
+      - "processamento_falhado"
+      - "tenant_id"
     variantes_literais: []
 
 tabelas:

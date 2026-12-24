@@ -18,7 +18,7 @@
 | Métricas | 34 módulos, 163 nomes distintos | **Declaradas 165; alcançáveis em `compose` 51** — ver §2 |
 | Exposição | `/metrics` em cada serviço construído por nós, menos o `offboarding-dados` | A porta de cada um lê-se no `prometheus.yml` |
 | Recolha | [`../infra/compose/prometheus/prometheus.yml`](../infra/compose/prometheus/prometheus.yml) | A lista lê-se no ficheiro. Cada serviço construído por nós tem alvo ou dispensa escrita (`tools/compose_prod/tests/test_alvos.py`, KAM-449) |
-| Regras de alerta | [`../infra/compose/prometheus/regras/kamba.yml`](../infra/compose/prometheus/regras/kamba.yml) | As do KAM-080, que o §3 conta, e as que vieram depois. Com o KAM-465, **5 das 12 linhas** do §9.2 têm regra |
+| Regras de alerta | [`../infra/compose/prometheus/regras/kamba.yml`](../infra/compose/prometheus/regras/kamba.yml) | As do KAM-080, que o §3 conta, e as que vieram depois. Com o KAM-463, **6 das 12 linhas** do §9.2 têm regra |
 | Comportamento das regras | [`../infra/compose/prometheus/regras/testes/kamba_test.yml`](../infra/compose/prometheus/regras/testes/kamba_test.yml) | `promtool test rules`; os casos contam-se no ficheiro |
 | Encaminhamento | [`../infra/compose/alertmanager/alertmanager.yml`](../infra/compose/alertmanager/alertmanager.yml) | Por severidade. **Não notifica** — ver §4 |
 | Runbooks | [`runbooks/README.md`](runbooks/README.md) — `RB-K01…RB-K10` | **Escritos pelo KAM-083** no modelo comum, com cada comando marcado `verificado` ou `não verificado`; **nenhum ensaiado** ainda. As duas listas alerta ↔ runbook estão no §5 do índice |
@@ -320,3 +320,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.27 | Dezembro 2026 | **KAM-449**: o anfitrião do HND, o `pay` e o `com-pagamentos` passam a ser raspados, e as linhas «Exposição» e «Recolha» do §1 deixam de copiar listas, que diziam três. As contagens do §2 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.28 | Dezembro 2026 | **KAM-465**: a fila de mortos passa a dar alerta, com quatro regras; a linha da DLQ de pagamentos do §9.2 fica coberta. As contagens do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.29 | Dezembro 2026 | **KAM-463**: o `alvo_em_baixo` só conta leituras com menos de 60 s, para um Pod já substituído não dar um P1 falso. | Equipa KAMBÁ (redigido por agente) |
+| 1.30 | Dezembro 2026 | **KAM-463**: o `pay` serve três contadores do que falha a receber um pagamento, com três regras; a linha dos *callbacks* do §9.2 fica coberta. As contagens do §2 e do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |

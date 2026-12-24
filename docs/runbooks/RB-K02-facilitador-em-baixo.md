@@ -3,14 +3,14 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K02** |
-| Versão | 1.0 |
+| Versão | 1.1 |
 | Cenário | A criação de referências falha, os *callbacks* do facilitador param ou chegam inválidos, ou há pagamentos que o cliente fez e nós não reconhecemos |
 | Severidade | **P1** |
-| Alertas que o activam | **Nenhum, hoje.** O `pagamento_na_fila_de_mortos` (KAM-465) aponta para o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md); três regras do catálogo estão por escrever (`ops/metricas/catalogo.yaml`, `regras_por_escrever`): *callbacks* (HMAC > 3/h ou pagamento por reconhecer), anomalia ≥ 3 e órfão > 24 h. **E a dos *callbacks* nomeia a métrica errada** — ver §0 |
+| Alertas que o activam | `avisos_de_pagamento_recusados` (P1, ramo C), `pagamento_sem_aviso` (P1, ramos B e D) e `reconciliacao_a_falhar` (P2, §3.5), do KAM-463. O `pagamento_na_fila_de_mortos` (KAM-465) aponta para o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md). Duas regras continuam por escrever (`ops/metricas/catalogo.yaml`, `regras_por_escrever`): anomalia ≥ 3 e órfão > 24 h |
 | Gatilho manual | Uma PME diz que o cliente pagou e a encomenda não confirmou; referências a falhar nos logs; as consultas do §2 |
 | Nível de degradação | **N4** (doc 09 §12): referência «segue em breve» ou `ManualProvider` com limite; reservas estendidas; **nunca** marcar paga sem evento |
 | Dono | Plataforma/SRE, com o Responsável de Produto para as confirmações manuais |
-| Última revisão | 2026-11-09 (KAM-083) |
+| Última revisão | 2026-12-24 (KAM-463: o cabeçalho, o §0, o §1, o §3.2, o §3.3 e o §3.4; o resto é do KAM-083) |
 | Último ensaio | **Nunca.** Mesa-redonda, roteiro em [`folha-de-ensaio.md`](folha-de-ensaio.md) §3.3. Credor: o fundador |
 | Linha canónica | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §13, linha RB-K02; §12, N4 |
 | Estado | **Proposta**, não ensaiada |
@@ -19,27 +19,16 @@
 
 ## 0. Antes de começar
 
-Este é o runbook com menos sistema por baixo, e o operador tem de o saber antes do
-primeiro passo:
+O que o operador tem de saber antes do primeiro passo:
 
-- **Não há adaptador do ProxyPay** nem de nenhum facilitador real. Existe a interface
-  (`PaymentProvider`, `packages/core-ts/src/pagamentos/tipos.ts`), o simulador
-  (`fake.ts`) e o `ManualProvider`; nenhum serviço os importa para cobrar.
-- **Não há reconciliador do facilitador** (KAM-056, por fazer). O desenho — *polling* de
-  5 em 5 min por conta activa, `GET /payments`, `DELETE /payments/{id}` depois do
-  *commit* — está só em [`../tecnica/04_Pagamentos_Liquidacao_AntiFraude.md`](../tecnica/04_Pagamentos_Liquidacao_AntiFraude.md).
-  Os dois «reconciliadores» que existem no código **não são este**: o
-  `eventos/reconciliador.ts` é do *outbox* e o `orders/reconcile.ts` é do espelho de
-  encomendas.
-- **A rota dos *callbacks* (`/hooks/pay/:provider/:webhook_token`) não está montada** em
-  nenhum serviço (`atenderCallback`, `pagamentos/hooks.ts`).
-- **O catálogo associa a este runbook a métrica errada.** O
-  `hnd_callback_rejeitado_total` conta os *callbacks* do **Chatwoot** recusados
-  (`packages/core-ts/src/hnd/assinatura.ts`), não os do facilitador. O sinal de HMAC de
-  pagamento é o `fraud_signals_total{regra="hmac_invalido_em_massa"}`, servido pelo
-  processo de pagamentos do COM na porta 3013 — que o Prometheus **não raspa** (raspa a
-  3002) e que nenhum processo alimenta. Achado registado em
-  [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) §5.
+- **O ProxyPay está desligado em todos os ambientes** (2026-12-24, `KAMBA_PAY_CONFORMIDADE` vazio em `staging`; em `prod` o
+  `pay` não liga as *flags*). O adaptador, a rota dos *callbacks* e a reconciliação de 5 em 5 min existem no serviço `pay`
+  (KAM-278), e só correm com ele ligado. Até lá, o `pay` guarda cada *callback* em `erro` e responde 200, e os três
+  contadores do KAM-463 ficam a zero.
+- **Um contador a zero não prova que está tudo bem**, pela mesma razão. Confirmar no registo do arranque do `pay`:
+  `service_started` é com o adaptador, `service_started_sem_adaptador` é sem ele.
+- **Não confundir com o `hnd_callback_rejeitado_total`**, que conta os *callbacks* do **Chatwoot**, nem com os outros dois
+  «reconciliadores»: o `eventos/reconciliador.ts` é do *outbox* e o `orders/reconcile.ts` é do espelho de encomendas.
 - **O agendador da expiração das reservas não está ligado** (KAM-071): hoje as reservas
   não expiram sozinhas, e «alargar o TTL» não tem efeito a evitar. Também não há rota nem
   comando para o alargar (`extendReservation` existe só como função).
@@ -55,7 +44,8 @@ base de que uma cobrança **não passa a `paga` sem autenticação** (`hmac`, `c
 | **A — referências não se criam** | erro 5xx ou 429 do facilitador ao emitir | §3.1 |
 | **B — *callbacks* parados** | nenhum *callback* recebido em horário comercial com cobranças emitidas | §3.2 |
 | **C — *callbacks* inválidos** | falhas de autenticação > 3 por hora | §3.3 |
-| **D — pagamento por reconhecer** | a PME ou o cliente diz que pagou; a reconciliação encontra-o | §3.4 |
+| **D — pagamento por reconhecer** | a PME ou o cliente diz que pagou; a reconciliação encontra-o (`pagamento_sem_aviso`) | §3.4 |
+| **E — reconciliação a falhar** | `reconciliacao_a_falhar`: três voltas falhadas em 20 min | §3.5 |
 
 O ramo C distingue-se dos outros por ter, quase sempre, causa nossa: uma rotação de chave
 mal feita ([RB-K07](RB-K07-rotacao-de-segredos.md)) — a chave da API do ProxyPay **é** a
@@ -130,16 +120,19 @@ expor num terminal.
 ### 3.2 Ramo B — *callbacks* parados
 
 1. Consulta 2 do §2: o `ultimo` é antigo e a consulta 1 tem cobranças `emitida`?
-2. Separar «o facilitador não envia» de «nós não recebemos»: o *proxy* de entrada
-   (`proxy-tls`) e os logs do serviço que monta a rota — hoje nenhum (§0).
-3. Reconciliar por *polling* — **sem ferramenta** até ao KAM-056. Enquanto não houver, a
-   reconciliação é a PME a conferir os pagamentos no painel do facilitador.
+2. Separar «o facilitador não envia» de «nós não recebemos»: o *proxy* de entrada (`proxy-tls`) e o registo do `pay`,
+   que serve a rota.
+3. A reconciliação de 5 em 5 min recupera os pagamentos sem aviso, e cada um dá o `pagamento_sem_aviso`. Se ela também
+   falhar (§3.5), resta a PME a conferir os pagamentos no painel do facilitador.
 
 ### 3.3 Ramo C — *callbacks* inválidos
 
+0. O alerta não diz de que loja. Diz a consulta, de leitura (*não verificada* contra uma base):
+   `SELECT account_id, count(*), max(recebido_at) FROM platform.payment_callbacks_inbox WHERE estado = 'hmac_invalido'
+   AND recebido_at > now() - interval '2 hours' GROUP BY 1`. Uma só conta aponta para a chave dela; várias, para a nossa.
 1. Houve rotação da chave do facilitador (`proxypay_api_key`) nas últimas horas? Se sim,
    é o [RB-K07](RB-K07-rotacao-de-segredos.md): a chave da API é a chave do HMAC, e o
-   inventário diz que não há janela dupla **confirmada** do lado do ProxyPay (NÃO VERIFICADO, `E2` pergunta 10) **confirmada** do lado do ProxyPay (NÃO VERIFICADO, `E2` pergunta 10) — o reconciliador tem de estar activo durante
+   inventário diz que não há janela dupla **confirmada** do lado do ProxyPay (NÃO VERIFICADO, `E2` pergunta 10) — o reconciliador tem de estar activo durante
    a troca.
 2. Se não houve rotação, é tentativa de forjar pagamentos: **[RB-K10](RB-K10-incidente-de-seguranca.md)**,
    classe P1 («pagamento forjado», `08` §10).
@@ -154,6 +147,20 @@ expor num terminal.
    está sujeito à dupla confirmação acima do limite do *tenant*. É **decisão do
    Responsável de Produto**, uma a uma. `não verificado` neste runbook: a assinatura da
    função está no dicionário §3 e na revisão 0032.
+
+### 3.5 Ramo E — a reconciliação falha
+
+Uma volta falhada sozinha não é nada: a seguinte vem 5 min depois. Três em 20 min são cerca de 15 min em que um pagamento
+sem aviso não se vê. O registo do `pay` diz a loja (`tenant_id`) e o motivo, no `outcome`:
+
+| `outcome` | O que é | O que fazer |
+|---|---|---|
+| `pay_reconciliacao_conta_por_ler` | o facilitador não respondeu ou recusou a chave; ver o `reconciliacao_falhou` ao lado | uma loja: a chave dela. Todas: §3.1 |
+| `pay_reconciliacao_processamento_falhado` | o pagamento leu-se e não se escreveu | a base; o pagamento fica na fila do facilitador e volta |
+| `pay_reconciliacao_pagamento_ilegivel` | um pagamento com uma forma nova | corrigir o adaptador; os outros da fila entram na mesma |
+| `pay_reconciliacao_fila_bloqueada` | cem entradas por reconhecer tapam o resto | ver os órfãos (`pay_pagamento_orfao`) no painel do facilitador |
+
+Sem nenhuma destas linhas, a volta nem as lojas leu: é a base.
 
 ## 4. Critério de recuperação
 
@@ -203,3 +210,4 @@ até o fornecedor de e-mail estar aprovado — ver RB-K01 §6).
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**): quatro ramos, quatro consultas à base verificadas, o N4 sem confirmação por imagem, o reconhecimento manual pelo único caminho auditado, e o texto à PME por aprovar. O §0 regista o que não existe (adaptador, reconciliador, rota) e que o catálogo aponta para este runbook uma métrica do Chatwoot | KAM-083 |
+| 1.1 | Dezembro 2026 | **KAM-463**: três alertas activam este runbook, com o ramo E novo. O §0 deixa de dizer que não há adaptador, reconciliador nem rota: há, desligados. | Equipa KAMBÁ (redigido por agente) |

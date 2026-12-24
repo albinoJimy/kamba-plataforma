@@ -19,9 +19,10 @@
 #
 # ## A aritmetica, porque e facil de errar e eu errei-a
 #
-#   5   linhas do doc 09 §9.2 cobertas — de **doze**: ingress parado (1), fila
-#       (2), latencia (3), orcamento LLM (10) e a DLQ de `payment.*` (KAM-465)
-#   7   linhas do §9.2 **por escrever**, por nao haver metrica que um processo
+#   6   linhas do doc 09 §9.2 cobertas — de **doze**: ingress parado (1), fila
+#       (2), latencia (3), orcamento LLM (10), a DLQ de `payment.*` (KAM-465) e
+#       os callbacks (KAM-463)
+#   6   linhas do §9.2 **por escrever**, por nao haver metrica que um processo
 #       sirva. Nomeadas uma a uma, com credor, em
 #       `../../../../ops/metricas/catalogo.yaml`
 #   8   regras do KAM-080: as outras 4 linhas acima dao **5** regras (a fila da
@@ -31,7 +32,9 @@
 #       chegam ao cliente (janela fechada, desistencia da Graph, supressao sem
 #       turno)
 #   +4  do KAM-465: a da DLQ de pagamentos, que e do §9.2, e tres que nao sao (a
-#       resposta parada, os outros tipos e a fila por ler). Ficam **15**
+#       resposta parada, os outros tipos e a fila por ler)
+#   +3  do KAM-463: duas para a linha dos callbacks do §9.2, e a volta de
+#       reconciliacao que falha, que nao e do §9.2. Ficam **18**
 #
 # Uma regra sobre uma serie que ninguem produz nunca dispara, e um alerta que
 # nunca dispara **parece cobertura** — e pior do que a sua ausencia, porque
@@ -386,3 +389,53 @@ groups:
         annotations:
           resumo: Ninguem esta a ler a fila de mortos; um pagamento ou uma resposta parados nao davam alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+      # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
+      #
+      # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o
+      # adaptador do ProxyPay estiver desligado ficam a zero**: o `pay` nao verifica
+      # assinaturas nem corre a reconciliacao. Hoje e assim em todos os ambientes.
+      #
+      # O `round()` nao e enfeite: o `increase` extrapola ate as pontas da janela, e
+      # tres recusas davam 3,03, que ja e «mais de tres».
+
+      # A linha «Callbacks» do §9.2, primeira metade: mais de tres recusas por hora.
+      # Quase sempre e nossa (uma chave rodada a meio); se nao for, alguem forja avisos.
+      - alert: avisos_de_pagamento_recusados
+        expr: 'round(increase(pay_callback_rejeitado_total[1h])) > 3'
+        for: 0m
+        labels:
+          severity: P1
+          componente: pay
+        annotations:
+          resumo: Mais de tres avisos de pagamento recusados por assinatura na ultima hora.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
+
+      # A segunda metade: um pagamento de que nunca chegou aviso. O cliente ficou pago,
+      # mas so porque a volta de 5 min o apanhou: o caminho normal esta partido. O `pay`
+      # so o conta passados 5 min (`MARGEM_DO_AVISO_MS`), para um aviso atrasado nao
+      # disparar isto.
+      - alert: pagamento_sem_aviso
+        expr: 'increase(pay_reconciliacao_recuperado_total[1h]) > 0'
+        for: 0m
+        labels:
+          severity: P1
+          componente: pay
+        annotations:
+          resumo: A reconciliacao encontrou um pagamento de que nunca chegou aviso.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
+
+      # NAO E DO §9.2. Uma volta que falha sozinha nao e nada: a seguinte vem 5 min
+      # depois. Tres em 20 min sao cerca de 15 min sem reconciliar, que e o alvo do SLI 6
+      # do `ops/slo.md`. O limiar e a severidade sao *proposta*. Conta a volta em que
+      # **uma** loja falhou: o registo `pay_reconciliacao_*` diz qual.
+      - alert: reconciliacao_a_falhar
+        expr: 'round(increase(pay_reconciliacao_falhada_total[20m])) > 2'
+        for: 0m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: Tres voltas de reconciliacao falhadas em 20 min; um pagamento sem aviso pode estar por ver.
+          qual_tenant: Le-se do campo tenant_id do registo pay_reconciliacao_*; a metrica nao leva etiqueta de tenant (OBS-I).
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md

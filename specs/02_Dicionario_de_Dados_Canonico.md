@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.220 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.221 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -5898,6 +5898,17 @@ conversa em curso e vence em meia hora; este dura dias, e quem o tem é o COM.
 novo consentimento está (a confirmar por parecer) no KAM-104. Também não sai entre as 20:00 e as 08:00 de Luanda (*proposta*).
 Dentro da janela sai a quem não escreveu PARAR; se isso chega sem consentimento de *marketing* está (a confirmar por parecer) no KAM-104.
 
+### 3.103 O que falha a receber um pagamento (KAM-463)
+
+*Emenda 1.221, **proposta**.* Sem DDL. Servem-se no `/metrics` do `pay`, sem etiquetas, e nascem a zero.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Avisos recusados por assinatura | `pay_callback_rejeitado_total` | — | *proposta* (KAM-463). Um por cada `401` do *callback*. Não é a `hnd_callback_rejeitado_total`, que é dos *callbacks* do Chatwoot |
+| Voltas de reconciliação que falharam | `pay_reconciliacao_falhada_total` | — | *proposta* (KAM-463). Uma por volta de 5 min, e não por conta: não leu as lojas ou uma conta, ou deixou na fila um pagamento que não escreveu ou não leu. Um órfão não conta: tem o alerta dele |
+| Pagamentos que só a reconciliação encontrou | `pay_reconciliacao_recuperado_total` | — | *proposta* (KAM-463). Conta-se passada a margem de 5 min (`MARGEM_DO_AVISO_MS`, *proposta*) sem o aviso ficar tratado |
+| Registo da conta cuja volta falhou | `pay_reconciliacao_{motivo}`, no `outcome` | — | *proposta* (KAM-463). `motivo` ∈ {`conta_por_ler`, `fila_bloqueada`, `pagamento_ilegivel`, `processamento_falhado`}, com o `tenant_id` na linha |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6138,3 +6149,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.218 | Dezembro 2026 | **Emenda (*proposta*), KAM-438: a fila de lembretes.** §3.100 nova: a tabela `platform.reminders` (catorze colunas), os dois tipos, os quatro estados, a flag `KAMBA_LEMBRETES`, desligada por omissão, e as definições `lembretes.marcacao` e `lembretes.marcacao_antecedencia_h`. §3.80: a `agent_replies` ganha a `validade_ate`, com dezassete colunas. DDL numa revisão. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.219 | Dezembro 2026 | **Emenda (*proposta*), KAM-400: o meio de pagamento que o cliente escolhe.** §3.101 nova: os quatro meios, a coluna `orders_mirror.meio_pagamento`, as quatro definições `pagamento.*`, o evento `order.payment_method_changed`, a rota change-payment-method e os interruptores `COM_MEIOS_DE_PAGAMENTO` e `KAMBA_MEIOS_DE_PAGAMENTO`, desligados por omissão. §3.5: o tipo e um campo de *payload*. §3.35: os ids `meio:` e `forma:`, e a versão 1.14.0 do grafo do Vendedor. §3.39: trinta rotas internas. §3.43: vinte e nove colunas. §3.76: três campos da referência de pagamento. O manifesto do pacote do titular passa à 1.7.0. DDL na revisão `0114`. | Equipa KAMBÁ (redigido por agente) |
 | 1.220 | Dezembro 2026 | **Emenda (*proposta*), KAM-393: o carrinho guardado entre conversas, e um lembrete dele.** §3.102 nova: a tabela `platform.saved_carts` (doze colunas) e os cinco estados, as flags `KAMBA_CARRINHO_GUARDADO` e `KAMBA_LEMBRETE_DO_CARRINHO`, desligadas por omissão, as três rotas, os dois botões do lembrete, as três definições da loja e os quatro motivos novos. Três avisos juntam-se aos do `state.avisos`, com cinquenta e três. §3.35: os ids `cart:retomar:` e `cart:largar:`, e a versão 1.15.0 do grafo do Vendedor. §3.39: trinta e três rotas internas. DDL na revisão `0115`. | Equipa KAMBÁ (redigido por agente) |
+| 1.221 | Dezembro 2026 | **Emenda (*proposta*), KAM-463: o que falha a receber um pagamento.** §3.103 nova: três contadores do `pay` e os quatro motivos do registo da reconciliação. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
