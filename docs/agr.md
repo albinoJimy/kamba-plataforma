@@ -1478,9 +1478,25 @@ leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tl
 - **Com a janela fechada, uma falta sem saídas activas não passa a conversa.** O colega ficava com ela sem o cliente saber porquê,
   e o bot calava-se. Fica na fila de mortos com `sem_template`, e a falta continua no painel.
 
-**Dois limites.** Com a conversa já entregue a um colega, ao dono ou em pausa, os avisos não saem nem se repetem depois: é a regra
-de todos os avisos de eventos. E, se o Chatwoot estiver em baixo quando a passagem se abre, a que se recupera leva a mensagem
-genérica, sem dizer que artigo falta. Os dois precisam de ticket.
+**Um limite.** Se o Chatwoot estiver em baixo quando a passagem se abre, a que se recupera leva a mensagem genérica, sem dizer
+que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o aviso guarda-se: ver a seguir.
+
+**Os avisos guardados (KAM-475).** Fora do modo `bot`, ou com uma passagem à espera, o assistente não escreve ao cliente. O aviso
+de um evento fica na `platform.held_notices`, na transacção que marca o evento como consumido (`eventos/guardados.py`), e o
+desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `registry/`, sem lista à mão:
+
+- **Com um colega**, a conversa do Chatwoot recebe uma nota privada, pela rota `POST /internal/nota` do HND. É só então que se
+  conta `entregue_ao_hnd`. Com o dono ou em pausa não há nota: o painel mostra «Cliente por avisar».
+- **Na volta ao assistente**, por qualquer caminho, sai **um** aviso por pedido, com o pedido relido. O que já não é verdade
+  cala-se, com o motivo escrito na linha. Se foi uma mensagem do cliente que devolveu a conversa, a resposta dela sai primeiro.
+- **O `conversation.mode_changed` e o `conversation.notice_held` fazem a mesma coisa**: ler o modo de agora, sob a tranca, e agir
+  sobre o que está guardado. Por isso a ordem em que chegam não importa.
+- **O modo muda entre a decisão e o envio:** o guarda do Outbound cala o aviso, e o consumidor `outbound` volta a guardá-lo. À
+  quinta vez (*proposta*) deixa de tentar e fica `por_avisar`.
+- **Fora da janela de 24 horas** o aviso não sai, e fica `por_avisar`: sem *template* aprovado, a loja telefona.
+- **Uma rede, no lote:** um aviso guardado há mais de quinze minutos (*proposta*) com a conversa em `bot` volta a acordar o AGR.
+
+O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2633,3 +2649,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.47 | 2026-12-24 | KAM-401 | §7-F: o dono confirma o dinheiro recebido pelo número do pedido e o valor, e o prazo do numerário volta a dizer-se, atrás de flag desligada |
 | 1.48 | 2026-12-24 | KAM-398 | §7-F: a revisão final da encomenda, o «Alterar» e o «Refazer pedido», atrás de flag desligada |
 | 1.49 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |
+| 1.50 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |

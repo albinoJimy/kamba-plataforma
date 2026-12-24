@@ -439,6 +439,8 @@ export interface OrderView extends OrderRef {
   readonly cobrancaVencida?: true;
   /** Em que ponto está a preparação (KAM-406), à parte do `estado`. Ausente se não começou. */
   readonly preparacao?: string;
+  /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). Ausente no resto. */
+  readonly clientePorAvisar?: true;
 }
 
 export interface OrderFilter {

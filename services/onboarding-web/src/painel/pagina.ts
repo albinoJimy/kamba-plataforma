@@ -347,6 +347,10 @@ function parteDosDados(dados: DadosDoCliente | null | undefined): string {
   return `<div class="cartao">${linhas.length === 0 ? "<p>O cliente ainda não deu o nome nem outros dados.</p>" : linhas.join("\n")}</div>`;
 }
 
+/** O cliente ainda não sabe o que mudou nesta encomenda (KAM-475). */
+export const AVISO_POR_DAR =
+  '<p class="aviso"><strong>Cliente por avisar.</strong> O que mudou nesta encomenda ainda não lhe foi dito. Se for urgente, fale com ele.</p>';
+
 /**
  * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
  * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
@@ -358,7 +362,7 @@ export function paginaDaEncomenda(
   contacto: ContactoDaEncomenda | null = null,
 ): string {
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
-<p>Valor: ${escapar(kz(e.totalMinor))}</p><p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${
+<p>Valor: ${escapar(kz(e.totalMinor))}</p><p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
   }</div>`;
   let parteDoContacto = "";

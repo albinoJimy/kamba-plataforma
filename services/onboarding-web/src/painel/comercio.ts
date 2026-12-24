@@ -160,6 +160,8 @@ export interface Encomenda {
   readonly contactId: string;
   /** O ponto onde o cliente levanta (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
+  /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
+  readonly clientePorAvisar?: true;
 }
 
 /** O pedido de gravação, já validado pelo painel. */
@@ -292,6 +294,7 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
     ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
+    ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
   };
 }
 
