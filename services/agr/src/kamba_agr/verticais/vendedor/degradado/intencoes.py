@@ -33,10 +33,14 @@ modelo esta, pelo que servir pesquisa aqui era tecnicamente possivel e mais util
 ao cliente. O que o impede e a letra do criterio — e a regra da casa e que,
 quando a leitura divergir da letra, se escreve a leitura e se **devolve** a
 decisao a quem escreveu o criterio. Esta devolvida na secção de verificacao do
-bloco; ate ela voltar, as intencoes `produto`, `preco_stock` e `comprar` caem no
-menu.
+bloco; ate ela voltar, as intencoes `produto`, `preco_stock` e `comprar` **escritas**
+caem no menu.
 
-**O `comprar` tambem fica fora, e e a parte menos obvia.** Construir um carrinho
+**Tocadas, nao** (KAM-458, decisao do fundador de 2026-12-24): um `opt:`, um `qty:`, um
+`mais:` ou um `cart:` dizem no id o que o cliente escolheu, e o `r_intent` deixa-os seguir
+como em modo normal. Quem o decide e o toque, e por isso a lista `SERVIDAS` nao muda.
+
+**O `comprar` escrito tambem fica fora, e e a parte menos obvia.** Construir um carrinho
 pede o `propose_cart` — uma tool de escrita com preco e stock a serem lidos no
 mesmo turno — e o criterio 2 nao a nomeia; o que o criterio **3** nomeia e o
 toque em `confirm:{cart_id}` de um carrinho **ja construido**, que e outra coisa.
@@ -141,8 +145,8 @@ def intencao_da_opcao(botao: str) -> str | None:
 
 
 #: As intencoes que o modo deterministico **serve**, pela lista do criterio 2.
-#: Lista **fechada**: o que ficar fora vai ao menu, que e *fail-closed* — o lado
-#: seguro de errar e nao inventar resposta.
+#: Lista **fechada**: o que ficar fora e for escrito vai ao menu, que e *fail-closed* — o
+#: lado seguro de errar e nao inventar resposta. Os toques decide-os o `r_intent` (KAM-458).
 SERVIDAS: Final = (
     "confirmar",
     "pagamento_estado",

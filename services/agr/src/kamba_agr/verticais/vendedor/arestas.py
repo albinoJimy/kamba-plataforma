@@ -104,7 +104,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: e *major* (um *checkpoint* da 1.7.0 le-se sem eles). Sem nos nem arestas novos.
 #: **1.8.1:** o `guard_in` deixa de recusar por fora de ambito o que o cliente escreve sobre o
 #: carrinho que tem a espera ou a quantidade que se lhe perguntou (KAM-392, `staging`); *patch*, como a 1.3.1.
-VERSAO_DO_GRAFO: Final = "1.8.1"
+#: **1.8.2:** com o modelo em baixo, o `r_intent` deixa seguir os toques num produto, numa
+#: quantidade e no «ver mais», que iam ao menu (KAM-458); *patch*, pela mesma leitura.
+VERSAO_DO_GRAFO: Final = "1.8.2"
 
 #: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
