@@ -2120,8 +2120,11 @@ MUTACOES = [
     # KAM-429: as tres camadas do «Reprocessar». Qualquer delas a menos e a ferramenta
     # volta a fechar uma entrada sem o evento voltar, ou a repor o que nao devia.
     ("reconciliador: o job que foi a DLQ fica e engole a reposicao", EV_RECON,
-     "    if (linha.reprocessada_at !== null) {",
-     "    if (false) {", CONSUMO),
+     "    if (await filas.largarAcabado(fila, linha.event_id, antesDe)) largados += 1;",
+     "    void antesDe;", CONSUMO),
+    ("reconciliador: o falhado sem entrada na DLQ prende o evento perdido", EV_RECON,
+     "    if (await filas.largarAcabado(fila, linha.event_id, antesDe)) largados += 1;",
+     "    if (linha.reprocessada_at !== null && (await filas.largarAcabado(fila, linha.event_id, antesDe))) largados += 1;", CONSUMO),
     ("filas: o job falhado sem entrada na DLQ trava a reposicao", EV_FILAS,
      '    if (estado === "completed" && job.timestamp >= antesDe.getTime()) return false;',
      "    if (job.timestamp >= antesDe.getTime()) return false;", CONSUMO),
