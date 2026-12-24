@@ -70,6 +70,7 @@ import { DEFAULT_PORT, SERVICE } from "./meta.ts";
 import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
+import { operacoesDasZonas } from "./entregas/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -147,6 +148,12 @@ export const BANDEIRA_DA_RESERVA = "COM_RESERVA_NA_CRIACAO";
  * liga. O `onboarding-web` lê o mesmo nome para mostrar os campos.
  */
 export const BANDEIRA_DO_STOCK_DO_DONO = "COM_STOCK_DO_DONO";
+
+/**
+ * KAM-396: a loja declara zonas de entrega, e uma encomenda para entregar leva a zona e a
+ * taxa. Só `"1"` liga. O `onboarding-web` lê o mesmo nome para mostrar a página.
+ */
+export const BANDEIRA_DAS_ZONAS_DE_ENTREGA = "COM_ZONAS_DE_ENTREGA";
 
 /** As bandeiras ligadas, lidas do ambiente. Vazio no Piloto. */
 function bandeirasDoAmbiente(): readonly string[] {
@@ -320,12 +327,19 @@ if (
   throw new Error(`${BANDEIRA_DO_STOCK_DO_DONO}=1 pede ${BANDEIRA_DA_RESERVA}=1`);
 }
 
+const comZonas = process.env[BANDEIRA_DAS_ZONAS_DE_ENTREGA]?.trim() === "1";
+
 const operacoes = operacoesDoCom({
   comTenant: transaccaoDeTenant,
   anel,
   bandeiras: bandeirasDoAmbiente(),
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
+  zonasDeEntrega: comZonas,
+  avisoDaEntrega: (desfecho) =>
+    desfecho === "zona_aceite"
+      ? log.info({ outcome: "entrega_com_zona" })
+      : log.warn({ outcome: "entrega_por_confirmar", error_code: desfecho }),
   avisoDaImportacao: (desfecho, codigo) =>
     codigo === undefined ? log.info({ outcome: desfecho }) : log.warn({ outcome: desfecho, error_code: codigo }),
   classificador,
@@ -335,12 +349,15 @@ const operacoes = operacoesDoCom({
 /** As definições da loja (KAM-425), só com `KAMBA_DEFINICOES_DA_LOJA=ligada`. */
 const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(transaccaoDeTenant) : undefined;
 
+/** As zonas de entrega da loja (KAM-396), só com a flag. */
+const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, log }).fetch,
     hostname,
     port: listenPort,
   },

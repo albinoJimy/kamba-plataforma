@@ -74,6 +74,11 @@ class TestArranque(unittest.TestCase):
         self.assertEqual({n: a.get("COM_STOCK_DO_DONO") for n, a in ambientes.items()}, dict.fromkeys(ambientes, "1"))
         self.assertEqual(ambientes["com"].get("COM_RESERVA_NA_CRIACAO"), "1")
 
+    def test_a_flag_das_zonas_de_entrega_e_a_mesma_nos_dois_servicos(self):
+        """KAM-396: so no painel, o dono grava uma zona e o COM responde que a rota nao existe."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_ZONAS_DE_ENTREGA") for n in ("com", "onboarding-web")}
+        self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
             with self.subTest(servico):
@@ -148,7 +153,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 58)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 60)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396: as duas das zonas
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

@@ -149,8 +149,8 @@ COLECCOES: Final[Mapping[str, str]] = {
     """,
     "encomendas": """
       SELECT id, contact_id, numero_publico, estado, total_minor, currency,
-             lines_snapshot, entrega_modo, paga_at, paga_via, entregue_at,
-             deleted_at, criado_at
+             lines_snapshot, entrega_modo, entrega_zona_nome, entrega_minor,
+             paga_at, paga_via, entregue_at, deleted_at, criado_at
         FROM platform.orders_mirror
        WHERE tenant_id = %s::uuid
        ORDER BY criado_at, id

@@ -617,6 +617,8 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.channel_quality_log": "qualidade do numero do negocio",
     "platform.tenant_destinations": "destinos de transferencia do negocio",
     "platform.offer_terms": "catalogo: vida do catalogo",
+    # KAM-396: as zonas da loja e o preco de cada uma. As encomendas apontam-lhes.
+    "platform.delivery_zones": "catalogo: as zonas de entrega da loja e o preco delas",
     # KAM-059: o billing da plataforma. Nenhuma das quatro guarda dado de
     # pessoa: o preco de um plano, a assinatura e os ciclos de uma loja, e a
     # sombra da comissao (identificadores e valores).
