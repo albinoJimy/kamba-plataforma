@@ -1091,8 +1091,8 @@ export function consumidorDoPainel(o: {
       // Com prazo: uma linha trancada por outro parava a partição sem fim (KAM-462).
       const cliente = new pg.Client({
         connectionString: o.urlDaApp,
-        application_name: "onboarding-lote:painel",
         ...LIMITES_DO_CONSUMO,
+        application_name: "onboarding-lote:painel",
       });
       await cliente.connect();
       return cliente;

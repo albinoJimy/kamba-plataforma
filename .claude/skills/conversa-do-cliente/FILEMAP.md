@@ -169,6 +169,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/degradado/nos.py` | O no do sub-grafo deterministico: o `degraded_menu` (KAM-037). |
 | `services/agr/src/kamba_agr/verticais/vendedor/degradado/textos.py` | Os textos estaticos do modo deterministico, e os identificadores de opcao. |
 | `services/agr/src/kamba_agr/verticais/vendedor/encaminhadores.py` | Os encaminhadores do §7.4 — e todos sao funcoes puras do estado. |
+| `services/agr/src/kamba_agr/verticais/vendedor/encomendas.py` | Consultar as encomendas por concluir e retomar o pagamento de uma (KAM-409). |
 | `services/agr/src/kamba_agr/verticais/vendedor/entrada.py` | Os nos que recebem o turno: `ingest`, `stt` e `guard_in`. |
 | `services/agr/src/kamba_agr/verticais/vendedor/envio.py` | Da resposta composta ao cliente: `validate`, `guard_out`, `send` e as respostas |
 | `services/agr/src/kamba_agr/verticais/vendedor/escolha.py` | Etapa **escolha**: que artigo da ultima oferta o cliente quer, e quantos. |
