@@ -105,6 +105,14 @@ export interface DadosDoCliente {
   readonly nif: string | null;
   readonly email: string | null;
   readonly observacoes: string | null;
+  /** O número que o dono pediu por inteiro, e só esse. Fica no `audit_log`, no COM. */
+  readonly numeroInteiro?: { readonly campo: NumeroDeixado; readonly numero: string };
+}
+
+/** Os números que o cliente deixa, e que o dono pode pedir por inteiro (decisão de 2026-12-24). */
+export type NumeroDeixado = "numero" | "segundo_contacto";
+export function eNumeroDeixado(valor: unknown): valor is NumeroDeixado {
+  return valor === "numero" || valor === "segundo_contacto";
 }
 
 /** O contacto de uma encomenda, como o COM o devolve: do telefone, **só** a máscara. */
@@ -116,8 +124,8 @@ export interface ContactoDaEncomenda {
   readonly dados?: DadosDoCliente | null;
 }
 
-/** Os dados do cliente do corpo do COM, ou `undefined` se um número não vier mascarado. */
-function dadosDoCliente(bruto: unknown): DadosDoCliente | null | undefined {
+/** Os dados do cliente do corpo do COM, ou `undefined` se vier inteiro um número que não se pediu. */
+function dadosDoCliente(bruto: unknown, ver: NumeroDeixado | null): DadosDoCliente | null | undefined {
   if (bruto === null) return null;
   if (typeof bruto !== "object") return undefined;
   const b = bruto as Record<string, unknown>;
@@ -131,7 +139,13 @@ function dadosDoCliente(bruto: unknown): DadosDoCliente | null | undefined {
     observacoes: texto("observacoes"),
   };
   const mascarados = [dados.outroNumeroMascarado, dados.segundoContactoMascarado];
-  return mascarados.every((m) => m === null || FORMA_DA_MASCARA.test(m)) ? dados : undefined;
+  if (!mascarados.every((m) => m === null || FORMA_DA_MASCARA.test(m))) return undefined;
+  const inteiro = b["numeroInteiro"] as { campo?: unknown; numero?: unknown } | undefined;
+  if (inteiro === undefined) return dados;
+  if (ver === null || inteiro?.campo !== ver || typeof inteiro.numero !== "string" || !/^\d{9,15}$/.test(inteiro.numero)) {
+    return undefined;
+  }
+  return { ...dados, numeroInteiro: { campo: ver, numero: inteiro.numero } };
 }
 
 /** Uma oferta, como a lista do painel a mostra. */
@@ -238,7 +252,7 @@ export interface Comercio {
   ): Promise<Resposta<{ itens: readonly Encomenda[]; proximo: string | null }>>;
   obterEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<Encomenda>>;
   /** O contacto mascarado de uma encomenda (KAM-206). Auditado no COM. */
-  contactoDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<ContactoDaEncomenda>>;
+  contactoDaEncomenda(tenantId: string, a: Actor, orderId: string, ver?: NumeroDeixado | null): Promise<Resposta<ContactoDaEncomenda>>;
   /** Entrega um CSV ao COM, que o aplica em fundo (KAM-390). */
   importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>>;
   /** A última importação, ou `null` (KAM-390). */
@@ -541,8 +555,14 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
     return { tipo: "ok" as const, valor: encomenda(r.valor as Record<string, unknown>) };
   }
 
-  async contactoDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<ContactoDaEncomenda>> {
-    const r = await this.#chamar("/internal/order-contact", tenantId, a, { order_id: orderId });
+  async contactoDaEncomenda(
+    tenantId: string,
+    a: Actor,
+    orderId: string,
+    ver: NumeroDeixado | null = null,
+  ): Promise<Resposta<ContactoDaEncomenda>> {
+    const pedido = { order_id: orderId, ...(ver === null ? {} : { ver_numero: ver }) };
+    const r = await this.#chamar("/internal/order-contact", tenantId, a, pedido);
     if (r.tipo !== "ok") return r as Resposta<never>;
     const v = r.valor as Record<string, unknown>;
     const mascara = v["telefoneMascarado"];
@@ -553,7 +573,7 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
     }
     const contacto = { orderId: String(v["orderId"]), telefoneMascarado: mascara };
     if (v["dados"] === undefined) return { tipo: "ok", valor: contacto };
-    const dados = dadosDoCliente(v["dados"]);
+    const dados = dadosDoCliente(v["dados"], ver);
     return dados === undefined ? { tipo: "erro", erro: "UPSTREAM_DOWN" } : { tipo: "ok", valor: { ...contacto, dados } };
   }
 
@@ -694,14 +714,20 @@ export class ComercioEmMemoria implements Comercio {
   readonly dadosDosClientes = new Map<string, DadosDoCliente | null>();
   /** Os pedidos de contacto que o duplo recebeu, com o tenant: o que as baterias medem. */
   readonly contactosPedidos: { tenantId: string; orderId: string }[] = [];
+  /** Os números que o cliente deixou, por inteiro: o duplo só dá o que se pede. */
+  readonly numerosDeixados = new Map<string, Partial<Record<NumeroDeixado, string>>>();
 
-  async contactoDaEncomenda(tenantId: string, _a: Actor, orderId: string): Promise<Resposta<ContactoDaEncomenda>> {
+  async contactoDaEncomenda(tenantId: string, _a: Actor, orderId: string, ver: NumeroDeixado | null = null): Promise<Resposta<ContactoDaEncomenda>> {
     this.contactosPedidos.push({ tenantId, orderId });
     const e = (this.encomendas.get(tenantId) ?? []).find((x) => x.orderId === orderId);
     // A regra como o COM a aplica: fora dela, o mesmo `NOT_FOUND`.
     if (e === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return { tipo: "erro", erro: "NOT_FOUND" };
     const contacto = { orderId, telefoneMascarado: this.mascaras.get(orderId) ?? null };
     const dados = this.dadosDosClientes.get(orderId);
+    const numero = ver === null ? undefined : this.numerosDeixados.get(orderId)?.[ver];
+    if (ver !== null && numero !== undefined && dados) {
+      return { tipo: "ok", valor: { ...contacto, dados: { ...dados, numeroInteiro: { campo: ver, numero } } } };
+    }
     return { tipo: "ok", valor: dados === undefined ? contacto : { ...contacto, dados } };
   }
 

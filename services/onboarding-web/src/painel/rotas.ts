@@ -202,7 +202,7 @@ import { provasEmFalta, type ProvasNaBase, type RespostaDoPedido } from "@kamba/
 import { csp } from "../pagina.ts";
 import { enderecoDoPedido } from "../rotas.ts";
 import type { LeitorDoCanal } from "./canal.ts";
-import { ESTADOS_DA_ENCOMENDA, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
+import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
 import { rotasDosPontos, type PontosDoPainel } from "./pontos.ts";
 import { rotasDasDevolucoes, type DevolucoesDoPainel } from "./devolucoes.ts";
@@ -938,14 +938,21 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
       falhou("contacto", "invalido");
       return html(paginaNaoEncontrada(n), 403, n, sessao.renovar);
     }
+    // Um dos números que o cliente deixou, por inteiro (KAM-394): o mesmo pedido, e outra linha
+    // no `audit_log`. Um valor desconhecido não chega ao COM.
+    const ver = c.req.query("ver") ?? null;
+    if (ver !== null && !eNumeroDeixado(ver)) {
+      falhou("contacto", "invalido");
+      return html(paginaNaoEncontrada(n), 404, n, sessao.renovar);
+    }
     const id = c.req.param("id").toLowerCase();
     const lida = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
       ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
       : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
-    const r = lida.tipo === "ok" ? await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id) : lida;
+    const r = lida.tipo === "ok" ? await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id, ver) : lida;
     if (lida.tipo === "ok" && r.tipo === "ok") {
       // Sem identificadores nem máscara: só o desfecho (`OBS-I`).
-      log?.info({ outcome: "painel_contacto_mostrado" });
+      log?.info({ outcome: ver === null ? "painel_contacto_mostrado" : "painel_numero_mostrado" });
       return html(paginaDaEncomenda(n, lida.valor, r.valor), 200, n, sessao.renovar);
     }
     const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");

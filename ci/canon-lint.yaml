@@ -818,6 +818,20 @@ dominios_historicos:
       descida recusa-se se houver linhas com uma das duas, porque o audit_log e
       append-only e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem
       o caminho desta entrada.
+  - revisao: "db/migrations/versions/0117_numero_visto_pelo_dono.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-394"
+    data: "2026-12-24"
+    razao: >-
+      A 0117 (KAM-394, decisao do fundador de 2026-12-24) acrescenta ao dominio
+      order.contact_number_view, o dono viu por inteiro um numero que o cliente
+      deixou, e o dicionario §3.2 passa a declarar vinte e sete (emenda 1.224).
+      O upgrade escreve as vinte e sete; o downgrade repoe as vinte e seis da
+      0111, e e essa declaracao que esta entrada cobre. O passo de descida
+      recusa-se se houver linhas da accao nova, porque o audit_log e append-only
+      e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem o caminho
+      desta entrada.
   - revisao: "db/migrations/versions/0070_canal_do_dono.py"
     tabela: "owner_actions"
     coluna: "tipo"

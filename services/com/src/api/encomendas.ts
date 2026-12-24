@@ -9,6 +9,7 @@ import { eUuid, type OrderFilter, type OrderState } from "../port/index.ts";
 import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
 import { semPonto } from "../levantamento/index.ts";
 import { eMeio } from "../meios/index.ts";
+import { eNumeroDeixado } from "../clientes/index.ts";
 import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
 
 /**
@@ -232,9 +233,11 @@ export const contactoDaEncomenda: Tratador = async (ctx, corpo, deps) => {
   if (typeof orderId !== "string") {
     return CORPO_INVALIDO;
   }
-  // O telefone em claro nunca chega aqui: a operação devolve só a máscara, e
-  // nenhum *log* desta rota leva o identificador, o contacto ou a máscara.
-  return await deps.operacoes.contactoDaEncomenda(ctx, orderId);
+  const ver = corpo["ver_numero"] ?? null;
+  if (ver !== null && !eNumeroDeixado(ver)) return CORPO_INVALIDO;
+  // O telefone do WhatsApp em claro nunca chega aqui, e um número que o cliente deixou só com
+  // `ver_numero` (KAM-394). Nenhum *log* desta rota leva o identificador, o contacto ou a máscara.
+  return await deps.operacoes.contactoDaEncomenda(ctx, orderId, ver);
 };
 
 /** `POST /internal/order-payment-reference` */

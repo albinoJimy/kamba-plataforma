@@ -146,6 +146,10 @@ ACCOES = (
     # extensao por migracao, com a mesma recusa no `downgrade`.
     "refund.decide",
     "bank_entry.settle",
+    # A vigesima setima, da revisao `0117` (KAM-394): o dono viu por inteiro um numero que
+    # o cliente deixou. Escrita pelo `kamba_identity`, na transaccao da decifra, e nunca com
+    # o numero. A mesma recusa no `downgrade` se houver linhas.
+    "order.contact_number_view",
 )
 
 #: O dominio de `actor_type`.
