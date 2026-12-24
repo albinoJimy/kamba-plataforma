@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
     jornada.argumentos(m)
     n = comandos.add_parser("numerario", help="o pedido que expira e o dinheiro que o dono confirma em staging, no no: medicao, nao gate (KAM-401)")
-    jornada.argumentos(n)
+    numerario.argumentos(n)
     k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
     jornada.argumentos(k)
     d = comandos.add_parser("dados-do-cliente", help="o nome e o numero antes da encomenda em staging, no no: medicao, nao gate (KAM-394)")
