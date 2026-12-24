@@ -30,6 +30,8 @@ export interface Linha {
   last_human_activity_at: Date | null;
   /** KAM-333, 2A: a pausa é a da passagem degradada. Omissão: não é. */
   pausa_por_degradacao?: boolean;
+  /** KAM-459: as passagens `degraded` da conversa. */
+  degradadas?: string[];
   /** KAM-333, 3A: instante do último «PARAR» do contacto. Omissão: nunca. */
   parou_em?: Date;
 }
@@ -76,6 +78,9 @@ export class BaseFalsa {
     readonly emitir: string;
     /** KAM-333, 2A. Opcional: as baterias que não a usam não a passam. */
     readonly passagem?: string;
+    /** KAM-459. Opcionais, como a de cima. */
+    readonly cancelar?: string;
+    readonly porReabrir?: string;
     /** KAM-333, 3A. Opcional, como a de cima. */
     readonly parou?: string;
   };
@@ -133,6 +138,14 @@ export class BaseFalsa {
       this.#exigirTranca(sql);
       const linha = this.conversas.get(String(parametros[1]));
       return { rows: [{ sai: linha?.pausa_por_degradacao === true }] };
+    }
+    if (sql === c.cancelar || sql === c.porReabrir) {
+      this.#exigirTranca(sql);
+      const linha = this.conversas.get(String(parametros[1]));
+      const degradadas = linha?.degradadas ?? [];
+      if (sql === c.porReabrir) return { rows: degradadas.includes(String(parametros[2])) ? [{}] : [] };
+      if (linha !== undefined) linha.degradadas = [];
+      return { rows: degradadas.map((handoff_id) => ({ handoff_id })) };
     }
     if (c.parou !== undefined && sql === c.parou) {
       this.#exigirTranca(sql);

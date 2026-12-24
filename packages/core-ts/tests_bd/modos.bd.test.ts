@@ -876,6 +876,9 @@ describe("os modos da conversa contra a base", () => {
       type Passagem = { readonly status: string; readonly ha: number };
       const casos: Record<string, { readonly passagens: readonly Passagem[]; readonly parou?: number; readonly sai: boolean }> = {
         degradada: { passagens: [{ status: "degraded", ha: 3600_000 }], sai: true },
+        // KAM-459: o turno repetido do AGR pausa com a passagem que o cliente ja cancelou.
+        cancelada: { passagens: [{ status: "cancelled", ha: 3600_000 }], sai: true },
+        canceladaEParou: { passagens: [{ status: "cancelled", ha: 3600_000 }], parou: 60_000, sai: false },
         semPassagem: { passagens: [], sai: false },
         parouDepois: { passagens: [{ status: "degraded", ha: 3600_000 }], parou: 60_000, sai: false },
         parouAntes: { passagens: [{ status: "degraded", ha: 3600_000 }], parou: 2 * 3600_000, sai: true },
@@ -906,6 +909,61 @@ describe("os modos da conversa contra a base", () => {
         );
         assert.equal(rows[0]?.sai, caso.sai, nome);
       }
+    });
+
+    it("**o cliente que volta ao assistente cancela so as degradadas da conversa dele** (KAM-459)", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const outra = await abrir(tenantA, canalA);
+      const passagem = async (id: string, doTenant: string, daConversa: string, status: string) =>
+        admin.query(
+          "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, opened_at) " +
+            "VALUES ($1, $2, $3, 'ensaio', $4, clock_timestamp())",
+          [id, doTenant, daConversa, status],
+        );
+      const estado = async (id: string) =>
+        (await admin.query<{ status: string }>("SELECT status FROM platform.handoffs WHERE handoff_id = $1", [id])).rows[0]?.status;
+      const alvo = { tenantId: tenantA, conversationId: conversa.id };
+      const [h0, h1, h2, vizinha] = [0, 1, 2, 3].map((n) => `h-459-${n}-${conversa.id}`) as [string, string, string, string];
+      await passagem(h0, tenantA, conversa.id, "resumed");
+      await passagem(h1, tenantA, conversa.id, "degraded");
+      await passagem(vizinha, tenantA, outra.id, "degraded");
+      await forcar(conversa.id, "pausada", null);
+
+      assert.equal((await maquina(app).disparar(alvo, "cliente_escreveu")).modo, "bot");
+      assert.deepEqual(
+        [await estado(h0), await estado(h1), await estado(vizinha)],
+        ["resumed", "cancelled", "degraded"],
+      );
+
+      // Ainda sem outra mais nova: a cancelada nao se reabre por estar cancelada.
+      const cancelada = await maquina(app).disparar({ ...alvo, passagemPorReabrir: h1 }, "handoff_pedido");
+      assert.deepEqual([cancelada.modo, cancelada.ganhou], ["bot", false]);
+
+      // A segunda falha volta a pausar: so a passagem dela se reabre.
+      await passagem(h2, tenantA, conversa.id, "degraded");
+      await maquina(app).disparar(alvo, "pausa_do_assistente");
+      const antiga = await maquina(app).disparar({ ...alvo, passagemPorReabrir: h1 }, "handoff_pedido");
+      assert.deepEqual([antiga.modo, antiga.ganhou], ["pausada", false]);
+      const nova = await maquina(app).disparar({ ...alvo, passagemPorReabrir: h2 }, "handoff_pedido");
+      assert.deepEqual([nova.modo, nova.ganhou], ["humano", true]);
+    });
+
+    it("**de duas degradadas na mesma conversa so a mais nova se reabre** (KAM-459)", async () => {
+      // O «Continuar» com a conversa ja em `bot` (a pausa nao entrou) nao cancela a primeira.
+      const conversa = await abrir(tenantA, canalA);
+      await forcar(conversa.id, "pausada", null);
+      const ids = [1, 2, 3].map((n) => `h-459b-${n}-${conversa.id}`);
+      for (const [i, id] of ids.entries()) {
+        await admin.query(
+          "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, opened_at) " +
+            "VALUES ($1, $2, $3, 'ensaio', $4, clock_timestamp())",
+          [id, tenantA, conversa.id, i === 2 ? "cancelled" : "degraded"],
+        );
+      }
+      const alvo = { tenantId: tenantA, conversationId: conversa.id };
+      assert.equal((await maquina(app).disparar({ ...alvo, passagemPorReabrir: ids[0] as string }, "handoff_pedido")).ganhou, false);
+      // A terceira esta `cancelled`: ninguem ficou chamado por ela, e a segunda vale.
+      assert.equal((await maquina(app).disparar({ ...alvo, passagemPorReabrir: ids[1] as string }, "handoff_pedido")).modo, "humano");
     });
 
     it("**o resolvido tira da pausa, menos quem disse «PARAR» desde a ultima passagem** (KAM-343, decisao 10)", async () => {

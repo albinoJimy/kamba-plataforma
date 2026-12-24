@@ -58,10 +58,12 @@ import {
   SEM_HUMANO_MS,
 } from "./contrato.ts";
 import {
+  SQL_CANCELAR_DEGRADADAS,
   SQL_CONTACTO_DA_CONVERSA,
   SQL_CONVERSAS_DO_CONTACTO,
   SQL_CONVERSA_PARA_MODO,
   SQL_MUDAR_MODO,
+  SQL_PASSAGEM_POR_REABRIR,
   SQL_PAUSA_POR_DEGRADACAO,
   SQL_PAUSA_SEM_PARAR,
   SQL_PAUSAR_POR_INACTIVIDADE,
@@ -224,9 +226,12 @@ export class MaquinaDeModos {
    * (`ConversaDesconhecidaError`) ou quando a base responde numa forma que não
    * se consegue ler (`ConversaIlegivelError`): as duas são defeitos de quem
    * chama ou da base, não tráfego.
+   *
+   * Com `passagemPorReabrir`, só dispara se essa passagem ainda estiver `degraded` (KAM-459),
+   * e confere-o dentro do *lock*: senão devolve `ganhou: false` e não escreve nada.
    */
   async disparar(
-    alvo: { readonly tenantId: string; readonly conversationId: string },
+    alvo: { readonly tenantId: string; readonly conversationId: string; readonly passagemPorReabrir?: string },
     gatilho: Gatilho,
   ): Promise<ResultadoDaMudanca> {
     return this.#comTenant(alvo.tenantId, async (cliente) => {
@@ -247,6 +252,17 @@ export class MaquinaDeModos {
       // certo pela razão errada) e `conv_mode_transitions_total` contava uma
       // transição que não aconteceu.
       const lido = await this.#lerEstado(cliente, alvo.tenantId, alvo.conversationId);
+      if (alvo.passagemPorReabrir !== undefined) {
+        const { rows } = await cliente.query(SQL_PASSAGEM_POR_REABRIR, [
+          alvo.tenantId,
+          alvo.conversationId,
+          alvo.passagemPorReabrir,
+        ]);
+        if (rows.length === 0) {
+          this.#log?.info({ outcome: "modo_passagem_ja_fechada", tenant_id: alvo.tenantId });
+          return { ...this.#semMudanca({ tipo: "sem_efeito" }, lido.mode), ganhou: false };
+        }
+      }
       // KAM-333, decisão 2A: a célula `pausada + cliente_escreveu` depende de a pausa ser a
       // da degradação. Só aqui se lê, dentro do *lock*: as outras células não precisam.
       const estado =
@@ -622,6 +638,13 @@ export class MaquinaDeModos {
     }
     const modoAntes = modoDaLinha(linha.modo_antes);
     const modoDepois = modoDaLinha(linha.modo_depois);
+    // KAM-459: o cliente que sai da pausa volta ao assistente, e a passagem que degradou já não
+    // se reabre. Os dois gatilhos: na pausa da degradação, o «Continuar» chega aqui como
+    // `cliente_escreveu`, porque o CHR dispara-o antes de o gate ler o botão.
+    if (modoAntes === "pausada" && modoDepois === "bot" && (gatilho === "cliente_escreveu" || gatilho === "cliente_reactivou")) {
+      const canceladas = await cliente.query(SQL_CANCELAR_DEGRADADAS, [tenantId, conversationId]);
+      if (canceladas.rows.length > 0) this.#log?.info({ outcome: "handoff_cancelado_pelo_cliente", tenant_id: tenantId });
+    }
     const eventoId = await this.#emitirSeHouverPorta(
       cliente,
       tenantId,
