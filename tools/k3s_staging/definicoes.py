@@ -175,4 +175,4 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=900)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=jornada.TEMPO_DO_GUIAO)
