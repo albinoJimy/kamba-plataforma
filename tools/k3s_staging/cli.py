@@ -11,7 +11,7 @@ from pathlib import Path
 
 from kamba_yaml import YamlSubsetError
 
-from . import aplicar, atendimento, carrinho, conversa, definicoes, fonte, gerar, jobs, jornada, lint, stock, valores, yaml_estrito
+from . import aplicar, atendimento, carrinho, conversa, definicoes, fonte, gerar, instalacao, jobs, jornada, lint, stock, valores, yaml_estrito
 from .ambiente import AMBIENTES
 
 
@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(e)
     f = comandos.add_parser("carrinho", help="remover pela lista e o preco que muda em staging, no no: medicao, nao gate (KAM-392)")
     jornada.argumentos(f)
+    i = comandos.add_parser("instalacao", help="compras durante uma instalacao em staging, no no: medicao, nao gate (KAM-459)")
+    jornada.argumentos(i)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     try:
@@ -62,6 +64,8 @@ def main(argv: list[str] | None = None) -> int:
             return stock.comando(raiz, opcoes)
         if opcoes.comando == "carrinho":
             return carrinho.comando(raiz, opcoes)
+        if opcoes.comando == "instalacao":
+            return instalacao.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:
