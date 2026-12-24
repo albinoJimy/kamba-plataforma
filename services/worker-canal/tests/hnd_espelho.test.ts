@@ -82,8 +82,10 @@ function montagemFalsa(
   modo: string | null,
   desfechoDoEspelho = "espelhada",
   expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
+  { ganhou = true, substituida = false }: { ganhou?: boolean; substituida?: boolean } = {},
 ) {
   const feito: string[] = [];
+  const alvos: unknown[] = [];
   const m = {
     handoff: {
       expirar: async () => {
@@ -102,26 +104,30 @@ function montagemFalsa(
         feito.push(`preparar:${h}`);
         return true;
       },
+      notaDePassagemSemEfeito: async (_t: string, externo: string) => {
+        feito.push(`nota:${externo}`);
+      },
       close: async (_id: string, outcome: string) => {
         feito.push(`close:${outcome}`);
       },
     },
     maquina: {
-      disparar: async (_a: unknown, gatilho: string) => {
+      disparar: async (alvo: unknown, gatilho: string) => {
         feito.push(gatilho);
-        return { mudou: true, modo: "humano" };
+        alvos.push(alvo);
+        return { mudou: ganhou, ganhou, modo: "humano" };
       },
     },
     bd: {
       query: async (sql: string) => {
-        if (sql.includes("c.mode")) return { rows: modo === null ? [] : [{ conversation_id: V, contact_id: C, mode: modo }] };
+        if (sql.includes("c.mode")) return { rows: modo === null ? [] : [{ conversation_id: V, contact_id: C, mode: modo, substituida }] };
         if (sql.includes("tc.phone_number_id")) return { rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] };
         return { rows: [] };
       },
     },
   };
   const com = (async (_t: string, f: (x: never) => Promise<unknown>) => f(m as never)) as never;
-  return { feito, com };
+  return { feito, alvos, com };
 }
 
 function enviador() {
@@ -152,14 +158,34 @@ test("**o job `aberta` prepara a conversa para o colega, e o `abertura` nao** (K
 });
 
 test("**a reabertura de uma conversa pausada pe-la em humano e avisa o cliente**", async () => {
-  const { feito, com } = montagemFalsa("pausada");
+  const { feito, alvos, com } = montagemFalsa("pausada");
   const { enviados, enviar } = enviador();
   await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { enviar });
   assert.deepEqual(feito, ["reabrir", "handoff_pedido"]);
+  // KAM-459: e a maquina que confere, com a tranca, se esta passagem ainda espera.
+  assert.deepEqual(alvos, [{ tenantId: T, conversationId: V, passagemPorReabrir: "h1" }]);
   assert.equal(enviados.length, 1);
   assert.equal(enviados[0]?.doBot, false);
   assert.equal(enviados[0]?.idempotencyKey, "hnd:h1:msg");
   assert.equal(enviados[0]?.corpo.tipo === "texto" && enviados[0].corpo.texto, MSG_HUMANO_A_CAMINHO);
+});
+
+test("**o cliente que voltou ao assistente durante a reabertura nao recebe aviso, e o colega leva a nota** (KAM-459)", async () => {
+  const { feito, com } = montagemFalsa("pausada", undefined, undefined, { ganhou: false });
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { enviar });
+  assert.deepEqual(feito, ["reabrir", "handoff_pedido", "close:cancelled", "nota:cw-9"]);
+  assert.equal(enviados.length, 0);
+});
+
+test("**uma passagem substituida por outra mais nova fecha-se sem abrir conversa nem avisar** (KAM-459)", async () => {
+  for (const modo of ["bot", "pausada", "humano"]) {
+    const { feito, com } = montagemFalsa(modo, undefined, undefined, { substituida: true });
+    const { enviados, enviar } = enviador();
+    await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1" }, com, { enviar });
+    assert.deepEqual(feito, ["close:cancelled"], modo);
+    assert.equal(enviados.length, 0, modo);
+  }
 });
 
 test("**com a conversa ainda em bot a reabertura levanta, sem cancelar nem abrir nada**", async () => {
