@@ -27,7 +27,7 @@ for _caminho in (RAIZ / "tools", RAIZ / "libs" / "py-core" / "src", RAIZ / "serv
     if str(_caminho) not in sys.path:
         sys.path.insert(0, str(_caminho))
 
-from k3s_staging import carrinho, consulta, pagamento, stock  # noqa: E402
+from k3s_staging import carrinho, consulta, jornada, pagamento, stock  # noqa: E402
 from kamba_agr.eventos import handlers  # noqa: E402
 from kamba_agr.validador.normalizacao import kz_display  # noqa: E402
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DOS_MEIOS as TEXTOS  # noqa: E402
@@ -176,7 +176,7 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
             "kubectl": lambda *_, **__: types.SimpleNamespace(stdout="ligada", returncode=0), "pods_de": lambda _d: ["pod/agr-1"],
             "esperar": lambda condicao, *_: condicao(), "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
-        exec(stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         espaco.update(no_com=self.no_com, flag_do_pod=lambda *_: MEIOS)
         espaco["medir_o_meio"]()
 
