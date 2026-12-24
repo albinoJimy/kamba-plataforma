@@ -813,7 +813,7 @@ dominios_historicos:
       A 0111 (KAM-404) acrescenta ao dominio refund.decide, o que o dono decidiu
       de uma devolucao, e bank_entry.settle, a associacao de uma entrada do
       extracto, e o dicionario §3.2 passa a declarar vinte e seis (emenda
-      1.210). O upgrade escreve as vinte e seis; o downgrade repoe as vinte e
+      1.211). O upgrade escreve as vinte e seis; o downgrade repoe as vinte e
       quatro da 0107, e e essa declaracao que esta entrada cobre. O passo de
       descida recusa-se se houver linhas com uma das duas, porque o audit_log e
       append-only e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem

@@ -480,6 +480,12 @@ class ConversaState(TypedDict, total=False):
     #: Acaba quando o COM responde a uma proposta, no turno a seguir a uma passagem
     #: (`entregue_em` e o `turn_id` dela) ou no prazo do carrinho.
     queda_do_carrinho: dict[str, Any] | None
+    #: KAM-460. `{"pedidos", "por_confirmar", "carrinho", "incerta", "em", "turn_id"}` do ultimo
+    #: «cancelar»: as referencias que continuam registadas no COM, se a leitura falhou, e se
+    #: largou um carrinho. **Atravessa turnos**, como o `ultima_oferta`: o colega que receba a
+    #: conversa no turno seguinte ve o que o cliente quis cancelar. A resposta ao cliente so o
+    #: le no proprio turno, e cada «cancelar» volta a perguntar ao COM.
+    cancelamento_pedido: dict[str, Any] | None
     #: KAM-356. A continuacao da paginacao «ver mais» do §6.3:
     #: `{"query", "cursor" (opaco), "total", "em"}`. **Atravessa turnos**, como o
     #: `ultima_oferta`: o botao «ver mais» chega num turno seguinte. Fora do

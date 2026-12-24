@@ -200,17 +200,67 @@ _INTENCAO_COMPILADA: Final = tuple(
 #: intactos. O botao `confirm:{cart_id}` da mensagem anterior continua no ecra
 #: do WhatsApp e continuava a valer ate ao TTL. Tres turnos medidos: uma
 #: encomenda criada **depois** de o cliente ter cancelado.
-_CANCELAMENTO: Final = re.compile(
-    r"\b(?:cancela\w*|anula\w*|desist\w*|nao quero|ja nao quero|deixa estar|esquece o pedido)\b",
-    re.IGNORECASE,
+#: KAM-460: as formas de **pedir**, e nao as de contar («cancelaram o jogo», «cancelei a viagem»).
+_FORMAS_DE_CANCELAR: Final = (
+    r"(?:cancel(?:a|as|ar|arem|e|es|em|o|amento)|anul(?:a|as|ar|arem|e|es|em|o|acao)|desist(?:o|i|ir|imos))"
 )
+_ENCOMENDA: Final = r"(?:encomendas?|pedidos?)"
+#: O que diz sem duvida que se quer cancelar: a loja pode agir por isto.
+_QUER_CANCELAR: Final = re.compile(
+    rf"\b(?:{_FORMAS_DE_CANCELAR}|ja nao quero(?! (?:mais )?nada)|"
+    rf"nao (?:vou )?quer\w*(?: \w+){{0,3}} {_ENCOMENDA}|nao preciso (?:mais )?d[ao]s? (?:minhas? |meus? )?{_ENCOMENDA}|"
+    rf"(?:esquece|apag\w+|elimin\w+|retir\w+|tir\w+) (?:[ao]s? )?(?:minhas? |meus? )?{_ENCOMENDA})\b"
+)
+#: O que so larga o carrinho: «nao quero mais nada» e «deixa estar» nao mandam cancelar encomenda.
+_LARGA: Final = re.compile(r"\b(?:nao quero(?! (?:gastar|esperar|demorar))|deixa estar)\b")
+#: «nao quero cancelar», «nao cancelem a encomenda», «nunca pedi para cancelar».
+_NAO_CANCELAR: Final = re.compile(
+    r"\b(?:ja )?(?:nao|nunca)(?: (?:quero|queria|e|era|preciso|precisa|precisam|pedi|vou|vamos))?"
+    rf"(?: (?:mais|para|de|que|a|o|me|lhe)){{0,2}} {_FORMAS_DE_CANCELAR}\b"
+)
+
+
+def _sem_a_negacao(texto: str) -> str:
+    return _NAO_CANCELAR.sub(" ", sem_acento_minusculo(texto))
+
+
+def quer_cancelar(texto: str) -> bool:
+    """Se o cliente pediu, com todas as letras, para cancelar (KAM-460)."""
+    return bool(_QUER_CANCELAR.search(_sem_a_negacao(texto)))
 
 
 def pediu_cancelamento(texto: str) -> bool:
     """Se o cliente pediu para largar o carrinho, por palavras."""
-    from ...validador.normalizacao import sem_acento
+    return quer_cancelar(texto) or bool(_LARGA.search(_sem_a_negacao(texto)))
 
-    return bool(_CANCELAMENTO.search(sem_acento(texto.lower())))
+
+def nao_quer_cancelar(texto: str) -> bool:
+    """Se o cliente disse que **nao** quer cancelar, e mais nada que peca resposta (KAM-460)."""
+    resto = _sem_a_negacao(texto)
+    return (
+        bool(_NAO_CANCELAR.search(sem_acento_minusculo(texto)))
+        and "?" not in texto
+        and not pediu_cancelamento(texto)
+        and intencao_por_regras(resto) not in _RECOMECA
+    )
+
+
+def cancela_na_loja(texto: str) -> bool:
+    """Se o «cancelar» e daqui, diga o modelo de guarda o que disser (KAM-460).
+
+    «cancelar» sozinho, ou com a encomenda nomeada. «cancela o voo» fica para o modelo.
+    """
+    dito = sem_acento_minusculo(texto)
+    if not re.search(rf"\b{_FORMAS_DE_CANCELAR}\b", dito):
+        return False
+    return (
+        bool(re.search(rf"\b(?:{_ENCOMENDA}|compras?|carrinho)\b", dito))
+        or numero_do_pedido(texto) is not None
+        or all(
+            p in _SEM_ARTIGO or p in ("nao", "por", "tudo") or re.fullmatch(_FORMAS_DE_CANCELAR, p)
+            for p in re.findall(r"[a-z0-9]+", dito)
+        )
+    )
 
 
 def intencao_por_regras(texto: str) -> str | None:
