@@ -89,6 +89,10 @@ class TestOValorDoDono(unittest.TestCase):
 # ------------------------------------------------------------ o dominio
 
 
+#: O aviso do dono em numerario (KAM-401), inteiro.
+EM_NUMERARIO = pm.AO_DONO_EM_NUMERARIO + "\n" + pm.DESAFIO_EM_NUMERARIO
+
+
 class _Cursor:
     """Responde por cadeia SQL. Cada resposta e uma lista de linhas, consumida por ordem."""
 
@@ -136,9 +140,9 @@ class _ComCursor(unittest.TestCase):
 class TestADeclaracao(_ComCursor):
     """Criterio 3: a `manual_declarar`, a accao do dono e o aviso, numa transaccao."""
 
-    def _respostas(self, cobrancas, repetida=False, dono=(DONO,), accao=(ACCAO,)):
+    def _respostas(self, cobrancas, repetida=False, dono=(DONO,), accao=(ACCAO,), metodo="manual"):
         return {
-            pm.SQL_COBRANCAS_DO_CONTACTO: [cobrancas],
+            pm.SQL_COBRANCAS_DO_CONTACTO: [[(*c, metodo) for c in cobrancas]],
             pm.SQL_DONO_DO_TENANT: [dono],
             pm.accoes.SQL_PROPOR: [accao],
             pm.accoes.SQL_ACCAO_DA_REF: [(ACCAO,)],
@@ -165,6 +169,14 @@ class TestADeclaracao(_ComCursor):
         self.assertIn(NUMERO, texto)
         self.assertEqual(chave, f"pagamento:{COBRANCA}:{CONFIRMACAO}:aviso_ao_dono")
         self.assertEqual(quando, AGORA)
+
+    def test_em_numerario_o_aviso_nao_fala_do_banco(self) -> None:
+        """KAM-401: o dono tem o dinheiro na mao, ou nao tem."""
+        self._com(self._respostas([(COBRANCA, NUMERO, "emitida")], metodo="cod"))
+        pm.declarar(None, TENANT, CLIENTE, "wamid.A", None, AGORA)
+        [(texto, _chave, _quando)] = self.avisos
+        self.assertEqual(texto, EM_NUMERARIO.format(numero_publico=NUMERO))
+        self.assertNotIn("banco", texto)
 
     def test_a_mesma_mensagem_outra_vez_nao_avisa_nem_abre_segunda_accao(self) -> None:
         # A base devolve `repetida`, e o `ON CONFLICT` nao devolve linha: a accao
@@ -464,6 +476,90 @@ class TestAConfirmacao(_ComCursor):
                 self.assertNotIn(pm.accoes.SQL_CONFIRMAR, cursor.sqls())
 
 
+class TestONumerario(_ComCursor):
+    """KAM-401: a `numerario_receber`, so em numerario e so com a flag."""
+
+    def _confirmar(self, pendente: pm.Pendente, ligado: bool = True, decisao: str = "confirma"):
+        resposta = [(CONFIRMACAO, 9, "paga", decisao, None, True, None, False)]
+        cursor = self._com(
+            {
+                pm.SQL_MANUAL_CONFIRMAR: list(resposta),
+                pm.SQL_NUMERARIO_RECEBER: list(resposta),
+                pm.accoes.SQL_CONFIRMAR: [(ACCAO,)],
+            }
+        )
+        confirmacao = pm.confirmar(
+            None, TENANT, DONO, pendente, "wamid.D", 2_500_000, AGORA, numerario_ligado=ligado
+        )
+        return confirmacao, cursor
+
+    def test_que_funcao_decide(self) -> None:
+        for numerario, ligado, esperada in (
+            (True, True, pm.SQL_NUMERARIO_RECEBER),
+            (True, False, pm.SQL_MANUAL_CONFIRMAR),
+            (False, True, pm.SQL_MANUAL_CONFIRMAR),
+        ):
+            with self.subTest(numerario=numerario, ligado=ligado):
+                confirmacao, cursor = self._confirmar(
+                    pm.Pendente(ACCAO, COBRANCA, NUMERO, numerario), ligado
+                )
+                self.assertEqual(
+                    cursor.executados[0], (esperada, (COBRANCA, DONO, "wamid.D", 2_500_000))
+                )
+                self.assertEqual(confirmacao.numerario, numerario and ligado)
+                self.assertIn(pm.accoes.SQL_CONFIRMAR, cursor.sqls())
+
+    def test_sem_accao_nao_ha_o_que_fechar(self) -> None:
+        _confirmacao, cursor = self._confirmar(pm.Pendente(None, COBRANCA, NUMERO, True))
+        self.assertEqual(cursor.sqls(), [pm.SQL_NUMERARIO_RECEBER])
+
+    def _procurar(self, linha):
+        cursor = self._com({pm.SQL_NUMERARIO_DO_PEDIDO: [linha]})
+        lido = pm.numerario_do_pedido(None, TENANT, DONO, NUMERO.lower())
+        self.assertEqual(
+            cursor.executados,
+            [(pm.SQL_NUMERARIO_DO_PEDIDO, (pm.TIPO_DA_ACCAO, DONO, TENANT, NUMERO))],
+        )
+        return lido
+
+    def test_o_pedido_por_receber(self) -> None:
+        for cobranca, encomenda, accao in (
+            ("emitida", "aguarda_pagamento", None),
+            ("pendente_confirmacao", "aguarda_pagamento", ACCAO),
+            ("pendente_confirmacao", "pendente_confirmacao", ACCAO),
+        ):
+            with self.subTest(cobranca=cobranca, encomenda=encomenda):
+                self.assertEqual(
+                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, accao)),
+                    pm.NumerarioDoPedido(NUMERO, pm.Pendente(accao, COBRANCA, NUMERO, True)),
+                )
+
+    def test_o_que_ja_nao_se_recebe(self) -> None:
+        for cobranca, encomenda, pago in (
+            ("paga", "paga", True),
+            ("expirada", "expirada", False),
+            ("anulada", "cancelada", False),
+            ("emitida", "cancelada", False),
+        ):
+            with self.subTest(cobranca=cobranca, encomenda=encomenda):
+                self.assertEqual(
+                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, None)),
+                    pm.NumerarioDoPedido(NUMERO, None, pago=pago),
+                )
+
+    def test_o_que_nao_e_numerario_nao_e_daqui(self) -> None:
+        self.assertIsNone(self._procurar(None))
+        linha = (COBRANCA, NUMERO, "manual", "emitida", "aguarda_pagamento", None)
+        self.assertIsNone(self._procurar(linha))
+
+    def test_sem_a_flag_a_porta_nem_le(self) -> None:
+        def abrir():
+            raise AssertionError("sem a flag nao ha leitura")
+
+        porta = pm.PortaDePagamentoManual(abrir, relogio=lambda: AGORA, aviso=print)
+        self.assertIsNone(asyncio.run(porta.numerario(TENANT, DONO, NUMERO)))
+
+
 # ---------------------------------------------------------------- a tool
 
 
@@ -732,13 +828,23 @@ class PortaEmMemoria:
         self.decisao = decisao
         self.motivo = motivo
         self.confirmacoes: list[tuple] = []
+        #: KAM-401: o que a loja tem em numerario, por numero. Vazio, a flag esta desligada.
+        self.em_numerario: dict[str, pm.NumerarioDoPedido] = {}
+        self.em_baixo = False
+
+    async def numerario(self, tenant_id: str, contact_id: str, numero: str):
+        if self.em_baixo:
+            raise RuntimeError("a base nao respondeu")
+        return self.em_numerario.get(numero)
 
     async def pendentes(self, tenant_id: str, contact_id: str) -> list[pm.Pendente]:
         return list(self._pendentes)
 
     async def confirmar(self, tenant_id, contact_id, pendente, canal_msg_id, valor_minor) -> pm.Confirmacao:
         self.confirmacoes.append((tenant_id, contact_id, pendente, canal_msg_id, valor_minor))
-        return pm.Confirmacao(self.decisao, self.motivo, pendente.numero_publico)
+        return pm.Confirmacao(
+            self.decisao, self.motivo, pendente.numero_publico, numerario=pendente.numerario
+        )
 
 
 def _pendente(numero: str = NUMERO) -> pm.Pendente:
@@ -868,9 +974,74 @@ class TestODonoConfirma(unittest.TestCase):
         self.assertEqual(final["intent"], "humano")
         self.assertEqual(porta.confirmacoes, [])
 
+    # KAM-401: o dinheiro recebido na entrega, com ou sem o «paguei» do cliente.
+
+    def _em_numerario(self, *, pago: bool = False, aberto: bool = True) -> PortaEmMemoria:
+        porta = PortaEmMemoria([])
+        pendente = pm.Pendente(None, COBRANCA, NUMERO, True) if aberto else None
+        porta.em_numerario = {NUMERO: pm.NumerarioDoPedido(NUMERO, pendente, pago=pago)}
+        return porta
+
+    def test_o_dono_confirma_o_dinheiro_sem_o_cliente_dizer_nada(self) -> None:
+        porta = self._em_numerario()
+        final, texto = self._turno(porta, f"{NUMERO} 25 000 Kz")
+        self.assertEqual(final["intent"], "confirmar_pagamento")
+        self.assertEqual(
+            porta.confirmacoes,
+            [(
+                final["tenant_id"], final["contact_id"], pm.Pendente(None, COBRANCA, NUMERO, True),
+                final["turn_id"], 2_500_000,
+            )],
+        )
+        self.assertEqual(texto, f"Pagamento do pedido {NUMERO} confirmado.")
+
+    def test_um_valor_solto_nao_confirma_o_que_ninguem_perguntou(self) -> None:
+        porta = self._em_numerario()
+        final, _texto = self._turno(porta, "25 000")
+        self.assertEqual(final["intent"], "responder_orcamento")
+        self.assertEqual(porta.confirmacoes, [])
+
+    def test_o_que_ja_nao_se_recebe_diz_se(self) -> None:
+        for pago, esperado in (
+            (True, nos_do_dono.MSG_NUMERARIO_JA_PAGO), (False, nos_do_dono.MSG_NUMERARIO_FECHADO)
+        ):
+            with self.subTest(pago=pago):
+                porta = self._em_numerario(pago=pago, aberto=False)
+                _final, texto = self._turno(porta, f"{NUMERO} 25000")
+                self.assertEqual(texto, esperado.format(numero_publico=NUMERO))
+                self.assertEqual(porta.confirmacoes, [])
+
+    def test_o_valor_errado_em_numerario_nao_pede_outro_paguei(self) -> None:
+        porta = self._em_numerario()
+        porta.decisao, porta.motivo = "rejeita", "valor_nao_bate"
+        _final, texto = self._turno(porta, f"{NUMERO} 24000")
+        self.assertEqual(
+            texto, nos_do_dono.MSG_NUMERARIO_VALOR_NAO_BATE.format(numero_publico=NUMERO)
+        )
+        self.assertNotIn("cliente", texto)
+
+    def test_a_base_em_baixo_diz_se_ao_dono(self) -> None:
+        porta = self._em_numerario()
+        porta.em_baixo = True
+        final, texto = self._turno(porta, f"{NUMERO} 25000")
+        self.assertEqual(final["intent"], "confirmar_pagamento")
+        self.assertEqual(texto, nos_do_dono.MSG_PAGAMENTO_INDISPONIVEL)
+
+    def test_um_sim_em_numerario_pede_o_valor_recebido(self) -> None:
+        so_numerario = pm.Pendente(ACCAO, COBRANCA, NUMERO, True)
+        for pendentes, esperado in (
+            ([so_numerario], nos_do_dono.MSG_NUMERARIO_PEDE_O_VALOR),
+            ([so_numerario, _pendente(OUTRO_NUMERO)], nos_do_dono.MSG_PAGAMENTO_PEDE_O_VALOR),
+        ):
+            with self.subTest(len(pendentes)):
+                porta = PortaEmMemoria(pendentes)
+                _final, texto = self._turno(porta, "recebi")
+                self.assertEqual(texto, esperado)
+                self.assertEqual(porta.confirmacoes, [])
+
     def test_os_textos_fixos_nao_levam_algarismos(self) -> None:
         for nome in dir(nos_do_dono):
-            if nome.startswith("MSG_PAGAMENTO") or nome == "MSG_QUAL_PAGAMENTO":
+            if nome.startswith(("MSG_PAGAMENTO", "MSG_NUMERARIO")) or nome == "MSG_QUAL_PAGAMENTO":
                 with self.subTest(nome=nome):
                     self.assertIsNone(re.search(r"\d", getattr(nos_do_dono, nome)))
 
@@ -943,7 +1114,7 @@ class TestAEntregaQuandoVolta(_ComCursor):
 
     def test_pede_o_aviso_de_cada_cobranca_com_a_chave_de_sempre(self) -> None:
         cursor = self._com(
-            {pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO), (OUTRA, ACCAO, OUTRO_NUMERO)]]}
+            {pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO, "manual"), (OUTRA, ACCAO, OUTRO_NUMERO, "cod")]]}
         )
         self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 2)
         self.assertEqual(
@@ -957,9 +1128,11 @@ class TestAEntregaQuandoVolta(_ComCursor):
             ],
         )
         self.assertEqual(self.avisos[0][0], pm.AO_DONO.format(numero_publico=NUMERO) + "\n" + pm.DESAFIO)
+        # KAM-401: em numerario nao se manda o dono a app do banco.
+        self.assertEqual(self.avisos[1][0], EM_NUMERARIO.format(numero_publico=OUTRO_NUMERO))
 
     def test_um_aviso_que_ja_saiu_nao_conta(self) -> None:
-        self._com({pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO)]]})
+        self._com({pm.SQL_AVISOS_DO_DONO: [[(COBRANCA, CONFIRMACAO, NUMERO, "manual")]]})
         # O `ON CONFLICT` da `agent_replies` devolve `None` a um aviso ja gravado.
         with mock.patch.object(pm.orcamento, "avisar_o_dono", lambda *a: None):
             self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 0)

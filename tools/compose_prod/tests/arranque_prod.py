@@ -613,6 +613,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ),
     ("pay", "KAMBA_PAY_PROXYPAY_BASE"): ("so se exige com o ProxyPay ligado, e `prod` nao o liga (KAM-428)", None),
     ("pay", "KAMBA_PAY_CONFORMIDADE"): ("idem: vazia, nenhum adaptador activa", None),
+    ("pay", "KAMBA_NUMERARIO"): ("interruptor do KAM-401: so «ligada» o liga, e `prod` nao o liga", None),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
     ("idx", "KAMBA_IDX_REINDEX_LOTE"): ("tem omissao no codigo", None),
     ("offboarding-dados", "KAMBA_OFFBOARDING_INTERVALO_S"): ("tem omissao no codigo", None),

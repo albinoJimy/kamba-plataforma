@@ -401,6 +401,42 @@ class TestExpiracao(ComServicoPay):
         )
 
 
+class TestExpiracaoDaContaManual(ComServicoPay):
+    """KAM-401: a transferencia e o numerario por pagar expiram; o que se declarou, nunca."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.manual = self.criar_conta(self.tenant, provider="manual", estado="ativo")
+        self.por_metodo = {
+            metodo: self.criar_cobranca(
+                self.tenant, self.manual, provider="manual", metodo=metodo,
+                order_id=self.criar_encomenda(self.tenant, total_minor=VALOR), amount_minor=VALOR,
+            )
+            for metodo in ("manual", "cod")
+        }
+        # Em `manual`: uma `cod` a espera ficava na base e travava o `downgrade` da `0116`.
+        self.declarada = self.criar_cobranca(
+            self.tenant, self.manual, provider="manual", metodo="manual", estado="pendente_confirmacao",
+            order_id=self.criar_encomenda(self.tenant, total_minor=VALOR), amount_minor=VALOR,
+        )
+        self.limite = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=30)
+
+    def vencidas(self) -> set[str]:
+        return {str(l[0]) for l in self.correr(VENCIDAS, self.tenant, "manual", self.limite, 100)}
+
+    def test_as_duas_expiram_e_a_declarada_fica(self) -> None:
+        self.assertIn(self.tenant, {str(x[0]) for x in self.correr(LOJAS, "manual")}, "a porta devolve-a")
+        self.assertEqual(self.vencidas(), set(self.por_metodo.values()))
+        for metodo, cobranca in self.por_metodo.items():
+            with self.subTest(metodo):
+                (feito,) = self.correr(
+                    APPEND, cobranca, "cobranca_expirada", self.manual, VALOR, "sistema", True, "informativo",
+                    None, "sistema", None, None, "{}", None,
+                )
+                self.assertEqual(feito[3], "expirada")
+        self.assertEqual(self.vencidas(), set())
+
+
 class TestLojaSoComContaSuspensa(ComServicoPay):
     """KAM-298 (opcao a do fundador, 2026-12-04): a loja cuja **unica** conta do
     facilitador esta `suspenso` entra na volta da expiracao, pela porta, e a

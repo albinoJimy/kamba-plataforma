@@ -417,6 +417,8 @@ LEMBRETES = "services/com/src/lembretes"
 REV_CARRINHOS_GUARDADOS = _revisao_por_glob("*_carrinhos_guardados.py")
 CARRINHOS = "services/com/src/carrinhos"
 GUARDADO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/guardado.py"
+#: KAM-401: o numerario recebido. O numero da revisao e provisorio, como o da fila.
+REV_NUMERARIO = _revisao_por_glob("*_numerario_recebido.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -6074,7 +6076,7 @@ MUTACOES = [
      AGR_UNIT),
     # «O prazo ja passou» sobre um pedido em numerario que continua aberto.
     ('KAM-471: o numerario volta a ter prazo', AG_EVT_HANDLERS,
-     '    if cobranca.metodo == METODO_EM_NUMERARIO:\n        return True\n',
+     '    if cobranca.metodo == METODO_EM_NUMERARIO and not cobranca.numerario_com_prazo:\n        return True\n',
      '',
      AGR_UNIT),
     ('KAM-471: um pedido pago volta a dizer que o prazo terminou', AG_VEN_ENCOMENDAS,
@@ -9417,6 +9419,48 @@ MUTACOES = [
      'return carrinho.get("encomenda_id") or None',
      "return None",
      AGR_UNIT),
+    # ------------------------------ KAM-401 (numerario recebido)
+    #
+    # Uma transferencia confirma-se sem o cliente a declarar.
+    ("numerario: uma transferencia tambem serve", REV_NUMERARIO,
+     "IF v_charge.metodo IS DISTINCT FROM 'cod' THEN",
+     "IF v_charge.metodo IS NULL THEN",
+     "tests_pagamentos"),
+    # M-1: quem comprou confirma o proprio pagamento.
+    ("numerario: quem comprou confirma", REV_NUMERARIO,
+     "IF p_actor_contact_id = v_cliente OR EXISTS (",
+     "IF p_actor_contact_id IS NULL OR EXISTS (",
+     "tests_pagamentos"),
+    # M-4: paga-se com o valor errado.
+    ("numerario: o valor errado paga", REV_NUMERARIO,
+     "ELSIF NOT v_bate THEN",
+     "ELSIF v_bate IS NULL THEN",
+     "tests_pagamentos"),
+    # M-5: acima do limiar, um so conclui.
+    ("numerario: um so conclui acima do limiar", REV_NUMERARIO,
+     "AND (v_tecto IS NULL OR v_charge.amount_minor > v_tecto) THEN",
+     "AND v_tecto IS NULL THEN",
+     "tests_pagamentos"),
+    # O dinheiro a espera da segunda pessoa expirava com a cobranca.
+    ("numerario: o que espera a segunda pessoa fica emitida", REV_NUMERARIO,
+     "ELSIF v_decisao <> 'rejeita' AND v_charge.estado = 'emitida' THEN",
+     "ELSIF v_decisao IS NULL AND v_charge.estado = 'emitida' THEN",
+     "tests_pagamentos"),
+    # Desligada a flag, confirma-se sem o «paguei» na mesma.
+    ("numerario: a flag desligada nao desliga", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "        if not self._numerario:\n            return None\n",
+     "",
+     AGR_UNIT),
+    # O dono diz que recebeu, e a mensagem vai ao fluxo de sempre.
+    ("numerario: o numero do pedido nao encaminha", "services/agr/src/kamba_agr/verticais/dono/nos.py",
+     "await _ha_pagamentos(deps, estado) or await _numerario(deps, estado, lida[0]) is not None",
+     "await _ha_pagamentos(deps, estado)",
+     AGR_UNIT),
+    # O cliente fica sem saber ate quando paga.
+    ("numerario: o prazo nao se diz", "services/agr/src/kamba_agr/eventos/handlers.py",
+     "    if not cobranca.numerario_com_prazo:\n        return texto\n",
+     "    if cobranca.numerario_com_prazo is not None:\n        return texto\n",
+     AGR_UNIT),
     # ------------------------------ KAM-393 (carrinho guardado)
     #
     # Dois carrinhos abertos do mesmo cliente: `test_um_aberto_por_contacto_e_os_fechados_que_forem_precisos`.
@@ -10873,6 +10917,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_tirar_ou_manter",
     # KAM-400, pela mesma razao.
     "test_meio_de_pagamento",
+    # KAM-401, pela mesma razao: a confirmacao do dono vive nela.
+    "test_pagamento_manual",
     # KAM-034, e sao **tres**. A do *handoff* e a da politica AST sao obvias; a
     # terceira nao, e e a licao desta lista outra vez: o `test_api_interna` era
     # do KAM-025 e **nunca** esteve aqui, pelo que nenhuma mutacao ao

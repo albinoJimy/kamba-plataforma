@@ -34,6 +34,14 @@
  * pagamento que chegou entre a reconciliação e a escrita, encontra a cobrança
  * noutro estado e não escreve. Se o pagamento chegar **depois** da expiração, é
  * o veredicto `tardio`, que confirma (3A).
+ *
+ * ## A conta manual, sem facilitador (KAM-401)
+ *
+ * A transferência e o numerário não têm fila a que perguntar: a `expirarManuais` lê as
+ * vencidas da conta manual, com a mesma folga, e escreve. Não corre com a
+ * `KAMBA_NUMERARIO` desligada, e então uma encomenda por pagar prende o stock até alguém
+ * a cancelar. Uma cobrança em `pendente_confirmacao` nunca expira aqui: o cliente disse que
+ * pagou, ou o dono já recebeu o dinheiro.
  */
 
 import * as pagamentos from "@kamba/core-ts/pagamentos";
@@ -111,20 +119,7 @@ export async function expirarVencidas(
     let vencidas: readonly Vencida[];
     try {
       contas = await deps.reconciliador.conhecerLoja(tenantId);
-      vencidas = await deps.transaccao(tenantId, async (bd) =>
-        (
-          await bd.query(SQL_COBRANCAS_VENCIDAS, [
-            tenantId,
-            proxypay.ID_PROXYPAY_RPS,
-            limite,
-            deps.lote ?? LOTE_DA_EXPIRACAO,
-          ])
-        ).rows.map((l) => ({
-          chargeId: String(l.id),
-          accountId: String(l.account_id),
-          validUntil: new Date(l.valid_until as string | Date).getTime(),
-        })),
-      );
+      vencidas = await _vencidas(deps, tenantId, proxypay.ID_PROXYPAY_RPS, limite);
     } catch (erro) {
       deps.alertar(pagamentos.ALERTA_DA_EXPIRACAO_ADIADA, { tenant_id: tenantId, error_code: motivoDoAdiamento(erro) });
       continue;
@@ -182,12 +177,52 @@ export async function expirarVencidas(
 }
 
 /**
+ * Uma volta sobre as cobranças da conta manual (KAM-401): por transferência e em numerário.
+ * **Uma loja que falhe não pára as outras**, e a volta seguinte tenta-a de novo.
+ */
+export async function expirarManuais(
+  deps: Omit<DependenciasDaExpiracao, "reconciliador">,
+): Promise<{ readonly vistas: number; readonly expiradas: number }> {
+  const limite = new Date((deps.agora ?? Date.now)() - pagamentos.FOLGA_DA_EXPIRACAO_MS).toISOString();
+  let vistas = 0;
+  let expiradas = 0;
+  for (const tenantId of await deps.lojas()) {
+    try {
+      const vencidas = await _vencidas(deps, tenantId, pagamentos.PROVIDER_MANUAL, limite);
+      vistas += vencidas.length;
+      for (const vencida of vencidas) {
+        if ((await _escrever(deps, tenantId, vencida)) === "expirada") expiradas += 1;
+      }
+    } catch (erro) {
+      deps.alertar(pagamentos.ALERTA_DA_EXPIRACAO_ADIADA, { tenant_id: tenantId, error_code: motivoDoAdiamento(erro) });
+    }
+  }
+  return { vistas, expiradas };
+}
+
+/** As vencidas de uma loja num facilitador, as mais antigas primeiro. */
+async function _vencidas(
+  deps: Pick<DependenciasDaExpiracao, "transaccao" | "lote">,
+  tenantId: string,
+  provider: string,
+  limite: string,
+): Promise<readonly Vencida[]> {
+  return deps.transaccao(tenantId, async (bd) =>
+    (await bd.query(SQL_COBRANCAS_VENCIDAS, [tenantId, provider, limite, deps.lote ?? LOTE_DA_EXPIRACAO])).rows.map((l) => ({
+      chargeId: String(l.id),
+      accountId: String(l.account_id),
+      validUntil: new Date(l.valid_until as string | Date).getTime(),
+    })),
+  );
+}
+
+/**
  * A escrita de uma cobrança, depois da volta limpa da conta: relê o estado e,
  * se ainda `emitida`, escreve `cobranca_expirada`. «Paga» quer dizer aqui «já
  * não está por pagar»: a volta pô-la no *ledger*, ou outra via chegou primeiro.
  */
 async function _escrever(
-  deps: DependenciasDaExpiracao,
+  deps: Pick<DependenciasDaExpiracao, "transaccao">,
   tenantId: string,
   vencida: Vencida,
 ): Promise<DesfechoDaExpiracao> {
@@ -246,11 +281,20 @@ export function agendarExpiracao(
   programar: (fn: () => void, ms: number) => () => void = _setInterval,
 ): () => void {
   const alertadas = new Set<string>();
+  return agendarVoltas(() => expirarVencidas(deps, alertadas), aoFalhar, programar);
+}
+
+/** O mesmo relógio para qualquer volta: a da conta manual não espera pela do facilitador. */
+export function agendarVoltas(
+  volta: () => Promise<unknown>,
+  aoFalhar: (erro: unknown) => void,
+  programar: (fn: () => void, ms: number) => () => void = _setInterval,
+): () => void {
   let emCurso = false;
   return programar(() => {
     if (emCurso) return;
     emCurso = true;
-    expirarVencidas(deps, alertadas)
+    volta()
       .catch((erro: unknown) => aoFalhar(erro))
       .finally(() => {
         emCurso = false;

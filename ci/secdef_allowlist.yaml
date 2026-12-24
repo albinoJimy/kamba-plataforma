@@ -139,7 +139,18 @@ funcoes:
       o da **cobranca** e nao um argumento, e nada se apaga — o
       `payment_events` recusa `UPDATE` e `DELETE` por *trigger*, incluindo ao
       superutilizador e incluindo quando nao casam linha nenhuma (KAM-175).
-
+  - funcao: platform.numerario_receber(p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text, p_valor_declarado_minor bigint)
+    adr: ADR-013
+    razao: >-
+      O dono diz que recebeu o dinheiro de uma cobranca em numerario, sem
+      declaracao do cliente (KAM-401). Escreve a `manual_confirmations`, o
+      `fraud_signals` e o `payment_events` numa transaccao, tabelas sem `INSERT`
+      para papel de aplicacao nenhum, pela razao do M-1 escrita na
+      `manual_confirmar`.
+      A excepcao e estreita: so aceita `metodo = 'cod'`, o cliente le-se da
+      encomenda e nao de um argumento, quem comprou nunca confirma, o actor tem
+      de estar na `payment_confirmers`, o valor tem de bater com o da cobranca, e
+      os tectos da dupla aprovacao e do dia sao os da `manual_confirmar`.
   - funcao: platform.registar_sinal_de_anomalia(p_tenant_id uuid, p_regra text, p_severidade smallint, p_accao text, p_contact_id uuid, p_charge_id uuid, p_detalhe jsonb, p_janela interval)
     adr: ADR-013
     razao: >-

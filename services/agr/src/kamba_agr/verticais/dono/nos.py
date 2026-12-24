@@ -209,13 +209,15 @@ def classify(deps: Dependencias):
             # As palavras das redes vao pelas regras, depois do orcamento (achado
             # I6 da revisao). Um pedido de humano ganha.
             return {"intent": "social"}
-        if pagamento_manual.ler_mensagem_do_dono(texto) is not None and await _ha_pagamentos(
-            deps, estado
+        lida = pagamento_manual.ler_mensagem_do_dono(texto)
+        if lida is not None and (
+            await _ha_pagamentos(deps, estado) or await _numerario(deps, estado, lida[0]) is not None
         ):
             # KAM-318, decisao 3 do fundador: **a mensagem que e so um valor (ou
             # o numero do pedido e o valor) responde a confirmacao de pagamento
             # pendente**, sem LLM, e antes do orcamento — que tambem le um valor.
-            # Sem nenhuma pendente, segue o fluxo de sempre.
+            # Sem nenhuma pendente, segue o fluxo de sempre. KAM-401: com o numero de um pedido
+            # em numerario, vai la mesmo sem pendente: quem recebe o dinheiro e que o diz.
             return {"intent": "confirmar_pagamento"}
         if (
             _FALA_DO_PAGAMENTO.search(_sem_acentos(texto))
@@ -599,6 +601,20 @@ async def _ha_pagamentos(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
         return False
 
 
+async def _numerario(
+    deps: Dependencias, estado: Mapping[str, Any], numero: str | None
+) -> pagamento_manual.NumerarioDoPedido | None:
+    """O pedido em numerario que o dono nomeou (KAM-401), ou `None`. Uma leitura que falha levanta
+    no `confirm`, onde se diz ao dono; aqui so se escolhe o caminho."""
+    porta = deps.pagamentos_manuais
+    if porta is None or numero is None:
+        return None
+    try:
+        return await porta.numerario(estado["tenant_id"], estado["contact_id"], numero)
+    except Exception:  # noqa: BLE001 — a frase da base em baixo sai do `confirm`
+        return pagamento_manual.NumerarioDoPedido(numero, None)
+
+
 async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
     """O valor do dono a `manual_confirmar` da accao pendente (KAM-318, criterio 4).
 
@@ -613,7 +629,7 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     if porta is None:
         return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
     if lida is None:
-        return _resposta_estatica(MSG_PAGAMENTO_PEDE_O_VALOR)
+        return _resposta_estatica(await _pede_o_valor(porta, estado))
     numero, valor = lida
     if numero is None and (
         await _ha_pendentes(deps, estado) or await catalogo.ha_resposta_a_dar(deps, estado)
@@ -623,8 +639,19 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
         # dinheiro. O pagamento pede o numero do pedido; o orcamento, o `ORC-…`.
         return _resposta_estatica(MSG_VALOR_DE_QUE)
     try:
-        lidos = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
-        alvos = [p for p in lidos if numero is None or p.numero_publico == numero]
+        em_numerario = (
+            None
+            if numero is None
+            else await porta.numerario(estado["tenant_id"], estado["contact_id"], numero)
+        )
+        if em_numerario is not None and em_numerario.pendente is None:
+            frase = MSG_NUMERARIO_JA_PAGO if em_numerario.pago else MSG_NUMERARIO_FECHADO
+            return _resposta_estatica(frase.format(numero_publico=em_numerario.numero_publico))
+        if em_numerario is not None:
+            alvos = [em_numerario.pendente]
+        else:
+            lidos = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
+            alvos = [p for p in lidos if numero is None or p.numero_publico == numero]
         if not alvos:
             return _resposta_estatica(MSG_PAGAMENTO_NAO_ENCONTRADO)
         if len(alvos) > 1:
@@ -637,6 +664,16 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     return _resposta_estatica(frase_do_pagamento(confirmacao))
 
 
+async def _pede_o_valor(porta: Any, estado: Mapping[str, Any]) -> str:
+    """A pergunta pelo valor: em numerario nao se manda o dono a app do banco (KAM-401)."""
+    try:
+        lidos = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
+    except Exception:  # noqa: BLE001 — a pergunta de sempre serve, e o valor confirma-se depois
+        return MSG_PAGAMENTO_PEDE_O_VALOR
+    so_numerario = bool(lidos) and all(p.numerario for p in lidos)
+    return MSG_NUMERARIO_PEDE_O_VALOR if so_numerario else MSG_PAGAMENTO_PEDE_O_VALOR
+
+
 def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:
     """A decisao da base em pt-PT, com o numero do pedido e **sem** o valor."""
     if confirmacao.decisao == "confirma":
@@ -645,6 +682,8 @@ def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:
         modelo = pagamento_manual.SEGUNDA
     elif confirmacao.decisao == "retem":
         modelo = pagamento_manual.RETIDO
+    elif confirmacao.numerario and confirmacao.motivo == "valor_nao_bate":
+        modelo = MSG_NUMERARIO_VALOR_NAO_BATE
     else:
         modelo = FRASE_DA_REJEICAO.get(confirmacao.motivo or "", MSG_PAGAMENTO_REJEITADO)
     return modelo.format(numero_publico=confirmacao.numero_publico)
@@ -847,6 +886,22 @@ MSG_PAGAMENTO_NAO_ENCONTRADO: Final = (
 )
 MSG_PAGAMENTO_INDISPONIVEL: Final = (
     "Não consigo confirmar pagamentos neste momento. Tente outra vez daqui a pouco."
+)
+
+#: KAM-401, *proposta*. O dono diz que recebeu dinheiro na mao.
+MSG_NUMERARIO_PEDE_O_VALOR: Final = (
+    "Para confirmar o pagamento, escreva só o valor que recebeu, em kwanzas. Uma "
+    "resposta sem o valor não confirma o pagamento."
+)
+MSG_NUMERARIO_VALOR_NAO_BATE: Final = (
+    "O valor não bate com o do pedido {numero_publico}, e o pagamento não foi "
+    "confirmado. Conte o dinheiro e escreva outra vez o número do pedido e o valor "
+    "que recebeu."
+)
+MSG_NUMERARIO_JA_PAGO: Final = "O pedido {numero_publico} já está pago."
+MSG_NUMERARIO_FECHADO: Final = (
+    "O pedido {numero_publico} já não espera pagamento: o prazo passou, ou foi "
+    "cancelado. Se o cliente ainda o quer, tem de fazer outro pedido."
 )
 
 #: O `motivo` de uma `rejeita` da `manual_confirmar` -> a frase. Os da `0032`.

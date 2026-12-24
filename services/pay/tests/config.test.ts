@@ -40,6 +40,15 @@ describe("config: as flags", () => {
     assert.throws(() => lerConfiguracao({ KAMBA_ENV: "staging", KAMBA_PAY_PROXYPAY_ENABLED: "true" }), ConfiguracaoRecusada);
   });
 
+  it("o numerario (KAM-401) so se liga com «ligada», e em qualquer ambiente", () => {
+    for (const KAMBA_ENV of ["dev", "staging", "prod"]) {
+      assert.equal(lerConfiguracao({ KAMBA_ENV, KAMBA_NUMERARIO: "ligada" }).numerario, true);
+      for (const valor of [undefined, "", "1", "true", "desligada"]) {
+        assert.equal(lerConfiguracao({ KAMBA_ENV, KAMBA_NUMERARIO: valor }).numerario, false, String(valor));
+      }
+    }
+  });
+
   it("a suite de conformidade le-se em lista; a omissao e vazia", () => {
     const c = lerConfiguracao({ KAMBA_ENV: "staging", KAMBA_PAY_CONFORMIDADE: " proxypay_rps ," });
     assert.deepEqual(c.conformidade, ["proxypay_rps"]);

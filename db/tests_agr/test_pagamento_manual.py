@@ -182,6 +182,59 @@ class TestPagamentoManualDoAgr(_ComPedidoAEspera):
         self.assertEqual(self.estado_da_cobranca(), "emitida")
 
 
+class TestONumerarioNaBase(_ComPedidoAEspera):
+    """KAM-401: o dono acha o pedido pelo numero e confirma o dinheiro, com e sem «paguei»."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.pedido = self.criar_encomenda(self.tenant, total_minor=VALOR)
+        self._aguardar_pagamento(self.pedido)
+        self.numerario = self.criar_cobranca(
+            self.tenant, self.conta, provider="manual", metodo="cod",
+            order_id=self.pedido, amount_minor=VALOR,
+        )
+        self.semente.execute(
+            "SELECT numero_publico, contact_id::text FROM platform.orders_mirror WHERE id = %s", (self.pedido,)
+        )
+        self.numero, self.quem_comprou = self.semente.fetchone()
+
+    def procurar(self, numero: str | None = None, tenant: str | None = None):
+        return pm.numerario_do_pedido(self.app, tenant or self.tenant, self.dono, numero or self.numero)
+
+    def receber(self, pendente: pm.Pendente, valor: int = VALOR, msg: str = "wamid.recebi"):
+        return pm.confirmar(
+            self.app, self.tenant, self.dono, pendente, msg, valor, self.agora, numerario_ligado=True
+        )
+
+    def test_sem_paguei_o_dono_acha_o_pedido_e_confirma(self) -> None:
+        lido = self.procurar(self.numero.lower())
+        self.assertEqual(lido.pendente, pm.Pendente(None, self.numerario, self.numero, True))
+        # Um engano nao move a cobranca, e a mensagem seguinte confirma.
+        errado = self.receber(lido.pendente, VALOR - 100, "wamid.engano")
+        self.assertEqual((errado.decisao, errado.motivo), ("rejeita", "valor_nao_bate"))
+        certo = self.receber(self.procurar().pendente)
+        self.assertEqual(certo, pm.Confirmacao("confirma", None, self.numero, False, True))
+        self.assertEqual(self.procurar(), pm.NumerarioDoPedido(self.numero, None, pago=True))
+
+    def test_com_paguei_a_accao_do_dono_fecha(self) -> None:
+        declarado = pm.declarar(
+            self.app, self.tenant, self.quem_comprou, "wamid.paguei", self.numero, self.agora
+        )
+        self.assertEqual(declarado.desfecho, pm.DECLARADO)
+        [pendente] = pm.pendentes(self.app, self.tenant, self.dono, self.agora)
+        self.assertEqual(pendente, pm.Pendente(declarado.action_id, self.numerario, self.numero, True))
+        self.assertEqual(self.procurar().pendente, pendente)
+        self.assertEqual(self.receber(pendente).decisao, "confirma")
+        self.assertEqual(pm.pendentes(self.app, self.tenant, self.dono, self.agora), [])
+
+    def test_a_transferencia_e_a_outra_loja_nao_se_acham(self) -> None:
+        self.semente.execute(
+            "SELECT numero_publico FROM platform.orders_mirror WHERE id = %s", (self.encomenda,)
+        )
+        self.assertIsNone(self.procurar(self.semente.fetchone()[0]))
+        self.assertIsNone(self.procurar(tenant=self.criar_tenant()))
+
+
 class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
     """O «paguei» de 2026-12-16 em `staging`, contra a base (emenda ao KAM-318).
 

@@ -727,6 +727,9 @@ services:
       # KAM-400: escolher e mudar o meio de pagamento. Ligada so em staging, para medir; os textos
       # sao proposta. Liga-se depois da lista do `com`: sem ela nenhuma loja tem por onde receber.
       KAMBA_MEIOS_DE_PAGAMENTO: ligada
+      # KAM-401: o dono confirma o dinheiro recebido, e o cliente sabe ate quando paga. A mesma
+      # flag no `pay`, que expira as cobrancas. Ligada so em staging, para medir; prod espera.
+      KAMBA_NUMERARIO: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
@@ -1085,6 +1088,9 @@ services:
       KAMBA_PAY_PROXYPAY_ENABLED: "true"
       KAMBA_PAY_PROXYPAY_BASE: https://api.sandbox.proxypay.co.ao
       KAMBA_PAY_CONFORMIDADE: ${KAMBA_PAY_CONFORMIDADE:-}
+      # KAM-401: a transferencia e o numerario por pagar expiram no fim do prazo. A mesma flag
+      # no `agr`: sem ela la, o cliente nao sabia do prazo.
+      KAMBA_NUMERARIO: ligada
       # A chave da conta da loja de ensaio, pela `credenciais_ref`
       # `proxypay_api_key` (`ops/secrets-inventory.yaml`). No cluster entra pelo
       # `segredos` do no, como chave de terceiros (`infra/k3s/staging/configuracao.yaml`);

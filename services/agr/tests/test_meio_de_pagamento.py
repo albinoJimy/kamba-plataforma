@@ -8,7 +8,9 @@ de cada recusa mede-se do lado de la (`services/com/tests/`, `db/tests_entrada/`
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import unittest
+import uuid
 from typing import Any
 from unittest import mock
 
@@ -589,6 +591,33 @@ class TestPagoENumerario(unittest.TestCase):
                 consumidor = monta(com_conversa(), encomendas=EncomendaFixa(lida), outbound=outbound)
                 asyncio.run(consumidor.entregar(corpo(envelope_manual())))
                 self.assertEqual(len(outbound.chamadas), sai)
+
+    def test_com_a_flag_o_numerario_diz_ate_quando_e_passa_do_prazo(self) -> None:
+        """KAM-401: com a `KAMBA_NUMERARIO` ligada, a encomenda fecha mesmo na hora da cobranca."""
+        sem = leitura_manual(metodo="cod")
+        com = dataclasses.replace(sem, cobranca=dataclasses.replace(sem.cobranca, numerario_com_prazo=True))
+        com = dataclasses.replace(com, meio_pagamento="numerario_entrega")
+        texto = self.entregar(com, envelope_manual())
+        self.assertEqual(texto.splitlines()[-2], "Valor a pagar: 24 500 Kz")
+        self.assertTrue(texto.splitlines()[-1].startswith(f"{handlers.TEXTO_DO_PRAZO} "), texto)
+        vencida = dataclasses.replace(
+            com, cobranca=dataclasses.replace(com.cobranca, valida_ate="2026-12-02T09:59:59.000Z")
+        )
+        outbound = OutboundEspiao()
+        consumidor = monta(com_conversa(), encomendas=EncomendaFixa(vencida), outbound=outbound)
+        asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+        self.assertEqual(outbound.chamadas, [])
+
+    def test_a_flag_chega_a_cobranca_pela_porta_do_com(self) -> None:
+        class Com:
+            def chamar(self, *_a: Any) -> Any:
+                return {**RESPOSTA, "cobranca": {**RESPOSTA["cobranca"], "metodo": "cod"}}
+
+        for ligada in (False, True):
+            with self.subTest(ligada):
+                porta = enc.EncomendaPeloCom(Com(), numerario_com_prazo=ligada)
+                lida = porta.ler(tenant_id=str(uuid.uuid4()), order_id=ORDEM, event_id="e")
+                self.assertEqual(lida.cobranca.numerario_com_prazo, ligada)
 
     def test_pago_em_numerario_nao_promete_preparar(self) -> None:
         for meio in handlers.TEXTOS_DO_NUMERARIO:

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.221"
+versao_dicionario: "1.222"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28350,6 +28350,60 @@ entradas:
       - "cart"
       - "ver"
     variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Interruptor do numerário"
+    canonico: "KAMBA_NUMERARIO"
+    literais:
+      - "KAMBA_NUMERARIO"
+    nomes:
+      - "KAMBA_NUMERARIO"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "O dono recebeu o dinheiro"
+    canonico: "platform.numerario_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    literais:
+      - "platform.numerario_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    nomes:
+      - "platform.numerario_receber"
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+      - "p_valor_declarado_minor"
+    nomes_nota:
+      - "cod"
+      - "emitida"
+      - "pendente_confirmacao"
+      - "manual_confirmar"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Motivo do numerário por concluir"
+    canonico: "numerario_recebido_por_concluir"
+    literais:
+      - "numerario_recebido_por_concluir"
+    nomes:
+      - "numerario_recebido_por_concluir"
+    nomes_nota:
+      - "confirmacao_manual_pedida"
+      - "emitida"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Mensagem do dono"
+    canonico: "«<número do pedido> <valor>»"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Prazo do numerário"
+    canonico: "payment_charges.valid_until"
+    literais:
+      - "payment_charges.valid_until"
+    nomes:
+      - "payment_charges.valid_until"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -30454,6 +30508,17 @@ tabelas:
     assinatura: "platform.saved_carts(saved_cart_id, tenant_id, contact_id, draft_id, linhas, total_minor, estado, order_id, criado_at, mexido_at, expira_at, fechado_at)"
     seccao: "3.102"
     conceito: "Carrinho guardado"
+  - nome: "numerario_receber"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+      - "p_valor_declarado_minor"
+    aberta: false
+    assinatura: "platform.numerario_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    seccao: "3.104"
+    conceito: "O dono recebeu o dinheiro"
 
 dominios:
   - coluna: "consent_event.purpose"

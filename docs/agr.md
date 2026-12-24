@@ -1380,18 +1380,36 @@ devolve no `propose-cart` e os confere no `create-order`:
   é o IBAN?» seguem o caminho de sempre, e depois de encomendar a pergunta acabou.
 - **Se a primeira tentativa criou o pedido e não respondeu**, e o cliente toca noutro meio, diz-se com qual ficou registado e
   dá-se o «Mudar pagamento».
-- **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor e o pedido, sem prazo, e o aviso de pago
-  diz «está pago» sem prometer preparar (KAM-471). «Mudar pagamento» continua a recusar passadas as 24 h da cobrança.
+- **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor e o pedido, e o aviso de pago diz «está pago» sem
+  prometer preparar (KAM-471). O prazo só se diz com a `KAMBA_NUMERARIO` ligada, porque só então o pedido fecha nele; é a
+  mesma hora em que o «Mudar pagamento» passa a recusar.
 - **O aviso de pago leva o pedido, o valor recebido e o estado**, lidos no COM. Sem um dos dois números sai o texto antigo.
 
 A mudança vai por uma porta das `Dependencias` (`meios_da_encomenda.py`) e não por uma tool: nenhum modelo a vê, só um toque
 a chama, e o COM confere o contacto. **Antes de ligar a flag num ambiente, contam-se as lojas sem nenhum meio activo**: deixam
 de registar encomendas, e o cliente fica com o botão do colega.
 
-**Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O prazo e a reserva de uma encomenda em
-numerário são do KAM-401, tal como o da transferência escolhida numa loja que também tem facilitador, e o pedido directo ao
-Multicaixa Express, sem referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
+**Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O pedido directo ao Multicaixa Express, sem
+referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
 cobra-se pela regra antiga; dura o que durar o carrinho.
+
+**O dinheiro recebido pela loja (KAM-401, atrás de `KAMBA_NUMERARIO`, desligada; a mesma no `pay`).** Num pedido em
+numerário, o dono escreve «<número do pedido> <valor>» e a cobrança confirma-se, com ou sem o «paguei» do cliente
+(`tls/pagamento_manual.py`, `numerario_do_pedido`):
+
+- **Sem o «paguei», o número é obrigatório.** Um valor solto só responde ao que já se perguntou ao dono.
+- **Um valor errado não estraga nada**: a cobrança fica como estava, e o dono escreve outra vez. O pedido já pago, ou fechado
+  por prazo, diz-se.
+- **Quem o pode dizer** é quem está na `payment_confirmers`, e nunca quem comprou. Acima do limiar da loja, a cobrança espera
+  uma segunda pessoa, e entretanto não expira.
+- **O que fica por pagar expira**, 15 minutos depois do prazo que se disse ao cliente. É o `pay` que o faz, para o numerário e
+  para a transferência; o cliente recebe o aviso de pedido expirado, e o stock volta à venda.
+
+**Limites:** nenhum caminho de produção escreve a `payment_confirmers`, só as sementes de `dev` e de `staging`: sem uma linha
+lá, a confirmação recusa-se com `sem_confirmador`. Uma loja de uma pessoa só não conclui um pedido acima do limiar. Um
+«paguei» falso prende o stock até o dono responder. No painel não se confirma numerário. Entre o prazo e a expiração, a
+consulta do pedido ainda o mostra por pagar. **Ligar a flag expira de uma vez as cobranças antigas da conta manual**, cem por
+loja e por minuto: contam-se antes.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2540,3 +2558,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.43 | 2026-12-24 | KAM-460 | §7-F: a referência escrita sozinha a seguir ao «cancelar» escolhe o pedido, e já não vai à consulta |
 | 1.44 | 2026-12-24 | KAM-400 | §7-F: a escolha e a mudança do meio de pagamento, e o aviso de pago com o pedido e o valor, atrás de flag desligada |
 | 1.45 | 2026-12-24 | KAM-393 | §7-F: o carrinho guardado entre conversas (`carrinhos_guardados.py` e `vendedor/guardado.py`) e os botões do lembrete, atrás de flag desligada |
+| 1.46 | 2026-12-24 | KAM-401 | §7-F: o dono confirma o dinheiro recebido pelo número do pedido e o valor, e o prazo do numerário volta a dizer-se, atrás de flag desligada |

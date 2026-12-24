@@ -829,10 +829,10 @@ def _ainda_paga(cobranca: Cobranca, lido_em: str) -> bool:
     pagar ate» uma data passada. Mede-se contra o instante da leitura, que e o
     relogio do COM, e nao contra o deste processo. Achado da revisao adversarial.
 
-    **Em numerario nao ha prazo** (KAM-471): paga-se quando se levanta ou se recebe, nada fecha
-    a encomenda por passar a hora da cobranca, e dizer «o prazo passou» era falso.
+    **Em numerario so ha prazo com a `KAMBA_NUMERARIO` ligada** (KAM-401): sem ela nada fecha a
+    encomenda por passar a hora da cobranca, e dizer «o prazo passou» era falso (KAM-471).
     """
-    if cobranca.metodo == METODO_EM_NUMERARIO:
+    if cobranca.metodo == METODO_EM_NUMERARIO and not cobranca.numerario_com_prazo:
         return True
     try:
         return _instante(cobranca.valida_ate) > _instante(lido_em)
@@ -895,16 +895,23 @@ def texto_da_referencia(cobranca: Cobranca, lido_em: str) -> tuple[str, tuple[st
 
 
 def texto_do_numerario(cobranca: Cobranca, numero_publico: str | None, meio: str | None) -> str:
-    """Como se paga em numerario (KAM-400): sem IBAN e sem prazo, com o valor e o pedido."""
+    """Como se paga em numerario (KAM-400): sem IBAN, com o valor e o pedido.
+
+    O prazo so se diz quando a encomenda fecha mesmo nele (KAM-401).
+    """
     from ..validador.normalizacao import kz_display
+    from ..validador.render import datahora_display
 
     if not numero_publico:
         raise ReferenciaRecusada("sem_numero_publico")
     onde = TEXTOS_DO_NUMERARIO.get(meio or "", TEXTOS_DO_NUMERARIO["numerario_loja"])
-    return (
+    texto = (
         f"{onde}\n\nPedido: {numero_publico}\n"
         f"{TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(cobranca.valor_minor)}"
     )
+    if not cobranca.numerario_com_prazo:
+        return texto
+    return f"{texto}\n{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
 
 
 def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:

@@ -438,6 +438,11 @@ VARIAVEL_DOS_PONTOS = "KAMBA_PONTOS_DE_LEVANTAMENTO"
 #: encomendas**, e os textos esperam pela aprovacao do fundador.
 VARIAVEL_DOS_MEIOS = "KAMBA_MEIOS_DE_PAGAMENTO"
 
+#: KAM-401. O dono confirma o dinheiro recebido pelo numero do pedido e o valor, e o cliente que
+#: paga em numerario sabe ate quando: so `ligada` o liga, **com a mesma flag no `pay`**, que e
+#: quem expira as cobrancas. Desligada por omissao.
+VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
+
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
 VARIAVEL_DOS_ESGOTADOS_NO_FIM = "KAMBA_ESGOTADOS_NO_FIM"
@@ -1147,8 +1152,11 @@ def main() -> int:
     )
     # A cobranca de uma encomenda: para o consumidor de eventos (KAM-284) e para o «Retomar
     # pagamento» do Vendedor (KAM-409).
+    numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
     encomendas_pelo_com = (
-        None if cliente_do_com is None else EncomendaPeloCom(cliente_do_com)
+        None
+        if cliente_do_com is None
+        else EncomendaPeloCom(cliente_do_com, numerario_com_prazo=numerario)
     )
     portas_do_grafo = {
         "tools": tools,
@@ -1203,6 +1211,7 @@ def main() -> int:
             aviso=lambda motivo: log.warn(outcome="frase_do_registo", error_code=motivo),
             entrega_quando_volta=aviso_quando_volta,
             aviso_ao_dono=aviso_ao_dono,
+            numerario=numerario,
         ),
         # O limiar do `retrieve` e o do pontuador que o `search_catalog` usa.
         # Ligado o indice real (KAM-061), e o `LIMIAR_DO_RRF` de `tls/idx.py`, e
