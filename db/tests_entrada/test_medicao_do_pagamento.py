@@ -3,8 +3,8 @@
 O ensaio do guiao com um no falso (`tools/k3s_staging/tests/test_pagamento.py`) nao fala com a base nem conhece os textos
 do AGR, e a primeira medicao em `staging` parou por um defeito do guiao (2026-12-24, KAM-400). Aqui o SQL dele corre na
 base, as definicoes e as encomendas passam pelo COM, e o cliente ouve os textos verdadeiros do AGR. O que se finge e o
-cluster, o grafo do AGR e o PAY, que cobra pela mesma porta do *ledger*. As instrucoes chegam logo a seguir a resposta do
-toque, que e a ordem que mais engana quem le so a ultima mensagem.
+cluster, o grafo do AGR e o PAY, que cobra pela mesma porta do *ledger*. O que sai por evento chega tarde, como a um numero
+que a Meta recusa: so a quem espera o que o AGR espera por uma entrega (a segunda medicao parou ai).
 """
 
 from __future__ import annotations
@@ -29,9 +29,12 @@ for _caminho in (RAIZ / "tools", RAIZ / "libs" / "py-core" / "src", RAIZ / "serv
 
 from k3s_staging import carrinho, consulta, jornada, pagamento, stock  # noqa: E402
 from kamba_agr.eventos import handlers  # noqa: E402
+from kamba_agr.eventos.consultas import TECTO_DA_ESPERA_S  # noqa: E402
 from kamba_agr.validador.normalizacao import kz_display  # noqa: E402
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DOS_MEIOS as TEXTOS  # noqa: E402
 
+#: O tecto, mais a volta seguinte da escada das tentativas: em `staging` foram 160 s.
+DEMORA_S = TECTO_DA_ESPERA_S + 40
 METODOS = {"transferencia": "manual", "numerario_loja": "cod"}
 NOMES = {"transferencia": "transferência bancária", "numerario_loja": "numerário na loja"}
 
@@ -49,6 +52,7 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
         """Como a de ensaio em `staging`: so a conta manual, com instrucoes, e o dono que confirma."""
         super().nova_loja()
         self.passos: dict[str, bool] = {}
+        self.por_sair: list[str] = []
         factories.confianca(self.cursor, self.tenant)
         self.cursor.execute("UPDATE platform.entitlements SET limites = %s::jsonb WHERE tenant_id = %s",
                             (json.dumps(loja_staging.LIMITES), self.tenant))
@@ -74,6 +78,15 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
             " WHERE tenant_id = %s",
             (uuid.uuid4().hex, texto, json.dumps([{"id": o, "titulo": o[:20]} for o in opcoes]), self.tenant))
 
+    def por_evento(self, texto: str) -> None:
+        self.por_sair.append(texto)
+
+    def esperar(self, condicao, segundos: int = 0):
+        if segundos >= DEMORA_S:
+            while self.por_sair:
+                self.dizer(self.por_sair.pop(0))
+        return condicao()
+
     def facto(self, cobranca: str, tipo: str) -> None:
         self.cursor.execute(
             "SELECT * FROM set_config('app.tenant_id', %s, false), platform.append_payment_event(p_charge_id => %s, "
@@ -92,9 +105,9 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
             (self.cobranca, self.tenant, self.conta, self.encomenda["orderId"], METODOS[meio], self.total, self.tentativa))
         self.facto(self.cobranca, "referencia_emitida")
         if meio == "numerario_loja":
-            self.dizer(f"{handlers.TEXTOS_DO_NUMERARIO[meio]}\n{handlers.TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(self.total)}")
+            self.por_evento(f"{handlers.TEXTOS_DO_NUMERARIO[meio]}\n{handlers.TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(self.total)}")
         else:
-            self.dizer(f"Transfira para a conta de ensaio.\n{handlers.TEXTO_DO_VALOR_MANUAL} {kz_display(self.total)}")
+            self.por_evento(f"Transfira para a conta de ensaio.\n{handlers.TEXTO_DO_VALOR_MANUAL} {kz_display(self.total)}")
 
     def receber(self, mensagem: dict) -> None:
         if mensagem["type"] == "text":
@@ -122,8 +135,8 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
         else:
             codigo, _ = self.chamar("change-payment-method", {"order_id": self.encomenda["orderId"],
                                                               "contact_id": self.contacto, "meio": meio})
-            if codigo != 200:
-                self.dizer(TEXTOS["indisponivel_no_pedido"])
+            if codigo != 200:  # como o `_qual` do AGR: so sobra o meio que o pedido ja tem
+                self.dizer(TEXTOS["nao_ha_outra"])
                 return
             self.dizer(TEXTOS["mudou"].format(meio=NOMES[meio]))
             self.cobrar(meio)
@@ -135,7 +148,7 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
             self.cursor.execute(instrucao.replace("%", "%%"))
         linhas = [["" if v is None else str(v) for v in x] for x in self.cursor.fetchall()]
         if "q:confirmar" in texto and linhas and linhas[0][0] == "confirma":
-            self.dizer(handlers.TEXTO_DO_PAGO.format(numero_publico=self.numero(), valor=kz_display(self.total)))
+            self.por_evento(handlers.TEXTO_DO_PAGO.format(numero_publico=self.numero(), valor=kz_display(self.total)))
         return linhas
 
     def numero(self) -> str:
@@ -174,7 +187,7 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
             "json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": self.tenant,
             "TRACO": uuid.uuid4().hex, "Falhou": Falhou, "Cliente": Cliente, "clientes": clientes, "sql": self.sql, "um": self.um,
             "kubectl": lambda *_, **__: types.SimpleNamespace(stdout="ligada", returncode=0), "pods_de": lambda _d: ["pod/agr-1"],
-            "esperar": lambda condicao, *_: condicao(), "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
+            "esperar": self.esperar, "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
         exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         espaco.update(no_com=self.no_com, flag_do_pod=lambda *_: MEIOS)

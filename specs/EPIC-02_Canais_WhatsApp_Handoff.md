@@ -133,6 +133,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-447](tickets/KAM-447.md) | Sem os segredos do Chatwoot de uma loja, a passagem a pessoa fica degradada e o dono é avisado, em vez de ser cancelada | fix | M | P1 | — |
 | [KAM-462](tickets/KAM-462.md) | O envio de uma resposta ao cliente deixa de poder ficar à espera da base sem fim | fix | S | P1 | — |
 | [KAM-466](tickets/KAM-466.md) | A entrada das mensagens e a passagem a uma pessoa deixam de poder esperar pela base sem fim | fix | S | P2 | KAM-462 |
+| [KAM-473](tickets/KAM-473.md) | As medições de `staging` que não precisam de `staging` correm em cada PR | chore | M | P1 | KAM-346 |
 
 ---
 
@@ -4632,7 +4633,7 @@ Testes: as suites do core-ts, do worker-canal e do AGR, e o WhatsApp em staging.
 | Prioridade | P1 |
 | Estimativa | L |
 | Dependências | KAM-343 |
-| Bloqueia | KAM-351, KAM-353 |
+| Bloqueia | KAM-351, KAM-353, KAM-473 |
 | Responsável sugerido | Engenheiro de Plataforma, com o Engenheiro de Canais |
 | Documentos de referência | `../db/tests_jornadas/` (`pilha.py`, `invariantes.py`, `test_jornadas.py`), `../packages/core-ts/tests/modos.vivacidade.test.ts`, `../packages/core-ts/src/modos/transicoes.ts`, `../services/agr/tests/contadores_ast.py`, `../services/agr/tests/test_invariantes_do_cliente.py`, `../tools/meta-sim/src/graph.ts`, `../docs/adr/ADR-L016-jornadas-do-cliente-em-aviso.md`, `../docs/ci.md` §2 e §3 |
 
