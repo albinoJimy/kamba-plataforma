@@ -429,6 +429,9 @@ REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
+#: KAM-475: os avisos ao cliente que ficam por dar.
+GUARDADOS_NO_AGR = "services/agr/src/kamba_agr/eventos/guardados.py"
+CONSUMO_NO_AGR = "services/agr/src/kamba_agr/eventos/consumo.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9584,6 +9587,53 @@ MUTACOES = [
      "        or encomenda.estado != EXPIRADA\n",
      "",
      AGR_UNIT),
+    # ------------------------------ KAM-475 (avisos ao cliente por dar)
+    #
+    # `test_nenhum_aviso_sai_fora_do_bot_e_cada_um_fica_guardado`: o defeito que o ticket fecha.
+    ("avisos guardados: fora do bot o aviso da se por entregue", CONSUMO_NO_AGR,
+     "                guardados.guardar(\n                    _bd,",
+     "                (lambda *_a, **_k: None)(\n                    _bd,",
+     AGR_UNIT),
+    # `test_o_que_ja_nao_e_verdade_cala_se_com_o_motivo`.
+    ("avisos guardados: na volta nao se rele o pedido", GUARDADOS_NO_AGR,
+     "    if encomenda is not None and estados is not None and encomenda.estado not in estados:\n",
+     "    if encomenda is None and estados is not None and encomenda.estado not in estados:\n",
+     AGR_UNIT),
+    # `test_pago_a_preparar_e_pronto_dao_uma_mensagem_so_a_de_pronto`.
+    ("avisos guardados: um pedido da uma mensagem por passo", GUARDADOS_NO_AGR,
+     "                envios.append(Envio(aviso, relido))\n                escolhido = True\n",
+     "                envios.append(Envio(aviso, relido))\n",
+     AGR_UNIT),
+    # `test_um_evento_da_volta_atrasado_ve_a_conversa_de_agora`.
+    ("avisos guardados: a volta escreve por cima do colega", CONSUMO_NO_AGR,
+     "        if com_colega:\n            return guardados.planear_nota(",
+     "        if com_colega and envelope.payload.get(\"modo\") != \"bot\":\n            return guardados.planear_nota(",
+     AGR_UNIT),
+    # `test_a_resposta_a_mensagem_do_cliente_sai_primeiro`.
+    ("avisos guardados: o aviso passa a frente da resposta", CONSUMO_NO_AGR,
+     "        if (por_responder or conversa.resposta_por_entregar) and ",
+     "        if False and ",
+     AGR_UNIT),
+    # `test_a_nota_da_referencia_nao_leva_os_numeros`.
+    ("avisos guardados: a nota leva a referencia", GUARDADOS_NO_AGR,
+     "    if handlers.e_de_referencia(aviso.tipo):\n",
+     "    if aviso.tipo == \"nunca\":\n",
+     AGR_UNIT),
+    # `test_sem_conversa_aberta_com_um_colega_a_nota_nao_conta`.
+    ("avisos guardados: conta a nota que nao saiu", CONSUMO_NO_AGR,
+     "                if self._nota(tenant_id=tenant_id, conversation_id=conversa.id, texto=plano.nota):\n",
+     "                if self._nota(tenant_id=tenant_id, conversation_id=conversa.id, texto=plano.nota) is not None:\n",
+     AGR_UNIT),
+    # `calado porque um colega entrou entretanto, volta a guardado` (resposta.bd.test.ts).
+    ("avisos guardados: o que o guarda do envio cala perde-se", "packages/core-ts/src/resposta/efeito.ts",
+     "      await ficarPorDar(bd, tenantId, resposta, texto.motivo);\n",
+     "",
+     "tests_eventos_consumo"),
+    # `test_o_cliente_por_avisar_ve_se_no_painel_ate_o_aviso_deixar_de_fazer_falta`.
+    ("avisos guardados: o painel nao mostra o guardado", "services/com/src/orders/consultas.ts",
+     "AND (h.estado = 'guardado'\n",
+     "AND (h.estado = 'nunca'\n",
+     "tests_entrada"),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
     # `test_so_se_da_um_passo_de_cada_vez_e_para_a_frente`.
@@ -11262,6 +11312,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_ponto_de_levantamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",
+    # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
+    "test_avisos_guardados",
 )
 
 
