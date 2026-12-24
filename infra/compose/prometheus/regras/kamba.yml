@@ -249,7 +249,9 @@ groups:
       # Uma resposta do bot que nao chega ao cliente nao fica muda do nosso lado
       # (ADR-L015 §P6, e as invariantes I1 e I3 da skill `conversa-do-cliente`).
       # As tres series vem do `/metrics` do consumidor `outbound`, que as expoe
-      # desde o KAM-353; antes so a base as via. Nascem a 1 (o `exposicao()` da
+      # desde o KAM-353 (antes so a base as via), e do anfitriao do HND, raspado
+      # desde o KAM-449: os avisos da passagem e as respostas de um colega escritas
+      # no Chatwoot saem de la (`job` `hnd`). Nascem a 1 (o `exposicao()` da
       # saida e o do guarda so emitem a serie etiquetada no primeiro
       # acontecimento), e por isso levam o remedio do «nasceu» do cabecalho. A
       # severidade e a janela de cada uma sao *proposta*.
@@ -265,7 +267,7 @@ groups:
           severity: P3
           componente: worker-canal
         annotations:
-          resumo: Uma resposta do bot nao saiu porque a janela de 24 h do cliente fechou.
+          resumo: Uma resposta ao cliente nao saiu porque a janela de 24 h dele fechou.
           qual_tenant: Le-se do campo tenant_id do registo `janela_fechada`; a metrica nao leva etiqueta de tenant (OBS-I).
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 

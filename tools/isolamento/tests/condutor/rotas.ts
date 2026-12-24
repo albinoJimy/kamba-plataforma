@@ -241,6 +241,12 @@ const SONDAS: readonly Sonda[] = [
     caminho: "/healthz",
   },
   {
+    item: "rota:pay:app:criarApp:GET:/metrics",
+    modulo: "services/pay/src/app.ts",
+    fabrica: "criarApp",
+    caminho: "/metrics",
+  },
+  {
     item: "rota:com:app:createApp:GET:/healthz",
     modulo: "services/com/src/app.ts",
     fabrica: "createApp",

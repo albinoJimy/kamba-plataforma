@@ -16,8 +16,8 @@
 |---|---|---|
 | Logs JSON sem conteúdo | `packages/core-ts/src/logger/`, `libs/py-core/src/kamba_core/logger/` | **Activo desde o KAM-068.** Os cinco serviços instalam o *logger*; o gate 2 recusa quem escreva fora dele e o gate 6 corre o X-11 |
 | Métricas | 34 módulos, 163 nomes distintos | **Declaradas 165; alcançáveis em `compose` 51** — ver §2 |
-| Exposição | `/metrics` no GWY (3010), no COM (3002) e no AGR (8000) | O AGR nasceu com este ticket |
-| Recolha | [`../infra/compose/prometheus/prometheus.yml`](../infra/compose/prometheus/prometheus.yml) | Três alvos, por `dns_sd_configs` |
+| Exposição | `/metrics` em cada serviço construído por nós, menos o `offboarding-dados` | A porta de cada um lê-se no `prometheus.yml` |
+| Recolha | [`../infra/compose/prometheus/prometheus.yml`](../infra/compose/prometheus/prometheus.yml) | A lista lê-se no ficheiro. Cada serviço construído por nós tem alvo ou dispensa escrita (`tools/compose_prod/tests/test_alvos.py`, KAM-449) |
 | Regras de alerta | [`../infra/compose/prometheus/regras/kamba.yml`](../infra/compose/prometheus/regras/kamba.yml) | **8 regras, que cobrem 4 das 12 linhas** do §9.2 — ver §3 |
 | Comportamento das regras | [`../infra/compose/prometheus/regras/testes/kamba_test.yml`](../infra/compose/prometheus/regras/testes/kamba_test.yml) | 17 casos, `promtool test rules` |
 | Encaminhamento | [`../infra/compose/alertmanager/alertmanager.yml`](../infra/compose/alertmanager/alertmanager.yml) | Por severidade. **Não notifica** — ver §4 |
@@ -317,3 +317,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.24 | Novembro 2026 | **KAM-251**: o consumidor `dono` raspado (`job` `onboarding_provisionamento`), e a `tenant_guard_tecto_recusado_total` servida por quatro processos. Nenhuma contagem muda. Número provisório: renumera-se na integração. | Equipa KAMBÁ |
 | 1.25 | Dezembro 2026 | KAM-335: o `esperados` do agregador passa a **12**, com o gate 5 ligado por decisão do fundador de 2026-12-10. Só a contagem citada muda | Equipa KAMBÁ |
 | 1.26 | Dezembro 2026 | KAM-418: o `esperados` do agregador passa a **13**, com o *gate* 4 partido em dois *jobs* (as partes e o que as junta). | Equipa KAMBÁ (redigido por agente) |
+| 1.27 | Dezembro 2026 | **KAM-449**: o anfitrião do HND, o `pay` e o `com-pagamentos` passam a ser raspados, e as linhas «Exposição» e «Recolha» do §1 deixam de copiar listas, que diziam três. As contagens do §2 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
