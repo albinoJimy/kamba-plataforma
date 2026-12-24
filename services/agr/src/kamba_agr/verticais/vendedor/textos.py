@@ -23,7 +23,9 @@ from .arestas import (
     ARTIGO_EM_FALTA,
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
+    CANCELAMENTO_POR_CONFIRMAR,
     CARRINHO_CHEIO,
+    CARRINHO_LARGADO,
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
@@ -40,6 +42,7 @@ from .arestas import (
     PAGAMENTO_DECLARADO,
     PAGAMENTO_JA_PAGO,
     PAGAMENTO_QUAL_PEDIDO,
+    PEDIDO_CONTINUA_REGISTADO,
     PEDIDO_NAO_ENCONTRADO,
     PEDIDO_POR_VERIFICAR,
     PESQUISA_EXPIRADA,
@@ -51,6 +54,7 @@ from .arestas import (
     STALE_CONFIRMATION,
     TERMO_AMBIGUO,
     TERMO_DESCONHECIDO,
+    TIRAR_OU_MANTER,
 )
 
 #
@@ -68,8 +72,8 @@ MSG_REPETIR: Final = (
 )
 
 #: KAM-341 (defeito 5): a resposta ao «Cancelar», que saia com o texto de fora
-#: de ambito. Nao diz «cancelei a encomenda»: o botao larga o carrinho, e nao
-#: ha encomenda nenhuma a cancelar.
+#: de ambito. Nao diz «cancelei a encomenda»: o botao larga o carrinho. **So sai
+#: sem encomenda por concluir**; com ela, sai o `TEXTOS_DO_CANCELAMENTO` (KAM-460).
 MSG_CANCELADO: Final = (
     "Está bem, não avanço com esse pedido. Se quiser outra coisa, diga-me o que procura."
 )
@@ -201,6 +205,46 @@ TEXTOS_DA_JORNADA: Final = {
     "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
 }
 
+#: KAM-460. ***Proposta* ao fundador.** O «cancelar» com uma encomenda no COM, que ele nao
+#: cancela. As que oferecem o colega acabam na pergunta do colega, para o «sim» lhe responder (KAM-341),
+#: e so saem pelo `safe_reply`: as referencias vem do COM. As tres ultimas sao avisos, sem elas.
+TEXTOS_DO_CANCELAMENTO: Final = {
+    "continua": (
+        "O seu pedido {pedido} continua registado. Se o quer cancelar, não o consigo fazer por "
+        "aqui. Prefere falar com um colega da loja?"
+    ),
+    "continuam": (
+        "Os seus pedidos {pedidos} continuam registados. Se os quer cancelar, não o consigo "
+        "fazer por aqui. Prefere falar com um colega da loja?"
+    ),
+    "continuam_e_mais": (
+        "Tem vários pedidos que continuam registados, e os mais recentes são {pedidos}. Se os "
+        "quer cancelar, não o consigo fazer por aqui. Prefere falar com um colega da loja?"
+    ),
+    "por_confirmar": (
+        "Não consegui confirmar se tem algum pedido registado na loja, e por isso não lhe digo "
+        "que ficou cancelado. Prefere falar com um colega da loja?"
+    ),
+    # O cliente escreveu uma referencia que nao e de nenhuma encomenda por concluir dele.
+    "por_achar": (
+        "Não encontro o pedido {pedido} entre os seus pedidos por concluir, e por isso não lhe "
+        "digo que ficou cancelado. Prefere falar com um colega da loja?"
+    ),
+    "nenhum": (
+        "Não encontro nenhum pedido seu por concluir. Prefere falar com um colega da loja?"
+    ),
+    "fica_como_esta": "Está bem, não cancelei nada. Se precisar de outra coisa, diga-me.",
+    "carrinho_largado": "Está bem, esvaziei o carrinho.",
+    "aviso_continua": (
+        "O que já tinha encomendado continua registado, e não o consigo cancelar por aqui. "
+        "Para isso, pode falar com um colega da loja."
+    ),
+    "aviso_por_confirmar": (
+        "Não consegui confirmar o que tem registado na loja. Para cancelar um pedido, pode "
+        "falar com um colega da loja."
+    ),
+}
+
 #: KAM-426. Aprovados pelo fundador a 2026-12-22, registados em `canon/textos-ao-cliente.yaml`.
 TEXTOS_DA_ENCOMENDA: Final = {
     # Nao se percebeu quantas unidades. A resposta pode ser so o numero.
@@ -243,6 +287,8 @@ TEXTOS_DO_CARRINHO: Final = {
         "Não consegui mudar o carrinho agora, e ficou como estava. Pode tentar outra vez, "
         "ou falar com um colega da loja."
     ),
+    # KAM-461, *proposta*. Vem por baixo do nome do artigo.
+    "tirar_ou_manter": "Quer tirar este artigo do carrinho, ou mantê-lo?",
     # Estas duas vem por baixo do nome do artigo.
     "retirado": "Este artigo saiu do carrinho, porque já não está à venda.",
     "retirado_sem_stock": (
@@ -355,6 +401,10 @@ FRASE_DO_AVISO: Final = {
     ARTIGO_RETIRADO: TEXTOS_DO_CARRINHO["retirado"],
     ARTIGO_RETIRADO_SEM_STOCK: TEXTOS_DO_CARRINHO["retirado_sem_stock"],
     QUAL_DAS_OPCOES: TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"],
+    CARRINHO_LARGADO: TEXTOS_DO_CANCELAMENTO["carrinho_largado"],
+    PEDIDO_CONTINUA_REGISTADO: TEXTOS_DO_CANCELAMENTO["aviso_continua"],
+    CANCELAMENTO_POR_CONFIRMAR: TEXTOS_DO_CANCELAMENTO["aviso_por_confirmar"],
+    TIRAR_OU_MANTER: TEXTOS_DO_CARRINHO["tirar_ou_manter"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta

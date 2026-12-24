@@ -73,11 +73,10 @@ class Conversa(_Conversa):
         self.fora_do_turno: Any = None
         super().__init__(
             jornada=True,
-            tradutor=True,
             backend=Loja(catalogo or (AZUL, VERDE, CALCA)),
             opcoes_abertas=self._no_ecra,
             registar_escolha=lambda _tenant, oque: self.contadas.append(oque),
-            **{"varias_linhas": True, **extra},
+            **{"varias_linhas": True, "tradutor": True, **extra},
         )
 
     def _no_ecra(self, _estado: Any) -> Aberta | None:
@@ -859,6 +858,7 @@ def por_declarar(pedem: dict[str, str]) -> list[str]:
         **textos.TEXTOS_DA_ENCOMENDA,
         **textos.TEXTOS_DO_CARRINHO,
         **textos.TEXTOS_DAS_ESCOLHAS,
+        **textos.TEXTOS_DO_CANCELAMENTO,
     }
     cobertas = {todos[t] for t in declarados}
     return sorted(nome for nome, valor in pedem.items() if valor not in cobertas)
