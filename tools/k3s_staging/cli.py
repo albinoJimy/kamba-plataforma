@@ -13,7 +13,7 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, dados_do_cliente, definicoes,
-    dias_marcados, entregas, escolhas, fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint,
+    dias_marcados, entregas, escolhas, estado_da_venda, fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint,
     lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, reembolsos, reserva_cli, stock, valores,
     yaml_estrito,
 )
@@ -74,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(k)
     d = comandos.add_parser("dados-do-cliente", help="o nome e o numero antes da encomenda em staging, no no: medicao, nao gate (KAM-394)")
     jornada.argumentos(d)
+    w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
+    jornada.argumentos(w)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
     # O lote conhece as que se correm sozinhas, e mais nenhuma: uma medicao nova entra sem se escrever outra vez.
@@ -145,6 +147,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return carrinho_guardado.comando(raiz, opcoes)
         if opcoes.comando == "dados-do-cliente":
             return dados_do_cliente.comando(raiz, opcoes)
+        if opcoes.comando == "estado-da-venda":
+            return estado_da_venda.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

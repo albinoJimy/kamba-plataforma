@@ -89,6 +89,7 @@ from .guardas.classificador import ClassificadorDeGuarda
 from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
 from .verticais.vendedor.apoio import TTL_DO_CARRINHO_S
 from .verticais.vendedor.classificador import ClassificadorDeEscolha, ClassificadorDeIntencao
+from .verticais.vendedor.estado_da_venda import passo_do_turno
 from .verticais.vendedor.identificacao import separar
 from .grafos import (
     PoliticaDoTurno,
@@ -124,6 +125,7 @@ from .ligacao import (
     ligar_para_leitura,
     ligar_para_llm,
     ligar_para_mensagens,
+    ligar_para_o_estado_da_venda,
     ligar_para_tools,
     ligar_para_tranca,
 )
@@ -141,6 +143,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
+from .tls.estado_da_venda import GuardaDoEstadoDaVenda
 from .tls.embeddings import consulta_vectorial
 from .tls.get_store_info import executar_com_pontos
 from .tls.idx import LIMIAR_DO_RRF, LigacaoVectorial, executores_do_idx
@@ -454,6 +457,9 @@ VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
 #: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
 #: prazo nao vem na proposta, e o resumo sai sem essa linha.
 VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
+#: KAM-416. O AGR guarda em que ponto ficou a venda no fim de cada turno: so `ligada` o liga.
+#: Nao muda resposta nenhuma ao cliente. Desligada, a leitura fica com o que a conversa ja tinha.
+VARIAVEL_DO_ESTADO_DA_VENDA = "KAMBA_ESTADO_DA_VENDA"
 
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
@@ -1420,6 +1426,13 @@ def main() -> int:
             portas_do_grafo["orcamentos"].libertar,
             portas_do_grafo["pagamentos_manuais"].ao_dono_escrever,
         ),
+        ao_acabar=GuardaDoEstadoDaVenda(
+            ligar_para_o_estado_da_venda,
+            passo_do_turno,
+            aviso=lambda motivo: log.warn(outcome="estado_da_venda", error_code=motivo),
+        ).ao_acabar
+        if os.environ.get(VARIAVEL_DO_ESTADO_DA_VENDA, "") == "ligada"
+        else None,
     )
     aplicacao = create_app(
         rotas_internas=[
