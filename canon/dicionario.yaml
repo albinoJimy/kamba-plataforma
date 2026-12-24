@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.213"
+versao_dicionario: "1.214"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -8216,7 +8216,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, CARRINHO_GUARDADO}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8263,6 +8263,7 @@ entradas:
       - "CANCELAMENTO_POR_CONFIRMAR"
       - "TIRAR_OU_MANTER"
       - "SEM_PEDIDOS_POR_CONCLUIR"
+      - "CARRINHO_GUARDADO"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8310,11 +8311,13 @@ entradas:
       - "CANCELAMENTO_POR_CONFIRMAR"
       - "TIRAR_OU_MANTER"
       - "SEM_PEDIDOS_POR_CONCLUIR"
+      - "CARRINHO_GUARDADO"
     nomes_nota:
+      - "CARRINHO_GUARDADO"
+      - "cart_build"
       - "SEM_PEDIDOS_POR_CONCLUIR"
       - "QUAL_DAS_OPCOES"
       - "FALHA_DE_MOMENTO"
-      - "cart_build"
       - "QUANTIDADE_EM_FALTA"
       - "QUANTIDADE_ACIMA_DO_MAXIMO"
       - "PEDIDO_NAO_ENCONTRADO"
@@ -9694,7 +9697,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9703,6 +9706,8 @@ entradas:
       - "enc:{numero_publico}"
       - "pago:{numero_publico}"
       - "pagar:{numero_publico}"
+      - "cart:retomar:{saved_cart_id}"
+      - "cart:largar:{saved_cart_id}"
     nomes:
       - "opt"
       - "sku"
@@ -9713,6 +9718,10 @@ entradas:
       - "numero_publico"
       - "pago"
       - "pagar"
+      - "cart"
+      - "retomar"
+      - "saved_cart_id"
+      - "largar"
     nomes_nota:
       - "lista"
       - "buttons"
@@ -9775,11 +9784,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.12.0"
+    canonico: "1.13.0"
     literais:
-      - "1.12.0"
+      - "1.13.0"
     nomes: []
     nomes_nota:
+      - "CARRINHO_GUARDADO"
+      - "cart"
       - "payment_resume"
       - "pay"
       - "classify"
@@ -10722,15 +10733,18 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Vinte e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone"
+    canonico: "Vinte e cinco, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/save-cart, /internal/saved-cart, /internal/drop-cart"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
+      - "save"
+      - "cart"
+      - "saved"
+      - "drop"
       - "delivery"
       - "zones"
-      - "save"
       - "zone"
       - "import"
       - "catalog"
@@ -10752,7 +10766,6 @@ entradas:
       - "view"
       - "screen"
       - "propose"
-      - "cart"
       - "create"
       - "OrderIntent"
       - "ctx"
@@ -27122,6 +27135,214 @@ entradas:
       - "Confirmacao.lembrete"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Interruptor do carrinho guardado"
+    canonico: "KAMBA_CARRINHO_GUARDADO"
+    literais:
+      - "KAMBA_CARRINHO_GUARDADO"
+    nomes:
+      - "KAMBA_CARRINHO_GUARDADO"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Interruptor do lembrete do carrinho"
+    canonico: "KAMBA_LEMBRETE_DO_CARRINHO"
+    literais:
+      - "KAMBA_LEMBRETE_DO_CARRINHO"
+    nomes:
+      - "KAMBA_LEMBRETE_DO_CARRINHO"
+    nomes_nota:
+      - "lembretes"
+      - "onboarding"
+      - "web"
+      - "KAMBA_LEMBRETES"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Carrinho guardado"
+    canonico: "platform.saved_carts(saved_cart_id, tenant_id, contact_id, draft_id, linhas, total_minor, estado, order_id, criado_at, mexido_at, expira_at, fechado_at)"
+    literais:
+      - "platform.saved_carts(saved_cart_id, tenant_id, contact_id, draft_id, linhas, total_minor, estado, order_id, criado_at, mexido_at, expira_at, fechado_at)"
+    nomes:
+      - "platform.saved_carts"
+      - "saved_cart_id"
+      - "tenant_id"
+      - "contact_id"
+      - "draft_id"
+      - "linhas"
+      - "total_minor"
+      - "estado"
+      - "order_id"
+      - "criado_at"
+      - "mexido_at"
+      - "expira_at"
+      - "fechado_at"
+    nomes_nota:
+      - "aberto"
+      - "tenant_id"
+      - "contact_id"
+      - "saved_carts_aberto_uq"
+      - "FORCE"
+      - "kamba_app"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Linhas do carrinho guardado"
+    canonico: "saved_carts.linhas = [{sku, qty, preco_minor}]"
+    literais:
+      - "saved_carts.linhas"
+      - "[{sku, qty, preco_minor}]"
+    nomes:
+      - "saved_carts.linhas"
+      - "sku"
+      - "qty"
+      - "preco_minor"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Estado do carrinho guardado"
+    canonico: "saved_carts.estado ∈ {aberto, encomendado, largado, substituido, expirado}"
+    literais:
+      - "saved_carts.estado"
+      - "aberto"
+      - "encomendado"
+      - "largado"
+      - "substituido"
+      - "expirado"
+    nomes:
+      - "saved_carts.estado"
+      - "aberto"
+      - "encomendado"
+      - "largado"
+      - "substituido"
+      - "expirado"
+    nomes_nota:
+      - "encomendado"
+      - "order_id"
+      - "expirado"
+      - "aberto"
+      - "expira_at"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Última mexida"
+    canonico: "mexido_at"
+    literais:
+      - "mexido_at"
+    nomes:
+      - "mexido_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Rotas do carrinho guardado"
+    canonico: "POST /internal/save-cart, POST /internal/saved-cart, POST /internal/drop-cart"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "propose"
+      - "cart"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "O id do guardado, na API e na conversa"
+    canonico: "guardado_id, cart.guardado_id"
+    literais:
+      - "guardado_id"
+      - "cart.guardado_id"
+    nomes:
+      - "guardado_id"
+      - "cart.guardado_id"
+    nomes_nota:
+      - "saved_cart_id"
+      - "save"
+      - "cart"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "O turno que trouxe o carrinho"
+    canonico: "cart.retomado_em"
+    literais:
+      - "cart.retomado_em"
+    nomes:
+      - "cart.retomado_em"
+    nomes_nota:
+      - "turn_id"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Aviso do carrinho retomado"
+    canonico: "CARRINHO_GUARDADO"
+    literais:
+      - "CARRINHO_GUARDADO"
+    nomes:
+      - "CARRINHO_GUARDADO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Botões do lembrete"
+    canonico: "cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}"
+    literais:
+      - "cart:retomar:{saved_cart_id}"
+      - "cart:largar:{saved_cart_id}"
+    nomes:
+      - "cart"
+      - "retomar"
+      - "saved_cart_id"
+      - "largar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Dias que se guarda"
+    canonico: "carrinho.guardar_dias"
+    literais:
+      - "carrinho.guardar_dias"
+    nomes:
+      - "carrinho.guardar_dias"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Lembrar o carrinho"
+    canonico: "carrinho.lembrar"
+    literais:
+      - "carrinho.lembrar"
+    nomes:
+      - "carrinho.lembrar"
+    nomes_nota:
+      - "booleano"
+      - "true"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Minutos até ao lembrete"
+    canonico: "carrinho.lembrar_apos_min"
+    literais:
+      - "carrinho.lembrar_apos_min"
+    nomes:
+      - "carrinho.lembrar_apos_min"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Motivos do lembrete do carrinho"
+    canonico: "reminders.motivo"
+    literais:
+      - "reminders.motivo"
+    nomes:
+      - "reminders.motivo"
+    nomes_nota:
+      - "CARRINHO_FECHADO"
+      - "SEM_ARTIGOS_A_VENDA"
+      - "CLIENTE_ACTIVO"
+      - "HORAS_DE_SILENCIO"
+    variantes_literais: []
+  - seccao: "3.100"
+    conceito: "Chave do lembrete do carrinho"
+    canonico: "{saved_cart_id}:reminder:carrinho"
+    literais:
+      - "{saved_cart_id}:reminder:carrinho"
+    nomes:
+      - "saved_cart_id"
+      - "reminder"
+      - "carrinho"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -29133,6 +29354,25 @@ tabelas:
     assinatura: "platform.reminders(reminder_id, tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate, estado, motivo, chave, criado_at, atualizado_at, tratado_at)"
     seccao: "3.97"
     conceito: "Fila de lembretes"
+  - nome: "saved_carts"
+    esquema: "platform"
+    colunas:
+      - "saved_cart_id"
+      - "tenant_id"
+      - "contact_id"
+      - "draft_id"
+      - "linhas"
+      - "total_minor"
+      - "estado"
+      - "order_id"
+      - "criado_at"
+      - "mexido_at"
+      - "expira_at"
+      - "fechado_at"
+    aberta: false
+    assinatura: "platform.saved_carts(saved_cart_id, tenant_id, contact_id, draft_id, linhas, total_minor, estado, order_id, criado_at, mexido_at, expira_at, fechado_at)"
+    seccao: "3.100"
+    conceito: "Carrinho guardado"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -31201,6 +31441,16 @@ dominios:
       - "cancelado"
     seccao: "3.97"
     conceito: "Estado de um lembrete"
+    so_no_registo: false
+  - coluna: "saved_carts.estado"
+    valores:
+      - "aberto"
+      - "encomendado"
+      - "largado"
+      - "substituido"
+      - "expirado"
+    seccao: "3.100"
+    conceito: "Estado do carrinho guardado"
     so_no_registo: false
 
 variantes:

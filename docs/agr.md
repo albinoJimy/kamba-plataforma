@@ -1282,6 +1282,20 @@ Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções sae
 **Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;
 e uma imagem com botões e mais de 1 024 caracteres sai como antes, porque a base recusa imagem com lista.
 
+**O carrinho guardado (KAM-393, atrás de `KAMBA_CARRINHO_GUARDADO`, desligada; só vale com o de várias linhas).** Cada mudança do
+carrinho guarda-se no COM (`carrinhos_guardados.py`), e passada a meia hora do *checkpoint* é de lá que ele volta
+(`vendedor/guardado.py`). Volta com uma saudação, com «o meu carrinho», com um botão antigo do carrinho e com um «Confirmar» já
+vencido, que **mostra e não cria**. Nunca se mostra o que se guardou: as linhas vão ao `propose-cart`, e o resumo leva o preço, o
+stock e um botão de agora. O que já não se vende sai, com a razão dita.
+
+- **Quem saúda e pede outra coisa** recebe a outra coisa. Se juntar um artigo, começa um carrinho novo, que substitui o
+  guardado, e di-lo.
+- **Guardar nunca tira a resposta.** Com o COM em baixo o carrinho da conversa continua bom, e a mudança seguinte volta a guardar.
+- **«Largar carrinho»**, no lembrete, larga o carrinho desse lembrete. Se o cliente já tem outro à vista, mostra-lhe esse.
+
+**Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a largar deixa-o guardado, e o lembrete ainda
+pode sair, com o botão de o largar.
+
 **«Cancelar» com uma encomenda registada (KAM-460).** O «cancelar», escrito ou tocado, larga o carrinho e lê no COM as encomendas
 por concluir do contacto (`Dependencias.encomendas_abertas`, uma porta e não uma *tool*: o modelo não entra). Se houver alguma, o
 `safe_reply` diz que continua registada, com até três referências, e oferece um colega. Se o cliente escreveu uma referência, fala-se só
@@ -2458,3 +2472,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.39 | 2026-12-24 | KAM-458 | §7-F: o tradutor de escolhas (`escolhas.py`, `opcoes_abertas.py` e `vendedor/perguntas.py`), atrás de flag desligada, e o que sai acima de 1 024 caracteres com botões |
 | 1.40 | 2026-12-24 | KAM-460 | §7-F: o «cancelar» com uma encomenda registada diz que ela continua (`cancelamento.py`), e «quero a azul» na lista de tirar pergunta antes de tirar (KAM-461) |
 | 1.41 | 2026-12-24 | KAM-409 | §7-F: a consulta das encomendas por concluir, a retoma do pagamento e a lista do «paguei», atrás de flag desligada |
+| 1.42 | 2026-12-24 | KAM-393 | §7-F: o carrinho guardado entre conversas (`carrinhos_guardados.py` e `vendedor/guardado.py`) e os botões do lembrete, atrás de flag desligada |

@@ -12,8 +12,8 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, carrinho, consulta, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs, jornada, lembretes, lint,
-    passagem_falhada, stock, valores, yaml_estrito,
+    aplicar, atendimento, carrinho, carrinho_guardado, consulta, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs,
+    jornada, lembretes, lint, passagem_falhada, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -52,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(q)
     r = comandos.add_parser("lembretes", help="um lembrete depois de um reinicio em staging, no no: medicao, nao gate (KAM-438)")
     jornada.argumentos(r)
+    k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
+    jornada.argumentos(k)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     try:
@@ -85,6 +87,8 @@ def main(argv: list[str] | None = None) -> int:
             return entregas.comando(raiz, opcoes)
         if opcoes.comando == "lembretes":
             return lembretes.comando(raiz, opcoes)
+        if opcoes.comando == "carrinho-guardado":
+            return carrinho_guardado.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

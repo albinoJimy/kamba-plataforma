@@ -7,6 +7,7 @@ duplo dele com as tres rotas do carrinho guardado. O outro lado mede-se em
 
 from __future__ import annotations
 
+import asyncio
 import unittest
 import uuid
 from typing import Any
@@ -291,6 +292,17 @@ class TestVoltar(ComCarrinhoGuardado):
     def test_quem_pede_outra_coisa_nao_recebe_o_carrinho(self) -> None:
         self.deixar_a_meio()
         self.diz("tem perfume rosa?")
+        self.assertNotIn(GUARDADO, self.texto)
+        self.assertEqual(self.com.quantas(SAVED), 0)
+
+    def test_quem_sauda_e_pede_outra_coisa_no_mesmo_lote_quer_a_outra_coisa(self) -> None:
+        self.deixar_a_meio()
+        entrada = self.conversa.entrada()
+        entrada["messages"] = [
+            {"role": "user", "content": t, "id": f"m{i}"} for i, t in enumerate(("bom dia", "tem perfume rosa?"))
+        ]
+        entrada["mensagens_do_turno"] = ("m0", "m1")
+        asyncio.run(self.conversa.grafo.ainvoke(entrada, self.conversa.config))
         self.assertNotIn(GUARDADO, self.texto)
         self.assertEqual(self.com.quantas(SAVED), 0)
 

@@ -405,6 +405,10 @@ REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
 #: ensaios sao o `tests/test_fila_de_lembretes_schema.py` e o `tests_servicos/test_lembretes.py`.
 REV_FILA_DE_LEMBRETES = _revisao_por_glob("*_fila_de_lembretes.py")
 LEMBRETES = "services/com/src/lembretes"
+#: KAM-393: o carrinho guardado. O numero da revisao e provisorio, como o da fila.
+REV_CARRINHOS_GUARDADOS = _revisao_por_glob("*_carrinhos_guardados.py")
+CARRINHOS = "services/com/src/carrinhos"
+GUARDADO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/guardado.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9227,6 +9231,63 @@ MUTACOES = [
      "AND m.status = 'approved' AND m.bloqueado_em",
      "AND m.bloqueado_em",
      "tests_servicos"),
+    # ------------------------------ KAM-393 (carrinho guardado)
+    #
+    # Dois carrinhos abertos do mesmo cliente: `test_um_aberto_por_contacto_e_os_fechados_que_forem_precisos`.
+    ("carrinho guardado: um contacto fica com dois abertos", REV_CARRINHOS_GUARDADOS,
+     "CREATE UNIQUE INDEX saved_carts_aberto_uq",
+     "CREATE INDEX saved_carts_aberto_uq",
+     "tests"),
+    # `test_a_encomenda_fecha_o_carrinho_de_que_nasceu`.
+    ("carrinho guardado: a encomenda nao o fecha", f"{CARRINHOS}/guardados.ts",
+     "  if (fechado === undefined) return;\n",
+     "  if (fechado !== undefined || fechado === undefined) return;\n",
+     "tests_entrada"),
+    # `test_concorrente_a_encomenda_que_nasce_enquanto_o_job_escolhe_ganha`.
+    ("carrinho guardado: a volta nao tranca o carrinho", f"{CARRINHOS}/consultas.ts",
+     "  SELECT saved_cart_id FROM platform.saved_carts\n   WHERE tenant_id = $1 AND saved_cart_id = $2::uuid\n     FOR UPDATE\n",
+     "  SELECT saved_cart_id FROM platform.saved_carts\n   WHERE tenant_id = $1 AND saved_cart_id = $2::uuid\n",
+     "tests_entrada"),
+    # `test_permanente_janela_fechada_ou_sem_consentimento_nunca_sai`.
+    ("carrinho guardado: lembra quem nao consentiu", f"{CARRINHOS}/lembrete.ts",
+     "if (semConsentimento !== null) return",
+     "if (semConsentimento === \"nunca\") return",
+     "tests_entrada"),
+    # `test_a_encomenda_de_outro_carrinho_nao_fecha_este_mas_cala_o_lembrete`.
+    ("carrinho guardado: lembra quem ja encomendou", f"{CARRINHOS}/consultas.ts",
+     "AND e.criado_at >= c.mexido_at) AS aberto",
+     "AND e.criado_at >= c.mexido_at AND false) AS aberto",
+     "tests_entrada"),
+    # `test_largar_cala_o_lembrete_e_um_botao_antigo_nao_larga_o_novo`.
+    ("carrinho guardado: largar nao cala o lembrete", f"{CARRINHOS}/guardados.ts",
+     '  await desmarcar(cliente, tenantId, "carrinho", guardadoId);\n}\n\nasync function guardarUm(',
+     "}\n\nasync function guardarUm(",
+     "tests_entrada"),
+    # `test_o_cliente_a_escrever_ou_a_loja_que_desligou_adiam`.
+    ("carrinho guardado: lembra quem esta a escrever", f"{CARRINHOS}/lembrete.ts",
+     "if (escreveu !== null && ",
+     "if (escreveu === undefined && ",
+     "tests_entrada"),
+    # `test_largar_um_antigo_nao_tira_o_novo`.
+    ("carrinho guardado: o botao antigo larga o novo", GUARDADO_NO_AGR,
+     "    if vivo is not None and not e_o_da_conversa:\n",
+     "    if vivo is None and not e_o_da_conversa:\n",
+     "agr_unit"),
+    # `test_revalida_o_preco_e_o_stock`.
+    ("carrinho guardado: nao diz que o preco mudou", GUARDADO_NO_AGR,
+     '"precos": {l.sku: l.preco_minor for l in lido.linhas if l.preco_minor is not None},',
+     '"precos": {},',
+     "agr_unit"),
+    # `test_quem_sauda_e_pede_outra_coisa_no_mesmo_lote_quer_a_outra_coisa`.
+    ("carrinho guardado: quem saudou e pediu outra coisa recebe o carrinho", GUARDADO_NO_AGR,
+     "    return any(chamam) and all(\n",
+     "    return any(chamam) or all(\n",
+     "agr_unit"),
+    # `test_cancelar_larga_o_guardado_a_vista_ou_vencido`.
+    ("carrinho guardado: cancelar deixa-o guardado", GUARDADO_NO_AGR,
+     "    for _ in range(2):\n",
+     "    for _ in range(0):\n",
+     "agr_unit"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
@@ -9808,10 +9869,12 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     )
     # KAM-438: e o condutor das marcacoes, que o `tests_servicos/test_lembretes.py` lanca.
     (destino / "services" / "com" / "tests").mkdir()
-    shutil.copy(
-        RAIZ / "services" / "com" / "tests" / "marcacoes_runner.ts",
-        destino / "services" / "com" / "tests" / "marcacoes_runner.ts",
-    )
+    # KAM-393: e o do carrinho guardado, que o `tests_entrada/test_carrinho_guardado.py` lanca.
+    for condutor in ("marcacoes_runner.ts", "carrinhos_runner.ts"):
+        shutil.copy(
+            RAIZ / "services" / "com" / "tests" / condutor,
+            destino / "services" / "com" / "tests" / condutor,
+        )
     shutil.copytree(RAIZ / "ci", destino / "ci", ignore=shutil.ignore_patterns("coverage", "sbom"))
     # KAM-028: **um** ficheiro de `docs/`, e nao a pasta. O
     # `test_os_kinds_que_faltam_ao_kam032_estao_registados` le a lista de
@@ -10599,6 +10662,8 @@ MODULOS_DO_AGR_UNIT = (
     # `KAM-458:` das escolhas sobreviviam todas.
     "test_escolhas",
     "test_consulta_da_encomenda",
+    # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
+    "test_carrinho_guardado",
 )
 
 
