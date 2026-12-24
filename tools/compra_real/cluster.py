@@ -390,7 +390,7 @@ class Pilha(aplicar.PilhaDoCluster):
         self.feitos += 1
         nome = f"{self.PREFIXO}-{self.feitos}"
         objecto = aplicar.trabalho(nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves,
-                                   self.imagens[aplicar.DB])
+                                   self.servicos["postgres"].imagem or "")
         self._cluster("delete", "job", nome, "--ignore-not-found", "--cascade=foreground", "--wait=true")
         try:
             self.cluster.aplicar([gerar.configmap_do_molde(nome, molde), objecto])

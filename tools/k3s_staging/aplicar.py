@@ -286,7 +286,9 @@ def nomes(resolvedor: str) -> dict:
     }
 
 
-def completar(objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: dict[str, str]) -> dict:
+def completar(
+    objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: dict[str, str], imagem_de_espera: str,
+) -> dict:
     """O manifesto versionado, com o que nao se versiona."""
     if objecto["kind"] not in ("Deployment", "CronJob") or objecto["metadata"]["name"] == gerar.DNS:
         return objecto
@@ -300,8 +302,8 @@ def completar(objecto: dict, imagens: dict[str, str], resolvedor: str, marcas: d
     if origem:
         modelo["spec"]["containers"][0]["image"] = imagens[origem]
     for entrada in modelo["spec"].get("initContainers", []):
-        # KAM-309: a espera e um `python -c`, e quem tem o `python` e a imagem da base.
-        entrada["image"] = imagens[DB]
+        # KAM-309 e KAM-459: a espera e o `pg_isready` da imagem do `postgres`, que nao muda com a release.
+        entrada["image"] = imagem_de_espera
     modelo["metadata"]["annotations"] = {"kamba/resumo": marcas[objecto["metadata"]["name"]]}
     if modelo["spec"]["dnsPolicy"] == "None":
         modelo["spec"]["dnsConfig"] = nomes(resolvedor)
@@ -446,7 +448,7 @@ ESPERA_PELA_BASE = gerar.ESPERA_PELA_BASE
 
 def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: tuple[int, int],
              memoria: list[tuple[str, str]], redes: tuple[str, ...], recursos: dict, chaves: list[str] | None = None,
-             imagem_da_base: str = "") -> dict:
+             imagem_de_espera: str = "") -> dict:
     """Um passo unico, com o mesmo endurecimento dos servicos, e o seu molde.
 
     Sem `chaves`, a forma de antes do KAM-294: o trabalho monta um Secret proprio (`_segredo`),
@@ -457,7 +459,7 @@ def trabalho(nome: str, imagem: str, comando: list[str], resolvedor: str, dono: 
         pares.append(gerar.montagem_do_segredo_proprio(nome))
         return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, [])
     pares.append(gerar.montagem_dos_segredos(f"{nome}-segredos", chaves))
-    entrada = [gerar.contentor_de_espera(imagem_da_base or imagem)]
+    entrada = [gerar.contentor_de_espera(imagem_de_espera)]
     return _job(nome, imagem, comando, resolvedor, dono, redes, recursos, pares, entrada)
 
 
@@ -591,7 +593,8 @@ class PilhaDoCluster:
         self.feitos += 1
         nome = f"passo-{self.feitos}"
         objecto = trabalho(
-            nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves, self.imagens[DB]
+            nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves,
+            self.servicos["postgres"].imagem or "",
         )
         if literais:
             objecto["spec"]["template"]["spec"]["containers"][0]["env"] = [
@@ -734,8 +737,10 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
         for j in jobs.agendados(jobs.ler(raiz))
     }
 
+    espera = servicos["postgres"].imagem or ""
+
     def dos(quais: Iterable[str]) -> list[dict]:
-        return [completar(o, imagens, resolvedor, marcas) for n in quais for o in objectos[f"{n}.yaml"]]
+        return [completar(o, imagens, resolvedor, marcas, espera) for n in quais for o in objectos[f"{n}.yaml"]]
 
     cluster.aplicar(dos(gerar.ESTADO))
     cluster.prontos(gerar.ESTADO)
@@ -751,7 +756,7 @@ def _aplicar(raiz: Path, cluster: Cluster, objectos: lint.Objectos, servicos: di
     cluster.prontos(resto)
     print(f"k3s_staging: {len(servicos)} servicos prontos")
     # KAM-280: os *jobs* por ultimo, quando o que eles abrem ja responde: os moldes e os `CronJob`.
-    agenda = [completar(o, imagens, resolvedor, marcas) for o in objectos.get(jobs.MANIFESTO.rsplit("/", 1)[1], [])]
+    agenda = [completar(o, imagens, resolvedor, marcas, espera) for o in objectos.get(jobs.MANIFESTO.rsplit("/", 1)[1], [])]
     if agenda:
         cluster.aplicar(agenda)
         print(f"k3s_staging: {sum(o['kind'] == 'CronJob' for o in agenda)} jobs agendados")

@@ -1,16 +1,18 @@
 """Compras durante uma instalacao inteira em `staging` (KAM-459): o cliente fica com o assistente?
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e limpa os contactos sinteticos no fim. **Comeca-se antes da
-instalacao e nao a provoca**: espera que o `com` pare e volte, e que o `agr` troque de imagem.
+instalacao e nao a provoca**: espera que o `com` e o `agr` troquem de imagem.
 
 Quatro clientes pedem o mesmo artigo a vez, um pedido a cada 15 s, e cancelam o carrinho que sair. Nada se confirma:
 nao nasce encomenda, nem mudam precos ou stock. No fim conta-se o desfecho de cada pedido e as passagens abertas.
 
-Reprova com uma passagem aberta ou com um pedido entregue e sem resposta. E **inconclusiva** se nenhum pedido apanhou
-a queda: uma instalacao que nao parou o `com` nao mede nada.
+Conta tambem as paragens do `com`, do `idx`, do Chatwoot e do LiteLLM. Reprova com uma passagem aberta ou com um pedido
+entregue
+e sem resposta. E **inconclusiva** se o `com` e o `agr` nao chegaram a trocar de imagem dentro do tempo.
 
 **Limites.** Um pedido que o GWY nao aceitou, por ele proprio estar a ser trocado, conta-se a parte: na vida real a Meta
-volta a manda-lo, e aqui nao. O `com` olha-se de 15 em 15 s, e o tempo de paragem tem esse erro.
+volta a manda-lo, e aqui nao. Os servicos olham-se de 15 em 15 s: o tempo de paragem tem esse erro, e uma paragem mais
+curta pode nao se ver.
 
 `python -m k3s_staging --root .. instalacao --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -37,26 +39,40 @@ def classificar(texto):
     return "outra"
 
 
-def veredicto(desfechos, passagens):
+def veredicto(desfechos, passagens, completa):
     """`(passou, porque)` a partir dos desfechos dos pedidos entregues e do numero de passagens."""
     if passagens or "passagem" in desfechos:
         return False, "um cliente foi entregue a uma pessoa"
     if "sem_resposta" in desfechos:
         return False, "um pedido entregue ficou sem resposta"
-    if "falha_de_momento" not in desfechos:
-        return False, "inconclusivo: nenhum pedido apanhou a queda"
+    if not completa:
+        return False, "inconclusivo: a instalacao nao acabou dentro do tempo"
     return True, "ninguem foi entregue a uma pessoa"
 '''
 
 MEDICAO = r'''
 PEDIDO = "quero comprar carregador"
 CADENCIA_S = 15
+VIGIADOS = ("com", "idx", "chatwoot", "litellm")
+TROCAM = ("com", "agr")
 DEPOIS_S = 120
 
 
 def do_deployment(nome, caminho):
     feito = kubectl("-n", ESPACO, "get", "deployment", nome, "-o", "jsonpath=" + caminho, tempo=30)
     return feito.stdout.strip() if feito.returncode == 0 else None
+
+
+IMAGEM = "{.spec.template.spec.containers[0].image}"
+
+
+def trocado(nome, antes):
+    """O Deployment ja so tem Pods da imagem nova, e prontos."""
+    estado = do_deployment(nome, IMAGEM + "|{.spec.replicas}|{.status.replicas}|{.status.updatedReplicas}|{.status.readyReplicas}")
+    if not estado:
+        return False
+    imagem, *contas = estado.split("|")
+    return imagem != antes and len(set(contas)) == 1
 
 
 def tentar(accao):
@@ -90,29 +106,30 @@ def pedir(cliente):
 
 
 def medir_a_instalacao():
-    imagem = do_deployment("agr", "{.spec.template.spec.containers[0].image}")
-    if not imagem:
-        raise Falhou("a imagem do agr nao se leu")
+    imagens = {nome: do_deployment(nome, IMAGEM) for nome in TROCAM}
+    if not all(imagens.values()):
+        raise Falhou("a imagem do com ou do agr nao se leu")
     pessoas = [Cliente() for _ in range(4)]
     for cliente in pessoas:
         cliente.consentir("ola")
     emitir("pronto", True, clientes=len(pessoas))
-    pedidos, recusados, paragens, parado, acabou, volta = [], 0, [], None, None, 0
+    pedidos, recusados, acabou, volta = [], 0, None, 0
+    paragens, parado = {nome: [] for nome in VIGIADOS}, {}
     inicio = time.monotonic()
     while time.monotonic() - inicio < ESPEC_DURACAO and (acabou is None or time.monotonic() - acabou < DEPOIS_S):
         comeco = time.monotonic()
-        livre = do_deployment("com", "{.status.readyReplicas}")
-        if livre in ("", "0") and parado is None:
-            parado = comeco
-            emitir("o com parou", True, hora=time.strftime("%H:%M:%S", time.gmtime()))
-        elif livre not in (None, "", "0") and parado is not None:
-            paragens.append(round(comeco - parado))
-            parado = None
-            emitir("o com voltou", True, hora=time.strftime("%H:%M:%S", time.gmtime()), parado_s=paragens[-1])
-        if acabou is None and paragens and parado is None:
-            nova = do_deployment("agr", "{.spec.template.spec.containers[0].image}")
-            if nova and nova != imagem:
-                acabou = time.monotonic()
+        for nome in VIGIADOS:
+            livre = do_deployment(nome, "{.status.readyReplicas}")
+            if livre in ("", "0") and nome not in parado:
+                parado[nome] = comeco
+                emitir("parou", True, servico=nome, hora=time.strftime("%H:%M:%S", time.gmtime()))
+            elif livre not in (None, "", "0") and nome in parado:
+                paragens[nome].append(round(comeco - parado.pop(nome)))
+                emitir("voltou", True, servico=nome, hora=time.strftime("%H:%M:%S", time.gmtime()),
+                       parado_s=paragens[nome][-1])
+        if acabou is None and not parado and all(trocado(nome, imagens[nome]) for nome in TROCAM):
+            acabou = time.monotonic()
+            emitir("a instalacao trocou o com e o agr", True, hora=time.strftime("%H:%M:%S", time.gmtime()))
         cliente = pessoas[volta % len(pessoas)]
         volta += 1
         desde = pedir(cliente)
@@ -132,9 +149,9 @@ def medir_a_instalacao():
     contactos = ", ".join("'%s'" % c.contacto for c in pessoas)
     passagens = int(um("/*q:instalacao-passagens*/ SELECT count(*) FROM platform.handoffs h JOIN platform.conversations c "
                        "ON c.id = h.conversation_id WHERE c.contact_id IN (%s);" % contactos) or 0)
-    passou, porque = veredicto(desfechos, passagens)
+    passou, porque = veredicto(desfechos, passagens, acabou is not None)
     emitir("a instalacao", passou, porque=porque, passagens=passagens, nao_aceites_pelo_gwy=recusados,
-           com_parado_s=paragens, instalacao_completa=acabou is not None,
+           parados_s=paragens, instalacao_completa=acabou is not None,
            desfechos={d: desfechos.count(d) for d in sorted(set(desfechos))})
     if not passou:
         raise Falhou(porque)
@@ -156,5 +173,5 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
     return valores.correr_no_no(
-        transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=ESPERA_DO_SSH_S
+        transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=ESPERA_DO_SSH_S, em_directo=True
     )

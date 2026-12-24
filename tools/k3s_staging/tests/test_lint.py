@@ -134,6 +134,7 @@ class TestPropriedades(unittest.TestCase):
             "a memoria": lambda i, m, c: c["resources"]["limits"].update(memory="9Gi"),
             "o cpu": lambda i, m, c: c["resources"]["limits"].update(cpu="64"),
             "as replicas": lambda i, m, c: i["spec"].update(replicas=7),
+            "a troca": lambda i, m, c: i["spec"].update(strategy={"type": "OnDelete"}),
             "o ambiente": lambda i, m, c: c.update(env=[{"name": "X", "value": "y"}]),
             "a entrada": lambda i, m, c: c.update(command=["/bin/false"]),
             "o comando": lambda i, m, c: c.update(args=["outro"]),

@@ -38,11 +38,11 @@ class Falhou(Exception):
 
 
 class No:
-    """Uma instalacao falsa: o `com` para aos 100 s durante `parado` segundos, e o `agr` troca aos 260."""
+    """Uma instalacao falsa: o `com` para aos 100 s durante `parado` segundos, e troca de imagem com o `agr` aos 260."""
 
-    def __init__(self, *, parado=92, na_queda=FALHA, gwy_em_baixo=False, muda=False) -> None:
+    def __init__(self, *, parado=92, na_queda=FALHA, gwy_em_baixo=False, muda=False, acaba=True) -> None:
         self.agora, self.parado, self.na_queda = 0.0, parado, na_queda
-        self.gwy_em_baixo, self.muda = gwy_em_baixo, muda
+        self.gwy_em_baixo, self.muda, self.acaba = gwy_em_baixo, muda, acaba
         self.respostas: list[tuple[str, float, str]] = []
         self.toques: list[str] = []
         self.passagens = 0
@@ -52,9 +52,13 @@ class No:
         return 100 <= self.agora < 100 + self.parado
 
     def kubectl(self, *args, **_):
-        if "com" in args:
-            return mock.Mock(returncode=0, stdout="" if self.em_baixo() else "1")
-        return mock.Mock(returncode=0, stdout="nova" if self.agora > 260 else "velha")
+        nome, caminho = args[4], args[-1]
+        if caminho == "jsonpath={.status.readyReplicas}":
+            return mock.Mock(returncode=0, stdout="" if nome == "com" and self.em_baixo() else "1")
+        imagem = "nova" if self.acaba and self.agora > 200 else "velha"
+        # Entre os 200 e os 260 s o Pod antigo ainda la esta: a troca nao acabou.
+        contas = "|1|1|1|1" if self.agora > 260 else "|1|2|1|1"
+        return mock.Mock(returncode=0, stdout=imagem + (contas if "|" in caminho else ""))
 
     def correr(self) -> bool:
         no = self
@@ -118,8 +122,10 @@ class TestMedicao(unittest.TestCase):
         final = no.emitidos["a instalacao"]
         self.assertGreater(final["desfechos"]["falha_de_momento"], 3)
         self.assertGreater(final["desfechos"]["carrinho"], 3)
-        self.assertAlmostEqual(final["com_parado_s"][0], 92, delta=20)
+        self.assertAlmostEqual(final["parados_s"]["com"][0], 92, delta=20)
+        self.assertEqual(final["parados_s"]["chatwoot"], [])
         self.assertTrue(final["instalacao_completa"])
+        self.assertGreater(no.agora, 260 + 120)
         self.assertEqual(set(no.toques), {"cancelar"})
         self.assertLess(no.agora, 600)
 
@@ -133,15 +139,22 @@ class TestMedicao(unittest.TestCase):
         self.assertFalse(no.correr())
         self.assertIn("sem resposta", no.emitidos["a instalacao"]["porque"])
 
-    def test_sem_queda_e_inconclusivo(self) -> None:
+    def test_uma_instalacao_que_nao_para_nada_passa(self) -> None:
         no = No(parado=0)
+        self.assertTrue(no.correr(), no.emitidos)
+        final = no.emitidos["a instalacao"]
+        self.assertEqual(final["parados_s"], {"com": [], "idx": [], "chatwoot": [], "litellm": []})
+        self.assertEqual(set(final["desfechos"]), {"carrinho"})
+
+    def test_uma_instalacao_que_nao_acaba_e_inconclusiva(self) -> None:
+        no = No(acaba=False)
         self.assertFalse(no.correr())
         self.assertIn("inconclusivo", no.emitidos["a instalacao"]["porque"])
         self.assertGreaterEqual(no.agora, 3000)
 
     def test_o_que_o_gwy_nao_aceitou_conta_se_a_parte(self) -> None:
         no = No(gwy_em_baixo=True)
-        self.assertFalse(no.correr())
+        self.assertTrue(no.correr(), no.emitidos)
         self.assertGreater(no.emitidos["a instalacao"]["nao_aceites_pelo_gwy"], 3)
         self.assertNotIn("sem_resposta", no.emitidos["a instalacao"]["desfechos"])
 
