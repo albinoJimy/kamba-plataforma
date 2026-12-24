@@ -12,7 +12,7 @@ procedimento inteiro **não foi ensaiado em `staging`**, e nenhum passo está ra
 | Cenário | Um evento falhou de vez num consumidor e o efeito dele não se aplicou |
 | Severidade | **Sev1** se o tipo for `payment.*` ou `order.paid`; uma resposta (`agent.replied`) alerta logo; as outras, depois de uma hora aberta |
 | Quem age | Operação, com o papel `kamba_batch` |
-| Alertas que apontam para aqui | `pagamento_na_fila_de_mortos` (P1), `resposta_na_fila_de_mortos` (P2), `evento_na_fila_de_mortos` (P2), `fila_de_mortos_por_ler` (P2) — KAM-465. Vêem uma entrada nova em até cinco minutos, e calam-se em até cinco depois de ela fechar |
+| Alertas que apontam para aqui | `pagamento_na_fila_de_mortos` (P1), `resposta_na_fila_de_mortos` (P2), `evento_na_fila_de_mortos` (P2), `fila_de_mortos_por_ler` (P2) — KAM-465. Vêem uma entrada nova em até cinco minutos, e calam-se em até quinze depois de ela fechar |
 | O porquê de cada regra | [`../consumo.md`](../consumo.md) §5 |
 | Estado | **Esboço** |
 
@@ -27,7 +27,10 @@ Mostra as entradas abertas e, por baixo, as já reprocessadas que ainda não tê
 **Se o alerta é o `fila_de_mortos_por_ler`**, a fila pode ter entradas que ninguém viu: corre o `listar` à mesma,
 e depois vê o Pod do `worker-canal-consumidor`, que é quem a lê. Parado ou preso, também não consome.
 
-**Uma resposta só alerta durante 24 h.** Depois a janela da Meta fechou e reprocessar não a entrega: o alerta
+**O alerta é um por tipo, e não por entrada.** Corre sempre o `listar`: com o alerta já ligado, uma segunda
+entrada do mesmo tipo não dá outro.
+
+**Uma resposta só alerta durante 24 h.** Depois a janela da Meta fechou e um texto livre já não sai: o alerta
 cala-se, mas a entrada fica aberta e o `listar` mostra-a. O cliente continua sem resposta, e responder-lhe é da loja.
 
 ## 2. Corrigir a causa

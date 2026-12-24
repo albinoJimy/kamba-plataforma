@@ -293,8 +293,7 @@ uma sequência revelaria, pelos saltos, é o volume de falhas do **vizinho** (a
 regra do dicionário §2). `SELECT *`, `SELECT id`, `SELECT envelope` e
 `SELECT erro` continuam todos recusados, e há teste para cada um.
 
-**A regra de alerta não existe.** A severidade está classificada e a métrica
-exposta; o Prometheus e as regras são o KAM-080. Ver §7.
+As regras de alerta são do KAM-465 (§9, linha 1).
 
 Fechar uma entrada é acto de operação, com ferramenta própria:
 

@@ -310,6 +310,13 @@ groups:
       # ensaio de `eventos.dlq.test.ts` confronta-os com estas expressoes. O
       # `max by (tipo)` junta o Pod velho e o novo numa instalacao.
       #
+      # `keep_firing_for`: o `consumidor` tem uma replica e para antes de arrancar a
+      # nova. Sem ele, cada instalacao calava um pagamento ainda por tratar. O custo e
+      # calar-se ate 15 min depois de a entrada fechar. Os 10 min sao *proposta*.
+      #
+      # LIMITE: um alerta por tipo, e nao por entrada. Com um ligado, a entrada
+      # seguinte do mesmo tipo nao da alerta novo: o runbook manda sempre listar.
+      #
       # Quatro regras, e nao uma: o prazo muda com o tipo.
 
       # A linha «DLQ de `payment.*`» do §9.2 (P1), e o `order.paid` do KAM-006. Conta
@@ -318,6 +325,7 @@ groups:
       - alert: pagamento_na_fila_de_mortos
         expr: 'max by (tipo) (evt_dlq_open{tipo=~"payment\\..+|order\\.paid"}) > 0'
         for: 0m
+        keep_firing_for: 10m
         labels:
           severity: P1
           componente: worker-canal
@@ -327,12 +335,14 @@ groups:
 
       # Uma resposta que o cliente nao recebeu nao espera uma hora. A serie so existe
       # enquanto a resposta tem menos de 24 h (`HORAS_DE_UMA_RESPOSTA`): depois, a
-      # janela da Meta fechou e reprocessar nao a entrega. **Passado o dia o alerta
+      # janela da Meta fechou e um texto livre ja nao sai. As que ainda podiam sair (um
+      # *template*, ou a resposta ao dono no painel) perdem o alerta na mesma. **Passado o dia o alerta
       # cala-se sem ninguem ter agido**, e a entrada fica contada no `evt_dlq_open`.
       # A severidade e as 24 h sao *proposta*.
       - alert: resposta_na_fila_de_mortos
         expr: 'max by (tipo) (evt_dlq_age_seconds{tipo="agent.replied"}) >= 0'
         for: 0m
+        keep_firing_for: 10m
         labels:
           severity: P2
           componente: worker-canal
@@ -345,6 +355,7 @@ groups:
       - alert: evento_na_fila_de_mortos
         expr: 'max by (tipo) (evt_dlq_age_seconds{tipo!~"payment\\..+|order\\.paid|agent\\.replied"}) > 3600'
         for: 0m
+        keep_firing_for: 10m
         labels:
           severity: P2
           componente: worker-canal
