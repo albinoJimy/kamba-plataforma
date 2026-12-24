@@ -103,6 +103,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-455](tickets/KAM-455.md) | Os ensaios de `staging` deixam de encher a fila de mortos | fix | S | P2 | — |
 | [KAM-456](tickets/KAM-456.md) | A fila de mortos guarda o motivo da última falha, e não só que as tentativas acabaram | fix | M | P2 | — |
 | [KAM-457](tickets/KAM-457.md) | A jornada G2 deixa de dar falso alarme no passo «desistencia com rasto» | fix | XS | P2 | — |
+| [KAM-459](tickets/KAM-459.md) | Uma instalação deixa de cortar a compra a meio e de entregar o cliente a uma pessoa | fix | M | P1 | — |
 
 ---
 
