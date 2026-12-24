@@ -12,7 +12,8 @@ modulo que ela ja tem (`vendedor`), so enquanto confirma as duas, e a vertical d
 5. o consumidor entrega-o a Meta uma vez, e a marcacao cancelada nao deixa nada.
 
 **Limites.** O destino e sintetico: a Graph recusa-o, como no G2, e o que se mede e o envio chegar la. Espera-se pela
-volta do *job*, e nao pela antecedencia.
+volta do *job*, e nao pela antecedencia. Com `--telefone`, o cliente e quem escreveu a loja nos ultimos 15 minutos, se for
+um so: recebe um lembrete de teste, exige-se que a Meta o de por entregue, e do contacto dele nada se apaga.
 
 `python -m k3s_staging --root .. lembretes --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -28,6 +29,24 @@ MEDICAO = r'''
 OPERAR = 'KAMBA_LEMBRETES=ligada KAMBA_ENSAIO="$0" exec node services/com/tests/marcacoes_runner.ts'
 # Duas voltas do *job*, e a folga de um Pod a nascer.
 ESPERA_DO_JOB = 660
+
+
+NOME = "Teste do lembrete " + TRACO
+SERVICO = "SELECT service_id FROM servicos.services WHERE tenant_id = '%s' AND nome = '%s'" % (TENANT, NOME)
+
+
+class ClienteDoTelefone:
+    """Uma pessoa que acabou de escrever a loja. So o identificador: nem telefone, nem texto, e nada dela se apaga."""
+
+    def __init__(self):
+        linhas = sql("/*q:recentes*/ SELECT DISTINCT contact_id FROM platform.agent_messages WHERE tenant_id = '%s' "
+                     "AND canal = 'whatsapp' AND criado_at > now() - interval '15 minutes';" % TENANT)
+        if len(linhas) != 1:
+            raise Falhou("escreveram a loja %d contactos nos ultimos 15 minutos, e tem de ser um so" % len(linhas))
+        self.contacto = linhas[0][0]
+
+    def consentir(self, _texto):
+        """Ja consentiu ou nao: a promessa da marcacao di-lo a seguir."""
 
 
 def exigir(rotulo, ok, motivo, **visto):
@@ -71,7 +90,7 @@ def retirar_o_limite():
 
 def semear(cliente):
     """Um servico, um recurso e dois *holds*, a 30 e a 32 horas. Devolve os `hold_id`."""
-    nome = "medicao-438-" + TRACO
+    nome = NOME
     servico = um("/*q:servico*/ INSERT INTO servicos.services (tenant_id, nome, duracao_min, preco_tipo) "
                  "VALUES ('%s', '%s', 30, 'sob_consulta') RETURNING service_id;" % (TENANT, nome))
     recurso = um("/*q:recurso*/ INSERT INTO servicos.resources (tenant_id, nome) VALUES ('%s', '%s') "
@@ -84,16 +103,17 @@ def semear(cliente):
 
 
 def desfazer(cliente):
-    """Antes da limpeza do contacto: o lembrete e a marcacao apontam para ele."""
-    nome = "medicao-438-" + TRACO
-    sql("/*q:desfazer*/ BEGIN; DELETE FROM platform.reminders WHERE contact_id = '%s'; "
-        "DELETE FROM servicos.bookings WHERE contact_id = '%s'; "
+    """So o que a medicao escreveu, pelo servico dela, e antes da limpeza do contacto: o lembrete e a marcacao apontam para ele."""
+    sql("/*q:desfazer*/ BEGIN; DELETE FROM platform.reminders WHERE tenant_id = '%s' AND tipo = 'marcacao' AND referencia_id IN "
+        "(SELECT booking_id FROM servicos.bookings WHERE service_id IN (%s)); "
+        "DELETE FROM platform.usage_ledger WHERE tenant_id = '%s' AND idempotency_key IN "
+        "(SELECT 'servicos:hold:' || contact_id || ':' || slot_id FROM servicos.bookings WHERE service_id IN (%s)); "
+        "DELETE FROM servicos.bookings WHERE service_id IN (%s); "
         "DELETE FROM servicos.resources WHERE tenant_id = '%s' AND nome = '%s'; "
         "DELETE FROM servicos.services WHERE tenant_id = '%s' AND nome = '%s'; "
-        "DELETE FROM platform.usage_ledger WHERE tenant_id = '%s' AND idempotency_key LIKE 'servicos:hold:%s:%%'; "
         "DELETE FROM platform.tenant_usage u WHERE u.tenant_id = '%s' AND u.chave_limite = 'marcacoes_mes' AND NOT EXISTS "
         "(SELECT 1 FROM platform.usage_ledger l WHERE l.tenant_id = u.tenant_id AND l.chave_limite = u.chave_limite); COMMIT;"
-        % (cliente.contacto, cliente.contacto, TENANT, nome, TENANT, nome, TENANT, cliente.contacto, TENANT))
+        % (TENANT, SERVICO, TENANT, SERVICO, SERVICO, TENANT, NOME, TENANT, NOME, TENANT))
     emitir("reposicao", True, contact_id=cliente.contacto)
 
 
@@ -110,7 +130,7 @@ def trocar_o_pod():
 
 
 def medir_os_lembretes():
-    cliente = Cliente()
+    cliente = ClienteDoTelefone() if TELEFONE else Cliente()
     cliente.consentir("ola")
     dar_o_limite()
     try:
@@ -123,17 +143,18 @@ def medir_os_lembretes():
         exigir("cancelar tira o lembrete", lembrete(ids[1]) == ["cancelado", ""], "o lembrete ficou", lembrete=lembrete(ids[1]))
         trocar_o_pod()
         sql("/*q:chegou-a-hora*/ UPDATE platform.reminders SET enviar_at = now(), proxima_at = now() "
-            "WHERE contact_id = '%s' AND estado = 'pendente';" % cliente.contacto)
+            "WHERE tenant_id = '%s' AND referencia_id = '%s' AND estado = 'pendente';" % (TENANT, ids[0]))
         inicio = time.monotonic()
         esperar(lambda: lembrete(ids[0])[0] != "pendente", ESPERA_DO_JOB)
         exigir("o job escreve-o sozinho", lembrete(ids[0]) == ["emitido", ""], "o lembrete nao foi emitido",
                lembrete=lembrete(ids[0]), espera_s=round(time.monotonic() - inicio))
         chave = ids[0] + ":reminder:T-24h"
         ler = lambda: sql("/*q:enviado*/ SELECT id, state, coalesce(error_code::text, '') FROM platform.outbound_messages "
-                          "WHERE contact_id = '%s' AND idempotency_key LIKE '%%:reminder:%%';" % cliente.contacto)
-        esperar(lambda: [l for l in ler() if de(l) in FINAIS])
+                          "WHERE contact_id = '%s' AND idempotency_key LIKE '%s%%';" % (cliente.contacto, chave))
+        servem = lambda l: l[1] in ("delivered", "read") if TELEFONE else de(l) in FINAIS
+        esperar(lambda: [l for l in ler() if servem(l)])
         linhas = ler()
-        exigir("chega a Meta uma vez", len(linhas) == 1 and de(linhas[0]) in FINAIS, "nao chegou, ou chegou mais do que uma vez",
+        exigir("entregue no telefone, uma vez" if TELEFONE else "chega a Meta uma vez", len(linhas) == 1 and servem(linhas[0]), "nao chegou, ou chegou mais do que uma vez",
                chave=chave, saida=[{"outbound_id": l[0], "estado": l[1], "codigo": l[2] or None, "desfecho": de(l)} for l in linhas])
         exigir("a cancelada nao deixa nada", lembrete(ids[1]) == ["cancelado", ""], "a cancelada mexeu-se")
     finally:
@@ -143,12 +164,18 @@ def medir_os_lembretes():
 '''
 
 
-def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
+def argumentos(analisador) -> None:
+    jornada.argumentos(analisador)
+    analisador.add_argument("--telefone", action="store_true",
+                            help="o cliente e a unica pessoa que escreveu a loja nos ultimos 15 minutos, e recebe o lembrete")
+
+
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], telefone: bool = False) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("lembretes: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    medir_os_lembretes()\n")
-    return texto.replace(conversa.ANCORA, MEDICAO + "\n\n" + conversa.ANCORA)
+    return texto.replace(conversa.ANCORA, f"TELEFONE = {telefone}\n" + MEDICAO + "\n\n" + conversa.ANCORA)
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
@@ -157,4 +184,4 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
     # O *job* corre de cinco em cinco minutos: o tecto do G2 leva mais a espera por ele.
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=jornada.TEMPO_DO_GUIAO + 900)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, opcoes.telefone), tempo=jornada.TEMPO_DO_GUIAO + 900)
