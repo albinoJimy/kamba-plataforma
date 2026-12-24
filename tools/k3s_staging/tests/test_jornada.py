@@ -194,7 +194,14 @@ KUBECTL = textwrap.dedent('''
             for i, c, s, cod, _, k in d["saida"]:
                 if c == ids[0] and k == chave:
                     print("|".join([i, s, cod]))
+        elif nome == "por-tratar":
+            d["por_tratar"] = d.get("por_tratar", 0) + 1
+            if avaria == "aviso_preso" or (avaria == "aviso_atrasado" and d["por_tratar"] in (1, 3)):
+                print("painel|agent.replied|e1")
         elif nome == "limpar":
+            if avaria == "limpeza_presa" and not d.get("ja_prendeu"):
+                d["ja_prendeu"] = True; guardar()
+                print("ERROR:  canceling statement due to lock timeout", file=sys.stderr); sys.exit(3)
             d["limpos"] += sorted(set(ids)); d["contactos"] = [x for x in d["contactos"] if x[0] not in ids]
             d["entradas_apagadas"] += re.findall(r"'(wamid\\.[^']+)'", q)
         elif nome == "falhadas":
@@ -313,7 +320,8 @@ class TestGuiao(unittest.TestCase):
         configuracao = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
         texto = jornada.guiao("staging", [sys.executable, str(self.pasta / "kubectl.py")], configuracao)
         # O prazo da I1 encurta-se no ensaio: a avaria espera-o inteiro.
-        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("ACERTO = 30", "ACERTO = 2").replace("time.sleep(5)", "")
+        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("ACERTO = 30", "ACERTO = 2").replace("time.sleep(5)", "pass")
+        texto = texto.replace("ESPERA_DOS_AVISOS = 180", "ESPERA_DOS_AVISOS = 1").replace("SOSSEGO = 30", "SOSSEGO = 0.5")
         return subprocess.run(
             [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=300,
             env={**os.environ, "KAMBA_ESTADO": str(self.estado), **ambiente},
@@ -342,6 +350,45 @@ class TestGuiao(unittest.TestCase):
         # A entrada de cada mensagem sai tambem, pelo `wamid`.
         wamids = [json.loads(c)["entry"][0]["changes"][0]["value"]["messages"][0]["id"] for c in d["webhooks"]]
         self.assertEqual(sorted(d["entradas_apagadas"]), sorted(wamids))
+
+    def test_a_limpeza_presa_por_uma_resposta_atrasada_repete_e_acaba(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="limpeza_presa")
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        d = self.lido()
+        limpezas = [q for q in d["consultas"] if "/*q:limpar*/" in q]
+        self.assertEqual((len(limpezas), len(d["limpos"])), (2, 3))
+        # Os prazos sao da base e desta transaccao: o `tempo` do `kubectl` deixava o DELETE vivo la dentro.
+        for limpeza in limpezas:
+            self.assertRegex(limpeza, r"BEGIN;\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '15s';\n")
+
+    def test_a_limpeza_espera_pelos_avisos_e_so_depois_apaga(self) -> None:
+        # Por tratar, limpo, por tratar outra vez (a resposta que ainda ia nascer), e so entao duas leituras limpas.
+        feito = self.correr(KAMBA_AVARIA="aviso_atrasado")
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        d = self.lido()
+        nomes = [re.search(r"/\*q:([a-z-]+)\*/", q).group(1) for q in d["consultas"]]
+        self.assertGreater(nomes.count("por-tratar"), 4)
+        # Junto do DELETE: a ultima leitura e a consulta antes dele, e as passagens (o Chatwoot) ja ficaram para tras.
+        self.assertEqual(nomes[nomes.index("limpar") - 1], "por-tratar")
+        self.assertLess(nomes.index("todas-passagens"), nomes.index("por-tratar"))
+        self.assertEqual(len(d["limpos"]), 3)
+
+    def test_um_aviso_que_ninguem_trata_sai_com_erro_e_nao_apaga(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="aviso_preso")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("nada se apagou na base: 1 aviso(s) por tratar ao fim de 1 s (painel agent.replied e1)", feito.stderr)
+        d = self.lido()
+        self.assertEqual(d["limpos"], [])
+        # Quem ficou diz-se, para se apagar depois; a fila das pessoas no Chatwoot ja saiu.
+        self.assertTrue(all(c in feito.stderr for c, _ in d["contactos"]))
+        self.assertEqual(len(d["chatwoot_apagados"]), 2)
+
+    def test_a_limpeza_apaga_pela_ordem_em_que_o_consumidor_tranca(self) -> None:
+        # O consumidor tranca a `agent_replies` e so depois escreve na `outbound_messages`, por outra ligacao.
+        sql = (RAIZ / "packages" / "core-ts" / "src" / "resposta" / "sql.ts").read_text(encoding="utf-8")
+        self.assertIn("FOR UPDATE OF r`;", sql)
+        self.assertEqual(jornada.LIMPEZA[0], "agent_replies")
+        self.assertIn("outbound_messages", jornada.LIMPEZA)
 
     def test_cada_desistencia_da_graph_conta_para_o_alerta(self) -> None:
         # KAM-353 (P6): o destino sintetico e recusado; cada linha `failed` sobe o contador do Pod que a

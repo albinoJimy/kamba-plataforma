@@ -28,11 +28,13 @@ import {
   SILENCIO_DO_DONO_MS,
   silencioDaLoja,
   SEM_HUMANO_MS,
+  SQL_CANCELAR_DEGRADADAS,
   SQL_CONTACTO_DA_CONVERSA,
   SQL_CONVERSAS_DO_CONTACTO,
   SQL_CONVERSA_PARA_MODO,
   SQL_EMITIR_MODE_CHANGED,
   SQL_MUDAR_MODO,
+  SQL_PASSAGEM_POR_REABRIR,
   SQL_PAUSAR_POR_INACTIVIDADE,
   SQL_REGISTAR_ACTIVIDADE_HUMANA,
   SQL_SUPRIMIR_ENVIO,
@@ -58,6 +60,8 @@ const T0 = new Date("2026-11-02T14:00:00.000Z");
 
 const CONSULTAS = {
   trancar: SQL_TRANCAR_CONVERSA,
+  cancelar: SQL_CANCELAR_DEGRADADAS,
+  porReabrir: SQL_PASSAGEM_POR_REABRIR,
   contacto: SQL_CONTACTO_DA_CONVERSA,
   ler: SQL_CONVERSA_PARA_MODO,
   doContacto: SQL_CONVERSAS_DO_CONTACTO,
@@ -267,6 +271,36 @@ describe("a pausa da degradacao nao prende o cliente (KAM-333, decisao 2A)", () 
     bd.semear(CONVERSA, { contact_id: CONTACTO, mode: "humano", last_human_activity_at: null });
     await maquina().disparar({ tenantId: TENANT, conversationId: CONVERSA }, "cliente_escreveu");
     assert.ok(!bd.vistas.some((v) => v.sql === SQL_PAUSA_POR_DEGRADACAO));
+  });
+});
+
+describe("o cliente que volta ao assistente fecha a passagem degradada (KAM-459)", () => {
+  const degradada = { contact_id: CONTACTO, last_human_activity_at: null, pausa_por_degradacao: true };
+  const alvo = { tenantId: TENANT, conversationId: CONVERSA };
+
+  for (const gatilho of ["cliente_escreveu", "cliente_reactivou"] as const) {
+    it(`com \`${gatilho}\`, a volta a bot e o cancelamento vao na mesma transaccao`, async () => {
+      bd.semear(CONVERSA, { ...degradada, mode: "pausada", degradadas: ["h1"] });
+      assert.equal((await maquina().disparar(alvo, gatilho)).modo, "bot");
+      assert.deepEqual(bd.conversas.get(CONVERSA)?.degradadas, []);
+      assert.equal(bd.transaccoes, 1);
+    });
+  }
+
+  it("sem sair da pausa, ou por outro gatilho, a passagem fica", async () => {
+    bd.semear(CONVERSA, { ...degradada, pausa_por_degradacao: false, mode: "pausada", degradadas: ["h1"] });
+    assert.equal((await maquina().disparar(alvo, "cliente_escreveu")).modo, "pausada");
+    assert.equal((await maquina().disparar(alvo, "handoff_pedido")).modo, "humano");
+    assert.equal((await maquina().disparar(alvo, "handoff_resolvido")).modo, "bot");
+    assert.deepEqual(bd.conversas.get(CONVERSA)?.degradadas, ["h1"]);
+  });
+
+  it("a reabertura de uma passagem que o cliente ja fechou nao muda o modo", async () => {
+    bd.semear(CONVERSA, { ...degradada, mode: "pausada", degradadas: ["h2"] });
+    const velha = await maquina().disparar({ ...alvo, passagemPorReabrir: "h1" }, "handoff_pedido");
+    assert.deepEqual([velha.modo, velha.mudou, velha.ganhou], ["pausada", false, false]);
+    const nova = await maquina().disparar({ ...alvo, passagemPorReabrir: "h2" }, "handoff_pedido");
+    assert.deepEqual([nova.modo, nova.mudou, nova.ganhou], ["humano", true, true]);
   });
 });
 
