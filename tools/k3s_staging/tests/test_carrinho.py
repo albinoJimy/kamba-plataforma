@@ -43,16 +43,18 @@ def hexa(texto: str) -> str:
 class No:
     """O no falso: uma oferta com preco, e um Assistente que obedece (ou nao) ao preco e aos botoes."""
 
-    def __init__(self, *, flag="ligada", encomenda=False, cala=False, tira=True, intruso=False) -> None:
+    def __init__(self, *, flag="ligada", encomenda=False, cala=False, tira=True, intruso=False, revisao="desligada") -> None:
         self.flag, self.encomenda, self.cala, self.tira, self.intruso = flag, encomenda, cala, tira, intruso
+        self.revisao = revisao
         self.preco, self.precos_postos = 250_000, []
         self.linhas: dict[str, int] = {}
         self.versao, self.mostrado, self.pedidos = 1, 0, 0
         self.texto, self.opcoes = "", []
         self.emitidos: dict[str, bool] = {}
 
-    def kubectl(self, *_, **__):
-        return mock.Mock(stdout=self.flag, returncode=0)
+    def kubectl(self, *pedido, **__):
+        da_revisao = "KAMBA_REVISAO_DA_ENCOMENDA" in " ".join(map(str, pedido))
+        return mock.Mock(stdout=self.revisao if da_revisao else self.flag, returncode=0)
 
     def no_pod(self, _servico, _codigo, entrada):
         corpo = json.loads(entrada)["corpo"]
@@ -71,6 +73,8 @@ class No:
         self.texto = "\n".join([aviso, *(NOMES[s] for s in self.linhas),
                                 "Total: " + f"{total // 100:,}".replace(",", "\u00a0") + "\u00a0Kz"])
         self.opcoes = [("Confirmar", f"confirm:{self.versao}"), ("Mudar carrinho", "mudar"), ("Cancelar", "cancelar")]
+        if self.revisao == "ligada":
+            self.opcoes[1] = ("Alterar", "rever")
 
     def receber(self, mensagem) -> None:
         if mensagem["type"] == "text":
@@ -80,7 +84,9 @@ class No:
             return self.resumo()
         toque = mensagem["interactive"]
         ident = toque[toque["type"]]["id"]
-        if ident == "mudar":
+        if ident == "rever":
+            self.texto, self.opcoes = "O que quer alterar?", [("Carrinho", "mudar")]
+        elif ident == "mudar":
             self.texto, self.opcoes = "O que quer mudar?", [("Tirar um artigo", "remover")]
         elif ident == "remover":
             self.texto, self.opcoes = "Que artigo?", [(NOMES[s], s) for s in self.linhas]
@@ -147,6 +153,10 @@ class TestMedicao(unittest.TestCase):
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo])
                 self.assertEqual(no.preco, 250_000)
+
+    def test_com_a_revisao_da_encomenda_vai_pelo_alterar(self) -> None:
+        no = No(revisao="ligada")
+        self.assertTrue(no.correr(), no.emitidos)
 
     def test_nao_desfaz_a_escolha_de_outra_mao(self) -> None:
         no = No(intruso=True)
