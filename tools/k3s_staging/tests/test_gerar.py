@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from k3s_staging import cli, fonte, gerar, yaml_estrito
-from k3s_staging.ambiente import STAGING
+from k3s_staging.ambiente import PROD, STAGING
 from supply_chain import arvore_yaml
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -179,6 +179,21 @@ class TestGerar(unittest.TestCase):
         self.assertNotIn("forward", gerar.COREFILE)
         self.assertIn(f"namespaces {gerar.ESPACO}\n", gerar.COREFILE)
         self.assertIn("rcode NXDOMAIN", gerar.COREFILE)
+
+    def test_so_o_com_se_sobrepoe_entre_os_de_uma_replica(self):
+        """KAM-459: nos dois ambientes o `com` nao para na troca; os outros de uma replica param."""
+        for amb in (STAGING, PROD):
+            trocas = {}
+            for caminho in sorted((RAIZ / amb.manifestos).glob("*.yaml")):
+                for o in yaml_estrito.ler(caminho.read_text(encoding="utf-8")).get("items", []):
+                    if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS and o["spec"]["replicas"] == 1:
+                        trocas[o["metadata"]["name"]] = o["spec"]["strategy"]
+            with self.subTest(amb.nome):
+                self.assertEqual(
+                    trocas.pop("com"), {"rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0}, "type": "RollingUpdate"}
+                )
+                self.assertGreater(len(trocas), 5)
+                self.assertEqual({t["type"] for t in trocas.values()}, {"Recreate"})
 
     def test_gerar_escreve_e_apaga_o_que_sobra(self):
         with tempfile.TemporaryDirectory() as pasta:

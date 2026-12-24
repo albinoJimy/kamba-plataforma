@@ -35,6 +35,7 @@ from .escolha import (
     respondeu_a_quantidade,
 )
 from .frases_do_carrinho import pedido_escrito
+from .leitura import cancela_na_loja
 
 
 def textos_do_turno(estado: Mapping[str, Any]) -> str:
@@ -330,13 +331,14 @@ def guard_in(deps: Dependencias):
 
 
 def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
-    """Se as regras leem no texto uma resposta ao carrinho ou a pergunta que esta no ecra.
+    """Se as regras leem no texto um cancelamento, ou uma resposta ao carrinho ou a pergunta do ecra.
 
     O classificador ve a frase sem a conversa: «tira o carregador» ou «3» sozinhos nao falam
     da loja, e o cliente recebia o fora de ambito (medido em `staging` a 2026-12-23).
     """
     return (
-        (deps.varias_linhas and pedido_escrito(deps, estado) is not None)
+        cancela_na_loja(texto)
+        or (deps.varias_linhas and pedido_escrito(deps, estado) is not None)
         or respondeu_a_quantidade(deps, estado, texto)
         or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
     )

@@ -1,0 +1,186 @@
+"""Compras durante uma instalacao inteira em `staging` (KAM-459): o cliente fica com o assistente?
+
+Ferramenta de medicao, nao gate: reusa o guiao do G2 e limpa os contactos sinteticos no fim. **Comeca-se antes da
+instalacao e nao a provoca**: espera que o `com` e o `agr` troquem de imagem.
+
+Quatro clientes pedem o mesmo artigo a vez, um pedido a cada 15 s, e cancelam o carrinho que sair. Nada se confirma:
+nao nasce encomenda, nem mudam precos ou stock. No fim conta-se o desfecho de cada pedido e as passagens abertas.
+
+Conta tambem as paragens do `com`, do `idx`, do Chatwoot e do LiteLLM. Reprova com uma passagem aberta, com um pedido
+entregue e sem resposta, ou se o `com` parou. E **inconclusiva** se o `com` e o `agr` nao trocaram de imagem dentro do
+tempo, ou se a loja nao vendia antes e depois da troca.
+
+**Limites.** Um pedido que o GWY nao aceitou, por ele proprio estar a ser trocado, conta-se a parte: na vida real a Meta
+volta a manda-lo, e aqui nao. Os servicos olham-se de 15 em 15 s: o tempo de paragem tem esse erro, e uma paragem mais
+curta pode nao se ver.
+
+`python -m k3s_staging --root .. instalacao --ambiente staging --ssh <destino> --chave <chave>`.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import aplicar, conversa, jornada, valores
+
+#: O tecto da medicao, com a espera pela instalacao; o `ssh` espera mais, para a limpeza caber.
+DURACAO_S = 3000
+ESPERA_DO_SSH_S = DURACAO_S + 900
+
+FUNCOES = r'''
+def classificar(texto):
+    """O desfecho de um pedido, pela resposta que o AGR lhe deu."""
+    if texto is None:
+        return "sem_resposta"
+    for marca, nome in (("n\u00e3o respondeu agora", "falha_de_momento"), ("ficou como estava", "carrinho_por_actualizar"),
+                        ("Total:", "carrinho"), ("passar a conversa", "passagem")):
+        if marca in texto:
+            return nome
+    return "outra"
+
+
+def veredicto(desfechos, passagens, completa, com_parou):
+    """`(passou, porque)` a partir dos desfechos dos pedidos entregues, por ordem, e do numero de passagens."""
+    if passagens or "passagem" in desfechos:
+        return False, "um cliente foi entregue a uma pessoa"
+    if "sem_resposta" in desfechos:
+        return False, "um pedido entregue ficou sem resposta"
+    if not completa:
+        return False, "inconclusivo: a instalacao nao acabou dentro do tempo"
+    # Sem carrinhos antes e depois, a loja nao vendia e a medicao nao diz nada da instalacao.
+    if not desfechos or desfechos[0] != "carrinho" or desfechos[-1] != "carrinho" or "outra" in desfechos:
+        return False, "inconclusivo: a loja nao vendia fora da instalacao"
+    if com_parou or "falha_de_momento" in desfechos:
+        return False, "ninguem foi entregue a uma pessoa, mas o com parou"
+    return True, "o com nao parou e ninguem foi entregue a uma pessoa"
+'''
+
+MEDICAO = r'''
+PEDIDO = "quero comprar carregador"
+CADENCIA_S = 15
+VIGIADOS = ("com", "idx", "chatwoot", "litellm")
+TROCAM = ("com", "agr")
+DEPOIS_S = 120
+
+
+def do_deployment(nome, caminho):
+    feito = kubectl("-n", ESPACO, "get", "deployment", nome, "-o", "jsonpath=" + caminho, tempo=30)
+    return feito.stdout.strip() if feito.returncode == 0 else None
+
+
+IMAGEM = "{.spec.template.spec.containers[0].image}"
+
+
+def trocado(nome, antes):
+    """O Deployment ja so tem Pods da imagem nova, e prontos."""
+    estado = do_deployment(nome, IMAGEM + "|{.metadata.generation}|{.status.observedGeneration}|{.spec.replicas}|{.status.replicas}|{.status.updatedReplicas}|{.status.readyReplicas}")
+    if not estado:
+        return False
+    imagem, pedida, vista, *contas = estado.split("|")
+    # Sem a geracao, logo a seguir ao `apply` as contas ainda eram as do Pod antigo.
+    return imagem != antes and pedida == vista and len(set(contas)) == 1
+
+
+def tentar(accao):
+    """A base e o GWY tambem podem estar a ser trocados: `None`, e a volta seguinte tenta outra vez."""
+    try:
+        return accao()
+    except (Falhou, subprocess.TimeoutExpired):
+        return None
+
+
+def resposta(cliente, desde, ate=None):
+    linhas = sql("/*q:instalacao*/ SELECT encode(convert_to(texto, 'UTF8'), 'hex') FROM platform.agent_replies "
+                 "WHERE contact_id = '%s' AND criado_at > '%s' %s ORDER BY criado_at LIMIT 1;"
+                 % (cliente.contacto, desde, "AND criado_at <= '%s'" % ate if ate else ""))
+    return bytes.fromhex(linhas[0][0]).decode() if linhas else None
+
+
+def pedir(cliente):
+    """Um pedido; devolve a hora dele na base, ou `None` se o GWY nao o aceitou. Cancela o carrinho que sair."""
+    antes = len(cliente.escritas)
+    try:
+        cliente.escrever(PEDIDO)
+    except (Falhou, subprocess.TimeoutExpired):
+        del cliente.escritas[antes:]
+        return None
+    desde = cliente.escritas[-1]
+    texto = tentar(lambda: esperar(lambda: resposta(cliente, desde), 12))
+    if texto and classificar(texto) in ("carrinho", "carrinho_por_actualizar"):
+        tentar(lambda: cliente.tocar("cancelar"))
+    return desde
+
+
+def medir_a_instalacao():
+    imagens = {nome: do_deployment(nome, IMAGEM) for nome in TROCAM}
+    if not all(imagens.values()):
+        raise Falhou("a imagem do com ou do agr nao se leu")
+    pessoas = [Cliente() for _ in range(4)]
+    for cliente in pessoas:
+        cliente.consentir("ola")
+    emitir("pronto", True, clientes=len(pessoas))
+    pedidos, recusados, acabou, volta = [], 0, None, 0
+    paragens, parado = {nome: [] for nome in VIGIADOS}, {}
+    inicio = time.monotonic()
+    while time.monotonic() - inicio < ESPEC_DURACAO and (acabou is None or time.monotonic() - acabou < DEPOIS_S):
+        comeco = time.monotonic()
+        for nome in VIGIADOS:
+            livre = do_deployment(nome, "{.status.readyReplicas}")
+            if livre in ("", "0") and nome not in parado:
+                parado[nome] = comeco
+                emitir("parou", True, servico=nome, hora=time.strftime("%H:%M:%S", time.gmtime()))
+            elif livre not in (None, "", "0") and nome in parado:
+                paragens[nome].append(round(comeco - parado.pop(nome)))
+                emitir("voltou", True, servico=nome, hora=time.strftime("%H:%M:%S", time.gmtime()),
+                       parado_s=paragens[nome][-1])
+        if acabou is None and not parado and all(trocado(nome, imagens[nome]) for nome in TROCAM):
+            acabou = time.monotonic()
+            emitir("a instalacao trocou o com e o agr", True, hora=time.strftime("%H:%M:%S", time.gmtime()))
+        cliente = pessoas[volta % len(pessoas)]
+        volta += 1
+        desde = pedir(cliente)
+        if desde is None:
+            recusados += 1
+        else:
+            pedidos.append((cliente, desde))
+        time.sleep(max(0, CADENCIA_S - (time.monotonic() - comeco)))
+    for nome, desde_quando in parado.items():
+        paragens[nome].append(round(time.monotonic() - desde_quando))
+        emitir("ficou parado", False, servico=nome)
+    time.sleep(30)
+    desfechos = []
+    for cliente, desde in pedidos:
+        seguinte = min((e for e in cliente.escritas if e > desde), default=None)
+        nome = classificar(resposta(cliente, desde, seguinte))
+        desfechos.append(nome)
+        if nome != "carrinho":
+            emitir("pedido", nome in ("falha_de_momento", "carrinho_por_actualizar"), hora=desde, desfecho=nome)
+    contactos = ", ".join("'%s'" % c.contacto for c in pessoas)
+    passagens = int(um("/*q:instalacao-passagens*/ SELECT count(*) FROM platform.handoffs h JOIN platform.conversations c "
+                       "ON c.id = h.conversation_id WHERE c.contact_id IN (%s);" % contactos) or 0)
+    passou, porque = veredicto(desfechos, passagens, acabou is not None, bool(paragens["com"]))
+    emitir("a instalacao", passou, porque=porque, passagens=passagens, nao_aceites_pelo_gwy=recusados,
+           parados_s=paragens, instalacao_completa=acabou is not None,
+           desfechos={d: desfechos.count(d) for d in sorted(set(desfechos))})
+    if not passou:
+        raise Falhou(porque)
+'''
+
+
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
+    texto = jornada.guiao(ambiente, kubectl, configuracao)
+    if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
+        raise aplicar.Recusado("instalacao: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
+    texto = texto.replace(conversa.LACO_DO_G2, "    medir_a_instalacao()\n")
+    medicao = MEDICAO.replace("ESPEC_DURACAO", str(DURACAO_S))
+    return texto.replace(conversa.ANCORA, FUNCOES + medicao + "\n\n" + conversa.ANCORA)
+
+
+def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
+    """No no pelo `ssh`, como o G2 (`jornada.comando`)."""
+    aplicar.exigir_staging(opcoes.ambiente, {})
+    configuracao = valores.Configuracao(raiz).valores
+    transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
+    return valores.correr_no_no(
+        transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=ESPERA_DO_SSH_S, em_directo=True
+    )

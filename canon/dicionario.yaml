@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.209"
+versao_dicionario: "1.210"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -8198,7 +8198,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8240,6 +8240,10 @@ entradas:
       - "PEDIDO_POR_VERIFICAR"
       - "FALHA_DE_MOMENTO"
       - "QUAL_DAS_OPCOES"
+      - "CARRINHO_LARGADO"
+      - "PEDIDO_CONTINUA_REGISTADO"
+      - "CANCELAMENTO_POR_CONFIRMAR"
+      - "TIRAR_OU_MANTER"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8282,6 +8286,10 @@ entradas:
       - "PEDIDO_POR_VERIFICAR"
       - "FALHA_DE_MOMENTO"
       - "QUAL_DAS_OPCOES"
+      - "CARRINHO_LARGADO"
+      - "PEDIDO_CONTINUA_REGISTADO"
+      - "CANCELAMENTO_POR_CONFIRMAR"
+      - "TIRAR_OU_MANTER"
     nomes_nota:
       - "QUAL_DAS_OPCOES"
       - "FALHA_DE_MOMENTO"
@@ -9736,11 +9744,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.10.0"
+    canonico: "1.11.0"
     literais:
-      - "1.10.0"
+      - "1.11.0"
     nomes: []
     nomes_nota:
+      - "state.cancelamento_pedido"
       - "state.escolha_do_turno"
       - "QUAL_DAS_OPCOES"
       - "state.queda_do_carrinho"
@@ -26739,6 +26748,99 @@ entradas:
       - "error_code"
       - "motivo"
       - "tentativa"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "O que continua registado"
+    canonico: "state.cancelamento_pedido = {pedidos, por_confirmar, por_achar, nenhum, quer, carrinho, incerta, em, turn_id}, ou {desistiu, turn_id}"
+    literais:
+      - "state.cancelamento_pedido"
+      - "{pedidos, por_confirmar, por_achar, nenhum, quer, carrinho, incerta, em, turn_id}"
+      - "{desistiu, turn_id}"
+    nomes:
+      - "state.cancelamento_pedido"
+      - "pedidos"
+      - "por_confirmar"
+      - "por_achar"
+      - "nenhum"
+      - "quer"
+      - "carrinho"
+      - "incerta"
+      - "em"
+      - "turn_id"
+      - "desistiu"
+    nomes_nota:
+      - "pedidos"
+      - "por_confirmar"
+      - "por_achar"
+      - "quer"
+      - "quer_cancelar_o_pedido"
+      - "pedido_de_que_se_falou"
+      - "desistiu"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Pedido só das encomendas por concluir"
+    canonico: "nao_concluidas"
+    literais:
+      - "nao_concluidas"
+    nomes:
+      - "nao_concluidas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "O carrinho que se largou"
+    canonico: "CARRINHO_LARGADO"
+    literais:
+      - "CARRINHO_LARGADO"
+    nomes:
+      - "CARRINHO_LARGADO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "A encomenda continua"
+    canonico: "PEDIDO_CONTINUA_REGISTADO"
+    literais:
+      - "PEDIDO_CONTINUA_REGISTADO"
+    nomes:
+      - "PEDIDO_CONTINUA_REGISTADO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Não se conseguiu ler o COM"
+    canonico: "CANCELAMENTO_POR_CONFIRMAR"
+    literais:
+      - "CANCELAMENTO_POR_CONFIRMAR"
+    nomes:
+      - "CANCELAMENTO_POR_CONFIRMAR"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Tirar ou manter?"
+    canonico: "TIRAR_OU_MANTER"
+    literais:
+      - "TIRAR_OU_MANTER"
+    nomes:
+      - "TIRAR_OU_MANTER"
+    nomes_nota:
+      - "state.ultima_oferta"
+      - "escolher"
+      - "alvo"
+      - "em"
+      - "duvidar"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Manter o artigo"
+    canonico: "cart:ver:{cart_id}"
+    literais:
+      - "cart:ver:{cart_id}"
+    nomes:
+      - "cart"
+      - "ver"
+      - "cart_id"
+    nomes_nota:
+      - "cart"
+      - "remover"
+      - "cart_id"
+      - "linha"
     variantes_literais: []
 
 tabelas:

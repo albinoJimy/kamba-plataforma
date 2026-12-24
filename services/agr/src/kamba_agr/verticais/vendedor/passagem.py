@@ -17,6 +17,7 @@ from ...concierge.portas import ConciergeSemServicoError
 from ...handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from .apoio import Dependencias, MOTIVO_PEDIDO, _resposta_estatica
 from .arestas import VERSAO_DO_GRAFO
+from .cancelamento import para_o_colega
 from .envio import com_apresentacao
 from .leitura import _texto_a_tratar
 from .textos import MSG_ALTERNATIVAS, MSG_DEGRADADO, MSG_HUMANO_A_CAMINHO
@@ -51,7 +52,7 @@ def handoff_prepare(deps: Dependencias):
                 contact_id=estado["contact_id"],
                 conversation_id=estado["conversation_id"],
                 motivo=motivo,
-                resumo=_resumo(estado),
+                resumo=_resumo(estado, deps.relogio()),
                 # O texto que o HND envia, com a apresentacao do criterio 8 se for
                 # a primeira mensagem: so o AGR sabe se e (KAM-333).
                 mensagem=com_apresentacao(deps, estado, MSG_HUMANO_A_CAMINHO),
@@ -114,7 +115,7 @@ def _degradado(
     return resposta
 
 
-def _resumo(estado: Mapping[str, Any]) -> str:
+def _resumo(estado: Mapping[str, Any], agora: float) -> str:
     """O resumo que vai ao humano (§11, `summarise(state)`).
 
     **Sem o texto do cliente.** O que o colega precisa de saber e porque foi
@@ -134,6 +135,10 @@ def _resumo(estado: Mapping[str, Any]) -> str:
     orcamento = estado.get("orcamento")
     if isinstance(orcamento, Mapping) and orcamento.get("referencia"):
         partes.append(f"orcamento={orcamento['referencia']}")
+    # KAM-460: a referencia do pedido que o cliente quis cancelar, e que continua registado.
+    cancelar = para_o_colega(estado, agora)
+    if cancelar is not None:
+        partes.append(cancelar)
     return "; ".join(partes)
 
 

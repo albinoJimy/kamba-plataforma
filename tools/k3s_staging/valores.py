@@ -554,18 +554,22 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
     return GUIAO.replace("@ESPEC@", codificada)
 
 
-def correr_no_no(transporte: list[str], texto: str, tempo: float = 600) -> int:
-    """Manda o guiao pela entrada. O que volta sao nomes e contagens; um erro do `ssh` passa redigido."""
+def correr_no_no(transporte: list[str], texto: str, tempo: float = 600, em_directo: bool = False) -> int:
+    """Manda o guiao pela entrada. O que volta sao nomes e contagens; um erro do `ssh` passa redigido.
+
+    `em_directo`: a saida aparece linha a linha, para uma medicao que espera muito tempo (KAM-459).
+    """
     from .aplicar import redigir
 
     try:
         r = subprocess.run(
-            transporte, input=texto, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tempo,
+            transporte, input=texto, stdout=None if em_directo else subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace", timeout=tempo,
         )
     except subprocess.TimeoutExpired:
         print("segredos: o no nao respondeu a tempo", file=sys.stderr)
         return 1
-    sys.stdout.write(r.stdout)
+    sys.stdout.write(r.stdout or "")
     erros = [x for x in r.stderr.splitlines() if x.strip() and "post-quantum" not in x]
     sys.stderr.write("".join(redigir(x)[:300] + "\n" for x in erros[-15:]))
     return r.returncode
@@ -574,7 +578,7 @@ def correr_no_no(transporte: list[str], texto: str, tempo: float = 600) -> int:
 def transporte_ssh(destino: str, chave: Path, doppler: bool = False) -> list[str]:
     # Com o Doppler, as chaves de terceiros chegam ao guiao pelo ambiente do no.
     remoto = "doppler run -- python3 -" if doppler else "python3 -"
-    return ["ssh", "-i", str(chave), "-o", "BatchMode=yes", destino, remoto]
+    return ["ssh", "-i", str(chave), "-o", "BatchMode=yes", "-o", "ServerAliveInterval=30", destino, remoto]
 
 
 def comando(raiz: Path, opcoes, servicos: Mapping[str, fonte.Servico] | None = None,

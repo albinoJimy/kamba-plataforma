@@ -15,7 +15,8 @@ from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, r
 from ...validador.veredicto import Policy, medir_validacao, validar
 from .apoio import Dependencias, MOTIVO_CITACAO, _botao_do_turno, _resposta_estatica, chave_do_turno
 from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES
-from .leitura import _texto_do_turno, e_saudacao, oferece_um_colega, pediu_cancelamento
+from .cancelamento import com_o_aviso_do_cancelar, resposta_ao_cancelar
+from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .perguntas import contar, pergunta_dos_ids
 from .textos import (
     BOTAO_CANCELAR,
@@ -23,7 +24,6 @@ from .textos import (
     FRASE_DO_AVISO,
     MSG_ABUSO,
     MSG_APRESENTACAO_SEM_NOME,
-    MSG_CANCELADO,
     MSG_CARTAO,
     MSG_COOLDOWN,
     MSG_DIGA_O_QUE_PROCURA,
@@ -260,6 +260,7 @@ def unknown_reply(deps: Dependencias):
                 if pergunta in avisos:
                     texto = FRASE_DO_AVISO[pergunta]
                     break
+        texto = com_o_aviso_do_cancelar(estado, texto)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
         return resposta
@@ -319,7 +320,7 @@ def safe_reply(deps: Dependencias):
     """Linhas 9, 17 e 33 -> 34: o texto seguro, escolhido pelo que o trouxe."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        fora = _fora_de_ambito_do_turno(estado)
+        fora = com_o_aviso_do_cancelar(estado, _fora_de_ambito_do_turno(estado))
         if (
             deps.jornada
             and estado.get("intent") == "outro"
@@ -362,8 +363,12 @@ def _fora_de_ambito_do_turno(estado: Mapping[str, Any]) -> str:
     # `intent` e do turno (`reiniciar`), pelo que a aresta 9 o ve a `None`.
     if estado.get("intent") == "outro":
         botao = _botao_do_turno(estado)
-        if botao == BOTAO_CANCELAR or pediu_cancelamento(_texto_do_turno(estado)):
-            return MSG_CANCELADO
+        if (
+            botao == BOTAO_CANCELAR
+            or pediu_cancelamento(_texto_do_turno(estado))
+            or nao_quer_cancelar(_texto_do_turno(estado))
+        ):
+            return resposta_ao_cancelar(estado)
         # Um «Aceito» cuja proposta nao se leu e nosso e nao e desconhecido:
         # «Obrigado» seria falso (achado 2 da revisao). Fica o fora de ambito,
         # com o botao de colega.

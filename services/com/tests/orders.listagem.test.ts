@@ -37,7 +37,7 @@ import {
   type Leitura,
 } from "../src/orders/index.ts";
 import { repoBase } from "../src/repo-base/index.ts";
-import type { ClienteSql, Ctx } from "../src/port/index.ts";
+import { ESTADOS_CONCLUIDOS, type ClienteSql, type Ctx } from "../src/port/index.ts";
 
 const TENANT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TENANT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -122,6 +122,10 @@ function baseDeEnsaio(linhas: readonly ReturnType<typeof linha>[]) {
       const ate = parametros[6];
       if (typeof desde === "string") saida = saida.filter((l) => l.criado_at >= desde);
       if (typeof ate === "string") saida = saida.filter((l) => l.criado_at < ate);
+      // KAM-409: `$9`, só as não concluídas.
+      if (parametros[8] === true) {
+        saida = saida.filter((l) => !(ESTADOS_CONCLUIDOS as readonly string[]).includes(l.estado));
+      }
       if (typeof estado === "string") {
         saida = saida.filter((l) => l.estado === estado);
       }
@@ -509,6 +513,40 @@ test("o cursor desempata pelo id quando duas linhas nascem no mesmo instante", a
   ];
   assert.equal(new Set(ids).size, 2, "a mesma linha veio duas vezes");
   assert.deepEqual([...ids].sort(), [a.id, b.id].sort());
+});
+
+// ------------------------------------------------ KAM-409: só as não concluídas
+
+test("KAM-409: naoConcluidas vai a base, e uma em aberto atras de concluidas chega", async () => {
+  const aberta = { ...linha(1), estado: "aguarda_pagamento" };
+  const { cliente, vistos } = baseDeEnsaio([
+    aberta,
+    { ...linha(2), estado: "entregue" },
+    { ...linha(3), estado: "cancelada" },
+  ]);
+  const r = await listOrders(leitura(cliente), ANEL, { contactId: CONTACTO, naoConcluidas: true, limite: 1 });
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  assert.deepEqual(r.valor.itens.map((i) => i.orderId), [aberta.id]);
+  assert.equal(vistos.find((v) => v.sql === SQL_LISTAR)?.parametros[8], true);
+});
+
+test("KAM-409: sem o filtro a base recebe `false`, e um que nao e booleano recusa-se", async () => {
+  const { cliente, vistos } = baseDeEnsaio([linha(1)]);
+  await listOrders(leitura(cliente), ANEL, { contactId: CONTACTO });
+  assert.equal(vistos.find((v) => v.sql === SQL_LISTAR)?.parametros[8], false);
+  for (const valor of ["true", 1]) {
+    const r = await listOrders(leitura(CLIENTE_PROIBIDO), ANEL, { contactId: CONTACTO, naoConcluidas: valor as never });
+    assert.deepEqual(r, { tipo: "erro", erro: "VALIDATION_ERROR" });
+  }
+  // Sozinho não diz o que se está a listar: continua a ser filtro vazio.
+  const vazio = await listOrders(leitura(CLIENTE_PROIBIDO), ANEL, { naoConcluidas: true });
+  assert.deepEqual(vazio, { tipo: "erro", erro: "VALIDATION_ERROR" });
+});
+
+test("KAM-409: os estados do SQL sao os ESTADOS_CONCLUIDOS", () => {
+  const lista = /estado NOT IN \(([^)]*)\)/.exec(SQL_LISTAR)?.[1] ?? "";
+  assert.deepEqual([...lista.matchAll(/'(\w+)'/g)].map((m) => m[1]), [...ESTADOS_CONCLUIDOS]);
 });
 
 // ------------------------------------------------------------------- getOrder
