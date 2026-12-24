@@ -64,6 +64,7 @@ CHAVES_DO_521 = (
     "avisos",
     "carrinho_do_turno",
     "escolha_do_turno",
+    "apagar_dados",
     "handoff_motivo",
     # **O `cart` NAO esta aqui desde o KAM-283**, pela razao do `stage`: o botao
     # `confirm:{cart_id}` chega no turno seguinte ao da proposta.
@@ -168,6 +169,7 @@ class TestEstadoInicial(unittest.TestCase):
             "queda_do_carrinho",
             # KAM-460: o colega chega no turno seguinte ao do «cancelar».
             "cancelamento_pedido",
+            "identificacao",
         } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)

@@ -85,6 +85,8 @@ class Cobranca:
     instrucoes: str | None = None
     #: KAM-400. `cod` e numerario. `None` num COM anterior.
     metodo: str | None = None
+    #: KAM-401. O numerario expira na hora do `valida_ate`, e por isso diz-se ao cliente.
+    numerario_com_prazo: bool = False
 
     @property
     def manual(self) -> bool:
@@ -165,7 +167,7 @@ def _texto(corpo: Mapping[str, Any], campo: str) -> str:
     return valor
 
 
-def _cobranca(corpo: Any) -> Cobranca | None:
+def _cobranca(corpo: Any, numerario_com_prazo: bool) -> Cobranca | None:
     if corpo is None:
         return None
     if not isinstance(corpo, Mapping):
@@ -199,6 +201,7 @@ def _cobranca(corpo: Any) -> Cobranca | None:
         tentativa=tentativa,
         instrucoes=instrucoes if isinstance(instrucoes, str) else None,
         metodo=corpo["metodo"] if isinstance(corpo.get("metodo"), str) else None,
+        numerario_com_prazo=numerario_com_prazo,
     )
 
 
@@ -210,7 +213,9 @@ def _pago(corpo: Any) -> int | None:
     return int(valor) if isinstance(valor, str) and valor.isascii() and valor.isdigit() else None
 
 
-def ler_resposta(corpo: Mapping[str, Any], order_id: str) -> LeituraDaEncomenda:
+def ler_resposta(
+    corpo: Mapping[str, Any], order_id: str, *, numerario_com_prazo: bool = False
+) -> LeituraDaEncomenda:
     """O `valor` da rota, na forma da `LeituraDaEncomenda`. Levanta `EncomendaPorLer`.
 
     **A encomenda devolvida tem de ser a pedida.** Uma resposta sobre outra
@@ -221,7 +226,7 @@ def ler_resposta(corpo: Mapping[str, Any], order_id: str) -> LeituraDaEncomenda:
         order_id=_texto(corpo, "orderId"),
         estado=_texto(corpo, "estado"),
         contact_id=_texto(corpo, "contactId"),
-        cobranca=_cobranca(corpo.get("cobranca")),
+        cobranca=_cobranca(corpo.get("cobranca"), numerario_com_prazo),
         lido_em=_texto(corpo, "lidoEm"),
         numero_publico=corpo.get("numeroPublico") if isinstance(corpo.get("numeroPublico"), str) else None,
         meio_pagamento=corpo["meioPagamento"] if isinstance(corpo.get("meioPagamento"), str) else None,
@@ -240,14 +245,22 @@ class EncomendaPeloCom:
     que a rota aceita.
     """
 
-    __slots__ = ("_cliente", "_tecto_ms")
+    __slots__ = ("_cliente", "_tecto_ms", "_numerario_com_prazo")
 
     #: A «vertical» do contexto: nao ha grafo nenhum, e o actor diz-o.
     VERTICAL: Final = "eventos"
 
-    def __init__(self, cliente: Any, tecto_ms: int = TECTO_DA_LEITURA_MS) -> None:
+    def __init__(
+        self,
+        cliente: Any,
+        tecto_ms: int = TECTO_DA_LEITURA_MS,
+        *,
+        numerario_com_prazo: bool = False,
+    ) -> None:
         self._cliente = cliente
         self._tecto_ms = tecto_ms
+        #: KAM-401: a flag `KAMBA_NUMERARIO`, a mesma do `pay`, que e quem as expira.
+        self._numerario_com_prazo = numerario_com_prazo
 
     def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda:
         import httpx
@@ -270,7 +283,7 @@ class EncomendaPeloCom:
             raise (EncomendaSemResposta if da_rede else EncomendaPorPedir)(
                 "com_indisponivel"
             ) from erro
-        return ler_resposta(corpo, order_id)
+        return ler_resposta(corpo, order_id, numerario_com_prazo=self._numerario_com_prazo)
 
     def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
         """A `PortaDeContacto` do KAM-038, para os agregados `order`."""

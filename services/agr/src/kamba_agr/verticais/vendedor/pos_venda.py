@@ -162,7 +162,7 @@ def order_status(deps: Dependencias):
 
         O `pedido_por_escolher` fica: a referencia escrita continua a responder.
         """
-        if not deps.consulta_da_encomenda or PAGAMENTO_QUAL_PEDIDO not in declarado["avisos"]:
+        if not deps.consulta_da_encomenda or PAGAMENTO_QUAL_PEDIDO not in declarado.get("avisos", ()):
             return declarado
         por_pagar = [e for e in await ler_abertas(deps, estado) or () if e.estado == POR_PAGAR]
         if len(por_pagar) < 2:

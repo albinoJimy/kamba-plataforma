@@ -29,6 +29,7 @@ import { EMISSOES, emitir, payloadDeMeioMudado } from "../orders/eventos.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { erro, eUuid, ok, type ResultadoFinal } from "../port/index.ts";
 import { type ErroDoMeio, type MeioDePagamento, meiosActivos, recusaDoMeio } from "./index.ts";
+import { prazoDaEncomenda } from "./prazos.ts";
 
 export interface PedidoDeMudanca {
   readonly orderId: string;
@@ -67,10 +68,18 @@ export const SQL_MEIO_DA_ENCOMENDA = `
    WHERE o.tenant_id = $1 AND o.id = $2 AND o.contact_id = $3 AND o.deleted_at IS NULL
 `;
 
-/** Só enquanto não está paga. Sem tocar na `version`: a escolha não é uma transição de estado. */
+/**
+ * Só enquanto não está paga. Sem tocar na `version`: a escolha não é uma transição de estado.
+ *
+ * O prazo fica o **maior** dos dois (KAM-398): encurtá-lo tirava ao cliente o que ele leu
+ * antes de confirmar, e não o esticar deixava minutos para uma transferência a quem falhou o
+ * Express. Conta sempre da criação, pelo que mudar muitas vezes não renova a reserva. O 1440 é
+ * o `PRAZO_DE_OMISSAO_MIN`, escrito por extenso porque o ensaio da base lê esta cadeia.
+ */
 export const SQL_MUDAR_MEIO = `
   UPDATE platform.orders_mirror
-     SET meio_pagamento = $3
+     SET meio_pagamento = $3,
+         prazo_reserva_min = nullif(greatest(coalesce(prazo_reserva_min, 1440), $4::integer), 1440)
    WHERE tenant_id = $1 AND id = $2 AND estado IN ('criada', 'aguarda_pagamento') AND deleted_at IS NULL
   RETURNING id
 `;
@@ -110,6 +119,7 @@ export async function mudarMeio(
   e: Encomendas,
   oferecidos: readonly MeioDePagamento[],
   pedido: PedidoDeMudanca,
+  prazoDaLoja = false,
 ): Promise<ResultadoFinal<MeioDaEncomenda> | ErroDoMeio> {
   if (!eUuid(pedido.orderId) || !eUuid(pedido.contactId)) return erro("NOT_FOUND");
   const orderId = pedido.orderId.toLowerCase();
@@ -127,7 +137,12 @@ export async function mudarMeio(
   if (meio === actual && (!muda || cobrancaAcompanha(linha, meio))) return resposta(actual, false);
   if (!muda) return recusaDoMeio("pagamento_em_curso");
   if (!meios.includes(meio)) return recusaDoMeio(meios.length === 0 ? "loja_sem_meios" : "meio_inactivo", meios);
-  const mudadas = await e.repo.noTenant(SQL_MUDAR_MEIO, [orderId, meio]);
+  const mudadas = await e.repo.noTenant(SQL_MUDAR_MEIO, [
+    orderId,
+    meio,
+    // Nulo no `greatest` não conta: sem a flag, o prazo fica o que a encomenda tem.
+    prazoDaLoja ? await prazoDaEncomenda(e, meio) : null,
+  ]);
   // Pagou-se entre a leitura e aqui: a transição da encomenda não toma esta tranca.
   if (mudadas.length === 0) return recusaDoMeio("pagamento_em_curso");
   await emitir(e.emitir, e.ctx.tenantId, { ...EMISSOES.meioMudado, orderId, payload: payloadDeMeioMudado(orderId, meio) });

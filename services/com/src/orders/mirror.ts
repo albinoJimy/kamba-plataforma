@@ -110,6 +110,8 @@ export async function registar(
       levantamento_ponto_nome: espelho.levantamento?.nome ?? null,
       // KAM-400.
       meio_pagamento: espelho.meioPagamento ?? null,
+      // KAM-398.
+      prazo_reserva_min: espelho.prazoReservaMin ?? null,
     },
     sufixo: DEVOLVE,
   });

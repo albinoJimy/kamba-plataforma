@@ -23,6 +23,7 @@ import ligacao as ligacao_mod
 
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
+from kamba_core import tenant_guard  # noqa: E402
 from tests import factories
 from tests.factories import TECTO_DO_NIVEL_ZERO
 from tests_pagamentos.base import VALOR
@@ -180,6 +181,81 @@ class TestPagamentoManualDoAgr(_ComPedidoAEspera):
         self.assertEqual((confirmacao.decisao, confirmacao.motivo), ("rejeita", "cliente_nao_confirma"))
         # A rejeicao devolve a cobranca a `emitida` (desenho da `0032`), e nunca a paga.
         self.assertEqual(self.estado_da_cobranca(), "emitida")
+
+
+class TestONumerarioNaBase(_ComPedidoAEspera):
+    """KAM-401: o dono acha o pedido pelo numero e confirma o dinheiro, com e sem «paguei»."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.pedido = self.criar_encomenda(self.tenant, total_minor=VALOR)
+        self._aguardar_pagamento(self.pedido)
+        self.numerario = self.criar_cobranca(
+            self.tenant, self.conta, provider="manual", metodo="cod",
+            order_id=self.pedido, amount_minor=VALOR,
+        )
+        self.semente.execute(
+            "SELECT numero_publico, contact_id::text FROM platform.orders_mirror WHERE id = %s", (self.pedido,)
+        )
+        self.numero, self.quem_comprou = self.semente.fetchone()
+
+    def procurar(self, numero: str | None = None, tenant: str | None = None):
+        return pm.numerario_do_pedido(self.app, tenant or self.tenant, self.dono, numero or self.numero)
+
+    def receber(self, pendente: pm.Pendente, valor: int = VALOR, msg: str = "wamid.recebi"):
+        return pm.confirmar(
+            self.app, self.tenant, self.dono, pendente, msg, valor, self.agora, numerario_ligado=True
+        )
+
+    def test_sem_paguei_o_dono_acha_o_pedido_e_confirma(self) -> None:
+        lido = self.procurar(self.numero.lower())
+        self.assertEqual(lido.pendente, pm.Pendente(None, self.numerario, self.numero, True))
+        # Um engano nao move a cobranca, e a mensagem seguinte confirma.
+        errado = self.receber(lido.pendente, VALOR - 100, "wamid.engano")
+        self.assertEqual((errado.decisao, errado.motivo), ("rejeita", "valor_nao_bate"))
+        certo = self.receber(self.procurar().pendente)
+        self.assertEqual(certo, pm.Confirmacao("confirma", None, self.numero, False, True))
+        self.assertEqual(self.procurar(), pm.NumerarioDoPedido(self.numero, None, pago=True))
+
+    def test_com_paguei_a_accao_do_dono_fecha(self) -> None:
+        declarado = pm.declarar(
+            self.app, self.tenant, self.quem_comprou, "wamid.paguei", self.numero, self.agora
+        )
+        self.assertEqual(declarado.desfecho, pm.DECLARADO)
+        [pendente] = pm.pendentes(self.app, self.tenant, self.dono, self.agora)
+        self.assertEqual(pendente, pm.Pendente(declarado.action_id, self.numerario, self.numero, True))
+        self.assertEqual(self.procurar().pendente, pendente)
+        self.assertEqual(self.receber(pendente).decisao, "confirma")
+        self.assertEqual(pm.pendentes(self.app, self.tenant, self.dono, self.agora), [])
+
+    def test_o_paguei_depois_do_prazo_acha_o_pedido_fechado(self) -> None:
+        def declarar(pedido=None, contacto=self.quem_comprou, com_prazo=True):
+            return pm.declarar(
+                self.app, self.tenant, contacto, "wamid.tarde", pedido, self.agora, com_prazo=com_prazo
+            )
+
+        with tenant_guard.tx(self.app, self.tenant) as cursor:
+            cursor.execute(
+                "SELECT estado_novo FROM platform.append_payment_event(p_charge_id => %s, "
+                "p_tipo_evento => 'cobranca_expirada', p_account_id => %s, p_valor_minor => %s, "
+                "p_authn_method => 'sistema', p_authn_ok => true, p_decisao => 'informativo', "
+                "p_motivo => 'ensaio', p_actor_kind => 'sistema', p_payload => '{}'::jsonb)",
+                (self.numerario, self.conta, VALOR),
+            )
+        fechado = pm.Declaracao(pm.FORA_DO_PRAZO, self.numero, order_id=self.pedido)
+        self.assertEqual(declarar(), fechado)
+        self.assertEqual(declarar(self.numero.lower()), fechado)
+        # Sem a flag, e de outro contacto, fica como estava.
+        for opcoes in ({"com_prazo": False}, {"contacto": self.cliente, "pedido": self.numero}):
+            with self.assertRaises(pm.PagamentoManualRecusadoError):
+                declarar(**opcoes)
+
+    def test_a_transferencia_e_a_outra_loja_nao_se_acham(self) -> None:
+        self.semente.execute(
+            "SELECT numero_publico FROM platform.orders_mirror WHERE id = %s", (self.encomenda,)
+        )
+        self.assertIsNone(self.procurar(self.semente.fetchone()[0]))
+        self.assertIsNone(self.procurar(tenant=self.criar_tenant()))
 
 
 class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):

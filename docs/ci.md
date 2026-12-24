@@ -2725,6 +2725,38 @@ fora do `needs` do agregador, dos contextos exigidos e do `make ci`
 ([ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): uma semana a medir falsos
 alarmes, e a promoção a bloqueante volta ao fundador com a medição.
 
+#### As medições de `staging` dentro do G1 (KAM-473)
+
+O `test_medicoes.py` corre os guiões de `tools/k3s_staging` contra uma segunda pilha
+(`pilha_da_loja.py`): a loja de ensaio, o `com`, o `idx`, o `pay`, as pontes, os
+consumidores de pagamentos e a volta dos lembretes. O texto dos guiões é o mesmo; o que
+muda está todo no `guiao_de`, e o `kubectl` é o `kubectl_falso.py`. As flags lêem-se do
+compose e do `jobs.yaml` de `staging`: ligar uma lá liga-a aqui.
+
+**Uma medição nova de `k3s_staging` entra no mesmo PR** no `GUIOES` do `test_medicoes.py`,
+ou no `SO_EM_STAGING` com a razão: as que param ou trocam um Pod, e a `conversa`, que mede o
+modelo real. Sem nenhum dos dois, o primeiro ensaio falha.
+
+Verde aqui **não prova** a entrega pela Meta, a resposta do modelo, o Chatwoot real, uma
+instalação, a carga, o painel (só se usa o ambiente dele), nem as flags que estão nos Pods. O modelo falso barra
+tudo menos uma saudação, uma pergunta por artigos e um pedido de compra, e a hora empurra-se na base, como em `staging`.
+
+#### O que se mede em `staging`, e quando
+
+O desenvolvimento não espera por uma medição: um ticket começa quando o código de que
+depende está na `main`.
+
+| O que o PR muda | Antes de fechar o ticket |
+|---|---|
+| O servidor, a instalação, os alertas, uma tarefa com hora, ou um terceiro (Meta, Chatwoot, modelo, pagamentos) | Mede-se em `staging`. Nada aqui o substitui |
+| O fluxo do cliente (o `SUPERFICIES` de `tools/lint_backlog/staging.py`), ou outra coisa que o cliente lê | Funde sem esperar, e só fecha medido em `staging` (G3, decisão do fundador de 2026-12-14). A medição faz-se uma vez por lote (`k3s_staging lote`, KAM-470) |
+| Só regras, painel ou base, sem nada que o cliente leia | Os testes automáticos, como até aqui: o G3 não abrange estes tickets. Uma caixa de `staging` que o ticket traga cumpre-se |
+
+**Proposta, por decidir pelo fundador:** um ticket do fluxo do cliente cujos passos
+estejam todos num guião do G1 fechava com esse guião verde no PR. O G3 fica como está
+até ele responder, e a proposta leva-se com a comparação dos mesmos guiões, verdes e
+vermelhos, no G1 e em `staging`.
+
 ### Gate G2 — a jornada do cliente contra o `staging` real, em aviso (KAM-351)
 
 Não é um *job* do CI: corre contra a instalação, **no fim de cada `aplicar`** — e por isso de cada

@@ -90,6 +90,8 @@ from ..saida import (
     PREFIXO_DE_MAIS,
     TITULO_DE_ALTERAR,
     TITULO_DE_CONTINUAR,
+    TITULO_DE_MUDAR_O_PONTO,
+    TITULO_DO_CARRINHO,
     TITULO_DE_MAIS,
     TITULO_DE_REMOVER,
     TITULOS,
@@ -126,7 +128,7 @@ OPCOES_DE_LISTA: Final = {
 #: Os conjuntos do carrinho de varias linhas (KAM-392, *proposta*): o que mudar, que
 #: artigo alterar, que artigo remover, e quantas unidades. O id leva o `cart_id` e o **indice**
 #: da linha, e nao o `sku`: o `cart_id` muda quando o carrinho muda, e um toque antigo recusa-se.
-OPCOES_DO_CARRINHO: Final = ("carrinho", "cart_alterar", "cart_remover", "cart_qtd")
+OPCOES_DO_CARRINHO: Final = ("carrinho", "rever", "cart_alterar", "cart_remover", "cart_qtd")
 PREFIXO_DO_CARRINHO: Final = "cart:"
 
 #: As encomendas do contacto numa `lista` (KAM-409, *proposta*), pela accao do toque: ver o
@@ -533,6 +535,14 @@ def _lista_do_carrinho(
             {"id": f"{p}mais", "titulo": TITULO_DE_CONTINUAR},
             {"id": f"{p}alterar:{cart_id}", "titulo": TITULO_DE_ALTERAR},
             {"id": f"{p}remover:{cart_id}", "titulo": TITULO_DE_REMOVER},
+            {"id": "falar_com_humano", "titulo": TITULOS["falar_com_humano"]},
+        ]
+    if opcoes == "rever":
+        # KAM-398: o que se altera antes de confirmar.
+        ponto = {"id": f"{p}ponto:{cart_id}", "titulo": TITULO_DE_MUDAR_O_PONTO}
+        return [
+            *([ponto] if bloco.get("com_ponto") else []),
+            {"id": f"{p}mudar:{cart_id}", "titulo": TITULO_DO_CARRINHO},
             {"id": "falar_com_humano", "titulo": TITULOS["falar_com_humano"]},
         ]
     if opcoes == "cart_qtd":

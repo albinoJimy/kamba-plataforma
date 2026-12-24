@@ -5,7 +5,7 @@
  * autentica e responde. Ver o `comum.ts`.
  */
 
-import type { GravacaoDePonto } from "../levantamento/index.ts";
+import type { GravacaoDePonto, MarcacaoDeDias } from "../levantamento/index.ts";
 import { CORPO_INVALIDO, type Tratador } from "./comum.ts";
 
 /** O ponto que o corpo descreve, ou `null`. Só a forma: os limites são da operação. */
@@ -33,4 +33,20 @@ export const gravarPonto: Tratador = async (ctx, corpo, deps) => {
   if (deps.pontos === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
   const ponto = pontoDoCorpo(corpo);
   return ponto === null ? CORPO_INVALIDO : await deps.pontos.gravar(ctx, ponto);
+};
+
+/** Os dias que o corpo marca, ou `null`. Só a forma, como no `pontoDoCorpo`. */
+function marcacaoDoCorpo(corpo: Record<string, unknown>): MarcacaoDeDias | null {
+  const { pontos, de, ate, horas } = corpo;
+  if (!Array.isArray(pontos) || !pontos.every((p) => typeof p === "string")) return null;
+  if (typeof de !== "string" || typeof ate !== "string") return null;
+  // Sem `horas` não se adivinha: desmarcar pede o `null` escrito.
+  return horas === null || typeof horas === "string" ? { pontos, de, ate, horas } : null;
+}
+
+/** `POST /internal/mark-pickup-days` */
+export const marcarDias: Tratador = async (ctx, corpo, deps) => {
+  if (deps.pontos === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const marcacao = marcacaoDoCorpo(corpo);
+  return marcacao === null ? CORPO_INVALIDO : await deps.pontos.marcar(ctx, marcacao);
 };

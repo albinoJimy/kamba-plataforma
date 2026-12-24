@@ -96,6 +96,16 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(lista, "transferencia,multicaixa_express,numerario_loja,numerario_entrega")
         self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_MEIOS_DE_PAGAMENTO"), "ligada")
 
+    def test_a_flag_do_numerario_e_a_mesma_no_agr_e_no_pay(self):
+        """KAM-401: so no `pay`, o pedido fecha sem o cliente saber do prazo; so no `agr`, o prazo mente."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_NUMERARIO") for n in ("agr", "pay")}
+        self.assertEqual(flags, {"agr": "ligada", "pay": "ligada"})
+
+    def test_a_flag_da_revisao_e_a_mesma_nos_tres_servicos(self):
+        """KAM-398: so no AGR, o resumo cala o prazo; so no painel, o dono grava um prazo que nao vale."""
+        servicos = [arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")]
+        self.assertEqual([a.get("KAMBA_REVISAO_DA_ENCOMENDA") for a in servicos], ["ligada"] * 3)
+
     def test_as_flags_do_carrinho_guardado_sao_as_mesmas_em_quem_as_le(self):
         """KAM-393: o AGR sem o COM le uma rota que nao existe, e o COM sem o *job* marca e nao envia."""
         servicos = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")}
@@ -105,6 +115,13 @@ class TestArranque(unittest.TestCase):
         job = (RAIZ / "infra/k3s/staging/jobs.yaml").read_text(encoding="utf-8")
         for flag in ("KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"):
             self.assertIn(f"{flag}: ligada", job)
+
+    def test_a_flag_da_identificacao_do_cliente_e_a_mesma_em_quem_a_le(self):
+        """KAM-394: o AGR sem o COM, ou o COM sem o cofre, deixava todas as encomendas por criar."""
+        servicos = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")}
+        self.assertEqual({a.get("KAMBA_IDENTIFICACAO_DO_CLIENTE") for a in servicos.values()}, {"ligada"})
+        for variavel in ("KAMBA_COM_IDENTITY_DB_URL", "KAMBA_SECRET_KEK_CONTACT_DEK"):
+            self.assertIn(variavel, servicos["com"])
 
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
@@ -180,7 +197,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 66)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 67)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"
