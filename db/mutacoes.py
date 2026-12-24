@@ -10664,6 +10664,35 @@ def classificar(codigo: int, saida: str) -> tuple[str, str]:
     return f"apanhada ({len(falhas)})", falhas[0][:110]
 
 
+def _onde_cedeu(saida: str) -> str:
+    """O nome do teste e as linhas a volta do sinal: sem isto a noite diz que a
+    base cedeu e nao diz onde, e o registo da suite perde-se com a copia."""
+    linhas = saida.splitlines()
+    for i, linha in enumerate(linhas):
+        if any(sinal in linha.lower() for sinal in SINAIS_DE_CARGA):
+            testes = [l for l in linhas[: i + 1] if l.startswith(("FAIL: ", "ERROR: test", "ERROR: setUp"))]
+            return "\n".join(testes[-1:] + linhas[max(0, i - 12) : i + 7])
+    return ""
+
+
+def _provar(gate, nome: str) -> tuple[str, str]:
+    """Corre o gate, e **uma** segunda vez se a base cedeu a carga.
+
+    Uma prova invalida nao diz nada sobre a mutacao: nem que foi apanhada, nem
+    que sobreviveu. A noite de 2026-12-24 ficou vermelha por um `deadlock
+    detected` numa mutacao que, repetida, e apanhada. So conta o que a segunda
+    disser, com o mesmo criterio; uma mutacao que cause ela propria o
+    `deadlock` da invalida das duas vezes, e a noite fica vermelha na mesma.
+    """
+    codigo, saida = gate()
+    onde = _onde_cedeu(saida)
+    estado, detalhe = classificar(codigo, saida)
+    if estado != "PROVA INVALIDA" or not onde:
+        return estado, detalhe
+    print(f"a repetir `{nome}`: {detalhe}\n{onde}", flush=True)
+    return classificar(*gate())
+
+
 def correr(nome, ficheiro, velho, novo, suite="tests"):
     with tempfile.TemporaryDirectory() as tmp:
         copia = Path(tmp)
@@ -10673,7 +10702,7 @@ def correr(nome, ficheiro, velho, novo, suite="tests"):
         if texto.count(velho) != 1:
             return "MUTACAO NAO APLICAVEL", ""
         alvo.write_text(texto.replace(velho, novo), encoding="utf-8", newline="\n")
-        return classificar(*_gate(copia, suite))
+        return _provar(lambda: _gate(copia, suite), nome)
 
 
 def _suite(mutacao) -> str:
