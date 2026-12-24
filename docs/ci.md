@@ -2018,7 +2018,9 @@ contra linhas reais, incluindo um ensaio com a RLS que o KAM-004 vai ligar.
 > espera de um trinco, a *suite* falha por **carga** e não por a mutação ter
 > sido apanhada — e isso contava como «apanhada». `SINAIS_DE_CARGA` nomeia
 > essas falhas do servidor, cada uma conta como `PROVA INVALIDA`, e o corredor
-> sai diferente de zero. **Subir o paralelismo não pode tornar a prova mais
+> sai diferente de zero. Antes disso repete essa mutação **uma vez** e escreve no
+> registo o teste e as linhas à volta do sinal: só conta o que a repetição disser,
+> pelo mesmo critério. **Subir o paralelismo não pode tornar a prova mais
 > fácil**; a classificação da saída tem testes próprios
 > (`db/tests/test_mutacoes.py`), porque um instrumento que mede testes também
 > tem de ser medido.

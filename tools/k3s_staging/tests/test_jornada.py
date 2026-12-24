@@ -30,7 +30,8 @@ SEGREDO = "segredo-da-app-de-ensaio"
 #: `KAMBA_AVARIA` escolhe o defeito: `sem_saida` (a I1 falha), `token` (a Graph recusa por outra razao),
 #: `intruso` (outra pessoa escreve a loja na mesma hora), `repeticao` (o PARAR so tem a repeticao de um
 #: aviso anterior), `aceita` (a Graph aceita: a reactivacao mede-se), `sem_rasto` (o consumidor nao conta
-#: a desistencia, o defeito do KAM-353), `reinicio` (o contador do consumidor volta a zero a meio), `sem_prazo`
+#: a desistencia, o defeito do KAM-353), `tardia` (uma recusa cai entre a leitura dos contadores e a da base,
+#: KAM-457), `uma_sem_rasto` (a primeira recusa nunca conta, e outra cai a meio), `reinicio` (o contador do consumidor volta a zero a meio), `sem_prazo`
 #: (a volta do lote nao reactiva a pausa vencida: a flag do D1 desligada), `textos_velhos` (o HND manda os
 #: textos de antes: a flag do D2/D3 desligada), `volta_com_falhas` (a volta do lote regista falhas nas passagens).
 #: O HMAC do BSUID escreve-se aqui a partir do `identity/cripto.ts`, e nao do guiao: e o oraculo.
@@ -59,7 +60,9 @@ KUBECTL = textwrap.dedent('''
         estado = "sent" if avaria == "aceita" else "failed"
         codigo = "" if avaria == "aceita" else "10" if avaria == "token" else codigo
         d["saida"].append([str(uuid.uuid4()), contacto, estado, codigo, agora(), chave or "resp:" + uuid.uuid4().hex])
-        if estado == "failed" and avaria != "sem_rasto":
+        # `uma_sem_rasto`: so a primeira nunca conta.
+        perdida = avaria == "uma_sem_rasto" and len(d["saida"]) == 1
+        if estado == "failed" and avaria != "sem_rasto" and not perdida:
             # Cada desistencia conta no Pod que enviou, a roda pelos seis: o consumidor, a entrada e
             # o HND, duas replicas cada. Uma G2 que lesse so um Pod via um sexto do que se contou.
             pods = ["pod/%s-%s" % (n, r) for n in ("worker-canal-consumidor", "worker-canal-entrada",
@@ -196,7 +199,15 @@ KUBECTL = textwrap.dedent('''
             d["entradas_apagadas"] += re.findall(r"'(wamid\\.[^']+)'", q)
         elif nome == "falhadas":
             recusas = re.findall(r"'([0-9]+)'", q.split("IN (")[-1])
+            # A recusa tardia cai sempre entre as duas leituras, seja qual for a ordem do guiao: os
+            # contadores ja lidos (seis Pods antes, seis depois) e a base por ler, ou o contrario.
+            cai = avaria in ("tardia", "uma_sem_rasto") and not d.get("caiu")
+            d["caiu"] = True
+            if cai and len(d["metricas_de"]) >= 12:
+                saida(ids[0])
             print(sum(1 for _, c, s, cod, *_ in d["saida"] if c in ids and s == "failed" and cod in recusas))
+            if cai and len(d["metricas_de"]) < 12:
+                saida(ids[0])
         elif nome == "restante":
             print(sum(1 for c, _ in d["contactos"] if c in ids))
         guardar()
@@ -302,7 +313,7 @@ class TestGuiao(unittest.TestCase):
         configuracao = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
         texto = jornada.guiao("staging", [sys.executable, str(self.pasta / "kubectl.py")], configuracao)
         # O prazo da I1 encurta-se no ensaio: a avaria espera-o inteiro.
-        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("time.sleep(5)", "")
+        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("ACERTO = 30", "ACERTO = 2").replace("time.sleep(5)", "")
         return subprocess.run(
             [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=300,
             env={**os.environ, "KAMBA_ESTADO": str(self.estado), **ambiente},
@@ -345,6 +356,20 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual(sorted(set(self.lido()["metricas_de"])),
                          sorted("pod/%s-%s" % (n, p) for n in ("worker-canal-consumidor", "worker-canal-entrada",
                                                                "worker-canal-hnd") for p in "ab"))
+
+    def test_uma_recusa_entre_as_duas_leituras_nao_e_falso_alarme(self) -> None:
+        # KAM-457: 5 das 9 instalacoes de 2026-12-23 ficaram vermelhas por uma recusa a menos.
+        feito = self.correr(KAMBA_AVARIA="tardia")
+        self.assertEqual(feito.returncode, 0, feito.stderr)
+        traco = self.traco(feito)
+        medidas = [p for p in traco if p["passo"] == "desistencia com rasto"][0]["medidas"]
+        self.assertEqual([base - contadas for base, contadas in medidas], [1, 0])
+        self.assertIn("os textos aprovados no HND", [p["passo"] for p in traco])
+
+    def test_uma_recusa_tardia_nao_tapa_uma_que_nunca_contou(self) -> None:
+        feito = self.correr(KAMBA_AVARIA="uma_sem_rasto")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("P6:", feito.stderr)
 
     def test_uma_desistencia_sem_rasto_falha_e_limpa_na_mesma(self) -> None:
         feito = self.correr(KAMBA_AVARIA="sem_rasto")
