@@ -39,9 +39,20 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any
 
+from kamba_agr.eventos import guardados
 from kamba_agr.eventos.consultas import SQL_ABRIR_DLQ, SQL_CONVERSA_DO_CONTACTO
 from kamba_core.eventos.consumo import SQL_MARCAR_CONSUMIDO, SQL_ULTIMO_SEQ
 from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
+
+
+#: O principio das instrucoes do `guardados.py` (KAM-475).
+_DOS_GUARDADOS = tuple(
+    sql.strip()
+    for sql in (
+        guardados.SQL_GUARDAR, guardados.SQL_EMITIR_GUARDADO, guardados.SQL_GUARDADOS, guardados.SQL_MUDAR,
+        guardados.SQL_SUBSTITUIR, guardados.SQL_ANOTAR, guardados.SQL_MENSAGEM_POR_RESPONDER,
+    )
+)
 
 
 @dataclass
@@ -77,6 +88,12 @@ class Servidor:
     #: O `events_log`: `event_id -> envelope` (KAM-194). Le-se com a RLS: so o
     #: envelope do *tenant* do contexto aparece.
     arquivo: dict[str, dict] = field(default_factory=dict)
+    #: A `platform.held_notices` (KAM-475): `(tenant_id, consumer, event_id) -> linha`.
+    guardados: dict[tuple[str, str, str], dict] = field(default_factory=dict)
+    #: Os `conversation.notice_held` emitidos, pelos argumentos.
+    emitidos: list[tuple] = field(default_factory=list)
+    #: A ultima mensagem do cliente e recente e sem resposta do assistente (KAM-475).
+    mensagem_por_responder: bool = False
     trinco: threading.Lock = field(default_factory=threading.Lock)
 
     def abrir(self) -> "LigacaoFalsa":
@@ -119,6 +136,9 @@ class CursorFalso:
             return
         if texto == SQL_CONVERSA_DO_CONTACTO.strip():
             self._conversa(parametros)
+            return
+        if texto.startswith(_DOS_GUARDADOS):
+            self._dos_guardados(texto, tuple(parametros))
             return
         if "platform.entitlements" in texto or "entitlement" in texto.lower():
             self._entitlement(parametros)
@@ -217,6 +237,56 @@ class CursorFalso:
             ],
         )
 
+    def _dos_guardados(self, texto: str, p: tuple) -> None:
+        """As sete instrucoes do `guardados.py`, com a RLS por `app.tenant_id`."""
+        servidor, ligacao = self._ligacao.servidor, self._ligacao
+        ligacao.antes_de_mexer()
+        minhas = {k: l for k, l in servidor.guardados.items() if k[0] == ligacao.tenant}
+        self.description, self._linhas, self.rowcount = None, [], 0
+        if texto == guardados.SQL_GUARDAR.strip():
+            chave = (str(p[0]), str(p[1]), str(p[2]))
+            assert chave[0] == ligacao.tenant, "a RLS recusava esta linha"
+            linha = servidor.guardados.setdefault(
+                chave,
+                {"tipo": p[3], "order_id": p[4], "contact_id": p[5], "conversation_id": p[6],
+                 "supressoes": 0, "ordem": len(servidor.guardados)},
+            )
+            linha.update(estado=p[7], motivo=p[8], nota=False)
+        elif texto == guardados.SQL_EMITIR_GUARDADO.strip():
+            servidor.emitidos.append(p)
+            self._uma_linha([("evt_emitir",)], [("emitido",)])
+        elif texto == guardados.SQL_GUARDADOS.strip():
+            achadas = sorted(
+                (l["ordem"], k[2], l)
+                for k, l in minhas.items()
+                if (k[1], l["contact_id"], l["estado"]) == (p[1], p[2], guardados.GUARDADO)
+            )
+            self._uma_linha(
+                [("event_id",)] * 5,
+                [(e, l["tipo"], l["order_id"], l["supressoes"], l["nota"]) for _, e, l in achadas],
+            )
+        elif texto == guardados.SQL_MUDAR.strip():
+            linha = minhas.get((str(p[2]), str(p[3]), str(p[4])))
+            if linha is not None and linha["estado"] != p[5]:
+                linha.update(estado=p[0], motivo=p[1])
+        elif texto == guardados.SQL_SUBSTITUIR.strip():
+            for k, l in minhas.items():
+                if (
+                    (k[1], l["order_id"]) == (p[1], p[2])
+                    and k[2] != p[3]
+                    and l["tipo"] != "order.exception"
+                    and l["estado"] in (guardados.GUARDADO, guardados.POR_AVISAR)
+                ):
+                    l.update(estado=guardados.CALADO, motivo=guardados.MOTIVO_SUBSTITUIDO)
+        elif texto == guardados.SQL_ANOTAR.strip():
+            for evento in p[2]:
+                linha = minhas.get((str(p[0]), str(p[1]), evento))
+                if linha is not None and linha["estado"] == guardados.GUARDADO:
+                    linha["nota"] = True
+        else:
+            assert texto == guardados.SQL_MENSAGEM_POR_RESPONDER.strip(), texto
+            self._uma_linha([("por_responder",)], [(servidor.mensagem_por_responder,)])
+
     def _entitlement(self, parametros: tuple) -> None:
         """As quatro colunas do `SQL_ENTITLEMENT`, pela ordem de la.
 
@@ -271,6 +341,13 @@ class LigacaoFalsa:
         #: um efeito que levanta deixava a marca escrita e a re-entrega lia
         #: «duplicado» — o efeito nunca mais acontecia.
         self.marcadas: list[tuple[str, str]] = []
+        #: A `held_notices` e os emitidos como estavam antes desta transaccao.
+        self._antes: tuple[dict, list] | None = None
+
+    def antes_de_mexer(self) -> None:
+        if self._antes is None:
+            servidor = self.servidor
+            self._antes = ({k: dict(l) for k, l in servidor.guardados.items()}, list(servidor.emitidos))
 
     def cursor(self) -> CursorFalso:
         return CursorFalso(self)
@@ -278,12 +355,16 @@ class LigacaoFalsa:
     def commit(self) -> None:
         self.commits += 1
         self.marcadas = []
+        self._antes = None
 
     def rollback(self) -> None:
         self.rollbacks += 1
         with self.servidor.trinco:
             for chave in self.marcadas:
                 self.servidor.consumidos.pop(chave, None)
+            if self._antes is not None:
+                self.servidor.guardados, self.servidor.emitidos = self._antes
+        self._antes = None
         self.marcadas = []
 
     def close(self) -> None:
@@ -346,6 +427,20 @@ class HndEspiao:
 
     def avisar(self, *, tenant_id: str, motivo: str, chave: str) -> None:
         self.chamadas.append({"tenant_id": tenant_id, "motivo": motivo, "chave": chave})
+
+
+class NotaEspia:
+    """A nota ao colega pelo HND (KAM-475). `erro` e o Chatwoot em baixo."""
+
+    def __init__(self, saiu: bool = True, erro: Exception | None = None) -> None:
+        self.saiu, self.erro = saiu, erro
+        self.textos: list[str] = []
+
+    def __call__(self, *, tenant_id: str, conversation_id: str, texto: str) -> bool:
+        self.textos.append(texto)
+        if self.erro is not None:
+            raise self.erro
+        return self.saiu
 
 
 class ContactoFixo:

@@ -433,6 +433,11 @@ ACCOES_DE_MARCACAO: Final = (
 COM_ACCAO_DE_MARCACAO: Final = frozenset(ACCOES_DE_MARCACAO)
 
 
+#: Os eventos em que a vertical trata os avisos que guardou (KAM-475): a conversa mudou de maos, ou
+#: um aviso acabou de ficar por dar. Nao avisam ninguem por si, e valem em qualquer vertical.
+TIPOS_DOS_GUARDADOS: Final = ("conversation.mode_changed", "conversation.notice_held")
+
+
 class SemHandlerError(RuntimeError):
     """Uma subscricao sem *handler*. O AGR sai com `8`.
 
@@ -498,7 +503,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
     for subscricao in subscricoes:
         par = (subscricao.vertical, subscricao.tipo)
         tem_credor = par in POR_LIGAR
-        tem_accao = par in COM_ACCAO_DE_MARCACAO
+        tem_accao = par in COM_ACCAO_DE_MARCACAO or subscricao.tipo in TIPOS_DOS_GUARDADOS
         if tem_credor and (subscricao.notifica or tem_accao):
             diz_as_duas.append(par)
         if not subscricao.notifica:
@@ -612,6 +617,7 @@ def fala_com_o_cliente(subscricao: SubscricaoDeVertical) -> bool:
         not subscricao.notifica
         and par not in POR_LIGAR
         and par not in COM_ACCAO_DE_MARCACAO
+        and subscricao.tipo not in TIPOS_DOS_GUARDADOS
     ):
         raise SemHandlerError(f"sem handler para {par}")
     return DESTINATARIO_CLIENTE in subscricao.notifica

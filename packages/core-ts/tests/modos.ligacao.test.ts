@@ -41,6 +41,8 @@ import {
   SQL_TENANTS_DA_INACTIVIDADE,
   passagemPelaMaquina,
   voltaDasPassagens,
+  PRAZO_DO_AVISO_PARADO_MS,
+  SQL_AVISOS_PARADOS,
   SQL_HUMANO_SEM_PASSAGEM,
   tratadorDoEcho,
   voltaDaInactividade,
@@ -382,6 +384,11 @@ describe("KAM-343 — o que o cliente recebe a volta das passagens", () => {
           assert.deepEqual(valores.slice(0, 2), [tenant, new Date(agora() - PRAZO_DA_PASSAGEM_MS)]);
           return tenant === "c" ? [{ conversation_id: "v9" }] : [];
         }
+        if (sql === SQL_AVISOS_PARADOS) {
+          // KAM-475: os avisos guardados de uma conversa que ja esta em `bot`.
+          assert.deepEqual(valores.slice(0, 2), [tenant, new Date(agora() - PRAZO_DO_AVISO_PARADO_MS)]);
+          return tenant === "a" ? [{ conversation_id: "v1" }] : [];
+        }
         assert.equal(sql, SQL_PASSAGENS_A_EXPIRAR);
         pedidos.push([...valores]);
         return tenant === "a" ? [{ handoff_id: "h1", orfa: false }, { handoff_id: "h2", orfa: true }] : [];
@@ -392,7 +399,7 @@ describe("KAM-343 — o que o cliente recebe a volta das passagens", () => {
       },
       agora,
     );
-    assert.deepEqual(volta, { tenants: 3, passagens: 2, semPassagem: 1, falhas: 1 });
+    assert.deepEqual(volta, { tenants: 3, passagens: 2, semPassagem: 1, avisosParados: 1, falhas: 1 });
     assert.deepEqual(jobs, [
       ["expirado:h1:10", { tenant_id: "a", handoff_id: "h1", orfa: false }],
       ["expirado:h2:10", { tenant_id: "a", handoff_id: "h2", orfa: true }],

@@ -211,6 +211,20 @@ export interface PayloadConversationModeChangedV3 {
   readonly modo: "bot" | "dono" | "humano" | "pausada";
 }
 
+/** Payload de `conversation.notice_held` v1. */
+export interface PayloadConversationNoticeHeld {
+  readonly thread_id: string;
+  readonly conversation_id: string;
+  readonly contact_id: string;
+}
+
+/** Payload de `conversation.notice_held` v2. */
+export interface PayloadConversationNoticeHeldV2 {
+  readonly thread_id: string;
+  readonly conversation_id: string;
+  readonly contact_id: string;
+}
+
 /** Payload de `order.cancelled` v1. */
 export interface PayloadOrderCancelled {
   readonly order_id: string;
@@ -970,6 +984,19 @@ export const CATALOGO = {
       3: {
         obrigatorios: ["modo", "thread_id"],
         permitidos: ["modo", "thread_id"],
+      },
+    },
+  },
+  "conversation.notice_held": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["contact_id", "conversation_id", "thread_id"],
+        permitidos: ["contact_id", "conversation_id", "thread_id"],
+      },
+      2: {
+        obrigatorios: ["contact_id", "conversation_id", "thread_id"],
+        permitidos: ["contact_id", "conversation_id", "thread_id"],
       },
     },
   },

@@ -552,6 +552,40 @@ export const SQL_HUMANO_SEM_PASSAGEM = `
    LIMIT $3
 `;
 
+/**
+ * Os avisos guardados de conversas que já estão com o assistente (KAM-475), de um tenant. A volta
+ * normal é pelo `conversation.mode_changed`; esta apanha o que não o emite, como uma passagem que
+ * fecha com a conversa já em `bot`. Volta a emitir o `conversation.notice_held`, e o `mudado_at`
+ * espaça as repetições. `$2` é o instante do prazo (`PRAZO_DO_AVISO_PARADO_MS`), `$3` o tecto.
+ */
+export const SQL_AVISOS_PARADOS = `
+  WITH paradas AS (
+    SELECT DISTINCT h.conversation_id, h.contact_id
+      FROM platform.held_notices h
+      JOIN platform.conversations c
+        ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id AND c.mode = 'bot'
+     WHERE h.tenant_id = $1 AND h.destinatario = 'cliente' AND h.estado = 'guardado'
+       AND h.mudado_at < $2
+       AND NOT EXISTS (
+             SELECT 1 FROM platform.handoffs p
+              WHERE p.tenant_id = h.tenant_id AND p.conversation_id = h.conversation_id
+                AND p.status = 'waiting')
+     LIMIT $3
+  ), mexidas AS (
+    UPDATE platform.held_notices h SET mudado_at = now()
+      FROM paradas p
+     WHERE h.tenant_id = $1 AND h.conversation_id = p.conversation_id
+       AND h.destinatario = 'cliente' AND h.estado = 'guardado'
+  )
+  SELECT p.conversation_id::text,
+         platform.evt_emitir('conversation.notice_held', 1::smallint, $1::uuid, 'conversation',
+           p.conversation_id::text,
+           jsonb_build_object('thread_id', $1::text || ':' || p.contact_id::text,
+                              'conversation_id', p.conversation_id::text,
+                              'contact_id', p.contact_id::text))
+    FROM paradas p
+`;
+
 export const SQL_TENANTS_DA_INACTIVIDADE = `
   SELECT id::text AS tenant_id
     FROM platform.tenants

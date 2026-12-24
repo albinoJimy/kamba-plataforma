@@ -129,10 +129,14 @@ import {
   type RespostaParaEnviar,
 } from "./contrato.ts";
 import {
+  CHAVE_DO_AVISO,
+  SQL_AVISO_POR_DAR,
+  SQL_EMITIR_AVISO_GUARDADO,
   SQL_ESTADO_DO_ENVIO,
   SQL_MARCAR_ENTREGUE,
   SQL_RESPOSTA_DO_PAINEL,
   SQL_RESPOSTA_DO_WHATSAPP,
+  TECTO_DE_SUPRESSOES,
 } from "./sql.ts";
 
 /** O envio de um pedido ao Outbound. Em produção, `envioPeloSaida`. */
@@ -500,6 +504,25 @@ async function enviarImagem(
 }
 
 /**
+ * O aviso de um evento que não saiu fica por dar, em vez de se perder (KAM-475). Calado pelo guarda
+ * do modo, volta quando a conversa voltar ao assistente: o `conversation.notice_held` manda o AGR
+ * reler o modo, que pode já ter mudado outra vez. Por outra razão, a loja vê-o no painel.
+ * Uma resposta de um turno não entra aqui: a chave dela não é a de um aviso.
+ */
+async function ficarPorDar(bd: ClienteSql, tenantId: string, r: RespostaParaEnviar, motivo: string): Promise<void> {
+  const chave = CHAVE_DO_AVISO.exec(r.chave);
+  if (chave === null) return;
+  const calado = motivo === "GUARD_REFUSED";
+  const porque = calado ? "calado_no_envio" : motivo === "WINDOW_CLOSED" ? "janela_fechada" : "nao_saiu";
+  const { rows } = await bd.query(SQL_AVISO_POR_DAR, [
+    tenantId, chave[1], chave[2], r.contactId, r.conversationId, calado, TECTO_DE_SUPRESSOES, porque,
+  ]);
+  if (rows[0]?.["estado"] === "guardado") {
+    await bd.query(SQL_EMITIR_AVISO_GUARDADO, [tenantId, r.conversationId, r.contactId]);
+  }
+}
+
+/**
  * O efeito do consumidor `outbound`: a resposta de canal `whatsapp` sai pelo
  * `Saida` do KAM-015.
  *
@@ -541,6 +564,7 @@ export function efeitoDoOutbound(enviar: EnviarResposta, opcoes: OpcoesDoEfeito 
     }
     const texto = await enviarUma(bd, enviar, pedido);
     if (!texto.saiu) {
+      await ficarPorDar(bd, tenantId, resposta, texto.motivo);
       opcoes.aoTratar?.(texto.desfecho, texto.motivo);
       return;
     }

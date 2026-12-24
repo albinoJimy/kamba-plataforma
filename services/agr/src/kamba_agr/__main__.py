@@ -104,6 +104,7 @@ from .concierge.substituicao import Substituidor
 from .handoff.retoma import Retomador
 from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
+from .eventos.guardados import NotaPeloHnd
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
 from .carrinhos_guardados import CarrinhosGuardados
@@ -234,6 +235,12 @@ def _modos_do_hnd(credencial: Callable[[], str]) -> ModosDoHnd | None:
     """A `PortaDeModos` pelo mesmo anfitriao (KAM-329, criterio 5). Sem ele, a pausa fica por ligar."""
     base = os.environ.get(VARIAVEL_DO_HND, "").strip()
     return ModosDoHnd(base=base, credencial=credencial) if base else None
+
+
+def _nota_do_hnd(credencial: Callable[[], str]) -> NotaPeloHnd | None:
+    """A nota ao colega pelo mesmo anfitriao (KAM-475). Sem ele nao ha colega a quem a dar."""
+    base = os.environ.get(VARIAVEL_DO_HND, "").strip()
+    return NotaPeloHnd(base=base, credencial=credencial) if base else None
 
 
 def _rascunho_do_hnd(credencial: Callable[[], str]) -> PortaDeRascunho:
@@ -1388,6 +1395,7 @@ def main() -> int:
         meios=meios,
         revisao=revisao,
         hnd=portas_do_grafo["hnd"],
+        nota=_nota_do_hnd(credencial_do_hnd),
     )
 
     executor = ExecutorDeTurnos(
