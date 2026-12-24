@@ -1601,6 +1601,7 @@ entradas:
       - "desfecho"
       - "meio"
     nomes_nota:
+      - "meio"
       - "refund_case_id"
       - "desfecho"
       - "modo"
@@ -10779,9 +10780,6 @@ entradas:
     nomes:
       - "ROTAS"
     nomes_nota:
-      - "change"
-      - "payment"
-      - "method"
       - "pickup"
       - "points"
       - "save"
@@ -27666,9 +27664,7 @@ entradas:
       - "COM_MEIOS_DE_PAGAMENTO"
     nomes:
       - "COM_MEIOS_DE_PAGAMENTO"
-    nomes_nota:
-      - "onboarding"
-      - "web"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.99"
     conceito: "Interruptor dos meios no Vendedor"

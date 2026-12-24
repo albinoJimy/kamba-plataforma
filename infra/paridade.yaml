@@ -268,7 +268,6 @@ diferencas:
   - eixo: variavel
     nomes:
       - "com:COM_MEIOS_DE_PAGAMENTO"
-      - "onboarding-web:COM_MEIOS_DE_PAGAMENTO"
       - "agr:KAMBA_MEIOS_DE_PAGAMENTO"
     difere: só em staging
     estado: em_falta

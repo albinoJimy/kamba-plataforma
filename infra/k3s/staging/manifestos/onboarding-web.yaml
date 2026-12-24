@@ -60,8 +60,6 @@ items:
                 - "node"
                 - "services/onboarding-web/src/server.ts"
               env:
-                - name: "COM_MEIOS_DE_PAGAMENTO"
-                  value: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
                 - name: "COM_PONTOS_DE_LEVANTAMENTO"
                   value: "1"
                 - name: "COM_REEMBOLSOS_DO_DONO"

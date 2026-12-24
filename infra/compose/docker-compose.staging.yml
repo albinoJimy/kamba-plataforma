@@ -1011,7 +1011,7 @@ services:
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.
       COM_REEMBOLSOS_DO_DONO: "1"
-      # KAM-400: os meios de pagamento que a loja pode ligar. A mesma lista no `onboarding-web`.
+      # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       # KAM-425: as definicoes da loja. A mesma flag nos tres servicos que as
       # gravam, mostram e cumprem: `com`, `onboarding-web` e `worker-canal-entrada`.
@@ -1217,8 +1217,6 @@ services:
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
-      # KAM-400: os meios de pagamento na pagina das definicoes; a mesma lista do `com`.
-      COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       # KAM-223: o ambiente do cofre e os tres segredos da inscricao, sem os quais
       # o `server.ts` sai no arranque. **Obrigatorios**: um registo sem a chave

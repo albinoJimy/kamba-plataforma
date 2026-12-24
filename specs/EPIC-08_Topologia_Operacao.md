@@ -5028,7 +5028,6 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, que `prod` não liga | — |
 | `com` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Obrigatória só com a `KAMBA_COM_IDENTITY_DB_URL`, que é opcional (KAM-206) | — |
 | `onboarding-web` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, a mesma do `com`: liga-se nos dois | — |
-| `onboarding-web` | `COM_MEIOS_DE_PAGAMENTO` | Lista do KAM-400, a mesma do `com` | — |
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, a mesma do `com`: liga-se nos dois | — |

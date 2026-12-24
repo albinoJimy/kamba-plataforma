@@ -55,10 +55,26 @@ export const PRAZO_DA_DEVOLUCAO = {
 } as const satisfies Definicao;
 
 /** Os meios por onde a loja recebe (KAM-400). O COM recusa activar um sem a conta dele. */
-export const PAGAMENTO_TRANSFERENCIA = { chave: "pagamento.transferencia", tipo: "booleano", omissao: true } as const satisfies Definicao;
-export const PAGAMENTO_MULTICAIXA_EXPRESS = { chave: "pagamento.multicaixa_express", tipo: "booleano", omissao: true } as const satisfies Definicao;
-export const PAGAMENTO_NUMERARIO_LOJA = { chave: "pagamento.numerario_loja", tipo: "booleano", omissao: false } as const satisfies Definicao;
-export const PAGAMENTO_NUMERARIO_ENTREGA = { chave: "pagamento.numerario_entrega", tipo: "booleano", omissao: false } as const satisfies Definicao;
+export const PAGAMENTO_TRANSFERENCIA = {
+  chave: "pagamento.transferencia",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+export const PAGAMENTO_MULTICAIXA_EXPRESS = {
+  chave: "pagamento.multicaixa_express",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+export const PAGAMENTO_NUMERARIO_LOJA = {
+  chave: "pagamento.numerario_loja",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+export const PAGAMENTO_NUMERARIO_ENTREGA = {
+  chave: "pagamento.numerario_entrega",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
 
 /** Todas, pela ordem da política. */
 export const CATALOGO: readonly Definicao[] = [

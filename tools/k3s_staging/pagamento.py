@@ -3,7 +3,7 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2, as chamadas do painel da `stock`, as mensagens da `carrinho` e os
 toques por id da `consulta`.
 
-1. a flag esta ligada no COM, no painel e em cada Pod do AGR;
+1. a lista dos meios esta no COM, e a flag em cada Pod do AGR;
 2. so com a transferencia, o resumo di-la e nao pergunta;
 3. a loja liga o numerario: o «Confirmar» pergunta «como quer pagar?» e nada fica encomendado; escrever o meio repete a
    pergunta, e o toque regista uma encomenda com uma cobranca em numerario, sem os dados bancarios;
@@ -135,10 +135,10 @@ def comprar_e_mudar(cliente):
 
 
 def medir_o_meio():
-    flags = {s: flag_do_pod(s, "COM_MEIOS_DE_PAGAMENTO") for s in ("com", "onboarding-web")}
+    lista = flag_do_pod("com", "COM_MEIOS_DE_PAGAMENTO") or ""
     no_agr = flags_dos_pods("KAMBA_MEIOS_DE_PAGAMENTO")
-    exigir("as flags", all("numerario_loja" in (f or "") for f in flags.values()) and bool(no_agr) and
-           set(no_agr) == {"ligada"}, "falta uma flag", flags=flags, agr=no_agr)
+    exigir("as flags", "numerario_loja" in lista.split(",") and bool(no_agr) and set(no_agr) == {"ligada"},
+           "falta uma flag", com=lista, agr=no_agr)
     antes = definicoes_de_pagamento()[NUMERARIO]
     cliente = Cliente()
     cliente.consentir("ola")

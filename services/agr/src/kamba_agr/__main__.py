@@ -713,9 +713,10 @@ def main() -> int:
     aviso_quando_volta = os.environ.get(VARIAVEL_DO_AVISO_QUANDO_VOLTA, "") == "ligada"
 
     # KAM-397: so com o carrinho de varias linhas e o tradutor, que exige a jornada.
-    carrinho_com_escolhas = all(
-        os.environ.get(flag, "") == "ligada"
-        for flag in (VARIAVEL_DAS_VARIAS_LINHAS, VARIAVEL_DO_TRADUTOR, VARIAVEL_DA_JORNADA)
+    carrinho_com_escolhas = (
+        os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada"
+        and os.environ.get(VARIAVEL_DO_TRADUTOR, "") == "ligada"
+        and os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada"
     )
     pontos = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_PONTOS, "") == "ligada"
     meios = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_MEIOS, "") == "ligada"
