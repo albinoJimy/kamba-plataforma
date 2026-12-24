@@ -278,6 +278,19 @@ class Dependencias:
     #: carrinho em vez de o substituir, e o resumo leva a lista de o alterar. Desligada por
     #: omissao: liga-se com os textos aprovados pelo fundador e depois de medida em `staging`.
     varias_linhas: bool = False
+    #: KAM-458. A flag `KAMBA_TRADUTOR_DE_ESCOLHAS`: a resposta escrita volta a opcao que o
+    #: cliente viu, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista.
+    #: Conta com a `jornada`. Desligada por omissao. **A escolha do componente nao depende
+    #: dela**: o tradutor decide-o sempre, e os ecras de antes estao fixados por ensaio.
+    tradutor: bool = False
+    #: KAM-458. As opcoes da ultima pergunta entregue ao cliente (`opcoes_abertas.py`), por
+    #: uma leitura sincrona. `None` e nenhuma resposta escrita se liga a uma lista.
+    opcoes_abertas: Callable[[Mapping[str, Any]], Any] | None = None
+    #: KAM-458. O `kamba-router` a escolher entre as opcoes oferecidas, so quando as regras nao
+    #: decidem: `classificador.ClassificadorDeEscolha`.
+    classificador_de_escolha: Any | None = None
+    #: KAM-458. O registo por loja: `(tenant_id, "{pergunta}_{como}")`.
+    registar_escolha: Callable[[str, str], None] | None = None
 
     def __post_init__(self) -> None:
         if self.relogio is None:

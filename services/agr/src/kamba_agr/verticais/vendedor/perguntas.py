@@ -1,0 +1,193 @@
+"""As perguntas do Vendedor, cada uma com a forma declarada (KAM-458).
+
+**Uma pergunta nova entra aqui antes de entrar no `compose`.** Um no diz o nome da pergunta e
+as opcoes; a forma decide-a o `kamba_agr.escolhas`. Uma forma fixa leva a razao escrita, e a de
+texto livre tambem se declara. O `test_escolhas` percorre esta tabela, os textos do Vendedor e
+os blocos do `compose`, e falha com uma pergunta por declarar.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any, Final
+
+from ... import metricas as metricas_mod
+from ...escolhas import LISTA, SAIDAS, TEXTO, Aberta, Pergunta
+from .apoio import Dependencias
+
+_DECLARADAS: Final = (
+    Pergunta(
+        "resultados",
+        LISTA,
+        "cada linha leva o preço, que um botão não mostra",
+    ),
+    Pergunta(
+        "quantidades",
+        LISTA,
+        "são até dez números, e a mesma pergunta não muda de forma com o stock",
+        textos=(
+            "passo_seguinte",
+            "quantas_unidades",
+            "quantas_na_lista",
+            "quantas_na_lista_ou_mais",
+            "quantas_do_artigo",
+            "quantas_do_artigo_ou_mais",
+        ),
+    ),
+    Pergunta(
+        "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que",)
+    ),
+    Pergunta(
+        "carrinho_alterar",
+        LISTA,
+        "são os artigos do carrinho, de um a dez, com nomes que não cabem num botão",
+        textos=("alterar_qual",),
+    ),
+    Pergunta(
+        "carrinho_remover",
+        LISTA,
+        "são os artigos do carrinho, de um a dez, com nomes que não cabem num botão",
+        textos=("remover_qual",),
+    ),
+    Pergunta("confirmar", efeito=True),
+    Pergunta("orcamento", efeito=True, textos=("MSG_ORCAMENTO_OFERTA",)),
+    Pergunta("aceitar_orcamento", efeito=True),
+    Pergunta("ver_mais"),
+    Pergunta(
+        "colega",
+        textos=(
+            "MSG_FORA_DE_AMBITO",
+            "MSG_SAIDA_BLOQUEADA",
+            "MSG_ABUSO",
+            "ORCAMENTO_INDISPONIVEL",
+            "por_verificar",
+            "por_actualizar",
+            "acima_do_maximo",
+            "falha_de_momento",
+        ),
+    ),
+    Pergunta("menu"),
+    Pergunta("repetida", textos=("qual_das_opcoes",)),
+    # As de texto livre.
+    Pergunta(
+        "pesquisa",
+        TEXTO,
+        "o que o cliente procura é dele, e o catálogo inteiro não cabe numa lista",
+        textos=(
+            "boas_vindas",
+            "qual_artigo",
+            "pesquisa_expirou",
+            "vazio",
+            "MSG_NAO_ENTENDI",
+            "MSG_CANCELADO",
+            "MSG_DIGA_O_QUE_PROCURA",
+            "CONTINUAR_A_COMPRAR",
+            "STALE_CONFIRMATION",
+            "TERMO_AMBIGUO",
+            "TERMO_DESCONHECIDO",
+            "compra_por_repetir",
+        ),
+    ),
+    Pergunta("valor", TEXTO, "um preço em kwanzas é um número livre", textos=("MOEDA_ESTRANGEIRA",)),
+    Pergunta(
+        "referencia_do_pedido",
+        TEXTO,
+        "a referência vem da mensagem do pedido; escolher o pedido numa lista é do KAM-405",
+        textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
+    ),
+    Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
+)
+PERGUNTAS: Final = {p.nome: p for p in _DECLARADAS}
+
+#: De que pergunta e um id, pelo prefixo. O mais comprido decide.
+_DO_ID: Final = {
+    "opt:": "resultados",
+    "var:": "resultados",
+    "mais:": "ver_mais",
+    "qty:": "quantidades",
+    "cart:qtd:": "quantidades",
+    "cart:mais": "carrinho_mudar",
+    "cart:mudar:": "confirmar",
+    "cart:alterar:": "carrinho_alterar",
+    "cart:remover:": "carrinho_remover",
+    "confirm:": "confirmar",
+    "confirm:orc_": "orcamento",
+    "cancelar": "confirmar",
+    "aceitar_orcamento:": "aceitar_orcamento",
+    "falar_com_humano": "colega",
+    "menu:": "menu",
+}
+
+#: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as
+#: outras: quem nao responde nao faz turno nenhum.
+COMO: Final = (
+    "apresentada",
+    "toque",
+    "escrito",
+    "modelo",
+    "ambigua",
+    "prazo",
+    "sem_correspondencia",
+)
+
+
+def pergunta_do_id(identificador: str) -> str | None:
+    if identificador.startswith(("cart:alterar:", "cart:remover:")) and identificador.count(":") == 2:
+        return "carrinho_mudar"  # sem o indice da linha: e a opcao que abre a lista
+    casam = [p for p in _DO_ID if identificador.startswith(p)]
+    return _DO_ID[max(casam, key=len)] if casam else None
+
+
+def pergunta_dos_ids(ids: Sequence[str]) -> str | None:
+    """A pergunta de uma mensagem, pela primeira opcao que nao e saida."""
+    if any(i in ("cart:mais",) for i in ids):
+        return "carrinho_mudar"
+    proprias = [i for i in ids if not i.startswith(SAIDAS)] or list(ids)
+    return pergunta_do_id(proprias[0]) if proprias else None
+
+
+def contar(deps: Dependencias, estado: Mapping[str, Any], pergunta: str | None, como: str) -> None:
+    """Uma pergunta apresentada ou respondida, por loja no registo e no total na metrica.
+
+    Sem texto do cliente: so o nome da pergunta e o que aconteceu. A loja vai no registo e nao
+    na etiqueta, que nao leva identificador nenhum (`metricas.py`).
+    """
+    if pergunta is None or not deps.tradutor:
+        return
+    if deps.metricas is not None:
+        deps.metricas.contar(metricas_mod.METRICA_ESCOLHAS, f"{pergunta}_{como}")
+    if deps.registar_escolha is not None:
+        deps.registar_escolha(str(estado["tenant_id"]), f"{pergunta}_{como}")
+
+
+def perguntar(nome: str, *, saidas: Sequence[str] = (), **opcoes: Any) -> dict[str, Any]:
+    """O bloco de uma pergunta declarada. As `opcoes` sao os `ids`, ou o conjunto de uma lista.
+
+    So valores simples: o bloco vai no `draft`, e o `draft` no *checkpoint*.
+    """
+    declarada = PERGUNTAS[nome]
+    return {
+        "type": "pergunta",
+        "pergunta": nome,
+        "forma": declarada.forma,
+        "efeito": declarada.efeito,
+        "saidas": tuple(saidas),
+        **opcoes,
+    }
+
+
+async def opcoes_abertas(deps: Dependencias, estado: Mapping[str, Any]) -> Aberta | None:
+    """As opcoes da ultima pergunta que chegou ao cliente, ou `None`.
+
+    Um turno com uma foto nao responde a pergunta nenhuma. **Uma leitura que falha nao tira o turno**: segue sem elas, como antes do tradutor.
+    """
+    if not deps.tradutor or deps.opcoes_abertas is None:
+        return None
+    if estado.get("input_kind") not in ("text", "audio", "interactive"):
+        return None
+    import asyncio
+
+    try:
+        return await asyncio.to_thread(deps.opcoes_abertas, dict(estado))
+    except Exception:  # noqa: BLE001 — sem as opcoes, a frase segue o caminho de sempre
+        return None

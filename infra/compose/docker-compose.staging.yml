@@ -714,6 +714,9 @@ services:
       # 2026-12-23. Ligada so em staging, para medir; prod espera. Conta com a jornada, e
       # com um COM que ja conheca o `recusa_por_linha` (#547).
       KAMBA_CARRINHO_DE_VARIAS_LINHAS: ligada
+      # KAM-458: o tradutor de escolhas, com os textos aprovados pelo fundador a 2026-12-24.
+      # Ligada so em staging, para medir; prod espera. So vale com a jornada ligada.
+      KAMBA_TRADUTOR_DE_ESCOLHAS: ligada
       # KAM-390: os esgotados no fim da pesquisa, menos o que melhor casa com a
       # pergunta. Ligada so em staging, para medir; prod espera.
       KAMBA_ESGOTADOS_NO_FIM: ligada

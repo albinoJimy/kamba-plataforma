@@ -136,6 +136,13 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.compra_por_repetir"
 
+  # KAM-459: aprovado pelo fundador a 2026-12-24.
+  - id: vendedor_falha_de_momento
+    texto: "O sistema da loja não respondeu agora, e não consegui tratar do seu pedido. Escreva-me o que quer outra vez daqui a pouco, ou pode falar com um colega da loja."
+    accao_seguinte: "escrever outra vez o que quer daqui a pouco, ou tocar no botão para falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.falha_de_momento"
+
   # KAM-392: o carrinho de varias linhas, aprovados pelo fundador a 2026-12-23. Saem so com
   # KAMBA_CARRINHO_DE_VARIAS_LINHAS=ligada, desligada ate a medicao em staging.
   - id: vendedor_carrinho_mudar_o_que
@@ -241,6 +248,38 @@ textos:
   - id: template_retomar_conversa
     texto: "Recebemos a sua mensagem e ainda não lhe conseguimos responder. Toque em Continuar para retomarmos a conversa."
     accao_seguinte: "tocar em Continuar"
+
+  # KAM-458: o tradutor de escolhas, APROVADOS pelo fundador a 2026-12-24. Saem so com
+  # KAMBA_TRADUTOR_DE_ESCOLHAS=ligada (ligada no compose de staging; prod espera pela medicao).
+  - id: vendedor_quantas_na_lista
+    texto: "Quer encomendar? Escolha na lista quantas unidades."
+    accao_seguinte: "escolher o número na lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_na_lista"
+
+  - id: vendedor_quantas_na_lista_ou_mais
+    texto: "Quer encomendar? Escolha na lista quantas unidades, ou escreva o número se quiser mais."
+    accao_seguinte: "escolher o número na lista, ou escrever um maior"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_na_lista_ou_mais"
+
+  - id: vendedor_quantas_do_artigo
+    texto: "Quantas unidades quer deste artigo? Escolha na lista."
+    accao_seguinte: "escolher o número na lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_do_artigo"
+
+  - id: vendedor_quantas_do_artigo_ou_mais
+    texto: "Quantas unidades quer deste artigo? Escolha na lista, ou escreva o número se quiser mais."
+    accao_seguinte: "escolher o número na lista, ou escrever um maior"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_do_artigo_ou_mais"
+
+  - id: vendedor_qual_das_opcoes
+    texto: "Não percebi qual quer. Escolha uma destas opções."
+    accao_seguinte: "escolher uma opção, nos botões ou na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.qual_das_opcoes"
 
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."

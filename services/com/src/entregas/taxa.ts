@@ -24,7 +24,7 @@
 import type { Erro } from "../port/index.ts";
 import { comoZona, SQL_ZONAS_ACTIVAS, type ZonaDeEntrega } from "./zonas.ts";
 
-/** Porque é que a entrega não se confirmou. Lista **fechada** (dicionário §3.93). */
+/** Porque é que a entrega não se confirmou. Lista **fechada** (dicionário §3.94). */
 export const MOTIVOS_DA_ENTREGA = [
   "zona_em_falta",
   "zona_indisponivel",

@@ -52,6 +52,7 @@ from kamba_agr.verticais.vendedor import encaminhadores as enc
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor import passagem
 from kamba_agr.verticais.vendedor import textos as textos_do_vendedor
+from kamba_agr.verticais.vendedor.carrinho import TOLERANCIA_DA_QUEDA_S
 from kamba_agr.verticais.vendedor.fakes import CATALOGO, BackendDeEnsaio
 from kamba_agr.verticais.vendedor.quantidade import SEM_QUANTIDADE, ler_quantidade
 from langgraph.checkpoint.memory import InMemorySaver
@@ -866,14 +867,23 @@ class TestErrosDeNegocio(unittest.TestCase):
         self.assertEqual(len(backend.encomendas), 0)
         self.assertIn("limite da loja", conversa.saida.textos[-1])
 
-    def test_upstream_depois_de_um_retry_vai_a_handoff(self) -> None:
-        """Criterio 6: «`UPSTREAM_*` apos 1 retry vai a `handoff_prepare`»."""
+    def test_upstream_que_dura_vai_a_handoff(self) -> None:
+        """Criterio 6: «`UPSTREAM_*` apos 1 retry vai a `handoff_prepare`», e desde o KAM-459
+        so quando a queda dura. A curta mede-se no `test_queda_do_carrinho`."""
         backend = BackendDeEnsaio(
             avarias={"propose_cart": [UPSTREAM_DOWN, UPSTREAM_DOWN]}
         )
         hnd = Handoff()
-        conversa = _Conversa(backend=backend, hnd=hnd)
-        final = conversa.turno("quero comprar uma camisa azul")
+        relogio = Relogio()
+        conversa = _Conversa(backend=backend, hnd=hnd, relogio=relogio)
+        grafo = conversa.grafo
+        estado = estado_de(
+            "quero comprar uma camisa azul",
+            tenant_id=conversa.tenant,
+            contact_id=conversa.contacto,
+        )
+        estado["queda_do_carrinho"] = {"desde": relogio() - TOLERANCIA_DA_QUEDA_S}
+        final = asyncio.run(grafo.ainvoke(estado, conversa.config))
 
         # Duas chamadas: a primeira e o retry do §6.5.
         self.assertEqual(backend.chamadas["propose_cart"], 2)
@@ -2047,11 +2057,11 @@ class TestAchadosDaRevisao(unittest.TestCase):
         }
         com_espera = asyncio.run(nos_mod.compose(deps)({**base, "stage": "awaiting_confirm"}))
         tipos = [b["type"] for b in com_espera["draft"]["blocos"]]
-        self.assertIn("buttons", tipos)
+        self.assertIn("pergunta", tipos)
 
         sem_espera = asyncio.run(nos_mod.compose(deps)({**base, "stage": "browsing"}))
         tipos = [b["type"] for b in sem_espera["draft"]["blocos"]]
-        self.assertNotIn("buttons", tipos)
+        self.assertNotIn("pergunta", tipos)
         self.assertIn("total", tipos)
 
     def test_a_repeticao_do_handoff_prepare_usa_a_mesma_chave_de_envio(self) -> None:

@@ -692,6 +692,8 @@ AG_VEN_APOIO = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
 AG_VEN_TEXTOS = "services/agr/src/kamba_agr/verticais/vendedor/textos.py"
 AG_VEN_ENTRADA = "services/agr/src/kamba_agr/verticais/vendedor/entrada.py"
 AG_VEN_CLASSIFICACAO = "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py"
+AG_ESCOLHAS = 'services/agr/src/kamba_agr/escolhas.py'
+AG_OPCOES_ABERTAS = 'services/agr/src/kamba_agr/opcoes_abertas.py'
 AG_VEN_PESQUISA = "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py"
 AG_VEN_ESCOLHA = "services/agr/src/kamba_agr/verticais/vendedor/escolha.py"
 AG_VEN_CARRINHO = "services/agr/src/kamba_agr/verticais/vendedor/carrinho.py"
@@ -5972,8 +5974,28 @@ MUTACOES = [
      AGR_UNIT),
     # Com a guarda negada, o classify voltava ao modelo: duas linhas por turno.
     ('KAM-364: o destino_negado do classify volta a degradar', AG_VEN_CLASSIFICACAO,
-     '                if motivo != MOTIVO_DESTINO:\n                    return _degradar(deps, estado, motivo, botao, texto)',
-     '                if True:\n                    return _degradar(deps, estado, motivo, botao, texto)',
+     '            if motivo is not None and motivo != MOTIVO_DESTINO:\n                return _degradar(deps, estado, motivo, botao, texto)',
+     '            if motivo is not None:\n                return _degradar(deps, estado, motivo, botao, texto)',
+     AGR_UNIT),
+    # KAM-458. «confirmar» escrito passava a criar a encomenda.
+    ('KAM-458: uma frase passa a poder escolher o Confirmar', AG_ESCOLHAS,
+     'if not so_por_toque(o.id) and o.id != CANCELAR)',
+     'if o.id != CANCELAR)',
+     AGR_UNIT),
+    # «2» depois de um artigo mostrado abria a segunda opcao da lista.
+    # «aquela mais em conta» podia tirar um artigo do carrinho, ou cancelar.
+    ('KAM-458: o modelo passa a poder tirar um artigo', AG_ESCOLHAS,
+     'for o in self.por_escrito if not o.id.startswith(PREFIXO_DE_RETIRAR))',
+     'for o in self.por_escrito)',
+     AGR_UNIT),
+    ('KAM-458: um numero solto passa a ser sempre a posicao', AG_ESCOLHAS,
+     'return int(nucleo) if numero_e_posicao and re.fullmatch',
+     'return int(nucleo) if re.fullmatch',
+     AGR_UNIT),
+    # Uma lista que o cliente nao viu passava a responder por ele.
+    ('KAM-458: as opcoes lidas deixam de exigir a entrega', AG_OPCOES_ABERTAS,
+     'return None if linha is None or not linha[2] else',
+     'return None if linha is None else',
      AGR_UNIT),
     # O destino negado so no classify (guarda decidida pelas regras) degradava o turno.
     ('guardas: o classificador volta a poder dizer card_data', AG_VEN_ENTRADA,

@@ -239,7 +239,7 @@ A `valor_max_kz` da zona e o nível do estafeta (§8.3) limitam o valor da encom
 
 Sem tenants `courier`, a PME define até 10 zonas numa lista (E1) com taxa fixa e confirma a entrega manualmente; valida H2/H8 e o fluxo de disputa sem infra de GEO.
 
-**Implementado no COM (KAM-396)**, sem o GEO: a tabela é a `platform.delivery_zones`, com bairros por nome e preço fixo, e não a `geo.delivery_zone` do §7.1. O dono escreve as zonas no painel. A criação da encomenda valida a zona e soma a taxa ao total na mesma transacção. Atrás da `COM_ZONAS_DE_ENTREGA`, desligada por omissão. Os nomes estão no dicionário, §3.93.
+**Implementado no COM (KAM-396)**, sem o GEO: a tabela é a `platform.delivery_zones`, com bairros por nome e preço fixo, e não a `geo.delivery_zone` do §7.1. O dono escreve as zonas no painel. A criação da encomenda valida a zona e soma a taxa ao total na mesma transacção. Atrás da `COM_ZONAS_DE_ENTREGA`, desligada por omissão. Os nomes estão no dicionário, §3.94.
 
 ---
 

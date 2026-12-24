@@ -8,13 +8,15 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ... import guardas, metricas as metricas_mod
+from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...orcamento.regras import referencia_do_aceito
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
 from ...validador.veredicto import Policy, medir_validacao, validar
 from .apoio import Dependencias, MOTIVO_CITACAO, _botao_do_turno, _resposta_estatica, chave_do_turno
-from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA
+from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES
 from .leitura import _texto_do_turno, e_saudacao, oferece_um_colega, pediu_cancelamento
+from .perguntas import contar, pergunta_dos_ids
 from .textos import (
     BOTAO_CANCELAR,
     BOTAO_HUMANO,
@@ -326,9 +328,18 @@ def safe_reply(deps: Dependencias):
             # KAM-358: «ola» recebia o fora de ambito com o botao de colega. So
             # na aresta 17 (o `intent` e do turno), e as guardas decidem primeiro.
             fora = TEXTOS_DA_JORNADA["boas_vindas"]
+        a_repetir = (estado.get("escolha_do_turno") or {}).get("repetir")
+        if a_repetir and estado.get("intent") == "outro":
+            fora = FRASE_DO_AVISO[QUAL_DAS_OPCOES]
         texto = texto_seguro_da_guarda(estado, fora)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
+        if a_repetir and texto == FRASE_DO_AVISO[QUAL_DAS_OPCOES]:
+            # KAM-458: as mesmas opcoes, com os mesmos ids. O toque volta a confirmar-se no no
+            # que o recebe.
+            resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
+                Pergunta("repetida", efeito=True), tuple(Opcao(**o) for o in a_repetir)
+            )
         return resposta
 
     return no
@@ -432,6 +443,8 @@ def send(deps: Dependencias):
             **({"media": str(media)} if media else {}),
             **({"lista": lista} if lista else {}),
         )
+        ids = [b if isinstance(b, str) else b["id"] for b in rascunho.get("botoes") or ()]
+        contar(deps, estado, pergunta_dos_ids([*ids, *(l["id"] for l in lista)]), "apresentada")
         # A resposta entra na janela: e o que faz o `_primeiro_turno` do turno
         # seguinte saber que ja falamos, e o que o §12 manda guardar.
         return {

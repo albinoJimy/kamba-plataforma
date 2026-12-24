@@ -29,7 +29,11 @@ from .apoio import (
     _fora_do_ciclo,
 )
 from .arestas import RECUSAS
-from .escolha import quantidade_do_artigo_mostrado, respondeu_a_quantidade
+from .escolha import (
+    escolheu_por_escrito,
+    quantidade_do_artigo_mostrado,
+    respondeu_a_quantidade,
+)
 from .frases_do_carrinho import pedido_escrito
 
 
@@ -267,7 +271,10 @@ def guard_in(deps: Dependencias):
                     # em baixo. Vale como modelo desligado: o turno segue pelas
                     # regras, sem degradar, e o `classify` nao volta ao modelo.
                     origem, motivo_da_falha = ORIGEM_SEM_DESTINO, None
-                if veredicto == "out_of_domain" and _fala_da_compra(deps, estado, texto):
+                if veredicto == "out_of_domain" and (
+                    _fala_da_compra(deps, estado, texto)
+                    or await escolheu_por_escrito(deps, estado, texto)
+                ):
                     # KAM-392: so o fora de ambito cede; injeccao, abuso e assunto sensivel
                     # continuam a mandar.
                     veredicto, origem = "ok", "regras"
