@@ -9,12 +9,20 @@ diz-se ao cliente que ela continua. O modelo nao entra nisto: a leitura e uma po
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from .apoio import REPETICOES_DE_UPSTREAM, Dependencias, _avisos_com, _mensagens_deste_turno, numero_do_pedido
+from .apoio import (
+    REPETICOES_DE_UPSTREAM,
+    Dependencias,
+    _avisos_com,
+    _mensagens_deste_turno,
+    _ultima_resposta,
+    numero_do_pedido,
+)
 from .arestas import CANCELAMENTO_POR_CONFIRMAR, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO
-from .leitura import quer_cancelar
+from .leitura import _texto_do_turno, quer_cancelar, sem_acento_minusculo
 from .textos import FRASE_DO_AVISO, MSG_CANCELADO, TEXTOS_DO_CANCELAMENTO
 
 #: Os estados de uma encomenda que ainda se podia querer cancelar (dicionario, `order_state`). De
@@ -32,6 +40,36 @@ MAXIMO_DE_REFERENCIAS: Final = 3
 PRAZO_PARA_O_COLEGA_S: Final = 86_400
 
 
+#: O fim das respostas ao «cancelar» a que uma referencia escrita ainda responde. Compara-se o que
+#: vem depois da ultima referencia, porque a resposta ja as traz preenchidas.
+_PEDEM_COLEGA: Final = tuple(
+    TEXTOS_DO_CANCELAMENTO[chave].rpartition("}")[2]
+    for chave in ("continua", "continuam", "continuam_e_mais", "por_confirmar", "por_achar", "nenhum")
+)
+#: O que pode vir a volta da referencia sem mudar o assunto. «ja paguei o …» e «o estado do …» nao
+#: cabem aqui, e seguem para a consulta.
+_A_VOLTA_DA_REFERENCIA: Final = frozenset(
+    "e o a os as do da dos das de esse essa este esta so apenas quero queria sim ok pode ser por "
+    "favor obrigado obrigada pedido pedidos encomenda encomendas referencia numero".split()
+)
+
+
+def diz_qual_cancelar(estado: Mapping[str, Any]) -> bool:
+    """Se a mensagem e so a referencia de um pedido, em resposta ao que dissemos do «cancelar».
+
+    Medido no telefone a 2026-12-24: a referencia escrita a seguir ia a consulta do pedido, e o
+    cliente lia «à espera do pagamento» sem mais uma palavra do cancelamento.
+    """
+    texto = _texto_do_turno(estado)
+    # Uma palavra de oito letras so vale como referencia em maiusculas: «chegaram» nao e uma.
+    if "?" in texto or numero_do_pedido(texto, perguntado=texto.isupper()) is None:
+        return False
+    if not _ultima_resposta(estado).rstrip().endswith(_PEDEM_COLEGA):
+        return False
+    resto = re.findall(r"[a-z0-9]+", sem_acento_minusculo(texto))
+    return all(p in _A_VOLTA_DA_REFERENCIA or numero_do_pedido(p, perguntado=True) for p in resto)
+
+
 async def ler_o_que_continua(
     deps: Dependencias, estado: Mapping[str, Any], *, larga: bool = True
 ) -> dict[str, Any]:
@@ -46,16 +84,19 @@ async def ler_o_que_continua(
     # A encomenda pode ter nascido sem o assistente o saber.
     incerta = bool(carrinho.get("criacao_incerta") or anterior.get("incerta"))
     abertas = await _encomendas_abertas(deps, estado)
-    # O cliente disse qual. Se nao e nenhuma das abertas, diz-se isso, e nao «cancelada».
-    indicado = next((n for t in textos if (n := numero_do_pedido(t)) is not None), None)
-    por_achar = indicado if abertas is not None and indicado and indicado not in abertas else None
-    if indicado in (abertas or ()):
-        abertas = (indicado,)
+    # O cliente disse qual, ou quais. Se nao e nenhuma das abertas, diz-se isso, e nao «cancelada».
+    responde = diz_qual_cancelar(estado)
+    escritas = set(re.findall(r"[A-Z0-9]+", "\n".join(textos).upper()))
+    indicadas = tuple(n for n in abertas or () if n in escritas)
+    indicado = next((n for t in textos if (n := numero_do_pedido(t, perguntado=responde))), None)
+    por_achar = indicado if abertas is not None and not indicadas else None
+    if indicadas:
+        abertas = indicadas
     elif por_achar:
         abertas = ()
     # O turno que se repete ja nao encontra o carrinho que largou na primeira volta.
     largou = _por_confirmar(deps, carrinho) or bool(anterior.get("carrinho"))
-    quer = not textos or any(quer_cancelar(t) for t in textos)
+    quer = not textos or responde or any(quer_cancelar(t) for t in textos)
     return {
         "cancelamento_pedido": {
             "pedidos": abertas or (),

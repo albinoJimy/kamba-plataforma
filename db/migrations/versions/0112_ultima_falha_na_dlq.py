@@ -33,7 +33,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0112"
-down_revision = "0109"
+down_revision = "0111"
 branch_labels = None
 depends_on = None
 # A versao anterior da aplicacao nao conhece as colunas, que sao anulaveis.

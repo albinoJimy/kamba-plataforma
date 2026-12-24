@@ -419,6 +419,17 @@ class TestMoldes(unittest.TestCase):
         self.assertNotIn("kamba_app", ambiente["KAMBA_PAY_DB_URL"] + ambiente["KAMBA_PAY_HOOKS_DB_URL"])
         self.assertNotIn("KAMBA_PAY_TENANTS", ambiente)
 
+    def test_o_consumidor_de_reembolsos_liga_se_com_o_papel_que_abre_e_fecha_os_casos(self):
+        """KAM-404: le a mesma variavel do `pay`, e nao pode receber o papel dele."""
+        r = self.carregar("com-reembolsos")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ambiente = dict(x.split("=", 1) for x in r.stdout.splitlines() if "=" in x)
+        self.assertEqual(
+            ambiente["KAMBA_PAY_DB_URL"],
+            "postgresql://kamba_pay:v-KAMBA_SECRET_" + "DB_PAY_PASSWORD@postgres:5432/kamba_platform",
+        )
+        self.assertNotIn("KAMBA_COM_DB_URL", ambiente)
+
     def test_sem_uma_chave_exigida_o_arranque_recusa_e_diz_qual(self):
         r = self.carregar("gwy", sem="KAMBA_SECRET_META_APP_SECRET")
         self.assertNotEqual(r.returncode, 0)

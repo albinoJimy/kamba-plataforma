@@ -267,13 +267,13 @@ class TestDowngradeDoContacto(unittest.TestCase):
         try:
             definicao = self._definicao()
             # Descer a `0082` desce primeiro a `0086` (KAM-233), a `0093`
-            # (KAM-259), a `0099` (KAM-263) e a `0107` (KAM-425), que tiram as
-            # suas.
+            # (KAM-259), a `0099` (KAM-263) e a `0107` (KAM-425) e a das
+            # devolucoes (KAM-404), que tiram as suas.
             esperadas = [
                 a for a in ACCOES
                 if a not in {
                     "order.contact_view", "privacy.telefones_exportados", "breakglass.close",
-                    "breakglass.action", "settings.update",
+                    "breakglass.action", "settings.update", "refund.decide", "bank_entry.settle",
                 }
             ]
             for accao in esperadas:

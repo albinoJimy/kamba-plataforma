@@ -94,6 +94,12 @@ FUNDAMENTO_BRANQUEAMENTO: Final = (
     "identificacao e prevencao de fraude: a lei de prevencao do branqueamento de capitais "
     "pode exigir que se guardem durante anos; ficam ate um parecer juridico dizer o prazo"
 )
+#: KAM-397: a purga limpa-a em vez de a apagar, e um `ok` dela nao conta como apagada.
+PONTOS_DE_LEVANTAMENTO: Final = "platform.pickup_points"
+FUNDAMENTO_PONTO_LIMPO: Final = (
+    "referenciada pelas encomendas, que ficam pelo prazo fiscal: o endereco e o contacto ja foram "
+    "apagados, e resta o nome do ponto e o horario"
+)
 FUNDAMENTO_CANAL_DO_TITULAR: Final = (
     "o contacto por onde este certificado chega ao titular; apaga-se logo a seguir a entrega"
 )
@@ -158,11 +164,14 @@ def montar(
         escopo = ESCOPO_DA_UNIDADE.get(tabela)
         if resultado == "ok" and escopo is not None:
             objectos[escopo] = objectos.get(escopo, 0) + int(linhas)
+        elif resultado == "ok" and tabela == PONTOS_DE_LEVANTAMENTO:
+            if linhas:
+                retidas[tabela] = FUNDAMENTO_PONTO_LIMPO
         elif resultado == "ok":
             apagadas[tabela] = apagadas.get(tabela, 0) + int(linhas)
     for tabela, resultado, motivo, _linhas in registos:
         # Uma tabela que saiu numa execucao nao fica retida por outra.
-        if resultado == "ok" or tabela in apagadas:
+        if resultado == "ok" or tabela in apagadas or retidas.get(tabela) == FUNDAMENTO_PONTO_LIMPO:
             continue
         if tabela in ESCOPO_DA_UNIDADE:
             # O que vive fora da base declara-se pelo escopo, abaixo, e nao como tabela.

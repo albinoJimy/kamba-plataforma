@@ -257,10 +257,13 @@ class ErroDeBackend(Exception):
     executor que rebente de maneira que nao previu nao e um estado de negocio.
     """
 
-    def __init__(self, codigo: str, detalhe: str = "", *, respondeu: bool = False) -> None:
+    def __init__(
+        self, codigo: str, detalhe: str = "", motivo: str = "", *, respondeu: bool = False
+    ) -> None:
         super().__init__(f"{codigo}: {detalhe}" if detalhe else codigo)
         self.codigo = codigo
         self.detalhe = detalhe
+        self.motivo = motivo
         #: O backend respondeu, e a resposta nao serve: um `UPSTREAM_DOWN` destes nao e
         #: um servico em baixo (KAM-456). Nao muda o `ToolResult`.
         self.respondeu = respondeu

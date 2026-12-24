@@ -41,9 +41,10 @@ from typing import Any, Final
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_RETOMAR
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
-from ...validador.render import PREFIXO_DO_CARRINHO
+from ...validador.render import PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO
 from .apoio import _botao_do_turno, _opcao_do_turno
 from .arestas import INTENCOES, STALE_CONFIRMATION, VEREDICTOS_DE_GUARDA
+from .cancelamento import diz_qual_cancelar
 from .degradado import intencoes
 from .leitura import _texto_do_turno, nao_quer_cancelar, pediu_cancelamento
 from .textos import BOTAO_CANCELAR
@@ -172,14 +173,15 @@ def r_intent(estado: dict[str, Any]) -> str:
     return CHAVE_DA_INTENCAO[intencao]
 
 
-def _fala_de_cancelar(texto: str) -> bool:
-    return pediu_cancelamento(texto) or nao_quer_cancelar(texto)
+def _fala_de_cancelar(estado: dict[str, Any]) -> bool:
+    texto = _texto_do_turno(estado)
+    return pediu_cancelamento(texto) or nao_quer_cancelar(texto) or diz_qual_cancelar(estado)
 
 
 def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
     """Se a intencao veio de um id nosso, que nao precisa de modelo (KAM-458).
 
-    Um produto, uma quantidade, o «ver mais» e as opcoes do carrinho (KAM-392) dizem no id o
+    Um produto, uma quantidade, o «ver mais» as opcoes do carrinho (KAM-392) e o ponto de levantamento (KAM-397) dizem no id o
     que o cliente escolheu. O `classify` ja validou a forma e as flags de cada um: um id que
     nao e nosso, ou que a flag nao serve, chega aqui como `outro` e vai ao menu. O
     «Cancelar» tambem chega como `outro`, com o carrinho ja largado: segue para o
@@ -188,14 +190,16 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
     if (
         _botao_do_turno(estado) == BOTAO_CANCELAR
         # KAM-460: escrito, tambem ja largou o carrinho, e a encomenda que continua tem de se dizer.
-        or (intencao == "outro" and _fala_de_cancelar(_texto_do_turno(estado)))
+        or (intencao == "outro" and _fala_de_cancelar(estado))
         or estado.get("escolha_do_turno")
     ):
         # As opcoes a mostrar outra vez (KAM-458) tambem nao precisam de modelo.
         return True
     return intencao in intencoes.DE_CATALOGO and (
         _opcao_do_turno(estado) is not None
-        or _botao_do_turno(estado).startswith((PREFIXO_DO_CARRINHO, PREFIXO_DE_MAIS))
+        or _botao_do_turno(estado).startswith(
+            (PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO, PREFIXO_DE_MAIS)
+        )
     )
 
 

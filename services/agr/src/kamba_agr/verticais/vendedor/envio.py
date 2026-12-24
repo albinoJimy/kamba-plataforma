@@ -4,6 +4,7 @@ de recurso (`unknown_reply`, `ask_repeat`, `safe_reply`).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -11,11 +12,12 @@ from ... import guardas, metricas as metricas_mod
 from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...orcamento.regras import referencia_do_aceito
+from ...tls.levantamento import ROTULO_DO_CONTACTO
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
 from ...validador.veredicto import Policy, medir_validacao, validar
 from .apoio import Dependencias, MOTIVO_CITACAO, _botao_do_turno, _resposta_estatica, chave_do_turno
 from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES
-from .cancelamento import com_o_aviso_do_cancelar, resposta_ao_cancelar
+from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .perguntas import contar, pergunta_dos_ids
 from .textos import (
@@ -61,6 +63,7 @@ def violacao_de_saida(
     dominios_permitidos: Sequence[str] = (),
     skus: Sequence[str] = (),
     designacoes: Sequence[str] = (),
+    referencias: Sequence[str] = (),
 ) -> str | None:
     """O que a guarda de saida recusa (§8.4), ou `None` se o texto pode sair.
 
@@ -74,6 +77,7 @@ def violacao_de_saida(
         dominios_permitidos=dominios_permitidos,
         skus=skus,
         designacoes=designacoes,
+        referencias=referencias,
     )
     return None if veredicto == "ok" else veredicto
 
@@ -228,6 +232,9 @@ def guard_out(deps: Dependencias):
         dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
         estado_da_tool = dados.get("estado") if isinstance(dados, Mapping) else None
         ofertas = [o for o in (estado.get("ofertas") or ()) if isinstance(o, Mapping)]
+        # KAM-397: as linhas da loja sao *facts*. Uma morada nao e promessa, e o contacto que a
+        # loja publica e o unico telefone que uma resposta leva.
+        da_loja = [f.value for f in estado.get("facts") or () if f.kind == "store_line"]
         violacao = violacao_de_saida(
             str(rascunho.get("texto") or ""),
             estado_da_tool=estado_da_tool if isinstance(estado_da_tool, str) else None,
@@ -237,7 +244,10 @@ def guard_out(deps: Dependencias):
                 # KAM-409: o numero de um pedido do contacto e um *fact*, e nao uma fuga.
                 *(str(f.value) for f in estado.get("facts") or () if f.kind == "order_number"),
             ],
-            designacoes=[str(o.get("nome") or "") for o in ofertas],
+            designacoes=[*(str(o.get("nome") or "") for o in ofertas), *da_loja],
+            referencias=[
+                re.sub(r"\D", "", linha) for linha in da_loja if linha.startswith(f"{ROTULO_DO_CONTACTO}:")
+            ],
         )
         if deps.metricas is not None:
             deps.metricas.contar(metricas_mod.METRICA_GUARD_OUT, violacao or "ok")
@@ -371,6 +381,7 @@ def _fora_de_ambito_do_turno(estado: Mapping[str, Any]) -> str:
             botao == BOTAO_CANCELAR
             or pediu_cancelamento(_texto_do_turno(estado))
             or nao_quer_cancelar(_texto_do_turno(estado))
+            or diz_qual_cancelar(estado)
         ):
             return resposta_ao_cancelar(estado)
         # Um «Aceito» cuja proposta nao se leu e nosso e nao e desconhecido:

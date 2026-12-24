@@ -144,6 +144,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | `order.expired` / `order.cancelled` | COM (scheduler de TTL 24–72 h / acção) | COM/stock (libertar), AGR, DAT | order | P1 | P |
 | `order.delivered` | COM (levantamento) / GEO (código de entrega, C) | REP, DAT, `ads` (D) | order | P1 | P |
 | `order.exception` / `order.refund_requested` | COM (pagamento tardio, pagamento a mais e aresta para `reembolso_pendente`; `03` §6.6) | HND (dono e ops: resolução manual e reembolso fora da plataforma, ADR-004), DAT | order | P1 | P |
+| `order.refund_resolved` | COM (o dono decide um caso de reembolso no painel; ADR-004) | COM (o consumidor de reembolsos, com o papel do PAY: fecha o caso), DAT | order | P1 | P |
 | `payment.reference_issued` | PAY | AGR (envia referência), COM† (→ `aguarda_pagamento`), DAT | order | P0 | P |
 | `payment.confirmed` | PAY, **só** por callback autenticado (ADR-013) | COM†, AGR, REP, DAT, Score (D) | order | P0 | P |
 | `payment.manual_confirmed` | PAY (`ManualProvider`; confirmação humana auditada, limite de valor) | COM†, **AGR**, DAT (contado à parte) | order | P0 | P |

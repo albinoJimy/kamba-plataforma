@@ -303,6 +303,7 @@ SERVICOS_FORA_DA_BORDA: dict[str, str] = {
     "chatwoot-worker": "nao serve HTTP",
     "com": "API interna, com credencial; o callback do facilitador vai ao `pay` (KAM-278)",
     "com-pagamentos": "so a sonda e as metricas (o consumidor de pagamentos do COM, KAM-279)",
+    "com-reembolsos": "so a sonda e as metricas (o consumidor de reembolsos do COM, KAM-404)",
     "idx": "API interna, com credencial, na rede `app`",
     "langfuse": "so no perfil `staging-obs`, que nao arranca inteiro (cabecalho do compose)",
     "litellm": "so os servicos da rede `app` o chamam",

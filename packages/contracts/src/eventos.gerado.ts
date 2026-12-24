@@ -327,6 +327,20 @@ export interface PayloadOrderRefundRequestedV2 {
   readonly currency: "AOA";
 }
 
+/** Payload de `order.refund_resolved` v1. */
+export interface PayloadOrderRefundResolved {
+  readonly order_id: string;
+  readonly refund_case_id: string;
+  readonly desfecho: "reembolsado" | "credito" | "engano";
+}
+
+/** Payload de `order.refund_resolved` v2. */
+export interface PayloadOrderRefundResolvedV2 {
+  readonly order_id: string;
+  readonly refund_case_id: string;
+  readonly desfecho: "reembolsado" | "credito" | "engano";
+}
+
 /** Payload de `payment.confirmed` v1. */
 export interface PayloadPaymentConfirmed {
   readonly order_id: string;
@@ -1013,6 +1027,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["currency", "motivo", "order_id", "valor_minor"],
         permitidos: ["currency", "motivo", "order_id", "valor_minor"],
+      },
+    },
+  },
+  "order.refund_resolved": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["desfecho", "order_id", "refund_case_id"],
+        permitidos: ["desfecho", "order_id", "refund_case_id"],
+      },
+      2: {
+        obrigatorios: ["desfecho", "order_id", "refund_case_id"],
+        permitidos: ["desfecho", "order_id", "refund_case_id"],
       },
     },
   },

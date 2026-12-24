@@ -1,6 +1,6 @@
 /**
  * O consumidor do PAY que abre a `refund_cases` ao ler `order.refund_requested`
- * (KAM-197).
+ * (KAM-197), e a fecha ao ler `order.refund_resolved` (KAM-404).
  *
  * ## A decisão que isto executa
  *
@@ -41,8 +41,14 @@
 import { validarPayload } from "@kamba/core-ts/eventos";
 import type { ClienteSql, Efeito, Envelope } from "@kamba/core-ts/eventos";
 
-/** O único tipo que este consumidor aplica. */
+/** O pedido, que abre o caso. */
 export const TIPO_DO_PEDIDO = "order.refund_requested";
+
+/** O dono decidiu, e o caso fecha (KAM-404). */
+export const TIPO_DA_RESOLUCAO = "order.refund_resolved";
+
+/** Os tipos que este consumidor aplica, e as subscrições que o arranque exige. */
+export const TIPOS_DOS_REEMBOLSOS = [TIPO_DO_PEDIDO, TIPO_DA_RESOLUCAO] as const;
 
 /**
  * A chamada à porta da revisão `0051`.
@@ -55,6 +61,14 @@ export const TIPO_DO_PEDIDO = "order.refund_requested";
  */
 export const SQL_ABRIR_CASO_DE_REEMBOLSO = `
   SELECT platform.abrir_caso_de_reembolso($1, $2, $3, $4, $5, $6) AS caso
+`;
+
+/**
+ * A chamada à porta da revisão `0111`: tenant e caso. **O desfecho não vai**: a porta lê
+ * a decisão que o dono deixou na base, e um evento não fecha o que ele não decidiu.
+ */
+export const SQL_FECHAR_CASO_DE_REEMBOLSO = `
+  SELECT platform.fechar_caso_de_reembolso($1, $2) AS fechou
 `;
 
 /** O pedido não é coerente com o envelope que o trouxe, ou não é um pedido. */
@@ -89,21 +103,20 @@ export function valorDoPedido(envelope: Envelope): number {
 }
 
 /**
- * O efeito: abre o caso, uma vez por pedido.
+ * O efeito: abre o caso, uma vez por pedido, ou fecha-o com a decisão do dono.
  *
  * Devolve-se como `Efeito` para o `consumir` do KAM-006 o correr dentro da
  * transacção dele, depois do `SET LOCAL app.tenant_id` — é esse contexto que a
  * porta lê, porque o `DEFINER` dá privilégio e não dá isolamento.
  */
 export function efeitoDeReembolso(): Efeito {
-  return async function abrirCaso(
+  return async function aplicarReembolso(
     bd: ClienteSql,
     envelope: Envelope,
   ): Promise<void> {
-    if (envelope.tipo !== TIPO_DO_PEDIDO) {
-      // Fail-closed. A subscrição deste consumidor é um tipo só; outro a chegar
-      // aqui é configuração errada, e abrir um caso por ele era pedir um
-      // reembolso que ninguém pediu.
+    if (!(TIPOS_DOS_REEMBOLSOS as readonly string[]).includes(envelope.tipo)) {
+      // Fail-closed. Outro tipo a chegar aqui é configuração errada, e abrir um
+      // caso por ele era pedir um reembolso que ninguém pediu.
       throw new PedidoDeReembolsoRecusadoError(envelope, "tipo inesperado");
     }
     validarPayload(envelope.tipo, envelope.versao, envelope.payload);
@@ -119,6 +132,12 @@ export function efeitoDeReembolso(): Efeito {
         `o agregado ${envelope.agregado.tipo} ${envelope.agregado.id} nao e a ` +
           `encomenda do payload (${String(orderId)})`,
       );
+    }
+
+    if (envelope.tipo === TIPO_DA_RESOLUCAO) {
+      const { refund_case_id: caso } = envelope.payload;
+      await bd.query(SQL_FECHAR_CASO_DE_REEMBOLSO, [envelope.tenant_id, String(caso)]);
+      return;
     }
 
     await bd.query(SQL_ABRIR_CASO_DE_REEMBOLSO, [

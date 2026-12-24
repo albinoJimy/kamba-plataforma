@@ -101,10 +101,12 @@ from .normalizacao import kz_display
 #: Os dez blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
 #: setimo: cita um `sku` como o `item` e nao escreve texto (ver o cabecalho). A
 #: `lista` (KAM-375) e o oitavo, a `pergunta` (KAM-458) o nono, e a
-#: `encomenda` (KAM-409) o decimo: «Pedido {numero publico}», do *fact* `order_number`.
+#: `encomenda` (KAM-409) o decimo: «Pedido {numero publico}», do *fact* `order_number`. As
+#: `linhas_da_loja` (KAM-397) sao o undecimo: a morada, o horario e o contacto do ponto de
+#: levantamento, de *facts* `store_line`.
 BLOCOS: Final = (
     "text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media", "lista",
-    "pergunta", "encomenda",
+    "pergunta", "encomenda", "linhas_da_loja",
 )
 
 #: Os prefixos dos ids de opcao de um conjunto dinamico (dicionario §3.35, emenda
@@ -132,6 +134,10 @@ PREFIXO_DO_CARRINHO: Final = "cart:"
 PREFIXO_DE_ENCOMENDA: Final = "enc:"
 OPCOES_DE_ENCOMENDAS: Final = {"enc": PREFIXO_DE_ENCOMENDA, "pago": PREFIXO_DE_PAGO}
 ROTULO_DA_ENCOMENDA: Final = "Pedido"
+#: Os pontos de levantamento da loja (KAM-397, *proposta*): `ponto:{id}`, com o `id` da
+#: `platform.pickup_points`.
+OPCOES_DO_LEVANTAMENTO: Final = "ponto"
+PREFIXO_DO_PONTO: Final = "ponto:"
 
 #: Os tectos da *interactive list* da Meta (CONFIRMADO, `E1` §5; o
 #: `MAXIMO_DE_LINHAS` de `packages/core-ts/src/outbound/contrato.ts`): dez linhas,
@@ -552,6 +558,26 @@ def _lista_do_carrinho(
     return linhas
 
 
+def _linha_da_loja(facts: tuple[Any, ...], fact_id: object) -> str:
+    """O texto de um *fact* `store_line`, tal e qual. Levanta sem ele, como o `total`."""
+    fact = _fact(facts, kind="store_line", fact_id=_exigir_fact_id({"type": "store_line", "fact_id": fact_id}))
+    if fact is None or not isinstance(fact.value, str) or not fact.value or "\n" in fact.value:
+        raise BlocoInvalidoError(f"sem *fact* `store_line` de uma linha com `fact_id` {fact_id!r}")
+    return fact.value
+
+
+def _lista_dos_pontos(bloco: dict, facts: tuple[Any, ...]) -> list[dict[str, str]]:
+    """Os pontos de levantamento: o nome, e por baixo a morada e as horas de hoje (KAM-397)."""
+    return [
+        {
+            "id": f"{PREFIXO_DO_PONTO}{ponto['id']}",
+            "titulo": _titulo_de_linha(ponto["nome"], ponto["id"]),
+            "descricao": _linha_da_loja(facts, ponto["fact_id"]),
+        }
+        for ponto in bloco.get("pontos") or ()
+    ]
+
+
 def _quantidades_ate_ao_stock(sku: str, facts: tuple[Any, ...]) -> range:
     """De um ate ao *fact* `stock`, no maximo dez: nenhum numero sem *fact* (ADR-007)."""
     fact = _fact(facts, kind="stock", sku=sku)
@@ -605,12 +631,14 @@ def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> l
     linhas: list[dict[str, str]] = []
     if opcoes in OPCOES_DO_CARRINHO:
         linhas = _lista_do_carrinho(bloco, facts, por_sku)
+    elif opcoes == OPCOES_DO_LEVANTAMENTO:
+        linhas = _lista_dos_pontos(bloco, facts)
     elif opcoes in OPCOES_DE_ENCOMENDAS:
         linhas = _lista_de_encomendas(bloco, facts)
     elif prefixo is None:
         raise BlocoInvalidoError(
             f"`opcoes` de uma `lista` e um de "
-            f"{[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO, *OPCOES_DE_ENCOMENDAS]}"
+            f"{[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO, *OPCOES_DE_ENCOMENDAS, OPCOES_DO_LEVANTAMENTO]}"
         )
     elif prefixo == PREFIXO_DE_QUANTIDADE:
         sku = bloco.get("sku")
@@ -750,6 +778,8 @@ def renderizar(
                     f"sem *fact* `datetime` com `fact_id` {bloco.get('fact_id')!r}"
                 )
             linhas.append(datahora_display(fact.value))
+        elif tipo == "linhas_da_loja":
+            linhas.extend(_linha_da_loja(facts, fact_id) for fact_id in bloco.get("fact_ids") or ())
         elif tipo == "referencia_pagamento":
             linhas.extend(_referencia_pagamento(bloco, facts))
         elif tipo == "media":
