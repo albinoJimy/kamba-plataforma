@@ -380,13 +380,21 @@ python -m k3s_staging --root .. reserva renovar  … --id <id>
 python -m k3s_staging --root .. reserva libertar … --id <id>
 ```
 
+Uma medição corrida com `--reserva <id>` usa essa reserva, renova-a e não a liberta. Sem essa opção, recusa,
+também a quem reservou. Se o `ssh` cair ou a medição for interrompida, `staging` fica reservado até
+caducar, porque o guião pode continuar vivo no nó.
+
 **Correcção urgente com a reserva activa.** Funde-se a correcção e corre-se
-`reserva urgente … --quem <ramo> --motivo "<ticket e razão>"`. A reserva passa para a instalação
-durante 30 minutos, a medição interrompida acaba com erro, e o *job* instala na corrida seguinte. O
+`reserva urgente … --commit <commit da fusão> --quem <ramo> --motivo "<ticket e razão>"`. A reserva passa para a
+instalação desse commit durante 30 minutos: o *job* não a gasta na *release* anterior, e ninguém começa a
+medir entretanto. A medição interrompida acaba com erro. Se outra fusão entrar por cima, repete-se com o commit novo. O
 `ConfigMap` guarda o último uso (`urgente_quem`, `urgente_motivo`, `urgente_hora`), e quem o usou
 escreve-o na evidência do ticket da correcção. Não interrompe uma instalação que já começou.
 
-A reserva só trava o *job*. O `aplicar` corrido à mão pelo operador não a lê: antes dele, `reserva ver`.
+A reserva só trava o *job*. O `aplicar` e o `release staging` (§3.1) corridos à mão não a lêem: antes deles,
+`reserva ver`. Uma medição que os apanhe vê as imagens mudadas e acaba com erro. Uma instalação que
+morreu a meio deixa a reserva até caducar, no máximo duas horas: não se mede sobre um espaço misto, e a
+*release* seguinte toma-a.
 Só vale depois de a imagem do *job* ser instalada outra vez, porque ele não se actualiza a si próprio.
 
 **Uma fusão só de documentação não instala (KAM-467).** Nada desses caminhos entra numa imagem

@@ -21,6 +21,7 @@ class Cluster:
         #: O mesmo, logo depois da proxima leitura da reserva.
         self.depois_de_ler: Callable[[], None] | None = None
         self.recusa = ""
+        self.imagens = {"com": "com@sha256:1"}
 
     def por(self, nome: str, dados: dict) -> None:
         self.versao += 1
@@ -31,6 +32,10 @@ class Cluster:
 
     def kubectl(self, *args: str, entrada: str | None = None) -> subprocess.CompletedProcess:
         self.pedidos.append(args)
+        if args == ("get", "deployments", "-o", "json"):
+            return self._r(0, json.dumps({"items": [
+                {"metadata": {"name": n}, "spec": {"template": {"spec": {"containers": [{"name": n, "image": i}]}}}}
+                for n, i in self.imagens.items()]}))
         if args[0] == "get":
             assert args[1] == "configmap" and args[3:] == ("--ignore-not-found", "-o", "json"), args
             lido = json.dumps(self.objectos.get(args[2])) if args[2] in self.objectos else ""

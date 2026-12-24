@@ -730,16 +730,33 @@ class TestReserva(Ensaio):
         self.assertEqual(self.puxar()[0], 2)
         self.assertFalse(reserva.activa(self.mundo.reservas.dados(reserva.NOME), AGORA))
 
-    def test_a_corrida_morta_nao_deixa_staging_preso(self):
+    def test_a_corrida_morta_deixa_a_reserva_e_a_release_seguinte_toma_a(self):
+        """O espaço pode estar misto, ou a outra corrida viva (um `Job` à mão): não se abre a quem mede."""
         reserva.tomar(self.mundo.reservas.kubectl, reserva.INSTALACAO, "puxar", "commit", AGORA)
         self.mundo.registo = {"digest": D, "corrida": "7", "commit": COMMIT, "staging": "em_curso"}
-        self.assertEqual(self.puxar()[0], 1)
-        self.assertEqual(self.mundo.registo["staging"], "interrompida")
-        self.assertFalse(reserva.activa(self.mundo.reservas.dados(reserva.NOME), AGORA))
+        for codigo in (1, 0):
+            self.assertEqual(self.puxar()[0], codigo)
+            self.assertEqual(self.mundo.registo["staging"], "interrompida")
+            self.assertTrue(reserva.activa(self.mundo.reservas.dados(reserva.NOME), AGORA))
+        self.mundo.atestacoes = [envelope(predicado(corrida=9), sha="e" * 64)]
+        self.puxar()
+        self.assertEqual(self.mundo.registo["staging"], "implantado")
+
+    def test_a_reserva_que_sobrou_de_uma_instalacao_acabada_liberta_se(self):
+        self.mundo.registo = {"digest": D, "corrida": "7", "commit": COMMIT, "staging": "implantado"}
+        reserva.tomar(self.mundo.reservas.kubectl, reserva.INSTALACAO, "puxar", "commit", AGORA)
+        self.assertEqual(self.puxar()[0], 0)
+        self.medir()
+        self.assertEqual(self.puxar()[0], 0)
+        self.assertEqual(self.mundo.reservas.dados(reserva.NOME)["tipo"], "medicao", "a de quem mede não se toca")
+        self.assertTrue(reserva.activa(self.mundo.reservas.dados(reserva.NOME), AGORA))
 
     def test_a_urgente_deixa_instalar_por_cima_de_quem_media(self):
         self.medir()
-        reserva.tomar(self.mundo.reservas.kubectl, reserva.URGENTE, "ramo-b", "KAM-1", AGORA)
+        reserva.tomar(self.mundo.reservas.kubectl, reserva.URGENTE, "ramo-b", "KAM-1", AGORA, commit="f" * 12)
+        self.assertEqual(self.puxar()[0], 0)
+        self.assertEqual(self.mundo.gravados, [], "espera pela correcção, e não gasta a urgente na release anterior")
+        reserva.tomar(self.mundo.reservas.kubectl, reserva.URGENTE, "ramo-b", "KAM-1", AGORA, commit=COMMIT[:12])
         self.puxar()
         self.assertEqual(self.mundo.registo["staging"], "implantado")
         self.assertEqual(self.mundo.reservas.dados(reserva.NOME)["urgente_quem"], "ramo-b")

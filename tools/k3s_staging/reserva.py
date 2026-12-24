@@ -13,21 +13,23 @@ na mesma hora, seja qual for a do PC de quem mede.
 **O que nao bloqueia:** uma reserva caducada, ilegivel, com a hora no futuro ou com um prazo acima do maximo. Na duvida,
 instala-se: uma medicao repete-se, e uma `main` que nunca chega a `staging` nao se ve.
 
-**Uma correccao urgente** instala-se com `reserva urgente --quem ... --motivo ...`: tira a reserva a quem mede, segura-a
-para a instalacao, e deixa escrito quem foi, quando e porque. A medicao interrompida da por isso no fim, e reprova.
+**Uma correccao urgente** instala-se com `reserva urgente --commit ... --quem ... --motivo ...`: tira a reserva a quem mede,
+segura-a para a instalacao **desse commit**, e deixa escrito quem foi, quando e porque. A medicao interrompida da por isso no
+fim, e reprova. Sem o commit, o `puxar` gastava-a na release anterior, enquanto a da correccao se publicava.
 
 A jornada G2 corre dentro da instalacao pela funcao, e nao pelo `cli.py`: nao pede reserva nem espera por ela.
 
-So biblioteca padrao: o texto deste ficheiro vai inteiro ao no.
+So biblioteca padrao, e a do **Python 3.8**: o texto deste ficheiro vai inteiro ao no.
 """
 
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import json
 import secrets
 import subprocess
-from collections.abc import Callable
+from typing import Callable
 
 NOME = "kamba-reserva"
 ESPACO = "kamba-staging"
@@ -43,10 +45,6 @@ PRAZOS = {MEDICAO: 45, INSTALACAO: 120, URGENTE: 30}
 MAXIMOS = {MEDICAO: 60, INSTALACAO: 120, URGENTE: 30}
 #: Quanto a hora de inicio pode ir a frente do relogio de quem le.
 FOLGA_S = 120
-#: O que uma instalacao pode tomar: o que ja era dela. O `CronJob` nunca corre dois (`concurrencyPolicy: Forbid`),
-#: por isso uma reserva de instalacao que ele encontre e de uma que morreu.
-DA_INSTALACAO = (INSTALACAO, URGENTE)
-
 Kubectl = Callable[..., subprocess.CompletedProcess]
 
 
@@ -70,6 +68,15 @@ def activa(dados: dict, agora: _dt.datetime) -> bool:
     except (KeyError, ValueError, TypeError):
         return False
     return bool(dados.get("id")) and desde <= agora + _dt.timedelta(seconds=FOLGA_S) and agora < ate <= desde + maximo
+
+
+def deixa_instalar(dados: dict, agora: _dt.datetime, commit: str) -> bool:
+    """O `puxar` pode instalar este commit? Nao, se alguem mede ou se se espera por outro (`urgente`)."""
+    if not activa(dados, agora):
+        return True
+    if dados["tipo"] == URGENTE:
+        return bool(dados.get("para")) and commit.startswith(dados["para"])
+    return dados["tipo"] == INSTALACAO
 
 
 def descrever(dados: dict) -> str:
@@ -110,22 +117,30 @@ def _escrever(kubectl: Kubectl, dados: dict, versao: str | None) -> bool:
 
 
 def tomar(kubectl: Kubectl, tipo: str, quem: str, motivo: str, agora: _dt.datetime | None = None,
-          minutos: int | None = None) -> tuple[str | None, dict]:
-    """`(id, dados)` se ficou reservado; `(None, dados de quem a tem)` se nao."""
+          minutos: int | None = None, commit: str = "", dono: str | None = None) -> tuple[str | None, dict]:
+    """`(id, dados)` se ficou reservado; `(None, dados de quem a tem)` se nao.
+
+    `commit`: o que se vai instalar, ou aquele por que a urgente espera. `dono`: o id escolhido por quem pede, para o
+    poder libertar mesmo que a resposta se perca. Uma instalacao toma a reserva de outra: o `CronJob` nunca corre duas
+    (`concurrencyPolicy: Forbid`), por isso a que encontra e de uma que morreu.
+    """
     agora = agora or _agora()
     minutos = PRAZOS[tipo] if minutos is None else minutos
     if not 0 < minutos <= MAXIMOS[tipo]:
         raise ValueError(f"o prazo de uma reserva de {tipo} vai de 1 a {MAXIMOS[tipo]} minutos")
     actual, versao = _ler(kubectl, NOME)
-    tomavel = {MEDICAO: (), INSTALACAO: DA_INSTALACAO, URGENTE: (MEDICAO, URGENTE)}[tipo]
-    if activa(actual, agora) and actual["tipo"] not in tomavel:
+    if tipo == INSTALACAO:
+        livre = deixa_instalar(actual, agora, commit)
+    else:
+        livre = not activa(actual, agora) or (tipo == URGENTE and actual["tipo"] != INSTALACAO)
+    if not livre:
         return None, actual
-    dados = {"id": secrets.token_hex(8), "tipo": tipo, "quem": quem, "motivo": motivo, "desde": _texto(agora),
-             "ate": _texto(agora + _dt.timedelta(minutes=minutos))}
+    dados = {"id": dono or secrets.token_hex(8), "tipo": tipo, "quem": quem, "motivo": motivo, "desde": _texto(agora),
+             "ate": _texto(agora + _dt.timedelta(minutes=minutos)), "para": commit}
     if tipo == URGENTE:
         # Ficam depois de a reserva acabar: um `patch` seguinte nao lhes toca.
-        dados |= {"urgente_quem": quem, "urgente_motivo": motivo, "urgente_hora": _texto(agora),
-                  "urgente_por_cima_de": descrever(actual) if activa(actual, agora) else "nada"}
+        dados.update({"urgente_quem": quem, "urgente_motivo": motivo, "urgente_hora": _texto(agora),
+                  "urgente_por_cima_de": descrever(actual) if activa(actual, agora) else "nada"})
     if _escrever(kubectl, dados, versao):
         return dados["id"], dados
     return None, _ler(kubectl, NOME)[0]
@@ -153,23 +168,44 @@ def libertar(kubectl: Kubectl, dono: str, agora: _dt.datetime | None = None) -> 
     return _escrever(kubectl, {"id": "", "ate": _texto(agora)}, versao) and activa(actual, agora)
 
 
+def instalado(kubectl: Kubectl) -> dict:
+    """O que esta em `staging`: o que o `puxar` gravou, e a marca das imagens que correm mesmo.
+
+    As imagens apanham o que o registo nao ve: um `aplicar` ou um `release staging` corridos a mao.
+    """
+    registo = _ler(kubectl, REGISTO)[0]
+    lidos = kubectl("get", "deployments", "-o", "json")
+    if lidos.returncode != 0:
+        raise OSError(f"kubectl get deployments saiu com {lidos.returncode}")
+    imagens = sorted(
+        [d["metadata"]["name"], c["name"], c.get("image", "")]
+        for d in json.loads(lidos.stdout)["items"] for c in d["spec"]["template"]["spec"]["containers"]
+    )
+    return {"commit": registo.get("commit", ""), "staging": registo.get("staging", ""),
+            "imagens": hashlib.sha256(json.dumps(imagens).encode()).hexdigest()[:16]}
+
+
+def _sem_instalacao(kubectl: Kubectl, dono: str) -> dict:
+    # Depois de reservar, e nao antes: um `puxar` antigo, que nao le a reserva, ve-se por aqui.
+    agora = instalado(kubectl)
+    if agora["staging"] == EM_CURSO:
+        return {"ok": False, "porque": f"ha uma instalacao a meio, do commit {agora['commit'][:12]}"}
+    return {"ok": True, "id": dono, "ate": ler(kubectl).get("ate", ""), "instalado": agora}
+
+
 def reservar_medicao(kubectl: Kubectl, quem: str, motivo: str, minutos: int | None = None,
-                     agora: _dt.datetime | None = None) -> dict:
-    """Reserva para medir, se nao houver uma instalacao a meio. Devolve `{"ok", "id", "porque", "commit"}`."""
-    dono, dados = tomar(kubectl, MEDICAO, quem, motivo, agora, minutos)
+                     agora: _dt.datetime | None = None, dono: str | None = None) -> dict:
+    """Reserva para medir, se nao houver uma instalacao a meio. Devolve `{"ok", "id", "ate", "instalado"}` ou o porque."""
+    dono, dados = tomar(kubectl, MEDICAO, quem, motivo, agora, minutos, dono=dono)
     if dono is None:
         return {"ok": False, "porque": f"staging esta ocupado: {descrever(dados)}"}
+    dito = {"ok": False}
     try:
-        registo = _ler(kubectl, REGISTO)[0]
-    except OSError:
-        libertar(kubectl, dono, agora)
-        raise
-    # Depois de reservar, e nao antes: um `puxar` antigo, que nao le a reserva, ve-se por aqui.
-    if registo.get("staging") == EM_CURSO:
-        libertar(kubectl, dono, agora)
-        return {"ok": False, "porque": f"ha uma instalacao a meio, do commit {registo.get('commit', '?')[:12]}"}
-    return {"ok": True, "id": dono, "ate": dados["ate"], "commit": registo.get("commit", ""),
-            "staging": registo.get("staging", "")}
+        dito = _sem_instalacao(kubectl, dono)
+    finally:
+        if not dito["ok"]:
+            libertar(kubectl, dono, agora)
+    return dito
 
 
 def no_no(espec: dict, correr=subprocess.run) -> dict:
@@ -178,24 +214,29 @@ def no_no(espec: dict, correr=subprocess.run) -> dict:
     def kubectl(*args: str, entrada: str | None = None) -> subprocess.CompletedProcess:
         # Sem entrada, `/dev/null`: a deste processo e o proprio guiao.
         dada = {"input": entrada} if entrada is not None else {"stdin": subprocess.DEVNULL}
-        return correr([*espec["kubectl"], "-n", ESPACO, *args], capture_output=True, text=True, encoding="utf-8",
-                      errors="replace", timeout=60, **dada)
+        try:
+            return correr([*espec["kubectl"], "-n", ESPACO, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, encoding="utf-8", errors="replace", timeout=40, **dada)
+        except subprocess.TimeoutExpired:
+            return subprocess.CompletedProcess(args, 124, "", "o kubectl nao respondeu a tempo")
 
-    accao = espec["accao"]
+    accao, dono = espec["accao"], espec.get("id")
     if accao == "ver":
         dados = ler(kubectl)
-        registo = _ler(kubectl, REGISTO)[0]
-        return {"ok": True, "activa": activa(dados, _agora()), "reserva": dados,
-                "instalado": {c: registo.get(c, "") for c in ("commit", "staging", "hora")}}
+        return {"ok": True, "activa": activa(dados, _agora()), "reserva": dados, "instalado": instalado(kubectl)}
     if accao == "tomar":
-        return reservar_medicao(kubectl, espec["quem"], espec["motivo"], espec.get("minutos"))
+        return reservar_medicao(kubectl, espec["quem"], espec["motivo"], espec.get("minutos"), dono=dono)
     if accao == "renovar":
-        return {"ok": renovar(kubectl, espec["id"], minutos=espec.get("minutos"))}
+        if not renovar(kubectl, dono, minutos=espec.get("minutos")):
+            return {"ok": False, "porque": "a reserva ja nao e deste id, ou caducou"}
+        return _sem_instalacao(kubectl, dono)
+    if accao == "conferir":
+        dados = ler(kubectl)
+        return {"ok": dados.get("id") == dono and activa(dados, _agora()), "instalado": instalado(kubectl)}
     if accao == "libertar":
-        ainda = libertar(kubectl, espec["id"])
-        return {"ok": ainda, "commit": _ler(kubectl, REGISTO)[0].get("commit", "")}
+        agora = instalado(kubectl)
+        return {"ok": libertar(kubectl, dono), "instalado": agora}
     if accao == "urgente":
-        dono, dados = tomar(kubectl, URGENTE, espec["quem"], espec["motivo"])
-        return {"ok": dono is not None, "reserva": dados}
+        tido, dados = tomar(kubectl, URGENTE, espec["quem"], espec["motivo"], commit=espec["commit"])
+        return {"ok": tido is not None, "reserva": dados}
     raise ValueError(f"accao desconhecida: {accao}")
-

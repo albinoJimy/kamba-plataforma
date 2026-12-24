@@ -1,12 +1,18 @@
 """`python -m k3s_staging --root .. reserva (ver | tomar | renovar | libertar | urgente)`, e a reserva de cada medicao (KAM-468).
 
 O pedido corre no no, com o texto do `reserva.py`. Uma medicao corrida pelo `cli.py` reserva `staging` antes de comecar e
-liberta no fim, tambem quando falha; se no fim a reserva ja nao era dela, sai com erro: mediu com o codigo a mudar.
+liberta no fim, tambem quando falha; se no fim a reserva ja nao era dela, ou as imagens mudaram, sai com erro: mediu com o
+codigo a mudar. Com `--reserva <id>` mede dentro de uma que ja se tem, renova-a, e nao a liberta.
+
+**Quando nao liberta:** se o `ssh` caiu, passou do tempo ou foi interrompido. O guiao pode continuar vivo no no, a mexer no
+que mede, e libertar deixava instalar por cima dele. Fica reservado ate caducar.
 """
 
 from __future__ import annotations
 
 import json
+import re
+import secrets
 import subprocess
 import sys
 from collections.abc import Callable
@@ -53,32 +59,49 @@ def _quem(raiz: Path) -> str:
 
 
 def durante(raiz: Path, opcoes, medir: Callable[[], int], pedir: Callable[..., dict] = pedir) -> int:
-    """`medir()` com `staging` reservado. 2 se nao se reservou; 1 se a reserva se perdeu a meio."""
+    """`medir()` com `staging` reservado. 2 se nao se reservou; nunca 0 se a reserva se perdeu a meio."""
+    herdada = getattr(opcoes, "reserva", None)
+    dono = herdada or secrets.token_hex(8)
+    transporte: list[str] = []
+    kubectl: list[str] = []
     try:
         transporte, kubectl = _no(opcoes)
-        tida = pedir(transporte, kubectl, "tomar", quem=_quem(raiz), motivo=opcoes.comando)
+        if herdada:
+            tida = pedir(transporte, kubectl, "renovar", id=dono)
+        else:
+            tida = pedir(transporte, kubectl, "tomar", quem=_quem(raiz), motivo=opcoes.comando, id=dono)
     except (aplicar.Recusado, OSError) as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
+        if transporte and not herdada:
+            # O no pode ter reservado e a resposta ter-se perdido: o id e nosso, e por ele se devolve.
+            try:
+                pedir(transporte, kubectl, "libertar", id=dono)
+            except (aplicar.Recusado, OSError):
+                print("k3s_staging: nao se sabe se ficou reservado; se ficou, caduca sozinho", file=sys.stderr)
         return 2
     if not tida["ok"]:
         print(f"k3s_staging: a medicao nao comecou, {tida['porque']}", file=sys.stderr)
         return 2
-    print(f"reserva: staging e desta medicao ate {tida['ate']}, no commit {tida['commit'][:12]} ({tida['staging']})", flush=True)
-    codigo = 1
+    antes = tida["instalado"]
+    print(f"reserva: staging e desta medicao ate {tida['ate']}, no commit {antes['commit'][:12]} ({antes['staging']})", flush=True)
     try:
         codigo = medir()
-    finally:
-        try:
-            fim = pedir(transporte, kubectl, "libertar", id=tida["id"])
-        except (aplicar.Recusado, OSError) as erro:
-            print(f"k3s_staging: nao se sabe se a reserva se manteve ({erro}); caduca sozinha", file=sys.stderr)
-            fim = None
-    if fim is None:
+    except BaseException:
+        print(f"k3s_staging: interrompida; staging fica reservado ate {tida['ate']} (id {dono}), porque o guiao pode "
+              "continuar no no", file=sys.stderr)
+        raise
+    if codigo in valores.SEM_FIM_SABIDO:
+        print(f"k3s_staging: nao se viu o fim da medicao; staging fica reservado ate {tida['ate']} (id {dono})", file=sys.stderr)
+        return codigo
+    try:
+        fim = pedir(transporte, kubectl, "conferir" if herdada else "libertar", id=dono)
+    except (aplicar.Recusado, OSError) as erro:
+        print(f"k3s_staging: nao se sabe se a reserva se manteve ({erro}); caduca sozinha", file=sys.stderr)
         return codigo or 1
-    if not fim["ok"] or fim["commit"] != tida["commit"]:
-        print("k3s_staging: a reserva perdeu-se a meio, ou o commit instalado mudou: a medicao nao conta", file=sys.stderr)
+    if not fim["ok"] or fim["instalado"] != antes:
+        print("k3s_staging: a reserva perdeu-se a meio, ou o que esta instalado mudou: a medicao nao conta", file=sys.stderr)
         return codigo or 1
-    print("reserva: libertada")
+    print("reserva: mantida" if herdada else "reserva: libertada")
     return codigo
 
 
@@ -89,18 +112,22 @@ def argumentos(analisador) -> None:
     analisador.add_argument("--chave", type=Path, required=True)
     analisador.add_argument("--quem", help="tomar e urgente: quem pede, sem dados pessoais")
     analisador.add_argument("--motivo", help="tomar e urgente: para que")
+    analisador.add_argument("--commit", help="urgente: o commit da correccao, na main; o puxar so gasta a reserva nele")
     analisador.add_argument("--minutos", type=int, help="tomar e renovar: o prazo a contar de agora")
     analisador.add_argument("--id", help="renovar e libertar: o que o tomar devolveu")
 
 
 def comando(raiz: Path, opcoes, pedir: Callable[..., dict] = pedir) -> int:
-    precisa = {"tomar": ("quem", "motivo"), "urgente": ("quem", "motivo"), "renovar": ("id",), "libertar": ("id",)}
+    precisa = {"tomar": ("quem", "motivo"), "urgente": ("quem", "motivo", "commit"), "renovar": ("id",), "libertar": ("id",)}
     faltam = [c for c in precisa.get(opcoes.accao, ()) if not getattr(opcoes, c)]
     if faltam:
         raise aplicar.Recusado(f"a reserva: falta --{' e --'.join(faltam)}")
+    if opcoes.accao == "urgente" and not re.fullmatch(r"[0-9a-f]{12,40}", opcoes.commit):
+        raise aplicar.Recusado("a reserva: --commit sao 12 a 40 hexadecimais")
     if opcoes.minutos is not None and not 0 < opcoes.minutos <= reserva.MAXIMOS[reserva.MEDICAO]:
         raise aplicar.Recusado(f"a reserva: --minutos vai de 1 a {reserva.MAXIMOS[reserva.MEDICAO]}")
     transporte, kubectl = _no(opcoes)
-    dito = pedir(transporte, kubectl, opcoes.accao, quem=opcoes.quem, motivo=opcoes.motivo, minutos=opcoes.minutos, id=opcoes.id)
+    dito = pedir(transporte, kubectl, opcoes.accao, quem=opcoes.quem, motivo=opcoes.motivo, minutos=opcoes.minutos,
+                 id=opcoes.id, commit=opcoes.commit)
     print(json.dumps(dito, ensure_ascii=False, indent=2))
     return 0 if dito["ok"] else 1

@@ -369,14 +369,14 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
             print(f"erro: o alerta reversao_falhou não chegou ao Alertmanager: {erro}", file=sys.stderr)
             return 2
         print(f"{ultimo.get('digest')} ficou em_curso: interrompida, alerta reversao_falhou emitido")
-        gravado = gravar({**ultimo, "staging": INTERROMPIDA})
-        # A reserva que a corrida morta deixou: sem isto, ninguém media até ela caducar.
-        deixada = reserva.ler(kubectl)
-        if deixada.get("tipo") == reserva.INSTALACAO and deixada.get("id"):
-            reserva.libertar(kubectl, deixada["id"], agora())
-        return 1 if gravado else 2
+        # A reserva da corrida morta fica, até caducar: o espaço pode estar misto, e não se mede sobre ele.
+        return 1 if gravar({**ultimo, "staging": INTERROMPIDA}) else 2
     if ultimo.get("digest") == digest:
         print(f"{digest} já foi tentado ({ESPACO}/{REGISTO}): nada a fazer")
+        # Uma instalação que acabou e não conseguiu libertar: sem isto, ninguém media durante duas horas.
+        sobra = reserva.ler(kubectl)
+        if ultimo.get("staging") != INTERROMPIDA and sobra.get("tipo") == reserva.INSTALACAO and sobra.get("id"):
+            reserva.libertar(kubectl, sobra["id"], agora())
         return 0
     if "corrida" in ultimo:
         if not ultimo["corrida"].isdigit():
@@ -388,7 +388,7 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
             )
     # Só ler, para não verificar as imagens de cinco em cinco minutos enquanto se mede. Quem decide é o `tomar`, abaixo.
     tida = reserva.ler(kubectl)
-    if reserva.activa(tida, agora()) and tida["tipo"] not in reserva.DA_INSTALACAO:
+    if not reserva.deixa_instalar(tida, agora(), release.commit):
         print(f"staging está reservado: {reserva.descrever(tida)}. Nada se escreveu; tenta-se na corrida seguinte")
         return 0
 
@@ -401,14 +401,15 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
     arvore = extrair(f"{referencia}@{digest}", pasta / "arvore")
     ficheiro_de_imagens = pasta / "imagens.json"
     ficheiro_de_imagens.write_text(json.dumps(release.imagens), encoding="utf-8")
-    dono, tida = reserva.tomar(kubectl, reserva.INSTALACAO, "puxar", f"commit {release.commit[:12]}", agora())
+    dono, tida = reserva.tomar(kubectl, reserva.INSTALACAO, "puxar", f"commit {release.commit[:12]}", agora(),
+                              commit=release.commit)
     if dono is None:
         print(f"staging ficou reservado entretanto: {reserva.descrever(tida)}. Nada se instalou; tenta-se na corrida seguinte")
         return 0
     try:
         return _instalar(release, arvore, ficheiro_de_imagens, configuracao, gravar, correr, alertar, agora)
     finally:
-        # Se não se conseguir, caduca sozinha, e a corrida seguinte pode toma-la.
+        # Se não se conseguir, liberta-a a corrida seguinte.
         try:
             reserva.libertar(kubectl, dono, agora())
         except OSError as erro:
