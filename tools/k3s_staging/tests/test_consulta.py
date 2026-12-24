@@ -125,7 +125,7 @@ class No:
                   "um": lambda t: str(sum(f"'{c}'" in t for c, *_ in self.feitas.values())),
                   "esperar": lambda f, _s=0: f(), "time": mock.Mock(monotonic=time.monotonic),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_a_consulta"]()
         except Falhou:

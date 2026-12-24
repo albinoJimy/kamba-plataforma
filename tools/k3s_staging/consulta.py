@@ -129,10 +129,11 @@ def medir_a_consulta():
     try:
         com_encomendas(cliente, outro)
     finally:
-        # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza do outro.
-        if encomendas(cliente):
-            clientes.remove(cliente)
-            emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
+        with a_repor():
+            # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza do outro.
+            if encomendas(cliente):
+                clientes.remove(cliente)
+                emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
 '''
 
 
