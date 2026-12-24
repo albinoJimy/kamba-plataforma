@@ -213,6 +213,7 @@ describe("as portas de produção do outbound, e o arranque em prod (KAM-227, cr
     const portas = await portasDoOutbound({ env: completo("staging"), ...ligacoes });
     assert.equal(typeof portas.meta, "function");
     assert.equal(typeof portas.destinatario, "function");
+    assert.equal(typeof portas.nome, "function");
   });
 
   it("**em prod arranca**, com as chaves no ambiente do lançador (decisão do fundador, 2026-11-20)", async () => {
@@ -221,6 +222,7 @@ describe("as portas de produção do outbound, e o arranque em prod (KAM-227, cr
     const portas = await portasDoOutbound({ env: completo("prod"), ...ligacoes });
     assert.equal(typeof portas.meta, "function");
     assert.equal(typeof portas.destinatario, "function");
+    assert.equal(typeof portas.nome, "function");
   });
 
   it("em prod, sem a KEK das DEK de contacto (ausente, vazia ou mal formada), não arranca", async () => {

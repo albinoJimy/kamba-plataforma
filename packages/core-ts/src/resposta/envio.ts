@@ -65,6 +65,7 @@ import { comTenant } from "../tenant_guard/index.ts";
 import { CanalSemCredencialError, type ClienteDoCanal } from "./credencial.ts";
 import type { EnviarResposta } from "./efeito.ts";
 import type { MarcasPorGravar } from "./marcas.ts";
+import { comONome, type LerNome } from "./nome.ts";
 
 /** A ligação de um envio: o `ClienteSql` do Outbound. */
 export type LigacaoDoEnvio = ClienteSql;
@@ -167,6 +168,8 @@ export interface OpcoesDoEnvio {
   /** O cliente da Graph do canal do pedido (`clienteDaGraphPorCanal`, em produção). */
   readonly meta: ClienteDoCanal;
   readonly destinatario: ObterDestinatario;
+  /** Quem troca a marca do nome (`./nome.ts`, KAM-398). Sem ele, o texto sai como veio. */
+  readonly nome?: LerNome;
   readonly limites?: Limites;
   readonly metricas?: MetricasDaSaida;
   readonly metricasDosModos?: MetricasDosModos;
@@ -191,6 +194,11 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
       // Antes do `Saida`: sem *token* ou sem identidade, a linha do Outbound não nasce.
       const meta = await o.meta(ligacao, pedido);
       const para = await o.destinatario(pedido.tenantId, pedido.contactId);
+      const lerNome = o.nome;
+      const corpo =
+        lerNome === undefined
+          ? pedido.corpo
+          : await comONome(pedido.corpo, () => lerNome(pedido.tenantId, pedido.contactId));
       const guarda = criarGuarda({
         comTenant: (tenantId, trabalho) =>
           comTenant(ligacao, tenantId, () =>
@@ -222,7 +230,7 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
         ...(o.log === undefined ? {} : { log: o.log }),
         ...(o.ambiente === undefined ? {} : { ambiente: o.ambiente }),
       });
-      const resultado = await saida.enviar(pedido);
+      const resultado = await saida.enviar({ ...pedido, corpo });
       // KAM-354: a resposta **do bot** que a janela fechada recusa leva o template, uma vez por
       // janela fechada (a chave é a da conversa e do fim da janela), e pelo guarda do bot: em
       // `pausada`, `dono` ou `humano` não sai. Os textos da plataforma e do HND (`doBot: false`)

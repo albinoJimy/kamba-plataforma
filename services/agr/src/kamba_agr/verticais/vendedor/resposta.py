@@ -178,6 +178,8 @@ def compose(deps: Dependencias):
                 frase = TEXTOS_DA_REVISAO["preco_do_refeito"]
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
+        if com_o_botao and deps.revisao and deps.dados_do_cliente is not None:
+            blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO["linha_do_nome"]})
         if varias is not None:
             blocos.extend(_linhas_do_carrinho(varias, ofertas, avisos, facts))
             for aviso in (CARRINHO_VAZIO, TIRAR_OU_MANTER):

@@ -92,6 +92,7 @@ from ..saida import (
     TITULO_DE_CONTINUAR,
     TITULO_DE_MUDAR_O_PONTO,
     TITULO_DO_CARRINHO,
+    TITULO_DO_NOME,
     TITULO_DE_MAIS,
     TITULO_DE_REMOVER,
     TITULOS,
@@ -539,8 +540,10 @@ def _lista_do_carrinho(
         ]
     if opcoes == "rever":
         # KAM-398: o que se altera antes de confirmar.
+        nome = {"id": f"{p}nome:{cart_id}", "titulo": TITULO_DO_NOME}
         ponto = {"id": f"{p}ponto:{cart_id}", "titulo": TITULO_DE_MUDAR_O_PONTO}
         return [
+            *([nome] if bloco.get("com_nome") else []),
             *([ponto] if bloco.get("com_ponto") else []),
             {"id": f"{p}mudar:{cart_id}", "titulo": TITULO_DO_CARRINHO},
             {"id": "falar_com_humano", "titulo": TITULOS["falar_com_humano"]},

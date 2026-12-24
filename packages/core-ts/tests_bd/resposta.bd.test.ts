@@ -60,6 +60,8 @@ import {
   efeitoDoOutbound,
   efeitoDoPainel,
   envioPeloSaida,
+  MARCA_DO_NOME,
+  nomePelaIdentidade,
   type DesfechoDaResposta,
 } from "../src/resposta/index.ts";
 import { EnvSecretProvider, nomeDaVariavel } from "../src/secrets/index.ts";
@@ -398,10 +400,12 @@ describe("a resposta do AGR contra a base", () => {
   describe("as portas de produção (KAM-227)", () => {
     /** O `fetch` do cliente da Graph, ligado ao servidor falso, que guarda o cabeçalho. */
     const autorizacoes: string[] = [];
+    let ultimoCorpo: unknown = null;
     const buscar = (async (url: string, init: RequestInit) => {
       const cabecalhos = init.headers as Record<string, string>;
       autorizacoes.push(cabecalhos["authorization"] ?? "");
       const corpo = JSON.parse(String(init.body)) as Record<string, unknown>;
+      ultimoCorpo = corpo;
       const r = graph.responder({
         metodo: "POST",
         caminho: new URL(url).pathname,
@@ -448,6 +452,11 @@ describe("a resposta do AGR contra a base", () => {
             tomar: async () => identidades.connect(),
             devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
           }),
+          nome: nomePelaIdentidade({
+            identidade,
+            tomar: async () => identidades.connect(),
+            devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
+          }),
         }),
         { aoTratar: (d, m) => desfechos.push(m === undefined ? d : (`${d}:${m}` as DesfechoDaResposta)) },
       );
@@ -480,6 +489,44 @@ describe("a resposta do AGR contra a base", () => {
       assert.equal(graph.envios - antes, 1);
       assert.deepEqual(autorizacoes, ["Bearer token-de-ensaio-kam227-a"]);
       assert.equal(await entregue(reply!), true);
+    });
+
+    it("KAM-398: o nome sai do cofre só para a Meta, e na base fica a marca; apagado, sai sem a linha", async () => {
+      const c = await conversaComBsuid("resposta-nome");
+      await tokenDoCanal(c.tenant, await canalDe(c), "token-de-ensaio-kam398");
+      const resumo = `Nome: ${MARCA_DO_NOME}\nTotal: 12 500 Kz`;
+      const mandar = async (chave: string): Promise<unknown> => {
+        const reply = await turno(c, chave);
+        await admin.query("UPDATE platform.agent_replies SET texto = $2 WHERE reply_id = $1", [reply, resumo]);
+        const envelope = (await envelopes(c.tenant)).at(-1)!;
+        await processar({ bd: consumo, consumer: CONSUMIDOR_DO_OUTBOUND, envelope, exigeOrdem: false, tentativa: 1 }, producao());
+        assert.equal(await entregue(reply!), true);
+        return ultimoCorpo;
+      };
+      assert.doesNotMatch(JSON.stringify(await mandar("wamid.nome1:0")), /Nome/, "ainda não deu o nome");
+
+      const ligacao = await identidades.connect();
+      try {
+        await identidade.comSelo(ligacao, c.tenant, c.contacto, async (s) => {
+          const { cifra, dekId } = await s.selar("detalhe_nome", "Zuleica De Ensaio");
+          await ligacao.query(
+            "INSERT INTO platform.contact_details (tenant_id, contact_id, campo, estado, valor_enc, dek_id) VALUES ($1, $2, 'nome', 'dado', $3, $4)",
+            [c.tenant, s.contactId, cifra, dekId],
+          );
+        });
+      } finally {
+        ligacao.release();
+      }
+      assert.match(JSON.stringify(await mandar("wamid.nome2:0")), /Nome: Zuleica De Ensaio\\nTotal/);
+      const { rows } = await admin.query(
+        "SELECT (SELECT string_agg(o::text, '') FROM platform.outbound_messages o WHERE tenant_id = $1) || (SELECT string_agg(r::text, '') FROM platform.agent_replies r WHERE tenant_id = $1) AS tudo",
+        [c.tenant],
+      );
+      assert.ok(rows[0].tudo.includes(MARCA_DO_NOME));
+      assert.equal(rows[0].tudo.includes("Zuleica"), false);
+
+      await admin.query("DELETE FROM platform.contact_details WHERE tenant_id = $1 AND campo = 'nome'", [c.tenant]);
+      assert.doesNotMatch(JSON.stringify(await mandar("wamid.nome3:0")), /Nome/, "o nome foi apagado");
     });
 
     it("**isolamento:** o token_ref de A na linha de B não abre sob B, e nada sai", async () => {

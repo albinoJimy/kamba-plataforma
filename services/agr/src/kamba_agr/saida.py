@@ -202,9 +202,17 @@ PREFIXO_DE_ABRIR: Final = "cart:abrir:"
 #: titulos sao *proposta* ao fundador.
 PREFIXO_DE_REVER: Final = "cart:rever:"
 PREFIXO_DE_MUDAR_O_PONTO: Final = "cart:ponto:"
+PREFIXO_DE_MUDAR_O_NOME: Final = "cart:nome:"
 TITULO_DE_REVER: Final = "Alterar"
 TITULO_DE_MUDAR_O_PONTO: Final = "Ponto de levantamento"
 TITULO_DO_CARRINHO: Final = "Carrinho"
+TITULO_DO_NOME: Final = "Nome"
+
+#: KAM-398. O nome do cliente nunca chega ao AGR (KAM-394): o resumo leva esta marca, e e o envio
+#: que a troca pelo nome, ou tira a linha se nao o houver. **A mesma** do
+#: `packages/core-ts/src/resposta/nome.ts`, tal como o tecto; um ensaio confronta-as.
+MARCA_DO_NOME: Final = "[nome do cliente]"
+MAXIMO_DO_NOME_ENVIADO: Final = 60
 
 #: KAM-398. Refazer um pedido que expirou sem pagamento, com o numero publico dele no `id`.
 #: Mostra o carrinho; so o «Confirmar» dele cria a encomenda. Titulo *proposta* ao fundador.
@@ -582,7 +590,8 @@ def accao_que_cabe(
         or lista
         or template is not None
         or media is not None
-        or len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES
+        # Com a marca do nome conta o maior nome que o envio la poe (KAM-398).
+        or len(texto.replace(MARCA_DO_NOME, "x" * MAXIMO_DO_NOME_ENVIADO)) <= MAXIMO_DO_TEXTO_COM_BOTOES
     ):
         return tuple(botoes), tuple(lista)
     return (), tuple(_par(b) for b in botoes)

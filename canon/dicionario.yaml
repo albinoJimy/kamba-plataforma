@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.226"
+versao_dicionario: "1.227"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9825,7 +9825,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9838,6 +9838,7 @@ entradas:
       - "cart:largar:{saved_cart_id}"
       - "cart:abrir:{cart_id}"
       - "cart:rever:{cart_id}"
+      - "cart:nome:{cart_id}"
       - "cart:ponto:{cart_id}"
       - "refazer:{numero_publico}"
       - "ponto:{id}"
@@ -9861,6 +9862,7 @@ entradas:
       - "abrir"
       - "cart_id"
       - "rever"
+      - "nome"
       - "ponto"
       - "refazer"
       - "id"
@@ -9932,13 +9934,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.17.0"
+    canonico: "1.17.1"
     literais:
-      - "1.17.0"
+      - "1.17.1"
     nomes: []
     nomes_nota:
-      - "refeito_de"
       - "cart"
+      - "nome"
+      - "refeito_de"
       - "state.identificacao"
       - "state.apagar_dados"
       - "abrir"
@@ -28825,6 +28828,35 @@ entradas:
       - "rever"
       - "cart_id"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.107"
+    conceito: "Mudar o nome no resumo"
+    canonico: "cart:nome:{cart_id}"
+    literais:
+      - "cart:nome:{cart_id}"
+    nomes:
+      - "cart"
+      - "nome"
+      - "cart_id"
+    nomes_nota:
+      - "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+    variantes_literais: []
+  - seccao: "3.107"
+    conceito: "Marca do nome no resumo"
+    canonico: "[nome do cliente] (MARCA_DO_NOME), MAXIMO_DO_NOME_ENVIADO (60)"
+    literais:
+      - "[nome do cliente]"
+      - "MARCA_DO_NOME"
+      - "MAXIMO_DO_NOME_ENVIADO"
+    nomes:
+      - "nome"
+      - "do"
+      - "cliente"
+      - "MARCA_DO_NOME"
+      - "MAXIMO_DO_NOME_ENVIADO"
+    nomes_nota:
+      - "outbound"
+      - "agent_replies"
     variantes_literais: []
   - seccao: "3.107"
     conceito: "Mudar o ponto no resumo"

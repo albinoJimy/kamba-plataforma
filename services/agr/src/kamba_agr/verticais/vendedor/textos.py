@@ -18,6 +18,7 @@ from ...tls.erros import (
     VALIDATION_ERROR,
 )
 from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
+from ...saida import MARCA_DO_NOME
 from .arestas import (
     ALTERAR_O_PEDIDO,
     ARTIGO_FORA_DO_PEDIDO,
@@ -569,6 +570,9 @@ TEXTOS_DOS_DADOS: Final = {
 #: KAM-398, *proposta* ao fundador. O resumo final, a lista do «Alterar» e o pedido refeito. Os
 #: prazos e os valores nao estao aqui: levam numeros, e saem de *facts* (`tls/condicoes.py`).
 TEXTOS_DA_REVISAO: Final = {
+    # A marca troca-a o envio pelo nome (`saida.MARCA_DO_NOME`); sem nome guardado, a linha nao sai.
+    "linha_do_nome": "Nome: [nome do cliente]",
+    "nome_mudar": "Que nome quer que fique no pedido? Escreva-o, ou volte ao carrinho sem mudar nada.",
     "na_loja": "Entrega: levantamento na loja, sem taxa.",
     "desistir": "Se desistir, basta não pagar: não tem custos.",
     "alterar_o_que": "O que quer alterar no pedido? O carrinho fica guardado.",
