@@ -723,6 +723,9 @@ services:
       # KAM-400: escolher e mudar o meio de pagamento. Ligada so em staging, para medir; os textos
       # sao proposta. Liga-se depois da lista do `com`: sem ela nenhuma loja tem por onde receber.
       KAMBA_MEIOS_DE_PAGAMENTO: ligada
+      # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
+      # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
+      KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
       # KAM-390: os esgotados no fim da pesquisa, menos o que melhor casa com a
       # pergunta. Ligada so em staging, para medir; prod espera.
       KAMBA_ESGOTADOS_NO_FIM: ligada
@@ -1006,7 +1009,7 @@ services:
       # `onboarding-web`, que mostra a pagina onde o dono as escreve.
       COM_ZONAS_DE_ENTREGA: "1"
       # KAM-397: os pontos de levantamento. A mesma flag no `onboarding-web`. A do agr
-      # (`KAMBA_PONTOS_DE_LEVANTAMENTO`) espera por um ponto na loja e pelos textos aprovados.
+      # e a `KAMBA_PONTOS_DE_LEVANTAMENTO`, e pede um ponto em cada loja activa.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.

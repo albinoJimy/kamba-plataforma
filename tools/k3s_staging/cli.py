@@ -13,8 +13,8 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     aplicar, atendimento, cancelar, carrinho, consulta, conversa, definicoes, entregas, escolhas, fonte, gerar, instalacao, jobs,
-    jornada, lembretes, levantamento, lint, pagamento, passagem_falhada, reembolsos, reserva_cli, stock, valores,
-    yaml_estrito,
+    jornada, lembretes, levantamento, lint, pagamento, passagem_falhada, pontos_na_conversa, reembolsos, reserva_cli,
+    stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -58,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
+    jornada.argumentos(p)
+    p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
@@ -110,6 +112,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return entregas.comando(raiz, opcoes)
         if opcoes.comando == "levantamento":
             return levantamento.comando(raiz, opcoes)
+        if opcoes.comando == "pontos-na-conversa":
+            return pontos_na_conversa.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":
             return reembolsos.comando(raiz, opcoes)
         if opcoes.comando == "lembretes":
