@@ -1309,6 +1309,9 @@ não se diz.
 - **«Refazer pedido»** vai no aviso de que a encomenda expirou e na consulta dela (`vendedor/refazer.py`, `encomenda_expirada.py`). Traz o
   mesmo carrinho com o preço, o stock e as condições de agora, e **não cria encomenda**. A de outro cliente, a que já foi paga e a que
   não tem nada à venda não se refazem.
+- **Quem o escreve sem o botão** recebe o último que expirou. É a volta de quem teve o aviso com a janela de 24 h fechada: esse sai por
+  um *template*, sem botão e sem o número.
+- **Quem abriu a lista e não quer mudar nada** («não», «deixa estar») volta ao resumo; só «cancelar» larga o carrinho.
 - **Outro carrinho à espera** nunca se troca calado pelo pedido antigo: fica, e diz-se.
 
 **Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a um «cancelar» deixa-o guardado, e

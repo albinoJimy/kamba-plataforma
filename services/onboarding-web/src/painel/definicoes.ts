@@ -124,7 +124,7 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
   ),
   "reserva.prazo_numerario_loja_min": prazoParaPagar(
     "Prazo para pagar em dinheiro, na loja",
-    "Quanto tempo o cliente tem para ir à loja pagar.",
+    "Quanto tempo o cliente tem para ir à loja pagar. Conte com as horas em que a loja está fechada.",
   ),
   "reserva.prazo_numerario_entrega_min": prazoParaPagar(
     "Prazo para pagar em dinheiro, na entrega",

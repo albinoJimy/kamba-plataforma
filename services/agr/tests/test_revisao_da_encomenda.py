@@ -53,6 +53,7 @@ from test_referencia_ao_cliente import (
 EXPIRADO = "K7Q2M9XA"
 REFAZER = f"refazer:{EXPIRADO}"
 REFEITO = FRASE_COM_O_CARRINHO["PEDIDO_REFEITO"]
+LISTAR = "/internal/list-orders"
 CRIAR, LER, PROPOR = "/internal/create-order", "/internal/get-order", "/internal/propose-cart"
 DESISTIR = TEXTOS_DA_REVISAO["desistir"]
 
@@ -81,6 +82,7 @@ class ComDaRevisao(ComGuardados, ComDosMeios, ComDosPontos):
         self.confirma_o_dono = False
         #: O COM com a flag dele desligada, ou anterior a ela.
         self.sem_prazos = False
+        self.ha_expirada = True
         self.expirada: dict[str, Any] = {
             "orderId": "id-1",
             "numeroPublico": EXPIRADO,
@@ -115,6 +117,11 @@ class ComDaRevisao(ComGuardados, ComDosMeios, ComDosPontos):
 
     def transporte(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
         rota = url[url.index("/internal/") :]
+        if rota == LISTAR and corpo.get("estado") == "expirada":
+            self.pedidos.append({"rota": rota, "corpo": dict(corpo)})
+            if self.avarias.get(rota):
+                return RespostaDoCom(503, {"tipo": "erro", "erro": "UPSTREAM_DOWN"})
+            return RespostaDoCom(200, {"tipo": "ok", "valor": {"itens": [dict(self.expirada)] if self.ha_expirada else [], "proximo": None}})
         if rota == LER and not self.avarias.get(rota):
             self.pedidos.append({"rota": rota, "corpo": dict(corpo)})
             if corpo["order_id"] != self.expirada["numeroPublico"]:
@@ -195,8 +202,8 @@ class TestResumo(ComRevisao):
         self.com.meios = ["transferencia", "numerario_loja"]
         self.com.minutos = {"transferencia": 90, "numerario_loja": 4320}
         self.compra()
-        self.assertIn("Prazo para pagar por Transferência: 1 hora e 30 minutos\n", self.texto)
-        self.assertIn("Prazo para pagar por Numerário na loja: 72 horas\n", self.texto)
+        self.assertIn("Prazo para pagar por transferência bancária: 1 hora e 30 minutos\n", self.texto)
+        self.assertIn("Prazo para pagar em numerário, na loja: 72 horas\n", self.texto)
 
     def test_o_subtotal_e_a_taxa_saem_quando_ha_taxa(self) -> None:
         self.com.taxa = 150_000
@@ -364,6 +371,45 @@ class TestAlterar(ComRevisao):
         self.diz("alterar a quantidade")
         self.assertNotEqual(self.texto, TEXTOS_DA_REVISAO["alterar_o_que"])
 
+    def test_quem_afinal_nao_muda_nada_volta_ao_resumo(self) -> None:
+        """A pergunta diz que o carrinho fica guardado, e «nao quero mudar» nao o pode largar."""
+        for abre in ("Alterar", "Ponto de levantamento", "Carrinho"):
+            for dito in ("não", "nada", "voltar", "deixa estar", "não quero mudar", "afinal não quero alterar nada", "está bem assim"):
+                with self.subTest(abre=abre, dito=dito):
+                    self.nova_conversa(_loja())
+                    self.compra()
+                    self.toca(self.opcao("Alterar"))
+                    if abre != "Alterar":
+                        self.toca(self.opcao(abre))
+                    final = self.diz(dito)
+                    self.assertEqual(self.linhas(final), {CAMISA: 1})
+                    self.assertIn("Alterar", self.resumo())
+
+    def test_com_a_lista_aberta_cancelar_continua_a_largar(self) -> None:
+        for dito in ("cancelar", "já não quero o pedido"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.compra()
+                self.toca(self.opcao("Alterar"))
+                self.assertIsNone(self.diz(dito).get("cart"))
+
+    def test_escrever_que_se_muda_o_ponto_abre_os_pontos(self) -> None:
+        for dito in ("mudar o ponto de levantamento", "quero alterar o ponto", "posso mudar o local?", "trocar de ponto"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.compra()
+                final = self.diz(dito)
+                self.assertTrue(any(i.startswith("ponto:") for i in self.lista), self.texto)
+                self.assertEqual(self.linhas(final), {CAMISA: 1})
+
+    def test_o_unico_ponto_que_ja_e_outro_nao_passa_por_este(self) -> None:
+        self.compra()
+        self.com.pontos = [dict(VIANA)]
+        self.toca(self.opcao("Alterar"))
+        self.toca(self.opcao("Ponto de levantamento"))
+        self.assertNotIn(TEXTOS_DA_REVISAO["ponto_unico"], self.texto)
+        self.assertIn(FRASE_DO_AVISO["PONTO_INDISPONIVEL"], self.texto)
+
     def test_uma_lista_antiga_mostra_o_carrinho_de_agora(self) -> None:
         self.compra()
         alterar = self.opcao("Alterar")
@@ -433,7 +479,8 @@ class TestRefazer(ComRevisao):
         self.com.loja[CAMISA]["preco"] = 1_300_000
         self.com.loja[PERFUME]["livre"] = 0
         final = self.toca(REFAZER)
-        self.assertIn(FRASE_COM_O_CARRINHO["PRICE_CHANGED"], self.texto)
+        self.assertIn(TEXTOS_DA_REVISAO["preco_do_refeito"], self.texto)
+        self.assertEqual(self.texto.count("confirmá-lo"), 1)
         self.assertIn(TEXTOS_DO_CARRINHO["retirado_sem_stock"], self.texto)
         self.assertEqual(self.linhas(final), {CAMISA: 1})
         self.assertIn("Total: 13 000 Kz", self.texto)
@@ -502,7 +549,8 @@ class TestRefazer(ComRevisao):
                 self.nova_conversa(_loja())
                 self.com.expirada.update(troca)
                 final = self.toca(REFAZER)
-                self.assertEqual(self.texto, TEXTOS_DA_REVISAO["por_refazer"])
+                dito = "ainda_conta" if "estado" in troca else "por_refazer"
+                self.assertEqual(self.texto, TEXTOS_DA_REVISAO[dito])
                 self.assertIsNone(final.get("cart"))
                 self.assertEqual(self.com.quantas(PROPOR), 0)
 
@@ -518,6 +566,57 @@ class TestRefazer(ComRevisao):
         self.assertEqual(self.resumo(), ["Refazer pedido", "Falar com um colega"])
         final = self.diz("refazer pedido")
         self.assertEqual(self.linhas(final), {CAMISA: 1, PERFUME: 2})
+
+    def test_escrito_sem_o_botao_traz_o_ultimo_que_expirou(self) -> None:
+        """A janela de 24 h fechou: o aviso saiu por um template, sem botao e sem o numero."""
+        for dito in ("refazer pedido", "Quero refazer o pedido", "sim, refaz o meu pedido por favor"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.com.pontos = [dict(TALATONA)]
+                self.assertEqual(self.linhas(self.diz(dito)), {CAMISA: 1, PERFUME: 2})
+                self.assertTrue(self.texto.startswith(REFEITO), self.texto)
+                self.assertNadaEncomendado()
+
+    def test_escrito_sem_nenhum_expirado_de_outra_pessoa_ou_com_o_com_em_baixo(self) -> None:
+        def outra_pessoa() -> None:
+            self.com.expirada["contactId"] = "outro"
+
+        def nenhum() -> None:
+            self.com.ha_expirada = False
+
+        def em_baixo() -> None:
+            self.com.avarias = {LISTAR: [503] * 9}
+
+        for prepara in (outra_pessoa, nenhum, em_baixo):
+            with self.subTest(prepara.__name__):
+                self.nova_conversa(_loja())
+                prepara()
+                final = self.diz("refazer pedido")
+                self.assertIsNone(final.get("cart"))
+                self.assertTrue(self.texto)
+                self.assertEqual(self.com.quantas(PROPOR), 0)
+
+    def test_a_frase_que_os_textos_mandam_escrever_abre_os_pedidos(self) -> None:
+        self.com.expirada["estado"] = "paga"
+        self.toca(REFAZER)
+        self.assertIn("«os meus pedidos»", self.texto)
+        self.assertEqual(self.diz("os meus pedidos")["intent"], "encomenda")
+
+    def test_outra_frase_nao_refaz(self) -> None:
+        for dito in ("quero refazer o cabelo", "ainda quero o pedido", "refazer a pergunta"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.diz(dito)
+                self.assertEqual([p for p in self.com.pedidos if p["corpo"].get("estado") == "expirada"], [])
+
+    def test_o_carrinho_a_espera_que_ficou_sem_stock_diz_so_isso(self) -> None:
+        self.com.pontos = [dict(TALATONA)]
+        self.diz("quero um saco arroz")
+        self.com.loja[ARROZ]["livre"] = 0
+        self.toca(REFAZER)
+        self.assertNotIn(TEXTOS_DA_REVISAO["por_fechar"], self.texto)
+        self.assertIn(FRASE_DO_AVISO["CARRINHO_VAZIO"], self.texto)
+        self.assertEqual(self.linhas(self.toca(REFAZER)), {CAMISA: 1, PERFUME: 2})
 
     def test_a_consulta_do_pedido_expirado_oferece_refazer(self) -> None:
         self.diz(f"como esta o pedido {EXPIRADO}?")
@@ -637,6 +736,21 @@ class TestIds(unittest.TestCase):
         cliente.linhas = [linha("a", "A", 1, 1), linha("b", "B", 1, 7, origemPreco="cotacao_dono")]
         lida = EncomendasExpiradas(cliente).ler(tenant_id="t", contact_id="C", turn_id="x", numero=EXPIRADO)
         self.assertEqual([l.preco_minor for l in lida.linhas], [1, None])
+
+    def test_a_ultima_expirada_e_so_a_deste_contacto(self) -> None:
+        class Cliente:
+            def chamar(self, *_: Any) -> Any:
+                return self.pagina
+
+        cliente, boa = Cliente(), {"contactId": "c", "numeroPublico": EXPIRADO, "estado": "expirada"}
+        for troca, dita in (({}, EXPIRADO), ({"contactId": "outro"}, None), ({"estado": "paga"}, None), ({"numeroPublico": None}, None)):
+            cliente.pagina = {"itens": [{**boa, **troca}]}
+            with self.subTest(troca):
+                self.assertEqual(EncomendasExpiradas(cliente).ultima(tenant_id="t", contact_id="C", turn_id="x"), dita)
+        for ma in ({}, {"itens": ["x"]}, {"itens": [{}]}):
+            cliente.pagina = ma
+            with self.assertRaises(EncomendaExpiradaPorLer):
+                EncomendasExpiradas(cliente).ultima(tenant_id="t", contact_id="c", turn_id="x")
 
 
 if __name__ == "__main__":

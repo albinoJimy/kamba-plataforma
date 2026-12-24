@@ -9455,8 +9455,18 @@ MUTACOES = [
      'not lida.get("contactId")',
      AGR_UNIT),
     ("refazer: refaz-se o que ja se pagou", "services/agr/src/kamba_agr/encomenda_expirada.py",
-     'or lida.get("estado") != EXPIRADA',
-     'or not lida.get("estado")',
+     'if lida.get("estado") != EXPIRADA:',
+     'if not lida.get("estado"):',
+     AGR_UNIT),
+    # `test_quem_afinal_nao_muda_nada_volta_ao_resumo`: dizer que nao apagava o carrinho.
+    ("revisao: nao querer mudar larga o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py",
+     'if com_revisao and ultima.get("escolher") == "rever" and _NADA_A_ALTERAR.match(dito):',
+     "if False:",
+     AGR_UNIT),
+    # `test_a_ultima_expirada_e_so_a_deste_contacto`.
+    ("refazer: escrito traz o pedido de outra pessoa", "services/agr/src/kamba_agr/encomenda_expirada.py",
+     "return numero if dele and isinstance(numero, str)",
+     "return numero if isinstance(numero, str)",
      AGR_UNIT),
     # `test_com_outro_carrinho_a_espera_esse_fica`.
     ("refazer: troca calado o carrinho a espera", REFAZER_NO_AGR,

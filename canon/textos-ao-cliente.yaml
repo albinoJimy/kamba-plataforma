@@ -791,7 +791,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.na_loja"
 
   - id: vendedor_revisao_desistir
-    texto: "Pode desistir sem custos enquanto não pagar."
+    texto: "Se desistir, basta não pagar: não tem custos."
     parte_de: vendedor_revisao_refeito
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.desistir"
@@ -809,7 +809,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.ponto_unico"
 
   - id: vendedor_revisao_refeito
-    texto: "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo no botão."
+    texto: "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo já a seguir."
     accao_seguinte: "confirmar, alterar ou cancelar, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.refeito"
@@ -826,14 +826,26 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.fora_do_pedido"
 
-  - id: vendedor_revisao_ja_refeito
-    texto: "Já fez esse pedido outra vez, e está registado."
+  - id: vendedor_revisao_preco_do_refeito
+    texto: "O preço mudou desde esse pedido."
     parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.preco_do_refeito"
+
+  - id: vendedor_revisao_ja_refeito
+    texto: "Já voltou a fazer esse pedido. Para ver como está, escreva «os meus pedidos»."
+    accao_seguinte: "escrever «os meus pedidos»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.ja_refeito"
 
+  - id: vendedor_revisao_ainda_conta
+    texto: "Esse pedido já não está expirado. Para ver como está, escreva «os meus pedidos»."
+    accao_seguinte: "escrever «os meus pedidos»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.ainda_conta"
+
   - id: vendedor_revisao_por_fechar
-    texto: "Tem outro carrinho à espera, e ficou como estava. Confirme-o ou cancele-o, e depois toque outra vez em «Refazer pedido»."
+    texto: "Tem outro carrinho à espera, e é esse que lhe mostro. Acabe-o ou cancele-o primeiro, e depois toque outra vez em «Refazer pedido»."
     accao_seguinte: "confirmar ou cancelar o carrinho à vista, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.por_fechar"

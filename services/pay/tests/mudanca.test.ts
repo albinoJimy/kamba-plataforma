@@ -169,6 +169,18 @@ describe("mudanca: anula a primeira e emite a segunda, com uma so activa", () =>
     });
   }
 
+  it("a minutos das 72 h nao se anula: a nova podia ja nao nascer (KAM-398)", async () => {
+    m = await montar({ manual: {}, meio: "transferencia" });
+    const encomenda = m.base.estado.encomendas.get(ENCOMENDA);
+    if (encomenda !== undefined) encomenda.prazo_reserva_min = 4320;
+    await emitir(m);
+    escolher(m, "numerario_loja");
+    const quase = AGORA + 4320 * 60_000 - PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS;
+    const r = await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m, { agora: () => quase }));
+    assert.deepEqual(r, { tipo: "nada", motivo: "vencida" });
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"]);
+  });
+
   it("a volta que caiu depois de anular e so se repete passado o prazo todo nao emite", async () => {
     m = await montar({ manual: {}, meio: "transferencia" });
     await emitir(m);

@@ -18,6 +18,7 @@ from .tls.erros import NOT_FOUND, VALIDATION_ERROR
 from .tls.especificacoes import ErroDeBackend
 
 ROTA: Final = "/internal/get-order"
+ROTA_DA_ULTIMA: Final = "/internal/list-orders"
 #: O tecto da leitura (*proposta*), o das encomendas por concluir (`encomendas_abertas.py`).
 TECTO_MS: Final = 2_000
 EXPIRADA: Final = "expirada"
@@ -25,6 +26,10 @@ EXPIRADA: Final = "expirada"
 
 class EncomendaExpiradaPorLer(RuntimeError):
     """O COM nao deu uma resposta utilizavel. O motivo e curto e nao leva identificadores."""
+
+
+class JaNaoExpirada(RuntimeError):
+    """A encomenda e deste contacto, e ja nao esta expirada: o pagamento chegou tarde e contou."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,8 +92,8 @@ class EncomendasExpiradas:
     ) -> EncomendaExpirada | None:
         """A encomenda expirada **deste contacto** com este numero, ou `None`.
 
-        `None` diz o mesmo de uma que nao existe, de uma de outra pessoa e de uma que ja nao esta
-        expirada (o pagamento chegou tarde e contou): nenhuma se refaz.
+        `None` diz o mesmo de uma que nao existe e de uma de outra pessoa. A dele que ja nao esta
+        expirada levanta `JaNaoExpirada`, porque ha outra coisa a dizer-lhe.
         """
         try:
             lida = self._cliente.chamar(
@@ -103,18 +108,43 @@ class EncomendasExpiradas:
         if (
             str(lida.get("contactId") or "").lower() != contact_id.lower()
             or lida.get("numeroPublico") != numero
-            or lida.get("estado") != EXPIRADA
         ):
             return None
+        if lida.get("estado") != EXPIRADA:
+            raise JaNaoExpirada
         linhas = lida.get("linhas")
         if not isinstance(linhas, (list, tuple)) or not linhas:
             raise EncomendaExpiradaPorLer("resposta_sem_linhas")
         return EncomendaExpirada(numero, tuple(_linha(l) for l in linhas))
+
+    def ultima(self, *, tenant_id: str, contact_id: str, turn_id: str) -> str | None:
+        """O numero da expirada mais recente deste contacto, ou `None`.
+
+        E para quem **escreve** «refazer pedido» sem o botao a vista: passada a janela de 24 h o
+        aviso sai por um *template*, que nao leva botao nem numero.
+        """
+        try:
+            pagina = self._cliente.chamar(
+                ROTA_DA_ULTIMA,
+                _Ctx(tenant_id, "vendedor", turn_id),
+                {"contact_id": contact_id, "estado": EXPIRADA, "limite": 1},
+                TECTO_MS,
+            )
+            itens = pagina["itens"]
+            if not itens:
+                return None
+            lida = itens[0]
+            numero = lida["numeroPublico"]
+            dele = str(lida["contactId"]).lower() == contact_id.lower() and lida["estado"] == EXPIRADA
+        except Exception as erro:  # noqa: BLE001 — o codigo do COM, a rede, uma pagina ilegivel
+            raise EncomendaExpiradaPorLer("com_indisponivel") from erro
+        return numero if dele and isinstance(numero, str) and numero else None
 
 
 __all__ = [
     "EncomendaExpirada",
     "EncomendaExpiradaPorLer",
     "EncomendasExpiradas",
+    "JaNaoExpirada",
     "LinhaEncomendada",
 ]

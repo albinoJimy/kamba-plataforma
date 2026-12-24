@@ -381,7 +381,8 @@ AVISOS_DO_LEVANTAMENTO: Final = (
 #: * `ARTIGO_FORA_DO_PEDIDO` — voltou sem um artigo que ja nao se pode nomear;
 #: * `PEDIDO_JA_REFEITO` — o mesmo toque, depois de confirmado o que ele trouxe;
 #: * `CARRINHO_POR_FECHAR` — ha outro carrinho a espera, que nao se troca pelo pedido;
-#: * `PEDIDO_POR_REFAZER` — nao ha o que refazer: outro contacto, ou ja nao esta expirado.
+#: * `PEDIDO_POR_REFAZER` — nao ha o que refazer: outro contacto, ou nada que se possa mostrar;
+#: * `PEDIDO_AINDA_CONTA` — e dele, e ja nao esta expirado: o pagamento chegou tarde e contou.
 ALTERAR_O_PEDIDO: Final = "ALTERAR_O_PEDIDO"
 PONTO_UNICO: Final = "PONTO_UNICO"
 PEDIDO_REFEITO: Final = "PEDIDO_REFEITO"
@@ -389,6 +390,7 @@ ARTIGO_FORA_DO_PEDIDO: Final = "ARTIGO_FORA_DO_PEDIDO"
 PEDIDO_JA_REFEITO: Final = "PEDIDO_JA_REFEITO"
 CARRINHO_POR_FECHAR: Final = "CARRINHO_POR_FECHAR"
 PEDIDO_POR_REFAZER: Final = "PEDIDO_POR_REFAZER"
+PEDIDO_AINDA_CONTA: Final = "PEDIDO_AINDA_CONTA"
 AVISOS_DA_REVISAO: Final = (
     ALTERAR_O_PEDIDO,
     PONTO_UNICO,
@@ -397,6 +399,7 @@ AVISOS_DA_REVISAO: Final = (
     PEDIDO_JA_REFEITO,
     CARRINHO_POR_FECHAR,
     PEDIDO_POR_REFAZER,
+    PEDIDO_AINDA_CONTA,
 )
 
 #: Os do meio de pagamento (KAM-400), so com a flag dele:

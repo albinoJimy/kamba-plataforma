@@ -150,6 +150,13 @@ _DECLARADAS: Final = (
         "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
         textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
     ),
+    # KAM-398.
+    Pergunta(
+        "ver_os_pedidos",
+        TEXTO,
+        "a frase abre a lista dos pedidos, e o pedido de que se fala já não tem o que se escolher",
+        textos=("ja_refeito", "ainda_conta"),
+    ),
     Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
 )
 PERGUNTAS: Final = {p.nome: p for p in _DECLARADAS}

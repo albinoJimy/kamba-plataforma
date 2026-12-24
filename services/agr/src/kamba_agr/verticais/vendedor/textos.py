@@ -22,6 +22,7 @@ from .arestas import (
     ALTERAR_O_PEDIDO,
     ARTIGO_FORA_DO_PEDIDO,
     CARRINHO_POR_FECHAR,
+    PEDIDO_AINDA_CONTA,
     PEDIDO_JA_REFEITO,
     PEDIDO_POR_REFAZER,
     PEDIDO_REFEITO,
@@ -460,19 +461,24 @@ TEXTOS_DOS_MEIOS: Final = {
 #: prazos e os valores nao estao aqui: levam numeros, e saem de *facts* (`tls/condicoes.py`).
 TEXTOS_DA_REVISAO: Final = {
     "na_loja": "Entrega: levantamento na loja, sem taxa.",
-    "desistir": "Pode desistir sem custos enquanto não pagar.",
+    "desistir": "Se desistir, basta não pagar: não tem custos.",
     "alterar_o_que": "O que quer alterar no pedido? O carrinho fica guardado.",
     "ponto_unico": "A loja só tem este ponto de levantamento.",
     # Com o carrinho e o botao; a segunda, quando nenhum artigo sobrou.
     "refeito": (
-        "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo no botão."
+        "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo já a seguir."
     ),
     "refeito_sem_artigos": "Fui ver o pedido que expirou.",
     "fora_do_pedido": "Desse pedido saiu o que já não está à venda.",
-    "ja_refeito": "Já fez esse pedido outra vez, e está registado.",
+    # Com «Este e o pedido que expirou» antes, em vez da frase de sempre do preco.
+    "preco_do_refeito": "O preço mudou desde esse pedido.",
+    "ja_refeito": "Já voltou a fazer esse pedido. Para ver como está, escreva «os meus pedidos».",
+    "ainda_conta": (
+        "Esse pedido já não está expirado. Para ver como está, escreva «os meus pedidos»."
+    ),
     "por_fechar": (
-        "Tem outro carrinho à espera, e ficou como estava. Confirme-o ou cancele-o, e depois "
-        "toque outra vez em «Refazer pedido»."
+        "Tem outro carrinho à espera, e é esse que lhe mostro. Acabe-o ou cancele-o primeiro, e "
+        "depois toque outra vez em «Refazer pedido»."
     ),
     "por_refazer": "Já não consigo refazer esse pedido. Diga-me o que procura, e eu ajudo.",
 }
@@ -588,6 +594,7 @@ FRASE_DO_AVISO: Final = {
     PEDIDO_JA_REFEITO: TEXTOS_DA_REVISAO["ja_refeito"],
     CARRINHO_POR_FECHAR: TEXTOS_DA_REVISAO["por_fechar"],
     PEDIDO_POR_REFAZER: TEXTOS_DA_REVISAO["por_refazer"],
+    PEDIDO_AINDA_CONTA: TEXTOS_DA_REVISAO["ainda_conta"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta

@@ -522,7 +522,7 @@ async def tratar_toque(
     if toque["accao"] == "mudar":
         return {
             "avisos": _avisos_com(estado, MUDAR_O_QUE),
-            "ultima_oferta": None,
+            "ultima_oferta": {"escolher": "rever", "em": deps.relogio()} if deps.revisao else None,
             "cart": _renovado(deps, estado),
             "carrinho_do_turno": {
                 "recusadas": (),
@@ -549,7 +549,7 @@ def _alterar_o_pedido(
     """
     return {
         "avisos": _avisos_com(estado, ALTERAR_O_PEDIDO),
-        "ultima_oferta": None,
+        "ultima_oferta": {"escolher": "rever", "em": deps.relogio()},
         "cart": _renovado(deps, estado),
         "carrinho_do_turno": {
             "recusadas": (),
@@ -577,14 +577,16 @@ async def _mudar_de_ponto(
     pontos = tuple(lido.get("pontos") or ())
     if not pontos:
         if "id" in lido:
-            return await mostrar_outra_vez(deps, estado, PONTO_UNICO)
+            # Se o unico ja nao e o do carrinho, quem o diz e a proposta com o ponto antigo.
+            mesmo = lido["id"] == vivo.get("levantamento_ponto_id")
+            return await mostrar_outra_vez(deps, estado, *((PONTO_UNICO,) if mesmo else ()))
         ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
         return _por_actualizar(deps, estado, vivo, ofertas, None, ())
     dos_pontos = {p["fact_id"] for p in pontos}
     return {
         "avisos": _avisos_com(estado, PONTO_POR_ESCOLHER),
         "facts": tuple(f for f in proposta.facts if f.fact_id in dos_pontos),
-        "ultima_oferta": None,
+        "ultima_oferta": {"escolher": "rever", "em": deps.relogio()},
         "cart": _renovado(deps, estado),
         "carrinho_do_turno": {"recusadas": (), "escolha": {"opcoes": "ponto", "pontos": pontos}},
     }
@@ -635,6 +637,8 @@ async def tratar_escrito(
             return {"avisos": _avisos_com(estado, CARRINHO_VAZIO)}
         if pedido["accao"] == "rever":
             delta = _alterar_o_pedido(deps, estado, vivo)
+        elif pedido["accao"] == "ponto":
+            delta = await _mudar_de_ponto(deps, estado, vivo)
         elif pedido["accao"] == "juntar":
             oferta = next(o for o in vivo["ofertas"] if o["sku"] == pedido["sku"])
             delta = await juntar(deps, estado, oferta, pedido["n"], substituir=False)

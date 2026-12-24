@@ -160,6 +160,9 @@ export async function mudarMeioDaEncomenda(
       return mudou ? { tipo: "mudada", chargeId } : { tipo: "nada", motivo: "mesmo_meio" };
     }
     if (_instante(cobranca.valid_until) <= agora()) return { tipo: "nada", motivo: "vencida" };
+    // KAM-398. A minutos das 72 h a cobrança nova podia já não nascer, e a antiga anulada deixava a
+    // encomenda sem nenhuma e com o stock preso. Fica a que há.
+    if (tectoDoPrazo(encomenda) <= agora() + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS) return { tipo: "nada", motivo: "vencida" };
     const recusa = await _naoSePodeCobrar(deps, tenantId, orderId, meio, BigInt(String(encomenda.total_minor)));
     if (recusa !== null) return { tipo: "recusada", motivo: recusa, semCobranca: false };
     await _anular(deps, tenantId, orderId, cobranca);

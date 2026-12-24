@@ -11,20 +11,60 @@ Um carrinho que ja esteja a espera nunca se troca calado pelo pedido antigo: fic
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final
 
+from ...encomenda_expirada import JaNaoExpirada
+from ...saida import PREFIXO_DE_REFAZER
 from ...validador.render import Oferta
-from .apoio import Dependencias, _avisos_com
+from .apoio import Dependencias, _avisos_com, _mensagens_deste_turno
 from .arestas import (
     ARTIGO_FORA_DO_PEDIDO,
     CARRINHO_POR_FECHAR,
+    CARRINHO_VAZIO,
     FALHA_DE_MOMENTO,
+    PEDIDO_AINDA_CONTA,
     PEDIDO_JA_REFEITO,
     PEDIDO_POR_REFAZER,
     PEDIDO_POR_VERIFICAR,
     PEDIDO_REFEITO,
 )
+from .leitura import sem_acento_minusculo
+
+
+#: «refazer o pedido», «quero refazer a encomenda», «refaz». So o verbo: «ainda quero o pedido»
+#: tanto pode ser o que expirou como o que esta por pagar.
+_REFAZER: Final = re.compile(
+    r"^\W*(?:(?:quero|queria|gostava de|pode|podem|podes|posso|sim|ola|por favor|entao)\W+)*"
+    r"refa(?:zer|z|ca|cam|zem)(?:-o|-me)?(?:\W+(?:o|a|esse|essa|este|esta|meu|minha|me|mesmo|mesma|ultimo|ultima"
+    r"|pedido|encomenda|compra|que|expirou|por|favor|pfv|outra|vez))*\W*$"
+)
+
+
+async def pedido_a_refazer(
+    deps: Dependencias, estado: Mapping[str, Any], aberta: Any
+) -> str | None:
+    """O numero do pedido de quem **escreveu** «refazer pedido», ou `None`.
+
+    Com o botao no ecra decide a leitura das opcoes (KAM-458), que sabe de que pedido e. Sem ele,
+    e o ultimo que expirou. Sem leitura segue o caminho de sempre.
+    """
+    if not deps.revisao or not deps.varias_linhas or deps.encomendas_expiradas is None:
+        return None
+    if not any(_REFAZER.match(sem_acento_minusculo(t)) for t in _mensagens_deste_turno(estado)):
+        return None
+    if aberta is not None and any(o.id.startswith(PREFIXO_DE_REFAZER) for o in aberta.opcoes):
+        return None
+    try:
+        return await asyncio.to_thread(
+            deps.encomendas_expiradas.ultima,
+            tenant_id=str(estado["tenant_id"]),
+            contact_id=str(estado["contact_id"]),
+            turn_id=str(estado["turn_id"]),
+        )
+    except Exception:  # noqa: BLE001 — o COM em baixo: responde a consulta dos pedidos
+        return None
 
 
 async def refazer(deps: Dependencias, estado: Mapping[str, Any], numero: str) -> dict[str, Any]:
@@ -46,7 +86,11 @@ async def refazer(deps: Dependencias, estado: Mapping[str, Any], numero: str) ->
         # volta: com outro total, o botao que ja saiu tem de deixar de valer (KAM-283).
         return await mostrar_outra_vez(deps, estado, *_avisos(antes))
     if carrinho_vivo(deps, estado) is not None:
-        return await mostrar_outra_vez(deps, estado, *(() if do_pedido else (CARRINHO_POR_FECHAR,)))
+        delta = await mostrar_outra_vez(deps, estado, *(() if do_pedido else (CARRINHO_POR_FECHAR,)))
+        if CARRINHO_VAZIO in delta["avisos"]:
+            # Nada ficou a espera: o cliente ve o que saiu, e o botao continua no ecra.
+            delta["avisos"] = tuple(a for a in delta["avisos"] if a != CARRINHO_POR_FECHAR)
+        return delta
     try:
         pedido = await asyncio.to_thread(
             deps.encomendas_expiradas.ler,
@@ -55,6 +99,8 @@ async def refazer(deps: Dependencias, estado: Mapping[str, Any], numero: str) ->
             turn_id=str(estado["turn_id"]),
             numero=numero,
         )
+    except JaNaoExpirada:
+        return {"avisos": _avisos_com(estado, PEDIDO_AINDA_CONTA)}
     except Exception:  # noqa: BLE001 — o COM em baixo: o botao continua no ecra
         return {"avisos": _avisos_com(estado, FALHA_DE_MOMENTO)}
     if pedido is None:
@@ -97,4 +143,4 @@ def _mostra_se(linha: Any) -> bool:
     return True
 
 
-__all__ = ["refazer"]
+__all__ = ["pedido_a_refazer", "refazer"]

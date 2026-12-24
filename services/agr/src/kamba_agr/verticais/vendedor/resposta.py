@@ -24,6 +24,7 @@ from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
 from .apoio import Dependencias, _oferta_crua
 from .arestas import (
     ALTERAR_O_PEDIDO,
+    PEDIDO_REFEITO,
     ALTERAR_QUAL,
     AVISOS_DO_LEVANTAMENTO,
     CARRINHO_POR_ACTUALIZAR,
@@ -163,6 +164,8 @@ def compose(deps: Dependencias):
             if em_espera and not com_o_botao and aviso in (*AVISOS_DO_LEVANTAMENTO, STALE_CONFIRMATION):
                 continue  # o que falta vem depois do carrinho de que fala
             frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
+            if aviso == PRICE_CHANGED and PEDIDO_REFEITO in avisos:
+                frase = TEXTOS_DA_REVISAO["preco_do_refeito"]
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
         if varias is not None:
@@ -216,7 +219,7 @@ def compose(deps: Dependencias):
                     blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
             elif da_loja:
                 blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
-            elif com_o_botao and deps.revisao:
+            elif com_o_botao and deps.revisao and not valores:
                 blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO["na_loja"]})
             if com_o_botao and len(meios or ()) == 1:
                 unico = MEIO_POR_EXTENSO[meios[0]]

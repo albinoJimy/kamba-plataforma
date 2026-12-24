@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
-from ..saida import TITULO_DO_MEIO
+from ..saida import MEIOS_DE_PAGAMENTO
 from ..validador.normalizacao import kz_display
 from .erros import Fact
 from .levantamento import factos_das_linhas
@@ -22,6 +22,14 @@ from .levantamento import factos_das_linhas
 #: vier fora deles nao se diz ao cliente.
 MINUTOS_MINIMOS: Final = 30
 MINUTOS_MAXIMOS: Final = 72 * 60
+#: Como o prazo de cada meio se diz. Um meio novo sem frase aqui cala as linhas todas.
+PAGAR_POR: Final = {
+    "transferencia": "por transferência bancária",
+    "multicaixa_express": "por Multicaixa Express",
+    "numerario_loja": "em numerário, na loja",
+    "numerario_entrega": "em numerário, na entrega",
+}
+assert set(PAGAR_POR) == set(MEIOS_DE_PAGAMENTO)
 
 
 def _quantos(n: int, um: str, muitos: str) -> str:
@@ -50,14 +58,14 @@ def linhas_do_prazo(prazos: Any) -> tuple[str, ...]:
         if (
             type(minutos) is not int
             or not MINUTOS_MINIMOS <= minutos <= MINUTOS_MAXIMOS
-            or (meio is not None and meio not in TITULO_DO_MEIO)
+            or (meio is not None and meio not in PAGAR_POR)
         ):
             return ()
         lidos.append((meio, minutos))
     if len({m for _, m in lidos}) == 1:
         return (f"Prazo para pagar: {duracao(lidos[0][1])} depois de confirmar",)
     return tuple(
-        f"Prazo para pagar por {TITULO_DO_MEIO.get(meio or '', '')}: {duracao(minutos)}"
+        f"Prazo para pagar {PAGAR_POR.get(meio or '', '')}: {duracao(minutos)}"
         for meio, minutos in lidos
     )
 
