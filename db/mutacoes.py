@@ -9458,8 +9458,8 @@ MUTACOES = [
      AGR_UNIT),
     # O dono diz que recebeu, e a mensagem vai ao fluxo de sempre.
     ("numerario: o numero do pedido nao encaminha", "services/agr/src/kamba_agr/verticais/dono/nos.py",
-     "await _ha_pagamentos(deps, estado) or await _numerario(deps, estado, lida[0]) is not None",
-     "await _ha_pagamentos(deps, estado)",
+     "        if await _fala_de_numerario(deps, estado, texto) is not None:\n",
+     "        if False:\n",
      AGR_UNIT),
     # O cliente fica sem saber ate quando paga.
     ("numerario: o prazo nao se diz", "services/agr/src/kamba_agr/eventos/handlers.py",

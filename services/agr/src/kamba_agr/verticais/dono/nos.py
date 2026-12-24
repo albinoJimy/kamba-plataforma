@@ -210,15 +210,14 @@ def classify(deps: Dependencias):
             # I6 da revisao). Um pedido de humano ganha.
             return {"intent": "social"}
         lida = pagamento_manual.ler_mensagem_do_dono(texto)
-        if lida is not None and (
-            await _ha_pagamentos(deps, estado) or await _numerario(deps, estado, lida[0]) is not None
-        ):
+        if lida is not None and await _ha_pagamentos(deps, estado):
             # KAM-318, decisao 3 do fundador: **a mensagem que e so um valor (ou
             # o numero do pedido e o valor) responde a confirmacao de pagamento
             # pendente**, sem LLM, e antes do orcamento — que tambem le um valor.
-            # Sem nenhuma pendente, segue o fluxo de sempre. KAM-401: com o numero de um pedido
-            # em numerario, vai la mesmo sem pendente: quem recebe o dinheiro e que o diz.
+            # Sem nenhuma pendente, segue o fluxo de sempre.
             return {"intent": "confirmar_pagamento"}
+        # KAM-401: com o numero de um pedido em numerario, vai la mesmo sem pendente: quem
+        # recebe o dinheiro e que o diz.
         if await _fala_de_numerario(deps, estado, texto) is not None:
             return {"intent": "confirmar_pagamento"}
         if (
