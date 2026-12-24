@@ -166,7 +166,7 @@ class Cursor:
             self.description = [("contact_id",), ("criado_at",)]
             self._linhas = list(b.linhas["clientes"]) if parametros[0] == A else []
         elif any(f"FROM platform.{t}" in sql for t in ("orders_mirror", "conversations", "consent_actual",
-                                                         "offer_terms", "contract_acceptance")):
+                                                         "offer_terms", "delivery_zones", "contract_acceptance")):
             assert "tenant_id = %s" in sql
             self.description = [("id",)]
         else:
@@ -560,6 +560,7 @@ class TestExportacao(unittest.TestCase):
         # KAM-218: as ofertas e a prova de aceite do KAM-090 saem sempre, lidas
         # do tenant; o catalogo da Medusa continua indisponivel, pelo nome.
         self.assertIn("ofertas", r["manifesto"]["coleccoes"])
+        self.assertIn("zonas_de_entrega", r["manifesto"]["coleccoes"])
         self.assertIn("aceites", r["manifesto"]["coleccoes"])
         lidas = [s for s, p in base.instrucoes if "offer_terms" in s or "contract_acceptance" in s]
         self.assertEqual(len(lidas), 2)

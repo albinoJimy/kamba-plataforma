@@ -84,7 +84,7 @@ class TestZonasDeEntrega(ComBase):
 
     def test_recusa_o_que_nao_e_nome_de_lugar(self) -> None:
         tenant = self._tenant()
-        recusados = ("", " Kilamba", "Kilamba ", "Kilamba  Sul", "a" * 25, "923 456 789", "+244923456789",
+        recusados = ("", " Kilamba", "Kilamba ", "Kilamba  Sul", "a" * 25, "923 456 789", "999000000101",
                      "Viana 923-456", "site.ao/loja", "a@b.ao", "Zango, Viana", "Zango\nViana", "Viana 🛵", "<b>x")
         for nome in recusados:
             with self.subTest(nome=nome):
