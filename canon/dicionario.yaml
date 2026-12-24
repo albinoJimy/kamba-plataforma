@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.220"
+versao_dicionario: "1.222"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9802,7 +9802,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9813,6 +9813,7 @@ entradas:
       - "pagar:{numero_publico}"
       - "cart:retomar:{saved_cart_id}"
       - "cart:largar:{saved_cart_id}"
+      - "cart:abrir:{cart_id}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
       - "forma:{numero_publico}"
@@ -9831,10 +9832,11 @@ entradas:
       - "retomar"
       - "saved_cart_id"
       - "largar"
+      - "abrir"
+      - "cart_id"
       - "ponto"
       - "id"
       - "meio"
-      - "cart_id"
       - "forma"
     nomes_nota:
       - "lista"
@@ -9902,12 +9904,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.15.0"
+    canonico: "1.15.1"
     literais:
-      - "1.15.0"
+      - "1.15.1"
     nomes: []
     nomes_nota:
       - "cart"
+      - "abrir"
       - "MEIO_POR_ESCOLHER"
       - "MEIO_INDISPONIVEL"
       - "classify"
@@ -28312,6 +28315,87 @@ entradas:
       - "reminder"
       - "carrinho"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Prazo de pagamento terminado"
+    canonico: "OrderView.cobrancaVencida; na linha do SQL_LISTAR e no AGR, cobranca_vencida"
+    literais:
+      - "OrderView.cobrancaVencida"
+      - "SQL_LISTAR"
+      - "cobranca_vencida"
+    nomes:
+      - "OrderView.cobrancaVencida"
+      - "SQL_LISTAR"
+      - "cobranca_vencida"
+    nomes_nota:
+      - "aguarda_pagamento"
+      - "tentativa"
+      - "emitida"
+      - "valid_until"
+      - "metodo"
+      - "cod"
+      - "meio_pagamento"
+      - "listOrders"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Abrir o carrinho da conversa"
+    canonico: "cart:abrir:{cart_id}"
+    literais:
+      - "cart:abrir:{cart_id}"
+    nomes:
+      - "cart"
+      - "abrir"
+      - "cart_id"
+    nomes_nota:
+      - "cart"
+      - "ver"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Avisos recusados por assinatura"
+    canonico: "pay_callback_rejeitado_total"
+    literais:
+      - "pay_callback_rejeitado_total"
+    nomes:
+      - "pay_callback_rejeitado_total"
+    nomes_nota:
+      - "hnd_callback_rejeitado_total"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Voltas de reconciliação que falharam"
+    canonico: "pay_reconciliacao_falhada_total"
+    literais:
+      - "pay_reconciliacao_falhada_total"
+    nomes:
+      - "pay_reconciliacao_falhada_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Pagamentos que só a reconciliação encontrou"
+    canonico: "pay_reconciliacao_recuperado_total"
+    literais:
+      - "pay_reconciliacao_recuperado_total"
+    nomes:
+      - "pay_reconciliacao_recuperado_total"
+    nomes_nota:
+      - "MARGEM_DO_AVISO_MS"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Registo da conta cuja volta falhou"
+    canonico: "pay_reconciliacao_{motivo}, no outcome"
+    literais:
+      - "pay_reconciliacao_{motivo}"
+      - "outcome"
+    nomes:
+      - "pay_reconciliacao_"
+      - "motivo"
+      - "outcome"
+    nomes_nota:
+      - "motivo"
+      - "conta_por_ler"
+      - "fila_bloqueada"
+      - "pagamento_ilegivel"
+      - "processamento_falhado"
+      - "tenant_id"
     variantes_literais: []
 
 tabelas:

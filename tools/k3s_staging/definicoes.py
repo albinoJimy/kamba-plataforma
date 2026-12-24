@@ -152,7 +152,8 @@ def medir_as_definicoes():
         if not respostas:
             raise Falhou("a conversa voltou ao Assistente e ele nao respondeu")
     finally:
-        repor(antes)
+        with a_repor():
+            repor(antes)
     registos = int(um("/*q:registo*/ SELECT count(*) FROM platform.audit_log WHERE tenant_id = '%s' "
                       "AND action = 'settings.update' AND entity_id IN ('%s:%d', '%s:%d');"
                       % (TENANT, CHAVE, antes["versao"] + 1, CHAVE, antes["versao"] + 2)) or 0)

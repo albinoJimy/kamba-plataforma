@@ -321,7 +321,7 @@ def texto_seguro_da_guarda(estado: Mapping[str, Any], fora_de_ambito: str) -> st
 def botoes_seguros_da_guarda(estado: Mapping[str, Any], texto: str) -> tuple[str, ...]:
     """O botao de humano no *cool-down* e **sempre que o texto oferece um colega**.
 
-    KAM-341 (defeito 1): «Prefere falar com um colega?» saia sem o botao, e o
+    KAM-341 (defeito 1): «Prefere falar com um colega da loja?» saia sem o botao, e o
     «Sim» do turno seguinte ia ao modelo sem contexto. Uma pergunta sem saida.
     """
     guarda = estado.get("guard")

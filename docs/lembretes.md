@@ -550,7 +550,7 @@ o cliente muda o carrinho    AGR → POST /internal/save-cart       guarda, e ma
 a encomenda nasce            services/com/src/orders/             fecha o carrinho e cala o lembrete, na mesma transacção
 job `lembretes`              services/com/src/carrinhos/lembrete.ts   confere tudo outra vez, com o carrinho trancado
 «Ver o carrinho»             AGR → saved-cart → propose-cart      mostra-o com o preço e o stock de agora
-«Largar carrinho»            AGR → POST /internal/drop-cart       larga-o e cala o lembrete
+«Esvaziar carrinho»          AGR → POST /internal/drop-cart       larga-o e cala o lembrete
 ```
 
 **Um por carrinho, no máximo.** Mexer no carrinho antes de o lembrete sair muda-lhe a hora; depois de sair, não há outro,
@@ -578,7 +578,7 @@ O `emitido` não é «entregue»: ver a §14.
 
 **As flags** são a `KAMBA_CARRINHO_GUARDADO` e a `KAMBA_LEMBRETE_DO_CARRINHO`, ligadas só em `staging`. No *job* são três: também a
 `KAMBA_LEMBRETES`, sem a qual a volta não corre. Desligam-se no `com` e no *job* antes de desfazer a migração. O texto e os dois
-botões são *proposta*, a aprovar pelo fundador antes de produção.
+botões foram aprovados pelo fundador a 2026-12-24.
 
 ## Controlo de versões
 

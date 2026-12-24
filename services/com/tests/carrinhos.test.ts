@@ -65,7 +65,7 @@ test("nascem desligados, e o lembrete pede as duas flags", () => {
 });
 
 test("o texto e os botões cabem no que a Meta aceita, e o texto nomeia os dois e o PARAR", () => {
-  assert.ok(TEXTO_DO_LEMBRETE.includes("responda PARAR"));
+  assert.ok(TEXTO_DO_LEMBRETE.includes("Se responder PARAR, deixa de receber todas as mensagens"));
   assert.ok(TEXTO_DO_LEMBRETE.length <= 1024);
   for (const titulo of [TITULO_DE_VER, TITULO_DE_LARGAR]) {
     assert.ok(titulo.length <= 20, titulo);

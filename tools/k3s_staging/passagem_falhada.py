@@ -69,12 +69,13 @@ def medir_a_passagem_falhada():
         cliente.exigir_saida("a resposta do assistente")
         pedir_em_baixo(cliente, 2)
     finally:
-        # A limpeza corre no Pod do Chatwoot: sem ele de pe, a conversa la fora ficava.
-        replicas(1)
-        voltou = bool(esperar(lambda: prontas() == "1|1|1", 300))
-        emitir("reposicao", voltou, servico="chatwoot")
-    if not voltou:
-        raise Falhou("o Chatwoot nao voltou em 300 s")
+        with a_repor():
+            # A limpeza corre no Pod do Chatwoot: sem ele de pe, a conversa la fora ficava.
+            replicas(1)
+            voltou = bool(esperar(lambda: prontas() == "1|1|1", 300))
+            emitir("reposicao", voltou, servico="chatwoot")
+            if not voltou:
+                raise Falhou("o Chatwoot nao voltou em 300 s")
     if not esperar(lambda: cliente.modo() == "humano", ESPEC_REABERTURA):
         raise Falhou("a segunda passagem nao se reabriu em %d s" % ESPEC_REABERTURA)
     # A volta da primeira na fila podia ainda vir depois da segunda.

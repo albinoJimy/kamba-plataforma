@@ -89,7 +89,7 @@ class No:
                   "kubectl": lambda *_, **__: mock.Mock(stdout=self.flag, returncode=0),
                   "um": lambda _t: str(self.pedidos),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(stock.MEDICAO + entregas.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + stock.MEDICAO + entregas.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_as_zonas"]()
         except Falhou:
