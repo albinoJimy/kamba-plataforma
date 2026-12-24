@@ -10,9 +10,8 @@ import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
 import { semPonto } from "../levantamento/index.ts";
 import { eMeio } from "../meios/index.ts";
 import { eEstadoDaPreparacao } from "../preparacao/index.ts";
-import { CORPO_INVALIDO, type DependenciasDaApi, emMinor, type Tratador } from "./comum.ts";
 import { eNumeroDeixado } from "../clientes/index.ts";
-import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
+import { CORPO_INVALIDO, type DependenciasDaApi, emMinor, type Tratador } from "./comum.ts";
 
 /**
  * As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: apanha um

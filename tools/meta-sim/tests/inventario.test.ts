@@ -270,11 +270,9 @@ describe("o inventario deste repositorio", () => {
     // cliente deixa antes da encomenda, no COM, na base e no painel, e o que o
     // dono pede por inteiro. Ficticios,
     // medidos com `varrer` depois da ultima edicao.
-    // **214 em 58** desde o KAM-406: o contacto da loja no aviso de pronta.
-    assert.equal(totalDeclarado(), 214);
+    // **221 em 58** com o KAM-406: o contacto da loja no aviso de pronta.
+    assert.equal(totalDeclarado(), 221);
     assert.equal(INVENTARIO.length, 58);
-    assert.equal(totalDeclarado(), 219);
-    assert.equal(INVENTARIO.length, 57);
   });
 
   it("nenhuma entrada e de uma pasta inteira", () => {
