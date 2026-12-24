@@ -41,6 +41,10 @@ mais: o registo de contentores é de terceiros, e uma etiqueta muda de dono a qu
 6. **O `release staging --sem-objectos-do-cluster`**, com um kubeconfig que aponta à API
    de dentro do cluster e lê o *token* da conta do ficheiro dela (`tokenFile`): o
    *token* não se copia para lado nenhum. As travas e a reversão são as do KAM-078.
+   **A reserva** (KAM-468): entre o passo 3 e o 4 lê-se o ConfigMap `kamba-reserva`, e com
+   uma medição a decorrer sai 0 sem escrever nada. Antes do `em_curso` toma-se a mesma
+   reserva para a instalação, numa escrita que o cluster recusa se alguém a tomou
+   entretanto (`tools/k3s_staging/reserva.py`), e liberta-se no fim.
 7. **A guarda do *smoke***, se o staging ficou `implantado`. Sem as listas de produção
    **aborta**, e o desfecho é `abortado`, nunca `verde`. **O *pipeline* pára aqui:** o
    gate 16 é do *workflow* de `prod`, que não existe (decisão do fundador de 2026-12-09).
@@ -53,7 +57,7 @@ mais: o registo de contentores é de terceiros, e uma etiqueta muda de dono a qu
 
 ## Códigos de saída
 
-0 = nada a fazer (o mesmo `D`); 1 = recusado, ou um desfecho que não é verde — e,
+0 = nada a fazer (o mesmo `D`, ou `staging` reservado por uma medição); 1 = recusado, ou um desfecho que não é verde — e,
 enquanto o gate 16 não correr, **nenhum deploy é verde**; 2 = erro (um `kubectl` que
 falha, uma árvore que não se extrai, um alerta que não chega). Um 2 nunca é verde.
 
@@ -82,7 +86,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
-from k3s_staging import gerar
+from k3s_staging import gerar, reserva
 
 from . import imagem, lock, smoke
 
@@ -365,7 +369,12 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
             print(f"erro: o alerta reversao_falhou não chegou ao Alertmanager: {erro}", file=sys.stderr)
             return 2
         print(f"{ultimo.get('digest')} ficou em_curso: interrompida, alerta reversao_falhou emitido")
-        return 1 if gravar({**ultimo, "staging": INTERROMPIDA}) else 2
+        gravado = gravar({**ultimo, "staging": INTERROMPIDA})
+        # A reserva que a corrida morta deixou: sem isto, ninguém media até ela caducar.
+        deixada = reserva.ler(kubectl)
+        if deixada.get("tipo") == reserva.INSTALACAO and deixada.get("id"):
+            reserva.libertar(kubectl, deixada["id"], agora())
+        return 1 if gravado else 2
     if ultimo.get("digest") == digest:
         print(f"{digest} já foi tentado ({ESPACO}/{REGISTO}): nada a fazer")
         return 0
@@ -377,6 +386,11 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
                 f"a corrida {release.corrida} não é mais nova do que a {ultimo['corrida']} já tentada: "
                 "a etiqueta aponta para um runner antigo"
             )
+    # Só ler, para não verificar as imagens de cinco em cinco minutos enquanto se mede. Quem decide é o `tomar`, abaixo.
+    tida = reserva.ler(kubectl)
+    if reserva.activa(tida, agora()) and tida["tipo"] not in reserva.DA_INSTALACAO:
+        print(f"staging está reservado: {reserva.descrever(tida)}. Nada se escreveu; tenta-se na corrida seguinte")
+        return 0
 
     # Antes de qualquer escrita: uma imagem que não se verifica e nada se escreve.
     recusadas = [r for r in release.a_verificar() if correr(assinatura.comando(r)).returncode != 0]
@@ -387,6 +401,24 @@ def _puxar(opcoes, pasta: Path, correr: Correr, extrair, alertar, agora, conta: 
     arvore = extrair(f"{referencia}@{digest}", pasta / "arvore")
     ficheiro_de_imagens = pasta / "imagens.json"
     ficheiro_de_imagens.write_text(json.dumps(release.imagens), encoding="utf-8")
+    dono, tida = reserva.tomar(kubectl, reserva.INSTALACAO, "puxar", f"commit {release.commit[:12]}", agora())
+    if dono is None:
+        print(f"staging ficou reservado entretanto: {reserva.descrever(tida)}. Nada se instalou; tenta-se na corrida seguinte")
+        return 0
+    try:
+        return _instalar(release, arvore, ficheiro_de_imagens, configuracao, gravar, correr, alertar, agora)
+    finally:
+        # Se não se conseguir, caduca sozinha, e a corrida seguinte pode toma-la.
+        try:
+            reserva.libertar(kubectl, dono, agora())
+        except OSError as erro:
+            print(f"erro: a reserva da instalação não se libertou: {erro}", file=sys.stderr)
+
+
+def _instalar(release: Release, arvore: Path, ficheiro_de_imagens: Path, configuracao: Path,
+              gravar: Callable[[dict[str, str]], bool], correr: Correr, alertar, agora) -> int:
+    """Com a reserva tomada: do `em_curso` ao desfecho."""
+    digest = release.digest
     # O que o passo 3 lê se este Pod morrer a meio: a primeira escrita do `release staging` vem a seguir.
     if not gravar({"digest": digest, "corrida": str(release.corrida), "commit": release.commit,
                    "staging": EM_CURSO, "smoke": "nao_correu"}):

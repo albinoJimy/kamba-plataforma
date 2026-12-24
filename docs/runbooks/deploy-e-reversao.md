@@ -364,6 +364,31 @@ Se o Pod morrer a meio (o `activeDeadlineSeconds`, um nó que cai), o *job* segu
 não repete nada, grava `interrompida` e emite o `reversao_falhou` com a anotação `causa`: o
 espaço pode estar misto, e o procedimento é o do §4.2.
 
+**Quem mede reserva `staging`, e a instalação espera (KAM-468).** O `ConfigMap` `kamba-reserva` de
+`kamba-staging` diz de quem é `staging` e até quando. Cada medição do `python -m k3s_staging` reserva-o ao começar e
+liberta-o no fim. Enquanto a reserva durar, o *job* não escreve nada, diz quem a tem e sai com 0; na
+corrida seguinte instala só a *release* mais nova. Uma instalação reserva da mesma maneira, e uma
+medição que chegue a meio recusa. A reserva de uma medição caduca ao fim de 45 minutos, no máximo 60
+(*proposta*); uma ilegível, ou com a hora no futuro, não bloqueia.
+
+Um teste à mão também pode reservar. O `tomar` imprime o `id` com que se renova e se liberta:
+
+```bash
+python -m k3s_staging --root .. reserva ver      --ambiente staging --ssh <nó> --chave <chave>
+python -m k3s_staging --root .. reserva tomar    … --quem <ramo> --motivo "teste no telefone" --minutos 30
+python -m k3s_staging --root .. reserva renovar  … --id <id>
+python -m k3s_staging --root .. reserva libertar … --id <id>
+```
+
+**Correcção urgente com a reserva activa.** Funde-se a correcção e corre-se
+`reserva urgente … --quem <ramo> --motivo "<ticket e razão>"`. A reserva passa para a instalação
+durante 30 minutos, a medição interrompida acaba com erro, e o *job* instala na corrida seguinte. O
+`ConfigMap` guarda o último uso (`urgente_quem`, `urgente_motivo`, `urgente_hora`), e quem o usou
+escreve-o na evidência do ticket da correcção. Não interrompe uma instalação que já começou.
+
+A reserva só trava o *job*. O `aplicar` corrido à mão pelo operador não a lê: antes dele, `reserva ver`.
+Só vale depois de a imagem do *job* ser instalada outra vez, porque ele não se actualiza a si próprio.
+
 **Uma fusão só de documentação não instala (KAM-467).** Nada desses caminhos entra numa imagem
 nem na árvore que o *runner* executa, e o `tools/release/tests/test_so_documentacao.py`
 prende a lista a isso. Duas consequências para quem opera: o commit gravado no `ConfigMap`
@@ -437,3 +462,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.0 | Dezembro 2026 | O KAM-424 no §3.1: a espera do `rollout status` é por réplica; decisão do fundador de 2026-12-22, «ESPERA_S por réplica» | Equipa KAMBÁ |
 | 1.1 | Dezembro 2026 | O KAM-459 no §3.1: o `com` troca-se sem parar, e a espera pela base usa a imagem do `postgres`, para uma release não trocar o Chatwoot nem o LiteLLM sem eles terem mudado | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | O KAM-467 no §6.4: uma fusão só com `docs/`, `specs/` e o `README.md` da raiz não publica nem instala em `staging`; como se lê o atraso e como se repete uma release falhada | Equipa KAMBÁ |
+| 1.3 | Dezembro 2026 | O KAM-468 no §6.4: a reserva de `staging`, com prazo, entre quem mede e o *job* que instala, e como se instala uma correcção urgente | Equipa KAMBÁ |
