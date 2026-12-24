@@ -36,7 +36,11 @@ class Falhou(Exception):
 class TestMedicaoDoCarrinhoGuardado(ComCarrinhos):
     @classmethod
     def lancar_com(cls, segredos: dict[str, str]):
-        return super().lancar_com({"COM_STOCK_DO_DONO": "1", **segredos})
+        # Como em `staging`: com a identificacao ligada, o guiao da antes o nome e o numero (KAM-394).
+        return super().lancar_com({
+            "COM_STOCK_DO_DONO": "1", "KAMBA_IDENTIFICACAO_DO_CLIENTE": "ligada",
+            "KAMBA_COM_IDENTITY_DB_URL": node.url_da_base("identity"), **node.chaves_de_identidade(), **segredos,
+        })
 
     def nova_loja(self) -> None:
         super().nova_loja()

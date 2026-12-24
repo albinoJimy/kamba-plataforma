@@ -59,6 +59,15 @@ def main(argumentos: list[str]) -> int:
         if nome in estado["servicos"]:
             print(f"pod/{nome}")
         return 0
+    if pedido[:1] == ["logs"]:
+        # O registo inteiro, seja qual for o `--since`: e mais do que se pediu, nunca menos.
+        registo = estado["registos"].get(servico(pedido[1]))
+        texto = Path(registo).read_text(encoding="utf-8", errors="replace") if registo else ""
+        if not texto:
+            print(f"kubectl falso: nao ha registo de {pedido[1]}", file=sys.stderr)
+            return SEM_RESPOSTA
+        print(texto, end="")
+        return 0
     print("kubectl falso: pedido por responder: " + " ".join(pedido[:3]), file=sys.stderr)
     return SEM_RESPOSTA
 
