@@ -370,8 +370,11 @@ def _sem_proposta(
     if aviso in (UPSTREAM_TIMEOUT, UPSTREAM_DOWN):
         if vivo is not None:
             return _por_actualizar(deps, estado, vivo, ofertas, alvo, avisos)
-        # Sem carrinho nada se guarda: a aresta 22 leva a uma pessoa, como sem a flag.
-        return {"avisos": _avisos_com(estado, *avisos, aviso)}
+        # Sem carrinho, o `cart_build` decide pelo tempo da queda (KAM-459), como sem a flag.
+        return {
+            "ofertas": (ofertas[alvo],) if alvo is not None else (),
+            "avisos": _avisos_com(estado, *avisos, aviso),
+        }
     return {
         "ofertas": (ofertas[alvo],) if alvo is not None else (),
         "avisos": _avisos_com(estado, *avisos, aviso),
