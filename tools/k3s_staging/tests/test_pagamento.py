@@ -82,10 +82,8 @@ class No:
                 self.opcoes = ["confirm:c1"]
             elif "paguei" in dito:
                 self.texto, self.cobrancas[-1][1] = "Obrigado.", "pendente_confirmacao"
-            elif self.defeito == "o texto escolhe":
-                self.cobrar("transferencia")
             else:
-                self.perguntar()
+                raise AssertionError(f"um texto que a medicao nao devia escrever: {dito}")
             return
         toque = mensagem["interactive"]
         prefixo, meio, *_ = [*toque[toque["type"]]["id"].split(":"), ""]
@@ -168,7 +166,7 @@ class TestMedicao(unittest.TestCase):
 
     def test_cada_defeito_reprova_no_seu_passo_e_a_definicao_volta(self) -> None:
         for defeito, passo in (("nao diz o meio", "um so meio"), ("encomenda antes", "a pergunta"),
-                               ("o texto escolhe", "o meio escrito"), ("sem instrucoes", "as instrucoes do numerario"),
+                               ("sem instrucoes", "as instrucoes do numerario"),
                                ("duas activas", "mudar de meio"), ("muda para o desligado", "o meio desligado"),
                                ("sem confirmador", "o dono confirma"), ("aviso antigo", "o aviso de pago")):
             with self.subTest(defeito):

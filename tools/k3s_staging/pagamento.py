@@ -5,15 +5,17 @@ toques por id da `consulta`.
 
 1. a lista dos meios esta no COM, e a flag em cada Pod do AGR;
 2. so com a transferencia, o resumo di-la e nao pergunta;
-3. a loja liga o numerario: o «Confirmar» pergunta «como quer pagar?» e nada fica encomendado; escrever o meio repete a
-   pergunta, e o toque regista uma encomenda com uma cobranca em numerario, sem os dados bancarios;
+3. a loja liga o numerario: o «Confirmar» pergunta «como quer pagar?» e nada fica encomendado; o toque
+   regista uma encomenda com uma cobranca em numerario, sem os dados bancarios;
 4. o toque no outro botao da mesma pergunta muda de meio: a primeira cobranca fica anulada e nasce a segunda, sem outra
    encomenda, e as instrucoes novas chegam;
 5. a loja desliga o numerario: o toque nele nao muda nada, e di-lo;
 6. o cliente diz que pagou e o dono confirma: o aviso traz o pedido, o valor e o estado.
 
 **Limites.** A confirmacao do dono e a funcao da base que o WhatsApp dele chama, com o confirmador da loja de ensaio, e
-nao uma mensagem dele. O Multicaixa Express nao se mede: a loja de ensaio nao tem a conta do facilitador.
+nao uma mensagem dele. O meio **escrito** nao se mede aqui: um texto so se liga a uma pergunta entregue, e a Meta recusa o
+numero ficticio (mediu-se a 2026-12-24, e parou ai). O Multicaixa Express tambem nao: a loja de ensaio nao tem a conta do
+facilitador.
 
 **O que muda em `staging`.** A definicao do numerario volta ao que era, numa versao nova. Fica **uma encomenda
 sintetica** paga do `stg-carregador`, com o contacto dela: a base nao deixa apaga-las. O dono da loja de ensaio pode
@@ -108,14 +110,10 @@ def comprar_e_mudar(cliente):
     gravar_numerario(True)
     r = ate_ao_resumo(cliente)
     r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
-    meios = [i.split(":")[1] for i in ids_de(r, "meio:")]
+    toques = {i.split(":")[1]: i for i in ids_de(r, "meio:")}
+    meios = list(toques)
     exigir("a pergunta", meios == ["transferencia", "numerario_loja"] and encomendas(cliente) == 0,
            "nao perguntou pelos dois, ou encomendou antes", reply_id=r["id"], meios=meios)
-    r = escrever(cliente, "transferencia")
-    toques = {i.split(":")[1]: i for i in ids_de(r, "meio:")}
-    exigir("o meio escrito", set(toques) == set(meios) and encomendas(cliente) == 0,
-           "o texto escolheu, ou nao repetiu a pergunta", reply_id=r["id"])
-
     antes = um("/*q:relogio*/ SELECT clock_timestamp();")
     tocar_no_id(cliente, toques["numerario_loja"])
     certo, feitas = esperar_por(cliente, "numerario_loja", [("cod", "emitida")])
