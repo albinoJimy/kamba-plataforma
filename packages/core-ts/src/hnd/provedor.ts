@@ -193,7 +193,7 @@ export function codigoDoErro(erro: unknown): string {
 
 /** A nota privada ao colega na conversa que se abriu tarde de mais (KAM-459). *Proposta*. */
 export const NOTA_SEM_EFEITO =
-  "Esta conversa já não espera por resposta: a passagem fechou antes de a conversa abrir aqui. Pode resolvê-la.";
+  "O cliente já voltou a falar com o assistente, ou a conversa dele passou para outro pedido. Esta não espera por resposta: pode resolvê-la.";
 
 /** O `HandoffProvider` sobre a base e o provedor de atendimento. */
 export class Handoff implements HandoffProvider {
@@ -374,6 +374,9 @@ export class Handoff implements HandoffProvider {
     const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo, reencontrar: true });
     const gravada = await this.#bd.query(SQL_GRAVAR_CONVERSA, [tenantId, handoffId, externalId]);
     if (gravada.rows.length === 0) {
+      // O mesmo *job* a correr duas vezes: a outra volta já gravou a conversa, e a passagem vale.
+      const agora = await this.#porId(tenantId, handoffId);
+      if (agora?.status === "degraded" && agora.external_id) return agora.external_id;
       // O cliente voltou ao assistente (KAM-459) ou o `resolved` chegou durante a abertura: nao ha
       // a quem passar. A conversa la fora fica sem linha nossa, e a nota diz porque ao colega.
       this.#log?.warn({ outcome: "handoff_reaberto_sem_efeito", tenant_id: tenantId });

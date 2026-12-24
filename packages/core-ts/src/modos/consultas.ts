@@ -101,14 +101,18 @@ export const SQL_CONTACTO_DA_CONVERSA = `
  */
 /**
  * A pausa desta conversa é a da passagem degradada, sem colega chamado (KAM-333, decisão
- * 2A): a passagem mais recente está `degraded`, nenhuma está `waiting`, e o contacto não
+ * 2A): a passagem mais recente está `degraded` (ou `cancelled`, ver abaixo), nenhuma está `waiting`, e o contacto não
  * revogou o `marketing` («PARAR») desde que ela abriu. **Só com o *lock* tomado**, como a
  * leitura do modo: decide a célula `pausada + cliente_escreveu`. `kamba_app` lê `handoffs`
  * (revisão `0011`) e `consent_event` (`0015`).
  *
  * shortcut: a pausa por abuso não deixa rasto com instante, e uma conversa cuja última
- * passagem degradou e que depois foi pausada por abuso, sem o cliente ter voltado ao assistente
- * entretanto (KAM-459), sai como a da degradação; revê-se quando a pausa guardar o motivo.
+ * passagem degradou e que depois foi pausada por abuso sai como a da degradação; revê-se
+ * quando a pausa guardar o motivo.
+ *
+ * Uma `cancelled` conta como a `degraded` (KAM-459): o turno repetido do AGR volta com o mesmo
+ * `handoff_id`, já cancelado, e pausa outra vez sem passagem nova. Sem isto o cliente que
+ * escrevesse ficava preso nessa pausa.
  */
 export const SQL_PAUSA_POR_DEGRADACAO = `
   SELECT NOT EXISTS (
@@ -117,7 +121,7 @@ export const SQL_PAUSA_POR_DEGRADACAO = `
             WHERE tenant_id = $1 AND conversation_id = $2 AND status = 'waiting'
          )
      AND COALESCE((
-           SELECT h.status = 'degraded'
+           SELECT h.status IN ('degraded', 'cancelled')
               AND NOT EXISTS (
                     SELECT 1
                       FROM platform.consent_event e
@@ -153,14 +157,30 @@ export const SQL_CANCELAR_DEGRADADAS = `
    RETURNING handoff_id
 `;
 
+/**
+ * Outra passagem mais nova da conversa já a representa (KAM-459): a `h` não se reabre, senão o
+ * cliente recebia um aviso por cada uma. Cobre a degradada que ficou com a conversa em `bot`
+ * (uma pausa que não chegou a entrar), que o `SQL_CANCELAR_DEGRADADAS` não apanha. Uma mais
+ * nova `cancelled` não conta: ninguém ficou chamado por ela.
+ */
+export const PASSAGEM_SUBSTITUIDA = `EXISTS (
+           SELECT 1
+             FROM platform.handoffs n
+            WHERE n.tenant_id = h.tenant_id
+              AND n.conversation_id = h.conversation_id
+              AND n.status <> 'cancelled'
+              AND (n.opened_at, n.handoff_id) > (h.opened_at, h.handoff_id)
+         )`;
+
 /** A passagem ainda espera pela reabertura (KAM-459)? **Só com o *lock* tomado.** */
 export const SQL_PASSAGEM_POR_REABRIR = `
   SELECT 1
-    FROM platform.handoffs
-   WHERE tenant_id = $1
-     AND conversation_id = $2
-     AND handoff_id = $3
-     AND status = 'degraded'
+    FROM platform.handoffs h
+   WHERE h.tenant_id = $1
+     AND h.conversation_id = $2
+     AND h.handoff_id = $3
+     AND h.status = 'degraded'
+     AND NOT ${PASSAGEM_SUBSTITUIDA}
 `;
 
 /**

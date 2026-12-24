@@ -102,7 +102,8 @@ transitam:
 `cliente_reactivou` tira a conversa de `pausada` para `bot`, a máquina põe em `cancelled` as passagens `degraded` dessa
 conversa, na mesma transacção e com a mesma tranca. Sem isso, a pausa seguinte reabria também a passagem antiga, e o cliente
 recebia dois avisos. São precisos os dois gatilhos: o «Continuar» do aviso da degradação chega à máquina como
-`cliente_escreveu`, porque o CHR dispara-o antes de o gate ler o botão. As `waiting` não se tocam: são um colega chamado.
+`cliente_escreveu`, porque o CHR dispara-o antes de o gate ler o botão. Qualquer mensagem conta, e não só o botão. As `waiting`
+não se tocam: o grafo do AGR espera por elas. De duas `degraded` na mesma conversa, só a mais nova se reabre.
 
 As outras vinte e quatro são `sem_efeito` (o gatilho é legítimo e não muda o modo) ou
 `rejeitada` (não faz sentido neste modo). **A distinção não é cosmética:** sem o
