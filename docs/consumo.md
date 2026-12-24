@@ -145,6 +145,33 @@ dezasseis sessões).
 Nenhuma suite de execução vê isto com um evento de cada vez, e é por isso que o
 acoplamento está fixado por texto em `db/tests/test_consumo_contrato.py`.
 
+### Uma espera pela base tem fim (KAM-462)
+
+Os consumidores da resposta ao cliente (`outbound`, no `worker-canal`, e `painel`, no
+`onboarding-lote`) abrem as ligações com limites de tempo. O PostgreSQL não vê um ciclo
+que passa pelo processo: a transacção do consumo espera pelo envio, o envio espera por
+uma tranca de um terceiro, e o terceiro espera pela linha que o consumo trancou. A
+2026-12-24 isso parou uma fila cinco minutos e meio. Os valores são *proposta*, vivem em
+`packages/core-ts/src/ligacoes_pg.ts` e a razão de cada um está lá:
+
+| Espera | Limite |
+|---|---|
+| Por uma tranca | 5 s (`lock_timeout`) |
+| Pela tranca da conversa, que o AGR segura o turno inteiro | 90 s, só nessa instrução |
+| Por uma instrução | 15 s no servidor, 120 s do lado do cliente |
+| Transacção parada: o consumo, à espera do envio | 30 min, acima do envio mais lento que cabe nos prazos |
+| Transacção parada: o envio | 60 s |
+| Por uma ligação | consumo 10 s, envio 120 s, identidade 10 s |
+
+**O que solta o ciclo é o limite da tranca**; o de 30 min é a rede. Esgotado, é um erro
+técnico (§4): o evento recua pela escada, e a fila segue para o seguinte. Uma tranca que
+dure mais do que a escada inteira (cerca de 13 min) leva o evento à DLQ, onde antes
+esperava sem fim. Reprocessa-se (§5).
+
+Os outros consumidores não têm estes limites. O do HND não os deve ter iguais: não segura
+uma transacção à espera de outra ligação, e o `transitar` dele espera de propósito pela
+tranca do turno do AGR, que 5 s cortavam.
+
 ## 4. Quatro saídas, e a diferença entre elas
 
 A decisão não está no `consumir()` — está no `processar()` de
@@ -464,3 +491,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.2 | Novembro 2026 | **KAM-055: a quarta saida, e o `estadoDe` a receber a ligacao.** O §4 passa de tres saidas a quatro — entra o `EstadoIncompativel`, com `erro = 'estado_incompativel'` **a primeira tentativa** —, e fica escrito porque a classificacao corre **antes** do `podeTransitar`: sem ela, o `cancelada` adiava seis vezes para acabar em `adiado_sem_resolver` e o `expirada`, que esta na `TRANSICOES` de proposito (pagamento tardio, KAM-050), deixava o efeito tentar uma transicao que o grafo da base recusa. E o `estadoDe` da `MaquinaDeEstados` passa a receber o `bd` por argumento: com o cliente no construtor, a maquina lia a replica sem o `app.tenant_id` da transaccao do consumo e, sob RLS `FORCE`, devolvia `null` **sempre** — isto e, adiava todos os eventos ate a DLQ. Medido ao ligar o primeiro consumidor real; a `MaquinaNaBase` nunca tinha sido construida em producao. **E declara-se o que o espelho em Python nao acompanha** (as duas, com os 97 ensaios de paridade verdes porque nenhum compara o conjunto de saidas entre os idiomas), com credor KAM-006. | Equipa KAMBA |
 | 1.3 | Novembro 2026 | **KAM-050: os estados terminais deixam de o ser para os pagamentos.** O §4 diz que a `ESTADOS_INCOMPATIVEIS` ficou vazia e porquê, e que a `ESTADOS_DE_EXCEPCAO` leva ao efeito um pagamento sobre uma encomenda `cancelada` ou já paga, depois da verificação de ordem e antes do adiamento. O espelho em Python continua sem as duas listas, como a versão 1.2 já declarava. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-429: reprocessar repõe mesmo o evento.** O §5 deixa de prometer uma reposição que não acontecia: a tabela do que cada estado da DLQ faz ao reconciliador, a janela contada da resolução, o *job* acabado largado antes, as recusas da ferramenta e o que fica por saber operar. O §6 remete para lá. Sai a contagem de testes escrita à mão | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | **KAM-462: uma espera pela base tem fim.** O §3 ganha os limites de tempo das ligações do `outbound` e do `painel`, o que acontece quando se esgotam, e porque o HND fica de fora | Equipa KAMBÁ (redigido por agente) |

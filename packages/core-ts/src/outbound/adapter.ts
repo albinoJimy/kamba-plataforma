@@ -98,6 +98,9 @@ import {
 /** A variável que diz em que ambiente o processo corre. */
 export const VARIAVEL_DO_AMBIENTE = "KAMBA_ENV";
 
+/** Débito excedido (`ACCAO_DO_CODIGO`): a Meta recusou antes de enviar. */
+const CODIGO_DE_DEBITO = 130429;
+
 /** O que vai no `error_code` quando não houve código da Meta nenhum. */
 export const SEM_CODIGO_NO_REGISTO = "sem_codigo";
 
@@ -134,6 +137,17 @@ export class SemGuardaError extends Error {
   }
 }
 
+/**
+ * O desfecho de um envio que a base não deixou gravar (KAM-462): a instrução e os valores,
+ * para a repetir mais tarde. Ver `Dependencias.aoNaoGravar`.
+ */
+export interface MarcaPorGravar {
+  readonly tenantId: string;
+  readonly chave: string;
+  readonly sql: string;
+  readonly valores: readonly unknown[];
+}
+
 /** O que o adapter precisa para funcionar. */
 export interface Dependencias {
   readonly bd: ClienteSql;
@@ -168,6 +182,20 @@ export interface Dependencias {
    * Em produção ninguém o passa.
    */
   readonly limites?: Limites;
+  /**
+   * Recebe a marca do desfecho que a base recusou (KAM-462). Sem ela, o erro sobe.
+   *
+   * Depois da chamada à Meta, um erro da base **não** é um envio falhado: quem o tratasse
+   * assim repetia uma mensagem que já saiu. Com esta porta, o `enviar` devolve o que a Meta
+   * respondeu, e quem a dá compromete-se a gravar a marca antes de voltar a usar a chave.
+   */
+  readonly aoNaoGravar?: (marca: MarcaPorGravar) => void;
+  /**
+   * O maior `Retry-After` que se espera **dentro** do envio, em segundos (KAM-462). O valor é
+   * da Meta e vem sem tecto. Acima dele o envio larga-se como falhado, com o tempo pedido no
+   * `esperarS`, para quem o chamou voltar depois sem prender a fila. Sem ele, espera-se tudo.
+   */
+  readonly maximoDoRetryAfterS?: number;
 }
 
 /** O `ChannelAdapter` de saída. */
@@ -185,6 +213,8 @@ export class Saida {
   readonly #dormir: (ms: number) => Promise<void>;
   readonly #ambiente: Readonly<Record<string, string | undefined>>;
   readonly #limites: Limites;
+  readonly #aoNaoGravar: ((marca: MarcaPorGravar) => void) | undefined;
+  readonly #maximoDoRetryAfterS: number;
 
   constructor(dependencias: Dependencias) {
     this.#bd = dependencias.bd;
@@ -202,6 +232,8 @@ export class Saida {
       ((ms) => new Promise<void>((resolver) => setTimeout(resolver, ms)));
     this.#ambiente = dependencias.ambiente ?? process.env;
     this.#limites = dependencias.limites ?? new Limites();
+    this.#aoNaoGravar = dependencias.aoNaoGravar;
+    this.#maximoDoRetryAfterS = dependencias.maximoDoRetryAfterS ?? Number.POSITIVE_INFINITY;
   }
 
   get metricas(): MetricasDaSaida {
@@ -286,7 +318,7 @@ export class Saida {
     // 5. O destinatário, por BSUID quando existe.
     const para = await this.#destinatario(pedido.tenantId, pedido.contactId);
     if (para.bsuid === null && para.telefone === null) {
-      await this.#falhar(pedido.tenantId, enfileirada, null);
+      await this.#falhar(pedido, enfileirada, null);
       return this.#recusar(pedido, "NO_RECIPIENT");
     }
 
@@ -315,7 +347,7 @@ export class Saida {
       // nada devolvia — um valor morto numa lista fechada de dez.
       if (espera > ESPERA_MAXIMA_DE_DEBITO_MS) {
         this.#metricas.contar(METRICA_TRAVADAS, "bucket");
-        await this.#falhar(pedido.tenantId, enfileirada, null);
+        await this.#falhar(pedido, enfileirada, null);
         return this.#recusar(pedido, "RATE_LIMITED");
       }
       // `bucket`: foi o **nosso** tecto que travou. A outra origem é o
@@ -329,7 +361,7 @@ export class Saida {
     for (let tentativa = 1; ; tentativa += 1) {
       const resposta = await this.#meta.enviar(pedido.phoneNumberId, para, pedido.corpo);
       if (resposta.ok) {
-        await this.#bd.query(SQL_MARCAR_ENVIADA, [
+        await this.#gravar(pedido, SQL_MARCAR_ENVIADA, [
           pedido.tenantId,
           enfileirada,
           resposta.wamid,
@@ -355,8 +387,12 @@ export class Saida {
         };
       }
 
-      if (!vaiRepetir(resposta.codigo, tentativa)) {
-        await this.#falhar(pedido.tenantId, enfileirada, resposta.codigo);
+      // Só o débito: sabe-se que não saiu, e quem chama pode voltar mais tarde. Um 5xx é ambíguo,
+      // e continua a repetir-se aqui, com a espera cortada no máximo.
+      const esperaDemais =
+        resposta.codigo === CODIGO_DE_DEBITO && (resposta.esperar ?? 0) > this.#maximoDoRetryAfterS;
+      if (esperaDemais || !vaiRepetir(resposta.codigo, tentativa)) {
+        await this.#falhar(pedido, enfileirada, resposta.codigo);
         // KAM-353 (P6): o envio que o `Saida` larga deixa rasto (a linha `failed` com o código,
         // e este registo) e conta para o alerta (`outbound_window_closed_total{motivo=
         // "SEND_FAILED"}`, regra `envio_desistido_pela_graph`). Conta-se **cada tentativa
@@ -374,14 +410,20 @@ export class Saida {
           // sinal `-` nao cabe na gramatica do campo — ver a funcao.
           error_code: codigoParaRegisto(resposta.codigo),
         });
-        return { ok: false, motivo: "SEND_FAILED", codigo: resposta.codigo };
+        return {
+          ok: false,
+          motivo: "SEND_FAILED",
+          codigo: resposta.codigo,
+          ...(esperaDemais ? { esperarS: resposta.esperar as number } : {}),
+        };
       }
 
       // `meta`: foi o tecto **dela** que travou, e isso é uma leitura
       // diferente da do nosso balde — um painel que as some não sabe qual dos
       // dois subir ou baixar.
       this.#metricas.contar(METRICA_TRAVADAS, "meta");
-      await this.#dormir(atrasoMs(tentativa, resposta.esperar, this.#aleatorio()));
+      const esperar = resposta.esperar === null ? null : Math.min(resposta.esperar, this.#maximoDoRetryAfterS);
+      await this.#dormir(atrasoMs(tentativa, esperar, this.#aleatorio()));
     }
   }
 
@@ -627,8 +669,19 @@ export class Saida {
       : { id: linha.id, state: linha.state as Estado, kind: linha.kind };
   }
 
-  async #falhar(tenantId: string, id: string, codigo: number | null): Promise<void> {
-    await this.#bd.query(SQL_MARCAR_FALHADA, [tenantId, id, codigo]);
+  async #falhar(pedido: Pedido, id: string, codigo: number | null): Promise<void> {
+    await this.#gravar(pedido, SQL_MARCAR_FALHADA, [pedido.tenantId, id, codigo]);
+  }
+
+  /** Grava o desfecho do envio; se a base o recusar, entrega-o ao `aoNaoGravar`. */
+  async #gravar(pedido: Pedido, sql: string, valores: readonly unknown[]): Promise<void> {
+    try {
+      await this.#bd.query(sql, valores);
+    } catch (erro) {
+      if (this.#aoNaoGravar === undefined) throw erro;
+      this.#log?.warn({ outcome: "marca_por_gravar", tenant_id: pedido.tenantId });
+      this.#aoNaoGravar({ tenantId: pedido.tenantId, chave: pedido.idempotencyKey, sql, valores });
+    }
   }
 
   #recusar(pedido: Pedido, motivo: MotivoDeRecusa): Resultado {

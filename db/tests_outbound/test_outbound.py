@@ -177,6 +177,9 @@ FICHEIROS = (
     # o destinatario) e o reenvio pela chave derivada: o de unidade pela prova
     # por mutacao, e os da base no mesmo `resposta.bd.test.ts`.
     "tests/resposta.producao.test.ts",
+    # KAM-462. As marcas por gravar e a conta dos limites; o que so a base prova
+    # esta no `resposta.bd.test.ts`.
+    "tests/resposta.marcas.test.ts",
 )
 
 #: Os grupos que **tem** de aparecer na saida, um por propriedade que a suite
@@ -281,6 +284,8 @@ GRUPOS = (
     "as portas de produção (KAM-227)",
     "clienteDaGraphPorCanal (critério 1)",
     "o destinatário de produção (critério 2)",
+    # KAM-462, do `tests_bd/resposta.bd.test.ts`: os limites de tempo do envio.
+    "o envio tem fim (KAM-462)",
 )
 
 #: Testes que **tem** de ter corrido e passado, pelo nome. Lista curta, com os

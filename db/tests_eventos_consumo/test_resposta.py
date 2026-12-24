@@ -22,6 +22,7 @@ import json
 import uuid
 from pathlib import Path
 
+import ligacao
 from tests.factories import canal as criar_canal
 from tests.factories import contacto as criar_contacto
 from tests.factories import contexto
@@ -190,6 +191,40 @@ class TestUmTurnoUmEnvioPelaFila(ComResposta):
             (c["tenant"],),
         )
         self.assertEqual([tuple(l) for l in self.cursor.fetchall()], [("wamid.fila:0", "sent")])
+
+
+class TestUmaTrancaNaoParaAFila(ComResposta):
+    """KAM-462: a resposta que outro tranca espera a sua vez, e a fila anda."""
+
+    def test_a_seguinte_da_mesma_fila_sai_com_a_primeira_trancada_e_a_primeira_sai_depois(self) -> None:
+        # Os limites sao os de producao (o runner usa os mesmos): 5 s por tranca.
+        c = self.conversa()
+        presa = self.turno(c, "wamid.presa:0")
+        livre = self.turno(c, "wamid.livre:0")
+        self.assertEqual(self.particao_de(presa), self.particao_de(livre), "a mesma fila")
+        self.publicar_pendentes("p")
+        dono = ligacao.ligar("admin")
+        try:
+            cursor = dono.cursor()
+            cursor.execute(
+                "SELECT 1 FROM platform.agent_replies WHERE tenant_id = %s AND chave = %s FOR UPDATE",
+                (c["tenant"], "wamid.presa:0"),
+            )
+            processo = self.lancar_resposta()
+            self.assertTrue(
+                esperar_por(lambda: "aplicado" in self.desfechos(processo, livre), ESPERA),
+                f"a resposta seguinte ficou presa atras da trancada{self.diagnostico()}",
+            )
+            self.assertEqual(len(self.envios(processo)), 1)
+        finally:
+            dono.rollback()
+            dono.close()
+        self.assertTrue(
+            esperar_por(lambda: self.consumidos(CONSUMIDOR) == 2, ESPERA),
+            f"a resposta que esteve trancada perdeu-se{self.diagnostico()}",
+        )
+        self.assertEqual(len(self.envios(processo)), 2, "uma chamada a Meta por resposta")
+        self.assertTrue(self.entregue(c))
 
 
 class TestIsolamentoPelaFila(ComResposta):

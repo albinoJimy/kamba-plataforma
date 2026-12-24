@@ -101,7 +101,7 @@
  * (vêm antes), o efeito fica por reaplicar, e o ciclo di-lo em cada volta.
  */
 
-import { healthz } from "@kamba/core-ts";
+import { LIMITES_DO_CONSUMO, healthz } from "@kamba/core-ts";
 import {
   CicloDaActivacao,
   filaDoTeste,
@@ -1088,7 +1088,12 @@ export function consumidorDoPainel(o: {
 }): Trabalhadores {
   return o.criar({
     ligar: async () => {
-      const cliente = new pg.Client({ connectionString: o.urlDaApp, application_name: "onboarding-lote:painel" });
+      // Com prazo: uma linha trancada por outro parava a partição sem fim (KAM-462).
+      const cliente = new pg.Client({
+        connectionString: o.urlDaApp,
+        application_name: "onboarding-lote:painel",
+        ...LIMITES_DO_CONSUMO,
+      });
       await cliente.connect();
       return cliente;
     },
