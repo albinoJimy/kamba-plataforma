@@ -169,7 +169,7 @@ class TestMedicaoDoCarrinhoGuardado(ComCarrinhos):
 
     def assertMedida(self, *passos: str) -> None:
         self.assertTrue(all(self.passos.values()), self.passos)
-        self.assertLessEqual({"volta com o preco de agora", "chega a Meta uma vez", "Largar carrinho larga-o",
+        self.assertLessEqual({"volta com o preco de agora", "chega a Meta uma vez", "Esvaziar carrinho larga-o",
                               "cancelar cala o lembrete", "reposicao", *passos}, set(self.passos))
         self.assertEqual(self.preco("stg-cabo"), ARTIGOS["stg-cabo"][1])
         self.assertEqual([estado for _, estado in self.carrinhos()], ["largado", "largado"])
