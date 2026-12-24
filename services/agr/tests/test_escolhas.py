@@ -584,6 +584,18 @@ class TestToquesAntigos(unittest.TestCase):
         self.assertIsNone(final.get("cart"))
         self.assertIn(textos.FRASE_DO_AVISO["NOT_FOUND"], conversa.texto)
 
+    def test_uma_quantidade_antiga_com_o_com_em_baixo_diz_se_e_nao_vai_a_uma_pessoa(self) -> None:
+        """O KAM-459 vale tambem para a leitura do artigo que a lista antiga nomeia."""
+        conversa = Conversa()
+        conversa.turno("quanto custa a camisa azul?")
+        antiga = conversa.ids[1]
+        conversa.turno("quanto custa a camisa verde?")
+        conversa.backend.avarias["get_price_stock"] = ["UPSTREAM_DOWN"] * 9
+        final = conversa.toca(antiga)
+        self.assertIsNone(final.get("cart"))
+        self.assertIn(textos.TEXTOS_DA_ENCOMENDA["falha_de_momento"], conversa.texto)
+        self.assertEqual(conversa.saida.enviadas[-1][2], ("falar_com_humano",))
+
     def test_dois_toques_seguidos_na_mesma_quantidade_dao_uma_linha(self) -> None:
         conversa = Conversa()
         conversa.turno("quanto custa a camisa azul?")

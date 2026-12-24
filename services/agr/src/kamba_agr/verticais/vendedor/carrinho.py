@@ -6,10 +6,18 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...concierge.maquina import draft_id as derivar_draft_id
-from ...tls.erros import NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, VALIDATION_ERROR
+from ...tls.erros import (
+    NOT_FOUND,
+    OUT_OF_STOCK,
+    PRICE_CHANGED,
+    UPSTREAM_DOWN,
+    UPSTREAM_TIMEOUT,
+    VALIDATION_ERROR,
+)
 from ...tls.com import ENTREGA_DO_PILOTO
 from ...validador.render import PREFIXO_DE_QUANTIDADE
 from .apoio import (
+    MOTIVO_UPSTREAM,
     Dependencias,
     _aviso_do_erro,
     _avisos_com,
@@ -19,7 +27,12 @@ from .apoio import (
     _oferta_crua,
     _opcao_do_turno,
 )
-from .arestas import ARTIGO_EM_FALTA, QUANTIDADE_ACIMA_DO_MAXIMO, QUANTIDADE_EM_FALTA
+from .arestas import (
+    ARTIGO_EM_FALTA,
+    FALHA_DE_MOMENTO,
+    QUANTIDADE_ACIMA_DO_MAXIMO,
+    QUANTIDADE_EM_FALTA,
+)
 from .escolha import (
     _pergunta_da_quantidade,
     _por_dizer_a_quantidade,
@@ -30,6 +43,11 @@ from .escolha import (
 from .leitura import _texto_a_tratar, nomeia_artigo
 from .pesquisa import _query_de
 from .quantidade import Leitura, ler_quantidade
+
+#: KAM-459. Quanto tempo, desde a primeira queda do `cart_build` numa conversa, se pede ao
+#: cliente que tente outra vez antes de o passar a uma pessoa. ***Proposta***: cerca do dobro
+#: dos 92 s que o `com` esteve parado na instalacao de 2026-12-24, a unica medicao que ha.
+TOLERANCIA_DA_QUEDA_S: Final = 180.0
 
 
 def rascunho_do_turno(
@@ -144,7 +162,7 @@ def cart_build(deps: Dependencias):
         ):
             # A pergunta ficou respondida, ou o cliente nomeou outro artigo.
             delta = dict(delta, ultima_oferta=None)
-        return delta
+        return _com_a_queda(deps, estado, delta)
 
     async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
         if deps.varias_linhas:
@@ -167,7 +185,9 @@ def cart_build(deps: Dependencias):
             sku, _, n = escolhida[1].rpartition(":")
             anterior = _ultima_oferta_valida(deps, estado)
             if sku and (anterior is None or anterior["sku"] != sku):
-                lido = await _invocar(deps, estado, "get_price_stock", {"skus": (sku,)})
+                lido = await _com_retry(
+                    lambda: _invocar(deps, estado, "get_price_stock", {"skus": (sku,)})
+                )
                 if not lido.ok:
                     return {"avisos": _avisos_com(estado, _aviso_do_erro(lido))}
                 anterior = _oferta_crua(lido.data["linhas"][0])
@@ -198,8 +218,8 @@ def cart_build(deps: Dependencias):
             if leitura.valor is None:
                 return _perguntar_a_quantidade(deps, estado, artigo, leitura)
             return await _carrinho_de(deps, estado, artigo, leitura.valor, do_mostrado=True)
-        pesquisa = await _invocar(
-            deps, estado, "search_catalog", {"query": _query_de(texto)}
+        pesquisa = await _com_retry(
+            lambda: _invocar(deps, estado, "search_catalog", {"query": _query_de(texto)})
         )
         if not pesquisa.ok:
             return {"avisos": _avisos_com(estado, _aviso_do_erro(pesquisa))}
@@ -235,6 +255,69 @@ def cart_build(deps: Dependencias):
         )
 
     return no
+
+
+def _com_a_queda(
+    deps: Dependencias, estado: Mapping[str, Any], delta: dict[str, Any]
+) -> dict[str, Any]:
+    """KAM-459: uma queda curta do COM ou do IDX diz-se, e a conversa fica no assistente.
+
+    Uma instalacao para o `com` minuto e meio, e a aresta 22 entregava a uma pessoa quem
+    escrevesse nesse intervalo. O `UPSTREAM_*` troca-se pelo `FALHA_DE_MOMENTO`, que segue
+    para o `compose`. Uma queda que passe a `TOLERANCIA_DA_QUEDA_S` fica como estava: leva a
+    conversa a uma pessoa, e agora com o motivo dela.
+
+    **Conta o tempo e nao as quedas**: tres mensagens seguidas em dez segundos sao a mesma
+    queda. Acaba quando o COM responde a uma proposta, quando a conversa vai a uma pessoa, ou no
+    prazo do carrinho. A pesquisa que responde nao a acaba: e do IDX, e o COM pode continuar
+    em baixo.
+    """
+    avisos = tuple(delta.get("avisos") or ())
+    queda = estado.get("queda_do_carrinho")
+    if not {UPSTREAM_DOWN, UPSTREAM_TIMEOUT} & set(avisos):
+        return dict(delta, queda_do_carrinho=None) if queda and _o_com_respondeu(delta) else delta
+    agora = deps.relogio()
+    if queda and queda.get("entregue_em") not in (None, estado["turn_id"]):
+        queda = None
+    desde = float(queda["desde"]) if queda else agora
+    if agora - desde > deps.ttl_do_carrinho_s:
+        desde = agora
+    if agora - desde >= TOLERANCIA_DA_QUEDA_S:
+        return dict(delta, handoff_motivo=MOTIVO_UPSTREAM)
+    novo = {
+        "avisos": tuple(
+            FALHA_DE_MOMENTO if a in (UPSTREAM_DOWN, UPSTREAM_TIMEOUT) else a for a in avisos
+        ),
+        "queda_do_carrinho": {"desde": desde},
+    }
+    if "ultima_oferta" in delta:
+        # Quem pediu tres nao fica com uma: a quantidade pergunta-se outra vez.
+        novo["ultima_oferta"] = delta["ultima_oferta"]
+        return novo
+    # O artigo nao se mostra: sem preco nem carrinho, parecia que o pedido tinha entrado.
+    # Lembra-se, para o «quero esse» de daqui a pouco nao comprar o anterior.
+    escolhida = next(iter(delta.get("ofertas") or ()), None)
+    if escolhida is None:
+        if nomeia_artigo(_texto_a_tratar(estado)):
+            novo["ultima_oferta"] = None
+        return novo
+    anterior = _ultima_oferta_valida(deps, estado)
+    if anterior is None or anterior["sku"] != escolhida["sku"]:
+        lembrada = {c: escolhida[c] for c in ("sku", "nome", "preco_tipo")}
+        novo["ultima_oferta"] = dict(lembrada, em=agora) if deps.jornada else None
+    return novo
+
+
+def _o_com_respondeu(delta: Mapping[str, Any]) -> bool:
+    """Se o `propose_cart` deste turno teve resposta: um total, ou uma recusa que so ele da.
+
+    O `cart` nao chega: um toque na lista do carrinho renova-lhe o prazo sem falar com o COM.
+    """
+    return (
+        any(f.kind == "total" for f in delta.get("facts") or ())
+        or bool({OUT_OF_STOCK, PRICE_CHANGED} & set(delta.get("avisos") or ()))
+        or bool((delta.get("carrinho_do_turno") or {}).get("recusadas"))
+    )
 
 
 #: Os avisos que se dizem **depois** do artigo, porque esperam um numero.
@@ -305,7 +388,7 @@ async def _carrinho_de(
             "ofertas": (_oferta_crua(escolhido),),
             "avisos": _avisos_com(estado, aviso),
         }
-        if aviso == OUT_OF_STOCK and quantidade > 1:
+        if aviso in (OUT_OF_STOCK, UPSTREAM_DOWN, UPSTREAM_TIMEOUT) and quantidade > 1:
             # KAM-426: quem pediu 200 e nao ha responde com outro numero. Se nem uma ha,
             # perguntar outra vez era um ciclo.
             delta["ultima_oferta"] = _por_dizer_a_quantidade(deps, escolhido)

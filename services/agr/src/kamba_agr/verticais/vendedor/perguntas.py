@@ -63,6 +63,7 @@ _DECLARADAS: Final = (
             "por_verificar",
             "por_actualizar",
             "acima_do_maximo",
+            "falha_de_momento",
         ),
     ),
     Pergunta("menu"),

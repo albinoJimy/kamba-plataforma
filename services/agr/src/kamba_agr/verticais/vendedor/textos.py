@@ -29,6 +29,7 @@ from .arestas import (
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
     CONTINUAR_A_COMPRAR,
+    FALHA_DE_MOMENTO,
     LISTA_ANTIGA,
     MOEDA_ESTRANGEIRA,
     MUDAR_O_QUE,
@@ -215,6 +216,11 @@ TEXTOS_DA_ENCOMENDA: Final = {
         "São mais unidades do que consigo registar por aqui. Escreva um número menor, "
         "ou fale com a loja."
     ),
+    # KAM-459. Oferece o colega: o `compose` poe o botao dele ao lado (KAM-341).
+    "falha_de_momento": (
+        "O sistema da loja não respondeu agora, e não consegui tratar do seu pedido. "
+        "Escreva-me o que quer outra vez daqui a pouco, ou pode falar com um colega da loja."
+    ),
     # O cliente falou de um pagamento ou de um pedido e, no mesmo instante, de uma compra.
     "compra_por_repetir": (
         "Para a compra, escreva-me outra vez o que quer. Trato de um assunto de cada vez."
@@ -291,6 +297,7 @@ FRASE_DO_AVISO: Final = {
     QUANTIDADE_ACIMA_DO_MAXIMO: TEXTOS_DA_ENCOMENDA["acima_do_maximo"],
     PEDIDO_NAO_ENCONTRADO: TEXTOS_DA_ENCOMENDA["pedido_nao_encontrado"],
     COMPRA_POR_REPETIR: TEXTOS_DA_ENCOMENDA["compra_por_repetir"],
+    FALHA_DE_MOMENTO: TEXTOS_DA_ENCOMENDA["falha_de_momento"],
     # KAM-356: o «ver mais» velho. Nasce no `retrieve`, mostra-se no `unknown_reply`.
     PESQUISA_EXPIRADA: TEXTOS_DA_JORNADA["pesquisa_expirou"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do

@@ -401,7 +401,7 @@ Dinheiro, stock e preço têm, além disto, o seu registo no domínio (`payment_
 | `NOT_FOUND`, `OUT_OF_STOCK`, `PRICE_CHANGED` | Estado de negócio | `compose` explica; `PRICE_CHANGED` força novo `propose_cart` |
 | `LIMIT_EXCEEDED` (valor máx., `msgs_ai_mes`) | Limite do plano/ManualProvider | Mensagem honesta + oferta de handoff |
 | `ENTITLEMENT_DENIED`, `TOOL_NOT_ALLOWED`, `TENANT_MISMATCH` | Violação | Bloqueio, alerta de segurança, `safe_reply`; **nunca** tentar de novo |
-| `UPSTREAM_TIMEOUT`, `UPSTREAM_DOWN` | COM/PAY/IDX indisponível | 1 retry com *backoff*; depois `handoff_prepare` ou fluxo determinístico |
+| `UPSTREAM_TIMEOUT`, `UPSTREAM_DOWN` | COM/PAY/IDX indisponível | 1 retry com *backoff*; depois `handoff_prepare` ou fluxo determinístico. No `cart_build`, uma queda curta diz-se ao cliente e só a que dura vai ao `handoff_prepare` (linha 22, KAM-459) |
 | `VALIDATION_ERROR` | Argumentos inválidos do modelo | 1 correcção automática; depois `unknown_reply` |
 | `INTENT_REUSED_WITH_DIFFERENT_CONTENT` | O mesmo `cart_id` com outro conteúdo (§6.3) | Defeito do chamador: o carrinho mudou e não gerou `cart_id` novo. **Nunca** repetir; novo `propose_cart` |
 
@@ -458,7 +458,7 @@ stateDiagram-v2
     retrieve --> unknown_reply: resultados abaixo do limiar
     tools_read --> compose
     cart_build --> compose: carrinho valido ou item sem stock
-    cart_build --> handoff_prepare: erro de backend persistente
+    cart_build --> handoff_prepare: erro de backend que dura
     confirm_gate --> create_order: cart_id e estado batem
     confirm_gate --> compose: confirmacao antiga ou invalida
     create_order --> compose: pedido criado ou recusado por regra
@@ -505,8 +505,8 @@ stateDiagram-v2
 | 18 | `retrieve` → `tools_read` | melhor resultado ≥ limiar |
 | 19 | `retrieve` → `unknown_reply` | abaixo do limiar |
 | 20 | `tools_read` → `compose` | sempre |
-| 21 | `cart_build` → `compose` | carrinho criado, ou item sem stock/preço alterado (explicação) |
-| 22 | `cart_build` → `handoff_prepare` | `UPSTREAM_*` após retry |
+| 21 | `cart_build` → `compose` | carrinho criado, ou item sem stock/preço alterado (explicação), ou `UPSTREAM_*` após retry numa queda ainda curta (`FALHA_DE_MOMENTO`: pede-se ao cliente que tente daqui a pouco) |
+| 22 | `cart_build` → `handoff_prepare` | `UPSTREAM_*` após retry, com a primeira queda da conversa há 3 min ou mais (*proposta*, KAM-459); motivo `upstream` |
 | 23 | `confirm_gate` → `create_order` | `stage == awaiting_confirm` e `cart_id` do botão == `state.cart.cart_id` e `cart` não expirado |
 | 24 | `confirm_gate` → `compose` | confirmação antiga/inválida (recebe fact `STALE_CONFIRMATION`; pede reconfirmação) |
 | 25 | `create_order` → `compose` | sucesso ou recusa por regra (`OUT_OF_STOCK`, `LIMIT_EXCEEDED`, `PRICE_CHANGED`) |
