@@ -38,6 +38,21 @@ def marcar(ponto, dia, horas):
     no_com("/internal/mark-pickup-days", pontos=[ponto["id"]], de=str(dia), ate=str(dia), horas=horas)
 
 
+def desmarcar(ponto, dia):
+    for falta in (2, 1, 0):
+        try:
+            marcar(ponto, dia, None)
+            break
+        except Exception:
+            if not falta:
+                raise
+            time.sleep(5)
+    dias = no_com("/internal/pickup-points", todos=False)["pontos"][0]["diasMarcados"]
+    emitir("reposicao", dias == [], dias=dias)
+    if dias:
+        raise Falhou("o ponto ficou com dias marcados")
+
+
 def medir_os_dias_marcados():
     flags = flags_dos_pods("KAMBA_PONTOS_DE_LEVANTAMENTO")
     exigir("a flag em cada Pod", bool(flags) and set(flags) == {"ligada"}, "os pontos nao estao ligados em todos",
@@ -65,18 +80,7 @@ def medir_os_dias_marcados():
                reply_id=r["id"])
     finally:
         with a_repor():
-            for falta in (2, 1, 0):
-                try:
-                    marcar(loja, prometido, None)
-                    break
-                except Exception:
-                    if not falta:
-                        raise
-                    time.sleep(5)
-            dias = no_com("/internal/pickup-points", todos=False)["pontos"][0]["diasMarcados"]
-            emitir("reposicao", dias == [], dias=dias)
-            if dias:
-                raise Falhou("o ponto ficou com dias marcados")
+            desmarcar(loja, prometido)
     r = escrever(cliente, "ver carrinho")
     exigir("desmarcado", fechado not in r["texto"] and dia_da_previsao(r["texto"]) is not None,
            "a conversa continua a dizer o dia fechado", reply_id=r["id"])
