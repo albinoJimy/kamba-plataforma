@@ -5913,15 +5913,16 @@ separado: `orders_mirror.estado` diz se a encomenda está paga, e a preparação
 | Estado a que um passo chega | `order_preparation_log.para` ∈ {`em_preparacao`, `em_conferencia`, `pronta`} | — | *proposta*. Os do estado da preparação. O `de` é nulo no primeiro passo |
 | Causa de um passo | `order_preparations.causa` ∈ {`pagamento`, `loja`} | — | *proposta*. O `pagamento` só começa; os outros passos são da loja |
 | Encomenda que se prepara | — | — | *proposta*. A `paga`, e a que está por pagar com `numerario_loja` ou `numerario_entrega`. As outras a base recusa |
-| Artigo em falta | `platform.order_missing_items(id, tenant_id, order_id, linhas, valor_minor, resolucao, resolvida_at, resolvida_por, devolvida_at, devolvida_por, actor_kind, actor_id, criada_at)` | — | *proposta*. **Treze** colunas. As `linhas` são `[{sku, nome, qty, preco_minor}]`, copiadas da encomenda. Uma por resolver de cada vez (`order_missing_items_aberta_uq`), e com ela a encomenda não fica pronta |
+| Artigo em falta | `platform.order_missing_items(id, tenant_id, order_id, linhas, valor_minor, resolucao, resolvida_at, resolvida_por, escolha, escolhida_at, devolvida_at, devolvida_por, actor_kind, actor_id, criada_at)` | — | *proposta*. **Quinze** colunas. As `linhas` são `[{sku, nome, qty, preco_minor}]`, copiadas da encomenda; numa cotada (`origem_preco` = `cotacao_dono`) o preço é o da linha inteira, e zero numa parte dela. Uma por resolver de cada vez (`order_missing_items_aberta_uq`), e com ela a encomenda não fica pronta |
 | Resolução de uma falta | `order_missing_items.resolucao` ∈ {`seguir_sem_ele`, `pedir_reembolso`, `loja_resolveu`} | — | *proposta*. As duas primeiras são do cliente, a última da loja. O `pedir_reembolso` continua a prender a encomenda até a loja o tratar |
+| Escolha do cliente numa falta | `order_missing_items.escolha` ∈ {`seguir_sem_ele`, `pedir_reembolso`}, `order_missing_items.escolhida_at` | — | *proposta*. Nula se o cliente não escolheu. Fica escrita mesmo que a loja depois a resolva de outra forma (`loja_resolveu`) |
 | Diferença por devolver | `devolvida_at`, `devolvida_por` | — | *proposta*. A plataforma não move dinheiro (ADR-004): dizem que a loja já devolveu o valor do que faltou |
 | Passo da preparação emitido | `order.preparation_changed`, com `order_id`, `preparacao` e `causa` | — | *proposta*. Agregado `order`, classe **P0**. O AGR relê a encomenda e só fala se ela ainda está nesse passo. Com a causa `pagamento` cala-se: o aviso do pagamento já o diz |
 | Excepção do artigo em falta | `order.exception` com `excepcao` = `artigo_em_falta` e `falta_id` | — | *proposta*. Contrato `v3`. O AGR subscreve o tipo e trata só esta; sem saídas activas, passa a conversa a um colega com o motivo `artigo_em_falta` |
 | Definições da preparação | `encomendas.conferencia`, `encomendas.preparacao_prazo_h`, `encomendas.falta_seguir`, `encomendas.falta_reembolso` | — | *proposta*. Definições da loja (§3.90). Omissões: `true`, **24** horas (1 a 168), `false` e `false` |
 | Um passo pela API interna | `POST /internal/transition` com `preparacao` e `expected_version` | — | *proposta*. O corpo leva `para` (a encomenda) **ou** `preparacao`, nunca os dois. `expected_version` 0 começa. Só `dono` e `ops`. Outro operador primeiro dá conflito com o estado que ficou |
-| Rotas da preparação | `POST /internal/preparations`, `POST /internal/report-missing-item`, `POST /internal/resolve-missing-item` | — | *proposta*. Listar, registar uma falta e resolvê-la. A última serve a escolha do cliente (`falta_id`, `contact_id`, `saida`), a loja que resolveu (`falta_id`) e a diferença devolvida (`order_id`) |
-| Porque um passo não se deu | {`encomenda_nao_prepara`, `passo_errado`, `conferencia_em_falta`, `artigo_em_falta`, `sem_preparacao`, `ja_pronta`, `falta_por_resolver`, `falta_ja_resolvida`, `saida_indisponivel`, `linhas_erradas`, `falta_desconhecida`} | — | *proposta*. Lista **fechada**, **onze**. Responde 200 com `feito: false` e o `motivo` |
+| Rotas da preparação | `POST /internal/preparations`, `POST /internal/report-missing-item`, `POST /internal/resolve-missing-item` | — | *proposta*. Listar, registar uma falta e resolvê-la. A última serve a escolha do cliente (`falta_id`, `contact_id`, `saida`), a loja que resolveu (`falta_id`) e a diferença devolvida (`order_id` e o `valor_minor` que a loja viu) |
+| Porque um passo não se deu | {`encomenda_nao_prepara`, `passo_errado`, `conferencia_em_falta`, `artigo_em_falta`, `sem_preparacao`, `ja_pronta`, `falta_por_resolver`, `falta_ja_resolvida`, `saida_indisponivel`, `linhas_erradas`, `falta_desconhecida`, `diferenca_mudou`} | — | *proposta*. Lista **fechada**, **doze**. Responde 200 com `feito: false` e o `motivo` |
 | Rotas da preparação no painel | `GET /painel/preparacao`, `POST /painel/preparacao` | — | *proposta*. O tenant é o da sessão. O `POST` leva `Idempotency-Key` |
 | Botões do artigo em falta | `falta:seguir_sem_ele:{falta_id}`, `falta:pedir_reembolso:{falta_id}` | — | *proposta*. «Seguir sem ele» e «Pedir reembolso», mais o colega. Só por toque. Um toque repetido responde como o primeiro |
 
@@ -5929,7 +5930,14 @@ separado: `orders_mirror.estado` diz se a encomenda está paga, e a preparação
 numerário ainda por pagar, um artigo em falta passa sempre a um colega: o total a receber não se muda sozinho.
 
 **Fora da janela de 24 h os avisos não saem.** Não há *template* aprovado para eles; o cliente vê o estado, e a pergunta do
-artigo em falta, quando perguntar pelo pedido.
+artigo em falta, quando perguntar pelo pedido. Também não saem com a conversa entregue a um colega ou ao dono. O painel di-lo à
+loja, para ela avisar o cliente.
+
+**O que a página da loja deixa de mostrar.** *Propostas*, por calibrar: uma encomenda paga e por começar há mais de catorze dias, e,
+passados três dias, uma que já se preparava e que parou (expirou, foi cancelada ou deixou de ser em numerário).
+
+**Uma avaria da preparação não desfaz o pagamento.** O começo pelo `order.paid` corre num `SAVEPOINT` próprio; se falhar, a
+encomenda fica paga e por começar, e a loja começa-a à mão.
 
 **O que esta emenda não decide.** O prazo de 24 horas não está calibrado. O aviso ao dono de uma preparação atrasada fora do
 painel é do KAM-434, e a entrega depois de pronta do KAM-395.

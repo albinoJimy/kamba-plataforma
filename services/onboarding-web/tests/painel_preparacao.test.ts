@@ -37,9 +37,9 @@ const LINHAS = [
 ];
 const ENCOMENDA: EncomendaAPreparar = {
   orderId: ORDEM, numeroPublico: "ABCDEFGH", estado: "paga", version: 5, entregaModo: "levantamento",
-  criadoAt: "2026-12-23T23:30:00.000Z", linhas: LINHAS,
+  criadoAt: "2026-12-23T23:30:00.000Z", linhas: LINHAS, semEle: [],
   preparacao: { estado: "em_preparacao", version: 1, prazoAt: "2026-12-24T23:30:00.000Z", atrasada: false },
-  prepara: true, falta: null, porDevolverMinor: 0n,
+  prepara: true, falta: null, porDevolverMinor: 0n, devolvidoMinor: 0n,
 };
 const EM_FALTA = { id: FALTA, pedeReembolso: false, linhas: [{ sku: "cinto", nome: "Cinto", qty: 1 }], valorMinor: 250_000n };
 const em = (estado: string, resto: Partial<EncomendaAPreparar> = {}): EncomendaAPreparar => ({
@@ -154,12 +154,30 @@ test("a falta diz se o cliente já decidiu, e a diferença por devolver fica à 
   assert.doesNotMatch(devolver, /Pagamento:|Falta um artigo|<h2>Prontas/);
 });
 
+test("o que o cliente não leva, o que parou e o que já se devolveu dizem-se", async () => {
+  const sem = await paginaCom([em("em_preparacao", { semEle: [{ sku: "cinto", nome: "Cinto", qty: 1 }] })]);
+  assert.match(sem, /Segue sem: 1 × Cinto\./);
+  for (const [estado, texto] of [
+    ["expirada", /Não a prepare nem a entregue\. O prazo para pagar acabou/],
+    ["cancelada", /Não a prepare nem a entregue\. A encomenda foi cancelada/],
+    ["aguarda_pagamento", /Pare de preparar\. O cliente deixou de pagar em dinheiro/],
+  ] as const) {
+    const parada = await paginaCom([em("pronta", { estado, prepara: false })]);
+    assert.match(parada, texto);
+    assert.deepEqual(botoes(parada), []);
+  }
+  const falta = { ...EM_FALTA, pedeReembolso: true, valorMinor: 0n };
+  const outra = await paginaCom([em("em_preparacao", { falta, devolvidoMinor: 100_000n })]);
+  assert.match(outra, /Já devolveu 1 000 Kz desta encomenda: desconte-os/);
+  assert.match(outra, /Em falta: 1 × Cinto\. O cliente pediu/);
+});
+
 test("o prazo passado avisa no cimo e na encomenda", async () => {
   const atrasada = em("em_preparacao", { preparacao: { ...ENCOMENDA.preparacao!, atrasada: true } });
   const uma = await paginaCom([atrasada], { haMais: true });
   assert.match(uma, /Há 1 encomenda que passou do prazo de 24 horas da loja sem ficar pronta/);
   assert.match(uma, /Passou do prazo da loja \(25\/12\/2026 às 00:30\)/);
-  assert.match(uma, /Mostram-se as 1 mais antigas/);
+  assert.match(uma, /Mostram-se 1 encomendas, das por preparar às prontas/);
   assert.match(await paginaCom([atrasada, atrasada], { prazoHoras: 1 }), /Há 2 encomendas que passaram do prazo de 1 hora da loja sem ficar prontas/);
 });
 
@@ -173,13 +191,13 @@ test("cada acção leva ao COM só o que é dela, e o mesmo toque grava uma vez"
   assert.equal((await app.fetch(post({ ...PASSO, para: "pronta" }, chave))).status, 422);
   await app.fetch(post({ accao: "falta", encomenda: ORDEM, "falta:vestido-m": "2", "falta:cinto": "0", "falta:x": "" }));
   await app.fetch(post({ accao: "resolvida", falta: FALTA }));
-  await app.fetch(post({ accao: "devolvida", encomenda: ORDEM }));
+  await app.fetch(post({ accao: "devolvida", encomenda: ORDEM, valor: "250000" }));
   await app.fetch(post({ accao: "reembolso", encomenda: ORDEM, versao: "5" }));
   assert.deepEqual(d.pedidos, [
     { tipo: "passo", orderId: ORDEM, para: "em_conferencia", version: 1 },
     { tipo: "falta", orderId: ORDEM, linhas: [{ sku: "vestido-m", qty: 2 }] },
     { tipo: "resolvida", faltaId: FALTA },
-    { tipo: "devolvida", orderId: ORDEM },
+    { tipo: "devolvida", orderId: ORDEM, valorMinor: 250_000n },
     { tipo: "reembolso", orderId: ORDEM, version: 5 },
   ].map((x) => [TENANT, DONO, x]));
 });
@@ -215,6 +233,7 @@ test("o que não serve recusa-se antes do COM", async () => {
     [post({ ...PASSO, versao: "x" }), 400],
     [post({ ...PASSO, para: "paga" }), 400],
     [post({ accao: "reembolso", encomenda: ORDEM }), 400],
+    [post({ accao: "devolvida", encomenda: ORDEM }), 400],
     [daFalta({}), 400],
     [daFalta({ "falta:cinto": "0" }), 400],
     [daFalta({ "falta:cinto": "1", "falta:x": "-1" }), 400],
@@ -259,7 +278,7 @@ test("o cliente do COM manda os nomes da API interna e lê o dinheiro como intei
   await com.preparar(TENANT, a, { tipo: "passo", orderId: "o", para: "pronta", version: 2 });
   await com.preparar(TENANT, a, { tipo: "falta", orderId: "o", linhas: [{ sku: "s", qty: 1 }] });
   await com.preparar(TENANT, a, { tipo: "resolvida", faltaId: "f" });
-  await com.preparar(TENANT, a, { tipo: "devolvida", orderId: "o" });
+  await com.preparar(TENANT, a, { tipo: "devolvida", orderId: "o", valorMinor: 9n });
   resposta = { tipo: "ok", valor: { orderId: "o", estado: "reembolso_pendente", version: 6 } };
   assert.deepEqual(await com.preparar(TENANT, a, { tipo: "reembolso", orderId: "o", version: 5 }), { tipo: "ok", valor: { feito: true } });
   assert.deepEqual(vistos, [
@@ -267,7 +286,7 @@ test("o cliente do COM manda os nomes da API interna e lê o dinheiro como intei
     ["/internal/transition", { order_id: "o", preparacao: "pronta", expected_version: 2 }],
     ["/internal/report-missing-item", { order_id: "o", linhas: [{ sku: "s", qty: 1 }] }],
     ["/internal/resolve-missing-item", { falta_id: "f" }],
-    ["/internal/resolve-missing-item", { order_id: "o" }],
+    ["/internal/resolve-missing-item", { order_id: "o", valor_minor: "9" }],
     ["/internal/transition", { order_id: "o", para: "reembolso_pendente", expected_version: 5, causa: "artigo_em_falta" }],
   ]);
   resposta = { tipo: "erro", erro: "UPSTREAM_DOWN" };

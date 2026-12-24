@@ -9452,8 +9452,8 @@ MUTACOES = [
      "tests_entrada"),
     # `test_falta_seguir_sem_ele_resolve_uma_vez_e_deixa_a_diferenca_a_vista`.
     ("preparacao: um segundo toque troca a escolha", f"{PREPARACAO}/faltas.ts",
-     "  if (antes !== null) return antes === saida ?",
-     "  if (antes === \"nunca\") return antes === saida ?",
+     "  if (antes !== null) {\n    return antes === saida ?",
+     "  if (antes === \"nunca\") {\n    return antes === saida ?",
      "tests_entrada"),
     # `test_falta_o_cliente_so_ve_as_saidas_que_a_loja_activou`.
     ("preparacao: a definicao da loja nao conta nas saidas", f"{PREPARACAO}/faltas.ts",
@@ -9467,7 +9467,7 @@ MUTACOES = [
      "tests_entrada"),
     # `test_o_que_a_leitura_ja_nao_confirma_cala_se`.
     ("preparacao: o aviso de um passo que ja passou sai", PREPARACAO_NO_AGR,
-     "        or lida.estado != preparacao\n",
+     "        or (EM_PREPARACAO if lida.estado == EM_CONFERENCIA else lida.estado) != preparacao\n",
      "",
      AGR_UNIT),
     # `test_pronta_por_pagar_diz_como_se_paga`.
@@ -9479,6 +9479,31 @@ MUTACOES = [
     ("preparacao: uma saida que se desligou da-se por registada", "services/agr/src/kamba_agr/verticais/vendedor/encomendas.py",
      'recusa = "ja_resolvida" if motivo == "falta_ja_resolvida" else "saida_indisponivel"',
      'recusa = "ja_resolvida" if motivo == "falta_ja_resolvida" else "segue_sem_ele"',
+     AGR_UNIT),
+    # `test_a_escolha_do_cliente_fica_quando_a_loja_resolve_de_outra_forma` e o `diz_se_por_inteiro`.
+    ("preparacao: a escolha do cliente diz outra coisa do que se fez", REV_PREPARACAO,
+     "AND (resolucao IS NOT DISTINCT FROM escolha OR resolucao IS NOT DISTINCT FROM 'loja_resolveu')),",
+     "),",
+     "tests"),
+    # `test_parcial_uma_preparacao_que_falha_nao_desfaz_o_pagamento`.
+    ("preparacao: uma avaria dela desfaz o pagamento", "services/com/src/payments/efeito.ts",
+     "        deps.preparacaoFalhou?.();\n",
+     "        throw new Error(\"preparacao\");\n",
+     "tests_entrada"),
+    # `test_falta_de_uma_parte_cotada_nao_oferece_seguir_sem_ela`.
+    ("preparacao: uma parte cotada segue sem valor", f"{PREPARACAO}/faltas.ts",
+     " && !emFalta.some(semValor)",
+     "",
+     "tests_entrada"),
+    # `test_falta_seguir_sem_ele_resolve_uma_vez_e_deixa_a_diferenca_a_vista`.
+    ("preparacao: devolve-se um valor que a loja nao viu", f"{PREPARACAO}/faltas.ts",
+     '  if (falta !== valorMinor) return recusada("diferenca_mudou");\n',
+     "",
+     "tests_entrada"),
+    # `test_com_a_janela_fechada_a_conversa_nao_se_passa_as_escuras`.
+    ("preparacao: com a janela fechada a conversa passa as escuras", "services/agr/src/kamba_agr/eventos/consumo.py",
+     "if conversa is not None and conversa.janela_fechada:",
+     "if conversa is None:",
      AGR_UNIT),
     # ------------------------------ KAM-393 (carrinho guardado)
     #

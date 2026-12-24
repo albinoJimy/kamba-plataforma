@@ -1399,7 +1399,15 @@ leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tl
 - **Só um toque escolhe** (`falta:{saida}:{falta_id}`), e o COM confere o contacto. Uma recusa ou uma avaria nunca diz que ficou
   registado.
 - **A consulta do pedido repete a pergunta por responder.** É o caminho de quem estava fora da janela de 24 h, porque estes avisos
-  não têm *template* e fora dela não saem.
+  não têm *template* e fora dela não saem. **Depende da `KAMBA_CONSULTA_DA_ENCOMENDA`**: sem ela ligada, ninguém repete a pergunta.
+- **Quem escreve a saída em vez de tocar** («sem ele», «quero o reembolso», «o segundo») vê os botões outra vez, com o tradutor
+  ligado (KAM-458).
+- **Com a janela fechada, uma falta sem saídas activas não passa a conversa.** O colega ficava com ela sem o cliente saber porquê,
+  e o bot calava-se. Fica na fila de mortos com `sem_template`, e a falta continua no painel.
+
+**Dois limites.** Com a conversa já entregue a um colega, ao dono ou em pausa, os avisos não saem nem se repetem depois: é a regra
+de todos os avisos de eventos. E, se o Chatwoot estiver em baixo quando a passagem se abre, a que se recupera leva a mensagem
+genérica, sem dizer que artigo falta. Os dois precisam de ticket.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp

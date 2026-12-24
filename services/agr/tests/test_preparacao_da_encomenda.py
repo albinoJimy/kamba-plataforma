@@ -50,13 +50,16 @@ AS_LINHAS_DO_PONTO = (
 )
 
 
+A_FALTA: dict[str, Any] = {
+    "id": FALTA,
+    "pedeReembolso": False,
+    "linhas": [{"sku": "PIL-1", "nome": "Pilhas AA 1,5V", "qty": 2, "precoMinor": "50000"}],
+}
+
+
 def do_com(estado: str = "pronta", saidas: tuple[str, ...] | None = None, **mais: Any) -> dict[str, Any]:
     """O campo `preparacao` como o COM o da. Com `saidas`, ha um artigo em falta."""
-    falta = None if saidas is None else {
-        "id": FALTA,
-        "linhas": [{"sku": "PIL-1", "nome": "Pilhas AA 1,5V", "qty": 2, "precoMinor": "50000"}],
-        "saidas": list(saidas),
-    }
+    falta = None if saidas is None else {**A_FALTA, "saidas": list(saidas)}
     return {"estado": estado, "entregaModo": "levantamento", "ponto": PONTO, "falta": falta, **mais}
 
 
@@ -166,12 +169,22 @@ class TestOsPassos(ComEventos):
             "cancelada": (passo(), lida("cancelada")),
             "a caminho": (passo(), lida("em_entrega")),
             "a flag do COM desligou-se": (passo(), leitura("paga")),
+            "a falta de uma cancelada": (falta(), lida("cancelada", estado="em_preparacao")),
+            "a falta que ja pede o reembolso": (
+                falta(),
+                lida(estado="em_preparacao", falta={**A_FALTA, "saidas": [], "pedeReembolso": True}),
+            ),
         }
         for nome, (envelope, resposta) in casos.items():
             with self.subTest(caso=nome):
                 self.setUp()
                 self.assertEqual(self.entrega(envelope, resposta), "aplicado")
-                self.assertEqual(self.enviadas, [])
+                self.assertEqual((self.enviadas, self.passagens.pedidos), ([], []))
+
+    def test_ja_em_conferencia_o_aviso_de_que_comecou_ainda_vale(self) -> None:
+        """A conferencia nao tem aviso: calar o anterior deixava o cliente sem nenhum ate estar pronto."""
+        self.entrega(passo("em_preparacao"), lida(estado="em_conferencia"))
+        self.assertEqual(self.enviadas[0].texto, f"{T['a_ser_preparado']}\nPedido: K7Q2M9XA")
 
     def test_repetir_o_evento_nao_avisa_outra_vez(self) -> None:
         self.assertEqual(self.entrega(passo(), lida()), "aplicado")
@@ -240,6 +253,14 @@ class TestOArtigoEmFalta(ComEventos):
         self.assertEqual(pedido["resumo"], "motivo=artigo_em_falta; pedido=K7Q2M9XA")
         self.assertEqual(pedido["handoff_id"], id_estavel("handoff", f"{TENANT}:{CONTACTO}:{EVENTO}"))
 
+    def test_com_a_janela_fechada_a_conversa_nao_se_passa_as_escuras(self) -> None:
+        """A passagem calava o bot, e o cliente nao sabia porque: fica por entregar, com a causa."""
+        self.servidor = com_conversa(janela_fechada=True)
+        self.assertEqual(self.entrega(falta(), lida(estado="em_preparacao", saidas=())), "para_dlq")
+        self.assertEqual((self.enviadas, self.passagens.pedidos), ([], []))
+        [entrada] = self.servidor.dlq
+        self.assertEqual(entrada["erro"], "sem_template")
+
     def test_o_hnd_em_baixo_repete_com_a_mesma_passagem(self) -> None:
         self.passagens = Passagens(HandoffIndisponivel("hnd_503"))
         for _ in range(2):
@@ -305,7 +326,7 @@ class TestALeitura(unittest.TestCase):
     def test_a_porta_pede_ao_com_a_escolha_do_proprio_contacto(self) -> None:
         class Cliente:
             pedidos: list[Any] = []
-            resposta: dict[str, Any] = {"feito": True, "faltaId": FALTA}
+            resposta: dict[str, Any] = {"feito": True, "faltaId": FALTA, "numeroPublico": "K7Q2M9XA"}
 
             def chamar(self, rota: str, ctx: Any, corpo: Any, _tecto: int) -> Any:
                 self.pedidos.append((rota, ctx.tenant_id, dict(corpo)))
@@ -316,13 +337,13 @@ class TestALeitura(unittest.TestCase):
         pedido = dict(
             tenant_id=TENANT, contact_id=CONTACTO, falta_id=FALTA, saida="seguir_sem_ele", turn_id="wamid.1"
         )
-        self.assertIsNone(porta.escolher_saida(**pedido))
+        self.assertEqual(porta.escolher_saida(**pedido), (None, "K7Q2M9XA"))
         self.assertEqual(
             cliente.pedidos,
             [(enc.ROTA_DA_FALTA, TENANT, {"falta_id": FALTA, "contact_id": CONTACTO, "saida": "seguir_sem_ele"})],
         )
         cliente.resposta = {"feito": False, "motivo": "saida_indisponivel"}
-        self.assertEqual(porta.escolher_saida(**pedido), "saida_indisponivel")
+        self.assertEqual(porta.escolher_saida(**pedido), ("saida_indisponivel", None))
         cliente.resposta = {}
         with self.assertRaises(enc.EncomendaPorLer):
             porta.escolher_saida(**pedido)
@@ -340,19 +361,23 @@ class Escolhas:
             raise self.resposta
         return replace(self.resposta, contact_id="33333333-3333-4333-8333-333333333333")
 
-    def escolher_saida(self, **pedido: str) -> str | None:
+    def escolher_saida(self, **pedido: str) -> tuple[str | None, str | None]:
         self.escolhidas.append(pedido)
         if isinstance(self.motivo, Exception):
             raise self.motivo
-        return self.motivo
+        return self.motivo, None if self.motivo == "falta_desconhecida" else "K7Q2M9XA"
 
 
 class TestAConsulta(unittest.TestCase):
     PERGUNTA = "como está a minha encomenda?"
 
-    def ve(self, resposta: Any, estado: str = "paga", preparacao: str | None = "pronta") -> Conversa:
+    def ve(
+        self, resposta: Any, estado: str = "paga", preparacao: str | None = "pronta", **extra: Any
+    ) -> Conversa:
         c = Conversa(
-            replace(aberta("K7Q2M9XA", estado), preparacao=preparacao), encomenda_a_pagar=Escolhas(resposta)
+            replace(aberta("K7Q2M9XA", estado), preparacao=preparacao),
+            encomenda_a_pagar=Escolhas(resposta),
+            **extra,
         )
         c.diz(self.PERGUNTA)
         return c
@@ -388,6 +413,31 @@ class TestAConsulta(unittest.TestCase):
         c = self.ve(lida(estado="em_preparacao", saidas=()), preparacao="em_preparacao")
         self.assertTrue(c.ecra.endswith(T["falta_em_curso"]), c.ecra)
         self.assertEqual(c.botoes, ("falar_com_humano",))
+        pedido = {**A_FALTA, "saidas": [], "pedeReembolso": True}
+        c = self.ve(lida(estado="em_preparacao", falta=pedido), preparacao="em_preparacao")
+        self.assertTrue(c.ecra.endswith(T["reembolso_pedido"]), c.ecra)
+        self.assertNotIn(T["falta"], c.ecra)
+
+    def test_quem_escreve_a_saida_ve_os_botoes_outra_vez_e_nada_se_regista(self) -> None:
+        for escrito in (
+            "sem ele", "Seguir sem ele", "pode seguir sem isso", "mandem o resto sem ele", "Pedir reembolso",
+            "quero o reembolso", "quero o meu dinheiro", "devolvam o dinheiro", "quero o dinheiro de volta por favor", "o segundo",
+        ):
+            with self.subTest(escrito=escrito):
+                saidas = ("seguir_sem_ele", "pedir_reembolso")
+                c = self.ve(lida(estado="em_preparacao", saidas=saidas), preparacao="em_preparacao", tradutor=True)
+                antes = c.botoes
+                self.assertEqual(len(antes), 3)
+                c.diz(escrito)
+                self.assertEqual(tuple(b["id"] for b in c.botoes), antes)
+                self.assertEqual(c.deps.encomenda_a_pagar.escolhidas, [])
+
+    def test_uma_frase_com_outro_assunto_nao_e_uma_saida(self) -> None:
+        ids = (f"falta:seguir_sem_ele:{FALTA}",)
+        for frase in ("quero pilhas", "sem ele nao quero", "tem dinheiro trocado", "quanto custa o dinheiro", ""):
+            with self.subTest(frase=frase):
+                self.assertFalse(p.escreveu_uma_saida(ids, frase))
+        self.assertFalse(p.escreveu_uma_saida(("falar_com_humano",), "sem ele"))
 
     def test_sem_a_leitura_fica_o_estado_do_pagamento(self) -> None:
         for resposta in (enc.EncomendaPorLer("x"), leitura("paga")):
@@ -424,7 +474,7 @@ class TestOToque(unittest.TestCase):
         for valor, frase in (("seguir_sem_ele", "segue_sem_ele"), ("pedir_reembolso", "reembolso_pedido")):
             with self.subTest(saida=valor):
                 c = self.toca(valor=valor)
-                self.assertTrue(c.ecra.endswith(T[frase]), c.ecra)
+                self.assertTrue(c.ecra.endswith(f"{T[frase]}\nPedido: K7Q2M9XA"), c.ecra)
                 self.assertEqual(c.botoes, ("falar_com_humano",))
                 [pedido] = self.porta.escolhidas
                 self.assertEqual((pedido["falta_id"], pedido["saida"]), (FALTA, valor))
@@ -439,7 +489,9 @@ class TestOToque(unittest.TestCase):
         ):
             with self.subTest(motivo=motivo):
                 c = self.toca(motivo)
-                self.assertTrue(c.ecra.endswith(T[frase]), c.ecra)
+                com_pedido = motivo in ("falta_ja_resolvida", "saida_indisponivel")
+                fim = "\nPedido: K7Q2M9XA" if com_pedido else ""
+                self.assertTrue(c.ecra.endswith(T[frase] + fim), c.ecra)
                 self.assertEqual(c.botoes, ("falar_com_humano",))
 
     def test_com_o_modelo_em_baixo_o_toque_serve_se_na_mesma(self) -> None:

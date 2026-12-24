@@ -281,10 +281,10 @@ class EncomendaPeloCom:
 
     def escolher_saida(
         self, *, tenant_id: str, contact_id: str, falta_id: str, saida: str, turn_id: str
-    ) -> str | None:
-        """A escolha do cliente num artigo em falta (KAM-406). `None`, ou o motivo da recusa.
+    ) -> tuple[str | None, str | None]:
+        """A escolha do cliente num artigo em falta (KAM-406): `(motivo da recusa, numero do pedido)`.
 
-        Repetir o mesmo toque responde como da primeira vez. Uma avaria levanta.
+        O motivo e `None` quando ficou registada. Repetir o mesmo toque responde como da primeira vez. Uma avaria levanta.
         """
         corpo = self._cliente.chamar(
             ROTA_DA_FALTA,
@@ -292,12 +292,14 @@ class EncomendaPeloCom:
             {"falta_id": falta_id, "contact_id": contact_id, "saida": saida},
             self._tecto_ms,
         )
+        numero = corpo.get("numeroPublico")
+        pedido = numero if isinstance(numero, str) else None
         if corpo.get("feito") is True:
-            return None
+            return None, pedido
         motivo = corpo.get("motivo")
         if not isinstance(motivo, str):
             raise EncomendaPorLer("resposta_sem_motivo")
-        return motivo
+        return motivo, pedido
 
     def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
         """A `PortaDeContacto` do KAM-038, para os agregados `order`."""

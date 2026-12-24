@@ -121,7 +121,7 @@ class No:
                                          "resolucao": None}
         elif prefixo == "falta":
             e["resolucao"] = valor
-            self.texto = "O seu pedido de reembolso ficou registado, e a loja vai tratar dele."
+            self.texto = f"O seu pedido de reembolso ficou registado, e é a loja que decide. Pedido: {e['numero']}"
 
     def sql(self, texto):
         por_id = {e["id"]: e for e in self.encomendas.values()}
@@ -135,7 +135,7 @@ class No:
             return [[e["numero"], e["meio"], "manual:emitida"]] if e else []
         if "q:falta" in texto:
             quem = "outro" if self.defeito == "toque sem autor" else "cliente:" + e["contacto"]
-            return [[e["resolucao"], quem]]
+            return [[e["resolucao"], e["resolucao"], quem]]
         if "q:saidas" in texto:
             return [[s.encode().hex()] for s in self.saidas]
         if "q:confirmar" in texto:

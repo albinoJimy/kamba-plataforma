@@ -12,7 +12,7 @@
 
 import type { ClienteSql } from "../orders/contrato.ts";
 import { type ComTenant, type Ctx, erro, type Erro, eUuid, exigirCtx, ok, type Resultado } from "../port/index.ts";
-import type { EstadoDaPreparacao, Preparacao, SaidaDaFalta } from "./contrato.ts";
+import type { EstadoDaPreparacao, Preparacao, Recusada, SaidaDaFalta } from "./contrato.ts";
 import {
   escolherSaida,
   fecharFalta,
@@ -26,7 +26,7 @@ import { type ListaDePreparacoes, listarPreparacoes, type PreparacaoAoCliente, p
 
 export * from "./contrato.ts";
 export * from "./consultas.ts";
-export { linhasPedidas, semAsFaltas, valorDe, type PedidoDeFalta, type RespostaDaFalta } from "./faltas.ts";
+export { linhasDe, linhasPedidas, semAsFaltas, valorDe, type PedidoDeFalta, type RespostaDaFalta } from "./faltas.ts";
 export { comecar, type RespostaDoPasso } from "./passos.ts";
 export {
   ENCOMENDAS_A_PREPARAR_POR_PAGINA,
@@ -46,7 +46,7 @@ export interface OperacoesDaPreparacao {
   avancar(ctx: Ctx, orderId: string, para: EstadoDaPreparacao, version: number): Promise<ResultadoDaPreparacao>;
   registarFalta(ctx: Ctx, orderId: string, linhas: readonly PedidoDeFalta[]): Promise<Resultado<RespostaDaFalta>>;
   fecharFalta(ctx: Ctx, faltaId: string): Promise<Resultado<RespostaDaFalta>>;
-  marcarDevolvida(ctx: Ctx, orderId: string): Promise<Resultado<{ readonly feito: true }>>;
+  marcarDevolvida(ctx: Ctx, orderId: string, valorMinor: bigint): Promise<Resultado<{ readonly feito: true } | Recusada>>;
   escolherSaida(ctx: Ctx, contactId: string, faltaId: string, saida: SaidaDaFalta): Promise<Resultado<RespostaDaFalta>>;
   aoCliente(ctx: Ctx, orderId: string): Promise<Resultado<PreparacaoAoCliente | null>>;
 }
@@ -99,10 +99,10 @@ export function operacoesDaPreparacao(
       return ok(await correr(loja, (c) => fecharFalta(c, faltaId.toLowerCase())));
     },
 
-    async marcarDevolvida(ctx, orderId) {
+    async marcarDevolvida(ctx, orderId, valorMinor) {
       const loja = daLoja(ctx);
       if (loja === null || !eUuid(orderId)) return erro("VALIDATION_ERROR");
-      return ok(await correr(loja, (c) => marcarDevolvida(c, orderId.toLowerCase())));
+      return ok(await correr(loja, (c) => marcarDevolvida(c, orderId.toLowerCase(), valorMinor)));
     },
 
     async escolherSaida(ctx, contactId, faltaId, saida) {

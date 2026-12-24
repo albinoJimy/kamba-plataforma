@@ -121,10 +121,10 @@ def paga_por_transferencia(cliente, morada):
     avisado("o aviso do artigo em falta", cliente, desde, "falta isto", numero, "Como prefere fazer?")
     for vez in ("o cliente pede o reembolso", "o segundo toque"):
         r = tocar_no_id(cliente, "falta:pedir_reembolso:" + falta)
-        guardado = sql("/*q:falta*/ SELECT resolucao, resolvida_por FROM platform.order_missing_items WHERE order_id = '%s';"
+        guardado = sql("/*q:falta*/ SELECT resolucao, escolha, resolvida_por FROM platform.order_missing_items WHERE order_id = '%s';"
                        % encomenda)
-        exigir(vez, "reembolso ficou registado" in r["texto"] and
-               guardado == [["pedir_reembolso", "cliente:" + cliente.contacto]], "o toque nao ficou registado uma so vez",
+        exigir(vez, "reembolso ficou registado" in r["texto"] and numero in r["texto"] and
+               guardado == [["pedir_reembolso", "pedir_reembolso", "cliente:" + cliente.contacto]], "o toque nao ficou registado uma so vez",
                reply_id=r["id"], faltas=len(guardado))
     recusado("com artigo em falta nao fica pronta", encomenda, "pronta", "artigo_em_falta")
     r = no_com("/internal/resolve-missing-item", falta_id=falta)

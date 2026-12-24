@@ -88,7 +88,7 @@ import {
   lerReservas,
   releaseReservation,
 } from "../reservations/reserve.ts";
-import { comecar } from "../preparacao/index.ts";
+import { comecar, SQL_ABRIR_PREPARACAO, SQL_DESFAZER_PREPARACAO, SQL_FECHAR_PREPARACAO } from "../preparacao/index.ts";
 import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
 
 /**
@@ -215,6 +215,8 @@ export interface DependenciasDoPagamento {
   readonly agora?: () => Date;
   /** KAM-406: uma encomenda paga entra em preparação, se ainda não tinha começado. */
   readonly preparar?: boolean;
+  /** A preparação não começou, e o pagamento seguiu sem ela. */
+  readonly preparacaoFalhou?: () => void;
 }
 
 /** `tipo` é um dos dois eventos que pagam? */
@@ -445,13 +447,23 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
     // KAM-406: a preparação começa com o pagamento, na mesma transacção. Uma encomenda em
     // numerário que a loja já preparou fica onde estava. A paga sem stock não entra: a loja
     // tem primeiro de resolver a excepção, e começa-a à mão se conseguir o artigo.
+    //
+    // **Uma avaria aqui nunca desfaz o pagamento**: o `SAVEPOINT` deita fora só a preparação, a
+    // encomenda fica paga, e a página da loja mostra-a por começar.
     if (deps.preparar === true && tardio?.tipo !== "sem_stock") {
-      await comecar(
-        { cliente: bd, tenantId: envelope.tenant_id, actor: e.ctx.actor, agora: agora() },
-        orderId,
-        "pagamento",
-        envelope.id,
-      );
+      await bd.query(SQL_ABRIR_PREPARACAO);
+      try {
+        await comecar(
+          { cliente: bd, tenantId: envelope.tenant_id, actor: e.ctx.actor, agora: agora() },
+          orderId,
+          "pagamento",
+          envelope.id,
+        );
+        await bd.query(SQL_FECHAR_PREPARACAO);
+      } catch {
+        await bd.query(SQL_DESFAZER_PREPARACAO);
+        deps.preparacaoFalhou?.();
+      }
     }
 
     // **Observa-se aqui, e isso sobre-conta num `COMMIT` que falhe.** O efeito

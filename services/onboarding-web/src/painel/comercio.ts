@@ -306,6 +306,7 @@ function encomendaAPreparar(bruto: Record<string, unknown>): EncomendaAPreparar 
     ...bruto,
     falta: falta === null ? null : comValor(falta),
     porDevolverMinor: minor(bruto["porDevolverMinor"]) ?? 0n,
+    devolvidoMinor: minor(bruto["devolvidoMinor"]) ?? 0n,
   } as unknown as EncomendaAPreparar;
 }
 
@@ -319,7 +320,7 @@ function pedidoDaPreparacao(x: Exclude<Accao, { tipo: "reembolso" }>): readonly 
     case "resolvida":
       return ["/internal/resolve-missing-item", { falta_id: x.faltaId }];
     case "devolvida":
-      return ["/internal/resolve-missing-item", { order_id: x.orderId }];
+      return ["/internal/resolve-missing-item", { order_id: x.orderId, valor_minor: x.valorMinor.toString() }];
   }
 }
 

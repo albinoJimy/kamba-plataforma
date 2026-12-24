@@ -9,7 +9,7 @@ const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pe
  * pagamento muda esta linha antes de tocar na preparação, e pela mesma ordem não há impasse.
  */
 export const SQL_TRANCAR_ENCOMENDA = `
-  SELECT o.id, o.contact_id, o.estado, o.lines_snapshot, ${A_PREPARAR} AS prepara
+  SELECT o.id, o.numero_publico, o.contact_id, o.estado, o.lines_snapshot, ${A_PREPARAR} AS prepara
     FROM platform.orders_mirror o
    WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL
      FOR SHARE
@@ -21,6 +21,11 @@ export const SQL_TRANCAR_PREPARACAO = `
    WHERE tenant_id = $1 AND order_id = $2
      FOR UPDATE
 `;
+
+/** O começo pelo pagamento: se falhar, desfaz-se só ele, e a encomenda fica paga na mesma. */
+export const SQL_ABRIR_PREPARACAO = `SAVEPOINT com_preparacao`;
+export const SQL_DESFAZER_PREPARACAO = `ROLLBACK TO SAVEPOINT com_preparacao`;
+export const SQL_FECHAR_PREPARACAO = `RELEASE SAVEPOINT com_preparacao`;
 
 /** Zero linhas: já tinha começado. O registo do passo escreve-o a base. */
 export const SQL_COMECAR = `
@@ -71,6 +76,21 @@ export const SQL_RESOLVER_FALTA = `
   RETURNING id
 `;
 
+/** A escolha do cliente. A `escolha` fica escrita, mesmo que a loja depois resolva de outra forma. */
+export const SQL_ESCOLHER_SAIDA = `
+  UPDATE platform.order_missing_items
+     SET resolucao = $3, resolvida_at = now(), resolvida_por = $4, escolha = $5, escolhida_at = now()
+   WHERE tenant_id = $1 AND id = $2
+  RETURNING id
+`;
+
+/** Quanto falta devolver, com a encomenda já trancada: uma escolha do cliente a meio espera. */
+export const SQL_DIFERENCA = `
+  SELECT coalesce(sum(valor_minor), 0) AS diferenca
+    FROM platform.order_missing_items
+   WHERE tenant_id = $1 AND order_id = $2 AND resolucao = 'seguir_sem_ele' AND devolvida_at IS NULL
+`;
+
 /** As diferenças por devolver de uma encomenda que seguiu sem o artigo. */
 export const SQL_DEVOLVER_DIFERENCA = `
   UPDATE platform.order_missing_items
@@ -79,25 +99,42 @@ export const SQL_DEVOLVER_DIFERENCA = `
   RETURNING id
 `;
 
-/** As que a loja tem em mãos: as por preparar e as em preparação primeiro, e as prontas no fim. */
+/**
+ * As que a loja tem em mãos. As abertas primeiro, da mais antiga para a mais nova, e as prontas sem
+ * nada por devolver no fim, da mais nova para a mais antiga.
+ *
+ * Três coisas não se escondem: uma paga por começar com mais de `$3` dias sai da lista, para as que
+ * já se venderam antes de a flag ligar não taparem as de hoje; uma que a loja já preparava e que
+ * parou de se preparar (expirou, cancelou-se, mudou de meio) fica `$4` dias, para a loja parar; e a
+ * diferença deixa de se pedir quando a encomenda inteira vai a reembolso.
+ */
 export const SQL_LISTAR_PREPARACOES = `
   SELECT o.id, o.numero_publico, o.estado AS estado_da_encomenda, o.version AS version_da_encomenda,
          o.meio_pagamento, o.entrega_modo, o.lines_snapshot, o.criado_at,
          p.estado, p.version, p.prazo_at, ${A_PREPARAR} AS prepara,
-         f.id AS falta_id, f.resolucao, f.linhas AS linhas_em_falta, coalesce(d.diferenca, 0) AS diferenca
+         f.id AS falta_id, f.resolucao, f.linhas AS linhas_em_falta,
+         coalesce(d.diferenca, 0) AS diferenca, coalesce(d.devolvido, 0) AS devolvido, d.sem_ele
     FROM platform.orders_mirror o
     LEFT JOIN platform.order_preparations p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
     LEFT JOIN platform.order_missing_items f
            ON f.tenant_id = o.tenant_id AND f.order_id = o.id
           AND (f.resolucao IS NULL OR f.resolucao = 'pedir_reembolso')
     LEFT JOIN LATERAL (
-           SELECT sum(m.valor_minor) AS diferenca
+           SELECT sum(m.valor_minor) FILTER (WHERE m.devolvida_at IS NULL
+                    AND o.estado NOT IN ('reembolso_pendente', 'reembolsada')) AS diferenca,
+                  sum(m.valor_minor) FILTER (WHERE m.devolvida_at IS NOT NULL) AS devolvido,
+                  jsonb_agg(m.linhas ORDER BY m.criada_at, m.id) AS sem_ele
              FROM platform.order_missing_items m
-            WHERE m.tenant_id = o.tenant_id AND m.order_id = o.id
-              AND m.resolucao = 'seguir_sem_ele' AND m.devolvida_at IS NULL) d ON true
+            WHERE m.tenant_id = o.tenant_id AND m.order_id = o.id AND m.resolucao = 'seguir_sem_ele') d ON true
    WHERE o.tenant_id = $1 AND o.deleted_at IS NULL
-     AND (${A_PREPARAR} OR d.diferenca > 0)
-   ORDER BY (p.estado IS NOT DISTINCT FROM 'pronta'), o.criado_at, o.id
+     AND (d.diferenca > 0
+          OR (${A_PREPARAR} AND (p.order_id IS NOT NULL OR o.criado_at > now() - make_interval(days => $3)))
+          OR (p.order_id IS NOT NULL AND ${A_PREPARAR} IS NOT TRUE
+              AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao', 'expirada', 'cancelada')
+              AND o.atualizado_at > now() - make_interval(days => $4)))
+   ORDER BY (p.estado IS NOT DISTINCT FROM 'pronta' AND coalesce(d.diferenca, 0) = 0),
+            CASE WHEN p.estado = 'pronta' THEN -extract(epoch FROM o.criado_at)
+                 ELSE extract(epoch FROM o.criado_at) END, o.id
    LIMIT $2
 `;
 

@@ -2850,7 +2850,8 @@ COLUNAS_POR_PAPEL = {
         "tenant_id", "order_id", "linhas", "valor_minor", "actor_kind", "actor_id",
     },
     ("kamba_app", "order_missing_items", "UPDATE"): {
-        "resolucao", "resolvida_at", "resolvida_por", "devolvida_at", "devolvida_por",
+        "resolucao", "resolvida_at", "resolvida_por", "escolha", "escolhida_at", "devolvida_at",
+        "devolvida_por",
     },
     # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
     # `criado_at` e do servidor. O lote le so o `tenant_id` do `DELETE` da purga.

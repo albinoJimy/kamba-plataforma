@@ -10,11 +10,12 @@ camada 2 so aceita a que for igual ao que o COM leu.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from ..escolhas import Opcao
+from ..escolhas import Opcao, diz_uma_posicao
 from ..saida import PREFIXO_DA_FALTA, TITULO_DA_SAIDA, titulo_do_botao
 from .erros import Fact
 from .levantamento import factos_das_linhas, linhas_do_ponto
@@ -60,8 +61,8 @@ TEXTOS_DA_PREPARACAO: Final = {
         "para isso, pode falar com um colega."
     ),
     "reembolso_pedido": (
-        "O seu pedido de reembolso ficou registado, e a loja vai tratar dele. Se precisar de "
-        "ajuda, pode falar com um colega."
+        "O seu pedido de reembolso ficou registado, e é a loja que decide. Para falar já com "
+        "alguém, toque em falar com um colega."
     ),
     "ja_resolvida": (
         "Isto já ficou resolvido antes. Se alguma coisa não estiver certa, fale com um colega da loja."
@@ -78,11 +79,13 @@ TEXTOS_DA_PREPARACAO: Final = {
 
 @dataclass(frozen=True, slots=True)
 class Falta:
-    """O artigo em falta sem resposta: as linhas ja escritas, e o que o cliente pode escolher."""
+    """O artigo em falta que prende a encomenda: as linhas ja escritas, e o que o cliente pode escolher."""
 
     falta_id: str
     linhas: tuple[str, ...]
     saidas: tuple[str, ...]
+    #: O cliente ja pediu o reembolso, e a loja ainda nao decidiu.
+    pede_reembolso: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,7 +131,7 @@ def ler_preparacao(corpo: Any) -> LeituraDaPreparacao | None:
         linhas = tuple(_linha(linha) for linha in falta.get("linhas") or ())
         if linhas and None not in linhas:
             saidas = tuple(s for s in falta.get("saidas") or () if s in TITULO_DA_SAIDA)
-            lida = Falta(falta["id"], linhas, saidas)
+            lida = Falta(falta["id"], linhas, saidas, falta.get("pedeReembolso") is True)
     return LeituraDaPreparacao(
         estado=corpo["estado"],
         entrega_modo=str(corpo.get("entregaModo") or ""),
@@ -198,12 +201,13 @@ def texto_do_passo(encomenda: Any, preparacao: str) -> str | None:
     """O aviso de um passo, ou `None` se ja nao vale.
 
     **Le-se outra vez e compara-se**: entre o evento e agora a loja pode ter dado outro passo, que
-    tem o aviso dele, ou a encomenda pode ter sido cancelada.
+    tem o aviso dele, ou a encomenda pode ter sido cancelada. A conferencia nao tem aviso: para o
+    cliente ainda se prepara, e o «esta a ser preparado» continua a valer.
     """
     lida: LeituraDaPreparacao | None = encomenda.preparacao
     if (
         lida is None
-        or lida.estado != preparacao
+        or (EM_PREPARACAO if lida.estado == EM_CONFERENCIA else lida.estado) != preparacao
         or not ainda_prepara(encomenda.estado)
         or not encomenda.numero_publico
     ):
@@ -224,6 +228,39 @@ def texto_da_falta(encomenda: Any, falta: Falta) -> str:
     return _com_facts(encomenda, partes, falta.linhas)
 
 
+#: O cliente escreveu a saida em vez de tocar: **so** a saida, e o que se poe a volta dela.
+_DIZ_UMA_SAIDA: Final = re.compile(
+    r"(?:(?:ola|ok|sim|entao|afinal|eu|quero|queria|prefiro|escolho|vou|pode|podem|pode ser|"
+    r"a loja|o|a|os|as|me|so|la) )*"
+    r"(?:(?:seguir|segue|siga|sigam|mandar?|mandem|levo|levar|fico) )?(?:(?:tudo|o resto) )?"
+    r"(?:sem (?:ele|ela|eles|elas|isso|esse|essa)|"
+    r"(?:pedir |receber |devolvam |devolver )?(?:(?:o|um|meu|o meu) )*"
+    r"(?:reembolso|devolucao|dinheiro(?: de volta)?))"
+    r"(?: (?:mesmo|por favor|pf|se faz favor|obrigad[oa]))*"
+)
+
+
+def escreveu_uma_saida(ids: Iterable[str], frase: str) -> bool:
+    """Se respondeu por escrito ao artigo em falta. Mostra-se outra vez: so o toque escolhe.
+
+    A `frase` ja vem limpa (`frase_limpa`). Uma frase com mais alguma coisa e outro assunto.
+    """
+    return (
+        any(i.startswith(PREFIXO_DA_FALTA) for i in ids)
+        and (diz_uma_posicao(frase) or _DIZ_UMA_SAIDA.fullmatch(frase) is not None)
+    )
+
+
+def texto_da_escolha(frase: str, falta_id: str, numero_publico: str | None) -> str:
+    """A resposta a um toque, com o pedido de que fala: o cliente pode ter mais do que um."""
+    if not numero_publico:
+        return frase
+    from ..validador.veredicto import validar
+
+    texto = f"{frase}\nPedido: {numero_publico}"
+    return texto if validar(texto, (Fact(falta_id, "order_number", numero_publico, ""),)).ok else frase
+
+
 def saida_do_toque(valor: str) -> tuple[str, str]:
     """`(saida, falta_id)` do que vem a seguir ao prefixo. A forma ja foi validada."""
     saida, _, falta_id = valor.partition(":")
@@ -238,12 +275,14 @@ __all__ = [
     "TIPOS",
     "TextoRecusado",
     "ainda_prepara",
+    "escreveu_uma_saida",
     "frase_da_preparacao",
     "ler_preparacao",
     "linhas_do_levantamento",
     "nota_do_numerario",
     "opcoes_da_falta",
     "saida_do_toque",
+    "texto_da_escolha",
     "texto_da_falta",
     "texto_do_passo",
 ]

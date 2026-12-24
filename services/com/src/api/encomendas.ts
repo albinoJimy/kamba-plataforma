@@ -5,12 +5,12 @@
  * quem autentica e responde. Ver o `comum.ts`.
  */
 
-import { eUuid, ok, type OrderFilter, type OrderState } from "../port/index.ts";
+import { eUuid, ok, type OrderFilter, type OrderState, type OrderView } from "../port/index.ts";
 import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
 import { semPonto } from "../levantamento/index.ts";
 import { eMeio } from "../meios/index.ts";
 import { eEstadoDaPreparacao } from "../preparacao/index.ts";
-import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
+import { CORPO_INVALIDO, type DependenciasDaApi, emMinor, type Tratador } from "./comum.ts";
 
 /**
  * As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: apanha um
@@ -182,18 +182,31 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
   return await deps.operacoes.createOrder(ctx, pedido);
 };
 
+/**
+ * Com a `COM_PREPARACAO` desligada a preparação não se diz, mesmo que haja alguma começada: a loja
+ * já não tem onde a avançar, e o cliente ficava parado em «está a ser preparado» (KAM-406).
+ */
+function semPreparacao(encomenda: OrderView, deps: DependenciasDaApi): OrderView {
+  if (deps.preparacao !== undefined) return encomenda;
+  const { preparacao: _, ...resto } = encomenda;
+  return resto;
+}
+
 /** `POST /internal/get-order` */
 export const obterEncomenda: Tratador = async (ctx, corpo, deps) => {
   const orderId = corpo["order_id"];
   if (typeof orderId !== "string") {
     return CORPO_INVALIDO;
   }
-  return await deps.operacoes.porta.getOrder(ctx, orderId);
+  const lida = await deps.operacoes.porta.getOrder(ctx, orderId);
+  return lida.tipo === "ok" ? ok(semPreparacao(lida.valor, deps)) : lida;
 };
 
 /** `POST /internal/list-orders` */
 export const listarEncomendas: Tratador = async (ctx, corpo, deps) => {
-  return await deps.operacoes.porta.listOrders(ctx, filtroDoCorpo(corpo));
+  const lista = await deps.operacoes.porta.listOrders(ctx, filtroDoCorpo(corpo));
+  if (lista.tipo !== "ok") return lista;
+  return ok({ ...lista.valor, itens: lista.valor.itens.map((e) => semPreparacao(e, deps)) });
 };
 
 /**

@@ -275,9 +275,25 @@ class TestPreparacao(ComConsumidorDePagamentos):
             outra.rollback()
             self.assertTrue(passo.result(30)[1]["valor"]["feito"])
 
-    def _alguem_espera(self) -> bool:
+    def test_concorrente_o_pagamento_espera_pelo_passo_e_deixa_a_pronta(self) -> None:
+        """Ao contrario: com «pronta» a meio, o pagamento espera pela encomenda e nao mexe na preparacao."""
+        encomenda = self.a_espera(meio="numerario_loja")
+        self.passo(encomenda, "em_preparacao", 0)
+        outra = ligacao.ligar("admin")
+        self.addCleanup(outra.close)
+        c = outra.cursor()
+        c.execute("SELECT 1 FROM platform.orders_mirror WHERE id = %s FOR SHARE", (encomenda,))
+        self.pagar(encomenda)
+        self.espera(lambda: self._alguem_espera("%orders_mirror%"), "o pagamento nao pediu a tranca da encomenda")
+        self.pronta(encomenda)
+        self.assertEqual(self.estado(encomenda), "aguarda_pagamento")
+        outra.rollback()
+        self.espera(lambda: self.estado(encomenda) == "paga", "o pagamento nao foi aplicado")
+        self.assertEqual((self.preparacao(encomenda), len(self.registo(encomenda))), (("pronta", 3), 3))
+
+    def _alguem_espera(self, trecho: str = "%orders_mirror%FOR SHARE%") -> bool:
         self.cursor.execute(
-            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%orders_mirror%FOR SHARE%'")
+            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE %s", (trecho,))
         return int(self.cursor.fetchone()[0]) > 0
 
     # ------------------------------------------------------- 7. parcial
@@ -298,6 +314,24 @@ class TestPreparacao(ComConsumidorDePagamentos):
             self.cursor.execute(f"DROP FUNCTION platform.{nome}()")
         self.assertEqual((self.preparacao(encomenda), len(self.registo(encomenda))), (("em_preparacao", 1), 1))
         self.assertTrue(self.passo(encomenda, "em_conferencia", 1)[1]["valor"]["feito"])
+
+    def test_parcial_uma_preparacao_que_falha_nao_desfaz_o_pagamento(self) -> None:
+        nome = f"kam406_{uuid.uuid4().hex[:12]}"
+        self.cursor.execute(
+            f"CREATE FUNCTION platform.{nome}() RETURNS trigger LANGUAGE plpgsql AS "
+            "$$ BEGIN RAISE EXCEPTION 'avaria da preparacao (ensaio do KAM-406)'; END $$")
+        self.cursor.execute(
+            f"CREATE TRIGGER {nome} BEFORE INSERT ON platform.order_preparations FOR EACH ROW "
+            f"WHEN (NEW.tenant_id = '{self.tenant}'::uuid) EXECUTE FUNCTION platform.{nome}()")
+        try:
+            encomenda = self.paga()
+        finally:
+            self.cursor.execute(f"DROP TRIGGER {nome} ON platform.order_preparations")
+            self.cursor.execute(f"DROP FUNCTION platform.{nome}()")
+        self.assertEqual((len(self.eventos("order.paid")), self.preparacao(encomenda)), (1, None))
+        # Fica por comecar na lista, e a loja comeca-a a mao.
+        self.assertIsNone(self.da_loja(encomenda)["preparacao"])
+        self.assertTrue(self.passo(encomenda, "em_preparacao", 0)[1]["valor"]["feito"])
 
     # ---------------------------------------------------- 8. artigo em falta
 
@@ -330,8 +364,17 @@ class TestPreparacao(ComConsumidorDePagamentos):
         self.assertEqual(self.escolher(falta, "pedir_reembolso")["motivo"], "falta_ja_resolvida")
         self.pronta(encomenda)
         self.assertEqual(int(self.da_loja(encomenda)["porDevolverMinor"]), PRECO)
-        self.assertEqual(self.valor("resolve-missing-item", {"order_id": encomenda}), {"feito": True})
-        self.assertEqual(int(self.da_loja(encomenda)["porDevolverMinor"]), 0)
+        vista = self.da_loja(encomenda)
+        self.assertEqual([(l["sku"], l["qty"]) for l in vista["linhas"]], [(SKU, 1), (OUTRO, 1)])
+        self.assertEqual([(l["sku"], l["qty"]) for l in vista["semEle"]], [(SKU, 1)])
+        # A loja so marca o valor que viu.
+        devolver = {"order_id": encomenda, "valor_minor": str(PRECO - 1)}
+        self.assertEqual(self.valor("resolve-missing-item", devolver), {"feito": False, "motivo": "diferenca_mudou"})
+        devolver["valor_minor"] = str(PRECO)
+        for _ in range(2):
+            self.assertEqual(self.valor("resolve-missing-item", devolver), {"feito": True})
+        vista = self.da_loja(encomenda)
+        self.assertEqual((int(vista["porDevolverMinor"]), int(vista["devolvidoMinor"])), (0, PRECO))
 
     def test_falta_nao_se_diz_mais_do_que_o_que_resta(self) -> None:
         self.definir("falta_seguir", True)
@@ -353,12 +396,70 @@ class TestPreparacao(ComConsumidorDePagamentos):
         self.assertTrue(self.escolher(falta, "pedir_reembolso")["feito"])
         vista = self.da_loja(encomenda)
         self.assertTrue(vista["falta"]["pedeReembolso"])
-        self.assertIsNone(self.do_cliente(encomenda)["preparacao"]["falta"])
+        lida = self.do_cliente(encomenda)["preparacao"]["falta"]
+        self.assertEqual((lida["pedeReembolso"], lida["saidas"]), (True, []))
         self.valor("transition", {"order_id": encomenda, "para": "reembolso_pendente",
                                   "expected_version": vista["version"], "causa": "artigo_em_falta"})
         self.assertEqual(self.estado(encomenda), "reembolso_pendente")
         self.assertEqual([e["motivo"] for e in self.eventos("order.refund_requested")], ["disputa"])
         self.assertEqual(self.passo(encomenda, "em_conferencia", 1)[1]["valor"]["motivo"], "encomenda_nao_prepara")
+
+    def test_falta_a_escolha_do_cliente_fica_mesmo_que_a_loja_encontre_o_artigo(self) -> None:
+        self.definir("falta_reembolso", True)
+        encomenda = self.paga()
+        falta = self.falta(encomenda, (SKU, 1))["faltaId"]
+        numero = self.escolher(falta, "pedir_reembolso")["numeroPublico"]
+        self.assertEqual(numero, self.do_cliente(encomenda)["numeroPublico"])
+        self.assertTrue(self.valor("resolve-missing-item", {"falta_id": falta})["feito"])
+        self.cursor.execute(
+            "SELECT escolha, escolhida_at IS NOT NULL, resolucao, resolvida_por "
+            "  FROM platform.order_missing_items WHERE id = %s", (falta,))
+        self.assertEqual(tuple(self.cursor.fetchone()), ("pedir_reembolso", True, "loja_resolveu", "agr-ensaio"))
+
+    def test_falta_de_uma_parte_cotada_nao_oferece_seguir_sem_ela(self) -> None:
+        """Uma cotacao e o preco da quantidade inteira: a diferenca de uma parte so a loja a sabe."""
+        self.definir("falta_seguir", True)
+        gatilho = "ALTER TABLE platform.orders_mirror"
+        for qty, valor, saidas in ((3, 0, []), (10, 5_000, ["seguir_sem_ele"])):
+            with self.subTest(qty=qty):
+                encomenda = self.paga([{"sku": SKU, "qty": 10}, {"sku": OUTRO, "qty": 1}])
+                # As linhas nao se mudam depois de criadas; o ensaio passa por cima para ter uma cotada.
+                self.cursor.execute(f"{gatilho} DISABLE TRIGGER order_transicao_valida")
+                self.cursor.execute(
+                    "UPDATE platform.orders_mirror SET lines_snapshot = jsonb_set(jsonb_set(lines_snapshot, "
+                    "  '{0,origem_preco}', '\"cotacao_dono\"'), '{0,preco_minor}', '5000') WHERE id = %s", (encomenda,))
+                self.cursor.execute(f"{gatilho} ENABLE ALWAYS TRIGGER order_transicao_valida")
+                self.assertTrue(self.falta(encomenda, (SKU, qty))["feito"])
+                self.assertEqual(int(self.da_loja(encomenda)["falta"]["valorMinor"]), valor)
+                self.assertEqual(self.do_cliente(encomenda)["preparacao"]["falta"]["saidas"], saidas)
+
+    # ---------------------------------------------------- 9. a lista da loja
+
+    def test_a_lista_poe_as_por_fazer_primeiro_e_diz_as_que_pararam(self) -> None:
+        self.definir("falta_seguir", True)
+        antiga, velha, com_diferenca, parada = (
+            self.paga(), self.a_espera(meio="numerario_loja"),
+            self.paga([{"sku": SKU, "qty": 2}]), self.a_espera(meio="numerario_loja"))
+        self.pronta(antiga)
+        falta = self.falta(com_diferenca, (SKU, 1))["faltaId"]
+        self.escolher(falta, "seguir_sem_ele")
+        self.pronta(com_diferenca)
+        self.passo(parada, "em_preparacao", 0)
+        recente = self.paga()
+        self.pronta(recente)
+        self.cursor.execute(
+            "UPDATE platform.orders_mirror SET criado_at = now() - interval '15 days' WHERE id = %s", (velha,))
+        self.cursor.execute(
+            "UPDATE platform.orders_mirror SET meio_pagamento = 'transferencia' WHERE id = %s", (parada,))
+        lista = self.valor("preparations")["encomendas"]
+        self.assertEqual([e["orderId"] for e in lista], [com_diferenca, parada, recente, antiga])
+        self.assertEqual([e["prepara"] for e in lista], [True, False, True, True])
+        # Passados os dias de aviso, a que parou sai; com o reembolso inteiro, a diferenca tambem.
+        self.cursor.execute(
+            "UPDATE platform.orders_mirror SET atualizado_at = now() - interval '4 days' WHERE id = %s", (parada,))
+        self.valor("transition", {"order_id": com_diferenca, "para": "reembolso_pendente",
+                                  "expected_version": lista[0]["version"], "causa": "artigo_em_falta"})
+        self.assertEqual([e["orderId"] for e in self.valor("preparations")["encomendas"]], [recente, antiga])
 
     def test_falta_em_numerario_nao_oferece_saidas_e_a_loja_resolve(self) -> None:
         self.definir("falta_seguir", True)

@@ -46,6 +46,8 @@ export interface LinhaEmFalta {
   readonly nome: string;
   readonly qty: number;
   readonly precoMinor: bigint;
+  /** O preço é o de uma cotação: o da linha inteira, e não o de uma unidade (KAM-047). */
+  readonly cotada?: boolean;
 }
 
 /** Porque um pedido certo na forma não se fez. O painel tem um texto para cada um. */
@@ -61,8 +63,10 @@ export const RECUSAS_DA_PREPARACAO = [
   "saida_indisponivel",
   "linhas_erradas",
   "falta_desconhecida",
+  "diferenca_mudou",
 ] as const;
 export type RecusaDaPreparacao = (typeof RECUSAS_DA_PREPARACAO)[number];
 
-export type Recusada = { readonly feito: false; readonly motivo: RecusaDaPreparacao };
+/** O `numeroPublico` vai só na resposta ao cliente da encomenda, para a conversa dizer de que pedido fala. */
+export type Recusada = { readonly feito: false; readonly motivo: RecusaDaPreparacao; readonly numeroPublico?: string };
 export const recusada = (motivo: RecusaDaPreparacao): Recusada => ({ feito: false, motivo });

@@ -36,7 +36,7 @@ em falta por resolver nao se passa a `pronta`.
 
 O `kamba_app` le, insere e muda por coluna, sob a RLS. Do registo so insere, e nunca
 muda. **Ninguem apaga**: ficam com a encomenda, pelo prazo fiscal dela (`retencao/politica.py`).
-O `kamba_batch` le-as para o pacote do titular.
+O `kamba_batch` le-as para o pacote da loja que encerra a conta.
 
 ## O `downgrade`
 
@@ -74,7 +74,9 @@ INSERT_DO_REGISTO = (
     "tenant_id", "order_id", "de", "para", "version", "causa", "evento_id", "actor_kind", "actor_id",
 )
 INSERT_DA_FALTA = ("tenant_id", "order_id", "linhas", "valor_minor", "actor_kind", "actor_id")
-UPDATE_DA_FALTA = ("resolucao", "resolvida_at", "resolvida_por", "devolvida_at", "devolvida_por")
+UPDATE_DA_FALTA = (
+    "resolucao", "resolvida_at", "resolvida_por", "escolha", "escolhida_at", "devolvida_at", "devolvida_por",
+)
 
 
 #: O que o AGR passa a receber: `(consumer, tipo, versao_max, finalidade, exige_ordem)`, na forma
@@ -190,6 +192,10 @@ def _faltas() -> None:
                          CHECK (resolucao IN ('seguir_sem_ele', 'pedir_reembolso', 'loja_resolveu')),
           resolvida_at   timestamptz,
           resolvida_por  text,
+          escolha        text
+                         CONSTRAINT order_missing_items_escolha_ck
+                         CHECK (escolha IN ('seguir_sem_ele', 'pedir_reembolso')),
+          escolhida_at   timestamptz,
           devolvida_at   timestamptz,
           devolvida_por  text,
           actor_kind     text NOT NULL
@@ -199,6 +205,10 @@ def _faltas() -> None:
           criada_at      timestamptz NOT NULL DEFAULT now(),
           CONSTRAINT order_missing_items_resolvida_ck
             CHECK ((resolucao IS NULL) = (resolvida_at IS NULL) AND (resolucao IS NULL) = (resolvida_por IS NULL)),
+          -- O que o cliente escolheu fica, mesmo que a loja depois resolva de outra forma.
+          CONSTRAINT order_missing_items_escolhida_ck
+            CHECK ((escolha IS NULL) = (escolhida_at IS NULL)
+                   AND (resolucao IS NOT DISTINCT FROM escolha OR resolucao IS NOT DISTINCT FROM 'loja_resolveu')),
           -- So se devolve a diferenca de uma encomenda que segue sem o artigo.
           CONSTRAINT order_missing_items_devolvida_ck
             CHECK ((devolvida_at IS NULL) = (devolvida_por IS NULL)
@@ -219,7 +229,7 @@ def _faltas() -> None:
         "valor dos artigos em falta.'"
     )
     op.execute(
-        f"COMMENT ON COLUMN {FALTAS}.linhas IS '[{{sku, nome, qty, preco_minor}}]: o que falta, copiado das linhas da encomenda.'"
+        f"COMMENT ON COLUMN {FALTAS}.linhas IS '[{{sku, nome, qty, preco_minor}}]: o que falta, copiado das linhas da encomenda. Numa linha com origem_preco de cotacao, o preco e o da linha inteira, e zero numa parte dela.'"
     )
     rls.enable_tenant_rls("order_missing_items")
     op.execute(f"REVOKE ALL ON {FALTAS} FROM PUBLIC")

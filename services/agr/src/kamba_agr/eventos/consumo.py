@@ -962,6 +962,9 @@ class ConsumidorDeEventos:
                     notificacao=accoes.cliente,
                 )
             if accoes.passagem is not None:
+                if conversa is not None and conversa.janela_fechada:
+                    # A conversa ia para um colega sem o cliente saber porque, e o bot calava-se.
+                    raise NotificacaoNaoEntregue("sem_template")
                 self._passar(envelope, accoes.passagem)
             if accoes.dono_por is not None:
                 self._notificador.ao_dono(

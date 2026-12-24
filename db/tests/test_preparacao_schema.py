@@ -141,12 +141,15 @@ class TestPreparacao(ComBase):
         self.recusa(AVANCAR, ("pronta", 1, ident), "order_preparations_falta_ck")
         # O reembolso so pedido ainda a prende: a loja nao o tratou.
         resolver = f"UPDATE {FALTAS} SET resolucao = %s, resolvida_at = now(), resolvida_por = 'x' WHERE order_id = %s"
-        self.admin.execute(resolver, ("pedir_reembolso", ident))
+        escolher = (
+            f"UPDATE {FALTAS} SET resolucao = %s, resolvida_at = now(), resolvida_por = 'x', escolha = %s, "
+            "escolhida_at = now() WHERE order_id = %s")
+        self.admin.execute(escolher, ("pedir_reembolso", "pedir_reembolso", ident))
         self.recusa(AVANCAR, ("pronta", 1, ident), "order_preparations_falta_ck")
         self.assertErroSql(VIOLACAO_DE_UNICIDADE, self.admin, FALTAR, (self.tenant, ident, LINHAS))
         self.admin.execute(resolver, ("loja_resolveu", ident))
         self.admin.execute(FALTAR, (self.tenant, ident, LINHAS))
-        self.admin.execute(resolver, ("seguir_sem_ele", ident))
+        self.admin.execute(escolher, ("seguir_sem_ele", "seguir_sem_ele", ident))
         self.admin.execute(AVANCAR, ("pronta", 1, ident))
 
     def test_uma_falta_diz_se_por_inteiro(self) -> None:
@@ -161,9 +164,20 @@ class TestPreparacao(ComBase):
             "devolvida_at = now(), devolvida_por = 'x'",
             "resolucao = 'loja_resolveu', resolvida_at = now(), resolvida_por = 'x', devolvida_at = now(), devolvida_por = 'x'",
             "resolucao = 'seguir_sem_ele', resolvida_at = now(), resolvida_por = 'x', devolvida_at = now()",
+            "resolucao = 'seguir_sem_ele', resolvida_at = now(), resolvida_por = 'x', escolha = 'seguir_sem_ele'",
+            "resolucao = 'pedir_reembolso', resolvida_at = now(), resolvida_por = 'x', escolha = 'seguir_sem_ele', escolhida_at = now()",
+            "resolucao = 'loja_resolveu', resolvida_at = now(), resolvida_por = 'x', escolha = 'loja_resolveu', escolhida_at = now()",
         ):
             with self.subTest(sql=sql):
                 self.assertErroSql(VIOLACAO_DE_CHECK, self.admin, f"UPDATE {FALTAS} SET {sql} WHERE order_id = %s", (ident,))
+
+    def test_a_escolha_do_cliente_fica_quando_a_loja_resolve_de_outra_forma(self) -> None:
+        ident = self.preparar()
+        self.admin.execute(FALTAR, (self.tenant, ident, LINHAS))
+        self.admin.execute(
+            f"UPDATE {FALTAS} SET resolucao = 'pedir_reembolso', resolvida_at = now(), resolvida_por = 'cliente:x', "
+            "escolha = 'pedir_reembolso', escolhida_at = now() WHERE order_id = %s", (ident,))
+        self.admin.execute(f"UPDATE {FALTAS} SET resolucao = 'loja_resolveu' WHERE order_id = %s", (ident,))
 
     def test_so_falta_um_artigo_ao_que_se_esta_a_preparar(self) -> None:
         self.assertErroSql(VIOLACAO_DE_FK, self.admin, FALTAR, (self.tenant, self.encomenda(), LINHAS))

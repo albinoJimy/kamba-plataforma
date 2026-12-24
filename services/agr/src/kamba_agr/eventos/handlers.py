@@ -139,6 +139,7 @@ from ..tls.preparacao import (
     TIPO_DA_PREPARACAO,
     TIPOS as TIPOS_DA_PREPARACAO,
     Passagem,
+    ainda_prepara,
     opcoes_da_falta,
     texto_da_falta,
     texto_do_passo,
@@ -857,7 +858,12 @@ def _accoes_da_preparacao(
             return calado
     else:
         falta = None if encomenda.preparacao is None else encomenda.preparacao.falta
-        if falta is None or falta.falta_id != envelope.payload.get("falta_id"):
+        if (
+            falta is None
+            or falta.pede_reembolso
+            or falta.falta_id != envelope.payload.get("falta_id")
+            or not ainda_prepara(encomenda.estado)
+        ):
             return calado
         texto = texto_da_falta(encomenda, falta)
         if not falta.saidas:

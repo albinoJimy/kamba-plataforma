@@ -9,9 +9,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import * as api from "../src/api/preparacao.ts";
-import { transitar } from "../src/api/encomendas.ts";
+import { obterEncomenda, listarEncomendas, transitar } from "../src/api/encomendas.ts";
 import { CORPO_INVALIDO, type DependenciasDaApi } from "../src/api/comum.ts";
-import { linhasPedidas, preparacaoLigada, semAsFaltas, valorDe, type LinhaEmFalta } from "../src/preparacao/index.ts";
+import { linhasDe, linhasPedidas, preparacaoLigada, semAsFaltas, valorDe, type LinhaEmFalta } from "../src/preparacao/index.ts";
 
 const UUID = "7c1d5e3a-2b4f-4a6c-8d0e-1f2a3b4c5d6e";
 const CTX = { tenantId: UUID, actor: { kind: "dono", id: UUID }, traceId: "t" } as never;
@@ -47,6 +47,14 @@ test("o que falta sai das linhas da encomenda, mesmo com o artigo em duas linhas
   assert.deepEqual(semAsFaltas(encomenda, [linha("a", 5), linha("b", 1)]), []);
 });
 
+test("uma cotacao vale pela linha inteira, e uma parte dela nao tem valor", () => {
+  const cotada: LinhaEmFalta = { ...linha("a", 10, 5_000n), cotada: true };
+  assert.equal(valorDe(linhasPedidas([cotada], [{ sku: "a", qty: 10 }]) ?? []), 5_000n);
+  assert.equal(valorDe(linhasPedidas([cotada], [{ sku: "a", qty: 3 }]) ?? []), 0n);
+  const lida = linhasDe([{ sku: "a", nome: "a", qty: 10, preco_minor: 5000, origem_preco: "cotacao_dono" }]);
+  assert.deepEqual(lida, [cotada]);
+});
+
 test("um pedido de falta que a encomenda nao tem recusa-se inteiro", () => {
   const encomenda = [linha("a", 2), linha("b", 1)];
   for (const pedidas of [
@@ -78,12 +86,14 @@ test("/internal/transition muda a encomenda ou a preparacao, e nunca as duas", a
 test("cada forma do resolve-missing-item chama a sua operacao", async () => {
   const { chamadas, deps } = montar();
   await api.resolverFalta(CTX, { falta_id: UUID }, deps);
-  await api.resolverFalta(CTX, { order_id: UUID }, deps);
+  await api.resolverFalta(CTX, { order_id: UUID, valor_minor: "900" }, deps);
   await api.resolverFalta(CTX, { falta_id: UUID, contact_id: UUID, saida: "seguir_sem_ele" }, deps);
-  assert.deepEqual(chamadas, [["fecharFalta", UUID], ["marcarDevolvida", UUID], ["escolherSaida", UUID, UUID, "seguir_sem_ele"]]);
+  assert.deepEqual(chamadas, [["fecharFalta", UUID], ["marcarDevolvida", UUID, 900n], ["escolherSaida", UUID, UUID, "seguir_sem_ele"]]);
   for (const mau of [
     {},
     { falta_id: UUID, order_id: UUID },
+    { order_id: UUID },
+    { order_id: UUID, valor_minor: "9,5" },
     { falta_id: UUID, saida: "seguir_sem_ele" },
     { falta_id: UUID, contact_id: UUID },
     { falta_id: UUID, contact_id: UUID, saida: "loja_resolveu" },
@@ -91,6 +101,20 @@ test("cada forma do resolve-missing-item chama a sua operacao", async () => {
     assert.deepEqual(await api.resolverFalta(CTX, mau, deps), CORPO_INVALIDO, JSON.stringify(mau));
   }
   assert.equal(chamadas.length, 3);
+});
+
+test("sem a flag a preparacao que ja havia nao se diz", async () => {
+  const encomenda = { orderId: UUID, estado: "paga", preparacao: "pronta" };
+  const porta = {
+    getOrder: async () => ({ tipo: "ok", valor: encomenda }),
+    listOrders: async () => ({ tipo: "ok", valor: { itens: [encomenda] } }),
+  };
+  for (const [preparacao, esperada] of [[undefined, undefined], [{}, "pronta"]] as const) {
+    const deps = { preparacao, operacoes: { porta } } as unknown as DependenciasDaApi;
+    const uma = (await obterEncomenda(CTX, { order_id: UUID }, deps)) as { valor: { preparacao?: string } };
+    const lista = (await listarEncomendas(CTX, {}, deps)) as { valor: { itens: { preparacao?: string }[] } };
+    assert.deepEqual([uma.valor.preparacao, lista.valor.itens[0]?.preparacao], [esperada, esperada]);
+  }
 });
 
 test("sem a flag nada disto se monta, e as rotas dizem-no", async () => {

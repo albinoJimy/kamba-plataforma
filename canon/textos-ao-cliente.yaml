@@ -626,7 +626,7 @@ textos:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.segue_sem_ele"
 
   - id: preparacao_reembolso_pedido
-    texto: "O seu pedido de reembolso ficou registado, e a loja vai tratar dele. Se precisar de ajuda, pode falar com um colega."
+    texto: "O seu pedido de reembolso ficou registado, e é a loja que decide. Para falar já com alguém, toque em falar com um colega."
     accao_seguinte: "esperar pela loja, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.reembolso_pedido"

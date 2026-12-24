@@ -106,6 +106,7 @@ async function principal(): Promise<void> {
           consumer,
           observarLag: (segundos) => LAG.observar(segundos),
           preparar: preparacaoLigada(process.env),
+          preparacaoFalhou: () => log.error({ outcome: "preparacao_por_comecar" }),
         })
       : efeitoDeReembolso(),
     // **Sem cliente no construtor**: a máquina recebe o `bd` da transacção do

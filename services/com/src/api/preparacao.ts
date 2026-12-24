@@ -7,7 +7,7 @@
  */
 
 import { eSaidaDaFalta, type PedidoDeFalta } from "../preparacao/index.ts";
-import { CORPO_INVALIDO, type Tratador } from "./comum.ts";
+import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
 
 const DESLIGADA = { tipo: "erro", erro: "NOT_IMPLEMENTED" } as const;
 
@@ -33,12 +33,15 @@ export const registarFalta: Tratador = async (ctx, corpo, deps) => {
 /**
  * `POST /internal/resolve-missing-item`, de três formas: a escolha do cliente (`falta_id`,
  * `contact_id` e `saida`), a loja que resolveu (só o `falta_id`) e a diferença devolvida
- * (só o `order_id`).
+ * (o `order_id` e o `valor_minor` que a loja viu).
  */
 export const resolverFalta: Tratador = async (ctx, corpo, deps) => {
   if (deps.preparacao === undefined) return DESLIGADA;
   const { falta_id: faltaId, contact_id: contactId, order_id: orderId, saida } = corpo;
-  if (typeof orderId === "string" && faltaId === undefined) return await deps.preparacao.marcarDevolvida(ctx, orderId);
+  if (typeof orderId === "string" && faltaId === undefined) {
+    const valor = emMinor(corpo["valor_minor"]);
+    return valor === null ? CORPO_INVALIDO : await deps.preparacao.marcarDevolvida(ctx, orderId, valor);
+  }
   if (typeof faltaId !== "string" || orderId !== undefined) return CORPO_INVALIDO;
   if (saida === undefined && contactId === undefined) return await deps.preparacao.fecharFalta(ctx, faltaId);
   if (typeof contactId !== "string" || !eSaidaDaFalta(saida)) return CORPO_INVALIDO;

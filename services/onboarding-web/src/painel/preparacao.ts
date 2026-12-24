@@ -36,7 +36,9 @@ export interface EncomendaAPreparar {
   readonly version: number;
   readonly entregaModo: string;
   readonly criadoAt: string;
+  /** O que há a preparar, já sem o que o cliente aceitou não levar. */
   readonly linhas: readonly LinhaAPreparar[];
+  readonly semEle: readonly LinhaAPreparar[];
   /** `null` enquanto a preparação não começou. */
   readonly preparacao: {
     readonly estado: string;
@@ -44,7 +46,7 @@ export interface EncomendaAPreparar {
     readonly prazoAt: string;
     readonly atrasada: boolean;
   } | null;
-  /** `false` quando só está na lista por haver uma diferença por devolver. */
+  /** `false` quando já não se prepara: há uma diferença por devolver, ou parou a meio. */
   readonly prepara: boolean;
   readonly falta: {
     readonly id: string;
@@ -53,6 +55,7 @@ export interface EncomendaAPreparar {
     readonly valorMinor: bigint;
   } | null;
   readonly porDevolverMinor: bigint;
+  readonly devolvidoMinor: bigint;
 }
 
 export interface ListaDePreparacoes {
@@ -70,7 +73,7 @@ export type Accao =
   | { readonly tipo: "passo"; readonly orderId: string; readonly para: string; readonly version: number }
   | { readonly tipo: "falta"; readonly orderId: string; readonly linhas: readonly { readonly sku: string; readonly qty: number }[] }
   | { readonly tipo: "resolvida"; readonly faltaId: string }
-  | { readonly tipo: "devolvida"; readonly orderId: string }
+  | { readonly tipo: "devolvida"; readonly orderId: string; readonly valorMinor: bigint }
   | { readonly tipo: "reembolso"; readonly orderId: string; readonly version: number };
 
 /** O que a página pede ao COM. O tenant é o da sessão, como no `Comercio`. */
@@ -99,13 +102,25 @@ export const TEXTOS_DAS_RECUSAS: Readonly<Record<string, string>> = {
   conferencia_em_falta: "Falta conferir a encomenda. Se a loja não confere, desligue a conferência nas definições.",
   artigo_em_falta: "Há um artigo em falta por resolver. Resolva-o antes de dar a encomenda por pronta.",
   sem_preparacao: "A preparação ainda não começou. Recarregue a página.",
-  ja_pronta: "A encomenda já está pronta, e o cliente já foi avisado. Fale com o cliente.",
+  ja_pronta: "A encomenda já foi dada por pronta. Fale com o cliente.",
   falta_por_resolver: "Já há um artigo em falta por resolver nesta encomenda.",
   falta_ja_resolvida: "O cliente já respondeu a este artigo em falta. Recarregue a página.",
   saida_indisponivel: "Essa escolha já não está disponível. Recarregue a página.",
   linhas_erradas: "Confirme as quantidades: não podem passar das que a encomenda tem.",
   falta_desconhecida: "Este artigo em falta já não existe. Recarregue a página.",
+  diferenca_mudou: "O valor por devolver mudou entretanto. Recarregue a página para ver o novo.",
 };
+
+/** Porque uma encomenda que a loja já preparava parou. As outras chaves são de encomendas por pagar. */
+const PARADAS: Readonly<Record<string, string>> = {
+  expirada: "O prazo para pagar acabou, e a encomenda expirou.",
+  cancelada: "A encomenda foi cancelada.",
+};
+const MUDOU_DE_MEIO = "O cliente deixou de pagar em dinheiro, e o pagamento ainda não chegou. A preparação continua quando chegar.";
+
+/** O aviso ao cliente nem sempre sai, e a loja não pode contar com ele. */
+const QUANDO_SE_AVISA =
+  "O cliente só é avisado se tiver escrito nas últimas 24 horas e se nenhum colega estiver a falar com ele. Nos outros casos, avise-o a loja.";
 
 const ERROS = {
   campos: "Escreva quantas unidades faltam, com um número inteiro.",
@@ -160,7 +175,7 @@ function botaoDoPasso(para: string, texto: string, confirmar = ""): string {
 function passos(e: EncomendaAPreparar, conferencia: boolean): string {
   const estado = e.preparacao?.estado;
   if (!e.prepara || estado === "pronta" || e.falta !== null) return "";
-  const pronta = botaoDoPasso("pronta", "Está pronta", "A encomenda está mesmo pronta? O cliente é avisado já, e não se volta atrás.");
+  const pronta = botaoDoPasso("pronta", "Está pronta", `A encomenda está mesmo pronta? Não se volta atrás. ${QUANDO_SE_AVISA}`);
   const botoes =
     estado === undefined
       ? [botaoDoPasso("em_preparacao", "Começar a preparar")]
@@ -183,28 +198,39 @@ function formularioDaFalta(e: EncomendaAPreparar): string {
     .join("\n");
   return `<details><summary>Falta um artigo</summary><form class="accao" data-accao="falta" data-encomenda="${escapar(e.orderId)}">
 <p>Quantas unidades faltam de cada um?</p>${campos}
-<button type="submit" data-confirmar="Avisar o cliente de que faltam estes artigos?">Avisar o cliente</button>${SAIDA}</form></details>`;
+<button type="submit" data-confirmar="Registar que faltam estes artigos? ${QUANDO_SE_AVISA}">Registar a falta</button>${SAIDA}</form></details>`;
 }
 
 function blocoDaFalta(e: EncomendaAPreparar): string {
   const { falta } = e;
   if (falta === null) return "";
   const resolvida = `<form class="accao" data-accao="resolvida" data-falta="${escapar(falta.id)}">
-<button type="submit" data-confirmar="Já combinou com o cliente, ou encontrou o artigo? A preparação continua com a encomenda inteira.">Já está resolvido</button>${SAIDA}</form>`;
-  const artigos = `${escapar(linhasEmTexto(falta.linhas))} (${escapar(kz(falta.valorMinor))})`;
+<button type="submit" data-confirmar="Já falou com o cliente, ou encontrou o artigo? A KAMBÁ não o avisa disto. A preparação continua com a encomenda inteira.">Já está resolvido</button>${SAIDA}</form>`;
+  const valor = falta.valorMinor > 0n ? ` (${escapar(kz(falta.valorMinor))})` : "";
+  const artigos = `${escapar(linhasEmTexto(falta.linhas))}${valor}`;
+  const descontar = e.devolvidoMinor > 0n ? ` Já devolveu ${kz(e.devolvidoMinor)} desta encomenda: desconte-os.` : "";
   if (!falta.pedeReembolso) {
     return `<p class="aviso">Em falta: ${artigos}. O cliente ainda não decidiu.</p>${resolvida}`;
   }
   return `<p class="aviso">Em falta: ${artigos}. O cliente pediu o reembolso.</p>
 <form class="accao" data-accao="reembolso" data-encomenda="${escapar(e.orderId)}" data-versao="${e.version}">
-<button type="submit" data-confirmar="Aceitar o reembolso da encomenda inteira? A encomenda deixa de se preparar. A KAMBÁ não move o dinheiro: é a loja que o devolve.">Aceitar o reembolso</button>${SAIDA}</form>${resolvida}`;
+<button type="submit" data-confirmar="Aceitar o reembolso da encomenda inteira? A encomenda deixa de se preparar. A KAMBÁ não move o dinheiro: é a loja que o devolve.${escapar(descontar)}">Aceitar o reembolso</button>${SAIDA}</form>${resolvida}`;
 }
 
 function blocoDaDiferenca(e: EncomendaAPreparar): string {
   if (e.porDevolverMinor <= 0n) return "";
   return `<p class="aviso">Por devolver ao cliente: ${escapar(kz(e.porDevolverMinor))}, dos artigos que faltaram.</p>
-<form class="accao" data-accao="devolvida" data-encomenda="${escapar(e.orderId)}">
+<form class="accao" data-accao="devolvida" data-encomenda="${escapar(e.orderId)}" data-valor="${e.porDevolverMinor}">
 <button type="submit" data-confirmar="Já devolveu este valor ao cliente? A KAMBÁ não move o dinheiro: isto só regista que a loja o devolveu.">Já devolvi</button>${SAIDA}</form>`;
+}
+
+/** O que a loja tem de saber quando uma encomenda que já preparava deixa de se preparar. */
+function blocoDaParada(e: EncomendaAPreparar): string {
+  if (e.prepara || e.preparacao === null || e.porDevolverMinor > 0n) return "";
+  const razao = PARADAS[e.estado];
+  return razao === undefined
+    ? `<p class="aviso">Pare de preparar. ${MUDOU_DE_MEIO}</p>`
+    : `<p class="aviso">Não a prepare nem a entregue. ${razao}</p>`;
 }
 
 function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
@@ -218,9 +244,10 @@ function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
         ? `<p class="aviso">Passou do prazo da loja (${quando(p.prazoAt)}) e ainda não está pronta.</p>`
         : `<p>Preparar até ${quando(p.prazoAt)}.</p>`;
   const linhas = e.linhas.map((l) => `<li>${l.qty} × ${escapar(l.nome)}</li>`).join("");
+  const semEle = e.semEle.length === 0 ? "" : `<p>Segue sem: ${escapar(linhasEmTexto(e.semEle))}.</p>`;
   return `<div class="cartao"><h3>Encomenda ${escapar(e.numeroPublico)}</h3>
 <p>Preparação: <strong>${escapar(estado)}</strong>${pagamento === "" ? "" : `<br>Pagamento: <strong>${pagamento}</strong>`}<br>${e.entregaModo === "entrega" ? "Para entregar" : "Para levantar na loja"}, pedida a ${quando(e.criadoAt)}</p>
-<ul>${linhas}</ul>${prazo}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
+<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
 }
 
 export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string {
@@ -235,8 +262,8 @@ export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string
   return moldura(
     nonce,
     "Preparação",
-    `${lembrete}<p>Uma encomenda paga entra aqui sozinha. Uma que se paga em dinheiro começa quando carregar em «Começar a preparar».</p>
-<h2>Por preparar</h2>${l.haMais ? `<p>Mostram-se as ${l.encomendas.length} mais antigas. As outras aparecem à medida que estas saem.</p>` : ""}${abertas.length === 0 ? "<p>Não há encomendas por preparar.</p>" : cartoes(abertas)}
+    `${lembrete}<p>Uma encomenda paga entra aqui sozinha. Uma que se paga em dinheiro começa quando carregar em «Começar a preparar». Uma paga há mais de duas semanas e por começar não aparece.</p>
+<h2>Por preparar</h2>${l.haMais ? `<p>Mostram-se ${l.encomendas.length} encomendas, das por preparar às prontas. As outras aparecem à medida que estas saem.</p>` : ""}${abertas.length === 0 ? "<p>Não há encomendas por preparar.</p>" : cartoes(abertas)}
 ${prontas.length === 0 ? "" : `<h2>Prontas</h2>${cartoes(prontas)}`}`,
     `<script nonce="${escapar(nonce)}">${GUIAO_DA_PREPARACAO}</script>`,
   );
@@ -258,7 +285,7 @@ export function lerAccao(corpo: unknown): Accao | null {
     case "resolvida":
       return { tipo: "resolvida", faltaId: texto("falta") };
     case "devolvida":
-      return { tipo: "devolvida", orderId };
+      return /^[0-9]{1,18}$/.test(texto("valor")) ? { tipo: "devolvida", orderId, valorMinor: BigInt(texto("valor")) } : null;
     case "falta": {
       const linhas = Object.keys(c)
         .filter((nome) => nome.startsWith(CAMPO_DA_FALTA) && texto(nome) !== "")
@@ -369,7 +396,7 @@ export function rotasDaPreparacao(app: Hono, o: OpcoesDaPreparacao): void {
     const accao = lerAccao(corpo);
     if (accao === null) return responder(400, { erro: "campos", texto: ERROS.campos }, renovar);
 
-    const desfecho = await o.idempotencia.uma(tenantId, chave, `preparacao\u0000${JSON.stringify(accao)}`, async (): Promise<Guardada> => {
+    const desfecho = await o.idempotencia.uma(tenantId, chave, `preparacao\u0000${JSON.stringify(corpo)}`, async (): Promise<Guardada> => {
       if (await sessao.revogada()) return { estado: 401, corpo: { erro: "sessao" }, guardar: false };
       return guardada(await com.preparar(tenantId, actor, accao));
     });

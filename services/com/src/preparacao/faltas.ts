@@ -5,7 +5,7 @@
  * registarFalta(c, orderId, linhas)     a loja diz o que falta; emite order.exception
  * escolherSaida(c, contactId, ...)      o cliente escolheu uma das saídas que a loja activou
  * fecharFalta(c, faltaId)               a loja resolveu de outra forma
- * marcarDevolvida(c, orderId)           a loja já devolveu a diferença
+ * marcarDevolvida(c, orderId, valor)    a loja já devolveu a diferença que a página lhe mostrou
  * ```
  *
  * **Nada aqui move dinheiro** (ADR-004). «Pedir reembolso» é um pedido: quem abre o caso é o
@@ -19,7 +19,9 @@ import { EMISSOES, emitir, payloadDeArtigoEmFalta } from "../orders/eventos.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
 import {
   SQL_DEVOLVER_DIFERENCA,
+  SQL_DIFERENCA,
   SQL_ENCOMENDA_DA_FALTA,
+  SQL_ESCOLHER_SAIDA,
   SQL_FALTAS_DA_ENCOMENDA,
   SQL_REGISTAR_FALTA,
   SQL_RESOLVER_FALTA,
@@ -34,7 +36,9 @@ export interface PedidoDeFalta {
   readonly qty: number;
 }
 
-export type RespostaDaFalta = { readonly feito: true; readonly faltaId: string } | Recusada;
+export type RespostaDaFalta =
+  | { readonly feito: true; readonly faltaId: string; readonly numeroPublico?: string }
+  | Recusada;
 
 type Linha = Readonly<Record<string, unknown>>;
 
@@ -46,6 +50,7 @@ export function linhasDe(bruto: unknown): readonly LinhaEmFalta[] {
     nome: String(l["nome"] ?? ""),
     qty: Number(l["qty"]),
     precoMinor: BigInt(String(l["preco_minor"])),
+    ...(l["origem_preco"] === "cotacao_dono" ? { cotada: true } : {}),
   }));
 }
 
@@ -63,6 +68,19 @@ export function semAsFaltas(
   });
 }
 
+/**
+ * O pedaço de uma linha que falta. Uma cotação é um preço para a quantidade inteira, e «dez cotadas
+ * não dizem nada sobre três» (`cart.ts`): de uma parte dela não se inventa o valor, e fica zero.
+ */
+const pedaco = (linha: LinhaEmFalta, qty: number): LinhaEmFalta => ({
+  ...linha,
+  qty,
+  precoMinor: linha.cotada === true && qty < linha.qty ? 0n : linha.precoMinor,
+});
+
+/** Falta uma parte de uma linha cotada, e o valor dela só a loja o sabe. */
+const semValor = (l: LinhaEmFalta): boolean => l.cotada === true && l.precoMinor === 0n;
+
 /** O pedido da loja em linhas da encomenda, ou `null` se pede o que lá não está. */
 export function linhasPedidas(
   restam: readonly LinhaEmFalta[],
@@ -76,7 +94,7 @@ export function linhasPedidas(
     for (const linha of restam) {
       if (linha.sku !== sku || porTirar === 0) continue;
       const daqui = Math.min(linha.qty, porTirar);
-      faltam.push({ ...linha, qty: daqui });
+      faltam.push(pedaco(linha, daqui));
       porTirar -= daqui;
     }
     if (porTirar > 0) return null;
@@ -85,7 +103,7 @@ export function linhasPedidas(
 }
 
 export const valorDe = (linhas: readonly LinhaEmFalta[]): bigint =>
-  linhas.reduce((soma, l) => soma + l.precoMinor * BigInt(l.qty), 0n);
+  linhas.reduce((soma, l) => soma + (l.cotada === true ? l.precoMinor : l.precoMinor * BigInt(l.qty)), 0n);
 
 interface FaltaLida {
   readonly id: string;
@@ -108,7 +126,10 @@ export async function faltasDaEncomenda(
 
 /**
  * As saídas que se oferecem agora: as que a loja activou, só numa encomenda paga, e «seguir»
- * só se fica alguma coisa por levar. Vazia, a conversa vai para um colega.
+ * só se fica alguma coisa por levar e a diferença tem valor. Vazia, a conversa vai para um colega.
+ *
+ * Numa encomenda em numerário por pagar não se oferece nenhuma: o total que a loja vai receber não
+ * se muda sozinho, e registar outro era escrever um pagamento que não aconteceu.
  */
 export async function saidasDaFalta(
   cliente: ClienteSql,
@@ -121,9 +142,10 @@ export async function saidasDaFalta(
     ENCOMENDAS_FALTA_SEGUIR,
     ENCOMENDAS_FALTA_REEMBOLSO,
   ]);
-  const restam = semAsFaltas(linhasDe(encomenda["lines_snapshot"]), faltas.flatMap((f) => f.linhas));
+  const emFalta = faltas.flatMap((f) => f.linhas);
+  const restam = semAsFaltas(linhasDe(encomenda["lines_snapshot"]), emFalta);
   return [
-    ...(seguir?.valor === true && restam.length > 0 ? (["seguir_sem_ele"] as const) : []),
+    ...(seguir?.valor === true && restam.length > 0 && !emFalta.some(semValor) ? (["seguir_sem_ele"] as const) : []),
     ...(reembolso?.valor === true ? (["pedir_reembolso"] as const) : []),
   ];
 }
@@ -145,7 +167,15 @@ export async function registarFalta(
   if (linhas === null) return recusada("linhas_erradas");
   const nova = await lerLinha(c, SQL_REGISTAR_FALTA, [
     orderId,
-    JSON.stringify(linhas.map((l) => ({ ...l, precoMinor: undefined, preco_minor: l.precoMinor.toString() }))),
+    JSON.stringify(
+      linhas.map(({ sku, nome, qty, precoMinor, cotada }) => ({
+        sku,
+        nome,
+        qty,
+        preco_minor: precoMinor.toString(),
+        ...(cotada === true ? { origem_preco: "cotacao_dono" } : {}),
+      })),
+    ),
     valorDe(linhas).toString(),
     c.actor.kind,
     c.actor.id,
@@ -159,10 +189,11 @@ export async function registarFalta(
   return { feito: true, faltaId };
 }
 
-/** A encomenda e a falta, trancadas por esta ordem. `null` se a falta não é desta loja. */
+/** A encomenda, a preparação e a falta, trancadas por esta ordem. `null` se a falta não é desta loja. */
 async function trancarFalta(c: Contexto, faltaId: string): Promise<{ encomenda: Linha; falta: Linha } | null> {
   const dela = await lerLinha(c, SQL_ENCOMENDA_DA_FALTA, [faltaId]);
   const encomenda = dela === null ? null : await lerLinha(c, SQL_TRANCAR_ENCOMENDA, [dela["order_id"]]);
+  if (encomenda !== null) await trancarPreparacao(c, String(encomenda["id"]));
   const falta = encomenda === null ? null : await lerLinha(c, SQL_TRANCAR_FALTA, [faltaId]);
   return encomenda === null || falta === null ? null : { encomenda, falta };
 }
@@ -179,13 +210,16 @@ export async function escolherSaida(
 ): Promise<RespostaDaFalta> {
   const lida = await trancarFalta(c, faltaId);
   if (lida === null || String(lida.encomenda["contact_id"]) !== contactId) return recusada("falta_desconhecida");
+  const numeroPublico = String(lida.encomenda["numero_publico"]);
   const antes = lida.falta["resolucao"] ?? null;
-  if (antes !== null) return antes === saida ? { feito: true, faltaId } : recusada("falta_ja_resolvida");
+  if (antes !== null) {
+    return antes === saida ? { feito: true, faltaId, numeroPublico } : { ...recusada("falta_ja_resolvida"), numeroPublico };
+  }
   const faltas = await faltasDaEncomenda(c.cliente, c.tenantId, String(lida.encomenda["id"]));
   const saidas = await saidasDaFalta(c.cliente, c.tenantId, lida.encomenda, faltas);
-  if (!saidas.includes(saida)) return recusada("saida_indisponivel");
-  await lerLinha(c, SQL_RESOLVER_FALTA, [faltaId, saida, `cliente:${contactId}`]);
-  return { feito: true, faltaId };
+  if (!saidas.includes(saida)) return { ...recusada("saida_indisponivel"), numeroPublico };
+  await lerLinha(c, SQL_ESCOLHER_SAIDA, [faltaId, saida, `cliente:${contactId}`, saida]);
+  return { feito: true, faltaId, numeroPublico };
 }
 
 /** A loja encontrou o artigo, trocou-o ou combinou outra coisa. Também fecha um reembolso só pedido. */
@@ -199,8 +233,22 @@ export async function fecharFalta(c: Contexto, faltaId: string): Promise<Respost
   return { feito: true, faltaId };
 }
 
-/** A loja já devolveu a diferença. Repetido, não muda nada. */
-export async function marcarDevolvida(c: Contexto, orderId: string): Promise<{ readonly feito: true }> {
+/**
+ * A loja já devolveu a diferença. O `valorMinor` é o que a página lhe mostrou: se entretanto o
+ * cliente aceitou seguir sem outro artigo, recusa-se, para a loja ver o valor novo. Repetido, não
+ * muda nada.
+ */
+export async function marcarDevolvida(
+  c: Contexto,
+  orderId: string,
+  valorMinor: bigint,
+): Promise<{ readonly feito: true } | Recusada> {
+  // A escolha do cliente também tranca a preparação: o que se conta é o que se marca.
+  await lerLinha(c, SQL_TRANCAR_ENCOMENDA, [orderId]);
+  await trancarPreparacao(c, orderId);
+  const falta = BigInt(String((await lerLinha(c, SQL_DIFERENCA, [orderId]))?.["diferenca"] ?? 0));
+  if (falta === 0n) return { feito: true };
+  if (falta !== valorMinor) return recusada("diferenca_mudou");
   await c.cliente.query(SQL_DEVOLVER_DIFERENCA, [c.tenantId, orderId, c.actor.id]);
   return { feito: true };
 }

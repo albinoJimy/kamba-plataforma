@@ -11,10 +11,14 @@ import { pontoDaEncomenda, type PontoEscolhido } from "../levantamento/escolha.t
 import type { ClienteSql } from "../orders/contrato.ts";
 import { SQL_LISTAR_PREPARACOES, SQL_PREPARACAO_DA_CONVERSA } from "./consultas.ts";
 import type { EstadoDaPreparacao, LinhaEmFalta, SaidaDaFalta } from "./contrato.ts";
-import { faltasDaEncomenda, linhasDe, saidasDaFalta, valorDe } from "./faltas.ts";
+import { faltasDaEncomenda, linhasDe, saidasDaFalta, semAsFaltas, valorDe } from "./faltas.ts";
 
-/** Quantas encomendas a página mostra. As que não cabem são as prontas, que ficam no fim. *Proposta*. */
+/** Quantas encomendas a página mostra. As primeiras a não caber são as prontas mais antigas. *Proposta*. */
 export const ENCOMENDAS_A_PREPARAR_POR_PAGINA = 100;
+/** Uma paga por começar há mais dias do que estes já não é trabalho por fazer. *Proposta*. */
+export const DIAS_POR_COMECAR = 14;
+/** Quantos dias fica à vista uma que a loja preparava e que deixou de se preparar. *Proposta*. */
+export const DIAS_DA_PARADA = 3;
 
 export interface EncomendaAPreparar {
   readonly orderId: string;
@@ -25,7 +29,10 @@ export interface EncomendaAPreparar {
   readonly meioPagamento: string | null;
   readonly entregaModo: string;
   readonly criadoAt: string;
+  /** O que a loja tem de preparar: a encomenda, menos o que o cliente aceitou não levar. */
   readonly linhas: readonly LinhaEmFalta[];
+  /** O que faltou, e o cliente aceitou não levar. */
+  readonly semEle: readonly LinhaEmFalta[];
   /** `null` enquanto a preparação não começou. */
   readonly preparacao: {
     readonly estado: EstadoDaPreparacao;
@@ -34,7 +41,7 @@ export interface EncomendaAPreparar {
     /** Passou o prazo da loja sem ficar pronta. */
     readonly atrasada: boolean;
   } | null;
-  /** `false` quando só está na lista por haver uma diferença por devolver. */
+  /** `false` quando já não se prepara: há uma diferença por devolver, ou parou a meio. */
   readonly prepara: boolean;
   readonly falta: {
     readonly id: string;
@@ -44,6 +51,8 @@ export interface EncomendaAPreparar {
   } | null;
   /** O valor dos artigos que faltaram numa encomenda paga que seguiu sem eles. */
   readonly porDevolverMinor: bigint;
+  /** O que a loja já disse ter devolvido: quem aceita depois o reembolso inteiro tem de o descontar. */
+  readonly devolvidoMinor: bigint;
 }
 
 export interface ListaDePreparacoes {
@@ -61,6 +70,8 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): Encom
   const estado = textoOuNulo(l["estado"]) as EstadoDaPreparacao | null;
   const prazoAt = instante(l["prazo_at"]);
   const linhasEmFalta = linhasDe(l["linhas_em_falta"]);
+  const aceites = (l["sem_ele"] ?? []) as string | readonly unknown[];
+  const semEle = ((typeof aceites === "string" ? JSON.parse(aceites) : aceites) as unknown[]).flatMap(linhasDe);
   return {
     orderId: String(l["id"]),
     numeroPublico: String(l["numero_publico"]),
@@ -69,7 +80,8 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): Encom
     meioPagamento: textoOuNulo(l["meio_pagamento"]),
     entregaModo: String(l["entrega_modo"]),
     criadoAt: instante(l["criado_at"]),
-    linhas: linhasDe(l["lines_snapshot"]),
+    linhas: semAsFaltas(linhasDe(l["lines_snapshot"]), semEle),
+    semEle,
     preparacao:
       estado === null
         ? null
@@ -90,11 +102,17 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): Encom
             valorMinor: valorDe(linhasEmFalta),
           },
     porDevolverMinor: BigInt(String(l["diferenca"])),
+    devolvidoMinor: BigInt(String(l["devolvido"])),
   };
 }
 
 export async function listarPreparacoes(cliente: ClienteSql, tenantId: string, agora: Date): Promise<ListaDePreparacoes> {
-  const { rows } = await cliente.query(SQL_LISTAR_PREPARACOES, [tenantId, ENCOMENDAS_A_PREPARAR_POR_PAGINA + 1]);
+  const { rows } = await cliente.query(SQL_LISTAR_PREPARACOES, [
+    tenantId,
+    ENCOMENDAS_A_PREPARAR_POR_PAGINA + 1,
+    DIAS_POR_COMECAR,
+    DIAS_DA_PARADA,
+  ]);
   const [conferencia, prazo] = await lerDefinicoes(cliente, tenantId, [ENCOMENDAS_CONFERENCIA, ENCOMENDAS_PRAZO]);
   return {
     encomendas: rows.slice(0, ENCOMENDAS_A_PREPARAR_POR_PAGINA).map((l) => comoEncomenda(l, agora)),
@@ -110,9 +128,10 @@ export interface PreparacaoAoCliente {
   readonly entregaModo: string;
   /** Onde se levanta. `null` numa entrega, ou numa encomenda sem ponto. */
   readonly ponto: PontoEscolhido | null;
-  /** O artigo em falta sem resposta, com o que se pode escolher. */
+  /** O artigo em falta que prende a encomenda: por responder, ou com o reembolso já pedido. */
   readonly falta: {
     readonly id: string;
+    readonly pedeReembolso: boolean;
     readonly linhas: readonly LinhaEmFalta[];
     readonly saidas: readonly SaidaDaFalta[];
   } | null;
@@ -128,7 +147,7 @@ export async function preparacaoAoCliente(
   const [linha] = await l.repo.noTenant(SQL_PREPARACAO_DA_CONVERSA, [orderId]);
   if (linha === undefined) return null;
   const faltas = await faltasDaEncomenda(l.emitir, tenantId, orderId);
-  const aberta = faltas.find((f) => f.resolucao === null);
+  const aberta = faltas.find((f) => !f.aceite);
   return {
     estado: String(linha["estado"]) as EstadoDaPreparacao,
     entregaModo: String(linha["entrega_modo"]),
@@ -136,6 +155,11 @@ export async function preparacaoAoCliente(
     falta:
       aberta === undefined
         ? null
-        : { id: aberta.id, linhas: aberta.linhas, saidas: await saidasDaFalta(l.emitir, tenantId, linha, faltas) },
+        : {
+            id: aberta.id,
+            pedeReembolso: aberta.resolucao !== null,
+            linhas: aberta.linhas,
+            saidas: aberta.resolucao === null ? await saidasDaFalta(l.emitir, tenantId, linha, faltas) : [],
+          },
   };
 }

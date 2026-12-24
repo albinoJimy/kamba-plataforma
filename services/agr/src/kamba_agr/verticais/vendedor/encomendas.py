@@ -29,6 +29,7 @@ from ...tls.preparacao import (
     nota_do_numerario,
     opcoes_da_falta,
     saida_do_toque,
+    texto_da_escolha,
 )
 from ...validador.render import PREFIXO_DE_ENCOMENDA, PREFIXO_DE_PAGO
 from .apoio import (
@@ -129,7 +130,9 @@ async def _preparacao(
     if lida.preparacao is None or lida.contact_id.lower() != str(estado["contact_id"]).lower():
         return nada
     falta = lida.preparacao.falta
-    if falta is not None:
+    if falta is not None and falta.pede_reembolso:
+        frases, linhas, depois, ids = (TEXTOS_DA_PREPARACAO["reembolso_pedido"],), (), None, ()
+    elif falta is not None:
         frases = (TEXTOS_DA_PREPARACAO["falta"],)
         linhas = falta.linhas
         depois = TEXTOS_DA_PREPARACAO["falta_escolher" if falta.saidas else "falta_em_curso"]
@@ -264,7 +267,7 @@ def payment_resume(deps: Dependencias):
         """KAM-406: o que o cliente escolheu num artigo em falta. Repetir o toque nao muda nada."""
         saida, falta_id = saida_do_toque(valor)
         try:
-            motivo = await asyncio.to_thread(
+            motivo, numero = await asyncio.to_thread(
                 deps.encomenda_a_pagar.escolher_saida,
                 tenant_id=str(estado["tenant_id"]),
                 contact_id=str(estado["contact_id"]),
@@ -276,10 +279,10 @@ def payment_resume(deps: Dependencias):
             return _com_colega(TEXTOS_DA_PREPARACAO["por_registar"])
         if motivo is None:
             feito = "segue_sem_ele" if saida == "seguir_sem_ele" else "reembolso_pedido"
-            return _com_colega(TEXTOS_DA_PREPARACAO[feito])
+            return _com_colega(texto_da_escolha(TEXTOS_DA_PREPARACAO[feito], falta_id, numero))
         # Uma falta de outra pessoa responde como uma que ja nao se oferece.
         recusa = "ja_resolvida" if motivo == "falta_ja_resolvida" else "saida_indisponivel"
-        return _com_colega(TEXTOS_DA_PREPARACAO[recusa])
+        return _com_colega(texto_da_escolha(TEXTOS_DA_PREPARACAO[recusa], falta_id, numero))
 
     async def _fechada(estado: dict[str, Any], numero: str) -> dict[str, Any]:
         """Um botao antigo de um pedido que ja fechou, ou o numero de outra pessoa."""
