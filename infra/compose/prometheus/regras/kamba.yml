@@ -99,8 +99,15 @@ groups:
       #
       # NAO substitui a sonda externa: uma sonda de dentro da pilha nao ve o que
       # o cliente ve, e a caixa do criterio 5 continua vazia.
+      #
+      # **So conta uma leitura com menos de 60 s** (KAM-463). Uma instalacao que
+      # troca tambem o Prometheus deixa o ultimo `up` 0 do Pod antigo sem marca de
+      # fim, e ele valia mais 5 min: passava os 2 min e dava um P1 por um Pod ja
+      # substituido (medido em `staging`, 2026-12-24). Um alvo mesmo em baixo tem um
+      # 0 novo a cada 30 s (`scrape_interval`), e dispara no mesmo prazo. Os 60 s
+      # sao dois intervalos: se o intervalo subir, este numero sobe com ele.
       - alert: alvo_em_baixo
-        expr: 'up == 0'
+        expr: 'up == 0 and time() - timestamp(up) < 60'
         for: 2m
         labels:
           severity: P1
