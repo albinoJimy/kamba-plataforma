@@ -22,7 +22,7 @@ MUDADO = INSTALADO | {"imagens": "j"}
 OK = {"ok": True, "instalado": INSTALADO, "ate": "h"}
 PERDIDA = {"ok": False, "porque": "x"}
 #: Uma saida com o que nunca pode ir para o relatorio.
-SEGREDO = "+244900000001"
+SEGREDO = "999900000001"
 
 
 def fim(limpeza: dict | None = None, **mais) -> str:
