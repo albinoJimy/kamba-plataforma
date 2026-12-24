@@ -22,7 +22,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0121"
-down_revision = "0119"
+down_revision = "0120"
 branch_labels = None
 depends_on = None
 # So alarga um dominio: a versao anterior da aplicacao nao escreve a accao nova.
