@@ -72,10 +72,26 @@ _DECLARADAS: Final = (
             "nenhum",
             "acima_do_maximo",
             "falha_de_momento",
+            "prazo_passou",
+            "pagamento_indisponivel",
+            "sem_pedidos",
         ),
     ),
     Pergunta("menu"),
     Pergunta("repetida", textos=("qual_das_opcoes",)),
+    Pergunta(
+        "pedidos",
+        LISTA,
+        "cada linha leva o estado e o total, que um botão não mostra",
+        textos=("escolha_o_pedido", "ha_mais_pedidos"),
+    ),
+    Pergunta(
+        "pedido_pago",
+        LISTA,
+        "cada linha leva o estado e o total, que um botão não mostra",
+        textos=("qual_pagou", "um_de_cada_vez"),
+    ),
+    Pergunta("pedido_accoes", efeito=True),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -101,7 +117,7 @@ _DECLARADAS: Final = (
     Pergunta(
         "referencia_do_pedido",
         TEXTO,
-        "a referência vem da mensagem do pedido; escolher o pedido numa lista é do KAM-405",
+        "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
         textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
     ),
     Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
@@ -126,6 +142,9 @@ _DO_ID: Final = {
     "aceitar_orcamento:": "aceitar_orcamento",
     "falar_com_humano": "colega",
     "menu:": "menu",
+    "enc:": "pedidos",
+    "pago:": "pedido_pago",
+    "pagar:": "pedido_accoes",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as

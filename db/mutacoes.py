@@ -696,6 +696,9 @@ AG_VEN_CLASSIFICACAO = "services/agr/src/kamba_agr/verticais/vendedor/classifica
 AG_VEN_CANCELAMENTO = "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py"
 AG_VEN_FRASES = "services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py"
 AG_ESCOLHAS = 'services/agr/src/kamba_agr/escolhas.py'
+AG_ENCOMENDAS_ABERTAS = 'services/agr/src/kamba_agr/encomendas_abertas.py'
+AG_VEN_ENCOMENDAS = 'services/agr/src/kamba_agr/verticais/vendedor/encomendas.py'
+AG_VEN_POS_VENDA = 'services/agr/src/kamba_agr/verticais/vendedor/pos_venda.py'
 AG_OPCOES_ABERTAS = 'services/agr/src/kamba_agr/opcoes_abertas.py'
 AG_VEN_PESQUISA = "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py"
 AG_VEN_ESCOLHA = "services/agr/src/kamba_agr/verticais/vendedor/escolha.py"
@@ -5988,8 +5991,34 @@ MUTACOES = [
     # «2» depois de um artigo mostrado abria a segunda opcao da lista.
     # «aquela mais em conta» podia tirar um artigo do carrinho, ou cancelar.
     ('KAM-458: o modelo passa a poder tirar um artigo', AG_ESCOLHAS,
-     'for o in self.por_escrito if not o.id.startswith(PREFIXO_DE_RETIRAR))',
-     'for o in self.por_escrito)',
+     'startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))',
+     'startswith(PREFIXO_DE_PAGO)',
+     AGR_UNIT),
+    # «aquele mais em conta» declarava o pagamento de um pedido.
+    ('KAM-409: o modelo passa a poder dizer que pedido se pagou', AG_ESCOLHAS,
+     'startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))',
+     'startswith(PREFIXO_DE_RETIRAR)',
+     AGR_UNIT),
+    # O numero volta do canal: sem a procura, declarava-se a cobranca unica do contacto.
+    ('KAM-409: um toque no pedido de outra pessoa passa a declarar', AG_VEN_POS_VENDA,
+     '        if encomenda is None and not as_cegas:',
+     '        if False:',
+     AGR_UNIT),
+    ('KAM-409: um algarismo da referencia volta a escolher o pedido', AG_ESCOLHAS,
+     '(not de_pedidos and com_ele.search(_limpo(o.rotulo)))',
+     'com_ele.search(_limpo(o.rotulo))',
+     AGR_UNIT),
+    ('KAM-409: a quem diz que pagou volta a oferecer-se pagar', AG_VEN_ENCOMENDAS,
+     '"por_pagar": encomenda.estado == POR_PAGAR and not pagou,',
+     '"por_pagar": encomenda.estado == POR_PAGAR,',
+     AGR_UNIT),
+    ('KAM-409: a cobranca de outro contacto passa a sair', AG_VEN_ENCOMENDAS,
+     'if leitura.contact_id.lower() != str(estado["contact_id"]).lower():',
+     'if False:',
+     AGR_UNIT),
+    ('KAM-409: a leitura das encomendas deixa de conferir o contacto', AG_ENCOMENDAS_ABERTAS,
+     'if str(linha.get("contactId") or "").lower() != contact_id.lower():',
+     'if False:',
      AGR_UNIT),
     ('KAM-458: um numero solto passa a ser sempre a posicao', AG_ESCOLHAS,
      'return int(nucleo) if numero_e_posicao and re.fullmatch',
@@ -10562,6 +10591,10 @@ MODULOS_DO_AGR_UNIT = (
     "test_classificadores_do_vendedor",
     "test_checkpointer",
     "test_quantidade",
+    # KAM-409, pela mesma razao de sempre: sem estas duas linhas, as mutacoes `KAM-409:` e as
+    # `KAM-458:` das escolhas sobreviviam todas.
+    "test_escolhas",
+    "test_consulta_da_encomenda",
 )
 
 
@@ -10756,6 +10789,35 @@ def classificar(codigo: int, saida: str) -> tuple[str, str]:
     return f"apanhada ({len(falhas)})", falhas[0][:110]
 
 
+def _onde_cedeu(saida: str) -> str:
+    """O nome do teste e as linhas a volta do sinal: sem isto a noite diz que a
+    base cedeu e nao diz onde, e o registo da suite perde-se com a copia."""
+    linhas = saida.splitlines()
+    for i, linha in enumerate(linhas):
+        if any(sinal in linha.lower() for sinal in SINAIS_DE_CARGA):
+            testes = [l for l in linhas[: i + 1] if l.startswith(("FAIL: ", "ERROR: test", "ERROR: setUp"))]
+            return "\n".join(testes[-1:] + linhas[max(0, i - 12) : i + 7])
+    return ""
+
+
+def _provar(gate, nome: str) -> tuple[str, str]:
+    """Corre o gate, e **uma** segunda vez se a base cedeu a carga.
+
+    Uma prova invalida nao diz nada sobre a mutacao: nem que foi apanhada, nem
+    que sobreviveu. A noite de 2026-12-24 ficou vermelha por um `deadlock
+    detected` numa mutacao que, repetida, e apanhada. So conta o que a segunda
+    disser, com o mesmo criterio; uma mutacao que cause ela propria o
+    `deadlock` da invalida das duas vezes, e a noite fica vermelha na mesma.
+    """
+    codigo, saida = gate()
+    onde = _onde_cedeu(saida)
+    estado, detalhe = classificar(codigo, saida)
+    if estado != "PROVA INVALIDA" or not onde:
+        return estado, detalhe
+    print(f"a repetir `{nome}`: {detalhe}\n{onde}", flush=True)
+    return classificar(*gate())
+
+
 def correr(nome, ficheiro, velho, novo, suite="tests"):
     with tempfile.TemporaryDirectory() as tmp:
         copia = Path(tmp)
@@ -10765,7 +10827,7 @@ def correr(nome, ficheiro, velho, novo, suite="tests"):
         if texto.count(velho) != 1:
             return "MUTACAO NAO APLICAVEL", ""
         alvo.write_text(texto.replace(velho, novo), encoding="utf-8", newline="\n")
-        return classificar(*_gate(copia, suite))
+        return _provar(lambda: _gate(copia, suite), nome)
 
 
 def _suite(mutacao) -> str:
