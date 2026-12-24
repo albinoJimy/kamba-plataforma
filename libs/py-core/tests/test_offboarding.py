@@ -166,7 +166,7 @@ class Cursor:
             self.description = [("contact_id",), ("criado_at",)]
             self._linhas = list(b.linhas["clientes"]) if parametros[0] == A else []
         elif any(f"FROM platform.{t}" in sql for t in ("orders_mirror", "conversations", "consent_actual",
-                                                         "offer_terms", "contract_acceptance")):
+                                                         "offer_terms", "delivery_zones", "contract_acceptance")):
             assert "tenant_id = %s" in sql
             self.description = [("id",)]
         else:
@@ -264,7 +264,7 @@ class TestPacote(unittest.TestCase):
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
             self.assertEqual(len(ficheiros[f["nome"]]), f["bytes"])
-        self.assertEqual(manifesto["versao"], "1.3.0")
+        self.assertEqual(manifesto["versao"], "1.4.0")
         self.assertEqual(manifesto["coleccoes"], {"clientes": 1, "encomendas": 1, "ficheiros": 2})
         self.assertEqual(manifesto["indisponiveis"], [{"coleccao": "catalogo", "razao": RAZAO_SEM_CATALOGO}])
 
@@ -560,6 +560,7 @@ class TestExportacao(unittest.TestCase):
         # KAM-218: as ofertas e a prova de aceite do KAM-090 saem sempre, lidas
         # do tenant; o catalogo da Medusa continua indisponivel, pelo nome.
         self.assertIn("ofertas", r["manifesto"]["coleccoes"])
+        self.assertIn("zonas_de_entrega", r["manifesto"]["coleccoes"])
         self.assertIn("aceites", r["manifesto"]["coleccoes"])
         lidas = [s for s, p in base.instrucoes if "offer_terms" in s or "contract_acceptance" in s]
         self.assertEqual(len(lidas), 2)
@@ -800,7 +801,7 @@ class TestExportacaoComBytes(unittest.TestCase):
         sto, refs = _sto_com_objectos((A, b"foto-de-a"), (B, b"foto-de-b"))
         base = BaseFalsa({A: com_telefones(sto, A, fases(pendentes="concluida"))})
         r = exportar(lambda: Ligacao(base), lambda: Ligacao(base), A, sto, D0 + timedelta(days=2))
-        self.assertEqual(r["manifesto"]["versao"], "1.3.0")
+        self.assertEqual(r["manifesto"]["versao"], "1.4.0")
         from kamba_core.storage.port import Ctx
 
         pacote = b"".join(sto.get(Ctx(A), r["ref"]))

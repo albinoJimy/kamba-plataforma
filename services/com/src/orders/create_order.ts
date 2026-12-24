@@ -4,10 +4,11 @@
  * ```text
  * T1  lê o recibo: se já decide, responde por ele (KAM-451)
  *     senão, revalida preço, stock e o tecto do tenant
+ *     (e a zona de entrega, com a taxa que o cliente aceitou: KAM-396)
  *     INSERT order_intents … ON CONFLICT (tenant_id, intent_key) DO NOTHING
  *     perdeu?  ->  lê o recibo e decide (os casos da tabela)
  * --  Registo: criar a encomenda com metadata.intent_key   (não existe na Fase 0)
- * T2  escreve orders_mirror + order.created no outbox, e fecha o recibo
+ * T2  relê a zona, escreve orders_mirror + order.created no outbox, e fecha o recibo
  * ```
  *
  * ## São **duas** transacções e não uma, e é isso que faz disto uma *saga*
@@ -87,6 +88,12 @@ import {
   type Proposta,
   type RascunhoDoCarrinho,
 } from "./cart.ts";
+import {
+  comEntrega,
+  taxaAceite,
+  type MotivoDaEntrega,
+  type RecusaDaEntrega,
+} from "../entregas/index.ts";
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
 import {
   CHAVE_DO_TECTO_MANUAL,
@@ -272,6 +279,11 @@ export interface PedidoDeCriacao {
    * novo é precisamente cobrar um preço que o cliente não viu.
    */
   readonly totalEsperadoMinor: bigint;
+  /**
+   * A taxa de entrega que o cliente viu (KAM-396). **Vem se e só se há zona**: sem ela não
+   * se sabia se o que mudou foi a entrega ou um produto. Já está no `totalEsperadoMinor`.
+   */
+  readonly entregaEsperadaMinor?: bigint | undefined;
   /** O `cart_id` que o botão citou, para confronto por re-derivação. Opcional. */
   readonly cartId?: string;
 }
@@ -292,6 +304,11 @@ export interface EncomendaCriada {
   readonly numeroPublico: string;
   readonly estado: OrderState;
   readonly version: number;
+  /** As linhas, sem a entrega. Os três somam: `subtotalMinor + entregaMinor = totalMinor`. */
+  readonly subtotalMinor: bigint;
+  readonly entregaMinor: bigint;
+  /** A zona, com o nome que tinha quando a encomenda nasceu. `null` sem zona. */
+  readonly entregaZona: { readonly id: string; readonly nome: string } | null;
   readonly totalMinor: bigint;
   readonly currency: string;
   readonly confirmacaoDono: ConfirmacaoDoDono;
@@ -305,10 +322,27 @@ export interface EncomendaCriada {
 /** O resultado, em duas formas. O `erro` é do domínio desta operação. */
 export type ResultadoDaCriacao =
   | { readonly tipo: "ok"; readonly valor: EncomendaCriada }
-  | { readonly tipo: "erro"; readonly erro: ErroDaCriacao };
+  | RecusaDaCriacao;
 
-function recusar(codigo: ErroDaCriacao): ResultadoDaCriacao {
+/** Um código, e o que falta à entrega quando a causa é ela (KAM-396). */
+export interface RecusaDaCriacao {
+  readonly tipo: "erro";
+  readonly erro: ErroDaCriacao;
+  readonly entrega?: RecusaDaEntrega;
+}
+
+function recusar(codigo: ErroDaCriacao): RecusaDaCriacao {
   return { tipo: "erro", erro: codigo };
+}
+
+/**
+ * `true` se a recusa quer dizer «outra saga está a correr com esta chave».
+ *
+ * O `UPSTREAM_TIMEOUT` com `entrega` é outra coisa: a leitura das zonas passou o prazo, e
+ * ninguém está a criar a encomenda. Esperar por ela gastava os três segundos para nada.
+ */
+function outraEstaACorrer(recusa: RecusaDaCriacao): boolean {
+  return recusa.erro === "UPSTREAM_TIMEOUT" && recusa.entrega === undefined;
 }
 
 /**
@@ -381,6 +415,9 @@ export type AutoridadeDeStock = (
   e: Encomendas,
 ) => Promise<boolean>;
 
+/** O que o registo do serviço diz de uma entrega (KAM-396). `tentativa` é a repetição da T2. */
+export type DesfechoDaEntrega = "zona_aceite" | "tentativa" | MotivoDaEntrega;
+
 /** O que o `createOrder` recebe além do pedido. */
 export interface MontagemDaCriacao {
   readonly abrir: AbrirTransaccao;
@@ -396,6 +433,13 @@ export interface MontagemDaCriacao {
    * `garantido` e prendia o stock do `indicativo` para sempre.
    */
   readonly reservarNaCriacao?: boolean;
+  /**
+   * KAM-396 (`COM_ZONAS_DE_ENTREGA`): uma entrega pede uma zona activa da loja, e a taxa
+   * dela entra no total. **Desligado por omissão**, e então a entrega não tem taxa.
+   */
+  readonly zonasDeEntrega?: boolean;
+  /** O que aconteceu à entrega, para o registo do serviço. Sem zona nem destino. */
+  readonly avisoDaEntrega?: (desfecho: DesfechoDaEntrega) => void;
   /** O relógio. Injectável para que a fronteira da janela seja um ensaio. */
   readonly agora?: () => Date;
   /** A espera. Injectável para que o ensaio do `em_curso` não durma 3 s. */
@@ -535,12 +579,18 @@ function comoCriada(
   const snapshot = (
     typeof bruto === "string" ? JSON.parse(bruto) : (bruto ?? [])
   ) as readonly Record<string, unknown>[];
+  const totalMinor = BigInt(String(linha["total_minor"]));
+  const entregaMinor = BigInt(String(linha["entrega_minor"] ?? 0));
+  const zonaId = linha["entrega_zona_id"] ?? null;
   return {
     orderId: String(linha["id"]),
     numeroPublico: String(linha["numero_publico"]),
     estado: String(linha["estado"]) as OrderState,
     version: Number(linha["version"]),
-    totalMinor: BigInt(String(linha["total_minor"])),
+    subtotalMinor: totalMinor - entregaMinor,
+    entregaMinor,
+    entregaZona: zonaId === null ? null : { id: String(zonaId), nome: String(linha["entrega_zona_nome"]) },
+    totalMinor,
     currency: String(linha["currency"]),
     confirmacaoDono: String(linha["confirmacao_dono"]) as ConfirmacaoDoDono,
     linhas: snapshot.map((item) => ({
@@ -572,12 +622,12 @@ type DesfechoDaFase1 =
       readonly chave: string;
     }
   | { readonly tipo: "repeticao"; readonly orderId: string }
-  | { readonly tipo: "erro"; readonly erro: ErroDaCriacao };
+  | RecusaDaCriacao;
 
 /** O que a revalidação deu: a proposta de agora, ou a recusa. */
 type Revalidacao =
   | { readonly tipo: "ok"; readonly proposta: Proposta }
-  | { readonly tipo: "erro"; readonly erro: ErroDaCriacao };
+  | RecusaDaCriacao;
 
 /**
  * O recibo que já decide este pedido, ou `null` se nenhum decide (KAM-451).
@@ -602,7 +652,7 @@ async function decididoPorRecibo(
   return primeiro;
 }
 
-/** Preço, stock e tecto de agora (critério 6). Só lê. */
+/** Preço, entrega, stock e tecto de agora (critério 6). Só lê. */
 async function revalidar(
   e: Encomendas,
   m: MontagemDaCriacao,
@@ -613,7 +663,10 @@ async function revalidar(
   if (proposta.tipo === "erro") {
     return { tipo: "erro", erro: doDominio(proposta.erro) };
   }
-  const valor = proposta.valor;
+  // KAM-396. Antes do total: com a taxa mudada, o que o cliente tem de saber é que foi ela.
+  const taxa = await taxaAceite(e, pedido.rascunho, m.zonasDeEntrega === true, pedido.entregaEsperadaMinor);
+  if (taxa.tipo === "erro") return taxa;
+  const valor = comEntrega(proposta.valor, taxa.taxa);
 
   // O critério 6: «mudança devolve `PRICE_CHANGED` … e não cria».
   if (valor.totalMinor !== pedido.totalEsperadoMinor) {
@@ -906,6 +959,19 @@ export async function concluirIntencao(
     ? "pendente"
     : "nao_aplicavel";
 
+  // **KAM-396: a zona relê-se aqui**, na transacção que escreve. Entre as duas o dono pode
+  // desligá-la ou mudar-lhe o preço, e o cliente aceitou outro: não se cria, e o recibo
+  // fecha-se `falhada` para que a nova aceitação possa seguir já.
+  if (proposta.entrega !== null) {
+    const taxa = await taxaAceite(e, rascunho, true, proposta.entrega.precoMinor);
+    if (taxa.tipo === "erro") {
+      const falhadas = await e.repo.noTenant(SQL_FALHAR_INTENCAO_SEM_STOCK, [chaveActual]);
+      // O recibo já não estava em curso: outra saga fechou-o, e a encomenda dela é a resposta.
+      const existente = falhadas.length === 0 ? await encomendaDaChave(e, chaveActual, porPagar) : null;
+      return existente === null ? taxa : { tipo: "ok", valor: existente };
+    }
+  }
+
   // **KAM-279 (2A e 3A do KAM-277): a encomenda e a reserva nascem juntas, ou
   // nenhuma.** O *savepoint* abre antes da encomenda e fecha depois da reserva:
   // sem stock, desfaz-se a encomenda, o `order.created` do *outbox* e as linhas
@@ -920,6 +986,7 @@ export async function concluirIntencao(
       totalMinor: proposta.totalMinor,
       currency: proposta.currency,
       entregaModo: rascunho.entregaModo,
+      entrega: proposta.entrega,
       linhas: proposta.linhas.map((linha) => ({
         sku: linha.sku,
         nome: linha.nome,
@@ -1016,6 +1083,10 @@ export async function concluirIntencao(
       numeroPublico: estado.numeroPublico,
       estado: estado.estado,
       version: estado.version,
+      subtotalMinor: proposta.subtotalMinor,
+      entregaMinor: proposta.entrega?.precoMinor ?? 0n,
+      entregaZona:
+        proposta.entrega === null ? null : { id: proposta.entrega.zonaId, nome: proposta.entrega.zonaNome },
       totalMinor: estado.totalMinor,
       currency: estado.currency,
       confirmacaoDono: confirmacao,
@@ -1066,7 +1137,7 @@ async function esperarPorOutra(
       // é a de agora, e não se gasta o resto da espera para dizer «não sei».
       const visto = await decidirOuRevalidar(e, m, pedido, chaves, hash, relogio());
       if (visto.tipo === "erro") {
-        return visto.erro === "UPSTREAM_TIMEOUT" ? null : recusar(visto.erro);
+        return outraEstaACorrer(visto) ? null : visto;
       }
       if (visto.tipo !== "repeticao") return null;
       // O facto do critério 8 vale também aqui, e aponta para **outra**
@@ -1105,6 +1176,16 @@ export async function createOrder(
   m: MontagemDaCriacao,
   pedido: PedidoDeCriacao,
 ): Promise<ResultadoDaCriacao> {
+  const resultado = await criar(m, pedido);
+  if (resultado.tipo === "erro") {
+    if (resultado.entrega !== undefined) m.avisoDaEntrega?.(resultado.entrega.motivo);
+  } else if (resultado.valor.entregaZona !== null && !resultado.valor.repeticao) {
+    m.avisoDaEntrega?.("zona_aceite");
+  }
+  return resultado;
+}
+
+async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao> {
   const relogio = m.agora ?? (() => new Date());
   const agora = relogio();
 
@@ -1152,7 +1233,7 @@ export async function createOrder(
     // há uma saga viva com esta chave, e o que o critério 5 manda é esperar por
     // ela até três segundos e devolver a mesma resposta. Os outros códigos são
     // finais.
-    if (fase1.erro !== "UPSTREAM_TIMEOUT") return recusar(fase1.erro);
+    if (!outraEstaACorrer(fase1)) return fase1;
     return await esperarPorOutra(
       m,
       pedido,
@@ -1190,6 +1271,7 @@ export async function createOrder(
     // O recibo já está `em_curso`: desistir aqui fechava o carrinho dois minutos. Sem
     // ligação esta transacção não chegou a abrir, e tenta-se mais uma vez (KAM-452).
     if (!(erro instanceof LigacaoIndisponivelError)) throw erro;
+    if (pedido.rascunho.entregaZonaId !== undefined) m.avisoDaEntrega?.("tentativa");
     return await concluir();
   }
 }

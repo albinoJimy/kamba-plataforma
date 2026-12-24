@@ -1178,8 +1178,8 @@ class TestOTravaoDeUltimoRecurso(ComEncomendas):
         )
         self.assertEqual(len(linhas), 1)
         self.assertEqual(str(linhas[0][0]), encomenda)
-        # As oito colunas que a resposta precisa, pela ordem da cadeia.
-        self.assertEqual(len(linhas[0]), 8)
+        # As onze colunas que a resposta precisa, pela ordem da cadeia (KAM-396: as tres da entrega).
+        self.assertEqual(len(linhas[0]), 11)
         self.assertEqual(linhas[0][2], "criada")
 
     def test_a_leitura_pela_chave_nao_atravessa_tenants(self) -> None:

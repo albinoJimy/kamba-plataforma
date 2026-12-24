@@ -1746,6 +1746,25 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: As zonas de entrega (KAM-396). **Da aplicacao**, por coluna: o COM le, cria e
+#: altera como `kamba_app`. **Ninguem apaga**, nem o lote: ha encomendas que as
+#: apontam, e a tabela e catalogo, como a `offer_terms`.
+ESPERADO_POR_TABELA.update(
+    {
+        "delivery_zones": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: As importacoes por CSV (KAM-390). **Da aplicacao**, por coluna: o COM cria,
 #: avanca e fecha como `kamba_app`, e nao apaga. Quem apaga e a purga do
 #: encerramento, como `kamba_batch`, que so le o `tenant_id`.
@@ -2671,6 +2690,16 @@ COLUNAS_POR_PAPEL = {
     },
     ("kamba_batch", "onboarding_otp", "SELECT"): {"tenant_id"},
     ("kamba_batch", "painel_revogacao", "SELECT"): {"tenant_id"},
+    # KAM-396 (revisao das zonas de entrega). A moeda e os instantes sao da base, e
+    # a zona nao muda de loja nem de `id`.
+    ("kamba_app", "delivery_zones", "INSERT"): {
+        "tenant_id", "nome", "provincia", "municipio", "bairros", "preco_minor", "activa",
+        "actor_type", "actor_id",
+    },
+    ("kamba_app", "delivery_zones", "UPDATE"): {
+        "nome", "provincia", "municipio", "bairros", "preco_minor", "activa",
+        "actor_type", "actor_id",
+    },
     # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
     # `criado_at` e do servidor. O lote le so o `tenant_id` do `DELETE` da purga.
     ("kamba_app", "tenant_settings", "INSERT"): {
@@ -3358,6 +3387,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # KAM-390: um `GRANT UPDATE (criado_por)` a mais mudava quem responde pelos
     # precos na auditoria de uma importacao em curso.
     "catalog_imports",
+    # KAM-396: um `GRANT UPDATE (tenant_id)` a mais dava a zona de uma loja a outra.
+    "delivery_zones",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.
@@ -4005,6 +4036,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.contrato_evidencia": {"kamba_app"},
     "platform.conversations_is_test_nasce_falso": set(),
     "platform.definir_dono": {"kamba_identity"},
+    "platform.delivery_zones_auditar": set(),
+    "platform.delivery_zones_guardar": set(),
     "platform.deny_mutation": set(),
     "platform.dpa_em_falta": {"kamba_batch"},
     "platform.evento_emitido": {"kamba_batch"},

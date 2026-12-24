@@ -48,6 +48,9 @@
  *                                   uma definição, com `Idempotency-Key` e a versão
  *                                   lida; 409 com o valor em vigor se outra
  *                                   gravação chegou primeiro
+ *     GET   /painel/zonas           as zonas de entrega e o preço de cada uma
+ *                                   (KAM-396); 404 com a flag desligada
+ *     POST  /painel/zonas           grava uma zona — ver `./zonas.ts`
  *     GET   /painel/conversa        a conversa do dono com o Assistente (KAM-223),
  *                                   depois de uma entrada (`?depois={id}`)
  *     POST  /painel/conversa        uma mensagem do dono ao Assistente
@@ -195,6 +198,7 @@ import { enderecoDoPedido } from "../rotas.ts";
 import type { LeitorDoCanal } from "./canal.ts";
 import { ESTADOS_DA_ENCOMENDA, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
+import { rotasDasZonas, type ZonasDoPainel } from "./zonas.ts";
 import { lerAte, rotasDaImportacao } from "./importacao.ts";
 import { FORMA_DA_CHAVE, Idempotencia, type Deduplicacao, type Guardada } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
@@ -432,6 +436,8 @@ export interface OpcoesDoPainel {
   readonly comercio: Comercio;
   /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 503. */
   readonly definicoes?: DefinicoesDoPainel | undefined;
+  /** KAM-396: as zonas de entrega. Ausente com a flag desligada, e as duas rotas dão 404. */
+  readonly zonas?: ZonasDoPainel | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**
@@ -815,19 +821,20 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
     return json(resposta, estado, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
   });
 
-  rotasDaImportacao(app, {
-    ligada: stockDoDono,
-    comercio,
+  /** O que as rotas de outro ficheiro recebem daqui: a sessão já verificada, e as contagens. */
+  const partilhadas = {
     maximoKz,
-    sessaoDe: async (cookie) => {
+    falhou,
+    pedido: (rota: RotaDoPainel) => metricas.pedido(rota),
+    sessaoDe: async (cookie: string | undefined) => {
       const aberta = await sessaoDe(cookie);
       if (aberta === null) return null;
       const { s, renovar } = aberta;
       return { tenantId: s.tenantId, actor: actor(s), renovar, revogada: () => opcoes.revogacoes.revogada(s) };
     },
-    pedido: (rota) => metricas.pedido(rota),
-    falhou,
-  });
+  };
+  rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, comercio });
+  rotasDasZonas(app, { ...partilhadas, zonas: opcoes.zonas, idempotencia });
 
   app.get("/painel/encomendas", async (c) => {
     metricas.pedido("encomendas");

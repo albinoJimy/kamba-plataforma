@@ -152,6 +152,11 @@ export interface LinhaDoRascunho {
 export interface Rascunho {
   readonly linhas: readonly LinhaDoRascunho[];
   readonly entregaModo: "levantamento" | "entrega";
+  /**
+   * A zona que o cliente escolheu (KAM-396). Entra no *hash*: outra zona é outro conteúdo.
+   * Ausente, o *hash* é o de antes, e os recibos já escritos continuam a servir.
+   */
+  readonly entregaZonaId?: string | undefined;
 }
 
 /** O segredo não tem a forma que o cofre promete. Nunca repete o valor. */
@@ -446,6 +451,16 @@ export function draftHash(rascunho: Rascunho): Buffer {
     partes.push(linha.sku, String(linha.qty));
   }
   partes.push(rascunho.entregaModo);
+  if (rascunho.entregaZonaId !== undefined) {
+    const zona = String(rascunho.entregaZonaId).toLowerCase();
+    if (rascunho.entregaModo !== "entrega" || !UUID_CANONICO.test(zona)) {
+      throw new ParteInvalidaError(
+        "entrega_zona_id",
+        "ou nao e um UUID canonico, ou veio numa encomenda para levantar",
+      );
+    }
+    partes.push(zona);
+  }
   return createHash("sha256").update(concatenar(partes)).digest();
 }
 

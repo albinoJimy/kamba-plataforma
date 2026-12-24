@@ -19,6 +19,7 @@ import {
 } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
+import type { OperacoesDasZonas } from "../src/entregas/index.ts";
 import { erro } from "../src/port/index.ts";
 import { Logger } from "@kamba/core-ts/logger";
 
@@ -63,6 +64,12 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
     { conteudo_base64: "", preco_maximo_minor: "1", publicar: false, confirmar_variacao: false, repetir: false },
   ],
   ["/internal/get-import", "obterImportacao", {}],
+  ["/internal/delivery-zones", "zonas.listar", {}],
+  [
+    "/internal/save-delivery-zone",
+    "zonas.gravar",
+    { versao: 0, nome: "n", provincia: "p", municipio: "m", bairros: [], preco_minor: "1", currency: "AOA", activa: true },
+  ],
 ];
 
 /** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
@@ -84,6 +91,7 @@ function montar() {
     credencial: CREDENCIAL,
     operacoes: duplo("", { porta: duplo("porta.") }) as OperacoesDoCom,
     definicoes: duplo("definicoes.") as OperacoesDasDefinicoes,
+    zonas: duplo("zonas.") as OperacoesDasZonas,
   };
   return { aplicacao: createApp(log, api), chamadas };
 }

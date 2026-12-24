@@ -120,7 +120,7 @@ nav{display:flex;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid 
 nav a{color:#0b5;font-weight:600;text-decoration:none}
 .cartao{border:1px solid #ddd;border-radius:8px;padding:12px;margin:12px 0}
 label{display:block;margin-top:8px}
-input,select,button{font-size:16px;padding:6px;max-width:100%}
+input,select,textarea,button{font-size:16px;padding:6px;max-width:100%}
 .aviso{color:#a40}
 table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #eee}
@@ -130,11 +130,13 @@ td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #eee}
 export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""): string {
   // KAM-425: sem a flag a página dá 503, e o menu não a mostra.
   const definicoes = definicoesLigadas(process.env) ? '<a href="/painel/definicoes">Definições</a>' : "";
+  // KAM-396: o mesmo, com a página das zonas.
+  const zonas = process.env["COM_ZONAS_DE_ENTREGA"]?.trim() === "1" ? '<a href="/painel/zonas">Entregas</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;

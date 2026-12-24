@@ -16,6 +16,7 @@
  * causas e dos eventos, que não vivem em tabela nenhuma.
  */
 
+import type { TaxaDaEntrega } from "../entregas/index.ts";
 import type { ActorKind, Ctx, OrderState } from "../port/contrato.ts";
 
 /**
@@ -357,6 +358,8 @@ export interface EspelhoNovo {
   readonly confirmacaoDono?: string;
   readonly medusaOrderId?: string | null;
   readonly origem?: "pme" | "plataforma";
+  /** A zona e a taxa (KAM-396). O `totalMinor` **já a inclui**. */
+  readonly entrega?: TaxaDaEntrega | null;
 }
 
 /** O que o `ctx` garante a quem escreve. Reexportado para não importar a porta. */

@@ -141,6 +141,16 @@ import {
   SQL_GRAFO,
 } from "../../orders/consultas.ts";
 import type { ClienteSql as ClienteSqlDoModulo } from "../../orders/contrato.ts";
+import type { MontagemDaCriacao } from "../../orders/index.ts";
+import {
+  SQL_ABRIR_ZONA,
+  SQL_FECHAR_ZONA,
+  SQL_PRAZO_DA_ZONA,
+  SQL_REPOR_ZONA,
+  comEntrega,
+  taxaDoRascunho,
+  type ErroDaEntrega,
+} from "../../entregas/index.ts";
 import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
@@ -208,6 +218,10 @@ import {
  * ensaios TS da saga não o viam, porque o duplo do `emitir` não tem esta
  * barreira; apanhou-o o circuito com o servidor real
  * (`db/tests_entrada/test_circuito_da_paga.py`).
+ *
+ * **KAM-396: as quatro da leitura das zonas** (`SAVEPOINT com_zona`, o prazo da
+ * instrução, o `ROLLBACK TO` e o `RELEASE`). Também não lêem tabela: a leitura das
+ * zonas é do repo-base, com o filtro de tenant.
  */
 const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_EMITIR,
@@ -217,6 +231,10 @@ const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_ABRIR_CRIACAO,
   SQL_DESFAZER_CRIACAO,
   SQL_FECHAR_CRIACAO,
+  SQL_ABRIR_ZONA,
+  SQL_PRAZO_DA_ZONA,
+  SQL_REPOR_ZONA,
+  SQL_FECHAR_ZONA,
 ];
 
 /** Uma consulta chegou ao `Registo.emitir` que não é uma das duas chamadas. */
@@ -224,10 +242,10 @@ export class ChamadaNaoPermitidaError extends Error {
   override readonly name = "ChamadaNaoPermitidaError";
   constructor(sql: string) {
     super(
-      "o Registo.emitir aceita sete cadeias e mais nenhuma: o " +
+      "o Registo.emitir aceita onze cadeias e mais nenhuma: o " +
         "platform.evt_emitir, o platform.audit_append, o platform.ten_tecto, " +
-        "o SELECT do platform.order_state_graph e as tres do savepoint " +
-        "com_criacao. Nao e um cliente " +
+        "o SELECT do platform.order_state_graph, as tres do savepoint " +
+        "com_criacao e as quatro do com_zona. Nao e um cliente " +
         "SQL — e a porta estreita para as duas chamadas de funcao que o " +
         "repo-base nao pode verificar, porque nao tem WHERE. Uma leitura de " +
         "tabela por aqui saia sem filtro de tenant, sem o contador de recusas " +
@@ -238,7 +256,7 @@ export class ChamadaNaoPermitidaError extends Error {
 }
 
 /**
- * O cliente embrulhado: só as **sete** cadeias da lista passam.
+ * O cliente embrulhado: só as **onze** cadeias da lista passam.
  *
  * A comparação é por **igualdade com a constante** e não por padrão: um
  * `includes("evt_emitir")` deixava passar
@@ -256,7 +274,7 @@ export class ChamadaNaoPermitidaError extends Error {
  * *gate* 2 e escrito naquele ficheiro). O `pg` devolve as duas; quando o
  * cliente por baixo não der `rowCount`, usa-se o número de linhas, e isso é
  * exacto para as quatro chamadas de função desta lista porque **as quatro são
- * `SELECT`**; as três do *savepoint* não devolvem linhas e ninguém lhes lê a
+ * `SELECT`**; as dos dois *savepoints* não devolvem linhas e ninguém lhes lê a
  * contagem. Nenhuma é um `UPDATE` sem `RETURNING`, que é o único caso em que as
  * duas contagens divergem.
  */
@@ -414,6 +432,13 @@ export interface Dependencias {
    * omissão: o ajuste só audita e emite, como antes.
    */
   readonly stockDoDono?: boolean;
+  /**
+   * KAM-396 (`COM_ZONAS_DE_ENTREGA`): uma entrega pede uma zona activa da loja e soma a
+   * taxa dela. Desligado por omissão. Ver o `zonasDeEntrega` do `create_order.ts`.
+   */
+  readonly zonasDeEntrega?: boolean;
+  /** O que aconteceu à entrega de uma encomenda (KAM-396), para o registo do serviço. */
+  readonly avisoDaEntrega?: NonNullable<MontagemDaCriacao["avisoDaEntrega"]>;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
   /**
@@ -988,7 +1013,7 @@ export function adaptadorRegisto(
  * O `Encomendas` que os módulos do KAM-044 e do KAM-046 recebem.
  *
  * O `Registo` do `comRegisto` já tem as três peças — `ctx` validado, `repo` que
- * recusa uma consulta sem filtro, `emitir` estreito às sete cadeias — e esta
+ * recusa uma consulta sem filtro, `emitir` estreito às onze cadeias — e esta
  * função só lhes dá o nome que aqueles módulos esperam. As bandeiras vêm das
  * dependências porque são **configuração do serviço** e não argumento de
  * negócio, e entram **só se vierem**: com `exactOptionalPropertyTypes`,
@@ -1032,7 +1057,7 @@ export interface OperacoesDoCom {
     rascunho: RascunhoDoCarrinho,
     /** KAM-392: confere o stock, e recusa a linha em vez do carrinho. */
     recusaPorLinha?: boolean,
-  ): Promise<ResultadoFinal<Proposta>>;
+  ): Promise<ResultadoFinal<Proposta> | ErroDaEntrega>;
   /** A *saga* do §6.3, idempotente por `intent_key`. */
   createOrder(ctx: Ctx, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao>;
   /**
@@ -1162,15 +1187,20 @@ export function operacoesDoCom(
     porta,
 
     async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false) {
-      return comRegisto(deps, ctx, (r) =>
-        proposeCartDoModulo(
+      return comRegisto(deps, ctx, async (r) => {
+        const proposta = await proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
           deps.anel,
           rascunho,
           agora(),
           recusaPorLinha ? { reservaNaCriacao: deps.reservarNaCriacao === true } : undefined,
-        ),
-      );
+        );
+        if (proposta.tipo === "erro") return proposta;
+        // KAM-396: a zona e a taxa, na mesma transacção que leu os preços.
+        const taxa = await taxaDoRascunho(r, rascunho, deps.zonasDeEntrega === true);
+        if (taxa.tipo === "erro") return taxa;
+        return ok(comEntrega(proposta.valor, taxa.taxa));
+      });
     },
 
     async createOrder(ctx: Ctx, pedido: PedidoDeCriacao) {
@@ -1184,6 +1214,8 @@ export function operacoesDoCom(
         anel: deps.anel,
         agora: () => agora(),
         reservarNaCriacao: deps.reservarNaCriacao === true,
+        zonasDeEntrega: deps.zonasDeEntrega === true,
+        ...(deps.avisoDaEntrega === undefined ? {} : { avisoDaEntrega: deps.avisoDaEntrega }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
         // O `AutoridadeDeStock` do `../../orders/create_order.ts` é um *hook*

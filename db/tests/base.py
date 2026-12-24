@@ -821,6 +821,14 @@ TABELAS_DEFINICOES_DA_LOJA = ("tenant_settings",)
 #: muda por coluna, e so o `kamba_batch` apaga, pela purga do encerramento).
 TABELAS_IMPORTACAO_DO_CATALOGO = ("catalog_imports",)
 
+#: O que a revisao das zonas de entrega (KAM-396) acrescenta, pelo nome.
+#:
+#: Uma tabela: as zonas onde a loja entrega e o preco de cada uma
+#: (`delivery_zones`, de tenant, RLS `FORCE` pela `tenant_iso`, FK para
+#: `tenants`; o `kamba_app` le, insere e muda por coluna, e **ninguem apaga**,
+#: porque a `orders_mirror` aponta-lhe).
+TABELAS_ZONAS_DE_ENTREGA = ("delivery_zones",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -849,13 +857,18 @@ TABELAS = tuple(
         + TABELAS_PROVAS_DO_ENCERRAMENTO
         + TABELAS_DEFINICOES_DA_LOJA
         + TABELAS_IMPORTACAO_DO_CATALOGO
+        + TABELAS_ZONAS_DE_ENTREGA
     )
 )
 
-#: O que existe em `platform` antes da revisao do stock do dono (KAM-390), que e
-#: o topo da cadeia desde ela.
+#: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396),
+#: que e o topo da cadeia desde ela.
+TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA = tuple(sorted(set(TABELAS) - set(TABELAS_ZONAS_DE_ENTREGA)))
+
+#: O que existe em `platform` antes da revisao do stock do dono (KAM-390).
+#: Deriva do de cima desde o KAM-396.
 TABELAS_ANTES_DA_IMPORTACAO_DO_CATALOGO = tuple(
-    sorted(set(TABELAS) - set(TABELAS_IMPORTACAO_DO_CATALOGO))
+    sorted(set(TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA) - set(TABELAS_IMPORTACAO_DO_CATALOGO))
 )
 
 #: O que existe em `platform` antes da revisao das definicoes da loja

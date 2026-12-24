@@ -189,12 +189,14 @@ export {
   type AbrirTransaccao,
   type AutoridadeDeStock,
   type ConfirmacaoDoDono,
+  type DesfechoDaEntrega,
   type EncomendaCriada,
   type ErroDaCriacao,
   type MontagemDaCriacao,
   type PedidoDeCriacao,
   type PedidoPorPagar,
   type Recibo,
+  type RecusaDaCriacao,
   type ResultadoDaCriacao,
 } from "./create_order.ts";
 

@@ -1187,6 +1187,19 @@ def _definicao_da_loja(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _zona_de_entrega(cursor, tenant_id: str, canario: str) -> None:
+    """Uma zona de entrega (KAM-396). O canario vai no `actor_id`, como na de cima.
+
+    O `nome` nao serve: cabem-lhe 24 caracteres. So as colunas do `INSERT` por coluna.
+    """
+    cursor.execute(
+        "INSERT INTO platform.delivery_zones "
+        "(tenant_id, nome, provincia, municipio, bairros, preco_minor, activa, actor_type, actor_id) "
+        "VALUES (%s, 'Zona de ensaio', 'Luanda', 'Viana', '{Zango 1}', 150000, false, 'owner', %s)",
+        (tenant_id, canario),
+    )
+
+
 def _troca_do_dono(cursor, tenant_id: str, canario: str) -> None:
     """Uma troca de telefone do dono pedida (KAM-223). O canario vai no `pedido`.
 
@@ -2111,6 +2124,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "tenant_settings"): Receita(
         _definicao_da_loja, "actor_id", None, None, semeador="admin"
     ),
+    # KAM-396: as zonas de entrega. O COM altera-as como `kamba_app`.
+    ("platform", "delivery_zones"): Receita(
+        _zona_de_entrega, "actor_id", "preco_minor", 1, semeador="admin"
+    ),
     ("platform", "events_outbox"): Receita(
         _evento_no_outbox, "agregado_id", None, None, semeador="admin"
     ),
@@ -2710,6 +2727,8 @@ ORDEM = (
     ("platform", "offboarding_prova"),
     # KAM-425: so tem FK para `tenants`, e ninguem a aponta.
     ("platform", "tenant_settings"),
+    # KAM-396: aponta `tenants`. A encomenda aponta-lhe, e a semente dela nao leva zona.
+    ("platform", "delivery_zones"),
     # KAM-009: as duas so tem FK para `tenants`, e por isso ficam no fim.
     ("platform", "tenant_usage"),
     ("platform", "usage_ledger"),
