@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(e)
     f = comandos.add_parser("carrinho", help="remover pela lista e o preco que muda em staging, no no: medicao, nao gate (KAM-392)")
     jornada.argumentos(f)
-    h = comandos.add_parser("escolhas", help="toques, «o segundo» e o modelo em baixo em staging, no no: medicao, nao gate (KAM-458)")
+    h = comandos.add_parser("escolhas", help="a compra so com toques e o modelo em baixo em staging, no no: medicao, nao gate (KAM-458)")
     jornada.argumentos(h)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()

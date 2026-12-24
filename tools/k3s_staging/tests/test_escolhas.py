@@ -65,7 +65,7 @@ class No:
             saida = self.flags[int(args[4][-1])]
         elif "logs" in args:
             linhas = [{"outcome": "escolha", "tenant_id": "t", "error_code": c}
-                      for c in ("resultados_toque", "resultados_escrito")]
+                      for c in ("resultados_toque", "quantidades_toque")]
             saida = "nao e json\n" + "\n".join(json.dumps(x) for x in linhas if self.defeito != "sem contagem")
         return mock.Mock(stdout=saida, returncode=0)
 
@@ -87,8 +87,6 @@ class No:
             dito = mensagem["text"]["body"]
             if not self.replicas:
                 self.texto, self.opcoes = "Menu", [("Pedido", "menu:pedido")]
-            elif "segundo" in dito:
-                self.artigo("stg-mate" if self.defeito == "o segundo e o primeiro" else "stg-vidro")
             elif "carregador" in dito:
                 self.artigo("stg-carregador")
             else:
@@ -101,7 +99,7 @@ class No:
         elif ident.startswith("mais:"):
             self.lista()
         elif ident.startswith("opt:"):
-            self.artigo(ident[4:])
+            self.artigo("stg-carregador" if self.defeito == "abre outro" else ident[4:])
         elif ident.startswith("qty:"):
             self.carrinho = self.a_vista if self.defeito == "compra o que esta a vista" else ident.split(":")[1]
             self.texto, self.opcoes = NOMES[self.carrinho] + "\nTotal: 1 000 Kz", [("Confirmar", "confirm:c1")]
@@ -151,19 +149,19 @@ class No:
 
 
 class TestMedicao(unittest.TestCase):
-    def test_mede_tudo_repoe_o_modelo_e_deixa_so_as_duas_encomendas(self) -> None:
+    def test_mede_tudo_repoe_o_modelo_e_deixa_so_uma_encomenda(self) -> None:
         no = No()
         self.assertTrue(no.correr(), no.emitidos)
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
         self.assertEqual(no.escalas, [0, 1])
-        self.assertEqual([s for _, s in no.pedidos], ["stg-mate", "stg-vidro"])
-        # So o contacto sem encomenda fica para a limpeza do G2: os outros a base nao deixa apagar.
-        self.assertEqual(len(no.clientes), 1)
+        self.assertEqual([s for _, s in no.pedidos], ["stg-mate"])
+        # So os contactos sem encomenda ficam para a limpeza do G2: o outro a base nao deixa apagar.
+        self.assertEqual(len(no.clientes), 2)
 
     def test_cada_defeito_reprova_no_seu_passo_e_o_modelo_volta(self) -> None:
         for defeito, passo in (("toque no menu", "o 'ver mais' sem modelo"), ("duas encomendas", "a encomenda"),
-                               ("o segundo e o primeiro", "'o segundo' escrito"),
-                               ("compra o que esta a vista", "a encomenda"), ("sem contagem", "a contagem")):
+                               ("abre outro", "o artigo sem modelo"),
+                               ("compra o que esta a vista", "o artigo da quantidade antiga"), ("sem contagem", "a contagem")):
             with self.subTest(defeito):
                 no = No(defeito)
                 self.assertFalse(no.correr())

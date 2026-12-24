@@ -1,19 +1,21 @@
-"""As escolhas do cliente em `staging` (KAM-458): so com toques, «o segundo» escrito, e os toques com o modelo em baixo.
+"""As escolhas do cliente em `staging` (KAM-458): a compra so com toques, e os toques com o modelo em baixo.
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as mensagens da `carrinho`.
 
 1. a flag do tradutor esta ligada em cada Pod do AGR;
-2. o cliente toca no artigo, na quantidade e no «Confirmar»: nasce uma encomenda do artigo tocado, e o segundo toque no
-   mesmo «Confirmar» nao cria outra;
-3. outro cliente escreve «o segundo» e abre-se o segundo da lista. Pergunta por outro artigo, toca na quantidade antiga,
-   e a encomenda e do segundo, e nao do que viu depois;
-4. **para o LiteLLM**: o texto livre recebe o menu de avaria, e o «ver mais», o artigo e a quantidade tocados chegam ao
+2. **para o LiteLLM**: o texto livre recebe o menu de avaria, e o «ver mais», o artigo e a quantidade tocados chegam ao
    resumo. Repoe-no no fim, tambem quando a medicao falha;
-5. o registo contou respostas por toque e por escrito.
+3. outro cliente ve as quantidades de um artigo, pergunta por outro e toca na quantidade antiga: o resumo e do primeiro;
+4. outro toca no artigo, na quantidade e no «Confirmar»: nasce uma encomenda do artigo tocado, e o segundo toque no mesmo
+   «Confirmar» nao cria outra;
+5. o registo contou as respostas por toque.
 
-**O que muda em `staging`.** O assistente fica sem modelo para toda a loja de ensaio, dois a cinco minutos. E ficam **duas
-encomendas sinteticas**, cada uma com uma unidade presa e o contacto dela: a base nao deixa apaga-las, e a cobranca
-manual nao expira ate ao KAM-403. Os outros contactos limpam-se. Nao corras isto durante uma instalacao.
+**«O segundo» escrito nao se mede aqui.** O tradutor so liga uma resposta escrita a uma lista com `entregue_at`, e a Meta
+recusa os envios ao destino sintetico: mede-se num telefone (`docs/evidencia/KAM-458.md`).
+
+**O que muda em `staging`.** O assistente fica sem modelo para toda a loja de ensaio cerca de dois minutos. E fica **uma
+encomenda sintetica**, com uma unidade presa e o contacto dela: a base nao deixa apaga-la, e a cobranca manual nao
+expira ate ao KAM-403. Os outros contactos limpam-se. Nao corras isto durante uma instalacao.
 
 `python -m k3s_staging --root .. escolhas --ambiente staging --ssh <destino> --chave <chave>`.
 """
@@ -107,18 +109,19 @@ def so_com_toques():
     confirmar(cliente, r, sku)
 
 
-def com_o_segundo_escrito():
+def com_uma_quantidade_antiga():
     cliente = Cliente()
     cliente.consentir("ola")
     r = procurar(cliente)
-    sku = ids_de(r, "opt:")[1][len("opt:"):]
-    antiga = escrever(cliente, "o segundo")
-    lidos = quantidades("'o segundo' escrito", antiga, sku)
+    artigo = ids_de(r, "opt:")[1]
+    antiga = tocar_no_id(cliente, r, artigo)
+    lidos = quantidades("o segundo artigo tocado", antiga, artigo[len("opt:"):])
     r = escrever(cliente, "quanto custa o carregador?")
     quantidades("outro artigo a vista", r, "stg-carregador")
     r = tocar_no_id(cliente, antiga, lidos[0])
-    resumo("a quantidade antiga", r, sku=sku)
-    confirmar(cliente, r, sku)
+    resumo("a quantidade antiga", r)
+    exigir("o artigo da quantidade antiga", "Pel\u00edcula" in r["texto"] and "Carregador" not in r["texto"],
+           "a quantidade antiga comprou o artigo mostrado depois", reply_id=r["id"])
 
 
 def escalar_o_modelo(replicas):
@@ -179,20 +182,20 @@ def contagens():
                 continue
             if isinstance(l, dict) and l.get("outcome") == "escolha" and l.get("tenant_id") == TENANT:
                 total[l.get("error_code")] = total.get(l.get("error_code"), 0) + 1
-    exigir("a contagem", bool(total.get("resultados_toque")) and bool(total.get("resultados_escrito")),
-           "o registo nao contou respostas por toque e por escrito", contagem=total)
+    exigir("a contagem", bool(total.get("resultados_toque")) and bool(total.get("quantidades_toque")),
+           "o registo nao contou as respostas por toque", contagem=total)
 
 
 def medir_as_escolhas():
     flags = flags_dos_pods()
     exigir("a flag em cada Pod", bool(flags) and set(flags) == {"ligada"}, "o tradutor nao esta ligado em todos",
            flags=flags)
-    # A do modelo primeiro: se falhar, nao ficou encomenda nenhuma.
+    # A que encomenda no fim: se outra falhar, nao ficou encomenda nenhuma.
     com_o_modelo_em_baixo()
     # O disjuntor do AGR fica aberto trinta segundos (`degradacao.PAUSA_MS`): antes disso o texto livre vai ao menu.
     time.sleep(40)
+    com_uma_quantidade_antiga()
     so_com_toques()
-    com_o_segundo_escrito()
     contagens()
 '''
 
