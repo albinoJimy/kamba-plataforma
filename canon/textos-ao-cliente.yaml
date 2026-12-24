@@ -138,8 +138,8 @@ textos:
 
   # KAM-459: proposta ao fundador, por aprovar.
   - id: vendedor_falha_de_momento_proposta
-    texto: "O sistema da loja não respondeu agora, e não consegui tratar do seu pedido. Escreva-me outra vez daqui a pouco, ou pode falar com um colega da loja."
-    accao_seguinte: "escrever outra vez daqui a pouco, ou tocar no botão para falar com um colega"
+    texto: "O sistema da loja não respondeu agora, e não consegui tratar do seu pedido. Escreva-me o que quer outra vez daqui a pouco, ou pode falar com um colega da loja."
+    accao_seguinte: "escrever outra vez o que quer daqui a pouco, ou tocar no botão para falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.falha_de_momento"
 

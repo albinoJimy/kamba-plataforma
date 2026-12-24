@@ -20,6 +20,8 @@ from test_carrinho_entre_turnos import ComDoCarrinho, Conversa
 
 ROTA = "/internal/propose-cart"
 PEDIDO = "quero comprar uma camisa azul"
+#: O `turn_id` e o `wamid`: o mesmo e o turno repetido.
+REPETIDO = "wamid.HBgMMjQ0OTAwMDAwMDAwFQIAEhggREPETIDO"
 FRASE = TEXTOS_DA_ENCOMENDA["falha_de_momento"]
 
 
@@ -73,6 +75,8 @@ class Queda(unittest.TestCase):
                 self.assertFicaNoAssistente(final)
                 self.assertIsNone(final.get("cart"))
                 self.assertNotIn("Camisa", self.ultima[0])
+                # Sem a jornada nao se lembra o artigo (KAM-358).
+                self.assertEqual(bool(final.get("ultima_oferta")), bool(self.PORTAS))
 
     def test_insistir_na_mesma_queda_nao_a_faz_durar(self) -> None:
         """Conta o tempo, e nao as mensagens: o caso de `staging`, e mais tres pelo meio."""
@@ -87,7 +91,6 @@ class Queda(unittest.TestCase):
         self.conversa.relogio.avancar(1)
         final = self.diz(cai=UPSTREAM_DOWN)
         self.assertVaiAUmaPessoa(final)
-        self.assertIsNone(final["queda_do_carrinho"])
 
     def test_um_carrinho_feito_acaba_com_a_queda(self) -> None:
         self.diz(cai=UPSTREAM_DOWN)
@@ -100,6 +103,47 @@ class Queda(unittest.TestCase):
         self.com.avarias[ROTA] = [(503, UPSTREAM_DOWN)] * 2
         self.conversa.turno("quero comprar 2 camisa azul")
         self.assertEqual(self.hnd.abertos, {})
+
+    def test_uma_recusa_do_com_tambem_acaba_com_a_queda(self) -> None:
+        self.diz(cai=UPSTREAM_DOWN)
+        self.conversa.relogio.avancar(60)
+        self.com.avarias[ROTA] = [(409, "OUT_OF_STOCK")]
+        self.conversa.turno(PEDIDO)
+        self.conversa.relogio.avancar(600)
+        self.assertFicaNoAssistente(self.diz(cai=UPSTREAM_DOWN))
+
+    def test_uma_pergunta_nossa_nao_acaba_com_a_queda(self) -> None:
+        """Perguntar a quantidade nao fala com o COM."""
+        self.diz(cai=UPSTREAM_DOWN)
+        self.conversa.relogio.avancar(TOLERANCIA_DA_QUEDA_S)
+        self.conversa.turno("quero comprar 2 ou 3 camisa azul")
+        self.assertVaiAUmaPessoa(self.diz("2", cai=UPSTREAM_DOWN))
+
+    def test_depois_de_uma_pessoa_a_queda_recomeca(self) -> None:
+        self.diz(cai=UPSTREAM_DOWN)
+        self.conversa.turno(botao="falar_com_humano")
+        self.conversa.relogio.avancar(TOLERANCIA_DA_QUEDA_S)
+        final = self.diz(cai=UPSTREAM_DOWN)
+        self.assertIn(FALHA_DE_MOMENTO, final["avisos"])
+        self.assertEqual(len(self.hnd.abertos), 1)
+
+    def test_o_turno_repetido_da_passagem_continua_passagem(self) -> None:
+        """O HND nao aceitou e a fila repete o *job*: a mesma saida, e nao «daqui a pouco»."""
+        self.hnd.disponivel = False
+        self.diz(cai=UPSTREAM_DOWN)
+        self.conversa.relogio.avancar(TOLERANCIA_DA_QUEDA_S)
+        for _ in range(2):
+            self.com.avarias[ROTA] = [(503, UPSTREAM_DOWN)] * 2
+            final = self.conversa.turno(PEDIDO, wamid=REPETIDO)
+            self.assertIn(UPSTREAM_DOWN, final["avisos"])
+            self.assertEqual(final["handoff"]["status"], "degraded")
+        # E a mensagem seguinte e outra queda.
+        self.assertIn(FALHA_DE_MOMENTO, self.diz(cai=UPSTREAM_DOWN)["avisos"])
+
+    def test_quem_pediu_varias_unidades_nao_fica_com_uma(self) -> None:
+        self.diz("quero comprar 3 camisa azul", cai=UPSTREAM_DOWN)
+        self.assertIsNone(self.diz("sim").get("cart"))
+        self.assertEqual(self.diz("3")["cart"]["items"][0][1], 3)
 
     def test_uma_queda_de_outra_hora_nao_conta(self) -> None:
         self.diz(cai=UPSTREAM_DOWN)
@@ -140,8 +184,15 @@ class QuedaComAJornada(Queda):
     PORTAS = {"jornada": True}
 
     def test_quero_esse_e_o_artigo_que_caiu(self) -> None:
-        self.diz(cai=UPSTREAM_DOWN)
+        self.assertEqual(self.diz(cai=UPSTREAM_DOWN)["ultima_oferta"]["sku"], "SKU-100")
         self.assertEqual(self.diz("quero esse")["cart"]["items"][0][0], "SKU-100")
+
+    def test_a_pesquisa_em_baixo_sem_artigo_guarda_o_anterior(self) -> None:
+        self.diz()
+        self.pesquisa_em_baixo = True
+        final = self.diz("quero comprar")
+        self.assertFicaNoAssistente(final)
+        self.assertEqual(final["ultima_oferta"]["sku"], "SKU-100")
 
     def test_com_a_pesquisa_em_baixo_esquece_se_o_artigo_anterior(self) -> None:
         self.diz()
@@ -152,6 +203,15 @@ class QuedaComAJornada(Queda):
 
 class QuedaComVariasLinhas(QuedaComAJornada):
     PORTAS = {"jornada": True, "varias_linhas": True}
+
+    def test_um_toque_na_lista_nao_acaba_com_a_queda(self) -> None:
+        """O `cart:mais` renova o prazo do carrinho sem falar com o COM."""
+        self.diz()
+        self.pesquisa_em_baixo = True
+        self.assertFicaNoAssistente(self.diz("quero comprar um perfume"))
+        self.conversa.turno(botao="cart:mais")
+        self.conversa.relogio.avancar(TOLERANCIA_DA_QUEDA_S)
+        self.assertVaiAUmaPessoa(self.diz("quero comprar um perfume"))
 
 
 if __name__ == "__main__":

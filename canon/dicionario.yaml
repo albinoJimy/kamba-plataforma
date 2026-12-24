@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.207"
+versao_dicionario: "1.206"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -23033,19 +23033,22 @@ entradas:
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Queda do backend no carrinho"
-    canonico: "state.queda_do_carrinho = {desde}"
+    canonico: "state.queda_do_carrinho = {desde, entregue_em}"
     literais:
       - "state.queda_do_carrinho"
-      - "{desde}"
+      - "{desde, entregue_em}"
     nomes:
       - "state.queda_do_carrinho"
       - "desde"
+      - "entregue_em"
     nomes_nota:
       - "propose_cart"
       - "search_catalog"
       - "UPSTREAM_"
       - "cart_build"
       - "ultima_oferta"
+      - "entregue_em"
+      - "turn_id"
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Queda curta do backend"

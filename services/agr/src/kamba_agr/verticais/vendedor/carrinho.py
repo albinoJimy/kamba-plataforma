@@ -210,8 +210,8 @@ def cart_build(deps: Dependencias):
             if leitura.valor is None:
                 return _perguntar_a_quantidade(deps, estado, artigo, leitura)
             return await _carrinho_de(deps, estado, artigo, leitura.valor, do_mostrado=True)
-        pesquisa = await _invocar(
-            deps, estado, "search_catalog", {"query": _query_de(texto)}
+        pesquisa = await _com_retry(
+            lambda: _invocar(deps, estado, "search_catalog", {"query": _query_de(texto)})
         )
         if not pesquisa.ok:
             return {"avisos": _avisos_com(estado, _aviso_do_erro(pesquisa))}
@@ -260,24 +260,32 @@ def _com_a_queda(
     conversa a uma pessoa, e agora com o motivo dela.
 
     **Conta o tempo e nao as quedas**: tres mensagens seguidas em dez segundos sao a mesma
-    queda. So um carrinho feito prova que ela acabou; sem ele, esquece-se no prazo do carrinho.
+    queda. Acaba quando o COM responde a uma proposta, quando a conversa vai a uma pessoa, ou no
+    prazo do carrinho. A pesquisa que responde nao a acaba: e do IDX, e o COM pode continuar
+    em baixo.
     """
     avisos = tuple(delta.get("avisos") or ())
     queda = estado.get("queda_do_carrinho")
     if not {UPSTREAM_DOWN, UPSTREAM_TIMEOUT} & set(avisos):
-        return dict(delta, queda_do_carrinho=None) if queda and delta.get("cart") else delta
+        return dict(delta, queda_do_carrinho=None) if queda and _o_com_respondeu(delta) else delta
     agora = deps.relogio()
+    if queda and queda.get("entregue_em") not in (None, estado["turn_id"]):
+        queda = None
     desde = float(queda["desde"]) if queda else agora
     if agora - desde > deps.ttl_do_carrinho_s:
         desde = agora
     if agora - desde >= TOLERANCIA_DA_QUEDA_S:
-        return dict(delta, handoff_motivo=MOTIVO_UPSTREAM, queda_do_carrinho=None)
+        return dict(delta, handoff_motivo=MOTIVO_UPSTREAM)
     novo = {
         "avisos": tuple(
             FALHA_DE_MOMENTO if a in (UPSTREAM_DOWN, UPSTREAM_TIMEOUT) else a for a in avisos
         ),
         "queda_do_carrinho": {"desde": desde},
     }
+    if "ultima_oferta" in delta:
+        # Quem pediu tres nao fica com uma: a quantidade pergunta-se outra vez.
+        novo["ultima_oferta"] = delta["ultima_oferta"]
+        return novo
     # O artigo nao se mostra: sem preco nem carrinho, parecia que o pedido tinha entrado.
     # Lembra-se, para o «quero esse» de daqui a pouco nao comprar o anterior.
     escolhida = next(iter(delta.get("ofertas") or ()), None)
@@ -290,6 +298,18 @@ def _com_a_queda(
         lembrada = {c: escolhida[c] for c in ("sku", "nome", "preco_tipo")}
         novo["ultima_oferta"] = dict(lembrada, em=agora) if deps.jornada else None
     return novo
+
+
+def _o_com_respondeu(delta: Mapping[str, Any]) -> bool:
+    """Se o `propose_cart` deste turno teve resposta: um total, ou uma recusa que so ele da.
+
+    O `cart` nao chega: um toque na lista do carrinho renova-lhe o prazo sem falar com o COM.
+    """
+    return (
+        any(f.kind == "total" for f in delta.get("facts") or ())
+        or bool({OUT_OF_STOCK, PRICE_CHANGED} & set(delta.get("avisos") or ()))
+        or bool((delta.get("carrinho_do_turno") or {}).get("recusadas"))
+    )
 
 
 #: Os avisos que se dizem **depois** do artigo, porque esperam um numero.
@@ -360,7 +380,7 @@ async def _carrinho_de(
             "ofertas": (_oferta_crua(escolhido),),
             "avisos": _avisos_com(estado, aviso),
         }
-        if aviso == OUT_OF_STOCK and quantidade > 1:
+        if aviso in (OUT_OF_STOCK, UPSTREAM_DOWN, UPSTREAM_TIMEOUT) and quantidade > 1:
             # KAM-426: quem pediu 200 e nao ha responde com outro numero. Se nem uma ha,
             # perguntar outra vez era um ciclo.
             delta["ultima_oferta"] = _por_dizer_a_quantidade(deps, escolhido)

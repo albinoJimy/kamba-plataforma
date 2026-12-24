@@ -218,7 +218,7 @@ TEXTOS_DA_ENCOMENDA: Final = {
     # KAM-459. Oferece o colega: o `compose` poe o botao dele ao lado (KAM-341).
     "falha_de_momento": (
         "O sistema da loja não respondeu agora, e não consegui tratar do seu pedido. "
-        "Escreva-me outra vez daqui a pouco, ou pode falar com um colega da loja."
+        "Escreva-me o que quer outra vez daqui a pouco, ou pode falar com um colega da loja."
     ),
     # O cliente falou de um pagamento ou de um pedido e, no mesmo instante, de uma compra.
     "compra_por_repetir": (
