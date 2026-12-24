@@ -120,7 +120,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.12.0:** o KAM-409 acrescenta o no `payment_resume`, a saida `pay` do `classify`, o aviso
 #: `SEM_PEDIDOS_POR_CONCLUIR` e as listas de encomendas do `order_status`, atras da flag
 #: `KAMBA_CONSULTA_DA_ENCOMENDA`. Um *checkpoint* de antes le-se igual: nenhum campo entra.
-VERSAO_DO_GRAFO: Final = "1.12.0"
+#: **1.12.1:** a referencia escrita a seguir ao «cancelar» diz que pedido se quer cancelar, e ja nao
+#: vai a consulta (KAM-460, medido no telefone); *patch*, como a 1.8.1.
+VERSAO_DO_GRAFO: Final = "1.12.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

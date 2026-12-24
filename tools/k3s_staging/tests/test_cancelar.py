@@ -19,6 +19,7 @@ CERTAS = (
     ("Está bem, não cancelei nada.", ()), UM, ("Está bem, não avanço com esse pedido.", ()),
     ("Não encontro o pedido ZZZZ9999 entre os seus", ("Falar com um colega",)),
     ("Não encontro nenhum pedido seu por concluir.", ("Falar com um colega",)),
+    ("Não encontro o pedido ZZZZ9999 entre os seus", ("Falar com um colega",)),
 )
 
 
@@ -73,7 +74,7 @@ class TestMedicao(unittest.TestCase):
     def test_tudo_certo_passa(self) -> None:
         passou, emitidos = correr(CERTAS)
         self.assertTrue(passou, emitidos)
-        self.assertEqual(len(emitidos), 11)
+        self.assertEqual(len(emitidos), 12)
 
     def test_cada_defeito_reprova_no_seu_passo(self) -> None:
         cancelou = ("Está bem, não avanço com esse pedido.", ())
@@ -81,6 +82,7 @@ class TestMedicao(unittest.TestCase):
             (4, UM, "quero o cabo"), (5, UM, "manter"), (8, UM, "fico com o cabo"), (9, DOIS, "tirar"),
             (10, cancelou, "nao quero cancelar"), (13, cancelou, "uma referencia que nao existe"),
             (14, cancelou, "sem encomenda nenhuma"),
+            (15, ("O seu pedido está à espera do pagamento.", ()), "so a referencia, a seguir ao cancelar"),
         ):
             with self.subTest(passo):
                 passou, emitidos = correr([*CERTAS[:i], defeito, *CERTAS[i + 1 :]])
