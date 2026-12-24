@@ -64,9 +64,12 @@ from typing import Final
 # corpo da funcao**, que e o idioma da casa (ver o `_valores_derivados` do
 # `metricas.py` e o `pediu_cancelamento` da `leitura.py`). Os nos do sub-grafo entram no grafo pelo `grafo.py`, que
 # junta as duas tabelas — e nao pelo `NOS_DO_GRAFO`, que e do `nos.py`.
+from ....escolhas import PREFIXO_DE_PAGO
+from ....saida import PREFIXO_DE_RETOMAR
 from ....validador.render import (
     MAXIMO_DE_LINHAS,
     FORMA_DO_SKU_NO_ID,
+    PREFIXO_DE_ENCOMENDA,
     PREFIXO_DE_QUANTIDADE,
     PREFIXO_DE_RESULTADO,
     PREFIXO_DE_VARIANTE,
@@ -108,7 +111,14 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_RESULTADO: "produto",
     PREFIXO_DE_VARIANTE: "produto",
     PREFIXO_DE_QUANTIDADE: "comprar",
+    # KAM-409: os tres sao de um pedido, e o `r_intent` separa o de pagar.
+    PREFIXO_DE_ENCOMENDA: "encomenda",
+    PREFIXO_DE_PAGO: "encomenda",
+    PREFIXO_DE_RETOMAR: "encomenda",
 }
+
+#: O `numero_publico` num id: o alfabeto do `numero_do_pedido` (`apoio.py`).
+_NUMERO_DO_ID: Final = re.compile(r"[0-9A-HJKMNP-TV-Z]{8}")
 
 #: Um `sku` num id de opcao: a mesma forma que o *renderer* exige para o montar
 #: (`render.FORMA_DO_SKU_NO_ID`). O id volta do cliente, e o que nao tiver a
@@ -121,7 +131,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
 
     **Valida-se a forma**, porque o id chega pelo canal: um `qty:` e um inteiro
     de 1 ao tecto de linhas da lista, com o `sku` antes quando a lista o leva (KAM-458,
-    `qty:{sku}:{n}`), e um `opt:`/`var:` leva um `sku`. Um id com
+    `qty:{sku}:{n}`), um `opt:`/`var:` leva um `sku`, e um `enc:`/`pago:`/`pagar:` o numero
+    publico de um pedido (KAM-409). Um id com
     o prefixo e sem a forma nao e um id nosso e devolve `None` — o `classify`
     trata-o como um botao que nao conhece (`outro`), sem o mandar ao modelo.
     """
@@ -139,6 +150,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             ):
                 return prefixo, f"{sku}:{int(n)}" if sku else str(int(n))
             return None
+        if INTENCAO_DO_PREFIXO[prefixo] == "encomenda":
+            return (prefixo, valor) if _NUMERO_DO_ID.fullmatch(valor) else None
         return (prefixo, valor) if _SKU_DO_ID.fullmatch(valor) else None
     return None
 

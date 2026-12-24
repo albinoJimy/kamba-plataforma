@@ -859,6 +859,7 @@ def por_declarar(pedem: dict[str, str]) -> list[str]:
         **textos.TEXTOS_DO_CARRINHO,
         **textos.TEXTOS_DAS_ESCOLHAS,
         **textos.TEXTOS_DO_CANCELAMENTO,
+        **textos.TEXTOS_DA_CONSULTA,
     }
     cobertas = {todos[t] for t in declarados}
     return sorted(nome for nome, valor in pedem.items() if valor not in cobertas)

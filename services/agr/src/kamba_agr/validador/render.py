@@ -95,15 +95,16 @@ from ..saida import (
     TITULOS,
     titulo_do_botao,
 )
-from ..escolhas import Opcao, Pergunta, traduzir
+from ..escolhas import PREFIXO_DE_PAGO, Opcao, Pergunta, traduzir
 from .normalizacao import kz_display
 
-#: Os nove blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
+#: Os dez blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
 #: setimo: cita um `sku` como o `item` e nao escreve texto (ver o cabecalho). A
-#: `lista` (KAM-375) e o oitavo, e a `pergunta` (KAM-458) o nono.
+#: `lista` (KAM-375) e o oitavo, a `pergunta` (KAM-458) o nono, e a
+#: `encomenda` (KAM-409) o decimo: «Pedido {numero publico}», do *fact* `order_number`.
 BLOCOS: Final = (
     "text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media", "lista",
-    "pergunta",
+    "pergunta", "encomenda",
 )
 
 #: Os prefixos dos ids de opcao de um conjunto dinamico (dicionario §3.35, emenda
@@ -125,6 +126,12 @@ OPCOES_DE_LISTA: Final = {
 #: da linha, e nao o `sku`: o `cart_id` muda quando o carrinho muda, e um toque antigo recusa-se.
 OPCOES_DO_CARRINHO: Final = ("carrinho", "cart_alterar", "cart_remover", "cart_qtd")
 PREFIXO_DO_CARRINHO: Final = "cart:"
+
+#: As encomendas do contacto numa `lista` (KAM-409, *proposta*), pela accao do toque: ver o
+#: pedido, ou dizer que foi esse que se pagou. O id leva o numero publico.
+PREFIXO_DE_ENCOMENDA: Final = "enc:"
+OPCOES_DE_ENCOMENDAS: Final = {"enc": PREFIXO_DE_ENCOMENDA, "pago": PREFIXO_DE_PAGO}
+ROTULO_DA_ENCOMENDA: Final = "Pedido"
 
 #: Os tectos da *interactive list* da Meta (CONFIRMADO, `E1` §5; o
 #: `MAXIMO_DE_LINHAS` de `packages/core-ts/src/outbound/contrato.ts`): dez linhas,
@@ -554,6 +561,38 @@ def _quantidades_ate_ao_stock(sku: str, facts: tuple[Any, ...]) -> range:
     return range(1, min(quantos, MAXIMO_DE_LINHAS) + 1)
 
 
+def _numero_do_pedido(fact_id: Any, facts: tuple[Any, ...]) -> str:
+    """O numero publico de uma encomenda, do *fact* `order_number` dela (KAM-409)."""
+    fact = _fact(facts, kind="order_number", fact_id=_exigir_fact_id({"fact_id": fact_id}))
+    if fact is None or not isinstance(fact.value, str) or not fact.value:
+        raise BlocoInvalidoError(f"sem *fact* `order_number` com `fact_id` {fact_id!r}")
+    return fact.value
+
+
+def _lista_de_encomendas(bloco: dict, facts: tuple[Any, ...]) -> list[dict[str, str]]:
+    """Uma linha por encomenda: o numero no titulo, o estado e o total no detalhe (KAM-409).
+
+    O estado e um rotulo de quem pergunta e nao leva digitos; o numero e o total saem dos
+    *facts* com o mesmo `fact_id`, e por isso nao se trocam entre linhas.
+    """
+    linhas: list[dict[str, str]] = []
+    for linha in bloco.get("linhas") or ():
+        numero = _numero_do_pedido(linha.get("fact_id"), facts)
+        rotulo = linha.get("estado")
+        if not isinstance(rotulo, str) or not rotulo or _DIGITO.search(rotulo):
+            raise BlocoInvalidoError("o estado de uma encomenda e um rotulo sem digitos")
+        total = _fact(facts, kind="total", fact_id=linha["fact_id"])
+        centimos = _inteiro(total.value) if total is not None else None
+        linhas.append(
+            {
+                "id": f"{OPCOES_DE_ENCOMENDAS[bloco['opcoes']]}{numero}",
+                "titulo": f"{ROTULO_DA_ENCOMENDA} {numero}",
+                "descricao": rotulo if centimos is None else f"{rotulo} · {kz_display(centimos)}",
+            }
+        )
+    return linhas
+
+
 def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> list[dict[str, str]]:
     """As linhas de um bloco `lista`, montadas das ofertas e dos *facts* (KAM-375).
 
@@ -566,9 +605,12 @@ def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> l
     linhas: list[dict[str, str]] = []
     if opcoes in OPCOES_DO_CARRINHO:
         linhas = _lista_do_carrinho(bloco, facts, por_sku)
+    elif opcoes in OPCOES_DE_ENCOMENDAS:
+        linhas = _lista_de_encomendas(bloco, facts)
     elif prefixo is None:
         raise BlocoInvalidoError(
-            f"`opcoes` de uma `lista` e um de {[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO]}"
+            f"`opcoes` de uma `lista` e um de "
+            f"{[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO, *OPCOES_DE_ENCOMENDAS]}"
         )
     elif prefixo == PREFIXO_DE_QUANTIDADE:
         sku = bloco.get("sku")
@@ -698,6 +740,9 @@ def renderizar(
                     f"sem *fact* `total` inteiro com `fact_id` {bloco.get('fact_id')!r}"
                 )
             linhas.append(f"Total: {kz_display(centimos)}")
+        elif tipo == "encomenda":
+            numero = _numero_do_pedido(bloco.get("fact_id"), facts)
+            linhas.append(f"{ROTULO_DA_ENCOMENDA} {numero}")
         elif tipo == "datetime":
             fact = _fact(facts, kind="datetime", fact_id=_exigir_fact_id(bloco))
             if fact is None or not isinstance(fact.value, str):
