@@ -208,6 +208,8 @@ class TestZonasDeEntrega(ComBase):
 class _ComLinhasGravadas(unittest.TestCase):
     """Para o que precisa de `COMMIT`. Escreve so o administrador, que nao se audita."""
 
+    TABELAS = ("orders_mirror", "contacts", "delivery_zones")
+
     @classmethod
     def setUpClass(cls) -> None:
         exigir_base_descartavel()
@@ -235,7 +237,7 @@ class _ComLinhasGravadas(unittest.TestCase):
         conexao = ligacao.ligar("admin")
         try:
             c = conexao.cursor()
-            for tabela in ("orders_mirror", "contacts", "delivery_zones"):
+            for tabela in self.TABELAS:
                 c.execute("SELECT to_regclass(%s) IS NOT NULL", (f"platform.{tabela}",))
                 if c.fetchone()[0]:
                     c.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))
@@ -282,9 +284,11 @@ class TestDowngradeDasZonas(_ComLinhasGravadas):
         resultado = alembic("downgrade", "0108")
         self.assertNotEqual(resultado.returncode, 0, "o downgrade devia recusar")
         self.assertIn(f"downgrade da {REVISAO.name[:4]} recusado", resultado.stderr)
-        # As revisoes de cima desceram antes de esta recusar.
-        if not em_head():
-            alembic_ok("upgrade", "head")
+        # As revisoes acima desta desceram antes de ela recusar: a tabela continua ca.
+        alembic_ok("upgrade", "head")
+        c.execute("SELECT to_regclass(%s) IS NOT NULL", (TABELA,))
+        self.assertTrue(c.fetchone()[0])
+        conexao.commit()
         c.execute("DELETE FROM platform.orders_mirror WHERE tenant_id = %s", (self.tenant,))
         conexao.commit()
         alembic_ok("downgrade", "0108")

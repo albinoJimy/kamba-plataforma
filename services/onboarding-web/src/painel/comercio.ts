@@ -41,6 +41,7 @@ import type { DefinicaoDaLoja } from "@kamba/core-ts/definicoes";
 
 import type { VistaDoCanal } from "./canal.ts";
 import type { AlteracaoDeDefinicao, DefinicoesDoPainel } from "./definicoes.ts";
+import type { GravacaoDePonto, Ponto, PontosDoPainel } from "./pontos.ts";
 import type {
   Associacao,
   Caso,
@@ -126,6 +127,8 @@ export interface Encomenda {
   readonly currency: string;
   readonly criadoAt: string;
   readonly contactId: string;
+  /** O ponto onde o cliente levanta (KAM-397). Ausente sem ponto. */
+  readonly levantamentoPonto?: string;
 }
 
 /** O pedido de gravação, já validado pelo painel. */
@@ -257,6 +260,20 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     currency: String(bruto["currency"]),
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
+    ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
+  };
+}
+
+function ponto(bruto: Record<string, unknown>): Ponto {
+  return {
+    id: String(bruto["id"]),
+    nome: String(bruto["nome"]),
+    endereco: String(bruto["endereco"]),
+    contactoPublico: (bruto["contactoPublico"] ?? null) === null ? null : String(bruto["contactoPublico"]),
+    horario: (bruto["horario"] as unknown[]).map(String),
+    preparacaoMin: Number(bruto["preparacaoMin"]),
+    activo: bruto["activo"] === true,
+    versao: Number(bruto["versao"]),
   };
 }
 
@@ -289,7 +306,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * outro tenant **não existe** (critério 8, «404, não 403»), e distinguir os dois
  * era dizer-lhe que acertou num identificador alheio.
  */
-export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel, DevolucoesDoPainel {
+export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel {
   readonly #base: string;
   readonly #credencial: string;
   readonly #buscar: Buscar;
@@ -401,6 +418,23 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
       currency: "AOA",
     });
     return r.tipo === "erro" ? r : { tipo: r.tipo, valor: zona(r.valor as Record<string, unknown>) };
+  }
+
+  /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */
+  async listarPontos(tenantId: string, a: Actor): Promise<Resposta<readonly Ponto[]>> {
+    const r = await this.#chamar("/internal/pickup-points", tenantId, a, { todos: true });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    return { tipo: "ok", valor: (r.valor as { pontos: Record<string, unknown>[] }).pontos.map(ponto) };
+  }
+
+  async gravarPonto(tenantId: string, a: Actor, p: GravacaoDePonto): Promise<Resposta<Ponto>> {
+    const { contactoPublico, preparacaoMin, ...resto } = p;
+    const r = await this.#chamar("/internal/save-pickup-point", tenantId, a, {
+      ...resto,
+      contacto_publico: contactoPublico,
+      preparacao_min: preparacaoMin,
+    });
+    return r.tipo === "erro" ? r : { tipo: r.tipo, valor: ponto(r.valor as Record<string, unknown>) };
   }
 
   /** As devoluções e o extracto do banco (KAM-404). Ver o `./devolucoes.ts`. */

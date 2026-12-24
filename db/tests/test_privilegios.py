@@ -1765,6 +1765,23 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: Os pontos de levantamento (KAM-397), com os privilegios da `delivery_zones`.
+ESPERADO_POR_TABELA.update(
+    {
+        "pickup_points": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: As devolucoes e o extracto (KAM-404). O COM le e escreve como `kamba_app`, por
 #: coluna; a auditoria e o lote leem, como nas dos pagamentos. **Ninguem apaga**.
 ESPERADO_POR_TABELA.update(
@@ -2719,6 +2736,20 @@ COLUNAS_POR_PAPEL = {
         "nome", "provincia", "municipio", "bairros", "preco_minor", "activa",
         "actor_type", "actor_id",
     },
+    # KAM-397 (revisao dos pontos de levantamento). Os instantes e a versao sao da base.
+    # A purga do encerramento limpa o ponto, e nao o apaga.
+    ("kamba_batch", "pickup_points", "SELECT"): {"tenant_id", "id", "activo"},
+    ("kamba_batch", "pickup_points", "UPDATE"): {
+        "endereco", "contacto_publico", "activo", "actor_type", "actor_id",
+    },
+    ("kamba_app", "pickup_points", "INSERT"): {
+        "tenant_id", "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
+        "actor_type", "actor_id",
+    },
+    ("kamba_app", "pickup_points", "UPDATE"): {
+        "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
+        "actor_type", "actor_id",
+    },
     # KAM-404 (revisao das devolucoes e do extracto). A decisao nao se altera, e da entrada
     # so muda a associacao: o dia, o valor e a referencia sao o que o banco disse.
     ("kamba_app", "refund_decisions", "INSERT"): {
@@ -3419,6 +3450,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "catalog_imports",
     # KAM-396: um `GRANT UPDATE (tenant_id)` a mais dava a zona de uma loja a outra.
     "delivery_zones",
+    # KAM-397: o mesmo, com o ponto de levantamento.
+    "pickup_points",
     # KAM-404: um `GRANT UPDATE (desfecho)` a mais reescrevia o que o dono decidiu, e um
     # `GRANT UPDATE (valor_minor)` o que o banco disse.
     "refund_decisions",
@@ -4121,6 +4154,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.payment_event_row_hash": {"kamba_batch"},
     "platform.payment_evt_payload": set(),
     "platform.payment_instante": set(),
+    "platform.pickup_points_auditar": set(),
+    "platform.pickup_points_guardar": set(),
     "platform.price_book_auditar": set(),
     "platform.quote_requests_transicao": set(),
     "platform.rebuild_charge_state": {"kamba_audit", "kamba_batch"},

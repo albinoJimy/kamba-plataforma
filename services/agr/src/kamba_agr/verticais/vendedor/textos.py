@@ -45,6 +45,10 @@ from .arestas import (
     PEDIDO_CONTINUA_REGISTADO,
     PEDIDO_NAO_ENCONTRADO,
     PEDIDO_POR_VERIFICAR,
+    LOJA_SEM_PONTOS,
+    PONTO_INDISPONIVEL,
+    PONTO_POR_ESCOLHER,
+    PONTO_POR_LER,
     PESQUISA_EXPIRADA,
     QUAL_DAS_OPCOES,
     QUANTIDADE_ACIMA_DO_MAXIMO,
@@ -362,6 +366,29 @@ ROTULO_DO_ESTADO: Final = {
     "reembolso_pendente": "Reembolso em curso",
 }
 
+#: KAM-397. ***Proposta***, por aprovar pelo fundador: so saem com
+#: `KAMBA_PONTOS_DE_LEVANTAMENTO=ligada`.
+TEXTOS_DO_LEVANTAMENTO: Final = {
+    "qual_ponto": "Onde quer levantar a encomenda? Escolha o ponto na lista.",
+    "ponto_indisponivel": (
+        "Esse ponto de levantamento já não está disponível. Escolha outro na lista."
+    ),
+    # Estas duas oferecem o colega: o `compose` poe o botao dele ao lado (KAM-341).
+    "sem_pontos": (
+        "A loja ainda não indicou onde se levantam as encomendas, e por isso não consigo "
+        "registar o pedido por aqui. Pode falar com um colega da loja."
+    ),
+    "ponto_por_ler": (
+        "Não consegui confirmar agora onde se levanta a encomenda. Escreva «ver carrinho» "
+        "daqui a pouco para tentar outra vez, ou pode falar com um colega da loja."
+    ),
+    # O toque no «Confirmar» falhou por aqui, e o carrinho esta outra vez no ecra com o botao.
+    "por_confirmar_outra_vez": (
+        "Não consegui registar o pedido agora, e nada foi encomendado. Pode confirmar outra "
+        "vez no botão."
+    ),
+}
+
 #: O que o `compose` diz por cada aviso. **Uma entrada por valor do dominio
 #: fechado**, e ha ensaio que o prova: um aviso sem frase era um aviso que o
 #: cliente nunca via, e o §6.5 manda explicar.
@@ -450,6 +477,10 @@ FRASE_DO_AVISO: Final = {
     CANCELAMENTO_POR_CONFIRMAR: TEXTOS_DO_CANCELAMENTO["aviso_por_confirmar"],
     TIRAR_OU_MANTER: TEXTOS_DO_CARRINHO["tirar_ou_manter"],
     SEM_PEDIDOS_POR_CONCLUIR: TEXTOS_DA_CONSULTA["sem_pedidos"],
+    PONTO_POR_ESCOLHER: TEXTOS_DO_LEVANTAMENTO["qual_ponto"],
+    PONTO_INDISPONIVEL: TEXTOS_DO_LEVANTAMENTO["ponto_indisponivel"],
+    LOJA_SEM_PONTOS: TEXTOS_DO_LEVANTAMENTO["sem_pontos"],
+    PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta
@@ -466,6 +497,7 @@ FRASE_COM_O_CARRINHO: Final = {
         "Essa confirmação já não está válida. Este é o carrinho que está à espera "
         "da sua confirmação."
     ),
+    PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["por_confirmar_outra_vez"],
 }
 
 #: O estado da encomenda (o `ORDER_STATES` do COM) dito ao cliente. Um estado

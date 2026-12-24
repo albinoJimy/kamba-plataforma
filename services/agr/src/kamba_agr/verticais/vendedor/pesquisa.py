@@ -272,12 +272,16 @@ def tools_read(deps: Dependencias):
 
 
 def tools_info(deps: Dependencias):
-    """Linha 27: horario, morada e Plus Code (§6.2, a unica tool ligada)."""
+    """Linha 27: o nome e a zona da loja, e onde ela se encontra (§6.2)."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         resultado = await _com_retry(lambda: _invocar(deps, estado, "get_store_info", {}))
         if not resultado.ok:
             return {"avisos": _avisos_com(estado, _aviso_do_erro(resultado))}
-        return {"draft": {"dados": dict(resultado.data)}}
+        # KAM-397: a morada, o horario e o contacto de cada ponto vem em *facts* `store_line`.
+        return {
+            "draft": {"dados": dict(resultado.data)},
+            **({"facts": tuple(resultado.facts)} if resultado.facts else {}),
+        }
 
     return no

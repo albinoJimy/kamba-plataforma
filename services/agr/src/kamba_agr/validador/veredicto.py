@@ -354,11 +354,16 @@ def validar(
         skus=(*por_sku, *(str(f.value) for f in facts if f.kind == "order_number")),
         nomes=tuple(o.nome for o in ofertas),
     )
+    #: KAM-397. Uma linha igual a um *fact* `store_line` e a prova dela inteira: a morada, o
+    #: horario e o contacto. **Igual, e nao parecida**: um digito a mais cai nas regras de baixo.
+    da_loja = {f.value for f in facts if f.kind == "store_line"}
     ligados_por_linha: dict[str, set[str]] = {}
     for texto_da_linha, sku in vinculos:
         if sku in por_sku:
             ligados_por_linha.setdefault(texto_da_linha, set()).add(sku)
     for linha in linhas:
+        if linha.texto in da_loja:
+            continue
         extra = ligados_por_linha.get(linha.texto)
         if extra:
             linha = Linha(

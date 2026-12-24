@@ -51,6 +51,9 @@
  *     GET   /painel/zonas           as zonas de entrega e o preço de cada uma
  *                                   (KAM-396); 404 com a flag desligada
  *     POST  /painel/zonas           grava uma zona — ver `./zonas.ts`
+ *     GET   /painel/pontos          os pontos de levantamento, com o horário (KAM-397);
+ *                                   404 com a flag desligada
+ *     POST  /painel/pontos          grava um ponto — ver `./pontos.ts`
  *     GET   /painel/devolucoes      o dinheiro a devolver e as entradas do extracto do
  *                                   banco (KAM-404); 404 com a flag desligada. O
  *                                   modelo e as gravações: ver `./devolucoes.ts`
@@ -201,6 +204,7 @@ import { enderecoDoPedido } from "../rotas.ts";
 import type { LeitorDoCanal } from "./canal.ts";
 import { ESTADOS_DA_ENCOMENDA, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
+import { rotasDosPontos, type PontosDoPainel } from "./pontos.ts";
 import { rotasDasDevolucoes, type DevolucoesDoPainel } from "./devolucoes.ts";
 import { rotasDasZonas, type ZonasDoPainel } from "./zonas.ts";
 import { lerAte, rotasDaImportacao } from "./importacao.ts";
@@ -442,6 +446,8 @@ export interface OpcoesDoPainel {
   readonly definicoes?: DefinicoesDoPainel | undefined;
   /** KAM-396: as zonas de entrega. Ausente com a flag desligada, e as duas rotas dão 404. */
   readonly zonas?: ZonasDoPainel | undefined;
+  /** KAM-397: os pontos de levantamento. Ausente com a flag desligada, e as duas rotas dão 404. */
+  readonly pontos?: PontosDoPainel | undefined;
   /** KAM-404: as devoluções e o extracto. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly devolucoes?: DevolucoesDoPainel | undefined;
   readonly canal: LeitorDoCanal;
@@ -841,6 +847,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   };
   rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, comercio });
   rotasDasZonas(app, { ...partilhadas, zonas: opcoes.zonas, idempotencia });
+  rotasDosPontos(app, { ...partilhadas, pontos: opcoes.pontos, idempotencia });
   rotasDasDevolucoes(app, { ...partilhadas, devolucoes: opcoes.devolucoes, idempotencia });
 
   app.get("/painel/encomendas", async (c) => {

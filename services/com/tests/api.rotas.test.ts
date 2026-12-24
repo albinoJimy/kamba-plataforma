@@ -21,6 +21,7 @@ import { createApp } from "../src/app.ts";
 import type { OperacoesDasDevolucoes } from "../src/devolucoes/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import type { OperacoesDasZonas } from "../src/entregas/index.ts";
+import type { OperacoesDosPontos } from "../src/levantamento/index.ts";
 import { erro } from "../src/port/index.ts";
 import { Logger } from "@kamba/core-ts/logger";
 
@@ -71,6 +72,12 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
     "zonas.gravar",
     { versao: 0, nome: "n", provincia: "p", municipio: "m", bairros: [], preco_minor: "1", currency: "AOA", activa: true },
   ],
+  ["/internal/pickup-points", "pontos.listar", {}],
+  [
+    "/internal/save-pickup-point",
+    "pontos.gravar",
+    { versao: 0, nome: "n", endereco: "e", horario: [], preparacao_min: 0, activo: true },
+  ],
   ["/internal/refund-cases", "devolucoes.listarCasos", {}],
   ["/internal/resolve-refund", "devolucoes.resolver", { refund_case_id: UUID, desfecho: "credito" }],
   ["/internal/bank-entries", "devolucoes.listarEntradas", {}],
@@ -98,6 +105,7 @@ function montar() {
     operacoes: duplo("", { porta: duplo("porta.") }) as OperacoesDoCom,
     definicoes: duplo("definicoes.") as OperacoesDasDefinicoes,
     zonas: duplo("zonas.") as OperacoesDasZonas,
+    pontos: duplo("pontos.") as OperacoesDosPontos,
     devolucoes: duplo("devolucoes.") as OperacoesDasDevolucoes,
   };
   return { aplicacao: createApp(log, api), chamadas };

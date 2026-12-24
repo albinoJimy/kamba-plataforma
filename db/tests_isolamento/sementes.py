@@ -1200,6 +1200,17 @@ def _zona_de_entrega(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _ponto_de_levantamento(cursor, tenant_id: str, canario: str) -> None:
+    """Um ponto de levantamento (KAM-397). O canario vai no `actor_id`, como na de cima."""
+    cursor.execute(
+        "INSERT INTO platform.pickup_points "
+        "(tenant_id, nome, endereco, horario, preparacao_min, activo, actor_type, actor_id) "
+        "VALUES (%s, 'Ponto de ensaio', 'Rua de ensaio', "
+        "ARRAY['08:00-18:00', '', '', '', '', '', ''], 60, false, 'owner', %s)",
+        (tenant_id, canario),
+    )
+
+
 def _decisao_do_dono(cursor, tenant_id: str, canario: str) -> None:
     """Uma decisao sobre o caso de reembolso ja semeado (KAM-404). O canario vai no `actor_id`.
 
@@ -2160,6 +2171,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "delivery_zones"): Receita(
         _zona_de_entrega, "actor_id", "preco_minor", 1, semeador="admin"
     ),
+    # KAM-397: os pontos de levantamento, com a mesma forma.
+    ("platform", "pickup_points"): Receita(
+        _ponto_de_levantamento, "actor_id", "preparacao_min", 1, semeador="admin"
+    ),
     ("platform", "events_outbox"): Receita(
         _evento_no_outbox, "agregado_id", None, None, semeador="admin"
     ),
@@ -2761,6 +2776,8 @@ ORDEM = (
     ("platform", "tenant_settings"),
     # KAM-396: aponta `tenants`. A encomenda aponta-lhe, e a semente dela nao leva zona.
     ("platform", "delivery_zones"),
+    # KAM-397: idem, com o ponto de levantamento.
+    ("platform", "pickup_points"),
     # KAM-009: as duas so tem FK para `tenants`, e por isso ficam no fim.
     ("platform", "tenant_usage"),
     ("platform", "usage_ledger"),

@@ -401,6 +401,7 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
+REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
@@ -3439,6 +3440,20 @@ MUTACOES = [
     ('modos: a pausa sem PARAR esquece a passagem e conta qualquer revogacao', MO_SQL,
      "              AND e.registado_em >= COALESCE((\n                    SELECT max(h.opened_at) FROM platform.handoffs h\n",
      "              AND e.registado_em >= COALESCE((\n                    SELECT min(h.opened_at) FROM platform.handoffs h\n", "tests_modos"),
+    # KAM-459: o cliente que volta ao assistente fecha a passagem degradada, e so a dele.
+    ('modos: o cliente volta ao assistente e a passagem degradada fica por fechar', MO_MODULO,
+     '(gatilho === "cliente_escreveu" || gatilho === "cliente_reactivou")',
+     '(gatilho === "cliente_reactivou")', "tests_modos"),
+    ('modos: voltar ao assistente cancela as degradadas de outra conversa', MO_SQL,
+     "     AND conversation_id = $2\n     AND status = 'degraded'\n   RETURNING handoff_id\n",
+     "     AND $2::uuid IS NOT NULL\n     AND status = 'degraded'\n   RETURNING handoff_id\n", "tests_modos"),
+    ('modos: uma passagem ja cancelada volta a reabrir-se', MO_SQL,
+     "     AND h.handoff_id = $3\n     AND h.status = 'degraded'\n",
+     "     AND h.handoff_id = $3\n", "tests_modos"),
+    ('modos: a passagem degradada antiga volta a abrir-se ao lado da nova', MO_SQL,
+     "     AND NOT ${PASSAGEM_SUBSTITUIDA}\n", "", "tests_modos"),
+    ('modos: a pausa do turno repetido volta a prender o cliente', MO_SQL,
+     "SELECT h.status IN ('degraded', 'cancelled')", "SELECT h.status = 'degraded'", "tests_modos"),
     # KAM-343, decisao 6A: o humano sem passagem tem prazo.
     ('modos: o humano sem passagem conta as conversas com passagem', MO_SQL,
      "            WHERE h.tenant_id = c.tenant_id AND h.conversation_id = c.id\n         )\n   ORDER BY c.last_inbound_at",
@@ -9166,6 +9181,35 @@ MUTACOES = [
     ("zonas de entrega: a leitura perde o prazo", "services/com/src/entregas/taxa.ts",
      "export const PRAZO_DAS_ZONAS_MS = 1_000;",
      "export const PRAZO_DAS_ZONAS_MS = 0;",
+     "tests_entrada"),
+    # ------------------------------ KAM-397 (pontos de levantamento)
+    #
+    # Dois pedidos ao mesmo tempo veem nove activos e entram os dois:
+    # `test_dois_pedidos_ao_mesmo_tempo_nao_passam_dos_dez`.
+    ("pontos de levantamento: a contagem dos dez perde a tranca", REV_PONTOS_DE_LEVANTAMENTO,
+     "          PERFORM pg_advisory_xact_lock(hashtextextended('pickup_points:' || NEW.tenant_id::text, 0));\n",
+     "",
+     "tests"),
+    # Um telefone passa no endereco, que chega ao cliente tal e qual.
+    ("pontos de levantamento: o endereco aceita um telefone", REV_PONTOS_DE_LEVANTAMENTO,
+     '    "  | $|([0-9][^0-9]*){9}|//|[[:alnum:]][.][a-z]"',
+     '    "  | $|//|[[:alnum:]][.][a-z]"',
+     "tests"),
+    # A encomenda aponta um ponto e diz que e para entregar.
+    ("pontos de levantamento: uma entrega leva ponto", REV_PONTOS_DE_LEVANTAMENTO,
+     "ELSE entrega_modo = 'levantamento' AND levantamento_ponto_nome IS NOT NULL",
+     "ELSE levantamento_ponto_nome IS NOT NULL",
+     "tests"),
+    # A descida apaga onde o cliente levanta encomendas que existem.
+    ("pontos de levantamento: a descida nao olha para as encomendas", REV_PONTOS_DE_LEVANTAMENTO,
+     "    if linhas:\n",
+     "    if False:\n",
+     "tests"),
+    # O ponto desligado a meio fica na encomenda: `test_concorrente_o_ponto_desligado_a_meio_nao_cria`.
+    ("pontos de levantamento: a escrita da encomenda aceita o ponto sem o reler", "services/com/src/orders/create_order.ts",
+     "    if (semPonto(ponto)) return await desistir(e, chaveActual, recusaDoLevantamento(ponto), porPagar);\n"
+     "    levantamento = ponto;",
+     "    if (!semPonto(ponto)) levantamento = ponto;",
      "tests_entrada"),
     # ------------------------------ KAM-404 (devolucoes e extracto do banco)
     #

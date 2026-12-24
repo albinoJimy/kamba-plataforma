@@ -1002,6 +1002,9 @@ services:
       # KAM-396: as zonas de entrega e a taxa no total. A mesma flag no
       # `onboarding-web`, que mostra a pagina onde o dono as escreve.
       COM_ZONAS_DE_ENTREGA: "1"
+      # KAM-397: os pontos de levantamento. A mesma flag no `onboarding-web`. A do agr
+      # (`KAMBA_PONTOS_DE_LEVANTAMENTO`) espera por um ponto na loja e pelos textos aprovados.
+      COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.
       COM_REEMBOLSOS_DO_DONO: "1"
@@ -1205,6 +1208,8 @@ services:
       COM_STOCK_DO_DONO: "1"
       # KAM-396: a pagina das zonas de entrega; a mesma flag do `com`.
       COM_ZONAS_DE_ENTREGA: "1"
+      # KAM-397: a pagina dos pontos de levantamento; a mesma flag do `com`.
+      COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}

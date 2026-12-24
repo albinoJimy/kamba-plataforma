@@ -62,7 +62,7 @@
 # compara-as com as que o servico declara no codigo e com a lista fechada do que
 # fica de fora.
 (onboarding) {
-	@{args[0]} path /entrar /api/registo /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/definicoes /painel/definicoes/* /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/foto /painel/importacao /painel/importacao/modelo /painel/zonas /painel/devolucoes /painel/devolucoes/modelo /painel/devolucoes/extracto /painel/teste
+	@{args[0]} path /entrar /api/registo /api/actividade /api/otp/reenviar /api/otp/verificar /painel/entrar /painel/sair /painel/produtos /painel/produtos/* /painel/encomendas /painel/encomendas/* /painel/canal /painel/social /painel/social/descarga /painel/definicoes /painel/definicoes/* /painel/ligar /painel/codigo /painel/verificar /painel/telefone /painel/telefone/verificar /painel/telefone/concluir /painel/telefone/cancelar /painel/conversa /painel/foto /painel/importacao /painel/importacao/modelo /painel/zonas /painel/pontos /painel/devolucoes /painel/devolucoes/modelo /painel/devolucoes/extracto /painel/teste
 	handle @{args[0]} {
 		reverse_proxy onboarding-web:3003
 	}

@@ -120,7 +120,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.12.0:** o KAM-409 acrescenta o no `payment_resume`, a saida `pay` do `classify`, o aviso
 #: `SEM_PEDIDOS_POR_CONCLUIR` e as listas de encomendas do `order_status`, atras da flag
 #: `KAMBA_CONSULTA_DA_ENCOMENDA`. Um *checkpoint* de antes le-se igual: nenhum campo entra.
-VERSAO_DO_GRAFO: Final = "1.12.0"
+#: **1.13.0:** o ponto de levantamento acrescenta as chaves `levantamento_ponto_id`,
+#: `ponto_em_falta` e `pontos` ao `cart`, os quatro avisos dele e o toque `ponto:{id}`, atras da
+#: flag `KAMBA_PONTOS_DE_LEVANTAMENTO` (KAM-397). Um *checkpoint* de antes le-se sem elas. Sem
+#: nos nem arestas novos.
+VERSAO_DO_GRAFO: Final = "1.13.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -328,6 +332,25 @@ AVISOS_DO_CARRINHO: Final = (
     ARTIGO_RETIRADO_SEM_STOCK,
 )
 
+#: Os do ponto de levantamento (KAM-397), so com a flag dele. Nascem do `levantamento` que o COM
+#: devolve com a proposta: o carrinho esta certo, e so nao se confirma sem saber onde se levanta.
+#:
+#: * `PONTO_POR_ESCOLHER` — a loja tem mais do que um;
+#: * `PONTO_INDISPONIVEL` — o escolhido foi desligado entretanto: mostram-se os de agora;
+#: * `LOJA_SEM_PONTOS` — nao ha nenhum: vai a um colega;
+#: * `PONTO_POR_LER` — a leitura passou o prazo. **Nao e um `UPSTREAM_*`**, pela razao do
+#:   `CARRINHO_POR_ACTUALIZAR`.
+PONTO_POR_ESCOLHER: Final = "PONTO_POR_ESCOLHER"
+PONTO_INDISPONIVEL: Final = "PONTO_INDISPONIVEL"
+LOJA_SEM_PONTOS: Final = "LOJA_SEM_PONTOS"
+PONTO_POR_LER: Final = "PONTO_POR_LER"
+AVISOS_DO_LEVANTAMENTO: Final = (
+    PONTO_POR_ESCOLHER,
+    PONTO_INDISPONIVEL,
+    LOJA_SEM_PONTOS,
+    PONTO_POR_LER,
+)
+
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao
 #: tem: mostram-se as opcoes outra vez, sem adivinhar.
 QUAL_DAS_OPCOES: Final = "QUAL_DAS_OPCOES"
@@ -374,6 +397,7 @@ AVISOS: Final = (
     COMPRA_POR_REPETIR,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     *AVISOS_DO_CARRINHO,
+    *AVISOS_DO_LEVANTAMENTO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,

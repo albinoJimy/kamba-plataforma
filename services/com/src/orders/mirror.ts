@@ -105,6 +105,9 @@ export async function registar(
       entrega_zona_id: espelho.entrega?.zonaId ?? null,
       entrega_zona_nome: espelho.entrega?.zonaNome ?? null,
       entrega_minor: (espelho.entrega?.precoMinor ?? 0n).toString(),
+      // KAM-397.
+      levantamento_ponto_id: espelho.levantamento?.id ?? null,
+      levantamento_ponto_nome: espelho.levantamento?.nome ?? null,
     },
     sufixo: DEVOLVE,
   });

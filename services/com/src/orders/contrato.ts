@@ -363,6 +363,8 @@ export interface EspelhoNovo {
   readonly origem?: "pme" | "plataforma";
   /** A zona e a taxa (KAM-396). O `totalMinor` **já a inclui**. */
   readonly entrega?: TaxaDaEntrega | null;
+  /** O ponto onde se levanta (KAM-397), com o nome que ele tem hoje. */
+  readonly levantamento?: { readonly id: string; readonly nome: string } | null;
 }
 
 /** O que o `ctx` garante a quem escreve. Reexportado para não importar a porta. */
