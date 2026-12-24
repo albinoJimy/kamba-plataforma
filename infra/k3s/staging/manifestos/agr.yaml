@@ -107,6 +107,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_PONTOS_DE_LEVANTAMENTO"
                   value: "ligada"
+                - name: "KAMBA_SEGUNDA_PESSOA"
+                  value: "ligada"
                 - name: "KAMBA_TRADUTOR_DE_ESCOLHAS"
                   value: "ligada"
                 - name: "KAMBA_VALIDACAO_DESTINO_LLM"

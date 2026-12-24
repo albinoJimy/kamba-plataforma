@@ -730,6 +730,9 @@ services:
       # KAM-401: o dono confirma o dinheiro recebido, e o cliente sabe ate quando paga. A mesma
       # flag no `pay`, que expira as cobrancas. Ligada so em staging, para medir; prod espera.
       KAMBA_NUMERARIO: ligada
+      # KAM-433: a segunda pessoa confirma acima do limiar, e o aviso a ela. A do `com` e a
+      # `COM_SEGUNDA_PESSOA`. Ligada so em staging, para medir; os textos sao proposta.
+      KAMBA_SEGUNDA_PESSOA: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
@@ -1023,6 +1026,9 @@ services:
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
+      # KAM-433: acima do limiar das duas pessoas, sem elas nao se vende pela conta manual. A do
+      # agr e a `KAMBA_SEGUNDA_PESSOA`, que e por onde a segunda confirma.
+      COM_SEGUNDA_PESSOA: "1"
       # KAM-393: o carrinho guardado entre conversas e o lembrete dele. As mesmas duas no
       # *job* `lembretes`, que o envia, e no `onboarding-web`; a primeira tambem no `agr`.
       KAMBA_CARRINHO_GUARDADO: ligada

@@ -28,7 +28,7 @@ import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
 import { EMISSOES, emitir, payloadDeMeioMudado } from "../orders/eventos.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { erro, eUuid, ok, type ResultadoFinal } from "../port/index.ts";
-import { type ErroDoMeio, type MeioDePagamento, meiosActivos, recusaDoMeio } from "./index.ts";
+import { type ErroDoMeio, type MeioDePagamento, meiosActivos, meiosComQuemConfirme, recusaDoMeio } from "./index.ts";
 
 export interface PedidoDeMudanca {
   readonly orderId: string;
@@ -53,7 +53,7 @@ export interface MeioDaEncomenda {
  * que ninguém perguntou: `referencia` é o Multicaixa Express e `manual` a transferência.
  */
 export const SQL_MEIO_DA_ENCOMENDA = `
-  SELECT o.id, o.numero_publico, o.estado, o.confirmacao_dono, o.entrega_modo, o.meio_pagamento,
+  SELECT o.id, o.numero_publico, o.estado, o.confirmacao_dono, o.entrega_modo, o.meio_pagamento, o.total_minor,
          c.estado AS cobranca_estado, c.metodo AS cobranca_metodo,
          c.valid_until <= now() AS cobranca_vencida
     FROM platform.orders_mirror o
@@ -110,6 +110,8 @@ export async function mudarMeio(
   e: Encomendas,
   oferecidos: readonly MeioDePagamento[],
   pedido: PedidoDeMudanca,
+  /** KAM-433: acima do limiar, sem duas pessoas na loja, não se muda para a conta manual. */
+  duasPessoas = false,
 ): Promise<ResultadoFinal<MeioDaEncomenda> | ErroDoMeio> {
   if (!eUuid(pedido.orderId) || !eUuid(pedido.contactId)) return erro("NOT_FOUND");
   const orderId = pedido.orderId.toLowerCase();
@@ -118,7 +120,11 @@ export async function mudarMeio(
   if (linha === undefined) return erro("NOT_FOUND");
   const actual = (linha["meio_pagamento"] as MeioDePagamento | null) ?? doMetodo(linha["cobranca_metodo"]);
   const muda = aindaSeMuda(linha);
-  const meios = muda ? await meiosActivos(e, oferecidos, String(linha["entrega_modo"])) : [];
+  const activos = muda ? await meiosActivos(e, oferecidos, String(linha["entrega_modo"])) : [];
+  const comQuemConfirme = duasPessoas
+    ? await meiosComQuemConfirme(e, pedido.contactId.toLowerCase(), BigInt(String(linha["total_minor"])), activos)
+    : activos;
+  const meios = comQuemConfirme === "sem_quem_confirme" ? [] : comQuemConfirme;
   const resposta = (meio: MeioDePagamento | null, mudou: boolean) =>
     ok({ orderId, numeroPublico: String(linha["numero_publico"]), meio, meios, mudou });
 

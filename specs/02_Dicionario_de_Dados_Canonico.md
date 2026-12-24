@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.223 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.224 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -5938,6 +5938,23 @@ uma encomenda por pagar deixa de prender o stock para sempre.
 **O que esta emenda não decide.** Quem escreve os confirmadores (`payment_confirmers`) numa loja de produção, a preparação antes
 de paga (KAM-406), o valor diferente (KAM-403) e o estafeta como actor (KAM-408).
 
+### 3.106 A segunda pessoa que confirma um pagamento (KAM-433)
+
+*Emenda 1.224, **proposta**.* Sem DDL. Primeira parte do ticket: a regra das duas pessoas (M-5) não muda; ganha por onde se cumprir,
+e o que a loja não consegue confirmar deixa de se vender.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor da segunda pessoa, no canal | `KAMBA_SEGUNDA_PESSOA` | — | *proposta*. Só `ligada` a liga, no AGR; **desligada por omissão**. Liga-se com a de baixo |
+| Interruptor da segunda pessoa, na venda | `COM_SEGUNDA_PESSOA` | — | *proposta*. Só `1` a liga, no COM; **desligada por omissão** |
+| Falta a segunda pessoa | `faltaSegundaPessoa(contactId, totalMinor)` | — | *proposta*. O total passa do `manual_dupla_acima_minor` (ou não há limiar, que nega) e a loja não tem o dono e outra pessoa activa com `pode_segunda_aprovacao`. Quem compra não conta. Só sobra o `multicaixa_express`; sem ele, `LIMIT_EXCEEDED` antes das instruções |
+| Segunda pessoa no canal | `payment_confirmers` com `pode_segunda_aprovacao` | — | *proposta*. Continua com `contacts.papel = 'cliente'`: a loja tem um só dono (`contacts_um_dono`). Só a mensagem que confirma sai do grafo do cliente |
+| Mensagem da segunda pessoa | «<número do pedido> <valor>» | — | *proposta*. As formas do dono (§3.105). Um valor solto nunca decide: acima do limiar, ensina a forma |
+| Pedido à segunda pessoa | `pagamento:{charge_id}:{confirmacao_id}:segunda:{contact_id}:{dia}` | — | *proposta*. A `chave` na `agent_replies`: no máximo um por dia de Luanda, por pedido e por pessoa. Nunca diz o valor, e só sai com a janela dela aberta |
+
+**O que esta emenda não decide.** Quem escreve a `payment_confirmers` numa loja de produção e como se prova a posse do telefone, a
+retirada de uma pessoa com pagamentos por confirmar, e a libertação dos retidos pelas operações: são o resto do KAM-433.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6181,3 +6198,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.221 | Dezembro 2026 | **Emenda (*proposta*), KAM-471: o prazo de pagamento terminado e o «Ver o carrinho» da conversa.** §3.103 nova: a `cobranca_vencida` da listagem de encomendas e o toque `cart:abrir:{cart_id}`. §3.35: o id e a versão 1.15.1 do grafo do Vendedor. | Equipa KAMBÁ (redigido por agente) |
 | 1.222 | Dezembro 2026 | **Emenda (*proposta*), KAM-463: o que falha a receber um pagamento.** §3.104 nova: três contadores do `pay` e os quatro motivos do registo da reconciliação. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.223 | Dezembro 2026 | **Emenda (*proposta*), KAM-401: o dinheiro recebido pela loja, e o prazo de quem ainda não pagou.** §3.105 nova: as funções `platform.numerario_receber` e `platform.cobranca_manual_em_conversa`, a flag `KAMBA_NUMERARIO`, desligada por omissão, a mensagem do dono e a expiração das cobranças da conta manual. DDL na revisão `0116`. | Equipa KAMBÁ (redigido por agente) |
+| 1.224 | Dezembro 2026 | **Emenda (*proposta*), KAM-433: a segunda pessoa que confirma um pagamento.** §3.106 nova: as flags `KAMBA_SEGUNDA_PESSOA` e `COM_SEGUNDA_PESSOA`, desligadas por omissão, a recusa de vender o que a loja não consegue confirmar, a mensagem da segunda pessoa e a chave do pedido que lhe é feito. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

@@ -159,6 +159,7 @@ import {
   type MeioDaEncomenda,
   type MeioDePagamento,
   meiosActivos,
+  meiosComQuemConfirme,
   mudarMeio as mudarMeioDoModulo,
   type PedidoDeMudanca,
 } from "../../meios/index.ts";
@@ -468,6 +469,8 @@ export interface Dependencias {
   readonly avisoDoLevantamento?: NonNullable<MontagemDaCriacao["avisoDoLevantamento"]>;
   /** Os meios de pagamento que a plataforma oferece (KAM-400). Vazio, o cliente não escolhe. */
   readonly meiosOferecidos?: readonly MeioDePagamento[];
+  /** KAM-433 (`COM_SEGUNDA_PESSOA`): ver o `segundaPessoa` do `create_order.ts`. */
+  readonly segundaPessoa?: boolean;
   readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
@@ -1237,11 +1240,16 @@ export function operacoesDoCom(
         if (taxa.tipo === "erro") return taxa;
         const oferecidos = deps.meiosOferecidos ?? [];
         // KAM-400. Com a escolha desligada o campo não vem, e o Vendedor não pergunta.
-        const meios =
-          comMeios && oferecidos.length > 0
-            ? { meios: await meiosActivos(encomendasDe(deps, r), oferecidos, rascunho.entregaModo) }
-            : {};
-        const comTaxa = { ...comEntrega(proposta.valor, taxa.taxa), ...meios };
+        const e = encomendasDe(deps, r);
+        let escolha = comMeios && oferecidos.length > 0 ? await meiosActivos(e, oferecidos, rascunho.entregaModo) : null;
+        const total = comEntrega(proposta.valor, taxa.taxa);
+        if (deps.segundaPessoa === true) {
+          // KAM-433: antes de qualquer instrução de pagamento, e não depois de o cliente pagar.
+          const meios = await meiosComQuemConfirme(e, rascunho.contactId, total.totalMinor, escolha);
+          if (meios === "sem_quem_confirme") return erro("LIMIT_EXCEEDED");
+          if (escolha !== null) escolha = meios;
+        }
+        const comTaxa = { ...total, ...(escolha === null ? {} : { meios: escolha }) };
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
@@ -1267,6 +1275,7 @@ export function operacoesDoCom(
         pontosDeLevantamento: deps.pontosDeLevantamento === true,
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
         meiosOferecidos: deps.meiosOferecidos ?? [],
+        segundaPessoa: deps.segundaPessoa === true,
         ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
@@ -1350,7 +1359,9 @@ export function operacoesDoCom(
     async mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca) {
       // Só o Assistente, a pedido do cliente. O dono não muda a escolha de quem paga.
       if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
-      return comRegisto(deps, ctx, (r) => mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido));
+      return comRegisto(deps, ctx, (r) =>
+        mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido, deps.segundaPessoa === true),
+      );
     },
 
     async referenciaDaEncomenda(ctx: Ctx, orderId: string) {

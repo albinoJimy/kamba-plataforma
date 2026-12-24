@@ -35,6 +35,7 @@ import { ESTADOS_QUE_OCUPAM, PROVIDER_MANUAL, proxypay } from "@kamba/core-ts/pa
 
 import type { ClienteSql, Erro } from "../port/index.ts";
 import type { Encomendas } from "../orders/transition.ts";
+import { faltaSegundaPessoa, semPessoas } from "./segunda_pessoa.ts";
 
 /** Os quatro, pela ordem em que o cliente os vê (dicionário, KAM-400). */
 export const MEIOS_DE_PAGAMENTO = [
@@ -160,4 +161,28 @@ export async function conferirMeio(
   return recusaDoMeio(activos.length === 0 ? "loja_sem_meios" : "meio_inactivo", activos);
 }
 
+/** Sem quem confirme (KAM-433): os meios que sobram, ou a recusa se não sobra nenhum. */
+export type SemQuemConfirme = readonly MeioDePagamento[] | "sem_quem_confirme";
+
+/**
+ * Os meios que uma compra pode usar, quando a regra das duas pessoas conta (`./segunda_pessoa.ts`).
+ *
+ * `escolha` são os que se ofereciam ao cliente, ou `null` se ninguém pergunta: aí a cobrança vai
+ * pela conta do facilitador quando a loja a tem, e só sem ela pela manual. Uma loja sem meio
+ * nenhum não é este caso, e segue como antes.
+ */
+export async function meiosComQuemConfirme(
+  e: Pick<Encomendas, "ctx" | "repo" | "emitir">,
+  contactId: string,
+  totalMinor: bigint,
+  escolha: readonly MeioDePagamento[] | null,
+): Promise<SemQuemConfirme> {
+  if (escolha?.length === 0 || !(await faltaSegundaPessoa(e, contactId, totalMinor))) return escolha ?? [];
+  const havia = escolha ?? (await meiosComConta(leitor(e), e.ctx.tenantId));
+  const restam = semPessoas(havia);
+  if (havia.length > 0 && restam.length === 0) return "sem_quem_confirme";
+  return escolha === null ? [] : restam;
+}
+
+export { BANDEIRA_DA_SEGUNDA_PESSOA } from "./segunda_pessoa.ts";
 export { mudarMeio, type MeioDaEncomenda, type PedidoDeMudanca } from "./mudanca.ts";

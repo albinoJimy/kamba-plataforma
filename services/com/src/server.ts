@@ -75,7 +75,7 @@ import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
-import { meiosOferecidos } from "./meios/index.ts";
+import { BANDEIRA_DA_SEGUNDA_PESSOA, meiosOferecidos } from "./meios/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -370,6 +370,7 @@ const operacoes = operacoesDoCom({
       ? log.info({ outcome: "levantamento_com_ponto" })
       : log.warn({ outcome: "levantamento_por_confirmar", error_code: desfecho }),
   meiosOferecidos: meios,
+  segundaPessoa: process.env[BANDEIRA_DA_SEGUNDA_PESSOA]?.trim() === "1",
   avisoDoMeio: (desfecho) =>
     desfecho === "meio_aceite"
       ? log.info({ outcome: "encomenda_com_meio" })

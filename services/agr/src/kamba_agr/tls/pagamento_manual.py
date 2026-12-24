@@ -351,6 +351,8 @@ class Confirmacao:
     repetida: bool = False
     #: Decidiu a `numerario_receber`: um valor errado corrige-se com outra mensagem do dono.
     numerario: bool = False
+    #: KAM-433: num `exige_segunda`, o que aconteceu ao pedido a outra pessoa.
+    segunda: str | None = None
 
 
 def _texto(valor: Any) -> str:
@@ -637,19 +639,42 @@ def confirmar(
     prazo continua a valer, e a accao fecha `expirada` em vez de ficar
     `pendente` para sempre (KAM-368, criterio 3).
     """
-    numerario = numerario_ligado and pendente.numerario
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
-        cursor.execute(
-            SQL_NUMERARIO_RECEBER if numerario else SQL_MANUAL_CONFIRMAR,
-            (pendente.charge_id, contact_id, canal_msg_id, valor_minor),
+        return confirmar_no_cursor(
+            cursor, tenant_id, contact_id, pendente, canal_msg_id, valor_minor, agora,
+            numerario_ligado=numerario_ligado,
         )
-        _id, _evento, _estado, decisao, motivo, _bate, _sinal, repetida = cursor.fetchone()
-        if decisao == "confirma" and pendente.action_id is not None:
-            cursor.execute(
-                accoes.SQL_CONFIRMAR, (agora, tenant_id, pendente.action_id, contact_id, agora)
-            )
-            if cursor.fetchone() is None:
-                cursor.execute(accoes.SQL_EXPIRAR, (tenant_id, pendente.action_id, agora))
+
+
+def confirmar_no_cursor(
+    cursor: Any,
+    tenant_id: str,
+    contact_id: str,
+    pendente: Pendente,
+    canal_msg_id: str,
+    valor_minor: int,
+    agora: datetime.datetime,
+    *,
+    numerario_ligado: bool = False,
+    accao_de: str | None = None,
+) -> Confirmacao:
+    """O corpo do `confirmar`, na transaccao de quem chama.
+
+    `accao_de`: a accao e do dono, e quem confirma pode ser a segunda pessoa (KAM-433).
+    """
+    numerario = numerario_ligado and pendente.numerario
+    cursor.execute(
+        SQL_NUMERARIO_RECEBER if numerario else SQL_MANUAL_CONFIRMAR,
+        (pendente.charge_id, contact_id, canal_msg_id, valor_minor),
+    )
+    _id, _evento, _estado, decisao, motivo, _bate, _sinal, repetida = cursor.fetchone()
+    if decisao == "confirma" and pendente.action_id is not None:
+        cursor.execute(
+            accoes.SQL_CONFIRMAR,
+            (agora, tenant_id, pendente.action_id, accao_de or contact_id, agora),
+        )
+        if cursor.fetchone() is None:
+            cursor.execute(accoes.SQL_EXPIRAR, (tenant_id, pendente.action_id, agora))
     return Confirmacao(decisao, motivo, pendente.numero_publico, bool(repetida), numerario)
 
 

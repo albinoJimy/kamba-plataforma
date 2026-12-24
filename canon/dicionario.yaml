@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.223"
+versao_dicionario: "1.224"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28472,6 +28472,77 @@ entradas:
     nomes:
       - "fora_do_prazo"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.106"
+    conceito: "Interruptor da segunda pessoa, no canal"
+    canonico: "KAMBA_SEGUNDA_PESSOA"
+    literais:
+      - "KAMBA_SEGUNDA_PESSOA"
+    nomes:
+      - "KAMBA_SEGUNDA_PESSOA"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.106"
+    conceito: "Interruptor da segunda pessoa, na venda"
+    canonico: "COM_SEGUNDA_PESSOA"
+    literais:
+      - "COM_SEGUNDA_PESSOA"
+    nomes:
+      - "COM_SEGUNDA_PESSOA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.106"
+    conceito: "Falta a segunda pessoa"
+    canonico: "faltaSegundaPessoa(contactId, totalMinor)"
+    literais:
+      - "faltaSegundaPessoa(contactId, totalMinor)"
+    nomes:
+      - "faltaSegundaPessoa"
+      - "contactId"
+      - "totalMinor"
+    nomes_nota:
+      - "manual_dupla_acima_minor"
+      - "pode_segunda_aprovacao"
+      - "multicaixa_express"
+      - "LIMIT_EXCEEDED"
+    variantes_literais: []
+  - seccao: "3.106"
+    conceito: "Segunda pessoa no canal"
+    canonico: "payment_confirmers com pode_segunda_aprovacao"
+    literais:
+      - "payment_confirmers"
+      - "pode_segunda_aprovacao"
+    nomes:
+      - "payment_confirmers"
+      - "pode_segunda_aprovacao"
+    nomes_nota:
+      - "contacts.papel"
+      - "cliente"
+      - "contacts_um_dono"
+    variantes_literais: []
+  - seccao: "3.106"
+    conceito: "Mensagem da segunda pessoa"
+    canonico: "«<número do pedido> <valor>»"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.106"
+    conceito: "Pedido à segunda pessoa"
+    canonico: "pagamento:{charge_id}:{confirmacao_id}:segunda:{contact_id}:{dia}"
+    literais:
+      - "pagamento:{charge_id}:{confirmacao_id}:segunda:{contact_id}:{dia}"
+    nomes:
+      - "pagamento"
+      - "charge_id"
+      - "confirmacao_id"
+      - "segunda"
+      - "contact_id"
+      - "dia"
+    nomes_nota:
+      - "chave"
+      - "agent_replies"
     variantes_literais: []
 
 tabelas:
