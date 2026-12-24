@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.0.0"
+VERSAO: Final = "1.1.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -56,5 +56,10 @@ SILENCIO_DO_DONO: Final = Inteiro(
     chave="atendimento.silencio_dono_min", unidade="minutos", omissao=30, minimo=5, maximo=240
 )
 
+#: Os dias que a loja da a si propria para resolver uma devolucao (KAM-404).
+PRAZO_DA_DEVOLUCAO: Final = Inteiro(
+    chave="pagamentos.prazo_devolucao_dias", unidade="dias", omissao=3, minimo=1, maximo=30
+)
+
 #: Todas, pela ordem da politica.
-CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO,)
+CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO, PRAZO_DA_DEVOLUCAO)

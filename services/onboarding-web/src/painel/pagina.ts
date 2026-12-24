@@ -132,11 +132,14 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const definicoes = definicoesLigadas(process.env) ? '<a href="/painel/definicoes">Definições</a>' : "";
   // KAM-396: o mesmo, com a página das zonas.
   const zonas = process.env["COM_ZONAS_DE_ENTREGA"]?.trim() === "1" ? '<a href="/painel/zonas">Entregas</a>' : "";
+  // KAM-404: o mesmo, com a página das devoluções.
+  const devolucoes =
+    process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${devolucoes}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;

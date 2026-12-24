@@ -490,6 +490,10 @@ class TestExportacao(ComOffboarding):
             self.cur.execute(
                 "INSERT INTO platform.delivery_zones (tenant_id, nome, provincia, municipio, preco_minor, actor_type, actor_id) "
                 "VALUES (%s, %s, 'Luanda', 'Belas', 100, 'owner', 'ensaio')", (tenant, f"zona {sku}"))
+            self.cur.execute(
+                "INSERT INTO platform.bank_entries (tenant_id, data_movimento, valor_minor, referencia, origem, "
+                "actor_type, actor_id) VALUES (%s, '2026-12-24', 100, upper(%s), 'escrita', 'owner', 'ensaio')",
+                (tenant, sku))
             factories.aceitar_contratos_vigentes(self.cur, tenant)
         self.cur.execute("SELECT signatario_ref::text FROM platform.contract_acceptance WHERE tenant_id = %s", (a,))
         assinante_a = self.cur.fetchone()[0]
@@ -498,15 +502,17 @@ class TestExportacao(ComOffboarding):
         self.pedido(a, pendentes="concluida")
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         conteudo = b"".join(self.ficheiros(r["ref"]).values())
-        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", assinante_a):
+        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", assinante_a):
             self.assertIn(valor.encode(), conteudo)
-        for valor in (b, sb["contacto"], sb["conversa"], sb["canal"], "sku-de-b", assinante_b):
+        for valor in (b, sb["contacto"], sb["conversa"], sb["canal"], "sku-de-b", "SKU-DE-B", assinante_b):
             with self.subTest(valor=valor):
                 self.assertNotIn(valor.encode(), conteudo)
         self.assertEqual(r["manifesto"]["coleccoes"]["clientes"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["conversas"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["ofertas"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["zonas_de_entrega"], 1)
+        self.assertEqual(r["manifesto"]["coleccoes"]["entradas_do_banco"], 1)
+        self.assertIn("devolucoes", r["manifesto"]["coleccoes"])
         self.assertGreaterEqual(r["manifesto"]["coleccoes"]["aceites"], 1)
 
     def test_o_manifesto_leva_o_sha256_de_cada_ficheiro(self) -> None:
@@ -517,7 +523,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.4.0")
+        self.assertEqual(manifesto["versao"], "1.5.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])

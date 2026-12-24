@@ -5019,9 +5019,11 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `worker-canal-entrada` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`, para o aviso de consentimento ir ao Graph falso (KAM-346); fora dele a entrada recusa-a | — |
 | `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
+| `com` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, que `prod` não liga | — |
 | `com` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, que `prod` não liga | — |
 | `com` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, que `prod` não liga | — |
 | `com` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Obrigatória só com a `KAMBA_COM_IDENTITY_DB_URL`, que é opcional (KAM-206) | — |
+| `onboarding-web` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `PAINEL_PRECO_MAXIMO_KZ` | Tem omissão no código | — |

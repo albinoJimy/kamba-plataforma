@@ -1765,6 +1765,25 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: As devolucoes e o extracto (KAM-404). O COM le e escreve como `kamba_app`, por
+#: coluna; a auditoria e o lote leem, como nas dos pagamentos. **Ninguem apaga**.
+ESPERADO_POR_TABELA.update(
+    {
+        tabela: {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        }
+        for tabela in ("refund_decisions", "bank_entries")
+    }
+)
+
 #: As importacoes por CSV (KAM-390). **Da aplicacao**, por coluna: o COM cria,
 #: avanca e fecha como `kamba_app`, e nao apaga. Quem apaga e a purga do
 #: encerramento, como `kamba_batch`, que so le o `tenant_id`.
@@ -2700,6 +2719,17 @@ COLUNAS_POR_PAPEL = {
         "nome", "provincia", "municipio", "bairros", "preco_minor", "activa",
         "actor_type", "actor_id",
     },
+    # KAM-404 (revisao das devolucoes e do extracto). A decisao nao se altera, e da entrada
+    # so muda a associacao: o dia, o valor e a referencia sao o que o banco disse.
+    ("kamba_app", "refund_decisions", "INSERT"): {
+        "tenant_id", "refund_case_id", "desfecho", "motivo_da_falha", "prova_ref", "actor_type", "actor_id",
+    },
+    ("kamba_app", "bank_entries", "INSERT"): {
+        "tenant_id", "data_movimento", "valor_minor", "referencia", "ordem", "origem", "actor_type", "actor_id",
+    },
+    ("kamba_app", "bank_entries", "UPDATE"): {
+        "estado", "order_id", "pedido_evento_id", "abriu_caso", "actor_type", "actor_id",
+    },
     # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
     # `criado_at` e do servidor. O lote le so o `tenant_id` do `DELETE` da purga.
     ("kamba_app", "tenant_settings", "INSERT"): {
@@ -3389,6 +3419,10 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "catalog_imports",
     # KAM-396: um `GRANT UPDATE (tenant_id)` a mais dava a zona de uma loja a outra.
     "delivery_zones",
+    # KAM-404: um `GRANT UPDATE (desfecho)` a mais reescrevia o que o dono decidiu, e um
+    # `GRANT UPDATE (valor_minor)` o que o banco disse.
+    "refund_decisions",
+    "bank_entries",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.
@@ -4015,6 +4049,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.audit_encadear": set(),
     "platform.audit_log_imutavel": set(),
     "platform.audit_row_hash": {"kamba_audit", "kamba_batch"},
+    "platform.bank_entries_auditar": set(),
+    "platform.bank_entries_guardar": set(),
     "platform.billing_cobranca_de_ciclo_vivo": set(),
     "platform.billing_confirmar_ops": {"kamba_pay"},
     "platform.billing_cycle_pagar": set(),
@@ -4051,6 +4087,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.experimento_h11": {"kamba_batch"},
     "platform.experimento_so_acrescenta": set(),
     "platform.experimento_valores": {"kamba_batch"},
+    "platform.fechar_caso_de_reembolso": {"kamba_pay"},
     "platform.guia_caso_por_phone_number_id": {"kamba_app"},
     "platform.image_jobs_transicao": set(),
     "platform.manual_confirmar": {"kamba_app"},
@@ -4087,6 +4124,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.price_book_auditar": set(),
     "platform.quote_requests_transicao": set(),
     "platform.rebuild_charge_state": {"kamba_audit", "kamba_batch"},
+    "platform.refund_decisions_auditar": set(),
     "platform.registar_sinal_de_anomalia": {"kamba_batch"},
     "platform.registo_caso_por_chave": {"kamba_app"},
     "platform.registo_caso_vivo_por_nif": {"kamba_app"},

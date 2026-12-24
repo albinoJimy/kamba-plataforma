@@ -12,7 +12,7 @@
  */
 
 /** A versão do catálogo, a do ficheiro da política. */
-export const VERSAO_DO_CATALOGO = "1.0.0";
+export const VERSAO_DO_CATALOGO = "1.1.0";
 
 /** O valor de uma definição: sim ou não, um inteiro, ou o código de uma opção. */
 export type ValorDaDefinicao = boolean | number | string;
@@ -44,8 +44,18 @@ export const SILENCIO_DO_DONO = {
   maximo: 240,
 } as const satisfies Definicao;
 
+/** Os dias que a loja dá a si própria para resolver uma devolução (KAM-404). Passados, o painel avisa. */
+export const PRAZO_DA_DEVOLUCAO = {
+  chave: "pagamentos.prazo_devolucao_dias",
+  tipo: "inteiro",
+  unidade: "dias",
+  omissao: 3,
+  minimo: 1,
+  maximo: 30,
+} as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
-export const CATALOGO: readonly Definicao[] = [SILENCIO_DO_DONO];
+export const CATALOGO: readonly Definicao[] = [SILENCIO_DO_DONO, PRAZO_DA_DEVOLUCAO];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */
 export function definicaoDe(chave: string, catalogo: readonly Definicao[] = CATALOGO): Definicao | undefined {

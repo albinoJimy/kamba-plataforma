@@ -417,6 +417,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.payment_callbacks_inbox", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.manual_confirmations", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.refund_cases", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-404: o que o dono decidiu de cada caso, e o que o banco disse. O registo
+            # de dinheiro que saiu ou entrou fora da plataforma sai com o do pagamento.
+            _t("platform.refund_decisions", pendencia=_FISCAL_IMUTAVEL),
+            _t("platform.bank_entries", pendencia=_FISCAL_IMUTAVEL),
             # KAM-059: a aprovacao de ops da confirmacao de um ciclo. E a prova
             # humana de um pagamento, como a `manual_confirmations`, e o
             # `actor_id` e de staff — sai com o prazo fiscal do pagamento.

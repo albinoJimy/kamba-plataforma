@@ -829,6 +829,13 @@ TABELAS_IMPORTACAO_DO_CATALOGO = ("catalog_imports",)
 #: porque a `orders_mirror` aponta-lhe).
 TABELAS_ZONAS_DE_ENTREGA = ("delivery_zones",)
 
+#: O que a revisao das devolucoes e do extracto (KAM-404) acrescenta, pelo nome.
+#:
+#: Duas tabelas de tenant, com RLS `FORCE` pela `tenant_iso`: o que o dono decidiu
+#: sobre cada caso (`refund_decisions`, so de acrescentar) e as entradas do extracto
+#: do banco (`bank_entries`, que o `kamba_app` associa por coluna e **ninguem apaga**).
+TABELAS_DEVOLUCOES_E_EXTRACTO = ("bank_entries", "refund_decisions")
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -858,12 +865,21 @@ TABELAS = tuple(
         + TABELAS_DEFINICOES_DA_LOJA
         + TABELAS_IMPORTACAO_DO_CATALOGO
         + TABELAS_ZONAS_DE_ENTREGA
+        + TABELAS_DEVOLUCOES_E_EXTRACTO
     )
 )
 
-#: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396),
-#: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA = tuple(sorted(set(TABELAS) - set(TABELAS_ZONAS_DE_ENTREGA)))
+#: O que existe em `platform` antes da revisao das devolucoes e do extracto
+#: (KAM-404), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DAS_DEVOLUCOES_E_EXTRACTO = tuple(
+    sorted(set(TABELAS) - set(TABELAS_DEVOLUCOES_E_EXTRACTO))
+)
+
+#: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396).
+#: Deriva do de cima desde o KAM-404.
+TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA = tuple(
+    sorted(set(TABELAS_ANTES_DAS_DEVOLUCOES_E_EXTRACTO) - set(TABELAS_ZONAS_DE_ENTREGA))
+)
 
 #: O que existe em `platform` antes da revisao do stock do dono (KAM-390).
 #: Deriva do de cima desde o KAM-396.

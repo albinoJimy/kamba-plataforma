@@ -401,6 +401,7 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
+REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -2049,11 +2050,11 @@ MUTACOES = [
     ("revisao 0006: a aplicacao passa a ler o registo", REV6,
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
-    ("revisao 0107: o dominio de action ganha um valor", REV_DEFINICOES_DA_LOJA,
-     '    "\'breakglass.action\', "\n'
-     '    "\'settings.update\'"\n',
-     '    "\'breakglass.action\', "\n'
-     '    "\'settings.update\', \'tudo\'"\n'),
+    ("devolucoes: o dominio de action ganha um valor", REV_DEVOLUCOES,
+     '    "\'refund.decide\', "\n'
+     '    "\'bank_entry.settle\'"\n',
+     '    "\'refund.decide\', "\n'
+     '    "\'bank_entry.settle\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -7891,7 +7892,7 @@ MUTACOES = [
     # prazo foge. Nenhuma matriz de tabela ve a coluna a mais; quem a mata e o
     # `test_privilegios_por_coluna_nas_tabelas_com_matriz`, contra a lista
     # exacta de `COLUNAS_POR_PAPEL`.
-    ("revisao 0107: o dominio da accao fica sem a rectificacao", REV_DEFINICOES_DA_LOJA,
+    ("devolucoes: o dominio da accao fica sem a rectificacao", REV_DEVOLUCOES,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -8011,7 +8012,7 @@ MUTACOES = [
     # predicado que deixa de morder. Uma linha `falhou` com contagem afirmava
     # uma eliminacao que a transaccao reverteu. Quem a mata e o
     # `test_os_dominios_mordem`, pela linha que passa a entrar.
-    ("revisao 0107: o dominio da accao fica sem o levantamento do hold", REV_DEFINICOES_DA_LOJA,
+    ("devolucoes: o dominio da accao fica sem o levantamento do hold", REV_DEVOLUCOES,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -9110,6 +9111,68 @@ MUTACOES = [
     ("zonas de entrega: a leitura perde o prazo", "services/com/src/entregas/taxa.ts",
      "export const PRAZO_DAS_ZONAS_MS = 1_000;",
      "export const PRAZO_DAS_ZONAS_MS = 0;",
+     "tests_entrada"),
+    # ------------------------------ KAM-404 (devolucoes e extracto do banco)
+    #
+    # Um caso com duas decisoes finais e dinheiro devolvido duas vezes:
+    # `test_concorrente_duas_decisoes_dao_uma`.
+    ("devolucoes: um caso aceita duas decisoes finais", REV_DEVOLUCOES,
+     'f"CREATE UNIQUE INDEX refund_decisions_final_uq ON {DECISOES} (tenant_id, refund_case_id) "',
+     'f"CREATE UNIQUE INDEX refund_decisions_final_uq ON {DECISOES} (tenant_id, refund_case_id, desfecho) "',
+     "tests"),
+    # A porta fecha o que o dono nao decidiu: um evento forjado bastava.
+    ("devolucoes: a porta fecha com uma tentativa que falhou", REV_DEVOLUCOES,
+     "             AND d.desfecho <> 'falhou';\n",
+     "             ;\n",
+     "tests"),
+    # Duas transferencias pagam a mesma encomenda, e a repetida nunca aparece ao dono.
+    ("devolucoes: duas entradas pagam a mesma encomenda", REV_DEVOLUCOES,
+     'f"CREATE UNIQUE INDEX bank_entries_pagamento_uq ON {ENTRADAS} (tenant_id, order_id) "',
+     'f"CREATE INDEX bank_entries_pagamento_uq ON {ENTRADAS} (tenant_id, order_id) "',
+     "tests"),
+    # Uma associacao troca-se por outra num passo, e a primeira nao se ve.
+    ("devolucoes: a entrada muda de encomenda sem se desfazer", REV_DEVOLUCOES,
+     "          IF (OLD.estado = 'por_associar') = (NEW.estado = 'por_associar') THEN\n",
+     "          IF false THEN\n",
+     "tests"),
+    # A descida apaga o registo de dinheiro devolvido.
+    ("devolucoes: a descida nao olha para as linhas", REV_DEVOLUCOES,
+     "        if linhas:\n",
+     "        if False:\n",
+     "tests"),
+    # O extracto passa a confirmar pagamentos: `test_o_extracto_nunca_paga_uma_encomenda`.
+    ("devolucoes: o extracto associa-se a uma encomenda por pagar", "services/com/src/devolucoes/entradas.ts",
+     '    if (!paga) return "encomenda_por_pagar";\n',
+     "",
+     "tests_entrada"),
+    # O mesmo dinheiro abre dois casos: `test_o_excedente_confirmado_a_mao_e_o_do_extracto_sao_o_mesmo_caso`.
+    ("devolucoes: o excedente nao se junta ao caso que ja o conta", "services/com/src/devolucoes/entradas.ts",
+     "  if (existente !== undefined && (existente[\"decidido\"] !== true || mesmoDinheiro === true)) {\n",
+     "  if (Date.now() < 0) {\n",
+     "tests_entrada"),
+    # A transferencia que pagou a encomenda e mais cinco Kz vai toda a devolucao:
+    # `test_a_transferencia_maior_paga_a_encomenda_e_so_a_diferenca_se_devolve`.
+    ("devolucoes: a transferencia maior devolve-se inteira", "services/com/src/devolucoes/entradas.ts",
+     '"pagamento_duplicado", aMais, entrada.currency',
+     '"pagamento_duplicado", entrada.valorMinor, entrada.currency',
+     "tests_entrada"),
+    # O mesmo dinheiro devolve-se outra vez sem perguntar:
+    # `test_o_mesmo_valor_ja_devolvido_pergunta_antes_de_abrir_outro_caso`.
+    ("devolucoes: um caso ja decidido nao se pergunta", "services/com/src/devolucoes/entradas.ts",
+     '  if (existente !== undefined && mesmoDinheiro === null) return "caso_ja_decidido";\n',
+     "",
+     "tests_entrada"),
+    # Dois casos para o mesmo dinheiro, com o consumidor do PAY atrasado:
+    # `test_com_o_pedido_a_caminho_a_entrada_espera_em_vez_de_pedir_outro`.
+    ("devolucoes: o pedido a caminho nao se ve", "services/com/src/devolucoes/entradas.ts",
+     '  if (porAbrir.rows.length > 0) return "caso_por_abrir";\n',
+     "",
+     "tests_entrada"),
+    # A decisao fica e a encomenda nao muda:
+    # `test_feliz_devolver_o_pagamento_da_encomenda_deixa_a_reembolsada`.
+    ("devolucoes: devolver o pagamento nao muda a encomenda", "services/com/src/devolucoes/casos.ts",
+     "    if (!MOTIVOS_DE_EXCEDENTE.includes(antes.motivo)) {\n",
+     "    if (Date.now() < 0) {\n",
      "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #

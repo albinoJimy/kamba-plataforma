@@ -170,6 +170,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "audit_heads", "tenant_id"),
                 ("platform", "audit_log", "tenant_id"),
                 # KAM-059: o ciclo e as aprovacoes de ops («au» < «bi» < «ca»).
+                # KAM-404: as entradas do extracto do banco («ba» < «bi»).
+                ("platform", "bank_entries", "tenant_id"),
                 ("platform", "billing_cycles", "tenant_id"),
                 # KAM-058: os passos da regua («billing_c» < «billing_d» <
                 # «billing_o»). Sem receita de sementes: ver
@@ -403,6 +405,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-123: os pedidos de orcamento («pu» < «qu» < «re»).
                 ("platform", "quote_requests", "tenant_id"),
                 ("platform", "refund_cases", "tenant_id"),
+                # KAM-404: o que o dono decidiu do caso.
+                ("platform", "refund_decisions", "tenant_id"),
                 # KAM-089: a fila de revisao, entre o reembolso e o screening
                 # («ref» < «rev» < «scr»), e as duas tabelas dela por ordem.
                 ("platform", "review_case", "tenant_id"),
@@ -572,6 +576,8 @@ class TestCatalogoReal(ComBase):
                 # por esquema e as poe todas no fim.
                 ("availability_rules", "tenant_iso", "ALL", "{public}"),
                 # KAM-059: o ciclo e as aprovacoes de ops («bi» < «bo»).
+                # KAM-404.
+                ("bank_entries", "tenant_iso", "ALL", "{public}"),
                 ("billing_cycles", "tenant_iso", "ALL", "{public}"),
                 # KAM-058: os passos da regua, a do `db/rls.py`.
                 ("billing_dunning_steps", "tenant_iso", "ALL", "{public}"),
@@ -812,6 +818,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-123: os pedidos de orcamento, uma politica so.
                 ("quote_requests", "tenant_iso", "ALL", "{public}"),
                 ("refund_cases", "tenant_iso", "ALL", "{public}"),
+                # KAM-404.
+                ("refund_decisions", "tenant_iso", "ALL", "{public}"),
                 # KAM-047: as duas ultimas do `servicos`, e vem **antes** das
                 # duas de `tenant_channels` — a ordem e por nome de tabela, e
                 # `resources` < `services` < `tenant_channels`. A `tenant_channels`
@@ -928,6 +936,8 @@ class TestCatalogoReal(ComBase):
              # aqui, por excepcao declarada em `ci/rls_exceptions.yaml`.
              "audit_log",
              # KAM-059: o ciclo e as aprovacoes de ops («au» < «bi» < «ca»).
+             # KAM-404: as entradas do extracto.
+             "bank_entries",
              "billing_cycles",
              # KAM-058: os passos da regua («billing_c» < «billing_d»).
              "billing_dunning_steps",
@@ -1084,6 +1094,8 @@ class TestCatalogoReal(ComBase):
              # KAM-123: os pedidos de orcamento.
              "quote_requests",
              "refund_cases",
+             # KAM-404: a decisao do dono.
+             "refund_decisions",
              # KAM-089: a fila de revisao.
              "review_case",
              "review_decision_log",
@@ -1582,6 +1594,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "p_valor_minor bigint, p_currency text, p_pedido_evento_id uuid)"
     )
 
+    #: A porta que fecha a `refund_cases` com a decisao do dono (KAM-404), com o mesmo
+    #: grantee da de cima e pela mesma razao. Nao recebe o desfecho: le-o da
+    #: `refund_decisions`. O `test_so_o_pay_fecha` de
+    #: `../tests/test_devolucoes_schema.py` e quem o apanha se mudar.
+    FECHO_NA_ALLOWLIST = "platform.fechar_caso_de_reembolso(p_tenant_id uuid, p_refund_case_id uuid)"
+
     #: O *trigger* da mudanca de conta (KAM-200, revisao `0067`). Da privilegio e
     #: nao da isolamento, como as outras: poe o contexto no tenant **da linha**
     #: que disparou, e e por respeitar o `FORCE` que o poe. Quem o mede e o
@@ -1705,6 +1723,7 @@ class TestFicheirosDePolitica(unittest.TestCase):
                 self.APPEND_NA_ALLOWLIST,
                 self.SINAIS_NA_ALLOWLIST,
                 self.REEMBOLSOS_NA_ALLOWLIST,
+                self.FECHO_NA_ALLOWLIST,
                 self.MUDANCA_DE_CONTA_NA_ALLOWLIST,
                 self.DONO_NA_ALLOWLIST,
             }
