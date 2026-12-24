@@ -107,6 +107,7 @@ from .mensagens import LeitorDeMensagens
 from .carrinhos_guardados import CarrinhosGuardados
 from .encomendas_abertas import EncomendasAbertas
 from .meios_da_encomenda import MeiosPeloCom
+from .moradas_de_entrega import MoradasPeloCom
 from .opcoes_abertas import leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
@@ -437,6 +438,11 @@ VARIAVEL_DOS_PONTOS = "KAMBA_PONTOS_DE_LEVANTAMENTO"
 #: Desligada por omissao: **uma loja sem forma de pagamento activa deixa de registar
 #: encomendas**, e os textos esperam pela aprovacao do fundador.
 VARIAVEL_DOS_MEIOS = "KAMBA_MEIOS_DE_PAGAMENTO"
+#: KAM-395. O cliente escolhe levantar ou receber em casa, a zona e a morada: so `ligada` a liga, com
+#: as mesmas flags do ponto. Desligada por omissao. **Liga-se depois da `COM_MORADA_DE_ENTREGA`**, no
+#: `com` e no `worker-canal`: sem ela o COM nao diz o que a loja oferece, e fica o levantamento.
+#: Em producao espera pelos textos aprovados e pelo parecer sobre os dados pessoais (KAM-104).
+VARIAVEL_DA_ENTREGA = "KAMBA_ENTREGA_AO_DOMICILIO"
 
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
@@ -1216,6 +1222,8 @@ def main() -> int:
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
         "pontos": pontos,
         "meios": meios,
+        "entrega": carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_ENTREGA, "") == "ligada",
+        "moradas": None if cliente_do_com is None else MoradasPeloCom(cliente_do_com),
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         "carrinhos_guardados": CarrinhosGuardados(

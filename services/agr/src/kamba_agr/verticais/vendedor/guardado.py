@@ -20,6 +20,9 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from ...saida import (
+    PREFIXO_DA_ZONA,
+    PREFIXO_DO_BAIRRO,
+    PREFIXO_DO_MODO,
     PREFIXO_DE_LARGAR,
     PREFIXO_DE_RETOMAR_CARRINHO,
     PREFIXO_DO_MEIO,
@@ -229,7 +232,7 @@ def _volta_ao_carrinho(estado: Mapping[str, Any]) -> bool:
     if botao:
         # O `confirm:` de um orcamento nao e do carrinho, seja o de agora ou um antigo (KAM-123).
         # O do ponto de levantamento (KAM-397) so existe com um carrinho a vista.
-        if botao.startswith(PREFIXO_DO_PONTO):
+        if botao.startswith((PREFIXO_DO_PONTO, PREFIXO_DO_MODO, PREFIXO_DA_ZONA, PREFIXO_DO_BAIRRO)):
             return True
         return botao.startswith(PREFIXO_DE_CONFIRMACAO) and pergunta_do_id(botao) != "orcamento"
     if estado.get("input_kind") not in ("text", "audio"):
@@ -324,13 +327,20 @@ async def tratar_o_guardado(deps: Dependencias, estado: Mapping[str, Any]) -> di
 
 
 async def _mostrar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
-    from .linhas import mostrar_outra_vez, toque_no_ponto
+    from .entrega import toque_na_entrega
+    from .linhas import mostrar_outra_vez, toque_no_ponto, tratar_a_entrega
 
     trazido = _trazido(estado) or {}
     faltam = (ARTIGO_FORA_DA_LOJA,) if trazido.get("faltam_artigos") else ()
     # O ponto nao se guarda (KAM-397): vale o que o cliente tocar agora, ou pergunta-se.
     ponto = toque_no_ponto(_botao_do_turno(estado)) if deps.pontos else None
-    delta = await mostrar_outra_vez(deps, estado, CARRINHO_GUARDADO, *faltam, ponto=ponto)
+    # KAM-395: a modalidade e a morada tambem nao, e um toque numa zona vale para este carrinho.
+    da_entrega = toque_na_entrega(_botao_do_turno(estado)) if deps.entrega else None
+    delta = (
+        await mostrar_outra_vez(deps, estado, CARRINHO_GUARDADO, *faltam, ponto=ponto)
+        if da_entrega is None
+        else await tratar_a_entrega(deps, estado, da_entrega, CARRINHO_GUARDADO, *faltam)
+    )
     if "cart" in delta or (estado.get("cart") or {}).get("cart_id"):
         return delta
     # O COM caiu ou recusou a proposta entre as duas chamadas. O carrinho por revalidar nao fica na conversa: continua

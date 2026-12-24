@@ -79,6 +79,7 @@ from .erros import (
     Fact,
 )
 from .especificacoes import ErroDeBackend, Pedido, Resposta
+from . import entrega
 from .levantamento import MOTIVOS, do_carrinho, factos_das_linhas, linhas_do_ponto
 from .meios import MOTIVOS_DO_MEIO, meios_de
 
@@ -100,15 +101,6 @@ SEGREDO_DO_COM: Final = "com_internal_token"
 #: os executores e as cinco entradas continuam `declaradas` — o que e visivel no
 #: `log` de arranque (`ligadas_N_de_11`) e nao em silencio.
 VARIAVEL_DA_BASE: Final = "KAMBA_COM_URL"
-
-#: O `entrega_modo` que o grafo do Vendedor usa. **`levantamento`, *proposta***.
-#:
-#: O §6.3 poe a `entrega` no rascunho e o grafo do Vendedor nao a modela: nao ha
-#: no que a pergunte, e o `COM_DELIVERY_ENABLED` esta desligado no Piloto (as
-#: duas transicoes da entrega estao atras da bandeira na revisao `0030`). Fixa-se
-#: `levantamento` em vez de se adivinhar, e calibra-se no ticket que der ao grafo
-#: um no de entrega — credor escrito na verificacao do bloco KAM-178.
-ENTREGA_DO_PILOTO: Final = "levantamento"
 
 #: Os codigos que a API interna devolve no corpo e que **sao** erros da TLS.
 #:
@@ -138,6 +130,10 @@ _CODIGOS_DA_TLS: Final = frozenset(
         "UPSTREAM_DOWN",
     }
 )
+
+
+#: Os motivos que passam ao grafo. Um que nao se conheca fica de fora, e vale o codigo.
+_MOTIVOS: Final = frozenset((*MOTIVOS, *MOTIVOS_DO_MEIO, *entrega.MOTIVOS_DA_ENTREGA))
 
 
 class RespostaDoCom:
@@ -237,7 +233,7 @@ class ClienteDoCom:
         if isinstance(codigo, str) and codigo in _CODIGOS_DA_TLS:
             motivo = resposta.corpo.get("motivo")
             raise ErroDeBackend(
-                codigo, f"o COM recusou {rota}", motivo if motivo in (*MOTIVOS, *MOTIVOS_DO_MEIO) else ""
+                codigo, f"o COM recusou {rota}", motivo if motivo in _MOTIVOS else ""
             )
         if resposta.estado == 409 and resposta.corpo.get("tipo") == "conflito":
             # **O terceiro caso do `Resultado` chega como 409 e sem código**, e é
@@ -380,6 +376,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
         # ou com a flag dele desligada, nao devolve o `levantamento`, e o carrinho segue como antes.
         com_ponto = bool((pedido.rascunho or {}).get("com_ponto"))
         com_meios = bool((pedido.rascunho or {}).get("com_meios"))  # KAM-400, pela mesma razao
+        com_entrega = bool((pedido.rascunho or {}).get("com_opcoes_de_entrega"))  # KAM-395, idem
         corpo = cliente.chamar(
             "/internal/propose-cart",
             pedido.ctx,
@@ -388,6 +385,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 **({"recusa_por_linha": True} if por_linha else {}),
                 **({"com_ponto": True} if com_ponto else {}),
                 **({"com_meios": True} if com_meios else {}),
+                **({"com_opcoes_de_entrega": True} if com_entrega else {}),
                 # As linhas do rascunho são a **única** fonte: o `items` dos
                 # argumentos já entrou nelas, e passar as duas era o defeito que
                 # o `RascunhoDoCarrinho` do COM descreve («um pedido com
@@ -413,6 +411,12 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             if isinstance(lido, Mapping)
             else (None, ())
         )
+        try:
+            da_entrega = (
+                entrega.do_carrinho(corpo, proximo=proximo_fact, lido_em=lido_em) if com_entrega else None
+            )
+        except (KeyError, TypeError, ValueError) as erro:
+            raise ErroDeBackend(UPSTREAM_DOWN, "o COM devolveu uma entrega que nao se le") from erro
         return Resposta(
             data={
                 "cart_id": str(corpo.get("cart_id", "")),
@@ -421,6 +425,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 ),
                 **({"recusadas": recusadas} if por_linha else {}),
                 **({"levantamento": ponto} if ponto is not None else {}),
+                **({"entrega": da_entrega[0]} if da_entrega is not None else {}),
                 **({"meios": meios_de(corpo["meios"])} if com_meios and "meios" in corpo else {}),
                 "exige_confirmacao_do_dono": bool(
                     corpo.get("exige_confirmacao_do_dono")
@@ -464,6 +469,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                     and str(linha.get("precoMinor", "")).isdigit()
                 ),
                 *linhas_do_levantamento,
+                *(da_entrega[1] if da_entrega is not None else ()),
             ),
         )
 
@@ -582,13 +588,19 @@ def _rascunho_de(pedido: Pedido) -> dict[str, Any]:
         "contact_id": pedido.ctx.contact_id,
         "draft_id": rascunho["draft_id"],
         "draft_version": rascunho["draft_version"],
-        "entrega_modo": str(rascunho.get("entrega_modo") or ENTREGA_DO_PILOTO),
+        "entrega_modo": str(rascunho.get("entrega_modo") or entrega.LEVANTAMENTO),
         "linhas": [
             {"sku": str(linha["sku"]), "qty": int(linha["qty"])} for linha in linhas
         ],
     }
     if rascunho.get("levantamento_ponto_id"):
         saida["levantamento_ponto_id"] = str(rascunho["levantamento_ponto_id"])
+    # KAM-395. A zona e a taxa aceite; a morada so segue ao criar.
+    for campo in ("entrega_zona_id", "morada_id"):
+        if rascunho.get(campo):
+            saida[campo] = str(rascunho[campo])
+    if rascunho.get("entrega_zona_id") and rascunho.get("entrega_esperada_minor") is not None:
+        saida["entrega_esperada_minor"] = str(int(rascunho["entrega_esperada_minor"]))
     if rascunho.get("meio_pagamento"):
         saida["meio_pagamento"] = str(rascunho["meio_pagamento"])  # KAM-400
     if "total_esperado_minor" in rascunho:
@@ -600,7 +612,6 @@ __all__ = [
     "CABECALHO_INTERNO",
     "CABECALHO_TENANT",
     "ClienteDoCom",
-    "ENTREGA_DO_PILOTO",
     "RespostaDoCom",
     "SEGREDO_DO_COM",
     "Transporte",

@@ -1,0 +1,706 @@
+"""KAM-395: levantar ou receber em casa, com a flag `KAMBA_ENTREGA_AO_DOMICILIO`.
+
+As conversas correm no grafo inteiro, sobre o duplo do COM do `test_carrinho_de_varias_linhas` com
+zonas e moradas por cima. As formas sao as do `services/com/src/entregas` e `moradas`, e os
+ensaios de la medem o outro lado: a cifra, a retencao e a recusa da criacao.
+"""
+
+from __future__ import annotations
+
+import json
+import unittest
+from collections.abc import Mapping
+from typing import Any
+
+import test_com
+from kamba_agr.escolhas import aberta_de
+from kamba_agr.moradas_de_entrega import MoradaPorGuardar, MoradasPeloCom
+from kamba_agr.saida import titulo_do_botao
+from kamba_agr.tls.com import RespostaDoCom
+from kamba_agr.verticais.vendedor import entrega
+from kamba_agr.verticais.vendedor.apoio import Dependencias
+from kamba_agr.verticais.vendedor.textos import (
+    FRASE_DO_AVISO,
+    MSG_PEDIDO_REGISTADO,
+    TEXTOS_DA_ENTREGA as TEXTOS,
+)
+from test_carrinho_de_varias_linhas import CAMISA, O_MESMO, ComDaLoja, ComVariasLinhas, _loja
+
+LEVANTAR, RECEBER = "modo:levantamento", "modo:entrega"
+MORADA = "Rua 21 de Janeiro, casa azul, perto do hospital geral"
+
+
+def zona(n: int, nome: str, preco: int, *bairros: str) -> dict[str, Any]:
+    return {
+        "id": f"{n:08d}-aaaa-4aaa-8aaa-{n:012d}",
+        "nome": nome,
+        "provincia": "Luanda",
+        "municipio": "Luanda",
+        "bairros": list(bairros),
+        "precoMinor": str(preco),
+        "activa": True,
+    }
+
+
+MAIANGA = zona(1, "Maianga", 150_000, "Cassenda", "Prenda")
+VIANA = zona(2, "Viana Sede", 300_000)
+
+
+class ComDasEntregas(ComDaLoja):
+    """O COM com zonas e moradas, que o ensaio muda a meio."""
+
+    zonas_de_partida: tuple[dict[str, Any], ...] = (MAIANGA, VIANA)
+
+    def __init__(self, produtos: list[Any]) -> None:
+        super().__init__(produtos)
+        self.zonas = [dict(z) for z in self.zonas_de_partida]
+        self.levanta = True
+        #: A flag do COM desligada: as opcoes nao vem.
+        self.desligado = False
+        #: Quantas chamadas a morada ou as zonas falham.
+        self.em_baixo = 0
+        self.moradas: dict[str, dict[str, Any]] = {}
+
+    def activas(self) -> list[dict[str, Any]]:
+        return [z for z in self.zonas if z["activa"]]
+
+    def _zona(self, identificador: Any) -> dict[str, Any] | None:
+        return next((z for z in self.activas() if z["id"] == identificador), None)
+
+    def _propor(self, rota: str, corpo: dict[str, Any]) -> RespostaDoCom:
+        resposta = super()._propor(rota, corpo)
+        if resposta.estado != 200 or self.desligado or corpo.get("com_opcoes_de_entrega") is not True:
+            return resposta
+        valor = resposta.corpo["valor"]
+        escolhida = self._zona(corpo.get("entrega_zona_id"))
+        motivo = None
+        if corpo["entrega_modo"] == "entrega" and escolhida is None:
+            motivo = "zona_indisponivel" if corpo.get("entrega_zona_id") else "zona_em_falta"
+        taxa = int(escolhida["precoMinor"]) if escolhida else 0
+        valor.update(
+            subtotal_minor=valor["total_minor"],
+            entrega_minor=str(taxa),
+            entrega_zona=escolhida and {"id": escolhida["id"], "nome": escolhida["nome"]},
+            total_minor=str(int(valor["total_minor"]) + taxa),
+            opcoes_de_entrega={
+                "modalidades": [
+                    *(["levantamento"] if self.levanta or not self.activas() else []),
+                    *(["entrega"] if self.activas() else []),
+                ],
+                "zonas": self.activas(),
+                "motivo": motivo,
+            },
+        )
+        return resposta
+
+    def _recusa(self, estado: int, erro: str, **mais: Any) -> RespostaDoCom:
+        return RespostaDoCom(estado, {"tipo": "erro", "erro": erro, **mais})
+
+    def _falta(self, morada: Mapping[str, Any]) -> str | None:
+        z = self._zona(morada["zona"]) or {}
+        if len(z.get("bairros", ())) > 1 and not morada["bairro"]:
+            return "bairro"
+        return None if morada["referencia"] or morada["pin"] else "referencia"
+
+    def _destino(self, texto: str) -> list[dict[str, Any]]:
+        return [
+            z for z in self.activas() if any(n.lower() in texto.lower() for n in (z["nome"], *z["bairros"]))
+        ]
+
+    def _guardar(self, corpo: dict[str, Any]) -> RespostaDoCom:
+        if self._zona(corpo["zona_id"]) is None:
+            return self._recusa(400, "VALIDATION_ERROR", motivo="zona_indisponivel")
+        lidas = self._destino(corpo.get("bairro") or "")
+        if len(lidas) == 1 and lidas[0]["id"] != corpo["zona_id"]:
+            return self._recusa(400, "VALIDATION_ERROR", motivo="bairro_de_outra_zona", zona=lidas[0])
+        quem = corpo.get("morada_id")
+        if quem is None:
+            quem = f"{len(self.moradas) + 1:08d}-bbbb-4bbb-8bbb-000000000000"
+            self.moradas[quem] = {"zona": corpo["zona_id"], "bairro": None, "referencia": None, "pin": None}
+        morada = self.moradas.get(quem)
+        if morada is None or morada["zona"] != corpo["zona_id"]:
+            return self._recusa(404, "NOT_FOUND")
+        for campo in ("bairro", "referencia"):
+            morada[campo] = corpo.get(campo) or morada[campo]
+        return RespostaDoCom(
+            200,
+            {
+                "tipo": "ok",
+                "valor": {
+                    "morada_id": quem,
+                    "falta": self._falta(morada),
+                    "tem_bairro": bool(morada["bairro"]),
+                    "tem_referencia": bool(morada["referencia"]),
+                    "tem_pin": bool(morada["pin"]),
+                },
+            },
+        )
+
+    def transporte(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
+        rota = url[url.index("/internal/") :]
+        if rota in ("/internal/save-delivery-address", "/internal/delivery-zones"):
+            self.pedidos.append({"rota": rota, "corpo": dict(corpo)})
+            if self.em_baixo:
+                self.em_baixo -= 1
+                raise TimeoutError("sem resposta")
+            if rota.endswith("address"):
+                return self._guardar(corpo)
+            lidas = self._destino(corpo["destino"])
+            destino = {"resultado": ("nenhuma", "uma", "varias")[min(len(lidas), 2)]}
+            if len(lidas) == 1:
+                destino["zona"] = lidas[0]
+            return RespostaDoCom(200, {"tipo": "ok", "valor": {"zonas": self.activas(), "destino": destino}})
+        if rota == "/internal/create-order" and corpo["entrega_modo"] == "entrega":
+            escolhida = self._zona(corpo.get("entrega_zona_id"))
+            recusa = None
+            if escolhida is None:
+                recusa = self._recusa(400, "VALIDATION_ERROR", motivo="zona_indisponivel")
+            elif corpo["entrega_esperada_minor"] != escolhida["precoMinor"]:
+                recusa = self._recusa(409, "PRICE_CHANGED", motivo="taxa_mudada")
+            elif corpo.get("morada_id") not in self.moradas or self._falta(self.moradas[corpo["morada_id"]]):
+                recusa = self._recusa(400, "VALIDATION_ERROR", motivo="morada_em_falta")
+            self.pedidos.append({"rota": rota, "corpo": dict(corpo)})
+            if recusa is not None:
+                return recusa
+            self.pedidos.pop()
+            # O duplo de baixo soma so os artigos.
+            artigos = int(corpo["total_esperado_minor"]) - int(escolhida["precoMinor"])
+            corpo = dict(corpo, total_esperado_minor=str(artigos))
+        return super().transporte(url, cabecalhos, corpo, timeout)
+
+    def criadas(self) -> list[dict[str, Any]]:
+        return [p["corpo"] for p in self.pedidos if p["rota"] == "/internal/create-order"]
+
+
+class ComEntrega(ComVariasLinhas):
+    COM = ComDasEntregas
+    ZONAS: tuple[dict[str, Any], ...] = (MAIANGA, VIANA)
+    PORTAS = {"varias_linhas": True, "jornada": True, "tradutor": True, "entrega": True}
+
+    def nova_conversa(self, produtos: list[Any], **portas: Any) -> None:
+        #: Tudo o que um modelo viu. Fica vazio: a etapa inteira corre por regras.
+        self.ao_modelo: list[str] = []
+
+        class Porta:
+            """A ligada em producao, sobre o COM do ensaio, que ainda nao existe aqui."""
+
+            def __getattr__(_self, nome: str) -> Any:
+                return getattr(MoradasPeloCom(self.com.cliente()), nome)
+
+        def modelo(texto: str, *_: Any) -> str:
+            self.ao_modelo.append(texto)
+            return "outro"
+
+        super().nova_conversa(
+            produtos,
+            opcoes_abertas=self._no_ecra,
+            classificador=modelo,
+            classificador_de_guarda=lambda t, _e: (self.ao_modelo.append(t), "ok")[1],
+            **{"moradas": Porta(), **portas},
+        )
+        self.com.zonas = [dict(z) for z in self.ZONAS]
+
+    def _no_ecra(self, _estado: Any) -> Any:
+        saida = self.conversa.saida
+        if not saida.enviadas:
+            return None
+        return aberta_de(
+            [{"id": b, "titulo": titulo_do_botao(b)} for b in self._ids(saida.enviadas[-1][2])],
+            saida.listas[-1],
+        )
+
+    @staticmethod
+    def _ids(botoes: Any) -> list[str]:
+        return [b if isinstance(b, str) else b["id"] for b in botoes]
+
+    def comprar(self) -> dict[str, Any]:
+        return self.diz("quero comprar uma camisa azul")
+
+    def ate_a_referencia(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.toca(f"zona:{VIANA['id']}")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+
+    def confirmar(self) -> str:
+        return next(b for b in self.botoes if b.startswith("confirm:"))
+
+    def pin(self) -> dict[str, Any]:
+        """O cliente mandou a localizacao; quem a guarda e a entrada do canal, antes do turno."""
+        for morada in self.com.moradas.values():
+            morada["pin"] = morada["pin"] or "guardado"
+        return self.diz(type="location")
+
+    @property
+    def pediu_localizacao(self) -> bool:
+        return self.conversa.saida.localizacoes[-1]
+
+    def janela(self, final: Mapping[str, Any]) -> str:
+        return json.dumps([str(m.content) for m in final["messages"]], ensure_ascii=False)
+
+
+class TestCaminhoFeliz(ComEntrega):
+    def test_da_modalidade_a_encomenda(self) -> None:
+        self.comprar()
+        self.assertIn(TEXTOS["qual_modalidade"], self.texto)
+        self.assertEqual(self.resumo(), ["Levantar na loja", "Entrega ao domicílio", "Falar com um colega"])
+        self.toca(RECEBER)
+        self.assertEqual(self.texto, TEXTOS["qual_zona"])
+        self.assertEqual(list(self.lista.values()), ["Maianga", "Viana Sede", "Outra zona"])
+        self.assertEqual(
+            [l.get("descricao") for l in self.conversa.saida.listas[-1]], ["1 500 Kz", "3 000 Kz", None]
+        )
+        self.toca(f"zona:{MAIANGA['id']}")
+        self.assertEqual(self.texto.splitlines(), ["Entrega em Maianga: 1 500 Kz", TEXTOS["qual_bairro"]])
+        self.assertEqual(list(self.lista.values()), ["Cassenda", "Prenda", "Outro bairro"])
+        self.toca(next(iter(self.lista)))
+        self.assertEqual(self.texto.splitlines(), ["Entrega em Maianga: 1 500 Kz", TEXTOS["referencia"]])
+        self.assertTrue(self.pediu_localizacao)
+        self.assertEqual((self.botoes, self.lista), ((), {}))
+        final = self.diz(MORADA)
+        self.assertEqual(
+            self.texto.splitlines(),
+            [
+                "Camisa Azul - 1 unidade × 12 500 Kz",
+                "Artigos: 12 500 Kz",
+                "Entrega em Maianga: 1 500 Kz",
+                "Total: 14 000 Kz",
+                TEXTOS["morada_guardada"],
+            ],
+        )
+        self.assertFalse(self.pediu_localizacao)
+        self.assertNotIn("hospital", self.janela(final))
+        self.toca(self.confirmar())
+        self.assertIn(MSG_PEDIDO_REGISTADO, self.texto)
+        (criada,) = self.com.criadas()
+        (morada_id, morada), = self.com.moradas.items()
+        self.assertEqual(morada, {"zona": MAIANGA["id"], "bairro": "Cassenda", "referencia": MORADA, "pin": None})
+        self.assertEqual(
+            {c: criada.get(c) for c in ("entrega_modo", "entrega_zona_id", "entrega_esperada_minor", "morada_id")},
+            {
+                "entrega_modo": "entrega",
+                "entrega_zona_id": MAIANGA["id"],
+                "entrega_esperada_minor": "150000",
+                "morada_id": morada_id,
+            },
+        )
+        self.assertEqual(self.ao_modelo, [])
+
+    def test_levantar_nao_pergunta_mais_nada(self) -> None:
+        self.comprar()
+        self.toca(LEVANTAR)
+        self.assertIn(TEXTOS["so_levantamento"], self.texto)
+        self.toca(self.confirmar())
+        (criada,) = self.com.criadas()
+        self.assertEqual(criada["entrega_modo"], "levantamento")
+        self.assertNotIn("entrega_zona_id", criada)
+        self.assertEqual(self.com.moradas, {})
+
+    def test_a_modalidade_escrita(self) -> None:
+        for dito, espera in (
+            ("quero que entreguem em casa", "qual_zona"),
+            ("entrega", "qual_zona"),
+            ("vou buscar à loja", "so_levantamento"),
+        ):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.comprar()
+                self.diz(dito)
+                self.assertIn(TEXTOS[espera], self.texto)
+
+    def test_o_carrinho_muda_e_a_entrega_fica(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        final = self.diz("quero 2 perfume rosa")
+        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertIn("Total: 33 501 Kz", self.texto)
+        self.assertEqual(len(final["cart"]["linhas"]), 2)
+        self.assertEqual(len(self.com.moradas), 1)
+        self.confirmar()
+
+
+class TestSoUmaSaida(ComEntrega):
+    def test_loja_so_com_levantamento_nao_pergunta_e_di_lo(self) -> None:
+        self.com.zonas = []
+        self.comprar()
+        self.assertIn(TEXTOS["so_levantamento"], self.texto)
+        self.assertEqual(self.resumo(), ["Confirmar", "Mudar carrinho", "Cancelar"])
+        self.toca(self.opcao("Mudar carrinho"))
+        self.assertNotIn("Mudar a entrega", self.lista.values())
+
+    def test_uma_so_zona_diz_se_com_o_preco(self) -> None:
+        self.com.zonas = [dict(VIANA)]
+        self.comprar()
+        self.toca(RECEBER)
+        self.assertEqual(self.texto.splitlines(), ["Entrega em Viana Sede: 3 000 Kz", TEXTOS["referencia"]])
+        self.diz(MORADA)
+        self.confirmar()
+
+    def test_uma_so_zona_e_o_cliente_diz_que_e_noutro_sitio(self) -> None:
+        for dito in ("outra zona", "é noutro sítio", "não é aí, é no Lobito"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.com.zonas = [dict(VIANA)]
+                self.comprar()
+                self.toca(RECEBER)
+                self.diz(dito)
+                self.assertIn(TEXTOS["fora_das_zonas"], self.texto)
+                self.assertEqual(self.resumo(), ["Levantar na loja", "Falar com um colega"])
+                self.toca(LEVANTAR)
+                self.confirmar()
+
+    def test_loja_que_so_entrega_vai_direita_a_zona(self) -> None:
+        self.com.levanta = False
+        self.comprar()
+        self.assertIn(TEXTOS["qual_zona"], self.texto)
+        self.toca("zona:outra")
+        self.assertIn(TEXTOS["ou_um_colega"], self.texto)
+        self.assertEqual(self.resumo(), ["Falar com um colega"])
+
+    def test_com_a_flag_do_com_desligada_e_o_carrinho_de_antes(self) -> None:
+        self.com.desligado = True
+        self.comprar()
+        self.assertEqual(self.resumo(), ["Confirmar", "Mudar carrinho", "Cancelar"])
+        self.toca(self.confirmar())
+        self.assertEqual(self.com.criadas()[0]["entrega_modo"], "levantamento")
+
+    def test_sem_a_porta_a_flag_nao_vale(self) -> None:
+        self.assertFalse(Dependencias(tools=None, saida=None, varias_linhas=True, entrega=True).entrega)
+
+
+class TestListas(ComEntrega):
+    def test_dez_zonas_sao_duas_paginas_com_outra_zona_na_ultima(self) -> None:
+        self.com.zonas = [zona(n, f"Zona {n}", 100_000 + n) for n in range(1, 11)]
+        self.comprar()
+        self.toca(RECEBER)
+        self.assertEqual(list(self.lista.values()), [*(f"Zona {n}" for n in range(1, 10)), "Ver mais"])
+        self.toca("zona:mais")
+        self.assertEqual(list(self.lista.values()), ["Zona 10", "Outra zona"])
+        self.toca("zona:outra")
+        self.assertIn(TEXTOS["fora_das_zonas"], self.texto)
+
+    def test_nove_zonas_cabem_numa_pagina(self) -> None:
+        self.com.zonas = [zona(n, f"Zona {n}", 100_000) for n in range(1, 10)]
+        self.comprar()
+        self.toca(RECEBER)
+        self.assertEqual(len(self.lista), 10)
+        self.assertEqual(list(self.lista.values())[-1], "Outra zona")
+
+    def test_nove_bairros_em_lista_e_dez_por_texto(self) -> None:
+        for quantos in (9, 10):
+            with self.subTest(quantos):
+                self.nova_conversa(_loja())
+                nomes = [f"Bairro {chr(65 + n)}" for n in range(quantos)]
+                self.com.zonas = [zona(1, "Maianga", 150_000, *nomes), dict(VIANA)]
+                self.comprar()
+                self.toca(RECEBER)
+                self.toca(f"zona:{self.com.zonas[0]['id']}")
+                if quantos == 9:
+                    self.assertEqual(list(self.lista.values()), [*nomes, "Outro bairro"])
+                    continue
+                self.assertIn(TEXTOS["escreva_o_bairro"], self.texto)
+                self.assertEqual(self.lista, {})
+                self.diz("Bairro C")
+                self.assertEqual(next(iter(self.com.moradas.values()))["bairro"], "Bairro C")
+                self.assertIn(TEXTOS["referencia"], self.texto)
+
+    def test_outro_bairro_pede_o_nome(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.toca(f"zona:{MAIANGA['id']}")
+        self.toca("bairro:outro")
+        self.assertIn(TEXTOS["escreva_o_bairro"], self.texto)
+        self.diz("Alvalade")
+        self.assertEqual(next(iter(self.com.moradas.values()))["bairro"], "Alvalade")
+
+    def test_o_bairro_e_a_rua_na_mesma_frase(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.toca(f"zona:{MAIANGA['id']}")
+        self.diz("Cassenda, rua 5, casa azul")
+        self.confirmar()
+        (morada,) = self.com.moradas.values()
+        self.assertEqual((morada["bairro"], morada["referencia"]), ("Cassenda", "rua 5, casa azul"))
+
+    def test_o_bairro_de_outra_zona_muda_o_preco_e_di_lo(self) -> None:
+        self.com.zonas[1]["bairros"] = ["Zango", "Estalagem"]
+        self.comprar()
+        self.toca(RECEBER)
+        self.toca(f"zona:{MAIANGA['id']}")
+        self.diz("Zango")
+        self.assertIn(TEXTOS["bairro_de_outra_zona"], self.texto)
+        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertIn(TEXTOS["referencia"], self.texto)
+
+    def test_um_bairro_que_a_loja_tirou_da_zona(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.toca(f"zona:{MAIANGA['id']}")
+        self.toca(entrega.id_do_bairro(MAIANGA["id"], "Bairro Velho"))
+        self.assertIn(FRASE_DO_AVISO["LISTA_ANTIGA"], self.texto)
+        self.assertIn("Cassenda", self.lista.values())
+
+
+class TestDestinoEscrito(ComEntrega):
+    def test_o_destino_escolhe_a_zona(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        final = self.diz("é para Viana Sede")
+        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertNotIn("é para Viana", self.janela(final))
+        self.assertEqual(self.ao_modelo, [])
+
+    def test_fora_das_zonas(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.diz("Benguela")
+        self.assertIn(TEXTOS["fora_das_zonas"], self.texto)
+        self.assertIn(TEXTOS["ou_levantar"], self.texto)
+        # E pode ainda escrever outro sitio.
+        self.diz("Viana Sede")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+
+    def test_na_duvida_volta_a_lista(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.diz("Maianga ou Viana Sede")
+        self.assertIn(TEXTOS["varias_zonas"], self.texto)
+        self.assertIn("Outra zona", self.lista.values())
+
+    def test_outra_conversa_nao_e_um_destino(self) -> None:
+        for dito in ("quanto custa o perfume rosa?", "ver carrinho", "quero um perfume rosa", "bom dia"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.comprar()
+                self.toca(RECEBER)
+                self.diz(dito)
+                self.assertNotIn(TEXTOS["fora_das_zonas"], self.texto)
+
+
+class TestValidacao(ComEntrega):
+    def test_sem_referencia_nem_pin_pede_uma_coisa_de_cada_vez(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.toca(f"zona:{MAIANGA['id']}")
+        self.assertNotIn(TEXTOS["referencia"], self.texto)
+        self.diz("Cassenda")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+        self.diz("ver carrinho")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+        self.assertFalse(any(b.startswith("confirm:") for b in self.botoes))
+
+    def test_uma_pergunta_ou_um_obrigado_nao_sao_a_morada(self) -> None:
+        for dito in ("a que horas fecham?", "obrigado", "ok", "quero falar com uma pessoa"):
+            with self.subTest(dito):
+                self.nova_conversa(_loja())
+                self.ate_a_referencia()
+                antes = len(self.conversa.saida.enviadas)
+                self.conversa.turno(dito)
+                self.assertGreaterEqual(len(self.conversa.saida.enviadas), antes)
+                self.assertIsNone(next(iter(self.com.moradas.values()))["referencia"])
+
+    def test_a_morada_escrita_mais_tarde_ainda_serve(self) -> None:
+        self.ate_a_referencia()
+        self.diz("a que horas fecham?")
+        self.ao_modelo.clear()
+        self.diz(MORADA)
+        self.confirmar()
+        self.assertEqual(self.ao_modelo, [])
+
+    def test_a_morada_que_demora_mais_do_que_o_carrinho(self) -> None:
+        """Ramo do prazo: o carrinho venceu enquanto ele escrevia."""
+        self.ate_a_referencia()
+        self.conversa.relogio.agora += 3_600
+        self.diz(MORADA)
+        self.confirmar()
+        self.assertEqual(self.ao_modelo, [])
+
+    def test_a_morada_vencida_no_com_comeca_outra(self) -> None:
+        self.ate_a_referencia()
+        self.com.moradas.clear()
+        self.diz(MORADA)
+        self.confirmar()
+        self.assertEqual([m["referencia"] for m in self.com.moradas.values()], [MORADA])
+
+    def test_a_morada_perdida_ao_confirmar_pede_se_outra_vez(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self.com.moradas.clear()
+        self.toca(self.confirmar())
+        self.assertIn(TEXTOS["morada_por_repetir"], self.texto)
+        self.assertIn(TEXTOS["referencia"], self.texto)
+        self.assertEqual(self.com.encomendas, {})
+        self.diz(MORADA)
+        self.toca(self.confirmar())
+        self.assertEqual(len(self.com.encomendas), 1)
+
+
+class TestOPin(ComEntrega):
+    def test_o_pin_completa_a_morada(self) -> None:
+        self.ate_a_referencia()
+        self.pin()
+        self.toca(self.confirmar())
+        self.assertEqual(len(self.com.encomendas), 1)
+
+    def test_o_pin_e_o_texto_a_seguir_sao_a_mesma_morada(self) -> None:
+        for primeiro_o_pin in (True, False):
+            with self.subTest(primeiro_o_pin=primeiro_o_pin):
+                self.nova_conversa(_loja())
+                self.ate_a_referencia()
+                for passo in ("pin", "texto") if primeiro_o_pin else ("texto", "pin"):
+                    self.pin() if passo == "pin" else self.diz(MORADA)
+                self.confirmar()
+                (morada,) = self.com.moradas.values()
+                self.assertEqual((morada["pin"], morada["referencia"]), ("guardado", MORADA))
+                self.assertEqual(self.ao_modelo, [])
+
+    def test_o_pin_antes_da_zona(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.pin()
+        self.assertIn(TEXTOS["pin_antes_da_zona"], self.texto)
+        self.assertIn("Maianga", self.lista.values())
+
+    def test_o_pin_nao_decide_o_bairro(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.toca(f"zona:{MAIANGA['id']}")
+        self.pin()
+        self.assertIn(TEXTOS["qual_bairro"], self.texto)
+
+    def test_o_pin_que_nao_se_guardou(self) -> None:
+        self.ate_a_referencia()
+        self.diz(type="location")
+        self.assertIn(TEXTOS["pin_por_ler"], self.texto)
+        self.assertTrue(self.pediu_localizacao)
+
+
+class TestFalhas(ComEntrega):
+    def test_o_com_falha_ao_guardar_e_nao_se_avanca(self) -> None:
+        self.ate_a_referencia()
+        self.com.em_baixo = 1
+        final = self.diz(MORADA)
+        self.assertIn(TEXTOS["resposta_por_guardar"], self.texto)
+        self.assertFalse(any(b.startswith("confirm:") for b in self.botoes))
+        self.assertNotIn("hospital", self.janela(final))
+        self.assertEqual(self.ao_modelo, [])
+        self.diz(MORADA)
+        self.confirmar()
+
+    def test_o_com_falha_ao_comecar_a_morada(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.com.em_baixo = 1
+        self.toca(f"zona:{VIANA['id']}")
+        self.assertIn(TEXTOS["por_ler"], self.texto)
+        self.assertEqual(self.resumo(), ["Falar com um colega"])
+        self.diz("ver carrinho")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+
+    def test_o_com_falha_a_ler_o_destino(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.com.em_baixo = 1
+        self.diz("Viana Sede")
+        self.assertIn("Viana Sede", self.lista.values())
+        self.assertIn(TEXTOS["resposta_por_guardar"], self.texto)
+        self.assertIn(TEXTOS["qual_zona"], self.texto)
+
+    def test_o_turno_repetido_nao_muda_nada(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA, wamid=O_MESMO)
+        antes = self.confirmar()
+        final = self.diz(MORADA, wamid=O_MESMO)
+        self.assertEqual(self.confirmar(), antes)
+        self.assertNotIn("hospital", self.janela(final))
+        self.assertEqual(self.ao_modelo, [])
+
+    def test_a_porta_nao_leva_o_texto_no_erro(self) -> None:
+        def rebenta(*_: Any) -> Any:
+            raise ValueError(MORADA)
+
+        porta = MoradasPeloCom(test_com.ClienteDoCom(base="http://com", credencial=lambda: "x", transporte=rebenta))
+        with self.assertRaises(MoradaPorGuardar) as erro:
+            porta.guardar(tenant_id="t", contact_id="c", turn_id="u", zona_id="z", referencia=MORADA)
+        self.assertNotIn("hospital", str(erro.exception))
+        self.assertIsNone(erro.exception.__cause__)
+
+
+class TestMudar(ComEntrega):
+    def test_muda_para_levantamento_e_a_taxa_sai(self) -> None:
+        """Ramo parcial: a morada fica no COM sem encomenda, e a retencao de la apaga-a."""
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        velho = self.confirmar()
+        self.toca(self.opcao("Mudar carrinho"))
+        self.toca(self.opcao("Mudar a entrega"))
+        self.assertIn(TEXTOS["qual_modalidade"], self.texto)
+        self.toca(LEVANTAR)
+        self.assertIn("Total: 12 500 Kz", self.texto)
+        self.assertNotIn(FRASE_DO_AVISO["PRICE_CHANGED"], self.texto)
+        self.assertNotEqual(self.confirmar(), velho)
+        novo = self.confirmar()
+        self.toca(velho)
+        self.assertEqual(self.com.encomendas, {})
+        self.toca(novo)
+        self.assertNotIn("morada_id", self.com.criadas()[-1])
+
+    def test_outra_zona_noutra_lista_comeca_outra_morada(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self.toca(f"zona:{MAIANGA['id']}")
+        self.assertIn(TEXTOS["qual_bairro"], self.texto)
+        self.assertEqual(len(self.com.moradas), 2)
+
+    def test_a_taxa_mudou_antes_do_confirmar(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        velho = self.confirmar()
+        self.com.zonas[1]["precoMinor"] = "400000"
+        self.toca(velho)
+        self.assertIn("Entrega em Viana Sede: 4 000 Kz", self.texto)
+        self.assertEqual(self.com.encomendas, {})
+        self.assertNotEqual(self.confirmar(), velho)
+        self.toca(self.confirmar())
+        self.assertEqual(len(self.com.encomendas), 1)
+
+    def test_a_zona_desligada_antes_do_confirmar(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self.com.zonas[1]["activa"] = False
+        self.com.zonas.append(zona(3, "Talatona", 200_000))
+        self.toca(self.confirmar())
+        self.assertIn(TEXTOS["zona_indisponivel"], self.texto)
+        self.assertNotIn("Viana Sede", self.lista.values())
+        self.assertEqual(self.com.encomendas, {})
+
+    def test_a_loja_deixou_de_entregar(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self.com.zonas = []
+        self.toca(self.confirmar())
+        self.assertIn(TEXTOS["sem_entrega"], self.texto)
+        self.assertEqual(self.com.encomendas, {})
+        self.confirmar()
+
+    def test_o_preco_do_artigo_muda_com_a_zona_por_escolher(self) -> None:
+        self.comprar()
+        self.com.loja[CAMISA]["preco"] = 1_300_000
+        self.toca(RECEBER)
+        self.assertIn(FRASE_DO_AVISO["PRICE_CHANGED"], self.texto)
+        self.assertIn(TEXTOS["qual_zona"], self.texto)
+
+
+class TestTextos(unittest.TestCase):
+    def test_nenhum_leva_algarismos(self) -> None:
+        self.assertEqual([n for n, t in TEXTOS.items() if any(c.isdigit() for c in t)], [])
+
+    def test_os_ids_validam_a_forma(self) -> None:
+        for botao in ("modo:outro", "zona:", "zona:abc", "bairro:xyz", "ponto:outra", "zona:mais:1"):
+            self.assertIsNone(entrega.toque_na_entrega(botao), botao)
+        for botao in (LEVANTAR, "modo:mudar", "zona:mais", f"zona:{VIANA['id']}", "bairro:outro"):
+            self.assertEqual(entrega.toque_na_entrega(botao), botao)
+
+
+if __name__ == "__main__":
+    unittest.main()

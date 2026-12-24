@@ -208,6 +208,26 @@ PREFIXO_DO_MEIO: Final = "meio:"
 PREFIXO_DA_FORMA: Final = "forma:"
 TITULO_DA_FORMA: Final = "Mudar pagamento"
 
+#: KAM-395. A entrega: a modalidade, a zona (`zona:{id}`, da `platform.delivery_zones`) e o bairro
+#: (`bairro:{resumo}`). Os titulos sao *proposta* ao fundador.
+PREFIXO_DO_MODO: Final = "modo:"
+MODO_DE_LEVANTAMENTO: Final = "modo:levantamento"
+MODO_DE_ENTREGA: Final = "modo:entrega"
+MODO_POR_MUDAR: Final = "modo:mudar"
+PREFIXO_DA_ZONA: Final = "zona:"
+ZONA_MAIS: Final = "zona:mais"
+ZONA_OUTRA: Final = "zona:outra"
+PREFIXO_DO_BAIRRO: Final = "bairro:"
+BAIRRO_OUTRO: Final = "bairro:outro"
+TITULOS_DA_ENTREGA: Final = {
+    MODO_DE_LEVANTAMENTO: "Levantar na loja",
+    MODO_DE_ENTREGA: "Entrega ao domicílio",
+    MODO_POR_MUDAR: "Mudar a entrega",
+    ZONA_MAIS: TITULO_DE_MAIS,
+    ZONA_OUTRA: "Outra zona",
+    BAIRRO_OUTRO: "Outro bairro",
+}
+
 
 def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | None:
     """`(meio, referencia)` de um `{prefixo}{meio}:{referencia}` nosso, ou `None`."""
@@ -289,7 +309,7 @@ def titulo_do_botao(identificador: str) -> str:
     for prefixo, titulo_do_prefixo in TITULOS_POR_PREFIXO.items():
         if identificador.startswith(prefixo) and len(identificador) > len(prefixo):
             return titulo_do_prefixo
-    titulo = TITULOS.get(identificador)
+    titulo = TITULOS.get(identificador) or TITULOS_DA_ENTREGA.get(identificador)
     if titulo is None:
         raise RespostaInvalidaError(f"botao sem titulo: {identificador[:40]!r}")
     return titulo

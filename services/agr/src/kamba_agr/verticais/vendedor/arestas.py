@@ -134,7 +134,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
 #: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
 #: novos.
-VERSAO_DO_GRAFO: Final = "1.15.0"
+#: **1.16.0:** a entrega ao domicilio acrescenta as chaves `entrega`, `entrega_zona_id`,
+#: `entrega_esperada_minor` e `morada_id` ao `cart`, os nove avisos dela e os toques `modo:`,
+#: `zona:` e `bairro:`, atras da flag `KAMBA_ENTREGA_AO_DOMICILIO` (KAM-395). O `guard_in` passa a
+#: ler a morada antes do modelo. Um *checkpoint* de antes le-se igual. Sem nos nem arestas novos.
+VERSAO_DO_GRAFO: Final = "1.16.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -380,6 +384,40 @@ MEIO_POR_ESCOLHER: Final = "MEIO_POR_ESCOLHER"
 MEIO_INDISPONIVEL: Final = "MEIO_INDISPONIVEL"
 AVISOS_DO_MEIO: Final = (MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL)
 
+#: Os da entrega ao domicilio (KAM-395), so com a flag dela. Dizem o que aconteceu; **a pergunta
+#: seguinte nao e um aviso**: o `compose` le-a na escolha do carrinho.
+#:
+#: * `SEM_ENTREGA` — a loja deixou de entregar, e o cliente tinha escolhido a entrega;
+#: * `ZONA_INDISPONIVEL` — a zona escolhida foi desligada entretanto;
+#: * `ZONA_POR_ESCOLHER` — o sitio escrito pode ser mais do que uma;
+#: * `FORA_DAS_ZONAS` — «Outra zona», ou um sitio que nao e de nenhuma;
+#: * `BAIRRO_DE_OUTRA_ZONA` — o bairro e doutra zona, e e o preco dessa que conta;
+#: * `PIN_ANTES_DA_ZONA` — a localizacao veio antes da zona, que ela nao decide;
+#: * `PIN_POR_LER` — a localizacao nao ficou guardada;
+#: * `ENTREGA_POR_LER` — o COM nao respondeu. **Nao e um `UPSTREAM_*`**, pela razao do
+#:   `CARRINHO_POR_ACTUALIZAR`;
+#: * `MORADA_POR_REPETIR` — a encomenda nao nasceu porque a morada ja nao servia.
+SEM_ENTREGA: Final = "SEM_ENTREGA"
+ZONA_INDISPONIVEL: Final = "ZONA_INDISPONIVEL"
+ZONA_POR_ESCOLHER: Final = "ZONA_POR_ESCOLHER"
+FORA_DAS_ZONAS: Final = "FORA_DAS_ZONAS"
+BAIRRO_DE_OUTRA_ZONA: Final = "BAIRRO_DE_OUTRA_ZONA"
+PIN_ANTES_DA_ZONA: Final = "PIN_ANTES_DA_ZONA"
+PIN_POR_LER: Final = "PIN_POR_LER"
+ENTREGA_POR_LER: Final = "ENTREGA_POR_LER"
+MORADA_POR_REPETIR: Final = "MORADA_POR_REPETIR"
+AVISOS_DA_ENTREGA: Final = (
+    SEM_ENTREGA,
+    ZONA_INDISPONIVEL,
+    ZONA_POR_ESCOLHER,
+    FORA_DAS_ZONAS,
+    BAIRRO_DE_OUTRA_ZONA,
+    PIN_ANTES_DA_ZONA,
+    PIN_POR_LER,
+    ENTREGA_POR_LER,
+    MORADA_POR_REPETIR,
+)
+
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao
 #: tem: mostram-se as opcoes outra vez, sem adivinhar.
 QUAL_DAS_OPCOES: Final = "QUAL_DAS_OPCOES"
@@ -428,6 +466,7 @@ AVISOS: Final = (
     *AVISOS_DO_CARRINHO,
     *AVISOS_DO_LEVANTAMENTO,
     *AVISOS_DO_MEIO,
+    *AVISOS_DA_ENTREGA,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,

@@ -95,9 +95,12 @@ class Saida:
         self.medias: list[str | None] = []
         #: As linhas da lista de cada envio, pela ordem (KAM-375); vazia sem lista.
         self.listas: list[tuple[dict[str, str], ...]] = []
+        #: Se cada envio pediu a localizacao (KAM-395).
+        self.localizacoes: list[bool] = []
 
-    async def enfileirar(self, estado, texto, *, chave, botoes=(), media=None, lista=()) -> None:
+    async def enfileirar(self, estado, texto, *, chave, botoes=(), media=None, lista=(), pede_localizacao=False) -> None:
         self.enviadas.append((texto, chave, tuple(botoes)))
+        self.localizacoes.append(pede_localizacao)
         self.medias.append(media)
         self.listas.append(tuple(lista))
 

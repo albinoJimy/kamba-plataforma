@@ -7,6 +7,9 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...saida import (
+    BAIRRO_OUTRO,
+    MODO_DE_ENTREGA,
+    MODO_DE_LEVANTAMENTO,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_MANTER,
     PREFIXO_DE_MUDAR,
@@ -14,8 +17,11 @@ from ...saida import (
     PREFIXO_DE_TIRAR,
     PREFIXO_DA_FORMA,
     PREFIXO_DO_MEIO,
+    ZONA_MAIS,
+    ZONA_OUTRA,
 )
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
+from ...tls.entrega import ENTREGA, LEVANTAMENTO
 from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED
 from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
 from .apoio import Dependencias, _oferta_crua
@@ -25,6 +31,8 @@ from .arestas import (
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
     COMPRA_POR_REPETIR,
+    ENTREGA_POR_LER,
+    FORA_DAS_ZONAS,
     MUDAR_O_QUE,
     MEIO_INDISPONIVEL,
     MEIO_POR_ESCOLHER,
@@ -36,6 +44,17 @@ from .arestas import (
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_do_estado
+from .entrega import (
+    BAIRRO,
+    BAIRROS_NA_LISTA,
+    MODALIDADE,
+    POR_GUARDAR,
+    REFERENCIA,
+    ZONA,
+    ZONAS_POR_PAGINA,
+    entrega_em_falta,
+    id_do_bairro,
+)
 from .leitura import oferece_um_colega
 from .linhas import AVISO_DO_PONTO
 from .meios import meios_do_carrinho
@@ -53,6 +72,7 @@ from .textos import (
     MSG_PEDIDO_REGISTADO,
     TEXTOS_DAS_ESCOLHAS,
     TEXTOS_DA_CONSULTA,
+    TEXTOS_DA_ENTREGA,
     TEXTOS_DA_JORNADA,
     TEXTOS_DO_CARRINHO,
     TEXTOS_DO_REGISTO,
@@ -116,12 +136,20 @@ def compose(deps: Dependencias):
         em_espera = tem_o_total and estado.get("stage") == "awaiting_confirm"
         # KAM-400: sem forma de pagar tambem nao ha «Confirmar».
         meios = meios_do_carrinho(deps, carrinho)
-        com_o_botao = em_espera and not carrinho.get("ponto_em_falta") and meios != ()
+        por_entregar = entrega_em_falta(deps, carrinho) if em_espera else None
+        com_o_botao = (
+            em_espera and not carrinho.get("ponto_em_falta") and meios != () and por_entregar is None
+        )
         # KAM-397: a morada, o horario e o contacto que as tools deste turno leram. Quando falta o
         # ponto, sao o detalhe das opcoes, e nao linhas.
         da_loja = [f.fact_id for f in facts if f.kind == "store_line"]
         # KAM-392: so um turno do carrinho de varias linhas o traz.
         varias = estado.get("carrinho_do_turno")
+        # KAM-395: o que a loja oferece, e as linhas da taxa, que vem antes do total.
+        entrega = (varias or {}).get("entrega") or {}
+        da_entrega = {*entrega.get("linhas", ()), *(z["fact_id"] for z in entrega.get("zonas", ()))}
+        da_loja = [i for i in da_loja if i not in da_entrega]
+        so_a_pergunta = bool(entrega.get("so_a_pergunta")) and por_entregar is not None
         escolha = (varias or {}).get("escolha")
 
         # O meio pergunta-se depois do «Confirmar»; e outra vez, com o carrinho a vista, se o
@@ -139,6 +167,8 @@ def compose(deps: Dependencias):
         for aviso in avisos:
             if aviso == MEIO_POR_ESCOLHER:
                 continue  # sai junto das opcoes
+            if aviso == ENTREGA_POR_LER and por_entregar == POR_GUARDAR:
+                continue  # e o que falta, e diz-se no fim
             if aviso in _PERGUNTAS_DA_QUANTIDADE:
                 continue  # a pergunta vem depois do artigo de que fala
             if varias is not None and aviso in (
@@ -155,7 +185,8 @@ def compose(deps: Dependencias):
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
         if varias is not None:
-            blocos.extend(_linhas_do_carrinho(varias, ofertas, avisos, facts))
+            if not so_a_pergunta:
+                blocos.extend(_linhas_do_carrinho(varias, ofertas, avisos, facts))
             for aviso in (CARRINHO_VAZIO, TIRAR_OU_MANTER):
                 if aviso in avisos:
                     blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
@@ -194,8 +225,15 @@ def compose(deps: Dependencias):
             blocos.append({"type": "media", "sku": ofertas[0]["sku"]})
 
         if tem_o_total:
-            blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
-            if em_espera and not com_o_botao:
+            if entrega.get("linhas") and (not so_a_pergunta or por_entregar in (BAIRRO, REFERENCIA)):
+                # A meio das perguntas, so a zona e o preco dela; no resumo, tambem os artigos.
+                linhas = entrega["linhas"][-1:] if so_a_pergunta else entrega["linhas"]
+                blocos.append({"type": "linhas_da_loja", "fact_ids": list(linhas)})
+            if not so_a_pergunta:
+                blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
+            if por_entregar is not None:
+                blocos.extend(_o_que_falta_da_entrega(por_entregar, carrinho["entrega"], entrega, avisos))
+            elif em_espera and not com_o_botao:
                 if carrinho.get("ponto_em_falta"):
                     blocos.extend(_o_que_falta_do_ponto(carrinho))
                 else:
@@ -203,6 +241,10 @@ def compose(deps: Dependencias):
                     blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
             elif da_loja:
                 blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
+            if com_o_botao and entrega and carrinho["entrega"].get("modo") == ENTREGA:
+                blocos.append({"type": "text", "text": TEXTOS_DA_ENTREGA["morada_guardada"]})
+            elif com_o_botao and entrega and not da_loja:
+                blocos.append({"type": "text", "text": TEXTOS_DA_ENTREGA["so_levantamento"]})
             if com_o_botao and len(meios or ()) == 1:
                 unico = MEIO_POR_EXTENSO[meios[0]]
                 blocos.append(
@@ -334,6 +376,9 @@ def compose(deps: Dependencias):
         # validador e **e enviado**, pelo que uma falha de citacao degradava
         # numa resposta errada e plausivel em vez de ir a *handoff*.
         delta["draft"] = dict(rascunho, blocos=tuple(blocos))
+        if por_entregar == REFERENCIA and not _tem_accao(blocos):
+            # KAM-395: o botao da localizacao e da Meta, e nao se junta a outros.
+            delta["draft"]["pede_localizacao"] = True
         return delta
 
     return no
@@ -366,6 +411,46 @@ def _linhas_do_carrinho(
             mostrar = ["name", "price"]  # «preço sob consulta»: e por isso que nao entrou
         blocos.append({"type": "item", "sku": sku, "show": mostrar})
     return blocos
+
+
+def _o_que_falta_da_entrega(
+    falta: str, escolha: Mapping[str, Any], entrega: Mapping[str, Any], avisos: Sequence[str]
+) -> list[dict[str, Any]]:
+    """A pergunta seguinte da entrega (KAM-395): uma coisa de cada vez."""
+
+    def texto(nome: str) -> dict[str, Any]:
+        return {"type": "text", "text": TEXTOS_DA_ENTREGA[nome]}
+
+    if falta == MODALIDADE:
+        ids = (MODO_DE_LEVANTAMENTO, MODO_DE_ENTREGA)
+        return [texto("qual_modalidade"), perguntar("modalidade", ids=ids, saidas=(BOTAO_HUMANO,))]
+    if falta == ZONA and FORA_DAS_ZONAS in avisos:
+        # O destino escrito a seguir continua a ser lido: o cliente pode dizer outro sitio.
+        if LEVANTAMENTO in entrega.get("modalidades", ()):
+            ids = (MODO_DE_LEVANTAMENTO,)
+            return [texto("ou_levantar"), perguntar("fora_das_zonas", ids=ids, saidas=(BOTAO_HUMANO,))]
+        return [texto("ou_um_colega"), perguntar("colega", saidas=(BOTAO_HUMANO,))]
+    if falta == ZONA and entrega.get("zonas"):
+        zonas = entrega["zonas"]
+        # As zonas activas sao dez, no maximo: ha uma ou duas paginas.
+        primeira = len(zonas) > ZONAS_POR_PAGINA and not entrega.get("pagina")
+        pagina = zonas[:ZONAS_POR_PAGINA] if primeira or not entrega.get("pagina") else zonas[ZONAS_POR_PAGINA:]
+        linhas = [{c: z[c] for c in ("id", "nome", "fact_id")} for z in pagina or zonas]
+        saida = ZONA_MAIS if primeira else ZONA_OUTRA
+        return [texto("qual_zona"), perguntar("zona", saidas=(saida,), opcoes="zona", zonas=linhas)]
+    if falta == BAIRRO:
+        bairros = tuple(escolha.get("bairros") or ())
+        if not bairros or len(bairros) > BAIRROS_NA_LISTA or entrega.get("por_texto"):
+            return [texto("escreva_o_bairro")]
+        zona_id = str(escolha["zona_id"])
+        linhas = [{"id": id_do_bairro(zona_id, b), "nome": b} for b in bairros]
+        return [
+            texto("qual_bairro"),
+            perguntar("bairro", saidas=(BAIRRO_OUTRO,), opcoes="bairro", bairros=linhas),
+        ]
+    if falta == REFERENCIA:
+        return [texto("referencia")]
+    return [texto("por_ler"), perguntar("colega", saidas=(BOTAO_HUMANO,))]
 
 
 def _o_que_falta_do_ponto(carrinho: Mapping[str, Any]) -> list[dict[str, Any]]:

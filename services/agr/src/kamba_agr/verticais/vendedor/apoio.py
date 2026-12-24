@@ -125,11 +125,13 @@ class PortaDeSaida(Protocol):
         botoes: Sequence[str] = (),
         media: str | None = None,
         lista: Sequence[Mapping[str, Any]] = (),
+        pede_localizacao: bool = False,
     ) -> None:
         """`media`, quando vem, e a chave do STO da arte do social (KAM-246).
 
         `lista`, quando vem, sao as linhas `{id, titulo, descricao}` da lista
-        seleccionavel que o *renderer* montou (KAM-375).
+        seleccionavel que o *renderer* montou (KAM-375). `pede_localizacao` poe o botao da Meta que
+        a pede, e vai so com o texto (KAM-395).
 
         So os passa quem os tem: o `send` nao os poe quando o rascunho nao os
         traz, e uma porta mais antiga continua a servir os outros turnos.
@@ -288,6 +290,13 @@ class Dependencias:
     #: `pontos`, e desligada por omissao pelas mesmas razoes: **uma loja sem meio nenhum deixa
     #: de registar encomendas**.
     meios: bool = False
+    #: KAM-395. A flag `KAMBA_ENTREGA_AO_DOMICILIO`: o cliente escolhe levantar ou receber, a zona e
+    #: a morada, antes do resumo. Com as mesmas flags dos `pontos`, e desligada por omissao. Sem a
+    #: porta das moradas nao vale: nao havia onde as guardar.
+    entrega: bool = False
+    #: KAM-395. A morada da entrega, no COM: `moradas_de_entrega.MoradasPeloCom`. **Nao e uma
+    #: tool**: nenhum modelo a ve, nem ao que por ela passa.
+    moradas: Any | None = None
     #: KAM-400. A porta que le e muda o meio de uma encomenda: `meios_da_encomenda.MeiosPeloCom`.
     meios_da_encomenda: Any | None = None
     #: KAM-458. A flag `KAMBA_TRADUTOR_DE_ESCOLHAS`: a resposta escrita volta a opcao que o
@@ -324,6 +333,8 @@ class Dependencias:
     def __post_init__(self) -> None:
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
+        if self.moradas is None or not self.varias_linhas:
+            object.__setattr__(self, "entrega", False)
         if self.relogio is None:
             import time
 

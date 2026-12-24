@@ -24,6 +24,7 @@ from ...tls.erros import (
     VALIDATION_ERROR,
 )
 from ...tls import levantamento
+from ...tls.entrega import LEVANTAMENTO
 from ...tls.vendedor import QUANTIDADE_MAXIMA
 from ...validador.render import MAXIMO_DE_LINHAS, PREFIXO_DO_PONTO, Oferta
 from .apoio import Dependencias, _aviso_do_erro, _avisos_com, _invocar, _oferta_crua
@@ -53,6 +54,7 @@ from .arestas import (
     TIRAR_OU_MANTER,
 )
 from .carrinho import _carrinho_da_proposta, _linhas_canonicas, _propor_o_carrinho
+from .entrega import em_falta, escolha_de, escolher_por_toque, ja_respondeu, propor
 from .escolha import _por_dizer_a_quantidade
 from .guardado import guardar, largar
 
@@ -258,13 +260,18 @@ async def propor_linhas(
     *,
     avisos: tuple[str, ...] = (),
     ponto: str | None = None,
+    entrega: Mapping[str, Any] | None = None,
+    pergunta: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Propoe as `linhas` e devolve o delta: o carrinho novo, ou o anterior e o porque.
 
     `alvo` e o artigo de que o cliente falou neste turno, e `ponto` o que ele escolheu; sem
-    escolha, o do carrinho (KAM-397).
+    escolha, o do carrinho (KAM-397). `entrega` e a escolha dela, pela mesma regra (KAM-395), e
+    `pergunta`, que so vem num turno da entrega, diz como se mostra o passo seguinte.
     """
     linhas = dict(linhas)
+    if deps.entrega and entrega is None:
+        entrega = escolha_de(estado) or {"modo": None}
     if deps.pontos:
         ponto = ponto or (vivo or {}).get("levantamento_ponto_id")
     if deps.pontos and ponto is None and _deste_turno(estado):
@@ -275,13 +282,25 @@ async def propor_linhas(
     recusadas: list[dict[str, Any]] = []
     proposta: Any = None
     rascunho: dict[str, Any] = {}
+    da_entrega: tuple[str, ...] = ()
     for _ in range(_MAXIMO_DE_PROPOSTAS):
         if not linhas:
             break
         itens = tuple({"sku": s, "qty": q} for s, q in sorted(linhas.items()))
-        proposta, rascunho = await _propor_o_carrinho(
-            deps, estado, itens, por_linha=True, ponto=ponto
-        )
+
+        async def chamar(
+            escolha: Mapping[str, Any] | None, itens: tuple[dict[str, Any], ...] = itens
+        ) -> tuple[Any, dict[str, Any]]:
+            levanta = escolha is None or escolha.get("modo") == LEVANTAMENTO
+            return await _propor_o_carrinho(
+                deps, estado, itens, por_linha=True, ponto=ponto if levanta else None, entrega=escolha
+            )
+
+        if entrega is None:
+            proposta, rascunho = await chamar(None)
+        else:
+            proposta, rascunho, entrega, ditos = await propor(deps, estado, entrega, chamar)
+            da_entrega = (*da_entrega, *ditos)
         if not proposta.ok:
             return _sem_proposta(deps, estado, vivo, proposta, linhas, ofertas, alvo, avisos)
         fora = tuple(proposta.data.get("recusadas") or ())
@@ -344,15 +363,45 @@ async def propor_linhas(
     if carrinho.get("substituiu"):
         # O que o cliente deixou ainda estava guardado, e e este que passa a contar (I3).
         avisos = (*(a for a in avisos if a != CARRINHO_VENCIDO), CARRINHO_SUBSTITUIDO)
-    if vivo and _mudou_o_preco(vivo, carrinho):
+    lida = proposta.data.get("entrega")
+    if entrega is not None:
+        carrinho["entrega"] = {
+            **{c: v for c, v in entrega.items() if c not in ("avisos", "feito_em")},
+            # O turno em que se fez a pergunta: a resposta escrita e a mensagem a seguir.
+            "turno": int(estado.get("turn_seq") or 0),
+        }
+        if ja_respondeu(estado):
+            carrinho["entrega"]["feito_em"] = estado["turn_id"]
+        carrinho["entrega_esperada_minor"] = lida["taxa_minor"] if lida else 0
+        carrinho["morada_id"] = entrega.get("morada_id")
+    mudou_o_preco = bool(vivo) and _mudou_o_preco(vivo, carrinho)
+    if mudou_o_preco:
         avisos = (*avisos, PRICE_CHANGED)
+    avisos = (*avisos, *dict.fromkeys(da_entrega))
     if carrinho.get("ponto_em_falta"):
         avisos = (*avisos, AVISO_DO_PONTO[carrinho["ponto_em_falta"]])
     return {
         **novo,
         "ofertas": (*do_carrinho, *nomes),
         "avisos": _avisos_com(estado, *avisos),
-        "carrinho_do_turno": {"recusadas": tuple(recusadas)},
+        "carrinho_do_turno": {
+            "recusadas": tuple(recusadas),
+            **(
+                {}
+                if lida is None
+                else {
+                    "entrega": {
+                        **lida,
+                        **(pergunta or {}),
+                        # A meio das perguntas so sai a pergunta; o resumo volta com a ultima.
+                        "so_a_pergunta": pergunta is not None
+                        and em_falta(entrega) is not None
+                        and not recusadas
+                        and not mudou_o_preco,
+                    }
+                }
+            ),
+        },
         "ultima_oferta": _depois_da_recusa(deps, recusadas, ofertas, alvo, linhas),
     }
 
@@ -368,7 +417,16 @@ def _mudou_o_preco(vivo: Mapping[str, Any], novo: Mapping[str, Any]) -> bool:
         return True
     mesmas = _linhas_canonicas(tuple(vivo["linhas"])) == _linhas_canonicas(tuple(novo["linhas"]))
     # Sem total: o guardado voltou com linhas a menos, e o dele somava outras.
-    return mesmas and vivo.get("total_minor") not in (None, novo["total_minor"])
+    if vivo.get("total_minor") is None or not mesmas:
+        return False
+    if (vivo.get("entrega") or {}).get("zona_id") == (novo.get("entrega") or {}).get("zona_id"):
+        return vivo["total_minor"] != novo["total_minor"]
+    # KAM-395. Com outra zona o total muda porque o cliente a escolheu: comparam-se os artigos.
+    return _so_os_artigos(vivo) != _so_os_artigos(novo)
+
+
+def _so_os_artigos(carrinho: Mapping[str, Any]) -> int:
+    return int(carrinho["total_minor"]) - int(carrinho.get("entrega_esperada_minor") or 0)
 
 
 def _depois_da_recusa(
@@ -468,7 +526,12 @@ def _sem_imagem(oferta: Mapping[str, Any]) -> dict[str, Any]:
 
 
 async def mostrar_outra_vez(
-    deps: Dependencias, estado: Mapping[str, Any], *avisos: str, ponto: str | None = None
+    deps: Dependencias,
+    estado: Mapping[str, Any],
+    *avisos: str,
+    ponto: str | None = None,
+    entrega: Mapping[str, Any] | None = None,
+    pergunta: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """O carrinho a espera, revalidado no COM linha a linha, com os `avisos` antes."""
     vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
@@ -476,7 +539,9 @@ async def mostrar_outra_vez(
         return {"avisos": _avisos_com(estado, *(avisos or (CARRINHO_VAZIO,)))}
     linhas = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]}
     ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
-    return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=avisos, ponto=ponto)
+    return await propor_linhas(
+        deps, estado, vivo, linhas, ofertas, None, avisos=avisos, ponto=ponto, entrega=entrega, pergunta=pergunta
+    )
 
 
 async def tratar_toque(
@@ -514,7 +579,12 @@ async def tratar_toque(
             "cart": _renovado(deps, estado),
             "carrinho_do_turno": {
                 "recusadas": (),
-                "escolha": {"opcoes": "carrinho", "cart_id": vivo["cart_id"]},
+                "escolha": {
+                    "opcoes": "carrinho",
+                    "cart_id": vivo["cart_id"],
+                    # KAM-395: so onde ha o que mudar.
+                    **({"entrega": True} if deps.entrega and escolha_de(estado).get("pode_mudar") else {}),
+                },
             },
         }
     if indice is None and len(linhas) == 1:
@@ -554,6 +624,27 @@ async def escolher_ponto(
     linhas = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]}
     ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
     return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, ponto=ponto)
+
+
+async def tratar_a_entrega(
+    deps: Dependencias, estado: Mapping[str, Any], toque: str, *avisos: str
+) -> dict[str, Any]:
+    """Um toque na modalidade, na zona ou no bairro (KAM-395). Vale tambem numa lista antiga."""
+    vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
+    if vivo is None:
+        return _toque_sem_carrinho(deps, estado)
+    escolha, ditos, pergunta = await escolher_por_toque(deps, estado, toque)
+    return await mostrar_outra_vez(
+        deps, estado, *avisos, *ditos, entrega=escolha, pergunta=pergunta
+    )
+
+
+async def mostrar_a_entrega(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """O passo seguinte ao que o cliente escreveu, ou a localizacao que mandou (KAM-395)."""
+    escolha = escolha_de(estado)
+    return await mostrar_outra_vez(
+        deps, estado, *(escolha.get("avisos") or ()), entrega=escolha, pergunta={}
+    )
 
 
 async def tratar_escrito(

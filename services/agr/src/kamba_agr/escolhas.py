@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from .saida import (
+    BAIRRO_OUTRO,
     MAXIMO_DE_BOTOES,
     MAXIMO_DO_TITULO,
     PREFIXO_DE_CONFIRMACAO,
@@ -42,6 +43,8 @@ from .saida import (
     PREFIXO_DE_MAIS,
     PREFIXO_DO_ACEITO,
     PREFIXO_DO_MEIO,
+    ZONA_MAIS,
+    ZONA_OUTRA,
 )
 
 #: As formas de uma resposta (dicionario §3.89, `forma_de_resposta`).
@@ -69,7 +72,15 @@ PREFIXO_DE_RETIRAR: Final = "cart:remover:"
 PREFIXO_DE_PAGO: Final = "pago:"
 PREFIXO_DE_ENCOMENDA: Final = "enc:"
 #: As saidas: nao contam como opcao nem como posicao («o segundo»).
-SAIDAS: Final = (PREFIXO_DE_MAIS, "falar_com_humano", "cart:mais", CANCELAR)
+SAIDAS: Final = (
+    PREFIXO_DE_MAIS,
+    "falar_com_humano",
+    "cart:mais",
+    CANCELAR,
+    ZONA_MAIS,
+    ZONA_OUTRA,
+    BAIRRO_OUTRO,
+)
 
 
 @dataclass(frozen=True, slots=True)

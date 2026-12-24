@@ -129,9 +129,8 @@ class Conversa:
         return {"configurable": {"thread_id": f"{test_com.TENANT}:{test_com.CONTACTO}"}}
 
     def entrada(self, texto: str = "", *, botao: str | None = None, **troca: Any) -> dict[str, Any]:
-        cru = invocacao_crua(
-            **self._identidade, type="interactive" if botao else "text", **troca
-        )
+        troca.setdefault("type", "interactive" if botao else "text")
+        cru = invocacao_crua(**self._identidade, **troca)
         if botao:
             cru["botao"] = botao
         estado = estado_inicial(ler_invocacao(cru))

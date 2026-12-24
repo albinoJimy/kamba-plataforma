@@ -14,7 +14,6 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
     VALIDATION_ERROR,
 )
-from ...tls.com import ENTREGA_DO_PILOTO
 from ...validador.render import PREFIXO_DE_QUANTIDADE
 from .apoio import (
     MOTIVO_UPSTREAM,
@@ -33,6 +32,7 @@ from .arestas import (
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
 )
+from .entrega import do_rascunho, identidade, ja_respondeu, toque_na_entrega
 from .escolha import (
     _pergunta_da_quantidade,
     _por_dizer_a_quantidade,
@@ -55,6 +55,7 @@ def rascunho_do_turno(
     linhas: tuple[Mapping[str, Any], ...],
     agora: float,
     ponto: str | None = None,
+    entrega: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """O rascunho `{draft_id, draft_version, linhas, entrega}` do §6.3, e o ponto (KAM-397).
 
@@ -121,6 +122,8 @@ def rascunho_do_turno(
         # ponto confirmava o outro.
         if _linhas_canonicas(anteriores) != _linhas_canonicas(linhas) or (
             anterior.get("levantamento_ponto_id") != ponto
+            # KAM-395: outra modalidade, outra zona ou outra morada tambem.
+            or identidade(anterior) != identidade({"entrega": entrega})
         ):
             versao += 1
     else:
@@ -131,7 +134,7 @@ def rascunho_do_turno(
     return {
         "draft_id": draft_id,
         "draft_version": versao,
-        "entrega_modo": ENTREGA_DO_PILOTO,
+        **do_rascunho(entrega),
         "linhas": linhas,
         **({"levantamento_ponto_id": ponto} if ponto else {}),
     }
@@ -178,6 +181,8 @@ def cart_build(deps: Dependencias):
             from .guardado import tratar_o_guardado
             from .linhas import (
                 escolher_ponto,
+                mostrar_a_entrega,
+                tratar_a_entrega,
                 toque_do_carrinho,
                 toque_no_ponto,
                 tratar_escrito,
@@ -187,6 +192,11 @@ def cart_build(deps: Dependencias):
             guardado = await tratar_o_guardado(deps, estado)
             if guardado is not None:
                 return guardado
+            if deps.entrega and ja_respondeu(estado):
+                return await mostrar_a_entrega(deps, estado)
+            da_entrega = toque_na_entrega(_botao_do_turno(estado)) if deps.entrega else None
+            if da_entrega is not None:
+                return await tratar_a_entrega(deps, estado, da_entrega)
             ponto = toque_no_ponto(_botao_do_turno(estado)) if deps.pontos else None
             if ponto is not None:
                 return await escolher_ponto(deps, estado, ponto)
@@ -430,6 +440,7 @@ async def _propor_o_carrinho(
     *,
     por_linha: bool = False,
     ponto: str | None = None,
+    entrega: Mapping[str, Any] | None = None,
 ) -> tuple[Any, dict[str, Any]]:
     """O `propose_cart` dos `itens`, e o rascunho com que se propos.
 
@@ -441,15 +452,20 @@ async def _propor_o_carrinho(
     # deriva a `intent_key`, e o executor recebe-o pelo canal do
     # `Pedido.rascunho` em vez de pelos argumentos. Ver o `rascunho_do_turno`.
     agora = deps.relogio()
-    rascunho = rascunho_do_turno(estado, itens, agora, ponto)
-    proposta = await _propor(deps, estado, itens, rascunho, por_linha=por_linha)
+    por_escolher = entrega is not None and entrega.get("modo") is None
+    rascunho = rascunho_do_turno(estado, itens, agora, ponto, entrega)
+    proposta = await _propor(
+        deps, estado, itens, rascunho, por_linha=por_linha, por_escolher=por_escolher
+    )
     if _mudou_o_total(estado, rascunho, proposta):
         # KAM-283. O mesmo rascunho com outro total: o `cart_id` deriva da
         # identidade e nao do preco, e sem isto o botao da mensagem antiga
         # confirmava ao preco novo. Larga-se o rascunho e propoe-se um novo. A
         # `draft_version` nao sobe por preco: o §6.3 nao o escreve.
-        rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora, ponto)
-        proposta = await _propor(deps, estado, itens, rascunho, por_linha=por_linha)
+        rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora, ponto, entrega)
+        proposta = await _propor(
+            deps, estado, itens, rascunho, por_linha=por_linha, por_escolher=por_escolher
+        )
     return proposta, rascunho
 
 
@@ -567,16 +583,20 @@ async def _propor(
     rascunho: Mapping[str, Any],
     *,
     por_linha: bool = False,
+    por_escolher: bool = False,
 ) -> Any:
     """O `propose_cart` com o rascunho dado e a repeticao do §6.5.
 
     Com `por_linha` (KAM-392), pede ao COM que confira o stock e recuse a linha em vez do
-    carrinho. Vai no canal do rascunho e nao no que se guarda: e do pedido.
+    carrinho. Vai no canal do rascunho e nao no que se guarda: e do pedido. `por_escolher`
+    (KAM-395): sem modalidade ainda nao ha ponto de levantamento que perguntar.
     """
     if por_linha:
         rascunho = dict(rascunho, recusa_por_linha=True)
-    if deps.pontos:
+    if deps.pontos and por_escolher is not True:
         rascunho = dict(rascunho, com_ponto=True)
+    if deps.entrega:
+        rascunho = dict(rascunho, com_opcoes_de_entrega=True)
     if deps.meios:
         rascunho = dict(rascunho, com_meios=True)
     return await _com_retry(

@@ -12,6 +12,7 @@ from ... import guardas, metricas as metricas_mod
 from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...orcamento.regras import referencia_do_aceito
+from ...saida import MAXIMO_DO_TEXTO_COM_BOTOES
 from ...tls.levantamento import ROTULO_DO_CONTACTO
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
 from ...validador.veredicto import Policy, medir_validacao, validar
@@ -455,13 +456,18 @@ def send(deps: Dependencias):
         media = rascunho.get("media")
         # A lista seleccionavel (KAM-375), pela mesma razao: so vai quando existe.
         lista = tuple(rascunho.get("lista") or ())
+        final = com_apresentacao(deps, estado, texto)
+        # KAM-395: a Meta corta o texto deste pedido nos 1024 caracteres. Um maior sai como texto, que
+        # tambem pede a morada escrita.
+        pede = bool(rascunho.get("pede_localizacao")) and len(final) <= MAXIMO_DO_TEXTO_COM_BOTOES
         await deps.saida.enfileirar(
             estado,
-            com_apresentacao(deps, estado, texto),
+            final,
             chave=_chave_de_envio(estado, concierge),
             botoes=tuple(rascunho.get("botoes") or ()),
             **({"media": str(media)} if media else {}),
             **({"lista": lista} if lista else {}),
+            **({"pede_localizacao": True} if pede else {}),
         )
         ids = [b if isinstance(b, str) else b["id"] for b in rascunho.get("botoes") or ()]
         contar(deps, estado, pergunta_dos_ids([*ids, *(l["id"] for l in lista)]), "apresentada")

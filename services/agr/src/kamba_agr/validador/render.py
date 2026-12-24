@@ -87,6 +87,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from ..saida import (
+    MODO_POR_MUDAR,
+    PREFIXO_DA_ZONA,
     PREFIXO_DE_MAIS,
     TITULO_DE_ALTERAR,
     TITULO_DE_CONTINUAR,
@@ -138,6 +140,9 @@ ROTULO_DA_ENCOMENDA: Final = "Pedido"
 #: `platform.pickup_points`.
 OPCOES_DO_LEVANTAMENTO: Final = "ponto"
 PREFIXO_DO_PONTO: Final = "ponto:"
+#: As zonas de entrega e os bairros de uma (KAM-395, *proposta*). O id da zona e `zona:{id}`; o do
+#: bairro ja vem feito de quem pergunta.
+OPCOES_DA_ENTREGA: Final = ("zona", "bairro")
 
 #: Os tectos da *interactive list* da Meta (CONFIRMADO, `E1` §5; o
 #: `MAXIMO_DE_LINHAS` de `packages/core-ts/src/outbound/contrato.ts`): dez linhas,
@@ -529,10 +534,12 @@ def _lista_do_carrinho(
     opcoes = bloco["opcoes"]
     p = PREFIXO_DO_CARRINHO
     if opcoes == "carrinho":
+        do_entrega = [MODO_POR_MUDAR] if bloco.get("entrega") else []
         return [
             {"id": f"{p}mais", "titulo": TITULO_DE_CONTINUAR},
             {"id": f"{p}alterar:{cart_id}", "titulo": TITULO_DE_ALTERAR},
             {"id": f"{p}remover:{cart_id}", "titulo": TITULO_DE_REMOVER},
+            *({"id": i, "titulo": titulo_do_botao(i)} for i in do_entrega),
             {"id": "falar_com_humano", "titulo": TITULOS["falar_com_humano"]},
         ]
     if opcoes == "cart_qtd":
@@ -575,6 +582,23 @@ def _lista_dos_pontos(bloco: dict, facts: tuple[Any, ...]) -> list[dict[str, str
             "descricao": _linha_da_loja(facts, ponto["fact_id"]),
         }
         for ponto in bloco.get("pontos") or ()
+    ]
+
+
+def _lista_da_entrega(bloco: dict, facts: tuple[Any, ...]) -> list[dict[str, str]]:
+    """As zonas com o preco de cada uma, ou os bairros de uma (KAM-395)."""
+    if bloco["opcoes"] == "zona":
+        return [
+            {
+                "id": f"{PREFIXO_DA_ZONA}{zona['id']}",
+                "titulo": _titulo_de_linha(zona["nome"], zona["id"]),
+                "descricao": _linha_da_loja(facts, zona["fact_id"]),
+            }
+            for zona in bloco.get("zonas") or ()
+        ]
+    return [
+        {"id": bairro["id"], "titulo": _titulo_de_linha(bairro["nome"], bairro["id"])}
+        for bairro in bloco.get("bairros") or ()
     ]
 
 
@@ -633,12 +657,14 @@ def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> l
         linhas = _lista_do_carrinho(bloco, facts, por_sku)
     elif opcoes == OPCOES_DO_LEVANTAMENTO:
         linhas = _lista_dos_pontos(bloco, facts)
+    elif opcoes in OPCOES_DA_ENTREGA:
+        linhas = _lista_da_entrega(bloco, facts)
     elif opcoes in OPCOES_DE_ENCOMENDAS:
         linhas = _lista_de_encomendas(bloco, facts)
     elif prefixo is None:
         raise BlocoInvalidoError(
             f"`opcoes` de uma `lista` e um de "
-            f"{[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO, *OPCOES_DE_ENCOMENDAS, OPCOES_DO_LEVANTAMENTO]}"
+            f"{[*OPCOES_DE_LISTA, *OPCOES_DO_CARRINHO, *OPCOES_DE_ENCOMENDAS, OPCOES_DO_LEVANTAMENTO, *OPCOES_DA_ENTREGA]}"
         )
     elif prefixo == PREFIXO_DE_QUANTIDADE:
         sku = bloco.get("sku")

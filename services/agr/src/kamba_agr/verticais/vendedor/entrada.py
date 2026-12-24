@@ -35,6 +35,7 @@ from .escolha import (
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
 )
+from .entrega import ler_a_resposta
 from .frases_do_carrinho import pedido_escrito
 from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .leitura import cancela_na_loja
@@ -239,6 +240,7 @@ def guard_in(deps: Dependencias):
         texto = textos_do_turno(estado)
         agora = deps.relogio()
         contadores = contadores_mod.ler(estado)
+        da_entrega: dict[str, Any] | None = None
         if estado.get("input_kind") == "interactive":
             # **Um botao e um identificador que nos emitimos**, e nao texto do
             # cliente: o WhatsApp devolve o `id` que a resposta anterior pos no
@@ -266,6 +268,11 @@ def guard_in(deps: Dependencias):
             veredicto = guardas.veredicto_por_regras(texto)
             origem = "regras"
             motivo_da_falha = None
+            if veredicto in (None, "ok") and deps.entrega:
+                # KAM-395: a morada, o destino e o pin leem-se aqui, e nao chegam ao modelo.
+                da_entrega = await ler_a_resposta(deps, estado)
+                if da_entrega is not None:
+                    veredicto = "ok"
             if veredicto is None:
                 veredicto, motivo_da_falha = await _classificar_a_guarda(deps, estado, texto)
                 origem = "classificador" if veredicto is not None else "omissao"
@@ -304,6 +311,7 @@ def guard_in(deps: Dependencias):
         substituicao = substituicao_na_janela(estado)
         if substituicao:
             delta["messages"] = substituicao
+        delta.update(da_entrega or {})
         if veredicto == "sensitive":
             delta["handoff_motivo"] = MOTIVO_SENSIVEL
         if accao == contadores_mod.ACCAO_HANDOFF:
