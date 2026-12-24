@@ -439,15 +439,32 @@ class TestTokens(unittest.TestCase):
         self.assertEqual(minimo.texto, "entregar em MORADA_1")
         self.assertEqual(mapa.valores["MORADA_1"], "Nova Vida")
 
-    def test_o_nif_nao_se_detecta_sem_padrao(self) -> None:
-        """**Por desenho, e o bloco manda nao inventar o formato.**
+    def test_o_nif_detecta_se_por_omissao_nas_duas_formas(self) -> None:
+        """KAM-394: a conversa pede o NIF, e o modelo nunca o recebe em claro."""
+        for nif in (
+            "5417238690", "5417 238 690", "541.723.8690", "005417032LA041", "005417032la041", "005 417 032 LA 041",
+        ):
+            with self.subTest(nif=nif):
+                minimo, mapa = minimise(f"o meu NIF e {nif}, obrigado", _ctx())
+                self.assertEqual(minimo.texto, "o meu NIF e NIF_1, obrigado")
+                self.assertEqual(mapa.valores, {"NIF_1": nif})
 
-        O `docs/tecnica/08` nao define o NIF angolano. Sem padrao passado, o
-        recall de NIF e 0% — e isso diz-se em voz alta. O precedente e o
-        `make x11 X11_NIF` do KAM-068.
-        """
-        minimo, mapa = minimise("o meu NIF e 5417238690", _ctx())
-        self.assertIn("5417238690", minimo.texto)
+    def test_o_numero_do_bilhete_sai_com_a_mesma_marca(self) -> None:
+        """Era um limite declarado do KAM-112: a forma e a do NIF de pessoa singular."""
+        self.assertEqual(minimise("O meu BI e 003456789LA041", _ctx())[0].texto, "O meu BI e NIF_1")
+
+    def test_o_que_nao_e_nif_fica(self) -> None:
+        """Data com hora, codigo de barras, referencia, preco e SKU: nenhum muda por causa do NIF."""
+        for texto in (
+            "entrega a 24 12 2026 10h", "codigo 5601234567890", "referencia 123 456 789",
+            "sao 1500000000 Kz", "quero o AB12345678", "quero 2 da CAM-001",
+        ):
+            with self.subTest(texto=texto):
+                self.assertNotIn("NIF_", minimise(texto, _ctx())[0].texto)
+
+    def test_sem_padrao_o_nif_nao_se_detecta(self) -> None:
+        minimo, mapa = minimise("o meu NIF e 5417238690 ou 005417032LA041", _ctx(padrao_de_nif=None))
+        self.assertIn("5417238690 ou 005417032LA041", minimo.texto)
         self.assertEqual(mapa.valores, {})
 
     def test_o_nif_detecta_se_com_padrao(self) -> None:
@@ -1246,9 +1263,7 @@ class TestLimitesDeclarados(unittest.TestCase):
     """
 
     def test_cada_limite_continua_a_escapar(self) -> None:
-        # **Sem o padrao de NIF**, que e o detector por omissao: um dos limites
-        # **e** precisamente «sem padrao, o NIF nao se detecta». Medi-los com o
-        # padrao de ensaio era medir outro detector.
+        # O detector por omissao, que e o que corre na conversa.
         ctx = _ctx()
         for limite in corpus.LIMITES:
             with self.subTest(limite=limite.nome):
@@ -1265,10 +1280,6 @@ class TestLimitesDeclarados(unittest.TestCase):
         for limite in corpus.LIMITES:
             with self.subTest(limite=limite.nome):
                 self.assertGreater(len(limite.razao), 80, limite.nome)
-
-    def test_o_nif_sem_padrao_e_um_limite_declarado(self) -> None:
-        nomes = {limite.nome for limite in corpus.LIMITES}
-        self.assertIn("nif_sem_padrao", nomes)
 
 
 # ------------------------------------------------------------- as metricas

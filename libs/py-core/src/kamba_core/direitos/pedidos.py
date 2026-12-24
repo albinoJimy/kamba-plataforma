@@ -233,9 +233,12 @@ class PortaDeDireitos:
         defeito do gerador de UUID — voltava ao chamador como «ja ha um pedido
         aberto», e quem o lesse procurava o pedido que nao existe.
         """
-        if getattr(erro, "pgcode", None) != UNICIDADE_VIOLADA:
+        # KAM-394: o `pg8000`, que e o *driver* da plataforma, nao tem `pgcode` nem `diag`:
+        # traz os campos do servidor num dicionario, no primeiro argumento.
+        campos = erro.args[0] if erro.args and isinstance(erro.args[0], dict) else {}
+        if getattr(erro, "pgcode", campos.get("C")) != UNICIDADE_VIOLADA:
             return False
-        restricao = getattr(getattr(erro, "diag", None), "constraint_name", None)
+        restricao = getattr(getattr(erro, "diag", None), "constraint_name", campos.get("n"))
         return restricao == INDICE_DO_PEDIDO_ABERTO
 
     def _em_curso(self, cursor: Any, titular: str, tipo: str) -> PedidoEmCurso:

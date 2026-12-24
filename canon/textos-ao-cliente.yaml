@@ -781,6 +781,164 @@ textos:
     copias:
       - "services/worker-canal/src/hnd_servidor.ts#MSG_FIM_DO_ATENDIMENTO"
 
+  # KAM-394: os dados do cliente antes da primeira encomenda. ***Proposta* ao fundador**, por
+  # aprovar antes de a flag se ligar em produção. A finalidade dita ao cliente é (a confirmar por parecer).
+  - id: vendedor_dados_nome
+    texto: "Antes de registar o pedido, preciso do seu nome. Fica guardado para a loja tratar dos seus pedidos, e pode pedir para o apagar quando quiser. Como se chama?"
+    accao_seguinte: "dizer o nome, ou pedir para apagar os dados"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome"
+
+  - id: vendedor_dados_nome_invalido
+    texto: "Preciso do nome por letras, sem números nem símbolos, para a loja saber de quem é o pedido. Como se chama?"
+    accao_seguinte: "escrever o nome por letras"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_invalido"
+
+  - id: vendedor_dados_nome_recusa
+    texto: "Sem o nome não consigo registar o pedido por aqui, e nada foi encomendado. O carrinho continua à sua espera. Pode escrever o nome, ou falar com um colega da loja."
+    accao_seguinte: "escrever o nome, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_recusa"
+
+  - id: vendedor_dados_nome_trocado
+    texto: "Fiquei com o último nome que escreveu."
+    parte_de: vendedor_dados_completos
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_trocado"
+
+  - id: vendedor_dados_numero
+    texto: "A loja pode contactá-lo neste número do WhatsApp sobre os seus pedidos?"
+    accao_seguinte: "tocar em «Usar este número» ou em «Outro número»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.numero"
+
+  - id: vendedor_dados_outro_numero
+    texto: "Escreva o número de telefone para onde a loja o pode contactar, ou toque em «Usar este número»."
+    accao_seguinte: "escrever o número, ou tocar em «Usar este número»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.outro_numero"
+
+  - id: vendedor_dados_numero_invalido
+    texto: "Não consegui ler um número de telefone. Escreva só os algarismos, com o indicativo se não for de Angola, ou toque em «Usar este número»."
+    accao_seguinte: "escrever só os algarismos, ou tocar em «Usar este número»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.numero_invalido"
+
+  - id: vendedor_dados_numero_recusa
+    texto: "Sem um número a loja não consegue tratar da entrega, e nada foi encomendado. Escreva um número, ou pode falar com um colega da loja."
+    accao_seguinte: "escrever um número, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.numero_recusa"
+
+  - id: vendedor_dados_nif
+    texto: "A loja precisa do seu NIF para passar a factura. Escreva-o, por favor."
+    accao_seguinte: "escrever o NIF"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nif"
+
+  - id: vendedor_dados_nif_invalido
+    texto: "Esse NIF não tem a forma certa: são dez algarismos, ou o número do bilhete de identidade. Pode escrevê-lo outra vez?"
+    accao_seguinte: "escrever o NIF outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nif_invalido"
+
+  - id: vendedor_dados_nif_recusa
+    texto: "Esta loja só regista o pedido com o NIF, e nada foi encomendado. O carrinho continua à sua espera. Pode escrever o NIF, ou falar com um colega da loja."
+    accao_seguinte: "escrever o NIF, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nif_recusa"
+
+  - id: vendedor_dados_segundo_contacto
+    texto: "Quer deixar outro número, para o caso de não atender? Escreva-o, ou toque em «Saltar»."
+    accao_seguinte: "escrever outro número, ou tocar em «Saltar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.segundo_contacto"
+
+  - id: vendedor_dados_segundo_contacto_invalido
+    texto: "Não consegui ler um número de telefone. Escreva só os algarismos, ou toque em «Saltar»."
+    accao_seguinte: "escrever só os algarismos, ou tocar em «Saltar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.segundo_contacto_invalido"
+
+  - id: vendedor_dados_email
+    texto: "Quer deixar um email? Escreva-o, ou toque em «Saltar»."
+    accao_seguinte: "escrever o email, ou tocar em «Saltar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.email"
+
+  - id: vendedor_dados_email_invalido
+    texto: "Esse email não está completo. Escreva-o outra vez, ou toque em «Saltar»."
+    accao_seguinte: "escrever o email outra vez, ou tocar em «Saltar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.email_invalido"
+
+  - id: vendedor_dados_observacoes
+    texto: "Quer dizer alguma coisa à loja sobre este pedido? Escreva-a numa só mensagem, ou toque em «Saltar»."
+    accao_seguinte: "escrever a observação, ou tocar em «Saltar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.observacoes"
+
+  - id: vendedor_dados_observacoes_invalido
+    texto: "Essa mensagem é comprida demais. Escreva-a mais curta, ou toque em «Saltar»."
+    accao_seguinte: "escrever menos, ou tocar em «Saltar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.observacoes_invalido"
+
+  - id: vendedor_dados_outra_mensagem
+    texto: "Vi também a sua outra mensagem. Escreva-a outra vez quando acabarmos o pedido."
+    parte_de: vendedor_dados_numero
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.outra_mensagem"
+
+  - id: vendedor_dados_falha
+    texto: "Não consegui guardar a resposta agora, e nada foi encomendado. Escreva-a outra vez daqui a pouco, por favor."
+    accao_seguinte: "escrever a resposta outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.falha"
+
+  - id: vendedor_dados_indisponiveis
+    texto: "Não consegui avançar com o pedido agora, e nada foi encomendado. Toque outra vez em «Confirmar» daqui a pouco."
+    accao_seguinte: "tocar outra vez em «Confirmar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.indisponiveis"
+
+  - id: vendedor_dados_completos
+    texto: "Obrigado, já tenho o que preciso. Falta só confirmar o pedido no botão."
+    accao_seguinte: "tocar em «Confirmar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.completos"
+
+  - id: vendedor_dados_completos_sem_carrinho
+    texto: "Obrigado, já tenho o que preciso. Nada foi encomendado ainda: diga-me outra vez o que quer comprar."
+    accao_seguinte: "dizer outra vez o que quer comprar"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.completos_sem_carrinho"
+
+  - id: vendedor_dados_apagar
+    texto: "Quer apagar o nome, os contactos, o NIF e as observações que deu a esta loja? No próximo pedido volto a perguntar."
+    accao_seguinte: "tocar em «Apagar os dados» ou em «Não apagar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagar"
+
+  - id: vendedor_dados_apagados
+    texto: "Apaguei o nome, os contactos, o NIF e as observações que deu a esta loja. O pedido de eliminação ficou registado, e a loja trata do resto da informação que tem sua."
+    accao_seguinte: "pedir outra vez quando quiser"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagados"
+
+  - id: vendedor_dados_por_apagar
+    texto: "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco, ou fale com um colega da loja."
+    accao_seguinte: "tentar outra vez, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.por_apagar"
+
+  - id: vendedor_dados_fica
+    texto: "Está bem, não apaguei nada. Se quiser alguma coisa da loja, é só dizer."
+    accao_seguinte: "dizer o que quer da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.fica"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"

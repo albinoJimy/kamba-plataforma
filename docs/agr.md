@@ -1302,6 +1302,26 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
 **Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a um «cancelar» deixa-o guardado, e
 ele pode voltar a oferecer-se ou a lembrar-se, com o botão de o largar.
 
+**Os dados do cliente (KAM-394, atrás de `KAMBA_IDENTIFICACAO_DO_CLIENTE`, desligada).** Um «Confirmar» válido pergunta ao COM o que
+falta saber do cliente (`dados_do_cliente.py`) e, se faltar algum campo, a encomenda não se cria (`vendedor/identificacao.py`).
+Pergunta-se um de cada vez: o nome, o número («Usar este número» ou «Outro número»), e o que a loja ligou: o NIF, que não se
+salta, e o segundo contacto, o email e as observações, que levam «Saltar». No fim volta o carrinho com o botão dele, porque só um
+toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pelas observações, que são de cada pedido.
+
+- **O modelo nunca vê a resposta.** O `turno.py` tira-a da janela antes de o grafo gravar a entrada e deixa `[dados do cliente]`. O
+  valor vive só nesse turno (`TEXTOS_POR_GUARDAR`), nenhuma frase o repete, e o COM não o devolve. A `platform.agent_messages`
+  guarda a mensagem, como todas, com a retenção dela.
+- **Quem quer outra coisa segue o caminho dela.** «Cancelar», «falar com um colega», «ver carrinho» ou outro artigo não são o nome de
+  ninguém: a pergunta fecha-se, e o «Confirmar» seguinte volta a fazê-la. Uma pergunta sobre a loja responde-se e não a fecha.
+- **Quem recusa o nome, o número ou um NIF exigido** fica a saber que nada foi encomendado, e pode escrever ou falar com um colega. O
+  carrinho fica.
+- **O COM em baixo** não avança nem encomenda: diz-se que não se guardou e pede-se a resposta outra vez.
+- **«Apaguem os meus dados»** pergunta primeiro, com dois botões. O «sim» regista o pedido de eliminação do titular e apaga já a ficha.
+
+**Limites:** a pergunta vence ao fim de uma hora, e até lá «camisa azul», escrito a seguir a «como se chama?», é lido como um nome.
+Um nome errado corrige-se escrevendo-o a seguir, enquanto se pergunta o número, ou apagando os dados. O resto da eliminação (conversas,
+encomendas) faz-se pelo pedido registado, dentro do prazo interno.
+
 **«Cancelar» com uma encomenda registada (KAM-460).** O «cancelar», escrito ou tocado, larga o carrinho e lê no COM as encomendas
 por concluir do contacto (`Dependencias.encomendas_abertas`, uma porta e não uma *tool*: o modelo não entra). Se houver alguma, o
 `safe_reply` diz que continua registada, com até três referências, e oferece um colega. Se o cliente escreveu uma referência, fala-se só
@@ -2536,3 +2556,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.43 | 2026-12-24 | KAM-460 | §7-F: a referência escrita sozinha a seguir ao «cancelar» escolhe o pedido, e já não vai à consulta |
 | 1.44 | 2026-12-24 | KAM-400 | §7-F: a escolha e a mudança do meio de pagamento, e o aviso de pago com o pedido e o valor, atrás de flag desligada |
 | 1.45 | 2026-12-24 | KAM-393 | §7-F: o carrinho guardado entre conversas (`carrinhos_guardados.py` e `vendedor/guardado.py`) e os botões do lembrete, atrás de flag desligada |
+| 1.46 | 2026-12-24 | KAM-394 | §7-F: o nome, o número e os outros dados do cliente, pedidos antes da encomenda e fora do alcance do modelo, atrás de flag desligada |

@@ -134,7 +134,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
 #: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
 #: novos.
-VERSAO_DO_GRAFO: Final = "1.15.0"
+#: **1.16.0:** a identificacao do cliente acrescenta um campo que atravessa turnos
+#: (`identificacao`), um do turno (`apagar_dados`), os tres avisos dela e os toques `dados:…`, atras
+#: da flag `KAMBA_IDENTIFICACAO_DO_CLIENTE` (KAM-394). Um *checkpoint* de antes le-se sem eles. Sem
+#: nos nem arestas novos: a pergunta toma a 23, e o pedido de apagar a 17.
+VERSAO_DO_GRAFO: Final = "1.16.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -351,6 +355,16 @@ AVISOS_DO_CARRINHO: Final = (
     ARTIGO_FORA_DA_LOJA,
 )
 
+#: Os dos dados do cliente (KAM-394), so com a flag deles. Nascem no `identificacao.py`:
+#:
+#: * `DADOS_EM_FALTA` — ha uma pergunta aberta: o `compose` di-la, com o motivo de se repetir;
+#: * `DADOS_COMPLETOS` — o cliente respondeu a ultima, e o carrinho volta com o «Confirmar»;
+#: * `DADOS_INDISPONIVEIS` — nao se conseguiu saber o que falta: nada se encomendou.
+DADOS_EM_FALTA: Final = "DADOS_EM_FALTA"
+DADOS_COMPLETOS: Final = "DADOS_COMPLETOS"
+DADOS_INDISPONIVEIS: Final = "DADOS_INDISPONIVEIS"
+AVISOS_DOS_DADOS: Final = (DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS)
+
 #: Os do ponto de levantamento (KAM-397), so com a flag dele. Nascem do `levantamento` que o COM
 #: devolve com a proposta: o carrinho esta certo, e so nao se confirma sem saber onde se levanta.
 #:
@@ -428,6 +442,7 @@ AVISOS: Final = (
     *AVISOS_DO_CARRINHO,
     *AVISOS_DO_LEVANTAMENTO,
     *AVISOS_DO_MEIO,
+    *AVISOS_DOS_DADOS,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,

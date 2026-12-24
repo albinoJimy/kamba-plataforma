@@ -35,17 +35,13 @@ forma — um bairro que nao esteja na lista escapa, e um nome proprio sem contex
 de pessoa fica. Os dois limiares sao ***propostas*** do bloco e os dois se medem;
 o que esta aqui explica porque e que nao se esperaria que fossem iguais.
 
-## O NIF e um parametro, e isso e uma recusa deliberada de inventar
+## O NIF tem padrao desde o KAM-394, e e INDICIO
 
-`docs/tecnica/08` nao define o formato do NIF angolano e o bloco manda **nao o
-inventar** («padrao parametrizavel: `../docs/tecnica/08` nao o define e nao se
-inventa»). Logo `PADRAO_DE_NIF` nasce `None`, e com `None` **o NIF nao e
-detectado por padrao proprio** — o que faz o recall de NIF ser `0%` e nao `99%`,
-e isso diz-se em voz alta em vez de se esconder.
-
-E o precedente exacto do `make x11 X11_NIF='<regex>'` do KAM-068, que resolveu a
-mesma ausencia da mesma maneira, no mesmo documento. Quem souber o formato
-passa-o; a medicao diz, por escrito, que foi medida sem ele.
+`docs/tecnica/08` nao define o formato, e ate ao KAM-394 o detector nascia sem ele. A
+conversa passou a pedir o NIF a quem compra numa loja que o exige, e um numero que se pede
+nao pode ir em claro para o modelo. As duas formas do `PADRAO_DE_NIF` vem de fontes
+secundarias (ver `docs/minimizacao.md` §5). Falta a fonte primaria, a AGT; quem a tiver
+corrige o padrao num sitio so. Continua a ser parametro: `None` desliga-o.
 """
 
 from __future__ import annotations
@@ -115,9 +111,16 @@ EMAIL_PADRAO: Final = re.compile(
 #: partir das *fixtures*, nao fonte primaria.
 BSUID_PADRAO: Final = re.compile(r"\b[a-z]{2}\.[a-z0-9]{6,128}\b")
 
-#: O padrao do NIF. **`None` por omissao, e isso e a decisao e nao um esquecimento**
-#: — ver a nota do modulo. Quem chamar o `detectar` pode passar o seu.
-PADRAO_DE_NIF: Final = None
+#: O padrao do NIF: o numero do bilhete de identidade (nove algarismos, duas letras, tres
+#: algarismos), ou dez algarismos, seguidos ou em grupos de tres e quatro. INDICIO
+#: (`docs/minimizacao.md` §5). As mesmas formas do `services/com/src/clientes/contrato.ts`, que as
+#: guarda. Nao se aceitam grupos de dois: «24 12 2026 10» e uma data com hora.
+PADRAO_DE_NIF: Final = re.compile(
+    r"(?<![0-9a-z])(?:"
+    r"[0-9]{3}[\s.\-]?[0-9]{3}[\s.\-]?[0-9]{3}[\s.\-]?[a-z]{2}[\s.\-]?[0-9]{3}"
+    r"|[0-9]{10}|[0-9]{4}[\s.\-][0-9]{3}[\s.\-][0-9]{3}|[0-9]{3}[\s.\-][0-9]{3}[\s.\-][0-9]{4}"
+    r")(?![0-9a-z])"
+)
 
 #: Os prefixos internacionais de Angola que um cliente escreve.
 #: `244` sozinho entra tambem: «244 912 345 678» aparece.
@@ -446,7 +449,7 @@ def detectar(
     """Os achados de PII em `texto`, por ordem de posicao.
 
     `do_catalogo` sao os nomes que nao se mascaram (criterio 5), na forma
-    dobrada; `padrao_de_nif` e o padrao do NIF, `None` por omissao (ver a nota do
+    dobrada; `padrao_de_nif` e o padrao do NIF, e `None` desliga-o (ver a nota do
     modulo); `contexto` vai ao `negocio.reclamar` (ver la).
 
     Levanta `negocio.ReclamouDemais` quando os intervalos de negocio cobrem quase

@@ -261,6 +261,27 @@ diferencas:
     credor: KAM-393
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_IDENTIFICACAO_DO_CLIENTE"
+      - "com:KAMBA_IDENTIFICACAO_DO_CLIENTE"
+      - "onboarding-web:KAMBA_IDENTIFICACAO_DO_CLIENTE"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-394: o nome, o número e os outros dados do cliente, pedidos antes da encomenda. Falta medir em
+      `staging`, aprovar os textos, o parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
+    credor: KAM-394
+  - eixo: variavel
+    nomes:
+      - "com:KAMBA_COM_IDENTITY_DB_URL"
+      - "com:KAMBA_SECRET_KEK_CONTACT_DEK"
+    difere: valor diferente
+    estado: aceite
+    razao: >-
+      KAM-394: em `staging` são obrigatórias, porque a identificação do cliente está ligada e sem elas nenhuma
+      encomenda nascia. Em produção continuam opcionais enquanto essa flag estiver desligada.
+    credor: KAM-394
+  - eixo: variavel
+    nomes:
       - "com:COM_ZONAS_DE_ENTREGA"
       - "onboarding-web:COM_ZONAS_DE_ENTREGA"
     difere: só em staging

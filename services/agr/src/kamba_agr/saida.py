@@ -125,6 +125,14 @@ MAXIMO_DO_ID_DE_BOTAO: Final = 256
 TITULOS: Final = {
     "cancelar": "Cancelar",
     "falar_com_humano": "Falar com um colega",
+    # KAM-394, *proposta*. Os ids sao os `BOTAO_*` de baixo.
+    "dados:numero:whatsapp": "Usar este número",
+    "dados:numero:outro": "Outro número",
+    "dados:saltar:segundo_contacto": "Saltar",
+    "dados:saltar:email": "Saltar",
+    "dados:saltar:observacoes": "Saltar",
+    "dados:apagar:sim": "Apagar os dados",
+    "dados:apagar:nao": "Não apagar",
     "menu:pedido": "O meu pedido",
     "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
@@ -207,6 +215,16 @@ PREFIXO_DO_MEIO: Final = "meio:"
 #: `forma:{meio}:{numero_publico}` muda-o.
 PREFIXO_DA_FORMA: Final = "forma:"
 TITULO_DA_FORMA: Final = "Mudar pagamento"
+
+
+#: KAM-394. As respostas as perguntas sobre os dados do cliente. O id nunca leva o valor.
+#: Titulos *proposta* ao fundador.
+PREFIXO_DOS_DADOS: Final = "dados:"
+BOTAO_ESTE_NUMERO: Final = "dados:numero:whatsapp"
+BOTAO_OUTRO_NUMERO: Final = "dados:numero:outro"
+PREFIXO_DE_SALTAR: Final = "dados:saltar:"
+BOTAO_APAGAR_DADOS: Final = "dados:apagar:sim"
+BOTAO_NAO_APAGAR_DADOS: Final = "dados:apagar:nao"
 
 
 def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | None:

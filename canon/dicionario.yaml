@@ -8248,7 +8248,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8304,6 +8304,9 @@ entradas:
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
       - "ARTIGO_FORA_DA_LOJA"
+      - "DADOS_EM_FALTA"
+      - "DADOS_COMPLETOS"
+      - "DADOS_INDISPONIVEIS"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8360,7 +8363,11 @@ entradas:
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
       - "ARTIGO_FORA_DA_LOJA"
+      - "DADOS_EM_FALTA"
+      - "DADOS_COMPLETOS"
+      - "DADOS_INDISPONIVEIS"
     nomes_nota:
+      - "confirm_gate"
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
       - "ARTIGO_FORA_DA_LOJA"
@@ -9902,11 +9909,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.15.0"
+    canonico: "1.16.0"
     literais:
-      - "1.15.0"
+      - "1.16.0"
     nomes: []
     nomes_nota:
+      - "state.identificacao"
+      - "state.apagar_dados"
       - "cart"
       - "MEIO_POR_ESCOLHER"
       - "MEIO_INDISPONIVEL"
@@ -10660,17 +10669,16 @@ entradas:
     variantes_literais: []
   - seccao: "3.38"
     conceito: "Padrão do NIF"
-    canonico: "parâmetro, None por omissão"
+    canonico: "PADRAO_DE_NIF: dez algarismos, ou nove algarismos, duas letras e três algarismos"
     literais:
-      - "None"
+      - "PADRAO_DE_NIF"
     nomes:
-      - "None"
+      - "PADRAO_DE_NIF"
     nomes_nota:
       - "None"
       - "make"
       - "x11"
       - "X11_NIF"
-      - "regex"
     variantes_literais: []
   - seccao: "3.38"
     conceito: "Números de negócio"
@@ -28481,6 +28489,78 @@ entradas:
       - "contact"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.103"
+    conceito: "A pergunta aberta"
+    canonico: "state.identificacao = {passo, em, motivo, notas, mudado_em, antes}"
+    literais:
+      - "state.identificacao"
+      - "{passo, em, motivo, notas, mudado_em, antes}"
+    nomes:
+      - "state.identificacao"
+      - "passo"
+      - "em"
+      - "motivo"
+      - "notas"
+      - "mudado_em"
+      - "antes"
+    nomes_nota:
+      - "passo"
+      - "outro_numero"
+      - "PRAZO_DA_PERGUNTA_S"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "O pedido de apagar"
+    canonico: "state.apagar_dados ∈ {perguntar, apagados, por_apagar, fica}"
+    literais:
+      - "state.apagar_dados"
+      - "perguntar"
+      - "apagados"
+      - "por_apagar"
+      - "fica"
+    nomes:
+      - "state.apagar_dados"
+      - "perguntar"
+      - "apagados"
+      - "por_apagar"
+      - "fica"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "A marca na conversa"
+    canonico: "MARCA_DOS_DADOS = [dados do cliente]"
+    literais:
+      - "MARCA_DOS_DADOS"
+      - "[dados do cliente]"
+    nomes:
+      - "MARCA_DOS_DADOS"
+      - "dados"
+      - "do"
+      - "cliente"
+    nomes_nota:
+      - "platform.agent_messages"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Botões dos dados"
+    canonico: "dados:numero:whatsapp, dados:numero:outro, dados:saltar:<campo>, dados:apagar:sim, dados:apagar:nao"
+    literais:
+      - "dados:numero:whatsapp"
+      - "dados:numero:outro"
+      - "dados:saltar:<campo>"
+      - "dados:apagar:sim"
+      - "dados:apagar:nao"
+    nomes:
+      - "dados"
+      - "numero"
+      - "whatsapp"
+      - "outro"
+      - "saltar"
+      - "campo"
+      - "apagar"
+      - "sim"
+      - "nao"
+    nomes_nota:
+      - "saida.TITULOS"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -32790,6 +32870,15 @@ dominios:
       - "saltado"
     seccao: "3.103"
     conceito: "Estado do campo"
+    so_no_registo: false
+  - coluna: "state.apagar_dados"
+    valores:
+      - "perguntar"
+      - "apagados"
+      - "por_apagar"
+      - "fica"
+    seccao: "3.103"
+    conceito: "O pedido de apagar"
     so_no_registo: false
 
 variantes:

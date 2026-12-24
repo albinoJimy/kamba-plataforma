@@ -417,6 +417,8 @@ LEMBRETES = "services/com/src/lembretes"
 REV_CARRINHOS_GUARDADOS = _revisao_por_glob("*_carrinhos_guardados.py")
 CARRINHOS = "services/com/src/carrinhos"
 GUARDADO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/guardado.py"
+CLIENTES = "services/com/src/clientes"
+DADOS_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9492,6 +9494,58 @@ MUTACOES = [
      "    guardado = larga and (vivo or as_escuras) and await largar(\n",
      "    guardado = larga and await largar(\n",
      "agr_unit"),
+    # ------------------------------ KAM-394 (dados do cliente)
+    #
+    # O que o cliente respondeu ficava no *checkpoint* e ia ao modelo:
+    # `test_o_nome_nao_fica_na_conversa_nem_nas_respostas`.
+    ("dados do cliente: a resposta fica na conversa", DADOS_NO_AGR,
+     "return tuple(ler_resposta(aberta[\"passo\"], t) is not None for t in textos)",
+     "return tuple(False for t in textos)",
+     "agr_unit"),
+    # `test_transitoria_nao_avanca_e_pede_para_tentar_depois`.
+    ("dados do cliente: sem saber o que falta, encomenda", DADOS_NO_AGR,
+     "        return {\"avisos\": _avisos_com(estado, DADOS_INDISPONIVEIS)}\n",
+     "        return None\n",
+     "agr_unit"),
+    # `test_o_saltar_de_uma_pergunta_ja_respondida_nao_salta_a_seguinte`.
+    ("dados do cliente: um «Saltar» antigo salta outro campo", DADOS_NO_AGR,
+     'if passo in SALTAM_SE and botao == f"{PREFIXO_DE_SALTAR}{passo}":',
+     "if passo in SALTAM_SE and botao.startswith(PREFIXO_DE_SALTAR):",
+     "agr_unit"),
+    # `test_timeout_nada_se_cria_e_a_pergunta_vence`.
+    ("dados do cliente: a pergunta nunca vence", DADOS_NO_AGR,
+     "<= PRAZO_DA_PERGUNTA_S\n",
+     "<= 24 * PRAZO_DA_PERGUNTA_S\n",
+     "agr_unit"),
+    # `test_o_nif_detecta_se_por_omissao_nas_duas_formas`.
+    ("dados do cliente: o NIF vai em claro ao modelo", "services/agr/src/kamba_agr/privacidade/minimizacao.py",
+     "    #: O padrao do NIF, ligado por omissao desde o KAM-394. `None` desliga-o.\n    padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF\n",
+     "    padrao_de_nif: re.Pattern[str] | None = None\n",
+     "agr_unit"),
+    # `test_o_pedido_do_cliente_apaga_e_regista_uma_vez`: era o defeito que so a base mostrou.
+    ("dados do cliente: pedir outra vez para apagar rebenta", "libs/py-core/src/kamba_core/direitos/pedidos.py",
+     'getattr(erro, "pgcode", campos.get("C"))',
+     'getattr(erro, "pgcode", None)',
+     "tests_entrada"),
+    # `test_concorrente_dois_nomes_deixam_uma_linha_e_vale_o_ultimo`.
+    ("dados do cliente: vale o primeiro nome", f"{CLIENTES}/dados.ts",
+     "valor_enc = EXCLUDED.valor_enc,",
+     "valor_enc = contact_details.valor_enc,",
+     "tests_entrada"),
+    # `test_as_observacoes_de_ha_mais_de_uma_hora_nao_se_prendem`.
+    ("dados do cliente: prendem-se observacoes velhas", f"{CLIENTES}/dados.ts",
+     "     AND mudado_at > now() - make_interval(mins => $4)\n",
+     "     AND $4::int IS NOT NULL\n",
+     "tests_entrada"),
+    # `test_o_dono_ve_a_ficha_com_os_numeros_mascarados_e_fica_na_auditoria`.
+    ("dados do cliente: abre-se a cifra sem auditoria", f"{CLIENTES}/dados.ts",
+     "            await auditar(ligacao, CAMPOS.filter((c) => campos.includes(c)));\n",
+     "",
+     "tests_entrada"),
+    ("dados do cliente: o segundo contacto vai em claro", f"{CLIENTES}/dados.ts",
+     "return numero === undefined ? null : mascarar(numero);",
+     "return numero ?? null;",
+     "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:

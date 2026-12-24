@@ -67,6 +67,25 @@ _DECLARADAS: Final = (
     Pergunta("confirmar", efeito=True),
     # KAM-393. Escreve-a o COM, com botoes; aqui so se le o toque.
     Pergunta("lembrete_do_carrinho"),
+    # KAM-394. Os dados do cliente. O nome e os outros valores sao texto livre.
+    Pergunta(
+        "numero_do_cliente",
+        efeito=True,
+        textos=("numero", "outro_numero", "numero_invalido", "numero_recusa"),
+    ),
+    Pergunta(
+        "dado_opcional",
+        efeito=True,
+        textos=(
+            "segundo_contacto",
+            "email",
+            "observacoes",
+            "segundo_contacto_invalido",
+            "email_invalido",
+            "observacoes_invalido",
+        ),
+    ),
+    Pergunta("apagar_dados", efeito=True, textos=("apagar",)),
     Pergunta("orcamento", efeito=True, textos=("MSG_ORCAMENTO_OFERTA",)),
     Pergunta("aceitar_orcamento", efeito=True),
     Pergunta("ver_mais"),
@@ -96,6 +115,9 @@ _DECLARADAS: Final = (
             "nao_ha_outra",
             "ja_nao_muda",
             "por_mudar",
+            "nome_recusa",
+            "nif_recusa",
+            "por_apagar",
         ),
     ),
     Pergunta("menu"),
@@ -141,6 +163,20 @@ _DECLARADAS: Final = (
         "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
         textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
     ),
+    Pergunta(
+        "dados_do_cliente",
+        TEXTO,
+        "o nome e o NIF são de cada cliente, e não há opções a mostrar",
+        textos=(
+            "nome",
+            "nif",
+            "nome_invalido",
+            "nif_invalido",
+            "falha",
+            "completos_sem_carrinho",
+            "outra_mensagem",
+        ),
+    ),
     Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
 )
 PERGUNTAS: Final = {p.nome: p for p in _DECLARADAS}
@@ -162,6 +198,9 @@ _DO_ID: Final = {
     "forma:": "mudar_de_meio",
     "cart:retomar:": "lembrete_do_carrinho",
     "cart:largar:": "lembrete_do_carrinho",
+    "dados:numero:": "numero_do_cliente",
+    "dados:saltar:": "dado_opcional",
+    "dados:apagar:": "apagar_dados",
     "confirm:": "confirmar",
     "confirm:orc_": "orcamento",
     "cancelar": "confirmar",

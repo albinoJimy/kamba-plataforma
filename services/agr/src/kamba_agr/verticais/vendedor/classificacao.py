@@ -38,6 +38,7 @@ from .escolha import (
 )
 from .frases_do_carrinho import pedido_escrito
 from .guardado import botao_do_lembrete, retomar_no_classify
+from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
 from .leitura import (
     _COMPRA_DA_OFERTA,
     _separar_o_cancelamento,
@@ -116,6 +117,11 @@ def classify(deps: Dependencias):
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         aberta = None
         botao = _botao_do_turno(estado)
+        # KAM-394. Um dado do cliente, ou o pedido de os apagar, nunca chega ao modelo.
+        dos_dados = await dados_no_classify(deps, estado)
+        if dos_dados is not None:
+            contar(deps, estado, pergunta_do_id(botao) if botao else None, "toque")
+            return dos_dados
         if deps.tradutor and botao:
             contar(deps, estado, pergunta_do_id(botao), "toque")
             actual = _artigo_a_vista_de_uma_quantidade_antiga(deps, estado, botao)
@@ -158,7 +164,7 @@ def classify(deps: Dependencias):
             ultima = dict(estado["ultima_oferta"])
             ultima.pop("quantidade_por_dizer")
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
-        return delta
+        return fechar_a_pergunta(estado, delta)
 
     async def _escolhida(
         estado: dict[str, Any], opcao: Opcao, como: str

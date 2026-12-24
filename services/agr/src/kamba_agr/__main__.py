@@ -47,6 +47,7 @@ ligacoes. Uma falha aqui e um `return`, nunca um `uvicorn.run` a meio.
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -88,6 +89,7 @@ from .guardas.classificador import ClassificadorDeGuarda
 from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
 from .verticais.vendedor.apoio import TTL_DO_CARRINHO_S
 from .verticais.vendedor.classificador import ClassificadorDeEscolha, ClassificadorDeIntencao
+from .verticais.vendedor.identificacao import separar
 from .grafos import (
     PoliticaDoTurno,
     PortaDeGrafos,
@@ -105,6 +107,7 @@ from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
 from .carrinhos_guardados import CarrinhosGuardados
+from .dados_do_cliente import DadosDoCliente
 from .encomendas_abertas import EncomendasAbertas
 from .meios_da_encomenda import MeiosPeloCom
 from .opcoes_abertas import leitor_de_opcoes
@@ -417,6 +420,10 @@ VARIAVEL_DAS_VARIAS_LINHAS = "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
 #: so com a `VARIAVEL_DAS_VARIAS_LINHAS`, e **o COM sobe antes com a mesma**: sem ela as tres
 #: rotas respondem 501, e a conversa segue como se nao houvesse carrinho guardado.
 VARIAVEL_DO_CARRINHO_GUARDADO = "KAMBA_CARRINHO_GUARDADO"
+
+#: KAM-394. O Vendedor pede o nome e confirma o numero antes de criar a encomenda. A mesma
+#: variavel no COM, que guarda os dados. Desligada por omissao.
+VARIAVEL_DA_IDENTIFICACAO = "KAMBA_IDENTIFICACAO_DO_CLIENTE"
 
 #: KAM-458. O tradutor de escolhas do Vendedor: a resposta escrita volta a opcao que o cliente
 #: tem no ecra, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista. So
@@ -1012,6 +1019,16 @@ def main() -> int:
     # `grafo_porta_por_ligar` mais abaixo) e decidem as regras. O *alias* e o
     # custo por turno sao decisoes do fundador (bloco do KAM-359).
     valor_da_flag = os.environ.get(VARIAVEL_DOS_CLASSIFICADORES, "")
+    dados_do_cliente = (
+        DadosDoCliente(
+            cliente_do_com,
+            abrir_ligacao=ligar_para_accoes,
+            aviso=lambda motivo: log.warn(outcome="dados_do_cliente", error_code=motivo),
+        )
+        if cliente_do_com is not None
+        and os.environ.get(VARIAVEL_DA_IDENTIFICACAO, "") == "ligada"
+        else None
+    )
     portas_do_vendedor = classificadores_do_vendedor(
         cliente_de_llm, classificadores_ligados(valor_da_flag)
     )
@@ -1225,6 +1242,7 @@ def main() -> int:
         if cliente_do_com is not None
         and os.environ.get(VARIAVEL_DO_CARRINHO_GUARDADO, "") == "ligada"
         else None,
+        "dados_do_cliente": dados_do_cliente,
         **portas_do_tradutor(
             cliente_de_llm,
             log,
@@ -1370,6 +1388,9 @@ def main() -> int:
         # KAM-243: a foto de um turno do painel, lida pela mesma ligacao, com a
         # prova de que o contacto e o dono (achado 1 da revisao adversarial).
         ler_foto_do_painel=LeitorDeMensagens(ligar_para_mensagens).foto_do_painel,
+        separar_dados=None
+        if dados_do_cliente is None
+        else lambda guardado, turn_id, textos: separar(guardado, turn_id, textos, time.time()),
         # KAM-221, criterio 2: a mensagem de um cliente liberta as propostas
         # dele em `aguarda_janela`, pela mesma porta do envio.
         # KAM-368: e a mensagem do dono entrega os avisos de pagamento retidos.
