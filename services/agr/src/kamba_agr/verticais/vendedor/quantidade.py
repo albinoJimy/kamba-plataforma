@@ -80,7 +80,7 @@ UNIDADES_DE_VENDA: Final = frozenset(
 #: Os verbos que, **antes** de um numero, o reclamam, e o que pode vir pelo meio.
 _PEDE: Final = frozenset(
     "quero queria queriamos queremos levar levo levamos comprar compro compramos "
-    "encomendar encomendo encomendamos da-me dame dem preciso "
+    "encomendar encomendo encomendamos pedir da-me dame dem preciso "
     "precisamos adiciona adicionar adicione reserva reservar quantidade".split()
 )
 _PELO_MEIO: Final = frozenset("so apenas somente de umas uns mais cerca as os me la ai entao".split())

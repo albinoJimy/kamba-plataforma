@@ -607,12 +607,27 @@ export const SQL_VISTA_POR_NUMERO = `
  * `$9` a `true` deixa de fora os `ESTADOS_CONCLUIDOS`. É da base e não de quem lê a
  * página: cinco encomendas em aberto atrás de vinte concluídas não chegavam à página.
  *
+ * ## O prazo de pagamento já passou? (KAM-471)
+ *
+ * A `cobranca_vencida` olha para a última cobrança, e só com a encomenda por pagar. Em
+ * numerário é sempre falsa: paga-se ao levantar ou ao receber. Conta a cobrança (`cod`) e a
+ * escolha do cliente, que pode já ter mudado sem a cobrança a ter seguido.
+ *
  * O `tenant_id = $1` imediatamente depois do `WHERE` é o que o repo-base exige;
  * sem ele a consulta não chega à base (`com_repo_filtro_em_falta_total`).
  */
 export const SQL_LISTAR = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
-         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome
+         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         estado = 'aguarda_pagamento'
+         AND COALESCE(meio_pagamento, '') NOT IN ('numerario_loja', 'numerario_entrega')
+         AND COALESCE((
+           SELECT c.estado = 'emitida' AND c.metodo <> 'cod' AND c.valid_until <= now()
+             FROM platform.payment_charges c
+            WHERE c.tenant_id = orders_mirror.tenant_id AND c.order_id = orders_mirror.id
+            ORDER BY c.tentativa DESC
+            LIMIT 1
+         ), false) AS cobranca_vencida
     FROM platform.orders_mirror
    WHERE tenant_id = $1
      AND deleted_at IS NULL

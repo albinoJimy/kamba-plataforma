@@ -1481,7 +1481,7 @@ _PROMESSA_DO_AVISO: Final = "Vai receber um aviso antes da hora."
 #: **Sem digitos**, pela regra do bloco `text` (§9.1).
 MSG_FORA_DE_AMBITO: Final = (
     "Só posso tratar de marcações e dar informações desta loja. Prefere falar "
-    "com um colega?"
+    "com um colega da loja?"
 )
 
 #: O que se diz quando a nota de voz nao se entendeu (§10, `ask_repeat`).

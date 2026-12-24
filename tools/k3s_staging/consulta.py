@@ -4,7 +4,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as mensagens da `carrinho
 
 1. a flag da consulta esta ligada em cada Pod do AGR;
 2. um cliente sem encomendas ouve que nao tem nenhuma, com o botao do colega;
-3. outro encomenda o carregador e pergunta: ve a dele, com o «Retomar pagamento», e o toque repete as instrucoes sem
+3. outro encomenda o carregador e pergunta: ve a dele, com o «Ver como pagar», e o toque repete as instrucoes sem
    nascer outra cobranca;
 4. encomenda outra vez e pergunta: sai a lista com as duas, e o toque mostra a escolhida;
 5. diz «ja paguei»: escolhe na lista, e so essa fica declarada;
@@ -83,7 +83,7 @@ def com_encomendas(cliente, outro):
     numero = list(um_so)[0]
     r = escrever(cliente, PERGUNTA)
     exigir("uma encomenda", "Pedido " + numero in r["texto"] and "Total: " in r["texto"] and
-           ids_de(r, "pagar:") == ["pagar:" + numero], "nao mostrou a encomenda com o Retomar pagamento", reply_id=r["id"])
+           ids_de(r, "pagar:") == ["pagar:" + numero], "nao mostrou a encomenda com o Ver como pagar", reply_id=r["id"])
     antes = cobrancas(cliente)
     r = tocar_no_id(cliente, "pagar:" + numero)
     exigir("retomar o pagamento", numero in r["texto"] and "Kz" in r["texto"] and not r["opcoes"] and
@@ -105,7 +105,7 @@ def com_encomendas(cliente, outro):
     # Antes de declarar, para uma declaracao do outro cliente se ver.
     for prefixo in ("enc:", "pagar:", "pago:"):
         r = tocar_no_id(outro, prefixo + segunda, "button_reply" if prefixo == "pagar:" else "list_reply")
-        exigir("o de outra pessoa (%s)" % prefixo[:-1], "nenhum pedido seu com essa" in r["texto"] and
+        exigir("o de outra pessoa (%s)" % prefixo[:-1], "nenhum pedido seu com esse" in r["texto"] and
                segunda not in r["texto"] and not any(d for _, d in cobrancas(cliente).values()),
                "o numero de outro cliente serviu", reply_id=r["id"])
 

@@ -37,6 +37,8 @@ class EncomendaAberta:
     estado: str
     #: Em centimos de AOA. `None` quando o COM nao o deu em digitos e em AOA: nao se diz.
     total_minor: int | None = None
+    #: O prazo de pagamento ja passou (KAM-471). Nunca em numerario. Um COM anterior nao o diz.
+    cobranca_vencida: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +61,9 @@ def _encomenda(linha: Any, contact_id: str) -> EncomendaAberta:
     total = linha.get("totalMinor")
     em_digitos = isinstance(total, str) and total.isascii() and total.isdigit()
     return EncomendaAberta(
-        *campos, total_minor=int(total) if em_digitos and linha.get("currency") == "AOA" else None
+        *campos,
+        total_minor=int(total) if em_digitos and linha.get("currency") == "AOA" else None,
+        cobranca_vencida=linha.get("cobrancaVencida") is True,
     )
 
 

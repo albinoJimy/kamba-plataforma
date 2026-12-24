@@ -81,7 +81,7 @@ class No:
             self.feitas[f"K7Q2M9X{len(self.feitas)}"] = [contacto, 1, 0]
             self.texto = "Pedido registado."
         elif numero not in meus and self.defeito != f"mostra o {prefixo} de outro":
-            self.texto = "Não encontrei nenhum pedido seu com essa referência."
+            self.texto = "Não encontrei nenhum pedido seu com esse número."
         elif prefixo == "enc":
             self.mostrar(numero)
         elif prefixo == "pagar":
