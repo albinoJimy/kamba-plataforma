@@ -38,6 +38,9 @@ DEMORA_S = TECTO_DA_ESPERA_S + 40
 METODOS = {"transferencia": "manual", "numerario_loja": "cod"}
 NOMES = {"transferencia": "transferência bancária", "numerario_loja": "numerário na loja"}
 
+#: O que no `com` deste ensaio nao e `ligada`: a identificacao do cliente (KAM-394) fica por ligar.
+DO_POD = {"COM_MEIOS_DE_PAGAMENTO": MEIOS, "KAMBA_IDENTIFICACAO_DO_CLIENTE": ""}
+
 
 class Falhou(Exception):
     pass
@@ -195,7 +198,7 @@ class MedicaoNaBase(EncomendasDoCom):
             "esperar": self.esperar, "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
         exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + self.guiao, espaco)  # noqa: S102 - o guiao e nosso
-        espaco.update(no_com=self.no_com, flag_do_pod=lambda _d, nome: MEIOS if nome == "COM_MEIOS_DE_PAGAMENTO" else "ligada")
+        espaco.update(no_com=self.no_com, flag_do_pod=lambda _d, nome: DO_POD.get(nome, "ligada"))
         espaco[self.entrada]()
 
     def do_numerario(self) -> dict:
