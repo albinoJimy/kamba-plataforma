@@ -656,5 +656,43 @@ class TestRetencao(ComConsumidor):
         )
 
 
+class TestMetricasDaDlq(ComConsumidor):
+    """O que as regras de alerta da DLQ leem, contra a tabela (KAM-465)."""
+
+    def _aberta(self, tipo: str, ha: str) -> None:
+        self.cursor.execute(
+            "INSERT INTO platform.events_dlq "
+            "(consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, criado_at) "
+            "VALUES (%s, %s, %s, 1, %s, '{}'::jsonb, 'erro', 6, now() - %s::interval)",
+            (CONSUMER, str(uuid.uuid4()), tipo, self.tenant, ha),
+        )
+
+    def test_uma_resposta_antiga_nao_tem_idade_e_a_nova_tem_a_dela(self) -> None:
+        for _ in range(3):
+            self._aberta("agent.replied", "25 hours")
+        lido = self.metricas_da_dlq()
+        self.assertEqual(lido["evt_dlq_open:agent.replied"], 3)
+        self.assertNotIn("evt_dlq_age_seconds:agent.replied", lido)
+
+        self._aberta("agent.replied", "2 minutes")
+        lido = self.metricas_da_dlq()
+        self.assertEqual(lido["evt_dlq_open:agent.replied"], 4)
+        self.assertAlmostEqual(lido["evt_dlq_age_seconds:agent.replied"], 120, delta=60)
+
+    def test_os_outros_tipos_nao_perdem_o_interesse_e_fechar_cala(self) -> None:
+        self._aberta("order.created", "10 days")
+        self._aberta("order.created", "1 minute")
+        lido = self.metricas_da_dlq()
+        self.assertAlmostEqual(lido["evt_dlq_age_seconds:order.created"], 864_000, delta=60)
+
+        self.cursor.execute(
+            "UPDATE platform.events_dlq SET estado = 'reprocessada', "
+            "resolvido_at = now(), resolvido_por = 'ensaio' WHERE tipo = 'order.created'"
+        )
+        lido = self.metricas_da_dlq()
+        self.assertEqual([c for c in lido if ":" in c], [])
+        self.assertGreater(lido["evt_dlq_read_timestamp_seconds"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -154,6 +154,24 @@ class ComConsumidor(ComFila):
         self.processos.append(processo)
         return processo
 
+    def metricas_da_dlq(self) -> dict[str, float]:
+        """O que o `publicarAbertas` publica agora, como `kamba_batch` (KAM-465)."""
+        processo = node.lancar(
+            ["tests_bd/dlq_metricas_runner.ts"],
+            {
+                "KAMBA_CONSUMIDOR_OPS_DB_URL": node.url_da_base(
+                    na_rede=self._na_rede(), papel="batch"
+                )
+            },
+            rotulo="dlq",
+            registo=self.registos / "dlq.log",
+            variavel_do_registo="KAMBA_DLQ_REGISTO",
+        )
+        self.processos.append(processo)
+        self.assertTrue(self.esperar_fim(processo), self.diagnostico())
+        # O programa acrescenta ao ficheiro: a ultima linha e a desta leitura.
+        return processo.linhas()[-1]
+
     @staticmethod
     def _na_rede() -> bool:
         """O mesmo criterio do `node.lancar`: sem `node` no `PATH`, vai por contentor."""

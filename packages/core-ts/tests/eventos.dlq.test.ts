@@ -14,6 +14,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
 
 import {
@@ -29,6 +30,8 @@ import {
   MAXIMO_DE_TIPOS,
   METRICA_CONSUMIDOS,
   METRICA_DLQ_ABERTAS,
+  METRICA_DLQ_IDADE,
+  METRICA_DLQ_LEITURA,
   Metricas,
   SQL_ABRIR_ACCAO,
   SQL_A_REPOR,
@@ -49,6 +52,9 @@ import {
   publicarAbertas,
   reporUmaVez,
   severidade,
+  PREFIXOS_SEV1,
+  TIPOS_SEV1,
+  TIPO_DA_RESPOSTA,
 } from "../src/eventos/index.ts";
 
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
@@ -257,6 +263,27 @@ describe("paraDlq()", () => {
   });
 });
 
+describe("as regras de alerta da DLQ (KAM-465)", () => {
+  it("usam os tipos e a hora deste módulo", () => {
+    const regras = readFileSync(
+      new URL("../../../infra/compose/prometheus/regras/kamba.yml", import.meta.url),
+      "utf8",
+    );
+    const literal = (texto: string): string => texto.replaceAll(".", "\\\\.");
+    const graves = [
+      ...PREFIXOS_SEV1.map((prefixo) => `${literal(prefixo)}.+`),
+      ...TIPOS_SEV1.map(literal),
+    ].join("|");
+    assert.ok(regras.includes(`evt_dlq_open{tipo=~"${graves}"}) > 0`));
+    assert.ok(regras.includes(`evt_dlq_age_seconds{tipo="${TIPO_DA_RESPOSTA}"}) >= 0`));
+    assert.ok(
+      regras.includes(
+        `evt_dlq_age_seconds{tipo!~"${graves}|${literal(TIPO_DA_RESPOSTA)}"}) > ${HORAS_ATE_ALERTAR * 3_600}`,
+      ),
+    );
+  });
+});
+
 describe("evt_dlq_open{tipo}", () => {
   it("espelha a tabela, e esquece o tipo que deixou de ter entradas", async () => {
     const bd = new BdFalsa();
@@ -286,6 +313,35 @@ describe("evt_dlq_open{tipo}", () => {
     assert.match(metricas.exposicao(), /evt_dlq_open\{tipo="payment\.confirmed"\} 3/);
   });
 
+  it("publica a idade da mais antiga, e a hora da leitura", async () => {
+    const bd = new BdFalsa();
+    const metricas = new Metricas();
+    const antes = Date.now() / 1_000;
+    bd.abertas = [{ tipo: "agent.replied", quantas: 52, mais_antiga: "x", idade_s: 40.5 }];
+    await publicarAbertas(bd, metricas);
+    assert.match(metricas.exposicao(), /evt_dlq_age_seconds\{tipo="agent\.replied"\} 40\.5/);
+    assert.ok((metricas.ler()[METRICA_DLQ_LEITURA] ?? 0) >= antes);
+  });
+
+  it("uma resposta fora do prazo conta como aberta e deixa de ter idade", async () => {
+    const bd = new BdFalsa();
+    const metricas = new Metricas();
+    bd.abertas = [{ tipo: "agent.replied", quantas: 1, mais_antiga: "x", idade_s: 10 }];
+    await publicarAbertas(bd, metricas);
+    bd.abertas = [{ tipo: "agent.replied", quantas: 1, mais_antiga: "x", idade_s: null }];
+    await publicarAbertas(bd, metricas);
+    assert.equal(metricas.ler()[`${METRICA_DLQ_ABERTAS}:agent.replied`], 1);
+    assert.equal(metricas.ler()[`${METRICA_DLQ_IDADE}:agent.replied`], undefined);
+  });
+
+  it("uma leitura que falha não mexe na hora da última", async () => {
+    const bd = new BdFalsa();
+    const metricas = new Metricas();
+    bd.falhaEm = "SELECT tipo";
+    await assert.rejects(publicarAbertas(bd, metricas));
+    assert.equal(metricas.ler()[METRICA_DLQ_LEITURA], undefined);
+  });
+
   it("recusa um valor que não é um tipo de evento", () => {
     const metricas = new Metricas();
     // Um identificador não casa `familia.verbo`, e é essa a guarda.
@@ -295,7 +351,7 @@ describe("evt_dlq_open{tipo}", () => {
     );
   });
 
-  it("recusa a métrica errada: só o evt_dlq_open tem etiqueta por tipo", () => {
+  it("recusa a métrica errada: só as da DLQ têm etiqueta por tipo", () => {
     const metricas = new Metricas();
     assert.throws(
       () => metricas.medirPorTipo(METRICA_CONSUMIDOS, "order.created", 1),
