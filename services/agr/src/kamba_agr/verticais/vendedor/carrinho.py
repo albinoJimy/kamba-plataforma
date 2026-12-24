@@ -496,7 +496,7 @@ def _ponto_do_carrinho(proposta: Any) -> dict[str, Any]:
     """
     lido = proposta.data.get("levantamento")
     if lido is None:
-        return {}
+        return {"levantamento_ponto_id": None}  # o COM ja nao trata de pontos
     if "motivo" not in lido:
         return {"levantamento_ponto_id": lido["id"]}
     return {"ponto_em_falta": lido["motivo"], "pontos": lido["pontos"]}

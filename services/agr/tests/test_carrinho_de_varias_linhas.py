@@ -509,6 +509,7 @@ class TestOsRamosDoCom(ComVariasLinhas):
             {**executores_do_com(self.com.cliente()), "search_catalog": lambda _: None}
         ))
         return SimpleNamespace(
+            pontos=False,
             tools=ToolLayer(catalogo, abrir_ligacao=self.conversa.ligacao.nova_vaga),
             relogio=self.conversa.relogio, ttl_do_carrinho_s=1_800, varias_linhas=True,
             tools_permitidas=TOOLS_DO_VENDEDOR,

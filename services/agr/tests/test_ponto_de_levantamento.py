@@ -23,6 +23,7 @@ from kamba_agr.tls.erros import Fact
 from kamba_agr.validador.render import BlocoInvalidoError, renderizar
 from kamba_agr.validador.veredicto import validar
 from kamba_agr.verticais.vendedor import envio
+from kamba_agr.verticais.vendedor.apoio import Dependencias
 from kamba_agr.verticais.vendedor.textos import (
     FRASE_COM_O_CARRINHO,
     FRASE_DO_AVISO,
@@ -43,7 +44,7 @@ def ponto(id_: str, nome: str, endereco: str, **troca: Any) -> dict[str, Any]:
         "id": id_,
         "nome": nome,
         "endereco": endereco,
-        "contactoPublico": "+244923456789",
+        "contactoPublico": "+244999000397",
         "horario": list(SEMANA),
         "preparacaoMin": 60,
         "activo": True,
@@ -64,6 +65,8 @@ class ComDosPontos(ComDaLoja):
         self.pontos = [dict(p) for p in pontos]
         #: Quantas leituras seguidas dos pontos passam o prazo.
         self.sem_ler = 0
+        #: O COM com a flag dele desligada.
+        self.desligado = False
         #: Se a confirmacao ja nao consegue ler o ponto: so o nome.
         self.so_o_nome = False
 
@@ -84,14 +87,15 @@ class ComDosPontos(ComDaLoja):
 
     def _propor(self, rota: str, corpo: dict[str, Any]) -> RespostaDoCom:
         resposta = super()._propor(rota, corpo)
-        if corpo.get("com_ponto") is True and resposta.estado == 200:
+        if corpo.get("com_ponto") is True and resposta.estado == 200 and not self.desligado:
             resposta.corpo["valor"]["levantamento"] = self._ponto(corpo.get("levantamento_ponto_id"))
         return resposta
 
     def transporte(self, url, cabecalhos, corpo, timeout) -> RespostaDoCom:
         lido = None
         if url.endswith("/internal/create-order") and corpo.get("levantamento_ponto_id"):
-            lido = self._ponto(corpo["levantamento_ponto_id"])
+            indisponivel = {"motivo": "ponto_indisponivel", "pontos": []}
+            lido = indisponivel if self.desligado else self._ponto(corpo["levantamento_ponto_id"])
             if "motivo" in lido:
                 self.pedidos.append({"rota": "/internal/create-order", "corpo": dict(corpo)})
                 estado, erro = (504, "UPSTREAM_TIMEOUT") if lido["motivo"] == "prazo" else (400, "VALIDATION_ERROR")
@@ -112,8 +116,15 @@ class ComPontos(ComVariasLinhas):
     PONTOS: tuple[dict[str, Any], ...] = (TALATONA, VIANA)
 
     def nova_conversa(self, produtos: list[Any], **portas: Any) -> None:
-        with mock.patch(
-            "test_carrinho_de_varias_linhas.ComDaLoja", lambda p: ComDosPontos(p, *self.PONTOS)
+        def dependencias(**campos: Any) -> Dependencias:
+            self.deps = Dependencias(**campos)
+            return self.deps
+
+        with (
+            mock.patch(
+                "test_carrinho_de_varias_linhas.ComDaLoja", lambda p: ComDosPontos(p, *self.PONTOS)
+            ),
+            mock.patch("test_carrinho_entre_turnos.Dependencias", dependencias),
         ):
             super().nova_conversa(produtos, opcoes_abertas=self._no_ecra, **portas)
 
@@ -170,7 +181,7 @@ class TestUmPonto(ComPontos):
                 "Levantar em: Loja Talatona",
                 "Morada: Rua do Mercado, n.º 12, Talatona",
                 "Horário: segunda a sexta das 08h00 às 18h00; sábado das 09h00 às 13h00; domingo fechado",
-                "Contacto da loja: +244 923 456 789",
+                "Contacto da loja: +244 999 000 397",
                 "Previsão para levantar: a partir de 24/12/2026 às 14h30",
             ],
         )
@@ -389,9 +400,34 @@ class TestSemAFlag(ComPontos):
         self.assertNotIn("com_ponto", self.com.pedidos[0]["corpo"])
         self.assertNotIn("levantamento_ponto_id", self.com.criadas()[0])
 
+    def test_desligar_a_do_agr_larga_o_ponto_do_carrinho(self) -> None:
+        """Sem isto, o COM recusava o ponto e o mesmo botao voltava sempre, sem explicacao."""
+        for toca_ja in (True, False):
+            with self.subTest(confirma_logo=toca_ja):
+                self.nova_conversa(_loja(), pontos=True)
+                self.diz("quero comprar uma camisa azul")
+                self.toca(f"ponto:{A}")
+                self.com.pontos = []
+                object.__setattr__(self.deps, "pontos", False)  # o mesmo carrinho, outro arranque
+                if not toca_ja:
+                    self.diz("ver carrinho")
+                self.toca(self.confirmar())
+                self.assertIn(MSG_PEDIDO_REGISTADO, self.texto)
+                self.assertNotIn("levantamento_ponto_id", self.com.criadas()[-1])
+
+    def test_desligar_a_do_com_larga_o_ponto_e_diz_o(self) -> None:
+        self.nova_conversa(_loja(), pontos=True)
+        self.diz("quero comprar uma camisa azul")
+        self.toca(f"ponto:{A}")
+        self.com.desligado = True
+        self.toca(self.confirmar())
+        self.assertIn(TEXTOS_DO_LEVANTAMENTO["por_confirmar_outra_vez"], self.texto)
+        self.toca(self.confirmar())
+        self.assertIn(MSG_PEDIDO_REGISTADO, self.texto)
+
     def test_um_com_sem_pontos_nao_trava_a_venda(self) -> None:
         self.nova_conversa(_loja(), pontos=True)
-        self.com._ponto = lambda _p: None  # type: ignore[method-assign]
+        self.com.desligado = True
         self.diz("quero comprar uma camisa azul")
         self.assertTrue(self.confirmar())
 
@@ -454,7 +490,7 @@ class TestOValidadorEAGuarda(unittest.TestCase):
 
         contacto = "\n".join(self.LINHAS)
         self.assertIsNone(violacao(contacto))
-        self.assertEqual(violacao(contacto + "\nLigue 924 456 789"), "fuga")
+        self.assertEqual(violacao(contacto + "\nLigue 999 000 398"), "fuga")
 
 
 class TestInformacaoDaLoja(unittest.TestCase):
@@ -474,11 +510,11 @@ class TestInformacaoDaLoja(unittest.TestCase):
 
     def test_um_ponto_e_a_loja(self) -> None:
         self.assertEqual(
-            self._linhas(("Loja Talatona", "Rua do Mercado, n.º 12", "+244923456789", ["08:00-18:00"] * 7)),
+            self._linhas(("Loja Talatona", "Rua do Mercado, n.º 12", "+244999000397", ["08:00-18:00"] * 7)),
             [
                 "Morada: Rua do Mercado, n.º 12",
                 "Horário: todos os dias das 08h00 às 18h00",
-                "Contacto da loja: +244 923 456 789",
+                "Contacto da loja: +244 999 000 397",
             ],
         )
 
@@ -490,6 +526,13 @@ class TestInformacaoDaLoja(unittest.TestCase):
             [l for l in linhas if l.startswith("Ponto")],
             ["Ponto de levantamento: Loja Talatona", "Ponto de levantamento: Loja 2 Viana"],
         )
+
+    def test_dez_pontos_cabem_na_mensagem(self) -> None:
+        """Com a semana de cada um passava dos 4 096 caracteres, e o cliente ficava sem resposta."""
+        semana = ["08:00-12:30,14:00-18:00", "08:00-18:00"] * 3 + [""]
+        linhas = self._linhas(*[(f"Ponto {n}" + "a" * 16, "R" * 120, "+244999000397", semana) for n in range(10)])
+        self.assertLess(len("\n".join(linhas)), 3_000)
+        self.assertEqual(sum(l.startswith("Horário: hoje ") for l in linhas), 10)
 
     def test_sem_pontos_fica_o_que_havia(self) -> None:
         self.assertEqual(self._linhas(), [])

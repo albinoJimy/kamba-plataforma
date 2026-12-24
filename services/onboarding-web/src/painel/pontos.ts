@@ -107,7 +107,7 @@ export function paginaDosPontos(nonce: string, pontos: readonly Ponto[]): string
   const activos = pontos.filter((p) => p.activo).length;
   const semPontos =
     activos === 0
-      ? '<p class="aviso">Ainda não tem pontos activos. Enquanto for assim, o Assistente não sabe dizer ao cliente onde levantar a encomenda.</p>'
+      ? '<p class="aviso">Ainda não tem pontos activos. Enquanto for assim, o Assistente não consegue dizer ao cliente onde levantar, e pode deixar de registar encomendas.</p>'
       : `<p>${activos} de ${LIMITES.activos} pontos activos.</p>`;
   return moldura(
     nonce,

@@ -262,8 +262,9 @@ async def propor_linhas(
     escolha, o do carrinho (KAM-397).
     """
     linhas = dict(linhas)
-    ponto = ponto or (vivo or {}).get("levantamento_ponto_id")
-    if ponto is None and _deste_turno(estado):
+    if deps.pontos:
+        ponto = ponto or (vivo or {}).get("levantamento_ponto_id")
+    if deps.pontos and ponto is None and _deste_turno(estado):
         # O turno repetido: o ponto unico que o COM deu da primeira vez e o do botao que o
         # cliente ja pode ter no ecra.
         ponto = estado["cart"].get("levantamento_ponto_id")

@@ -32,7 +32,7 @@ class TestPontosDeLevantamento(EncomendasDoCom):
                horario: list[str] = SEMPRE) -> dict:
         codigo, resposta = self.chamar("save-pickup-point", {
             "id": ident, "versao": versao, "nome": nome, "endereco": "Rua da Samba, 12, Maianga",
-            "contacto_publico": "923 456 789", "horario": horario, "preparacao_min": 30, "activo": activo,
+            "contacto_publico": "999 000 397", "horario": horario, "preparacao_min": 30, "activo": activo,
         }, actor="dono")
         self.assertEqual(codigo, 200, f"{resposta}{self.com.diagnostico()}")
         return resposta["valor"]
@@ -97,7 +97,7 @@ class TestPontosDeLevantamento(EncomendasDoCom):
         onde = criada["levantamento"]
         self.assertEqual(
             (onde["id"], onde["nome"], onde["endereco"], onde["contactoPublico"], onde["horario"]),
-            (self.ponto, "Maianga", "Rua da Samba, 12, Maianga", "+244923456789", SEMPRE))
+            (self.ponto, "Maianga", "Rua da Samba, 12, Maianga", "+244999000397", SEMPRE))
         self.assertIsNotNone(onde["prontoDesde"])
         self.cursor.execute(
             "SELECT levantamento_ponto_id::text, levantamento_ponto_nome, total_minor "

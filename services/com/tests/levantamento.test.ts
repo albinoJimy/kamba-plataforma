@@ -140,7 +140,7 @@ function base(pontos: PontoDeLevantamento[] = [], { corrida = () => {}, falha = 
 
 const NOVO: GravacaoDePonto = {
   id: null, versao: 0, nome: "Maianga", endereco: "Rua da Samba, 12, Maianga",
-  contactoPublico: "923 456 789", horario: SEMANA, preparacaoMin: 60, activo: true,
+  contactoPublico: "999 000 397", horario: SEMANA, preparacaoMin: 60, activo: true,
 };
 
 test("o dono cria um ponto, arrumado, e repetir o pedido devolve o mesmo", async () => {
@@ -150,7 +150,7 @@ test("o dono cria um ponto, arrumado, e repetir o pedido devolve o mesmo", async
   assert.ok(criado.tipo === "ok");
   assert.deepEqual(
     [criado.valor.nome, criado.valor.endereco, criado.valor.contactoPublico, criado.valor.versao],
-    ["Maianga", "Rua da Samba, 12, Maianga", "+244923456789", 1],
+    ["Maianga", "Rua da Samba, 12, Maianga", "+244999000397", 1],
   );
   assert.deepEqual(await b.operacoes.gravar(ctx(), pedido), criado);
   assert.equal(b.pontos.length, 1);
@@ -199,9 +199,9 @@ test("só o dono grava, e o que a base recusaria não chega lá", async () => {
     ["o Assistente", ctx("agente"), {}],
     ["nome vazio", ctx(), { nome: " " }],
     ["nome comprido", ctx(), { nome: "a".repeat(25) }],
-    ["um telefone no nome", ctx(), { nome: "923 456 789" }],
+    ["um telefone no nome", ctx(), { nome: "999 000 397" }],
     ["endereço curto", ctx(), { endereco: "Rua" }],
-    ["um telefone no endereço", ctx(), { endereco: "Rua 1, ligar 923 456 789" }],
+    ["um telefone no endereço", ctx(), { endereco: "Rua 1, ligar 999 000 397" }],
     ["uma ligação no endereço", ctx(), { endereco: "ver mapa loja.ao/x" }],
     ["um preço no endereço", ctx(), { endereco: "Rua da Samba 500 Kz" }],
     ["contacto que não é angolano", ctx(), { contactoPublico: "+351912345678" }],

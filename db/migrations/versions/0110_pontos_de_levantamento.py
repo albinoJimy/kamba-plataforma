@@ -138,6 +138,12 @@ def upgrade() -> None:
         f"GRANT SELECT, INSERT ({', '.join(INSERT_DA_APP)}), "
         f"UPDATE ({', '.join(UPDATE_DA_APP)}) ON {TABELA} TO kamba_app"
     )
+    # A purga do encerramento tira o endereco e o contacto, e deixa a linha que as encomendas
+    # apontam. O `id` e o `activo` sao do gatilho que conta os activos.
+    op.execute(
+        f"GRANT SELECT (tenant_id, id, activo), "
+        f"UPDATE (endereco, contacto_publico, activo, actor_type, actor_id) ON {TABELA} TO kamba_batch"
+    )
     _ponto_na_encomenda()
 
 

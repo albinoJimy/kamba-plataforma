@@ -1670,7 +1670,7 @@ function ponto(campos: Record<string, unknown> = {}): Record<string, unknown> {
     id: PONTO,
     nome: "Loja da Maianga",
     endereco: "Rua da Samba, 12, Maianga",
-    contacto_publico: "+244923456789",
+    contacto_publico: "+244999000397",
     horario: ABERTO,
     preparacao_min: 30,
     activo: true,
@@ -1692,7 +1692,7 @@ test("KAM-397: o ponto fica na encomenda, e a resposta diz onde e a partir de qu
     id: PONTO,
     nome: "Loja da Maianga",
     endereco: "Rua da Samba, 12, Maianga",
-    contactoPublico: "+244923456789",
+    contactoPublico: "+244999000397",
     horario: ABERTO,
     prontoDesde: "2026-11-04T10:30:00.000Z",
   });
@@ -1759,13 +1759,16 @@ test("KAM-397: sem conseguir reler o ponto, a repetição responde com o nome de
   });
 });
 
-test("KAM-397: um carrinho sem ponto continua a criar, e um ponto com a flag desligada é recusado", async () => {
+test("KAM-397: um carrinho sem ponto continua a criar, e um ponto com a flag desligada é recusado com o motivo", async () => {
   const semEle = montar({ termos: [termos()], pontos: [[ponto()]] });
   const r = await createOrder(semEle.m, { rascunho: RASCUNHO, totalEsperadoMinor: BigInt(PRECO * 2) });
   assert.ok(r.tipo === "ok");
   assert.equal(r.valor.levantamento, null);
   const desligada = montar({ termos: [termos()] });
-  assert.deepEqual(await createOrder(desligada.m, paraLevantar()), { tipo: "erro", erro: "VALIDATION_ERROR" });
+  // O motivo é o que faz o Vendedor propor outra vez, já sem o ponto, em vez de prender o carrinho.
+  assert.deepEqual(await createOrder(desligada.m, paraLevantar()), {
+    tipo: "erro", erro: "VALIDATION_ERROR", levantamento: { motivo: "ponto_indisponivel", pontos: [] },
+  });
   assert.equal(desligada.o.leiturasDePontos, 0);
   nadaCriado(desligada.o);
 });

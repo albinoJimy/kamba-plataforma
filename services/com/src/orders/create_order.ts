@@ -696,7 +696,8 @@ async function revalidar(
   // KAM-397. O ponto que o cliente escolheu ainda serve?
   const { levantamentoPontoId } = pedido.rascunho;
   if (levantamentoPontoId !== undefined) {
-    if (m.pontosDeLevantamento !== true) return recusar("VALIDATION_ERROR");
+    // Desligada depois do resumo: com o motivo, quem chama propõe outra vez, já sem o ponto.
+    if (m.pontosDeLevantamento !== true) return recusaDoLevantamento({ motivo: "ponto_indisponivel", pontos: [] });
     const ponto = await pontoDoRascunho(e, levantamentoPontoId, agora);
     if (semPonto(ponto)) return recusaDoLevantamento(ponto);
   }

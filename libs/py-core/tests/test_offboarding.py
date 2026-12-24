@@ -40,6 +40,7 @@ from kamba_core.offboarding.certificado import (
     FUNDAMENTO_BRANQUEAMENTO,
     FUNDAMENTO_CASO_DE_ONBOARDING,
     FUNDAMENTO_FISCAL,
+    FUNDAMENTO_PONTO_LIMPO,
     assinar,
     montar,
 )
@@ -129,8 +130,9 @@ class Cursor:
             self.rowcount = 1
         elif "estado = 'em_disputa'" in sql:
             self._linhas = [(b.disputas,)]
-        elif sql.startswith("DELETE FROM"):
-            tabela = sql.split()[2]
+        elif sql.startswith(("DELETE FROM", "UPDATE platform.pickup_points")):
+            # O ponto de levantamento (KAM-397) limpa-se em vez de se apagar.
+            tabela = sql.split()[1 if sql.startswith("UPDATE") else 2]
             # O predicado tem de estar no texto: sem ele, a base falsa recusa.
             if "WHERE tenant_id = %s" not in sql:
                 raise AssertionError("um DELETE sem o predicado do tenant")
@@ -619,6 +621,17 @@ class TestCertificado(unittest.TestCase):
         self.assertTrue(all(x["fundamento"] for x in d["retidas"]))
         self.assertIn(FUNDAMENTO_FISCAL, {x["fundamento"] for x in d["retidas"]})
         self.assertEqual(d["prazo_fiscal"]["estado"], "NAO VERIFICADO")
+
+    def test_um_ponto_de_levantamento_limpo_nao_se_diz_apagado(self) -> None:
+        """KAM-397: a linha fica por causa das encomendas; so o endereco e o contacto sairam."""
+        def certificado(linhas: int, *mais: tuple) -> dict:
+            return montar(A, D0, [("platform.pickup_points", "ok", None, linhas), *mais],
+                          copias_expiram_em_dias=35, anos_fiscais=None)
+
+        d = certificado(1, ("platform.pickup_points", "falhou", "erro", 0))
+        self.assertEqual(d["apagadas"], [])
+        self.assertIn({"tabela": "platform.pickup_points", "fundamento": FUNDAMENTO_PONTO_LIMPO}, d["retidas"])
+        self.assertNotIn("platform.pickup_points", {x.get("tabela") for x in certificado(0)["retidas"]})
 
     def test_o_kyc_retido_por_parecer_leva_o_fundamento_do_branqueamento(self) -> None:
         """KAM-233 (Q3 = B): o fundamento sai do motivo, e nao do nome da tabela."""

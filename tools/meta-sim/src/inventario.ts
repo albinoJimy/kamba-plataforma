@@ -588,6 +588,55 @@ export const INVENTARIO: readonly Entrada[] = [
       "pacote. Ficticio, do intervalo +244 999; as duas ocorrencias casam os " +
       "dois padroes",
   },
+  // --- Os pontos de levantamento (KAM-397): o contacto que a loja publica ---
+  {
+    ficheiro: "db/tests/test_pontos_de_levantamento_schema.py",
+    ocorrencias: 3,
+    razao:
+      "o contacto publico de um ponto: o ensaio prova que a coluna so aceita um numero de Angola na forma completa, e sem essa forma nao mede nada. " +
+      "Ficticio, do intervalo +244 999 (KAM-397)",
+  },
+  {
+    ficheiro: "db/tests_entrada/test_pontos_de_levantamento.py",
+    ocorrencias: 2,
+    razao:
+      "o contacto publico de um ponto, que o COM normaliza e devolve ao Vendedor. " +
+      "Ficticio, do intervalo +244 999 (KAM-397)",
+  },
+  {
+    ficheiro: "services/agr/tests/test_ponto_de_levantamento.py",
+    ocorrencias: 6,
+    razao:
+      "o contacto publico da loja na mensagem ao cliente, e a guarda que deixa passar so esse. " +
+      "Ficticio, do intervalo +244 999 (KAM-397)",
+  },
+  {
+    ficheiro: "services/com/tests/levantamento.test.ts",
+    ocorrencias: 3,
+    razao:
+      "o contacto publico de um ponto, normalizado a partir do que o dono escreve, e um numero de fora de Angola que se recusa. " +
+      "Ficticio, do intervalo +244 999 (KAM-397)",
+  },
+  {
+    ficheiro: "services/com/tests/orders.saga.test.ts",
+    ocorrencias: 4,
+    razao:
+      "o contacto publico do ponto na resposta da criacao da encomenda. " +
+      "Ficticio, do intervalo +244 999 (KAM-397)",
+  },
+  {
+    ficheiro: "services/onboarding-web/tests/painel_pontos.test.ts",
+    ocorrencias: 4,
+    razao:
+      "o contacto publico de um ponto no formulario do dono. " +
+      "Ficticio, do intervalo +244 999 (KAM-397)",
+  },
+  {
+    ficheiro: "db/tests/test_offboarding.py",
+    ocorrencias: 1,
+    razao:
+      "o contacto publico de um ponto, fixo e ficticio, que a purga do encerramento tem de apagar (KAM-397)",
+  },
 ];
 
 /** O que o *scan* mediu num ficheiro. */

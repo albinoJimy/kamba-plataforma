@@ -1211,10 +1211,9 @@ export function operacoesDoCom(
         if (taxa.tipo === "erro") return taxa;
         const comTaxa = comEntrega(proposta.valor, taxa.taxa);
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
-        if (deps.pontosDeLevantamento !== true) {
-          return rascunho.levantamentoPontoId === undefined ? ok(comTaxa) : erro("VALIDATION_ERROR");
-        }
-        if (!comPonto || rascunho.entregaModo !== "levantamento") return ok(comTaxa);
+        // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
+        // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
+        if (deps.pontosDeLevantamento !== true || !comPonto || rascunho.entregaModo !== "levantamento") return ok(comTaxa);
         return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho.levantamentoPontoId, agora()) });
       });
     },

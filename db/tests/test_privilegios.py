@@ -2718,6 +2718,11 @@ COLUNAS_POR_PAPEL = {
         "actor_type", "actor_id",
     },
     # KAM-397 (revisao dos pontos de levantamento). Os instantes e a versao sao da base.
+    # A purga do encerramento limpa o ponto, e nao o apaga.
+    ("kamba_batch", "pickup_points", "SELECT"): {"tenant_id", "id", "activo"},
+    ("kamba_batch", "pickup_points", "UPDATE"): {
+        "endereco", "contacto_publico", "activo", "actor_type", "actor_id",
+    },
     ("kamba_app", "pickup_points", "INSERT"): {
         "tenant_id", "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
         "actor_type", "actor_id",

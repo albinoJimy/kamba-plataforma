@@ -560,6 +560,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # quem o mudou, so de acrescentar. Nenhum dado de cliente: o `valor`
             # e um booleano, um inteiro ou um codigo.
             _t("platform.tenant_settings", pendencia=_RELACAO),
+            # KAM-397. O endereco e o contacto que a loja publica podem ser os de quem vende em
+            # nome individual (a confirmar por parecer). As encomendas apontam para a linha: o
+            # encerramento limpa-a em vez de a apagar.
+            _t("platform.pickup_points", pendencia=_RELACAO + "; a linha fica, sem endereco nem contacto"),
             # KAM-094 (revisao do catalogo minimo). As tentativas do teste
             # ponta a ponta vivem com o caso, que as aponta por FK composta, e
             # saem com ele. Nenhuma coluna de pessoa: o telefone de onde o dono
@@ -619,8 +623,6 @@ SEM_DADOS_PESSOAIS: Final[Mapping[str, str]] = {
     "platform.offer_terms": "catalogo: vida do catalogo",
     # KAM-396: as zonas da loja e o preco de cada uma. As encomendas apontam-lhes.
     "platform.delivery_zones": "catalogo: as zonas de entrega da loja e o preco delas",
-    # KAM-397: o endereco, o horario e o contacto que a loja publica. As encomendas apontam-lhes.
-    "platform.pickup_points": "catalogo: os pontos de levantamento da loja",
     # KAM-059: o billing da plataforma. Nenhuma das quatro guarda dado de
     # pessoa: o preco de um plano, a assinatura e os ciclos de uma loja, e a
     # sombra da comissao (identificadores e valores).

@@ -81,9 +81,15 @@ def detalhe(ponto: Mapping[str, Any], agora: datetime.datetime) -> str:
 
 
 def linhas_do_ponto(
-    ponto: Mapping[str, Any], *, rotulo: str | None = "Levantar em", com_contacto: bool = False
+    ponto: Mapping[str, Any],
+    *,
+    rotulo: str | None = "Levantar em",
+    com_contacto: bool = False,
+    so_hoje: datetime.datetime | None = None,
 ) -> tuple[str, ...]:
     """As linhas de um ponto. `rotulo` a `None`: o nome nao se diz.
+
+    Com `so_hoje` (o instante de agora), o horario e o de hoje em vez do da semana.
 
     O que vier nulo cala-se: numa encomenda ja criada, o COM da sempre o nome, e o resto so se
     conseguiu ler o ponto.
@@ -92,7 +98,9 @@ def linhas_do_ponto(
     if ponto.get("endereco"):
         linhas.append(f"Morada: {ponto['endereco']}")
     if ponto.get("horario"):
-        linhas.append(f"Horário: {horario_da_semana(ponto['horario'])}")
+        horario = ponto["horario"]
+        quando = horario_da_semana(horario) if so_hoje is None else horario_de_hoje(horario, so_hoje)
+        linhas.append(f"Horário: {quando}")
     contacto = str(ponto.get("contactoPublico") or "")
     if com_contacto and contacto:
         partes = (contacto[:4], contacto[4:7], contacto[7:10], contacto[10:])

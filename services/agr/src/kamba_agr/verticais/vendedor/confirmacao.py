@@ -17,7 +17,7 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
 )
 from ...tls.com import ENTREGA_DO_PILOTO
-from ...tls.levantamento import PRAZO, factos_das_linhas
+from ...tls.levantamento import factos_das_linhas
 from .apoio import (
     Dependencias,
     MOTIVO_UPSTREAM,
@@ -124,7 +124,8 @@ def create_order(deps: Dependencias):
             "entrega_modo": carrinho.get("entrega_modo") or ENTREGA_DO_PILOTO,
             "linhas": tuple(carrinho.get("linhas") or ()),
             "total_esperado_minor": carrinho.get("total_minor"),
-            "levantamento_ponto_id": carrinho.get("levantamento_ponto_id"),
+            # Com a flag desligada a meio de um carrinho, o ponto larga-se, como no `propor_linhas`.
+            "levantamento_ponto_id": carrinho.get("levantamento_ponto_id") if deps.pontos else None,
         }
         caida: list[Any] = []
 
@@ -152,10 +153,13 @@ def create_order(deps: Dependencias):
             resultado = caida[0]
         if not resultado.ok and resultado.error.motivo:
             # KAM-397. O ponto foi desligado entre o resumo e o toque, ou nao se conseguiu ler. A
-            # encomenda nao nasceu, e a proposta diz o que falta: pergunta outra vez com os pontos
-            # de agora, ou mostra o carrinho com o botao.
-            por_ler = (PONTO_POR_LER,) if resultado.error.motivo == PRAZO else ()
-            return await _o_carrinho_outra_vez(deps, estado, *por_ler)
+            # encomenda nao nasceu, e a proposta diz o que falta e pergunta outra vez.
+            delta = await _o_carrinho_outra_vez(deps, estado)
+            novo = delta.get("cart")
+            if not novo or novo.get("ponto_em_falta"):
+                return delta
+            # O ponto ja se le, ou ja nao se pede: o botao volta, e diz-se que nada se registou.
+            return dict(delta, avisos=(*delta["avisos"], PONTO_POR_LER))
         if not resultado.ok and _aviso_do_erro(resultado) == PRICE_CHANGED:
             # KAM-290. O preco mudou entre a proposta e a confirmacao: o §6.5
             # (`docs/tecnica/02`) manda «novo `propose_cart`». O carrinho

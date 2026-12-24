@@ -31,7 +31,7 @@ const CASO_A = "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a";
 const SEGREDO = new Uint8Array(32).fill(7);
 const INICIO = new Date("2026-12-24T09:00:00.000Z");
 const PONTO: Ponto = {
-  id: "11111111-1111-4111-8111-111111111111", nome: "Maianga", endereco: "Rua da Samba, 12", contactoPublico: "+244923456789",
+  id: "11111111-1111-4111-8111-111111111111", nome: "Maianga", endereco: "Rua da Samba, 12", contactoPublico: "+244999000397",
   horario: ["08:00-12:30,14:00-18:00", "", "", "", "", "20:00-24:00", ""], preparacaoMin: 45, activo: true, versao: 3,
 };
 
@@ -100,7 +100,7 @@ test("a página mostra os pontos com o horário nas horas de cada dia, e um vazi
 test("sem pontos activos a página avisa que o Assistente não sabe onde se levanta", async () => {
   const d = new Duplo();
   d.pontos = [];
-  assert.match(await (await montar(d).fetch(get())).text(), /não sabe dizer ao cliente onde levantar/);
+  assert.match(await (await montar(d).fetch(get())).text(), /pode deixar de registar encomendas/);
 });
 
 test("gravar leva o horário na forma do COM, e o que a página mostra volta igual", async () => {
@@ -182,7 +182,7 @@ test("o cliente do COM pede todos, e grava com os nomes da API", async () => {
   assert.deepEqual([vistos[0]?.["url"], vistos[0]?.["todos"]], ["http://com:3002/internal/pickup-points", true]);
   assert.deepEqual(
     [vistos[1]?.["url"], vistos[1]?.["contacto_publico"], vistos[1]?.["preparacao_min"], vistos[1]?.["horario"]],
-    ["http://com:3002/internal/save-pickup-point", "+244923456789", 45, PONTO.horario],
+    ["http://com:3002/internal/save-pickup-point", "+244999000397", 45, PONTO.horario],
   );
 });
 

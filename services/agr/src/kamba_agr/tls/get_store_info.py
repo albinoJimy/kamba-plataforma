@@ -147,6 +147,10 @@ def executar(pedido: Pedido) -> Resposta:
     )
 
 
+#: Ate quantos pontos se diz o horario da semana. Acima, so o de hoje.
+PONTOS_COM_A_SEMANA = 4
+
+
 def executar_com_pontos(pedido: Pedido) -> Resposta:
     """A informacao da loja e onde ela se encontra: os pontos de levantamento activos (KAM-397).
 
@@ -158,8 +162,12 @@ def executar_com_pontos(pedido: Pedido) -> Resposta:
         for linha in _ler(pedido, SQL_PONTOS_DA_LOJA)
     ]
     rotulo = "Ponto de levantamento" if len(pontos) > 1 else None
+    # A semana inteira de dez pontos passava dos 4 096 caracteres da Meta, e nada saia.
+    dia = datetime.now(timezone.utc) if len(pontos) > PONTOS_COM_A_SEMANA else None
     linhas = [
-        linha for ponto in pontos for linha in linhas_do_ponto(ponto, rotulo=rotulo, com_contacto=True)
+        linha
+        for ponto in pontos
+        for linha in linhas_do_ponto(ponto, rotulo=rotulo, com_contacto=True, so_hoje=dia)
     ]
     ids = iter(range(1, len(linhas) + 1))
     lido_em = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")

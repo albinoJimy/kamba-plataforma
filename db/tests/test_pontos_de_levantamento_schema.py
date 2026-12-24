@@ -94,20 +94,20 @@ class TestPontosDeLevantamento(ComBase):
     def test_recusa_o_que_nao_e_um_endereco(self) -> None:
         tenant = self._tenant()
         for endereco in ("", "Rua", " Rua Direita", "Rua Direita ", "Rua  Direita", "a" * 121,
-                         "Rua Direita, ligue 923 456 789", "Rua Direita 9-2-3-4-5-6-7-8-9", "loja.ao, Rua Direita",
+                         "Rua Direita, ligue 999 000 397", "Rua Direita 9-2-3-4-5-6-7-8-9", "loja.ao, Rua Direita",
                          "https://loja.ao/x", "Rua Direita\nTotal", "Rua Direita, 5000 Kz", "Rua Direita, 50kwanzas",
                          "geral@loja.ao", "Rua Direita 🛵", "Rua <b>Direita"):
             with self.subTest(endereco=endereco):
                 self._recusa(tenant=tenant, endereco=endereco)
-        for nome in ("", "a" * 25, "923 456 789", "Loja, centro", "Loja "):
+        for nome in ("", "a" * 25, "999 000 397", "Loja, centro", "Loja "):
             with self.subTest(nome=nome):
                 self._recusa(tenant=tenant, nome=nome)
 
     def test_o_contacto_e_um_numero_de_angola_ou_nada(self) -> None:
         tenant = self._tenant()
-        ponto(self.admin, tenant, contacto="+244" + "923456789", activo=False)
+        ponto(self.admin, tenant, contacto="+244" + "999000397", activo=False)
         ponto(self.admin, tenant, contacto="+244" + "222345678", activo=False)
-        for contacto in ("", "923456789", "+244 923456789", "+351912345678", "+244823456789", "loja@loja.ao"):
+        for contacto in ("", "999000397", "+244 999000397", "+351912345678", "+244823456789", "loja@loja.ao"):
             with self.subTest(contacto=contacto):
                 self._recusa(tenant=tenant, contacto=contacto)
 
