@@ -235,6 +235,7 @@ UNIDADE_DO_STO_FORA_DA_FORMA: Final = "sto.objectos_fora_da_forma"
 #: As do cofre. Saem pelo `apagar_contactos` (o apagamento do KAM-008).
 TABELAS_DOS_CONTACTOS: Final = (
     "platform.contact_endpoints",
+    "platform.delivery_addresses",
     "platform.contact_deks",
     "platform.contacts",
 )

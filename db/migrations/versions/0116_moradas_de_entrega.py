@@ -1,0 +1,165 @@
+"""Moradas de entrega: a tabela delivery_addresses (KAM-395).
+
+A primeira linha e **sem acentos**, pela razao das revisoes anteriores: e a
+mensagem que o `alembic history` imprime.
+
+## O que fica aqui
+
+Para onde vai uma encomenda, como em Angola se diz: o bairro, a referencia escrita e o
+pin. A zona, que decide a taxa, e da `delivery_zones`; a provincia e o municipio vem dela.
+
+```text
+por usar    sem `order_id`; uma por contacto e loja, e a mensagem seguinte junta-se a ela
+usada       com `order_id`, posto na transaccao que cria a encomenda
+```
+
+O texto e o pin podem chegar em mensagens seguidas, e por dois processos (o COM e o CHR):
+e a linha por usar, unica, que os junta na mesma morada.
+
+## Cifrada, e com a chave do contacto
+
+Os tres campos sao cifras do `kamba_identity` com a DEK do contacto (`contact_deks`), como
+o telefone: apagar o contacto destroi a chave e a morada com ela. O `kamba_app` **nao le as
+cifras**; ve so o que ja ha (`tem_bairro`, `tem_referencia`, `tem_pin`), para saber o que
+falta perguntar.
+
+## O prazo
+
+`expira_at`. A que nunca deu encomenda dura pouco, e a usada fica o tempo de resolver a
+entrega; os dois prazos sao *proposta* e vivem no COM. Apaga-as o *job* da retencao.
+
+## O pedido de localizacao
+
+`agent_replies.pede_localizacao`: a resposta sai com o botao «Enviar localizacao» do WhatsApp.
+Nunca com botoes, lista, *template* ou imagem, e com o texto ate ao tecto da Meta para esse
+corpo. O `kamba_app` insere-a com o resto do conteudo, e nao a muda.
+
+## O `downgrade`
+
+Larga a coluna (uma resposta por entregar sai como texto) e a tabela, e as moradas perdem-se. **Recusa** se alguma ainda serve uma encomenda por
+entregar: a loja ficava sem saber onde a levar. Desliga-se antes a `COM_MORADA_DE_ENTREGA`.
+"""
+
+from __future__ import annotations
+
+from alembic import op
+
+import rls
+
+revision = "0116"
+down_revision = "0115"
+branch_labels = None
+depends_on = None
+# So acrescenta: a versao anterior da aplicacao nao conhece a tabela.
+fase = "expand"
+
+TABELA = "platform.delivery_addresses"
+RESPOSTAS = "platform.agent_replies"
+
+CIFRAS = ("bairro_enc", "referencia_enc", "pin_enc")
+LEITURA_DA_APP = (
+    "address_id", "tenant_id", "contact_id", "zona_id", "tem_bairro", "tem_referencia", "tem_pin",
+    "order_id", "criado_at", "mexido_at", "expira_at",
+)
+INSERT_DA_IDENTIDADE = ("tenant_id", "contact_id", "zona_id", *CIFRAS, "dek_id", "expira_at")
+UPDATE_DA_IDENTIDADE = ("contact_id", "zona_id", *CIFRAS, "dek_id", "mexido_at", "expira_at")
+
+
+def upgrade() -> None:
+    op.execute(
+        f"""
+        CREATE TABLE {TABELA} (
+          address_id      uuid CONSTRAINT delivery_addresses_pkey PRIMARY KEY DEFAULT gen_random_uuid(),
+          tenant_id       uuid NOT NULL
+                          CONSTRAINT delivery_addresses_tenant_fk REFERENCES platform.tenants (id),
+          contact_id      uuid NOT NULL,
+          zona_id         uuid NOT NULL,
+          bairro_enc      bytea,
+          referencia_enc  bytea,
+          pin_enc         bytea,
+          dek_id          uuid,
+          tem_bairro      boolean NOT NULL GENERATED ALWAYS AS (bairro_enc IS NOT NULL) STORED,
+          tem_referencia  boolean NOT NULL GENERATED ALWAYS AS (referencia_enc IS NOT NULL) STORED,
+          tem_pin         boolean NOT NULL GENERATED ALWAYS AS (pin_enc IS NOT NULL) STORED,
+          order_id        uuid,
+          criado_at       timestamptz NOT NULL DEFAULT now(),
+          mexido_at       timestamptz NOT NULL DEFAULT now(),
+          expira_at       timestamptz NOT NULL,
+          CONSTRAINT delivery_addresses_cifra_ck
+            CHECK ((dek_id IS NULL) = (num_nonnulls(bairro_enc, referencia_enc, pin_enc) = 0)),
+          CONSTRAINT delivery_addresses_completa_ck
+            CHECK (order_id IS NULL OR num_nonnulls(referencia_enc, pin_enc) > 0),
+          CONSTRAINT delivery_addresses_contact_fk FOREIGN KEY (tenant_id, contact_id)
+            REFERENCES platform.contacts (tenant_id, contact_id),
+          CONSTRAINT delivery_addresses_dek_fk FOREIGN KEY (tenant_id, dek_id)
+            REFERENCES platform.contact_deks (tenant_id, dek_id),
+          CONSTRAINT delivery_addresses_zona_fk FOREIGN KEY (tenant_id, zona_id)
+            REFERENCES platform.delivery_zones (tenant_id, id),
+          CONSTRAINT delivery_addresses_order_fk FOREIGN KEY (tenant_id, order_id)
+            REFERENCES platform.orders_mirror (tenant_id, id)
+        )
+        """
+    )
+    op.execute(
+        f"CREATE UNIQUE INDEX delivery_addresses_por_usar_uq ON {TABELA} (tenant_id, contact_id) "
+        "WHERE order_id IS NULL"
+    )
+    op.execute(f"CREATE UNIQUE INDEX delivery_addresses_order_uq ON {TABELA} (tenant_id, order_id)")
+    op.execute(f"CREATE INDEX delivery_addresses_expira_idx ON {TABELA} (expira_at)")
+    op.execute(
+        f"COMMENT ON TABLE {TABELA} IS "
+        "'Para onde vai a encomenda (KAM-395): bairro, referencia e pin, cifrados com a DEK do contacto. "
+        "Uma por usar por contacto; a usada leva o order_id. Apaga-a a retencao.'"
+    )
+    rls.enable_tenant_rls("delivery_addresses")
+    op.execute(f"REVOKE ALL ON {TABELA} FROM PUBLIC")
+    op.execute(
+        f"GRANT SELECT ({', '.join(LEITURA_DA_APP)}), UPDATE (order_id, expira_at) ON {TABELA} TO kamba_app"
+    )
+    op.execute(
+        f"GRANT SELECT, INSERT ({', '.join(INSERT_DA_IDENTIDADE)}), "
+        f"UPDATE ({', '.join(UPDATE_DA_IDENTIDADE)}), DELETE ON {TABELA} TO kamba_identity"
+    )
+    op.execute(f"GRANT SELECT (tenant_id, expira_at), DELETE ON {TABELA} TO kamba_batch")
+
+
+    op.execute(
+        f"""
+        ALTER TABLE {RESPOSTAS}
+          ADD COLUMN pede_localizacao boolean NOT NULL DEFAULT false,
+          ADD CONSTRAINT agent_replies_localizacao_ck
+              CHECK (NOT pede_localizacao
+                     OR (jsonb_array_length(botoes) = 0 AND lista IS NULL
+                         AND template_nome IS NULL AND media_ref IS NULL
+                         AND char_length(texto) <= 1024))
+        """
+    )
+    op.execute(
+        f"COMMENT ON COLUMN {RESPOSTAS}.pede_localizacao IS "
+        "'Se a resposta sai com o botao da localizacao do WhatsApp (KAM-395). So com texto.'"
+    )
+    op.execute(f"GRANT INSERT (pede_localizacao) ON {RESPOSTAS} TO kamba_app")
+
+
+def downgrade() -> None:
+    op.execute(
+        f"""
+        DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1 FROM {TABELA} a
+              JOIN platform.orders_mirror o ON o.tenant_id = a.tenant_id AND o.id = a.order_id
+             WHERE o.estado NOT IN ('entregue', 'cancelada', 'expirada')
+          ) THEN
+            RAISE EXCEPTION 'ha encomendas por entregar com morada: a loja ficava sem saber onde as levar';
+          END IF;
+        END $$
+        """
+    )
+    op.execute(f"REVOKE INSERT (pede_localizacao) ON {RESPOSTAS} FROM kamba_app")
+    op.execute(
+        f"ALTER TABLE {RESPOSTAS} DROP CONSTRAINT agent_replies_localizacao_ck, "
+        "DROP COLUMN pede_localizacao"
+    )
+    rls.disable_tenant_rls("delivery_addresses")
+    op.execute(f"DROP TABLE {TABELA}")

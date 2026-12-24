@@ -42,6 +42,7 @@
 import { createHash } from "node:crypto";
 
 import { eMensagemDeTeste } from "../activacao/smoke.ts";
+import { type Pin, pinValido } from "../identity/moradas.ts";
 import type { Pricing } from "../outbound/contrato.ts";
 import {
   CAMPO_DAS_MENSAGENS,
@@ -189,6 +190,13 @@ export interface EventoDeEntrada {
    */
   readonly mimeAnunciado?: string;
   /**
+   * O sítio de uma `message` de `waType` `location` (KAM-395), só com as duas coordenadas
+   * e só dentro de Angola (`pinValido`). O nome e a morada que a Meta às vezes junta não
+   * se leem. Como o `texto`, **nunca** vai ao registo, à quarentena, a uma métrica nem ao
+   * AGR: o CHR guarda-o cifrado na morada em recolha, e larga-o. **Ausente** em tudo o resto.
+   */
+  readonly pin?: Pin;
+  /**
    * `true` numa `message` de texto cujo corpo é a palavra do teste ponta a ponta
    * (KAM-202, critério 1): o sinal que o observador do teste lê, gravado pelo CHR
    * como o instante `conversations.teste_recebido_at`. **Ausente** em tudo o
@@ -330,6 +338,13 @@ function midiaDaImagem(
   const mediaId = texto(imagem?.id, ID_META_MAXIMO);
   if (mediaId === null) return null;
   return { mediaId, mimeAnunciado: texto(imagem?.mime_type, ID_META_MAXIMO) };
+}
+
+/** As coordenadas de uma mensagem `location`, ou `null` (KAM-395). O tipo é que manda. */
+function pinDaLocalizacao(mensagem: Record<string, unknown>): Pin | null {
+  if (mensagem.type !== "location") return null;
+  const sitio = objecto(mensagem.location);
+  return pinValido(sitio?.latitude, sitio?.longitude);
 }
 
 /** O texto, se for texto não vazio dentro do tecto; senão `null`. */
@@ -562,6 +577,7 @@ function explodirMensagens(
     const botao = botaoDaResposta(mensagem);
     const corpo = textoDaMensagem(mensagem);
     const midia = midiaDaImagem(mensagem);
+    const pin = pinDaLocalizacao(mensagem);
     // KAM-202: só um texto, e só a palavra do teste. O corpo compara-se aqui, e
     // o sinal é só o booleano.
     const eTeste = mensagem.type === "text" && eMensagemDeTeste(objecto(mensagem.text)?.body);
@@ -584,6 +600,7 @@ function explodirMensagens(
       ...(corpo === null ? {} : { texto: corpo }),
       ...(midia === null ? {} : { mediaId: midia.mediaId }),
       ...(midia?.mimeAnunciado == null ? {} : { mimeAnunciado: midia.mimeAnunciado }),
+      ...(pin === null ? {} : { pin }),
       ...(eTeste ? { eTeste: true as const } : {}),
       ...(hora === null ? {} : { hora }),
     });

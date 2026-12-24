@@ -180,6 +180,10 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
 
   const operacoes: OperacoesDoCom = {
     porta,
+    async moradaDaEncomenda() {
+      contar("moradaDaEncomenda");
+      return naoImplementado();
+    },
     async proposeCart(_ctx, rascunho, recusaPorLinha) {
       contar("proposeCart");
       return ok({

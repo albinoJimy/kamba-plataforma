@@ -95,7 +95,7 @@ import {
   type PartesDaIntencao,
   type Rascunho,
 } from "./intents.ts";
-import type { TaxaDaEntrega } from "../entregas/index.ts";
+import type { OpcoesDeEntrega, TaxaDaEntrega } from "../entregas/index.ts";
 import type { LevantamentoDoRascunho } from "../levantamento/index.ts";
 import type { MeioDePagamento } from "../meios/index.ts";
 import type { RepoDoTenant } from "./transition.ts";
@@ -195,6 +195,8 @@ export interface Proposta {
   readonly levantamento: LevantamentoDoRascunho | null;
   /** Por onde se pode pagar (KAM-400). Ausente se não se pediu ou se a escolha está desligada. */
   readonly meios?: readonly MeioDePagamento[];
+  /** O que o cliente pode escolher (KAM-395). Ausente se não se pediu ou se a morada está desligada. */
+  readonly opcoesDeEntrega?: OpcoesDeEntrega;
   /** O `subtotalMinor` mais a taxa. */
   readonly totalMinor: bigint;
   readonly currency: string;

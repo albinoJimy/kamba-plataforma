@@ -526,6 +526,12 @@ function maisAntigoPrimeiro(
   return a.id < b.id ? [a, b] : [b, a];
 }
 
+/** Cifra um campo com a DEK do contacto. Ver o `comSelo`. */
+export type Selar = (campo: CampoCifrado, texto: string) => { readonly cifra: Buffer; readonly dekId: string };
+
+/** Abre um campo cifrado, com a DEK que a linha diz. Ver o `comAbertura`. */
+export type Abrir = (campo: CampoCifrado, cifra: Uint8Array, dekId: string) => Promise<string>;
+
 /** O serviço. Obtém-se por `Identidade.arrancar`, que em `prod` recusa arrancar sem as chaves. */
 export class Identidade {
   readonly #chaves: KeyProvider;
@@ -654,6 +660,8 @@ export class Identidade {
           };
         }
         const endpointsApagados = await executar(cliente, SQL.APAGAR_ENDPOINTS, [tenant, alvo.id]);
+        // KAM-395: a morada cifra-se com a mesma DEK, e sem ela já não se abria.
+        await executar(cliente, SQL.APAGAR_MORADAS, [tenant, alvo.id]);
         // KAM-208: o pseudónimo sem tenant vai com o contacto, ligado ou não.
         await executar(cliente, SQL.APAGAR_PSEUDONIMO_SEM_TENANT, [tenant, alvo.id]);
         const deksDestruidas = await executar(cliente, SQL.DESTRUIR_DEKS, [tenant, alvo.id]);
@@ -743,6 +751,69 @@ export class Identidade {
     });
     CONTADORES_DE_IDENTIDADE.incrementar(METRICA_LER);
     return lidos;
+  }
+
+  /**
+   * Corre `trabalho` com o contacto vivo **trancado** e uma função que cifra com a DEK dele
+   * (KAM-394, KAM-395). O SQL de quem chama corre dentro, na mesma transacção: guarda a
+   * cifra e o `dek_id` na mesma linha. O `contactId` que recebe é o de quem absorveu o
+   * pedido, se houve fusão.
+   *
+   * @throws {ContactoApagadoError} se o contacto foi apagado.
+   */
+  async comSelo<T>(
+    cliente: ClienteDeIdentidade,
+    tenantId: string,
+    contactId: string,
+    trabalho: (selar: Selar, contactId: string) => Promise<T>,
+  ): Promise<T> {
+    const tenant = normalizarTenant(tenantId);
+    const pedido = normalizarUuid(contactId, "contact_id");
+    return await comTenant(cliente, tenant, async () => {
+      const alvo = await this.#trancarVivo(cliente, tenant, pedido);
+      if (alvo.erasedAt !== null) throw new ContactoApagadoError();
+      const { dekId, dek } = await this.#dekDoContacto(cliente, tenant, alvo.id);
+      try {
+        return await trabalho(
+          (campo, valor) => ({ cifra: cifrar(dek, valor, contextoDaCifra(tenant, dekId, campo)), dekId }),
+          alvo.id,
+        );
+      } finally {
+        dek.fill(0);
+      }
+    });
+  }
+
+  /**
+   * Corre `trabalho` com uma função que abre as cifras do contacto. **A auditoria de quem
+   * mostra escreve-se dentro, antes de abrir**: uma falha de uma desfaz a outra.
+   *
+   * @throws {ContactoApagadoError} se o contacto foi apagado.
+   * @throws {DekDestruidaError} se a chave da cifra já não existe.
+   */
+  async comAbertura<T>(
+    cliente: ClienteDeIdentidade,
+    tenantId: string,
+    contactId: string,
+    trabalho: (abrir: Abrir, contactId: string) => Promise<T>,
+  ): Promise<T> {
+    const tenant = normalizarTenant(tenantId);
+    const pedido = normalizarUuid(contactId, "contact_id");
+    return await comTenant(cliente, tenant, async () => {
+      const alvo = await this.#seguirFusoes(cliente, tenant, pedido);
+      if (alvo.erasedAt !== null) throw new ContactoApagadoError();
+      const deks = new Map<string, Uint8Array>();
+      try {
+        return await trabalho(async (campo, cifra, dekId) => {
+          const [linha] = await consultar(cliente, SQL.DEK_POR_ID, [tenant, alvo.id, dekId]);
+          if (linha === undefined) throw new DekDestruidaError();
+          const dek = await this.#dekDaLinha(deks, linha, tenant);
+          return decifrar(dek, cifra, contextoDaCifra(tenant, dekId, campo));
+        }, alvo.id);
+      } finally {
+        for (const dek of deks.values()) dek.fill(0);
+      }
+    });
   }
 
   /**
@@ -1360,6 +1431,8 @@ export class Identidade {
     if (a.phoneHmac !== null) await this.#tirarTelefone(cliente, tenant, a.id);
     await executar(cliente, SQL.MOVER_ENDPOINTS, [tenant, sai.id, fica.id]);
     await executar(cliente, SQL.MOVER_DEKS, [tenant, sai.id, fica.id]);
+    await executar(cliente, SQL.LARGAR_MORADA_POR_USAR, [tenant, sai.id]);
+    await executar(cliente, SQL.MOVER_MORADAS, [tenant, sai.id, fica.id]);
     // KAM-208: o absorvido deixa de ter número; o pseudónimo de quem fica
     // escreve-se no fim do `#resolver`, que é onde o telefone passa a ser dele.
     await executar(cliente, SQL.APAGAR_PSEUDONIMO_SEM_TENANT, [tenant, sai.id]);

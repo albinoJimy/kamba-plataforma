@@ -76,6 +76,7 @@ import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
 import { meiosOferecidos } from "./meios/index.ts";
+import { cofrePelaIdentidade, operacoesDasMoradas, type CofreDasMoradas } from "./moradas/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -159,6 +160,12 @@ export const BANDEIRA_DO_STOCK_DO_DONO = "COM_STOCK_DO_DONO";
  * taxa. Só `"1"` liga. O `onboarding-web` lê o mesmo nome para mostrar a página.
  */
 export const BANDEIRA_DAS_ZONAS_DE_ENTREGA = "COM_ZONAS_DE_ENTREGA";
+
+/**
+ * KAM-395: o cliente escolhe entre entrega e levantamento, e uma entrega leva a morada,
+ * cifrada. Só `"1"` liga, e pede a `COM_ZONAS_DE_ENTREGA`.
+ */
+export const BANDEIRA_DA_MORADA = "COM_MORADA_DE_ENTREGA";
 
 /**
  * KAM-397: a loja declara os pontos onde se levanta, e a encomenda leva o escolhido. Só
@@ -304,7 +311,7 @@ const transaccaoDeTenant: ComTenant = async (tenantId, trabalho) => {
  * só chama o `lerEndpoints`, e por isso arranca com `soLeEndpoints`: em `prod`
  * confere-se só a KEK, e o *pepper* do HMAC não lhe tem de chegar (KAM-227).
  */
-async function montarContactos(): Promise<LeitorDeContactos | null> {
+async function montarIdentidade(): Promise<{ contactos: LeitorDeContactos; cofre: CofreDasMoradas } | null> {
   if (urlDaIdentidade === null) {
     log.info({ outcome: "contacto_da_encomenda_desligado" });
     return null;
@@ -331,10 +338,12 @@ async function montarContactos(): Promise<LeitorDeContactos | null> {
   // `error` no *pool*; emprestada, no cliente (achado 7 da revisão adversarial
   // do KAM-217; o ouvinte é o do KAM-322).
   vigiarConjunto(poolDaIdentidade, "identidade_bd_falhou", log);
-  return leitorPelaIdentidade({ pool: poolDaIdentidade as unknown as PoolDaIdentidade, identidade });
+  const pool = poolDaIdentidade as unknown as PoolDaIdentidade;
+  return { contactos: leitorPelaIdentidade({ pool, identidade }), cofre: cofrePelaIdentidade({ pool, identidade }) };
 }
 
-const contactos = await montarContactos();
+const daIdentidade = await montarIdentidade();
+const contactos = daIdentidade?.contactos ?? null;
 
 // Sem reservas, o pagamento não tem o que consumir e a quantidade que o dono
 // escreve nunca desce: vendia-se sem limite o que se declarou uma vez.
@@ -349,6 +358,13 @@ const comZonas = process.env[BANDEIRA_DAS_ZONAS_DE_ENTREGA]?.trim() === "1";
 const comCarrinhos = carrinhosGuardados(process.env);
 const comPontos = process.env[BANDEIRA_DOS_PONTOS_DE_LEVANTAMENTO]?.trim() === "1";
 
+// A taxa é da zona: sem zonas, a morada não tinha preço.
+const comMoradas = process.env[BANDEIRA_DA_MORADA]?.trim() === "1";
+if (comMoradas && !comZonas) throw new Error(`${BANDEIRA_DA_MORADA}=1 pede ${BANDEIRA_DAS_ZONAS_DE_ENTREGA}=1`);
+/** O cofre das moradas (KAM-395). Sem a identidade a loja só levanta, e o resto do COM serve igual. */
+const cofre = comMoradas ? (daIdentidade?.cofre ?? null) : null;
+if (comMoradas && cofre === null) log.warn({ outcome: "morada_de_entrega_sem_identidade" });
+
 /** Os meios de pagamento que o cliente pode escolher (KAM-400). Vazio, não se pergunta. */
 const meios = meiosOferecidos(process.env);
 
@@ -359,6 +375,7 @@ const operacoes = operacoesDoCom({
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
   zonasDeEntrega: comZonas,
+  moradas: cofre,
   carrinhoGuardado: comCarrinhos,
   avisoDaEntrega: (desfecho) =>
     desfecho === "zona_aceite"
@@ -386,6 +403,9 @@ const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(trans
 /** As zonas de entrega da loja (KAM-396), só com a flag. */
 const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;
 
+/** A morada de uma entrega (KAM-395), só com a flag. */
+const moradas = cofre === null ? undefined : operacoesDasMoradas(transaccaoDeTenant, cofre);
+
 /** Os pontos de levantamento da loja (KAM-397), só com a flag. */
 const pontos = comPontos ? operacoesDosPontos(transaccaoDeTenant) : undefined;
 
@@ -403,7 +423,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, moradas, log }).fetch,
     hostname,
     port: listenPort,
   },

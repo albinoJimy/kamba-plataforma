@@ -18,6 +18,7 @@ import type { OperacoesDasZonas, RecusaDaEntrega } from "../entregas/index.ts";
 import type { FaltaDoLevantamento, OperacoesDosPontos } from "../levantamento/index.ts";
 import type { FaltaDoMeio } from "../meios/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
+import type { OperacoesDasMoradas, RecusaDaMorada } from "../moradas/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
 /** O que a API interna precisa que lhe dêem. */
@@ -42,6 +43,8 @@ export interface DependenciasDaApi {
   readonly devolucoes?: OperacoesDasDevolucoes | undefined;
   /** KAM-393: os carrinhos guardados. Ausente com a flag desligada, e as três rotas dão 501. */
   readonly carrinhos?: OperacoesDosCarrinhos | undefined;
+  /** KAM-395: a morada de uma entrega. Ausente com a flag desligada, e a rota dá 501. */
+  readonly moradas?: OperacoesDasMoradas | undefined;
   readonly log?: Logger;
 }
 
@@ -58,6 +61,8 @@ export type ResultadoDaRota =
       readonly levantamento?: FaltaDoLevantamento;
       /** KAM-400: porque é que o meio de pagamento não serve, e os que servem agora. */
       readonly meio?: FaltaDoMeio;
+      /** KAM-395: porque é que a morada não serve. */
+      readonly morada?: RecusaDaMorada;
     };
 
 /** Uma rota: o `ctx` autenticado, o corpo lido, e as operações do COM. */

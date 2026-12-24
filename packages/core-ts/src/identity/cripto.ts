@@ -37,7 +37,7 @@ export const TIPOS = ["bsuid", "telefone"] as const;
 export type Tipo = (typeof TIPOS)[number];
 
 /** As colunas cifradas, que entram no contexto autenticado. */
-export type CampoCifrado = "bsuid_enc" | "phone_enc";
+export type CampoCifrado = "bsuid_enc" | "phone_enc" | "bairro_enc" | "referencia_enc" | "pin_enc";
 
 /** Octetos de um HMAC-SHA256, e o comprimento das colunas `*_hmac`. */
 export const OCTETOS_DE_HMAC = 32;

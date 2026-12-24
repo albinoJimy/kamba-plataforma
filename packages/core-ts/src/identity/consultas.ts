@@ -97,6 +97,11 @@ export const DEK_VIVA =
   "WHERE tenant_id = $1 AND contact_id = $2 AND destroyed_at IS NULL " +
   "ORDER BY criado_at, dek_id LIMIT 1";
 
+/** A DEK que uma linha cifrada aponta, e só se for do contacto. */
+export const DEK_POR_ID =
+  "SELECT dek_id, wrapped_dek, kek_id FROM platform.contact_deks " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND dek_id = $3";
+
 export const CRIAR_DEK =
   "INSERT INTO platform.contact_deks (dek_id, tenant_id, contact_id, wrapped_dek, kek_id) " +
   "VALUES ($1, $2, $3, $4, $5)";
@@ -148,6 +153,53 @@ export const CONTACTO =
 
 export const APAGAR_ENDPOINTS =
   "DELETE FROM platform.contact_endpoints WHERE tenant_id = $1 AND contact_id = $2";
+
+/** KAM-395: as moradas de entrega do contacto, por usar e usadas. */
+export const APAGAR_MORADAS =
+  "DELETE FROM platform.delivery_addresses WHERE tenant_id = $1 AND contact_id = $2";
+
+/** Na fusão, só uma por usar pode ficar (`delivery_addresses_por_usar_uq`): larga-se a do absorvido. */
+export const LARGAR_MORADA_POR_USAR =
+  "DELETE FROM platform.delivery_addresses " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND order_id IS NULL";
+
+/** Abre a morada de uma entrega. O prazo é em horas. */
+export const ABRIR_MORADA =
+  "INSERT INTO platform.delivery_addresses " +
+  "(tenant_id, contact_id, zona_id, bairro_enc, referencia_enc, dek_id, expira_at) " +
+  "VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(hours => $7::int)) " +
+  "RETURNING address_id, tem_bairro, tem_referencia, tem_pin";
+
+/**
+ * Junta texto à morada em recolha. **Só com a mesma DEK**: a linha tem uma, e o que já lá
+ * está cifrou-se com ela. Sem texto novo (`$7` nulo) só renova o prazo e devolve o que há.
+ */
+export const JUNTAR_A_MORADA =
+  "UPDATE platform.delivery_addresses SET " +
+  "bairro_enc = coalesce($5::bytea, bairro_enc), referencia_enc = coalesce($6::bytea, referencia_enc), " +
+  "dek_id = coalesce(dek_id, $7::uuid), mexido_at = now(), " +
+  "expira_at = now() + make_interval(hours => $8::int) " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND address_id = $3 AND zona_id = $4 " +
+  "AND order_id IS NULL AND expira_at > now() " +
+  "AND ($7::uuid IS NULL OR dek_id IS NULL OR dek_id = $7::uuid) " +
+  "RETURNING address_id, tem_bairro, tem_referencia, tem_pin";
+
+/** Junta o pin à morada em recolha do contacto, se houver uma. */
+export const JUNTAR_PIN =
+  "UPDATE platform.delivery_addresses SET " +
+  "pin_enc = $3::bytea, dek_id = $4::uuid, mexido_at = now(), " +
+  "expira_at = now() + make_interval(hours => $5::int) " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND order_id IS NULL AND expira_at > now() " +
+  "AND (dek_id IS NULL OR dek_id = $4::uuid) RETURNING address_id";
+
+/** A morada de uma encomenda, dentro do prazo. */
+export const MORADA_DA_ENCOMENDA =
+  "SELECT bairro_enc, referencia_enc, pin_enc, dek_id FROM platform.delivery_addresses " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND order_id = $3 AND expira_at > now()";
+
+export const MOVER_MORADAS =
+  "UPDATE platform.delivery_addresses SET contact_id = $3 " +
+  "WHERE tenant_id = $1 AND contact_id = $2";
 
 /** *Crypto-shredding*: o embrulho desaparece, e fica a data em que desapareceu. */
 export const DESTRUIR_DEKS =
@@ -259,4 +311,12 @@ export const TODAS: Readonly<Record<string, string>> = {
   DEFINIR_PSEUDONIMO_SEM_TENANT,
   RENOVAR_PSEUDONIMO_SEM_TENANT,
   APAGAR_PSEUDONIMO_SEM_TENANT,
+  DEK_POR_ID,
+  APAGAR_MORADAS,
+  LARGAR_MORADA_POR_USAR,
+  MOVER_MORADAS,
+  ABRIR_MORADA,
+  JUNTAR_A_MORADA,
+  JUNTAR_PIN,
+  MORADA_DA_ENCOMENDA,
 };

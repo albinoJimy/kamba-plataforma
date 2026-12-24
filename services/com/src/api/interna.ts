@@ -80,6 +80,7 @@ import type { DependenciasDaApi, ResultadoDaRota, Tratador } from "./comum.ts";
 import * as devolucoes from "./devolucoes.ts";
 import * as encomendas from "./encomendas.ts";
 import * as entregas from "./entregas.ts";
+import * as moradas from "./moradas.ts";
 import * as levantamento from "./levantamento.ts";
 import * as loja from "./loja.ts";
 import * as screening from "./screening.ts";
@@ -144,7 +145,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As trinta e três rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As trinta e cinco rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -173,6 +174,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * está paga (`../meios/mudanca.ts`). Sem a `COM_MEIOS_DE_PAGAMENTO` não há por onde mudar.
  * **E as três do carrinho guardado** (KAM-393): guardá-lo, lê-lo e largá-lo
  * (`../carrinhos/index.ts`). Sem a `KAMBA_CARRINHO_GUARDADO` respondem 501.
+ * **E as duas da morada** (KAM-395): guardar o que o cliente disse, e mostrá-la ao dono, em
+ * claro e auditada (`../moradas/index.ts`). Sem a `COM_MORADA_DE_ENTREGA` a primeira responde 501.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -214,6 +217,8 @@ export const ROTAS = [
   "/internal/save-cart",
   "/internal/saved-cart",
   "/internal/drop-cart",
+  "/internal/save-delivery-address",
+  "/internal/order-address",
 ] as const;
 
 /**
@@ -329,7 +334,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: trinta e três rotas e trinta e três
+   * Um `app.use` e não uma linha em cada rota: trinta e cinco rotas e trinta e cinco
    * verificações era a última a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
@@ -408,6 +413,7 @@ function responder(resultado: ResultadoDaRota): Response {
         : { motivo: resultado.entrega.motivo, zonas: semBigInt(resultado.entrega.zonas) }),
       ...(resultado.levantamento ?? {}),
       ...(resultado.meio ?? {}),
+      ...(resultado.morada === undefined ? {} : (semBigInt(resultado.morada) as object)),
     },
     ESTADO_POR_ERRO[resultado.erro],
   );
@@ -456,6 +462,8 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/save-cart": carrinhos.guardarCarrinho,
   "/internal/saved-cart": carrinhos.lerCarrinho,
   "/internal/drop-cart": carrinhos.largarCarrinho,
+  "/internal/save-delivery-address": moradas.guardarMorada,
+  "/internal/order-address": moradas.moradaDaEncomenda,
 };
 
 /**

@@ -7,6 +7,7 @@ adaptador: sem ela, as tres tabelas do cofre ficam `recusada`/`sem_caminho` no
 os contactos do tenant de uma vez:
 
     contact_endpoints   apagados (os BSUID e os telefones cifrados)
+    delivery_addresses  apagadas (as moradas de entrega cifradas, KAM-395)
     contact_deks        o embrulho destruido (`wrapped_dek = NULL`) e datado:
                         e o *crypto-shredding* — o que a base e as copias ainda
                         tiverem cifrado deixa de abrir
@@ -53,6 +54,7 @@ PAPEL_DO_COFRE: Final = "kamba_identity"
 #: `APAGAR_ENDPOINTS`, `DESTRUIR_DEKS`, `MARCAR_APAGADO`), sem o `contact_id`: o
 #: tenant inteiro. **Cada uma filtra pelo tenant no texto**, alem da RLS.
 SQL_APAGAR_ENDPOINTS: Final = "DELETE FROM platform.contact_endpoints WHERE tenant_id = %s"
+SQL_APAGAR_MORADAS: Final = "DELETE FROM platform.delivery_addresses WHERE tenant_id = %s"
 SQL_DESTRUIR_DEKS: Final = (
     "UPDATE platform.contact_deks SET wrapped_dek = NULL, destroyed_at = now() "
     "WHERE tenant_id = %s AND destroyed_at IS NULL"
@@ -78,6 +80,7 @@ def apagar_contactos_pelo_cofre(abrir_cofre: AbrirLigacao) -> ApagarContactos:
             with tenant_guard.tx(ligacao, tenant) as cursor:
                 for tabela, sql in (
                     ("platform.contact_endpoints", SQL_APAGAR_ENDPOINTS),
+                    ("platform.delivery_addresses", SQL_APAGAR_MORADAS),
                     ("platform.contact_deks", SQL_DESTRUIR_DEKS),
                     ("platform.contacts", SQL_MARCAR_APAGADOS),
                 ):
@@ -93,6 +96,7 @@ def apagar_contactos_pelo_cofre(abrir_cofre: AbrirLigacao) -> ApagarContactos:
 __all__ = [
     "PAPEL_DO_COFRE",
     "SQL_APAGAR_ENDPOINTS",
+    "SQL_APAGAR_MORADAS",
     "SQL_DESTRUIR_DEKS",
     "SQL_MARCAR_APAGADOS",
     "apagar_contactos_pelo_cofre",

@@ -103,6 +103,7 @@ import {
   type MotivoDoLevantamento,
   type PontoEscolhido,
 } from "../levantamento/index.ts";
+import { ligarMorada, moradaPronta, type RecusaDaMorada } from "../moradas/index.ts";
 import { conferirMeio, type FaltaDoMeio, type MeioDePagamento } from "../meios/index.ts";
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
 import {
@@ -301,6 +302,11 @@ export interface PedidoDeCriacao {
    * que já existe com o meio que ela tem.
    */
   readonly meioPagamento?: MeioDePagamento | undefined;
+  /**
+   * A morada que o cliente deu (KAM-395). **Fora do rascunho**, como o meio: não muda o que se
+   * compra nem o preço, que é da zona. Só com uma entrega com zona.
+   */
+  readonly moradaId?: string | undefined;
   /** O `cart_id` que o botão citou, para confronto por re-derivação. Opcional. */
   readonly cartId?: string;
 }
@@ -352,6 +358,27 @@ export interface RecusaDaCriacao {
   readonly entrega?: RecusaDaEntrega;
   readonly levantamento?: FaltaDoLevantamento;
   readonly meio?: FaltaDoMeio;
+  /** KAM-395: a entrega não tem para onde ir. */
+  readonly morada?: RecusaDaMorada;
+}
+
+/** A entrega sem morada que sirva. Quem fala com o cliente volta a pedi-la. */
+const SEM_MORADA: RecusaDaCriacao = {
+  tipo: "erro",
+  erro: "VALIDATION_ERROR",
+  morada: { motivo: "morada_em_falta" },
+};
+
+/** Se a morada do pedido serve. Tranca-a, e na fase 2 é a mesma transacção que a liga. */
+async function moradaServe(
+  e: Encomendas,
+  rascunho: RascunhoDoCarrinho,
+  moradaId: string | undefined,
+  exigida: boolean,
+): Promise<boolean> {
+  const { contactId, entregaZonaId: zonaId, entregaModo } = rascunho;
+  if (moradaId === undefined) return !(exigida && entregaModo === "entrega");
+  return exigida && zonaId !== undefined && (await moradaPronta(e, { moradaId, contactId, zonaId }));
 }
 
 function recusar(codigo: ErroDaCriacao): RecusaDaCriacao {
@@ -439,7 +466,7 @@ export type AutoridadeDeStock = (
 ) => Promise<boolean>;
 
 /** O que o registo do serviço diz de uma entrega (KAM-396). `tentativa` é a repetição da T2. */
-export type DesfechoDaEntrega = "zona_aceite" | "tentativa" | MotivoDaEntrega;
+export type DesfechoDaEntrega = "zona_aceite" | "tentativa" | "morada_em_falta" | MotivoDaEntrega;
 
 /** O mesmo, de um levantamento com ponto (KAM-397). */
 export type DesfechoDoLevantamento = "ponto_aceite" | "tentativa" | MotivoDoLevantamento;
@@ -464,6 +491,11 @@ export interface MontagemDaCriacao {
    * dela entra no total. **Desligado por omissão**, e então a entrega não tem taxa.
    */
   readonly zonasDeEntrega?: boolean;
+  /**
+   * KAM-395 (`COM_MORADA_DE_ENTREGA`): uma entrega pede a morada, e a encomenda não nasce sem
+   * ela. **Desligado por omissão**, e então um pedido com morada é recusado.
+   */
+  readonly moradaDeEntrega?: boolean;
   /** O que aconteceu à entrega, para o registo do serviço. Sem zona nem destino. */
   readonly avisoDaEntrega?: (desfecho: DesfechoDaEntrega) => void;
   /**
@@ -714,6 +746,8 @@ async function revalidar(
   const taxa = await taxaAceite(e, pedido.rascunho, m.zonasDeEntrega === true, pedido.entregaEsperadaMinor);
   if (taxa.tipo === "erro") return taxa;
   const valor = comEntrega(proposta.valor, taxa.taxa);
+  // KAM-395. Para onde vai?
+  if (!(await moradaServe(e, pedido.rascunho, pedido.moradaId, m.moradaDeEntrega === true))) return SEM_MORADA;
   // KAM-397. O ponto que o cliente escolheu ainda serve?
   const { levantamentoPontoId } = pedido.rascunho;
   if (levantamentoPontoId !== undefined) {
@@ -1028,6 +1062,7 @@ export async function concluirIntencao(
   reservar = false,
   agora: Date = new Date(),
   meio?: { readonly escolhido: MeioDePagamento | undefined; readonly oferecidos: readonly MeioDePagamento[] },
+  morada?: { readonly id: string | undefined; readonly exigida: boolean },
 ): Promise<ResultadoDaCriacao> {
   const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono
     ? "pendente"
@@ -1039,6 +1074,10 @@ export async function concluirIntencao(
   if (proposta.entrega !== null) {
     const taxa = await taxaAceite(e, rascunho, true, proposta.entrega.precoMinor);
     if (taxa.tipo === "erro") return await desistir(e, chaveActual, taxa, porPagar);
+  }
+  // **KAM-395: a morada também**, e daqui até a ligar fica trancada.
+  if (!(await moradaServe(e, rascunho, morada?.id, morada?.exigida === true))) {
+    return await desistir(e, chaveActual, SEM_MORADA, porPagar);
   }
   // **KAM-397: o ponto também**, e é esta leitura que dá o horário que a confirmação mostra.
   let levantamento: PontoEscolhido | null = null;
@@ -1139,6 +1178,7 @@ export async function concluirIntencao(
       return recusar(doDominio(reservada.erro));
     }
   }
+  if (morada?.id !== undefined) await ligarMorada(e, morada.id, estado.orderId);
   await e.emitir.query(SQL_FECHAR_CRIACAO);
 
   const fechadas = await e.repo.noTenant(SQL_CONCLUIR_INTENCAO, [
@@ -1266,6 +1306,7 @@ export async function createOrder(
     if (resultado.entrega !== undefined) m.avisoDaEntrega?.(resultado.entrega.motivo);
     if (resultado.levantamento !== undefined) m.avisoDoLevantamento?.(resultado.levantamento.motivo);
     if (resultado.meio !== undefined) m.avisoDoMeio?.(resultado.meio.motivo);
+    if (resultado.morada !== undefined) m.avisoDaEntrega?.("morada_em_falta");
   } else if (!resultado.valor.repeticao) {
     if (resultado.valor.entregaZona !== null) m.avisoDaEntrega?.("zona_aceite");
     if (resultado.valor.levantamento !== null) m.avisoDoLevantamento?.("ponto_aceite");
@@ -1354,6 +1395,7 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
       m.reservarNaCriacao === true,
       agora,
       { escolhido: pedido.meioPagamento, oferecidos: m.meiosOferecidos ?? [] },
+      { id: pedido.moradaId, exigida: m.moradaDeEntrega === true },
     );
     if (criada.tipo === "ok") await m.aoCriar?.(e, pedido.rascunho, criada.valor.orderId);
     return criada;

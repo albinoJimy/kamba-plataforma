@@ -89,6 +89,7 @@ export {
   TENTATIVAS,
 } from "./contactos.ts";
 export type {
+  Abrir,
   ClienteDeIdentidade,
   ContactoResolvido,
   ContextoDeFusao,
@@ -106,7 +107,20 @@ export type {
   ResultadoDeIniciarRotacao,
   ResultadoDoApagamento,
   ResultadoSql,
+  Selar,
 } from "./contactos.ts";
+
+export {
+  DIAS_DA_MORADA_USADA,
+  HORAS_DA_MORADA_POR_USAR,
+  MAXIMO_DA_REFERENCIA,
+  iniciarMorada,
+  juntarAMorada,
+  juntarPin,
+  lerMorada,
+  pinValido,
+} from "./moradas.ts";
+export type { EstadoDaMorada, MoradaEmClaro, Pin, TextoDaMorada } from "./moradas.ts";
 
 export {
   ChaveDeCorrelacaoEmFaltaError,

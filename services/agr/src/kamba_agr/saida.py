@@ -307,6 +307,15 @@ SQL_INSERIR_COM_LISTA: Final = (
     "RETURNING reply_id"
 )
 
+#: KAM-395. A mesma linha como pedido de localizacao: o botao e da Meta, e vai so com o texto.
+SQL_INSERIR_COM_LOCALIZACAO: Final = (
+    "INSERT INTO platform.agent_replies "
+    "(tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, "
+    "pede_localizacao) "
+    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s, true) "
+    "ON CONFLICT (tenant_id, chave) DO NOTHING RETURNING reply_id"
+)
+
 SQL_INSERIR: Final = (
     "INSERT INTO platform.agent_replies "
     "(tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em) "
@@ -583,6 +592,7 @@ def emitir_resposta(
     parametros: Sequence[str] = (),
     media: str | None = None,
     lista: Sequence[Mapping[str, Any]] = (),
+    pede_localizacao: bool = False,
 ) -> str | None:
     """Grava a resposta e emite o `agent.replied`. Devolve o `reply_id`, ou `None`.
 
@@ -629,6 +639,7 @@ def emitir_resposta(
             parametros=parametros,
             media=media,
             lista=lista,
+            pede_localizacao=pede_localizacao,
         )
 
 
@@ -651,6 +662,7 @@ def gravar_resposta(
     parametros: Sequence[str] = (),
     media: str | None = None,
     lista: Sequence[Mapping[str, Any]] = (),
+    pede_localizacao: bool = False,
 ) -> str | None:
     """O `emitir_resposta` sobre um cursor **ja** dentro do `tenant_guard.tx`.
 
@@ -667,6 +679,10 @@ def gravar_resposta(
     tenant_id = estado["tenant_id"]
     media = _media_sem_template(media, template, tenant_id)
     linhas = linhas_da_lista(lista, botoes=botoes, template=template, media=media) if lista else None
+    if pede_localizacao and (
+        pares or linhas or template is not None or media is not None or len(texto) > MAXIMO_DO_TEXTO_COM_BOTOES
+    ):
+        raise RespostaInvalidaError("um pedido de localizacao leva so um texto curto")
     contact_id = estado["contact_id"]
     conversation_id = estado["conversation_id"]
     thread_id = estado["thread_id"]
@@ -685,6 +701,8 @@ def gravar_resposta(
             SQL_INSERIR_COM_LISTA,
             (*linha_nova, json.dumps(linhas, ensure_ascii=False), TITULO_DA_LISTA),
         )
+    elif pede_localizacao:
+        cursor.execute(SQL_INSERIR_COM_LOCALIZACAO, linha_nova)
     elif media is not None:
         cursor.execute(SQL_INSERIR_COM_MEDIA, (*linha_nova, media))
     elif template is None:
@@ -741,6 +759,7 @@ class SaidaPorEvento:
         botoes: Sequence[str | Mapping[str, Any]] = (),
         media: str | None = None,
         lista: Sequence[Mapping[str, Any]] = (),
+        pede_localizacao: bool = False,
     ) -> None:
         # O inicio e o canal leem-se aqui, na tarefa do no: o `to_thread` copia
         # o contexto, mas o `INICIO_DO_TURNO` fica lido onde o turno o pos, e a
@@ -748,7 +767,8 @@ class SaidaPorEvento:
         inicio = INICIO_DO_TURNO.get() or self._relogio()
         canal = self._canal_de(estado)
         reply_id = await asyncio.to_thread(
-            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista)
+            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista),
+            pede_localizacao,
         )
         if reply_id is None and self._aviso is not None:
             # Uma repeticao nao e erro: e o turno a voltar sobre a mesma chave.
@@ -766,6 +786,7 @@ class SaidaPorEvento:
         inicio: datetime.datetime,
         media: str | None = None,
         lista: Sequence[Mapping[str, Any]] = (),
+        pede_localizacao: bool = False,
     ) -> str | None:
         """O corpo sincrono do envio, na *thread*: abre, grava e emite, fecha."""
         ligacao = self._abrir()
@@ -780,6 +801,7 @@ class SaidaPorEvento:
                 turno_iniciado_em=inicio,
                 media=media,
                 lista=lista,
+                pede_localizacao=pede_localizacao,
             )
         finally:
             try:
