@@ -173,11 +173,15 @@ ${escapar(quando)}: ${escapar(como)} <button type="submit">Retirar</button> <spa
 }
 
 /** Os dias marcados de um ponto, o formulário para marcar outros e os feriados que aí vêm. */
-function diasDoPonto(p: Ponto, activos: readonly string[], agora: Date): string {
+function diasDoPonto(p: Ponto, activos: readonly Ponto[], agora: Date): string {
   const hoje = diaEmLuanda(agora);
-  const quantas = p.porLevantar ?? 0;
+  const quantas = p.porLevantar;
+  const emTodos = activos.reduce((soma, a) => soma + (a.porLevantar ?? 0), 0);
+  // Um COM anterior ao KAM-474 não as conta, e «não há» seria mentira.
   const aviso =
-    quantas === 0
+    quantas === undefined
+      ? ""
+      : quantas === 0
       ? "<p>Não há encomendas por levantar neste ponto.</p>"
       : `<p class="aviso">Há ${quantas} ${quantas === 1 ? "encomenda" : "encomendas"} por levantar neste ponto. O Assistente não avisa sozinho estes clientes: se fechar num dia que lhes foi dito, fale com eles.</p>`;
   const sugeridos = feriadosPorMarcar(p.diasMarcados, agora)
@@ -186,12 +190,12 @@ function diasDoPonto(p: Ponto, activos: readonly string[], agora: Date): string 
   return `<h3>Dias em que fecha ou muda de horas</h3>
 ${p.diasMarcados.length === 0 ? "<p>Nenhum dia marcado.</p>" : p.diasMarcados.map((m) => periodoMarcado(p, m)).join("\n")}
 ${aviso}
-<form class="dias" data-id="${escapar(p.id)}" data-todos="${escapar(JSON.stringify(activos))}">
+<form class="dias" data-id="${escapar(p.id)}" data-todos="${escapar(JSON.stringify(activos.map((a) => a.id)))}">
 <label>Primeiro dia <input name="de" type="date" required min="${hoje}"></label>
 <label>Último dia (em branco, é só um) <input name="ate" type="date" min="${hoje}"></label>
 <label>Nesses dias <select name="accao"><option value="fechado">está fechado</option><option value="outras">abre a outras horas</option><option value="normal">volta ao horário da semana</option></select></label>
 <p class="horas">${quatroHoras("Dias marcados", "")}</p>
-${activos.length > 1 ? '<label><input type="checkbox" name="todos"> Em todos os pontos activos</label>' : ""}
+${activos.length > 1 ? `<label><input type="checkbox" name="todos"> Em todos os pontos activos${quantas === undefined ? "" : ` (encomendas por levantar em todos: ${emTodos})`}</label>` : ""}
 <p>Próximos feriados: ${sugeridos}<br>Carregue num para o pôr aqui; só conta depois de gravar. A lista pode não estar completa: não traz o Carnaval, a Sexta-feira Santa nem as pontes.</p>
 <button type="submit">Gravar os dias</button> <span class="saida" role="status"></span></form>`;
 }
@@ -212,7 +216,7 @@ ${DIAS.map((nome, i) => linhaDoDia(nome, p?.horario[i] ?? "")).join("\n")}
 
 /** A página: um ponto por cartão, e o novo no fim. */
 export function paginaDosPontos(nonce: string, pontos: readonly Ponto[], agora: Date): string {
-  const ligados = pontos.filter((p) => p.activo).map((p) => p.id);
+  const ligados = pontos.filter((p) => p.activo);
   const activos = ligados.length;
   const semPontos =
     activos === 0

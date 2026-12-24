@@ -38,9 +38,12 @@ class TestPontosDeLevantamento(EncomendasDoCom):
         self.assertEqual(codigo, 200, f"{resposta}{self.com.diagnostico()}")
         return resposta["valor"]
 
-    def marcar(self, *pontos: str, horas: str | None = "", dias: int = 1) -> tuple[int, dict]:
+    def marcar(self, *pontos: str, horas: str | None = "", dias: int = 1, daqui_a: int = 0) -> tuple[int, dict]:
         """Hoje e os dias seguintes, na data de Luanda. Sem horas, fechado; a `None`, desmarcados."""
-        hoje = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)).date()
+        # A data le-se uma vez por ensaio: a meia-noite podia cair entre marcar e desmarcar.
+        self.hoje = getattr(self, "hoje", None) or (
+            datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)).date()
+        hoje = self.hoje + datetime.timedelta(days=daqui_a)
         ate = hoje + datetime.timedelta(days=dias - 1)
         return self.chamar(
             "mark-pickup-days", {"pontos": list(pontos), "de": str(hoje), "ate": str(ate), "horas": horas}, actor="dono")
@@ -207,10 +210,12 @@ class TestPontosDeLevantamento(EncomendasDoCom):
         self.assertGreaterEqual(self.propor()["levantamento"]["prontoDesde"][:16], antes[:16])
 
     def test_permanente_fechada_dois_meses_sai_sem_previsao(self) -> None:
+        # Dois periodos: um so acabava no ultimo dia que a previsao procura, e perto da meia-noite falhava.
         self.assertEqual(self.marcar(self.ponto, dias=60)[0], 200)
+        self.assertEqual(self.marcar(self.ponto, dias=60, daqui_a=60)[0], 200)
         onde = self.propor()["levantamento"]
         self.assertIsNone(onde["prontoDesde"])
-        self.assertEqual(len(onde["diasMarcados"]), 1)
+        self.assertEqual(len(onde["diasMarcados"]), 2)
 
     def test_parcial_um_ponto_de_outra_loja_e_nenhum_se_marca(self) -> None:
         outra_loja = factories.tenant(self.cursor)

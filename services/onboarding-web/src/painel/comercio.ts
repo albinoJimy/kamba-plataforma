@@ -425,11 +425,11 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
   async listarPontos(tenantId: string, a: Actor): Promise<Resposta<readonly Ponto[]>> {
     const r = await this.#chamar("/internal/pickup-points", tenantId, a, { todos: true });
     if (r.tipo !== "ok") return r as Resposta<never>;
-    const { pontos, porLevantar = {} } = r.valor as {
+    const { pontos, porLevantar } = r.valor as {
       pontos: Record<string, unknown>[];
       porLevantar?: Record<string, number>;
     };
-    return { tipo: "ok", valor: pontos.map(ponto).map((p) => ({ ...p, porLevantar: porLevantar[p.id] ?? 0 })) };
+    return { tipo: "ok", valor: pontos.map(ponto).map((p) => (porLevantar ? { ...p, porLevantar: porLevantar[p.id] ?? 0 } : p)) };
   }
 
   async marcarDias(tenantId: string, a: Actor, m: MarcacaoDeDias): Promise<Resposta<readonly Ponto[]>> {

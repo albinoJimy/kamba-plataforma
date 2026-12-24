@@ -22,6 +22,7 @@ import {
   type Ctx,
   erro,
   ESTADOS_CONCLUIDOS,
+  type OrderState,
   eUuid,
   exigirCtx,
   ok,
@@ -126,13 +127,16 @@ export const SQL_ALTERAR_PONTO = `
   RETURNING ${COLUNAS}
 `;
 
-/** Os pontos de uma marcação, trancados até ao fim dela, e sempre pela mesma ordem. */
+/**
+ * Os pontos de uma marcação, trancados até ao fim dela, e sempre pela mesma ordem.
+ * A tranca é a do `UPDATE`: a `FOR UPDATE` fazia esperar as encomendas que apontam para o ponto.
+ */
 export const SQL_PONTOS_A_MARCAR = `
   SELECT ${COLUNAS}
     FROM platform.pickup_points
    WHERE tenant_id = $1 AND id = ANY($2::uuid[])
    ORDER BY id
-     FOR UPDATE
+     FOR NO KEY UPDATE
 `;
 
 export const SQL_MARCAR_DIAS = `
@@ -142,7 +146,10 @@ export const SQL_MARCAR_DIAS = `
   RETURNING ${COLUNAS}
 `;
 
-/** Quantas encomendas por concluir se levantam em cada ponto. */
+/** As concluídas, e as que só esperam por dinheiro de volta ou por uma decisão. */
+const JA_NAO_SE_LEVANTAM: readonly OrderState[] = [...ESTADOS_CONCLUIDOS, "reembolso_pendente", "em_disputa"];
+
+/** Quantas encomendas falta levantar em cada ponto. */
 export const SQL_POR_LEVANTAR = `
   SELECT levantamento_ponto_id AS id, count(*)::int AS quantas
     FROM platform.orders_mirror
@@ -301,7 +308,7 @@ export function operacoesDosPontos(comTenant: ComTenant, relogio: () => Date = (
         const { rows } = await cliente.query(todos ? SQL_PONTOS_DA_LOJA : SQL_PONTOS_ACTIVOS, [tenantId]);
         const pontos = rows.map(comoPonto).map((p) => ({ ...p, diasMarcados: porPassar(p.diasMarcados, relogio()) }));
         if (!todos) return ok({ pontos });
-        const contadas = (await cliente.query(SQL_POR_LEVANTAR, [tenantId, [...ESTADOS_CONCLUIDOS]])).rows;
+        const contadas = (await cliente.query(SQL_POR_LEVANTAR, [tenantId, JA_NAO_SE_LEVANTAM])).rows;
         return ok({ pontos, porLevantar: Object.fromEntries(contadas.map((l) => [String(l["id"]), Number(l["quantas"])])) });
       });
     },

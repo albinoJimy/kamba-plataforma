@@ -331,7 +331,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: trinta e quatro rotas e trinta e três
+   * Um `app.use` e não uma linha em cada rota: N rotas e N - 1
    * verificações era a última a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */

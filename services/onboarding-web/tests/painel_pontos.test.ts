@@ -179,6 +179,8 @@ test("KAM-474: a página mostra os dias marcados, as encomendas por levantar e o
   assert.match(corpo, /Há 3 encomendas por levantar/);
   assert.match(corpo, /Há 1 encomenda por levantar/);
   assert.match(corpo, /Não há encomendas por levantar/);
+  // Fechar todos conta também as dos outros: o aviso deles está noutro cartão, recolhido.
+  assert.match(corpo, /Em todos os pontos activos \(encomendas por levantar em todos: 4\)/);
   assert.match(corpo, /A lista pode não estar completa/);
   // «Todos» são os activos: o desligado não se marca às escondidas.
   assert.ok(corpo.includes(`data-todos="[&quot;${PONTO.id}&quot;,&quot;${TENANT_A}&quot;]"`));
@@ -254,6 +256,14 @@ test("com a flag desligada as três rotas dão 404, e o menu não mostra a pági
     if (antes === undefined) delete process.env["COM_PONTOS_DE_LEVANTAMENTO"];
     else process.env["COM_PONTOS_DE_LEVANTAMENTO"] = antes;
   }
+});
+
+test("um COM anterior ao KAM-474 não conta as encomendas, e a página cala-se em vez de dizer que não há", async () => {
+  const com = new ComercioPorHttp("http://com:3002", "x", async () => Response.json({ tipo: "ok", valor: { pontos: [PONTO] } }));
+  assert.deepEqual(await com.listarPontos(TENANT_A, { id: CASO_A, traceId: "t" }), { tipo: "ok", valor: [PONTO] });
+  const d = new Duplo();
+  d.pontos = [PONTO];
+  assert.doesNotMatch(await (await montar(d).fetch(get())).text(), /encomendas por levantar/);
 });
 
 test("o cliente do COM pede todos, e grava com os nomes da API", async () => {

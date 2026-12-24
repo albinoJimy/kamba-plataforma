@@ -9293,6 +9293,11 @@ MUTACOES = [
      "  const marcados = diasMarcados.map(lerPeriodo);",
      "  const marcados = diasMarcados.map(lerPeriodo).slice(0, 0);",
      "tests_entrada"),
+    # `test_hoje_e_o_dia_marcado_e_nao_o_da_semana`.
+    ("dias marcados: o `hoje` ignora-os", "services/agr/src/kamba_agr/tls/levantamento.py",
+     '    dia = next(marcado, ponto["horario"][hoje.weekday()])\n',
+     '    dia = ponto["horario"][hoje.weekday()]\n',
+     "agr_unit"),
     # Marca-se nos pontos que se acham, e o dono julga que ficou em todos.
     ("dias marcados: um ponto que falta nao trava os outros", "services/com/src/levantamento/pontos.ts",
      '  if (lidos.length !== ids.length) return erro("NOT_FOUND");\n',

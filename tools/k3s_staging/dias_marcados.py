@@ -1,13 +1,14 @@
 """Um dia que o dono fecha, na conversa do cliente, em `staging` (KAM-474).
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2, as mensagens da `consulta` e a compra da `pontos_na_conversa`.
-Corre com a loja de ensaio com um so ponto activo, o que a `levantamento` deixa.
+Corre com a loja de ensaio com um so ponto activo, o que a `levantamento` deixa, e sem dias marcados: um dia vizinho
+fechado juntava-se ao da medicao na mesma frase, e o que se repoe no fim e a lista vazia.
 
 1. a flag dos pontos esta ligada em cada Pod do AGR, e a loja tem um so ponto activo;
 2. um cliente compra: o resumo diz a partir de quando se levanta;
 3. o dono fecha esse dia: o carrinho passa a dizer um dia depois, e que a loja fecha nesse;
 4. a morada da loja diz o mesmo dia fechado: e a outra leitura, a que nao passa pelo COM;
-5. o dono desmarca, e o ponto fica com os dias que tinha.
+5. o dono desmarca, e o ponto volta a nao ter dias marcados.
 
 **Nao fica encomenda nenhuma**, e o contacto limpa-se no fim. O dia desmarca-se mesmo quando a medicao falha a meio.
 
@@ -19,8 +20,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import aplicar, carrinho, consulta, conversa, jornada, levantamento, pontos_na_conversa, stock, valores
-
-TEMPO_S = 900
 
 MEDICAO = r'''
 import datetime, re
@@ -47,6 +46,8 @@ def medir_os_dias_marcados():
     exigir("a loja tem um ponto", len(activos) == 1, "a medicao pede um so ponto activo: corra antes a `levantamento`",
            activos=len(activos))
     loja = activos[0]
+    exigir("o ponto sem dias marcados", loja["diasMarcados"] == [], "inconclusivo: retire no painel os dias marcados",
+           dias=loja["diasMarcados"])
     cliente = Cliente()
     cliente.consentir("ola")
     r = comprar(cliente)
@@ -63,11 +64,18 @@ def medir_os_dias_marcados():
         exigir("a morada diz o dia fechado", fechado in r["texto"], "a informacao da loja nao diz o dia fechado",
                reply_id=r["id"])
     finally:
-        marcar(loja, prometido, None)
+        for falta in (2, 1, 0):
+            try:
+                marcar(loja, prometido, None)
+                break
+            except Exception:
+                if not falta:
+                    raise
+                time.sleep(5)
         dias = no_com("/internal/pickup-points", todos=False)["pontos"][0]["diasMarcados"]
-        emitir("reposicao", dias == loja["diasMarcados"], dias=dias)
-    if dias != loja["diasMarcados"]:
-        raise Falhou("o ponto nao ficou com os dias que tinha")
+        emitir("reposicao", dias == [], dias=dias)
+    if dias:
+        raise Falhou("o ponto ficou com dias marcados")
     r = escrever(cliente, "ver carrinho")
     exigir("desmarcado", fechado not in r["texto"] and dia_da_previsao(r["texto"]) is not None,
            "a conversa continua a dizer o dia fechado", reply_id=r["id"])
@@ -90,4 +98,4 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=TEMPO_S)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=jornada.TEMPO_DO_GUIAO)

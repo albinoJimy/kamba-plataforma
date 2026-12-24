@@ -58,6 +58,8 @@ class NoComDias(No):
             return super().com(servico, codigo, entrada)
         self.marcacoes += 1
         corpo = pedido["corpo"]
+        if self.defeito == "cai uma vez" and self.marcacoes == 2:
+            raise OSError("o Pod reiniciou")
         fecha = corpo["horas"] is not None or self.defeito == "nao desmarca"
         self.pontos["loja"]["diasMarcados"] = [f"{corpo['de']}/{corpo['ate']}="] if fecha else []
         return mock.Mock(stdout=json.dumps({"http": 200, "corpo": {"valor": {"pontos": []}}}), returncode=0)
@@ -87,6 +89,18 @@ class TestMedicao(unittest.TestCase):
                 self.assertFalse(no.emitidos[passo], no.emitidos)
                 if defeito != "nao desmarca":
                     self.assertEqual(no.pontos["loja"]["diasMarcados"], [])
+
+    def test_uma_falha_ao_desmarcar_repete_se(self) -> None:
+        no = NoComDias("cai uma vez")
+        with mock.patch("time.sleep"):
+            self.assertTrue(no.correr(), no.emitidos)
+        self.assertEqual((no.marcacoes, no.pontos["loja"]["diasMarcados"]), (3, []))
+
+    def test_com_um_dia_ja_marcado_nao_lhe_toca(self) -> None:
+        no = NoComDias()
+        no.pontos["loja"]["diasMarcados"] = ["2026-12-26/2026-12-26=10:00-14:00"]
+        self.assertFalse(no.correr())
+        self.assertEqual((no.marcacoes, no.nascidos), (0, 0))
 
     def test_sem_a_flag_num_pod_nao_comeca(self) -> None:
         no = NoComDias(flags=("ligada", ""))
