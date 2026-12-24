@@ -271,7 +271,9 @@ async def propor_linhas(
     """
     linhas = dict(linhas)
     if deps.entrega and entrega is None:
-        entrega = escolha_de(estado) or {"modo": None}
+        # Sem carrinho a que juntar, a compra e outra: a escolha e a morada da anterior nao passam para ela.
+        herda = vivo is not None or _deste_turno(estado)
+        entrega = (escolha_de(estado) if herda else None) or {"modo": None}
     if deps.pontos:
         ponto = ponto or (vivo or {}).get("levantamento_ponto_id")
     if deps.pontos and ponto is None and _deste_turno(estado):
@@ -366,14 +368,17 @@ async def propor_linhas(
     lida = proposta.data.get("entrega")
     if entrega is not None:
         carrinho["entrega"] = {
-            **{c: v for c, v in entrega.items() if c not in ("avisos", "feito_em")},
+            **{c: v for c, v in entrega.items() if c not in ("avisos", "feito_em", "pergunta")},
             # O turno em que se fez a pergunta: a resposta escrita e a mensagem a seguir.
             "turno": int(estado.get("turn_seq") or 0),
+            "em": deps.relogio(),
         }
         if ja_respondeu(estado):
             carrinho["entrega"]["feito_em"] = estado["turn_id"]
         carrinho["entrega_esperada_minor"] = lida["taxa_minor"] if lida else 0
         carrinho["morada_id"] = entrega.get("morada_id")
+        # A zona de que o total leva a taxa. A da `entrega` muda antes da proposta seguinte.
+        carrinho["zona_cotada"] = lida["zona_id"] if lida else None
     mudou_o_preco = bool(vivo) and _mudou_o_preco(vivo, carrinho)
     if mudou_o_preco:
         avisos = (*avisos, PRICE_CHANGED)
@@ -419,7 +424,7 @@ def _mudou_o_preco(vivo: Mapping[str, Any], novo: Mapping[str, Any]) -> bool:
     # Sem total: o guardado voltou com linhas a menos, e o dele somava outras.
     if vivo.get("total_minor") is None or not mesmas:
         return False
-    if (vivo.get("entrega") or {}).get("zona_id") == (novo.get("entrega") or {}).get("zona_id"):
+    if vivo.get("zona_cotada") == novo.get("zona_cotada"):
         return vivo["total_minor"] != novo["total_minor"]
     # KAM-395. Com outra zona o total muda porque o cliente a escolheu: comparam-se os artigos.
     return _so_os_artigos(vivo) != _so_os_artigos(novo)
@@ -643,7 +648,7 @@ async def mostrar_a_entrega(deps: Dependencias, estado: Mapping[str, Any]) -> di
     """O passo seguinte ao que o cliente escreveu, ou a localizacao que mandou (KAM-395)."""
     escolha = escolha_de(estado)
     return await mostrar_outra_vez(
-        deps, estado, *(escolha.get("avisos") or ()), entrega=escolha, pergunta={}
+        deps, estado, *(escolha.get("avisos") or ()), entrega=escolha, pergunta=escolha.get("pergunta") or {}
     )
 
 

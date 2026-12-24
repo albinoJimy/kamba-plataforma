@@ -410,7 +410,10 @@ AVISOS_DO_MEIO: Final = (MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL)
 #: * `PIN_POR_LER` — a localizacao nao ficou guardada;
 #: * `ENTREGA_POR_LER` — o COM nao respondeu. **Nao e um `UPSTREAM_*`**, pela razao do
 #:   `CARRINHO_POR_ACTUALIZAR`;
-#: * `MORADA_POR_REPETIR` — a encomenda nao nasceu porque a morada ja nao servia.
+#: * `MORADA_POR_REPETIR` — a encomenda nao nasceu porque a morada ja nao servia;
+#: * `SEM_LEVANTAMENTO` — o cliente quer levantar, e a loja so entrega;
+#: * `MORADA_ANTES_DA_ZONA` — a rua veio antes da zona, e sem ela nao se guarda;
+#: * `ENTREGA_OUTRA_MENSAGEM` — a morada ficou guardada, e a mensagem ao lado ficou por tratar.
 SEM_ENTREGA: Final = "SEM_ENTREGA"
 ZONA_INDISPONIVEL: Final = "ZONA_INDISPONIVEL"
 ZONA_POR_ESCOLHER: Final = "ZONA_POR_ESCOLHER"
@@ -420,6 +423,9 @@ PIN_ANTES_DA_ZONA: Final = "PIN_ANTES_DA_ZONA"
 PIN_POR_LER: Final = "PIN_POR_LER"
 ENTREGA_POR_LER: Final = "ENTREGA_POR_LER"
 MORADA_POR_REPETIR: Final = "MORADA_POR_REPETIR"
+SEM_LEVANTAMENTO: Final = "SEM_LEVANTAMENTO"
+MORADA_ANTES_DA_ZONA: Final = "MORADA_ANTES_DA_ZONA"
+ENTREGA_OUTRA_MENSAGEM: Final = "ENTREGA_OUTRA_MENSAGEM"
 AVISOS_DA_ENTREGA: Final = (
     SEM_ENTREGA,
     ZONA_INDISPONIVEL,
@@ -430,6 +436,9 @@ AVISOS_DA_ENTREGA: Final = (
     PIN_POR_LER,
     ENTREGA_POR_LER,
     MORADA_POR_REPETIR,
+    SEM_LEVANTAMENTO,
+    MORADA_ANTES_DA_ZONA,
+    ENTREGA_OUTRA_MENSAGEM,
 )
 
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao

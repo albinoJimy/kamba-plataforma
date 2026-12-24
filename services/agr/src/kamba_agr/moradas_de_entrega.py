@@ -100,14 +100,15 @@ class MoradasPeloCom:
             tem_pin=lido.get("tem_pin") is True,
         )
 
-    def zona_do_destino(self, *, tenant_id: str, turn_id: str, destino: str) -> tuple[str, str | None]:
-        """`("uma", zona_id)`, `("varias", None)` ou `("nenhuma", None)`. Na duvida o COM nao escolhe."""
+    def zona_do_destino(self, *, tenant_id: str, turn_id: str, destino: str) -> tuple[str, dict[str, Any] | None]:
+        """`("uma", {id, bairros})`, `("varias", None)` ou `("nenhuma", None)`. Na duvida o COM nao escolhe."""
         lido = self._chamar(
             ROTA_DAS_ZONAS, tenant_id, turn_id, {"todas": False, "destino": destino[:MAXIMO_DO_DESTINO]}
         ).get("destino")
         resultado = lido.get("resultado") if isinstance(lido, Mapping) else None
         if resultado == "uma":
-            return "uma", str(lido["zona"]["id"])
+            zona = lido["zona"]
+            return "uma", {"id": str(zona["id"]), "bairros": tuple(str(b) for b in zona.get("bairros") or ())}
         if resultado not in ("varias", "nenhuma"):
             raise MoradaPorGuardar()
         return resultado, None

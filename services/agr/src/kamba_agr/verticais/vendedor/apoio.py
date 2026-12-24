@@ -383,6 +383,8 @@ def _mensagens_deste_turno(estado: Mapping[str, Any]) -> list[str]:
         conteudo = mensagem.get("content") if e_mapa else getattr(mensagem, "content", "")
         if quem in ids and isinstance(conteudo, str) and conteudo.strip():
             textos.append(conteudo)
+    if not textos and estado.get("input_kind") == "location":
+        return []  # KAM-395: uma localizacao nao tem texto, e a frase de ontem nao fala por ela
     return textos or [_texto_do_cliente(estado)]
 
 

@@ -10,11 +10,14 @@ sem referencia   -> rua e ponto de referencia  escrito | a localizacao do WhatsA
 O que o cliente escolheu vive em `cart["entrega"]`, e quem diz o que a loja oferece e o COM, em
 cada proposta. Mudar os artigos nao mexe na escolha; mudar de zona comeca outra morada.
 
+O que cada mensagem diz le-o o `leitura_da_entrega.py`; o que se faz com ela, pela pergunta que esta
+aberta, decide-se aqui.
+
 **A morada escrita nunca chega a um modelo, nem ao *checkpoint*.** O `turno.py` tira da janela o que
 o `separar_a_morada` diz que o pode ser, antes de o grafo gravar a entrada: fica `[MORADA]`, e o
 texto vai no `MORADAS_POR_GUARDAR`. O `ler_a_resposta`, no `guard_in`, entrega-o ao COM, que o cifra.
 O destino escrito («Viana») tem o mesmo tratamento. Se afinal era outra conversa, o texto volta a
-janela. Do `guard_in` em diante o turno so sabe que houve resposta (`feito_em`), e o `cart_build`
+janela, menos a morada que veio ao lado de outra mensagem. Do `guard_in` em diante o turno so sabe que houve resposta (`feito_em`), e o `cart_build`
 mostra o passo seguinte.
 
 shortcut: o que um audio disser entra pela transcricao, e nao passa pelo `separar_a_morada`; revê-se
@@ -30,6 +33,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final
 
 from ...dados_do_cliente import MARCA_DOS_DADOS
+from ...escolhas import resolver
 from ...guardas import regras
 from ...guardas.entrada import mascara_na_janela, textos_na_janela
 from ...moradas_de_entrega import MARCA_DA_MORADA, MAXIMO_DO_BAIRRO, MORADAS_POR_GUARDAR, MoradaPorGuardar
@@ -48,24 +52,41 @@ from ...tls import entrega as tls
 from .apoio import Dependencias
 from .arestas import (
     BAIRRO_DE_OUTRA_ZONA,
+    ENTREGA_OUTRA_MENSAGEM,
     ENTREGA_POR_LER,
     FORA_DAS_ZONAS,
     LISTA_ANTIGA,
+    MORADA_ANTES_DA_ZONA,
     PIN_ANTES_DA_ZONA,
     PIN_POR_LER,
+    QUAL_DAS_OPCOES,
     SEM_ENTREGA,
+    SEM_LEVANTAMENTO,
     ZONA_INDISPONIVEL,
     ZONA_POR_ESCOLHER,
 )
-from .guardado import pede_o_carrinho
-from .leitura import (
-    _CORTESIA,
-    e_saudacao,
-    intencao_por_regras,
-    nao_quer_cancelar,
-    pediu_cancelamento,
-    sem_acento_minusculo,
+from .leitura import sem_acento_minusculo
+from .leitura_da_entrega import (
+    ENTREGAR,
+    ESPERA,
+    FORA,
+    FRACO,
+    LEVANTAR,
+    MORADA,
+    MUDAR,
+    NADA,
+    NOUTRO_SITIO,
+    ORDEM,
+    PRECO,
+    SERVE,
+    Dito,
+    bairro_e_resto,
+    diz_onde,
+    juntas,
+    ler,
+    sitio_de,
 )
+from .perguntas import opcoes_abertas
 
 #: O que falta para o carrinho se poder confirmar, por esta ordem.
 MODALIDADE, ZONA, BAIRRO, REFERENCIA = FALTAS = ("modalidade", "zona", "bairro", "referencia")
@@ -75,30 +96,18 @@ POR_GUARDAR: Final = "por_guardar"
 #: As linhas da lista da Meta sao dez, e «Outra zona» ou «Outro bairro» e uma delas.
 ZONAS_POR_PAGINA: Final = 9
 BAIRROS_NA_LISTA: Final = 9
+#: O nome de um sitio, com o que se diz a volta dele. *Proposta*.
+PALAVRAS_DE_UM_SITIO: Final = 4
 
-_QUER_ENTREGA: Final = re.compile(
-    r"\b(?:entreg\w*|domicilio|(?:em|na minha|a minha) casa|receber|envi\w+|mand\w+|trag\w+|traz\w*)\b"
-)
-_QUER_LEVANTAR: Final = re.compile(r"\b(?:levant\w*|buscar|busco|(?:na|a|ir a) loja|passo ai|vou ai)\b")
-_NOUTRO_SITIO: Final = re.compile(
-    r"\b(?:noutr[oa]|em outr[oa]|outr[oa]) (?:sitio|lugar|lado|zona|local|municipio|provincia)\b"
-    r"|\bnao (?:e|fica|moro|vivo|estou) (?:ai|nessa zona|nesse sitio|la)\b"
-)
-#: O que so se diz de um sitio. E o que distingue a morada de outra conversa quando a pergunta ja
-#: nao foi a ultima coisa que se disse, ou quando as regras leem outra intencao na frase.
-_DE_MORADA: Final = re.compile(
-    r"\b(?:rua|avenida|av|travessa|largo|beco|estrada|quarteirao|bairro|casa|predio|edificio|bloco|"
-    r"apartamento|apto|andar|porta|portao|muro|esquina|rotunda|paragem|condominio|perto|proximo|"
-    r"junto|ao lado|em frente|atras|a seguir|depois d[aoe]s?|antes d[aoe]s?|ao pe)\b"
-)
+#: Durante quanto tempo um texto que so a pergunta explica («Cassenda», «casinha do Mateus») ainda lhe
+#: responde. *Proposta*, o prazo das perguntas do `identificacao.py`.
+PRAZO_DA_PERGUNTA_S: Final = 3_600
+#: E ate quando o que so se diz de um sitio ainda e a morada desta compra. *Proposta*: o prazo da
+#: morada por usar no COM (`HORAS_DA_MORADA_POR_USAR`).
+PRAZO_DA_MORADA_S: Final = 86_400
 
-#: «quero 2 perfumes para a minha casa» nao diz onde ela fica.
-_SEM_SITIO: Final = re.compile(r"\b(?:minha|nossa|em|de) casa\b")
-
-#: Um «ok» depois da pergunta da morada nao e uma morada.
-_SO_ACUSA: Final = re.compile(
-    r"^\W*(?:ok\w*|sim|nao|certo|esta bem|ta bom|combinado|pode ser|claro|perfeito|um momento|ja digo)\W*$"
-)
+#: O que pode levar um sitio, e por isso sai da conversa.
+_COM_UM_SITIO: Final = (MORADA, FRACO, NOUTRO_SITIO, SERVE)
 
 
 def _hash(zona_id: str, bairro: str) -> str:
@@ -171,19 +180,18 @@ def _seguinte(
 ) -> tuple[dict[str, Any], tuple[str, ...]]:
     """A `escolha` depois de se saber o que a loja oferece: o que so tem uma resposta nao se pergunta."""
     modalidades, zonas = lida["modalidades"], lida["zonas"]
-    nova = dict(escolha)
+    nova = dict(escolha, zonas_da_loja=len(zonas))
     avisos: tuple[str, ...] = ()
     if nova.get("modo") is not None and nova["modo"] not in modalidades:
-        if nova["modo"] == tls.ENTREGA:
-            avisos = (SEM_ENTREGA,)
-        nova = {"modo": None}
+        avisos = (SEM_ENTREGA if nova["modo"] == tls.ENTREGA else SEM_LEVANTAMENTO,)
+        nova = {"modo": None, "zonas_da_loja": len(zonas)}
     if nova.get("modo") is None and len(modalidades) == 1:
         nova = {**nova, "modo": modalidades[0]}
     if nova.get("modo") != tls.ENTREGA:
         return nova, avisos
     zona = next((z for z in zonas if z["id"] == nova.get("zona_id")), None)
     if nova.get("zona_id") and zona is None:
-        nova, avisos = _sem_zona(), (*avisos, ZONA_INDISPONIVEL)
+        nova, avisos = _sem_zona(zonas_da_loja=len(zonas)), (*avisos, ZONA_INDISPONIVEL)
     if zona is None and len(zonas) == 1 and not nova.get("recusou"):
         # Uma so zona nao se pergunta: diz-se, com o preco, e o cliente pode dizer que e noutra.
         zona = zonas[0]
@@ -260,11 +268,11 @@ async def _guardar(
             if erro.motivo == tls.ZONA_INDISPONIVEL:
                 return _sem_zona(), (ZONA_INDISPONIVEL,)
             if erro.motivo == tls.BAIRRO_DE_OUTRA_ZONA and bairro is not None:
-                resultado, outra = await _zona_do_destino(deps, estado, bairro)
-                if resultado == "uma" and outra != zona_id:
+                _, outra = await _zona_do_destino(deps, estado, bairro)
+                if outra is not None and outra["id"] != zona_id:
                     # O preco e o da zona certa, e o cliente ve-o antes de confirmar.
-                    zona_id, morada_id, avisos = str(outra), None, (BAIRRO_DE_OUTRA_ZONA,)
-                    nova = _sem_zona(zona_id=zona_id)
+                    zona_id, morada_id, avisos = outra["id"], None, (BAIRRO_DE_OUTRA_ZONA,)
+                    nova = _sem_zona(zona_id=zona_id, bairros=outra["bairros"])
                     continue
                 return _sem_zona(recusou=True), (ZONA_POR_ESCOLHER,)
             break
@@ -280,7 +288,7 @@ async def _guardar(
 
 async def _zona_do_destino(
     deps: Dependencias, estado: Mapping[str, Any], destino: str
-) -> tuple[str, str | None]:
+) -> tuple[str, dict[str, Any] | None]:
     """Levanta `MoradaPorGuardar` se o COM nao responde."""
     return await asyncio.to_thread(
         deps.moradas.zona_do_destino,
@@ -357,47 +365,19 @@ def _do_cliente_neste_turno(estado: Mapping[str, Any]) -> list[tuple[str, str]]:
     return lidas[::-1]
 
 
-def _mascarar(estado: Mapping[str, Any]) -> list[Any]:
-    return mascara_na_janela([quem for quem, _ in _do_cliente_neste_turno(estado)], MARCA_DA_MORADA)
+def _mascarar(quais: Sequence[str]) -> list[Any]:
+    return mascara_na_janela(list(quais), MARCA_DA_MORADA)
 
 
-def _e_de_morada(texto: str) -> bool:
-    return _DE_MORADA.search(_SEM_SITIO.sub(" ", sem_acento_minusculo(texto))) is not None
-
-
-def _e_outro_assunto(texto: str) -> bool:
-    """Se a frase e uma pergunta, ou pede o que tem regras proprias: essas mandam."""
-    return (
-        "?" in texto
-        or pediu_cancelamento(texto)
-        or nao_quer_cancelar(texto)
-        or pede_o_carrinho(texto)
-        or (intencao_por_regras(texto) == "humano" and not _e_de_morada(texto))
-    )
-
-
-def _uteis(textos: Sequence[str]) -> list[str]:
-    return [
-        t
-        for t in textos
-        if not e_saudacao(t)
-        and not any(vazia.match(sem_acento_minusculo(t)) for vazia in (_CORTESIA, _SO_ACUSA))
-    ]
-
-
-def _pode_ser_morada(escolha: Mapping[str, Any], textos: Sequence[str], logo_a_seguir: bool) -> bool:
-    """Se algum dos textos pode dizer para onde vai a encomenda. Peca por excesso: o
-    `com_o_que_se_tirou` repoe o que afinal nao era.
+def _pode_ter_um_sitio(escolha: Mapping[str, Any], ditos: Sequence[Dito], logo_a_seguir: bool) -> tuple[bool, ...]:
+    """Quais das mensagens dizem, ou podem dizer, para onde vai a encomenda. Peca por excesso: o
+    `ler_a_resposta` repoe na janela o que afinal era outra conversa.
     """
-    uteis = _uteis(textos)
-    if not uteis or any(_e_outro_assunto(t) for t in uteis):
-        return False
-    texto = "\n".join(uteis)
-    if _e_de_morada(texto):
-        return escolha.get("modo") != tls.LEVANTAMENTO
-    if not logo_a_seguir or escolha.get("modo") != tls.ENTREGA:
-        return False
-    return em_falta(escolha) is not None or _NOUTRO_SITIO.search(sem_acento_minusculo(texto)) is not None
+    if escolha.get("modo") == tls.LEVANTAMENTO:
+        return (False,) * len(ditos)
+    falta = em_falta(escolha)
+    fraco = (logo_a_seguir and falta is not None) or falta in (ZONA, BAIRRO)
+    return tuple(d.tipo == MORADA or (d.tipo in _COM_UM_SITIO and (fraco or d.tipo == NOUTRO_SITIO)) for d in ditos)
 
 
 def separar_a_morada(guardado: Mapping[str, Any], turn_id: str, textos: Sequence[str]) -> tuple[bool, ...]:
@@ -407,30 +387,41 @@ def separar_a_morada(guardado: Mapping[str, Any], turn_id: str, textos: Sequence
     fica: segue o caminho delas.
     """
     escolha = escolha_de(guardado)
-    sem_nada = (False,) * len(textos)
     if not escolha:
-        return sem_nada
-    repetido = escolha.get("feito_em") == turn_id
-    logo_a_seguir = int(guardado.get("turn_seq") or 0) == int(escolha.get("turno") or 0)
-    if not repetido and not _pode_ser_morada(escolha, textos, logo_a_seguir):
-        return sem_nada
-    return tuple(regras.veredicto_por_regras(t) in (None, "ok") for t in textos)
+        return (False,) * len(textos)
+    ditos = [ler(t) for t in textos]
+    if escolha.get("feito_em") == turn_id:
+        sao = tuple(d.tipo in _COM_UM_SITIO for d in ditos)
+    else:
+        logo_a_seguir = int(guardado.get("turn_seq") or 0) == int(escolha.get("turno") or 0)
+        sao = _pode_ter_um_sitio(escolha, ditos, logo_a_seguir)
+    return tuple(e and regras.veredicto_por_regras(t) in (None, "ok") for e, t in zip(sao, textos, strict=True))
 
 
 def com_o_que_se_tirou(
     deps: Dependencias, estado: dict[str, Any]
 ) -> tuple[dict[str, Any], list[Any]]:
-    """`(estado, mensagens)`: o estado do turno com os textos que o `turno.py` tirou, e eles."""
+    """`(estado, mensagens)`: o estado do turno com os textos que o `turno.py` tirou, e os que voltam a
+    janela se afinal eram outra conversa.
+
+    **Uma morada nao volta** quando o lote traz outra mensagem para tratar: «cancela» depois da rua
+    larga o carrinho, e a rua continua fora da conversa.
+    """
     tirados = MORADAS_POR_GUARDAR.get() if deps.entrega else {}
-    ids = set(estado.get("mensagens_do_turno") or ())
-    por_id = {m.id: m for m in textos_na_janela({i: t for i, t in tirados.items() if i in ids})}
+    do_turno = estado.get("mensagens_do_turno") or ()
+    por_id = {m.id: m for m in textos_na_janela({i: t for i, t in tirados.items() if i in set(do_turno)})}
     if not por_id:
         return estado, []
     janela = [
         por_id.get(m.get("id") if isinstance(m, Mapping) else getattr(m, "id", None), m)
         for m in estado.get("messages") or ()
     ]
-    return dict(estado, messages=janela), list(por_id.values())
+    completo = dict(estado, messages=janela)
+    moradas = {quem for quem, t in _do_cliente_neste_turno(completo) if ler(t).tipo == MORADA}
+    ha_mais = any(
+        quem not in moradas and ler(t).tipo != NADA for quem, t in _do_cliente_neste_turno(completo)
+    )
+    return completo, [m for i, m in por_id.items() if not (ha_mais and i in moradas)]
 
 
 async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -446,24 +437,35 @@ async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[
     tipo = estado.get("input_kind")
     if not deps.entrega or not escolha or tipo not in ("text", "audio", "location"):
         return None
-    if ja_respondeu(estado):
-        return {"messages": _mascarar(estado)}  # o *job* repetido: ja esta guardado
-    renovado = dict(estado["cart"], expira_at=deps.relogio() + deps.ttl_do_carrinho_s)
-    if carrinho_vivo(deps, dict(estado, cart=renovado)) is None:
+    lidas = [(quem, t, ler(t)) for quem, t in _do_cliente_neste_turno(estado)]
+    if ja_respondeu(estado):  # o *job* repetido: ja esta guardado
+        return {"messages": _mascarar([quem for quem, _, d in lidas if d.tipo in _COM_UM_SITIO])}
+    agora = deps.relogio()
+    ha = agora - float(escolha.get("em") or 0)
+    renovado = dict(estado["cart"], expira_at=agora + deps.ttl_do_carrinho_s)
+    if ha > PRAZO_DA_MORADA_S or carrinho_vivo(deps, dict(estado, cart=renovado)) is None:
         return None
-    logo_a_seguir = int(estado.get("turn_seq") or 0) - int(escolha.get("turno") or 0) == 1
-    textos = [t for _, t in _do_cliente_neste_turno(estado)]
-    if textos:
-        lido = await _pelo_texto(deps, estado, escolha, textos, logo_a_seguir)
+    turno = int(estado.get("turn_seq") or 0)
+    logo_a_seguir = turno - int(escolha.get("turno") or 0) == 1 and ha <= PRAZO_DA_PERGUNTA_S
+    consumidas: tuple[str, ...] = ()
+    if lidas:
+        lido = await _pelo_texto(deps, estado, escolha, lidas, logo_a_seguir)
+        if lido is None:
+            return None
+        nova, avisos, consumidas = lido
     elif tipo == "location":
-        lido = await _pelo_pin(deps, estado, escolha, logo_a_seguir)
+        do_pin = await _pelo_pin(deps, estado, escolha, logo_a_seguir)
+        if do_pin is None:
+            return None
+        nova, avisos = do_pin
     else:
-        lido = None
-    if lido is None:
         return None
-    nova, avisos = lido
-    nova = {**nova, "feito_em": estado["turn_id"], "avisos": avisos}
-    return {"cart": dict(renovado, entrega=nova), **({"messages": _mascarar(estado)} if textos else {})}
+    # O `turno` e o `em` ja aqui: se a proposta a seguir falhar, a resposta seguinte ainda se le.
+    nova = {**nova, "feito_em": estado["turn_id"], "avisos": avisos, "turno": turno, "em": agora}
+    return {
+        "cart": dict(renovado, entrega=nova),
+        **({"messages": _mascarar(consumidas)} if consumidas else {}),
+    }
 
 
 async def _pelo_pin(
@@ -478,75 +480,203 @@ async def _pelo_pin(
     return None
 
 
+Lido = tuple[dict[str, Any], tuple[str, ...]]
+
+
 async def _pelo_texto(
     deps: Dependencias,
     estado: Mapping[str, Any],
     escolha: Mapping[str, Any],
-    textos: list[str],
+    lidas: Sequence[tuple[str, str, Dito]],
     logo_a_seguir: bool,
-) -> tuple[dict[str, Any], tuple[str, ...]] | None:
+) -> tuple[dict[str, Any], tuple[str, ...], tuple[str, ...]] | None:
+    """`(escolha, avisos, ids das mensagens tratadas)`, ou `None` se o turno e doutro no."""
     from .frases_do_carrinho import pedido_escrito
 
-    uteis = _uteis(textos)
-    if not uteis or any(_e_outro_assunto(t) for t in uteis):
+    uteis = [(quem, t, d) for quem, t, d in lidas if d.tipo != NADA]
+    tipos = {d.tipo for _, _, d in uteis}
+    if not uteis or ORDEM in tipos:
         return None
-    if deps.varias_linhas and pedido_escrito(deps, estado) is not None:
-        return None  # «tira a camisa», «ver carrinho»
-    texto = "\n".join(uteis)
-    dito = sem_acento_minusculo(texto)
-    falta = em_falta(escolha)
-    # Uma frase em que as regras leem outra intencao so e resposta se fala de um sitio.
-    sem_outra_intencao = _e_de_morada(texto) or intencao_por_regras(texto) in (None, "outro")
-    if not logo_a_seguir:
-        if falta in (BAIRRO, REFERENCIA) and _e_de_morada(texto) and intencao_por_regras(texto) is None:
-            return await _juntar(deps, estado, escolha, falta, texto)
-        return None
-    if falta == MODALIDADE:
-        quer, levanta = _QUER_ENTREGA.search(dito), _QUER_LEVANTAR.search(dito)
-        if bool(quer) == bool(levanta) or re.search(r"\bnao\b", dito):
-            return None
-        if levanta:
-            return {"modo": tls.LEVANTAMENTO}, ()
-        return _sem_zona(**({"recusou": True} if escolha.get("recusou") else {})), ()
-    noutro_sitio = escolha.get("modo") == tls.ENTREGA and _NOUTRO_SITIO.search(dito) is not None
-    if falta == ZONA or noutro_sitio:
-        try:
-            resultado, zona_id = await _zona_do_destino(deps, estado, texto)
-        except MoradaPorGuardar:
-            return dict(escolha), (ENTREGA_POR_LER,)
-        if resultado == "uma":
-            return _sem_zona(zona_id=zona_id), ()
-        if resultado == "varias":
-            return _sem_zona(recusou=True), (ZONA_POR_ESCOLHER,)
-        if not noutro_sitio and not sem_outra_intencao:
-            return None
-        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)
-    if falta in (BAIRRO, REFERENCIA):
-        return await _juntar(deps, estado, escolha, falta, texto) if sem_outra_intencao else None
-    if (
-        falta is None
-        and escolha.get("modo") == tls.ENTREGA
-        and not escolha.get("referencia")
-        and _e_de_morada(texto)
+    if logo_a_seguir and len(uteis) == 1:
+        quem, texto, _ = uteis[0]
+        escolhida = await _pela_lista(deps, estado, texto)
+        if escolhida is not None:
+            nova, avisos = escolhida
+            return nova, avisos, (quem,)
+    if MORADA not in tipos and (
+        FORA in tipos or (deps.varias_linhas and pedido_escrito(deps, estado) is not None)
     ):
-        # O pin chegou primeiro e completou a morada: o texto a seguir e da mesma.
-        return await _juntar(deps, estado, escolha, REFERENCIA, texto)
-    return None
+        return None  # «tira a camisa», «quanto custa?»: a pergunta da entrega volta a seguir
+    nova, avisos, tratadas = dict(escolha), (), []
+    ficou = False
+    for ids, dito in juntas([(quem, d) for quem, _, d in uteis]):
+        lido = None if dito.tipo == FORA else await _aplicar(deps, estado, nova, dito, logo_a_seguir)
+        if lido is None:
+            ficou = True
+            continue
+        nova, ditos = lido
+        avisos, ficou = (*avisos, *ditos), ficou or dito.resto
+        tratadas.extend(ids)
+    if not tratadas:
+        return None
+    if ficou:
+        avisos = (*avisos, ENTREGA_OUTRA_MENSAGEM)
+    return nova, tuple(dict.fromkeys(avisos)), tuple(tratadas)
 
 
-async def _juntar(
-    deps: Dependencias, estado: Mapping[str, Any], escolha: Mapping[str, Any], falta: str, texto: str
-) -> tuple[dict[str, Any], tuple[str, ...]]:
-    if falta == REFERENCIA:
-        return await _guardar(deps, estado, escolha, referencia=texto)
-    # «Cassenda, rua 5, casa azul»: o primeiro pedaco e o bairro, e o resto tambem serve.
-    bairro, separador, resto = texto.partition(",") if "," in texto else texto.partition("\n")
+async def _pela_lista(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> Lido | None:
+    """O que a frase escolhe das opcoes **desta** etapa que estao no ecra: «Levantar na loja», «o segundo».
+
+    Aqui um numero solto e a posicao, mesmo com um artigo a vista: a pergunta no ecra e a zona.
+    """
+    aberta = await opcoes_abertas(deps, estado)
+    if aberta is None or not any(toque_na_entrega(o.id) for o in aberta.opcoes):
+        return None
+    ditas = [o.id for o in resolver(texto, aberta, numero_e_posicao=True)]
+    if not ditas or not all(toque_na_entrega(i) for i in ditas):
+        return None
+    if len(ditas) > 1:
+        return escolha_de(estado), (QUAL_DAS_OPCOES,)
+    nova, avisos, pergunta = await escolher_por_toque(deps, estado, ditas[0])
+    return {**nova, "pergunta": pergunta}, avisos
+
+
+async def _aplicar(
+    deps: Dependencias, estado: Mapping[str, Any], escolha: dict[str, Any], dito: Dito, logo_a_seguir: bool
+) -> Lido | None:
+    """A `escolha` depois de **uma** mensagem, ou `None` se ela nao e desta etapa."""
+    falta, tipo = em_falta(escolha), dito.tipo
+    a_entregar = escolha.get("modo") == tls.ENTREGA
+    if tipo == LEVANTAR:
+        return {"modo": tls.LEVANTAMENTO}, ()
+    if tipo == MUDAR:
+        if dito.texto and falta is None:
+            return None  # «mudei de ideias» com o carrinho completo pode ser sobre os artigos
+        return {"modo": None, "recusou": True}, ()
+    if tipo == ENTREGAR:
+        if a_entregar:
+            return (escolha, ()) if falta is not None and logo_a_seguir else None
+        if falta is None and not logo_a_seguir:
+            return None
+        return _sem_zona(**({"recusou": True} if escolha.get("recusou") else {})), ()
+    if tipo == ESPERA:
+        return (escolha, ()) if falta is not None and logo_a_seguir else None
+    if tipo == PRECO:
+        if falta == MODALIDADE:
+            return _sem_zona(), ()  # a lista das zonas e a resposta: leva o preco de cada uma
+        return (escolha, ()) if a_entregar and (falta is not None or logo_a_seguir) else None
+    if tipo == SERVE:
+        return await _pelo_destino(deps, estado, escolha, dito.texto) if falta in (MODALIDADE, ZONA) else None
+    if tipo == NOUTRO_SITIO:
+        if not a_entregar:
+            return None
+        if dito.texto:
+            return await _pelo_destino(deps, estado, escolha, dito.texto)
+        ja_viu_todas = falta == ZONA or escolha.get("zonas_da_loja") == 1
+        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,) if ja_viu_todas else ()
+    if tipo == MORADA:
+        return await _pela_morada(deps, estado, escolha, dito.texto, logo_a_seguir)
+    return await _pelo_texto_fraco(deps, estado, escolha, dito.texto, logo_a_seguir)
+
+
+async def _pela_morada(
+    deps: Dependencias, estado: Mapping[str, Any], escolha: dict[str, Any], texto: str, logo_a_seguir: bool
+) -> Lido | None:
+    """O que so se diz de um sitio. Escrita em bocados ou corrigida depois, a referencia acrescenta-se."""
+    falta = em_falta(escolha)
+    if escolha.get("modo") == tls.LEVANTAMENTO or (falta == MODALIDADE and not logo_a_seguir):
+        return None
+    if falta == BAIRRO:
+        return await _o_bairro(deps, estado, escolha, texto)
+    sitio, resto = bairro_e_resto(texto, ())
+    if falta in (MODALIDADE, ZONA):
+        if not sitio:
+            return _sem_zona(**({"recusou": True} if escolha.get("recusou") else {})), (MORADA_ANTES_DA_ZONA,)
+        return await _pelo_destino(deps, estado, escolha, sitio, resto)
+    if sitio and diz_onde(texto):
+        outra = await _outra_zona(deps, estado, escolha, sitio, resto)
+        if outra is not None:
+            return outra
+    return await _guardar(deps, estado, escolha, referencia=texto)
+
+
+async def _pelo_texto_fraco(
+    deps: Dependencias, estado: Mapping[str, Any], escolha: dict[str, Any], texto: str, logo_a_seguir: bool
+) -> Lido | None:
+    """Um texto que so responde por a pergunta ter sido agora: «Cassenda», «é no Benfica»."""
+    falta, onde = em_falta(escolha), diz_onde(texto)
+    if not logo_a_seguir:
+        # Depois de outra conversa so conta o nome certo de uma zona ou de um bairro.
+        if falta == ZONA and len(texto.split()) <= PALAVRAS_DE_UM_SITIO:
+            nova, avisos = await _pelo_destino(deps, estado, escolha, sitio_de(texto))
+            return (nova, avisos) if nova.get("zona_id") else None
+        if falta == BAIRRO and bairro_e_resto(texto, bairros := tuple(escolha.get("bairros") or ()))[0] in bairros:
+            return await _o_bairro(deps, estado, escolha, texto)
+        return None
+    if falta == BAIRRO:
+        return await _o_bairro(deps, estado, escolha, texto)
+    if falta == ZONA or (falta == MODALIDADE and onde):
+        sitio, resto = bairro_e_resto(texto, ())
+        return await _pelo_destino(deps, estado, escolha, sitio, resto)
+    if falta != REFERENCIA:
+        return None
+    if onde or len(texto.split()) <= PALAVRAS_DE_UM_SITIO:
+        outra = await _outra_zona(deps, estado, escolha, *bairro_e_resto(texto, ()))
+        if outra is not None:
+            return outra
+        if onde and escolha.get("zonas_da_loja") == 1:
+            # A zona foi a unica da loja, e nao uma escolha dele: «é no Benfica» diz que e noutro sitio.
+            return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)
+    return await _guardar(deps, estado, escolha, referencia=texto)
+
+
+async def _pelo_destino(
+    deps: Dependencias, estado: Mapping[str, Any], escolha: Mapping[str, Any], sitio: str, resto: str = ""
+) -> Lido:
+    """A zona do sitio escrito, e o que veio com ele: «Cassenda, rua 5» da a zona, o bairro e a rua."""
+    try:
+        resultado, zona = await _zona_do_destino(deps, estado, sitio)
+    except MoradaPorGuardar:
+        return dict(escolha), (ENTREGA_POR_LER,)
+    if resultado == "varias":
+        return _sem_zona(recusou=True), (ZONA_POR_ESCOLHER,)
+    if zona is None:
+        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)
+    bairro = _o_mesmo(sitio, zona["bairros"])
+    nova = _sem_zona(zona_id=zona["id"], bairros=zona["bairros"])
+    if bairro is None and not resto:
+        return nova, ()
+    return await _guardar(deps, estado, nova, bairro=bairro, referencia=resto or None)
+
+
+async def _outra_zona(
+    deps: Dependencias, estado: Mapping[str, Any], escolha: Mapping[str, Any], sitio: str, resto: str
+) -> Lido | None:
+    """Se o sitio e de **outra** zona da loja, muda-se para ela e diz-se. O da mesma so repete a pergunta."""
+    try:
+        resultado, zona = await _zona_do_destino(deps, estado, sitio)
+    except MoradaPorGuardar:
+        return dict(escolha), (ENTREGA_POR_LER,)
+    if resultado != "uma" or zona is None:
+        return None
+    if zona["id"] == escolha.get("zona_id"):
+        return await _guardar(deps, estado, escolha, referencia=resto) if resto else (dict(escolha), ())
+    nova, avisos = await _pelo_destino(deps, estado, escolha, sitio, resto)
+    return nova, (BAIRRO_DE_OUTRA_ZONA, *avisos)
+
+
+def _o_mesmo(dito: str, nomes: Sequence[str]) -> str | None:
+    igual = sem_acento_minusculo(dito)
+    return next((n for n in nomes if sem_acento_minusculo(n) == igual), None)
+
+
+async def _o_bairro(
+    deps: Dependencias, estado: Mapping[str, Any], escolha: Mapping[str, Any], texto: str
+) -> Lido:
+    """O bairro, e a rua se veio com ele. So a rua guarda-se, e o bairro continua por dizer."""
+    bairro, resto = bairro_e_resto(texto, tuple(escolha.get("bairros") or ()))
     return await _guardar(
-        deps,
-        estado,
-        escolha,
-        bairro=bairro.strip()[:MAXIMO_DO_BAIRRO],
-        referencia=resto.strip() if separador and _e_de_morada(resto) else None,
+        deps, estado, escolha, bairro=bairro[:MAXIMO_DO_BAIRRO] or None, referencia=resto or None
     )
 
 
