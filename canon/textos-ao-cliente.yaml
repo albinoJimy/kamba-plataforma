@@ -70,6 +70,74 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_CANCELADO"
 
+  # KAM-460: *proposta*, por aprovar pelo fundador antes de produção. O «cancelar» com encomenda registada.
+  - id: vendedor_cancelar_continua
+    texto: "O seu pedido {pedido} continua registado. Se o quer cancelar, não o consigo fazer por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar no botão, ou responder «sim», para falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.continua"
+
+  - id: vendedor_cancelar_continuam
+    texto: "Os seus pedidos {pedidos} continuam registados. Se os quer cancelar, não o consigo fazer por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar no botão, ou responder «sim», para falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.continuam"
+
+  - id: vendedor_cancelar_continuam_e_mais
+    texto: "Tem vários pedidos que continuam registados, e os mais recentes são {pedidos}. Se os quer cancelar, não o consigo fazer por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar no botão, ou responder «sim», para falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.continuam_e_mais"
+
+  - id: vendedor_cancelar_por_confirmar
+    texto: "Não consegui confirmar se tem algum pedido registado na loja, e por isso não lhe digo que ficou cancelado. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar no botão, ou responder «sim», para falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.por_confirmar"
+
+  - id: vendedor_cancelar_por_achar
+    texto: "Não encontro o pedido {pedido} entre os seus pedidos por concluir, e por isso não lhe digo que ficou cancelado. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar no botão, ou responder «sim», para falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.por_achar"
+
+  - id: vendedor_cancelar_nenhum
+    texto: "Não encontro nenhum pedido seu por concluir. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar no botão, ou responder «sim», para falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.nenhum"
+
+  - id: vendedor_cancelar_fica_como_esta
+    texto: "Está bem, não cancelei nada. Se precisar de outra coisa, diga-me."
+    accao_seguinte: "dizer o que precisa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.fica_como_esta"
+
+  - id: vendedor_cancelar_carrinho_largado
+    texto: "Está bem, esvaziei o carrinho."
+    accao_seguinte: "falar com um colega, na frase que vem a seguir na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.carrinho_largado"
+
+  - id: vendedor_cancelar_aviso_continua
+    texto: "O que já tinha encomendado continua registado, e não o consigo cancelar por aqui. Para isso, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.aviso_continua"
+
+  - id: vendedor_cancelar_aviso_por_confirmar
+    texto: "Não consegui confirmar o que tem registado na loja. Para cancelar um pedido, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.aviso_por_confirmar"
+
+  # KAM-461: *proposta*, por aprovar pelo fundador antes de produção.
+  - id: vendedor_carrinho_tirar_ou_manter
+    texto: "Quer tirar este artigo do carrinho, ou mantê-lo?"
+    accao_seguinte: "tocar em «Tirar» ou «Manter»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.tirar_ou_manter"
+
   - id: vendedor_diga_o_que_procura
     texto: "Obrigado. Diga-me o que procura, e eu ajudo."
     accao_seguinte: "dizer o que procura"
@@ -280,6 +348,51 @@ textos:
     accao_seguinte: "escolher uma opção, nos botões ou na lista da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.qual_das_opcoes"
+
+  # KAM-409: a consulta das encomendas. *Proposta*: por aprovar pelo fundador antes de prod. Saem
+  # so com KAMBA_CONSULTA_DA_ENCOMENDA=ligada (ligada no compose de staging), menos os dois
+  # ultimos, que respondem a um toque num botao que ja esteja no ecra.
+  - id: vendedor_consulta_sem_pedidos
+    texto: "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, envie-me a referência dele. Se precisar de ajuda, pode falar com um colega da loja."
+    accao_seguinte: "enviar a referência de um pedido já fechado, ou tocar em «Falar com um colega»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.sem_pedidos"
+
+  - id: vendedor_consulta_escolha_o_pedido
+    texto: "Tem mais de um pedido por concluir. Qual quer ver?"
+    accao_seguinte: "escolher um pedido na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.escolha_o_pedido"
+
+  - id: vendedor_consulta_ha_mais_pedidos
+    texto: "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me a referência de outro."
+    accao_seguinte: "escolher um pedido na lista, ou enviar a referência de outro"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.ha_mais_pedidos"
+
+  - id: vendedor_consulta_qual_pagou
+    texto: "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na lista, envie-me a referência."
+    accao_seguinte: "escolher na lista o pedido que pagou, ou enviar a referência"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.qual_pagou"
+
+  - id: vendedor_consulta_um_de_cada_vez
+    texto: "Só consigo registar um pagamento de cada vez. Escolha primeiro um dos pedidos na lista."
+    accao_seguinte: "escolher na lista da mesma mensagem um dos pedidos que pagou"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.um_de_cada_vez"
+
+  - id: vendedor_consulta_prazo_passou
+    texto: "O prazo para pagar este pedido já passou. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar em «Falar com um colega», na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.prazo_passou"
+
+  - id: vendedor_consulta_pagamento_indisponivel
+    texto: "Não consegui obter agora os dados de pagamento deste pedido. Tente outra vez daqui a pouco, ou fale com um colega da loja."
+    accao_seguinte: "tentar outra vez, ou tocar em «Falar com um colega»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.pagamento_indisponivel"
 
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."

@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from ...tls.erros import NOT_FOUND, VALIDATION_ERROR
+from ...validador.render import PREFIXO_DE_PAGO
 from .apoio import (
     Dependencias,
     _aviso_do_erro,
@@ -16,21 +17,35 @@ from .apoio import (
     _ultima_resposta,
     numero_do_pedido,
 )
-from .arestas import COMPRA_POR_REPETIR, PEDIDO_NAO_ENCONTRADO, REFERENCIA_EM_FALTA
+from .arestas import (
+    COMPRA_POR_REPETIR,
+    PAGAMENTO_QUAL_PEDIDO,
+    PEDIDO_NAO_ENCONTRADO,
+    REFERENCIA_EM_FALTA,
+    SEM_PEDIDOS_POR_CONCLUIR,
+)
+from .encomendas import POR_PAGAR, ler_abertas, lista, toque_da_encomenda, uma
 from .leitura import _separar_o_cancelamento, _separar_o_pedido_da_compra, _texto_a_tratar
 from .pagamento import _declarar_pagamento, _pedido_por_escolher, declarou_pagamento
-from .textos import FRASE_DO_AVISO
+from .textos import FRASE_DO_AVISO, TEXTOS_DA_CONSULTA
 
 #: A referencia de uma encomenda no texto do cliente.
 _REFERENCIA: Final = re.compile(r"\b([A-Za-z]{1,4}-?\d{1,12})\b")
 
 
-def _perguntamos_a_referencia(estado: Mapping[str, Any]) -> bool:
+def _perguntamos_a_referencia(estado: Mapping[str, Any], texto: str) -> bool:
     """Se a ultima resposta nossa pediu a referencia, ou disse que a dada nao serve."""
     ultima = _ultima_resposta(estado)
-    return any(
-        FRASE_DO_AVISO[aviso] in ultima for aviso in (REFERENCIA_EM_FALTA, PEDIDO_NAO_ENCONTRADO)
+    pedem = (
+        FRASE_DO_AVISO[REFERENCIA_EM_FALTA],
+        FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO],
+        *(TEXTOS_DA_CONSULTA[t] for t in ("ha_mais_pedidos", "qual_pagou", "um_de_cada_vez")),
     )
+    if texto.isupper():
+        # O «nao tem nenhum» fecha o assunto: a seguir, «gravatas» e uma pesquisa, e so o que
+        # vem em maiusculas, como na mensagem do pedido, e uma referencia.
+        pedem += (TEXTOS_DA_CONSULTA["sem_pedidos"],)
+    return any(frase in ultima for frase in pedem)
 
 
 def da_o_numero_do_pedido(estado: Mapping[str, Any], texto: str, intencao: str | None) -> bool:
@@ -39,7 +54,7 @@ def da_o_numero_do_pedido(estado: Mapping[str, Any], texto: str, intencao: str |
     Sem a nossa pergunta, so onde as regras nao viram outra coisa: «quero o WH1000XM» e um
     produto.
     """
-    perguntado = _perguntamos_a_referencia(estado)
+    perguntado = _perguntamos_a_referencia(estado, texto)
     return (perguntado or intencao != "produto") and numero_do_pedido(
         texto, perguntado=perguntado
     ) is not None
@@ -69,19 +84,36 @@ def order_status(deps: Dependencias):
         return delta
 
     async def _estado_ou_declaracao(estado: dict[str, Any]) -> dict[str, Any]:
-        texto = _texto_a_tratar(estado)
+        toque = toque_da_encomenda(estado)
+        if toque is not None:
+            return await _pelo_toque(estado, *toque)
+        # Um toque («O meu pedido») nao traz texto: o da janela e de outro turno, e um «paguei»
+        # antigo declarava-se outra vez.
+        a_consultar = deps.consulta_da_encomenda and estado.get("input_kind") == "interactive"
+        texto = "" if a_consultar else _texto_a_tratar(estado)
         declarou = declarou_pagamento(texto)
         respondeu = not declarou and _pedido_por_escolher(deps, estado, texto) is not None
         if (declarou or respondeu) and "declarar_pagamento" in tuple(deps.tools_permitidas):
             declarado = await _declarar_pagamento(deps, estado, texto, so_o_pedido=respondeu)
             if declarado is not None:
-                return declarado
+                return await _qual_pagou(estado, declarado)
         # KAM-426: primeiro o numero publico, que e o que o cliente tem na mensagem do
         # pagamento. O COM aceita-o no lugar do `order_id`.
-        referencia = numero_do_pedido(texto, perguntado=_perguntamos_a_referencia(estado))
-        if referencia is None:
+        referencia = numero_do_pedido(texto, perguntado=_perguntamos_a_referencia(estado, texto))
+        abertas = await ler_abertas(deps, estado) if deps.consulta_da_encomenda else None
+        # Com as encomendas a vista, so o numero publico e referencia: «a encomenda da PS5».
+        if referencia is None and abertas is None:
             achado = _REFERENCIA.search(texto)
             referencia = achado.group(1) if achado is not None else None
+        if referencia is None and abertas is not None:
+            if not abertas:
+                return {"avisos": _avisos_com(estado, SEM_PEDIDOS_POR_CONCLUIR)}
+            if len(abertas) == 1:
+                return uma(deps, abertas[0], pagou=declarou)
+            return lista(deps, abertas)
+        for encomenda in abertas or ():
+            if referencia is not None and encomenda.numero_publico == referencia.upper():
+                return uma(deps, encomenda, pagou=declarou or respondeu)
         if referencia is None:
             # **«Nao me disse qual» nao e «nao existe»**, e a primeira versao
             # confundia os dois: devolvia `NOT_FOUND`, e o `compose` dizia «Nao
@@ -95,6 +127,53 @@ def order_status(deps: Dependencias):
             # A correccao e um aviso proprio, e vale nos **dois** modos: o
             # cliente ouve a pergunta em vez de uma frase de catalogo.
             return {"avisos": _avisos_com(estado, REFERENCIA_EM_FALTA)}
+        return await _pela_referencia(estado, referencia)
+
+    async def _pelo_toque(estado: dict[str, Any], prefixo: str, numero: str) -> dict[str, Any]:
+        """Uma linha tocada: ver o pedido, ou dizer que foi esse que se pagou (KAM-409).
+
+        O numero volta do canal: so se declara o pagamento de um que esteja entre as encomendas
+        deste contacto. Os outros seguem para a consulta, que recusa o de outra pessoa.
+        """
+        abertas = await ler_abertas(deps, estado)
+        encomenda = next((e for e in abertas or () if e.numero_publico == numero), None)
+        # Com o COM em baixo declara-se na mesma, como com a referencia escrita: o `declarar`
+        # corre na base do AGR e so casa um pedido deste contacto (com a flag que o faz usar o
+        # numero).
+        as_cegas = abertas is None and prefixo == PREFIXO_DE_PAGO and deps.paguei_escolhe_o_pedido
+        if encomenda is None and not as_cegas:
+            return await _pela_referencia(estado, numero)
+        if prefixo == PREFIXO_DE_PAGO and "declarar_pagamento" in tuple(deps.tools_permitidas):
+            declarado = await _declarar_pagamento(
+                deps, estado, "", so_o_pedido=True, tocado=numero
+            )
+            if declarado is not None:
+                return _com_a_pergunta(estado, declarado) if as_cegas else declarado
+        if encomenda is None:
+            return _com_a_pergunta(estado, await _pela_referencia(estado, numero))
+        return uma(deps, encomenda, pagou=prefixo == PREFIXO_DE_PAGO)
+
+    def _com_a_pergunta(estado: dict[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
+        """Uma avaria nao gasta o «qual deles pagou?»: a referencia escrita ainda responde."""
+        return {"pedido_por_escolher": estado.get("pedido_por_escolher"), **delta}
+
+    async def _qual_pagou(estado: dict[str, Any], declarado: dict[str, Any]) -> dict[str, Any]:
+        """A lista no lugar do «diga-me a referencia», quando ha mais do que um por pagar.
+
+        O `pedido_por_escolher` fica: a referencia escrita continua a responder.
+        """
+        if not deps.consulta_da_encomenda or PAGAMENTO_QUAL_PEDIDO not in declarado["avisos"]:
+            return declarado
+        por_pagar = [e for e in await ler_abertas(deps, estado) or () if e.estado == POR_PAGAR]
+        if len(por_pagar) < 2:
+            return declarado
+        sem_a_pergunta = {k: v for k, v in declarado.items() if k != "avisos"}
+        # A mesma lista outra vez sem explicacao («paguei os dois») parecia avaria.
+        ultima = _ultima_resposta(estado)
+        repetida = any(TEXTOS_DA_CONSULTA[t] in ultima for t in ("qual_pagou", "um_de_cada_vez"))
+        return {**sem_a_pergunta, **lista(deps, por_pagar, pagou=True, repetida=repetida)}
+
+    async def _pela_referencia(estado: dict[str, Any], referencia: str) -> dict[str, Any]:
         resultado = await _com_retry(
             lambda: _invocar(
                 deps, estado, "get_order_status", {"order_id": referencia}

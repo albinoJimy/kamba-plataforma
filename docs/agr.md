@@ -1081,9 +1081,10 @@ O código parte-se por etapa da venda desde o KAM-427, um ficheiro por etapa em
 | `escolha.py` | que artigo da última oferta, e quantos |
 | `carrinho.py` | `cart_build` |
 | `linhas.py`, `frases_do_carrinho.py` | o carrinho de várias linhas (KAM-392): juntar, alterar, remover; o que o cliente escreve sobre ele |
+| `cancelamento.py` | o «cancelar»: o carrinho que se larga, e a encomenda que continua registada (KAM-460) |
 | `confirmacao.py` | `confirm_gate`, `create_order` |
 | `pagamento.py` | o «paguei» |
-| `pos_venda.py` | `order_status` |
+| `pos_venda.py`, `encomendas.py` | `order_status`; a consulta das encomendas e o `payment_resume` (KAM-409) |
 | `entrada.py`, `leitura.py`, `classificacao.py` | `ingest`, `stt` e `guard_in`; as regras que lêem a mensagem; `classify` |
 | `orcamento.py` | `quote_request` e o «Aceito» |
 | `resposta.py`, `envio.py`, `passagem.py` | `compose`; de `validate` a `send`; `handoff_*` e `draft_*` |
@@ -1172,7 +1173,7 @@ com os dígitos (decisão do fundador de 2026-11-21, no KAM-235).
 | `guard_in` / `guard_out` | Determinísticos mínimos: PAN com Luhn, IBAN, seis padrões de injecção, três de fronteira de *tenant*, dez de assunto sensível, e sete frases vetadas mais telefone na saída. O classificador barato não entra | KAM-033 |
 | `classify` | Regras primeiro, modelo só se elas não decidirem (§15.1). **Um botão `confirm:*` nunca passa por modelo** — é dinheiro, e a intenção está no identificador do botão | KAM-037 |
 | `handoff_*` | O par de dois nós do §11, com os efeitos idempotentes por `handoff_id`; a porta `HandoffService` é injectada | KAM-034 |
-| `cancelar` | O §7.3 **não tem nó de cancelamento**. O botão cai em `outro` e responde com texto estático, mas **larga o carrinho**: um `confirm:` que chegasse depois encontrava `awaiting_confirm` e criava a encomenda que o cliente acabou de cancelar | KAM-037 |
+| `cancelar` | O §7.3 **não tem nó de cancelamento**. O botão cai em `outro` e responde com texto estático, mas **larga o carrinho**: um `confirm:` que chegasse depois encontrava `awaiting_confirm` e criava a encomenda que o cliente acabou de cancelar. **Uma encomenda já registada não se cancela aqui**: lê-se no COM e diz-se que continua (KAM-460) | KAM-037, KAM-460 |
 
 ### As cinco tools ficam declaradas, e isso é uma decisão de segurança
 
@@ -1280,6 +1281,39 @@ Vendedor declara-se em `vendedor/perguntas.py`, e o `escolhas.py` decide se sai 
 Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções saem em lista e o texto vai inteiro. Vale sem a flag.
 **Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;
 e uma imagem com botões e mais de 1 024 caracteres sai como antes, porque a base recusa imagem com lista.
+
+**«Cancelar» com uma encomenda registada (KAM-460).** O «cancelar», escrito ou tocado, larga o carrinho e lê no COM as encomendas
+por concluir do contacto (`Dependencias.encomendas_abertas`, uma porta e não uma *tool*: o modelo não entra). Se houver alguma, o
+`safe_reply` diz que continua registada, com até três referências, e oferece um colega. Se o cliente escreveu uma referência, fala-se só
+dela, e uma que não é de nenhuma encomenda aberta diz-se que não se encontra. Se o COM não responder à segunda, diz-se que não se conseguiu
+confirmar. Quem receber a conversa até um dia depois lê no resumo `quer_cancelar_o_pedido`, só se o cliente o pediu: um «não quero mais nada»
+dá `pedido_de_que_se_falou`, e um «não quero cancelar» apaga a nota. Quando a mensagem traz também outro pedido, ou nomeia um artigo do
+carrinho, esse segue, com um aviso antes. **Limites:** nada se cancela até ao KAM-399; o aviso não leva a referência, porque o *renderer* não
+tem bloco para uma referência opaca (o colega recebe-a); e «quero falar com um colega para cancelar» responde com a verdade e o botão, sem
+abrir logo a passagem.
+
+**Tirar ou manter? (KAM-461).** Com a lista «Que artigo quer tirar do carrinho?» aberta, «a azul» e «tira a azul» tiram. «Quero a
+azul», «deixa a azul» e «a azul não» perguntam, em dois botões. Fora da lista, a mesma pergunta sai quando a frase manda tirar mas
+fala dos outros ou de ficar com este («não tires a azul», «tira tudo menos a azul», «fico com a azul, tira as outras»). «Não quero tirar
+nada» mostra o carrinho. Vale com e sem o tradutor de escolhas.
+
+**A consulta das encomendas (KAM-409, atrás de `KAMBA_CONSULTA_DA_ENCOMENDA`, desligada).** «A minha encomenda?»
+sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por concluir do contacto nesta loja
+(`vendedor/encomendas.py`), em vez de pedir a referência:
+
+- **Uma só mostra-se logo**, com o número, o estado e o total. **Várias saem em lista**, com as por pagar primeiro, até
+  cinco; se houver mais, o texto di-lo, e a referência escrita chega às outras.
+- **«Retomar pagamento» só num pedido `aguarda_pagamento`.** Volta a mostrar a cobrança que já existe (a referência
+  Multicaixa, ou as instruções da conta), lida nesse instante. Não cria outra. Passado o prazo, di-lo e oferece um colega.
+- **O «paguei» com dois ou mais por pagar** mostra essa lista no lugar da pergunta escrita. O toque declara o pagamento
+  desse pedido; se a cobrança não for das que se declaram, mostra o pedido, sem voltar a oferecer o pagamento a quem
+  diz que pagou. Escrever «o segundo» ou «paguei o segundo» vale o mesmo, só enquanto a pergunta estiver por responder.
+  «Paguei os dois» recebe «um de cada vez». Um algarismo solto é a posição, nunca um pedaço da referência.
+- **O número que volta num toque procura-se nas encomendas deste contacto.** O de outra pessoa é «não encontrei».
+- **As concluídas não aparecem**; perguntar por uma pela referência responde como antes.
+
+**Limites:** lêem-se vinte, e uma encomenda paga conta como por concluir até a loja a dar por entregue. O ponto de
+levantamento entra com o KAM-406, e o cancelamento com o KAM-399.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2422,3 +2456,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.37 | 2026-12-24 | KAM-458 | O modo determinístico serve os toques num produto, numa quantidade e no «ver mais»; o texto livre sobre o catálogo continua a receber o menu |
 | 1.38 | 2026-12-24 | KAM-459 | §7-F: uma queda curta do COM ou do IDX no `cart_build` diz-se ao cliente e a conversa fica no assistente; a que dura vai a uma pessoa, com o motivo `upstream` |
 | 1.39 | 2026-12-24 | KAM-458 | §7-F: o tradutor de escolhas (`escolhas.py`, `opcoes_abertas.py` e `vendedor/perguntas.py`), atrás de flag desligada, e o que sai acima de 1 024 caracteres com botões |
+| 1.40 | 2026-12-24 | KAM-460 | §7-F: o «cancelar» com uma encomenda registada diz que ela continua (`cancelamento.py`), e «quero a azul» na lista de tirar pergunta antes de tirar (KAM-461) |
+| 1.41 | 2026-12-24 | KAM-409 | §7-F: a consulta das encomendas por concluir, a retoma do pagamento e a lista do «paguei», atrás de flag desligada |

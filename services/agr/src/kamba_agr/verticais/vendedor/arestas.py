@@ -11,9 +11,9 @@ esta tabela, derivada, que o teste confronta com o que o `get_graph()` do
 LangGraph devolve, nos dois sentidos.
 
 A tabela do §7.3 tem trinta e nove linhas e quarenta e duas arestas (a 27 carrega
-duas e a 34 tres); o grafo tem cinquenta, com as quatro do concierge (KAM-114),
-as duas do modo deterministico (KAM-037) e as duas do Orcamento expresso
-(KAM-220). Desde o KAM-374 a linha do canon de cada aresta ja nao vive em codigo
+duas e a 34 tres); o grafo tem cinquenta e duas, com as quatro do concierge (KAM-114),
+as duas do modo deterministico (KAM-037), as duas do Orcamento expresso
+(KAM-220) e as duas de retomar o pagamento (KAM-409). Desde o KAM-374 a linha do canon de cada aresta ja nao vive em codigo
 (decisao do fundador de 2026-12-19): as contagens provam-se por banda e por
 tipo, e o conjunto `(de, para, chave)` fica fixado nos ensaios.
 
@@ -113,9 +113,16 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.10.0:** o tradutor de escolhas acrescenta um campo ao estado, do turno
 #: (`escolha_do_turno`), o aviso `QUAL_DAS_OPCOES` e a resposta escrita que vale pelo toque, atras
 #: da flag `KAMBA_TRADUTOR_DE_ESCOLHAS` (KAM-458). Nenhuma aresta muda.
-VERSAO_DO_GRAFO: Final = "1.10.0"
+#: **1.11.0:** o KAM-460 acrescenta um campo ao estado que atravessa turnos
+#: (`cancelamento_pedido`) e os avisos `PEDIDO_CONTINUA_REGISTADO` e `CANCELAMENTO_POR_CONFIRMAR`,
+#: e o KAM-461 o aviso `TIRAR_OU_MANTER`. Pela leitura do 1.4.0: nao e *patch*; nao e *major*.
+#: Sem nos nem arestas novos; com o modelo em baixo, o «cancelar» escrito segue para o `safe_reply`.
+#: **1.12.0:** o KAM-409 acrescenta o no `payment_resume`, a saida `pay` do `classify`, o aviso
+#: `SEM_PEDIDOS_POR_CONCLUIR` e as listas de encomendas do `order_status`, atras da flag
+#: `KAMBA_CONSULTA_DA_ENCOMENDA`. Um *checkpoint* de antes le-se igual: nenhum campo entra.
+VERSAO_DO_GRAFO: Final = "1.12.0"
 
-#: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
+#: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
 #: tres sao os dois do KAM-114 e o do KAM-037. **A frase anterior dizia «os vinte e um nos» com vinte e
 #: tres na lista imediatamente abaixo**, e com vinte e quatro depois deste ticket
@@ -163,6 +170,10 @@ NOS: Final = (
     # (`confirm:{oferta}`). E o no que chama o `request_quote` com a confirmacao do
     # passo 4, como o `create_order` chama o `criar_pedido`.
     "quote_request",
+    # KAM-409: o «Retomar pagamento» de um pedido por pagar (`pagar:{numero}`). Um no proprio
+    # porque sai direito ao `send`: as instrucoes de uma conta levam um IBAN, que o `guard_out`
+    # recusa.
+    "payment_resume",
 )
 
 #: As nove intencoes do Vendedor (§7.3 linhas 11 a 17; dicionario §3.31).
@@ -321,6 +332,23 @@ AVISOS_DO_CARRINHO: Final = (
 #: tem: mostram-se as opcoes outra vez, sem adivinhar.
 QUAL_DAS_OPCOES: Final = "QUAL_DAS_OPCOES"
 
+#: KAM-460. O cliente pediu para cancelar **e**, no mesmo lote, outra coisa. Quem so cancela
+#: recebe a resposta inteira pelo `safe_reply` (`cancelamento.py`), sem aviso:
+#:
+#: * `CARRINHO_LARGADO` — o «cancelar» largou um carrinho, e o turno diz tambem o que continua;
+#: * `PEDIDO_CONTINUA_REGISTADO` — ha uma encomenda por concluir, que o «cancelar» nao cancela;
+#: * `CANCELAMENTO_POR_CONFIRMAR` — o COM nao respondeu, e nao se sabe se ha.
+CARRINHO_LARGADO: Final = "CARRINHO_LARGADO"
+PEDIDO_CONTINUA_REGISTADO: Final = "PEDIDO_CONTINUA_REGISTADO"
+CANCELAMENTO_POR_CONFIRMAR: Final = "CANCELAMENTO_POR_CONFIRMAR"
+
+#: KAM-461. Com a lista de remover aberta, a frase nomeia um artigo e nao diz que e para o tirar
+#: («quero a azul»): pergunta-se, com o carrinho como estava.
+TIRAR_OU_MANTER: Final = "TIRAR_OU_MANTER"
+
+#: KAM-409. O contacto perguntou por um pedido e nao tem nenhum por concluir nesta loja.
+SEM_PEDIDOS_POR_CONCLUIR: Final = "SEM_PEDIDOS_POR_CONCLUIR"
+
 #: O dominio fechado de `state.avisos` (emenda 1.40, mais o do KAM-037 e os tres
 #: do KAM-062). Os sete primeiros sao erros tipados do §6.5 que o §6.5 manda o
 #: `compose` explicar; os outros nascem em nos nossos. **Fechado** porque o `compose` decide por
@@ -348,6 +376,11 @@ AVISOS: Final = (
     *AVISOS_DO_CARRINHO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
+    CARRINHO_LARGADO,
+    PEDIDO_CONTINUA_REGISTADO,
+    CANCELAMENTO_POR_CONFIRMAR,
+    TIRAR_OU_MANTER,
+    SEM_PEDIDOS_POR_CONCLUIR,
 )
 
 #: Os desfechos da linha 4 — porque e que um turno nao corre (§3.31).
@@ -365,8 +398,8 @@ VEREDICTOS_DE_GUARDA: Final = (
 
 
 #: As saidas do `classify`: a chave que o `r_intent` devolve -> o no. As
-#: intencoes do `INTENCOES` juntam-se em oito chaves (§7.3 linhas 11 a 17, mais
-#: a `menu` do modo deterministico, KAM-037).
+#: intencoes do `INTENCOES` juntam-se em nove chaves (§7.3 linhas 11 a 17, mais
+#: a `menu` do modo deterministico, KAM-037, e a `pay` do toque em «Retomar pagamento», KAM-409).
 HANDLES: Final = {
     "search": "retrieve",
     "buy": "cart_build",
@@ -376,6 +409,7 @@ HANDLES: Final = {
     "human": "handoff_prepare",
     "other": "safe_reply",
     "menu": "degraded_menu",
+    "pay": "payment_resume",
 }
 
 #: Os nos de trabalho e o tipo de cada um (`esqueleto.TipoDeNo`). O tipo diz a
@@ -396,9 +430,10 @@ TRABALHO: Final = {
     # do KAM-037 manda o validador aplicar-se tambem aqui.
     "degraded_menu": (TipoDeNo.MENU, {}),
     "quote_request": (TipoDeNo.INFO, {}),
+    "payment_resume": (TipoDeNo.REPLY, {}),
 }
 
-#: As cinquenta arestas do grafo, derivadas. Recusa ao carregar o modulo uma
+#: As cinquenta e duas arestas do grafo, derivadas. Recusa ao carregar o modulo uma
 #: declaracao fora do catalogo.
 ARESTAS: Final = derivar_arestas(HANDLES, TRABALHO)
 
