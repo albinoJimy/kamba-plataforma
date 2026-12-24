@@ -7,7 +7,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `consulta`, d
    botao antigo responde o mesmo;
 3. em numerario as instrucoes so dizem um prazo se ele fechar mesmo o pedido, isto e, com a `KAMBA_NUMERARIO` ligada
    (KAM-401); sem ela, a hora da cobranca passa e «Ver como pagar» continua a dizer como se paga. Confirmado pelo dono, o
-   aviso diz que esta pago e nao promete preparar;
+   aviso diz que esta pago, e so diz que se prepara com a `COM_PREPARACAO` ligada (KAM-406);
 4. depois do lembrete do carrinho, escrever so «esvaziar» larga-o, como o botao.
 
 **Limites.** As horas empurram-se na base, so nas cobrancas destes clientes. A confirmacao do dono e a funcao da base que o
@@ -156,8 +156,10 @@ def em_numerario(cliente):
     antes = o_relogio()
     confirmar_como_o_dono(cliente)
     pagos = saida_com(cliente, "Valor recebido:", antes)
-    exigir("pago em numerario", len(pagos) == 1 and numero in pagos[0] and pagos[0].endswith("est\u00e1 pago.") and
-           "prepar" not in pagos[0], "o aviso nao diz que esta pago, ou promete preparar", avisos=len(pagos))
+    prepara = flag_do_pod("com-pagamentos", "COM_PREPARACAO") == "1"
+    fim = "est\u00e1 pago, e j\u00e1 est\u00e1 a ser preparado." if prepara else "est\u00e1 pago."
+    exigir("pago em numerario", len(pagos) == 1 and numero in pagos[0] and pagos[0].endswith(fim),
+           "o aviso nao diz que esta pago, ou diz da preparacao o que a loja nao faz", avisos=len(pagos), prepara=prepara)
 
 
 def esvaziar_escrito(cliente):
