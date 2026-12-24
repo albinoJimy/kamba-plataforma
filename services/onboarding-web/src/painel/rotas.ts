@@ -54,6 +54,7 @@
  *     GET   /painel/pontos          os pontos de levantamento, com o horário (KAM-397);
  *                                   404 com a flag desligada
  *     POST  /painel/pontos          grava um ponto — ver `./pontos.ts`
+ *     POST  /painel/pontos/dias     marca dias em que fecha ou muda de horas (KAM-474)
  *     GET   /painel/devolucoes      o dinheiro a devolver e as entradas do extracto do
  *                                   banco (KAM-404); 404 com a flag desligada. O
  *                                   modelo e as gravações: ver `./devolucoes.ts`
@@ -847,7 +848,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   };
   rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, comercio });
   rotasDasZonas(app, { ...partilhadas, zonas: opcoes.zonas, idempotencia });
-  rotasDosPontos(app, { ...partilhadas, pontos: opcoes.pontos, idempotencia });
+  rotasDosPontos(app, { ...partilhadas, pontos: opcoes.pontos, idempotencia, relogio });
   rotasDasDevolucoes(app, { ...partilhadas, devolucoes: opcoes.devolucoes, idempotencia });
 
   app.get("/painel/encomendas", async (c) => {

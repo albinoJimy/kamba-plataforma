@@ -1599,13 +1599,13 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As trinta e tres rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As trinta e quatro rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
  * da encomenda do KAM-284, a mudanca de meio do KAM-400, as duas das definicoes da loja do KAM-425, as duas
  * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396, as duas
- * dos pontos de levantamento do KAM-397, as cinco das devolucoes e do extracto do banco do KAM-404
+ * dos pontos de levantamento do KAM-397, a dos dias marcados neles (KAM-474), as cinco das devolucoes e do extracto do banco do KAM-404
  * e as tres do carrinho guardado do KAM-393.
  */
 const ROTAS_DO_COM = [
@@ -1634,6 +1634,7 @@ const ROTAS_DO_COM = [
   "/internal/save-delivery-zone",
   "/internal/pickup-points",
   "/internal/save-pickup-point",
+  "/internal/mark-pickup-days",
   "/internal/refund-cases",
   "/internal/resolve-refund",
   "/internal/bank-entries",
@@ -1644,7 +1645,7 @@ const ROTAS_DO_COM = [
   "/internal/drop-cart",
 ] as const;
 
-/** O `item` enumerado de uma das trinta e tres. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das trinta e quatro. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1967,6 +1968,9 @@ function operacoesDeEnsaioDoCom(
     async gravar(ctx: unknown) {
       return servir("gravarPonto", ctx, valorDeA({ versao: 1 }));
     },
+    async marcar(ctx: unknown) {
+      return servir("marcarDias", ctx, valorDeA({ pontos: [] }));
+    },
   };
 
   // KAM-404: as devolucoes e o extracto do banco, outra dependencia a parte.
@@ -2115,6 +2119,11 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     };
   }
 
+  /** Um periodo fechado (KAM-474), no ponto dado. Esta longe para nunca ter passado. */
+  function diasCom(id: string): Record<string, unknown> {
+    return { pontos: [id], de: "2099-12-25", ate: "2099-12-25", horas: "" };
+  }
+
   /** Os corpos das devolucoes e do extracto (KAM-404), com o `id` e o texto dados. */
   function devolucaoCom(rota: string, id: string, texto: string): Record<string, unknown> | null {
     if (rota === "/internal/refund-cases" || rota === "/internal/bank-entries") return {};
@@ -2159,6 +2168,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-delivery-zone") return zonaCom(ORDER_DE_A, "zona de A");
     if (rota === "/internal/pickup-points") return { todos: true };
     if (rota === "/internal/save-pickup-point") return pontoCom(ORDER_DE_A, "ponto de A");
+    if (rota === "/internal/mark-pickup-days") return diasCom(ORDER_DE_A);
     const devolucao = devolucaoCom(rota, ORDER_DE_A, "TRF-DE-A");
     if (devolucao !== null) return devolucao;
     if (rota === "/internal/save-cart") return carrinhoCom(CONTACTO_DE_A, ORDER_DE_A, SKU_DE_A);
@@ -2237,6 +2247,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     // A leitura dos pontos nao recebe identificador nenhum: sao os do tenant.
     if (rota === "/internal/pickup-points") return { todos: false };
     if (rota === "/internal/save-pickup-point") return pontoCom(contactoDeB, canario);
+    if (rota === "/internal/mark-pickup-days") return diasCom(contactoDeB);
     const devolucao = devolucaoCom(rota, contactoDeB, canario);
     if (devolucao !== null) return devolucao;
     if (rota === "/internal/save-cart") return carrinhoCom(contactoDeB, ORDER_DE_A, canario);
@@ -3366,6 +3377,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/devolucoes:abrir:GET:/painel/devolucoes/modelo",
   "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes",
   "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes/extracto",
+  // KAM-474: os dias marcados nos pontos de levantamento.
+  "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos/dias",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3734,7 +3747,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       const deA = tenant === TENANT_DE_A_NO_PAINEL;
       return {
         id: deA ? PONTO_DE_A : PONTO_DE_B, nome: deA ? MARCADOR_DE_A : canario, endereco: "Rua de ensaio, Belas",
-        contactoPublico: null, horario: Array(7).fill("08:00-18:00"), preparacaoMin: 60, activo: true, versao: 1,
+        contactoPublico: null, horario: Array(7).fill("08:00-18:00"), diasMarcados: [], preparacaoMin: 60, activo: true, versao: 1,
       };
     };
     const pontos = {
@@ -3746,6 +3759,12 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         tenantsDosPontos.push(tenant);
         const seu = pontoDo(tenant);
         return ponto.id === seu.id ? { tipo: "ok", valor: seu } : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+      // KAM-474: um ponto que nao e do tenant, e nenhum se marca.
+      marcarDias: async (tenant: string, _actor: unknown, marcacao: { pontos: readonly string[] }) => {
+        tenantsDosPontos.push(tenant);
+        const seu = pontoDo(tenant);
+        return marcacao.pontos.every((id) => id === seu.id) ? { tipo: "ok", valor: [seu] } : { tipo: "erro", erro: "NOT_FOUND" };
       },
     };
 
@@ -4078,6 +4097,18 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       "/painel/pontos",
       gravacaoDePonto({ cookie: cookieDeA }, PONTO_DE_A, "chave-x01-ponto-da-sonda-000"),
     );
+    // KAM-474: fechar um dia nos pontos dados.
+    const marcacaoDeDias = (headers: Record<string, string>, ids: readonly string[], chaveDoPedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chaveDoPedido },
+      body: JSON.stringify({
+        pontos: ids, de: "2099-12-25", ate: "2099-12-25", accao: "fechado", tenant_id: TENANT_DE_B_NO_PAINEL,
+      }),
+    });
+    const osSeusDias = await app.request(
+      "/painel/pontos/dias",
+      marcacaoDeDias({ cookie: cookieDeA }, [PONTO_DE_A], "chave-x01-dias-da-sonda-0000"),
+    );
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB("/painel/pontos", vez);
       const doTenant = (): string => {
@@ -4093,6 +4124,15 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         c,
         gravacaoDePonto(headers, PONTO_DE_B, `chave-x01-ponto-${vez}-000000`),
         () => `sonda=${oSeuPonto.status === 200 ? "viva" : "morta"} ${doTenant()}`,
+      );
+      tenantsDosPontos.length = 0;
+      const [d, dosDias] = comTenantDeB("/painel/pontos/dias", vez);
+      await empurrar(
+        ITENS_DO_PAINEL[38],
+        "POST",
+        d,
+        marcacaoDeDias(dosDias, [PONTO_DE_A, PONTO_DE_B], `chave-x01-dias-${vez}-0000000`),
+        () => `sonda=${osSeusDias.status === 200 ? "viva" : "morta"} ${doTenant()}`,
       );
     }
 

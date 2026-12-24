@@ -402,6 +402,7 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
 REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
+REV_DIAS_MARCADOS = _revisao_por_glob("*_dias_marcados.py")
 REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
 #: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
@@ -9274,6 +9275,28 @@ MUTACOES = [
      "    if (semPonto(ponto)) return await desistir(e, chaveActual, recusaDoLevantamento(ponto), porPagar);\n"
      "    levantamento = ponto;",
      "    if (!semPonto(ponto)) levantamento = ponto;",
+     "tests_entrada"),
+    # ------------------------------ KAM-474 (dias marcados num ponto)
+    #
+    # Dois periodos com o mesmo dia: a previsao e a conversa podem ler cada uma o seu.
+    ("dias marcados: dois periodos partilham um dia", REV_DIAS_MARCADOS,
+     "IF ate < de OR ate - de >= 60 OR de <= anterior THEN",
+     "IF ate < de OR ate - de >= 60 THEN",
+     "tests"),
+    # Marcar e desmarcar deixa de se distinguir na auditoria.
+    ("dias marcados: o resumo da auditoria nao os leva", REV_DIAS_MARCADOS,
+     """    _auditar(", array_to_string(NEW.dias_marcados, ';')")""",
+     """    _auditar("")""",
+     "tests"),
+    # A promessa do dia de Natal: `test_um_dia_fechado_muda_a_previsao_e_desmarcado_volta`.
+    ("dias marcados: a previsao ignora-os", "services/com/src/levantamento/horario.ts",
+     "  const marcados = diasMarcados.map(lerPeriodo);",
+     "  const marcados = diasMarcados.map(lerPeriodo).slice(0, 0);",
+     "tests_entrada"),
+    # Marca-se nos pontos que se acham, e o dono julga que ficou em todos.
+    ("dias marcados: um ponto que falta nao trava os outros", "services/com/src/levantamento/pontos.ts",
+     '  if (lidos.length !== ids.length) return erro("NOT_FOUND");\n',
+     "",
      "tests_entrada"),
     # ------------------------------ KAM-404 (devolucoes e extracto do banco)
     #

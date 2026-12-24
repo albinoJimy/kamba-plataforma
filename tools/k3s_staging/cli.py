@@ -12,9 +12,9 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, definicoes, entregas, escolhas, fonte,
-    gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, pagamento, passagem_falhada, pontos_na_conversa,
-    reembolsos, reserva_cli, stock, valores, yaml_estrito,
+    aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, definicoes, dias_marcados, entregas,
+    escolhas, fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, pagamento, passagem_falhada,
+    pontos_na_conversa, reembolsos, reserva_cli, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -61,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(p)
     p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
+    d = comandos.add_parser("dias-marcados", help="um dia que a loja fecha, na conversa em staging, no no: medicao, nao gate (KAM-474)")
+    jornada.argumentos(d)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
@@ -116,6 +118,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return levantamento.comando(raiz, opcoes)
         if opcoes.comando == "pontos-na-conversa":
             return pontos_na_conversa.comando(raiz, opcoes)
+        if opcoes.comando == "dias-marcados":
+            return dias_marcados.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":
             return reembolsos.comando(raiz, opcoes)
         if opcoes.comando == "lembretes":

@@ -2779,11 +2779,11 @@ COLUNAS_POR_PAPEL = {
         "endereco", "contacto_publico", "activo", "actor_type", "actor_id",
     },
     ("kamba_app", "pickup_points", "INSERT"): {
-        "tenant_id", "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
+        "tenant_id", "nome", "endereco", "contacto_publico", "horario", "dias_marcados", "preparacao_min", "activo",
         "actor_type", "actor_id",
     },
     ("kamba_app", "pickup_points", "UPDATE"): {
-        "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
+        "nome", "endereco", "contacto_publico", "horario", "dias_marcados", "preparacao_min", "activo",
         "actor_type", "actor_id",
     },
     # KAM-404 (revisao das devolucoes e do extracto). A decisao nao se altera, e da entrada
@@ -4218,6 +4218,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.payment_evt_payload": set(),
     "platform.payment_instante": set(),
     "platform.pickup_points_auditar": set(),
+    "platform.pickup_points_dias_guardar": set(),
     "platform.pickup_points_guardar": set(),
     "platform.price_book_auditar": set(),
     "platform.quote_requests_transicao": set(),

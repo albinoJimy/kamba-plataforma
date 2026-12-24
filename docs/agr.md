@@ -1347,6 +1347,8 @@ mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
   vários, a lista traz a morada curta e as horas de hoje no detalhe, e só depois da escolha aparece o «Confirmar».
 - **Trocar de ponto é tocar noutro na lista**, mesmo antiga. O botão anterior deixa de valer.
 - **Um ponto desligado depois de escolhido volta a perguntar-se**, mesmo que só reste um: o cliente viu outra morada.
+- **Um dia que o dono marcou vale mais do que o da semana** (KAM-474). «Hoje» e a previsão contam com ele, e por baixo do
+  horário sai «Fechado a 25 de Dezembro» nos sete dias seguintes.
 - **A morada nunca passa pelo modelo.** Cada linha é um *fact* `store_line` inteiro (dicionário §3.97), e a guarda de saída
   só deixa passar o número da linha do contacto.
 - **Uma queda do COM continua a ser a do KAM-459.** Se só a leitura do ponto passar o prazo, a encomenda não nasce, o cliente

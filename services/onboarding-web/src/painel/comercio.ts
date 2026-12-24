@@ -41,7 +41,7 @@ import type { DefinicaoDaLoja } from "@kamba/core-ts/definicoes";
 
 import type { VistaDoCanal } from "./canal.ts";
 import type { AlteracaoDeDefinicao, DefinicoesDoPainel } from "./definicoes.ts";
-import type { GravacaoDePonto, Ponto, PontosDoPainel } from "./pontos.ts";
+import type { GravacaoDePonto, MarcacaoDeDias, Ponto, PontosDoPainel } from "./pontos.ts";
 import type {
   Associacao,
   Caso,
@@ -271,6 +271,7 @@ function ponto(bruto: Record<string, unknown>): Ponto {
     endereco: String(bruto["endereco"]),
     contactoPublico: (bruto["contactoPublico"] ?? null) === null ? null : String(bruto["contactoPublico"]),
     horario: (bruto["horario"] as unknown[]).map(String),
+    diasMarcados: ((bruto["diasMarcados"] ?? []) as unknown[]).map(String),
     preparacaoMin: Number(bruto["preparacaoMin"]),
     activo: bruto["activo"] === true,
     versao: Number(bruto["versao"]),
@@ -423,6 +424,16 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
   /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */
   async listarPontos(tenantId: string, a: Actor): Promise<Resposta<readonly Ponto[]>> {
     const r = await this.#chamar("/internal/pickup-points", tenantId, a, { todos: true });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const { pontos, porLevantar = {} } = r.valor as {
+      pontos: Record<string, unknown>[];
+      porLevantar?: Record<string, number>;
+    };
+    return { tipo: "ok", valor: pontos.map(ponto).map((p) => ({ ...p, porLevantar: porLevantar[p.id] ?? 0 })) };
+  }
+
+  async marcarDias(tenantId: string, a: Actor, m: MarcacaoDeDias): Promise<Resposta<readonly Ponto[]>> {
+    const r = await this.#chamar("/internal/mark-pickup-days", tenantId, a, { ...m });
     if (r.tipo !== "ok") return r as Resposta<never>;
     return { tipo: "ok", valor: (r.valor as { pontos: Record<string, unknown>[] }).pontos.map(ponto) };
   }

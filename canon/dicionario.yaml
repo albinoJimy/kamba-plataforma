@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.221"
+versao_dicionario: "1.222"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10856,13 +10856,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Trinta e três, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart"
+    canonico: "Trinta e quatro, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
+      - "mark"
       - "pickup"
+      - "days"
       - "points"
       - "save"
       - "point"
@@ -15828,6 +15830,7 @@ entradas:
       - "zona_gravar"
       - "pontos"
       - "ponto_gravar"
+      - "ponto_dias"
       - "devolucoes"
       - "devolucoes_modelo"
       - "devolucao_gravar"
@@ -27149,9 +27152,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.97"
     conceito: "Ponto de levantamento"
-    canonico: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    canonico: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at, dias_marcados)"
     literais:
-      - "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+      - "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at, dias_marcados)"
     nomes:
       - "platform.pickup_points"
       - "id"
@@ -27167,6 +27170,7 @@ entradas:
       - "actor_id"
       - "criado_at"
       - "atualizado_at"
+      - "dias_marcados"
     nomes_nota:
       - "contacto_publico"
       - "versao"
@@ -27238,10 +27242,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.97"
     conceito: "O ponto na resposta do COM"
-    canonico: "levantamento = {id, nome, endereco, contactoPublico, horario, prontoDesde}"
+    canonico: "levantamento = {id, nome, endereco, contactoPublico, horario, diasMarcados, prontoDesde}"
     literais:
       - "levantamento"
-      - "{id, nome, endereco, contactoPublico, horario, prontoDesde}"
+      - "{id, nome, endereco, contactoPublico, horario, diasMarcados, prontoDesde}"
     nomes:
       - "levantamento"
       - "id"
@@ -27249,6 +27253,7 @@ entradas:
       - "endereco"
       - "contactoPublico"
       - "horario"
+      - "diasMarcados"
       - "prontoDesde"
     nomes_nota:
       - "prontoDesde"
@@ -28349,6 +28354,70 @@ entradas:
     nomes_nota:
       - "cart"
       - "ver"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Dias marcados"
+    canonico: "pickup_points.dias_marcados; diasMarcados na API do COM"
+    literais:
+      - "pickup_points.dias_marcados"
+      - "diasMarcados"
+    nomes:
+      - "pickup_points.dias_marcados"
+      - "diasMarcados"
+    nomes_nota:
+      - "horario"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Marcar e desmarcar"
+    canonico: "POST /internal/mark-pickup-days, com pontos, de, ate e horas"
+    literais:
+      - "pontos"
+      - "de"
+      - "ate"
+      - "horas"
+    nomes:
+      - "pontos"
+      - "de"
+      - "ate"
+      - "horas"
+    nomes_nota:
+      - "dono"
+      - "horas"
+      - "null"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Encomendas por levantar"
+    canonico: "porLevantar"
+    literais:
+      - "porLevantar"
+    nomes:
+      - "porLevantar"
+    nomes_nota:
+      - "todos"
+      - "ESTADOS_CONCLUIDOS"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Rota dos dias no painel"
+    canonico: "POST /painel/pontos/dias"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "Idempotency"
+      - "Key"
+      - "accao"
+      - "fechado"
+      - "outras"
+      - "normal"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Dias que se dizem ao cliente"
+    canonico: "DIAS_A_FRENTE = 7"
+    literais:
+      - "DIAS_A_FRENTE"
+    nomes:
+      - "DIAS_A_FRENTE"
+    nomes_nota:
+      - "store_line"
     variantes_literais: []
 
 tabelas:
@@ -30361,8 +30430,9 @@ tabelas:
       - "actor_id"
       - "criado_at"
       - "atualizado_at"
+      - "dias_marcados"
     aberta: false
-    assinatura: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    assinatura: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at, dias_marcados)"
     seccao: "3.97"
     conceito: "Ponto de levantamento"
   - nome: "refund_decisions"

@@ -373,7 +373,7 @@ const BONS = {
 // ------------------------------------------------------------------- a credencial
 
 test("criterio 2: as trinta e três rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 33);
+  assert.equal(ROTAS.length, 34);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(

@@ -703,13 +703,14 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As trinta e tres rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As trinta e quatro rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
 #: encomenda do KAM-206, a referencia de pagamento do KAM-284, a mudanca de meio do KAM-400, as duas das
 #: definicoes da loja (KAM-425), as duas da importacao por CSV do KAM-390, as
-#: duas das zonas de entrega do KAM-396, as duas dos pontos de levantamento do KAM-397
+#: duas das zonas de entrega do KAM-396, as duas dos pontos de levantamento do KAM-397, a
+#: dos dias marcados neles (KAM-474),
 #: as cinco das devolucoes e do extracto do banco do KAM-404 e, no fim, as tres
 #: do carrinho guardado do KAM-393.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
@@ -738,6 +739,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-delivery-zone",
     "rota:com:api/interna:apiInterna:POST:/internal/pickup-points",
     "rota:com:api/interna:apiInterna:POST:/internal/save-pickup-point",
+    "rota:com:api/interna:apiInterna:POST:/internal/mark-pickup-days",
     "rota:com:api/interna:apiInterna:POST:/internal/refund-cases",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-refund",
     "rota:com:api/interna:apiInterna:POST:/internal/bank-entries",
@@ -754,7 +756,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As trinta e tres, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As trinta e quatro, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,
@@ -1147,6 +1149,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/devolucoes:abrir:GET:/painel/devolucoes/modelo",
     "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes",
     "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes/extracto",
+    # KAM-474: os dias marcados nos pontos de levantamento.
+    "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos/dias",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1214,6 +1218,7 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # KAM-397: como as zonas.
     "rota:onboarding-web:painel/pontos:rotasDosPontos:GET:/painel/pontos": (200,),
     "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos": (404,),
+    "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos/dias": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
     # texto fixo. Resolver um caso de B responde **so** 409: para o COM, no tenant da
     # sessao, ele nao existe, e o extracto escreve no tenant de A.
@@ -1310,7 +1315,7 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "que nao o da sessao: o tenant do pedido foi lido.",
             )
         )
-    if item.endswith(("GET:/painel/pontos", "POST:/painel/pontos")):
+    if item.endswith(("GET:/painel/pontos", "POST:/painel/pontos", "POST:/painel/pontos/dias")):
         achados.extend(
             _exigir_marca(
                 item,

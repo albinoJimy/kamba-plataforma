@@ -487,7 +487,11 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             pedido.timeout_ms,
         )
         ponto = corpo.get("levantamento")
-        linhas = linhas_do_ponto(ponto, com_contacto=True) if isinstance(ponto, Mapping) else ()
+        linhas = (
+            linhas_do_ponto(ponto, datetime.now(timezone.utc), com_contacto=True)
+            if isinstance(ponto, Mapping)
+            else ()
+        )
         return Resposta(
             facts=factos_das_linhas(linhas, proximo_fact, _agora()),
             data={

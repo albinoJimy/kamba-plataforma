@@ -1685,6 +1685,7 @@ function ponto(campos: Record<string, unknown> = {}): Record<string, unknown> {
     endereco: "Rua da Samba, 12, Maianga",
     contacto_publico: "+244999000397",
     horario: ABERTO,
+    dias_marcados: [],
     preparacao_min: 30,
     activo: true,
     versao: 1,
@@ -1707,6 +1708,7 @@ test("KAM-397: o ponto fica na encomenda, e a resposta diz onde e a partir de qu
     endereco: "Rua da Samba, 12, Maianga",
     contactoPublico: "+244999000397",
     horario: ABERTO,
+    diasMarcados: [],
     prontoDesde: "2026-11-04T10:30:00.000Z",
   });
   const [espelho] = o.inseridas.filter((i) => i["tabela"] === TABELA_DO_ESPELHO);
@@ -1762,13 +1764,25 @@ test("KAM-397: a confirmação leva o horário lido ao criar, e não o do resumo
   assert.deepEqual([r.valor.levantamento?.horario, r.valor.levantamento?.prontoDesde], [novo, "2026-11-04T13:30:00.000Z"]);
 });
 
+test("KAM-474: o dono fecha o dia entre o resumo e o «Confirmar», e a confirmação diz a data nova", async () => {
+  const fechado = ["2026-11-04/2026-11-04="];
+  const { m } = montar({ termos: [termos()], pontos: [[ponto()], [ponto({ dias_marcados: fechado, versao: 2 })]] });
+  const r = await createOrder(m, paraLevantar());
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(
+    [r.valor.levantamento?.diasMarcados, r.valor.levantamento?.prontoDesde],
+    [fechado, "2026-11-05T07:30:00.000Z"],
+  );
+});
+
 test("KAM-397: sem conseguir reler o ponto, a repetição responde com o nome dele", async () => {
   const { m } = montar({ termos: [termos()], pontos: [[ponto()], [ponto()], "prazo"] });
   assert.equal((await createOrder(m, paraLevantar())).tipo, "ok");
   const r = await createOrder(m, paraLevantar());
   assert.ok(r.tipo === "ok");
   assert.deepEqual(r.valor.levantamento, {
-    id: PONTO, nome: "Loja da Maianga", endereco: null, contactoPublico: null, horario: null, prontoDesde: null,
+    id: PONTO, nome: "Loja da Maianga", endereco: null, contactoPublico: null, horario: null, diasMarcados: null,
+    prontoDesde: null,
   });
 });
 

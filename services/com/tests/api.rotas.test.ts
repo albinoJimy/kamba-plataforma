@@ -80,6 +80,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
     "pontos.gravar",
     { versao: 0, nome: "n", endereco: "e", horario: [], preparacao_min: 0, activo: true },
   ],
+  ["/internal/mark-pickup-days", "pontos.marcar", { pontos: [UUID], de: "2026-12-25", ate: "2026-12-25", horas: "" }],
   ["/internal/refund-cases", "devolucoes.listarCasos", {}],
   ["/internal/resolve-refund", "devolucoes.resolver", { refund_case_id: UUID, desfecho: "credito" }],
   ["/internal/bank-entries", "devolucoes.listarEntradas", {}],
