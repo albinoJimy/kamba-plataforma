@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Final
 
 from ..escolhas import Opcao, diz_uma_posicao
@@ -154,12 +155,16 @@ def frase_da_preparacao(preparacao: str, entrega_modo: str, *, com_ponto: bool) 
 
 
 def linhas_do_levantamento(lida: LeituraDaPreparacao) -> tuple[str, ...]:
-    """O ponto, a morada, o horario e o contacto. Pronta, a previsao ja nao se diz."""
+    """O ponto, a morada, o horario com os dias marcados (KAM-474) e o contacto.
+
+    Pronta, a previsao ja nao se diz.
+    """
     if lida.ponto is None or lida.estado != PRONTA or lida.entrega_modo != "levantamento":
         return ()
     ponto = {**lida.ponto, "prontoDesde": None}
     # Um horario ou uma morada com quebra de linha nao se escreve numa linha so.
-    return tuple(" ".join(linha.split()) for linha in linhas_do_ponto(ponto, com_contacto=True))
+    linhas = linhas_do_ponto(ponto, datetime.now(timezone.utc), com_contacto=True)
+    return tuple(" ".join(linha.split()) for linha in linhas)
 
 
 def nota_do_numerario(estado_da_encomenda: str, meio: str | None) -> str | None:

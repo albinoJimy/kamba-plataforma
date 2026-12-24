@@ -145,6 +145,8 @@ from ..tls.preparacao import (
     texto_do_passo,
 )
 from .envelope import Envelope
+from ..encomenda_expirada import EXPIRADA
+from ..saida import PREFIXO_DE_REFAZER
 from .notificacao import Notificacao
 
 if TYPE_CHECKING:  # o `encomenda.py` importa este modulo
@@ -709,6 +711,7 @@ def accoes_de(
             conversation_id=conversation_id,
             dono_por=dono_por,
         )
+    refazer = botoes_de_refazer(envelope.tipo, encomenda)
     if e_da_preparacao(envelope.tipo):
         return _accoes_da_preparacao(
             envelope,
@@ -721,8 +724,12 @@ def accoes_de(
         cliente=Notificacao(
             contact_id=contact_id,
             conversation_id=conversation_id,
-            # KAM-400: so chega aqui uma leitura num `order.paid`, e so com a flag.
-            texto=texto_do_pagamento(encomenda) or TEXTOS[par],
+            # Uma leitura so chega aqui num `order.paid` (KAM-400) ou num `order.expired`
+            # (KAM-398), e so com a flag de cada um.
+            texto=TEXTO_DO_EXPIRADO
+            if refazer
+            else (texto_do_pagamento(encomenda) or TEXTOS[par]),
+            botoes=refazer,
             # O `template` e o **tipo do evento** e nao um nome inventado: o
             # nome Meta de um *template* e por *tenant* (`message_templates`,
             # `PRIMARY KEY (tenant_id, name, lang)`, §3.14) e quem o resolve e
@@ -769,7 +776,7 @@ TEXTO_DO_PRAZO: Final = "Pode pagar até:"
 #: A linha do valor da cobranca manual (KAM-318): o valor exacto a transferir.
 TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
 
-#: KAM-400. O `metodo` de uma cobranca em numerario, e os textos dela. *Proposta*.
+#: KAM-400. O `metodo` de uma cobranca em numerario, e os textos dela, aprovados a 2026-12-24.
 METODO_EM_NUMERARIO: Final = "cod"
 TEXTO_DO_VALOR_EM_NUMERARIO: Final = "Valor a pagar:"
 TEXTOS_DO_NUMERARIO: Final = {
@@ -777,12 +784,25 @@ TEXTOS_DO_NUMERARIO: Final = {
     "numerario_entrega": "Pague em numerário quando receber o seu pedido.",
 }
 
-#: KAM-400, *proposta*. O pagamento confirmado: a referencia do pedido, o valor recebido e o
+#: KAM-400, aprovado a 2026-12-24. O pagamento confirmado: a referencia do pedido, o valor recebido e o
 #: estado. So sai com `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
 TIPOS_DO_PAGAMENTO: Final = ("order.paid",)
 TEXTO_DO_PAGO: Final = (
     "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
     "O pedido está pago, e vamos prepará-lo."
+)
+#: KAM-471, aprovado a 2026-12-24. Em numerario paga-se ao levantar ou ao receber: ja nao ha que preparar.
+TEXTO_DO_PAGO_EM_NUMERARIO: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago."
+)
+
+#: KAM-398, *proposta*. O pedido que expirou sem pagamento, com o botao de o refazer. So sai com
+#: `KAMBA_REVISAO_DA_ENCOMENDA=ligada`.
+TIPOS_A_REFAZER: Final = ("order.expired",)
+TEXTO_DO_EXPIRADO: Final = (
+    "O prazo para pagar o seu pedido terminou, e os artigos voltaram à loja. Se ainda o quiser, "
+    "toque em «Refazer pedido»."
 )
 #: KAM-406, *proposta*. O mesmo aviso quando a preparacao ja comecou, ou ja acabou.
 TEXTO_DO_PAGO_A_PREPARAR: Final = (
@@ -930,7 +950,12 @@ def _ainda_paga(cobranca: Cobranca, lido_em: str) -> bool:
     cobranca a `expirada`: um reprocessamento da DLQ dias depois mandava «pode
     pagar ate» uma data passada. Mede-se contra o instante da leitura, que e o
     relogio do COM, e nao contra o deste processo. Achado da revisao adversarial.
+
+    **Em numerario so ha prazo com a `KAMBA_NUMERARIO` ligada** (KAM-401): sem ela nada fecha a
+    encomenda por passar a hora da cobranca, e dizer «o prazo passou» era falso (KAM-471).
     """
+    if cobranca.metodo == METODO_EM_NUMERARIO and not cobranca.numerario_com_prazo:
+        return True
     try:
         return _instante(cobranca.valida_ate) > _instante(lido_em)
     except ValueError as erro:
@@ -992,18 +1017,39 @@ def texto_da_referencia(cobranca: Cobranca, lido_em: str) -> tuple[str, tuple[st
 
 
 def texto_do_numerario(cobranca: Cobranca, numero_publico: str | None, meio: str | None) -> str:
-    """Como se paga em numerario (KAM-400): sem IBAN, com o valor, o prazo e o pedido da cobranca."""
+    """Como se paga em numerario (KAM-400): sem IBAN, com o valor e o pedido.
+
+    O prazo so se diz quando a encomenda fecha mesmo nele (KAM-401).
+    """
     from ..validador.normalizacao import kz_display
     from ..validador.render import datahora_display
 
     if not numero_publico:
         raise ReferenciaRecusada("sem_numero_publico")
     onde = TEXTOS_DO_NUMERARIO.get(meio or "", TEXTOS_DO_NUMERARIO["numerario_loja"])
-    return (
+    texto = (
         f"{onde}\n\nPedido: {numero_publico}\n"
-        f"{TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(cobranca.valor_minor)}\n"
-        f"{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
+        f"{TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(cobranca.valor_minor)}"
     )
+    if not cobranca.numerario_com_prazo:
+        return texto
+    return f"{texto}\n{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
+
+
+def botoes_de_refazer(tipo: str, encomenda: LeituraDaEncomenda | None) -> tuple[str, ...]:
+    """O «Refazer pedido» do aviso de que expirou (KAM-398), ou nada.
+
+    Nada tambem se a encomenda ja nao esta expirada: um pagamento que chegou a seguir contou, e
+    refazer o pedido era comprar duas vezes.
+    """
+    if (
+        tipo not in TIPOS_A_REFAZER
+        or encomenda is None
+        or encomenda.estado != EXPIRADA
+        or not encomenda.numero_publico
+    ):
+        return ()
+    return (f"{PREFIXO_DE_REFAZER}{encomenda.numero_publico}",)
 
 
 def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
@@ -1023,7 +1069,8 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
         Fact(pedido, "order_number", encomenda.numero_publico, encomenda.lido_em),
         Fact(pedido, "total", encomenda.pago_minor, encomenda.lido_em),
     )
-    modelo = TEXTO_DO_PAGO
+    em_numerario = encomenda.meio_pagamento in TEXTOS_DO_NUMERARIO
+    modelo = TEXTO_DO_PAGO_EM_NUMERARIO if em_numerario else TEXTO_DO_PAGO
     if encomenda.preparacao is not None:
         pronta = encomenda.preparacao.estado == PRONTA
         modelo = TEXTO_DO_PAGO_PRONTO if pronta else TEXTO_DO_PAGO_A_PREPARAR

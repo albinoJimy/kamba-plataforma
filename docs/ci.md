@@ -90,7 +90,7 @@ suite que o `ci-5` e o `ci-8` invoquem os dois.
 | 2 | `tests_integracao/test_gwy_e_entrada.py` | O GWY (`services/gwy/src/server.ts`) e o processo de entrada do `worker-canal` (`src/entrada.ts`): o `/healthz` dos dois no contrato, e um POST assinado ao GWY que chega à `platform.inbound_events` pela fila | O 8 corre estes dois processos no `tests_entrada` para os critérios do KAM-013 (idempotência, 503 com a fila parada, o anel do segredo). Fica como está; aqui entram com **uma** ida, a da lista uniforme |
 | 3 | `tests_integracao/test_publicador.py` | O publicador do `worker-canal` (`src/publicador.ts`): um evento emitido pela base (`evt_emitir`) fica publicado, e o *job* está na fila do consumidor subscrito | O 8 corre-o no `test_produtor` (KAM-279), dentro do circuito da encomenda; aqui entra sozinho, da base para a fila |
 | 4 | `tests_integracao/test_com.py` | O COM (`src/server.ts`) com a ligação `kamba_app`: `POST /internal/list-offers` lê a oferta do *tenant* pedido com o contexto dele posto pela ligação (com `FORCE` e sem contexto viriam zero linhas), e sem a credencial interna responde 401. Não prova a RLS por si: a consulta filtra também por `tenant_id`, e a RLS prova-se no gate 6 | O 8 lança-o no `tests_entrada` para o circuito da paga e o *screening*; a leitura da API interna pela RLS é do 5 |
-| 5 | `tests_integracao/test_pay.py` | O PAY (`src/server.ts`) com as duas ligações de `staging` (`kamba_pay_encomendas`, `kamba_pay_hooks`): um *callback* com *token* desconhecido grava a entrega na `payment_callbacks_inbox` e só depois responde 404 | **Nenhum ensaio lançava este processo**: o `tests_pagamentos` prova o SQL e os papéis por ligação directa |
+| 5 | `tests_integracao/test_pay.py` | O PAY (`src/server.ts`) com as duas ligações de `staging` (`kamba_pay_encomendas`, `kamba_pay_hooks`): um *callback* com *token* desconhecido grava a entrega na `payment_callbacks_inbox` e só depois responde 404. Com o adaptador do ProxyPay ligado, um aviso com a assinatura errada responde 401 e sobe o `pay_callback_rejeitado_total` do `/metrics` (KAM-463) | **Nenhum ensaio lançava este processo**: o `tests_pagamentos` prova o SQL e os papéis por ligação directa |
 | 6 | `tests_integracao/test_onboarding_web.py` | O onboarding-web (`src/server.ts`) com a ligação `kamba_app`: arranca no modo da base (o registo `registo_na_base`, escolhido pela variável e não pela ligação), um convite válido serve o desafio — cuja dificuldade, nesse modo, se lê dos contadores da base, pelo que uma falha da base não daria 200 —, e um forjado dá 403 | **Nenhum ensaio lançava este processo**: o `tests_lote` corre o processo de lote por dentro do pacote |
 | 7 | `tests_integracao/test_agr.py` | O AGR (`python -m kamba_agr`): o arranque passa as três verificações contra a base (o *checkpointer* como `kamba_agr`, os privilégios em `tool_audit`, o `INSERT` em `llm_call_log`), o `/healthz` responde no contrato, e a API interna recusa sem credencial | **Nenhum ensaio lançava este processo**: o `tests_agr` prova as trancas e as consultas por ligação directa, e o `services/agr/tests` monta a aplicação dentro do processo de ensaio |
 | 8 | `tests_integracao/test_offboarding_fila.py` | O ensaio da purga da fila do *off-boarding* (`packages/core-ts/tests_bd/offboarding_fila.bd.test.ts`, KAM-332, critério 6) contra a fila do *gate*: o `filaPelaValkey` remove os trabalhos de um *tenant* de cada fila, em todos os estados, e deixa os de outro. O teste tem de constar como passado e a razão do salto não pode aparecer: um `describe` saltado sai com 0 e conta `tests 0`, `skipped 0` (medido) | Precisa de uma fila e de nenhuma base, e nenhuma suite do 8 a levanta para ele (a `tests_lote` não tem fila). Entrou por decisão do fundador de 2026-12-10, «Vai para o gate 5»; até aí corria só à mão |
@@ -2724,6 +2724,38 @@ quando o defeito se corrige. O *job* `gate-g1-jornadas` tem `continue-on-error`,
 fora do `needs` do agregador, dos contextos exigidos e do `make ci`
 ([ADR-L016](adr/ADR-L016-jornadas-do-cliente-em-aviso.md)): uma semana a medir falsos
 alarmes, e a promoção a bloqueante volta ao fundador com a medição.
+
+#### As medições de `staging` dentro do G1 (KAM-473)
+
+O `test_medicoes.py` corre os guiões de `tools/k3s_staging` contra uma segunda pilha
+(`pilha_da_loja.py`): a loja de ensaio, o `com`, o `idx`, o `pay`, as pontes, os
+consumidores de pagamentos e a volta dos lembretes. O texto dos guiões é o mesmo; o que
+muda está todo no `guiao_de`, e o `kubectl` é o `kubectl_falso.py`. As flags lêem-se do
+compose e do `jobs.yaml` de `staging`: ligar uma lá liga-a aqui.
+
+**Uma medição nova de `k3s_staging` entra no mesmo PR** no `GUIOES` do `test_medicoes.py`,
+ou no `SO_EM_STAGING` com a razão: as que param ou trocam um Pod, e a `conversa`, que mede o
+modelo real. Sem nenhum dos dois, o primeiro ensaio falha.
+
+Verde aqui **não prova** a entrega pela Meta, a resposta do modelo, o Chatwoot real, uma
+instalação, a carga, o painel (só se usa o ambiente dele), nem as flags que estão nos Pods. O modelo falso barra
+tudo menos uma saudação, uma pergunta por artigos e um pedido de compra, e a hora empurra-se na base, como em `staging`.
+
+#### O que se mede em `staging`, e quando
+
+O desenvolvimento não espera por uma medição: um ticket começa quando o código de que
+depende está na `main`.
+
+| O que o PR muda | Antes de fechar o ticket |
+|---|---|
+| O servidor, a instalação, os alertas, uma tarefa com hora, ou um terceiro (Meta, Chatwoot, modelo, pagamentos) | Mede-se em `staging`. Nada aqui o substitui |
+| O fluxo do cliente (o `SUPERFICIES` de `tools/lint_backlog/staging.py`), ou outra coisa que o cliente lê | Funde sem esperar, e só fecha medido em `staging` (G3, decisão do fundador de 2026-12-14). A medição faz-se uma vez por lote (`k3s_staging lote`, KAM-470) |
+| Só regras, painel ou base, sem nada que o cliente leia | Os testes automáticos, como até aqui: o G3 não abrange estes tickets. Uma caixa de `staging` que o ticket traga cumpre-se |
+
+**Proposta, por decidir pelo fundador:** um ticket do fluxo do cliente cujos passos
+estejam todos num guião do G1 fechava com esse guião verde no PR. O G3 fica como está
+até ele responder, e a proposta leva-se com a comparação dos mesmos guiões, verdes e
+vermelhos, no G1 e em `staging`.
 
 ### Gate G2 — a jornada do cliente contra o `staging` real, em aviso (KAM-351)
 

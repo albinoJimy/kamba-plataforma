@@ -66,13 +66,13 @@ export const ESTADOS_TERMINAIS = ["consumida", "libertada"] as const;
 /**
  * O TTL de omissão de um *tenant*: **48 h** (*proposta*).
  *
- * O critério 2 dá `ttl_tenant ∈ [24 h, 72 h]` com omissão 48 h. O 48 é o meio
+ * O critério 2 dava `ttl_tenant ∈ [24 h, 72 h]` com omissão 48 h (o mínimo desceu no KAM-398). O 48 é o meio
  * da banda e não uma medição; calibra-se com o PAY.
  */
 export const TTL_OMISSAO_MS: Duration = 48 * 60 * 60 * 1000;
 
-/** O mínimo da banda do critério 2: **24 h** (*proposta*). */
-export const TTL_MINIMO_MS: Duration = 24 * 60 * 60 * 1000;
+/** O mínimo da banda: **30 min**, a decisão 9(a) do fundador (KAM-398). Era 24 h (*proposta*). */
+export const TTL_MINIMO_MS: Duration = 30 * 60 * 1000;
 
 /**
  * O máximo da banda, e o tecto do critério 7: **72 h** (*proposta*).
@@ -165,9 +165,8 @@ export function prazoDaReserva(agora: Date, ttlMs: Duration): Date {
 /**
  * O TTL está dentro da banda do critério 2?
  *
- * **O Express é a excepção declarada**, e não um buraco: 30 min está abaixo do
- * mínimo de 24 h de propósito, porque a cobrança dura minutos. Por isso a
- * pergunta é feita com a via, e não sobre o número nu.
+ * **O Express tem a banda dele**, até 30 min, porque a cobrança dura minutos. Por isso
+ * a pergunta é feita com a via, e não sobre o número nu.
  */
 export function ttlAceitavel(ttlMs: Duration, via: ViaDeCobranca): boolean {
   if (!Number.isFinite(ttlMs) || ttlMs <= 0) return false;

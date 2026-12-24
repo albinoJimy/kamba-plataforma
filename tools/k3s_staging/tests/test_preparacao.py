@@ -180,7 +180,7 @@ class No:
                   "clientes": self.clientes, "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(),
                   "time": mock.Mock(monotonic=time.monotonic),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
-        exec(stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + preparacao.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + preparacao.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         espaco.update(no_com=self.com, flag_do_pod=lambda *_: self.flag)
         try:
             espaco["medir_a_preparacao"]()

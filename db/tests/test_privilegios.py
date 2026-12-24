@@ -104,6 +104,9 @@ ESPERADO_POR_TABELA.update(
         # O unico `DELETE` fora do `kamba_batch`: o apagamento a pedido do
         # titular e um `DELETE` verdadeiro (doc 06 §7.6), e so aqui.
         "contact_endpoints": _identidade("SELECT", "INSERT", "DELETE"),
+        # KAM-394: os dados do cliente, com o mesmo apagamento. O `kamba_app` so tem
+        # colunas (ver `COLUNAS_POR_PAPEL`), e nenhuma e a da cifra.
+        "contact_details": _identidade("SELECT", "INSERT", "DELETE"),
         "hmac_key_versions": _identidade("SELECT", "INSERT"),
         # KAM-208 (revisao `0087`, decisao do fundador de 2026-11-21, D2): o
         # pseudonimo sem tenant e do `kamba_identity` e de mais ninguem — nem do
@@ -2392,6 +2395,15 @@ COLUNAS_POR_PAPEL = {
         "contact_id", "bsuid_hmac", "hmac_kid", "phone_enc", "dek_id",
         "recolhido_at", "expira_at",
     },
+    # KAM-394 (revisao dos dados do cliente). O `kamba_app` ve que ha observacoes por prender e
+    # prende-as a encomenda; a cifra e o estado nao os le.
+    ("kamba_identity", "contact_details", "UPDATE"): {
+        "contact_id", "estado", "valor_enc", "dek_id", "mudado_at",
+    },
+    ("kamba_app", "contact_details", "SELECT"): {
+        "tenant_id", "contact_id", "campo", "order_id", "mudado_at",
+    },
+    ("kamba_app", "contact_details", "UPDATE"): {"order_id"},
     ("kamba_identity", "contact_deks", "UPDATE"): {
         "contact_id", "wrapped_dek", "kek_id", "destroyed_at",
     },
@@ -2798,11 +2810,11 @@ COLUNAS_POR_PAPEL = {
         "endereco", "contacto_publico", "activo", "actor_type", "actor_id",
     },
     ("kamba_app", "pickup_points", "INSERT"): {
-        "tenant_id", "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
+        "tenant_id", "nome", "endereco", "contacto_publico", "horario", "dias_marcados", "preparacao_min", "activo",
         "actor_type", "actor_id",
     },
     ("kamba_app", "pickup_points", "UPDATE"): {
-        "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
+        "nome", "endereco", "contacto_publico", "horario", "dias_marcados", "preparacao_min", "activo",
         "actor_type", "actor_id",
     },
     # KAM-404 (revisao das devolucoes e do extracto). A decisao nao se altera, e da entrada
@@ -3033,6 +3045,8 @@ COLUNAS_POR_PAPEL = {
         "numero_publico",
         # KAM-400 (0114): por onde o cliente quer pagar.
         "meio_pagamento",
+        # KAM-398 (0118): quanto tempo a loja deu para pagar, e desde quando.
+        "prazo_reserva_min", "criado_at",
     },
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
         "tenant_id", "tecto_pedido_minor", "currency",
@@ -3556,6 +3570,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "reminders",
     # KAM-393: um `GRANT UPDATE (contact_id)` a mais dava o carrinho de um cliente a outro.
     "saved_carts",
+    # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
+    "contact_details",
     # KAM-406: um `GRANT UPDATE (order_id)` a mais dava a preparacao de uma encomenda a outra.
     "order_preparations",
     "order_preparation_log",
@@ -4236,6 +4252,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.module_cost_gravar": {"kamba_batch"},
     "platform.module_cost_ledger_recusar": set(),
     "platform.next_state": {"kamba_app", "kamba_batch"},
+    "platform.numerario_receber": {"kamba_app"},
+    "platform.cobranca_manual_em_conversa": {"kamba_pay_encomendas"},
     "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
     # KAM-339 (0102): o painel consome a ligacao e grava a marca de acerto.
     "platform.offboarding_acertar": {"kamba_app"},
@@ -4261,6 +4279,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.payment_evt_payload": set(),
     "platform.payment_instante": set(),
     "platform.pickup_points_auditar": set(),
+    "platform.pickup_points_dias_guardar": set(),
     "platform.pickup_points_guardar": set(),
     "platform.price_book_auditar": set(),
     "platform.quote_requests_transicao": set(),

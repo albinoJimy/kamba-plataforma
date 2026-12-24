@@ -84,7 +84,11 @@ items:
                   value: "ligada"
                 - name: "KAMBA_ENV"
                   value: "staging"
+                - name: "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+                  value: "ligada"
                 - name: "KAMBA_LEMBRETE_DO_CARRINHO"
+                  value: "ligada"
+                - name: "KAMBA_REVISAO_DA_ENCOMENDA"
                   value: "ligada"
                 - name: "NODE_ENV"
                   value: "production"
@@ -130,6 +134,13 @@ items:
                 - mountPath: "/run/base-preparada"
                   name: "base"
                   readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/healthz"
+                  port: 3003
+                periodSeconds: 3
+                timeoutSeconds: 10
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:

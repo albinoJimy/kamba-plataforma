@@ -1599,14 +1599,14 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As trinta e seis rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As quarenta rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
  * da encomenda do KAM-284, a mudanca de meio do KAM-400, as duas das definicoes da loja do KAM-425, as duas
  * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396, as duas
- * dos pontos de levantamento do KAM-397, as cinco das devolucoes e do extracto do banco do KAM-404
- * as tres do carrinho guardado do KAM-393 e as tres da preparacao da encomenda do KAM-406.
+ * dos pontos de levantamento do KAM-397, a dos dias marcados neles (KAM-474), as cinco das devolucoes e do extracto do banco do KAM-404
+ * as tres do carrinho guardado do KAM-393, as tres dos dados do cliente do KAM-394 e as tres da preparacao da encomenda do KAM-406.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1634,6 +1634,7 @@ const ROTAS_DO_COM = [
   "/internal/save-delivery-zone",
   "/internal/pickup-points",
   "/internal/save-pickup-point",
+  "/internal/mark-pickup-days",
   "/internal/refund-cases",
   "/internal/resolve-refund",
   "/internal/bank-entries",
@@ -1642,12 +1643,15 @@ const ROTAS_DO_COM = [
   "/internal/save-cart",
   "/internal/saved-cart",
   "/internal/drop-cart",
+  "/internal/customer-details",
+  "/internal/save-customer-detail",
+  "/internal/delete-customer-details",
   "/internal/preparations",
   "/internal/report-missing-item",
   "/internal/resolve-missing-item",
 ] as const;
 
-/** O `item` enumerado de uma das trinta e seis. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das quarenta. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1730,7 +1734,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; preparacao: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -1970,6 +1974,9 @@ function operacoesDeEnsaioDoCom(
     async gravar(ctx: unknown) {
       return servir("gravarPonto", ctx, valorDeA({ versao: 1 }));
     },
+    async marcar(ctx: unknown) {
+      return servir("marcarDias", ctx, valorDeA({ pontos: [] }));
+    },
   };
 
   // KAM-404: as devolucoes e o extracto do banco, outra dependencia a parte.
@@ -2024,7 +2031,20 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, preparacao, registo };
+  // KAM-394: os dados do cliente, outra dependencia a parte.
+  const clientes: Record<string, unknown> = {
+    async falta(ctx: unknown) {
+      return servir("dadosEmFalta", ctx, valorDeA({ falta: [] }));
+    },
+    async guardar(ctx: unknown) {
+      return servir("guardarDado", ctx, valorDeA({ guardado: true }));
+    },
+    async apagar(ctx: unknown) {
+      return servir("apagarDados", ctx, valorDeA({ apagados: 0 }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2138,6 +2158,11 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     };
   }
 
+  /** Um periodo fechado (KAM-474), no ponto dado. Esta longe para nunca ter passado. */
+  function diasCom(id: string): Record<string, unknown> {
+    return { pontos: [id], de: "2099-12-25", ate: "2099-12-25", horas: "" };
+  }
+
   /** Os corpos das devolucoes e do extracto (KAM-404), com o `id` e o texto dados. */
   function devolucaoCom(rota: string, id: string, texto: string): Record<string, unknown> | null {
     if (rota === "/internal/refund-cases" || rota === "/internal/bank-entries") return {};
@@ -2190,6 +2215,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-delivery-zone") return zonaCom(ORDER_DE_A, "zona de A");
     if (rota === "/internal/pickup-points") return { todos: true };
     if (rota === "/internal/save-pickup-point") return pontoCom(ORDER_DE_A, "ponto de A");
+    if (rota === "/internal/mark-pickup-days") return diasCom(ORDER_DE_A);
     const devolucao = devolucaoCom(rota, ORDER_DE_A, "TRF-DE-A");
     if (devolucao !== null) return devolucao;
     const preparacao = preparacaoCom(rota, ORDER_DE_A, SKU_DE_A);
@@ -2197,6 +2223,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-cart") return carrinhoCom(CONTACTO_DE_A, ORDER_DE_A, SKU_DE_A);
     if (rota === "/internal/saved-cart") return { contact_id: CONTACTO_DE_A };
     if (rota === "/internal/drop-cart") return { contact_id: CONTACTO_DE_A, guardado_id: ORDER_DE_A };
+    if (rota === "/internal/customer-details") return { contact_id: CONTACTO_DE_A };
+    if (rota === "/internal/save-customer-detail") return { contact_id: CONTACTO_DE_A, campo: "nome", resposta: "dado", valor: "Ana de Ensaio" };
+    if (rota === "/internal/delete-customer-details") return { contact_id: CONTACTO_DE_A, so_observacoes: false };
     if (rota === "/internal/screen") {
       // KAM-230: a finalidade (a das condicoes, que a operacao confere com o
       // sujeito) e o prazo sao obrigatorios; sem eles a rota recusa antes da porta.
@@ -2270,6 +2299,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     // A leitura dos pontos nao recebe identificador nenhum: sao os do tenant.
     if (rota === "/internal/pickup-points") return { todos: false };
     if (rota === "/internal/save-pickup-point") return pontoCom(contactoDeB, canario);
+    if (rota === "/internal/mark-pickup-days") return diasCom(contactoDeB);
     const devolucao = devolucaoCom(rota, contactoDeB, canario);
     if (devolucao !== null) return devolucao;
     const preparacao = preparacaoCom(rota, contactoDeB, canario);
@@ -2277,6 +2307,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-cart") return carrinhoCom(contactoDeB, ORDER_DE_A, canario);
     if (rota === "/internal/saved-cart") return { contact_id: contactoDeB };
     if (rota === "/internal/drop-cart") return { contact_id: contactoDeB, guardado_id: ORDER_DE_A };
+    if (rota === "/internal/customer-details") return { contact_id: contactoDeB };
+    if (rota === "/internal/save-customer-detail") return { contact_id: contactoDeB, campo: "observacoes", resposta: "dado", valor: canario };
+    if (rota === "/internal/delete-customer-details") return { contact_id: contactoDeB, so_observacoes: false };
     if (rota === "/internal/screen") {
       return {
         sujeito_tipo: "condicoes",
@@ -2364,6 +2397,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       pontos: recusa.pontos,
       devolucoes: recusa.devolucoes,
       carrinhos: recusa.carrinhos,
+      clientes: recusa.clientes,
       preparacao: recusa.preparacao,
       credencial: INTERNO_DE_ENSAIO,
     });
@@ -2376,6 +2410,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       pontos: sonda.pontos,
       devolucoes: sonda.devolucoes,
       carrinhos: sonda.carrinhos,
+      clientes: sonda.clientes,
       preparacao: sonda.preparacao,
       credencial: INTERNO_DE_ENSAIO,
     });
@@ -3283,7 +3318,7 @@ async function grupoDoGuia(relatorio: Relatorio): Promise<void> {
 
 // --------------------------------------------------- o painel do dono (KAM-099)
 //
-// As sete rotas do `services/onboarding-web/src/painel/rotas.ts`. Isolam o
+// As rotas que o `services/onboarding-web/src/painel/rotas.ts` monta. Isolam o
 // **tenant**, e o tenant sai so da sessao do painel, que o assina. O duplo do COM
 // (`ComercioEmMemoria`) guarda as ofertas e as encomendas num mapa por tenant e
 // so le do mapa que recebe: uma rota que tirasse o tenant de outro sitio que nao
@@ -3352,42 +3387,42 @@ async function grupoDoGuia(relatorio: Relatorio): Promise<void> {
 //                           com o actor de A
 
 const ITENS_DO_PAINEL = [
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/entrar",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/sair",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/produtos",
-  "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/produtos/:id",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/encomendas",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/encomendas/:id",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/canal",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/ligar",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/codigo",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/verificar",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel/entrar",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/sair",
+  "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:GET:/painel/produtos",
+  "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:PATCH:/painel/produtos/:id",
+  "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:GET:/painel/encomendas",
+  "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:GET:/painel/encomendas/:id",
+  "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:GET:/painel/canal",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel/ligar",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/codigo",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/verificar",
   // KAM-211: a troca de telefone do dono.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/verificar",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/verificar",
   // KAM-223: a troca com prova de posse e a conversa do dono.
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/telefone",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/concluir",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/cancelar",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/conversa",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/conversa",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:GET:/painel/telefone",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/concluir",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/cancelar",
+  "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:GET:/painel/conversa",
+  "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/conversa",
   // KAM-202: o inicio do teste ponta a ponta.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/teste",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/teste",
   // KAM-206: a pagina de um produto, com o formulario que saiu da lista.
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/produtos/:id",
+  "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:GET:/painel/produtos/:id",
   // KAM-206: o contacto do cliente de uma encomenda, mascarado, pelo botao.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encomendas/:id/contacto",
+  "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/contacto",
   // KAM-243: a foto do dono para o catalogo.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/foto",
+  "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/foto",
   // KAM-246: a pagina Social e a ligacao de descarga, pedidas ao AGR.
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/social",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/social/descarga",
+  "rota:onboarding-web:painel/rotas_social:rotasDoSocial:GET:/painel/social",
+  "rota:onboarding-web:painel/rotas_social:rotasDoSocial:GET:/painel/social/descarga",
   // KAM-332: as duas provas e o pedido de encerramento do titular.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/encerramento/provas",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/encerramento",
   // KAM-425: as definicoes da loja.
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/definicoes",
-  "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/definicoes/:chave",
+  "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:GET:/painel/definicoes",
+  "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:PATCH:/painel/definicoes/:chave",
   // KAM-390: a importacao por CSV — a pagina, o modelo e o ficheiro.
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao",
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao/modelo",
@@ -3403,6 +3438,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/devolucoes:abrir:GET:/painel/devolucoes/modelo",
   "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes",
   "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes/extracto",
+  // KAM-474: os dias marcados nos pontos de levantamento.
+  "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos/dias",
   // KAM-406: a preparacao das encomendas, e uma accao do dono.
   "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:GET:/painel/preparacao",
   "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao",
@@ -3774,7 +3811,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       const deA = tenant === TENANT_DE_A_NO_PAINEL;
       return {
         id: deA ? PONTO_DE_A : PONTO_DE_B, nome: deA ? MARCADOR_DE_A : canario, endereco: "Rua de ensaio, Belas",
-        contactoPublico: null, horario: Array(7).fill("08:00-18:00"), preparacaoMin: 60, activo: true, versao: 1,
+        contactoPublico: null, horario: Array(7).fill("08:00-18:00"), diasMarcados: [], preparacaoMin: 60, activo: true, versao: 1,
       };
     };
     const pontos = {
@@ -3786,6 +3823,12 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         tenantsDosPontos.push(tenant);
         const seu = pontoDo(tenant);
         return ponto.id === seu.id ? { tipo: "ok", valor: seu } : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+      // KAM-474: um ponto que nao e do tenant, e nenhum se marca.
+      marcarDias: async (tenant: string, _actor: unknown, marcacao: { pontos: readonly string[] }) => {
+        tenantsDosPontos.push(tenant);
+        const seu = pontoDo(tenant);
+        return marcacao.pontos.every((id) => id === seu.id) ? { tipo: "ok", valor: [seu] } : { tipo: "erro", erro: "NOT_FOUND" };
       },
     };
 
@@ -4141,6 +4184,18 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       "/painel/pontos",
       gravacaoDePonto({ cookie: cookieDeA }, PONTO_DE_A, "chave-x01-ponto-da-sonda-000"),
     );
+    // KAM-474: fechar um dia nos pontos dados.
+    const marcacaoDeDias = (headers: Record<string, string>, ids: readonly string[], chaveDoPedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chaveDoPedido },
+      body: JSON.stringify({
+        pontos: ids, de: "2099-12-25", ate: "2099-12-25", accao: "fechado", tenant_id: TENANT_DE_B_NO_PAINEL,
+      }),
+    });
+    const osSeusDias = await app.request(
+      "/painel/pontos/dias",
+      marcacaoDeDias({ cookie: cookieDeA }, [PONTO_DE_A], "chave-x01-dias-da-sonda-0000"),
+    );
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB("/painel/pontos", vez);
       const doTenant = (): string => {
@@ -4156,6 +4211,15 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         c,
         gravacaoDePonto(headers, PONTO_DE_B, `chave-x01-ponto-${vez}-000000`),
         () => `sonda=${oSeuPonto.status === 200 ? "viva" : "morta"} ${doTenant()}`,
+      );
+      tenantsDosPontos.length = 0;
+      const [d, dosDias] = comTenantDeB("/painel/pontos/dias", vez);
+      await empurrar(
+        ITENS_DO_PAINEL[38],
+        "POST",
+        d,
+        marcacaoDeDias(dosDias, [PONTO_DE_A, PONTO_DE_B], `chave-x01-dias-${vez}-0000000`),
+        () => `sonda=${osSeusDias.status === 200 ? "viva" : "morta"} ${doTenant()}`,
       );
     }
 
@@ -4226,10 +4290,10 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB("/painel/preparacao", vez);
       tenantsDaPreparacao.length = 0;
-      await empurrar(ITENS_DO_PAINEL[38], "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${tenantDaPreparacao()}`);
+      await empurrar(ITENS_DO_PAINEL[39], "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${tenantDaPreparacao()}`);
       tenantsDaPreparacao.length = 0;
       await empurrar(
-        ITENS_DO_PAINEL[39],
+        ITENS_DO_PAINEL[40],
         "POST",
         c,
         passoDaPreparacao(headers, CASO_DE_B, `chave-x01-passo-${vez}-0000000`),

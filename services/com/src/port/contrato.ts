@@ -432,6 +432,11 @@ export interface OrderView extends OrderRef {
   readonly criadoAt: string;
   /** O ponto onde se levanta, pelo nome que tinha nesse dia (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
+  /**
+   * `true` quando a encomenda está por pagar e o prazo da última cobrança dela já passou
+   * (KAM-471). Ausente no resto, em numerário (que não tem prazo) e no `getOrder`, que não o lê.
+   */
+  readonly cobrancaVencida?: true;
   /** Em que ponto está a preparação (KAM-406), à parte do `estado`. Ausente se não começou. */
   readonly preparacao?: string;
 }

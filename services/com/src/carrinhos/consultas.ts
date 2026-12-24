@@ -54,7 +54,7 @@ export const SQL_ENCOMENDAR = `
   RETURNING saved_cart_id
 `;
 
-/** O mesmo toque em «Largar carrinho» repetido: já estava largado, e a resposta é a mesma. */
+/** O mesmo toque em «Esvaziar carrinho» repetido: já estava largado, e a resposta é a mesma. */
 export const SQL_JA_LARGADO = `
   SELECT 1 FROM platform.saved_carts
    WHERE tenant_id = $1 AND contact_id = $2::uuid AND saved_cart_id = $3::uuid AND estado = 'largado'

@@ -814,6 +814,52 @@ test("KAM-206: o botao mostra o telefone mascarado, pedido ao COM com o tenant d
   assert.match(m.metricas.exposicao(), /painel_pedidos_total\{rota="contacto"\} 1/);
 });
 
+const DADOS_DO_CLIENTE = {
+  nome: "Zuleica <b>Ndembo</b>",
+  outroNumeroMascarado: "••• ••• 222",
+  segundoContactoMascarado: null,
+  nif: "5417032198",
+  email: null,
+  observacoes: "tocar à campainha",
+};
+
+test("KAM-394: com o contacto vem o que o cliente disse de si, so as linhas preenchidas e escapado", async () => {
+  const m = montar();
+  m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "paga" })]);
+  m.comercio.mascaras.set(ORDEM_A, "••• ••• 789");
+  const ver = async (): Promise<string> =>
+    await (await m.app.fetch(pedirContacto(`/painel/encomendas/${ORDEM_A}/contacto`, cookieDe(sessaoA())))).text();
+  assert.doesNotMatch(await ver(), /data-cliente|ainda não deu o nome/, "flag desligada no COM: a pagina fica como estava");
+  m.comercio.dadosDosClientes.set(ORDEM_A, null);
+  assert.match(await ver(), /O cliente ainda não deu o nome/);
+  m.comercio.dadosDosClientes.set(ORDEM_A, DADOS_DO_CLIENTE);
+  const corpo = await ver();
+  assert.match(corpo, /<strong data-cliente="nome">Zuleica &lt;b&gt;Ndembo&lt;\/b&gt;<\/strong>/);
+  assert.match(corpo, /<strong data-cliente="outroNumeroMascarado">••• ••• 222<\/strong>/);
+  assert.match(corpo, /data-cliente="nif">5417032198</);
+  assert.doesNotMatch(corpo, /data-cliente="(email|segundoContactoMascarado)"/);
+  // Sem o botao, a pagina da encomenda nao os mostra.
+  const detalhe = await (await m.app.fetch(get(`/painel/encomendas/${ORDEM_A}`, cookieDe(sessaoA())))).text();
+  assert.doesNotMatch(detalhe, /Zuleica|5417032198/);
+});
+
+test("KAM-394: adversarial - um COM que devolva um numero do cliente em claro e recusado", async () => {
+  const responder = (dados: unknown): ComercioPorHttp =>
+    new ComercioPorHttp("http://com:3002", "cred", async () =>
+      new Response(JSON.stringify({ tipo: "ok", valor: { orderId: ORDEM_A, telefoneMascarado: "••• ••• 789", dados } })),
+    );
+  const pedir = async (dados: unknown): Promise<unknown> =>
+    await responder(dados).contactoDaEncomenda(TENANT_A, { id: CASO_A, traceId: "t" }, ORDEM_A);
+  const recusa = { tipo: "erro", erro: "UPSTREAM_DOWN" };
+  assert.deepEqual(await pedir({ ...DADOS_DO_CLIENTE, segundoContactoMascarado: "244999000789" }), recusa);
+  assert.deepEqual(await pedir({ ...DADOS_DO_CLIENTE, outroNumeroMascarado: "+244 999 000 789" }), recusa);
+  assert.deepEqual(await pedir("texto"), recusa);
+  assert.deepEqual(await pedir(DADOS_DO_CLIENTE), {
+    tipo: "ok",
+    valor: { orderId: ORDEM_A, telefoneMascarado: "••• ••• 789", dados: DADOS_DO_CLIENTE },
+  });
+});
+
 test("KAM-206: uma encomenda sem telefone diz que nao ha telefone, e nao mostra o resto", async () => {
   const m = montar();
   m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "em_entrega" })]);

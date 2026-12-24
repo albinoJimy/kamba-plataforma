@@ -633,6 +633,8 @@ class TestConvencoes(ComBase):
                 ("consent_texts", "purpose", "text", None),
                 ("consent_texts", "version", "text", None),
                 ("contact_deks", "dek_id", "uuid", "gen_random_uuid()"),
+                # KAM-394: os dados do cliente («dek» < «det» < «end»).
+                ("contact_details", "detail_id", "uuid", "gen_random_uuid()"),
                 ("contact_endpoints", "id", "uuid", "gen_random_uuid()"),
                 # KAM-208: chave natural, o contacto no seu tenant: um
                 # pseudonimo por contacto.
@@ -1668,23 +1670,30 @@ class TestConvencoes(ComBase):
              # KAM-393 (revisao dos carrinhos guardados). Pelo indice parcial
              # `saved_carts_aberto_uq (tenant_id, contact_id)`. **Com** FK.
              "saved_carts",
+             # KAM-394 (revisao dos dados do cliente). Pelo indice parcial
+             # `contact_details_campo_uq (tenant_id, contact_id, campo)`. **Com** FK.
+             "contact_details",
              # KAM-406 (revisao da preparacao da encomenda). Pela chave primaria das duas
              # primeiras e pelo `order_missing_items_order_idx`. **Com** FK.
              "order_preparations", "order_preparation_log", "order_missing_items"},
         )
+        # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
+        # tabelas passava do `max_connections` por omissao (100).
+        cursor = self.ligar("admin").cursor()
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
                 self.assertEqual(
                     anulavel, "YES" if tabela in self.ANULAVEIS else "NO",
                     "o `tenant_id` anulavel e excepcao e tem de estar em ANULAVEIS",
                 )
-                primeiras = self.consultar(
+                cursor.execute(
                     "SELECT a.attname FROM pg_index i "
                     "JOIN pg_attribute a ON a.attrelid = i.indrelid "
                     " AND a.attnum = i.indkey[0] "
                     "WHERE i.indrelid = %s::regclass",
                     (f"platform.{tabela}",),
                 )
+                primeiras = [tuple(linha) for linha in cursor.fetchall()]
                 # `audit_heads` e indexada por `chave`, que **e** o
                 # `tenant_id` — `coalesce(tenant_id, zero)`, coluna gerada e
                 # armazenada. O propósito da regra (o predicado que a RLS
@@ -2438,10 +2447,15 @@ class TestConvencoes(ComBase):
         # `saved_carts_tenant_fk` e as compostas `saved_carts_contact_fk` e
         # `saved_carts_order_fk`: um carrinho nao aponta para a encomenda de outra loja.
         #
-        # **149** desde a revisao da preparacao da encomenda (KAM-406): tres para `tenants`, e
+        # **147** desde a revisao dos dados do cliente (KAM-394): a
+        # `contact_details_tenant_fk` e as compostas `contact_details_contact_fk`,
+        # `contact_details_dek_fk` e `contact_details_order_fk`: um dado nao se cifra com
+        # a chave de outra loja, nem se prende a encomenda dela.
+        #
+        # **153** desde a revisao da preparacao da encomenda (KAM-406): tres para `tenants`, e
         # as compostas da preparacao e do registo para a encomenda, e do artigo em falta para
         # a preparacao.
-        self.assertEqual(len(linhas), 149)
+        self.assertEqual(len(linhas), 153)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

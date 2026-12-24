@@ -6,6 +6,7 @@ import base64
 import json
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from k3s_staging import aplicar, carrinho, carrinho_guardado, conversa, jornada, stock
@@ -40,8 +41,10 @@ class Falhou(Exception):
 class No:
     """O no falso: um COM que guarda, um Assistente que traz o carrinho, e um *job* que lembra. `falha` e o que se parte."""
 
-    def __init__(self, falha: str = "", *, flag: str = "ligada", horas: str = "t") -> None:
-        self.falha, self.flag, self.horas = falha, flag, horas
+    def __init__(self, falha: str = "", *, flag: str = "ligada", noite: bool = False) -> None:
+        self.falha, self.flag, self.noite = falha, flag, noite
+        self.lancados: list[tuple] = []
+        self.mudancas = 0
         self.preco = 250_000
         self.visto = self.preco
         self.registos: list[list] = []
@@ -49,7 +52,11 @@ class No:
         self.versao, self.texto, self.opcoes = 0, "", []
         self.emitidos: dict[str, bool] = {}
 
-    def kubectl(self, *_, **__):
+    def kubectl(self, *args, **__):
+        if any("darVolta" in a for a in args):
+            self.lancados.append(args)
+            if self.falha != "sem silencio":
+                self.aberto[3:] = ["emitido", ""]
         return mock.Mock(stdout=self.flag, returncode=0)
 
     def no_pod(self, _servico, _codigo, entrada):
@@ -97,7 +104,10 @@ class No:
         if "q:guardado" in texto:
             return [list(self.registos[0])] if self.registos else []
         if "q:passam-tres-horas" in texto and self.falha != "job":
-            self.aberto[3] = "emitido"
+            de_noite = self.noite and self.falha != "acorda o cliente"
+            self.aberto[3:] = ["pendente", "HORAS_DE_SILENCIO"] if de_noite else ["emitido", ""]
+        if "q:lembrete" in texto:
+            return [["lembrete-1"]]
         if "q:enviado" in texto:
             return [["1", "failed", "131026"]] * {"envios": 2, "envio": 0}.get(self.falha, 1)
         if "q:carrinho" in texto:
@@ -106,10 +116,13 @@ class No:
         return []
 
     def um(self, texto: str) -> str:
-        if "q:horas" in texto:
-            return self.horas
+        if "q:mudanca" in texto:
+            self.mudancas -= 1
+            return "t" if self.mudancas >= 0 else "f"
+        if "q:noite" in texto:
+            return "t" if self.noite else "f"
         if "q:botoes" in texto:
-            titulos = ["Ver o carrinho", "Largar carrinho"][: 1 if self.falha == "botoes" else 2]
+            titulos = ["Ver o carrinho", "Esvaziar carrinho"][: 1 if self.falha == "botoes" else 2]
             return json.dumps([{"id": f"cart:{t}", "titulo": t} for t in titulos]).encode().hex()
         return "0"
 
@@ -137,7 +150,7 @@ class No:
                   "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(), "FINAIS": ("recusado_pelo_destino",),
                   "de": lambda _l: "recusado_pelo_destino",
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(stock.MEDICAO + carrinho.MEDICAO + carrinho_guardado.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + carrinho_guardado.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         try:
             espaco["medir_o_guardado"]()
         except Falhou:
@@ -157,7 +170,7 @@ class TestMedicao(unittest.TestCase):
         for falha, passo in (
             ("guardar", "guarda o carrinho e marca o lembrete"), ("volta", "volta com o preco de agora"),
             ("job", "o job escreve o lembrete"), ("envio", "chega a Meta uma vez"), ("envios", "chega a Meta uma vez"),
-            ("botoes", "leva os dois botoes"), ("largar", "Largar carrinho larga-o"),
+            ("botoes", "leva os dois botoes"), ("largar", "Esvaziar carrinho larga-o"),
         ):
             with self.subTest(falha):
                 no = No(falha)
@@ -165,10 +178,45 @@ class TestMedicao(unittest.TestCase):
                 self.assertFalse(no.emitidos[passo], no.emitidos)
                 self.assertEqual(no.preco, 250_000)
 
-    def test_sem_as_flags_ou_de_noite_nao_muda_nada(self) -> None:
-        for no in (No(flag=""), No(horas="f")):
-            self.assertFalse(no.correr())
-            self.assertEqual((no.registos, no.preco), ([], 250_000))
+    def test_sem_as_flags_nao_muda_nada(self) -> None:
+        no = No(flag="")
+        self.assertFalse(no.correr())
+        self.assertEqual((no.registos, no.preco), ([], 250_000))
+
+    def test_de_noite_o_job_tem_de_adiar_e_so_este_carrinho_se_escreve(self) -> None:
+        no = No(noite=True)
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertTrue(no.emitidos["de noite o job adia o lembrete"])
+        self.assertEqual(len(no.lancados), 1)
+        self.assertEqual(json.loads(no.lancados[0][-1]),
+                         {"reminder_id": "lembrete-1", "tenant_id": "t", "tipo": "carrinho", "referencia_id": "g0"})
+        for falha, passo in (("acorda o cliente", "de noite o job adia o lembrete"), ("job", "de noite o job adia o lembrete"),
+                             ("sem silencio", "o lembrete escreve-se sem a regra da noite")):
+            with self.subTest(falha):
+                no = No(falha, noite=True)
+                self.assertFalse(no.correr())
+                self.assertFalse(no.emitidos[passo], no.emitidos)
+
+    def test_de_dia_e_o_job_que_escreve(self) -> None:
+        no = No()
+        self.assertTrue(no.correr())
+        self.assertEqual(no.lancados, [])
+
+    def test_na_mudanca_da_hora_espera(self) -> None:
+        no = No()
+        no.mudancas = 2
+        with mock.patch.object(time, "sleep") as dormir:
+            self.assertTrue(no.correr())
+        self.assertEqual(dormir.call_count, 2)
+
+    def test_o_servico_nao_tem_como_desligar_a_noite(self) -> None:
+        """O que corre em `prod` chama o tratador so com o ambiente: a noite so se tira de fora, daqui."""
+        raiz = Path(__file__).resolve().parents[3] / "services/com/src"
+        usos = [l for f in raiz.rglob("*.ts") for l in f.read_text(encoding="utf-8").splitlines() if "tratadorDosCarrinhos(" in l]
+        self.assertEqual([l for l in usos if "function" not in l and "tratadorDosCarrinhos(process.env)" not in l], [])
+        self.assertEqual(len(usos), 2)
+        lembrete = (raiz / "carrinhos/lembrete.ts").read_text(encoding="utf-8")
+        self.assertIn("emSilencio: (agora: Date) => boolean = (agora) => foraDoSilencio(agora) !== agora", lembrete)
 
 
 if __name__ == "__main__":

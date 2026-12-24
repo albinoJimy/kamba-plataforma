@@ -23,7 +23,7 @@ from kamba_agr.verticais.vendedor import pesquisa
 from kamba_agr.verticais.vendedor.arestas import ARTIGO_EM_FALTA, AVISOS, PESQUISA_EXPIRADA
 from kamba_agr.verticais.vendedor.degradado.textos import OPCOES
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
-from kamba_agr.verticais.vendedor.textos import BOTAO_CANCELAR, MSG_CANCELADO
+from kamba_agr.verticais.vendedor.textos import BOTAO_CANCELAR, TEXTOS_DO_CANCELAMENTO
 
 from test_vendedor import Relogio, _Conversa, correr, estado_de, montar
 
@@ -661,7 +661,7 @@ class TestToquesComOModeloEmBaixo(unittest.TestCase):
         final = conversa.turno(BOTAO_CANCELAR, tipo="interactive")
         self.assertTrue(final["degradado"])
         self.assertIsNone(final["cart"])
-        self.assertEqual(conversa.saida.textos[-1], MSG_CANCELADO)
+        self.assertEqual(conversa.saida.textos[-1], TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"])
 
     def test_o_toque_que_ja_nao_vale_diz_o_mesmo_que_em_modo_normal(self) -> None:
         for botao, aviso in (

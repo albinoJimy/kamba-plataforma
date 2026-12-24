@@ -39,6 +39,7 @@ import ligacao
 from tests import factories
 from tests.base import ConsultaDoTypeScript
 from tests_encomendas.base import CAUSA_PROVIDER, ComEncomendas
+from tests_encomendas.consultas import SQL_LISTAR
 
 _RAIZ = Path(__file__).resolve().parents[2]
 for _caminho in (
@@ -302,6 +303,21 @@ class TestOCircuitoComOAgr(ComEncomendas):
         self.semente.execute("UPDATE platform.payment_charges SET estado = %s WHERE id = %s", (estado, cobranca))
         return cobranca
 
+    def _lista_vencidas(self) -> dict[str, bool]:
+        """O `SQL_LISTAR` do modulo, como `kamba_app`: a `cobranca_vencida` de cada encomenda."""
+        app = ligacao.ligar("app")
+        try:
+            cursor = app.cursor()
+            factories.contexto(cursor, self.tenant)
+            cursor.execute(SQL_LISTAR.sql, SQL_LISTAR.args(
+                self.tenant, None, self.contacto, None, None, None, None, 20, True))
+            colunas = [coluna[0] for coluna in cursor.description]
+            lidas = [dict(zip(colunas, linha)) for linha in cursor.fetchall()]
+            app.rollback()
+        finally:
+            app.close()
+        return {str(linha["id"]): linha["cobranca_vencida"] for linha in lidas}
+
     def _emitir(self, tipo: str, encomenda: str, payload: dict) -> dict:
         """O evento pelo `evt_emitir`, e o envelope que o publicador poria na fila."""
         self.semente.execute(
@@ -400,6 +416,37 @@ class TestOCircuitoComOAgr(ComEncomendas):
         # A DLQ a zero, e uma marca do Vendedor por evento.
         self.assertEqual(self._contar("events_dlq"), 0)
         self.assertEqual(self._contar("events_consumed", "AND consumer = %s", (CONSUMIDOR,)), 3)
+
+    def test_a_listagem_diz_o_prazo_terminado_e_nunca_em_numerario(self) -> None:
+        """KAM-471: conta a ultima cobranca, e so com a encomenda por pagar."""
+        ontem = self.prazo - datetime.timedelta(days=2)
+        casos = {
+            "por vencer": ([("manual", self.prazo, "emitida")], True, False),
+            "vencida": ([("manual", ontem, "emitida")], True, True),
+            "numerario": ([("cod", ontem, "emitida")], True, False),
+            "mudou para numerario, com a cobranca por trocar": ([("manual", ontem, "emitida")], True, False),
+            "a segunda por vencer": ([("manual", ontem, "expirada"), ("manual", self.prazo, "emitida")], True, False),
+            "a segunda vencida": ([("manual", ontem, "expirada"), ("manual", ontem, "emitida")], True, True),
+            "sem cobranca": ([], True, False),
+            "ainda so registada": ([("manual", ontem, "emitida")], False, False),
+        }
+        ids = {}
+        for n, (nome, (cobrancas, por_pagar, _)) in enumerate(casos.items()):
+            ids[nome] = encomenda = self._encomenda(50_000)
+            for tentativa, (metodo, prazo, estado) in enumerate(cobrancas, start=1):
+                cobranca = self._cobranca(encomenda, 50_000, f"47100{n}{tentativa}", estado, tentativa)
+                self.semente.execute(
+                    "UPDATE platform.payment_charges SET metodo = %s, valid_until = %s WHERE id = %s",
+                    (metodo, prazo, cobranca),
+                )
+            if nome.startswith("mudou"):
+                self.semente.execute(
+                    "UPDATE platform.orders_mirror SET meio_pagamento = 'numerario_loja' WHERE id = %s", (encomenda,)
+                )
+            if por_pagar:
+                self.levar_a(self.tenant, encomenda, "aguarda_pagamento")
+        lidas = self._lista_vencidas()
+        self.assertEqual({nome: lidas[i] for nome, i in ids.items()}, {n: c[2] for n, c in casos.items()})
 
     def test_o_que_chega_a_porta_e_o_que_esta_na_base(self) -> None:
         """Criterio 5: a entidade, a referencia, o valor e o prazo, contra as linhas da base.

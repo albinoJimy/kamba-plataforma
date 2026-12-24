@@ -119,6 +119,7 @@ class No:
         no = self
 
         class Cliente:
+            identificado = True  # KAM-394: os dados do cliente nao sao daqui
             def __init__(self):
                 no.nascidos += 1
                 self.contacto, self.escritas = f"c{no.nascidos}", []
@@ -143,7 +144,7 @@ class No:
                   "esperar": lambda f, _s=0: f(), "time": mock.Mock(monotonic=time.monotonic),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
         partes = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + levantamento.MEDICAO + pontos_na_conversa.MEDICAO
-        exec(partes, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + partes, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_os_pontos_na_conversa"]()
         except Falhou:

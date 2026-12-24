@@ -605,7 +605,7 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "services/agr/tests/test_ponto_de_levantamento.py",
-    ocorrencias: 6,
+    ocorrencias: 8,
     razao:
       "o contacto publico da loja na mensagem ao cliente, e a guarda que deixa passar so esse. " +
       "Ficticio, do intervalo +244 999 (KAM-397)",
@@ -641,6 +641,27 @@ export const INVENTARIO: readonly Entrada[] = [
     ocorrencias: 1,
     razao:
       "o contacto publico de um ponto, fixo e ficticio, que a purga do encerramento tem de apagar (KAM-397)",
+  },
+  {
+    ficheiro: "services/com/tests/clientes.test.ts",
+    ocorrencias: 5,
+    razao:
+      "o numero de contacto escrito com e sem indicativo, normalizado antes de se cifrar: de Angola, ficticio, do intervalo +244 999, " +
+      "e um de fora feito de algarismos seguidos (KAM-394)",
+  },
+  {
+    ficheiro: "db/tests_entrada/test_dados_do_cliente.py",
+    ocorrencias: 1,
+    razao:
+      "o segundo contacto de fora de Angola, que tem de sair mascarado na ficha e nunca em claro. " +
+      "Ficticio, de algarismos seguidos (KAM-394)",
+  },
+  {
+    ficheiro: "services/onboarding-web/tests/painel.test.ts",
+    ocorrencias: 1,
+    razao:
+      "um numero por mascarar na resposta da ficha, que o painel tem de recusar. " +
+      "Ficticio, do intervalo +244 999 (KAM-394)",
   },
 ];
 

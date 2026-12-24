@@ -173,9 +173,9 @@ def medir_a_preparacao():
         segundo.consentir("ola")
         em_numerario(segundo)
     finally:
-        try:
+        with a_repor():
+            # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
             repor_as_definicoes(antes)
-        finally:
             # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza do outro.
             for c in [c for c in (primeiro, segundo) if c.contacto and encomendas(c)]:
                 clientes.remove(c)

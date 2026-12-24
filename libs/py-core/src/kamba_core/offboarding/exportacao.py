@@ -33,6 +33,9 @@ ate a purga, igual a que o ZIP ja leva.
 
 * **O BSUID dos clientes.** E um identificador da Meta, e nao um dado do titular;
   o processo de lote nao o decifra (`soTelefones`).
+* **Os dados que os clientes deram** (`platform.contact_details`, KAM-394): o nome, o NIF e o
+  email de cada um. A loja ve-os no painel, encomenda a encomenda; por no pacote e decisao por
+  tomar (a confirmar por parecer), e o credor esta no ticket.
 * **O catalogo da Medusa**, quando nao ha fonte: o registo de produtos da opcao
   B da D3 nao existe (o KAM-042 deixou o `RegistoAdmin` sem cliente, e a D3 esta
   por ratificar). Com `fonte_do_catalogo`, entra; sem ela, o manifesto diz
@@ -103,11 +106,12 @@ from .contrato import (
 #: 1.5.0 (KAM-397): a coleccao `pontos_de_levantamento`, e o ponto nas `encomendas`.
 #: 1.6.0 (KAM-404): as coleccoes `devolucoes` e `entradas_do_banco`.
 #: 1.7.0 (KAM-400): o meio de pagamento nas `encomendas`.
-#: 1.8.0 (KAM-406): as coleccoes `preparacoes` e `artigos_em_falta`.
+#: 1.8.0 (KAM-474): os dias marcados nos `pontos_de_levantamento`.
+#: 1.9.0 (KAM-406): as coleccoes `preparacoes` e `artigos_em_falta`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.8.0"
+VERSAO_DO_MANIFESTO: Final = "1.9.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -199,7 +203,7 @@ COLECCOES: Final[Mapping[str, str]] = {
     """,
     # KAM-397: os pontos onde o cliente levanta, com os desligados.
     "pontos_de_levantamento": """
-      SELECT nome, endereco, contacto_publico, horario, preparacao_min, activo,
+      SELECT nome, endereco, contacto_publico, horario, dias_marcados, preparacao_min, activo,
              criado_at, atualizado_at
         FROM platform.pickup_points
        WHERE tenant_id = %s::uuid

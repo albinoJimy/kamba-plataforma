@@ -138,6 +138,47 @@ LEITURAS = (
 )
 
 
+class TestQueroPedir(unittest.TestCase):
+    """KAM-471: perguntamos «Quer pedir?», e quem responde com a mesma palavra compra."""
+
+    def test_pedir_com_numero_ou_sozinho_e_uma_compra(self) -> None:
+        for texto, unidades in (
+            ("quero pedir 2", 2), ("pedir duas", 2), ("queria pedir 3 camisas", 3),
+            ("quero pedir", None), ("Sim, quero pedir", None), ("pedir esse", None),
+            ("quero pedir uma camisa azul", 1), ("queria pedir a camisa azul", None),
+        ):
+            with self.subTest(texto):
+                self.assertEqual(nos_mod.intencao_por_regras(texto), "comprar")
+                self.assertEqual(ler_quantidade(texto).valor, unidades)
+
+    def test_pedir_outra_coisa_nao_e(self) -> None:
+        for texto in (
+            "pedir ajuda", "quero pedir desculpa", "quero pedir a factura", "queria pedir o reembolso",
+            "quero pedir 2 fotos", "quero pedir uma informação", "posso pedir?", "quero pedir um favor",
+            "acabei de pedir 2 arroz, qual é o estado do pedido?", "quanto custa pedir 2 arroz?",
+            "ainda não consegui pedir 2 arroz", "quero pedir 10% de desconto no arroz",
+            "queria pedir 2 facturas", "quero pedir o vosso contacto", "quero pedir 2 camisas, já paguei",
+        ):
+            with self.subTest(texto):
+                self.assertNotEqual(nos_mod.intencao_por_regras(texto), "comprar")
+
+    def test_na_conversa_junta_ao_carrinho(self) -> None:
+        conversa = _Conversa(jornada=True)
+        conversa.turno("quanto custa a camisa azul?")
+        self.assertIn("Quer pedir?", conversa.saida.textos[-1])
+        final = conversa.turno("quero pedir 2")
+        self.assertEqual([l["qty"] for l in final["cart"]["linhas"]], [2])
+
+    def test_com_o_carrinho_a_vista_pedir_nao_muda_as_unidades(self) -> None:
+        for varias in (False, True):
+            for texto in ("pedir", "sim, quero pedir"):
+                with self.subTest(texto, varias=varias):
+                    conversa = _Conversa(jornada=True, varias_linhas=varias)
+                    conversa.turno("quero comprar 3 camisa azul")
+                    final = conversa.turno(texto)
+                    self.assertEqual([l["qty"] for l in final["cart"]["linhas"]], [3])
+
+
 class TestLerQuantidade(unittest.TestCase):
     def test_a_tabela(self) -> None:
         for texto, artigo, esperado in LEITURAS:

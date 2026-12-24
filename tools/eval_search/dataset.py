@@ -27,9 +27,8 @@ ordem do ficheiro, nem de quantas consultas ha, nem de uma semente. Dentro de
 
 `pii_em(texto)` procura telefone, NIF, e-mail e nomes proprios. Um lance de 9
 ou mais algarismos (com separadores) e a forma do telefone angolano sem
-indicativo e e tambem a do NIF e do BI — o repositorio nao tem padrao canonico
-de NIF (`PADRAO_DE_NIF = None` no detector do AGR) —, pelo que o *scanner* o
-recusa sem distinguir. Os nomes sao uma lista de nomes proprios comuns em
+indicativo e e tambem o comeco da do NIF e do BI (`PADRAO_DE_NIF`, no detector
+do AGR), pelo que o *scanner* o recusa sem distinguir. Os nomes sao uma lista de nomes proprios comuns em
 Angola e em Portugal, sem os que sao tambem palavras de catalogo («rosa»,
 «luz»): **nao e exaustiva**, e e por isso que o *dataset* e sintetico e nao
 reescrito — o *scanner* e a segunda barreira, nao a primeira.

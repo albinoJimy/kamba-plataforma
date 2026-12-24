@@ -249,7 +249,7 @@ class TestContratoDoGrafo(unittest.TestCase):
         """
         nos = tabela.nos_do_compilado(self.grafo)
         # Vinte e cinco desde o KAM-220: o `quote_request` do Orcamento expresso.
-        # Vinte e seis desde o KAM-409: o `payment_resume` do «Retomar pagamento».
+        # Vinte e seis desde o KAM-409: o `payment_resume` do «Ver como pagar».
         self.assertEqual(len(nos), 26)
         do_concierge = ("draft_prepare", "draft_wait")
         do_degradado = ("degraded_menu",)
@@ -1437,7 +1437,7 @@ class TestOutrosNos(unittest.TestCase):
         self.assertIn(tabela.REFERENCIA_EM_FALTA, final["avisos"])
         self.assertNotIn("NOT_FOUND", final["avisos"])
         self.assertEqual(backend.chamadas.get("get_order_status"), None)
-        self.assertIn("referência do pedido", saida.textos[0])
+        self.assertIn("número do pedido", saida.textos[0])
 
     def test_a_nota_de_voz_sem_stt_pede_texto(self) -> None:
         grafo, _deps, _backend, saida, _lig = montar()

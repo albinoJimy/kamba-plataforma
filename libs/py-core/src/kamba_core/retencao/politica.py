@@ -501,6 +501,9 @@ POLITICA: Final[tuple[Classe, ...]] = (
                 pendencia=_RELACAO + "; visto_at aos 90 dias pela purga do lote de T&S (KAM-208)",
             ),
             _t("platform.contact_deks", pendencia=_RELACAO),
+            # KAM-394 (revisao dos dados do cliente). O nome, o segundo contacto, o
+            # NIF, o email e as observacoes, cifrados com a DEK do contacto: saem com ele.
+            _t("platform.contact_details", pendencia=_RELACAO),
             _t("platform.conversations", pendencia=_RELACAO),
             _t("platform.owner_contacts", pendencia=_RELACAO),
             _t("platform.owner_notices", pendencia=_RELACAO),

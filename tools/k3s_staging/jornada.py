@@ -75,7 +75,7 @@ ACEITES = ("sent", "delivered", "read")
 #: sem a base o ver (`docs/evidencia/KAM-396.md`, §2).
 LIMPEZA = (
     "agent_replies", "reminders", "saved_carts", "handoffs", "outbound_messages", "agent_messages", "media_assets", "quote_requests",
-    "price_quotes", "consent_event", "contact_endpoints", "contact_deks", "contact_xtenant_pseudonym",
+    "price_quotes", "consent_event", "contact_endpoints", "contact_details", "contact_deks", "contact_xtenant_pseudonym",
     "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmers", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
 )
 
@@ -266,6 +266,22 @@ SELECT s.consumer, o.tipo, o.event_id
                     WHERE d.consumer = s.consumer AND d.event_id = o.event_id AND d.estado <> 'reprocessada')
  ORDER BY o.criado_at, s.consumer;
 """
+
+A_REPOR = r'''
+#: O que uma medicao mudou na loja e nao conseguiu repor (KAM-470): o `lote` nao mede por cima disso.
+POR_REPOR = []
+
+
+class a_repor:
+    """`with a_repor():` a volta do que uma medicao desfaz num `finally`. Uma falha la dentro vai na linha `fim`."""
+    def __enter__(self):
+        return self
+
+    def __exit__(self, tipo, erro, rasto):
+        if tipo is not None:
+            POR_REPOR.append(tipo.__name__)
+        return False
+'''
 
 CORPO = r'''
 import random, time
@@ -723,8 +739,16 @@ def apagar(ordens):
 
 def limpar():
     """A conversa do Chatwoot e as linhas de cada contacto. Corre sempre, e diz o que ficou."""
+    por_ler = 0
+    for cliente in clientes:
+        # O webhook foi, e o contacto pode ter nascido depois do prazo do `enviar`.
+        if cliente.wamids and not cliente.contacto:
+            cliente.contacto = esperar(cliente._novo, 30)
+            por_ler += not cliente.contacto
     contactos = [c for c in clientes if c.contacto]
     feito = {"contactos": len(contactos)}
+    if por_ler:
+        feito["erro"] = "%d cliente(s) com mensagem mandada e sem contacto na base" % por_ler
     if not contactos:
         return feito
     lista = ", ".join("'%s'" % c.contacto for c in contactos)
@@ -769,9 +793,9 @@ finally:
     except Falhou as erro:
         limpeza, codigo = {"erro": str(erro)}, 1
         print("jornada: a limpeza falhou: " + str(erro), file=sys.stderr)
-    if limpeza.get("contactos_restantes") or "erro" in limpeza.get("chatwoot", {}):
+    if limpeza.get("contactos_restantes") or "erro" in limpeza or "erro" in limpeza.get("chatwoot", {}):
         codigo = 1
-    emitir("fim", codigo == 0, resultado=resultado, limpeza=limpeza, duracao_s=round(time.monotonic() - INICIO, 1))
+    emitir("fim", codigo == 0, resultado=resultado, limpeza=limpeza, reposto=not POR_REPOR, duracao_s=round(time.monotonic() - INICIO, 1))
 sys.exit(codigo)
 '''
 
@@ -803,7 +827,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
     # A especificacao chega como lista; o `desfecho` compara com tuplos.
     tuplos = 'ESPEC["aceites"] = tuple(ESPEC["aceites"]); ESPEC["recusas"] = tuple(ESPEC["recusas"])\n'
-    return preludio.replace("@ESPEC@", codificada) + "\n" + tuplos + FUNCOES + CORPO
+    return preludio.replace("@ESPEC@", codificada) + "\n" + tuplos + FUNCOES + A_REPOR + CORPO
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:

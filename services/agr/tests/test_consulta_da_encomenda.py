@@ -40,6 +40,7 @@ def aberta(numero: str, estado: str = "aguarda_pagamento", total: int | None = 2
 
 
 A, B, C = aberta("K7Q2M9XA"), aberta("12345KZS", total=1_000_050), aberta("3HJKMNPQ", "paga")
+VENCIDA = replace(aberta("B2B4B6B8"), cobranca_vencida=True)
 
 
 class Encomendas:
@@ -189,6 +190,21 @@ class TestConsulta(unittest.TestCase):
                     c.botoes,
                     (("pagar:K7Q2M9XA",) if estado == "aguarda_pagamento" else ()) + ("falar_com_humano",),
                 )
+
+    def test_com_o_prazo_terminado_diz_se_logo_e_so_ha_o_colega(self) -> None:
+        """KAM-471: sem um «Ver como pagar» que so podia recusar."""
+        c = Conversa(VENCIDA)
+        c.diz(self.PERGUNTA)
+        self.assertEqual(c.ecra.split("\n")[-3:], ["Pedido B2B4B6B8", "Total: 24 500 Kz", T["prazo_passou"]])
+        self.assertEqual(c.botoes, ("falar_com_humano",))
+        c = Conversa(C, VENCIDA, A)
+        c.diz(self.PERGUNTA)
+        self.assertEqual([l["id"] for l in c.lista], ["enc:K7Q2M9XA", "enc:B2B4B6B8", "enc:3HJKMNPQ", "falar_com_humano"])
+        self.assertEqual(c.lista[1]["descricao"], "Prazo de pagamento terminado · 24 500 Kz")
+        # Um pago cujo prazo ja la vai continua a ser um pago.
+        c = Conversa(replace(C, cobranca_vencida=True))
+        c.diz(self.PERGUNTA)
+        self.assertIn(textos.FRASE_DO_ESTADO["paga"], c.ecra)
 
     def test_sem_total_legivel_nao_se_diz_nenhum(self) -> None:
         c = Conversa(aberta("K7Q2M9XA", total=None))
@@ -555,6 +571,10 @@ class TestAPorta(unittest.TestCase):
             self.com.chamadas,
             [(porta.ROTA, {"contact_id": CONTACTO, "nao_concluidas": True, "limite": porta.LIMITE})],
         )
+
+    def test_a_cobranca_vencida_so_com_um_verdadeiro_do_com(self) -> None:
+        for bruto, lido in ((True, True), (False, False), ("true", False), (None, False)):
+            self.assertIs(self._ler(linha(cobrancaVencida=bruto))[0].cobranca_vencida, lido)
 
     def test_uma_linha_de_outro_contacto_deita_fora_a_leitura(self) -> None:
         for itens in ((linha(), linha(contactId=TENANT)), (linha(numeroPublico=None),), ("x",)):

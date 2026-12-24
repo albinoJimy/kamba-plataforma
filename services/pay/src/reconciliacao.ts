@@ -19,6 +19,7 @@
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import type { TransaccaoDeTenant } from "./emissao.ts";
+import type { MetricasDoPay } from "./metricas.ts";
 import {
   ALERTA_FILA_ILEGIVEL,
   ALERTA_ORFAO,
@@ -65,8 +66,16 @@ export type DependenciasDaReconciliacaoNaBase = {
   readonly transaccao: TransaccaoDeTenant;
   readonly fila: pagamentos.proxypay.FilaRps;
   readonly alertar: Alertar;
+  /** Os contadores do KAM-463. */
+  readonly metricas?: Pick<MetricasDoPay, "voltaFalhada" | "encontrado">;
   readonly agora?: () => number;
 };
+
+/**
+ * O registo de cada conta cuja volta falhou: `pay_reconciliacao_<motivo>`. Leva o
+ * `tenant_id`, que o *logger* aceita; o `account_id` ele deita fora.
+ */
+export const ALERTA_DA_VOLTA = "pay_reconciliacao";
 
 /**
  * O `Reconciliador` com as portas sobre a base, e a forma de conhecer as contas
@@ -135,12 +144,26 @@ export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): Re
           pagamento,
         );
         if (pagouUmaAnulada(r)) deps.alertar(ALERTA_PAGO_DEPOIS_DE_ANULADA, { account_id: acct.accountId });
+        // Escreveu: o aviso ainda não o tinha posto no *ledger*.
+        if (r.escritos.length > 0) deps.metricas?.encontrado(acct.accountId, evento.providerEventId);
       },
       alertarOrfao: async (accountId) => {
         deps.alertar(ALERTA_ORFAO, { account_id: accountId });
       },
       alertarIlegivel: async (accountId, chave, motivo) => {
         deps.alertar(ALERTA_FILA_ILEGIVEL, { account_id: accountId, chave, motivo });
+      },
+      aoTerminarVolta: (volta) => {
+        const falhadas: [string, string][] = [];
+        for (const accountId of volta?.falhas.keys() ?? []) falhadas.push([accountId, "conta_por_ler"]);
+        for (const [accountId, resultado] of volta?.resultados ?? []) {
+          const motivo = proxypay.motivoPorLimpar(resultado);
+          if (motivo !== null) falhadas.push([accountId, motivo]);
+        }
+        if (volta === undefined || falhadas.length > 0) deps.metricas?.voltaFalhada();
+        for (const [accountId, motivo] of falhadas) {
+          deps.alertar(`${ALERTA_DA_VOLTA}_${motivo}`, { tenant_id: conhecidas.get(accountId)?.tenantId });
+        }
       },
       ...(deps.agora === undefined ? {} : { agora: deps.agora }),
     },

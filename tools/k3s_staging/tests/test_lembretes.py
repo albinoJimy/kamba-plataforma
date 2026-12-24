@@ -72,13 +72,13 @@ class No:
 
     def correr(self) -> bool:
         ids = iter("abcdef")
-        espaco = {"json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
+        espaco = {"TELEFONE": False, "json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
                   "TRACO": "x", "Falhou": Falhou, "Cliente": lambda: mock.Mock(contacto="c"), "kubectl": self.kubectl,
                   "sql": self.sql, "um": lambda _t: next(ids), "pods_de": lambda _d: [self.pod],
                   "esperar": lambda condicao, *_: condicao(), "FINAIS": ("recusado_pelo_destino",),
                   "de": lambda _l: "recusado_pelo_destino",
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(lembretes.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + lembretes.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_os_lembretes"]()
         except Falhou:

@@ -17,7 +17,14 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...encomendas_abertas import EncomendaAberta
-from ...saida import PREFIXO_DA_FALTA, PREFIXO_DA_FORMA, PREFIXO_DE_RETOMAR, meio_e_referencia
+from ...encomenda_expirada import EXPIRADA
+from ...saida import (
+    PREFIXO_DA_FALTA,
+    PREFIXO_DA_FORMA,
+    PREFIXO_DE_REFAZER,
+    PREFIXO_DE_RETOMAR,
+    meio_e_referencia,
+)
 from ...tls.erros import NOT_FOUND, VALIDATION_ERROR, Fact
 from ...tls.levantamento import factos_das_linhas
 from ...tls.preparacao import (
@@ -49,6 +56,7 @@ from .textos import (
     FRASE_DO_ESTADO,
     MSG_PEDIDO_REGISTADO,
     ROTULO_DO_ESTADO,
+    ROTULO_DO_PRAZO_TERMINADO,
     TEXTOS_DA_CONSULTA,
     TEXTOS_DOS_MEIOS,
 )
@@ -69,7 +77,7 @@ def toque_da_encomenda(estado: Mapping[str, Any]) -> tuple[str, str] | None:
 async def ler_abertas(
     deps: Dependencias, estado: Mapping[str, Any]
 ) -> tuple[EncomendaAberta, ...] | None:
-    """As por concluir, com as por pagar primeiro, ou `None` se a leitura falhou."""
+    """As por concluir, com as que ainda se pagam primeiro, ou `None` se a leitura falhou."""
     if deps.encomendas_abertas is None:
         return None
     try:
@@ -84,7 +92,23 @@ async def ler_abertas(
     # Um COM anterior ao filtro ignora-o e devolve tambem as concluidas: um estado sem rotulo
     # aqui e um que ja fechou.
     abertas = [e for e in lidas if e.estado in ROTULO_DO_ESTADO]
-    return tuple(sorted(abertas, key=lambda e: e.estado != POR_PAGAR))
+    return tuple(sorted(abertas, key=lambda e: (e.estado != POR_PAGAR, prazo_terminado(e))))
+
+
+def prazo_terminado(encomenda: EncomendaAberta) -> bool:
+    """Por pagar, com o prazo da cobranca ja passado: ja nao ha pagamento a oferecer (KAM-471)."""
+    return encomenda.estado == POR_PAGAR and encomenda.cobranca_vencida
+
+
+def rotulo_da_encomenda(encomenda: EncomendaAberta) -> str:
+    """O estado de uma linha da lista, com a preparacao a frente quando ja comecou (KAM-406)."""
+    if prazo_terminado(encomenda):
+        return ROTULO_DO_PRAZO_TERMINADO
+    rotulo = ROTULO_DO_ESTADO[encomenda.estado]
+    if encomenda.preparacao is None or not ainda_prepara(encomenda.estado):
+        return rotulo
+    passo = "Pronto" if encomenda.preparacao == PRONTA else "Em preparação"
+    return f"{passo}, {rotulo[0].lower()}{rotulo[1:]}"
 
 
 def frase_do_estado(estado_da_encomenda: str) -> str | None:
@@ -92,15 +116,6 @@ def frase_do_estado(estado_da_encomenda: str) -> str | None:
     if estado_da_encomenda == "criada":
         return MSG_PEDIDO_REGISTADO
     return FRASE_DO_ESTADO.get(estado_da_encomenda)
-
-
-def rotulo_da_encomenda(encomenda: EncomendaAberta) -> str:
-    """O estado de uma linha da lista, com a preparacao a frente quando ja comecou (KAM-406)."""
-    rotulo = ROTULO_DO_ESTADO[encomenda.estado]
-    if encomenda.preparacao is None or not ainda_prepara(encomenda.estado):
-        return rotulo
-    passo = "Pronto" if encomenda.preparacao == PRONTA else "Em preparação"
-    return f"{passo}, {rotulo[0].lower()}{rotulo[1:]}"
 
 
 async def _preparacao(
@@ -177,12 +192,14 @@ async def uma(
     A quem acabou de dizer que pagou (`pagou`) nao se oferece pagar outra vez: a confirmacao de
     uma referencia Multicaixa pode ainda vir a caminho.
     """
-    por_pagar = encomenda.estado == POR_PAGAR and not pagou
+    terminado = prazo_terminado(encomenda) and not pagou
+    por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado
     consulta = {
         "encomenda": encomenda.order_id,
         "numero": encomenda.numero_publico,
         "com_total": encomenda.total_minor is not None,
         "por_pagar": por_pagar,
+        "prazo_terminado": terminado,
         "muda_de_meio": por_pagar and await ha_outro_meio(deps, estado, encomenda.order_id),
     }
     preparacao, da_loja = await _preparacao(deps, estado, encomenda)
@@ -214,7 +231,7 @@ def lista(
 
 
 def payment_resume(deps: Dependencias):
-    """O toque em «Retomar pagamento»: as instrucoes da cobranca que ja existe.
+    """O toque em «Ver como pagar»: as instrucoes da cobranca que ja existe.
 
     Sai direito ao `send`, como as outras respostas fixas: nao ha texto de modelo, a referencia
     passa as duas camadas dentro do `texto_da_referencia`, e as instrucoes da conta manual levam
@@ -295,7 +312,11 @@ def payment_resume(deps: Dependencias):
             frase = FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO]
         else:
             frase = None
-        return _com_colega(frase or TEXTOS_DA_CONSULTA["pagamento_indisponivel"])
+        resposta = _com_colega(frase or TEXTOS_DA_CONSULTA["pagamento_indisponivel"])
+        if deps.revisao and deps.encomendas_expiradas is not None and lido.ok and lido.data.get("estado") == EXPIRADA:
+            # KAM-398: o pagamento ja nao se retoma, mas o pedido refaz-se.
+            resposta["draft"]["botoes"] = (f"{PREFIXO_DE_REFAZER}{numero}", BOTAO_HUMANO)
+        return resposta
 
     async def _instrucoes(estado: dict[str, Any], encomenda: EncomendaAberta) -> dict[str, Any]:
         # O `eventos` importa os grafos: o *import* fica no corpo.
@@ -352,6 +373,7 @@ __all__ = [
     "ler_abertas",
     "lista",
     "payment_resume",
+    "prazo_terminado",
     "rotulo_da_encomenda",
     "toque_da_encomenda",
     "uma",

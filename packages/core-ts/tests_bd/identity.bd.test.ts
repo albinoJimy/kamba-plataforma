@@ -839,6 +839,99 @@ describe("critério 6 — eraseContact", () => {
   });
 });
 
+describe("KAM-394 — comSelo e comAbertura: os dados do cliente com a chave do telefone", () => {
+  const INSERIR =
+    "INSERT INTO platform.contact_details (tenant_id, contact_id, campo, estado, valor_enc, dek_id, mudado_at) " +
+    "VALUES ($1, $2, $3, 'dado', $4, $5, $6)";
+
+  async function guardar(
+    tenant: string,
+    contactId: string,
+    campo: "nome" | "email",
+    valor: string,
+    mudadoAt = new Date(),
+  ): Promise<void> {
+    await identidade.comSelo(id, tenant, contactId, async (s) => {
+      const { cifra, dekId } = await s.selar(`detalhe_${campo}`, valor);
+      await id.query(INSERIR, [tenant, s.contactId, campo, cifra, dekId, mudadoAt]);
+    });
+  }
+
+  async function ler(tenant: string, contactId: string): Promise<Record<string, string>> {
+    return await identidade.comAbertura(id, tenant, contactId, async (a) => {
+      const { rows } = await id.query(
+        "SELECT campo, valor_enc, dek_id FROM platform.contact_details WHERE tenant_id = $1 AND contact_id = $2",
+        [tenant, a.contactId],
+      );
+      const lidos: Record<string, string> = {};
+      for (const l of rows) {
+        lidos[l.campo] = await a.abrir(`detalhe_${l.campo as "nome"}`, { cifra: l.valor_enc, dekId: l.dek_id });
+      }
+      return lidos;
+    });
+  }
+
+  test("guarda-se cifrado com a DEK do telefone, e uma cifra de um campo não abre como outro", async () => {
+    const tenant = await novoTenant("selo");
+    const { contactId } = await identidade.resolveContact(id, {
+      tenantId: tenant,
+      telefone: telefoneDeEnsaio(),
+      guardarTelefone: { finalidade: "contacto_pedido", expiraAt: daquiAUmAno() },
+    });
+    await guardar(tenant, contactId, "nome", "Nome De Ensaio");
+    assert.deepEqual(await ler(tenant, contactId), { nome: "Nome De Ensaio" });
+    const [guardada] = await linhas("SELECT valor_enc, dek_id FROM platform.contact_details WHERE tenant_id = $1", [tenant]);
+    assert.equal(guardada?.valor_enc.includes(Buffer.from("Ensaio")), false);
+    assert.equal(guardada?.dek_id, (await endpoints(tenant, contactId))[0]?.dek_id);
+    assert.equal((await contar(admin, tenant)).deks, 1);
+    await assert.rejects(
+      identidade.comAbertura(id, tenant, contactId, (a) =>
+        a.abrir("detalhe_email", { cifra: guardada?.valor_enc, dekId: guardada?.dek_id }),
+      ),
+      CifraInvalidaError,
+    );
+  });
+
+  test("um erro no trabalho desfaz tudo, com a DEK que ele tenha criado", async () => {
+    const tenant = await novoTenant("selo-falha");
+    const { contactId } = await identidade.resolveContact(id, { tenantId: tenant, telefone: telefoneDeEnsaio() });
+    const antes = await fotografia(admin, tenant);
+    await assert.rejects(
+      identidade.comSelo(id, tenant, contactId, async (s) => {
+        await s.selar("detalhe_nome", "Nome De Ensaio");
+        throw new Error("de propósito");
+      }),
+      /de propósito/,
+    );
+    assert.equal(await fotografia(admin, tenant), antes);
+  });
+
+  test("apagar o contacto apaga os dados, e já não se escreve nem se lê nele", async () => {
+    const tenant = await novoTenant("selo-apagar");
+    const { contactId } = await identidade.resolveContact(id, { tenantId: tenant, telefone: telefoneDeEnsaio() });
+    await guardar(tenant, contactId, "nome", "Nome De Ensaio");
+    await identidade.eraseContact(id, tenant, contactId);
+    assert.deepEqual(await linhas("SELECT 1 FROM platform.contact_details WHERE tenant_id = $1", [tenant]), []);
+    await assert.rejects(guardar(tenant, contactId, "nome", "Outro"), ContactoApagadoError);
+    await assert.rejects(ler(tenant, contactId), ContactoApagadoError);
+  });
+
+  test("numa fusão fica o que mudou por último em cada campo, e tudo continua a abrir", async () => {
+    const tenant = await novoTenant("selo-fusao");
+    const [bsuid, telefone] = [bsuidDeEnsaio(), telefoneDeEnsaio()];
+    const peloTelefone = await identidade.resolveContact(id, { tenantId: tenant, telefone });
+    const peloBsuid = await identidade.resolveContact(id, { tenantId: tenant, bsuid });
+    await guardar(tenant, peloTelefone.contactId, "nome", "Nome Antigo", new Date("2026-01-01T00:00:00Z"));
+    await guardar(tenant, peloTelefone.contactId, "email", "ensaio@exemplo.test");
+    await guardar(tenant, peloBsuid.contactId, "nome", "Nome Novo", new Date("2026-02-01T00:00:00Z"));
+    const fundido = await identidade.resolveContact(id, { tenantId: tenant, bsuid, telefone });
+    assert.equal(fundido.desfecho, "fundido");
+    for (const pedido of [peloTelefone.contactId, peloBsuid.contactId]) {
+      assert.deepEqual(await ler(tenant, pedido), { nome: "Nome Novo", email: "ensaio@exemplo.test" });
+    }
+  });
+});
+
 describe("critério 2 — canários", () => {
   test(`${CANARIOS} contactos com BSUID e telefone canário: nada em claro no que vai para a base`, async () => {
     const tenant = await criarTenant(admin, "canarios");

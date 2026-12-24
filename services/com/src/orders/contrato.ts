@@ -376,6 +376,8 @@ export interface EspelhoNovo {
   readonly levantamento?: { readonly id: string; readonly nome: string } | null;
   /** Por onde o cliente escolheu pagar (KAM-400). Nulo quando ninguém perguntou. */
   readonly meioPagamento?: string | null;
+  /** Os minutos que a loja dá para pagar (KAM-398). Nulo são as 24 h de omissão. */
+  readonly prazoReservaMin?: number | null;
 }
 
 /** O que o `ctx` garante a quem escreve. Reexportado para não importar a porta. */

@@ -68,6 +68,7 @@ from ....escolhas import PREFIXO_DE_PAGO
 from ....saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
+    PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
     TITULO_DA_SAIDA,
     meio_e_referencia,
@@ -122,6 +123,7 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_PAGO: "encomenda",
     PREFIXO_DE_RETOMAR: "encomenda",
     PREFIXO_DA_FORMA: "encomenda",  # KAM-400, tambem para o no de pagar
+    PREFIXO_DE_REFAZER: "comprar",  # KAM-398: o pedido que expirou volta como carrinho
     PREFIXO_DA_FALTA: "encomenda",  # KAM-406, para o mesmo no
 }
 
@@ -144,7 +146,7 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
 
     **Valida-se a forma**, porque o id chega pelo canal: um `qty:` e um inteiro
     de 1 ao tecto de linhas da lista, com o `sku` antes quando a lista o leva (KAM-458,
-    `qty:{sku}:{n}`), um `opt:`/`var:` leva um `sku`, e um `enc:`/`pago:`/`pagar:` o numero
+    `qty:{sku}:{n}`), um `opt:`/`var:` leva um `sku`, e um `enc:`/`pago:`/`pagar:`/`refazer:` o numero
     publico de um pedido (KAM-409). Um id com
     o prefixo e sem a forma nao e um id nosso e devolve `None` — o `classify`
     trata-o como um botao que nao conhece (`outro`), sem o mandar ao modelo.
@@ -165,7 +167,7 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             return None
         if prefixo == PREFIXO_DA_FALTA:
             return (prefixo, valor) if _FALTA_DO_ID.fullmatch(valor) else None
-        if INTENCAO_DO_PREFIXO[prefixo] == "encomenda":
+        if prefixo == PREFIXO_DE_REFAZER or INTENCAO_DO_PREFIXO[prefixo] == "encomenda":
             # `forma:{meio}:{numero}` escolhe, e `forma:{numero}` pergunta.
             com_meio = meio_e_referencia(prefixo, botao) if prefixo == PREFIXO_DA_FORMA else None
             numero = com_meio[1] if com_meio else valor

@@ -206,6 +206,9 @@ SQL_SUJEITOS_APAGADOS = """
 #: declarada e nao um esquecimento:** eles vivem cifrados no
 #: `contact_endpoints`, que so o `kamba_identity` le, e decifra-los exige a DEK.
 #: Fica no bloco com credor.
+#:
+#: **Os dados que o cliente deu tambem nao** (`platform.contact_details`, KAM-394), pela mesma
+#: razao: o nome, o NIF e o email so os abre o `kamba_identity`. O credor esta no ticket.
 SQL_EXPORTAR_CONTACTO = f"""
   SELECT contact_id, criado_at, erased_at, merged_into, merged_at
     FROM platform.contacts

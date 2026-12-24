@@ -43,7 +43,13 @@ from ...saida import PREFIXO_DA_FALTA, PREFIXO_DA_FORMA, PREFIXO_DE_MAIS, PREFIX
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...validador.render import PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO
 from .apoio import _botao_do_turno, _opcao_do_turno
-from .arestas import INTENCOES, MEIO_POR_ESCOLHER, STALE_CONFIRMATION, VEREDICTOS_DE_GUARDA
+from .arestas import (
+    AVISOS_DOS_DADOS,
+    INTENCOES,
+    MEIO_POR_ESCOLHER,
+    STALE_CONFIRMATION,
+    VEREDICTOS_DE_GUARDA,
+)
 from .cancelamento import diz_qual_cancelar
 from .degradado import intencoes
 from .leitura import _texto_do_turno, nao_quer_cancelar, pediu_cancelamento
@@ -196,6 +202,8 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
         # KAM-460: escrito, tambem ja largou o carrinho, e a encomenda que continua tem de se dizer.
         or (intencao == "outro" and _fala_de_cancelar(estado))
         or estado.get("escolha_do_turno")
+        # KAM-394: apagar os dados do cliente nao precisa de modelo.
+        or estado.get("apagar_dados")
     ):
         # As opcoes a mostrar outra vez (KAM-458) tambem nao precisam de modelo.
         return True
@@ -237,8 +245,9 @@ def r_confirm(estado: dict[str, Any]) -> str:
     que o no tinha recusado.
     """
     avisos = estado.get("avisos") or ()
-    if STALE_CONFIRMATION in avisos or MEIO_POR_ESCOLHER in avisos:
-        # KAM-400: com o meio por escolher tambem nao se cria nada, e o `compose` pergunta.
+    if any(a in avisos for a in (STALE_CONFIRMATION, MEIO_POR_ESCOLHER, *AVISOS_DOS_DADOS)):
+        # KAM-400 e KAM-394: com o meio por escolher, ou um dado do cliente por dizer, tambem nao
+        # se cria nada, e o `compose` pergunta.
         return "stale"
     # KAM-220. O `confirm_gate` marcou o orcamento oferecido como tocado: o
     # botao era o `confirm:{oferta}` dele, e nao o do carrinho.
