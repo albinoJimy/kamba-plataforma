@@ -341,7 +341,7 @@ class TestAlterar(ComRevisao):
         self.toca(self.opcao("Alterar"))
         self.toca(self.opcao("Carrinho"))
         self.assertEqual(self.texto, TEXTOS_DO_CARRINHO["mudar_o_que"])
-        self.toca(self.opcao("Remover um artigo"))
+        self.toca(self.opcao("Tirar um artigo"))
         final = self.toca(self.opcao("Perfume Rosa"))
         self.assertEqual(self.linhas(final), {CAMISA: 1})
         self.assertIn("Levantar em: Loja Talatona", self.texto)

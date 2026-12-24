@@ -877,6 +877,30 @@ metricas:
     ajuda: Hora Unix da ultima leitura da fila de mortos.
     etiquetas: []
 
+  - nome: pay_callback_rejeitado_total
+    tipo: counter
+    fonte: services/pay/src/metricas.ts
+    exposta_por:
+      - pay
+    ajuda: Avisos de pagamento recusados por assinatura invalida.
+    etiquetas: []
+
+  - nome: pay_reconciliacao_falhada_total
+    tipo: counter
+    fonte: services/pay/src/metricas.ts
+    exposta_por:
+      - pay
+    ajuda: Voltas de reconciliacao que falharam ou deixaram um pagamento por tratar.
+    etiquetas: []
+
+  - nome: pay_reconciliacao_recuperado_total
+    tipo: counter
+    fonte: services/pay/src/metricas.ts
+    exposta_por:
+      - pay
+    ajuda: Pagamentos que so a reconciliacao encontrou, sem aviso tratado na margem.
+    etiquetas: []
+
   - nome: reply_suppressed_total
     tipo: counter
     fonte: packages/core-ts/src/modos/metricas.ts
@@ -1025,8 +1049,8 @@ series_do_criterio_2:
 
 # ------------------------------------------------- regras que faltam escrever
 #
-# Sete das doze regras do `docs/tecnica/09` §9.2 **nao se escrevem hoje** (a da
-# DLQ de `payment.*` escreveu-a o KAM-465), e a
+# Seis das doze regras do `docs/tecnica/09` §9.2 **nao se escrevem hoje** (a da
+# DLQ de `payment.*` escreveu-a o KAM-465, e a dos callbacks o KAM-463), e a
 # razao e sempre a mesma: nao ha metrica que o processo sirva.
 #
 # **Nao se escrevem como YAML inerte de proposito.** Uma regra sobre uma serie
@@ -1038,15 +1062,6 @@ series_do_criterio_2:
 # ignorar o painel».
 
 regras_por_escrever:
-  - alerta: callbacks (falhas HMAC > 3/h ou pagamento por reconhecer)
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      um contador no `pay`, que recusa o callback do facilitador (`hmac_invalido`)
-      e falha a reconciliacao so no registo. O `hnd_callback_rejeitado_total`, que
-      esta nota nomeava, e dos callbacks do Chatwoot e nao dos pagamentos
-    credor: KAM-463
-
   - alerta: sinal de anomalia de pagamento com severidade >= 3
     severidade: P1
     runbook: RB-K02

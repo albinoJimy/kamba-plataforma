@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.221"
+versao_dicionario: "1.223"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9818,7 +9818,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9829,6 +9829,7 @@ entradas:
       - "pagar:{numero_publico}"
       - "cart:retomar:{saved_cart_id}"
       - "cart:largar:{saved_cart_id}"
+      - "cart:abrir:{cart_id}"
       - "cart:rever:{cart_id}"
       - "cart:ponto:{cart_id}"
       - "refazer:{numero_publico}"
@@ -9850,8 +9851,9 @@ entradas:
       - "retomar"
       - "saved_cart_id"
       - "largar"
-      - "rever"
+      - "abrir"
       - "cart_id"
+      - "rever"
       - "ponto"
       - "refazer"
       - "id"
@@ -9930,6 +9932,7 @@ entradas:
     nomes_nota:
       - "refeito_de"
       - "cart"
+      - "abrir"
       - "MEIO_POR_ESCOLHER"
       - "MEIO_INDISPONIVEL"
       - "classify"
@@ -28336,6 +28339,87 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.103"
+    conceito: "Prazo de pagamento terminado"
+    canonico: "OrderView.cobrancaVencida; na linha do SQL_LISTAR e no AGR, cobranca_vencida"
+    literais:
+      - "OrderView.cobrancaVencida"
+      - "SQL_LISTAR"
+      - "cobranca_vencida"
+    nomes:
+      - "OrderView.cobrancaVencida"
+      - "SQL_LISTAR"
+      - "cobranca_vencida"
+    nomes_nota:
+      - "aguarda_pagamento"
+      - "tentativa"
+      - "emitida"
+      - "valid_until"
+      - "metodo"
+      - "cod"
+      - "meio_pagamento"
+      - "listOrders"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Abrir o carrinho da conversa"
+    canonico: "cart:abrir:{cart_id}"
+    literais:
+      - "cart:abrir:{cart_id}"
+    nomes:
+      - "cart"
+      - "abrir"
+      - "cart_id"
+    nomes_nota:
+      - "cart"
+      - "ver"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Avisos recusados por assinatura"
+    canonico: "pay_callback_rejeitado_total"
+    literais:
+      - "pay_callback_rejeitado_total"
+    nomes:
+      - "pay_callback_rejeitado_total"
+    nomes_nota:
+      - "hnd_callback_rejeitado_total"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Voltas de reconciliação que falharam"
+    canonico: "pay_reconciliacao_falhada_total"
+    literais:
+      - "pay_reconciliacao_falhada_total"
+    nomes:
+      - "pay_reconciliacao_falhada_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Pagamentos que só a reconciliação encontrou"
+    canonico: "pay_reconciliacao_recuperado_total"
+    literais:
+      - "pay_reconciliacao_recuperado_total"
+    nomes:
+      - "pay_reconciliacao_recuperado_total"
+    nomes_nota:
+      - "MARGEM_DO_AVISO_MS"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Registo da conta cuja volta falhou"
+    canonico: "pay_reconciliacao_{motivo}, no outcome"
+    literais:
+      - "pay_reconciliacao_{motivo}"
+      - "outcome"
+    nomes:
+      - "pay_reconciliacao_"
+      - "motivo"
+      - "outcome"
+    nomes_nota:
+      - "motivo"
+      - "conta_por_ler"
+      - "fila_bloqueada"
+      - "pagamento_ilegivel"
+      - "processamento_falhado"
+      - "tenant_id"
+    variantes_literais: []
+  - seccao: "3.105"
     conceito: "Interruptor da revisão da encomenda"
     canonico: "KAMBA_REVISAO_DA_ENCOMENDA"
     literais:
@@ -28348,7 +28432,7 @@ entradas:
       - "web"
       - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Prazo para pagar que a loja escolhe"
     canonico: "reserva.prazo_transferencia_min, reserva.prazo_multicaixa_express_min, reserva.prazo_numerario_loja_min, reserva.prazo_numerario_entrega_min"
     literais:
@@ -28363,7 +28447,7 @@ entradas:
       - "reserva.prazo_numerario_entrega_min"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Prazo gravado na encomenda"
     canonico: "orders_mirror.prazo_reserva_min"
     literais:
@@ -28373,7 +28457,7 @@ entradas:
     nomes_nota:
       - "criado_at"
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Omissão e tecto do prazo"
     canonico: "PRAZO_DE_OMISSAO_MIN (1440), PRAZO_MAXIMO_MIN (4320)"
     literais:
@@ -28384,7 +28468,7 @@ entradas:
       - "PRAZO_MAXIMO_MIN"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "O prazo na resposta do propose-cart"
     canonico: "com_prazos; prazos = [{meio, minutos}]"
     literais:
@@ -28402,7 +28486,7 @@ entradas:
       - "meios"
       - "meio"
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Botão «Alterar»"
     canonico: "cart:rever:{cart_id}"
     literais:
@@ -28413,7 +28497,7 @@ entradas:
       - "cart_id"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Mudar o ponto no resumo"
     canonico: "cart:ponto:{cart_id}"
     literais:
@@ -28424,7 +28508,7 @@ entradas:
       - "cart_id"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Botão «Refazer pedido»"
     canonico: "refazer:{numero_publico}"
     literais:
@@ -28434,7 +28518,7 @@ entradas:
       - "numero_publico"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "De que pedido veio o carrinho"
     canonico: "cart.refeito_de"
     literais:
@@ -28444,7 +28528,7 @@ entradas:
     nomes_nota:
       - "numero_publico"
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Aviso da lista do «Alterar»"
     canonico: "ALTERAR_O_PEDIDO"
     literais:
@@ -28453,7 +28537,7 @@ entradas:
       - "ALTERAR_O_PEDIDO"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Aviso do ponto único"
     canonico: "PONTO_UNICO"
     literais:
@@ -28462,7 +28546,7 @@ entradas:
       - "PONTO_UNICO"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.103"
+  - seccao: "3.105"
     conceito: "Avisos do pedido refeito"
     canonico: "PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA"
     literais:

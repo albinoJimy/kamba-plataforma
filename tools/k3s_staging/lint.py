@@ -80,7 +80,7 @@ DO_POD = frozenset({
     "shareProcessNamespace", "serviceAccountName", "initContainers",
 })
 DO_CONTENTOR = frozenset({
-    "name", "image", "imagePullPolicy", "command", "args", "env", "ports", "readinessProbe", "livenessProbe",
+    "name", "image", "imagePullPolicy", "command", "args", "env", "ports", "readinessProbe", "livenessProbe", "startupProbe",
     "resources", "securityContext", "volumeMounts",
 })
 _DIGEST = re.compile(r".+@sha256:[0-9a-f]{64}")
@@ -173,6 +173,15 @@ def _sonda_como(sonda: dict, servico: fonte.Servico) -> bool:
     )
 
 
+def _arranque_como(sonda: dict | None, servico: fonte.Servico) -> bool:
+    """So nos servicos com `httpGet`, com o mesmo GET da de prontidao, e com o prazo que nao reinicia um arranque lento."""
+    http = servico.sonda_http
+    if not http:
+        return sonda is None
+    return sonda == {"failureThreshold": gerar.TENTATIVAS_DO_ARRANQUE, "httpGet": {"path": http[0], "port": http[1]},
+                     "periodSeconds": gerar.PERIODO_DO_ARRANQUE, "timeoutSeconds": gerar.PRAZO_DA_SONDA}
+
+
 def moldes(objectos: Objectos) -> dict[str, str]:
     return {o["metadata"]["name"]: o.get("data", {}).get("segredos.env", "") for o in do_tipo(objectos, "ConfigMap")}
 
@@ -251,6 +260,7 @@ def _como_no_compose(
             "fsGroup": servico.gid, "runAsNonRoot": True, "seccompProfile": {"type": "RuntimeDefault"},
         } | ({"supplementalGroups": list(servico.grupos)} if servico.grupos else {}),
         "a sonda": _sonda_como(contentor.get("readinessProbe", {}), servico),
+        "a sonda de arranque": _arranque_como(contentor.get("startupProbe"), servico),
         "os pedidos de volume": all(
             v["persistentVolumeClaim"]["claimName"] == n for n, v in volumes.items() if "persistentVolumeClaim" in v
         ),

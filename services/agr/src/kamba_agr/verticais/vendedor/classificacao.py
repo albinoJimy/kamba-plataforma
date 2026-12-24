@@ -336,7 +336,7 @@ def classify(deps: Dependencias):
             # Sai pelo `safe_reply`, que pede o que o cliente procura.
             return {"intent": "outro"}
         if aceitou_o_colega(estado, texto):
-            # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega?».
+            # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega da loja?».
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         intencao = intencao_por_regras(texto)
         if intencao is None and deps.jornada and e_saudacao(texto):

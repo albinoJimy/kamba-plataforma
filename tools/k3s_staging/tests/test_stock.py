@@ -41,6 +41,7 @@ def hexa(texto: str) -> str:
 
 
 class No:
+    importacao = "concluida"
     """O no falso: a loja, a importacao, e um Assistente que obedece (ou nao) ao stock."""
 
     def __init__(self, *, flag="1", desce=True, vende=False, intruso=False, repete=False, reservado=()) -> None:
@@ -75,7 +76,7 @@ class No:
         elif rota.endswith("import-catalog"):
             valor = {"resultado": self.importar(corpo["conteudo_base64"])}
         else:
-            valor = {"id": "i", "estado": "concluida", "criadas": 1, "actualizadas": 1,
+            valor = {"id": "i", "estado": self.importacao, "criadas": 1, "actualizadas": 1,
                      "recusadas": [{"numero": 4, "sku": "med-390-mau", "motivo": "preco_invalido"}]}
         return mock.Mock(stdout=json.dumps({"http": 200, "corpo": {"valor": valor}}), returncode=0)
 
@@ -135,11 +136,13 @@ class No:
                   "TRACO": "x", "Falhou": Falhou, "Cliente": Cliente, "kubectl": self.kubectl,
                   "no_pod": self.no_pod, "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(),
                   "emitir": self.emitir}
-        exec(stock.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + stock.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_o_stock"]()
         except Falhou:
             return False
+        finally:
+            self.por_repor = espaco["POR_REPOR"]
         return True
 
 
@@ -157,6 +160,15 @@ class TestMedicao(unittest.TestCase):
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo])
                 self.assertEqual(no.stock, no.inicial)
+
+    def test_uma_importacao_por_acabar_para_o_lote(self) -> None:
+        no = No()
+        no.importacao = "a_correr"
+        self.assertFalse(no.correr())
+        self.assertIn("importacao", no.por_repor)
+        no = No()
+        self.assertTrue(no.correr())
+        self.assertEqual(no.por_repor, [])
 
     def test_nao_desfaz_a_escolha_de_outra_mao(self) -> None:
         no = No(intruso=True)

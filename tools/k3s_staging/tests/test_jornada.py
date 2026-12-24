@@ -16,10 +16,11 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from k3s_staging import aplicar, jornada
+from k3s_staging import aplicar, jornada, lote
 
 RAIZ = Path(__file__).resolve().parents[3]
 SEGREDO = "segredo-da-app-de-ensaio"
@@ -344,6 +345,38 @@ class TestGuiao(unittest.TestCase):
     def traco(self, feito: subprocess.CompletedProcess[str]) -> list[dict]:
         return [json.loads(linha) for linha in feito.stdout.splitlines() if linha.startswith("{")]
 
+    def test_uma_reposicao_que_falha_chega_ao_lote(self) -> None:
+        """KAM-470: o elo entre o `a_repor()` de uma medicao e o que faz parar o lote, no guiao inteiro."""
+        original = jornada.guiao
+
+        def guiao(*args):
+            texto = original(*args)
+            inicio = texto.index("    antes = metricas()\n    for jornada in")
+            fim = texto.index("except Falhou as erro:", inicio)
+            return texto[:inicio] + "    with a_repor():\n        raise Falhou('nao voltou')\n" + texto[fim:]
+
+        with mock.patch.object(jornada, "guiao", guiao):
+            feito = self.correr()
+        self.assertEqual(feito.returncode, 1, feito.stderr)
+        self.assertIs(self.traco(feito)[-1]["reposto"], False)
+        self.assertIs(lote.limpou(feito.stdout), False)
+
+    def test_um_contacto_que_nao_se_leu_nao_conta_como_limpo(self) -> None:
+        original = jornada.guiao
+
+        def guiao(*args):
+            texto = original(*args)
+            inicio = texto.index("    antes = metricas()\n    for jornada in")
+            fim = texto.index("except Falhou as erro:", inicio)
+            troca = "    c = Cliente(); c.wamids.append('w'); c._novo = lambda: None\n    esperar = lambda f, s: f()\n"
+            return texto[:inicio] + troca + texto[fim:]
+
+        with mock.patch.object(jornada, "guiao", guiao):
+            feito = self.correr()
+        self.assertEqual(feito.returncode, 1, feito.stderr)
+        self.assertIn("1 cliente(s)", self.traco(feito)[-1]["limpeza"]["erro"])
+        self.assertIs(lote.limpou(feito.stdout), False)
+
     def test_passa_e_limpa_os_tres_contactos(self) -> None:
         feito = self.correr()
         self.assertEqual(feito.returncode, 0, feito.stderr)
@@ -351,6 +384,8 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual((fim["passo"], fim["resultado"]), ("fim", "passou"))
         self.assertEqual(fim["limpeza"]["contactos"], 3)
         self.assertEqual(fim["limpeza"]["contactos_restantes"], 0)
+        self.assertIs(fim["reposto"], True)
+        self.assertIs(lote.limpou(feito.stdout), True, "o lote le o `fim` do guiao verdadeiro")
         d = self.lido()
         self.assertEqual(len(d["limpos"]), 3)
         # As duas passagens (a do humano e a do prazo) saem do Chatwoot.

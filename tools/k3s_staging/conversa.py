@@ -27,7 +27,7 @@ CONVERSA = r'''
 def resposta_desde(cliente, desde):
     return esperar(lambda: sql("/*q:resp*/ SELECT reply_id, "
         "position('Que produto procura?' in texto) > 0, "
-        "position('Quer encomendar?' in texto) > 0, "
+        "position('Quer pedir?' in texto) > 0, "
         "position('Qual \u00e9 o artigo' in texto) > 0, "
         "position('stg-' in texto) > 0, "
         "texto ~ '\\m20\\M', "

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from k3s_staging import cli, fonte, gerar, yaml_estrito
 from k3s_staging.ambiente import PROD, STAGING
+from release import staging
 from supply_chain import arvore_yaml
 
 RAIZ = Path(__file__).resolve().parents[3]
@@ -154,6 +155,24 @@ class TestSondaHttp(unittest.TestCase):
         postgres = gerar._sonda(self.SERVICOS["postgres"])
         self.assertEqual((postgres["periodSeconds"], postgres["timeoutSeconds"]), (30, 10))
         self.assertNotIn("httpGet", postgres)
+
+    def test_rapida_so_no_arranque_e_so_por_http(self):
+        """KAM-469: a de prontidao fica com os 30 s do KAM-421, e os `exec`, que pesaram no no, sem sonda de arranque."""
+        for nome, servico in self.SERVICOS.items():
+            with self.subTest(nome):
+                arranque = gerar._sonda_de_arranque(servico)
+                self.assertEqual(gerar._sonda(servico)["periodSeconds"], 30)
+                if servico.sonda_http is None:
+                    self.assertIsNone(arranque)
+                else:
+                    self.assertEqual(arranque["periodSeconds"], 3)
+                    self.assertEqual(arranque["httpGet"], gerar._sonda(servico)["httpGet"])
+
+    def test_um_arranque_que_cabe_numa_instalacao_nunca_e_reiniciado(self):
+        """A `startupProbe` esgotada reinicia o contentor: o prazo dela fica acima do que a instalacao espera, com folga."""
+        prazo = gerar.PERIODO_DO_ARRANQUE * gerar.TENTATIVAS_DO_ARRANQUE
+        self.assertEqual(prazo, 900)
+        self.assertGreaterEqual(prazo, 3 * staging.ESPERA_S * max(s.replicas for s in self.SERVICOS.values()))
 
 
 class TestGerar(unittest.TestCase):

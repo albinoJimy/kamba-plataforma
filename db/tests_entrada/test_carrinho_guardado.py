@@ -305,7 +305,7 @@ class TestLembrete(ComCarrinhos):
         self.assertNotIn(SKU, texto)
         self.assertEqual(botoes, [
             {"id": f"cart:retomar:{guardado}", "titulo": "Ver o carrinho"},
-            {"id": f"cart:largar:{guardado}", "titulo": "Largar carrinho"}])
+            {"id": f"cart:largar:{guardado}", "titulo": "Esvaziar carrinho"}])
         self.cursor.execute(
             "SELECT validade_ate, now() FROM platform.agent_replies WHERE tenant_id = %s", (self.tenant,))
         validade, agora = self.cursor.fetchone()

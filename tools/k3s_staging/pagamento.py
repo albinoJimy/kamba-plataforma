@@ -5,15 +5,17 @@ toques por id da `consulta`.
 
 1. a lista dos meios esta no COM, e a flag em cada Pod do AGR;
 2. so com a transferencia, o resumo di-la e nao pergunta;
-3. a loja liga o numerario: o «Confirmar» pergunta «como quer pagar?» e nada fica encomendado; escrever o meio repete a
-   pergunta, e o toque regista uma encomenda com uma cobranca em numerario, sem os dados bancarios;
+3. a loja liga o numerario: o «Confirmar» pergunta «como quer pagar?» e nada fica encomendado; o toque
+   regista uma encomenda com uma cobranca em numerario, sem os dados bancarios;
 4. o toque no outro botao da mesma pergunta muda de meio: a primeira cobranca fica anulada e nasce a segunda, sem outra
    encomenda, e as instrucoes novas chegam;
-5. a loja desliga o numerario: o toque nele nao muda nada, e di-lo;
+5. a loja desliga o numerario: o toque nele nao muda nada, e diz que o pedido nao tem outra forma, porque so sobra a dele;
 6. o cliente diz que pagou e o dono confirma: o aviso traz o pedido, o valor e o estado.
 
 **Limites.** A confirmacao do dono e a funcao da base que o WhatsApp dele chama, com o confirmador da loja de ensaio, e
-nao uma mensagem dele. O Multicaixa Express nao se mede: a loja de ensaio nao tem a conta do facilitador.
+nao uma mensagem dele. O meio **escrito** nao se mede aqui: um texto so se liga a uma pergunta entregue, e a Meta recusa o
+numero ficticio (mediu-se a 2026-12-24, e parou ai). O Multicaixa Express tambem nao: a loja de ensaio nao tem a conta do
+facilitador.
 
 **O que muda em `staging`.** A definicao do numerario volta ao que era, numa versao nova. Fica **uma encomenda
 sintetica** paga do `stg-carregador`, com o contacto dela: a base nao deixa apaga-las. O dono da loja de ensaio pode
@@ -33,6 +35,9 @@ TEMPO_S = 1200
 MEDICAO = r'''
 ACTOR = "medicao-KAM-400"
 NUMERARIO = "pagamento.numerario_loja"
+# O que sai por evento espera ate 120 s pela entrega da mensagem anterior (KAM-361), que a um numero ficticio nunca
+# chega, e so depois tenta outra vez: mediu-se 2 min 40 s.
+ESPERA_DO_EVENTO_S = 240
 
 
 def definicoes_de_pagamento():
@@ -77,7 +82,7 @@ def saida_com(cliente, trecho, desde):
         return [" ".join(bytes.fromhex(l[0]).decode().split()) for l in sql(
             "/*q:saidas*/ SELECT encode(convert_to(texto, 'UTF8'), 'hex') FROM platform.agent_replies "
             "WHERE contact_id = '%s' AND criado_at > '%s';" % (cliente.contacto, desde))]
-    return esperar(lambda: [t for t in textos() if trecho in t], 60) or []
+    return esperar(lambda: [t for t in textos() if trecho in t], ESPERA_DO_EVENTO_S) or []
 
 
 def ate_ao_resumo(cliente):
@@ -108,14 +113,10 @@ def comprar_e_mudar(cliente):
     gravar_numerario(True)
     r = ate_ao_resumo(cliente)
     r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
-    meios = [i.split(":")[1] for i in ids_de(r, "meio:")]
+    toques = {i.split(":")[1]: i for i in ids_de(r, "meio:")}
+    meios = list(toques)
     exigir("a pergunta", meios == ["transferencia", "numerario_loja"] and encomendas(cliente) == 0,
            "nao perguntou pelos dois, ou encomendou antes", reply_id=r["id"], meios=meios)
-    r = escrever(cliente, "transferencia")
-    toques = {i.split(":")[1]: i for i in ids_de(r, "meio:")}
-    exigir("o meio escrito", set(toques) == set(meios) and encomendas(cliente) == 0,
-           "o texto escolheu, ou nao repetiu a pergunta", reply_id=r["id"])
-
     antes = um("/*q:relogio*/ SELECT clock_timestamp();")
     tocar_no_id(cliente, toques["numerario_loja"])
     certo, feitas = esperar_por(cliente, "numerario_loja", [("cod", "emitida")])
@@ -124,12 +125,14 @@ def comprar_e_mudar(cliente):
            "o cliente nao recebeu como pagar")
 
     antes = um("/*q:relogio*/ SELECT clock_timestamp();")
-    r = tocar_no_id(cliente, toques["transferencia"])
+    tocar_no_id(cliente, toques["transferencia"])
     certo, feitas = esperar_por(cliente, "transferencia", [("cod", "cancelada"), ("manual", "emitida")])
-    exigir("mudar de meio", certo and "passou a ser transfer" in r["texto"],
-           "a primeira nao ficou anulada com a segunda emitida", reply_id=r["id"], encomendas=feitas)
+    # As instrucoes saem por evento, e podem ser ja a ultima mensagem: procura-se em todas.
+    disse = bool(saida_com(cliente, "passou a ser transfer", antes))
+    exigir("mudar de meio", certo and disse, "a primeira nao ficou anulada com a segunda emitida, ou nao o disse",
+           disse=disse, encomendas=feitas)
     numero = feitas[0][0]
-    exigir("as instrucoes novas", bool([t for t in saida_com(cliente, numero, antes) if "na loja, quando" not in t]),
+    exigir("as instrucoes novas", bool(saida_com(cliente, "Valor a transferir:", antes)),
            "o cliente nao recebeu os dados do meio novo")
     return numero
 
@@ -149,7 +152,8 @@ def medir_o_meio():
         r = tocar_no_id(cliente, "forma:numerario_loja:" + numero)
         ficou = do_cliente(cliente)
         exigir("o meio desligado", ficou[0][1] == "transferencia" and len(ficou[0][2]) == 2 and
-               "passou a ser" not in r["texto"], "mudou para um meio desligado", reply_id=r["id"], encomendas=ficou)
+               "n\u00e3o tem outra forma de pagamento" in r["texto"], "mudou para um meio desligado, ou nao o disse", reply_id=r["id"],
+               encomendas=ficou)
 
         escrever(cliente, "ja paguei")
         desde = um("/*q:relogio*/ SELECT clock_timestamp();")
@@ -159,12 +163,13 @@ def medir_o_meio():
         exigir("o aviso de pago", len(pagos) == 1 and numero in pagos[0] and kz(int(total)) in pagos[0] and
                "est\u00e1 pago" in pagos[0], "o aviso nao traz o pedido, o valor e o estado", avisos=len(pagos))
     finally:
-        # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
-        repor_o_numerario(antes)
-        # Um contacto com encomenda nao se apaga (chaves estrangeiras).
-        if encomendas(cliente):
-            clientes.remove(cliente)
-            emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
+        with a_repor():
+            # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
+            repor_o_numerario(antes)
+            # Um contacto com encomenda nao se apaga (chaves estrangeiras).
+            if encomendas(cliente):
+                clientes.remove(cliente)
+                emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
 '''
 
 

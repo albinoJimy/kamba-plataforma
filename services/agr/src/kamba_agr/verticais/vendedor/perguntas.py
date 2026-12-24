@@ -57,6 +57,8 @@ _DECLARADAS: Final = (
         textos=("alterar_o_que",),
     ),
     Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
+    # Uma opcao so, que volta a ler os pontos: nao se pode seguir por ela sem o toque.
+    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler",)),
     Pergunta(
         "ponto",
         LISTA,
@@ -97,7 +99,6 @@ _DECLARADAS: Final = (
             "pagamento_indisponivel",
             "sem_pedidos",
             "sem_pontos",
-            "ponto_por_ler",
             "sem_meios",
             "nao_ha_outra",
             "ja_nao_muda",
@@ -133,6 +134,7 @@ _DECLARADAS: Final = (
             "vazio",
             "MSG_NAO_ENTENDI",
             "MSG_CANCELADO",
+            "so_havia_carrinho",
             "fica_como_esta",
             "MSG_DIGA_O_QUE_PROCURA",
             "CONTINUAR_A_COMPRAR",
@@ -147,7 +149,7 @@ _DECLARADAS: Final = (
     Pergunta(
         "referencia_do_pedido",
         TEXTO,
-        "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
+        "o número vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
         textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
     ),
     # KAM-398.
@@ -175,6 +177,7 @@ _DO_ID: Final = {
     "cart:ver:": "tirar_ou_manter",
     "cart:rever:": "confirmar",
     "cart:ponto:": "alterar_o_pedido",
+    "cart:abrir:": "ver_o_carrinho",
     "ponto:": "ponto",
     "meio:": "meio",
     "forma:": "mudar_de_meio",

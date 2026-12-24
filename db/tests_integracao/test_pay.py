@@ -11,12 +11,18 @@ funcao `platform.resolve_webhook_token`, **grava** a entrega na
 `payment_callbacks_inbox` com o estado `token_desconhecido` e so depois responde
 404 (`packages/core-ts/src/pagamentos/hooks.ts`). Um 404 sem a linha seria um
 servico que responde sem ter falado com a base.
+
+A segunda classe liga o adaptador do ProxyPay (KAM-463), que nenhum ambiente tem
+ligado: sem ela, a ligacao do contador das recusas so se via em producao.
 """
 
 from __future__ import annotations
 
+import re
 import secrets
+import uuid
 
+from tests import factories
 from tests_entrada import node
 from tests_integracao.base import ComServico, pedir, porta_livre, url_da_base
 
@@ -72,3 +78,75 @@ class TestOPayContraABase(ComServico):
             [("token_desconhecido", None)],
             "o 404 saiu sem a entrega gravada pela ligacao dos hooks",
         )
+
+
+class TestORecusadoConta(ComServico):
+    """Um aviso com a assinatura errada, ate ao `/metrics` do processo (KAM-463)."""
+
+    SERVICO = "pay"
+
+    @classmethod
+    def arrancar(cls) -> None:
+        cursor = cls.admin.cursor()
+        tenant = factories.tenant(cursor)
+        cls.token = secrets.token_urlsafe(32)
+        cursor.execute(
+            "INSERT INTO platform.payment_accounts (id, beneficiary_kind, tenant_id, provider, "
+            " credenciais_ref, entidade, webhook_token, liquidacao_destino, estado) "
+            "VALUES (%s, 'pme', %s, 'proxypay_rps', 'proxypay_api_key', '00123', %s, "
+            " 'conta_pme_fora_plataforma', 'teste_sandbox_ok')",
+            (str(uuid.uuid4()), tenant, cls.token),
+        )
+        cls.porta = porta_livre()
+        cls.pay = node.lancar(
+            "services/pay",
+            "src/server.ts",
+            {
+                # As flags so ligam em `staging`. A base do facilitador nao responde: a
+                # verificacao da assinatura e local, e a volta so corre ao fim de 5 min.
+                "KAMBA_ENV": "staging",
+                "KAMBA_PAY_PROXYPAY_ENABLED": "true",
+                "KAMBA_PAY_PROXYPAY_BASE": "http://127.0.0.1:9",
+                "KAMBA_PAY_CONFORMIDADE": "proxypay_rps",
+                "KAMBA_SECRET_PROXYPAY_API_KEY": secrets.token_hex(16),
+                "KAMBA_PAY_DB_URL": url_da_base("pay_encomendas"),
+                "KAMBA_PAY_HOOKS_DB_URL": url_da_base("pay_hooks"),
+                "KAMBA_QUEUE_URL": node.url_da_fila(),
+                "PORT": str(cls.porta),
+                "HOST": "127.0.0.1",
+            },
+            "pay-recusa",
+            porta=cls.porta,
+        )
+        cls.processos.append(cls.pay)
+        cls.esperar_que_responda(cls.pay, cls.porta)
+
+    def _contador(self, nome: str) -> int:
+        _, corpo = pedir("GET", self.porta, "/metrics")
+        achado = re.search(rf"^{nome} (\d+)$", corpo.decode(), re.MULTILINE)
+        self.assertIsNotNone(achado, f"o /metrics nao serve {nome}")
+        return int(achado.group(1))
+
+    def test_a_assinatura_errada_responde_401_e_o_contador_sobe_um(self) -> None:
+        self.assertRegistou(self.pay, "service_started")
+        self.assertEqual(self._contador("pay_callback_rejeitado_total"), 0)
+        marca = f"kam463-{secrets.token_hex(8)}".encode()
+        codigo, _ = pedir(
+            "POST",
+            self.porta,
+            f"/hooks/pay/proxypay_rps/{self.token}",
+            corpo=b'{"ensaio":"' + marca + b'"}',
+            cabecalhos={"content-type": "application/json", "x-signature": "0" * 64},
+        )
+        self.assertEqual(codigo, 401, self.pay.diagnostico())
+        self.assertEqual(self._contador("pay_callback_rejeitado_total"), 1)
+        self.assertEqual(self._contador("pay_reconciliacao_falhada_total"), 0)
+        self.assertEqual(self._contador("pay_reconciliacao_recuperado_total"), 0)
+        cursor = self.cursor()
+        cursor.execute(
+            "SELECT i.estado, i.authn_ok, "
+            "       (SELECT count(*) FROM platform.payment_events e WHERE e.account_id = i.account_id) "
+            "  FROM platform.payment_callbacks_inbox i WHERE position(%s IN i.body) > 0",
+            (marca,),
+        )
+        self.assertEqual([tuple(linha) for linha in cursor.fetchall()], [("hmac_invalido", False, 0)])

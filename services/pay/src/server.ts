@@ -50,6 +50,7 @@ import { criarEfeito, criarNaDlq } from "./consumo.ts";
 import { type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
 import { agendarExpiracao } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
+import { METRICAS_DO_PAY } from "./metricas.ts";
 import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase, reconciliarLimpa } from "./reconciliacao.ts";
 import { adaptadorDoHook, encaminhador, type Lidos } from "./recepcao.ts";
 import { SQL_SEGREDOS_DA_CONTA } from "./sql.ts";
@@ -95,9 +96,9 @@ const segredos = await Secrets.arrancar({
   aviso: () => log.warn({ outcome: "cofre_indisponivel_no_arranque" }),
 });
 
-const alertar = (alerta: string, detalhe: Readonly<Record<string, unknown>>): void => {
+const alertar = METRICAS_DO_PAY.contarRecusas((alerta, detalhe) => {
   log.warn({ outcome: alerta, ...detalhe });
-};
+});
 
 const inbox: pagamentos.Inbox = {
   async inserir(e) {
@@ -181,6 +182,7 @@ const hooks: pagamentos.DependenciasDoHook = {
     inbox,
     lidos,
     alertar,
+    aoTratarAviso: (accountId, id) => METRICAS_DO_PAY.avisoTratado(accountId, id),
     aoTerminar: (_recibo, r) =>
       r instanceof Error ? log.excepcao(r, "callback_por_escrever") : log.info({ outcome: `callback_${r.veredicto.tipo}` }),
   }),
@@ -207,7 +209,7 @@ async function lojasAReconciliar(): Promise<readonly string[]> {
 // Um só reconciliador para a volta de 5 min, para a expiração e para a mudança de meio: é
 // ele que não deixa correr duas voltas sobre a mesma conta ao mesmo tempo, neste processo.
 const reconciliador =
-  rps === null ? null : reconciliadorNaBase({ lojas: lojasAReconciliar, transaccao, fila: rps, alertar });
+  rps === null ? null : reconciliadorNaBase({ lojas: lojasAReconciliar, transaccao, fila: rps, alertar, metricas: METRICAS_DO_PAY });
 
 const dependenciasDoConsumo = {
   activo: rps !== null,

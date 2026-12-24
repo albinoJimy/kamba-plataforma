@@ -49,6 +49,9 @@ def estado_da(encomenda):
 
 def exigir_estado(rotulo, encomenda, estado):
     visto = esperar(lambda: estado_da(encomenda) == estado, 90)
+    if not visto:
+        # Um pagamento por tratar ainda baixa o stock depois do `repor`: o lote nao mede por cima.
+        POR_REPOR.append("pagamento")
     exigir(rotulo, visto, "a encomenda nao chegou a " + estado, order_id=encomenda, estado=estado_da(encomenda))
 
 
@@ -141,7 +144,8 @@ def medir_os_reembolsos():
         devolver("o pagamento devolvido", caso_novo("o pedido abre um caso", encomenda, "disputa"))
         exigir_estado("a encomenda reembolsada", encomenda, "reembolsada")
     finally:
-        repor(antes, {ARTIGO: antes[ARTIGO] - 1})
+        with a_repor():
+            repor(antes, {ARTIGO: antes[ARTIGO] - 1})
 '''
 
 
