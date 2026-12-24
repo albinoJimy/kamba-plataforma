@@ -178,6 +178,14 @@ PREFIXO_DE_MANTER: Final = "cart:ver:"
 TITULO_DE_TIRAR: Final = "Tirar"
 TITULO_DE_MANTER: Final = "Manter"
 
+#: KAM-393. Os dois botoes do lembrete do carrinho, com o id do carrinho guardado. **Quem os
+#: escreve e o COM** (`services/com/src/carrinhos/lembrete.ts`), e o AGR so os le no toque. O
+#: primeiro tambem se diz por escrito. Titulos *proposta* ao fundador.
+PREFIXO_DE_RETOMAR_CARRINHO: Final = "cart:retomar:"
+PREFIXO_DE_LARGAR: Final = "cart:largar:"
+TITULO_DE_VER_O_CARRINHO: Final = "Ver o carrinho"
+TITULO_DE_LARGAR: Final = "Largar carrinho"
+
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. O titulo e *proposta* ao fundador.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
@@ -230,6 +238,12 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_TIRAR
     if identificador.startswith(PREFIXO_DE_MANTER) and len(identificador) > len(PREFIXO_DE_MANTER):
         return TITULO_DE_MANTER
+    if identificador.startswith(PREFIXO_DE_RETOMAR_CARRINHO) and len(identificador) > len(
+        PREFIXO_DE_RETOMAR_CARRINHO
+    ):
+        return TITULO_DE_VER_O_CARRINHO
+    if identificador.startswith(PREFIXO_DE_LARGAR) and len(identificador) > len(PREFIXO_DE_LARGAR):
+        return TITULO_DE_LARGAR
     if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
         return TITULO_DE_RETOMAR
     if identificador.startswith(PREFIXO_DA_LEGENDA):

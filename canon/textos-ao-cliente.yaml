@@ -273,6 +273,26 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.lista_antiga"
 
+  # KAM-393: o carrinho guardado e o lembrete dele. ***Proposta* ao fundador**, por aprovar antes
+  # de ligar a `KAMBA_CARRINHO_GUARDADO` e a `KAMBA_LEMBRETE_DO_CARRINHO` em producao.
+  - id: vendedor_carrinho_guardado
+    texto: "Guardei o carrinho que deixou a meio. Está assim, com os preços de agora, e pode confirmá-lo no botão."
+    accao_seguinte: "confirmar ou mudar o carrinho, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.guardado"
+
+  - id: vendedor_carrinho_guardado_sem_artigos
+    texto: "Fui ver o carrinho que deixou a meio."
+    parte_de: vendedor_carrinho_vazio
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.guardado_sem_artigos"
+
+  - id: com_lembrete_do_carrinho
+    texto: "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Largar carrinho»."
+    accao_seguinte: "tocar em «Ver o carrinho» ou em «Largar carrinho»"
+    copias:
+      - "services/com/src/carrinhos/lembrete.ts#TEXTO_DO_LEMBRETE"
+
   - id: vendedor_carrinho_por_verificar
     texto: "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
     accao_seguinte: "falar com um colega"

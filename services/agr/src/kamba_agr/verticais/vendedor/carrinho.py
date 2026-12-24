@@ -167,8 +167,12 @@ def cart_build(deps: Dependencias):
     async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
         if deps.varias_linhas:
             from .frases_do_carrinho import pedido_escrito
+            from .guardado import tratar_o_guardado
             from .linhas import toque_do_carrinho, tratar_escrito, tratar_toque
 
+            guardado = await tratar_o_guardado(deps, estado)
+            if guardado is not None:
+                return guardado
             toque = toque_do_carrinho(_botao_do_turno(estado))
             if toque is not None:
                 return await tratar_toque(deps, estado, toque)

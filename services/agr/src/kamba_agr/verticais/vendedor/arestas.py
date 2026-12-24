@@ -120,7 +120,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.12.0:** o KAM-409 acrescenta o no `payment_resume`, a saida `pay` do `classify`, o aviso
 #: `SEM_PEDIDOS_POR_CONCLUIR` e as listas de encomendas do `order_status`, atras da flag
 #: `KAMBA_CONSULTA_DA_ENCOMENDA`. Um *checkpoint* de antes le-se igual: nenhum campo entra.
-VERSAO_DO_GRAFO: Final = "1.12.0"
+#: **1.13.0:** o KAM-393 acrescenta as chaves `guardado_id` e `retomado_em` ao `cart` e o aviso
+#: `CARRINHO_GUARDADO`, atras da flag `KAMBA_CARRINHO_GUARDADO`. Um *checkpoint* de antes le-se
+#: igual. Sem campos do estado, nos nem arestas novos.
+VERSAO_DO_GRAFO: Final = "1.13.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -300,6 +303,7 @@ FALHA_DE_MOMENTO: Final = "FALHA_DE_MOMENTO"
 #: * `CARRINHO_CHEIO` — o artigo novo passava o `MAXIMO_DE_LINHAS_DO_CARRINHO`;
 #: * `CARRINHO_POR_ACTUALIZAR` — o COM nao respondeu, e o carrinho anterior fica. **Nao e um
 #:   `UPSTREAM_*`**: esse vai a uma pessoa pela aresta 22;
+#: * `CARRINHO_GUARDADO` — o carrinho que o cliente deixou noutra conversa voltou (KAM-393);
 #: * `ARTIGO_RETIRADO` e `ARTIGO_RETIRADO_SEM_STOCK` — o COM recusou uma linha que la estava.
 MUDAR_O_QUE: Final = "MUDAR_O_QUE"
 CONTINUAR_A_COMPRAR: Final = "CONTINUAR_A_COMPRAR"
@@ -313,6 +317,7 @@ CARRINHO_CHEIO: Final = "CARRINHO_CHEIO"
 CARRINHO_POR_ACTUALIZAR: Final = "CARRINHO_POR_ACTUALIZAR"
 ARTIGO_RETIRADO: Final = "ARTIGO_RETIRADO"
 ARTIGO_RETIRADO_SEM_STOCK: Final = "ARTIGO_RETIRADO_SEM_STOCK"
+CARRINHO_GUARDADO: Final = "CARRINHO_GUARDADO"
 AVISOS_DO_CARRINHO: Final = (
     MUDAR_O_QUE,
     CONTINUAR_A_COMPRAR,
@@ -326,6 +331,7 @@ AVISOS_DO_CARRINHO: Final = (
     CARRINHO_POR_ACTUALIZAR,
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
+    CARRINHO_GUARDADO,
 )
 
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao

@@ -14,6 +14,7 @@ from typing import Any, Final
 
 from .apoio import REPETICOES_DE_UPSTREAM, Dependencias, _avisos_com, _mensagens_deste_turno, numero_do_pedido
 from .arestas import CANCELAMENTO_POR_CONFIRMAR, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO
+from .guardado import largar
 from .leitura import quer_cancelar
 from .textos import FRASE_DO_AVISO, MSG_CANCELADO, TEXTOS_DO_CANCELAMENTO
 
@@ -54,7 +55,13 @@ async def ler_o_que_continua(
     elif por_achar:
         abertas = ()
     # O turno que se repete ja nao encontra o carrinho que largou na primeira volta.
-    largou = _por_confirmar(deps, carrinho) or bool(anterior.get("carrinho"))
+    vivo = _por_confirmar(deps, carrinho)
+    # KAM-393. O guardado tambem se larga, e com ele o lembrete. Sem carrinho a vista, so quando
+    # o cliente nao falou de uma encomenda.
+    guardado = larga and (vivo or not indicado) and await largar(
+        deps, estado, carrinho.get("guardado_id") if vivo else None
+    )
+    largou = vivo or guardado or bool(anterior.get("carrinho"))
     quer = not textos or any(quer_cancelar(t) for t in textos)
     return {
         "cancelamento_pedido": {

@@ -25,6 +25,7 @@ from .arestas import (
     ARTIGO_RETIRADO_SEM_STOCK,
     CANCELAMENTO_POR_CONFIRMAR,
     CARRINHO_CHEIO,
+    CARRINHO_GUARDADO,
     CARRINHO_LARGADO,
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
@@ -297,6 +298,13 @@ TEXTOS_DO_CARRINHO: Final = {
     ),
     "vencido": "O carrinho que tinha passou do prazo, e os artigos dele já não contam.",
     "lista_antiga": "Essa lista já não está válida. Este é o seu carrinho como está agora.",
+    # KAM-393, *proposta*. O carrinho de outra conversa: a primeira sai com o total e o botao, a
+    # segunda quando nenhum artigo dele sobrou.
+    "guardado": (
+        "Guardei o carrinho que deixou a meio. Está assim, com os preços de agora, e pode "
+        "confirmá-lo no botão."
+    ),
+    "guardado_sem_artigos": "Fui ver o carrinho que deixou a meio.",
     # A encomenda pode ter nascido sem o assistente o saber: nao convida a comprar outra vez.
     "por_verificar": (
         "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
@@ -445,6 +453,7 @@ FRASE_DO_AVISO: Final = {
     ARTIGO_RETIRADO: TEXTOS_DO_CARRINHO["retirado"],
     ARTIGO_RETIRADO_SEM_STOCK: TEXTOS_DO_CARRINHO["retirado_sem_stock"],
     QUAL_DAS_OPCOES: TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"],
+    CARRINHO_GUARDADO: TEXTOS_DO_CARRINHO["guardado_sem_artigos"],
     CARRINHO_LARGADO: TEXTOS_DO_CANCELAMENTO["carrinho_largado"],
     PEDIDO_CONTINUA_REGISTADO: TEXTOS_DO_CANCELAMENTO["aviso_continua"],
     CANCELAMENTO_POR_CONFIRMAR: TEXTOS_DO_CANCELAMENTO["aviso_por_confirmar"],
@@ -458,6 +467,7 @@ FRASE_DO_AVISO: Final = {
 #: aviso: uma frase que promete o carrinho num turno que nao o mostra era o
 #: defeito que este ticket fecha.
 FRASE_COM_O_CARRINHO: Final = {
+    CARRINHO_GUARDADO: TEXTOS_DO_CARRINHO["guardado"],
     PRICE_CHANGED: (
         "O preço mudou desde que lhe mostrei. Este é o valor novo, e pode "
         "confirmá-lo no botão."

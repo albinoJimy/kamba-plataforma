@@ -48,6 +48,7 @@ from .arestas import (
 )
 from .carrinho import _carrinho_da_proposta, _linhas_canonicas, _propor_o_carrinho
 from .escolha import _por_dizer_a_quantidade
+from .guardado import guardar, largar
 
 #: Os artigos diferentes que um carrinho leva. ***Proposta***: e o tecto das linhas de uma
 #: lista da Meta (`MAXIMO_DE_LINHAS`), porque e numa lista que o cliente escolhe a que
@@ -286,6 +287,7 @@ async def propor_linhas(
             "ultima_oferta": _depois_da_recusa(deps, recusadas, ofertas, alvo, linhas),
         }
         if vivo:
+            await largar(deps, estado, vivo.get("guardado_id"))
             delta.update(cart=None, stage="browsing")
         return delta
 
@@ -307,6 +309,7 @@ async def propor_linhas(
         carrinho["cart_id"] = no_estado["cart_id"]
         if no_estado.get("criacao_incerta"):
             carrinho["criacao_incerta"] = True
+    carrinho.update(await guardar(deps, estado, carrinho, vivo))
     if vivo and _mudou_o_preco(vivo, carrinho):
         avisos = (*avisos, PRICE_CHANGED)
     return {
@@ -561,6 +564,7 @@ async def _fazer(
     if accao == "remover":
         del quantidades[sku]
         if not quantidades:
+            await largar(deps, estado, vivo.get("guardado_id"))
             return {
                 "avisos": _avisos_com(estado, CARRINHO_VAZIO),
                 "cart": None,
