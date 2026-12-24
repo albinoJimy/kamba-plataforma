@@ -823,3 +823,4 @@ def argumentos(analisador) -> None:
     analisador.add_argument("--ambiente", required=True)
     analisador.add_argument("--ssh", required=True, help="o destino do ssh; nao se versiona")
     analisador.add_argument("--chave", type=Path, required=True)
+    analisador.add_argument("--reserva", help="o id de uma reserva que ja se tem (`reserva tomar`): mede dentro dela (KAM-468)")
