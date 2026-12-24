@@ -1969,6 +1969,13 @@ prazos (medido em `staging` no KAM-370). **O `cancelled` passa a ter dois sentid
 desistência do cliente (ainda sem produtor, como acima) e a recusa do provedor; quem o contar
 distingue-os pelo `external_id` nulo e pelo registo `handoff_falhou`.
 
+**Emenda 1.211 (*proposta*, KAM-459): a passagem `degraded` de um cliente que voltou ao assistente.** Quando a mensagem do cliente
+tira a conversa de `pausada` para `bot` (`cliente_escreveu` ou `cliente_reactivou`), a máquina de modos põe em `cancelled` as
+passagens `degraded` dessa conversa, na mesma transacção (`SQL_CANCELAR_DEGRADADAS`). A partição acima mantém-se: o AGR não tira
+nenhuma de `degraded`, e nada aqui tira uma de `waiting`. A reabertura pela fila também fecha como `cancelled` a `degraded` que
+tenha outra mais nova na conversa. **O `cancelled` ganha um terceiro sentido**, o da degradada que deixou de valer; quem o contar
+distingue-o pelo registo `handoff_cancelado_pelo_cliente` ou `reabertura_substituida`.
+
 (Uma lista e não uma tabela: as tabelas do §3 são lidas pelo `dict_export`, que
 exige as colunas «Conceito», «Nome canónico» e «Notas» — uma tabela auxiliar
 aqui fazia a exportação levantar, e foi o que ela fez à primeira versão desta
