@@ -692,6 +692,8 @@ AG_VEN_APOIO = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
 AG_VEN_TEXTOS = "services/agr/src/kamba_agr/verticais/vendedor/textos.py"
 AG_VEN_ENTRADA = "services/agr/src/kamba_agr/verticais/vendedor/entrada.py"
 AG_VEN_CLASSIFICACAO = "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py"
+AG_VEN_CANCELAMENTO = "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py"
+AG_VEN_FRASES = "services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py"
 AG_ESCOLHAS = 'services/agr/src/kamba_agr/escolhas.py'
 AG_OPCOES_ABERTAS = 'services/agr/src/kamba_agr/opcoes_abertas.py'
 AG_VEN_PESQUISA = "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py"
@@ -5992,6 +5994,30 @@ MUTACOES = [
      'return int(nucleo) if numero_e_posicao and re.fullmatch',
      'return int(nucleo) if re.fullmatch',
      AGR_UNIT),
+    # KAM-460. O cliente lia «nao avanco com esse pedido», e a encomenda ficava registada.
+    ('KAM-460: o cancelar volta a calar a encomenda registada', AG_VEN_CANCELAMENTO,
+     '    if pedido.get("pedidos"):\n        texto = _o_que_continua',
+     '    if False:\n        texto = _o_que_continua',
+     AGR_UNIT),
+    ('KAM-460: o COM em baixo passa por «nao ha encomendas»', AG_VEN_CANCELAMENTO,
+     '    return None\n\n\ndef _do_turno',
+     '    return ()\n\n\ndef _do_turno',
+     AGR_UNIT),
+    # KAM-460. Com o carrinho de varias linhas, a encomenda registada voltava a calar-se.
+    ('KAM-460: nomear um artigo do carrinho cala a encomenda', AG_VEN_CLASSIFICACAO,
+     '            if any(quer_cancelar(t) for t in _mensagens_deste_turno(estado)):',
+     '            if False:',
+     AGR_UNIT),
+    # KAM-460. A loja lia «quer cancelar» de quem escreveu «nao quero mais nada».
+    ('KAM-460: quem nao pediu passa a querer cancelar', AG_VEN_CANCELAMENTO,
+     'nome = "quer_cancelar_o_pedido" if pedido.get("quer") else',
+     'nome = "quer_cancelar_o_pedido" if True else',
+     AGR_UNIT),
+    # KAM-461. «quero a azul», na lista de tirar, tirava a azul.
+    ('KAM-461: quero a azul volta a tirar o artigo', AG_VEN_FRASES,
+     'return pedir("remover" if directa and escolher == "remover" else "duvidar", sku)',
+     'return pedir("remover", sku)',
+     AGR_UNIT),
     # Uma lista que o cliente nao viu passava a responder por ele.
     ('KAM-458: as opcoes lidas deixam de exigir a entrega', AG_OPCOES_ABERTAS,
      'return None if linha is None or not linha[2] else',
@@ -10412,6 +10438,9 @@ MODULOS_DO_AGR_UNIT = (
     "test_vendedor",
     # KAM-283, pela mesma razao: sem esta linha as mutacoes `carrinho:` sobrevivem.
     "test_carrinho_entre_turnos",
+    # KAM-460 e KAM-461, pela mesma razao.
+    "test_cancelar_com_encomenda",
+    "test_tirar_ou_manter",
     # KAM-034, e sao **tres**. A do *handoff* e a da politica AST sao obvias; a
     # terceira nao, e e a licao desta lista outra vez: o `test_api_interna` era
     # do KAM-025 e **nunca** esteve aqui, pelo que nenhuma mutacao ao

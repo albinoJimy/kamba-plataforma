@@ -29,7 +29,7 @@ from .leitura import (
 from .linhas import carrinho_de_partida
 from .quantidade import ler_quantidade, nucleo_do_nome, palavras_soltas
 
-_REMOVER: Final = re.compile(r"\b(?:tira|tire|tirar|retira\w*|retire|remov\w+|apaga\w*)\b")
+_REMOVER: Final = re.compile(r"\b(?:tira|tire|tirar|retira\w*|retire|remov\w+|apaga\w*|elimin\w+)\b")
 _ALTERAR: Final = re.compile(r"\b(?:alter(?:a|ar|e|o)|mud(?:a|ar|e|o)|corrig\w+)\b")
 _CORRIGE: Final = re.compile(r"\b(?:afinal|so|apenas|em vez|digo|alias)\b|^\W*nao\W")
 #: «altera o arroz para 3»: o `quantidade.py` le esse «para» como rotulo de outra coisa.
@@ -45,6 +45,36 @@ _VER: Final = re.compile(
     r"^\W*(?:nao(?: quero)? |e )?(?:mais nada|so isso|tudo)\W*$"
 )
 _SIM: Final = re.compile(r"^\W*(?:sim|ok|okay|quero|certo|esta bem|pode ser|sim,? quero)\W*$")
+#: KAM-461. «nao tires a azul» e «nao e a azul que quero tirar» nomeiam o artigo que e para
+#: ficar. Com virgula («nao, tira a azul») o «nao» e outra frase.
+_NAO_TIRAR: Final = re.compile(
+    r"\b(?:nao|nunca) (?:\w+ ){0,2}(?:tir|retir|remov|apag)\w*|\bnao (?:e|era) .*\b(?:tirar|remover|retirar)\b"
+)
+#: O nome vem ao lado do que se faz aos **outros**, ou de um «sem»: «tira tudo menos a azul», «a
+#: azul fica, tira o resto», «nao quero ficar sem a azul».
+_TROCA_O_SENTIDO: Final = re.compile(
+    r"\b(?:menos|excep?to|salvo|sem|perder|outr[ao]s?|resto|restantes?|tudo|so quero)\b"
+)
+_DEIXA_FICAR: Final = re.compile(r"\b(?:mant\w+|deix\w+|fic\w+|guard\w+)\b")
+_NAO_FICA: Final = re.compile(
+    r"\bnao (?:(?:a|o|as|os|vou|me|quero|queria) ){0,2}(?:quer\w*|fic\w+|mant\w+|deix\w+|guard\w+|lev\w+)\b"
+)
+_MANTER: Final = re.compile(r"\b(?:mant\w+|deix\w+|fic\w+|guard\w+|quero|queria|prefiro|levo)\b")
+#: Um «nao» sozinho a «tirar ou manter?»: nada se tira.
+_SO_NAO: Final = re.compile(r"^\W*nao(?: quero)?\W*$")
+#: A «que artigo quer tirar?», quem nao quer tirar nenhum.
+_NADA_A_TIRAR: Final = re.compile(r"\b(?:nada|nenhum|nenhuma|deixa)\b")
+#: A resposta directa a «que artigo quer tirar?»: o nome, e a volta dele so isto.
+_SO_O_NOME: Final = frozenset(
+    "o a os as um uma esse essa este esta aquele aquela do da dos das sim ok entao pode ser "
+    "tambem por favor pfv faz se obrigado obrigada artigo produto unidade unidades".split()
+)
+#: As outras palavras com que se fala do artigo sem mudar de assunto.
+_SOBRE_O_ARTIGO: Final = frozenset(
+    "nao menos excepto exceto salvo tudo todos todas eu com prefiro escolho gosto carrinho nada nenhum "
+    "nenhuma nunca que ja mais sem perder resto restante restantes outra outras outro outros lo la los "
+    "las era vou estar isso disso".split()
+)
 #: As palavras de um «altera a quantidade» ou «remover um artigo» que nao nomeiam nada.
 _DO_CARRINHO: Final = frozenset("carrinho item itens linha compra pedido lista coisa".split())
 
@@ -52,7 +82,7 @@ _DO_CARRINHO: Final = frozenset("carrinho item itens linha compra pedido lista c
 def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
     """`{accao, sku, n, repetir}` do que o cliente escreveu sobre o carrinho, ou `None`.
 
-    `accao`: `ver`, `alterar`, `remover`, `juntar` ou `qtd` (o total da linha). `repetir`: a mensagem
+    `accao`: `ver`, `alterar`, `remover`, `duvidar` (tirar ou manter?), `juntar` ou `qtd` (o total da linha). `repetir`: a mensagem
     trazia tambem outro pedido, que fica por tratar e se diz.
     """
     if estado.get("input_kind") != "text" or estado.get("stage") != "awaiting_confirm":
@@ -90,6 +120,8 @@ def _ler(estado: Mapping[str, Any], vivo: Mapping[str, Any], texto: str) -> dict
         return pedir("remover", mostrado)
     if _VER.search(dito):
         return pedir("ver")
+    if _SIM.match(dito) and ultima.get("escolher") == "duvidar" and ultima.get("alvo") in qtys:
+        return pedir("duvidar", ultima["alvo"])  # «sim» a «tirar ou manter?» nao diz qual
     if _SIM.match(dito) and not ultima.get("sku") and not aceitou_o_colega(estado, texto):
         return pedir("ver")
 
@@ -100,6 +132,26 @@ def _ler(estado: Mapping[str, Any], vivo: Mapping[str, Any], texto: str) -> dict
     so_dele = sku is not None and _so_fala_do_artigo(dito, nome)
     tira, muda = bool(_REMOVER.search(dito)), bool(_ALTERAR.search(dito))
 
+    escolher = ultima.get("escolher")
+    alvo_da_duvida = ultima.get("alvo") if escolher == "duvidar" else None
+    if alvo_da_duvida in qtys and nomeados in ([], [alvo_da_duvida]):
+        # KAM-461. Antes do cancelamento: aqui «deixa estar» e manter, e «ja nao quero» e tirar.
+        resposta = _tirar_ou_manter(vivo, dito)
+        if resposta is not None:
+            return pedir(resposta, None if resposta == "ver" else alvo_da_duvida)
+    if (
+        escolher == "remover"
+        and not nomeados
+        and (_NADA_A_TIRAR.search(dito) or _NAO_TIRAR.search(dito) or _SO_NAO.match(dito))
+        and _so_fala_disto(dito, vivo)
+    ):
+        return pedir("ver")
+    if sku and (
+        _NAO_TIRAR.search(dito)
+        or _TROCA_O_SENTIDO.search(dito) and (tira or pediu_cancelamento(texto) or escolher == "remover")
+        or tira and _DEIXA_FICAR.search(dito) and not _NAO_FICA.search(dito)
+    ):
+        return pedir("duvidar", sku)
     if pediu_cancelamento(texto) and (nomeados or re.search(r"\bnao quero\b.*\d", dito)):
         depois = _DEPOIS_DE_CORRIGIR.search(dito)
         novo = ler_quantidade(depois[1], nome, resposta=True).valor if depois else None
@@ -132,16 +184,50 @@ def _ler(estado: Mapping[str, Any], vivo: Mapping[str, Any], texto: str) -> dict
         mais = ler_quantidade(texto, nome, resposta=True).valor
         if alvo and mais:
             return pedir("juntar", alvo, mais)
+    if escolher in ("remover", "duvidar") and nomeados and _so_fala_disto(dito, vivo):
+        # KAM-461. A resposta escrita a «que artigo quer tirar?»: so o nome tira, e so a essa
+        # pergunta. Com outro verbo («quero a azul»), ou com dois artigos, pergunta-se.
+        if sku is None:
+            return pedir("remover")
+        directa = "?" not in texto and set(palavras_soltas(dito)) <= _SO_O_NOME | nucleo_do_nome(nome)
+        return pedir("remover" if directa and escolher == "remover" else "duvidar", sku)
     if not so_dele:
         return None
-    if ultima.get("escolher") in ("alterar", "remover"):
+    if escolher == "alterar":
         # A resposta escrita a «que artigo?».
-        if ultima["escolher"] == "remover" or n is None:
-            return pedir(ultima["escolher"], sku)
-        return pedir("qtd", sku, n)
+        return pedir("alterar", sku) if n is None else pedir("qtd", sku, n)
     if n is not None and _CORRIGE.search(dito):
         return pedir("qtd", sku, n)
     return None
+
+
+def _tirar_ou_manter(vivo: Mapping[str, Any], dito: str) -> str | None:
+    """`remover`, `ver` (manter) ou `duvidar` da resposta escrita a «tirar ou manter?»; `None` se nao e resposta."""
+    dito = dito.replace("-", " ")  # «tira-a», «mantê-lo»
+    if not _so_fala_disto(dito, vivo):
+        return None
+    if _NAO_TIRAR.search(dito) or _SO_NAO.match(dito):
+        return "ver"
+    if _TROCA_O_SENTIDO.search(dito):
+        return "duvidar"
+    if _REMOVER.search(dito) and not _DEIXA_FICAR.search(dito) or _NAO_FICA.search(dito):
+        return "remover"
+    if _REMOVER.search(dito):
+        return "duvidar"
+    return "ver" if _MANTER.search(dito) else None
+
+
+def _so_fala_disto(dito: str, vivo: Mapping[str, Any]) -> bool:
+    """Se o texto so fala de artigos do carrinho, e de os tirar ou manter (KAM-461).
+
+    «quanto custa a azul?» e «quero uma camisa vermelha» mudam de assunto, e seguem.
+    """
+    nomes = set().union(*(nucleo_do_nome(o["nome"]) for o in vivo["ofertas"]))
+    conhecidas = _SO_O_NOME | _SOBRE_O_ARTIGO | _SEM_ARTIGO | _DE_RESPOSTA | nomes
+    return all(
+        p in conhecidas or p.isdigit() or p + "s" in conhecidas or _MANTER.fullmatch(p) or _REMOVER.fullmatch(p)
+        for p in palavras_soltas(dito)
+    )
 
 
 def _nomeados(vivo: Mapping[str, Any], dito: str) -> list[str]:

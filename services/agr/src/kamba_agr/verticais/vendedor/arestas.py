@@ -113,7 +113,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.10.0:** o tradutor de escolhas acrescenta um campo ao estado, do turno
 #: (`escolha_do_turno`), o aviso `QUAL_DAS_OPCOES` e a resposta escrita que vale pelo toque, atras
 #: da flag `KAMBA_TRADUTOR_DE_ESCOLHAS` (KAM-458). Nenhuma aresta muda.
-VERSAO_DO_GRAFO: Final = "1.10.0"
+#: **1.11.0:** o KAM-460 acrescenta um campo ao estado que atravessa turnos
+#: (`cancelamento_pedido`) e os avisos `PEDIDO_CONTINUA_REGISTADO` e `CANCELAMENTO_POR_CONFIRMAR`,
+#: e o KAM-461 o aviso `TIRAR_OU_MANTER`. Pela leitura do 1.4.0: nao e *patch*; nao e *major*.
+#: Sem nos nem arestas novos; com o modelo em baixo, o «cancelar» escrito segue para o `safe_reply`.
+VERSAO_DO_GRAFO: Final = "1.11.0"
 
 #: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -321,6 +325,20 @@ AVISOS_DO_CARRINHO: Final = (
 #: tem: mostram-se as opcoes outra vez, sem adivinhar.
 QUAL_DAS_OPCOES: Final = "QUAL_DAS_OPCOES"
 
+#: KAM-460. O cliente pediu para cancelar **e**, no mesmo lote, outra coisa. Quem so cancela
+#: recebe a resposta inteira pelo `safe_reply` (`cancelamento.py`), sem aviso:
+#:
+#: * `CARRINHO_LARGADO` — o «cancelar» largou um carrinho, e o turno diz tambem o que continua;
+#: * `PEDIDO_CONTINUA_REGISTADO` — ha uma encomenda por concluir, que o «cancelar» nao cancela;
+#: * `CANCELAMENTO_POR_CONFIRMAR` — o COM nao respondeu, e nao se sabe se ha.
+CARRINHO_LARGADO: Final = "CARRINHO_LARGADO"
+PEDIDO_CONTINUA_REGISTADO: Final = "PEDIDO_CONTINUA_REGISTADO"
+CANCELAMENTO_POR_CONFIRMAR: Final = "CANCELAMENTO_POR_CONFIRMAR"
+
+#: KAM-461. Com a lista de remover aberta, a frase nomeia um artigo e nao diz que e para o tirar
+#: («quero a azul»): pergunta-se, com o carrinho como estava.
+TIRAR_OU_MANTER: Final = "TIRAR_OU_MANTER"
+
 #: O dominio fechado de `state.avisos` (emenda 1.40, mais o do KAM-037 e os tres
 #: do KAM-062). Os sete primeiros sao erros tipados do §6.5 que o §6.5 manda o
 #: `compose` explicar; os outros nascem em nos nossos. **Fechado** porque o `compose` decide por
@@ -348,6 +366,10 @@ AVISOS: Final = (
     *AVISOS_DO_CARRINHO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
+    CARRINHO_LARGADO,
+    PEDIDO_CONTINUA_REGISTADO,
+    CANCELAMENTO_POR_CONFIRMAR,
+    TIRAR_OU_MANTER,
 )
 
 #: Os desfechos da linha 4 — porque e que um turno nao corre (§3.31).
