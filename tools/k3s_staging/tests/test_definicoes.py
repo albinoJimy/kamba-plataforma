@@ -105,7 +105,7 @@ class No:
         espaco = {"json": json, "time": mock.Mock(), "TENANT": "t", "TRACO": "x", "Falhou": Falhou, "Cliente": Cliente,
                   "no_pod": self.no_pod, "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(definicoes.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + definicoes.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_as_definicoes"]()
         except Falhou:

@@ -193,8 +193,8 @@ As métricas levam **o tipo e a duração, nunca o texto detectado**:
 Uma morada escrita à mão não tem um padrão que um detector apanhe. A barreira é por isso outra, e vem antes: enquanto a conversa
 recolhe uma entrega, o `turno.py` tira da janela o que pode ser a morada ou o destino, e deixa `[MORADA]`, antes de o grafo gravar a
 entrada e antes de qualquer chamada a um modelo. O COM cifra-a e responde só o que falta. O pin nem chega ao AGR: guarda-o a entrada do
-canal, e a invocação leva só o tipo `location`. **Fica de fora** a morada que o cliente escreve sem ninguém lha pedir, sem carrinho: essa
-é uma mensagem como as outras. Os ensaios são o `TestAMoradaNaoFicaNaConversa`.
+canal, e a invocação leva só o tipo `location`. **Fica de fora** a morada que o cliente escreve sem carrinho, ou depois de a
+encomenda existir: essa é uma mensagem como as outras. A `platform.agent_messages` guarda a conversa em claro, também aqui (KAM-098). Os ensaios são o `TestAMoradaNaoFicaNaConversa`.
 
 ## 4. O que se mede, e o que a medição não diz
 

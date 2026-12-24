@@ -573,6 +573,13 @@ class TestCluster(Ensaio):
         self.assertEqual(json.loads(patch[-1]), [
             {"op": "replace", "path": "/spec/template/spec/containers/1/readinessProbe", "value": http}])
 
+    def test_a_sonda_que_a_release_deixa_de_trazer_tira_se(self):
+        """KAM-469: depois de um `rollout undo` ela e de outro dono, e o `apply` nao a tirava."""
+        http = {"httpGet": {"path": "/healthz", "port": 8000}}
+        pedidos = self._alinhar({"readinessProbe": http, "startupProbe": http}, {"readinessProbe": http})
+        self.assertEqual(json.loads(pedidos[1][-1]), [
+            {"op": "remove", "path": "/spec/template/spec/containers/1/startupProbe"}])
+
     def test_a_sonda_do_mesmo_tipo_fica_para_o_apply(self):
         http = {"httpGet": {"path": "/healthz", "port": 8000}}
         pedidos = self._alinhar({"readinessProbe": {"httpGet": {"path": "/", "port": 1}}}, {"readinessProbe": http})

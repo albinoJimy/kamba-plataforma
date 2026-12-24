@@ -1543,11 +1543,11 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "p_ocorrido_at timestamp with time zone)"
     )
 
-    #: As quatro portas de escrita da `manual_confirmations` (KAM-054, revisao
+    #: As cinco portas de escrita da `manual_confirmations` (KAM-054, revisao
     #: `0032`). Pela mesma razao da `APPEND_NA_ALLOWLIST`: declara-se o que a
     #: allowlist **tem de** conter, e nao o que ela tem hoje.
     #:
-    #: **Sao quatro e nao uma, e a pergunta que o decide nao e de estilo:** onde
+    #: **Sao cinco e nao uma, e a pergunta que o decide nao e de estilo:** onde
     #: pode viver a regra M-1. Com as funcoes a `SECURITY INVOKER`, o
     #: `kamba_app` precisava de `INSERT` na `manual_confirmations` — e com esse
     #: privilegio escreve uma fase `declaracao_cliente` com o `actor_contact_id`
@@ -1572,6 +1572,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
             "platform.manual_reverter("
             "p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text, "
             "p_motivo text)",
+            # KAM-401, revisao `0117`: a quinta porta, so para numerario.
+            "platform.numerario_receber("
+            "p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text, "
+            "p_valor_declarado_minor bigint)",
+            # A que so le: diz ao `pay` se a loja respondeu ha menos de um dia.
+            "platform.cobranca_manual_em_conversa(p_charge_id uuid)",
         }
     )
 

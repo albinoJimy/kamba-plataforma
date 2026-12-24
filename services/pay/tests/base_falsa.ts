@@ -56,7 +56,7 @@ export type Facto = {
 type Estado = {
   encomendas: Map<
     string,
-    { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string; estado?: string; meio_pagamento?: string | null }
+    { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string; estado?: string; meio_pagamento?: string | null; criado_at: string; prazo_reserva_min?: number | null }
   >;
   contas: { id: string; tenant_id: string; provider: string; credenciais_ref: string; entidade: string | null; pos_id: string | null; estado: string }[];
   tectos: Map<string, bigint | null>;
@@ -190,6 +190,7 @@ export class BaseFalsa {
       case "SQL_TRANCAR_COBRANCA_DA_ENCOMENDA":
         this.trancas.push(String(v[0]));
         return [{}];
+      case "SQL_COBRANCAS_MANUAIS_VENCIDAS": // As 24 h da resposta da loja provam-se na base.
       case "SQL_COBRANCAS_VENCIDAS":
         return [...e.cobrancas.values()]
           .filter(

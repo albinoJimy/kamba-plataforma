@@ -90,10 +90,11 @@ def confirmar(cliente, r, sku):
         exigir("a encomenda", feitas == 1 and linhas == [(sku, "1")],
                "nao nasceu uma so encomenda do artigo escolhido", encomendas=feitas, linhas=linhas, sku=sku)
     finally:
-        # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza dos outros.
-        if encomendas(cliente):
-            clientes.remove(cliente)
-            emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
+        with a_repor():
+            # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza dos outros.
+            if encomendas(cliente):
+                clientes.remove(cliente)
+                emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
 
 
 def so_com_toques():
@@ -166,7 +167,8 @@ def com_o_modelo_em_baixo():
         # Sem isto, um LiteLLM que alguem repos a meio dava a prova por feita com o modelo de pe.
         exigir("o modelo continuou parado", not pods_de("litellm"), "o LiteLLM voltou a meio da medicao")
     finally:
-        repor_o_modelo(antes)
+        with a_repor():
+            repor_o_modelo(antes)
 
 
 def contagens():

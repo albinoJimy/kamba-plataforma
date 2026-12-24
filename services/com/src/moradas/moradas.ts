@@ -40,7 +40,7 @@ import type { CofreDasMoradas } from "./cofre.ts";
 export const FALTAS_DA_MORADA = ["bairro", "referencia"] as const;
 export type FaltaDaMorada = (typeof FALTAS_DA_MORADA)[number];
 
-/** Porque é que a morada não serve. Lista **fechada** (dicionário §3.104). */
+/** Porque é que a morada não serve. Lista **fechada** (dicionário §3.109). */
 export const MOTIVOS_DA_MORADA = ["morada_em_falta", "bairro_de_outra_zona", "zona_indisponivel"] as const;
 export type MotivoDaMorada = (typeof MOTIVOS_DA_MORADA)[number];
 

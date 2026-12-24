@@ -1296,8 +1296,25 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
 - **O ponto de levantamento e o meio de pagamento** não se guardam: ao voltar perguntam-se outra vez. Um toque antigo num
   ponto traz o carrinho com esse ponto; um toque antigo em «como quer pagar?» mostra-o e não cria.
 - **Guardar nunca tira a resposta.** Com o COM em baixo o carrinho da conversa continua bom, e a mudança seguinte volta a guardar.
-- **«Largar carrinho»**, no lembrete, larga o carrinho desse lembrete. Se o cliente já tem outro, mostra-lhe esse. Com o COM em baixo
+- **«Esvaziar carrinho»**, no lembrete, larga o carrinho desse lembrete. Se o cliente já tem outro, mostra-lhe esse. Com o COM em baixo
   não diz que largou, e com a encomenda por verificar diz isso.
+- **«Quer pedir?»** (KAM-471) responde-se com a mesma palavra: «pedir», «sim, quero pedir 2» ou «quero pedir a camisa azul», no
+  princípio da mensagem, são uma compra. «Pedir ajuda», «a factura» e «10% de desconto» não são, nem «acabei de pedir 2».
+
+**A revisão final e o pedido refeito (KAM-398, atrás de `KAMBA_REVISAO_DA_ENCOMENDA`, desligada; só vale com o de várias linhas).** O
+resumo passa a dizer o subtotal e a taxa, onde se levanta ou entrega, o prazo para pagar de cada meio e que se pode desistir sem
+custos enquanto não se paga. O prazo e os valores são *facts* do COM (`tls/condicoes.py`); com a confirmação do dono por fazer, o prazo
+não se diz.
+
+- **«Alterar»** substitui «Mudar carrinho» neste resumo e abre uma lista: a entrega (KAM-395), o ponto de levantamento, o carrinho e o colega. Só
+  «Cancelar» larga o carrinho. O nome do KAM-394 entra com a segunda parte deste ticket.
+- **«Refazer pedido»** vai no aviso de que a encomenda expirou e na consulta dela (`vendedor/refazer.py`, `encomenda_expirada.py`). Traz o
+  mesmo carrinho com o preço, o stock e as condições de agora, e **não cria encomenda**. A de outro cliente, a que já foi paga e a que
+  não tem nada à venda não se refazem.
+- **Quem o escreve sem o botão** recebe o último que expirou. É a volta de quem teve o aviso com a janela de 24 h fechada: esse sai por
+  um *template*, sem botão e sem o número.
+- **Quem abriu a lista e não quer mudar nada** («não», «deixa estar») volta ao resumo; só «cancelar» larga o carrinho.
+- **Outro carrinho à espera** nunca se troca calado pelo pedido antigo: fica, e diz-se.
 
 **Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a um «cancelar» deixa-o guardado, e
 ele pode voltar a oferecer-se ou a lembrar-se, com o botão de o largar.
@@ -1339,7 +1356,10 @@ pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; o
   mesmo tratamento, e não se guarda. Se afinal era outra conversa, o `guard_in` repõe o texto na janela.
 - **O pin completa a morada e não decide a zona.** Quem o guarda é a entrada do canal; o turno só pergunta ao COM se já lá está. Um pin
   antes da zona não se guarda, e diz-se.
-- **Quem quer outra coisa segue o caminho dela**: uma pergunta, «cancelar», «ver carrinho» ou outro artigo não são uma morada.
+- **Cada mensagem lê-se por si** (`vendedor/leitura_da_entrega.py`), e não o lote inteiro. Uma pergunta, «cancelar», «ver carrinho» ou
+  outro artigo seguem o caminho deles; se o lote traz também uma morada, ela guarda-se e o resto pede-se outra vez.
+- **Um nome solto só responde à pergunta que está aberta**, durante uma hora. O que se diz sem dúvida de um sítio («Rua…, perto de…»)
+  completa a morada durante um dia, e a referência acrescenta-se à anterior.
 - **«Outra zona»**, ou um sítio que não casa com nenhuma: diz-se que a loja não entrega lá, e oferece-se o levantamento, se houver, e
   um colega.
 - **Um bairro de outra zona** muda a zona, porque o preço é o dela, e diz-se antes do «Confirmar».
@@ -1347,7 +1367,12 @@ pergunta, diz-se. Só com a entrega completa sai o resumo com o «Confirmar»; o
   resumo com o preço certo, ou a pergunta que falta.
 - **O COM em baixo** não avança: diz-se que a resposta não se guardou, e ela pede-se outra vez.
 
-**Limites:** uma nota de voz transcrita não passa pelo `separar_a_morada` (a transcrição ainda não está ligada); e uma morada escrita
+- **O subtotal e a taxa** são as linhas do resumo do KAM-398, também com a flag dele desligada. Tocar num ponto da loja muda para
+  levantamento.
+
+**Limites:** «perto da sede do MPLA» é tratado como assunto sensível antes de ser morada; numa frase só, a compra e a morada não se
+separam, salvo «…, e quero mais…»; uma correcção escrita depois de a encomenda existir vai em claro ao modelo, e a resposta oferece um
+colega; uma nota de voz transcrita não passa pelo `separar_a_morada` (a transcrição ainda não está ligada); e uma morada escrita
 sem nenhuma palavra de sítio, vários turnos depois da pergunta, segue como uma mensagem qualquer.
 
 **«Cancelar» com uma encomenda registada (KAM-460).** O «cancelar», escrito ou tocado, larga o carrinho e lê no COM as encomendas
@@ -1373,8 +1398,9 @@ sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por conclui
 
 - **Uma só mostra-se logo**, com o número, o estado e o total. **Várias saem em lista**, com as por pagar primeiro, até
   cinco; se houver mais, o texto di-lo, e a referência escrita chega às outras.
-- **«Retomar pagamento» só num pedido `aguarda_pagamento`.** Volta a mostrar a cobrança que já existe (a referência
-  Multicaixa, ou as instruções da conta), lida nesse instante. Não cria outra. Passado o prazo, di-lo e oferece um colega.
+- **«Ver como pagar» só num pedido `aguarda_pagamento`.** Volta a mostrar a cobrança que já existe (a referência
+  Multicaixa, ou as instruções da conta), lida nesse instante. Não cria outra. **Passado o prazo, di-lo logo na lista e
+  no pedido**, só com o botão do colega (KAM-471); em numerário não há prazo.
 - **O «paguei» com dois ou mais por pagar** mostra essa lista no lugar da pergunta escrita. O toque declara o pagamento
   desse pedido; se a cobrança não for das que se declaram, mostra o pedido, sem voltar a oferecer o pagamento a quem
   diz que pagou. Escrever «o segundo» ou «paguei o segundo» vale o mesmo, só enquanto a pergunta estiver por responder.
@@ -1392,10 +1418,12 @@ mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
   vários, a lista traz a morada curta e as horas de hoje no detalhe, e só depois da escolha aparece o «Confirmar».
 - **Trocar de ponto é tocar noutro na lista**, mesmo antiga. O botão anterior deixa de valer.
 - **Um ponto desligado depois de escolhido volta a perguntar-se**, mesmo que só reste um: o cliente viu outra morada.
+- **Um dia que o dono marcou vale mais do que o da semana** (KAM-474). «Hoje» e a previsão contam com ele, e por baixo do
+  horário sai «Fechado a 25 de Dezembro» nos sete dias seguintes.
 - **A morada nunca passa pelo modelo.** Cada linha é um *fact* `store_line` inteiro (dicionário §3.97), e a guarda de saída
   só deixa passar o número da linha do contacto.
 - **Uma queda do COM continua a ser a do KAM-459.** Se só a leitura do ponto passar o prazo, a encomenda não nasce, o cliente
-  sabe-o, e o botão volta.
+  sabe-o, e o botão volta. Antes do «Confirmar», sai «Ver o carrinho» (`cart:abrir:`), que lê os pontos outra vez (KAM-471).
 
 **Antes de a ligar num ambiente, conta-se quem ela calava.** Uma loja sem ponto nenhum deixa de poder registar encomendas, e o
 cliente fica com o botão do colega (é a linha «Permanente» do ticket). Em `staging`, o `k3s_staging levantamento` dá essas lojas
@@ -1418,24 +1446,50 @@ devolve no `propose-cart` e os confere no `create-order`:
 - **Um meio desligado entretanto não cria**, e mostram-se os que há. Se o preço também mudou, volta primeiro o «Confirmar».
 - **Mudar de ideias é tocar noutro botão da mesma pergunta**, ou no «Mudar pagamento» da consulta do pedido
   (`forma:{numero_publico}`). O COM grava a escolha e o serviço de pagamentos troca a cobrança; aqui só se diz que os dados
-  anteriores já não servem, com o «Retomar pagamento» ao lado: quem muda e volta atrás antes da troca não recebe outra
+  anteriores já não servem, com o «Ver como pagar» ao lado: quem muda e volta atrás antes da troca não recebe outra
   mensagem. Entre a escolha e a troca, os dados do meio antigo não se mandam. Depois do «paguei», ou com a cobrança vencida,
   já não se muda.
 - **Só uma frase que é o nome de um meio responde à pergunta** («por transferência, por favor»). «Transferência feita» e «qual
   é o IBAN?» seguem o caminho de sempre, e depois de encomendar a pergunta acabou.
 - **Se a primeira tentativa criou o pedido e não respondeu**, e o cliente toca noutro meio, diz-se com qual ficou registado e
   dá-se o «Mudar pagamento».
-- **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor, o prazo e o pedido.
+- **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor e o pedido, e o aviso de pago diz «está pago» sem
+  prometer preparar (KAM-471). O prazo só se diz com a `KAMBA_NUMERARIO` ligada, porque só então o pedido fecha nele; é a
+  mesma hora em que o «Mudar pagamento» passa a recusar.
 - **O aviso de pago leva o pedido, o valor recebido e o estado**, lidos no COM. Sem um dos dois números sai o texto antigo.
 
 A mudança vai por uma porta das `Dependencias` (`meios_da_encomenda.py`) e não por uma tool: nenhum modelo a vê, só um toque
 a chama, e o COM confere o contacto. **Antes de ligar a flag num ambiente, contam-se as lojas sem nenhum meio activo**: deixam
 de registar encomendas, e o cliente fica com o botão do colega.
 
-**Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O prazo e a reserva de uma encomenda em
-numerário são do KAM-401, tal como o da transferência escolhida numa loja que também tem facilitador, e o pedido directo ao
-Multicaixa Express, sem referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
+**Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O pedido directo ao Multicaixa Express, sem
+referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
 cobra-se pela regra antiga; dura o que durar o carrinho.
+
+**O dinheiro recebido pela loja (KAM-401, atrás de `KAMBA_NUMERARIO`, desligada; a mesma no `pay`).** Num pedido em
+numerário, o dono escreve «<número do pedido> <valor>» e a cobrança confirma-se, com ou sem o «paguei» do cliente
+(`tls/pagamento_manual.py`, `numerario_do_pedido`):
+
+- **Sem o «paguei», o número é obrigatório.** Um valor solto só responde ao que já se perguntou ao dono.
+- **Um valor errado não estraga nada**: a cobrança fica como estava, e o dono escreve outra vez. O pedido já pago, ou fechado
+  por prazo, diz-se.
+- **Uma frase não confirma, mas também não se perde.** «Recebi 25000 do pedido X» leva a forma certa em vez do fora de âmbito;
+  «Pedido X 25 000» e «25000 X» confirmam.
+- **Quem o pode dizer** é quem está na `payment_confirmers`, e nunca quem comprou. Acima do limiar da loja, a cobrança espera
+  uma segunda pessoa, e entretanto não expira.
+- **O que fica por pagar expira**, 15 minutos depois do prazo que se disse ao cliente. É o `pay` que o faz, para o numerário e
+  para a transferência, e o stock volta à venda. Uma cobrança com declaração ou resposta da loja há menos de 24 horas espera.
+- **Um «paguei» depois de fechado** ouve que o prazo passou e recebe o botão do colega, durante sete dias.
+
+**Limites:** nenhum caminho de produção escreve a `payment_confirmers`, só as sementes de `dev` e de `staging`: sem uma linha
+lá, a confirmação recusa-se com `sem_confirmador`. **Acima do limiar da dupla aprovação (20 000 Kz, *proposta*), nenhuma loja conclui pelo WhatsApp**,
+nem em transferência: a segunda pessoa não tem por onde escrever, porque só há um dono por loja (`contacts_um_dono`, `0070`),
+e a cobrança fica à espera (KAM-433). **O aviso de pedido expirado raramente chega ao cliente**: passadas 24 horas da última mensagem
+dele precisa do template `order_expired`, que não tem aprovação registada, e cada um deixa um alerta e uma entrada na fila de
+mortos. Um «paguei» falso prende o stock até o dono responder. No painel não se confirma numerário. Entre o prazo e a expiração, a
+consulta do pedido ainda o mostra por pagar, e o «Mudar pagamento» recusa. A pergunta pelo valor, quando o pedido é em
+numerário, muda também com a flag desligada. **Ligar a flag expira de uma vez as cobranças antigas da conta manual**, cem por
+loja e por minuto: contam-se antes.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2585,4 +2639,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.44 | 2026-12-24 | KAM-400 | §7-F: a escolha e a mudança do meio de pagamento, e o aviso de pago com o pedido e o valor, atrás de flag desligada |
 | 1.45 | 2026-12-24 | KAM-393 | §7-F: o carrinho guardado entre conversas (`carrinhos_guardados.py` e `vendedor/guardado.py`) e os botões do lembrete, atrás de flag desligada |
 | 1.46 | 2026-12-24 | KAM-394 | §7-F: o nome, o número e os outros dados do cliente, pedidos antes da encomenda e fora do alcance do modelo, atrás de flag desligada |
-| 1.47 | 2026-12-24 | KAM-395 | §7-F: levantar ou receber, a zona, o bairro e a morada, perguntados antes da encomenda e fora do alcance do modelo, atrás de flag desligada |
+| 1.47 | 2026-12-24 | KAM-401 | §7-F: o dono confirma o dinheiro recebido pelo número do pedido e o valor, e o prazo do numerário volta a dizer-se, atrás de flag desligada |
+| 1.48 | 2026-12-24 | KAM-398 | §7-F: a revisão final da encomenda, o «Alterar» e o «Refazer pedido», atrás de flag desligada |
+| 1.49 | 2026-12-24 | KAM-395 | §7-F: levantar ou receber, a zona, o bairro e a morada, perguntados antes da encomenda e fora do alcance do modelo, atrás de flag desligada |

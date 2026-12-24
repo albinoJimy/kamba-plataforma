@@ -2809,11 +2809,11 @@ COLUNAS_POR_PAPEL = {
         "endereco", "contacto_publico", "activo", "actor_type", "actor_id",
     },
     ("kamba_app", "pickup_points", "INSERT"): {
-        "tenant_id", "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
+        "tenant_id", "nome", "endereco", "contacto_publico", "horario", "dias_marcados", "preparacao_min", "activo",
         "actor_type", "actor_id",
     },
     ("kamba_app", "pickup_points", "UPDATE"): {
-        "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo",
+        "nome", "endereco", "contacto_publico", "horario", "dias_marcados", "preparacao_min", "activo",
         "actor_type", "actor_id",
     },
     # KAM-404 (revisao das devolucoes e do extracto). A decisao nao se altera, e da entrada
@@ -3040,6 +3040,8 @@ COLUNAS_POR_PAPEL = {
         "numero_publico",
         # KAM-400 (0114): por onde o cliente quer pagar.
         "meio_pagamento",
+        # KAM-398 (0118): quanto tempo a loja deu para pagar, e desde quando.
+        "prazo_reserva_min", "criado_at",
     },
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
         "tenant_id", "tecto_pedido_minor", "currency",
@@ -4243,6 +4245,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.module_cost_gravar": {"kamba_batch"},
     "platform.module_cost_ledger_recusar": set(),
     "platform.next_state": {"kamba_app", "kamba_batch"},
+    "platform.numerario_receber": {"kamba_app"},
+    "platform.cobranca_manual_em_conversa": {"kamba_pay_encomendas"},
     "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
     # KAM-339 (0102): o painel consome a ligacao e grava a marca de acerto.
     "platform.offboarding_acertar": {"kamba_app"},
@@ -4266,6 +4270,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.payment_evt_payload": set(),
     "platform.payment_instante": set(),
     "platform.pickup_points_auditar": set(),
+    "platform.pickup_points_dias_guardar": set(),
     "platform.pickup_points_guardar": set(),
     "platform.price_book_auditar": set(),
     "platform.quote_requests_transicao": set(),

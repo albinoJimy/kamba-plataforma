@@ -6,8 +6,8 @@
  *
  * ## O tenant é um argumento, e quem o passa é a sessão
  *
- * Cada método recebe o `tenantId` como **primeiro** argumento, e o único
- * chamador (`./rotas.ts`) passa-lhe o da sessão do painel. O adaptador HTTP
+ * Cada método recebe o `tenantId` como **primeiro** argumento, e quem o
+ * chama (as rotas do painel) passa-lhe o da sessão. O adaptador HTTP
  * põe-no no `x-kamba-tenant`, que é o cabeçalho que o COM lê para montar o `ctx`
  * — e não lê de mais lado nenhum: não há campo do corpo nem parâmetro do caminho
  * por onde um pedido do navegador chegue a esse cabeçalho. É essa a ligação que
@@ -41,7 +41,7 @@ import type { DefinicaoDaLoja } from "@kamba/core-ts/definicoes";
 
 import type { VistaDoCanal } from "./canal.ts";
 import type { AlteracaoDeDefinicao, DefinicoesDoPainel } from "./definicoes.ts";
-import type { GravacaoDePonto, Ponto, PontosDoPainel } from "./pontos.ts";
+import type { GravacaoDePonto, MarcacaoDeDias, Ponto, PontosDoPainel } from "./pontos.ts";
 import type {
   Associacao,
   Caso,
@@ -316,6 +316,7 @@ function ponto(bruto: Record<string, unknown>): Ponto {
     endereco: String(bruto["endereco"]),
     contactoPublico: (bruto["contactoPublico"] ?? null) === null ? null : String(bruto["contactoPublico"]),
     horario: (bruto["horario"] as unknown[]).map(String),
+    diasMarcados: ((bruto["diasMarcados"] ?? []) as unknown[]).map(String),
     preparacaoMin: Number(bruto["preparacaoMin"]),
     activo: bruto["activo"] === true,
     versao: Number(bruto["versao"]),
@@ -468,6 +469,16 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
   /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */
   async listarPontos(tenantId: string, a: Actor): Promise<Resposta<readonly Ponto[]>> {
     const r = await this.#chamar("/internal/pickup-points", tenantId, a, { todos: true });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const { pontos, porLevantar } = r.valor as {
+      pontos: Record<string, unknown>[];
+      porLevantar?: Record<string, number>;
+    };
+    return { tipo: "ok", valor: pontos.map(ponto).map((p) => (porLevantar ? { ...p, porLevantar: porLevantar[p.id] ?? 0 } : p)) };
+  }
+
+  async marcarDias(tenantId: string, a: Actor, m: MarcacaoDeDias): Promise<Resposta<readonly Ponto[]>> {
+    const r = await this.#chamar("/internal/mark-pickup-days", tenantId, a, { ...m });
     if (r.tipo !== "ok") return r as Resposta<never>;
     return { tipo: "ok", valor: (r.valor as { pontos: Record<string, unknown>[] }).pontos.map(ponto) };
   }

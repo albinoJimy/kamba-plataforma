@@ -14,14 +14,19 @@
  */
 
 /** A versão dos textos. Sobe com qualquer alteração aprovada. */
-export const VERSAO_DOS_TEXTOS_DO_GATE = "2";
+export const VERSAO_DOS_TEXTOS_DO_GATE = "3";
 
-/** O «Saber mais»: vai com os três botões do aviso. */
+/**
+ * O «Saber mais»: vai com os três botões do aviso.
+ *
+ * **Versão 3 (KAM-471, aprovada pelo fundador a 2026-12-24)**: «tratar dos seus pedidos», e não
+ * «das suas encomendas». Só a palavra muda; a finalidade é a mesma.
+ */
 export const TEXTO_DO_SABER_MAIS = [
   "Mais sobre como tratamos os seus dados na {loja}:",
   "",
   "• Quem responde é um assistente automático, um programa de inteligência artificial da plataforma KAMBÁ, em nome da loja. Pode pedir para falar com uma pessoa da loja a qualquer momento.",
-  "• Usamos o seu número ou identificador do WhatsApp, as mensagens que nos envia e os dados dos seus pedidos e pagamentos, só para lhe responder e tratar das suas encomendas.",
+  "• Usamos o seu número ou identificador do WhatsApp, as mensagens que nos envia e os dados dos seus pedidos e pagamentos, só para lhe responder e tratar dos seus pedidos.",
   "• Quem os vê: a {loja}, a KAMBÁ e os fornecedores técnicos do serviço, como o WhatsApp e o serviço de inteligência artificial, alguns fora de Angola.",
   "• Pode pedir para ver, corrigir ou apagar os seus dados, escrevendo-nos aqui. Para não receber promoções, escreva PARAR.",
   "",

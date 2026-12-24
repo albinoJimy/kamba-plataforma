@@ -207,12 +207,12 @@ class TestAntesDaEncomenda(ComDados):
     def test_o_nome_nao_fica_na_conversa_nem_nas_respostas(self) -> None:
         self.com.pede = list(CAMPOS)
         self.confirmar()
-        for resposta in (NOME, "923 111 222", NIF, "924 333 444", EMAIL, "tocar à campainha azul"):
+        for resposta in (NOME, "999 111 222", NIF, "999 333 444", EMAIL, "tocar à campainha azul"):
             self.escreve(resposta)
         self.assertTrue(self.texto.startswith(T["completos"]), self.texto)
         historia = asyncio.run(self._historia())
         enviadas = repr(self.conversa.saida.enviadas)
-        for segredo in ("Zuleica", "923 111", "923111", NIF, "924 333", "924333", EMAIL, "campainha"):
+        for segredo in ("Zuleica", "999 111", "999111", NIF, "999 333", "999333", EMAIL, "campainha"):
             with self.subTest(segredo=segredo):
                 self.assertNotIn(segredo, historia)
                 self.assertNotIn(segredo, enviadas)
@@ -281,7 +281,7 @@ class TestAntesDaEncomenda(ComDados):
         self.toca(BOTAO_OUTRO_NUMERO)
         self.escreve("não quero")
         self.assertEqual(self.texto, T["numero_recusa"])
-        self.escreve("923 111 222")
+        self.escreve("999 111 222")
         self.escreve("não tenho")
         self.assertEqual((self.texto, self.botoes), (T["nif_recusa"], (BOTAO_HUMANO,)))
         self.assertEqual((self.encomendas, self.registados), (0, ["recusa"] * 3))
@@ -315,8 +315,8 @@ class TestAntesDaEncomenda(ComDados):
 
     def test_o_nome_e_o_numero_no_mesmo_lote(self) -> None:
         self.confirmar()
-        self.lote(NOME, "923 111 222")
-        self.assertEqual(self.com.ficha, {"nome": ("dado", NOME), "numero": ("dado", "923 111 222")})
+        self.lote(NOME, "999 111 222")
+        self.assertEqual(self.com.ficha, {"nome": ("dado", NOME), "numero": ("dado", "999 111 222")})
         self.assertTrue(self.texto.startswith(T["completos"]), self.texto)
 
     def test_o_nome_e_uma_duvida_no_mesmo_lote_nao_a_calam(self) -> None:
@@ -370,8 +370,8 @@ class TestONumero(ComDados):
     def test_outro_numero_por_escrito(self) -> None:
         self.toca(BOTAO_OUTRO_NUMERO)
         self.assertEqual((self.texto, self.botoes), (T["outro_numero"], (BOTAO_ESTE_NUMERO,)))
-        self.escreve("923 111 222")
-        self.assertEqual(self.com.escritas[-1], ("numero", "dado", "923 111 222"))
+        self.escreve("999 111 222")
+        self.assertEqual(self.com.escritas[-1], ("numero", "dado", "999 111 222"))
         self.assertTrue(self.texto.startswith(T["completos"]))
 
     def test_o_sim_escrito_vale_o_toque(self) -> None:
@@ -404,14 +404,14 @@ class TestOsOpcionais(ComDados):
 
     def test_o_saltar_de_uma_pergunta_ja_respondida_nao_salta_a_seguinte(self) -> None:
         antigo = self.botoes[0]
-        self.escreve("924 333 444")
+        self.escreve("999 333 444")
         self.toca(antigo)
         self.assertNotIn("email", self.com.ficha)
 
     def test_o_mal_escrito_pede_outra_vez_e_o_saltar_continua(self) -> None:
         self.escreve("12")
         self.assertEqual(self.texto, T["segundo_contacto_invalido"])
-        self.escreve("924 333 444")
+        self.escreve("999 333 444")
         self.escreve("zuleica@")
         self.assertEqual(self.texto, T["email_invalido"])
         self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Saltar"])
@@ -559,8 +559,8 @@ class TestALeitura(unittest.TestCase):
         ("numero", "volta atrás", ("invalido", "numero", None)),
         ("numero", "está bem", ("whatsapp", "numero", None)),
         ("numero", "claro que sim", ("whatsapp", "numero", None)),
-        ("numero", "o meu número é 923 111 222", ("dado", "numero", "923 111 222")),
-        ("numero", "usa o 923111222", ("dado", "numero", "923111222")),
+        ("numero", "o meu número é 999 111 222", ("dado", "numero", "999 111 222")),
+        ("numero", "usa o 999111222", ("dado", "numero", "999111222")),
         ("numero", "222 123 456", ("dado", "numero", "222 123 456")),
         ("numero", NIF, ("invalido", "numero", None)),
         ("nif", f"o meu NIF é {NIF}", ("dado", "nif", NIF)),

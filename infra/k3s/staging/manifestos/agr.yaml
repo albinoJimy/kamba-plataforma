@@ -101,6 +101,8 @@ items:
                   value: "/etc/kamba/llm"
                 - name: "KAMBA_MEIOS_DE_PAGAMENTO"
                   value: "ligada"
+                - name: "KAMBA_NUMERARIO"
+                  value: "ligada"
                 - name: "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
                   value: "ligada"
                 - name: "KAMBA_PAGINACAO_DO_VENDEDOR"
@@ -108,6 +110,8 @@ items:
                 - name: "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
                   value: "ligada"
                 - name: "KAMBA_PONTOS_DE_LEVANTAMENTO"
+                  value: "ligada"
+                - name: "KAMBA_REVISAO_DA_ENCOMENDA"
                   value: "ligada"
                 - name: "KAMBA_TRADUTOR_DE_ESCOLHAS"
                   value: "ligada"
@@ -158,6 +162,13 @@ items:
                 - mountPath: "/run/base-preparada"
                   name: "base"
                   readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/healthz"
+                  port: 8000
+                periodSeconds: 3
+                timeoutSeconds: 10
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:

@@ -51,28 +51,17 @@ def _minor(valor: object) -> int:
     return int(valor)
 
 
-def linhas_da_entrega(corpo: Mapping[str, Any]) -> tuple[str, ...]:
-    """O que os artigos somam e a taxa, antes do total. Vazio sem zona: nao ha o que separar."""
-    zona = corpo.get("entrega_zona")
-    if not isinstance(zona, Mapping):
-        return ()
-    return (
-        f"Artigos: {kz_display(_minor(corpo['subtotal_minor']))}",
-        f"Entrega em {zona['nome']}: {kz_display(_minor(corpo['entrega_minor']))}",
-    )
-
-
 def do_carrinho(
     corpo: Mapping[str, Any], *, proximo: Callable[[], str], lido_em: str
 ) -> tuple[dict[str, Any], tuple[Fact, ...]] | None:
     """`(dados, facts)` da entrega de uma proposta; `None` se o COM nao trata de moradas.
 
-    Cada zona leva o *fact* do preco dela, para a lista.
+    Cada zona leva o *fact* do preco dela, para a lista. O subtotal e a taxa da zona escolhida
+    dizem-nos as linhas do `condicoes.py`, que sao as do resumo.
     """
     opcoes = corpo.get("opcoes_de_entrega")
     if not isinstance(opcoes, Mapping):
         return None
-    linhas = factos_das_linhas(linhas_da_entrega(corpo), proximo, lido_em)
     lidas = tuple(opcoes.get("zonas") or ())
     precos = factos_das_linhas([kz_display(_minor(z["precoMinor"])) for z in lidas], proximo, lido_em)
     motivo = opcoes.get("motivo")
@@ -90,9 +79,8 @@ def do_carrinho(
         ),
         "motivo": motivo if motivo in MOTIVOS_DA_ENTREGA else None,
         "zona_id": str(zona["id"]) if isinstance(zona, Mapping) else None,
-        "taxa_minor": _minor(corpo["entrega_minor"]) if linhas else 0,
-        "linhas": tuple(f.fact_id for f in linhas),
-    }, (*linhas, *precos)
+        "taxa_minor": _minor(corpo["entrega_minor"]) if isinstance(zona, Mapping) else 0,
+    }, precos
 
 
 __all__ = [
@@ -107,6 +95,5 @@ __all__ = [
     "ZONA_EM_FALTA",
     "ZONA_INDISPONIVEL",
     "do_carrinho",
-    "linhas_da_entrega",
     "zona_valida",
 ]

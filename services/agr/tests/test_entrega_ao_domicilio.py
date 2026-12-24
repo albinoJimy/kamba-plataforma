@@ -24,8 +24,10 @@ from kamba_agr.verticais.vendedor.textos import (
     FRASE_DO_AVISO,
     MSG_PEDIDO_REGISTADO,
     TEXTOS_DA_ENTREGA as TEXTOS,
+    TEXTOS_DA_REVISAO as DA_REVISAO,
 )
 from test_carrinho_de_varias_linhas import CAMISA, O_MESMO, ComDaLoja, ComVariasLinhas, _loja
+from test_ponto_de_levantamento import TALATONA, VIANA as LOJA_2, ComDosPontos
 from test_dados_do_cliente import NOME, ComDados, ComDosDados, T as DOS_DADOS, pelo_turno
 
 LEVANTAR, RECEBER = "modo:levantamento", "modo:entrega"
@@ -275,10 +277,10 @@ class TestCaminhoFeliz(ComEntrega):
             [l.get("descricao") for l in self.conversa.saida.listas[-1]], ["1 500 Kz", "3 000 Kz", None]
         )
         self.toca(f"zona:{MAIANGA['id']}")
-        self.assertEqual(self.texto.splitlines(), ["Entrega em Maianga: 1 500 Kz", TEXTOS["qual_bairro"]])
+        self.assertEqual(self.texto.splitlines(), ["Taxa de entrega (Maianga): 1 500 Kz", TEXTOS["qual_bairro"]])
         self.assertEqual(list(self.lista.values()), ["Cassenda", "Prenda", "Outro bairro"])
         self.toca(next(iter(self.lista)))
-        self.assertEqual(self.texto.splitlines(), ["Entrega em Maianga: 1 500 Kz", TEXTOS["referencia"]])
+        self.assertEqual(self.texto.splitlines(), ["Taxa de entrega (Maianga): 1 500 Kz", TEXTOS["referencia"]])
         self.assertTrue(self.pediu_localizacao)
         self.assertEqual((self.botoes, self.lista), ((), {}))
         final = self.diz(MORADA)
@@ -286,8 +288,8 @@ class TestCaminhoFeliz(ComEntrega):
             self.texto.splitlines(),
             [
                 "Camisa Azul - 1 unidade × 12 500 Kz",
-                "Artigos: 12 500 Kz",
-                "Entrega em Maianga: 1 500 Kz",
+                "Subtotal: 12 500 Kz",
+                "Taxa de entrega (Maianga): 1 500 Kz",
                 "Total: 14 000 Kz",
                 TEXTOS["morada_guardada"],
             ],
@@ -336,7 +338,7 @@ class TestCaminhoFeliz(ComEntrega):
         self.ate_a_referencia()
         self.diz(MORADA)
         final = self.diz("quero 2 perfume rosa")
-        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
         self.assertIn("Total: 33 501 Kz", self.texto)
         self.assertEqual(len(final["cart"]["linhas"]), 2)
         self.assertEqual(len(self.com.moradas), 1)
@@ -356,7 +358,7 @@ class TestSoUmaSaida(ComEntrega):
         self.com.zonas = [dict(VIANA)]
         self.comprar()
         self.toca(RECEBER)
-        self.assertEqual(self.texto.splitlines(), ["Entrega em Viana Sede: 3 000 Kz", TEXTOS["referencia"]])
+        self.assertEqual(self.texto.splitlines(), ["Taxa de entrega (Viana Sede): 3 000 Kz", TEXTOS["referencia"]])
         self.diz(MORADA)
         self.confirmar()
 
@@ -453,7 +455,7 @@ class TestListas(ComEntrega):
         self.toca(f"zona:{MAIANGA['id']}")
         self.diz("Zango")
         self.assertIn(TEXTOS["bairro_de_outra_zona"], self.texto)
-        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
         self.assertIn(TEXTOS["referencia"], self.texto)
 
     def test_um_bairro_que_a_loja_tirou_da_zona(self) -> None:
@@ -470,7 +472,7 @@ class TestDestinoEscrito(ComEntrega):
         self.comprar()
         self.toca(RECEBER)
         final = self.diz("é para Viana Sede")
-        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
         self.assertNotIn("é para Viana", self.janela(final))
         self.assertEqual(self.ao_modelo, [])
 
@@ -617,8 +619,8 @@ class TestFalhas(ComEntrega):
         self.com.em_baixo = 1
         self.toca(f"zona:{VIANA['id']}")
         self.assertIn(TEXTOS["por_ler"], self.texto)
-        self.assertEqual(self.resumo(), ["Falar com um colega"])
-        self.diz("ver carrinho")
+        self.assertEqual(self.resumo(), ["Ver o carrinho", "Falar com um colega"])
+        self.toca(self.botoes[0])
         self.assertIn(TEXTOS["referencia"], self.texto)
 
     def test_o_com_falha_a_ler_o_destino(self) -> None:
@@ -682,7 +684,7 @@ class TestMudar(ComEntrega):
         velho = self.confirmar()
         self.com.zonas[1]["precoMinor"] = "400000"
         self.toca(velho)
-        self.assertIn("Entrega em Viana Sede: 4 000 Kz", self.texto)
+        self.assertIn("Taxa de entrega (Viana Sede): 4 000 Kz", self.texto)
         self.assertEqual(self.com.encomendas, {})
         self.assertNotEqual(self.confirmar(), velho)
         self.toca(self.confirmar())
@@ -860,7 +862,7 @@ class TestORevisorEscreve(ComEntrega):
         self.ate_a_referencia()
         self.escreve_lote("Rua da farmácia, portão azul", "a que horas fecham?")
         self.assertEqual(self.referencia(), "Rua da farmácia, portão azul")
-        self.assertIn(TEXTOS["outra_mensagem"], self.texto)
+        self.assertIn(TEXTOS["outro_pedido"], self.texto)
         self.confirmar()
         self.assertNotIn("portão azul", self.gravado())
 
@@ -868,7 +870,7 @@ class TestORevisorEscreve(ComEntrega):
         self.ate_a_referencia()
         self.diz("Rua 5, casa azul, e quero mais um perfume rosa")
         self.assertEqual(self.referencia(), "Rua 5, casa azul")
-        self.assertIn(TEXTOS["outra_mensagem"], self.texto)
+        self.assertIn(TEXTOS["outro_pedido"], self.texto)
 
     def test_tudo_de_uma_vez(self) -> None:
         """O que o cliente adianta nao se volta a perguntar."""
@@ -955,7 +957,7 @@ class TestORevisorEscreve(ComEntrega):
     def test_perguntar_se_entregam_num_sitio(self) -> None:
         self.comprar()
         self.diz("entregam em Viana Sede?")
-        self.assertIn("Viana Sede: 3 000 Kz", self.texto)
+        self.assertIn("(Viana Sede): 3 000 Kz", self.texto)
         self.nova_conversa(_loja())
         self.comprar()
         self.diz("entregam no Benfica?")
@@ -1024,7 +1026,7 @@ class TestComOsDadosDoCliente(ComDados):
         self.escreve(NOME)
         self.assertEqual(self.texto, DOS_DADOS["numero"])
         self.toca("dados:numero:whatsapp")
-        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
         self.assertEqual(self.com.escritas, [("nome", "dado", NOME), ("numero", "whatsapp", None)])
         self.toca(self.opcao("Confirmar"))
         (criada,) = self.com.criadas()
@@ -1053,7 +1055,7 @@ class TestComOsDadosDoCliente(ComDados):
         self.toca("dados:numero:outro")
         self.escreve("923 111 222")
         self.assertIn(("numero", "dado"), [e[:2] for e in self.com.escritas])
-        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertIn("Taxa de entrega (Viana Sede): 3 000 Kz", self.texto)
 
     def test_o_nome_nao_se_junta_a_morada_nem_a_morada_ao_nome(self) -> None:
         self.ate_ao_nome()
@@ -1072,6 +1074,92 @@ class TestTextos(unittest.TestCase):
             self.assertIsNone(entrega.toque_na_entrega(botao), botao)
         for botao in (LEVANTAR, "modo:mudar", "zona:mais", f"zona:{VIANA['id']}", "bairro:outro"):
             self.assertEqual(entrega.toque_na_entrega(botao), botao)
+
+
+class TestComARevisao(ComEntrega):
+    """KAM-398 e KAM-395 no mesmo resumo: cada coisa diz-se uma vez, e muda-se no «Alterar»."""
+
+    PORTAS = {**ComEntrega.PORTAS, "revisao": True}
+
+    def ate_ao_resumo(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+
+    def test_o_resumo_de_uma_entrega(self) -> None:
+        self.ate_ao_resumo()
+        self.assertEqual(
+            self.texto.splitlines(),
+            [
+                "Camisa Azul - 1 unidade × 12 500 Kz",
+                "Subtotal: 12 500 Kz",
+                "Taxa de entrega (Viana Sede): 3 000 Kz",
+                "Total: 15 500 Kz",
+                TEXTOS["morada_guardada"],
+                DA_REVISAO["desistir"],
+            ],
+        )
+
+    def test_o_resumo_de_um_levantamento_di_lo_uma_vez(self) -> None:
+        self.comprar()
+        self.toca(LEVANTAR)
+        self.assertIn(DA_REVISAO["na_loja"], self.texto)
+        self.assertNotIn(TEXTOS["so_levantamento"], self.texto)
+
+    def test_o_alterar_muda_a_entrega(self) -> None:
+        self.ate_ao_resumo()
+        self.toca(next(b for b in self.botoes if b.startswith("cart:rever:")))
+        self.assertIn("modo:mudar", self.lista)
+        self.toca("modo:mudar")
+        self.assertIn(TEXTOS["qual_modalidade"], self.texto)
+
+
+class ComEntregaEPontos(ComDasEntregas, ComDosPontos):
+    def __init__(self, produtos: list[Any]) -> None:
+        ComDosPontos.__init__(self, produtos)
+        ComDasEntregas.__init__(self, produtos)
+        self.pontos = [dict(TALATONA), dict(LOJA_2)]
+
+
+class TestComOsPontos(ComEntrega):
+    """KAM-397: quem ia receber em casa e toca num ponto da loja passa a levantar la."""
+
+    COM = ComEntregaEPontos
+    PORTAS = {**ComEntrega.PORTAS, "pontos": True, "revisao": True}
+
+    def test_o_ponto_so_se_pergunta_a_quem_levanta(self) -> None:
+        self.comprar()
+        self.assertFalse(any(i.startswith("ponto:") for i in self.lista))
+        self.toca(LEVANTAR)
+        self.assertTrue(any(i.startswith("ponto:") for i in self.lista))
+
+    def test_tocar_num_ponto_antigo_muda_para_levantamento(self) -> None:
+        self.ate_a_referencia()
+        self.diz(MORADA)
+        self.toca(f"ponto:{TALATONA['id']}")
+        self.assertNotIn("Taxa de entrega", self.texto)
+        self.assertIn("Loja Talatona", self.texto)
+        self.toca(self.confirmar())
+        (criada,) = self.com.criadas()
+        self.assertEqual(
+            (criada["entrega_modo"], criada["levantamento_ponto_id"], criada.get("morada_id")),
+            ("levantamento", TALATONA["id"], None),
+        )
+
+
+class TestZonaDeGraca(ComEntrega):
+    ZONAS = (zona(3, "Talatona", 0),)
+
+    def test_diz_se_a_zona_e_que_nao_se_paga(self) -> None:
+        for portas in ({}, {"revisao": True}):
+            with self.subTest(portas):
+                self.nova_conversa(_loja(), **portas)
+                self.comprar()
+                self.toca(RECEBER)
+                self.assertIn("Taxa de entrega (Talatona): 0 Kz", self.texto)
+                self.diz(MORADA)
+                self.assertIn("Taxa de entrega (Talatona): 0 Kz", self.texto)
+                self.assertNotIn(DA_REVISAO["na_loja"], self.texto)
+                self.assertNotIn(TEXTOS["so_levantamento"], self.texto)
 
 
 if __name__ == "__main__":

@@ -107,10 +107,11 @@ from .contrato import (
 #: 1.5.0 (KAM-397): a coleccao `pontos_de_levantamento`, e o ponto nas `encomendas`.
 #: 1.6.0 (KAM-404): as coleccoes `devolucoes` e `entradas_do_banco`.
 #: 1.7.0 (KAM-400): o meio de pagamento nas `encomendas`.
+#: 1.8.0 (KAM-474): os dias marcados nos `pontos_de_levantamento`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.7.0"
+VERSAO_DO_MANIFESTO: Final = "1.8.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -202,7 +203,7 @@ COLECCOES: Final[Mapping[str, str]] = {
     """,
     # KAM-397: os pontos onde o cliente levanta, com os desligados.
     "pontos_de_levantamento": """
-      SELECT nome, endereco, contacto_publico, horario, preparacao_min, activo,
+      SELECT nome, endereco, contacto_publico, horario, dias_marcados, preparacao_min, activo,
              criado_at, atualizado_at
         FROM platform.pickup_points
        WHERE tenant_id = %s::uuid

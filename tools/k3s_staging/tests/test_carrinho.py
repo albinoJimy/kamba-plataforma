@@ -81,7 +81,7 @@ class No:
         toque = mensagem["interactive"]
         ident = toque[toque["type"]]["id"]
         if ident == "mudar":
-            self.texto, self.opcoes = "O que quer mudar?", [("Remover um artigo", "remover")]
+            self.texto, self.opcoes = "O que quer mudar?", [("Tirar um artigo", "remover")]
         elif ident == "remover":
             self.texto, self.opcoes = "Que artigo?", [(NOMES[s], s) for s in self.linhas]
         elif ident in self.linhas:
@@ -125,7 +125,7 @@ class No:
                   "no_pod": self.no_pod, "sql": self.sql, "um": lambda _t: str(self.pedidos),
                   "esperar": lambda f, _s=0: f(),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(stock.MEDICAO + carrinho.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_o_carrinho"]()
         except Falhou:

@@ -8,7 +8,9 @@ de cada recusa mede-se do lado de la (`services/com/tests/`, `db/tests_entrada/`
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import unittest
+import uuid
 from typing import Any
 from unittest import mock
 
@@ -424,7 +426,7 @@ class TestMudar(ComMeios):
     def test_pela_consulta_do_pedido(self) -> None:
         self.encomendar("transferencia")
         self.diz("como está a minha encomenda?")
-        self.assertEqual(self.titulos, ["Retomar pagamento", "Mudar pagamento", "Falar com um colega"])
+        self.assertEqual(self.titulos, ["Ver como pagar", "Mudar pagamento", "Falar com um colega"])
         self.toca(f"forma:{NUMERO}")
         self.assertEqual(self.texto, T["mudar_para"])
         self.assertEqual(self.titulos, ["Multicaixa Express", "Numerário na loja"])
@@ -435,7 +437,7 @@ class TestMudar(ComMeios):
         self.encomendar("transferencia")
         self.com.meios = ["transferencia"]
         self.diz("como está a minha encomenda?")
-        self.assertEqual(self.titulos, ["Retomar pagamento", "Falar com um colega"])
+        self.assertEqual(self.titulos, ["Ver como pagar", "Falar com um colega"])
         self.toca(f"forma:{NUMERO}")
         self.assertEqual(self.texto, T["nao_ha_outra"])
 
@@ -577,9 +579,50 @@ class TestPagoENumerario(unittest.TestCase):
                 texto = self.entregar(lida, envelope_manual())
                 self.assertEqual(
                     texto,
-                    f"{inicio}\n\nPedido: {NUMERO_PUBLICO}\nValor a pagar: 24 500 Kz\n"
-                    "Pode pagar até: 03/12/2026 às 14h30",
+                    f"{inicio}\n\nPedido: {NUMERO_PUBLICO}\nValor a pagar: 24 500 Kz",
                 )
+
+    def test_em_numerario_nao_ha_prazo(self) -> None:
+        """KAM-471: a cobranca tem 24 h por dentro, e nada fecha o pedido por elas passarem."""
+        for metodo, sai in (("cod", 1), ("manual", 0)):
+            with self.subTest(metodo):
+                lida = leitura_manual(metodo=metodo, valida_ate="2026-12-02T09:59:59.000Z")
+                outbound = OutboundEspiao()
+                consumidor = monta(com_conversa(), encomendas=EncomendaFixa(lida), outbound=outbound)
+                asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+                self.assertEqual(len(outbound.chamadas), sai)
+
+    def test_com_a_flag_o_numerario_diz_ate_quando_e_passa_do_prazo(self) -> None:
+        """KAM-401: com a `KAMBA_NUMERARIO` ligada, a encomenda fecha mesmo na hora da cobranca."""
+        sem = leitura_manual(metodo="cod")
+        com = dataclasses.replace(sem, cobranca=dataclasses.replace(sem.cobranca, numerario_com_prazo=True))
+        com = dataclasses.replace(com, meio_pagamento="numerario_entrega")
+        texto = self.entregar(com, envelope_manual())
+        self.assertEqual(texto.splitlines()[-2], "Valor a pagar: 24 500 Kz")
+        self.assertTrue(texto.splitlines()[-1].startswith(f"{handlers.TEXTO_DO_PRAZO} "), texto)
+        vencida = dataclasses.replace(
+            com, cobranca=dataclasses.replace(com.cobranca, valida_ate="2026-12-02T09:59:59.000Z")
+        )
+        outbound = OutboundEspiao()
+        consumidor = monta(com_conversa(), encomendas=EncomendaFixa(vencida), outbound=outbound)
+        asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+        self.assertEqual(outbound.chamadas, [])
+
+    def test_a_flag_chega_a_cobranca_pela_porta_do_com(self) -> None:
+        class Com:
+            def chamar(self, *_a: Any) -> Any:
+                return {**RESPOSTA, "cobranca": {**RESPOSTA["cobranca"], "metodo": "cod"}}
+
+        for ligada in (False, True):
+            with self.subTest(ligada):
+                porta = enc.EncomendaPeloCom(Com(), numerario_com_prazo=ligada)
+                lida = porta.ler(tenant_id=str(uuid.uuid4()), order_id=ORDEM, event_id="e")
+                self.assertEqual(lida.cobranca.numerario_com_prazo, ligada)
+
+    def test_pago_em_numerario_nao_promete_preparar(self) -> None:
+        for meio in handlers.TEXTOS_DO_NUMERARIO:
+            texto = self.entregar(self.lida(meioPagamento=meio), envelope_de_paga(), meios=True)
+            self.assertEqual(texto.splitlines()[1:], [f"Pedido: {NUMERO_PUBLICO}", "Valor recebido: 24 500 Kz", "O pedido está pago."])
 
     def test_a_cobranca_do_meio_que_ja_se_trocou_nao_se_manda(self) -> None:
         """Vem a do meio novo a seguir; esta vai anular-se."""

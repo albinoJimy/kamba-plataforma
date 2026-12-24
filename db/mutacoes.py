@@ -402,6 +402,7 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
 REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
+REV_DIAS_MARCADOS = _revisao_por_glob("*_dias_marcados.py")
 REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
 #: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
@@ -423,6 +424,11 @@ DADOS_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py"
 REV_MORADAS = _revisao_por_glob("*_moradas_de_entrega.py")
 MORADAS = "services/com/src/moradas"
 ENTREGA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/entrega.py"
+#: KAM-401: o numerario recebido. O numero da revisao e provisorio, como o da fila.
+REV_NUMERARIO = _revisao_por_glob("*_numerario_recebido.py")
+#: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
+REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
+REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -6079,9 +6085,22 @@ MUTACOES = [
      'com_ele.search(_limpo(o.rotulo))',
      AGR_UNIT),
     ('KAM-409: a quem diz que pagou volta a oferecer-se pagar', AG_VEN_ENCOMENDAS,
-     'por_pagar = encomenda.estado == POR_PAGAR and not pagou\n',
-     'por_pagar = encomenda.estado == POR_PAGAR\n',
+     'por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado\n',
+     'por_pagar = encomenda.estado == POR_PAGAR and not terminado\n',
      AGR_UNIT),
+    # «O prazo ja passou» sobre um pedido em numerario que continua aberto.
+    ('KAM-471: o numerario volta a ter prazo', AG_EVT_HANDLERS,
+     '    if cobranca.metodo == METODO_EM_NUMERARIO and not cobranca.numerario_com_prazo:\n        return True\n',
+     '',
+     AGR_UNIT),
+    ('KAM-471: um pedido pago volta a dizer que o prazo terminou', AG_VEN_ENCOMENDAS,
+     'return encomenda.estado == POR_PAGAR and encomenda.cobranca_vencida',
+     'return encomenda.cobranca_vencida',
+     AGR_UNIT),
+    ('KAM-471: a listagem diz vencida uma cobranca em numerario', "services/com/src/orders/consultas.ts",
+     "c.estado = 'emitida' AND c.metodo <> 'cod' AND c.valid_until <= now()",
+     "c.estado = 'emitida' AND c.valid_until <= now()",
+     "tests_encomendas"),
     ('KAM-409: a cobranca de outro contacto passa a sair', AG_VEN_ENCOMENDAS,
      'if leitura.contact_id.lower() != str(estado["contact_id"]).lower():',
      'if False:',
@@ -9273,6 +9292,33 @@ MUTACOES = [
      "    levantamento = ponto;",
      "    if (!semPonto(ponto)) levantamento = ponto;",
      "tests_entrada"),
+    # ------------------------------ KAM-474 (dias marcados num ponto)
+    #
+    # Dois periodos com o mesmo dia: a previsao e a conversa podem ler cada uma o seu.
+    ("dias marcados: dois periodos partilham um dia", REV_DIAS_MARCADOS,
+     "IF ate < de OR ate - de >= 60 OR de <= anterior THEN",
+     "IF ate < de OR ate - de >= 60 THEN",
+     "tests"),
+    # Marcar e desmarcar deixa de se distinguir na auditoria.
+    ("dias marcados: o resumo da auditoria nao os leva", REV_DIAS_MARCADOS,
+     """    _auditar(", array_to_string(NEW.dias_marcados, ';')")""",
+     """    _auditar("")""",
+     "tests"),
+    # A promessa do dia de Natal: `test_um_dia_fechado_muda_a_previsao_e_desmarcado_volta`.
+    ("dias marcados: a previsao ignora-os", "services/com/src/levantamento/horario.ts",
+     "  const marcados = diasMarcados.map(lerPeriodo);",
+     "  const marcados = diasMarcados.map(lerPeriodo).slice(0, 0);",
+     "tests_entrada"),
+    # `test_hoje_e_o_dia_marcado_e_nao_o_da_semana`.
+    ("dias marcados: o `hoje` ignora-os", "services/agr/src/kamba_agr/tls/levantamento.py",
+     '    dia = next(marcado, ponto["horario"][hoje.weekday()])\n',
+     '    dia = ponto["horario"][hoje.weekday()]\n',
+     "agr_unit"),
+    # Marca-se nos pontos que se acham, e o dono julga que ficou em todos.
+    ("dias marcados: um ponto que falta nao trava os outros", "services/com/src/levantamento/pontos.ts",
+     '  if (lidos.length !== ids.length) return erro("NOT_FOUND");\n',
+     "",
+     "tests_entrada"),
     # ------------------------------ KAM-404 (devolucoes e extracto do banco)
     #
     # Um caso com duas decisoes finais e dinheiro devolvido duas vezes:
@@ -9415,6 +9461,134 @@ MUTACOES = [
      'return carrinho.get("encomenda_id") or None',
      "return None",
      AGR_UNIT),
+    # ------------------------------ KAM-401 (numerario recebido)
+    #
+    # Uma transferencia confirma-se sem o cliente a declarar.
+    ("numerario: uma transferencia tambem serve", REV_NUMERARIO,
+     "IF v_charge.metodo IS DISTINCT FROM 'cod' THEN",
+     "IF v_charge.metodo IS NULL THEN",
+     "tests_pagamentos"),
+    # M-1: quem comprou confirma o proprio pagamento.
+    ("numerario: quem comprou confirma", REV_NUMERARIO,
+     "IF p_actor_contact_id = v_cliente OR EXISTS (",
+     "IF p_actor_contact_id IS NULL OR EXISTS (",
+     "tests_pagamentos"),
+    # M-4: paga-se com o valor errado.
+    ("numerario: o valor errado paga", REV_NUMERARIO,
+     "ELSIF NOT v_bate THEN",
+     "ELSIF v_bate IS NULL THEN",
+     "tests_pagamentos"),
+    # M-5: acima do limiar, um so conclui.
+    ("numerario: um so conclui acima do limiar", REV_NUMERARIO,
+     "AND (v_tecto IS NULL OR v_charge.amount_minor > v_tecto) THEN",
+     "AND v_tecto IS NULL THEN",
+     "tests_pagamentos"),
+    # O dinheiro a espera da segunda pessoa expirava com a cobranca.
+    ("numerario: o que espera a segunda pessoa fica emitida", REV_NUMERARIO,
+     "ELSIF v_decisao <> 'rejeita' AND v_charge.estado = 'emitida' THEN",
+     "ELSIF v_decisao IS NULL AND v_charge.estado = 'emitida' THEN",
+     "tests_pagamentos"),
+    # A transferencia que o dono recusou por engano fechava no minuto seguinte.
+    ("numerario: a recusada expira logo", REV_NUMERARIO,
+     "AND m.criado_at > now() - interval '24 hours')\n        $func$",
+     "AND m.criado_at > now())\n        $func$",
+     "tests_pagamentos"),
+    # Desligada a flag, confirma-se sem o «paguei» na mesma.
+    ("numerario: a flag desligada nao desliga", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "        if not self._numerario:\n            return None\n",
+     "",
+     AGR_UNIT),
+    # O dono diz que recebeu, e a mensagem vai ao fluxo de sempre.
+    ("numerario: o numero do pedido nao encaminha", "services/agr/src/kamba_agr/verticais/dono/nos.py",
+     "        if await _fala_de_numerario(deps, estado, texto) is not None:\n",
+     "        if False:\n",
+     AGR_UNIT),
+    # O cliente fica sem saber ate quando paga.
+    ("numerario: o prazo nao se diz", "services/agr/src/kamba_agr/eventos/handlers.py",
+     "    if not cobranca.numerario_com_prazo:\n        return texto\n",
+     "    if cobranca.numerario_com_prazo is not None:\n        return texto\n",
+     AGR_UNIT),
+    # ------------------------------ KAM-398 (revisao final, prazo e pedido refeito)
+    #
+    # `test_de_trinta_minutos_a_setenta_e_duas_horas_ou_nulo`.
+    ("prazo da reserva: a base aceita qualquer prazo", REV_PRAZO_DA_RESERVA,
+     "CHECK (prazo_reserva_min BETWEEN 30 AND 4320)",
+     "CHECK (prazo_reserva_min > 0)",
+     "tests"),
+    # `test_a_aplicacao_muda_o_da_loja_dela_e_o_pay_so_o_le`.
+    ("prazo da reserva: o PAY escreve o prazo", REV_PRAZO_DA_RESERVA,
+     'op.execute(f"GRANT SELECT (prazo_reserva_min, criado_at) ON {ENCOMENDAS} TO kamba_pay_encomendas")',
+     'op.execute(f"GRANT SELECT (prazo_reserva_min, criado_at), UPDATE (prazo_reserva_min) ON {ENCOMENDAS} TO kamba_pay_encomendas")',
+     "tests"),
+    # `test_com_prazos_recusa_e_sem_eles_desce_e_volta`.
+    ("prazo da reserva: o downgrade nao ve as linhas", REV_PRAZO_DA_RESERVA,
+     '    op.execute(f"ALTER TABLE {ENCOMENDAS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
+    # `test_a_encomenda_e_a_reserva_levam_o_prazo_da_loja`.
+    ("prazo da reserva: a encomenda nao leva o da loja", "services/com/src/meios/prazos.ts",
+     "return minutos === PRAZO_DE_OMISSAO_MIN ? null : minutos;",
+     "return minutos === PRAZO_DE_OMISSAO_MIN ? minutos : null;",
+     "tests_entrada"),
+    # `test_mudar_de_meio_fica_com_o_maior_dos_dois_prazos`.
+    ("prazo da reserva: mudar de meio encurta-o", "services/com/src/meios/mudanca.ts",
+     "nullif(greatest(coalesce(prazo_reserva_min, 1440), $4::integer), 1440)",
+     "nullif(coalesce($4::integer, prazo_reserva_min), 1440)",
+     "tests_entrada"),
+    # A de 72 horas expirava as 24: o `tests_encomendas/test_sem_referencia.py`.
+    ("prazo da reserva: a sem cobranca cancela-se as 24 h", "services/com/src/orders/consultas.ts",
+     "make_interval(mins => coalesce(o.prazo_reserva_min, 1440))",
+     "make_interval(mins => 1440)",
+     "tests_encomendas"),
+    # `test_com_a_confirmacao_do_dono_por_fazer_nao_se_diz_o_prazo`.
+    ("revisao: promete o prazo antes de o dono confirmar", "services/agr/src/kamba_agr/tls/condicoes.py",
+     'prazos = None if corpo.get("exige_confirmacao_do_dono") else corpo.get("prazos")',
+     'prazos = corpo.get("prazos")',
+     AGR_UNIT),
+    # `test_uma_resposta_ilegivel_cala_todas_as_linhas`.
+    ("revisao: diz um prazo fora dos limites", "services/agr/src/kamba_agr/tls/condicoes.py",
+     "or not MINUTOS_MINIMOS <= minutos <= MINUTOS_MAXIMOS",
+     "or not 0 < minutos",
+     AGR_UNIT),
+    # `test_o_pedido_de_outra_pessoa_e_o_que_ja_se_pagou_nao_se_refazem`, os dois.
+    ("refazer: qualquer contacto refaz o de outro", "services/agr/src/kamba_agr/encomenda_expirada.py",
+     'str(lida.get("contactId") or "").lower() != contact_id.lower()',
+     'not lida.get("contactId")',
+     AGR_UNIT),
+    ("refazer: refaz-se o que ja se pagou", "services/agr/src/kamba_agr/encomenda_expirada.py",
+     'if lida.get("estado") != EXPIRADA:',
+     'if not lida.get("estado"):',
+     AGR_UNIT),
+    # `test_quem_afinal_nao_muda_nada_volta_ao_resumo`: dizer que nao apagava o carrinho.
+    ("revisao: nao querer mudar larga o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py",
+     'if com_revisao and ultima.get("escolher") == "rever" and _NADA_A_ALTERAR.match(dito):',
+     "if False:",
+     AGR_UNIT),
+    # `test_a_ultima_expirada_e_so_a_deste_contacto`.
+    ("refazer: escrito traz o pedido de outra pessoa", "services/agr/src/kamba_agr/encomenda_expirada.py",
+     "return numero if dele and isinstance(numero, str)",
+     "return numero if isinstance(numero, str)",
+     AGR_UNIT),
+    # `test_com_outro_carrinho_a_espera_esse_fica`.
+    ("refazer: troca calado o carrinho a espera", REFAZER_NO_AGR,
+     "    if carrinho_vivo(deps, estado) is not None:\n",
+     "    if carrinho_vivo(deps, estado) is not None and do_pedido:\n",
+     AGR_UNIT),
+    # `test_dois_toques_dao_um_carrinho_e_uma_encomenda`.
+    ("refazer: depois de encomendado refaz-se outra vez", REFAZER_NO_AGR,
+     'if do_pedido and no_estado.get("draft_gasto"):',
+     "if False:",
+     AGR_UNIT),
+    # `test_a_encomenda_por_verificar_nao_convida_a_outra`.
+    ("refazer: convida com a encomenda por verificar", REFAZER_NO_AGR,
+     "    if _por_verificar(deps, estado):\n",
+     "    if False:\n",
+     AGR_UNIT),
+    # `test_sem_a_flag_sem_numero_ou_se_afinal_se_pagou_sai_o_de_sempre`.
+    ("refazer: o aviso oferece-o a quem afinal pagou", "services/agr/src/kamba_agr/eventos/handlers.py",
+     "        or encomenda.estado != EXPIRADA\n",
+     "",
+     AGR_UNIT),
     # ------------------------------ KAM-393 (carrinho guardado)
     #
     # Dois carrinhos abertos do mesmo cliente: `test_um_aberto_por_contacto_e_os_fechados_que_forem_precisos`.
@@ -9496,6 +9670,16 @@ MUTACOES = [
     ("carrinho guardado: substitui calado", "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
      '    if carrinho.get("substituiu"):\n',
      '    if carrinho.get("substituiu") is None:\n',
+     "agr_unit"),
+    # KAM-471. `test_pedir_outra_coisa_nao_e`.
+    ("quer pedir: «pedir ajuda» passa a compra", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
+     'r"(?:(?: (?:este|esta|esse|essa|isso))?\\W*(?m:$)"',
+     'r"(?:.*(?m:$)"',
+     "agr_unit"),
+    # KAM-471. `test_so_com_carrinho_e_como_hoje`.
+    ("cancelar: com carrinho fala de um pedido que nao ha", "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py",
+     '    elif pedido.get("carrinho"):\n',
+     '    elif pedido.get("carrinho") is None:\n',
      "agr_unit"),
     # `test_nao_quero_essa_nao_larga_um_carrinho_que_nao_esta_a_vista`.
     ("carrinho guardado: «não quero essa» larga o que nao se ve",
@@ -10979,6 +11163,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_tirar_ou_manter",
     # KAM-400, pela mesma razao.
     "test_meio_de_pagamento",
+    # KAM-401, pela mesma razao: a confirmacao do dono vive nela.
+    "test_pagamento_manual",
     # KAM-034, e sao **tres**. A do *handoff* e a da politica AST sao obvias; a
     # terceira nao, e e a licao desta lista outra vez: o `test_api_interna` era
     # do KAM-025 e **nunca** esteve aqui, pelo que nenhuma mutacao ao
@@ -11046,6 +11232,10 @@ MODULOS_DO_AGR_UNIT = (
     "test_carrinho_guardado",
     # KAM-395: idem, para as mutacoes `morada:` do AGR.
     "test_entrega_ao_domicilio",
+    # KAM-398: idem, para as mutacoes `revisao:` e `refazer:`.
+    "test_revisao_da_encomenda",
+    # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
+    "test_ponto_de_levantamento",
 )
 
 

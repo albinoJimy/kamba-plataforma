@@ -172,6 +172,7 @@ import {
   mudarMeio as mudarMeioDoModulo,
   type PedidoDeMudanca,
 } from "../../meios/index.ts";
+import { prazosDosMeios } from "../../meios/prazos.ts";
 import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
@@ -489,6 +490,8 @@ export interface Dependencias {
   /** Os meios de pagamento que a plataforma oferece (KAM-400). Vazio, o cliente não escolhe. */
   readonly meiosOferecidos?: readonly MeioDePagamento[];
   readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
+  /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo para pagar é o que a loja escolheu. */
+  readonly prazoDaLoja?: boolean;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly falhouAFicha?: () => void;
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
@@ -1139,6 +1142,8 @@ export interface OperacoesDoCom {
     comPonto?: boolean,
     /** KAM-400: diz também por onde se pode pagar. */
     comMeios?: boolean,
+    /** KAM-398: diz também quanto tempo há para pagar. */
+    comPrazos?: boolean,
     /** KAM-395: diz também as modalidades e as zonas, e uma zona por escolher não recusa. */
     comOpcoes?: boolean,
   ): Promise<ResultadoFinal<Proposta> | ErroDaEntrega>;
@@ -1274,7 +1279,7 @@ export function operacoesDoCom(
   return {
     porta,
 
-    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false, comOpcoes = false) {
+    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false, comPrazos = false, comOpcoes = false) {
       return comRegisto(deps, ctx, async (r) => {
         const proposta = await proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
@@ -1301,11 +1306,21 @@ export function operacoesDoCom(
         }
         const oferecidos = deps.meiosOferecidos ?? [];
         // KAM-400. Com a escolha desligada o campo não vem, e o Vendedor não pergunta.
-        const meios =
+        const meios: Pick<Proposta, "meios"> =
           comMeios && oferecidos.length > 0
             ? { meios: await meiosActivos(encomendasDe(deps, r), oferecidos, rascunho.entregaModo) }
             : {};
-        const comTaxa = { ...comEntrega(proposta.valor, taxa.tipo === "ok" ? taxa.taxa : null), ...meios, ...opcoes };
+        // KAM-398. Sem escolha de meio há um só prazo, o de quem paga pela conta da loja.
+        const prazos =
+          comPrazos && deps.prazoDaLoja === true
+            ? { prazos: await prazosDosMeios(encomendasDe(deps, r), meios.meios ?? [null]) }
+            : {};
+        const comTaxa = {
+          ...comEntrega(proposta.valor, taxa.tipo === "ok" ? taxa.taxa : null),
+          ...meios,
+          ...prazos,
+          ...opcoes,
+        };
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
@@ -1342,6 +1357,7 @@ export function operacoesDoCom(
         pontosDeLevantamento: deps.pontosDeLevantamento === true,
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
         meiosOferecidos: deps.meiosOferecidos ?? [],
+        prazoDaLoja: deps.prazoDaLoja === true,
         ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
@@ -1424,7 +1440,7 @@ export function operacoesDoCom(
     async mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca) {
       // Só o Assistente, a pedido do cliente. O dono não muda a escolha de quem paga.
       if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
-      return comRegisto(deps, ctx, (r) => mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido));
+      return comRegisto(deps, ctx, (r) => mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido, deps.prazoDaLoja === true));
     },
 
     async referenciaDaEncomenda(ctx: Ctx, orderId: string) {

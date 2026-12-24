@@ -14,6 +14,7 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
     VALIDATION_ERROR,
 )
+from ...saida import PREFIXO_DE_REFAZER
 from ...validador.render import PREFIXO_DE_QUANTIDADE
 from .apoio import (
     MOTIVO_UPSTREAM,
@@ -176,6 +177,11 @@ def cart_build(deps: Dependencias):
         return _com_a_queda(deps, estado, delta)
 
     async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
+        tocada = _opcao_do_turno(estado)
+        if tocada is not None and tocada[0] == PREFIXO_DE_REFAZER:
+            from .refazer import refazer
+
+            return await refazer(deps, estado, tocada[1])
         if deps.varias_linhas:
             from .frases_do_carrinho import pedido_escrito
             from .guardado import tratar_o_guardado
@@ -281,11 +287,23 @@ def cart_build(deps: Dependencias):
         if leitura.duvida and escolhido.get("preco_tipo") != "sob_consulta":
             # Um `sob_consulta` nao vai a carrinho, e perguntar era prometer que ia.
             return _perguntar_a_quantidade(deps, estado, escolhido, leitura)
+        quantidade = leitura.valor
+        if quantidade is None and do_mostrado and not deps.varias_linhas:
+            # KAM-471: «sim, quero pedir» com tres no carrinho confirma as tres, e nao uma.
+            quantidade = _unidades_no_carrinho(deps, estado, str(escolhido.get("sku")))
         return await _carrinho_de(
-            deps, estado, escolhido, leitura.valor, do_mostrado=do_mostrado
+            deps, estado, escolhido, quantidade, do_mostrado=do_mostrado
         )
 
     return no
+
+
+def _unidades_no_carrinho(deps: Dependencias, estado: Mapping[str, Any], sku: str) -> int | None:
+    """Quantas unidades deste artigo o carrinho a espera ja leva, ou `None`."""
+    from .linhas import carrinho_vivo
+
+    linhas = (carrinho_vivo(deps, estado) or {}).get("linhas") or ()
+    return next((int(l["qty"]) for l in linhas if l["sku"] == sku), None)
 
 
 def _com_a_queda(
@@ -503,6 +521,8 @@ def _carrinho_da_proposta(
             **_ponto_do_carrinho(proposta),
             # KAM-400: os que se podem escolher. Sem a chave, o COM nao trata de meios.
             **({"meios": proposta.data["meios"]} if "meios" in proposta.data else {}),
+            # KAM-398: que linhas da loja sao o subtotal e a taxa, e quais as condicoes.
+            **{c: tuple(proposta.data[c]) for c in ("valores", "condicoes") if c in proposta.data},
         },
         # Tambem sem ponto (KAM-397): o carrinho esta a espera, e «ver carrinho» ou «tira a
         # camisa» continuam a ser sobre ele. O `confirm_gate` e que nao o deixa confirmar.
@@ -599,6 +619,8 @@ async def _propor(
         rascunho = dict(rascunho, com_opcoes_de_entrega=True)
     if deps.meios:
         rascunho = dict(rascunho, com_meios=True)
+    if deps.revisao:
+        rascunho = dict(rascunho, com_prazos=True)
     return await _com_retry(
         lambda: _invocar(
             deps, estado, "propose_cart", {"items": itens}, rascunho=rascunho

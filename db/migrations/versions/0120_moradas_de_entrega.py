@@ -19,7 +19,7 @@ e a linha por usar, unica, que os junta na mesma morada.
 ## Cifrada, e com a chave do contacto
 
 Os tres campos sao cifras do `kamba_identity` com a DEK do contacto (`contact_deks`), como
-o telefone: apagar o contacto destroi a chave e a morada com ela. O `kamba_app` **nao le as
+o telefone: apagar o contacto destroi a chave, e estas cifras deixam de se ler. O `kamba_app` **nao le as
 cifras**; ve so o que ja ha (`tem_bairro`, `tem_referencia`, `tem_pin`), para saber o que
 falta perguntar.
 
@@ -54,8 +54,8 @@ from alembic import op
 
 import rls
 
-revision = "0117"
-down_revision = "0116"
+revision = "0120"
+down_revision = "0119"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao conhece a tabela.

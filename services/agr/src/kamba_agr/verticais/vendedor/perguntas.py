@@ -13,7 +13,7 @@ from typing import Any, Final
 
 from ... import metricas as metricas_mod
 from ...escolhas import LISTA, SAIDAS, TEXTO, Aberta, Pergunta
-from ...saida import PREFIXO_DE_MANTER
+from ...saida import PREFIXO_DE_MANTER, PREFIXO_DE_MUDAR
 from .apoio import Dependencias
 
 _DECLARADAS: Final = (
@@ -50,7 +50,15 @@ _DECLARADAS: Final = (
         "são os artigos do carrinho, de um a dez, com nomes que não cabem num botão",
         textos=("remover_qual",),
     ),
+    Pergunta(
+        "alterar_o_pedido",
+        LISTA,
+        "a lista cresce com o nome, a modalidade e a morada, e não muda de forma a cada uma",
+        textos=("alterar_o_que",),
+    ),
     Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
+    # Uma opcao so, que volta a ler os pontos, ou a guardar a zona: nao se pode seguir por ela sem o toque.
+    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler", "por_ler")),
     Pergunta(
         "ponto",
         LISTA,
@@ -120,8 +128,6 @@ _DECLARADAS: Final = (
             "pagamento_indisponivel",
             "sem_pedidos",
             "sem_pontos",
-            "ponto_por_ler",
-            "por_ler",
             "ou_um_colega",
             "sem_meios",
             "nao_ha_outra",
@@ -147,6 +153,8 @@ _DECLARADAS: Final = (
         textos=("qual_pagou", "um_de_cada_vez"),
     ),
     Pergunta("pedido_accoes", efeito=True),
+    # KAM-398. Tambem a escreve o aviso de que o pedido expirou (`eventos/handlers.py`).
+    Pergunta("refazer_pedido"),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -159,6 +167,7 @@ _DECLARADAS: Final = (
             "vazio",
             "MSG_NAO_ENTENDI",
             "MSG_CANCELADO",
+            "so_havia_carrinho",
             "fica_como_esta",
             "MSG_DIGA_O_QUE_PROCURA",
             "CONTINUAR_A_COMPRAR",
@@ -166,6 +175,7 @@ _DECLARADAS: Final = (
             "TERMO_AMBIGUO",
             "TERMO_DESCONHECIDO",
             "compra_por_repetir",
+            "por_refazer",
         ),
     ),
     Pergunta(
@@ -178,13 +188,16 @@ _DECLARADAS: Final = (
             "pin_antes_da_zona",
             "pin_por_ler",
             "morada_por_repetir",
+            "morada_antes_da_zona",
+            "morada_guardada",
+            "outro_pedido",
         ),
     ),
     Pergunta("valor", TEXTO, "um preço em kwanzas é um número livre", textos=("MOEDA_ESTRANGEIRA",)),
     Pergunta(
         "referencia_do_pedido",
         TEXTO,
-        "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
+        "o número vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
         textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
     ),
     Pergunta(
@@ -204,6 +217,13 @@ _DECLARADAS: Final = (
             "observacoes_a_rever",
         ),
     ),
+    # KAM-398.
+    Pergunta(
+        "ver_os_pedidos",
+        TEXTO,
+        "a frase abre a lista dos pedidos, e o pedido de que se fala já não tem o que se escolher",
+        textos=("ja_refeito", "ainda_conta"),
+    ),
     Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
 )
 PERGUNTAS: Final = {p.nome: p for p in _DECLARADAS}
@@ -220,6 +240,9 @@ _DO_ID: Final = {
     "cart:alterar:": "carrinho_alterar",
     "cart:remover:": "carrinho_remover",
     "cart:ver:": "tirar_ou_manter",
+    "cart:abrir:": "ver_o_carrinho",
+    "cart:rever:": "confirmar",
+    "cart:ponto:": "alterar_o_pedido",
     "ponto:": "ponto",
     "modo:": "modalidade",
     "zona:": "zona",
@@ -240,6 +263,7 @@ _DO_ID: Final = {
     "enc:": "pedidos",
     "pago:": "pedido_pago",
     "pagar:": "pedido_accoes",
+    "refazer:": "refazer_pedido",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as
@@ -269,6 +293,8 @@ def pergunta_dos_ids(ids: Sequence[str]) -> str | None:
     if any(i.startswith(PREFIXO_DE_MANTER) for i in ids):
         return "tirar_ou_manter"  # o «Tirar» ao lado leva o id de uma linha da lista
     proprias = [i for i in ids if not i.startswith(SAIDAS)] or list(ids)
+    if proprias and proprias[0].startswith(PREFIXO_DE_MUDAR):
+        return "alterar_o_pedido"  # no resumo vem depois do «Confirmar» (KAM-398)
     return pergunta_do_id(proprias[0]) if proprias else None
 
 

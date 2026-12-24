@@ -83,7 +83,7 @@ class No:
                   "sql": lambda _t: [list(p) for p in no.passagens], "esperar": lambda condicao, _s=0: condicao(),
                   "time": mock.Mock(), "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
         medicao = passagem_falhada.MEDICAO.replace("ESPEC_REABERTURA", "1")
-        exec(medicao, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + medicao, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_a_passagem_falhada"]()
         except Falhou:

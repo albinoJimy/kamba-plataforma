@@ -39,6 +39,7 @@ import {
 } from "@kamba/core-ts/definicoes";
 
 import { type MeioDePagamento, meioDaDefinicao, meiosComConta } from "../meios/index.ts";
+import { meioDoPrazo } from "../meios/prazos.ts";
 import {
   type ClienteSql,
   type ComTenant,
@@ -81,8 +82,15 @@ async function lerUma(cliente: ClienteSql, tenantId: string, definicao: Definica
 export function operacoesDasDefinicoes(
   comTenant: ComTenant,
   meiosOferecidos: readonly MeioDePagamento[] = [],
+  prazoDaLoja = false,
 ): OperacoesDasDefinicoes {
   const temLeitor = (chave: string): boolean => {
+    // KAM-398. O numerário só tem prazo se se puder escolher; os outros dois também cobram a
+    // encomenda em que ninguém perguntou pelo meio.
+    const doPrazo = meioDoPrazo(chave);
+    if (doPrazo !== undefined) {
+      return prazoDaLoja && (!doPrazo.startsWith("numerario") || meiosOferecidos.includes(doPrazo));
+    }
     const meio = meioDaDefinicao(chave);
     return meio === undefined || meiosOferecidos.includes(meio);
   };

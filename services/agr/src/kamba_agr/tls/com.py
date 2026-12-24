@@ -79,7 +79,7 @@ from .erros import (
     Fact,
 )
 from .especificacoes import ErroDeBackend, Pedido, Resposta
-from . import entrega
+from . import condicoes, entrega
 from .levantamento import MOTIVOS, do_carrinho, factos_das_linhas, linhas_do_ponto
 from .meios import MOTIVOS_DO_MEIO, meios_de
 
@@ -377,6 +377,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
         com_ponto = bool((pedido.rascunho or {}).get("com_ponto"))
         com_meios = bool((pedido.rascunho or {}).get("com_meios"))  # KAM-400, pela mesma razao
         com_entrega = bool((pedido.rascunho or {}).get("com_opcoes_de_entrega"))  # KAM-395, idem
+        com_prazos = bool((pedido.rascunho or {}).get("com_prazos"))  # KAM-398, idem
         corpo = cliente.chamar(
             "/internal/propose-cart",
             pedido.ctx,
@@ -386,6 +387,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 **({"com_ponto": True} if com_ponto else {}),
                 **({"com_meios": True} if com_meios else {}),
                 **({"com_opcoes_de_entrega": True} if com_entrega else {}),
+                **({"com_prazos": True} if com_prazos else {}),
                 # As linhas do rascunho são a **única** fonte: o `items` dos
                 # argumentos já entrou nelas, e passar as duas era o defeito que
                 # o `RascunhoDoCarrinho` do COM descreve («um pedido com
@@ -411,6 +413,11 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             if isinstance(lido, Mapping)
             else (None, ())
         )
+        partes, linhas_do_resumo = (
+            condicoes.do_carrinho(corpo, proximo=proximo_fact, lido_em=lido_em)
+            if com_prazos or com_entrega
+            else ({}, ())
+        )
         try:
             da_entrega = (
                 entrega.do_carrinho(corpo, proximo=proximo_fact, lido_em=lido_em) if com_entrega else None
@@ -427,6 +434,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 **({"levantamento": ponto} if ponto is not None else {}),
                 **({"entrega": da_entrega[0]} if da_entrega is not None else {}),
                 **({"meios": meios_de(corpo["meios"])} if com_meios and "meios" in corpo else {}),
+                **partes,
                 "exige_confirmacao_do_dono": bool(
                     corpo.get("exige_confirmacao_do_dono")
                 ),
@@ -470,6 +478,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 ),
                 *linhas_do_levantamento,
                 *(da_entrega[1] if da_entrega is not None else ()),
+                *linhas_do_resumo,
             ),
         )
 
@@ -493,7 +502,11 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             pedido.timeout_ms,
         )
         ponto = corpo.get("levantamento")
-        linhas = linhas_do_ponto(ponto, com_contacto=True) if isinstance(ponto, Mapping) else ()
+        linhas = (
+            linhas_do_ponto(ponto, datetime.now(timezone.utc), com_contacto=True)
+            if isinstance(ponto, Mapping)
+            else ()
+        )
         return Resposta(
             facts=factos_das_linhas(linhas, proximo_fact, _agora()),
             data={

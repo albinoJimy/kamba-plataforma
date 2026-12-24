@@ -78,6 +78,7 @@ import { operacoesDasZonas } from "./entregas/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
 import { meiosOferecidos } from "./meios/index.ts";
 import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
+import { revisaoLigada } from "./meios/prazos.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -380,6 +381,9 @@ if (comMoradas && cofre === null) log.warn({ outcome: "morada_de_entrega_sem_ide
 /** Os meios de pagamento que o cliente pode escolher (KAM-400). Vazio, não se pergunta. */
 const meios = meiosOferecidos(process.env);
 
+/** O prazo para pagar que cada loja escolhe (KAM-398), só com `KAMBA_REVISAO_DA_ENCOMENDA=ligada`. */
+const comRevisao = revisaoLigada(process.env);
+
 const operacoes = operacoesDoCom({
   comTenant: transaccaoDeTenant,
   anel,
@@ -400,6 +404,7 @@ const operacoes = operacoesDoCom({
       ? log.info({ outcome: "levantamento_com_ponto" })
       : log.warn({ outcome: "levantamento_por_confirmar", error_code: desfecho }),
   meiosOferecidos: meios,
+  prazoDaLoja: comRevisao,
   avisoDoMeio: (desfecho) =>
     desfecho === "meio_aceite"
       ? log.info({ outcome: "encomenda_com_meio" })
@@ -414,7 +419,7 @@ const operacoes = operacoesDoCom({
 });
 
 /** As definições da loja (KAM-425), só com `KAMBA_DEFINICOES_DA_LOJA=ligada`. */
-const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(transaccaoDeTenant, meios) : undefined;
+const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(transaccaoDeTenant, meios, comRevisao) : undefined;
 
 /** As zonas de entrega da loja (KAM-396), só com a flag. */
 const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;

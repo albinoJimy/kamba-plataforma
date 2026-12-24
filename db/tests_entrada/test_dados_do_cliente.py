@@ -178,7 +178,7 @@ class TestEncomenda(ComDados):
         self.assertIsNone(self.linhas()[0][3])
 
     def test_o_dono_ve_a_ficha_com_os_numeros_mascarados_e_fica_na_auditoria(self) -> None:
-        for campo, valor in (("nome", NOME), ("numero", "923 111 222"), ("nif", NIF), ("segundo_contacto", "+351912345678"), ("email", EMAIL)):
+        for campo, valor in (("nome", NOME), ("numero", "999 111 222"), ("nif", NIF), ("segundo_contacto", "+351912345678"), ("email", EMAIL)):
             self.assertTrue(self.guardar(campo, valor), campo)
         encomenda = self.encomendar()
         codigo, resposta = self.do_dono(encomenda)
@@ -186,7 +186,7 @@ class TestEncomenda(ComDados):
         self.assertEqual(resposta["valor"]["dados"], {
             "nome": NOME, "outroNumeroMascarado": "••• ••• 222", "segundoContactoMascarado": "••• ••• 678",
             "nif": NIF, "email": EMAIL, "observacoes": None})
-        self.assertNotRegex(json.dumps(resposta), "923|91234")
+        self.assertNotRegex(json.dumps(resposta), "99911|91234")
         self.cursor.execute(
             "SELECT count(*), bool_or(a::text ~ 'Zuleica|5417032198') FROM platform.audit_log a "
             " WHERE tenant_id = %s AND action = 'order.contact_view'", (self.tenant,))

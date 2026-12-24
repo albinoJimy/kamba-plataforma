@@ -299,6 +299,14 @@ class Dependencias:
     moradas: Any | None = None
     #: KAM-400. A porta que le e muda o meio de uma encomenda: `meios_da_encomenda.MeiosPeloCom`.
     meios_da_encomenda: Any | None = None
+    #: KAM-398. A flag `KAMBA_REVISAO_DA_ENCOMENDA`: o resumo final diz o subtotal, a taxa e as
+    #: condicoes da loja, o «Alterar» toma o lugar do «Mudar carrinho», e um pedido expirado
+    #: refaz-se com um toque. Com as mesmas flags dos `pontos`, e desligada por omissao: os textos
+    #: esperam pela aprovacao do fundador. Um botao que ja esteja no ecra trata-se sem ela.
+    revisao: bool = False
+    #: KAM-398. As linhas de um pedido expirado (`encomenda_expirada.EncomendasExpiradas`), ou
+    #: `None` sem COM.
+    encomendas_expiradas: Any | None = None
     #: KAM-458. A flag `KAMBA_TRADUTOR_DE_ESCOLHAS`: a resposta escrita volta a opcao que o
     #: cliente viu, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista.
     #: Conta com a `jornada`. Desligada por omissao. **A escolha do componente nao depende

@@ -70,7 +70,7 @@ class No:
         self.cobrancas.append([METODOS[meio], "emitida"])
         if self.defeito != "sem instrucoes":
             self.saidas.append("Pague em numerário na loja, quando for levantar o seu pedido." if meio == "numerario_loja"
-                               else f"Transfira para a conta. Pedido {NUMERO}")
+                               else "Transfira para a conta. Valor a transferir: 3 000 Kz")
 
     def receber(self, mensagem) -> None:
         self.opcoes = []
@@ -82,10 +82,8 @@ class No:
                 self.opcoes = ["confirm:c1"]
             elif "paguei" in dito:
                 self.texto, self.cobrancas[-1][1] = "Obrigado.", "pendente_confirmacao"
-            elif self.defeito == "o texto escolhe":
-                self.cobrar("transferencia")
             else:
-                self.perguntar()
+                raise AssertionError(f"um texto que a medicao nao devia escrever: {dito}")
             return
         toque = mensagem["interactive"]
         prefixo, meio, *_ = [*toque[toque["type"]]["id"].split(":"), ""]
@@ -95,9 +93,10 @@ class No:
                 self.cobrar("transferencia")
         elif self.numerario["valor"] or self.defeito == "muda para o desligado":
             self.texto = "A forma de pagamento deste pedido passou a ser transferência bancária."
+            self.saidas.append(self.texto)
             self.cobrar(meio)
         else:
-            self.texto = "Essa forma de pagamento já não está disponível."
+            self.texto = "Este pedido não tem outra forma de pagamento."
 
     def sql(self, texto):
         if "q:meios" in texto:
@@ -146,7 +145,7 @@ class No:
                   "pods_de": lambda _: [f"pod/agr-{n}" for n in range(len(self.agr))],
                   "esperar": lambda f, _s=0: f(), "time": mock.Mock(monotonic=time.monotonic),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         espaco.update(no_com=self.com, flag_do_pod=lambda *_: LISTA)
         try:
             espaco["medir_o_meio"]()
@@ -168,7 +167,7 @@ class TestMedicao(unittest.TestCase):
 
     def test_cada_defeito_reprova_no_seu_passo_e_a_definicao_volta(self) -> None:
         for defeito, passo in (("nao diz o meio", "um so meio"), ("encomenda antes", "a pergunta"),
-                               ("o texto escolhe", "o meio escrito"), ("sem instrucoes", "as instrucoes do numerario"),
+                               ("sem instrucoes", "as instrucoes do numerario"),
                                ("duas activas", "mudar de meio"), ("muda para o desligado", "o meio desligado"),
                                ("sem confirmador", "o dono confirma"), ("aviso antigo", "o aviso de pago")):
             with self.subTest(defeito):

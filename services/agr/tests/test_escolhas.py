@@ -34,7 +34,7 @@ from kamba_agr.verticais.vendedor.apoio import Dependencias
 from kamba_agr.verticais.vendedor.classificador import ClassificadorDeEscolha
 from kamba_agr.verticais.vendedor.degradado import textos as textos_do_menu
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
-from kamba_agr.verticais.vendedor.textos import MSG_CANCELADO, TEXTOS_DAS_ESCOLHAS
+from kamba_agr.verticais.vendedor.textos import TEXTOS_DAS_ESCOLHAS, TEXTOS_DO_CANCELAMENTO
 from test_vendedor import _Conversa
 
 VENDEDOR = Path(perguntas.__file__).parent
@@ -443,7 +443,7 @@ class TestRespostaEscrita(unittest.TestCase):
         conversa = Conversa()
         conversa.turno("quero comprar camisa azul")
         final = conversa.turno("cancelar")
-        self.assertIn(MSG_CANCELADO, conversa.texto)
+        self.assertIn(TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"], conversa.texto)
         self.assertIsNone(final["cart"])
 
     def test_sem_a_flag_nada_se_le_nem_se_resolve(self) -> None:
@@ -864,6 +864,7 @@ def por_declarar(pedem: dict[str, str]) -> list[str]:
         **textos.TEXTOS_DOS_MEIOS,
         **textos.TEXTOS_DOS_DADOS,
         **textos.TEXTOS_DA_ENTREGA,
+        **textos.TEXTOS_DA_REVISAO,
     }
     cobertas = {todos[t] for t in declarados}
     return sorted(nome for nome, valor in pedem.items() if valor not in cobertas)

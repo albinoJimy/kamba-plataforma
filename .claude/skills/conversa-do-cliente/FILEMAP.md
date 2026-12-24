@@ -159,7 +159,11 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/__init__.py` | A vertical Vendedor: o grafo de §7, as suas tools e os seus nos. |
 | `services/agr/src/kamba_agr/verticais/vendedor/apoio.py` | O que todas as etapas do Vendedor usam (KAM-427): as portas e as `Dependencias`, |
 | `services/agr/src/kamba_agr/verticais/vendedor/arestas.py` | Os nos e as arestas do grafo do Vendedor (§7.3, o concierge e o modo degradado). |
+| `services/agr/src/kamba_agr/verticais/vendedor/arestas.py` | Os nos e as arestas do grafo do Vendedor (§7.3, o concierge e o modo degradado). |
+| `services/agr/src/kamba_agr/verticais/vendedor/arestas.py` | Os nos e as arestas do grafo do Vendedor (§7.3, o concierge e o modo degradado). |
 | `services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py` | O «cancelar» do cliente: o que se largou, e o que continua registado (KAM-460). |
+| `services/agr/src/kamba_agr/verticais/vendedor/carrinho.py` | Etapa **carrinho**: o no `cart_build` e o que propoe, refaz e guarda o carrinho. |
+| `services/agr/src/kamba_agr/verticais/vendedor/carrinho.py` | Etapa **carrinho**: o no `cart_build` e o que propoe, refaz e guarda o carrinho. |
 | `services/agr/src/kamba_agr/verticais/vendedor/carrinho.py` | Etapa **carrinho**: o no `cart_build` e o que propoe, refaz e guarda o carrinho. |
 | `services/agr/src/kamba_agr/verticais/vendedor/classificacao.py` | O no `classify`: decide por regras primeiro, e o modelo so se elas nao decidirem. |
 | `services/agr/src/kamba_agr/verticais/vendedor/classificador.py` | O classificador de intencao do Vendedor: o `kamba-router`, so quando as regras nao decidem (KAM-359). |
@@ -180,6 +184,9 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/guardado.py` | O carrinho guardado no COM (KAM-393): guarda-lo, larga-lo e traze-lo de volta. |
 | `services/agr/src/kamba_agr/verticais/vendedor/identificacao.py` | O nome, o numero e os outros dados do cliente, pedidos antes da encomenda (KAM-394). |
 | `services/agr/src/kamba_agr/verticais/vendedor/leitura.py` | O que a mensagem do cliente quer dizer, por regras e sem modelo. |
+| `services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py` | O que uma mensagem diz sobre a entrega, por regras e sem estado (KAM-395). |
+| `services/agr/src/kamba_agr/verticais/vendedor/linhas.py` | Etapa **linhas**: o carrinho de varias linhas (KAM-392), atras de flag. |
+| `services/agr/src/kamba_agr/verticais/vendedor/linhas.py` | Etapa **linhas**: o carrinho de varias linhas (KAM-392), atras de flag. |
 | `services/agr/src/kamba_agr/verticais/vendedor/linhas.py` | Etapa **linhas**: o carrinho de varias linhas (KAM-392), atras de flag. |
 | `services/agr/src/kamba_agr/verticais/vendedor/meios.py` | O meio de pagamento: escolhe-lo ao confirmar, e muda-lo enquanto nao se pagou (KAM-400). |
 | `services/agr/src/kamba_agr/verticais/vendedor/nos.py` | Os **vinte e quatro** nos do grafo do Vendedor (§7.3, §7.4) — e o §7.4 fixa |
@@ -187,10 +194,17 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/pagamento.py` | Etapa **pagamento**: o cliente diz que ja pagou. |
 | `services/agr/src/kamba_agr/verticais/vendedor/passagem.py` | A passagem a pessoa (`handoff_*`) e os rascunhos do concierge (`draft_*`). |
 | `services/agr/src/kamba_agr/verticais/vendedor/perguntas.py` | As perguntas do Vendedor, cada uma com a forma declarada (KAM-458). |
+| `services/agr/src/kamba_agr/verticais/vendedor/perguntas.py` | As perguntas do Vendedor, cada uma com a forma declarada (KAM-458). |
+| `services/agr/src/kamba_agr/verticais/vendedor/perguntas.py` | As perguntas do Vendedor, cada uma com a forma declarada (KAM-458). |
 | `services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py` | Etapa **pesquisa**: procurar o artigo (`retrieve`, `tools_read`) e a loja |
 | `services/agr/src/kamba_agr/verticais/vendedor/pos_venda.py` | Etapa **pos-venda**: o estado de uma encomenda ja feita (`order_status`). |
 | `services/agr/src/kamba_agr/verticais/vendedor/quantidade.py` | Quantas unidades o cliente pediu (KAM-426). Puro: texto a entrada, leitura a saida. |
+| `services/agr/src/kamba_agr/verticais/vendedor/refazer.py` | «Refazer pedido»: a encomenda que expirou sem pagamento volta como carrinho (KAM-398). |
 | `services/agr/src/kamba_agr/verticais/vendedor/resposta.py` | O no `compose`: junta os *facts* do turno numa resposta. |
+| `services/agr/src/kamba_agr/verticais/vendedor/resposta.py` | O no `compose`: junta os *facts* do turno numa resposta. |
+| `services/agr/src/kamba_agr/verticais/vendedor/resposta.py` | O no `compose`: junta os *facts* do turno numa resposta. |
+| `services/agr/src/kamba_agr/verticais/vendedor/textos.py` | As frases fixas do Vendedor e os botoes partilhados. |
+| `services/agr/src/kamba_agr/verticais/vendedor/textos.py` | As frases fixas do Vendedor e os botoes partilhados. |
 | `services/agr/src/kamba_agr/verticais/vendedor/textos.py` | As frases fixas do Vendedor e os botoes partilhados. |
 
 ## services/agr/src/kamba_agr/dono/

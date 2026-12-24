@@ -103,13 +103,15 @@ def medir_os_pontos_na_conversa():
         cliente.consentir("ola")
         com_dois_pontos(cliente, activos[0])
     finally:
-        try:
-            desligar_os_pontos()
-        finally:
-            # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza do outro.
-            for c in [c for c in (um_so, cliente) if c.contacto and encomendas(c)]:
-                clientes.remove(c)
-                emitir("fica na loja de ensaio", True, contact_id=c.contacto, encomendas=encomendas(c))
+        with a_repor():
+            try:
+                desligar_os_pontos()
+            finally:
+                with a_repor():
+                    # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza do outro.
+                    for c in [c for c in (um_so, cliente) if c.contacto and encomendas(c)]:
+                        clientes.remove(c)
+                        emitir("fica na loja de ensaio", True, contact_id=c.contacto, encomendas=encomendas(c))
 '''
 
 

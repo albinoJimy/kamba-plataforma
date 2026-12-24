@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: trinta e seis rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: trinta e sete rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -146,7 +146,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As trinta e oito rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As trinta e nove rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -167,7 +167,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * um destino escrito, e gravar uma (`../entregas/index.ts`). Sem a
  * `COM_ZONAS_DE_ENTREGA` respondem 501.
  * **E as duas dos pontos de levantamento** (KAM-397), com a mesma forma
- * (`../levantamento/index.ts`) e a `COM_PONTOS_DE_LEVANTAMENTO`.
+ * (`../levantamento/index.ts`) e a `COM_PONTOS_DE_LEVANTAMENTO`. A terceira (KAM-474)
+ * marca em vários de uma vez os dias em que fecham ou mudam de horas.
  * **E as cinco das devoluções** (KAM-404): os casos por resolver e a decisão do dono, as
  * entradas do extracto do banco, carregar um extracto e dizer a que encomenda pertence
  * uma entrada (`../devolucoes/index.ts`). Sem a `COM_REEMBOLSOS_DO_DONO` respondem 501.
@@ -213,6 +214,7 @@ export const ROTAS = [
   "/internal/save-delivery-zone",
   "/internal/pickup-points",
   "/internal/save-pickup-point",
+  "/internal/mark-pickup-days",
   "/internal/refund-cases",
   "/internal/resolve-refund",
   "/internal/bank-entries",
@@ -341,7 +343,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: trinta e oito rotas e trinta e oito
+   * Um `app.use` e não uma linha em cada rota: N rotas e N - 1
    * verificações era a última a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
@@ -461,6 +463,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/save-delivery-zone": entregas.gravarZona,
   "/internal/pickup-points": levantamento.listarPontos,
   "/internal/save-pickup-point": levantamento.gravarPonto,
+  "/internal/mark-pickup-days": levantamento.marcarDias,
   "/internal/refund-cases": devolucoes.listarCasos,
   "/internal/resolve-refund": devolucoes.resolverCaso,
   "/internal/bank-entries": devolucoes.listarEntradas,

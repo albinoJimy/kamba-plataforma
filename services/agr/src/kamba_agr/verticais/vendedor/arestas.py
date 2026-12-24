@@ -134,15 +134,20 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
 #: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
 #: novos.
+#: **1.15.1:** o toque `cart:abrir:{cart_id}` («Ver o carrinho») e o pedido com o prazo de pagamento
+#: terminado, que ja nao oferece pagar (KAM-471); *patch*, sem campo do estado, no nem aresta.
 #: **1.16.0:** a identificacao do cliente acrescenta um campo que atravessa turnos
 #: (`identificacao`), um do turno (`apagar_dados`), os tres avisos dela e os toques `dados:…`, atras
 #: da flag `KAMBA_IDENTIFICACAO_DO_CLIENTE` (KAM-394). Um *checkpoint* de antes le-se sem eles. Sem
 #: nos nem arestas novos: a pergunta toma a 23, e o pedido de apagar a 17.
-#: **1.17.0:** a entrega ao domicilio acrescenta as chaves `entrega`, `entrega_zona_id`,
-#: `entrega_esperada_minor` e `morada_id` ao `cart`, os nove avisos dela e os toques `modo:`,
+#: **1.17.0:** a revisao do pedido acrescenta as chaves `valores`, `condicoes` e `refeito_de` ao
+#: `cart` e os avisos dela, atras da flag `KAMBA_REVISAO_DA_ENCOMENDA` (KAM-398). Um *checkpoint*
+#: de antes le-se sem elas. Sem nos nem arestas novos: «Alterar» e «Refazer pedido» tomam a 12.
+#: **1.18.0:** a entrega ao domicilio acrescenta as chaves `entrega`, `zona_cotada`,
+#: `entrega_esperada_minor` e `morada_id` ao `cart`, os doze avisos dela e os toques `modo:`,
 #: `zona:` e `bairro:`, atras da flag `KAMBA_ENTREGA_AO_DOMICILIO` (KAM-395). O `guard_in` passa a
 #: ler a morada antes do modelo. Um *checkpoint* de antes le-se igual. Sem nos nem arestas novos.
-VERSAO_DO_GRAFO: Final = "1.16.0"
+VERSAO_DO_GRAFO: Final = "1.18.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -192,7 +197,7 @@ NOS: Final = (
     # (`confirm:{oferta}`). E o no que chama o `request_quote` com a confirmacao do
     # passo 4, como o `create_order` chama o `criar_pedido`.
     "quote_request",
-    # KAM-409: o «Retomar pagamento» de um pedido por pagar (`pagar:{numero}`). Um no proprio
+    # KAM-409: o «Ver como pagar» de um pedido por pagar (`pagar:{numero}`). Um no proprio
     # porque sai direito ao `send`: as instrucoes de uma conta levam um IBAN, que o `guard_out`
     # recusa.
     "payment_resume",
@@ -388,6 +393,35 @@ AVISOS_DO_LEVANTAMENTO: Final = (
     PONTO_POR_LER,
 )
 
+#: Os da revisao do pedido (KAM-398), so com a flag dela:
+#:
+#: * `ALTERAR_O_PEDIDO` — a resposta ao botao «Alterar»;
+#: * `PONTO_UNICO` — pediu outro ponto de levantamento, e a loja so tem um;
+#: * `PEDIDO_REFEITO` — o pedido que expirou voltou como carrinho, revalidado;
+#: * `ARTIGO_FORA_DO_PEDIDO` — voltou sem um artigo que ja nao se pode nomear;
+#: * `PEDIDO_JA_REFEITO` — o mesmo toque, depois de confirmado o que ele trouxe;
+#: * `CARRINHO_POR_FECHAR` — ha outro carrinho a espera, que nao se troca pelo pedido;
+#: * `PEDIDO_POR_REFAZER` — nao ha o que refazer: outro contacto, ou nada que se possa mostrar;
+#: * `PEDIDO_AINDA_CONTA` — e dele, e ja nao esta expirado: o pagamento chegou tarde e contou.
+ALTERAR_O_PEDIDO: Final = "ALTERAR_O_PEDIDO"
+PONTO_UNICO: Final = "PONTO_UNICO"
+PEDIDO_REFEITO: Final = "PEDIDO_REFEITO"
+ARTIGO_FORA_DO_PEDIDO: Final = "ARTIGO_FORA_DO_PEDIDO"
+PEDIDO_JA_REFEITO: Final = "PEDIDO_JA_REFEITO"
+CARRINHO_POR_FECHAR: Final = "CARRINHO_POR_FECHAR"
+PEDIDO_POR_REFAZER: Final = "PEDIDO_POR_REFAZER"
+PEDIDO_AINDA_CONTA: Final = "PEDIDO_AINDA_CONTA"
+AVISOS_DA_REVISAO: Final = (
+    ALTERAR_O_PEDIDO,
+    PONTO_UNICO,
+    PEDIDO_REFEITO,
+    ARTIGO_FORA_DO_PEDIDO,
+    PEDIDO_JA_REFEITO,
+    CARRINHO_POR_FECHAR,
+    PEDIDO_POR_REFAZER,
+    PEDIDO_AINDA_CONTA,
+)
+
 #: Os do meio de pagamento (KAM-400), so com a flag dele:
 #:
 #: * `MEIO_POR_ESCOLHER` — o cliente confirmou e a loja tem mais do que um: pergunta-se;
@@ -491,6 +525,7 @@ AVISOS: Final = (
     *AVISOS_DO_MEIO,
     *AVISOS_DOS_DADOS,
     *AVISOS_DA_ENTREGA,
+    *AVISOS_DA_REVISAO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,
@@ -516,7 +551,7 @@ VEREDICTOS_DE_GUARDA: Final = (
 
 #: As saidas do `classify`: a chave que o `r_intent` devolve -> o no. As
 #: intencoes do `INTENCOES` juntam-se em nove chaves (§7.3 linhas 11 a 17, mais
-#: a `menu` do modo deterministico, KAM-037, e a `pay` do toque em «Retomar pagamento», KAM-409).
+#: a `menu` do modo deterministico, KAM-037, e a `pay` do toque em «Ver como pagar», KAM-409).
 HANDLES: Final = {
     "search": "retrieve",
     "buy": "cart_build",

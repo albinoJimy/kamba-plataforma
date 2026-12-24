@@ -19,6 +19,7 @@ import unittest
 from apoio import invocacao_crua
 from kamba_agr.contexto import ler_invocacao
 from kamba_agr.verticais.vendedor import nos as nos_mod
+from kamba_agr.verticais.vendedor.textos import TEXTOS_DO_CANCELAMENTO
 from test_vendedor import Handoff, _Conversa
 
 HUMANO = nos_mod.BOTAO_HUMANO
@@ -148,7 +149,27 @@ class TestOFimDeAmbitoSoMudaPeloClassify(unittest.TestCase):
         conversa.turno("quero comprar uma camisa azul")
         final = conversa.turno(nos_mod.BOTAO_CANCELAR, tipo="interactive")
         self.assertIsNone(final["cart"])
-        self.assertIn(nos_mod.MSG_CANCELADO, conversa.saida.textos[-1])
+        self.assertIn(TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"], conversa.saida.textos[-1])
+
+
+class TestQuemSoTemOColega(unittest.TestCase):
+    """KAM-471: sem outra saida pergunta-se, e o «sim» leva la; com outra, o «sim» nao."""
+
+    def test_o_sim_so_vale_quando_se_perguntou(self) -> None:
+        from kamba_agr.verticais.vendedor import textos as t
+
+        meios, pontos = t.TEXTOS_DOS_MEIOS, t.TEXTOS_DO_LEVANTAMENTO
+        for texto, aceita in (
+            (meios["sem_meios"], True), (meios["nao_ha_outra"], True), (meios["ja_nao_muda"], True),
+            (pontos["sem_pontos"], True), (t.TEXTOS_DO_CARRINHO["por_verificar"], True),
+            (meios["por_mudar"], False), (pontos["ponto_por_ler"], False),
+            (t.TEXTOS_DO_CARRINHO["por_actualizar"], False), (t.MSG_NAO_ENTENDI, False),
+            (t.TEXTOS_DA_ENCOMENDA["falha_de_momento"], False),
+        ):
+            with self.subTest(texto):
+                estado = {"messages": [{"role": "assistant", "content": texto}]}
+                self.assertEqual(nos_mod.aceitou_o_colega(estado, "sim"), aceita)
+                self.assertEqual(nos_mod.botoes_seguros_da_guarda({}, texto), (HUMANO,))
 
 
 class TestARegraHumanoApanhaODonoEALoja(unittest.TestCase):
@@ -180,7 +201,7 @@ class TestOCancelarConfirma(unittest.TestCase):
         final = _toque(conversa, nos_mod.BOTAO_CANCELAR)
         self.assertIsNone(final["cart"])
         texto, _, botoes = conversa.saida.enviadas[-1]
-        self.assertIn(nos_mod.MSG_CANCELADO, texto)
+        self.assertIn(TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"], texto)
         self.assertNotIn(nos_mod.MSG_FORA_DE_AMBITO, texto)
         self.assertEqual(botoes, ())
 
@@ -189,7 +210,7 @@ class TestOCancelarConfirma(unittest.TestCase):
         conversa.turno("quero comprar uma camisa azul")
         final = conversa.turno("cancela")
         self.assertIsNone(final["cart"])
-        self.assertIn(nos_mod.MSG_CANCELADO, conversa.saida.textos[-1])
+        self.assertIn(TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"], conversa.saida.textos[-1])
 
 
 if __name__ == "__main__":

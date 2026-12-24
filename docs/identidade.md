@@ -73,7 +73,7 @@ contexto autenticado. Só o `kamba_identity` lê o `valor_enc`, e quem o decifra
 auditoria por decifra. As duas decifras de uma leitura têm a mesma acção, `order.contact_view`: os campos mostrados só entram no
 `payload_hash`, e quem audita confirma-os a reconstruí-lo. Destruir a DEK do contacto torna-os ilegíveis, como o telefone; pedir para os apagar apaga as linhas.
 
-A revisão `0117` (KAM-395) acrescenta a `platform.delivery_addresses`: o bairro, a referência escrita e o pin de uma entrega, cifrados
+A revisão `0120` (KAM-395) acrescenta a `platform.delivery_addresses`: o bairro, a referência escrita e o pin de uma entrega, cifrados
 com a mesma DEK do contacto e com o campo no contexto autenticado. Só o `kamba_identity` lê as cifras; o `kamba_app` vê apenas quais já
 existem. Quem a decifra é o COM, para o painel do dono, com a acção `order.address_view` na auditoria. A que não deu encomenda dura
 **24 horas** e a usada **90 dias** (*proposta*, a confirmar por parecer), e apaga-as o *job* da retenção.

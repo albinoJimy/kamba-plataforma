@@ -192,7 +192,7 @@ export function lerSessao(
  * A sessão renovada, ou `null` se ainda não é altura.
  *
  * **Só recebe uma sessão que acabou de passar pelo `lerSessao` e pelas
- * revogadas** — é o chamador que o garante, e é o único chamador (`./rotas.ts`).
+ * revogadas** — é o chamador que o garante, e é o único chamador (`./rotas_comum.ts`).
  * O `sid` e a `emitida` ficam: ver a nota do módulo.
  */
 export function renovacao(s: SessaoDoPainel, agora: Date): SessaoDoPainel | null {

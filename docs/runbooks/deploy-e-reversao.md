@@ -77,6 +77,9 @@ servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. A ex
 antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
 Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param
 quando a versão, a configuração ou os segredos deles mudam.
+Os serviços que respondem por HTTP têm também uma sonda só de arranque (KAM-469), de 3 em 3 s até à primeira
+resposta; depois vale a de prontidão, de 30 em 30 s. Se um contentor não responder em 15 minutos, o k3s
+**reinicia-o**: um `restartCount` a subir de 15 em 15 minutos é um serviço que não chega a arrancar.
 
 **A reversão.** Antes da primeira escrita, o `release` guarda a revisão e o modelo do
 Pod de cada Deployment, e o modelo de cada `CronJob`. Se um serviço não fica pronto em
@@ -384,6 +387,18 @@ Uma medição corrida com `--reserva <id>` usa essa reserva, renova-a e não a l
 também a quem reservou. Se o `ssh` cair ou a medição for interrompida, `staging` fica reservado até
 caducar, porque o guião pode continuar vivo no nó.
 
+**As medições de um lote** correm de seguida com um só comando (KAM-470), que reserva `staging` uma vez:
+
+```bash
+python -m k3s_staging --root .. lote --medicoes carrinho,stock,entregas --ambiente staging --ssh <nó> --chave <chave> --relatorio <ficheiro.md>
+```
+
+Uma medição vermelha não impede as outras. O lote pára se a reserva se perder, se o que está instalado mudar, se uma limpeza ou
+reposição falhar, ou se não se vir o fim de uma medição; o que ficou por correr aparece como «não correu» e o comando sai
+com erro. O relatório serve de evidência: commit, hora, resultado, duração e limpeza, sem textos nem números de clientes. «Limpeza: sim» quer dizer que se limpou o que se pode apagar: algumas medições deixam uma encomenda ou um
+rascunho na loja de ensaio (`docs/evidencia/KAM-470.md` §2). O lote renova a reserva a cada medição e segura `staging` até ao fim, sem tecto
+próprio; para instalar antes disso há a urgente.
+
 **Correcção urgente com a reserva activa.** Funde-se a correcção e corre-se
 `reserva urgente … --commit <commit da fusão> --quem <ramo> --motivo "<ticket e razão>"`. A reserva passa para a
 instalação desse commit durante 30 minutos: o *job* não a gasta na *release* anterior, e ninguém começa a
@@ -471,3 +486,5 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.1 | Dezembro 2026 | O KAM-459 no §3.1: o `com` troca-se sem parar, e a espera pela base usa a imagem do `postgres`, para uma release não trocar o Chatwoot nem o LiteLLM sem eles terem mudado | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | O KAM-467 no §6.4: uma fusão só com `docs/`, `specs/` e o `README.md` da raiz não publica nem instala em `staging`; como se lê o atraso e como se repete uma release falhada | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | O KAM-468 no §6.4: a reserva de `staging`, com prazo, entre quem mede e o *job* que instala, e como se instala uma correcção urgente | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | O KAM-469 no §3.1: a sonda só de arranque dos serviços que respondem por HTTP, e o reinício que ela pode causar | Equipa KAMBÁ |
+| 1.5 | Dezembro 2026 | O KAM-470 no §6.4: o comando que corre as medições de um lote de seguida | Equipa KAMBÁ |

@@ -5,7 +5,8 @@ O COM le os pontos, escolhe ou recusa, e devolve os dados crus (`levantamento` d
 `store_line`: uma morada e um horario tem digitos, e a regra do ADR-007 e que um numero so sai
 por um *fact*. O *renderer* escreve a linha tal e qual, e a camada 2 so aceita a que for igual.
 
-As horas sao as da loja, na hora de Luanda, como a `platform.pickup_points` as guarda.
+As horas sao as da loja, na hora de Luanda, como a `platform.pickup_points` as guarda. **Um dia
+marcado vale mais do que o dia da semana** (KAM-474): quem diz horas passa pelo `_marcados`.
 """
 
 from __future__ import annotations
@@ -25,6 +26,12 @@ LOJA_SEM_PONTOS: Final = "loja_sem_pontos"
 PRAZO: Final = "prazo"
 MOTIVOS: Final = (PONTO_EM_FALTA, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PRAZO)
 
+MESES: Final = (
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+)
+#: Ate quantos dias a frente de hoje se diz um dia marcado (*proposta*).
+DIAS_A_FRENTE: Final = 7
 DIAS: Final = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 #: O rotulo da linha do contacto. E por ele que o `guard_out` sabe que numero e o da loja.
 ROTULO_DO_CONTACTO: Final = "Contacto da loja"
@@ -67,8 +74,52 @@ def horario_da_semana(horario: Sequence[str]) -> str:
     return "; ".join(ditos)
 
 
-def horario_de_hoje(horario: Sequence[str], agora: datetime.datetime) -> str:
-    dia = horario[agora.astimezone(LUANDA).weekday()]
+def _marcados(ponto: Mapping[str, Any]) -> list[tuple[datetime.date, datetime.date, str]]:
+    """Os `AAAA-MM-DD/AAAA-MM-DD=horas` do ponto, por ordem. Horas vazias: fechado.
+
+    Um COM anterior ao KAM-474 nao manda o campo.
+    """
+    data = datetime.date.fromisoformat
+    return [(data(p[:10]), data(p[11:21]), p[22:]) for p in ponto.get("diasMarcados") or ()]
+
+
+def dias_diferentes(ponto: Mapping[str, Any], agora: datetime.datetime) -> str | None:
+    """«Fechado a 25 de Dezembro», com os dias marcados de hoje aos sete seguintes, ou `None`."""
+    hoje = agora.astimezone(LUANDA).date()
+    ate_onde = hoje + datetime.timedelta(days=DIAS_A_FRENTE)
+    juntos: list[tuple[datetime.date, datetime.date, str]] = []
+    for de, ate, horas in _marcados(ponto):
+        if juntos and juntos[-1][2] == horas and juntos[-1][1] + datetime.timedelta(days=1) == de:
+            juntos[-1] = (juntos[-1][0], ate, horas)
+        else:
+            juntos.append((de, ate, horas))
+    ditos = []
+    for de, ate, horas in juntos:
+        if ate < hoje or de > ate_onde:
+            continue
+        fim = f"{ate.day} de {MESES[ate.month - 1]}"
+        if de == ate:
+            quando = f"a {fim}"
+        elif de < hoje:
+            quando = f"até {fim}"
+        elif (de.year, de.month) == (ate.year, ate.month):
+            quando = f"de {de.day} a {fim}"
+        else:
+            quando = f"de {de.day} de {MESES[de.month - 1]} a {fim}"
+        if not horas:
+            ditos.append(f"fechado {quando}")
+        elif horas == _DIA_INTEIRO:
+            ditos.append(f"{quando} a qualquer hora")
+        else:
+            ditos.append(f"{quando} das {_horas(horas, ' às ')}")
+    dito = "; ".join(ditos)
+    return dito[:1].upper() + dito[1:] or None
+
+
+def horario_de_hoje(ponto: Mapping[str, Any], agora: datetime.datetime) -> str:
+    hoje = agora.astimezone(LUANDA).date()
+    marcado = (horas for de, ate, horas in _marcados(ponto) if de <= hoje <= ate)
+    dia = next(marcado, ponto["horario"][hoje.weekday()])
     if not dia:
         return "hoje fechado"
     return "hoje a qualquer hora" if dia == _DIA_INTEIRO else f"hoje {_horas(dia, '-')}"
@@ -76,20 +127,21 @@ def horario_de_hoje(horario: Sequence[str], agora: datetime.datetime) -> str:
 
 def detalhe(ponto: Mapping[str, Any], agora: datetime.datetime) -> str:
     """A linha da lista por baixo do nome: a morada, cortada se for preciso, e as horas de hoje."""
-    hoje = f" · {horario_de_hoje(ponto['horario'], agora)}"
+    hoje = f" · {horario_de_hoje(ponto, agora)}"
     return _titulo_de_linha(str(ponto["endereco"]), "", MAXIMO_DA_DESCRICAO - len(hoje)) + hoje
 
 
 def linhas_do_ponto(
     ponto: Mapping[str, Any],
+    agora: datetime.datetime,
     *,
     rotulo: str | None = "Levantar em",
     com_contacto: bool = False,
-    so_hoje: datetime.datetime | None = None,
+    so_hoje: bool = False,
 ) -> tuple[str, ...]:
     """As linhas de um ponto. `rotulo` a `None`: o nome nao se diz.
 
-    Com `so_hoje` (o instante de agora), o horario e o de hoje em vez do da semana.
+    Com `so_hoje`, o horario e o de hoje em vez do da semana, e os dias marcados que ai vem calam-se.
 
     O que vier nulo cala-se: numa encomenda ja criada, o COM da sempre o nome, e o resto so se
     conseguiu ler o ponto.
@@ -98,9 +150,10 @@ def linhas_do_ponto(
     if ponto.get("endereco"):
         linhas.append(f"Morada: {ponto['endereco']}")
     if ponto.get("horario"):
-        horario = ponto["horario"]
-        quando = horario_da_semana(horario) if so_hoje is None else horario_de_hoje(horario, so_hoje)
+        quando = horario_de_hoje(ponto, agora) if so_hoje else horario_da_semana(ponto["horario"])
         linhas.append(f"Horário: {quando}")
+        if not so_hoje and (diferentes := dias_diferentes(ponto, agora)):
+            linhas.append(diferentes)
     contacto = str(ponto.get("contactoPublico") or "")
     if com_contacto and contacto:
         partes = (contacto[:4], contacto[4:7], contacto[7:10], contacto[10:])
@@ -133,7 +186,7 @@ def do_carrinho(
     """
     motivo = levantamento.get("motivo")
     if motivo is None:
-        linhas = linhas_do_ponto(levantamento)
+        linhas = linhas_do_ponto(levantamento, agora)
         return {"id": str(levantamento["id"])}, factos_das_linhas(linhas, proximo, lido_em)
     pontos = tuple(levantamento.get("pontos") or ())
     facts = factos_das_linhas([detalhe(p, agora) for p in pontos], proximo, lido_em)
@@ -154,6 +207,7 @@ __all__ = [
     "PRAZO",
     "ROTULO_DO_CONTACTO",
     "detalhe",
+    "dias_diferentes",
     "do_carrinho",
     "factos_das_linhas",
     "horario_da_semana",
