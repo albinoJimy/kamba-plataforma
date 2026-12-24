@@ -9,7 +9,7 @@ toques por id da `consulta`.
    regista uma encomenda com uma cobranca em numerario, sem os dados bancarios;
 4. o toque no outro botao da mesma pergunta muda de meio: a primeira cobranca fica anulada e nasce a segunda, sem outra
    encomenda, e as instrucoes novas chegam;
-5. a loja desliga o numerario: o toque nele nao muda nada, e di-lo;
+5. a loja desliga o numerario: o toque nele nao muda nada, e diz que o pedido nao tem outra forma, porque so sobra a dele;
 6. o cliente diz que pagou e o dono confirma: o aviso traz o pedido, o valor e o estado.
 
 **Limites.** A confirmacao do dono e a funcao da base que o WhatsApp dele chama, com o confirmador da loja de ensaio, e
@@ -152,7 +152,7 @@ def medir_o_meio():
         r = tocar_no_id(cliente, "forma:numerario_loja:" + numero)
         ficou = do_cliente(cliente)
         exigir("o meio desligado", ficou[0][1] == "transferencia" and len(ficou[0][2]) == 2 and
-               "n\u00e3o est\u00e1 dispon" in r["texto"], "mudou para um meio desligado, ou nao o disse", reply_id=r["id"],
+               "n\u00e3o tem outra forma de pagamento" in r["texto"], "mudou para um meio desligado, ou nao o disse", reply_id=r["id"],
                encomendas=ficou)
 
         escrever(cliente, "ja paguei")

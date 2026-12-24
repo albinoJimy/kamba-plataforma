@@ -96,7 +96,7 @@ class No:
             self.saidas.append(self.texto)
             self.cobrar(meio)
         else:
-            self.texto = "Essa forma de pagamento já não está disponível."
+            self.texto = "Este pedido não tem outra forma de pagamento."
 
     def sql(self, texto):
         if "q:meios" in texto:
