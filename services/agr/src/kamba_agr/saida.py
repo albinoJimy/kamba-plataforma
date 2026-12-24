@@ -185,11 +185,14 @@ PREFIXO_DE_RETOMAR_CARRINHO: Final = "cart:retomar:"
 PREFIXO_DE_LARGAR: Final = "cart:largar:"
 TITULO_DE_VER_O_CARRINHO: Final = "Ver o carrinho"
 TITULO_DE_LARGAR: Final = "Largar carrinho"
+#: KAM-471. O mesmo «Ver o carrinho», para o carrinho da conversa: o `cart:ver:` faz o mesmo mas
+#: chama-se «Manter», e o `cart:retomar:` e o de um carrinho guardado.
+PREFIXO_DE_ABRIR: Final = "cart:abrir:"
 
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. O titulo e *proposta* ao fundador.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
-TITULO_DE_RETOMAR: Final = "Retomar pagamento"
+TITULO_DE_RETOMAR: Final = "Ver como pagar"
 
 #: KAM-400. Os meios de pagamento, pela ordem do COM (`services/com/src/meios/index.ts`), com o
 #: titulo de cada um. *Proposta* ao fundador.
@@ -267,6 +270,8 @@ def titulo_do_botao(identificador: str) -> str:
     if identificador.startswith(PREFIXO_DE_RETOMAR_CARRINHO) and len(identificador) > len(
         PREFIXO_DE_RETOMAR_CARRINHO
     ):
+        return TITULO_DE_VER_O_CARRINHO
+    if identificador.startswith(PREFIXO_DE_ABRIR) and len(identificador) > len(PREFIXO_DE_ABRIR):
         return TITULO_DE_VER_O_CARRINHO
     if identificador.startswith(PREFIXO_DE_LARGAR) and len(identificador) > len(PREFIXO_DE_LARGAR):
         return TITULO_DE_LARGAR

@@ -70,7 +70,7 @@ _MAXIMO_DE_PROPOSTAS: Final = 3
 #: `cart_id` ao lado que diz de que versao do carrinho e o indice.
 _TOQUE: Final = re.compile(
     r"cart:(?:(?P<mais>mais)"
-    r"|(?P<accao>mudar|alterar|remover|ver):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
+    r"|(?P<accao>mudar|alterar|remover|ver|abrir):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
     r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?))"
 )
 
@@ -99,7 +99,7 @@ def toque_do_carrinho(botao: str) -> dict[str, Any] | None:
         return {"accao": "mais", "cart_id": None, "linha": None, "n": None}
     if lido["accao"]:
         linha = None if lido["linha"] is None else int(lido["linha"])
-        if lido["accao"] in ("mudar", "ver") and linha is not None:
+        if lido["accao"] in ("mudar", "ver", "abrir") and linha is not None:
             return None
         return {"accao": lido["accao"], "cart_id": lido["cart"], "linha": linha, "n": None}
     n = int(lido["n"])
@@ -505,7 +505,7 @@ async def tratar_toque(
     if toque["cart_id"] != vivo["cart_id"] or (indice is not None and indice >= len(linhas)):
         # A lista e de uma versao anterior (KAM-290): o indice dela podia ser outro artigo.
         return await mostrar_outra_vez(deps, estado, LISTA_ANTIGA)
-    if toque["accao"] == "ver":
+    if toque["accao"] in ("ver", "abrir"):
         return await mostrar_outra_vez(deps, estado)
     if toque["accao"] == "mudar":
         return {

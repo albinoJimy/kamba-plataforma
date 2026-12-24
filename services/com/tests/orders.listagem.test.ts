@@ -593,6 +593,17 @@ test("KAM-426: o que nao tem a forma do numero nao vai a base", async () => {
   }
 });
 
+test("KAM-471: a cobranca vencida sai so quando a base a diz", async () => {
+  const { cliente } = baseDeEnsaio([
+    { ...linha(1), cobranca_vencida: true },
+    { ...linha(2), cobranca_vencida: false },
+  ] as unknown as ReturnType<typeof linha>[]);
+  const r = await listOrders(leitura(cliente), ANEL, { contactId: CONTACTO });
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  assert.deepEqual(r.valor.itens.map((e) => e.cobrancaVencida), [undefined, true]);
+});
+
 test("um order_id que nao e UUID e VALIDATION_ERROR, sem ir a base", async () => {
   const r = await getOrder(leitura(CLIENTE_PROIBIDO), "' OR 1=1 --");
   assert.deepEqual(r, { tipo: "erro", erro: "VALIDATION_ERROR" });

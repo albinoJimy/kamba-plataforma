@@ -246,7 +246,7 @@ TEXTOS_DO_CANCELAMENTO: Final = {
     "fica_como_esta": "Está bem, não cancelei nada. Se precisar de outra coisa, diga-me.",
     "carrinho_largado": "Está bem, esvaziei o carrinho.",
     "aviso_continua": (
-        "O que já tinha encomendado continua registado, e não o consigo cancelar por aqui. "
+        "O que já tinha pedido continua registado, e não o consigo cancelar por aqui. "
         "Para isso, pode falar com um colega da loja."
     ),
     "aviso_por_confirmar": (
@@ -342,16 +342,16 @@ TEXTOS_DAS_ESCOLHAS: Final = {
 TEXTOS_DA_CONSULTA: Final = {
     "sem_pedidos": (
         "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, "
-        "envie-me a referência dele. Se precisar de ajuda, pode falar com um colega da loja."
+        "envie-me o número do pedido. Se precisar de ajuda, pode falar com um colega da loja."
     ),
     "escolha_o_pedido": "Tem mais de um pedido por concluir. Qual quer ver?",
     "ha_mais_pedidos": (
-        "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me a "
-        "referência de outro."
+        "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me o "
+        "número do pedido que procura."
     ),
     "qual_pagou": (
         "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na "
-        "lista, envie-me a referência."
+        "lista, envie-me o número do pedido."
     ),
     # Depois de «paguei os dois»: cada pagamento declara-se com um toque.
     "um_de_cada_vez": (
@@ -380,26 +380,28 @@ ROTULO_DO_ESTADO: Final = {
     "reembolso_pendente": "Reembolso em curso",
 }
 
+#: KAM-471, *proposta*. No lugar do «À espera do pagamento», quando ja nao se paga por aqui.
+ROTULO_DO_PRAZO_TERMINADO: Final = "Prazo de pagamento terminado"
+
 #: KAM-397. ***Proposta***, por aprovar pelo fundador: so saem com
 #: `KAMBA_PONTOS_DE_LEVANTAMENTO=ligada`.
 TEXTOS_DO_LEVANTAMENTO: Final = {
-    "qual_ponto": "Onde quer levantar a encomenda? Escolha o ponto na lista.",
+    "qual_ponto": "Onde quer levantar o pedido? Escolha o ponto na lista.",
     "ponto_indisponivel": (
         "Esse ponto de levantamento já não está disponível. Escolha outro na lista."
     ),
     # Estas duas oferecem o colega: o `compose` poe o botao dele ao lado (KAM-341).
     "sem_pontos": (
-        "A loja ainda não indicou onde se levantam as encomendas, e por isso não consigo "
-        "registar o pedido por aqui. Pode falar com um colega da loja."
+        "A loja ainda não indicou onde se levantam os pedidos, e por isso não consigo "
+        "registar o seu por aqui. Pode falar com um colega da loja."
     ),
     "ponto_por_ler": (
-        "Não consegui confirmar agora onde se levanta a encomenda. Escreva «ver carrinho» "
+        "Não consegui confirmar agora onde se levanta o pedido. Toque em «Ver o carrinho» "
         "daqui a pouco para tentar outra vez, ou pode falar com um colega da loja."
     ),
     # O toque no «Confirmar» falhou por aqui, e o carrinho esta outra vez no ecra com o botao.
     "por_confirmar_outra_vez": (
-        "Não consegui registar o pedido agora, e nada foi encomendado. Pode confirmar outra "
-        "vez no botão."
+        "Não consegui registar o pedido agora. Pode confirmar outra vez no botão."
     ),
 }
 
@@ -409,13 +411,14 @@ TEXTOS_DOS_MEIOS: Final = {
     # A escolha fecha o carrinho, e diz-se antes do toque.
     "qual_meio": "Como quer pagar? O pedido fica registado quando escolher.",
     "meio_indisponivel": (
-        "Essa forma de pagamento já não está disponível nesta loja, e nada foi encomendado."
+        "Essa forma de pagamento já não está disponível nesta loja, e o pedido ainda "
+        "não ficou registado."
     ),
     "unico": "Forma de pagamento: {meio}.",
     "mudar_para": "Como quer pagar este pedido? Mude só se ainda não pagou.",
     "mudou": (
         "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
-        "que recebeu antes. Se os novos não chegarem já a seguir, toque em «Retomar pagamento»."
+        "que recebeu antes. Se os novos não chegarem já a seguir, toque em «Ver como pagar»."
     ),
     "mudou_para_numerario": (
         "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "

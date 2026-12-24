@@ -46,7 +46,7 @@ const FECHA_H = 20;
 /** O texto e os dois botões. *Proposta*, a aprovar pelo fundador antes de ligar em produção. */
 export const TEXTO_DO_LEMBRETE =
   "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Largar carrinho». " +
-  "Para não receber mais mensagens, responda PARAR.";
+  "Se responder PARAR, deixa de receber todas as mensagens do assistente, incluindo as dos seus pedidos.";
 export const TITULO_DE_VER = "Ver o carrinho";
 export const TITULO_DE_LARGAR = "Largar carrinho";
 /** Os prefixos dos dois ids. Iguais aos do `kamba_agr/saida.py`, que os lê no toque. */

@@ -101,6 +101,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-458](tickets/KAM-458.md) | O tradutor de escolhas do Vendedor: cada pergunta fechada sai em botões ou lista, e a resposta tocada ou escrita volta à mesma opção | feature | L | P1 | KAM-392 |
 | [KAM-460](tickets/KAM-460.md) | «Cancelar» depois de a encomenda estar registada deixa de dizer ao cliente que ficou cancelada | fix | S | P1 | — |
 | [KAM-461](tickets/KAM-461.md) | Com a lista «Que artigo quer tirar do carrinho?» aberta, «quero a azul» deixa de tirar a azul | fix | S | P2 | — |
+| [KAM-471](tickets/KAM-471.md) | Os textos novos da compra dizem a verdade em numerário, no prazo e no PARAR, e falam sempre de «pedido» | fix | S | P1 | KAM-393, KAM-397, KAM-400, KAM-409 |
 
 ---
 

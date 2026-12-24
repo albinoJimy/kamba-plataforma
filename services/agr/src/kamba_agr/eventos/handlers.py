@@ -751,6 +751,11 @@ TEXTO_DO_PAGO: Final = (
     "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
     "O pedido está pago, e vamos prepará-lo."
 )
+#: KAM-471, *proposta*. Em numerario paga-se ao levantar ou ao receber: ja nao ha que preparar.
+TEXTO_DO_PAGO_EM_NUMERARIO: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago."
+)
 
 #: O aviso ao cliente da cobranca manual (KAM-318, M-9). **Copia fiel** do
 #: `AVISOS.aoCliente` de `packages/core-ts/src/pagamentos/manual.ts`: muda-se la
@@ -823,7 +828,12 @@ def _ainda_paga(cobranca: Cobranca, lido_em: str) -> bool:
     cobranca a `expirada`: um reprocessamento da DLQ dias depois mandava «pode
     pagar ate» uma data passada. Mede-se contra o instante da leitura, que e o
     relogio do COM, e nao contra o deste processo. Achado da revisao adversarial.
+
+    **Em numerario nao ha prazo** (KAM-471): paga-se quando se levanta ou se recebe, nada fecha
+    a encomenda por passar a hora da cobranca, e dizer «o prazo passou» era falso.
     """
+    if cobranca.metodo == METODO_EM_NUMERARIO:
+        return True
     try:
         return _instante(cobranca.valida_ate) > _instante(lido_em)
     except ValueError as erro:
@@ -885,17 +895,15 @@ def texto_da_referencia(cobranca: Cobranca, lido_em: str) -> tuple[str, tuple[st
 
 
 def texto_do_numerario(cobranca: Cobranca, numero_publico: str | None, meio: str | None) -> str:
-    """Como se paga em numerario (KAM-400): sem IBAN, com o valor, o prazo e o pedido da cobranca."""
+    """Como se paga em numerario (KAM-400): sem IBAN e sem prazo, com o valor e o pedido."""
     from ..validador.normalizacao import kz_display
-    from ..validador.render import datahora_display
 
     if not numero_publico:
         raise ReferenciaRecusada("sem_numero_publico")
     onde = TEXTOS_DO_NUMERARIO.get(meio or "", TEXTOS_DO_NUMERARIO["numerario_loja"])
     return (
         f"{onde}\n\nPedido: {numero_publico}\n"
-        f"{TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(cobranca.valor_minor)}\n"
-        f"{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
+        f"{TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(cobranca.valor_minor)}"
     )
 
 
@@ -916,7 +924,9 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
         Fact(pedido, "order_number", encomenda.numero_publico, encomenda.lido_em),
         Fact(pedido, "total", encomenda.pago_minor, encomenda.lido_em),
     )
-    texto = TEXTO_DO_PAGO.format(
+    em_numerario = encomenda.meio_pagamento in TEXTOS_DO_NUMERARIO
+    modelo = TEXTO_DO_PAGO_EM_NUMERARIO if em_numerario else TEXTO_DO_PAGO
+    texto = modelo.format(
         numero_publico=encomenda.numero_publico, valor=kz_display(encomenda.pago_minor)
     )
     return texto if validar(texto, facts).ok else None
