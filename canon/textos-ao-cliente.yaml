@@ -136,8 +136,8 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENCOMENDA.compra_por_repetir"
 
-  # KAM-459: proposta ao fundador, por aprovar.
-  - id: vendedor_falha_de_momento_proposta
+  # KAM-459: aprovado pelo fundador a 2026-12-24.
+  - id: vendedor_falha_de_momento
     texto: "O sistema da loja não respondeu agora, e não consegui tratar do seu pedido. Escreva-me o que quer outra vez daqui a pouco, ou pode falar com um colega da loja."
     accao_seguinte: "escrever outra vez o que quer daqui a pouco, ou tocar no botão para falar com um colega"
     copias:
