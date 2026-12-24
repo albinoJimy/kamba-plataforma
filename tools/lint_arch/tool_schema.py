@@ -292,6 +292,22 @@ ESCRITAS_DO_PLANO_DE_CONTROLO = frozenset(
         # `DELETE` escrito no AGR continua recusado
         # (`test_a_resposta_do_agr_so_entra_pelo_insert_do_saida`).
         ("services/agr/src/kamba_agr/saida.py", "agent_replies", "insert"),
+        # KAM-475: o aviso ao cliente que ficou por dar. As quatro condicoes:
+        #
+        # 1. **nada depende de modelo nem de texto do cliente** — a linha leva
+        #    identificadores do envelope, o `tipo` do evento, e um `estado` e um
+        #    `motivo` de lista fechada (dicionario §3.110). Nao ha coluna de texto;
+        # 2. **e plano de controlo** — diz que um aviso espera, saiu ou se calou;
+        #    nao mexe em encomenda, preco, stock nem contacto;
+        # 3. **o `tenant_id` esta na instrucao e ela corre em `tenant_guard.tx`**,
+        #    na transaccao do `consumir` ou na do `_em_contexto`; a `0121` da a
+        #    `held_notices` com RLS `FORCE` e o `UPDATE` por coluna;
+        # 4. **o canon nomeia o dono** — o dicionario §3.110 diz que quem guarda
+        #    e muda os avisos ao cliente e o AGR, que consome os eventos deles.
+        #
+        # **Sem `delete`**: quem apaga e o `kamba_batch`, no encerramento.
+        ("services/agr/src/kamba_agr/eventos/guardados.py", "held_notices", "insert"),
+        ("services/agr/src/kamba_agr/eventos/guardados.py", "held_notices", "update"),
     }
 )
 

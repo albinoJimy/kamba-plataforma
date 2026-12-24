@@ -12,7 +12,7 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, dados_do_cliente, definicoes,
+    aplicar, atendimento, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa, dados_do_cliente, definicoes,
     dias_marcados, entregas, escolhas, fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint,
     lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, stock,
     valores, yaml_estrito,
@@ -76,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(d)
     p = comandos.add_parser("preparacao", help="a preparacao da encomenda e os avisos em staging, no no: medicao, nao gate (KAM-406)")
     jornada.argumentos(p)
+    g = comandos.add_parser("avisos-guardados", help="o aviso que espera pelo colega em staging, no no: medicao, nao gate (KAM-475)")
+    jornada.argumentos(g)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
     # O lote conhece as que se correm sozinhas, e mais nenhuma: uma medicao nova entra sem se escrever outra vez.
@@ -149,6 +151,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return dados_do_cliente.comando(raiz, opcoes)
         if opcoes.comando == "preparacao":
             return preparacao.comando(raiz, opcoes)
+        if opcoes.comando == "avisos-guardados":
+            return avisos_guardados.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:
