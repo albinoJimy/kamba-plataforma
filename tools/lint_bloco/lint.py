@@ -962,7 +962,7 @@ REGRAS_OBRIGATORIAS = ("estado_contra_caixa",)
 #: **O 334.o e o do KAM-409.** Sobe para 167, que serve ate aos 335.
 #: **O 336.o e o do KAM-404.** Sobe para 168, que serve ate aos 337.
 #: **O 338.o entra com o KAM-464.** Sobe para 169, que serve ate aos 339.
-#: **O 340.o e o do KAM-393**, contado com o do KAM-400. Sobe para 170, que serve ate aos 341.
+#: **O 340.o entra com o KAM-400.** Sobe para 170, que serve ate aos 341.
 MINIMO_DE_BLOCOS_MEDIDOS = 170
 
 #: Quantos blocos existem, no minimo. O mesmo argumento, para a camada de baixo:
