@@ -49,7 +49,7 @@ from alembic import op
 import rls
 
 revision = "0115"
-down_revision = "0113"
+down_revision = "0114"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao conhece a tabela.

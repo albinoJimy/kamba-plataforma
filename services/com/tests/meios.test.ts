@@ -156,7 +156,8 @@ test("o meio que a plataforma nao oferece nao aparece nem se grava", async () =>
   assert.ok(r.tipo === "ok");
   assert.deepEqual(r.valor.itens.map((i) => i.chave), [
     "atendimento.silencio_dono_min", "pagamentos.prazo_devolucao_dias", "lembretes.marcacao",
-    "lembretes.marcacao_antecedencia_h", "pagamento.transferencia",
+    "lembretes.marcacao_antecedencia_h", "pagamento.transferencia", "carrinho.guardar_dias", "carrinho.lembrar",
+    "carrinho.lembrar_apos_min",
   ]);
   assert.deepEqual(await operacoes.alterar(DONO, { chave: "pagamento.numerario_loja", valor: true, versao: 0 }), {
     tipo: "erro", erro: "VALIDATION_ERROR",
