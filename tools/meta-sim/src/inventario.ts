@@ -605,7 +605,7 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "services/agr/tests/test_ponto_de_levantamento.py",
-    ocorrencias: 6,
+    ocorrencias: 8,
     razao:
       "o contacto publico da loja na mensagem ao cliente, e a guarda que deixa passar so esse. " +
       "Ficticio, do intervalo +244 999 (KAM-397)",
