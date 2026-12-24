@@ -50,6 +50,10 @@ from . import aplicar, fonte, gerar, valores
 TENANT = "00000000-0000-4000-8000-000000276001"
 #: O prazo da I1, o mesmo do G1 (`db/tests_jornadas/invariantes.py`, `PRAZO_DA_SAIDA_S`); o ensaio confere-o.
 PRAZO_DA_SAIDA_S = 60.0
+
+#: O tecto do guiao inteiro no no, para todas as medicoes que o reusam. Os 300 s acima dos 900 de antes sao a limpeza:
+#: a espera pelos avisos, o sossego e as tentativas do DELETE. Cortado a meio, o guiao nao imprime nada.
+TEMPO_DO_GUIAO = 1200
 #: A variavel do *app secret* no ambiente do GWY (o lancador le-a do Secret montado).
 APP_SECRET = "KAMBA_SECRET_" + "META_APP_SECRET"
 
@@ -66,9 +70,11 @@ ACEITES = ("sent", "delivered", "read")
 
 #: As linhas do contacto, pela ordem em que as chaves estrangeiras as deixam sair (todas `NO ACTION`,
 #: medido no `pg_constraint` de `staging` a 2026-12-15). A `tool_audit` e a `audit_log` sao *append-only*
-#: de proposito e ficam: so levam identificadores.
+#: de proposito e ficam: so levam identificadores. **A `agent_replies` antes da `outbound_messages`**, a mesma ordem
+#: do consumidor: ele tranca a resposta numa ligacao e escreve o envio noutra, e ao contrario prendiam-se um ao outro
+#: sem a base o ver (`docs/evidencia/KAM-396.md`, §2).
 LIMPEZA = (
-    "handoffs", "outbound_messages", "agent_replies", "agent_messages", "media_assets", "quote_requests",
+    "agent_replies", "handoffs", "outbound_messages", "agent_messages", "media_assets", "quote_requests",
     "price_quotes", "consent_event", "contact_endpoints", "contact_deks", "contact_xtenant_pseudonym",
     "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmers", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
 )
@@ -227,7 +233,39 @@ def subida(antes, depois, nome, motivo):
             return None
         total += delta
     return total + sum(contador(t, nome, motivo) for pod, t in depois.items() if pod not in antes)
+
+
+def ordens_da_limpeza(tabelas, lista, wamids):
+    """Uma transaccao: ou sai tudo, ou nada. Os prazos sao da base, porque matar o cliente deixa o DELETE vivo la dentro."""
+    ordens = ["BEGIN;", "SET LOCAL lock_timeout = '5s';", "SET LOCAL statement_timeout = '15s';"]
+    for tabela in tabelas:
+        if tabela == "handoffs":
+            ordens.append("DELETE FROM platform.handoffs WHERE conversation_id IN "
+                          "(SELECT id FROM platform.conversations WHERE contact_id IN (%s));" % lista)
+        else:
+            ordens.append("DELETE FROM platform.%s WHERE contact_id IN (%s);" % (tabela, lista))
+    # A entrada (`inbound_events`, sem tenant nem contacto): o `event_key` de uma mensagem e o `wamid`.
+    if wamids:
+        ordens.append("DELETE FROM platform.inbound_events WHERE kind = 'message' AND event_key IN (%s);" % wamids)
+    return "\n".join(ordens + ["COMMIT;"])
 '''
+
+#: Os avisos que falam dos contactos (ou da conversa deles) e que um consumidor subscrito ainda nao tratou. As
+#: subscricoes leem-se da base, com as condicoes do `SQL_A_REPOR`. Uma entrada aberta na fila de mortos ja falhou e nao espera.
+SQL_POR_TRATAR = """
+SELECT s.consumer, o.tipo, o.event_id
+  FROM platform.events_outbox o
+  JOIN platform.evt_subscricoes s ON s.tipo = o.tipo AND s.activo AND o.envelope->'finalidades' ? s.finalidade
+ WHERE o.tenant_id = '%(tenant)s' AND o.criado_at >= '%(desde)s'
+   AND EXISTS (SELECT 1 FROM platform.contacts k
+                 LEFT JOIN platform.conversations v ON v.contact_id = k.contact_id
+                WHERE k.contact_id IN (%(lista)s)
+                  AND (strpos(o.envelope::text, k.contact_id::text) > 0 OR strpos(o.envelope::text, v.id::text) > 0))
+   AND NOT EXISTS (SELECT 1 FROM platform.events_consumed c WHERE c.consumer = s.consumer AND c.event_id = o.event_id)
+   AND NOT EXISTS (SELECT 1 FROM platform.events_dlq d
+                    WHERE d.consumer = s.consumer AND d.event_id = o.event_id AND d.estado <> 'reprocessada')
+ ORDER BY o.criado_at, s.consumer;
+"""
 
 CORPO = r'''
 import random, time
@@ -235,6 +273,11 @@ import random, time
 ESPACO = ESPEC["espaco"]["metadata"]["name"]
 TENANT = ESPEC["tenant"]
 PRAZO = ESPEC["prazo"]
+TENTATIVAS_DA_LIMPEZA = 3
+#: *Proposta*: cobre as primeiras tentativas de um consumidor, e nao as ultimas (cerca de 12 min).
+ESPERA_DOS_AVISOS = 180
+#: *Proposta*: a 2026-12-24 duas respostas atrasadas sairam com 17 s de intervalo (`docs/evidencia/KAM-396.md`, seccao 2).
+SOSSEGO = 30
 #: Segundos para a base e os contadores acertarem no passo da desistencia (KAM-457; *proposta*).
 ACERTO = 30
 TRACO = secrets.token_hex(6)
@@ -595,6 +638,34 @@ def jornada_da_desistencia(antes):
         raise Falhou("P6: %d envio(s) recusados pela Graph e so %d contado(s) para o alerta" % (falhadas, subiu))
 
 
+def esperar_pelos_avisos(lista, desde):
+    """`SOSSEGO` segundos seguidos sem avisos por tratar: um turno do Assistente ainda a correr nao tem aviso na base, e
+    so se ve quando a resposta nasce. Com o prazo esgotado levanta, e **os dados ficam**: apaga-los punha na fila de
+    mortos os avisos que falta tratar."""
+    fim, limpo = time.monotonic() + ESPERA_DOS_AVISOS, None
+    while True:
+        faltam = sql("/*q:por-tratar*/" + ESPEC["por_tratar"] % {"tenant": TENANT, "desde": desde, "lista": lista})
+        agora = time.monotonic()
+        if faltam and agora >= fim:
+            raise Falhou("nada se apagou na base: %d aviso(s) por tratar ao fim de %d s (%s); contactos: %s" % (
+                len(faltam), ESPERA_DOS_AVISOS, ", ".join(" ".join(f) for f in faltam[:5]), lista))
+        limpo = None if faltam else (agora if limpo is None else limpo)
+        if limpo is not None and agora - limpo >= SOSSEGO:
+            return
+        time.sleep(5)
+
+
+def apagar(ordens):
+    """Repete so quando a base cortou por prazo: uma resposta atrasada ainda estava a sair."""
+    for tentativa in range(1, TENTATIVAS_DA_LIMPEZA + 1):
+        try:
+            return sql("/*q:limpar*/\n" + ordens)
+        except Falhou as erro:
+            if "timeout" not in str(erro) or tentativa == TENTATIVAS_DA_LIMPEZA:
+                raise
+            time.sleep(5)
+
+
 def limpar():
     """A conversa do Chatwoot e as linhas de cada contacto. Corre sempre, e diz o que ficou."""
     contactos = [c for c in clientes if c.contacto]
@@ -602,10 +673,9 @@ def limpar():
     if not contactos:
         return feito
     lista = ", ".join("'%s'" % c.contacto for c in contactos)
-    # A saida acalma antes de apagar: um envio atrasado nao recriava a linha depois da limpeza.
+    # A saida acalma antes de apagar, e os avisos tratam-se: um aviso cuja resposta ja nao existe acaba na fila de mortos.
     finais = ESPEC["aceites"] + ("failed", "suppressed_by_human")
     esperar(lambda: not [l for c in contactos for l in c.saida_desde(c.escritas[0]) if l[1] not in finais], 30)
-    time.sleep(5)
     passagens = [l[0] for l in sql("/*q:todas-passagens*/ SELECT h.handoff_id FROM platform.handoffs h "
                                    "JOIN platform.conversations c ON c.id = h.conversation_id "
                                    "WHERE c.contact_id IN (%s);" % lista)]
@@ -618,20 +688,10 @@ def limpar():
             feito["chatwoot"] = json.loads(r.stdout.strip().splitlines()[-1])
         except (IndexError, ValueError):
             feito["chatwoot"] = {"erro": "codigo %d" % r.returncode}
-    # Numa transaccao: ou sai tudo, ou nada, e diz-se.
-    ordens = ["BEGIN;"]
-    for tabela in ESPEC["limpeza"]:
-        if tabela == "handoffs":
-            ordens.append("DELETE FROM platform.handoffs WHERE conversation_id IN "
-                          "(SELECT id FROM platform.conversations WHERE contact_id IN (%s));" % lista)
-        else:
-            ordens.append("DELETE FROM platform.%s WHERE contact_id IN (%s);" % (tabela, lista))
-    # A entrada (`inbound_events`, sem tenant nem contacto): o `event_key` de uma mensagem e o `wamid`.
+    # So agora, junto do DELETE: o passo do Chatwoot demora, e uma resposta podia nascer entretanto.
+    esperar_pelos_avisos(lista, min(c.escritas[0] for c in contactos))
     wamids = ", ".join("'%s'" % w for c in clientes for w in c.wamids)
-    if wamids:
-        ordens.append("DELETE FROM platform.inbound_events WHERE kind = 'message' AND event_key IN (%s);" % wamids)
-    ordens.append("COMMIT;")
-    sql("/*q:limpar*/\n" + "\n".join(ordens))
+    apagar(ordens_da_limpeza(ESPEC["limpeza"], lista, wamids))
     feito["contactos_restantes"] = int(um("/*q:restante*/ SELECT count(*) FROM platform.contacts "
                                           "WHERE contact_id IN (%s);" % lista) or 0)
     return feito
@@ -674,6 +734,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
         "aceites": list(ACEITES),
         "recusas": list(RECUSAS_DO_DESTINO),
         "limpeza": list(LIMPEZA),
+        "por_tratar": SQL_POR_TRATAR,
         "admin": configuracao["POSTGRES_USER"],
         "base": configuracao["KAMBA_DB_NAME"],
         "ruby": RUBY,
@@ -700,7 +761,7 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     else:
         kubectl = ["k3s", "kubectl"]
         transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, kubectl, configuracao), tempo=900)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, kubectl, configuracao), tempo=TEMPO_DO_GUIAO)
 
 
 def argumentos(analisador) -> None:
