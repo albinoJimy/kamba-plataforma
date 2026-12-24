@@ -471,6 +471,7 @@ export interface Dependencias {
   readonly meiosOferecidos?: readonly MeioDePagamento[];
   readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
+  readonly falhouAFicha?: () => void;
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
   /**
    * A autoridade do stock. Opcional: sem ela, o `createOrder` da *saga* não
@@ -1359,6 +1360,7 @@ export function operacoesDoCom(
           },
           contactos: deps.contactos ?? null,
           dados: deps.dadosDoCliente ?? null,
+          ...(deps.falhouAFicha === undefined ? {} : { falhouAFicha: deps.falhouAFicha }),
           agora: () => agora(),
         },
         ctx,

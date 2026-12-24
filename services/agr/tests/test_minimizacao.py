@@ -449,6 +449,15 @@ class TestTokens(unittest.TestCase):
                 self.assertEqual(minimo.texto, "o meu NIF e NIF_1, obrigado")
                 self.assertEqual(mapa.valores, {"NIF_1": nif})
 
+    def test_o_nif_de_quem_pede_factura_nao_passa_por_numero_de_negocio(self) -> None:
+        """Achado da revisao: «factura» reclamava o numero ao lado, e o NIF ia em claro."""
+        for frase in (
+            "quero a factura, contribuinte {}", "factura para {} por favor", "factura: {}", "a fatura em nome de {}",
+        ):
+            for nif in ("5417032198", "005 417 032 LA 041", "541 703 2198"):
+                with self.subTest(frase=frase, nif=nif):
+                    self.assertEqual(minimise(frase.format(nif), _ctx())[0].texto, frase.format("NIF_1"))
+
     def test_o_numero_do_bilhete_sai_com_a_mesma_marca(self) -> None:
         """Era um limite declarado do KAM-112: a forma e a do NIF de pessoa singular."""
         self.assertEqual(minimise("O meu BI e 003456789LA041", _ctx())[0].texto, "O meu BI e NIF_1")
@@ -457,7 +466,8 @@ class TestTokens(unittest.TestCase):
         """Data com hora, codigo de barras, referencia, preco e SKU: nenhum muda por causa do NIF."""
         for texto in (
             "entrega a 24 12 2026 10h", "codigo 5601234567890", "referencia 123 456 789",
-            "sao 1500000000 Kz", "quero o AB12345678", "quero 2 da CAM-001",
+            "quero o 100 200 3000", "SKU 1234567890", "encomenda 1234567890", "500\n200\n1500",
+            "factura de 1500000000 Kz", "factura, total 1500000000", "sao 1500000000 Kz", "quero o AB12345678", "quero 2 da CAM-001",
         ):
             with self.subTest(texto=texto):
                 self.assertNotIn("NIF_", minimise(texto, _ctx())[0].texto)

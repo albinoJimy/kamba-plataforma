@@ -55,6 +55,9 @@ export const CIFRA_DO_CAMPO: Readonly<Record<Campo, CampoCifrado>> = {
 /**
  * Durante quanto tempo umas observações ainda são as da encomenda que vem a seguir. *Proposta*.
  * Passada uma hora, o cliente está noutra compra, e perguntam-se outra vez.
+ *
+ * shortcut: as que ficam sem encomenda não se apagam sozinhas ao fim da hora, só com a seguinte,
+ * com o «cancelar» ou com o contacto; revê-se quando o parecer do KAM-104 fixar a conservação.
  */
 export const MINUTOS_DAS_OBSERVACOES = 60;
 
@@ -72,20 +75,22 @@ const EMAIL = /^[^\s@<>",;:]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$/i;
  */
 const NIF = /^(\d{10}|\d{9}[A-Z]{2}\d{3})$/;
 
-/** Um telemóvel angolano sem indicativo: nove algarismos, a começar por 9. */
-const MOVEL_NACIONAL = /^9\d{8}$/;
-const INTERNACIONAL = /^\+?([1-9]\d{9,14})$/;
+/** Um número angolano, com ou sem o indicativo: nove algarismos, móvel (9) ou fixo (2). */
+const DE_ANGOLA = /^(?:\+?244)?([29]\d{8})$/;
+/** De fora, só com o `+` ou o `00`: dez algarismos soltos são um NIF, e não um telefone. */
+const DE_FORA = /^\+([1-9]\d{8,14})$/;
 
 function telefone(bruto: string): string | null {
   const numero = bruto.replace(/[\s().-]/g, "").replace(/^00/, "+");
-  if (MOVEL_NACIONAL.test(numero)) return `244${numero}`;
-  return INTERNACIONAL.exec(numero)?.[1] ?? null;
+  const nacional = DE_ANGOLA.exec(numero)?.[1];
+  return nacional === undefined ? (DE_FORA.exec(numero)?.[1] ?? null) : `244${nacional}`;
 }
 
 /** O valor como se guarda, ou `null` se não serve para o campo. */
 export function normalizar(campo: Campo, bruto: string): string | null {
   // eslint-disable-next-line no-control-regex
-  const texto = bruto.normalize("NFC").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/ {2,}/g, " ").trim();
+  // Os caracteres de formato saem: um `U+202E` virava o nome ao contrário no ecrã do dono.
+  const texto = bruto.normalize("NFC").replace(/\p{Cf}/gu, "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/ {2,}/g, " ").trim();
   switch (campo) {
     case "nome":
       return (texto.match(LETRA) ?? []).length >= 2 && !/[\d@/]/.test(texto) && texto.length <= MAXIMO_DO_NOME

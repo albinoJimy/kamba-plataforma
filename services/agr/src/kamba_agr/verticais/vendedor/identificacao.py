@@ -27,6 +27,8 @@ from typing import Any, Final
 
 from ...dados_do_cliente import TEXTOS_POR_GUARDAR
 from ...guardas import regras
+from ...privacidade.detector import PADRAO_DE_NIF
+from ...privacidade.dicionarios import NOMES_PROPRIOS
 from ...saida import (
     BOTAO_APAGAR_DADOS,
     BOTAO_ESTE_NUMERO,
@@ -66,6 +68,9 @@ SALTAM_SE: Final = ("segundo_contacto", "email", "observacoes")
 #: Durante quanto tempo o que o cliente escreve ainda responde a pergunta. *Proposta*. Passada
 #: uma hora, um «Camisa azul» e um artigo, e nao um nome.
 PRAZO_DA_PERGUNTA_S: Final = 3_600
+#: Depois dela, ou com o cliente ja noutro assunto, so conta o que nao pode ser outra coisa: um nome
+#: conhecido, um NIF, um email, um telefone. *Proposta*, a janela da Meta.
+PRAZO_DO_INEQUIVOCO_S: Final = 86_400
 
 #: As intencoes que nao largam a pergunta: respondem-se, e o cliente volta a ela.
 _NAO_FECHAM: Final = ("info_loja", "encomenda", "pagamento_estado")
@@ -92,10 +97,12 @@ _SALTA: Final = re.compile(
     r"(?:\W+(?:obrigad[oa]|por favor|pfv))*\W*$"
 )
 #: A resposta escrita a «pode contactá-lo neste número?»: so palavras destas, e uma das que decidem.
-_DO_SIM: Final = frozenset("sim ok okay claro certo este esse mesmo pode confirmo confirmar serve".split())
+_DO_SIM: Final = frozenset(
+    "sim ok okay claro certo certeza este esse mesmo pode confirmo confirmar serve bem isso exacto perfeito".split()
+)
 _A_VOLTA_DO_NUMERO: Final = _DO_SIM | frozenset(
     "nao outro um o e ser usa usar usem use podem quero prefiro tenho numero whatsapp do no por favor pfv "
-    "obrigado obrigada proprio aqui".split()
+    "obrigado obrigada proprio aqui esta que com meu".split()
 )
 
 _LETRA: Final = re.compile(r"[^\W\d_]")
@@ -105,11 +112,31 @@ _NAO_E_NOME: Final = frozenset(
     "whatsapp nome qual quem como porque isso nada continuar seguinte feito pronto esta bem obrigado "
     "obrigada por favor meu minha o a e de do da eu aqui email saltar tudo ja entao".split()
 )
-_NIF: Final = re.compile(r"(?:\d{10}|\d{9}[A-Z]{2}\d{3})")
-_TELEFONE: Final = re.compile(r"(?:\+|00)?\d{9,15}")
+#: Como comeca uma frase que nao e um nome: uma pergunta, um pedido, um adiamento.
+_COMECA_UMA_FRASE: Final = frozenset(
+    "quem como porque para quando onde qual quais que quanto quantos quanta quantas agora depois antes mais "
+    "espera espere esperem aguarda aguarde calma apaga apague apaguem quero queria preciso precisa posso pode "
+    "podem podes vou vais vai tem tens ha ajuda ajude ajudem manda mande mandem volta voltar ver vem fala falar "
+    "diz diga digam ja nao nem so sem com se eu tu voce voces isto isso esse essa este esta o a os as um uma "
+    "meu minha e é parar para sair boa bom muito muita obrigado obrigada desculpa desculpe desisto deixa "
+    "quanto custa compra comprar entrega entregar paguei pagar".split()
+)
+#: Palavras de ligacao de um nome: um pedaco que comece por uma continua o de antes.
+_LIGA_O_NOME: Final = ("da", "de", "do", "das", "dos", "e")
+#: O que se cola a seguir a apresentacao: «chamo-me Ana e quero saber o preço».
+_ACABA_O_NOME: Final = re.compile(r"[,;.!?\n]|\s(?:e (?:quero|queria|preciso|gostava|tenho|vou)|mas|quero|queria)\b")
+_DUVIDA: Final = re.compile(
+    r"[a-z]\W*\?|^\W*(?:(?:e |mas )?(?:para que|por ?que|quem|o que|como assim|e (?:seguro|obrigatorio|preciso|mesmo preciso)))\b"
+)
+#: Um telefone: nove algarismos de Angola, com ou sem o indicativo, ou um de fora com o `+` ou o
+#: `00`. Dez algarismos soltos sao um NIF. A regra do `contrato.ts` do COM.
+_TELEFONE: Final = re.compile(r"(?:(?:\+|00)?244)?[29]\d{8}|(?:\+|00)[1-9]\d{8,14}")
+_ALGARISMOS: Final = re.compile(r"\+?\d[\d\s().-]*\d")
 _EMAIL: Final = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
-#: O tecto das palavras de um nome. *Proposta*. Acima dele e uma frase.
+#: O tecto das palavras de um nome. *Proposta*. Acima dele e uma frase, a nao ser que comece por um
+#: nome proprio conhecido, ou que todas as palavras levem maiuscula; e esse tem tambem um tecto.
 _PALAVRAS_DO_NOME: Final = 7
+_PALAVRAS_DE_UM_NOME_COMPRIDO: Final = 14
 
 #: «apaguem os meus dados», «quero eliminar as minhas informações», «apaga o meu número».
 _PEDE_APAGAR: Final = re.compile(
@@ -125,7 +152,7 @@ _NAO: Final = re.compile(r"^\W*(?:nao|deixa(?: estar)?|esquece)(?:\W+(?:quero|ap
 class Lida:
     """O que uma mensagem respondeu. `valor` so vive neste turno.
 
-    `tipo`: `dado`, `whatsapp`, `saltado`, `outro`, `invalido` ou `recusa`.
+    `tipo`: `dado`, `whatsapp`, `saltado`, `outro`, `invalido`, `duvida` ou `recusa`.
     """
 
     tipo: str
@@ -163,21 +190,36 @@ def _quer_outra_coisa(texto: str) -> bool:
 
 
 def _nome(texto: str) -> tuple[str | None, bool]:
-    """`(nome, apresentou-se)`. O COM volta a conferi-lo, e e ele que decide."""
+    """`(nome, inequivoco)`. O COM volta a conferi-lo, e e ele que decide."""
     limpo = re.sub(r"\s+", " ", texto).strip(" .,!;:\n\t")
     # Os acentos tiram-se letra a letra, e as posicoes sao as mesmas.
     achado = _APRESENTA_SE.match(sem_acento_minusculo(limpo))
     if achado is not None:
         limpo = limpo[achado.end() :].strip(" .,!;:")
+        if (fim := _ACABA_O_NOME.search(sem_acento_minusculo(limpo))) is not None:
+            limpo = limpo[: fim.start()].strip()
     palavras = re.findall(r"[a-z]+", sem_acento_minusculo(limpo))
     serve = (
         len(_LETRA.findall(limpo)) >= 2
         and not re.search(r"[\d@/?]", limpo)
-        and len(limpo.split()) <= _PALAVRAS_DO_NOME
         and not all(p in _NAO_E_NOME for p in palavras)
-        and palavras[:1] != ["nao"]
+        and palavras[0] not in _COMECA_UMA_FRASE
     )
-    return (limpo if serve else None), achado is not None
+    if not serve:
+        return None, False
+    if achado is not None:
+        return limpo, len(palavras) <= _PALAVRAS_DE_UM_NOME_COMPRIDO
+    fortes = [p for p in limpo.split() if sem_acento_minusculo(p) not in _LIGA_O_NOME]
+    inequivoco = 2 <= len(palavras) <= _PALAVRAS_DE_UM_NOME_COMPRIDO and (
+        palavras[0] in NOMES_PROPRIOS or (len(fortes) > 1 and all(p[0].isupper() for p in fortes))
+    )
+    return (limpo if inequivoco or len(palavras) <= _PALAVRAS_DO_NOME else None), inequivoco
+
+
+def _conhecido(nome: str) -> bool:
+    """Um nome de duas palavras ou mais, a comecar por um nome proprio da lista."""
+    palavras = re.findall(r"[a-z]+", sem_acento_minusculo(nome))
+    return len(palavras) > 1 and palavras[0] in NOMES_PROPRIOS
 
 
 def _que_numero(dito: str) -> str | None:
@@ -190,25 +232,37 @@ def _que_numero(dito: str) -> str | None:
     return "whatsapp" if palavras & _DO_SIM else None
 
 
-def _compacto(texto: str) -> str:
-    return re.sub(r"[\s().-]", "", texto)
+def _telefone(texto: str) -> str | None:
+    """O unico numero de telefone da frase: «o meu número é 923 111 222»."""
+    achados = _ALGARISMOS.findall(texto)
+    if len(achados) != 1 or not _TELEFONE.fullmatch(re.sub(r"[\s().-]", "", achados[0])):
+        return None
+    return str(achados[0])
+
+
+def _mal_dito(texto: str, campo: str) -> Lida:
+    return Lida("duvida" if _DUVIDA.search(sem_acento_minusculo(texto)) else "invalido", campo)
 
 
 def _ler_nome(texto: str) -> Lida | None:
-    nome, apresentou_se = _nome(texto)
-    if nome is not None and apresentou_se:
+    nome, inequivoco = _nome(texto)
+    # Antes dos assuntos: «Domingos Preço» e «Osvaldo Remédio» sao pessoas.
+    if nome is not None and inequivoco:
         return Lida("dado", "nome", nome)
     if _RECUSA.match(sem_acento_minusculo(texto)):
         return Lida("recusa", "nome")
-    if _quer_outra_coisa(texto) or len(texto.split()) > _PALAVRAS_DO_NOME:
+    if not _segue(texto) or _quer_outra_coisa(texto):
         return None
-    return Lida("invalido", "nome") if nome is None or e_saudacao(texto) else Lida("dado", "nome", nome)
+    if nome is None or e_saudacao(texto):
+        # Uma frase comprida e outra conversa, e o modelo que a leia.
+        return None if len(texto.split()) > _PALAVRAS_DO_NOME else _mal_dito(texto, "nome")
+    return Lida("dado", "nome", nome)
 
 
 def _ler_numero(texto: str, passo: str) -> Lida | None:
     dito = sem_acento_minusculo(texto)
-    if _TELEFONE.fullmatch(_compacto(texto)):
-        return Lida("dado", "numero", texto)
+    if (telefone := _telefone(texto)) is not None and not _quer_outra_coisa(texto):
+        return Lida("dado", "numero", telefone)
     qual = _que_numero(dito)
     if passo == "numero" and qual is not None:
         return Lida(qual, "numero")
@@ -217,18 +271,26 @@ def _ler_numero(texto: str, passo: str) -> Lida | None:
             return Lida("recusa", "numero")
         if qual == "whatsapp" and {"este", "esse", "mesmo", "whatsapp"} & set(dito.split()):
             return Lida(qual, "numero")
-    if _quer_outra_coisa(texto):
-        return None
-    # Quem corrige o nome a seguir: «Ana», e logo depois «Ana Maria da Costa».
-    nome, apresentou_se = _nome(texto)
-    ditas = set(re.findall(r"[a-z]+", dito))
-    if nome is not None and (apresentou_se or (len(nome.split()) > 1 and not ditas & _DO_NUMERO)):
+    # Quem corrige o nome a seguir: «Ana», e logo depois «Ana Maria da Costa». So o que e mesmo um nome.
+    nome, inequivoco = _nome(texto)
+    if nome is not None and inequivoco:
         return Lida("dado", "nome", nome)
-    return Lida("invalido", "numero")
+    return None if _quer_outra_coisa(texto) else _mal_dito(texto, "numero")
 
 
-#: Palavras que so se dizem a falar do numero, e nunca num nome.
-_DO_NUMERO: Final = _NAO_E_NOME - {"o", "a", "e", "de", "do", "da", "por"}
+def _segue(texto: str) -> bool:
+    """`False` no que as guardas travam: segue o caminho delas."""
+    return regras.veredicto_por_regras(texto) in (None, "ok")
+
+
+def _inequivoca(passo: str, texto: str) -> Lida | None:
+    """A resposta que so pode ser a esta pergunta, chegue quando chegar."""
+    lida = ler_resposta(passo, texto) if passo != "observacoes" else None
+    if lida is None or lida.tipo != "dado" or lida.valor is None:
+        return None
+    if lida.campo != "nome" or _conhecido(lida.valor) or _APRESENTA_SE.match(sem_acento_minusculo(texto)):
+        return lida
+    return None
 
 
 def ler_resposta(passo: str, texto: str) -> Lida | None:
@@ -236,21 +298,24 @@ def ler_resposta(passo: str, texto: str) -> Lida | None:
     if not texto.strip():
         return None
     dito = sem_acento_minusculo(texto)
-    if passo == "nif":
-        # Antes das guardas: o NIF de uma pessoa tem a forma do numero do bilhete dela.
-        nif = re.sub(r"^nif\W*", "", dito)
-        if _NIF.fullmatch(_compacto(nif).upper()):
-            return Lida("dado", "nif", nif)
-    if regras.veredicto_por_regras(texto) not in (None, "ok"):
-        return None
     if passo == "nome":
         return _ler_nome(texto)
+    if passo == "nif":
+        # Antes das guardas: o NIF de uma pessoa tem a forma do numero do bilhete dela.
+        juntos = re.sub(r"(?<=[0-9a-z])[ .-](?=[0-9])|(?<=[0-9])[ .-](?=[a-z]{2}[ .-]?[0-9]{3}\b)", "", dito)
+        achados = [a.group() for a in PADRAO_DE_NIF.finditer(juntos)] or [
+            a.group() for a in PADRAO_DE_NIF.finditer(dito)
+        ]
+        if len(achados) == 1:
+            return Lida("dado", "nif", achados[0])
+    if not _segue(texto):
+        return None
     if passo in ("numero", OUTRO_NUMERO):
         return _ler_numero(texto, passo)
     if passo == "nif":
         if _RECUSA.match(dito):
             return Lida("recusa", "nif")
-        return None if _quer_outra_coisa(texto) else Lida("invalido", "nif")
+        return None if _quer_outra_coisa(texto) else _mal_dito(texto, "nif")
     if passo in SALTAM_SE:
         if _SALTA.match(dito):
             return Lida("saltado", passo)
@@ -258,9 +323,9 @@ def ler_resposta(passo: str, texto: str) -> Lida | None:
             return None if _e_uma_ordem(texto) else Lida("dado", passo, texto)
         if passo == "email" and (achado := _EMAIL.search(texto)):
             return Lida("dado", passo, achado.group().strip(".,;"))
-        if passo == "segundo_contacto" and _TELEFONE.fullmatch(_compacto(texto)):
-            return Lida("dado", passo, texto)
-        return None if _quer_outra_coisa(texto) else Lida("invalido", passo)
+        if passo == "segundo_contacto" and (telefone := _telefone(texto)) is not None:
+            return Lida("dado", passo, telefone)
+        return None if _quer_outra_coisa(texto) else _mal_dito(texto, passo)
     return None
 
 
@@ -268,12 +333,24 @@ def ler_resposta(passo: str, texto: str) -> Lida | None:
 
 
 def _aberta(estado: Mapping[str, Any], turn_id: Any, agora: float) -> Mapping[str, Any] | None:
-    """A pergunta a que este turno responde. A de antes, se o turno se repete."""
+    """A pergunta a que este turno responde. A de antes, se o turno se repete.
+
+    `so_inequivoco` diz que ja venceu, ou que o cliente mudou de assunto.
+    """
     pergunta = estado.get("identificacao") or {}
-    if pergunta.get("mudado_em") == turn_id:
-        pergunta = pergunta.get("antes") or {}
-    vale = pergunta.get("passo") and agora - float(pergunta.get("em") or 0) <= PRAZO_DA_PERGUNTA_S
-    return pergunta if vale else None
+    repetido = pergunta.get("mudado_em") == turn_id
+    if repetido or pergunta.get("largada"):
+        pergunta = dict(pergunta.get("antes") or {}, largada=not repetido)
+    if not pergunta.get("passo"):
+        return None
+    ha = agora - float(pergunta.get("em") or 0)
+    if ha > PRAZO_DO_INEQUIVOCO_S:
+        return None
+    return dict(pergunta, so_inequivoco=ha > PRAZO_DA_PERGUNTA_S or bool(pergunta.get("largada")))
+
+
+def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
+    return (_inequivoca if aberta["so_inequivoco"] else ler_resposta)(aberta["passo"], texto)
 
 
 def separar(
@@ -282,11 +359,14 @@ def separar(
     """Quais dos textos de um lote sao dados do cliente. O `turno.py` tira-os da janela.
 
     `guardado` sao os valores do *checkpoint*, antes de o turno correr.
+
+    shortcut: so le o texto escrito, e o `stt.texto` de um audio nao passa por aqui; revê-se quando se
+    ligar a transcricao de voz.
     """
     aberta = _aberta(guardado, turn_id, agora)
     if aberta is None:
         return (False,) * len(textos)
-    return tuple(ler_resposta(aberta["passo"], t) is not None for t in textos)
+    return tuple(_ler(aberta, t) is not None for t in textos)
 
 
 def _respostas(deps: Dependencias, estado: Mapping[str, Any]) -> list[Lida]:
@@ -295,7 +375,7 @@ def _respostas(deps: Dependencias, estado: Mapping[str, Any]) -> list[Lida]:
     if aberta is None or not por_guardar:
         return []
     ordem = [i for i in estado.get("mensagens_do_turno") or () if i in por_guardar]
-    return [lida for i in ordem if (lida := ler_resposta(aberta["passo"], por_guardar[i])) is not None]
+    return [lida for i in ordem if (lida := _ler(aberta, por_guardar[i])) is not None]
 
 
 def so_dados(estado: Mapping[str, Any]) -> bool:
@@ -327,6 +407,10 @@ async def no_classify(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str
     """O delta de um turno sobre os dados do cliente, ou `None`. Sem modelo, e tambem degradado."""
     if deps.dados_do_cliente is None:
         return None
+    feito = estado.get("identificacao") or {}
+    if feito.get("mudado_em") == estado["turn_id"] and feito.get("apagou"):
+        # O mesmo turno outra vez: a primeira resposta pode nao ter saido.
+        return {"intent": "outro", "apagar_dados": feito["apagou"]}
     botao = _botao_do_turno(estado)
     if botao in (BOTAO_APAGAR_DADOS, BOTAO_NAO_APAGAR_DADOS):
         return await _apagar(deps, estado, botao == BOTAO_APAGAR_DADOS)
@@ -353,7 +437,11 @@ async def _apagar(deps: Dependencias, estado: Mapping[str, Any], quer: bool) -> 
             desfecho = "apagados"
         except Exception:  # noqa: BLE001 — a porta ja o registou, e diz-se ao cliente
             desfecho = "por_apagar"
-    return {"intent": "outro", "apagar_dados": desfecho, "identificacao": None}
+    return {
+        "intent": "outro",
+        "apagar_dados": desfecho,
+        "identificacao": {"mudado_em": estado["turn_id"], "apagou": desfecho},
+    }
 
 
 def fechar_a_pergunta(estado: Mapping[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
@@ -365,7 +453,7 @@ def fechar_a_pergunta(estado: Mapping[str, Any], delta: dict[str, Any]) -> dict[
         or delta.get("intent") in (*_NAO_FECHAM, "confirmar")
     ):
         return delta
-    return dict(delta, identificacao=_fechada(estado, aberta))
+    return dict(delta, identificacao={**_fechada(estado, aberta), "largada": True})
 
 
 def resposta_ao_apagar(estado: Mapping[str, Any]) -> tuple[str, tuple[str, ...]] | None:
@@ -374,7 +462,10 @@ def resposta_ao_apagar(estado: Mapping[str, Any]) -> tuple[str, tuple[str, ...]]
     if desfecho is None:
         return None
     if desfecho == "perguntar":
-        return TEXTOS_DOS_DADOS["apagar"], (BOTAO_APAGAR_DADOS, BOTAO_NAO_APAGAR_DADOS)
+        pergunta = TEXTOS_DOS_DADOS["apagar"]
+        if any(not (pede_apagar(t) or _so_cortesia(t)) for t in _mensagens_deste_turno(estado)):
+            pergunta = f"{TEXTOS_DOS_DADOS['outra_mensagem']}\n{pergunta}"
+        return pergunta, (BOTAO_APAGAR_DADOS, BOTAO_NAO_APAGAR_DADOS)
     return TEXTOS_DOS_DADOS[desfecho], (BOTAO_HUMANO,) if desfecho == "por_apagar" else ()
 
 
@@ -423,7 +514,7 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
         return None
     botao = _botao_do_turno(estado)
     if botao:
-        toque = _do_toque(aberta, botao)
+        toque = None if aberta.get("largada") else _do_toque(aberta, botao)
         respostas = [] if toque is None else [toque]
     else:
         respostas = _respostas(deps, estado)
@@ -431,14 +522,14 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
         return None
     passo = aberta["passo"]
     # Vale a ultima resposta util: quem escreveu dois nomes seguidos corrigiu o primeiro.
-    uteis = [r for r in respostas if r.tipo not in ("invalido", "recusa")]
-    lida = (uteis or respostas)[-1]
+    uteis = [r for r in respostas if r.tipo not in ("invalido", "duvida", "recusa")]
+    lida = _junta(uteis) if uteis else respostas[-1]
     notas = _notas(estado, passo, respostas, lida)
     if lida.tipo == "recusa":
         deps.dados_do_cliente.avisar("recusa")
         return _pergunta(deps, estado, aberta, passo, "recusa", *notas)
-    if lida.tipo == "invalido":
-        return _pergunta(deps, estado, aberta, passo, "invalido", *notas)
+    if lida.tipo in ("invalido", "duvida"):
+        return _pergunta(deps, estado, aberta, passo, lida.tipo, *notas)
     if lida.tipo == "outro":
         return _pergunta(deps, estado, aberta, OUTRO_NUMERO, None, *notas)
     try:
@@ -446,8 +537,13 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
             deps, estado, "guardar", campo=lida.campo, resposta=lida.tipo, valor=lida.valor
         )
         falta = await _chamar(deps, estado, "falta") if guardado else ()
+        if falta and (resto := _da_seguinte(estado, falta[0], respostas)) is not None:
+            # «Ana Maria» e «923 111 222» no mesmo lote: o numero ja responde a pergunta que vinha a seguir.
+            if await _chamar(deps, estado, "guardar", campo=resto.campo, resposta="dado", valor=resto.valor):
+                falta = await _chamar(deps, estado, "falta")
+                notas = tuple(n for n in notas if n != "outra_mensagem")
     except Exception:  # noqa: BLE001 — a porta ja o registou. Nao se avanca (criterio «Transitoria»)
-        return _pergunta(deps, estado, aberta, passo, "falha")
+        return _pergunta(deps, estado, aberta, passo, "falha", *notas)
     if not guardado:
         return _pergunta(deps, estado, aberta, passo, "invalido", *notas)
     if falta:
@@ -463,18 +559,63 @@ async def tratar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any
     }
 
 
+def _junta(uteis: Sequence[Lida]) -> Lida:
+    """A resposta de um lote. Os pedacos de um nome juntam-se; de dois nomes inteiros vale o ultimo."""
+    ultima = uteis[-1]
+    if ultima.tipo != "dado" or ultima.campo not in ("nome", "observacoes"):
+        return ultima
+    ditos = [r.valor or "" for r in uteis if r.campo == ultima.campo and r.tipo == "dado"]
+    if ultima.campo == "observacoes":
+        return Lida("dado", "observacoes", "; ".join(ditos))
+    nome = ditos[0]
+    for dito in ditos[1:]:
+        palavras = dito.split()
+        continua = sem_acento_minusculo(palavras[0]) in _LIGA_O_NOME or len(palavras) == 1
+        nome = f"{nome} {dito}" if continua and dito not in nome.split() else dito
+    return Lida("dado", "nome", nome)
+
+
+def _da_seguinte(estado: Mapping[str, Any], campo: str, respostas: Sequence[Lida]) -> Lida | None:
+    """O que o cliente ja respondeu, no mesmo lote, a pergunta que vinha a seguir."""
+    if campo == "observacoes" or len(respostas) < 2:
+        return None
+    por_guardar = TEXTOS_POR_GUARDAR.get()
+    lidas = [
+        lida
+        for i in estado.get("mensagens_do_turno") or ()
+        if i in por_guardar and (lida := _inequivoca(campo, por_guardar[i])) is not None and lida.campo == campo
+    ]
+    return lidas[-1] if lidas else None
+
+
+def _so_cortesia(texto: str) -> bool:
+    return e_saudacao(texto) or bool(_CORTESIA.match(sem_acento_minusculo(texto)))
+
+
 def _notas(
     estado: Mapping[str, Any], passo: str, respostas: Sequence[Lida], lida: Lida
 ) -> tuple[str, ...]:
-    nomes = {r.valor for r in respostas if r.campo == "nome" and r.tipo == "dado"}
-    trocou = lida.campo == "nome" and lida.tipo == "dado" and (len(nomes) > 1 or passo != "nome")
+    nomes = [r.valor for r in respostas if r.campo == "nome" and r.tipo == "dado"]
+    trocou = lida.campo == "nome" and lida.tipo == "dado" and (
+        passo != "nome" or any(n and n not in (lida.valor or "") for n in nomes)
+    )
     # As outras mensagens do lote nao se perdem caladas (I1).
     ids = [i for i in estado.get("mensagens_do_turno") or () if i not in TEXTOS_POR_GUARDAR.get()]
-    por_tratar = bool(ids) and any(
-        not (e_saudacao(t) or _CORTESIA.match(sem_acento_minusculo(t)))
-        for t in _mensagens_deste_turno(dict(estado, mensagens_do_turno=ids))
+    por_tratar = (
+        bool(ids)
+        and any(not _so_cortesia(t) for t in _mensagens_deste_turno(dict(estado, mensagens_do_turno=ids)))
+    ) or (
+        lida.tipo not in ("invalido", "duvida") and any(r.tipo in ("invalido", "duvida") for r in respostas)
     )
-    return (*(("nome_trocado",) if trocou else ()), *(("outra_mensagem",) if por_tratar else ()))
+    # Uma pergunta ou uma mudanca do pedido, escrita como observacao, guarda-se e diz-se.
+    a_rever = lida.campo == "observacoes" and lida.tipo == "dado" and (
+        "?" in (lida.valor or "") or intencao_por_regras(lida.valor or "") in ("comprar", "preco_stock", "info_loja")
+    )
+    return (
+        *(("nome_trocado",) if trocou else ()),
+        *(("observacoes_a_rever",) if a_rever else ()),
+        *(("outra_mensagem",) if por_tratar else ()),
+    )
 
 
 def _fechada(estado: Mapping[str, Any], aberta: Mapping[str, Any]) -> dict[str, Any]:
@@ -534,18 +675,20 @@ def blocos_da_pergunta(estado: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
     pergunta = estado.get("identificacao") or {}
     passo, motivo = pergunta["passo"], pergunta.get("motivo")
     textos = [TEXTOS_DOS_DADOS[nota] for nota in pergunta.get("notas") or ()]
+    campo = "numero" if passo == OUTRO_NUMERO else passo
     if motivo == "falha":
         textos.append(TEXTOS_DOS_DADOS["falha"])
+    elif motivo == "duvida" and campo != "nome":
+        textos += [TEXTOS_DOS_DADOS["duvida"], TEXTOS_DOS_DADOS[passo]]
     else:
-        campo = "numero" if passo == OUTRO_NUMERO else passo
         textos.append(TEXTOS_DOS_DADOS[passo if motivo is None else f"{campo}_{motivo}"])
     blocos = [{"type": "text", "text": "\n".join(textos)}]
-    if motivo == "recusa":
-        blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
-    elif passo == "numero":
-        blocos.append(perguntar("numero_do_cliente", ids=(BOTAO_ESTE_NUMERO, BOTAO_OUTRO_NUMERO)))
-    elif passo == OUTRO_NUMERO:
-        blocos.append(perguntar("numero_do_cliente", ids=(BOTAO_ESTE_NUMERO,)))
+    if passo in ("numero", OUTRO_NUMERO):
+        ids = (BOTAO_ESTE_NUMERO, BOTAO_OUTRO_NUMERO) if passo == "numero" else (BOTAO_ESTE_NUMERO,)
+        colega = (BOTAO_HUMANO,) if motivo == "recusa" else ()
+        blocos.append(perguntar("numero_do_cliente", ids=ids, saidas=colega))
     elif passo in SALTAM_SE:
         blocos.append(perguntar("dado_opcional", ids=(f"{PREFIXO_DE_SALTAR}{passo}",)))
+    elif motivo is not None and motivo != "falha":
+        blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
     return tuple(blocos)

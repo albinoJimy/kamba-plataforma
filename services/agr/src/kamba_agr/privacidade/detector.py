@@ -111,16 +111,29 @@ EMAIL_PADRAO: Final = re.compile(
 #: partir das *fixtures*, nao fonte primaria.
 BSUID_PADRAO: Final = re.compile(r"\b[a-z]{2}\.[a-z0-9]{6,128}\b")
 
-#: O padrao do NIF: o numero do bilhete de identidade (nove algarismos, duas letras, tres
-#: algarismos), ou dez algarismos, seguidos ou em grupos de tres e quatro. INDICIO
-#: (`docs/minimizacao.md` §5). As mesmas formas do `services/com/src/clientes/contrato.ts`, que as
-#: guarda. Nao se aceitam grupos de dois: «24 12 2026 10» e uma data com hora.
-PADRAO_DE_NIF: Final = re.compile(
-    r"(?<![0-9a-z])(?:"
-    r"[0-9]{3}[\s.\-]?[0-9]{3}[\s.\-]?[0-9]{3}[\s.\-]?[a-z]{2}[\s.\-]?[0-9]{3}"
-    r"|[0-9]{10}|[0-9]{4}[\s.\-][0-9]{3}[\s.\-][0-9]{3}|[0-9]{3}[\s.\-][0-9]{3}[\s.\-][0-9]{4}"
-    r")(?![0-9a-z])"
+#: O NIF de um cidadao angolano: o numero do bilhete de identidade, nove algarismos, duas letras e
+#: tres algarismos. As letras no meio tornam-no inequivoco, e decide-se **antes** do
+#: `negocio.reclamar`: «factura 005 417 032 LA 041» perdia os algarismos para o contexto da factura.
+NIF_DE_PESSOA: Final = re.compile(
+    r"(?<![0-9a-z])[0-9]{3}[ .\-]?[0-9]{3}[ .\-]?[0-9]{3}[ .\-]?[a-z]{2}[ .\-]?[0-9]{3}(?![0-9a-z])"
 )
+
+#: Dez algarismos, seguidos ou em grupos, com quem os nomeia antes e sem moeda depois. Tambem
+#: antes do `reclamar`, pela mesma razao. Sem marcador, os grupos nao contam: «100 200 3000» sao tres
+#: numeros.
+_NIF_NOMEADO: Final = re.compile(
+    r"(?<![a-z])(?:nif|contribuinte|fiscal|facturas?|faturas?)\b(?:(?!total|valor)[^0-9]){0,24}?"
+    r"(?P<nif>[0-9]{10}|[0-9]{4}[ .\-][0-9]{3}[ .\-][0-9]{3}|[0-9]{3}[ .\-][0-9]{3}[ .\-][0-9]{4})"
+    r"(?![0-9a-z])(?!\s*(?:kz|akz|aoa|kwanza|usd|eur|[$€]))"
+)
+
+#: O padrao do NIF: dez algarismos seguidos, ou a forma do bilhete. INDICIO
+#: (`docs/minimizacao.md` §5). As mesmas formas do `services/com/src/clientes/contrato.ts`, que as
+#: guarda.
+PADRAO_DE_NIF: Final = re.compile(rf"(?<![0-9a-z])[0-9]{{10}}(?![0-9a-z])|{NIF_DE_PESSOA.pattern}")
+
+#: O que vem antes de um numero de dez algarismos que nao e um NIF.
+_NAO_E_NIF: Final = ("sku", "encomenda", "pedido", "codigo", "artigo", "ref")
 
 #: Os prefixos internacionais de Angola que um cliente escreve.
 #: `244` sozinho entra tambem: «244 912 345 678» aparece.
@@ -476,13 +489,25 @@ def detectar(
     inequivocos: list[Achado] = []
     _por_expressao(dobrado, texto, EMAIL_PADRAO, EMAIL, inequivocos, ())
     _por_expressao(dobrado, texto, BSUID_PADRAO, BSUID, inequivocos, ())
+    if padrao_de_nif is not None:
+        _por_expressao(dobrado, texto, NIF_DE_PESSOA, NIF, inequivocos, ())
+        for nomeado in _NIF_NOMEADO.finditer(dobrado):
+            inicio, fim = nomeado.span("nif")
+            if _aceitar(inequivocos, (), inicio, fim):
+                inequivocos.append(Achado(inicio, fim, NIF, texto[inicio:fim]))
     protegidos = tuple((a.inicio, a.fim) for a in inequivocos)
 
     reclamados = negocio.reclamar(texto, protegidos, contexto=contexto)
     achados: list[Achado] = list(inequivocos)
 
     if padrao_de_nif is not None:
-        _por_expressao(dobrado, texto, padrao_de_nif, NIF, achados, reclamados)
+        soltos: list[Achado] = []
+        _por_expressao(dobrado, texto, padrao_de_nif, NIF, soltos, reclamados)
+        achados += [
+            a
+            for a in soltos
+            if _aceitar(achados, (), a.inicio, a.fim) and not _contexto_antes(dobrado, a.inicio, _NAO_E_NIF)
+        ]
     _por_expressao(dobrado, texto, TELEFONE_PADRAO, TELEFONE, achados, reclamados)
     _por_expressao(dobrado, texto, TELEFONE_POR_EXTENSO, TELEFONE, achados, reclamados)
     _locais(dobrado, texto, achados, reclamados)

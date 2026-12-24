@@ -294,6 +294,52 @@ class TestAntesDaEncomenda(ComDados):
         self.assertEqual(self.com.ficha["nome"], ("dado", "Zuleica Maria Ndembo"))
         self.assertIn(T["nome_trocado"], self.texto)
 
+    def test_os_pedacos_de_um_nome_juntam_se(self) -> None:
+        self.confirmar()
+        self.lote("Ana", "Maria", "da Costa")
+        self.assertEqual(self.com.escritas, [("nome", "dado", "Ana Maria da Costa")])
+        self.assertEqual(self.texto, T["numero"])
+
+    def test_o_nome_e_o_numero_no_mesmo_lote(self) -> None:
+        self.confirmar()
+        self.lote(NOME, "923 111 222")
+        self.assertEqual(self.com.ficha, {"nome": ("dado", NOME), "numero": ("dado", "923 111 222")})
+        self.assertTrue(self.texto.startswith(T["completos"]), self.texto)
+
+    def test_o_nome_e_uma_duvida_no_mesmo_lote_nao_a_calam(self) -> None:
+        self.confirmar()
+        self.lote(NOME, "para quê?")
+        self.assertEqual(self.com.ficha["nome"], ("dado", NOME))
+        self.assertEqual(self.texto, f"{T['outra_mensagem']}\n{T['numero']}")
+
+    def test_uma_duvida_tem_resposta_e_a_saida_do_colega(self) -> None:
+        self.com.pede = ["nome", "numero", "nif"]
+        self.confirmar()
+        self.escreve("para quê?")
+        self.assertEqual((self.texto, self.botoes), (T["nome_duvida"], ("falar_com_humano",)))
+        self.escreve(NOME)
+        self.escreve("quem vê isto?")
+        self.assertEqual(self.texto, f"{T['duvida']}\n{T['numero']}")
+        self.toca(BOTAO_ESTE_NUMERO)
+        self.escreve("para quê?")
+        self.assertEqual((self.texto, self.botoes), (f"{T['duvida']}\n{T['nif']}", ("falar_com_humano",)))
+
+    def test_o_nome_que_chega_tarde_nao_fica_na_conversa(self) -> None:
+        self.confirmar()
+        self.conversa.relogio.avancar(3_700)
+        self.escreve("Ana Maria Ndembo")
+        self.assertEqual(self.com.ficha["nome"], ("dado", "Ana Maria Ndembo"))
+        self.assertNotIn("Ndembo", asyncio.run(self._historia()))
+        self.assertEqual(self.encomendas, 0)
+
+    def test_o_nif_escrito_depois_de_mudar_de_assunto_nao_fica_na_conversa(self) -> None:
+        self.com.pede = ["nif"]
+        self.confirmar()
+        self.escreve("quero um perfume rosa")
+        self.escreve(NIF)
+        self.assertEqual(self.com.ficha["nif"], ("dado", NIF))
+        self.assertNotIn(NIF, asyncio.run(self._historia()))
+
     def test_o_turno_repetido_responde_o_mesmo(self) -> None:
         self.confirmar()
         for _ in range(2):
@@ -357,6 +403,13 @@ class TestOsOpcionais(ComDados):
         self.assertEqual(self.texto, T["email_invalido"])
         self.assertEqual([titulo_do_botao(b) for b in self.botoes], ["Saltar"])
 
+    def test_as_observacoes_em_bocados_ficam_todas_e_uma_pergunta_diz_se(self) -> None:
+        self.toca(self.botoes[0])
+        self.toca(self.botoes[0])
+        self.lote("tocar à campainha", "quanto custa a entrega?")
+        self.assertEqual(self.com.ficha["observacoes"], ("dado", "tocar à campainha; quanto custa a entrega?"))
+        self.assertTrue(self.texto.startswith(T["observacoes_a_rever"]), self.texto)
+
     def test_cancelar_a_meio_larga_as_observacoes(self) -> None:
         self.toca(self.botoes[0])
         self.toca(self.botoes[0])
@@ -410,6 +463,17 @@ class TestApagar(ComDados):
         self.escreve("quero eliminar o meu nome")
         self.escreve("sim")
         self.assertEqual((self.texto, self.com.ficha), (T["apagados"], {}))
+
+    def test_o_turno_repetido_volta_a_dizer_que_apagou(self) -> None:
+        self.escreve("apaguem os meus dados")
+        self.lote("sim", wamid="wamid.apagar")
+        self.assertEqual(self.texto, T["apagados"])
+        self.lote("sim", wamid="wamid.apagar")
+        self.assertEqual(self.texto, T["apagados"])
+
+    def test_a_outra_mensagem_do_lote_nao_se_perde(self) -> None:
+        self.lote("apaguem os meus dados", "a que horas fecham?")
+        self.assertTrue(self.texto.endswith(f"{T['outra_mensagem']}\n{T['apagar']}"), self.texto)
 
     def test_o_com_em_baixo_nao_diz_que_apagou(self) -> None:
         self.com.caidas = {APAGAR}
@@ -465,7 +529,31 @@ class TestALeitura(unittest.TestCase):
     CASOS = (
         ("nome", "Ana", ("dado", "nome", "Ana")),
         ("nome", "bom dia, chamo-me João dos Santos", ("dado", "nome", "João dos Santos")),
-        ("nome", "O meu nome é Ana, obrigada", ("dado", "nome", "Ana, obrigada")),
+        ("nome", "O meu nome é Ana, obrigada", ("dado", "nome", "Ana")),
+        # Os achados da revisao. Nomes que se liam como outro assunto, e frases que se liam como nomes.
+        *(("nome", n, ("dado", "nome", n)) for n in (
+            "Maria da Conceição dos Santos Pereira da Silva", "Domingos Preço", "Osvaldo Remédio",
+            "Maria dos Remédios", "zuleica ndembo", "Fernando Pessoa",
+        )),
+        ("nome", "chamo-me Ana e quero saber o preço", ("dado", "nome", "Ana")),
+        ("nome", "sou a Ana", ("dado", "nome", "Ana")),
+        ("nome", "para quê?", ("duvida", "nome", None)),
+        ("nome", "quem vê isto", ("duvida", "nome", None)),
+        ("nome", "mas porquê?", ("duvida", "nome", None)),
+        ("nome", "agora não", ("invalido", "nome", None)),
+        ("nome", "espera um pouco", ("invalido", "nome", None)),
+        ("numero", "Boa ideia", ("invalido", "numero", None)),
+        ("numero", "volta atrás", ("invalido", "numero", None)),
+        ("numero", "está bem", ("whatsapp", "numero", None)),
+        ("numero", "claro que sim", ("whatsapp", "numero", None)),
+        ("numero", "o meu número é 923 111 222", ("dado", "numero", "923 111 222")),
+        ("numero", "usa o 923111222", ("dado", "numero", "923111222")),
+        ("numero", "222 123 456", ("dado", "numero", "222 123 456")),
+        ("numero", NIF, ("invalido", "numero", None)),
+        ("nif", f"o meu NIF é {NIF}", ("dado", "nif", NIF)),
+        ("nif", "541.703.2198", ("dado", "nif", "5417032198")),
+        ("nif", "005 417 032 LA 041", ("dado", "nif", "005417032la041")),
+        ("nif", "para quê?", ("duvida", "nif", None)),
         ("nome", "prefiro não dizer", ("recusa", "nome", None)),
         ("nome", "olá", ("invalido", "nome", None)),
         ("nome", "quero falar com um colega", None),

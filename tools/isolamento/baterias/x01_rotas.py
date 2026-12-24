@@ -710,7 +710,7 @@ registar_caso(
 #: encomenda do KAM-206, a referencia de pagamento do KAM-284, a mudanca de meio do KAM-400, as duas das
 #: definicoes da loja (KAM-425), as duas da importacao por CSV do KAM-390, as
 #: duas das zonas de entrega do KAM-396, as duas dos pontos de levantamento do KAM-397
-#: as cinco das devolucoes e do extracto do banco do KAM-404 e, as tres do carrinho
+#: as cinco das devolucoes e do extracto do banco do KAM-404, as tres do carrinho
 #: guardado do KAM-393 e, no fim, as tres dos dados do cliente do KAM-394.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",

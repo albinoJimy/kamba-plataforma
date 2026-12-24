@@ -378,6 +378,7 @@ const operacoes = operacoesDoCom({
     desfecho === "meio_aceite"
       ? log.info({ outcome: "encomenda_com_meio" })
       : log.warn({ outcome: "meio_por_confirmar", error_code: desfecho }),
+  falhouAFicha: () => log.error({ outcome: "ficha_do_cliente", error_code: "nao_abriu" }),
   avisoDaImportacao: (desfecho, codigo) =>
     codigo === undefined ? log.info({ outcome: desfecho }) : log.warn({ outcome: desfecho, error_code: codigo }),
   classificador,

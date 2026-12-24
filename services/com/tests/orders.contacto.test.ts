@@ -181,6 +181,15 @@ test("a operacao: sem a identidade e UPSTREAM_DOWN; contacto apagado e sem telef
   });
 });
 
+test("KAM-394: uma ficha que nao abre nao tira o telefone ao dono, e diz-se", async () => {
+  const { m } = montagem("paga");
+  let avisos = 0;
+  const dados = { dados: async () => await Promise.reject(new Error("a cifra nao abre")) };
+  const resultado = await contactoDaEncomenda({ ...m, dados, falhouAFicha: () => (avisos += 1) }, CTX_DONO, ORDEM);
+  assert.deepEqual(resultado, { tipo: "ok", valor: { orderId: ORDEM, telefoneMascarado: "••• ••• 789" } });
+  assert.equal(avisos, 1);
+});
+
 test("a operacao: se a auditoria falha, a decifra nao corre e o erro sobe", async () => {
   const { m, r } = montagem("paga");
   const contactos = m.contactos!;

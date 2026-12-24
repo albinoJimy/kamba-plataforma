@@ -467,19 +467,29 @@ TEXTOS_DOS_DADOS: Final = {
         "Sem o nome não consigo registar o pedido por aqui, e nada foi encomendado. O carrinho "
         "continua à sua espera. Pode escrever o nome, ou falar com um colega da loja."
     ),
+    "nome_duvida": (
+        "O nome serve para a loja saber de quem é o pedido e tratar dele. Quem o vê é a loja, e pode "
+        "pedir para o apagar quando quiser. Como se chama?"
+    ),
+    "duvida": (
+        "Serve só para a loja tratar dos seus pedidos. Quem o vê é a loja, e pode pedir para o apagar "
+        "quando quiser."
+    ),
     "nome_trocado": "Fiquei com o último nome que escreveu.",
-    "numero": "A loja pode contactá-lo neste número do WhatsApp sobre os seus pedidos?",
+    "numero": (
+        "A loja pode usar este número do WhatsApp para falar consigo sobre os seus pedidos?"
+    ),
     "outro_numero": (
-        "Escreva o número de telefone para onde a loja o pode contactar, ou toque em «Usar este "
+        "Escreva o número de telefone em que a loja pode falar consigo, ou toque em «Usar este "
         "número»."
     ),
     "numero_invalido": (
-        "Não consegui ler um número de telefone. Escreva só os algarismos, com o indicativo se "
-        "não for de Angola, ou toque em «Usar este número»."
+        "Não consegui ler um número de telefone. Escreva só os algarismos, ou comece por + e o "
+        "indicativo se não for de Angola. Pode também tocar em «Usar este número»."
     ),
     "numero_recusa": (
-        "Sem um número a loja não consegue tratar da entrega, e nada foi encomendado. Escreva "
-        "um número, ou pode falar com um colega da loja."
+        "Sem um número a loja não consegue tratar do pedido, e nada foi encomendado. Pode tocar em "
+        "«Usar este número», escrever outro, ou falar com um colega da loja."
     ),
     "nif": "A loja precisa do seu NIF para passar a factura. Escreva-o, por favor.",
     "nif_invalido": (
@@ -494,7 +504,8 @@ TEXTOS_DOS_DADOS: Final = {
         "Quer deixar outro número, para o caso de não atender? Escreva-o, ou toque em «Saltar»."
     ),
     "segundo_contacto_invalido": (
-        "Não consegui ler um número de telefone. Escreva só os algarismos, ou toque em «Saltar»."
+        "Não consegui ler um número de telefone. Escreva só os algarismos, ou comece por + e o "
+        "indicativo se não for de Angola. Pode também tocar em «Saltar»."
     ),
     "email": "Quer deixar um email? Escreva-o, ou toque em «Saltar».",
     "email_invalido": (
@@ -507,12 +518,14 @@ TEXTOS_DOS_DADOS: Final = {
     "observacoes_invalido": (
         "Essa mensagem é comprida demais. Escreva-a mais curta, ou toque em «Saltar»."
     ),
-    "outra_mensagem": (
-        "Vi também a sua outra mensagem. Escreva-a outra vez quando acabarmos o pedido."
+    "observacoes_a_rever": (
+        "Guardei a sua mensagem para a loja ler com o pedido, e o carrinho ficou como estava. Se era uma "
+        "pergunta ou uma mudança, escreva-a outra vez agora."
     ),
+    "outra_mensagem": "Vi também a sua outra mensagem. Escreva-a outra vez a seguir, por favor.",
     "falha": (
-        "Não consegui guardar a resposta agora, e nada foi encomendado. Escreva-a outra vez "
-        "daqui a pouco, por favor."
+        "Não consegui guardar a resposta agora, e nada foi encomendado. Responda outra vez daqui a "
+        "pouco, por favor."
     ),
     "indisponiveis": (
         "Não consegui avançar com o pedido agora, e nada foi encomendado. Toque outra vez em "
@@ -529,7 +542,7 @@ TEXTOS_DOS_DADOS: Final = {
     ),
     "apagados": (
         "Apaguei o nome, os contactos, o NIF e as observações que deu a esta loja. O pedido de "
-        "eliminação ficou registado, e a loja trata do resto da informação que tem sua."
+        "eliminação ficou registado, para a loja tratar do resto da informação que tem sua."
     ),
     "por_apagar": (
         "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco, ou fale com um "

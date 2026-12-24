@@ -172,6 +172,8 @@ export interface MontagemDoContacto {
   readonly contactos: LeitorDeContactos | null;
   /** KAM-394: quem abre o nome, o NIF e o resto. Ausente com a flag desligada. */
   readonly dados?: LeitorDosDados | null;
+  /** A ficha existe e não abriu: diz-se no registo, sem identificador nem valor. */
+  readonly falhouAFicha?: () => void;
   readonly agora: () => Date;
 }
 
@@ -225,6 +227,12 @@ export async function contactoDaEncomenda(
   const telefone = telefones === null ? null : telefoneDaEncomenda(telefones, m.agora());
   const contacto = { orderId: encomenda.orderId, telefoneMascarado: telefone === null ? null : mascarar(telefone) };
   if (m.dados === undefined || m.dados === null) return ok(contacto);
-  const dados = await m.dados.dados(validado.tenantId, encomenda.contactId, encomenda.orderId, auditar);
-  return ok({ ...contacto, dados });
+  try {
+    return ok({ ...contacto, dados: await m.dados.dados(validado.tenantId, encomenda.contactId, encomenda.orderId, auditar) });
+  } catch {
+    // Uma ficha que não abre não tira o telefone ao dono. A resposta vai sem `dados`, e o painel não
+    // diz que o cliente não os deu.
+    m.falhouAFicha?.();
+    return ok(contacto);
+  }
 }

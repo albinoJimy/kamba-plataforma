@@ -9499,7 +9499,7 @@ MUTACOES = [
     # O que o cliente respondeu ficava no *checkpoint* e ia ao modelo:
     # `test_o_nome_nao_fica_na_conversa_nem_nas_respostas`.
     ("dados do cliente: a resposta fica na conversa", DADOS_NO_AGR,
-     "return tuple(ler_resposta(aberta[\"passo\"], t) is not None for t in textos)",
+     "return tuple(_ler(aberta, t) is not None for t in textos)",
      "return tuple(False for t in textos)",
      "agr_unit"),
     # `test_transitoria_nao_avanca_e_pede_para_tentar_depois`.
@@ -9514,8 +9514,8 @@ MUTACOES = [
      "agr_unit"),
     # `test_timeout_nada_se_cria_e_a_pergunta_vence`.
     ("dados do cliente: a pergunta nunca vence", DADOS_NO_AGR,
-     "<= PRAZO_DA_PERGUNTA_S\n",
-     "<= 24 * PRAZO_DA_PERGUNTA_S\n",
+     "so_inequivoco=ha > PRAZO_DA_PERGUNTA_S or",
+     "so_inequivoco=ha > 24 * PRAZO_DA_PERGUNTA_S or",
      "agr_unit"),
     # `test_o_nif_detecta_se_por_omissao_nas_duas_formas`.
     ("dados do cliente: o NIF vai em claro ao modelo", "services/agr/src/kamba_agr/privacidade/minimizacao.py",

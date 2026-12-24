@@ -239,7 +239,7 @@ Os limiares não são requisitos cumpridos: são **propostas**, e o próprio cri
 
 A conversa passou a pedir o NIF, só nas lojas que o exigem para facturar, e um número que se pede
 não pode ir em claro para o modelo. O `detector.PADRAO_DE_NIF` deixou de ser `None` e apanha duas
-formas, com ou sem separadores entre os grupos:
+formas:
 
 | Forma | De quem | Estado |
 |---|---|---|
@@ -251,8 +251,12 @@ As formas vêm de fontes secundárias:
 [CDQ](https://meta.cdq.com/DataModel:CDQ/Business_Partner/Identifier/AO_TIN). Falta a fonte da AGT.
 São as mesmas que o `services/com/src/clientes/contrato.ts` aceita guardar.
 
-Decide-se depois dos números de negócio, como o telefone: um preço de dez algarismos com moeda fica
-como está. O número do bilhete, que era um limite declarado, sai agora com a marca `NIF_n`.
+**A forma do bilhete, e os dez algarismos com «NIF», «contribuinte» ou «factura» antes, decidem-se antes dos
+números de negócio**, como o e-mail e o BSUID: sem isso a «factura» reclamava o número ao lado. Um preço com moeda
+fica como está, e só com uma dessas palavras contam os grupos («541 703 2198»). Dez algarismos soltos
+decidem-se depois, e nunca a seguir a «SKU», «encomenda», «pedido», «código», «artigo» ou «ref». O número do
+bilhete, que era um limite declarado, sai agora com a marca `NIF_n`. **Vale sempre, com ou sem a flag do
+KAM-394.**
 
 **Duas barreiras, e esta é a segunda.** O que o cliente escreve em resposta à pergunta do NIF nem
 chega à janela do modelo: o `turno.py` põe `[dados do cliente]` no lugar dele antes de o grafo

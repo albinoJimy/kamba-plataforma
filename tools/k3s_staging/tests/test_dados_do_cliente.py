@@ -54,7 +54,7 @@ class No:
 
     def kubectl(self, *args, **__):
         if "logs" in args:
-            return mock.Mock(stdout="linha " + (self.escrito[-1] if self.falha == "registos" else ""), returncode=0)
+            return mock.Mock(stdout="linha " + (self.escrito[-1] if self.falha == "registos" and "p2" in args else ""), returncode=0)
         return mock.Mock(stdout=self.flag, returncode=0)
 
     def no_pod(self, _servico, _codigo, entrada):
@@ -133,7 +133,7 @@ class No:
 
         espaco = {"json": json, "base64": base64, "time": time, "secrets": secrets, "ESPACO": "e",
                   "ESPEC": {"lancador": []}, "TENANT": "t", "TRACO": "x", "Falhou": Falhou, "Cliente": Cliente,
-                  "kubectl": self.kubectl, "no_pod": self.no_pod, "sql": self.sql, "um": self.um,
+                  "kubectl": self.kubectl, "pods_de": lambda _: ["p1", "p2"], "no_pod": self.no_pod, "sql": self.sql, "um": self.um,
                   "esperar": lambda f, _s=0: f(), "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
         exec(stock.MEDICAO + carrinho.MEDICAO + dados_do_cliente.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         return espaco

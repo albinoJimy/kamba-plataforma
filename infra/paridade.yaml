@@ -275,6 +275,8 @@ diferencas:
       - "com:KAMBA_COM_IDENTITY_DB_URL"
       - "com:KAMBA_SECRET_KEK_CONTACT_DEK"
     difere: valor diferente
+    staging: "${*:?}"
+    producao: "${*:-}"
     estado: aceite
     razao: >-
       KAM-394: em `staging` são obrigatórias, porque a identificação do cliente está ligada e sem elas nenhuma

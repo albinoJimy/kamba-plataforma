@@ -1313,12 +1313,19 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
   guarda a mensagem, como todas, com a retenção dela.
 - **Quem quer outra coisa segue o caminho dela.** «Cancelar», «falar com um colega», «ver carrinho» ou outro artigo não são o nome de
   ninguém: a pergunta fecha-se, e o «Confirmar» seguinte volta a fazê-la. Uma pergunta sobre a loja responde-se e não a fecha.
+- **Quem pergunta «para quê?»** recebe a razão e a pergunta outra vez. No nome e no NIF vai com o botão de um colega.
+- **O que chega em bocados** junta-se: «Ana», «Maria», «da Costa» é um nome; de dois nomes inteiros vale o último, com aviso; o número
+  escrito no mesmo lote já não se pergunta. O que não se usou diz-se.
+- **O que chega tarde**, passada a hora ou já noutro assunto, só se guarda se não puder ser outra coisa (`_inequivoca`): um nome de
+  duas palavras que comece por um da lista, um NIF, um email, um telefone. Nunca fica na conversa.
 - **Quem recusa o nome, o número ou um NIF exigido** fica a saber que nada foi encomendado, e pode escrever ou falar com um colega. O
   carrinho fica.
 - **O COM em baixo** não avança nem encomenda: diz-se que não se guardou e pede-se a resposta outra vez.
 - **«Apaguem os meus dados»** pergunta primeiro, com dois botões. O «sim» regista o pedido de eliminação do titular e apaga já a ficha.
 
-**Limites:** a pergunta vence ao fim de uma hora, e até lá «camisa azul», escrito a seguir a «como se chama?», é lido como um nome.
+**Limites:** a pergunta vence ao fim de uma hora, e até lá «camisa azul», escrito a seguir a «como se chama?», é lido como um nome;
+um nome raro que chegue depois dela segue como uma mensagem qualquer; e uma nota de voz transcrita não passa pelo `separar` (a
+transcrição ainda não está ligada).
 Um nome errado corrige-se escrevendo-o a seguir, enquanto se pergunta o número, ou apagando os dados. O resto da eliminação (conversas,
 encomendas) faz-se pelo pedido registado, dentro do prazo interno.
 

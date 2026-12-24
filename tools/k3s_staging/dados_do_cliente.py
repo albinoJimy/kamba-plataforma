@@ -46,10 +46,13 @@ def nos_registos(segredo):
     """`{servico: vezes}`. So a contagem sai daqui, e nunca a linha."""
     vistos = {}
     for servico in ("agr", "com"):
-        feito = kubectl("-n", ESPACO, "logs", "deployment/" + servico, "-c", servico, "--since=15m", tempo=60)
-        if feito.returncode != 0 or not feito.stdout.strip():
-            raise Falhou("inconclusivo: os registos do %s nao se leram" % servico)
-        vistos[servico] = feito.stdout.count(segredo)
+        # Todos os Pods: com dois, o turno pode ter corrido no que nao se lia.
+        vistos[servico] = 0
+        for pod in pods_de(servico):
+            feito = kubectl("-n", ESPACO, "logs", pod, "-c", servico, "--since=15m", tempo=60)
+            if feito.returncode != 0:
+                raise Falhou("inconclusivo: os registos do %s nao se leram" % servico)
+            vistos[servico] += feito.stdout.count(segredo)
     return vistos
 
 

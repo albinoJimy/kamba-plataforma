@@ -801,6 +801,18 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_recusa"
 
+  - id: vendedor_dados_nome_duvida
+    texto: "O nome serve para a loja saber de quem é o pedido e tratar dele. Quem o vê é a loja, e pode pedir para o apagar quando quiser. Como se chama?"
+    accao_seguinte: "dizer o nome, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_duvida"
+
+  - id: vendedor_dados_duvida
+    texto: "Serve só para a loja tratar dos seus pedidos. Quem o vê é a loja, e pode pedir para o apagar quando quiser."
+    parte_de: vendedor_dados_numero
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.duvida"
+
   - id: vendedor_dados_nome_trocado
     texto: "Fiquei com o último nome que escreveu."
     parte_de: vendedor_dados_completos
@@ -808,26 +820,26 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_trocado"
 
   - id: vendedor_dados_numero
-    texto: "A loja pode contactá-lo neste número do WhatsApp sobre os seus pedidos?"
+    texto: "A loja pode usar este número do WhatsApp para falar consigo sobre os seus pedidos?"
     accao_seguinte: "tocar em «Usar este número» ou em «Outro número»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.numero"
 
   - id: vendedor_dados_outro_numero
-    texto: "Escreva o número de telefone para onde a loja o pode contactar, ou toque em «Usar este número»."
+    texto: "Escreva o número de telefone em que a loja pode falar consigo, ou toque em «Usar este número»."
     accao_seguinte: "escrever o número, ou tocar em «Usar este número»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.outro_numero"
 
   - id: vendedor_dados_numero_invalido
-    texto: "Não consegui ler um número de telefone. Escreva só os algarismos, com o indicativo se não for de Angola, ou toque em «Usar este número»."
+    texto: "Não consegui ler um número de telefone. Escreva só os algarismos, ou comece por + e o indicativo se não for de Angola. Pode também tocar em «Usar este número»."
     accao_seguinte: "escrever só os algarismos, ou tocar em «Usar este número»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.numero_invalido"
 
   - id: vendedor_dados_numero_recusa
-    texto: "Sem um número a loja não consegue tratar da entrega, e nada foi encomendado. Escreva um número, ou pode falar com um colega da loja."
-    accao_seguinte: "escrever um número, ou falar com um colega"
+    texto: "Sem um número a loja não consegue tratar do pedido, e nada foi encomendado. Pode tocar em «Usar este número», escrever outro, ou falar com um colega da loja."
+    accao_seguinte: "tocar em «Usar este número», escrever outro, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.numero_recusa"
 
@@ -856,7 +868,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.segundo_contacto"
 
   - id: vendedor_dados_segundo_contacto_invalido
-    texto: "Não consegui ler um número de telefone. Escreva só os algarismos, ou toque em «Saltar»."
+    texto: "Não consegui ler um número de telefone. Escreva só os algarismos, ou comece por + e o indicativo se não for de Angola. Pode também tocar em «Saltar»."
     accao_seguinte: "escrever só os algarismos, ou tocar em «Saltar»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.segundo_contacto_invalido"
@@ -885,15 +897,21 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.observacoes_invalido"
 
+  - id: vendedor_dados_observacoes_a_rever
+    texto: "Guardei a sua mensagem para a loja ler com o pedido, e o carrinho ficou como estava. Se era uma pergunta ou uma mudança, escreva-a outra vez agora."
+    accao_seguinte: "escrever outra vez a pergunta ou a mudança"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.observacoes_a_rever"
+
   - id: vendedor_dados_outra_mensagem
-    texto: "Vi também a sua outra mensagem. Escreva-a outra vez quando acabarmos o pedido."
-    parte_de: vendedor_dados_numero
+    texto: "Vi também a sua outra mensagem. Escreva-a outra vez a seguir, por favor."
+    accao_seguinte: "escrever a outra mensagem outra vez"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.outra_mensagem"
 
   - id: vendedor_dados_falha
-    texto: "Não consegui guardar a resposta agora, e nada foi encomendado. Escreva-a outra vez daqui a pouco, por favor."
-    accao_seguinte: "escrever a resposta outra vez"
+    texto: "Não consegui guardar a resposta agora, e nada foi encomendado. Responda outra vez daqui a pouco, por favor."
+    accao_seguinte: "responder outra vez"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.falha"
 
@@ -922,7 +940,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagar"
 
   - id: vendedor_dados_apagados
-    texto: "Apaguei o nome, os contactos, o NIF e as observações que deu a esta loja. O pedido de eliminação ficou registado, e a loja trata do resto da informação que tem sua."
+    texto: "Apaguei o nome, os contactos, o NIF e as observações que deu a esta loja. O pedido de eliminação ficou registado, para a loja tratar do resto da informação que tem sua."
     accao_seguinte: "pedir outra vez quando quiser"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagados"

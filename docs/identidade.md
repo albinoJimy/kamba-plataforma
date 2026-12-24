@@ -70,7 +70,8 @@ Revisão `0003` (`db/migrations/versions/0003_identidade_de_contacto.py`).
 A revisão `0116` (KAM-394) acrescenta a `platform.contact_details`: o nome, o outro número, o segundo contacto, o NIF, o
 email e as observações que o cliente deu, uma linha por contacto e campo, cifrados com a mesma DEK do contacto e com o campo no
 contexto autenticado. Só o `kamba_identity` lê o `valor_enc`, e quem o decifra é o COM, para o painel do dono, com uma linha de
-auditoria por decifra. Destruir a DEK do contacto torna-os ilegíveis, como o telefone; pedir para os apagar apaga as linhas.
+auditoria por decifra. As duas decifras de uma leitura têm a mesma acção, `order.contact_view`: os campos mostrados só entram no
+`payload_hash`, e quem audita confirma-os a reconstruí-lo. Destruir a DEK do contacto torna-os ilegíveis, como o telefone; pedir para os apagar apaga as linhas.
 
 Três escolhas de forma que não vinham de documento nenhum:
 
