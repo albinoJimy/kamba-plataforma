@@ -35,10 +35,12 @@ class TestMedicaoDeStaging(ComLembretes):
         factories.entitlement(self.semente, self.tenant, modulo="vendedor", limites=LIMITES)
         self.passos: dict[str, bool] = {}
         self.pod = "pod/com-1"
+        self.addCleanup(lambda: self.semente.execute("DELETE FROM platform.agent_messages WHERE tenant_id = %s", (self.tenant,)))
+        self.entrega = "delivered"
 
     def _sql(self, texto: str) -> list[list[str]]:
         if "q:enviado" in texto:  # o consumidor `outbound` nao corre aqui
-            return [[chave, "failed", "131026"] for chave, *_ in self.respostas()]
+            return [[chave, self.entrega, ""] for chave, *_ in self.respostas()]
         for instrucao in filter(str.strip, texto.split(";")):  # o `psql` leva varias de uma vez, e o *driver* uma
             self.semente.execute(instrucao.replace("%", "%%"))
         if self.semente.description is None:
@@ -59,11 +61,11 @@ class TestMedicaoDeStaging(ComLembretes):
             self.volta()
         return condicao()
 
-    def medir(self) -> None:
+    def medir(self, telefone: bool = False) -> None:
         cliente = types.SimpleNamespace(contacto=self.contacto, consentir=lambda _t: None)
         espaco = {
             "json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": self.tenant,
-            "TRACO": "ensaio", "Falhou": Falhou, "Cliente": lambda: cliente, "kubectl": self._kubectl, "sql": self._sql,
+            "TRACO": "ensaio", "TELEFONE": telefone, "Falhou": Falhou, "Cliente": lambda: cliente, "kubectl": self._kubectl, "sql": self._sql,
             "um": lambda t: next((linha[0] for linha in self._sql(t)), ""), "pods_de": lambda _d: [self.pod],
             "esperar": self._esperar, "FINAIS": ("recusado",), "de": lambda _l: "recusado",
             "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
@@ -85,6 +87,36 @@ class TestMedicaoDeStaging(ComLembretes):
         self.medir()
         self.assertEqual(len(self.passos), 7, self.passos)
         self.assertTrue(all(self.passos.values()), self.passos)
+        self.assertReposta()
+
+    def _escreveu(self, contacto: str) -> None:
+        self.semente.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id, mode, last_inbound_at, window_expires_at) "
+            "SELECT %s, %s, %s, 'bot', now(), now() + interval '24 hours' WHERE NOT EXISTS "
+            "(SELECT 1 FROM platform.conversations WHERE contact_id = %s)", (self.tenant, contacto, self.canal, contacto))
+        self.semente.execute(
+            "INSERT INTO platform.agent_messages (tenant_id, contact_id, conversation_id, canal, texto) "
+            "SELECT tenant_id, contact_id, id, 'whatsapp', 'ola' FROM platform.conversations WHERE contact_id = %s", (contacto,))
+
+    def test_no_telefone_exige_a_entrega_e_so_apaga_o_que_escreveu(self) -> None:
+        """Quem escreveu a loja traz um lembrete dele, de outra coisa: tem de ficar."""
+        self._escreveu(self.contacto)
+        self.semente.execute(
+            "INSERT INTO platform.reminders (tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate) "
+            "VALUES (%s, %s, 'carrinho', gen_random_uuid(), now() + interval '2 hours', now() + interval '2 hours', "
+            " now() + interval '9 hours')", (self.tenant, self.contacto))
+        self.entrega = "sent"
+        with self.assertRaises(Falhou):
+            self.medir(telefone=True)
+        self.assertIs(self.passos["entregue no telefone, uma vez"], False)
+        self.semente.execute("SELECT tipo, estado FROM platform.reminders WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual([tuple(x) for x in self.semente.fetchall()], [("carrinho", "pendente")])
+
+    def test_no_telefone_com_duas_pessoas_recusa(self) -> None:
+        self._escreveu(self.contacto)
+        self._escreveu(factories.contacto(self.semente, self.tenant))
+        with self.assertRaises(Falhou):
+            self.medir(telefone=True)
         self.assertReposta()
 
     def test_se_falhar_a_meio_repoe_na_mesma(self) -> None:
