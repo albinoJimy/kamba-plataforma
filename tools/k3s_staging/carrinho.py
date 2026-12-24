@@ -4,7 +4,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas do painel da 
 no fim. **Sobe o preco do `stg-cabo` em 100 Kz enquanto corre** (cerca de um minuto) e repoe-no.
 
 1. a flag do carrinho esta ligada no AGR, e o cliente junta duas linhas;
-2. «Mudar carrinho», «Remover um artigo», e a escolha do carregador na lista: fica so o cabo;
+2. «Mudar carrinho», «Tirar um artigo», e a escolha do carregador na lista: fica so o cabo;
 3. o dono muda o preco; o «Confirmar» que o cliente ja tinha nao encomenda: diz o preco novo e da outro botao;
 4. o «Confirmar» velho outra vez: recusado, e continua a nao haver encomenda.
 
@@ -94,7 +94,7 @@ def medir_o_carrinho():
     exigir("duas linhas no carrinho", "Cabo USB" in r["texto"] and "Carregador" in r["texto"] and
            "Confirmar" in r["opcoes"], "o carrinho nao tem as duas", reply_id=r["id"])
     r = tocar(cliente, r, "Mudar carrinho")
-    r = tocar(cliente, r, "Remover um artigo", "list_reply")
+    r = tocar(cliente, r, "Tirar um artigo", "list_reply")
     exigir("a lista dos artigos", len(r["opcoes"]) == 2 and "Carregador de parede" in r["opcoes"],
            "a lista nao traz os dois artigos", reply_id=r["id"], opcoes=len(r["opcoes"]))
     r = tocar(cliente, r, "Carregador de parede", "list_reply")

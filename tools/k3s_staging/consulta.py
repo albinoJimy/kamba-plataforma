@@ -105,7 +105,7 @@ def com_encomendas(cliente, outro):
     # Antes de declarar, para uma declaracao do outro cliente se ver.
     for prefixo in ("enc:", "pagar:", "pago:"):
         r = tocar_no_id(outro, prefixo + segunda, "button_reply" if prefixo == "pagar:" else "list_reply")
-        exigir("o de outra pessoa (%s)" % prefixo[:-1], "nenhum pedido seu com essa" in r["texto"] and
+        exigir("o de outra pessoa (%s)" % prefixo[:-1], "nenhum pedido seu com esse" in r["texto"] and
                segunda not in r["texto"] and not any(d for _, d in cobrancas(cliente).values()),
                "o numero de outro cliente serviu", reply_id=r["id"])
 

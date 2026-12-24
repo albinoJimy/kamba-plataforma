@@ -5887,7 +5887,7 @@ conversa em curso e vence em meia hora; este dura dias, e quem o tem é o COM.
 | Aviso do carrinho substituído | `CARRINHO_SUBSTITUIDO`, `cart.substituiu`; na resposta do `save-cart`, `substituiu` | — | *proposta*. O artigo novo começou outro carrinho, e o que estava guardado deixou de contar. Só quando esse ainda se podia retomar |
 | Aviso do artigo que a loja já não tem | `ARTIGO_FORA_DA_LOJA`, `cart.faltam_artigos`; na resposta do `saved-cart`, `apagadas` | — | *proposta*. O carrinho voltou sem uma linha que não se pode nomear: a loja apagou o artigo, ou deu-lhe um nome que o *renderer* recusa |
 | O lembrete foi a última coisa dita | `lembrado`, na resposta do `saved-cart` | — | *proposta*. Com ele, um «sim» ou um «não» escritos valem pelos dois botões do lembrete |
-| Botões do lembrete | `cart:retomar:{saved_cart_id}`, `cart:largar:{saved_cart_id}` | — | *proposta*. «Ver o carrinho» e «Largar carrinho». Resolvem-se antes do LLM. Largar só larga o carrinho do botão, nunca um mais novo |
+| Botões do lembrete | `cart:retomar:{saved_cart_id}`, `cart:largar:{saved_cart_id}` | — | *proposta*. «Ver o carrinho» e «Esvaziar carrinho». Resolvem-se antes do LLM. Largar só larga o carrinho do botão, nunca um mais novo |
 | Dias que se guarda | `carrinho.guardar_dias` | — | *proposta*. Definição da loja (§3.90), de **1** a **30**, omissão **7** |
 | Lembrar o carrinho | `carrinho.lembrar` | — | *proposta*. Definição da loja, `booleano`, omissão `true` |
 | Minutos até ao lembrete | `carrinho.lembrar_apos_min` | — | *proposta*. Definição da loja, de **60** a **720**, omissão **120** |

@@ -271,11 +271,23 @@ def cart_build(deps: Dependencias):
         if leitura.duvida and escolhido.get("preco_tipo") != "sob_consulta":
             # Um `sob_consulta` nao vai a carrinho, e perguntar era prometer que ia.
             return _perguntar_a_quantidade(deps, estado, escolhido, leitura)
+        quantidade = leitura.valor
+        if quantidade is None and do_mostrado and not deps.varias_linhas:
+            # KAM-471: «sim, quero pedir» com tres no carrinho confirma as tres, e nao uma.
+            quantidade = _unidades_no_carrinho(deps, estado, str(escolhido.get("sku")))
         return await _carrinho_de(
-            deps, estado, escolhido, leitura.valor, do_mostrado=do_mostrado
+            deps, estado, escolhido, quantidade, do_mostrado=do_mostrado
         )
 
     return no
+
+
+def _unidades_no_carrinho(deps: Dependencias, estado: Mapping[str, Any], sku: str) -> int | None:
+    """Quantas unidades deste artigo o carrinho a espera ja leva, ou `None`."""
+    from .linhas import carrinho_vivo
+
+    linhas = (carrinho_vivo(deps, estado) or {}).get("linhas") or ()
+    return next((int(l["qty"]) for l in linhas if l["sku"] == sku), None)
 
 
 def _com_a_queda(

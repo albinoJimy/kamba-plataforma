@@ -1437,7 +1437,7 @@ class TestOutrosNos(unittest.TestCase):
         self.assertIn(tabela.REFERENCIA_EM_FALTA, final["avisos"])
         self.assertNotIn("NOT_FOUND", final["avisos"])
         self.assertEqual(backend.chamadas.get("get_order_status"), None)
-        self.assertIn("referência do pedido", saida.textos[0])
+        self.assertIn("número do pedido", saida.textos[0])
 
     def test_a_nota_de_voz_sem_stt_pede_texto(self) -> None:
         grafo, _deps, _backend, saida, _lig = montar()

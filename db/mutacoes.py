@@ -9499,6 +9499,16 @@ MUTACOES = [
      '    if carrinho.get("substituiu"):\n',
      '    if carrinho.get("substituiu") is None:\n',
      "agr_unit"),
+    # KAM-471. `test_pedir_outra_coisa_nao_e`.
+    ("quer pedir: «pedir ajuda» passa a compra", "services/agr/src/kamba_agr/verticais/vendedor/leitura.py",
+     'r"(?:(?: (?:este|esta|esse|essa|isso))?\\W*(?m:$)"',
+     'r"(?:.*(?m:$)"',
+     "agr_unit"),
+    # KAM-471. `test_so_com_carrinho_e_como_hoje`.
+    ("cancelar: com carrinho fala de um pedido que nao ha", "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py",
+     '    elif pedido.get("carrinho"):\n',
+     '    elif pedido.get("carrinho") is None:\n',
+     "agr_unit"),
     # `test_nao_quero_essa_nao_larga_um_carrinho_que_nao_esta_a_vista`.
     ("carrinho guardado: «não quero essa» larga o que nao se ve",
      "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py",

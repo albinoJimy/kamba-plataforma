@@ -12,11 +12,11 @@ CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 DOIS = ("Cabo USB\nCarregador\nTotal: 1", ("Confirmar", "Mudar carrinho", "Cancelar"))
 UM = ("Carregador\nTotal: 1", ("Confirmar", "Mudar carrinho", "Cancelar"))
 PERGUNTA = ("Cabo USB\nQuer tirar?", ("Tirar", "Manter"))
-MUDAR, QUAL = ("O que quer mudar?", ("Remover um artigo",)), ("Que artigo?", ("Cabo USB", "Carregador"))
+MUDAR, QUAL = ("O que quer mudar?", ("Tirar um artigo",)), ("Que artigo?", ("Cabo USB", "Carregador"))
 #: As respostas certas, por ordem.
 CERTAS = (
     UM, DOIS, MUDAR, QUAL, PERGUNTA, DOIS, MUDAR, QUAL, PERGUNTA, UM,
-    ("Está bem, não cancelei nada.", ()), UM, ("Está bem, não avanço com esse pedido.", ()),
+    ("Está bem, não cancelei nada.", ()), UM, ("Está bem, esvaziei o carrinho.", ()),
     ("Não encontro o pedido ZZZZ9999 entre os seus", ("Falar com um colega",)),
     ("Não encontro nenhum pedido seu por concluir.", ("Falar com um colega",)),
     ("Não encontro o pedido ZZZZ9999 entre os seus", ("Falar com um colega",)),
@@ -77,7 +77,7 @@ class TestMedicao(unittest.TestCase):
         self.assertEqual(len(emitidos), 12)
 
     def test_cada_defeito_reprova_no_seu_passo(self) -> None:
-        cancelou = ("Está bem, não avanço com esse pedido.", ())
+        cancelou = ("Está bem, esvaziei o carrinho.", ())
         for i, defeito, passo in (
             (4, UM, "quero o cabo"), (5, UM, "manter"), (8, UM, "fico com o cabo"), (9, DOIS, "tirar"),
             (10, cancelou, "nao quero cancelar"), (13, cancelou, "uma referencia que nao existe"),

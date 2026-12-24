@@ -109,7 +109,7 @@ class No:
         if "q:horas" in texto:
             return self.horas
         if "q:botoes" in texto:
-            titulos = ["Ver o carrinho", "Largar carrinho"][: 1 if self.falha == "botoes" else 2]
+            titulos = ["Ver o carrinho", "Esvaziar carrinho"][: 1 if self.falha == "botoes" else 2]
             return json.dumps([{"id": f"cart:{t}", "titulo": t} for t in titulos]).encode().hex()
         return "0"
 
@@ -157,7 +157,7 @@ class TestMedicao(unittest.TestCase):
         for falha, passo in (
             ("guardar", "guarda o carrinho e marca o lembrete"), ("volta", "volta com o preco de agora"),
             ("job", "o job escreve o lembrete"), ("envio", "chega a Meta uma vez"), ("envios", "chega a Meta uma vez"),
-            ("botoes", "leva os dois botoes"), ("largar", "Largar carrinho larga-o"),
+            ("botoes", "leva os dois botoes"), ("largar", "Esvaziar carrinho larga-o"),
         ):
             with self.subTest(falha):
                 no = No(falha)

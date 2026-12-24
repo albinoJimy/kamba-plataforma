@@ -346,7 +346,7 @@ async def _mostrar(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
 async def _largar_pelo_lembrete(
     deps: Dependencias, estado: Mapping[str, Any], guardado_id: str
 ) -> dict[str, Any]:
-    """«Largar carrinho»: larga **o do lembrete**, e nunca um que o cliente fez depois."""
+    """«Esvaziar carrinho»: larga **o do lembrete**, e nunca um que o cliente fez depois."""
     from .linhas import carrinho_vivo, mostrar_outra_vez
 
     vivo = carrinho_vivo(deps, estado)

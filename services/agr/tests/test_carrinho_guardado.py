@@ -201,7 +201,7 @@ class TestGuardar(ComCarrinhoGuardado):
 
     def test_remover_o_ultimo_artigo_larga_o_guardado(self) -> None:
         self.diz("quero comprar uma camisa azul")
-        self.toca(self.opcao("Remover um artigo"))
+        self.toca(self.opcao("Tirar um artigo"))
         self.assertEqual(self.com.estados(), ["largado"])
 
     def test_cancelar_larga_o_guardado_a_vista_ou_vencido(self) -> None:
@@ -659,7 +659,7 @@ class TestLeitura(unittest.TestCase):
     def test_os_dois_botoes_tem_titulo_e_so_um_uuid_serve(self) -> None:
         um = str(uuid.uuid4())
         self.assertEqual(titulo_do_botao(f"cart:retomar:{um}"), "Ver o carrinho")
-        self.assertEqual(titulo_do_botao(f"cart:largar:{um}"), "Largar carrinho")
+        self.assertEqual(titulo_do_botao(f"cart:largar:{um}"), "Esvaziar carrinho")
         self.assertEqual(botao_do_lembrete(f"cart:largar:{um.upper()}"), ("cart:largar:", um))
         for mau in ("cart:largar:", "cart:largar:x", f"cart:ver:{um}", f"cart:largar:{um}:0", ""):
             self.assertIsNone(botao_do_lembrete(mau), mau)

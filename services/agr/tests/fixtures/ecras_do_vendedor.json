@@ -55,7 +55,7 @@
   },
   {
    "turno": "#opt:",
-   "texto": "Camisa - 10 000,05 Kz\nQuer encomendar? Escreva «quero» e o número de unidades.",
+   "texto": "Camisa - 10 000,05 Kz\nQuer pedir? Escreva «quero» e o número de unidades.",
    "botoes": [],
    "lista": [
     {
@@ -153,7 +153,7 @@
   },
   {
    "turno": "#opt:",
-   "texto": "Camisa - 10 000,05 Kz\nQuer encomendar? Escreva «quero» e o número de unidades.",
+   "texto": "Camisa - 10 000,05 Kz\nQuer pedir? Escreva «quero» e o número de unidades.",
    "botoes": [],
    "lista": [
     {
@@ -198,7 +198,7 @@
  "produto_quantidade_e_resumo/uma": [
   {
    "turno": "quanto custa o arroz?",
-   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg - 4 500 Kz\nQuer encomendar? Escreva «quero» e o número de unidades.",
+   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg - 4 500 Kz\nQuer pedir? Escreva «quero» e o número de unidades.",
    "botoes": [],
    "lista": [
     {
@@ -257,7 +257,7 @@
  "produto_quantidade_e_resumo/varias": [
   {
    "turno": "quanto custa o arroz?",
-   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg - 4 500 Kz\nQuer encomendar? Escreva «quero» e o número de unidades.",
+   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg - 4 500 Kz\nQuer pedir? Escreva «quero» e o número de unidades.",
    "botoes": [],
    "lista": [
     {
@@ -349,7 +349,7 @@
     },
     {
      "id": "cart:remover:c5",
-     "titulo": "Remover um artigo"
+     "titulo": "Tirar um artigo"
     },
     {
      "id": "falar_com_humano",
@@ -444,7 +444,7 @@
     },
     {
      "id": "cart:remover:c5",
-     "titulo": "Remover um artigo"
+     "titulo": "Tirar um artigo"
     },
     {
      "id": "falar_com_humano",
@@ -479,7 +479,7 @@
   },
   {
    "turno": "#confirm:",
-   "texto": "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui.",
+   "texto": "O seu pedido ficou registado. A loja confirma o pagamento e avisa aqui.",
    "botoes": [],
    "lista": []
   }
@@ -525,7 +525,7 @@
   },
   {
    "turno": "quem ganhou o jogo?",
-   "texto": "Só posso ajudar com os produtos, os preços e os pedidos desta loja. Prefere falar com um colega?",
+   "texto": "Só posso ajudar com os produtos, os preços e os pedidos desta loja. Prefere falar com um colega da loja?",
    "botoes": [
     "falar_com_humano"
    ],
@@ -547,7 +547,7 @@
   },
   {
    "turno": "quem ganhou o jogo?",
-   "texto": "Só posso ajudar com os produtos, os preços e os pedidos desta loja. Prefere falar com um colega?",
+   "texto": "Só posso ajudar com os produtos, os preços e os pedidos desta loja. Prefere falar com um colega da loja?",
    "botoes": [
     "falar_com_humano"
    ],

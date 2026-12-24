@@ -81,7 +81,7 @@ class No:
         toque = mensagem["interactive"]
         ident = toque[toque["type"]]["id"]
         if ident == "mudar":
-            self.texto, self.opcoes = "O que quer mudar?", [("Remover um artigo", "remover")]
+            self.texto, self.opcoes = "O que quer mudar?", [("Tirar um artigo", "remover")]
         elif ident == "remover":
             self.texto, self.opcoes = "Que artigo?", [(NOMES[s], s) for s in self.linhas]
         elif ident in self.linhas:
