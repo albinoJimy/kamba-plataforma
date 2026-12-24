@@ -369,7 +369,7 @@ const SEM_MORADA: RecusaDaCriacao = {
   morada: { motivo: "morada_em_falta" },
 };
 
-/** Se a morada do pedido serve. Tranca-a, e na fase 2 é a mesma transacção que a liga. */
+/** Se a morada do pedido serve. Só lê: quem a prende, com as mesmas condições, é o `ligarMorada`. */
 async function moradaServe(
   e: Encomendas,
   rascunho: RascunhoDoCarrinho,
@@ -1075,7 +1075,7 @@ export async function concluirIntencao(
     const taxa = await taxaAceite(e, rascunho, true, proposta.entrega.precoMinor);
     if (taxa.tipo === "erro") return await desistir(e, chaveActual, taxa, porPagar);
   }
-  // **KAM-395: a morada também**, e daqui até a ligar fica trancada.
+  // **KAM-395: a morada também.** Sem a trancar: ver o `SQL_MORADA_PRONTA`.
   if (!(await moradaServe(e, rascunho, morada?.id, morada?.exigida === true))) {
     return await desistir(e, chaveActual, SEM_MORADA, porPagar);
   }
@@ -1178,7 +1178,14 @@ export async function concluirIntencao(
       return recusar(doDominio(reservada.erro));
     }
   }
-  if (morada?.id !== undefined) await ligarMorada(e, morada.id, estado.orderId);
+  // KAM-395. Entre a leitura e aqui o cliente pode ter mudado de zona: sem morada, não nasce.
+  if (morada?.id !== undefined) {
+    const pedida = { moradaId: morada.id, contactId: rascunho.contactId, zonaId: rascunho.entregaZonaId ?? "" };
+    if (!(await ligarMorada(e, pedida, estado.orderId))) {
+      await e.emitir.query(SQL_DESFAZER_CRIACAO);
+      return await desistir(e, chaveActual, SEM_MORADA, porPagar);
+    }
+  }
   await e.emitir.query(SQL_FECHAR_CRIACAO);
 
   const fechadas = await e.repo.noTenant(SQL_CONCLUIR_INTENCAO, [

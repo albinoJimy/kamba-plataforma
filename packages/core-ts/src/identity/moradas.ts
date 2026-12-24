@@ -3,7 +3,7 @@
  *
  * ```text
  * iniciarMorada     a zona ficou escolhida: larga a que estava por usar e abre outra
- * juntarAMorada     o bairro ou a referência, na morada que se está a recolher
+ * juntarAMorada     o bairro, ou mais um bocado da referência, na morada em recolha
  * juntarPin         o pin, que chega pelo CHR numa mensagem própria
  * lerMorada         a de uma encomenda, em claro, para a mostrar ao dono
  * ```
@@ -36,6 +36,12 @@ export const DIAS_DA_MORADA_USADA = 90;
 
 /** O texto mais comprido de um campo. Uma mensagem maior corta-se antes de cá chegar. */
 export const MAXIMO_DA_REFERENCIA = 300;
+/**
+ * O máximo da referência inteira, escrita em várias mensagens: cabe no que o `cifrar` aceita.
+ * Acima dele cai o mais antigo.
+ */
+export const MAXIMO_DA_REFERENCIA_JUNTA = 500;
+const ENTRE_BOCADOS = " / ";
 
 /**
  * A caixa à volta de Angola, com Cabinda e uma folga. Um pin de fora é um engano, e pede-se
@@ -122,8 +128,19 @@ export async function iniciarMorada(
   });
 }
 
+/** O que já havia e o que chegou agora. A mesma mensagem outra vez não se repete. */
+function juntos(antes: string | null, novo: string): string {
+  if (antes === null || antes === novo) return novo;
+  if (antes.endsWith(ENTRE_BOCADOS + novo)) return antes;
+  // Sem deixar meio carácter no corte.
+  return (antes + ENTRE_BOCADOS + novo).slice(-MAXIMO_DA_REFERENCIA_JUNTA).replace(/^[\uDC00-\uDFFF]/u, "");
+}
+
 /**
  * Junta o texto à morada em recolha, e devolve o que já há. Sem texto, só lê.
+ *
+ * **A referência acrescenta-se**: «portão azul» depois da rua completa-a, e uma correcção fica
+ * no fim, à vista de quem entrega. O bairro é um só, e o novo substitui o velho.
  *
  * `null` se ela já não serve: passou o prazo, deu encomenda, é de outra zona, ou os
  * contactos fundiram-se e a chave é outra. Quem chama abre uma nova.
@@ -138,9 +155,19 @@ export async function juntarAMorada(
     readonly zonaId: string;
   } & TextoDaMorada,
 ): Promise<EstadoDaMorada | null> {
-  return await identidade.comSelo(cliente, pedido.tenantId, pedido.contactId, async ({ contactId, selar }) => {
+  return await identidade.comSelo(cliente, pedido.tenantId, pedido.contactId, async ({ contactId, selar, abrir }) => {
     const bairro = pedido.bairro === undefined ? null : await selar("bairro_enc", pedido.bairro);
-    const referencia = pedido.referencia === undefined ? null : await selar("referencia_enc", pedido.referencia);
+    let referencia = null;
+    if (pedido.referencia !== undefined) {
+      // O contacto está trancado: entre esta leitura e a escrita ninguém muda a morada dele.
+      const [guardada] = (await cliente.query(SQL.REFERENCIA_EM_RECOLHA, [pedido.tenantId, contactId, pedido.moradaId])).rows;
+      const cifra = guardada?.["referencia_enc"];
+      const antes =
+        cifra instanceof Uint8Array
+          ? await abrir("referencia_enc", { cifra: Buffer.from(cifra), dekId: String(guardada?.["dek_id"]) })
+          : null;
+      referencia = await selar("referencia_enc", juntos(antes, pedido.referencia));
+    }
     const { rows } = await cliente.query(SQL.JUNTAR_A_MORADA, [
       pedido.tenantId,
       contactId,

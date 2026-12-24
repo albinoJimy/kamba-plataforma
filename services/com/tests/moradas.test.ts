@@ -94,6 +94,9 @@ test("o texto entra numa linha e cortado, e o que não diz nada é como não vir
   await guardar(ctx(), { ...PEDIDO, referencia: "  Rua 7,\n\n casa\u0000 azul " });
   await guardar(ctx(), { ...PEDIDO, referencia: "a".repeat(5_000), bairro: "b".repeat(500) });
   await guardar(ctx(), { ...PEDIDO, referencia: " .,! ", bairro: "" });
+  // Um símbolo ocupa duas posições, e o cofre conta-as: corta-se por elas, sem deixar meio.
+  await guardar(ctx(), { ...PEDIDO, referencia: "a" + "🏠".repeat(300) });
+  assert.equal(c.pedidos[3]?.["referencia"], "a" + "🏠".repeat(149));
   assert.equal(c.pedidos[0]?.["referencia"], "Rua 7, casa azul");
   assert.deepEqual([String(c.pedidos[1]?.["referencia"]).length, String(c.pedidos[1]?.["bairro"]).length], [300, 80]);
   assert.deepEqual([c.pedidos[2]?.["referencia"], c.pedidos[2]?.["bairro"]], [undefined, undefined]);

@@ -80,7 +80,7 @@ export interface OperacoesDasMoradas {
 function limpo(texto: string | null, maximo: number): string | undefined {
   const linha = (texto ?? "").normalize("NFC").replace(/[\p{C}\s]+/gu, " ").trim();
   if (!/[\p{L}\p{N}]/u.test(linha)) return undefined;
-  return [...linha].slice(0, maximo).join("");
+  return linha.slice(0, maximo).replace(/[\uD800-\uDBFF]$/u, "");
 }
 
 function comFalta(estado: EstadoDaMorada, zona: ZonaDeEntrega): MoradaEmRecolha {

@@ -463,8 +463,13 @@ export interface Dependencias {
    */
   readonly zonasDeEntrega?: boolean;
   /**
-   * KAM-395 (`COM_MORADA_DE_ENTREGA`): o cofre das moradas. Com ele, o cliente escolhe a
-   * modalidade e uma entrega não nasce sem morada. Ausente por omissão.
+   * KAM-395 (`COM_MORADA_DE_ENTREGA`): uma entrega não nasce sem morada, **mesmo sem o cofre**;
+   * com ele, o cliente escolhe a modalidade. Desligado por omissão.
+   */
+  readonly moradaDeEntrega?: boolean;
+  /**
+   * O cofre das moradas. Lê-se sem a flag: desligá-la não esconde ao dono a morada de uma
+   * entrega que já está a preparar.
    */
   readonly moradas?: CofreDasMoradas | null;
   /**
@@ -1283,7 +1288,8 @@ export function operacoesDoCom(
         const taxa = await taxaDoRascunho(r, rascunho, deps.zonasDeEntrega === true);
         // KAM-395. Com as opções pedidas, uma zona que falta é uma pergunta e não uma recusa. O
         // `prazo` continua a recusar: as zonas não se leram, e não há o que perguntar.
-        const escolhe = comOpcoes && deps.moradas != null && deps.zonasDeEntrega === true;
+        const escolhe =
+          comOpcoes && deps.moradaDeEntrega === true && deps.moradas != null && deps.zonasDeEntrega === true;
         const porEscolher =
           escolhe && taxa.tipo === "erro" && "entrega" in taxa && taxa.entrega.motivo !== "prazo" ? taxa : null;
         if (taxa.tipo === "erro" && porEscolher === null) return taxa;
@@ -1331,7 +1337,7 @@ export function operacoesDoCom(
                 for (const passo of aoCriar) await passo(...args);
               },
             }),
-        moradaDeEntrega: deps.moradas != null,
+        moradaDeEntrega: deps.moradaDeEntrega === true,
         ...(deps.avisoDaEntrega === undefined ? {} : { avisoDaEntrega: deps.avisoDaEntrega }),
         pontosDeLevantamento: deps.pontosDeLevantamento === true,
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),

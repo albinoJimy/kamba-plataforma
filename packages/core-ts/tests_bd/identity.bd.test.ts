@@ -1638,6 +1638,34 @@ describe("KAM-395 — a morada de entrega", () => {
     }
   });
 
+  test("a referência escrita em bocados junta-se, sem repetir a mesma mensagem", async () => {
+    const { tenantId, contactId, zonaId } = await cenario("morada-em-bocados");
+    const { moradaId } = await iniciarMorada(identidade, id, { tenantId, contactId, zonaId, referencia: "rua 5" });
+    const alvo = { tenantId, contactId, moradaId, zonaId };
+    for (const referencia of ["portão azul", "portão azul", "afinal é na rua 6"]) {
+      await juntarAMorada(identidade, id, { ...alvo, referencia });
+    }
+    const orderId = await encomendar(tenantId, contactId, moradaId);
+    try {
+      const lida = await lerMorada(identidade, id, { tenantId, contactId, orderId }, semAuditoria);
+      assert.equal(lida?.referencia, "rua 5 / portão azul / afinal é na rua 6");
+    } finally {
+      await semEncomendas(tenantId);
+    }
+    // Acima do tecto cai o mais antigo: a última correcção é a que vale.
+    const outra = await iniciarMorada(identidade, id, { tenantId, contactId, zonaId, referencia: "a".repeat(300) });
+    for (const letra of ["b", "c"]) {
+      await juntarAMorada(identidade, id, { ...alvo, moradaId: outra.moradaId, referencia: letra.repeat(300) });
+    }
+    const segunda = await encomendar(tenantId, contactId, outra.moradaId);
+    try {
+      const lida = await lerMorada(identidade, id, { tenantId, contactId, orderId: segunda }, semAuditoria);
+      assert.deepEqual([lida?.referencia?.length, lida?.referencia?.endsWith("c".repeat(300))], [500, true]);
+    } finally {
+      await semEncomendas(tenantId);
+    }
+  });
+
   test("um pin sem morada em recolha não se guarda, e uma vencida não se retoma", async () => {
     const { tenantId, contactId, zonaId } = await cenario("morada-sem-recolha");
     assert.equal(await juntarPin(identidade, id, { tenantId, contactId, pin: PIN }), false);

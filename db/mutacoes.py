@@ -9569,17 +9569,32 @@ MUTACOES = [
      "tests_entrada"),
     # O mesmo ensaio, com a de outra zona e a de outro contacto.
     ("morada: serve a de outra pessoa", f"{MORADAS}/encomenda.ts",
-     "AND contact_id = $3 AND zona_id = $4",
+     "AND m.contact_id = $3 AND m.zona_id = $4",
      "AND ($3::uuid IS NOT NULL OR $4::uuid IS NOT NULL)",
      "tests_entrada"),
     # `test_timeout_uma_morada_vencida_nao_serve_e_pede_se_outra`.
     ("morada: uma vencida ainda serve", f"{MORADAS}/encomenda.ts",
-     "AND order_id IS NULL AND expira_at > now() AND (tem_referencia OR tem_pin)",
-     "AND order_id IS NULL AND (tem_referencia OR tem_pin)",
+     "AND m.order_id IS NULL AND m.expira_at > now() AND",
+     "AND m.order_id IS NULL AND",
      "tests_entrada"),
     # `test_caminho_feliz_a_encomenda_leva_a_morada_cifrada_e_o_dono_le_a`.
     ("morada: nao fica presa a encomenda", "services/com/src/orders/create_order.ts",
-     "  if (morada?.id !== undefined) await ligarMorada(e, morada.id, estado.orderId);\n",
+     "    if (!(await ligarMorada(e, pedida, estado.orderId))) {",
+     "    if (pedida.moradaId === \"\") {",
+     "tests_entrada"),
+    # `test_concorrente_a_morada_larga_se_com_a_encomenda_a_nascer`: nascia sem saber para onde vai.
+    ("morada: larga-se a meio e a encomenda fica", "services/com/src/orders/create_order.ts",
+     "    if (!(await ligarMorada(e, pedida, estado.orderId))) {",
+     "    if ((await ligarMorada(e, pedida, estado.orderId)) === null) {",
+     "tests_entrada"),
+    # `test_concorrente_confirmar_e_escrever_mais_nao_esperam_um_pelo_outro`.
+    ("morada: tranca-se antes do contacto", f"{MORADAS}/encomenda.ts",
+     "FROM platform.delivery_addresses m, platform.delivery_zones z\n   WHERE ${PRONTA}",
+     "FROM platform.delivery_addresses m, platform.delivery_zones z\n   WHERE ${PRONTA} FOR UPDATE OF m",
+     "tests_entrada"),
+    # `test_validacao_sem_o_bairro_que_a_zona_pede_nao_nasce`.
+    ("morada: nasce sem o bairro que a zona pede", f"{MORADAS}/encomenda.ts",
+     "\n     AND (m.tem_bairro OR cardinality(z.bairros) <= 1)",
      "",
      "tests_entrada"),
     ("morada: o Assistente le-a em claro", f"{MORADAS}/moradas.ts",

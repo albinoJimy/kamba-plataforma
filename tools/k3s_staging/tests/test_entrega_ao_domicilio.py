@@ -51,6 +51,7 @@ class No:
         self.moradas: list[dict] = []
         self.encomenda: dict | None = None
         self.auditadas = 0
+        self.estado = "aguarda_pagamento"
         self.escolhida = ""
         self.texto, self.opcoes = "", []
         self.clientes: list = []
@@ -76,6 +77,8 @@ class No:
             valor = {"zonas": [dict(z) for z in self.zonas.values()]}
         else:
             assert rota.endswith("order-address"), rota
+            if self.estado != "pendente_confirmacao":
+                return mock.Mock(stdout=json.dumps({"http": 404, "corpo": {"erro": "NOT_FOUND"}}), returncode=0)
             self.auditadas += self.falha != "auditoria"
             m = self.moradas[-1]
             valor = {"bairro": None, "referencia": m["referencia"], "pin": m["pin"]}
@@ -102,10 +105,13 @@ class No:
             self.encomenda = {"taxa": 0 if self.falha == "taxa" else 150000}
             return self.diz("Pedido registado.")
         dito = mensagem["text"]["body"]
+        if dito == "ja paguei":
+            self.estado = self.estado if self.falha == "por_pagar" else "pendente_confirmacao"
+            return self.diz("Vamos confirmar.")
         if "comprar" in dito:
             return self.diz("Como quer receber?", *modos, *([CONFIRMAR] if self.falha == "modalidade" else []))
         if "Nenhum" in dito:
-            return self.diz("Não percebi." if self.falha == "fora" else "A loja não entrega nesse sítio.", *modos[:1])
+            return self.diz("Não percebi." if self.falha == "fora" else "Esse sítio não está nas zonas de entrega da loja.", *modos[:1])
         if dito.startswith("Rua"):
             if self.falha == "outra_morada":
                 self.moradas.append(dict(self.moradas[-1], pin=None))
@@ -124,6 +130,8 @@ class No:
         return [["r", self.texto.encode().hex(), json.dumps(opcoes).encode().hex()]]
 
     def um(self, texto: str) -> str:
+        if "q:estado" in texto:
+            return self.estado
         if "q:conversa" in texto:
             return "1" if "[MORADA]" in texto else str(int(self.falha == "conversa"))
         if "q:auditoria" in texto:
@@ -178,7 +186,7 @@ class TestMedicao(unittest.TestCase):
             ("modalidade", "pergunta levantar ou receber"), ("fora", "fora das zonas"), ("pin", "a localizacao guarda-se"),
             ("outra_morada", "a rua junta-se ao pin"), ("conversa", "a rua nao fica na conversa"),
             ("registos", "a rua nao sai nos registos"), ("taxa", "uma encomenda de entrega com a taxa"),
-            ("solta", "a morada fica presa a encomenda"), ("auditoria", "o dono le a morada, com auditoria"),
+            ("solta", "a morada fica presa a encomenda"), ("por_pagar", "a encomenda espera pelo dono"), ("auditoria", "o dono le a morada, com auditoria"),
         ):
             with self.subTest(falha):
                 no = No(falha)

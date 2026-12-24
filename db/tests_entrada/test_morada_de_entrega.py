@@ -7,12 +7,13 @@ As linhas da «Ramificacao do fluxo» que sao da base e do COM. A conversa mede-
 
 from __future__ import annotations
 
+import concurrent.futures
 import unittest
 
 import ligacao
 from tests import factories
 from tests_entrada import node
-from tests_entrada.encomendas import PRECO
+from tests_entrada.encomendas import PRECO, esperar_por
 from tests_entrada.test_zonas_de_entrega import TAXA, TestZonasDeEntrega
 
 REFERENCIA = "Rua Secreta 7, casa azul"
@@ -140,6 +141,65 @@ class TestMoradaDeEntrega(TestZonasDeEntrega):
         self.guardar(404, morada_id=corpo["morada_id"], referencia=REFERENCIA)
         nova = self.guardar(referencia=REFERENCIA)["morada_id"]
         self.criar({**corpo, "morada_id": nova})
+
+    def test_validacao_sem_o_bairro_que_a_zona_pede_nao_nasce(self) -> None:
+        zona = self.gravar("Zango", municipio="Viana", bairros=("Zango 1", "Zango 3"))["id"]
+        corpo = self.para_entregar(zona)
+        codigo, resposta = self.chamar("create-order", corpo)
+        self.assertEqual((codigo, resposta["motivo"]), (400, "morada_em_falta"))
+        self.guardar(zona_id=zona, morada_id=corpo["morada_id"], bairro="Zango 3")
+        self.criar(corpo)
+
+    def _com_a_morada_presa(self, corpo: dict, *, antes_de_soltar) -> tuple[int, dict]:
+        """Confirma com a linha da morada trancada: a encomenda ja nasceu, e falta prende-la."""
+        tranca = ligacao.ligar("admin")
+        self.addCleanup(tranca.close)
+        cursor = tranca.cursor()
+        cursor.execute("SELECT 1 FROM platform.delivery_addresses WHERE tenant_id = %s FOR UPDATE", (self.tenant,))
+
+        def a_espera(aplicacao: str):
+            self.cursor.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE application_name = %s AND wait_event_type = 'Lock'",
+                (aplicacao,))
+            return self.cursor.fetchone()[0] == 1
+
+        with concurrent.futures.ThreadPoolExecutor(2) as fios:
+            try:
+                criacao = fios.submit(self.chamar, "create-order", corpo)
+                self.assertTrue(esperar_por(lambda: a_espera("com"), 20, 0.02))
+                antes_de_soltar(fios, cursor, a_espera)
+                tranca.commit()
+            finally:
+                tranca.rollback()
+            return criacao.result(timeout=30)
+
+    def test_concorrente_confirmar_e_escrever_mais_nao_esperam_um_pelo_outro(self) -> None:
+        """Quem recolhe tranca o contacto e depois a morada: a encomenda tem de ir pela mesma ordem."""
+        corpo = self.para_entregar()
+        escritas = []
+
+        def escreve(fios, _cursor, a_espera) -> None:
+            escritas.append(fios.submit(self.chamar, "save-delivery-address", {
+                "contact_id": self.contacto, "zona_id": self.zona, "morada_id": corpo["morada_id"],
+                "referencia": "portao verde"}))
+            self.assertTrue(esperar_por(lambda: a_espera("com:identidade"), 20, 0.02))
+
+        codigo, criada = self._com_a_morada_presa(corpo, antes_de_soltar=escreve)
+        self.assertEqual(codigo, 200, f"{criada}{self.com.diagnostico()}")
+        # A morada ja deu encomenda: quem chama abre outra.
+        self.assertEqual(escritas[0].result(timeout=30)[0], 404)
+        self.assertEqual(self.moradas(), [(corpo["morada_id"], criada["valor"]["orderId"])])
+
+    def test_concorrente_a_morada_larga_se_com_a_encomenda_a_nascer(self) -> None:
+        """Mudou de zona noutra mensagem: a encomenda desfaz-se, e o mesmo carrinho segue com a nova."""
+        corpo = self.para_entregar()
+        codigo, resposta = self._com_a_morada_presa(
+            corpo, antes_de_soltar=lambda _f, cursor, _e: cursor.execute(
+                "DELETE FROM platform.delivery_addresses WHERE tenant_id = %s", (self.tenant,)))
+        self.assertEqual((codigo, resposta["motivo"]), (400, "morada_em_falta"), self.com.diagnostico())
+        self.assertEqual(self.recibos(), ["falhada"])
+        self.assert_nada_criado()
+        self.criar({**corpo, "morada_id": self.guardar(referencia=REFERENCIA)["morada_id"]})
 
     def test_transitoria_a_base_presa_nao_guarda_nem_avanca(self) -> None:
         tranca = ligacao.ligar("admin")

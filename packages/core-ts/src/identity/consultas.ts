@@ -202,6 +202,11 @@ export const JUNTAR_A_MORADA =
   "AND ($7::uuid IS NULL OR dek_id IS NULL OR dek_id = $7::uuid) " +
   "RETURNING address_id, tem_bairro, tem_referencia, tem_pin";
 
+/** O que já se escreveu dela, para lhe juntar o resto. */
+export const REFERENCIA_EM_RECOLHA =
+  "SELECT referencia_enc, dek_id FROM platform.delivery_addresses " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND address_id = $3 AND order_id IS NULL AND expira_at > now()";
+
 /** Junta o pin à morada em recolha do contacto, se houver uma. */
 export const JUNTAR_PIN =
   "UPDATE platform.delivery_addresses SET " +
@@ -338,6 +343,7 @@ export const TODAS: Readonly<Record<string, string>> = {
   MOVER_MORADAS,
   ABRIR_MORADA,
   JUNTAR_A_MORADA,
+  REFERENCIA_EM_RECOLHA,
   JUNTAR_PIN,
   MORADA_DA_ENCOMENDA,
 };

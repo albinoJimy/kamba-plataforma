@@ -370,8 +370,11 @@ const comPontos = process.env[BANDEIRA_DOS_PONTOS_DE_LEVANTAMENTO]?.trim() === "
 // A taxa é da zona: sem zonas, a morada não tinha preço.
 const comMoradas = process.env[BANDEIRA_DA_MORADA]?.trim() === "1";
 if (comMoradas && !comZonas) throw new Error(`${BANDEIRA_DA_MORADA}=1 pede ${BANDEIRA_DAS_ZONAS_DE_ENTREGA}=1`);
-/** O cofre das moradas (KAM-395). Sem a identidade a loja só levanta, e o resto do COM serve igual. */
-const cofreDasMoradas = comMoradas && cofre !== null ? cofrePelaIdentidade(cofre) : null;
+/**
+ * O cofre das moradas (KAM-395). Sem a identidade a loja só levanta, e o resto do COM serve
+ * igual. Monta-se sem a flag, que manda na recolha e não na leitura do dono.
+ */
+const cofreDasMoradas = cofre !== null ? cofrePelaIdentidade(cofre) : null;
 if (comMoradas && cofre === null) log.warn({ outcome: "morada_de_entrega_sem_identidade" });
 
 /** Os meios de pagamento que o cliente pode escolher (KAM-400). Vazio, não se pergunta. */
@@ -384,6 +387,7 @@ const operacoes = operacoesDoCom({
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
   zonasDeEntrega: comZonas,
+  moradaDeEntrega: comMoradas,
   moradas: cofreDasMoradas,
   carrinhoGuardado: comCarrinhos,
   avisoDaEntrega: (desfecho) =>
@@ -416,7 +420,8 @@ const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(trans
 const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;
 
 /** A morada de uma entrega (KAM-395), só com a flag. */
-const moradas = cofreDasMoradas === null ? undefined : operacoesDasMoradas(transaccaoDeTenant, cofreDasMoradas);
+const moradas =
+  comMoradas && cofreDasMoradas !== null ? operacoesDasMoradas(transaccaoDeTenant, cofreDasMoradas) : undefined;
 
 /** Os pontos de levantamento da loja (KAM-397), só com a flag. */
 const pontos = comPontos ? operacoesDosPontos(transaccaoDeTenant) : undefined;

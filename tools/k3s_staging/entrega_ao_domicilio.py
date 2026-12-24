@@ -11,7 +11,7 @@ quatro minutos, a qualquer hora.
 6. a localizacao do WhatsApp e a rua escrita ficam na **mesma** morada, cifradas;
 7. a rua nao esta na conversa guardada do AGR nem nos registos;
 8. «Confirmar»: uma encomenda de entrega, com a taxa no total e a morada presa a ela;
-9. o dono le a morada, com a linha de auditoria.
+9. «ja paguei» poe a encomenda a espera do dono, e so entao ele le a morada, com a linha de auditoria.
 
 **O que muda em `staging`.** Fica **uma encomenda sintetica** do `stg-carregador`, com uma unidade presa, e o contacto
 dela: a base nao deixa apaga-las. As zonas desligam-se no fim, e a loja volta a so levantar.
@@ -50,7 +50,7 @@ def da_escolha_a_morada(cliente, norte):
     exigir("a lista das zonas", "zona:" + norte["id"] in r["opcoes"].values() and "zona:outra" in r["opcoes"].values(),
            "nao deu as zonas da loja e a saida", reply_id=r["id"], opcoes=len(r["opcoes"]))
     r = escrever(cliente, "e para Sitio Nenhum 395")
-    exigir("fora das zonas", "entrega nesse s\u00edtio" in r["texto"] and "modo:levantamento" in r["opcoes"].values() and
+    exigir("fora das zonas", "nas zonas de entrega" in r["texto"] and "modo:levantamento" in r["opcoes"].values() and
            moradas(cliente) == [], "nao disse, ou nao ofereceu levantar", reply_id=r["id"])
     r = tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
     exigir("a taxa, e pede a morada", kz(int(norte["precoMinor"])) in r["texto"] and "ponto de refer" in r["texto"] and
@@ -80,6 +80,15 @@ def a_encomenda(cliente, norte, r):
            encomendas=len(feitas), numeros=[l[4] for l in feitas])
     presas = [m[3] for m in moradas(cliente)]
     exigir("a morada fica presa a encomenda", presas == [feitas[0][0]], "a morada nao ficou na encomenda", moradas=len(presas))
+    # O dono le a morada nos estados em que precisa dela, e uma encomenda por pagar ainda nao e um deles.
+    escrever(cliente, "ja paguei")
+
+    def estado():
+        return um("/*q:estado*/ SELECT estado FROM platform.orders_mirror WHERE contact_id = '%s';" % cliente.contacto)
+
+    esperar(lambda: estado() == "pendente_confirmacao", 60)
+    exigir("a encomenda espera pelo dono", estado() == "pendente_confirmacao", "o aviso de pagamento nao a mudou",
+           estado=estado())
     lida = no_com("/internal/order-address", order_id=feitas[0][0])
     vistas = int(um("/*q:auditoria*/ SELECT count(*) FROM platform.audit_log WHERE tenant_id = '%s' "
                     "AND action = 'order.address_view' AND actor_id = '%s' AND criado_at > '%s';"

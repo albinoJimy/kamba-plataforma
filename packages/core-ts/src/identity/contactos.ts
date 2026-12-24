@@ -372,6 +372,8 @@ export interface Selador {
   /** O contacto vivo: o pedido, ou quem o absorveu numa fusão. */
   readonly contactId: string;
   readonly selar: (campo: CampoCifrado, valor: string) => Promise<Selado>;
+  /** Lê o que se selou com a chave em uso, para lhe juntar. `null` se foi com outra. */
+  readonly abrir: (campo: CampoCifrado, selado: Selado) => Promise<string | null>;
 }
 
 /** Dentro do `comAbertura` (KAM-394). */
@@ -793,15 +795,19 @@ export class Identidade {
         const alvo = await this.#trancarVivo(cliente, tenant, pedido);
         if (alvo.erasedAt !== null) throw new ContactoApagadoError();
         let chave: { dekId: string; dek: Uint8Array } | undefined;
+        const emUso = async () => (chave ??= await this.#dekDoContacto(cliente, tenant, alvo.id));
         try {
           return await trabalho({
             contactId: alvo.id,
             selar: async (campo, valor) => {
-              chave ??= await this.#dekDoContacto(cliente, tenant, alvo.id);
-              return {
-                cifra: cifrar(chave.dek, valor, contextoDaCifra(tenant, chave.dekId, campo)),
-                dekId: chave.dekId,
-              };
+              const { dek, dekId } = await emUso();
+              return { cifra: cifrar(dek, valor, contextoDaCifra(tenant, dekId, campo)), dekId };
+            },
+            abrir: async (campo, selado) => {
+              const { dek, dekId } = await emUso();
+              return selado.dekId === dekId
+                ? decifrar(dek, selado.cifra, contextoDaCifra(tenant, dekId, campo))
+                : null;
             },
           });
         } finally {
