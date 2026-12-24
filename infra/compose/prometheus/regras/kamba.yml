@@ -319,18 +319,21 @@ groups:
       #
       # Quatro regras, e nao uma: o prazo muda com o tipo.
 
-      # A linha «DLQ de `payment.*`» do §9.2 (P1), e o `order.paid` do KAM-006. Conta
+      # A linha «DLQ de `payment.*`» do §9.2 (P1), e o `order.paid` do KAM-006. O
+      # `order.created` e do KAM-465: e o que o `pay` le para criar a cobranca, e o
+      # cliente espera por ela para pagar. Tambem o le o `trust`: a etiqueta nao diz
+      # qual dos dois falhou, e o `listar` do runbook diz. Conta
       # todas as abertas, por mais antigas que sejam. O §9.2 aponta o RB-K02, que
       # e do facilitador em baixo; este runbook e o que diz como tratar a entrada.
       - alert: pagamento_na_fila_de_mortos
-        expr: 'max by (tipo) (evt_dlq_open{tipo=~"payment\\..+|order\\.paid"}) > 0'
+        expr: 'max by (tipo) (evt_dlq_open{tipo=~"payment\\..+|order\\.paid|order\\.created"}) > 0'
         for: 0m
         keep_firing_for: 10m
         labels:
           severity: P1
           componente: worker-canal
         annotations:
-          resumo: Um evento de pagamento falhou de vez e a encomenda pode nao ter avancado.
+          resumo: Um pagamento ou uma encomenda por cobrar pararam na fila de mortos, e o cliente pode estar a espera.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
 
       # Uma resposta que o cliente nao recebeu nao espera uma hora. A serie so existe
@@ -353,7 +356,7 @@ groups:
       # Os outros tipos, ao fim de uma hora (KAM-006, `HORAS_ATE_ALERTAR`). A idade
       # vem da base e nao de um `for: 1h`, que recomecava em cada instalacao.
       - alert: evento_na_fila_de_mortos
-        expr: 'max by (tipo) (evt_dlq_age_seconds{tipo!~"payment\\..+|order\\.paid|agent\\.replied"}) > 3600'
+        expr: 'max by (tipo) (evt_dlq_age_seconds{tipo!~"payment\\..+|order\\.paid|order\\.created|agent\\.replied"}) > 3600'
         for: 0m
         keep_firing_for: 10m
         labels:

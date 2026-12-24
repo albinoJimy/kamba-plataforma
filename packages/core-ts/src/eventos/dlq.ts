@@ -43,10 +43,12 @@ import type { ClienteSql } from './publicador.ts';
  *
  * `payment.*` por prefixo: a família inteira move dinheiro. `order.paid` por
  * nome, porque é o evento que diz que o dinheiro chegou — sem ele, a encomenda
- * paga fica parada e o cliente espera por algo que já pagou.
+ * paga fica parada e o cliente espera por algo que já pagou. `order.created` por
+ * nome, desde o KAM-465: é o que o `pay` lê para criar a cobrança, e sem ele o
+ * cliente fica à espera de como pagar.
  */
 export const PREFIXOS_SEV1 = ['payment.'] as const;
-export const TIPOS_SEV1 = ['order.paid'] as const;
+export const TIPOS_SEV1 = ['order.paid', 'order.created'] as const;
 
 /** Quanto tempo uma entrada que não é Sev1 pode ficar aberta sem alerta (§6.4). */
 export const HORAS_ATE_ALERTAR = 1;

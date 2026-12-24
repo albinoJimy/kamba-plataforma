@@ -161,8 +161,12 @@ describe("a severidade de uma entrada da DLQ", () => {
     assert.ok(eSev1("order.paid"));
   });
 
+  it("order.created é Sev1 pelo nome: sem ele o cliente não tem como pagar", () => {
+    assert.ok(eSev1("order.created"));
+  });
+
   it("os outros não são Sev1", () => {
-    assert.ok(!eSev1("order.created"));
+    assert.ok(!eSev1("order.cancelled"));
     assert.ok(!eSev1("channel.inactivity_warning"));
   });
 
@@ -171,9 +175,9 @@ describe("a severidade de uma entrada da DLQ", () => {
   });
 
   it("os outros só alertam depois de uma hora aberta", () => {
-    assert.equal(severidade("order.created", 0), "nenhuma");
-    assert.equal(severidade("order.created", HORAS_ATE_ALERTAR - 0.1), "nenhuma");
-    assert.equal(severidade("order.created", HORAS_ATE_ALERTAR), "sev2");
+    assert.equal(severidade("order.cancelled", 0), "nenhuma");
+    assert.equal(severidade("order.cancelled", HORAS_ATE_ALERTAR - 0.1), "nenhuma");
+    assert.equal(severidade("order.cancelled", HORAS_ATE_ALERTAR), "sev2");
   });
 });
 

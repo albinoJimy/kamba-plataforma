@@ -10,7 +10,7 @@ procedimento inteiro **não foi ensaiado em `staging`**, e nenhum passo está ra
 | Campo | Valor |
 |---|---|
 | Cenário | Um evento falhou de vez num consumidor e o efeito dele não se aplicou |
-| Severidade | **Sev1** se o tipo for `payment.*` ou `order.paid`; uma resposta (`agent.replied`) alerta logo; as outras, depois de uma hora aberta |
+| Severidade | **Sev1** se o tipo for `payment.*`, `order.paid` ou `order.created` (a encomenda à espera de cobrança); uma resposta (`agent.replied`) alerta logo; as outras, depois de uma hora aberta |
 | Quem age | Operação, com o papel `kamba_batch` |
 | Alertas que apontam para aqui | `pagamento_na_fila_de_mortos` (P1), `resposta_na_fila_de_mortos` (P2), `evento_na_fila_de_mortos` (P2), `fila_de_mortos_por_ler` (P2) — KAM-465. Vêem uma entrada nova em até cinco minutos, e calam-se em até quinze depois de ela fechar |
 | O porquê de cada regra | [`../consumo.md`](../consumo.md) §5 |
