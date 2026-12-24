@@ -320,7 +320,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-399 | O cancelamento da encomenda pelo cliente, pela política de cancelamento da loja, com a reserva libertada | feature | M | P1 | 1 | KAM-404, KAM-406, KAM-425, KAM-458 |
 | KAM-406 | O ciclo de preparação da encomenda, separado do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | 1 | KAM-050, KAM-397, KAM-409, KAM-425, KAM-458 |
 | KAM-407 | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | 1 | KAM-406, KAM-409 |
-| KAM-408 | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | 1 | KAM-406, KAM-395, KAM-458 |
+| KAM-408 | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | 1 | KAM-406, KAM-395, KAM-458, KAM-425 |
 | KAM-417 | Retirar o Medusa do Piloto: renomear o adaptador do COM, dar destino às colunas `medusa_*` e tirar a base `kamba_medusa` | chore | L | P1 | 0 | KAM-381 |
 | KAM-431 | Partir a API interna do COM por assunto, sem mudar comportamento | chore | S | P1 | 1 | KAM-390 |
 | KAM-432 | A encomenda que espera pelo dono: aprovação por escolha da loja e o stock «a confirmar com o dono», do pedido à cobrança | feature | L | P1 | 1 | KAM-425, KAM-430, KAM-431 |
