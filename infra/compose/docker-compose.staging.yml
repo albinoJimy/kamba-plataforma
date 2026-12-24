@@ -1173,6 +1173,8 @@ services:
       KAMBA_COM_OPS_DB_URL: ${KAMBA_CONSUMIDOR_OPS_DB_URL:?o deploy passa a cadeia de ligacao do kamba_batch}
     networks:
       - data
+      # So para o Prometheus lhe ler o `/metrics` na 3014, como o `com-pagamentos` (KAM-449).
+      - ops
     mem_limit: 192m
     cpus: 0.5
     healthcheck:

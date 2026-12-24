@@ -254,3 +254,14 @@ scrape_configs:
     static_configs:
       - targets:
           - com-pagamentos:3013
+
+  # KAM-404. O mesmo processo no modo `reembolsos`, **so em `staging`**. Por DNS e nao
+  # por endereco escrito: `prod` le este ficheiro e nao tem o servico, e um endereco
+  # fixo dava la um `up 0` permanente. O custo: parado, sai do DNS e o `alvo_em_baixo`
+  # nao o ve. Passa a `static_configs` quando entrar em `prod`.
+  - job_name: com_reembolsos
+    dns_sd_configs:
+      - names:
+          - com-reembolsos
+        type: A
+        port: 3014

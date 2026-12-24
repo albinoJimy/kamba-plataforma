@@ -46,6 +46,7 @@ items:
           labels:
             app.kubernetes.io/name: "com-reembolsos"
             kamba/rede-data: "sim"
+            kamba/rede-ops: "sim"
         spec:
           automountServiceAccountToken: false
           containers:
