@@ -5904,7 +5904,7 @@ Dentro da janela sai a quem não escreveu PARAR; se isso chega sem consentimento
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Prazo de pagamento terminado | `OrderView.cobrancaVencida`; na linha do `SQL_LISTAR` e no AGR, `cobranca_vencida` | — | *proposta*. Verdadeiro quando a encomenda está em `aguarda_pagamento` e a última cobrança dela, por `tentativa`, está `emitida` com a `valid_until` passada. Nunca em numerário (`metodo = cod`), que não tem prazo. Só no `listOrders`; ausente nos outros casos, e um AGR que não o receba porta-se como antes |
+| Prazo de pagamento terminado | `OrderView.cobrancaVencida`; na linha do `SQL_LISTAR` e no AGR, `cobranca_vencida` | — | *proposta*. Verdadeiro quando a encomenda está em `aguarda_pagamento` e a última cobrança dela, por `tentativa`, está `emitida` com a `valid_until` passada. Nunca em numerário (pelo `metodo = cod` da cobrança ou pelo `meio_pagamento` da encomenda), que não tem prazo. Só no `listOrders`; ausente nos outros casos, e um AGR que não o receba porta-se como antes |
 | Abrir o carrinho da conversa | `cart:abrir:{cart_id}` | — | *proposta*. O botão «Ver o carrinho» de quando não se conseguiram ler os pontos de levantamento: mostra o carrinho outra vez, conferido de novo no COM. Faz o mesmo que o `cart:ver:` do §3.95, que se chama «Manter» |
 
 ## 4. Itens que continuam por decidir

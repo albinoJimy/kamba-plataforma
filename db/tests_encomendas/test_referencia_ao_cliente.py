@@ -424,6 +424,7 @@ class TestOCircuitoComOAgr(ComEncomendas):
             "por vencer": ([("manual", self.prazo, "emitida")], True, False),
             "vencida": ([("manual", ontem, "emitida")], True, True),
             "numerario": ([("cod", ontem, "emitida")], True, False),
+            "mudou para numerario, com a cobranca por trocar": ([("manual", ontem, "emitida")], True, False),
             "a segunda por vencer": ([("manual", ontem, "expirada"), ("manual", self.prazo, "emitida")], True, False),
             "a segunda vencida": ([("manual", ontem, "expirada"), ("manual", ontem, "emitida")], True, True),
             "sem cobranca": ([], True, False),
@@ -437,6 +438,10 @@ class TestOCircuitoComOAgr(ComEncomendas):
                 self.semente.execute(
                     "UPDATE platform.payment_charges SET metodo = %s, valid_until = %s WHERE id = %s",
                     (metodo, prazo, cobranca),
+                )
+            if nome.startswith("mudou"):
+                self.semente.execute(
+                    "UPDATE platform.orders_mirror SET meio_pagamento = 'numerario_loja' WHERE id = %s", (encomenda,)
                 )
             if por_pagar:
                 self.levar_a(self.tenant, encomenda, "aguarda_pagamento")

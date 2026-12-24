@@ -28334,6 +28334,7 @@ entradas:
       - "valid_until"
       - "metodo"
       - "cod"
+      - "meio_pagamento"
       - "listOrders"
     variantes_literais: []
   - seccao: "3.103"

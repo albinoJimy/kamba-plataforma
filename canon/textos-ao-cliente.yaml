@@ -386,7 +386,7 @@ textos:
   # ultimos, que respondem a um toque num botao que ja esteja no ecra.
   - id: vendedor_consulta_sem_pedidos
     texto: "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, envie-me o número do pedido. Se precisar de ajuda, pode falar com um colega da loja."
-    accao_seguinte: "enviar a referência de um pedido já fechado, ou tocar em «Falar com um colega»"
+    accao_seguinte: "enviar o número de um pedido já fechado, ou tocar em «Falar com um colega»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.sem_pedidos"
 
@@ -398,13 +398,13 @@ textos:
 
   - id: vendedor_consulta_ha_mais_pedidos
     texto: "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me o número do pedido que procura."
-    accao_seguinte: "escolher um pedido na lista, ou enviar a referência de outro"
+    accao_seguinte: "escolher um pedido na lista, ou enviar o número de outro"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.ha_mais_pedidos"
 
   - id: vendedor_consulta_qual_pagou
     texto: "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na lista, envie-me o número do pedido."
-    accao_seguinte: "escolher na lista o pedido que pagou, ou enviar a referência"
+    accao_seguinte: "escolher na lista o pedido que pagou, ou enviar o número do pedido"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.qual_pagou"
 
@@ -548,7 +548,7 @@ textos:
 
   # KAM-471, *proposta*: em numerário o cliente paga ao levantar ou ao receber.
   - id: evento_pagamento_recebido_em_numerario
-    texto: "Recebemos o seu pagamento.\\nPedido: {numero_publico}\\nValor recebido: {valor}\\nO pedido está pago."
+    texto: "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\nO pedido está pago."
     accao_seguinte: null
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO_EM_NUMERARIO"
