@@ -19,6 +19,14 @@ from ...tls.erros import (
 )
 from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
 from .arestas import (
+    ALTERAR_O_PEDIDO,
+    ARTIGO_FORA_DO_PEDIDO,
+    CARRINHO_POR_FECHAR,
+    PEDIDO_AINDA_CONTA,
+    PEDIDO_JA_REFEITO,
+    PEDIDO_POR_REFAZER,
+    PEDIDO_REFEITO,
+    PONTO_UNICO,
     ALTERAR_QUAL,
     ARTIGO_EM_FALTA,
     ARTIGO_FORA_DA_LOJA,
@@ -558,6 +566,32 @@ TEXTOS_DOS_DADOS: Final = {
     "fica": "Está bem, não apaguei nada. Se quiser alguma coisa da loja, é só dizer.",
 }
 
+#: KAM-398, *proposta* ao fundador. O resumo final, a lista do «Alterar» e o pedido refeito. Os
+#: prazos e os valores nao estao aqui: levam numeros, e saem de *facts* (`tls/condicoes.py`).
+TEXTOS_DA_REVISAO: Final = {
+    "na_loja": "Entrega: levantamento na loja, sem taxa.",
+    "desistir": "Se desistir, basta não pagar: não tem custos.",
+    "alterar_o_que": "O que quer alterar no pedido? O carrinho fica guardado.",
+    "ponto_unico": "A loja só tem este ponto de levantamento.",
+    # Com o carrinho e o botao; a segunda, quando nenhum artigo sobrou.
+    "refeito": (
+        "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo já a seguir."
+    ),
+    "refeito_sem_artigos": "Fui ver o pedido que expirou.",
+    "fora_do_pedido": "Desse pedido saiu o que já não está à venda.",
+    # Com «Este e o pedido que expirou» antes, em vez da frase de sempre do preco.
+    "preco_do_refeito": "O preço mudou desde esse pedido.",
+    "ja_refeito": "Já voltou a fazer esse pedido. Para ver como está, escreva «os meus pedidos».",
+    "ainda_conta": (
+        "Esse pedido já não está expirado. Para ver como está, escreva «os meus pedidos»."
+    ),
+    "por_fechar": (
+        "Tem outro carrinho à espera, e é esse que lhe mostro. Acabe-o ou cancele-o primeiro, e "
+        "depois toque outra vez em «Refazer pedido»."
+    ),
+    "por_refazer": "Já não consigo refazer esse pedido. Diga-me o que procura, e eu ajudo.",
+}
+
 #: KAM-400, aprovados a 2026-12-24. Cada meio dentro de uma frase.
 MEIO_POR_EXTENSO: Final = {
     "transferencia": "transferência bancária",
@@ -667,6 +701,14 @@ FRASE_DO_AVISO: Final = {
     DADOS_EM_FALTA: TEXTOS_DOS_DADOS["nome"],
     DADOS_COMPLETOS: TEXTOS_DOS_DADOS["completos_sem_carrinho"],
     DADOS_INDISPONIVEIS: TEXTOS_DOS_DADOS["indisponiveis"],
+    ALTERAR_O_PEDIDO: TEXTOS_DA_REVISAO["alterar_o_que"],
+    PONTO_UNICO: TEXTOS_DA_REVISAO["ponto_unico"],
+    PEDIDO_REFEITO: TEXTOS_DA_REVISAO["refeito_sem_artigos"],
+    ARTIGO_FORA_DO_PEDIDO: TEXTOS_DA_REVISAO["fora_do_pedido"],
+    PEDIDO_JA_REFEITO: TEXTOS_DA_REVISAO["ja_refeito"],
+    CARRINHO_POR_FECHAR: TEXTOS_DA_REVISAO["por_fechar"],
+    PEDIDO_POR_REFAZER: TEXTOS_DA_REVISAO["por_refazer"],
+    PEDIDO_AINDA_CONTA: TEXTOS_DA_REVISAO["ainda_conta"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta
@@ -677,6 +719,7 @@ FRASE_DO_AVISO: Final = {
 FRASE_COM_O_CARRINHO: Final = {
     CARRINHO_GUARDADO: TEXTOS_DO_CARRINHO["guardado"],
     DADOS_COMPLETOS: TEXTOS_DOS_DADOS["completos"],
+    PEDIDO_REFEITO: TEXTOS_DA_REVISAO["refeito"],
     PRICE_CHANGED: (
         "O preço mudou desde que lhe mostrei. Este é o valor novo, e pode "
         "confirmá-lo no botão."

@@ -474,7 +474,7 @@ const GUIAO_DA_REENTRADA = [
  * A página de quem não tem sessão. Não diz se a sessão existiu.
  *
  * **Com a reentrada** (KAM-190): o telefone, e o código que chega por SMS. Não
- * depende da sessão do registo — ver a nota do `./rotas.ts`.
+ * depende da sessão do registo — ver a nota do `./rotas_entrada.ts`.
  */
 export function paginaSemSessao(nonce: string): string {
   return `<!doctype html><html lang="pt-AO"><head><meta charset="utf-8">

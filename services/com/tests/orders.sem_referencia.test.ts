@@ -14,7 +14,7 @@ import { test } from "node:test";
 
 import {
   MOTIVO_SEM_REFERENCIA,
-  PRAZO_SEM_REFERENCIA_MS,
+  FOLGA_DA_EXPIRACAO_MS,
   SQL_TRANCAR_COBRANCA_DA_ENCOMENDA,
 } from "@kamba/core-ts/pagamentos";
 
@@ -49,6 +49,8 @@ interface Inicial {
   confirmacaoDono?: string;
   comCobranca?: boolean;
   conflito?: boolean;
+  criadoAt?: Date;
+  prazoReservaMin?: number | null;
   /** O contador de reservados já não chega: o `SQL_DEVOLVER_STOCK` casa zero. */
   stockDivergente?: boolean;
 }
@@ -71,6 +73,8 @@ function encomendas(inicial: Inicial = {}) {
     paga_via: null,
     entrega_confirmada_por: null,
     confirmacao_dono: inicial.confirmacaoDono ?? "nao_aplicavel",
+    criado_at: inicial.criadoAt ?? new Date(AGORA.getTime() - 48 * 60 * 60_000),
+    prazo_reserva_min: inicial.prazoReservaMin ?? null,
   });
   const cliente = {
     async query(sql: string, valores: readonly unknown[] = []) {
@@ -165,6 +169,20 @@ test("ja nao criada, ou a espera do dono: fora", async () => {
   }
 });
 
+test("o prazo que se esticou depois da leitura do lote: fora (KAM-398)", async () => {
+  const minutosDesde = (n: number) => new Date(AGORA.getTime() - n * 60_000);
+  for (const [prazoReservaMin, idade, desfecho] of [
+    [4320, 45, "fora"],
+    [30, 44, "fora"],
+    [30, 45, "cancelada"],
+    [null, 1454, "fora"],
+    [null, 1455, "cancelada"],
+  ] as const) {
+    const b = encomendas({ criadoAt: minutosDesde(idade), prazoReservaMin });
+    assert.equal(await cancelarSemReferencia(b.e, ORDEM), desfecho, `${prazoReservaMin} ${idade}`);
+  }
+});
+
 test("o CAS perde: conflito, e nada se liberta", async () => {
   const b = encomendas({ conflito: true });
   assert.equal(await cancelarSemReferencia(b.e, ORDEM), "conflito");
@@ -195,15 +213,16 @@ function porta(linhas: Record<string, unknown>[], resposta: (p: SemReferencia) =
   return { p, pedidos, observados };
 }
 
-test("a leitura pede as criadas ha 24 h 15 min, com o lote", async () => {
+test("a leitura leva a folga, e o prazo de cada encomenda soma-se na base", async () => {
   const { p, pedidos } = porta([], () => "cancelada");
   await varrerSemReferencia(p);
   assert.equal(pedidos[0]?.sql, SQL_ENCOMENDAS_SEM_REFERENCIA);
   assert.deepEqual(pedidos[0]?.params, [
-    new Date(AGORA.getTime() - 24 * 60 * 60_000 - 15 * 60_000).toISOString(),
+    new Date(AGORA.getTime() - 15 * 60_000).toISOString(),
     LOTE_SEM_REFERENCIA,
   ]);
-  assert.equal(PRAZO_SEM_REFERENCIA_MS, (24 * 60 + 15) * 60_000);
+  assert.equal(FOLGA_DA_EXPIRACAO_MS, 15 * 60_000);
+  assert.match(SQL_ENCOMENDAS_SEM_REFERENCIA, /make_interval\(mins => coalesce\(o\.prazo_reserva_min, 1440\)\)/);
 });
 
 test("uma falha conta e nao para as outras; os outros desfechos nao sao falhas", async () => {

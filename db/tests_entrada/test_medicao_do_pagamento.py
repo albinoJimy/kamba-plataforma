@@ -38,12 +38,20 @@ DEMORA_S = TECTO_DA_ESPERA_S + 40
 METODOS = {"transferencia": "manual", "numerario_loja": "cod"}
 NOMES = {"transferencia": "transferência bancária", "numerario_loja": "numerário na loja"}
 
+#: O que no `com` deste ensaio nao e `ligada`: a identificacao do cliente (KAM-394) fica por ligar.
+DO_POD = {"COM_MEIOS_DE_PAGAMENTO": MEIOS, "KAMBA_IDENTIFICACAO_DO_CLIENTE": ""}
+
 
 class Falhou(Exception):
     pass
 
 
-class TestMedicaoDoPagamento(EncomendasDoCom):
+class MedicaoNaBase(EncomendasDoCom):
+    """O que as medicoes do pagamento partilham (KAM-400, KAM-401). Quem herda diz o guiao e a entrada."""
+
+    guiao = pagamento.MEDICAO
+    entrada = "medir_o_meio"
+
     @classmethod
     def lancar_com(cls, segredos: dict[str, str]):
         return super().lancar_com({"COM_MEIOS_DE_PAGAMENTO": MEIOS, "KAMBA_DEFINICOES_DA_LOJA": "ligada", **segredos})
@@ -189,13 +197,15 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
             "kubectl": lambda *_, **__: types.SimpleNamespace(stdout="ligada", returncode=0), "pods_de": lambda _d: ["pod/agr-1"],
             "esperar": self.esperar, "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
-        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
-        espaco.update(no_com=self.no_com, flag_do_pod=lambda *_: MEIOS)
-        espaco["medir_o_meio"]()
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + self.guiao, espaco)  # noqa: S102 - o guiao e nosso
+        espaco.update(no_com=self.no_com, flag_do_pod=lambda _d, nome: DO_POD.get(nome, "ligada"))
+        espaco[self.entrada]()
 
     def do_numerario(self) -> dict:
         return next(i for i in self.no_com("/internal/store-settings")["itens"] if i["chave"] == "pagamento.numerario_loja")
 
+
+class TestMedicaoDoPagamento(MedicaoNaBase):
     def test_mede_inteira_numa_loja_so_com_a_conta_manual_e_repoe(self) -> None:
         self.medir()
         self.assertTrue(all(self.passos.values()), self.passos)

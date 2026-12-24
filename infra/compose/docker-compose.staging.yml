@@ -731,6 +731,12 @@ services:
       # KAM-400: escolher e mudar o meio de pagamento. Ligada so em staging, para medir; os textos
       # sao proposta. Liga-se depois da lista do `com`: sem ela nenhuma loja tem por onde receber.
       KAMBA_MEIOS_DE_PAGAMENTO: ligada
+      # KAM-401: o dono confirma o dinheiro recebido, e o cliente sabe ate quando paga. A mesma
+      # flag no `pay`, que expira as cobrancas. Ligada so em staging, para medir; prod espera.
+      KAMBA_NUMERARIO: ligada
+      # KAM-398: o resumo com as condicoes, o «Alterar» e o «Refazer pedido». Ligada so em staging,
+      # para medir; os textos sao proposta. A mesma flag no `com`, que e quem da o prazo.
+      KAMBA_REVISAO_DA_ENCOMENDA: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
@@ -1025,6 +1031,8 @@ services:
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
+      # KAM-398: o prazo para pagar por loja e por meio. A mesma flag no `agr` e no `onboarding-web`.
+      KAMBA_REVISAO_DA_ENCOMENDA: ligada
       # KAM-393: o carrinho guardado entre conversas e o lembrete dele. As mesmas duas no
       # *job* `lembretes`, que o envia, e no `onboarding-web`; a primeira tambem no `agr`.
       KAMBA_CARRINHO_GUARDADO: ligada
@@ -1092,6 +1100,9 @@ services:
       KAMBA_PAY_PROXYPAY_ENABLED: "true"
       KAMBA_PAY_PROXYPAY_BASE: https://api.sandbox.proxypay.co.ao
       KAMBA_PAY_CONFORMIDADE: ${KAMBA_PAY_CONFORMIDADE:-}
+      # KAM-401: a transferencia e o numerario por pagar expiram no fim do prazo. A mesma flag
+      # no `agr`: sem ela la, o cliente nao sabia do prazo.
+      KAMBA_NUMERARIO: ligada
       # A chave da conta da loja de ensaio, pela `credenciais_ref`
       # `proxypay_api_key` (`ops/secrets-inventory.yaml`). No cluster entra pelo
       # `segredos` do no, como chave de terceiros (`infra/k3s/staging/configuracao.yaml`);
@@ -1244,6 +1255,8 @@ services:
       KAMBA_LEMBRETE_DO_CARRINHO: ligada
       # KAM-394: as definicoes dos dados do cliente; a mesma flag do `com`.
       KAMBA_IDENTIFICACAO_DO_CLIENTE: ligada
+      # KAM-398: as definicoes do prazo para pagar; a mesma flag do `com`.
+      KAMBA_REVISAO_DA_ENCOMENDA: ligada
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       # KAM-223: o ambiente do cofre e os tres segredos da inscricao, sem os quais
       # o `server.ts` sai no arranque. **Obrigatorios**: um registo sem a chave

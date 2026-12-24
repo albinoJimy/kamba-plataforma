@@ -72,7 +72,7 @@ email e as observações que o cliente deu, uma linha por contacto e campo, cifr
 contexto autenticado. Só o `kamba_identity` lê o `valor_enc`, e quem o decifra é o COM, para o painel do dono, com uma linha de
 auditoria por decifra. As duas decifras de uma leitura têm a mesma acção, `order.contact_view`: os campos mostrados só entram no
 `payload_hash`, e quem audita confirma-os a reconstruí-lo. O outro número e o segundo contacto saem mascarados; o dono pode pedir
-um deles por inteiro na encomenda, e isso fica com acção própria, `order.contact_number_view` (revisão `0117`). Destruir a DEK do contacto torna-os ilegíveis, como o telefone; pedir para os apagar apaga as linhas.
+um deles por inteiro na encomenda, e isso fica com acção própria, `order.contact_number_view` (revisão `0121`). Destruir a DEK do contacto torna-os ilegíveis, como o telefone; pedir para os apagar apaga as linhas.
 
 Três escolhas de forma que não vinham de documento nenhum:
 

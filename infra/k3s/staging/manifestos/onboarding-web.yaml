@@ -86,6 +86,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_LEMBRETE_DO_CARRINHO"
                   value: "ligada"
+                - name: "KAMBA_REVISAO_DA_ENCOMENDA"
+                  value: "ligada"
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NO_PROXY"

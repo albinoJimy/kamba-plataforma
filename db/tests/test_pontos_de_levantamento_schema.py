@@ -7,9 +7,11 @@ O que so uma base prova:
 2. **Dez activos por loja**, tambem com dois pedidos ao mesmo tempo, e um nome
    por loja entre os activos.
 3. **Uma versao de cada vez**, e cada escrita da aplicacao no `audit_log`.
-4. **O ponto na encomenda**: e da loja da encomenda, so no levantamento, e a
+4. **Os dias marcados** (KAM-474): datas que existem, por ordem e sem dias em
+   comum, e no resumo da auditoria.
+5. **O ponto na encomenda**: e da loja da encomenda, so no levantamento, e a
    aplicacao nao o muda depois.
-5. **O `downgrade`** recusa com encomendas com ponto, e sem elas desce e volta.
+6. **O `downgrade`** recusa com encomendas com ponto, e sem elas desce e volta.
 """
 
 from __future__ import annotations
@@ -134,6 +136,53 @@ class TestPontosDeLevantamento(ComBase):
             with self.subTest(minutos=minutos):
                 self._recusa(tenant=tenant, preparacao=minutos)
 
+    # ------------------------------------------------------------ os dias marcados
+
+    def _marcar(self, ident: str, *dias: str | None) -> tuple:
+        return (f"UPDATE {TABELA} SET dias_marcados = %s::text[] WHERE id = %s", (list(dias), ident))
+
+    def test_os_dias_marcados_tem_forma_ordem_e_limite(self) -> None:
+        ident = ponto(self.admin, self._tenant())
+        quarenta = [f"2027-{1 + n // 20:02d}-{1 + n % 20:02d}" for n in range(41)]
+        for dias in (
+            [], ["2026-12-25/2026-12-25="], ["2028-02-29/2028-02-29=00:00-24:00"], ["2026-12-01/2027-01-29="],
+            ["2026-12-24/2026-12-24=08:00-12:00,14:00-16:00", "2026-12-25/2026-12-26="],
+            [f"{d}/{d}=" for d in quarenta[:40]],
+        ):
+            with self.subTest(aceite=dias):
+                self.admin.execute(*self._marcar(ident, *dias))
+        for dias in (
+            ["2026-12-25"], ["2026-12-25/2026-12-25"], ["25-12-2026/25-12-2026="], ["2026-12-25/2026-12-25=8:00-12:00"],
+            ["2026-12-25/2026-12-25=;"], [None], ["2027-02-29/2027-03-01="], ["2026-13-01/2026-13-01="],
+            ["2026-12-25/2026-12-24="], ["2026-12-01/2027-01-30="], ["2026-12-25/2026-12-25=12:00-08:00"],
+            ["2026-12-25/2026-12-26=", "2026-12-26/2026-12-27="], ["2026-12-26/2026-12-26=", "2026-12-25/2026-12-25="],
+            [f"{d}/{d}=" for d in quarenta],
+        ):
+            with self.subTest(recusado=dias):
+                self.assertErroSql(VIOLACAO_DE_CHECK, self.admin, *self._marcar(ident, *dias))
+
+    def test_a_aplicacao_marca_so_na_sua_loja_e_a_auditoria_ve_a_diferenca(self) -> None:
+        tenant, outra = self._tenant(), self._tenant()
+        alheio = ponto(self.admin, outra)
+        self.admin.execute(*self._marcar(alheio, "2026-12-25/2026-12-25="))
+        self._como("kamba_app", tenant)
+        ident = ponto(self.admin, tenant)
+        for dias in (["2026-12-25/2026-12-25="], ["2026-12-25/2026-12-25=08:00-12:00"]):
+            self.admin.execute(*self._marcar(ident, *dias))
+        self.admin.execute(f"UPDATE {TABELA} SET dias_marcados = '{{}}' WHERE id = %s RETURNING id", (alheio,))
+        self.assertEqual(self.admin.fetchall(), ())
+        self.admin.execute(f"SELECT id::text, dias_marcados FROM {TABELA}")
+        self.assertEqual([tuple(x) for x in self.admin.fetchall()], [(ident, dias)])
+        self._de_volta()
+        self.admin.execute(
+            "SELECT l.payload_hash, encode(sha256(convert_to(concat_ws(chr(31), p.id::text, p.versao::text, p.nome, "
+            "p.endereco, '', array_to_string(p.horario, ';'), p.preparacao_min::text, p.activo::text, "
+            "array_to_string(p.dias_marcados, ';')), 'UTF8')), 'hex') "
+            f"FROM platform.audit_log l JOIN {TABELA} p ON l.entity_id = p.id::text || ':' || p.versao::text "
+            "WHERE p.id = %s", (ident,))
+        [(guardado, esperado)] = [tuple(x) for x in self.admin.fetchall()]
+        self.assertEqual(bytes(guardado).hex() if not isinstance(guardado, str) else guardado, esperado)
+
     # ------------------------------------------------------------ os activos
 
     def test_o_decimo_primeiro_activo_e_recusado_e_o_desligado_nao_conta(self) -> None:
@@ -212,11 +261,11 @@ class TestPontosDeLevantamento(ComBase):
                 self.assertErroSql(PRIVILEGIO_INSUFICIENTE, self.admin, f"UPDATE platform.orders_mirror SET {coluna}")
         self._de_volta()
 
-    def test_os_dois_triggers_disparam_sempre(self) -> None:
+    def test_os_tres_triggers_disparam_sempre(self) -> None:
         self.assertEqual(
             self.consultar("SELECT tgname::text, tgenabled::text FROM pg_trigger "
                            "WHERE tgrelid = %s::regclass AND NOT tgisinternal ORDER BY tgname", (TABELA,)),
-            [("pickup_points_auditado", "A"), ("pickup_points_guardado", "A")])
+            [("pickup_points_auditado", "A"), ("pickup_points_dias_guardados", "A"), ("pickup_points_guardado", "A")])
 
 
 class _ComPontosGravados(_ComLinhasGravadas):
@@ -250,6 +299,23 @@ class TestConcorrenciaDosPontos(_ComPontosGravados):
 
 
 class TestDowngradeDosPontos(_ComPontosGravados):
+    def test_os_dias_marcados_descem_sem_levar_o_ponto(self) -> None:
+        conexao = self._ligar()
+        c = conexao.cursor()
+        ident = ponto(c, self.tenant)
+        c.execute(f"UPDATE {TABELA} SET dias_marcados = ARRAY['2026-12-25/2026-12-25='] WHERE id = %s", (ident,))
+        conexao.commit()
+        alembic_ok("downgrade", "0115")
+        try:
+            c.execute(f"UPDATE {TABELA} SET preparacao_min = 5 WHERE id = %s RETURNING versao", (ident,))
+            self.assertEqual(c.fetchone()[0], 3)
+            conexao.commit()
+        finally:
+            alembic_ok("upgrade", "head")
+        c.execute(f"SELECT dias_marcados FROM {TABELA} WHERE id = %s", (ident,))
+        self.assertEqual(c.fetchone()[0], [])
+        conexao.commit()
+
     def test_com_encomendas_recusa_e_sem_elas_desce_e_volta(self) -> None:
         conexao = self._ligar()
         c = conexao.cursor()

@@ -36,8 +36,11 @@ def _ha(minutos: int) -> datetime.datetime:
     return datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minutos)
 
 
-#: 24 h 15 min, o prazo da decisao 2A.
-PRAZO_MIN = 24 * 60 + 15
+#: A folga que quem chama subtrai ao instante da leitura.
+FOLGA_MIN = 15
+
+#: 24 h 15 min, o prazo da decisao 2A: vale para as encomendas sem prazo proprio.
+PRAZO_MIN = 24 * 60 + FOLGA_MIN
 
 
 class TestSemReferencia(ComEncomendas):
@@ -45,7 +48,7 @@ class TestSemReferencia(ComEncomendas):
         super().setUp()
         self.a = self.criar_tenant()
         self.b = self.criar_tenant()
-        self.limite = _ha(PRAZO_MIN)
+        self.limite = _ha(FOLGA_MIN)
 
     def criada(self, tenant: str, minutos: int, **campos) -> str:
         return self.criar_encomenda(tenant, criado_at=_ha(minutos), **campos)
@@ -73,6 +76,16 @@ class TestSemReferencia(ComEncomendas):
 
     def test_nao_ve_a_que_ainda_esta_no_prazo(self) -> None:
         self.assertNotIn(self.criada(self.a, PRAZO_MIN - 5), self.ler())
+
+    def test_cada_encomenda_tem_o_prazo_que_a_loja_lhe_deu(self) -> None:
+        """KAM-398: uma de 30 min sai ao fim de 45, e uma de 72 h nao sai ao fim de 24 h."""
+        for prazo in (30, 4320):
+            with self.subTest(prazo):
+                vencida = self.criada(self.a, prazo + FOLGA_MIN + 5, prazo_reserva_min=prazo)
+                no_prazo = self.criada(self.a, prazo + FOLGA_MIN - 5, prazo_reserva_min=prazo)
+                vistas = self.ler()
+                self.assertIn(vencida, vistas)
+                self.assertNotIn(no_prazo, vistas)
 
     def test_o_prazo_conta_da_criacao_e_nao_da_ultima_escrita(self) -> None:
         """Uma escrita sobre a encomenda nao lhe adia o fim."""

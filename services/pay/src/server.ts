@@ -48,7 +48,7 @@ import { criarApp } from "./app.ts";
 import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } from "./config.ts";
 import { criarEfeito, criarNaDlq } from "./consumo.ts";
 import { type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
-import { agendarExpiracao } from "./expiracao.ts";
+import { agendarExpiracao, agendarVoltas, expirarManuais } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
 import { METRICAS_DO_PAY } from "./metricas.ts";
 import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase, reconciliarLimpa } from "./reconciliacao.ts";
@@ -201,15 +201,15 @@ const adaptadorDaConta: DependenciasDaEmissao["adaptador"] = (conta, referencias
   });
 
 /** As lojas de cada volta, pela porta da base: só o tenant (decisão 2A do KAM-288). */
-async function lojasAReconciliar(): Promise<readonly string[]> {
-  const { rows } = await poolDaApp.query(SQL_LOJAS_A_RECONCILIAR, [proxypay.ID_PROXYPAY_RPS]);
+async function lojasAReconciliar(provider: string = proxypay.ID_PROXYPAY_RPS): Promise<readonly string[]> {
+  const { rows } = await poolDaApp.query(SQL_LOJAS_A_RECONCILIAR, [provider]);
   return rows.map((linha) => String(linha.tenant_id));
 }
 
 // Um só reconciliador para a volta de 5 min, para a expiração e para a mudança de meio: é
 // ele que não deixa correr duas voltas sobre a mesma conta ao mesmo tempo, neste processo.
 const reconciliador =
-  rps === null ? null : reconciliadorNaBase({ lojas: lojasAReconciliar, transaccao, fila: rps, alertar, metricas: METRICAS_DO_PAY });
+  rps === null ? null : reconciliadorNaBase({ lojas: () => lojasAReconciliar(), transaccao, fila: rps, alertar, metricas: METRICAS_DO_PAY });
 
 const dependenciasDoConsumo = {
   activo: rps !== null,
@@ -245,9 +245,17 @@ const pararReconciliacao =
 const pararExpiracao =
   reconciliador === null
     ? () => undefined
-    : agendarExpiracao({ lojas: lojasAReconciliar, transaccao, reconciliador, alertar }, (erro) =>
+    : agendarExpiracao({ lojas: () => lojasAReconciliar(), transaccao, reconciliador, alertar }, (erro) =>
         log.excepcao(erro, "expiracao_falhou"),
       );
+
+// KAM-401: a conta manual não tem facilitador a que perguntar, e não espera pelo RPS.
+const pararManuais = configuracao.numerario
+  ? agendarVoltas(
+      () => expirarManuais({ lojas: () => lojasAReconciliar(pagamentos.PROVIDER_MANUAL), transaccao, alertar }),
+      (erro) => log.excepcao(erro, "expiracao_manual_falhou"),
+    )
+  : () => undefined;
 
 const servidor = serve({ fetch: criarApp(hooks, log).fetch, port: configuracao.porta, hostname: process.env.HOST ?? "127.0.0.1" });
 log.info({ outcome: rps === null ? "service_started_sem_adaptador" : "service_started" });
@@ -256,6 +264,7 @@ for (const sinal of ["SIGTERM", "SIGINT"] as const) {
   process.on(sinal, () => {
     pararReconciliacao();
     pararExpiracao();
+    pararManuais();
     void (consumo?.fechar() ?? Promise.resolve()).finally(() => {
       servidor.close();
       void Promise.allSettled([poolDaApp.end(), poolDosHooks.end()]);

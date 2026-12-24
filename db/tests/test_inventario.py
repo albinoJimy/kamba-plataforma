@@ -1652,6 +1652,8 @@ INVENTARIO = {
         ),
         # KAM-400 (revisao do meio de pagamento).
         "meio_pagamento": ("text", SIM, None, "nao — por onde o cliente escolheu pagar, de uma lista de quatro"),
+        # KAM-398 (revisao do prazo da reserva).
+        "prazo_reserva_min": ("integer", SIM, None, "nao — os minutos que a loja da para pagar; nulo sao as 24 h"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -3228,6 +3230,7 @@ INVENTARIO["pickup_points"] = {
     "endereco": ("text", NAO, None, "nao — o endereco publico da loja, escrito para os clientes lerem"),
     "contacto_publico": ("text", SIM, None, "nao — o telefone que a loja publica; nunca o de uma pessoa"),
     "horario": ("ARRAY", NAO, None, "nao — de segunda a domingo, hora de Luanda"),
+    "dias_marcados": ("ARRAY", NAO, "'{}'::text[]", "nao — os dias em que a loja fecha ou muda de horas (KAM-474)"),
     "preparacao_min": ("integer", NAO, None, "nao — minutos com a loja aberta"),
     "activo": ("boolean", NAO, "true", "nao"),
     "versao": ("integer", NAO, "1", "nao"),
@@ -5161,6 +5164,7 @@ class TestInventario(ComBase):
                     "pickup_points_actor_id_ck",
                     "pickup_points_actor_type_ck",
                     "pickup_points_contacto_publico_ck",
+                    "pickup_points_dias_marcados_ck",
                     "pickup_points_endereco_ck",
                     "pickup_points_horario_ck",
                     "pickup_points_nome_ck",
@@ -5894,6 +5898,8 @@ class TestInventario(ComBase):
                     # KAM-400: o meio e um dos quatro, e o numerario na entrega so para entregar.
                     "orders_mirror_meio_pagamento_ck",
                     "orders_mirror_meio_na_entrega_ck",
+                    # KAM-398: entre 30 minutos e 72 horas (decisao 9(a)).
+                    "orders_mirror_prazo_reserva_ck",
                     "orders_mirror_paga_via_ck",
                     "orders_mirror_paga_exige_via_ck",
                     "orders_mirror_excepcao_ck",

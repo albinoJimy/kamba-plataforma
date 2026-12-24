@@ -16,7 +16,7 @@ from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
 from ...escolhas import Aberta, Opcao
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import PREFIXO_DE_MAIS
+from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
 from .apoio import (
@@ -59,6 +59,7 @@ from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
+from .refazer import pedido_a_refazer
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
 
 
@@ -256,6 +257,15 @@ def classify(deps: Dependencias):
             # KAM-392. «tira a camisa», «ver carrinho»: antes do cancelamento, porque «não
             # quero o perfume» com tres artigos no carrinho nao os larga a todos.
             return {"intent": "comprar"}
+        if not botao:
+            # KAM-398. Escrito vale pelo toque: traz o carrinho, e nao cria encomenda.
+            numero = await pedido_a_refazer(deps, estado, aberta)
+            if numero is not None:
+                return {
+                    "intent": "comprar",
+                    "botao": f"{PREFIXO_DE_REFAZER}{numero}",
+                    "input_kind": "interactive",
+                }
         texto_do_turno = _texto_do_turno(estado)
         if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):
             # O §7.3 nao tem no de cancelamento, e nao precisa: o cancelar e um

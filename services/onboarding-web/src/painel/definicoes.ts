@@ -34,7 +34,8 @@ type Flag =
   | "KAMBA_LEMBRETES"
   | "KAMBA_CARRINHO_GUARDADO"
   | "KAMBA_LEMBRETE_DO_CARRINHO"
-  | "KAMBA_IDENTIFICACAO_DO_CLIENTE";
+  | "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+  | "KAMBA_REVISAO_DA_ENCOMENDA";
 
 interface Textos {
   readonly titulo: string;
@@ -138,7 +139,34 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
       "O cliente paga a quem lhe leva a encomenda, e é a loja que confirma que recebeu. " +
       "Só aparece nas encomendas para entregar. Pede uma conta de recebimento.",
   },
+  "reserva.prazo_transferencia_min": prazoParaPagar(
+    "Prazo para pagar por transferência bancária",
+    "Quanto tempo o cliente tem para fazer a transferência.",
+  ),
+  "reserva.prazo_multicaixa_express_min": prazoParaPagar(
+    "Prazo para pagar por Multicaixa Express",
+    "Quanto tempo a referência de pagamento fica válida.",
+  ),
+  "reserva.prazo_numerario_loja_min": prazoParaPagar(
+    "Prazo para pagar em dinheiro, na loja",
+    "Quanto tempo o cliente tem para ir à loja pagar. Conte com as horas em que a loja está fechada.",
+  ),
+  "reserva.prazo_numerario_entrega_min": prazoParaPagar(
+    "Prazo para pagar em dinheiro, na entrega",
+    "Quanto tempo a loja tem para entregar a encomenda e receber.",
+  ),
 };
+
+/** KAM-398: o prazo para pagar, um por meio. O `COM` conta-o desde que a encomenda nasce. */
+function prazoParaPagar(titulo: string, ajuda: string): Textos {
+  return {
+    titulo,
+    ajuda:
+      `${ajuda} Enquanto o prazo corre, os artigos ficam reservados para esse cliente. ` +
+      "Vale para as encomendas feitas depois de gravar. Uma hora são 60 minutos, e um dia são 1440.",
+    flags: ["KAMBA_REVISAO_DA_ENCOMENDA"],
+  };
+}
 
 const SIM_OU_NAO: Readonly<Record<string, string>> = { sim: "Sim", nao: "Não" };
 
@@ -187,6 +215,7 @@ export function corpoDasDefinicoes(
     KAMBA_CARRINHO_GUARDADO: ambiente["KAMBA_CARRINHO_GUARDADO"],
     KAMBA_LEMBRETE_DO_CARRINHO: ambiente["KAMBA_LEMBRETE_DO_CARRINHO"],
     KAMBA_IDENTIFICACAO_DO_CLIENTE: ambiente["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+    KAMBA_REVISAO_DA_ENCOMENDA: ambiente["KAMBA_REVISAO_DA_ENCOMENDA"],
   };
   const mostra = (d: Definicao): boolean =>
     (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");
