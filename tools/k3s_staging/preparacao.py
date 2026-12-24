@@ -62,8 +62,13 @@ def encomenda_de(cliente, meio):
     tocar_no_id(cliente, toque[0])
     certo = esperar(lambda: len(do_cliente(cliente)) == 1 and do_cliente(cliente)[0][2], 60)
     exigir("a encomenda em " + meio, bool(certo), "nao ficou uma encomenda com a cobranca dela")
-    return sql("/*q:encomenda*/ SELECT id, numero_publico FROM platform.orders_mirror WHERE contact_id = '%s';"
-               % cliente.contacto)[0]
+    encomenda, numero = sql("/*q:encomenda*/ SELECT id, numero_publico FROM platform.orders_mirror "
+                            "WHERE contact_id = '%s';" % cliente.contacto)[0]
+    # A cobranca nasce no PAY, e e o consumidor do COM que diz depois a encomenda que ela existe.
+    certo = esperar(lambda: como_esta(encomenda)[0] == "aguarda_pagamento", 90)
+    exigir("a encomenda espera o pagamento", bool(certo), "o COM nao soube da cobranca", order_id=encomenda,
+           estados=como_esta(encomenda))
+    return encomenda, numero
 
 
 def como_esta(encomenda):

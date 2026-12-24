@@ -45,7 +45,7 @@ CALADO: Final = "calado"
 POR_AVISAR: Final = "por_avisar"
 ESTADOS: Final = (GUARDADO, ENVIADO, CALADO, POR_AVISAR)
 
-#: Porque um aviso esta no estado em que esta. Lista fechada, a do dicionario §3.110.
+#: Porque um aviso esta no estado em que esta. Lista fechada, a do dicionario §3.112.
 MOTIVO_DA_PASSAGEM: Final = "passagem_a_espera"
 MOTIVO_DA_VOLTA: Final = "conversa_voltou"
 MOTIVO_SUBSTITUIDO: Final = "substituido"

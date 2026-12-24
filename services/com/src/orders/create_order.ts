@@ -103,7 +103,7 @@ import {
   type MotivoDoLevantamento,
   type PontoEscolhido,
 } from "../levantamento/index.ts";
-import { conferirMeio, type FaltaDoMeio, type MeioDePagamento } from "../meios/index.ts";
+import { conferirMeio, type FaltaDoMeio, type MeioDePagamento, meiosActivos, meiosComQuemConfirme, recusaDoMeio } from "../meios/index.ts";
 import { prazoAGravar, prazoDaEncomenda, prazoProvisorioMs } from "../meios/prazos.ts";
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
 import {
@@ -477,6 +477,11 @@ export interface MontagemDaCriacao {
   readonly avisoDoLevantamento?: (desfecho: DesfechoDoLevantamento) => void;
   /** KAM-400 (`COM_MEIOS_DE_PAGAMENTO`): os meios que a plataforma oferece. Vazio, não se escolhe. */
   readonly meiosOferecidos?: readonly MeioDePagamento[];
+  /**
+   * KAM-433 (`COM_SEGUNDA_PESSOA`): acima do limiar das duas pessoas, uma loja que não as tem
+   * não vende pela conta manual. **Desligado por omissão.**
+   */
+  readonly segundaPessoa?: boolean;
   /** O meio com que a encomenda nasceu, ou porque foi recusado. Para o registo do serviço. */
   readonly avisoDoMeio?: (desfecho: "meio_aceite" | FaltaDoMeio["motivo"]) => void;
   /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo é o que a loja escolheu. Senão, 24 h. */
@@ -702,6 +707,22 @@ async function decididoPorRecibo(
   return primeiro;
 }
 
+/** KAM-433: o meio pede duas pessoas que a loja não tem. Com outro meio activo, diz qual. */
+async function recusaSemQuemConfirme(
+  e: Encomendas,
+  m: MontagemDaCriacao,
+  pedido: PedidoDeCriacao,
+  totalMinor: bigint,
+): Promise<RecusaDaCriacao | null> {
+  const { meioPagamento, rascunho } = pedido;
+  const escolha =
+    meioPagamento === undefined ? null : await meiosActivos(e, m.meiosOferecidos ?? [], rascunho.entregaModo);
+  const meios = await meiosComQuemConfirme(e, rascunho.contactId, totalMinor, escolha);
+  if (meios === "sem_quem_confirme") return { tipo: "erro", erro: "LIMIT_EXCEEDED" };
+  if (meioPagamento === undefined || meios.includes(meioPagamento)) return null;
+  return recusaDoMeio("meio_inactivo", meios);
+}
+
 /** Preço, entrega, stock e tecto de agora (critério 6). Só lê. */
 async function revalidar(
   e: Encomendas,
@@ -759,6 +780,10 @@ async function revalidar(
     Number(valor.totalMinor),
   );
   if (!tecto.cabe) return { tipo: "erro", erro: "LIMIT_EXCEEDED" };
+  if (m.segundaPessoa === true) {
+    const recusa = await recusaSemQuemConfirme(e, m, pedido, valor.totalMinor);
+    if (recusa !== null) return recusa;
+  }
   return { tipo: "ok", proposta: valor };
 }
 

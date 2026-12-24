@@ -57,7 +57,7 @@ FORA_DO_CINCO = {
     "channel.inactivity_warning": "dicionario §3.5 «Tipos do Piloto»",
     "contact.merged": "dicionario §3.5; o KAM-008 funde contactos",
     "conversation.mode_changed": "dicionario §3.5; o HND troca o modo do canal",
-    "conversation.notice_held": "dicionario §3.110; o AGR trata os avisos que guardou",
+    "conversation.notice_held": "dicionario §3.112; o AGR trata os avisos que guardou",
     "booking.created": "specs/EPIC-04, vertical de servicos",
     "booking.reminder_due": "specs/EPIC-04, por extenso: «registar no catalogo (KAM-007)»",
     "booking.cancelled": "specs/EPIC-04, vertical de servicos",

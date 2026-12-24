@@ -1453,14 +1453,34 @@ numerário, o dono escreve «<número do pedido> <valor>» e a cobrança confirm
 - **Um «paguei» depois de fechado** ouve que o prazo passou e recebe o botão do colega, durante sete dias.
 
 **Limites:** nenhum caminho de produção escreve a `payment_confirmers`, só as sementes de `dev` e de `staging`: sem uma linha
-lá, a confirmação recusa-se com `sem_confirmador`. **Acima do limiar da dupla aprovação (20 000 Kz, *proposta*), nenhuma loja conclui pelo WhatsApp**,
-nem em transferência: a segunda pessoa não tem por onde escrever, porque só há um dono por loja (`contacts_um_dono`, `0070`),
-e a cobrança fica à espera (KAM-433). **O aviso de pedido expirado raramente chega ao cliente**: passadas 24 horas da última mensagem
+lá, a confirmação recusa-se com `sem_confirmador`. Acima do limiar da dupla aprovação (20 000 Kz, *proposta*) só se conclui pelo
+WhatsApp com a `KAMBA_SEGUNDA_PESSOA`, em baixo; sem ela a cobrança fica à espera. **O aviso de pedido expirado raramente chega ao cliente**: passadas 24 horas da última mensagem
 dele precisa do template `order_expired`, que não tem aprovação registada, e cada um deixa um alerta e uma entrada na fila de
 mortos. Um «paguei» falso prende o stock até o dono responder. No painel não se confirma numerário. Entre o prazo e a expiração, a
 consulta do pedido ainda o mostra por pagar, e o «Mudar pagamento» recusa. A pergunta pelo valor, quando o pedido é em
 numerário, muda também com a flag desligada. **Ligar a flag expira de uma vez as cobranças antigas da conta manual**, cem por
 loja e por minuto: contam-se antes.
+
+**A segunda pessoa (KAM-433, atrás de `KAMBA_SEGUNDA_PESSOA`, desligada; liga-se com a `COM_SEGUNDA_PESSOA` do `com`).** Acima do
+limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`):
+
+- **Quem é.** Uma linha activa da `payment_confirmers` com `pode_segunda_aprovacao`. No canal é um contacto como outro: a loja
+  tem um só dono, e dar-lhe essa persona abria-lhe a loja inteira.
+- **Só a confirmação sai do grafo do cliente.** O `ExecutorDeTurnos` pergunta à porta por cada mensagem, antes do grafo: «<número
+  do pedido> <valor>» vai à mesma função da base que o dono usa, e o resto segue como conversa de quem compra.
+- **O pedido nunca diz o valor**, e sai só com a janela dela aberta. Fechada, o dono ouve que lhe peça para escrever à loja, e o
+  pedido sai nessa altura. No máximo um por dia, por pedido e por pessoa. O desfecho ao dono segue a mesma regra.
+- **Um número solto nunca decide**: ela também compra na loja, e um telefone ou uma quantidade não podem confirmar nem recusar.
+- **O dono que repete o valor não estraga a confirmação que já deu**: a base rejeitava-o com `mesmo_confirmador`, e o cliente
+  tinha de dizer outra vez que pagou. Vale como insistir.
+- **Quem comprou, ou disse que pagou, nunca confirma** nem recebe o pedido.
+- **Sem segunda pessoa não se vende o que ela teria de confirmar.** O `com` só oferece o Multicaixa Express; sem ele recusa
+  antes das instruções de pagamento, com a frase do limite da loja e o botão do colega.
+
+**Limites:** com a conversa dela entregue a um colega, a segunda pessoa não consegue confirmar, e o dono ouve-o. O cliente não é
+avisado de um valor recusado. Numa transferência, um valor errado da segunda pessoa fecha a ronda, como o do dono: o cliente volta a dizer que
+pagou e o dono a confirmar. Não há lembrete por relógio a quem não responde. Quem regista a segunda pessoa em produção, a retirada
+dela e a libertação dos retidos são a parte seguinte do ticket.
 
 **A preparação da encomenda (KAM-406).** Sem flag no AGR: só há preparação quando o COM a tem ligada (`COM_PREPARACAO`), e a
 leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tls/preparacao.py`):
@@ -2653,5 +2673,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.46 | 2026-12-24 | KAM-394 | §7-F: o nome, o número e os outros dados do cliente, pedidos antes da encomenda e fora do alcance do modelo, atrás de flag desligada |
 | 1.47 | 2026-12-24 | KAM-401 | §7-F: o dono confirma o dinheiro recebido pelo número do pedido e o valor, e o prazo do numerário volta a dizer-se, atrás de flag desligada |
 | 1.48 | 2026-12-24 | KAM-398 | §7-F: a revisão final da encomenda, o «Alterar» e o «Refazer pedido», atrás de flag desligada |
-| 1.49 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |
-| 1.50 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
+| 1.49 | 2026-12-24 | KAM-433 | §7-F: a segunda pessoa confirma o pagamento pelo número do pedido e o valor, atrás de flag desligada |
+| 1.50 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |
+| 1.51 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |

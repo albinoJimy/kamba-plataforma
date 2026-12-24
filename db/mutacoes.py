@@ -405,6 +405,9 @@ REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
 REV_DIAS_MARCADOS = _revisao_por_glob("*_dias_marcados.py")
 REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
+#: KAM-394: a ultima a trocar o `CHECK` da accao do `audit_log`, e por isso leva as mutacoes
+#: desse dominio.
+REV_NUMERO_VISTO = _revisao_por_glob("*_numero_visto_pelo_dono.py")
 #: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
 REV_ULTIMA_FALHA = _revisao_por_glob("*_ultima_falha_na_dlq.py")
 FALHA_PY = "libs/py-core/src/kamba_core/eventos/falha.py"
@@ -2085,11 +2088,9 @@ MUTACOES = [
     ("revisao 0006: a aplicacao passa a ler o registo", REV6,
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
-    ("devolucoes: o dominio de action ganha um valor", REV_DEVOLUCOES,
-     '    "\'refund.decide\', "\n'
-     '    "\'bank_entry.settle\'"\n',
-     '    "\'refund.decide\', "\n'
-     '    "\'bank_entry.settle\', \'tudo\'"\n'),
+    ("numero visto: o dominio de action ganha um valor", REV_NUMERO_VISTO,
+     '    "\'order.contact_number_view\'"\n',
+     '    "\'order.contact_number_view\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -5578,8 +5579,8 @@ MUTACOES = [
     # `test_a_mensagem_liberta_dentro_da_tranca_e_antes_do_grafo`.
     ('orc: o turno deixa de libertar a janela', AG_TURNO,
      '                    await self._cliente_escreveu(base)\n'
-     '                    estado = estado_inicial(base)',
-     '                    estado = estado_inicial(base)',
+     '                    resto, janela, textos =',
+     '                    resto, janela, textos =',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
@@ -8041,7 +8042,7 @@ MUTACOES = [
     # prazo foge. Nenhuma matriz de tabela ve a coluna a mais; quem a mata e o
     # `test_privilegios_por_coluna_nas_tabelas_com_matriz`, contra a lista
     # exacta de `COLUNAS_POR_PAPEL`.
-    ("devolucoes: o dominio da accao fica sem a rectificacao", REV_DEVOLUCOES,
+    ("numero visto: o dominio da accao fica sem a rectificacao", REV_NUMERO_VISTO,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -8161,7 +8162,7 @@ MUTACOES = [
     # predicado que deixa de morder. Uma linha `falhou` com contagem afirmava
     # uma eliminacao que a transaccao reverteu. Quem a mata e o
     # `test_os_dominios_mordem`, pela linha que passa a entrar.
-    ("devolucoes: o dominio da accao fica sem o levantamento do hold", REV_DEVOLUCOES,
+    ("numero visto: o dominio da accao fica sem o levantamento do hold", REV_NUMERO_VISTO,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -9644,6 +9645,68 @@ MUTACOES = [
      "AND (h.estado = 'guardado'\n",
      "AND (h.estado = 'nunca'\n",
      "tests_entrada"),
+    # ------------------------------ KAM-433 (segunda pessoa)
+    #
+    # `test_quem_nao_esta_registado_ou_nao_pode_e_um_cliente`: a desactivada volta a contar.
+    ("segunda pessoa: a desactivada confirma", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "WHERE p.tenant_id = %s AND p.contact_id = %s AND p.ativo AND p.pode_segunda_aprovacao",
+     "WHERE p.tenant_id = %s AND p.contact_id = %s AND p.pode_segunda_aprovacao",
+     "tests_agr"),
+    # `test_quem_comprou_em_numerario_sem_dizer_que_pagou_tambem_nao`: a base rejeitava e o cliente pagava a ronda.
+    ("segunda pessoa: quem comprou ve o proprio pedido a espera", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "AND p.actor_contact_id <> %s AND o.contact_id <> %s ",
+     "AND p.actor_contact_id <> %s AND %s::uuid IS NOT NULL ",
+     "tests_agr"),
+    # `test_o_dono_repete_e_a_ronda_nao_se_perde`.
+    ("segunda pessoa: o dono que repete perde a ronda", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "if dada is not None and dada[1] == _texto(contact_id):",
+     "if dada is not None and dada[1] is None:",
+     "tests_agr"),
+    # `test_o_valor_errado_da_segunda_pessoa_fecha_a_ronda_e_os_dois_sabem`.
+    ("segunda pessoa: a aprovacao da ronda anterior ainda conta", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "AND ((r.fase = 'declaracao_cliente' AND r.criado_at > m.criado_at) ",
+     "AND ((r.fase = 'declaracao_cliente' AND r.criado_at < m.criado_at AND false) ",
+     "tests_agr"),
+    # `test_um_numero_solto_nunca_decide_e_um_telefone_segue`.
+    ("segunda pessoa: um telefone fica sem resposta do assistente", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "a.limiar_minor < valor < TELEFONE_MINOR",
+     "a.limiar_minor < valor",
+     "tests_agr"),
+    # `test_repetir_uma_mensagem_ja_respondida_nao_a_volta_a_ler`.
+    ("segunda pessoa: a mensagem repetida volta a ler-se", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "        if cursor.fetchone() is not None:\n            return True\n",
+     "        if cursor.fetchone() is not None:\n            pass\n",
+     "tests_agr"),
+    # `test_um_desfecho_que_deixou_de_ser_verdade_nao_sai`.
+    ("segunda pessoa: o dono ouve um desfecho ultrapassado", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at) ",
+     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at AND false) ",
+     "tests_agr"),
+    # `test_com_a_janela_fechada_o_dono_sabe_e_o_pedido_sai_quando_ela_escreve`.
+    ("segunda pessoa: o dono ouve que ela foi avisada e nao foi", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "if conversa is None or not janela_aberta((expira, modo), agora):",
+     "if conversa is None or modo != MODO_DO_BOT:",
+     "tests_agr"),
+    # `test_a_falha_da_porta_repete_o_turno` e `test_so_levanta_no_que_tem_forma_de_confirmacao`.
+    ("segunda pessoa: a confirmacao perde-se com a base em baixo", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "is not None:\n                raise\n            return False",
+     "is not None:\n                return False\n            return False",
+     AGR_UNIT),
+    # `test_o_resto_do_lote_segue_sem_ela`.
+    ("segunda pessoa: a confirmacao entra no grafo do cliente", "services/agr/src/kamba_agr/turno.py",
+     "[m for m in janela if m[\"id\"] not in tratadas],",
+     "janela,",
+     AGR_UNIT),
+    # `test_quem_nao_conta_como_segunda_pessoa`: vende-se o que ninguem pode confirmar.
+    ("segunda pessoa: conta quem nao a pode dar", "services/com/src/meios/segunda_pessoa.ts",
+     "     AND s.ativo AND s.pode_segunda_aprovacao AND s.contact_id <> $2\n",
+     "     AND s.ativo AND s.contact_id <> $2\n",
+     "tests_entrada"),
+    # `test_ate_ao_limiar_passa_e_um_centimo_acima_recusa_se_antes_de_haver_encomenda`.
+    ("segunda pessoa: a criacao nao confere", "services/com/src/orders/create_order.ts",
+     "  if (m.segundaPessoa === true) {\n",
+     "  if (m.segundaPessoa === undefined) {\n",
+     "tests_entrada"),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
     # `test_so_se_da_um_passo_de_cada_vez_e_para_a_frente`.
@@ -9884,8 +9947,13 @@ MUTACOES = [
      "tests_entrada"),
     # `test_o_dono_ve_a_ficha_com_os_numeros_mascarados_e_fica_na_auditoria`.
     ("dados do cliente: abre-se a cifra sem auditoria", f"{CLIENTES}/dados.ts",
-     "            await auditar(ligacao, CAMPOS.filter((c) => campos.includes(c)));\n",
+     "            await auditar(ligacao, CAMPOS.filter((c) => campos.includes(c)), inteiro);\n",
      "",
+     "tests_entrada"),
+    # `test_o_numero_inteiro_so_a_pedido_do_dono_e_fica_quem_o_viu`.
+    ("dados do cliente: o numero inteiro sai sem ficar quem o viu", f"{CLIENTES}/dados.ts",
+     "CAMPOS.filter((c) => campos.includes(c)), inteiro);",
+     "CAMPOS.filter((c) => campos.includes(c)), null);",
      "tests_entrada"),
     ("dados do cliente: o segundo contacto vai em claro", f"{CLIENTES}/dados.ts",
      "return numero === undefined ? null : mascarar(numero);",
@@ -11251,6 +11319,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_meio_de_pagamento",
     # KAM-401, pela mesma razao: a confirmacao do dono vive nela.
     "test_pagamento_manual",
+    # KAM-433, pela mesma razao.
+    "test_segunda_pessoa",
     # KAM-034, e sao **tres**. A do *handoff* e a da politica AST sao obvias; a
     # terceira nao, e e a licao desta lista outra vez: o `test_api_interna` era
     # do KAM-025 e **nunca** esteve aqui, pelo que nenhuma mutacao ao
