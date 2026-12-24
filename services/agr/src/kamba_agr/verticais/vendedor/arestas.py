@@ -134,7 +134,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
 #: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
 #: novos.
-VERSAO_DO_GRAFO: Final = "1.15.0"
+#: **1.16.0:** a revisao do pedido acrescenta as chaves `valores`, `condicoes` e `refeito_de` ao
+#: `cart` e os avisos dela, atras da flag `KAMBA_REVISAO_DA_ENCOMENDA` (KAM-398). Um *checkpoint*
+#: de antes le-se sem elas. Sem nos nem arestas novos: «Alterar» e «Refazer pedido» tomam a 12.
+VERSAO_DO_GRAFO: Final = "1.16.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -370,6 +373,32 @@ AVISOS_DO_LEVANTAMENTO: Final = (
     PONTO_POR_LER,
 )
 
+#: Os da revisao do pedido (KAM-398), so com a flag dela:
+#:
+#: * `ALTERAR_O_PEDIDO` — a resposta ao botao «Alterar»;
+#: * `PONTO_UNICO` — pediu outro ponto de levantamento, e a loja so tem um;
+#: * `PEDIDO_REFEITO` — o pedido que expirou voltou como carrinho, revalidado;
+#: * `ARTIGO_FORA_DO_PEDIDO` — voltou sem um artigo que ja nao se pode nomear;
+#: * `PEDIDO_JA_REFEITO` — o mesmo toque, depois de confirmado o que ele trouxe;
+#: * `CARRINHO_POR_FECHAR` — ha outro carrinho a espera, que nao se troca pelo pedido;
+#: * `PEDIDO_POR_REFAZER` — nao ha o que refazer: outro contacto, ou ja nao esta expirado.
+ALTERAR_O_PEDIDO: Final = "ALTERAR_O_PEDIDO"
+PONTO_UNICO: Final = "PONTO_UNICO"
+PEDIDO_REFEITO: Final = "PEDIDO_REFEITO"
+ARTIGO_FORA_DO_PEDIDO: Final = "ARTIGO_FORA_DO_PEDIDO"
+PEDIDO_JA_REFEITO: Final = "PEDIDO_JA_REFEITO"
+CARRINHO_POR_FECHAR: Final = "CARRINHO_POR_FECHAR"
+PEDIDO_POR_REFAZER: Final = "PEDIDO_POR_REFAZER"
+AVISOS_DA_REVISAO: Final = (
+    ALTERAR_O_PEDIDO,
+    PONTO_UNICO,
+    PEDIDO_REFEITO,
+    ARTIGO_FORA_DO_PEDIDO,
+    PEDIDO_JA_REFEITO,
+    CARRINHO_POR_FECHAR,
+    PEDIDO_POR_REFAZER,
+)
+
 #: Os do meio de pagamento (KAM-400), so com a flag dele:
 #:
 #: * `MEIO_POR_ESCOLHER` — o cliente confirmou e a loja tem mais do que um: pergunta-se;
@@ -428,6 +457,7 @@ AVISOS: Final = (
     *AVISOS_DO_CARRINHO,
     *AVISOS_DO_LEVANTAMENTO,
     *AVISOS_DO_MEIO,
+    *AVISOS_DA_REVISAO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,

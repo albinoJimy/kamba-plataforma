@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.220"
+versao_dicionario: "1.221"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -8248,7 +8248,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8304,6 +8304,13 @@ entradas:
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
       - "ARTIGO_FORA_DA_LOJA"
+      - "ALTERAR_O_PEDIDO"
+      - "PONTO_UNICO"
+      - "PEDIDO_REFEITO"
+      - "ARTIGO_FORA_DO_PEDIDO"
+      - "PEDIDO_JA_REFEITO"
+      - "CARRINHO_POR_FECHAR"
+      - "PEDIDO_POR_REFAZER"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8360,11 +8367,18 @@ entradas:
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
       - "ARTIGO_FORA_DA_LOJA"
+      - "ALTERAR_O_PEDIDO"
+      - "PONTO_UNICO"
+      - "PEDIDO_REFEITO"
+      - "ARTIGO_FORA_DO_PEDIDO"
+      - "PEDIDO_JA_REFEITO"
+      - "CARRINHO_POR_FECHAR"
+      - "PEDIDO_POR_REFAZER"
     nomes_nota:
+      - "cart_build"
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
       - "ARTIGO_FORA_DA_LOJA"
-      - "cart_build"
       - "SEM_PEDIDOS_POR_CONCLUIR"
       - "QUAL_DAS_OPCOES"
       - "FALHA_DE_MOMENTO"
@@ -9802,7 +9816,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9813,6 +9827,9 @@ entradas:
       - "pagar:{numero_publico}"
       - "cart:retomar:{saved_cart_id}"
       - "cart:largar:{saved_cart_id}"
+      - "cart:rever:{cart_id}"
+      - "cart:ponto:{cart_id}"
+      - "refazer:{numero_publico}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
       - "forma:{numero_publico}"
@@ -9831,10 +9848,12 @@ entradas:
       - "retomar"
       - "saved_cart_id"
       - "largar"
+      - "rever"
+      - "cart_id"
       - "ponto"
+      - "refazer"
       - "id"
       - "meio"
-      - "cart_id"
       - "forma"
     nomes_nota:
       - "lista"
@@ -9902,11 +9921,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.15.0"
+    canonico: "1.16.0"
     literais:
-      - "1.15.0"
+      - "1.16.0"
     nomes: []
     nomes_nota:
+      - "refeito_de"
       - "cart"
       - "MEIO_POR_ESCOLHER"
       - "MEIO_INDISPONIVEL"
@@ -12172,9 +12192,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Espelho da encomenda"
-    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
+    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min)"
     literais:
-      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
+      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min)"
     nomes:
       - "orders_mirror"
       - "id"
@@ -12206,6 +12226,7 @@ entradas:
       - "levantamento_ponto_id"
       - "levantamento_ponto_nome"
       - "meio_pagamento"
+      - "prazo_reserva_min"
     nomes_nota:
       - "msisdn"
       - "contact_id"
@@ -13490,7 +13511,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.46"
     conceito: "TTL de uma reserva por tenant"
-    canonico: "TTL_OMISSAO_MS (48 h), em [TTL_MINIMO_MS (24 h), TTL_MAXIMO_MS (72 h)]"
+    canonico: "TTL_OMISSAO_MS (48 h), em [TTL_MINIMO_MS (30 min), TTL_MAXIMO_MS (72 h)]"
     literais:
       - "TTL_OMISSAO_MS"
       - "[TTL_MINIMO_MS"
@@ -13536,7 +13557,6 @@ entradas:
     nomes_nota:
       - "charge.issued"
       - "createOrder"
-      - "PRAZO_SEM_REFERENCIA_MS"
       - "sem_referencia"
       - "PROVISORIA_MS"
       - "reserveStock"
@@ -28313,6 +28333,150 @@ entradas:
       - "carrinho"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Interruptor da revisão da encomenda"
+    canonico: "KAMBA_REVISAO_DA_ENCOMENDA"
+    literais:
+      - "KAMBA_REVISAO_DA_ENCOMENDA"
+    nomes:
+      - "KAMBA_REVISAO_DA_ENCOMENDA"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Prazo para pagar que a loja escolhe"
+    canonico: "reserva.prazo_transferencia_min, reserva.prazo_multicaixa_express_min, reserva.prazo_numerario_loja_min, reserva.prazo_numerario_entrega_min"
+    literais:
+      - "reserva.prazo_transferencia_min"
+      - "reserva.prazo_multicaixa_express_min"
+      - "reserva.prazo_numerario_loja_min"
+      - "reserva.prazo_numerario_entrega_min"
+    nomes:
+      - "reserva.prazo_transferencia_min"
+      - "reserva.prazo_multicaixa_express_min"
+      - "reserva.prazo_numerario_loja_min"
+      - "reserva.prazo_numerario_entrega_min"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Prazo gravado na encomenda"
+    canonico: "orders_mirror.prazo_reserva_min"
+    literais:
+      - "orders_mirror.prazo_reserva_min"
+    nomes:
+      - "orders_mirror.prazo_reserva_min"
+    nomes_nota:
+      - "criado_at"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Omissão e tecto do prazo"
+    canonico: "PRAZO_DE_OMISSAO_MIN (1440), PRAZO_MAXIMO_MIN (4320)"
+    literais:
+      - "PRAZO_DE_OMISSAO_MIN"
+      - "PRAZO_MAXIMO_MIN"
+    nomes:
+      - "PRAZO_DE_OMISSAO_MIN"
+      - "PRAZO_MAXIMO_MIN"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "O prazo na resposta do propose-cart"
+    canonico: "com_prazos; prazos = [{meio, minutos}]"
+    literais:
+      - "com_prazos"
+      - "prazos"
+      - "[{meio, minutos}]"
+    nomes:
+      - "propose"
+      - "cart"
+      - "com_prazos"
+      - "prazos"
+      - "meio"
+      - "minutos"
+    nomes_nota:
+      - "meios"
+      - "meio"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Botão «Alterar»"
+    canonico: "cart:rever:{cart_id}"
+    literais:
+      - "cart:rever:{cart_id}"
+    nomes:
+      - "cart"
+      - "rever"
+      - "cart_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Mudar o ponto no resumo"
+    canonico: "cart:ponto:{cart_id}"
+    literais:
+      - "cart:ponto:{cart_id}"
+    nomes:
+      - "cart"
+      - "ponto"
+      - "cart_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Botão «Refazer pedido»"
+    canonico: "refazer:{numero_publico}"
+    literais:
+      - "refazer:{numero_publico}"
+    nomes:
+      - "refazer"
+      - "numero_publico"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "De que pedido veio o carrinho"
+    canonico: "cart.refeito_de"
+    literais:
+      - "cart.refeito_de"
+    nomes:
+      - "cart.refeito_de"
+    nomes_nota:
+      - "numero_publico"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Aviso da lista do «Alterar»"
+    canonico: "ALTERAR_O_PEDIDO"
+    literais:
+      - "ALTERAR_O_PEDIDO"
+    nomes:
+      - "ALTERAR_O_PEDIDO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Aviso do ponto único"
+    canonico: "PONTO_UNICO"
+    literais:
+      - "PONTO_UNICO"
+    nomes:
+      - "PONTO_UNICO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Avisos do pedido refeito"
+    canonico: "PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER"
+    literais:
+      - "PEDIDO_REFEITO"
+      - "ARTIGO_FORA_DO_PEDIDO"
+      - "PEDIDO_JA_REFEITO"
+      - "CARRINHO_POR_FECHAR"
+      - "PEDIDO_POR_REFAZER"
+    nomes:
+      - "PEDIDO_REFEITO"
+      - "ARTIGO_FORA_DO_PEDIDO"
+      - "PEDIDO_JA_REFEITO"
+      - "CARRINHO_POR_FECHAR"
+      - "PEDIDO_POR_REFAZER"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -29168,8 +29332,9 @@ tabelas:
       - "levantamento_ponto_id"
       - "levantamento_ponto_nome"
       - "meio_pagamento"
+      - "prazo_reserva_min"
     aberta: false
-    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
+    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, prazo_reserva_min)"
     seccao: "3.43"
     conceito: "Espelho da encomenda"
   - nome: "order_intents"

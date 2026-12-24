@@ -79,6 +79,7 @@ from .erros import (
     Fact,
 )
 from .especificacoes import ErroDeBackend, Pedido, Resposta
+from . import condicoes
 from .levantamento import MOTIVOS, do_carrinho, factos_das_linhas, linhas_do_ponto
 from .meios import MOTIVOS_DO_MEIO, meios_de
 
@@ -380,6 +381,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
         # ou com a flag dele desligada, nao devolve o `levantamento`, e o carrinho segue como antes.
         com_ponto = bool((pedido.rascunho or {}).get("com_ponto"))
         com_meios = bool((pedido.rascunho or {}).get("com_meios"))  # KAM-400, pela mesma razao
+        com_prazos = bool((pedido.rascunho or {}).get("com_prazos"))  # KAM-398, idem
         corpo = cliente.chamar(
             "/internal/propose-cart",
             pedido.ctx,
@@ -388,6 +390,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 **({"recusa_por_linha": True} if por_linha else {}),
                 **({"com_ponto": True} if com_ponto else {}),
                 **({"com_meios": True} if com_meios else {}),
+                **({"com_prazos": True} if com_prazos else {}),
                 # As linhas do rascunho são a **única** fonte: o `items` dos
                 # argumentos já entrou nelas, e passar as duas era o defeito que
                 # o `RascunhoDoCarrinho` do COM descreve («um pedido com
@@ -413,6 +416,11 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             if isinstance(lido, Mapping)
             else (None, ())
         )
+        partes, linhas_do_resumo = (
+            condicoes.do_carrinho(corpo, proximo=proximo_fact, lido_em=lido_em)
+            if com_prazos
+            else ({}, ())
+        )
         return Resposta(
             data={
                 "cart_id": str(corpo.get("cart_id", "")),
@@ -422,6 +430,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 **({"recusadas": recusadas} if por_linha else {}),
                 **({"levantamento": ponto} if ponto is not None else {}),
                 **({"meios": meios_de(corpo["meios"])} if com_meios and "meios" in corpo else {}),
+                **partes,
                 "exige_confirmacao_do_dono": bool(
                     corpo.get("exige_confirmacao_do_dono")
                 ),
@@ -464,6 +473,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                     and str(linha.get("precoMinor", "")).isdigit()
                 ),
                 *linhas_do_levantamento,
+                *linhas_do_resumo,
             ),
         )
 

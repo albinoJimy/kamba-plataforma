@@ -31,7 +31,7 @@
 #
 # OS LIMITES E AS OMISSOES SAO PROPOSTA, a calibrar no Piloto.
 
-versao: "1.2.0"
+versao: "1.3.0"
 
 definicoes:
   # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
@@ -125,3 +125,36 @@ definicoes:
     omissao: 120
     minimo: 60
     maximo: 720
+
+  # Quanto tempo a loja guarda o stock a espera do pagamento, por meio (KAM-398). Os
+  # limites sao a decisao 9(a) do fundador (2026-12-22): de 30 minutos a 72 horas. A
+  # omissao sao as 24 h de sempre. O prazo fica gravado na encomenda quando ela nasce:
+  # mudar a definicao so vale para as seguintes. Quem muda de meio antes de pagar fica
+  # com o maior dos dois.
+  - chave: reserva.prazo_transferencia_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 1440
+    minimo: 30
+    maximo: 4320
+
+  - chave: reserva.prazo_multicaixa_express_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 1440
+    minimo: 30
+    maximo: 4320
+
+  - chave: reserva.prazo_numerario_loja_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 1440
+    minimo: 30
+    maximo: 4320
+
+  - chave: reserva.prazo_numerario_entrega_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 1440
+    minimo: 30
+    maximo: 4320

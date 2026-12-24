@@ -14,7 +14,7 @@ import { test } from "node:test";
 
 import {
   MOTIVO_SEM_REFERENCIA,
-  PRAZO_SEM_REFERENCIA_MS,
+  FOLGA_DA_EXPIRACAO_MS,
   SQL_TRANCAR_COBRANCA_DA_ENCOMENDA,
 } from "@kamba/core-ts/pagamentos";
 
@@ -195,15 +195,16 @@ function porta(linhas: Record<string, unknown>[], resposta: (p: SemReferencia) =
   return { p, pedidos, observados };
 }
 
-test("a leitura pede as criadas ha 24 h 15 min, com o lote", async () => {
+test("a leitura leva a folga, e o prazo de cada encomenda soma-se na base", async () => {
   const { p, pedidos } = porta([], () => "cancelada");
   await varrerSemReferencia(p);
   assert.equal(pedidos[0]?.sql, SQL_ENCOMENDAS_SEM_REFERENCIA);
   assert.deepEqual(pedidos[0]?.params, [
-    new Date(AGORA.getTime() - 24 * 60 * 60_000 - 15 * 60_000).toISOString(),
+    new Date(AGORA.getTime() - 15 * 60_000).toISOString(),
     LOTE_SEM_REFERENCIA,
   ]);
-  assert.equal(PRAZO_SEM_REFERENCIA_MS, (24 * 60 + 15) * 60_000);
+  assert.equal(FOLGA_DA_EXPIRACAO_MS, 15 * 60_000);
+  assert.match(SQL_ENCOMENDAS_SEM_REFERENCIA, /make_interval\(mins => coalesce\(o\.prazo_reserva_min, 1440\)\)/);
 });
 
 test("uma falha conta e nao para as outras; os outros desfechos nao sao falhas", async () => {

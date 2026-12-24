@@ -93,6 +93,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DOS_PONTOS",
     # KAM-400: o `KAMBA_MEIOS_DE_PAGAMENTO`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DOS_MEIOS",
+    # KAM-398: o `KAMBA_REVISAO_DA_ENCOMENDA`, opcional (sem ele a flag fica desligada).
+    "VARIAVEL_DA_REVISAO",
     # KAM-390: o `KAMBA_ESGOTADOS_NO_FIM`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DOS_ESGOTADOS_NO_FIM",
     # KAM-361: o `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`, opcional (sem ele a flag fica desligada).

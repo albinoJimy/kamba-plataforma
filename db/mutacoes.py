@@ -417,6 +417,9 @@ LEMBRETES = "services/com/src/lembretes"
 REV_CARRINHOS_GUARDADOS = _revisao_por_glob("*_carrinhos_guardados.py")
 CARRINHOS = "services/com/src/carrinhos"
 GUARDADO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/guardado.py"
+#: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
+REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
+REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9404,6 +9407,77 @@ MUTACOES = [
      'return carrinho.get("encomenda_id") or None',
      "return None",
      AGR_UNIT),
+    # ------------------------------ KAM-398 (revisao final, prazo e pedido refeito)
+    #
+    # `test_de_trinta_minutos_a_setenta_e_duas_horas_ou_nulo`.
+    ("prazo da reserva: a base aceita qualquer prazo", REV_PRAZO_DA_RESERVA,
+     "CHECK (prazo_reserva_min BETWEEN 30 AND 4320)",
+     "CHECK (prazo_reserva_min > 0)",
+     "tests"),
+    # `test_a_aplicacao_muda_o_da_loja_dela_e_o_pay_so_o_le`.
+    ("prazo da reserva: o PAY escreve o prazo", REV_PRAZO_DA_RESERVA,
+     'op.execute(f"GRANT SELECT (prazo_reserva_min, criado_at) ON {ENCOMENDAS} TO kamba_pay_encomendas")',
+     'op.execute(f"GRANT SELECT (prazo_reserva_min, criado_at), UPDATE (prazo_reserva_min) ON {ENCOMENDAS} TO kamba_pay_encomendas")',
+     "tests"),
+    # `test_com_prazos_recusa_e_sem_eles_desce_e_volta`.
+    ("prazo da reserva: o downgrade nao ve as linhas", REV_PRAZO_DA_RESERVA,
+     '    op.execute(f"ALTER TABLE {ENCOMENDAS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
+    # `test_a_encomenda_e_a_reserva_levam_o_prazo_da_loja`.
+    ("prazo da reserva: a encomenda nao leva o da loja", "services/com/src/meios/prazos.ts",
+     "return minutos === PRAZO_DE_OMISSAO_MIN ? null : minutos;",
+     "return minutos === PRAZO_DE_OMISSAO_MIN ? minutos : null;",
+     "tests_entrada"),
+    # `test_mudar_de_meio_fica_com_o_maior_dos_dois_prazos`.
+    ("prazo da reserva: mudar de meio encurta-o", "services/com/src/meios/mudanca.ts",
+     "nullif(greatest(coalesce(prazo_reserva_min, 1440), $4::integer), 1440)",
+     "nullif(coalesce($4::integer, prazo_reserva_min), 1440)",
+     "tests_entrada"),
+    # A de 72 horas expirava as 24: o `tests_encomendas/test_sem_referencia.py`.
+    ("prazo da reserva: a sem cobranca cancela-se as 24 h", "services/com/src/orders/consultas.ts",
+     "make_interval(mins => coalesce(o.prazo_reserva_min, 1440))",
+     "make_interval(mins => 1440)",
+     "tests_encomendas"),
+    # `test_com_a_confirmacao_do_dono_por_fazer_nao_se_diz_o_prazo`.
+    ("revisao: promete o prazo antes de o dono confirmar", "services/agr/src/kamba_agr/tls/condicoes.py",
+     'prazos = None if corpo.get("exige_confirmacao_do_dono") else corpo.get("prazos")',
+     'prazos = corpo.get("prazos")',
+     AGR_UNIT),
+    # `test_uma_resposta_ilegivel_cala_todas_as_linhas`.
+    ("revisao: diz um prazo fora dos limites", "services/agr/src/kamba_agr/tls/condicoes.py",
+     "or not MINUTOS_MINIMOS <= minutos <= MINUTOS_MAXIMOS",
+     "or not 0 < minutos",
+     AGR_UNIT),
+    # `test_o_pedido_de_outra_pessoa_e_o_que_ja_se_pagou_nao_se_refazem`, os dois.
+    ("refazer: qualquer contacto refaz o de outro", "services/agr/src/kamba_agr/encomenda_expirada.py",
+     'str(lida.get("contactId") or "").lower() != contact_id.lower()',
+     'not lida.get("contactId")',
+     AGR_UNIT),
+    ("refazer: refaz-se o que ja se pagou", "services/agr/src/kamba_agr/encomenda_expirada.py",
+     'or lida.get("estado") != EXPIRADA',
+     'or not lida.get("estado")',
+     AGR_UNIT),
+    # `test_com_outro_carrinho_a_espera_esse_fica`.
+    ("refazer: troca calado o carrinho a espera", REFAZER_NO_AGR,
+     "    if carrinho_vivo(deps, estado) is not None:\n",
+     "    if carrinho_vivo(deps, estado) is not None and do_pedido:\n",
+     AGR_UNIT),
+    # `test_dois_toques_dao_um_carrinho_e_uma_encomenda`.
+    ("refazer: depois de encomendado refaz-se outra vez", REFAZER_NO_AGR,
+     'if do_pedido and no_estado.get("draft_gasto"):',
+     "if False:",
+     AGR_UNIT),
+    # `test_a_encomenda_por_verificar_nao_convida_a_outra`.
+    ("refazer: convida com a encomenda por verificar", REFAZER_NO_AGR,
+     "    if _por_verificar(deps, estado):\n",
+     "    if False:\n",
+     AGR_UNIT),
+    # `test_sem_a_flag_sem_numero_ou_se_afinal_se_pagou_sai_o_de_sempre`.
+    ("refazer: o aviso oferece-o a quem afinal pagou", "services/agr/src/kamba_agr/eventos/handlers.py",
+     "        or encomenda.estado != EXPIRADA\n",
+     "",
+     AGR_UNIT),
     # ------------------------------ KAM-393 (carrinho guardado)
     #
     # Dois carrinhos abertos do mesmo cliente: `test_um_aberto_por_contacto_e_os_fechados_que_forem_precisos`.
@@ -10915,6 +10989,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_consulta_da_encomenda",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
     "test_carrinho_guardado",
+    # KAM-398: idem, para as mutacoes `revisao:` e `refazer:`.
+    "test_revisao_da_encomenda",
 )
 
 

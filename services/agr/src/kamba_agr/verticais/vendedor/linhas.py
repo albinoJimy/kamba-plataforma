@@ -28,6 +28,7 @@ from ...tls.vendedor import QUANTIDADE_MAXIMA
 from ...validador.render import MAXIMO_DE_LINHAS, PREFIXO_DO_PONTO, Oferta
 from .apoio import Dependencias, _aviso_do_erro, _avisos_com, _invocar, _oferta_crua
 from .arestas import (
+    ALTERAR_O_PEDIDO,
     ALTERAR_QUAL,
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
@@ -46,13 +47,20 @@ from .arestas import (
     PONTO_INDISPONIVEL,
     PONTO_POR_ESCOLHER,
     PONTO_POR_LER,
+    PONTO_UNICO,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
     TIRAR_OU_MANTER,
 )
-from .carrinho import _carrinho_da_proposta, _linhas_canonicas, _propor_o_carrinho
+from .carrinho import (
+    _carrinho_da_proposta,
+    _linhas_canonicas,
+    _propor,
+    _propor_o_carrinho,
+    rascunho_do_turno,
+)
 from .escolha import _por_dizer_a_quantidade
 from .guardado import guardar, largar
 
@@ -70,7 +78,7 @@ _MAXIMO_DE_PROPOSTAS: Final = 3
 #: `cart_id` ao lado que diz de que versao do carrinho e o indice.
 _TOQUE: Final = re.compile(
     r"cart:(?:(?P<mais>mais)"
-    r"|(?P<accao>mudar|alterar|remover|ver):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
+    r"|(?P<accao>mudar|alterar|remover|ver|rever|ponto):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
     r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?))"
 )
 
@@ -99,7 +107,7 @@ def toque_do_carrinho(botao: str) -> dict[str, Any] | None:
         return {"accao": "mais", "cart_id": None, "linha": None, "n": None}
     if lido["accao"]:
         linha = None if lido["linha"] is None else int(lido["linha"])
-        if lido["accao"] in ("mudar", "ver") and linha is not None:
+        if lido["accao"] not in ("alterar", "remover") and linha is not None:
             return None
         return {"accao": lido["accao"], "cart_id": lido["cart"], "linha": linha, "n": None}
     n = int(lido["n"])
@@ -318,7 +326,9 @@ async def propor_linhas(
             "ultima_oferta": _depois_da_recusa(deps, recusadas, ofertas, alvo, linhas),
         }
         if vivo:
-            await largar(deps, estado, vivo.get("guardado_id"))
+            if not vivo.get("refeito_de") or vivo.get("guardado_id"):
+                # O pedido refeito (KAM-398) ainda nao se guardou: sem id largava-se outro.
+                await largar(deps, estado, vivo.get("guardado_id"))
             delta.update(cart=None, stage="browsing")
         return delta
 
@@ -330,6 +340,8 @@ async def propor_linhas(
     precos = {f.sku: f.value for f in proposta.facts if f.kind == "price"}
     carrinho["precos"] = precos
     carrinho["mudado_em"] = estado["turn_id"]
+    if vivo and vivo.get("refeito_de"):
+        carrinho["refeito_de"] = vivo["refeito_de"]
     carrinho["antes"] = (
         {c: v for c, v in vivo.items() if c not in ("antes", "mudado_em")} if vivo else None
     )
@@ -517,10 +529,65 @@ async def tratar_toque(
                 "escolha": {"opcoes": "carrinho", "cart_id": vivo["cart_id"]},
             },
         }
+    if toque["accao"] == "rever":
+        return _alterar_o_pedido(deps, estado, vivo)
+    if toque["accao"] == "ponto":
+        return await _mudar_de_ponto(deps, estado, vivo)
     if indice is None and len(linhas) == 1:
         indice = 0
     sku = None if indice is None else str(linhas[indice]["sku"])
     return await _fazer(deps, estado, vivo, toque["accao"], sku, toque["n"])
+
+
+def _alterar_o_pedido(
+    deps: Dependencias, estado: Mapping[str, Any], vivo: Mapping[str, Any]
+) -> dict[str, Any]:
+    """KAM-398. A lista do que se altera; o carrinho fica como esta.
+
+    shortcut: so o ponto de levantamento, o carrinho e o colega. O nome entra com o KAM-394, e a
+    modalidade e a morada com o KAM-395, cada um com uma linha em `_lista_do_carrinho`.
+    """
+    return {
+        "avisos": _avisos_com(estado, ALTERAR_O_PEDIDO),
+        "ultima_oferta": None,
+        "cart": _renovado(deps, estado),
+        "carrinho_do_turno": {
+            "recusadas": (),
+            "escolha": {
+                "opcoes": "rever",
+                "cart_id": vivo["cart_id"],
+                "com_ponto": deps.pontos and bool(vivo.get("levantamento_ponto_id")),
+            },
+        },
+    }
+
+
+async def _mudar_de_ponto(
+    deps: Dependencias, estado: Mapping[str, Any], vivo: Mapping[str, Any]
+) -> dict[str, Any]:
+    """KAM-398. Os pontos da loja outra vez. O carrinho guarda o que tinha ate ao toque.
+
+    A lista vem do COM, proposta **sem** ponto; nada dessa proposta fica no estado, e o
+    «Confirmar» de antes continua a valer o que dizia.
+    """
+    itens = tuple({"sku": str(l["sku"]), "qty": int(l["qty"])} for l in _ordenadas(vivo))
+    rascunho = rascunho_do_turno(estado, itens, deps.relogio())
+    proposta = await _propor(deps, estado, itens, rascunho, por_linha=True)
+    lido = (proposta.data.get("levantamento") if proposta.ok else None) or {}
+    pontos = tuple(lido.get("pontos") or ())
+    if not pontos:
+        if "id" in lido:
+            return await mostrar_outra_vez(deps, estado, PONTO_UNICO)
+        ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
+        return _por_actualizar(deps, estado, vivo, ofertas, None, ())
+    dos_pontos = {p["fact_id"] for p in pontos}
+    return {
+        "avisos": _avisos_com(estado, PONTO_POR_ESCOLHER),
+        "facts": tuple(f for f in proposta.facts if f.fact_id in dos_pontos),
+        "ultima_oferta": None,
+        "cart": _renovado(deps, estado),
+        "carrinho_do_turno": {"recusadas": (), "escolha": {"opcoes": "ponto", "pontos": pontos}},
+    }
 
 
 def _toque_sem_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
@@ -566,7 +633,9 @@ async def tratar_escrito(
         vivo = carrinho_de_partida(deps, estado)
         if vivo is None:
             return {"avisos": _avisos_com(estado, CARRINHO_VAZIO)}
-        if pedido["accao"] == "juntar":
+        if pedido["accao"] == "rever":
+            delta = _alterar_o_pedido(deps, estado, vivo)
+        elif pedido["accao"] == "juntar":
             oferta = next(o for o in vivo["ofertas"] if o["sku"] == pedido["sku"])
             delta = await juntar(deps, estado, oferta, pedido["n"], substituir=False)
         else:

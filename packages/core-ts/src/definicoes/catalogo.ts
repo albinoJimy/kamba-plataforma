@@ -12,7 +12,7 @@
  */
 
 /** A versão do catálogo, a do ficheiro da política. */
-export const VERSAO_DO_CATALOGO = "1.2.0";
+export const VERSAO_DO_CATALOGO = "1.3.0";
 
 /** O valor de uma definição: sim ou não, um inteiro, ou o código de uma opção. */
 export type ValorDaDefinicao = boolean | number | string;
@@ -120,6 +120,43 @@ export const CARRINHO_LEMBRAR_APOS = {
   maximo: 720,
 } as const satisfies Definicao;
 
+/**
+ * Quanto tempo a loja guarda o stock à espera do pagamento, por meio (KAM-398). Os limites
+ * são a decisão 9(a) do fundador: 30 minutos a 72 horas. A omissão são as 24 h de sempre.
+ */
+export const PRAZO_TRANSFERENCIA = {
+  chave: "reserva.prazo_transferencia_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 1440,
+  minimo: 30,
+  maximo: 4320,
+} as const satisfies Definicao;
+export const PRAZO_MULTICAIXA_EXPRESS = {
+  chave: "reserva.prazo_multicaixa_express_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 1440,
+  minimo: 30,
+  maximo: 4320,
+} as const satisfies Definicao;
+export const PRAZO_NUMERARIO_LOJA = {
+  chave: "reserva.prazo_numerario_loja_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 1440,
+  minimo: 30,
+  maximo: 4320,
+} as const satisfies Definicao;
+export const PRAZO_NUMERARIO_ENTREGA = {
+  chave: "reserva.prazo_numerario_entrega_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 1440,
+  minimo: 30,
+  maximo: 4320,
+} as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
 export const CATALOGO: readonly Definicao[] = [
   SILENCIO_DO_DONO,
@@ -133,6 +170,10 @@ export const CATALOGO: readonly Definicao[] = [
   CARRINHO_GUARDAR_DIAS,
   CARRINHO_LEMBRAR,
   CARRINHO_LEMBRAR_APOS,
+  PRAZO_TRANSFERENCIA,
+  PRAZO_MULTICAIXA_EXPRESS,
+  PRAZO_NUMERARIO_LOJA,
+  PRAZO_NUMERARIO_ENTREGA,
 ];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */

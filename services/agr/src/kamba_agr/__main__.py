@@ -105,6 +105,7 @@ from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
 from .carrinhos_guardados import CarrinhosGuardados
+from .encomenda_expirada import EncomendasExpiradas
 from .encomendas_abertas import EncomendasAbertas
 from .meios_da_encomenda import MeiosPeloCom
 from .opcoes_abertas import leitor_de_opcoes
@@ -438,6 +439,11 @@ VARIAVEL_DOS_PONTOS = "KAMBA_PONTOS_DE_LEVANTAMENTO"
 #: encomendas**, e os textos esperam pela aprovacao do fundador.
 VARIAVEL_DOS_MEIOS = "KAMBA_MEIOS_DE_PAGAMENTO"
 
+#: KAM-398. O resumo final com as condicoes da loja, o «Alterar» e o «Refazer pedido»: so
+#: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
+#: prazo nao vem na proposta, e o resumo sai sem essa linha.
+VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
+
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
 VARIAVEL_DOS_ESGOTADOS_NO_FIM = "KAMBA_ESGOTADOS_NO_FIM"
@@ -726,6 +732,7 @@ def main() -> int:
     )
     pontos = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_PONTOS, "") == "ligada"
     meios = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_MEIOS, "") == "ligada"
+    revisao = carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_REVISAO, "") == "ligada"
 
     def aviso_ao_dono(motivo: str) -> None:
         # KAM-368, criterio 1: so o motivo, sem telefone nem texto.
@@ -1216,6 +1223,10 @@ def main() -> int:
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
         "pontos": pontos,
         "meios": meios,
+        "revisao": revisao,
+        "encomendas_expiradas": None
+        if cliente_do_com is None
+        else EncomendasExpiradas(cliente_do_com),
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         "carrinhos_guardados": CarrinhosGuardados(
@@ -1347,6 +1358,7 @@ def main() -> int:
         aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),
         pagamento_depois_do_registo=pagamento_depois_do_registo,
         meios=meios,
+        revisao=revisao,
     )
 
     executor = ExecutorDeTurnos(

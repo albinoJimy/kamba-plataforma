@@ -17,7 +17,8 @@
  * `meio_pagamento` é o que o cliente escolheu (KAM-400), e nulo quando ninguém perguntou.
  */
 export const SQL_ENCOMENDA_A_COBRAR = `
-  SELECT id, total_minor, currency, estado, confirmacao_dono, numero_publico, meio_pagamento
+  SELECT id, total_minor, currency, estado, confirmacao_dono, numero_publico, meio_pagamento,
+         criado_at, prazo_reserva_min
     FROM platform.orders_mirror
    WHERE id = $1
 `;

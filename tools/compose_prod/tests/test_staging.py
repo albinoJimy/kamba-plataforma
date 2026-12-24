@@ -96,6 +96,11 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(lista, "transferencia,multicaixa_express,numerario_loja,numerario_entrega")
         self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_MEIOS_DE_PAGAMENTO"), "ligada")
 
+    def test_a_flag_da_revisao_e_a_mesma_nos_tres_servicos(self):
+        """KAM-398: so no AGR, o resumo cala o prazo; so no painel, o dono grava um prazo que nao vale."""
+        servicos = [arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")]
+        self.assertEqual([a.get("KAMBA_REVISAO_DA_ENCOMENDA") for a in servicos], ["ligada"] * 3)
+
     def test_as_flags_do_carrinho_guardado_sao_as_mesmas_em_quem_as_le(self):
         """KAM-393: o AGR sem o COM le uma rota que nao existe, e o COM sem o *job* marca e nao envia."""
         servicos = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")}

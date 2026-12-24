@@ -8,7 +8,7 @@
  * 2  DELETE /references/{número}               só a que tem referência: deixa de se poder pagar
  * 3  volta limpa da fila do facilitador        um pagamento feito antes do passo 2 entra no ledger
  * 4  cobranca_cancelada                        só se ainda `emitida`: a paga fica paga
- * 5  a emissão, com a tentativa seguinte       e o prazo da primeira: mudar não estica a reserva
+ * 5  a emissão, com a tentativa seguinte       até ao fim do prazo da encomenda: mudar não o renova
  * ```
  *
  * ## Cada passo confirma-se, e a repetição retoma do estado
@@ -51,6 +51,7 @@ import {
   type ResultadoDaEmissao,
   emitirReferencia,
   meioDaEncomenda,
+  tectoDoPrazo,
 } from "./emissao.ts";
 import {
   SQL_COBRANCA_DA_ENCOMENDA,
@@ -69,8 +70,9 @@ export const EVENTO_DA_MUDANCA = "order.payment_method_changed";
 
 /**
  * Um pagamento feito perto do prazo antigo ainda precisa de tempo para o meio novo. É
- * também o mais que as mudanças todas juntas esticam o prazo da primeira cobrança: a
- * reserva do stock não se renova a trocar de meio.
+ * também o mais que as mudanças todas juntas passam do prazo: o da primeira cobrança ou, se
+ * for maior, o que a loja dá ao meio novo a contar da criação (KAM-398). A reserva do stock
+ * não se renova a trocar de meio.
  */
 export const PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS = pagamentos.FOLGA_DA_EXPIRACAO_MS;
 
@@ -133,10 +135,17 @@ export async function mudarMeioDaEncomenda(
     const chargeId = String(cobranca.id);
     const estado = String(cobranca.estado);
     if (estado === "cancelada") {
-      const limite = _instante(cobranca.prazo_da_primeira) + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS;
+      const daEncomenda = _fimDoPrazo(encomenda);
+      const limite = Math.min(
+        Math.max(_instante(cobranca.prazo_da_primeira), daEncomenda) + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS,
+        tectoDoPrazo(encomenda),
+      );
       if (limite <= agora()) return { tipo: "nada", motivo: "vencida" };
       const validUntil = new Date(
-        Math.min(limite, Math.max(_instante(cobranca.valid_until), agora() + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS)),
+        Math.min(
+          limite,
+          Math.max(_instante(cobranca.valid_until), daEncomenda, agora() + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS),
+        ),
       ).toISOString();
       const r = await emitirReferencia(confirmada, tenantId, orderId, deps, {
         tentativa: Number(cobranca.tentativa) + 1,
@@ -156,6 +165,11 @@ export async function mudarMeioDaEncomenda(
     await _anular(deps, tenantId, orderId, cobranca);
   }
   throw new Error("a mudanca de meio nao assentou: o evento repete-se");
+}
+
+/** O fim do prazo que a encomenda tem gravado, a contar da criação. */
+function _fimDoPrazo(encomenda: Readonly<Record<string, unknown>>): number {
+  return _instante(encomenda.criado_at) + pagamentos.prazoDaLinhaMs(encomenda.prazo_reserva_min);
 }
 
 function _instante(valor: unknown): number {

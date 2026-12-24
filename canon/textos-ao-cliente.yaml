@@ -781,6 +781,75 @@ textos:
     copias:
       - "services/worker-canal/src/hnd_servidor.ts#MSG_FIM_DO_ATENDIMENTO"
 
+  # KAM-398: o resumo com as condicoes, a lista do «Alterar» e o pedido refeito. ***Proposta* ao
+  # fundador**, por aprovar antes de ligar a `KAMBA_REVISAO_DA_ENCOMENDA` em producao. As linhas do
+  # prazo e da taxa levam numeros e saem de *facts* (`tls/condicoes.py`).
+  - id: vendedor_revisao_na_loja
+    texto: "Entrega: levantamento na loja, sem taxa."
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.na_loja"
+
+  - id: vendedor_revisao_desistir
+    texto: "Pode desistir sem custos enquanto não pagar."
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.desistir"
+
+  - id: vendedor_revisao_alterar_o_que
+    texto: "O que quer alterar no pedido? O carrinho fica guardado."
+    accao_seguinte: "escolher uma linha da lista que vai na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.alterar_o_que"
+
+  - id: vendedor_revisao_ponto_unico
+    texto: "A loja só tem este ponto de levantamento."
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.ponto_unico"
+
+  - id: vendedor_revisao_refeito
+    texto: "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo no botão."
+    accao_seguinte: "confirmar, alterar ou cancelar, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.refeito"
+
+  - id: vendedor_revisao_refeito_sem_artigos
+    texto: "Fui ver o pedido que expirou."
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.refeito_sem_artigos"
+
+  - id: vendedor_revisao_fora_do_pedido
+    texto: "Desse pedido saiu o que já não está à venda."
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.fora_do_pedido"
+
+  - id: vendedor_revisao_ja_refeito
+    texto: "Já fez esse pedido outra vez, e está registado."
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.ja_refeito"
+
+  - id: vendedor_revisao_por_fechar
+    texto: "Tem outro carrinho à espera, e ficou como estava. Confirme-o ou cancele-o, e depois toque outra vez em «Refazer pedido»."
+    accao_seguinte: "confirmar ou cancelar o carrinho à vista, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.por_fechar"
+
+  - id: vendedor_revisao_por_refazer
+    texto: "Já não consigo refazer esse pedido. Diga-me o que procura, e eu ajudo."
+    accao_seguinte: "dizer o que procura"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.por_refazer"
+
+  - id: pedido_expirado_com_refazer
+    texto: "O prazo para pagar o seu pedido terminou, e os artigos voltaram à loja. Se ainda o quiser, toque em «Refazer pedido»."
+    accao_seguinte: "tocar em «Refazer pedido», na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_EXPIRADO"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"

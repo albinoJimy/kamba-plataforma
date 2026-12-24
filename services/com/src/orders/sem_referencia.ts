@@ -3,14 +3,15 @@
  * fundador, 2026-12-03).
  *
  * ```text
- * kamba_batch   SQL_ENCOMENDAS_SEM_REFERENCIA   as `criada` sem cobrança há 24 h 15 min
+ * kamba_batch   SQL_ENCOMENDAS_SEM_REFERENCIA   as `criada` sem cobrança depois do prazo delas
  * kamba_app     cancelarSemReferencia           uma a uma, no tenant dela: tranca,
  *                                               relê, `cancelada` e liberta a reserva
  * ```
  *
  * Substitui a regra dos dois minutos do `03` §6.2. Com a referência a nascer
  * por evento (1A do KAM-277), dois minutos libertavam o stock de um pedido cuja
- * referência ainda podia nascer; 24 h + 15 min é a validade que ela teria. Apanha
+ * referência ainda podia nascer; o prazo da encomenda (24 h por omissão, KAM-398) mais
+ * 15 min é a validade que ela teria. Apanha
  * também as recusas definitivas do serviço de pagamentos (sem conta, tecto), que
  * deixavam o stock preso.
  *
@@ -31,8 +32,8 @@
  */
 
 import {
+  FOLGA_DA_EXPIRACAO_MS,
   MOTIVO_SEM_REFERENCIA,
-  PRAZO_SEM_REFERENCIA_MS,
   SQL_TRANCAR_COBRANCA_DA_ENCOMENDA,
 } from "@kamba/core-ts/pagamentos";
 
@@ -165,7 +166,7 @@ export async function varrerSemReferencia(
   porta: PortaSemReferencia,
   lote: number = LOTE_SEM_REFERENCIA,
 ): Promise<ResultadoSemReferencia> {
-  const limite = new Date(porta.agora().getTime() - PRAZO_SEM_REFERENCIA_MS);
+  const limite = new Date(porta.agora().getTime() - FOLGA_DA_EXPIRACAO_MS);
   const linhas = await porta.semTenant(SQL_ENCOMENDAS_SEM_REFERENCIA, [limite.toISOString(), lote]);
   let canceladas = 0;
   let falhadas = 0;

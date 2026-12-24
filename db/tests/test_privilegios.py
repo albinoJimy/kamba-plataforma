@@ -2996,6 +2996,8 @@ COLUNAS_POR_PAPEL = {
         "numero_publico",
         # KAM-400 (0114): por onde o cliente quer pagar.
         "meio_pagamento",
+        # KAM-398 (0116): quanto tempo a loja deu para pagar, e desde quando.
+        "prazo_reserva_min", "criado_at",
     },
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
         "tenant_id", "tecto_pedido_minor", "currency",

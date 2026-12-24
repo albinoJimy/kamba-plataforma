@@ -186,6 +186,20 @@ PREFIXO_DE_LARGAR: Final = "cart:largar:"
 TITULO_DE_VER_O_CARRINHO: Final = "Ver o carrinho"
 TITULO_DE_LARGAR: Final = "Largar carrinho"
 
+#: KAM-398. O resumo final leva «Alterar» no lugar do «Mudar carrinho», e abre a lista do que se
+#: muda no pedido: `cart:rever:` e nao `cart:alterar:`, que e o das quantidades (KAM-392). Os
+#: titulos sao *proposta* ao fundador.
+PREFIXO_DE_REVER: Final = "cart:rever:"
+PREFIXO_DE_MUDAR_O_PONTO: Final = "cart:ponto:"
+TITULO_DE_REVER: Final = "Alterar"
+TITULO_DE_MUDAR_O_PONTO: Final = "Ponto de levantamento"
+TITULO_DO_CARRINHO: Final = "Carrinho"
+
+#: KAM-398. Refazer um pedido que expirou sem pagamento, com o numero publico dele no `id`.
+#: Mostra o carrinho; so o «Confirmar» dele cria a encomenda. Titulo *proposta* ao fundador.
+PREFIXO_DE_REFAZER: Final = "refazer:"
+TITULO_DE_REFAZER: Final = "Refazer pedido"
+
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. O titulo e *proposta* ao fundador.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
@@ -272,6 +286,10 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_LARGAR
     if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
         return TITULO_DE_RETOMAR
+    if identificador.startswith(PREFIXO_DE_REVER) and len(identificador) > len(PREFIXO_DE_REVER):
+        return TITULO_DE_REVER
+    if identificador.startswith(PREFIXO_DE_REFAZER) and len(identificador) > len(PREFIXO_DE_REFAZER):
+        return TITULO_DE_REFAZER
     for prefixo in (PREFIXO_DO_MEIO, PREFIXO_DA_FORMA):
         do_meio = meio_e_referencia(prefixo, identificador)
         if do_meio is not None:
