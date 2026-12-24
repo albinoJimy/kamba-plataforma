@@ -10966,6 +10966,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_consulta_da_encomenda",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
     "test_carrinho_guardado",
+    # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
+    "test_ponto_de_levantamento",
 )
 
 
