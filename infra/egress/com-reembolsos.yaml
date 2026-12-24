@@ -1,0 +1,12 @@
+# Lista de saidas de `com-reembolsos` — KAM-067 criterio 9; servico do KAM-404.
+#
+# Negado por omissao: o que nao esta em `destinos` nao sai.
+#
+# **Vazia**, pela razao do `com-pagamentos`, que e o mesmo processo noutro modo: consome
+# da fila e escreve na base, os dois na rede `data` (na `ops` so responde ao
+# Prometheus, KAM-449). Nao fala com o facilitador: quem
+# devolve o dinheiro e a loja, do banco dela (ADR-004).
+version: 1
+servico: com-reembolsos
+por_omissao: negar
+destinos: []

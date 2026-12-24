@@ -394,6 +394,39 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.pagamento_indisponivel"
 
+  # KAM-397: o ponto de levantamento. *Proposta*, por aprovar pelo fundador antes de ligar a
+  # `KAMBA_PONTOS_DE_LEVANTAMENTO`. As linhas «Levantar em:», «Morada:», «Horário:», «Contacto da
+  # loja:» e «Previsão para levantar:» sao *facts* da loja (dicionario §3.97), e nao textos daqui.
+  - id: vendedor_qual_ponto
+    texto: "Onde quer levantar a encomenda? Escolha o ponto na lista."
+    accao_seguinte: "escolher um ponto na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.qual_ponto"
+
+  - id: vendedor_ponto_indisponivel
+    texto: "Esse ponto de levantamento já não está disponível. Escolha outro na lista."
+    accao_seguinte: "escolher outro ponto na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.ponto_indisponivel"
+
+  - id: vendedor_sem_pontos
+    texto: "A loja ainda não indicou onde se levantam as encomendas, e por isso não consigo registar o pedido por aqui. Pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.sem_pontos"
+
+  - id: vendedor_ponto_por_ler
+    texto: "Não consegui confirmar agora onde se levanta a encomenda. Escreva «ver carrinho» daqui a pouco para tentar outra vez, ou pode falar com um colega da loja."
+    accao_seguinte: "escrever «ver carrinho», ou falar com um colega no botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.ponto_por_ler"
+
+  - id: vendedor_levantamento_por_confirmar_outra_vez
+    texto: "Não consegui registar o pedido agora, e nada foi encomendado. Pode confirmar outra vez no botão."
+    accao_seguinte: "tocar outra vez em Confirmar, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.por_confirmar_outra_vez"
+
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"

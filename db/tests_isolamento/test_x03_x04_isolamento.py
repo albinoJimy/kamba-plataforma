@@ -272,6 +272,9 @@ class TestEscritaCruzada(ComDoisTenants):
                     f"{receita.coluna_alteravel}"
                 )
                 self.assertEqual(cursor.rowcount, 1)
+                # Duas tabelas auditadas do mesmo tenant esperam pela tranca da cadeia do
+                # `audit_log`: a transaccao de uma fecha antes de a outra escrever (KAM-397).
+                cursor.connection.rollback()
 
     def test_nas_tabelas_imutaveis_o_papel_nao_tem_update(self) -> None:
         """Nao ha coluna alteravel porque nao ha `UPDATE` (KAM-005).

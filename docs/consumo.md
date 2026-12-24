@@ -145,6 +145,33 @@ dezasseis sessões).
 Nenhuma suite de execução vê isto com um evento de cada vez, e é por isso que o
 acoplamento está fixado por texto em `db/tests/test_consumo_contrato.py`.
 
+### Uma espera pela base tem fim (KAM-462)
+
+Os consumidores da resposta ao cliente (`outbound`, no `worker-canal`, e `painel`, no
+`onboarding-lote`) abrem as ligações com limites de tempo. O PostgreSQL não vê um ciclo
+que passa pelo processo: a transacção do consumo espera pelo envio, o envio espera por
+uma tranca de um terceiro, e o terceiro espera pela linha que o consumo trancou. A
+2026-12-24 isso parou uma fila cinco minutos e meio. Os valores são *proposta*, vivem em
+`packages/core-ts/src/ligacoes_pg.ts` e a razão de cada um está lá:
+
+| Espera | Limite |
+|---|---|
+| Por uma tranca | 5 s (`lock_timeout`) |
+| Pela tranca da conversa, que o AGR segura o turno inteiro | 90 s, só nessa instrução |
+| Por uma instrução | 15 s no servidor, 120 s do lado do cliente |
+| Transacção parada: o consumo, à espera do envio | 30 min, acima do envio mais lento que cabe nos prazos |
+| Transacção parada: o envio | 60 s |
+| Por uma ligação | consumo 10 s, envio 120 s, identidade 10 s |
+
+**O que solta o ciclo é o limite da tranca**; o de 30 min é a rede. Esgotado, é um erro
+técnico (§4): o evento recua pela escada, e a fila segue para o seguinte. Uma tranca que
+dure mais do que a escada inteira (cerca de 13 min) leva o evento à DLQ, onde antes
+esperava sem fim. Reprocessa-se (§5).
+
+Os outros consumidores não têm estes limites. O do HND não os deve ter iguais: não segura
+uma transacção à espera de outra ligação, e o `transitar` dele espera de propósito pela
+tranca do turno do AGR, que 5 s cortavam.
+
 ## 4. Quatro saídas, e a diferença entre elas
 
 A decisão não está no `consumir()` — está no `processar()` de
@@ -156,7 +183,7 @@ BullMQ**, com um cliente SQL falso.
 | `Adiar(5 s)` | A pré-condição ainda não se verifica (`payment.confirmed` antes de `aguarda_pagamento`) | Tenta-se outra vez. Esgotadas as tentativas: DLQ com `adiado_sem_resolver:` — **nunca** a transição aplicada à força |
 | `EstadoIncompativel` | O agregado está num estado **terminal** para aquele tipo. Desde o KAM-050 **nenhum estado o é** para os dois eventos que pagam: `expirada` é o pagamento tardio, e a `cancelada` e os estados a partir de `paga` vão ao efeito pela `ESTADOS_DE_EXCEPCAO`. A classificação fica, e um efeito pode levantá-la | DLQ à primeira, com `erro = 'estado_incompativel'`. Não há tentativa que resolva um estado que não volta atrás |
 | `ForaDeOrdem` | O evento vem atrasado **e** a transição não é válida | DLQ à primeira, com `erro = 'fora_de_ordem'`. Não há tentativa que resolva um atraso |
-| qualquer outro erro | Falha técnica | Recua pela escada; na sexta, DLQ com a mensagem do erro |
+| qualquer outro erro | Falha técnica | Recua pela escada; na sexta, DLQ com a classe e o lugar do erro, e nunca com a mensagem (KAM-456) |
 
 **A quarta saída é do KAM-055, e a ordem em que se verifica é o que a torna
 útil.** Os dois estados terminais caíam, sem ela, em sítios diferentes e
@@ -271,7 +298,10 @@ desfazer do lado do código a regra dos dois aprovadores.
 
 A métrica é `evt_dlq_open{tipo}`, a primeira de etiqueta aberta do repositório:
 admite nomes com a gramática `familia.verbo` e tem tecto (`MAXIMO_DE_TIPOS = 64`)
-— uma métrica que cresce sem fim deixa de ser observabilidade. É um *gauge* da
+— uma métrica que cresce sem fim deixa de ser observabilidade. O KAM-465 juntou-lhe
+a idade da mais antiga por tratar (`evt_dlq_age_seconds{tipo}`; uma `agent.replied` com
+mais de 24 h não conta) e a hora da última leitura (`evt_dlq_read_timestamp_seconds`),
+que separa a fila vazia da fila que ninguém leu. É um *gauge* da
 realidade e não um contador de chamadas, pelo que quem o publica é o processo,
 pela ligação de operação, com `publicarAbertas()` — e não quem acabou de falhar
 um evento. Quem consome tem `INSERT` na DLQ e o `SELECT` de **três colunas**, e não tem
@@ -290,8 +320,7 @@ uma sequência revelaria, pelos saltos, é o volume de falhas do **vizinho** (a
 regra do dicionário §2). `SELECT *`, `SELECT id`, `SELECT envelope` e
 `SELECT erro` continuam todos recusados, e há teste para cada um.
 
-**A regra de alerta não existe.** A severidade está classificada e a métrica
-exposta; o Prometheus e as regras são o KAM-080. Ver §7.
+As regras de alerta são do KAM-465 (§9, linha 1).
 
 Fechar uma entrada é acto de operação, com ferramenta própria:
 
@@ -335,6 +364,25 @@ entrada, aberta, trava a reposição seguinte. Se a base cair e a falha não che
 repor: o evento já não está no `events_log`, o consumidor não tem subscrição
 activa para aquele tipo, o par já foi descartado, ou há outra entrada aberta. Fechar nesses casos era
 apagar a única evidência de um efeito por aplicar.
+
+### O motivo da última falha (KAM-456)
+
+O `listar` mostra, depois do motivo, porque falhou a última tentativa:
+`tentativas_esgotadas (sem_conversa)`. São as colunas `ultima_falha` e
+`ultima_falha_classe`, que o AGR e o IDX escrevem; a lista dos códigos está no dicionário §3.33. As entradas
+anteriores à revisão `0112` não o têm.
+
+| O que se lê | O que quer dizer | Reprocessar serve? |
+|---|---|---|
+| `sem_conversa`, `sem_contacto` | Não há a quem falar | Só depois de a conversa existir |
+| `base_indisponivel`, `servico_indisponivel` | Algo estava em baixo, ou a base ocupada | Sim, com o serviço de volta |
+| `base_recusou`, `servico_recusou` | Responderam, e recusaram | Não, sem se corrigir a causa |
+| `desconhecido:<Classe>` | Um erro que ninguém previu | Primeiro lê-se o código |
+
+Os consumidores em TypeScript guardam no próprio `erro` a classe, o SQLSTATE e o
+lugar do código (`erro_tecnico:TypeError em efeito.ts:210`). **Nenhum dos dois
+guarda a mensagem do erro**, que pode citar um telefone ou o texto de um cliente.
+As entradas antigas do TypeScript ainda a têm, até à retenção as apagar.
 
 O que fica por saber operar:
 
@@ -445,7 +493,7 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 
 | # | Decisão | Estado |
 |---|---|---|
-| 1 | **A regra de alerta Sev1 não existe.** A severidade está classificada (`severidade()`, `eSev1()`) e a métrica exposta; não há Prometheus nem Alertmanager no repositório | Sem ticket próprio: é o KAM-080 (métricas, logs e alertas). A caixa do critério 5 está **vazia** por causa disto |
+| 1 | **As regras de alerta existem desde o KAM-465**, quatro, no `infra/compose/prometheus/regras/kamba.yml`. Falta o canal que leva o alerta a uma pessoa: o Alertmanager não notifica ninguém | Canal por escolher (`observabilidade.md` §4). A severidade e o prazo da `agent.replied` são *proposta* |
 | 2 | **Os *jobs* de retenção não existem.** As duas funções e o `EXECUTE` ao `kamba_batch` existem; quem as chama todos os dias não | Sem ticket; nasce com a retenção (KAM-071) ou com o procedimento de *deploy* (KAM-078) |
 | 3 | **O efeito do processo do `worker-canal` é um esqueleto.** Regista e mais nada: as verticais que consomem eventos são o KAM-038 e o *core* de comércio é o KAM-041 | Por desenho. Quem acrescentar uma vertical troca o efeito e mais nada |
 | 4 | **`evt_acoes` é nome em proposta**, como o próprio ticket diz. Está no dicionário na emenda 1.10, marcado como tal | Devolvida — de quem aprova emendas |
@@ -464,3 +512,6 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.2 | Novembro 2026 | **KAM-055: a quarta saida, e o `estadoDe` a receber a ligacao.** O §4 passa de tres saidas a quatro — entra o `EstadoIncompativel`, com `erro = 'estado_incompativel'` **a primeira tentativa** —, e fica escrito porque a classificacao corre **antes** do `podeTransitar`: sem ela, o `cancelada` adiava seis vezes para acabar em `adiado_sem_resolver` e o `expirada`, que esta na `TRANSICOES` de proposito (pagamento tardio, KAM-050), deixava o efeito tentar uma transicao que o grafo da base recusa. E o `estadoDe` da `MaquinaDeEstados` passa a receber o `bd` por argumento: com o cliente no construtor, a maquina lia a replica sem o `app.tenant_id` da transaccao do consumo e, sob RLS `FORCE`, devolvia `null` **sempre** — isto e, adiava todos os eventos ate a DLQ. Medido ao ligar o primeiro consumidor real; a `MaquinaNaBase` nunca tinha sido construida em producao. **E declara-se o que o espelho em Python nao acompanha** (as duas, com os 97 ensaios de paridade verdes porque nenhum compara o conjunto de saidas entre os idiomas), com credor KAM-006. | Equipa KAMBA |
 | 1.3 | Novembro 2026 | **KAM-050: os estados terminais deixam de o ser para os pagamentos.** O §4 diz que a `ESTADOS_INCOMPATIVEIS` ficou vazia e porquê, e que a `ESTADOS_DE_EXCEPCAO` leva ao efeito um pagamento sobre uma encomenda `cancelada` ou já paga, depois da verificação de ordem e antes do adiamento. O espelho em Python continua sem as duas listas, como a versão 1.2 já declarava. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-429: reprocessar repõe mesmo o evento.** O §5 deixa de prometer uma reposição que não acontecia: a tabela do que cada estado da DLQ faz ao reconciliador, a janela contada da resolução, o *job* acabado largado antes, as recusas da ferramenta e o que fica por saber operar. O §6 remete para lá. Sai a contagem de testes escrita à mão | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | **KAM-456: a DLQ diz porque falhou a última tentativa.** O §5 ganha a leitura da `ultima_falha` e o que cada código pede a quem opera; o §4 deixa de guardar a mensagem do erro | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | **KAM-465: a DLQ passa a dar alerta.** O §5 ganha a idade e a hora da leitura, e a linha 1 do §9 deixa de dizer que a regra não existe. | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | **KAM-462: uma espera pela base tem fim.** O §3 ganha os limites de tempo das ligações do `outbound` e do `painel`, o que acontece quando se esgotam, e porque o HND fica de fora | Equipa KAMBÁ (redigido por agente) |

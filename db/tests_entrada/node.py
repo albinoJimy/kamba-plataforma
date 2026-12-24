@@ -100,6 +100,8 @@ def url_da_base(papel: str = "app") -> str:
         # guarda de arranque do ADR-011; a `identity` resolve o contacto.
         "resolver": ("kamba_resolver", "KAMBA_SECRET_DB_RESOLVER_PASSWORD"),
         "identity": ("kamba_identity", "KAMBA_SECRET_DB_IDENTITY_PASSWORD"),
+        # KAM-404: o consumidor dos reembolsos abre e fecha casos com o papel do PAY.
+        "pay": ("kamba_pay", "KAMBA_SECRET_DB_PAY_PASSWORD"),
     }
     nome, variavel = papeis[papel]
     senha = os.environ[variavel]
@@ -212,13 +214,26 @@ class Processo:
                 pass
             self._aberto = None
 
-    def parar(self) -> str:
+    def matar(self) -> None:
+        """`SIGKILL`: morre a meio, sem fechar nada."""
+        if self.contentor is not None:
+            subprocess.run(["docker", "kill", "--signal", "KILL", self.contentor], capture_output=True)
+        else:
+            self.popen.kill()
+        self.popen.wait(timeout=60)
+        self._fechar()
+
+    def pedir_que_pare(self) -> None:
+        """`SIGTERM`, sem esperar por ele."""
         if self.contentor is not None:
             subprocess.run(
                 ["docker", "kill", "--signal", "TERM", self.contentor], capture_output=True
             )
         else:
             self.popen.terminate()
+
+    def parar(self) -> str:
+        self.pedir_que_pare()
         try:
             self.popen.wait(timeout=60)
         except subprocess.TimeoutExpired:

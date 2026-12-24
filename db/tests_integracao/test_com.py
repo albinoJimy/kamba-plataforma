@@ -128,7 +128,8 @@ class TestOComContraABase(ComServico):
         self.assertEqual(self._alterar(tenant, 90, 1, actor="agente")[0], 400)
         self.assertEqual(self._alterar(tenant, None, 1)[0], 200)
         for quem, esperado in ((tenant, (30, 2, False)), (outro, (30, 0, False))):
-            [item] = self._chamar("/internal/store-settings", quem)[1]["valor"]["itens"]
+            itens = self._chamar("/internal/store-settings", quem)[1]["valor"]["itens"]
+            [item] = [i for i in itens if i["chave"] == DEFINICAO]
             self.assertEqual((item["valor"], item["versao"], item["daLoja"]), esperado)
         cursor.execute(
             "SELECT s.versao, s.valor, s.actor_type, s.actor_id, a.actor_id "

@@ -79,6 +79,17 @@ class TestArranque(unittest.TestCase):
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_ZONAS_DE_ENTREGA") for n in ("com", "onboarding-web")}
         self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
 
+    def test_a_flag_dos_pontos_de_levantamento_e_a_mesma_nos_dois_servicos(self):
+        """KAM-397: o agr so a liga depois, com um ponto na loja: sem ponto nenhum, nao se compra."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_PONTOS_DE_LEVANTAMENTO") for n in ("com", "onboarding-web")}
+        self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+
+    def test_a_flag_das_devolucoes_e_a_mesma_nos_dois_servicos_e_com_o_consumidor(self):
+        """KAM-404: so no painel, a pagina recusa tudo; sem o consumidor, o dono decide e o caso nunca fecha."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_REEMBOLSOS_DO_DONO") for n in ("com", "onboarding-web")}
+        self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+        self.assertIn("com-reembolsos", _servicos()[1])
+
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
             with self.subTest(servico):
@@ -153,7 +164,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 60)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396: as duas das zonas
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 66)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

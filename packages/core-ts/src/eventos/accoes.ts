@@ -56,6 +56,7 @@ import {
   SQL_TRANSACCAO_ABERTA,
 } from './consultas_consumo.ts';
 import { Adiar } from './consumo.ts';
+import { erroSemMensagem } from './falha.ts';
 import type { ClienteSql } from './publicador.ts';
 
 /** O nome de uma acção: `[a-z][a-z0-9_]{1,30}`, para a chave ser legível. */
@@ -200,7 +201,7 @@ export async function once<T>(
     // A acção fica `falhada` **com** o motivo: sem isto, a chave ficava
     // `em_curso` para sempre e todas as re-entregas adiavam — o efeito nunca
     // acontecia e ninguém sabia porquê.
-    const motivo = erro instanceof Error ? erro.message : String(erro);
+    const motivo = erroSemMensagem(erro);
     await comContexto(bd, tenantId, () =>
       bd.query(SQL_FECHAR_ACCAO, [chave, 'falhada', JSON.stringify({ erro: motivo })]),
     );

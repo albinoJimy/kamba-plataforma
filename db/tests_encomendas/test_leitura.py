@@ -108,8 +108,8 @@ class TestAVistaDaEncomenda(ComEncomendas):
         self.tenant = self.criar_tenant()
         self.contacto = self.criar_contacto(self.tenant)
 
-    def test_a_vista_devolve_as_nove_colunas_que_a_OrderView_precisa(self) -> None:
-        """As nove, por igualdade do conjunto e nao por `assertIn`.
+    def test_a_vista_devolve_as_dez_colunas_que_a_OrderView_precisa(self) -> None:
+        """As dez (a ultima do KAM-397), por igualdade do conjunto e nao por `assertIn`.
 
         A `OrderView` do §3.2 monta-se destas colunas, e uma a menos e um campo
         que o adaptador le como `undefined` — que em TypeScript nao rebenta:
@@ -130,6 +130,7 @@ class TestAVistaDaEncomenda(ComEncomendas):
                 "contact_id",
                 "lines_snapshot",
                 "criado_at",
+                "levantamento_ponto_nome",
             },
         )
         self.assertEqual(str(linhas[0]["id"]), encomenda)

@@ -16,6 +16,7 @@ import {
 } from "@kamba/core-ts/provisioning";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createServer, type AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
@@ -81,6 +82,7 @@ import {
   depoisDoTrust,
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
+import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
 import { SQL_CONTA } from "@kamba/core-ts/hnd";
 import { SQL_REVOGAR_DO_TENANT } from "../src/painel/revogacoes_sql.ts";
 import { TECTO_DO_PAINEL_S } from "../src/painel/sessao.ts";
@@ -989,6 +991,35 @@ test("o consumidor do painel (KAM-224): as dezasseis filas do painel, sem ordem,
   assert.match(instrucoes[0] ?? "", /r\.canal = 'painel'/);
   assert.match(instrucoes[1] ?? "", /UPDATE platform\.agent_replies SET entregue_at/);
   assert.deepEqual(registos, ["painel_entregue_ao_painel"]);
+});
+
+test("a ligação do consumidor do painel leva os limites de tempo no arranque da sessão (KAM-462)", async () => {
+  let arranque = "";
+  const servidor = createServer((s) => {
+    s.once("data", (d) => {
+      arranque = d.toString("latin1");
+      s.destroy();
+    });
+  });
+  await new Promise<void>((r) => servidor.listen(0, "127.0.0.1", r));
+  try {
+    let ligar: (() => Promise<unknown>) | undefined;
+    consumidorDoPainel({
+      urlDaApp: `postgres://u@127.0.0.1:${(servidor.address() as AddressInfo).port}/kamba`,
+      urlDaFila: URL_FILA,
+      log: { info: () => {} } as never,
+      criar: (o) => {
+        ligar = o.ligar;
+        return { fechar: async () => {} } as never;
+      },
+    });
+    await assert.rejects(ligar!());
+  } finally {
+    servidor.close();
+  }
+  for (const nome of ["lock_timeout", "statement_timeout", "idle_in_transaction_session_timeout"] as const) {
+    assert.ok(arranque.includes(`${nome}\0${LIMITES_DO_CONSUMO[nome]}\0`), nome);
+  }
 });
 
 // ------------------------------------------------ as portas do off-boarding (KAM-218)

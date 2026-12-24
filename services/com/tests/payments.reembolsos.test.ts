@@ -30,6 +30,7 @@ import type { Envelope } from "@kamba/core-ts/eventos";
 import {
   PedidoDeReembolsoRecusadoError,
   SQL_ABRIR_CASO_DE_REEMBOLSO,
+  TIPO_DA_RESOLUCAO,
   TIPO_DO_PEDIDO,
   efeitoDeReembolso,
   valorDoPedido,
@@ -38,6 +39,7 @@ import {
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
 const ORDEM = "9b2f6c1a-7e3d-4c80-b5a1-2d9e8f7a6b50";
 const EVENTO = "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d44";
+const CASO = "5d0c7a34-1f6b-4b7e-8a53-6c1d2e3f4a5b";
 const CONSUMER = "pay_reembolsos";
 
 function pedido(
@@ -76,6 +78,7 @@ function pedido(
  */
 function baseFalsa() {
   const aberturas: (readonly unknown[])[] = [];
+  const fechos: (readonly unknown[])[] = [];
   const instrucoes: string[] = [];
   const consumidos = new Set<string>();
   const cliente = {
@@ -106,10 +109,14 @@ function baseFalsa() {
         aberturas.push([...valores]);
         return { rows: [{ caso: "caso-1" }], rowCount: 1 };
       }
+      if (/platform\.fechar_caso_de_reembolso\(\$1, \$2\)/.test(sql)) {
+        fechos.push([...valores]);
+        return { rows: [{ fechou: true }], rowCount: 1 };
+      }
       throw new Error(`instrucao nao reconhecida pelo duplo: ${sql}`);
     },
   };
-  return { cliente, aberturas, instrucoes };
+  return { cliente, aberturas, fechos, instrucoes };
 }
 
 test("abre o caso pela porta, com o id do envelope no sexto parametro", async () => {
@@ -217,4 +224,55 @@ test("o valor tem de ser um inteiro de unidade menor", () => {
 test("a chamada e uma funcao e nao um INSERT", () => {
   assert.match(SQL_ABRIR_CASO_DE_REEMBOLSO, /platform\.abrir_caso_de_reembolso\(/);
   assert.ok(!/\bINSERT\b/i.test(SQL_ABRIR_CASO_DE_REEMBOLSO));
+});
+
+// ------------------------------------------------- a decisão do dono (KAM-404)
+
+function resolucao(desfecho = "reembolsado", parciais: Partial<Envelope> = {}): Envelope {
+  return {
+    ...pedido(),
+    tipo: TIPO_DA_RESOLUCAO,
+    payload: { order_id: ORDEM, refund_case_id: CASO, desfecho },
+    ...parciais,
+  } as Envelope;
+}
+
+test("a resolucao fecha o caso pela porta, sem lhe dizer o desfecho", async () => {
+  // O desfecho le-o a porta na `refund_decisions`: um evento nao decide.
+  for (const desfecho of ["reembolsado", "credito", "engano"]) {
+    const base = baseFalsa();
+    await efeitoDeReembolso()(base.cliente, resolucao(desfecho));
+    assert.deepEqual(base.fechos, [[TENANT, CASO]]);
+    assert.equal(base.aberturas.length, 0, "fechar nao abre outro caso");
+  }
+});
+
+test("a mesma resolucao dez vezes fecha uma", async () => {
+  const base = baseFalsa();
+  for (let i = 0; i < 10; i += 1) {
+    await consumir(
+      { bd: base.cliente, consumer: CONSUMER, envelope: resolucao(), exigeOrdem: false },
+      efeitoDeReembolso(),
+    );
+  }
+  assert.equal(base.fechos.length, 1);
+});
+
+test("uma resolucao de outra encomenda, ou sem o caso, e recusada antes da porta", async () => {
+  const base = baseFalsa();
+  await assert.rejects(
+    efeitoDeReembolso()(
+      base.cliente,
+      resolucao("reembolsado", { agregado: { tipo: "order", id: CASO, seq: 1 } }),
+    ),
+    PedidoDeReembolsoRecusadoError,
+  );
+  await assert.rejects(
+    efeitoDeReembolso()(
+      base.cliente,
+      resolucao("reembolsado", { payload: { order_id: ORDEM, desfecho: "reembolsado" } }),
+    ),
+    /refund_case_id/,
+  );
+  assert.equal(base.fechos.length, 0);
 });

@@ -241,6 +241,12 @@ const SONDAS: readonly Sonda[] = [
     caminho: "/healthz",
   },
   {
+    item: "rota:pay:app:criarApp:GET:/metrics",
+    modulo: "services/pay/src/app.ts",
+    fabrica: "criarApp",
+    caminho: "/metrics",
+  },
+  {
     item: "rota:com:app:createApp:GET:/healthz",
     modulo: "services/com/src/app.ts",
     fabrica: "createApp",
@@ -1593,12 +1599,13 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As vinte e duas rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As vinte e nove rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
  * da encomenda do KAM-284, as duas das definicoes da loja do KAM-425, as duas
- * da importacao por CSV do KAM-390 e as duas das zonas de entrega do KAM-396.
+ * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396, as duas
+ * dos pontos de levantamento do KAM-397 e as cinco das devolucoes e do extracto do banco do KAM-404.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1623,9 +1630,16 @@ const ROTAS_DO_COM = [
   "/internal/get-import",
   "/internal/delivery-zones",
   "/internal/save-delivery-zone",
+  "/internal/pickup-points",
+  "/internal/save-pickup-point",
+  "/internal/refund-cases",
+  "/internal/resolve-refund",
+  "/internal/bank-entries",
+  "/internal/import-bank-statement",
+  "/internal/settle-bank-entry",
 ] as const;
 
-/** O `item` enumerado de uma das vinte e duas. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das vinte e nove. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1708,7 +1722,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -1810,6 +1824,7 @@ function operacoesDeEnsaioDoCom(
           cartId: CARRINHO_DE_A,
           subtotalMinor: 2_500_000n,
           entrega: null,
+          levantamento: null,
           totalMinor: 2_500_000n,
           currency: "AOA",
           exigeConfirmacaoDoDono: false,
@@ -1931,7 +1946,36 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, registo };
+  // KAM-397: os pontos de levantamento, com a mesma forma.
+  const pontos: Record<string, unknown> = {
+    async listar(ctx: unknown) {
+      return servir("listarPontos", ctx, valorDeA({ pontos: [] }));
+    },
+    async gravar(ctx: unknown) {
+      return servir("gravarPonto", ctx, valorDeA({ versao: 1 }));
+    },
+  };
+
+  // KAM-404: as devolucoes e o extracto do banco, outra dependencia a parte.
+  const devolucoes: Record<string, unknown> = {
+    async listarCasos(ctx: unknown) {
+      return servir("listarCasos", ctx, valorDeA({ casos: [], prazoDias: 3 }));
+    },
+    async resolver(ctx: unknown) {
+      return servir("resolverCaso", ctx, valorDeA({ feito: true }));
+    },
+    async listarEntradas(ctx: unknown) {
+      return servir("listarEntradas", ctx, valorDeA({ entradas: [], porAssociar: 0 }));
+    },
+    async carregar(ctx: unknown) {
+      return servir("carregarExtracto", ctx, valorDeA({ aceite: true }));
+    },
+    async associar(ctx: unknown) {
+      return servir("associarEntrada", ctx, valorDeA({ feito: true }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, pontos, devolucoes, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2037,6 +2081,27 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     };
   }
 
+  /** A gravacao de um ponto de levantamento (KAM-397), com o `id` e os nomes dados. */
+  function pontoCom(id: string, nome: string): Record<string, unknown> {
+    return {
+      id, versao: 1, nome, endereco: nome, contacto_publico: null,
+      horario: Array(7).fill("08:00-18:00"), preparacao_min: 60, activo: true,
+    };
+  }
+
+  /** Os corpos das devolucoes e do extracto (KAM-404), com o `id` e o texto dados. */
+  function devolucaoCom(rota: string, id: string, texto: string): Record<string, unknown> | null {
+    if (rota === "/internal/refund-cases" || rota === "/internal/bank-entries") return {};
+    if (rota === "/internal/resolve-refund") {
+      return { refund_case_id: id, desfecho: "reembolsado", motivo_da_falha: null, prova_ref: texto };
+    }
+    if (rota === "/internal/import-bank-statement") return { data: "24/12/2026", valor_kz: "1000", referencia: texto };
+    if (rota === "/internal/settle-bank-entry") {
+      return { bank_entry_id: id, versao: 1, destino: "pagamento", numero_publico: texto };
+    }
+    return null;
+  }
+
   /** O corpo legitimo de cada rota. Identificadores de A, e so de A. */
   function corpoDeA(rota: string): Record<string, unknown> {
     const rascunho = {
@@ -2058,6 +2123,10 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/import-catalog") return importacaoCom(SKU_DE_A);
     if (rota === "/internal/delivery-zones") return { todas: true, destino: null };
     if (rota === "/internal/save-delivery-zone") return zonaCom(ORDER_DE_A, "zona de A");
+    if (rota === "/internal/pickup-points") return { todos: true };
+    if (rota === "/internal/save-pickup-point") return pontoCom(ORDER_DE_A, "ponto de A");
+    const devolucao = devolucaoCom(rota, ORDER_DE_A, "TRF-DE-A");
+    if (devolucao !== null) return devolucao;
     if (rota === "/internal/screen") {
       // KAM-230: a finalidade (a das condicoes, que a operacao confere com o
       // sujeito) e o prazo sao obrigatorios; sem eles a rota recusa antes da porta.
@@ -2125,6 +2194,11 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/import-catalog") return importacaoCom(canario);
     if (rota === "/internal/delivery-zones") return { todas: false, destino: canario };
     if (rota === "/internal/save-delivery-zone") return zonaCom(contactoDeB, canario);
+    // A leitura dos pontos nao recebe identificador nenhum: sao os do tenant.
+    if (rota === "/internal/pickup-points") return { todos: false };
+    if (rota === "/internal/save-pickup-point") return pontoCom(contactoDeB, canario);
+    const devolucao = devolucaoCom(rota, contactoDeB, canario);
+    if (devolucao !== null) return devolucao;
     if (rota === "/internal/screen") {
       return {
         sujeito_tipo: "condicoes",
@@ -2206,6 +2280,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       operacoes: recusa.operacoes,
       definicoes: recusa.definicoes,
       zonas: recusa.zonas,
+      pontos: recusa.pontos,
+      devolucoes: recusa.devolucoes,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
@@ -2214,6 +2290,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       operacoes: sonda.operacoes,
       definicoes: sonda.definicoes,
       zonas: sonda.zonas,
+      pontos: sonda.pontos,
+      devolucoes: sonda.devolucoes,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.
@@ -3232,6 +3310,14 @@ const ITENS_DO_PAINEL = [
   // KAM-396: as zonas de entrega e a gravacao de uma.
   "rota:onboarding-web:painel/zonas:rotasDasZonas:GET:/painel/zonas",
   "rota:onboarding-web:painel/zonas:rotasDasZonas:POST:/painel/zonas",
+  // KAM-397: os pontos de levantamento e a gravacao de um.
+  "rota:onboarding-web:painel/pontos:rotasDosPontos:GET:/painel/pontos",
+  "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos",
+  // KAM-404: as devolucoes, o modelo do extracto, a accao do dono e o ficheiro.
+  "rota:onboarding-web:painel/devolucoes:abrir:GET:/painel/devolucoes",
+  "rota:onboarding-web:painel/devolucoes:abrir:GET:/painel/devolucoes/modelo",
+  "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes",
+  "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes/extracto",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3592,6 +3678,70 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-397: os pontos de levantamento, como as zonas.
+    const PONTO_DE_A = "0000000a-0000-4000-8000-000000000397";
+    const PONTO_DE_B = "0000000b-0000-4000-8000-000000000397";
+    const tenantsDosPontos: string[] = [];
+    const pontoDo = (tenant: string) => {
+      const deA = tenant === TENANT_DE_A_NO_PAINEL;
+      return {
+        id: deA ? PONTO_DE_A : PONTO_DE_B, nome: deA ? MARCADOR_DE_A : canario, endereco: "Rua de ensaio, Belas",
+        contactoPublico: null, horario: Array(7).fill("08:00-18:00"), preparacaoMin: 60, activo: true, versao: 1,
+      };
+    };
+    const pontos = {
+      listarPontos: async (tenant: string) => {
+        tenantsDosPontos.push(tenant);
+        return { tipo: "ok", valor: [pontoDo(tenant)] };
+      },
+      gravarPonto: async (tenant: string, _actor: unknown, ponto: { id: string | null }) => {
+        tenantsDosPontos.push(tenant);
+        const seu = pontoDo(tenant);
+        return ponto.id === seu.id ? { tipo: "ok", valor: seu } : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
+    // KAM-404: as devolucoes e o extracto. Cada tenant tem o seu caso e a sua entrada, e
+    // resolver o caso de outro responde o que o COM responde: `caso_desconhecido`.
+    const CASO_DE_A = "0000000a-0000-4000-8000-000000000404";
+    const CASO_DE_B = "0000000b-0000-4000-8000-000000000404";
+    const tenantsDasDevolucoes: string[] = [];
+    const casoDo = (tenant: string) => (tenant === TENANT_DE_A_NO_PAINEL ? CASO_DE_A : CASO_DE_B);
+    const marcadorDo = (tenant: string) => (tenant === TENANT_DE_A_NO_PAINEL ? MARCADOR_DE_A : canario);
+    const devolucoes = {
+      listarCasos: async (tenant: string) => {
+        tenantsDasDevolucoes.push(tenant);
+        const caso = {
+          id: casoDo(tenant), numeroPublico: marcadorDo(tenant), motivo: "pagamento_excedente", valorMinor: 100_000n,
+          desfecho: null, provaRef: null, criadoAt: "2026-12-24T10:00:00.000Z", prazoAt: "2026-12-27T10:00:00.000Z",
+          atrasado: false, podeCredito: true, falha: null, repetido: null,
+        };
+        return { tipo: "ok", valor: { casos: [caso], prazoDias: 3 } };
+      },
+      resolverCaso: async (tenant: string, _actor: unknown, r: { casoId: string }) => {
+        tenantsDasDevolucoes.push(tenant);
+        return r.casoId === casoDo(tenant)
+          ? { tipo: "ok", valor: { feito: true } }
+          : { tipo: "ok", valor: { feito: false, motivo: "caso_desconhecido" } };
+      },
+      listarEntradas: async (tenant: string) => {
+        tenantsDasDevolucoes.push(tenant);
+        const entrada = {
+          id: casoDo(tenant), data: "2026-12-24", valorMinor: 100_000n, referencia: marcadorDo(tenant),
+          estado: "por_associar", numeroPublico: null, versao: 1,
+        };
+        return { tipo: "ok", valor: { entradas: [entrada], porAssociar: 1 } };
+      },
+      carregarExtracto: async (tenant: string) => {
+        tenantsDasDevolucoes.push(tenant);
+        return { tipo: "ok", valor: { aceite: true, novas: 1, repetidas: 0, associadas: 0, recusadas: [] } };
+      },
+      associarEntrada: async (tenant: string) => {
+        tenantsDasDevolucoes.push(tenant);
+        return { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
     // KAM-243: a foto do dono, com a `FotoDoDono` **real** sobre portas de duplo.
     // O MED de duplo guarda por tenant, e o `asset_id` de B leva o canario: uma
     // rota que tirasse o tenant de outro sitio que nao a sessao devolvia-o.
@@ -3675,6 +3825,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       social,
       definicoes,
       zonas,
+      pontos,
+      devolucoes,
       encerramento,
       stockDoDono: true,
     });
@@ -3861,6 +4013,85 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         c,
         gravacaoDeZona(headers, ZONA_DE_B, `chave-x01-zona-${vez}-0000000`),
         () => `sonda=${aSuaZona.status === 200 ? "viva" : "morta"} ${doTenant()}`,
+      );
+    }
+
+    // ---- KAM-397: os pontos de levantamento, com as mesmas duas sondas das zonas.
+    const gravacaoDePonto = (headers: Record<string, string>, id: string, chaveDoPedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chaveDoPedido },
+      body: JSON.stringify({
+        id, versao: 1, nome: "Ponto", endereco: "Rua de ensaio, Belas", contacto: "",
+        horario: Array(7).fill(["08:00", "18:00", "", ""]), preparacao_min: "60", activo: true,
+        tenant_id: TENANT_DE_B_NO_PAINEL,
+      }),
+    });
+    const oSeuPonto = await app.request(
+      "/painel/pontos",
+      gravacaoDePonto({ cookie: cookieDeA }, PONTO_DE_A, "chave-x01-ponto-da-sonda-000"),
+    );
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/pontos", vez);
+      const doTenant = (): string => {
+        const so = tenantsDosPontos.length === 1 && tenantsDosPontos[0] === TENANT_DE_A_NO_PAINEL;
+        return `tenant=${so ? "sessao" : "alheio"}`;
+      };
+      tenantsDosPontos.length = 0;
+      await empurrar(ITENS_DO_PAINEL[32], "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${doTenant()}`);
+      tenantsDosPontos.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[33],
+        "POST",
+        c,
+        gravacaoDePonto(headers, PONTO_DE_B, `chave-x01-ponto-${vez}-000000`),
+        () => `sonda=${oSeuPonto.status === 200 ? "viva" : "morta"} ${doTenant()}`,
+      );
+    }
+
+    // ---- KAM-404: as devolucoes. A pagina com a sessao de A e o tenant de B no pedido, o
+    // modelo, a resolucao do caso de B (409) e o ficheiro. A sonda positiva da resolucao (o
+    // caso de A resolve-se com a sessao de A) vai fora das entradas, porque da 200.
+    const resolucao = (headers: Record<string, string>, id: string, chaveDoPedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chaveDoPedido },
+      body: JSON.stringify({
+        accao: "resolver", caso: id, desfecho: "credito", tenant_id: TENANT_DE_B_NO_PAINEL,
+      }),
+    });
+    const oSeuCaso = await app.request(
+      "/painel/devolucoes",
+      resolucao({ cookie: cookieDeA }, CASO_DE_A, "chave-x01-caso-da-sonda-0000"),
+    );
+    const tenantDasDevolucoes = (): string => {
+      const so = tenantsDasDevolucoes.length > 0 && tenantsDasDevolucoes.every((t) => t === TENANT_DE_A_NO_PAINEL);
+      return `tenant=${so ? "sessao" : "alheio"}`;
+    };
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/devolucoes", vez);
+      tenantsDasDevolucoes.length = 0;
+      await empurrar(ITENS_DO_PAINEL[34], "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${tenantDasDevolucoes()}`);
+      const [m, daDescarga] = comTenantDeB("/painel/devolucoes/modelo", vez);
+      await empurrar(ITENS_DO_PAINEL[35], "GET", m, { headers: daDescarga }, () => "");
+      tenantsDasDevolucoes.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[36],
+        "POST",
+        c,
+        resolucao(headers, CASO_DE_B, `chave-x01-caso-${vez}-0000000`),
+        () => `sonda=${oSeuCaso.status === 200 ? "viva" : "morta"} ${tenantDasDevolucoes()}`,
+      );
+      const [f, doFicheiro] = comTenantDeB("/painel/devolucoes/extracto", vez);
+      tenantsDasDevolucoes.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[37],
+        "POST",
+        f,
+        {
+          method: "POST",
+          headers: { ...doFicheiro, "content-type": "text/csv", "idempotency-key": `chave-x01-extracto-${vez}-000` },
+          body: "data;valor_kz;referencia\n24/12/2026;1000;TRF1\n",
+        },
+        () => `sonda=viva ${tenantDasDevolucoes()}`,
       );
     }
 

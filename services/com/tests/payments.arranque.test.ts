@@ -50,6 +50,7 @@ import {
   porta,
 } from "../src/payments/arranque.ts";
 import { LAG } from "../src/payments/metricas.ts";
+import { TIPOS_DOS_REEMBOLSOS } from "../src/payments/reembolsos.ts";
 
 const CONSUMER = "com_pagamentos";
 
@@ -305,5 +306,18 @@ test("KAM-197: a subscrição dos reembolsos tem de existir e estar activa", asy
       [tipo],
     ),
     /inactiva/,
+  );
+});
+
+test("KAM-404: com os dois tipos exigidos, falta um e o consumidor nao arranca", async () => {
+  const abrir = { tipo: "order.refund_requested", exige_ordem: false, activo: true };
+  await assert.rejects(
+    exigirSubscricaoActiva(baseFalsa([abrir]), "pay_reembolsos", TIPOS_DOS_REEMBOLSOS),
+    SubscricaoEmFaltaError,
+  );
+  await exigirSubscricaoActiva(
+    baseFalsa([abrir, { ...abrir, tipo: "order.refund_resolved" }]),
+    "pay_reembolsos",
+    TIPOS_DOS_REEMBOLSOS,
   );
 });

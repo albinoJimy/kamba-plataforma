@@ -12,8 +12,8 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, carrinho, consulta, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs, jornada, lint,
-    passagem_falhada, stock, valores, yaml_estrito,
+    aplicar, atendimento, cancelar, carrinho, consulta, conversa, definicoes, entregas, escolhas, fonte, gerar, instalacao, jobs,
+    jornada, levantamento, lint, passagem_falhada, reembolsos, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -42,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(e)
     f = comandos.add_parser("carrinho", help="remover pela lista e o preco que muda em staging, no no: medicao, nao gate (KAM-392)")
     jornada.argumentos(f)
+    h = comandos.add_parser("escolhas", help="a compra so com toques e o modelo em baixo em staging, no no: medicao, nao gate (KAM-458)")
+    jornada.argumentos(h)
     i = comandos.add_parser("instalacao", help="compras durante uma instalacao em staging, no no: medicao, nao gate (KAM-459)")
     jornada.argumentos(i)
     p = comandos.add_parser("passagem-falhada", help="o cliente volta ao assistente com o Chatwoot em baixo, no no: medicao, nao gate (KAM-459)")
@@ -50,6 +52,12 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
     jornada.argumentos(q)
+    x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
+    jornada.argumentos(x)
+    p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
+    jornada.argumentos(p)
+    r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
+    jornada.argumentos(r)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     try:
@@ -75,12 +83,20 @@ def main(argv: list[str] | None = None) -> int:
             return stock.comando(raiz, opcoes)
         if opcoes.comando == "carrinho":
             return carrinho.comando(raiz, opcoes)
+        if opcoes.comando == "escolhas":
+            return escolhas.comando(raiz, opcoes)
         if opcoes.comando == "instalacao":
             return instalacao.comando(raiz, opcoes)
+        if opcoes.comando == "cancelar":
+            return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "passagem-falhada":
             return passagem_falhada.comando(raiz, opcoes)
         if opcoes.comando == "entregas":
             return entregas.comando(raiz, opcoes)
+        if opcoes.comando == "levantamento":
+            return levantamento.comando(raiz, opcoes)
+        if opcoes.comando == "reembolsos":
+            return reembolsos.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

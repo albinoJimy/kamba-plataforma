@@ -228,7 +228,8 @@ SQL_EXPORTAR_CONVERSAS = f"""
 #: dava-lhe uma copia dos seus dados que nao e a que a plataforma tem.
 SQL_EXPORTAR_ENCOMENDAS = f"""
   SELECT id, numero_publico, estado, total_minor, currency, lines_snapshot,
-         entrega_modo, entrega_zona_nome, entrega_minor, paga_at, paga_via,
+         entrega_modo, entrega_zona_nome, entrega_minor,
+         levantamento_ponto_nome, paga_at, paga_via,
          entregue_at, deleted_at, criado_at
     FROM platform.orders_mirror
    WHERE {PREDICADO_DO_CONTACTO}

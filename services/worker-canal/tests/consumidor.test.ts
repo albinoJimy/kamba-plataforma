@@ -22,6 +22,7 @@ import { SQL_PAYMENT_SEM_ORDEM } from "@kamba/core-ts/eventos";
 
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { ChavesDeIdentidadeEmFaltaError } from "@kamba/core-ts/identity";
@@ -61,6 +62,21 @@ class BdFalsa {
     return { rows: this.#linhas };
   }
 }
+
+describe("as ligações do consumidor têm limites (KAM-462)", () => {
+  it("a do consumo, a do envio e a da identidade; e o outbound recebe as marcas", () => {
+    // O `principal` não se levanta sem base: confere-se a fonte, como o inventário do
+    // `ligacoes_pg.test.ts`. O que os limites fazem está em `tests_bd/resposta.bd.test.ts`.
+    const fonte = readFileSync(new URL("../src/consumidor.ts", import.meta.url), "utf8");
+    const novas = [...fonte.matchAll(/new (?:pg\.)?(?:Client|Pool)\((\{.*\})\);/g)].map((m) => m[1] ?? "");
+    assert.equal(novas.length, 4);
+    // A de operação fica de fora: não envia nem tranca, e é o reconciliador que a usa.
+    const semLimites = novas.filter((n) => !/\.\.\.LIMITES_D(O_CONSUMO|O_ENVIO|A_IDENTIDADE)/.test(n));
+    assert.deepEqual(semLimites, ["{ connectionString: urlDaOperacao }"]);
+    assert.match(fonte, /esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS/);
+    assert.match(fonte, /^    marcas,$/m);
+  });
+});
 
 describe("o arranque do consumidor", () => {
   it("passa quando não há subscrições de pagamento sem ordem", async () => {
