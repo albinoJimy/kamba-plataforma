@@ -240,8 +240,8 @@ PRAZO_DA_SONDA = 10
 #: eles que pesaram no no.
 PERIODO_DO_ARRANQUE = 3
 #: Uma `startupProbe` que esgota as tentativas **reinicia** o contentor, e a `readinessProbe` nunca o faz. Por isso o
-#: prazo e folgado: 900 s, contra os 120 s por replica que a instalacao espera antes de reverter (`release/staging.py`).
-#: Um arranque que coubesse numa instalacao nunca e reiniciado. *Proposta*.
+#: prazo e folgado: 900 s, contra os 120 s por replica que a instalacao do `release` espera antes de reverter
+#: (`release/staging.py`). Um arranque que coubesse nela nunca e reiniciado. *Proposta*; falta o arranque mais lento medido.
 TENTATIVAS_DO_ARRANQUE = 300
 
 

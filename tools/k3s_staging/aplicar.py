@@ -400,6 +400,9 @@ class Cluster:
         `apply` do lado do servidor nao tira campos de outro dono: juntava o `exec` antigo ao
         `httpGet` novo, e a API recusa a sonda com dois tipos. Um `replace` por JSON patch
         nao depende de quem e dono do campo.
+
+        KAM-469: uma sonda que a release deixa de trazer tira-se da mesma maneira, e pela mesma razao. Sem isto,
+        retirar a `startupProbe` depois de um `rollout undo` deixava-a no cluster, a reiniciar um dia o contentor.
         """
         novos = {o["metadata"]["name"]: o for o in objectos if o["kind"] == "Deployment"}
         if not novos:
@@ -414,11 +417,16 @@ class Cluster:
                 for i, c in enumerate(vivo["spec"]["template"]["spec"]["containers"])
                 for s in SONDAS
                 if s in c and s in pedidos.get(c["name"], {}) and _tipo(c[s]) != _tipo(pedidos[c["name"]][s])
+            ] + [
+                {"op": "remove", "path": f"/spec/template/spec/containers/{i}/{s}"}
+                for i, c in enumerate(vivo["spec"]["template"]["spec"]["containers"])
+                for s in SONDAS
+                if s in c and c["name"] in pedidos and s not in pedidos[c["name"]]
             ]
             if trocas:
                 self.exigir("patch", "deployment", nome, "--type", "json", "--field-manager", GESTOR,
                             "-p", json.dumps(trocas))
-                print(f"sondas trocadas de tipo: deployment/{nome} ({len(trocas)})")
+                print(f"sondas trocadas ou retiradas: deployment/{nome} ({len(trocas)})")
 
     def prontos(self, implantacoes: Iterable[str]) -> None:
         """Cada Deployment pronto no prazo; o primeiro que falha diz o nome (KAM-422).

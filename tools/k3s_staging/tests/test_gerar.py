@@ -171,6 +171,7 @@ class TestSondaHttp(unittest.TestCase):
     def test_um_arranque_que_cabe_numa_instalacao_nunca_e_reiniciado(self):
         """A `startupProbe` esgotada reinicia o contentor: o prazo dela fica acima do que a instalacao espera, com folga."""
         prazo = gerar.PERIODO_DO_ARRANQUE * gerar.TENTATIVAS_DO_ARRANQUE
+        self.assertEqual(prazo, 900)
         self.assertGreaterEqual(prazo, 3 * staging.ESPERA_S * max(s.replicas for s in self.SERVICOS.values()))
 
 

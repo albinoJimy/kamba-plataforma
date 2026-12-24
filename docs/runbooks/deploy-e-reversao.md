@@ -77,6 +77,9 @@ servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. A ex
 antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
 Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param
 quando a versão, a configuração ou os segredos deles mudam.
+Os serviços que respondem por HTTP têm também uma sonda só de arranque (KAM-469), de 3 em 3 s até à primeira
+resposta; depois vale a de prontidão, de 30 em 30 s. Se um contentor não responder em 15 minutos, o k3s
+**reinicia-o**: um `restartCount` a subir de 15 em 15 minutos é um serviço que não chega a arrancar.
 
 **A reversão.** Antes da primeira escrita, o `release` guarda a revisão e o modelo do
 Pod de cada Deployment, e o modelo de cada `CronJob`. Se um serviço não fica pronto em
@@ -471,3 +474,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.1 | Dezembro 2026 | O KAM-459 no §3.1: o `com` troca-se sem parar, e a espera pela base usa a imagem do `postgres`, para uma release não trocar o Chatwoot nem o LiteLLM sem eles terem mudado | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | O KAM-467 no §6.4: uma fusão só com `docs/`, `specs/` e o `README.md` da raiz não publica nem instala em `staging`; como se lê o atraso e como se repete uma release falhada | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | O KAM-468 no §6.4: a reserva de `staging`, com prazo, entre quem mede e o *job* que instala, e como se instala uma correcção urgente | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | O KAM-469 no §3.1: a sonda só de arranque dos serviços que respondem por HTTP, e o reinício que ela pode causar | Equipa KAMBÁ |
