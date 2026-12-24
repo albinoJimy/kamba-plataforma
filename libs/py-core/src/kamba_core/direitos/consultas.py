@@ -229,7 +229,7 @@ SQL_EXPORTAR_CONVERSAS = f"""
 SQL_EXPORTAR_ENCOMENDAS = f"""
   SELECT id, numero_publico, estado, total_minor, currency, lines_snapshot,
          entrega_modo, entrega_zona_nome, entrega_minor,
-         levantamento_ponto_nome, paga_at, paga_via,
+         levantamento_ponto_nome, meio_pagamento, paga_at, paga_via,
          entregue_at, deleted_at, criado_at
     FROM platform.orders_mirror
    WHERE {PREDICADO_DO_CONTACTO}

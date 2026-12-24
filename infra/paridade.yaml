@@ -267,6 +267,17 @@ diferencas:
     credor: KAM-404
   - eixo: variavel
     nomes:
+      - "com:COM_MEIOS_DE_PAGAMENTO"
+      - "onboarding-web:COM_MEIOS_DE_PAGAMENTO"
+      - "agr:KAMBA_MEIOS_DE_PAGAMENTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-400: os meios de pagamento que a loja activa e o cliente escolhe. É dinheiro: falta medir em
+      `staging`, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-400
+  - eixo: variavel
+    nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"
       - "onboarding-web:COM_REEMBOLSOS_DO_DONO"
     difere: só em staging

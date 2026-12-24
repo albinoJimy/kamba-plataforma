@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.215"
+versao_dicionario: "1.216"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1362,7 +1362,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed"
     literais:
       - "order.created"
       - "order.paid"
@@ -1412,6 +1412,7 @@ entradas:
       - "agent.replied"
       - "content.approved"
       - "order.refund_resolved"
+      - "order.payment_method_changed"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1461,7 +1462,9 @@ entradas:
       - "agent.replied"
       - "content.approved"
       - "order.refund_resolved"
+      - "order.payment_method_changed"
     nomes_nota:
+      - "order.payment_method_changed"
       - "order.refund_resolved"
       - "payment.reference_failed"
       - "falha_tecnica"
@@ -1526,7 +1529,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Campos de payload dos eventos"
-    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho"
+    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho, meio"
     literais:
       - "order_id"
       - "review_id"
@@ -1561,6 +1564,7 @@ entradas:
       - "modo"
       - "refund_case_id"
       - "desfecho"
+      - "meio"
     nomes:
       - "order_id"
       - "review_id"
@@ -1595,6 +1599,7 @@ entradas:
       - "modo"
       - "refund_case_id"
       - "desfecho"
+      - "meio"
     nomes_nota:
       - "refund_case_id"
       - "desfecho"
@@ -9724,7 +9729,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, ponto:{id}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9734,6 +9739,9 @@ entradas:
       - "pago:{numero_publico}"
       - "pagar:{numero_publico}"
       - "ponto:{id}"
+      - "meio:{meio}:{cart_id}"
+      - "forma:{numero_publico}"
+      - "forma:{meio}:{numero_publico}"
     nomes:
       - "opt"
       - "sku"
@@ -9746,6 +9754,9 @@ entradas:
       - "pagar"
       - "ponto"
       - "id"
+      - "meio"
+      - "cart_id"
+      - "forma"
     nomes_nota:
       - "lista"
       - "buttons"
@@ -9764,6 +9775,8 @@ entradas:
       - "pagar"
       - "ponto"
       - "id"
+      - "meio"
+      - "forma"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -9810,14 +9823,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.13.1"
+    canonico: "1.14.0"
     literais:
-      - "1.13.1"
+      - "1.14.0"
     nomes: []
     nomes_nota:
-      - "payment_resume"
-      - "pay"
+      - "MEIO_POR_ESCOLHER"
+      - "MEIO_INDISPONIVEL"
       - "classify"
+      - "pay"
+      - "forma"
+      - "payment_resume"
       - "SEM_PEDIDOS_POR_CONCLUIR"
       - "state.cancelamento_pedido"
       - "state.escolha_do_turno"
@@ -10757,12 +10773,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Vinte e nove, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry"
+    canonico: "Trinta, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
+      - "change"
+      - "payment"
+      - "method"
       - "pickup"
       - "points"
       - "save"
@@ -12076,9 +12095,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Espelho da encomenda"
-    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome)"
+    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
     literais:
-      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome)"
+      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
     nomes:
       - "orders_mirror"
       - "id"
@@ -12109,6 +12128,7 @@ entradas:
       - "entrega_minor"
       - "levantamento_ponto_id"
       - "levantamento_ponto_nome"
+      - "meio_pagamento"
     nomes_nota:
       - "msisdn"
       - "contact_id"
@@ -15997,6 +16017,11 @@ entradas:
       - "validaAte"
       - "lidoEm"
     nomes_nota:
+      - "cobranca.metodo"
+      - "meioPagamento"
+      - "pago"
+      - "valorMinor"
+      - "currency"
       - "OperacoesDoCom"
       - "actor.kind"
       - "agente"
@@ -27600,6 +27625,185 @@ entradas:
       - "Idempotency"
       - "Key"
     variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Meio de pagamento"
+    canonico: "{transferencia, multicaixa_express, numerario_loja, numerario_entrega}"
+    literais:
+      - "transferencia"
+      - "multicaixa_express"
+      - "numerario_loja"
+      - "numerario_entrega"
+    nomes:
+      - "transferencia"
+      - "multicaixa_express"
+      - "numerario_loja"
+      - "numerario_entrega"
+    nomes_nota:
+      - "transferencia"
+      - "multicaixa_express"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Meio cobrado em método"
+    canonico: "transferencia → manual, multicaixa_express → referencia, numerário → cod"
+    literais:
+      - "transferencia"
+      - "manual"
+      - "multicaixa_express"
+      - "referencia"
+      - "cod"
+    nomes:
+      - "transferencia"
+      - "manual"
+      - "multicaixa_express"
+      - "referencia"
+      - "cod"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Meios que a plataforma oferece"
+    canonico: "COM_MEIOS_DE_PAGAMENTO"
+    literais:
+      - "COM_MEIOS_DE_PAGAMENTO"
+    nomes:
+      - "COM_MEIOS_DE_PAGAMENTO"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Interruptor dos meios no Vendedor"
+    canonico: "KAMBA_MEIOS_DE_PAGAMENTO"
+    literais:
+      - "KAMBA_MEIOS_DE_PAGAMENTO"
+    nomes:
+      - "KAMBA_MEIOS_DE_PAGAMENTO"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+      - "KAMBA_TRADUTOR_DE_ESCOLHAS"
+      - "KAMBA_JORNADA_DO_VENDEDOR"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Meios que a loja activa"
+    canonico: "pagamento.transferencia, pagamento.multicaixa_express, pagamento.numerario_loja, pagamento.numerario_entrega"
+    literais:
+      - "pagamento.transferencia"
+      - "pagamento.multicaixa_express"
+      - "pagamento.numerario_loja"
+      - "pagamento.numerario_entrega"
+    nomes:
+      - "pagamento.transferencia"
+      - "pagamento.multicaixa_express"
+      - "pagamento.numerario_loja"
+      - "pagamento.numerario_entrega"
+    nomes_nota:
+      - "NOT_FOUND"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Meio activo"
+    canonico: "—"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "numerario_entrega"
+      - "suspenso"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "O meio na encomenda"
+    canonico: "orders_mirror.meio_pagamento"
+    literais:
+      - "orders_mirror.meio_pagamento"
+    nomes:
+      - "orders_mirror.meio_pagamento"
+    nomes_nota:
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "O meio no pedido ao COM"
+    canonico: "com_meios, meio_pagamento"
+    literais:
+      - "com_meios"
+      - "meio_pagamento"
+    nomes:
+      - "com_meios"
+      - "meio_pagamento"
+    nomes_nota:
+      - "propose"
+      - "cart"
+      - "meios"
+      - "create"
+      - "order"
+      - "draft_hash"
+      - "intent_key"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Porque um meio não serve"
+    canonico: "{meio_inactivo, loja_sem_meios, pagamento_em_curso}"
+    literais:
+      - "meio_inactivo"
+      - "loja_sem_meios"
+      - "pagamento_em_curso"
+    nomes:
+      - "meio_inactivo"
+      - "loja_sem_meios"
+      - "pagamento_em_curso"
+    nomes_nota:
+      - "motivo"
+      - "VALIDATION_ERROR"
+      - "meios"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Rota do meio de uma encomenda"
+    canonico: "POST /internal/change-payment-method"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "order_id"
+      - "contact_id"
+      - "orderId"
+      - "numeroPublico"
+      - "meio"
+      - "meios"
+      - "mudou"
+      - "NOT_FOUND"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Mudança de meio emitida"
+    canonico: "order.payment_method_changed, com order_id e meio"
+    literais:
+      - "order.payment_method_changed"
+      - "order_id"
+      - "meio"
+    nomes:
+      - "order.payment_method_changed"
+      - "order_id"
+      - "meio"
+    nomes_nota:
+      - "pay"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "O meio no carrinho do Vendedor"
+    canonico: "cart.meios, cart.encomenda_id"
+    literais:
+      - "cart.meios"
+      - "cart.encomenda_id"
+    nomes:
+      - "cart.meios"
+      - "cart.encomenda_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Avisos do meio"
+    canonico: "MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL"
+    literais:
+      - "MEIO_POR_ESCOLHER"
+      - "MEIO_INDISPONIVEL"
+    nomes:
+      - "MEIO_POR_ESCOLHER"
+      - "MEIO_INDISPONIVEL"
+    nomes_nota:
+      - "state.avisos"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -28452,8 +28656,9 @@ tabelas:
       - "entrega_minor"
       - "levantamento_ponto_id"
       - "levantamento_ponto_nome"
+      - "meio_pagamento"
     aberta: false
-    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome)"
+    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
     seccao: "3.43"
     conceito: "Espelho da encomenda"
   - nome: "order_intents"

@@ -90,6 +90,12 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
         self.assertIn("com-reembolsos", _servicos()[1])
 
+    def test_a_lista_dos_meios_de_pagamento_e_a_mesma_nos_dois_servicos_e_com_o_vendedor(self):
+        """KAM-400: com o Vendedor ligado e a lista vazia, nenhuma loja tem meio e ninguem encomenda."""
+        listas = {arranque.ambiente_de(COMPOSE, n).get("COM_MEIOS_DE_PAGAMENTO") for n in ("com", "onboarding-web")}
+        self.assertEqual(listas, {"transferencia,multicaixa_express,numerario_loja,numerario_entrega"})
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_MEIOS_DE_PAGAMENTO"), "ligada")
+
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
             with self.subTest(servico):

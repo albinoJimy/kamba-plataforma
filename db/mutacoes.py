@@ -402,6 +402,7 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
 REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
+REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
@@ -5286,7 +5287,7 @@ MUTACOES = [
      "        mostrado = valor",
      AGR_UNIT),
     ('eventos_agr: a referencia deixa de esperar pela encomenda', AG_EVT_CONSUMO,
-     "            if handlers.referencia_adiada(envelope, encomenda):",
+     "            if da_referencia and handlers.referencia_adiada(envelope, encomenda):",
      "            if False:",
      AGR_UNIT),
     # O COM e o AGR leem o mesmo evento em filas independentes: sem isto, a
@@ -5731,8 +5732,8 @@ MUTACOES = [
     # `done`, e passa: **duas encomendas do mesmo carrinho**. E a primeira das
     # tres perguntas do critero 4 e a metade (ii) do §6.3.
     ('grafo: o confirm_gate deixa de exigir o cart_id do botao', AG_VEN_CONFIRMACAO,
-     '            and botao == f"{PREFIXO_DE_CONFIRMACAO}{carrinho[\'cart_id\']}"',
-     '            and botao.startswith(PREFIXO_DE_CONFIRMACAO)',
+     '            == carrinho["cart_id"]\n',
+     '            != ""\n',
      AGR_UNIT),
     # Qualquer botao de confirmacao passa a confirmar **este** carrinho. E o
     # «`cart_id` do botao == `state.cart.cart_id`» do critero 4, e e a mesma
@@ -6024,8 +6025,8 @@ MUTACOES = [
      'com_ele.search(_limpo(o.rotulo))',
      AGR_UNIT),
     ('KAM-409: a quem diz que pagou volta a oferecer-se pagar', AG_VEN_ENCOMENDAS,
-     '"por_pagar": encomenda.estado == POR_PAGAR and not pagou,',
-     '"por_pagar": encomenda.estado == POR_PAGAR,',
+     'por_pagar = encomenda.estado == POR_PAGAR and not pagou\n',
+     'por_pagar = encomenda.estado == POR_PAGAR\n',
      AGR_UNIT),
     ('KAM-409: a cobranca de outro contacto passa a sair', AG_VEN_ENCOMENDAS,
      'if leitura.contact_id.lower() != str(estado["contact_id"]).lower():',
@@ -9278,6 +9279,43 @@ MUTACOES = [
      "    if (!MOTIVOS_DE_EXCEDENTE.includes(antes.motivo)) {\n",
      "    if (Date.now() < 0) {\n",
      "tests_entrada"),
+    # ------------------------------ KAM-400 (meio de pagamento)
+    #
+    # O numerario na entrega numa encomenda para levantar.
+    ("meio de pagamento: o da entrega serve para levantar", REV_MEIO_DE_PAGAMENTO,
+     "CHECK (meio_pagamento IS DISTINCT FROM 'numerario_entrega' OR entrega_modo = 'entrega')",
+     "CHECK (true)",
+     "tests"),
+    # Quem cobra muda a escolha do cliente.
+    ("meio de pagamento: o PAY escreve a escolha", REV_MEIO_DE_PAGAMENTO,
+     'op.execute(f"GRANT SELECT (meio_pagamento) ON {ENCOMENDAS} TO kamba_pay_encomendas")',
+     'op.execute(f"GRANT SELECT (meio_pagamento), UPDATE (meio_pagamento) ON {ENCOMENDAS} TO kamba_pay_encomendas")',
+     "tests"),
+    # A loja nao o ligou e o cliente ve-o: `test_a_loja_declara_e_a_encomenda_guarda_o_escolhido`.
+    ("meio de pagamento: a definicao da loja nao conta", "services/com/src/meios/index.ts",
+     "return candidatos.filter((_, i) => lidas[i]?.valor === true);",
+     "return candidatos.filter((_, i) => lidas[i] !== undefined);",
+     "tests_entrada"),
+    # O meio da encomenda de outro cliente: `test_mudar_depois_de_criada_emite_um_evento_por_mudanca`.
+    ("meio de pagamento: qualquer contacto muda o de outro", "services/com/src/meios/mudanca.ts",
+     "WHERE o.tenant_id = $1 AND o.id = $2 AND o.contact_id = $3 AND o.deleted_at IS NULL",
+     "WHERE o.tenant_id = $1 AND o.id = $2 AND $3::uuid IS NOT NULL AND o.deleted_at IS NULL",
+     "tests_entrada"),
+    # Com mais de um, o «Confirmar» encomenda sem perguntar.
+    ("meio de pagamento: confirmar nao pergunta por qual", "services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py",
+     "if do_meio is None and len(meios or ()) > 1:",
+     "if False:",
+     AGR_UNIT),
+    # Uma loja sem meio nenhum regista na mesma.
+    ("meio de pagamento: sem meio nenhum confirma-se", "services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py",
+     "and esta_valido and not sem_ponto and meios != ():",
+     "and esta_valido and not sem_ponto:",
+     AGR_UNIT),
+    # O segundo toque na mesma pergunta encomenda outra vez, em vez de mudar.
+    ("meio de pagamento: outro toque ja nao muda a encomenda", "services/agr/src/kamba_agr/verticais/vendedor/meios.py",
+     'return carrinho.get("encomenda_id") or None',
+     "return None",
+     AGR_UNIT),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
@@ -10582,6 +10620,8 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-460 e KAM-461, pela mesma razao.
     "test_cancelar_com_encomenda",
     "test_tirar_ou_manter",
+    # KAM-400, pela mesma razao.
+    "test_meio_de_pagamento",
     # KAM-034, e sao **tres**. A do *handoff* e a da politica AST sao obvias; a
     # terceira nao, e e a licao desta lista outra vez: o `test_api_interna` era
     # do KAM-025 e **nunca** esteve aqui, pelo que nenhuma mutacao ao

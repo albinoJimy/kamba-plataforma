@@ -1,0 +1,184 @@
+"""O meio de pagamento em `staging` (KAM-400): escolher, mudar de meio, e o aviso de pago com o valor.
+
+Ferramenta de medicao, nao gate: reusa o guiao do G2, as chamadas do painel da `stock`, as mensagens da `carrinho` e os
+toques por id da `consulta`.
+
+1. a flag esta ligada no COM, no painel e em cada Pod do AGR;
+2. so com a transferencia, o resumo di-la e nao pergunta;
+3. a loja liga o numerario: o «Confirmar» pergunta «como quer pagar?» e nada fica encomendado; escrever o meio repete a
+   pergunta, e o toque regista uma encomenda com uma cobranca em numerario, sem os dados bancarios;
+4. o toque no outro botao da mesma pergunta muda de meio: a primeira cobranca fica anulada e nasce a segunda, sem outra
+   encomenda, e as instrucoes novas chegam;
+5. a loja desliga o numerario: o toque nele nao muda nada, e di-lo;
+6. o cliente diz que pagou e o dono confirma: o aviso traz o pedido, o valor e o estado.
+
+**Limites.** A confirmacao do dono e a funcao da base que o WhatsApp dele chama, com o confirmador da loja de ensaio, e
+nao uma mensagem dele. O Multicaixa Express nao se mede: a loja de ensaio nao tem a conta do facilitador.
+
+**O que muda em `staging`.** A definicao do numerario volta ao que era, numa versao nova. Fica **uma encomenda
+sintetica** paga do `stg-carregador`, com o contacto dela: a base nao deixa apaga-las. O dono da loja de ensaio pode
+receber o aviso da declaracao. Nao corras isto durante uma instalacao.
+
+`python -m k3s_staging --root .. pagamento --ambiente staging --ssh <destino> --chave <chave>`.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import aplicar, carrinho, consulta, conversa, jornada, stock, valores
+
+TEMPO_S = 1200
+
+MEDICAO = r'''
+ACTOR = "medicao-KAM-400"
+NUMERARIO = "pagamento.numerario_loja"
+
+
+def definicoes_de_pagamento():
+    return {i["chave"]: i for i in no_com("/internal/store-settings")["itens"] if i["chave"].startswith("pagamento.")}
+
+
+def gravar_numerario(valor):
+    """`None` volta a omissao da plataforma. Gravar o que ja la esta nao escreve nada."""
+    no_com("/internal/update-store-setting", chave=NUMERARIO, valor=valor,
+           versao=definicoes_de_pagamento()[NUMERARIO]["versao"])
+
+
+def repor_o_numerario(antes):
+    gravar_numerario(antes["valor"] if antes["daLoja"] else None)
+    ficou = definicoes_de_pagamento()[NUMERARIO]
+    igual = [ficou[k] for k in ("valor", "daLoja")] == [antes[k] for k in ("valor", "daLoja")]
+    emitir("reposicao", igual, valor=ficou["valor"], da_loja=ficou["daLoja"])
+    if not igual:
+        raise Falhou("a definicao do numerario nao voltou ao de antes")
+
+
+def do_cliente(cliente):
+    """`[(numero, meio, [(metodo, estado) por tentativa])]` de cada encomenda do cliente."""
+    linhas = sql("/*q:meios*/ SELECT o.numero_publico, coalesce(o.meio_pagamento, ''), coalesce(string_agg("
+                 "c.metodo || ':' || c.estado, ',' ORDER BY c.tentativa), '') FROM platform.orders_mirror o "
+                 "LEFT JOIN platform.payment_charges c ON c.tenant_id = o.tenant_id AND c.order_id = o.id "
+                 "WHERE o.contact_id = '%s' GROUP BY o.id ORDER BY o.criado_at;" % cliente.contacto)
+    return [(n, m, [tuple(c.split(":")) for c in cs.split(",") if c]) for n, m, cs in linhas]
+
+
+def esperar_por(cliente, meio, cobrancas):
+    """A unica encomenda do cliente com este meio e estas cobrancas, ou o que la estiver ao fim do prazo."""
+    def ja_esta():
+        feitas = do_cliente(cliente)
+        return len(feitas) == 1 and feitas[0][1:] == (meio, cobrancas)
+    return bool(esperar(ja_esta, 60)), do_cliente(cliente)
+
+
+def saida_com(cliente, trecho, desde):
+    """Uma mensagem do Assistente com este trecho, das que saem por evento e nao por resposta."""
+    def textos():
+        return [" ".join(bytes.fromhex(l[0]).decode().split()) for l in sql(
+            "/*q:saidas*/ SELECT encode(convert_to(texto, 'UTF8'), 'hex') FROM platform.agent_replies "
+            "WHERE contact_id = '%s' AND criado_at > '%s';" % (cliente.contacto, desde))]
+    return esperar(lambda: [t for t in textos() if trecho in t], 60) or []
+
+
+def ate_ao_resumo(cliente):
+    r = escrever(cliente, "quero comprar carregador")
+    if ids_de(r, "qty:"):
+        r = tocar_no_id(cliente, ids_de(r, "qty:")[0], "list_reply")
+    exigir("o resumo", len(ids_de(r, "confirm:")) == 1, "nao chegou ao Confirmar", reply_id=r["id"])
+    return r
+
+
+def confirmar_como_o_dono(cliente):
+    """O que o WhatsApp do dono faz quando ele confirma: a mesma funcao, com o confirmador da loja."""
+    linhas = sql("/*q:confirmar*/ SET app.tenant_id = '%s'; SELECT m.decisao, coalesce(m.motivo, '') "
+                 "FROM (SELECT c.id, c.amount_minor, (SELECT p.contact_id FROM platform.payment_confirmers p "
+                 "WHERE p.tenant_id = c.tenant_id AND p.ativo AND p.papel = 'dono' LIMIT 1) AS dono "
+                 "FROM platform.payment_charges c JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id "
+                 "AND o.id = c.order_id WHERE o.contact_id = '%s' AND c.estado = 'pendente_confirmacao') x "
+                 "CROSS JOIN LATERAL platform.manual_confirmar(x.id, x.dono, 'medicao-400-%s', x.amount_minor) m "
+                 "WHERE x.dono IS NOT NULL;" % (TENANT, cliente.contacto, TRACO))
+    exigir("o dono confirma", linhas == [["confirma", ""]], "a confirmacao foi recusada, ou a loja nao tem confirmador",
+           decisao=linhas)
+
+
+def comprar_e_mudar(cliente):
+    r = ate_ao_resumo(cliente)
+    exigir("um so meio", "Forma de pagamento: transfer" in r["texto"], "o resumo nao diz o meio", reply_id=r["id"])
+
+    gravar_numerario(True)
+    r = ate_ao_resumo(cliente)
+    r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
+    meios = [i.split(":")[1] for i in ids_de(r, "meio:")]
+    exigir("a pergunta", meios == ["transferencia", "numerario_loja"] and encomendas(cliente) == 0,
+           "nao perguntou pelos dois, ou encomendou antes", reply_id=r["id"], meios=meios)
+    r = escrever(cliente, "transferencia")
+    toques = {i.split(":")[1]: i for i in ids_de(r, "meio:")}
+    exigir("o meio escrito", set(toques) == set(meios) and encomendas(cliente) == 0,
+           "o texto escolheu, ou nao repetiu a pergunta", reply_id=r["id"])
+
+    antes = um("/*q:relogio*/ SELECT clock_timestamp();")
+    tocar_no_id(cliente, toques["numerario_loja"])
+    certo, feitas = esperar_por(cliente, "numerario_loja", [("cod", "emitida")])
+    exigir("em numerario", certo, "nao ficou uma encomenda com uma cobranca em numerario", encomendas=feitas)
+    exigir("as instrucoes do numerario", bool(saida_com(cliente, "na loja, quando for levantar", antes)),
+           "o cliente nao recebeu como pagar")
+
+    antes = um("/*q:relogio*/ SELECT clock_timestamp();")
+    r = tocar_no_id(cliente, toques["transferencia"])
+    certo, feitas = esperar_por(cliente, "transferencia", [("cod", "cancelada"), ("manual", "emitida")])
+    exigir("mudar de meio", certo and "passou a ser transfer" in r["texto"],
+           "a primeira nao ficou anulada com a segunda emitida", reply_id=r["id"], encomendas=feitas)
+    numero = feitas[0][0]
+    exigir("as instrucoes novas", bool([t for t in saida_com(cliente, numero, antes) if "na loja, quando" not in t]),
+           "o cliente nao recebeu os dados do meio novo")
+    return numero
+
+
+def medir_o_meio():
+    flags = {s: flag_do_pod(s, "COM_MEIOS_DE_PAGAMENTO") for s in ("com", "onboarding-web")}
+    no_agr = flags_dos_pods("KAMBA_MEIOS_DE_PAGAMENTO")
+    exigir("as flags", all("numerario_loja" in (f or "") for f in flags.values()) and bool(no_agr) and
+           set(no_agr) == {"ligada"}, "falta uma flag", flags=flags, agr=no_agr)
+    antes = definicoes_de_pagamento()[NUMERARIO]
+    cliente = Cliente()
+    cliente.consentir("ola")
+    try:
+        gravar_numerario(False)
+        numero = comprar_e_mudar(cliente)
+        gravar_numerario(False)
+        r = tocar_no_id(cliente, "forma:numerario_loja:" + numero)
+        ficou = do_cliente(cliente)
+        exigir("o meio desligado", ficou[0][1] == "transferencia" and len(ficou[0][2]) == 2 and
+               "passou a ser" not in r["texto"], "mudou para um meio desligado", reply_id=r["id"], encomendas=ficou)
+
+        escrever(cliente, "ja paguei")
+        desde = um("/*q:relogio*/ SELECT clock_timestamp();")
+        confirmar_como_o_dono(cliente)
+        pagos = saida_com(cliente, "Valor recebido:", desde)
+        total = um("/*q:total*/ SELECT total_minor FROM platform.orders_mirror WHERE contact_id = '%s';" % cliente.contacto)
+        exigir("o aviso de pago", len(pagos) == 1 and numero in pagos[0] and kz(int(total)) in pagos[0] and
+               "est\u00e1 pago" in pagos[0], "o aviso nao traz o pedido, o valor e o estado", avisos=len(pagos))
+    finally:
+        # Um contacto com encomenda nao se apaga (chaves estrangeiras).
+        if encomendas(cliente):
+            clientes.remove(cliente)
+            emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
+        repor_o_numerario(antes)
+'''
+
+
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
+    texto = jornada.guiao(ambiente, kubectl, configuracao)
+    if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
+        raise aplicar.Recusado("pagamento: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
+    texto = texto.replace(conversa.LACO_DO_G2, "    medir_o_meio()\n")
+    pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + MEDICAO
+    return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
+
+
+def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
+    """No no pelo `ssh`, como o G2 (`jornada.comando`)."""
+    aplicar.exigir_staging(opcoes.ambiente, {})
+    configuracao = valores.Configuracao(raiz).valores
+    transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=TEMPO_S)

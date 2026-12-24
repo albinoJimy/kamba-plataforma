@@ -41,11 +41,11 @@ def tocar_no_id(cliente, ident, tipo="button_reply"):
         "type": tipo, tipo: {"id": ident, "title": "x"}}})
 
 
-def flags_dos_pods():
+def flags_dos_pods(flag="KAMBA_CONSULTA_DA_ENCOMENDA"):
     vistas = []
     for pod in pods_de("agr"):
         feito = kubectl("-n", ESPACO, "exec", "-i", pod, "-c", "agr", "--",
-                        *(ESPEC["lancador"] + ["/bin/sh", "-c", 'printf %s "$KAMBA_CONSULTA_DA_ENCOMENDA"']),
+                        *(ESPEC["lancador"] + ["/bin/sh", "-c", 'printf %s "$' + flag + '"']),
                         entrada="", tempo=60)
         vistas.append(feito.stdout.strip() if feito.returncode == 0 else None)
     return vistas

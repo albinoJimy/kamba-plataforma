@@ -93,6 +93,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_LLM_DIR"
                   value: "/etc/kamba/llm"
+                - name: "KAMBA_MEIOS_DE_PAGAMENTO"
+                  value: "ligada"
                 - name: "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
                   value: "ligada"
                 - name: "KAMBA_PAGINACAO_DO_VENDEDOR"
