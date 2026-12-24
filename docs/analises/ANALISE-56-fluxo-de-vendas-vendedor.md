@@ -596,6 +596,8 @@ quem leva a vaga da migração.
 | 5 | KAM-396 (P1), KAM-408 (P1) |
 | 6 | KAM-398 (P1), KAM-401 (P1) |
 
+> **Nota de 2026-12-24.** Dois acertos posteriores, por decisão do fundador: o KAM-396 passa para antes do KAM-395, e o KAM-458 (o tradutor de escolhas) entra antes dos tickets que fazem perguntas novas ao cliente. As dependências em vigor são as do [`INDICE`](../../specs/INDICE.md) §4; a tabela acima fica como foi escrita.
+
 O KAM-414 está no lote 1 e pode correr já: só acrescenta perguntas às entrevistas do KAM-106.
 
 ## 8. Decisões para o fundador
