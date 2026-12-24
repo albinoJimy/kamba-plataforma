@@ -1,0 +1,212 @@
+/**
+ * As rotas da API interna do COM sobre o carrinho e as encomendas (KAM-431).
+ *
+ * O caminho de cada uma está na tabela `TRATADORES` do `interna.ts`, que é também
+ * quem autentica e responde. Ver o `comum.ts`.
+ */
+
+import { eUuid, type OrderFilter, type OrderState } from "../port/index.ts";
+import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
+import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
+
+/**
+ * As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: apanha um
+ * engano de digitação, e quem limita uma compra é o stock e o tecto em dinheiro. O mesmo
+ * número está no contrato da *tool* (`QUANTIDADE_MAXIMA`, `tls/vendedor.py` do AGR), que
+ * recusa antes de cá chegar.
+ */
+export const QUANTIDADE_MAXIMA_POR_LINHA = 9_999;
+
+/** O rascunho do carrinho que o corpo descreve, ou `null`. */
+function rascunhoDoCorpo(
+  corpo: Record<string, unknown>,
+): RascunhoDoCarrinho | null {
+  const contactId = corpo["contact_id"];
+  const draftId = corpo["draft_id"];
+  const draftVersion = corpo["draft_version"];
+  const entregaModo = corpo["entrega_modo"];
+  const linhas = corpo["linhas"];
+  if (!eUuid(contactId)) return null;
+  if (typeof draftId !== "string" || draftId.length === 0) return null;
+  if (!Number.isInteger(draftVersion) || (draftVersion as number) < 1) return null;
+  if (entregaModo !== "levantamento" && entregaModo !== "entrega") return null;
+  if (!Array.isArray(linhas) || linhas.length === 0) return null;
+
+  const resolvidas: { sku: string; qty: number }[] = [];
+  for (const item of linhas) {
+    if (typeof item !== "object" || item === null) return null;
+    const sku = (item as Record<string, unknown>)["sku"];
+    const qty = (item as Record<string, unknown>)["qty"];
+    if (typeof sku !== "string" || sku.length === 0) return null;
+    if (!Number.isInteger(qty) || (qty as number) < 1) return null;
+    if ((qty as number) > QUANTIDADE_MAXIMA_POR_LINHA) return null;
+    resolvidas.push({ sku, qty: qty as number });
+  }
+  return {
+    contactId: contactId.toLowerCase(),
+    draftId,
+    draftVersion: draftVersion as number,
+    entregaModo,
+    linhas: resolvidas,
+  };
+}
+
+/** O filtro do `listOrders` que o corpo descreve. A validação é do módulo. */
+function filtroDoCorpo(corpo: Record<string, unknown>): OrderFilter {
+  const filtro: {
+    estado?: OrderState;
+    contactId?: string;
+    cursor?: string | null;
+    limite?: number;
+    criadoDesde?: string;
+    criadoAte?: string;
+  } = {};
+  if (typeof corpo["estado"] === "string") {
+    filtro.estado = corpo["estado"] as OrderState;
+  }
+  if (typeof corpo["contact_id"] === "string") {
+    filtro.contactId = corpo["contact_id"];
+  }
+  if (typeof corpo["cursor"] === "string") filtro.cursor = corpo["cursor"];
+  if (typeof corpo["limite"] === "number") filtro.limite = corpo["limite"];
+  // O intervalo do painel (KAM-190). Um valor que não é cadeia passa como cadeia
+  // vazia, que o módulo recusa: ignorá-lo devolvia o histórico inteiro a quem
+  // pediu um intervalo mal escrito.
+  for (const [campo, chave] of [["criado_desde", "criadoDesde"], ["criado_ate", "criadoAte"]] as const) {
+    const valor = corpo[campo];
+    // O `null` é «sem esta ponta», como o contrato escreve (`string | null`).
+    if (valor !== undefined && valor !== null) filtro[chave] = typeof valor === "string" ? valor : "";
+  }
+  return filtro;
+}
+
+/** `POST /internal/propose-cart` */
+export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
+  const rascunho = rascunhoDoCorpo(corpo);
+  if (rascunho === null) {
+    return CORPO_INVALIDO;
+  }
+  // KAM-392: quem sabe ler as `recusadas` pede-as; os outros têm a recusa inteira.
+  const porLinha = corpo["recusa_por_linha"] === true;
+  const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha);
+  if (resultado.tipo === "erro") return resultado;
+  // O `draftHash` é um `Buffer` e **não sai**: é estado interno da saga, e um
+  // *hash* de rascunho na resposta de uma tool `read` era um valor que o
+  // modelo podia citar sem o entender.
+  const { cartId, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono } =
+    resultado.valor;
+  if (porLinha) {
+    for (const recusada of recusadas) {
+      deps.log?.info({ outcome: "linha_do_carrinho_recusada", error_code: recusada.erro });
+    }
+  }
+  return {
+    tipo: "ok",
+    valor: {
+      cart_id: cartId,
+      total_minor: totalMinor,
+      currency,
+      exige_confirmacao_do_dono: exigeConfirmacaoDoDono,
+      linhas,
+      ...(porLinha ? { recusadas } : {}),
+    },
+  };
+};
+
+/** `POST /internal/create-order` */
+export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
+  const rascunho = rascunhoDoCorpo(corpo);
+  const total = emMinor(corpo["total_esperado_minor"]);
+  const cartId = corpo["cart_id"];
+  // **O `cart_id` é obrigatório nesta rota, e a primeira versão deixava-o
+  // opcional.** O `cartIdValido` do `create_order.ts` — a comparação em tempo
+  // constante que liga o botão `confirm:{cart_id}` ao rascunho, e que a
+  // revisão adversarial do KAM-046 pôs lá — só corre **se** o pedido o
+  // trouxer. Omiti-lo saltava a barreira **sem recusa**, com a identidade da
+  // intenção a vir inteiramente do chamador; a superfície nova deixava optar
+  // por não ter a barreira. Achado da revisão adversarial.
+  //
+  // Pela TLS ele vem sempre (`ArgumentosDeCriarPedido.cart_id` tem
+  // `min_length=1`), pelo que exigi-lo aqui não fecha nenhum caminho
+  // legítimo — fecha o caminho que não devia existir.
+  if (
+    rascunho === null ||
+    total === null ||
+    typeof cartId !== "string" ||
+    cartId.length === 0
+  ) {
+    return CORPO_INVALIDO;
+  }
+  const pedido: PedidoDeCriacao = {
+    rascunho,
+    totalEsperadoMinor: total,
+    cartId,
+  };
+  return await deps.operacoes.createOrder(ctx, pedido);
+};
+
+/** `POST /internal/get-order` */
+export const obterEncomenda: Tratador = async (ctx, corpo, deps) => {
+  const orderId = corpo["order_id"];
+  if (typeof orderId !== "string") {
+    return CORPO_INVALIDO;
+  }
+  return await deps.operacoes.porta.getOrder(ctx, orderId);
+};
+
+/** `POST /internal/list-orders` */
+export const listarEncomendas: Tratador = async (ctx, corpo, deps) => {
+  return await deps.operacoes.porta.listOrders(ctx, filtroDoCorpo(corpo));
+};
+
+/** `POST /internal/transition` */
+export const transitar: Tratador = async (ctx, corpo, deps) => {
+  const orderId = corpo["order_id"];
+  const para = corpo["para"];
+  const version = corpo["expected_version"];
+  const causa = corpo["causa"];
+  if (
+    typeof orderId !== "string" ||
+    typeof para !== "string" ||
+    !Number.isInteger(version) ||
+    typeof causa !== "string" ||
+    causa.length === 0
+  ) {
+    return CORPO_INVALIDO;
+  }
+  const eventoId = corpo["evento_id"];
+  return await deps.operacoes.porta.transition(ctx, orderId, para as OrderState, version as number, {
+    causa,
+    eventoId: typeof eventoId === "string" ? eventoId : null,
+  });
+};
+
+/** `POST /internal/request-owner-confirmation` */
+export const pedirConfirmacaoDoDono: Tratador = async (ctx, corpo, deps) => {
+  const orderId = corpo["order_id"];
+  if (typeof orderId !== "string") {
+    return CORPO_INVALIDO;
+  }
+  return await deps.operacoes.porta.requestOwnerConfirmation(ctx, orderId);
+};
+
+/** `POST /internal/order-contact` */
+export const contactoDaEncomenda: Tratador = async (ctx, corpo, deps) => {
+  const orderId = corpo["order_id"];
+  if (typeof orderId !== "string") {
+    return CORPO_INVALIDO;
+  }
+  // O telefone em claro nunca chega aqui: a operação devolve só a máscara, e
+  // nenhum *log* desta rota leva o identificador, o contacto ou a máscara.
+  return await deps.operacoes.contactoDaEncomenda(ctx, orderId);
+};
+
+/** `POST /internal/order-payment-reference` */
+export const referenciaDaEncomenda: Tratador = async (ctx, corpo, deps) => {
+  const orderId = corpo["order_id"];
+  if (typeof orderId !== "string") {
+    return CORPO_INVALIDO;
+  }
+  // Sem telefone: a resposta leva o `contact_id`, e o Outbound resolve-o.
+  return await deps.operacoes.referenciaDaEncomenda(ctx, orderId);
+};

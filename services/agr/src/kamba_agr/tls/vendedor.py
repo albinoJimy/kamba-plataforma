@@ -87,7 +87,7 @@ class ArgumentosDeGetPriceStock(BaseModel):
 #: As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: era 99, sem
 #: fonte, e recusava «200 camisas». Quem limita uma compra e o stock e o tecto em dinheiro, e
 #: este numero so apanha um engano de digitacao. O COM recusa o mesmo
-#: (`QUANTIDADE_MAXIMA_POR_LINHA`, `api/interna.ts`).
+#: (`QUANTIDADE_MAXIMA_POR_LINHA`, `api/encomendas.ts`).
 QUANTIDADE_MAXIMA: Final = 9_999
 
 

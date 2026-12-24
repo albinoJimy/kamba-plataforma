@@ -5,7 +5,7 @@ que se le da resposta, e o que levanta. O lado TypeScript da rota (a validacao
 do corpo e o `screen` real com a politica) e medido em
 `services/com/tests/screening.test.ts` e `services/com/tests/api.interna.test.ts`.
 O que liga os dois lados aqui e o contrato por texto: a rota e os quatro campos
-do corpo tem de ser os que o `api/interna.ts` le.
+do corpo tem de ser os que a `api/screening.ts` le.
 """
 
 from __future__ import annotations
@@ -149,10 +149,11 @@ class TestFalhaFechada(unittest.TestCase):
 
 
 class TestOContratoComOTypeScript(unittest.TestCase):
-    """A rota e os campos do corpo sao os que o `api/interna.ts` le."""
+    """A rota e a da `api/interna.ts`, e os campos do corpo os que a `api/screening.ts` le."""
 
     def setUp(self) -> None:
         self.interna = (RAIZ / "services/com/src/api/interna.ts").read_text(encoding="utf-8")
+        self.screening = (RAIZ / "services/com/src/api/screening.ts").read_text(encoding="utf-8")
 
     def test_a_rota_esta_nas_rotas_do_com(self) -> None:
         bloco = re.search(r"export const ROTAS = \[(.*?)\] as const;", self.interna, re.S)
@@ -160,7 +161,7 @@ class TestOContratoComOTypeScript(unittest.TestCase):
         self.assertIn(f'"{ROTA}"', bloco.group(1))
 
     def test_os_quatro_campos_sao_os_que_a_rota_le(self) -> None:
-        funcao = re.search(r"function pedidoDeScreenDoCorpo\(.*?\n}\n", self.interna, re.S)
+        funcao = re.search(r"function pedidoDeScreenDoCorpo\(.*?\n}\n", self.screening, re.S)
         self.assertIsNotNone(funcao)
         for campo in ("sujeito_tipo", "sujeito_ref", "categoria_declarada", "textos"):
             self.assertIn(f'corpo["{campo}"]', funcao.group(0), campo)

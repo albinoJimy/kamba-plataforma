@@ -1979,12 +1979,19 @@ exactamente a isso. Com os nós dentro do grafo, a degradação a meio é **uma
 aresta** e o turno responde em **um** turno, que é o critério 1.
 
 ```text
-classify --(degradado e a intenção não é servida)--> degraded_menu --> validate
+classify --(degradado, escrito e não servido)-----> degraded_menu --> validate
          --(confirmar)---------------------------> confirm_gate --> create_order
          --(encomenda, pagamento_estado)---------> order_status
          --(info_loja)---------------------------> tools_info
          --(humano)------------------------------> handoff_prepare
+         --(toque num `opt:` ou `mais:`)---------> retrieve
+         --(toque num `qty:` ou `cart:`)---------> cart_build
+         --(toque em «Cancelar»)-----------------> safe_reply
 ```
+
+**Um toque numa lista nossa serve-se sem modelo** (KAM-458): o id diz o que o cliente escolheu, e a
+compra faz-se inteira por toques. O que o cliente **escreve** sobre o catálogo continua a receber o menu,
+porque é ler a frase que precisa do modelo.
 
 ### O que degrada, e o que explicitamente não degrada
 
@@ -2390,4 +2397,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.34 | 2026-12-23 | KAM-392 | §7-F: o carrinho de várias linhas (`vendedor/linhas.py` e `vendedor/frases_do_carrinho.py`), atrás de flag desligada, com as regras do turno repetido e da encomenda incerta |
 | 1.35 | 2026-12-23 | KAM-429 | §7-A: as ligações guardadas que morrem paradas trocam-se antes de se usarem, e um reinício do PostgreSQL deixa de custar um turno por ligação |
 | 1.36 | 2026-12-23 | KAM-392 | §7-F: o fora de âmbito do classificador de guarda cede ao que o cliente escreve sobre o carrinho ou a quantidade perguntada, medido em falta em `staging` |
-| 1.37 | 2026-12-24 | KAM-459 | §7-F: uma queda curta do COM ou do IDX no `cart_build` diz-se ao cliente e a conversa fica no assistente; a que dura vai a uma pessoa, com o motivo `upstream` |
+| 1.37 | 2026-12-24 | KAM-458 | O modo determinístico serve os toques num produto, numa quantidade e no «ver mais»; o texto livre sobre o catálogo continua a receber o menu |
+| 1.38 | 2026-12-24 | KAM-459 | §7-F: uma queda curta do COM ou do IDX no `cart_build` diz-se ao cliente e a conversa fica no assistente; a que dura vai a uma pessoa, com o motivo `upstream` |

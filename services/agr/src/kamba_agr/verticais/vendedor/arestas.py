@@ -104,6 +104,8 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: e *major* (um *checkpoint* da 1.7.0 le-se sem eles). Sem nos nem arestas novos.
 #: **1.8.1:** o `guard_in` deixa de recusar por fora de ambito o que o cliente escreve sobre o
 #: carrinho que tem a espera ou a quantidade que se lhe perguntou (KAM-392, `staging`); *patch*, como a 1.3.1.
+#: **1.8.2:** com o modelo em baixo, o `r_intent` deixa seguir os toques num produto, numa
+#: quantidade e no «ver mais», que iam ao menu (KAM-458); *patch*, pela mesma leitura.
 #: **1.9.0:** o KAM-459 acrescenta um campo ao estado que atravessa turnos
 #: (`queda_do_carrinho`) e o aviso `FALHA_DE_MOMENTO`. Pela leitura do 1.4.0: nao e *patch*;
 #: nao e *major* (um *checkpoint* de antes le-se sem ele). Sem nos nem arestas novos: a aresta
