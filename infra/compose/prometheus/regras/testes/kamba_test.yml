@@ -842,17 +842,16 @@ tests:
       - series: 'pay_callback_rejeitado_total{job="pay",instance="pay:3030"}'
         values: '0x240 1x19 2x19 3x19 4x300'
     alert_rule_test:
-      - eval_time: 2h29m
+      - eval_time: 2h32m
         alertname: avisos_de_pagamento_recusados
         exp_alerts: []
-      - eval_time: 2h32m
+      - eval_time: 2h35m
         alertname: avisos_de_pagamento_recusados
         exp_alerts:
           - exp_labels:
               severity: P1
               componente: pay
               job: pay
-              instance: pay:3030
             exp_annotations:
               resumo: "Mais de tres avisos de pagamento recusados por assinatura na ultima hora."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
@@ -869,14 +868,13 @@ tests:
       - eval_time: 20m
         alertname: avisos_de_pagamento_recusados
         exp_alerts: []
-      - eval_time: 26m
+      - eval_time: 28m
         alertname: avisos_de_pagamento_recusados
         exp_alerts:
           - exp_labels:
               severity: P1
               componente: pay
               job: pay
-              instance: pay:3030
             exp_annotations:
               resumo: "Mais de tres avisos de pagamento recusados por assinatura na ultima hora."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
@@ -897,9 +895,8 @@ tests:
               severity: P1
               componente: pay
               job: pay
-              instance: pay:3030
             exp_annotations:
-              resumo: "A reconciliacao encontrou um pagamento de que nunca chegou aviso."
+              resumo: "A reconciliacao escreveu um pagamento cujo aviso nao ficou tratado em 5 min."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
       - eval_time: 1h15m
         alertname: pagamento_sem_aviso
@@ -921,7 +918,6 @@ tests:
               severity: P2
               componente: pay
               job: pay
-              instance: pay:3030
             exp_annotations:
               resumo: "Tres voltas de reconciliacao falhadas em 20 min; um pagamento sem aviso pode estar por ver."
               qual_tenant: "Le-se do campo tenant_id do registo pay_reconciliacao_*; a metrica nao leva etiqueta de tenant (OBS-I)."
@@ -939,3 +935,67 @@ tests:
       - eval_time: 4h5m
         alertname: reconciliacao_a_falhar
         exp_alerts: []
+
+  # Os dois casos que a revisao adversarial achou. O primeiro avalia fora de fase com a
+  # raspagem, que e onde a extrapolacao de uma serie curta exagera.
+  - interval: 25s
+    name: "avisos_de_pagamento_recusados: tres recusas num pay acabado de arrancar NAO disparam"
+    input_series:
+      - series: 'pay_callback_rejeitado_total{job="pay",instance="pay:3030"}'
+        values: '0 3x200'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 60s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 150s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 180s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 240s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 270s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 300s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 330s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 420s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 600s
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+
+  - interval: 30s
+    name: "avisos_de_pagamento_recusados: duas recusas no Pod antigo e duas no novo disparam"
+    input_series:
+      - series: 'pay_callback_rejeitado_total{job="pay",instance="10.42.0.7:3030"}'
+        values: '0x40 2x20 stale'
+      - series: 'pay_callback_rejeitado_total{job="pay",instance="10.42.0.8:3030"}'
+        values: '_x62 0x10 2x60'
+    alert_rule_test:
+      - eval_time: 34m
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: avisos_de_pagamento_recusados
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: pay
+              job: pay
+            exp_annotations:
+              resumo: "Mais de tres avisos de pagamento recusados por assinatura na ultima hora."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md

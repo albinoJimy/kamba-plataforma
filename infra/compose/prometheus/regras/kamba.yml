@@ -397,13 +397,18 @@ groups:
       # assinaturas nem corre a reconciliacao. Hoje e assim em todos os ambientes.
       #
       # O `round()` nao e enfeite: o `increase` extrapola ate as pontas da janela, e
-      # tres recusas davam 3,03, que ja e «mais de tres».
+      # tres recusas davam 3,03, que ja e «mais de tres». Num `pay` acabado de arrancar
+      # a serie e curta e o exagero e maior do que o `round()` corrige (tres liam-se
+      # como quatro ate aos 3 min): e para isso o `for: 4m` da primeira regra.
+      #
+      # O `sum by (job)` junta o Pod antigo e o novo: uma instalacao muda a `instance`,
+      # e duas recusas de cada lado sao quatro.
 
       # A linha «Callbacks» do §9.2, primeira metade: mais de tres recusas por hora.
       # Quase sempre e nossa (uma chave rodada a meio); se nao for, alguem forja avisos.
       - alert: avisos_de_pagamento_recusados
-        expr: 'round(increase(pay_callback_rejeitado_total[1h])) > 3'
-        for: 0m
+        expr: 'round(sum by (job) (increase(pay_callback_rejeitado_total[1h]))) > 3'
+        for: 4m
         labels:
           severity: P1
           componente: pay
@@ -411,26 +416,26 @@ groups:
           resumo: Mais de tres avisos de pagamento recusados por assinatura na ultima hora.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
 
-      # A segunda metade: um pagamento de que nunca chegou aviso. O cliente ficou pago,
-      # mas so porque a volta de 5 min o apanhou: o caminho normal esta partido. O `pay`
-      # so o conta passados 5 min (`MARGEM_DO_AVISO_MS`), para um aviso atrasado nao
-      # disparar isto.
+      # A segunda metade: um pagamento que a volta de 5 min escreveu e cujo aviso nao
+      # ficou tratado em 5 min (`MARGEM_DO_AVISO_MS`). O aviso pode nao ter chegado, ou
+      # ter chegado e ter sido recusado ou falhado. O pagamento **ja esta escrito**.
       - alert: pagamento_sem_aviso
-        expr: 'increase(pay_reconciliacao_recuperado_total[1h]) > 0'
+        expr: 'sum by (job) (increase(pay_reconciliacao_recuperado_total[1h])) > 0'
         for: 0m
         labels:
           severity: P1
           componente: pay
         annotations:
-          resumo: A reconciliacao encontrou um pagamento de que nunca chegou aviso.
+          resumo: A reconciliacao escreveu um pagamento cujo aviso nao ficou tratado em 5 min.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
 
       # NAO E DO §9.2. Uma volta que falha sozinha nao e nada: a seguinte vem 5 min
       # depois. Tres em 20 min sao cerca de 15 min sem reconciliar, que e o alvo do SLI 6
       # do `ops/slo.md`. O limiar e a severidade sao *proposta*. Conta a volta em que
-      # **uma** loja falhou: o registo `pay_reconciliacao_*` diz qual.
+      # **uma** loja falhou: o registo `pay_reconciliacao_*` diz qual. **Nao ve** uma
+      # volta pendurada numa base que nao responde: so conta a que termina.
       - alert: reconciliacao_a_falhar
-        expr: 'round(increase(pay_reconciliacao_falhada_total[20m])) > 2'
+        expr: 'round(sum by (job) (increase(pay_reconciliacao_falhada_total[20m]))) > 2'
         for: 0m
         labels:
           severity: P2

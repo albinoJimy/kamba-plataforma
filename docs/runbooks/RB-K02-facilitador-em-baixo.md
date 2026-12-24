@@ -6,11 +6,11 @@
 | Versão | 1.1 |
 | Cenário | A criação de referências falha, os *callbacks* do facilitador param ou chegam inválidos, ou há pagamentos que o cliente fez e nós não reconhecemos |
 | Severidade | **P1** |
-| Alertas que o activam | `avisos_de_pagamento_recusados` (P1, ramo C), `pagamento_sem_aviso` (P1, ramos B e D) e `reconciliacao_a_falhar` (P2, §3.5), do KAM-463. O `pagamento_na_fila_de_mortos` (KAM-465) aponta para o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md). Duas regras continuam por escrever (`ops/metricas/catalogo.yaml`, `regras_por_escrever`): anomalia ≥ 3 e órfão > 24 h |
+| Alertas que o activam | `avisos_de_pagamento_recusados` (P1, ramo C), `pagamento_sem_aviso` (P1, ramo F) e `reconciliacao_a_falhar` (P2, ramo E), do KAM-463. O `pagamento_na_fila_de_mortos` (KAM-465) aponta para o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md). Duas regras continuam por escrever (`ops/metricas/catalogo.yaml`, `regras_por_escrever`): anomalia ≥ 3 e órfão > 24 h |
 | Gatilho manual | Uma PME diz que o cliente pagou e a encomenda não confirmou; referências a falhar nos logs; as consultas do §2 |
 | Nível de degradação | **N4** (doc 09 §12): referência «segue em breve» ou `ManualProvider` com limite; reservas estendidas; **nunca** marcar paga sem evento |
 | Dono | Plataforma/SRE, com o Responsável de Produto para as confirmações manuais |
-| Última revisão | 2026-12-24 (KAM-463: o cabeçalho, o §0, o §1, o §3.2, o §3.3 e o §3.4; o resto é do KAM-083) |
+| Última revisão | 2026-12-24 (KAM-463: o cabeçalho, o §0, o §1, o §3.1 ponto 2, o §3.2, o §3.3, o §3.5 e o §3.6; o resto é do KAM-083) |
 | Último ensaio | **Nunca.** Mesa-redonda, roteiro em [`folha-de-ensaio.md`](folha-de-ensaio.md) §3.3. Credor: o fundador |
 | Linha canónica | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §13, linha RB-K02; §12, N4 |
 | Estado | **Proposta**, não ensaiada |
@@ -44,8 +44,9 @@ base de que uma cobrança **não passa a `paga` sem autenticação** (`hmac`, `c
 | **A — referências não se criam** | erro 5xx ou 429 do facilitador ao emitir | §3.1 |
 | **B — *callbacks* parados** | nenhum *callback* recebido em horário comercial com cobranças emitidas | §3.2 |
 | **C — *callbacks* inválidos** | falhas de autenticação > 3 por hora | §3.3 |
-| **D — pagamento por reconhecer** | a PME ou o cliente diz que pagou; a reconciliação encontra-o (`pagamento_sem_aviso`) | §3.4 |
+| **D — pagamento por reconhecer** | a PME ou o cliente diz que pagou | §3.4 |
 | **E — reconciliação a falhar** | `reconciliacao_a_falhar`: três voltas falhadas em 20 min | §3.5 |
+| **F — pagamento sem aviso** | `pagamento_sem_aviso`: a reconciliação escreveu um pagamento cujo aviso não ficou tratado em 5 min | §3.6 |
 
 O ramo C distingue-se dos outros por ter, quase sempre, causa nossa: uma rotação de chave
 mal feita ([RB-K07](RB-K07-rotacao-de-segredos.md)) — a chave da API do ProxyPay **é** a
@@ -111,7 +112,7 @@ expor num terminal.
 
 1. Confirmar com o facilitador (canal técnico) que a falha é dele.
 2. Entrar em **N4**: o cliente recebe «a referência segue em breve» e o pedido fica em
-   fila — **quando houver** o fluxo; hoje não há adaptador (§0).
+   fila — **quando houver** o fluxo; hoje o adaptador está desligado (§0).
 3. Se a falha dura mais de 1 h em horário comercial, o Responsável de Produto decide se
    activa o **`ManualProvider`** para os *tenants* afectados. Os limites são por
    *tenant* (`manual_max_minor`, `manual_dupla_acima_minor`, `manual_daily_max_minor`,
@@ -155,12 +156,22 @@ sem aviso não se vê. O registo do `pay` diz a loja (`tenant_id`) e o motivo, n
 
 | `outcome` | O que é | O que fazer |
 |---|---|---|
-| `pay_reconciliacao_conta_por_ler` | o facilitador não respondeu ou recusou a chave; ver o `reconciliacao_falhou` ao lado | uma loja: a chave dela. Todas: §3.1 |
+| `pay_reconciliacao_conta_por_ler` | o facilitador não respondeu ou recusou a chave, **ou a nossa base falhou** a procurar a cobrança; o erro está no `reconciliacao_falhou` ao lado | erro da base: a base. Do facilitador, numa loja: a chave dela; em todas: §3.1 |
 | `pay_reconciliacao_processamento_falhado` | o pagamento leu-se e não se escreveu | a base; o pagamento fica na fila do facilitador e volta |
 | `pay_reconciliacao_pagamento_ilegivel` | um pagamento com uma forma nova | corrigir o adaptador; os outros da fila entram na mesma |
 | `pay_reconciliacao_fila_bloqueada` | cem entradas por reconhecer tapam o resto | ver os órfãos (`pay_pagamento_orfao`) no painel do facilitador |
 
 Sem nenhuma destas linhas, a volta nem as lojas leu: é a base.
+
+**O alerta não vê uma volta pendurada.** Se a base não responder, em vez de recusar, a volta não termina e não se conta.
+
+### 3.6 Ramo F — pagamento sem aviso
+
+**O pagamento já está escrito: não o confirmar à mão.** O que falhou foi o aviso.
+
+1. Ver se o aviso chegou, na consulta 2 do §2. Sem recebidos: §3.2. Com falhas de autenticação: §3.3.
+2. Chegou e está em `erro` na `payment_callbacks_inbox`: procurar a causa no registo do `pay`, à hora do aviso.
+3. Um pagamento com o valor errado também conta aqui: escreve-se como `divergente` e a cobrança não fica paga.
 
 ## 4. Critério de recuperação
 
@@ -210,4 +221,4 @@ até o fornecedor de e-mail estar aprovado — ver RB-K01 §6).
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**): quatro ramos, quatro consultas à base verificadas, o N4 sem confirmação por imagem, o reconhecimento manual pelo único caminho auditado, e o texto à PME por aprovar. O §0 regista o que não existe (adaptador, reconciliador, rota) e que o catálogo aponta para este runbook uma métrica do Chatwoot | KAM-083 |
-| 1.1 | Dezembro 2026 | **KAM-463**: três alertas activam este runbook, com o ramo E novo. O §0 deixa de dizer que não há adaptador, reconciliador nem rota: há, desligados. | Equipa KAMBÁ (redigido por agente) |
+| 1.1 | Dezembro 2026 | **KAM-463**: três alertas activam este runbook, com os ramos E e F novos. O §0 deixa de dizer que não há adaptador, reconciliador nem rota: há, desligados. | Equipa KAMBÁ (redigido por agente) |

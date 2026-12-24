@@ -3,7 +3,7 @@
  *
  *     pay_callback_rejeitado_total            avisos recusados por assinatura
  *     pay_reconciliacao_falhada_total         voltas de 5 min que nao foram limpas
- *     pay_reconciliacao_recuperado_total      pagamentos de que nunca chegou aviso
+ *     pay_reconciliacao_recuperado_total      pagamentos escritos sem aviso tratado na margem
  *
  * Sem etiquetas: a loja, a conta e a encomenda nao entram em metricas (`OBS-I`).
  * Nascem a zero, para que a primeira falha seja uma subida e nao uma serie nova.
