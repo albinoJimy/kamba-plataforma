@@ -38,8 +38,8 @@ ate a purga, igual a que o ZIP ja leva.
   por ratificar). Com `fonte_do_catalogo`, entra; sem ela, o manifesto diz
   `indisponivel` com a razao, em vez de um ficheiro vazio que parecia um
   catalogo sem produtos. **O que a plataforma guarda do catalogo sai sempre**
-  (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU) e os
-  `aceites` (a prova de aceite do KAM-090).
+  (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU), as
+  `zonas_de_entrega` (KAM-396) e os `aceites` (a prova de aceite do KAM-090).
 * **O texto das conversas**: esta base guarda de cada conversa o canal, o
   modo e as janelas, e nao o texto — o CHR nao o guarda, e as mensagens vivem
   no Chatwoot (o espelho do KAM-019). A coleccao `conversas` sai com os
@@ -97,10 +97,11 @@ from .contrato import (
 #: 1.1.0 (KAM-210): os bytes dos objectos do STO em `objectos/<chave>`.
 #: 1.3.0 (KAM-233): a coleccao `telefones`.
 #: 1.2.0 (KAM-218): as coleccoes `ofertas` e `aceites`.
+#: 1.4.0 (KAM-396): a coleccao `zonas_de_entrega`, e a taxa nas `encomendas`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.3.0"
+VERSAO_DO_MANIFESTO: Final = "1.4.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -180,6 +181,15 @@ COLECCOES: Final[Mapping[str, str]] = {
         FROM platform.offer_terms
        WHERE tenant_id = %s::uuid
        ORDER BY sku
+    """,
+    # KAM-396: as zonas de entrega que a loja declarou, com as desligadas. As
+    # encomendas citam-nas pelo nome.
+    "zonas_de_entrega": """
+      SELECT nome, provincia, municipio, bairros, preco_minor, currency, activa,
+             criado_at, atualizado_at
+        FROM platform.delivery_zones
+       WHERE tenant_id = %s::uuid
+       ORDER BY criado_at, id
     """,
     # KAM-218: a prova de aceite do KAM-090 — cada documento aceite, a versao,
     # o `sha256` do texto e o `evidence_hash` que o `CHECK` da `0040` amarra ao

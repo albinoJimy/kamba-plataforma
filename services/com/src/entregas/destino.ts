@@ -7,6 +7,7 @@
  * «Viana»                    -> duas zonas em Viana: devolve as duas
  * «perto do Kilamba»         -> nenhuma: perto não é lá
  * «Kilamba Kiaxi»            -> nunca o Kilamba: compara-se o nome inteiro
+ * «na estrada para o Kilamba», «não é no Kilamba» -> nenhuma
  * ```
  *
  * **Na dúvida devolve «nenhuma» ou «várias», e nunca escolhe.** Um engano aqui
@@ -32,6 +33,12 @@ export const DESTINO_MAXIMO = 300;
 /** Daqui para a frente fala-se de um sítio ao lado, e não do destino. */
 const AO_LADO =
   /(?:^| )(?:perto|proximo|ao lado|ao pe|junto|em frente|na frente|atras|por tras|detras|a seguir|depois|antes|entre|caminho|direccao|direcao|sentido) .*$/;
+
+/** O «para» que diz o caminho, e não a entrega: «estrada para Viana». Não «entregar para Viana». */
+const A_CAMINHO = /(?<=[^ ] )(?<!(?:^| )(?:entrega|entregar|entreguem|enviar|envia|levar|leva|mandar|manda|quero|favor|e) )para .*$/;
+
+/** Com uma destas, um nome escrito pode ser o que o cliente está a excluir. */
+const NEGA = /(?:^| )(?:nao|nunca|excepto|exceto|menos)(?: |$)/;
 
 /** Daqui até ao próximo lugar é a morada, que não diz a zona. */
 const MORADA =
@@ -83,7 +90,7 @@ function lugar(chave: string, zonas: readonly ZonaDeEntrega[]): Lugar | null {
 
 /** Os lugares que um pedaço nomeia, e se ficou algum por reconhecer. */
 function lugaresDe(pedaco: string, zonas: readonly ZonaDeEntrega[]): { lugares: Lugar[]; desconhecido: boolean } {
-  const texto = dobrar(pedaco).replace(AO_LADO, "").trim();
+  const texto = dobrar(pedaco).replace(AO_LADO, "").replace(A_CAMINHO, "").trim();
   // O pedaço inteiro primeiro: há zonas cujo nome leva uma das palavras que separam.
   const inteiro = texto === "" ? null : lugar(chaveDoLugar(texto), zonas);
   if (inteiro !== null) return { lugares: [inteiro], desconhecido: false };
@@ -108,6 +115,7 @@ const FORCA: Readonly<Record<CasouPor, number>> = { nome: 3, bairro: 2, municipi
 
 /** A zona que o destino nomeia, se for uma e só uma. */
 export function casarDestino(destino: string, zonas: readonly ZonaDeEntrega[]): ResultadoDoDestino {
+  if (NEGA.test(dobrar(destino))) return { resultado: "nenhuma" };
   const lugares: Lugar[] = [];
   let desconhecido = false;
   // O ponto só separa no fim de uma palavra: «Zango 8.000» é um nome.
@@ -124,10 +132,11 @@ export function casarDestino(destino: string, zonas: readonly ZonaDeEntrega[]): 
     }
   }
   // Com um lugar por reconhecer, o município só prova a zona que é o município inteiro:
-  // «Benfica, Belas» não é a zona que em Belas só cobre o Kilamba.
-  const nomeadas = zonas.filter(
-    (z) => por.has(z.id) && !(desconhecido && por.get(z.id) === "municipio" && z.bairros.length > 0),
-  );
+  // «Benfica, Belas» não é a zona que em Belas só cobre o Kilamba. Uma zona com o nome do
+  // município é o mesmo caso: «Estalagem, Viana» não prova a zona Viana que só cobre a vila.
+  const soMunicipio = (z: ZonaDeEntrega): boolean =>
+    por.get(z.id) === "municipio" || (por.get(z.id) === "nome" && chaveDoLugar(z.nome) === chaveDoLugar(z.municipio));
+  const nomeadas = zonas.filter((z) => por.has(z.id) && !(desconhecido && z.bairros.length > 0 && soMunicipio(z)));
   // Cada lugar escrito tem de concordar com a zona: «Zango, Viana» fica com a que tem os dois.
   const concordam = nomeadas.filter((z) =>
     lugares.every(({ fortes, daProvincia }) => fortes.has(z.id) || daProvincia.has(z.id)),

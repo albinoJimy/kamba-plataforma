@@ -186,12 +186,16 @@ async function gravarUma(
     return antes.versao === zona.versao + 1 && mesma(antes, zona) ? ok(antes) : conflito(antes);
   }
   if (antes !== undefined && mesma(antes, zona)) return ok(antes);
+  // A criação outra vez, com a resposta da primeira perdida. Também a de uma desligada, que
+  // nenhuma restrição da base apanhava, e uma zona a mais não se apaga.
+  const repetida = antes === undefined ? todas.find((z) => mesma(z, zona)) : undefined;
+  if (repetida !== undefined) return ok(repetida);
   if (zona.activa) {
     // Dois nomes que o cliente lê como o mesmo davam sempre «várias». A base só dobra maiúsculas.
     const homonima = todas.find(
       (z) => z.activa && z.id !== antes?.id && chaveDoLugar(z.nome) === chaveDoLugar(zona.nome),
     );
-    if (homonima !== undefined) return zona.id === null && mesma(homonima, zona) ? ok(homonima) : conflito(homonima);
+    if (homonima !== undefined) return conflito(homonima);
   }
   const campos = [zona.nome, zona.provincia, zona.municipio, [...zona.bairros], zona.precoMinor.toString(), zona.activa, autor];
   const { rows } =

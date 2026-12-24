@@ -1808,6 +1808,8 @@ function operacoesDeEnsaioDoCom(
         ctx,
         valorDeA({
           cartId: CARRINHO_DE_A,
+          subtotalMinor: 2_500_000n,
+          entrega: null,
           totalMinor: 2_500_000n,
           currency: "AOA",
           exigeConfirmacaoDoDono: false,

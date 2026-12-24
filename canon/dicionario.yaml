@@ -21479,10 +21479,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.3.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.4.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.3.0"
+      - "1.4.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -21497,6 +21497,9 @@ entradas:
       - "catalogo"
       - "indisponivel"
       - "telefones"
+      - "zonas_de_entrega"
+      - "delivery_zones"
+      - "encomendas"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"

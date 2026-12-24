@@ -96,10 +96,25 @@ test("um destino com duas zonas devolve as duas, e um que não se reconhece devo
     "Benfica, Belas",
     "Luanda",
     "923 456 789",
+    "Talatona, na estrada para o Kilamba",
+    "estrada para Viana",
+    "não é no Kilamba",
   ]) {
     assert.equal(lido(destino), "nenhuma", destino);
   }
   assert.equal(lido("Kilamba", []), "nenhuma");
+  for (const destino of ["para o Kilamba", "entregar para o Kilamba", "Kilamba, bloco X"]) {
+    assert.equal(lido(destino), "Kilamba/nome", destino);
+  }
+});
+
+test("uma zona com o nome do município não cobre os bairros que não lista", () => {
+  const soAVila = [zona("Viana", "Viana", ["Vila de Viana"])];
+  assert.equal(lido("Viana", soAVila), "Viana/nome");
+  assert.equal(lido("Vila de Viana, Viana", soAVila), "Viana/nome");
+  assert.equal(lido("Estalagem, Viana", soAVila), "nenhuma");
+  assert.equal(lido("Zango 4, Viana, Luanda", soAVila), "nenhuma");
+  assert.equal(lido("Estalagem, Viana", [zona("Viana", "Viana")]), "Viana/nome");
 });
 
 // ------------------------------------------------------------- gravar e ler
@@ -157,6 +172,10 @@ test("o dono cria uma zona, arrumada, e repetir o pedido devolve a mesma", async
   assert.deepEqual(await b.operacoes.gravar(ctx(), pedido), criada);
   assert.equal(b.zonas.length, 1);
   assert.deepEqual(b.autores, [DONO]);
+  // Desligada também: uma zona a mais não se apaga.
+  const desligada = { ...NOVA, nome: "Golf", activa: false };
+  assert.deepEqual(await b.operacoes.gravar(ctx(), desligada), await b.operacoes.gravar(ctx(), desligada));
+  assert.equal(b.zonas.length, 2);
 });
 
 test("alterar pede a versão lida, e a mesma alteração outra vez não é um conflito", async () => {
