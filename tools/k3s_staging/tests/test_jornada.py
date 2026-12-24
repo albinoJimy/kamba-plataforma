@@ -19,7 +19,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from k3s_staging import aplicar, jornada
+from k3s_staging import aplicar, jornada, lote
 
 RAIZ = Path(__file__).resolve().parents[3]
 SEGREDO = "segredo-da-app-de-ensaio"
@@ -340,6 +340,8 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual((fim["passo"], fim["resultado"]), ("fim", "passou"))
         self.assertEqual(fim["limpeza"]["contactos"], 3)
         self.assertEqual(fim["limpeza"]["contactos_restantes"], 0)
+        self.assertIs(fim["reposto"], True)
+        self.assertIs(lote.limpou(feito.stdout), True, "o lote le o `fim` do guiao verdadeiro")
         d = self.lido()
         self.assertEqual(len(d["limpos"]), 3)
         # As duas passagens (a do humano e a do prazo) saem do Chatwoot.

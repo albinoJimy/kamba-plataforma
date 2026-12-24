@@ -135,7 +135,7 @@ class No:
                   "TRACO": "x", "Falhou": Falhou, "Cliente": Cliente, "kubectl": self.kubectl,
                   "no_pod": self.no_pod, "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(),
                   "emitir": self.emitir}
-        exec(stock.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + stock.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_o_stock"]()
         except Falhou:

@@ -115,7 +115,8 @@ def medir_o_carrinho():
                r["opcoes"].get("Confirmar") not in (None, velho["opcoes"]["Confirmar"]),
                "o botao do preco antigo ainda serve", reply_id=r["id"], encomendas=feitas)
     finally:
-        repor_o_preco(antes, posto)
+        with a_repor():
+            repor_o_preco(antes, posto)
 '''
 
 

@@ -122,7 +122,7 @@ class No:
                   "no_pod": self.no_pod, "kubectl": lambda *_, **__: mock.Mock(stdout=self.flag, returncode=0),
                   "sql": self.sql, "um": self.um, "esperar": lambda condicao, _segundos=0: condicao(),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
-        exec(stock.MEDICAO + reembolsos.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + stock.MEDICAO + reembolsos.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_os_reembolsos"]()
         except Falhou:

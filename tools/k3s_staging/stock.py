@@ -215,7 +215,8 @@ def medir_o_stock():
         medir_o_ficheiro(antes, posto)
         medir_a_pesquisa(antes, posto)
     finally:
-        repor(antes, posto)
+        with a_repor():
+            repor(antes, posto)
 '''
 
 

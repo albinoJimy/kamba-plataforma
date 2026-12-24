@@ -141,7 +141,8 @@ def medir_os_reembolsos():
         devolver("o pagamento devolvido", caso_novo("o pedido abre um caso", encomenda, "disputa"))
         exigir_estado("a encomenda reembolsada", encomenda, "reembolsada")
     finally:
-        repor(antes, {ARTIGO: antes[ARTIGO] - 1})
+        with a_repor():
+            repor(antes, {ARTIGO: antes[ARTIGO] - 1})
 '''
 
 

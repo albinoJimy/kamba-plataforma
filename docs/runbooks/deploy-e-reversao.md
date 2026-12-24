@@ -387,6 +387,16 @@ Uma medição corrida com `--reserva <id>` usa essa reserva, renova-a e não a l
 também a quem reservou. Se o `ssh` cair ou a medição for interrompida, `staging` fica reservado até
 caducar, porque o guião pode continuar vivo no nó.
 
+**As medições de um lote** correm de seguida com um só comando (KAM-470), que reserva `staging` uma vez:
+
+```bash
+python -m k3s_staging --root .. lote --medicoes carrinho,stock,entregas --ambiente staging --ssh <nó> --chave <chave> --relatorio <ficheiro.md>
+```
+
+Uma medição vermelha não impede as outras. O lote pára se a reserva se perder, se o que está instalado mudar, se uma limpeza ou
+reposição falhar, ou se não se vir o fim de uma medição; o que ficou por correr aparece como «não correu» e o comando sai
+com erro. O relatório serve de evidência: commit, hora, resultado, duração e limpeza, sem textos nem números de clientes.
+
 **Correcção urgente com a reserva activa.** Funde-se a correcção e corre-se
 `reserva urgente … --commit <commit da fusão> --quem <ramo> --motivo "<ticket e razão>"`. A reserva passa para a
 instalação desse commit durante 30 minutos: o *job* não a gasta na *release* anterior, e ninguém começa a
@@ -475,3 +485,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.2 | Dezembro 2026 | O KAM-467 no §6.4: uma fusão só com `docs/`, `specs/` e o `README.md` da raiz não publica nem instala em `staging`; como se lê o atraso e como se repete uma release falhada | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | O KAM-468 no §6.4: a reserva de `staging`, com prazo, entre quem mede e o *job* que instala, e como se instala uma correcção urgente | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | O KAM-469 no §3.1: a sonda só de arranque dos serviços que respondem por HTTP, e o reinício que ela pode causar | Equipa KAMBÁ |
+| 1.5 | Dezembro 2026 | O KAM-470 no §6.4: o comando que corre as medições de um lote de seguida | Equipa KAMBÁ |
