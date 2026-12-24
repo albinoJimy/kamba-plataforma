@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.220 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.221 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -5898,6 +5898,28 @@ conversa em curso e vence em meia hora; este dura dias, e quem o tem é o COM.
 novo consentimento está (a confirmar por parecer) no KAM-104. Também não sai entre as 20:00 e as 08:00 de Luanda (*proposta*).
 Dentro da janela sai a quem não escreveu PARAR; se isso chega sem consentimento de *marketing* está (a confirmar por parecer) no KAM-104.
 
+### 3.103 Os dados que o cliente dá de si (KAM-394)
+
+*Emenda 1.221, **proposta**.* Revisão `0116`. O AGR pergunta e nunca recebe um valor de volta; quem guarda é o
+COM, com a cifra do telefone; quem lê é o dono, no painel, com uma linha de auditoria.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor da identificação | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | — | *proposta*. Só `ligada` o liga, no COM, no AGR e no `onboarding-web`; **desligado por omissão**. Desligado, as três rotas dão 501 e a encomenda nasce sem perguntas. Ligar em produção espera pelo parecer do KAM-104 (a confirmar por parecer) |
+| Dado do cliente | `platform.contact_details(detail_id, tenant_id, contact_id, campo, estado, valor_enc, dek_id, order_id, criado_at, mudado_at)` | — | *proposta*. **Dez** colunas. Uma linha por contacto e campo (`contact_details_campo_uq`): a última resposta é a que vale. RLS `FORCE`; só o `kamba_identity` vê o `valor_enc`; o `kamba_app` lê que campos há e prende as observações à encomenda |
+| Campo | `contact_details.campo` ∈ {`nome`, `numero`, `segundo_contacto`, `nif`, `email`, `observacoes`} | — | *proposta*. Lista **fechada**. O nome e o número pedem-se sempre; os outros, só quando a loja os liga |
+| Estado do campo | `contact_details.estado` ∈ {`dado`, `whatsapp`, `saltado`} | — | *proposta*. Só `dado` leva cifra. `whatsapp` é «usar este número», e o número não se copia; `saltado` só no segundo contacto, no email e nas observações |
+| O campo no contexto da cifra | `CampoCifrado` com `detalhe_nome`, `detalhe_numero`, `detalhe_segundo_contacto`, `detalhe_nif`, `detalhe_email`, `detalhe_observacoes` | — | *proposta*. Um valor copiado para o lugar de outro não abre |
+| Observações da encomenda | `contact_details.order_id` | — | *proposta*. As observações são de uma encomenda, e não do cliente: a transacção que a cria prende-lhe a linha, se tiver menos de **60** minutos |
+| Rotas dos dados do cliente | `POST /internal/customer-details`, `POST /internal/save-customer-detail`, `POST /internal/delete-customer-details` | — | *proposta*. Que campos faltam, guardar um, e apagar todos. **Nenhuma devolve um valor** |
+| Pedir um segundo contacto | `cliente.pedir_segundo_contacto` | — | *proposta*. Definição da loja (§3.90), `booleano`, omissão `false` |
+| Pedir o email | `cliente.pedir_email` | — | *proposta*. Definição da loja, `booleano`, omissão `false` |
+| Pedir observações | `cliente.pedir_observacoes` | — | *proposta*. Definição da loja, `booleano`, omissão `false` |
+| Exigir o NIF | `cliente.exigir_nif` | — | *proposta*. Definição da loja, `booleano`, omissão `false`. Ligada, não se salta: a loja precisa dele para facturar |
+| O que o dono vê | `dados`, na resposta do `order-contact` | — | *proposta*. O nome, o NIF, o email e as observações; o outro número e o segundo contacto vão mascarados, como o telefone (KAM-206) |
+
+Base legal, informação ao titular e prazo de conservação destes dados: (a confirmar por parecer), KAM-104.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6138,3 +6160,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.218 | Dezembro 2026 | **Emenda (*proposta*), KAM-438: a fila de lembretes.** §3.100 nova: a tabela `platform.reminders` (catorze colunas), os dois tipos, os quatro estados, a flag `KAMBA_LEMBRETES`, desligada por omissão, e as definições `lembretes.marcacao` e `lembretes.marcacao_antecedencia_h`. §3.80: a `agent_replies` ganha a `validade_ate`, com dezassete colunas. DDL numa revisão. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.219 | Dezembro 2026 | **Emenda (*proposta*), KAM-400: o meio de pagamento que o cliente escolhe.** §3.101 nova: os quatro meios, a coluna `orders_mirror.meio_pagamento`, as quatro definições `pagamento.*`, o evento `order.payment_method_changed`, a rota change-payment-method e os interruptores `COM_MEIOS_DE_PAGAMENTO` e `KAMBA_MEIOS_DE_PAGAMENTO`, desligados por omissão. §3.5: o tipo e um campo de *payload*. §3.35: os ids `meio:` e `forma:`, e a versão 1.14.0 do grafo do Vendedor. §3.39: trinta rotas internas. §3.43: vinte e nove colunas. §3.76: três campos da referência de pagamento. O manifesto do pacote do titular passa à 1.7.0. DDL na revisão `0114`. | Equipa KAMBÁ (redigido por agente) |
 | 1.220 | Dezembro 2026 | **Emenda (*proposta*), KAM-393: o carrinho guardado entre conversas, e um lembrete dele.** §3.102 nova: a tabela `platform.saved_carts` (doze colunas) e os cinco estados, as flags `KAMBA_CARRINHO_GUARDADO` e `KAMBA_LEMBRETE_DO_CARRINHO`, desligadas por omissão, as três rotas, os dois botões do lembrete, as três definições da loja e os quatro motivos novos. Três avisos juntam-se aos do `state.avisos`, com cinquenta e três. §3.35: os ids `cart:retomar:` e `cart:largar:`, e a versão 1.15.0 do grafo do Vendedor. §3.39: trinta e três rotas internas. DDL na revisão `0115`. | Equipa KAMBÁ (redigido por agente) |
+| 1.221 | Dezembro 2026 | **Emenda (*proposta*), KAM-394: os dados que o cliente dá de si.** §3.103 nova: a tabela `platform.contact_details` (dez colunas), os seis campos e os três estados, a flag `KAMBA_IDENTIFICACAO_DO_CLIENTE`, desligada por omissão, as três rotas e as quatro definições da loja. §3.39: trinta e seis rotas internas. DDL na revisão `0116`. | Equipa KAMBÁ (redigido por agente) |

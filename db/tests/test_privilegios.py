@@ -104,6 +104,9 @@ ESPERADO_POR_TABELA.update(
         # O unico `DELETE` fora do `kamba_batch`: o apagamento a pedido do
         # titular e um `DELETE` verdadeiro (doc 06 §7.6), e so aqui.
         "contact_endpoints": _identidade("SELECT", "INSERT", "DELETE"),
+        # KAM-394: os dados do cliente, com o mesmo apagamento. O `kamba_app` so tem
+        # colunas (ver `COLUNAS_POR_PAPEL`), e nenhuma e a da cifra.
+        "contact_details": _identidade("SELECT", "INSERT", "DELETE"),
         "hmac_key_versions": _identidade("SELECT", "INSERT"),
         # KAM-208 (revisao `0087`, decisao do fundador de 2026-11-21, D2): o
         # pseudonimo sem tenant e do `kamba_identity` e de mais ninguem — nem do
@@ -2373,6 +2376,15 @@ COLUNAS_POR_PAPEL = {
         "contact_id", "bsuid_hmac", "hmac_kid", "phone_enc", "dek_id",
         "recolhido_at", "expira_at",
     },
+    # KAM-394 (revisao dos dados do cliente). O `kamba_app` ve que ha observacoes por prender e
+    # prende-as a encomenda; a cifra e o estado nao os le.
+    ("kamba_identity", "contact_details", "UPDATE"): {
+        "contact_id", "estado", "valor_enc", "dek_id", "mudado_at",
+    },
+    ("kamba_app", "contact_details", "SELECT"): {
+        "tenant_id", "contact_id", "campo", "order_id", "mudado_at",
+    },
+    ("kamba_app", "contact_details", "UPDATE"): {"order_id"},
     ("kamba_identity", "contact_deks", "UPDATE"): {
         "contact_id", "wrapped_dek", "kek_id", "destroyed_at",
     },
@@ -3519,6 +3531,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "reminders",
     # KAM-393: um `GRANT UPDATE (contact_id)` a mais dava o carrinho de um cliente a outro.
     "saved_carts",
+    # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
+    "contact_details",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.

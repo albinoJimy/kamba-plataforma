@@ -40,6 +40,7 @@ import {
   ESTADOS_COM_CONTACTO,
   ESTADOS_DA_ENCOMENDA,
   type ContactoDaEncomenda,
+  type DadosDoCliente,
   type Encomenda,
   type Oferta,
 } from "./comercio.ts";
@@ -320,6 +321,25 @@ export function paginaDeEncomendas(
   return moldura(nonce, "Encomendas", `${filtro}${tabela}${seguinte}`);
 }
 
+const NOMES_DOS_DADOS: readonly (readonly [keyof DadosDoCliente, string])[] = [
+  ["nome", "Nome"],
+  ["outroNumeroMascarado", "Outro número"],
+  ["segundoContactoMascarado", "Segundo contacto"],
+  ["nif", "NIF"],
+  ["email", "Email"],
+  ["observacoes", "Observações"],
+];
+
+/** O que o cliente disse de si (KAM-394). Só as linhas que ele preencheu. */
+function parteDosDados(dados: DadosDoCliente | null | undefined): string {
+  if (dados === undefined) return "";
+  const linhas = NOMES_DOS_DADOS.flatMap(([chave, nome]) => {
+    const valor = dados?.[chave] ?? null;
+    return valor === null ? [] : [`<p>${nome}: <strong data-cliente="${chave}">${escapar(valor)}</strong></p>`];
+  });
+  return `<div class="cartao">${linhas.length === 0 ? "<p>O cliente ainda não deu o nome nem outros dados.</p>" : linhas.join("\n")}</div>`;
+}
+
 /**
  * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
  * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
@@ -341,6 +361,7 @@ export function paginaDaEncomenda(
         ? '<div class="cartao"><p>Esta encomenda não tem telefone do cliente para mostrar.</p></div>'
         : `<div class="cartao"><p>Telefone do cliente: <strong data-contacto>${escapar(contacto.telefoneMascarado)}</strong></p>
 <p>Mostramos só os últimos três algarismos. Responda ao cliente pela conversa da loja.</p></div>`;
+    parteDoContacto += parteDosDados(contacto.dados);
   } else if (ESTADOS_COM_CONTACTO.includes(e.estado)) {
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;

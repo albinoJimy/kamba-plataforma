@@ -1599,14 +1599,14 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As trinta e tres rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As trinta e seis rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
  * da encomenda do KAM-284, a mudanca de meio do KAM-400, as duas das definicoes da loja do KAM-425, as duas
  * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396, as duas
  * dos pontos de levantamento do KAM-397, as cinco das devolucoes e do extracto do banco do KAM-404
- * e as tres do carrinho guardado do KAM-393.
+ * as tres do carrinho guardado do KAM-393 e as tres dos dados do cliente do KAM-394.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1642,9 +1642,12 @@ const ROTAS_DO_COM = [
   "/internal/save-cart",
   "/internal/saved-cart",
   "/internal/drop-cart",
+  "/internal/customer-details",
+  "/internal/save-customer-detail",
+  "/internal/delete-customer-details",
 ] as const;
 
-/** O `item` enumerado de uma das trinta e tres. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das trinta e seis. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1727,7 +1730,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2001,7 +2004,20 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, registo };
+  // KAM-394: os dados do cliente, outra dependencia a parte.
+  const clientes: Record<string, unknown> = {
+    async falta(ctx: unknown) {
+      return servir("dadosEmFalta", ctx, valorDeA({ falta: [] }));
+    },
+    async guardar(ctx: unknown) {
+      return servir("guardarDado", ctx, valorDeA({ guardado: true }));
+    },
+    async apagar(ctx: unknown) {
+      return servir("apagarDados", ctx, valorDeA({ apagados: 0 }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2164,6 +2180,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-cart") return carrinhoCom(CONTACTO_DE_A, ORDER_DE_A, SKU_DE_A);
     if (rota === "/internal/saved-cart") return { contact_id: CONTACTO_DE_A };
     if (rota === "/internal/drop-cart") return { contact_id: CONTACTO_DE_A, guardado_id: ORDER_DE_A };
+    if (rota === "/internal/customer-details") return { contact_id: CONTACTO_DE_A };
+    if (rota === "/internal/save-customer-detail") return { contact_id: CONTACTO_DE_A, campo: "nome", resposta: "dado", valor: "Ana de Ensaio" };
+    if (rota === "/internal/delete-customer-details") return { contact_id: CONTACTO_DE_A, so_observacoes: false };
     if (rota === "/internal/screen") {
       // KAM-230: a finalidade (a das condicoes, que a operacao confere com o
       // sujeito) e o prazo sao obrigatorios; sem eles a rota recusa antes da porta.
@@ -2242,6 +2261,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-cart") return carrinhoCom(contactoDeB, ORDER_DE_A, canario);
     if (rota === "/internal/saved-cart") return { contact_id: contactoDeB };
     if (rota === "/internal/drop-cart") return { contact_id: contactoDeB, guardado_id: ORDER_DE_A };
+    if (rota === "/internal/customer-details") return { contact_id: contactoDeB };
+    if (rota === "/internal/save-customer-detail") return { contact_id: contactoDeB, campo: "observacoes", resposta: "dado", valor: canario };
+    if (rota === "/internal/delete-customer-details") return { contact_id: contactoDeB, so_observacoes: false };
     if (rota === "/internal/screen") {
       return {
         sujeito_tipo: "condicoes",
@@ -2329,6 +2351,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       pontos: recusa.pontos,
       devolucoes: recusa.devolucoes,
       carrinhos: recusa.carrinhos,
+      clientes: recusa.clientes,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
@@ -2340,6 +2363,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       pontos: sonda.pontos,
       devolucoes: sonda.devolucoes,
       carrinhos: sonda.carrinhos,
+      clientes: sonda.clientes,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.

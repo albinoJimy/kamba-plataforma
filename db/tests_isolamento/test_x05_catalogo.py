@@ -214,6 +214,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "commission_accruals", "tenant_id"),
                 ("platform", "consent_event", "tenant_id"),
                 ("platform", "contact_deks", "tenant_id"),
+                # KAM-394: os dados do cliente («dek» < «det» < «end»).
+                ("platform", "contact_details", "tenant_id"),
                 ("platform", "contact_endpoints", "tenant_id"),
                 # KAM-208: o pseudonimo sem tenant («contact_x» < «contacts»,
                 # porque '_' < 's').
@@ -609,6 +611,7 @@ class TestCatalogoReal(ComBase):
                 # KAM-022: a prova de consentimento.
                 ("consent_event", "tenant_iso", "ALL", "{public}"),
                 ("contact_deks", "tenant_iso", "ALL", "{public}"),
+                ("contact_details", "tenant_iso", "ALL", "{public}"),
                 ("contact_endpoints", "tenant_iso", "ALL", "{public}"),
                 # KAM-208: o pseudonimo sem tenant.
                 ("contact_xtenant_pseudonym", "tenant_iso", "ALL", "{public}"),
@@ -981,7 +984,8 @@ class TestCatalogoReal(ComBase):
              "commission_accruals",
              "consent_event",
              # KAM-208: o pseudonimo sem tenant, entre as da identidade.
-             "contact_deks", "contact_endpoints", "contact_xtenant_pseudonym", "contacts",
+             # KAM-394: e os dados do cliente.
+             "contact_deks", "contact_details", "contact_endpoints", "contact_xtenant_pseudonym", "contacts",
              # KAM-121: o calendario e os itens do social («conta» < «conte»).
              "content_calendar", "content_items",
              # KAM-090: a prova de aceite, com a `tenant_iso` do `db/rls.py`.

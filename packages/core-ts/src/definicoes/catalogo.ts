@@ -120,6 +120,34 @@ export const CARRINHO_LEMBRAR_APOS = {
   maximo: 720,
 } as const satisfies Definicao;
 
+/** Se o Assistente pede um segundo contacto antes da encomenda (KAM-394). */
+export const CLIENTE_SEGUNDO_CONTACTO = {
+  chave: "cliente.pedir_segundo_contacto",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
+/** Se o Assistente pede o email do cliente (KAM-394). */
+export const CLIENTE_EMAIL = {
+  chave: "cliente.pedir_email",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
+/** Se o Assistente pergunta por observações para o pedido (KAM-394). */
+export const CLIENTE_OBSERVACOES = {
+  chave: "cliente.pedir_observacoes",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
+/** Se a loja precisa do NIF para facturar: ligada, o cliente não o pode saltar (KAM-394). */
+export const CLIENTE_NIF = {
+  chave: "cliente.exigir_nif",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
 export const CATALOGO: readonly Definicao[] = [
   SILENCIO_DO_DONO,
@@ -133,6 +161,10 @@ export const CATALOGO: readonly Definicao[] = [
   CARRINHO_GUARDAR_DIAS,
   CARRINHO_LEMBRAR,
   CARRINHO_LEMBRAR_APOS,
+  CLIENTE_SEGUNDO_CONTACTO,
+  CLIENTE_EMAIL,
+  CLIENTE_OBSERVACOES,
+  CLIENTE_NIF,
 ];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */

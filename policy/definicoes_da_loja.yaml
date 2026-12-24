@@ -125,3 +125,23 @@ definicoes:
     omissao: 120
     minimo: 60
     maximo: 720
+
+  # O que o Assistente pergunta ao cliente antes de registar a encomenda (KAM-394), alem do
+  # nome e do numero, que se perguntam sempre. Desligadas por omissao: so se recolhe o que a
+  # loja diz que precisa. O NIF, ligado, nao se pode saltar; os outros tres podem. So tem
+  # efeito com a flag `KAMBA_IDENTIFICACAO_DO_CLIENTE` da plataforma ligada.
+  - chave: cliente.pedir_segundo_contacto
+    tipo: booleano
+    omissao: false
+
+  - chave: cliente.pedir_email
+    tipo: booleano
+    omissao: false
+
+  - chave: cliente.pedir_observacoes
+    tipo: booleano
+    omissao: false
+
+  - chave: cliente.exigir_nif
+    tipo: booleano
+    omissao: false

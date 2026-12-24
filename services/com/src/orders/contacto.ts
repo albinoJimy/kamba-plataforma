@@ -37,6 +37,7 @@
  * *log* ou uma captura não fica com um número que se marque.
  */
 
+import type { DadosDoCliente, LeitorDosDados } from "../clientes/index.ts";
 import { eUuid, erro, exigirCtx, ok, type Ctx, type ResultadoFinal } from "../port/index.ts";
 
 /** Os estados em que o dono vê o contacto. *Proposta* (KAM-206). */
@@ -122,8 +123,8 @@ export const SQL_AUDITAR_CONTACTO = `
 `;
 
 /** O texto canónico do `payload_hash`. Exportado para o ensaio o reconstruir. */
-export function textoDaAuditoria(orderId: string, estado: string): string {
-  return [ACCAO_DO_CONTACTO, orderId, estado].join("\x1f");
+export function textoDaAuditoria(orderId: string, estado: string, campos: readonly string[] = []): string {
+  return [ACCAO_DO_CONTACTO, orderId, estado, ...campos].join("\x1f");
 }
 
 /** A ligação da leitura do contacto: só o `query`, como a do `pg`. */
@@ -159,6 +160,8 @@ export interface ContactoDaEncomenda {
   readonly orderId: string;
   /** `••• ••• 789`, ou `null` se não há telefone a mostrar. */
   readonly telefoneMascarado: string | null;
+  /** O que o cliente disse de si (KAM-394). Só com a flag; `null` se não disse nada. */
+  readonly dados?: DadosDoCliente | null;
 }
 
 /** O que a operação precisa que lhe dêem. */
@@ -167,6 +170,8 @@ export interface MontagemDoContacto {
   lerEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<EncomendaDoContacto>>;
   /** `null` sem a ligação do `kamba_identity`: a rota responde `UPSTREAM_DOWN`. */
   readonly contactos: LeitorDeContactos | null;
+  /** KAM-394: quem abre o nome, o NIF e o resto. Ausente com a flag desligada. */
+  readonly dados?: LeitorDosDados | null;
   readonly agora: () => Date;
 }
 
@@ -204,16 +209,22 @@ export async function contactoDaEncomenda(
   if (!contactoNecessario(encomenda.estado)) return erro("NOT_FOUND");
   if (m.contactos === null) return erro("UPSTREAM_DOWN");
 
-  const telefones = await m.contactos.telefones(validado.tenantId, encomenda.contactId, async (cliente) => {
+  // Duas linhas de auditoria, uma por decifra: a do telefone, e a dos dados (KAM-394), que diz
+  // no resumo que campos se mostraram. Nenhuma leva um valor.
+  const auditar = async (cliente: ClienteDoContacto, campos: readonly string[] = []): Promise<void> => {
     await cliente.query(SQL_AUDITAR_CONTACTO, [
       validado.tenantId,
       validado.actor.id,
       encomenda.orderId,
       // Octetos e não texto: é o `bytea` que o `sha256` resume, e um texto
       // passava pela entrada `escape` do PostgreSQL, que lê as barras.
-      Buffer.from(textoDaAuditoria(encomenda.orderId, encomenda.estado), "utf8"),
+      Buffer.from(textoDaAuditoria(encomenda.orderId, encomenda.estado, campos), "utf8"),
     ]);
-  });
+  };
+  const telefones = await m.contactos.telefones(validado.tenantId, encomenda.contactId, (c) => auditar(c));
   const telefone = telefones === null ? null : telefoneDaEncomenda(telefones, m.agora());
-  return ok({ orderId: encomenda.orderId, telefoneMascarado: telefone === null ? null : mascarar(telefone) });
+  const contacto = { orderId: encomenda.orderId, telefoneMascarado: telefone === null ? null : mascarar(telefone) };
+  if (m.dados === undefined || m.dados === null) return ok(contacto);
+  const dados = await m.dados.dados(validado.tenantId, encomenda.contactId, encomenda.orderId, auditar);
+  return ok({ ...contacto, dados });
 }

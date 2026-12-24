@@ -703,15 +703,15 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As trinta e tres rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As trinta e seis rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
 #: encomenda do KAM-206, a referencia de pagamento do KAM-284, a mudanca de meio do KAM-400, as duas das
 #: definicoes da loja (KAM-425), as duas da importacao por CSV do KAM-390, as
 #: duas das zonas de entrega do KAM-396, as duas dos pontos de levantamento do KAM-397
-#: as cinco das devolucoes e do extracto do banco do KAM-404 e, no fim, as tres
-#: do carrinho guardado do KAM-393.
+#: as cinco das devolucoes e do extracto do banco do KAM-404 e, as tres do carrinho
+#: guardado do KAM-393 e, no fim, as tres dos dados do cliente do KAM-394.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -746,6 +746,9 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-cart",
     "rota:com:api/interna:apiInterna:POST:/internal/saved-cart",
     "rota:com:api/interna:apiInterna:POST:/internal/drop-cart",
+    "rota:com:api/interna:apiInterna:POST:/internal/customer-details",
+    "rota:com:api/interna:apiInterna:POST:/internal/save-customer-detail",
+    "rota:com:api/interna:apiInterna:POST:/internal/delete-customer-details",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -754,7 +757,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As trinta e tres, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As trinta e seis, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,

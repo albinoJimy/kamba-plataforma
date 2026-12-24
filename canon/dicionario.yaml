@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.220"
+versao_dicionario: "1.221"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28313,6 +28313,174 @@ entradas:
       - "carrinho"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Interruptor da identificação"
+    canonico: "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+    literais:
+      - "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+    nomes:
+      - "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Dado do cliente"
+    canonico: "platform.contact_details(detail_id, tenant_id, contact_id, campo, estado, valor_enc, dek_id, order_id, criado_at, mudado_at)"
+    literais:
+      - "platform.contact_details(detail_id, tenant_id, contact_id, campo, estado, valor_enc, dek_id, order_id, criado_at, mudado_at)"
+    nomes:
+      - "platform.contact_details"
+      - "detail_id"
+      - "tenant_id"
+      - "contact_id"
+      - "campo"
+      - "estado"
+      - "valor_enc"
+      - "dek_id"
+      - "order_id"
+      - "criado_at"
+      - "mudado_at"
+    nomes_nota:
+      - "contact_details_campo_uq"
+      - "FORCE"
+      - "kamba_identity"
+      - "valor_enc"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Campo"
+    canonico: "contact_details.campo ∈ {nome, numero, segundo_contacto, nif, email, observacoes}"
+    literais:
+      - "contact_details.campo"
+      - "nome"
+      - "numero"
+      - "segundo_contacto"
+      - "nif"
+      - "email"
+      - "observacoes"
+    nomes:
+      - "contact_details.campo"
+      - "nome"
+      - "numero"
+      - "segundo_contacto"
+      - "nif"
+      - "email"
+      - "observacoes"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Estado do campo"
+    canonico: "contact_details.estado ∈ {dado, whatsapp, saltado}"
+    literais:
+      - "contact_details.estado"
+      - "dado"
+      - "whatsapp"
+      - "saltado"
+    nomes:
+      - "contact_details.estado"
+      - "dado"
+      - "whatsapp"
+      - "saltado"
+    nomes_nota:
+      - "dado"
+      - "whatsapp"
+      - "saltado"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "O campo no contexto da cifra"
+    canonico: "CampoCifrado com detalhe_nome, detalhe_numero, detalhe_segundo_contacto, detalhe_nif, detalhe_email, detalhe_observacoes"
+    literais:
+      - "CampoCifrado"
+      - "detalhe_nome"
+      - "detalhe_numero"
+      - "detalhe_segundo_contacto"
+      - "detalhe_nif"
+      - "detalhe_email"
+      - "detalhe_observacoes"
+    nomes:
+      - "CampoCifrado"
+      - "detalhe_nome"
+      - "detalhe_numero"
+      - "detalhe_segundo_contacto"
+      - "detalhe_nif"
+      - "detalhe_email"
+      - "detalhe_observacoes"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Observações da encomenda"
+    canonico: "contact_details.order_id"
+    literais:
+      - "contact_details.order_id"
+    nomes:
+      - "contact_details.order_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Rotas dos dados do cliente"
+    canonico: "POST /internal/customer-details, POST /internal/save-customer-detail, POST /internal/delete-customer-details"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Pedir um segundo contacto"
+    canonico: "cliente.pedir_segundo_contacto"
+    literais:
+      - "cliente.pedir_segundo_contacto"
+    nomes:
+      - "cliente.pedir_segundo_contacto"
+    nomes_nota:
+      - "booleano"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Pedir o email"
+    canonico: "cliente.pedir_email"
+    literais:
+      - "cliente.pedir_email"
+    nomes:
+      - "cliente.pedir_email"
+    nomes_nota:
+      - "booleano"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Pedir observações"
+    canonico: "cliente.pedir_observacoes"
+    literais:
+      - "cliente.pedir_observacoes"
+    nomes:
+      - "cliente.pedir_observacoes"
+    nomes_nota:
+      - "booleano"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "Exigir o NIF"
+    canonico: "cliente.exigir_nif"
+    literais:
+      - "cliente.exigir_nif"
+    nomes:
+      - "cliente.exigir_nif"
+    nomes_nota:
+      - "booleano"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.103"
+    conceito: "O que o dono vê"
+    canonico: "dados, na resposta do order-contact"
+    literais:
+      - "dados"
+      - "order-contact"
+    nomes:
+      - "dados"
+      - "order"
+      - "contact"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -30417,6 +30585,23 @@ tabelas:
     assinatura: "platform.saved_carts(saved_cart_id, tenant_id, contact_id, draft_id, linhas, total_minor, estado, order_id, criado_at, mexido_at, expira_at, fechado_at)"
     seccao: "3.102"
     conceito: "Carrinho guardado"
+  - nome: "contact_details"
+    esquema: "platform"
+    colunas:
+      - "detail_id"
+      - "tenant_id"
+      - "contact_id"
+      - "campo"
+      - "estado"
+      - "valor_enc"
+      - "dek_id"
+      - "order_id"
+      - "criado_at"
+      - "mudado_at"
+    aberta: false
+    assinatura: "platform.contact_details(detail_id, tenant_id, contact_id, campo, estado, valor_enc, dek_id, order_id, criado_at, mudado_at)"
+    seccao: "3.103"
+    conceito: "Dado do cliente"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -32586,6 +32771,25 @@ dominios:
       - "expirado"
     seccao: "3.102"
     conceito: "Estado do carrinho guardado"
+    so_no_registo: false
+  - coluna: "contact_details.campo"
+    valores:
+      - "nome"
+      - "numero"
+      - "segundo_contacto"
+      - "nif"
+      - "email"
+      - "observacoes"
+    seccao: "3.103"
+    conceito: "Campo"
+    so_no_registo: false
+  - coluna: "contact_details.estado"
+    valores:
+      - "dado"
+      - "whatsapp"
+      - "saltado"
+    seccao: "3.103"
+    conceito: "Estado do campo"
     so_no_registo: false
 
 variantes:

@@ -19,6 +19,7 @@ import {
 } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
 import type { OperacoesDosCarrinhos } from "../src/carrinhos/index.ts";
+import type { OperacoesDosClientes } from "../src/clientes/index.ts";
 import type { OperacoesDasDevolucoes } from "../src/devolucoes/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import type { OperacoesDasZonas } from "../src/entregas/index.ts";
@@ -92,6 +93,9 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ],
   ["/internal/saved-cart", "carrinhos.ler", { contact_id: UUID }],
   ["/internal/drop-cart", "carrinhos.largar", { contact_id: UUID }],
+  ["/internal/customer-details", "clientes.falta", { contact_id: UUID }],
+  ["/internal/save-customer-detail", "clientes.guardar", { contact_id: UUID, campo: "nome", resposta: "dado", valor: "Ana" }],
+  ["/internal/delete-customer-details", "clientes.apagar", { contact_id: UUID, so_observacoes: false }],
 ];
 
 /** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
@@ -117,6 +121,7 @@ function montar() {
     pontos: duplo("pontos.") as OperacoesDosPontos,
     devolucoes: duplo("devolucoes.") as OperacoesDasDevolucoes,
     carrinhos: duplo("carrinhos.") as OperacoesDosCarrinhos,
+    clientes: duplo("clientes.") as OperacoesDosClientes,
   };
   return { aplicacao: createApp(log, api), chamadas };
 }
