@@ -118,7 +118,7 @@ class TestDowngrade(unittest.TestCase):
         conexao = ligacao.ligar("admin")
         self.addCleanup(conexao.close)
         c = conexao.cursor()
-        alembic_ok("downgrade", "-1")
+        alembic_ok("downgrade", "0112")
         try:
             c.execute("SELECT to_regclass(%s) IS NULL, NOT EXISTS (SELECT 1 FROM information_schema.columns "
                       "WHERE table_name = 'agent_replies' AND column_name = 'validade_ate')", (TABELA,))
