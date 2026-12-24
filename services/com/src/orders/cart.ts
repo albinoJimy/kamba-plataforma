@@ -95,6 +95,7 @@ import {
   type PartesDaIntencao,
   type Rascunho,
 } from "./intents.ts";
+import type { TaxaDaEntrega } from "../entregas/index.ts";
 import type { RepoDoTenant } from "./transition.ts";
 
 /** Os dois valores de `origem_preco` (dicionário §3.40). Lista **fechada**. */
@@ -178,6 +179,14 @@ export interface PorLinha {
 /** A proposta: o que a tool devolve ao grafo. */
 export interface Proposta {
   readonly cartId: string;
+  /** A soma das `linhas`. */
+  readonly subtotalMinor: bigint;
+  /**
+   * A zona e a taxa (KAM-396), ou `null`. **Esta função não a lê**: quem propõe junta-a
+   * com o `comEntrega`, porque a leitura da zona tem um prazo que o carrinho não tem.
+   */
+  readonly entrega: TaxaDaEntrega | null;
+  /** O `subtotalMinor` mais a taxa. */
   readonly totalMinor: bigint;
   readonly currency: string;
   readonly linhas: readonly LinhaResolvida[];
@@ -448,7 +457,11 @@ export async function proposeCart(
     canonicos = linhasCanonicas(
       rascunho.linhas.map((linha) => ({ sku: linha.sku, qty: linha.qty })),
     );
-    hash = draftHash({ linhas: canonicos, entregaModo: rascunho.entregaModo });
+    hash = draftHash({
+      linhas: canonicos,
+      entregaModo: rascunho.entregaModo,
+      entregaZonaId: rascunho.entregaZonaId,
+    });
     partes = {
       tenantId: l.ctx.tenantId,
       contactId: rascunho.contactId,
@@ -479,9 +492,12 @@ export async function proposeCart(
     resolvidas.push(linha.valor);
   }
 
+  const subtotalMinor = totalDaProposta(resolvidas);
   return ok({
     cartId: cartId(anel[0], partes),
-    totalMinor: totalDaProposta(resolvidas),
+    subtotalMinor,
+    entrega: null,
+    totalMinor: subtotalMinor,
     currency: MOEDA,
     linhas: resolvidas,
     recusadas,

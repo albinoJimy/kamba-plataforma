@@ -11,7 +11,10 @@ from pathlib import Path
 
 from kamba_yaml import YamlSubsetError
 
-from . import aplicar, atendimento, carrinho, conversa, definicoes, escolhas, fonte, gerar, jobs, jornada, lint, stock, valores, yaml_estrito
+from . import (
+    aplicar, atendimento, carrinho, conversa, definicoes, entregas, escolhas, fonte, gerar, instalacao, jobs, jornada, lint, stock,
+    valores, yaml_estrito,
+)
 from .ambiente import AMBIENTES
 
 
@@ -41,6 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     h = comandos.add_parser("escolhas", help="a compra so com toques e o modelo em baixo em staging, no no: medicao, nao gate (KAM-458)")
     jornada.argumentos(h)
+    i = comandos.add_parser("instalacao", help="compras durante uma instalacao em staging, no no: medicao, nao gate (KAM-459)")
+    jornada.argumentos(i)
+    z = comandos.add_parser("entregas", help="as zonas de entrega e a taxa em staging, no no: medicao, nao gate (KAM-396)")
+    jornada.argumentos(z)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     try:
@@ -66,6 +73,10 @@ def main(argv: list[str] | None = None) -> int:
             return carrinho.comando(raiz, opcoes)
         if opcoes.comando == "escolhas":
             return escolhas.comando(raiz, opcoes)
+        if opcoes.comando == "instalacao":
+            return instalacao.comando(raiz, opcoes)
+        if opcoes.comando == "entregas":
+            return entregas.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

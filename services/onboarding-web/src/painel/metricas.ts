@@ -67,6 +67,9 @@ export const ROTAS_DO_PAINEL = [
   "importacao",
   "importacao_modelo",
   "importar",
+  // KAM-396: a página das zonas de entrega, e a gravação de uma.
+  "zonas",
+  "zona_gravar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

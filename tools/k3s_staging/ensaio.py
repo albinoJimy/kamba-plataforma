@@ -278,7 +278,7 @@ class Medida:
         resolvedor = self.objecto("service", gerar.DNS)["spec"]["clusterIP"]
         imagens = json.loads(self.imagens.read_text(encoding="utf-8"))
         a_mao = [
-            aplicar.completar(o, imagens, resolvedor, dict.fromkeys(servicos, "x"))
+            aplicar.completar(o, imagens, resolvedor, dict.fromkeys(servicos, "x"), servicos["postgres"].imagem)
             for o in lint.ler(RAIZ)["gwy.yaml"]
         ]
         self.cluster.aplicar(a_mao)

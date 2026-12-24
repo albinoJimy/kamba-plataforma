@@ -400,6 +400,7 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: E, enquanto for a ultima a trocar o `CHECK` da accao do `audit_log`, leva as
 #: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
+REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -691,6 +692,8 @@ AG_VEN_APOIO = "services/agr/src/kamba_agr/verticais/vendedor/apoio.py"
 AG_VEN_TEXTOS = "services/agr/src/kamba_agr/verticais/vendedor/textos.py"
 AG_VEN_ENTRADA = "services/agr/src/kamba_agr/verticais/vendedor/entrada.py"
 AG_VEN_CLASSIFICACAO = "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py"
+AG_VEN_CANCELAMENTO = "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py"
+AG_VEN_FRASES = "services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py"
 AG_ESCOLHAS = 'services/agr/src/kamba_agr/escolhas.py'
 AG_OPCOES_ABERTAS = 'services/agr/src/kamba_agr/opcoes_abertas.py'
 AG_VEN_PESQUISA = "services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py"
@@ -5991,6 +5994,30 @@ MUTACOES = [
      'return int(nucleo) if numero_e_posicao and re.fullmatch',
      'return int(nucleo) if re.fullmatch',
      AGR_UNIT),
+    # KAM-460. O cliente lia «nao avanco com esse pedido», e a encomenda ficava registada.
+    ('KAM-460: o cancelar volta a calar a encomenda registada', AG_VEN_CANCELAMENTO,
+     '    if pedido.get("pedidos"):\n        texto = _o_que_continua',
+     '    if False:\n        texto = _o_que_continua',
+     AGR_UNIT),
+    ('KAM-460: o COM em baixo passa por «nao ha encomendas»', AG_VEN_CANCELAMENTO,
+     '    return None\n\n\ndef _do_turno',
+     '    return ()\n\n\ndef _do_turno',
+     AGR_UNIT),
+    # KAM-460. Com o carrinho de varias linhas, a encomenda registada voltava a calar-se.
+    ('KAM-460: nomear um artigo do carrinho cala a encomenda', AG_VEN_CLASSIFICACAO,
+     '            if any(quer_cancelar(t) for t in _mensagens_deste_turno(estado)):',
+     '            if False:',
+     AGR_UNIT),
+    # KAM-460. A loja lia «quer cancelar» de quem escreveu «nao quero mais nada».
+    ('KAM-460: quem nao pediu passa a querer cancelar', AG_VEN_CANCELAMENTO,
+     'nome = "quer_cancelar_o_pedido" if pedido.get("quer") else',
+     'nome = "quer_cancelar_o_pedido" if True else',
+     AGR_UNIT),
+    # KAM-461. «quero a azul», na lista de tirar, tirava a azul.
+    ('KAM-461: quero a azul volta a tirar o artigo', AG_VEN_FRASES,
+     'return pedir("remover" if directa and escolher == "remover" else "duvidar", sku)',
+     'return pedir("remover", sku)',
+     AGR_UNIT),
     # Uma lista que o cliente nao viu passava a responder por ele.
     ('KAM-458: as opcoes lidas deixam de exigir a entrega', AG_OPCOES_ABERTAS,
      'return None if linha is None or not linha[2] else',
@@ -9073,6 +9100,43 @@ MUTACOES = [
      "        return rows.length === 0 ? conflito(agora) : ok(agora);",
      "        return ok(agora);",
      "tests_integracao"),
+    # ------------------------------ KAM-396 (zonas e taxa de entrega)
+    #
+    # Dois pedidos ao mesmo tempo veem nove activas e entram os dois:
+    # `test_dois_pedidos_ao_mesmo_tempo_nao_passam_das_dez`.
+    ("zonas de entrega: a contagem das dez perde a tranca", REV_ZONAS_DE_ENTREGA,
+     "          PERFORM pg_advisory_xact_lock(hashtextextended('delivery_zones:' || NEW.tenant_id::text, 0));\n",
+     "",
+     "tests"),
+    # Um telefone passa por nome de bairro e chega ao cliente numa lista:
+    # `test_recusa_o_que_nao_e_nome_de_lugar`.
+    ("zonas de entrega: um nome aceita um telefone", REV_ZONAS_DE_ENTREGA,
+     '_NUNCA = "  | (,|$)|([0-9][^0-9,]*){6}"',
+     '_NUNCA = "  | (,|$)"',
+     "tests"),
+    # A taxa deixa de caber no total: `test_a_encomenda_leva_a_zona_da_loja_e_a_taxa_no_total`.
+    ("zonas de entrega: a taxa pode passar do total", REV_ZONAS_DE_ENTREGA,
+     "CHECK (entrega_minor >= 0 AND entrega_minor <= total_minor)",
+     "CHECK (entrega_minor >= 0)",
+     "tests"),
+    # A descida apaga a taxa de encomendas que a cobraram:
+    # `test_com_encomendas_recusa_e_sem_elas_desce_e_volta`.
+    ("zonas de entrega: a descida nao olha para as encomendas", REV_ZONAS_DE_ENTREGA,
+     "    if linhas:\n",
+     "    if False:\n",
+     "tests"),
+    # A taxa que mudou entre as duas transaccoes cobra-se sem o cliente a aceitar:
+    # `test_concorrente_a_taxa_muda_entre_as_duas_transaccoes`.
+    ("zonas de entrega: a escrita da encomenda nao rele a zona", "services/com/src/orders/create_order.ts",
+     "  if (proposta.entrega !== null) {\n    const taxa",
+     "  if (proposta.entrega !== null && Date.now() < 0) {\n    const taxa",
+     "tests_entrada"),
+    # Uma tranca na tabela das zonas segura a encomenda ate ao tecto da base:
+    # `test_timeout_a_leitura_das_zonas_presa_nao_confirma`.
+    ("zonas de entrega: a leitura perde o prazo", "services/com/src/entregas/taxa.ts",
+     "export const PRAZO_DAS_ZONAS_MS = 1_000;",
+     "export const PRAZO_DAS_ZONAS_MS = 0;",
+     "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
@@ -10374,6 +10438,9 @@ MODULOS_DO_AGR_UNIT = (
     "test_vendedor",
     # KAM-283, pela mesma razao: sem esta linha as mutacoes `carrinho:` sobrevivem.
     "test_carrinho_entre_turnos",
+    # KAM-460 e KAM-461, pela mesma razao.
+    "test_cancelar_com_encomenda",
+    "test_tirar_ou_manter",
     # KAM-034, e sao **tres**. A do *handoff* e a da politica AST sao obvias; a
     # terceira nao, e e a licao desta lista outra vez: o `test_api_interna` era
     # do KAM-025 e **nunca** esteve aqui, pelo que nenhuma mutacao ao

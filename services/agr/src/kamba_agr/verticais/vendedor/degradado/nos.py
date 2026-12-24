@@ -42,6 +42,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..apoio import Dependencias
+from ..cancelamento import com_o_aviso_do_cancelar
 from ..envio import _primeiro_turno
 from .intencoes import DE_CATALOGO
 from .textos import MSG_LISTA, MSG_MENU, MSG_SEM_CATALOGO, OPCOES
@@ -90,7 +91,7 @@ def degraded_menu(deps: Dependencias):
         return {
             "draft": {
                 "blocos": (
-                    {"type": "text", "text": texto},
+                    {"type": "text", "text": com_o_aviso_do_cancelar(estado, texto)},
                     {"type": "buttons", "ids": list(OPCOES)},
                 )
             }

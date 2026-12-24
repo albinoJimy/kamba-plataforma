@@ -226,6 +226,7 @@ def _como_no_compose(
         "a memoria": limites.get("memory") == f"{servico.memoria_mib}Mi",
         "o cpu": limites.get("cpu") == f"{round(float(servico.cpus) * 1000)}m",
         "as replicas": implantacao["spec"].get("replicas") == servico.replicas,
+        "a troca": implantacao["spec"].get("strategy") == gerar.troca(servico),
         "o ambiente": ambiente == esperado,
         "a entrada": tuple(contentor.get("command", ())) == servico.entrada,
         "o comando": tuple(contentor.get("args", ()))

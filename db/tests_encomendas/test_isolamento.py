@@ -58,6 +58,10 @@ SEM_UPDATE_DA_APP = (
     # Desde a `0071` (KAM-204): o instante da entrega escreve-o o *trigger*
     # `order_entrega_presa`, com o `now()` da transaccao, e nao a aplicacao.
     "entregue_at",
+    # KAM-396: o que o cliente aceitou pagar pela entrega, e onde. So no `INSERT`.
+    "entrega_zona_id",
+    "entrega_zona_nome",
+    "entrega_minor",
 )
 
 
