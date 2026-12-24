@@ -9792,18 +9792,24 @@ MUTACOES = [
      "tests_entrada"),
     # `test_da_modalidade_a_encomenda`: o que o cliente escreveu ia a janela do modelo.
     ("morada: o texto dela fica na janela", ENTREGA_NO_AGR,
-     '**({"messages": _mascarar(estado)} if textos else {})}',
-     "}",
+     '        **({"messages": _mascarar(consumidas)} if consumidas else {}),',
+     "",
      AGR_UNIT),
     # `test_fora_das_zonas` e `test_uma_so_zona_e_o_cliente_diz_que_e_noutro_sitio`.
     ("morada: fora das zonas nao se diz", ENTREGA_NO_AGR,
-     "        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)\n    if falta in",
-     "        return _sem_zona(recusou=True), ()\n    if falta in",
+     "    if zona is None:\n        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)",
+     "    if zona is None:\n        return _sem_zona(recusou=True), ()",
      AGR_UNIT),
     # `test_o_pin_e_o_texto_a_seguir_sao_a_mesma_morada`, com o pin primeiro.
     ("morada: o texto depois do pin perde-se", ENTREGA_NO_AGR,
-     "        and _e_de_morada(texto)\n    ):\n        # O pin chegou primeiro",
-     "        and not texto\n    ):\n        # O pin chegou primeiro",
+     '    if escolha.get("modo") == tls.LEVANTAMENTO or (falta == MODALIDADE and not logo_a_seguir):',
+     '    if escolha.get("modo") == tls.LEVANTAMENTO or falta is None or (falta == MODALIDADE and not logo_a_seguir):',
+     AGR_UNIT),
+    # `test_tocar_num_ponto_antigo_muda_para_levantamento`: o resumo voltava igual, com a taxa.
+    ("morada: tocar num ponto nao muda para levantamento",
+     "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
+     '    if deps.entrega and escolha_de(estado).get("modo") == ENTREGA:',
+     '    if deps.entrega and escolha_de(estado).get("modo") == "":',
      AGR_UNIT),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #

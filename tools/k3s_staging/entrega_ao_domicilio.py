@@ -11,7 +11,7 @@ quatro minutos, a qualquer hora.
 6. a localizacao do WhatsApp e a rua escrita ficam na **mesma** morada, cifradas;
 7. a rua nao esta na conversa guardada do AGR nem nos registos;
 8. «Confirmar»: uma encomenda de entrega, com a taxa no total e a morada presa a ela;
-9. «ja paguei» poe a encomenda a espera do dono, e so entao ele le a morada, com a linha de auditoria.
+9. «ja paguei», o dono confirma o pagamento, e com a encomenda paga le a morada, com a linha de auditoria.
 
 **O que muda em `staging`.** Fica **uma encomenda sintetica** do `stg-carregador`, com uma unidade presa, e o contacto
 dela: a base nao deixa apaga-las. As zonas desligam-se no fim, e a loja volta a so levantar.
@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import aplicar, carrinho, consulta, conversa, dados_do_cliente, entregas, jornada, stock, valores
+from . import aplicar, carrinho, consulta, conversa, dados_do_cliente, entregas, jornada, pagamento, stock, valores
 
 TEMPO_S = 1200
 
@@ -73,22 +73,22 @@ def da_escolha_a_morada(cliente, norte):
 def a_encomenda(cliente, norte, r):
     tocar_no_id(cliente, ids_de(r, "confirm:")[0])
     esperar(lambda: encomendas(cliente), 60)
-    feitas = sql("/*q:entrega*/ SELECT order_id, entrega_modo, entrega_minor, total_minor, numero_publico "
+    feitas = sql("/*q:entrega*/ SELECT id, entrega_modo, entrega_minor, total_minor, numero_publico "
                  "FROM platform.orders_mirror WHERE contact_id = '%s';" % cliente.contacto)
     exigir("uma encomenda de entrega com a taxa", len(feitas) == 1 and feitas[0][1] == "entrega" and
            int(feitas[0][2]) == int(norte["precoMinor"]) < int(feitas[0][3]), "nao nasceu, ou nao leva a taxa",
            encomendas=len(feitas), numeros=[l[4] for l in feitas])
     presas = [m[3] for m in moradas(cliente)]
     exigir("a morada fica presa a encomenda", presas == [feitas[0][0]], "a morada nao ficou na encomenda", moradas=len(presas))
-    # O dono le a morada nos estados em que precisa dela, e uma encomenda por pagar ainda nao e um deles.
     escrever(cliente, "ja paguei")
+    confirmar_como_o_dono(cliente)
 
     def estado():
         return um("/*q:estado*/ SELECT estado FROM platform.orders_mirror WHERE contact_id = '%s';" % cliente.contacto)
 
-    esperar(lambda: estado() == "pendente_confirmacao", 60)
-    exigir("a encomenda espera pelo dono", estado() == "pendente_confirmacao", "o aviso de pagamento nao a mudou",
-           estado=estado())
+    # O dono le a morada nos estados em que precisa dela, e uma encomenda por pagar nao e um deles.
+    esperar(lambda: estado() == "paga", 60)
+    exigir("a encomenda fica paga", estado() == "paga", "a confirmacao do dono nao chegou a encomenda", estado=estado())
     lida = no_com("/internal/order-address", order_id=feitas[0][0])
     vistas = int(um("/*q:auditoria*/ SELECT count(*) FROM platform.audit_log WHERE tenant_id = '%s' "
                     "AND action = 'order.address_view' AND actor_id = '%s' AND criado_at > '%s';"
@@ -128,7 +128,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("entrega-ao-domicilio: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    medir_a_entrega()\n")
-    partes = (stock, carrinho, consulta, dados_do_cliente, entregas)
+    partes = (stock, carrinho, consulta, pagamento, dados_do_cliente, entregas)
     medicoes = "".join(p.MEDICAO for p in partes) + MEDICAO
     return texto.replace(conversa.ANCORA, medicoes + "\n\n" + conversa.ANCORA)
 
