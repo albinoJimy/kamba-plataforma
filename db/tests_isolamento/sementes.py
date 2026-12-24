@@ -1269,6 +1269,23 @@ def _resposta_do_agr(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _lembrete(cursor, tenant_id: str, canario: str) -> None:
+    """Um lembrete emitido (KAM-438). O canario vai na `chave`, o unico texto livre.
+
+    Em dois passos, como o modulo: o `INSERT` do `kamba_app` nao tem a `chave`, e com ela
+    a escrita cruzada morria por privilegio e nao pela politica.
+    """
+    cursor.execute(
+        "INSERT INTO platform.reminders (tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate) "
+        f"VALUES (%s, {_UM_CONTACTO}, 'marcacao', gen_random_uuid(), now(), now(), now() + interval '1 day')",
+        (tenant_id, tenant_id),
+    )
+    cursor.execute(
+        "UPDATE platform.reminders SET estado = 'emitido', chave = %s, tratado_at = now() WHERE tenant_id = %s",
+        (canario, tenant_id),
+    )
+
+
 def _pedido_de_orcamento(cursor, tenant_id: str, canario: str) -> None:
     """Um pedido de orcamento do tenant (KAM-123). O canario vai no `sku`.
 
@@ -2121,6 +2138,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "agent_replies"): Receita(
         _resposta_do_agr, "texto", "entregue_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
+    # KAM-438: a fila de lembretes, com `UPDATE` por coluna.
+    ("platform", "reminders"): Receita(
+        _lembrete, "chave", "proxima_at", "2099-01-01T00:00:00+00:00", semeador="admin",
+    ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
     ("platform", "agent_messages"): Receita(
@@ -2757,6 +2778,8 @@ ORDEM = (
     # KAM-224: a resposta do AGR aponta o contacto e a conversa, pelo que vem
     # depois dos dois; ninguem a aponta.
     ("platform", "agent_replies"),
+    # KAM-438: o lembrete aponta o contacto; ninguem o aponta.
+    ("platform", "reminders"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),

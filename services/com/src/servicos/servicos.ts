@@ -58,6 +58,7 @@ import {
   type Marcacao,
   type Opcao,
   type PrecoTipo,
+  type Remarcacao,
   type Resultado,
   type Servico,
   type ServicosModule,
@@ -92,6 +93,8 @@ import {
 } from "./disponibilidade.ts";
 import { HORIZONTE_DE_DIAS, VARRIMENTOS_POR_PEDIDO, eUuid } from "./contrato.ts";
 import { checkEntitlement, consumeLimit } from "@kamba/core-ts/ten";
+import { lembretesLigados } from "../lembretes/contrato.ts";
+import { lembretesDasMarcacoes } from "../lembretes/marcacoes.ts";
 import { lerSlotId, type Slot } from "./slots.ts";
 
 /**
@@ -217,6 +220,7 @@ export function servicosComPortasReais(
     ...(agora === undefined ? {} : { agora }),
     emitirBookingCreated,
     emitirBookingCancelled,
+    lembretes: lembretesLigados(process.env) ? lembretesDasMarcacoes(process.env) : null,
     entitlement: (cliente, tenantId, modulo) =>
       checkEntitlement(cliente as never, tenantId, modulo),
     consumir: (cliente, tenantId, chave, quantidade, idempotencyKey) =>
@@ -284,6 +288,13 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
     for (const recurso of [...new Set(recursos)].sort()) {
       await cliente.query(SQL_TRANCAR_RECURSO, [tenantId, recurso]);
     }
+  }
+
+  /** Marca o lembrete e diz se o cliente vai recebê-lo. Sem fila, nada se promete. */
+  async function lembrar(cliente: ClienteSql, tenantId: string, m: Marcacao): Promise<boolean> {
+    if (opcoes.lembretes === null) return false;
+    await opcoes.lembretes.marcar(cliente, tenantId, m, agora());
+    return opcoes.lembretes.prometido(cliente, tenantId, m);
   }
 
   return {
@@ -514,7 +525,9 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
         if (marcacao.contactId !== contactId) return erro("NOT_FOUND");
         // Já confirmada: as outras 49 chamadas do critério 4 devolvem a mesma.
         if (marcacao.estado === "confirmada") {
-          return ok({ marcacao, confirmou: false, eventoId: null });
+          const lembrete =
+            (await opcoes.lembretes?.prometido(cliente, tenantId, marcacao)) ?? false;
+          return ok({ marcacao, confirmou: false, eventoId: null, lembrete });
         }
         if (marcacao.estado === "expirada") return erro("HOLD_EXPIRED");
         if (marcacao.estado !== "hold") return erro("NOT_FOUND");
@@ -546,7 +559,8 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
           opcoes.emitirBookingCreated === null
             ? null
             : await opcoes.emitirBookingCreated(cliente, tenantId, feita);
-        return ok({ marcacao: feita, confirmou: true, eventoId });
+        const lembrete = await lembrar(cliente, tenantId, feita);
+        return ok({ marcacao: feita, confirmou: true, eventoId, lembrete });
       }).catch((falha: unknown) => {
         if (falha instanceof HoldVencidoError) {
           return erro<Confirmacao>("HOLD_EXPIRED");
@@ -563,10 +577,10 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
         const linha = rows[0];
         if (linha === undefined) return erro("NOT_FOUND");
         const marcacao = marcacaoDe(linha);
-        // **Emite**, e o critério 5 não o pede: sem um evento de cancelamento,
-        // o agendador de lembretes (KAM-048) continua a achar que a marcação
-        // existe e envia um *template utility* pago a lembrar o que o cliente
-        // cancelou. Na mesma transacção, como tudo o que vai pelo outbox.
+        await opcoes.lembretes?.desmarcar(cliente, tenantId, marcacao.bookingId);
+        // **Emite**, e o critério 5 não o pede: quem ouve `booking.created` tem
+        // de saber que a marcação acabou. Na mesma transacção, como tudo o que
+        // vai pelo outbox.
         if (opcoes.emitirBookingCancelled !== null) {
           await opcoes.emitirBookingCancelled(
             cliente,
@@ -583,7 +597,7 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
       ctx: Ctx,
       bookingId: string,
       slotId: string,
-    ): Promise<Resultado<Marcacao>> {
+    ): Promise<Resultado<Remarcacao>> {
       const { tenantId, contactId } = exigirCtx(ctx);
       if (!eUuid(bookingId)) return erro("VALIDATION_ERROR");
       const slot = lerSlotId(opcoes.segredoDosSlots, tenantId, slotId);
@@ -593,7 +607,7 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
       // abre-a, e qualquer falha a seguir — incluindo a sobreposição do slot
       // novo — desfaz o cancelamento: «falha injectada deixa a marcação
       // original intacta» é o `ROLLBACK`, e não um passo de compensação.
-      return opcoes.comTenant<Resultado<Marcacao>>(tenantId, async (cliente) => {
+      return opcoes.comTenant<Resultado<Remarcacao>>(tenantId, async (cliente) => {
         await cliente.query(SQL_TRANCAR_CONTACTO, [tenantId, contactId]);
         await varrer(cliente);
 
@@ -627,14 +641,16 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
         // para evitar. Ver a nota do `trancar`.
         await trancar(cliente, tenantId, [original.resourceId, slot.resourceId]);
 
-        // Os dois eventos de uma remarcação feita, nascida de um hold ou não.
+        // Os lembretes e os dois eventos de uma remarcação feita, nascida de um
+        // hold ou não: o da hora antiga sai da fila, e entra o da hora nova.
         const fecharRemarcacao = async (
           cli: ClienteSql,
           marcacao: Marcacao,
-        ): Promise<Marcacao> => {
+        ): Promise<Remarcacao> => {
+          await opcoes.lembretes?.desmarcar(cli, tenantId, original.bookingId);
+          const lembrete = await lembrar(cli, tenantId, marcacao);
           // Uma remarcação de uma marcação **confirmada** produz outra
-          // confirmada: o KAM-048 tem de reagendar o lembrete para a hora nova,
-          // e sem `booking.created` o que ele tem é o da hora antiga.
+          // confirmada, e quem ouve `booking.created` tem de a conhecer.
           if (
             original.estado === "confirmada" &&
             opcoes.emitirBookingCreated !== null
@@ -649,7 +665,7 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
               "cancelado_pelo_cliente",
             );
           }
-          return marcacao;
+          return { ...marcacao, lembrete };
         };
 
         const cancelada = await cliente.query(SQL_CANCELAR, [bookingId, contactId]);
@@ -716,7 +732,7 @@ export function criarServicosModule(opcoes: Opcoes): ServicosModule {
         }
       }).catch((falha: unknown) => {
         if (falha instanceof SlotOcupadoNaRemarcacaoError) {
-          return erro<Marcacao>("SLOT_TAKEN");
+          return erro<Remarcacao>("SLOT_TAKEN");
         }
         throw falha;
       });

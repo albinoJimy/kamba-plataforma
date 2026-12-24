@@ -39,6 +39,7 @@ import {
   type ClienteSql,
   type Ctx,
   type Marcacao,
+  type PortaDosLembretes,
 } from "../src/servicos/index.ts";
 
 const SEGREDO = randomBytes(32);
@@ -97,7 +98,7 @@ interface Ensaio {
  */
 function ensaio(
   respostas: Array<[(sql: string) => boolean, unknown]>,
-  opcoes: { permitido?: boolean; aceite?: boolean } = {},
+  opcoes: { permitido?: boolean; aceite?: boolean; lembretes?: PortaDosLembretes } = {},
 ): Ensaio {
   const consumos: string[] = [];
   const sqls: string[] = [];
@@ -125,6 +126,7 @@ function ensaio(
       cancelados.push({ bookingId, motivo });
       return "evento-de-cancelamento";
     },
+    lembretes: opcoes.lembretes ?? null,
     agora: () => new Date("2026-11-02T08:00:00.000Z"),
     segredoDosSlots: SEGREDO,
     entitlement: async () => ({ permitido: opcoes.permitido ?? true }),
@@ -699,4 +701,71 @@ test("confirmar gasta uma marcacao se prender nao gastou, e recusa sem saldo", a
     erro: "LIMIT_EXCEEDED",
   });
   assert.ok(!sem.sqls.includes(SQL_CONFIRMAR_HOLD));
+});
+
+// ------------------------------------------------------------ lembretes (KAM-438)
+
+/** A porta dos lembretes, a escrever por ordem o que lhe pedem. */
+function lembretesDeEnsaio(prometido = true): { porta: PortaDosLembretes; feito: string[] } {
+  const feito: string[] = [];
+  const porta: PortaDosLembretes = {
+    marcar: async (_c, _t, m) => void feito.push(`marcar ${m.bookingId}`),
+    desmarcar: async (_c, _t, id) => void feito.push(`desmarcar ${id}`),
+    prometido: async () => prometido,
+  };
+  return { porta, feito };
+}
+
+test("confirmar marca o lembrete e diz se se pode prometer, tambem na repeticao", async () => {
+  const confirmada = linha({ estado: "confirmada", hold_expires_at: null, version: 2 });
+  for (const prometido of [true, false]) {
+    const { porta, feito } = lembretesDeEnsaio(prometido);
+    const primeira = await ensaio(
+      [
+        [e(SQL_MARCACAO_POR_HOLD), [linha()]],
+        [e(SQL_CONFIRMAR_HOLD), [confirmada]],
+      ],
+      { lembretes: porta },
+    ).modulo.confirmBooking(CTX, String(confirmada["hold_id"]));
+    assert.deepEqual(feito, [`marcar ${confirmada["booking_id"]}`]);
+    assert.equal(primeira.tipo === "ok" && primeira.valor.lembrete, prometido);
+
+    const segunda = await ensaio([[e(SQL_MARCACAO_POR_HOLD), [confirmada]]], {
+      lembretes: porta,
+    }).modulo.confirmBooking(CTX, String(confirmada["hold_id"]));
+    assert.equal(segunda.tipo === "ok" && segunda.valor.lembrete, prometido);
+    assert.equal(feito.length, 1, "a repeticao nao marca outra vez");
+  }
+});
+
+test("sem a fila ligada nao se promete lembrete nenhum", async () => {
+  const confirmada = linha({ estado: "confirmada", hold_expires_at: null, version: 2 });
+  const r = await ensaio([
+    [e(SQL_MARCACAO_POR_HOLD), [linha()]],
+    [e(SQL_CONFIRMAR_HOLD), [confirmada]],
+  ]).modulo.confirmBooking(CTX, String(confirmada["hold_id"]));
+  assert.equal(r.tipo === "ok" && r.valor.lembrete, false);
+});
+
+test("cancelar desmarca; remarcar desmarca a antiga e marca a nova", async () => {
+  const antiga = linha({ estado: "confirmada", hold_expires_at: null });
+  const nova = linha({ booking_id: "77777777-7777-4777-8777-777777777777", estado: "confirmada", hold_expires_at: null });
+  const cancelar = lembretesDeEnsaio();
+  await ensaio([[e(SQL_CANCELAR), [linha({ estado: "cancelada", hold_expires_at: null })]]], {
+    lembretes: cancelar.porta,
+  }).modulo.cancelBooking(CTX, String(antiga["booking_id"]));
+  assert.deepEqual(cancelar.feito, [`desmarcar ${antiga["booking_id"]}`]);
+
+  const remarcar = lembretesDeEnsaio();
+  const r = await ensaio(
+    [
+      [e(SQL_MARCACAO), [antiga]],
+      [e(SQL_SLOT_OFERECIVEL), [{ oferecivel: true }]],
+      [e(SQL_CANCELAR), [linha({ estado: "cancelada", hold_expires_at: null })]],
+      [e(SQL_REMARCAR), [nova]],
+    ],
+    { lembretes: remarcar.porta },
+  ).modulo.rescheduleBooking(CTX, String(antiga["booking_id"]), SLOT_ID);
+  assert.deepEqual(remarcar.feito, [`desmarcar ${antiga["booking_id"]}`, `marcar ${nova["booking_id"]}`]);
+  assert.equal(r.tipo === "ok" && r.valor.lembrete, true);
 });

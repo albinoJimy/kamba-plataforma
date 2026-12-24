@@ -325,6 +325,20 @@ describe("a resposta do AGR contra a base", () => {
       assert.equal((await consumir(CONSUMIDOR_DO_OUTBOUND, outro)).desfecho, "aplicado");
       assert.equal(graph.envios - antes, 0);
     });
+
+    it("uma resposta com a validade passada não chama a Meta e fica por entregar (KAM-438)", async () => {
+      const c = await conversaNova("resposta-caducada");
+      const reply = await turno(c, "wamid.cad:0");
+      await admin.query("UPDATE platform.agent_replies SET validade_ate = now() - interval '1 second' WHERE reply_id = $1", [
+        reply,
+      ]);
+      const [envelope] = await envelopes(c.tenant);
+      const antes = graph.envios;
+      assert.equal((await consumir(CONSUMIDOR_DO_OUTBOUND, envelope!)).desfecho, "aplicado");
+      assert.equal(graph.envios - antes, 0);
+      assert.deepEqual(await enviadas(c.tenant), []);
+      assert.equal(await entregue(reply!), false);
+    });
   });
 
   describe("no máximo uma vez, e o reenvio uma vez (KAM-015, KAM-227)", () => {

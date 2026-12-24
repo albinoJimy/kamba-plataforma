@@ -984,6 +984,8 @@ class TestConvencoes(ComBase):
                 ("refund_cases", "id", "uuid", "gen_random_uuid()"),
                 # KAM-404: a decisao do dono sobre o caso.
                 ("refund_decisions", "id", "uuid", "gen_random_uuid()"),
+                # KAM-438: a fila de lembretes («ref» < «rem» < «rev»).
+                ("reminders", "reminder_id", "uuid", "gen_random_uuid()"),
                 # KAM-089 (0048): o caso de revisao e o registo de decisoes,
                 # pela regra geral. Entre o caso de reembolso e a decisao de
                 # screening («ref» < «rev» < «scr»).
@@ -1648,7 +1650,10 @@ class TestConvencoes(ComBase):
              # KAM-404 (revisao das devolucoes e do extracto). Pelos indices que
              # comecam pelo `tenant_id`: o `refund_decisions_caso_idx` e o
              # `bank_entries_estado_idx`. **Com** FK.
-             "refund_decisions", "bank_entries"},
+             "refund_decisions", "bank_entries",
+             # KAM-438 (revisao da fila de lembretes). Pela
+             # `reminders_referencia_uq (tenant_id, tipo, referencia_id)`. **Com** FK.
+             "reminders"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2400,7 +2405,10 @@ class TestConvencoes(ComBase):
         # `refund_decisions_caso_do_mesmo_tenant_fk` e
         # `bank_entries_encomenda_do_mesmo_tenant_fk`: nem a decisao nem a entrada
         # apontam para outra loja.
-        self.assertEqual(len(linhas), 138)
+        #
+        # **140** desde a revisao da fila de lembretes (KAM-438): a
+        # `reminders_tenant_fk` e a composta `reminders_contact_fk`.
+        self.assertEqual(len(linhas), 140)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

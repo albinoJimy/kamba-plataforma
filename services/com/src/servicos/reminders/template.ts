@@ -121,10 +121,10 @@ export class InicioInvalidoError extends Error {
  * `132000` da Graph API, e descobri-lo aqui custa um ensaio em vez de uma
  * mensagem paga.
  *
- * **Lança para um `inicio_at` inválido**, ao contrário do `instanteDoLembrete`
- * do `schedule.ts`, que devolve `null`. A assimetria é deliberada e as duas
+ * **Lança para um `inicio_at` inválido**, ao contrário do `agendamentoDaMarcacao`
+ * do `schedule.ts`, que devolve um motivo. A assimetria é deliberada e as duas
  * escolhas são a certa no sítio onde estão: lá a pergunta é «agendo?», e um
- * `null` responde-lhe; aqui já se decidiu enviar, e devolver um parâmetro vazio
+ * motivo responde-lhe; aqui já se decidiu enviar, e devolver um parâmetro vazio
  * era mandar um *template* pago com um espaço no lugar da data.
  */
 export function parametrosDoLembrete(
@@ -183,12 +183,15 @@ export const CORPO_DO_TEMPLATE =
  * `PARAMETROS_DO_LEMBRETE`.
  */
 export function textoDoLembrete(factos: FactosDaMarcacao): string {
-  const parametros = parametrosDoLembrete(factos);
-  let texto = CORPO_DO_TEMPLATE;
-  for (let i = 0; i < parametros.length; i += 1) {
-    texto = texto.split(`{{${i + 1}}}`).join(parametros[i] as string);
-  }
-  return texto;
+  return corpoComParametros(parametrosDoLembrete(factos));
+}
+
+/** O corpo aprovado com as posições preenchidas: o que o cliente lê, livre ou por *template*. */
+export function corpoComParametros(parametros: readonly string[]): string {
+  return parametros.reduce(
+    (texto, valor, i) => texto.split(`{{${i + 1}}}`).join(valor),
+    CORPO_DO_TEMPLATE,
+  );
 }
 
 /**

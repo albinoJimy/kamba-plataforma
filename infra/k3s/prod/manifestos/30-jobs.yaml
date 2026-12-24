@@ -280,6 +280,148 @@ items:
   - apiVersion: "v1"
     kind: "ConfigMap"
     metadata:
+      name: "lembretes-segredos"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "lembretes"
+    data:
+      segredos.env: "# Gerado por `python -m k3s_staging gerar` (KAM-294): o molde do lancador, sem nenhum valor.\n# Os valores leem-se de /run/kamba/valores, um ficheiro por chave, do Secret `kamba-prod-valores`.\nIFS= read -r KAMBA_SECRET_DB_APP_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_APP_PASSWORD || :\nIFS= read -r KAMBA_SECRET_DB_BATCH_PASSWORD < /run/kamba/valores/KAMBA_SECRET_DB_BATCH_PASSWORD || :\nKAMBA_COM_DB_URL=\"postgresql://kamba_app:${KAMBA_SECRET_DB_APP_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_PUBLICADOR_DB_URL=\"postgresql://kamba_batch:${KAMBA_SECRET_DB_BATCH_PASSWORD:?}@postgres:5432/kamba_platform\"\nKAMBA_COM_DB_URL=\"${KAMBA_COM_DB_URL:?}\"\nKAMBA_COM_OPS_DB_URL=\"${KAMBA_PUBLICADOR_DB_URL:?}\"\nunset KAMBA_PUBLICADOR_DB_URL KAMBA_SECRET_DB_APP_PASSWORD KAMBA_SECRET_DB_BATCH_PASSWORD\n"
+  - apiVersion: "batch/v1"
+    kind: "CronJob"
+    metadata:
+      name: "lembretes"
+      namespace: "kamba-prod"
+      labels:
+        app.kubernetes.io/name: "lembretes"
+      annotations:
+        kamba/imagem: "services/com/Dockerfile"
+    spec:
+      suspend: true
+      schedule: "*/5 * * * *"
+      timeZone: "Etc/UTC"
+      concurrencyPolicy: "Forbid"
+      startingDeadlineSeconds: 240
+      successfulJobsHistoryLimit: 1
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 0
+          activeDeadlineSeconds: 240
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: "lembretes"
+                kamba/rede-data: "sim"
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - name: "lembretes"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "/bin/sh"
+                    - "/run/kamba/lancador.sh"
+                    - "/usr/local/bin/docker-entrypoint.sh"
+                  args:
+                    - "node"
+                    - "services/com/src/lembretes/varrer.ts"
+                  env:
+                    - name: "KAMBA_DEFINICOES_DA_LOJA"
+                      value: "desligada"
+                    - name: "KAMBA_ENV"
+                      value: "prod"
+                    - name: "KAMBA_LEMBRETES"
+                      value: "desligada"
+                    - name: "NODE_ENV"
+                      value: "production"
+                  resources:
+                    limits:
+                      cpu: "1000m"
+                      memory: "512Mi"
+                    requests:
+                      cpu: "100m"
+                      memory: "256Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 1000
+                    runAsNonRoot: true
+                    runAsUser: 1000
+                    seccompProfile:
+                      type: "RuntimeDefault"
+                  volumeMounts:
+                    - mountPath: "/tmp"
+                      name: "memoria-0"
+                    - mountPath: "/run/kamba"
+                      name: "segredos"
+                      readOnly: true
+                    - mountPath: "/run/base-preparada"
+                      name: "base"
+                      readOnly: true
+              dnsPolicy: "None"
+              enableServiceLinks: false
+              initContainers:
+                - name: "espera-pela-base"
+                  imagePullPolicy: "IfNotPresent"
+                  command:
+                    - "timeout"
+                    - "360"
+                    - "/bin/sh"
+                    - "-c"
+                    - "until pg_isready -q -h postgres -p 5432 -t 2; do sleep 1; done"
+                  resources:
+                    limits:
+                      cpu: "250m"
+                      memory: "64Mi"
+                    requests:
+                      cpu: "25m"
+                      memory: "32Mi"
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    capabilities:
+                      drop:
+                        - "ALL"
+                    readOnlyRootFilesystem: true
+                    runAsGroup: 65534
+                    runAsNonRoot: true
+                    runAsUser: 65534
+                    seccompProfile:
+                      type: "RuntimeDefault"
+              restartPolicy: "Never"
+              securityContext:
+                fsGroup: 1000
+                runAsNonRoot: true
+                seccompProfile:
+                  type: "RuntimeDefault"
+              volumes:
+                - emptyDir:
+                    medium: "Memory"
+                    sizeLimit: "64Mi"
+                  name: "memoria-0"
+                - name: "segredos"
+                  projected:
+                    defaultMode: 288
+                    sources:
+                      - configMap:
+                          name: "lembretes-segredos"
+                      - secret:
+                          items:
+                            - key: "KAMBA_SECRET_DB_APP_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_APP_PASSWORD"
+                            - key: "KAMBA_SECRET_DB_BATCH_PASSWORD"
+                              path: "valores/KAMBA_SECRET_DB_BATCH_PASSWORD"
+                          name: "kamba-prod-valores"
+                      - configMap:
+                          name: "lancador"
+                - configMap:
+                    name: "base-preparada"
+                    optional: false
+                  name: "base"
+  - apiVersion: "v1"
+    kind: "ConfigMap"
+    metadata:
       name: "retencao-e-purga-segredos"
       namespace: "kamba-prod"
       labels:

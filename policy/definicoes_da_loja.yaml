@@ -58,6 +58,24 @@ definicoes:
     minimo: 1
     maximo: 30
 
+  # Se a loja lembra as marcacoes ao cliente (KAM-438). Desligada, nenhum lembrete
+  # se marca, os que estavam marcados nao saem, e o Assistente deixa de prometer um
+  # aviso. So tem efeito com a flag `KAMBA_LEMBRETES` da plataforma ligada.
+  - chave: lembretes.marcacao
+    tipo: booleano
+    omissao: true
+
+  # Quantas horas antes da marcacao sai o lembrete. A omissao e a do KAM-048. O
+  # minimo e o limiar abaixo do qual uma marcacao ja nao leva lembrete (2 h); o
+  # maximo sao tres dias, para o aviso nao chegar cedo de mais para servir. Vale
+  # para as marcacoes feitas depois da mudanca: as outras guardam a hora que tinham.
+  - chave: lembretes.marcacao_antecedencia_h
+    tipo: inteiro
+    unidade: horas
+    omissao: 24
+    minimo: 2
+    maximo: 72
+
   # Por onde o cliente pode pagar (KAM-400). So conta um meio que a loja activou, que a
   # plataforma oferece (`COM_MEIOS_DE_PAGAMENTO`) e cuja conta existe: a transferencia
   # pede a conta manual com as instrucoes, o Multicaixa Express a do facilitador, e o

@@ -54,6 +54,23 @@ export const PRAZO_DA_DEVOLUCAO = {
   maximo: 30,
 } as const satisfies Definicao;
 
+/** Se a loja lembra as marcações ao cliente (KAM-438). */
+export const LEMBRAR_MARCACOES = {
+  chave: "lembretes.marcacao",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+
+/** Quantas horas antes da marcação sai o lembrete (KAM-438). */
+export const ANTECEDENCIA_DO_LEMBRETE = {
+  chave: "lembretes.marcacao_antecedencia_h",
+  tipo: "inteiro",
+  unidade: "horas",
+  omissao: 24,
+  minimo: 2,
+  maximo: 72,
+} as const satisfies Definicao;
+
 /** Os meios por onde a loja recebe (KAM-400). O COM recusa activar um sem a conta dele. */
 export const PAGAMENTO_TRANSFERENCIA = {
   chave: "pagamento.transferencia",
@@ -80,6 +97,8 @@ export const PAGAMENTO_NUMERARIO_ENTREGA = {
 export const CATALOGO: readonly Definicao[] = [
   SILENCIO_DO_DONO,
   PRAZO_DA_DEVOLUCAO,
+  LEMBRAR_MARCACOES,
+  ANTECEDENCIA_DO_LEMBRETE,
   PAGAMENTO_TRANSFERENCIA,
   PAGAMENTO_MULTICAIXA_EXPRESS,
   PAGAMENTO_NUMERARIO_LOJA,

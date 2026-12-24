@@ -1410,8 +1410,12 @@ def compose(deps: Dependencias):
             # condicao anterior dizia «A sua marcacao ficou registada» a quem
             # acabou de **cancelar**. Medido pela revisao adversarial
             # (`ANALISE-40`, achado 12).
-            frase = _FRASE_DO_DESFECHO.get(str(dados.get("estado") or ""))
+            desfecho = str(dados.get("estado") or "")
+            frase = _FRASE_DO_DESFECHO.get(desfecho)
             if frase:
+                # O aviso so se promete quando o COM diz que ele vai sair (KAM-438).
+                if desfecho == "confirmada" and dados.get("lembrete") is True:
+                    frase = f"{frase} {_PROMESSA_DO_AVISO}"
                 blocos.append({"type": "text", "text": frase})
 
         if not blocos:
@@ -1455,11 +1459,12 @@ def _mostrar_de(oferta: Mapping[str, str], facts: Sequence[Any]) -> list[str]:
 #: desfecho de uma escrita que este grafo faca — o `hold` e intermedio e a
 #: expiracao e do varrimento (`servicos.expirar_holds`, KAM-048).
 _FRASE_DO_DESFECHO: Final = {
-    "confirmada": (
-        "A sua marcação ficou registada. Vai receber um aviso antes da hora."
-    ),
+    "confirmada": "A sua marcação ficou registada.",
     "cancelada": "A sua marcação foi cancelada.",
 }
+#: So com `lembrete: true` no resultado da tool: a loja tem lembretes ligados e ha
+#: como enviar este (KAM-438).
+_PROMESSA_DO_AVISO: Final = "Vai receber um aviso antes da hora."
 
 #: O que a Rececionista diz quando a intencao sai das nove, ou quando a guarda
 #: de entrada recusa o turno.

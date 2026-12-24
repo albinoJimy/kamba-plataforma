@@ -409,6 +409,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "refund_cases", "tenant_id"),
                 # KAM-404: o que o dono decidiu do caso.
                 ("platform", "refund_decisions", "tenant_id"),
+                # KAM-438: a fila de lembretes («ref» < «rem» < «rev»).
+                ("platform", "reminders", "tenant_id"),
                 # KAM-089: a fila de revisao, entre o reembolso e o screening
                 # («ref» < «rev» < «scr»), e as duas tabelas dela por ordem.
                 ("platform", "review_case", "tenant_id"),
@@ -824,6 +826,8 @@ class TestCatalogoReal(ComBase):
                 ("refund_cases", "tenant_iso", "ALL", "{public}"),
                 # KAM-404.
                 ("refund_decisions", "tenant_iso", "ALL", "{public}"),
+                # KAM-438: a fila de lembretes («rem» < «res»).
+                ("reminders", "tenant_iso", "ALL", "{public}"),
                 # KAM-047: as duas ultimas do `servicos`, e vem **antes** das
                 # duas de `tenant_channels` — a ordem e por nome de tabela, e
                 # `resources` < `services` < `tenant_channels`. A `tenant_channels`
@@ -1102,6 +1106,8 @@ class TestCatalogoReal(ComBase):
              "refund_cases",
              # KAM-404: a decisao do dono.
              "refund_decisions",
+             # KAM-438: a fila de lembretes.
+             "reminders",
              # KAM-089: a fila de revisao.
              "review_case",
              "review_decision_log",

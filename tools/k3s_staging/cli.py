@@ -13,7 +13,7 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     aplicar, atendimento, cancelar, carrinho, consulta, conversa, definicoes, entregas, escolhas, fonte, gerar, instalacao, jobs,
-    jornada, levantamento, lint, pagamento, passagem_falhada, reembolsos, stock, valores, yaml_estrito,
+    jornada, lembretes, levantamento, lint, pagamento, passagem_falhada, reembolsos, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -52,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
     jornada.argumentos(q)
+    m = comandos.add_parser("lembretes", help="um lembrete depois de um reinicio em staging, no no: medicao, nao gate (KAM-438)")
+    jornada.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
@@ -99,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
             return levantamento.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":
             return reembolsos.comando(raiz, opcoes)
+        if opcoes.comando == "lembretes":
+            return lembretes.comando(raiz, opcoes)
         if opcoes.comando == "pagamento":
             return pagamento.comando(raiz, opcoes)
         if opcoes.comando == "gerar":

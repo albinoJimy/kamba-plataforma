@@ -429,7 +429,7 @@ textos:
 
   # KAM-400: o meio de pagamento. *Proposta*, por aprovar pelo fundador antes de ligar a
   # `KAMBA_MEIOS_DE_PAGAMENTO` em producao. O `{meio}` e um dos quatro nomes do
-  # `MEIO_POR_EXTENSO` (dicionario §3.100).
+  # `MEIO_POR_EXTENSO` (dicionario §3.101).
   - id: vendedor_meio_qual_meio
     texto: "Como quer pagar? O pedido fica registado quando escolher."
     accao_seguinte: "tocar numa das formas de pagamento da mesma mensagem"
@@ -640,6 +640,26 @@ textos:
     accao_seguinte: "pedir uma marcação ou informações"
     copias:
       - "services/agr/src/kamba_agr/verticais/servicos/nos.py#MSG_NAO_ENTENDI"
+
+  - id: servicos_marcacao_registada
+    texto: "A sua marcação ficou registada."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#_FRASE_DO_DESFECHO.confirmada"
+
+  # So quando o COM diz que o lembrete vai sair (KAM-438).
+  - id: servicos_aviso_prometido
+    texto: "Vai receber um aviso antes da hora."
+    parte_de: servicos_marcacao_registada
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#_PROMESSA_DO_AVISO"
+
+  # O corpo do *template* `lembrete_marcacao` e o da mensagem livre: sao o mesmo.
+  - id: servicos_lembrete_da_marcacao
+    texto: "Lembrete: tem marcação de {{1}} no dia {{2}} às {{3}}. Para remarcar ou cancelar, responda a esta mensagem."
+    accao_seguinte: "responder à mensagem para remarcar ou cancelar"
+    copias:
+      - "services/com/src/servicos/reminders/template.ts#CORPO_DO_TEMPLATE"
 
   # --- Pagamento por referencia (AGR) -------------------------------------------
   - id: pagamento_abertura

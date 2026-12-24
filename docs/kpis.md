@@ -107,7 +107,7 @@ Um limiar muda num PR ao `config/kpis.yaml`, com a linha deste registo a dizer p
 | O agendador que chama o `executar` de noite e o `reactivar` a cada minuto | KAM-078 (o mesmo do `kamba_core.retencao`) |
 | A porta real do orçamento LiteLLM (o `OrcamentoLlm` só tem o duplo dos ensaios) | KAM-030 |
 | A porta real do aviso ao dono (a `AvisoAoDono` só tem o duplo), e o aviso de cada sinal | KAM-115 |
-| A suspensão das automações de um dormente: os lembretes de agendamento do KAM-048 (`services/com/src/servicos/reminders/`) continuam a sair | sem ticket; a decisão de os suspender é de produto |
+| A suspensão das automações de um dormente: os lembretes de agendamento do KAM-048 (`services/com/src/servicos/reminders/`) continuam a sair a clientes já marcados, desde o KAM-438 pela fila `platform.reminders` | sem ticket; a decisão de os suspender é de produto |
 | Um papel só de leitura para o Grafana: hoje só o `kamba_batch` lê as vistas entre tenants, e tem escrita a mais para ser credencial de painel | KAM-080 (o Grafana e as fontes são dele) |
 | Servir as três métricas e a regra de alerta agregada | quem ligar o *job* a um processo com `/metrics` |
 | Os recursos órfãos no painel | KAM-091 |

@@ -204,6 +204,8 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
             "activo = false, actor_type = 'system', actor_id = 'offboarding' WHERE tenant_id = %s"
         ),
     ),
+    # KAM-438: a fila de lembretes. Um `pendente` de uma loja encerrada nao sai.
+    Caminho("platform.reminders"),
     Caminho(
         "platform.conversations",
         ("platform.outbound_messages", "platform.handoffs", "platform.media_assets"),

@@ -5036,6 +5036,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `KAMBA_LEMBRETES` | Interruptor do KAM-438, que `prod` não liga; espera pela vertical de Serviços (KAM-435) | — |
 | `onboarding-web` | `PAINEL_PRECO_MAXIMO_KZ` | Tem omissão no código | — |
 | `onboarding-web` | `KAMBA_AGR_URL` | A conversa do dono com o Assistente (KAM-223) não está ligada em `prod` | por decidir |
 | `onboarding-web` | `KAMBA_SECRET_AGR_PAINEL_TOKEN` | Idem: só se exige com a conversa ligada (D4) | por decidir |

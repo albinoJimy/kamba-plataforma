@@ -206,6 +206,11 @@ class ComOffboarding(ComBase):
             " confirmar_variacao, linhas, total, relatorio, criado_por) "
             "VALUES (%s, repeat('a', 64), false, false, '[]', 0, '[]', 'dono')",
             (tenant,))
+        # KAM-438: um lembrete marcado.
+        self.cur.execute(
+            "INSERT INTO platform.reminders (tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate) "
+            "SELECT tenant_id, contact_id, 'marcacao', gen_random_uuid(), now(), now(), now() + interval '1 day' "
+            "  FROM platform.contacts WHERE tenant_id = %s LIMIT 1", (tenant,))
         # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a prova do encerramento
         # (`0101`), o desafio do OTP e o guia do caso, e uma revogacao do painel.
         self.cur.execute(
@@ -284,6 +289,8 @@ OPERACIONAIS_SEMEADAS = (
     "platform.painel_revogacao",
     # KAM-425 (revisao das definicoes da loja).
     "platform.tenant_settings",
+    # KAM-438 (revisao da fila de lembretes).
+    "platform.reminders",
 )
 SO_O_TENANT = (
     "platform.owner_actions", "platform.owner_phone_changes", "platform.quote_requests",

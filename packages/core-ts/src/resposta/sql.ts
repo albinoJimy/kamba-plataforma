@@ -12,7 +12,8 @@
  * Com o *template* que o AGR escolheu, quando o escolheu (`template_nome` e
  * `template_parametros`, revisão `0076` do KAM-221), e com a chave do STO da
  * imagem que sai antes do texto (`media_ref`, KAM-246), e com a lista do P13
- * (`lista` e `lista_titulo`, revisão `0106` do KAM-375).
+ * (`lista` e `lista_titulo`, revisão `0106` do KAM-375), e com a `validade_ate` de um lembrete
+ * (KAM-438).
  *
  * O `tenant_id` e o `conversation_id` repetem-se no `WHERE` de propósito: o
  * `reply_id` do evento tem de ser **desta** conversa, e não só deste tenant. A
@@ -22,7 +23,7 @@
 export const SQL_RESPOSTA_DO_WHATSAPP = `
   SELECT r.reply_id, r.chave, r.contact_id, r.conversation_id, r.texto, r.botoes,
          r.template_nome, r.template_parametros, r.media_ref, r.lista, r.lista_titulo,
-         r.turno_iniciado_em, r.entregue_at, c.channel_id, tc.phone_number_id
+         r.turno_iniciado_em, r.entregue_at, r.validade_ate, c.channel_id, tc.phone_number_id
     FROM platform.agent_replies r
     JOIN platform.conversations c
       ON c.tenant_id = r.tenant_id AND c.id = r.conversation_id

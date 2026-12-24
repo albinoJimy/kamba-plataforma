@@ -61,6 +61,14 @@ PRAZO_DA_DEVOLUCAO: Final = Inteiro(
     chave="pagamentos.prazo_devolucao_dias", unidade="dias", omissao=3, minimo=1, maximo=30
 )
 
+#: Se a loja lembra as marcacoes ao cliente (KAM-438).
+LEMBRAR_MARCACOES: Final = Booleano(chave="lembretes.marcacao", omissao=True)
+
+#: Quantas horas antes da marcacao sai o lembrete (KAM-438).
+ANTECEDENCIA_DO_LEMBRETE: Final = Inteiro(
+    chave="lembretes.marcacao_antecedencia_h", unidade="horas", omissao=24, minimo=2, maximo=72
+)
+
 #: Os meios por onde a loja recebe (KAM-400). Le-os o COM; aqui estao para a copia bater certo.
 PAGAMENTO_TRANSFERENCIA: Final = Booleano(chave="pagamento.transferencia", omissao=True)
 PAGAMENTO_MULTICAIXA_EXPRESS: Final = Booleano(chave="pagamento.multicaixa_express", omissao=True)
@@ -71,6 +79,8 @@ PAGAMENTO_NUMERARIO_ENTREGA: Final = Booleano(chave="pagamento.numerario_entrega
 CATALOGO: Final[tuple[Definicao, ...]] = (
     SILENCIO_DO_DONO,
     PRAZO_DA_DEVOLUCAO,
+    LEMBRAR_MARCACOES,
+    ANTECEDENCIA_DO_LEMBRETE,
     PAGAMENTO_TRANSFERENCIA,
     PAGAMENTO_MULTICAIXA_EXPRESS,
     PAGAMENTO_NUMERARIO_LOJA,
