@@ -108,7 +108,7 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
             # O prazo conta de novo para cada uma, e o que esta instalado tem de ser o do principio.
             try:
                 agora = pedir(transporte, kubectl, "renovar", id=dono)
-            except aplicar.Recusado:
+            except (aplicar.Recusado, OSError):
                 agora = {"ok": False}
             if not agora["ok"] or agora["instalado"] != antes:
                 fecho = "Parou: " + ("o que está instalado mudou." if agora["ok"] else "a reserva perdeu-se.")
@@ -125,7 +125,9 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
                 linha.duracao_s = round(relogio() - inicio)
             limpa = limpou(saida)
             linha.limpeza = {True: "sim", False: "falhou", None: NAO_SE_SABE}[limpa]
-            if codigo in valores.SEM_FIM_SABIDO or codigo < 0:
+            # Sem a linha `fim`, so a recusa (2) diz que nada ficou a correr no no. Em Windows um filho morto da um codigo
+            # positivo, e por isso nao chega olhar para os negativos.
+            if codigo in valores.SEM_FIM_SABIDO or codigo < 0 or (limpa is None and codigo != 2):
                 break
             libertar, fecho = True, ""
             if codigo == 0 and limpa:
@@ -136,6 +138,7 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
     finally:
         if libertar:
             fecho = _devolver(pedir, transporte, kubectl, dono, antes, linhas) or fecho
+        fecho = fecho or ("" if all(x.comecou for x in linhas) else "Parou: interrompido.")
         texto = relatorio(linhas, antes, fecho or TODAS)
         print("\n" + texto, flush=True)
         if opcoes.relatorio:
@@ -148,7 +151,7 @@ def _devolver(pedir: Callable[..., dict], transporte: list[str], kubectl: list[s
     """Liberta, e diz o que isso mostrou de errado. Se `staging` mudou, a ultima que correu nao conta."""
     try:
         fim = pedir(transporte, kubectl, "libertar", id=dono)
-    except aplicar.Recusado:
+    except (aplicar.Recusado, OSError):
         return "Não se sabe se a reserva se manteve até ao fim."
     if fim["ok"] and fim["instalado"] == antes:
         return ""

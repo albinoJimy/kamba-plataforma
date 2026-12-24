@@ -82,13 +82,14 @@ class TestLote(unittest.TestCase):
         self.assertEqual(self.accoes[-1], "libertar")
 
     def test_uma_limpeza_que_falha_para_o_lote(self) -> None:
-        for saida in (fim(reposto=False), fim({"erro": "x"}), fim({"contactos_restantes": 1}), fim({"chatwoot": {"erro": "x"}}),
-                      "", fim() + fim(), json.dumps({"passo": "fim", "limpeza": {}})):
-            for codigo in (0, 1):
+        for saida in (fim(reposto=False), fim({"erro": "x"}), fim({"contactos_restantes": 1}), fim({"chatwoot": {"erro": "x"}}), ""):
+            for codigo in (0, 1) if saida else (2,):
                 with self.subTest(saida=saida[-90:], codigo=codigo):
                     self.assertEqual(self.correr({"b": (codigo, saida)}), 1)
                     self.assertEqual(self.resultados(), {"a": "passou", "b": "falhou", "c": "não correu"})
                     self.assertEqual((self.corridas, self.accoes[-1]), (["a", "b"], "libertar"))
+                    self.assertIn("a limpeza de `b` não se confirmou", self.texto)
+                    self.assertNotIn(lote.TODAS, self.texto)
 
     def test_a_reserva_perdida_ou_outro_codigo_param_o_lote(self) -> None:
         for segunda in (PERDIDA, OK | {"instalado": MUDADO}, aplicar.Recusado("x")):
@@ -104,15 +105,28 @@ class TestLote(unittest.TestCase):
         self.assertEqual(self.correr({}, {"libertar": [aplicar.Recusado("x")]}), 1)
 
     def test_sem_ver_o_fim_de_uma_para_e_nao_liberta(self) -> None:
-        for codigo in (*valores.SEM_FIM_SABIDO, -9):
-            with self.subTest(codigo=codigo):
-                self.assertEqual(self.correr({"a": (codigo, fim())}), 1)
+        # O 1 e o 0xC000013A sem a linha `fim`: um filho morto em Windows.
+        sem_fim = [(1, ""), (0xC000013A, ""), (0, ""), (1, fim() + fim()), (1, json.dumps({"passo": "fim", "limpeza": {}}))]
+        for corrida in [(c, fim()) for c in (*valores.SEM_FIM_SABIDO, -9)] + sem_fim:
+            with self.subTest(corrida=corrida):
+                self.assertEqual(self.correr({"a": corrida}), 1)
                 self.assertEqual(self.resultados(), {"a": "falhou", "b": "não correu", "c": "não correu"})
                 self.assertNotIn("libertar", self.accoes)
         with self.assertRaises(KeyboardInterrupt):
             self.correr({"a": KeyboardInterrupt()})
         self.assertNotIn("libertar", self.accoes)
         self.assertIn("fica reservado até caducar", self.texto)
+
+    def test_interrompido_entre_medicoes_nao_diz_que_correram_todas(self) -> None:
+        with self.assertRaises(KeyboardInterrupt):
+            self.correr({}, {"renovar": [OK, KeyboardInterrupt()]})
+        self.assertEqual(self.resultados(), {"a": "passou", "b": "não correu", "c": "não correu"})
+        self.assertIn("Parou: interrompido.", self.texto)
+        self.assertEqual(self.accoes[-1], "libertar")
+
+    def test_um_erro_do_sistema_nao_tira_o_relatorio(self) -> None:
+        self.assertEqual(self.correr({}, {"renovar": [OK, OSError("x")], "libertar": [OSError("x")]}), 1)
+        self.assertEqual(self.resultados()["b"], "não correu")
 
     def test_uma_lista_que_nao_serve_recusa_antes_de_reservar(self) -> None:
         for medicoes in ("", " , ", "a,z", "a,a"):

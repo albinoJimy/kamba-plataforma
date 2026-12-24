@@ -684,8 +684,16 @@ def apagar(ordens):
 
 def limpar():
     """A conversa do Chatwoot e as linhas de cada contacto. Corre sempre, e diz o que ficou."""
+    por_ler = 0
+    for cliente in clientes:
+        # O webhook foi, e o contacto pode ter nascido depois do prazo do `enviar`.
+        if cliente.wamids and not cliente.contacto:
+            cliente.contacto = esperar(cliente._novo, 30)
+            por_ler += not cliente.contacto
     contactos = [c for c in clientes if c.contacto]
     feito = {"contactos": len(contactos)}
+    if por_ler:
+        feito["erro"] = "%d cliente(s) com mensagem mandada e sem contacto na base" % por_ler
     if not contactos:
         return feito
     lista = ", ".join("'%s'" % c.contacto for c in contactos)
@@ -730,7 +738,7 @@ finally:
     except Falhou as erro:
         limpeza, codigo = {"erro": str(erro)}, 1
         print("jornada: a limpeza falhou: " + str(erro), file=sys.stderr)
-    if limpeza.get("contactos_restantes") or "erro" in limpeza.get("chatwoot", {}):
+    if limpeza.get("contactos_restantes") or "erro" in limpeza or "erro" in limpeza.get("chatwoot", {}):
         codigo = 1
     emitir("fim", codigo == 0, resultado=resultado, limpeza=limpeza, reposto=not POR_REPOR, duracao_s=round(time.monotonic() - INICIO, 1))
 sys.exit(codigo)

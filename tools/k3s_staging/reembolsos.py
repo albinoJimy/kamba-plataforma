@@ -49,6 +49,9 @@ def estado_da(encomenda):
 
 def exigir_estado(rotulo, encomenda, estado):
     visto = esperar(lambda: estado_da(encomenda) == estado, 90)
+    if not visto:
+        # Um pagamento por tratar ainda baixa o stock depois do `repor`: o lote nao mede por cima.
+        POR_REPOR.append("pagamento")
     exigir(rotulo, visto, "a encomenda nao chegou a " + estado, order_id=encomenda, estado=estado_da(encomenda))
 
 

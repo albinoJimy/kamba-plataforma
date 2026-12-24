@@ -36,6 +36,7 @@ class Falhou(Exception):
 
 
 class No:
+    pagar_fica_na_fila = False
     """O no falso: uma encomenda, os casos dela e o extracto, com um defeito de cada vez."""
 
     def __init__(self, *, flag="1", abre=True, fecha=True, reembolsa=True, associa=True, audita=True) -> None:
@@ -98,7 +99,7 @@ class No:
             return [[t] for t in TIPOS]
         if "q:numero" in texto:
             return [["ABCDEFGH", "3"]]
-        if "q:pagar" in texto:
+        if "q:pagar" in texto and not self.pagar_fica_na_fila:
             if self.estado == "paga":
                 self.abrir("pagamento_duplicado")
             else:
@@ -127,6 +128,8 @@ class No:
             espaco["medir_os_reembolsos"]()
         except Falhou:
             return False
+        finally:
+            self.por_repor = espaco["POR_REPOR"]
         return True
 
 
@@ -146,6 +149,15 @@ class TestMedicao(unittest.TestCase):
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo])
                 self.assertEqual(no.stock, 9)
+
+    def test_um_pagamento_por_tratar_para_o_lote(self) -> None:
+        no = No()
+        no.pagar_fica_na_fila = True
+        self.assertFalse(no.correr())
+        self.assertIn("pagamento", no.por_repor)
+        no = No()
+        self.assertTrue(no.correr())
+        self.assertEqual(no.por_repor, [])
 
     def test_sem_a_flag_nao_encomenda(self) -> None:
         no = No(flag="")
