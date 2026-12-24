@@ -14,6 +14,11 @@
  * que a emissão e o cancelamento por prazo tomam: sem ela, dois toques seguidos liam o
  * mesmo meio e emitiam dois eventos iguais, ou gravava-se numa encomenda a ser cancelada.
  *
+ * **Pedir o meio que a encomenda já tem emite outra vez, se a cobrança não o acompanha**: o
+ * serviço de pagamentos pode ter recusado a mudança, ou falhado até à DLQ, e sem isto a
+ * encomenda ficava com um meio e a cobrança com outro para sempre. O evento lê-se do estado,
+ * e repeti-lo não faz nada a uma cobrança que já esteja certa.
+ *
  * Não se muda depois de o cliente dizer que pagou (`pendente_confirmacao`): há dinheiro
  * talvez a caminho, e o dono tem um pedido de confirmação na mão. Fecha-se primeiro esse.
  */
@@ -73,9 +78,23 @@ export const SQL_MUDAR_MEIO = `
 /** Os estados da cobrança em que o serviço de pagamentos ainda a consegue substituir. */
 const COBRANCA_QUE_SE_MUDA = [null, "iniciada", "emitida", "cancelada"];
 
+/** O `metodo` da cobrança de cada meio: o mapa do `services/pay/src/emissao.ts`, que é quem o grava. */
+export const METODO_DA_COBRANCA: Readonly<Record<MeioDePagamento, string>> = {
+  transferencia: "manual",
+  multicaixa_express: "referencia",
+  numerario_loja: "cod",
+  numerario_entrega: "cod",
+};
+
 function doMetodo(metodo: unknown): MeioDePagamento | null {
   if (metodo === "referencia") return "multicaixa_express";
   return metodo === "manual" ? "transferencia" : null;
+}
+
+/** A última cobrança é do meio da encomenda? Sem cobrança nenhuma, ainda vem a caminho. */
+function cobrancaAcompanha(linha: Readonly<Record<string, unknown>>, meio: MeioDePagamento): boolean {
+  if ((linha["cobranca_estado"] ?? null) === null) return true;
+  return linha["cobranca_estado"] !== "cancelada" && linha["cobranca_metodo"] === METODO_DA_COBRANCA[meio];
 }
 
 function aindaSeMuda(linha: Readonly<Record<string, unknown>>): boolean {
@@ -104,7 +123,8 @@ export async function mudarMeio(
     ok({ orderId, numeroPublico: String(linha["numero_publico"]), meio, meios, mudou });
 
   const { meio } = pedido;
-  if (meio === undefined || meio === actual) return resposta(actual, false);
+  if (meio === undefined) return resposta(actual, false);
+  if (meio === actual && (!muda || cobrancaAcompanha(linha, meio))) return resposta(actual, false);
   if (!muda) return recusaDoMeio("pagamento_em_curso");
   if (!meios.includes(meio)) return recusaDoMeio(meios.length === 0 ? "loja_sem_meios" : "meio_inactivo", meios);
   const mudadas = await e.repo.noTenant(SQL_MUDAR_MEIO, [orderId, meio]);

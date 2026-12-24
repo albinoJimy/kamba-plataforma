@@ -1083,10 +1083,16 @@ function _r06(foto: Fotografia, cfg: Configuracao): readonly Sinal[] {
 /** R-07: cobrancas `cod` do mesmo contacto terminadas sem pagamento. */
 function _r07(foto: Fotografia, cfg: Configuracao): readonly Sinal[] {
   const porContacto = new Map<string, { tenantId: Uuid; contagem: number }>();
+  const ultima = new Map<Uuid, number>();
+  for (const c of foto.cobrancas) {
+    if (c.orderId !== null) ultima.set(c.orderId, Math.max(ultima.get(c.orderId) ?? 0, Date.parse(c.criadoEm)));
+  }
   for (const c of foto.cobrancas) {
     if (c.metodo !== "cod") continue;
     if (c.contactId === null) continue;
     if (!TERMINAIS_SEM_PAGAMENTO.includes(c.estado)) continue;
+    // KAM-400: a encomenda tem outra cobranca depois desta. O cliente mudou de meio, nao faltou.
+    if (c.orderId !== null && Date.parse(c.criadoEm) < (ultima.get(c.orderId) ?? 0)) continue;
     // A janela, pela razao do `_r03`. Esta tambem era decoracao.
     if (!_naJanela(c.criadoEm, foto.agora, cfg.janelas["R-07"])) continue;
     const chave = `${c.tenantId}:${c.contactId}`;

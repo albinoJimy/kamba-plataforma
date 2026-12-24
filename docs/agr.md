@@ -1350,7 +1350,13 @@ devolve no `propose-cart` e os confere no `create-order`:
 - **Um meio desligado entretanto não cria**, e mostram-se os que há. Se o preço também mudou, volta primeiro o «Confirmar».
 - **Mudar de ideias é tocar noutro botão da mesma pergunta**, ou no «Mudar pagamento» da consulta do pedido
   (`forma:{numero_publico}`). O COM grava a escolha e o serviço de pagamentos troca a cobrança; aqui só se diz que os dados
-  anteriores já não servem. Depois do «paguei», ou com a cobrança vencida, já não se muda.
+  anteriores já não servem, com o «Retomar pagamento» ao lado: quem muda e volta atrás antes da troca não recebe outra
+  mensagem. Entre a escolha e a troca, os dados do meio antigo não se mandam. Depois do «paguei», ou com a cobrança vencida,
+  já não se muda.
+- **Só uma frase que é o nome de um meio responde à pergunta** («por transferência, por favor»). «Transferência feita» e «qual
+  é o IBAN?» seguem o caminho de sempre, e depois de encomendar a pergunta acabou.
+- **Se a primeira tentativa criou o pedido e não respondeu**, e o cliente toca noutro meio, diz-se com qual ficou registado e
+  dá-se o «Mudar pagamento».
 - **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor, o prazo e o pedido.
 - **O aviso de pago leva o pedido, o valor recebido e o estado**, lidos no COM. Sem um dos dois números sai o texto antigo.
 
@@ -1359,7 +1365,9 @@ a chama, e o COM confere o contacto. **Antes de ligar a flag num ambiente, conta
 de registar encomendas, e o cliente fica com o botão do colega.
 
 **Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O prazo e a reserva de uma encomenda em
-numerário são do KAM-401, e o pedido directo ao Multicaixa Express, sem referência, é do KAM-405.
+numerário são do KAM-401, tal como o da transferência escolhida numa loja que também tem facilitador, e o pedido directo ao
+Multicaixa Express, sem referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
+cobra-se pela regra antiga; dura o que durar o carrinho.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp

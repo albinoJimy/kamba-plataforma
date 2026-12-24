@@ -141,6 +141,40 @@ describe("mudanca: anula a primeira e emite a segunda, com uma so activa", () =>
     await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m, { agora: () => quase }));
     assert.equal(Date.parse(cobrancas(m)[1]?.valid_until ?? ""), quase + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS);
   });
+
+  it("mudar outra e outra vez nao estica o prazo sem fim: o tecto conta-se da primeira cobranca", async () => {
+    m = await montar({ manual: {}, meio: "transferencia" });
+    await emitir(m);
+    const primeira = AGORA + VALIDADE_DA_REFERENCIA_MS;
+    for (const [meio, instante] of [["numerario_loja", primeira - 1_000], ["transferencia", primeira + 600_000]] as const) {
+      escolher(m, meio);
+      assert.equal((await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m, { agora: () => instante }))).tipo, "mudada");
+    }
+    assert.equal(Date.parse(cobrancas(m)[2]?.valid_until ?? ""), primeira + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS);
+  });
+
+  it("a volta que caiu depois de anular e so se repete passado o prazo todo nao emite", async () => {
+    m = await montar({ manual: {}, meio: "transferencia" });
+    await emitir(m);
+    const [c] = cobrancas(m);
+    if (c !== undefined) c.estado = "cancelada";
+    escolher(m, "numerario_loja");
+    const tarde = AGORA + VALIDADE_DA_REFERENCIA_MS + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS;
+    const r = await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m, { agora: () => tarde }));
+    assert.deepEqual(r, { tipo: "nada", motivo: "vencida" });
+    assert.equal(cobrancas(m).length, 1);
+  });
+
+  it("vai e volta antes de o primeiro evento correr: a cobranca que ha serve, e nada se anula", async () => {
+    m = await montar({ manual: {}, meio: "multicaixa_express" });
+    await emitir(m);
+    escolher(m, "transferencia");
+    escolher(m, "multicaixa_express");
+    for (let i = 0; i < 2; i += 1) {
+      assert.deepEqual(await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m)), { tipo: "nada", motivo: "mesmo_meio" });
+    }
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"]);
+  });
 });
 
 describe("mudanca: o que nao se anula", () => {
@@ -201,6 +235,41 @@ describe("mudanca: o que nao se anula", () => {
     assert.deepEqual(r, { tipo: "recusada", motivo: "tecto", semCobranca: false });
     assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"]);
     assert.equal(m.servidor.conta(CHAVE).referencias.size, 1, "a referencia continua pagavel");
+  });
+
+  it("acima do tecto da loja, ou com o adaptador parado, a cobranca que ha fica como esta", async () => {
+    m = await montar({ manual: {}, meio: "transferencia" });
+    await emitir(m);
+    escolher(m, "multicaixa_express");
+    const parado = deps(m, {
+      adaptador: () => {
+        throw new Error("o adaptador nao esta activo");
+      },
+    });
+    await assert.rejects(mudarMeioDaEncomenda(TENANT, ENCOMENDA, parado), /nao esta activo/);
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"]);
+    m.base.estado.tectos.set(TENANT, 149_999n);
+    for (const meio of ["multicaixa_express", "numerario_loja"]) {
+      escolher(m, meio);
+      const r = await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m));
+      assert.deepEqual(r, { tipo: "recusada", motivo: "tecto", semCobranca: false });
+    }
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"]);
+  });
+
+  it("a referencia ainda a meio da emissao nao se anula: levanta, e a repeticao anula-a depois", async () => {
+    m = await montar({ manual: {}, meio: "multicaixa_express" });
+    m.servidor.programar("resposta_perdida");
+    await assert.rejects(emitir(m));
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["iniciada"]);
+    escolher(m, "transferencia", "criada");
+    await assert.rejects(mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m)), /a meio da emissao/);
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["iniciada"]);
+    await emitir(m);
+    escolher(m, "transferencia");
+    assert.equal((await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m))).tipo, "mudada");
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["cancelada", "emitida"]);
+    assert.equal(m.servidor.conta(CHAVE).referencias.size, 0);
   });
 
   for (const estado of ["pendente_confirmacao", "paga", "expirada"]) {

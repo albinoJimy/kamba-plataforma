@@ -947,8 +947,8 @@ def _accoes_da_referencia(
     encomenda fora de `aguarda_pagamento`, nao se manda nada**: a referencia ja
     nao paga esta encomenda (paga, expirada, outra tentativa). O consumo adia
     antes de chegar aqui quando a encomenda ainda nao transitou. **Tambem nao se
-    manda** a referencia que nao e a deste evento (outra tentativa) nem a de prazo
-    ja passado.
+    manda** a referencia que nao e a deste evento (outra tentativa), a de prazo ja
+    passado, nem a do meio que o cliente ja trocou (KAM-400): vem outra a seguir.
     """
     if encomenda is None:
         raise ContactoPorResolver("referencia_sem_leitura")
@@ -956,6 +956,7 @@ def _accoes_da_referencia(
         encomenda.estado != ESTADO_A_PAGAR
         or encomenda.cobranca is None
         or not e_a_cobranca_do_evento(envelope, encomenda)
+        or not encomenda.cobranca_do_meio
         or not _ainda_paga(encomenda.cobranca, encomenda.lido_em)
     ):
         return AccoesDoEvento(cliente=None, dono_por=dono_por)

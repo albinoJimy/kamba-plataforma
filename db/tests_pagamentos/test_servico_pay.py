@@ -172,6 +172,11 @@ class TestEmissao(ComServicoPay):
 
     def test_mudar_de_meio_anula_a_primeira_e_so_ha_uma_cobranca_activa(self) -> None:
         """KAM-400: a segunda tentativa, com o papel do servico e as cadeias do `mudanca.ts`."""
+        # Fica confirmado na base, e o `downgrade` da 0114 recusa com um meio gravado.
+        self.addCleanup(self.confirmar, self.semente, self.tenant)
+        self.addCleanup(
+            self.semente.execute,
+            "UPDATE platform.orders_mirror SET meio_pagamento = NULL WHERE id = %s", (self.encomenda,))
         self.semente.execute(
             "UPDATE platform.orders_mirror SET meio_pagamento = 'numerario_loja' WHERE id = %s", (self.encomenda,))
         self.confirmar(self.semente, self.tenant)
@@ -196,6 +201,7 @@ class TestEmissao(ComServicoPay):
         self.inserir(segunda, None, metodo="cod", tentativa=2)
         (ultima,) = self.correr(DA_ENCOMENDA, self.encomenda)
         self.assertEqual((str(ultima[0]), ultima[6], ultima[7], ultima[8]), (segunda, "iniciada", 2, "cod"))
+        self.assertEqual(ultima[9], self.correr(POR_ID, primeira)[0][4], "o prazo da primeira e o tecto dos seguintes")
         self.facto(segunda, "referencia_emitida", "sistema", "informativo")
         self.confirmar(self.app, self.tenant)
         self.semente.execute(

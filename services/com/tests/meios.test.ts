@@ -176,15 +176,32 @@ test("sem meio so le: o de agora e os que ha, sem tranca e sem evento", async ()
   assert.deepEqual(b.emitidos, []);
 });
 
-test("muda: a tranca primeiro, a coluna, e o evento; o segundo toque igual nao emite outro", async () => {
+test("muda: a tranca primeiro, a coluna, e o evento; com a cobranca ja trocada, o toque igual nao emite outro", async () => {
   const b = base([MANUAL, EXPRESS], {}, {});
   const r = await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" });
   assert.ok(r.tipo === "ok");
   assert.deepEqual([r.valor.mudou, r.valor.meio], [true, "multicaixa_express"]);
   assert.equal(b.consultas[0], SQL_TRANCAR_COBRANCA_DA_ENCOMENDA);
-  const outra = await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" });
-  assert.ok(outra.tipo === "ok" && !outra.valor.mudou);
   assert.deepEqual(b.emitidos, [["order.payment_method_changed", { order_id: ORDEM, meio: "multicaixa_express" }]]);
+  const trocada = base([MANUAL, EXPRESS], {}, { meio_pagamento: "multicaixa_express", cobranca_metodo: "referencia" });
+  const outra = await mudarMeio(trocada.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" });
+  assert.ok(outra.tipo === "ok" && !outra.valor.mudou);
+  assert.deepEqual(trocada.emitidos, []);
+});
+
+test("a cobranca que ficou para tras: pedir o mesmo meio emite outra vez, e so enquanto se muda", async () => {
+  const evento = [["order.payment_method_changed", { order_id: ORDEM, meio: "multicaixa_express" }]];
+  for (const [campos, emitidos] of [
+    [{ cobranca_metodo: "manual" }, evento],
+    [{ cobranca_metodo: "referencia", cobranca_estado: "cancelada" }, evento],
+    [{ cobranca_metodo: null, cobranca_estado: null }, []],
+    [{ cobranca_metodo: "manual", cobranca_estado: "paga" }, []],
+  ] as const) {
+    const b = base([MANUAL, EXPRESS], {}, { meio_pagamento: "multicaixa_express", ...campos });
+    const r = await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" });
+    assert.ok(r.tipo === "ok");
+    assert.deepEqual([r.valor.mudou, b.emitidos], [emitidos.length > 0, emitidos], JSON.stringify(campos));
+  }
 });
 
 test("uma encomenda de antes diz o meio pela cobranca que tem", async () => {

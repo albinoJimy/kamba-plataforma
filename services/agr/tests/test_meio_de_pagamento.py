@@ -21,9 +21,11 @@ from kamba_agr.meios_da_encomenda import MeioPorMudar, MeiosPeloCom
 from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.tls.contexto import Confirmation
 from kamba_agr.tls.meios import MOTIVOS_DO_MEIO
+from kamba_agr.verticais.vendedor import meios as meios_mod
 from kamba_agr.verticais.vendedor import perguntas
 from kamba_agr.verticais.vendedor.apoio import Dependencias
 from kamba_agr.verticais.vendedor.encaminhadores import r_intent
+from kamba_agr.verticais.vendedor.escolha import escolheu_por_escrito
 from kamba_agr.verticais.vendedor.textos import (
     FRASE_COM_O_CARRINHO,
     FRASE_DO_AVISO,
@@ -66,6 +68,8 @@ class ComDosMeios(ComDaLoja):
         #: `None` antes de haver encomenda; depois, o meio dela.
         self.da_encomenda: str | None = None
         self.em_curso = False
+        #: O meio com que a encomenda ja existia, se o COM a criou sem o dizer.
+        self.meio_da_repeticao: str | None = None
 
     def _recusa(self, motivo: str) -> RespostaDoCom:
         meios = [] if self.desligado else self.meios
@@ -107,7 +111,8 @@ class ComDosMeios(ComDaLoja):
                 return recusa
         resposta = super().transporte(url, cabecalhos, corpo, timeout)
         if rota == "/internal/create-order" and resposta.estado == 200 and self.da_encomenda is None:
-            self.da_encomenda = meio
+            self.da_encomenda = self.meio_da_repeticao or meio
+            resposta.corpo["valor"]["meioPagamento"] = self.da_encomenda
         return resposta
 
     def _mudar(self, corpo: dict[str, Any]) -> RespostaDoCom:
@@ -167,11 +172,16 @@ class ComMeios(ComVariasLinhas):
             super().nova_conversa(produtos, opcoes_abertas=self._no_ecra, **portas)
 
     def _no_ecra(self, _estado: Any) -> Any:
+        """Como a base: a ultima resposta **com opcoes**, mesmo com outra sem elas a seguir."""
         enviada = self.conversa.saida
-        return aberta_de(self._botoes_crus(), enviada.listas[-1]) if enviada.enviadas else None
+        for i in reversed(range(len(enviada.enviadas))):
+            aberta = aberta_de(self._botoes_crus(i), enviada.listas[i])
+            if aberta is not None:
+                return aberta
+        return None
 
-    def _botoes_crus(self) -> list[dict[str, str]]:
-        crus = self.conversa.saida.enviadas[-1][2]
+    def _botoes_crus(self, qual: int = -1) -> list[dict[str, str]]:
+        crus = self.conversa.saida.enviadas[qual][2]
         return [b if isinstance(b, dict) else {"id": b, "titulo": saida.titulo_do_botao(b)} for b in crus]
 
     @property
@@ -248,13 +258,37 @@ class TestEscolher(ComMeios):
     def test_escrito_mostra_os_botoes_outra_vez_e_nao_cria(self) -> None:
         self.ate_a_pergunta()
         esperados = self.titulos
-        for dito in ("Transferência", "numerário", "pode ser em dinheiro?", "o segundo"):
+        for dito in ("Transferência", "numerário", "pode ser em dinheiro?", "Quero pagar por transferência, por favor", "o segundo"):
             with self.subTest(dito):
-                self.ate_a_pergunta() if self.titulos != esperados else None
                 self.diz(dito)
                 self.assertEqual(self.com.encomendas, {})
-                if dito != "o segundo":
-                    self.assertEqual(self.titulos, esperados, self.texto)
+                self.assertEqual(self.titulos, esperados, self.texto)
+
+    def test_o_que_so_fala_de_um_meio_nao_e_a_resposta(self) -> None:
+        """Achado da revisao: a pergunta fica no ecra, e engolia o que o cliente dizia a seguir."""
+        ditos = (
+            "transferência feita",
+            "segue o comprovativo da transferência",
+            "quero falar com uma pessoa sobre a transferência",
+            "qual é o IBAN para a transferência?",
+            "quanto custa o carregador em dinheiro?",
+        )
+        self.ate_a_pergunta()
+        aberta, estado = self._no_ecra({}), {"cart": {"cart_id": "C"}}
+        for dito in ditos:
+            self.assertFalse(meios_mod.escreveu_um_meio(self.deps, estado, aberta, dito), dito)
+        self.assertTrue(meios_mod.escreveu_um_meio(self.deps, estado, aberta, "transferência"))
+        # Com o pedido feito a pergunta acabou, ainda que continue a ser a ultima com opcoes.
+        self.toca(self.do_meio("transferencia"))
+        self.diz("transferência")
+        self.assertNotIn(T["qual_meio"], self.texto)
+        self.assertNotIn("Multicaixa Express", self.titulos)
+
+    def test_a_guarda_cede_a_resposta_escrita(self) -> None:
+        self.ate_a_pergunta()
+        estado = {"cart": {"cart_id": "C"}, "input_kind": "text"}
+        for dito, esperado in (("em dinheiro", True), ("quem ganhou o jogo?", False)):
+            self.assertIs(asyncio.run(escolheu_por_escrito(self.deps, estado, dito)), esperado)
 
     def test_com_o_modelo_em_baixo_o_toque_serve(self) -> None:
         for botao, destino in (("meio:transferencia:C", "confirm"), (f"forma:{NUMERO}", "pay")):
@@ -360,8 +394,25 @@ class TestMudar(ComMeios):
         self.assertEqual(len(self.com.encomendas), 1)
         self.assertEqual(self.texto, T["mudou"].format(meio="Multicaixa Express"))
         self.assertEqual(final["stage"], "awaiting_payment")
+        self.assertEqual(self.ids, [f"pagar:{NUMERO}"])
         self.toca(ids[2])
         self.assertEqual(self.texto, T["mudou_para_numerario"].format(meio="numerário, na loja"))
+
+    def test_a_encomenda_que_nasceu_com_o_primeiro_meio_di_lo(self) -> None:
+        """O COM criou e nao respondeu; o cliente toca noutro meio, e vem a encomenda do primeiro."""
+        self.ate_a_pergunta()
+        botao = self.do_meio("multicaixa_express")
+        self.com.meio_da_repeticao = "transferencia"
+        self.toca(botao)
+        self.assertIn(T["ficou_com"].format(meio="transferência bancária"), self.texto)
+        self.assertTrue(self.ids[0].startswith("forma:"), self.ids)
+
+    def test_com_a_flag_desligada_o_botao_antigo_tem_saida(self) -> None:
+        self.encomendar("transferencia")
+        object.__setattr__(self.deps, "meios", False)
+        self.toca(f"forma:{NUMERO}")
+        self.assertEqual(self.com.mudancas(), [])
+        self.assertEqual((self.texto, self.ids), (T["ja_nao_muda"], ["falar_com_humano"]))
 
     def test_o_mesmo_meio_outra_vez_nao_muda_nada(self) -> None:
         ids = self.encomendar("transferencia")
@@ -529,6 +580,35 @@ class TestPagoENumerario(unittest.TestCase):
                     f"{inicio}\n\nPedido: {NUMERO_PUBLICO}\nValor a pagar: 24 500 Kz\n"
                     "Pode pagar até: 03/12/2026 às 14h30",
                 )
+
+    def test_a_cobranca_do_meio_que_ja_se_trocou_nao_se_manda(self) -> None:
+        """Vem a do meio novo a seguir; esta vai anular-se."""
+        self.assertEqual(
+            enc.METODO_DO_MEIO,
+            {
+                "transferencia": "manual",
+                "multicaixa_express": "referencia",
+                "numerario_loja": "cod",
+                "numerario_entrega": "cod",
+            },
+        )
+        for meio, metodo, sai in (
+            ("multicaixa_express", "manual", False),
+            ("numerario_loja", "manual", False),
+            ("transferencia", "manual", True),
+            (None, "manual", True),
+            ("multicaixa_express", None, True),
+        ):
+            with self.subTest(meio=meio, metodo=metodo):
+                lida = leitura_manual(metodo=metodo)
+                lida = enc.LeituraDaEncomenda(
+                    **{c: getattr(lida, c) for c in lida.__slots__ if c != "meio_pagamento"}, meio_pagamento=meio
+                )
+                self.assertIs(lida.cobranca_do_meio, sai)
+                outbound = OutboundEspiao()
+                consumidor = monta(com_conversa(), encomendas=EncomendaFixa(lida), outbound=outbound)
+                asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+                self.assertEqual(len(outbound.chamadas), int(sai))
 
     def test_a_leitura_traz_o_meio_e_o_metodo(self) -> None:
         cobranca_crua = {**RESPOSTA["cobranca"], "metodo": "cod"}

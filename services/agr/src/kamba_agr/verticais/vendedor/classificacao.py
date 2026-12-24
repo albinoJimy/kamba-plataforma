@@ -293,7 +293,7 @@ def classify(deps: Dependencias):
             return {"intent": "produto"}
 
         texto = texto_do_turno
-        if deps.meios and aberta is not None and escreveu_um_meio(aberta, texto):
+        if aberta is not None and escreveu_um_meio(deps, estado, aberta, texto):
             return _repetir(estado, aberta.opcoes, "ambigua")
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:

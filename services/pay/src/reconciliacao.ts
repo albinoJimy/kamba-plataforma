@@ -19,7 +19,14 @@
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import type { TransaccaoDeTenant } from "./emissao.ts";
-import { ALERTA_FILA_ILEGIVEL, ALERTA_ORFAO, type Alertar, processarComRepeticao } from "./recepcao.ts";
+import {
+  ALERTA_FILA_ILEGIVEL,
+  ALERTA_ORFAO,
+  ALERTA_PAGO_DEPOIS_DE_ANULADA,
+  type Alertar,
+  pagouUmaAnulada,
+  processarComRepeticao,
+} from "./recepcao.ts";
 import { SQL_COBRANCA_POR_REFERENCIA } from "./sql.ts";
 
 const { proxypay } = pagamentos;
@@ -120,13 +127,14 @@ export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): Re
       },
       processar: async (acct, evento, pagamento) => {
         const conta = daConta(acct.accountId);
-        await processarComRepeticao(
+        const r = await processarComRepeticao(
           deps.transaccao,
           conta.tenantId,
           { accountId: acct.accountId, provider: proxypay.ID_PROXYPAY_RPS, entidade: conta.entidade, posId: conta.posId },
           evento,
           pagamento,
         );
+        if (pagouUmaAnulada(r)) deps.alertar(ALERTA_PAGO_DEPOIS_DE_ANULADA, { account_id: acct.accountId });
       },
       alertarOrfao: async (accountId) => {
         deps.alertar(ALERTA_ORFAO, { account_id: accountId });

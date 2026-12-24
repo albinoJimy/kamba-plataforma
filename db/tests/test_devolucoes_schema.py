@@ -29,7 +29,6 @@ from tests.base import (
     ComBase,
     alembic,
     alembic_ok,
-    em_head,
     exigir_base_descartavel,
     sqlstate,
 )
@@ -384,7 +383,11 @@ class TestDowngradeDasDevolucoes(_ComLinhasGravadas):
                 resultado = alembic("downgrade", ANTERIOR)
                 self.assertNotEqual(resultado.returncode, 0, "o downgrade devia recusar")
                 self.assertIn(f"downgrade da {REVISAO.name[:4]} recusado", resultado.stderr)
-                self.assertTrue(em_head())
+                # As revisoes acima desta desceram antes de ela recusar: a tabela continua ca.
+                alembic_ok("upgrade", "head")
+                c.execute("SELECT to_regclass(%s) IS NOT NULL", (f"platform.{tabela}",))
+                self.assertTrue(c.fetchone()[0])
+                conexao.commit()
                 c.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))
                 conexao.commit()
         alembic_ok("downgrade", ANTERIOR)

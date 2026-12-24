@@ -236,6 +236,17 @@ def _posicao(nucleo: str, *, numero_e_posicao: bool) -> int | None:
     return int(nucleo) if numero_e_posicao and re.fullmatch(r"\d{1,2}", nucleo) else None
 
 
+def frase_limpa(texto: str) -> str:
+    """O texto como as regras de escolha o leem: minusculas, sem acentos nem pontuacao."""
+    return _limpo(texto.lower())
+
+
+def diz_uma_posicao(frase: str) -> bool:
+    """«o segundo», «opcao 2», numa `frase_limpa`: diz qual, por uma posicao. Um numero solto nao."""
+    nucleo = _DETERMINANTE.sub("", _DEPOIS.sub("", _ANTES.sub("", frase)))
+    return _posicao(nucleo, numero_e_posicao=False) is not None
+
+
 def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opcao, ...]:
     """As opcoes que o texto escolhe: nenhuma, uma, ou as que casam por igual.
 

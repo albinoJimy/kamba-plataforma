@@ -455,8 +455,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudar_para"
 
   - id: vendedor_meio_mudou
-    texto: "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento que recebeu antes. Os novos chegam na mensagem seguinte."
-    accao_seguinte: "esperar pela mensagem seguinte, com os dados de pagamento novos"
+    texto: "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento que recebeu antes. Se os novos não chegarem já a seguir, toque em «Retomar pagamento»."
+    accao_seguinte: "esperar pelos dados novos, ou tocar em «Retomar pagamento»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudou"
 
@@ -471,6 +471,12 @@ textos:
     accao_seguinte: "tocar em «Retomar pagamento» para ver como se paga"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ja_e_essa"
+
+  - id: vendedor_meio_ficou_com
+    texto: "Este pedido já estava registado com outra forma de pagamento: {meio}. Se quiser outra, toque em «Mudar pagamento»."
+    accao_seguinte: "pagar como está, ou tocar em «Mudar pagamento»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ficou_com"
 
   - id: vendedor_meio_indisponivel_no_pedido
     texto: "Essa forma de pagamento já não está disponível nesta loja. O pedido fica como estava."

@@ -502,6 +502,8 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 # cobranca, e o `compose` nao anuncia as instrucoes de pagamento.
                 "confirmacao_dono": str(corpo.get("confirmacaoDono", "")),
                 "total_minor": str(corpo.get("totalMinor", "")),
+                # KAM-400: o da encomenda, que numa repeticao pode nao ser o deste toque.
+                **({"meio_pagamento": meio} if (meio := corpo.get("meioPagamento")) else {}),
             }
         )
 

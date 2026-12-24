@@ -166,6 +166,8 @@ def payment_resume(deps: Dependencias):
 
     async def _outro_meio(estado: dict[str, Any]) -> dict[str, Any]:
         """KAM-400: um `forma:` de um pedido, ou o `meio:` do carrinho que o criou."""
+        if not deps.meios:  # desligada depois de o botao sair
+            return _com_colega(TEXTOS_DOS_MEIOS["ja_nao_muda"])
         botao = _botao_do_turno(estado)
         criada = encomenda_do_toque(deps, estado)
         if criada is not None:
@@ -217,6 +219,8 @@ def payment_resume(deps: Dependencias):
             if leitura.estado != ESTADO_A_PAGAR:  # pagou-se entre as duas leituras
                 return _com_colega(frase_do_estado(leitura.estado) or indisponivel)
             if leitura.cobranca is None:
+                return _com_colega(indisponivel)
+            if not leitura.cobranca_do_meio:  # KAM-400: a do meio novo ainda vem a caminho
                 return _com_colega(indisponivel)
             if not _ainda_paga(leitura.cobranca, leitura.lido_em):
                 return _com_colega(TEXTOS_DA_CONSULTA["prazo_passou"])

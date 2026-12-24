@@ -88,18 +88,20 @@ class TestPagamentoManualDoAgr(_ComPedidoAEspera):
 
     def test_a_conta_do_facilitador_tira_a_manual(self) -> None:
         conta = self.criar_conta(self.tenant, provider="proxypay_rps")
-        for estado, esperado in (
-            ("ativo", False),
-            ("teste_sandbox_ok", False),
-            # A suspensa nao abre a manual (achado 5 do `emissao.ts`).
-            ("suspenso", False),
-            ("credenciais_recebidas", True),
+        for estado, esperado, escolhida in (
+            # KAM-400: escolhido um meio da manual, a do facilitador ja nao ganha.
+            ("ativo", False, True),
+            ("teste_sandbox_ok", False, True),
+            # A suspensa nao abre a manual (achado 5 do `emissao.ts`), nem escolhida.
+            ("suspenso", False, False),
+            ("credenciais_recebidas", True, True),
         ):
             with self.subTest(estado=estado):
                 self.semente.execute(
                     "UPDATE platform.payment_accounts SET estado = %s WHERE id = %s", (estado, conta)
                 )
                 self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR), esperado)
+                self.assertIs(pm.cobra_pela_manual(self.app, self.tenant, VALOR, escolhida=True), escolhida)
 
     def test_sem_conta_manual_nao_cobra_pela_manual(self) -> None:
         self.semente.execute(

@@ -5821,13 +5821,17 @@ o `payment_charges.metodo` (§3.37) é como a cobrança se fez.
 | O meio no pedido ao COM | `com_meios`, `meio_pagamento` | — | *proposta*. O primeiro vai no `propose-cart` e pede os `meios` activos na resposta; o segundo no `create-order`. Fora do `draft_hash` e do `intent_key`: repetir com outro meio devolve a encomenda que já existe, com o meio dela |
 | Porque um meio não serve | {`meio_inactivo`, `loja_sem_meios`, `pagamento_em_curso`} | — | *proposta*. Lista **fechada**, **três**. Vai no `motivo` de um `VALIDATION_ERROR`, com os `meios` que servem |
 | Rota do meio de uma encomenda | `POST /internal/change-payment-method` | — | *proposta*. `order_id` e `contact_id`: responde `orderId`, `numeroPublico`, `meio`, `meios` e `mudou`. Com `meio`, muda. A encomenda de outro cliente dá `NOT_FOUND` |
-| Mudança de meio emitida | `order.payment_method_changed`, com `order_id` e `meio` | — | *proposta*. Um por mudança. Subscreve-o o `pay`, que relê o meio na encomenda: a ordem entre duas mudanças não conta |
+| Mudança de meio emitida | `order.payment_method_changed`, com `order_id` e `meio` | — | *proposta*. Um por mudança, e outra vez se o cliente pede o meio que a encomenda já tem e a cobrança ficou para trás. Subscreve-o o `pay`, que relê o meio na encomenda: a ordem entre duas mudanças não conta |
 | O meio no carrinho do Vendedor | `cart.meios`, `cart.encomenda_id` | — | *proposta*. Os activos quando o carrinho se propôs, e a encomenda que o carrinho registou, para um segundo toque na mesma pergunta mudar em vez de encomendar outra vez |
 | Avisos do meio | `MEIO_POR_ESCOLHER`, `MEIO_INDISPONIVEL` | — | *proposta*. Valores de `state.avisos` (§3.31) |
 
 **Como se muda uma cobrança.** O PAY confere que o meio novo se cobra, anula a referência no facilitador, reconcilia a conta,
 regista `cobranca_cancelada` e emite a tentativa seguinte. Um pagamento que chegue antes ganha, e a encomenda fica paga pelo
 meio antigo. Nunca há duas cobranças activas (`payment_charges_activa_uq`). Depois do «paguei» ou do prazo já não se muda.
+
+O prazo da cobrança nova é o da primeira; perto do fim estica no máximo 15 minutos, contados uma vez só. Uma referência ainda
+a meio da emissão não se anula: o evento repete-se. Dinheiro que chegue a uma cobrança já anulada fica no *ledger* e dá o alerta
+`pay_pagamento_em_cobranca_anulada`: a encomenda continua por pagar, e decide uma pessoa.
 
 **O que falta confirmar.** O pedido que anula uma referência no ProxyPay está **NÃO VERIFICADO** contra o serviço real.
 

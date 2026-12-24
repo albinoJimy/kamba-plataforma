@@ -54,7 +54,9 @@ export const SQL_TECTO_MANUAL_DA_LOJA = `
  * de pagamento (KAM-400): as anteriores ficam `cancelada`, e a que conta é a última.
  */
 export const SQL_COBRANCA_DA_ENCOMENDA = `
-  SELECT id, account_id, provider, referencia, amount_minor, valid_until, estado, tentativa, metodo
+  SELECT id, account_id, provider, referencia, amount_minor, valid_until, estado, tentativa, metodo,
+         (SELECT p.valid_until FROM platform.payment_charges p
+           WHERE p.order_id = $1 AND p.tentativa = 1) AS prazo_da_primeira
     FROM platform.payment_charges
    WHERE order_id = $1
    ORDER BY tentativa DESC

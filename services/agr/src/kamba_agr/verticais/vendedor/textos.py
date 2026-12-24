@@ -403,13 +403,17 @@ TEXTOS_DOS_MEIOS: Final = {
     "mudar_para": "Como quer pagar este pedido? Mude só se ainda não pagou.",
     "mudou": (
         "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
-        "que recebeu antes. Os novos chegam na mensagem seguinte."
+        "que recebeu antes. Se os novos não chegarem já a seguir, toque em «Retomar pagamento»."
     ),
     "mudou_para_numerario": (
         "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
         "que recebeu antes."
     ),
     "ja_e_essa": "Este pedido já está com essa forma de pagamento.",
+    "ficou_com": (
+        "Este pedido já estava registado com outra forma de pagamento: {meio}. Se quiser outra, "
+        "toque em «Mudar pagamento»."
+    ),
     "indisponivel_no_pedido": (
         "Essa forma de pagamento já não está disponível nesta loja. O pedido fica como estava."
     ),

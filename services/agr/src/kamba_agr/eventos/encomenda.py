@@ -75,6 +75,15 @@ class Cobranca:
         return self.referencia is None
 
 
+#: KAM-400. O `metodo` da cobranca de cada meio, como o PAY o grava (`services/pay/src/emissao.ts`).
+METODO_DO_MEIO: Final = {
+    "transferencia": "manual",
+    "multicaixa_express": "referencia",
+    "numerario_loja": "cod",
+    "numerario_entrega": "cod",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class LeituraDaEncomenda:
     """O que o COM devolveu sobre uma encomenda, com o instante da leitura."""
@@ -91,6 +100,18 @@ class LeituraDaEncomenda:
     #: `None` num COM anterior, ou quando nao os ha.
     meio_pagamento: str | None = None
     pago_minor: int | None = None
+
+    @property
+    def cobranca_do_meio(self) -> bool:
+        """Se a cobranca e do meio que a encomenda tem agora (KAM-400).
+
+        Entre a escolha do cliente e a troca da cobranca ha uns segundos em que a que existe e a
+        do meio antigo: os dados dela ja nao se mandam, porque se vao anular.
+        """
+        cobranca = self.cobranca
+        if cobranca is None or cobranca.metodo is None or self.meio_pagamento is None:
+            return True
+        return METODO_DO_MEIO.get(self.meio_pagamento) == cobranca.metodo
 
 
 class PortaDaEncomenda(Protocol):

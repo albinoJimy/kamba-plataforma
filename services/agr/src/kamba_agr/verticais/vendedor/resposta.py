@@ -242,6 +242,12 @@ def compose(deps: Dependencias):
         dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
         if isinstance(dados, Mapping) and dados.get("pedido_criado"):
             blocos.append({"type": "text", "text": await _frase_do_registo(deps, estado, dados)})
+            if dados.get("ficou_com"):
+                meio = MEIO_POR_EXTENSO[dados["ficou_com"]]
+                frase = TEXTOS_DOS_MEIOS["ficou_com"].format(meio=meio)
+                blocos.append({"type": "text", "text": frase})
+                forma = f"{PREFIXO_DA_FORMA}{dados['numero_publico']}"
+                blocos.append(perguntar("pedido_accoes", ids=(forma,), saidas=(BOTAO_HUMANO,)))
 
         blocos.extend(_blocos_dos_dados(estado))
         if da_loja and not tem_o_total:
@@ -473,7 +479,11 @@ async def _frase_do_registo(
     ):
         return MSG_PEDIDO_REGISTADO
     try:
-        manual = await porta.cobra_pela_manual(str(estado["tenant_id"]), int(total))
+        # KAM-400: com o meio escolhido, a conta e a dele, e nao a do facilitador por ter prioridade.
+        meio = dados.get("meio_pagamento")
+        manual = meio != "multicaixa_express" and await porta.cobra_pela_manual(
+            str(estado["tenant_id"]), int(total), escolhida=meio is not None
+        )
     except Exception:  # noqa: BLE001 — a frase de sempre, e o turno segue
         return MSG_PEDIDO_REGISTADO
     return TEXTOS_DO_REGISTO["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO

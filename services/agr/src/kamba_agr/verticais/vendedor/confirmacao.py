@@ -32,6 +32,7 @@ from .apoio import (
 from .arestas import MEIO_INDISPONIVEL, MEIO_POR_ESCOLHER, PONTO_POR_LER, STALE_CONFIRMATION
 from .carrinho import _o_carrinho_outra_vez
 from .meios import meios_do_carrinho, toque_no_meio
+from .textos import MEIO_POR_EXTENSO
 
 
 def confirm_gate(deps: Dependencias):
@@ -240,11 +241,28 @@ def create_order(deps: Dependencias):
             },
             # A marca do turno que cria: o `get_order_status` tambem devolve o
             # `order_id`, e uma pergunta pelo estado nao e um pedido registado.
-            "draft": {"dados": {**dict(resultado.data), "pedido_criado": True}},
+            "draft": {
+                "dados": {
+                    **dict(resultado.data),
+                    "pedido_criado": True,
+                    **_ficou_com(resultado.data, rascunho.get("meio_pagamento")),
+                }
+            },
             **_onde_se_levanta(resultado),
         }
 
     return no
+
+
+def _ficou_com(dados: Mapping[str, Any], pedido: str | None) -> dict[str, str]:
+    """O meio da encomenda, se nao e o deste toque (KAM-400).
+
+    A primeira tentativa criou-a e nao respondeu, e o cliente tocou entretanto noutro meio.
+    """
+    registado = dados.get("meio_pagamento")
+    if pedido is None or registado not in MEIO_POR_EXTENSO or registado == pedido:
+        return {}
+    return {"ficou_com": registado}
 
 
 def _onde_se_levanta(resultado: Any) -> dict[str, Any]:

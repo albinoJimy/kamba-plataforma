@@ -18,7 +18,9 @@
  * meio, o evento repete-se e lê-se a última cobrança da encomenda outra vez:
  *
  * ```text
- * iniciada     emissão a meio: retoma-a, e volta a olhar
+ * iniciada     emissão a meio: retoma-a, e volta a olhar. Com referência e de outro
+ *              meio, levanta: o `PUT` dessa emissão pode ainda chegar ao facilitador, e
+ *              uma referência anulada antes dele voltava a poder ser paga
  * emitida      do meio pedido: acabou. De outro meio: passos 1 a 4, e volta a olhar
  * cancelada    faltou o passo 5
  * paga, …      já não se muda
@@ -33,12 +35,14 @@
  * dá um 404 como erro porque a rota é NÃO VERIFICADA. Aqui segue-se em frente, com um
  * alerta: parar deixava o cliente sem referência nenhuma. Se a rota não for esta, o
  * alerta aparece na primeira mudança, e um pagamento da referência antiga chega a uma
- * cobrança `cancelada`: regista-se e alerta, como qualquer pagamento duplicado.
+ * cobrança `cancelada`: fica no *ledger* e alerta (`ALERTA_PAGO_DEPOIS_DE_ANULADA`), porque
+ * a encomenda continua à espera do meio novo e só uma pessoa sabe se o cliente pagou duas vezes.
  */
 
 import { validarPayload } from "@kamba/core-ts/eventos";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
+import { CobrancaAMeio } from "./cancelamento.ts";
 import {
   type DependenciasDaEmissao,
   METODO_DO_MEIO,
@@ -54,6 +58,7 @@ import {
   SQL_ENCOMENDA_A_COBRAR,
   SQL_ESTADO_DA_COBRANCA,
   SQL_SEGREDOS_DA_CONTA,
+  SQL_TECTO_DA_LOJA,
   SQL_TECTO_MANUAL_DA_LOJA,
 } from "./sql.ts";
 import type { Sql } from "./worker.ts";
@@ -62,7 +67,11 @@ const { proxypay } = pagamentos;
 
 export const EVENTO_DA_MUDANCA = "order.payment_method_changed";
 
-/** Um pagamento feito perto do prazo antigo ainda precisa de tempo para o meio novo. */
+/**
+ * Um pagamento feito perto do prazo antigo ainda precisa de tempo para o meio novo. É
+ * também o mais que as mudanças todas juntas esticam o prazo da primeira cobrança: a
+ * reserva do stock não se renova a trocar de meio.
+ */
 export const PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS = pagamentos.FOLGA_DA_EXPIRACAO_MS;
 
 /** As voltas de uma mudança: retomar, anular e emitir. Mais do que isto é outra coisa a mexer. */
@@ -109,6 +118,9 @@ export async function mudarMeioDaEncomenda(
     if (cobranca === undefined || String(cobranca.estado) === "iniciada") {
       // Sem cobrança: o `order.created` ainda não passou, ou foi recusado no meio antigo.
       // A retoma de uma `iniciada` é com a tentativa e o prazo que ela já tem.
+      if (cobranca !== undefined && cobranca.referencia !== null && String(cobranca.metodo) !== METODO_DO_MEIO[meio]) {
+        throw new CobrancaAMeio(String(cobranca.id));
+      }
       const retoma =
         cobranca === undefined
           ? undefined
@@ -121,8 +133,10 @@ export async function mudarMeioDaEncomenda(
     const chargeId = String(cobranca.id);
     const estado = String(cobranca.estado);
     if (estado === "cancelada") {
+      const limite = _instante(cobranca.prazo_da_primeira) + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS;
+      if (limite <= agora()) return { tipo: "nada", motivo: "vencida" };
       const validUntil = new Date(
-        Math.max(_instante(cobranca.valid_until), agora() + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS),
+        Math.min(limite, Math.max(_instante(cobranca.valid_until), agora() + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS)),
       ).toISOString();
       const r = await emitirReferencia(confirmada, tenantId, orderId, deps, {
         tentativa: Number(cobranca.tentativa) + 1,
@@ -137,7 +151,7 @@ export async function mudarMeioDaEncomenda(
       return mudou ? { tipo: "mudada", chargeId } : { tipo: "nada", motivo: "mesmo_meio" };
     }
     if (_instante(cobranca.valid_until) <= agora()) return { tipo: "nada", motivo: "vencida" };
-    const recusa = await _naoSePodeCobrar(deps, tenantId, meio, BigInt(String(encomenda.total_minor)));
+    const recusa = await _naoSePodeCobrar(deps, tenantId, orderId, meio, BigInt(String(encomenda.total_minor)));
     if (recusa !== null) return { tipo: "recusada", motivo: recusa, semCobranca: false };
     await _anular(deps, tenantId, orderId, cobranca);
   }
@@ -155,21 +169,37 @@ function _instante(valor: unknown): number {
 async function _naoSePodeCobrar(
   deps: DependenciasDaMudanca,
   tenantId: string,
+  orderId: string,
   meio: MeioDePagamento,
   total: bigint,
 ): Promise<"sem_conta" | "tecto" | null> {
-  return deps.transaccao(tenantId, async (bd) => {
+  const conferido = await deps.transaccao(tenantId, async (bd) => {
     const conta = async (provider: string, estados: readonly string[]) =>
       (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, provider, [...estados]])).rows[0];
+    const daLoja = (await bd.query(SQL_TECTO_DA_LOJA, [tenantId])).rows[0]?.tecto_pedido_minor;
+    const acima = daLoja === null || daLoja === undefined || total > BigInt(String(daLoja));
     if (METODO_DO_MEIO[meio] === "referencia") {
-      return (await conta(proxypay.ID_PROXYPAY_RPS, pagamentos.ESTADOS_QUE_OCUPAM)) === undefined ? "sem_conta" : null;
+      const doFacilitador = await conta(proxypay.ID_PROXYPAY_RPS, pagamentos.ESTADOS_QUE_OCUPAM);
+      if (doFacilitador === undefined) return "sem_conta";
+      return acima ? "tecto" : doFacilitador;
     }
     // A suspensa não se contorna pela manual, como na emissão.
     if ((await conta(proxypay.ID_PROXYPAY_RPS, ["suspenso"])) !== undefined) return "sem_conta";
     if ((await conta(pagamentos.PROVIDER_MANUAL, pagamentos.ESTADOS_QUE_OCUPAM)) === undefined) return "sem_conta";
     const max = (await bd.query(SQL_TECTO_MANUAL_DA_LOJA, [tenantId])).rows[0]?.manual_max_minor;
-    return max === null || max === undefined || total > BigInt(String(max)) ? "tecto" : null;
+    return acima || max === null || max === undefined || total > BigInt(String(max)) ? "tecto" : null;
   });
+  if (conferido === null || typeof conferido === "string") return conferido;
+  // Um adaptador que não está activo levanta ao pedir-se: levanta aqui, com a cobrança
+  // antiga ainda de pé, e o evento repete-se.
+  deps.adaptador(
+    {
+      segredos: { accountId: String(conferido.id), credenciaisRef: String(conferido.credenciais_ref) },
+      entidade: conferido.entidade === null ? "" : String(conferido.entidade),
+    },
+    new ReferenciasDaEncomenda(deps.transaccao, tenantId, orderId),
+  );
+  return null;
 }
 
 /** Os passos 2 a 4. Um pagamento que ganhe a corrida deixa a cobrança paga, e a volta seguinte lê-o. */

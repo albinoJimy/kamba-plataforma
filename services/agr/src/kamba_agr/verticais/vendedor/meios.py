@@ -18,7 +18,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
-from ...escolhas import Aberta, Opcao, traduzir
+from ...escolhas import Aberta, Opcao, diz_uma_posicao, frase_limpa, traduzir
 from ...meios_da_encomenda import MeioPorMudar, MeiosDaEncomenda
 from ...saida import (
     PREFIXO_DA_FORMA,
@@ -29,16 +29,19 @@ from ...saida import (
 )
 from ...tls.meios import LOJA_SEM_MEIOS, MEIO_INACTIVO
 from .apoio import Dependencias, _botao_do_turno, _resposta_estatica
-from .pagamento import declarou_pagamento
 from .perguntas import PERGUNTAS
 from .textos import BOTAO_HUMANO, MEIO_POR_EXTENSO, TEXTOS_DOS_MEIOS
 
 #: Os meios sem dados de pagamento por enviar.
 _NUMERARIO: Final = ("numerario_loja", "numerario_entrega")
 
-#: O cliente escreveu o meio em vez de tocar nele.
+#: O cliente escreveu o meio em vez de tocar nele: **so** o meio, e o que se poe a volta dele. Uma
+#: frase com mais alguma coisa e outro assunto («transferencia feita», «qual e o iban?»).
 _DIZ_UM_MEIO: Final = re.compile(
-    r"\b(?:transferencia|transferir|multicaixa|express|numerario|dinheiro|cash)\b"
+    r"(?:(?:ola|ok|sim|entao|afinal|eu|quero|queria|prefiro|escolho|vou|posso|pode ser|fico com|"
+    r"pagar|pago|pagamento|forma de pagamento|por|com|em|via|de|a|o|no|na|pelo) )*"
+    r"(?:transferencia(?: bancaria)?|transferir|multicaixa(?: express)?|express|numerario|dinheiro|cash)"
+    r"(?: (?:na loja|na entrega|por favor|pf|se faz favor|obrigad[oa]))*"
 )
 
 
@@ -72,16 +75,23 @@ def encomenda_do_toque(deps: Dependencias, estado: Mapping[str, Any]) -> str | N
     return carrinho.get("encomenda_id") or None
 
 
-def escreveu_um_meio(aberta: Aberta | None, texto: str) -> bool:
-    """Se respondeu por escrito a «como quer pagar?». Mostra-se outra vez: so o toque escolhe."""
-    from ...validador.normalizacao import sem_acento
+def escreveu_um_meio(
+    deps: Dependencias, estado: Mapping[str, Any], aberta: Aberta | None, texto: str
+) -> bool:
+    """Se respondeu por escrito a «como quer pagar?». Mostra-se outra vez: so o toque escolhe.
 
-    return (
-        aberta is not None
-        and any(o.id.startswith((PREFIXO_DO_MEIO, PREFIXO_DA_FORMA)) for o in aberta.opcoes)
-        and _DIZ_UM_MEIO.search(sem_acento(texto.lower())) is not None
-        and not declarou_pagamento(texto)
-    )
+    As opcoes ficam no ecra depois de respondidas. Com o carrinho ja encomendado, a pergunta dele
+    acabou, e «transferencia» e conversa sobre o pedido.
+    """
+    if not deps.meios or aberta is None:
+        return False
+    carrinho = estado.get("cart")
+    por_escolher = isinstance(carrinho, Mapping) and not carrinho.get("draft_gasto")
+    prefixos = (PREFIXO_DO_MEIO, PREFIXO_DA_FORMA) if por_escolher else (PREFIXO_DA_FORMA,)
+    if not any(o.id.startswith(prefixos) for o in aberta.opcoes):
+        return False
+    dito = frase_limpa(texto)
+    return _DIZ_UM_MEIO.fullmatch(dito) is not None or diz_uma_posicao(dito)
 
 
 async def _pedir(
@@ -141,7 +151,12 @@ async def mudar_de_meio(
     if not lido.mudou:
         return _dizer("ja_e_essa", f"{PREFIXO_DE_RETOMAR}{lido.numero_publico}", BOTAO_HUMANO)
     texto = TEXTOS_DOS_MEIOS["mudou_para_numerario" if meio in _NUMERARIO else "mudou"]
-    return _resposta_estatica(texto.format(meio=MEIO_POR_EXTENSO[meio]))
+    resposta = _resposta_estatica(texto.format(meio=MEIO_POR_EXTENSO[meio]))
+    if meio not in _NUMERARIO:
+        # Quem mudou e voltou atras antes de a cobranca se trocar fica com a que tinha, e nao vem
+        # mensagem nenhuma: o botao da-lhe os dados.
+        resposta["draft"]["botoes"] = (f"{PREFIXO_DE_RETOMAR}{lido.numero_publico}",)
+    return resposta
 
 
 def _qual(lido: MeiosDaEncomenda, texto: str) -> dict[str, Any]:

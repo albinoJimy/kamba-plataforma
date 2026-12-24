@@ -130,7 +130,11 @@ export class BaseFalsa {
       case "SQL_COBRANCA_DA_ENCOMENDA":
         return [...e.cobrancas.values()]
           .filter((c) => doTenant(c) && c.order_id === v[0])
-          .map((c) => ({ ...c, tentativa: c.tentativa ?? 1 }))
+          .map((c, _i, todas) => ({
+            ...c,
+            tentativa: c.tentativa ?? 1,
+            prazo_da_primeira: todas.find((p) => (p.tentativa ?? 1) === 1)?.valid_until,
+          }))
           .sort((a, b) => b.tentativa - a.tentativa)
           .slice(0, 1);
       case "SQL_COBRANCA_POR_ID":
