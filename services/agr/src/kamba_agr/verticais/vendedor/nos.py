@@ -56,6 +56,7 @@ from .apoio import (
 from .carrinho import cart_build
 from .classificacao import classify
 from .confirmacao import confirm_gate, create_order
+from .encomendas import payment_resume
 from .entrada import _recorte_da_janela, guard_in, ingest, stt, veredicto_de_entrada
 from .envio import (
     _apresentacao,
@@ -118,7 +119,7 @@ from .textos import (
     TEXTOS_DO_REGISTO,
 )
 
-#: Os vinte e tres nos pelo nome. E a tabela que o `build_graph` percorre,
+#: Os vinte e cinco nos pelo nome. E a tabela que o `build_graph` percorre,
 #: e e ela que faz «um no na tabela de arestas sem funcao» ser impossivel: o
 #: `build_graph` levanta se as duas listas nao baterem.
 NOS_DO_GRAFO: Final = {
@@ -147,4 +148,6 @@ NOS_DO_GRAFO: Final = {
     # KAM-114.
     "draft_prepare": draft_prepare,
     "draft_wait": draft_wait,
+    # KAM-409.
+    "payment_resume": payment_resume,
 }

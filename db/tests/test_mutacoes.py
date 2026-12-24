@@ -117,6 +117,47 @@ class TestClassificar(unittest.TestCase):
         self.assertEqual(mutacoes.classificar(1, saida)[0], "apanhada (1)")
 
 
+class TestRepetirAProvaInvalida(unittest.TestCase):
+    """A noite de 2026-12-24: um `deadlock` passageiro em 1437 mutacoes."""
+
+    CARGA = (
+        1,
+        "ERROR: test_a (tests.test_x.TestX.test_a)\nTraceback\n"
+        "  'M': 'deadlock detected', 'D': 'Process 1 waits for ShareLock'\n",
+    )
+    APANHADA = (1, "FAIL: test_b (tests.test_x.TestX.test_b)\n")
+
+    def _provar(self, *saidas):
+        gate = unittest.mock.Mock(side_effect=saidas)
+        registo = io.StringIO()
+        with contextlib.redirect_stdout(registo):
+            estado, _ = mutacoes._provar(gate, "a mutacao")
+        return estado, gate.call_count, registo.getvalue()
+
+    def test_a_carga_repete_uma_vez_e_diz_onde_foi(self) -> None:
+        estado, vezes, registo = self._provar(self.CARGA, self.APANHADA)
+        self.assertEqual((estado, vezes), ("apanhada (1)", 2))
+        for esperado in ("a mutacao", "tests.test_x.TestX.test_a", "Process 1 waits"):
+            self.assertIn(esperado, registo)
+
+    def test_a_carga_duas_vezes_continua_invalida(self) -> None:
+        self.assertEqual(self._provar(self.CARGA, self.CARGA)[:2], ("PROVA INVALIDA", 2))
+
+    def test_uma_sobrevivente_na_repeticao_e_sobrevivente(self) -> None:
+        self.assertEqual(self._provar(self.CARGA, (0, "OK\n"))[:2], ("SOBREVIVEU", 2))
+
+    def test_so_a_carga_repete(self) -> None:
+        for saida in (
+            self.APANHADA,
+            (0, "OK\n"),
+            (0, "deadlock detected\nOK\n"),
+            (1, "a base nao ficou disponivel em 90s\n"),
+            (1, "ERROR: tests.x (unittest.loader._FailedTest.tests.x)\n"),
+        ):
+            with self.subTest(saida=saida):
+                self.assertEqual(self._provar(saida, self.APANHADA)[1], 1)
+
+
 class TestEscolha(unittest.TestCase):
     def test_sem_filtro_escolhe_tudo(self) -> None:
         self.assertEqual(len(mutacoes.escolhidas("")), len(mutacoes.MUTACOES))

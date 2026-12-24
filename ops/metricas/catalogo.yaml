@@ -1021,7 +1021,7 @@ regras_por_escrever:
       um contador no `pay`, que recusa o callback do facilitador (`hmac_invalido`)
       e falha a reconciliacao so no registo. O `hnd_callback_rejeitado_total`, que
       esta nota nomeava, e dos callbacks do Chatwoot e nao dos pagamentos
-    credor: por abrir (visto no KAM-449)
+    credor: KAM-463
 
   - alerta: sinal de anomalia de pagamento com severidade >= 3
     severidade: P1

@@ -74,14 +74,14 @@ def _pedido_por_escolher(deps: Dependencias, estado: Mapping[str, Any], texto: s
 
 
 async def _declarar_pagamento(
-    deps: Dependencias, estado: Mapping[str, Any], texto: str, *, so_o_pedido: bool = False
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, *, so_o_pedido: bool = False, tocado: str | None = None
 ) -> dict[str, Any] | None:
     """O «paguei» a `declarar_pagamento`, ou `None` se o turno segue o fluxo de sempre.
 
     Com `so_o_pedido` o turno e a resposta a um «qual pedido?», sem «paguei»: um
     `qual_pedido` outra vez quer dizer que a referencia nao e de nenhum pedido do
     contacto a espera, e o turno segue o fluxo de sempre em vez de perguntar de
-    novo.
+    novo. Com `tocado` o numero e o da linha que o cliente escolheu na lista (KAM-409).
 
     **Por regra, e nao pelo modelo**, como o «aceito» do orcamento: a declaracao
     e um acto de pagamento, e as palavras que a dizem ja trazem o turno ao
@@ -91,7 +91,7 @@ async def _declarar_pagamento(
     Multicaixa nao e deste caminho.
     """
     argumentos: dict[str, Any] = {}
-    pedido = numero_do_pedido(texto, perguntado=so_o_pedido)
+    pedido = tocado or numero_do_pedido(texto, perguntado=so_o_pedido)
     if pedido is None:
         achado = _NUMERO_DO_PEDIDO.search(texto.upper())
         pedido = achado.group(1) if achado is not None else None

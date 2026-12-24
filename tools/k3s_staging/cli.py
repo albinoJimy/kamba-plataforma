@@ -12,7 +12,7 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, carrinho, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs, jornada, lint, stock, valores,
+    aplicar, atendimento, carrinho, consulta, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs, jornada, lint, stock, valores,
     yaml_estrito,
 )
 from .ambiente import AMBIENTES
@@ -46,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(i)
     z = comandos.add_parser("entregas", help="as zonas de entrega e a taxa em staging, no no: medicao, nao gate (KAM-396)")
     jornada.argumentos(z)
+    q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
+    jornada.argumentos(q)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     try:
@@ -65,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
             return conversa.comando(raiz, opcoes)
         if opcoes.comando == "definicoes":
             return definicoes.comando(raiz, opcoes)
+        if opcoes.comando == "consulta":
+            return consulta.comando(raiz, opcoes)
         if opcoes.comando == "stock":
             return stock.comando(raiz, opcoes)
         if opcoes.comando == "carrinho":

@@ -169,6 +169,9 @@ ANTES: dict[str, frozenset[tuple[str, str, str | None]]] = {
             ("classify", "degraded_menu", "menu"),
             ("classify", "handoff_prepare", "human"),
             ("classify", "order_status", "status"),
+            # KAM-409: o «Retomar pagamento».
+            ("classify", "payment_resume", "pay"),
+            ("payment_resume", "send", None),
             ("classify", "retrieve", "search"),
             ("classify", "safe_reply", "other"),
             ("classify", "tools_info", "info"),
@@ -322,7 +325,7 @@ class TestArestasDerivadas(unittest.TestCase):
 
     def test_as_contagens_por_banda(self) -> None:
         """O esqueleto, as saidas do `classify` e as dos nos de trabalho; a soma fecha."""
-        for vertical, classify, trabalho in (("vendedor", 8, 15), ("servicos", 7, 13), ("dono", 10, 2)):
+        for vertical, classify, trabalho in (("vendedor", 9, 16), ("servicos", 7, 13), ("dono", 10, 2)):
             with self.subTest(vertical=vertical):
                 tabela = TABELAS[vertical]
                 arestas = tabela.ARESTAS
@@ -336,7 +339,7 @@ class TestArestasDerivadas(unittest.TestCase):
         self.assertEqual(
             usados,
             {
-                "vendedor": ["commit", "commit", "confirm", "info", "info", "info", "info", "menu", "read", "reply"],
+                "vendedor": ["commit", "commit", "confirm", "info", "info", "info", "info", "menu", "read", "reply", "reply"],
                 "servicos": ["collect", "commit", "commit", "commit", "confirm", "info", "info"],
                 "dono": ["info", "reply"],
             },
