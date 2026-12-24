@@ -41,6 +41,7 @@ import type { DefinicaoDaLoja } from "@kamba/core-ts/definicoes";
 
 import type { VistaDoCanal } from "./canal.ts";
 import type { AlteracaoDeDefinicao, DefinicoesDoPainel } from "./definicoes.ts";
+import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
 /** Os três modos de preço (dicionário §3.3, `preco_tipo`). */
 export const PRECO_TIPOS = ["fixo", "a_partir_de", "sob_consulta"] as const;
@@ -247,8 +248,22 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
   };
 }
 
+function zona(bruto: Record<string, unknown>): Zona {
+  return {
+    id: String(bruto["id"]),
+    nome: String(bruto["nome"]),
+    provincia: String(bruto["provincia"]),
+    municipio: String(bruto["municipio"]),
+    bairros: (bruto["bairros"] as unknown[]).map(String),
+    precoMinor: minor(bruto["precoMinor"]) ?? 0n,
+    currency: String(bruto["currency"]),
+    activa: bruto["activa"] === true,
+    versao: Number(bruto["versao"]),
+  };
+}
+
 /** Os erros do COM que o painel distingue. O resto é «indisponível». */
-const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMATCH"]);
+const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMATCH", "LIMIT_EXCEEDED"]);
 
 /**
  * A API interna do COM, por HTTP.
@@ -257,7 +272,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * outro tenant **não existe** (critério 8, «404, não 403»), e distinguir os dois
  * era dizer-lhe que acertou num identificador alheio.
  */
-export class ComercioPorHttp implements Comercio, DefinicoesDoPainel {
+export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel {
   readonly #base: string;
   readonly #credencial: string;
   readonly #buscar: Buscar;
@@ -352,6 +367,23 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel {
   ): Promise<Resposta<DefinicaoDaLoja>> {
     const r = await this.#chamar("/internal/update-store-setting", tenantId, a, { ...x });
     return r.tipo === "erro" ? r : { tipo: r.tipo, valor: r.valor as DefinicaoDaLoja };
+  }
+
+  /** As zonas de entrega, com as desligadas (KAM-396). Ver o `./zonas.ts`. */
+  async listarZonas(tenantId: string, a: Actor): Promise<Resposta<readonly Zona[]>> {
+    const r = await this.#chamar("/internal/delivery-zones", tenantId, a, { todas: true });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    return { tipo: "ok", valor: (r.valor as { zonas: Record<string, unknown>[] }).zonas.map(zona) };
+  }
+
+  async gravarZona(tenantId: string, a: Actor, z: GravacaoDeZona): Promise<Resposta<Zona>> {
+    const { precoMinor, ...resto } = z;
+    const r = await this.#chamar("/internal/save-delivery-zone", tenantId, a, {
+      ...resto,
+      preco_minor: precoMinor.toString(),
+      currency: "AOA",
+    });
+    return r.tipo === "erro" ? r : { tipo: r.tipo, valor: zona(r.valor as Record<string, unknown>) };
   }
 
   async alterarOferta(tenantId: string, a: Actor, x: Alteracao) {

@@ -76,6 +76,7 @@ import {
   SQL_FALHAR_INTENCAO_SEM_STOCK,
   SQL_FECHAR_CRIACAO,
 } from "../src/orders/consultas.ts";
+import { SQL_ZONAS_ACTIVAS, type MotivoDaEntrega } from "../src/entregas/index.ts";
 import { SQL_LER_OFERTA, SQL_RESERVAR } from "../src/reservations/consultas.ts";
 import { TABELA_DAS_RESERVAS } from "../src/reservations/reserve.ts";
 
@@ -152,6 +153,11 @@ interface Guiao {
    * quantidade declarada, que o `SQL_RESERVAR` só aceita fora do `garantido`.
    */
   readonly stock?: Readonly<Record<string, number | null>>;
+  /**
+   * As zonas activas em cada leitura, por ordem; a última repete-se (KAM-396). `"prazo"`
+   * é a base a cortar a instrução. Presente: a montagem liga as zonas.
+   */
+  readonly zonas?: readonly (readonly Record<string, unknown>[] | "prazo")[];
   /** O `reservarNaCriacao` da montagem. Ausente: ligado. */
   readonly reservar?: boolean;
 }
@@ -171,6 +177,8 @@ interface Observado {
   /** O disponível por SKU, e as reservas escritas (KAM-279). */
   readonly stock: Map<string, number | null>;
   readonly reservas: Record<string, unknown>[];
+  readonly avisos: string[];
+  leiturasDeZonas: number;
 }
 
 const BASE_DO_RELOGIO = new Date("2026-11-04T10:00:00.000Z").getTime();
@@ -195,6 +203,8 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     porIntent: new Map(),
     stock: new Map(Object.entries(guiao.stock ?? {})),
     reservas: [],
+    avisos: [],
+    leiturasDeZonas: 0,
   };
   let n = 0;
   /** O que o `SAVEPOINT com_criacao` guardou, para o `ROLLBACK TO` repor. */
@@ -260,6 +270,12 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     }
     if (sql === SQL_TERMOS) return guiao.termos ?? [];
     if (sql === SQL_COTACAO_VALIDA) return guiao.cotacao ?? [];
+    if (sql === SQL_ZONAS_ACTIVAS) {
+      const leituras = guiao.zonas ?? [];
+      const lida = leituras[Math.min(o.leiturasDeZonas++, leituras.length - 1)];
+      if (lida === "prazo") throw Object.assign(new Error("canceling statement"), { code: "57014" });
+      return lida ?? [];
+    }
     if (sql === SQL_PEDIDO_POR_PAGAR) return guiao.porPagar ?? [];
     if (sql === SQL_LER) {
       const linha = o.orders.get(String(valores[0]));
@@ -392,6 +408,9 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
             contact_id: String(insercao.valores["contact_id"]),
             origem: String(insercao.valores["origem"]),
             entrega_modo: String(insercao.valores["entrega_modo"]),
+            entrega_zona_id: insercao.valores["entrega_zona_id"],
+            entrega_zona_nome: insercao.valores["entrega_zona_nome"],
+            entrega_minor: insercao.valores["entrega_minor"],
             expira_at: null,
             paga_at: null,
             paga_via: null,
@@ -463,6 +482,8 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       abrir,
       anel: guiao.anel ?? ANEL,
       reservarNaCriacao: guiao.reservar ?? true,
+      zonasDeEntrega: guiao.zonas !== undefined,
+      avisoDaEntrega: (desfecho) => o.avisos.push(desfecho),
       // O relógio anda com o `dormir`: a saída do laço de espera compara o
       // relógio com um limite, e com um relógio **fixo** ela nunca acontece —
       // medido, pendurou a suite inteira do COM.
@@ -1455,4 +1476,164 @@ test("a leitura do stock que falha a meio desfaz a criação: nem recibo nem enc
   await assert.rejects(createOrder({ ...m, stockDisponivel: () => Promise.reject(queda) }, PEDIDO), queda);
   assert.equal(o.intents.size, 0);
   assert.equal(encomendas(o).length, 0);
+});
+
+// ------------------------------------------- a zona e a taxa de entrega (KAM-396)
+
+const ZONA = "5a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d";
+const OUTRA_ZONA = "6a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d";
+const TAXA = 150_000;
+
+function zona(campos: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: ZONA,
+    nome: "Kilamba",
+    provincia: "Luanda",
+    municipio: "Belas",
+    bairros: [],
+    preco_minor: String(TAXA),
+    currency: "AOA",
+    activa: true,
+    versao: 1,
+    ...campos,
+  };
+}
+
+/** O rascunho para entregar, com a taxa e o total que o cliente viu. */
+function paraEntregar(zonaId: string | null = ZONA, campos: Partial<PedidoDeCriacao> = {}): PedidoDeCriacao {
+  return {
+    rascunho: { ...RASCUNHO, entregaModo: "entrega", entregaZonaId: zonaId ?? undefined },
+    totalEsperadoMinor: BigInt(PRECO * 2 + TAXA),
+    ...(zonaId === null ? {} : { entregaEsperadaMinor: BigInt(TAXA) }),
+    ...campos,
+  };
+}
+
+/** Nada nasceu: nem encomenda, nem evento, nem um recibo que prenda o carrinho. */
+function nadaCriado(o: Observado): void {
+  assert.equal(o.orders.size, 0);
+  assert.deepEqual(o.emitidos, []);
+  assert.equal([...o.intents.values()].some((r) => r.estado === "em_curso"), false);
+}
+
+test("KAM-396: a taxa da zona entra no total e no mesmo INSERT, e as três parcelas voltam separadas", async () => {
+  const { m, o } = montar({ termos: [termos()], zonas: [[zona()]] });
+  const r = await createOrder(m, paraEntregar());
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(
+    [r.valor.subtotalMinor, r.valor.entregaMinor, r.valor.totalMinor, r.valor.entregaZona],
+    [BigInt(PRECO * 2), BigInt(TAXA), BigInt(PRECO * 2 + TAXA), { id: ZONA, nome: "Kilamba" }],
+  );
+  const [espelho] = o.inseridas.filter((i) => i["tabela"] === TABELA_DO_ESPELHO);
+  assert.deepEqual(
+    [espelho?.["total_minor"], espelho?.["entrega_minor"], espelho?.["entrega_zona_id"], espelho?.["entrega_zona_nome"]],
+    [String(PRECO * 2 + TAXA), String(TAXA), ZONA, "Kilamba"],
+  );
+  assert.deepEqual(o.avisos, ["zona_aceite"]);
+  // A repetição conta a mesma história, e não se regista outra vez.
+  const repetida = await createOrder(m, paraEntregar());
+  assert.ok(repetida.tipo === "ok" && repetida.valor.repeticao);
+  assert.deepEqual({ ...repetida.valor, repeticao: false }, r.valor);
+  assert.deepEqual(o.avisos, ["zona_aceite"]);
+});
+
+for (const [nome, guiao, pedido, erroEsperado, motivo, quantas] of [
+  ["zona desligada ou de outra loja", { zonas: [[zona()]] }, paraEntregar(OUTRA_ZONA), "VALIDATION_ERROR", "zona_indisponivel", 1],
+  ["entrega sem zona", { zonas: [[zona()]] }, paraEntregar(null), "VALIDATION_ERROR", "zona_em_falta", 1],
+  ["loja sem zonas", { zonas: [[]] }, paraEntregar(), "VALIDATION_ERROR", "loja_sem_zonas", 0],
+  ["a taxa subiu desde o resumo", { zonas: [[zona({ preco_minor: "200000" })]] }, paraEntregar(), "PRICE_CHANGED", "taxa_mudada", 1],
+  ["a leitura das zonas passou o prazo", { zonas: ["prazo"] }, paraEntregar(), "UPSTREAM_TIMEOUT", "prazo", 0],
+] as readonly [string, Guiao, PedidoDeCriacao, string, MotivoDaEntrega, number][]) {
+  test(`KAM-396: ${nome} recusa com o motivo, e nada se escreve`, async () => {
+    const { m, o } = montar({ termos: [termos()], ...guiao });
+    const r = await createOrder(m, pedido);
+    assert.ok(r.tipo === "erro");
+    assert.deepEqual([r.erro, r.entrega?.motivo, r.entrega?.zonas.length], [erroEsperado, motivo, quantas]);
+    assert.deepEqual(o.inseridas, []);
+    assert.deepEqual(o.avisos, [motivo]);
+    assert.deepEqual(o.dormidas, [], "nenhuma destas recusas espera por outra saga");
+    nadaCriado(o);
+  });
+}
+
+test("KAM-396: uma taxa mudada recusa mesmo que o total fique igual", async () => {
+  const { m, o } = montar({
+    termos: [termos({ preco_minor: PRECO - 25_000 })],
+    zonas: [[zona({ preco_minor: String(TAXA + 50_000) })]],
+  });
+  const r = await createOrder(m, paraEntregar());
+  assert.ok(r.tipo === "erro");
+  assert.equal(r.entrega?.motivo, "taxa_mudada");
+  nadaCriado(o);
+});
+
+for (const [nome, segunda, motivo] of [
+  ["o dono muda a taxa", [zona({ preco_minor: "200000" })], "taxa_mudada"],
+  ["o dono desliga a zona", [zona({ id: OUTRA_ZONA })], "zona_indisponivel"],
+  ["a segunda leitura passa o prazo", "prazo", "prazo"],
+] as readonly [string, readonly Record<string, unknown>[] | "prazo", MotivoDaEntrega][]) {
+  test(`KAM-396: ${nome} entre as duas transacções, e a encomenda não nasce`, async () => {
+    const { m, o } = montar({ termos: [termos()], zonas: [[zona()], segunda] });
+    const r = await createOrder(m, paraEntregar());
+    assert.ok(r.tipo === "erro");
+    assert.equal(r.entrega?.motivo, motivo);
+    assert.equal(o.leiturasDeZonas, 2);
+    assert.deepEqual([...o.intents.values()].map((i) => i.estado), ["falhada"]);
+    nadaCriado(o);
+  });
+}
+
+test("KAM-396: depois de aceitar a taxa nova, o mesmo carrinho cria", async () => {
+  const nova = [zona({ preco_minor: "200000" })];
+  const { m, o } = montar({ termos: [termos()], zonas: [[zona()], nova] });
+  assert.equal((await createOrder(m, paraEntregar())).tipo, "erro");
+  const r = await createOrder(
+    m,
+    paraEntregar(ZONA, { totalEsperadoMinor: BigInt(PRECO * 2 + 200_000), entregaEsperadaMinor: 200_000n }),
+  );
+  assert.ok(r.tipo === "ok");
+  assert.equal(r.valor.entregaMinor, 200_000n);
+  assert.equal(o.orders.size, 1);
+});
+
+test("KAM-396: sem ligação à base, repete-se uma vez e regista-se a tentativa", async () => {
+  const { m, o } = montar({ termos: [termos()], zonas: [[zona()]] });
+  let aberturas = 0;
+  const r = await createOrder(
+    {
+      ...m,
+      abrir: (trabalho) => {
+        aberturas += 1;
+        if (aberturas === 3) throw new LigacaoIndisponivelError();
+        return m.abrir(trabalho);
+      },
+    },
+    paraEntregar(),
+  );
+  assert.equal(r.tipo, "ok");
+  assert.deepEqual(o.avisos, ["tentativa", "zona_aceite"]);
+  assert.equal(o.orders.size, 1);
+});
+
+test("KAM-396: com as zonas desligadas vale o de antes, e uma zona no rascunho é recusada", async () => {
+  const antes = montar({ termos: [termos()] });
+  const r = await createOrder(antes.m, paraEntregar(null, { totalEsperadoMinor: BigInt(PRECO * 2) }));
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual([r.valor.entregaMinor, r.valor.entregaZona], [0n, null]);
+  const comZona = montar({ termos: [termos()] });
+  assert.deepEqual(await createOrder(comZona.m, paraEntregar()), { tipo: "erro", erro: "VALIDATION_ERROR" });
+  assert.equal(comZona.o.leiturasDeZonas, 0);
+  nadaCriado(comZona.o);
+});
+
+test("KAM-396: a zona entra no draft_hash, e sem ela o hash é o de antes", () => {
+  const { linhas } = RASCUNHO;
+  const sem = draftHash({ linhas, entregaModo: "entrega" });
+  assert.deepEqual(draftHash({ linhas, entregaModo: "entrega", entregaZonaId: undefined }), sem);
+  const com = draftHash({ linhas, entregaModo: "entrega", entregaZonaId: ZONA });
+  assert.notDeepEqual(com, sem);
+  assert.deepEqual(draftHash({ linhas, entregaModo: "entrega", entregaZonaId: ZONA.toUpperCase() }), com);
+  assert.notDeepEqual(draftHash({ linhas, entregaModo: "entrega", entregaZonaId: OUTRA_ZONA }), com);
+  assert.throws(() => draftHash({ linhas, entregaModo: "levantamento", entregaZonaId: ZONA }));
+  assert.throws(() => draftHash({ linhas, entregaModo: "entrega", entregaZonaId: "kilamba" }));
 });

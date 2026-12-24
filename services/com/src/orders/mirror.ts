@@ -101,6 +101,10 @@ export async function registar(
         })),
       ),
       entrega_modo: espelho.entregaModo,
+      // KAM-396. No mesmo `INSERT` que o total: não há encomenda com a taxa por gravar.
+      entrega_zona_id: espelho.entrega?.zonaId ?? null,
+      entrega_zona_nome: espelho.entrega?.zonaNome ?? null,
+      entrega_minor: (espelho.entrega?.precoMinor ?? 0n).toString(),
     },
     sufixo: DEVOLVE,
   });

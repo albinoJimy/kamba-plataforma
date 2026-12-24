@@ -184,6 +184,8 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
       contar("proposeCart");
       return ok({
         cartId: "C7H3Q9ABCDEFGHJKMNPQRSTVWX",
+        subtotalMinor: 2_350_000n,
+        entrega: { zonaId: ORDER, zonaNome: "Kilamba", precoMinor: 150_000n },
         totalMinor: 2_500_000n,
         currency: "AOA",
         linhas: [],
@@ -203,6 +205,9 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
           numeroPublico: "K7H3Q1",
           estado: "criada" as const,
           version: 1,
+          subtotalMinor: 2_500_000n,
+          entregaMinor: 0n,
+          entregaZona: null,
           totalMinor: 2_500_000n,
           currency: "AOA",
           confirmacaoDono: "nao_aplicavel" as const,
@@ -357,8 +362,8 @@ const BONS = {
 
 // ------------------------------------------------------------------- a credencial
 
-test("criterio 2: as vinte rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 20);
+test("criterio 2: as vinte e duas rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
+  assert.equal(ROTAS.length, 22);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(
@@ -711,7 +716,7 @@ test("um corpo com caracteres multi-octeto conta em octetos e nao em UTF-16", as
 });
 
 test("um GET numa rota /internal/* nao e servido, e nao devolve 200", async () => {
-  // As vinte rotas são `POST`. Um `GET` que respondesse era uma superfície que
+  // As vinte e duas rotas são `POST`. Um `GET` que respondesse era uma superfície que
   // ninguém desenhou — e um `GET` é o que um *crawler* tenta primeiro.
   const { aplicacao } = app();
   for (const rota of ROTAS) {

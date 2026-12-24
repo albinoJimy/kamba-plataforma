@@ -999,6 +999,9 @@ services:
       # KAM-390: o dono escreve o stock e importa por CSV. A mesma flag no
       # `onboarding-web`; exige a de cima, e sem ela o COM nao arranca.
       COM_STOCK_DO_DONO: "1"
+      # KAM-396: as zonas de entrega e a taxa no total. A mesma flag no
+      # `onboarding-web`, que mostra a pagina onde o dono as escreve.
+      COM_ZONAS_DE_ENTREGA: "1"
       # KAM-425: as definicoes da loja. A mesma flag nos tres servicos que as
       # gravam, mostram e cumprem: `com`, `onboarding-web` e `worker-canal-entrada`.
       # Sem uma loja a gravar nada, o comportamento e o da omissao.
@@ -1153,6 +1156,8 @@ services:
       KAMBA_DEFINICOES_DA_LOJA: ligada
       # KAM-390: o campo do stock e a pagina da importacao; a mesma flag do `com`.
       COM_STOCK_DO_DONO: "1"
+      # KAM-396: a pagina das zonas de entrega; a mesma flag do `com`.
+      COM_ZONAS_DE_ENTREGA: "1"
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       # KAM-223: o ambiente do cofre e os tres segredos da inscricao, sem os quais
       # o `server.ts` sai no arranque. **Obrigatorios**: um registo sem a chave

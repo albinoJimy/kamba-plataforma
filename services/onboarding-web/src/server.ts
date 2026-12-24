@@ -737,6 +737,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     comercio,
     // KAM-425: só com `KAMBA_DEFINICOES_DA_LOJA=ligada`, como no COM e no `worker-canal`.
     definicoes: definicoesLigadas(process.env) ? comercio : undefined,
+    // KAM-396: a mesma do COM. Só «1» a liga.
+    zonas: process.env["COM_ZONAS_DE_ENTREGA"]?.trim() === "1" ? comercio : undefined,
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,

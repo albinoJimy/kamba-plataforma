@@ -264,6 +264,8 @@ class TestConvencoes(ComBase):
                 # plataforma inteira recebe.
                 # KAM-390: as importacoes de catalogo por CSV.
                 "catalog_imports",
+                # KAM-396: as zonas de entrega; a encomenda aponta-lhes pelo `id`.
+                "delivery_zones",
                 "catalog_ingestions",
                 # KAM-059: o billing da plataforma. `uuid` aleatorio pela regra
                 # geral, nas cinco: o `kamba_pay` e o `kamba_app` leem as de
@@ -650,6 +652,8 @@ class TestConvencoes(ComBase):
                 # `agent_invocation` deste, e uma chave de tres colunas
                 # obrigava cada um a carregar as tres.
                 ("conversations", "id", "uuid", "gen_random_uuid()"),
+                # KAM-396: a zona de entrega («dea» < «del» < «dr»).
+                ("delivery_zones", "id", "uuid", "gen_random_uuid()"),
                 # KAM-114: o `draft_id` e `sha256(thread_id:turn_seq)`, com
                 # `CHECK` de forma hexadecimal. Chave primaria e nao indice
                 # unico, porque a idempotencia do `draft_prepare` e da base.
@@ -1623,7 +1627,10 @@ class TestConvencoes(ComBase):
              "tenant_settings",
              # KAM-390 (revisao do stock do dono). Pelo
              # `catalog_imports_tenant_idx (tenant_id, criado_at)`. **Com** FK.
-             "catalog_imports"},
+             "catalog_imports",
+             # KAM-396 (revisao das zonas de entrega). Pela
+             # `delivery_zones_tenant_id_uq (tenant_id, id)`. **Com** FK.
+             "delivery_zones"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -1706,6 +1713,12 @@ class TestConvencoes(ComBase):
         # KAM-043, idem. O total que o dono cotou para um `(sku, qty)`, com
         # validade. Tambem nao e um saldo, pela mesma razao.
         ("price_quotes", "preco_total_minor"),
+        # KAM-396, revisao das zonas de entrega. O preco que a loja publica para
+        # entregar numa zona: catalogo, como o da `offer_terms`.
+        ("delivery_zones", "preco_minor"),
+        # KAM-396, idem. A parte do `total_minor` que e entrega. **Nao e um
+        # saldo**: nasce com a encomenda e nenhum papel de aplicacao a muda.
+        ("orders_mirror", "entrega_minor"),
         # KAM-053, revisao `0029`. O valor **desta cobranca**: o que se pediu a
         # este cliente por esta encomenda ou por este ciclo de billing.
         # **Nao e um saldo**, e aqui a distincao e a propria G-3 do
@@ -2351,7 +2364,12 @@ class TestConvencoes(ComBase):
         #
         # **130** desde a revisao do stock do dono (KAM-390): a
         # `catalog_imports_tenant_fk`, simples para `tenants(id)`.
-        self.assertEqual(len(linhas), 130)
+        #
+        # **132** desde a revisao das zonas de entrega (KAM-396): a
+        # `delivery_zones_tenant_fk`, e a composta
+        # `orders_mirror_zona_do_mesmo_tenant_fk (tenant_id, entrega_zona_id)`:
+        # uma encomenda nao aponta para a zona de outra loja.
+        self.assertEqual(len(linhas), 132)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

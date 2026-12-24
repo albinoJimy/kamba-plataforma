@@ -400,6 +400,7 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: E, enquanto for a ultima a trocar o `CHECK` da accao do `audit_log`, leva as
 #: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
+REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9102,6 +9103,43 @@ MUTACOES = [
      "        return rows.length === 0 ? conflito(agora) : ok(agora);",
      "        return ok(agora);",
      "tests_integracao"),
+    # ------------------------------ KAM-396 (zonas e taxa de entrega)
+    #
+    # Dois pedidos ao mesmo tempo veem nove activas e entram os dois:
+    # `test_dois_pedidos_ao_mesmo_tempo_nao_passam_das_dez`.
+    ("zonas de entrega: a contagem das dez perde a tranca", REV_ZONAS_DE_ENTREGA,
+     "          PERFORM pg_advisory_xact_lock(hashtextextended('delivery_zones:' || NEW.tenant_id::text, 0));\n",
+     "",
+     "tests"),
+    # Um telefone passa por nome de bairro e chega ao cliente numa lista:
+    # `test_recusa_o_que_nao_e_nome_de_lugar`.
+    ("zonas de entrega: um nome aceita um telefone", REV_ZONAS_DE_ENTREGA,
+     '_NUNCA = "  | (,|$)|([0-9][^0-9,]*){6}"',
+     '_NUNCA = "  | (,|$)"',
+     "tests"),
+    # A taxa deixa de caber no total: `test_a_encomenda_leva_a_zona_da_loja_e_a_taxa_no_total`.
+    ("zonas de entrega: a taxa pode passar do total", REV_ZONAS_DE_ENTREGA,
+     "CHECK (entrega_minor >= 0 AND entrega_minor <= total_minor)",
+     "CHECK (entrega_minor >= 0)",
+     "tests"),
+    # A descida apaga a taxa de encomendas que a cobraram:
+    # `test_com_encomendas_recusa_e_sem_elas_desce_e_volta`.
+    ("zonas de entrega: a descida nao olha para as encomendas", REV_ZONAS_DE_ENTREGA,
+     "    if linhas:\n",
+     "    if False:\n",
+     "tests"),
+    # A taxa que mudou entre as duas transaccoes cobra-se sem o cliente a aceitar:
+    # `test_concorrente_a_taxa_muda_entre_as_duas_transaccoes`.
+    ("zonas de entrega: a escrita da encomenda nao rele a zona", "services/com/src/orders/create_order.ts",
+     "  if (proposta.entrega !== null) {\n    const taxa",
+     "  if (proposta.entrega !== null && Date.now() < 0) {\n    const taxa",
+     "tests_entrada"),
+    # Uma tranca na tabela das zonas segura a encomenda ate ao tecto da base:
+    # `test_timeout_a_leitura_das_zonas_presa_nao_confirma`.
+    ("zonas de entrega: a leitura perde o prazo", "services/com/src/entregas/taxa.ts",
+     "export const PRAZO_DAS_ZONAS_MS = 1_000;",
+     "export const PRAZO_DAS_ZONAS_MS = 0;",
+     "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:

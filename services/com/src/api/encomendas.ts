@@ -26,7 +26,10 @@ function rascunhoDoCorpo(
   const draftVersion = corpo["draft_version"];
   const entregaModo = corpo["entrega_modo"];
   const linhas = corpo["linhas"];
+  const zonaId = corpo["entrega_zona_id"] ?? undefined;
   if (!eUuid(contactId)) return null;
+  // KAM-396: uma zona só com entrega. Quem levanta e traz uma zona está enganado numa delas.
+  if (zonaId !== undefined && (!eUuid(zonaId) || entregaModo !== "entrega")) return null;
   if (typeof draftId !== "string" || draftId.length === 0) return null;
   if (!Number.isInteger(draftVersion) || (draftVersion as number) < 1) return null;
   if (entregaModo !== "levantamento" && entregaModo !== "entrega") return null;
@@ -47,6 +50,7 @@ function rascunhoDoCorpo(
     draftId,
     draftVersion: draftVersion as number,
     entregaModo,
+    ...(zonaId === undefined ? {} : { entregaZonaId: zonaId.toLowerCase() }),
     linhas: resolvidas,
   };
 }
@@ -98,7 +102,7 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
   // O `draftHash` é um `Buffer` e **não sai**: é estado interno da saga, e um
   // *hash* de rascunho na resposta de uma tool `read` era um valor que o
   // modelo podia citar sem o entender.
-  const { cartId, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono } =
+  const { cartId, subtotalMinor, entrega, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono } =
     resultado.valor;
   if (porLinha) {
     for (const recusada of recusadas) {
@@ -109,6 +113,9 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
     tipo: "ok",
     valor: {
       cart_id: cartId,
+      subtotal_minor: subtotalMinor,
+      entrega_minor: entrega?.precoMinor ?? 0n,
+      entrega_zona: entrega === null ? null : { id: entrega.zonaId, nome: entrega.zonaNome },
       total_minor: totalMinor,
       currency,
       exige_confirmacao_do_dono: exigeConfirmacaoDoDono,
@@ -122,6 +129,7 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
 export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
   const rascunho = rascunhoDoCorpo(corpo);
   const total = emMinor(corpo["total_esperado_minor"]);
+  const taxa = emMinor(corpo["entrega_esperada_minor"]);
   const cartId = corpo["cart_id"];
   // **O `cart_id` é obrigatório nesta rota, e a primeira versão deixava-o
   // opcional.** O `cartIdValido` do `create_order.ts` — a comparação em tempo
@@ -137,6 +145,9 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
   if (
     rascunho === null ||
     total === null ||
+    // A taxa que o cliente viu vem com a zona, e só com ela (KAM-396).
+    (rascunho.entregaZonaId === undefined) !== ((corpo["entrega_esperada_minor"] ?? null) === null) ||
+    (rascunho.entregaZonaId !== undefined && taxa === null) ||
     typeof cartId !== "string" ||
     cartId.length === 0
   ) {
@@ -145,6 +156,7 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
   const pedido: PedidoDeCriacao = {
     rascunho,
     totalEsperadoMinor: total,
+    ...(taxa === null ? {} : { entregaEsperadaMinor: taxa }),
     cartId,
   };
   return await deps.operacoes.createOrder(ctx, pedido);
