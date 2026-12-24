@@ -156,7 +156,7 @@ BullMQ**, com um cliente SQL falso.
 | `Adiar(5 s)` | A pré-condição ainda não se verifica (`payment.confirmed` antes de `aguarda_pagamento`) | Tenta-se outra vez. Esgotadas as tentativas: DLQ com `adiado_sem_resolver:` — **nunca** a transição aplicada à força |
 | `EstadoIncompativel` | O agregado está num estado **terminal** para aquele tipo. Desde o KAM-050 **nenhum estado o é** para os dois eventos que pagam: `expirada` é o pagamento tardio, e a `cancelada` e os estados a partir de `paga` vão ao efeito pela `ESTADOS_DE_EXCEPCAO`. A classificação fica, e um efeito pode levantá-la | DLQ à primeira, com `erro = 'estado_incompativel'`. Não há tentativa que resolva um estado que não volta atrás |
 | `ForaDeOrdem` | O evento vem atrasado **e** a transição não é válida | DLQ à primeira, com `erro = 'fora_de_ordem'`. Não há tentativa que resolva um atraso |
-| qualquer outro erro | Falha técnica | Recua pela escada; na sexta, DLQ com a mensagem do erro |
+| qualquer outro erro | Falha técnica | Recua pela escada; na sexta, DLQ com a classe e o lugar do erro, e nunca com a mensagem (KAM-456) |
 
 **A quarta saída é do KAM-055, e a ordem em que se verifica é o que a torna
 útil.** Os dois estados terminais caíam, sem ela, em sítios diferentes e
@@ -336,6 +336,25 @@ repor: o evento já não está no `events_log`, o consumidor não tem subscriç�
 activa para aquele tipo, o par já foi descartado, ou há outra entrada aberta. Fechar nesses casos era
 apagar a única evidência de um efeito por aplicar.
 
+### O motivo da última falha (KAM-456)
+
+O `listar` mostra, depois do motivo, porque falhou a última tentativa:
+`tentativas_esgotadas (sem_conversa)`. São as colunas `ultima_falha` e
+`ultima_falha_classe`, que o AGR e o IDX escrevem; a lista dos códigos está no dicionário §3.33. As entradas
+anteriores à revisão `0112` não o têm.
+
+| O que se lê | O que quer dizer | Reprocessar serve? |
+|---|---|---|
+| `sem_conversa`, `sem_contacto` | Não há a quem falar | Só depois de a conversa existir |
+| `base_indisponivel`, `servico_indisponivel` | Algo estava em baixo, ou a base ocupada | Sim, com o serviço de volta |
+| `base_recusou`, `servico_recusou` | Responderam, e recusaram | Não, sem se corrigir a causa |
+| `desconhecido:<Classe>` | Um erro que ninguém previu | Primeiro lê-se o código |
+
+Os consumidores em TypeScript guardam no próprio `erro` a classe, o SQLSTATE e o
+lugar do código (`erro_tecnico:TypeError em efeito.ts:210`). **Nenhum dos dois
+guarda a mensagem do erro**, que pode citar um telefone ou o texto de um cliente.
+As entradas antigas do TypeScript ainda a têm, até à retenção as apagar.
+
 O que fica por saber operar:
 
 - **Depois de 24 h sem efeito, a entrada não volta sozinha.** O `listar` mostra
@@ -464,3 +483,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.2 | Novembro 2026 | **KAM-055: a quarta saida, e o `estadoDe` a receber a ligacao.** O §4 passa de tres saidas a quatro — entra o `EstadoIncompativel`, com `erro = 'estado_incompativel'` **a primeira tentativa** —, e fica escrito porque a classificacao corre **antes** do `podeTransitar`: sem ela, o `cancelada` adiava seis vezes para acabar em `adiado_sem_resolver` e o `expirada`, que esta na `TRANSICOES` de proposito (pagamento tardio, KAM-050), deixava o efeito tentar uma transicao que o grafo da base recusa. E o `estadoDe` da `MaquinaDeEstados` passa a receber o `bd` por argumento: com o cliente no construtor, a maquina lia a replica sem o `app.tenant_id` da transaccao do consumo e, sob RLS `FORCE`, devolvia `null` **sempre** — isto e, adiava todos os eventos ate a DLQ. Medido ao ligar o primeiro consumidor real; a `MaquinaNaBase` nunca tinha sido construida em producao. **E declara-se o que o espelho em Python nao acompanha** (as duas, com os 97 ensaios de paridade verdes porque nenhum compara o conjunto de saidas entre os idiomas), com credor KAM-006. | Equipa KAMBA |
 | 1.3 | Novembro 2026 | **KAM-050: os estados terminais deixam de o ser para os pagamentos.** O §4 diz que a `ESTADOS_INCOMPATIVEIS` ficou vazia e porquê, e que a `ESTADOS_DE_EXCEPCAO` leva ao efeito um pagamento sobre uma encomenda `cancelada` ou já paga, depois da verificação de ordem e antes do adiamento. O espelho em Python continua sem as duas listas, como a versão 1.2 já declarava. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-429: reprocessar repõe mesmo o evento.** O §5 deixa de prometer uma reposição que não acontecia: a tabela do que cada estado da DLQ faz ao reconciliador, a janela contada da resolução, o *job* acabado largado antes, as recusas da ferramenta e o que fica por saber operar. O §6 remete para lá. Sai a contagem de testes escrita à mão | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | **KAM-456: a DLQ diz porque falhou a última tentativa.** O §5 ganha a leitura da `ultima_falha` e o que cada código pede a quem opera; o §4 deixa de guardar a mensagem do erro | Equipa KAMBÁ (redigido por agente) |

@@ -62,7 +62,7 @@ import {
 } from "./arranque.ts";
 import { efeitoDePagamento } from "./efeito.ts";
 import { LAG } from "./metricas.ts";
-import { TIPO_DO_PEDIDO, efeitoDeReembolso } from "./reembolsos.ts";
+import { TIPOS_DOS_REEMBOLSOS, efeitoDeReembolso } from "./reembolsos.ts";
 
 const log = instalar(SERVICE);
 
@@ -83,7 +83,7 @@ async function principal(): Promise<void> {
     if (pagamentos) {
       await exigirSubscricaoComOrdem(operacao, consumer, TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS);
     } else {
-      await exigirSubscricaoActiva(operacao, consumer, [TIPO_DO_PEDIDO]);
+      await exigirSubscricaoActiva(operacao, consumer, TIPOS_DOS_REEMBOLSOS);
     }
   } finally {
     await operacao.end().catch(() => {});

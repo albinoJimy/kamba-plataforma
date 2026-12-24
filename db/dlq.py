@@ -140,6 +140,8 @@ class Entrada:
     tentativas: int
     erro: str
     idade_segundos: int
+    #: O codigo da ultima falha, com a classe se for `desconhecido` (`0112`, KAM-456). `None` nas entradas que o nao tem.
+    ultima_falha: str | None = None
 
     @property
     def sev1(self) -> bool:
@@ -182,7 +184,8 @@ def listar(cursor) -> list[Entrada]:
     """
     cursor.execute(
         "SELECT id, consumer, tipo, tenant_id::text, tentativas, erro, "
-        "       EXTRACT(EPOCH FROM (now() - criado_at))::bigint "
+        "       EXTRACT(EPOCH FROM (now() - criado_at))::bigint, "
+        "       ultima_falha || coalesce(':' || ultima_falha_classe, '') "
         "  FROM platform.events_dlq "
         " WHERE estado = %s "
         " ORDER BY criado_at, id",
@@ -197,6 +200,7 @@ def listar(cursor) -> list[Entrada]:
             tentativas=int(linha[4]),
             erro=linha[5],
             idade_segundos=int(linha[6]),
+            ultima_falha=linha[7],
         )
         for linha in cursor.fetchall()
     ]
@@ -226,6 +230,7 @@ def formatar_listagem(entradas: list[Entrada]) -> list[str]:
             f"{entrada.consumer:<24} "
             f"{entrada.tenant_id:<36} "
             f"{_numa_linha(entrada.erro)}"
+            f"{f' ({entrada.ultima_falha})' if entrada.ultima_falha else ''}"
         )
     sev1 = sum(1 for entrada in entradas if entrada.sev1)
     linhas.append(

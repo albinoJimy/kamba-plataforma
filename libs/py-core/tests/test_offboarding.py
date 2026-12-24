@@ -40,6 +40,7 @@ from kamba_core.offboarding.certificado import (
     FUNDAMENTO_BRANQUEAMENTO,
     FUNDAMENTO_CASO_DE_ONBOARDING,
     FUNDAMENTO_FISCAL,
+    FUNDAMENTO_PONTO_LIMPO,
     assinar,
     montar,
 )
@@ -129,8 +130,9 @@ class Cursor:
             self.rowcount = 1
         elif "estado = 'em_disputa'" in sql:
             self._linhas = [(b.disputas,)]
-        elif sql.startswith("DELETE FROM"):
-            tabela = sql.split()[2]
+        elif sql.startswith(("DELETE FROM", "UPDATE platform.pickup_points")):
+            # O ponto de levantamento (KAM-397) limpa-se em vez de se apagar.
+            tabela = sql.split()[1 if sql.startswith("UPDATE") else 2]
             # O predicado tem de estar no texto: sem ele, a base falsa recusa.
             if "WHERE tenant_id = %s" not in sql:
                 raise AssertionError("um DELETE sem o predicado do tenant")
@@ -166,7 +168,8 @@ class Cursor:
             self.description = [("contact_id",), ("criado_at",)]
             self._linhas = list(b.linhas["clientes"]) if parametros[0] == A else []
         elif any(f"FROM platform.{t}" in sql for t in ("orders_mirror", "conversations", "consent_actual",
-                                                         "offer_terms", "delivery_zones", "contract_acceptance")):
+                                                         "offer_terms", "delivery_zones", "pickup_points", "refund_cases", "bank_entries",
+                                                         "contract_acceptance")):
             assert "tenant_id = %s" in sql
             self.description = [("id",)]
         else:
@@ -264,7 +267,7 @@ class TestPacote(unittest.TestCase):
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
             self.assertEqual(len(ficheiros[f["nome"]]), f["bytes"])
-        self.assertEqual(manifesto["versao"], "1.4.0")
+        self.assertEqual(manifesto["versao"], "1.6.0")
         self.assertEqual(manifesto["coleccoes"], {"clientes": 1, "encomendas": 1, "ficheiros": 2})
         self.assertEqual(manifesto["indisponiveis"], [{"coleccao": "catalogo", "razao": RAZAO_SEM_CATALOGO}])
 
@@ -561,6 +564,9 @@ class TestExportacao(unittest.TestCase):
         # do tenant; o catalogo da Medusa continua indisponivel, pelo nome.
         self.assertIn("ofertas", r["manifesto"]["coleccoes"])
         self.assertIn("zonas_de_entrega", r["manifesto"]["coleccoes"])
+        self.assertIn("pontos_de_levantamento", r["manifesto"]["coleccoes"])
+        self.assertIn("devolucoes", r["manifesto"]["coleccoes"])
+        self.assertIn("entradas_do_banco", r["manifesto"]["coleccoes"])
         self.assertIn("aceites", r["manifesto"]["coleccoes"])
         lidas = [s for s, p in base.instrucoes if "offer_terms" in s or "contract_acceptance" in s]
         self.assertEqual(len(lidas), 2)
@@ -618,6 +624,17 @@ class TestCertificado(unittest.TestCase):
         self.assertTrue(all(x["fundamento"] for x in d["retidas"]))
         self.assertIn(FUNDAMENTO_FISCAL, {x["fundamento"] for x in d["retidas"]})
         self.assertEqual(d["prazo_fiscal"]["estado"], "NAO VERIFICADO")
+
+    def test_um_ponto_de_levantamento_limpo_nao_se_diz_apagado(self) -> None:
+        """KAM-397: a linha fica por causa das encomendas; so o endereco e o contacto sairam."""
+        def certificado(linhas: int, *mais: tuple) -> dict:
+            return montar(A, D0, [("platform.pickup_points", "ok", None, linhas), *mais],
+                          copias_expiram_em_dias=35, anos_fiscais=None)
+
+        d = certificado(1, ("platform.pickup_points", "falhou", "erro", 0))
+        self.assertEqual(d["apagadas"], [])
+        self.assertIn({"tabela": "platform.pickup_points", "fundamento": FUNDAMENTO_PONTO_LIMPO}, d["retidas"])
+        self.assertNotIn("platform.pickup_points", {x.get("tabela") for x in certificado(0)["retidas"]})
 
     def test_o_kyc_retido_por_parecer_leva_o_fundamento_do_branqueamento(self) -> None:
         """KAM-233 (Q3 = B): o fundamento sai do motivo, e nao do nome da tabela."""
@@ -801,7 +818,7 @@ class TestExportacaoComBytes(unittest.TestCase):
         sto, refs = _sto_com_objectos((A, b"foto-de-a"), (B, b"foto-de-b"))
         base = BaseFalsa({A: com_telefones(sto, A, fases(pendentes="concluida"))})
         r = exportar(lambda: Ligacao(base), lambda: Ligacao(base), A, sto, D0 + timedelta(days=2))
-        self.assertEqual(r["manifesto"]["versao"], "1.4.0")
+        self.assertEqual(r["manifesto"]["versao"], "1.6.0")
         from kamba_core.storage.port import Ctx
 
         pacote = b"".join(sto.get(Ctx(A), r["ref"]))

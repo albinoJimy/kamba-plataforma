@@ -67,7 +67,11 @@ VOLTAS_DO_CRITERIO = 2
 DO_BATCH = ("KAMBA_PUBLICADOR_DB_URL", "KAMBA_CONSUMIDOR_OPS_DB_URL", "KAMBA_LOTE_DB_URL")
 #: As do servico de pagamentos (KAM-288): o papel proprio e o estreito dos *callbacks*,
 #: como o `tools/k3s_staging/valores.py`.
-DO_PAY = {"KAMBA_PAY_DB_URL": "pay_encomendas", "KAMBA_PAY_HOOKS_DB_URL": "pay_hooks"}
+DO_PAY = {
+    "KAMBA_PAY_DB_URL": "pay_encomendas",
+    "KAMBA_PAY_HOOKS_DB_URL": "pay_hooks",
+    "KAMBA_PAY_REEMBOLSOS_DB_URL": "pay",
+}
 
 SOBREPOSICAO = """\
 services:

@@ -28,7 +28,7 @@ from .apoio import (
     _mensagens_deste_turno,
 )
 from .arestas import INTENCOES
-from .cancelamento import avisos_do_cancelar, ler_o_que_continua, nada_a_cancelar
+from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
@@ -51,7 +51,7 @@ from .leitura import (
     quer_cancelar,
     sem_acento_minusculo,
 )
-from .linhas import toque_do_carrinho
+from .linhas import toque_do_carrinho, toque_no_ponto
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
@@ -223,6 +223,9 @@ def classify(deps: Dependencias):
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
+        if deps.pontos and toque_no_ponto(botao) is not None:
+            # KAM-397. Escolher onde se levanta e a etapa da compra, como as opcoes do carrinho.
+            return {"intent": "comprar"}
         if deps.varias_linhas and toque_do_carrinho(botao) is not None:
             # KAM-392. Alterar, remover ou continuar e a etapa da compra: a mesma intencao, e
             # o `cart_build` le a accao no id. Nunca passa por modelo, pela razao do `confirm:`.
@@ -261,6 +264,10 @@ def classify(deps: Dependencias):
         if not botao and nao_quer_cancelar(texto_do_turno):
             # KAM-460. «não quero cancelar» nao larga nada, e apaga o que o colega ia ler.
             return {"intent": "outro", "cancelamento_pedido": nada_a_cancelar(estado)}
+
+        if not botao and diz_qual_cancelar(estado):
+            # KAM-460. A referencia a seguir ao «cancelar» diz qual, e nao pede o estado dele.
+            return {"intent": "outro", **await ler_o_que_continua(deps, estado, larga=False)}
 
         # KAM-220. O botao «Aceito» decide como os outros identificadores
         # nossos, antes do texto e do modo degradado. Desde o KAM-226 leva a

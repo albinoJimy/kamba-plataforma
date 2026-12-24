@@ -209,6 +209,91 @@ class TestOQueSeDiz(ComEncomenda):
         self.assertEqual(self.ultima, (TEXTOS_DO_CANCELAMENTO["nenhum"], COLEGA))
 
 
+class TestAReferenciaASeguir(ComEncomenda):
+    """O telefone do fundador, 2026-12-24: «cancelar», e depois so a referencia."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for numero in ("AAAA2222", "BBBB3333", "KXYZWVTS"):
+            self.com.registar(numero)
+
+    def resumo(self) -> str:
+        self.conversa.turno(botao="falar_com_humano")
+        return self.hnd.recebido[-1]["resumo"]
+
+    def test_escolhe_a_e_repete_que_nao_se_cancela_aqui(self) -> None:
+        for texto in ("AAAA2222", "aaaa2222", "é o AAAA2222, por favor", "o pedido AAAA2222"):
+            with self.subTest(texto):
+                self.setUp()
+                self.conversa.turno("cancelar")
+                self.conversa.turno(texto)
+                self.assertEqual(
+                    self.ultima, (TEXTOS_DO_CANCELAMENTO["continua"].format(pedido="AAAA2222"), COLEGA)
+                )
+                self.assertEqual(self.modelo, [])
+                self.assertIn("quer_cancelar_o_pedido=AAAA2222", self.resumo())
+                self.assertNotIn("BBBB3333", self.hnd.recebido[-1]["resumo"])
+
+    def test_uma_referencia_so_de_letras_em_maiusculas(self) -> None:
+        self.conversa.turno("cancelar")
+        self.conversa.turno("KXYZWVTS")
+        self.assertContinua("KXYZWVTS")
+        self.assertNotIn("AAAA2222", self.ultima[0])
+
+    def test_duas_referencias_vao_as_duas(self) -> None:
+        self.conversa.turno("cancelar")
+        self.conversa.turno("AAAA2222 e BBBB3333")
+        self.assertContinua("AAAA2222", "BBBB3333")
+        self.assertNotIn("KXYZWVTS", self.ultima[0])
+        self.assertIn("quer_cancelar_o_pedido=BBBB3333,AAAA2222", self.resumo())
+
+    def test_outra_referencia_a_seguir_a_primeira(self) -> None:
+        self.conversa.turno("cancelar")
+        self.conversa.turno("AAAA2222")
+        self.conversa.turno("BBBB3333")
+        self.assertContinua("BBBB3333")
+        self.assertNotIn("AAAA2222", self.ultima[0])
+
+    def test_uma_que_nao_e_dele_diz_que_nao_encontra(self) -> None:
+        self.conversa.turno("cancelar")
+        self.conversa.turno("ZZZZ9999")
+        self.assertEqual(self.ultima, (TEXTOS_DO_CANCELAMENTO["por_achar"].format(pedido="ZZZZ9999"), COLEGA))
+
+    def test_sem_nenhuma_por_concluir_tambem(self) -> None:
+        self.com.registadas.clear()
+        self.conversa.turno("cancelar a minha encomenda")
+        self.conversa.turno("ZZZZ9999")
+        self.assertEqual(self.ultima, (TEXTOS_DO_CANCELAMENTO["por_achar"].format(pedido="ZZZZ9999"), COLEGA))
+
+    def test_o_turno_repetido_diz_o_mesmo(self) -> None:
+        self.conversa.turno("cancelar")
+        for _ in range(2):
+            self.conversa.turno("AAAA2222", wamid="wamid.HBgMMjQ0OTAwMDAwMDAwFQIAEhggREFREPETIDA")
+            self.assertContinua("AAAA2222")
+
+    def test_o_modelo_de_guarda_nao_a_poe_fora_do_ambito(self) -> None:
+        self.conversa = self.nova(classificador_de_guarda=lambda _texto, _estado: "out_of_domain")
+        self.conversa.turno("cancelar")
+        self.conversa.turno("AAAA2222")
+        self.assertContinua("AAAA2222")
+
+    def test_o_que_nao_fala_de_cancelar_segue_para_a_consulta(self) -> None:
+        """Sem o «cancelar» antes, a perguntar, ou a dizer que pagou, nada disto entra."""
+        for antes, texto in (
+            (None, "AAAA2222"),
+            ("cancelar", "AAAA2222?"),
+            ("cancelar", "já paguei o AAAA2222"),
+            ("cancelar", "qual é o estado do pedido AAAA2222"),
+            ("não quero cancelar", "AAAA2222"),
+        ):
+            with self.subTest(texto, antes=antes):
+                self.setUp()
+                if antes:
+                    self.conversa.turno(antes)
+                self.conversa.turno(texto)
+                self.assertNotIn("Se o quer cancelar", self.ultima[0])
+
+
 class TestQuemQuerEQuemNaoQuer(ComEncomenda):
     """A loja age pelo resumo: so leva «quer cancelar» quem o disse."""
 

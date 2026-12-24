@@ -164,7 +164,7 @@ export function porta(
  *
  * `pagamentos` é o do KAM-055: o COM a aplicar `payment.*` à encomenda, como
  * `kamba_app`. `reembolsos` é o do PAY: abre a `refund_cases` ao ler
- * `order.refund_requested`, com o papel `kamba_pay` — o único com `EXECUTE` na
+ * `order.refund_requested` e fecha-a ao ler `order.refund_resolved`, com o papel `kamba_pay` — o único com `EXECUTE` na
  * porta da revisão `0051` (decisão (A) do fundador de 2026-11-13).
  *
  * **Um processo com dois modos e não dois pontos de entrada**, e a razão é
@@ -222,9 +222,9 @@ export function modo(
  * A subscrição **deste** consumidor existe e está activa (o modo `reembolsos`).
  *
  * É o `exigirSubscricaoComOrdem` sem a terceira condição: o
- * `order.refund_requested` não é `payment.*`, a restrição da `0005` não lhe
- * exige ordem, e a abertura do caso não depende dela — a idempotência é do
- * `pedido_evento_id`, não da sequência. Exigi-la recusava uma subscrição certa.
+ * `order.refund_requested` e o `order.refund_resolved` não são `payment.*`, a restrição
+ * da `0005` não lhes exige ordem, e nenhum depende dela — a idempotência é da base, e o
+ * dono só resolve um caso que já está aberto. Exigi-la recusava uma subscrição certa.
  */
 export async function exigirSubscricaoActiva(
   bd: ClienteDeArranque,

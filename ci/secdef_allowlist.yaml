@@ -192,6 +192,22 @@ funcoes:
       contorna o `FORCE`: `db/tests_pagamentos/test_reembolsos_do_pay.py` mede
       as quatro, o isolamento e o `42501` do `kamba_app`.
 
+  - funcao: platform.fechar_caso_de_reembolso(p_tenant_id uuid, p_refund_case_id uuid)
+    adr: ADR-004
+    razao: >-
+      Fecha um caso de reembolso com a decisao final do dono (KAM-404). A
+      `platform.refund_cases` tem um so dono, o PAY (fundador, 2026-11-12), e
+      nenhum papel tem o `UPDATE` que a fechava: conceder-lho com `SECURITY
+      INVOKER` deixava fechar um caso com o estado e a prova a escolha.
+      O grantee e o **`kamba_pay`** e mais ninguem, como na
+      `abrir_caso_de_reembolso`: o COM corre como `kamba_app` e leva `42501`.
+      A funcao **nao recebe o desfecho**: le a decisao da `refund_decisions`, que
+      so o dono escreve, e sem ela recusa. Repetida, nao muda nada; com o caso
+      ja fechado de outra maneira, recusa. Nao move dinheiro, nao toca no ledger
+      nem na cobranca, e nao contorna o `FORCE`: `db/tests/test_devolucoes_schema.py`
+      mede a recusa sem decisao, a repeticao, o isolamento e o `42501` do
+      `kamba_app`.
+
   - funcao: platform.ts_mudanca_de_conta()
     adr: ADR-015
     razao: >-

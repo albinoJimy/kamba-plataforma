@@ -1811,7 +1811,9 @@ export const CADEIAS_DAS_ANOMALIAS = [
  * encomenda devolve uma linha por cobranca dela, e o `_casosPorDuplicado` do
  * motor gasta cada caso uma vez so. **So os do consumidor** (`pedido_evento_id`
  * preenchido): um caso da `manual_reverter` e uma reversao, nao a resposta a um
- * duplicado. A chave de ordenacao e total, pela razao do criterio 9.
+ * duplicado. **Nem os recusados, nem os que uma entrada do extracto abriu**
+ * (KAM-404): dizem de outro dinheiro, e davam por tratado um duplicado do ledger
+ * que ninguem tratou. A chave de ordenacao e total, pela razao do criterio 9.
  */
 export const SQL_ANOMALIAS_REEMBOLSOS = `
   SELECT r.id, r.tenant_id, c.id AS charge_id, r.valor_minor
@@ -1820,6 +1822,10 @@ export const SQL_ANOMALIAS_REEMBOLSOS = `
       ON c.tenant_id = r.tenant_id AND c.order_id = r.order_id
    WHERE r.motivo = 'pagamento_duplicado'
      AND r.pedido_evento_id IS NOT NULL
+     AND r.estado <> 'recusado'
+     AND NOT EXISTS (SELECT 1 FROM platform.bank_entries b
+                      WHERE b.tenant_id = r.tenant_id AND b.pedido_evento_id = r.pedido_evento_id
+                        AND b.abriu_caso)
      AND r.criado_at >= $1
    ORDER BY r.id, c.id
 `;

@@ -144,6 +144,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | `order.expired` / `order.cancelled` | COM (scheduler de TTL 24–72 h / acção) | COM/stock (libertar), AGR, DAT | order | P1 | P |
 | `order.delivered` | COM (levantamento) / GEO (código de entrega, C) | REP, DAT, `ads` (D) | order | P1 | P |
 | `order.exception` / `order.refund_requested` | COM (pagamento tardio, pagamento a mais e aresta para `reembolso_pendente`; `03` §6.6) | HND (dono e ops: resolução manual e reembolso fora da plataforma, ADR-004), DAT | order | P1 | P |
+| `order.refund_resolved` | COM (o dono decide um caso de reembolso no painel; ADR-004) | COM (o consumidor de reembolsos, com o papel do PAY: fecha o caso), DAT | order | P1 | P |
 | `payment.reference_issued` | PAY | AGR (envia referência), COM† (→ `aguarda_pagamento`), DAT | order | P0 | P |
 | `payment.confirmed` | PAY, **só** por callback autenticado (ADR-013) | COM†, AGR, REP, DAT, Score (D) | order | P0 | P |
 | `payment.manual_confirmed` | PAY (`ManualProvider`; confirmação humana auditada, limite de valor) | COM†, **AGR**, DAT (contado à parte) | order | P0 | P |
@@ -266,6 +267,8 @@ CREATE TABLE events_dlq (
   envelope jsonb NOT NULL, erro text NOT NULL, tentativas int NOT NULL,
   estado text NOT NULL DEFAULT 'aberta' CHECK (estado IN ('aberta','reprocessada','descartada')),
   criado_at timestamptz NOT NULL DEFAULT now(), resolvido_at timestamptz, resolvido_por text,
+  ultima_falha text,                                  -- código de lista fechada (dicionário §3.33), KAM-456
+  ultima_falha_classe text,                           -- a classe do erro, só com `desconhecido`
   UNIQUE (consumer, event_id));
 ```
 Política: 6 tentativas com *backoff* (1 s, 5 s, 30 s, 2 min, 10 min) — o doc 11 diz «5 retries»; aqui 1 + 5. Qualquer entrada de `payment.*` ou `order.paid` na DLQ é **Sev1** (cliente que pagou sem confirmação); as restantes alertam se `aberta` > 1 h. Reprocessar é idempotente por construção e **repõe o evento na fila** pelo reconciliador (§6.5); **descartar** um evento `payment.*` exige duas pessoas. A DLQ guarda o envelope (P0/P1 apenas); retenção de 30 dias após resolução.

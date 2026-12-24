@@ -7,6 +7,7 @@
 export {
   CATALOGO,
   definicaoDe,
+  PRAZO_DA_DEVOLUCAO,
   SILENCIO_DO_DONO,
   valorAceite,
   VERSAO_DO_CATALOGO,

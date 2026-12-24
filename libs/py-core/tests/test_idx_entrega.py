@@ -232,6 +232,7 @@ class TestDlqSemConsumo(_ComEfeitoFalso):
                 ligacao = Ligacao()
                 self.assertEqual(ao_idx(ligacao).entregar(corpo(envelope=mau)), Resposta(200, "para_dlq"))
                 self.assertEqual(ligacao.dlq()[0][6], MOTIVO_ENVELOPE_INVALIDO)
+                self.assertIsNone(ligacao.dlq()[0][8])
 
     def test_tipo_nao_subscrito_vai_a_dlq_com_o_envelope(self) -> None:
         ligacao = Ligacao()
@@ -288,6 +289,24 @@ class TestConsumo(_ComEfeitoFalso):
         [linha] = ligacao.dlq()
         self.assertEqual(linha[6], MOTIVO_TENTATIVAS_ESGOTADAS)
         self.assertNotIn("base em baixo", json.dumps(linha), "a mensagem do erro nao se escreve")
+        self.assertEqual(linha[8:], ("desconhecido", "RuntimeError"))
+
+    def test_a_entrada_diz_a_causa_da_ultima_tentativa(self) -> None:
+        """KAM-456. A entrada escreve-se na ligacao que falhou: so ha codigo da base se ela
+        sobreviver, como num `statement_timeout` (57014)."""
+        da_base = type("DatabaseError", (Exception,), {"__module__": "pg8000.exceptions"})
+        for falha, colunas in (
+            (da_base({"C": "57014"}), ("base_indisponivel", None)),
+            (Adiar(segundos=2), ("precondicao_por_cumprir", None)),
+            (ValueError("923456789"), ("desconhecido", "ValueError")),
+        ):
+            with self.subTest(colunas=colunas):
+                self.falhar = falha
+                ligacao = Ligacao()
+                ao_idx(ligacao).entregar(corpo(tentativas=TENTATIVAS))
+                [linha] = ligacao.dlq()
+                self.assertEqual(linha[8:], colunas)
+                self.assertNotIn("923456789", json.dumps(linha))
 
     def test_adiar_usa_o_atraso_dele_arredondado_para_cima(self) -> None:
         self.falhar = Adiar(segundos=2)
@@ -324,6 +343,7 @@ class TestArquivo(_ComEfeitoFalso):
         )
         self.assertEqual(ligacao.dlq()[0][6], MOTIVO_TENTATIVAS_ESGOTADAS)
         self.assertEqual(ligacao.dlq()[0][2], TIPO_ILEGIVEL)
+        self.assertEqual(ligacao.dlq()[0][8], "envelope_em_falta")
 
     def test_o_arquivo_de_outro_tenant_nao_passa(self) -> None:
         """A RLS ja o esconderia; se o arquivo o devolver, os ponteiros recusam."""

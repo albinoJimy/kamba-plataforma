@@ -1,8 +1,8 @@
 /**
  * O que os ficheiros de rotas da API interna partilham (KAM-431).
  *
- * Cada assunto tem o seu ficheiro — `catalogo.ts`, `encomendas.ts`, `entregas.ts`,
- * `loja.ts` e `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
+ * Cada assunto tem o seu ficheiro — `catalogo.ts`, `devolucoes.ts`, `encomendas.ts`,
+ * `entregas.ts`, `levantamento.ts`, `loja.ts` e `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
  * autenticado e o corpo já lido, e devolve um **resultado**, nunca uma
  * `Response`. A credencial, o `tenant_id`, o tecto do corpo e a tradução do
  * código para o estado HTTP ficam no `interna.ts`, uma vez para todas.
@@ -12,7 +12,9 @@ import type { Logger } from "@kamba/core-ts/logger";
 
 import type { Ctx, Erro } from "../port/index.ts";
 import type { OperacoesDasDefinicoes } from "../definicoes/index.ts";
+import type { OperacoesDasDevolucoes } from "../devolucoes/index.ts";
 import type { OperacoesDasZonas, RecusaDaEntrega } from "../entregas/index.ts";
+import type { FaltaDoLevantamento, OperacoesDosPontos } from "../levantamento/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
@@ -32,6 +34,10 @@ export interface DependenciasDaApi {
   readonly definicoes?: OperacoesDasDefinicoes | undefined;
   /** KAM-396: as zonas de entrega. Ausente com a flag desligada, e as duas rotas dão 501. */
   readonly zonas?: OperacoesDasZonas | undefined;
+  /** KAM-397: os pontos de levantamento. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly pontos?: OperacoesDosPontos | undefined;
+  /** KAM-404: as devoluções e o extracto do banco. Ausente com a flag desligada, e as cinco rotas dão 501. */
+  readonly devolucoes?: OperacoesDasDevolucoes | undefined;
   readonly log?: Logger;
 }
 
@@ -44,6 +50,8 @@ export type ResultadoDaRota =
       readonly erro: Erro | ErroDaCriacao;
       /** KAM-396: o que falta à entrega, e as zonas que a loja serve agora. */
       readonly entrega?: RecusaDaEntrega;
+      /** KAM-397: o que falta ao levantamento, e os pontos que a loja tem agora. */
+      readonly levantamento?: FaltaDoLevantamento;
     };
 
 /** Uma rota: o `ctx` autenticado, o corpo lido, e as operações do COM. */

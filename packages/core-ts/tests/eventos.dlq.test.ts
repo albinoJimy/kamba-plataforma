@@ -497,7 +497,10 @@ describe("once(): o efeito externo que não se repete", () => {
     assert.equal(parametro(bd, "UPDATE platform.evt_acoes", 1), "falhada");
     // Sem isto, a chave ficava `em_curso` para sempre e todas as re-entregas
     // adiavam: o efeito nunca acontecia e ninguém sabia porquê.
-    assert.match(String(parametro(bd, "UPDATE platform.evt_acoes", 2)), /500/);
+    // Fica a classe e o lugar, e nunca a mensagem do terceiro (KAM-456).
+    const guardado = String(parametro(bd, "UPDATE platform.evt_acoes", 2));
+    assert.match(guardado, /erro_tecnico:Error em eventos\.dlq\.test\.ts:\d+/);
+    assert.ok(!guardado.includes("terceiro"), guardado);
   });
 });
 
