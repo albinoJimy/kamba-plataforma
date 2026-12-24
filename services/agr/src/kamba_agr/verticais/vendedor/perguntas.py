@@ -13,6 +13,7 @@ from typing import Any, Final
 
 from ... import metricas as metricas_mod
 from ...escolhas import LISTA, SAIDAS, TEXTO, Aberta, Pergunta
+from ...saida import PREFIXO_DE_MANTER
 from .apoio import Dependencias
 
 _DECLARADAS: Final = (
@@ -49,6 +50,7 @@ _DECLARADAS: Final = (
         "são os artigos do carrinho, de um a dez, com nomes que não cabem num botão",
         textos=("remover_qual",),
     ),
+    Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
     Pergunta("confirmar", efeito=True),
     Pergunta("orcamento", efeito=True, textos=("MSG_ORCAMENTO_OFERTA",)),
     Pergunta("aceitar_orcamento", efeito=True),
@@ -62,12 +64,34 @@ _DECLARADAS: Final = (
             "ORCAMENTO_INDISPONIVEL",
             "por_verificar",
             "por_actualizar",
+            "continua",
+            "continuam",
+            "continuam_e_mais",
+            "por_confirmar",
+            "por_achar",
+            "nenhum",
             "acima_do_maximo",
             "falha_de_momento",
+            "prazo_passou",
+            "pagamento_indisponivel",
+            "sem_pedidos",
         ),
     ),
     Pergunta("menu"),
     Pergunta("repetida", textos=("qual_das_opcoes",)),
+    Pergunta(
+        "pedidos",
+        LISTA,
+        "cada linha leva o estado e o total, que um botão não mostra",
+        textos=("escolha_o_pedido", "ha_mais_pedidos"),
+    ),
+    Pergunta(
+        "pedido_pago",
+        LISTA,
+        "cada linha leva o estado e o total, que um botão não mostra",
+        textos=("qual_pagou", "um_de_cada_vez"),
+    ),
+    Pergunta("pedido_accoes", efeito=True),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -80,6 +104,7 @@ _DECLARADAS: Final = (
             "vazio",
             "MSG_NAO_ENTENDI",
             "MSG_CANCELADO",
+            "fica_como_esta",
             "MSG_DIGA_O_QUE_PROCURA",
             "CONTINUAR_A_COMPRAR",
             "STALE_CONFIRMATION",
@@ -92,7 +117,7 @@ _DECLARADAS: Final = (
     Pergunta(
         "referencia_do_pedido",
         TEXTO,
-        "a referência vem da mensagem do pedido; escolher o pedido numa lista é do KAM-405",
+        "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
         textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
     ),
     Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
@@ -110,12 +135,16 @@ _DO_ID: Final = {
     "cart:mudar:": "confirmar",
     "cart:alterar:": "carrinho_alterar",
     "cart:remover:": "carrinho_remover",
+    "cart:ver:": "tirar_ou_manter",
     "confirm:": "confirmar",
     "confirm:orc_": "orcamento",
     "cancelar": "confirmar",
     "aceitar_orcamento:": "aceitar_orcamento",
     "falar_com_humano": "colega",
     "menu:": "menu",
+    "enc:": "pedidos",
+    "pago:": "pedido_pago",
+    "pagar:": "pedido_accoes",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as
@@ -142,6 +171,8 @@ def pergunta_dos_ids(ids: Sequence[str]) -> str | None:
     """A pergunta de uma mensagem, pela primeira opcao que nao e saida."""
     if any(i in ("cart:mais",) for i in ids):
         return "carrinho_mudar"
+    if any(i.startswith(PREFIXO_DE_MANTER) for i in ids):
+        return "tirar_ou_manter"  # o «Tirar» ao lado leva o id de uma linha da lista
     proprias = [i for i in ids if not i.startswith(SAIDAS)] or list(ids)
     return pergunta_do_id(proprias[0]) if proprias else None
 

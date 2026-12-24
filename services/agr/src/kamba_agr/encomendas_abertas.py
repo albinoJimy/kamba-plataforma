@@ -1,0 +1,88 @@
+"""As encomendas por concluir de um contacto, lidas no COM (KAM-409; o KAM-460 usa a mesma).
+
+E uma **porta** das `Dependencias` do Vendedor, e nao uma tool: nenhum modelo a chama, e quem
+decide quando se le e o no. Le `/internal/list-orders` com `nao_concluidas`, que filtra na base:
+uma encomenda em aberto atras de vinte concluidas tem de chegar.
+
+**O contacto confere-se outra vez aqui**, como no `get_order_status` do `tls/com.py`: o COM filtra
+pelo `contact_id` do corpo, e uma linha de outro contacto deita fora a leitura inteira em vez de
+sair ao cliente errado.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+ROTA: Final = "/internal/list-orders"
+
+#: O tecto da leitura (*proposta*), o mesmo da referencia de pagamento (`eventos/encomenda.py`).
+TECTO_MS: Final = 2_000
+
+#: Quantas se leem. shortcut: um contacto com mais de vinte encomendas por concluir numa loja so
+#: ve as vinte mais recentes, e as outras pela referencia escrita. Revê-se quando a entrega fechar
+#: as pagas (KAM-406), que e o que as acumula hoje.
+LIMITE: Final = 20
+
+
+class EncomendasPorLer(RuntimeError):
+    """O COM nao deu uma resposta utilizavel. O motivo e curto e nao leva identificadores."""
+
+
+@dataclass(frozen=True, slots=True)
+class EncomendaAberta:
+    order_id: str
+    numero_publico: str
+    estado: str
+    #: Em centimos de AOA. `None` quando o COM nao o deu em digitos e em AOA: nao se diz.
+    total_minor: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _Ctx:
+    """O que o `ClienteDoCom.chamar` le de um contexto."""
+
+    tenant_id: str
+    vertical: str
+    turn_id: str
+
+
+def _encomenda(linha: Any, contact_id: str) -> EncomendaAberta:
+    if not isinstance(linha, Mapping):
+        raise EncomendasPorLer("linha_ilegivel")
+    if str(linha.get("contactId") or "").lower() != contact_id.lower():
+        raise EncomendasPorLer("linha_de_outro_contacto")
+    campos = [linha.get(c) for c in ("orderId", "numeroPublico", "estado")]
+    if not all(isinstance(c, str) and c for c in campos):
+        raise EncomendasPorLer("linha_ilegivel")
+    total = linha.get("totalMinor")
+    em_digitos = isinstance(total, str) and total.isascii() and total.isdigit()
+    return EncomendaAberta(
+        *campos, total_minor=int(total) if em_digitos and linha.get("currency") == "AOA" else None
+    )
+
+
+class EncomendasAbertas:
+    """A porta pela API interna do COM, com o `ClienteDoCom` das tools de comercio."""
+
+    __slots__ = ("_cliente",)
+
+    def __init__(self, cliente: Any) -> None:
+        self._cliente = cliente
+
+    def ler(self, *, tenant_id: str, contact_id: str, turn_id: str) -> tuple[EncomendaAberta, ...]:
+        """Da mais recente para a mais antiga. Sincrona: quem a chama do grafo usa uma *thread*."""
+        try:
+            pagina = self._cliente.chamar(
+                ROTA,
+                _Ctx(tenant_id, "vendedor", turn_id),
+                {"contact_id": contact_id, "nao_concluidas": True, "limite": LIMITE},
+                TECTO_MS,
+            )
+        except Exception as erro:  # noqa: BLE001 — o codigo do COM, a rede, um JSON partido
+            raise EncomendasPorLer("com_indisponivel") from erro
+        itens = pagina.get("itens")
+        if not isinstance(itens, (list, tuple)):
+            raise EncomendasPorLer("resposta_sem_itens")
+        return tuple(_encomenda(linha, contact_id) for linha in itens)

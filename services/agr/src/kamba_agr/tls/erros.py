@@ -155,6 +155,7 @@ KINDS: Final = (
     "payment_entity",
     "payment_reference",
     "qty",
+    "order_number",
 )
 
 

@@ -278,6 +278,8 @@ TENTATIVAS_DA_LIMPEZA = 3
 ESPERA_DOS_AVISOS = 180
 #: *Proposta*: a 2026-12-24 duas respostas atrasadas sairam com 17 s de intervalo (`docs/evidencia/KAM-396.md`, seccao 2).
 SOSSEGO = 30
+#: Segundos para a base e os contadores acertarem no passo da desistencia (KAM-457; *proposta*).
+ACERTO = 30
 TRACO = secrets.token_hex(6)
 INICIO = time.monotonic()
 
@@ -602,19 +604,33 @@ def jornada_da_desistencia(antes):
     `outbound_window_closed_total{motivo="SEND_FAILED"}` dos tres processos que enviam tem de ter subido
     pelo menos outras tantas. Outro trafego so a faz subir mais; um reinicio de um Pod a meio poe o dele
     a zero e a medicao fica inconclusiva (e diz-se).
+
+    KAM-457: uma recusa que caia entre a leitura dos contadores e a contagem na base esta numa e nao na
+    outra. A medicao inteira repete-se ate `ACERTO` segundos. **A ordem e de proposito**: contadores
+    primeiro, base depois. Ao contrario, uma recusa tardia que contasse tapava outra que nunca contou.
     """
-    depois = metricas()
     contactos = ", ".join("'%s'" % c.contacto for c in clientes if c.contacto) or "NULL"
-    falhadas = int(um("/*q:falhadas*/ SELECT count(*) FROM platform.outbound_messages WHERE contact_id IN (%s) "
-                      "AND state = 'failed' AND error_code::text IN (%s);"
-                      % (contactos, ", ".join("'%s'" % r for r in ESPEC["recusas"]))) or 0)
+    medidas = []
+
+    def medir():
+        depois = metricas()
+        falhadas = int(um("/*q:falhadas*/ SELECT count(*) FROM platform.outbound_messages WHERE contact_id IN (%s) "
+                          "AND state = 'failed' AND error_code::text IN (%s);"
+                          % (contactos, ", ".join("'%s'" % r for r in ESPEC["recusas"]))) or 0)
+        lidos = antes is not None and depois is not None
+        subiu = subida(antes, depois, "outbound_window_closed_total", "SEND_FAILED") if lidos else None
+        medidas.append((depois, falhadas, subiu))
+        # Um `/metrics` por ler ou um Pod reiniciado nao se resolvem a espera: para logo, e diz-se.
+        return subiu is None or subiu >= falhadas
+
+    esperar(medir, ACERTO)
+    depois, falhadas, subiu = medidas[-1]
     if antes is None or depois is None:
         emitir("desistencia com rasto", False, falhadas=falhadas, por_medir="um /metrics dos que enviam nao se leu")
         raise Falhou("o /metrics de um dos processos que enviam nao se leu")
-    subiu = subida(antes, depois, "outbound_window_closed_total", "SEND_FAILED")
     sem_turno = subida(antes, depois, "reply_suppressed_total", "sem_turno")
     emitir("desistencia com rasto", subiu is not None and subiu >= falhadas, falhadas=falhadas, contadas=subiu,
-           suprimidas_sem_turno=sem_turno, pods=len(depois),
+           medidas=[[m[1], m[2]] for m in medidas], suprimidas_sem_turno=sem_turno, pods=len(depois),
            janela_fechada=subida(antes, depois, "outbound_window_closed_total", "WINDOW_CLOSED"))
     if subiu is None:
         raise Falhou("inconclusivo: um Pod dos que enviam reiniciou ou desapareceu a meio")

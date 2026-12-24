@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from ...escolhas import Aberta, Opcao, resolver
+from ...validador.render import PREFIXO_DE_PAGO
 from .apoio import Dependencias, _oferta_crua
 from .leitura import _COMPRA_DA_OFERTA, _SEM_ARTIGO, sem_acento_minusculo
 from .perguntas import opcoes_abertas
@@ -145,6 +146,11 @@ def opcoes_que_o_texto_escolhe(
     """
     if aberta is None:
         return ()
+    if not estado.get("pedido_por_escolher"):
+        # KAM-409: respondido o «qual deles pagou?», «o segundo» ja nao declara outro pagamento.
+        aberta = Aberta(
+            tuple(o for o in aberta.opcoes if not o.id.startswith(PREFIXO_DE_PAGO)), aberta.em_lista
+        )
     ha_artigo = (
         _pergunta_da_quantidade(deps, estado) is not None
         or _ultima_oferta_valida(deps, estado) is not None

@@ -289,8 +289,20 @@ class Dependencias:
     #: KAM-458. O `kamba-router` a escolher entre as opcoes oferecidas, so quando as regras nao
     #: decidem: `classificador.ClassificadorDeEscolha`.
     classificador_de_escolha: Any | None = None
+    #: KAM-460. As encomendas por concluir do contacto, lidas no COM
+    #: (`encomendas_abertas.EncomendasAbertas`), para o «cancelar» dizer o que continua registado
+    #: e para a consulta do KAM-409.
+    #: `None` e o AGR sem COM, que tambem nao cria encomendas. **Nao e uma tool**: nenhum modelo a ve.
+    encomendas_abertas: Any | None = None
     #: KAM-458. O registo por loja: `(tenant_id, "{pergunta}_{como}")`.
     registar_escolha: Callable[[str, str], None] | None = None
+    #: KAM-409. A cobranca de uma encomenda por pagar, a mesma leitura da mensagem da
+    #: referencia: `eventos.encomenda.EncomendaPeloCom`. `None` sem COM.
+    encomenda_a_pagar: Any | None = None
+    #: KAM-409. A flag `KAMBA_CONSULTA_DA_ENCOMENDA`: perguntar por um pedido sem dizer qual
+    #: mostra os que estao por concluir, e o «paguei» com varios por pagar tambem. Desligada
+    #: por omissao. Um botao que ja esteja no ecra trata-se com ela desligada.
+    consulta_da_encomenda: bool = False
 
     def __post_init__(self) -> None:
         if self.relogio is None:
