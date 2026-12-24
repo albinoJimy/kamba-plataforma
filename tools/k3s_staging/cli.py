@@ -13,7 +13,7 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, definicoes, entregas, escolhas, fonte,
-    gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, pagamento, passagem_falhada,
+    gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, numerario, pagamento, passagem_falhada,
     pontos_na_conversa, reembolsos, reserva_cli, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
@@ -65,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
     jornada.argumentos(m)
+    n = comandos.add_parser("numerario", help="o pedido que expira e o dinheiro que o dono confirma em staging, no no: medicao, nao gate (KAM-401)")
+    jornada.argumentos(n)
     k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
     jornada.argumentos(k)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
@@ -130,6 +132,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return lembretes.comando(raiz, opcoes)
         if opcoes.comando == "pagamento":
             return pagamento.comando(raiz, opcoes)
+        if opcoes.comando == "numerario":
+            return numerario.comando(raiz, opcoes)
         if opcoes.comando == "carrinho-guardado":
             return carrinho_guardado.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
