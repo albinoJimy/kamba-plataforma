@@ -219,6 +219,8 @@ def classify(deps: Dependencias):
             # Sem nenhuma pendente, segue o fluxo de sempre. KAM-401: com o numero de um pedido
             # em numerario, vai la mesmo sem pendente: quem recebe o dinheiro e que o diz.
             return {"intent": "confirmar_pagamento"}
+        if await _fala_de_numerario(deps, estado, texto) is not None:
+            return {"intent": "confirmar_pagamento"}
         if (
             _FALA_DO_PAGAMENTO.search(_sem_acentos(texto))
             and intencao_por_regras(texto) is None
@@ -615,6 +617,26 @@ async def _numerario(
         return pagamento_manual.NumerarioDoPedido(numero, None)
 
 
+async def _fala_de_numerario(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str
+) -> pagamento_manual.NumerarioDoPedido | None:
+    """O pedido em numerario de uma mensagem sobre dinheiro recebido, escrita de outra maneira.
+
+    «Recebi 25000 do pedido X» nao confirma, mas tambem nao pode ir ao fora de ambito: o dono
+    ficava a julgar que avisou, e o pedido pago fechava por prazo.
+    """
+    if intencao_por_regras(texto) == "humano" or not (
+        re.search(r"\bpag|\breceb", _sem_acentos(texto))
+        or pagamento_manual.ler_recebimento(texto) is not None
+    ):
+        return None
+    for numero in pagamento_manual.numeros_no_texto(texto):
+        achado = await _numerario(deps, estado, numero)
+        if achado is not None:
+            return achado
+    return None
+
+
 async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
     """O valor do dono a `manual_confirmar` da accao pendente (KAM-318, criterio 4).
 
@@ -625,9 +647,18 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     o `turn_id` do turno, o `canal_msg_id` da idempotencia da base.
     """
     porta = deps.pagamentos_manuais
-    lida = pagamento_manual.ler_mensagem_do_dono(_texto_do_cliente(estado))
+    texto = _texto_do_cliente(estado)
+    lida = pagamento_manual.ler_mensagem_do_dono(texto)
     if porta is None:
         return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
+    if lida is None and (falado := await _fala_de_numerario(deps, estado, texto)) is not None:
+        lida = pagamento_manual.ler_recebimento(texto)
+        if lida is None and falado.pendente is not None:
+            return _resposta_estatica(
+                MSG_NUMERARIO_COMO_CONFIRMAR.format(numero_publico=falado.numero_publico)
+            )
+        if lida is None:
+            lida = (falado.numero_publico, 0)  # ja nao ha o que confirmar: diz-se porque
     if lida is None:
         return _resposta_estatica(await _pede_o_valor(porta, estado))
     numero, valor = lida
@@ -681,7 +712,9 @@ def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:
     elif confirmacao.decisao == "exige_segunda":
         modelo = pagamento_manual.SEGUNDA
     elif confirmacao.decisao == "retem":
-        modelo = pagamento_manual.RETIDO
+        modelo = (
+            pagamento_manual.RETIDO_EM_NUMERARIO if confirmacao.numerario else pagamento_manual.RETIDO
+        )
     elif confirmacao.numerario and confirmacao.motivo == "valor_nao_bate":
         modelo = MSG_NUMERARIO_VALOR_NAO_BATE
     else:
@@ -892,6 +925,11 @@ MSG_PAGAMENTO_INDISPONIVEL: Final = (
 MSG_NUMERARIO_PEDE_O_VALOR: Final = (
     "Para confirmar o pagamento, escreva só o valor que recebeu, em kwanzas. Uma "
     "resposta sem o valor não confirma o pagamento."
+)
+MSG_NUMERARIO_COMO_CONFIRMAR: Final = (
+    "Ainda não confirmei o pagamento do pedido {numero_publico}. Se já recebeu o "
+    "dinheiro, escreva só o número do pedido e o valor que recebeu, em kwanzas, nesta "
+    "ordem e sem mais palavras."
 )
 MSG_NUMERARIO_VALOR_NAO_BATE: Final = (
     "O valor não bate com o do pedido {numero_publico}, e o pagamento não foi "

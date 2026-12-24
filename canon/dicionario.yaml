@@ -28404,6 +28404,28 @@ entradas:
       - "payment_charges.valid_until"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Declaração ou resposta recente"
+    canonico: "platform.cobranca_manual_em_conversa(p_charge_id)"
+    literais:
+      - "platform.cobranca_manual_em_conversa(p_charge_id)"
+    nomes:
+      - "platform.cobranca_manual_em_conversa"
+      - "p_charge_id"
+    nomes_nota:
+      - "manual_confirmations"
+      - "emitida"
+      - "kamba_pay_encomendas"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "«Paguei» de um pedido que já fechou"
+    canonico: "fora_do_prazo"
+    literais:
+      - "fora_do_prazo"
+    nomes:
+      - "fora_do_prazo"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -30519,6 +30541,14 @@ tabelas:
     assinatura: "platform.numerario_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
     seccao: "3.104"
     conceito: "O dono recebeu o dinheiro"
+  - nome: "cobranca_manual_em_conversa"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.cobranca_manual_em_conversa(p_charge_id)"
+    seccao: "3.104"
+    conceito: "Declaração ou resposta recente"
 
 dominios:
   - coluna: "consent_event.purpose"

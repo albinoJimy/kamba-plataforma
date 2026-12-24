@@ -23,6 +23,7 @@ import ligacao as ligacao_mod
 
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
+from kamba_core import tenant_guard  # noqa: E402
 from tests import factories
 from tests.factories import TECTO_DO_NIVEL_ZERO
 from tests_pagamentos.base import VALOR
@@ -226,6 +227,28 @@ class TestONumerarioNaBase(_ComPedidoAEspera):
         self.assertEqual(self.procurar().pendente, pendente)
         self.assertEqual(self.receber(pendente).decisao, "confirma")
         self.assertEqual(pm.pendentes(self.app, self.tenant, self.dono, self.agora), [])
+
+    def test_o_paguei_depois_do_prazo_acha_o_pedido_fechado(self) -> None:
+        def declarar(pedido=None, contacto=self.quem_comprou, com_prazo=True):
+            return pm.declarar(
+                self.app, self.tenant, contacto, "wamid.tarde", pedido, self.agora, com_prazo=com_prazo
+            )
+
+        with tenant_guard.tx(self.app, self.tenant) as cursor:
+            cursor.execute(
+                "SELECT estado_novo FROM platform.append_payment_event(p_charge_id => %s, "
+                "p_tipo_evento => 'cobranca_expirada', p_account_id => %s, p_valor_minor => %s, "
+                "p_authn_method => 'sistema', p_authn_ok => true, p_decisao => 'informativo', "
+                "p_motivo => 'ensaio', p_actor_kind => 'sistema', p_payload => '{}'::jsonb)",
+                (self.numerario, self.conta, VALOR),
+            )
+        fechado = pm.Declaracao(pm.FORA_DO_PRAZO, self.numero, order_id=self.pedido)
+        self.assertEqual(declarar(), fechado)
+        self.assertEqual(declarar(self.numero.lower()), fechado)
+        # Sem a flag, e de outro contacto, fica como estava.
+        for opcoes in ({"com_prazo": False}, {"contacto": self.cliente, "pedido": self.numero}):
+            with self.assertRaises(pm.PagamentoManualRecusadoError):
+                declarar(**opcoes)
 
     def test_a_transferencia_e_a_outra_loja_nao_se_acham(self) -> None:
         self.semente.execute(

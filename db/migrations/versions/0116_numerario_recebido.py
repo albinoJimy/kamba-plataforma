@@ -48,6 +48,7 @@ depends_on = None
 fase = "expand"
 
 ASSINATURA = "platform.numerario_receber(uuid, uuid, text, bigint)"
+EM_CONVERSA = "platform.cobranca_manual_em_conversa(uuid)"
 TABELAS_DA_GUARDA = ("platform.payment_charges", "platform.manual_confirmations")
 
 
@@ -299,6 +300,31 @@ def upgrade() -> None:
     )
     op.execute(f"REVOKE ALL ON FUNCTION {ASSINATURA} FROM PUBLIC")
     op.execute(f"GRANT EXECUTE ON FUNCTION {ASSINATURA} TO kamba_app")
+    # O `pay` nao expira a cobranca que a loja acabou de recusar. Pergunta por uma funcao que so
+    # diz sim ou nao: o papel dele continua sem ler o ledger por cobranca (0097) nem quem
+    # confirma. A RLS vale na mesma, porque as tabelas tem FORCE.
+    op.execute(
+        """
+        CREATE FUNCTION platform.cobranca_manual_em_conversa(p_charge_id uuid)
+        RETURNS boolean
+        LANGUAGE sql STABLE SECURITY DEFINER
+        SET search_path = pg_catalog
+        AS $func$
+          SELECT EXISTS (
+            SELECT 1 FROM platform.manual_confirmations m
+             WHERE m.charge_id = p_charge_id
+               AND m.criado_at > now() - interval '24 hours')
+        $func$
+        """
+    )
+    op.execute(
+        f"COMMENT ON FUNCTION {EM_CONVERSA} IS "
+        "'Se o cliente declarou ou a loja respondeu nas ultimas 24 h (KAM-401): o pay nao "
+        "expira essa cobranca. SECURITY DEFINER para devolver so um booleano ao papel dele, "
+        "que nao le a manual_confirmations.'"
+    )
+    op.execute(f"REVOKE ALL ON FUNCTION {EM_CONVERSA} FROM PUBLIC")
+    op.execute(f"GRANT EXECUTE ON FUNCTION {EM_CONVERSA} TO kamba_pay_encomendas")
 
 
 def downgrade() -> None:
@@ -325,4 +351,5 @@ def downgrade() -> None:
             f"downgrade da 0116 recusado: ha {presas} cobranca(s) com numerario recebido por "
             "concluir, que so a numerario_receber sabe fechar. Conclua-as antes de descer."
         )
+    op.execute(f"DROP FUNCTION {EM_CONVERSA}")
     op.execute(f"DROP FUNCTION {ASSINATURA}")

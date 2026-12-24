@@ -167,7 +167,10 @@ class TestASegundaAprovacao(ComNumerario):
         )
         self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[:2], ("paga", "confirma"))
         self.confirmar(self.cursor, self.tenant)
-        self.assertEqual(self.fases(cobranca)[-1][0], "segunda_aprovacao")
+        # Na mesma transaccao o `criado_at` e igual, e a ordem do `fases` nao diz nada.
+        self.assertEqual(
+            sorted(f[0] for f in self.fases(cobranca)), ["confirmacao", "rejeicao", "segunda_aprovacao"]
+        )
 
     def test_a_segunda_tem_de_poder_aprovar(self) -> None:
         cobranca, _ = self.em_numerario(ACIMA_DA_DUPLA)

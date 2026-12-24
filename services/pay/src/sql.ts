@@ -144,6 +144,21 @@ export const SQL_COBRANCAS_VENCIDAS = `
    LIMIT $4
 `;
 
+/**
+ * As da conta manual (KAM-401). **Não expira a que teve uma declaração ou uma resposta da loja
+ * nas últimas 24 h**: a recusa do dono devolve a transferência a `emitida`, e sem esta espera o
+ * minuto seguinte fechava o pedido de quem já pagou. As 24 h são *proposta*, as do F-18.
+ */
+export const SQL_COBRANCAS_MANUAIS_VENCIDAS = `
+  SELECT c.id, c.account_id, c.amount_minor, c.valid_until
+    FROM platform.payment_charges c
+   WHERE c.tenant_id = $1 AND c.provider = $2 AND c.estado = 'emitida'
+     AND c.order_id IS NOT NULL AND c.valid_until < $3::timestamptz
+     AND NOT platform.cobranca_manual_em_conversa(c.id)
+   ORDER BY c.valid_until, c.id
+   LIMIT $4
+`;
+
 /** O estado de uma cobrança, relido antes de escrever a expiração. */
 export const SQL_ESTADO_DA_COBRANCA = `
   SELECT estado, amount_minor
@@ -196,6 +211,7 @@ export const CADEIAS_DO_PAY = [
   "SQL_JA_REGISTADO",
   "SQL_SEGREDOS_DA_CONTA",
   "SQL_COBRANCAS_VENCIDAS",
+  "SQL_COBRANCAS_MANUAIS_VENCIDAS",
   "SQL_ESTADO_DA_COBRANCA",
   "SQL_COBRANCAS_PAGAVEIS",
   "SQL_EMITIR_RECUSA",

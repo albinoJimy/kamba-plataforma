@@ -32,6 +32,7 @@ from kamba_agr.verticais.vendedor import arestas as tabela
 from kamba_agr.verticais.vendedor import build_graph as grafo_do_vendedor
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio
+from kamba_agr.verticais.vendedor.textos import TEXTOS_DA_CONSULTA
 from test_tls import _Ligacao
 from test_vendedor import LOJA, PERSONA, Relogio, Saida, estado_de
 
@@ -679,6 +680,14 @@ class TestOPagueiDoCliente(unittest.TestCase):
         self.assertEqual(len(declaracoes.chamadas), 1)
         self.assertEqual(final["avisos"], (tabela.REFERENCIA_EM_FALTA,))
 
+    def test_o_paguei_depois_do_prazo_diz_que_passou_e_oferece_o_colega(self) -> None:
+        """KAM-401: «nao tem nenhum pedido» a quem pagou deixava o dinheiro sem rasto."""
+        fechado = pm.Declaracao(pm.FORA_DO_PRAZO, NUMERO, order_id=str(uuid.uuid4()))
+        final, textos = self._turno(_Declaracoes(fechado), "ja paguei")
+        self.assertIn(NUMERO, textos[0])
+        self.assertIn(TEXTOS_DA_CONSULTA["prazo_passou"], textos[0])
+        self.assertNotIn(tabela.REFERENCIA_EM_FALTA, final.get("avisos") or ())
+
     def test_nao_e_declaracao(self) -> None:
         for texto in (
             "ainda nao paguei",
@@ -814,7 +823,7 @@ class TestAReferenciaDepoisDoQualPedido(unittest.TestCase):
     def test_a_flag_chega_ao_declarar(self) -> None:
         declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))
         self._turno(declaracoes, "ja paguei")
-        self.assertEqual(declaracoes.opcoes, [{"escolher_por_declarar": True, "suprimido": None}])
+        self.assertEqual(declaracoes.opcoes, [{"escolher_por_declarar": True, "com_prazo": False, "suprimido": None}])
 
 
 # ------------------------------------------------------------ o dono confirma
@@ -1000,6 +1009,31 @@ class TestODonoConfirma(unittest.TestCase):
         final, _texto = self._turno(porta, "25 000")
         self.assertEqual(final["intent"], "responder_orcamento")
         self.assertEqual(porta.confirmacoes, [])
+
+    def test_as_formas_naturais_confirmam_e_as_frases_ensinam(self) -> None:
+        for texto in (f"{NUMERO}: 25000", f"Pedido {NUMERO} 25 000 Kz", f"25000 {NUMERO}", f"{NUMERO} - 25.000"):
+            with self.subTest(texto):
+                porta = self._em_numerario()
+                self._turno(porta, texto)
+                self.assertEqual([c[4] for c in porta.confirmacoes], [2_500_000])
+        como = nos_do_dono.MSG_NUMERARIO_COMO_CONFIRMAR.format(numero_publico=NUMERO)
+        for texto in (
+            f"Recebi 25000 do pedido {NUMERO}", f"não recebi 25000 do pedido {NUMERO}",
+            f"{NUMERO} pago", f"não recebi 25000 {NUMERO}", f"o cliente do {NUMERO} já pagou",
+        ):
+            with self.subTest(texto):
+                porta = self._em_numerario()
+                final, dito = self._turno(porta, texto)
+                self.assertEqual((final["intent"], dito), ("confirmar_pagamento", como))
+                self.assertEqual(porta.confirmacoes, [])
+        _final, dito = self._turno(self._em_numerario(pago=True, aberto=False), f"{NUMERO} pago")
+        self.assertEqual(dito, nos_do_dono.MSG_NUMERARIO_JA_PAGO.format(numero_publico=NUMERO))
+
+    def test_o_retido_em_numerario_diz_o_que_fazer(self) -> None:
+        porta = self._em_numerario()
+        porta.decisao, porta.motivo = "retem", "limite_diario"
+        _final, texto = self._turno(porta, f"{NUMERO} 25000")
+        self.assertEqual(texto, pm.RETIDO_EM_NUMERARIO.format(numero_publico=NUMERO))
 
     def test_o_que_ja_nao_se_recebe_diz_se(self) -> None:
         for pago, esperado in (

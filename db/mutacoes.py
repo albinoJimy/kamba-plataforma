@@ -9446,6 +9446,11 @@ MUTACOES = [
      "ELSIF v_decisao <> 'rejeita' AND v_charge.estado = 'emitida' THEN",
      "ELSIF v_decisao IS NULL AND v_charge.estado = 'emitida' THEN",
      "tests_pagamentos"),
+    # A transferencia que o dono recusou por engano fechava no minuto seguinte.
+    ("numerario: a recusada expira logo", REV_NUMERARIO,
+     "AND m.criado_at > now() - interval '24 hours')\n        $func$",
+     "AND m.criado_at > now())\n        $func$",
+     "tests_pagamentos"),
     # Desligada a flag, confirma-se sem o «paguei» na mesma.
     ("numerario: a flag desligada nao desliga", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
      "        if not self._numerario:\n            return None\n",

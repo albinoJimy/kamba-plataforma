@@ -41,7 +41,7 @@
  * vencidas da conta manual, com a mesma folga, e escreve. Não corre com a
  * `KAMBA_NUMERARIO` desligada, e então uma encomenda por pagar prende o stock até alguém
  * a cancelar. Uma cobrança em `pendente_confirmacao` nunca expira aqui: o cliente disse que
- * pagou, ou o dono já recebeu o dinheiro.
+ * pagou, ou o dono já recebeu o dinheiro. E a que a loja recusou espera 24 h pela emenda.
  */
 
 import * as pagamentos from "@kamba/core-ts/pagamentos";
@@ -49,7 +49,7 @@ import * as pagamentos from "@kamba/core-ts/pagamentos";
 import type { TransaccaoDeTenant } from "./emissao.ts";
 import type { Alertar } from "./recepcao.ts";
 import type { ReconciliadorNaBase } from "./reconciliacao.ts";
-import { SQL_COBRANCAS_VENCIDAS, SQL_ESTADO_DA_COBRANCA } from "./sql.ts";
+import { SQL_COBRANCAS_MANUAIS_VENCIDAS, SQL_COBRANCAS_VENCIDAS, SQL_ESTADO_DA_COBRANCA } from "./sql.ts";
 
 const { proxypay } = pagamentos;
 
@@ -208,7 +208,7 @@ async function _vencidas(
   limite: string,
 ): Promise<readonly Vencida[]> {
   return deps.transaccao(tenantId, async (bd) =>
-    (await bd.query(SQL_COBRANCAS_VENCIDAS, [tenantId, provider, limite, deps.lote ?? LOTE_DA_EXPIRACAO])).rows.map((l) => ({
+    (await bd.query(provider === pagamentos.PROVIDER_MANUAL ? SQL_COBRANCAS_MANUAIS_VENCIDAS : SQL_COBRANCAS_VENCIDAS, [tenantId, provider, limite, deps.lote ?? LOTE_DA_EXPIRACAO])).rows.map((l) => ({
       chargeId: String(l.id),
       accountId: String(l.account_id),
       validUntil: new Date(l.valid_until as string | Date).getTime(),

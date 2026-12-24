@@ -151,6 +151,14 @@ funcoes:
       encomenda e nao de um argumento, quem comprou nunca confirma, o actor tem
       de estar na `payment_confirmers`, o valor tem de bater com o da cobranca, e
       os tectos da dupla aprovacao e do dia sao os da `manual_confirmar`.
+  - funcao: platform.cobranca_manual_em_conversa(p_charge_id uuid)
+    adr: ADR-013
+    razao: >-
+      Diz ao `kamba_pay_encomendas` se houve declaracao ou resposta da loja sobre
+      uma cobranca nas ultimas 24 h (KAM-401), para nao a expirar. O papel nao le
+      a `manual_confirmations` nem o ledger por cobranca, e continua sem ler: a
+      funcao devolve so um booleano, nao escreve nada, e a `tenant_iso` com
+      `FORCE` prende tambem o dono dela.
   - funcao: platform.registar_sinal_de_anomalia(p_tenant_id uuid, p_regra text, p_severidade smallint, p_accao text, p_contact_id uuid, p_charge_id uuid, p_detalhe jsonb, p_janela interval)
     adr: ADR-013
     razao: >-

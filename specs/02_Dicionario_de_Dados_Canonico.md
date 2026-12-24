@@ -5917,8 +5917,10 @@ uma encomenda por pagar deixa de prender o stock para sempre.
 | Interruptor do numerário | `KAMBA_NUMERARIO` | — | *proposta*. Só `ligada` o liga, no PAY e no AGR, **sempre nos dois**; **desligado por omissão**. No PAY expira as cobranças da conta manual; no AGR deixa o dono confirmar sem declaração e diz o prazo ao cliente |
 | O dono recebeu o dinheiro | `platform.numerario_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)` | — | *proposta*. Só `cod`, de `emitida` ou de `pendente_confirmacao`. As portas da `manual_confirmar` pela mesma ordem, e as mesmas quatro decisões. O cliente lê-se na encomenda. Uma recusa **não move** a cobrança: o dono volta a escrever |
 | Motivo do numerário por concluir | `numerario_recebido_por_concluir` | — | *proposta*. Vai no `confirmacao_manual_pedida` quando falta a segunda pessoa ou um tecto reteve. A cobrança sai de `emitida` e já não expira |
-| Mensagem do dono | «<número do pedido> <valor>» | — | *proposta*. Sem declaração do cliente, o número é **obrigatório**: um valor solto só responde a uma pergunta já feita |
+| Mensagem do dono | «<número do pedido> <valor>» | — | *proposta*. Sem declaração do cliente, o número é **obrigatório**: um valor solto só responde a uma pergunta já feita. Aceitam-se «Pedido X 25 000», «X: 25000» e «25000 X»; uma frase com outras palavras não confirma, e ensina a forma |
 | Prazo do numerário | `payment_charges.valid_until` | — | *proposta*. O da cobrança, que é o da reserva (hoje 24 h; por meio, no KAM-398). A cobrança expira 15 minutos depois dele, que é a folga das outras |
+| Declaração ou resposta recente | `platform.cobranca_manual_em_conversa(p_charge_id)` | — | *proposta*. Verdadeiro nas 24 horas a seguir a uma `manual_confirmations` da cobrança: uma transferência recusada pelo dono volta a `emitida`, e fechava no minuto seguinte. Só devolve sim ou não: o `kamba_pay_encomendas` continua sem ler as confirmações |
+| «Paguei» de um pedido que já fechou | `fora_do_prazo` | — | *proposta*. Desfecho da declaração do cliente, durante 7 dias (*proposta*). Só com a flag. O cliente ouve que o prazo passou, com o botão do colega; não abre a cobrança outra vez |
 
 **O que nunca expira por relógio.** Uma cobrança em `pendente_confirmacao`: o cliente disse que pagou, ou a loja já tem o dinheiro.
 

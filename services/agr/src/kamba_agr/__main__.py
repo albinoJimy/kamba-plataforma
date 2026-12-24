@@ -752,7 +752,9 @@ def main() -> int:
             # `manual_declarar` da `0032`, a `owner_actions` e o aviso ao dono):
             # liga-se sempre, como o orcamento.
             **pagamento_manual.executores(
-                escolher_por_declarar=paguei_escolhe_o_pedido, aviso=aviso_ao_dono
+                escolher_por_declarar=paguei_escolhe_o_pedido,
+                com_prazo=os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada",
+                aviso=aviso_ao_dono,
             ),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
             **_executores_do_catalogo(credencial_do_com, entrada_da_foto, ambiente, desligados),

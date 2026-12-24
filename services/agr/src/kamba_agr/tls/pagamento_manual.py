@@ -116,6 +116,14 @@ RETIDO: Final = (
     "Nenhuma acção é necessária da sua parte."
 )
 
+#: KAM-401, *proposta*. O dinheiro ja esta na loja e passou um limite: e o dono que volta a
+#: escrever, e nao ha ninguem do lado de ca a verificar.
+RETIDO_EM_NUMERARIO: Final = (
+    "O pagamento do pedido {numero_publico} ainda não ficou confirmado: passou o "
+    "limite de confirmações da loja. Guarde o dinheiro e escreva outra vez amanhã o "
+    "número do pedido e o valor."
+)
+
 #: O `AO_CLIENTE` sem o numero (ver o cabecalho) e **com a ordem trocada**: a
 #: forma a letra sem o numero («O pagamento do seu pedido e confirmado») cai
 #: no `PROMESSA_PAGO` da guarda de saida (`pagamento` a menos de 20 caracteres
@@ -134,6 +142,8 @@ JA_DECLARADO: Final = "ja_declarado"
 QUAL_PEDIDO: Final = "qual_pedido"
 #: O numero dado e de um pedido **do proprio contacto** ja pago (so com a flag).
 JA_PAGO: Final = "ja_pago"
+#: O pedido fechou por prazo antes do «paguei» (KAM-401, so com a `KAMBA_NUMERARIO`).
+FORA_DO_PRAZO: Final = "fora_do_prazo"
 #: O `orders_mirror.estado` em que o numero dado responde `ja_pago`.
 ESTADO_PAGO: Final = "paga"
 
@@ -169,6 +179,22 @@ SQL_MANUAL_DECLARAR: Final = (
     "p_charge_id => %s::uuid, p_actor_contact_id => %s::uuid, "
     "p_canal_msg_id => %s::text, p_evidencia_ref => %s::text)"
 )
+
+#: KAM-401. O pedido que fechou por prazo, se for a isso que o «paguei» se refere: o do numero
+#: dado, ou o ultimo, **e so quando nao ha outro a espera de pagamento**. Sete dias, *proposta*.
+SQL_FORA_DO_PRAZO: Final = (
+    "SELECT o.id, o.numero_publico FROM platform.payment_charges c "
+    "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+    "WHERE c.tenant_id = %s AND o.contact_id = %s AND c.provider = %s "
+    "AND c.estado = 'expirada' AND o.estado IN ('aguarda_pagamento', 'expirada') "
+    "AND c.valid_until > %s AND (o.numero_publico = %s OR (%s::text IS NULL AND NOT EXISTS ("
+    "SELECT 1 FROM platform.orders_mirror a JOIN platform.payment_charges v "
+    "ON v.tenant_id = a.tenant_id AND v.order_id = a.id WHERE a.tenant_id = o.tenant_id "
+    "AND a.contact_id = o.contact_id AND a.estado = 'aguarda_pagamento' "
+    "AND v.estado NOT IN ('expirada', 'cancelada')))) "
+    "ORDER BY c.valid_until DESC LIMIT 1"
+)
+DIAS_FORA_DO_PRAZO: Final = datetime.timedelta(days=7)
 
 #: O estado de um pedido do contacto, pelo `numero_publico`. Filtra-se pelo
 #: `o.contact_id`: o numero de outro cliente nao revela nada desse pedido.
@@ -288,6 +314,8 @@ class Declaracao:
     desfecho: str
     numero_publico: str | None = None
     action_id: str | None = None
+    #: So num `fora_do_prazo`: o pedido que fechou.
+    order_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -341,6 +369,7 @@ def declarar(
     agora: datetime.datetime,
     *,
     escolher_por_declarar: bool = False,
+    com_prazo: bool = False,
     suprimido: Callable[[str], None] | None = None,
 ) -> Declaracao:
     """A declaracao «paguei» do cliente, a accao do dono e o aviso, numa transaccao.
@@ -365,15 +394,30 @@ def declarar(
 
     Com a flag, pede outra vez o aviso ao dono com a chave da declaracao: sai
     se se tinha perdido com a janela fechada, e nao se repete se ja saiu.
+
+    Com `com_prazo` (a flag `KAMBA_NUMERARIO`), o pedido que ja fechou por prazo devolve
+    `fora_do_prazo`: quem pagou e o disse tarde ouve isso, e nao «nao tem nenhum pedido».
     """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(SQL_COBRANCAS_DO_CONTACTO, (tenant_id, contact_id, PROVIDER_MANUAL))
         candidatos = [
             (_texto(c), str(n), e, m == METODO_EM_NUMERARIO) for c, n, e, m in cursor.fetchall()
         ]
+        escolhidos = [c for c in candidatos if pedido and c[1] == pedido.upper()]
+        if com_prazo and not escolhidos and (pedido or not candidatos):
+            do_prazo = pedido.upper() if pedido else None
+            cursor.execute(
+                SQL_FORA_DO_PRAZO,
+                (
+                    tenant_id, contact_id, PROVIDER_MANUAL, agora - DIAS_FORA_DO_PRAZO,
+                    do_prazo, do_prazo,
+                ),
+            )
+            fechado = cursor.fetchone()
+            if fechado is not None:
+                return Declaracao(FORA_DO_PRAZO, str(fechado[1]), order_id=_texto(fechado[0]))
         if not candidatos:
             raise PagamentoManualRecusadoError(SEM_COBRANCA_MANUAL)
-        escolhidos = [c for c in candidatos if pedido and c[1] == pedido.upper()]
         if not escolhidos and escolher_por_declarar and not pedido:
             # So **sem** `pedido` (achado 1 da revisao): um numero que nao casa
             # nao escolhe por si a outra `emitida` — era declarar o pedido que o
@@ -633,6 +677,30 @@ def ler_mensagem_do_dono(texto: str) -> tuple[str | None, int] | None:
     return (None, valor) if valor is not None else None
 
 
+def ler_recebimento(texto: str) -> tuple[str, int] | None:
+    """O mesmo que o `ler_mensagem_do_dono`, nas formas em que se escreve sem pensar (KAM-401).
+
+    «7K3M9QXA: 25000», «Pedido 7K3M9QXA 25 000», «25000 7K3M9QXA». Qualquer outra palavra
+    («nao recebi 25000 do pedido…») nao confirma nada: o dono ouve como se escreve.
+    """
+    limpo = " ".join(re.sub(r"[:;=]|(?<=\s)-(?=\s)", " ", texto).split())
+    limpo = re.sub(r"^(?:o )?pedido (?:n\S* )?", "", limpo, flags=re.IGNORECASE)
+    lida = ler_mensagem_do_dono(limpo)
+    if lida is not None and lida[0] is not None:
+        return lida[0], lida[1]
+    valor, _espaco, numero = limpo.rpartition(" ")
+    if not re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{8}", numero.upper()):
+        return None
+    lido = _valor(valor)
+    return None if lido is None else (numero.upper(), lido)
+
+
+def numeros_no_texto(texto: str) -> list[str]:
+    """As palavras com a forma de um numero de pedido, as que tem algarismos primeiro."""
+    achados = re.findall(r"\b[0-9A-HJKMNP-TV-Z]{8}\b", texto.upper())
+    return sorted(dict.fromkeys(achados), key=lambda n: not re.search(r"\d", n))[:3]
+
+
 def _valor(texto: str) -> int | None:
     if not re.search(r"\d", texto):
         return None
@@ -768,6 +836,7 @@ def executores(
     relogio: Callable[[], datetime.datetime] | None = None,
     *,
     escolher_por_declarar: bool = False,
+    com_prazo: bool = False,
     aviso: Callable[[str], None] | None = None,
 ) -> dict[str, Executor]:
     """O executor do `declarar_pagamento`, com o relogio do processo (ou o de um ensaio).
@@ -799,6 +868,7 @@ def executores(
                 args.pedido,
                 agora(),
                 escolher_por_declarar=escolher_por_declarar,
+                com_prazo=com_prazo,
                 suprimido=aviso,
             )
         except PagamentoManualRecusadoError as erro:
@@ -808,6 +878,12 @@ def executores(
             # O estado lido da base e o «evento» que deixa a guarda de saida
             # aceitar «pago» (criterio 6 do KAM-033): a frase cita a base.
             return Resposta(data={"desfecho": JA_PAGO, "estado": ESTADO_PAGO})
+        if declaracao.desfecho == FORA_DO_PRAZO:
+            return Resposta(data={
+                "desfecho": FORA_DO_PRAZO,
+                "order_id": declaracao.order_id,
+                "numero_publico": declaracao.numero_publico,
+            })
         return Resposta(data={"desfecho": declaracao.desfecho})
 
     return {"declarar_pagamento": declarar_pagamento}

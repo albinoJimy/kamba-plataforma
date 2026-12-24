@@ -1400,15 +1400,22 @@ numerário, o dono escreve «<número do pedido> <valor>» e a cobrança confirm
 - **Sem o «paguei», o número é obrigatório.** Um valor solto só responde ao que já se perguntou ao dono.
 - **Um valor errado não estraga nada**: a cobrança fica como estava, e o dono escreve outra vez. O pedido já pago, ou fechado
   por prazo, diz-se.
+- **Uma frase não confirma, mas também não se perde.** «Recebi 25000 do pedido X» leva a forma certa em vez do fora de âmbito;
+  «Pedido X 25 000» e «25000 X» confirmam.
 - **Quem o pode dizer** é quem está na `payment_confirmers`, e nunca quem comprou. Acima do limiar da loja, a cobrança espera
   uma segunda pessoa, e entretanto não expira.
 - **O que fica por pagar expira**, 15 minutos depois do prazo que se disse ao cliente. É o `pay` que o faz, para o numerário e
-  para a transferência; o cliente recebe o aviso de pedido expirado, e o stock volta à venda.
+  para a transferência, e o stock volta à venda. Uma cobrança com declaração ou resposta da loja há menos de 24 horas espera.
+- **Um «paguei» depois de fechado** ouve que o prazo passou e recebe o botão do colega, durante sete dias.
 
 **Limites:** nenhum caminho de produção escreve a `payment_confirmers`, só as sementes de `dev` e de `staging`: sem uma linha
-lá, a confirmação recusa-se com `sem_confirmador`. Uma loja de uma pessoa só não conclui um pedido acima do limiar. Um
-«paguei» falso prende o stock até o dono responder. No painel não se confirma numerário. Entre o prazo e a expiração, a
-consulta do pedido ainda o mostra por pagar. **Ligar a flag expira de uma vez as cobranças antigas da conta manual**, cem por
+lá, a confirmação recusa-se com `sem_confirmador`. **Acima do limiar da dupla aprovação (20 000 Kz, *proposta*), nenhuma loja conclui pelo WhatsApp**,
+nem em transferência: a segunda pessoa não tem por onde escrever, porque só há um dono por loja (`contacts_um_dono`, `0070`),
+e a cobrança fica à espera. **O aviso de pedido expirado raramente chega ao cliente**: passadas 24 horas da última mensagem
+dele precisa do template `order_expired`, que não tem aprovação registada, e cada um deixa um alerta e uma entrada na fila de
+mortos. Um «paguei» falso prende o stock até o dono responder. No painel não se confirma numerário. Entre o prazo e a expiração, a
+consulta do pedido ainda o mostra por pagar, e o «Mudar pagamento» recusa. A pergunta pelo valor, quando o pedido é em
+numerário, muda também com a flag desligada. **Ligar a flag expira de uma vez as cobranças antigas da conta manual**, cem por
 loja e por minuto: contam-se antes.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o

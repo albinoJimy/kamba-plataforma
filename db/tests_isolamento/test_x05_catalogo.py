@@ -1566,6 +1566,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             "platform.numerario_receber("
             "p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text, "
             "p_valor_declarado_minor bigint)",
+            # A que so le: diz ao `pay` se a loja respondeu ha menos de um dia.
+            "platform.cobranca_manual_em_conversa(p_charge_id uuid)",
         }
     )
 

@@ -4196,6 +4196,7 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.module_cost_ledger_recusar": set(),
     "platform.next_state": {"kamba_app", "kamba_batch"},
     "platform.numerario_receber": {"kamba_app"},
+    "platform.cobranca_manual_em_conversa": {"kamba_pay_encomendas"},
     "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
     # KAM-339 (0102): o painel consome a ligacao e grava a marca de acerto.
     "platform.offboarding_acertar": {"kamba_app"},

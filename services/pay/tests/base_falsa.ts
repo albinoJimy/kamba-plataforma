@@ -190,6 +190,7 @@ export class BaseFalsa {
       case "SQL_TRANCAR_COBRANCA_DA_ENCOMENDA":
         this.trancas.push(String(v[0]));
         return [{}];
+      case "SQL_COBRANCAS_MANUAIS_VENCIDAS": // As 24 h da resposta da loja provam-se na base.
       case "SQL_COBRANCAS_VENCIDAS":
         return [...e.cobrancas.values()]
           .filter(
