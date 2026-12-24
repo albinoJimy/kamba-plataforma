@@ -3246,7 +3246,7 @@ async function grupoDoGuia(relatorio: Relatorio): Promise<void> {
 
 // --------------------------------------------------- o painel do dono (KAM-099)
 //
-// As sete rotas do `services/onboarding-web/src/painel/rotas.ts`. Isolam o
+// As rotas que o `services/onboarding-web/src/painel/rotas.ts` monta. Isolam o
 // **tenant**, e o tenant sai so da sessao do painel, que o assina. O duplo do COM
 // (`ComercioEmMemoria`) guarda as ofertas e as encomendas num mapa por tenant e
 // so le do mapa que recebe: uma rota que tirasse o tenant de outro sitio que nao
@@ -3315,42 +3315,42 @@ async function grupoDoGuia(relatorio: Relatorio): Promise<void> {
 //                           com o actor de A
 
 const ITENS_DO_PAINEL = [
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/entrar",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/sair",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/produtos",
-  "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/produtos/:id",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/encomendas",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/encomendas/:id",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/canal",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/ligar",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/codigo",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/verificar",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel/entrar",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/sair",
+  "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:GET:/painel/produtos",
+  "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:PATCH:/painel/produtos/:id",
+  "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:GET:/painel/encomendas",
+  "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:GET:/painel/encomendas/:id",
+  "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:GET:/painel/canal",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel/ligar",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/codigo",
+  "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/verificar",
   // KAM-211: a troca de telefone do dono.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/verificar",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/verificar",
   // KAM-223: a troca com prova de posse e a conversa do dono.
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/telefone",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/concluir",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/cancelar",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/conversa",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/conversa",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:GET:/painel/telefone",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/concluir",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/cancelar",
+  "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:GET:/painel/conversa",
+  "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/conversa",
   // KAM-202: o inicio do teste ponta a ponta.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/teste",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/teste",
   // KAM-206: a pagina de um produto, com o formulario que saiu da lista.
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/produtos/:id",
+  "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:GET:/painel/produtos/:id",
   // KAM-206: o contacto do cliente de uma encomenda, mascarado, pelo botao.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encomendas/:id/contacto",
+  "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/contacto",
   // KAM-243: a foto do dono para o catalogo.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/foto",
+  "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/foto",
   // KAM-246: a pagina Social e a ligacao de descarga, pedidas ao AGR.
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/social",
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/social/descarga",
+  "rota:onboarding-web:painel/rotas_social:rotasDoSocial:GET:/painel/social",
+  "rota:onboarding-web:painel/rotas_social:rotasDoSocial:GET:/painel/social/descarga",
   // KAM-332: as duas provas e o pedido de encerramento do titular.
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas",
-  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/encerramento/provas",
+  "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/encerramento",
   // KAM-425: as definicoes da loja.
-  "rota:onboarding-web:painel/rotas:actor:GET:/painel/definicoes",
-  "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/definicoes/:chave",
+  "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:GET:/painel/definicoes",
+  "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:PATCH:/painel/definicoes/:chave",
   // KAM-390: a importacao por CSV — a pagina, o modelo e o ficheiro.
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao",
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao/modelo",

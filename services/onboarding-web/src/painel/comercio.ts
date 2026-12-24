@@ -6,8 +6,8 @@
  *
  * ## O tenant é um argumento, e quem o passa é a sessão
  *
- * Cada método recebe o `tenantId` como **primeiro** argumento, e o único
- * chamador (`./rotas.ts`) passa-lhe o da sessão do painel. O adaptador HTTP
+ * Cada método recebe o `tenantId` como **primeiro** argumento, e quem o
+ * chama (as rotas do painel) passa-lhe o da sessão. O adaptador HTTP
  * põe-no no `x-kamba-tenant`, que é o cabeçalho que o COM lê para montar o `ctx`
  * — e não lê de mais lado nenhum: não há campo do corpo nem parâmetro do caminho
  * por onde um pedido do navegador chegue a esse cabeçalho. É essa a ligação que

@@ -1031,10 +1031,10 @@ registar_caso(
 
 # ------------------------------------------------ o painel do dono (KAM-099)
 #
-# As sete rotas do `services/onboarding-web/src/painel/rotas.ts`. **Isolam o
-# tenant**, e o tenant sai **so** da sessao do painel, que o assina. O `actor` no
-# identificador e o nome da declaracao que a enumeracao encontra antes de cada
-# `app.<verbo>`, e nao o de uma funcao que monte as rotas.
+# As rotas que o `services/onboarding-web/src/painel/rotas.ts` monta, por assunto
+# (KAM-430). **Isolam o tenant**, e o tenant sai **so** da sessao do painel, que o
+# assina. O nome no identificador e o da declaracao que a enumeracao encontra antes
+# de cada `app.<verbo>`: aqui, a funcao que monta as rotas do ficheiro.
 #
 # Os ataques sao tres por rota:
 #
@@ -1096,42 +1096,42 @@ registar_caso(
 # valida estava em baixo, e o caso ficava verde por nao ter medido nada — por
 # isso o condutor escreve `sonda=viva` quando o marcador de A chegou a resposta.
 ROTAS_DO_PAINEL = (
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/entrar",
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/sair",
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/produtos",
-    "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/produtos/:id",
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/encomendas",
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/encomendas/:id",
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/canal",
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/ligar",
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/codigo",
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/verificar",
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel/entrar",
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/sair",
+    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:GET:/painel/produtos",
+    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:PATCH:/painel/produtos/:id",
+    "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:GET:/painel/encomendas",
+    "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:GET:/painel/encomendas/:id",
+    "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:GET:/painel/canal",
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel/ligar",
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/codigo",
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/verificar",
     # KAM-211: a troca de telefone do dono.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone",
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/verificar",
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone",
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/verificar",
     # KAM-223: a troca com prova de posse e a conversa do dono.
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/telefone",
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/concluir",
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/cancelar",
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/conversa",
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/conversa",
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:GET:/painel/telefone",
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/concluir",
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/cancelar",
+    "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:GET:/painel/conversa",
+    "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/conversa",
     # KAM-202: o inicio do teste ponta a ponta.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/teste",
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/teste",
     # KAM-206: a pagina de um produto, com o formulario que saiu da lista.
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/produtos/:id",
+    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:GET:/painel/produtos/:id",
     # KAM-206: o contacto do cliente de uma encomenda, mascarado, pelo botao.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encomendas/:id/contacto",
+    "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/contacto",
     # KAM-243: a foto do dono para o catalogo.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/foto",
+    "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/foto",
     # KAM-246: a pagina Social e a ligacao de descarga, pedidas ao AGR.
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/social",
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/social/descarga",
+    "rota:onboarding-web:painel/rotas_social:rotasDoSocial:GET:/painel/social",
+    "rota:onboarding-web:painel/rotas_social:rotasDoSocial:GET:/painel/social/descarga",
     # KAM-332: as duas provas e o pedido de encerramento do titular.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas",
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento",
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/encerramento/provas",
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/encerramento",
     # KAM-425: as definicoes da loja.
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/definicoes",
-    "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/definicoes/:chave",
+    "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:GET:/painel/definicoes",
+    "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:PATCH:/painel/definicoes/:chave",
     # KAM-390: a importacao por CSV — a pagina, o modelo e o ficheiro.
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao",
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao/modelo",
@@ -1154,54 +1154,54 @@ ROTAS_DO_PAINEL = (
 #: respondem **404 e so 404**: o criterio 8 escreve «404, nao 403», e com o
 #: global uma regressao para 403 ficava verde. Achado da revisao adversarial.
 ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
-    "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/produtos/:id": (404,),
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/encomendas/:id": (404,),
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/sair": (200,),
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/produtos": (200,),
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/encomendas": (200,),
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/canal": (200,),
+    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:PATCH:/painel/produtos/:id": (404,),
+    "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:GET:/painel/encomendas/:id": (404,),
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/sair": (200,),
+    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:GET:/painel/produtos": (200,),
+    "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:GET:/painel/encomendas": (200,),
+    "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:GET:/painel/canal": (200,),
     # KAM-190. O `ligar` responde **sempre** 200 com o codigo do caso de A; o
     # `codigo` responde 200 a qualquer telefone (e a recusa de enumeracao); o
     # `verificar` responde **so** 401 a qualquer falha.
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/ligar": (200,),
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/codigo": (200,),
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/verificar": (401,),
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:GET:/painel/ligar": (200,),
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/codigo": (200,),
+    "rota:onboarding-web:painel/rotas_entrada:rotasDaEntrada:POST:/painel/verificar": (401,),
     # KAM-211. O pedido de troca responde 200 com a sessao de A, e a
     # verificacao responde **so** 401 a um codigo que nao e o do pedido dela.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone": (200,),
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/verificar": (401,),
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone": (200,),
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/verificar": (401,),
     # KAM-223. O estado e o cancelamento respondem 200 a sessao de A (com a troca
     # de A); a conclusao 409 (a de A ainda nao venceu); a leitura da conversa
     # com o cursor de B **so** 404, e o envio 200 em A.
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/telefone": (200,),
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/concluir": (409,),
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/telefone/cancelar": (200,),
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/conversa": (404,),
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/conversa": (200,),
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:GET:/painel/telefone": (200,),
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/concluir": (409,),
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/telefone/cancelar": (200,),
+    "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:GET:/painel/conversa": (404,),
+    "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/conversa": (200,),
     # KAM-202. O inicio do teste responde 200 com a sessao de A, sempre no caso dela.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/teste": (200,),
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/teste": (200,),
     # KAM-206. A pagina do `sku` de B com a sessao de A responde **so** 404,
     # pela razao do `PATCH`: o criterio 8 do KAM-099 escreve «404, nao 403».
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/produtos/:id": (404,),
+    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:GET:/painel/produtos/:id": (404,),
     # KAM-206. O contacto da encomenda de B com a sessao de A: **so** 404, igual
     # ao de uma encomenda que nao existe e ao de uma fora da regra.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encomendas/:id/contacto": (404,),
+    "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/contacto": (404,),
     # KAM-243. A foto com a sessao de A responde **so** 200, com o `asset_id` de A
     # (a sonda): o que se mede e que o MED e o AGR so viram A.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/foto": (200,),
+    "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/foto": (200,),
     # KAM-246. A lista responde 200 com a sessao de A, so com o item de A; a
     # ligacao de B com a sessao de A responde **so** 404, igual a uma adulterada
     # ou expirada: nao diz se o item existe.
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/social": (200,),
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/social/descarga": (404,),
+    "rota:onboarding-web:painel/rotas_social:rotasDoSocial:GET:/painel/social": (200,),
+    "rota:onboarding-web:painel/rotas_social:rotasDoSocial:GET:/painel/social/descarga": (404,),
     # KAM-332. As provas e o pedido respondem **so** 200 com a sessao de A: o que
     # se mede e que as provas e o pedido so foram ao tenant e ao caso de A.
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento/provas": (200,),
-    "rota:onboarding-web:painel/rotas:actor:POST:/painel/encerramento": (200,),
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/encerramento/provas": (200,),
+    "rota:onboarding-web:painel/rotas_conta:rotasDaConta:POST:/painel/encerramento": (200,),
     # KAM-425. A chave de uma definicao nao e de nenhum tenant: os ataques respondem
     # 200 com a sessao de A, e o que se mede e que so A se leu e se escreveu.
-    "rota:onboarding-web:painel/rotas:actor:GET:/painel/definicoes": (200,),
-    "rota:onboarding-web:painel/rotas:actor:PATCH:/painel/definicoes/:chave": (200,),
+    "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:GET:/painel/definicoes": (200,),
+    "rota:onboarding-web:painel/rotas_loja:rotasDaLoja:PATCH:/painel/definicoes/:chave": (200,),
     # KAM-390. A pagina responde 200 so com a importacao de A, o modelo e um texto
     # fixo, e o ficheiro e aceite (202) no tenant de A.
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao": (200,),
