@@ -297,6 +297,9 @@ class PilhaDaLoja(Pilha):
     # -- o que o `kubectl` falso precisa de saber ---------------------------
 
     def estado(self) -> str:
-        """Para o `kubectl_falso.py`: o contentor da base e o ambiente de cada servico, em JSON."""
+        """Para o `kubectl_falso.py`: o contentor da base, e o ambiente e o registo de cada servico, em JSON."""
         nomes = {SERVICOS.get(rotulo, rotulo): ambiente for rotulo, ambiente in self.ambientes.items()}
-        return json.dumps({"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "servicos": nomes})
+        # `kamba-<rotulo>-<acaso>.log`
+        rotulos = {p.registo.stem.removeprefix("kamba-").rsplit("-", 1)[0]: str(p.registo) for p in self.processos}
+        registos = {SERVICOS.get(rotulo, rotulo): registo for rotulo, registo in rotulos.items()}
+        return json.dumps({"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "servicos": nomes, "registos": registos})
