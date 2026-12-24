@@ -1,0 +1,66 @@
+/**
+ * O que os ficheiros de rotas da API interna partilham (KAM-431).
+ *
+ * Cada assunto tem o seu ficheiro — `catalogo.ts`, `encomendas.ts`, `loja.ts` e
+ * `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
+ * autenticado e o corpo já lido, e devolve um **resultado**, nunca uma
+ * `Response`. A credencial, o `tenant_id`, o tecto do corpo e a tradução do
+ * código para o estado HTTP ficam no `interna.ts`, uma vez para todas.
+ */
+
+import type { Logger } from "@kamba/core-ts/logger";
+
+import type { Ctx, Erro } from "../port/index.ts";
+import type { OperacoesDasDefinicoes } from "../definicoes/index.ts";
+import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
+import type { ErroDaCriacao } from "../orders/index.ts";
+
+/** O que a API interna precisa que lhe dêem. */
+export interface DependenciasDaApi {
+  readonly operacoes: OperacoesDoCom;
+  /**
+   * A credencial, já lida do cofre.
+   *
+   * **Um valor e não um anel**, pela razão que o inventário escreve para o
+   * `agr_internal_token`: a comparação é em tempo constante contra **um** valor,
+   * e um anel obrigava a comparar contra dois — o que duplica a superfície de um
+   * segredo que roda sem corte de serviço, porque quem chama repete o pedido.
+   */
+  readonly credencial: string;
+  /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly definicoes?: OperacoesDasDefinicoes | undefined;
+  readonly log?: Logger;
+}
+
+/** O que uma rota devolve. Quem o traduz para HTTP é o `responder` do `interna.ts`. */
+export type ResultadoDaRota =
+  | { readonly tipo: "ok"; readonly valor: unknown }
+  | { readonly tipo: "conflito"; readonly valor: unknown }
+  | { readonly tipo: "erro"; readonly erro: Erro | ErroDaCriacao };
+
+/** Uma rota: o `ctx` autenticado, o corpo lido, e as operações do COM. */
+export type Tratador = (
+  ctx: Ctx,
+  corpo: Record<string, unknown>,
+  deps: DependenciasDaApi,
+) => Promise<ResultadoDaRota>;
+
+/** O corpo não tem a forma que a rota pede. Sai 400 pela `ESTADO_POR_ERRO`. */
+export const CORPO_INVALIDO = { tipo: "erro", erro: "VALIDATION_ERROR" } as const;
+
+/**
+ * Um inteiro em unidade menor, de um corpo JSON. **Cadeia ou número inteiro.**
+ *
+ * O `total_minor` é `bigint` na porta e não cabe num `number` do JSON acima de
+ * 2^53 cêntimos — e o `JSON.parse` arredonda-o em silêncio. Por isso a forma
+ * canónica no corpo é uma **cadeia de dígitos**; um `number` aceita-se só se for
+ * inteiro e seguro, para que quem chama de um cliente simples não tenha de o
+ * codificar.
+ */
+export function emMinor(valor: unknown): bigint | null {
+  if (typeof valor === "string" && /^[0-9]+$/.test(valor)) return BigInt(valor);
+  if (typeof valor === "number" && Number.isSafeInteger(valor) && valor >= 0) {
+    return BigInt(valor);
+  }
+  return null;
+}

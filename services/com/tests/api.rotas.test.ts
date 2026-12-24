@@ -1,0 +1,131 @@
+/**
+ * As rotas que o COM serve de facto, e a operação que cada uma chama (KAM-431).
+ *
+ * O `api.interna.test.ts` percorre a constante `ROTAS`, e por isso não vê uma rota
+ * montada fora dela. Este ensaio lê o que o Hono registou.
+ *
+ * **As listas são literais de propósito**: derivá-las da `ROTAS` ou da tabela do
+ * `interna.ts` fazia uma rota nova, ou duas trocadas, nascerem verdes.
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { OperacoesDoCom } from "../src/adapters/registo_proprio/index.ts";
+import {
+  CABECALHO_INTERNO,
+  CABECALHO_TENANT,
+  type DependenciasDaApi,
+} from "../src/api/interna.ts";
+import { createApp } from "../src/app.ts";
+import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
+import { erro } from "../src/port/index.ts";
+import { Logger } from "@kamba/core-ts/logger";
+
+const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CREDENCIAL = "ensaio-rotas";
+const UUID = "7c1d5e3a-2b4f-4a6c-8d0e-1f2a3b4c5d6e";
+
+/** As únicas rotas sem credencial: a sonda e as métricas. */
+const SEM_CREDENCIAL = ["GET /healthz", "GET /metrics"];
+
+const CARRINHO = {
+  contact_id: UUID,
+  draft_id: "d1",
+  draft_version: 1,
+  entrega_modo: "levantamento",
+  linhas: [{ sku: "s", qty: 1 }],
+};
+
+/** Cada rota, a operação que tem de chamar e um corpo que valida. */
+const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknown>])[] = [
+  ["/internal/offer-view", "porta.getOfferView", { sku: "s" }],
+  ["/internal/propose-cart", "proposeCart", CARRINHO],
+  ["/internal/create-order", "createOrder", { ...CARRINHO, cart_id: "c", total_esperado_minor: "1" }],
+  ["/internal/get-order", "porta.getOrder", { order_id: UUID }],
+  ["/internal/list-orders", "porta.listOrders", {}],
+  ["/internal/transition", "porta.transition", { order_id: UUID, para: "paga", expected_version: 1, causa: "c" }],
+  ["/internal/request-owner-confirmation", "porta.requestOwnerConfirmation", { order_id: UUID }],
+  ["/internal/list-offers", "listarOfertas", {}],
+  ["/internal/update-offer", "alterarOferta", { sku: "s", versao: "v", stock: 1 }],
+  ["/internal/get-offer", "obterOferta", { sku: "s" }],
+  ["/internal/channel-view", "vistaDoCanal", {}],
+  ["/internal/screen", "screen", { sujeito_tipo: "produto", sujeito_ref: "r", textos: ["t"], finalidade: "f", prazo_ms: 1 }],
+  ["/internal/upsert-product-draft", "porta.upsertProductDraft", { sku: "s", nome: "n", preco_tipo: "fixo", preco_minor: "1" }],
+  ["/internal/publish-product", "publicarProduto", { sku: "s", confirmacao: { actor_id: UUID, em: "2026-12-24T00:00:00Z" } }],
+  ["/internal/order-contact", "contactoDaEncomenda", { order_id: UUID }],
+  ["/internal/order-payment-reference", "referenciaDaEncomenda", { order_id: UUID }],
+  ["/internal/store-settings", "definicoes.listar", {}],
+  ["/internal/update-store-setting", "definicoes.alterar", { chave: "c", valor: null, versao: 0 }],
+  [
+    "/internal/import-catalog",
+    "importarCatalogo",
+    { conteudo_base64: "", preco_maximo_minor: "1", publicar: false, confirmar_variacao: false, repetir: false },
+  ],
+  ["/internal/get-import", "obterImportacao", {}],
+];
+
+/** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
+function montar() {
+  const chamadas: string[] = [];
+  const duplo = (prefixo: string, extra: Record<string, unknown> = {}): unknown =>
+    new Proxy(extra, {
+      get: (alvo, nome) =>
+        typeof nome === "string" && nome in alvo
+          ? alvo[nome]
+          : async () => {
+              chamadas.push(`${prefixo}${String(nome)}`);
+              return erro("NOT_FOUND");
+            },
+    });
+  const log = new Logger("com", { destino: { write: () => true } });
+  const api: DependenciasDaApi = {
+    log,
+    credencial: CREDENCIAL,
+    operacoes: duplo("", { porta: duplo("porta.") }) as OperacoesDoCom,
+    definicoes: duplo("definicoes.") as OperacoesDasDefinicoes,
+  };
+  return { aplicacao: createApp(log, api), chamadas };
+}
+
+test("KAM-431: o COM serve exactamente estas rotas", () => {
+  const { aplicacao } = montar();
+  assert.deepEqual(
+    // O `ALL` é o `use` da credencial, e não uma rota.
+    aplicacao.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`).sort(),
+    [...SEM_CREDENCIAL, ...ROTAS_ESPERADAS.map(([rota]) => `POST ${rota}`)].sort(),
+  );
+  assert.deepEqual(
+    aplicacao.routes.filter((r) => r.method === "ALL").map((r) => r.path),
+    ["/internal/*"],
+    "um `all` ou um `use` novo tem de entrar aqui, com a razão",
+  );
+});
+
+test("KAM-431: tudo o que o Hono registou, menos a sonda e as metricas, recusa sem credencial", async () => {
+  const { aplicacao, chamadas } = montar();
+  const pedidas = aplicacao.routes.filter((r) => !SEM_CREDENCIAL.includes(`${r.method} ${r.path}`));
+  assert.ok(pedidas.length > 0);
+  for (const r of pedidas) {
+    const resposta = await aplicacao.request(r.path, {
+      method: r.method === "ALL" ? "POST" : r.method,
+      headers: { [CABECALHO_TENANT]: TENANT },
+    });
+    assert.equal(resposta.status, 401, `${r.method} ${r.path}`);
+  }
+  assert.deepEqual(chamadas, [], "uma operacao correu sem credencial");
+});
+
+test("KAM-431: cada rota chama a sua operacao, e so essa", async () => {
+  for (const [rota, operacao, corpo] of ROTAS_ESPERADAS) {
+    const { aplicacao, chamadas } = montar();
+    const resposta = await aplicacao.request(rota, {
+      method: "POST",
+      headers: { [CABECALHO_INTERNO]: CREDENCIAL, [CABECALHO_TENANT]: TENANT },
+      body: JSON.stringify({ ...corpo, actor: { kind: "dono", id: UUID }, trace_id: "t" }),
+    });
+    assert.deepEqual(chamadas, [operacao], rota);
+    assert.equal(resposta.status, 404, rota);
+    assert.deepEqual(await resposta.json(), { tipo: "erro", erro: "NOT_FOUND" }, rota);
+  }
+});
