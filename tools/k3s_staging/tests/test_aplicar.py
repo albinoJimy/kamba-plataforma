@@ -365,7 +365,7 @@ class TestAplicar(Ensaio):
             modelo["spec"]["containers"][0]["readinessProbe"] = {}
             espera = modelo["spec"].pop("initContainers")
             self.assertEqual([c["name"] for c in espera], ["espera-pela-base"])
-            self.assertEqual(espera[0]["image"], IMAGENS[aplicar.DB])
+            self.assertEqual(espera[0]["image"], SERVICOS["postgres"].imagem)
             self.assertEqual(espera[0]["securityContext"], gerar.endurecimento(65534, 65534))
             del modelo["spec"]["dnsConfig"], modelo["spec"]["restartPolicy"]
             self.assertEqual(j["spec"]["activeDeadlineSeconds"], aplicar.TEMPO_DO_PASSO)
@@ -409,8 +409,8 @@ class TestAplicar(Ensaio):
             {*gerar.ESTADO, "proxy-tls", "proxy-saida", "registo-pg", "prometheus", "alertmanager", "privacidade"},
         )
 
-    def test_quem_espera_pela_marca_espera_pela_rede_com_a_imagem_da_base(self):
-        """KAM-321: o `python -c` da espera corre na imagem da base, a unica que tem o `python`."""
+    def test_quem_espera_pela_marca_espera_pela_rede_com_a_imagem_do_postgres(self):
+        """KAM-321 e KAM-459: o `pg_isready` da espera vem da imagem do `postgres`, que a release nao muda."""
         cluster = Falso()
         self.aplicar(cluster)
         entradas = {
@@ -421,7 +421,29 @@ class TestAplicar(Ensaio):
         self.assertEqual(set(entradas), {n for n, s in SERVICOS.items() if gerar.espera_pela_base(s)})
         for nome, entrada in entradas.items():
             with self.subTest(nome):
-                self.assertEqual(entrada, [gerar.contentor_de_espera(IMAGENS[aplicar.DB])])
+                self.assertEqual(entrada, [gerar.contentor_de_espera(SERVICOS["postgres"].imagem)])
+
+    def test_uma_release_nova_nao_troca_quem_nao_mudou(self):
+        """KAM-459: com todas as imagens nossas novas, o modelo do Pod de uma imagem de terceiros e o mesmo.
+
+        Era isto que parava o Chatwoot e o LiteLLM em cada instalacao: a espera pela base levava a imagem da release.
+        """
+        def modelos(imagens):
+            cluster = Falso()
+            self.imagens.write_text(json.dumps(imagens), encoding="utf-8")
+            codigo, saida = self.aplicar(cluster)
+            self.assertEqual(codigo, 0, saida)
+            return {
+                o["metadata"]["name"]: o["spec"]["template"] for o in cluster.aplicados
+                if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS
+            }
+
+        lidas = json.loads(self.imagens.read_text(encoding="utf-8"))
+        nova = lidas | {k: "registo.exemplo/nova@sha256:" + "f" * 64 for k in IMAGENS}
+        antes, depois = modelos(lidas), modelos(nova)
+        mudaram = {n for n in antes if antes[n] != depois[n]}
+        self.assertEqual(mudaram, {n for n, s in SERVICOS.items() if s.dockerfile})
+        self.assertFalse(mudaram & {"chatwoot", "chatwoot-worker", "litellm"})
 
     def test_uma_forma_que_o_cluster_nao_traduz_levanta(self):
         pilha = aplicar.PilhaDoCluster(Falso(), PASSO, CLASSIFICACAO, IMAGENS, SERVICOS, "192.0.2.53")

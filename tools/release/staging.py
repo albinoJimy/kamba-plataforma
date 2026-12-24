@@ -16,7 +16,8 @@ de cada vez. No k3s isso e o `RollingUpdate` dos Deployments de **duas** replica
 controlador sobe uma, espera pela sonda de prontidao (o `/healthz`), e so entao manda
 `SIGTERM` a uma antiga. Nesses, uma replica nova que nunca fica pronta **nunca recebe
 trafego** e as antigas continuam a servir. Os de **uma** replica sao `Recreate`
-(`gerar.py`): param, e uma release partida deixa-os em baixo ate a reversao. Servicos
+(`gerar.py`): param, e uma release partida deixa-os em baixo ate a reversao. O `com` e a
+excepcao (KAM-459): uma replica, mas o novo fica pronto antes de o antigo parar. Servicos
 diferentes rolam ao mesmo tempo; as duas replicas do mesmo servico nunca. O `rolling.rolar`
 fica para um anfitriao sem controlador (o *compose*).
 

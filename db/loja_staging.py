@@ -939,7 +939,7 @@ class Loja:
             objecto = aplicar.trabalho(nome, imagem, comando, self.pilha.resolvedor, dono, memoria, redes, recursos)
         else:
             objecto = aplicar.trabalho(nome, imagem, comando, self.pilha.resolvedor, dono, memoria, redes, recursos,
-                                       do_no, self.imagens[aplicar.DB])
+                                       do_no, self.pilha.servicos["postgres"].imagem)
             # O molde do `aplicar` e um ConfigMap; o desta loja leva os identificadores, e vai num Secret.
             for volume in objecto["spec"]["template"]["spec"]["volumes"]:
                 for fonte_ in volume.get("projected", {}).get("sources", []):

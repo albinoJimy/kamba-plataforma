@@ -164,6 +164,7 @@ def versionado(raiz: Path, imagens: Mapping[str, str]) -> Versionado:
     """As cargas e os ConfigMaps da arvore, com a imagem que o `aplicar` lhes da."""
     cargas: dict[tuple[str, str], list] = {}
     configmaps: dict[str, dict] = {}
+    servicos = fonte.ler(raiz)
     for objectos in lint.ler(raiz).values():
         for o in objectos:
             nome = o["metadata"]["name"]
@@ -176,10 +177,10 @@ def versionado(raiz: Path, imagens: Mapping[str, str]) -> Versionado:
             if origem:
                 _modelo(o)["containers"][0]["image"] = imagens[origem]
             for entrada in _modelo(o).get("initContainers", []):
-                # KAM-309: a espera dos `CronJob` corre na imagem da base, como no `aplicar.completar`.
-                entrada["image"] = imagens[aplicar.DB]
+                # KAM-459: a espera corre na imagem do `postgres`, como no `aplicar.completar`.
+                entrada["image"] = servicos["postgres"].imagem
             cargas[(o["kind"], nome)] = forma(o)
-    for nome, mapa in aplicar.configuracoes(raiz, fonte.ler(raiz)).items():
+    for nome, mapa in aplicar.configuracoes(raiz, servicos).items():
         configmaps[mapa["metadata"]["name"]] = dict(mapa.get("data") or {})
     return Versionado(cargas, configmaps)
 
@@ -390,7 +391,7 @@ class Pilha(aplicar.PilhaDoCluster):
         self.feitos += 1
         nome = f"{self.PREFIXO}-{self.feitos}"
         objecto = aplicar.trabalho(nome, imagem, comando, self.resolvedor, dono, memoria, redes, recursos, chaves,
-                                   self.imagens[aplicar.DB])
+                                   self.servicos["postgres"].imagem or "")
         self._cluster("delete", "job", nome, "--ignore-not-found", "--cascade=foreground", "--wait=true")
         try:
             self.cluster.aplicar([gerar.configmap_do_molde(nome, molde), objecto])

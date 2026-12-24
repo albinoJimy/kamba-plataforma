@@ -263,27 +263,24 @@ def _sonda(servico: fonte.Servico) -> dict:
 #: KAM-321: num servico tambem. O `worker-canal-entrada` reiniciou uma vez no `aplicar` da `5b069737`,
 #: com `excepcao_nao_tratada:Error` antes do `midia_ligada`, quando o primeiro `connect` a base nao
 #: tem nova tentativa; o nascimento do Pod e o mesmo, e a espera tambem.
-ESPERA_PELA_BASE = """import socket, sys, time
-for _ in range(120):
-    try:
-        socket.create_connection(("postgres", 5432), 2).close()
-        sys.exit(0)
-    except OSError:
-        time.sleep(1)
-sys.exit("a base nao respondeu em 120 s")
-"""
+#:
+#: KAM-459: corre na imagem do `postgres`, que e fixa e ja esta no no. Com a do `db/Dockerfile`, que muda
+#: em cada release, o modelo do Pod mudava sempre, e o Chatwoot e o LiteLLM paravam sem terem mudado.
+#: O tecto e o pior caso da espera anterior: 120 voltas de ate 3 s.
+ESPERA_PELA_BASE = "until pg_isready -q -h postgres -p 5432 -t 2; do sleep 1; done"
+TECTO_DA_ESPERA_S = 360
 #: O nome do contentor de espera, nos passos, nos *jobs* e nos servicos que abrem a base.
 ESPERA = "espera-pela-base"
 
 
 def contentor_de_espera(imagem: str | None = None) -> dict:
-    """O contentor de entrada que espera pela base. Sem imagem, o `aplicar` da-lhe a da base."""
+    """O contentor de entrada que espera pela base. Sem imagem, o `aplicar` da-lhe a do `postgres`."""
     uid = segredos.UID_POR_NOME["nobody"]
     contentor: dict = {"name": ESPERA}
     if imagem:
         contentor["image"] = imagem
     return contentor | {
-        "imagePullPolicy": "IfNotPresent", "command": ["python", "-c", ESPERA_PELA_BASE],
+        "imagePullPolicy": "IfNotPresent", "command": ["timeout", str(TECTO_DA_ESPERA_S), "/bin/sh", "-c", ESPERA_PELA_BASE],
         "resources": recursos(64, "0.25"), "securityContext": endurecimento(uid, uid),
     }
 
@@ -372,6 +369,23 @@ def pod(
     return {"metadata": {"labels": etiquetas(servico.nome, servico.redes, sai)}, "spec": especificacao}
 
 
+#: Os servicos de uma replica que aguentam duas durante a troca (KAM-459): o novo fica pronto antes de o
+#: antigo parar. O `com` so serve pedidos: nao consome filas nem tem tarefas periodicas, cada escrita e uma
+#: transaccao na base, e a importacao em fundo tranca a linha e confirma a marca. A prova dos que ficam de
+#: fora esta no `docs/evidencia/KAM-459.md`. Um nome novo aqui pede a mesma prova.
+SOBREPOEM = frozenset({"com"})
+
+
+def troca(servico: fonte.Servico) -> dict:
+    """A estrategia de troca dos Pods de um servico."""
+    if servico.nome in SOBREPOEM:
+        # Escrito por extenso: assim o campo e do nosso gestor, e voltar ao `Recreate` tira-o. Com os
+        # valores por omissao da API, ela recusa um `rollingUpdate` que sobrou (KAM-310).
+        return {"rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0}, "type": "RollingUpdate"}
+    # Uma replica e uma: duas ao mesmo tempo na troca partiam a ordem das filas.
+    return {"type": "Recreate" if servico.replicas == 1 else "RollingUpdate"}
+
+
 def implantacao(
     raiz: Path, servico: fonte.Servico, sai: bool, chaves: list[str] | None = None, amb: Ambiente = STAGING,
 ) -> dict:
@@ -387,8 +401,7 @@ def implantacao(
             "replicas": servico.replicas,
             "revisionHistoryLimit": 3,
             "selector": {"matchLabels": {NOME: servico.nome}},
-            # Uma replica e uma: duas ao mesmo tempo na troca partiam a ordem das filas.
-            "strategy": {"type": "Recreate" if servico.replicas == 1 else "RollingUpdate"},
+            "strategy": troca(servico),
             "template": pod(raiz, servico, sai, chaves, amb),
         },
     }

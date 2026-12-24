@@ -295,9 +295,9 @@ class TestAplicarOsJobs(Ensaio):
         for cronjob in (o for o in cluster.aplicados if o["kind"] == "CronJob"):
             pod = cronjob["spec"]["jobTemplate"]["spec"]["template"]
             self.assertRegex(pod["spec"]["containers"][0]["image"], r"@sha256:[0-9a-f]{64}$")
-            # KAM-309: a espera corre com o `python` da imagem da base, por digest.
+            # KAM-309 e KAM-459: a espera corre na imagem do `postgres`, por digest.
             self.assertEqual(
-                [c["image"] for c in pod["spec"]["initContainers"]], [IMAGENS[aplicar.DB]], cronjob["metadata"]["name"]
+                [c["image"] for c in pod["spec"]["initContainers"]], [SERVICOS["postgres"].imagem], cronjob["metadata"]["name"]
             )
             self.assertEqual(pod["spec"]["dnsConfig"]["nameservers"], ["192.0.2.53"])
             self.assertIn("kamba/resumo", pod["metadata"]["annotations"])
