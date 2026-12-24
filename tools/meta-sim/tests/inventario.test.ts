@@ -265,8 +265,12 @@ describe("o inventario deste repositorio", () => {
     // **203 em 54 ficheiros desde o KAM-397**: o contacto publico de um ponto
     // de levantamento, que a base so aceita como numero de Angola. Sao
     // ficticios, medidos com `varrer` depois da ultima edicao.
-    assert.equal(totalDeclarado(), 203);
-    assert.equal(INVENTARIO.length, 54);
+    //
+    // **210 em 57 ficheiros desde o KAM-394**: o numero de contacto que o
+    // cliente deixa antes da encomenda, no COM, na base e no painel. Ficticios,
+    // medidos com `varrer` depois da ultima edicao.
+    assert.equal(totalDeclarado(), 210);
+    assert.equal(INVENTARIO.length, 57);
   });
 
   it("nenhuma entrada e de uma pasta inteira", () => {
