@@ -12,7 +12,7 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, carrinho, consulta, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs, jornada,
+    aplicar, atendimento, cancelar, carrinho, consulta, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs, jornada,
     levantamento, lint, passagem_falhada, reembolsos, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
@@ -50,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
     jornada.argumentos(q)
+    x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
+    jornada.argumentos(x)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
@@ -81,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
             return carrinho.comando(raiz, opcoes)
         if opcoes.comando == "instalacao":
             return instalacao.comando(raiz, opcoes)
+        if opcoes.comando == "cancelar":
+            return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "passagem-falhada":
             return passagem_falhada.comando(raiz, opcoes)
         if opcoes.comando == "entregas":

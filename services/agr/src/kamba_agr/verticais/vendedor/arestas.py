@@ -124,7 +124,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `ponto_em_falta` e `pontos` ao `cart`, os quatro avisos dele e o toque `ponto:{id}`, atras da
 #: flag `KAMBA_PONTOS_DE_LEVANTAMENTO` (KAM-397). Um *checkpoint* de antes le-se sem elas. Sem
 #: nos nem arestas novos.
-VERSAO_DO_GRAFO: Final = "1.13.0"
+#: **1.13.1:** a referencia escrita a seguir ao «cancelar» diz que pedido se quer cancelar, e ja nao
+#: vai a consulta (KAM-460, medido no telefone); *patch*, como a 1.8.1.
+VERSAO_DO_GRAFO: Final = "1.13.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

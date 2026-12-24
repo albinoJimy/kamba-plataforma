@@ -17,7 +17,7 @@ from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, r
 from ...validador.veredicto import Policy, medir_validacao, validar
 from .apoio import Dependencias, MOTIVO_CITACAO, _botao_do_turno, _resposta_estatica, chave_do_turno
 from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES
-from .cancelamento import com_o_aviso_do_cancelar, resposta_ao_cancelar
+from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .perguntas import contar, pergunta_dos_ids
 from .textos import (
@@ -381,6 +381,7 @@ def _fora_de_ambito_do_turno(estado: Mapping[str, Any]) -> str:
             botao == BOTAO_CANCELAR
             or pediu_cancelamento(_texto_do_turno(estado))
             or nao_quer_cancelar(_texto_do_turno(estado))
+            or diz_qual_cancelar(estado)
         ):
             return resposta_ao_cancelar(estado)
         # Um «Aceito» cuja proposta nao se leu e nosso e nao e desconhecido:
