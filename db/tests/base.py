@@ -829,6 +829,12 @@ TABELAS_IMPORTACAO_DO_CATALOGO = ("catalog_imports",)
 #: porque a `orders_mirror` aponta-lhe).
 TABELAS_ZONAS_DE_ENTREGA = ("delivery_zones",)
 
+#: O que a revisao dos pontos de levantamento (KAM-397) acrescenta, pelo nome.
+#:
+#: Uma tabela: os sitios onde o cliente levanta (`pickup_points`), com a forma
+#: e os privilegios da de cima.
+TABELAS_PONTOS_DE_LEVANTAMENTO = ("pickup_points",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -858,12 +864,19 @@ TABELAS = tuple(
         + TABELAS_DEFINICOES_DA_LOJA
         + TABELAS_IMPORTACAO_DO_CATALOGO
         + TABELAS_ZONAS_DE_ENTREGA
+        + TABELAS_PONTOS_DE_LEVANTAMENTO
     )
 )
 
-#: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396),
-#: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA = tuple(sorted(set(TABELAS) - set(TABELAS_ZONAS_DE_ENTREGA)))
+#: O que existe em `platform` antes da revisao dos pontos de levantamento
+#: (KAM-397), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DOS_PONTOS_DE_LEVANTAMENTO = tuple(sorted(set(TABELAS) - set(TABELAS_PONTOS_DE_LEVANTAMENTO)))
+
+#: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396).
+#: Deriva do de cima desde o KAM-397.
+TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA = tuple(
+    sorted(set(TABELAS_ANTES_DOS_PONTOS_DE_LEVANTAMENTO) - set(TABELAS_ZONAS_DE_ENTREGA))
+)
 
 #: O que existe em `platform` antes da revisao do stock do dono (KAM-390).
 #: Deriva do de cima desde o KAM-396.

@@ -39,7 +39,7 @@ ate a purga, igual a que o ZIP ja leva.
   `indisponivel` com a razao, em vez de um ficheiro vazio que parecia um
   catalogo sem produtos. **O que a plataforma guarda do catalogo sai sempre**
   (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU), as
-  `zonas_de_entrega` (KAM-396) e os `aceites` (a prova de aceite do KAM-090).
+  `zonas_de_entrega` (KAM-396), os `pontos_de_levantamento` (KAM-397) e os `aceites` (a prova de aceite do KAM-090).
 * **O texto das conversas**: esta base guarda de cada conversa o canal, o
   modo e as janelas, e nao o texto — o CHR nao o guarda, e as mensagens vivem
   no Chatwoot (o espelho do KAM-019). A coleccao `conversas` sai com os
@@ -98,10 +98,11 @@ from .contrato import (
 #: 1.3.0 (KAM-233): a coleccao `telefones`.
 #: 1.2.0 (KAM-218): as coleccoes `ofertas` e `aceites`.
 #: 1.4.0 (KAM-396): a coleccao `zonas_de_entrega`, e a taxa nas `encomendas`.
+#: 1.5.0 (KAM-397): a coleccao `pontos_de_levantamento`, e o ponto nas `encomendas`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.4.0"
+VERSAO_DO_MANIFESTO: Final = "1.5.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -151,7 +152,7 @@ COLECCOES: Final[Mapping[str, str]] = {
     "encomendas": """
       SELECT id, contact_id, numero_publico, estado, total_minor, currency,
              lines_snapshot, entrega_modo, entrega_zona_nome, entrega_minor,
-             paga_at, paga_via, entregue_at, deleted_at, criado_at
+             levantamento_ponto_nome, paga_at, paga_via, entregue_at, deleted_at, criado_at
         FROM platform.orders_mirror
        WHERE tenant_id = %s::uuid
        ORDER BY criado_at, id
@@ -188,6 +189,14 @@ COLECCOES: Final[Mapping[str, str]] = {
       SELECT nome, provincia, municipio, bairros, preco_minor, currency, activa,
              criado_at, atualizado_at
         FROM platform.delivery_zones
+       WHERE tenant_id = %s::uuid
+       ORDER BY criado_at, id
+    """,
+    # KAM-397: os pontos onde o cliente levanta, com os desligados.
+    "pontos_de_levantamento": """
+      SELECT nome, endereco, contacto_publico, horario, preparacao_min, activo,
+             criado_at, atualizado_at
+        FROM platform.pickup_points
        WHERE tenant_id = %s::uuid
        ORDER BY criado_at, id
     """,

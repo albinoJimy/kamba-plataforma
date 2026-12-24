@@ -190,6 +190,7 @@ export {
   type AutoridadeDeStock,
   type ConfirmacaoDoDono,
   type DesfechoDaEntrega,
+  type DesfechoDoLevantamento,
   type EncomendaCriada,
   type ErroDaCriacao,
   type MontagemDaCriacao,

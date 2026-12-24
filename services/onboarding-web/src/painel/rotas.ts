@@ -51,6 +51,9 @@
  *     GET   /painel/zonas           as zonas de entrega e o preço de cada uma
  *                                   (KAM-396); 404 com a flag desligada
  *     POST  /painel/zonas           grava uma zona — ver `./zonas.ts`
+ *     GET   /painel/pontos          os pontos de levantamento, com o horário (KAM-397);
+ *                                   404 com a flag desligada
+ *     POST  /painel/pontos          grava um ponto — ver `./pontos.ts`
  *     GET   /painel/conversa        a conversa do dono com o Assistente (KAM-223),
  *                                   depois de uma entrada (`?depois={id}`)
  *     POST  /painel/conversa        uma mensagem do dono ao Assistente
@@ -198,6 +201,7 @@ import { enderecoDoPedido } from "../rotas.ts";
 import type { LeitorDoCanal } from "./canal.ts";
 import { ESTADOS_DA_ENCOMENDA, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
+import { rotasDosPontos, type PontosDoPainel } from "./pontos.ts";
 import { rotasDasZonas, type ZonasDoPainel } from "./zonas.ts";
 import { lerAte, rotasDaImportacao } from "./importacao.ts";
 import { FORMA_DA_CHAVE, Idempotencia, type Deduplicacao, type Guardada } from "./idempotencia.ts";
@@ -438,6 +442,8 @@ export interface OpcoesDoPainel {
   readonly definicoes?: DefinicoesDoPainel | undefined;
   /** KAM-396: as zonas de entrega. Ausente com a flag desligada, e as duas rotas dão 404. */
   readonly zonas?: ZonasDoPainel | undefined;
+  /** KAM-397: os pontos de levantamento. Ausente com a flag desligada, e as duas rotas dão 404. */
+  readonly pontos?: PontosDoPainel | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**
@@ -835,6 +841,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   };
   rotasDaImportacao(app, { ...partilhadas, ligada: stockDoDono, comercio });
   rotasDasZonas(app, { ...partilhadas, zonas: opcoes.zonas, idempotencia });
+  rotasDosPontos(app, { ...partilhadas, pontos: opcoes.pontos, idempotencia });
 
   app.get("/painel/encomendas", async (c) => {
     metricas.pedido("encomendas");

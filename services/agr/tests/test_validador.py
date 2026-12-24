@@ -204,7 +204,7 @@ class TestMoeda(unittest.TestCase):
         leia como mais forte do que e.
         """
         # Os dois de pagamento do KAM-284 sao identificadores, e nao moeda.
-        self.assertEqual(KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference", "qty", "order_number"))
+        self.assertEqual(KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference", "qty", "order_number", "store_line"))
         self.assertNotIn("currency", KINDS)
         self.assertNotIn("discount", KINDS)
 
@@ -612,12 +612,13 @@ class TestRenderer(_ComCatalogo):
         # o setimo, `media`, e do KAM-357 (calibracao do fundador, 2026-12-16); o
         # oitavo, `lista`, e do KAM-375 (opcoes A da ANALISE-55, fundador, 2026-12-18); e o
         # nono, `pergunta`, e do KAM-458 (fundador, 2026-12-24). O decimo, `encomenda`, e do
-        # KAM-409 (*proposta*).
+        # KAM-409 (*proposta*), e o undecimo, `linhas_da_loja`, do KAM-397 (*proposta*).
         self.assertEqual(
             render.BLOCOS,
             (
                 "text", "item", "total", "buttons", "datetime",
                 "referencia_pagamento", "media", "lista", "pergunta", "encomenda",
+                "linhas_da_loja",
             ),
         )
 

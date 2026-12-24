@@ -72,6 +72,7 @@ import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
+import { operacoesDosPontos } from "./levantamento/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -155,6 +156,12 @@ export const BANDEIRA_DO_STOCK_DO_DONO = "COM_STOCK_DO_DONO";
  * taxa. Só `"1"` liga. O `onboarding-web` lê o mesmo nome para mostrar a página.
  */
 export const BANDEIRA_DAS_ZONAS_DE_ENTREGA = "COM_ZONAS_DE_ENTREGA";
+
+/**
+ * KAM-397: a loja declara os pontos onde se levanta, e a encomenda leva o escolhido. Só
+ * `"1"` liga. O `onboarding-web` lê o mesmo nome para mostrar a página.
+ */
+export const BANDEIRA_DOS_PONTOS_DE_LEVANTAMENTO = "COM_PONTOS_DE_LEVANTAMENTO";
 
 /** As bandeiras ligadas, lidas do ambiente. Vazio no Piloto. */
 function bandeirasDoAmbiente(): readonly string[] {
@@ -329,6 +336,7 @@ if (
 }
 
 const comZonas = process.env[BANDEIRA_DAS_ZONAS_DE_ENTREGA]?.trim() === "1";
+const comPontos = process.env[BANDEIRA_DOS_PONTOS_DE_LEVANTAMENTO]?.trim() === "1";
 
 const operacoes = operacoesDoCom({
   comTenant: transaccaoDeTenant,
@@ -341,6 +349,11 @@ const operacoes = operacoesDoCom({
     desfecho === "zona_aceite"
       ? log.info({ outcome: "entrega_com_zona" })
       : log.warn({ outcome: "entrega_por_confirmar", error_code: desfecho }),
+  pontosDeLevantamento: comPontos,
+  avisoDoLevantamento: (desfecho) =>
+    desfecho === "ponto_aceite"
+      ? log.info({ outcome: "levantamento_com_ponto" })
+      : log.warn({ outcome: "levantamento_por_confirmar", error_code: desfecho }),
   avisoDaImportacao: (desfecho, codigo) =>
     codigo === undefined ? log.info({ outcome: desfecho }) : log.warn({ outcome: desfecho, error_code: codigo }),
   classificador,
@@ -353,12 +366,15 @@ const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(trans
 /** As zonas de entrega da loja (KAM-396), só com a flag. */
 const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;
 
+/** Os pontos de levantamento da loja (KAM-397), só com a flag. */
+const pontos = comPontos ? operacoesDosPontos(transaccaoDeTenant) : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, log }).fetch,
     hostname,
     port: listenPort,
   },

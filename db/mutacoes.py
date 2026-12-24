@@ -401,6 +401,7 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
+REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9165,6 +9166,35 @@ MUTACOES = [
     ("zonas de entrega: a leitura perde o prazo", "services/com/src/entregas/taxa.ts",
      "export const PRAZO_DAS_ZONAS_MS = 1_000;",
      "export const PRAZO_DAS_ZONAS_MS = 0;",
+     "tests_entrada"),
+    # ------------------------------ KAM-397 (pontos de levantamento)
+    #
+    # Dois pedidos ao mesmo tempo veem nove activos e entram os dois:
+    # `test_dois_pedidos_ao_mesmo_tempo_nao_passam_dos_dez`.
+    ("pontos de levantamento: a contagem dos dez perde a tranca", REV_PONTOS_DE_LEVANTAMENTO,
+     "          PERFORM pg_advisory_xact_lock(hashtextextended('pickup_points:' || NEW.tenant_id::text, 0));\n",
+     "",
+     "tests"),
+    # Um telefone passa no endereco, que chega ao cliente tal e qual.
+    ("pontos de levantamento: o endereco aceita um telefone", REV_PONTOS_DE_LEVANTAMENTO,
+     '    "  | $|([0-9][^0-9]*){9}|//|[[:alnum:]][.][a-z]"',
+     '    "  | $|//|[[:alnum:]][.][a-z]"',
+     "tests"),
+    # A encomenda aponta um ponto e diz que e para entregar.
+    ("pontos de levantamento: uma entrega leva ponto", REV_PONTOS_DE_LEVANTAMENTO,
+     "ELSE entrega_modo = 'levantamento' AND levantamento_ponto_nome IS NOT NULL",
+     "ELSE levantamento_ponto_nome IS NOT NULL",
+     "tests"),
+    # A descida apaga onde o cliente levanta encomendas que existem.
+    ("pontos de levantamento: a descida nao olha para as encomendas", REV_PONTOS_DE_LEVANTAMENTO,
+     "    if linhas:\n",
+     "    if False:\n",
+     "tests"),
+    # O ponto desligado a meio fica na encomenda: `test_concorrente_o_ponto_desligado_a_meio_nao_cria`.
+    ("pontos de levantamento: a escrita da encomenda aceita o ponto sem o reler", "services/com/src/orders/create_order.ts",
+     "    if (semPonto(ponto)) return await desistir(e, chaveActual, recusaDoLevantamento(ponto), porPagar);\n"
+     "    levantamento = ponto;",
+     "    if (!semPonto(ponto)) levantamento = ponto;",
      "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #

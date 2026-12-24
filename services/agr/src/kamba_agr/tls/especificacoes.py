@@ -257,10 +257,11 @@ class ErroDeBackend(Exception):
     executor que rebente de maneira que nao previu nao e um estado de negocio.
     """
 
-    def __init__(self, codigo: str, detalhe: str = "") -> None:
+    def __init__(self, codigo: str, detalhe: str = "", motivo: str = "") -> None:
         super().__init__(f"{codigo}: {detalhe}" if detalhe else codigo)
         self.codigo = codigo
         self.detalhe = detalhe
+        self.motivo = motivo
 
 
 class Executor(Protocol):

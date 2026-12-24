@@ -132,11 +132,13 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const definicoes = definicoesLigadas(process.env) ? '<a href="/painel/definicoes">Definições</a>' : "";
   // KAM-396: o mesmo, com a página das zonas.
   const zonas = process.env["COM_ZONAS_DE_ENTREGA"]?.trim() === "1" ? '<a href="/painel/zonas">Entregas</a>' : "";
+  // KAM-397: e com a dos pontos de levantamento.
+  const pontos = process.env["COM_PONTOS_DE_LEVANTAMENTO"]?.trim() === "1" ? '<a href="/painel/pontos">Levantamento</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -326,7 +328,9 @@ export function paginaDaEncomenda(
   contacto: ContactoDaEncomenda | null = null,
 ): string {
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
-<p>Valor: ${escapar(kz(e.totalMinor))}</p><p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p></div>`;
+<p>Valor: ${escapar(kz(e.totalMinor))}</p><p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${
+    e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
+  }</div>`;
   let parteDoContacto = "";
   if (contacto !== null) {
     parteDoContacto =

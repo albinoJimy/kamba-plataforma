@@ -266,6 +266,8 @@ class TestConvencoes(ComBase):
                 "catalog_imports",
                 # KAM-396: as zonas de entrega; a encomenda aponta-lhes pelo `id`.
                 "delivery_zones",
+                # KAM-397: os pontos de levantamento, pela mesma razao.
+                "pickup_points",
                 "catalog_ingestions",
                 # KAM-059: o billing da plataforma. `uuid` aleatorio pela regra
                 # geral, nas cinco: o `kamba_pay` e o `kamba_app` leem as de
@@ -933,6 +935,8 @@ class TestConvencoes(ComBase):
                 ("payment_events", "id", "bigint", None),
                 ("payment_outbox_map", "authn_method", "text", None),
                 ("payment_outbox_map", "tipo_evento", "text", None),
+                # KAM-397: o ponto de levantamento («pay» < «pi» < «pr»).
+                ("pickup_points", "id", "uuid", "gen_random_uuid()"),
                 # KAM-043: a cotacao segue a regra geral, `uuid` gerado. A
                 # posicao e por `ORDER BY 1, 2`: depois de `payment_accounts`
                 # ("pa" < "pr") e antes de `tenant_channels`.
@@ -1630,7 +1634,10 @@ class TestConvencoes(ComBase):
              "catalog_imports",
              # KAM-396 (revisao das zonas de entrega). Pela
              # `delivery_zones_tenant_id_uq (tenant_id, id)`. **Com** FK.
-             "delivery_zones"},
+             "delivery_zones",
+             # KAM-397 (revisao dos pontos de levantamento). Pela
+             # `pickup_points_tenant_id_uq (tenant_id, id)`. **Com** FK.
+             "pickup_points"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2369,7 +2376,11 @@ class TestConvencoes(ComBase):
         # `delivery_zones_tenant_fk`, e a composta
         # `orders_mirror_zona_do_mesmo_tenant_fk (tenant_id, entrega_zona_id)`:
         # uma encomenda nao aponta para a zona de outra loja.
-        self.assertEqual(len(linhas), 132)
+        #
+        # **134** desde a revisao dos pontos de levantamento (KAM-397): a
+        # `pickup_points_tenant_fk`, e a composta
+        # `orders_mirror_ponto_do_mesmo_tenant_fk (tenant_id, levantamento_ponto_id)`.
+        self.assertEqual(len(linhas), 134)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)
