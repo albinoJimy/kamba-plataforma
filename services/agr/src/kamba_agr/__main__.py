@@ -141,6 +141,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
+from .tls.registo_da_segunda import PortaComRegisto
 from .tls.segunda_pessoa import PortaComSegundaPessoa
 from .tls.embeddings import consulta_vectorial
 from .tls.get_store_info import executar_com_pontos
@@ -1292,8 +1293,8 @@ def main() -> int:
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
     if com_segunda_pessoa:
-        portas_do_grafo["pagamentos_manuais"] = PortaComSegundaPessoa(
-            portas_do_grafo["pagamentos_manuais"]
+        portas_do_grafo["pagamentos_manuais"] = PortaComRegisto(
+            PortaComSegundaPessoa(portas_do_grafo["pagamentos_manuais"])
         )
     try:
         grafos_do_processo = compilar(

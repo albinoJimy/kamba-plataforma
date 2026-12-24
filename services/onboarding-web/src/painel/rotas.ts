@@ -24,6 +24,8 @@
  *     GET   /painel/devolucoes      o dinheiro a devolver e as entradas do extracto do
  *                                   banco (KAM-404); 404 com a flag desligada. O
  *                                   modelo e as gravações: ver `./devolucoes.ts`
+ *           /painel/segunda-pessoa  quem dá a segunda confirmação dos pagamentos (KAM-433);
+ *                                   404 com a flag desligada — ver `./segunda_pessoa.ts`
  */
 
 import { Hono } from "hono";
@@ -40,6 +42,7 @@ import { rotasDaEntrada } from "./rotas_entrada.ts";
 import { rotasDaLoja } from "./rotas_loja.ts";
 import { rotasDosProdutos } from "./rotas_produtos.ts";
 import { rotasDoSocial } from "./rotas_social.ts";
+import { rotasDaSegundaPessoa } from "./segunda_pessoa.ts";
 import { rotasDasZonas } from "./zonas.ts";
 
 // O que o `server.ts`, o processo de lote e os ensaios importam daqui.
@@ -71,6 +74,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDoSocial(app, contexto);
   rotasDaConta(app, contexto);
   rotasDaConversa(app, contexto);
+  rotasDaSegundaPessoa(app, contexto);
 
   /** O que as rotas de outro ficheiro recebem daqui: a sessão já verificada, e as contagens. */
   const partilhadas = {

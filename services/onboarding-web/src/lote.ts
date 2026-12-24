@@ -66,6 +66,7 @@ import {
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
+import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
 
@@ -209,6 +210,14 @@ async function principal(): Promise<void> {
     const pararProjeccao = setInterval(projectar, config.intervaloMs);
     pararProjeccao.unref();
     projectar();
+    // KAM-433: a segunda pessoa que cada loja registou, passadas as 72 h. Uma volta de cada vez.
+    let registoEmCurso: Promise<void> | null = null;
+    const registarSegundas = (): void => {
+      registoEmCurso ??= voltaDoRegisto(lote, log).finally(() => (registoEmCurso = null));
+    };
+    const pararRegisto = setInterval(registarSegundas, config.intervaloMs);
+    pararRegisto.unref();
+    registarSegundas();
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -260,6 +269,7 @@ async function principal(): Promise<void> {
     pararOffboarding();
     pararActivacao();
     clearInterval(pararProjeccao);
+    clearInterval(pararRegisto);
     clearInterval(pararModos);
     // Os *workers* e as ligações que cada fila abriu — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um

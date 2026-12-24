@@ -77,6 +77,9 @@ FICHEIROS = (
     # pelo `transition_tenant` da `0058`. Corre depois da regua e do
     # off-boarding, os dois que deixam tenants `restrito` sem canal restrito.
     "tests_bd/restricao.bd.test.ts",
+    # KAM-433: a segunda pessoa que confirma pagamentos, pela porta do painel como
+    # `kamba_identity` e pela volta do lote, sobre a `0120`.
+    "tests_bd/segunda_pessoa.bd.test.ts",
 )
 
 #: Os `describe` do ficheiro: os dezanove cenarios do processo de lote partilham as
@@ -102,6 +105,7 @@ GRUPOS = (
     "a idempotência do painel na base (KAM-240)",
     "o guia na base (KAM-239)",
     "a projecção do restrito contra a base (KAM-325)",
+    "a segunda pessoa da loja contra a base (KAM-433)",
 )
 
 #: Os testes que **tem** de ter corrido e passado, pelo nome. Sao a letra dos
@@ -241,6 +245,14 @@ TESTES_OBRIGATORIOS = (
     "KAM-325: o último canal restrito desligado levanta a restrição; um pendente não conta como vivo",
     "KAM-325: suspenso, onboarding e um tenant sem canais não transitam",
     "KAM-325: o kamba_app continua sem escrever o estado do próprio tenant (0007)",
+    # KAM-433: o registo da segunda pessoa e a retirada, com o isolamento e as recusas.
+    "KAM-433: o código dá a espera, e só o lote regista, passadas as 72 h, uma vez e com rasto",
+    "KAM-433: cancelar durante a espera impede o registo, e depois pode pedir-se outro código",
+    "KAM-433: um código novo mata o anterior, e dez pedidos ao mesmo tempo deixam um só vivo",
+    "KAM-433: quem passou a dono, ou foi apagado, durante a espera não fica registado",
+    "KAM-433: sem o aviso ao dono não há prazo, e o código por usar expira",
+    "KAM-433: retirar desactiva com o dono no rasto, uma vez, e registar outra vez volta a activar",
+    "KAM-433: uma loja não vê, não cancela e não retira o que é de outra, e o painel não regista ninguém",
 )
 
 

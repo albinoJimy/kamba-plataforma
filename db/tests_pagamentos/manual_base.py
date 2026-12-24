@@ -129,6 +129,7 @@ class ComConfirmacaoManual(ComLedger):
                 "fraud_signals",
                 "refund_cases",
                 "payment_confirmers",
+                "payment_confirmer_requests",
                 "manual_confirmations",
             ):
                 self.semente.execute(

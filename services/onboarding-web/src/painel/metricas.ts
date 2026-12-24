@@ -79,6 +79,11 @@ export const ROTAS_DO_PAINEL = [
   "devolucoes_modelo",
   "devolucao_gravar",
   "extracto_carregar",
+  // KAM-433: a página da segunda pessoa, o código, o cancelamento e a retirada.
+  "segunda_pessoa",
+  "segunda_pessoa_pedir",
+  "segunda_pessoa_cancelar",
+  "segunda_pessoa_retirar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 
