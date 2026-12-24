@@ -113,6 +113,13 @@ items:
                 - mountPath: "/run/base-preparada"
                   name: "base"
                   readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/healthz"
+                  port: 3012
+                periodSeconds: 3
+                timeoutSeconds: 10
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:

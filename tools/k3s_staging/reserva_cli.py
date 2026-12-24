@@ -21,7 +21,7 @@ from pathlib import Path
 from . import aplicar, reserva, valores
 
 #: Os comandos que falam com o no e nao pedem reserva: dois nao medem, a `instalacao` mede uma instalacao a decorrer.
-SEM_RESERVA = frozenset({"aplicar", "segredos", "atendimento", "instalacao", "reserva"})
+SEM_RESERVA = frozenset({"aplicar", "segredos", "atendimento", "instalacao", "reserva", "lote"})
 #: O separador da resposta: o `ssh` pode trazer outras linhas.
 MARCA = "kamba-reserva:"
 
@@ -58,26 +58,34 @@ def _quem(raiz: Path) -> str:
     return lido.stdout.strip() or "sem ramo"
 
 
+def novo_id() -> str:
+    return secrets.token_hex(8)
+
+
+def tomar(transporte: list[str], kubectl: list[str], dono: str, quem: str, motivo: str, pedir: Callable[..., dict]) -> dict:
+    """Reserva com o id de quem pede. Se a resposta se perder, o no pode ter reservado: devolve-se pelo mesmo id."""
+    try:
+        return pedir(transporte, kubectl, "tomar", quem=quem, motivo=motivo, id=dono)
+    except (aplicar.Recusado, OSError):
+        try:
+            pedir(transporte, kubectl, "libertar", id=dono)
+        except (aplicar.Recusado, OSError):
+            print("k3s_staging: nao se sabe se ficou reservado; se ficou, caduca sozinho", file=sys.stderr)
+        raise
+
+
 def durante(raiz: Path, opcoes, medir: Callable[[], int], pedir: Callable[..., dict] = pedir) -> int:
     """`medir()` com `staging` reservado. 2 se nao se reservou; nunca 0 se a reserva se perdeu a meio."""
     herdada = getattr(opcoes, "reserva", None)
-    dono = herdada or secrets.token_hex(8)
-    transporte: list[str] = []
-    kubectl: list[str] = []
+    dono = herdada or novo_id()
     try:
         transporte, kubectl = _no(opcoes)
         if herdada:
             tida = pedir(transporte, kubectl, "renovar", id=dono)
         else:
-            tida = pedir(transporte, kubectl, "tomar", quem=_quem(raiz), motivo=opcoes.comando, id=dono)
+            tida = tomar(transporte, kubectl, dono, _quem(raiz), opcoes.comando, pedir)
     except (aplicar.Recusado, OSError) as erro:
         print(f"k3s_staging: {erro}", file=sys.stderr)
-        if transporte and not herdada:
-            # O no pode ter reservado e a resposta ter-se perdido: o id e nosso, e por ele se devolve.
-            try:
-                pedir(transporte, kubectl, "libertar", id=dono)
-            except (aplicar.Recusado, OSError):
-                print("k3s_staging: nao se sabe se ficou reservado; se ficou, caduca sozinho", file=sys.stderr)
         return 2
     if not tida["ok"]:
         print(f"k3s_staging: a medicao nao comecou, {tida['porque']}", file=sys.stderr)

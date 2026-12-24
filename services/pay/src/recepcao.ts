@@ -100,6 +100,8 @@ export type DependenciasDoEncaminhador = {
   readonly inbox: pagamentos.Inbox;
   readonly lidos: Lidos;
   readonly alertar: Alertar;
+  /** O aviso deste pagamento chegou e ficou tratado (KAM-463). */
+  readonly aoTratarAviso?: (accountId: string, providerEventId: string) => void;
   /** O fim de cada trabalho, para o *log* e para os ensaios. */
   readonly aoTerminar?: (recibo: bigint, resultado: ResultadoDoWorker | Error) => void;
 };
@@ -129,6 +131,7 @@ async function _trabalhar(trabalho: pagamentos.TrabalhoDoWorker, deps: Dependenc
         entidade: conta.entidade,
         posId: conta.posId,
       }, evento, deps.lidos.get(evento));
+      deps.aoTratarAviso?.(conta.accountId, evento.providerEventId);
       if (ultimo.veredicto.tipo === "orfao") {
         deps.alertar(ALERTA_ORFAO, { account_id: conta.accountId });
       }

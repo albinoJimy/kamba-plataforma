@@ -74,6 +74,11 @@ export type DependenciasDaReconciliacao = {
    * ops decidir. Leva a `chave` e o motivo, que nomeia o campo e nao o valor.
    */
   alertarIlegivel(accountId: Uuid, chave: string, motivo: string): Promise<void>;
+  /**
+   * O fim de cada `volta()`, limpa ou nao (KAM-463). `undefined` e a volta que nem
+   * as contas conseguiu ler. As voltas de uma so conta (`conta()`) nao passam por aqui.
+   */
+  readonly aoTerminarVolta?: (volta: VoltaDaReconciliacao | undefined) => void;
   readonly agora?: () => number;
   readonly recuo?: ParametrosDeRecuo;
   readonly dormir?: (ms: number) => Promise<void>;
@@ -110,6 +115,20 @@ export type ResultadoDaReconciliacao = {
    */
   readonly lagsMs: readonly number[];
 };
+
+/** Porque e que uma volta nao foi limpa. Lista fechada. */
+export const MOTIVOS_POR_LIMPAR = ["fila_bloqueada", "pagamento_ilegivel", "processamento_falhado"] as const;
+export type MotivoPorLimpar = (typeof MOTIVOS_POR_LIMPAR)[number];
+
+/**
+ * `null` numa volta limpa. Noutro caso, um pagamento pode ter ficado por entrar no
+ * ledger: e a pergunta do `antesDeExpirar` e a do contador do `pay` (KAM-463).
+ */
+export function motivoPorLimpar(volta: ResultadoDaReconciliacao): MotivoPorLimpar | null {
+  if (volta.filaBloqueada) return "fila_bloqueada";
+  if (volta.ilegiveis > 0) return "pagamento_ilegivel";
+  return volta.falhasDeProcessamento > 0 ? "processamento_falhado" : null;
+}
 
 /** Uma volta sobre uma conta. Nunca levanta por causa de um pagamento. */
 export async function reconciliarConta(
@@ -264,6 +283,16 @@ export class Reconciliador {
    * `falhas`, e o `agendar` entrega-a ao `aoFalhar`.
    */
   async volta(): Promise<VoltaDaReconciliacao> {
+    let volta: VoltaDaReconciliacao | undefined;
+    try {
+      volta = await this.#percorrer();
+      return volta;
+    } finally {
+      this.#deps.aoTerminarVolta?.(volta);
+    }
+  }
+
+  async #percorrer(): Promise<VoltaDaReconciliacao> {
     const resultados = new Map<Uuid, ResultadoDaReconciliacao>();
     const falhas = new Map<Uuid, unknown>();
     for (const conta of await this.#contas()) {
@@ -352,14 +381,16 @@ export async function antesDeExpirar(
 ): Promise<DecisaoDeExpiracao> {
   const volta = await reconciliador.conta(acct, true);
   if (await estaPaga()) return "paga";
-  if (volta.falhasDeProcessamento > 0 || volta.filaBloqueada || volta.ilegiveis > 0) {
-    throw new ExpiracaoAdiada(
-      acct.accountId,
-      volta.filaBloqueada ? "fila bloqueada" : volta.ilegiveis > 0 ? "pagamento ilegivel na fila" : "processamento falhado",
-    );
-  }
+  const motivo = motivoPorLimpar(volta);
+  if (motivo !== null) throw new ExpiracaoAdiada(acct.accountId, FRASE_DO_MOTIVO[motivo]);
   return "expirar";
 }
+
+const FRASE_DO_MOTIVO: Readonly<Record<MotivoPorLimpar, string>> = {
+  fila_bloqueada: "fila bloqueada",
+  pagamento_ilegivel: "pagamento ilegivel na fila",
+  processamento_falhado: "processamento falhado",
+};
 
 /** A volta antes de expirar nao foi limpa: nao se decide sobre ela. */
 export class ExpiracaoAdiada extends Error {

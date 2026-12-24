@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.222"
+versao_dicionario: "1.223"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28356,6 +28356,53 @@ entradas:
       - "ver"
     variantes_literais: []
   - seccao: "3.104"
+    conceito: "Avisos recusados por assinatura"
+    canonico: "pay_callback_rejeitado_total"
+    literais:
+      - "pay_callback_rejeitado_total"
+    nomes:
+      - "pay_callback_rejeitado_total"
+    nomes_nota:
+      - "hnd_callback_rejeitado_total"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Voltas de reconciliação que falharam"
+    canonico: "pay_reconciliacao_falhada_total"
+    literais:
+      - "pay_reconciliacao_falhada_total"
+    nomes:
+      - "pay_reconciliacao_falhada_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Pagamentos que só a reconciliação encontrou"
+    canonico: "pay_reconciliacao_recuperado_total"
+    literais:
+      - "pay_reconciliacao_recuperado_total"
+    nomes:
+      - "pay_reconciliacao_recuperado_total"
+    nomes_nota:
+      - "MARGEM_DO_AVISO_MS"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Registo da conta cuja volta falhou"
+    canonico: "pay_reconciliacao_{motivo}, no outcome"
+    literais:
+      - "pay_reconciliacao_{motivo}"
+      - "outcome"
+    nomes:
+      - "pay_reconciliacao_"
+      - "motivo"
+      - "outcome"
+    nomes_nota:
+      - "motivo"
+      - "conta_por_ler"
+      - "fila_bloqueada"
+      - "pagamento_ilegivel"
+      - "processamento_falhado"
+      - "tenant_id"
+    variantes_literais: []
+  - seccao: "3.105"
     conceito: "Dias marcados"
     canonico: "pickup_points.dias_marcados; diasMarcados na API do COM"
     literais:
@@ -28367,7 +28414,7 @@ entradas:
     nomes_nota:
       - "horario"
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "Marcar e desmarcar"
     canonico: "POST /internal/mark-pickup-days, com pontos, de, ate e horas"
     literais:
@@ -28385,7 +28432,7 @@ entradas:
       - "horas"
       - "null"
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "Encomendas por levantar"
     canonico: "porLevantar"
     literais:
@@ -28395,8 +28442,10 @@ entradas:
     nomes_nota:
       - "todos"
       - "ESTADOS_CONCLUIDOS"
+      - "reembolso_pendente"
+      - "em_disputa"
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "Rota dos dias no painel"
     canonico: "POST /painel/pontos/dias"
     literais: []
@@ -28409,7 +28458,7 @@ entradas:
       - "outras"
       - "normal"
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "Dias que se dizem ao cliente"
     canonico: "DIAS_A_FRENTE = 7"
     literais:
