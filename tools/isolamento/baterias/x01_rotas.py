@@ -703,15 +703,15 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As trinta e tres rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As trinta e seis rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
 #: encomenda do KAM-206, a referencia de pagamento do KAM-284, a mudanca de meio do KAM-400, as duas das
 #: definicoes da loja (KAM-425), as duas da importacao por CSV do KAM-390, as
 #: duas das zonas de entrega do KAM-396, as duas dos pontos de levantamento do KAM-397
-#: as cinco das devolucoes e do extracto do banco do KAM-404 e, no fim, as tres
-#: do carrinho guardado do KAM-393.
+#: as cinco das devolucoes e do extracto do banco do KAM-404 as tres do carrinho
+#: guardado do KAM-393 e, no fim, as tres da preparacao da encomenda do KAM-406.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -746,6 +746,9 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-cart",
     "rota:com:api/interna:apiInterna:POST:/internal/saved-cart",
     "rota:com:api/interna:apiInterna:POST:/internal/drop-cart",
+    "rota:com:api/interna:apiInterna:POST:/internal/preparations",
+    "rota:com:api/interna:apiInterna:POST:/internal/report-missing-item",
+    "rota:com:api/interna:apiInterna:POST:/internal/resolve-missing-item",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -754,7 +757,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As trinta e tres, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As trinta e seis, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,
@@ -1147,6 +1150,9 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/devolucoes:abrir:GET:/painel/devolucoes/modelo",
     "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes",
     "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes/extracto",
+    # KAM-406: a pagina da preparacao das encomendas, e uma accao do dono.
+    "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:GET:/painel/preparacao",
+    "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1221,6 +1227,9 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/devolucoes:abrir:GET:/painel/devolucoes/modelo": (200,),
     "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes": (409,),
     "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes/extracto": (200,),
+    # KAM-406: a encomenda de B nao existe para o COM no tenant da sessao, e o painel da 409.
+    "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:GET:/painel/preparacao": (200,),
+    "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao": (409,),
 }
 
 #: Ataques por rota do painel.
@@ -1330,6 +1339,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "As devolucoes ou o extracto do banco (KAM-404) leram-se ou gravaram-se noutro "
                 "tenant que nao o da sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith(("GET:/painel/preparacao", "POST:/painel/preparacao")):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A preparacao das encomendas (KAM-406) leu-se ou gravou-se noutro tenant "
+                "que nao o da sessao: o tenant do pedido foi lido.",
             )
         )
     if item.endswith(("GET:/painel/social", "GET:/painel/social/descarga")):

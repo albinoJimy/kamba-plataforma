@@ -88,6 +88,7 @@ import {
   lerReservas,
   releaseReservation,
 } from "../reservations/reserve.ts";
+import { comecar } from "../preparacao/index.ts";
 import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
 
 /**
@@ -212,6 +213,8 @@ export interface DependenciasDoPagamento {
   /** Chamado com o atraso em segundos entre o evento e o `order.paid`. */
   readonly observarLag?: (segundos: number) => void;
   readonly agora?: () => Date;
+  /** KAM-406: uma encomenda paga entra em preparação, se ainda não tinha começado. */
+  readonly preparar?: boolean;
 }
 
 /** `tipo` é um dos dois eventos que pagam? */
@@ -408,15 +411,13 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
     // `pagamento_tardio_sem_stock`, como a regra 2 do `03` §6.6.
     const semReservaViva =
       ramo === "normal" && (await linhasARefazer(e, orderId)).length > 0;
-    const resultado =
+    const tardio =
       ramo === "tardio" || semReservaViva
-        ? (
-            await aplicarPagamentoTardio(
-              e,
-              pagamento,
-              Number(antes["version"]),
-            )
-          ).resultado
+        ? await aplicarPagamentoTardio(e, pagamento, Number(antes["version"]))
+        : null;
+    const resultado =
+      tardio !== null
+        ? tardio.resultado
         : await transition(e, {
             orderId,
             para: "paga",
@@ -439,6 +440,18 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
     const reservas = await commitReservation({ repo }, orderId);
     if (reservas.tipo === "erro") {
       throw new EfeitoRecusadoError("commitReservation", reservas.erro);
+    }
+
+    // KAM-406: a preparação começa com o pagamento, na mesma transacção. Uma encomenda em
+    // numerário que a loja já preparou fica onde estava. A paga sem stock não entra: a loja
+    // tem primeiro de resolver a excepção, e começa-a à mão se conseguir o artigo.
+    if (deps.preparar === true && tardio?.tipo !== "sem_stock") {
+      await comecar(
+        { cliente: bd, tenantId: envelope.tenant_id, actor: e.ctx.actor, agora: agora() },
+        orderId,
+        "pagamento",
+        envelope.id,
+      );
     }
 
     // **Observa-se aqui, e isso sobre-conta num `COMMIT` que falhe.** O efeito

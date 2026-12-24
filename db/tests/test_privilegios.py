@@ -1837,6 +1837,25 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: A preparacao da encomenda (KAM-406). O COM le e escreve como `kamba_app`, por coluna; o
+#: lote le, para o pacote do titular. **Ninguem apaga**: seguem o prazo fiscal da encomenda.
+ESPERADO_POR_TABELA.update(
+    {
+        tabela: {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        }
+        for tabela in ("order_preparations", "order_preparation_log", "order_missing_items")
+    }
+)
+
 #: As importacoes por CSV (KAM-390). **Da aplicacao**, por coluna: o COM cria,
 #: avanca e fecha como `kamba_app`, e nao apaga. Quem apaga e a purga do
 #: encerramento, como `kamba_batch`, que so le o `tenant_id`.
@@ -2816,6 +2835,23 @@ COLUNAS_POR_PAPEL = {
         "draft_id", "linhas", "total_minor", "expira_at", "mexido_at", "estado", "order_id", "fechado_at",
     },
     ("kamba_batch", "saved_carts", "SELECT"): {"tenant_id"},
+    # KAM-406 (revisao da preparacao da encomenda). O prazo e de quem e a encomenda nao mudam,
+    # e do registo so se acrescenta.
+    ("kamba_app", "order_preparations", "INSERT"): {
+        "tenant_id", "order_id", "prazo_at", "causa", "evento_id", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_preparations", "UPDATE"): {
+        "estado", "version", "causa", "evento_id", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_preparation_log", "INSERT"): {
+        "tenant_id", "order_id", "de", "para", "version", "causa", "evento_id", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_missing_items", "INSERT"): {
+        "tenant_id", "order_id", "linhas", "valor_minor", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_missing_items", "UPDATE"): {
+        "resolucao", "resolvida_at", "resolvida_por", "devolvida_at", "devolvida_por",
+    },
     # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
     # `criado_at` e do servidor. O lote le so o `tenant_id` do `DELETE` da purga.
     ("kamba_app", "tenant_settings", "INSERT"): {
@@ -3519,6 +3555,10 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "reminders",
     # KAM-393: um `GRANT UPDATE (contact_id)` a mais dava o carrinho de um cliente a outro.
     "saved_carts",
+    # KAM-406: um `GRANT UPDATE (order_id)` a mais dava a preparacao de uma encomenda a outra.
+    "order_preparations",
+    "order_preparation_log",
+    "order_missing_items",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.
@@ -4210,6 +4250,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.order_estado_exige_log": set(),
     "platform.order_nasce_criada": set(),
     "platform.order_numero_publico": {"kamba_app", "kamba_batch"},
+    "platform.order_preparations_guardar": set(),
+    "platform.order_preparations_registar": set(),
     "platform.order_transicao_valida": set(),
     "platform.pay_lojas_a_reconciliar": {"kamba_pay_encomendas"},
     "platform.payment_charge_dentro_do_tecto": set(),

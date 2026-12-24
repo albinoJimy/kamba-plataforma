@@ -65,7 +65,13 @@ from typing import Final
 # `metricas.py` e o `pediu_cancelamento` da `leitura.py`). Os nos do sub-grafo entram no grafo pelo `grafo.py`, que
 # junta as duas tabelas — e nao pelo `NOS_DO_GRAFO`, que e do `nos.py`.
 from ....escolhas import PREFIXO_DE_PAGO
-from ....saida import PREFIXO_DA_FORMA, PREFIXO_DE_RETOMAR, meio_e_referencia
+from ....saida import (
+    PREFIXO_DA_FALTA,
+    PREFIXO_DA_FORMA,
+    PREFIXO_DE_RETOMAR,
+    TITULO_DA_SAIDA,
+    meio_e_referencia,
+)
 from ....validador.render import (
     MAXIMO_DE_LINHAS,
     FORMA_DO_SKU_NO_ID,
@@ -116,10 +122,16 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_PAGO: "encomenda",
     PREFIXO_DE_RETOMAR: "encomenda",
     PREFIXO_DA_FORMA: "encomenda",  # KAM-400, tambem para o no de pagar
+    PREFIXO_DA_FALTA: "encomenda",  # KAM-406, para o mesmo no
 }
 
 #: O `numero_publico` num id: o alfabeto do `numero_do_pedido` (`apoio.py`).
 _NUMERO_DO_ID: Final = re.compile(r"[0-9A-HJKMNP-TV-Z]{8}")
+
+#: O id de um artigo em falta, a seguir a saida escolhida (KAM-406).
+_FALTA_DO_ID: Final = re.compile(
+    rf"(?:{'|'.join(TITULO_DA_SAIDA)}):[0-9a-f]{{8}}(?:-[0-9a-f]{{4}}){{3}}-[0-9a-f]{{12}}"
+)
 
 #: Um `sku` num id de opcao: a mesma forma que o *renderer* exige para o montar
 #: (`render.FORMA_DO_SKU_NO_ID`). O id volta do cliente, e o que nao tiver a
@@ -151,6 +163,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             ):
                 return prefixo, f"{sku}:{int(n)}" if sku else str(int(n))
             return None
+        if prefixo == PREFIXO_DA_FALTA:
+            return (prefixo, valor) if _FALTA_DO_ID.fullmatch(valor) else None
         if INTENCAO_DO_PREFIXO[prefixo] == "encomenda":
             # `forma:{meio}:{numero}` escolhe, e `forma:{numero}` pergunta.
             com_meio = meio_e_referencia(prefixo, botao) if prefixo == PREFIXO_DA_FORMA else None

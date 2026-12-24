@@ -17,6 +17,7 @@ from ...saida import (
 )
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED
+from ...tls.preparacao import PRONTA, TEXTOS_DA_PREPARACAO, ainda_prepara
 from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
 from .apoio import Dependencias, _oferta_crua
 from .arestas import (
@@ -250,7 +251,7 @@ def compose(deps: Dependencias):
                 blocos.append(perguntar("pedido_accoes", ids=(forma,), saidas=(BOTAO_HUMANO,)))
 
         blocos.extend(_blocos_dos_dados(estado))
-        if da_loja and not tem_o_total:
+        if da_loja and not tem_o_total and not (isinstance(dados, Mapping) and dados.get("consulta")):
             # A confirmacao da encomenda, ou «onde fica a loja?».
             blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
 
@@ -508,7 +509,17 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
         blocos.append({"type": "text", "text": frase})
     if consulta["com_total"]:
         blocos.append({"type": "total", "fact_id": fact_id})
-    if consulta["por_pagar"]:
+    preparacao = consulta.get("preparacao") or {}
+    blocos.extend({"type": "text", "text": f} for f in preparacao.get("frases") or ())
+    if preparacao.get("linhas"):
+        blocos.append({"type": "linhas_da_loja", "fact_ids": list(preparacao["linhas"])})
+    if preparacao.get("depois"):
+        blocos.append({"type": "text", "text": preparacao["depois"]})
+    if preparacao.get("ids"):
+        # O artigo em falta decide-se primeiro (KAM-406), e uma mensagem leva uma so pergunta.
+        *ids, colega = preparacao["ids"]
+        blocos.append(perguntar("artigo_em_falta", ids=tuple(ids), saidas=(colega,)))
+    elif consulta["por_pagar"]:
         ids = [f"{PREFIXO_DE_RETOMAR}{consulta['numero']}"]
         if consulta.get("muda_de_meio"):
             ids.append(f"{PREFIXO_DA_FORMA}{consulta['numero']}")
@@ -543,4 +554,9 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     frase = FRASE_DO_ESTADO.get(str(dados.get("estado") or ""))
     if frase is not None and PAGAMENTO_JA_PAGO not in (estado.get("avisos") or ()):
         blocos.append({"type": "text", "text": frase})
+    preparacao = dados.get("preparacao")
+    if preparacao and ainda_prepara(str(dados.get("estado") or "")):
+        # KAM-406. Aqui nao se leu onde se levanta: a de pronta manda perguntar a um colega.
+        passo = "pronto" if preparacao == PRONTA else "em_preparacao"
+        blocos.append({"type": "text", "text": TEXTOS_DA_PREPARACAO[passo]})
     return blocos

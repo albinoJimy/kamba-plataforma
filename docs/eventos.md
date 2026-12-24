@@ -520,7 +520,8 @@ emite é especulação.
 | `order.expired` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `expira_at` |
 | `order.cancelled` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `motivo` |
 | `order.delivered` | COM | REP, DAT | order | P1 | P | `order_id`, `entrega_confirmada_por` |
-| `order.exception` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id` |
+| `order.exception` | COM | HND (dono e ops), DAT; o AGR na `v3`, só com o artigo em falta | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id`; na `v3`, `falta_id` em vez dele no `artigo_em_falta` |
+| `order.preparation_changed` | COM | AGR (avisa o cliente), DAT | order | P1 | P | `order_id`, `preparacao`, `causa` |
 | `order.refund_requested` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `motivo`, `valor_minor`, `currency` |
 | `order.refund_resolved` | COM | PAY (fecha o caso), DAT | order | P1 | P | `order_id`, `refund_case_id`, `desfecho` |
 | `payment.reference_issued` | PAY | AGR, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` |

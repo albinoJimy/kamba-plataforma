@@ -1347,6 +1347,7 @@ def main() -> int:
         aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),
         pagamento_depois_do_registo=pagamento_depois_do_registo,
         meios=meios,
+        hnd=portas_do_grafo["hnd"],
     )
 
     executor = ExecutorDeTurnos(

@@ -61,6 +61,7 @@ import {
   porta,
 } from "./arranque.ts";
 import { efeitoDePagamento } from "./efeito.ts";
+import { preparacaoLigada } from "../preparacao/index.ts";
 import { LAG } from "./metricas.ts";
 import { TIPOS_DOS_REEMBOLSOS, efeitoDeReembolso } from "./reembolsos.ts";
 
@@ -104,6 +105,7 @@ async function principal(): Promise<void> {
       ? efeitoDePagamento({
           consumer,
           observarLag: (segundos) => LAG.observar(segundos),
+          preparar: preparacaoLigada(process.env),
         })
       : efeitoDeReembolso(),
     // **Sem cliente no construtor**: a máquina recebe o `bd` da transacção do

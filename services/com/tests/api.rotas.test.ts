@@ -23,6 +23,7 @@ import type { OperacoesDasDevolucoes } from "../src/devolucoes/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import type { OperacoesDasZonas } from "../src/entregas/index.ts";
 import type { OperacoesDosPontos } from "../src/levantamento/index.ts";
+import type { OperacoesDaPreparacao } from "../src/preparacao/index.ts";
 import { erro } from "../src/port/index.ts";
 import { Logger } from "@kamba/core-ts/logger";
 
@@ -92,6 +93,9 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ],
   ["/internal/saved-cart", "carrinhos.ler", { contact_id: UUID }],
   ["/internal/drop-cart", "carrinhos.largar", { contact_id: UUID }],
+  ["/internal/preparations", "preparacao.listar", {}],
+  ["/internal/report-missing-item", "preparacao.registarFalta", { order_id: UUID, linhas: [{ sku: "s", qty: 1 }] }],
+  ["/internal/resolve-missing-item", "preparacao.fecharFalta", { falta_id: UUID }],
 ];
 
 /** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
@@ -117,6 +121,7 @@ function montar() {
     pontos: duplo("pontos.") as OperacoesDosPontos,
     devolucoes: duplo("devolucoes.") as OperacoesDasDevolucoes,
     carrinhos: duplo("carrinhos.") as OperacoesDosCarrinhos,
+    preparacao: duplo("preparacao.") as OperacoesDaPreparacao,
   };
   return { aplicacao: createApp(log, api), chamadas };
 }

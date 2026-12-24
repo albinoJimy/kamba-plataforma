@@ -93,8 +93,12 @@ from kamba_core.eventos.contratos import (
     VersaoDesconhecidaError,
     validar_payload,
 )
+from kamba_core.id_estavel import id_estavel
 
+from ..handoff.portas import ConversaPausadaPelaPlataforma
+from ..handoff.servico import ServicoDeHandoff
 from ..metricas import METRICA_EVT_CONSUMIDOS, METRICA_EVT_LAG, MetricasDoAgr
+from ..tls.preparacao import Passagem
 from . import handlers
 from .desfechos import (
     DESFECHOS_DO_EVENTO,
@@ -342,8 +346,12 @@ class ConsumidorDeEventos:
         relogio: Callable[[], float] = time.time,
         pagamento_depois_do_registo: bool = False,
         meios: bool = False,
+        hnd: Any | None = None,
     ) -> None:
         self._tabela = tabela
+        # KAM-406: um artigo em falta sem saidas activas passa a conversa a um colega. Sem o HND,
+        # a omissao dele levanta `HandoffIndisponivel`, e a entrega segue a escada.
+        self._hnd = ServicoDeHandoff() if hnd is None else hnd
         # KAM-361: a flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`. Ver o `_um`.
         self._pagamento_depois_do_registo = pagamento_depois_do_registo
         # KAM-400: com a `KAMBA_MEIOS_DE_PAGAMENTO`, o aviso de pago leva o pedido e o valor.
@@ -682,7 +690,12 @@ class ConsumidorDeEventos:
 
         encomenda: LeituraDaEncomenda | None = None
         da_referencia = handlers.e_de_referencia(envelope.tipo)
-        if da_referencia or (self._meios and envelope.tipo in handlers.TIPOS_DO_PAGAMENTO):
+        da_preparacao = handlers.e_da_preparacao(envelope.tipo)
+        if da_preparacao and handlers.motivo_calado(envelope):
+            # KAM-406: a maior parte dos passos e das excepcoes nao fala com o cliente, e nao se
+            # vai ao COM para isso.
+            return await self._consumir(consumidor, envelope, entrega, conversa=None)
+        if da_referencia or da_preparacao or (self._meios and envelope.tipo in handlers.TIPOS_DO_PAGAMENTO):
             # **A referencia le a encomenda no COM antes da tranca** (KAM-284):
             # e dela que vem o contacto, e o estado decide se se espera. Uma
             # leitura que falha segue a escada, como um contacto por resolver.
@@ -948,6 +961,8 @@ class ConsumidorDeEventos:
                     tenant_id=envelope.tenant_id,
                     notificacao=accoes.cliente,
                 )
+            if accoes.passagem is not None:
+                self._passar(envelope, accoes.passagem)
             if accoes.dono_por is not None:
                 self._notificador.ao_dono(
                     consumidor=consumidor.nome,
@@ -957,6 +972,28 @@ class ConsumidorDeEventos:
                 )
 
         return aplicar
+
+    def _passar(self, envelope: Envelope, passagem: Passagem) -> None:
+        """Passa a conversa a um colega (KAM-406). Uma re-entrega abre a mesma passagem.
+
+        O texto envia-o o HND, depois de aceitar: uma resposta do bot, numa conversa que ja e do
+        colega, ficava calada pelo guarda.
+        """
+        thread_id = thread_do_evento(envelope.tenant_id, passagem.contact_id)
+        try:
+            self._hnd.abrir(
+                handoff_id=id_estavel("handoff", f"{thread_id}:{envelope.id}"),
+                tenant_id=envelope.tenant_id,
+                contact_id=passagem.contact_id,
+                conversation_id=passagem.conversation_id,
+                motivo=passagem.motivo,
+                resumo=passagem.resumo,
+                mensagem=passagem.mensagem,
+            )
+        except ConversaPausadaPelaPlataforma:
+            # A plataforma pausou e ja avisou o cliente de que a loja responde. A falta continua a
+            # vista no painel, e repetir nao mudava nada.
+            return
 
     # ------------------------------------------------------- retentativa e DLQ
 

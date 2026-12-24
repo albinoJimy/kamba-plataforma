@@ -113,6 +113,8 @@ _DECLARADAS: Final = (
         textos=("qual_pagou", "um_de_cada_vez"),
     ),
     Pergunta("pedido_accoes", efeito=True),
+    # KAM-406. Sai do aviso da loja (`tls/preparacao.py`) e da consulta do pedido.
+    Pergunta("artigo_em_falta", efeito=True),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -171,6 +173,7 @@ _DO_ID: Final = {
     "enc:": "pedidos",
     "pago:": "pedido_pago",
     "pagar:": "pedido_accoes",
+    "falta:": "artigo_em_falta",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as

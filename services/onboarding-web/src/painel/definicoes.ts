@@ -30,14 +30,14 @@ export interface DefinicoesDoPainel {
 }
 
 /** Os interruptores de que uma definição pode depender. */
-type Flag = "KAMBA_LEMBRETES" | "KAMBA_CARRINHO_GUARDADO" | "KAMBA_LEMBRETE_DO_CARRINHO";
+type Flag = "KAMBA_LEMBRETES" | "KAMBA_CARRINHO_GUARDADO" | "KAMBA_LEMBRETE_DO_CARRINHO" | "COM_PREPARACAO";
 
 interface Textos {
   readonly titulo: string;
   readonly ajuda: string;
   /** O nome de cada opção de uma `escolha`, pelo código. */
   readonly opcoes?: Readonly<Record<string, string>>;
-  /** As variáveis sem as quais a definição não tem efeito: até valerem `ligada`, a página não a mostra. */
+  /** As variáveis sem as quais a definição não tem efeito: até estarem ligadas, a página não a mostra. */
   readonly flags?: readonly Flag[];
 }
 
@@ -86,6 +86,35 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
     titulo: "Quanto tempo depois sai o lembrete do carrinho",
     ajuda: "Conta desde a última mensagem do cliente. Vale para os carrinhos a que o cliente mexer depois de gravar.",
     flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
+  },
+  // KAM-406: a preparação das encomendas.
+  "encomendas.conferencia": {
+    titulo: "Conferir a encomenda antes de a dar por pronta",
+    ajuda:
+      "Com «Sim», a encomenda passa por «Em conferência» antes de o cliente ser avisado de que está pronta. " +
+      "Com «Não», pode dá-la por pronta logo depois de a preparar.",
+    flags: ["COM_PREPARACAO"],
+  },
+  "encomendas.preparacao_prazo_h": {
+    titulo: "Prazo para preparar uma encomenda",
+    ajuda:
+      "Conta desde que a preparação começa. Se passar sem a encomenda ficar pronta, a página «Preparação» avisa. " +
+      "É só um aviso para si, e vale para as encomendas que começarem depois de gravar.",
+    flags: ["COM_PREPARACAO"],
+  },
+  "encomendas.falta_seguir": {
+    titulo: "Artigo em falta: o cliente pode seguir sem ele",
+    ajuda:
+      "Com «Sim», quando faltar um artigo numa encomenda paga, o cliente pode escolher receber o resto. " +
+      "A loja tem de lhe devolver o valor do que faltou, e a página «Preparação» lembra-o.",
+    flags: ["COM_PREPARACAO"],
+  },
+  "encomendas.falta_reembolso": {
+    titulo: "Artigo em falta: o cliente pode pedir o reembolso",
+    ajuda:
+      "Com «Sim», quando faltar um artigo numa encomenda paga, o cliente pode pedir o dinheiro de volta. " +
+      "É só um pedido: é a loja que o aceita, e que devolve o dinheiro.",
+    flags: ["COM_PREPARACAO"],
   },
   // KAM-400: só aparecem os meios que a plataforma oferece.
   "pagamento.transferencia": {
@@ -158,6 +187,8 @@ export function corpoDasDefinicoes(
     KAMBA_LEMBRETES: ambiente["KAMBA_LEMBRETES"],
     KAMBA_CARRINHO_GUARDADO: ambiente["KAMBA_CARRINHO_GUARDADO"],
     KAMBA_LEMBRETE_DO_CARRINHO: ambiente["KAMBA_LEMBRETE_DO_CARRINHO"],
+    // As flags do COM ligam-se com «1».
+    COM_PREPARACAO: ambiente["COM_PREPARACAO"]?.trim() === "1" ? "ligada" : "",
   };
   const mostra = (d: Definicao): boolean =>
     (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");

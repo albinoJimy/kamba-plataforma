@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.2.0"
+VERSAO: Final = "1.3.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -88,6 +88,18 @@ CARRINHO_LEMBRAR_APOS: Final = Inteiro(
     chave="carrinho.lembrar_apos_min", unidade="minutos", omissao=120, minimo=60, maximo=720
 )
 
+#: Se a loja confere a encomenda antes de a dar por pronta (KAM-406). Estas quatro le-as o COM.
+ENCOMENDAS_CONFERENCIA: Final = Booleano(chave="encomendas.conferencia", omissao=True)
+
+#: Quantas horas a loja da a si propria para ter uma encomenda pronta (KAM-406).
+ENCOMENDAS_PRAZO: Final = Inteiro(
+    chave="encomendas.preparacao_prazo_h", unidade="horas", omissao=24, minimo=1, maximo=168
+)
+
+#: O que se oferece ao cliente quando falta um artigo, alem de um colega (KAM-406).
+ENCOMENDAS_FALTA_SEGUIR: Final = Booleano(chave="encomendas.falta_seguir", omissao=False)
+ENCOMENDAS_FALTA_REEMBOLSO: Final = Booleano(chave="encomendas.falta_reembolso", omissao=False)
+
 #: Todas, pela ordem da politica.
 CATALOGO: Final[tuple[Definicao, ...]] = (
     SILENCIO_DO_DONO,
@@ -101,4 +113,8 @@ CATALOGO: Final[tuple[Definicao, ...]] = (
     CARRINHO_GUARDAR_DIAS,
     CARRINHO_LEMBRAR,
     CARRINHO_LEMBRAR_APOS,
+    ENCOMENDAS_CONFERENCIA,
+    ENCOMENDAS_PRAZO,
+    ENCOMENDAS_FALTA_SEGUIR,
+    ENCOMENDAS_FALTA_REEMBOLSO,
 )

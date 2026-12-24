@@ -5,10 +5,11 @@
  * quem autentica e responde. Ver o `comum.ts`.
  */
 
-import { eUuid, type OrderFilter, type OrderState } from "../port/index.ts";
+import { eUuid, ok, type OrderFilter, type OrderState } from "../port/index.ts";
 import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
 import { semPonto } from "../levantamento/index.ts";
 import { eMeio } from "../meios/index.ts";
+import { eEstadoDaPreparacao } from "../preparacao/index.ts";
 import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
 
 /**
@@ -195,8 +196,13 @@ export const listarEncomendas: Tratador = async (ctx, corpo, deps) => {
   return await deps.operacoes.porta.listOrders(ctx, filtroDoCorpo(corpo));
 };
 
-/** `POST /internal/transition` */
+/**
+ * `POST /internal/transition`: muda a encomenda (`para`) **ou** a preparação dela
+ * (`preparacao`, KAM-406), e nunca as duas no mesmo pedido. Cada uma tem a sua
+ * `expected_version`; a da preparação é `0` enquanto ela não começou.
+ */
 export const transitar: Tratador = async (ctx, corpo, deps) => {
+  if (corpo["preparacao"] !== undefined) return await transitarPreparacao(ctx, corpo, deps);
   const orderId = corpo["order_id"];
   const para = corpo["para"];
   const version = corpo["expected_version"];
@@ -215,6 +221,15 @@ export const transitar: Tratador = async (ctx, corpo, deps) => {
     causa,
     eventoId: typeof eventoId === "string" ? eventoId : null,
   });
+};
+
+const transitarPreparacao: Tratador = async (ctx, corpo, deps) => {
+  if (deps.preparacao === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { order_id: orderId, preparacao, expected_version: version, para } = corpo;
+  if (typeof orderId !== "string" || !eEstadoDaPreparacao(preparacao) || typeof version !== "number" || para !== undefined) {
+    return CORPO_INVALIDO;
+  }
+  return await deps.preparacao.avancar(ctx, orderId, preparacao, version);
 };
 
 /** `POST /internal/request-owner-confirmation` */
@@ -244,7 +259,12 @@ export const referenciaDaEncomenda: Tratador = async (ctx, corpo, deps) => {
     return CORPO_INVALIDO;
   }
   // Sem telefone: a resposta leva o `contact_id`, e o Outbound resolve-o.
-  return await deps.operacoes.referenciaDaEncomenda(ctx, orderId);
+  const referencia = await deps.operacoes.referenciaDaEncomenda(ctx, orderId);
+  if (referencia.tipo !== "ok" || deps.preparacao === undefined) return referencia;
+  // KAM-406: a preparação lê-se à parte. Sem ela começada, a resposta é a de sempre.
+  const preparacao = await deps.preparacao.aoCliente(ctx, orderId);
+  if (preparacao.tipo !== "ok") return preparacao;
+  return preparacao.valor === null ? referencia : ok({ ...referencia.valor, preparacao: preparacao.valor });
 };
 
 /** `POST /internal/change-payment-method`: sem `meio`, só lê (KAM-400). */

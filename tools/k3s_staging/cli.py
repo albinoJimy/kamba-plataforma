@@ -14,7 +14,7 @@ from kamba_yaml import YamlSubsetError
 from . import (
     aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, definicoes, entregas, escolhas, fonte,
     gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, pagamento, passagem_falhada, pontos_na_conversa,
-    reembolsos, reserva_cli, stock, valores, yaml_estrito,
+    preparacao, reembolsos, reserva_cli, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -67,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(m)
     k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
     jornada.argumentos(k)
+    p = comandos.add_parser("preparacao", help="a preparacao da encomenda e os avisos em staging, no no: medicao, nao gate (KAM-406)")
+    jornada.argumentos(p)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
     opcoes = analisador.parse_args(argv)
@@ -124,6 +126,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return pagamento.comando(raiz, opcoes)
         if opcoes.comando == "carrinho-guardado":
             return carrinho_guardado.comando(raiz, opcoes)
+        if opcoes.comando == "preparacao":
+            return preparacao.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

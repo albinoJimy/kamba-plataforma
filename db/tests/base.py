@@ -856,6 +856,13 @@ TABELAS_FILA_DE_LEMBRETES = ("reminders",)
 #: o `kamba_app` le, insere e muda por coluna, e o `kamba_batch` apaga na purga).
 TABELAS_CARRINHOS_GUARDADOS = ("saved_carts",)
 
+#: O que a revisao da preparacao da encomenda (KAM-406) acrescenta, pelo nome.
+#:
+#: Tres tabelas de tenant, RLS `FORCE` pela `tenant_iso`, com FK para `tenants`: a preparacao
+#: e o registo dos passos apontam pelo par para a `orders_mirror`, e o artigo em falta para a
+#: preparacao. O `kamba_app` escreve-as por coluna e **ninguem apaga**.
+TABELAS_PREPARACAO_DA_ENCOMENDA = ("order_missing_items", "order_preparation_log", "order_preparations")
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -889,12 +896,19 @@ TABELAS = tuple(
         + TABELAS_DEVOLUCOES_E_EXTRACTO
         + TABELAS_FILA_DE_LEMBRETES
         + TABELAS_CARRINHOS_GUARDADOS
+        + TABELAS_PREPARACAO_DA_ENCOMENDA
     )
 )
 
-#: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393),
+#: O que existe em `platform` antes da revisao da preparacao da encomenda (KAM-406),
 #: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS = tuple(sorted(set(TABELAS) - set(TABELAS_CARRINHOS_GUARDADOS)))
+TABELAS_ANTES_DA_PREPARACAO = tuple(sorted(set(TABELAS) - set(TABELAS_PREPARACAO_DA_ENCOMENDA)))
+
+#: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393).
+#: Deriva do de cima desde o KAM-406.
+TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS = tuple(
+    sorted(set(TABELAS_ANTES_DA_PREPARACAO) - set(TABELAS_CARRINHOS_GUARDADOS))
+)
 
 #: O que existe em `platform` antes da revisao da fila de lembretes (KAM-438).
 #: Deriva do de cima desde o KAM-393.

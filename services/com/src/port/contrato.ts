@@ -432,6 +432,8 @@ export interface OrderView extends OrderRef {
   readonly criadoAt: string;
   /** O ponto onde se levanta, pelo nome que tinha nesse dia (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
+  /** Em que ponto está a preparação (KAM-406), à parte do `estado`. Ausente se não começou. */
+  readonly preparacao?: string;
 }
 
 export interface OrderFilter {

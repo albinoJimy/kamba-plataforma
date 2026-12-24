@@ -37,6 +37,8 @@ class EncomendaAberta:
     estado: str
     #: Em centimos de AOA. `None` quando o COM nao o deu em digitos e em AOA: nao se diz.
     total_minor: int | None = None
+    #: KAM-406. Em que ponto esta a preparacao, a parte do `estado`. `None` se nao comecou.
+    preparacao: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,8 +60,11 @@ def _encomenda(linha: Any, contact_id: str) -> EncomendaAberta:
         raise EncomendasPorLer("linha_ilegivel")
     total = linha.get("totalMinor")
     em_digitos = isinstance(total, str) and total.isascii() and total.isdigit()
+    preparacao = linha.get("preparacao")
     return EncomendaAberta(
-        *campos, total_minor=int(total) if em_digitos and linha.get("currency") == "AOA" else None
+        *campos,
+        total_minor=int(total) if em_digitos and linha.get("currency") == "AOA" else None,
+        preparacao=preparacao if isinstance(preparacao, str) else None,
     )
 
 

@@ -82,6 +82,7 @@ import * as encomendas from "./encomendas.ts";
 import * as entregas from "./entregas.ts";
 import * as levantamento from "./levantamento.ts";
 import * as loja from "./loja.ts";
+import * as preparacao from "./preparacao.ts";
 import * as screening from "./screening.ts";
 
 export type { DependenciasDaApi } from "./comum.ts";
@@ -144,7 +145,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As trinta e três rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As trinta e seis rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -173,6 +174,9 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * está paga (`../meios/mudanca.ts`). Sem a `COM_MEIOS_DE_PAGAMENTO` não há por onde mudar.
  * **E as três do carrinho guardado** (KAM-393): guardá-lo, lê-lo e largá-lo
  * (`../carrinhos/index.ts`). Sem a `KAMBA_CARRINHO_GUARDADO` respondem 501.
+ * **E as três da preparação** (KAM-406): a lista da loja, o artigo em falta e a resposta a ele
+ * (`../preparacao/index.ts`). Sem a `COM_PREPARACAO` respondem 501, e a `/internal/transition`
+ * também, quando o corpo traz `preparacao`.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -214,6 +218,9 @@ export const ROTAS = [
   "/internal/save-cart",
   "/internal/saved-cart",
   "/internal/drop-cart",
+  "/internal/preparations",
+  "/internal/report-missing-item",
+  "/internal/resolve-missing-item",
 ] as const;
 
 /**
@@ -329,7 +336,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: trinta e três rotas e trinta e três
+   * Um `app.use` e não uma linha em cada rota: trinta e seis rotas e trinta e seis
    * verificações era a última a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
@@ -456,6 +463,9 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/save-cart": carrinhos.guardarCarrinho,
   "/internal/saved-cart": carrinhos.lerCarrinho,
   "/internal/drop-cart": carrinhos.largarCarrinho,
+  "/internal/preparations": preparacao.listar,
+  "/internal/report-missing-item": preparacao.registarFalta,
+  "/internal/resolve-missing-item": preparacao.resolverFalta,
 };
 
 /**

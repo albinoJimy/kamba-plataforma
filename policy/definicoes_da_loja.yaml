@@ -31,7 +31,7 @@
 #
 # OS LIMITES E AS OMISSOES SAO PROPOSTA, a calibrar no Piloto.
 
-versao: "1.2.0"
+versao: "1.3.0"
 
 definicoes:
   # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
@@ -125,3 +125,31 @@ definicoes:
     omissao: 120
     minimo: 60
     maximo: 720
+
+  # Se a loja confere a encomenda antes de a dar por pronta (KAM-406). Desligada, o dono
+  # passa de «em preparacao» a «pronta» num so passo. As quatro definicoes das encomendas
+  # so tem efeito com a flag `COM_PREPARACAO` da plataforma ligada.
+  - chave: encomendas.conferencia
+    tipo: booleano
+    omissao: true
+
+  # Quantas horas a loja da a si propria para ter uma encomenda pronta. Passado o prazo o
+  # painel avisa, e nada muda sozinho. O cliente nao o ve. Vale para as preparacoes que
+  # comecarem depois da mudanca.
+  - chave: encomendas.preparacao_prazo_h
+    tipo: inteiro
+    unidade: horas
+    omissao: 24
+    minimo: 1
+    maximo: 168
+
+  # O que se oferece ao cliente quando falta um artigo, alem de falar com um colega. As
+  # duas nascem desligadas: sem nenhuma, a conversa vai para um colega, como antes. So se
+  # oferecem numa encomenda paga. Nenhuma move dinheiro (ADR-004): a loja e que devolve.
+  - chave: encomendas.falta_seguir
+    tipo: booleano
+    omissao: false
+
+  - chave: encomendas.falta_reembolso
+    tipo: booleano
+    omissao: false

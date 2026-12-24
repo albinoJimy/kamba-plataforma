@@ -134,7 +134,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
 #: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
 #: novos.
-VERSAO_DO_GRAFO: Final = "1.15.0"
+#: **1.16.0:** o artigo em falta acrescenta o toque `falta:{saida}:{falta_id}`, que toma a saida
+#: `pay`, e a consulta de uma encomenda diz a preparacao dela, a parte do pagamento (KAM-406). So
+#: ha preparacao com a `COM_PREPARACAO` do COM. Um *checkpoint* de antes le-se igual. Sem nos nem
+#: arestas novos.
+VERSAO_DO_GRAFO: Final = "1.16.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

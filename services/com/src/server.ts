@@ -76,6 +76,7 @@ import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
 import { meiosOferecidos } from "./meios/index.ts";
+import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -398,12 +399,15 @@ const devolucoes =
 /** Os carrinhos guardados entre conversas (KAM-393), só com a flag. */
 const carrinhos = comCarrinhos ? operacoesDosCarrinhos(transaccaoDeTenant, process.env) : undefined;
 
+/** A preparação das encomendas (KAM-406), só com a flag. */
+const preparacao = preparacaoLigada(process.env) ? operacoesDaPreparacao(transaccaoDeTenant) : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, preparacao, log }).fetch,
     hostname,
     port: listenPort,
   },

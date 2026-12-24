@@ -519,6 +519,25 @@ class TestExportacao(ComOffboarding):
                 "INSERT INTO platform.bank_entries (tenant_id, data_movimento, valor_minor, referencia, origem, "
                 "actor_type, actor_id) VALUES (%s, '2026-12-24', 100, upper(%s), 'escrita', 'owner', 'ensaio')",
                 (tenant, sku))
+            # KAM-406: uma encomenda em preparacao, com um artigo em falta.
+            self.cur.execute(
+                "WITH o AS (INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, "
+                "  lines_snapshot, meio_pagamento) SELECT tenant_id, contact_id, %s, 1, '[]', 'numerario_loja' "
+                "  FROM platform.contacts WHERE tenant_id = %s LIMIT 1 RETURNING id) SELECT id::text FROM o",
+                (f"ik-{sku}", tenant))
+            encomenda = self.cur.fetchone()[0]
+            self.cur.execute(
+                "WITH u AS (UPDATE platform.orders_mirror SET estado = 'aguarda_pagamento', version = 2, "
+                "  expira_at = now() + interval '1 day' WHERE id = %s RETURNING tenant_id, id) "
+                "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, causa, actor_kind, actor_id, version) "
+                "SELECT tenant_id, id, 'criada', 'aguarda_pagamento', 'ensaio', 'ops', 'ops-1', 2 FROM u", (encomenda,))
+            self.cur.execute(
+                "INSERT INTO platform.order_preparations (tenant_id, order_id, prazo_at, causa, actor_kind, actor_id) "
+                "VALUES (%s, %s, now(), 'loja', 'dono', 'ensaio')", (tenant, encomenda))
+            self.cur.execute(
+                "INSERT INTO platform.order_missing_items (tenant_id, order_id, linhas, valor_minor, actor_kind, actor_id) "
+                "VALUES (%s, %s, jsonb_build_array(jsonb_build_object('sku', %s::text)), 1, 'dono', 'ensaio')",
+                (tenant, encomenda, f"falta-{sku}"))
             factories.aceitar_contratos_vigentes(self.cur, tenant)
         self.cur.execute("SELECT signatario_ref::text FROM platform.contract_acceptance WHERE tenant_id = %s", (a,))
         assinante_a = self.cur.fetchone()[0]
@@ -527,7 +546,7 @@ class TestExportacao(ComOffboarding):
         self.pedido(a, pendentes="concluida")
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         conteudo = b"".join(self.ficheiros(r["ref"]).values())
-        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", assinante_a):
+        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", "falta-sku-de-a", assinante_a):
             self.assertIn(valor.encode(), conteudo)
         for valor in (b, sb["contacto"], sb["conversa"], sb["canal"], "sku-de-b", "SKU-DE-B", assinante_b):
             with self.subTest(valor=valor):
@@ -539,6 +558,8 @@ class TestExportacao(ComOffboarding):
         self.assertEqual(r["manifesto"]["coleccoes"]["pontos_de_levantamento"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["entradas_do_banco"], 1)
         self.assertIn("devolucoes", r["manifesto"]["coleccoes"])
+        self.assertEqual(r["manifesto"]["coleccoes"]["preparacoes"], 1)
+        self.assertEqual(r["manifesto"]["coleccoes"]["artigos_em_falta"], 1)
         self.assertGreaterEqual(r["manifesto"]["coleccoes"]["aceites"], 1)
 
     def test_o_manifesto_leva_o_sha256_de_cada_ficheiro(self) -> None:
@@ -549,7 +570,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.7.0")
+        self.assertEqual(manifesto["versao"], "1.8.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])

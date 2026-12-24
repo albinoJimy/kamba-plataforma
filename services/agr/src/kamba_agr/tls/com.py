@@ -529,6 +529,12 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 "order_id": str(corpo.get("orderId", "")),
                 "numero_publico": str(corpo.get("numeroPublico", "")),
                 "estado": str(corpo.get("estado", "")),
+                # KAM-406: a preparacao, a parte do estado. So vem quando ja comecou.
+                **(
+                    {"preparacao": corpo["preparacao"]}
+                    if isinstance(corpo.get("preparacao"), str)
+                    else {}
+                ),
             }
         )
 
