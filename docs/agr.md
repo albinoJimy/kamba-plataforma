@@ -1084,7 +1084,7 @@ O código parte-se por etapa da venda desde o KAM-427, um ficheiro por etapa em
 | `cancelamento.py` | o «cancelar»: o carrinho que se larga, e a encomenda que continua registada (KAM-460) |
 | `confirmacao.py` | `confirm_gate`, `create_order` |
 | `pagamento.py` | o «paguei» |
-| `pos_venda.py`, `encomendas.py` | `order_status`; a consulta das encomendas e o `payment_resume` (KAM-409) |
+| `pos_venda.py`, `encomendas.py` | `order_status`; a consulta das encomendas e o `payment_resume` (KAM-409); a escolha num artigo em falta (KAM-406) |
 | `entrada.py`, `leitura.py`, `classificacao.py` | `ingest`, `stt` e `guard_in`; as regras que lêem a mensagem; `classify` |
 | `orcamento.py` | `quote_request` e o «Aceito» |
 | `resposta.py`, `envio.py`, `passagem.py` | `compose`; de `validate` a `send`; `handoff_*` e `draft_*` |
@@ -1481,6 +1481,26 @@ limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`)
 avisado de um valor recusado. Numa transferência, um valor errado da segunda pessoa fecha a ronda, como o do dono: o cliente volta a dizer que
 pagou e o dono a confirmar. Não há lembrete por relógio a quem não responde. Quem regista a segunda pessoa em produção, a retirada
 dela e a libertação dos retidos são a parte seguinte do ticket.
+
+**A preparação da encomenda (KAM-406).** Sem flag no AGR: só há preparação quando o COM a tem ligada (`COM_PREPARACAO`), e a
+leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tls/preparacao.py`):
+
+- **Cada aviso relê a encomenda.** O `order.preparation_changed` só fala se ela ainda está nesse passo. A conferência não se
+  diz, e o começo pelo pagamento também não: o aviso de pago já diz em que ponto está.
+- **Um artigo em falta pergunta**, com as saídas que a loja activou e o colega. Sem nenhuma activa, a conversa passa a um colega
+  pelo HND, com o motivo `artigo_em_falta`, e é o HND que envia a frase.
+- **Só um toque escolhe** (`falta:{saida}:{falta_id}`), e o COM confere o contacto. Uma recusa ou uma avaria nunca diz que ficou
+  registado.
+- **A consulta do pedido repete a pergunta por responder.** É o caminho de quem estava fora da janela de 24 h, porque estes avisos
+  não têm *template* e fora dela não saem. **Depende da `KAMBA_CONSULTA_DA_ENCOMENDA`**: sem ela ligada, ninguém repete a pergunta.
+- **Quem escreve a saída em vez de tocar** («sem ele», «quero o reembolso», «o segundo») vê os botões outra vez, com o tradutor
+  ligado (KAM-458).
+- **Com a janela fechada, uma falta sem saídas activas não passa a conversa.** O colega ficava com ela sem o cliente saber porquê,
+  e o bot calava-se. Fica na fila de mortos com `sem_template`, e a falta continua no painel.
+
+**Dois limites.** Com a conversa já entregue a um colega, ao dono ou em pausa, os avisos não saem nem se repetem depois: é a regra
+de todos os avisos de eventos. E, se o Chatwoot estiver em baixo quando a passagem se abre, a que se recupera leva a mensagem
+genérica, sem dizer que artigo falta. Os dois precisam de ticket.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2633,3 +2653,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.47 | 2026-12-24 | KAM-401 | §7-F: o dono confirma o dinheiro recebido pelo número do pedido e o valor, e o prazo do numerário volta a dizer-se, atrás de flag desligada |
 | 1.48 | 2026-12-24 | KAM-398 | §7-F: a revisão final da encomenda, o «Alterar» e o «Refazer pedido», atrás de flag desligada |
 | 1.49 | 2026-12-24 | KAM-433 | §7-F: a segunda pessoa confirma o pagamento pelo número do pedido e o valor, atrás de flag desligada |
+| 1.50 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |

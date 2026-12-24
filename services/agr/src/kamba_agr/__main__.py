@@ -1398,6 +1398,7 @@ def main() -> int:
         pagamento_depois_do_registo=pagamento_depois_do_registo,
         meios=meios,
         revisao=revisao,
+        hnd=portas_do_grafo["hnd"],
     )
 
     executor = ExecutorDeTurnos(

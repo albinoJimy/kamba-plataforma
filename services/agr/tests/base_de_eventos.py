@@ -56,6 +56,7 @@ class LinhaDaConversa:
     last_inbound_at: float | None = None
     #: KAM-361: a `EXISTS` da `agent_replies` por entregar, ja calculada.
     resposta_por_entregar: bool = False
+    janela_fechada: bool = False
 
 
 @dataclass
@@ -198,7 +199,7 @@ class CursorFalso:
             and linha.contact_id == contact_id
         ]
         candidatas.sort(key=lambda l: (-(l.last_inbound_at or -1e18), l.id))
-        colunas = [("conversa",), ("modo",), ("handoff_a_espera",), ("resposta_por_entregar",)]
+        colunas = [("conversa",), ("modo",), ("handoff_a_espera",), ("resposta_por_entregar",), ("janela_fechada",)]
         if not candidatas:
             self._uma_linha(colunas, [])
             return
@@ -211,6 +212,7 @@ class CursorFalso:
                     escolhida.modo,
                     escolhida.handoff_a_espera,
                     escolhida.resposta_por_entregar,
+                    escolhida.janela_fechada,
                 )
             ],
         )

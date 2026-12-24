@@ -94,6 +94,11 @@ export function diaEmLuanda(iso: string): string {
   return Number.isFinite(ms) ? new Date(ms + 3_600_000).toISOString().slice(0, 10) : iso.slice(0, 10);
 }
 
+/** A hora de `Africa/Luanda` de um instante UTC, `15:30`. */
+export function horaEmLuanda(iso: string): string {
+  return new Date(Date.parse(iso) + 3_600_000).toISOString().slice(11, 16);
+}
+
 /**
  * O texto de cada código público de T&S (dicionário §3.68). O código é o que o
  * COM devolve; o dono lê a frase. Um código fora da lista sai tal e qual,
@@ -138,11 +143,13 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   // KAM-404: o mesmo, com a página das devoluções.
   const devolucoes =
     process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
+  // KAM-406: o mesmo, com a da preparação das encomendas.
+  const preparacao = process.env["COM_PREPARACAO"]?.trim() === "1" ? '<a href="/painel/preparacao">Preparação</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;

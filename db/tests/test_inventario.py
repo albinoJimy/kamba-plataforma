@@ -3276,6 +3276,50 @@ INVENTARIO["saved_carts"] = {
     "fechado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: A preparacao da encomenda (KAM-406). **Sem texto do cliente e sem telefone.**
+INVENTARIO["order_preparations"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "estado": ("text", NAO, "'em_preparacao'::text", "nao"),
+    "version": ("integer", NAO, "1", "nao"),
+    "prazo_at": ("timestamp with time zone", NAO, None, "nao"),
+    "causa": ("text", NAO, None, "nao"),
+    "evento_id": ("uuid", SIM, None, "nao"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mudada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["order_preparation_log"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "version": ("integer", NAO, None, "nao"),
+    "de": ("text", SIM, None, "nao"),
+    "para": ("text", NAO, None, "nao"),
+    "causa": ("text", NAO, None, "nao"),
+    "evento_id": ("uuid", SIM, None, "nao"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["order_missing_items"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "linhas": ("jsonb", NAO, None, "nao — sku, nome do produto, quantidade e preco"),
+    "valor_minor": ("bigint", NAO, None, "nao"),
+    "resolucao": ("text", SIM, None, "nao"),
+    "resolvida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "resolvida_por": ("text", SIM, None, "referencia opaca: `cliente:` e o contacto, ou quem resolveu na loja"),
+    "escolha": ("text", SIM, None, "o que o cliente escolheu, no pacote do titular dentro da encomenda"),
+    "escolhida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "devolvida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "devolvida_por": ("text", SIM, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -4236,6 +4280,14 @@ class TestInventario(ComBase):
                         "contact_details_contact_fk",
                         "contact_details_dek_fk",
                         "contact_details_order_fk",
+                        # KAM-406: a preparacao e o registo apontam a encomenda pelo par, e o
+                        # artigo em falta a preparacao.
+                        "order_preparations_tenant_fk",
+                        "order_preparations_order_fk",
+                        "order_preparation_log_tenant_fk",
+                        "order_preparation_log_order_fk",
+                        "order_missing_items_tenant_fk",
+                        "order_missing_items_order_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4803,6 +4855,8 @@ class TestInventario(ComBase):
             # contacto e campo, e umas observacoes por encomenda.
             "contact_details_campo_uq": True,
             "contact_details_encomenda_uq": True,
+            # KAM-406 (revisao da preparacao da encomenda): **unico**, uma por resolver.
+            "order_missing_items_aberta_uq": True,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -5199,6 +5253,25 @@ class TestInventario(ComBase):
                     "contact_details_saltado_ck",
                     "contact_details_valor_ck",
                     "contact_details_whatsapp_ck",
+                    # KAM-406 (revisao da preparacao da encomenda).
+                    "order_preparations_pkey",
+                    "order_preparations_estado_ck",
+                    "order_preparations_version_ck",
+                    "order_preparations_causa_ck",
+                    "order_preparations_actor_ck",
+                    "order_preparations_actor_id_ck",
+                    "order_preparation_log_pkey",
+                    "order_preparation_log_para_ck",
+                    "order_missing_items_pkey",
+                    "order_missing_items_linhas_ck",
+                    "order_missing_items_valor_ck",
+                    "order_missing_items_resolucao_ck",
+                    "order_missing_items_actor_ck",
+                    "order_missing_items_actor_id_ck",
+                    "order_missing_items_resolvida_ck",
+                    "order_missing_items_escolha_ck",
+                    "order_missing_items_escolhida_ck",
+                    "order_missing_items_devolvida_ck",
                     "catalog_ingestions_bloqueada_ck",
                     "catalog_ingestions_categoria_ck",
                     "catalog_ingestions_confirmado_por_ck",

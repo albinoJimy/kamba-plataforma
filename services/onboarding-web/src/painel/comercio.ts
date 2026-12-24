@@ -54,6 +54,7 @@ import type {
   Resolucao,
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
+import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
 /** Os três modos de preço (dicionário §3.3, `preco_tipo`). */
@@ -327,6 +328,33 @@ function comValor<T extends { readonly valorMinor: bigint }>(bruto: Record<strin
   return { ...bruto, valorMinor: minor(bruto["valorMinor"]) ?? 0n } as unknown as T;
 }
 
+/** A `causa` da transição, no registo da encomenda: o reembolso nasceu de um artigo em falta. */
+const CAUSA_DO_ARTIGO_EM_FALTA = "artigo_em_falta";
+
+function encomendaAPreparar(bruto: Record<string, unknown>): EncomendaAPreparar {
+  const falta = bruto["falta"] as Record<string, unknown> | null;
+  return {
+    ...bruto,
+    falta: falta === null ? null : comValor(falta),
+    porDevolverMinor: minor(bruto["porDevolverMinor"]) ?? 0n,
+    devolvidoMinor: minor(bruto["devolvidoMinor"]) ?? 0n,
+  } as unknown as EncomendaAPreparar;
+}
+
+/** A rota e o corpo de cada acção da página, com os nomes da API interna. */
+function pedidoDaPreparacao(x: Exclude<Accao, { tipo: "reembolso" }>): readonly [string, Record<string, unknown>] {
+  switch (x.tipo) {
+    case "passo":
+      return ["/internal/transition", { order_id: x.orderId, preparacao: x.para, expected_version: x.version }];
+    case "falta":
+      return ["/internal/report-missing-item", { order_id: x.orderId, linhas: x.linhas }];
+    case "resolvida":
+      return ["/internal/resolve-missing-item", { falta_id: x.faltaId }];
+    case "devolvida":
+      return ["/internal/resolve-missing-item", { order_id: x.orderId, valor_minor: x.valorMinor.toString() }];
+  }
+}
+
 /** Os erros do COM que o painel distingue. O resto é «indisponível». */
 const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMATCH", "LIMIT_EXCEEDED"]);
 
@@ -337,7 +365,9 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * outro tenant **não existe** (critério 8, «404, não 403»), e distinguir os dois
  * era dizer-lhe que acertou num identificador alheio.
  */
-export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel {
+export class ComercioPorHttp
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel
+{
   readonly #base: string;
   readonly #credencial: string;
   readonly #buscar: Buscar;
@@ -518,6 +548,29 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
         ? { conteudo_base64: Buffer.from(e.conteudo).toString("base64") }
         : { data: e.data, valor_kz: e.valorKz, referencia: e.referencia, outra: e.outra };
     return (await this.#chamar("/internal/import-bank-statement", tenantId, a, corpo)) as Resposta<ResultadoDoExtracto>;
+  }
+
+  /** A preparação das encomendas (KAM-406). Ver o `./preparacao.ts`. */
+  async listarPreparacoes(tenantId: string, a: Actor): Promise<Resposta<ListaDePreparacoes>> {
+    const r = await this.#chamar("/internal/preparations", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Omit<ListaDePreparacoes, "encomendas"> & { encomendas: Record<string, unknown>[] };
+    return { tipo: "ok", valor: { ...v, encomendas: v.encomendas.map(encomendaAPreparar) } };
+  }
+
+  async preparar(tenantId: string, a: Actor, x: Accao): Promise<Resposta<PassoFeito>> {
+    if (x.tipo === "reembolso") {
+      // A encomenda, e não a preparação: é a aresta do KAM-050 que abre o caso.
+      const r = await this.#chamar("/internal/transition", tenantId, a, {
+        order_id: x.orderId,
+        para: "reembolso_pendente",
+        expected_version: x.version,
+        causa: CAUSA_DO_ARTIGO_EM_FALTA,
+      });
+      return r.tipo === "ok" ? { tipo: "ok", valor: { feito: true } } : (r as Resposta<never>);
+    }
+    const [rota, corpo] = pedidoDaPreparacao(x);
+    return (await this.#chamar(rota, tenantId, a, corpo)) as Resposta<PassoFeito>;
   }
 
   async alterarOferta(tenantId: string, a: Actor, x: Alteracao) {

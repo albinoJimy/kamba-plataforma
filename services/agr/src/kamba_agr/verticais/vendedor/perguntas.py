@@ -144,6 +144,8 @@ _DECLARADAS: Final = (
     Pergunta("pedido_accoes", efeito=True),
     # KAM-398. Tambem a escreve o aviso de que o pedido expirou (`eventos/handlers.py`).
     Pergunta("refazer_pedido"),
+    # KAM-406. Sai do aviso da loja (`tls/preparacao.py`) e da consulta do pedido.
+    Pergunta("artigo_em_falta", efeito=True),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -235,6 +237,7 @@ _DO_ID: Final = {
     "pago:": "pedido_pago",
     "pagar:": "pedido_accoes",
     "refazer:": "refazer_pedido",
+    "falta:": "artigo_em_falta",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as

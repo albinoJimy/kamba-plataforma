@@ -363,6 +363,17 @@ diferencas:
     credor: KAM-404
   - eixo: variavel
     nomes:
+      - "com:COM_PREPARACAO"
+      - "com-pagamentos:COM_PREPARACAO"
+      - "onboarding-web:COM_PREPARACAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-406: a preparação da encomenda, separada do pagamento. Falta medir em `staging`, aprovar os
+      textos ao cliente e a ordem do fundador para produção.
+    credor: KAM-406
+  - eixo: variavel
+    nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"
       - "onboarding-web:COM_PONTOS_DE_LEVANTAMENTO"
     difere: só em staging

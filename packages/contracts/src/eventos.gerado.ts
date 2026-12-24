@@ -283,6 +283,14 @@ export interface PayloadOrderExceptionV2 {
   readonly evento_pagamento_id: string;
 }
 
+/** Payload de `order.exception` v3. */
+export interface PayloadOrderExceptionV3 {
+  readonly order_id: string;
+  readonly excepcao: "pagamento_tardio_sem_stock" | "pagamento_duplicado" | "valor_divergente" | "pagamento_apos_cancelamento" | "artigo_em_falta";
+  readonly evento_pagamento_id?: string;
+  readonly falta_id?: string;
+}
+
 /** Payload de `order.expired` v1. */
 export interface PayloadOrderExpired {
   readonly order_id: string;
@@ -321,6 +329,20 @@ export interface PayloadOrderPaymentMethodChanged {
 export interface PayloadOrderPaymentMethodChangedV2 {
   readonly order_id: string;
   readonly meio: "transferencia" | "multicaixa_express" | "numerario_loja" | "numerario_entrega";
+}
+
+/** Payload de `order.preparation_changed` v1. */
+export interface PayloadOrderPreparationChanged {
+  readonly order_id: string;
+  readonly preparacao: "em_preparacao" | "em_conferencia" | "pronta";
+  readonly causa: "pagamento" | "loja";
+}
+
+/** Payload de `order.preparation_changed` v2. */
+export interface PayloadOrderPreparationChangedV2 {
+  readonly order_id: string;
+  readonly preparacao: "em_preparacao" | "em_conferencia" | "pronta";
+  readonly causa: "pagamento" | "loja";
 }
 
 /** Payload de `order.refund_requested` v1. */
@@ -991,7 +1013,7 @@ export const CATALOGO = {
     },
   },
   "order.exception": {
-    versoes: [1, 2],
+    versoes: [1, 2, 3],
     formas: {
       1: {
         obrigatorios: ["evento_pagamento_id", "excepcao", "order_id"],
@@ -1000,6 +1022,10 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["evento_pagamento_id", "excepcao", "order_id"],
         permitidos: ["evento_pagamento_id", "excepcao", "order_id"],
+      },
+      3: {
+        obrigatorios: ["excepcao", "order_id"],
+        permitidos: ["evento_pagamento_id", "excepcao", "falta_id", "order_id"],
       },
     },
   },
@@ -1039,6 +1065,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["meio", "order_id"],
         permitidos: ["meio", "order_id"],
+      },
+    },
+  },
+  "order.preparation_changed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["causa", "order_id", "preparacao"],
+        permitidos: ["causa", "order_id", "preparacao"],
+      },
+      2: {
+        obrigatorios: ["causa", "order_id", "preparacao"],
+        permitidos: ["causa", "order_id", "preparacao"],
       },
     },
   },
