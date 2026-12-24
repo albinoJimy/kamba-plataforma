@@ -925,11 +925,10 @@ class TestDowngradeDa0003(unittest.TestCase):
         # cliente da ao `kamba_identity` o `SELECT`, o `INSERT` e o `DELETE` da
         # `contact_details` (16 -> 19) e o `UPDATE` de cinco colunas (48 -> 53).
         #
-        # **(20, 64, 8) e nao (19, 53, 8) desde o KAM-433.** A revisao da segunda pessoa da
-        # ao `kamba_identity` o `SELECT` da `payment_confirmer_requests` (19 -> 20), o `INSERT`
-        # de tres colunas e o `UPDATE` de duas nela, e o `SELECT` de seis colunas da
-        # `payment_confirmers`, que continua sem escrever (53 -> 64).
-        self.assertEqual(em_head["identidade"], (True, 20, 64, 8))
+        # **(20, 59, 8) e nao (19, 53, 8) desde o KAM-433.** A revisao da segunda pessoa da
+        # ao `kamba_identity` o `SELECT` da `payment_confirmer_requests` (19 -> 20), que
+        # so escreve por funcao, e o de seis colunas da `payment_confirmers` (53 -> 59).
+        self.assertEqual(em_head["identidade"], (True, 20, 59, 8))
         # `sorted` e nao a ordem da base: o `ORDER BY` de texto segue a
         # colacao do servidor, e com o `_` de `contact_xtenant_pseudonym` contra
         # o `s` de `contacts` duas colacoes dao duas ordens.

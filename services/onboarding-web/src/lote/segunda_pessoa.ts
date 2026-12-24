@@ -25,37 +25,55 @@ export const SQL_REGISTO_REGISTAR = `
   SELECT platform.confirmador_registar($1::uuid) AS desfecho
 `;
 
+export const SQL_REGISTO_LOJAS = `
+  SELECT t.id::text AS tenant_id FROM platform.tenants t WHERE t.estado = 'ativo' ORDER BY t.id
+`;
+/** `true` se o dono passou agora a poder dar a primeira confirmação. */
+export const SQL_REGISTO_DO_DONO = `
+  SELECT platform.confirmador_do_dono() AS desfecho
+`;
+
 export interface ResultadoDoRegisto {
+  /** Os donos que passaram a confirmar: até à `0120`, só as sementes os escreviam. */
+  readonly donos: number;
   readonly registados: number;
   readonly cancelados: number;
+  /** O aviso ao dono não chegou a sair, e a espera volta ao princípio. */
+  readonly porAvisar: number;
   /** O código de cada falha (o `SQLSTATE`, ou o nome do erro), sem o tenant. */
   readonly falhas: readonly string[];
 }
 
-/** Uma volta: cada pedido na sua transacção; a falha de um não pára os outros. */
+/** Uma volta, só com a `COM_SEGUNDA_PESSOA`: cada loja e cada pedido na sua transacção; a falha de um não pára os outros. */
 export async function registarSegundasPessoas(lote: ConjuntoDoLote): Promise<ResultadoDoRegisto> {
-  let registados = 0;
-  let cancelados = 0;
+  const contas = { donos: 0, registados: 0, cancelados: 0, porAvisar: 0 };
   const falhas: string[] = [];
-  await lote.query(SQL_REGISTO_EXPIRAR);
-  for (const linha of (await lote.query(SQL_REGISTO_VENCIDOS)).rows) {
-    const [pedido, tenantId] = [String(linha["id"]), String(linha["tenant_id"])];
+  async function noTenant(tenantId: string, sql: string, valores: readonly unknown[]): Promise<unknown> {
     let ligacao: Awaited<ReturnType<ConjuntoDoLote["connect"]>> | undefined;
     let estragada: Error | undefined;
     try {
       const c = (ligacao = await lote.connect());
-      const { rows } = await comTenant(c, tenantId, () => c.query(SQL_REGISTO_REGISTAR, [pedido]));
-      const desfecho = rows[0]?.["desfecho"];
-      if (desfecho === "activo") registados += 1;
-      if (desfecho === "cancelado") cancelados += 1;
+      return (await comTenant(c, tenantId, () => c.query(sql, valores))).rows[0]?.["desfecho"];
     } catch (erro) {
       estragada = erro instanceof Error ? erro : new Error("registo da segunda pessoa falhou");
       falhas.push((estragada as Error & { code?: string }).code ?? estragada.name);
+      return undefined;
     } finally {
       ligacao?.release(estragada);
     }
   }
-  return { registados, cancelados, falhas };
+  await lote.query(SQL_REGISTO_EXPIRAR);
+  // shortcut: uma transacção por loja activa em cada volta, rever às cem lojas.
+  for (const { tenant_id: loja } of (await lote.query(SQL_REGISTO_LOJAS)).rows) {
+    if ((await noTenant(String(loja), SQL_REGISTO_DO_DONO, [])) === true) contas.donos += 1;
+  }
+  for (const linha of (await lote.query(SQL_REGISTO_VENCIDOS)).rows) {
+    const desfecho = await noTenant(String(linha["tenant_id"]), SQL_REGISTO_REGISTAR, [String(linha["id"])]);
+    if (desfecho === "activo") contas.registados += 1;
+    if (desfecho === "cancelado") contas.cancelados += 1;
+    if (desfecho === "por_avisar") contas.porAvisar += 1;
+  }
+  return { ...contas, falhas };
 }
 
 /** A volta e a sua linha de registo: em números, nunca pelo tenant. */

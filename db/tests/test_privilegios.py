@@ -1803,8 +1803,8 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
-#: Os pedidos da segunda pessoa (KAM-433). O painel (`kamba_identity`) abre e cancela por
-#: coluna. **O `kamba_app` nao tem nada**: so diz, por funcao, que contacto escreveu o codigo.
+#: Os pedidos da segunda pessoa (KAM-433). O painel (`kamba_identity`) le, e abre e cancela por
+#: funcao. **O `kamba_app` nao tem nada**: so diz, por funcao, que contacto escreveu o codigo.
 ESPERADO_POR_TABELA.update(
     {
         "payment_confirmer_requests": {
@@ -2838,10 +2838,8 @@ COLUNAS_POR_PAPEL = {
     ("kamba_batch", "reminders", "SELECT"): {
         "reminder_id", "tenant_id", "tipo", "referencia_id", "estado", "proxima_at",
     },
-    # KAM-433 (revisao da segunda pessoa). O painel nao diz de quem e o telefone nem muda o
-    # prazo, e so le quem confirma: um `INSERT` na `payment_confirmers` registava sem espera.
-    ("kamba_identity", "payment_confirmer_requests", "INSERT"): {"tenant_id", "codigo_resumo", "prazo"},
-    ("kamba_identity", "payment_confirmer_requests", "UPDATE"): {"estado", "decidido_at"},
+    # KAM-433 (revisao da segunda pessoa). O painel so le: com `INSERT` ou `UPDATE` nos pedidos
+    # escolhia o prazo e o estado, e na `payment_confirmers` registava sem espera.
     ("kamba_batch", "payment_confirmer_requests", "SELECT"): {"id", "tenant_id", "estado", "prazo"},
     ("kamba_batch", "payment_confirmer_requests", "UPDATE"): {"estado", "decidido_at"},
     ("kamba_identity", "payment_confirmers", "SELECT"): {
@@ -4202,8 +4200,11 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.churn_dono_at": {"kamba_batch"},
     "platform.churn_sinais": {"kamba_batch"},
     "platform.commission_accrual_verificar": set(),
-    # KAM-433: a prova e o aviso sao do AGR, o registo do lote, e a retirada do painel.
+    # KAM-433: a prova e o aviso sao do AGR, o registo do lote, e o pedido e a retirada do painel.
     "platform.confirmador_avisado": {"kamba_app"},
+    "platform.confirmador_cancelar": {"kamba_identity"},
+    "platform.confirmador_do_dono": {"kamba_batch"},
+    "platform.confirmador_pedir": {"kamba_identity"},
     "platform.confirmador_por_avisar": {"kamba_app"},
     "platform.confirmador_provar": {"kamba_app"},
     "platform.confirmador_registar": {"kamba_batch"},

@@ -19,7 +19,7 @@ import {
 } from "../../../services/onboarding-web/src/painel/segunda_pessoa.ts";
 import { registarSegundasPessoas } from "../../../services/onboarding-web/src/lote/segunda_pessoa.ts";
 import { comTenant } from "../src/tenant_guard/index.ts";
-import { criarTenant, ligar, poolDe } from "./apoio.ts";
+import { activarTenant, criarCanal, criarTenant, ligar, poolDe } from "./apoio.ts";
 
 const CASO = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
 let admin: pg.Client;
@@ -53,7 +53,24 @@ async function escreve(tenant: string, codigo: string, quem: string, avisado = t
   });
 }
 
-async function passam72Horas(tenant: string): Promise<void> {
+/** O envio do aviso, como o Outbound o deixa; `estado` é o que a Meta disse. */
+async function oAvisoSaiu(tenant: string, estado = "sent"): Promise<void> {
+  await admin.query("DELETE FROM platform.outbound_messages WHERE tenant_id = $1", [tenant]);
+  await admin.query("DELETE FROM platform.conversations WHERE tenant_id = $1", [tenant]);
+  await admin.query("DELETE FROM platform.tenant_channels WHERE tenant_id = $1", [tenant]);
+  const quem = await contacto(tenant);
+  const { id: canal } = await criarCanal(admin, tenant);
+  const { rows } = await admin.query(
+    "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) VALUES ($1, $2, $3) RETURNING id", [tenant, quem, canal]);
+  await admin.query(
+    `INSERT INTO platform.outbound_messages (tenant_id, channel_id, contact_id, conversation_id, idempotency_key, kind, state)
+     SELECT r.tenant_id, $2, $3, $4, 'segunda_pessoa:' || r.id || ':aviso_ao_dono:2026-12-24', 'service', $5
+       FROM platform.payment_confirmer_requests r WHERE r.tenant_id = $1 AND r.estado = 'em_espera'`,
+    [tenant, canal, quem, rows[0]?.["id"], estado]);
+}
+
+async function passam72Horas(tenant: string, aviso = "sent"): Promise<void> {
+  await oAvisoSaiu(tenant, aviso);
   await admin.query("UPDATE platform.payment_confirmer_requests SET prazo = now() WHERE tenant_id = $1 AND estado = 'em_espera'", [tenant]);
 }
 
@@ -101,7 +118,7 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
     assert.equal(await painel.cancelar(tenant), false);
     await passam72Horas(tenant);
     await registarSegundasPessoas(lote);
-    assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null });
+    assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null, parou: false });
     assert.notEqual(await painel.pedir(tenant), null);
   });
 
@@ -124,10 +141,48 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
       await admin.query(`UPDATE platform.contacts SET ${mudar} WHERE contact_id = $1`, [pessoa]);
       await passam72Horas(tenant);
       await registarSegundasPessoas(lote);
-      assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null }, mudar);
+      assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null, parou: true }, mudar);
       const { rows } = await admin.query("SELECT 1 FROM platform.payment_confirmers WHERE tenant_id = $1", [tenant]);
       assert.equal(rows.length, 0, mudar);
     }
+  });
+
+  it("KAM-433: um aviso que não saiu volta a pedir-se, e a pessoa não fica registada", async () => {
+    const { tenant } = await aEspera();
+    await passam72Horas(tenant, "failed");
+    assert.ok((await registarSegundasPessoas(lote)).porAvisar >= 1);
+    const visto = await painel.ler(tenant);
+    assert.deepEqual([visto.pessoas, visto.pedido?.estado], [[], "provado"]);
+  });
+
+  it("KAM-433: o dono fica a poder dar a primeira confirmação, uma vez, e o telefone antigo deixa de poder", async () => {
+    const tenant = await criarTenant(admin, "segunda");
+    const [velho, novo] = [await contacto(tenant), await contacto(tenant)];
+    const linhas = async () =>
+      (await admin.query(
+        "SELECT contact_id::text AS c, papel, ativo, pode_segunda_aprovacao AS p FROM platform.payment_confirmers WHERE tenant_id = $1 ORDER BY criado_at", [tenant])).rows
+        .map((r) => [r["c"], r["papel"], r["ativo"], r["p"]]);
+    await registarSegundasPessoas(lote);
+    assert.deepEqual(await linhas(), [], "sem dono, ninguém");
+    await admin.query("UPDATE platform.contacts SET papel = 'dono' WHERE contact_id = $1", [velho]);
+    await activarTenant(admin, tenant);
+    for (let volta = 0; volta < 2; volta += 1) assert.deepEqual((await registarSegundasPessoas(lote)).falhas, []);
+    assert.deepEqual(await linhas(), [[velho, "dono", true, false]]);
+    assert.deepEqual(await registo(tenant), [["system", "kamba_batch:segunda_pessoa", "payment_confirmers", `${velho}:dono`]]);
+
+    // A troca de telefone: o antigo sai logo, o novo só passadas 24 h.
+    await admin.query("UPDATE platform.contacts SET papel = 'cliente', papel_mudou_at = now() WHERE contact_id = $1", [velho]);
+    await admin.query("UPDATE platform.contacts SET papel = 'dono', papel_mudou_at = now() WHERE contact_id = $1", [novo]);
+    await registarSegundasPessoas(lote);
+    assert.deepEqual(await linhas(), [[velho, "funcionario", false, false]]);
+    await admin.query("UPDATE platform.contacts SET papel_mudou_at = now() - interval '25 hours' WHERE contact_id = $1", [novo]);
+    await registarSegundasPessoas(lote);
+    assert.deepEqual(await linhas(), [[velho, "funcionario", false, false], [novo, "dono", true, false]]);
+
+    // Um dono desactivado à mão fica como está.
+    await admin.query("UPDATE platform.payment_confirmers SET ativo = false WHERE contact_id = $1", [novo]);
+    await registarSegundasPessoas(lote);
+    assert.deepEqual((await linhas())[1], [novo, "dono", false, false]);
   });
 
   it("KAM-433: sem o aviso ao dono não há prazo, e o código por usar expira", async () => {
@@ -163,7 +218,7 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
   it("KAM-433: uma loja não vê, não cancela e não retira o que é de outra, e o painel não regista ninguém", async () => {
     const a = await aEspera();
     const b = await criarTenant(admin, "segunda");
-    assert.deepEqual(await painel.ler(b), { pessoas: [], pedido: null });
+    assert.deepEqual(await painel.ler(b), { pessoas: [], pedido: null, parou: false });
     assert.equal(await painel.cancelar(b), false);
     await passam72Horas(a.tenant);
     await registarSegundasPessoas(lote);
@@ -175,7 +230,10 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
       for (const sql of [
         `INSERT INTO platform.payment_confirmers (tenant_id, contact_id, papel) VALUES ('${b}', '${randomUUID()}', 'funcionario')`,
         "UPDATE platform.payment_confirmers SET ativo = true",
+        `INSERT INTO platform.payment_confirmer_requests (tenant_id, codigo_resumo, prazo) VALUES ('${b}', '${"0".repeat(64)}', now())`,
         "UPDATE platform.payment_confirmer_requests SET prazo = now()",
+        "UPDATE platform.payment_confirmer_requests SET estado = 'em_espera'",
+        "SELECT platform.confirmador_do_dono()",
         "UPDATE platform.payment_confirmer_requests SET contact_id = NULL",
         "SELECT platform.confirmador_provar('x', NULL)",
         "SELECT platform.confirmador_avisado(NULL)",

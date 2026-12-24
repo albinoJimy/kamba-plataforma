@@ -5058,6 +5058,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_META_ES_CONFIG_ID` | Idem | por decidir |
 | `onboarding-web` | `ONBOARDING_ORIGEM` | Idem | por decidir |
 | `onboarding-web` | `ONBOARDING_GWY_INTERNO_URL` | Idem | por decidir |
+| `onboarding-lote` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: regista o dono e a segunda pessoa que confirmam pagamentos | — |
 | `onboarding-lote` | `KAMBA_CORRELACAO_ENTRE_TENANTS` | Interruptor desligado por omissão, e trancado em `prod` (KAM-208) | — |
 | `onboarding-lote` | `ONBOARDING_LOTE_AMOSTRAGEM_DESDE` | Opcional: vazia, não há amostragem | — |
 | `onboarding-lote` | `LOTE_INTERVALO_MS` | Tem omissão no código | — |

@@ -1484,7 +1484,7 @@ a parte seguinte do ticket.
 
 **O registo dela (`tls/registo_da_segunda.py`, atrás da mesma flag).** O dono pede um código no painel e a pessoa escreve «EQUIPA
 <código>» à loja, do telefone que vai confirmar. A mensagem nunca chega ao modelo, certa ou errada. O dono é avisado, e só 72 horas
-**depois desse aviso** o lote do onboarding a regista. Com a janela do dono fechada, o aviso sai quando ele escrever, e a espera só
+**depois desse aviso** o lote do onboarding a regista, se o aviso saiu mesmo. Com a janela do dono fechada, o aviso sai quando ele escrever, e a espera só
 começa aí. O AGR nunca escreve na `payment_confirmers`: chama funções que mudam o estado do pedido (revisão `0120`).
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o

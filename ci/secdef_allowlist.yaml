@@ -513,6 +513,31 @@ funcoes:
       mede o `42501` da escrita directa, a funcao, os tenants, o `EXECUTE` e o
       limite.
 
+  - funcao: platform.confirmador_pedir(p_codigo_resumo text)
+    adr: ADR-013
+    razao: >-
+      O dono pede no painel um codigo para a segunda pessoa (KAM-433). O `kamba_identity` nao
+      tem `INSERT` nem `UPDATE` na `payment_confirmer_requests`: com eles escolhia o prazo e o
+      estado, e registava alguem sem as 72 h e sem o aviso ao dono (achado da revisao
+      adversarial, medido). So o tenant do contexto. `EXECUTE` so do `kamba_identity`.
+      `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts` mede o `42501` e a concorrencia.
+
+  - funcao: platform.confirmador_cancelar()
+    adr: ADR-013
+    razao: >-
+      O dono desiste do pedido vivo (KAM-433), pela razao da `confirmador_pedir`: com `UPDATE` no
+      estado, um pedido cancelado voltava a `em_espera`. So o tenant do contexto. `EXECUTE` so do
+      `kamba_identity`. `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts`.
+
+  - funcao: platform.confirmador_do_dono()
+    adr: ADR-013
+    razao: >-
+      Escreve o dono da loja na `payment_confirmers` (KAM-433), onde so as sementes o punham. O
+      `kamba_batch` ja insere nela desde a `0032`, e nao le o `papel` do contacto. Nao da a segunda
+      aprovacao, espera 24 h por uma troca de telefone, nao reactiva um dono desactivado a mao, e
+      deixa a linha de `audit_log`. So o tenant do contexto. `EXECUTE` so do `kamba_batch`.
+      `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts`.
+
   - funcao: platform.confirmador_provar(p_codigo_resumo text, p_contact_id uuid)
     adr: ADR-013
     razao: >-
@@ -544,7 +569,7 @@ funcoes:
     razao: >-
       Passadas as 72 h, escreve quem da a segunda confirmacao (KAM-433). O `kamba_batch` ja
       insere na `payment_confirmers` desde a `0032`, e nao le o `papel` nem o apagamento do
-      contacto: a funcao confere-os sem lhe dar leitura da `contacts`. So um pedido vencido,
+      contacto: a funcao confere-os, e que o aviso ao dono saiu, sem lhe dar leitura da `contacts`. So um pedido vencido,
       so no tenant do contexto, e com a linha de `audit_log`. `EXECUTE` so do `kamba_batch`.
       `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts` mede o prazo, a repeticao, o dono e o
       apagado.

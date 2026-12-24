@@ -210,9 +210,11 @@ async function principal(): Promise<void> {
     const pararProjeccao = setInterval(projectar, config.intervaloMs);
     pararProjeccao.unref();
     projectar();
-    // KAM-433: a segunda pessoa que cada loja registou, passadas as 72 h. Uma volta de cada vez.
+    // KAM-433: o dono e a segunda pessoa que confirmam pagamentos. Uma volta de cada vez, e só com a
+    // flag da página: sem ela, em produção, ninguém passa a confirmar.
     let registoEmCurso: Promise<void> | null = null;
     const registarSegundas = (): void => {
+      if (process.env["COM_SEGUNDA_PESSOA"]?.trim() !== "1") return;
       registoEmCurso ??= voltaDoRegisto(lote, log).finally(() => (registoEmCurso = null));
     };
     const pararRegisto = setInterval(registarSegundas, config.intervaloMs);

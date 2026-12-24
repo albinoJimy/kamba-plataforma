@@ -106,12 +106,13 @@ class TestArranque(unittest.TestCase):
         servicos = [arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")]
         self.assertEqual([a.get("KAMBA_REVISAO_DA_ENCOMENDA") for a in servicos], ["ligada"] * 3)
 
-    def test_a_segunda_pessoa_liga_se_nos_tres_servicos(self):
+    def test_a_segunda_pessoa_liga_se_nos_quatro_servicos(self):
         """KAM-433: so no `com`, vende-se o que ninguem consegue confirmar; so no `agr`, a loja sem ela prende o pago."""
         self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_SEGUNDA_PESSOA"), "ligada")
         self.assertEqual(arranque.ambiente_de(COMPOSE, "com").get("COM_SEGUNDA_PESSOA"), "1")
         # Sem ela no painel, a loja nao tem onde registar quem confirma.
         self.assertEqual(arranque.ambiente_de(COMPOSE, "onboarding-web").get("COM_SEGUNDA_PESSOA"), "1")
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "onboarding-lote").get("COM_SEGUNDA_PESSOA"), "1")
 
     def test_as_flags_do_carrinho_guardado_sao_as_mesmas_em_quem_as_le(self):
         """KAM-393: o AGR sem o COM le uma rota que nao existe, e o COM sem o *job* marca e nao envia."""

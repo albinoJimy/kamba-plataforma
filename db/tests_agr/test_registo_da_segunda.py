@@ -6,11 +6,14 @@ lote (`kamba_batch`). O painel e o lote verdadeiros medem-se em `services/onboar
 
 from __future__ import annotations
 
+import asyncio
 import uuid
+from types import SimpleNamespace
 
 import ligacao as ligacao_mod
+from kamba_agr.contexto import PERSONA_DONO
 from kamba_agr.tls import registo_da_segunda as rs
-from tests_agr.test_segunda_pessoa import Mensagem, _ComDuasPessoas
+from tests_agr.test_segunda_pessoa import VALOR, Mensagem, _ComDuasPessoas
 
 CODIGO = "7KQ4M2XD"
 
@@ -71,6 +74,15 @@ class TestOCodigo(_ComPedido):
         self.assertFalse(rs.avisar(self.app, self.tenant, self.agora))
         self.assertEqual(self.textos(self.dono).count(rs.AVISO_AO_DONO), 1)
 
+    def test_escrever_o_codigo_outra_vez_diz_que_ja_foi_aceite(self) -> None:
+        for _ in range(2):
+            self.escreve_o_codigo()
+        self.assertEqual(self.textos(self.nova), [rs.TEXTOS["provado"], rs.TEXTOS["ja_provado"]])
+        # A outra pessoa que o leia continua a ouvir que nao serve.
+        self.escreve_o_codigo(self.segundo)
+        self.assertEqual(self.textos(self.segundo)[-1], rs.TEXTOS["invalido"])
+        self.assertEqual(self.linha()[:2], ("em_espera", self.nova))
+
     def test_a_mesma_mensagem_outra_vez_nao_muda_nada(self) -> None:
         for _ in range(2):
             self.escreve_o_codigo(msg="wamid.codigo")
@@ -92,6 +104,61 @@ class TestOCodigo(_ComPedido):
         self.abrir(tenant=self.outro_tenant)
         self.escreve_o_codigo()
         self.assertEqual(self.textos(self.nova), [rs.TEXTOS["invalido"]])
+
+
+class TestAPorta(_ComPedido):
+    """O que o AGR chama: a mensagem com um codigo nunca segue para o modelo, e as outras seguem."""
+
+    class Dentro:
+        def __init__(self, ensaio) -> None:
+            self.ensaio, self.recebidas = ensaio, []
+
+        def _com_ligacao(self, funcao, *args, **nomeados):
+            return funcao(self.ensaio.app, *args, **nomeados)
+
+        def _relogio(self):
+            return self.ensaio.agora
+
+        _aviso_ao_dono = None
+
+        async def segunda_pessoa_escreveu(self, invocacao, texto) -> bool:
+            self.recebidas.append(texto)
+            return False
+
+        async def ao_dono_escrever(self, invocacao) -> int:
+            return 0
+
+    def test_o_codigo_certo_ou_errado_fica_ca_e_o_resto_segue(self) -> None:
+        dentro = self.Dentro(self)
+        porta = rs.PortaComRegisto(dentro)
+        mensagem = Mensagem(self.tenant, self.nova, self.conversas[self.nova], "wamid.a")
+        self.assertFalse(asyncio.run(porta.segunda_pessoa_escreveu(mensagem, "equipa bermudas")))
+        self.assertEqual(dentro.recebidas, ["equipa bermudas"])
+        self.assertTrue(asyncio.run(porta.segunda_pessoa_escreveu(mensagem, "equipa 2222-2222")))
+        mensagem = Mensagem(self.tenant, self.nova, self.conversas[self.nova], "wamid.b")
+        self.assertTrue(asyncio.run(porta.segunda_pessoa_escreveu(mensagem, "Equipa 7kq4-m2xd")))
+        self.assertEqual(len(dentro.recebidas), 1)
+        self.assertEqual(self.textos(self.nova), [rs.TEXTOS["invalido"], rs.TEXTOS["provado"]])
+
+    def test_uma_falha_da_base_levanta_e_o_turno_repete_se(self) -> None:
+        dentro = self.Dentro(self)
+        dentro._com_ligacao = lambda *_a, **_n: (_ for _ in ()).throw(OSError("sem base"))
+        mensagem = Mensagem(self.tenant, self.nova, self.conversas[self.nova], "wamid.a")
+        with self.assertRaises(OSError):
+            asyncio.run(rs.PortaComRegisto(dentro).segunda_pessoa_escreveu(mensagem, "equipa 7kq4-m2xd"))
+        self.assertEqual(dentro.recebidas, [])
+
+    def test_o_aviso_por_entregar_sai_quando_o_dono_escreve(self) -> None:
+        self.fechar_a_janela_do_dono()
+        self.escreve_o_codigo()
+        self.fechar_a_janela_do_dono(False)
+        porta = rs.PortaComRegisto(self.Dentro(self))
+        do_cliente = SimpleNamespace(tenant_id=self.tenant, persona="cliente")
+        self.assertEqual(asyncio.run(porta.ao_dono_escrever(do_cliente)), 0)
+        self.assertEqual(self.linha()[0], "provado")
+        do_dono = SimpleNamespace(tenant_id=self.tenant, persona=PERSONA_DONO)
+        self.assertEqual(asyncio.run(porta.ao_dono_escrever(do_dono)), 1)
+        self.assertEqual(self.linha()[0], "em_espera")
 
 
 class TestAGuardaDa0032(_ComPedido):
@@ -129,6 +196,26 @@ class TestRetirar(_ComPedido):
         self.assertEqual(self.retirar(self.segundo), "retirado")
         self.assertEqual(self.retirar(self.nova), "com_pagamentos")
 
+    def test_a_outra_pessoa_que_comprou_nao_conta_como_outra(self) -> None:
+        self.primeira()
+        self.semente.execute(
+            "INSERT INTO platform.payment_confirmers (tenant_id, contact_id, papel, pode_segunda_aprovacao) "
+            "SELECT tenant_id, contact_id, 'funcionario', true FROM platform.orders_mirror WHERE id = %s", (self.encomenda,))
+        self.assertEqual(self.retirar(self.segundo), "com_pagamentos")
+
+    def test_uma_encomenda_ainda_sem_cobranca_prende(self) -> None:
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR)
+        encomenda = self.criar_encomenda(self.tenant, total_minor=VALOR + 1)
+        self.assertEqual(self.retirar(self.segundo), "com_pagamentos")
+        self.semente.execute(
+            "UPDATE platform.orders_mirror SET meio_pagamento = 'multicaixa_express' WHERE id = %s", (encomenda,))
+        self.assertEqual(self.retirar(self.segundo), "retirado")
+
+    def test_o_que_a_kamba_esta_a_verificar_diz_se_a_parte(self) -> None:
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR - 1, manual_daily_max_minor=1)
+        self.primeira()
+        self.assertEqual(self.retirar(self.segundo), "com_retidos")
+
     def test_so_abaixo_do_limiar_nao_prende(self) -> None:
         self.dar_limites(self.tenant, manual_dupla_acima_minor=10**9)
         self.primeira()
@@ -146,5 +233,5 @@ class TestAMensagem(_ComPedido):
     def test_as_formas_de_escrever(self) -> None:
         for forma in ("EQUIPA 7KQ4M2XD", "equipa 7kq4-m2xd", " Equipa: 7KQ4 M2XD.", "equipa-7KQ4M2XD"):
             self.assertEqual(rs.ler_codigo(forma), CODIGO, forma)
-        for forma in ("equipa", "a equipa 7KQ4M2XD", "equipa do Benfica", "7KQ4M2XD", "equipa 7KQ4M2X0"):
+        for forma in ("equipa bermudas", "Equipa quer este", "equipa presente", "equipa", "a equipa 7KQ4M2XD", "equipa do Benfica", "7KQ4M2XD", "equipa 7KQ4M2X0"):
             self.assertIsNone(rs.ler_codigo(forma), forma)

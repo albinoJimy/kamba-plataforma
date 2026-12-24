@@ -5,14 +5,13 @@
 
 import pg from "pg";
 
+import { instalar } from "@kamba/core-ts/logger";
+
 import { voltaDoRegisto } from "../../src/lote/segunda_pessoa.ts";
 
 const lote = new pg.Pool({ connectionString: process.env["KAMBA_LOTE_DB_URL"], max: 2, application_name: "onboarding-lote:volta-ensaio" });
-const escrever = (linha: object): void => {
-  process.stdout.write(`${JSON.stringify(linha)}\n`);
-};
 try {
-  await voltaDoRegisto(lote, { info: escrever, error: escrever });
+  await voltaDoRegisto(lote, instalar("onboarding-lote"));
 } finally {
   await lote.end();
 }

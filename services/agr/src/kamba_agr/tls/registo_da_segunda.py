@@ -27,9 +27,10 @@ from ..saida import INICIO_DO_TURNO, gravar_resposta
 from . import orcamento
 from .segunda_pessoa import PRAZO_S, SQL_JA_RESPONDIDA, PortaComSegundaPessoa
 
-#: O alfabeto e o do painel (`painel/segunda_pessoa.ts`): sem 0, 1, I, L e O.
+#: O alfabeto e o do painel (`painel/segunda_pessoa.ts`): sem 0, 1, I, L e O. O codigo leva sempre um
+#: algarismo, e e por ele que «equipa bermudas» segue como conversa.
 MENSAGEM_COM_CODIGO: Final = re.compile(
-    r"\s*equipa[\s:-]+([2-9A-HJKMNP-Z]{4})[\s-]?([2-9A-HJKMNP-Z]{4})[\s.]*", re.IGNORECASE
+    r"\s*equipa[\s:-]+(?=.*[2-9])([2-9A-HJKMNP-Z]{4})[\s-]?([2-9A-HJKMNP-Z]{4})[\s.]*", re.IGNORECASE
 )
 
 # *Proposta*, todos: o Armando aprova-os antes de a flag se ligar em producao.
@@ -37,6 +38,10 @@ TEXTOS: Final = {
     "provado": (
         "Obrigado, o código está certo. O dono da loja é avisado, e 72 horas depois desse aviso já "
         "pode dar a segunda confirmação dos pagamentos. Até lá não tem de fazer nada."
+    ),
+    "ja_provado": (
+        "Este código já foi aceite, não tem de o escrever outra vez. Pode dar a segunda confirmação dos "
+        "pagamentos 72 horas depois de o dono da loja ser avisado."
     ),
     "e_o_dono": (
         "Este código é para a outra pessoa escrever, do telefone dela. O seu número já é o do dono "
@@ -52,6 +57,10 @@ AVISO_AO_DONO: Final = (
     "a contar daqui a 72 horas. Se não foi a loja que a escolheu, cancele já no painel, em «Segunda "
     "pessoa»."
 )
+
+#: A `confirmador_registar` procura o envio pelo principio desta chave. O dia, porque um aviso que o
+#: WhatsApp recusou volta a sair, tres dias depois.
+CHAVE_DO_AVISO: Final = "segunda_pessoa:{pedido}:aviso_ao_dono:{dia}"
 
 SQL_PROVAR: Final = "SELECT platform.confirmador_provar(%s, %s)"
 SQL_POR_AVISAR: Final = "SELECT platform.confirmador_por_avisar()"
@@ -77,7 +86,7 @@ def _avisar(
         return False
     pedido = str(linha[0])
     if orcamento.avisar_o_dono(
-        cursor, tenant_id, AVISO_AO_DONO, f"segunda_pessoa:{pedido}:aviso_ao_dono", agora, suprimido
+        cursor, tenant_id, AVISO_AO_DONO, CHAVE_DO_AVISO.format(pedido=pedido, dia=agora.date()), agora, suprimido
     ) is None:
         return False
     cursor.execute(SQL_AVISADO, (pedido,))

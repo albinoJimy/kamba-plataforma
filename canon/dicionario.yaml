@@ -29093,15 +29093,34 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.110"
-    conceito: "Provar o telefone"
-    canonico: "platform.confirmador_provar(codigo, contact_id)"
+    conceito: "Pedir e cancelar"
+    canonico: "platform.confirmador_pedir(resumo), platform.confirmador_cancelar()"
     literais:
-      - "platform.confirmador_provar(codigo, contact_id)"
+      - "platform.confirmador_pedir(resumo)"
+      - "platform.confirmador_cancelar()"
+    nomes:
+      - "platform.confirmador_pedir"
+      - "resumo"
+      - "platform.confirmador_cancelar"
+    nomes_nota:
+      - "INSERT"
+      - "UPDATE"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Provar o telefone"
+    canonico: "platform.confirmador_provar(resumo, contact_id)"
+    literais:
+      - "platform.confirmador_provar(resumo, contact_id)"
     nomes:
       - "platform.confirmador_provar"
-      - "codigo"
+      - "resumo"
       - "contact_id"
-    nomes_nota: []
+    nomes_nota:
+      - "provado"
+      - "ja_provado"
+      - "e_o_dono"
+      - "ja_confirma"
+      - "invalido"
     variantes_literais: []
   - seccao: "3.110"
     conceito: "Avisar o dono"
@@ -29125,7 +29144,22 @@ entradas:
       - "id"
     nomes_nota:
       - "kamba_batch"
+      - "sent"
+      - "delivered"
+      - "read"
+      - "provado"
       - "audit_log"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "O dono como confirmador"
+    canonico: "platform.confirmador_do_dono()"
+    literais:
+      - "platform.confirmador_do_dono()"
+    nomes:
+      - "platform.confirmador_do_dono"
+    nomes_nota:
+      - "kamba_batch"
+      - "payment_confirmers"
     variantes_literais: []
   - seccao: "3.110"
     conceito: "Retirar"
@@ -29140,6 +29174,7 @@ entradas:
       - "retirado"
       - "nao_existe"
       - "com_pagamentos"
+      - "com_retidos"
     variantes_literais: []
   - seccao: "3.110"
     conceito: "Página do painel"
@@ -29150,6 +29185,7 @@ entradas:
       - "COM_SEGUNDA_PESSOA"
       - "onboarding"
       - "web"
+      - "lote"
     variantes_literais: []
 
 tabelas:
@@ -31293,13 +31329,28 @@ tabelas:
     assinatura: "platform.cobranca_manual_em_conversa(p_charge_id)"
     seccao: "3.106"
     conceito: "Declaração ou resposta recente"
+  - nome: "confirmador_pedir"
+    esquema: "platform"
+    colunas:
+      - "resumo"
+    aberta: false
+    assinatura: "platform.confirmador_pedir(resumo)"
+    seccao: "3.110"
+    conceito: "Pedir e cancelar"
+  - nome: "confirmador_cancelar"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.confirmador_cancelar()"
+    seccao: "3.110"
+    conceito: "Pedir e cancelar"
   - nome: "confirmador_provar"
     esquema: "platform"
     colunas:
-      - "codigo"
+      - "resumo"
       - "contact_id"
     aberta: false
-    assinatura: "platform.confirmador_provar(codigo, contact_id)"
+    assinatura: "platform.confirmador_provar(resumo, contact_id)"
     seccao: "3.110"
     conceito: "Provar o telefone"
   - nome: "confirmador_por_avisar"
@@ -31325,6 +31376,13 @@ tabelas:
     assinatura: "platform.confirmador_registar(id)"
     seccao: "3.110"
     conceito: "Registar"
+  - nome: "confirmador_do_dono"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.confirmador_do_dono()"
+    seccao: "3.110"
+    conceito: "O dono como confirmador"
   - nome: "confirmador_retirar"
     esquema: "platform"
     colunas:

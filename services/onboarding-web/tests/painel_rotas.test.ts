@@ -112,7 +112,7 @@ function montar(fase?: string) {
     zonas: duplo("zonas"),
     pontos: duplo("pontos"),
     devolucoes: duplo("devolucoes"),
-    segundaPessoa: { ...(duplo("segundaPessoa") as object), ler: async () => ({ pessoas: [], pedido: null }) },
+    segundaPessoa: { ...(duplo("segundaPessoa") as object), ler: async () => ({ pessoas: [], pedido: null, parou: false }) },
     canal: duplo("canal"),
     social: duplo("social"),
     teste: duplo("teste"),

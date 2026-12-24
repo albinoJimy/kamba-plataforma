@@ -43,19 +43,25 @@ export interface PedidoEmCurso {
 export interface EstadoDaSegundaPessoa {
   readonly pessoas: readonly PessoaQueConfirma[];
   readonly pedido: PedidoEmCurso | null;
+  /** O último registo não chegou ao fim, e não foi o dono que o cancelou. */
+  readonly parou: boolean;
 }
+
+/** `com_retidos`: o que falta fechar está à espera da KAMBÁ, e não do dono. */
+export type DesfechoDaRetirada = "retirado" | "nao_existe" | "com_pagamentos" | "com_retidos";
 
 export interface SegundaPessoaDoPainel {
   ler(tenantId: string): Promise<EstadoDaSegundaPessoa>;
   /** O código novo, ou `null` se já há uma pessoa à espera. */
   pedir(tenantId: string): Promise<string | null>;
   cancelar(tenantId: string): Promise<boolean>;
-  retirar(tenantId: string, dono: string, contactId: string): Promise<"retirado" | "nao_existe" | "com_pagamentos">;
+  retirar(tenantId: string, dono: string, contactId: string): Promise<DesfechoDaRetirada>;
 }
 
-/** Um código em `XXXX-XXXX`. */
+/** Um código em `XXXX-XXXX`, sempre com um algarismo: sem ele, «equipa bermudas» lia-se como um código. */
 export function novoCodigo(): string {
   const letras = Array.from({ length: 8 }, () => ALFABETO[randomInt(ALFABETO.length)]).join("");
+  if (!/[2-9]/.test(letras)) return novoCodigo();
   return `${letras.slice(0, 4)}-${letras.slice(4)}`;
 }
 
@@ -78,22 +84,13 @@ export const SQL_SEGUNDA_PEDIDO = `
   SELECT r.estado, r.prazo FROM platform.payment_confirmer_requests r
    WHERE r.estado IN ('provado', 'em_espera') OR (r.estado = 'pedido' AND r.prazo > now())
 `;
-/** O código anterior deixa de servir. Uma pessoa que já escreveu o seu fica, e o `INSERT` recusa. */
-export const SQL_SEGUNDA_LARGAR_CODIGO = `
-  UPDATE platform.payment_confirmer_requests SET estado = 'cancelado', decidido_at = now()
-   WHERE estado = 'pedido'
-`;
-/** `$1` o tenant, `$2` o resumo do código. Uma hora: *proposta*. */
-export const SQL_SEGUNDA_PEDIR = `
-  INSERT INTO platform.payment_confirmer_requests (tenant_id, codigo_resumo, prazo)
-  VALUES ($1::uuid, $2, now() + interval '1 hour')
-  ON CONFLICT DO NOTHING
-  RETURNING id
-`;
-export const SQL_SEGUNDA_CANCELAR = `
-  UPDATE platform.payment_confirmer_requests SET estado = 'cancelado', decidido_at = now()
-   WHERE estado IN ('pedido', 'provado', 'em_espera')
-  RETURNING id
+/** `$1` o resumo do código. Uma hora, e o anterior deixa de servir; `false` se já há uma pessoa à espera. */
+export const SQL_SEGUNDA_PEDIR = "SELECT platform.confirmador_pedir($1) AS feito";
+export const SQL_SEGUNDA_CANCELAR = "SELECT platform.confirmador_cancelar() AS feito";
+/** O último pedido parou sozinho, no fim da espera: a pessoa mudou de número ou apagou os dados. */
+export const SQL_SEGUNDA_PAROU = `
+  SELECT u.estado = 'cancelado' AND u.contact_id IS NOT NULL AND u.decidido_at >= u.prazo AS parou
+    FROM platform.payment_confirmer_requests u ORDER BY u.criado_at DESC, u.id DESC LIMIT 1
 `;
 /** `$1` o contacto, `$2` o dono do caso da sessão, para a auditoria. */
 export const SQL_SEGUNDA_RETIRAR = `
@@ -124,26 +121,27 @@ export function segundaPessoaPeloPool(pool: { connect(): Promise<Ligacao> }): Se
       noTenant(tenantId, async (c) => {
         const pessoas = (await c.query(SQL_SEGUNDA_PESSOAS)).rows;
         const [pedido] = (await c.query(SQL_SEGUNDA_PEDIDO)).rows;
+        const parou = (await c.query(SQL_SEGUNDA_PAROU)).rows[0]?.["parou"] === true;
         return {
           pessoas: pessoas.map((p) => ({ contactId: String(p["contact_id"]), desde: p["desde"] as Date })),
           pedido:
             pedido === undefined
               ? null
               : { estado: pedido["estado"] as PedidoEmCurso["estado"], prazo: pedido["prazo"] as Date },
+          parou,
         };
       }),
     pedir: (tenantId) =>
       noTenant(tenantId, async (c) => {
         const codigo = novoCodigo();
-        await c.query(SQL_SEGUNDA_LARGAR_CODIGO);
-        const { rows } = await c.query(SQL_SEGUNDA_PEDIR, [tenantId, resumoDoCodigo(codigo)]);
-        return rows.length === 1 ? codigo : null;
+        const { rows } = await c.query(SQL_SEGUNDA_PEDIR, [resumoDoCodigo(codigo)]);
+        return rows[0]?.["feito"] === true ? codigo : null;
       }),
-    cancelar: (tenantId) => noTenant(tenantId, async (c) => (await c.query(SQL_SEGUNDA_CANCELAR)).rows.length > 0),
+    cancelar: (tenantId) => noTenant(tenantId, async (c) => (await c.query(SQL_SEGUNDA_CANCELAR)).rows[0]?.["feito"] === true),
     retirar: (tenantId, dono, contactId) =>
       noTenant(tenantId, async (c) => {
         const { rows } = await c.query(SQL_SEGUNDA_RETIRAR, [contactId, dono]);
-        return rows[0]?.["desfecho"] as "retirado" | "nao_existe" | "com_pagamentos";
+        return rows[0]?.["desfecho"] as DesfechoDaRetirada;
       }),
   };
 }
@@ -155,6 +153,8 @@ const TEXTOS = {
   nao_existe: "Esta pessoa já não confirma pagamentos. Recarregue a página.",
   com_pagamentos:
     "Há pagamentos por confirmar que precisam desta pessoa. Feche-os primeiro, ou registe outra pessoa antes de retirar esta.",
+  com_retidos:
+    "Há pagamentos que a KAMBÁ está a verificar e que ainda podem precisar desta pessoa. Pode retirá-la quando a verificação acabar, ou registar outra antes.",
 } as const;
 
 const DATA = new Intl.DateTimeFormat("pt-PT", { timeZone: "Africa/Luanda", dateStyle: "short", timeStyle: "short" });
@@ -190,19 +190,21 @@ function botao(caminho: string, rotulo: string, pessoa = ""): string {
   return `<form class="segunda" data-caminho="/painel/segunda-pessoa${caminho}" data-pessoa="${escapar(pessoa)}"><button type="submit">${rotulo}</button> <span class="saida" role="status"></span></form>`;
 }
 
-function emCurso(p: PedidoEmCurso | null): string {
+function emCurso({ pedido: p, parou }: EstadoDaSegundaPessoa): string {
   if (p?.estado === "em_espera") {
     return `<p>Uma pessoa já escreveu o código. Começa a confirmar em ${escapar(DATA.format(p.prazo))}. Se não foi a loja que a escolheu, cancele.</p>${botao("/cancelar", "Cancelar")}`;
   }
   if (p?.estado === "provado") {
-    return `<p>Uma pessoa já escreveu o código. As 72 horas de espera começam quando receber o aviso: escreva «olá» à loja, no WhatsApp, do seu telefone. Se não foi a loja que a escolheu, cancele.</p>${botao("/cancelar", "Cancelar")}`;
+    return `<p>Uma pessoa já escreveu o código. As 72 horas de espera começam quando receber o aviso: escreva «olá» à loja, no WhatsApp, do seu telefone. Se tiver uma conversa aberta com um colega, ela tem de acabar primeiro. Se não foi a loja que a escolheu, cancele.</p>${botao("/cancelar", "Cancelar")}`;
   }
   const porUsar =
     p === null
-      ? ""
+      ? parou
+        ? '<p class="aviso">O último registo não chegou ao fim: a pessoa mudou de número ou apagou os dados dela. Peça outro código.</p>'
+        : ""
       : `<p>Há um código por usar, que serve até ${escapar(DATA.format(p.prazo))}. Se pedir outro, esse deixa de servir.</p>`;
   return `${porUsar}<p>Peça um código e dê-o à pessoa. Ela escreve-o à loja no WhatsApp, do telefone dela. A loja avisa-o a si, e a pessoa começa a confirmar 72 horas depois.</p>
-<div id="novo" hidden><p>A pessoa escreve à loja, dentro de uma hora:</p><p><strong id="codigo"></strong></p><p>O código não volta a aparecer.</p></div>
+<div id="novo" hidden><p>A pessoa escreve à loja, dentro de uma hora:</p><p><strong id="codigo"></strong></p><p>O código não volta a aparecer. Se ela estiver a falar com um colega da loja, o código só serve depois de essa conversa acabar.</p></div>
 ${botao("", "Pedir um código")}`;
 }
 
@@ -222,7 +224,7 @@ export function paginaDaSegundaPessoa(nonce: string, e: EstadoDaSegundaPessoa): 
     `<p>Os pagamentos maiores por transferência ou em dinheiro pedem duas confirmações: a sua e a de outra pessoa da loja.</p>
 ${pessoas}
 <h2>Registar uma pessoa</h2>
-${emCurso(e.pedido)}`,
+${emCurso(e)}`,
     `<script nonce="${escapar(nonce)}">${GUIAO_DA_SEGUNDA_PESSOA}</script>`,
   );
 }

@@ -22,18 +22,19 @@ import { cunharSessao, NOME_DO_COOKIE_DO_PAINEL, novaSessao, RevogacoesEmMemoria
 const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CASO = "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a";
 const PESSOA = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
+const OUTRA = "0d0d0d0d-0d0d-4d0d-8d0d-0d0d0d0d0d0d";
 const CHAVE = new Uint8Array(32).fill(7);
 const AGORA = new Date("2026-12-24T09:00:00.000Z");
 const PRAZO = new Date("2026-12-27T09:30:00.000Z");
 const SESSAO = novaSessao(TENANT, CASO, AGORA);
 const COOKIE = `${NOME_DO_COOKIE_DO_PAINEL}=${cunharSessao(SESSAO, CHAVE)}`;
 
-function montar(estado: EstadoDaSegundaPessoa, porta: Partial<SegundaPessoaDoPainel> = {}, ligada = true) {
+function montar(visto: Omit<EstadoDaSegundaPessoa, "parou"> & { parou?: boolean }, porta: Partial<SegundaPessoaDoPainel> = {}, ligada = true) {
   const feito: unknown[][] = [];
   const metricas = new MetricasDoPainel();
   const revogacoes = new RevogacoesEmMemoria();
   const segundaPessoa: SegundaPessoaDoPainel = {
-    ler: async () => estado,
+    ler: async () => ({ parou: false, ...visto }),
     pedir: async (...a) => (feito.push(["pedir", ...a]), "7KQ4-M2XD"),
     cancelar: async (...a) => (feito.push(["cancelar", ...a]), true),
     retirar: async (...a) => (feito.push(["retirar", ...a]), "retirado"),
@@ -60,6 +61,8 @@ test("KAM-433: a página diz o que falta em cada estado, com a hora de Luanda", 
   assert.match(espera, /Cancelar/);
   assert.doesNotMatch(espera, /Pedir um código/);
   assert.match(await montar({ pessoas: [], pedido: { estado: "provado", prazo: PRAZO } }).pagina(), /escreva «olá» à loja/);
+  assert.match(await montar({ pessoas: [], pedido: null, parou: true }).pagina(), /não chegou ao fim/);
+  assert.doesNotMatch(vazia, /não chegou ao fim/);
   const activa = await montar({ pessoas: [{ contactId: PESSOA, desde: PRAZO }], pedido: null }).pagina();
   assert.doesNotMatch(activa, /Falta registar/);
   assert.match(activa, new RegExp(`data-pessoa="${PESSOA}"`));
@@ -75,11 +78,12 @@ test("KAM-433: o código sai na resposta, e cada acção vai ao tenant e ao dono
 
 test("KAM-433: cada recusa diz porquê, e nada se grava", async () => {
   const p = montar({ pessoas: [], pedido: null }, {
-    pedir: async () => null, cancelar: async () => false, retirar: async () => "com_pagamentos" });
+    pedir: async () => null, cancelar: async () => false, retirar: async (_t, _d, p) => (p === PESSOA ? "com_pagamentos" : "com_retidos") });
   for (const [caminho, corpo, estado, texto] of [
     ["", {}, 409, /Já há uma pessoa à espera/],
     ["/cancelar", {}, 409, /Não há nenhum pedido/],
     ["/retirar", { pessoa: PESSOA }, 409, /pagamentos por confirmar/],
+    ["/retirar", { pessoa: OUTRA }, 409, /KAMBÁ está a verificar/],
     ["/retirar", { pessoa: "x' OR 1=1" }, 404, /já não confirma/],
     ["/retirar", {}, 404, /já não confirma/],
   ] as const) {
@@ -104,6 +108,8 @@ test("KAM-433: só JSON, e uma sessão revogada ou a flag desligada não gravam"
 test("KAM-433: o código não tem caracteres que se confundam, e o resumo é o que o AGR calcula", () => {
   const codigos = Array.from({ length: 200 }, novoCodigo);
   for (const c of codigos) assert.match(c, /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/);
+  // Dois mil: um em cerca de cem saía sem algarismo nenhum.
+  for (const c of Array.from({ length: 2_000 }, novoCodigo)) assert.match(c, /[2-9]/);
   assert.equal(new Set(codigos).size, 200);
   assert.equal(resumoDoCodigo("7KQ4-M2XD"), createHash("sha256").update("7KQ4M2XD").digest("hex"));
 });

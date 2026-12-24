@@ -3846,7 +3846,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     const segundaPessoa = {
       ler: async (tenant: string) => {
         tenantsDaSegunda.push(tenant);
-        return { pessoas: [{ contactId: pessoaDo(tenant), desde: agora }], pedido: null };
+        return { pessoas: [{ contactId: pessoaDo(tenant), desde: agora }], pedido: null, parou: false };
       },
       pedir: async (tenant: string) => {
         tenantsDaSegunda.push(tenant);

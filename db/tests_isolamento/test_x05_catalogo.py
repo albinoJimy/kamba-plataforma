@@ -1708,8 +1708,11 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: da `0084`: o `kamba_app` nao tem `UPDATE` na `acertado_at`, e o `EXECUTE`
     #: e so dele. `../tests/test_marca_de_acerto_schema.py` mede o `42501`.
     #: KAM-433: a segunda pessoa que confirma pagamentos. Cada papel tem o seu passo, e
-    #: nenhum tem os tres: o AGR prova e avisa, o lote regista, o painel retira.
+    #: nenhum tem os tres: o painel pede e retira, o AGR prova e avisa, o lote regista.
     SEGUNDA_PESSOA_NA_ALLOWLIST = (
+        "platform.confirmador_pedir(p_codigo_resumo text)",
+        "platform.confirmador_cancelar()",
+        "platform.confirmador_do_dono()",
         "platform.confirmador_provar(p_codigo_resumo text, p_contact_id uuid)",
         "platform.confirmador_por_avisar()",
         "platform.confirmador_avisado(p_id uuid)",

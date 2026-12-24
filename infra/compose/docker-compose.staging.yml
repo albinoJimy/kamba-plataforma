@@ -1372,6 +1372,8 @@ services:
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).
       KAMBA_PAUSA_COM_PRAZO: ligada
+      # KAM-433: o dono e a segunda pessoa passam a confirmar pagamentos; a mesma flag do painel.
+      COM_SEGUNDA_PESSOA: "1"
       # `kamba_batch` (a fila atravessa tenants, e as varreduras de T&S) e
       # `kamba_app` (a decisao humana de screening, dentro do `comTenant` do
       # tenant do caso, e o consumidor de T&S, KAM-200).
