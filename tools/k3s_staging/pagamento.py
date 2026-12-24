@@ -35,6 +35,9 @@ TEMPO_S = 1200
 MEDICAO = r'''
 ACTOR = "medicao-KAM-400"
 NUMERARIO = "pagamento.numerario_loja"
+# O que sai por evento espera ate 120 s pela entrega da mensagem anterior (KAM-361), que a um numero ficticio nunca
+# chega, e so depois tenta outra vez: mediu-se 2 min 40 s.
+ESPERA_DO_EVENTO_S = 240
 
 
 def definicoes_de_pagamento():
@@ -79,7 +82,7 @@ def saida_com(cliente, trecho, desde):
         return [" ".join(bytes.fromhex(l[0]).decode().split()) for l in sql(
             "/*q:saidas*/ SELECT encode(convert_to(texto, 'UTF8'), 'hex') FROM platform.agent_replies "
             "WHERE contact_id = '%s' AND criado_at > '%s';" % (cliente.contacto, desde))]
-    return esperar(lambda: [t for t in textos() if trecho in t], 60) or []
+    return esperar(lambda: [t for t in textos() if trecho in t], ESPERA_DO_EVENTO_S) or []
 
 
 def ate_ao_resumo(cliente):
