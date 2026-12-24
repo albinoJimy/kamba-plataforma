@@ -14,7 +14,8 @@ from kamba_yaml import YamlSubsetError
 from . import (
     aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, dados_do_cliente, definicoes,
     dias_marcados, entregas, escolhas, fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint,
-    lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, reembolsos, reserva_cli, revisao, stock, valores,
+    lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, reembolsos, reserva_cli, revisao, stock,
+    textos_da_compra, valores,
     yaml_estrito,
 )
 from .ambiente import AMBIENTES
@@ -74,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(y)
     k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
     jornada.argumentos(k)
+    x = comandos.add_parser("textos-da-compra", help="numerario, prazo passado, ver o carrinho e esvaziar em staging, no no: medicao, nao gate (KAM-471)")
+    jornada.argumentos(x)
     d = comandos.add_parser("dados-do-cliente", help="o nome e o numero antes da encomenda em staging, no no: medicao, nao gate (KAM-394)")
     jornada.argumentos(d)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
@@ -147,6 +150,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return revisao.comando(raiz, opcoes)
         if opcoes.comando == "carrinho-guardado":
             return carrinho_guardado.comando(raiz, opcoes)
+        if opcoes.comando == "textos-da-compra":
+            return textos_da_compra.comando(raiz, opcoes)
         if opcoes.comando == "dados-do-cliente":
             return dados_do_cliente.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
