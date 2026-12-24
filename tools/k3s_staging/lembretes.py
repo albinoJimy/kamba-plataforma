@@ -2,7 +2,8 @@
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e limpa o contacto sintetico no fim. A vertical de Servicos nao
 esta ligada, e por isso as marcacoes sao da medicao: um servico, um recurso e duas marcacoes na loja de ensaio, escritos
-na base e apagados no fim. **Troca o Pod do COM uma vez**, que e o reinicio, e demora ate dez minutos.
+na base e apagados no fim. O COM so confirma dentro do limite `marcacoes_mes`, que a loja nao tem: a medicao poe-no no
+modulo que ela ja tem (`vendedor`), so enquanto confirma as duas, e a vertical de Servicos nao se liga. **Troca o Pod do COM uma vez**, que e o reinicio, e demora ate dez minutos.
 
 1. um processo do COM confirma duas marcacoes: cada uma deixa um lembrete, e a promessa do aviso e verdadeira;
 2. outro cancela a segunda, e o lembrete dela sai da fila;
@@ -44,7 +45,7 @@ def operar(cliente, operacao, ident):
     except (IndexError, ValueError):
         raise Falhou("o condutor das marcacoes nao respondeu (codigo %d)" % feito.returncode)
     if r.get("tipo") != "ok":
-        raise Falhou("o COM recusou %s (%s)" % (operacao, r.get("tipo")))
+        raise Falhou("o COM recusou %s (%s)" % (operacao, r.get("erro") or r.get("tipo")))
     return r["valor"]
 
 
@@ -52,6 +53,20 @@ def lembrete(marcacao):
     linhas = sql("/*q:lembrete*/ SELECT estado, coalesce(motivo, '') FROM platform.reminders "
                  "WHERE tenant_id = '%s' AND referencia_id = '%s';" % (TENANT, marcacao))
     return linhas[0] if linhas else None
+
+
+def dar_o_limite():
+    """Duas marcacoes, e nao mais. So se a loja ainda o nao tiver: um limite dela nao se toca."""
+    dado = um("/*q:dar-limite*/ UPDATE platform.entitlements SET limites = limites || '{\"marcacoes_mes\": 2}'::jsonb "
+              "WHERE tenant_id = '%s' AND modulo = 'vendedor' AND ativo AND NOT EXISTS (SELECT 1 FROM platform.entitlements e "
+              "WHERE e.tenant_id = '%s' AND e.limites ? 'marcacoes_mes') RETURNING modulo;" % (TENANT, TENANT))
+    if not dado:
+        raise Falhou("a loja ja tem o limite das marcacoes, ou nao tem o modulo vendedor: a medicao nao lhe toca")
+
+
+def retirar_o_limite():
+    sql("/*q:retirar-limite*/ UPDATE platform.entitlements SET limites = limites - 'marcacoes_mes' "
+        "WHERE tenant_id = '%s' AND modulo = 'vendedor';" % TENANT)
 
 
 def semear(cliente):
@@ -74,8 +89,11 @@ def desfazer(cliente):
     sql("/*q:desfazer*/ BEGIN; DELETE FROM platform.reminders WHERE contact_id = '%s'; "
         "DELETE FROM servicos.bookings WHERE contact_id = '%s'; "
         "DELETE FROM servicos.resources WHERE tenant_id = '%s' AND nome = '%s'; "
-        "DELETE FROM servicos.services WHERE tenant_id = '%s' AND nome = '%s'; COMMIT;"
-        % (cliente.contacto, cliente.contacto, TENANT, nome, TENANT, nome))
+        "DELETE FROM servicos.services WHERE tenant_id = '%s' AND nome = '%s'; "
+        "DELETE FROM platform.usage_ledger WHERE tenant_id = '%s' AND idempotency_key LIKE 'servicos:hold:%s:%%'; "
+        "DELETE FROM platform.tenant_usage u WHERE u.tenant_id = '%s' AND u.chave_limite = 'marcacoes_mes' AND NOT EXISTS "
+        "(SELECT 1 FROM platform.usage_ledger l WHERE l.tenant_id = u.tenant_id AND l.chave_limite = u.chave_limite); COMMIT;"
+        % (cliente.contacto, cliente.contacto, TENANT, nome, TENANT, nome, TENANT, cliente.contacto, TENANT))
     emitir("reposicao", True, contact_id=cliente.contacto)
 
 
@@ -94,8 +112,10 @@ def trocar_o_pod():
 def medir_os_lembretes():
     cliente = Cliente()
     cliente.consentir("ola")
+    dar_o_limite()
     try:
         lembrada, cancelada = [operar(cliente, "confirmar", h) for h in semear(cliente)]
+        retirar_o_limite()
         ids = [m["marcacao"]["bookingId"] for m in (lembrada, cancelada)]
         exigir("marcar deixa o lembrete e promete o aviso", [m["lembrete"] for m in (lembrada, cancelada)] == [True, True] and
                [lembrete(i) for i in ids] == [["pendente", ""]] * 2, "nao marcou, ou nao prometeu", marcacoes=ids)
@@ -117,6 +137,7 @@ def medir_os_lembretes():
                chave=chave, saida=[{"outbound_id": l[0], "estado": l[1], "codigo": l[2] or None, "desfecho": de(l)} for l in linhas])
         exigir("a cancelada nao deixa nada", lembrete(ids[1]) == ["cancelado", ""], "a cancelada mexeu-se")
     finally:
+        retirar_o_limite()
         desfazer(cliente)
 '''
 
