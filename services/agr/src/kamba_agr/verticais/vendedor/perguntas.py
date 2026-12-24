@@ -51,6 +51,8 @@ _DECLARADAS: Final = (
         textos=("remover_qual",),
     ),
     Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
+    # Uma opcao so, que volta a ler os pontos: nao se pode seguir por ela sem o toque.
+    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler",)),
     Pergunta(
         "ponto",
         LISTA,
@@ -91,7 +93,6 @@ _DECLARADAS: Final = (
             "pagamento_indisponivel",
             "sem_pedidos",
             "sem_pontos",
-            "ponto_por_ler",
             "sem_meios",
             "nao_ha_outra",
             "ja_nao_muda",
@@ -157,6 +158,7 @@ _DO_ID: Final = {
     "cart:alterar:": "carrinho_alterar",
     "cart:remover:": "carrinho_remover",
     "cart:ver:": "tirar_ou_manter",
+    "cart:abrir:": "ver_o_carrinho",
     "ponto:": "ponto",
     "meio:": "meio",
     "forma:": "mudar_de_meio",

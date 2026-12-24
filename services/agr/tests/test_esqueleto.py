@@ -169,7 +169,7 @@ ANTES: dict[str, frozenset[tuple[str, str, str | None]]] = {
             ("classify", "degraded_menu", "menu"),
             ("classify", "handoff_prepare", "human"),
             ("classify", "order_status", "status"),
-            # KAM-409: o «Retomar pagamento».
+            # KAM-409: o «Ver como pagar».
             ("classify", "payment_resume", "pay"),
             ("payment_resume", "send", None),
             ("classify", "retrieve", "search"),

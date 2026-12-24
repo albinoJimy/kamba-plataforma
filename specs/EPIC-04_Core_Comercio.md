@@ -88,6 +88,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-451](tickets/KAM-451.md) | Repetir a criação de uma encomenda que já existe devolve-a, em vez de a recusar por stock ou por preço | fix | S | P1 | — |
 | [KAM-452](tickets/KAM-452.md) | Muitas confirmações ao mesmo tempo não podem parar o COM | fix | S | P1 | KAM-451 |
 | [KAM-454](tickets/KAM-454.md) | Mudar o nome ou a categoria de um produto deixa linha no registo de auditoria | fix | S | P2 | — |
+| [KAM-472](tickets/KAM-472.md) | O lembrete de uma marcação deixa de chegar de noite | fix | S | P2 | KAM-438 |
 
 ---
 

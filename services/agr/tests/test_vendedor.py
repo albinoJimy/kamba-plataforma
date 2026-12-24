@@ -249,7 +249,7 @@ class TestContratoDoGrafo(unittest.TestCase):
         """
         nos = tabela.nos_do_compilado(self.grafo)
         # Vinte e cinco desde o KAM-220: o `quote_request` do Orcamento expresso.
-        # Vinte e seis desde o KAM-409: o `payment_resume` do «Retomar pagamento».
+        # Vinte e seis desde o KAM-409: o `payment_resume` do «Ver como pagar».
         self.assertEqual(len(nos), 26)
         do_concierge = ("draft_prepare", "draft_wait")
         do_degradado = ("degraded_menu",)

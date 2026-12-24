@@ -424,7 +424,7 @@ class TestMudar(ComMeios):
     def test_pela_consulta_do_pedido(self) -> None:
         self.encomendar("transferencia")
         self.diz("como está a minha encomenda?")
-        self.assertEqual(self.titulos, ["Retomar pagamento", "Mudar pagamento", "Falar com um colega"])
+        self.assertEqual(self.titulos, ["Ver como pagar", "Mudar pagamento", "Falar com um colega"])
         self.toca(f"forma:{NUMERO}")
         self.assertEqual(self.texto, T["mudar_para"])
         self.assertEqual(self.titulos, ["Multicaixa Express", "Numerário na loja"])
@@ -435,7 +435,7 @@ class TestMudar(ComMeios):
         self.encomendar("transferencia")
         self.com.meios = ["transferencia"]
         self.diz("como está a minha encomenda?")
-        self.assertEqual(self.titulos, ["Retomar pagamento", "Falar com um colega"])
+        self.assertEqual(self.titulos, ["Ver como pagar", "Falar com um colega"])
         self.toca(f"forma:{NUMERO}")
         self.assertEqual(self.texto, T["nao_ha_outra"])
 
@@ -577,9 +577,23 @@ class TestPagoENumerario(unittest.TestCase):
                 texto = self.entregar(lida, envelope_manual())
                 self.assertEqual(
                     texto,
-                    f"{inicio}\n\nPedido: {NUMERO_PUBLICO}\nValor a pagar: 24 500 Kz\n"
-                    "Pode pagar até: 03/12/2026 às 14h30",
+                    f"{inicio}\n\nPedido: {NUMERO_PUBLICO}\nValor a pagar: 24 500 Kz",
                 )
+
+    def test_em_numerario_nao_ha_prazo(self) -> None:
+        """KAM-471: a cobranca tem 24 h por dentro, e nada fecha o pedido por elas passarem."""
+        for metodo, sai in (("cod", 1), ("manual", 0)):
+            with self.subTest(metodo):
+                lida = leitura_manual(metodo=metodo, valida_ate="2026-12-02T09:59:59.000Z")
+                outbound = OutboundEspiao()
+                consumidor = monta(com_conversa(), encomendas=EncomendaFixa(lida), outbound=outbound)
+                asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+                self.assertEqual(len(outbound.chamadas), sai)
+
+    def test_pago_em_numerario_nao_promete_preparar(self) -> None:
+        for meio in handlers.TEXTOS_DO_NUMERARIO:
+            texto = self.entregar(self.lida(meioPagamento=meio), envelope_de_paga(), meios=True)
+            self.assertEqual(texto.splitlines()[1:], [f"Pedido: {NUMERO_PUBLICO}", "Valor recebido: 24 500 Kz", "O pedido está pago."])
 
     def test_a_cobranca_do_meio_que_ja_se_trocou_nao_se_manda(self) -> None:
         """Vem a do meio novo a seguir; esta vai anular-se."""

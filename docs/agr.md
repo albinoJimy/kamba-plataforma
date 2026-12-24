@@ -1325,8 +1325,9 @@ sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por conclui
 
 - **Uma só mostra-se logo**, com o número, o estado e o total. **Várias saem em lista**, com as por pagar primeiro, até
   cinco; se houver mais, o texto di-lo, e a referência escrita chega às outras.
-- **«Retomar pagamento» só num pedido `aguarda_pagamento`.** Volta a mostrar a cobrança que já existe (a referência
-  Multicaixa, ou as instruções da conta), lida nesse instante. Não cria outra. Passado o prazo, di-lo e oferece um colega.
+- **«Ver como pagar» só num pedido `aguarda_pagamento`.** Volta a mostrar a cobrança que já existe (a referência
+  Multicaixa, ou as instruções da conta), lida nesse instante. Não cria outra. **Passado o prazo, di-lo logo na lista e
+  no pedido**, só com o botão do colega (KAM-471); em numerário não há prazo.
 - **O «paguei» com dois ou mais por pagar** mostra essa lista no lugar da pergunta escrita. O toque declara o pagamento
   desse pedido; se a cobrança não for das que se declaram, mostra o pedido, sem voltar a oferecer o pagamento a quem
   diz que pagou. Escrever «o segundo» ou «paguei o segundo» vale o mesmo, só enquanto a pergunta estiver por responder.
@@ -1347,7 +1348,7 @@ mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
 - **A morada nunca passa pelo modelo.** Cada linha é um *fact* `store_line` inteiro (dicionário §3.97), e a guarda de saída
   só deixa passar o número da linha do contacto.
 - **Uma queda do COM continua a ser a do KAM-459.** Se só a leitura do ponto passar o prazo, a encomenda não nasce, o cliente
-  sabe-o, e o botão volta.
+  sabe-o, e o botão volta. Antes do «Confirmar», sai «Ver o carrinho» (`cart:abrir:`), que lê os pontos outra vez (KAM-471).
 
 **Antes de a ligar num ambiente, conta-se quem ela calava.** Uma loja sem ponto nenhum deixa de poder registar encomendas, e o
 cliente fica com o botão do colega (é a linha «Permanente» do ticket). Em `staging`, o `k3s_staging levantamento` dá essas lojas
@@ -1370,14 +1371,15 @@ devolve no `propose-cart` e os confere no `create-order`:
 - **Um meio desligado entretanto não cria**, e mostram-se os que há. Se o preço também mudou, volta primeiro o «Confirmar».
 - **Mudar de ideias é tocar noutro botão da mesma pergunta**, ou no «Mudar pagamento» da consulta do pedido
   (`forma:{numero_publico}`). O COM grava a escolha e o serviço de pagamentos troca a cobrança; aqui só se diz que os dados
-  anteriores já não servem, com o «Retomar pagamento» ao lado: quem muda e volta atrás antes da troca não recebe outra
+  anteriores já não servem, com o «Ver como pagar» ao lado: quem muda e volta atrás antes da troca não recebe outra
   mensagem. Entre a escolha e a troca, os dados do meio antigo não se mandam. Depois do «paguei», ou com a cobrança vencida,
   já não se muda.
 - **Só uma frase que é o nome de um meio responde à pergunta** («por transferência, por favor»). «Transferência feita» e «qual
   é o IBAN?» seguem o caminho de sempre, e depois de encomendar a pergunta acabou.
 - **Se a primeira tentativa criou o pedido e não respondeu**, e o cliente toca noutro meio, diz-se com qual ficou registado e
   dá-se o «Mudar pagamento».
-- **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor, o prazo e o pedido.
+- **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor e o pedido, sem prazo, e o aviso de pago
+  diz «está pago» sem prometer preparar (KAM-471). «Mudar pagamento» continua a recusar passadas as 24 h da cobrança.
 - **O aviso de pago leva o pedido, o valor recebido e o estado**, lidos no COM. Sem um dos dois números sai o texto antigo.
 
 A mudança vai por uma porta das `Dependencias` (`meios_da_encomenda.py`) e não por uma tool: nenhum modelo a vê, só um toque

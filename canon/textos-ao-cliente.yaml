@@ -120,7 +120,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.carrinho_largado"
 
   - id: vendedor_cancelar_aviso_continua
-    texto: "O que já tinha encomendado continua registado, e não o consigo cancelar por aqui. Para isso, pode falar com um colega da loja."
+    texto: "O que já tinha pedido continua registado, e não o consigo cancelar por aqui. Para isso, pode falar com um colega da loja."
     accao_seguinte: "falar com um colega da loja"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CANCELAMENTO.aviso_continua"
@@ -300,7 +300,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.fora_da_loja"
 
   - id: com_lembrete_do_carrinho
-    texto: "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Largar carrinho». Para não receber mais mensagens, responda PARAR."
+    texto: "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Largar carrinho». Se responder PARAR, deixa de receber todas as mensagens do assistente, incluindo as dos seus pedidos."
     accao_seguinte: "tocar em «Ver o carrinho» ou em «Largar carrinho», ou responder PARAR"
     copias:
       - "services/com/src/carrinhos/lembrete.ts#TEXTO_DO_LEMBRETE"
@@ -385,7 +385,7 @@ textos:
   # so com KAMBA_CONSULTA_DA_ENCOMENDA=ligada (ligada no compose de staging), menos os dois
   # ultimos, que respondem a um toque num botao que ja esteja no ecra.
   - id: vendedor_consulta_sem_pedidos
-    texto: "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, envie-me a referência dele. Se precisar de ajuda, pode falar com um colega da loja."
+    texto: "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, envie-me o número do pedido. Se precisar de ajuda, pode falar com um colega da loja."
     accao_seguinte: "enviar a referência de um pedido já fechado, ou tocar em «Falar com um colega»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.sem_pedidos"
@@ -397,13 +397,13 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.escolha_o_pedido"
 
   - id: vendedor_consulta_ha_mais_pedidos
-    texto: "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me a referência de outro."
+    texto: "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me o número do pedido que procura."
     accao_seguinte: "escolher um pedido na lista, ou enviar a referência de outro"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.ha_mais_pedidos"
 
   - id: vendedor_consulta_qual_pagou
-    texto: "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na lista, envie-me a referência."
+    texto: "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na lista, envie-me o número do pedido."
     accao_seguinte: "escolher na lista o pedido que pagou, ou enviar a referência"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.qual_pagou"
@@ -430,7 +430,7 @@ textos:
   # `KAMBA_PONTOS_DE_LEVANTAMENTO`. As linhas «Levantar em:», «Morada:», «Horário:», «Contacto da
   # loja:» e «Previsão para levantar:» sao *facts* da loja (dicionario §3.97), e nao textos daqui.
   - id: vendedor_qual_ponto
-    texto: "Onde quer levantar a encomenda? Escolha o ponto na lista."
+    texto: "Onde quer levantar o pedido? Escolha o ponto na lista."
     accao_seguinte: "escolher um ponto na lista da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.qual_ponto"
@@ -442,19 +442,19 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.ponto_indisponivel"
 
   - id: vendedor_sem_pontos
-    texto: "A loja ainda não indicou onde se levantam as encomendas, e por isso não consigo registar o pedido por aqui. Pode falar com um colega da loja."
+    texto: "A loja ainda não indicou onde se levantam os pedidos, e por isso não consigo registar o seu por aqui. Pode falar com um colega da loja."
     accao_seguinte: "falar com um colega, no botão da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.sem_pontos"
 
   - id: vendedor_ponto_por_ler
-    texto: "Não consegui confirmar agora onde se levanta a encomenda. Escreva «ver carrinho» daqui a pouco para tentar outra vez, ou pode falar com um colega da loja."
-    accao_seguinte: "escrever «ver carrinho», ou falar com um colega no botão"
+    texto: "Não consegui confirmar agora onde se levanta o pedido. Toque em «Ver o carrinho» daqui a pouco para tentar outra vez, ou pode falar com um colega da loja."
+    accao_seguinte: "tocar em «Ver o carrinho» daqui a pouco, ou falar com um colega, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.ponto_por_ler"
 
   - id: vendedor_levantamento_por_confirmar_outra_vez
-    texto: "Não consegui registar o pedido agora, e nada foi encomendado. Pode confirmar outra vez no botão."
+    texto: "Não consegui registar o pedido agora. Pode confirmar outra vez no botão."
     accao_seguinte: "tocar outra vez em Confirmar, no botão da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.por_confirmar_outra_vez"
@@ -469,7 +469,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.qual_meio"
 
   - id: vendedor_meio_meio_indisponivel
-    texto: "Essa forma de pagamento já não está disponível nesta loja, e nada foi encomendado."
+    texto: "Essa forma de pagamento já não está disponível nesta loja, e o pedido ainda não ficou registado."
     accao_seguinte: "escolher outra forma de pagamento, ou tocar em Confirmar, na mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.meio_indisponivel"
@@ -487,8 +487,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudar_para"
 
   - id: vendedor_meio_mudou
-    texto: "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento que recebeu antes. Se os novos não chegarem já a seguir, toque em «Retomar pagamento»."
-    accao_seguinte: "esperar pelos dados novos, ou tocar em «Retomar pagamento»"
+    texto: "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento que recebeu antes. Se os novos não chegarem já a seguir, toque em «Ver como pagar»."
+    accao_seguinte: "esperar pelos dados novos, ou tocar em «Ver como pagar»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudou"
 
@@ -500,7 +500,7 @@ textos:
 
   - id: vendedor_meio_ja_e_essa
     texto: "Este pedido já está com essa forma de pagamento."
-    accao_seguinte: "tocar em «Retomar pagamento» para ver como se paga"
+    accao_seguinte: "tocar em «Ver como pagar» para ver como se paga"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ja_e_essa"
 
@@ -545,6 +545,13 @@ textos:
     accao_seguinte: null
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO"
+
+  # KAM-471, *proposta*: em numerário o cliente paga ao levantar ou ao receber.
+  - id: evento_pagamento_recebido_em_numerario
+    texto: "Recebemos o seu pagamento.\\nPedido: {numero_publico}\\nValor recebido: {valor}\\nO pedido está pago."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO_EM_NUMERARIO"
 
   - id: evento_pagar_em_numerario_loja
     texto: "Pague em numerário na loja, quando for levantar o seu pedido."
