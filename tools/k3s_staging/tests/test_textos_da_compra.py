@@ -92,7 +92,8 @@ class No:
         if "q:saidas" in texto:
             return [[s.encode().hex()] for s in c.saidas]
         if "q:confirmar" in texto:
-            fim = "Estamos a preparar o seu pedido." if self.defeito == "promete preparar" else "O pedido está pago."
+            prepara = (self.flags.get("COM_PREPARACAO") == "1") != (self.defeito == "promete preparar")
+            fim = "O pedido está pago, e já está a ser preparado." if prepara else "O pedido está pago."
             c.saidas.append(f"Recebemos o seu pagamento.\nPedido: {NUMERO}\nValor recebido: 3 000 Kz\n{fim}")
             return [["confirma", ""]]
         if "q:guardado" in texto:
@@ -241,6 +242,14 @@ class TestMedicao(unittest.TestCase):
         no = No("prazo trocado", flags=COM_PRAZO)
         self.assertFalse(no.correr())
         self.assertFalse(no.emitidos["o prazo em numerario"])
+
+    def test_com_a_preparacao_ligada_o_aviso_de_pago_tem_de_a_dizer(self) -> None:
+        ligada = {**TODAS, "COM_PREPARACAO": "1"}
+        no = No(flags=ligada)
+        self.assertTrue(no.correr(), no.emitidos)
+        no = No("promete preparar", flags=ligada)
+        self.assertFalse(no.correr())
+        self.assertFalse(no.emitidos["pago em numerario"])
 
     def test_a_flag_so_no_pay_ou_so_no_agr_reprova(self) -> None:
         for quem in ("pay", "agr"):
