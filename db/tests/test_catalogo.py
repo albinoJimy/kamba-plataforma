@@ -268,6 +268,8 @@ class TestConvencoes(ComBase):
                 "delivery_zones",
                 # KAM-397: os pontos de levantamento, pela mesma razao.
                 "pickup_points",
+                # KAM-433: os pedidos para dar a segunda confirmacao.
+                "payment_confirmer_requests",
                 # KAM-404: as entradas do extracto e o que o dono decidiu de cada caso.
                 "bank_entries",
                 "refund_decisions",
@@ -937,6 +939,8 @@ class TestConvencoes(ComBase):
                 # chave.
                 ("payment_callbacks_inbox", "id", "bigint", None),
                 ("payment_charges", "id", "uuid", "gen_random_uuid()"),
+                # KAM-433: o pedido da segunda pessoa, `uuid` gerada pela regra geral.
+                ("payment_confirmer_requests", "id", "uuid", "gen_random_uuid()"),
                 ("payment_confirmers", "contact_id", "uuid", None),
                 ("payment_confirmers", "tenant_id", "uuid", None),
                 ("payment_events", "id", "bigint", None),
@@ -1663,7 +1667,10 @@ class TestConvencoes(ComBase):
              "saved_carts",
              # KAM-394 (revisao dos dados do cliente). Pelo indice parcial
              # `contact_details_campo_uq (tenant_id, contact_id, campo)`. **Com** FK.
-             "contact_details"},
+             "contact_details",
+             # KAM-433 (revisao da segunda pessoa). Pelo indice parcial
+             # `payment_confirmer_requests_vivo_uq (tenant_id)`. **Com** FK.
+             "payment_confirmer_requests"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2432,7 +2439,10 @@ class TestConvencoes(ComBase):
         # `contact_details_tenant_fk` e as compostas `contact_details_contact_fk`,
         # `contact_details_dek_fk` e `contact_details_order_fk`: um dado nao se cifra com
         # a chave de outra loja, nem se prende a encomenda dela.
-        self.assertEqual(len(linhas), 147)
+        #
+        # **149** desde a revisao da segunda pessoa da loja (KAM-433): a
+        # `payment_confirmer_requests_tenant_fk` e a composta `payment_confirmer_requests_contact_fk`.
+        self.assertEqual(len(linhas), 149)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

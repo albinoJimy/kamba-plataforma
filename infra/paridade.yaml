@@ -345,6 +345,7 @@ diferencas:
     nomes:
       - "agr:KAMBA_SEGUNDA_PESSOA"
       - "com:COM_SEGUNDA_PESSOA"
+      - "onboarding-web:COM_SEGUNDA_PESSOA"
     difere: só em staging
     estado: em_falta
     razao: >-

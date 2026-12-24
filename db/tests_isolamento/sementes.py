@@ -1181,6 +1181,15 @@ def _prova_do_encerramento(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _pedido_da_segunda_pessoa(cursor, tenant_id: str, canario: str) -> None:
+    """Um codigo por escrever (KAM-433). O canario vai no `codigo_resumo`, como o seu SHA-256."""
+    cursor.execute(
+        "INSERT INTO platform.payment_confirmer_requests (tenant_id, codigo_resumo, prazo) "
+        "VALUES (%s, encode(sha256(convert_to(%s, 'UTF8')), 'hex'), now() + interval '1 hour')",
+        (tenant_id, canario),
+    )
+
+
 def _definicao_da_loja(cursor, tenant_id: str, canario: str) -> None:
     """Uma definicao da loja (KAM-425). O canario vai no `actor_id`.
 
@@ -2168,6 +2177,11 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "saved_carts"): Receita(
         _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
+    # KAM-433: o pedido da segunda pessoa, que o painel cancela como `kamba_identity`.
+    ("platform", "payment_confirmer_requests"): Receita(
+        _pedido_da_segunda_pessoa, "codigo_resumo", "decidido_at", "2099-01-01T00:00:00+00:00",
+        papel="identity", semeador="admin", guardado=_resumo_hex,
+    ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
     ("platform", "agent_messages"): Receita(
@@ -2810,6 +2824,8 @@ ORDEM = (
     ("platform", "reminders"),
     # KAM-393: o carrinho aponta o contacto; ninguem o aponta.
     ("platform", "saved_carts"),
+    # KAM-433: o pedido aponta o contacto; ninguem o aponta.
+    ("platform", "payment_confirmer_requests"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),

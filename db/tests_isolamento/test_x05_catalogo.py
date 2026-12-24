@@ -388,6 +388,7 @@ class TestCatalogoReal(ComBase):
                 # avaliada, e o X-04 ficava a medir a guarda G-1 em vez do
                 # `WITH CHECK`. As duas provam-se em `db/tests_pagamentos/`.
                 ("platform", "payment_charges", "tenant_id"),
+                ("platform", "payment_confirmer_requests", "tenant_id"),
                 ("platform", "payment_confirmers", "tenant_id"),
                 ("platform", "payment_events", "tenant_id"),
                 # KAM-397: os pontos de levantamento («pay» < «pi» < «pr»).
@@ -811,6 +812,7 @@ class TestCatalogoReal(ComBase):
                 # corta o que a `tenant_iso` lhe mostrava.
                 ("payment_charges", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_charges", "tenant_iso", "ALL", "{public}"),
+                ("payment_confirmer_requests", "tenant_iso", "ALL", "{public}"),
                 ("payment_confirmers", "tenant_iso", "ALL", "{public}"),
                 ("payment_events", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_events", "tenant_iso", "ALL", "{public}"),
@@ -1097,6 +1099,7 @@ class TestCatalogoReal(ComBase):
              # `DEFINER` — sem contexto, a porta nao encontra a cobranca e
              # recusa, em vez de escrever no tenant errado.
              "payment_charges",
+             "payment_confirmer_requests",
              "payment_confirmers",
              "payment_events",
              # KAM-397: os pontos de levantamento («pay» < «pi» < «pr»).
@@ -1704,6 +1707,16 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: decisao do fundador de 2026-12-13, «A, com o limite escrito»), na forma
     #: da `0084`: o `kamba_app` nao tem `UPDATE` na `acertado_at`, e o `EXECUTE`
     #: e so dele. `../tests/test_marca_de_acerto_schema.py` mede o `42501`.
+    #: KAM-433: a segunda pessoa que confirma pagamentos. Cada papel tem o seu passo, e
+    #: nenhum tem os tres: o AGR prova e avisa, o lote regista, o painel retira.
+    SEGUNDA_PESSOA_NA_ALLOWLIST = (
+        "platform.confirmador_provar(p_codigo_resumo text, p_contact_id uuid)",
+        "platform.confirmador_por_avisar()",
+        "platform.confirmador_avisado(p_id uuid)",
+        "platform.confirmador_registar(p_id uuid)",
+        "platform.confirmador_retirar(p_contact_id uuid, p_actor text)",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -1763,7 +1776,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.STOCK_NA_ALLOWLIST}
             | {self.STOCK_DO_DONO_NA_ALLOWLIST}
             | {self.PAY_NA_ALLOWLIST}
-            | {self.MARCA_DE_ACERTO_NA_ALLOWLIST},
+            | {self.MARCA_DE_ACERTO_NA_ALLOWLIST}
+            | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST),
         )
 
 

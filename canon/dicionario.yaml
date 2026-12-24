@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.227"
+versao_dicionario: "1.228"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -15865,6 +15865,10 @@ entradas:
       - "devolucoes_modelo"
       - "devolucao_gravar"
       - "extracto_carregar"
+      - "segunda_pessoa"
+      - "segunda_pessoa_pedir"
+      - "segunda_pessoa_cancelar"
+      - "segunda_pessoa_retirar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -29029,6 +29033,124 @@ entradas:
       - "chave"
       - "agent_replies"
     variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Pedido de registo da segunda pessoa"
+    canonico: "platform.payment_confirmer_requests"
+    literais:
+      - "platform.payment_confirmer_requests"
+    nomes:
+      - "platform.payment_confirmer_requests"
+    nomes_nota:
+      - "id"
+      - "tenant_id"
+      - "codigo_resumo"
+      - "estado"
+      - "prazo"
+      - "contact_id"
+      - "criado_at"
+      - "decidido_at"
+      - "payment_confirmer_requests_vivo_uq"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Estado do pedido"
+    canonico: "payment_confirmer_requests.estado"
+    literais:
+      - "payment_confirmer_requests.estado"
+    nomes:
+      - "payment_confirmer_requests.estado"
+    nomes_nota:
+      - "pedido"
+      - "provado"
+      - "em_espera"
+      - "activo"
+      - "cancelado"
+      - "expirado"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Resumo do código"
+    canonico: "payment_confirmer_requests.codigo_resumo"
+    literais:
+      - "payment_confirmer_requests.codigo_resumo"
+    nomes:
+      - "payment_confirmer_requests.codigo_resumo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Prazo do estado corrente"
+    canonico: "payment_confirmer_requests.prazo"
+    literais:
+      - "payment_confirmer_requests.prazo"
+    nomes:
+      - "payment_confirmer_requests.prazo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Mensagem do registo"
+    canonico: "«EQUIPA XXXX-XXXX»"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Provar o telefone"
+    canonico: "platform.confirmador_provar(codigo, contact_id)"
+    literais:
+      - "platform.confirmador_provar(codigo, contact_id)"
+    nomes:
+      - "platform.confirmador_provar"
+      - "codigo"
+      - "contact_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Avisar o dono"
+    canonico: "platform.confirmador_por_avisar(), platform.confirmador_avisado(id)"
+    literais:
+      - "platform.confirmador_por_avisar()"
+      - "platform.confirmador_avisado(id)"
+    nomes:
+      - "platform.confirmador_por_avisar"
+      - "platform.confirmador_avisado"
+      - "id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Registar"
+    canonico: "platform.confirmador_registar(id)"
+    literais:
+      - "platform.confirmador_registar(id)"
+    nomes:
+      - "platform.confirmador_registar"
+      - "id"
+    nomes_nota:
+      - "kamba_batch"
+      - "audit_log"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Retirar"
+    canonico: "platform.confirmador_retirar(contact_id, actor)"
+    literais:
+      - "platform.confirmador_retirar(contact_id, actor)"
+    nomes:
+      - "platform.confirmador_retirar"
+      - "contact_id"
+      - "actor"
+    nomes_nota:
+      - "retirado"
+      - "nao_existe"
+      - "com_pagamentos"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Página do painel"
+    canonico: "/painel/segunda-pessoa, e /cancelar e /retirar"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "COM_SEGUNDA_PESSOA"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -31171,6 +31293,47 @@ tabelas:
     assinatura: "platform.cobranca_manual_em_conversa(p_charge_id)"
     seccao: "3.106"
     conceito: "Declaração ou resposta recente"
+  - nome: "confirmador_provar"
+    esquema: "platform"
+    colunas:
+      - "codigo"
+      - "contact_id"
+    aberta: false
+    assinatura: "platform.confirmador_provar(codigo, contact_id)"
+    seccao: "3.110"
+    conceito: "Provar o telefone"
+  - nome: "confirmador_por_avisar"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.confirmador_por_avisar()"
+    seccao: "3.110"
+    conceito: "Avisar o dono"
+  - nome: "confirmador_avisado"
+    esquema: "platform"
+    colunas:
+      - "id"
+    aberta: false
+    assinatura: "platform.confirmador_avisado(id)"
+    seccao: "3.110"
+    conceito: "Avisar o dono"
+  - nome: "confirmador_registar"
+    esquema: "platform"
+    colunas:
+      - "id"
+    aberta: false
+    assinatura: "platform.confirmador_registar(id)"
+    seccao: "3.110"
+    conceito: "Registar"
+  - nome: "confirmador_retirar"
+    esquema: "platform"
+    colunas:
+      - "contact_id"
+      - "actor"
+    aberta: false
+    assinatura: "platform.confirmador_retirar(contact_id, actor)"
+    seccao: "3.110"
+    conceito: "Retirar"
 
 dominios:
   - coluna: "consent_event.purpose"

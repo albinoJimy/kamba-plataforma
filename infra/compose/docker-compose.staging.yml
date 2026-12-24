@@ -1256,6 +1256,8 @@ services:
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
+      # KAM-433: a pagina da segunda pessoa; a mesma flag do `com`.
+      COM_SEGUNDA_PESSOA: "1"
       # KAM-393: as definicoes do carrinho guardado e do lembrete; as mesmas flags do `com`.
       KAMBA_CARRINHO_GUARDADO: ligada
       KAMBA_LEMBRETE_DO_CARRINHO: ligada

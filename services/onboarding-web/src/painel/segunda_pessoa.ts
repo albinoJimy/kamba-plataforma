@@ -14,8 +14,7 @@
  * O código mostra-se uma vez, na resposta ao `POST`, e a base guarda só o resumo. A página não
  * mostra o telefone da pessoa: o WhatsApp nem sempre o dá, e o dono sabe a quem deu o código.
  *
- * Só com o caso em `activo`, como a troca de telefone. Sem a `COM_SEGUNDA_PESSOA`, 404 em todas e o
- * menu não mostra a página.
+ * Sem a `COM_SEGUNDA_PESSOA`, 404 em todas e o menu não mostra a página.
  */
 
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -241,7 +240,7 @@ export function rotasDaSegundaPessoa(app: Hono, contexto: ContextoDoPainel): voi
       falhou("segunda_pessoa", "sem_sessao");
       return html(paginaSemSessao(n), 401, n);
     }
-    if (porta === undefined || sessao.fase !== "activo") {
+    if (porta === undefined) {
       falhou("segunda_pessoa", "nao_encontrado");
       return html(paginaNaoEncontrada(n), 404, n, sessao.renovar);
     }
@@ -283,8 +282,8 @@ export function rotasDaSegundaPessoa(app: Hono, contexto: ContextoDoPainel): voi
     };
     const sessao = await sessaoDe(c.req.header("cookie"));
     if (sessao === null) return recusar(401, "sem_sessao", { erro: "sessao" });
-    const { s, renovar, fase } = sessao;
-    if (porta === undefined || fase !== "activo") return recusar(404, "nao_encontrado", { erro: "nao_encontrado" }, renovar);
+    const { s, renovar } = sessao;
+    if (porta === undefined) return recusar(404, "nao_encontrado", { erro: "nao_encontrado" }, renovar);
     const corpo = await corpoDaReentrada(c);
     if (corpo === null) return recusar(400, "invalido", { erro: "corpo" }, renovar);
     if (await opcoes.revogacoes.revogada(s)) return recusar(401, "sem_sessao", { erro: "sessao" });

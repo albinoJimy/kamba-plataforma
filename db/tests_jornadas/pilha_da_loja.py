@@ -281,6 +281,9 @@ class PilhaDaLoja(Pilha):
                 fcntl.flock(trinco, fcntl.LOCK_EX)
                 subprocess.run(["node", "services/com/src/lembretes/varrer.ts"], cwd=RAIZ,
                                env={**os.environ, **ambiente}, capture_output=True, timeout=60)
+            # KAM-433: a volta do `onboarding-lote`, que aqui nao corre, para a segunda pessoa passar a contar.
+            subprocess.run(["node", "services/onboarding-web/tests/apoio/volta_do_registo.ts"], cwd=RAIZ,
+                           env={**os.environ, "KAMBA_LOTE_DB_URL": url_da_base("batch")}, capture_output=True, timeout=60)
 
     def _servir(self, pasta: str, guiao: str, rotulo: str, extra: dict[str, str], variavel: str = "PORT",
                 porta: int | None = None) -> None:

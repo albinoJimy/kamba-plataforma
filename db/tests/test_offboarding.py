@@ -226,6 +226,10 @@ class ComOffboarding(ComBase):
         self.cur.execute(
             "INSERT INTO platform.tenant_settings (tenant_id, chave, versao, valor, actor_type, actor_id) "
             "VALUES (%s, 'ensaio.dias', 1, '7', 'owner', 'dono-1')", (tenant,))
+        # KAM-433: um codigo por escrever.
+        self.cur.execute(
+            "INSERT INTO platform.payment_confirmer_requests (tenant_id, codigo_resumo, prazo) "
+            "VALUES (%s, %s, now() + interval '1 hour')", (tenant, "c" * 64))
         # KAM-397: um ponto de levantamento.
         self.cur.execute(
             "INSERT INTO platform.pickup_points (tenant_id, nome, endereco, contacto_publico, horario, "
@@ -298,6 +302,8 @@ OPERACIONAIS_SEMEADAS = (
     "platform.reminders",
     # KAM-393 (revisao dos carrinhos guardados).
     "platform.saved_carts",
+    # KAM-433 (revisao da segunda pessoa da loja).
+    "platform.payment_confirmer_requests",
 )
 SO_O_TENANT = (
     "platform.owner_actions", "platform.owner_phone_changes", "platform.quote_requests",

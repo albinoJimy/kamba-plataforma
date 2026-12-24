@@ -76,7 +76,7 @@ ACEITES = ("sent", "delivered", "read")
 LIMPEZA = (
     "agent_replies", "reminders", "saved_carts", "handoffs", "outbound_messages", "agent_messages", "media_assets", "quote_requests",
     "price_quotes", "consent_event", "contact_endpoints", "contact_details", "contact_deks", "contact_xtenant_pseudonym",
-    "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmers", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
+    "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmers", "payment_confirmer_requests", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
 )
 
 #: No Chatwoot, com o ambiente dele. Entrada: os `handoffId` da jornada. Saida: contagens.

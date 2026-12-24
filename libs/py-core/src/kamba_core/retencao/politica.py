@@ -533,6 +533,8 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.channel_coexistence", pendencia=_RELACAO),
             _t("platform.payment_accounts", pendencia=_RELACAO),
             _t("platform.payment_confirmers", pendencia=_RELACAO),
+            # KAM-433 (revisao da segunda pessoa). Quem escreveu o codigo e quando passou a contar.
+            _t("platform.payment_confirmer_requests", pendencia=_RELACAO),
             _t("platform.fraud_signals", pendencia=_RELACAO),
             _t("platform.provisioning_step", pendencia=_RELACAO),
             # KAM-087 (0043). O caso vive com o tenant pre-alocado. Os

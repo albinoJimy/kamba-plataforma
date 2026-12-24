@@ -512,3 +512,48 @@ funcoes:
       contra esse, a barreira e a credencial do lote. `db/tests/test_marca_de_acerto_schema.py`
       mede o `42501` da escrita directa, a funcao, os tenants, o `EXECUTE` e o
       limite.
+
+  - funcao: platform.confirmador_provar(p_codigo_resumo text, p_contact_id uuid)
+    adr: ADR-013
+    razao: >-
+      Que contacto escreveu o codigo da segunda pessoa (KAM-433, revisao `0120`; decisao do
+      fundador de 2026-12-24). O `kamba_app` nao le a `payment_confirmer_requests` nem lhe
+      escreve: com `SECURITY INVOKER` era preciso dar-lho, e com isso abria e provava um
+      pedido sozinho, que e o que a `0032` lhe nega. Pede o resumo do codigo que o painel
+      mostrou, e nao regista ninguem. O `DEFINER` nao atravessa o `FORCE`: so ve o tenant do
+      contexto; nenhuma politica nova. `EXECUTE` so do `kamba_app`.
+      `db/tests_agr/test_registo_da_segunda.py` mede os codigos, os tenants e o `42501`.
+
+  - funcao: platform.confirmador_por_avisar()
+    adr: ADR-013
+    razao: >-
+      O `id` do pedido provado de que o dono ainda nao foi avisado (KAM-433), e mais nada da
+      linha: o `kamba_app` nao tem `SELECT` na tabela. So o tenant do contexto. `EXECUTE` so
+      do `kamba_app`. `db/tests_agr/test_registo_da_segunda.py`.
+
+  - funcao: platform.confirmador_avisado(p_id uuid)
+    adr: ADR-013
+    razao: >-
+      Comeca as 72 h quando o dono foi avisado (KAM-433). O prazo e da funcao: com um `UPDATE`
+      na coluna, o `kamba_app` encurtava-o. So de `provado`, uma vez, e so no tenant do
+      contexto. `EXECUTE` so do `kamba_app`. `db/tests_agr/test_registo_da_segunda.py` mede o
+      prazo e a repeticao.
+
+  - funcao: platform.confirmador_registar(p_id uuid)
+    adr: ADR-013
+    razao: >-
+      Passadas as 72 h, escreve quem da a segunda confirmacao (KAM-433). O `kamba_batch` ja
+      insere na `payment_confirmers` desde a `0032`, e nao le o `papel` nem o apagamento do
+      contacto: a funcao confere-os sem lhe dar leitura da `contacts`. So um pedido vencido,
+      so no tenant do contexto, e com a linha de `audit_log`. `EXECUTE` so do `kamba_batch`.
+      `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts` mede o prazo, a repeticao, o dono e o
+      apagado.
+
+  - funcao: platform.confirmador_retirar(p_contact_id uuid, p_actor text)
+    adr: ADR-013
+    razao: >-
+      O dono desactiva a segunda pessoa no painel (KAM-433). O `kamba_identity` nao tem
+      `UPDATE` na `payment_confirmers`: com ele activava quem quisesse. So desactiva, nunca o
+      dono, recusa com pagamentos por confirmar e mais ninguem, e deixa a linha de
+      `audit_log`. So o tenant do contexto. `EXECUTE` so do `kamba_identity`.
+      `db/tests_agr/test_registo_da_segunda.py` mede as recusas e os tenants.

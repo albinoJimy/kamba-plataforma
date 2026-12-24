@@ -113,7 +113,7 @@ def upgrade() -> None:
     rls.enable_tenant_rls("payment_confirmer_requests")
     op.execute(f"REVOKE ALL ON {PEDIDOS} FROM PUBLIC")
     op.execute(
-        f"GRANT SELECT (id, tenant_id, estado, prazo, contact_id, criado_at, decidido_at), "
+        f"GRANT SELECT, "
         f"INSERT (tenant_id, codigo_resumo, prazo), UPDATE (estado, decidido_at) ON {PEDIDOS} TO kamba_identity"
     )
     op.execute(

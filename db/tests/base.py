@@ -864,6 +864,14 @@ TABELAS_CARRINHOS_GUARDADOS = ("saved_carts",)
 #: observacoes a encomenda).
 TABELAS_DADOS_DO_CLIENTE = ("contact_details",)
 
+#: O que a revisao da segunda pessoa da loja (KAM-433) acrescenta, pelo nome.
+#:
+#: Uma tabela: os pedidos para alguem dar a segunda confirmacao
+#: (`payment_confirmer_requests`, de tenant, RLS `FORCE` pela `tenant_iso`, FK para
+#: `tenants` e, pelo par, para `contacts`; o `kamba_identity` abre e cancela, o
+#: `kamba_app` so lhe chega por funcoes, e o `kamba_batch` apaga na purga).
+TABELAS_SEGUNDA_PESSOA = ("payment_confirmer_requests",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -898,12 +906,19 @@ TABELAS = tuple(
         + TABELAS_FILA_DE_LEMBRETES
         + TABELAS_CARRINHOS_GUARDADOS
         + TABELAS_DADOS_DO_CLIENTE
+        + TABELAS_SEGUNDA_PESSOA
     )
 )
 
-#: O que existe em `platform` antes da revisao dos dados do cliente (KAM-394),
+#: O que existe em `platform` antes da revisao da segunda pessoa da loja (KAM-433),
 #: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DOS_DADOS_DO_CLIENTE = tuple(sorted(set(TABELAS) - set(TABELAS_DADOS_DO_CLIENTE)))
+TABELAS_ANTES_DA_SEGUNDA_PESSOA = tuple(sorted(set(TABELAS) - set(TABELAS_SEGUNDA_PESSOA)))
+
+#: O que existe em `platform` antes da revisao dos dados do cliente (KAM-394).
+#: Deriva do de cima desde o KAM-433.
+TABELAS_ANTES_DOS_DADOS_DO_CLIENTE = tuple(
+    sorted(set(TABELAS_ANTES_DA_SEGUNDA_PESSOA) - set(TABELAS_DADOS_DO_CLIENTE))
+)
 
 #: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393).
 #: Deriva do de cima desde o KAM-394.
