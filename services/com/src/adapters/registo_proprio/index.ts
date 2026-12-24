@@ -1097,7 +1097,8 @@ function lerParaODono(porta: Pick<CommerceRegistry, "getOrder">): MontagemDaMora
     const r = await porta.getOrder(ctx, id);
     if (r.tipo === "erro") return r;
     if (r.tipo === "conflito") return { tipo: "erro", erro: "NOT_FOUND" };
-    return { tipo: "ok", valor: { orderId: r.valor.orderId, estado: r.valor.estado, contactId: r.valor.contactId } };
+    const { orderId, estado, contactId, contactoAntesDePaga } = r.valor;
+    return { tipo: "ok", valor: { orderId, estado, contactId, ...(contactoAntesDePaga === true ? { contactoAntesDePaga } : {}) } };
   };
 }
 

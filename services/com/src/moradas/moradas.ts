@@ -171,7 +171,7 @@ export async function moradaDaEncomenda(
     return lida.erro === "VALIDATION_ERROR" || lida.erro === "TENANT_MISMATCH" ? erro("NOT_FOUND") : lida;
   }
   const encomenda = lida.valor;
-  if (!contactoNecessario(encomenda.estado)) return erro("NOT_FOUND");
+  if (!contactoNecessario(encomenda)) return erro("NOT_FOUND");
   if (m.cofre === null) return erro("UPSTREAM_DOWN");
   const morada = await m.cofre.ler(
     { tenantId, contactId: encomenda.contactId, orderId: encomenda.orderId },

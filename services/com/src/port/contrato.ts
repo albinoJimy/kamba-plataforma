@@ -439,6 +439,11 @@ export interface OrderView extends OrderRef {
    * (KAM-471). Ausente no resto, em numerário (que não tem prazo) e no `getOrder`, que não o lê.
    */
   readonly cobrancaVencida?: true;
+  /**
+   * `true` em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada
+   * (KAM-401). Só no `getOrder`.
+   */
+  readonly contactoAntesDePaga?: true;
 }
 
 export interface OrderFilter {

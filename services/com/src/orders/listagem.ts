@@ -250,6 +250,7 @@ export function comoVista(
             taxaMinor: BigInt(String(linha["entrega_minor"])),
           },
         }),
+    ...(linha["contacto_antes_de_paga"] === true ? { contactoAntesDePaga: true as const } : {}),
     ...(linha["cobranca_vencida"] === true ? { cobrancaVencida: true as const } : {}),
   };
 }

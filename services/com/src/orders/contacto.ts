@@ -17,6 +17,11 @@
  * entrega_falhada        o dono volta a combinar
  * ```
  *
+ * **Uma excepção, em dinheiro na entrega** (KAM-401, decisão do fundador de 2026-12-24): só se
+ * paga à porta, e a loja precisa de saber a que porta. Desde que começa a preparar a encomenda vê
+ * o contacto e a morada, ainda por pagar. Quem o diz é a base (`contacto_antes_de_paga`, no
+ * `./consultas.ts`), e a encomenda que expira ou se cancela deixa de o dizer.
+ *
  * Fora deles — antes do pagamento, depois da entrega, numa disputa, num
  * reembolso, numa cancelada ou expirada — o contacto **não** é necessário ao
  * dono, e a resposta é o mesmo `NOT_FOUND` de uma encomenda que não existe. Uma
@@ -54,9 +59,9 @@ export const FINALIDADES_DA_ENCOMENDA = ["contacto_pedido", "entrega"] as const;
 /** Quantos dígitos do fim a máscara mostra. *Proposta* (KAM-206). */
 export const DIGITOS_A_MOSTRAR = 3;
 
-/** O dono pode ver o contacto de uma encomenda neste estado? */
-export function contactoNecessario(estado: string): boolean {
-  return (ESTADOS_COM_CONTACTO as readonly string[]).includes(estado);
+/** O dono pode ver o contacto e a morada desta encomenda? */
+export function contactoNecessario(e: Pick<EncomendaDoContacto, "estado" | "contactoAntesDePaga">): boolean {
+  return (ESTADOS_COM_CONTACTO as readonly string[]).includes(e.estado) || e.contactoAntesDePaga === true;
 }
 
 /**
@@ -153,6 +158,8 @@ export interface EncomendaDoContacto {
   readonly orderId: string;
   readonly estado: string;
   readonly contactId: string;
+  /** Em dinheiro na entrega, a loja já a prepara (KAM-401). */
+  readonly contactoAntesDePaga?: true;
 }
 
 /** O que sai do COM: **nunca** o telefone em claro. */
@@ -208,7 +215,7 @@ export async function contactoDaEncomenda(
     return lida.erro === "VALIDATION_ERROR" || lida.erro === "TENANT_MISMATCH" ? erro("NOT_FOUND") : lida;
   }
   const encomenda = lida.valor;
-  if (!contactoNecessario(encomenda.estado)) return erro("NOT_FOUND");
+  if (!contactoNecessario(encomenda)) return erro("NOT_FOUND");
   if (m.contactos === null) return erro("UPSTREAM_DOWN");
 
   // Duas linhas de auditoria, uma por decifra: a do telefone, e a dos dados (KAM-394), que diz
