@@ -283,6 +283,13 @@ class Dependencias:
     #: `linhas.py` que se propoe outra vez com o ponto, e e o tradutor que le a resposta escrita.
     #: Desligada por omissao: liga-se com os textos aprovados, uma loja com ponto, e a medicao.
     pontos: bool = False
+    #: KAM-400. A flag `KAMBA_MEIOS_DE_PAGAMENTO`: ao confirmar, o cliente escolhe como paga se a
+    #: loja tiver mais do que um meio, e pode mudar enquanto nao pagou. Com as mesmas flags dos
+    #: `pontos`, e desligada por omissao pelas mesmas razoes: **uma loja sem meio nenhum deixa
+    #: de registar encomendas**.
+    meios: bool = False
+    #: KAM-400. A porta que le e muda o meio de uma encomenda: `meios_da_encomenda.MeiosPeloCom`.
+    meios_da_encomenda: Any | None = None
     #: KAM-458. A flag `KAMBA_TRADUTOR_DE_ESCOLHAS`: a resposta escrita volta a opcao que o
     #: cliente viu, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista.
     #: Conta com a `jornada`. Desligada por omissao. **A escolha do componente nao depende

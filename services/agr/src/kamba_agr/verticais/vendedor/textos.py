@@ -46,6 +46,8 @@ from .arestas import (
     PEDIDO_NAO_ENCONTRADO,
     PEDIDO_POR_VERIFICAR,
     LOJA_SEM_PONTOS,
+    MEIO_INDISPONIVEL,
+    MEIO_POR_ESCOLHER,
     PONTO_INDISPONIVEL,
     PONTO_POR_ESCOLHER,
     PONTO_POR_LER,
@@ -389,6 +391,55 @@ TEXTOS_DO_LEVANTAMENTO: Final = {
     ),
 }
 
+#: KAM-400, *proposta*. O meio de pagamento, na conversa. **Nenhum tem algarismos.** So saem com
+#: `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
+TEXTOS_DOS_MEIOS: Final = {
+    # A escolha fecha o carrinho, e diz-se antes do toque.
+    "qual_meio": "Como quer pagar? O pedido fica registado quando escolher.",
+    "meio_indisponivel": (
+        "Essa forma de pagamento já não está disponível nesta loja, e nada foi encomendado."
+    ),
+    "unico": "Forma de pagamento: {meio}.",
+    "mudar_para": "Como quer pagar este pedido? Mude só se ainda não pagou.",
+    "mudou": (
+        "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
+        "que recebeu antes. Os novos chegam na mensagem seguinte."
+    ),
+    "mudou_para_numerario": (
+        "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
+        "que recebeu antes."
+    ),
+    "ja_e_essa": "Este pedido já está com essa forma de pagamento.",
+    "indisponivel_no_pedido": (
+        "Essa forma de pagamento já não está disponível nesta loja. O pedido fica como estava."
+    ),
+    # Estes quatro oferecem o colega: o botao dele sai ao lado (KAM-341).
+    "sem_meios": (
+        "A loja ainda não tem nenhuma forma de pagamento activa, e por isso não consigo "
+        "registar o pedido por aqui. Pode falar com um colega da loja."
+    ),
+    "nao_ha_outra": (
+        "Este pedido não tem outra forma de pagamento. Se precisar de ajuda, pode falar com um "
+        "colega da loja."
+    ),
+    "ja_nao_muda": (
+        "Já não consigo mudar a forma de pagamento deste pedido. Se precisar de ajuda, pode "
+        "falar com um colega da loja."
+    ),
+    "por_mudar": (
+        "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco, ou fale "
+        "com um colega da loja."
+    ),
+}
+
+#: KAM-400, *proposta*. Cada meio dentro de uma frase.
+MEIO_POR_EXTENSO: Final = {
+    "transferencia": "transferência bancária",
+    "multicaixa_express": "Multicaixa Express",
+    "numerario_loja": "numerário, na loja",
+    "numerario_entrega": "numerário, na entrega",
+}
+
 #: O que o `compose` diz por cada aviso. **Uma entrada por valor do dominio
 #: fechado**, e ha ensaio que o prova: um aviso sem frase era um aviso que o
 #: cliente nunca via, e o §6.5 manda explicar.
@@ -481,6 +532,8 @@ FRASE_DO_AVISO: Final = {
     PONTO_INDISPONIVEL: TEXTOS_DO_LEVANTAMENTO["ponto_indisponivel"],
     LOJA_SEM_PONTOS: TEXTOS_DO_LEVANTAMENTO["sem_pontos"],
     PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"],
+    MEIO_POR_ESCOLHER: TEXTOS_DOS_MEIOS["qual_meio"],
+    MEIO_INDISPONIVEL: TEXTOS_DOS_MEIOS["meio_indisponivel"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta

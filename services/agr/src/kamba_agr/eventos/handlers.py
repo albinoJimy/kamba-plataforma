@@ -671,7 +671,8 @@ def accoes_de(
         cliente=Notificacao(
             contact_id=contact_id,
             conversation_id=conversation_id,
-            texto=TEXTOS[par],
+            # KAM-400: so chega aqui uma leitura num `order.paid`, e so com a flag.
+            texto=texto_do_pagamento(encomenda) or TEXTOS[par],
             # O `template` e o **tipo do evento** e nao um nome inventado: o
             # nome Meta de um *template* e por *tenant* (`message_templates`,
             # `PRIMARY KEY (tenant_id, name, lang)`, §3.14) e quem o resolve e
@@ -717,6 +718,22 @@ TEXTO_DE_ABERTURA: Final = (
 TEXTO_DO_PRAZO: Final = "Pode pagar até:"
 #: A linha do valor da cobranca manual (KAM-318): o valor exacto a transferir.
 TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
+
+#: KAM-400. O `metodo` de uma cobranca em numerario, e os textos dela. *Proposta*.
+METODO_EM_NUMERARIO: Final = "cod"
+TEXTO_DO_VALOR_EM_NUMERARIO: Final = "Valor a pagar:"
+TEXTOS_DO_NUMERARIO: Final = {
+    "numerario_loja": "Pague em numerário na loja, quando for levantar o seu pedido.",
+    "numerario_entrega": "Pague em numerário quando receber o seu pedido.",
+}
+
+#: KAM-400, *proposta*. O pagamento confirmado: a referencia do pedido, o valor recebido e o
+#: estado. So sai com `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
+TIPOS_DO_PAGAMENTO: Final = ("order.paid",)
+TEXTO_DO_PAGO: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago, e vamos prepará-lo."
+)
 
 #: O aviso ao cliente da cobranca manual (KAM-318, M-9). **Copia fiel** do
 #: `AVISOS.aoCliente` de `packages/core-ts/src/pagamentos/manual.ts`: muda-se la
@@ -848,7 +865,47 @@ def texto_da_referencia(cobranca: Cobranca, lido_em: str) -> tuple[str, tuple[st
     return texto, parametros
 
 
-def texto_das_instrucoes(cobranca: Cobranca, numero_publico: str | None) -> str:
+def texto_do_numerario(cobranca: Cobranca, numero_publico: str | None, meio: str | None) -> str:
+    """Como se paga em numerario (KAM-400): sem IBAN, com o valor, o prazo e o pedido da cobranca."""
+    from ..validador.normalizacao import kz_display
+    from ..validador.render import datahora_display
+
+    if not numero_publico:
+        raise ReferenciaRecusada("sem_numero_publico")
+    onde = TEXTOS_DO_NUMERARIO.get(meio or "", TEXTOS_DO_NUMERARIO["numerario_loja"])
+    return (
+        f"{onde}\n\nPedido: {numero_publico}\n"
+        f"{TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(cobranca.valor_minor)}\n"
+        f"{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
+    )
+
+
+def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
+    """O pagamento confirmado, com o pedido e o valor recebido (KAM-400).
+
+    `None` sem um dos dois (um COM anterior, um pedido lido sem cobranca paga): sai o texto de
+    sempre, que nao cita numero nenhum. O que o cliente pagou nao se perde por falta de um numero.
+    """
+    from ..tls.erros import Fact
+    from ..validador.normalizacao import kz_display
+    from ..validador.veredicto import validar
+
+    if encomenda is None or not encomenda.numero_publico or encomenda.pago_minor is None:
+        return None
+    pedido = encomenda.order_id
+    facts = (
+        Fact(pedido, "order_number", encomenda.numero_publico, encomenda.lido_em),
+        Fact(pedido, "total", encomenda.pago_minor, encomenda.lido_em),
+    )
+    texto = TEXTO_DO_PAGO.format(
+        numero_publico=encomenda.numero_publico, valor=kz_display(encomenda.pago_minor)
+    )
+    return texto if validar(texto, facts).ok else None
+
+
+def texto_das_instrucoes(
+    cobranca: Cobranca, numero_publico: str | None, meio: str | None = None
+) -> str:
     """As instrucoes da conta e o aviso do M-9, para a cobranca manual (KAM-318).
 
     **Nao passa pelo *renderer* nem pela camada 2**: nao ha aqui texto de modelo.
@@ -859,6 +916,8 @@ def texto_das_instrucoes(cobranca: Cobranca, numero_publico: str | None) -> str:
     from ..validador.normalizacao import kz_display
     from ..validador.render import datahora_display
 
+    if cobranca.metodo == METODO_EM_NUMERARIO:
+        return texto_do_numerario(cobranca, numero_publico, meio)
     instrucoes = (cobranca.instrucoes or "").strip()
     if not instrucoes:
         raise ReferenciaRecusada("sem_instrucoes")
@@ -904,7 +963,9 @@ def _accoes_da_referencia(
         # O *template* do `payment.reference_issued` leva Entidade + Referencia
         # (KAM-284): com a janela fechada nao serve, e um *template* das
         # instrucoes nao existe. Sai so na janela; fechada, e o `sem_template`.
-        texto = texto_das_instrucoes(encomenda.cobranca, encomenda.numero_publico)
+        texto = texto_das_instrucoes(
+            encomenda.cobranca, encomenda.numero_publico, encomenda.meio_pagamento
+        )
         parametros: tuple[str, ...] = ()
         so_na_janela = True
     else:

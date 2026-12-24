@@ -67,6 +67,8 @@ class Cobranca:
     tentativa: int = 1
     #: As `manual_instrucoes` da conta. `None` (ou so espacos) nao se manda.
     instrucoes: str | None = None
+    #: KAM-400. `cod` e numerario. `None` num COM anterior.
+    metodo: str | None = None
 
     @property
     def manual(self) -> bool:
@@ -85,6 +87,10 @@ class LeituraDaEncomenda:
     lido_em: str
     #: O `{numero_publico}` do aviso do manual (KAM-318).
     numero_publico: str | None = None
+    #: KAM-400. O meio que o cliente escolheu, e o que se recebeu dele, em centimos de AOA.
+    #: `None` num COM anterior, ou quando nao os ha.
+    meio_pagamento: str | None = None
+    pago_minor: int | None = None
 
 
 class PortaDaEncomenda(Protocol):
@@ -155,7 +161,16 @@ def _cobranca(corpo: Any) -> Cobranca | None:
         provider=provider if isinstance(provider, str) else None,
         tentativa=tentativa,
         instrucoes=instrucoes if isinstance(instrucoes, str) else None,
+        metodo=corpo["metodo"] if isinstance(corpo.get("metodo"), str) else None,
     )
+
+
+def _pago(corpo: Any) -> int | None:
+    """O valor recebido. O que nao venha em digitos e em AOA nao se diz ao cliente."""
+    if not isinstance(corpo, Mapping) or corpo.get("currency") != "AOA":
+        return None
+    valor = corpo.get("valorMinor")
+    return int(valor) if isinstance(valor, str) and valor.isascii() and valor.isdigit() else None
 
 
 def ler_resposta(corpo: Mapping[str, Any], order_id: str) -> LeituraDaEncomenda:
@@ -172,6 +187,8 @@ def ler_resposta(corpo: Mapping[str, Any], order_id: str) -> LeituraDaEncomenda:
         cobranca=_cobranca(corpo.get("cobranca")),
         lido_em=_texto(corpo, "lidoEm"),
         numero_publico=corpo.get("numeroPublico") if isinstance(corpo.get("numeroPublico"), str) else None,
+        meio_pagamento=corpo["meioPagamento"] if isinstance(corpo.get("meioPagamento"), str) else None,
+        pago_minor=_pago(corpo.get("pago")),
     )
     if leitura.order_id.lower() != order_id.lower():
         raise EncomendaPorLer("resposta_de_outra_encomenda")

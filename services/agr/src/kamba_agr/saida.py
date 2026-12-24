@@ -183,6 +183,32 @@ TITULO_DE_MANTER: Final = "Manter"
 PREFIXO_DE_RETOMAR: Final = "pagar:"
 TITULO_DE_RETOMAR: Final = "Retomar pagamento"
 
+#: KAM-400. Os meios de pagamento, pela ordem do COM (`services/com/src/meios/index.ts`), com o
+#: titulo de cada um. *Proposta* ao fundador.
+TITULO_DO_MEIO: Final = {
+    "transferencia": "Transferência",
+    "multicaixa_express": "Multicaixa Express",
+    "numerario_loja": "Numerário na loja",
+    "numerario_entrega": "Numerário na entrega",
+}
+MEIOS_DE_PAGAMENTO: Final = tuple(TITULO_DO_MEIO)
+#: O meio com que se fecha um carrinho: `meio:{meio}:{cart_id}`. **Cria a encomenda**, como o
+#: `confirm:`, e por isso so vale tocado.
+PREFIXO_DO_MEIO: Final = "meio:"
+#: O meio de um pedido ja registado: `forma:{numero_publico}` pergunta, e
+#: `forma:{meio}:{numero_publico}` muda-o.
+PREFIXO_DA_FORMA: Final = "forma:"
+TITULO_DA_FORMA: Final = "Mudar pagamento"
+
+
+def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | None:
+    """`(meio, referencia)` de um `{prefixo}{meio}:{referencia}` nosso, ou `None`."""
+    if not identificador.startswith(prefixo):
+        return None
+    meio, _, referencia = identificador[len(prefixo) :].partition(":")
+    return (meio, referencia) if meio in MEIOS_DE_PAGAMENTO and referencia else None
+
+
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
@@ -232,6 +258,12 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_MANTER
     if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
         return TITULO_DE_RETOMAR
+    for prefixo in (PREFIXO_DO_MEIO, PREFIXO_DA_FORMA):
+        do_meio = meio_e_referencia(prefixo, identificador)
+        if do_meio is not None:
+            return TITULO_DO_MEIO[do_meio[0]]
+    if re.fullmatch(rf"{PREFIXO_DA_FORMA}[^:]+", identificador):
+        return TITULO_DA_FORMA
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A

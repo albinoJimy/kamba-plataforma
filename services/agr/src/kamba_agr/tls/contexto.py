@@ -52,6 +52,8 @@ from typing import Any, Final
 
 from kamba_core.tenant_guard import normalizar_tenant
 
+from ..saida import PREFIXO_DO_MEIO, meio_e_referencia
+
 #: O prefixo que o runtime poe no `id` de um botao de confirmacao (§6.3).
 PREFIXO_DE_CONFIRMACAO: Final = "confirm:"
 
@@ -155,7 +157,13 @@ class Confirmation:
         isso **nao** se corrige aqui: quem decide e o passo 4 do `invoke`, que
         tem de recusar com `VALIDATION_ERROR` em vez de comparar o vazio com um
         argumento vazio e achar que bate.
+
+        KAM-400: o toque no meio de pagamento (`meio:{meio}:{cart_id}`) fecha o carrinho que
+        cita, e e uma confirmacao como a outra. O meio vai a parte, no rascunho.
         """
+        do_meio = meio_e_referencia(PREFIXO_DO_MEIO, self.botao)
+        if do_meio is not None:
+            return do_meio[1]
         if not self.botao.startswith(PREFIXO_DE_CONFIRMACAO):
             return ""
         return self.botao[len(PREFIXO_DE_CONFIRMACAO) :]

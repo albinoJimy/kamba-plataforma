@@ -53,6 +53,7 @@ from .leitura import (
 )
 from .linhas import toque_do_carrinho, toque_no_ponto
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
+from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
@@ -210,6 +211,12 @@ def classify(deps: Dependencias):
             # classificador neste caminho era um modelo a decidir se uma
             # encomenda se cria.
             return {"intent": "confirmar"}
+        if toque_no_meio(deps, estado) is not None:
+            # KAM-400. Escolher como se paga cria a encomenda, como o `confirm:`; depois de ela
+            # existir, e mudar de meio.
+            return {
+                "intent": "confirmar" if encomenda_do_toque(deps, estado) is None else "encomenda"
+            }
         if botao == BOTAO_HUMANO:
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         # KAM-037. **Um `menu:*` decide em TODOS os turnos, degradado ou nao**, e
@@ -282,6 +289,8 @@ def classify(deps: Dependencias):
             return {"intent": "produto"}
 
         texto = texto_do_turno
+        if deps.meios and aberta is not None and escreveu_um_meio(aberta, texto):
+            return _repetir(estado, aberta.opcoes, "ambigua")
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:
             # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.

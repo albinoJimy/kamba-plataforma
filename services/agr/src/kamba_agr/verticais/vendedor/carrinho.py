@@ -481,6 +481,8 @@ def _carrinho_da_proposta(
             # reenviar **igual**: mesma `intent_key`, uma encomenda.
             **rascunho,
             **_ponto_do_carrinho(proposta),
+            # KAM-400: os que se podem escolher. Sem a chave, o COM nao trata de meios.
+            **({"meios": proposta.data["meios"]} if "meios" in proposta.data else {}),
         },
         # Tambem sem ponto (KAM-397): o carrinho esta a espera, e «ver carrinho» ou «tira a
         # camisa» continuam a ser sobre ele. O `confirm_gate` e que nao o deixa confirmar.
@@ -571,6 +573,8 @@ async def _propor(
         rascunho = dict(rascunho, recusa_por_linha=True)
     if deps.pontos:
         rascunho = dict(rascunho, com_ponto=True)
+    if deps.meios:
+        rascunho = dict(rascunho, com_meios=True)
     return await _com_retry(
         lambda: _invocar(
             deps, estado, "propose_cart", {"items": itens}, rascunho=rascunho

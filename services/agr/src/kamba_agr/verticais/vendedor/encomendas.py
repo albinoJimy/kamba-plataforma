@@ -17,18 +17,20 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...encomendas_abertas import EncomendaAberta
-from ...saida import PREFIXO_DE_RETOMAR
+from ...saida import PREFIXO_DA_FORMA, PREFIXO_DE_RETOMAR, meio_e_referencia
 from ...tls.erros import NOT_FOUND, VALIDATION_ERROR, Fact
 from ...validador.render import PREFIXO_DE_ENCOMENDA, PREFIXO_DE_PAGO
 from .apoio import (
     Dependencias,
     _aviso_do_erro,
+    _botao_do_turno,
     _com_retry,
     _invocar,
     _opcao_do_turno,
     _resposta_estatica,
 )
 from .arestas import PEDIDO_NAO_ENCONTRADO
+from .meios import encomenda_do_toque, ha_outro_meio, mudar_de_meio
 from .textos import (
     BOTAO_HUMANO,
     FRASE_DO_AVISO,
@@ -36,6 +38,7 @@ from .textos import (
     MSG_PEDIDO_REGISTADO,
     ROTULO_DO_ESTADO,
     TEXTOS_DA_CONSULTA,
+    TEXTOS_DOS_MEIOS,
 )
 
 #: Quantas encomendas a lista mostra (criterio do ticket).
@@ -90,17 +93,21 @@ def _facts(deps: Dependencias, encomendas: Sequence[EncomendaAberta]) -> tuple[F
     return tuple(facts)
 
 
-def uma(deps: Dependencias, encomenda: EncomendaAberta, *, pagou: bool = False) -> dict[str, Any]:
+async def uma(
+    deps: Dependencias, estado: Mapping[str, Any], encomenda: EncomendaAberta, *, pagou: bool = False
+) -> dict[str, Any]:
     """O detalhe de uma encomenda: o `compose` escreve-o de `draft.dados`.
 
     A quem acabou de dizer que pagou (`pagou`) nao se oferece pagar outra vez: a confirmacao de
     uma referencia Multicaixa pode ainda vir a caminho.
     """
+    por_pagar = encomenda.estado == POR_PAGAR and not pagou
     consulta = {
         "encomenda": encomenda.order_id,
         "numero": encomenda.numero_publico,
         "com_total": encomenda.total_minor is not None,
-        "por_pagar": encomenda.estado == POR_PAGAR and not pagou,
+        "por_pagar": por_pagar,
+        "muda_de_meio": por_pagar and await ha_outro_meio(deps, estado, encomenda.order_id),
     }
     return {
         "facts": _facts(deps, (encomenda,)),
@@ -144,7 +151,9 @@ def payment_resume(deps: Dependencias):
 
     async def _resposta(estado: dict[str, Any]) -> dict[str, Any]:
         tocada = _opcao_do_turno(estado)
-        numero = tocada[1] if tocada is not None else ""
+        if tocada is None or tocada[0] == PREFIXO_DA_FORMA:
+            return await _outro_meio(estado)
+        numero = tocada[1]
         abertas = await ler_abertas(deps, estado)
         if abertas is None:
             return _com_colega(TEXTOS_DA_CONSULTA["pagamento_indisponivel"])
@@ -154,6 +163,22 @@ def payment_resume(deps: Dependencias):
         if encomenda.estado != POR_PAGAR:
             return _com_colega(frase_do_estado(encomenda.estado) or "")
         return await _instrucoes(estado, encomenda)
+
+    async def _outro_meio(estado: dict[str, Any]) -> dict[str, Any]:
+        """KAM-400: um `forma:` de um pedido, ou o `meio:` do carrinho que o criou."""
+        botao = _botao_do_turno(estado)
+        criada = encomenda_do_toque(deps, estado)
+        if criada is not None:
+            return await mudar_de_meio(deps, estado, criada, botao.split(":")[1])
+        escolhido = meio_e_referencia(PREFIXO_DA_FORMA, botao)
+        meio, numero = escolhido or (None, botao.removeprefix(PREFIXO_DA_FORMA))
+        abertas = await ler_abertas(deps, estado)
+        if abertas is None:
+            return _com_colega(TEXTOS_DOS_MEIOS["por_mudar"])
+        encomenda = next((e for e in abertas if e.numero_publico == numero), None)
+        if encomenda is None:
+            return await _fechada(estado, numero)
+        return await mudar_de_meio(deps, estado, encomenda.order_id, meio)
 
     async def _fechada(estado: dict[str, Any], numero: str) -> dict[str, Any]:
         """Um botao antigo de um pedido que ja fechou, ou o numero de outra pessoa."""
@@ -196,7 +221,9 @@ def payment_resume(deps: Dependencias):
             if not _ainda_paga(leitura.cobranca, leitura.lido_em):
                 return _com_colega(TEXTOS_DA_CONSULTA["prazo_passou"])
             if leitura.cobranca.manual:
-                texto = texto_das_instrucoes(leitura.cobranca, leitura.numero_publico)
+                texto = texto_das_instrucoes(
+                    leitura.cobranca, leitura.numero_publico, leitura.meio_pagamento
+                )
             else:
                 texto, _ = texto_da_referencia(leitura.cobranca, leitura.lido_em)
         except Exception:  # noqa: BLE001 — o COM em baixo, ou uma cobranca que nao se escreve

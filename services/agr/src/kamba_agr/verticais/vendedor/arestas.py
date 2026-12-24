@@ -124,7 +124,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `ponto_em_falta` e `pontos` ao `cart`, os quatro avisos dele e o toque `ponto:{id}`, atras da
 #: flag `KAMBA_PONTOS_DE_LEVANTAMENTO` (KAM-397). Um *checkpoint* de antes le-se sem elas. Sem
 #: nos nem arestas novos.
-VERSAO_DO_GRAFO: Final = "1.13.0"
+#: **1.14.0:** o meio de pagamento acrescenta as chaves `meios` e `encomenda_id` ao `cart`, os
+#: dois avisos dele e os toques `meio:{meio}:{cart_id}` e `forma:…`, atras da flag
+#: `KAMBA_MEIOS_DE_PAGAMENTO` (KAM-400). Um *checkpoint* de antes le-se sem elas. Sem nos nem
+#: arestas novos: a pergunta toma a 23, e mudar o meio de um pedido registado a de retomar.
+VERSAO_DO_GRAFO: Final = "1.14.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -351,6 +355,16 @@ AVISOS_DO_LEVANTAMENTO: Final = (
     PONTO_POR_LER,
 )
 
+#: Os do meio de pagamento (KAM-400), so com a flag dele:
+#:
+#: * `MEIO_POR_ESCOLHER` — o cliente confirmou e a loja tem mais do que um: pergunta-se;
+#: * `MEIO_INDISPONIVEL` — o escolhido foi desligado entretanto: mostram-se os de agora.
+#:
+#: Uma loja sem nenhum nao precisa de aviso: o `compose` le-o no `cart`.
+MEIO_POR_ESCOLHER: Final = "MEIO_POR_ESCOLHER"
+MEIO_INDISPONIVEL: Final = "MEIO_INDISPONIVEL"
+AVISOS_DO_MEIO: Final = (MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL)
+
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao
 #: tem: mostram-se as opcoes outra vez, sem adivinhar.
 QUAL_DAS_OPCOES: Final = "QUAL_DAS_OPCOES"
@@ -398,6 +412,7 @@ AVISOS: Final = (
     QUANTIDADE_ACIMA_DO_MAXIMO,
     *AVISOS_DO_CARRINHO,
     *AVISOS_DO_LEVANTAMENTO,
+    *AVISOS_DO_MEIO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,

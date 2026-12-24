@@ -1339,6 +1339,26 @@ SELECT t.id FROM platform.tenants t
 
 **Limites:** nada na máquina trava ligar a flag com lojas nessa lista; escrever só «Talatona» é uma pesquisa, salvo se o classificador ligado o desempatar.
 
+**O meio de pagamento (KAM-400, atrás de `KAMBA_MEIOS_DE_PAGAMENTO`, desligada).** Quem sabe que meios há é o COM, que os
+devolve no `propose-cart` e os confere no `create-order`:
+
+- **Com um só, usa-se e diz-se** no resumo. Com vários, o «Confirmar» pergunta «Como quer pagar?», em botões até três e em
+  lista com quatro, e **é o toque no meio que cria a encomenda** (`meio:{meio}:{cart_id}`). Escrever o nome de um meio mostra
+  os botões outra vez: por texto não se cria nada.
+- **Um meio desligado entretanto não cria**, e mostram-se os que há. Se o preço também mudou, volta primeiro o «Confirmar».
+- **Mudar de ideias é tocar noutro botão da mesma pergunta**, ou no «Mudar pagamento» da consulta do pedido
+  (`forma:{numero_publico}`). O COM grava a escolha e o serviço de pagamentos troca a cobrança; aqui só se diz que os dados
+  anteriores já não servem. Depois do «paguei», ou com a cobrança vencida, já não se muda.
+- **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor, o prazo e o pedido.
+- **O aviso de pago leva o pedido, o valor recebido e o estado**, lidos no COM. Sem um dos dois números sai o texto antigo.
+
+A mudança vai por uma porta das `Dependencias` (`meios_da_encomenda.py`) e não por uma tool: nenhum modelo a vê, só um toque
+a chama, e o COM confere o contacto. **Antes de ligar a flag num ambiente, contam-se as lojas sem nenhum meio activo**: deixam
+de registar encomendas, e o cliente fica com o botão do colega.
+
+**Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O prazo e a reserva de uma encomenda em
+numerário são do KAM-401, e o pedido directo ao Multicaixa Express, sem referência, é do KAM-405.
+
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
 continuava a cobrar até ao TTL —, e a verificação de confirmação do passo 4 do
@@ -2483,3 +2503,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.40 | 2026-12-24 | KAM-460 | §7-F: o «cancelar» com uma encomenda registada diz que ela continua (`cancelamento.py`), e «quero a azul» na lista de tirar pergunta antes de tirar (KAM-461) |
 | 1.41 | 2026-12-24 | KAM-409 | §7-F: a consulta das encomendas por concluir, a retoma do pagamento e a lista do «paguei», atrás de flag desligada |
 | 1.42 | 2026-12-24 | KAM-397 | §7-F: o ponto de levantamento no carrinho, na confirmação e na informação da loja, atrás de flag desligada |
+| 1.43 | 2026-12-24 | KAM-400 | §7-F: a escolha e a mudança do meio de pagamento, e o aviso de pago com o pedido e o valor, atrás de flag desligada |

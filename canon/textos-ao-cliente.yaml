@@ -427,6 +427,99 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.por_confirmar_outra_vez"
 
+  # KAM-400: o meio de pagamento. *Proposta*, por aprovar pelo fundador antes de ligar a
+  # `KAMBA_MEIOS_DE_PAGAMENTO` em producao. O `{meio}` e um dos quatro nomes do
+  # `MEIO_POR_EXTENSO` (dicionario §3.99).
+  - id: vendedor_meio_qual_meio
+    texto: "Como quer pagar? O pedido fica registado quando escolher."
+    accao_seguinte: "tocar numa das formas de pagamento da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.qual_meio"
+
+  - id: vendedor_meio_meio_indisponivel
+    texto: "Essa forma de pagamento já não está disponível nesta loja, e nada foi encomendado."
+    accao_seguinte: "escolher outra forma de pagamento, ou tocar em Confirmar, na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.meio_indisponivel"
+
+  - id: vendedor_meio_unico
+    texto: "Forma de pagamento: {meio}."
+    accao_seguinte: "tocar em Confirmar, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.unico"
+
+  - id: vendedor_meio_mudar_para
+    texto: "Como quer pagar este pedido? Mude só se ainda não pagou."
+    accao_seguinte: "tocar numa das formas de pagamento da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudar_para"
+
+  - id: vendedor_meio_mudou
+    texto: "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento que recebeu antes. Os novos chegam na mensagem seguinte."
+    accao_seguinte: "esperar pela mensagem seguinte, com os dados de pagamento novos"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudou"
+
+  - id: vendedor_meio_mudou_para_numerario
+    texto: "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento que recebeu antes."
+    accao_seguinte: "pagar em numerário, como a mensagem diz"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudou_para_numerario"
+
+  - id: vendedor_meio_ja_e_essa
+    texto: "Este pedido já está com essa forma de pagamento."
+    accao_seguinte: "tocar em «Retomar pagamento» para ver como se paga"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ja_e_essa"
+
+  - id: vendedor_meio_indisponivel_no_pedido
+    texto: "Essa forma de pagamento já não está disponível nesta loja. O pedido fica como estava."
+    accao_seguinte: "tocar noutra forma de pagamento da mesma mensagem, ou pagar como estava"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.indisponivel_no_pedido"
+
+  - id: vendedor_meio_sem_meios
+    texto: "A loja ainda não tem nenhuma forma de pagamento activa, e por isso não consigo registar o pedido por aqui. Pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.sem_meios"
+
+  - id: vendedor_meio_nao_ha_outra
+    texto: "Este pedido não tem outra forma de pagamento. Se precisar de ajuda, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.nao_ha_outra"
+
+  - id: vendedor_meio_ja_nao_muda
+    texto: "Já não consigo mudar a forma de pagamento deste pedido. Se precisar de ajuda, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ja_nao_muda"
+
+  - id: vendedor_meio_por_mudar
+    texto: "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco, ou fale com um colega da loja."
+    accao_seguinte: "tentar outra vez, ou falar com um colega no botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.por_mudar"
+
+  - id: evento_pagamento_recebido
+    texto: "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\nO pedido está pago, e vamos prepará-lo."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO"
+
+  - id: evento_pagar_em_numerario_loja
+    texto: "Pague em numerário na loja, quando for levantar o seu pedido."
+    accao_seguinte: "pagar o valor da mesma mensagem, em numerário"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_NUMERARIO.numerario_loja"
+
+  - id: evento_pagar_em_numerario_entrega
+    texto: "Pague em numerário quando receber o seu pedido."
+    accao_seguinte: "pagar o valor da mesma mensagem, em numerário"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_NUMERARIO.numerario_entrega"
+
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"
