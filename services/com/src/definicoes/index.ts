@@ -18,11 +18,18 @@
  * tempo com a mesma versão resolvem-se na base: a chave primária deixa entrar uma,
  * e a segunda relê e responde `conflito`.
  *
+ * ## Os meios de pagamento (KAM-400)
+ *
+ * Uma definição `pagamento.*` só aparece se a plataforma oferece esse meio: sem isso
+ * ninguém a lia. E só se liga com a conta dele a poder cobrar — a recusa é `NOT_FOUND`, a
+ * da conta que não existe. Desligar é sempre possível.
+ *
  * O registo de quem mudou é a própria tabela, só de acrescentar, e o *trigger* dela
  * escreve a linha `settings.update` do `audit_log` na mesma transacção.
  */
 
 import {
+  CATALOGO,
   definicaoDe,
   type Definicao,
   type DefinicaoDaLoja,
@@ -31,6 +38,7 @@ import {
   type ValorDaDefinicao,
 } from "@kamba/core-ts/definicoes";
 
+import { type MeioDePagamento, meioDaDefinicao, meiosComConta } from "../meios/index.ts";
 import {
   type ClienteSql,
   type ComTenant,
@@ -70,17 +78,25 @@ async function lerUma(cliente: ClienteSql, tenantId: string, definicao: Definica
 }
 
 /** As operações, sobre a transacção de tenant de quem as monta. */
-export function operacoesDasDefinicoes(comTenant: ComTenant): OperacoesDasDefinicoes {
+export function operacoesDasDefinicoes(
+  comTenant: ComTenant,
+  meiosOferecidos: readonly MeioDePagamento[] = [],
+): OperacoesDasDefinicoes {
+  const temLeitor = (chave: string): boolean => {
+    const meio = meioDaDefinicao(chave);
+    return meio === undefined || meiosOferecidos.includes(meio);
+  };
+  const servidas = CATALOGO.filter((d) => temLeitor(d.chave));
   return {
     async listar(ctx) {
       const { tenantId } = exigirCtx(ctx);
-      return ok({ itens: await comTenant(tenantId, (cliente) => lerDefinicoes(cliente, tenantId)) });
+      return ok({ itens: await comTenant(tenantId, (cliente) => lerDefinicoes(cliente, tenantId, servidas)) });
     },
 
     async alterar(ctx, { chave, valor, versao }) {
       const { tenantId, actor } = exigirCtx(ctx);
       const definicao = definicaoDe(chave);
-      if (actor.kind !== "dono" || definicao === undefined) return erro("VALIDATION_ERROR");
+      if (actor.kind !== "dono" || definicao === undefined || !temLeitor(chave)) return erro("VALIDATION_ERROR");
       if (valor !== null && !valorAceite(definicao, valor)) return erro("VALIDATION_ERROR");
       return comTenant(tenantId, async (cliente) => {
         const antes = await lerUma(cliente, tenantId, definicao);
@@ -88,6 +104,11 @@ export function operacoesDasDefinicoes(comTenant: ComTenant): OperacoesDasDefini
         // Gravar o que já lá está não é uma alteração, e não deixa uma linha no registo.
         const mesma = valor === null ? !antes.daLoja && !antes.foraDoCatalogo : antes.daLoja && antes.valor === valor;
         if (mesma) return ok(antes);
+        // `null` repõe a omissão, que também pode ser «sim»: mas essa já valia sem conta, e não activa nada.
+        const meio = meioDaDefinicao(chave);
+        if (meio !== undefined && valor === true && !(await meiosComConta(cliente, tenantId)).includes(meio)) {
+          return erro("NOT_FOUND");
+        }
         const { rows } = await cliente.query(SQL_GRAVAR_DEFINICAO, [
           tenantId,
           chave,

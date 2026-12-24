@@ -106,6 +106,11 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-459](tickets/KAM-459.md) | Uma instalação deixa de cortar a compra a meio e de entregar o cliente a uma pessoa | fix | M | P1 | — |
 | [KAM-463](tickets/KAM-463.md) | Um aviso de pagamento recusado ou uma reconciliação falhada passam a dar alerta | chore | S | P2 | KAM-449 |
 | [KAM-464](tickets/KAM-464.md) | Uma cobrança feita durante uma instalação é recuperada | chore | S | P2 | — |
+| [KAM-465](tickets/KAM-465.md) | Uma resposta ou um pagamento parado na fila de mortos passa a dar alerta | fix | S | P1 | — |
+| [KAM-467](tickets/KAM-467.md) | Uma fusão só de documentação deixa de instalar em `staging` | chore | S | P2 | — |
+| [KAM-468](tickets/KAM-468.md) | Uma medição reserva `staging`, e a instalação espera por ela | feature | M | P2 | — |
+| [KAM-469](tickets/KAM-469.md) | Os serviços ficam prontos mais depressa durante uma instalação | chore | S | P2 | — |
+| [KAM-470](tickets/KAM-470.md) | Um comando corre em sequência as medições de um lote em `staging` | chore | M | P2 | KAM-468 |
 
 ---
 
@@ -5021,14 +5026,19 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `worker-canal-entrada` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`, para o aviso de consentimento ir ao Graph falso (KAM-346); fora dele a entrada recusa-a | — |
 | `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
+| `com` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, que `prod` não liga | — |
+| `com` | `COM_MEIOS_DE_PAGAMENTO` | Lista do KAM-400, vazia em `prod` | — |
 | `com` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, que `prod` não liga | — |
 | `com` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, que `prod` não liga | — |
+| `com` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, que `prod` não liga | — |
 | `com` | `KAMBA_CARRINHO_GUARDADO` | Interruptor do KAM-393, que `prod` não liga | — |
 | `com` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, que `prod` não liga; só vale com o de cima | — |
 | `com` | `KAMBA_LEMBRETES` | Interruptor do KAM-438, que o *job* `lembretes` lê, e não o serviço | — |
 | `com` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Obrigatória só com a `KAMBA_COM_IDENTITY_DB_URL`, que é opcional (KAM-206) | — |
+| `onboarding-web` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_CARRINHO_GUARDADO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_LEMBRETES` | Interruptor do KAM-438, que `prod` não liga; espera pela vertical de Serviços (KAM-435) | — |

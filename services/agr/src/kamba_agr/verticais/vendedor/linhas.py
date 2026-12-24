@@ -23,8 +23,9 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
     VALIDATION_ERROR,
 )
+from ...tls import levantamento
 from ...tls.vendedor import QUANTIDADE_MAXIMA
-from ...validador.render import MAXIMO_DE_LINHAS, Oferta
+from ...validador.render import MAXIMO_DE_LINHAS, PREFIXO_DO_PONTO, Oferta
 from .apoio import Dependencias, _aviso_do_erro, _avisos_com, _invocar, _oferta_crua
 from .arestas import (
     ALTERAR_QUAL,
@@ -39,8 +40,12 @@ from .arestas import (
     COMPRA_POR_REPETIR,
     CONTINUAR_A_COMPRAR,
     LISTA_ANTIGA,
+    LOJA_SEM_PONTOS,
     MUDAR_O_QUE,
     PEDIDO_POR_VERIFICAR,
+    PONTO_INDISPONIVEL,
+    PONTO_POR_ESCOLHER,
+    PONTO_POR_LER,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
@@ -68,6 +73,21 @@ _TOQUE: Final = re.compile(
     r"|(?P<accao>mudar|alterar|remover|ver):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
     r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?))"
 )
+
+
+#: O aviso de cada motivo do COM para um carrinho sem ponto (KAM-397).
+AVISO_DO_PONTO: Final = {
+    levantamento.PONTO_EM_FALTA: PONTO_POR_ESCOLHER,
+    levantamento.PONTO_INDISPONIVEL: PONTO_INDISPONIVEL,
+    levantamento.LOJA_SEM_PONTOS: LOJA_SEM_PONTOS,
+    levantamento.PRAZO: PONTO_POR_LER,
+}
+
+
+def toque_no_ponto(botao: str) -> str | None:
+    """O ponto de um id `ponto:{id}` nosso, ou `None`. Valida a forma (KAM-397)."""
+    ponto = botao.removeprefix(PREFIXO_DO_PONTO)
+    return ponto if ponto != botao and levantamento.ponto_valido(ponto) else None
 
 
 def toque_do_carrinho(botao: str) -> dict[str, Any] | None:
@@ -237,12 +257,20 @@ async def propor_linhas(
     alvo: str | None,
     *,
     avisos: tuple[str, ...] = (),
+    ponto: str | None = None,
 ) -> dict[str, Any]:
     """Propoe as `linhas` e devolve o delta: o carrinho novo, ou o anterior e o porque.
 
-    `alvo` e o artigo de que o cliente falou neste turno.
+    `alvo` e o artigo de que o cliente falou neste turno, e `ponto` o que ele escolheu; sem
+    escolha, o do carrinho (KAM-397).
     """
     linhas = dict(linhas)
+    if deps.pontos:
+        ponto = ponto or (vivo or {}).get("levantamento_ponto_id")
+    if deps.pontos and ponto is None and _deste_turno(estado):
+        # O turno repetido: o ponto unico que o COM deu da primeira vez e o do botao que o
+        # cliente ja pode ter no ecra.
+        ponto = estado["cart"].get("levantamento_ponto_id")
     antes = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]} if vivo else {}
     recusadas: list[dict[str, Any]] = []
     proposta: Any = None
@@ -251,7 +279,9 @@ async def propor_linhas(
         if not linhas:
             break
         itens = tuple({"sku": s, "qty": q} for s, q in sorted(linhas.items()))
-        proposta, rascunho = await _propor_o_carrinho(deps, estado, itens, por_linha=True)
+        proposta, rascunho = await _propor_o_carrinho(
+            deps, estado, itens, por_linha=True, ponto=ponto
+        )
         if not proposta.ok:
             return _sem_proposta(deps, estado, vivo, proposta, linhas, ofertas, alvo, avisos)
         fora = tuple(proposta.data.get("recusadas") or ())
@@ -316,6 +346,8 @@ async def propor_linhas(
         avisos = (*(a for a in avisos if a != CARRINHO_VENCIDO), CARRINHO_SUBSTITUIDO)
     if vivo and _mudou_o_preco(vivo, carrinho):
         avisos = (*avisos, PRICE_CHANGED)
+    if carrinho.get("ponto_em_falta"):
+        avisos = (*avisos, AVISO_DO_PONTO[carrinho["ponto_em_falta"]])
     return {
         **novo,
         "ofertas": (*do_carrinho, *nomes),
@@ -436,7 +468,7 @@ def _sem_imagem(oferta: Mapping[str, Any]) -> dict[str, Any]:
 
 
 async def mostrar_outra_vez(
-    deps: Dependencias, estado: Mapping[str, Any], *avisos: str
+    deps: Dependencias, estado: Mapping[str, Any], *avisos: str, ponto: str | None = None
 ) -> dict[str, Any]:
     """O carrinho a espera, revalidado no COM linha a linha, com os `avisos` antes."""
     vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
@@ -444,7 +476,7 @@ async def mostrar_outra_vez(
         return {"avisos": _avisos_com(estado, *(avisos or (CARRINHO_VAZIO,)))}
     linhas = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]}
     ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
-    return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=avisos)
+    return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=avisos, ponto=ponto)
 
 
 async def tratar_toque(
@@ -467,15 +499,7 @@ async def tratar_toque(
         }
     vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
     if vivo is None:
-        no_estado = estado.get("cart") or {}
-        if no_estado.get("criacao_incerta"):
-            # A encomenda pode ter nascido: convidar a comprar outra vez era pedir a segunda.
-            avisos = (PEDIDO_POR_VERIFICAR,)
-        elif vencido:
-            avisos = (CARRINHO_VENCIDO, CARRINHO_VAZIO)
-        else:
-            avisos = (STALE_CONFIRMATION if no_estado else CARRINHO_VAZIO,)
-        return {"avisos": _avisos_com(estado, *avisos), **largar}
+        return _toque_sem_carrinho(deps, estado)
     linhas = _ordenadas(vivo)
     indice = toque["linha"]
     if toque["cart_id"] != vivo["cart_id"] or (indice is not None and indice >= len(linhas)):
@@ -497,6 +521,39 @@ async def tratar_toque(
         indice = 0
     sku = None if indice is None else str(linhas[indice]["sku"])
     return await _fazer(deps, estado, vivo, toque["accao"], sku, toque["n"])
+
+
+def _toque_sem_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any]:
+    """Um toque numa lista do carrinho, quando ja nao ha carrinho a que ele se aplique."""
+    vencido = _perdeu_se(deps, estado)
+    no_estado = estado.get("cart") or {}
+    if no_estado.get("criacao_incerta"):
+        # A encomenda pode ter nascido: convidar a comprar outra vez era pedir a segunda.
+        avisos = (PEDIDO_POR_VERIFICAR,)
+    elif vencido:
+        avisos = (CARRINHO_VENCIDO, CARRINHO_VAZIO)
+    else:
+        avisos = (STALE_CONFIRMATION if no_estado else CARRINHO_VAZIO,)
+    return {
+        "avisos": _avisos_com(estado, *avisos),
+        **({"cart": None, "stage": "browsing"} if vencido else {}),
+    }
+
+
+async def escolher_ponto(
+    deps: Dependencias, estado: Mapping[str, Any], ponto: str
+) -> dict[str, Any]:
+    """O carrinho, proposto outra vez para levantar no `ponto` tocado (KAM-397).
+
+    Vale tambem numa lista antiga: e como o cliente troca de ponto, e quem diz se o ponto ainda
+    serve e o COM. O carrinho e sempre o de agora.
+    """
+    vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
+    if vivo is None:
+        return _toque_sem_carrinho(deps, estado)
+    linhas = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]}
+    ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
+    return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, ponto=ponto)
 
 
 async def tratar_escrito(

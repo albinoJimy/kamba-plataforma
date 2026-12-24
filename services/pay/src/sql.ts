@@ -12,9 +12,12 @@
  * cadeias desse papel são as do `hooks.ts`, e não se repetem aqui).
  */
 
-/** A encomenda que o `order.created` anuncia, com o papel do serviço no tenant dela. */
+/**
+ * A encomenda que o `order.created` anuncia, com o papel do serviço no tenant dela. O
+ * `meio_pagamento` é o que o cliente escolheu (KAM-400), e nulo quando ninguém perguntou.
+ */
 export const SQL_ENCOMENDA_A_COBRAR = `
-  SELECT id, total_minor, currency, estado, confirmacao_dono, numero_publico
+  SELECT id, total_minor, currency, estado, confirmacao_dono, numero_publico, meio_pagamento
     FROM platform.orders_mirror
    WHERE id = $1
 `;
@@ -46,11 +49,18 @@ export const SQL_TECTO_MANUAL_DA_LOJA = `
   SELECT platform.ten_tecto($1::uuid, 'manual_max_minor') AS manual_max_minor
 `;
 
-/** A primeira tentativa de cobrança da encomenda. Só há uma nesta onda. */
+/**
+ * A última cobrança da encomenda. Há mais do que uma só quando o cliente mudou de meio
+ * de pagamento (KAM-400): as anteriores ficam `cancelada`, e a que conta é a última.
+ */
 export const SQL_COBRANCA_DA_ENCOMENDA = `
-  SELECT id, account_id, provider, referencia, amount_minor, valid_until, estado
+  SELECT id, account_id, provider, referencia, amount_minor, valid_until, estado, tentativa, metodo,
+         (SELECT p.valid_until FROM platform.payment_charges p
+           WHERE p.order_id = $1 AND p.tentativa = 1) AS prazo_da_primeira
     FROM platform.payment_charges
-   WHERE order_id = $1 AND tentativa = 1
+   WHERE order_id = $1
+   ORDER BY tentativa DESC
+   LIMIT 1
 `;
 
 /** A cobrança pelo seu id: a memória do `ReferenciasEmitidas` do `rps.ts`. */
@@ -74,18 +84,21 @@ export const SQL_COBRANCA_POR_ID = `
  * que ficou sem cobrança, e esta condição, lida **depois** da tranca da
  * encomenda (`SQL_TRANCAR_COBRANCA_DA_ENCOMENDA`, na mesma transacção), é a
  * metade do serviço da barreira: com a encomenda já cancelada não entra nada, e
- * quem chama lê-o como recusa. Os moldes são explícitos porque num
+ * quem chama lê-o como recusa. **A segunda tentativa em diante** (KAM-400, o cliente que
+ * mudou de meio) também entra em `aguarda_pagamento`, que é onde a primeira deixou a
+ * encomenda; a primeira continua a exigir a `criada`. Os moldes são explícitos porque num
  * `INSERT … SELECT` os parâmetros não herdam o tipo das colunas.
  */
 export const SQL_INSERIR_COBRANCA = `
   INSERT INTO platform.payment_charges
     (id, tenant_id, order_id, tentativa, account_id, provider, metodo,
      referencia, amount_minor, currency, valid_until)
-  SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4::uuid, $5::text, $9::text,
+  SELECT $1::uuid, $2::uuid, $3::uuid, $10::int, $4::uuid, $5::text, $9::text,
          $6::text, $7::bigint, 'AOA', $8::timestamptz
    WHERE EXISTS (
      SELECT 1 FROM platform.orders_mirror
-      WHERE id = $3::uuid AND estado = 'criada'
+      WHERE id = $3::uuid
+        AND (estado = 'criada' OR ($10::int > 1 AND estado = 'aguarda_pagamento'))
    )
   ON CONFLICT DO NOTHING
 `;

@@ -96,6 +96,8 @@ import {
   type Rascunho,
 } from "./intents.ts";
 import type { TaxaDaEntrega } from "../entregas/index.ts";
+import type { LevantamentoDoRascunho } from "../levantamento/index.ts";
+import type { MeioDePagamento } from "../meios/index.ts";
 import type { RepoDoTenant } from "./transition.ts";
 
 /** Os dois valores de `origem_preco` (dicionário §3.40). Lista **fechada**. */
@@ -186,6 +188,13 @@ export interface Proposta {
    * com o `comEntrega`, porque a leitura da zona tem um prazo que o carrinho não tem.
    */
   readonly entrega: TaxaDaEntrega | null;
+  /**
+   * O ponto de levantamento, ou o que falta para o ter (KAM-397). `null` se quem propõe não
+   * o pediu. Também não é esta função que o lê, pela razão da `entrega`.
+   */
+  readonly levantamento: LevantamentoDoRascunho | null;
+  /** Por onde se pode pagar (KAM-400). Ausente se não se pediu ou se a escolha está desligada. */
+  readonly meios?: readonly MeioDePagamento[];
   /** O `subtotalMinor` mais a taxa. */
   readonly totalMinor: bigint;
   readonly currency: string;
@@ -461,6 +470,7 @@ export async function proposeCart(
       linhas: canonicos,
       entregaModo: rascunho.entregaModo,
       entregaZonaId: rascunho.entregaZonaId,
+      levantamentoPontoId: rascunho.levantamentoPontoId,
     });
     partes = {
       tenantId: l.ctx.tenantId,
@@ -497,6 +507,7 @@ export async function proposeCart(
     cartId: cartId(anel[0], partes),
     subtotalMinor,
     entrega: null,
+    levantamento: null,
     totalMinor: subtotalMinor,
     currency: MOEDA,
     linhas: resolvidas,

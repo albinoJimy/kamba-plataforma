@@ -140,10 +140,12 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | Evento (v1) | Produtor | Consumidores | Agregado | PII | Fase |
 |---|---|---|---|---|---|
 | `order.created` | COM (tool `criar_pedido`, idempotente) | PAY (emitir referência), DAT. O COM reserva o stock na transacção que o emite, e não ao lê-lo | order | P1 | P |
+| `order.payment_method_changed` | COM (o cliente muda o meio de pagamento; KAM-400) | PAY (anula a primeira cobrança e emite a segunda), DAT | order | P1 | P |
 | `order.paid` | COM, ao consumir `payment.confirmed` ou `payment.manual_confirmed` | AGR (avisa cliente e dono), REP (agenda review), DAT, GEO† (C) | order | P1 | P |
 | `order.expired` / `order.cancelled` | COM (scheduler de TTL 24–72 h / acção) | COM/stock (libertar), AGR, DAT | order | P1 | P |
 | `order.delivered` | COM (levantamento) / GEO (código de entrega, C) | REP, DAT, `ads` (D) | order | P1 | P |
 | `order.exception` / `order.refund_requested` | COM (pagamento tardio, pagamento a mais e aresta para `reembolso_pendente`; `03` §6.6) | HND (dono e ops: resolução manual e reembolso fora da plataforma, ADR-004), DAT | order | P1 | P |
+| `order.refund_resolved` | COM (o dono decide um caso de reembolso no painel; ADR-004) | COM (o consumidor de reembolsos, com o papel do PAY: fecha o caso), DAT | order | P1 | P |
 | `payment.reference_issued` | PAY | AGR (envia referência), COM† (→ `aguarda_pagamento`), DAT | order | P0 | P |
 | `payment.confirmed` | PAY, **só** por callback autenticado (ADR-013) | COM†, AGR, REP, DAT, Score (D) | order | P0 | P |
 | `payment.manual_confirmed` | PAY (`ManualProvider`; confirmação humana auditada, limite de valor) | COM†, **AGR**, DAT (contado à parte) | order | P0 | P |
@@ -266,6 +268,8 @@ CREATE TABLE events_dlq (
   envelope jsonb NOT NULL, erro text NOT NULL, tentativas int NOT NULL,
   estado text NOT NULL DEFAULT 'aberta' CHECK (estado IN ('aberta','reprocessada','descartada')),
   criado_at timestamptz NOT NULL DEFAULT now(), resolvido_at timestamptz, resolvido_por text,
+  ultima_falha text,                                  -- código de lista fechada (dicionário §3.33), KAM-456
+  ultima_falha_classe text,                           -- a classe do erro, só com `desconhecido`
   UNIQUE (consumer, event_id));
 ```
 Política: 6 tentativas com *backoff* (1 s, 5 s, 30 s, 2 min, 10 min) — o doc 11 diz «5 retries»; aqui 1 + 5. Qualquer entrada de `payment.*` ou `order.paid` na DLQ é **Sev1** (cliente que pagou sem confirmação); as restantes alertam se `aberta` > 1 h. Reprocessar é idempotente por construção e **repõe o evento na fila** pelo reconciliador (§6.5); **descartar** um evento `payment.*` exige duas pessoas. A DLQ guarda o envelope (P0/P1 apenas); retenção de 30 dias após resolução.
@@ -283,7 +287,7 @@ WHERE l.ocorrido_em > now() - interval '24 hours' AND l.registado_em < now() - i
   AND l.envelope->'finalidades' ? s.finalidade       -- só quem devia receber (roteamento por finalidade)
   AND c.event_id IS NULL AND d.event_id IS NULL;
 ```
-  A segunda metade traz os pares cujas entradas na DLQ estão **todas** `reprocessada`, sem registo de consumo, dentro de 24 h contadas do `resolvido_at`. Uma entrada `aberta` ou `descartada` trava a reposição. Antes de re-enfileirar larga-se o *job* acabado anterior à resolução, porque o BullMQ ignora o `add` de um `jobId` que ainda conhece.
+  A segunda metade traz os pares cujas entradas na DLQ estão **todas** `reprocessada`, sem registo de consumo, dentro de 24 h contadas do `resolvido_at`. Uma entrada `aberta` ou `descartada` trava a reposição. Antes de re-enfileirar larga-se o *job* acabado anterior à resolução, porque o BullMQ ignora o `add` de um `jobId` que ainda conhece. Num evento perdido larga-se só o *job* **falhado** (KAM-464): um trabalho interrompido a meio duas vezes, pela morte do processo, é dado por falhado pelo BullMQ sem passar pelo consumidor, e por isso sem consumo nem DLQ.
 - **Arquivo `events_log`:** mensal, imutável, base da reconstrução (§11–§12):
 ```sql
 CREATE TABLE events_log (

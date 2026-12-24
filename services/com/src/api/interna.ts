@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: vinte e cinco rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: trinta e três rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -59,8 +59,8 @@
  *
  * ## Um ficheiro por assunto, e as portas aqui (KAM-431)
  *
- * O corpo de cada rota lê-se em `carrinhos.ts`, `catalogo.ts`, `encomendas.ts`,
- * `entregas.ts`, `loja.ts` e `screening.ts`. Este ficheiro tem o que vale para todas: a credencial, o `ctx`,
+ * O corpo de cada rota lê-se em `carrinhos.ts`, `catalogo.ts`, `devolucoes.ts`, `encomendas.ts`,
+ * `entregas.ts`, `levantamento.ts`, `loja.ts` e `screening.ts`. Este ficheiro tem o que vale para todas: a credencial, o `ctx`,
  * o tecto do corpo e a tradução do resultado para HTTP. Uma rota nova entra na
  * `ROTAS` e na `TRATADORES`, e a função dela vai para o ficheiro do assunto.
  */
@@ -71,13 +71,16 @@ import { METRICAS_DA_GUARDA } from "@kamba/core-ts/tenant_guard";
 
 import { CtxEmFaltaError, eUuid, type Ctx, type Erro } from "../port/index.ts";
 import { exposicao, TIPO_DE_CONTEUDO } from "../metricas.ts";
+import { BYTES_MAXIMOS_DO_EXTRACTO } from "../devolucoes/index.ts";
 import { BYTES_MAXIMOS_DA_FOLHA } from "../produtos/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 import * as carrinhos from "./carrinhos.ts";
 import * as catalogo from "./catalogo.ts";
 import type { DependenciasDaApi, ResultadoDaRota, Tratador } from "./comum.ts";
+import * as devolucoes from "./devolucoes.ts";
 import * as encomendas from "./encomendas.ts";
 import * as entregas from "./entregas.ts";
+import * as levantamento from "./levantamento.ts";
 import * as loja from "./loja.ts";
 import * as screening from "./screening.ts";
 
@@ -114,11 +117,14 @@ export const CORPO_MAXIMO = 8 * 1024;
 /** O ficheiro da importação em base64 (4/3 do `BYTES_MAXIMOS_DA_FOLHA`), com folga para o resto do corpo. */
 export const CORPO_MAXIMO_DA_IMPORTACAO = Math.ceil((BYTES_MAXIMOS_DA_FOLHA * 4) / 3) + 1024;
 
+/** O extracto do banco em base64, pela mesma conta (KAM-404). */
+export const CORPO_MAXIMO_DO_EXTRACTO = Math.ceil((BYTES_MAXIMOS_DO_EXTRACTO * 4) / 3) + 1024;
+
 /**
  * O tecto de uma rota que não cabe no `CORPO_MAXIMO`, em octetos (KAM-119).
  *
- * **Duas.** O `/internal/import-catalog` leva um CSV de até 1 MiB em base64
- * (KAM-390). O `/internal/screen` leva 32 KiB. Os textos de um produto do
+ * **Três.** O `/internal/import-catalog` leva um CSV de até 1 MiB em base64
+ * (KAM-390), e o `/internal/import-bank-statement` um de até 256 KiB (KAM-404). O `/internal/screen` leva 32 KiB. Os textos de um produto do
  * Catálogo AI — até vinte e quatro valores de duzentos caracteres, em UTF-8 —
  * passam os oito KiB, e um 413 ali recusava o produto antes de o motor o ler.
  * O tecto global não sobe com ela: as outras rotas continuam sem pedido que o
@@ -129,6 +135,7 @@ export const CORPO_MAXIMO_DA_IMPORTACAO = Math.ceil((BYTES_MAXIMOS_DA_FOLHA * 4)
 export const CORPO_MAXIMO_POR_ROTA: Readonly<Partial<Record<(typeof ROTAS)[number], number>>> = {
   "/internal/screen": 32 * 1024,
   "/internal/import-catalog": CORPO_MAXIMO_DA_IMPORTACAO,
+  "/internal/import-bank-statement": CORPO_MAXIMO_DO_EXTRACTO,
 };
 
 /** O tecto do corpo de uma rota: o dela, ou o `CORPO_MAXIMO`. */
@@ -137,7 +144,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As vinte e cinco rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As trinta e três rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -157,6 +164,13 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **E as duas das zonas de entrega** (KAM-396): ler as zonas da loja, ou casar com elas
  * um destino escrito, e gravar uma (`../entregas/index.ts`). Sem a
  * `COM_ZONAS_DE_ENTREGA` respondem 501.
+ * **E as duas dos pontos de levantamento** (KAM-397), com a mesma forma
+ * (`../levantamento/index.ts`) e a `COM_PONTOS_DE_LEVANTAMENTO`.
+ * **E as cinco das devoluções** (KAM-404): os casos por resolver e a decisão do dono, as
+ * entradas do extracto do banco, carregar um extracto e dizer a que encomenda pertence
+ * uma entrada (`../devolucoes/index.ts`). Sem a `COM_REEMBOLSOS_DO_DONO` respondem 501.
+ * **E a do meio de pagamento** (KAM-400): ler o de uma encomenda, ou mudá-lo enquanto não
+ * está paga (`../meios/mudanca.ts`). Sem a `COM_MEIOS_DE_PAGAMENTO` não há por onde mudar.
  * **E as três do carrinho guardado** (KAM-393): guardá-lo, lê-lo e largá-lo
  * (`../carrinhos/index.ts`). Sem a `KAMBA_CARRINHO_GUARDADO` respondem 501.
  *
@@ -183,12 +197,20 @@ export const ROTAS = [
   "/internal/publish-product",
   "/internal/order-contact",
   "/internal/order-payment-reference",
+  "/internal/change-payment-method",
   "/internal/store-settings",
   "/internal/update-store-setting",
   "/internal/import-catalog",
   "/internal/get-import",
   "/internal/delivery-zones",
   "/internal/save-delivery-zone",
+  "/internal/pickup-points",
+  "/internal/save-pickup-point",
+  "/internal/refund-cases",
+  "/internal/resolve-refund",
+  "/internal/bank-entries",
+  "/internal/import-bank-statement",
+  "/internal/settle-bank-entry",
   "/internal/save-cart",
   "/internal/saved-cart",
   "/internal/drop-cart",
@@ -307,7 +329,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: vinte e cinco rotas e vinte e cinco
+   * Um `app.use` e não uma linha em cada rota: trinta e três rotas e trinta e três
    * verificações era a última a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
@@ -384,6 +406,8 @@ function responder(resultado: ResultadoDaRota): Response {
       ...(resultado.entrega === undefined
         ? {}
         : { motivo: resultado.entrega.motivo, zonas: semBigInt(resultado.entrega.zonas) }),
+      ...(resultado.levantamento ?? {}),
+      ...(resultado.meio ?? {}),
     },
     ESTADO_POR_ERRO[resultado.erro],
   );
@@ -415,12 +439,20 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/publish-product": catalogo.publicarProduto,
   "/internal/order-contact": encomendas.contactoDaEncomenda,
   "/internal/order-payment-reference": encomendas.referenciaDaEncomenda,
+  "/internal/change-payment-method": encomendas.mudarMeioDePagamento,
   "/internal/store-settings": loja.listarDefinicoes,
   "/internal/update-store-setting": loja.alterarDefinicao,
   "/internal/import-catalog": catalogo.importarCatalogo,
   "/internal/get-import": catalogo.obterImportacao,
   "/internal/delivery-zones": entregas.listarZonas,
   "/internal/save-delivery-zone": entregas.gravarZona,
+  "/internal/pickup-points": levantamento.listarPontos,
+  "/internal/save-pickup-point": levantamento.gravarPonto,
+  "/internal/refund-cases": devolucoes.listarCasos,
+  "/internal/resolve-refund": devolucoes.resolverCaso,
+  "/internal/bank-entries": devolucoes.listarEntradas,
+  "/internal/import-bank-statement": devolucoes.carregarExtracto,
+  "/internal/settle-bank-entry": devolucoes.associarEntrada,
   "/internal/save-cart": carrinhos.guardarCarrinho,
   "/internal/saved-cart": carrinhos.lerCarrinho,
   "/internal/drop-cart": carrinhos.largarCarrinho,

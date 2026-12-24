@@ -302,6 +302,18 @@ class PayloadOrderPaidV2(TypedDict):
     paga_via: str
 
 
+class PayloadOrderPaymentMethodChanged(TypedDict):
+    """Payload de `order.payment_method_changed` v1."""
+    order_id: str
+    meio: str
+
+
+class PayloadOrderPaymentMethodChangedV2(TypedDict):
+    """Payload de `order.payment_method_changed` v2."""
+    order_id: str
+    meio: str
+
+
 class PayloadOrderRefundRequested(TypedDict):
     """Payload de `order.refund_requested` v1."""
     order_id: str
@@ -316,6 +328,20 @@ class PayloadOrderRefundRequestedV2(TypedDict):
     motivo: str
     valor_minor: int
     currency: str
+
+
+class PayloadOrderRefundResolved(TypedDict):
+    """Payload de `order.refund_resolved` v1."""
+    order_id: str
+    refund_case_id: str
+    desfecho: str
+
+
+class PayloadOrderRefundResolvedV2(TypedDict):
+    """Payload de `order.refund_resolved` v2."""
+    order_id: str
+    refund_case_id: str
+    desfecho: str
 
 
 class PayloadPaymentConfirmed(TypedDict):
@@ -966,6 +992,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             },
         },
     },
+    "order.payment_method_changed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['meio', 'order_id'],
+                "permitidos": ['meio', 'order_id'],
+            },
+            2: {
+                "obrigatorios": ['meio', 'order_id'],
+                "permitidos": ['meio', 'order_id'],
+            },
+        },
+    },
     "order.refund_requested": {
         "versoes": [1, 2],
         "formas": {
@@ -976,6 +1015,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['currency', 'motivo', 'order_id', 'valor_minor'],
                 "permitidos": ['currency', 'motivo', 'order_id', 'valor_minor'],
+            },
+        },
+    },
+    "order.refund_resolved": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['desfecho', 'order_id', 'refund_case_id'],
+                "permitidos": ['desfecho', 'order_id', 'refund_case_id'],
+            },
+            2: {
+                "obrigatorios": ['desfecho', 'order_id', 'refund_case_id'],
+                "permitidos": ['desfecho', 'order_id', 'refund_case_id'],
             },
         },
     },

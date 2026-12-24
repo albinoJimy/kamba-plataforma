@@ -401,6 +401,14 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
+REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
+REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
+REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
+#: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
+REV_ULTIMA_FALHA = _revisao_por_glob("*_ultima_falha_na_dlq.py")
+FALHA_PY = "libs/py-core/src/kamba_core/eventos/falha.py"
+FALHA_TS = "packages/core-ts/src/eventos/falha.ts"
+IDX_ENTREGA = "libs/py-core/src/kamba_core/idx/entrega.py"
 #: KAM-438: a fila dos lembretes, pela mesma razao: o numero (`0113`) e provisorio. Os
 #: ensaios sao o `tests/test_fila_de_lembretes_schema.py` e o `tests_servicos/test_lembretes.py`.
 REV_FILA_DE_LEMBRETES = _revisao_por_glob("*_fila_de_lembretes.py")
@@ -2062,11 +2070,11 @@ MUTACOES = [
     ("revisao 0006: a aplicacao passa a ler o registo", REV6,
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
-    ("revisao 0107: o dominio de action ganha um valor", REV_DEFINICOES_DA_LOJA,
-     '    "\'breakglass.action\', "\n'
-     '    "\'settings.update\'"\n',
-     '    "\'breakglass.action\', "\n'
-     '    "\'settings.update\', \'tudo\'"\n'),
+    ("devolucoes: o dominio de action ganha um valor", REV_DEVOLUCOES,
+     '    "\'refund.decide\', "\n'
+     '    "\'bank_entry.settle\'"\n',
+     '    "\'refund.decide\', "\n'
+     '    "\'bank_entry.settle\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -2128,8 +2136,11 @@ MUTACOES = [
     # KAM-429: as tres camadas do «Reprocessar». Qualquer delas a menos e a ferramenta
     # volta a fechar uma entrada sem o evento voltar, ou a repor o que nao devia.
     ("reconciliador: o job que foi a DLQ fica e engole a reposicao", EV_RECON,
-     "    if (linha.reprocessada_at !== null) {",
-     "    if (false) {", CONSUMO),
+     "    if (await filas.largarAcabado(fila, linha.event_id, antesDe)) largados += 1;",
+     "    void antesDe;", CONSUMO),
+    ("reconciliador: o falhado sem entrada na DLQ prende o evento perdido", EV_RECON,
+     "    if (await filas.largarAcabado(fila, linha.event_id, antesDe)) largados += 1;",
+     "    if (linha.reprocessada_at !== null && (await filas.largarAcabado(fila, linha.event_id, antesDe))) largados += 1;", CONSUMO),
     ("filas: o job falhado sem entrada na DLQ trava a reposicao", EV_FILAS,
      '    if (estado === "completed" && job.timestamp >= antesDe.getTime()) return false;',
      "    if (job.timestamp >= antesDe.getTime()) return false;", CONSUMO),
@@ -2145,6 +2156,9 @@ MUTACOES = [
     ("reconciliador: o reprocessado que ja teve efeito volta a fila", EV_CONSULTAS_CONSUMO,
      "                      WHERE c.consumer = r.consumer AND c.event_id = r.event_id)",
      "                      WHERE false)", CONSUMO),
+    ("dlq: uma resposta antiga mantem o alerta ligado para sempre", EV_CONSULTAS_CONSUMO,
+     "           WHERE tipo <> $1::text OR criado_at > now() - make_interval(hours => $2::int)",
+     "           WHERE $1::text IS NOT NULL AND $2::int > 0", CONSUMO),
     ("reconciliador: o evento reposto perde o tenant", EV_RECON,
      "        tenant_id: linha.tenant_id,\n",
      "", CONSUMO),
@@ -5292,7 +5306,7 @@ MUTACOES = [
      "        mostrado = valor",
      AGR_UNIT),
     ('eventos_agr: a referencia deixa de esperar pela encomenda', AG_EVT_CONSUMO,
-     "            if handlers.referencia_adiada(envelope, encomenda):",
+     "            if da_referencia and handlers.referencia_adiada(envelope, encomenda):",
      "            if False:",
      AGR_UNIT),
     # O COM e o AGR leem o mesmo evento em filas independentes: sem isto, a
@@ -5321,8 +5335,8 @@ MUTACOES = [
      'ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")',
      AGR_UNIT),
     ('eventos_agr: o contacto que falha volta a subir do entregar', AG_EVT_CONSUMO,
-     "            except Exception:\n                return await self._falhou(consumidor, envelope, entrega)\n        thread_id",
-     "            except ZeroDivisionError:\n                return await self._falhou(consumidor, envelope, entrega)\n        thread_id",
+     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
+     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
      AGR_UNIT),
     ('eventos_agr: o template volta a levar o ponto do tipo', AG_EVT_HANDLERS,
      '    return tipo.replace(".", "_")',
@@ -5683,9 +5697,34 @@ MUTACOES = [
     # deixa ver a janela: «cada instrução do Saida corre numa transacção sua,
     # com o tenant local, e nunca de sessão».
     ('resposta: o Saida corre sem o tenant', RESPOSTA_ENVIO,
-     '        bd: comTenantPorInstrucao(ligacao, pedido.tenantId),\n',
-     '        bd: ligacao,\n',
+     '      const bd = comTenantPorInstrucao(ligacao, pedido.tenantId);\n',
+     '      const bd = ligacao;\n',
      SAIDA),
+    # KAM-462. Os limites de tempo do envio, e o que impede que eles repitam uma
+    # mensagem: grupo «o envio tem fim (KAM-462)».
+    ('envio: o consumidor deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  lock_timeout: 5_000,\n', '  lock_timeout: 0,\n', SAIDA),
+    ('envio: a tranca da conversa perde o prazo proprio', RESPOSTA_ENVIO,
+     '      if (texto !== SQL_TRANCAR_CONVERSA) return',
+     '      if (texto !== "") return', SAIDA),
+    ('envio: o prazo da conversa fica para as outras trancas', RESPOSTA_ENVIO,
+     '      await ligacao.query(SQL_REPOR_A_TRANCA);\n', '', SAIDA),
+    ('envio: a chave com a marca por gravar volta a enviar', RESPOSTA_ENVIO,
+     '      await o.marcas?.gravar(bd, pedido.tenantId, pedido.idempotencyKey);\n', '', SAIDA),
+    ('envio: a marca recusada perde-se', RESPOSTA_ENVIO,
+     '                o.marcas?.guardar(marca);\n', '', SAIDA),
+    ('envio: a recusa da marca volta a ser um envio falhado', 'packages/core-ts/src/outbound/adapter.ts',
+     '      if (this.#aoNaoGravar === undefined) throw erro;\n', '      throw erro;\n', SAIDA),
+    ('envio: a marca desiste-se', 'packages/core-ts/src/resposta/marcas.ts',
+     'esperas[Math.min(vez, esperas.length - 1)]', 'esperas[vez]', SAIDA),
+    ('envio: o Retry-After longo volta a prender a fila', RESPOSTA_ENVIO,
+     '        maximoDoRetryAfterS: MAXIMO_DO_RETRY_AFTER_S,\n', '', SAIDA),
+    ('envio: o reenvio ignora o tempo que a Meta pediu', 'packages/core-ts/src/resposta/efeito.ts',
+     'new ReenvioAdiadoError(resultado.motivo, resultado.esperarS)',
+     'new ReenvioAdiadoError(resultado.motivo)', SAIDA),
+    ('envio: a transaccao parada corta um envio lento', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  idle_in_transaction_session_timeout: 1_800_000,\n',
+     '  idle_in_transaction_session_timeout: 1_000,\n', SAIDA),
     # A separacao por `kind` e a mitigacao que o §9.2 nomeia para a coincidencia
     # de valores: com o `stock` aqui, o stock de um produto sustenta o preco de
     # outro.
@@ -5737,8 +5776,8 @@ MUTACOES = [
     # `done`, e passa: **duas encomendas do mesmo carrinho**. E a primeira das
     # tres perguntas do critero 4 e a metade (ii) do §6.3.
     ('grafo: o confirm_gate deixa de exigir o cart_id do botao', AG_VEN_CONFIRMACAO,
-     '            and botao == f"{PREFIXO_DE_CONFIRMACAO}{carrinho[\'cart_id\']}"',
-     '            and botao.startswith(PREFIXO_DE_CONFIRMACAO)',
+     '            == carrinho["cart_id"]\n',
+     '            != ""\n',
      AGR_UNIT),
     # Qualquer botao de confirmacao passa a confirmar **este** carrinho. E o
     # «`cart_id` do botao == `state.cart.cart_id`» do critero 4, e e a mesma
@@ -6030,8 +6069,8 @@ MUTACOES = [
      'com_ele.search(_limpo(o.rotulo))',
      AGR_UNIT),
     ('KAM-409: a quem diz que pagou volta a oferecer-se pagar', AG_VEN_ENCOMENDAS,
-     '"por_pagar": encomenda.estado == POR_PAGAR and not pagou,',
-     '"por_pagar": encomenda.estado == POR_PAGAR,',
+     'por_pagar = encomenda.estado == POR_PAGAR and not pagou\n',
+     'por_pagar = encomenda.estado == POR_PAGAR\n',
      AGR_UNIT),
     ('KAM-409: a cobranca de outro contacto passa a sair', AG_VEN_ENCOMENDAS,
      'if leitura.contact_id.lower() != str(estado["contact_id"]).lower():',
@@ -6063,6 +6102,11 @@ MUTACOES = [
     ('KAM-460: quem nao pediu passa a querer cancelar', AG_VEN_CANCELAMENTO,
      'nome = "quer_cancelar_o_pedido" if pedido.get("quer") else',
      'nome = "quer_cancelar_o_pedido" if True else',
+     AGR_UNIT),
+    # KAM-460. No telefone, a referencia escrita a seguir ao «cancelar» perdia o cancelamento.
+    ('KAM-460: a referencia a seguir ao cancelar volta a consulta', AG_VEN_CLASSIFICACAO,
+     '        if not botao and diz_qual_cancelar(estado):',
+     '        if False:',
      AGR_UNIT),
     # KAM-461. «quero a azul», na lista de tirar, tirava a azul.
     ('KAM-461: quero a azul volta a tirar o artigo', AG_VEN_FRASES,
@@ -7149,6 +7193,7 @@ MUTACOES = [
      "        if entrega.tentativas >= TENTATIVAS:\n            await self._dlq.abrir(\n"
      "                consumidor=consumidor.nome,\n                envelope=envelope,\n"
      "                motivo=TENTATIVAS_ESGOTADAS,\n                tentativas=entrega.tentativas,\n"
+     "                ultima_falha=codigo_da_falha(erro),\n"
      "            )\n            return self._contado_so(\"para_dlq\")\n"
      "        self._contado_so(\"adiado\")\n        raise EntregaPorRepetir(\n"
      "            atraso_da_tentativa_do_consumidor(entrega.tentativas), \"falhou\"\n        )",
@@ -7968,7 +8013,7 @@ MUTACOES = [
     # prazo foge. Nenhuma matriz de tabela ve a coluna a mais; quem a mata e o
     # `test_privilegios_por_coluna_nas_tabelas_com_matriz`, contra a lista
     # exacta de `COLUNAS_POR_PAPEL`.
-    ("revisao 0107: o dominio da accao fica sem a rectificacao", REV_DEFINICOES_DA_LOJA,
+    ("devolucoes: o dominio da accao fica sem a rectificacao", REV_DEVOLUCOES,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -8088,7 +8133,7 @@ MUTACOES = [
     # predicado que deixa de morder. Uma linha `falhou` com contagem afirmava
     # uma eliminacao que a transaccao reverteu. Quem a mata e o
     # `test_os_dominios_mordem`, pela linha que passa a entrar.
-    ("revisao 0107: o dominio da accao fica sem o levantamento do hold", REV_DEFINICOES_DA_LOJA,
+    ("devolucoes: o dominio da accao fica sem o levantamento do hold", REV_DEVOLUCOES,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -9188,6 +9233,97 @@ MUTACOES = [
      "export const PRAZO_DAS_ZONAS_MS = 1_000;",
      "export const PRAZO_DAS_ZONAS_MS = 0;",
      "tests_entrada"),
+    # ------------------------------ KAM-397 (pontos de levantamento)
+    #
+    # Dois pedidos ao mesmo tempo veem nove activos e entram os dois:
+    # `test_dois_pedidos_ao_mesmo_tempo_nao_passam_dos_dez`.
+    ("pontos de levantamento: a contagem dos dez perde a tranca", REV_PONTOS_DE_LEVANTAMENTO,
+     "          PERFORM pg_advisory_xact_lock(hashtextextended('pickup_points:' || NEW.tenant_id::text, 0));\n",
+     "",
+     "tests"),
+    # Um telefone passa no endereco, que chega ao cliente tal e qual.
+    ("pontos de levantamento: o endereco aceita um telefone", REV_PONTOS_DE_LEVANTAMENTO,
+     '    "  | $|([0-9][^0-9]*){9}|//|[[:alnum:]][.][a-z]"',
+     '    "  | $|//|[[:alnum:]][.][a-z]"',
+     "tests"),
+    # A encomenda aponta um ponto e diz que e para entregar.
+    ("pontos de levantamento: uma entrega leva ponto", REV_PONTOS_DE_LEVANTAMENTO,
+     "ELSE entrega_modo = 'levantamento' AND levantamento_ponto_nome IS NOT NULL",
+     "ELSE levantamento_ponto_nome IS NOT NULL",
+     "tests"),
+    # A descida apaga onde o cliente levanta encomendas que existem.
+    ("pontos de levantamento: a descida nao olha para as encomendas", REV_PONTOS_DE_LEVANTAMENTO,
+     "    if linhas:\n",
+     "    if False:\n",
+     "tests"),
+    # O ponto desligado a meio fica na encomenda: `test_concorrente_o_ponto_desligado_a_meio_nao_cria`.
+    ("pontos de levantamento: a escrita da encomenda aceita o ponto sem o reler", "services/com/src/orders/create_order.ts",
+     "    if (semPonto(ponto)) return await desistir(e, chaveActual, recusaDoLevantamento(ponto), porPagar);\n"
+     "    levantamento = ponto;",
+     "    if (!semPonto(ponto)) levantamento = ponto;",
+     "tests_entrada"),
+    # ------------------------------ KAM-404 (devolucoes e extracto do banco)
+    #
+    # Um caso com duas decisoes finais e dinheiro devolvido duas vezes:
+    # `test_concorrente_duas_decisoes_dao_uma`.
+    ("devolucoes: um caso aceita duas decisoes finais", REV_DEVOLUCOES,
+     'f"CREATE UNIQUE INDEX refund_decisions_final_uq ON {DECISOES} (tenant_id, refund_case_id) "',
+     'f"CREATE UNIQUE INDEX refund_decisions_final_uq ON {DECISOES} (tenant_id, refund_case_id, desfecho) "',
+     "tests"),
+    # A porta fecha o que o dono nao decidiu: um evento forjado bastava.
+    ("devolucoes: a porta fecha com uma tentativa que falhou", REV_DEVOLUCOES,
+     "             AND d.desfecho <> 'falhou';\n",
+     "             ;\n",
+     "tests"),
+    # Duas transferencias pagam a mesma encomenda, e a repetida nunca aparece ao dono.
+    ("devolucoes: duas entradas pagam a mesma encomenda", REV_DEVOLUCOES,
+     'f"CREATE UNIQUE INDEX bank_entries_pagamento_uq ON {ENTRADAS} (tenant_id, order_id) "',
+     'f"CREATE INDEX bank_entries_pagamento_uq ON {ENTRADAS} (tenant_id, order_id) "',
+     "tests"),
+    # Uma associacao troca-se por outra num passo, e a primeira nao se ve.
+    ("devolucoes: a entrada muda de encomenda sem se desfazer", REV_DEVOLUCOES,
+     "          IF (OLD.estado = 'por_associar') = (NEW.estado = 'por_associar') THEN\n",
+     "          IF false THEN\n",
+     "tests"),
+    # A descida apaga o registo de dinheiro devolvido.
+    ("devolucoes: a descida nao olha para as linhas", REV_DEVOLUCOES,
+     "        if linhas:\n",
+     "        if False:\n",
+     "tests"),
+    # O extracto passa a confirmar pagamentos: `test_o_extracto_nunca_paga_uma_encomenda`.
+    ("devolucoes: o extracto associa-se a uma encomenda por pagar", "services/com/src/devolucoes/entradas.ts",
+     '    if (!paga) return "encomenda_por_pagar";\n',
+     "",
+     "tests_entrada"),
+    # O mesmo dinheiro abre dois casos: `test_o_excedente_confirmado_a_mao_e_o_do_extracto_sao_o_mesmo_caso`.
+    ("devolucoes: o excedente nao se junta ao caso que ja o conta", "services/com/src/devolucoes/entradas.ts",
+     "  if (existente !== undefined && (existente[\"decidido\"] !== true || mesmoDinheiro === true)) {\n",
+     "  if (Date.now() < 0) {\n",
+     "tests_entrada"),
+    # A transferencia que pagou a encomenda e mais cinco Kz vai toda a devolucao:
+    # `test_a_transferencia_maior_paga_a_encomenda_e_so_a_diferenca_se_devolve`.
+    ("devolucoes: a transferencia maior devolve-se inteira", "services/com/src/devolucoes/entradas.ts",
+     '"pagamento_duplicado", aMais, entrada.currency',
+     '"pagamento_duplicado", entrada.valorMinor, entrada.currency',
+     "tests_entrada"),
+    # O mesmo dinheiro devolve-se outra vez sem perguntar:
+    # `test_o_mesmo_valor_ja_devolvido_pergunta_antes_de_abrir_outro_caso`.
+    ("devolucoes: um caso ja decidido nao se pergunta", "services/com/src/devolucoes/entradas.ts",
+     '  if (existente !== undefined && mesmoDinheiro === null) return "caso_ja_decidido";\n',
+     "",
+     "tests_entrada"),
+    # Dois casos para o mesmo dinheiro, com o consumidor do PAY atrasado:
+    # `test_com_o_pedido_a_caminho_a_entrada_espera_em_vez_de_pedir_outro`.
+    ("devolucoes: o pedido a caminho nao se ve", "services/com/src/devolucoes/entradas.ts",
+     '  if (porAbrir.rows.length > 0) return "caso_por_abrir";\n',
+     "",
+     "tests_entrada"),
+    # A decisao fica e a encomenda nao muda:
+    # `test_feliz_devolver_o_pagamento_da_encomenda_deixa_a_reembolsada`.
+    ("devolucoes: devolver o pagamento nao muda a encomenda", "services/com/src/devolucoes/casos.ts",
+     "    if (!MOTIVOS_DE_EXCEDENTE.includes(antes.motivo)) {\n",
+     "    if (Date.now() < 0) {\n",
+     "tests_entrada"),
     # ------------------------------ KAM-438 (fila de lembretes)
     #
     # Dois lembretes para a mesma marcacao: `test_um_lembrete_por_referencia_e_por_tipo`.
@@ -9231,6 +9367,43 @@ MUTACOES = [
      "AND m.status = 'approved' AND m.bloqueado_em",
      "AND m.bloqueado_em",
      "tests_servicos"),
+    # ------------------------------ KAM-400 (meio de pagamento)
+    #
+    # O numerario na entrega numa encomenda para levantar.
+    ("meio de pagamento: o da entrega serve para levantar", REV_MEIO_DE_PAGAMENTO,
+     "CHECK (meio_pagamento IS DISTINCT FROM 'numerario_entrega' OR entrega_modo = 'entrega')",
+     "CHECK (true)",
+     "tests"),
+    # Quem cobra muda a escolha do cliente.
+    ("meio de pagamento: o PAY escreve a escolha", REV_MEIO_DE_PAGAMENTO,
+     'op.execute(f"GRANT SELECT (meio_pagamento) ON {ENCOMENDAS} TO kamba_pay_encomendas")',
+     'op.execute(f"GRANT SELECT (meio_pagamento), UPDATE (meio_pagamento) ON {ENCOMENDAS} TO kamba_pay_encomendas")',
+     "tests"),
+    # A loja nao o ligou e o cliente ve-o: `test_a_loja_declara_e_a_encomenda_guarda_o_escolhido`.
+    ("meio de pagamento: a definicao da loja nao conta", "services/com/src/meios/index.ts",
+     "return candidatos.filter((_, i) => lidas[i]?.valor === true);",
+     "return candidatos.filter((_, i) => lidas[i] !== undefined);",
+     "tests_entrada"),
+    # O meio da encomenda de outro cliente: `test_mudar_depois_de_criada_emite_um_evento_por_mudanca`.
+    ("meio de pagamento: qualquer contacto muda o de outro", "services/com/src/meios/mudanca.ts",
+     "WHERE o.tenant_id = $1 AND o.id = $2 AND o.contact_id = $3 AND o.deleted_at IS NULL",
+     "WHERE o.tenant_id = $1 AND o.id = $2 AND $3::uuid IS NOT NULL AND o.deleted_at IS NULL",
+     "tests_entrada"),
+    # Com mais de um, o «Confirmar» encomenda sem perguntar.
+    ("meio de pagamento: confirmar nao pergunta por qual", "services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py",
+     "if do_meio is None and len(meios or ()) > 1:",
+     "if False:",
+     AGR_UNIT),
+    # Uma loja sem meio nenhum regista na mesma.
+    ("meio de pagamento: sem meio nenhum confirma-se", "services/agr/src/kamba_agr/verticais/vendedor/confirmacao.py",
+     "and esta_valido and not sem_ponto and meios != ():",
+     "and esta_valido and not sem_ponto:",
+     AGR_UNIT),
+    # O segundo toque na mesma pergunta encomenda outra vez, em vez de mudar.
+    ("meio de pagamento: outro toque ja nao muda a encomenda", "services/agr/src/kamba_agr/verticais/vendedor/meios.py",
+     'return carrinho.get("encomenda_id") or None',
+     "return None",
+     AGR_UNIT),
     # ------------------------------ KAM-393 (carrinho guardado)
     #
     # Dois carrinhos abertos do mesmo cliente: `test_um_aberto_por_contacto_e_os_fechados_que_forem_precisos`.
@@ -9303,6 +9476,11 @@ MUTACOES = [
      "lido is not None and lido.lembrado:",
      "lido is not None:",
      "agr_unit"),
+    # `test_o_meio_de_um_pedido_ja_criado_nao_traz_carrinho_nenhum`.
+    ("carrinho guardado: mudar o meio de um pedido le o carrinho", GUARDADO_NO_AGR,
+     'return not (carrinho.get("cart_id") == do_meio[1] and carrinho.get("draft_gasto"))',
+     "return True",
+     AGR_UNIT),
     # `test_substituir_diz_se_tambem_sem_carrinho_na_conversa_e_no_turno_repetido`.
     ("carrinho guardado: substitui calado", "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
      '    if carrinho.get("substituiu"):\n',
@@ -9805,6 +9983,50 @@ MUTACOES = [
      '    ("chr", "tenant.suspended", "1", "transacao", "false"),\n',
      "",
      "tests"),
+    # ------------------------------------------------------------- KAM-456
+    #
+    # A entrada volta a dizer so `tentativas_esgotadas`: `test_seis_falhas_por_falta_de_conversa`.
+    ("ultima falha: o agr deixa de a guardar", AG_EVT_CONSUMO,
+     "                ultima_falha=codigo_da_falha(erro),\n",
+     "",
+     AGR_UNIT),
+    # O mesmo no indice: `test_a_entrada_diz_a_causa_da_ultima_tentativa`.
+    ("ultima falha: o idx deixa de a guardar", IDX_ENTREGA,
+     "                ligacao, envelope, MOTIVO_TENTATIVAS_ESGOTADAS, entrega.tentativas, falha\n",
+     "                ligacao, envelope, MOTIVO_TENTATIVAS_ESGOTADAS, entrega.tentativas\n",
+     PYCORE_UNIT),
+    # A mensagem no lugar da classe: `test_o_desconhecido_leva_a_classe_e_nunca_a_mensagem`.
+    ("ultima falha: o desconhecido leva a mensagem", FALHA_PY,
+     "    return str(codigo_com_classe(DESCONHECIDO, type(origem).__name__))",
+     '    return f"{DESCONHECIDO}:{erro}"',
+     PYCORE_UNIT),
+    # O `NotificacaoIndisponivel` no lugar do defeito: `test_a_classe_e_a_da_origem`.
+    ("ultima falha: a classe e a de quem embrulha", FALHA_PY,
+     "        origem = actual\n",
+     "",
+     PYCORE_UNIT),
+    # Um 401 do COM manda reprocessar em vao: `test_pelo_cliente_verdadeiro`.
+    ("ultima falha: uma resposta recusada passa por COM em baixo",
+     "services/agr/src/kamba_agr/eventos/encomenda.py",
+     " and not erro.respondeu\n",
+     "\n",
+     AGR_UNIT),
+    # Um COM em baixo le-se como uma recusa dele: `test_os_dois`.
+    ("ultima falha: o COM em baixo passa por recusa", "services/agr/src/kamba_agr/eventos/encomenda.py",
+     "            classe = EncomendaSemResposta if em_baixo else EncomendaPorLer",
+     "            classe = EncomendaPorLer",
+     AGR_UNIT),
+    # Os consumidores em TypeScript voltam a gravar a mensagem do erro:
+    # `test_um_handler_que_falha_sempre_abre_uma_entrada_com_seis_tentativas`.
+    ("ultima falha: o TypeScript volta a gravar a mensagem", FALHA_TS,
+     "  let texto = String(codigoComClasse(ERRO_TECNICO, classeDe(erro)));",
+     "  let texto = String(erro);",
+     CONSUMO),
+    # A coluna aceita texto livre: `test_a_coluna_recusa_uma_mensagem_um_telefone_e_uma_referencia`.
+    ("ultima falha: a classe aceita qualquer texto", REV_ULTIMA_FALHA,
+     "                       AND ultima_falha_classe ~ '^[A-Za-z_][A-Za-z0-9_]{0,63}$'))",
+     "                       AND true))",
+     AGR),
 ]
 
 
@@ -10626,6 +10848,8 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-460 e KAM-461, pela mesma razao.
     "test_cancelar_com_encomenda",
     "test_tirar_ou_manter",
+    # KAM-400, pela mesma razao.
+    "test_meio_de_pagamento",
     # KAM-034, e sao **tres**. A do *handoff* e a da politica AST sao obvias; a
     # terceira nao, e e a licao desta lista outra vez: o `test_api_interna` era
     # do KAM-025 e **nunca** esteve aqui, pelo que nenhuma mutacao ao
@@ -10675,6 +10899,7 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-284, pela mesma razao de sempre: sem esta linha as mutacoes da
     # referencia e do aviso de paga sobreviviam com a suite verde.
     "test_referencia_ao_cliente",
+    "test_ultima_falha",
     # KAM-143, pela mesma razao de sempre: sem estas linhas, mais de
     # vinte mutacoes (`orc:`, `saida:`, `pm:`, `KAM-364:`, a tranca perdida do
     # checkpointer e a quantidade da KAM-426) sobreviviam.
@@ -10736,6 +10961,9 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_tenant_guard",
     # KAM-250: o gravador do projecto das chaves virtuais.
     "test_secrets_escrita",
+    # KAM-456: o codigo da ultima falha, e a entrada que o IDX abre com ele.
+    "test_eventos_falha",
+    "test_idx_entrega",
 )
 
 

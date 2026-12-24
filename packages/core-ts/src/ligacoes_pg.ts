@@ -26,6 +26,58 @@
  * `services/*\/src` ou aqui um `new Client(` ou `new Pool(` sem um destes.
  */
 
+/**
+ * ## Os limites de tempo do consumidor (KAM-462)
+ *
+ * O envio de uma resposta usa duas ligações: a do consumo, que tranca a linha da
+ * `agent_replies`, e a do envio, que escreve na `outbound_messages`. Um terceiro que
+ * tranque as duas pela ordem contrária fecha um ciclo que passa pelo processo, e o
+ * PostgreSQL não o vê: a 2026-12-24 durou cinco minutos e meio em `staging`. Sem
+ * limites, nada o soltava. Os valores são *proposta*:
+ *
+ * - **5 s por uma tranca.** Acima do `deadlock_timeout` (1 s), para que um impasse que a
+ *   base vê continue a sair como impasse.
+ * - **15 s por instrução.** As deste caminho são de uma linha, por chave.
+ * - **A tranca da conversa não cabe nos 5 s**, e tem prazo próprio: o AGR segura-a o turno
+ *   inteiro, e o guarda do envio espera por ele de propósito (ADR-L004). 90 s é o tecto do
+ *   próprio AGR para a mesma tranca (`ESPERA_TOTAL_MAXIMA_S`, `trancas.py`).
+ * - **30 min de transacção parada no consumo.** É a rede, e não o que solta o ciclo: fica
+ *   acima da soma dos prazos de um envio (imagem e texto, com a Meta a responder no fim do
+ *   prazo), para nunca cortar um envio lento. Um ensaio faz a conta.
+ * - **120 s do lado do cliente** (`query_timeout`), para uma base que deixa de responder na
+ *   rede: aí o limite do servidor não chega a ninguém.
+ */
+const LIMITES_DE_UMA_INSTRUCAO = {
+  lock_timeout: 5_000,
+  statement_timeout: 15_000,
+  query_timeout: 120_000,
+} as const;
+
+/** Quanto o guarda do envio espera pela tranca da conversa. Ver a nota de cima. */
+export const ESPERA_PELA_CONVERSA_MS = 90_000;
+
+/** A ligação de uma fila do consumo. */
+export const LIMITES_DO_CONSUMO = {
+  ...LIMITES_DE_UMA_INSTRUCAO,
+  idle_in_transaction_session_timeout: 1_800_000,
+  connectionTimeoutMillis: 10_000,
+} as const;
+
+/**
+ * O conjunto das ligações do envio.
+ *
+ * O `connectionTimeoutMillis` é também a espera por uma ligação livre: acima da tranca da
+ * conversa, para que quem espera atrás de um turno longo não desista antes dele.
+ */
+export const LIMITES_DO_ENVIO = {
+  ...LIMITES_DE_UMA_INSTRUCAO,
+  idle_in_transaction_session_timeout: 60_000,
+  connectionTimeoutMillis: 120_000,
+} as const;
+
+/** O conjunto da identidade: cada ligação serve uma leitura curta, e não espera pela conversa. */
+export const LIMITES_DA_IDENTIDADE = { ...LIMITES_DO_ENVIO, connectionTimeoutMillis: 10_000 } as const;
+
 /** O bocado de um `pg.Client` de que os ouvintes precisam. */
 export interface EmissorDeErro {
   on(evento: "error", ouvinte: (erro: Error) => void): unknown;

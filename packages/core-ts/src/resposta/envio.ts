@@ -39,12 +39,23 @@
  * único reenvio numa falha transitória. Lido antes, uma falha dele sobe sem
  * linha nenhuma, e a escada do KAM-006 repete o envio por inteiro; o `Saida`
  * recebe o que se leu.
+ *
+ * ## Quando a base recusa a marca do envio (KAM-462)
+ *
+ * Com `marcas`, o desfecho que a base não deixa gravar vai para lá (`./marcas.ts`), e uma
+ * chave com a marca por gravar não envia: grava-a primeiro, ou o erro sobe. Sem `marcas`
+ * (a entrada e o HND), o erro da base sobe como antes.
+ *
+ * O guarda toma a tranca da conversa, que o AGR segura durante o turno. Numa ligação com
+ * limites, essa espera precisa de prazo próprio (`esperaPelaConversaMs`), ou uma resposta
+ * que só estava à espera do turno seguinte falhava.
  */
 
 import type { Logger } from "../logger/index.ts";
+import { SQL_TRANCAR_CONVERSA } from "../modos/consultas.ts";
 import { criarGuarda } from "../modos/guarda.ts";
 import type { MetricasDosModos } from "../modos/metricas.ts";
-import { Saida } from "../outbound/adapter.ts";
+import { Saida, type MarcaPorGravar } from "../outbound/adapter.ts";
 import { PAYLOADS_DE_TEMPLATE } from "../entrada/contrato.ts";
 import { SQL_JANELA } from "../outbound/consultas.ts";
 import { WINDOW_CLOSED, type ClienteSql, type ObterDestinatario, type Pedido, type Resultado } from "../outbound/contrato.ts";
@@ -53,6 +64,7 @@ import { MetricasDaSaida } from "../outbound/metricas.ts";
 import { comTenant } from "../tenant_guard/index.ts";
 import { CanalSemCredencialError, type ClienteDoCanal } from "./credencial.ts";
 import type { EnviarResposta } from "./efeito.ts";
+import type { MarcasPorGravar } from "./marcas.ts";
 
 /** A ligação de um envio: o `ClienteSql` do Outbound. */
 export type LigacaoDoEnvio = ClienteSql;
@@ -65,6 +77,35 @@ export function comTenantPorInstrucao(ligacao: LigacaoDoEnvio, tenantId: string)
   return {
     query: <T = Record<string, unknown>>(texto: string, valores?: readonly unknown[]) =>
       comTenant(ligacao, tenantId, () => ligacao.query<T>(texto, valores)),
+  };
+}
+
+/**
+ * O maior `Retry-After` que um envio espera sem largar a fila, em segundos (KAM-462).
+ * *Proposta*: a janela por minuto, a do `ESPERA_DO_REENVIO_S`. Acima dele, a resposta adia-se
+ * pelo tempo que a Meta pediu (`ReenvioAdiadoError`).
+ */
+export const MAXIMO_DO_RETRY_AFTER_S = 60;
+
+/** O prazo de uma instrução, só nesta transacção: o da tranca, e o da instrução com folga. */
+export const SQL_PRAZO_DA_CONVERSA = `
+  SELECT set_config('lock_timeout', $1::text, true), set_config('statement_timeout', $2::text, true)`;
+
+/** Repõe os da ligação: o `DEFAULT` de um valor dado ao ligar é esse valor. */
+export const SQL_REPOR_A_TRANCA = "SET LOCAL lock_timeout TO DEFAULT";
+export const SQL_REPOR_A_INSTRUCAO = "SET LOCAL statement_timeout TO DEFAULT";
+
+/** A ligação do guarda, com o prazo da conversa **só** na tranca da conversa. */
+function comPrazoDaConversa(ligacao: LigacaoDoEnvio, esperaMs: number): ClienteSql {
+  return {
+    query: async <T = Record<string, unknown>>(texto: string, valores?: readonly unknown[]) => {
+      if (texto !== SQL_TRANCAR_CONVERSA) return ligacao.query<T>(texto, valores);
+      await ligacao.query(SQL_PRAZO_DA_CONVERSA, [String(esperaMs), String(esperaMs + 5_000)]);
+      const tomada = await ligacao.query<T>(texto, valores);
+      await ligacao.query(SQL_REPOR_A_TRANCA);
+      await ligacao.query(SQL_REPOR_A_INSTRUCAO);
+      return tomada;
+    },
   };
 }
 
@@ -131,6 +172,10 @@ export interface OpcoesDoEnvio {
   readonly metricasDosModos?: MetricasDosModos;
   readonly log?: Logger;
   readonly ambiente?: Readonly<Record<string, string | undefined>>;
+  /** As marcas por gravar deste processo (KAM-462). Ver a nota do módulo. */
+  readonly marcas?: MarcasPorGravar;
+  /** O prazo da tranca da conversa, numa ligação com limites (`ESPERA_PELA_CONVERSA_MS`). */
+  readonly esperaPelaConversaMs?: number;
 }
 
 export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
@@ -141,16 +186,33 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
     const ligacao = await o.tomar();
     let falha: unknown;
     try {
+      const bd = comTenantPorInstrucao(ligacao, pedido.tenantId);
+      await o.marcas?.gravar(bd, pedido.tenantId, pedido.idempotencyKey);
       // Antes do `Saida`: sem *token* ou sem identidade, a linha do Outbound não nasce.
       const meta = await o.meta(ligacao, pedido);
       const para = await o.destinatario(pedido.tenantId, pedido.contactId);
       const guarda = criarGuarda({
-        comTenant: (tenantId, trabalho) => comTenant(ligacao, tenantId, () => trabalho(ligacao)),
+        comTenant: (tenantId, trabalho) =>
+          comTenant(ligacao, tenantId, () =>
+            trabalho(
+              o.esperaPelaConversaMs === undefined ? ligacao : comPrazoDaConversa(ligacao, o.esperaPelaConversaMs),
+            ),
+          ),
         ...(o.metricasDosModos === undefined ? {} : { metricas: o.metricasDosModos }),
         ...(o.log === undefined ? {} : { log: o.log }),
       });
       const saida = new Saida({
-        bd: comTenantPorInstrucao(ligacao, pedido.tenantId),
+        bd,
+        ...(o.marcas === undefined
+          ? {}
+          : {
+              aoNaoGravar: (marca: MarcaPorGravar) => {
+                o.marcas?.guardar(marca);
+                // A ligação que recusou a marca não volta ao conjunto.
+                falha = new Error("marca por gravar");
+              },
+            }),
+        maximoDoRetryAfterS: MAXIMO_DO_RETRY_AFTER_S,
         meta,
         destinatario: async () => para,
         guarda,

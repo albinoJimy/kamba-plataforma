@@ -28,7 +28,7 @@ from .apoio import (
     _mensagens_deste_turno,
 )
 from .arestas import INTENCOES
-from .cancelamento import avisos_do_cancelar, ler_o_que_continua, nada_a_cancelar
+from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
@@ -52,8 +52,9 @@ from .leitura import (
     quer_cancelar,
     sem_acento_minusculo,
 )
-from .linhas import toque_do_carrinho
+from .linhas import toque_do_carrinho, toque_no_ponto
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
+from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
@@ -212,6 +213,12 @@ def classify(deps: Dependencias):
             # classificador neste caminho era um modelo a decidir se uma
             # encomenda se cria.
             return {"intent": "confirmar"}
+        if toque_no_meio(deps, estado) is not None:
+            # KAM-400. Escolher como se paga cria a encomenda, como o `confirm:`; depois de ela
+            # existir, e mudar de meio.
+            return {
+                "intent": "confirmar" if encomenda_do_toque(deps, estado) is None else "encomenda"
+            }
         if botao == BOTAO_HUMANO:
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         # KAM-037. **Um `menu:*` decide em TODOS os turnos, degradado ou nao**, e
@@ -225,6 +232,9 @@ def classify(deps: Dependencias):
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
+        if deps.pontos and toque_no_ponto(botao) is not None:
+            # KAM-397. Escolher onde se levanta e a etapa da compra, como as opcoes do carrinho.
+            return {"intent": "comprar"}
         if deps.carrinhos_guardados is not None and botao_do_lembrete(botao) is not None:
             return {"intent": "comprar"}  # KAM-393: o `cart_build` traz o carrinho, ou larga-o
         if deps.varias_linhas and toque_do_carrinho(botao) is not None:
@@ -266,6 +276,10 @@ def classify(deps: Dependencias):
             # KAM-460. «não quero cancelar» nao larga nada, e apaga o que o colega ia ler.
             return {"intent": "outro", "cancelamento_pedido": nada_a_cancelar(estado)}
 
+        if not botao and diz_qual_cancelar(estado):
+            # KAM-460. A referencia a seguir ao «cancelar» diz qual, e nao pede o estado dele.
+            return {"intent": "outro", **await ler_o_que_continua(deps, estado, larga=False)}
+
         # KAM-220. O botao «Aceito» decide como os outros identificadores
         # nossos, antes do texto e do modo degradado. Desde o KAM-226 leva a
         # referencia da proposta, e decide por ela.
@@ -283,6 +297,8 @@ def classify(deps: Dependencias):
             return {"intent": "produto"}
 
         texto = texto_do_turno
+        if aberta is not None and escreveu_um_meio(deps, estado, aberta, texto):
+            return _repetir(estado, aberta.opcoes, "ambigua")
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:
             # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.

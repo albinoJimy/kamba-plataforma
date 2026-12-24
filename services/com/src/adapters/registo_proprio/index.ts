@@ -106,6 +106,7 @@ import {
   type IdsDoRegisto,
   type RepoBase,
 } from "../../repo-base/index.ts";
+import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
 import { SQL_TECTO } from "@kamba/core-ts/ten";
 import { eCategoriaDeProduto } from "@kamba/core-ts/trust";
 import {
@@ -152,6 +153,15 @@ import {
   taxaDoRascunho,
   type ErroDaEntrega,
 } from "../../entregas/index.ts";
+import { pontoDoRascunho } from "../../levantamento/index.ts";
+import {
+  type ErroDoMeio,
+  type MeioDaEncomenda,
+  type MeioDePagamento,
+  meiosActivos,
+  mudarMeio as mudarMeioDoModulo,
+  type PedidoDeMudanca,
+} from "../../meios/index.ts";
 import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
@@ -222,7 +232,10 @@ import {
  *
  * **KAM-396: as quatro da leitura das zonas** (`SAVEPOINT com_zona`, o prazo da
  * instrução, o `ROLLBACK TO` e o `RELEASE`). Também não lêem tabela: a leitura das
- * zonas é do repo-base, com o filtro de tenant.
+ * zonas é do repo-base, com o filtro de tenant. O KAM-397 lê os pontos pelas mesmas quatro.
+ *
+ * **KAM-400: a tranca da cobrança da encomenda**, a mesma que a emissão do PAY pede. É uma
+ * chamada de função e não lê tabela.
  */
 const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_EMITIR,
@@ -236,6 +249,7 @@ const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_PRAZO_DA_ZONA,
   SQL_REPOR_ZONA,
   SQL_FECHAR_ZONA,
+  SQL_TRANCAR_COBRANCA_DA_ENCOMENDA,
 ];
 
 /** Uma consulta chegou ao `Registo.emitir` que não é uma das duas chamadas. */
@@ -243,10 +257,10 @@ export class ChamadaNaoPermitidaError extends Error {
   override readonly name = "ChamadaNaoPermitidaError";
   constructor(sql: string) {
     super(
-      "o Registo.emitir aceita onze cadeias e mais nenhuma: o " +
+      "o Registo.emitir aceita doze cadeias e mais nenhuma: o " +
         "platform.evt_emitir, o platform.audit_append, o platform.ten_tecto, " +
         "o SELECT do platform.order_state_graph, as tres do savepoint " +
-        "com_criacao e as quatro do com_zona. Nao e um cliente " +
+        "com_criacao, as quatro do com_zona e a tranca da cobranca. Nao e um cliente " +
         "SQL — e a porta estreita para as duas chamadas de funcao que o " +
         "repo-base nao pode verificar, porque nao tem WHERE. Uma leitura de " +
         "tabela por aqui saia sem filtro de tenant, sem o contador de recusas " +
@@ -257,7 +271,7 @@ export class ChamadaNaoPermitidaError extends Error {
 }
 
 /**
- * O cliente embrulhado: só as **onze** cadeias da lista passam.
+ * O cliente embrulhado: só as **doze** cadeias da lista passam.
  *
  * A comparação é por **igualdade com a constante** e não por padrão: um
  * `includes("evt_emitir")` deixava passar
@@ -445,6 +459,16 @@ export interface Dependencias {
   readonly carrinhoGuardado?: boolean;
   /** O que aconteceu à entrega de uma encomenda (KAM-396), para o registo do serviço. */
   readonly avisoDaEntrega?: NonNullable<MontagemDaCriacao["avisoDaEntrega"]>;
+  /**
+   * KAM-397 (`COM_PONTOS_DE_LEVANTAMENTO`): a proposta e a encomenda levam o ponto de
+   * levantamento. Desligado por omissão. Ver o `pontosDeLevantamento` do `create_order.ts`.
+   */
+  readonly pontosDeLevantamento?: boolean;
+  /** O que aconteceu ao levantamento de uma encomenda (KAM-397), para o registo do serviço. */
+  readonly avisoDoLevantamento?: NonNullable<MontagemDaCriacao["avisoDoLevantamento"]>;
+  /** Os meios de pagamento que a plataforma oferece (KAM-400). Vazio, o cliente não escolhe. */
+  readonly meiosOferecidos?: readonly MeioDePagamento[];
+  readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
   /**
@@ -1019,7 +1043,7 @@ export function adaptadorRegisto(
  * O `Encomendas` que os módulos do KAM-044 e do KAM-046 recebem.
  *
  * O `Registo` do `comRegisto` já tem as três peças — `ctx` validado, `repo` que
- * recusa uma consulta sem filtro, `emitir` estreito às onze cadeias — e esta
+ * recusa uma consulta sem filtro, `emitir` estreito às doze cadeias — e esta
  * função só lhes dá o nome que aqueles módulos esperam. As bandeiras vêm das
  * dependências porque são **configuração do serviço** e não argumento de
  * negócio, e entram **só se vierem**: com `exactOptionalPropertyTypes`,
@@ -1063,6 +1087,10 @@ export interface OperacoesDoCom {
     rascunho: RascunhoDoCarrinho,
     /** KAM-392: confere o stock, e recusa a linha em vez do carrinho. */
     recusaPorLinha?: boolean,
+    /** KAM-397: diz também onde se levanta, ou o que falta para o saber. */
+    comPonto?: boolean,
+    /** KAM-400: diz também por onde se pode pagar. */
+    comMeios?: boolean,
   ): Promise<ResultadoFinal<Proposta> | ErroDaEntrega>;
   /** A *saga* do §6.3, idempotente por `intent_key`. */
   createOrder(ctx: Ctx, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao>;
@@ -1108,6 +1136,8 @@ export interface OperacoesDoCom {
    * está no `../../payments/referencia_ao_cliente.ts`.
    */
   referenciaDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ReferenciaDaEncomenda>>;
+  /** O meio de pagamento de uma encomenda, e a mudança dele (KAM-400). Ver `../../meios/mudanca.ts`. */
+  mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca): Promise<ResultadoFinal<MeioDaEncomenda> | ErroDoMeio>;
   /**
    * Recebe um CSV do dono e aplica-o em fundo (KAM-390). `NOT_IMPLEMENTED` com a
    * `COM_STOCK_DO_DONO` desligada. A nota está no `../../produtos/importacao.ts`.
@@ -1192,7 +1222,7 @@ export function operacoesDoCom(
   return {
     porta,
 
-    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false) {
+    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false) {
       return comRegisto(deps, ctx, async (r) => {
         const proposta = await proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
@@ -1205,7 +1235,18 @@ export function operacoesDoCom(
         // KAM-396: a zona e a taxa, na mesma transacção que leu os preços.
         const taxa = await taxaDoRascunho(r, rascunho, deps.zonasDeEntrega === true);
         if (taxa.tipo === "erro") return taxa;
-        return ok(comEntrega(proposta.valor, taxa.taxa));
+        const oferecidos = deps.meiosOferecidos ?? [];
+        // KAM-400. Com a escolha desligada o campo não vem, e o Vendedor não pergunta.
+        const meios =
+          comMeios && oferecidos.length > 0
+            ? { meios: await meiosActivos(encomendasDe(deps, r), oferecidos, rascunho.entregaModo) }
+            : {};
+        const comTaxa = { ...comEntrega(proposta.valor, taxa.taxa), ...meios };
+        // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
+        // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
+        // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
+        if (deps.pontosDeLevantamento !== true || !comPonto || rascunho.entregaModo !== "levantamento") return ok(comTaxa);
+        return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho.levantamentoPontoId, agora()) });
       });
     },
 
@@ -1223,6 +1264,10 @@ export function operacoesDoCom(
         zonasDeEntrega: deps.zonasDeEntrega === true,
         ...(deps.carrinhoGuardado === true ? { aoCriar: fecharComAEncomenda } : {}),
         ...(deps.avisoDaEntrega === undefined ? {} : { avisoDaEntrega: deps.avisoDaEntrega }),
+        pontosDeLevantamento: deps.pontosDeLevantamento === true,
+        ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
+        meiosOferecidos: deps.meiosOferecidos ?? [],
+        ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
         // O `AutoridadeDeStock` do `../../orders/create_order.ts` é um *hook*
@@ -1300,6 +1345,12 @@ export function operacoesDoCom(
         ctx,
         orderId,
       );
+    },
+
+    async mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca) {
+      // Só o Assistente, a pedido do cliente. O dono não muda a escolha de quem paga.
+      if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
+      return comRegisto(deps, ctx, (r) => mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido));
     },
 
     async referenciaDaEncomenda(ctx: Ctx, orderId: string) {

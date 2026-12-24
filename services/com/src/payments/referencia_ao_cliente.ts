@@ -58,7 +58,11 @@ export const SQL_REFERENCIA_DA_ENCOMENDA = `
   SELECT o.id AS order_id, o.estado, o.contact_id,
          c.id AS charge_id, c.referencia, c.amount_minor, c.currency, c.valid_until,
          a.entidade, now() AS lido_em,
-         c.provider, c.tentativa, a.manual_instrucoes AS instrucoes, o.numero_publico
+         c.provider, c.tentativa, c.metodo, o.meio_pagamento,
+         (SELECT p.amount_minor FROM platform.payment_charges p
+           WHERE p.tenant_id = o.tenant_id AND p.order_id = o.id AND p.estado = 'paga'
+           ORDER BY p.tentativa DESC LIMIT 1) AS pago_minor, o.currency AS moeda,
+         a.manual_instrucoes AS instrucoes, o.numero_publico
     FROM platform.orders_mirror o
     LEFT JOIN platform.payment_charges c
            ON c.tenant_id = o.tenant_id AND c.order_id = o.id
@@ -84,6 +88,8 @@ export interface CobrancaEmitida {
   /** `'manual'` manda as instruções em vez de Entidade + Referência (KAM-318). */
   readonly provider: string;
   readonly tentativa: number;
+  /** `cod` é numerário: não se manda o IBAN (KAM-400). */
+  readonly metodo: string;
   /** As `manual_instrucoes` da conta; `null` se a conta não as tiver. */
   readonly instrucoes: string | null;
 }
@@ -96,6 +102,10 @@ export interface ReferenciaDaEncomenda {
   readonly estado: string;
   readonly contactId: string;
   readonly cobranca: CobrancaEmitida | null;
+  /** O meio que o cliente escolheu; `null` se ninguém perguntou (KAM-400). */
+  readonly meioPagamento: string | null;
+  /** O que se recebeu, da cobrança paga, para a confirmação ao cliente. `null` por pagar. */
+  readonly pago: { readonly valorMinor: bigint; readonly currency: string } | null;
   /** O instante da leitura, na base: o `retrieved_at` dos *facts* no AGR. */
   readonly lidoEm: string;
 }
@@ -123,6 +133,7 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
           validaAte: instante(linha["valid_until"]),
           provider: String(linha["provider"]),
           tentativa: Number(linha["tentativa"]),
+          metodo: String(linha["metodo"]),
           instrucoes: textoOuNulo(linha["instrucoes"]),
         };
   return {
@@ -131,6 +142,11 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
     estado: String(linha["estado"]),
     contactId: String(linha["contact_id"]),
     cobranca,
+    meioPagamento: textoOuNulo(linha["meio_pagamento"]),
+    pago:
+      linha["pago_minor"] === null || linha["pago_minor"] === undefined
+        ? null
+        : { valorMinor: BigInt(String(linha["pago_minor"])), currency: String(linha["moeda"]) },
     lidoEm: instante(linha["lido_em"]),
   };
 }

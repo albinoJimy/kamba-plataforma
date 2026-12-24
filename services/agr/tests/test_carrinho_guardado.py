@@ -16,6 +16,7 @@ import test_com
 from kamba_agr.carrinhos_guardados import CarrinhoPorLer, CarrinhosGuardados
 from kamba_agr.degradacao import DetectorDeDegradacao
 from kamba_agr.llm.erros import TempoEsgotado
+from kamba_agr.meios_da_encomenda import MeiosPeloCom
 from kamba_agr.saida import titulo_do_botao
 from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.verticais.vendedor.guardado import (
@@ -28,6 +29,7 @@ from kamba_agr.verticais.vendedor.textos import (
     FRASE_COM_O_CARRINHO,
     FRASE_DO_AVISO,
     TEXTOS_DA_JORNADA,
+    TEXTOS_DO_CARRINHO,
 )
 from test_carrinho_de_varias_linhas import (
     ARROZ,
@@ -38,6 +40,8 @@ from test_carrinho_de_varias_linhas import (
     ComVariasLinhas,
     _loja,
 )
+from test_meio_de_pagamento import ComDosMeios
+from test_ponto_de_levantamento import TALATONA, VIANA, ComDosPontos
 
 GUARDADO = FRASE_COM_O_CARRINHO["CARRINHO_GUARDADO"]
 VAZIO = FRASE_DO_AVISO["CARRINHO_VAZIO"]
@@ -459,6 +463,80 @@ class TestVoltar(ComCarrinhoGuardado):
         self.assertEqual(self.com.quantas(SAVED), 0)
         self.toca(f"cart:retomar:{aberto}")
         self.assertTrue(self.texto.startswith(GUARDADO))
+
+
+class ComGuardadosEMeios(ComGuardados, ComDosMeios):
+    def __init__(self, produtos: Any) -> None:
+        super().__init__(produtos)
+        self.meios = ["transferencia", "numerario_loja"]
+
+
+class ComGuardadosEPontos(ComGuardados, ComDosPontos):
+    def __init__(self, produtos: Any) -> None:
+        super().__init__(produtos)
+        self.pontos = [dict(TALATONA), dict(VIANA)]
+
+
+class TestComOsMeios(ComCarrinhoGuardado):
+    """KAM-400: «como quer pagar?» tambem confirma, e por isso tambem pode chegar tarde."""
+
+    COM = ComGuardadosEMeios
+    PORTAS = {**ComCarrinhoGuardado.PORTAS, "meios": True}
+
+    def nova_conversa(self, produtos: Any, **portas: Any) -> None:
+        porta = MeiosPeloCom(_ClienteDaConversa(self))
+        super().nova_conversa(produtos, meios_da_encomenda=porta, **portas)
+
+    def pergunta(self) -> str:
+        self.encher()
+        self.toca(self.opcao("Confirmar"))
+        return next(b for b in self.botoes if b.startswith("meio:transferencia:"))
+
+    def test_o_meio_de_um_carrinho_vencido_mostra_e_nao_cria(self) -> None:
+        velho = self.pergunta()
+        self.passa()
+        self.toca(velho)
+        self.assertTrue(self.texto.startswith(GUARDADO), self.texto)
+        self.assertEqual(self.com.quantas("/internal/create-order"), 0)
+
+    def test_o_meio_de_um_pedido_ja_criado_nao_traz_carrinho_nenhum(self) -> None:
+        velho = self.pergunta()
+        self.toca(velho)
+        self.assertEqual(self.com.estados(), ["encomendado"])
+        self.passa()
+        lidos = self.com.quantas(SAVED)
+        self.toca(velho.replace("transferencia", "numerario_loja"))
+        self.assertEqual(self.com.quantas(SAVED), lidos)
+        self.assertFalse(self.texto.startswith(GUARDADO), self.texto)
+        self.assertEqual(self.com.quantas("/internal/create-order"), 1)
+
+
+class TestComOsPontos(ComCarrinhoGuardado):
+    """KAM-397: o ponto escolhido nao se guarda, e ao voltar pergunta-se outra vez."""
+
+    COM = ComGuardadosEPontos
+    PORTAS = {**ComCarrinhoGuardado.PORTAS, "pontos": True}
+
+    def deixar_a_meio(self) -> str:
+        self.encher()
+        self.toca(f"ponto:{TALATONA['id']}")
+        self.assertIn("Confirmar", [titulo_do_botao(b) for b in self.botoes])
+        self.passa()
+        return next(b for b in self.botoes if b.startswith("confirm:"))
+
+    def test_ao_voltar_pergunta_se_o_ponto(self) -> None:
+        self.deixar_a_meio()
+        self.diz("bom dia")
+        self.assertTrue(self.texto.startswith(TEXTOS_DO_CARRINHO["guardado_sem_artigos"]), self.texto)
+        self.assertTrue(any(i.startswith("ponto:") for i in self.lista))
+        self.assertEqual(self.botoes, ())
+
+    def test_tocar_noutro_ponto_da_lista_antiga_traz_o_carrinho_com_ele(self) -> None:
+        self.deixar_a_meio()
+        self.toca(f"ponto:{VIANA['id']}")
+        self.assertTrue(self.texto.startswith(GUARDADO), self.texto)
+        self.assertIn("Loja 2 Viana", self.texto)
+        self.assertEqual(self.com.quantas("/internal/create-order"), 0)
 
 
 class TestLembrete(ComCarrinhoGuardado):

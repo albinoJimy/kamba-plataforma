@@ -829,6 +829,19 @@ TABELAS_IMPORTACAO_DO_CATALOGO = ("catalog_imports",)
 #: porque a `orders_mirror` aponta-lhe).
 TABELAS_ZONAS_DE_ENTREGA = ("delivery_zones",)
 
+#: O que a revisao dos pontos de levantamento (KAM-397) acrescenta, pelo nome.
+#:
+#: Uma tabela: os sitios onde o cliente levanta (`pickup_points`), com a forma
+#: e os privilegios da de cima.
+TABELAS_PONTOS_DE_LEVANTAMENTO = ("pickup_points",)
+
+#: O que a revisao das devolucoes e do extracto (KAM-404) acrescenta, pelo nome.
+#:
+#: Duas tabelas de tenant, com RLS `FORCE` pela `tenant_iso`: o que o dono decidiu
+#: sobre cada caso (`refund_decisions`, so de acrescentar) e as entradas do extracto
+#: do banco (`bank_entries`, que o `kamba_app` associa por coluna e **ninguem apaga**).
+TABELAS_DEVOLUCOES_E_EXTRACTO = ("bank_entries", "refund_decisions")
+
 #: O que a revisao da fila de lembretes (KAM-438) acrescenta, pelo nome.
 #:
 #: Uma tabela: a fila (`reminders`, de tenant, RLS `FORCE` pela `tenant_iso`, FK
@@ -872,6 +885,8 @@ TABELAS = tuple(
         + TABELAS_DEFINICOES_DA_LOJA
         + TABELAS_IMPORTACAO_DO_CATALOGO
         + TABELAS_ZONAS_DE_ENTREGA
+        + TABELAS_PONTOS_DE_LEVANTAMENTO
+        + TABELAS_DEVOLUCOES_E_EXTRACTO
         + TABELAS_FILA_DE_LEMBRETES
         + TABELAS_CARRINHOS_GUARDADOS
     )
@@ -887,10 +902,20 @@ TABELAS_ANTES_DA_FILA_DE_LEMBRETES = tuple(
     sorted(set(TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS) - set(TABELAS_FILA_DE_LEMBRETES))
 )
 
+#: O que existe em `platform` antes da revisao das devolucoes e do extracto
+#: (KAM-404). Deriva do de cima desde o KAM-438.
+TABELAS_ANTES_DAS_DEVOLUCOES_E_EXTRACTO = tuple(
+    sorted(set(TABELAS_ANTES_DA_FILA_DE_LEMBRETES) - set(TABELAS_DEVOLUCOES_E_EXTRACTO))
+)
+
+#: O que existe em `platform` antes da revisao dos pontos de levantamento
+#: (KAM-397). Deriva do de cima desde o KAM-404.
+TABELAS_ANTES_DOS_PONTOS_DE_LEVANTAMENTO = tuple(sorted(set(TABELAS_ANTES_DAS_DEVOLUCOES_E_EXTRACTO) - set(TABELAS_PONTOS_DE_LEVANTAMENTO)))
+
 #: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396).
-#: Deriva do de cima desde o KAM-438.
+#: Deriva do de cima desde o KAM-397.
 TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA = tuple(
-    sorted(set(TABELAS_ANTES_DA_FILA_DE_LEMBRETES) - set(TABELAS_ZONAS_DE_ENTREGA))
+    sorted(set(TABELAS_ANTES_DOS_PONTOS_DE_LEVANTAMENTO) - set(TABELAS_ZONAS_DE_ENTREGA))
 )
 
 #: O que existe em `platform` antes da revisao do stock do dono (KAM-390).

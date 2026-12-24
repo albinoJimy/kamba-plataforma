@@ -43,6 +43,8 @@ UPDATE_DA_APP_EM_ENCOMENDAS = (
     "version",
     "atualizado_at",
     "deleted_at",
+    # KAM-400: o cliente muda de meio enquanto a encomenda nao esta paga.
+    "meio_pagamento",
 )
 
 #: O que ele **nao** pode alterar, e a razao de cada uma esta na revisao `0030`.
@@ -62,6 +64,9 @@ SEM_UPDATE_DA_APP = (
     "entrega_zona_id",
     "entrega_zona_nome",
     "entrega_minor",
+    # KAM-397: onde o cliente levanta. So no `INSERT`.
+    "levantamento_ponto_id",
+    "levantamento_ponto_nome",
 )
 
 

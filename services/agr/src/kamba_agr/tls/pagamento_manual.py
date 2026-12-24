@@ -225,9 +225,10 @@ SQL_AVISOS_DO_DONO: Final = (
 #: (`ESTADOS_QUE_OCUPAM`) nem suspensa, e com uma conta `manual` que ocupe. Serve
 #: so para escolher a frase do pedido registado; quem emite continua a ser o `pay`.
 SQL_LOJA_COBRA_PELA_MANUAL: Final = (
+    # KAM-400: com o meio escolhido pelo cliente, so a `suspenso` tira a manual.
     "SELECT NOT EXISTS (SELECT 1 FROM platform.payment_accounts "
     "WHERE tenant_id = %s AND provider = 'proxypay_rps' "
-    "AND estado IN ('ativo', 'teste_sandbox_ok', 'suspenso')) "
+    "AND (estado = 'suspenso' OR (NOT %s AND estado IN ('ativo', 'teste_sandbox_ok')))) "
     "AND EXISTS (SELECT 1 FROM platform.payment_accounts "
     "WHERE tenant_id = %s AND provider = 'manual' "
     "AND estado IN ('ativo', 'teste_sandbox_ok')) "
@@ -464,12 +465,17 @@ def pendentes(
     return [Pendente(_texto(a), _texto(c), str(n)) for a, c, n in linhas]
 
 
-def cobra_pela_manual(ligacao: Any, tenant_id: str, total_minor: int) -> bool:
-    """`True` se o `pay` vai emitir a cobranca manual desta encomenda (KAM-361)."""
+def cobra_pela_manual(
+    ligacao: Any, tenant_id: str, total_minor: int, escolhida: bool = False
+) -> bool:
+    """`True` se o `pay` vai emitir a cobranca manual desta encomenda (KAM-361).
+
+    `escolhida`: o cliente escolheu um meio da conta manual (KAM-400), e a do facilitador nao ganha.
+    """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(
             SQL_LOJA_COBRA_PELA_MANUAL,
-            (tenant_id, tenant_id, tenant_id, total_minor, total_minor, tenant_id),
+            (tenant_id, escolhida, tenant_id, tenant_id, total_minor, total_minor, tenant_id),
         )
         linha = cursor.fetchone()
     return bool(linha and linha[0])
@@ -609,10 +615,12 @@ class PortaDePagamentoManual:
             self._aviso_ao_dono(AVISO_ENTREGUE_QUANDO_VOLTA)
         return entregues
 
-    async def cobra_pela_manual(self, tenant_id: str, total_minor: int) -> bool:
+    async def cobra_pela_manual(
+        self, tenant_id: str, total_minor: int, *, escolhida: bool = False
+    ) -> bool:
         try:
             return await asyncio.to_thread(
-                self._com_ligacao, cobra_pela_manual, tenant_id, total_minor
+                self._com_ligacao, cobra_pela_manual, tenant_id, total_minor, escolhida
             )
         except Exception:
             # O no cai na frase de sempre; sem isto a queda nao deixava rasto.

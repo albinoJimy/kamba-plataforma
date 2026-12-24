@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.214"
+versao_dicionario: "1.220"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle}"
     literais:
       - "action"
       - "price.update"
@@ -759,6 +759,8 @@ entradas:
       - "breakglass.close"
       - "breakglass.action"
       - "settings.update"
+      - "refund.decide"
+      - "bank_entry.settle"
     nomes:
       - "action"
       - "price.update"
@@ -785,6 +787,8 @@ entradas:
       - "breakglass.close"
       - "breakglass.action"
       - "settings.update"
+      - "refund.decide"
+      - "bank_entry.settle"
     nomes_nota:
       - "entity_id"
       - "payload_hash"
@@ -1358,7 +1362,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed"
     literais:
       - "order.created"
       - "order.paid"
@@ -1407,6 +1411,8 @@ entradas:
       - "quote.sent"
       - "agent.replied"
       - "content.approved"
+      - "order.refund_resolved"
+      - "order.payment_method_changed"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1455,7 +1461,11 @@ entradas:
       - "quote.sent"
       - "agent.replied"
       - "content.approved"
+      - "order.refund_resolved"
+      - "order.payment_method_changed"
     nomes_nota:
+      - "order.payment_method_changed"
+      - "order.refund_resolved"
       - "payment.reference_failed"
       - "falha_tecnica"
       - "order.created"
@@ -1519,7 +1529,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Campos de payload dos eventos"
-    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo"
+    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho, meio"
     literais:
       - "order_id"
       - "review_id"
@@ -1552,6 +1562,9 @@ entradas:
       - "canal"
       - "content_item_id"
       - "modo"
+      - "refund_case_id"
+      - "desfecho"
+      - "meio"
     nomes:
       - "order_id"
       - "review_id"
@@ -1584,7 +1597,13 @@ entradas:
       - "canal"
       - "content_item_id"
       - "modo"
+      - "refund_case_id"
+      - "desfecho"
+      - "meio"
     nomes_nota:
+      - "meio"
+      - "refund_case_id"
+      - "desfecho"
       - "modo"
       - "conversations.mode"
       - "conversation.mode_changed"
@@ -1783,9 +1802,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Fila de mortos"
-    canonico: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+    canonico: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     literais:
-      - "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+      - "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     nomes:
       - "events_dlq"
       - "id"
@@ -1801,7 +1820,11 @@ entradas:
       - "criado_at"
       - "resolvido_at"
       - "resolvido_por"
+      - "ultima_falha"
+      - "ultima_falha_classe"
     nomes_nota:
+      - "ultima_falha"
+      - "ultima_falha_classe"
       - "estado"
       - "aberta"
       - "reprocessada"
@@ -6641,7 +6664,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.27"
     conceito: "Natureza de um fact"
-    canonico: "kind ∈ {price, stock, total, datetime, quote_price, count, payment_entity, payment_reference, qty, order_number}"
+    canonico: "kind ∈ {price, stock, total, datetime, quote_price, count, payment_entity, payment_reference, qty, order_number, store_line}"
     literais:
       - "kind"
       - "price"
@@ -6654,6 +6677,7 @@ entradas:
       - "payment_reference"
       - "qty"
       - "order_number"
+      - "store_line"
     nomes:
       - "kind"
       - "price"
@@ -6666,7 +6690,11 @@ entradas:
       - "payment_reference"
       - "qty"
       - "order_number"
+      - "store_line"
     nomes_nota:
+      - "store_line"
+      - "sku"
+      - "linhas_da_loja"
       - "order_number"
       - "numero_publico"
       - "encomendas_abertas"
@@ -6674,7 +6702,6 @@ entradas:
       - "fact_id"
       - "total"
       - "qty"
-      - "sku"
       - "propose_cart"
       - "quote_price"
       - "kind"
@@ -7897,7 +7924,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Bloco do renderer"
-    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media, lista, pergunta, encomenda}"
+    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media, lista, pergunta, encomenda, linhas_da_loja}"
     literais:
       - "blocks[].type"
       - "text"
@@ -7910,6 +7937,7 @@ entradas:
       - "lista"
       - "pergunta"
       - "encomenda"
+      - "linhas_da_loja"
     nomes:
       - "blocks"
       - "type"
@@ -7923,6 +7951,7 @@ entradas:
       - "lista"
       - "pergunta"
       - "encomenda"
+      - "linhas_da_loja"
     nomes_nota:
       - "referencia_pagamento"
       - "payment_entity"
@@ -7947,6 +7976,9 @@ entradas:
       - "buttons"
       - "MAXIMO_DE_LINHAS"
       - "pergunta"
+      - "linhas_da_loja"
+      - "fact_ids"
+      - "store_line"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Referência da imagem de uma oferta"
@@ -8216,7 +8248,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8263,6 +8295,12 @@ entradas:
       - "CANCELAMENTO_POR_CONFIRMAR"
       - "TIRAR_OU_MANTER"
       - "SEM_PEDIDOS_POR_CONCLUIR"
+      - "PONTO_POR_ESCOLHER"
+      - "PONTO_INDISPONIVEL"
+      - "LOJA_SEM_PONTOS"
+      - "PONTO_POR_LER"
+      - "MEIO_POR_ESCOLHER"
+      - "MEIO_INDISPONIVEL"
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
       - "ARTIGO_FORA_DA_LOJA"
@@ -8313,6 +8351,12 @@ entradas:
       - "CANCELAMENTO_POR_CONFIRMAR"
       - "TIRAR_OU_MANTER"
       - "SEM_PEDIDOS_POR_CONCLUIR"
+      - "PONTO_POR_ESCOLHER"
+      - "PONTO_INDISPONIVEL"
+      - "LOJA_SEM_PONTOS"
+      - "PONTO_POR_LER"
+      - "MEIO_POR_ESCOLHER"
+      - "MEIO_INDISPONIVEL"
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
       - "ARTIGO_FORA_DA_LOJA"
@@ -9017,6 +9061,61 @@ entradas:
       - "tentativas_esgotadas"
     variantes_literais: []
   - seccao: "3.33"
+    conceito: "Código da última falha de uma entrada da DLQ"
+    canonico: "events_dlq.ultima_falha ∈ {sem_conversa, sem_contacto, sem_marcacao, referencia_recusada, precondicao_por_cumprir, envelope_em_falta, base_indisponivel, base_recusou, servico_indisponivel, servico_recusou, desconhecido}"
+    literais:
+      - "events_dlq.ultima_falha"
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    nomes:
+      - "events_dlq.ultima_falha"
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    nomes_nota:
+      - "tentativas_esgotadas"
+      - "desconhecido"
+      - "ultima_falha_classe"
+      - "CHECK"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_"
+    variantes_literais: []
+  - seccao: "3.33"
+    conceito: "Erro técnico guardado pelos consumidores em TypeScript"
+    canonico: "erro_tecnico, com a classe, o SQLSTATE e o lugar"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "events_dlq.erro"
+      - "evt_acoes"
+      - "erro_tecnico"
+      - "Classe"
+      - "sqlstate"
+      - "c"
+      - "digo"
+      - "em"
+      - "ficheiro"
+      - "linha"
+    variantes_literais: []
+  - seccao: "3.33"
     conceito: "Ciclo da reindexação"
     canonico: "KAMBA_IDX_REINDEX_INTERVALO_S (60 s), KAMBA_IDX_REINDEX_LOTE (200), tecto de 50 lotes por tenant e volta"
     literais:
@@ -9703,7 +9802,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9714,6 +9813,10 @@ entradas:
       - "pagar:{numero_publico}"
       - "cart:retomar:{saved_cart_id}"
       - "cart:largar:{saved_cart_id}"
+      - "ponto:{id}"
+      - "meio:{meio}:{cart_id}"
+      - "forma:{numero_publico}"
+      - "forma:{meio}:{numero_publico}"
     nomes:
       - "opt"
       - "sku"
@@ -9728,6 +9831,11 @@ entradas:
       - "retomar"
       - "saved_cart_id"
       - "largar"
+      - "ponto"
+      - "id"
+      - "meio"
+      - "cart_id"
+      - "forma"
     nomes_nota:
       - "lista"
       - "buttons"
@@ -9744,6 +9852,10 @@ entradas:
       - "enc"
       - "pago"
       - "pagar"
+      - "ponto"
+      - "id"
+      - "meio"
+      - "forma"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -9790,15 +9902,18 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.13.0"
+    canonico: "1.15.0"
     literais:
-      - "1.13.0"
+      - "1.15.0"
     nomes: []
     nomes_nota:
       - "cart"
-      - "payment_resume"
-      - "pay"
+      - "MEIO_POR_ESCOLHER"
+      - "MEIO_INDISPONIVEL"
       - "classify"
+      - "pay"
+      - "forma"
+      - "payment_resume"
       - "SEM_PEDIDOS_POR_CONCLUIR"
       - "state.cancelamento_pedido"
       - "state.escolha_do_turno"
@@ -10738,16 +10853,16 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Vinte e cinco, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/save-cart, /internal/saved-cart, /internal/drop-cart"
+    canonico: "Trinta e três, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
+      - "pickup"
+      - "points"
       - "save"
-      - "cart"
-      - "saved"
-      - "drop"
+      - "point"
       - "delivery"
       - "zones"
       - "zone"
@@ -10771,6 +10886,7 @@ entradas:
       - "view"
       - "screen"
       - "propose"
+      - "cart"
       - "create"
       - "OrderIntent"
       - "ctx"
@@ -12056,9 +12172,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Espelho da encomenda"
-    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
+    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
     literais:
-      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
+      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
     nomes:
       - "orders_mirror"
       - "id"
@@ -12087,6 +12203,9 @@ entradas:
       - "entrega_zona_id"
       - "entrega_zona_nome"
       - "entrega_minor"
+      - "levantamento_ponto_id"
+      - "levantamento_ponto_nome"
+      - "meio_pagamento"
     nomes_nota:
       - "msisdn"
       - "contact_id"
@@ -12673,6 +12792,7 @@ entradas:
       - "qty"
       - "INTENT_REUSED_WITH_DIFFERENT_CONTENT"
       - "entrega_zona_id"
+      - "levantamento_ponto_id"
     variantes_literais: []
   - seccao: "3.44"
     conceito: "Segredo da derivação"
@@ -15703,6 +15823,12 @@ entradas:
       - "importar"
       - "zonas"
       - "zona_gravar"
+      - "pontos"
+      - "ponto_gravar"
+      - "devolucoes"
+      - "devolucoes_modelo"
+      - "devolucao_gravar"
+      - "extracto_carregar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -15968,6 +16094,11 @@ entradas:
       - "validaAte"
       - "lidoEm"
     nomes_nota:
+      - "cobranca.metodo"
+      - "meioPagamento"
+      - "pago"
+      - "valorMinor"
+      - "currency"
       - "OperacoesDoCom"
       - "actor.kind"
       - "agente"
@@ -21582,10 +21713,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.4.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.6.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.4.0"
+      - "1.6.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -21603,6 +21734,11 @@ entradas:
       - "zonas_de_entrega"
       - "delivery_zones"
       - "encomendas"
+      - "pontos_de_levantamento"
+      - "pickup_points"
+      - "devolucoes"
+      - "entradas_do_banco"
+      - "bank_entries"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"
@@ -26985,6 +27121,613 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.97"
+    conceito: "Interruptor dos pontos no COM e no painel"
+    canonico: "COM_PONTOS_DE_LEVANTAMENTO"
+    literais:
+      - "COM_PONTOS_DE_LEVANTAMENTO"
+    nomes:
+      - "COM_PONTOS_DE_LEVANTAMENTO"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Interruptor dos pontos no Vendedor"
+    canonico: "KAMBA_PONTOS_DE_LEVANTAMENTO"
+    literais:
+      - "KAMBA_PONTOS_DE_LEVANTAMENTO"
+    nomes:
+      - "KAMBA_PONTOS_DE_LEVANTAMENTO"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+      - "KAMBA_TRADUTOR_DE_ESCOLHAS"
+      - "KAMBA_JORNADA_DO_VENDEDOR"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Ponto de levantamento"
+    canonico: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    literais:
+      - "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    nomes:
+      - "platform.pickup_points"
+      - "id"
+      - "tenant_id"
+      - "nome"
+      - "endereco"
+      - "contacto_publico"
+      - "horario"
+      - "preparacao_min"
+      - "activo"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    nomes_nota:
+      - "contacto_publico"
+      - "versao"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Horário de um ponto"
+    canonico: "pickup_points.horario"
+    literais:
+      - "pickup_points.horario"
+    nomes:
+      - "pickup_points.horario"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Preparação de um ponto"
+    canonico: "pickup_points.preparacao_min"
+    literais:
+      - "pickup_points.preparacao_min"
+    nomes:
+      - "pickup_points.preparacao_min"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Quem grava um ponto"
+    canonico: "pickup_points.actor_type ∈ {owner, staff, system}"
+    literais:
+      - "pickup_points.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes:
+      - "pickup_points.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes_nota:
+      - "delivery_zones.actor_type"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "O ponto na encomenda"
+    canonico: "orders_mirror.levantamento_ponto_id, orders_mirror.levantamento_ponto_nome"
+    literais:
+      - "orders_mirror.levantamento_ponto_id"
+      - "orders_mirror.levantamento_ponto_nome"
+    nomes:
+      - "orders_mirror.levantamento_ponto_id"
+      - "orders_mirror.levantamento_ponto_nome"
+    nomes_nota:
+      - "UPDATE"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "O ponto que o cliente escolheu"
+    canonico: "levantamento_ponto_id, com_ponto"
+    literais:
+      - "levantamento_ponto_id"
+      - "com_ponto"
+    nomes:
+      - "levantamento_ponto_id"
+      - "com_ponto"
+    nomes_nota:
+      - "propose"
+      - "cart"
+      - "create"
+      - "order"
+      - "draft_hash"
+      - "cart_id"
+      - "draft_version"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "O ponto na resposta do COM"
+    canonico: "levantamento = {id, nome, endereco, contactoPublico, horario, prontoDesde}"
+    literais:
+      - "levantamento"
+      - "{id, nome, endereco, contactoPublico, horario, prontoDesde}"
+    nomes:
+      - "levantamento"
+      - "id"
+      - "nome"
+      - "endereco"
+      - "contactoPublico"
+      - "horario"
+      - "prontoDesde"
+    nomes_nota:
+      - "prontoDesde"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Porque o levantamento não se confirma"
+    canonico: "{ponto_em_falta, ponto_indisponivel, loja_sem_pontos, prazo}"
+    literais:
+      - "ponto_em_falta"
+      - "ponto_indisponivel"
+      - "loja_sem_pontos"
+      - "prazo"
+    nomes:
+      - "ponto_em_falta"
+      - "ponto_indisponivel"
+      - "loja_sem_pontos"
+      - "prazo"
+    nomes_nota:
+      - "motivo"
+      - "pontos"
+      - "propose"
+      - "cart"
+      - "create"
+      - "order"
+      - "VALIDATION_ERROR"
+      - "prazo"
+      - "UPSTREAM_TIMEOUT"
+      - "ponto_indisponivel"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Rotas internas dos pontos"
+    canonico: "POST /internal/pickup-points, POST /internal/save-pickup-point"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "todos"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Rotas dos pontos no painel"
+    canonico: "GET /painel/pontos, POST /painel/pontos"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Desfecho do levantamento no registo"
+    canonico: "levantamento_com_ponto, levantamento_por_confirmar, levantamento_por_escolher"
+    literais:
+      - "levantamento_com_ponto"
+      - "levantamento_por_confirmar"
+      - "levantamento_por_escolher"
+    nomes:
+      - "levantamento_com_ponto"
+      - "levantamento_por_confirmar"
+      - "levantamento_por_escolher"
+    nomes_nota:
+      - "outcome"
+      - "motivo"
+      - "error_code"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "O ponto no carrinho do Vendedor"
+    canonico: "cart.levantamento_ponto_id, cart.ponto_em_falta, cart.pontos"
+    literais:
+      - "cart.levantamento_ponto_id"
+      - "cart.ponto_em_falta"
+      - "cart.pontos"
+    nomes:
+      - "cart.levantamento_ponto_id"
+      - "cart.ponto_em_falta"
+      - "cart.pontos"
+    nomes_nota:
+      - "id"
+      - "nome"
+      - "fact_id"
+      - "cart.ponto_em_falta"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Avisos do levantamento"
+    canonico: "PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER"
+    literais:
+      - "PONTO_POR_ESCOLHER"
+      - "PONTO_INDISPONIVEL"
+      - "LOJA_SEM_PONTOS"
+      - "PONTO_POR_LER"
+    nomes:
+      - "PONTO_POR_ESCOLHER"
+      - "PONTO_INDISPONIVEL"
+      - "LOJA_SEM_PONTOS"
+      - "PONTO_POR_LER"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Interruptor das devoluções"
+    canonico: "COM_REEMBOLSOS_DO_DONO"
+    literais:
+      - "COM_REEMBOLSOS_DO_DONO"
+    nomes:
+      - "COM_REEMBOLSOS_DO_DONO"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "com"
+      - "reembolsos"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "O que o dono decidiu"
+    canonico: "platform.refund_decisions(id, tenant_id, refund_case_id, desfecho, motivo_da_falha, prova_ref, actor_type, actor_id, criado_at)"
+    literais:
+      - "platform.refund_decisions(id, tenant_id, refund_case_id, desfecho, motivo_da_falha, prova_ref, actor_type, actor_id, criado_at)"
+    nomes:
+      - "platform.refund_decisions"
+      - "id"
+      - "tenant_id"
+      - "refund_case_id"
+      - "desfecho"
+      - "motivo_da_falha"
+      - "prova_ref"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+    nomes_nota:
+      - "refund_decisions_final_uq"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Desfecho de uma devolução"
+    canonico: "refund_decisions.desfecho ∈ {reembolsado, credito, engano, falhou}"
+    literais:
+      - "refund_decisions.desfecho"
+      - "reembolsado"
+      - "credito"
+      - "engano"
+      - "falhou"
+    nomes:
+      - "refund_decisions.desfecho"
+      - "reembolsado"
+      - "credito"
+      - "engano"
+      - "falhou"
+    nomes_nota:
+      - "falhou"
+      - "credito"
+      - "engano"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Porque a devolução falhou"
+    canonico: "refund_decisions.motivo_da_falha ∈ {conta_errada, recusado_pelo_banco, cliente_nao_responde, outro}"
+    literais:
+      - "refund_decisions.motivo_da_falha"
+      - "conta_errada"
+      - "recusado_pelo_banco"
+      - "cliente_nao_responde"
+      - "outro"
+    nomes:
+      - "refund_decisions.motivo_da_falha"
+      - "conta_errada"
+      - "recusado_pelo_banco"
+      - "cliente_nao_responde"
+      - "outro"
+    nomes_nota:
+      - "falhou"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Porta de fecho do caso"
+    canonico: "platform.fechar_caso_de_reembolso(p_tenant_id, p_refund_case_id)"
+    literais:
+      - "platform.fechar_caso_de_reembolso(p_tenant_id, p_refund_case_id)"
+    nomes:
+      - "platform.fechar_caso_de_reembolso"
+      - "p_tenant_id"
+      - "p_refund_case_id"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_pay"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Decisão emitida"
+    canonico: "order.refund_resolved, com order_id, refund_case_id e desfecho"
+    literais:
+      - "order.refund_resolved"
+      - "order_id"
+      - "refund_case_id"
+      - "desfecho"
+    nomes:
+      - "order.refund_resolved"
+      - "order_id"
+      - "refund_case_id"
+      - "desfecho"
+    nomes_nota:
+      - "com_reembolsos"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Prazo da loja para devolver"
+    canonico: "pagamentos.prazo_devolucao_dias"
+    literais:
+      - "pagamentos.prazo_devolucao_dias"
+    nomes:
+      - "pagamentos.prazo_devolucao_dias"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Entrada do extracto"
+    canonico: "platform.bank_entries(id, tenant_id, data_movimento, valor_minor, currency, referencia, ordem, origem, estado, order_id, pedido_evento_id, abriu_caso, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    literais:
+      - "platform.bank_entries(id, tenant_id, data_movimento, valor_minor, currency, referencia, ordem, origem, estado, order_id, pedido_evento_id, abriu_caso, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    nomes:
+      - "platform.bank_entries"
+      - "id"
+      - "tenant_id"
+      - "data_movimento"
+      - "valor_minor"
+      - "currency"
+      - "referencia"
+      - "ordem"
+      - "origem"
+      - "estado"
+      - "order_id"
+      - "pedido_evento_id"
+      - "abriu_caso"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    nomes_nota:
+      - "ordem"
+      - "bank_entries_entrada_uq"
+      - "CHECK"
+      - "referencia"
+      - "referenciaServe"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Origem da entrada"
+    canonico: "bank_entries.origem ∈ {extracto, escrita}"
+    literais:
+      - "bank_entries.origem"
+      - "extracto"
+      - "escrita"
+    nomes:
+      - "bank_entries.origem"
+      - "extracto"
+      - "escrita"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "De quem é o dinheiro da entrada"
+    canonico: "bank_entries.estado ∈ {por_associar, pagamento, excedente, fora}"
+    literais:
+      - "bank_entries.estado"
+      - "por_associar"
+      - "pagamento"
+      - "excedente"
+      - "fora"
+    nomes:
+      - "bank_entries.estado"
+      - "por_associar"
+      - "pagamento"
+      - "excedente"
+      - "fora"
+    nomes_nota:
+      - "pagamento"
+      - "bank_entries_pagamento_uq"
+      - "excedente"
+      - "cancelada"
+      - "expirada"
+      - "abriu_caso"
+      - "por_associar"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Associação automática"
+    canonico: "a referência com o numero_publico, e o valor igual ao total"
+    literais:
+      - "numero_publico"
+    nomes:
+      - "numero_publico"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "A devolução de uma entrada"
+    canonico: "caso ∈ {por_abrir, por_resolver, resolvido}, ou nulo"
+    literais:
+      - "caso"
+      - "por_abrir"
+      - "por_resolver"
+      - "resolvido"
+    nomes:
+      - "caso"
+      - "por_abrir"
+      - "por_resolver"
+      - "resolvido"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Outro caso do mesmo dinheiro"
+    canonico: "repetido ∈ {por_resolver, tratado}, ou nulo"
+    literais:
+      - "repetido"
+      - "por_resolver"
+      - "tratado"
+    nomes:
+      - "repetido"
+      - "por_resolver"
+      - "tratado"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "A mesma transferência outra vez"
+    canonico: "outra"
+    literais:
+      - "outra"
+    nomes:
+      - "outra"
+    nomes_nota:
+      - "ordem"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Modelo do extracto"
+    canonico: "COLUNAS_DO_EXTRACTO"
+    literais:
+      - "COLUNAS_DO_EXTRACTO"
+    nomes:
+      - "COLUNAS_DO_EXTRACTO"
+    nomes_nota:
+      - "data"
+      - "referencia"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Recusa do extracto inteiro"
+    canonico: "{demasiado_grande, nao_e_csv, coluna_desconhecida, coluna_repetida, coluna_em_falta, sem_linhas, linhas_a_mais}"
+    literais:
+      - "demasiado_grande"
+      - "nao_e_csv"
+      - "coluna_desconhecida"
+      - "coluna_repetida"
+      - "coluna_em_falta"
+      - "sem_linhas"
+      - "linhas_a_mais"
+    nomes:
+      - "demasiado_grande"
+      - "nao_e_csv"
+      - "coluna_desconhecida"
+      - "coluna_repetida"
+      - "coluna_em_falta"
+      - "sem_linhas"
+      - "linhas_a_mais"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Recusa de uma linha do extracto"
+    canonico: "{colunas_a_mais, data_invalida, data_no_futuro, valor_invalido, valor_de_saida, referencia_invalida}"
+    literais:
+      - "colunas_a_mais"
+      - "data_invalida"
+      - "data_no_futuro"
+      - "valor_invalido"
+      - "valor_de_saida"
+      - "referencia_invalida"
+    nomes:
+      - "colunas_a_mais"
+      - "data_invalida"
+      - "data_no_futuro"
+      - "valor_invalido"
+      - "valor_de_saida"
+      - "referencia_invalida"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Porque uma resolução não se faz"
+    canonico: "{caso_desconhecido, caso_ja_resolvido, sem_credito, encomenda_mudou}"
+    literais:
+      - "caso_desconhecido"
+      - "caso_ja_resolvido"
+      - "sem_credito"
+      - "encomenda_mudou"
+    nomes:
+      - "caso_desconhecido"
+      - "caso_ja_resolvido"
+      - "sem_credito"
+      - "encomenda_mudou"
+    nomes_nota:
+      - "feito"
+      - "false"
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Porque uma associação não se faz"
+    canonico: "{entrada_desconhecida, entrada_mudou, encomenda_desconhecida, encomenda_por_pagar, valor_diferente, encomenda_ja_tem_entrada, caso_por_abrir, caso_ja_decidido, caso_ja_resolvido}"
+    literais:
+      - "entrada_desconhecida"
+      - "entrada_mudou"
+      - "encomenda_desconhecida"
+      - "encomenda_por_pagar"
+      - "valor_diferente"
+      - "encomenda_ja_tem_entrada"
+      - "caso_por_abrir"
+      - "caso_ja_decidido"
+      - "caso_ja_resolvido"
+    nomes:
+      - "entrada_desconhecida"
+      - "entrada_mudou"
+      - "encomenda_desconhecida"
+      - "encomenda_por_pagar"
+      - "valor_diferente"
+      - "encomenda_ja_tem_entrada"
+      - "caso_por_abrir"
+      - "caso_ja_decidido"
+      - "caso_ja_resolvido"
+    nomes_nota:
+      - "valor_diferente"
+      - "caso_por_abrir"
+      - "caso_ja_decidido"
+      - "mesmo_dinheiro"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Quem decide uma devolução"
+    canonico: "refund_decisions.actor_type ∈ {owner, staff}"
+    literais:
+      - "refund_decisions.actor_type"
+      - "owner"
+      - "staff"
+    nomes:
+      - "refund_decisions.actor_type"
+      - "owner"
+      - "staff"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Quem grava uma entrada"
+    canonico: "bank_entries.actor_type ∈ {owner, staff}"
+    literais:
+      - "bank_entries.actor_type"
+      - "owner"
+      - "staff"
+    nomes:
+      - "bank_entries.actor_type"
+      - "owner"
+      - "staff"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Rotas internas das devoluções"
+    canonico: "POST /internal/refund-cases, POST /internal/resolve-refund, POST /internal/bank-entries, POST /internal/import-bank-statement, POST /internal/settle-bank-entry"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Rotas das devoluções no painel"
+    canonico: "GET /painel/devolucoes, GET /painel/devolucoes/modelo, POST /painel/devolucoes, POST /painel/devolucoes/extracto"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "POST"
+      - "Idempotency"
+      - "Key"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Idade da entrada aberta mais antiga"
+    canonico: "evt_dlq_age_seconds"
+    literais:
+      - "evt_dlq_age_seconds"
+    nomes:
+      - "evt_dlq_age_seconds"
+    nomes_nota:
+      - "tipo"
+      - "evt_dlq_open"
+      - "criado_at"
+      - "events_dlq"
+      - "agent.replied"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Última leitura da fila de mortos"
+    canonico: "evt_dlq_read_timestamp_seconds"
+    literais:
+      - "evt_dlq_read_timestamp_seconds"
+    nomes:
+      - "evt_dlq_read_timestamp_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.100"
     conceito: "Fila de lembretes"
     canonico: "platform.reminders(reminder_id, tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate, estado, motivo, chave, criado_at, atualizado_at, tratado_at)"
     literais:
@@ -27015,7 +27758,7 @@ entradas:
       - "kamba_batch"
       - "relacao"
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Tipo de lembrete"
     canonico: "reminders.tipo ∈ {marcacao, carrinho}"
     literais:
@@ -27030,7 +27773,7 @@ entradas:
       - "carrinho"
       - "referencia_id"
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Estado de um lembrete"
     canonico: "reminders.estado ∈ {pendente, emitido, saltado, cancelado}"
     literais:
@@ -27053,7 +27796,7 @@ entradas:
       - "saltado"
       - "motivo"
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Hora do lembrete"
     canonico: "enviar_at"
     literais:
@@ -27062,7 +27805,7 @@ entradas:
       - "enviar_at"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Próxima tentativa"
     canonico: "proxima_at"
     literais:
@@ -27072,7 +27815,7 @@ entradas:
     nomes_nota:
       - "pendente"
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Validade de um lembrete e de uma resposta"
     canonico: "reminders.validade_ate, agent_replies.validade_ate"
     literais:
@@ -27086,7 +27829,7 @@ entradas:
       - "outbound"
       - "caducada"
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Motivo de um lembrete por sair"
     canonico: "reminders.motivo"
     literais:
@@ -27101,7 +27844,7 @@ entradas:
       - "CONVERSA_PAUSADA"
       - "CONVERSA_COM_PESSOA"
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Interruptor dos lembretes"
     canonico: "KAMBA_LEMBRETES"
     literais:
@@ -27111,7 +27854,7 @@ entradas:
     nomes_nota:
       - "ligada"
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Lembrar as marcações"
     canonico: "lembretes.marcacao"
     literais:
@@ -27122,7 +27865,7 @@ entradas:
       - "booleano"
       - "true"
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Antecedência do lembrete"
     canonico: "lembretes.marcacao_antecedencia_h"
     literais:
@@ -27131,7 +27874,7 @@ entradas:
       - "lembretes.marcacao_antecedencia_h"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.97"
+  - seccao: "3.100"
     conceito: "Aviso prometido"
     canonico: "Confirmacao.lembrete"
     literais:
@@ -27140,7 +27883,184 @@ entradas:
       - "Confirmacao.lembrete"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.101"
+    conceito: "Meio de pagamento"
+    canonico: "{transferencia, multicaixa_express, numerario_loja, numerario_entrega}"
+    literais:
+      - "transferencia"
+      - "multicaixa_express"
+      - "numerario_loja"
+      - "numerario_entrega"
+    nomes:
+      - "transferencia"
+      - "multicaixa_express"
+      - "numerario_loja"
+      - "numerario_entrega"
+    nomes_nota:
+      - "transferencia"
+      - "multicaixa_express"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Meio cobrado em método"
+    canonico: "transferencia → manual, multicaixa_express → referencia, numerário → cod"
+    literais:
+      - "transferencia"
+      - "manual"
+      - "multicaixa_express"
+      - "referencia"
+      - "cod"
+    nomes:
+      - "transferencia"
+      - "manual"
+      - "multicaixa_express"
+      - "referencia"
+      - "cod"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Meios que a plataforma oferece"
+    canonico: "COM_MEIOS_DE_PAGAMENTO"
+    literais:
+      - "COM_MEIOS_DE_PAGAMENTO"
+    nomes:
+      - "COM_MEIOS_DE_PAGAMENTO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Interruptor dos meios no Vendedor"
+    canonico: "KAMBA_MEIOS_DE_PAGAMENTO"
+    literais:
+      - "KAMBA_MEIOS_DE_PAGAMENTO"
+    nomes:
+      - "KAMBA_MEIOS_DE_PAGAMENTO"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+      - "KAMBA_TRADUTOR_DE_ESCOLHAS"
+      - "KAMBA_JORNADA_DO_VENDEDOR"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Meios que a loja activa"
+    canonico: "pagamento.transferencia, pagamento.multicaixa_express, pagamento.numerario_loja, pagamento.numerario_entrega"
+    literais:
+      - "pagamento.transferencia"
+      - "pagamento.multicaixa_express"
+      - "pagamento.numerario_loja"
+      - "pagamento.numerario_entrega"
+    nomes:
+      - "pagamento.transferencia"
+      - "pagamento.multicaixa_express"
+      - "pagamento.numerario_loja"
+      - "pagamento.numerario_entrega"
+    nomes_nota:
+      - "NOT_FOUND"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Meio activo"
+    canonico: "—"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "numerario_entrega"
+      - "suspenso"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "O meio na encomenda"
+    canonico: "orders_mirror.meio_pagamento"
+    literais:
+      - "orders_mirror.meio_pagamento"
+    nomes:
+      - "orders_mirror.meio_pagamento"
+    nomes_nota:
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "O meio no pedido ao COM"
+    canonico: "com_meios, meio_pagamento"
+    literais:
+      - "com_meios"
+      - "meio_pagamento"
+    nomes:
+      - "com_meios"
+      - "meio_pagamento"
+    nomes_nota:
+      - "propose"
+      - "cart"
+      - "meios"
+      - "create"
+      - "order"
+      - "draft_hash"
+      - "intent_key"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Porque um meio não serve"
+    canonico: "{meio_inactivo, loja_sem_meios, pagamento_em_curso}"
+    literais:
+      - "meio_inactivo"
+      - "loja_sem_meios"
+      - "pagamento_em_curso"
+    nomes:
+      - "meio_inactivo"
+      - "loja_sem_meios"
+      - "pagamento_em_curso"
+    nomes_nota:
+      - "motivo"
+      - "VALIDATION_ERROR"
+      - "meios"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Rota do meio de uma encomenda"
+    canonico: "POST /internal/change-payment-method"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "order_id"
+      - "contact_id"
+      - "orderId"
+      - "numeroPublico"
+      - "meio"
+      - "meios"
+      - "mudou"
+      - "NOT_FOUND"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Mudança de meio emitida"
+    canonico: "order.payment_method_changed, com order_id e meio"
+    literais:
+      - "order.payment_method_changed"
+      - "order_id"
+      - "meio"
+    nomes:
+      - "order.payment_method_changed"
+      - "order_id"
+      - "meio"
+    nomes_nota:
+      - "pay"
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "O meio no carrinho do Vendedor"
+    canonico: "cart.meios, cart.encomenda_id"
+    literais:
+      - "cart.meios"
+      - "cart.encomenda_id"
+    nomes:
+      - "cart.meios"
+      - "cart.encomenda_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.101"
+    conceito: "Avisos do meio"
+    canonico: "MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL"
+    literais:
+      - "MEIO_POR_ESCOLHER"
+      - "MEIO_INDISPONIVEL"
+    nomes:
+      - "MEIO_POR_ESCOLHER"
+      - "MEIO_INDISPONIVEL"
+    nomes_nota:
+      - "state.avisos"
+    variantes_literais: []
+  - seccao: "3.102"
     conceito: "Interruptor do carrinho guardado"
     canonico: "KAMBA_CARRINHO_GUARDADO"
     literais:
@@ -27153,7 +28073,7 @@ entradas:
       - "web"
       - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Interruptor do lembrete do carrinho"
     canonico: "KAMBA_LEMBRETE_DO_CARRINHO"
     literais:
@@ -27166,7 +28086,7 @@ entradas:
       - "web"
       - "KAMBA_LEMBRETES"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Carrinho guardado"
     canonico: "platform.saved_carts(saved_cart_id, tenant_id, contact_id, draft_id, linhas, total_minor, estado, order_id, criado_at, mexido_at, expira_at, fechado_at)"
     literais:
@@ -27194,7 +28114,7 @@ entradas:
       - "kamba_app"
       - "kamba_batch"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Linhas do carrinho guardado"
     canonico: "saved_carts.linhas = [{sku, qty, preco_minor}]"
     literais:
@@ -27207,7 +28127,7 @@ entradas:
       - "preco_minor"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Estado do carrinho guardado"
     canonico: "saved_carts.estado ∈ {aberto, encomendado, largado, substituido, expirado}"
     literais:
@@ -27231,7 +28151,7 @@ entradas:
       - "aberto"
       - "expira_at"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Última mexida"
     canonico: "mexido_at"
     literais:
@@ -27240,7 +28160,7 @@ entradas:
       - "mexido_at"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Rotas do carrinho guardado"
     canonico: "POST /internal/save-cart, POST /internal/saved-cart, POST /internal/drop-cart"
     literais: []
@@ -27249,7 +28169,7 @@ entradas:
       - "propose"
       - "cart"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "O id do guardado, na API e na conversa"
     canonico: "guardado_id, cart.guardado_id"
     literais:
@@ -27263,7 +28183,7 @@ entradas:
       - "save"
       - "cart"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "O turno que trouxe o carrinho"
     canonico: "cart.retomado_em"
     literais:
@@ -27273,7 +28193,7 @@ entradas:
     nomes_nota:
       - "turn_id"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Aviso do carrinho retomado"
     canonico: "CARRINHO_GUARDADO"
     literais:
@@ -27282,7 +28202,7 @@ entradas:
       - "CARRINHO_GUARDADO"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Aviso do carrinho substituído"
     canonico: "CARRINHO_SUBSTITUIDO, cart.substituiu; na resposta do save-cart, substituiu"
     literais:
@@ -27298,7 +28218,7 @@ entradas:
       - "substituiu"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Aviso do artigo que a loja já não tem"
     canonico: "ARTIGO_FORA_DA_LOJA, cart.faltam_artigos; na resposta do saved-cart, apagadas"
     literais:
@@ -27314,7 +28234,7 @@ entradas:
       - "apagadas"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "O lembrete foi a última coisa dita"
     canonico: "lembrado, na resposta do saved-cart"
     literais:
@@ -27326,7 +28246,7 @@ entradas:
       - "cart"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Botões do lembrete"
     canonico: "cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}"
     literais:
@@ -27339,7 +28259,7 @@ entradas:
       - "largar"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Dias que se guarda"
     canonico: "carrinho.guardar_dias"
     literais:
@@ -27348,7 +28268,7 @@ entradas:
       - "carrinho.guardar_dias"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Lembrar o carrinho"
     canonico: "carrinho.lembrar"
     literais:
@@ -27359,7 +28279,7 @@ entradas:
       - "booleano"
       - "true"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Minutos até ao lembrete"
     canonico: "carrinho.lembrar_apos_min"
     literais:
@@ -27368,7 +28288,7 @@ entradas:
       - "carrinho.lembrar_apos_min"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Motivos do lembrete do carrinho"
     canonico: "reminders.motivo"
     literais:
@@ -27382,7 +28302,7 @@ entradas:
       - "HORAS_DE_SILENCIO"
       - "CONTACTO_PAROU"
     variantes_literais: []
-  - seccao: "3.100"
+  - seccao: "3.102"
     conceito: "Chave do lembrete do carrinho"
     canonico: "{saved_cart_id}:reminder:carrinho"
     literais:
@@ -27743,8 +28663,10 @@ tabelas:
       - "criado_at"
       - "resolvido_at"
       - "resolvido_por"
+      - "ultima_falha"
+      - "ultima_falha_classe"
     aberta: false
-    assinatura: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+    assinatura: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     seccao: "3.5"
     conceito: "Fila de mortos"
   - nome: "evt_dlq_aprovacoes"
@@ -28243,8 +29165,11 @@ tabelas:
       - "entrega_zona_id"
       - "entrega_zona_nome"
       - "entrega_minor"
+      - "levantamento_ponto_id"
+      - "levantamento_ponto_nome"
+      - "meio_pagamento"
     aberta: false
-    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
+    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento)"
     seccao: "3.43"
     conceito: "Espelho da encomenda"
   - nome: "order_intents"
@@ -29383,6 +30308,75 @@ tabelas:
     assinatura: "platform.delivery_zones(id, tenant_id, nome, provincia, municipio, bairros, preco_minor, currency, activa, versao, actor_type, actor_id, criado_at, atualizado_at)"
     seccao: "3.94"
     conceito: "Zona de entrega da loja"
+  - nome: "pickup_points"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "nome"
+      - "endereco"
+      - "contacto_publico"
+      - "horario"
+      - "preparacao_min"
+      - "activo"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    aberta: false
+    assinatura: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    seccao: "3.97"
+    conceito: "Ponto de levantamento"
+  - nome: "refund_decisions"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "refund_case_id"
+      - "desfecho"
+      - "motivo_da_falha"
+      - "prova_ref"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+    aberta: false
+    assinatura: "platform.refund_decisions(id, tenant_id, refund_case_id, desfecho, motivo_da_falha, prova_ref, actor_type, actor_id, criado_at)"
+    seccao: "3.98"
+    conceito: "O que o dono decidiu"
+  - nome: "fechar_caso_de_reembolso"
+    esquema: "platform"
+    colunas:
+      - "p_tenant_id"
+      - "p_refund_case_id"
+    aberta: false
+    assinatura: "platform.fechar_caso_de_reembolso(p_tenant_id, p_refund_case_id)"
+    seccao: "3.98"
+    conceito: "Porta de fecho do caso"
+  - nome: "bank_entries"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "data_movimento"
+      - "valor_minor"
+      - "currency"
+      - "referencia"
+      - "ordem"
+      - "origem"
+      - "estado"
+      - "order_id"
+      - "pedido_evento_id"
+      - "abriu_caso"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    aberta: false
+    assinatura: "platform.bank_entries(id, tenant_id, data_movimento, valor_minor, currency, referencia, ordem, origem, estado, order_id, pedido_evento_id, abriu_caso, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    seccao: "3.98"
+    conceito: "Entrada do extracto"
   - nome: "reminders"
     esquema: "platform"
     colunas:
@@ -29402,7 +30396,7 @@ tabelas:
       - "tratado_at"
     aberta: false
     assinatura: "platform.reminders(reminder_id, tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate, estado, motivo, chave, criado_at, atualizado_at, tratado_at)"
-    seccao: "3.97"
+    seccao: "3.100"
     conceito: "Fila de lembretes"
   - nome: "saved_carts"
     esquema: "platform"
@@ -29421,7 +30415,7 @@ tabelas:
       - "fechado_at"
     aberta: false
     assinatura: "platform.saved_carts(saved_cart_id, tenant_id, contact_id, draft_id, linhas, total_minor, estado, order_id, criado_at, mexido_at, expira_at, fechado_at)"
-    seccao: "3.100"
+    seccao: "3.102"
     conceito: "Carrinho guardado"
 
 dominios:
@@ -29511,6 +30505,8 @@ dominios:
       - "breakglass.close"
       - "breakglass.action"
       - "settings.update"
+      - "refund.decide"
+      - "bank_entry.settle"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false
@@ -29936,6 +30932,7 @@ dominios:
       - "payment_reference"
       - "qty"
       - "order_number"
+      - "store_line"
     seccao: "3.27"
     conceito: "Natureza de um fact"
     so_no_registo: false
@@ -30041,6 +31038,7 @@ dominios:
       - "lista"
       - "pergunta"
       - "encomenda"
+      - "linhas_da_loja"
     seccao: "3.30"
     conceito: "Bloco do renderer"
     so_no_registo: false
@@ -30090,6 +31088,22 @@ dominios:
       - "ritmo"
     seccao: "3.31"
     conceito: "Desfecho da admissao do turno"
+    so_no_registo: false
+  - coluna: "events_dlq.ultima_falha"
+    valores:
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    seccao: "3.33"
+    conceito: "Código da última falha de uma entrada da DLQ"
     so_no_registo: false
   - coluna: "state.intent"
     valores:
@@ -31476,11 +32490,82 @@ dominios:
     seccao: "3.94"
     conceito: "Quem grava uma zona"
     so_no_registo: false
+  - coluna: "pickup_points.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+      - "system"
+    seccao: "3.97"
+    conceito: "Quem grava um ponto"
+    so_no_registo: false
+  - coluna: "refund_decisions.desfecho"
+    valores:
+      - "reembolsado"
+      - "credito"
+      - "engano"
+      - "falhou"
+    seccao: "3.98"
+    conceito: "Desfecho de uma devolução"
+    so_no_registo: false
+  - coluna: "refund_decisions.motivo_da_falha"
+    valores:
+      - "conta_errada"
+      - "recusado_pelo_banco"
+      - "cliente_nao_responde"
+      - "outro"
+    seccao: "3.98"
+    conceito: "Porque a devolução falhou"
+    so_no_registo: false
+  - coluna: "bank_entries.origem"
+    valores:
+      - "extracto"
+      - "escrita"
+    seccao: "3.98"
+    conceito: "Origem da entrada"
+    so_no_registo: false
+  - coluna: "bank_entries.estado"
+    valores:
+      - "por_associar"
+      - "pagamento"
+      - "excedente"
+      - "fora"
+    seccao: "3.98"
+    conceito: "De quem é o dinheiro da entrada"
+    so_no_registo: false
+  - coluna: "caso"
+    valores:
+      - "por_abrir"
+      - "por_resolver"
+      - "resolvido"
+    seccao: "3.98"
+    conceito: "A devolução de uma entrada"
+    so_no_registo: false
+  - coluna: "repetido"
+    valores:
+      - "por_resolver"
+      - "tratado"
+    seccao: "3.98"
+    conceito: "Outro caso do mesmo dinheiro"
+    so_no_registo: false
+  - coluna: "refund_decisions.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+    seccao: "3.98"
+    conceito: "Quem decide uma devolução"
+    so_no_registo: false
+  - coluna: "bank_entries.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+    seccao: "3.98"
+    conceito: "Quem grava uma entrada"
+    so_no_registo: false
   - coluna: "reminders.tipo"
     valores:
       - "marcacao"
       - "carrinho"
-    seccao: "3.97"
+    seccao: "3.100"
     conceito: "Tipo de lembrete"
     so_no_registo: false
   - coluna: "reminders.estado"
@@ -31489,7 +32574,7 @@ dominios:
       - "emitido"
       - "saltado"
       - "cancelado"
-    seccao: "3.97"
+    seccao: "3.100"
     conceito: "Estado de um lembrete"
     so_no_registo: false
   - coluna: "saved_carts.estado"
@@ -31499,7 +32584,7 @@ dominios:
       - "largado"
       - "substituido"
       - "expirado"
-    seccao: "3.100"
+    seccao: "3.102"
     conceito: "Estado do carrinho guardado"
     so_no_registo: false
 

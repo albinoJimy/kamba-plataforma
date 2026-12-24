@@ -311,6 +311,18 @@ export interface PayloadOrderPaidV2 {
   readonly paga_via: "provider_autenticado" | "manual_auditado" | "cod_manual";
 }
 
+/** Payload de `order.payment_method_changed` v1. */
+export interface PayloadOrderPaymentMethodChanged {
+  readonly order_id: string;
+  readonly meio: "transferencia" | "multicaixa_express" | "numerario_loja" | "numerario_entrega";
+}
+
+/** Payload de `order.payment_method_changed` v2. */
+export interface PayloadOrderPaymentMethodChangedV2 {
+  readonly order_id: string;
+  readonly meio: "transferencia" | "multicaixa_express" | "numerario_loja" | "numerario_entrega";
+}
+
 /** Payload de `order.refund_requested` v1. */
 export interface PayloadOrderRefundRequested {
   readonly order_id: string;
@@ -325,6 +337,20 @@ export interface PayloadOrderRefundRequestedV2 {
   readonly motivo: "pagamento_apos_cancelamento" | "pagamento_duplicado" | "disputa" | "entrega_falhada";
   readonly valor_minor: number;
   readonly currency: "AOA";
+}
+
+/** Payload de `order.refund_resolved` v1. */
+export interface PayloadOrderRefundResolved {
+  readonly order_id: string;
+  readonly refund_case_id: string;
+  readonly desfecho: "reembolsado" | "credito" | "engano";
+}
+
+/** Payload de `order.refund_resolved` v2. */
+export interface PayloadOrderRefundResolvedV2 {
+  readonly order_id: string;
+  readonly refund_case_id: string;
+  readonly desfecho: "reembolsado" | "credito" | "engano";
 }
 
 /** Payload de `payment.confirmed` v1. */
@@ -1003,6 +1029,19 @@ export const CATALOGO = {
       },
     },
   },
+  "order.payment_method_changed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["meio", "order_id"],
+        permitidos: ["meio", "order_id"],
+      },
+      2: {
+        obrigatorios: ["meio", "order_id"],
+        permitidos: ["meio", "order_id"],
+      },
+    },
+  },
   "order.refund_requested": {
     versoes: [1, 2],
     formas: {
@@ -1013,6 +1052,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["currency", "motivo", "order_id", "valor_minor"],
         permitidos: ["currency", "motivo", "order_id", "valor_minor"],
+      },
+    },
+  },
+  "order.refund_resolved": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["desfecho", "order_id", "refund_case_id"],
+        permitidos: ["desfecho", "order_id", "refund_case_id"],
+      },
+      2: {
+        obrigatorios: ["desfecho", "order_id", "refund_case_id"],
+        permitidos: ["desfecho", "order_id", "refund_case_id"],
       },
     },
   },

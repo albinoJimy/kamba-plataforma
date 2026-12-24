@@ -1083,10 +1083,16 @@ function _r06(foto: Fotografia, cfg: Configuracao): readonly Sinal[] {
 /** R-07: cobrancas `cod` do mesmo contacto terminadas sem pagamento. */
 function _r07(foto: Fotografia, cfg: Configuracao): readonly Sinal[] {
   const porContacto = new Map<string, { tenantId: Uuid; contagem: number }>();
+  const ultima = new Map<Uuid, number>();
+  for (const c of foto.cobrancas) {
+    if (c.orderId !== null) ultima.set(c.orderId, Math.max(ultima.get(c.orderId) ?? 0, Date.parse(c.criadoEm)));
+  }
   for (const c of foto.cobrancas) {
     if (c.metodo !== "cod") continue;
     if (c.contactId === null) continue;
     if (!TERMINAIS_SEM_PAGAMENTO.includes(c.estado)) continue;
+    // KAM-400: a encomenda tem outra cobranca depois desta. O cliente mudou de meio, nao faltou.
+    if (c.orderId !== null && Date.parse(c.criadoEm) < (ultima.get(c.orderId) ?? 0)) continue;
     // A janela, pela razao do `_r03`. Esta tambem era decoracao.
     if (!_naJanela(c.criadoEm, foto.agora, cfg.janelas["R-07"])) continue;
     const chave = `${c.tenantId}:${c.contactId}`;
@@ -1811,7 +1817,9 @@ export const CADEIAS_DAS_ANOMALIAS = [
  * encomenda devolve uma linha por cobranca dela, e o `_casosPorDuplicado` do
  * motor gasta cada caso uma vez so. **So os do consumidor** (`pedido_evento_id`
  * preenchido): um caso da `manual_reverter` e uma reversao, nao a resposta a um
- * duplicado. A chave de ordenacao e total, pela razao do criterio 9.
+ * duplicado. **Nem os recusados, nem os que uma entrada do extracto abriu**
+ * (KAM-404): dizem de outro dinheiro, e davam por tratado um duplicado do ledger
+ * que ninguem tratou. A chave de ordenacao e total, pela razao do criterio 9.
  */
 export const SQL_ANOMALIAS_REEMBOLSOS = `
   SELECT r.id, r.tenant_id, c.id AS charge_id, r.valor_minor
@@ -1820,6 +1828,10 @@ export const SQL_ANOMALIAS_REEMBOLSOS = `
       ON c.tenant_id = r.tenant_id AND c.order_id = r.order_id
    WHERE r.motivo = 'pagamento_duplicado'
      AND r.pedido_evento_id IS NOT NULL
+     AND r.estado <> 'recusado'
+     AND NOT EXISTS (SELECT 1 FROM platform.bank_entries b
+                      WHERE b.tenant_id = r.tenant_id AND b.pedido_evento_id = r.pedido_evento_id
+                        AND b.abriu_caso)
      AND r.criado_at >= $1
    ORDER BY r.id, c.id
 `;

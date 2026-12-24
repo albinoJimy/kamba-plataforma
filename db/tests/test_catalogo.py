@@ -266,6 +266,11 @@ class TestConvencoes(ComBase):
                 "catalog_imports",
                 # KAM-396: as zonas de entrega; a encomenda aponta-lhes pelo `id`.
                 "delivery_zones",
+                # KAM-397: os pontos de levantamento, pela mesma razao.
+                "pickup_points",
+                # KAM-404: as entradas do extracto e o que o dono decidiu de cada caso.
+                "bank_entries",
+                "refund_decisions",
                 "catalog_ingestions",
                 # KAM-059: o billing da plataforma. `uuid` aleatorio pela regra
                 # geral, nas cinco: o `kamba_pay` e o `kamba_app` leem as de
@@ -558,6 +563,8 @@ class TestConvencoes(ComBase):
                 # KAM-059 (revisao do billing): o ciclo e a aprovacao de ops,
                 # `uuid` gerada pela regra geral. Entre a auditoria e o
                 # Catalogo AI («au» < «bi» < «ca»).
+                # KAM-404: a entrada do extracto do banco («au» < «ba» < «bi»).
+                ("bank_entries", "id", "uuid", "gen_random_uuid()"),
                 ("billing_cycles", "id", "uuid", "gen_random_uuid()"),
                 # KAM-058 (revisao da regua de cobranca): o passo, `uuid` gerada
                 # pela regra geral («billing_c» < «billing_d» < «billing_o»).
@@ -933,6 +940,8 @@ class TestConvencoes(ComBase):
                 ("payment_events", "id", "bigint", None),
                 ("payment_outbox_map", "authn_method", "text", None),
                 ("payment_outbox_map", "tipo_evento", "text", None),
+                # KAM-397: o ponto de levantamento («pay» < «pi» < «pr»).
+                ("pickup_points", "id", "uuid", "gen_random_uuid()"),
                 # KAM-043: a cotacao segue a regra geral, `uuid` gerado. A
                 # posicao e por `ORDER BY 1, 2`: depois de `payment_accounts`
                 # ("pa" < "pr") e antes de `tenant_channels`.
@@ -973,6 +982,8 @@ class TestConvencoes(ComBase):
                 # < «re»).
                 ("quote_requests", "quote_id", "uuid", "gen_random_uuid()"),
                 ("refund_cases", "id", "uuid", "gen_random_uuid()"),
+                # KAM-404: a decisao do dono sobre o caso.
+                ("refund_decisions", "id", "uuid", "gen_random_uuid()"),
                 # KAM-438: a fila de lembretes («ref» < «rem» < «rev»).
                 ("reminders", "reminder_id", "uuid", "gen_random_uuid()"),
                 # KAM-089 (0048): o caso de revisao e o registo de decisoes,
@@ -1635,6 +1646,13 @@ class TestConvencoes(ComBase):
              # KAM-396 (revisao das zonas de entrega). Pela
              # `delivery_zones_tenant_id_uq (tenant_id, id)`. **Com** FK.
              "delivery_zones",
+             # KAM-397 (revisao dos pontos de levantamento). Pela
+             # `pickup_points_tenant_id_uq (tenant_id, id)`. **Com** FK.
+             "pickup_points",
+             # KAM-404 (revisao das devolucoes e do extracto). Pelos indices que
+             # comecam pelo `tenant_id`: o `refund_decisions_caso_idx` e o
+             # `bank_entries_estado_idx`. **Com** FK.
+             "refund_decisions", "bank_entries",
              # KAM-438 (revisao da fila de lembretes). Pela
              # `reminders_referencia_uq (tenant_id, tipo, referencia_id)`. **Com** FK.
              "reminders",
@@ -1729,6 +1747,9 @@ class TestConvencoes(ComBase):
         # KAM-396, idem. A parte do `total_minor` que e entrega. **Nao e um
         # saldo**: nasce com a encomenda e nenhum papel de aplicacao a muda.
         ("orders_mirror", "entrega_minor"),
+        # KAM-404, revisao das devolucoes e do extracto. O valor de uma linha do extracto
+        # da loja. **Nao e um saldo**: o dinheiro esta na conta da loja, e a linha nao muda.
+        ("bank_entries", "valor_minor"),
         # KAM-053, revisao `0029`. O valor **desta cobranca**: o que se pediu a
         # este cliente por esta encomenda ou por este ciclo de billing.
         # **Nao e um saldo**, e aqui a distincao e a propria G-3 do
@@ -2385,13 +2406,23 @@ class TestConvencoes(ComBase):
         # `orders_mirror_zona_do_mesmo_tenant_fk (tenant_id, entrega_zona_id)`:
         # uma encomenda nao aponta para a zona de outra loja.
         #
-        # **134** desde a revisao da fila de lembretes (KAM-438): a
+        # **134** desde a revisao dos pontos de levantamento (KAM-397): a
+        # `pickup_points_tenant_fk`, e a composta
+        # `orders_mirror_ponto_do_mesmo_tenant_fk (tenant_id, levantamento_ponto_id)`.
+        #
+        # **138** desde a revisao das devolucoes e do extracto (KAM-404): a
+        # `refund_decisions_tenant_fk` e a `bank_entries_tenant_fk`, e as compostas
+        # `refund_decisions_caso_do_mesmo_tenant_fk` e
+        # `bank_entries_encomenda_do_mesmo_tenant_fk`: nem a decisao nem a entrada
+        # apontam para outra loja.
+        #
+        # **140** desde a revisao da fila de lembretes (KAM-438): a
         # `reminders_tenant_fk` e a composta `reminders_contact_fk`.
         #
-        # **137** desde a revisao dos carrinhos guardados (KAM-393): a
+        # **143** desde a revisao dos carrinhos guardados (KAM-393): a
         # `saved_carts_tenant_fk` e as compostas `saved_carts_contact_fk` e
         # `saved_carts_order_fk`: um carrinho nao aponta para a encomenda de outra loja.
-        self.assertEqual(len(linhas), 137)
+        self.assertEqual(len(linhas), 143)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

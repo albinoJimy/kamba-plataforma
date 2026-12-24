@@ -46,6 +46,10 @@ STO nao**: expiram pelo `retain_until` de cada objecto, e o certificado di-lo.
   fundador de 2026-11-21): a lei de prevencao do branqueamento pode pedir que se
   guardem anos, e falta o parecer.
 
+**Os pontos de levantamento** (`pickup_points`, KAM-397) limpam-se: a linha fica,
+porque as encomendas apontam para ela, e o endereco e o contacto saem. O `ok`
+dela conta a linha limpa, e o certificado di-la retida com esse fundamento.
+
 **As operacionais saem desde o KAM-233** (revisao `0086`): os gates, o teste e
 a lista de espera do caso, as accoes e as mudancas de telefone do dono, os
 pedidos de orcamento, a marca e o conteudo, as ingestoes do catalogo e os
@@ -129,6 +133,8 @@ class Caminho:
 
     tabela: str
     antes: tuple[str, ...] = ()
+    #: Em vez do `DELETE` da `tabela`, quando ha encomendas retidas que lhe apontam.
+    limpar: str = ""
 
     @property
     def tabelas(self) -> tuple[str, ...]:
@@ -189,6 +195,15 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.painel_revogacao"),
     # KAM-425: as definicoes da loja, com o historico delas.
     Caminho("platform.tenant_settings"),
+    # KAM-397: as encomendas ficam pelo prazo fiscal e apontam para o ponto. Fica a linha, sem o
+    # endereco nem o contacto, que numa loja em nome individual podem ser os da pessoa.
+    Caminho(
+        "platform.pickup_points",
+        limpar=(
+            "UPDATE platform.pickup_points SET endereco = 'Endereço removido', contacto_publico = NULL, "
+            "activo = false, actor_type = 'system', actor_id = 'offboarding' WHERE tenant_id = %s"
+        ),
+    ),
     # KAM-438: a fila de lembretes. Um `pendente` de uma loja encerrada nao sai.
     Caminho("platform.reminders"),
     # KAM-393: os carrinhos que os clientes deixaram a meio.
@@ -394,7 +409,8 @@ class _Corrida:
                 self.externas = _externas(cursor, self.tenant_id)
             feitos = []
             for tabela in caminho.tabelas:
-                cursor.execute(f"DELETE FROM {tabela} WHERE tenant_id = %s", (self.tenant_id,))
+                limpar = caminho.limpar if tabela == caminho.tabela else ""
+                cursor.execute(limpar or f"DELETE FROM {tabela} WHERE tenant_id = %s", (self.tenant_id,))
                 r = self.registo(tabela, purge_log.RESULTADO_OK, linhas=max(cursor.rowcount, 0))
                 purge_log.escrever(cursor, r)
                 feitos.append(r)

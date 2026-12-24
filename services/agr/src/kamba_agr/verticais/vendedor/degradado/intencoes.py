@@ -65,7 +65,7 @@ from typing import Final
 # `metricas.py` e o `pediu_cancelamento` da `leitura.py`). Os nos do sub-grafo entram no grafo pelo `grafo.py`, que
 # junta as duas tabelas — e nao pelo `NOS_DO_GRAFO`, que e do `nos.py`.
 from ....escolhas import PREFIXO_DE_PAGO
-from ....saida import PREFIXO_DE_RETOMAR
+from ....saida import PREFIXO_DA_FORMA, PREFIXO_DE_RETOMAR, meio_e_referencia
 from ....validador.render import (
     MAXIMO_DE_LINHAS,
     FORMA_DO_SKU_NO_ID,
@@ -115,6 +115,7 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_ENCOMENDA: "encomenda",
     PREFIXO_DE_PAGO: "encomenda",
     PREFIXO_DE_RETOMAR: "encomenda",
+    PREFIXO_DA_FORMA: "encomenda",  # KAM-400, tambem para o no de pagar
 }
 
 #: O `numero_publico` num id: o alfabeto do `numero_do_pedido` (`apoio.py`).
@@ -151,7 +152,10 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
                 return prefixo, f"{sku}:{int(n)}" if sku else str(int(n))
             return None
         if INTENCAO_DO_PREFIXO[prefixo] == "encomenda":
-            return (prefixo, valor) if _NUMERO_DO_ID.fullmatch(valor) else None
+            # `forma:{meio}:{numero}` escolhe, e `forma:{numero}` pergunta.
+            com_meio = meio_e_referencia(prefixo, botao) if prefixo == PREFIXO_DA_FORMA else None
+            numero = com_meio[1] if com_meio else valor
+            return (prefixo, valor) if _NUMERO_DO_ID.fullmatch(numero) else None
         return (prefixo, valor) if _SKU_DO_ID.fullmatch(valor) else None
     return None
 

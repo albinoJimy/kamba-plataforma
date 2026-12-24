@@ -94,6 +94,16 @@ import {
   type MotivoDaEntrega,
   type RecusaDaEntrega,
 } from "../entregas/index.ts";
+import {
+  pontoDaEncomenda,
+  pontoDoRascunho,
+  recusaDoLevantamento,
+  semPonto,
+  type FaltaDoLevantamento,
+  type MotivoDoLevantamento,
+  type PontoEscolhido,
+} from "../levantamento/index.ts";
+import { conferirMeio, type FaltaDoMeio, type MeioDePagamento } from "../meios/index.ts";
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
 import {
   CHAVE_DO_TECTO_MANUAL,
@@ -284,6 +294,13 @@ export interface PedidoDeCriacao {
    * se sabia se o que mudou foi a entrega ou um produto. Já está no `totalEsperadoMinor`.
    */
   readonly entregaEsperadaMinor?: bigint | undefined;
+  /**
+   * Por onde o cliente escolheu pagar (KAM-400). Ausente quando ninguém perguntou, e a
+   * cobrança sai pela regra antiga. **Fora do rascunho** porque não muda o que se compra
+   * nem o preço: um segundo toque noutro meio é a mesma intenção, e devolve a encomenda
+   * que já existe com o meio que ela tem.
+   */
+  readonly meioPagamento?: MeioDePagamento | undefined;
   /** O `cart_id` que o botão citou, para confronto por re-derivação. Opcional. */
   readonly cartId?: string;
 }
@@ -309,6 +326,10 @@ export interface EncomendaCriada {
   readonly entregaMinor: bigint;
   /** A zona, com o nome que tinha quando a encomenda nasceu. `null` sem zona. */
   readonly entregaZona: { readonly id: string; readonly nome: string } | null;
+  /** Onde e a partir de quando se levanta, lido agora (KAM-397). `null` sem ponto. */
+  readonly levantamento: PontoEscolhido | null;
+  /** O meio de pagamento **da encomenda**, que numa repetição pode não ser o do pedido. */
+  readonly meioPagamento: string | null;
   readonly totalMinor: bigint;
   readonly currency: string;
   readonly confirmacaoDono: ConfirmacaoDoDono;
@@ -324,11 +345,13 @@ export type ResultadoDaCriacao =
   | { readonly tipo: "ok"; readonly valor: EncomendaCriada }
   | RecusaDaCriacao;
 
-/** Um código, e o que falta à entrega quando a causa é ela (KAM-396). */
+/** Um código, e o que falta à entrega (KAM-396), ao levantamento (KAM-397) ou ao meio de pagamento (KAM-400). */
 export interface RecusaDaCriacao {
   readonly tipo: "erro";
   readonly erro: ErroDaCriacao;
   readonly entrega?: RecusaDaEntrega;
+  readonly levantamento?: FaltaDoLevantamento;
+  readonly meio?: FaltaDoMeio;
 }
 
 function recusar(codigo: ErroDaCriacao): RecusaDaCriacao {
@@ -338,11 +361,11 @@ function recusar(codigo: ErroDaCriacao): RecusaDaCriacao {
 /**
  * `true` se a recusa quer dizer «outra saga está a correr com esta chave».
  *
- * O `UPSTREAM_TIMEOUT` com `entrega` é outra coisa: a leitura das zonas passou o prazo, e
- * ninguém está a criar a encomenda. Esperar por ela gastava os três segundos para nada.
+ * O `UPSTREAM_TIMEOUT` com `entrega` ou `levantamento` é outra coisa: a leitura das zonas ou
+ * dos pontos passou o prazo, e ninguém está a criar a encomenda. Esperar por ela gastava os três segundos para nada.
  */
 function outraEstaACorrer(recusa: RecusaDaCriacao): boolean {
-  return recusa.erro === "UPSTREAM_TIMEOUT" && recusa.entrega === undefined;
+  return recusa.erro === "UPSTREAM_TIMEOUT" && recusa.entrega === undefined && recusa.levantamento === undefined;
 }
 
 /**
@@ -418,6 +441,9 @@ export type AutoridadeDeStock = (
 /** O que o registo do serviço diz de uma entrega (KAM-396). `tentativa` é a repetição da T2. */
 export type DesfechoDaEntrega = "zona_aceite" | "tentativa" | MotivoDaEntrega;
 
+/** O mesmo, de um levantamento com ponto (KAM-397). */
+export type DesfechoDoLevantamento = "ponto_aceite" | "tentativa" | MotivoDoLevantamento;
+
 /** O que o `createOrder` recebe além do pedido. */
 export interface MontagemDaCriacao {
   readonly abrir: AbrirTransaccao;
@@ -440,6 +466,18 @@ export interface MontagemDaCriacao {
   readonly zonasDeEntrega?: boolean;
   /** O que aconteceu à entrega, para o registo do serviço. Sem zona nem destino. */
   readonly avisoDaEntrega?: (desfecho: DesfechoDaEntrega) => void;
+  /**
+   * KAM-397 (`COM_PONTOS_DE_LEVANTAMENTO`): a encomenda pode levar o ponto onde se levanta.
+   * **Desligado por omissão**, e então um rascunho com ponto é recusado. Ligado, um rascunho
+   * sem ele continua a criar: é o carrinho de quem confirmou antes de haver pontos.
+   */
+  readonly pontosDeLevantamento?: boolean;
+  /** O que aconteceu ao levantamento, para o registo do serviço. */
+  readonly avisoDoLevantamento?: (desfecho: DesfechoDoLevantamento) => void;
+  /** KAM-400 (`COM_MEIOS_DE_PAGAMENTO`): os meios que a plataforma oferece. Vazio, não se escolhe. */
+  readonly meiosOferecidos?: readonly MeioDePagamento[];
+  /** O meio com que a encomenda nasceu, ou porque foi recusado. Para o registo do serviço. */
+  readonly avisoDoMeio?: (desfecho: "meio_aceite" | FaltaDoMeio["motivo"]) => void;
   /**
    * KAM-393: corre na T2, depois de a encomenda escrita e antes de confirmar. O que lançar
    * desfaz a encomenda.
@@ -555,7 +593,7 @@ async function encomendaDaChave(
 ): Promise<EncomendaCriada | null> {
   const linhas = await e.repo.noTenant(SQL_ENCOMENDA_DA_CHAVE, [chave]);
   const linha = linhas[0];
-  return linha === undefined ? null : comoCriada(linha, porPagar);
+  return linha === undefined ? null : await comoCriada(e, linha, porPagar);
 }
 
 /** A encomenda que um recibo `concluida` aponta, na forma da resposta. */
@@ -565,7 +603,7 @@ async function encomendaDoRecibo(
   porPagar: PedidoPorPagar | null,
 ): Promise<EncomendaCriada | null> {
   const linha = await lerEncomenda(e, orderId);
-  return linha === null ? null : comoCriada(linha, porPagar);
+  return linha === null ? null : await comoCriada(e, linha, porPagar);
 }
 
 /**
@@ -576,10 +614,11 @@ async function encomendaDoRecibo(
  * devolvem a mesma forma, e escrevê-la duas vezes era duas fontes para o mesmo
  * mapeamento.
  */
-function comoCriada(
+async function comoCriada(
+  e: Encomendas,
   linha: Readonly<Record<string, unknown>>,
   porPagar: PedidoPorPagar | null,
-): EncomendaCriada {
+): Promise<EncomendaCriada> {
   const bruto = linha["lines_snapshot"];
   const snapshot = (
     typeof bruto === "string" ? JSON.parse(bruto) : (bruto ?? [])
@@ -595,6 +634,9 @@ function comoCriada(
     subtotalMinor: totalMinor - entregaMinor,
     entregaMinor,
     entregaZona: zonaId === null ? null : { id: String(zonaId), nome: String(linha["entrega_zona_nome"]) },
+    // A preparação conta da criação, e não desta repetição.
+    levantamento: await pontoDaEncomenda(e, linha, new Date(linha["criado_at"] as Date | string)),
+    meioPagamento: (linha["meio_pagamento"] ?? null) as string | null,
     totalMinor,
     currency: String(linha["currency"]),
     confirmacaoDono: String(linha["confirmacao_dono"]) as ConfirmacaoDoDono,
@@ -672,6 +714,18 @@ async function revalidar(
   const taxa = await taxaAceite(e, pedido.rascunho, m.zonasDeEntrega === true, pedido.entregaEsperadaMinor);
   if (taxa.tipo === "erro") return taxa;
   const valor = comEntrega(proposta.valor, taxa.taxa);
+  // KAM-397. O ponto que o cliente escolheu ainda serve?
+  const { levantamentoPontoId } = pedido.rascunho;
+  if (levantamentoPontoId !== undefined) {
+    // Desligada depois do resumo: com o motivo, quem chama propõe outra vez, já sem o ponto.
+    if (m.pontosDeLevantamento !== true) return recusaDoLevantamento({ motivo: "ponto_indisponivel", pontos: [] });
+    const ponto = await pontoDoRascunho(e, levantamentoPontoId, agora);
+    if (semPonto(ponto)) return recusaDoLevantamento(ponto);
+  }
+  if (pedido.meioPagamento !== undefined) {
+    const recusa = await conferirMeio(e, m.meiosOferecidos ?? [], pedido.rascunho.entregaModo, pedido.meioPagamento);
+    if (recusa !== null) return recusa;
+  }
 
   // O critério 6: «mudança devolve `PRICE_CHANGED` … e não cria».
   if (valor.totalMinor !== pedido.totalEsperadoMinor) {
@@ -937,6 +991,19 @@ export function decidirSobreRecibo(
   return { tipo: "retomar" };
 }
 
+/** A recusa da fase 2 antes de escrever: o recibo fecha-se `falhada`, e o cliente pode repetir já. */
+async function desistir(
+  e: Encomendas,
+  chaveActual: string,
+  recusa: RecusaDaCriacao,
+  porPagar: PedidoPorPagar | null,
+): Promise<ResultadoDaCriacao> {
+  const falhadas = await e.repo.noTenant(SQL_FALHAR_INTENCAO_SEM_STOCK, [chaveActual]);
+  // O recibo já não estava em curso: outra saga fechou-o, e a encomenda dela é a resposta.
+  const existente = falhadas.length === 0 ? await encomendaDaChave(e, chaveActual, porPagar) : null;
+  return existente === null ? recusa : { tipo: "ok", valor: existente };
+}
+
 /**
  * A fase 2 do §6.3: escreve o espelho, emite `order.created` e fecha o recibo.
  *
@@ -959,6 +1026,8 @@ export async function concluirIntencao(
   rascunho: RascunhoDoCarrinho,
   porPagar: PedidoPorPagar | null,
   reservar = false,
+  agora: Date = new Date(),
+  meio?: { readonly escolhido: MeioDePagamento | undefined; readonly oferecidos: readonly MeioDePagamento[] },
 ): Promise<ResultadoDaCriacao> {
   const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono
     ? "pendente"
@@ -969,12 +1038,19 @@ export async function concluirIntencao(
   // fecha-se `falhada` para que a nova aceitação possa seguir já.
   if (proposta.entrega !== null) {
     const taxa = await taxaAceite(e, rascunho, true, proposta.entrega.precoMinor);
-    if (taxa.tipo === "erro") {
-      const falhadas = await e.repo.noTenant(SQL_FALHAR_INTENCAO_SEM_STOCK, [chaveActual]);
-      // O recibo já não estava em curso: outra saga fechou-o, e a encomenda dela é a resposta.
-      const existente = falhadas.length === 0 ? await encomendaDaChave(e, chaveActual, porPagar) : null;
-      return existente === null ? taxa : { tipo: "ok", valor: existente };
-    }
+    if (taxa.tipo === "erro") return await desistir(e, chaveActual, taxa, porPagar);
+  }
+  // **KAM-397: o ponto também**, e é esta leitura que dá o horário que a confirmação mostra.
+  let levantamento: PontoEscolhido | null = null;
+  if (rascunho.levantamentoPontoId !== undefined) {
+    const ponto = await pontoDoRascunho(e, rascunho.levantamentoPontoId, agora);
+    if (semPonto(ponto)) return await desistir(e, chaveActual, recusaDoLevantamento(ponto), porPagar);
+    levantamento = ponto;
+  }
+  // **KAM-400: o meio também.** O dono pode desligá-lo entre as duas transacções.
+  if (meio?.escolhido !== undefined) {
+    const recusa = await conferirMeio(e, meio.oferecidos, rascunho.entregaModo, meio.escolhido);
+    if (recusa !== null) return await desistir(e, chaveActual, recusa, porPagar);
   }
 
   // **KAM-279 (2A e 3A do KAM-277): a encomenda e a reserva nascem juntas, ou
@@ -992,6 +1068,8 @@ export async function concluirIntencao(
       currency: proposta.currency,
       entregaModo: rascunho.entregaModo,
       entrega: proposta.entrega,
+      levantamento,
+      meioPagamento: meio?.escolhido ?? null,
       linhas: proposta.linhas.map((linha) => ({
         sku: linha.sku,
         nome: linha.nome,
@@ -1092,6 +1170,8 @@ export async function concluirIntencao(
       entregaMinor: proposta.entrega?.precoMinor ?? 0n,
       entregaZona:
         proposta.entrega === null ? null : { id: proposta.entrega.zonaId, nome: proposta.entrega.zonaNome },
+      levantamento,
+      meioPagamento: meio?.escolhido ?? null,
       totalMinor: estado.totalMinor,
       currency: estado.currency,
       confirmacaoDono: confirmacao,
@@ -1184,8 +1264,12 @@ export async function createOrder(
   const resultado = await criar(m, pedido);
   if (resultado.tipo === "erro") {
     if (resultado.entrega !== undefined) m.avisoDaEntrega?.(resultado.entrega.motivo);
-  } else if (resultado.valor.entregaZona !== null && !resultado.valor.repeticao) {
-    m.avisoDaEntrega?.("zona_aceite");
+    if (resultado.levantamento !== undefined) m.avisoDoLevantamento?.(resultado.levantamento.motivo);
+    if (resultado.meio !== undefined) m.avisoDoMeio?.(resultado.meio.motivo);
+  } else if (!resultado.valor.repeticao) {
+    if (resultado.valor.entregaZona !== null) m.avisoDaEntrega?.("zona_aceite");
+    if (resultado.valor.levantamento !== null) m.avisoDoLevantamento?.("ponto_aceite");
+    if (resultado.valor.meioPagamento !== null) m.avisoDoMeio?.("meio_aceite");
   }
   return resultado;
 }
@@ -1268,6 +1352,8 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
       pedido.rascunho,
       porPagar,
       m.reservarNaCriacao === true,
+      agora,
+      { escolhido: pedido.meioPagamento, oferecidos: m.meiosOferecidos ?? [] },
     );
     if (criada.tipo === "ok") await m.aoCriar?.(e, pedido.rascunho, criada.valor.orderId);
     return criada;
@@ -1279,6 +1365,7 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
     // ligação esta transacção não chegou a abrir, e tenta-se mais uma vez (KAM-452).
     if (!(erro instanceof LigacaoIndisponivelError)) throw erro;
     if (pedido.rascunho.entregaZonaId !== undefined) m.avisoDaEntrega?.("tentativa");
+    if (pedido.rascunho.levantamentoPontoId !== undefined) m.avisoDoLevantamento?.("tentativa");
     return await concluir();
   }
 }

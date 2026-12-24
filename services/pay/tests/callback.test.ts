@@ -258,6 +258,43 @@ describe("callback: G2-G7 pela porta do ledger", () => {
   });
 });
 
+describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () => {
+  it("fica no ledger, a cobranca nao se move, e alerta: ninguem mais o via", async () => {
+    cena = await preparar();
+    const cobranca = [...cena.m.base.estado.cobrancas.values()][0];
+    assert.ok(cobranca !== undefined);
+    cobranca.estado = "cancelada";
+    const fim = cena.proximo();
+    await cena.enviar(pagar(cena, "700000015"));
+    const r = await fim;
+    assert.ok(!(r instanceof Error));
+    assert.deepEqual([r.veredicto.tipo, r.escritos], ["duplo", ["pagamento_recebido"]]);
+    assert.equal(cobranca.estado, "cancelada");
+    assert.ok(cena.alertas.includes("pay_pagamento_em_cobranca_anulada"));
+  });
+
+  it("tambem quando so a fila do facilitador o traz", async () => {
+    cena = await preparar({ workerMorto: true });
+    const cobranca = [...cena.m.base.estado.cobrancas.values()][0];
+    assert.ok(cobranca !== undefined);
+    cobranca.estado = "cancelada";
+    await cena.enviar(pagar(cena, "700000018"));
+    const alertas: string[] = [];
+    await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: (a) => alertas.push(a) }).volta();
+    assert.deepEqual(alertas, ["pay_pagamento_em_cobranca_anulada"]);
+  });
+
+  it("um segundo pagamento de uma ja paga nao e este alerta", async () => {
+    cena = await preparar();
+    for (const id of ["700000016", "700000017"]) {
+      const fim = cena.proximo();
+      await cena.enviar(pagar(cena, id));
+      await fim;
+    }
+    assert.ok(!cena.alertas.includes("pay_pagamento_em_cobranca_anulada"));
+  });
+});
+
 describe("callback: o que o 2xx nao pode perder", () => {
   it("o processo morre entre o 2xx e a escrita: a fila do facilitador repoe, uma vez", async () => {
     cena = await preparar({ workerMorto: true });
@@ -287,6 +324,20 @@ describe("callback: o que o 2xx nao pode perder", () => {
     ]);
     assert.equal(resposta.status, 200);
     await fim;
+    assert.equal(recebidos(cena), 1);
+    assert.deepEqual(cena.m.base.eventos.filter((e) => e === "payment.confirmed"), ["payment.confirmed"]);
+  });
+
+  it("o aviso que so chega depois de a reconciliacao pagar (KAM-464): 200, duplicado, um facto so", async () => {
+    cena = await preparar();
+    const corpo = pagar(cena, "700000022");
+    await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+    assert.equal(recebidos(cena), 1);
+    const fim = cena.proximo();
+    const resposta = await cena.enviar(corpo);
+    assert.equal(resposta.status, 200);
+    await fim;
+    assert.deepEqual(cena.entregas.map((e) => e.estado), ["duplicado"]);
     assert.equal(recebidos(cena), 1);
     assert.deepEqual(cena.m.base.eventos.filter((e) => e === "payment.confirmed"), ["payment.confirmed"]);
   });

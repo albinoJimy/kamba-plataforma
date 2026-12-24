@@ -417,6 +417,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.payment_callbacks_inbox", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.manual_confirmations", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.refund_cases", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-404: o que o dono decidiu de cada caso, e o que o banco disse. O registo
+            # de dinheiro que saiu ou entrou fora da plataforma sai com o do pagamento.
+            _t("platform.refund_decisions", pendencia=_FISCAL_IMUTAVEL),
+            _t("platform.bank_entries", pendencia=_FISCAL_IMUTAVEL),
             # KAM-059: a aprovacao de ops da confirmacao de um ciclo. E a prova
             # humana de um pagamento, como a `manual_confirmations`, e o
             # `actor_id` e de staff — sai com o prazo fiscal do pagamento.
@@ -560,6 +564,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # quem o mudou, so de acrescentar. Nenhum dado de cliente: o `valor`
             # e um booleano, um inteiro ou um codigo.
             _t("platform.tenant_settings", pendencia=_RELACAO),
+            # KAM-397. O endereco e o contacto que a loja publica podem ser os de quem vende em
+            # nome individual (a confirmar por parecer). As encomendas apontam para a linha: o
+            # encerramento limpa-a em vez de a apagar.
+            _t("platform.pickup_points", pendencia=_RELACAO + "; a linha fica, sem endereco nem contacto"),
             # KAM-094 (revisao do catalogo minimo). As tentativas do teste
             # ponta a ponta vivem com o caso, que as aponta por FK composta, e
             # saem com ele. Nenhuma coluna de pessoa: o telefone de onde o dono

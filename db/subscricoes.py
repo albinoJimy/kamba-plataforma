@@ -22,7 +22,14 @@ ate la nada o chama. **Numa loja sem conta de pagamento activa**, o `order.creat
                      de `payment.%`, e a ordem por encomenda que a 1A pede e a do
                      consumidor do COM, nao esta. E o `order.cancelled` e o
                      `order.expired` (KAM-297), para cancelar a referencia ainda
-                     pagavel; sem ordem, pela mesma razao.
+                     pagavel; sem ordem, pela mesma razao. E o
+                     `order.payment_method_changed` (KAM-400), que anula a cobranca e
+                     emite a do meio novo: o consumidor le o meio da encomenda, e por
+                     isso a ordem entre duas mudancas nao conta.
+    com_reembolsos   o pedido de reembolso, que abre o caso, e a decisao do dono, que
+                     o fecha (KAM-404). Sem ordem: o dono so decide sobre um caso que
+                     ja esta aberto. **Em `prod` o processo ainda nao existe**
+                     (`infra/paridade.yaml`): as linhas so se semeiam la com ele.
 
 Idempotente: uma linha que ja existe fica activa, com ordem e com a versao daqui. O
 dono (`kamba_migrator`) e o unico papel que escreve a tabela: o `kamba_batch` so a le
@@ -44,6 +51,9 @@ LINHAS = (
     ("pay", "order.created", 1, "transacao", False),
     ("pay", "order.cancelled", 1, "transacao", False),
     ("pay", "order.expired", 1, "transacao", False),
+    ("pay", "order.payment_method_changed", 1, "transacao", False),
+    ("com_reembolsos", "order.refund_requested", 1, "transacao", False),
+    ("com_reembolsos", "order.refund_resolved", 1, "transacao", False),
 )
 
 SQL = (

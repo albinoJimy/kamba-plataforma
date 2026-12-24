@@ -51,9 +51,12 @@ TOLERANCIA_DA_QUEDA_S: Final = 180.0
 
 
 def rascunho_do_turno(
-    estado: Mapping[str, Any], linhas: tuple[Mapping[str, Any], ...], agora: float
+    estado: Mapping[str, Any],
+    linhas: tuple[Mapping[str, Any], ...],
+    agora: float,
+    ponto: str | None = None,
 ) -> dict[str, Any]:
-    """O rascunho `{draft_id, draft_version, linhas, entrega}` do §6.3.
+    """O rascunho `{draft_id, draft_version, linhas, entrega}` do §6.3, e o ponto (KAM-397).
 
     ## O `draft_id` nasce **uma vez por rascunho** e sobrevive ao *checkpoint*
 
@@ -114,7 +117,11 @@ def rascunho_do_turno(
     if not morto and isinstance(anterior.get("draft_id"), str) and anterior["draft_id"]:
         draft_id = str(anterior["draft_id"])
         versao = int(anterior.get("draft_version") or 1)
-        if _linhas_canonicas(anteriores) != _linhas_canonicas(linhas):
+        # KAM-397: outro ponto e outro carrinho. Sem isto, o botao da mensagem que dizia um
+        # ponto confirmava o outro.
+        if _linhas_canonicas(anteriores) != _linhas_canonicas(linhas) or (
+            anterior.get("levantamento_ponto_id") != ponto
+        ):
             versao += 1
     else:
         draft_id = derivar_draft_id(
@@ -126,6 +133,7 @@ def rascunho_do_turno(
         "draft_version": versao,
         "entrega_modo": ENTREGA_DO_PILOTO,
         "linhas": linhas,
+        **({"levantamento_ponto_id": ponto} if ponto else {}),
     }
 
 
@@ -168,11 +176,20 @@ def cart_build(deps: Dependencias):
         if deps.varias_linhas:
             from .frases_do_carrinho import pedido_escrito
             from .guardado import tratar_o_guardado
-            from .linhas import toque_do_carrinho, tratar_escrito, tratar_toque
+            from .linhas import (
+                escolher_ponto,
+                toque_do_carrinho,
+                toque_no_ponto,
+                tratar_escrito,
+                tratar_toque,
+            )
 
             guardado = await tratar_o_guardado(deps, estado)
             if guardado is not None:
                 return guardado
+            ponto = toque_no_ponto(_botao_do_turno(estado)) if deps.pontos else None
+            if ponto is not None:
+                return await escolher_ponto(deps, estado, ponto)
             toque = toque_do_carrinho(_botao_do_turno(estado))
             if toque is not None:
                 return await tratar_toque(deps, estado, toque)
@@ -412,6 +429,7 @@ async def _propor_o_carrinho(
     itens: tuple[Mapping[str, Any], ...],
     *,
     por_linha: bool = False,
+    ponto: str | None = None,
 ) -> tuple[Any, dict[str, Any]]:
     """O `propose_cart` dos `itens`, e o rascunho com que se propos.
 
@@ -423,14 +441,14 @@ async def _propor_o_carrinho(
     # deriva a `intent_key`, e o executor recebe-o pelo canal do
     # `Pedido.rascunho` em vez de pelos argumentos. Ver o `rascunho_do_turno`.
     agora = deps.relogio()
-    rascunho = rascunho_do_turno(estado, itens, agora)
+    rascunho = rascunho_do_turno(estado, itens, agora, ponto)
     proposta = await _propor(deps, estado, itens, rascunho, por_linha=por_linha)
     if _mudou_o_total(estado, rascunho, proposta):
         # KAM-283. O mesmo rascunho com outro total: o `cart_id` deriva da
         # identidade e nao do preco, e sem isto o botao da mensagem antiga
         # confirmava ao preco novo. Larga-se o rascunho e propoe-se um novo. A
         # `draft_version` nao sobe por preco: o §6.3 nao o escreve.
-        rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora)
+        rascunho = rascunho_do_turno(dict(estado, cart=None), itens, agora, ponto)
         proposta = await _propor(deps, estado, itens, rascunho, por_linha=por_linha)
     return proposta, rascunho
 
@@ -466,13 +484,32 @@ def _carrinho_da_proposta(
             # O rascunho do §6.3, para o `create_order` do turno seguinte o
             # reenviar **igual**: mesma `intent_key`, uma encomenda.
             **rascunho,
+            **_ponto_do_carrinho(proposta),
+            # KAM-400: os que se podem escolher. Sem a chave, o COM nao trata de meios.
+            **({"meios": proposta.data["meios"]} if "meios" in proposta.data else {}),
         },
+        # Tambem sem ponto (KAM-397): o carrinho esta a espera, e «ver carrinho» ou «tira a
+        # camisa» continuam a ser sobre ele. O `confirm_gate` e que nao o deixa confirmar.
         "stage": "awaiting_confirm",
     }
 
 
+def _ponto_do_carrinho(proposta: Any) -> dict[str, Any]:
+    """O ponto que o COM deu, ou o que falta para o ter, com os que se podem escolher (KAM-397).
+
+    Quando falta, o `levantamento_ponto_id` fica o do rascunho: se era um ponto que se desligou, a
+    proposta seguinte volta a dizer que ele nao serve, e nao passa calada para outro.
+    """
+    lido = proposta.data.get("levantamento")
+    if lido is None:
+        return {"levantamento_ponto_id": None}  # o COM ja nao trata de pontos
+    if "motivo" not in lido:
+        return {"levantamento_ponto_id": lido["id"]}
+    return {"ponto_em_falta": lido["motivo"], "pontos": lido["pontos"]}
+
+
 async def _o_carrinho_outra_vez(
-    deps: Dependencias, estado: Mapping[str, Any], aviso: str
+    deps: Dependencias, estado: Mapping[str, Any], *aviso: str
 ) -> dict[str, Any]:
     """KAM-290. O `aviso`, e o carrinho do estado proposto outra vez no COM.
 
@@ -497,19 +534,19 @@ async def _o_carrinho_outra_vez(
     carrinho = estado.get("cart") or {}
     itens = tuple(carrinho.get("linhas") or ())
     if not itens or carrinho.get("criacao_incerta"):
-        return {"avisos": _avisos_com(estado, aviso)}
+        return {"avisos": _avisos_com(estado, *aviso)}
     if deps.varias_linhas:
         from .linhas import mostrar_outra_vez
 
-        return await mostrar_outra_vez(deps, estado, aviso)
+        return await mostrar_outra_vez(deps, estado, *aviso)
     proposta, rascunho = await _propor_o_carrinho(deps, estado, itens)
     if not proposta.ok:
-        return {"avisos": _avisos_com(estado, aviso, _aviso_do_erro(proposta))}
+        return {"avisos": _avisos_com(estado, *aviso, _aviso_do_erro(proposta))}
     # Um carrinho de antes do KAM-426 nao as traz, e mostra-se so com o total.
     ofertas = tuple(carrinho.get("ofertas") or ())
     novo = _carrinho_da_proposta(deps, proposta, rascunho, ofertas)
     if novo is None:
-        return {"avisos": _avisos_com(estado, aviso, VALIDATION_ERROR)}
+        return {"avisos": _avisos_com(estado, *aviso, VALIDATION_ERROR)}
     if all(rascunho[c] == carrinho.get(c) for c in ("draft_id", "draft_version")):
         # **O mesmo rascunho guarda o `cart_id` que ja tinha**, e e o do botao que
         # o cliente tem na mensagem. O COM deriva-o por HMAC com um anel de dois
@@ -520,7 +557,7 @@ async def _o_carrinho_outra_vez(
     # A outro preco, o turno diz tambem que o preco mudou: a frase do
     # `STALE_CONFIRMATION` sozinha mostrava um valor novo sem o dizer.
     mudou = novo["cart"]["total_minor"] != carrinho.get("total_minor")
-    return {"avisos": _avisos_com(estado, aviso, *((PRICE_CHANGED,) if mudou else ())), "ofertas": ofertas, **novo}
+    return {"avisos": _avisos_com(estado, *aviso, *((PRICE_CHANGED,) if mudou else ())), "ofertas": ofertas, **novo}
 
 
 async def _propor(
@@ -538,6 +575,10 @@ async def _propor(
     """
     if por_linha:
         rascunho = dict(rascunho, recusa_por_linha=True)
+    if deps.pontos:
+        rascunho = dict(rascunho, com_ponto=True)
+    if deps.meios:
+        rascunho = dict(rascunho, com_meios=True)
     return await _com_retry(
         lambda: _invocar(
             deps, estado, "propose_cart", {"items": itens}, rascunho=rascunho

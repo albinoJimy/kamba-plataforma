@@ -70,6 +70,12 @@ from kamba_core.eventos.entrega import (
     exigir_ponteiros_uuid,
     ler_entrega,
 )
+from kamba_core.eventos.falha import (
+    ENVELOPE_EM_FALTA,
+    PRECONDICAO_POR_CUMPRIR,
+    codigo_da_falha,
+    colunas_da_falha,
+)
 from kamba_core.eventos.ligacao import ClienteDaLigacao
 
 from . import consumidor
@@ -78,8 +84,9 @@ from . import consumidor
 #: repetir o mesmo par com a entrada aberta e *no-op*.
 SQL_ABRIR_DLQ: Final = """
   INSERT INTO platform.events_dlq
-    (consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas)
-  VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)
+    (consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas,
+     ultima_falha, ultima_falha_classe)
+  VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s)
       ON CONFLICT (consumer, event_id) WHERE estado = 'aberta' DO NOTHING
 """
 
@@ -211,7 +218,9 @@ class EntregaAoIdx:
                 # e o `tentativas_esgotadas`, o mesmo do AGR para o mesmo caso:
                 # uma varredura da DLQ le-o igual nos dois consumidores.
                 if entrega.tentativas >= TENTATIVAS:
-                    self._dlq_sem_envelope(ligacao, entrega, MOTIVO_TENTATIVAS_ESGOTADAS)
+                    self._dlq_sem_envelope(
+                        ligacao, entrega, MOTIVO_TENTATIVAS_ESGOTADAS, ENVELOPE_EM_FALTA
+                    )
                     return Resposta(200, "para_dlq")
                 return Resposta(503, "adiado", retry_after=ADIAMENTO_POR_OMISSAO)
 
@@ -237,13 +246,17 @@ class EntregaAoIdx:
                 ClienteDaLigacao(ligacao), envelope, self._metricas
             )
         except Adiar as adiamento:
-            return self._repetir_ou_dlq(ligacao, envelope, entrega, adiamento.atraso_ms)
-        except Exception:  # noqa: BLE001 — o desfecho e a escada, nunca a mensagem
+            return self._repetir_ou_dlq(
+                ligacao, envelope, entrega, adiamento.atraso_ms, PRECONDICAO_POR_CUMPRIR
+            )
+        except Exception as erro:  # noqa: BLE001 — o codigo do erro, nunca a mensagem
             # O `consumir` ja fez `ROLLBACK`: nao ha marca sem efeito. A
             # ligacao pode estar morta; se estiver, a DLQ abaixo tambem falha e
             # o erro sobe ao processo, que responde 503.
             atraso = atraso_da_tentativa_do_consumidor(entrega.tentativas)
-            return self._repetir_ou_dlq(ligacao, envelope, entrega, atraso)
+            return self._repetir_ou_dlq(
+                ligacao, envelope, entrega, atraso, codigo_da_falha(erro)
+            )
         return Resposta(200, resultado.desfecho)
 
     def _repetir_ou_dlq(
@@ -252,9 +265,12 @@ class EntregaAoIdx:
         envelope: Mapping[str, Any],
         entrega: Entrega,
         atraso_ms: int,
+        falha: str,
     ) -> Resposta:
         if entrega.tentativas >= TENTATIVAS:
-            self._dlq(ligacao, envelope, MOTIVO_TENTATIVAS_ESGOTADAS, entrega.tentativas)
+            self._dlq(
+                ligacao, envelope, MOTIVO_TENTATIVAS_ESGOTADAS, entrega.tentativas, falha
+            )
             return Resposta(200, "para_dlq")
         return Resposta(503, "adiado", retry_after=_segundos(atraso_ms))
 
@@ -282,6 +298,7 @@ class EntregaAoIdx:
         envelope: Mapping[str, Any],
         motivo: str,
         tentativas: int,
+        ultima_falha: str | None = None,
     ) -> None:
         self._escrever_dlq(
             ligacao,
@@ -295,11 +312,14 @@ class EntregaAoIdx:
                 json.dumps(dict(envelope), ensure_ascii=False),
                 motivo,
                 tentativas,
+                *colunas_da_falha(ultima_falha),
             ),
             motivo,
         )
 
-    def _dlq_sem_envelope(self, ligacao: Any, entrega: Entrega, motivo: str) -> None:
+    def _dlq_sem_envelope(
+        self, ligacao: Any, entrega: Entrega, motivo: str, ultima_falha: str | None = None
+    ) -> None:
         """A entrada de um evento cujo envelope nao se leu, ou nao bate.
 
         O `event_id` e o `tenant_id` sao os **ponteiros da fila**, e a coluna
@@ -320,6 +340,7 @@ class EntregaAoIdx:
                 ),
                 motivo,
                 entrega.tentativas,
+                *colunas_da_falha(ultima_falha),
             ),
             motivo,
         )

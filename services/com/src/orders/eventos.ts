@@ -45,14 +45,18 @@ import {
   TIPO_EXPIRED,
   TIPO_EXCEPTION,
   TIPO_PAID,
+  TIPO_PAYMENT_METHOD_CHANGED,
   TIPO_REFUND_REQUESTED,
+  TIPO_REFUND_RESOLVED,
   VERSAO_CANCELLED,
   VERSAO_CREATED,
   VERSAO_DELIVERED,
   VERSAO_EXCEPTION,
   VERSAO_EXPIRED,
   VERSAO_PAID,
+  VERSAO_PAYMENT_METHOD_CHANGED,
   VERSAO_REFUND_REQUESTED,
+  VERSAO_REFUND_RESOLVED,
   type ClienteSql,
   type Excepcao,
   type LinhaDaEncomenda,
@@ -231,6 +235,25 @@ export function payloadDeReembolsoPedido(
   };
 }
 
+/** O payload de `order.payment_method_changed` (KAM-400). Quem o consome relê a encomenda. */
+export function payloadDeMeioMudado(orderId: string, meio: string): Record<string, unknown> {
+  return { order_id: orderId, meio };
+}
+
+/**
+ * O payload de `order.refund_resolved` (KAM-404): qual o caso e como acabou.
+ *
+ * Quem o consome volta a ler a decisão na base: o `desfecho` daqui serve para o
+ * registo e para quem conta, e não para fechar o caso.
+ */
+export function payloadDeReembolsoResolvido(
+  orderId: string,
+  casoId: string,
+  desfecho: "reembolsado" | "credito" | "engano",
+): Record<string, unknown> {
+  return { order_id: orderId, refund_case_id: casoId, desfecho };
+}
+
 /**
  * Emite um evento e devolve o `event_id`.
  *
@@ -265,7 +288,7 @@ export async function emitir(
   return id;
 }
 
-/** O tipo e a versão de cada um dos sete, para quem emite. */
+/** O tipo e a versão de cada um dos oito, para quem emite. */
 export const EMISSOES = {
   criada: { tipo: TIPO_CREATED, versao: VERSAO_CREATED },
   paga: { tipo: TIPO_PAID, versao: VERSAO_PAID },
@@ -274,4 +297,6 @@ export const EMISSOES = {
   entregue: { tipo: TIPO_DELIVERED, versao: VERSAO_DELIVERED },
   excepcao: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION },
   reembolso: { tipo: TIPO_REFUND_REQUESTED, versao: VERSAO_REFUND_REQUESTED },
+  reembolsoResolvido: { tipo: TIPO_REFUND_RESOLVED, versao: VERSAO_REFUND_RESOLVED },
+  meioMudado: { tipo: TIPO_PAYMENT_METHOD_CHANGED, versao: VERSAO_PAYMENT_METHOD_CHANGED },
 } as const;

@@ -32,7 +32,8 @@ import pg, { Client } from 'pg';
 import { filasDe } from '../src/eventos/particao.ts';
 import { METRICAS } from '../src/eventos/metricas.ts';
 import { criarTrabalhadores } from '../src/eventos/trabalhador_bullmq.ts';
-import { CONSUMIDOR_DO_OUTBOUND, efeitoDoOutbound, envioPeloSaida } from '../src/resposta/index.ts';
+import { ESPERA_PELA_CONVERSA_MS, LIMITES_DO_CONSUMO, LIMITES_DO_ENVIO } from '../src/ligacoes_pg.ts';
+import { CONSUMIDOR_DO_OUTBOUND, MarcasPorGravar, efeitoDoOutbound, envioPeloSaida } from '../src/resposta/index.ts';
 
 function exigir(nome: string): string {
   const valor = (process.env[nome] ?? '').trim();
@@ -55,13 +56,17 @@ function escadaDoAmbiente(): readonly number[] | undefined {
 }
 
 const urlDaBase = exigir('KAMBA_CONSUMIDOR_DB_URL');
-const envios = new pg.Pool({ connectionString: urlDaBase, max: 2 });
+const envios = new pg.Pool({ connectionString: urlDaBase, max: 2, ...LIMITES_DO_ENVIO });
+envios.on('error', () => {});
+const tomar = async () => envios.connect();
+const devolver = (l: unknown, erro?: unknown) =>
+  (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined);
 let wamids = 0;
 const escada = escadaDoAmbiente();
 
 const consumo = criarTrabalhadores({
   ligar: async () => {
-    const cliente = new Client({ connectionString: urlDaBase });
+    const cliente = new Client({ connectionString: urlDaBase, ...LIMITES_DO_CONSUMO });
     await cliente.connect();
     return cliente;
   },
@@ -73,8 +78,10 @@ const consumo = criarTrabalhadores({
   ...(escada === undefined ? {} : { escada }),
   efeito: efeitoDoOutbound(
     envioPeloSaida({
-      tomar: async () => envios.connect(),
-      devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
+      tomar,
+      devolver,
+      marcas: new MarcasPorGravar({ tomar, devolver }),
+      esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS,
       // O cliente do canal do pedido: conta cada chamada à Meta com o tenant
       // e o número do canal, que é o que a suite compara.
       meta: async (_ligacao, canal) => ({

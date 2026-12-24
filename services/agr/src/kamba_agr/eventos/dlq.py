@@ -52,6 +52,7 @@ from collections.abc import Callable
 from typing import Any, Final
 
 from kamba_core import tenant_guard
+from kamba_core.eventos.falha import colunas_da_falha
 
 from ..metricas import METRICA_EVT_DLQ, MetricasDoAgr
 from .consultas import SQL_ABRIR_DLQ
@@ -123,6 +124,7 @@ class FilaDeMortos:
         envelope: Envelope,
         motivo: str,
         tentativas: int,
+        ultima_falha: str | None = None,
     ) -> None:
         """Abre a entrada, conta e alerta. Repetir o mesmo par e *no-op*.
 
@@ -130,6 +132,10 @@ class FilaDeMortos:
         isso e deliberado: zero linhas quer dizer que ja ha uma entrada aberta
         para este par, isto e, que a entrega **voltou** a falhar. Um contador
         que so subisse na primeira dizia que o problema aconteceu uma vez.
+
+        O `ultima_falha` e o codigo do `kamba_core.eventos.falha` e so vem com o
+        `tentativas_esgotadas` (KAM-456). **Nao vai a metrica nem ao registo**: o
+        eixo dos dois continua a ser o `motivo`.
         """
         await self._escrever(
             tenant_id=envelope.tenant_id,
@@ -143,6 +149,7 @@ class FilaDeMortos:
                 json.dumps(envelope.como_mapa(), ensure_ascii=False),
                 motivo,
                 tentativas,
+                *colunas_da_falha(ultima_falha),
             ),
         )
 
@@ -154,6 +161,7 @@ class FilaDeMortos:
         tenant_id: str,
         motivo: str,
         tentativas: int,
+        ultima_falha: str | None = None,
     ) -> None:
         """Abre a entrada de um evento cujo envelope **nao se leu**.
 
@@ -190,6 +198,7 @@ class FilaDeMortos:
                 ),
                 motivo,
                 tentativas,
+                *colunas_da_falha(ultima_falha),
             ),
         )
 

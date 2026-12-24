@@ -44,6 +44,16 @@ export const SILENCIO_DO_DONO = {
   maximo: 240,
 } as const satisfies Definicao;
 
+/** Os dias que a loja dá a si própria para resolver uma devolução (KAM-404). Passados, o painel avisa. */
+export const PRAZO_DA_DEVOLUCAO = {
+  chave: "pagamentos.prazo_devolucao_dias",
+  tipo: "inteiro",
+  unidade: "dias",
+  omissao: 3,
+  minimo: 1,
+  maximo: 30,
+} as const satisfies Definicao;
+
 /** Se a loja lembra as marcações ao cliente (KAM-438). */
 export const LEMBRAR_MARCACOES = {
   chave: "lembretes.marcacao",
@@ -59,6 +69,28 @@ export const ANTECEDENCIA_DO_LEMBRETE = {
   omissao: 24,
   minimo: 2,
   maximo: 72,
+} as const satisfies Definicao;
+
+/** Os meios por onde a loja recebe (KAM-400). O COM recusa activar um sem a conta dele. */
+export const PAGAMENTO_TRANSFERENCIA = {
+  chave: "pagamento.transferencia",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+export const PAGAMENTO_MULTICAIXA_EXPRESS = {
+  chave: "pagamento.multicaixa_express",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+export const PAGAMENTO_NUMERARIO_LOJA = {
+  chave: "pagamento.numerario_loja",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+export const PAGAMENTO_NUMERARIO_ENTREGA = {
+  chave: "pagamento.numerario_entrega",
+  tipo: "booleano",
+  omissao: false,
 } as const satisfies Definicao;
 
 /** Quantos dias se guarda o carrinho que o cliente deixou a meio (KAM-393). */
@@ -91,8 +123,20 @@ export const CARRINHO_LEMBRAR_APOS = {
 /** Todas, pela ordem da política. */
 export const CATALOGO: readonly Definicao[] = [
   SILENCIO_DO_DONO,
+  PRAZO_DA_DEVOLUCAO,
   LEMBRAR_MARCACOES,
   ANTECEDENCIA_DO_LEMBRETE,
+  PAGAMENTO_TRANSFERENCIA,
+  PAGAMENTO_MULTICAIXA_EXPRESS,
+  PAGAMENTO_NUMERARIO_LOJA,
+  PAGAMENTO_NUMERARIO_ENTREGA,
+  PRAZO_DA_DEVOLUCAO,
+  LEMBRAR_MARCACOES,
+  ANTECEDENCIA_DO_LEMBRETE,
+  PAGAMENTO_TRANSFERENCIA,
+  PAGAMENTO_MULTICAIXA_EXPRESS,
+  PAGAMENTO_NUMERARIO_LOJA,
+  PAGAMENTO_NUMERARIO_ENTREGA,
   CARRINHO_GUARDAR_DIAS,
   CARRINHO_LEMBRAR,
   CARRINHO_LEMBRAR_APOS,
