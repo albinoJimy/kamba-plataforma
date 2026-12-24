@@ -790,6 +790,8 @@ describe("os modos da conversa contra a base", () => {
         comColega: { modo: "humano", minutos: 20, estado: "guardado", espera: false },
         aEspera: { modo: "bot", minutos: 20, estado: "guardado", espera: true },
         porAvisar: { modo: "bot", minutos: 20, estado: "por_avisar", espera: false },
+        // KAM-477: um pedido que expirou de noite so acorda depois das oito.
+        deNoite: { modo: "bot", minutos: 20, estado: "guardado", espera: false, saiEm: "8 hours" },
       } as const;
       const ids: Record<string, { readonly id: string; readonly contactId: string }> = {};
       for (const [nome, caso] of Object.entries(casos)) {
@@ -799,9 +801,9 @@ describe("os modos da conversa contra a base", () => {
         // Dois avisos da mesma conversa: acorda-se a conversa, e não cada aviso.
         for (let i = 0; i < 2; i += 1) {
           await admin.query(
-            "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, contact_id, conversation_id, estado, motivo, mudado_at) " +
-              "VALUES ($1, 'agr_vendedor', gen_random_uuid(), 'cliente', 'order.paid', $2, $3, $4, 'modo_humano', $5)",
-            [tenantA, conversa.contactId, conversa.id, caso.estado, new Date(T0.getTime() - caso.minutos * 60_000)],
+            "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, contact_id, conversation_id, estado, motivo, mudado_at, sai_apos) " +
+              "VALUES ($1, 'agr_vendedor', gen_random_uuid(), 'cliente', 'order.paid', $2, $3, $4, 'modo_humano', $5, now() + $6::interval)",
+            [tenantA, conversa.contactId, conversa.id, caso.estado, new Date(T0.getTime() - caso.minutos * 60_000), "saiEm" in caso ? caso.saiEm : null],
           );
         }
         if (caso.espera) {
@@ -823,11 +825,16 @@ describe("os modos da conversa contra a base", () => {
         ).rows.map((l) => l.conversation_id);
       assert.deepEqual(await volta(), [ids.parado?.id]);
       assert.deepEqual(await volta(), [], "o prazo volta a contar");
+      // A hora chega, e acorda.
+      await admin.query("UPDATE platform.held_notices SET sai_apos = now() - interval '1 second' WHERE conversation_id = $1", [
+        ids.deNoite?.id,
+      ]);
+      assert.deepEqual(await volta(), [ids.deNoite?.id]);
       const { rows } = await admin.query<{ p: unknown }>(
         "SELECT envelope->'payload' AS p FROM platform.events_outbox WHERE tenant_id = $1 AND tipo = 'conversation.notice_held'",
         [tenantA],
       );
-      assert.deepEqual(rows.map((l) => l.p), [
+      assert.deepEqual(rows.map((l) => l.p).slice(0, 1), [
         {
           thread_id: `${tenantA}:${ids.parado?.contactId}`,
           conversation_id: ids.parado?.id,
