@@ -191,6 +191,10 @@ export function codigoDoErro(erro: unknown): string {
   return typeof estado === "number" ? `${erro.name}_${estado}` : erro.name;
 }
 
+/** A nota privada ao colega na conversa que se abriu tarde de mais (KAM-459). *Proposta*. */
+export const NOTA_SEM_EFEITO =
+  "Esta conversa já não espera por resposta: a passagem fechou antes de a conversa abrir aqui. Pode resolvê-la.";
+
 /** O `HandoffProvider` sobre a base e o provedor de atendimento. */
 export class Handoff implements HandoffProvider {
   readonly #bd: ClienteSql;
@@ -370,8 +374,10 @@ export class Handoff implements HandoffProvider {
     const externalId = await this.#provedor.abrirConversa({ conta, handoffId, chaveDoContacto, resumo, reencontrar: true });
     const gravada = await this.#bd.query(SQL_GRAVAR_CONVERSA, [tenantId, handoffId, externalId]);
     if (gravada.rows.length === 0) {
-      // O «Continuar» ou o `resolved` chegaram durante a abertura: nao ha a quem passar.
+      // O cliente voltou ao assistente (KAM-459) ou o `resolved` chegou durante a abertura: nao ha
+      // a quem passar. A conversa la fora fica sem linha nossa, e a nota diz porque ao colega.
       this.#log?.warn({ outcome: "handoff_reaberto_sem_efeito", tenant_id: tenantId });
+      await this.notaDePassagemSemEfeito(tenantId, externalId);
       return null;
     }
     this.#log?.info({ outcome: "handoff_reaberto", tenant_id: tenantId });
@@ -471,6 +477,17 @@ export class Handoff implements HandoffProvider {
     if (conta === null || this.#provedor.nota === undefined) return false;
     await this.#provedor.nota(conta, externalId, texto);
     return true;
+  }
+
+  /**
+   * A nota de uma conversa que se abriu no provedor já sem ninguém à espera (KAM-459).
+   *
+   * shortcut: uma nota que falha perde-se, com registo; não vale repetir a reabertura por ela.
+   * Revê-se se o `nota_sem_efeito_perdida` aparecer nos registos.
+   */
+  async notaDePassagemSemEfeito(tenantId: string, externalId: string): Promise<void> {
+    const saiu = await this.notaNaConversa(tenantId, externalId, NOTA_SEM_EFEITO).catch(() => false);
+    if (!saiu) this.#log?.warn({ outcome: "nota_sem_efeito_perdida", tenant_id: tenantId });
   }
 
   /** O `jobId` do espelho. É o `wamid`, e é isso que de-duplica. */

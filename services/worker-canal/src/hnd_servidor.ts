@@ -932,7 +932,8 @@ export async function tratarDoEspelho(
     // O *job* nasce quando a passagem degrada, e o modo so muda depois: a pausa do AGR
     // entra quando o turno larga a tranca, o `humano` do «Falar com a loja» depois da
     // resposta HTTP. Cancelar aqui perdia a corrida quase sempre; levanta-se, e a fila
-    // volta a tentar. O «Continuar» cancela a passagem, e a linha deixa de vir.
+    // volta a tentar. O cliente que volta ao assistente cancela a passagem (`SQL_CANCELAR_DEGRADADAS`,
+    // KAM-459), e a linha deixa de vir.
     // shortcut: esgotadas as tentativas a passagem fica degraded, revê-se com a fase 3 (órfãs).
     throw new Error("reabertura: a conversa ainda nao saiu do bot");
   }
@@ -941,7 +942,16 @@ export async function tratarDoEspelho(
   );
   if (externo === null) return;
   const alvo = { tenantId, conversationId: linha.conversation_id };
-  if (linha.mode === "pausada") await com(tenantId, (m) => m.maquina.disparar(alvo, "handoff_pedido"));
+  if (linha.mode === "pausada") {
+    // KAM-459: o cliente pode ter voltado ao assistente durante a abertura. A máquina confere-o
+    // com a tranca tomada; se voltou, não há «humano a caminho», e o colega fica avisado.
+    const r = await com(tenantId, (m) => m.maquina.disparar({ ...alvo, passagemPorReabrir: handoffId }, "handoff_pedido"));
+    if (!r.ganhou) {
+      await com(tenantId, (m) => m.handoff.notaDePassagemSemEfeito(tenantId, externo));
+      p.log?.info({ outcome: "reabertura_sem_efeito", tenant_id: tenantId });
+      return;
+    }
+  }
   const enviar = p.enviar;
   if (enviar === undefined) return;
   const saiu = await com(tenantId, (m) =>

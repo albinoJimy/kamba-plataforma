@@ -82,6 +82,7 @@ function montagemFalsa(
   modo: string | null,
   desfechoDoEspelho = "espelhada",
   expirada: { conversationId: string; estado: string } | null = { conversationId: V, estado: "timeout" },
+  ganhou = true,
 ) {
   const feito: string[] = [];
   const m = {
@@ -102,6 +103,9 @@ function montagemFalsa(
         feito.push(`preparar:${h}`);
         return true;
       },
+      notaDePassagemSemEfeito: async (_t: string, externo: string) => {
+        feito.push(`nota:${externo}`);
+      },
       close: async (_id: string, outcome: string) => {
         feito.push(`close:${outcome}`);
       },
@@ -109,7 +113,7 @@ function montagemFalsa(
     maquina: {
       disparar: async (_a: unknown, gatilho: string) => {
         feito.push(gatilho);
-        return { mudou: true, modo: "humano" };
+        return { mudou: ganhou, ganhou, modo: "humano" };
       },
     },
     bd: {
@@ -160,6 +164,14 @@ test("**a reabertura de uma conversa pausada pe-la em humano e avisa o cliente**
   assert.equal(enviados[0]?.doBot, false);
   assert.equal(enviados[0]?.idempotencyKey, "hnd:h1:msg");
   assert.equal(enviados[0]?.corpo.tipo === "texto" && enviados[0].corpo.texto, MSG_HUMANO_A_CAMINHO);
+});
+
+test("**o cliente que voltou ao assistente durante a reabertura nao recebe aviso, e o colega leva a nota** (KAM-459)", async () => {
+  const { feito, com } = montagemFalsa("pausada", undefined, undefined, false);
+  const { enviados, enviar } = enviador();
+  await tratarDoEspelho("abertura/h1", { tenant_id: T, handoff_id: "h1", chave_do_contacto: "k", resumo: "r" }, com, { enviar });
+  assert.deepEqual(feito, ["reabrir", "handoff_pedido", "nota:cw-9"]);
+  assert.equal(enviados.length, 0);
 });
 
 test("**com a conversa ainda em bot a reabertura levanta, sem cancelar nem abrir nada**", async () => {

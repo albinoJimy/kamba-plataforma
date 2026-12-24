@@ -98,6 +98,12 @@ transitam:
 | `pausada` | `handoff_resolvido` | `bot` | decisão 6A do fundador, KAM-343 (menos a pausa do «PARAR»: *proposta*, decisão 10) |
 | `pausada` | `prazo_da_pausa` | `bot` | decisão D1 do fundador, KAM-353 (24 h sem o cliente escrever; menos a pausa do «PARAR» e a que tem um colega à espera) |
 
+**O cliente que volta ao assistente fecha a passagem degradada (KAM-459).** Quando `cliente_escreveu` ou
+`cliente_reactivou` tira a conversa de `pausada` para `bot`, a máquina põe em `cancelled` as passagens `degraded` dessa
+conversa, na mesma transacção e com a mesma tranca. Sem isso, a pausa seguinte reabria também a passagem antiga, e o cliente
+recebia dois avisos. São precisos os dois gatilhos: o «Continuar» do aviso da degradação chega à máquina como
+`cliente_escreveu`, porque o CHR dispara-o antes de o gate ler o botão. As `waiting` não se tocam: são um colega chamado.
+
 As outras vinte e quatro são `sem_efeito` (o gatilho é legítimo e não muda o modo) ou
 `rejeitada` (não faz sentido neste modo). **A distinção não é cosmética:** sem o
 `sem_efeito`, cada mensagem do cliente numa conversa em `bot` registava uma
@@ -378,3 +384,4 @@ este ticket não fecha:
 | 1.7 | Dezembro 2026 | KAM-343, **decisão 10 do fundador (2026-12-15, «Sim, continua parada»)**: a pausa do «PARAR» não sai pelo «resolvido» no Chatwoot; só o «Continuar» do cliente a reactiva. O comportamento da 1.6 (condição `pausa_sem_parar`) passa de *proposta* a decidido; o código não muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | KAM-353, **decisão D1 do fundador (2026-12-15, «Sim, 24 h»)**: o décimo gatilho, `prazo_da_pausa` (emenda 1.184 do dicionário). A volta das 24 h do lote devolve a `bot` a pausa vencida, menos a do «PARAR» e a que tem um colega à espera; ligada no compose de `staging` (`KAMBA_PAUSA_COM_PRAZO=ligada`). §3: 40 células, dezasseis transitam. | Equipa KAMBÁ (redigido por agente) |
 | 1.9 | Dezembro 2026 | KAM-425: o silêncio do dono passa a ser uma definição da loja (`atendimento.silencio_dono_min`), atrás da flag `KAMBA_DEFINICOES_DA_LOJA`. A tabela não muda: 40 células, dezasseis transitam. | Equipa KAMBÁ (redigido por agente) |
+| 1.10 | Dezembro 2026 | KAM-459: o cliente que sai da pausa para o assistente cancela as passagens `degraded` da conversa, na mesma transacção; o `handoff_pedido` de uma reabertura confere, com a tranca, que a passagem ainda espera. A tabela não muda. | Equipa KAMBÁ (redigido por agente) |

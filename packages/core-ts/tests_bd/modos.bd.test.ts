@@ -908,6 +908,39 @@ describe("os modos da conversa contra a base", () => {
       }
     });
 
+    it("**o cliente que volta ao assistente cancela so as degradadas da conversa dele** (KAM-459)", async () => {
+      const conversa = await abrir(tenantA, canalA);
+      const outra = await abrir(tenantA, canalA);
+      const passagem = async (id: string, doTenant: string, daConversa: string, status: string) =>
+        admin.query(
+          "INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, motivo, status, opened_at) " +
+            "VALUES ($1, $2, $3, 'ensaio', $4, clock_timestamp())",
+          [id, doTenant, daConversa, status],
+        );
+      const estado = async (id: string) =>
+        (await admin.query<{ status: string }>("SELECT status FROM platform.handoffs WHERE handoff_id = $1", [id])).rows[0]?.status;
+      const alvo = { tenantId: tenantA, conversationId: conversa.id };
+      const [h0, h1, h2, vizinha] = [0, 1, 2, 3].map((n) => `h-459-${n}-${conversa.id}`) as [string, string, string, string];
+      await passagem(h0, tenantA, conversa.id, "resumed");
+      await passagem(h1, tenantA, conversa.id, "degraded");
+      await passagem(vizinha, tenantA, outra.id, "degraded");
+      await forcar(conversa.id, "pausada", null);
+
+      assert.equal((await maquina(app).disparar(alvo, "cliente_escreveu")).modo, "bot");
+      assert.deepEqual(
+        [await estado(h0), await estado(h1), await estado(vizinha)],
+        ["resumed", "cancelled", "degraded"],
+      );
+
+      // A segunda falha volta a pausar: so a passagem dela se reabre.
+      await passagem(h2, tenantA, conversa.id, "degraded");
+      await maquina(app).disparar(alvo, "pausa_do_assistente");
+      const antiga = await maquina(app).disparar({ ...alvo, passagemPorReabrir: h1 }, "handoff_pedido");
+      assert.deepEqual([antiga.modo, antiga.ganhou], ["pausada", false]);
+      const nova = await maquina(app).disparar({ ...alvo, passagemPorReabrir: h2 }, "handoff_pedido");
+      assert.deepEqual([nova.modo, nova.ganhou], ["humano", true]);
+    });
+
     it("**o resolvido tira da pausa, menos quem disse «PARAR» desde a ultima passagem** (KAM-343, decisao 10)", async () => {
       const casos: Record<string, { readonly passagens: readonly number[]; readonly parou?: number; readonly sai: boolean }> = {
         semParar: { passagens: [3600_000], sai: true },

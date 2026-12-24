@@ -41,6 +41,7 @@ import {
   SQL_ABRIR_HANDOFF,
   SQL_CONTA,
   SQL_FECHAR,
+  NOTA_SEM_EFEITO,
   SQL_GRAVAR_CONVERSA,
   SQL_GUARDAR_CONTA,
   SQL_HANDOFF_POR_ID,
@@ -1788,6 +1789,8 @@ describe("o canal com o colega (KAM-343)", () => {
 
     assert.equal(await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), null);
     assert.equal(bd.handoffs.get("h_abc")?.external_id, null);
+    // KAM-459: a conversa que ficou aberta la fora diz ao colega que ja nao ha a quem responder.
+    assert.deepEqual(provedor.notas.slice(-1), [`cw-2:${NOTA_SEM_EFEITO}`]);
   });
 
   it("com o provedor ainda em baixo a reabertura levanta, para a fila voltar a tentar", async () => {
