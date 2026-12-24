@@ -935,6 +935,10 @@ describe("os modos da conversa contra a base", () => {
         ["resumed", "cancelled", "degraded"],
       );
 
+      // Ainda sem outra mais nova: a cancelada nao se reabre por estar cancelada.
+      const cancelada = await maquina(app).disparar({ ...alvo, passagemPorReabrir: h1 }, "handoff_pedido");
+      assert.deepEqual([cancelada.modo, cancelada.ganhou], ["bot", false]);
+
       // A segunda falha volta a pausar: so a passagem dela se reabre.
       await passagem(h2, tenantA, conversa.id, "degraded");
       await maquina(app).disparar(alvo, "pausa_do_assistente");
