@@ -97,8 +97,7 @@
     "classe_pii": {
       "type": "string",
       "enum": [
-        "P0",
-        "P1"
+        "P0"
       ]
     },
     "finalidades": {
