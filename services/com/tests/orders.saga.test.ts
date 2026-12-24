@@ -77,6 +77,11 @@ import {
   SQL_FECHAR_CRIACAO,
 } from "../src/orders/consultas.ts";
 import { SQL_ZONAS_ACTIVAS, type MotivoDaEntrega } from "../src/entregas/index.ts";
+import {
+  SQL_PONTO_DA_ENCOMENDA,
+  SQL_PONTOS_ACTIVOS,
+  type MotivoDoLevantamento,
+} from "../src/levantamento/index.ts";
 import { SQL_LER_OFERTA, SQL_RESERVAR } from "../src/reservations/consultas.ts";
 import { TABELA_DAS_RESERVAS } from "../src/reservations/reserve.ts";
 
@@ -158,6 +163,8 @@ interface Guiao {
    * é a base a cortar a instrução. Presente: a montagem liga as zonas.
    */
   readonly zonas?: readonly (readonly Record<string, unknown>[] | "prazo")[];
+  /** O mesmo, dos pontos de levantamento (KAM-397). */
+  readonly pontos?: readonly (readonly Record<string, unknown>[] | "prazo")[];
   /** O `reservarNaCriacao` da montagem. Ausente: ligado. */
   readonly reservar?: boolean;
 }
@@ -179,6 +186,7 @@ interface Observado {
   readonly reservas: Record<string, unknown>[];
   readonly avisos: string[];
   leiturasDeZonas: number;
+  leiturasDePontos: number;
 }
 
 const BASE_DO_RELOGIO = new Date("2026-11-04T10:00:00.000Z").getTime();
@@ -205,6 +213,7 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     reservas: [],
     avisos: [],
     leiturasDeZonas: 0,
+    leiturasDePontos: 0,
   };
   let n = 0;
   /** O que o `SAVEPOINT com_criacao` guardou, para o `ROLLBACK TO` repor. */
@@ -275,6 +284,12 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       const lida = leituras[Math.min(o.leiturasDeZonas++, leituras.length - 1)];
       if (lida === "prazo") throw Object.assign(new Error("canceling statement"), { code: "57014" });
       return lida ?? [];
+    }
+    if (sql === SQL_PONTOS_ACTIVOS || sql === SQL_PONTO_DA_ENCOMENDA) {
+      const leituras = guiao.pontos ?? [];
+      const lida = leituras[Math.min(o.leiturasDePontos++, leituras.length - 1)];
+      if (lida === "prazo") throw Object.assign(new Error("canceling statement"), { code: "57014" });
+      return (lida ?? []).filter((p) => sql === SQL_PONTOS_ACTIVOS || p["id"] === valores[0]);
     }
     if (sql === SQL_PEDIDO_POR_PAGAR) return guiao.porPagar ?? [];
     if (sql === SQL_LER) {
@@ -411,6 +426,9 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
             entrega_zona_id: insercao.valores["entrega_zona_id"],
             entrega_zona_nome: insercao.valores["entrega_zona_nome"],
             entrega_minor: insercao.valores["entrega_minor"],
+            levantamento_ponto_id: insercao.valores["levantamento_ponto_id"],
+            levantamento_ponto_nome: insercao.valores["levantamento_ponto_nome"],
+            criado_at: new Date(BASE_DO_RELOGIO + o.avanco),
             expira_at: null,
             paga_at: null,
             paga_via: null,
@@ -484,6 +502,8 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       reservarNaCriacao: guiao.reservar ?? true,
       zonasDeEntrega: guiao.zonas !== undefined,
       avisoDaEntrega: (desfecho) => o.avisos.push(desfecho),
+      pontosDeLevantamento: guiao.pontos !== undefined,
+      avisoDoLevantamento: (desfecho) => o.avisos.push(desfecho),
       // O relógio anda com o `dormir`: a saída do laço de espera compara o
       // relógio com um limite, e com um relógio **fixo** ela nunca acontece —
       // medido, pendurou a suite inteira do COM.
@@ -1636,4 +1656,128 @@ test("KAM-396: a zona entra no draft_hash, e sem ela o hash é o de antes", () =
   assert.notDeepEqual(draftHash({ linhas, entregaModo: "entrega", entregaZonaId: OUTRA_ZONA }), com);
   assert.throws(() => draftHash({ linhas, entregaModo: "levantamento", entregaZonaId: ZONA }));
   assert.throws(() => draftHash({ linhas, entregaModo: "entrega", entregaZonaId: "kilamba" }));
+});
+
+// ------------------------------------------- o ponto de levantamento (KAM-397)
+
+const PONTO = "7a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d";
+const OUTRO_PONTO = "8a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d";
+/** Todos os dias, das 8 às 18. */
+const ABERTO = Array.from({ length: 7 }, () => "08:00-18:00");
+
+function ponto(campos: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: PONTO,
+    nome: "Loja da Maianga",
+    endereco: "Rua da Samba, 12, Maianga",
+    contacto_publico: "+244923456789",
+    horario: ABERTO,
+    preparacao_min: 30,
+    activo: true,
+    versao: 1,
+    ...campos,
+  };
+}
+
+const paraLevantar = (pontoId = PONTO): PedidoDeCriacao => ({
+  rascunho: { ...RASCUNHO, levantamentoPontoId: pontoId },
+  totalEsperadoMinor: BigInt(PRECO * 2),
+});
+
+test("KAM-397: o ponto fica na encomenda, e a resposta diz onde e a partir de quando", async () => {
+  const { m, o } = montar({ termos: [termos()], pontos: [[ponto()]] });
+  const r = await createOrder(m, paraLevantar());
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(r.valor.levantamento, {
+    id: PONTO,
+    nome: "Loja da Maianga",
+    endereco: "Rua da Samba, 12, Maianga",
+    contactoPublico: "+244923456789",
+    horario: ABERTO,
+    prontoDesde: "2026-11-04T10:30:00.000Z",
+  });
+  const [espelho] = o.inseridas.filter((i) => i["tabela"] === TABELA_DO_ESPELHO);
+  assert.deepEqual(
+    [espelho?.["levantamento_ponto_id"], espelho?.["levantamento_ponto_nome"]],
+    [PONTO, "Loja da Maianga"],
+  );
+  assert.deepEqual(o.avisos, ["ponto_aceite"]);
+  // Uma repetição tardia conta a mesma história: a preparação começou com a encomenda.
+  o.avanco += 5 * 60 * 60_000;
+  const repetida = await createOrder(m, paraLevantar());
+  assert.ok(repetida.tipo === "ok" && repetida.valor.repeticao);
+  assert.deepEqual({ ...repetida.valor, repeticao: false }, r.valor);
+  assert.deepEqual(o.avisos, ["ponto_aceite"]);
+});
+
+for (const [nome, pontos, pedido, erroEsperado, motivo, quantos] of [
+  ["ponto desligado ou de outra loja", [[ponto()]], paraLevantar(OUTRO_PONTO), "VALIDATION_ERROR", "ponto_indisponivel", 1],
+  ["loja que ficou sem pontos", [[]], paraLevantar(), "VALIDATION_ERROR", "loja_sem_pontos", 0],
+  ["a leitura dos pontos passou o prazo", ["prazo"], paraLevantar(), "UPSTREAM_TIMEOUT", "prazo", 0],
+] as readonly [string, NonNullable<Guiao["pontos"]>, PedidoDeCriacao, string, MotivoDoLevantamento, number][]) {
+  test(`KAM-397: ${nome} recusa com o motivo, e nada se escreve`, async () => {
+    const { m, o } = montar({ termos: [termos()], pontos });
+    const r = await createOrder(m, pedido);
+    assert.ok(r.tipo === "erro");
+    assert.deepEqual([r.erro, r.levantamento?.motivo, r.levantamento?.pontos.length], [erroEsperado, motivo, quantos]);
+    assert.deepEqual(o.inseridas, []);
+    assert.deepEqual(o.avisos, [motivo]);
+    assert.deepEqual(o.dormidas, [], "nenhuma destas recusas espera por outra saga");
+    nadaCriado(o);
+  });
+}
+
+for (const [nome, segunda, motivo] of [
+  ["o dono desliga o ponto", [ponto({ id: OUTRO_PONTO })], "ponto_indisponivel"],
+  ["a segunda leitura passa o prazo", "prazo", "prazo"],
+] as readonly [string, readonly Record<string, unknown>[] | "prazo", MotivoDoLevantamento][]) {
+  test(`KAM-397: ${nome} entre as duas transacções, e a encomenda não nasce`, async () => {
+    const { m, o } = montar({ termos: [termos()], pontos: [[ponto()], segunda] });
+    const r = await createOrder(m, paraLevantar());
+    assert.ok(r.tipo === "erro");
+    assert.equal(r.levantamento?.motivo, motivo);
+    assert.deepEqual([...o.intents.values()].map((i) => i.estado), ["falhada"]);
+    nadaCriado(o);
+  });
+}
+
+test("KAM-397: a confirmação leva o horário lido ao criar, e não o do resumo", async () => {
+  const novo = ABERTO.map(() => "14:00-18:00");
+  const { m } = montar({ termos: [termos()], pontos: [[ponto()], [ponto({ horario: novo, versao: 2 })]] });
+  const r = await createOrder(m, paraLevantar());
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual([r.valor.levantamento?.horario, r.valor.levantamento?.prontoDesde], [novo, "2026-11-04T13:30:00.000Z"]);
+});
+
+test("KAM-397: sem conseguir reler o ponto, a repetição responde com o nome dele", async () => {
+  const { m } = montar({ termos: [termos()], pontos: [[ponto()], [ponto()], "prazo"] });
+  assert.equal((await createOrder(m, paraLevantar())).tipo, "ok");
+  const r = await createOrder(m, paraLevantar());
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(r.valor.levantamento, {
+    id: PONTO, nome: "Loja da Maianga", endereco: null, contactoPublico: null, horario: null, prontoDesde: null,
+  });
+});
+
+test("KAM-397: um carrinho sem ponto continua a criar, e um ponto com a flag desligada é recusado", async () => {
+  const semEle = montar({ termos: [termos()], pontos: [[ponto()]] });
+  const r = await createOrder(semEle.m, { rascunho: RASCUNHO, totalEsperadoMinor: BigInt(PRECO * 2) });
+  assert.ok(r.tipo === "ok");
+  assert.equal(r.valor.levantamento, null);
+  const desligada = montar({ termos: [termos()] });
+  assert.deepEqual(await createOrder(desligada.m, paraLevantar()), { tipo: "erro", erro: "VALIDATION_ERROR" });
+  assert.equal(desligada.o.leiturasDePontos, 0);
+  nadaCriado(desligada.o);
+});
+
+test("KAM-397: o ponto entra no draft_hash, e sem ele o hash é o de antes", () => {
+  const { linhas } = RASCUNHO;
+  const base = { linhas, entregaModo: "levantamento" } as const;
+  const com = draftHash({ ...base, levantamentoPontoId: PONTO });
+  assert.deepEqual(draftHash({ ...base, levantamentoPontoId: undefined }), draftHash(base));
+  assert.notDeepEqual(com, draftHash(base));
+  assert.deepEqual(draftHash({ ...base, levantamentoPontoId: PONTO.toUpperCase() }), com);
+  assert.notDeepEqual(draftHash({ ...base, levantamentoPontoId: OUTRO_PONTO }), com);
+  assert.throws(() => draftHash({ ...base, entregaModo: "entrega", levantamentoPontoId: PONTO }));
+  assert.throws(() => draftHash({ ...base, levantamentoPontoId: "maianga" }));
 });

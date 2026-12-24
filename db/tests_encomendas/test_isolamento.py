@@ -62,6 +62,9 @@ SEM_UPDATE_DA_APP = (
     "entrega_zona_id",
     "entrega_zona_nome",
     "entrega_minor",
+    # KAM-397: onde o cliente levanta. So no `INSERT`.
+    "levantamento_ponto_id",
+    "levantamento_ponto_nome",
 )
 
 

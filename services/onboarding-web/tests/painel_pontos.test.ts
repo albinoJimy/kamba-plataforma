@@ -1,0 +1,208 @@
+/**
+ * A página «Pontos de levantamento» do painel (KAM-397), pela superfície HTTP.
+ *
+ * As barreiras do `POST` são as da `lista_da_loja.ts`, e medem-se no `painel_zonas.test.ts`.
+ * Aqui fica o que é dos pontos: o horário, os textos e o desenho.
+ */
+
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import vm from "node:vm";
+
+import { CanalEmMemoria } from "../src/painel/canal.ts";
+import { ComercioEmMemoria, ComercioPorHttp, type Actor, type Resposta } from "../src/painel/comercio.ts";
+import { MetricasDoPainel } from "../src/painel/metricas.ts";
+import { paginaDaEncomenda } from "../src/painel/pagina.ts";
+import {
+  CORPO_MAXIMO_DO_PONTO,
+  GUIAO_DOS_PONTOS,
+  lerPonto,
+  LIMITES,
+  type GravacaoDePonto,
+  type Ponto,
+  type PontosDoPainel,
+} from "../src/painel/pontos.ts";
+import { rotasDoPainel } from "../src/painel/rotas.ts";
+import { NOME_DO_COOKIE_DO_PAINEL, RevogacoesEmMemoria, cunharSessao, novaSessao } from "../src/painel/sessao.ts";
+
+const TENANT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CASO_A = "0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a";
+const SEGREDO = new Uint8Array(32).fill(7);
+const INICIO = new Date("2026-12-24T09:00:00.000Z");
+const PONTO: Ponto = {
+  id: "11111111-1111-4111-8111-111111111111", nome: "Maianga", endereco: "Rua da Samba, 12", contactoPublico: "+244923456789",
+  horario: ["08:00-12:30,14:00-18:00", "", "", "", "", "20:00-24:00", ""], preparacaoMin: 45, activo: true, versao: 3,
+};
+
+/** O COM de duplo: a resposta que se lhe puser, e o que lhe pediram. */
+class Duplo implements PontosDoPainel {
+  readonly gravados: GravacaoDePonto[] = [];
+  pontos: Ponto[] = [PONTO];
+  resposta: Resposta<Ponto> = { tipo: "ok", valor: PONTO };
+
+  async listarPontos(tenantId: string): Promise<Resposta<readonly Ponto[]>> {
+    assert.equal(tenantId, TENANT_A);
+    return { tipo: "ok", valor: this.pontos };
+  }
+
+  async gravarPonto(_t: string, _a: Actor, ponto: GravacaoDePonto): Promise<Resposta<Ponto>> {
+    this.gravados.push(ponto);
+    return this.resposta;
+  }
+}
+
+function montar(pontos: PontosDoPainel | undefined) {
+  return rotasDoPainel({
+    comercio: new ComercioEmMemoria(),
+    pontos,
+    canal: new CanalEmMemoria(),
+    revogacoes: new RevogacoesEmMemoria(),
+    metricas: new MetricasDoPainel(),
+    casos: { porId: async (id) => (id === CASO_A ? { tenantId: TENANT_A, fase: "activo" } : null) },
+    anelDaAssinatura: [SEGREDO, null],
+    relogio: () => INICIO,
+  });
+}
+
+const COOKIE = `${NOME_DO_COOKIE_DO_PAINEL}=${cunharSessao(novaSessao(TENANT_A, CASO_A, INICIO), SEGREDO)}`;
+const FECHADO = ["", "", "", ""];
+const CORPO = {
+  id: null, versao: 0, nome: "Talatona", endereco: "Via S8, junto ao BFA", contacto: "",
+  horario: [["08:00", "12:30", "14:00", "18:00"], ...Array.from({ length: 6 }, () => FECHADO)],
+  preparacao_min: "45", activo: true,
+};
+
+let n = 0;
+const post = (corpo: unknown) =>
+  new Request("http://127.0.0.1/painel/pontos", {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: COOKIE, "idempotency-key": `chave-do-ponto-${(n += 1)}-0000` },
+    body: JSON.stringify(corpo),
+  });
+const get = () => new Request("http://127.0.0.1/painel/pontos", { headers: { cookie: COOKIE } });
+
+test("a página mostra os pontos com o horário nas horas de cada dia, e um vazio para acrescentar", async () => {
+  const d = new Duplo();
+  d.pontos.push({ ...PONTO, id: TENANT_A, nome: "<b>x", activo: false });
+  const corpo = await (await montar(d).fetch(get())).text();
+  assert.match(corpo, new RegExp(`data-id="${PONTO.id}" data-versao="3"`));
+  assert.match(corpo, /Segunda, abre" value="08:00"> às <input type="time" aria-label="Segunda, fecha" value="12:30"/);
+  assert.match(corpo, /Segunda, volta a fechar" value="18:00"/);
+  assert.match(corpo, /Sábado, fecha" value="00:00"/, "um campo de hora não sabe mostrar 24:00");
+  assert.match(corpo, /name="preparacao_min"[^>]* value="45"/);
+  assert.match(corpo, /&lt;b&gt;x \(desligado\)/);
+  assert.match(corpo, /1 de 10 pontos activos/);
+  assert.match(corpo, /data-id="" data-versao="0"/);
+  assert.doesNotMatch(corpo, /<b>x/);
+});
+
+test("sem pontos activos a página avisa que o Assistente não sabe onde se levanta", async () => {
+  const d = new Duplo();
+  d.pontos = [];
+  assert.match(await (await montar(d).fetch(get())).text(), /não sabe dizer ao cliente onde levantar/);
+});
+
+test("gravar leva o horário na forma do COM, e o que a página mostra volta igual", async () => {
+  const d = new Duplo();
+  assert.equal((await montar(d).fetch(post(CORPO))).status, 200);
+  assert.deepEqual(d.gravados, [{
+    id: null, versao: 0, nome: "Talatona", endereco: "Via S8, junto ao BFA", contactoPublico: null,
+    horario: ["08:00-12:30,14:00-18:00", "", "", "", "", "", ""], preparacaoMin: 45, activo: true,
+  }]);
+});
+
+for (const [caso, dia, esperado] of [
+  ["um período", ["08:00", "18:00", "", ""], "08:00-18:00"],
+  ["só o segundo par preenchido", ["", "", "14:00", "18:00"], "14:00-18:00"],
+  ["fechar à meia-noite", ["20:00", "00:00", "", ""], "20:00-24:00"],
+  ["dia e noite", ["00:00", "00:00", "", ""], "00:00-24:00"],
+  ["falta a hora de fechar", ["08:00", "", "", ""], "horario"],
+  ["fecha antes de abrir", ["18:00", "08:00", "", ""], "horario"],
+  ["os períodos cruzam-se", ["08:00", "14:00", "13:00", "18:00"], "horario"],
+  ["hora que não existe", ["08:00", "25:00", "", ""], "horario"],
+  ["horas a menos", ["08:00", "18:00"], "horario"],
+  ["semana toda fechada", FECHADO, "horario"],
+] as readonly [string, string[], string][]) {
+  test(`o horário de um dia, ${caso}`, () => {
+    const lido = lerPonto({ ...CORPO, horario: [dia, ...Array.from({ length: 6 }, () => FECHADO)] });
+    assert.equal(typeof lido === "string" ? lido : lido.horario[0], esperado);
+  });
+}
+
+test("cada recusa tem um texto que o dono entende", async () => {
+  const d = new Duplo();
+  const app = montar(d);
+  for (const [corpo, texto] of [
+    [{ ...CORPO, horario: [] }, /Confirme o horário/],
+    [{ ...CORPO, preparacao_min: "1,5" }, /minutos inteiros/],
+    [{ ...CORPO, preparacao_min: "2881" }, /minutos inteiros/],
+    [{ ...CORPO, contacto: null }, /Confirme os campos/],
+    [{ ...CORPO, activo: 1 }, /Confirme os campos/],
+  ] as const) {
+    const r = await app.fetch(post(corpo));
+    assert.equal(r.status, 400);
+    assert.match(((await r.json()) as { texto: string }).texto, texto);
+  }
+  assert.deepEqual(d.gravados, []);
+  d.resposta = { tipo: "erro", erro: "LIMIT_EXCEEDED" };
+  const cheia = await app.fetch(post(CORPO));
+  assert.equal(cheia.status, 429);
+  assert.match(((await cheia.json()) as { texto: string }).texto, /já tem 10 pontos/);
+});
+
+test("com a flag desligada as duas rotas dão 404, e o menu não mostra a página", async () => {
+  const semFlag = montar(undefined);
+  assert.deepEqual([(await semFlag.fetch(get())).status, (await semFlag.fetch(post(CORPO))).status], [404, 404]);
+  const antes = process.env["COM_PONTOS_DE_LEVANTAMENTO"];
+  const app = montar(new Duplo());
+  const menu = async () => (await (await app.fetch(get())).text()).includes('<a href="/painel/pontos">');
+  try {
+    delete process.env["COM_PONTOS_DE_LEVANTAMENTO"];
+    assert.equal(await menu(), false);
+    process.env["COM_PONTOS_DE_LEVANTAMENTO"] = "1";
+    assert.equal(await menu(), true);
+  } finally {
+    if (antes === undefined) delete process.env["COM_PONTOS_DE_LEVANTAMENTO"];
+    else process.env["COM_PONTOS_DE_LEVANTAMENTO"] = antes;
+  }
+});
+
+test("o cliente do COM pede todos, e grava com os nomes da API", async () => {
+  const vistos: Record<string, unknown>[] = [];
+  let resposta: unknown = { tipo: "ok", valor: { pontos: [PONTO] } };
+  const com = new ComercioPorHttp("http://com:3002", "x", async (url, init) => {
+    vistos.push({ url, ...JSON.parse(String(init.body)) });
+    return Response.json(resposta);
+  });
+  const a = { id: CASO_A, traceId: "t" };
+  assert.deepEqual(await com.listarPontos(TENANT_A, a), { tipo: "ok", valor: [PONTO] });
+  resposta = { tipo: "conflito", valor: PONTO };
+  assert.deepEqual(await com.gravarPonto(TENANT_A, a, PONTO), { tipo: "conflito", valor: PONTO });
+  assert.deepEqual([vistos[0]?.["url"], vistos[0]?.["todos"]], ["http://com:3002/internal/pickup-points", true]);
+  assert.deepEqual(
+    [vistos[1]?.["url"], vistos[1]?.["contacto_publico"], vistos[1]?.["preparacao_min"], vistos[1]?.["horario"]],
+    ["http://com:3002/internal/save-pickup-point", "+244923456789", 45, PONTO.horario],
+  );
+});
+
+test("a página da encomenda diz ao dono onde o cliente a levanta", () => {
+  const e = {
+    orderId: PONTO.id, numeroPublico: "K7H3Q1", estado: "criada", totalMinor: 1n, currency: "AOA",
+    criadoAt: INICIO.toISOString(), contactId: CASO_A,
+  } as const;
+  assert.match(paginaDaEncomenda("n", { ...e, levantamentoPonto: "Maianga" }), /Levantar em: Maianga/);
+  assert.doesNotMatch(paginaDaEncomenda("n", e), /Levantar em/);
+});
+
+test("os limites são os do COM, e um ponto com tudo no máximo cabe no corpo", async () => {
+  const doCom = await readFile(new URL("../../com/src/levantamento/pontos.ts", import.meta.url), "utf8");
+  const { nome, endereco, activos } = LIMITES;
+  assert.ok(doCom.includes(`LIMITES_DO_PONTO = { nome: ${nome}, endereco: ${endereco}, activos: ${activos}, preparacaoMin: 2_880 }`));
+  const cheio = { ...CORPO, nome: "ã".repeat(nome), endereco: "ã".repeat(endereco), horario: Array(7).fill(CORPO.horario[0]) };
+  assert.ok(Buffer.byteLength(JSON.stringify(cheio)) < CORPO_MAXIMO_DO_PONTO);
+});
+
+test("o guião compila", () => {
+  assert.doesNotThrow(() => new vm.Script(GUIAO_DOS_PONTOS));
+});

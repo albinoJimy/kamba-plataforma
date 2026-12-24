@@ -7,6 +7,7 @@
 
 import { eUuid, type OrderFilter, type OrderState } from "../port/index.ts";
 import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
+import { semPonto } from "../levantamento/index.ts";
 import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
 
 /**
@@ -27,9 +28,12 @@ function rascunhoDoCorpo(
   const entregaModo = corpo["entrega_modo"];
   const linhas = corpo["linhas"];
   const zonaId = corpo["entrega_zona_id"] ?? undefined;
+  const pontoId = corpo["levantamento_ponto_id"] ?? undefined;
   if (!eUuid(contactId)) return null;
   // KAM-396: uma zona só com entrega. Quem levanta e traz uma zona está enganado numa delas.
   if (zonaId !== undefined && (!eUuid(zonaId) || entregaModo !== "entrega")) return null;
+  // KAM-397: e um ponto só com levantamento.
+  if (pontoId !== undefined && (!eUuid(pontoId) || entregaModo !== "levantamento")) return null;
   if (typeof draftId !== "string" || draftId.length === 0) return null;
   if (!Number.isInteger(draftVersion) || (draftVersion as number) < 1) return null;
   if (entregaModo !== "levantamento" && entregaModo !== "entrega") return null;
@@ -51,6 +55,7 @@ function rascunhoDoCorpo(
     draftVersion: draftVersion as number,
     entregaModo,
     ...(zonaId === undefined ? {} : { entregaZonaId: zonaId.toLowerCase() }),
+    ...(pontoId === undefined ? {} : { levantamentoPontoId: pontoId.toLowerCase() }),
     linhas: resolvidas,
   };
 }
@@ -92,13 +97,19 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
   }
   // KAM-392: quem sabe ler as `recusadas` pede-as; os outros têm a recusa inteira.
   const porLinha = corpo["recusa_por_linha"] === true;
-  const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha);
+  const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha, corpo["com_ponto"] === true);
   if (resultado.tipo === "erro") return resultado;
   // O `draftHash` é um `Buffer` e **não sai**: é estado interno da saga, e um
   // *hash* de rascunho na resposta de uma tool `read` era um valor que o
   // modelo podia citar sem o entender.
-  const { cartId, subtotalMinor, entrega, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono } =
+  const { cartId, subtotalMinor, entrega, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono, levantamento } =
     resultado.valor;
+  if (levantamento !== null && semPonto(levantamento)) {
+    const linha = { outcome: "levantamento_por_escolher", error_code: levantamento.motivo };
+    // Ter vários pontos é o normal. O resto trava a venda, e alguém tem de o ver.
+    if (levantamento.motivo === "ponto_em_falta") deps.log?.info(linha);
+    else deps.log?.warn(linha);
+  }
   if (porLinha) {
     for (const recusada of recusadas) {
       deps.log?.info({ outcome: "linha_do_carrinho_recusada", error_code: recusada.erro });
@@ -116,6 +127,7 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
       exige_confirmacao_do_dono: exigeConfirmacaoDoDono,
       linhas,
       ...(porLinha ? { recusadas } : {}),
+      ...(levantamento === null ? {} : { levantamento }),
     },
   };
 };

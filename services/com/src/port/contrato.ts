@@ -418,6 +418,8 @@ export interface OrderView extends OrderRef {
   readonly currency: string;
   readonly linhas: readonly Readonly<Record<string, unknown>>[];
   readonly criadoAt: string;
+  /** O ponto onde se levanta, pelo nome que tinha nesse dia (KAM-397). Ausente sem ponto. */
+  readonly levantamentoPonto?: string;
 }
 
 export interface OrderFilter {

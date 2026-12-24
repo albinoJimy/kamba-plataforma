@@ -239,6 +239,9 @@ export function comoVista(
     currency: String(linha["currency"]),
     linhas: snapshot.map(comoLinha),
     criadoAt: instante(linha["criado_at"]),
+    ...((linha["levantamento_ponto_nome"] ?? null) === null
+      ? {}
+      : { levantamentoPonto: String(linha["levantamento_ponto_nome"]) }),
   };
 }
 

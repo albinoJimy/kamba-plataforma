@@ -151,6 +151,7 @@ import {
   taxaDoRascunho,
   type ErroDaEntrega,
 } from "../../entregas/index.ts";
+import { pontoDoRascunho } from "../../levantamento/index.ts";
 import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
@@ -221,7 +222,7 @@ import {
  *
  * **KAM-396: as quatro da leitura das zonas** (`SAVEPOINT com_zona`, o prazo da
  * instrução, o `ROLLBACK TO` e o `RELEASE`). Também não lêem tabela: a leitura das
- * zonas é do repo-base, com o filtro de tenant.
+ * zonas é do repo-base, com o filtro de tenant. O KAM-397 lê os pontos pelas mesmas quatro.
  */
 const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_EMITIR,
@@ -439,6 +440,13 @@ export interface Dependencias {
   readonly zonasDeEntrega?: boolean;
   /** O que aconteceu à entrega de uma encomenda (KAM-396), para o registo do serviço. */
   readonly avisoDaEntrega?: NonNullable<MontagemDaCriacao["avisoDaEntrega"]>;
+  /**
+   * KAM-397 (`COM_PONTOS_DE_LEVANTAMENTO`): a proposta e a encomenda levam o ponto de
+   * levantamento. Desligado por omissão. Ver o `pontosDeLevantamento` do `create_order.ts`.
+   */
+  readonly pontosDeLevantamento?: boolean;
+  /** O que aconteceu ao levantamento de uma encomenda (KAM-397), para o registo do serviço. */
+  readonly avisoDoLevantamento?: NonNullable<MontagemDaCriacao["avisoDoLevantamento"]>;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
   /**
@@ -1057,6 +1065,8 @@ export interface OperacoesDoCom {
     rascunho: RascunhoDoCarrinho,
     /** KAM-392: confere o stock, e recusa a linha em vez do carrinho. */
     recusaPorLinha?: boolean,
+    /** KAM-397: diz também onde se levanta, ou o que falta para o saber. */
+    comPonto?: boolean,
   ): Promise<ResultadoFinal<Proposta> | ErroDaEntrega>;
   /** A *saga* do §6.3, idempotente por `intent_key`. */
   createOrder(ctx: Ctx, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao>;
@@ -1186,7 +1196,7 @@ export function operacoesDoCom(
   return {
     porta,
 
-    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false) {
+    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false) {
       return comRegisto(deps, ctx, async (r) => {
         const proposta = await proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
@@ -1199,7 +1209,13 @@ export function operacoesDoCom(
         // KAM-396: a zona e a taxa, na mesma transacção que leu os preços.
         const taxa = await taxaDoRascunho(r, rascunho, deps.zonasDeEntrega === true);
         if (taxa.tipo === "erro") return taxa;
-        return ok(comEntrega(proposta.valor, taxa.taxa));
+        const comTaxa = comEntrega(proposta.valor, taxa.taxa);
+        // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
+        if (deps.pontosDeLevantamento !== true) {
+          return rascunho.levantamentoPontoId === undefined ? ok(comTaxa) : erro("VALIDATION_ERROR");
+        }
+        if (!comPonto || rascunho.entregaModo !== "levantamento") return ok(comTaxa);
+        return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho.levantamentoPontoId, agora()) });
       });
     },
 
@@ -1216,6 +1232,8 @@ export function operacoesDoCom(
         reservarNaCriacao: deps.reservarNaCriacao === true,
         zonasDeEntrega: deps.zonasDeEntrega === true,
         ...(deps.avisoDaEntrega === undefined ? {} : { avisoDaEntrega: deps.avisoDaEntrega }),
+        pontosDeLevantamento: deps.pontosDeLevantamento === true,
+        ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
         // O `AutoridadeDeStock` do `../../orders/create_order.ts` é um *hook*
