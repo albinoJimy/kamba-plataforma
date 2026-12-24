@@ -19,8 +19,16 @@ from ...orcamento.regras import referencia_do_aceito
 from ...saida import PREFIXO_DE_MAIS
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
-from .apoio import Dependencias, MOTIVO_PEDIDO, ORIGEM_SEM_DESTINO, _botao_do_turno, _fora_do_ciclo
+from .apoio import (
+    Dependencias,
+    MOTIVO_PEDIDO,
+    ORIGEM_SEM_DESTINO,
+    _botao_do_turno,
+    _fora_do_ciclo,
+    _mensagens_deste_turno,
+)
 from .arestas import INTENCOES
+from .cancelamento import avisos_do_cancelar, ler_o_que_continua, nada_a_cancelar
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
@@ -38,7 +46,9 @@ from .leitura import (
     e_saudacao,
     intencao_por_regras,
     nomeia_artigo,
+    nao_quer_cancelar,
     pediu_cancelamento,
+    quer_cancelar,
     sem_acento_minusculo,
 )
 from .linhas import toque_do_carrinho, toque_no_ponto
@@ -135,7 +145,8 @@ def classify(deps: Dependencias):
         ):
             # KAM-426: «cancela» e, no mesmo lote, outro pedido. O carrinho larga-se na
             # mesma: o botao dele continua no ecra.
-            delta = {"cart": None, "stage": "browsing", **delta}
+            delta = {"cart": None, "stage": "browsing", **await ler_o_que_continua(deps, estado), **delta}
+            delta["avisos"] = avisos_do_cancelar(estado, delta)
         if _pergunta_da_quantidade(deps, estado) is not None and (
             delta.get("cart", ...) is None or delta.get("intent") not in ("comprar", "outro", "info_loja")
         ):
@@ -220,6 +231,11 @@ def classify(deps: Dependencias):
             # o `cart_build` le a accao no id. Nunca passa por modelo, pela razao do `confirm:`.
             return {"intent": "comprar"}
         if deps.varias_linhas and not botao and pedido_escrito(deps, estado) is not None:
+            if any(quer_cancelar(t) for t in _mensagens_deste_turno(estado)):
+                # KAM-460: «cancela a encomenda da camisa azul» pode ser a que ja esta registada.
+                # O artigo sai do carrinho na mesma, e diz-se que a encomenda continua.
+                lido = await ler_o_que_continua(deps, estado, larga=False)
+                return {"intent": "comprar", **lido, "avisos": avisos_do_cancelar(estado, lido)}
             # KAM-392. «tira a camisa», «ver carrinho»: antes do cancelamento, porque «não
             # quero o perfume» com tres artigos no carrinho nao os larga a todos.
             return {"intent": "comprar"}
@@ -235,7 +251,19 @@ def classify(deps: Dependencias):
             # («So posso ajudar com os produtos…»), e era esse o limite do atalho
             # que este comentario levava, sem credor vivo. Com a frase propria,
             # o comportamento fica completo e o atalho pago.
-            return {"intent": "outro", "cart": None, "stage": "browsing"}
+            #
+            # KAM-460: a encomenda que ja esta no COM nao se cancela aqui (e do KAM-399).
+            # Le-se, e o `safe_reply` diz que ela continua.
+            return {
+                "intent": "outro",
+                "cart": None,
+                "stage": "browsing",
+                **await ler_o_que_continua(deps, estado),
+            }
+
+        if not botao and nao_quer_cancelar(texto_do_turno):
+            # KAM-460. «não quero cancelar» nao larga nada, e apaga o que o colega ia ler.
+            return {"intent": "outro", "cancelamento_pedido": nada_a_cancelar(estado)}
 
         # KAM-220. O botao «Aceito» decide como os outros identificadores
         # nossos, antes do texto e do modo degradado. Desde o KAM-226 leva a

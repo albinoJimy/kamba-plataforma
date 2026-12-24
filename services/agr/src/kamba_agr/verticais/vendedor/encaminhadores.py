@@ -39,12 +39,13 @@ from __future__ import annotations
 from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
-from ...saida import PREFIXO_DE_MAIS
+from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_RETOMAR
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...validador.render import PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO
 from .apoio import _botao_do_turno, _opcao_do_turno
 from .arestas import INTENCOES, STALE_CONFIRMATION, VEREDICTOS_DE_GUARDA
 from .degradado import intencoes
+from .leitura import _texto_do_turno, nao_quer_cancelar, pediu_cancelamento
 from .textos import BOTAO_CANCELAR
 
 #: Os codigos que mandam o turno ao *handoff* pelas arestas 22 e 26.
@@ -159,6 +160,9 @@ def r_intent(estado: dict[str, Any]) -> str:
     intencao = estado.get("intent")
     if intencao not in INTENCOES:
         return "other"
+    if intencao == "encomenda" and _botao_do_turno(estado).startswith(PREFIXO_DE_RETOMAR):
+        # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido.
+        return "pay"
     if (
         estado.get("degradado")
         and not intencoes.serve(intencao)
@@ -166,6 +170,10 @@ def r_intent(estado: dict[str, Any]) -> str:
     ):
         return "menu"
     return CHAVE_DA_INTENCAO[intencao]
+
+
+def _fala_de_cancelar(texto: str) -> bool:
+    return pediu_cancelamento(texto) or nao_quer_cancelar(texto)
 
 
 def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
@@ -177,7 +185,12 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
     «Cancelar» tambem chega como `outro`, com o carrinho ja largado: segue para o
     `safe_reply`, que o diz, porque o menu respondia «nao consegui tratar esse pedido».
     """
-    if _botao_do_turno(estado) == BOTAO_CANCELAR or estado.get("escolha_do_turno"):
+    if (
+        _botao_do_turno(estado) == BOTAO_CANCELAR
+        # KAM-460: escrito, tambem ja largou o carrinho, e a encomenda que continua tem de se dizer.
+        or (intencao == "outro" and _fala_de_cancelar(_texto_do_turno(estado)))
+        or estado.get("escolha_do_turno")
+    ):
         # As opcoes a mostrar outra vez (KAM-458) tambem nao precisam de modelo.
         return True
     return intencao in intencoes.DE_CATALOGO and (

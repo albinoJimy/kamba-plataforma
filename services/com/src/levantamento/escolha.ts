@@ -21,7 +21,7 @@ import type { Erro } from "../port/index.ts";
 import { prontoDesde } from "./horario.ts";
 import { comoPonto, SQL_PONTO_DA_ENCOMENDA, SQL_PONTOS_ACTIVOS, type PontoDeLevantamento } from "./pontos.ts";
 
-/** Porque é que não há ponto. Lista **fechada** (dicionário §3.95). */
+/** Porque é que não há ponto. Lista **fechada** (dicionário §3.97). */
 export const MOTIVOS_DO_LEVANTAMENTO = ["ponto_em_falta", "ponto_indisponivel", "loja_sem_pontos", "prazo"] as const;
 export type MotivoDoLevantamento = (typeof MOTIVOS_DO_LEVANTAMENTO)[number];
 

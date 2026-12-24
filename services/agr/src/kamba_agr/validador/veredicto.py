@@ -349,7 +349,9 @@ def validar(
 
     linhas = extrair(
         texto,
-        skus=tuple(por_sku),
+        # KAM-409: o numero publico de um pedido e um identificador, como o `sku`, e os algarismos
+        # dele nao sao numeros citados. So o que e, inteiro, um *fact* `order_number`.
+        skus=(*por_sku, *(str(f.value) for f in facts if f.kind == "order_number")),
         nomes=tuple(o.nome for o in ofertas),
     )
     #: KAM-397. Uma linha igual a um *fact* `store_line` e a prova dela inteira: a morada, o

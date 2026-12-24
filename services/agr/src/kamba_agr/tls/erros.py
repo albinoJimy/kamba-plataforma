@@ -146,7 +146,7 @@ VIOLACOES: Final = (ENTITLEMENT_DENIED, TOOL_NOT_ALLOWED, TENANT_MISMATCH)
 #: acabou de calcular, com o `sku` da linha. Produz-o o `propose_cart`, a par do
 #: `total`: e o que deixa o resumo dizer a quantidade que o total ja traz dentro.
 #:
-#: **O `store_line` e o decimo** (KAM-397): uma linha inteira sobre o ponto de levantamento (a
+#: **O `store_line` e o undecimo** (KAM-397): uma linha inteira sobre o ponto de levantamento (a
 #: morada, o horario, o contacto publico, a previsao), escrita pela ToolLayer do que a base tem.
 #: O `value` e o texto da linha, e so sai igual (`tls/levantamento.py`).
 KINDS: Final = (
@@ -159,6 +159,7 @@ KINDS: Final = (
     "payment_entity",
     "payment_reference",
     "qty",
+    "order_number",
     "store_line",
 )
 

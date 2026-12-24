@@ -942,6 +942,19 @@ test("KAM-190: o list-orders passa o intervalo do corpo ao filtro, e um valor qu
   ]);
 });
 
+test("KAM-409: o list-orders passa o nao_concluidas tal como veio, para o modulo o recusar", async () => {
+  filtrosDasEncomendas.length = 0;
+  const { aplicacao } = app();
+  const base = { actor: { kind: "agente", id: "g" }, trace_id: "t", contact_id: "c" };
+  for (const valor of [true, "sim"]) {
+    await aplicacao.fetch(pedido("/internal/list-orders", { ...base, nao_concluidas: valor }, BONS));
+  }
+  assert.deepEqual(filtrosDasEncomendas, [
+    { contactId: "c", naoConcluidas: true },
+    { contactId: "c", naoConcluidas: "sim" },
+  ]);
+});
+
 /** KAM-219: faz subir o contador da guarda pelo caminho real — um `comTenant` cuja base recusa o tecto. */
 async function recusaNoTecto(): Promise<number> {
   const cliente = { async query() { return { rows: [] }; } };

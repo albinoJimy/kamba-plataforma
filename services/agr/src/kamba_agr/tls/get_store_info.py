@@ -20,7 +20,7 @@ O §6.2 escreve «Horario, morada, Plus Code». A `platform.tenants` tem
 proibe. A divergencia esta registada no dicionario §3.27.
 
 **A morada, o horario e o contacto publicos vivem no ponto de levantamento** (KAM-397,
-`platform.pickup_points`, dicionario §3.95), e nao em `tenants`: uma loja pode ter mais do que
+`platform.pickup_points`, dicionario §3.97), e nao em `tenants`: uma loja pode ter mais do que
 um. O `executar_com_pontos` le-os a seguir e devolve-os em linhas, cada uma um *fact*
 `store_line`. So o liga a `KAMBA_PONTOS_DE_LEVANTAMENTO`; sem ela corre o `executar`, que
 devolve as tres colunas de `tenants`. O `fuso_horario` nao e «o horario da loja»: e o fuso.

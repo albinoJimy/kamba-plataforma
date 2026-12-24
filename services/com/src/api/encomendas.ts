@@ -69,6 +69,7 @@ function filtroDoCorpo(corpo: Record<string, unknown>): OrderFilter {
     limite?: number;
     criadoDesde?: string;
     criadoAte?: string;
+    naoConcluidas?: boolean;
   } = {};
   if (typeof corpo["estado"] === "string") {
     filtro.estado = corpo["estado"] as OrderState;
@@ -78,6 +79,10 @@ function filtroDoCorpo(corpo: Record<string, unknown>): OrderFilter {
   }
   if (typeof corpo["cursor"] === "string") filtro.cursor = corpo["cursor"];
   if (typeof corpo["limite"] === "number") filtro.limite = corpo["limite"];
+  // KAM-409. Passa o valor tal como veio: um que não é booleano recusa-o o módulo.
+  if (corpo["nao_concluidas"] !== undefined) {
+    filtro.naoConcluidas = corpo["nao_concluidas"] as boolean;
+  }
   // O intervalo do painel (KAM-190). Um valor que não é cadeia passa como cadeia
   // vazia, que o módulo recusa: ignorá-lo devolvia o histórico inteiro a quem
   // pediu um intervalo mal escrito.

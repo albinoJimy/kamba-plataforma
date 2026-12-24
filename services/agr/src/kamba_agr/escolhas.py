@@ -24,7 +24,7 @@ As saidas («Falar com um colega», «Ver mais») contam para os tectos.
 Um id que cria ou aceita dinheiro (`SO_POR_TOQUE`) nunca sai do `resolver`: «confirmar»
 escrito nao confirma, e nem o modelo nem as regras o podem escolher. O «Cancelar» tambem nao
 sai daqui: escrito, tem as regras dele, que sabem se ainda ha o que cancelar. E remover um
-artigo nunca se da ao modelo.
+artigo, ou dizer que pedido se pagou, nunca se da ao modelo.
 """
 
 from __future__ import annotations
@@ -58,6 +58,9 @@ SO_POR_TOQUE: Final = (PREFIXO_DE_CONFIRMACAO, PREFIXO_DO_ACEITO)
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"
 PREFIXO_DE_RETIRAR: Final = "cart:remover:"
+#: Dizer que pedido se pagou (KAM-409): escolhe-o o cliente, por toque ou por regra.
+PREFIXO_DE_PAGO: Final = "pago:"
+PREFIXO_DE_ENCOMENDA: Final = "enc:"
 #: As saidas: nao contam como opcao nem como posicao («o segundo»).
 SAIDAS: Final = (PREFIXO_DE_MAIS, "falar_com_humano", "cart:mais", CANCELAR)
 
@@ -154,7 +157,9 @@ class Aberta:
     @property
     def para_o_modelo(self) -> tuple[Opcao, ...]:
         """As que o modelo pode escolher. Com menos de duas nao ha o que desempatar."""
-        opcoes = tuple(o for o in self.por_escrito if not o.id.startswith(PREFIXO_DE_RETIRAR))
+        opcoes = tuple(
+            o for o in self.por_escrito if not o.id.startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))
+        )
         return opcoes if len(opcoes) > 1 else ()
 
 
@@ -183,6 +188,8 @@ _ANTES: Final = re.compile(
 )
 #: Quer o artigo, ou guarda-o: nunca o tira do carrinho.
 _QUERER: Final = re.compile(r"\b(?:quero|queria|prefiro|escolho|fico|levo|comprar)\b")
+#: «ja paguei o segundo», em resposta a «qual deles pagou?».
+_PAGUEI: Final = re.compile(r"^(?:ja )?(?:paguei|transferi|depositei) ")
 #: Compra ja: «quero comprar camisa azul» segue para o carrinho, como sem lista nenhuma.
 _COMPRAR: Final = re.compile(r"\b(?:comprar|levo)\b")
 _DEPOIS: Final = re.compile(
@@ -239,6 +246,9 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
         elegiveis = tuple(o for o in elegiveis if not o.id.startswith(PREFIXO_DE_RETIRAR))
     if not elegiveis or not frase:
         return ()
+    de_pedidos = elegiveis[0].id.startswith((PREFIXO_DE_ENCOMENDA, PREFIXO_DE_PAGO))
+    if elegiveis[0].id.startswith(PREFIXO_DE_PAGO) and "?" not in texto:
+        frase = _PAGUEI.sub("", frase)
     inteiros = [(o, _limpo(o.rotulo)) for o in elegiveis]
     nucleo = _DEPOIS.sub("", _DEPOIS.sub("", _ANTES.sub("", frase)))
     sem_det = _DETERMINANTE.sub("", nucleo)
@@ -247,6 +257,7 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
             o
             for o, rotulo in inteiros
             if dito == rotulo
+            or (de_pedidos and dito == o.id.partition(":")[2].lower())
             # Um nome cortado ao tecto da linha casa pelo que se ve dele.
             or (o.rotulo.endswith("…") and len(rotulo) >= 8 and dito.startswith(rotulo))
         )
@@ -261,11 +272,12 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
     if posicao is not None and ordenadas:
         if sem_det.isdigit():
             # «o 3» e a terceira linha, ou o «Arroz de 3 kg»: se forem duas, mostram-se as duas.
+            # Um algarismo da referencia de um pedido nao o nomeia: ai so conta a posicao.
             com_ele = re.compile(rf"(?<!\d){sem_det}(?!\d)")
             ditas_por_numero = tuple(
                 o
                 for n, o in enumerate(ordenadas, 1)
-                if n == posicao or com_ele.search(_limpo(o.rotulo))
+                if n == posicao or (not de_pedidos and com_ele.search(_limpo(o.rotulo)))
             )
             return ditas_por_numero or ordenadas
         if posicao == -1:

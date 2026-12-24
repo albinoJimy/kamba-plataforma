@@ -49,6 +49,7 @@ from .arestas import (
     QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
+    TIRAR_OU_MANTER,
 )
 from .carrinho import _carrinho_da_proposta, _linhas_canonicas, _propor_o_carrinho
 from .escolha import _por_dizer_a_quantidade
@@ -67,7 +68,7 @@ _MAXIMO_DE_PROPOSTAS: Final = 3
 #: `cart_id` ao lado que diz de que versao do carrinho e o indice.
 _TOQUE: Final = re.compile(
     r"cart:(?:(?P<mais>mais)"
-    r"|(?P<accao>mudar|alterar|remover):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
+    r"|(?P<accao>mudar|alterar|remover|ver):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
     r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?))"
 )
 
@@ -96,7 +97,7 @@ def toque_do_carrinho(botao: str) -> dict[str, Any] | None:
         return {"accao": "mais", "cart_id": None, "linha": None, "n": None}
     if lido["accao"]:
         linha = None if lido["linha"] is None else int(lido["linha"])
-        if lido["accao"] == "mudar" and linha is not None:
+        if lido["accao"] in ("mudar", "ver") and linha is not None:
             return None
         return {"accao": lido["accao"], "cart_id": lido["cart"], "linha": linha, "n": None}
     n = int(lido["n"])
@@ -473,7 +474,7 @@ async def mostrar_outra_vez(
 async def tratar_toque(
     deps: Dependencias, estado: Mapping[str, Any], toque: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """Um toque do carrinho: mudar, continuar, alterar, remover ou a quantidade."""
+    """Um toque do carrinho: mudar, continuar, manter, alterar, remover ou a quantidade."""
     vencido = _perdeu_se(deps, estado)
     largar = {"cart": None, "stage": "browsing"} if vencido else {}
     if toque["accao"] == "mais":
@@ -496,6 +497,8 @@ async def tratar_toque(
     if toque["cart_id"] != vivo["cart_id"] or (indice is not None and indice >= len(linhas)):
         # A lista e de uma versao anterior (KAM-290): o indice dela podia ser outro artigo.
         return await mostrar_outra_vez(deps, estado, LISTA_ANTIGA)
+    if toque["accao"] == "ver":
+        return await mostrar_outra_vez(deps, estado)
     if toque["accao"] == "mudar":
         return {
             "avisos": _avisos_com(estado, MUDAR_O_QUE),
@@ -592,6 +595,22 @@ async def _fazer(
                     "opcoes": "cart_alterar" if alterar else "cart_remover",
                     "cart_id": vivo["cart_id"],
                     "skus": tuple(str(l["sku"]) for l in linhas),
+                },
+            },
+        }
+    if accao == "duvidar":
+        # KAM-461: a frase nao diz que e para tirar. O carrinho fica como esta ate ao toque.
+        return {
+            "ofertas": (ofertas[sku],),
+            "avisos": _avisos_com(estado, TIRAR_OU_MANTER),
+            "ultima_oferta": {"escolher": "duvidar", "alvo": sku, "em": deps.relogio()},
+            "cart": _renovado(deps, estado),
+            "carrinho_do_turno": {
+                "recusadas": (),
+                "escolha": {
+                    "opcoes": "tirar_ou_manter",
+                    "cart_id": vivo["cart_id"],
+                    "linha": [str(l["sku"]) for l in linhas].index(sku),
                 },
             },
         }

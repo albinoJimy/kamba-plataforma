@@ -238,8 +238,8 @@ class TestContratoDoGrafo(unittest.TestCase):
         self.assertEqual(sorted(tabela.pares() - do_compilado), [], "arestas em falta")
         self.assertEqual(sorted(do_compilado - tabela.pares()), [], "arestas a mais")
 
-    def test_os_nos_sao_vinte_e_quatro_e_os_sentinelas_nao_contam(self) -> None:
-        """**Vinte e quatro desde o KAM-037**, e a conta diz de onde vem cada um.
+    def test_os_nos_sao_vinte_e_seis_e_os_sentinelas_nao_contam(self) -> None:
+        """**Vinte e seis desde o KAM-409**, e a conta diz de onde vem cada um.
 
         O §7.4 fixa vinte e um e continua a fixa-los; os dois do concierge
         (`draft_prepare`, `draft_wait`) vem do bloco do KAM-114 e o do modo
@@ -249,17 +249,26 @@ class TestContratoDoGrafo(unittest.TestCase):
         """
         nos = tabela.nos_do_compilado(self.grafo)
         # Vinte e cinco desde o KAM-220: o `quote_request` do Orcamento expresso.
-        self.assertEqual(len(nos), 25)
+        # Vinte e seis desde o KAM-409: o `payment_resume` do «Retomar pagamento».
+        self.assertEqual(len(nos), 26)
         do_concierge = ("draft_prepare", "draft_wait")
         do_degradado = ("degraded_menu",)
         do_orcamento = ("quote_request",)
+        da_consulta = ("payment_resume",)
         self.assertEqual(sorted(n for n in tabela.NOS if n.startswith("draft_")), sorted(do_concierge))
         self.assertEqual(
             sorted(n for n in tabela.NOS if n.startswith("degraded_")),
             sorted(do_degradado),
         )
         self.assertEqual(
-            len([n for n in tabela.NOS if n not in do_concierge + do_degradado + do_orcamento]), 21
+            len(
+                [
+                    n
+                    for n in tabela.NOS
+                    if n not in do_concierge + do_degradado + do_orcamento + da_consulta
+                ]
+            ),
+            21,
         )
         self.assertEqual(nos, frozenset(tabela.NOS))
         # A mutacao `os sentinelas do LangGraph passam a contar como nos` do
@@ -269,8 +278,8 @@ class TestContratoDoGrafo(unittest.TestCase):
         self.assertNotIn(START, nos)
         self.assertNotIn(END, nos)
 
-    def test_cinquenta_arestas_e_as_das_linhas_27_e_34_do_73(self) -> None:
-        """Cinquenta arestas, e as linhas do §7.3 que carregam mais do que uma.
+    def test_cinquenta_e_duas_arestas_e_as_das_linhas_27_e_34_do_73(self) -> None:
+        """Cinquenta e duas arestas (as ultimas, do KAM-409), e as linhas do §7.3 que carregam mais do que uma.
 
         O criterio 1 escreve «as 39 arestas da tabela de §7.3» e a tabela tem 39
         **linhas** e 42 arestas: a linha 27 carrega duas e a 34 tres. Desde o
@@ -278,8 +287,8 @@ class TestContratoDoGrafo(unittest.TestCase):
         de 2026-12-19), e as contagens por banda e o conjunto de antes estao no
         `test_esqueleto`; as arestas dessas duas linhas medem-se aqui pelo nome.
         """
-        self.assertEqual(len(tabela.ARESTAS), 50)
-        self.assertEqual(len(tabela.pares()), 50, "ha duas arestas iguais na tabela")
+        self.assertEqual(len(tabela.ARESTAS), 52)
+        self.assertEqual(len(tabela.pares()), 52, "ha duas arestas iguais na tabela")
         directas = set(esqueleto.directas(tabela.ARESTAS))
         # A linha 27: duas, e sao do `TRABALHO` (tipo `info`).
         self.assertLessEqual({("order_status", "compose"), ("tools_info", "compose")}, directas)
@@ -1530,7 +1539,7 @@ class TestOutrosNos(unittest.TestCase):
             "handoff_motivo": "pedido_humano",
             "intent": "humano",
         }
-        resumo = nos_mod._resumo(estado)
+        resumo = nos_mod._resumo(estado, 0.0)
         self.assertIn("motivo=pedido_humano", resumo)
         self.assertNotIn("923456789", resumo)
 

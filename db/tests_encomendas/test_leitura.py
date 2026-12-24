@@ -196,6 +196,7 @@ class TestAListagemDeEncomendas(ComEncomendas):
         limite=LIMITE_POR_OMISSAO,
         desde=None,
         ate=None,
+        nao_concluidas=False,
     ):
         at, ident = cursor if cursor is not None else (None, None)
         return _no_app(
@@ -209,6 +210,7 @@ class TestAListagemDeEncomendas(ComEncomendas):
             desde,
             ate,
             limite,
+            nao_concluidas,
         )
 
     def test_o_coalesce_do_estado_nao_corta_nenhuma_linha(self) -> None:
@@ -336,6 +338,18 @@ class TestAListagemDeEncomendas(ComEncomendas):
         self.assertEqual(
             {str(l["id"]) for l in self._listar(ate="2026-11-09T23:00:00Z")}, {antes}
         )
+
+    def test_as_nao_concluidas_filtram_se_antes_do_limite(self) -> None:
+        """KAM-409: `$9`. Uma em aberto, mais antiga do que duas concluidas, cabe no `LIMIT 1`."""
+        aberta = self.criar_encomenda(self.tenant, self.contacto, criado_at="2026-11-09T10:00:00+00:00")
+        for hora in ("11", "12"):
+            fechada = self.criar_encomenda(
+                self.tenant, self.contacto, criado_at=f"2026-11-09T{hora}:00:00+00:00"
+            )
+            self.levar_a(self.tenant, fechada, "cancelada")
+        lidas = self._listar(contacto=self.contacto, limite=1, nao_concluidas=True)
+        self.assertEqual([str(l["id"]) for l in lidas], [aberta])
+        self.assertEqual(len(self._listar(contacto=self.contacto)), 3)
 
     def test_o_intervalo_conta_antes_do_limite(self) -> None:
         """O defeito que o KAM-099 deixou: a linha do intervalo fora da primeira pagina.

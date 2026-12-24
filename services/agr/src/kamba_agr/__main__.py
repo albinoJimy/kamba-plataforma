@@ -104,6 +104,7 @@ from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
+from .encomendas_abertas import EncomendasAbertas
 from .opcoes_abertas import leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
@@ -415,6 +416,10 @@ VARIAVEL_DAS_VARIAS_LINHAS = "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
 #: `ligada` o liga, e so com a `VARIAVEL_DA_JORNADA`, que e quem mostra as listas.
 VARIAVEL_DO_TRADUTOR = "KAMBA_TRADUTOR_DE_ESCOLHAS"
 
+#: KAM-409. A consulta das encomendas por concluir: perguntar por um pedido sem dizer qual
+#: mostra os do contacto, e o «paguei» com varios por pagar tambem. So `ligada` a liga, e so
+#: com os textos aprovados pelo fundador.
+VARIAVEL_DA_CONSULTA_DA_ENCOMENDA = "KAMBA_CONSULTA_DA_ENCOMENDA"
 #: KAM-397. O ponto de levantamento no carrinho, na confirmacao e na informacao da loja: so
 #: `ligada` o liga, e so com as duas flags de que precisa. Desligada por omissao: **uma loja sem
 #: ponto nenhum deixa de poder registar encomendas**, pelo que a loja configura-se antes, e os
@@ -1130,6 +1135,11 @@ def main() -> int:
     pagamento_depois_do_registo = (
         os.environ.get(VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO, "") == "ligada"
     )
+    # A cobranca de uma encomenda: para o consumidor de eventos (KAM-284) e para o «Retomar
+    # pagamento» do Vendedor (KAM-409).
+    encomendas_pelo_com = (
+        None if cliente_do_com is None else EncomendaPeloCom(cliente_do_com)
+    )
     portas_do_grafo = {
         "tools": tools,
         # KAM-224: a resposta do turno grava-se na `agent_replies` e sai como
@@ -1209,6 +1219,12 @@ def main() -> int:
         # Emenda ao KAM-318: a mesma flag do executor do `declarar_pagamento`,
         # para o `order_status` declarar a referencia depois de um «qual pedido?».
         "paguei_escolhe_o_pedido": paguei_escolhe_o_pedido,
+        # KAM-409 (a primeira tambem e do KAM-460: o «cancelar» diz que encomendas continuam). Sem COM ficam por ligar.
+        "encomendas_abertas": None
+        if cliente_do_com is None
+        else EncomendasAbertas(cliente_do_com),
+        "encomenda_a_pagar": encomendas_pelo_com,
+        "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
     try:
         grafos_do_processo = compilar(
@@ -1290,9 +1306,6 @@ def main() -> int:
     # `order` e a cobranca da referencia, sem telefone. Sem COM ficam as
     # omissoes que levantam, e a escada leva a entrega a DLQ.
     conversas_de_eventos = evt.LeitorDeConversas(ligar_para_eventos)
-    encomendas_pelo_com = (
-        None if cliente_do_com is None else EncomendaPeloCom(cliente_do_com)
-    )
     consumidor_de_eventos = None if not subscricoes else evt.ConsumidorDeEventos(
         tabela=subscricoes,
         trancas=trancas,
