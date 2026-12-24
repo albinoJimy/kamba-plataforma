@@ -285,8 +285,8 @@ textos:
   # so com KAMBA_CONSULTA_DA_ENCOMENDA=ligada (ligada no compose de staging), menos os dois
   # ultimos, que respondem a um toque num botao que ja esteja no ecra.
   - id: vendedor_consulta_sem_pedidos
-    texto: "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, envie-me a referência dele."
-    accao_seguinte: "enviar a referência de um pedido já fechado"
+    texto: "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, envie-me a referência dele. Se precisar de ajuda, pode falar com um colega da loja."
+    accao_seguinte: "enviar a referência de um pedido já fechado, ou tocar em «Falar com um colega»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.sem_pedidos"
 
@@ -307,6 +307,12 @@ textos:
     accao_seguinte: "escolher na lista o pedido que pagou, ou enviar a referência"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.qual_pagou"
+
+  - id: vendedor_consulta_um_de_cada_vez
+    texto: "Só consigo registar um pagamento de cada vez. Escolha primeiro um dos pedidos na lista."
+    accao_seguinte: "escolher na lista da mesma mensagem um dos pedidos que pagou"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.um_de_cada_vez"
 
   - id: vendedor_consulta_prazo_passou
     texto: "O prazo para pagar este pedido já passou. Prefere falar com um colega da loja?"

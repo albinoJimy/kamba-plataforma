@@ -21,7 +21,8 @@ from kamba_agr.tls.erros import NOT_FOUND, TOOL_NOT_ALLOWED, UPSTREAM_DOWN, Fact
 from kamba_agr.tls.pagamento_manual import DECLARADO, QUAL_PEDIDO
 from kamba_agr.validador import render
 from kamba_agr.validador.veredicto import validar
-from kamba_agr.verticais.vendedor import arestas, textos
+from kamba_agr.verticais.vendedor import arestas, escolha, pos_venda, textos
+from kamba_agr.verticais.vendedor import leitura as leitura_do_texto
 from kamba_agr.verticais.vendedor.apoio import Dependencias
 from kamba_agr.verticais.vendedor.grafo import build_graph
 from langgraph.checkpoint.memory import InMemorySaver
@@ -236,6 +237,33 @@ class TestConsulta(unittest.TestCase):
         c.diz("o segundo")
         self.assertIn("Pedido 12345KZS\n", c.ecra)
 
+    def test_as_perguntas_de_todos_os_dias_chegam_a_consulta(self) -> None:
+        for frase in (
+            "quero saber dos meus pedidos", "as minhas encomendas", "meus pedidos",
+            "consultar encomenda", "estado do pedido", "tenho pedidos pendentes?",
+            "a minha encomenda da PS5 já saiu?", "e a minha encomenda do Galaxy S24?",
+        ):
+            with self.subTest(frase):
+                c = Conversa(A)
+                c.diz(frase)
+                self.assertIn("Pedido K7Q2M9XA\n", c.ecra)
+        for frase in ("fazem encomendas?", "quero encomendar uma camisa", "aceitam pedidos ao domingo?"):
+            with self.subTest(frase):
+                self.assertNotEqual(leitura_do_texto.intencao_por_regras(frase), "encomenda")
+
+    def test_uma_referencia_so_de_letras_responde_a_lista(self) -> None:
+        for frase in ("HJKMNPQR", "hjkmnpqr", "o HJKMNPQR"):
+            with self.subTest(frase):
+                c = Conversa(A, aberta("HJKMNPQR"), tradutor=True, jornada=True)
+                c.diz(self.PERGUNTA)
+                c.diz(frase)
+                self.assertIn("Pedido HJKMNPQR\n", c.ecra)
+
+    def test_depois_de_nao_haver_pedidos_uma_palavra_e_uma_pesquisa(self) -> None:
+        estado = {"messages": [{"role": "assistant", "content": T["sem_pedidos"]}]}
+        self.assertFalse(pos_venda.da_o_numero_do_pedido(estado, "mercedes", None))
+        self.assertTrue(pos_venda.da_o_numero_do_pedido(estado, "HJKMNPQR", None))
+
     def test_a_opcao_do_menu_nao_le_uma_frase_de_outro_turno(self) -> None:
         c = Conversa(A, tools=Tools(DECLARADO))
         c.diz("ja paguei")
@@ -398,7 +426,57 @@ class TestOPagueiComVariosPedidos(unittest.TestCase):
         c = self._pagou(tools_permitidas=("get_order_status",))
         c.toca("pago:K7Q2M9XA")
         self.assertIn("Pedido K7Q2M9XA\n", c.ecra)
-        self.assertEqual(c.botoes[0], "pagar:K7Q2M9XA")
+        # A quem diz que pagou nao se oferece pagar outra vez.
+        self.assertEqual(c.botoes, ("falar_com_humano",))
+
+    def test_um_algarismo_da_referencia_nao_escolhe_o_pedido(self) -> None:
+        c = self._pagou(A, B, tradutor=True, jornada=True)
+        antes = len(c.tools.chamadas)
+        for fora in ("7", "9", "o 7"):
+            with self.subTest(fora):
+                c.diz(fora)
+                self.assertEqual(len(c.tools.chamadas), antes)
+        c = self._pagou(A, B, tradutor=True, jornada=True)
+        c.diz("2")  # o «2» tambem esta dentro de K7Q2M9XA
+        self.assertEqual(c.tools.de("declarar_pagamento")[-1], {"pedido": "12345KZS"})
+
+    def test_paguei_o_segundo_declara_esse(self) -> None:
+        c = self._pagou(A, B, tradutor=True, jornada=True)
+        c.diz("paguei o segundo")
+        self.assertEqual(c.tools.de("declarar_pagamento")[-1], {"pedido": "12345KZS"})
+        # Respondida a pergunta, a lista antiga ja nao declara outro.
+        aberta = escolhas.Aberta((escolhas.Opcao("pago:K7Q2M9XA", "Pedido K7Q2M9XA"),), True)
+        self.assertEqual(escolha.opcoes_que_o_texto_escolhe(c.deps, {}, "o primeiro", aberta), ())
+
+    def test_paguei_os_dois_diz_que_e_um_de_cada_vez(self) -> None:
+        c = self._pagou(A, B, tradutor=True, jornada=True)
+        c.diz("paguei os dois")
+        self.assertIn(T["um_de_cada_vez"], c.ecra)
+        self.assertEqual(len(c.lista), 3)
+        c.diz("K7Q2M9XA")
+        self.assertEqual(c.tools.de("declarar_pagamento")[-1], {"pedido": "K7Q2M9XA"})
+
+    def test_com_o_com_em_baixo_o_toque_declara_na_mesma(self) -> None:
+        c = self._pagou(A, B)
+        c.encomendas.lidas = None
+        final = c.toca("pago:12345KZS")
+        self.assertEqual(final["avisos"], (arestas.PAGAMENTO_DECLARADO,))
+        self.assertIsNone(final["pedido_por_escolher"])
+
+    def test_uma_avaria_nao_gasta_a_pergunta(self) -> None:
+        c = self._pagou(A, B)
+        c.encomendas.lidas = None
+        c.tools.declarar, c.tools.estados = QUAL_PEDIDO, {"12345KZS": "em_baixo"}
+        self.assertIsNotNone(c.toca("pago:12345KZS")["pedido_por_escolher"])
+        c.tools.declarar = self._declarar
+        c.diz("12345KZS")
+        self.assertIn(F[arestas.PAGAMENTO_DECLARADO], c.ecra)
+
+    def test_paguei_sem_pedidos_abertos_tem_a_saida_do_colega(self) -> None:
+        c = Conversa()
+        c.diz("ja paguei")
+        self.assertIn(T["sem_pedidos"], c.ecra)
+        self.assertEqual(c.botoes, ("falar_com_humano",))
 
     def test_sem_dois_por_pagar_fica_a_pergunta_escrita(self) -> None:
         c = self._pagou(A, C)

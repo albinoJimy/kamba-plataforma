@@ -278,7 +278,7 @@ TEXTOS_DAS_ESCOLHAS: Final = {
 TEXTOS_DA_CONSULTA: Final = {
     "sem_pedidos": (
         "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, "
-        "envie-me a referência dele."
+        "envie-me a referência dele. Se precisar de ajuda, pode falar com um colega da loja."
     ),
     "escolha_o_pedido": "Tem mais de um pedido por concluir. Qual quer ver?",
     "ha_mais_pedidos": (
@@ -288,6 +288,10 @@ TEXTOS_DA_CONSULTA: Final = {
     "qual_pagou": (
         "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na "
         "lista, envie-me a referência."
+    ),
+    # Depois de «paguei os dois»: cada pagamento declara-se com um toque.
+    "um_de_cada_vez": (
+        "Só consigo registar um pagamento de cada vez. Escolha primeiro um dos pedidos na lista."
     ),
     # Estes dois saem com o botao do colega.
     "prazo_passou": (

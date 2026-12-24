@@ -66,6 +66,7 @@ _DECLARADAS: Final = (
             "falha_de_momento",
             "prazo_passou",
             "pagamento_indisponivel",
+            "sem_pedidos",
         ),
     ),
     Pergunta("menu"),
@@ -80,7 +81,7 @@ _DECLARADAS: Final = (
         "pedido_pago",
         LISTA,
         "cada linha leva o estado e o total, que um botão não mostra",
-        textos=("qual_pagou",),
+        textos=("qual_pagou", "um_de_cada_vez"),
     ),
     Pergunta("pedido_accoes", efeito=True),
     # As de texto livre.
@@ -108,7 +109,7 @@ _DECLARADAS: Final = (
         "referencia_do_pedido",
         TEXTO,
         "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
-        textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado", "sem_pedidos"),
+        textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
     ),
     Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
 )

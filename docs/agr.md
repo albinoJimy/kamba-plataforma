@@ -1290,7 +1290,9 @@ sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por conclui
 - **«Retomar pagamento» só num pedido `aguarda_pagamento`.** Volta a mostrar a cobrança que já existe (a referência
   Multicaixa, ou as instruções da conta), lida nesse instante. Não cria outra. Passado o prazo, di-lo e oferece um colega.
 - **O «paguei» com dois ou mais por pagar** mostra essa lista no lugar da pergunta escrita. O toque declara o pagamento
-  desse pedido; se a cobrança não for das que se declaram, mostra o pedido.
+  desse pedido; se a cobrança não for das que se declaram, mostra o pedido, sem voltar a oferecer o pagamento a quem
+  diz que pagou. Escrever «o segundo» ou «paguei o segundo» vale o mesmo, só enquanto a pergunta estiver por responder.
+  «Paguei os dois» recebe «um de cada vez». Um algarismo solto é a posição, nunca um pedaço da referência.
 - **O número que volta num toque procura-se nas encomendas deste contacto.** O de outra pessoa é «não encontrei».
 - **As concluídas não aparecem**; perguntar por uma pela referência responde como antes.
 

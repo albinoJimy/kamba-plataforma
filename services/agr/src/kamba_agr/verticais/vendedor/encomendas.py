@@ -90,13 +90,17 @@ def _facts(deps: Dependencias, encomendas: Sequence[EncomendaAberta]) -> tuple[F
     return tuple(facts)
 
 
-def uma(deps: Dependencias, encomenda: EncomendaAberta) -> dict[str, Any]:
-    """O detalhe de uma encomenda: o `compose` escreve-o de `draft.dados`."""
+def uma(deps: Dependencias, encomenda: EncomendaAberta, *, pagou: bool = False) -> dict[str, Any]:
+    """O detalhe de uma encomenda: o `compose` escreve-o de `draft.dados`.
+
+    A quem acabou de dizer que pagou (`pagou`) nao se oferece pagar outra vez: a confirmacao de
+    uma referencia Multicaixa pode ainda vir a caminho.
+    """
     consulta = {
         "encomenda": encomenda.order_id,
         "numero": encomenda.numero_publico,
         "com_total": encomenda.total_minor is not None,
-        "por_pagar": encomenda.estado == POR_PAGAR,
+        "por_pagar": encomenda.estado == POR_PAGAR and not pagou,
     }
     return {
         "facts": _facts(deps, (encomenda,)),
@@ -105,12 +109,12 @@ def uma(deps: Dependencias, encomenda: EncomendaAberta) -> dict[str, Any]:
 
 
 def lista(
-    deps: Dependencias, encomendas: Sequence[EncomendaAberta], *, pagou: bool = False
+    deps: Dependencias, encomendas: Sequence[EncomendaAberta], *, pagou: bool = False, repetida: bool = False
 ) -> dict[str, Any]:
     """A lista para escolher: ver o pedido, ou (`pagou`) dizer qual se pagou."""
     mostradas = tuple(encomendas[:MAXIMO_NA_LISTA])
     if pagou:
-        texto = "qual_pagou"
+        texto = "um_de_cada_vez" if repetida else "qual_pagou"
     else:
         texto = "escolha_o_pedido" if len(mostradas) == len(encomendas) else "ha_mais_pedidos"
     consulta = {
