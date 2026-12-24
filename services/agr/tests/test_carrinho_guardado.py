@@ -558,7 +558,7 @@ class TestLembrete(ComCarrinhoGuardado):
                 self.diz(texto)
                 self.assertTrue(self.texto.startswith(GUARDADO), self.texto)
                 self.assertEqual(self.com.quantas("/internal/create-order"), 0)
-        for texto in ("não, obrigado", "Já não quero", "não quero", "não"):
+        for texto in ("não, obrigado", "Já não quero", "não quero", "não", "largar", "esvaziar", "Esvaziar, por favor"):
             with self.subTest(texto):
                 self.nova_conversa(_loja())
                 self.deixar_a_meio()
@@ -671,7 +671,8 @@ class TestLeitura(unittest.TestCase):
             self.assertFalse(pede_o_carrinho(outra), outra)
 
     def test_a_resposta_ao_lembrete_e_a_mensagem_inteira(self) -> None:
-        for outra in ("sim, mas quanto custa?", "não sei", "agora não", "quero uma camisa", "obrigado", "quero falar com alguém"):
+        for outra in ("sim, mas quanto custa?", "não sei", "agora não", "quero uma camisa", "obrigado", "quero falar com alguém",
+                      "não esvazies"):
             self.assertIsNone(resposta_ao_lembrete(outra), outra)
 
     def test_largar_o_carrinho_nao_e_falar_de_um_carrinho_da_loja(self) -> None:
