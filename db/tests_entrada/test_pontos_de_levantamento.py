@@ -8,6 +8,7 @@ uma leitura presa numa tranca, e o ponto que muda entre as duas transaccoes da c
 from __future__ import annotations
 
 import concurrent.futures
+import datetime
 import time
 import unittest
 
@@ -36,6 +37,21 @@ class TestPontosDeLevantamento(EncomendasDoCom):
         }, actor="dono")
         self.assertEqual(codigo, 200, f"{resposta}{self.com.diagnostico()}")
         return resposta["valor"]
+
+    def marcar(self, *pontos: str, horas: str | None = "", dias: int = 1, daqui_a: int = 0) -> tuple[int, dict]:
+        """Hoje e os dias seguintes, na data de Luanda. Sem horas, fechado; a `None`, desmarcados."""
+        # A data le-se uma vez por ensaio: a meia-noite podia cair entre marcar e desmarcar.
+        self.hoje = getattr(self, "hoje", None) or (
+            datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)).date()
+        hoje = self.hoje + datetime.timedelta(days=daqui_a)
+        ate = hoje + datetime.timedelta(days=dias - 1)
+        return self.chamar(
+            "mark-pickup-days", {"pontos": list(pontos), "de": str(hoje), "ate": str(ate), "horas": horas}, actor="dono")
+
+    @staticmethod
+    def dia_de(pronto_desde: str) -> datetime.date:
+        instante = datetime.datetime.fromisoformat(pronto_desde.replace("Z", "+00:00"))
+        return (instante + datetime.timedelta(hours=1)).date()
 
     def propor(self, **campos) -> dict:
         """O que o AGR pede com a flag dele ligada: o carrinho, e onde se levanta."""
@@ -176,6 +192,56 @@ class TestPontosDeLevantamento(EncomendasDoCom):
         self.assertEqual((codigo, resposta["motivo"]), (400, "loja_sem_pontos"))
         self.assertEqual(self.recibos(), ["falhada"])
         self.assert_nada_criado()
+
+    # KAM-474: os dias marcados
+
+    def test_um_dia_fechado_muda_a_previsao_e_desmarcado_volta(self) -> None:
+        antes = self.propor()["levantamento"]["prontoDesde"]
+        codigo, marcado = self.marcar(self.ponto, dias=3)
+        self.assertEqual(codigo, 200, marcado)
+        [periodo] = marcado["valor"]["pontos"][0]["diasMarcados"]
+        self.assertEqual(self.marcar(self.ponto, dias=3)[1]["valor"]["pontos"][0]["versao"], 2, "repetir nao escreve")
+        fechada = self.propor()["levantamento"]
+        self.assertEqual(fechada["diasMarcados"], [periodo])
+        ate = datetime.date.fromisoformat(periodo[11:21])
+        self.assertEqual(self.dia_de(fechada["prontoDesde"]), ate + datetime.timedelta(days=1))
+        self.assertEqual(self.marcar(self.ponto, dias=3, horas=None)[0], 200)
+        self.assertLess(self.propor()["levantamento"]["prontoDesde"][:16], fechada["prontoDesde"][:16])
+        self.assertGreaterEqual(self.propor()["levantamento"]["prontoDesde"][:16], antes[:16])
+
+    def test_permanente_fechada_dois_meses_sai_sem_previsao(self) -> None:
+        # Dois periodos: um so acabava no ultimo dia que a previsao procura, e perto da meia-noite falhava.
+        self.assertEqual(self.marcar(self.ponto, dias=60)[0], 200)
+        self.assertEqual(self.marcar(self.ponto, dias=60, daqui_a=60)[0], 200)
+        onde = self.propor()["levantamento"]
+        self.assertIsNone(onde["prontoDesde"])
+        self.assertEqual(len(onde["diasMarcados"]), 2)
+
+    def test_parcial_um_ponto_de_outra_loja_e_nenhum_se_marca(self) -> None:
+        outra_loja = factories.tenant(self.cursor)
+        self.cursor.execute(
+            "INSERT INTO platform.pickup_points (tenant_id, nome, endereco, horario, preparacao_min, actor_type, actor_id) "
+            "VALUES (%s, 'Viana', 'Estrada de Viana', %s, 1, 'owner', 'd') RETURNING id::text", (outra_loja, SEMPRE))
+        alheio = self.cursor.fetchone()[0]
+        self.assertEqual(self.marcar(self.ponto, alheio)[0], 404)
+        self.cursor.execute(
+            "SELECT count(*) FROM platform.pickup_points WHERE tenant_id = ANY(%s::uuid[]) AND dias_marcados <> '{}'",
+            ([self.tenant, outra_loja],))
+        self.assertEqual(self.cursor.fetchone()[0], 0)
+
+    def test_concorrente_o_dono_fecha_o_dia_e_a_confirmacao_leva_a_data_nova(self) -> None:
+        corpo = self.para_levantar()
+        codigo, resposta = self._criar_com_o_dono_a_meio(
+            corpo, lambda: self.assertEqual(self.marcar(self.ponto)[0], 200))
+        self.assertEqual(codigo, 200, resposta)
+        onde = resposta["valor"]["levantamento"]
+        [periodo] = onde["diasMarcados"]
+        self.assertGreater(str(self.dia_de(onde["prontoDesde"])), periodo[11:21])
+
+    def test_a_pagina_do_dono_conta_as_encomendas_por_levantar(self) -> None:
+        self.criar(self.para_levantar())
+        codigo, lista = self.chamar("pickup-points", {"todos": True}, actor="dono")
+        self.assertEqual((codigo, lista["valor"]["porLevantar"]), (200, {self.ponto: 1}))
 
     def test_quem_nao_pede_o_ponto_continua_a_vender(self) -> None:
         base = self.confirmacao()

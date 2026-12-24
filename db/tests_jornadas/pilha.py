@@ -225,6 +225,10 @@ class ChatwootFalso:
 class Pilha:
     """Os processos, a semente e as portas. Uma por suite: ver `pilha()`."""
 
+    #: A loja, e a conta de atendimento dela; a `PilhaDaLoja` (KAM-473) troca as duas.
+    LOJA = semente
+    CONTA = CONTA_DO_CHATWOOT
+
     def __init__(self) -> None:
         exigir_ambiente()
         if node.na_rede():
@@ -234,6 +238,8 @@ class Pilha:
             )
         preparar_base()
         self.processos: list[node.Processo] = []
+        #: O ambiente com que cada processo arrancou, pelo rotulo.
+        self.ambientes: dict[str, dict[str, str]] = {}
         self.admin = ligacao.ligar("admin")
         self.admin.autocommit = True
         self.chatwoot = ChatwootFalso()
@@ -249,9 +255,9 @@ class Pilha:
             "KAMBA_SECRET_AGR_INTERNAL_TOKEN": secrets.token_hex(16),
             "KAMBA_SECRET_HND_INTERNAL_TOKEN": secrets.token_hex(16),
             "KAMBA_SECRET_COM_INTERNAL_TOKEN": secrets.token_hex(16),
-            _segredo(f"chatwoot_bot_token/{semente.TENANT}"): secrets.token_hex(16),
-            _segredo(f"chatwoot_user_token/{semente.TENANT}"): secrets.token_hex(16),
-            _segredo(f"chatwoot_bot_secret/{semente.TENANT}"): self.segredo_do_bot,
+            _segredo(f"chatwoot_bot_token/{self.LOJA.TENANT}"): secrets.token_hex(16),
+            _segredo(f"chatwoot_user_token/{self.LOJA.TENANT}"): secrets.token_hex(16),
+            _segredo(f"chatwoot_bot_secret/{self.LOJA.TENANT}"): self.segredo_do_bot,
         }
         try:
             self._semear(pepper.split(":", 1)[0])
@@ -262,14 +268,26 @@ class Pilha:
 
     # -- a semente -------------------------------------------------------
 
+    def _semear_a_loja(self, como, kid: str) -> None:
+        semente.semear_base(como, kid)
+        semente.conferir_base(como)
+
+    def _flags(self, rotulo: str) -> dict[str, str]:
+        """O que um processo leva por cima do ambiente da pilha. Aqui, nada."""
+        return {}
+
+    def _ambiente_de(self, rotulo: str, extra: dict[str, str]) -> dict[str, str]:
+        self.ambientes[rotulo] = {**self.ambiente, **extra, **self._flags(rotulo)}
+        return self.ambientes[rotulo]
+
     def _semear(self, kid: str) -> None:
-        with semente.ligacoes() as como:
-            semente.semear_base(como, kid)
-            semente.conferir_base(como)
+        with self.LOJA.ligacoes() as como:
+            self._semear_a_loja(como, kid)
             with como("batch") as c:
                 c.execute(
                     "INSERT INTO platform.consent_texts (version, purpose, texto, hash, vigente_desde) "
-                    "VALUES (%s, 'transacao', %s, sha256(convert_to(%s, 'UTF8')), now() - interval '1 day')",
+                    "VALUES (%s, 'transacao', %s, sha256(convert_to(%s, 'UTF8')), now() - interval '1 day') "
+                    "ON CONFLICT DO NOTHING",  # o texto e de todas as lojas, e ha duas pilhas na mesma base
                     (VERSAO_DO_AVISO, TEXTO_DO_AVISO, TEXTO_DO_AVISO),
                 )
             with como("app") as c:
@@ -278,31 +296,31 @@ class Pilha:
                     " bot_id, provider_user_id, token_ref, user_token_ref) "
                     "VALUES (%s, 'chatwoot', %s, %s, %s, %s, %s, %s)",
                     (
-                        semente.TENANT,
-                        CONTA_DO_CHATWOOT["account_id"],
-                        CONTA_DO_CHATWOOT["inbox_id"],
-                        CONTA_DO_CHATWOOT["bot_id"],
-                        CONTA_DO_CHATWOOT["provider_user_id"],
-                        f"chatwoot_bot_token/{semente.TENANT}",
-                        f"chatwoot_user_token/{semente.TENANT}",
+                        self.LOJA.TENANT,
+                        self.CONTA["account_id"],
+                        self.CONTA["inbox_id"],
+                        self.CONTA["bot_id"],
+                        self.CONTA["provider_user_id"],
+                        f"chatwoot_bot_token/{self.LOJA.TENANT}",
+                        f"chatwoot_user_token/{self.LOJA.TENANT}",
                     ),
                 )
         cifrado = subprocess.run(
             ["node", "--input-type=module", "-e", _CIFRAR],
             cwd=RAIZ / "services" / "worker-canal",
-            env={**os.environ, **self.ambiente, "JORNADA_TENANT": semente.TENANT, "JORNADA_TOKEN": TOKEN_DO_CANAL},
+            env={**os.environ, **self.ambiente, "JORNADA_TENANT": self.LOJA.TENANT, "JORNADA_TOKEN": TOKEN_DO_CANAL},
             capture_output=True,
             text=True,
             timeout=120,
         )
         if cifrado.returncode != 0 or not cifrado.stdout.strip():
             raise AssertionError(f"o token do canal nao se cifrou: {cifrado.stderr[-400:]}")
-        self.ambiente[semente.VARIAVEL_DO_CANAL] = cifrado.stdout.strip()
+        self.ambiente[self.LOJA.VARIAVEL_DO_CANAL] = cifrado.stdout.strip()
 
     # -- os processos ----------------------------------------------------
 
     def _node(self, pasta: str, guiao: str, extra: dict[str, str], rotulo: str, porta: int) -> node.Processo:
-        processo = node.lancar(pasta, guiao, {**self.ambiente, **extra}, rotulo, porta=porta)
+        processo = node.lancar(pasta, guiao, self._ambiente_de(rotulo, extra), rotulo, porta=porta)
         self.processos.append(processo)
         return processo
 
@@ -428,15 +446,14 @@ class Pilha:
         metricas = porta_livre()
         gwy = node.lancar(
             "services/gwy", "src/server.ts",
-            {
-                **self.ambiente,
+            self._ambiente_de("gwy", {
                 "KAMBA_AMBIENTE": "dev",
                 "KAMBA_SECRET_META_APP_SECRET": self.app_secret,
                 "KAMBA_SECRET_META_VERIFY_TOKEN": secrets.token_hex(8),
                 "PORT": str(self.porta_do_gwy),
                 "GWY_METRICS_PORT": str(metricas),
                 "HOST": "127.0.0.1",
-            },
+            }),
             "gwy",
             porta=self.porta_do_gwy,
             porta_das_metricas=metricas,
@@ -447,7 +464,9 @@ class Pilha:
     def _lancar_o_agr(self) -> node.Processo:
         self.agr = lancar_python(
             "kamba_agr",
-            {**self.ambiente, "PORT": str(self.porta_do_agr), "HOST": "127.0.0.1", "KAMBA_HND_URL": self._hnd},
+            self._ambiente_de(
+                "agr", {"PORT": str(self.porta_do_agr), "HOST": "127.0.0.1", "KAMBA_HND_URL": self._hnd}
+            ),
             "agr",
             self.porta_do_agr,
         )

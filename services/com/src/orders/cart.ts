@@ -98,6 +98,7 @@ import {
 import type { TaxaDaEntrega } from "../entregas/index.ts";
 import type { LevantamentoDoRascunho } from "../levantamento/index.ts";
 import type { MeioDePagamento } from "../meios/index.ts";
+import type { PrazoDoMeio } from "../meios/prazos.ts";
 import type { RepoDoTenant } from "./transition.ts";
 
 /** Os dois valores de `origem_preco` (dicionário §3.40). Lista **fechada**. */
@@ -195,6 +196,8 @@ export interface Proposta {
   readonly levantamento: LevantamentoDoRascunho | null;
   /** Por onde se pode pagar (KAM-400). Ausente se não se pediu ou se a escolha está desligada. */
   readonly meios?: readonly MeioDePagamento[];
+  /** Quanto tempo há para pagar, por meio (KAM-398). Ausente se não se pediu ou sem a flag. */
+  readonly prazos?: readonly PrazoDoMeio[];
   /** O `subtotalMinor` mais a taxa. */
   readonly totalMinor: bigint;
   readonly currency: string;

@@ -85,6 +85,7 @@ from typing import Any, Final
 from .. import metricas as metricas_mod
 from ..llm.erros import FalhaDeMinimizacao
 from . import detector as detector_mod
+from .detector import PADRAO_DE_NIF
 from . import negocio
 from . import catalogo as catalogo_mod
 from .catalogo import CatalogoVazio, PortaDeCatalogo
@@ -361,16 +362,15 @@ class ContextoDeMinimizacao:
     mapa: Mapa = dataclasses.field(default_factory=Mapa)
     #: Os nomes que sao *facts* do catalogo (criterio 5), na forma dobrada.
     do_catalogo: frozenset[str] = frozenset()
-    #: O padrao do NIF. `None` significa «o NIF nao e detectado por padrao
-    #: proprio» — ver o `detector.PADRAO_DE_NIF`.
-    padrao_de_nif: re.Pattern[str] | None = None
+    #: O padrao do NIF, ligado por omissao desde o KAM-394. `None` desliga-o.
+    padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF
 
 
 def contexto_de(
     estado: dict[str, Any],
     *,
     catalogo: PortaDeCatalogo | None = None,
-    padrao_de_nif: re.Pattern[str] | None = None,
+    padrao_de_nif: re.Pattern[str] | None = PADRAO_DE_NIF,
 ) -> ContextoDeMinimizacao:
     """O contexto a partir de um `ConversaState`. A via que o grafo usa.
 

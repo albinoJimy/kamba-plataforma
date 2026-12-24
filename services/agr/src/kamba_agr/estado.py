@@ -150,6 +150,7 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         # KAM-392. Do turno, como os `avisos`: uma linha recusada ontem ja se explicou.
         "carrinho_do_turno": None,
         "escolha_do_turno": None,
+        "apagar_dados": None,
         "handoff_motivo": None,
         # KAM-283. **O `cart` tambem sai desta tabela, pela razao do `stage` logo
         # abaixo**: o botao `confirm:{cart_id}` chega sempre no turno seguinte ao
@@ -318,6 +319,7 @@ CAMPOS_DO_TURNO: Final = {
     "avisos": (),
     "carrinho_do_turno": None,
     "escolha_do_turno": None,
+    "apagar_dados": None,
     "handoff_motivo": None,
     "admissao": None,
     "draft": None,
@@ -414,6 +416,9 @@ class ConversaState(TypedDict, total=False):
     #: casa com mais do que uma (`repetir`). `None` nos outros turnos, e sempre com a flag
     #: desligada. Do turno (`CAMPOS_DO_TURNO`).
     escolha_do_turno: dict[str, Any] | None
+    #: KAM-394. O que este turno fez ao pedido de apagar os dados do cliente: `perguntar`,
+    #: `apagados`, `por_apagar` ou `fica`. Do turno (`CAMPOS_DO_TURNO`).
+    apagar_dados: str | None
     handoff_motivo: str | None
     #: O carrinho proposto (Vendedor). **Atravessa turnos** (KAM-283), e por isso
     #: fica fora do `CAMPOS_DO_TURNO` e do `estado_inicial`, como o `stage`.
@@ -486,6 +491,10 @@ class ConversaState(TypedDict, total=False):
     #: conversa no turno seguinte ve o que o cliente quis cancelar. A resposta ao cliente so o
     #: le no proprio turno, e cada «cancelar» volta a perguntar ao COM.
     cancelamento_pedido: dict[str, Any] | None
+    #: KAM-394. A pergunta aberta sobre os dados do cliente: `{"passo", "em", "motivo", "notas",
+    #: "mudado_em", "antes"}`. **Nunca leva o que o cliente respondeu.** Atravessa turnos, como o
+    #: `cart`; o `antes` e para o turno que se repete.
+    identificacao: dict[str, Any] | None
     #: KAM-356. A continuacao da paginacao «ver mais» do §6.3:
     #: `{"query", "cursor" (opaco), "total", "em"}`. **Atravessa turnos**, como o
     #: `ultima_oferta`: o botao «ver mais» chega num turno seguinte. Fora do

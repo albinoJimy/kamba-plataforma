@@ -41,6 +41,8 @@ export interface PontoEscolhido {
   readonly endereco: string | null;
   readonly contactoPublico: string | null;
   readonly horario: readonly string[] | null;
+  /** Os dias em que o horário é outro (KAM-474). Ver o `horario.ts`. */
+  readonly diasMarcados: readonly string[] | null;
   readonly prontoDesde: string | null;
 }
 
@@ -72,7 +74,8 @@ function escolhido(ponto: PontoDeLevantamento, agora: Date): PontoEscolhido {
     endereco: ponto.endereco,
     contactoPublico: ponto.contactoPublico,
     horario: ponto.horario,
-    prontoDesde: prontoDesde(ponto.horario, ponto.preparacaoMin, agora)?.toISOString() ?? null,
+    diasMarcados: ponto.diasMarcados,
+    prontoDesde: prontoDesde(ponto, agora)?.toISOString() ?? null,
   };
 }
 
@@ -106,6 +109,6 @@ export async function pontoDaEncomenda(
   const nome = String(linha["levantamento_ponto_nome"]);
   const [lida] = (await lerComPrazo(l, SQL_PONTO_DA_ENCOMENDA, [id])) ?? [];
   return lida === undefined
-    ? { id: String(id), nome, endereco: null, contactoPublico: null, horario: null, prontoDesde: null }
+    ? { id: String(id), nome, endereco: null, contactoPublico: null, horario: null, diasMarcados: null, prontoDesde: null }
     : { ...escolhido(comoPonto(lida), agora), nome };
 }

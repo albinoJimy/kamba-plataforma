@@ -125,6 +125,14 @@ MAXIMO_DO_ID_DE_BOTAO: Final = 256
 TITULOS: Final = {
     "cancelar": "Cancelar",
     "falar_com_humano": "Falar com um colega",
+    # KAM-394, *proposta*. Os ids sao os `BOTAO_*` de baixo.
+    "dados:numero:whatsapp": "Usar este número",
+    "dados:numero:outro": "Outro número",
+    "dados:saltar:segundo_contacto": "Saltar",
+    "dados:saltar:email": "Saltar",
+    "dados:saltar:observacoes": "Saltar",
+    "dados:apagar:sim": "Apagar os dados",
+    "dados:apagar:nao": "Não apagar",
     "menu:pedido": "O meu pedido",
     "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
@@ -189,6 +197,20 @@ TITULO_DE_LARGAR: Final = "Esvaziar carrinho"
 #: chama-se «Manter», e o `cart:retomar:` e o de um carrinho guardado.
 PREFIXO_DE_ABRIR: Final = "cart:abrir:"
 
+#: KAM-398. O resumo final leva «Alterar» no lugar do «Mudar carrinho», e abre a lista do que se
+#: muda no pedido: `cart:rever:` e nao `cart:alterar:`, que e o das quantidades (KAM-392). Os
+#: titulos sao *proposta* ao fundador.
+PREFIXO_DE_REVER: Final = "cart:rever:"
+PREFIXO_DE_MUDAR_O_PONTO: Final = "cart:ponto:"
+TITULO_DE_REVER: Final = "Alterar"
+TITULO_DE_MUDAR_O_PONTO: Final = "Ponto de levantamento"
+TITULO_DO_CARRINHO: Final = "Carrinho"
+
+#: KAM-398. Refazer um pedido que expirou sem pagamento, com o numero publico dele no `id`.
+#: Mostra o carrinho; so o «Confirmar» dele cria a encomenda. Titulo *proposta* ao fundador.
+PREFIXO_DE_REFAZER: Final = "refazer:"
+TITULO_DE_REFAZER: Final = "Refazer pedido"
+
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. Titulo aprovado a 2026-12-24.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
@@ -210,6 +232,16 @@ PREFIXO_DO_MEIO: Final = "meio:"
 #: `forma:{meio}:{numero_publico}` muda-o.
 PREFIXO_DA_FORMA: Final = "forma:"
 TITULO_DA_FORMA: Final = "Mudar pagamento"
+
+
+#: KAM-394. As respostas as perguntas sobre os dados do cliente. O id nunca leva o valor.
+#: Titulos *proposta* ao fundador.
+PREFIXO_DOS_DADOS: Final = "dados:"
+BOTAO_ESTE_NUMERO: Final = "dados:numero:whatsapp"
+BOTAO_OUTRO_NUMERO: Final = "dados:numero:outro"
+PREFIXO_DE_SALTAR: Final = "dados:saltar:"
+BOTAO_APAGAR_DADOS: Final = "dados:apagar:sim"
+BOTAO_NAO_APAGAR_DADOS: Final = "dados:apagar:nao"
 
 
 def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | None:
@@ -277,6 +309,10 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_LARGAR
     if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
         return TITULO_DE_RETOMAR
+    if identificador.startswith(PREFIXO_DE_REVER) and len(identificador) > len(PREFIXO_DE_REVER):
+        return TITULO_DE_REVER
+    if identificador.startswith(PREFIXO_DE_REFAZER) and len(identificador) > len(PREFIXO_DE_REFAZER):
+        return TITULO_DE_REFAZER
     for prefixo in (PREFIXO_DO_MEIO, PREFIXO_DA_FORMA):
         do_meio = meio_e_referencia(prefixo, identificador)
         if do_meio is not None:

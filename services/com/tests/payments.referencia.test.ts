@@ -31,7 +31,8 @@ import {
   TIPOS_DO_CONSUMIDOR_DE_PAGAMENTOS,
 } from "../src/orders/contrato.ts";
 import { EfeitoRecusadoError, efeitoDePagamento } from "../src/payments/efeito.ts";
-import { SQL_CONFIRMAR, SQL_LER_RESERVAS } from "../src/reservations/consultas.ts";
+import { SQL_CONFIRMAR, SQL_ESTENDER, SQL_LER_RESERVAS } from "../src/reservations/consultas.ts";
+import { FOLGA_MS } from "../src/reservations/contrato.ts";
 import { SQL_MERCHANT_DO_TENANT } from "../src/repo-base/index.ts";
 
 const TENANT = "3f1c2a9e-0d4b-4e55-9a7c-1b2c3d4e5f60";
@@ -132,6 +133,7 @@ function baseFalsa(inicial: Inicial) {
           rowCount: 1,
         };
       }
+      if (sql === SQL_ESTENDER) return { rows: [], rowCount: 0 };
       if (sql === SQL_CONFIRMAR) {
         assert.ok(sql.includes("confirmada_at IS NULL"), "o SQL_CONFIRMAR perdeu a idempotência");
         const mudadas = inicial.acimaDoTecto
@@ -230,13 +232,24 @@ test("a referência passa a criada a aguarda_pagamento, fixa o prazo e grava o r
 });
 
 test("fora de criada a referência não muda nada", async () => {
-  for (const estado of ["aguarda_pagamento", "paga", "expirada", "pendente_confirmacao", "cancelada"]) {
+  for (const estado of ["paga", "expirada", "pendente_confirmacao", "cancelada"]) {
     const base = baseFalsa({ estado });
     await efeito(base.cliente, envelope());
     assert.equal(base.estado, estado, estado);
     assert.equal(base.vistas.some((v) => v.sql === SQL_TRANSITAR), false, estado);
     assert.equal(base.vistas.some((v) => v.sql === SQL_CONFIRMAR), false, estado);
   }
+});
+
+test("em aguarda_pagamento, a cobrança de quem mudou de meio estica a reserva e não transita (KAM-398)", async () => {
+  const base = baseFalsa({ estado: "aguarda_pagamento" });
+  await efeito(base.cliente, envelope());
+  const [esticar, ...mais] = base.vistas.filter((v) => v.sql === SQL_ESTENDER);
+  assert.deepEqual(mais, []);
+  const ate = Date.parse(String(envelope().payload["expira_at"])) + FOLGA_MS;
+  assert.equal(Date.parse(String(esticar?.valores[2])), ate);
+  assert.equal(base.vistas.some((v) => v.sql === SQL_TRANSITAR || v.sql === SQL_CONFIRMAR), false);
+  assert.equal(base.estado, "aguarda_pagamento");
 });
 
 test("a encomenda à espera do dono não aceita referência (8A)", async () => {

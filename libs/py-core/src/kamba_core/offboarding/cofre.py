@@ -1,12 +1,13 @@
 """Os contactos do tenant pelo cofre, na purga (KAM-218, criterio 6).
 
 O KAM-098 deixou a porta (`purga.ApagarContactos`) e o KAM-210 deixou-a sem
-adaptador: sem ela, as tres tabelas do cofre ficam `recusada`/`sem_caminho` no
+adaptador: sem ela, as tabelas do cofre ficam `recusada`/`sem_caminho` no
 `purge_log`. Este e o adaptador, e e o **apagamento do KAM-008** — o
 `eraseContact` do `packages/core-ts/src/identity/contactos.ts` — feito para todos
 os contactos do tenant de uma vez:
 
     contact_endpoints   apagados (os BSUID e os telefones cifrados)
+    contact_details     apagados (o que o cliente disse de si, KAM-394)
     contact_deks        o embrulho destruido (`wrapped_dek = NULL`) e datado:
                         e o *crypto-shredding* — o que a base e as copias ainda
                         tiverem cifrado deixa de abrir
@@ -15,7 +16,7 @@ os contactos do tenant de uma vez:
 
 ## Corre como `kamba_identity`, e so como ele
 
-As tres tabelas sao do cofre: o `kamba_batch` nao tem `DELETE` nelas (o
+As tabelas sao do cofre: o `kamba_batch` nao tem `DELETE` nelas (o
 `test_os_caminhos_da_purga_sao_os_que_o_lote_pode_apagar` di-lo), e o
 `kamba_identity` e o papel que as escreve, sob a RLS do tenant
 (`tenant_guard.tx`). Por isso este adaptador recebe a **sua** fabrica de
@@ -49,10 +50,12 @@ AbrirLigacao = Callable[[], Any]
 #: O papel que este adaptador espera. Ver a nota do modulo.
 PAPEL_DO_COFRE: Final = "kamba_identity"
 
-#: As tres instrucoes do `eraseContact` (`identity/consultas.ts`:
-#: `APAGAR_ENDPOINTS`, `DESTRUIR_DEKS`, `MARCAR_APAGADO`), sem o `contact_id`: o
+#: As instrucoes do `eraseContact` (`identity/consultas.ts`:
+#: `APAGAR_ENDPOINTS`, `APAGAR_DETALHES`, `DESTRUIR_DEKS`, `MARCAR_APAGADO`), sem o `contact_id`: o
 #: tenant inteiro. **Cada uma filtra pelo tenant no texto**, alem da RLS.
 SQL_APAGAR_ENDPOINTS: Final = "DELETE FROM platform.contact_endpoints WHERE tenant_id = %s"
+#: KAM-394. Antes das DEK: a linha aponta para a dela.
+SQL_APAGAR_DETALHES: Final = "DELETE FROM platform.contact_details WHERE tenant_id = %s"
 SQL_DESTRUIR_DEKS: Final = (
     "UPDATE platform.contact_deks SET wrapped_dek = NULL, destroyed_at = now() "
     "WHERE tenant_id = %s AND destroyed_at IS NULL"
@@ -66,7 +69,7 @@ SQL_MARCAR_APAGADOS: Final = (
 def apagar_contactos_pelo_cofre(abrir_cofre: AbrirLigacao) -> ApagarContactos:
     """A porta da purga: apaga os contactos do tenant e devolve as linhas por tabela.
 
-    As tres, e nao so os contactos: cada uma vai ao `purge_log`, e a das DEK e a
+    Todas, e nao so os contactos: cada uma vai ao `purge_log`, e a das DEK e a
     prova do *crypto-shredding* que o certificado mostra.
     """
 
@@ -78,6 +81,7 @@ def apagar_contactos_pelo_cofre(abrir_cofre: AbrirLigacao) -> ApagarContactos:
             with tenant_guard.tx(ligacao, tenant) as cursor:
                 for tabela, sql in (
                     ("platform.contact_endpoints", SQL_APAGAR_ENDPOINTS),
+                    ("platform.contact_details", SQL_APAGAR_DETALHES),
                     ("platform.contact_deks", SQL_DESTRUIR_DEKS),
                     ("platform.contacts", SQL_MARCAR_APAGADOS),
                 ):
@@ -92,6 +96,7 @@ def apagar_contactos_pelo_cofre(abrir_cofre: AbrirLigacao) -> ApagarContactos:
 
 __all__ = [
     "PAPEL_DO_COFRE",
+    "SQL_APAGAR_DETALHES",
     "SQL_APAGAR_ENDPOINTS",
     "SQL_DESTRUIR_DEKS",
     "SQL_MARCAR_APAGADOS",

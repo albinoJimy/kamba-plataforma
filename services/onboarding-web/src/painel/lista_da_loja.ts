@@ -47,7 +47,7 @@ const TEXTOS_COMUNS = {
   indisponivel: "Não foi possível gravar. Tente outra vez daqui a pouco.",
 } as const;
 
-export interface ListaDaLoja<T extends { readonly id: string; readonly versao: number }, G extends { readonly id: string | null }, E extends string> {
+export interface ListaDaLoja<T extends { readonly id: string; readonly versao: number }, G extends { readonly id?: string | null }, E extends string> {
   readonly rotas: { readonly ler: RotaDoPainel; readonly gravar: RotaDoPainel };
   readonly corpoMaximo: number;
   readonly textos: TextosDaLista & Readonly<Record<E, string>>;
@@ -117,7 +117,7 @@ const MOTIVO_POR_ESTADO: Readonly<Record<number, MotivoDeErro>> = {
 /** Os dois tratadores da página: o do `GET` e o do `POST`. */
 export function tratadoresDaLista<
   T extends { readonly id: string; readonly versao: number },
-  G extends { readonly id: string | null },
+  G extends { readonly id?: string | null },
   E extends string,
 >(o: OpcoesDaLista, l: ListaDaLoja<T, G, E>): Record<"pagina" | "gravar", (c: Context) => Promise<Response>> {
   const textos: Readonly<Record<string, string>> = { ...TEXTOS_COMUNS, ...l.textos };

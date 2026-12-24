@@ -89,6 +89,7 @@ export {
   TENTATIVAS,
 } from "./contactos.ts";
 export type {
+  Abridor,
   ClienteDeIdentidade,
   ContactoResolvido,
   ContextoDeFusao,
@@ -106,6 +107,8 @@ export type {
   ResultadoDeIniciarRotacao,
   ResultadoDoApagamento,
   ResultadoSql,
+  Selado,
+  Selador,
 } from "./contactos.ts";
 
 export {

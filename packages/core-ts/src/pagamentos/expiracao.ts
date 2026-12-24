@@ -60,12 +60,18 @@ export const ALERTA_DA_EXPIRACAO_ADIADA_MS = 60 * 60_000;
 export const ALERTA_DA_EXPIRACAO_ADIADA = "pay_expiracao_adiada";
 
 /**
- * O prazo de uma encomenda `criada` sem cobrança: **24 h + 15 min**, *proposta*
- * aprovada pelo fundador (2A) — a validade que a referência teria (a dos 24 h do
- * serviço, 9A do KAM-277) mais a folga. Substitui a regra dos dois minutos do
- * `03` §6.2.
+ * O prazo de uma encomenda em que a loja nada escolheu: **24 h** (9A do KAM-277). É o que
+ * vale um `orders_mirror.prazo_reserva_min` nulo, no COM e no serviço de pagamentos (KAM-398).
  */
-export const PRAZO_SEM_REFERENCIA_MS = 24 * 60 * 60_000 + FOLGA_DA_EXPIRACAO_MS;
+export const PRAZO_DE_OMISSAO_MIN = 24 * 60;
+
+/** O mais que uma encomenda espera pelo pagamento, a contar da criação: **72 h** (KAM-398, 9(a)). */
+export const PRAZO_MAXIMO_MIN = 72 * 60;
+
+/** O `prazo_reserva_min` de uma linha da `orders_mirror`, em milissegundos. Um `integer` chega do `pg` como número. */
+export function prazoDaLinhaMs(prazoReservaMin: unknown): number {
+  return (typeof prazoReservaMin === "number" ? prazoReservaMin : PRAZO_DE_OMISSAO_MIN) * 60_000;
+}
 
 /** O motivo do `order.cancelled` (e a `causa` do registo) desse cancelamento. */
 export const MOTIVO_SEM_REFERENCIA = "sem_referencia";

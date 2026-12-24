@@ -265,6 +265,8 @@ export async function apagarTenant(admin: pg.Client, tenant: string): Promise<vo
   // mesma razao: a `media_assets` do KAM-020 tem FK compostas para
   // `conversations` e `contacts`, pelo que apagar o tenant sem a apagar antes
   // levanta `23503`. Vem **primeiro** porque nada aponta para ela.
+  // KAM-394: os dados do cliente apontam para o contacto, a DEK e a encomenda.
+  await admin.query("DELETE FROM platform.contact_details WHERE tenant_id = $1", [tenant]);
   await admin.query("DELETE FROM platform.media_assets WHERE tenant_id = $1", [
     tenant,
   ]);

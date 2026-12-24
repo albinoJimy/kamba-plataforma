@@ -97,14 +97,14 @@ test("KAM-045 critério 2: o fim da validade é limitado às 72 h", () => {
   );
 });
 
-test("KAM-045 critério 2: a banda [24 h, 72 h] é imposta e não corrigida", () => {
+test("KAM-045 critério 2: a banda [30 min, 72 h] é imposta e não corrigida", () => {
   assert.equal(ttlAceitavel(TTL_MINIMO_MS, "referencia"), true);
   assert.equal(ttlAceitavel(TTL_MAXIMO_MS, "referencia"), true);
   assert.equal(ttlAceitavel(TTL_OMISSAO_MS, "referencia"), true);
   assert.equal(
-    ttlAceitavel(HORA, "referencia"),
+    ttlAceitavel(TTL_MINIMO_MS - 1, "referencia"),
     false,
-    "uma hora está abaixo do mínimo: recusa-se em vez de se subir para 24 h — " +
+    "abaixo dos 30 min (decisão 9(a), KAM-398) recusa-se em vez de se subir para o mínimo — " +
       "corrigir em silêncio era a plataforma a decidir um prazo que ninguém pediu",
   );
   assert.equal(ttlAceitavel(8 * 24 * HORA, "referencia"), false);
@@ -112,15 +112,10 @@ test("KAM-045 critério 2: a banda [24 h, 72 h] é imposta e não corrigida", ()
   assert.equal(ttlAceitavel(-1, "referencia"), false);
 });
 
-test("KAM-045 critério 2: o Express é a excepção declarada, não um buraco", () => {
-  // 30 min está **abaixo** do mínimo de 24 h de propósito: a cobrança push dura
-  // minutos (E2 §1.2). Por isso a pergunta é feita com a via.
+test("KAM-045 critério 2: o Express tem a banda dele", () => {
+  // A cobrança push dura minutos (E2 §1.2). Por isso a pergunta é feita com a via.
   assert.equal(ttlAceitavel(TTL_EXPRESS_MS, "express"), true);
-  assert.equal(
-    ttlAceitavel(TTL_EXPRESS_MS, "referencia"),
-    false,
-    "os mesmos 30 min numa referência ATM são recusados",
-  );
+  assert.equal(ttlAceitavel(TTL_EXPRESS_MS / 2, "referencia"), false, "15 min numa referência são recusados");
   assert.equal(
     ttlAceitavel(TTL_OMISSAO_MS, "express"),
     false,
@@ -442,7 +437,7 @@ test("KAM-045 critério 2: um ttl fora da banda é recusado antes de escrever", 
   const resultado = await reserveStock(r, {
     orderId: ENCOMENDA,
     linhas: [{ lineNo: 0, sku: "arroz-5kg", qty: 1 }],
-    ttlMs: HORA,
+    ttlMs: TTL_MINIMO_MS - 1,
   });
   assert.equal(resultado.tipo, "erro");
   assert.equal(

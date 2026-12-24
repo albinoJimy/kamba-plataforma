@@ -39,6 +39,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
 import { SQL_TECTO } from "@kamba/core-ts/ten";
 
 import {
@@ -168,6 +169,8 @@ interface Guiao {
   readonly pontos?: readonly (readonly Record<string, unknown>[] | "prazo")[];
   /** A conta manual da loja em cada leitura (KAM-400): existe ou não. A última repete-se. */
   readonly contaManual?: readonly boolean[];
+  /** O prazo para pagar que a loja escolheu, em minutos (KAM-398). Presente: a montagem liga-o. */
+  readonly prazo?: number;
   /** O `reservarNaCriacao` da montagem. Ausente: ligado. */
   readonly reservar?: boolean;
 }
@@ -284,6 +287,10 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     }
     if (sql === SQL_TERMOS) return guiao.termos ?? [];
     if (sql === SQL_COTACAO_VALIDA) return guiao.cotacao ?? [];
+    if (sql === SQL_LER_DEFINICOES) {
+      const pedidas = (valores[0] as string[]).filter((c) => c.startsWith("reserva.prazo_"));
+      return guiao.prazo === undefined ? [] : pedidas.map((chave) => ({ chave, versao: 1, valor: guiao.prazo }));
+    }
     if (sql === SQL_CONTAS_DOS_MEIOS) {
       const leituras = guiao.contaManual ?? [];
       const ha = leituras[Math.min(o.leiturasDeContas++, leituras.length - 1)] === true;
@@ -517,6 +524,7 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       avisoDoLevantamento: (desfecho) => o.avisos.push(desfecho),
       meiosOferecidos: guiao.contaManual === undefined ? [] : ["transferencia", "multicaixa_express"],
       avisoDoMeio: (desfecho) => o.avisos.push(desfecho),
+      prazoDaLoja: guiao.prazo !== undefined,
       // O relógio anda com o `dormir`: a saída do laço de espera compara o
       // relógio com um limite, e com um relógio **fixo** ela nunca acontece —
       // medido, pendurou a suite inteira do COM.
@@ -1685,6 +1693,7 @@ function ponto(campos: Record<string, unknown> = {}): Record<string, unknown> {
     endereco: "Rua da Samba, 12, Maianga",
     contacto_publico: "+244999000397",
     horario: ABERTO,
+    dias_marcados: [],
     preparacao_min: 30,
     activo: true,
     versao: 1,
@@ -1707,6 +1716,7 @@ test("KAM-397: o ponto fica na encomenda, e a resposta diz onde e a partir de qu
     endereco: "Rua da Samba, 12, Maianga",
     contactoPublico: "+244999000397",
     horario: ABERTO,
+    diasMarcados: [],
     prontoDesde: "2026-11-04T10:30:00.000Z",
   });
   const [espelho] = o.inseridas.filter((i) => i["tabela"] === TABELA_DO_ESPELHO);
@@ -1762,13 +1772,25 @@ test("KAM-397: a confirmação leva o horário lido ao criar, e não o do resumo
   assert.deepEqual([r.valor.levantamento?.horario, r.valor.levantamento?.prontoDesde], [novo, "2026-11-04T13:30:00.000Z"]);
 });
 
+test("KAM-474: o dono fecha o dia entre o resumo e o «Confirmar», e a confirmação diz a data nova", async () => {
+  const fechado = ["2026-11-04/2026-11-04="];
+  const { m } = montar({ termos: [termos()], pontos: [[ponto()], [ponto({ dias_marcados: fechado, versao: 2 })]] });
+  const r = await createOrder(m, paraLevantar());
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(
+    [r.valor.levantamento?.diasMarcados, r.valor.levantamento?.prontoDesde],
+    [fechado, "2026-11-05T07:30:00.000Z"],
+  );
+});
+
 test("KAM-397: sem conseguir reler o ponto, a repetição responde com o nome dele", async () => {
   const { m } = montar({ termos: [termos()], pontos: [[ponto()], [ponto()], "prazo"] });
   assert.equal((await createOrder(m, paraLevantar())).tipo, "ok");
   const r = await createOrder(m, paraLevantar());
   assert.ok(r.tipo === "ok");
   assert.deepEqual(r.valor.levantamento, {
-    id: PONTO, nome: "Loja da Maianga", endereco: null, contactoPublico: null, horario: null, prontoDesde: null,
+    id: PONTO, nome: "Loja da Maianga", endereco: null, contactoPublico: null, horario: null, diasMarcados: null,
+    prontoDesde: null,
   });
 });
 
@@ -1846,3 +1868,22 @@ test("KAM-400: sem meio cria como antes, e não lê as contas", async () => {
   assert.equal(r.valor.meioPagamento, null);
   assert.equal(o.leiturasDeContas, 0);
 });
+
+// ------------------------------------------------- o prazo para pagar (KAM-398)
+
+for (const [nome, prazo, gravado, minutos] of [
+  ["o que a loja escolheu", 90, 90, 90],
+  ["as 24 h de omissão, que se gravam nulas", 1440, null, 1440],
+  ["sem a flag, as 24 h de sempre", undefined, null, 1440],
+] as const) {
+  test(`KAM-398: a encomenda e a reserva levam ${nome}`, async () => {
+    const { m, o } = montar({ termos: [termos()], contaManual: [true], ...(prazo === undefined ? {} : { prazo }) });
+    assert.equal((await createOrder(m, porMeio("transferencia"))).tipo, "ok");
+    assert.equal(o.inseridas.find((i) => i["tabela"] === TABELA_DO_ESPELHO)?.["prazo_reserva_min"], gravado);
+    // A reserva conta do relógio de verdade: a montagem não injecta o da encomenda.
+    assert.deepEqual(
+      o.reservas.map((r) => Math.round((Date.parse(String(r["expira_at"])) - Date.now()) / 60_000)),
+      [minutos + 15],
+    );
+  });
+}

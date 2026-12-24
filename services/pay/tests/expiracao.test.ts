@@ -26,7 +26,7 @@ import { afterEach, describe, it } from "node:test";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import { emitirReferencia } from "../src/emissao.ts";
-import { expirarVencidas } from "../src/expiracao.ts";
+import { agendarVoltas, expirarManuais, expirarVencidas } from "../src/expiracao.ts";
 import { reconciliadorNaBase } from "../src/reconciliacao.ts";
 import { AGORA, CHAVE, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
 
@@ -314,5 +314,88 @@ describe("expiracao: o pagamento tardio (3A)", () => {
     assert.deepEqual(factos(c).slice(-2), ["pagamento_recebido:consulta", "pagamento_confirmado:consulta"]);
     assert.deepEqual(base.eventos.at(-1), "payment.confirmed");
     assert.deepEqual(c.m.servidor.fila(CHAVE), [], "reconhecido depois do commit");
+  });
+});
+
+describe("expiracao: a conta manual (KAM-401)", () => {
+  async function porPagar(estado = "emitida") {
+    m = await montar({ semProxyPay: true, manual: {} });
+    const base = m.base;
+    const r = await emitirReferencia(base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+    assert.equal(r.tipo, "emitida_manual");
+    const [cobranca] = [...base.estado.cobrancas.values()];
+    assert.ok(cobranca !== undefined);
+    cobranca.estado = estado;
+    const alertas: string[] = [];
+    const expirar = (agora: number, lojas: readonly string[] = [TENANT]) =>
+      expirarManuais({ lojas: async () => lojas, transaccao: base.transaccao, alertar: (a) => void alertas.push(a), agora: () => agora });
+    return { base, cobranca, alertas, expirar };
+  }
+
+  it("pelo valid_until da cobranca e com a folga: antes nao, depois uma vez, e sem facilitador", async () => {
+    const c = await porPagar();
+    // O prazo e o da cobranca, e nao uma constante: a loja escolhe-o no KAM-398.
+    c.cobranca.valid_until = new Date(AGORA + 2 * DIA).toISOString();
+    const fim = AGORA + 2 * DIA + pagamentos.FOLGA_DA_EXPIRACAO_MS;
+    assert.deepEqual(await c.expirar(fim), { vistas: 0, expiradas: 0 });
+    assert.deepEqual(await c.expirar(fim + 1), { vistas: 1, expiradas: 1 });
+    assert.equal(c.cobranca.estado, "expirada");
+    assert.equal(c.base.eventos.at(-1), "payment.expired");
+    assert.deepEqual(await c.expirar(fim + MINUTO), { vistas: 0, expiradas: 0 });
+  });
+
+  it("em numerario tambem; a que espera pela confirmacao da loja nunca expira", async () => {
+    const c = await porPagar("pendente_confirmacao");
+    c.cobranca.metodo = "cod";
+    assert.deepEqual(await c.expirar(AGORA + 30 * DIA), { vistas: 0, expiradas: 0 });
+    c.cobranca.estado = "emitida";
+    assert.deepEqual(await c.expirar(AGORA + 30 * DIA), { vistas: 1, expiradas: 1 });
+  });
+
+  it("nao toca nas do facilitador, que se expiram so depois de lhe perguntar", async () => {
+    const c = await preparar();
+    const alertar = (): void => undefined;
+    const volta = await expirarManuais({
+      lojas: async () => [TENANT], transaccao: c.m.base.transaccao, alertar, agora: () => DEPOIS_DA_FOLGA,
+    });
+    assert.deepEqual(volta, { vistas: 0, expiradas: 0 });
+    assert.equal(c.cobranca().estado, "emitida");
+  });
+
+  it("uma loja que falha alerta e nao para as outras", async () => {
+    const c = await porPagar();
+    const alertas: string[] = [];
+    const volta = await expirarManuais({
+      lojas: async () => ["partida", TENANT],
+      transaccao: async (tenant, trabalho) => {
+        if (tenant === "partida") throw new TypeError("sem base");
+        return c.base.transaccao(tenant, trabalho);
+      },
+      alertar: (alerta, detalhe) => void alertas.push(`${alerta} ${String(detalhe["tenant_id"])} ${String(detalhe["error_code"])}`),
+      agora: () => DEPOIS_DA_FOLGA,
+    });
+    assert.deepEqual(volta, { vistas: 1, expiradas: 1 });
+    assert.deepEqual(alertas, [`${pagamentos.ALERTA_DA_EXPIRACAO_ADIADA} partida TypeError`]);
+  });
+
+  it("uma volta so comeca quando a anterior acabou, e uma que falha nao prende a seguinte", async () => {
+    let tique = (): void => undefined;
+    let correram = 0;
+    const falhas: unknown[] = [];
+    let acabar = (_e?: Error): void => undefined;
+    agendarVoltas(
+      () => new Promise<void>((ok, ko) => { correram += 1; acabar = (e) => (e === undefined ? ok() : ko(e)); }),
+      (e) => falhas.push(e),
+      (fn) => { tique = fn; return () => undefined; },
+    );
+    tique();
+    tique();
+    assert.equal(correram, 1);
+    acabar(new Error("base em baixo"));
+    await new Promise((r) => setImmediate(r));
+    assert.equal(falhas.length, 1);
+    tique();
+    assert.equal(correram, 2);
+    acabar();
   });
 });

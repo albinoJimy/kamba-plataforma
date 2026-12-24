@@ -92,7 +92,7 @@ SELECT nome, zona, plus_code, fuso_horario
 
 #: Os pontos activos da loja, pela ordem que o COM mostra (KAM-397).
 SQL_PONTOS_DA_LOJA = """
-SELECT nome, endereco, contacto_publico, horario
+SELECT nome, endereco, contacto_publico, horario, dias_marcados
   FROM platform.pickup_points
  WHERE tenant_id = %s
    AND activo
@@ -149,6 +149,8 @@ def executar(pedido: Pedido) -> Resposta:
 
 #: Ate quantos pontos se diz o horario da semana. Acima, so o de hoje.
 PONTOS_COM_A_SEMANA = 4
+#: E ate quantos caracteres, com os dias marcados (KAM-474): deixa espaco ao resto da mensagem.
+CARACTERES_COM_A_SEMANA = 3_000
 
 
 def executar_com_pontos(pedido: Pedido) -> Resposta:
@@ -158,19 +160,25 @@ def executar_com_pontos(pedido: Pedido) -> Resposta:
     """
     loja = executar(pedido)
     pontos = [
-        dict(zip(("nome", "endereco", "contactoPublico", "horario"), linha, strict=True))
+        dict(zip(("nome", "endereco", "contactoPublico", "horario", "diasMarcados"), linha, strict=True))
         for linha in _ler(pedido, SQL_PONTOS_DA_LOJA)
     ]
     rotulo = "Ponto de levantamento" if len(pontos) > 1 else None
+    agora = datetime.now(timezone.utc)
+
+    def ditas(so_hoje: bool) -> list[str]:
+        return [
+            linha
+            for ponto in pontos
+            for linha in linhas_do_ponto(ponto, agora, rotulo=rotulo, com_contacto=True, so_hoje=so_hoje)
+        ]
+
     # A semana inteira de dez pontos passava dos 4 096 caracteres da Meta, e nada saia.
-    dia = datetime.now(timezone.utc) if len(pontos) > PONTOS_COM_A_SEMANA else None
-    linhas = [
-        linha
-        for ponto in pontos
-        for linha in linhas_do_ponto(ponto, rotulo=rotulo, com_contacto=True, so_hoje=dia)
-    ]
+    linhas = ditas(len(pontos) > PONTOS_COM_A_SEMANA)
+    if sum(map(len, linhas)) > CARACTERES_COM_A_SEMANA:
+        linhas = ditas(so_hoje=True)
     ids = iter(range(1, len(linhas) + 1))
-    lido_em = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    lido_em = agora.isoformat().replace("+00:00", "Z")
     facts = factos_das_linhas(linhas, lambda: f"loja{next(ids)}", lido_em)
     return Resposta(data=loja.data, facts=facts)
 

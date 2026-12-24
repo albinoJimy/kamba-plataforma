@@ -81,10 +81,11 @@ import {
   transition,
   type Encomendas,
 } from "../orders/transition.ts";
-import { fixarPrazo } from "../reservations/consumers.ts";
+import { fixarPrazo, prazoDoEvento } from "../reservations/consumers.ts";
 import { ATIVA, TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import {
   commitReservation,
+  extendReservation,
   lerReservas,
   releaseReservation,
 } from "../reservations/reserve.ts";
@@ -473,8 +474,9 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
  * ```text
  * 0  o payload contra o contrato, e o order_id contra o agregado
  * 1  ler a encomenda; só `criada` transita (os outros onze chegam pela
- *    `ESTADOS_DE_EXCEPCAO` e não mudam nada: uma segunda referência, uma
- *    encomenda já paga, uma `expirada` cujo pagamento é o tardio do KAM-050)
+ *    `ESTADOS_DE_EXCEPCAO` e não mudam de estado: uma encomenda já paga, uma
+ *    `expirada` cujo pagamento é o tardio do KAM-050). Em `aguarda_pagamento` é a
+ *    cobrança de quem mudou de meio: se vive mais, a reserva acompanha-a (KAM-398)
  * 2  recusar o que não pode ter referência: à espera do dono (8A), ou com valor
  *    ou moeda diferentes do total — vai à DLQ, que é Sev1 para `payment.`
  * 3  `fixarPrazo` das reservas provisórias, com o `expira_at` da referência
@@ -513,6 +515,19 @@ async function aplicarReferencia(
 
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
+  const reservas = { repo, agora };
+  const fimDaReferencia = {
+    orderId,
+    validaAte: typeof envelope.payload["expira_at"] === "string" ? envelope.payload["expira_at"] : null,
+  };
+  if (String(antes["estado"]) === "aguarda_pagamento" && fimDaReferencia.validaAte !== null) {
+    // Zero linhas é o normal: a mudança não esticou o prazo, ou o evento é repetido. O
+    // `expira_at` da encomenda fica o da primeira: só vai no `order.expired`, e quem expira
+    // é a cobrança.
+    const ate = prazoDoEvento(agora(), fimDaReferencia, TTL_OMISSAO_MS);
+    await extendReservation(reservas, orderId, ate.toISOString());
+    return;
+  }
   if (String(antes["estado"]) !== "criada") return;
 
   if (String(antes["confirmacao_dono"]) !== "nao_aplicavel") {
@@ -529,18 +544,7 @@ async function aplicarReferencia(
     throw new EfeitoRecusadoError("referencia", "valor ou moeda diferentes do total");
   }
 
-  const reservas = { repo, agora };
-  const fixadas = await fixarPrazo(
-    reservas,
-    {
-      orderId,
-      validaAte:
-        typeof envelope.payload["expira_at"] === "string"
-          ? envelope.payload["expira_at"]
-          : null,
-    },
-    TTL_OMISSAO_MS,
-  );
+  const fixadas = await fixarPrazo(reservas, fimDaReferencia, TTL_OMISSAO_MS);
   if (fixadas.tipo === "erro") {
     throw new EfeitoRecusadoError("fixarPrazo", fixadas.erro);
   }

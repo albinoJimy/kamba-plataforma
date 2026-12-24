@@ -1,0 +1,348 @@
+/**
+ * A entrada e a saída do painel, a reentrada por código e a reconexão do canal (KAM-430).
+ *
+ *     GET   /painel/entrar          a sessão do registo (KAM-086) troca-se pela
+ *                                   sessão do painel; 401 sem ela
+ *     POST  /painel/sair            revoga a sessão do painel
+ *     POST  /painel/codigo          a reentrada (KAM-190): o telefone, e o código
+ *                                   vai por SMS ao telefone registado
+ *     POST  /painel/verificar       o código: acertou, e a sessão do painel é
+ *                                   cunhada sem passar pela do registo
+ *     GET   /painel/ligar           a reconexão (KAM-190): manda o código ao
+ *                                   telefone registado e pede-o; o código certo
+ *                                   abre o `/ligar` do KAM-093 — ao caso em
+ *                                   `aguarda_es` e, desde o KAM-207, ao caso
+ *                                   `activo` cujo canal caiu
+ *
+ * ## A reentrada não depende da sessão de 24 h do registo (KAM-190)
+ *
+ * O dono que só tem a sessão do painel — ou nenhuma, num telemóvel novo — entra
+ * outra vez pelo telefone: `POST /painel/codigo` procura o caso **pelo HMAC do
+ * telefone** e manda o código ao número **registado** (que é o submetido, por
+ * construção do HMAC); `POST /painel/verificar` confere-o e cunha a sessão do
+ * painel. As duas respostas não dizem se o telefone tem painel:
+ *
+ * ```text
+ * /painel/codigo     200 com um bilhete, sempre — o de um telefone sem painel
+ *                    aponta para um caso que não existe; o envio corre fora do
+ *                    pedido, para o tempo de resposta não o denunciar
+ * /painel/verificar  401 {"erro":"codigo"} a qualquer falha — errado, expirado,
+ *                    sem desafio, tentativas a mais, ou caso sem painel
+ * ```
+ *
+ * O bilhete tem separador próprio (`./sessao.ts`), e não serve no
+ * `/api/otp/verificar` do registo, que distingue `sem_desafio` de `errou`. O que
+ * **não** fecha, e é o mesmo do critério 8 do KAM-086: o SMS chega ou não chega
+ * ao telefone, e isso vive fora da resposta. O limite por rede (`LIMITE_POR_REDE`)
+ * é o que torna a sonda de telefones cara; os limites por destino e o orçamento
+ * diário são os do `Otp`.
+ *
+ * ## A religação de um caso activo (KAM-207)
+ *
+ * A ponte do KAM-190 servia só o caso em `aguarda_es`. Um caso `activo` passa
+ * por ela quando o COM diz que o canal está `desligado` **e não restrito** — o
+ * `suspenso` e o `encerrado` chegam como `desligado` com `restrito`, e não
+ * reabrem: são decisões nossas, que o dono não desfaz ligando o número outra
+ * vez. A pergunta faz-se **duas vezes**, no `GET /painel/ligar` (antes de mandar
+ * o SMS) e no `POST /painel/verificar` (antes de cunhar a sessão do registo),
+ * porque entre as duas cabem dez minutos e uma suspensão. Só depois da segunda
+ * o guia passa a `desligado` (`PassoGuiado.religar`), e é isso que abre o
+ * `/ligar` a um caso activo. **O caso não muda de fase**, e o tenant é o do
+ * caso. Sem a porta `religar` (o guia não está montado), o caso activo tem o
+ * 409 de antes.
+ */
+
+import { randomUUID } from "node:crypto";
+
+import type { Hono } from "hono";
+
+import { FASE_DA_RELIGACAO, GuiaRecusadoError } from "@kamba/core-ts/guia";
+import {
+  cabecalhoDoCookie,
+  cabecalhoQueApaga,
+  cookieDoCabecalho,
+  cunharReferencia,
+  IdentificadorInvalidoError,
+  lerReferencia,
+  ReferenciaInvalidaError,
+  Telefone,
+  type Contadores,
+  type Otp,
+} from "@kamba/core-ts/inscricao";
+
+import type { LeitorDoCanal } from "./canal.ts";
+import type { RotaDoPainel } from "./metricas.ts";
+import { paginaDaLigacaoFechada, paginaDoCodigoDaLigacao, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import {
+  corpoDaReentrada,
+  FASES_COM_PAINEL,
+  html,
+  JANELA_DO_LIMITE_MS,
+  json,
+  LIMITE_POR_REDE,
+  nonce,
+  redeDoPedido,
+  type ContextoDoPainel,
+} from "./rotas_comum.ts";
+import { cabecalhoDaSessao, cabecalhoQueApagaASessao, cunharBilhete, cunharSessao, lerBilhete, novaSessao } from "./sessao.ts";
+
+/** O que a reentrada por código precisa (KAM-190). Sem ela, as duas rotas respondem 503. */
+export interface OpcoesDaReentrada {
+  readonly otp: Pick<Otp, "enviar" | "verificar">;
+  /** O telefone registado de um caso (`Registo.telefoneDoCaso`), para o código da ligação. */
+  readonly telefoneDoCaso: (id: string) => Promise<Telefone | null>;
+  /** Os casos vivos com este HMAC de telefone (`RepositorioDeCasos.porTelefoneHmac`). */
+  readonly casosPorTelefone: (hmac: string) => Promise<readonly { readonly id: string; readonly fase: string }[]>;
+  /** O anel do `pepper_onboarding_ident`: cunha o HMAC do telefone e o da rede. */
+  readonly anelDoPepper: readonly (Uint8Array | null)[];
+  readonly contadores: Pick<Contadores, "anotar">;
+  /** Quantos *proxies* de confiança há à frente. Zero por omissão (ver `../rotas.ts`). */
+  readonly proxiesDeConfianca?: number | undefined;
+  /**
+   * Reabre o passo do ES a um caso `activo` cujo canal caiu
+   * (`PassoGuiado.religar`, KAM-207). Sem ela, o caso activo tem o 409.
+   */
+  readonly religar?: ((id: string) => Promise<unknown>) | undefined;
+}
+
+/**
+ * O canal do tenant caiu, e pode voltar? **KAM-207.** `true` só para `desligado`
+ * **sem** `restrito`; `null` quando o COM não respondeu — e «não se sabe» não é
+ * «caiu», pela razão do `./canal.ts`. Função do módulo, pela razão do
+ * `redeDoPedido`.
+ */
+async function canalReligavel(canal: LeitorDoCanal, tenantId: string, casoId: string): Promise<boolean | null> {
+  const vista = await canal.ler(tenantId, { id: casoId, traceId: randomUUID() });
+  return vista === null ? null : vista.estado === "desligado" && !vista.restrito;
+}
+
+export function rotasDaEntrada(app: Hono, { opcoes, log, relogio, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
+  app.get("/painel/entrar", async (c) => {
+    metricas.pedido("entrar");
+    const n = nonce();
+    const bruto = cookieDoCabecalho(c.req.header("cookie"));
+    let casoId: string | null = null;
+    try {
+      casoId = bruto === null ? null : lerReferencia("sessao", bruto, opcoes.anelDaAssinatura, relogio);
+    } catch (erro) {
+      if (!(erro instanceof ReferenciaInvalidaError)) throw erro;
+    }
+    const caso = casoId === null ? null : await opcoes.casos.porId(casoId);
+    const chave = opcoes.anelDaAssinatura[0];
+    if (caso === null || casoId === null || !(FASES_COM_PAINEL as readonly string[]).includes(caso.fase) || !(chave instanceof Uint8Array)) {
+      falhou("entrar", "sem_sessao");
+      return html(paginaSemSessao(n), 401, n);
+    }
+    const s = novaSessao(caso.tenantId, casoId, relogio());
+    log?.info({ outcome: "painel_sessao_aberta" });
+    return new Response(null, {
+      status: 303,
+      headers: { location: "/painel/produtos", "set-cookie": cabecalhoDaSessao(cunharSessao(s, chave)) },
+    });
+  });
+
+  app.post("/painel/sair", async (c) => {
+    metricas.pedido("sair");
+    const n = nonce();
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao !== null) await opcoes.revogacoes.revogar(sessao.s);
+    log?.info({ outcome: "painel_sessao_revogada" });
+    // **Apaga as duas sessões, e não só a do painel.** A do registo (24 h) ficava
+    // no navegador, e um `GET /painel/entrar` a seguir cunhava logo outra de 30
+    // dias: num telemóvel partilhado, quem pegasse a seguir entrava. O valor da
+    // do registo não se revoga (não tem lista), pelo que uma cópia dele vale até
+    // às 24 h — e é esse o limite que fica. Achado da revisão adversarial.
+    const r = html(paginaSemSessao(n), 200, n);
+    r.headers.append("set-cookie", cabecalhoQueApagaASessao());
+    r.headers.append("set-cookie", cabecalhoQueApaga());
+    return r;
+  });
+
+  // ------------------------------------------- a reconexão e a reentrada (KAM-190)
+
+  app.get("/painel/ligar", async (c) => {
+    const n = nonce();
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    const r = opcoes.reentrada;
+    const chave = opcoes.anelDaAssinatura[0];
+    if (sessao === null) {
+      metricas.pedido("ligar");
+      falhou("ligar", "sem_sessao");
+      return html(paginaSemSessao(n), 401, n);
+    }
+    // **A religação conta à parte** (KAM-207): `religar` é a ponte pedida por
+    // um caso activo, `ligar` a de um caso que ainda não ligou o número. As
+    // duas somam os pedidos desta rota; a de sem sessão conta em `ligar`,
+    // porque sem sessão não há caso.
+    const rota: RotaDoPainel = sessao.fase === FASE_DA_RELIGACAO ? "religar" : "ligar";
+    metricas.pedido(rota);
+    if (r === undefined || !(chave instanceof Uint8Array)) {
+      falhou(rota, "indisponivel");
+      return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
+    }
+    // **A sessão do painel não cunha a do registo.** A primeira versão desta
+    // rota fazia-o, e a revisão adversarial mediu o ciclo que isso abria: painel
+    // → `sessao` do registo → `/painel/entrar` → painel novo, com `sid` novo e
+    // `emitida` de agora — o tecto de 90 dias e as duas revogações deixavam de
+    // valer, e um cookie roubado vivia para sempre. Agora a ponte pede o código:
+    // a sessão do painel diz **de que caso** é, e o OTP ao telefone registado
+    // prova a posse, como na entrada.
+    //
+    // **E só para um caso no passo do ES** (`aguarda_es`), ou activo com o canal
+    // caído e não restrito (KAM-207): são os dois em que o `/ligar` do KAM-093
+    // vai abrir. Mandar um SMS para uma página que recusa era gastar o código do
+    // dono.
+    const caso = await opcoes.casos.porId(sessao.s.dono);
+    let abre = caso !== null && caso.fase === "aguarda_es";
+    if (caso !== null && caso.fase === FASE_DA_RELIGACAO && r.religar !== undefined) {
+      const religavel = await canalReligavel(opcoes.canal, sessao.s.tenantId, sessao.s.dono);
+      if (religavel === null) {
+        falhou(rota, "indisponivel");
+        return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
+      }
+      abre = religavel;
+    }
+    if (!abre) {
+      falhou(rota, "conflito");
+      return html(paginaDaLigacaoFechada(n), 409, n, sessao.renovar);
+    }
+    const telefone = await r.telefoneDoCaso(sessao.s.dono);
+    if (telefone === null) {
+      falhou(rota, "indisponivel");
+      return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
+    }
+    void r.otp
+      .enviar(sessao.s.dono, telefone)
+      .then((e) => {
+        if (!e.enviado) log?.info({ outcome: "painel_codigo_nao_enviado", error_code: e.recusa });
+      })
+      .catch((erro: unknown) => log?.excepcao(erro, "painel_codigo_falhou"));
+    log?.info({ outcome: rota === "religar" ? "painel_religar" : "painel_ligar" });
+    return html(paginaDoCodigoDaLigacao(n, cunharBilhete(sessao.s.dono, chave, relogio())), 200, n, sessao.renovar);
+  });
+
+  app.post("/painel/codigo", async (c) => {
+    metricas.pedido("codigo");
+    const r = opcoes.reentrada;
+    const chave = opcoes.anelDaAssinatura[0];
+    const pepper = r?.anelDoPepper[0];
+    if (r === undefined || !(chave instanceof Uint8Array) || !(pepper instanceof Uint8Array)) {
+      falhou("codigo", "indisponivel");
+      return json({ erro: "indisponivel" }, 503);
+    }
+    const corpo = await corpoDaReentrada(c);
+    if (corpo === null) {
+      falhou("codigo", "invalido");
+      return json({ erro: "corpo" }, 400);
+    }
+    // **O limite por rede vem antes de tudo**, e é o mesmo para um telefone que
+    // existe e para um que não existe: um 429 que dependesse do telefone era o
+    // oráculo que o resto desta rota fecha.
+    if ((await r.contadores.anotar(`painel:codigo:${redeDoPedido(c, r, pepper)}`, relogio(), JANELA_DO_LIMITE_MS)) > LIMITE_POR_REDE) {
+      falhou("codigo", "limite");
+      return json({ erro: "limite" }, 429);
+    }
+    let telefone: Telefone;
+    try {
+      telefone = new Telefone(corpo["telefone"], r.anelDoPepper);
+    } catch (erro) {
+      if (!(erro instanceof IdentificadorInvalidoError)) throw erro;
+      falhou("codigo", "invalido");
+      return json({ erro: "campo", campo: "telefone" }, 400);
+    }
+    let casoId: string | null = null;
+    for (const hmac of telefone.hmacs) {
+      for (const caso of await r.casosPorTelefone(hmac)) {
+        if ((FASES_COM_PAINEL as readonly string[]).includes(caso.fase)) casoId ??= caso.id;
+      }
+    }
+    if (casoId !== null) {
+      // **Fora do pedido**: o envio é o único trabalho que só um telefone com
+      // painel faz, e esperar por ele punha a diferença no tempo de resposta. Os
+      // limites por destino do `Otp` recusam em silêncio, como no registo.
+      void r.otp
+        .enviar(casoId, telefone)
+        .then((e) => {
+          if (!e.enviado) log?.info({ outcome: "painel_codigo_nao_enviado", error_code: e.recusa });
+        })
+        .catch((erro: unknown) => log?.excepcao(erro, "painel_codigo_falhou"));
+    }
+    log?.info({ outcome: "painel_codigo_pedido" });
+    return json({ referencia: cunharBilhete(casoId ?? randomUUID(), chave, relogio()) }, 200);
+  });
+
+  app.post("/painel/verificar", async (c) => {
+    metricas.pedido("verificar");
+    const r = opcoes.reentrada;
+    const chave = opcoes.anelDaAssinatura[0];
+    if (r === undefined || !(chave instanceof Uint8Array)) {
+      falhou("verificar", "indisponivel");
+      return json({ erro: "indisponivel" }, 503);
+    }
+    const corpo = await corpoDaReentrada(c);
+    if (corpo === null) {
+      falhou("verificar", "invalido");
+      return json({ erro: "corpo" }, 400);
+    }
+    // **Também com limite por rede.** Com um bilhete na mão, quem não tem o
+    // telefone gastava as tentativas do desafio vivo do dono (`TENTATIVAS_MAXIMAS`
+    // do `Otp`) sem tecto nenhum. O limite é o mesmo número, noutra chave.
+    const pepper = r.anelDoPepper[0];
+    const rede = pepper instanceof Uint8Array ? redeDoPedido(c, r, pepper) : "sem-pepper";
+    if ((await r.contadores.anotar(`painel:verificar:${rede}`, relogio(), JANELA_DO_LIMITE_MS)) > LIMITE_POR_REDE) {
+      falhou("verificar", "limite");
+      return json({ erro: "limite" }, 429);
+    }
+    const ligar = corpo["destino"] === "ligar";
+    const casoId = lerBilhete(corpo["referencia"], opcoes.anelDaAssinatura, relogio());
+    const veredicto = casoId === null ? null : await r.otp.verificar(casoId, corpo["codigo"]);
+    const caso = casoId === null || veredicto !== "acertou" ? null : await opcoes.casos.porId(casoId);
+    // A religação de um caso activo (KAM-207) pergunta **outra vez** ao COM, e
+    // só aqui: entre o `GET /painel/ligar` e este pedido cabem dez minutos e
+    // uma suspensão. Um COM que não responde é 503 — quem chegou aqui acertou
+    // no código, e o 503 não lhe diz nada que ele não saiba.
+    let religa = false;
+    if (ligar && casoId !== null && caso !== null && caso.fase === FASE_DA_RELIGACAO && r.religar !== undefined) {
+      const religavel = await canalReligavel(opcoes.canal, caso.tenantId.toLowerCase(), casoId);
+      if (religavel === null) {
+        falhou("verificar", "indisponivel");
+        return json({ erro: "indisponivel" }, 503);
+      }
+      religa = religavel;
+    }
+    // Uma falha, uma resposta: bilhete que não serve, código errado, expirado,
+    // sem desafio, tentativas a mais, ou caso que já não tem painel (ou, para a
+    // ligação, que já não está no passo do ES nem é um activo com o canal
+    // caído). Ver a nota do módulo.
+    if (
+      casoId === null ||
+      caso === null ||
+      !(FASES_COM_PAINEL as readonly string[]).includes(caso.fase) ||
+      (ligar && caso.fase !== "aguarda_es" && !religa)
+    ) {
+      falhou("verificar", "sem_sessao");
+      return json({ erro: "codigo" }, 401);
+    }
+    if (religa && r.religar !== undefined) {
+      // O guia passa a `desligado` **antes** de se cunhar a sessão do registo:
+      // é ele que abre o `/ligar` a um caso activo. Um guia que não volta (sem
+      // guia, ou num estado de onde a matriz não leva ao `desligado`) é a mesma
+      // falha das outras.
+      try {
+        await r.religar(casoId);
+      } catch (erro) {
+        if (!(erro instanceof GuiaRecusadoError)) throw erro;
+        falhou("verificar", "sem_sessao");
+        return json({ erro: "codigo" }, 401);
+      }
+    }
+    const s = novaSessao(caso.tenantId, casoId, relogio());
+    log?.info({ outcome: "painel_sessao_aberta" });
+    const resposta = json(ligar ? { ok: true, seguinte: "/ligar" } : { ok: true }, 200);
+    resposta.headers.append("set-cookie", cabecalhoDaSessao(cunharSessao(s, chave)));
+    // A ligação (KAM-093) exige a `sessao` do registo, e cunha-se **aqui**, depois
+    // de o código acertar — nunca a partir da sessão do painel.
+    if (ligar) resposta.headers.append("set-cookie", cabecalhoDoCookie(cunharReferencia("sessao", casoId, chave, relogio)));
+    return resposta;
+  });
+}

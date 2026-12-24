@@ -46,6 +46,9 @@ export async function montar(
     semProxyPay?: boolean;
     /** Com a conta `manual`, e o `manual_max_minor` que a `ten_tecto` devolve. */
     manual?: { estado?: string; max?: bigint | null };
+    /** O `prazo_reserva_min` da encomenda (KAM-398), e quando ela nasceu. */
+    prazo?: number;
+    criadaEm?: number;
   } = {},
 ): Promise<Montagem> {
   const servidor = new ServidorProxyPay();
@@ -58,6 +61,8 @@ export async function montar(
     confirmacao_dono: opcoes.confirmacaoDono ?? "nao_aplicavel",
     numero_publico: "K-0001",
     meio_pagamento: opcoes.meio ?? null,
+    criado_at: new Date(opcoes.criadaEm ?? AGORA).toISOString(),
+    prazo_reserva_min: opcoes.prazo ?? null,
   });
   if (!opcoes.semProxyPay) base.estado.contas.push({
     id: CONTA,
