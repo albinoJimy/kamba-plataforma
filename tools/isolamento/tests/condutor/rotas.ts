@@ -4063,12 +4063,12 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB("/painel/devolucoes", vez);
       tenantsDasDevolucoes.length = 0;
-      await empurrar(ITENS_DO_PAINEL[32], "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${tenantDasDevolucoes()}`);
+      await empurrar(ITENS_DO_PAINEL[34], "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${tenantDasDevolucoes()}`);
       const [m, daDescarga] = comTenantDeB("/painel/devolucoes/modelo", vez);
-      await empurrar(ITENS_DO_PAINEL[33], "GET", m, { headers: daDescarga }, () => "");
+      await empurrar(ITENS_DO_PAINEL[35], "GET", m, { headers: daDescarga }, () => "");
       tenantsDasDevolucoes.length = 0;
       await empurrar(
-        ITENS_DO_PAINEL[34],
+        ITENS_DO_PAINEL[36],
         "POST",
         c,
         resolucao(headers, CASO_DE_B, `chave-x01-caso-${vez}-0000000`),
@@ -4077,7 +4077,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       const [f, doFicheiro] = comTenantDeB("/painel/devolucoes/extracto", vez);
       tenantsDasDevolucoes.length = 0;
       await empurrar(
-        ITENS_DO_PAINEL[35],
+        ITENS_DO_PAINEL[37],
         "POST",
         f,
         {
