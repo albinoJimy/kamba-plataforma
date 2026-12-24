@@ -93,7 +93,7 @@ import {
 // fecha o `OUT_OF_STOCK` do `createOrder`. Os nomes levam `DoModulo` como os do
 // `orders`, para que a chamada diga de onde vem.
 import { fecharComAEncomenda } from "../../carrinhos/index.ts";
-import { prenderObservacoes, type LeitorDosDados } from "../../clientes/index.ts";
+import { prenderObservacoes, type LeitorDosDados, type NumeroDeixado } from "../../clientes/index.ts";
 import {
   autoridadeDeStock as autoridadeDeStockDoModulo,
   commitReservation as commitReservationDoModulo,
@@ -1146,7 +1146,7 @@ export interface OperacoesDoCom {
    * da porta**, pela razão do `proposeCart`. A nota está no
    * `../../orders/contacto.ts`.
    */
-  contactoDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ContactoDaEncomenda>>;
+  contactoDaEncomenda(ctx: Ctx, orderId: string, ver?: NumeroDeixado | null): Promise<ResultadoFinal<ContactoDaEncomenda>>;
   /**
    * A referência de pagamento de uma encomenda, ao agente (KAM-284, forma 7A do
    * KAM-277). **Não é método da porta**, pela razão do `proposeCart`. A nota
@@ -1366,7 +1366,7 @@ export function operacoesDoCom(
       return publicarDoCom(ctx, pedido);
     },
 
-    async contactoDaEncomenda(ctx: Ctx, orderId: string) {
+    async contactoDaEncomenda(ctx: Ctx, orderId: string, ver: NumeroDeixado | null = null) {
       return contactoDaEncomendaDoModulo(
         {
           // A leitura da encomenda é o `getOrder` da porta, como `kamba_app`: o
@@ -1384,6 +1384,7 @@ export function operacoesDoCom(
         },
         ctx,
         orderId,
+        ver,
       );
     },
 

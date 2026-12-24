@@ -266,12 +266,15 @@ describe("o inventario deste repositorio", () => {
     // de levantamento, que a base so aceita como numero de Angola. Sao
     // ficticios, medidos com `varrer` depois da ultima edicao.
     //
-    // **212 em 57 ficheiros desde o KAM-394**: o numero de contacto que o
-    // cliente deixa antes da encomenda, no COM, na base e no painel. Ficticios,
+    // **219 em 57 ficheiros desde o KAM-394**: o numero de contacto que o
+    // cliente deixa antes da encomenda, no COM, na base e no painel, e o que o
+    // dono pede por inteiro. Ficticios,
     // medidos com `varrer` depois da ultima edicao.
     // **214 em 58** desde o KAM-406: o contacto da loja no aviso de pronta.
     assert.equal(totalDeclarado(), 214);
     assert.equal(INVENTARIO.length, 58);
+    assert.equal(totalDeclarado(), 219);
+    assert.equal(INVENTARIO.length, 57);
   });
 
   it("nenhuma entrada e de uma pasta inteira", () => {

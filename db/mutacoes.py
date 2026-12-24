@@ -405,6 +405,9 @@ REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
 REV_DIAS_MARCADOS = _revisao_por_glob("*_dias_marcados.py")
 REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
+#: KAM-394: a ultima a trocar o `CHECK` da accao do `audit_log`, e por isso leva as mutacoes
+#: desse dominio.
+REV_NUMERO_VISTO = _revisao_por_glob("*_numero_visto_pelo_dono.py")
 #: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
 REV_ULTIMA_FALHA = _revisao_por_glob("*_ultima_falha_na_dlq.py")
 FALHA_PY = "libs/py-core/src/kamba_core/eventos/falha.py"
@@ -2082,11 +2085,9 @@ MUTACOES = [
     ("revisao 0006: a aplicacao passa a ler o registo", REV6,
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch")',
      'op.execute("GRANT SELECT ON platform.audit_log TO kamba_batch, kamba_app")'),
-    ("devolucoes: o dominio de action ganha um valor", REV_DEVOLUCOES,
-     '    "\'refund.decide\', "\n'
-     '    "\'bank_entry.settle\'"\n',
-     '    "\'refund.decide\', "\n'
-     '    "\'bank_entry.settle\', \'tudo\'"\n'),
+    ("numero visto: o dominio de action ganha um valor", REV_NUMERO_VISTO,
+     '    "\'order.contact_number_view\'"\n',
+     '    "\'order.contact_number_view\', \'tudo\'"\n'),
     ("revisao 0006: o row_hash deixa de ser unico", REV6,
      "          CONSTRAINT audit_log_row_hash_uq UNIQUE (tenant_id, row_hash),",
      ""),
@@ -8038,7 +8039,7 @@ MUTACOES = [
     # prazo foge. Nenhuma matriz de tabela ve a coluna a mais; quem a mata e o
     # `test_privilegios_por_coluna_nas_tabelas_com_matriz`, contra a lista
     # exacta de `COLUNAS_POR_PAPEL`.
-    ("devolucoes: o dominio da accao fica sem a rectificacao", REV_DEVOLUCOES,
+    ("numero visto: o dominio da accao fica sem a rectificacao", REV_NUMERO_VISTO,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -8158,7 +8159,7 @@ MUTACOES = [
     # predicado que deixa de morder. Uma linha `falhou` com contagem afirmava
     # uma eliminacao que a transaccao reverteu. Quem a mata e o
     # `test_os_dominios_mordem`, pela linha que passa a entrar.
-    ("devolucoes: o dominio da accao fica sem o levantamento do hold", REV_DEVOLUCOES,
+    ("numero visto: o dominio da accao fica sem o levantamento do hold", REV_NUMERO_VISTO,
      'LITERAIS_DE_ACCAO = (\n'
      '    "\'price.update\', \'stock.adjust\', \'payment.manual_confirm\', "\n'
      '    "\'access.conversation\', \'batch.run\', \'breakglass.open\', \'audit.read\', "\n'
@@ -9886,8 +9887,13 @@ MUTACOES = [
      "tests_entrada"),
     # `test_o_dono_ve_a_ficha_com_os_numeros_mascarados_e_fica_na_auditoria`.
     ("dados do cliente: abre-se a cifra sem auditoria", f"{CLIENTES}/dados.ts",
-     "            await auditar(ligacao, CAMPOS.filter((c) => campos.includes(c)));\n",
+     "            await auditar(ligacao, CAMPOS.filter((c) => campos.includes(c)), inteiro);\n",
      "",
+     "tests_entrada"),
+    # `test_o_numero_inteiro_so_a_pedido_do_dono_e_fica_quem_o_viu`.
+    ("dados do cliente: o numero inteiro sai sem ficar quem o viu", f"{CLIENTES}/dados.ts",
+     "CAMPOS.filter((c) => campos.includes(c)), inteiro);",
+     "CAMPOS.filter((c) => campos.includes(c)), null);",
      "tests_entrada"),
     ("dados do cliente: o segundo contacto vai em claro", f"{CLIENTES}/dados.ts",
      "return numero === undefined ? null : mascarar(numero);",

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.228"
+versao_dicionario: "1.229"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view}"
     literais:
       - "action"
       - "price.update"
@@ -761,6 +761,7 @@ entradas:
       - "settings.update"
       - "refund.decide"
       - "bank_entry.settle"
+      - "order.contact_number_view"
     nomes:
       - "action"
       - "price.update"
@@ -789,15 +790,16 @@ entradas:
       - "settings.update"
       - "refund.decide"
       - "bank_entry.settle"
+      - "order.contact_number_view"
     nomes_nota:
+      - "kamba_identity"
+      - "order_id"
       - "entity_id"
       - "payload_hash"
       - "actor_id"
       - "breakglass.open"
       - "platform.breakglass_registar"
-      - "kamba_identity"
       - "contact_id"
-      - "order_id"
       - "entity"
       - "trust.tecto"
       - "order.refund_record"
@@ -28620,6 +28622,28 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.105"
+    conceito: "Ver um número por inteiro"
+    canonico: "ver_numero ∈ {numero, segundo_contacto} no corpo do order-contact; dados.numeroInteiro = {campo, numero} na resposta"
+    literais:
+      - "ver_numero"
+      - "numero"
+      - "segundo_contacto"
+      - "order-contact"
+      - "dados.numeroInteiro"
+      - "{campo, numero}"
+    nomes:
+      - "ver_numero"
+      - "numero"
+      - "segundo_contacto"
+      - "order"
+      - "contact"
+      - "dados.numeroInteiro"
+      - "campo"
+    nomes_nota:
+      - "audit_log"
+      - "order.contact_number_view"
+    variantes_literais: []
+  - seccao: "3.105"
     conceito: "A pergunta aberta"
     canonico: "state.identificacao = {passo, em, motivo, notas, mudado_em, antes}"
     literais:
@@ -31660,6 +31684,7 @@ dominios:
       - "settings.update"
       - "refund.decide"
       - "bank_entry.settle"
+      - "order.contact_number_view"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false
@@ -33758,6 +33783,13 @@ dominios:
       - "saltado"
     seccao: "3.105"
     conceito: "Estado do campo"
+    so_no_registo: false
+  - coluna: "ver_numero"
+    valores:
+      - "numero"
+      - "segundo_contacto"
+    seccao: "3.105"
+    conceito: "Ver um número por inteiro"
     so_no_registo: false
   - coluna: "state.apagar_dados"
     valores:
