@@ -32,8 +32,21 @@ def kz(minor):
     return "{:,}".format(minor // 100).replace(",", " ") + " Kz"
 
 
+def identificar(cliente):
+    """KAM-394: com a flag ligada o "Confirmar" pede antes o nome e o numero. Quem mede outra coisa da-os ja."""
+    if getattr(cliente, "identificado", False) or not cliente.contacto:
+        return
+    cliente.identificado = True
+    if flag_do_pod("com", "KAMBA_IDENTIFICACAO_DO_CLIENTE") != "ligada":
+        return
+    for dado in ({"campo": "nome", "resposta": "dado", "valor": "Cliente de Ensaio"},
+                 {"campo": "numero", "resposta": "whatsapp"}):
+        no_com("/internal/save-customer-detail", contact_id=cliente.contacto, **dado)
+
+
 def dizer(cliente, rotulo, mensagem):
     """Uma mensagem do cliente, e a resposta do AGR: `{id, texto, opcoes}`. O texto nunca se imprime."""
+    identificar(cliente)
     cliente.enviar(mensagem)
     cliente.exigir_saida(rotulo)
     linhas = esperar(lambda: sql(

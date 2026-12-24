@@ -72,7 +72,7 @@ class No:
 
     def correr(self) -> bool:
         ids = iter("abcdef")
-        espaco = {"json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
+        espaco = {"TELEFONE": False, "json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
                   "TRACO": "x", "Falhou": Falhou, "Cliente": lambda: mock.Mock(contacto="c"), "kubectl": self.kubectl,
                   "sql": self.sql, "um": lambda _t: next(ids), "pods_de": lambda _d: [self.pod],
                   "esperar": lambda condicao, *_: condicao(), "FINAIS": ("recusado_pelo_destino",),

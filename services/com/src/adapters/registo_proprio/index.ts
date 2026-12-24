@@ -93,6 +93,7 @@ import {
 // fecha o `OUT_OF_STOCK` do `createOrder`. Os nomes levam `DoModulo` como os do
 // `orders`, para que a chamada diga de onde vem.
 import { fecharComAEncomenda } from "../../carrinhos/index.ts";
+import { prenderObservacoes, type LeitorDosDados } from "../../clientes/index.ts";
 import {
   autoridadeDeStock as autoridadeDeStockDoModulo,
   commitReservation as commitReservationDoModulo,
@@ -163,6 +164,7 @@ import {
   mudarMeio as mudarMeioDoModulo,
   type PedidoDeMudanca,
 } from "../../meios/index.ts";
+import { prazosDosMeios } from "../../meios/prazos.ts";
 import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
@@ -472,7 +474,10 @@ export interface Dependencias {
   /** KAM-433 (`COM_SEGUNDA_PESSOA`): ver o `segundaPessoa` do `create_order.ts`. */
   readonly segundaPessoa?: boolean;
   readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
+  /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo para pagar é o que a loja escolheu. */
+  readonly prazoDaLoja?: boolean;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
+  readonly falhouAFicha?: () => void;
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
   /**
    * A autoridade do stock. Opcional: sem ela, o `createOrder` da *saga* não
@@ -495,6 +500,13 @@ export interface Dependencias {
    * liga é o `server.ts`.
    */
   readonly contactos?: LeitorDeContactos | null;
+  /**
+   * KAM-394 (`KAMBA_IDENTIFICACAO_DO_CLIENTE`): a encomenda leva as observações do cliente, e
+   * o dono vê o que ele disse de si. Desligado por omissão.
+   */
+  readonly identificacaoDoCliente?: boolean;
+  /** Quem abre esses dados para o dono. `null` sem a ligação do `kamba_identity`. */
+  readonly dadosDoCliente?: LeitorDosDados | null;
 }
 
 /**
@@ -1094,6 +1106,8 @@ export interface OperacoesDoCom {
     comPonto?: boolean,
     /** KAM-400: diz também por onde se pode pagar. */
     comMeios?: boolean,
+    /** KAM-398: diz também quanto tempo há para pagar. */
+    comPrazos?: boolean,
   ): Promise<ResultadoFinal<Proposta> | ErroDaEntrega>;
   /** A *saga* do §6.3, idempotente por `intent_key`. */
   createOrder(ctx: Ctx, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao>;
@@ -1225,7 +1239,7 @@ export function operacoesDoCom(
   return {
     porta,
 
-    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false) {
+    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false, comPrazos = false) {
       return comRegisto(deps, ctx, async (r) => {
         const proposta = await proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
@@ -1245,11 +1259,15 @@ export function operacoesDoCom(
         const total = comEntrega(proposta.valor, taxa.taxa);
         if (deps.segundaPessoa === true) {
           // KAM-433: antes de qualquer instrução de pagamento, e não depois de o cliente pagar.
-          const meios = await meiosComQuemConfirme(e, rascunho.contactId, total.totalMinor, escolha);
-          if (meios === "sem_quem_confirme") return erro("LIMIT_EXCEEDED");
-          if (escolha !== null) escolha = meios;
+          const comQuemConfirme = await meiosComQuemConfirme(e, rascunho.contactId, total.totalMinor, escolha);
+          if (comQuemConfirme === "sem_quem_confirme") return erro("LIMIT_EXCEEDED");
+          if (escolha !== null) escolha = comQuemConfirme;
         }
-        const comTaxa = { ...total, ...(escolha === null ? {} : { meios: escolha }) };
+        const meios: Pick<Proposta, "meios"> = escolha === null ? {} : { meios: escolha };
+        // KAM-398. Sem escolha de meio há um só prazo, o de quem paga pela conta da loja.
+        const prazos =
+          comPrazos && deps.prazoDaLoja === true ? { prazos: await prazosDosMeios(e, meios.meios ?? [null]) } : {};
+        const comTaxa = { ...total, ...meios, ...prazos };
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
@@ -1263,6 +1281,10 @@ export function operacoesDoCom(
       // resto deste ficheiro: um `ctx` sem tenant não abre ligação nenhuma
       // (ISO-09), e aqui isso vale duas vezes porque a saga abre três.
       exigirCtx(ctx);
+      const aoCriar = [
+        ...(deps.carrinhoGuardado === true ? [fecharComAEncomenda] : []),
+        ...(deps.identificacaoDoCliente === true ? [prenderObservacoes] : []),
+      ];
       const montagem = {
         abrir: <T>(trabalho: (e: Encomendas) => Promise<T>): Promise<T> =>
           comRegisto(deps, ctx, (r) => trabalho(encomendasDe(deps, r))),
@@ -1270,11 +1292,18 @@ export function operacoesDoCom(
         agora: () => agora(),
         reservarNaCriacao: deps.reservarNaCriacao === true,
         zonasDeEntrega: deps.zonasDeEntrega === true,
-        ...(deps.carrinhoGuardado === true ? { aoCriar: fecharComAEncomenda } : {}),
+        ...(aoCriar.length === 0
+          ? {}
+          : {
+              aoCriar: async (...args: Parameters<typeof fecharComAEncomenda>): Promise<void> => {
+                for (const passo of aoCriar) await passo(...args);
+              },
+            }),
         ...(deps.avisoDaEntrega === undefined ? {} : { avisoDaEntrega: deps.avisoDaEntrega }),
         pontosDeLevantamento: deps.pontosDeLevantamento === true,
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
         meiosOferecidos: deps.meiosOferecidos ?? [],
+        prazoDaLoja: deps.prazoDaLoja === true,
         segundaPessoa: deps.segundaPessoa === true,
         ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
@@ -1349,6 +1378,8 @@ export function operacoesDoCom(
             return { tipo: "ok", valor: { orderId: r.valor.orderId, estado: r.valor.estado, contactId: r.valor.contactId } } as const;
           },
           contactos: deps.contactos ?? null,
+          dados: deps.dadosDoCliente ?? null,
+          ...(deps.falhouAFicha === undefined ? {} : { falhouAFicha: deps.falhouAFicha }),
           agora: () => agora(),
         },
         ctx,
@@ -1360,7 +1391,10 @@ export function operacoesDoCom(
       // Só o Assistente, a pedido do cliente. O dono não muda a escolha de quem paga.
       if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
       return comRegisto(deps, ctx, (r) =>
-        mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido, deps.segundaPessoa === true),
+        mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido, {
+          prazoDaLoja: deps.prazoDaLoja === true,
+          duasPessoas: deps.segundaPessoa === true,
+        }),
       );
     },
 

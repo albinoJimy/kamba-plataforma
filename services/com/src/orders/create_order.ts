@@ -79,7 +79,7 @@
  *   `order_nasce_criada`) e esta função não chama a `transition`.
  */
 
-import { PRAZO_SEM_REFERENCIA_MS } from "@kamba/core-ts/pagamentos";
+import { PRAZO_DE_OMISSAO_MIN } from "@kamba/core-ts/pagamentos";
 import { checkCeiling } from "@kamba/core-ts/ten";
 
 import {
@@ -104,6 +104,7 @@ import {
   type PontoEscolhido,
 } from "../levantamento/index.ts";
 import { conferirMeio, type FaltaDoMeio, type MeioDePagamento, meiosActivos, meiosComQuemConfirme, recusaDoMeio } from "../meios/index.ts";
+import { prazoAGravar, prazoDaEncomenda, prazoProvisorioMs } from "../meios/prazos.ts";
 import { LigacaoIndisponivelError, type Erro } from "../port/contrato.ts";
 import {
   CHAVE_DO_TECTO_MANUAL,
@@ -483,6 +484,8 @@ export interface MontagemDaCriacao {
   readonly segundaPessoa?: boolean;
   /** O meio com que a encomenda nasceu, ou porque foi recusado. Para o registo do serviço. */
   readonly avisoDoMeio?: (desfecho: "meio_aceite" | FaltaDoMeio["motivo"]) => void;
+  /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo é o que a loja escolheu. Senão, 24 h. */
+  readonly prazoDaLoja?: boolean;
   /**
    * KAM-393: corre na T2, depois de a encomenda escrita e antes de confirmar. O que lançar
    * desfaz a encomenda.
@@ -1053,6 +1056,7 @@ export async function concluirIntencao(
   reservar = false,
   agora: Date = new Date(),
   meio?: { readonly escolhido: MeioDePagamento | undefined; readonly oferecidos: readonly MeioDePagamento[] },
+  prazoDaLoja = false,
 ): Promise<ResultadoDaCriacao> {
   const confirmacao: ConfirmacaoDoDono = proposta.exigeConfirmacaoDoDono
     ? "pendente"
@@ -1078,6 +1082,11 @@ export async function concluirIntencao(
     if (recusa !== null) return await desistir(e, chaveActual, recusa, porPagar);
   }
 
+  // shortcut: o prazo é o de agora, e não se compara com o que o resumo mostrou. Se a loja o
+  // mudar entre as duas coisas vale o novo, que o cliente lê na mensagem do pagamento.
+  // Revê-se se uma loja mudar os prazos com frequência.
+  const minutos = prazoDaLoja ? await prazoDaEncomenda(e, meio?.escolhido ?? null) : PRAZO_DE_OMISSAO_MIN;
+
   // **KAM-279 (2A e 3A do KAM-277): a encomenda e a reserva nascem juntas, ou
   // nenhuma.** O *savepoint* abre antes da encomenda e fecha depois da reserva:
   // sem stock, desfaz-se a encomenda, o `order.created` do *outbox* e as linhas
@@ -1095,6 +1104,7 @@ export async function concluirIntencao(
       entrega: proposta.entrega,
       levantamento,
       meioPagamento: meio?.escolhido ?? null,
+      prazoReservaMin: prazoAGravar(minutos),
       linhas: proposta.linhas.map((linha) => ({
         sku: linha.sku,
         nome: linha.nome,
@@ -1136,7 +1146,8 @@ export async function concluirIntencao(
   // KAM-046 deixa essa «sem referência nem reserva», e a confirmação do dono
   // está fora da primeira onda (8A do KAM-277). Provisória: o prazo fixa-o o
   // `payment.reference_issued`, no consumidor de pagamentos (`fixarPrazo`).
-  // Até lá vive **24 h + 15 min** e não dois minutos (KAM-289, 2A): a
+  // Até lá vive **o prazo da encomenda + 15 min** (24 h por omissão, KAM-398) e não
+  // dois minutos (KAM-289, 2A): a
   // referência nasce por evento e pode nascer tarde, e quem liberta uma
   // encomenda sem cobrança é o cancelamento por prazo (`./sem_referencia.ts`),
   // com a tranca que o serviço de pagamentos também toma.
@@ -1155,7 +1166,7 @@ export async function concluirIntencao(
           .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : a.lineNo - b.lineNo)),
         ttlMs: TTL_OMISSAO_MS,
         provisoria: true,
-        prazoProvisorioMs: PRAZO_SEM_REFERENCIA_MS,
+        prazoProvisorioMs: prazoProvisorioMs(minutos),
       },
     );
     if (reservada.tipo === "erro") {
@@ -1379,6 +1390,7 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
       m.reservarNaCriacao === true,
       agora,
       { escolhido: pedido.meioPagamento, oferecidos: m.meiosOferecidos ?? [] },
+      m.prazoDaLoja === true,
     );
     if (criada.tipo === "ok") await m.aoCriar?.(e, pedido.rascunho, criada.valor.orderId);
     return criada;

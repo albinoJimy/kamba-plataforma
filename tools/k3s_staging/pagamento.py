@@ -9,7 +9,7 @@ toques por id da `consulta`.
    regista uma encomenda com uma cobranca em numerario, sem os dados bancarios;
 4. o toque no outro botao da mesma pergunta muda de meio: a primeira cobranca fica anulada e nasce a segunda, sem outra
    encomenda, e as instrucoes novas chegam;
-5. a loja desliga o numerario: o toque nele nao muda nada, e di-lo;
+5. a loja desliga o numerario: o toque nele nao muda nada, e diz que o pedido nao tem outra forma, porque so sobra a dele;
 6. o cliente diz que pagou e o dono confirma: o aviso traz o pedido, o valor e o estado.
 
 **Limites.** A confirmacao do dono e a funcao da base que o WhatsApp dele chama, com o confirmador da loja de ensaio, e
@@ -35,6 +35,9 @@ TEMPO_S = 1200
 MEDICAO = r'''
 ACTOR = "medicao-KAM-400"
 NUMERARIO = "pagamento.numerario_loja"
+# O que sai por evento espera ate 120 s pela entrega da mensagem anterior (KAM-361), que a um numero ficticio nunca
+# chega, e so depois tenta outra vez: mediu-se 2 min 40 s.
+ESPERA_DO_EVENTO_S = 240
 
 
 def definicoes_de_pagamento():
@@ -79,7 +82,7 @@ def saida_com(cliente, trecho, desde):
         return [" ".join(bytes.fromhex(l[0]).decode().split()) for l in sql(
             "/*q:saidas*/ SELECT encode(convert_to(texto, 'UTF8'), 'hex') FROM platform.agent_replies "
             "WHERE contact_id = '%s' AND criado_at > '%s';" % (cliente.contacto, desde))]
-    return esperar(lambda: [t for t in textos() if trecho in t], 60) or []
+    return esperar(lambda: [t for t in textos() if trecho in t], ESPERA_DO_EVENTO_S) or []
 
 
 def ate_ao_resumo(cliente):
@@ -149,7 +152,7 @@ def medir_o_meio():
         r = tocar_no_id(cliente, "forma:numerario_loja:" + numero)
         ficou = do_cliente(cliente)
         exigir("o meio desligado", ficou[0][1] == "transferencia" and len(ficou[0][2]) == 2 and
-               "n\u00e3o est\u00e1 dispon" in r["texto"], "mudou para um meio desligado, ou nao o disse", reply_id=r["id"],
+               "n\u00e3o tem outra forma de pagamento" in r["texto"], "mudou para um meio desligado, ou nao o disse", reply_id=r["id"],
                encomendas=ficou)
 
         escrever(cliente, "ja paguei")

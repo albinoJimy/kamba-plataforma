@@ -40,12 +40,13 @@ const CREDENCIAL = "ensaio-meios";
 const MANUAL = { provider: "manual", estado: "ativo", com_instrucoes: true };
 const EXPRESS = { provider: "proxypay_rps", estado: "teste_sandbox_ok", com_instrucoes: false };
 
-type Definicoes = Readonly<Record<string, boolean>>;
+type Definicoes = Readonly<Record<string, boolean | number>>;
 
 function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes = {}, encomenda?: Record<string, unknown>) {
   const consultas: string[] = [];
   const emitidos: unknown[][] = [];
   const gravadas: unknown[] = [];
+  const mudancas: (readonly unknown[])[] = [];
   const linha = encomenda === undefined ? undefined : {
     id: ORDEM, numero_publico: "K0001", estado: "aguarda_pagamento", confirmacao_dono: "nao_aplicavel",
     entrega_modo: "levantamento", meio_pagamento: "transferencia", cobranca_estado: "emitida",
@@ -93,11 +94,12 @@ function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes
         assert.equal(sql, SQL_MUDAR_MEIO);
         if (linha === undefined || encomenda?.["paga_a_meio"] === true) return [];
         linha.meio_pagamento = String(v[1]);
+        mudancas.push(v);
         return [{ id: ORDEM }];
       },
     },
   } as unknown as Encomendas;
-  return { cliente, e, consultas, emitidos, gravadas };
+  return { cliente, e, consultas, emitidos, gravadas, mudancas };
 }
 
 const LIGADOS: Definicoes = { "pagamento.numerario_loja": true, "pagamento.numerario_entrega": true };
@@ -160,7 +162,8 @@ test("o meio que a plataforma nao oferece nao aparece nem se grava", async () =>
   assert.deepEqual(r.valor.itens.map((i) => i.chave), [
     "atendimento.silencio_dono_min", "pagamentos.prazo_devolucao_dias", "lembretes.marcacao",
     "lembretes.marcacao_antecedencia_h", "pagamento.transferencia", "carrinho.guardar_dias", "carrinho.lembrar",
-    "carrinho.lembrar_apos_min",
+    "carrinho.lembrar_apos_min", "cliente.pedir_segundo_contacto", "cliente.pedir_email", "cliente.pedir_observacoes",
+    "cliente.exigir_nif",
   ]);
   assert.deepEqual(await operacoes.alterar(DONO, { chave: "pagamento.numerario_loja", valor: true, versao: 0 }), {
     tipo: "erro", erro: "VALIDATION_ERROR",
@@ -192,6 +195,14 @@ test("muda: a tranca primeiro, a coluna, e o evento; com a cobranca ja trocada, 
   const outra = await mudarMeio(trocada.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" });
   assert.ok(outra.tipo === "ok" && !outra.valor.mudou);
   assert.deepEqual(trocada.emitidos, []);
+});
+
+test("mudar de meio pede a base o prazo do meio novo, e sem a flag nenhum (KAM-398)", async () => {
+  for (const [ligada, prazo] of [[true, 600], [false, null]] as const) {
+    const b = base([MANUAL, EXPRESS], { "reserva.prazo_multicaixa_express_min": 600 }, {});
+    assert.equal((await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" }, { prazoDaLoja: ligada })).tipo, "ok");
+    assert.deepEqual(b.mudancas, [[ORDEM, "multicaixa_express", prazo]]);
+  }
 });
 
 test("a cobranca que ficou para tras: pedir o mesmo meio emite outra vez, e so enquanto se muda", async () => {
@@ -288,11 +299,11 @@ test("KAM-433: nao se muda para a conta manual sem duas pessoas, e com a flag de
   const pedido = { ...PEDIDO, meio: "transferencia" } as const;
   const express = { meio_pagamento: "multicaixa_express", cobranca_metodo: "referencia" };
   const b = comLimiar([MANUAL, EXPRESS], false, express);
-  assert.deepEqual(await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, pedido, true), {
+  assert.deepEqual(await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, pedido, { duasPessoas: true }), {
     tipo: "erro", erro: "VALIDATION_ERROR", meio: { motivo: "meio_inactivo", meios: ["multicaixa_express"] },
   });
   assert.deepEqual(b.emitidos, []);
-  assert.equal((await mudarMeio(comLimiar([MANUAL, EXPRESS], true, express).e, MEIOS_DE_PAGAMENTO, pedido, true)).tipo, "ok");
+  assert.equal((await mudarMeio(comLimiar([MANUAL, EXPRESS], true, express).e, MEIOS_DE_PAGAMENTO, pedido, { duasPessoas: true })).tipo, "ok");
   assert.equal((await mudarMeio(comLimiar([MANUAL, EXPRESS], false, express).e, MEIOS_DE_PAGAMENTO, pedido)).tipo, "ok");
 });
 
@@ -336,6 +347,27 @@ test("a proposta leva os meios a quem os pede, e uma loja sem nenhum fica no reg
   const [, com] = await pedir("/internal/propose-cart", { ...CARRINHO, com_meios: true });
   assert.deepEqual(com.valor.meios, []);
   assert.match(registo.join(""), /meio_por_escolher.*loja_sem_meios/);
+});
+
+test("a proposta leva os prazos so a quem os pede (KAM-398)", async () => {
+  const pedidos: unknown[] = [];
+  const { pedir } = montar({
+    async proposeCart(...args) {
+      pedidos.push(args[5]);
+      return {
+        tipo: "ok",
+        valor: {
+          cartId: "c", subtotalMinor: 1n, entrega: null, totalMinor: 1n, currency: "AOA", linhas: [], recusadas: [],
+          exigeConfirmacaoDoDono: false, draftHash: Buffer.alloc(32), levantamento: null,
+          ...(args[5] === true ? { prazos: [{ meio: "transferencia", minutos: 90 }] } : {}),
+        },
+      };
+    },
+  });
+  assert.equal("prazos" in (await pedir("/internal/propose-cart", CARRINHO))[1].valor, false);
+  const [, com] = await pedir("/internal/propose-cart", { ...CARRINHO, com_prazos: true });
+  assert.deepEqual(com.valor.prazos, [{ meio: "transferencia", minutos: 90 }]);
+  assert.deepEqual(pedidos, [false, true]);
 });
 
 test("a criacao leva o meio, um meio que nao existe e 400, e a recusa sai com os activos", async () => {

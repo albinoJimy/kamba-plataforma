@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.2.0"
+VERSAO: Final = "1.3.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -88,6 +88,27 @@ CARRINHO_LEMBRAR_APOS: Final = Inteiro(
     chave="carrinho.lembrar_apos_min", unidade="minutos", omissao=120, minimo=60, maximo=720
 )
 
+#: O que a loja quer saber do cliente antes da encomenda (KAM-394). Le-os o COM.
+CLIENTE_SEGUNDO_CONTACTO: Final = Booleano(chave="cliente.pedir_segundo_contacto", omissao=False)
+CLIENTE_EMAIL: Final = Booleano(chave="cliente.pedir_email", omissao=False)
+CLIENTE_OBSERVACOES: Final = Booleano(chave="cliente.pedir_observacoes", omissao=False)
+CLIENTE_NIF: Final = Booleano(chave="cliente.exigir_nif", omissao=False)
+
+#: Quanto tempo a loja guarda o stock a espera do pagamento, por meio (KAM-398). Os limites
+#: sao a decisao 9(a) do fundador: 30 minutos a 72 horas.
+PRAZO_TRANSFERENCIA: Final = Inteiro(
+    chave="reserva.prazo_transferencia_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
+)
+PRAZO_MULTICAIXA_EXPRESS: Final = Inteiro(
+    chave="reserva.prazo_multicaixa_express_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
+)
+PRAZO_NUMERARIO_LOJA: Final = Inteiro(
+    chave="reserva.prazo_numerario_loja_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
+)
+PRAZO_NUMERARIO_ENTREGA: Final = Inteiro(
+    chave="reserva.prazo_numerario_entrega_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
+)
+
 #: Todas, pela ordem da politica.
 CATALOGO: Final[tuple[Definicao, ...]] = (
     SILENCIO_DO_DONO,
@@ -101,4 +122,12 @@ CATALOGO: Final[tuple[Definicao, ...]] = (
     CARRINHO_GUARDAR_DIAS,
     CARRINHO_LEMBRAR,
     CARRINHO_LEMBRAR_APOS,
+    CLIENTE_SEGUNDO_CONTACTO,
+    CLIENTE_EMAIL,
+    CLIENTE_OBSERVACOES,
+    CLIENTE_NIF,
+    PRAZO_TRANSFERENCIA,
+    PRAZO_MULTICAIXA_EXPRESS,
+    PRAZO_NUMERARIO_LOJA,
+    PRAZO_NUMERARIO_ENTREGA,
 )

@@ -2102,6 +2102,10 @@ class TestArquitectura(_Base):
         no topo e o `metricas.py` importa o `degradacao.py` **dentro** do
         `_valores_derivados`, com `lru_cache`. Ha ensaio que importa os tres
         ficheiros sozinhos.
+
+        **O `encomenda_expirada.py` (KAM-398) e o quarto.** Importa so o `tls/erros.py` e o
+        `tls/especificacoes.py`, para distinguir «nao ha» de «nao respondeu», e nenhum dos dois
+        chega a `metricas.py` nem a `camada.py`.
         """
         import re
 
@@ -2114,7 +2118,7 @@ class TestArquitectura(_Base):
             and padrao.search(caminho.read_text(encoding="utf-8"))
         )
         self.assertEqual(
-            importadores, ["__main__.py", "degradacao.py", "metricas.py"]
+            importadores, ["__main__.py", "degradacao.py", "encomenda_expirada.py", "metricas.py"]
         )
 
     def test_o_degradacao_so_importa_o_disjuntor_da_tls(self) -> None:

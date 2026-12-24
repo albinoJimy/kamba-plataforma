@@ -1,6 +1,6 @@
 """A segunda pessoa que confirma um pagamento, pelo WhatsApp (KAM-433).
 
-Acima do `manual_dupla_acima_minor` a base pede duas pessoas (M-5, `0032` e `0116`). A
+Acima do `manual_dupla_acima_minor` a base pede duas pessoas (M-5, `0032` e `0117`). A
 primeira e o dono; a segunda e um confirmador da `payment_confirmers` com
 `pode_segunda_aprovacao`, e no canal e um contacto como outro qualquer: a loja tem **um** dono
 (`contacts_um_dono`, `0070`).

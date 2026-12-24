@@ -40,8 +40,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0116"
-down_revision = "0115"
+revision = "0117"
+down_revision = "0116"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao chama a funcao.
@@ -348,7 +348,7 @@ def downgrade() -> None:
         op.execute(f"ALTER TABLE {tabela} FORCE ROW LEVEL SECURITY")
     if presas:
         raise RuntimeError(
-            f"downgrade da 0116 recusado: ha {presas} cobranca(s) com numerario recebido por "
+            f"downgrade da 0117 recusado: ha {presas} cobranca(s) com numerario recebido por "
             "concluir, que so a numerario_receber sabe fechar. Conclua-as antes de descer."
         )
     op.execute(f"DROP FUNCTION {EM_CONVERSA}")

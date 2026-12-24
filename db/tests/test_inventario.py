@@ -120,6 +120,20 @@ INVENTARIO = {
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "destroyed_at": ("timestamp with time zone", SIM, None, "nao"),
     },
+    # KAM-394 (revisao dos dados do cliente): **pessoais, e cifrados**. Nenhuma coluna
+    # leva um valor em claro, e so o `kamba_identity` le a cifra.
+    "contact_details": {
+        "detail_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+        "tenant_id": ("uuid", NAO, None, "nao"),
+        "contact_id": ("uuid", NAO, None, "referencia opaca ao contacto"),
+        "campo": ("text", NAO, None, "nao — que dado e, lista fechada"),
+        "estado": ("text", NAO, None, "nao"),
+        "valor_enc": ("bytea", SIM, None, "nome, telefones, NIF, email ou observacoes, cifrado (AES-256-GCM, DEK por contacto)"),
+        "dek_id": ("uuid", SIM, None, "nao"),
+        "order_id": ("uuid", SIM, None, "referencia opaca a encomenda, so nas observacoes"),
+        "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        "mudado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    },
     "contact_endpoints": {
         "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
         "tenant_id": ("uuid", NAO, None, "nao"),
@@ -1638,6 +1652,8 @@ INVENTARIO = {
         ),
         # KAM-400 (revisao do meio de pagamento).
         "meio_pagamento": ("text", SIM, None, "nao — por onde o cliente escolheu pagar, de uma lista de quatro"),
+        # KAM-398 (revisao do prazo da reserva).
+        "prazo_reserva_min": ("integer", SIM, None, "nao — os minutos que a loja da para pagar; nulo sao as 24 h"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -3214,6 +3230,7 @@ INVENTARIO["pickup_points"] = {
     "endereco": ("text", NAO, None, "nao — o endereco publico da loja, escrito para os clientes lerem"),
     "contacto_publico": ("text", SIM, None, "nao — o telefone que a loja publica; nunca o de uma pessoa"),
     "horario": ("ARRAY", NAO, None, "nao — de segunda a domingo, hora de Luanda"),
+    "dias_marcados": ("ARRAY", NAO, "'{}'::text[]", "nao — os dias em que a loja fecha ou muda de horas (KAM-474)"),
     "preparacao_min": ("integer", NAO, None, "nao — minutos com a loja aberta"),
     "activo": ("boolean", NAO, "true", "nao"),
     "versao": ("integer", NAO, "1", "nao"),
@@ -4213,6 +4230,12 @@ class TestInventario(ComBase):
                         "saved_carts_tenant_fk",
                         "saved_carts_contact_fk",
                         "saved_carts_order_fk",
+                        # KAM-394: o dado aponta a loja e, pelo par, o contacto, a DEK
+                        # que o cifra e a encomenda das observacoes.
+                        "contact_details_tenant_fk",
+                        "contact_details_contact_fk",
+                        "contact_details_dek_fk",
+                        "contact_details_order_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4776,6 +4799,10 @@ class TestInventario(ComBase):
             # KAM-393 (revisao dos carrinhos guardados): **unico**, um aberto por
             # contacto.
             "saved_carts_aberto_uq": True,
+            # KAM-394 (revisao dos dados do cliente): **unicos** e parciais, uma linha por
+            # contacto e campo, e umas observacoes por encomenda.
+            "contact_details_campo_uq": True,
+            "contact_details_encomenda_uq": True,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -5137,6 +5164,7 @@ class TestInventario(ComBase):
                     "pickup_points_actor_id_ck",
                     "pickup_points_actor_type_ck",
                     "pickup_points_contacto_publico_ck",
+                    "pickup_points_dias_marcados_ck",
                     "pickup_points_endereco_ck",
                     "pickup_points_horario_ck",
                     "pickup_points_nome_ck",
@@ -5163,6 +5191,14 @@ class TestInventario(ComBase):
                     "saved_carts_linhas_ck",
                     "saved_carts_pkey",
                     "saved_carts_total_ck",
+                    # KAM-394 (revisao dos dados do cliente).
+                    "contact_details_campo_ck",
+                    "contact_details_encomenda_ck",
+                    "contact_details_estado_ck",
+                    "contact_details_pkey",
+                    "contact_details_saltado_ck",
+                    "contact_details_valor_ck",
+                    "contact_details_whatsapp_ck",
                     "catalog_ingestions_bloqueada_ck",
                     "catalog_ingestions_categoria_ck",
                     "catalog_ingestions_confirmado_por_ck",
@@ -5862,6 +5898,8 @@ class TestInventario(ComBase):
                     # KAM-400: o meio e um dos quatro, e o numerario na entrega so para entregar.
                     "orders_mirror_meio_pagamento_ck",
                     "orders_mirror_meio_na_entrega_ck",
+                    # KAM-398: entre 30 minutos e 72 horas (decisao 9(a)).
+                    "orders_mirror_prazo_reserva_ck",
                     "orders_mirror_paga_via_ck",
                     "orders_mirror_paga_exige_via_ck",
                     "orders_mirror_excepcao_ck",

@@ -42,6 +42,7 @@ from .saida import (
     PREFIXO_DE_MAIS,
     PREFIXO_DO_ACEITO,
     PREFIXO_DO_MEIO,
+    PREFIXO_DOS_DADOS,
 )
 
 #: As formas de uma resposta (dicionario §3.89, `forma_de_resposta`).
@@ -55,12 +56,14 @@ AGRUPAR: Final = "agrupar"
 #: modulo; um ensaio confronta os dois.
 MAXIMO_DE_OPCOES: Final = 10
 
-#: Os ids que so um toque escolhe: criam a encomenda, aceitam um preco ou trocam a cobranca.
+#: Os ids que so um toque escolhe: criam a encomenda, aceitam um preco ou trocam a cobranca. Os
+#: dos dados do cliente (KAM-394) tem a leitura escrita deles, que corre antes.
 SO_POR_TOQUE: Final = (
     PREFIXO_DE_CONFIRMACAO,
     PREFIXO_DO_ACEITO,
     PREFIXO_DO_MEIO,
     PREFIXO_DA_FORMA,
+    PREFIXO_DOS_DADOS,
 )
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"

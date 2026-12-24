@@ -235,18 +235,37 @@ Os limiares não são requisitos cumpridos: são **propostas**, e o próprio cri
 
 ---
 
-## 5. O NIF, e porque o recall dele é 0% por omissão
+## 5. O NIF, detectado por omissão desde o KAM-394
 
-O `tecnica/08` **não define** o formato do NIF angolano, e o bloco do KAM-112
-manda **não o inventar**. Por isso o `detector.PADRAO_DE_NIF` nasce `None`, e com
-`None` **o NIF não é detectado por padrão próprio**.
+A conversa passou a pedir o NIF, só nas lojas que o exigem para facturar, e um número que se pede
+não pode ir em claro para o modelo. O `detector.PADRAO_DE_NIF` deixou de ser `None` e apanha duas
+formas:
 
-É o precedente exacto do `make x11 X11_NIF='<regex>'` do KAM-068, que resolveu a
-mesma ausência no mesmo documento da mesma maneira. Quem souber o formato
-passa-o; a medição acima foi feita com um **padrão de ensaio**
-(`corpus_pii.PADRAO_DE_NIF_DE_ENSAIO`), que é parâmetro de medição e **não é
-canon** — e sem ele o recall de NIF é 0%, que é o que o limite
-`nif_sem_padrao` declara.
+| Forma | De quem | Estado |
+|---|---|---|
+| Nove algarismos, duas letras, três algarismos (`005417032LA041`) | Cidadão angolano: é o número do bilhete (Decreto Presidencial 245/21, artigo 5.º, n.º 1, [lex.ao](https://lex.ao/docs/presidente-da-republica/2021/decreto-presidencial-n-o-245-21-de-04-de-outubro/), a confirmar por parecer) | A regra está no decreto; a forma do número é INDÍCIO |
+| Dez algarismos (`5417032198`) | Empresas e quem não tem bilhete: a numeração sequencial da AGT (n.ºs 2, 3 e 5 do mesmo artigo) | INDÍCIO: o decreto não diz quantos algarismos são |
+
+As formas vêm de fontes secundárias:
+[LookupTax](https://lookuptax.com/docs/tax-identification-number/angola-tax-id-guide) e
+[CDQ](https://meta.cdq.com/DataModel:CDQ/Business_Partner/Identifier/AO_TIN). Falta a fonte da AGT.
+São as mesmas que o `services/com/src/clientes/contrato.ts` aceita guardar.
+
+**A forma do bilhete, e os dez algarismos com «NIF», «contribuinte» ou «factura» antes, decidem-se antes dos
+números de negócio**, como o e-mail e o BSUID: sem isso a «factura» reclamava o número ao lado. Um preço com moeda
+fica como está, e só com uma dessas palavras contam os grupos («541 703 2198»). Dez algarismos soltos
+decidem-se depois, e nunca a seguir a «SKU», «encomenda», «pedido», «código», «artigo» ou «ref». O número do
+bilhete, que era um limite declarado, sai agora com a marca `NIF_n`. **Vale sempre, com ou sem a flag do
+KAM-394.**
+
+**Duas barreiras, e esta é a segunda.** O que o cliente escreve em resposta à pergunta do NIF nem
+chega à janela do modelo: o `turno.py` põe `[dados do cliente]` no lugar dele antes de o grafo
+correr (`docs/agr.md` §7-F). O detector apanha o NIF escrito fora da pergunta.
+
+A tabela do §4 continua medida com o padrão de ensaio do corpus
+(`corpus_pii.PADRAO_DE_NIF_DE_ENSAIO`), que é mais largo; o de omissão tem os ensaios
+`test_o_nif_detecta_se_por_omissao_nas_duas_formas` e `test_o_que_nao_e_nif_fica`. O `make x11`
+continua a pedir o padrão por `X11_NIF`: mudar o que um *gate* mede é decisão do fundador.
 
 ---
 
@@ -320,3 +339,4 @@ perguntadas:
 | 1.0 | Outubro 2026 | Emissão inicial, KAM-112. O pipeline, as quatro barreiras, as medições do corpus de 342 casos e dos 214 casos adversariais, o NIF sem padrão, a porta de catálogo e o que fica parcial. **Proposta.** | Equipa KAMBÁ |
 | 1.1 | Outubro 2026 | **KAM-112, revisão adversarial: catorze achados, todos reproduzidos antes de gerar trabalho.** Oito eram furos em critérios e estão corrigidos: o `sku` reclamava a parte local de um e-mail com dígitos e o endereço saía em claro (**critério 2 e 3**); um total de nove dígitos **sem** marcador de moeda era mascarado como telefone, e o corpus não tinha o caso (**critério 4**); o selo do `MinimisedText` forjava-se de quatro maneiras (**critério 1**); a política AST recusava a forma correcta e aceitava as evasões (**critério 1**); um nome de catálogo com mais do que uma palavra não protegia nada, que é precisamente a forma de um `servicos.resources.nome` (**critério 5**); e o recall de morada, pessoa e NIF era medido sobre o dicionário do próprio detector. O corpus passa a 376 casos de PII e 277 adversariais, com e-mails com dígitos, topónimos fora do dicionário, nomes fora da lista e totais sem moeda. Três limites novos declarados (IBAN, telefone com barras, BI). Duas afirmações falsas corrigidas no sítio: o tecto de tempo **não** interrompe nada, e a falha fechada cobria só a chamada ao detector. O p95 subiu de 5,0 para 21,5 ms, contra um alvo *proposto* de 30. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-069**: o *gate* de destino existe, e a frase que dizia o contrário passa a separar as duas razões por que `prod` continua a negar tudo — já não por falta de tabela, mas por falta de `apd_ref` (**0 de 14** destinos, `ext:KAM-105`). As duas resolvem-se de maneiras diferentes, e confundi-las fazia parecer que o remédio era código. Sem alteração ao pipeline de minimização. |
+| 1.3 | Dezembro 2026 | **KAM-394.** §5: o NIF passa a ser detectado por omissão, nas duas formas conhecidas (INDÍCIO), e com ele o número do bilhete. **Proposta.** | Equipa KAMBÁ |

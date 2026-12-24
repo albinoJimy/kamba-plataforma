@@ -77,7 +77,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-399](tickets/KAM-399.md) | O cancelamento da encomenda pelo cliente, pela política de cancelamento da loja, com a reserva libertada | feature | M | P1 | KAM-404, KAM-406, KAM-425, KAM-458 |
 | [KAM-406](tickets/KAM-406.md) | O ciclo de preparação da encomenda, separado do pagamento: em preparação, em conferência e pronta para levantamento, quem dispara cada transição, e os avisos ao cliente | feature | L | P1 | KAM-050, KAM-397, KAM-409, KAM-425, KAM-458 |
 | [KAM-407](tickets/KAM-407.md) | O comprovativo da venda ao cliente: um recibo não fiscal com a encomenda, as linhas, o valor pago e a data | feature | S | P2 | KAM-406, KAM-409 |
-| [KAM-408](tickets/KAM-408.md) | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | KAM-406, KAM-395, KAM-458, KAM-425 |
+| [KAM-408](tickets/KAM-408.md) | A entrega física e a conclusão: em trânsito, entregue com o registo da recepção, falha de entrega com reagendamento, e o fecho da conversa | feature | L | P1 | KAM-406, KAM-395, KAM-458, KAM-425, KAM-474 |
 | [KAM-417](tickets/KAM-417.md) | Retirar o Medusa do Piloto: renomear o adaptador do COM, dar destino às colunas `medusa_*` e tirar a base `kamba_medusa` | chore | L | P1 | KAM-381 |
 | [KAM-431](tickets/KAM-431.md) | Partir a API interna do COM por assunto, sem mudar comportamento | chore | S | P1 | KAM-390 |
 | [KAM-432](tickets/KAM-432.md) | A encomenda que espera pelo dono: aprovação por escolha da loja e o stock «a confirmar com o dono», do pedido à cobrança | feature | L | P1 | KAM-425, KAM-430, KAM-431 |
@@ -89,6 +89,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-452](tickets/KAM-452.md) | Muitas confirmações ao mesmo tempo não podem parar o COM | fix | S | P1 | KAM-451 |
 | [KAM-454](tickets/KAM-454.md) | Mudar o nome ou a categoria de um produto deixa linha no registo de auditoria | fix | S | P2 | — |
 | [KAM-472](tickets/KAM-472.md) | O lembrete de uma marcação deixa de chegar de noite | fix | S | P2 | KAM-438 |
+| [KAM-474](tickets/KAM-474.md) | Um ponto de levantamento conhece os dias em que a loja não abre, e a conversa deixa de prometer um feriado | fix | M | P1 | KAM-397 |
 
 ---
 

@@ -262,7 +262,7 @@ test("o guião compila", () => {
   assert.doesNotThrow(() => new vm.Script(GUIAO_DAS_DEFINICOES));
 });
 
-test("uma definição só se mostra com a flag de que depende ligada (KAM-438, KAM-393)", () => {
+test("uma definição só se mostra com a flag de que depende ligada (KAM-438, KAM-393, KAM-398)", () => {
   const itens = CATALOGO.map(
     (d): DefinicaoDaLoja => ({ chave: d.chave, valor: d.omissao, versao: 0, daLoja: false, foraDoCatalogo: false }),
   );
@@ -272,6 +272,11 @@ test("uma definição só se mostra com a flag de que depende ligada (KAM-438, K
     [["KAMBA_LEMBRETES"], ["lembretes.marcacao", "lembretes.marcacao_antecedencia_h"]],
     [["KAMBA_CARRINHO_GUARDADO"], ["carrinho.guardar_dias"]],
     [["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"], ["carrinho.lembrar", "carrinho.lembrar_apos_min"]],
+    [["KAMBA_IDENTIFICACAO_DO_CLIENTE"], ["cliente.pedir_segundo_contacto", "cliente.pedir_email", "cliente.pedir_observacoes", "cliente.exigir_nif"]],
+    [
+      ["KAMBA_REVISAO_DA_ENCOMENDA"],
+      ["transferencia", "multicaixa_express", "numerario_loja", "numerario_entrega"].map((m) => `reserva.prazo_${m}_min`),
+    ],
   ] as const) {
     const todas = Object.fromEntries(flags.map((f) => [f, "ligada"]));
     for (const chave of chaves) {

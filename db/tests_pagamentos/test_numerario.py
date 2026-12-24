@@ -1,4 +1,4 @@
-"""O dono recebe o dinheiro: a `numerario_receber` da revisao `0116` (KAM-401).
+"""O dono recebe o dinheiro: a `numerario_receber` da revisao `0117` (KAM-401).
 
 **Nenhum ensaio confirma uma cobranca com numerario por concluir**, a nao ser o do
 `downgrade`, que a conclui: as cobrancas ficam na base (o *ledger* nao se apaga), e a
@@ -196,7 +196,7 @@ class TestOsLimites(ComNumerario):
     def concluir(self, cobranca: str, **limites: int) -> None:
         """Com o limite levantado, o dono volta a escrever e conclui.
 
-        O `em_numerario` grava: uma retida deixada na base prendia a descida da 0116 nos
+        O `em_numerario` grava: uma retida deixada na base prendia a descida da 0117 nos
         ensaios que descem as revisoes, a seguir a este.
         """
         self.confirmar(self.cursor, self.tenant)

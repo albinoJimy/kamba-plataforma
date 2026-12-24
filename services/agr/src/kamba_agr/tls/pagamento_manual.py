@@ -38,7 +38,7 @@ nova do cliente, e os `pendentes` so contam as accoes cuja cobranca esta em
 ## Em numerario, quem comeca e o dono (KAM-401)
 
 Com a `KAMBA_NUMERARIO` ligada, o dono escreve «<numero do pedido> <valor>» quando recebe o
-dinheiro, e a cobranca `cod` confirma-se pela `numerario_receber` da `0116`, com ou sem um
+dinheiro, e a cobranca `cod` confirma-se pela `numerario_receber` da `0117`, com ou sem um
 «paguei» do cliente. **O numero e obrigatorio quando o cliente nao declarou nada**: um valor
 solto so responde ao que ja se perguntou ao dono. Desligada, o numerario segue o caminho da
 transferencia, com o texto certo para dinheiro na mao.
@@ -224,7 +224,7 @@ SQL_MANUAL_CONFIRMAR: Final = (
     "p_canal_msg_id => %s::text, p_valor_declarado_minor => %s::bigint)"
 )
 
-#: KAM-401. A mesma forma, sobre a `numerario_receber` da `0116`.
+#: KAM-401. A mesma forma, sobre a `numerario_receber` da `0117`.
 SQL_NUMERARIO_RECEBER: Final = SQL_MANUAL_CONFIRMAR.replace(
     "platform.manual_confirmar(", "platform.numerario_receber("
 )

@@ -56,7 +56,7 @@ export type Facto = {
 type Estado = {
   encomendas: Map<
     string,
-    { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string; estado?: string; meio_pagamento?: string | null }
+    { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string; estado?: string; meio_pagamento?: string | null; criado_at: string; prazo_reserva_min?: number | null }
   >;
   contas: { id: string; tenant_id: string; provider: string; credenciais_ref: string; entidade: string | null; pos_id: string | null; estado: string }[];
   tectos: Map<string, bigint | null>;

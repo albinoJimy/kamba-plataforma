@@ -16,7 +16,7 @@ from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
 from ...escolhas import Aberta, Opcao
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import PREFIXO_DE_MAIS
+from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
 from .apoio import (
@@ -38,6 +38,7 @@ from .escolha import (
 )
 from .frases_do_carrinho import pedido_escrito
 from .guardado import botao_do_lembrete, retomar_no_classify
+from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
 from .leitura import (
     _COMPRA_DA_OFERTA,
     _separar_o_cancelamento,
@@ -58,6 +59,7 @@ from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
+from .refazer import pedido_a_refazer
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
 
 
@@ -116,6 +118,11 @@ def classify(deps: Dependencias):
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         aberta = None
         botao = _botao_do_turno(estado)
+        # KAM-394. Um dado do cliente, ou o pedido de os apagar, nunca chega ao modelo.
+        dos_dados = await dados_no_classify(deps, estado)
+        if dos_dados is not None:
+            contar(deps, estado, pergunta_do_id(botao) if botao else None, "toque")
+            return dos_dados
         if deps.tradutor and botao:
             contar(deps, estado, pergunta_do_id(botao), "toque")
             actual = _artigo_a_vista_de_uma_quantidade_antiga(deps, estado, botao)
@@ -158,7 +165,7 @@ def classify(deps: Dependencias):
             ultima = dict(estado["ultima_oferta"])
             ultima.pop("quantidade_por_dizer")
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
-        return delta
+        return fechar_a_pergunta(estado, delta)
 
     async def _escolhida(
         estado: dict[str, Any], opcao: Opcao, como: str
@@ -250,6 +257,15 @@ def classify(deps: Dependencias):
             # KAM-392. «tira a camisa», «ver carrinho»: antes do cancelamento, porque «não
             # quero o perfume» com tres artigos no carrinho nao os larga a todos.
             return {"intent": "comprar"}
+        if not botao:
+            # KAM-398. Escrito vale pelo toque: traz o carrinho, e nao cria encomenda.
+            numero = await pedido_a_refazer(deps, estado, aberta)
+            if numero is not None:
+                return {
+                    "intent": "comprar",
+                    "botao": f"{PREFIXO_DE_REFAZER}{numero}",
+                    "input_kind": "interactive",
+                }
         texto_do_turno = _texto_do_turno(estado)
         if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):
             # O §7.3 nao tem no de cancelamento, e nao precisa: o cancelar e um

@@ -1,7 +1,7 @@
 """A segunda pessoa confirma um pagamento pelo WhatsApp, contra o PostgreSQL (KAM-433).
 
 As cadeias do `kamba_agr.tls.segunda_pessoa` correm como `kamba_app`, com a RLS, a `0032` e a
-`0116` de verdade. O dono ja confirma pelos ensaios do `test_pagamento_manual.py`; aqui mede-se o
+`0117` de verdade. O dono ja confirma pelos ensaios do `test_pagamento_manual.py`; aqui mede-se o
 que vem depois do `exige_segunda`.
 
 | Classe de falha | O ensaio |

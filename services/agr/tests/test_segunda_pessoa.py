@@ -33,11 +33,14 @@ class GrafoQueGuarda:
         self.estados.append(estado)
         return estado
 
+    async def aget_state(self, _config):
+        return None
+
 
 class TestOTurno(unittest.IsolatedAsyncioTestCase):
     """So a mensagem que confirma sai do caminho: o resto do lote e conversa de cliente."""
 
-    def executor(self, textos: dict[str, str], segunda=None, modo: str = "bot"):
+    def executor(self, textos: dict[str, str], segunda=None, modo: str = "bot", separar=None):
         self.grafo = GrafoQueGuarda()
         self.reencaminhadas: list = []
 
@@ -58,6 +61,7 @@ class TestOTurno(unittest.IsolatedAsyncioTestCase):
             admissao=Admissao(tectos=Tectos(coalescencia_ms=0)),
             ler_mensagem=ler_mensagem,
             segunda_pessoa=segunda,
+            separar_dados=separar,
         )
 
     async def correr(self, escritos: list[str], segunda=None, **opcoes):
@@ -88,6 +92,16 @@ class TestOTurno(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([m["id"] for m in estado["messages"]], [self.invocacoes[1].message_id])
         self.assertEqual(estado["mensagens_do_turno"], (self.invocacoes[1].message_id,))
         self.assertEqual(estado["turn_id"], self.invocacoes[1].turn_id)
+
+    async def test_os_dados_do_cliente_separam_se_no_que_fica(self) -> None:
+        """KAM-394: os textos crus saem do lote com a mensagem, e o emparelhamento nao rebenta."""
+        async def porta(_invocacao, texto):
+            return texto.startswith("7K3M9QXA")
+
+        separar = mock.Mock(return_value=(False,))
+        await self.correr(["7K3M9QXA 25000", "Maria João"], porta, separar=separar)
+        self.assertEqual(separar.call_args.args[2], ["Maria João"])
+        self.assertEqual(len(self.grafo.estados), 1)
 
     async def test_desligada_tudo_entra_no_grafo(self) -> None:
         await self.correr(["7K3M9QXA 25000"])

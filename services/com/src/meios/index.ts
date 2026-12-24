@@ -124,7 +124,7 @@ export async function meiosComConta(cliente: ClienteSql, tenantId: string): Prom
  * O repo-base como o cliente que as duas leituras pedem. O `emitir` não serve: só deixa
  * passar chamadas de função, e estas são leituras de tabela, com o filtro de tenant no `$1`.
  */
-function leitor(e: Pick<Encomendas, "repo">): ClienteSql {
+export function leitor(e: Pick<Encomendas, "repo">): ClienteSql {
   return { query: async (sql, valores = []) => ({ rows: [...(await e.repo.noTenant(sql, valores.slice(1)))] }) };
 }
 
