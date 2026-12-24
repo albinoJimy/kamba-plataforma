@@ -268,7 +268,10 @@ class TestTravas(Ensaio):
                    "KAMBA_SECRET_COM_INTERNAL_TOKEN", loja.PEPPER}
         self.assertEqual({i["key"] for i in do_no["items"]}, pedidas)
         self.assertIn({"secret": {"name": "loja-1-segredos"}}, projectado)
-        self.assertEqual([c["name"] for c in spec["initContainers"]], ["espera-pela-base"])
+        # KAM-459: o `pg_isready` da espera so existe na imagem do `postgres`.
+        ((espera, imagem),) = [(c["name"], c["image"]) for c in spec["initContainers"]]
+        self.assertEqual(espera, "espera-pela-base")
+        self.assertRegex(imagem, r"^pgvector/pgvector:.*@sha256:")
         (segredo,) = [o for o in self.cluster.aplicados if o["kind"] == "Secret"]
         texto = base64.b64decode(segredo["data"]["segredos.env"]).decode()
         locais = valores()

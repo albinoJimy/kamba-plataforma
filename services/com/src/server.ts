@@ -67,6 +67,7 @@ import { classificadorPeloAgr, type ClassificadorDeCategorias } from "@kamba/cor
 
 import { createApp } from "./app.ts";
 import { DEFAULT_PORT, SERVICE } from "./meta.ts";
+import { pararSemCortar } from "./paragem.ts";
 import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
@@ -371,7 +372,7 @@ const pontos = comPontos ? operacoesDosPontos(transaccaoDeTenant) : undefined;
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
-serve(
+const servidor = serve(
   {
     fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, log }).fetch,
     hostname,
@@ -383,3 +384,6 @@ serve(
     log.info({ outcome: "service_started" });
   },
 );
+
+// Só o `SIGTERM`, que é o do orquestrador: um Ctrl-C à mão continua a sair logo.
+process.once("SIGTERM", () => pararSemCortar(servidor, () => process.exit(0)));

@@ -179,9 +179,11 @@ items:
             - name: "espera-pela-base"
               imagePullPolicy: "IfNotPresent"
               command:
-                - "python"
+                - "timeout"
+                - "360"
+                - "/bin/sh"
                 - "-c"
-                - "import socket, sys, time\nfor _ in range(120):\n    try:\n        socket.create_connection((\"postgres\", 5432), 2).close()\n        sys.exit(0)\n    except OSError:\n        time.sleep(1)\nsys.exit(\"a base nao respondeu em 120 s\")\n"
+                - "until pg_isready -q -h postgres -p 5432 -t 2; do sleep 1; done"
               resources:
                 limits:
                   cpu: "250m"

@@ -72,7 +72,11 @@ que com duas réplicas dá **uma réplica nova de cada vez e zero indisponíveis
 controlador sobe uma, espera pela sonda de prontidão (o `/healthz`), e só então manda
 `SIGTERM` a uma antiga, que tem o `terminationGracePeriodSeconds` (30 s) para esvaziar.
 Uma réplica nova que nunca fica pronta **nunca recebe tráfego**, e as antigas continuam a
-servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova.
+servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. A excepção é o
+`com` (KAM-459, `SOBREPOEM` no `tools/k3s_staging/gerar.py`): sobe um novo antes de parar o
+antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
+Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param
+quando a versão, a configuração ou os segredos deles mudam.
 
 **A reversão.** Antes da primeira escrita, o `release` guarda a revisão e o modelo do
 Pod de cada Deployment, e o modelo de cada `CronJob`. Se um serviço não fica pronto em
@@ -411,3 +415,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 0.8 | Dezembro 2026 | O KAM-422 no §3.1: o `Job` `pre-puxar` traz as imagens novas ao nó antes da primeira escrita e sai no fim, e o quinto desfecho, `prepull_falhou`; decisão do fundador de 2026-12-22, «Pré-puxar (Recomendado)» | Equipa KAMBÁ |
 | 0.9 | Dezembro 2026 | O KAM-423 no §3.1: antes do `apply`, a sonda que muda de tipo troca-se por JSON patch, porque o `rollout undo` a deixa a outro gestor; decisão do fundador de 2026-12-22, «Patch da sonda (1)» | Equipa KAMBÁ |
 | 1.0 | Dezembro 2026 | O KAM-424 no §3.1: a espera do `rollout status` é por réplica; decisão do fundador de 2026-12-22, «ESPERA_S por réplica» | Equipa KAMBÁ |
+| 1.1 | Dezembro 2026 | O KAM-459 no §3.1: o `com` troca-se sem parar, e a espera pela base usa a imagem do `postgres`, para uma release não trocar o Chatwoot nem o LiteLLM sem eles terem mudado | Equipa KAMBÁ |
