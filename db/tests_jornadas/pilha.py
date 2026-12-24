@@ -286,7 +286,8 @@ class Pilha:
             with como("batch") as c:
                 c.execute(
                     "INSERT INTO platform.consent_texts (version, purpose, texto, hash, vigente_desde) "
-                    "VALUES (%s, 'transacao', %s, sha256(convert_to(%s, 'UTF8')), now() - interval '1 day')",
+                    "VALUES (%s, 'transacao', %s, sha256(convert_to(%s, 'UTF8')), now() - interval '1 day') "
+                    "ON CONFLICT DO NOTHING",  # o texto e de todas as lojas, e ha duas pilhas na mesma base
                     (VERSAO_DO_AVISO, TEXTO_DO_AVISO, TEXTO_DO_AVISO),
                 )
             with como("app") as c:
