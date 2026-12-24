@@ -151,7 +151,8 @@ class TestEstadoDaVenda(_ComPedidoAEspera):
             (self.criar_encomenda(self.tenant, total_minor=100),),
         )
         [alheio] = self.semente.fetchone()
-        self.assertEqual(self.guardar(ev.PAGAMENTO_PENDENTE, encomenda=alheio), "carrinho")
+        # Sem ser pelo passo do pagamento, que tambem recusa pelo estado da encomenda.
+        self.assertEqual(self.guardar(ev.CONFIRMACAO_DA_ENCOMENDA, encomenda=alheio), "carrinho")
         self.assertEqual(self.guardar(ev.PAGAMENTO_PENDENTE, encomenda=self.numero), "pagamento_pendente")
 
     def test_uma_saudacao_nao_apaga_a_encomenda_e_uma_pesquisa_comeca_outra_venda(self) -> None:
