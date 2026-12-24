@@ -28,8 +28,8 @@ from k3s_staging import valores
 #: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam.
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente", "cancelar",
-    "consulta", "pagamento", "numerario", "revisao", "pontos_na_conversa", "reembolsos", "carrinho_guardado",
-    "textos_da_compra",
+    "consulta", "pagamento", "numerario", "segunda_pessoa", "revisao", "pontos_na_conversa", "reembolsos",
+    "carrinho_guardado", "textos_da_compra",
 )
 #: Os guioes que so `staging` responde, e porque.
 SO_EM_STAGING = {

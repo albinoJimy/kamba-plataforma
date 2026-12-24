@@ -1,0 +1,187 @@
+"""A segunda pessoa em `staging` (KAM-433): acima do limiar, o dono confirma e so a outra pessoa da loja fecha o pagamento.
+
+Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
+
+1. as flags estao no COM e em cada Pod do AGR;
+2. sem segunda pessoa, uma compra acima do limiar recusa-se antes de haver encomenda;
+3. com ela, a mesma compra fica registada em numerario;
+4. o dono confirma: o pedido **nao** fica pago, e a segunda pessoa recebe o pedido, sem o valor;
+5. ela escreve um valor errado e nada muda; escreve o certo, e so entao esta pago. O cliente recebe o aviso.
+
+**Com `--com-o-telefone`**, o passo 4 e uma mensagem do dono verdadeiro: a medicao diz o numero e o valor, espera ate
+meia hora, e depois confere que o dono recebeu o desfecho. Sem ela, a confirmacao do dono e a funcao da base que o
+WhatsApp dele chama, com o confirmador da loja de ensaio.
+
+**Limites.** A segunda pessoa e um numero ficticio: o que escreve entra pelo webhook, e o que ouve so se ve ser escrito,
+porque a Meta recusa o numero. Quem a regista aqui e o administrador da base, e nao a via da loja, que ainda nao existe.
+
+**O que muda em `staging`.** A definicao do numerario volta ao que era, numa versao nova, e a segunda pessoa deixa de o
+ser. Ficam **uma encomenda sintetica** paga do `stg-carregador` e os dois contactos: a base nao deixa apaga-los. Se
+falhar a meio do passo 5, a encomenda fica a espera de confirmacao e nao expira. Nao corras isto durante uma instalacao.
+
+`python -m k3s_staging --root .. segunda-pessoa --ambiente staging --ssh <destino> --chave <chave> [--com-o-telefone]`.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from . import aplicar, carrinho, consulta, conversa, jornada, numerario, pagamento, stock, valores
+
+TEMPO_S = 1500
+#: O que se espera por uma mensagem do dono verdadeiro.
+ESPERA_DO_DONO_S = 1800
+
+MEDICAO = r'''
+ACTOR = "medicao-KAM-433"
+CARREGADOR = "stg-carregador"
+
+
+def quantas_passam_o_limiar():
+    limiar = um("/*q:limiar*/ SELECT platform.ten_tecto('%s', 'manual_dupla_acima_minor');" % TENANT)
+    if not limiar:
+        raise Falhou("inconclusivo: a loja nao declara o limiar das duas pessoas")
+    return int(limiar) // int(oferta(CARREGADOR)["precoMinor"]) + 1
+
+
+def pedir_varias(cliente):
+    return escrever(cliente, "quero %d carregadores de parede" % quantas_passam_o_limiar())
+
+
+def ate_ao_resumo(cliente):
+    """A da `pagamento` compra uma unidade; aqui a compra passa o limiar. E por aqui que a `numerario` encomenda."""
+    r = pedir_varias(cliente)
+    exigir("o resumo", len(ids_de(r, "confirm:")) == 1, "nao chegou ao Confirmar", reply_id=r["id"])
+    return r
+
+
+def segundas_pessoas():
+    return int(um("/*q:segundas*/ SELECT count(*) FROM platform.payment_confirmers WHERE tenant_id = '%s' AND ativo "
+                  "AND pode_segunda_aprovacao AND papel <> 'dono';" % TENANT) or 0)
+
+
+def registar_a_segunda(pessoa):
+    sql("/*q:registar*/ INSERT INTO platform.payment_confirmers (tenant_id, contact_id, papel, pode_segunda_aprovacao) "
+        "VALUES ('%s', '%s', 'funcionario', true) RETURNING contact_id;" % (TENANT, pessoa.contacto))
+
+
+def retirar_a_segunda(pessoa):
+    sql("/*q:retirar*/ DELETE FROM platform.payment_confirmers WHERE tenant_id = '%s' AND contact_id = '%s' "
+        "AND papel = 'funcionario' RETURNING contact_id;" % (TENANT, pessoa.contacto))
+    emitir("reposicao da segunda pessoa", segundas_pessoas() == 0, segundas=segundas_pessoas())
+    if segundas_pessoas():
+        raise Falhou("a segunda pessoa de ensaio continua registada")
+
+
+def o_que_o_dono_fez(cobranca):
+    """`[contacto, decisao]` da primeira aprovacao desta cobranca."""
+    linhas = sql("/*q:primeira*/ SELECT actor_contact_id, decisao FROM platform.manual_confirmations "
+                 "WHERE charge_id = '%s' AND fase = 'confirmacao' ORDER BY criado_at LIMIT 1;" % cobranca)
+    return linhas[0] if linhas else None
+
+
+def pelo_dono(numero, cobranca, valor):
+    """Devolve o contacto do dono, se foi ele a escrever do telefone."""
+    if not COM_O_TELEFONE:
+        dado = confirmar_o_dinheiro(cobranca, valor, 1)
+        exigir("o dono confirma", dado == [["pendente_confirmacao", "exige_segunda", ""]],
+               "uma so pessoa chegou, ou a loja nao tem confirmador", decisao=dado)
+        return None
+    emitir("a espera do dono", True, escrever="%s %d" % (numero, valor // 100), minutos=ESPERA_DO_DONO_S // 60)
+    feito = esperar(lambda: o_que_o_dono_fez(cobranca), ESPERA_DO_DONO_S)
+    exigir("o dono confirma", bool(feito) and feito[1] == "exige_segunda", "o dono nao confirmou, ou chegou uma so pessoa",
+           decisao=feito[1] if feito else None)
+    return feito[0]
+
+
+def as_duas_pessoas(cliente, segunda):
+    vista, _ = encomendar_em_numerario(cliente, 1)
+    numero, cobranca, valor = vista[1], vista[3], int(vista[5])
+    desde = um("/*q:relogio*/ SELECT clock_timestamp();")
+    dono = pelo_dono(numero, cobranca, valor)
+    exigir("com uma pessoa nao esta pago", a_ultima(cliente)[4] == "pendente_confirmacao", "a cobranca nao ficou a espera",
+           encomenda=a_ultima(cliente))
+    if dono is None:
+        # Ninguem escreveu no telefone do dono, e por isso o pedido so sai quando ela fala com a loja.
+        segunda.escrever("ola")
+    pedidos = saida_com(segunda, "falta a sua", desde)
+    exigir("o pedido a segunda pessoa", len(pedidos) == 1 and numero in pedidos[0] and kz(valor) not in pedidos[0],
+           "nao recebeu o pedido, ou ele diz o valor", pedidos=len(pedidos))
+    segunda.exigir_saida("a segunda pessoa ouve")
+
+    r = escrever(segunda, "%s %d" % (numero, valor // 100 + 1))
+    exigir("o valor errado dela", "valor n" in r["texto"] and a_ultima(cliente)[4] == "pendente_confirmacao",
+           "mexeu na cobranca, ou nao o disse", reply_id=r["id"])
+    desde = um("/*q:relogio*/ SELECT clock_timestamp();")
+    r = escrever(segunda, "%s %d" % (numero, valor // 100))
+    exigir("a segunda pessoa confirma", "ficou confirmado" in r["texto"], "nao lho disse", reply_id=r["id"])
+    certa, vista = esperar_pela_ultima(cliente, lambda v: (v[2], v[4]) == ("paga", "paga"))
+    exigir("so com as duas esta pago", certa, "a encomenda nao ficou paga", encomenda=vista)
+    pagos = saida_com(cliente, "Valor recebido:", desde)
+    exigir("o aviso de pago", len(pagos) == 1 and numero in pagos[0] and kz(valor) in pagos[0],
+           "o aviso nao traz o pedido e o valor", avisos=len(pagos))
+    if dono is not None:
+        class DoDono:
+            contacto = dono
+        disse = saida_com(DoDono, "A outra pessoa da loja", desde)
+        exigir("o dono sabe", len(disse) == 1 and numero in disse[0], "o dono nao recebeu o desfecho", avisos=len(disse))
+
+
+def medir_a_segunda_pessoa():
+    no_com_, no_agr = flag_do_pod("com", "COM_SEGUNDA_PESSOA"), flags_dos_pods("KAMBA_SEGUNDA_PESSOA")
+    exigir("as flags", no_com_ == "1" and bool(no_agr) and set(no_agr) == {"ligada"}, "falta uma flag",
+           com=no_com_, agr=no_agr)
+    if segundas_pessoas():
+        raise Falhou("inconclusivo: a loja de ensaio ja tem uma segunda pessoa")
+    antes = definicoes_de_pagamento()[NUMERARIO]
+    cliente, segunda = Cliente(), Cliente()
+    cliente.consentir("ola")
+    segunda.consentir("ola")
+    try:
+        gravar_numerario(True)
+        r = pedir_varias(cliente)
+        exigir("sem segunda pessoa recusa antes", not ids_de(r, "confirm:") and encomendas(cliente) == 0,
+               "deixou comprar o que ninguem pode confirmar", reply_id=r["id"], encomendas=encomendas(cliente))
+        try:
+            registar_a_segunda(segunda)
+            as_duas_pessoas(cliente, segunda)
+        finally:
+            with a_repor():
+                retirar_a_segunda(segunda)
+    finally:
+        with a_repor():
+            # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
+            repor_o_numerario(antes)
+            # Quem encomendou ou confirmou nao se apaga (chaves estrangeiras).
+            if encomendas(cliente):
+                for quem in (cliente, segunda):
+                    clientes.remove(quem)
+                emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
+'''
+
+
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], *, com_o_telefone: bool = False) -> str:
+    texto = jornada.guiao(ambiente, kubectl, configuracao)
+    if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
+        raise aplicar.Recusado("segunda-pessoa: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
+    texto = texto.replace(conversa.LACO_DO_G2, "    medir_a_segunda_pessoa()\n")
+    opcoes = f"\nCOM_O_TELEFONE = {com_o_telefone}\nESPERA_DO_DONO_S = {ESPERA_DO_DONO_S}\n"
+    # A `numerario` antes: o `ate_ao_resumo` daqui fica por cima do da `pagamento`.
+    pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + numerario.MEDICAO + opcoes + MEDICAO
+    return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
+
+
+def argumentos(analisador: argparse.ArgumentParser) -> None:
+    jornada.argumentos(analisador)
+    analisador.add_argument("--com-o-telefone", action="store_true",
+                            help="espera que o dono verdadeiro confirme do telefone dele, em vez de chamar a base")
+
+
+def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
+    """No no pelo `ssh`, como o G2 (`jornada.comando`)."""
+    aplicar.exigir_staging(opcoes.ambiente, {})
+    configuracao = valores.Configuracao(raiz).valores
+    transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
+    texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, com_o_telefone=opcoes.com_o_telefone)
+    return valores.correr_no_no(transporte, texto, tempo=TEMPO_S + ESPERA_DO_DONO_S * opcoes.com_o_telefone)
