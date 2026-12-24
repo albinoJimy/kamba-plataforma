@@ -856,6 +856,14 @@ TABELAS_FILA_DE_LEMBRETES = ("reminders",)
 #: o `kamba_app` le, insere e muda por coluna, e o `kamba_batch` apaga na purga).
 TABELAS_CARRINHOS_GUARDADOS = ("saved_carts",)
 
+#: O que a revisao das moradas de entrega (KAM-395) acrescenta, pelo nome.
+#:
+#: Uma tabela: para onde vai a encomenda, cifrada (`delivery_addresses`, de tenant, RLS
+#: `FORCE` pela `tenant_iso`, FK para `tenants` e, pelo par, para `contacts`,
+#: `contact_deks`, `delivery_zones` e `orders_mirror`; escreve-a o `kamba_identity`, o
+#: `kamba_app` le o que nao e cifra e liga-a a encomenda, e o `kamba_batch` apaga).
+TABELAS_MORADAS_DE_ENTREGA = ("delivery_addresses",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -889,12 +897,19 @@ TABELAS = tuple(
         + TABELAS_DEVOLUCOES_E_EXTRACTO
         + TABELAS_FILA_DE_LEMBRETES
         + TABELAS_CARRINHOS_GUARDADOS
+        + TABELAS_MORADAS_DE_ENTREGA
     )
 )
 
-#: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393),
-#: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS = tuple(sorted(set(TABELAS) - set(TABELAS_CARRINHOS_GUARDADOS)))
+#: O que existe em `platform` antes da revisao das moradas de entrega (KAM-395), que e o
+#: topo da cadeia desde ela.
+TABELAS_ANTES_DAS_MORADAS = tuple(sorted(set(TABELAS) - set(TABELAS_MORADAS_DE_ENTREGA)))
+
+#: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393).
+#: Deriva do de cima desde o KAM-395.
+TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS = tuple(
+    sorted(set(TABELAS_ANTES_DAS_MORADAS) - set(TABELAS_CARRINHOS_GUARDADOS))
+)
 
 #: O que existe em `platform` antes da revisao da fila de lembretes (KAM-438).
 #: Deriva do de cima desde o KAM-393.

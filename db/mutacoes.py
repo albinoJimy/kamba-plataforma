@@ -5644,7 +5644,9 @@ MUTACOES = [
     # Sem o `ON CONFLICT`, o turno repetido insere e emite outra vez:
     # `test_um_turno_repetido_nao_insere_nem_emite`.
     ('saida: o turno repetido emite outra vez', AG_SAIDA,
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "ON CONFLICT (tenant_id, chave) DO NOTHING RETURNING reply_id"',
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "RETURNING reply_id"',
      AGR_UNIT),
     # Sem o inicio do turno, a guarda do KAM-018 recusa todos os envios do bot
@@ -5658,7 +5660,9 @@ MUTACOES = [
     # Contra a base, o mesmo `ON CONFLICT` a menos parte o turno repetido com
     # `23505`: `test_o_turno_repetido_tres_vezes_continua_a_dar_uma`.
     ('saida: a base recebe o turno repetido', AG_SAIDA,
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "ON CONFLICT (tenant_id, chave) DO NOTHING RETURNING reply_id"',
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "RETURNING reply_id"',
      "tests_agr"),
     # A resposta do painel sai pelo WhatsApp:
@@ -6234,9 +6238,10 @@ MUTACOES = [
     # `test_uma_base_lenta_nao_para_os_outros_turnos`.
     ('saida: o enfileirar volta a correr na event loop', AG_SAIDA,
      '        reply_id = await asyncio.to_thread(\n'
-     '            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista)\n'
+     '            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista),\n'
+     '            pede_localizacao,\n'
      '        )',
-     '        reply_id = self._gravar(estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista))',
+     '        reply_id = self._gravar(estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista), pede_localizacao)',
      AGR_UNIT),
     ('grafos: o resolve volta a correr na event loop', AG_GRAFOS,
      '        resolucao = await asyncio.to_thread(self._registo.resolve, invocacao)',

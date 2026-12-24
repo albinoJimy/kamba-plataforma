@@ -659,6 +659,8 @@ class TestConvencoes(ComBase):
                 # `agent_invocation` deste, e uma chave de tres colunas
                 # obrigava cada um a carregar as tres.
                 ("conversations", "id", "uuid", "gen_random_uuid()"),
+                # KAM-395: a morada de entrega («delivery_a» < «delivery_z»).
+                ("delivery_addresses", "address_id", "uuid", "gen_random_uuid()"),
                 # KAM-396: a zona de entrega («dea» < «del» < «dr»).
                 ("delivery_zones", "id", "uuid", "gen_random_uuid()"),
                 # KAM-114: o `draft_id` e `sha256(thread_id:turn_seq)`, com
@@ -1658,7 +1660,10 @@ class TestConvencoes(ComBase):
              "reminders",
              # KAM-393 (revisao dos carrinhos guardados). Pelo indice parcial
              # `saved_carts_aberto_uq (tenant_id, contact_id)`. **Com** FK.
-             "saved_carts"},
+             "saved_carts",
+             # KAM-395 (revisao das moradas de entrega). Pelo indice parcial
+             # `delivery_addresses_por_usar_uq (tenant_id, contact_id)`. **Com** FK.
+             "delivery_addresses"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2422,7 +2427,11 @@ class TestConvencoes(ComBase):
         # **143** desde a revisao dos carrinhos guardados (KAM-393): a
         # `saved_carts_tenant_fk` e as compostas `saved_carts_contact_fk` e
         # `saved_carts_order_fk`: um carrinho nao aponta para a encomenda de outra loja.
-        self.assertEqual(len(linhas), 143)
+        #
+        # **148** desde a revisao das moradas de entrega (KAM-395): a
+        # `delivery_addresses_tenant_fk` e as quatro compostas (contacto, chave, zona e
+        # encomenda): nenhuma e de outra loja.
+        self.assertEqual(len(linhas), 148)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

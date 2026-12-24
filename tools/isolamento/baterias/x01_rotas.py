@@ -703,7 +703,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As trinta e tres rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As trinta e cinco rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -746,6 +746,8 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-cart",
     "rota:com:api/interna:apiInterna:POST:/internal/saved-cart",
     "rota:com:api/interna:apiInterna:POST:/internal/drop-cart",
+    "rota:com:api/interna:apiInterna:POST:/internal/save-delivery-address",
+    "rota:com:api/interna:apiInterna:POST:/internal/order-address",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -754,7 +756,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As trinta e tres, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As trinta e sete, com as metricas e a app sem API, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,

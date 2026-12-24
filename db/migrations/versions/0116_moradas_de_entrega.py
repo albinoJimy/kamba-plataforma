@@ -55,6 +55,7 @@ fase = "expand"
 
 TABELA = "platform.delivery_addresses"
 RESPOSTAS = "platform.agent_replies"
+ENCOMENDAS = "platform.orders_mirror"
 
 CIFRAS = ("bairro_enc", "referencia_enc", "pin_enc")
 LEITURA_DA_APP = (
@@ -142,20 +143,25 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(
-        f"""
-        DO $$
-        BEGIN
-          IF EXISTS (
-            SELECT 1 FROM {TABELA} a
-              JOIN platform.orders_mirror o ON o.tenant_id = a.tenant_id AND o.id = a.order_id
-             WHERE o.estado NOT IN ('entregue', 'cancelada', 'expirada')
-          ) THEN
-            RAISE EXCEPTION 'ha encomendas por entregar com morada: a loja ficava sem saber onde as levar';
-          END IF;
-        END $$
-        """
+    # Com o `FORCE`, o dono ve zero linhas e a guarda passava sempre (KAM-050).
+    for tabela in (TABELA, ENCOMENDAS):
+        op.execute(f"ALTER TABLE {tabela} NO FORCE ROW LEVEL SECURITY")
+    linhas = (
+        op.get_bind()
+        .exec_driver_sql(
+            f"SELECT count(*) FROM {TABELA} a "
+            f"JOIN {ENCOMENDAS} o ON o.tenant_id = a.tenant_id AND o.id = a.order_id "
+            "WHERE o.estado NOT IN ('entregue', 'cancelada', 'expirada')"
+        )
+        .scalar_one()
     )
+    for tabela in (TABELA, ENCOMENDAS):
+        op.execute(f"ALTER TABLE {tabela} FORCE ROW LEVEL SECURITY")
+    if linhas:
+        raise RuntimeError(
+            f"downgrade recusado: ha {linhas} encomendas por entregar com morada, "
+            "e a loja ficava sem saber onde as levar"
+        )
     op.execute(f"REVOKE INSERT (pede_localizacao) ON {RESPOSTAS} FROM kamba_app")
     op.execute(
         f"ALTER TABLE {RESPOSTAS} DROP CONSTRAINT agent_replies_localizacao_ck, "

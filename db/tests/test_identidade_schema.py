@@ -920,7 +920,11 @@ class TestDowngradeDa0003(unittest.TestCase):
         # `contact_xtenant_pseudonym` (12 -> 16), que e dele e de mais ninguem.
         # Nenhuma concessao por coluna. A descida da `0087` larga-as com a
         # tabela, e a politica dela entra na lista de baixo pelo `contact%`.
-        self.assertEqual(em_head["identidade"], (True, 16, 48, 8))
+        #
+        # **(18, 57, 8) e nao (16, 48, 8) desde o KAM-395.** A revisao das moradas de
+        # entrega da-lhe o `SELECT` e o `DELETE` na `delivery_addresses`, e nove colunas de
+        # escrita: e quem cifra e larga a morada. A descida larga-as com a tabela.
+        self.assertEqual(em_head["identidade"], (True, 18, 57, 8))
         # `sorted` e nao a ordem da base: o `ORDER BY` de texto segue a
         # colacao do servidor, e com o `_` de `contact_xtenant_pseudonym` contra
         # o `s` de `contacts` duas colacoes dao duas ordens.
