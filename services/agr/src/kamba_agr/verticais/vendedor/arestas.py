@@ -143,11 +143,15 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.17.0:** a revisao do pedido acrescenta as chaves `valores`, `condicoes` e `refeito_de` ao
 #: `cart` e os avisos dela, atras da flag `KAMBA_REVISAO_DA_ENCOMENDA` (KAM-398). Um *checkpoint*
 #: de antes le-se sem elas. Sem nos nem arestas novos: «Alterar» e «Refazer pedido» tomam a 12.
-#: **1.18.0:** a entrega ao domicilio acrescenta as chaves `entrega`, `zona_cotada`,
+#: **1.18.0:** o artigo em falta acrescenta o toque `falta:{saida}:{falta_id}`, que toma a saida
+#: `pay`, e a consulta de uma encomenda diz a preparacao dela, a parte do pagamento (KAM-406). So
+#: ha preparacao com a `COM_PREPARACAO` do COM. Um *checkpoint* de antes le-se igual. Sem nos nem
+#: arestas novos.
+#: **1.19.0:** a entrega ao domicilio acrescenta as chaves `entrega`, `zona_cotada`,
 #: `entrega_esperada_minor` e `morada_id` ao `cart`, os doze avisos dela e os toques `modo:`,
 #: `zona:` e `bairro:`, atras da flag `KAMBA_ENTREGA_AO_DOMICILIO` (KAM-395). O `guard_in` passa a
 #: ler a morada antes do modelo. Um *checkpoint* de antes le-se igual. Sem nos nem arestas novos.
-VERSAO_DO_GRAFO: Final = "1.18.0"
+VERSAO_DO_GRAFO: Final = "1.19.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

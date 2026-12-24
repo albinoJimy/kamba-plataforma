@@ -40,6 +40,7 @@ from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...saida import (
+    PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
     PREFIXO_DA_ZONA,
     PREFIXO_DE_MAIS,
@@ -177,10 +178,11 @@ def r_intent(estado: dict[str, Any]) -> str:
     if intencao not in INTENCOES:
         return "other"
     if intencao == "encomenda" and _botao_do_turno(estado).startswith(
-        (PREFIXO_DE_RETOMAR, PREFIXO_DA_FORMA, PREFIXO_DO_MEIO)
+        (PREFIXO_DE_RETOMAR, PREFIXO_DA_FORMA, PREFIXO_DO_MEIO, PREFIXO_DA_FALTA)
     ):
         # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido. Desde o KAM-400,
-        # mudar o meio de um pedido ja registado e do mesmo no.
+        # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que
+        # fazer com um artigo em falta.
         return "pay"
     if (
         estado.get("degradado")

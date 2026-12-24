@@ -96,6 +96,8 @@ SQL_ABRIR_DLQ = """
 #: staging a 2026-12-16: emitidas por ordem, entregues trocadas). O tecto existe
 #: para que uma resposta que nunca sai (recusada, sem credencial) nao prenda a
 #: referencia ate a DLQ.
+#:
+#: **KAM-406: a `janela_fechada`**, com a margem da `MARGEM_DA_JANELA` do `pela_resposta.py`.
 TECTO_DA_ESPERA_S = 120  # *proposta*: cobre ate ao 4.o degrau da escada (§6.4)
 
 SQL_CONVERSA_DO_CONTACTO = f"""
@@ -116,7 +118,8 @@ SQL_CONVERSA_DO_CONTACTO = f"""
               AND r.canal = 'whatsapp'
               AND r.entregue_at IS NULL
               AND r.criado_at > now() - make_interval(secs => {TECTO_DA_ESPERA_S})
-         ) AS resposta_por_entregar
+         ) AS resposta_por_entregar,
+         coalesce(c.window_expires_at <= now() + interval '5 minutes', true) AS janela_fechada
     FROM platform.conversations c
    WHERE c.tenant_id = %s
      AND c.contact_id = %s

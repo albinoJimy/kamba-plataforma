@@ -335,6 +335,9 @@ SQL_CONTAR_MES: Final = {
 COLUNA_FISCAL: Final[Mapping[str, str]] = {
     "platform.orders_mirror": "criado_at",
     "platform.order_state_log": "em",
+    "platform.order_preparations": "criada_at",
+    "platform.order_preparation_log": "criado_at",
+    "platform.order_missing_items": "criada_at",
     "platform.order_intents": "criado_at",
     "platform.order_reconciliation_issues": "aberta_at",
     "platform.stock_reservations": "criado_at",

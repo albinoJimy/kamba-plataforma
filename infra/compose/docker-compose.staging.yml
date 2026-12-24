@@ -743,6 +743,9 @@ services:
       # KAM-398: o resumo com as condicoes, o «Alterar» e o «Refazer pedido». Ligada so em staging,
       # para medir; os textos sao proposta. A mesma flag no `com`, que e quem da o prazo.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
+      # KAM-433: a segunda pessoa confirma acima do limiar, e o aviso a ela. A do `com` e a
+      # `COM_SEGUNDA_PESSOA`. Ligada so em staging, para medir; os textos sao proposta.
+      KAMBA_SEGUNDA_PESSOA: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
@@ -1040,10 +1043,16 @@ services:
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.
       COM_REEMBOLSOS_DO_DONO: "1"
+      # KAM-406: a preparacao das encomendas. A mesma flag no `onboarding-web` (a pagina) e
+      # no `com-pagamentos` (o pagamento que a comeca).
+      COM_PREPARACAO: "1"
       # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       # KAM-398: o prazo para pagar por loja e por meio. A mesma flag no `agr` e no `onboarding-web`.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
+      # KAM-433: acima do limiar das duas pessoas, sem elas nao se vende pela conta manual. A do
+      # agr e a `KAMBA_SEGUNDA_PESSOA`, que e por onde a segunda confirma.
+      COM_SEGUNDA_PESSOA: "1"
       # KAM-393: o carrinho guardado entre conversas e o lembrete dele. As mesmas duas no
       # *job* `lembretes`, que o envia, e no `onboarding-web`; a primeira tambem no `agr`.
       KAMBA_CARRINHO_GUARDADO: ligada
@@ -1161,6 +1170,8 @@ services:
       <<: *node-env
       COM_PAGAMENTOS_PORT: "3013"
       COM_PAGAMENTOS_MODO: pagamentos
+      # KAM-406: o pagamento comeca a preparacao. A mesma flag do `com`.
+      COM_PREPARACAO: "1"
       KAMBA_COM_PAGAMENTOS_CONSUMER: com_pagamentos
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
@@ -1261,6 +1272,8 @@ services:
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
+      # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
+      COM_PREPARACAO: "1"
       # KAM-393: as definicoes do carrinho guardado e do lembrete; as mesmas flags do `com`.
       KAMBA_CARRINHO_GUARDADO: ligada
       KAMBA_LEMBRETE_DO_CARRINHO: ligada

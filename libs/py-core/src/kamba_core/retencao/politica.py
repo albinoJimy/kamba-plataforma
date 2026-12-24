@@ -411,6 +411,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
         (
             _t("platform.orders_mirror", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.order_state_log", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-406: a preparacao, os passos dela e o que faltou, com o valor. Seguem a encomenda.
+            _t("platform.order_preparations", pendencia=_FISCAL_IMUTAVEL),
+            _t("platform.order_preparation_log", pendencia=_FISCAL_IMUTAVEL),
+            _t("platform.order_missing_items", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.order_intents", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.order_reconciliation_issues", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.stock_reservations", pendencia=_FISCAL_IMUTAVEL),

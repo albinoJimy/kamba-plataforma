@@ -251,6 +251,7 @@ export function comoVista(
           },
         }),
     ...(linha["cobranca_vencida"] === true ? { cobrancaVencida: true as const } : {}),
+    ...((linha["preparacao"] ?? null) === null ? {} : { preparacao: String(linha["preparacao"]) }),
   };
 }
 

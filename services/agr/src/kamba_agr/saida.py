@@ -253,6 +253,14 @@ TITULOS_DA_ENTREGA: Final = {
     BAIRRO_OUTRO: "Outro bairro",
 }
 
+#: KAM-406. O que o cliente escolhe num artigo em falta: `falta:{saida}:{falta_id}`. As saidas sao
+#: as do COM (`services/com/src/preparacao/contrato.ts`), e so valem tocadas. *Proposta*.
+PREFIXO_DA_FALTA: Final = "falta:"
+TITULO_DA_SAIDA: Final = {
+    "seguir_sem_ele": "Seguir sem ele",
+    "pedir_reembolso": "Pedir reembolso",
+}
+
 
 #: KAM-394. As respostas as perguntas sobre os dados do cliente. O id nunca leva o valor.
 #: Titulos *proposta* ao fundador.
@@ -339,6 +347,10 @@ def titulo_do_botao(identificador: str) -> str:
             return TITULO_DO_MEIO[do_meio[0]]
     if re.fullmatch(rf"{PREFIXO_DA_FORMA}[^:]+", identificador):
         return TITULO_DA_FORMA
+    if identificador.startswith(PREFIXO_DA_FALTA):
+        saida = identificador[len(PREFIXO_DA_FALTA) :].partition(":")[0]
+        if saida in TITULO_DA_SAIDA:
+            return TITULO_DA_SAIDA[saida]
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A
