@@ -80,15 +80,31 @@ class TestFichaDoProduto(EncomendasDoCom):
         self.assertEqual(dict(self.cursor.fetchall()), {"agent": 1, "owner": 2})
 
     def test_um_texto_por_aprovar_nao_se_grava(self) -> None:
-        codigo, resposta = self.gravar({**DO_DONO, "descricao": "Outro texto."})
+        por_ler = {**DO_DONO, "descricao": "Outro texto."}
+        codigo, resposta = self.gravar(por_ler)  # sem categoria da loja, decidem as regras
         self.assertEqual((codigo, resposta["valor"]["desfecho"]), (200, "recusada"))
+        # Com ela, so o classificador decide, e ninguem leu o texto: nada fica a recusa-lo depois.
+        self.cursor.execute(
+            "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+            " versao_politica, origem, conteudo_sha256) "
+            "VALUES (%s, 'categoria', 'moda', 'permitida', ARRAY['moda'], '1.0.0+m.2', 'regra', %s)",
+            (self.tenant, b"x" * 32))
+        antes = self.decisoes()
+        codigo, resposta = self.gravar(por_ler)
+        self.assertEqual((codigo, resposta.get("erro")), (503, "UPSTREAM_DOWN"), resposta)
+        self.assertEqual(self.decisoes(), antes)
         self.assertEqual(self.textos(), APAGADA)
 
-    def test_uma_versao_antiga_nao_escreve(self) -> None:
+    def decisoes(self) -> int:
+        self.cursor.execute("SELECT count(*) FROM platform.screening_decision WHERE tenant_id = %s", (self.tenant,))
+        return self.cursor.fetchone()[0]
+
+    def test_uma_versao_antiga_nao_escreve_e_uma_venda_nao_a_envelhece(self) -> None:
         lida = self.ler("dono")["versao"]
         self.oferta(preco_minor=1, atualizado_at="2099-01-01T00:00:00Z")
-        self.assertEqual(self.gravar(DO_DONO, versao=lida)[0], 409)
-        self.assertEqual(self.textos(), APAGADA)
+        self.assertEqual(self.gravar(DO_DONO, versao=lida)[0], 200)
+        self.assertEqual(self.gravar(APAGADA, versao=lida)[0], 409)
+        self.assertEqual(self.textos(), DO_DONO)
 
     def test_a_importacao_que_espera_pelo_dono_nao_escreve(self) -> None:
         """As duas leram a ficha vazia; a do dono confirma primeiro."""

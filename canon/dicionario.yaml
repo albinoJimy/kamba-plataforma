@@ -10893,7 +10893,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Trinta e nove, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/product-details, /internal/save-product-details"
+    canonico: "Trinta e nove, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/product-details, /internal/save-product-details"
     literais:
       - "ROTAS"
     nomes:
@@ -29003,6 +29003,7 @@ entradas:
     nomes: []
     nomes_nota:
       - "screen"
+      - "UPSTREAM_DOWN"
     variantes_literais: []
   - seccao: "3.109"
     conceito: "Desfecho da gravação"

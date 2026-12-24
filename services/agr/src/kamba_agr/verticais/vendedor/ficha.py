@@ -43,16 +43,21 @@ async def ler_ficha(
         )
     except Exception:  # noqa: BLE001 — sem a ficha, o artigo vende-se na mesma
         return ()
-    lido_em = datetime.now(UTC).isoformat()
     e_codigo = re.search(r"[\W\d_]", sku) is not None
+    aceites: list[str] = []
+    for linha in linhas:
+        # Com as que ja entraram: duas linhas boas podem fazer juntas o que a guarda recusa.
+        junto = "\n".join((nome, *aceites, linha))
+        if not (e_codigo and sku.lower() in linha.lower()) and (
+            guardas.veredicto_de_saida(
+                junto, dominios_permitidos=deps.dominios_permitidos, designacoes=(nome,)
+            )
+            == "ok"
+        ):
+            aceites.append(linha)
+    lido_em = datetime.now(UTC).isoformat()
     return tuple(
-        Fact(f"ficha:{n}", "store_line", linha, lido_em, sku=sku)
-        for n, linha in enumerate(linhas)
-        if not (e_codigo and sku.lower() in linha.lower())
-        and guardas.veredicto_de_saida(
-            linha, dominios_permitidos=deps.dominios_permitidos, designacoes=(nome,)
-        )
-        == "ok"
+        Fact(f"ficha:{n}", "store_line", linha, lido_em, sku=sku) for n, linha in enumerate(aceites)
     )
 
 
@@ -77,11 +82,11 @@ def ver_detalhes(estado: Mapping[str, Any], sku: str, facts: Sequence[Any]) -> t
 
 
 def perguntar_pelo_artigo(
-    estado: Mapping[str, Any], oferta: Mapping[str, Any], facts: Sequence[Any], *, com_stock: bool
+    estado: Mapping[str, Any], oferta: Mapping[str, Any], facts: Sequence[Any], *, compravel: bool
 ) -> list[dict[str, Any]]:
     """Os botoes do artigo mostrado. A quantidade pergunta-se depois do «Comprar»."""
     sku = oferta["sku"]
-    comprar = (f"{PREFIXO_DE_COMPRAR}{sku}",) if com_stock else ()
+    comprar = (f"{PREFIXO_DE_COMPRAR}{sku}",) if compravel else ()
     # Um preco sob consulta sem a loja a responder a orcamentos: so um colega o diz.
     colega = (BOTAO_HUMANO,) if oferta.get("preco_tipo") == "sob_consulta" else ()
     ids = (*comprar, *ver_detalhes(estado, sku, facts), BOTAO_OUTRO_PRODUTO)

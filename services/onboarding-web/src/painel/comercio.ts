@@ -257,6 +257,8 @@ export const LIMITE_DA_PAGINA_DE_ENCOMENDAS = 100;
 
 /** O tecto de uma chamada ao COM, em milissegundos. ***Proposta***: 5 s. */
 export const TECTO_DO_COM_MS = 5_000;
+/** O da gravação da ficha (KAM-388): o COM manda o texto ao classificador, com 6 s para isso. */
+export const TECTO_DA_FICHA_MS = 8_000;
 
 type Buscar = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -349,7 +351,9 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
     this.#buscar = buscar;
   }
 
-  async #chamar(rota: string, tenantId: string, a: Actor, corpo: Record<string, unknown>): Promise<Resposta<unknown>> {
+  async #chamar(
+    rota: string, tenantId: string, a: Actor, corpo: Record<string, unknown>, tectoMs = TECTO_DO_COM_MS,
+  ): Promise<Resposta<unknown>> {
     let r: Response;
     try {
       r = await this.#buscar(`${this.#base}${rota}`, {
@@ -360,7 +364,7 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
           [CABECALHO_TENANT]: tenantId,
         },
         body: JSON.stringify({ ...corpo, actor: { kind: "dono", id: a.id }, trace_id: a.traceId }),
-        signal: AbortSignal.timeout(TECTO_DO_COM_MS),
+        signal: AbortSignal.timeout(tectoMs),
       });
     } catch {
       return { tipo: "erro", erro: "UPSTREAM_DOWN" };
@@ -458,7 +462,8 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
   }
 
   async gravarFicha(tenantId: string, a: Actor, sku: string, g: GravacaoDaFicha): Promise<Resposta<DesfechoDaFicha>> {
-    return (await this.#chamar("/internal/save-product-details", tenantId, a, { sku, ...g })) as Resposta<DesfechoDaFicha>;
+    const r = await this.#chamar("/internal/save-product-details", tenantId, a, { sku, ...g }, TECTO_DA_FICHA_MS);
+    return r as Resposta<DesfechoDaFicha>;
   }
 
   /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */

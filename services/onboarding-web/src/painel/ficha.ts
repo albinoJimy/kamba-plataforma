@@ -51,7 +51,7 @@ const TEXTOS: Readonly<Record<string, string>> = {
   garantia: `A garantia leva até 80 letras, como «12 meses». ${NAO_SE_ACEITA}`,
   tamanho: "A ficha toda leva até 700 letras. Encurte a descrição ou tire características.",
   recusada: "Não conseguimos aprovar este texto. Tire o que não for sobre o produto ou escreva-o de outra forma.",
-  conflito: "Este produto mudou entretanto. Recarregue a página para ver o que está gravado.",
+  conflito: "Estes detalhes mudaram entretanto. Copie o que escreveu e recarregue a página para ver o que está gravado.",
   nao_encontrado: "Este produto já não existe.",
   sessao: "A sessão terminou. Entre outra vez.",
   indisponivel: "Não foi possível gravar. Tente outra vez daqui a pouco.",
@@ -99,7 +99,7 @@ export function seccaoDaFicha(sku: string, ficha: Ficha | null): string {
     : ficha.doDono ? "" : "Estes detalhes vieram da foto e do que confirmou na conversa. Corrija o que não estiver certo.";
   // A quebra a seguir ao `<textarea>` é a que o HTML come: sem ela perdia-se uma do dono.
   return `<form class="ficha cartao" data-sku="${escapar(sku)}" data-versao="${escapar(ficha.versao)}"><h2>Detalhes do produto</h2>
-<p>O cliente lê-os no WhatsApp quando toca em «Ver detalhes». ${origem}</p>
+<p>O cliente lê-os no WhatsApp quando toca em «Ver detalhes». Uma linha com descontos, prazos de entrega, o código do produto ou comparações com outras lojas não lhe chega. ${origem}</p>
 <label>Descrição <textarea name="descricao" rows="4" maxlength="300">
 ${escapar(ficha.descricao ?? "")}</textarea></label>
 <label>Características, uma por linha <textarea name="caracteristicas" rows="5" placeholder="Cor: azul">

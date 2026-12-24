@@ -14,6 +14,9 @@ ensaio uma ficha de medicao, como o painel a escreve, e no fim repoe a que la es
 **Nao fica encomenda nenhuma**, e os contactos limpam-se no fim. Ficam duas a quatro linhas no `audit_log`, e a ficha com o
 dono como autor: uma importacao do Catalogo AI ja nao a preenche. Nao corras isto durante uma instalacao.
 
+**Precisa de um ponto de levantamento activo** na loja de ensaio (o `levantamento` deixa-o ligado): com a flag dos pontos e
+sem nenhum, a loja nao regista encomendas e o passo 5 para no resumo.
+
 `python -m k3s_staging --root .. ficha --ambiente staging --ssh <destino> --chave <chave>`.
 """
 

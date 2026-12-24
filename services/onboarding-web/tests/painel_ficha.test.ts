@@ -108,7 +108,7 @@ test("gravar parte as linhas no primeiro «:», e a mesma chave não grava duas 
 for (const [caso, resposta, estado, texto] of [
   ["um campo", { tipo: "ok", valor: { desfecho: "invalida", campo: "garantia" } }, 400, /garantia leva até 80/],
   ["o screening", { tipo: "ok", valor: { desfecho: "recusada" } }, 422, /Não conseguimos aprovar/],
-  ["outra alteração", { tipo: "conflito", valor: { desfecho: "mudou", ficha: FICHA } }, 409, /mudou entretanto/],
+  ["outra alteração", { tipo: "conflito", valor: { desfecho: "mudou", ficha: FICHA } }, 409, /mudaram entretanto\. Copie/],
   ["o produto que já não há", { tipo: "erro", erro: "NOT_FOUND" }, 404, /já não existe/],
   ["o COM em baixo", { tipo: "erro", erro: "UPSTREAM_DOWN" }, 503, /Tente outra vez/],
 ] as readonly [string, Resposta<DesfechoDaFicha>, number, RegExp][]) {

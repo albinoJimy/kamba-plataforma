@@ -423,7 +423,11 @@ const clientes = comIdentificacao ? operacoesDosClientes(transaccaoDeTenant, cof
 /** A ficha dos produtos (KAM-388), só com a flag. */
 const fichas =
   process.env[BANDEIRA_DA_FICHA_DO_PRODUTO]?.trim() === "1"
-    ? operacoesDaFicha(transaccaoDeTenant, operacoes.screen)
+    ? operacoesDaFicha(transaccaoDeTenant, operacoes.screen, (desfecho) =>
+        desfecho === "gravada" || desfecho === "do_dono"
+          ? log.info({ outcome: "ficha_da_importacao" })
+          : log.warn({ outcome: "ficha_da_importacao", error_code: desfecho }),
+      )
     : undefined;
 
 const hostname = process.env.HOST?.trim() || "127.0.0.1";

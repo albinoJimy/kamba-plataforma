@@ -1098,6 +1098,8 @@ class TestPipeline(unittest.TestCase):
                 self.assertEqual((len(m.registo.publicados), len(m.registo.fichas)), (1, esperadas))
                 if esperadas:
                     self.assertEqual(m.registo.fichas[0][:2], (A, r.ingestao.sku))
+                    # A tool e cortada aos 8,5 s: sem prazo da mensagem, a ficha tem o dela.
+                    self.assertEqual(m.registo.tectos[-1], 2.0)
 
     def test_m07_a_imagem_relida_do_sto_passa_outra_vez_pela_guarda(self) -> None:
         m = montar()

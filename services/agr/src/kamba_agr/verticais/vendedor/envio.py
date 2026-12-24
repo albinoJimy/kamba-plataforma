@@ -12,11 +12,26 @@ from ... import guardas, metricas as metricas_mod
 from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...orcamento.regras import referencia_do_aceito
+from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
 from ...validador.veredicto import Policy, medir_validacao, validar
-from .apoio import Dependencias, MOTIVO_CITACAO, _botao_do_turno, _resposta_estatica, chave_do_turno
-from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES
+from .apoio import (
+    Dependencias,
+    MOTIVO_CITACAO,
+    _botao_do_turno,
+    _opcao_do_turno,
+    _resposta_estatica,
+    chave_do_turno,
+)
+from .arestas import (
+    FALHA_DE_MOMENTO,
+    ORCAMENTO_EM_CURSO,
+    ORCAMENTO_FECHADO,
+    PERGUNTAS_DO_IDX,
+    PESQUISA_EXPIRADA,
+    QUAL_DAS_OPCOES,
+)
 from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
@@ -271,6 +286,9 @@ def unknown_reply(deps: Dependencias):
         if PESQUISA_EXPIRADA in avisos:
             # KAM-356: «ver mais» velho — a lista expirou, pede-se pesquisa nova.
             texto = FRASE_DO_AVISO[PESQUISA_EXPIRADA]
+        elif _opcao_do_turno(estado) is not None and {UPSTREAM_DOWN, UPSTREAM_TIMEOUT} & set(avisos):
+            # KAM-388: o artigo tocado existe, e foi a loja que nao respondeu.
+            texto = FRASE_DO_AVISO[FALHA_DE_MOMENTO]
         else:
             for pergunta in PERGUNTAS_DO_IDX:
                 if pergunta in avisos:

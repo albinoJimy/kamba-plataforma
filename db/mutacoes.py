@@ -9600,15 +9600,15 @@ MUTACOES = [
      '  const doDono = actor.kind === "dono";\n  if (!doDono && antes.doDono) return',
      '  const doDono = actor.kind === "dono";\n  if (doDono && !antes.doDono && versao === "") return',
      "tests_entrada"),
-    # `test_uma_versao_antiga_nao_escreve`.
+    # `test_uma_versao_antiga_nao_escreve_e_uma_venda_nao_a_envelhece`.
     ("ficha: uma versao antiga grava", FICHA_NO_COM,
      "if (doDono && antes.versao !== pedido.versao && !mesmosTextos(antes, textos)) {\n        return conflito",
      "if (doDono && pedido.versao === \"\") {\n        return conflito",
      "tests_entrada"),
     # `test_um_texto_por_aprovar_nao_se_grava`.
     ("ficha: grava um texto que o screening nao aprovou", FICHA_NO_COM,
-     "if (visto.valor.publicavel !== true) return",
-     "if (visto.valor.publicavel === null) return",
+     "if (visto.valor.publicavel !== true) {",
+     "if (visto.valor.publicavel === null) {",
      "tests_entrada"),
     # `test_o_cliente_so_le_a_de_um_publicado_e_uma_loja_nao_le_a_de_outra`.
     ("ficha: o cliente le a de um rascunho", FICHA_NO_COM,

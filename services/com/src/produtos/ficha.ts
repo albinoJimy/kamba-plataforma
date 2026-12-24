@@ -17,7 +17,9 @@
  * um produto já publicado. Revê-se com o ticket que a leve à ficha, antes de produção.
  */
 
-import { FINALIDADE_DO_CATALOGO } from "@kamba/core-ts/screening";
+import { createHash } from "node:crypto";
+
+import { FINALIDADE_DO_CATALOGO, REGRA_CLASSIFICADOR_INDISPONIVEL } from "@kamba/core-ts/screening";
 
 import {
   type ClienteSql,
@@ -45,7 +47,10 @@ export interface TextosDaFicha {
   readonly garantia: string | null;
 }
 
-/** `do_dono`: se foi ele a escrevê-la. A `versao` é a do produto, a mesma do preço. */
+/**
+ * `do_dono`: se foi ele a escrevê-la. A `versao` é a do que o dono leu, e não a do produto:
+ * uma venda ou um preço novo não lhe recusam o que está a escrever.
+ */
 export interface FichaDoProduto extends TextosDaFicha {
   readonly doDono: boolean;
   readonly versao: string;
@@ -83,21 +88,34 @@ export const LIMITES_DA_FICHA = { descricao: 300, caracteristicas: 10, nome: 24,
 
 /** O actor da importação: o grafo do dono, onde ela corre. */
 const DA_IMPORTACAO = "grafo-dono";
-/** O `screen` cabe no tecto do painel (5 s) com a leitura e a escrita. *Proposta*. */
-const PRAZO_DO_SCREEN_MS = 3_500;
+/**
+ * Cabe no tecto do painel para esta rota (8 s) com a leitura e a escrita, e deixa folga sobre
+ * os 3 s que o classificador exige para começar. *Proposta*.
+ */
+const PRAZO_DO_SCREEN_MS = 6_000;
 
 const LETRAS = "0-9A-Za-zÀ-ÖØ-öø-ÿ";
+/** O que o PostgreSQL também lê como letra, e pode estar numa ficha. */
+const LETRAS_E_ORDINAIS = `${LETRAS}ºª`;
 const RESTO = `${LETRAS} .,;:/'’()ºª°&%+"²³½!?–-`;
 const FORMA_DO_TEXTO = new RegExp(`^[${LETRAS}][${RESTO}]*$`);
 const FORMA_DO_NOME = new RegExp(`^[${LETRAS}][${LETRAS} .,/()ºª-]*$`);
-/** Nove dígitos sem uma letra pelo meio, moeda, ou um ponto colado que o telemóvel lê como ligação. */
+const LETRA = "A-Za-zÀ-ÖØ-öø-ÿºª";
+/**
+ * Nove dígitos sem uma letra pelo meio, um ponto colado que o telemóvel lê como ligação, moeda,
+ * ou um número a seguir a «preço» e «custa». Igual ao da revisão da ficha.
+ *
+ * shortcut: um preço sem moeda nem essas palavras («só 5000») passa, e um tamanho escrito
+ * «EUR 42» não. Revê-se com as fichas reais, quando a primeira loja as escrever.
+ */
 const NUNCA = new RegExp(
-  `(?:[0-9][^${LETRAS}]*){9}|//|[${LETRAS}]\\.[a-z]|(?<![A-Za-zÀ-ÖØ-öø-ÿ])(?:kzs?|akz|aoa|usd|eur|kwanzas?)(?![A-Za-zÀ-ÖØ-öø-ÿ])`,
+  `(?:[0-9][^${LETRAS}]*){9}|//|[${LETRAS_E_ORDINAIS}]\\.[a-z]` +
+    `|(?<![${LETRA}])(?:kzs?|akz|aoa|usd|eur|euros?|d[oóOÓ]lar(?:es)?|kwanzas?)(?![${LETRA}])` +
+    `|(?<![${LETRA}])(?:pre[cçCÇ]o|custam?)[^0-9]{0,15}[0-9]`,
   "i",
 );
 
-const COLUNAS = `nome, descricao, caracteristicas, garantia, ficha_origem,
-         to_char(atualizado_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS versao`;
+const COLUNAS = "nome, descricao, caracteristicas, garantia, ficha_origem";
 
 /** `$3`: também os que não estão publicados, que só o dono vê. */
 export const SQL_FICHA = `
@@ -106,7 +124,7 @@ export const SQL_FICHA = `
    WHERE tenant_id = $1 AND sku = $2 AND deleted_at IS NULL AND ($3::boolean OR estado = 'publicado')
 `;
 
-/** A tranca é a das escritas do preço (`SQL_TERMOS_PARA_ESCRITA`): a versão é uma só. */
+/** A tranca é a das escritas do preço (`SQL_TERMOS_PARA_ESCRITA`). */
 export const SQL_FICHA_PARA_ESCRITA = `
   SELECT ${COLUNAS}
     FROM platform.offer_terms
@@ -135,16 +153,17 @@ const vazia = (t: TextosDaFicha): boolean => mesmosTextos(t, SEM_TEXTO);
 /** Uma linha da base na forma da ficha. */
 function comoFicha(linha: Readonly<Record<string, unknown>>): FichaDoProduto {
   const texto = (valor: unknown): string | null => (valor === null || valor === undefined ? null : String(valor));
-  return {
+  const textos: TextosDaFicha = {
     descricao: texto(linha["descricao"]),
     caracteristicas: (linha["caracteristicas"] as readonly unknown[]).map((bruta) => {
       const corte = String(bruta).indexOf(": ");
       return { nome: String(bruta).slice(0, corte), valor: String(bruta).slice(corte + 2) };
     }),
     garantia: texto(linha["garantia"]),
-    doDono: linha["ficha_origem"] === "dono",
-    versao: String(linha["versao"]),
   };
+  const doDono = linha["ficha_origem"] === "dono";
+  const lido = [linha["nome"], doDono, textos.descricao ?? "", ...emLinhas(textos), "", textos.garantia ?? ""];
+  return { ...textos, doDono, versao: createHash("sha256").update(lido.join("\u001f")).digest("hex").slice(0, 32) };
 }
 
 /** Uma linha: quebras e espaços repetidos passam a um. O «1200×600» lê-se com a letra. */
@@ -225,10 +244,12 @@ async function gravarUma(
 export function operacoesDaFicha(
   comTenant: ComTenant,
   screen: (ctx: Ctx, pedido: PedidoDeScreen) => Promise<Resultado<ResultadoDoScreenDoCom>>,
+  /** O que aconteceu à ficha de uma importação, que não o diz a ninguém. Sem o texto. */
+  avisarDaImportacao: (desfecho: string) => void = () => {},
 ): OperacoesDaFicha {
   const lida = (tenantId: string, sku: string, todas: boolean) =>
     comTenant(tenantId, async (cliente) => (await cliente.query(SQL_FICHA, [tenantId, sku, todas])).rows[0]);
-  return {
+  const operacoes: OperacoesDaFicha = {
     async ler(ctx, sku) {
       const { tenantId, actor } = exigirCtx(ctx);
       const linha = await lida(tenantId, sku, actor.kind === "dono");
@@ -261,11 +282,33 @@ export function operacoesDaFicha(
           textos: [nome, textos.descricao, emLinhas(textos).join("; "), textos.garantia].filter((t): t is string => !!t),
           finalidade: FINALIDADE_DO_CATALOGO,
           prazoMs: PRAZO_DO_SCREEN_MS,
+          soComVeredicto: true,
         });
         if (visto.tipo !== "ok") return erro(visto.tipo === "erro" ? visto.erro : "UPSTREAM_DOWN");
-        if (visto.valor.publicavel !== true) return ok({ desfecho: "recusada" });
+        if (visto.valor.publicavel !== true) {
+          // Ninguém leu o texto: tenta-se outra vez, e não se diz que foi recusado.
+          return visto.valor.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)
+            ? erro("UPSTREAM_DOWN")
+            : ok({ desfecho: "recusada" });
+        }
       }
       return comTenant(tenantId, (cliente) => gravarUma(cliente, tenantId, actor, pedido, textos, nome));
+    },
+  };
+  return {
+    ler: operacoes.ler,
+    async gravar(ctx, pedido) {
+      const avisar = (desfecho: string): void => {
+        if (ctx.actor.kind !== "dono") avisarDaImportacao(desfecho);
+      };
+      try {
+        const r = await operacoes.gravar(ctx, pedido);
+        avisar(r.tipo === "erro" ? r.erro : r.valor.desfecho);
+        return r;
+      } catch (excepcao) {
+        avisar("excepcao");
+        throw excepcao;
+      }
     },
   };
 }

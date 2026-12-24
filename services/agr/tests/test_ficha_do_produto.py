@@ -13,6 +13,7 @@ from kamba_agr.verticais.vendedor.textos import (
     BOTAO_HUMANO,
     MSG_DIGA_O_QUE_PROCURA,
     TEXTOS_DA_FICHA,
+    TEXTOS_DA_JORNADA,
     TEXTOS_DAS_ESCOLHAS,
 )
 from test_escolhas import Conversa
@@ -20,6 +21,8 @@ from test_escolhas import Conversa
 POLO = Produto("cat-polo1", "Camisa Polo", "fixo", 1_000_000, 4)
 SEM_STOCK = Produto("cat-esgotada", "Saia Esgotada", "fixo", 1_000_000, 0)
 SOB_CONSULTA = Produto("cat-fato", "Fato de Linho", "sob_consulta", None, None)
+INDICATIVO = Produto("cat-lenco", "Lenço de Seda", "fixo", 300_000, 9, "indicativo")
+POR_CONFIRMAR = Produto("cat-vestido", "Vestido Longo", "fixo", 900_000, 9, "confirmar_dono")
 FICHA = ("Camisa 100% algodão, corte direito.", "Marca: Nike", "Cor: azul", "Garantia: 12 meses")
 
 COMPRAR, DETALHES, OUTRO = f"art:comprar:{POLO.sku}", f"art:detalhes:{POLO.sku}", "art:outro"
@@ -38,6 +41,11 @@ class Fichas:
         if self.falha:
             raise FichaPorLer("com_indisponivel")
         return self.linhas
+
+
+class Orcamentos:
+    async def activo(self, _tenant: str) -> bool:
+        return True
 
 
 def conversa(fichas: Any, *catalogo: Produto, **extra: Any) -> Conversa:
@@ -87,6 +95,24 @@ class TestOsBotoesDoArtigo(unittest.TestCase):
         c.turno("quanto custa a saia esgotada?")
         self.assertEqual(c.ids, [f"art:detalhes:{SEM_STOCK.sku}", OUTRO])
 
+    def test_um_stock_que_a_loja_confirma_compra_se_e_a_quantidade_escreve_se(self) -> None:
+        for produto in (INDICATIVO, POR_CONFIRMAR):
+            with self.subTest(modo=produto.stock_modo):
+                c = conversa(Fichas(*FICHA), produto)
+                c.turno(f"quanto custa o {produto.designacao.lower()}?")
+                self.assertEqual(c.ids, [f"art:comprar:{produto.sku}", f"art:detalhes:{produto.sku}", OUTRO])
+                c.toca(f"art:comprar:{produto.sku}")
+                self.assertIn(TEXTOS_DA_JORNADA["passo_seguinte"], c.texto)
+                self.assertNotIn(O_QUE_FAZER, c.texto)
+                self.assertEqual(c.turno("quero 2")["cart"]["items"], ((produto.sku, 2),))
+
+    def test_com_a_loja_em_baixo_fica_o_colega_e_nao_a_pergunta(self) -> None:
+        c = conversa(Fichas(*FICHA))
+        c.backend.avarias["get_price_stock"] = ["UPSTREAM_DOWN"] * 5
+        c.turno("quanto custa a camisa polo?")
+        self.assertNotIn(O_QUE_FAZER, c.texto)
+        self.assertEqual(c.ids, [BOTAO_HUMANO])
+
     def test_sob_consulta_leva_o_colega(self) -> None:
         c = conversa(Fichas(*FICHA))
         c.turno("quanto custa o fato de linho?")
@@ -105,10 +131,12 @@ class TestVerDetalhes(unittest.TestCase):
         self.assertEqual(c.ids, [COMPRAR, OUTRO], "o que ja esta a vista nao se oferece")
 
     def test_escrito_vale_pelo_toque(self) -> None:
-        c = conversa(Fichas(*FICHA))
-        c.turno("quanto custa a camisa polo?")
-        c.turno("ver detalhes")
-        self.assertIn(FICHA[0], c.texto)
+        for texto in ("ver detalhes", "quero ver os detalhes", "detalhes", "mais detalhes"):
+            with self.subTest(texto=texto):
+                c = conversa(Fichas(*FICHA))
+                c.turno("quanto custa a camisa polo?")
+                c.turno(texto)
+                self.assertIn(FICHA[0], c.texto)
 
     def test_um_toque_antigo_sem_ficha_di_lo_e_segue(self) -> None:
         c = conversa(Fichas())
@@ -124,6 +152,30 @@ class TestVerDetalhes(unittest.TestCase):
         self.assertIn("Cor: azul", c.texto)
         self.assertNotIn("confirmado", c.texto)
         self.assertNotIn(POLO.sku, c.texto)
+
+    def test_duas_linhas_que_so_juntas_a_guarda_recusa(self) -> None:
+        c = conversa(Fichas("Aceita pagamento em mão.", "Selo: validado", "Cor: azul"))
+        c.turno("quanto custa a camisa polo?")
+        c.toca(DETALHES)
+        self.assertIn("Aceita pagamento em mão.", c.texto)
+        self.assertNotIn("validado", c.texto)
+        self.assertIn("Cor: azul", c.texto)
+
+    def test_ler_os_detalhes_nao_gasta_o_orcamento_oferecido(self) -> None:
+        c = conversa(Fichas(*FICHA), orcamentos=Orcamentos())
+        c.turno("quanto custa 5 fato de linho?")
+        [pedir] = [i for i in c.ids if i.startswith("confirm:")]
+        final = c.toca(f"art:detalhes:{SOB_CONSULTA.sku}")
+        self.assertIn(pedir, c.ids)
+        self.assertEqual(final["orcamento_oferecido"]["quantidade"], 5)
+
+    def test_um_toque_com_a_loja_em_baixo_nao_diz_que_o_artigo_nao_existe(self) -> None:
+        c = conversa(Fichas(*FICHA))
+        c.turno("quanto custa a camisa polo?")
+        c.backend.avarias["get_price_stock"] = ["UPSTREAM_DOWN"] * 5
+        c.toca(DETALHES)
+        self.assertIn("não respondeu", c.texto)
+        self.assertEqual(c.ids, [BOTAO_HUMANO])
 
     def test_a_ficha_maxima_cabe_com_os_botoes(self) -> None:
         linhas = ("Um tecido leve. " * 18, *(f"Medida do lado {n}: " + "largo " * 6 for n in "abcdefgh"))
@@ -173,7 +225,7 @@ class TestComprar(unittest.TestCase):
 
 class TestOutroProduto(unittest.TestCase):
     def test_pergunta_o_que_procura_e_larga_o_artigo(self) -> None:
-        for passo in ("toque", "outro produto"):
+        for passo in ("toque", "outro produto", "quero outro produto", "quero outro", "outro"):
             with self.subTest(passo=passo):
                 c = conversa(Fichas(*FICHA))
                 c.turno("quanto custa a camisa polo?")

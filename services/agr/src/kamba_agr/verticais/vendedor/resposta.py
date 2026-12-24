@@ -504,7 +504,17 @@ def _jornada(
         # Um preco que nao se leu diz-se com um colega, e nao com estes botoes.
         and not any(b["type"] == "text" and oferece_um_colega(b["text"]) for b in blocos)
     ):
-        blocos.extend(perguntar_pelo_artigo(estado, ofertas[0], facts, com_stock=com_stock))
+        if unico is not None and not any(f.kind == "price" and f.sku == unico["sku"] for f in facts):
+            blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
+            return delta
+        # Um stock que a loja confirma a mao nao traz *fact*, e compra-se na mesma.
+        esgotado = any(f.kind == "stock" and f.sku == ofertas[0]["sku"] and not f.value for f in facts)
+        compravel = unico is not None and not esgotado
+        if not (compravel and tocou_em(estado, PREFIXO_DE_COMPRAR)):
+            blocos.extend(perguntar_pelo_artigo(estado, ofertas[0], facts, compravel=compravel))
+        else:
+            # Sem o numero que ha, nao ha lista de quantidades: escreve-se.
+            blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})
         return delta
     if com_stock and not tem_o_total and not _tem_accao(blocos):
         # KAM-458: com o `sku` no id, uma lista antiga nao compra o artigo mostrado depois.

@@ -160,6 +160,9 @@ RESERVA_DO_SCREENING_MS: Final = 6_000
 RESERVA_DEPOIS_DA_VISAO_MS: Final = RESERVA_DO_SCREENING_MS + RESERVA_DO_REGISTO_MS + RESERVA_DAS_ESCRITAS_MS
 #: O que o screening deixa ao resto: o Registo e as escritas (3 s).
 RESERVA_DEPOIS_DO_SCREENING_MS: Final = RESERVA_DO_REGISTO_MS + RESERVA_DAS_ESCRITAS_MS
+#: KAM-388: quanto se espera pela ficha, com o produto ja publicado (*proposta*). Curto porque a
+#: `publish_product` e cortada aos 8,5 s; o COM acaba de a gravar, e regista o que aconteceu.
+TECTO_DA_FICHA_S: Final = 2.0
 
 #: As regras de uma `bloqueada_categoria` que **nao** sao uma decisao sobre o
 #: produto, e sim o screening que nao chegou a decidir: a porta em baixo ou sem
@@ -1067,9 +1070,13 @@ class ServicoDeIngestao:
 
         Uma falha (o texto recusado, o COM em baixo, sem tempo) nao desfaz a publicacao nem
         se diz ao dono, que a escreve no painel. Fora da ligacao: o COM chama o classificador.
+        O rasto fica no registo do COM (`ficha_da_importacao`).
         """
+        resta = self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
         try:
-            self.registo.ficha(tenant_id, sku, produto, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
+            self.registo.ficha(
+                tenant_id, sku, produto, tecto_s=TECTO_DA_FICHA_S if resta is None else min(resta, TECTO_DA_FICHA_S)
+            )
         except Exception:  # noqa: BLE001 — ver acima
             return
 

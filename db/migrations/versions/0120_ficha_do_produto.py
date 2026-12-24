@@ -57,10 +57,14 @@ def upgrade() -> None:
     resto = f"{_LETRAS} .,;:/''’()ºª°&%+\"²³½!?–-"
     nome = f"[{_LETRAS}][{_LETRAS} .,/()ºª-]{{0,23}}"
     linha = f"{nome}: [{_LETRAS}][{resto}]{{0,59}}"
-    # Nove digitos sem uma letra pelo meio, moeda, ou um ponto colado a uma letra dos dois lados.
+    # Nove digitos sem uma letra pelo meio, um ponto colado a uma letra, moeda, ou um numero a
+    # seguir a «preco» e «custa». Igual ao `NUNCA` do COM, com os intervalos por extenso: as
+    # classes do PostgreSQL contam o `º` e o `ª` como letra, e as do COM nao.
+    letra = "A-Za-zÀ-ÖØ-öø-ÿºª"
     nunca = (
-        f"  | $|([0-9][^0-9A-Za-zÀ-ÖØ-öø-ÿ]*){{9}}|//|[[:alnum:]][.][a-z]"
-        "|(^|[^[:alpha:]])(kz|kzs|akz|aoa|usd|eur|kwanzas?)([^[:alpha:]]|$)"
+        f"  | $|([0-9][^{_LETRAS}]*){{9}}|//|[{_LETRAS}ºª][.][a-z]"
+        f"|(^|[^{letra}])(kzs?|akz|aoa|usd|eur|euros?|d[oóOÓ]lar(es)?|kwanzas?)([^{letra}]|$)"
+        f"|(^|[^{letra}])(pre[cçCÇ]o|custam?)[^0-9]{{0,15}}[0-9]"
     )
     op.execute(
         f"""

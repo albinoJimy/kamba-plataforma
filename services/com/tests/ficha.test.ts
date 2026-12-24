@@ -53,6 +53,10 @@ for (const [campo, campos] of [
   ["descricao", { descricao: "Custa 5000 Kz" }],
   ["descricao", { descricao: "Ligue 923 45-67 89" }],
   ["descricao", { descricao: "Veja em loja.co" }],
+  ["descricao", { descricao: "Custa 5 euros" }],
+  ["descricao", { descricao: "São 10 dólares" }],
+  ["descricao", { descricao: "Preço: 5000" }],
+  ["descricao", { descricao: "Tecido de 1ª.qualidade" }],
   ["descricao", { descricao: "<b>Camisa</b>" }],
   ["descricao", { descricao: "a".repeat(301) }],
   ["garantia", { garantia: "a".repeat(81) }],
@@ -80,16 +84,21 @@ for (const [campo, campos] of [
 
 interface Produto extends Record<string, unknown> {
   nome: string;
-  versao: string;
 }
 
 function produto(campos: Partial<Produto> = {}): Produto {
-  return { nome: "Camisa", estado: "publicado", descricao: null, caracteristicas: [], garantia: null, ficha_origem: null, versao: "v1", ...campos };
+  return { nome: "Camisa", estado: "publicado", descricao: null, caracteristicas: [], garantia: null, ficha_origem: null, ...campos };
 }
 
-const TRIADA = { publicavel: true } as ResultadoDoScreenDoCom;
+test("palavras parecidas com moeda ou preço não se recusam", () => {
+  for (const descricao of ["Tecido europeu de 1ª qualidade", "Não custa a lavar, e leva 5 kg", "Mala 40 x 30, n.º 7"]) {
+    assert.deepEqual(arrumarFicha({ ...SEM_NADA, descricao }, false), { ...SEM_NADA, descricao });
+  }
+});
 
-function base(p: Produto | null, opcoes: { screen?: "recusa" | "cai"; durante?: () => void } = {}) {
+const TRIADA = { publicavel: true, regras: [] as readonly string[] } as ResultadoDoScreenDoCom;
+
+function base(p: Produto | null, opcoes: { screen?: "recusa" | "cai" | "ninguem"; durante?: () => void } = {}) {
   const vistos: (readonly string[])[] = [];
   const auditados: (readonly unknown[])[] = [];
   const cliente: ClienteSql = {
@@ -102,7 +111,7 @@ function base(p: Produto | null, opcoes: { screen?: "recusa" | "cai"; durante?: 
       if (p === null) return { rows: [] };
       if (sql.includes("UPDATE platform.offer_terms")) {
         const [descricao, caracteristicas, garantia, ficha_origem] = parametros.slice(2);
-        Object.assign(p, { descricao, caracteristicas, garantia, ficha_origem, versao: `${p.versao}+` });
+        Object.assign(p, { descricao, caracteristicas, garantia, ficha_origem });
       } else if (!sql.includes("FOR UPDATE") && parametros[2] === false && p["estado"] !== "publicado") {
         return { rows: [] };
       }
@@ -113,15 +122,26 @@ function base(p: Produto | null, opcoes: { screen?: "recusa" | "cai"; durante?: 
     assert.equal(tenantId, TENANT);
     return trabalho(cliente);
   };
+  const avisos: string[] = [];
   const operacoes = operacoesDaFicha(comTenant, async (_ctx, pedido) => {
+    assert.equal(pedido.soComVeredicto, true);
     vistos.push(pedido.textos);
     opcoes.durante?.();
     if (opcoes.screen === "cai") return erro("UPSTREAM_DOWN");
+    if (opcoes.screen === "ninguem") {
+      return ok({ ...TRIADA, publicavel: false, regras: ["classificador_indisponivel"] });
+    }
     return ok(opcoes.screen === "recusa" ? { ...TRIADA, publicavel: false } : TRIADA);
-  });
-  const gravar = (quem: Ctx, textos: TextosDaFicha, versao: string | null = quem === DONO ? "v1" : null) =>
-    operacoes.gravar(quem, { sku: "camisa", textos, versao });
-  return { operacoes, gravar, vistos, auditados };
+  }, (d) => avisos.push(d));
+  const versaoLida = async (): Promise<string> => {
+    const r = await operacoes.ler(DONO, "camisa");
+    return r.tipo === "ok" ? r.valor.versao : "";
+  };
+  const gravar = async (quem: Ctx, textos: TextosDaFicha, versao?: string | null) =>
+    operacoes.gravar(quem, {
+      sku: "camisa", textos, versao: versao !== undefined ? versao : quem === DONO ? await versaoLida() : null,
+    });
+  return { operacoes, gravar, versaoLida, vistos, auditados, avisos };
 }
 
 const desfecho = (r: { tipo: string; valor?: unknown; erro?: unknown }): unknown =>
@@ -130,19 +150,22 @@ const desfecho = (r: { tipo: string; valor?: unknown; erro?: unknown }): unknown
 test("o dono grava, o texto vai ao screening com o nome, e o resumo da auditoria não o leva", async () => {
   const p = produto();
   const b = base(p);
-  const r = await b.gravar(DONO, TEXTOS);
+  const lida = await b.versaoLida();
+  const r = await b.gravar(DONO, TEXTOS, lida);
   assert.ok(r.tipo === "ok" && r.valor.desfecho === "gravada");
-  assert.deepEqual(r.valor.ficha, { ...TEXTOS, doDono: true, versao: "v1+" });
+  assert.deepEqual(r.valor.ficha, { ...TEXTOS, doDono: true, versao: await b.versaoLida() });
+  assert.notEqual(r.valor.ficha.versao, lida);
   assert.deepEqual(b.vistos, [["Camisa", TEXTOS.descricao, "Marca: Lua; Medidas: 120x60 cm", "12 meses"]]);
   assert.equal(b.auditados.length, 1);
   assert.equal(b.auditados[0]?.[5], "camisa");
   // A resposta perdeu-se e o dono repetiu com a versão antiga: nem conflito nem segunda linha.
-  assert.equal(desfecho(await b.gravar(DONO, TEXTOS)), "ok:gravada");
+  assert.equal(desfecho(await b.gravar(DONO, TEXTOS, lida)), "ok:gravada");
   assert.equal(b.auditados.length, 1);
+  assert.deepEqual(b.avisos, [], "o dono já lê o desfecho no ecrã");
 });
 
 test("um texto que o screening não deixa publicar não se grava, e sem classificador também não", async () => {
-  for (const [screen, esperado] of [["recusa", "ok:recusada"], ["cai", "UPSTREAM_DOWN"]] as const) {
+  for (const [screen, esperado] of [["recusa", "ok:recusada"], ["cai", "UPSTREAM_DOWN"], ["ninguem", "UPSTREAM_DOWN"]] as const) {
     const p = produto();
     const b = base(p, { screen });
     assert.equal(desfecho(await b.gravar(DONO, TEXTOS)), esperado);
@@ -159,10 +182,11 @@ test("a importação aproveita o que serve, e nunca escreve por cima do dono", a
   assert.equal(desfecho(await b.gravar(IMPORTACAO, SEM_NADA)), "ok:gravada");
   assert.equal(p["descricao"], TEXTOS.descricao);
   // O dono esvazia, sem screening, e a importação seguinte não a volta a encher.
-  assert.equal(desfecho(await b.gravar(DONO, SEM_NADA, p.versao)), "ok:gravada");
+  assert.equal(desfecho(await b.gravar(DONO, SEM_NADA)), "ok:gravada");
   assert.equal(b.vistos.length, 1);
   assert.equal(desfecho(await b.gravar(IMPORTACAO, TEXTOS)), "ok:do_dono");
   assert.equal(p["descricao"], null);
+  assert.deepEqual(b.avisos, ["gravada", "gravada", "do_dono"]);
 });
 
 test("a importação que perde a corrida com o dono fica com a dele", async () => {
@@ -207,13 +231,14 @@ test("o Assistente só lê a ficha de um produto publicado", async () => {
 
 function montar(ligada: boolean) {
   const log = new Logger("com", { destino: { write: () => true } });
+  const b = base(produto());
   const app = createApp(log, {
     log,
     credencial: CREDENCIAL,
     operacoes: {} as OperacoesDoCom,
-    fichas: ligada ? base(produto()).operacoes : undefined,
+    fichas: ligada ? b.operacoes : undefined,
   });
-  return async (rota: string, corpo: Record<string, unknown>) =>
+  const pedir = async (rota: string, corpo: Record<string, unknown>) =>
     (
       await app.request(rota, {
         method: "POST",
@@ -221,14 +246,15 @@ function montar(ligada: boolean) {
         body: JSON.stringify({ ...corpo, actor: DONO.actor, trace_id: "t" }),
       })
     ).status;
+  return { pedir, versaoLida: b.versaoLida };
 }
 
 test("as rotas: desligadas dão 501, sem forma 400, e o conflito 409", async () => {
-  const corpo = { sku: "camisa", ...TEXTOS, versao: "v1" };
-  const desligada = montar(false);
+  const { pedir, versaoLida } = montar(true);
+  const corpo = { sku: "camisa", ...TEXTOS, versao: await versaoLida() };
+  const desligada = montar(false).pedir;
   assert.equal(await desligada("/internal/product-details", { sku: "camisa" }), 501);
   assert.equal(await desligada("/internal/save-product-details", corpo), 501);
-  const pedir = montar(true);
   assert.equal(await pedir("/internal/product-details", { sku: "camisa" }), 200);
   assert.equal(await pedir("/internal/product-details", {}), 400);
   assert.equal(await pedir("/internal/save-product-details", { ...corpo, versao: "v0" }), 409);

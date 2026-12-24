@@ -1305,16 +1305,22 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
 escolhas).** Mostrado um artigo só, a resposta acaba em «O que quer fazer?» com até três botões (`vendedor/ficha.py`), e a lista das
 quantidades só sai depois de «Comprar».
 
-- **«Comprar»** só com stock. Com o preço sob consulta, o lugar dele é o do colega.
+- **«Comprar»** sai salvo com o stock a zero. Num stock que a loja confirma à mão não há número para a lista, e a quantidade
+  escreve-se. Com o preço sob consulta, o lugar dele é o do colega. Com o preço por ler não se pergunta nada, e fica o colega.
 - **«Ver detalhes»** só quando a loja tem uma ficha: a descrição, as características e a garantia, lidas no COM nesse turno
   (`ficha_do_produto.py`). Uma leitura que falha tira a opção e não atrasa a venda mais de 1,5 s. Tocado, volta com os outros dois.
+  Num artigo sob consulta não gasta o orçamento que já estava oferecido.
+- **Escrito vale pelo toque**: «quero ver os detalhes», «mais detalhes», «quero outro produto», «outro», com os botões à vista.
 - **«Outro produto»** larga o artigo de que se falava e pergunta o que procura. O carrinho fica.
-- **O texto é da loja, e passa pela guarda de saída linha a linha**, para que uma linha com um contacto não cale a resposta inteira.
+- **O texto é da loja, e cada linha passa pela guarda de saída com as que já entraram**, para que uma linha com um contacto, ou duas
+  que só juntas ela recusa, não calem a resposta inteira.
   Uma linha com o código do produto também não sai. O modelo nunca escreve nem lê a ficha.
 - **Publicar pelo Catálogo AI leva a ficha ao COM**: a marca, a cor, o tamanho, o material e a garantia. Falhar não desfaz a
   publicação, e a importação nunca escreve por cima do dono.
 
-**Limites:** com o modelo em baixo, «Outro produto» mostra o menu. A fotografia no cabeçalho destes botões espera pelo KAM-362.
+**Limites:** com o modelo em baixo, «Outro produto» mostra o menu. Uma pesquisa com mais páginas em que só um artigo passa o limiar mostra
+os botões dele e não o «Ver mais», como já fazia com a lista das quantidades. Um tamanho escrito «EUR 42» é recusado como moeda, e
+um preço sem moeda nem «preço» («só 5000») passa. Mudar a política de conteúdos relê o nome dos produtos, e não a ficha. A fotografia no cabeçalho destes botões espera pelo KAM-362.
 
 **A revisão final e o pedido refeito (KAM-398, atrás de `KAMBA_REVISAO_DA_ENCOMENDA`, desligada; só vale com o de várias linhas).** O
 resumo passa a dizer o subtotal e a taxa, onde se levanta ou entrega, o prazo para pagar de cada meio e que se pode desistir sem
