@@ -82,7 +82,7 @@ class No:
         espaco = {"json": json, "base64": base64, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
                   "TRACO": "x", "Falhou": Falhou, "Cliente": lambda: cliente, "no_pod": self.no_pod,
                   "kubectl": lambda *_, **__: mock.Mock(stdout=self.flag, returncode=0),
-                  "um": lambda _t: str(self.pedidos),
+                  "um": lambda t: ("" if self.activos() else "t") if "q:lojas_sem_ponto" in t else str(self.pedidos),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
         exec(stock.MEDICAO + entregas.MEDICAO + levantamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
@@ -98,9 +98,16 @@ class TestMedicao(unittest.TestCase):
         for _ in range(2):
             no.emitidos.clear()
             self.assertTrue(no.correr(), no.emitidos)
-            self.assertEqual(len(no.emitidos), 6)
+            self.assertEqual(len(no.emitidos), 7)
             self.assertTrue(all(no.emitidos.values()), no.emitidos)
             self.assertEqual((no.pedidos, len(no.pontos), no.activos()), (0, 3, ["Maianga"]))
+
+    def test_uma_loja_sem_pontos_fica_com_o_de_ensaio_e_so_um(self) -> None:
+        no = No()
+        no.pontos.clear()
+        for _ in range(2):
+            self.assertTrue(no.correr(), no.emitidos)
+            self.assertEqual((no.activos(), len(no.pontos)), (["Loja de ensaio"], 3))
 
     def test_cada_defeito_reprova_e_os_pontos_ficam_desligados(self) -> None:
         for passo, no in (("falta escolher", No(escolhe_sozinho=True)), ("o ponto no carrinho", No(com_morada=False)),

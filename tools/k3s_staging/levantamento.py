@@ -1,12 +1,15 @@
 """Os pontos de levantamento em `staging` (KAM-397): o dono declara-os, e o COM da-os a escolher ou recusa com o motivo.
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas do painel da `stock`, e limpa o contacto sintetico
-no fim. **Escreve dois pontos na loja de ensaio** (cerca de um minuto) e desliga-os no fim: um ponto nao se apaga.
+no fim. **Escreve dois pontos da medicao na loja de ensaio** (cerca de um minuto) e desliga-os no fim: um ponto nao se apaga.
 
 1. a flag esta ligada no COM e no painel, e o dono grava os dois pontos;
 2. o carrinho sem ponto diz que falta escolher, e da os dois;
 3. com um escolhido, o carrinho leva a morada, o horario e a partir de quando se levanta;
-4. o dono desliga-o antes da confirmacao: nao ha encomenda, e o motivo vem com os pontos que restam.
+4. o dono desliga-o antes da confirmacao: nao ha encomenda, e o motivo vem com os pontos que restam;
+5. as lojas activas sem ponto contam-se: com a flag do AGR ligada, cada uma deixava de registar encomendas.
+
+**Fica um ponto ficticio na loja de ensaio** («Loja de ensaio»), se ela nao tiver nenhum: a flag do AGR precisa dele.
 
 **Limites.** As chamadas sao as que o painel e o Vendedor fazem ao COM, com a credencial do Pod do painel: a pagina nao
 se abre. **A conversa com o cliente nao se mede aqui**: a flag do AGR esta desligada ate o fundador aprovar os textos, e
@@ -27,6 +30,7 @@ ACTOR = "medicao-KAM-397"
 ENDERECOS = {"Medicao 397 norte": "Rua do Norte, 397", "Medicao 397 sul": "Rua do Sul, 397"}
 HORARIO = ["08:00-18:00"] * 6 + [""]
 PREPARACAO_MIN = 45
+LOJA_DE_ENSAIO = "Loja de ensaio"
 
 
 def gravar_ponto(p, **muda):
@@ -38,6 +42,23 @@ def gravar_ponto(p, **muda):
 
 def os_nossos():
     return {p["nome"]: p for p in no_com("/internal/pickup-points", todos=True)["pontos"] if p["nome"] in ENDERECOS}
+
+
+def ponto_da_loja():
+    """A loja de ensaio fica com um ponto dela, para a flag do AGR nao a calar."""
+    activos = no_com("/internal/pickup-points", todos=False)["pontos"]
+    if not [p for p in activos if p["nome"] not in ENDERECOS]:
+        dela = [p for p in no_com("/internal/pickup-points", todos=True)["pontos"] if p["nome"] == LOJA_DE_ENSAIO]
+        p = dela[0] if dela else {"id": None, "versao": 0, "nome": LOJA_DE_ENSAIO}
+        gravar_ponto(dict(p, endereco="Rua de Ensaio, 1, Luanda", horario=HORARIO, activo=True))
+
+
+def lojas_sem_ponto():
+    """Quem deixava de registar encomendas com a flag do AGR ligada. So identificadores."""
+    ids = um("/*q:lojas_sem_ponto*/ SELECT string_agg(t.id::text, ',') FROM platform.tenants t WHERE t.estado IN ('ativo', 'restrito') "
+             "AND NOT EXISTS (SELECT 1 FROM platform.pickup_points p WHERE p.tenant_id = t.id AND p.activo);")
+    lojas = sorted(i for i in (ids or "").split(",") if i)
+    exigir("as lojas com ponto", TENANT not in lojas, "a loja de ensaio ficou sem ponto", sem_ponto=lojas)
 
 
 def desligar_os_pontos():
@@ -95,6 +116,8 @@ def medir_os_pontos():
                http=http, recusa=r.get("motivo"), pontos=restam, encomendas=feitas)
     finally:
         desligar_os_pontos()
+    ponto_da_loja()
+    lojas_sem_ponto()
 '''
 
 

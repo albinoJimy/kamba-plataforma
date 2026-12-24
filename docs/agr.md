@@ -1293,8 +1293,17 @@ mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
 - **Uma queda do COM continua a ser a do KAM-459.** Se só a leitura do ponto passar o prazo, a encomenda não nasce, o cliente
   sabe-o, e o botão volta.
 
-**Limites:** uma loja sem ponto nenhum deixa de poder registar encomendas com a flag ligada, e o cliente fica com o botão do
-colega; escrever só «Talatona» é uma pesquisa, salvo se o classificador ligado o desempatar.
+**Antes de a ligar num ambiente, conta-se quem ela calava.** Uma loja sem ponto nenhum deixa de poder registar encomendas, e o
+cliente fica com o botão do colega (é a linha «Permanente» do ticket). Em `staging`, o `k3s_staging levantamento` dá essas lojas
+no passo «as lojas com ponto»; noutro ambiente corre-se a mesma consulta, e só se liga com a lista vazia:
+
+```sql
+SELECT t.id FROM platform.tenants t
+ WHERE t.estado IN ('ativo', 'restrito')
+   AND NOT EXISTS (SELECT 1 FROM platform.pickup_points p WHERE p.tenant_id = t.id AND p.activo);
+```
+
+**Limites:** nada na máquina trava ligar a flag com lojas nessa lista; escrever só «Talatona» é uma pesquisa, salvo se o classificador ligado o desempatar.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
