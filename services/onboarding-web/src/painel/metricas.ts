@@ -79,6 +79,8 @@ export const ROTAS_DO_PAINEL = [
   "devolucoes_modelo",
   "devolucao_gravar",
   "extracto_carregar",
+  // KAM-388: a gravação da ficha de um produto.
+  "ficha_gravar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

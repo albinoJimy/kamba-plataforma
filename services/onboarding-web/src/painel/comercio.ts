@@ -54,6 +54,7 @@ import type {
   Resolucao,
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
+import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
 /** Os três modos de preço (dicionário §3.3, `preco_tipo`). */
@@ -337,7 +338,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * outro tenant **não existe** (critério 8, «404, não 403»), e distinguir os dois
  * era dizer-lhe que acertou num identificador alheio.
  */
-export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel {
+export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, FichaDoPainel {
   readonly #base: string;
   readonly #credencial: string;
   readonly #buscar: Buscar;
@@ -449,6 +450,15 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
       currency: "AOA",
     });
     return r.tipo === "erro" ? r : { tipo: r.tipo, valor: zona(r.valor as Record<string, unknown>) };
+  }
+
+  /** A ficha de um produto (KAM-388). Ver o `./ficha.ts`. */
+  async lerFicha(tenantId: string, a: Actor, sku: string): Promise<Resposta<Ficha>> {
+    return (await this.#chamar("/internal/product-details", tenantId, a, { sku })) as Resposta<Ficha>;
+  }
+
+  async gravarFicha(tenantId: string, a: Actor, sku: string, g: GravacaoDaFicha): Promise<Resposta<DesfechoDaFicha>> {
+    return (await this.#chamar("/internal/save-product-details", tenantId, a, { sku, ...g })) as Resposta<DesfechoDaFicha>;
   }
 
   /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */

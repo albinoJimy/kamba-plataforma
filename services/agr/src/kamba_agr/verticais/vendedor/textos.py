@@ -352,6 +352,12 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     "qual_das_opcoes": "Não percebi qual quer. Escolha uma destas opções.",
 }
 
+#: KAM-388. *Proposta*, por aprovar. Saem com a flag `KAMBA_FICHA_DO_PRODUTO`.
+TEXTOS_DA_FICHA: Final = {
+    "o_que_fazer": "O que quer fazer?",
+    "sem_detalhes": "Os detalhes deste produto não estão disponíveis de momento.",
+}
+
 #: KAM-409. **Aprovados pelo fundador a 2026-12-24.** Saem com a flag
 #: `KAMBA_CONSULTA_DA_ENCOMENDA`.
 TEXTOS_DA_CONSULTA: Final = {

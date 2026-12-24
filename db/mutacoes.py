@@ -424,6 +424,10 @@ DADOS_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py"
 REV_NUMERARIO = _revisao_por_glob("*_numerario_recebido.py")
 #: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
 REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
+#: KAM-388: a ficha do produto. O numero da revisao tambem e provisorio.
+REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
+FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
+FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
@@ -9580,6 +9584,50 @@ MUTACOES = [
      "        or encomenda.estado != EXPIRADA\n",
      "",
      AGR_UNIT),
+    # ------------------------------ KAM-388 (ficha do produto)
+    #
+    # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
+    ("ficha: a base aceita um preco na garantia", REV_FICHA_DO_PRODUTO,
+     " AND garantia !~* '{nunca}'",
+     "",
+     "tests"),
+    ("ficha: o downgrade nao ve o que o dono escreveu", REV_FICHA_DO_PRODUTO,
+     '    op.execute(f"ALTER TABLE {OFERTAS} NO FORCE ROW LEVEL SECURITY")\n',
+     "",
+     "tests"),
+    # `test_a_importacao_que_espera_pelo_dono_nao_escreve`.
+    ("ficha: a importacao escreve por cima do dono", FICHA_NO_COM,
+     '  const doDono = actor.kind === "dono";\n  if (!doDono && antes.doDono) return',
+     '  const doDono = actor.kind === "dono";\n  if (doDono && !antes.doDono && versao === "") return',
+     "tests_entrada"),
+    # `test_uma_versao_antiga_nao_escreve`.
+    ("ficha: uma versao antiga grava", FICHA_NO_COM,
+     "if (doDono && antes.versao !== pedido.versao && !mesmosTextos(antes, textos)) {\n        return conflito",
+     "if (doDono && pedido.versao === \"\") {\n        return conflito",
+     "tests_entrada"),
+    # `test_um_texto_por_aprovar_nao_se_grava`.
+    ("ficha: grava um texto que o screening nao aprovou", FICHA_NO_COM,
+     "if (visto.valor.publicavel !== true) return",
+     "if (visto.valor.publicavel === null) return",
+     "tests_entrada"),
+    # `test_o_cliente_so_le_a_de_um_publicado_e_uma_loja_nao_le_a_de_outra`.
+    ("ficha: o cliente le a de um rascunho", FICHA_NO_COM,
+     "AND ($3::boolean OR estado = 'publicado')",
+     "AND ($3::boolean IS NOT NULL OR estado = 'publicado')",
+     "tests_entrada"),
+    # Uma linha que a guarda recusa calava a resposta inteira.
+    ("ficha: uma linha recusada chega a guarda de saida", FICHA_NO_AGR,
+     '        == "ok"\n',
+     '        != ""\n',
+     AGR_UNIT),
+    ("ficha: a linha com o codigo do produto sai", FICHA_NO_AGR,
+     "if not (e_codigo and sku.lower() in linha.lower())",
+     "if not (e_codigo and linha == sku)",
+     AGR_UNIT),
+    ("ficha: oferece os detalhes a quem os esta a ler", FICHA_NO_AGR,
+     "ha = _da_ficha(facts) and not tocou_em(estado, PREFIXO_DE_DETALHES)",
+     "ha = _da_ficha(facts)",
+     AGR_UNIT),
     # ------------------------------ KAM-393 (carrinho guardado)
     #
     # Dois carrinhos abertos do mesmo cliente: `test_um_aberto_por_contacto_e_os_fechados_que_forem_precisos`.
@@ -11157,6 +11205,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_carrinho_guardado",
     # KAM-398: idem, para as mutacoes `revisao:` e `refazer:`.
     "test_revisao_da_encomenda",
+    # KAM-388: idem, para as mutacoes `ficha:` do AGR.
+    "test_ficha_do_produto",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
     "test_ponto_de_levantamento",
 )

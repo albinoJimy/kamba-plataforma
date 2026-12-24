@@ -1040,6 +1040,20 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.por_fechar"
 
+  # KAM-388: os botoes do artigo escolhido e a ficha dele. ***Proposta* ao fundador**, por
+  # aprovar antes de ligar a `KAMBA_FICHA_DO_PRODUTO` em producao. O texto da ficha e da loja.
+  - id: vendedor_ficha_o_que_fazer
+    texto: "O que quer fazer?"
+    accao_seguinte: "comprar, ver os detalhes ou ver outro produto, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_FICHA.o_que_fazer"
+
+  - id: vendedor_ficha_sem_detalhes
+    texto: "Os detalhes deste produto não estão disponíveis de momento."
+    parte_de: vendedor_ficha_o_que_fazer
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_FICHA.sem_detalhes"
+
   - id: vendedor_revisao_por_refazer
     texto: "Já não consigo refazer esse pedido. Diga-me o que procura, e eu ajudo."
     accao_seguinte: "dizer o que procura"

@@ -12,7 +12,7 @@ from decimal import Decimal
 from kamba_core.catalogo.extraccao import Campo
 from kamba_core.catalogo.pipeline import resumo
 
-from kamba_agr.tls.registo_com import corpo_do_rascunho
+from kamba_agr.tls.registo_com import corpo_da_ficha, corpo_do_rascunho
 
 UM = Decimal(1)
 
@@ -37,6 +37,24 @@ class TestCategoriaNoRascunho(unittest.TestCase):
 
     def test_sem_categoria_a_chave_nao_vai(self) -> None:
         self.assertNotIn("categoria", corpo_do_rascunho("cat-1", _campos()))
+
+
+class TestFicha(unittest.TestCase):
+    """KAM-388: o que a ingestao ja extrai chega a ficha do produto."""
+
+    def test_a_marca_a_cor_e_a_garantia_com_o_nome_que_o_cliente_le(self) -> None:
+        campos = _campos(garantia="12 meses", cor="azul", marca="nike", categoria="moda", stock="3")
+        self.assertEqual(
+            corpo_da_ficha("cat-1", campos),
+            {
+                "sku": "cat-1",
+                "caracteristicas": [{"nome": "Marca", "valor": "nike"}, {"nome": "Cor", "valor": "azul"}],
+                "garantia": "12 meses",
+            },
+        )
+
+    def test_sem_nada_disso_nao_ha_pedido(self) -> None:
+        self.assertIsNone(corpo_da_ficha("cat-1", _campos(categoria="moda")))
 
 
 if __name__ == "__main__":

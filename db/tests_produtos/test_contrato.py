@@ -288,8 +288,8 @@ class TestOsPrivilegios(ComOfertas):
         `sku` ou o `valida_ate` de uma emitida era reescrever o que o dono cotou
         depois de o cliente o ter visto.
 
-        Na oferta sao doze (a `stock_reservada` do KAM-045 e a `categoria` do
-        KAM-209 depois das dez da `0028`), e ficam de fora a chave (`tenant_id`, `sku`), a
+        Na oferta sao dezasseis (a `stock_reservada` do KAM-045, a `categoria` do
+        KAM-209 e as quatro da ficha do KAM-388 depois das dez da `0028`), e ficam de fora a chave (`tenant_id`, `sku`), a
         `currency` (dominio de um valor), o `criado_at` (historia), o
         `categoria_restrita` (e do *screening* do KAM-049, e a aplicacao a
         escrever desbloqueava a publicacao que ele existe para travar) e o
@@ -324,6 +324,11 @@ class TestOsPrivilegios(ComOfertas):
                 # `upsertProductDraft` escreve-a; num publicado a base nao a
                 # deixa voltar a nulo.
                 "categoria",
+                # KAM-388: a ficha, pelo `/internal/save-product-details`.
+                "descricao",
+                "caracteristicas",
+                "garantia",
+                "ficha_origem",
             },
         }
         todas = {
@@ -363,6 +368,11 @@ class TestOsPrivilegios(ComOfertas):
                 "deleted_at",
                 # KAM-209 (0088): a categoria da lista fechada.
                 "categoria",
+                # KAM-388 (0120): a ficha.
+                "descricao",
+                "caracteristicas",
+                "garantia",
+                "ficha_origem",
             ),
         }
         for tabela, colunas in todas.items():

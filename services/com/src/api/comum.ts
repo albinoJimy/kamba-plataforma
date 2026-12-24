@@ -18,6 +18,7 @@ import type { OperacoesDasDevolucoes } from "../devolucoes/index.ts";
 import type { OperacoesDasZonas, RecusaDaEntrega } from "../entregas/index.ts";
 import type { FaltaDoLevantamento, OperacoesDosPontos } from "../levantamento/index.ts";
 import type { FaltaDoMeio } from "../meios/index.ts";
+import type { OperacoesDaFicha } from "../produtos/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
@@ -45,6 +46,8 @@ export interface DependenciasDaApi {
   readonly carrinhos?: OperacoesDosCarrinhos | undefined;
   /** KAM-394: os dados do cliente. Ausente com a flag desligada, e as três rotas dão 501. */
   readonly clientes?: OperacoesDosClientes | undefined;
+  /** KAM-388: a ficha do produto. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly fichas?: OperacoesDaFicha | undefined;
   readonly log?: Logger;
 }
 

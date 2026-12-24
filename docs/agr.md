@@ -1301,6 +1301,21 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
 - **«Quer pedir?»** (KAM-471) responde-se com a mesma palavra: «pedir», «sim, quero pedir 2» ou «quero pedir a camisa azul», no
   princípio da mensagem, são uma compra. «Pedir ajuda», «a factura» e «10% de desconto» não são, nem «acabei de pedir 2».
 
+**O artigo escolhido e a ficha dele (KAM-388, atrás de `KAMBA_FICHA_DO_PRODUTO`, desligada; só vale com a jornada e o tradutor de
+escolhas).** Mostrado um artigo só, a resposta acaba em «O que quer fazer?» com até três botões (`vendedor/ficha.py`), e a lista das
+quantidades só sai depois de «Comprar».
+
+- **«Comprar»** só com stock. Com o preço sob consulta, o lugar dele é o do colega.
+- **«Ver detalhes»** só quando a loja tem uma ficha: a descrição, as características e a garantia, lidas no COM nesse turno
+  (`ficha_do_produto.py`). Uma leitura que falha tira a opção e não atrasa a venda mais de 1,5 s. Tocado, volta com os outros dois.
+- **«Outro produto»** larga o artigo de que se falava e pergunta o que procura. O carrinho fica.
+- **O texto é da loja, e passa pela guarda de saída linha a linha**, para que uma linha com um contacto não cale a resposta inteira.
+  Uma linha com o código do produto também não sai. O modelo nunca escreve nem lê a ficha.
+- **Publicar pelo Catálogo AI leva a ficha ao COM**: a marca, a cor, o tamanho, o material e a garantia. Falhar não desfaz a
+  publicação, e a importação nunca escreve por cima do dono.
+
+**Limites:** com o modelo em baixo, «Outro produto» mostra o menu. A fotografia no cabeçalho destes botões espera pelo KAM-362.
+
 **A revisão final e o pedido refeito (KAM-398, atrás de `KAMBA_REVISAO_DA_ENCOMENDA`, desligada; só vale com o de várias linhas).** O
 resumo passa a dizer o subtotal e a taxa, onde se levanta ou entrega, o prazo para pagar de cada meio e que se pode desistir sem
 custos enquanto não se paga. O prazo e os valores são *facts* do COM (`tls/condicoes.py`); com a confirmação do dono por fazer, o prazo
@@ -2612,3 +2627,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.46 | 2026-12-24 | KAM-394 | §7-F: o nome, o número e os outros dados do cliente, pedidos antes da encomenda e fora do alcance do modelo, atrás de flag desligada |
 | 1.47 | 2026-12-24 | KAM-401 | §7-F: o dono confirma o dinheiro recebido pelo número do pedido e o valor, e o prazo do numerário volta a dizer-se, atrás de flag desligada |
 | 1.48 | 2026-12-24 | KAM-398 | §7-F: a revisão final da encomenda, o «Alterar» e o «Refazer pedido», atrás de flag desligada |
+| 1.49 | 2026-12-24 | KAM-388 | §7-F: os botões do artigo escolhido e a ficha do produto, atrás de flag desligada |

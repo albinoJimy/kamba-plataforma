@@ -143,7 +143,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.17.0:** a revisao do pedido acrescenta as chaves `valores`, `condicoes` e `refeito_de` ao
 #: `cart` e os avisos dela, atras da flag `KAMBA_REVISAO_DA_ENCOMENDA` (KAM-398). Um *checkpoint*
 #: de antes le-se sem elas. Sem nos nem arestas novos: «Alterar» e «Refazer pedido» tomam a 12.
-VERSAO_DO_GRAFO: Final = "1.17.0"
+#: **1.18.0:** a ficha do produto acrescenta os toques `art:comprar:{sku}`, `art:detalhes:{sku}` e
+#: `art:outro`, atras da flag `KAMBA_FICHA_DO_PRODUTO` (KAM-388). Sem campo do estado, no nem
+#: aresta novos: os dois primeiros tomam a 11, e o ultimo a 17.
+VERSAO_DO_GRAFO: Final = "1.18.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

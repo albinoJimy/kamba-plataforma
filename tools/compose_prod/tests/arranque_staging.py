@@ -99,6 +99,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DO_NUMERARIO",
     # KAM-398: o `KAMBA_REVISAO_DA_ENCOMENDA`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DA_REVISAO",
+    # KAM-388: o `KAMBA_FICHA_DO_PRODUTO`, opcional (sem ele a flag fica desligada).
+    "VARIAVEL_DA_FICHA",
     # KAM-390: o `KAMBA_ESGOTADOS_NO_FIM`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DOS_ESGOTADOS_NO_FIM",
     # KAM-361: o `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`, opcional (sem ele a flag fica desligada).

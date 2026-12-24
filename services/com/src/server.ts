@@ -75,6 +75,7 @@ import { identificacaoLigada, leitorDosDados, operacoesDosClientes, type CofreDo
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
+import { operacoesDaFicha } from "./produtos/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
 import { meiosOferecidos } from "./meios/index.ts";
 import { revisaoLigada } from "./meios/prazos.ts";
@@ -174,6 +175,12 @@ export const BANDEIRA_DOS_PONTOS_DE_LEVANTAMENTO = "COM_PONTOS_DE_LEVANTAMENTO";
  * a correr: sem ele um caso não abre nem fecha.
  */
 export const BANDEIRA_DAS_DEVOLUCOES = "COM_REEMBOLSOS_DO_DONO";
+
+/**
+ * KAM-388: a descrição, as características e a garantia de um produto. Só `"1"` liga. O
+ * `onboarding-web` lê o mesmo nome para mostrar o formulário.
+ */
+export const BANDEIRA_DA_FICHA_DO_PRODUTO = "COM_FICHA_DO_PRODUTO";
 
 /** As bandeiras ligadas, lidas do ambiente. Vazio no Piloto. */
 function bandeirasDoAmbiente(): readonly string[] {
@@ -413,12 +420,18 @@ const carrinhos = comCarrinhos ? operacoesDosCarrinhos(transaccaoDeTenant, proce
 /** O que o cliente diz de si (KAM-394), só com a flag. Sem o cofre, respondem `UPSTREAM_DOWN`. */
 const clientes = comIdentificacao ? operacoesDosClientes(transaccaoDeTenant, cofre) : undefined;
 
+/** A ficha dos produtos (KAM-388), só com a flag. */
+const fichas =
+  process.env[BANDEIRA_DA_FICHA_DO_PRODUTO]?.trim() === "1"
+    ? operacoesDaFicha(transaccaoDeTenant, operacoes.screen)
+    : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, fichas, log }).fetch,
     hostname,
     port: listenPort,
   },

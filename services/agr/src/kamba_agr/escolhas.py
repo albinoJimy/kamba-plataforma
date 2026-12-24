@@ -37,6 +37,7 @@ from typing import Any, Final
 from .saida import (
     MAXIMO_DE_BOTOES,
     MAXIMO_DO_TITULO,
+    PREFIXO_DE_COMPRAR,
     PREFIXO_DE_CONFIRMACAO,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_MAIS,
@@ -283,6 +284,8 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
             or (o.rotulo.endswith("…") and len(rotulo) >= 8 and dito.startswith(rotulo))
         )
         if iguais:
+            if iguais[0].id.startswith(PREFIXO_DE_COMPRAR):
+                return iguais  # KAM-388: «quero comprar», com o botao a vista
             return () if _COMPRAR.search(frase) else iguais
     if not aberta.em_lista:
         return ()  # os botoes nao tem ordem a vista: «o primeiro» do resumo era o «Confirmar»

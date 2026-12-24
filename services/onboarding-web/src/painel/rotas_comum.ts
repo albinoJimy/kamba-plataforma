@@ -25,6 +25,7 @@ import type { LeitorDoCanal } from "./canal.ts";
 import type { Comercio } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
 import type { DevolucoesDoPainel } from "./devolucoes.ts";
+import type { FichaDoPainel } from "./ficha.ts";
 import { Idempotencia, type Deduplicacao } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import { cabecalhos } from "./pagina.ts";
@@ -77,6 +78,8 @@ export interface OpcoesDoPainel {
   readonly pontos?: PontosDoPainel | undefined;
   /** KAM-404: as devoluções e o extracto. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly devolucoes?: DevolucoesDoPainel | undefined;
+  /** KAM-388: a ficha do produto. Ausente com a flag desligada, e a rota dá 404. */
+  readonly ficha?: FichaDoPainel | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**

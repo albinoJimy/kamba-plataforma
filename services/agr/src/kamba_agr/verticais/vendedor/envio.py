@@ -235,7 +235,8 @@ def guard_out(deps: Dependencias):
         ofertas = [o for o in (estado.get("ofertas") or ()) if isinstance(o, Mapping)]
         # KAM-397: as linhas da loja sao *facts*. Uma morada nao e promessa, e o contacto que a
         # loja publica e o unico telefone que uma resposta leva.
-        da_loja = [f.value for f in estado.get("facts") or () if f.kind == "store_line"]
+        # As da ficha de um produto (KAM-388) levam `sku`, e nao tem essa excepcao.
+        da_loja = [f.value for f in estado.get("facts") or () if f.kind == "store_line" and f.sku is None]
         violacao = violacao_de_saida(
             str(rascunho.get("texto") or ""),
             estado_da_tool=estado_da_tool if isinstance(estado_da_tool, str) else None,

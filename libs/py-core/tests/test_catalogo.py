@@ -1086,6 +1086,19 @@ class TestPipeline(unittest.TestCase):
         with self.assertRaises(ConfirmacaoRecusada):
             m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or "", actor="owner:2"))
 
+    def test_publicar_leva_a_ficha_e_uma_falha_dela_nao_desfaz_nada(self) -> None:
+        """KAM-388: a ficha vai depois da publicacao, com os campos confirmados."""
+        for ligada, falha, esperadas in ((True, False, 1), (True, True, 0), (False, False, 0)):
+            with self.subTest(ligada=ligada, falha=falha):
+                m = montar()
+                m.servico.ficha, m.registo.falhar_ficha = ligada, falha
+                r = _ate_ao_rascunho(m, m.servico.receber(A, "m1").ingestao.id)
+                publicada = m.servico.confirmar(A, r.ingestao.id, confirmacao(r.versao_texto or ""))
+                self.assertEqual(publicada.ingestao.estado, estados.PUBLICADA)
+                self.assertEqual((len(m.registo.publicados), len(m.registo.fichas)), (1, esperadas))
+                if esperadas:
+                    self.assertEqual(m.registo.fichas[0][:2], (A, r.ingestao.sku))
+
     def test_m07_a_imagem_relida_do_sto_passa_outra_vez_pela_guarda(self) -> None:
         m = montar()
         get_original = m.storage.storage.get  # type: ignore[attr-defined]

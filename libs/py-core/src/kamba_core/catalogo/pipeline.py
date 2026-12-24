@@ -273,6 +273,12 @@ class PortaDoRegisto(Protocol):
         """
         ...
 
+    def ficha(
+        self, tenant_id: str, sku: str, campos: Mapping[str, Campo], *, tecto_s: float | None = None
+    ) -> None:
+        """O que o cliente le do produto alem do nome e do preco (KAM-388). Nunca por cima do dono."""
+        ...
+
 
 @dataclass(frozen=True)
 class OfertaNoRegisto:
@@ -535,6 +541,8 @@ class ServicoDeIngestao:
     #: Corre um trabalho de rede sem segurar a ligacao da base (KAM-244): o
     #: `Pedido.sem_tomada` da ToolLayer. A omissao corre-o com ela.
     fora_da_ligacao: Callable[[Callable[[], Any]], Any] = field(default=lambda trabalho: trabalho())
+    #: KAM-388: publicar leva ao Registo a ficha, com o que a ingestao ja sabe do produto.
+    ficha: bool = False
 
     # ------------------------------------------------------------ entradas
 
@@ -1051,6 +1059,19 @@ class ServicoDeIngestao:
             self.registo.publicar(
                 linha.tenant_id, linha.sku, confirmacao, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS)
             )
+        if self.ficha:
+            self._fora(lambda: self._ficha_no_registo(linha.tenant_id, linha.sku or "", produto))
+
+    def _ficha_no_registo(self, tenant_id: str, sku: str, produto: Mapping[str, Campo]) -> None:
+        """A ficha e um extra de um produto ja publicado: sem ela ele vende-se na mesma.
+
+        Uma falha (o texto recusado, o COM em baixo, sem tempo) nao desfaz a publicacao nem
+        se diz ao dono, que a escreve no painel. Fora da ligacao: o COM chama o classificador.
+        """
+        try:
+            self.registo.ficha(tenant_id, sku, produto, tecto_s=self._tecto_s(RESERVA_DAS_ESCRITAS_MS))
+        except Exception:  # noqa: BLE001 — ver acima
+            return
 
     def _tecto_s(self, reserva_ms: int) -> float | None:
         """O que sobra do prazo a uma etapa, menos o que as seguintes precisam (KAM-244).
