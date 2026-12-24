@@ -1593,12 +1593,12 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As vinte rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As vinte e duas rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
- * da encomenda do KAM-284, as duas das definicoes da loja do KAM-425 e as duas
- * da importacao por CSV do KAM-390.
+ * da encomenda do KAM-284, as duas das definicoes da loja do KAM-425, as duas
+ * da importacao por CSV do KAM-390 e as duas das zonas de entrega do KAM-396.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1621,9 +1621,11 @@ const ROTAS_DO_COM = [
   "/internal/update-store-setting",
   "/internal/import-catalog",
   "/internal/get-import",
+  "/internal/delivery-zones",
+  "/internal/save-delivery-zone",
 ] as const;
 
-/** O `item` enumerado de uma das vinte. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das vinte e duas. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1706,7 +1708,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -1806,6 +1808,8 @@ function operacoesDeEnsaioDoCom(
         ctx,
         valorDeA({
           cartId: CARRINHO_DE_A,
+          subtotalMinor: 2_500_000n,
+          entrega: null,
           totalMinor: 2_500_000n,
           currency: "AOA",
           exigeConfirmacaoDoDono: false,
@@ -1917,7 +1921,17 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, registo };
+  // KAM-396: as zonas de entrega, outra dependencia a parte.
+  const zonas: Record<string, unknown> = {
+    async listar(ctx: unknown) {
+      return servir("listarZonas", ctx, valorDeA({ zonas: [], destino: null }));
+    },
+    async gravar(ctx: unknown) {
+      return servir("gravarZona", ctx, valorDeA({ versao: 1 }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2015,6 +2029,14 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     };
   }
 
+  /** A gravacao de uma zona de entrega (KAM-396), com o `id` e os nomes dados. */
+  function zonaCom(id: string, nome: string): Record<string, unknown> {
+    return {
+      id, versao: 1, nome, provincia: "Luanda", municipio: nome, bairros: [nome],
+      preco_minor: "100000", currency: "AOA", activa: true,
+    };
+  }
+
   /** O corpo legitimo de cada rota. Identificadores de A, e so de A. */
   function corpoDeA(rota: string): Record<string, unknown> {
     const rascunho = {
@@ -2034,6 +2056,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     }
     if (rota === "/internal/get-import") return {};
     if (rota === "/internal/import-catalog") return importacaoCom(SKU_DE_A);
+    if (rota === "/internal/delivery-zones") return { todas: true, destino: null };
+    if (rota === "/internal/save-delivery-zone") return zonaCom(ORDER_DE_A, "zona de A");
     if (rota === "/internal/screen") {
       // KAM-230: a finalidade (a das condicoes, que a operacao confere com o
       // sujeito) e o prazo sao obrigatorios; sem eles a rota recusa antes da porta.
@@ -2099,6 +2123,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     // O estado da importacao tambem nao recebe identificador: e a do tenant.
     if (rota === "/internal/get-import") return {};
     if (rota === "/internal/import-catalog") return importacaoCom(canario);
+    if (rota === "/internal/delivery-zones") return { todas: false, destino: canario };
+    if (rota === "/internal/save-delivery-zone") return zonaCom(contactoDeB, canario);
     if (rota === "/internal/screen") {
       return {
         sujeito_tipo: "condicoes",
@@ -2179,6 +2205,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     appDeRecusa = createApp(undefined, {
       operacoes: recusa.operacoes,
       definicoes: recusa.definicoes,
+      zonas: recusa.zonas,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
@@ -2186,6 +2213,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     appDaSonda = createApp(undefined, {
       operacoes: sonda.operacoes,
       definicoes: sonda.definicoes,
+      zonas: sonda.zonas,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.
@@ -3201,6 +3229,9 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao",
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao/modelo",
   "rota:onboarding-web:painel/importacao:rotasDaImportacao:POST:/painel/importacao",
+  // KAM-396: as zonas de entrega e a gravacao de uma.
+  "rota:onboarding-web:painel/zonas:rotasDasZonas:GET:/painel/zonas",
+  "rota:onboarding-web:painel/zonas:rotasDasZonas:POST:/painel/zonas",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3537,6 +3568,30 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       alterarDefinicao: async (tenant: string) => ({ tipo: "ok", valor: definicaoDo(tenant) }),
     };
 
+    // KAM-396: as zonas de entrega. Cada tenant tem a sua, e gravar por cima da de outro
+    // responde o que o COM responde: `NOT_FOUND`.
+    const ZONA_DE_A = "0000000a-0000-4000-8000-000000000396";
+    const ZONA_DE_B = "0000000b-0000-4000-8000-000000000396";
+    const tenantsDasZonas: string[] = [];
+    const zonaDo = (tenant: string) => {
+      const deA = tenant === TENANT_DE_A_NO_PAINEL;
+      return {
+        id: deA ? ZONA_DE_A : ZONA_DE_B, nome: deA ? MARCADOR_DE_A : canario, provincia: "Luanda", municipio: "Belas",
+        bairros: [], precoMinor: 100_000n, currency: "AOA", activa: true, versao: 1,
+      };
+    };
+    const zonas = {
+      listarZonas: async (tenant: string) => {
+        tenantsDasZonas.push(tenant);
+        return { tipo: "ok", valor: [zonaDo(tenant)] };
+      },
+      gravarZona: async (tenant: string, _actor: unknown, zona: { id: string | null }) => {
+        tenantsDasZonas.push(tenant);
+        const sua = zonaDo(tenant);
+        return zona.id === sua.id ? { tipo: "ok", valor: sua } : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
     // KAM-243: a foto do dono, com a `FotoDoDono` **real** sobre portas de duplo.
     // O MED de duplo guarda por tenant, e o `asset_id` de B leva o canario: uma
     // rota que tirasse o tenant de outro sitio que nao a sessao devolvia-o.
@@ -3619,6 +3674,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       teste,
       social,
       definicoes,
+      zonas,
       encerramento,
       stockDoDono: true,
     });
@@ -3772,6 +3828,39 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           body: JSON.stringify({ valor: MINUTOS_DE_A, versao: 0, tenant_id: TENANT_DE_B_NO_PAINEL }),
         },
         marcas,
+      );
+    }
+
+    // ---- KAM-396: as zonas de entrega. A pagina com a sessao de A e o tenant de B no
+    // pedido; e a gravacao por cima da zona de B, que da 404. A sonda positiva da gravacao
+    // (a zona de A grava-se com a sessao de A) vai fora das entradas, porque da 200.
+    const gravacaoDeZona = (headers: Record<string, string>, id: string, chaveDoPedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chaveDoPedido },
+      body: JSON.stringify({
+        id, versao: 1, nome: "Zona", provincia: "Luanda", municipio: "Belas", bairros: [], preco_kz: "1000",
+        activa: true, tenant_id: TENANT_DE_B_NO_PAINEL,
+      }),
+    });
+    const aSuaZona = await app.request(
+      "/painel/zonas",
+      gravacaoDeZona({ cookie: cookieDeA }, ZONA_DE_A, "chave-x01-zona-da-sonda-0000"),
+    );
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/zonas", vez);
+      const doTenant = (): string => {
+        const so = tenantsDasZonas.length === 1 && tenantsDasZonas[0] === TENANT_DE_A_NO_PAINEL;
+        return `tenant=${so ? "sessao" : "alheio"}`;
+      };
+      tenantsDasZonas.length = 0;
+      await empurrar(ITENS_DO_PAINEL[30], "GET", c, { headers }, (corpo) => `${sonda(corpo)} ${doTenant()}`);
+      tenantsDasZonas.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL[31],
+        "POST",
+        c,
+        gravacaoDeZona(headers, ZONA_DE_B, `chave-x01-zona-${vez}-0000000`),
+        () => `sonda=${aSuaZona.status === 200 ? "viva" : "morta"} ${doTenant()}`,
       );
     }
 

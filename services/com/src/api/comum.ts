@@ -1,8 +1,8 @@
 /**
  * O que os ficheiros de rotas da API interna partilham (KAM-431).
  *
- * Cada assunto tem o seu ficheiro — `catalogo.ts`, `encomendas.ts`, `loja.ts` e
- * `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
+ * Cada assunto tem o seu ficheiro — `catalogo.ts`, `encomendas.ts`, `entregas.ts`,
+ * `loja.ts` e `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
  * autenticado e o corpo já lido, e devolve um **resultado**, nunca uma
  * `Response`. A credencial, o `tenant_id`, o tecto do corpo e a tradução do
  * código para o estado HTTP ficam no `interna.ts`, uma vez para todas.
@@ -12,6 +12,7 @@ import type { Logger } from "@kamba/core-ts/logger";
 
 import type { Ctx, Erro } from "../port/index.ts";
 import type { OperacoesDasDefinicoes } from "../definicoes/index.ts";
+import type { OperacoesDasZonas, RecusaDaEntrega } from "../entregas/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
@@ -29,6 +30,8 @@ export interface DependenciasDaApi {
   readonly credencial: string;
   /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 501. */
   readonly definicoes?: OperacoesDasDefinicoes | undefined;
+  /** KAM-396: as zonas de entrega. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly zonas?: OperacoesDasZonas | undefined;
   readonly log?: Logger;
 }
 
@@ -36,7 +39,12 @@ export interface DependenciasDaApi {
 export type ResultadoDaRota =
   | { readonly tipo: "ok"; readonly valor: unknown }
   | { readonly tipo: "conflito"; readonly valor: unknown }
-  | { readonly tipo: "erro"; readonly erro: Erro | ErroDaCriacao };
+  | {
+      readonly tipo: "erro";
+      readonly erro: Erro | ErroDaCriacao;
+      /** KAM-396: o que falta à entrega, e as zonas que a loja serve agora. */
+      readonly entrega?: RecusaDaEntrega;
+    };
 
 /** Uma rota: o `ctx` autenticado, o corpo lido, e as operações do COM. */
 export type Tratador = (

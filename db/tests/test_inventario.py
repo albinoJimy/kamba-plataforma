@@ -1616,6 +1616,16 @@ INVENTARIO = {
             "pelo *trigger* `order_transicao_valida`",
         ),
         "entrega_modo": ("text", NAO, "'levantamento'::text", "nao"),
+        # KAM-396 (revisao das zonas de entrega).
+        "entrega_zona_id": ("uuid", SIM, None, "nao — a zona da loja, pela FK composta"),
+        "entrega_zona_nome": (
+            "text",
+            SIM,
+            None,
+            "o nome da zona nesse dia: diz o bairro ou o municipio onde o cliente recebe, e nunca a "
+            "morada. Sai na exportacao do titular e fica com a encomenda (retencao fiscal)",
+        ),
+        "entrega_minor": ("bigint", NAO, "0", "nao — a taxa, ja incluida no `total_minor`"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -3127,6 +3137,25 @@ INVENTARIO["catalog_imports"] = {
     "concluida_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: As zonas onde a loja entrega e o preco de cada uma (KAM-396). **Nenhum dado de
+#: cliente**: bairros e municipios que o dono escreve, com forma fechada.
+INVENTARIO["delivery_zones"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "nome": ("text", NAO, None, "nao — o nome da zona, com forma fechada; um telefone nao cabe"),
+    "provincia": ("text", NAO, None, "nao"),
+    "municipio": ("text", NAO, None, "nao"),
+    "bairros": ("ARRAY", NAO, "'{}'::text[]", "nao — os bairros que a zona cobre; vazio e o municipio inteiro"),
+    "preco_minor": ("bigint", NAO, None, "nao"),
+    "currency": ("text", NAO, "'AOA'::text", "nao"),
+    "activa": ("boolean", NAO, "true", "nao"),
+    "versao": ("integer", NAO, "1", "nao"),
+    "actor_type": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "identificador interno do autor, nunca o telefone nem o e-mail"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -4059,6 +4088,11 @@ class TestInventario(ComBase):
                         "catalog_ingestions_tenant_fk",
                         # KAM-390: a importacao aponta o tenant, sem cascata.
                         "catalog_imports_tenant_fk",
+                        # KAM-396: a zona aponta a loja, e a encomenda aponta a
+                        # zona pelo par. Sem cascata: uma zona com encomendas
+                        # nao se apaga, desliga-se.
+                        "delivery_zones_tenant_fk",
+                        "orders_mirror_zona_do_mesmo_tenant_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4606,6 +4640,9 @@ class TestInventario(ComBase):
             # KAM-390 (revisao do stock do dono): **unico**, uma importacao em
             # curso por tenant.
             "catalog_imports_em_curso_uq": True,
+            # KAM-396 (revisao das zonas de entrega): **unico**, um nome por
+            # loja entre as zonas activas.
+            "delivery_zones_nome_uq": True,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -4926,6 +4963,18 @@ class TestInventario(ComBase):
                     "catalog_imports_proxima_ck",
                     "catalog_imports_relatorio_ck",
                     "catalog_imports_total_ck",
+                    # KAM-396 (revisao das zonas de entrega).
+                    "delivery_zones_actor_id_ck",
+                    "delivery_zones_actor_type_ck",
+                    "delivery_zones_bairros_ck",
+                    "delivery_zones_currency_ck",
+                    "delivery_zones_municipio_ck",
+                    "delivery_zones_nome_ck",
+                    "delivery_zones_pkey",
+                    "delivery_zones_preco_ck",
+                    "delivery_zones_provincia_ck",
+                    "delivery_zones_tenant_id_uq",
+                    "delivery_zones_versao_ck",
                     "catalog_ingestions_bloqueada_ck",
                     "catalog_ingestions_categoria_ck",
                     "catalog_ingestions_confirmado_por_ck",
@@ -5617,6 +5666,9 @@ class TestInventario(ComBase):
                     "orders_mirror_currency_ck",
                     "orders_mirror_snapshot_ck",
                     "orders_mirror_entrega_modo_ck",
+                    # KAM-396: a taxa cabe no total, e zona, nome e taxa andam juntos.
+                    "orders_mirror_entrega_minor_ck",
+                    "orders_mirror_entrega_zona_ck",
                     "orders_mirror_paga_via_ck",
                     "orders_mirror_paga_exige_via_ck",
                     "orders_mirror_excepcao_ck",

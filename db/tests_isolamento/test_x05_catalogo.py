@@ -227,6 +227,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "contract_acceptance", "tenant_id"),
                 # KAM-014: a conversa.
                 ("platform", "conversations", "tenant_id"),
+                # KAM-396: as zonas de entrega («del» < «dr»).
+                ("platform", "delivery_zones", "tenant_id"),
                 # KAM-114: as decisoes do modo concierge.
                 ("platform", "draft_decisions", "tenant_id"),
                 # KAM-070: o pedido do titular, entre as decisoes e os
@@ -607,6 +609,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-014: a primeira tabela do caminho do webhook com
                 # `tenant_id`, e por isso a primeira com politica.
                 ("conversations", "tenant_iso", "ALL", "{public}"),
+                # KAM-396: as zonas de entrega, a do `db/rls.py`.
+                ("delivery_zones", "tenant_iso", "ALL", "{public}"),
                 # KAM-114.
                 ("draft_decisions", "tenant_iso", "ALL", "{public}"),
                 # KAM-070: as duas da `0038`, e cada uma aparece **uma** vez —
@@ -962,7 +966,9 @@ class TestCatalogoReal(ComBase):
              "contract_acceptance",
              # KAM-014: a conversa.
              # KAM-114: as decisoes do modo concierge.
-             "conversations", "draft_decisions",
+             "conversations",
+             # KAM-396: as zonas de entrega.
+             "delivery_zones", "draft_decisions",
              # KAM-070: as duas da `0038`, e entram as duas por **uma**
              # politica — esta consulta filtra `policyname = 'tenant_iso'` e e
              # a unica que cada uma tem, pelo que aqui nao ha a ressalva que a

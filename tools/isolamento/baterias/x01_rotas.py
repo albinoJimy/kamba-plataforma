@@ -701,12 +701,13 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As vinte rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As vinte e duas rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
 #: encomenda do KAM-206, a referencia de pagamento do KAM-284, as duas das
-#: definicoes da loja (KAM-425) e, no fim, as duas da importacao por CSV do KAM-390.
+#: definicoes da loja (KAM-425), as duas da importacao por CSV do KAM-390 e, no
+#: fim, as duas das zonas de entrega do KAM-396.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -728,6 +729,8 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/update-store-setting",
     "rota:com:api/interna:apiInterna:POST:/internal/import-catalog",
     "rota:com:api/interna:apiInterna:POST:/internal/get-import",
+    "rota:com:api/interna:apiInterna:POST:/internal/delivery-zones",
+    "rota:com:api/interna:apiInterna:POST:/internal/save-delivery-zone",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -736,7 +739,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As vinte, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As vinte e duas, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,
@@ -1118,6 +1121,9 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao",
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao/modelo",
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:POST:/painel/importacao",
+    # KAM-396: as zonas de entrega e a gravacao de uma.
+    "rota:onboarding-web:painel/zonas:rotasDasZonas:GET:/painel/zonas",
+    "rota:onboarding-web:painel/zonas:rotasDasZonas:POST:/painel/zonas",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1178,6 +1184,10 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao": (200,),
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:GET:/painel/importacao/modelo": (200,),
     "rota:onboarding-web:painel/importacao:rotasDaImportacao:POST:/painel/importacao": (202,),
+    # KAM-396. A pagina responde 200 so com as zonas de A. A gravacao com o `id` de
+    # uma zona de B responde **so** 404: quem o recusa e o COM, no tenant da sessao.
+    "rota:onboarding-web:painel/zonas:rotasDasZonas:GET:/painel/zonas": (200,),
+    "rota:onboarding-web:painel/zonas:rotasDasZonas:POST:/painel/zonas": (404,),
 }
 
 #: Ataques por rota do painel.
@@ -1252,6 +1262,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "As definicoes da loja (KAM-425) leram-se ou gravaram-se noutro tenant "
+                "que nao o da sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith(("GET:/painel/zonas", "POST:/painel/zonas")):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "As zonas de entrega (KAM-396) leram-se ou gravaram-se noutro tenant "
                 "que nao o da sessao: o tenant do pedido foi lido.",
             )
         )

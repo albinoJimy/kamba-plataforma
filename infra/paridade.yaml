@@ -230,6 +230,16 @@ diferencas:
     credor: KAM-390
   - eixo: variavel
     nomes:
+      - "com:COM_ZONAS_DE_ENTREGA"
+      - "onboarding-web:COM_ZONAS_DE_ENTREGA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-396: as zonas de entrega e a taxa no total da encomenda. Falta medir em `staging` e a ordem do
+      fundador para produção.
+    credor: KAM-396
+  - eixo: variavel
+    nomes:
       - "com:COM_RESERVA_NA_CRIACAO"
     difere: só em staging
     estado: em_falta

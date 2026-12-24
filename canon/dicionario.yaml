@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.208"
+versao_dicionario: "1.209"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10678,12 +10678,16 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Vinte, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import"
+    canonico: "Vinte e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
+      - "delivery"
+      - "zones"
+      - "save"
+      - "zone"
       - "import"
       - "catalog"
       - "get"
@@ -11990,9 +11994,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Espelho da encomenda"
-    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at)"
+    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
     literais:
-      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at)"
+      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
     nomes:
       - "orders_mirror"
       - "id"
@@ -12018,6 +12022,9 @@ entradas:
       - "criado_at"
       - "atualizado_at"
       - "deleted_at"
+      - "entrega_zona_id"
+      - "entrega_zona_nome"
+      - "entrega_minor"
     nomes_nota:
       - "msisdn"
       - "contact_id"
@@ -12603,6 +12610,7 @@ entradas:
       - "sku"
       - "qty"
       - "INTENT_REUSED_WITH_DIFFERENT_CONTENT"
+      - "entrega_zona_id"
     variantes_literais: []
   - seccao: "3.44"
     conceito: "Segredo da derivação"
@@ -15631,6 +15639,8 @@ entradas:
       - "importacao"
       - "importacao_modelo"
       - "importar"
+      - "zonas"
+      - "zona_gravar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -21487,10 +21497,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.3.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.4.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.3.0"
+      - "1.4.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -21505,6 +21515,9 @@ entradas:
       - "catalogo"
       - "indisponivel"
       - "telefones"
+      - "zonas_de_entrega"
+      - "delivery_zones"
+      - "encomendas"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"
@@ -26530,6 +26543,203 @@ entradas:
     nomes_nota:
       - "agent_replies"
     variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Interruptor das zonas"
+    canonico: "COM_ZONAS_DE_ENTREGA"
+    literais:
+      - "COM_ZONAS_DE_ENTREGA"
+    nomes:
+      - "COM_ZONAS_DE_ENTREGA"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Zona de entrega da loja"
+    canonico: "platform.delivery_zones(id, tenant_id, nome, provincia, municipio, bairros, preco_minor, currency, activa, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    literais:
+      - "platform.delivery_zones(id, tenant_id, nome, provincia, municipio, bairros, preco_minor, currency, activa, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    nomes:
+      - "platform.delivery_zones"
+      - "id"
+      - "tenant_id"
+      - "nome"
+      - "provincia"
+      - "municipio"
+      - "bairros"
+      - "preco_minor"
+      - "currency"
+      - "activa"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    nomes_nota:
+      - "versao"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Quem grava uma zona"
+    canonico: "delivery_zones.actor_type ∈ {owner, staff, system}"
+    literais:
+      - "delivery_zones.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes:
+      - "delivery_zones.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes_nota:
+      - "tenant_settings.actor_type"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "A zona na encomenda"
+    canonico: "orders_mirror.entrega_zona_id, orders_mirror.entrega_zona_nome"
+    literais:
+      - "orders_mirror.entrega_zona_id"
+      - "orders_mirror.entrega_zona_nome"
+    nomes:
+      - "orders_mirror.entrega_zona_id"
+      - "orders_mirror.entrega_zona_nome"
+    nomes_nota:
+      - "UPDATE"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "A taxa na encomenda"
+    canonico: "orders_mirror.entrega_minor"
+    literais:
+      - "orders_mirror.entrega_minor"
+    nomes:
+      - "orders_mirror.entrega_minor"
+    nomes_nota:
+      - "total_minor"
+      - "INSERT"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "As três parcelas, na API do COM"
+    canonico: "subtotal_minor, entrega_minor, total_minor, com entrega_zona = {id, nome}"
+    literais:
+      - "subtotal_minor"
+      - "entrega_minor"
+      - "total_minor"
+      - "entrega_zona"
+      - "{id, nome}"
+    nomes:
+      - "subtotal_minor"
+      - "entrega_minor"
+      - "total_minor"
+      - "entrega_zona"
+      - "id"
+      - "nome"
+    nomes_nota:
+      - "propose"
+      - "cart"
+      - "create"
+      - "order"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "A zona e a taxa que o cliente aceitou"
+    canonico: "entrega_zona_id, entrega_esperada_minor"
+    literais:
+      - "entrega_zona_id"
+      - "entrega_esperada_minor"
+    nomes:
+      - "entrega_zona_id"
+      - "entrega_esperada_minor"
+    nomes_nota:
+      - "create"
+      - "order"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Porque a entrega não se confirma"
+    canonico: "{zona_em_falta, zona_indisponivel, loja_sem_zonas, taxa_mudada, prazo}"
+    literais:
+      - "zona_em_falta"
+      - "zona_indisponivel"
+      - "loja_sem_zonas"
+      - "taxa_mudada"
+      - "prazo"
+    nomes:
+      - "zona_em_falta"
+      - "zona_indisponivel"
+      - "loja_sem_zonas"
+      - "taxa_mudada"
+      - "prazo"
+    nomes_nota:
+      - "motivo"
+      - "erro"
+      - "zonas"
+      - "VALIDATION_ERROR"
+      - "taxa_mudada"
+      - "PRICE_CHANGED"
+      - "prazo"
+      - "UPSTREAM_TIMEOUT"
+      - "zona_indisponivel"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Prazo da leitura das zonas"
+    canonico: "PRAZO_DAS_ZONAS_MS = 1 000"
+    literais:
+      - "PRAZO_DAS_ZONAS_MS"
+    nomes:
+      - "PRAZO_DAS_ZONAS_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Destino escrito"
+    canonico: "destino, com {uma, varias, nenhuma}"
+    literais:
+      - "destino"
+      - "uma"
+      - "varias"
+      - "nenhuma"
+    nomes:
+      - "destino"
+      - "uma"
+      - "varias"
+      - "nenhuma"
+    nomes_nota:
+      - "resultado"
+      - "por"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Rotas internas das zonas"
+    canonico: "POST /internal/delivery-zones, POST /internal/save-delivery-zone"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "todas"
+      - "dono"
+      - "versao"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Rotas das zonas no painel"
+    canonico: "GET /painel/zonas, POST /painel/zonas"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "POST"
+      - "Idempotency"
+      - "Key"
+    variantes_literais: []
+  - seccao: "3.94"
+    conceito: "Desfecho da entrega no registo"
+    canonico: "entrega_com_zona, entrega_por_confirmar"
+    literais:
+      - "entrega_com_zona"
+      - "entrega_por_confirmar"
+    nomes:
+      - "entrega_com_zona"
+      - "entrega_por_confirmar"
+    nomes_nota:
+      - "outcome"
+      - "error_code"
+      - "motivo"
+      - "tentativa"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -27377,8 +27587,11 @@ tabelas:
       - "criado_at"
       - "atualizado_at"
       - "deleted_at"
+      - "entrega_zona_id"
+      - "entrega_zona_nome"
+      - "entrega_minor"
     aberta: false
-    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at)"
+    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
     seccao: "3.43"
     conceito: "Espelho da encomenda"
   - nome: "order_intents"
@@ -28495,6 +28708,27 @@ tabelas:
     assinatura: "platform.catalog_imports(id, tenant_id, ficheiro_sha256, publicar, confirmar_variacao, linhas, total, proxima, criadas, actualizadas, iguais, por_publicar, relatorio, estado, criado_por, criado_at, atualizado_at, concluida_at)"
     seccao: "3.91"
     conceito: "Importação do dono"
+  - nome: "delivery_zones"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "nome"
+      - "provincia"
+      - "municipio"
+      - "bairros"
+      - "preco_minor"
+      - "currency"
+      - "activa"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    aberta: false
+    assinatura: "platform.delivery_zones(id, tenant_id, nome, provincia, municipio, bairros, preco_minor, currency, activa, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    seccao: "3.94"
+    conceito: "Zona de entrega da loja"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -30535,6 +30769,14 @@ dominios:
       - "concluida"
     seccao: "3.91"
     conceito: "Estado da importação"
+    so_no_registo: false
+  - coluna: "delivery_zones.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+      - "system"
+    seccao: "3.94"
+    conceito: "Quem grava uma zona"
     so_no_registo: false
 
 variantes:
