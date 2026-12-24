@@ -158,7 +158,8 @@ def medir_a_revisao():
             try:
                 repor_o_prazo(prazo)
             finally:
-                repor_o_numerario(numerario)
+                with a_repor():
+                    repor_o_numerario(numerario)
             # Um contacto com encomenda nao se apaga (chaves estrangeiras).
             if encomendas(cliente):
                 clientes.remove(cliente)
