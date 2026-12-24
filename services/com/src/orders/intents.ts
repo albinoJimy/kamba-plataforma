@@ -157,6 +157,8 @@ export interface Rascunho {
    * Ausente, o *hash* é o de antes, e os recibos já escritos continuam a servir.
    */
   readonly entregaZonaId?: string | undefined;
+  /** O ponto onde o cliente levanta (KAM-397). Entra no *hash* pela mesma regra da zona. */
+  readonly levantamentoPontoId?: string | undefined;
 }
 
 /** O segredo não tem a forma que o cofre promete. Nunca repete o valor. */
@@ -460,6 +462,16 @@ export function draftHash(rascunho: Rascunho): Buffer {
       );
     }
     partes.push(zona);
+  }
+  if (rascunho.levantamentoPontoId !== undefined) {
+    const ponto = String(rascunho.levantamentoPontoId).toLowerCase();
+    if (rascunho.entregaModo !== "levantamento" || !UUID_CANONICO.test(ponto)) {
+      throw new ParteInvalidaError(
+        "levantamento_ponto_id",
+        "ou nao e um UUID canonico, ou veio numa encomenda para entregar",
+      );
+    }
+    partes.push(ponto);
   }
   return createHash("sha256").update(concatenar(partes)).digest();
 }

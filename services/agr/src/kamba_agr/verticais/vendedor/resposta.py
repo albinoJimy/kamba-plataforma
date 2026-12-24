@@ -19,6 +19,7 @@ from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
 from .apoio import Dependencias, _oferta_crua
 from .arestas import (
     ALTERAR_QUAL,
+    AVISOS_DO_LEVANTAMENTO,
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
     COMPRA_POR_REPETIR,
@@ -32,6 +33,7 @@ from .arestas import (
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_do_estado
 from .leitura import oferece_um_colega
+from .linhas import AVISO_DO_PONTO
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
 from .perguntas import perguntar
 from .textos import (
@@ -104,7 +106,11 @@ def compose(deps: Dependencias):
         )
         # KAM-290. O carrinho mostra-se com o botao dele, e e isso que decide a
         # frase do aviso: a que o promete so sai no turno que o mostra.
-        com_o_botao = tem_o_total and estado.get("stage") == "awaiting_confirm"
+        em_espera = tem_o_total and estado.get("stage") == "awaiting_confirm"
+        com_o_botao = em_espera and not carrinho.get("ponto_em_falta")
+        # KAM-397: a morada, o horario e o contacto que as tools deste turno leram. Quando falta o
+        # ponto, sao o detalhe das opcoes, e nao linhas.
+        da_loja = [f.fact_id for f in facts if f.kind == "store_line"]
         # KAM-392: so um turno do carrinho de varias linhas o traz.
         varias = estado.get("carrinho_do_turno")
         escolha = (varias or {}).get("escolha")
@@ -120,6 +126,8 @@ def compose(deps: Dependencias):
                 continue  # a consequencia vem depois dos artigos que a explicam
             if aviso == STALE_CONFIRMATION and CARRINHO_POR_ACTUALIZAR in avisos:
                 continue  # «diga-me o que procura» e «ficou como estava» contradiziam-se
+            if em_espera and not com_o_botao and aviso in (*AVISOS_DO_LEVANTAMENTO, STALE_CONFIRMATION):
+                continue  # o que falta vem depois do carrinho de que fala
             frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
@@ -164,6 +172,10 @@ def compose(deps: Dependencias):
 
         if tem_o_total:
             blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
+            if em_espera and not com_o_botao:
+                blocos.extend(_o_que_falta_do_ponto(carrinho))
+            elif da_loja:
+                blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
             if com_o_botao:
                 confirmar = f"{PREFIXO_DE_CONFIRMACAO}{carrinho['cart_id']}"
                 # KAM-392: com varias linhas o «Falar com um colega» vai na lista que o «Mudar
@@ -195,6 +207,9 @@ def compose(deps: Dependencias):
             blocos.append({"type": "text", "text": await _frase_do_registo(deps, estado, dados)})
 
         blocos.extend(_blocos_dos_dados(estado))
+        if da_loja and not tem_o_total:
+            # A confirmacao da encomenda, ou «onde fica a loja?».
+            blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
 
         delta: dict[str, Any] = {}
         oferta = _oferta_de_orcamento(deps, estado, ofertas, blocos)
@@ -307,6 +322,18 @@ def _linhas_do_carrinho(
         if oferta.get("preco_tipo") == "sob_consulta":
             mostrar = ["name", "price"]  # «preço sob consulta»: e por isso que nao entrou
         blocos.append({"type": "item", "sku": sku, "show": mostrar})
+    return blocos
+
+
+def _o_que_falta_do_ponto(carrinho: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Porque e que este carrinho ainda nao se confirma, e a lista dos pontos se os ha (KAM-397)."""
+    aviso = AVISO_DO_PONTO[carrinho["ponto_em_falta"]]
+    blocos: list[dict[str, Any]] = [{"type": "text", "text": FRASE_DO_AVISO[aviso]}]
+    pontos = tuple(carrinho.get("pontos") or ())
+    if pontos:
+        # Dez pontos enchem a lista da Meta, e o colega fica de fora: escreve-se.
+        colega = (BOTAO_HUMANO,) if len(pontos) < MAXIMO_DE_LINHAS else ()
+        blocos.append(perguntar("ponto", saidas=colega, opcoes="ponto", pontos=pontos))
     return blocos
 
 
@@ -445,16 +472,10 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
 def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     """O que o `tools_info` e o `order_status` deixaram para o `compose` dizer.
 
-    **E aqui que uma lacuna do §9.1 aparece, e fica escrita.** Os cinco blocos
-    do validador sao `text` (sem digitos), `item` (preso a um `sku`), `total`,
-    `buttons` e `datetime` (preso a um *fact*). Uma morada, um Plus Code e uma
-    referencia de encomenda **tem digitos e nao sao *facts* numericos**: nenhum
-    dos cinco os leva, e escreve-los num `text` faz o `renderizar` levantar.
-
-    Em Fase 0 diz-se o que **nao** tem digitos — o nome e a zona da loja, a
-    palavra do estado da encomenda — e o resto fica em divida, com credor: quem
-    der ao §9.1 um bloco para uma referencia opaca. Mutilar o valor (tirar-lhe
-    os digitos) era pior do que o calar, porque parecia certo.
+    So o que **nao** tem digitos: o nome e a zona da loja, e a palavra do estado da
+    encomenda. A morada, o horario e o contacto saem pelo bloco `linhas_da_loja`, de *facts*
+    (KAM-397). Um Plus Code e a referencia de uma encomenda continuam sem bloco, e calam-se:
+    mutilar o valor (tirar-lhe os digitos) era pior, porque parecia certo.
     """
     rascunho = estado.get("draft")
     dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None

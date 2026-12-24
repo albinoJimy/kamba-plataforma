@@ -560,6 +560,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # quem o mudou, so de acrescentar. Nenhum dado de cliente: o `valor`
             # e um booleano, um inteiro ou um codigo.
             _t("platform.tenant_settings", pendencia=_RELACAO),
+            # KAM-397. O endereco e o contacto que a loja publica podem ser os de quem vende em
+            # nome individual (a confirmar por parecer). As encomendas apontam para a linha: o
+            # encerramento limpa-a em vez de a apagar.
+            _t("platform.pickup_points", pendencia=_RELACAO + "; a linha fica, sem endereco nem contacto"),
             # KAM-094 (revisao do catalogo minimo). As tentativas do teste
             # ponta a ponta vivem com o caso, que as aponta por FK composta, e
             # saem com ele. Nenhuma coluna de pessoa: o telefone de onde o dono

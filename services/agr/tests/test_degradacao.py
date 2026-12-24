@@ -707,9 +707,10 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         KAM-458 a 1.10.0 (o campo `escolha_do_turno` e o aviso `QUAL_DAS_OPCOES`).
         O KAM-460 subiu-o a 1.11.0 (o campo `cancelamento_pedido` e os seus dois avisos), com o
         aviso do KAM-461. O KAM-409 a 1.12.0 (o no `payment_resume` e o aviso
-        `SEM_PEDIDOS_POR_CONCLUIR`), e o KAM-460 a 1.12.1 (a referencia a seguir ao «cancelar»).
+        `SEM_PEDIDOS_POR_CONCLUIR`). O KAM-397 a 1.13.0 (os quatro avisos do ponto de
+        levantamento), e o KAM-460 a 1.13.1 (a referencia a seguir ao «cancelar»).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.12.1")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.13.1")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

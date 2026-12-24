@@ -386,6 +386,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "payment_charges", "tenant_id"),
                 ("platform", "payment_confirmers", "tenant_id"),
                 ("platform", "payment_events", "tenant_id"),
+                # KAM-397: os pontos de levantamento («pay» < «pi» < «pr»).
+                ("platform", "pickup_points", "tenant_id"),
                 # KAM-043: a cotacao, depois das de pagamento
                 # («pay» < «pri»). A oferta esta acima, antes de
                 # `outbound_messages`.
@@ -799,6 +801,8 @@ class TestCatalogoReal(ComBase):
                 ("payment_confirmers", "tenant_iso", "ALL", "{public}"),
                 ("payment_events", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_events", "tenant_iso", "ALL", "{public}"),
+                # KAM-397: os pontos de levantamento, a do `db/rls.py`.
+                ("pickup_points", "tenant_iso", "ALL", "{public}"),
                 # KAM-043: a cotacao, depois das de pagamento.
                 ("price_quotes", "tenant_iso", "ALL", "{public}"),
                 # KAM-091: **uma** politica, a `tenant_iso`, como as outras
@@ -1073,6 +1077,8 @@ class TestCatalogoReal(ComBase):
              "payment_charges",
              "payment_confirmers",
              "payment_events",
+             # KAM-397: os pontos de levantamento («pay» < «pi» < «pr»).
+             "pickup_points",
              # KAM-043: a cotacao, depois das de pagamento («pay» < «pri»).
              # A oferta esta acima, entre `message_templates` e
              # `outbound_messages`.

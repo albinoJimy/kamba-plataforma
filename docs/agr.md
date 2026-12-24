@@ -1317,6 +1317,30 @@ sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por conclui
 **Limites:** lêem-se vinte, e uma encomenda paga conta como por concluir até a loja a dar por entregue. O ponto de
 levantamento entra com o KAM-406, e o cancelamento com o KAM-399.
 
+**O ponto de levantamento (KAM-397, atrás de `KAMBA_PONTOS_DE_LEVANTAMENTO`, desligada).** Quem decide é o COM, na
+mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
+
+- **Um ponto não se pergunta, diz-se.** O resumo e a confirmação levam o nome, a morada, o horário e a previsão. Com
+  vários, a lista traz a morada curta e as horas de hoje no detalhe, e só depois da escolha aparece o «Confirmar».
+- **Trocar de ponto é tocar noutro na lista**, mesmo antiga. O botão anterior deixa de valer.
+- **Um ponto desligado depois de escolhido volta a perguntar-se**, mesmo que só reste um: o cliente viu outra morada.
+- **A morada nunca passa pelo modelo.** Cada linha é um *fact* `store_line` inteiro (dicionário §3.97), e a guarda de saída
+  só deixa passar o número da linha do contacto.
+- **Uma queda do COM continua a ser a do KAM-459.** Se só a leitura do ponto passar o prazo, a encomenda não nasce, o cliente
+  sabe-o, e o botão volta.
+
+**Antes de a ligar num ambiente, conta-se quem ela calava.** Uma loja sem ponto nenhum deixa de poder registar encomendas, e o
+cliente fica com o botão do colega (é a linha «Permanente» do ticket). Em `staging`, o `k3s_staging levantamento` dá essas lojas
+no passo «as lojas com ponto»; noutro ambiente corre-se a mesma consulta, e só se liga com a lista vazia:
+
+```sql
+SELECT t.id FROM platform.tenants t
+ WHERE t.estado IN ('ativo', 'restrito')
+   AND NOT EXISTS (SELECT 1 FROM platform.pickup_points p WHERE p.tenant_id = t.id AND p.activo);
+```
+
+**Limites:** nada na máquina trava ligar a flag com lojas nessa lista; escrever só «Talatona» é uma pesquisa, salvo se o classificador ligado o desempatar.
+
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
 continuava a cobrar até ao TTL —, e a verificação de confirmação do passo 4 do
@@ -2460,4 +2484,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.39 | 2026-12-24 | KAM-458 | §7-F: o tradutor de escolhas (`escolhas.py`, `opcoes_abertas.py` e `vendedor/perguntas.py`), atrás de flag desligada, e o que sai acima de 1 024 caracteres com botões |
 | 1.40 | 2026-12-24 | KAM-460 | §7-F: o «cancelar» com uma encomenda registada diz que ela continua (`cancelamento.py`), e «quero a azul» na lista de tirar pergunta antes de tirar (KAM-461) |
 | 1.41 | 2026-12-24 | KAM-409 | §7-F: a consulta das encomendas por concluir, a retoma do pagamento e a lista do «paguei», atrás de flag desligada |
-| 1.42 | 2026-12-24 | KAM-460 | §7-F: a referência escrita sozinha a seguir ao «cancelar» escolhe o pedido, e já não vai à consulta |
+| 1.42 | 2026-12-24 | KAM-397 | §7-F: o ponto de levantamento no carrinho, na confirmação e na informação da loja, atrás de flag desligada |
+| 1.43 | 2026-12-24 | KAM-460 | §7-F: a referência escrita sozinha a seguir ao «cancelar» escolhe o pedido, e já não vai à consulta |
