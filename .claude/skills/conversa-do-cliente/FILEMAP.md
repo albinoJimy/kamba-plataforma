@@ -176,8 +176,10 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/fakes.py` | Os backends de ensaio das cinco tools do Vendedor — *fakes* por contrato. |
 | `services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py` | O que o cliente **escreve** sobre o carrinho que tem a espera (KAM-392), lido por regras. |
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |
+| `services/agr/src/kamba_agr/verticais/vendedor/guardado.py` | O carrinho guardado no COM (KAM-393): guarda-lo, larga-lo e traze-lo de volta. |
 | `services/agr/src/kamba_agr/verticais/vendedor/leitura.py` | O que a mensagem do cliente quer dizer, por regras e sem modelo. |
 | `services/agr/src/kamba_agr/verticais/vendedor/linhas.py` | Etapa **linhas**: o carrinho de varias linhas (KAM-392), atras de flag. |
+| `services/agr/src/kamba_agr/verticais/vendedor/meios.py` | O meio de pagamento: escolhe-lo ao confirmar, e muda-lo enquanto nao se pagou (KAM-400). |
 | `services/agr/src/kamba_agr/verticais/vendedor/nos.py` | Os **vinte e quatro** nos do grafo do Vendedor (§7.3, §7.4) — e o §7.4 fixa |
 | `services/agr/src/kamba_agr/verticais/vendedor/orcamento.py` | O pedido de orcamento e o «Aceito» a uma proposta da loja (`quote_request`). |
 | `services/agr/src/kamba_agr/verticais/vendedor/pagamento.py` | Etapa **pagamento**: o cliente diz que ja pagou. |

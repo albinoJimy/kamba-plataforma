@@ -9,7 +9,7 @@ import { ENCOMENDAS_CONFERENCIA, ENCOMENDAS_PRAZO, lerDefinicoes } from "@kamba/
 import type { LeituraDaTaxa } from "../entregas/taxa.ts";
 import { pontoDaEncomenda, type PontoEscolhido } from "../levantamento/escolha.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
-import { SQL_LISTAR_PREPARACOES, SQL_PREPARACAO_AO_CLIENTE } from "./consultas.ts";
+import { SQL_LISTAR_PREPARACOES, SQL_PREPARACAO_DA_CONVERSA } from "./consultas.ts";
 import type { EstadoDaPreparacao, LinhaEmFalta, SaidaDaFalta } from "./contrato.ts";
 import { faltasDaEncomenda, linhasDe, saidasDaFalta, valorDe } from "./faltas.ts";
 
@@ -125,7 +125,7 @@ export async function preparacaoAoCliente(
   orderId: string,
   agora: Date,
 ): Promise<PreparacaoAoCliente | null> {
-  const [linha] = await l.repo.noTenant(SQL_PREPARACAO_AO_CLIENTE, [orderId]);
+  const [linha] = await l.repo.noTenant(SQL_PREPARACAO_DA_CONVERSA, [orderId]);
   if (linha === undefined) return null;
   const faltas = await faltasDaEncomenda(l.emitir, tenantId, orderId);
   const aberta = faltas.find((f) => f.resolucao === null);

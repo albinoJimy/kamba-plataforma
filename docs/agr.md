@@ -1084,7 +1084,7 @@ O código parte-se por etapa da venda desde o KAM-427, um ficheiro por etapa em
 | `cancelamento.py` | o «cancelar»: o carrinho que se larga, e a encomenda que continua registada (KAM-460) |
 | `confirmacao.py` | `confirm_gate`, `create_order` |
 | `pagamento.py` | o «paguei» |
-| `pos_venda.py`, `encomendas.py` | `order_status`; a consulta das encomendas e o `payment_resume` (KAM-409) |
+| `pos_venda.py`, `encomendas.py` | `order_status`; a consulta das encomendas e o `payment_resume` (KAM-409); a escolha num artigo em falta (KAM-406) |
 | `entrada.py`, `leitura.py`, `classificacao.py` | `ingest`, `stt` e `guard_in`; as regras que lêem a mensagem; `classify` |
 | `orcamento.py` | `quote_request` e o «Aceito» |
 | `resposta.py`, `envio.py`, `passagem.py` | `compose`; de `validate` a `send`; `handoff_*` e `draft_*` |
@@ -1388,6 +1388,18 @@ de registar encomendas, e o cliente fica com o botão do colega.
 numerário são do KAM-401, tal como o da transferência escolhida numa loja que também tem facilitador, e o pedido directo ao
 Multicaixa Express, sem referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
 cobra-se pela regra antiga; dura o que durar o carrinho.
+
+**A preparação da encomenda (KAM-406).** Sem flag no AGR: só há preparação quando o COM a tem ligada (`COM_PREPARACAO`), e a
+leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tls/preparacao.py`):
+
+- **Cada aviso relê a encomenda.** O `order.preparation_changed` só fala se ela ainda está nesse passo. A conferência não se
+  diz, e o começo pelo pagamento também não: o aviso de pago já diz em que ponto está.
+- **Um artigo em falta pergunta**, com as saídas que a loja activou e o colega. Sem nenhuma activa, a conversa passa a um colega
+  pelo HND, com o motivo `artigo_em_falta`, e é o HND que envia a frase.
+- **Só um toque escolhe** (`falta:{saida}:{falta_id}`), e o COM confere o contacto. Uma recusa ou uma avaria nunca diz que ficou
+  registado.
+- **A consulta do pedido repete a pergunta por responder.** É o caminho de quem estava fora da janela de 24 h, porque estes avisos
+  não têm *template* e fora dela não saem.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2536,3 +2548,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.43 | 2026-12-24 | KAM-460 | §7-F: a referência escrita sozinha a seguir ao «cancelar» escolhe o pedido, e já não vai à consulta |
 | 1.44 | 2026-12-24 | KAM-400 | §7-F: a escolha e a mudança do meio de pagamento, e o aviso de pago com o pedido e o valor, atrás de flag desligada |
 | 1.45 | 2026-12-24 | KAM-393 | §7-F: o carrinho guardado entre conversas (`carrinhos_guardados.py` e `vendedor/guardado.py`) e os botões do lembrete, atrás de flag desligada |
+| 1.46 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |

@@ -102,7 +102,7 @@ export const SQL_LISTAR_PREPARACOES = `
 `;
 
 /** Em que ponto está uma encomenda e onde se levanta, para a conversa com o cliente. */
-export const SQL_PREPARACAO_AO_CLIENTE = `
+export const SQL_PREPARACAO_DA_CONVERSA = `
   SELECT o.estado AS estado_da_encomenda, o.entrega_modo, o.lines_snapshot,
          o.levantamento_ponto_id, o.levantamento_ponto_nome, p.estado
     FROM platform.orders_mirror o

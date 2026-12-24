@@ -336,10 +336,10 @@ def downgrade() -> None:
             f"downgrade da {revision} recusado: ha {linhas} preparacao(oes) que so esta revisao explica. "
             "Exporte-as e decida antes de descer."
         )
-    for consumer, tipo, *_ in LINHAS:
-        op.execute(
-            f"DELETE FROM platform.evt_subscricoes WHERE consumer = '{consumer}' AND tipo = '{tipo}'"
-        )
+    op.execute(
+        "DELETE FROM platform.evt_subscricoes WHERE consumer = 'agr_vendedor' "
+        "AND tipo IN ('order.preparation_changed', 'order.exception')"
+    )
     for tabela in ("order_missing_items", "order_preparation_log", "order_preparations"):
         rls.disable_tenant_rls(tabela)
         op.execute(f"DROP TABLE platform.{tabela}")

@@ -417,6 +417,10 @@ LEMBRETES = "services/com/src/lembretes"
 REV_CARRINHOS_GUARDADOS = _revisao_por_glob("*_carrinhos_guardados.py")
 CARRINHOS = "services/com/src/carrinhos"
 GUARDADO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/guardado.py"
+#: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
+REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
+PREPARACAO = "services/com/src/preparacao"
+PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9404,6 +9408,78 @@ MUTACOES = [
      'return carrinho.get("encomenda_id") or None',
      "return None",
      AGR_UNIT),
+    # ------------------------------ KAM-406 (preparacao da encomenda)
+    #
+    # `test_so_se_da_um_passo_de_cada_vez_e_para_a_frente`.
+    ("preparacao: uma pronta volta atras", REV_PREPARACAO,
+     "('em_preparacao', 'em_conferencia'), ('em_preparacao', 'pronta'), ('em_conferencia', 'pronta')) THEN",
+     "('em_preparacao', 'em_conferencia'), ('em_preparacao', 'pronta'), ('em_conferencia', 'pronta'),"
+     " ('pronta', 'em_preparacao')) THEN",
+     "tests"),
+    # `test_so_se_prepara_a_paga_ou_a_que_se_paga_em_dinheiro`.
+    ("preparacao: prepara-se uma por pagar por transferencia", REV_PREPARACAO,
+     "AND coalesce(v_meio IN ('numerario_loja', 'numerario_entrega'), false))) THEN",
+     "AND true)) THEN",
+     "tests"),
+    # `test_uma_falta_por_resolver_de_cada_vez_e_prende_a_pronta`.
+    ("preparacao: duas faltas por resolver", REV_PREPARACAO,
+     "CREATE UNIQUE INDEX order_missing_items_aberta_uq",
+     "CREATE INDEX order_missing_items_aberta_uq",
+     "tests"),
+    ("preparacao: fica pronta com um artigo em falta", REV_PREPARACAO,
+     "IF NEW.estado = 'pronta' AND EXISTS (",
+     "IF NEW.estado = 'nunca' AND EXISTS (",
+     "tests"),
+    # `test_a_loja_salta_a_conferencia_por_definicao`.
+    ("preparacao: salta-se a conferencia sem a loja o dizer", f"{PREPARACAO}/passos.ts",
+     'return conferencia?.valor === false ? null : recusada("conferencia_em_falta");',
+     "return conferencia === undefined ? recusada(\"conferencia_em_falta\") : null;",
+     "tests_entrada"),
+    # `test_concorrente_pronta_espera_pelo_pagamento_a_meio`.
+    ("preparacao: o passo nao tranca a encomenda", f"{PREPARACAO}/consultas.ts",
+     "   WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL\n     FOR SHARE\n",
+     "   WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL\n",
+     "tests_entrada"),
+    # `test_parcial_sem_o_evento_o_passo_nao_fica` e o caminho feliz.
+    ("preparacao: o passo nao emite", f"{PREPARACAO}/passos.ts",
+     '  await avisar(c, depois, "loja");\n',
+     "",
+     "tests_entrada"),
+    # `test_falta_so_responde_o_cliente_da_encomenda`.
+    ("preparacao: outro cliente decide a falta", f"{PREPARACAO}/faltas.ts",
+     'if (lida === null || String(lida.encomenda["contact_id"]) !== contactId) return',
+     "if (lida === null) return",
+     "tests_entrada"),
+    # `test_falta_seguir_sem_ele_resolve_uma_vez_e_deixa_a_diferenca_a_vista`.
+    ("preparacao: um segundo toque troca a escolha", f"{PREPARACAO}/faltas.ts",
+     "  if (antes !== null) return antes === saida ?",
+     "  if (antes === \"nunca\") return antes === saida ?",
+     "tests_entrada"),
+    # `test_falta_o_cliente_so_ve_as_saidas_que_a_loja_activou`.
+    ("preparacao: a definicao da loja nao conta nas saidas", f"{PREPARACAO}/faltas.ts",
+     "...(reembolso?.valor === true ?",
+     "...(reembolso !== undefined ?",
+     "tests_entrada"),
+    # `test_falta_em_numerario_nao_oferece_saidas_e_a_loja_resolve`.
+    ("preparacao: oferece reembolso a quem ainda nao pagou", f"{PREPARACAO}/faltas.ts",
+     '  if (String(encomenda["estado_da_encomenda"] ?? encomenda["estado"]) !== "paga") return [];\n',
+     "",
+     "tests_entrada"),
+    # `test_o_que_a_leitura_ja_nao_confirma_cala_se`.
+    ("preparacao: o aviso de um passo que ja passou sai", PREPARACAO_NO_AGR,
+     "        or lida.estado != preparacao\n",
+     "",
+     AGR_UNIT),
+    # `test_pronta_por_pagar_diz_como_se_paga`.
+    ("preparacao: pronta por pagar nao diz como se paga", PREPARACAO_NO_AGR,
+     "    if estado_da_encomenda not in _POR_PAGAR:\n",
+     "    if estado_da_encomenda:\n",
+     AGR_UNIT),
+    # `test_uma_recusa_ou_uma_avaria_nunca_diz_que_ficou_registado`.
+    ("preparacao: uma saida que se desligou da-se por registada", "services/agr/src/kamba_agr/verticais/vendedor/encomendas.py",
+     'recusa = "ja_resolvida" if motivo == "falta_ja_resolvida" else "saida_indisponivel"',
+     'recusa = "ja_resolvida" if motivo == "falta_ja_resolvida" else "segue_sem_ele"',
+     AGR_UNIT),
     # ------------------------------ KAM-393 (carrinho guardado)
     #
     # Dois carrinhos abertos do mesmo cliente: `test_um_aberto_por_contacto_e_os_fechados_que_forem_precisos`.
@@ -10915,6 +10991,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_consulta_da_encomenda",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
     "test_carrinho_guardado",
+    # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
+    "test_preparacao_da_encomenda",
 )
 
 
