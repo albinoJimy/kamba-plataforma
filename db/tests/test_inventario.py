@@ -1634,6 +1634,8 @@ INVENTARIO = {
             None,
             "nao — o nome que a loja da ao sitio onde se levanta; sai na exportacao do titular",
         ),
+        # KAM-400 (revisao do meio de pagamento).
+        "meio_pagamento": ("text", SIM, None, "nao — por onde o cliente escolheu pagar, de uma lista de quatro"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -5713,6 +5715,9 @@ class TestInventario(ComBase):
                     "orders_mirror_entrega_zona_ck",
                     # KAM-397: o ponto e o nome dele andam juntos, e so no levantamento.
                     "orders_mirror_levantamento_ponto_ck",
+                    # KAM-400: o meio e um dos quatro, e o numerario na entrega so para entregar.
+                    "orders_mirror_meio_pagamento_ck",
+                    "orders_mirror_meio_na_entrega_ck",
                     "orders_mirror_paga_via_ck",
                     "orders_mirror_paga_exige_via_ck",
                     "orders_mirror_excepcao_ck",

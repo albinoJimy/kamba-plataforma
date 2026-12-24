@@ -119,19 +119,28 @@ export async function meiosComConta(cliente: ClienteSql, tenantId: string): Prom
   });
 }
 
+/**
+ * O repo-base como o cliente que as duas leituras pedem. O `emitir` não serve: só deixa
+ * passar chamadas de função, e estas são leituras de tabela, com o filtro de tenant no `$1`.
+ */
+function leitor(e: Pick<Encomendas, "repo">): ClienteSql {
+  return { query: async (sql, valores = []) => ({ rows: [...(await e.repo.noTenant(sql, valores.slice(1)))] }) };
+}
+
 /** Os meios que este cliente pode escolher agora, pela ordem do `MEIOS_DE_PAGAMENTO`. */
 export async function meiosActivos(
-  e: Pick<Encomendas, "ctx" | "emitir">,
+  e: Pick<Encomendas, "ctx" | "repo">,
   oferecidos: readonly MeioDePagamento[],
   entregaModo: string,
 ): Promise<readonly MeioDePagamento[]> {
   const possiveis = oferecidos.filter((m) => m !== "numerario_entrega" || entregaModo === "entrega");
   if (possiveis.length === 0) return [];
   const { tenantId } = e.ctx;
-  const comConta = await meiosComConta(e.emitir, tenantId);
+  const cliente = leitor(e);
+  const comConta = await meiosComConta(cliente, tenantId);
   const candidatos = possiveis.filter((m) => comConta.includes(m));
   if (candidatos.length === 0) return [];
-  const lidas = await lerDefinicoes(e.emitir, tenantId, candidatos.map((m) => DEFINICAO_DO_MEIO[m]));
+  const lidas = await lerDefinicoes(cliente, tenantId, candidatos.map((m) => DEFINICAO_DO_MEIO[m]));
   return candidatos.filter((_, i) => lidas[i]?.valor === true);
 }
 
@@ -141,7 +150,7 @@ export async function meiosActivos(
  * nenhum, e quem fala com o cliente propõe outra vez, já sem a pergunta.
  */
 export async function conferirMeio(
-  e: Pick<Encomendas, "ctx" | "emitir">,
+  e: Pick<Encomendas, "ctx" | "repo">,
   oferecidos: readonly MeioDePagamento[],
   entregaModo: string,
   meio: MeioDePagamento,

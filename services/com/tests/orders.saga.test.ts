@@ -284,6 +284,11 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     }
     if (sql === SQL_TERMOS) return guiao.termos ?? [];
     if (sql === SQL_COTACAO_VALIDA) return guiao.cotacao ?? [];
+    if (sql === SQL_CONTAS_DOS_MEIOS) {
+      const leituras = guiao.contaManual ?? [];
+      const ha = leituras[Math.min(o.leiturasDeContas++, leituras.length - 1)] === true;
+      return ha ? [{ provider: "manual", estado: "ativo", com_instrucoes: true }] : [];
+    }
     if (sql === SQL_ZONAS_ACTIVAS) {
       const leituras = guiao.zonas ?? [];
       const lida = leituras[Math.min(o.leiturasDeZonas++, leituras.length - 1)];
@@ -459,11 +464,6 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
               ],
               rowCount: 1,
             };
-          }
-          if (sql === SQL_CONTAS_DOS_MEIOS) {
-            const leituras = guiao.contaManual ?? [];
-            const ha = leituras[Math.min(o.leiturasDeContas++, leituras.length - 1)] === true;
-            return { rows: ha ? [{ provider: "manual", estado: "ativo", com_instrucoes: true }] : [], rowCount: 1 };
           }
           if (sql === SQL_ABRIR_CRIACAO) {
             marca = {

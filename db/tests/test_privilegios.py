@@ -2909,6 +2909,8 @@ COLUNAS_POR_PAPEL = {
     ("kamba_pay_encomendas", "orders_mirror", "SELECT"): {
         "id", "tenant_id", "total_minor", "currency", "estado", "confirmacao_dono",
         "numero_publico",
+        # KAM-400 (0114): por onde o cliente quer pagar.
+        "meio_pagamento",
     },
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
         "tenant_id", "tecto_pedido_minor", "currency",

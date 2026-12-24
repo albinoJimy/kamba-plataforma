@@ -308,6 +308,12 @@ class PayloadOrderPaymentMethodChanged(TypedDict):
     meio: str
 
 
+class PayloadOrderPaymentMethodChangedV2(TypedDict):
+    """Payload de `order.payment_method_changed` v2."""
+    order_id: str
+    meio: str
+
+
 class PayloadOrderRefundRequested(TypedDict):
     """Payload de `order.refund_requested` v1."""
     order_id: str
@@ -973,9 +979,13 @@ CATALOGO: dict[str, dict[str, object]] = {
         },
     },
     "order.payment_method_changed": {
-        "versoes": [1],
+        "versoes": [1, 2],
         "formas": {
             1: {
+                "obrigatorios": ['meio', 'order_id'],
+                "permitidos": ['meio', 'order_id'],
+            },
+            2: {
                 "obrigatorios": ['meio', 'order_id'],
                 "permitidos": ['meio', 'order_id'],
             },

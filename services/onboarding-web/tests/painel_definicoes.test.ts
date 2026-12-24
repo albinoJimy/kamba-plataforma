@@ -196,6 +196,19 @@ test("sessão revogada não lê nem grava; flag desligada e COM em baixo dão 50
   assert.equal((await app.fetch(patch({ valor: 60, versao: 0 }))).status, 503);
 });
 
+test("KAM-400: um meio de pagamento sem conta dá 404, e o mesmo pedido volta a tentar", async () => {
+  const d = new Duplo();
+  d.erro = "NOT_FOUND";
+  const { app, metricas } = montar(d);
+  const ligar = () => patch({ valor: true, versao: 0 }, { "idempotency-key": "ligar-o-meio-0001" }, "pagamento.numerario_loja");
+  const r = await app.fetch(ligar());
+  assert.deepEqual([r.status, await r.json()], [404, { erro: "nao_encontrado" }]);
+  assert.equal(metricas.valor("definicao_gravar", "nao_encontrado"), 1);
+  assert.equal((await app.fetch(ligar())).status, 404);
+  assert.equal(d.pedidos.length, 2);
+  assert.match(GUIAO_DAS_DEFINICOES, /Falta a conta de recebimento deste meio/);
+});
+
 function rotasSemDefinicoes() {
   return rotasDoPainel({
     comercio: new ComercioEmMemoria(),

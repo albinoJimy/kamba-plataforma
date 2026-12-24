@@ -48,15 +48,17 @@ function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes
     entrega_modo: "levantamento", meio_pagamento: "transferencia", cobranca_estado: "emitida",
     cobranca_metodo: "manual", cobranca_vencida: false, ...encomenda,
   };
+  // As duas leituras de tabela, que no registo real só passam pelo repo-base.
+  const ler = (sql: string, v: readonly unknown[]): readonly Record<string, unknown>[] | null => {
+    if (sql === SQL_CONTAS_DOS_MEIOS) return contas;
+    if (sql !== SQL_LER_DEFINICOES) return null;
+    return (v[1] as string[]).filter((c) => c in definicoes).map((chave) => ({ chave, versao: 1, valor: definicoes[chave] }));
+  };
   const cliente: ClienteSql = {
     async query(sql, v = []) {
       consultas.push(sql);
-      if (sql === SQL_CONTAS_DOS_MEIOS) return { rows: contas };
-      if (sql === SQL_LER_DEFINICOES) {
-        return {
-          rows: (v[1] as string[]).filter((c) => c in definicoes).map((chave) => ({ chave, versao: 1, valor: definicoes[chave] })),
-        };
-      }
+      const lidas = ler(sql, v);
+      if (lidas !== null) return { rows: lidas };
       if (sql === SQL_GRAVAR_DEFINICAO) {
         gravadas.push(v[1]);
         return { rows: [{ versao: v[2] }] };
@@ -71,11 +73,19 @@ function base(contas: readonly Record<string, unknown>[], definicoes: Definicoes
   };
   const e = {
     ctx: { tenantId: TENANT, actor: { kind: "agente", id: "a" }, traceId: "t" },
-    emitir: cliente,
+    // O `emitir` do registo real: a tranca e o `evt_emitir`, e nenhuma leitura de tabela.
+    emitir: {
+      async query(sql: string, v: readonly unknown[] = []) {
+        assert.ok([SQL_EMITIR, SQL_TRANCAR_COBRANCA_DA_ENCOMENDA].includes(sql), sql);
+        return cliente.query(sql, v);
+      },
+    },
     repo: {
       tenantId: TENANT,
       async noTenant(sql: string, v: readonly unknown[] = []) {
         consultas.push(sql);
+        const lidas = ler(sql, [TENANT, ...v]);
+        if (lidas !== null) return lidas;
         if (sql === SQL_MEIO_DA_ENCOMENDA) return linha === undefined || v[1] !== CLIENTE ? [] : [{ ...linha }];
         assert.equal(sql, SQL_MUDAR_MEIO);
         if (linha === undefined || encomenda?.["paga_a_meio"] === true) return [];

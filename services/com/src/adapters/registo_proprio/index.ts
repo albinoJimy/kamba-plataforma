@@ -105,6 +105,7 @@ import {
   type IdsDoRegisto,
   type RepoBase,
 } from "../../repo-base/index.ts";
+import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
 import { SQL_TECTO } from "@kamba/core-ts/ten";
 import { eCategoriaDeProduto } from "@kamba/core-ts/trust";
 import {
@@ -231,6 +232,9 @@ import {
  * **KAM-396: as quatro da leitura das zonas** (`SAVEPOINT com_zona`, o prazo da
  * instrução, o `ROLLBACK TO` e o `RELEASE`). Também não lêem tabela: a leitura das
  * zonas é do repo-base, com o filtro de tenant. O KAM-397 lê os pontos pelas mesmas quatro.
+ *
+ * **KAM-400: a tranca da cobrança da encomenda**, a mesma que a emissão do PAY pede. É uma
+ * chamada de função e não lê tabela.
  */
 const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_EMITIR,
@@ -244,6 +248,7 @@ const CHAMADAS_PERMITIDAS: readonly string[] = [
   SQL_PRAZO_DA_ZONA,
   SQL_REPOR_ZONA,
   SQL_FECHAR_ZONA,
+  SQL_TRANCAR_COBRANCA_DA_ENCOMENDA,
 ];
 
 /** Uma consulta chegou ao `Registo.emitir` que não é uma das duas chamadas. */
@@ -251,10 +256,10 @@ export class ChamadaNaoPermitidaError extends Error {
   override readonly name = "ChamadaNaoPermitidaError";
   constructor(sql: string) {
     super(
-      "o Registo.emitir aceita onze cadeias e mais nenhuma: o " +
+      "o Registo.emitir aceita doze cadeias e mais nenhuma: o " +
         "platform.evt_emitir, o platform.audit_append, o platform.ten_tecto, " +
         "o SELECT do platform.order_state_graph, as tres do savepoint " +
-        "com_criacao e as quatro do com_zona. Nao e um cliente " +
+        "com_criacao, as quatro do com_zona e a tranca da cobranca. Nao e um cliente " +
         "SQL — e a porta estreita para as duas chamadas de funcao que o " +
         "repo-base nao pode verificar, porque nao tem WHERE. Uma leitura de " +
         "tabela por aqui saia sem filtro de tenant, sem o contador de recusas " +
@@ -265,7 +270,7 @@ export class ChamadaNaoPermitidaError extends Error {
 }
 
 /**
- * O cliente embrulhado: só as **onze** cadeias da lista passam.
+ * O cliente embrulhado: só as **doze** cadeias da lista passam.
  *
  * A comparação é por **igualdade com a constante** e não por padrão: um
  * `includes("evt_emitir")` deixava passar
@@ -1032,7 +1037,7 @@ export function adaptadorRegisto(
  * O `Encomendas` que os módulos do KAM-044 e do KAM-046 recebem.
  *
  * O `Registo` do `comRegisto` já tem as três peças — `ctx` validado, `repo` que
- * recusa uma consulta sem filtro, `emitir` estreito às onze cadeias — e esta
+ * recusa uma consulta sem filtro, `emitir` estreito às doze cadeias — e esta
  * função só lhes dá o nome que aqueles módulos esperam. As bandeiras vêm das
  * dependências porque são **configuração do serviço** e não argumento de
  * negócio, e entram **só se vierem**: com `exactOptionalPropertyTypes`,

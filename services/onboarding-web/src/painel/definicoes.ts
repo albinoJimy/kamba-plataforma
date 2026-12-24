@@ -45,6 +45,29 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
       "Se passar este tempo sem lhe escrever e o cliente mandar outra mensagem, o Assistente volta a responder. " +
       "Até lá, só a loja lhe responde: quanto maior o tempo, mais o cliente pode ficar à espera.",
   },
+  // KAM-400: só aparecem os meios que a plataforma oferece.
+  "pagamento.transferencia": {
+    titulo: "Receber por transferência bancária",
+    ajuda:
+      "O Assistente dá ao cliente os dados da sua conta, e a encomenda espera que confirme o pagamento. " +
+      "Pede a conta de recebimento com os dados bancários. Se desligar todos os meios de pagamento, o Assistente deixa de registar encomendas.",
+  },
+  "pagamento.multicaixa_express": {
+    titulo: "Receber por Multicaixa Express",
+    ajuda:
+      "O Assistente dá ao cliente uma referência para pagar, e o pagamento confirma-se sozinho. " +
+      "Pede a conta do facilitador de pagamentos ligada.",
+  },
+  "pagamento.numerario_loja": {
+    titulo: "Receber em dinheiro, na loja",
+    ajuda: "O cliente paga quando for à loja, e é a loja que confirma que recebeu. Pede uma conta de recebimento.",
+  },
+  "pagamento.numerario_entrega": {
+    titulo: "Receber em dinheiro, na entrega",
+    ajuda:
+      "O cliente paga a quem lhe leva a encomenda, e é a loja que confirma que recebeu. " +
+      "Só aparece nas encomendas para entregar. Pede uma conta de recebimento.",
+  },
 };
 
 const SIM_OU_NAO: Readonly<Record<string, string>> = { sim: "Sim", nao: "Não" };
@@ -128,6 +151,9 @@ export const GUIAO_DAS_DEFINICOES = [
   "      return;",
   "    }",
   "    if (r.status === 401) { saida.textContent = 'A sessão terminou. Entre outra vez.'; return; }",
+  "    // KAM-400: um meio de pagamento só se liga com a conta dele.",
+  "    if (r.status === 404 && f.dataset.chave.indexOf('pagamento.') === 0) {",
+  "      saida.textContent = 'Falta a conta de recebimento deste meio. Fale connosco para a ligar.'; return; }",
   "    saida.textContent = 'Não foi possível gravar (' + (j.erro || r.status) + ').';",
   "  }",
   "  f.addEventListener('submit', function (ev) {",
