@@ -135,8 +135,8 @@ class TestMedicaoDoPagamento(EncomendasDoCom):
         else:
             codigo, _ = self.chamar("change-payment-method", {"order_id": self.encomenda["orderId"],
                                                               "contact_id": self.contacto, "meio": meio})
-            if codigo != 200:
-                self.dizer(TEXTOS["indisponivel_no_pedido"])
+            if codigo != 200:  # como o `_qual` do AGR: so sobra o meio que o pedido ja tem
+                self.dizer(TEXTOS["nao_ha_outra"])
                 return
             self.dizer(TEXTOS["mudou"].format(meio=NOMES[meio]))
             self.cobrar(meio)
