@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
     jornada.argumentos(m)
     n = comandos.add_parser("numerario", help="o pedido que expira e o dinheiro que o dono confirma em staging, no no: medicao, nao gate (KAM-401)")
-    jornada.argumentos(n)
+    numerario.argumentos(n)
     y = comandos.add_parser("revisao", help="o resumo final, o prazo da loja e o pedido refeito em staging, no no: medicao, nao gate (KAM-398)")
     jornada.argumentos(y)
     p = comandos.add_parser("segunda-pessoa", help="as duas pessoas que confirmam acima do limiar em staging, no no: medicao, nao gate (KAM-433)")
