@@ -70,6 +70,7 @@ import { DEFAULT_PORT, SERVICE } from "./meta.ts";
 import { pararSemCortar } from "./paragem.ts";
 import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
+import { carrinhosGuardados, operacoesDosCarrinhos } from "./carrinhos/index.ts";
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
@@ -329,6 +330,7 @@ if (
 }
 
 const comZonas = process.env[BANDEIRA_DAS_ZONAS_DE_ENTREGA]?.trim() === "1";
+const comCarrinhos = carrinhosGuardados(process.env);
 
 const operacoes = operacoesDoCom({
   comTenant: transaccaoDeTenant,
@@ -337,6 +339,7 @@ const operacoes = operacoesDoCom({
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
   zonasDeEntrega: comZonas,
+  carrinhoGuardado: comCarrinhos,
   avisoDaEntrega: (desfecho) =>
     desfecho === "zona_aceite"
       ? log.info({ outcome: "entrega_com_zona" })
@@ -353,12 +356,15 @@ const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(trans
 /** As zonas de entrega da loja (KAM-396), só com a flag. */
 const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;
 
+/** Os carrinhos guardados entre conversas (KAM-393), só com a flag. */
+const carrinhos = comCarrinhos ? operacoesDosCarrinhos(transaccaoDeTenant, process.env) : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, carrinhos, log }).fetch,
     hostname,
     port: listenPort,
   },

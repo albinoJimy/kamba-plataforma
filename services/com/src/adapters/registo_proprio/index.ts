@@ -92,6 +92,7 @@ import {
 // As quatro primitivas de reserva (KAM-045), mais a autoridade de stock que
 // fecha o `OUT_OF_STOCK` do `createOrder`. Os nomes levam `DoModulo` como os do
 // `orders`, para que a chamada diga de onde vem.
+import { fecharComAEncomenda } from "../../carrinhos/index.ts";
 import {
   autoridadeDeStock as autoridadeDeStockDoModulo,
   commitReservation as commitReservationDoModulo,
@@ -437,6 +438,11 @@ export interface Dependencias {
    * taxa dela. Desligado por omissão. Ver o `zonasDeEntrega` do `create_order.ts`.
    */
   readonly zonasDeEntrega?: boolean;
+  /**
+   * KAM-393 (`KAMBA_CARRINHO_GUARDADO`): a encomenda fecha o carrinho guardado de que
+   * nasceu, e cala o lembrete dele. Desligado por omissão.
+   */
+  readonly carrinhoGuardado?: boolean;
   /** O que aconteceu à entrega de uma encomenda (KAM-396), para o registo do serviço. */
   readonly avisoDaEntrega?: NonNullable<MontagemDaCriacao["avisoDaEntrega"]>;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
@@ -1215,6 +1221,7 @@ export function operacoesDoCom(
         agora: () => agora(),
         reservarNaCriacao: deps.reservarNaCriacao === true,
         zonasDeEntrega: deps.zonasDeEntrega === true,
+        ...(deps.carrinhoGuardado === true ? { aoCriar: fecharComAEncomenda } : {}),
         ...(deps.avisoDaEntrega === undefined ? {} : { avisoDaEntrega: deps.avisoDaEntrega }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //

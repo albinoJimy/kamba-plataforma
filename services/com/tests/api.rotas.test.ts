@@ -18,6 +18,7 @@ import {
   type DependenciasDaApi,
 } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
+import type { OperacoesDosCarrinhos } from "../src/carrinhos/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import type { OperacoesDasZonas } from "../src/entregas/index.ts";
 import { erro } from "../src/port/index.ts";
@@ -70,6 +71,13 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
     "zonas.gravar",
     { versao: 0, nome: "n", provincia: "p", municipio: "m", bairros: [], preco_minor: "1", currency: "AOA", activa: true },
   ],
+  [
+    "/internal/save-cart",
+    "carrinhos.guardar",
+    { contact_id: UUID, guardado_id: null, draft_id: "d1", total_minor: "1", linhas: [{ sku: "s", qty: 1, preco_minor: "1" }] },
+  ],
+  ["/internal/saved-cart", "carrinhos.ler", { contact_id: UUID }],
+  ["/internal/drop-cart", "carrinhos.largar", { contact_id: UUID }],
 ];
 
 /** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
@@ -92,6 +100,7 @@ function montar() {
     operacoes: duplo("", { porta: duplo("porta.") }) as OperacoesDoCom,
     definicoes: duplo("definicoes.") as OperacoesDasDefinicoes,
     zonas: duplo("zonas.") as OperacoesDasZonas,
+    carrinhos: duplo("carrinhos.") as OperacoesDosCarrinhos,
   };
   return { aplicacao: createApp(log, api), chamadas };
 }

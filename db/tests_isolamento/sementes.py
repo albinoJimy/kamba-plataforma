@@ -1251,6 +1251,15 @@ def _lembrete(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _carrinho_guardado(cursor, tenant_id: str, canario: str) -> None:
+    """Um carrinho guardado (KAM-393). O canario vai no `draft_id`, o unico texto livre."""
+    cursor.execute(
+        "INSERT INTO platform.saved_carts (tenant_id, contact_id, draft_id, linhas, total_minor, expira_at) "
+        f"VALUES (%s, {_UM_CONTACTO}, %s, '[{{\"sku\": \"a\", \"qty\": 1}}]', 1, now() + interval '7 days')",
+        (tenant_id, tenant_id, canario),
+    )
+
+
 def _pedido_de_orcamento(cursor, tenant_id: str, canario: str) -> None:
     """Um pedido de orcamento do tenant (KAM-123). O canario vai no `sku`.
 
@@ -2099,6 +2108,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "reminders"): Receita(
         _lembrete, "chave", "proxima_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
+    # KAM-393: o carrinho guardado, com `UPDATE` por coluna.
+    ("platform", "saved_carts"): Receita(
+        _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
+    ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
     ("platform", "agent_messages"): Receita(
@@ -2733,6 +2746,8 @@ ORDEM = (
     ("platform", "agent_replies"),
     # KAM-438: o lembrete aponta o contacto; ninguem o aponta.
     ("platform", "reminders"),
+    # KAM-393: o carrinho aponta o contacto; ninguem o aponta.
+    ("platform", "saved_carts"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),

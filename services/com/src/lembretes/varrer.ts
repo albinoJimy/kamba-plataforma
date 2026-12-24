@@ -8,6 +8,7 @@
  *
  * ```text
  * KAMBA_LEMBRETES        `ligada`, ou a volta não lê nem escreve nada
+ * KAMBA_LEMBRETE_DO_CARRINHO, com a KAMBA_CARRINHO_GUARDADO: também os carrinhos (KAM-393)
  * KAMBA_COM_OPS_DB_URL   kamba_batch   a leitura dos vencidos, sem tenant
  * KAMBA_COM_DB_URL       kamba_app     uma transacção por lembrete e tenant
  * ```
@@ -23,6 +24,7 @@ import type { ClienteSql as ClienteDaGuarda } from "@kamba/core-ts/tenant_guard"
 import { Client } from "pg";
 
 import { SERVICE } from "../meta.ts";
+import { lembreteDoCarrinhoLigado, tratadorDosCarrinhos } from "../carrinhos/index.ts";
 import { lembretesLigados, type ClienteSql } from "./contrato.ts";
 import { tratadorDasMarcacoes } from "./marcacoes.ts";
 import { darVolta } from "./volta.ts";
@@ -63,7 +65,10 @@ async function principal(): Promise<number> {
       semTenant: (sql, params) =>
         comBatch(bdLote as ClienteDaGuarda, JOB, async () => (await bdLote.query(sql, params)).rows),
       noTenant: (tenantId, trabalho) => comTenant(bdApp as ClienteDaGuarda, tenantId, () => trabalho(bdApp)),
-      tratadores: { marcacao: tratadorDasMarcacoes(process.env) },
+      tratadores: {
+        marcacao: tratadorDasMarcacoes(process.env),
+        ...(lembreteDoCarrinhoLigado(process.env) ? { carrinho: tratadorDosCarrinhos(process.env) } : {}),
+      },
       agora: () => new Date(),
       observar: (v, o) => {
         if (o.desfecho === "falhado") {

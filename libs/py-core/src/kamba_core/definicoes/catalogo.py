@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.1.0"
+VERSAO: Final = "1.2.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -64,5 +64,25 @@ ANTECEDENCIA_DO_LEMBRETE: Final = Inteiro(
     chave="lembretes.marcacao_antecedencia_h", unidade="horas", omissao=24, minimo=2, maximo=72
 )
 
+#: Quantos dias se guarda o carrinho que o cliente deixou a meio (KAM-393).
+CARRINHO_GUARDAR_DIAS: Final = Inteiro(
+    chave="carrinho.guardar_dias", unidade="dias", omissao=7, minimo=1, maximo=30
+)
+
+#: Se a loja lembra ao cliente o carrinho que ele deixou (KAM-393).
+CARRINHO_LEMBRAR: Final = Booleano(chave="carrinho.lembrar", omissao=True)
+
+#: Quantos minutos sem o cliente escrever ate ao lembrete do carrinho (KAM-393).
+CARRINHO_LEMBRAR_APOS: Final = Inteiro(
+    chave="carrinho.lembrar_apos_min", unidade="minutos", omissao=120, minimo=60, maximo=720
+)
+
 #: Todas, pela ordem da politica.
-CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO, LEMBRAR_MARCACOES, ANTECEDENCIA_DO_LEMBRETE)
+CATALOGO: Final[tuple[Definicao, ...]] = (
+    SILENCIO_DO_DONO,
+    LEMBRAR_MARCACOES,
+    ANTECEDENCIA_DO_LEMBRETE,
+    CARRINHO_GUARDAR_DIAS,
+    CARRINHO_LEMBRAR,
+    CARRINHO_LEMBRAR_APOS,
+)

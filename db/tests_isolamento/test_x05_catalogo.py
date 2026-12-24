@@ -409,6 +409,8 @@ class TestCatalogoReal(ComBase):
                 # («ref» < «rev» < «scr»), e as duas tabelas dela por ordem.
                 ("platform", "review_case", "tenant_id"),
                 ("platform", "review_decision_log", "tenant_id"),
+                # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
+                ("platform", "saved_carts", "tenant_id"),
                 # KAM-088: a decisao de screening («ref» < «scr» < «sto»).
                 ("platform", "screening_decision", "tenant_id"),
                 # KAM-045: a reserva de stock, entre o caso de reembolso e o
@@ -828,6 +830,8 @@ class TestCatalogoReal(ComBase):
                 # screening («res» < «rev» < «scr»).
                 ("review_case", "tenant_iso", "ALL", "{public}"),
                 ("review_decision_log", "tenant_iso", "ALL", "{public}"),
+                # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
+                ("saved_carts", "tenant_iso", "ALL", "{public}"),
                 # KAM-088: a decisao de screening, entre `resources` e
                 # `services` pela colacao `C` («res» < «scr» < «ser»).
                 ("screening_decision", "tenant_iso", "ALL", "{public}"),
@@ -1093,6 +1097,8 @@ class TestCatalogoReal(ComBase):
              # KAM-089: a fila de revisao.
              "review_case",
              "review_decision_log",
+             # KAM-393: o carrinho guardado.
+             "saved_carts",
              # KAM-088: a decisao de screening.
              "screening_decision",
              # KAM-045: a reserva de stock, entre o caso de reembolso e o canal.

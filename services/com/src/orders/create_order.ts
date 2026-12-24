@@ -440,6 +440,11 @@ export interface MontagemDaCriacao {
   readonly zonasDeEntrega?: boolean;
   /** O que aconteceu à entrega, para o registo do serviço. Sem zona nem destino. */
   readonly avisoDaEntrega?: (desfecho: DesfechoDaEntrega) => void;
+  /**
+   * KAM-393: corre na T2, depois de a encomenda escrita e antes de confirmar. O que lançar
+   * desfaz a encomenda.
+   */
+  readonly aoCriar?: (e: Encomendas, rascunho: RascunhoDoCarrinho, orderId: string) => Promise<void>;
   /** O relógio. Injectável para que a fronteira da janela seja um ensaio. */
   readonly agora?: () => Date;
   /** A espera. Injectável para que o ensaio do `em_curso` não durma 3 s. */
@@ -1253,7 +1258,7 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
       chaveActual,
       agora,
     );
-    return await concluirIntencao(
+    const criada = await concluirIntencao(
       e,
       // **A chave do desfecho e nao a actual**: com o anel a rodar, a saga
       // pode estar a retomar um recibo sob a versao anterior do segredo, e a
@@ -1264,6 +1269,8 @@ async function criar(m: MontagemDaCriacao, pedido: PedidoDeCriacao): Promise<Res
       porPagar,
       m.reservarNaCriacao === true,
     );
+    if (criada.tipo === "ok") await m.aoCriar?.(e, pedido.rascunho, criada.valor.orderId);
+    return criada;
   });
   try {
     return await concluir();

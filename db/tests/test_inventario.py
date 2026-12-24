@@ -3177,6 +3177,23 @@ INVENTARIO["reminders"] = {
     "tratado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente
+#: escolheu, e o que foi feito disso.
+INVENTARIO["saved_carts"] = {
+    "saved_cart_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "contact_id": ("uuid", NAO, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "draft_id": ("text", NAO, None, "nao — um hash do turno"),
+    "linhas": ("jsonb", NAO, None, "nao — sku, quantidade e preco visto"),
+    "total_minor": ("bigint", NAO, None, "nao"),
+    "estado": ("text", NAO, "'aberto'::text", "nao"),
+    "order_id": ("uuid", SIM, None, "referencia opaca a encomenda"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mexido_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "expira_at": ("timestamp with time zone", NAO, None, "nao"),
+    "fechado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -4117,6 +4134,11 @@ class TestInventario(ComBase):
                         # KAM-438: o lembrete aponta a loja e, pelo par, o contacto.
                         "reminders_tenant_fk",
                         "reminders_contact_fk",
+                        # KAM-393: o carrinho aponta a loja e, pelo par, o contacto
+                        # e a encomenda que nasceu dele.
+                        "saved_carts_tenant_fk",
+                        "saved_carts_contact_fk",
+                        "saved_carts_order_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4670,6 +4692,9 @@ class TestInventario(ComBase):
             # KAM-438 (revisao da fila de lembretes): parcial e **nao** unico, so os
             # pendentes, que sao os que a volta le.
             "reminders_vencidos_idx": False,
+            # KAM-393 (revisao dos carrinhos guardados): **unico**, um aberto por
+            # contacto.
+            "saved_carts_aberto_uq": True,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -5013,6 +5038,14 @@ class TestInventario(ComBase):
                     "reminders_tipo_ck",
                     "reminders_tratado_ck",
                     "reminders_validade_ck",
+                    # KAM-393 (revisao dos carrinhos guardados).
+                    "saved_carts_draft_ck",
+                    "saved_carts_encomendado_ck",
+                    "saved_carts_estado_ck",
+                    "saved_carts_fechado_ck",
+                    "saved_carts_linhas_ck",
+                    "saved_carts_pkey",
+                    "saved_carts_total_ck",
                     "catalog_ingestions_bloqueada_ck",
                     "catalog_ingestions_categoria_ck",
                     "catalog_ingestions_confirmado_por_ck",

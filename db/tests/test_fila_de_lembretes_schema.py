@@ -7,8 +7,10 @@ descida. O percurso com os processos esta em `db/tests_servicos/test_lembretes.p
 
 from __future__ import annotations
 
+import re
 import unittest
 import uuid
+from pathlib import Path
 
 import bootstrap
 import ligacao
@@ -25,6 +27,9 @@ from tests.base import (
 )
 
 TABELA = "platform.reminders"
+#: A revisao de baixo, lida do ficheiro: o numero desta e provisorio.
+[REVISAO] = (Path(__file__).resolve().parents[1] / "migrations" / "versions").glob("*_fila_de_lembretes.py")
+[ANTES] = re.findall(r'^down_revision = "(\d+)"$', REVISAO.read_text(encoding="utf-8"), re.M)
 INSERIR = (
     f"INSERT INTO {TABELA} (tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate) "
     "VALUES (%s, %s, %s, %s, now(), now(), now() + make_interval(mins => %s)) RETURNING reminder_id::text"
@@ -118,7 +123,8 @@ class TestDowngrade(unittest.TestCase):
         conexao = ligacao.ligar("admin")
         self.addCleanup(conexao.close)
         c = conexao.cursor()
-        alembic_ok("downgrade", "-1")
+        # Ate a de baixo desta: as que vieram depois descem primeiro.
+        alembic_ok("downgrade", ANTES)
         try:
             c.execute("SELECT to_regclass(%s) IS NULL, NOT EXISTS (SELECT 1 FROM information_schema.columns "
                       "WHERE table_name = 'agent_replies' AND column_name = 'validade_ate')", (TABELA,))

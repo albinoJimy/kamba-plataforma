@@ -191,6 +191,8 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.tenant_settings"),
     # KAM-438: a fila de lembretes. Um `pendente` de uma loja encerrada nao sai.
     Caminho("platform.reminders"),
+    # KAM-393: os carrinhos que os clientes deixaram a meio.
+    Caminho("platform.saved_carts"),
     Caminho(
         "platform.conversations",
         ("platform.outbound_messages", "platform.handoffs", "platform.media_assets"),

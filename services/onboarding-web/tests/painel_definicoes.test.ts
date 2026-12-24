@@ -249,14 +249,21 @@ test("o guião compila", () => {
   assert.doesNotThrow(() => new vm.Script(GUIAO_DAS_DEFINICOES));
 });
 
-test("as definições dos lembretes só se mostram com a KAMBA_LEMBRETES ligada (KAM-438)", () => {
+test("uma definição só se mostra com a flag de que depende ligada (KAM-438, KAM-393)", () => {
   const itens = CATALOGO.map(
     (d): DefinicaoDaLoja => ({ chave: d.chave, valor: d.omissao, versao: 0, daLoja: false, foraDoCatalogo: false }),
   );
   const pagina = (ambiente: Record<string, string>): string => String(corpoDasDefinicoes(itens, CATALOGO, ambiente));
-  for (const chave of ["lembretes.marcacao", "lembretes.marcacao_antecedencia_h"]) {
-    assert.ok(!pagina({}).includes(chave), chave);
-    assert.ok(pagina({ KAMBA_LEMBRETES: "ligada" }).includes(chave), chave);
+  // Entre aspas: `carrinho.lembrar` é o começo de `carrinho.lembrar_apos_min`.
+  for (const [flag, chaves] of Object.entries({
+    KAMBA_LEMBRETES: ["lembretes.marcacao", "lembretes.marcacao_antecedencia_h"],
+    KAMBA_CARRINHO_GUARDADO: ["carrinho.guardar_dias"],
+    KAMBA_LEMBRETE_DO_CARRINHO: ["carrinho.lembrar", "carrinho.lembrar_apos_min"],
+  })) {
+    for (const chave of chaves) {
+      assert.ok(!pagina({}).includes(`"${chave}"`), chave);
+      assert.ok(pagina({ [flag]: "ligada" }).includes(`"${chave}"`), chave);
+    }
   }
   assert.ok(pagina({}).includes(CHAVE));
 });
