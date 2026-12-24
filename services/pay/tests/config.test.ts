@@ -88,11 +88,27 @@ describe("metrics: o que o Prometheus le (KAM-449)", () => {
     assert.match(r.headers.get("content-type") ?? "", /^text\/plain; version=0\.0\.4/);
     assert.match(texto, /^# TYPE evt_consumed_total counter$/m);
     assert.match(texto, /^evt_consumed_total\{desfecho="aplicado"\} 1$/m);
+    // Os do KAM-463 nascem a zero, e sem etiqueta nenhuma.
+    for (const nome of ["pay_callback_rejeitado_total", "pay_reconciliacao_falhada_total", "pay_reconciliacao_recuperado_total"]) {
+      assert.match(texto, new RegExp(`^# TYPE ${nome} counter$`, "m"));
+      assert.match(texto, new RegExp(`^${nome} 0$`, "m"));
+    }
     assert.ok(texto.endsWith("\n"));
     for (const linha of texto.trimEnd().split("\n")) {
       if (linha.startsWith("# HELP ") || linha.startsWith("# TYPE ")) continue;
       // Cada série: um nome, no máximo uma etiqueta de lista fechada, e um número.
-      assert.match(linha, /^evt_[a-z_]+(\{(desfecho|motivo|tipo)="[a-z_.]+"\})? -?[0-9.]+$/);
+      assert.match(linha, /^(?:evt|pay)_[a-z_]+(\{(desfecho|motivo|tipo)="[a-z_.]+"\})? -?[0-9.]+$/);
     }
+  });
+});
+
+describe("servidor: os contadores estao ligados (KAM-463)", () => {
+  // O `server.ts` abre a base e a porta ao importar-se, e com o adaptador desligado
+  // nenhum ambiente mostra a falta de uma destas ligacoes: ficava tudo a zero, calado.
+  it("a recusa, o aviso tratado e a reconciliacao chegam ao registo do processo", () => {
+    const fonte = readFileSync(new URL("../src/server.ts", import.meta.url), "utf8");
+    assert.match(fonte, /const alertar = METRICAS_DO_PAY\.contarRecusas\(/);
+    assert.match(fonte, /aoTratarAviso: \(accountId, id\) => METRICAS_DO_PAY\.avisoTratado\(accountId, id\)/);
+    assert.match(fonte, /reconciliadorNaBase\(\{[^}]*metricas: METRICAS_DO_PAY[^}]*\}\)/);
   });
 });

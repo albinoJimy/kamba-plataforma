@@ -303,6 +303,9 @@ class TestRepositorio(unittest.TestCase):
         #   sobre os mesmos envios somava o mesmo dinheiro duas vezes num painel
         #   que nao tinha como saber.
         "services/com/src/servicos/reminders/metricas.ts",
+        # Nasceu com o KAM-463. Tres contadores sem etiquetas, servidos pelo `pay`
+        # na 3030 ao lado dos `evt_*`, e citados por tres regras do `kamba.yml`.
+        "services/pay/src/metricas.ts",
         # Nasceu com o KAM-099 (painel do dono). Vive dentro do `onboarding-web`,
         # que o importa e **nao** o serve: o servico nao tem rota `/metrics`, e
         # abri-la e uma superficie HTTP nova com caso no gate 6.

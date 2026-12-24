@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.222"
+versao_dicionario: "1.223"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28351,6 +28351,53 @@ entradas:
       - "ver"
     variantes_literais: []
   - seccao: "3.104"
+    conceito: "Avisos recusados por assinatura"
+    canonico: "pay_callback_rejeitado_total"
+    literais:
+      - "pay_callback_rejeitado_total"
+    nomes:
+      - "pay_callback_rejeitado_total"
+    nomes_nota:
+      - "hnd_callback_rejeitado_total"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Voltas de reconciliação que falharam"
+    canonico: "pay_reconciliacao_falhada_total"
+    literais:
+      - "pay_reconciliacao_falhada_total"
+    nomes:
+      - "pay_reconciliacao_falhada_total"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Pagamentos que só a reconciliação encontrou"
+    canonico: "pay_reconciliacao_recuperado_total"
+    literais:
+      - "pay_reconciliacao_recuperado_total"
+    nomes:
+      - "pay_reconciliacao_recuperado_total"
+    nomes_nota:
+      - "MARGEM_DO_AVISO_MS"
+    variantes_literais: []
+  - seccao: "3.104"
+    conceito: "Registo da conta cuja volta falhou"
+    canonico: "pay_reconciliacao_{motivo}, no outcome"
+    literais:
+      - "pay_reconciliacao_{motivo}"
+      - "outcome"
+    nomes:
+      - "pay_reconciliacao_"
+      - "motivo"
+      - "outcome"
+    nomes_nota:
+      - "motivo"
+      - "conta_por_ler"
+      - "fila_bloqueada"
+      - "pagamento_ilegivel"
+      - "processamento_falhado"
+      - "tenant_id"
+    variantes_literais: []
+  - seccao: "3.105"
     conceito: "Interruptor do numerário"
     canonico: "KAMBA_NUMERARIO"
     literais:
@@ -28360,7 +28407,7 @@ entradas:
     nomes_nota:
       - "ligada"
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "O dono recebeu o dinheiro"
     canonico: "platform.numerario_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
     literais:
@@ -28377,7 +28424,7 @@ entradas:
       - "pendente_confirmacao"
       - "manual_confirmar"
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "Motivo do numerário por concluir"
     canonico: "numerario_recebido_por_concluir"
     literais:
@@ -28388,14 +28435,14 @@ entradas:
       - "confirmacao_manual_pedida"
       - "emitida"
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "Mensagem do dono"
     canonico: "«<número do pedido> <valor>»"
     literais: []
     nomes: []
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "Prazo do numerário"
     canonico: "payment_charges.valid_until"
     literais:
@@ -28404,7 +28451,7 @@ entradas:
       - "payment_charges.valid_until"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "Declaração ou resposta recente"
     canonico: "platform.cobranca_manual_em_conversa(p_charge_id)"
     literais:
@@ -28417,7 +28464,7 @@ entradas:
       - "emitida"
       - "kamba_pay_encomendas"
     variantes_literais: []
-  - seccao: "3.104"
+  - seccao: "3.105"
     conceito: "«Paguei» de um pedido que já fechou"
     canonico: "fora_do_prazo"
     literais:
@@ -30539,7 +30586,7 @@ tabelas:
       - "p_valor_declarado_minor"
     aberta: false
     assinatura: "platform.numerario_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
-    seccao: "3.104"
+    seccao: "3.105"
     conceito: "O dono recebeu o dinheiro"
   - nome: "cobranca_manual_em_conversa"
     esquema: "platform"
@@ -30547,7 +30594,7 @@ tabelas:
       - "p_charge_id"
     aberta: false
     assinatura: "platform.cobranca_manual_em_conversa(p_charge_id)"
-    seccao: "3.104"
+    seccao: "3.105"
     conceito: "Declaração ou resposta recente"
 
 dominios:

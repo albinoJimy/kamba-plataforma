@@ -2,13 +2,15 @@
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas da `carrinho`, e limpa o contacto sintetico no fim.
 **Sobe o preco do `stg-cabo` em 100 Kz enquanto corre** (um ou dois minutos) e repoe-no. Demora ate treze minutos,
-porque espera pela volta do *job*. Corre entre as 08:00 e as 19:30 de Luanda: fora disso o lembrete nao sai.
+porque espera pela volta do *job*. **Corre a qualquer hora**; perto das 08:00 e das 20:00 de Luanda espera que a hora mude.
 
 1. o cliente junta dois artigos: ficam guardados no COM, com um lembrete por sair;
 2. a conversa dele apaga-se do *checkpoint*, como faz a retencao, e o dono sobe o preco;
 3. ele diz «ola»: recebe o carrinho com o preco de agora, dito que mudou, e um botao novo;
 4. passam tres horas (empurram-se na base): o `CronJob` `lembretes` escreve o lembrete, uma vez, com os dois botoes, e o
-   consumidor entrega-o a Meta;
+   consumidor entrega-o a Meta. **De noite** o `CronJob` tem de o adiar por `HORAS_DE_SILENCIO`, e quem o escreve depois
+   e o codigo instalado no Pod do COM, chamado daqui sem a regra da noite e **so para este carrinho**: outro cliente com um
+   lembrete a espera da manha nao o recebe agora. Nenhum servico tem interruptor para isto, e por isso `prod` nao o pode ligar;
 5. «Esvaziar carrinho» larga-o, e um «ola» a seguir ja nao o traz;
 6. outro carrinho, e «cancelar»: larga-o e cala o lembrete dele.
 
@@ -28,6 +30,32 @@ MEDICAO = r'''
 ACTOR = "medicao-KAM-393"
 # Duas voltas do *job*, e a folga de um Pod a nascer.
 ESPERA_DO_JOB = 660
+# De noite o *job* adia. Perto da mudanca nao se sabe qual das duas regras a volta dele apanha.
+HORA_DE_LUANDA = "(now() AT TIME ZONE 'Africa/Luanda')::time"
+DE_NOITE = "SELECT %s < '08:00' OR %s >= '20:00';" % (HORA_DE_LUANDA, HORA_DE_LUANDA)
+NA_MUDANCA = "SELECT %s >= '07:40' AND %s < '08:00' OR %s >= '19:40' AND %s < '20:00';" % ((HORA_DE_LUANDA,) * 4)
+# Uma volta do codigo instalado, so com o lembrete deste carrinho e sem as horas de silencio. Corre na pasta do COM.
+VOLTA_SEM_SILENCIO = """
+import { comTenant } from "@kamba/core-ts/tenant_guard";
+import { Client } from "pg";
+const { tratadorDosCarrinhos } = await import(process.cwd() + "/src/carrinhos/index.ts");
+const { darVolta } = await import(process.cwd() + "/src/lembretes/volta.ts");
+const lembrete = JSON.parse(process.env.KAMBA_ENSAIO);
+const app = new Client({ connectionString: process.env.KAMBA_COM_DB_URL, application_name: "com:medicao-kam-393" });
+await app.connect();
+try {
+  const r = await darVolta({
+    semTenant: async () => [lembrete],
+    noTenant: (tenant, trabalho) => comTenant(app, tenant, () => trabalho(app)),
+    tratadores: { carrinho: tratadorDosCarrinhos(process.env, () => false) },
+    agora: () => new Date(),
+  });
+  console.log(JSON.stringify(r));
+} finally {
+  await app.end();
+}
+"""
+NA_PASTA_DO_COM = 'cd services/com && KAMBA_ENSAIO="$1" exec node --input-type=module -e "$0"'
 
 
 def guardado(cliente):
@@ -46,13 +74,37 @@ def esquecer_a_conversa(cliente):
         "DELETE FROM lg.checkpoints WHERE thread_id = '%s'; COMMIT;" % (fio, fio))
 
 
+def passam_tres_horas(cliente):
+    """O tempo empurra-se na base, so para este cliente: o lembrete dele fica por sair agora."""
+    sql("/*q:passam-tres-horas*/ BEGIN; UPDATE platform.conversations SET last_inbound_at = last_inbound_at - "
+        "interval '3 hours' WHERE contact_id = '%s'; UPDATE platform.reminders SET enviar_at = now(), proxima_at = now() "
+        "WHERE contact_id = '%s' AND estado = 'pendente'; COMMIT;" % (cliente.contacto, cliente.contacto))
+
+
+def chegou_a_hora(cliente):
+    sql("/*q:chegou-a-hora*/ UPDATE platform.reminders SET enviar_at = now(), proxima_at = now() "
+        "WHERE contact_id = '%s' AND estado = 'pendente';" % cliente.contacto)
+
+
+def escrever_sem_silencio(cliente, carrinho):
+    """De noite: o codigo instalado, para este carrinho e mais nenhum."""
+    linha = sql("/*q:lembrete*/ SELECT reminder_id FROM platform.reminders WHERE tenant_id = '%s' AND contact_id = '%s' "
+                "AND tipo = 'carrinho' AND referencia_id = '%s';" % (TENANT, cliente.contacto, carrinho))
+    pedido = json.dumps({"reminder_id": linha[0][0], "tenant_id": TENANT, "tipo": "carrinho", "referencia_id": carrinho})
+    chegou_a_hora(cliente)
+    feito = kubectl("-n", ESPACO, "exec", "-i", "deployment/com", "-c", "com", "--",
+                    *(ESPEC["lancador"] + ["/bin/sh", "-c", NA_PASTA_DO_COM, VOLTA_SEM_SILENCIO, pedido]), entrada="", tempo=60)
+    if feito.returncode != 0:
+        raise Falhou("a volta sem silencio nao correu (codigo %d)" % feito.returncode)
+
+
 def medir_o_guardado():
     for deployment, flag in (("agr", "KAMBA_CARRINHO_GUARDADO"), ("com", "KAMBA_CARRINHO_GUARDADO"),
                              ("com", "KAMBA_LEMBRETE_DO_CARRINHO")):
         valor = flag_do_pod(deployment, flag)
         exigir("a flag %s no %s" % (flag, deployment), valor == "ligada", "esta desligada", flag=valor)
-    if um("/*q:horas*/ SELECT (now() AT TIME ZONE 'Africa/Luanda')::time BETWEEN '08:00' AND '19:30';") != "t":
-        raise Falhou("inconclusivo: fora das 08:00 as 19:30 de Luanda o lembrete nao sai")
+    while um("/*q:mudanca*/ " + NA_MUDANCA) == "t":
+        time.sleep(30)
     actual = oferta(CABO)
     if actual["precoTipo"] != "fixo":
         raise Falhou("inconclusivo: o %s nao tem preco fixo" % CABO)
@@ -78,13 +130,17 @@ def medir_o_guardado():
             repor_o_preco(antes, posto)
     visto = guardado(cliente)
     exigir("continua a ser o mesmo", visto == primeiro, "abriu outro carrinho, ou perdeu o lembrete", guardado=visto)
-    sql("/*q:passam-tres-horas*/ BEGIN; UPDATE platform.conversations SET last_inbound_at = last_inbound_at - "
-        "interval '3 hours' WHERE contact_id = '%s'; UPDATE platform.reminders SET enviar_at = now(), proxima_at = now() "
-        "WHERE contact_id = '%s' AND estado = 'pendente'; COMMIT;" % (cliente.contacto, cliente.contacto))
+    passam_tres_horas(cliente)
     inicio = time.monotonic()
-    esperar(lambda: guardado(cliente)[3] == "emitido", ESPERA_DO_JOB)
+    de_noite = um("/*q:noite*/ " + DE_NOITE) == "t"
+    esperar(lambda: guardado(cliente)[3:] != ["pendente", ""], ESPERA_DO_JOB)
+    if de_noite:
+        visto = guardado(cliente)
+        exigir("de noite o job adia o lembrete", visto[3:] == ["pendente", "HORAS_DE_SILENCIO"],
+               "o job nao respeitou as horas de silencio, ou nao correu", guardado=visto, espera_s=round(time.monotonic() - inicio))
+        escrever_sem_silencio(cliente, primeiro[0])
     visto = guardado(cliente)
-    exigir("o job escreve o lembrete", visto[3:] == ["emitido", ""], "o lembrete nao foi emitido", guardado=visto,
+    exigir("o lembrete escreve-se sem a regra da noite" if de_noite else "o job escreve o lembrete", visto[3:] == ["emitido", ""], "o lembrete nao foi emitido", guardado=visto,
            espera_s=round(time.monotonic() - inicio))
     ler = lambda: sql("/*q:enviado*/ SELECT id, state, coalesce(error_code::text, '') FROM platform.outbound_messages "
                       "WHERE contact_id = '%s' AND idempotency_key LIKE '%%:reminder:carrinho';" % cliente.contacto)
@@ -130,5 +186,5 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    # O *job* corre de cinco em cinco minutos: o tecto do G2 leva mais a espera por ele.
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=jornada.TEMPO_DO_GUIAO + 900)
+    # O tecto do G2 leva mais a espera pelo *job*, de cinco em cinco minutos, e a da mudanca da hora.
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=jornada.TEMPO_DO_GUIAO + 2100)
