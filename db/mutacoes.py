@@ -401,6 +401,11 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
+#: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
+REV_ULTIMA_FALHA = _revisao_por_glob("*_ultima_falha_na_dlq.py")
+FALHA_PY = "libs/py-core/src/kamba_core/eventos/falha.py"
+FALHA_TS = "packages/core-ts/src/eventos/falha.ts"
+IDX_ENTREGA = "libs/py-core/src/kamba_core/idx/entrega.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -5294,8 +5299,8 @@ MUTACOES = [
      'ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")',
      AGR_UNIT),
     ('eventos_agr: o contacto que falha volta a subir do entregar', AG_EVT_CONSUMO,
-     "            except Exception:\n                return await self._falhou(consumidor, envelope, entrega)\n        thread_id",
-     "            except ZeroDivisionError:\n                return await self._falhou(consumidor, envelope, entrega)\n        thread_id",
+     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
+     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
      AGR_UNIT),
     ('eventos_agr: o template volta a levar o ponto do tipo', AG_EVT_HANDLERS,
      '    return tipo.replace(".", "_")',
@@ -7072,6 +7077,7 @@ MUTACOES = [
      "        if entrega.tentativas >= TENTATIVAS:\n            await self._dlq.abrir(\n"
      "                consumidor=consumidor.nome,\n                envelope=envelope,\n"
      "                motivo=TENTATIVAS_ESGOTADAS,\n                tentativas=entrega.tentativas,\n"
+     "                ultima_falha=codigo_da_falha(erro),\n"
      "            )\n            return self._contado_so(\"para_dlq\")\n"
      "        self._contado_so(\"adiado\")\n        raise EntregaPorRepetir(\n"
      "            atraso_da_tentativa_do_consumidor(entrega.tentativas), \"falhou\"\n        )",
@@ -9602,6 +9608,50 @@ MUTACOES = [
      '    ("chr", "tenant.suspended", "1", "transacao", "false"),\n',
      "",
      "tests"),
+    # ------------------------------------------------------------- KAM-456
+    #
+    # A entrada volta a dizer so `tentativas_esgotadas`: `test_seis_falhas_por_falta_de_conversa`.
+    ("ultima falha: o agr deixa de a guardar", AG_EVT_CONSUMO,
+     "                ultima_falha=codigo_da_falha(erro),\n",
+     "",
+     AGR_UNIT),
+    # O mesmo no indice: `test_a_entrada_diz_a_causa_da_ultima_tentativa`.
+    ("ultima falha: o idx deixa de a guardar", IDX_ENTREGA,
+     "                ligacao, envelope, MOTIVO_TENTATIVAS_ESGOTADAS, entrega.tentativas, falha\n",
+     "                ligacao, envelope, MOTIVO_TENTATIVAS_ESGOTADAS, entrega.tentativas\n",
+     PYCORE_UNIT),
+    # A mensagem no lugar da classe: `test_o_desconhecido_leva_a_classe_e_nunca_a_mensagem`.
+    ("ultima falha: o desconhecido leva a mensagem", FALHA_PY,
+     "    return str(codigo_com_classe(DESCONHECIDO, type(origem).__name__))",
+     '    return f"{DESCONHECIDO}:{erro}"',
+     PYCORE_UNIT),
+    # O `NotificacaoIndisponivel` no lugar do defeito: `test_a_classe_e_a_da_origem`.
+    ("ultima falha: a classe e a de quem embrulha", FALHA_PY,
+     "        origem = actual\n",
+     "",
+     PYCORE_UNIT),
+    # Um 401 do COM manda reprocessar em vao: `test_pelo_cliente_verdadeiro`.
+    ("ultima falha: uma resposta recusada passa por COM em baixo",
+     "services/agr/src/kamba_agr/eventos/encomenda.py",
+     " and not erro.respondeu\n",
+     "\n",
+     AGR_UNIT),
+    # Um COM em baixo le-se como uma recusa dele: `test_os_dois`.
+    ("ultima falha: o COM em baixo passa por recusa", "services/agr/src/kamba_agr/eventos/encomenda.py",
+     "            classe = EncomendaSemResposta if em_baixo else EncomendaPorLer",
+     "            classe = EncomendaPorLer",
+     AGR_UNIT),
+    # Os consumidores em TypeScript voltam a gravar a mensagem do erro:
+    # `test_um_handler_que_falha_sempre_abre_uma_entrada_com_seis_tentativas`.
+    ("ultima falha: o TypeScript volta a gravar a mensagem", FALHA_TS,
+     "  let texto = String(codigoComClasse(ERRO_TECNICO, classeDe(erro)));",
+     "  let texto = String(erro);",
+     CONSUMO),
+    # A coluna aceita texto livre: `test_a_coluna_recusa_uma_mensagem_um_telefone_e_uma_referencia`.
+    ("ultima falha: a classe aceita qualquer texto", REV_ULTIMA_FALHA,
+     "                       AND ultima_falha_classe ~ '^[A-Za-z_][A-Za-z0-9_]{0,63}$'))",
+     "                       AND true))",
+     AGR),
 ]
 
 
@@ -10461,6 +10511,7 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-284, pela mesma razao de sempre: sem esta linha as mutacoes da
     # referencia e do aviso de paga sobreviviam com a suite verde.
     "test_referencia_ao_cliente",
+    "test_ultima_falha",
     # KAM-143, pela mesma razao de sempre: sem estas linhas, mais de
     # vinte mutacoes (`orc:`, `saida:`, `pm:`, `KAM-364:`, a tranca perdida do
     # checkpointer e a quantidade da KAM-426) sobreviviam.
@@ -10516,6 +10567,9 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_tenant_guard",
     # KAM-250: o gravador do projecto das chaves virtuais.
     "test_secrets_escrita",
+    # KAM-456: o codigo da ultima falha, e a entrada que o IDX abre com ele.
+    "test_eventos_falha",
+    "test_idx_entrega",
 )
 
 

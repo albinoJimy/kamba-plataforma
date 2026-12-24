@@ -97,7 +97,10 @@ class TestFalhaPermanente(ComConsumidor):
         self.assertEqual(entrada["event_id"], identificador)
         self.assertEqual(entrada["estado"], "aberta")
         self.assertEqual(entrada["tentativas"], 6, "nao foram 1 + 5")
-        self.assertIn("falha sempre", entrada["erro"])
+        # A classe e o lugar, e nunca a mensagem, que pode citar um cliente (KAM-456).
+        self.assertRegex(
+            entrada["erro"], r"^erro_tecnico:Error em consumidor_runner\.ts:\d+$"
+        )
         # «envelope P0/P1», do criterio: o que fica guardado e o envelope
         # inteiro, e a sua classe de PII e a que o produtor declarou. Um P2 aqui
         # era conteudo sensivel a ficar numa tabela de operacao.

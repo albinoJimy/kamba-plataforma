@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.209"
+versao_dicionario: "1.214"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1783,9 +1783,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Fila de mortos"
-    canonico: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+    canonico: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     literais:
-      - "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+      - "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     nomes:
       - "events_dlq"
       - "id"
@@ -1801,7 +1801,11 @@ entradas:
       - "criado_at"
       - "resolvido_at"
       - "resolvido_por"
+      - "ultima_falha"
+      - "ultima_falha_classe"
     nomes_nota:
+      - "ultima_falha"
+      - "ultima_falha_classe"
       - "estado"
       - "aberta"
       - "reprocessada"
@@ -8977,6 +8981,61 @@ entradas:
     nomes_nota:
       - "events_dlq.erro"
       - "tentativas_esgotadas"
+    variantes_literais: []
+  - seccao: "3.33"
+    conceito: "Código da última falha de uma entrada da DLQ"
+    canonico: "events_dlq.ultima_falha ∈ {sem_conversa, sem_contacto, sem_marcacao, referencia_recusada, precondicao_por_cumprir, envelope_em_falta, base_indisponivel, base_recusou, servico_indisponivel, servico_recusou, desconhecido}"
+    literais:
+      - "events_dlq.ultima_falha"
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    nomes:
+      - "events_dlq.ultima_falha"
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    nomes_nota:
+      - "tentativas_esgotadas"
+      - "desconhecido"
+      - "ultima_falha_classe"
+      - "CHECK"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_"
+    variantes_literais: []
+  - seccao: "3.33"
+    conceito: "Erro técnico guardado pelos consumidores em TypeScript"
+    canonico: "erro_tecnico, com a classe, o SQLSTATE e o lugar"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "events_dlq.erro"
+      - "evt_acoes"
+      - "erro_tecnico"
+      - "Classe"
+      - "sqlstate"
+      - "c"
+      - "digo"
+      - "em"
+      - "ficheiro"
+      - "linha"
     variantes_literais: []
   - seccao: "3.33"
     conceito: "Ciclo da reindexação"
@@ -27090,8 +27149,10 @@ tabelas:
       - "criado_at"
       - "resolvido_at"
       - "resolvido_por"
+      - "ultima_falha"
+      - "ultima_falha_classe"
     aberta: false
-    assinatura: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+    assinatura: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     seccao: "3.5"
     conceito: "Fila de mortos"
   - nome: "evt_dlq_aprovacoes"
@@ -29392,6 +29453,22 @@ dominios:
       - "ritmo"
     seccao: "3.31"
     conceito: "Desfecho da admissao do turno"
+    so_no_registo: false
+  - coluna: "events_dlq.ultima_falha"
+    valores:
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    seccao: "3.33"
+    conceito: "Código da última falha de uma entrada da DLQ"
     so_no_registo: false
   - coluna: "state.intent"
     valores:

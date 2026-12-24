@@ -572,7 +572,7 @@ describe("a resposta do AGR contra a base", () => {
       const antes = graph.envios;
       const r = await consumir(CONSUMIDOR_DO_OUTBOUND, forjado, 6);
       assert.equal(r.desfecho, "dlq");
-      assert.match(r.erro ?? "", /RespostaInvalidaError: .*canal desconhecido/);
+      assert.match(r.erro ?? "", /^erro_tecnico:RespostaInvalidaError( em |$)/);
       assert.equal(graph.envios - antes, 0);
       assert.equal(await entregue(reply!), false);
       assert.equal((await dlq(c.tenant, CONSUMIDOR_DO_OUTBOUND)).length, 1);

@@ -198,6 +198,27 @@ class TestListar(_ComEntradas):
             (dlq_id, consumer, "order.created", self.tenant, 6, ERRO_TIPICO),
         )
 
+    def test_a_listagem_diz_a_ultima_falha(self) -> None:
+        com = self.entrada("order.paid", erro="tentativas_esgotadas")
+        outra = self.entrada("order.created", erro="tentativas_esgotadas")
+        self.entrada("order.created", erro="tentativas_esgotadas")
+        self.cursor.execute(
+            "UPDATE platform.events_dlq SET ultima_falha = 'sem_conversa' WHERE id = %s", (com,)
+        )
+        self.cursor.execute(
+            "UPDATE platform.events_dlq SET ultima_falha = 'desconhecido', "
+            "ultima_falha_classe = 'KeyError' WHERE id = %s",
+            (outra,),
+        )
+        entradas = dlq.listar(self.cursor)
+        self.assertEqual(
+            [e.ultima_falha for e in entradas], ["sem_conversa", "desconhecido:KeyError", None]
+        )
+        _, primeira, segunda, terceira, _ = dlq.formatar_listagem(entradas)
+        self.assertTrue(primeira.endswith("tentativas_esgotadas (sem_conversa)"), primeira)
+        self.assertTrue(segunda.endswith("(desconhecido:KeyError)"), segunda)
+        self.assertTrue(terceira.endswith("tentativas_esgotadas"), terceira)
+
     def test_a_idade_vem_de_criado_at(self) -> None:
         self.entrada("order.created", idade_horas=3)
         (entrada,) = dlq.listar(self.cursor)

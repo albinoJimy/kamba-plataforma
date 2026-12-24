@@ -227,6 +227,8 @@ INVENTARIO = {
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "resolvido_at": ("timestamp with time zone", SIM, None, "nao"),
         "resolvido_por": ("text", SIM, None, "nome de quem resolveu: pessoa da plataforma, nao titular de dados"),
+        "ultima_falha": ("text", SIM, None, "nao — codigo de lista fechada"),
+        "ultima_falha_classe": ("text", SIM, None, "nao — nome de uma classe; o CHECK recusa a forma de uma mensagem"),
     },
     "evt_dlq_aprovacoes": {
         "dlq_id": ("bigint", NAO, None, "nao"),
@@ -6085,6 +6087,9 @@ class TestInventario(ComBase):
                     "events_dlq_estado_ck",
                     "events_dlq_pkey",
                     "events_dlq_resolucao_ck",
+                    # KAM-456 (`0112`).
+                    "events_dlq_ultima_falha_ck",
+                    "events_dlq_ultima_falha_classe_ck",
                     "evt_acoes_conclusao_ck",
                     "evt_acoes_estado_ck",
                     "evt_acoes_pkey",

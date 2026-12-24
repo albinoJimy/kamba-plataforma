@@ -576,15 +576,18 @@ describe("processar(): a política das seis tentativas", () => {
     assert.ok(!bd.instrucoes.some((i) => i.startsWith("INSERT INTO platform.events_dlq")));
   });
 
-  it("um erro técnico na última tentativa vai para a DLQ com a mensagem", async () => {
+  it("um erro técnico na última tentativa vai para a DLQ com o lugar e sem a mensagem", async () => {
     const resultado = await processar(
       { ...base({ tentativa: TENTATIVAS }), maquina: new MaquinaFalsa("aguarda_pagamento") },
       async () => {
-        throw new Error("a rede caiu");
+        throw new TypeError("o cliente 923456789 escreveu: quero a azul");
       },
     );
     assert.equal(resultado.desfecho, "dlq");
-    assert.match(resultado.erro ?? "", /a rede caiu/);
+    const erro = parametro(bd, "INSERT INTO platform.events_dlq", 6);
+    assert.equal(erro, resultado.erro);
+    assert.match(String(erro), /^erro_tecnico:TypeError em eventos\.consumo\.test\.ts:\d+$/);
+    assert.ok(!JSON.stringify(bd.instrucoes).includes("923456789"));
   });
 
   it("o naDlq corre na transacção que abre a entrada, depois do INSERT (KAM-343)", async () => {

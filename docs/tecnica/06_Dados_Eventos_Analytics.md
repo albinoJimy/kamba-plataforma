@@ -266,6 +266,8 @@ CREATE TABLE events_dlq (
   envelope jsonb NOT NULL, erro text NOT NULL, tentativas int NOT NULL,
   estado text NOT NULL DEFAULT 'aberta' CHECK (estado IN ('aberta','reprocessada','descartada')),
   criado_at timestamptz NOT NULL DEFAULT now(), resolvido_at timestamptz, resolvido_por text,
+  ultima_falha text,                                  -- código de lista fechada (dicionário §3.33), KAM-456
+  ultima_falha_classe text,                           -- a classe do erro, só com `desconhecido`
   UNIQUE (consumer, event_id));
 ```
 Política: 6 tentativas com *backoff* (1 s, 5 s, 30 s, 2 min, 10 min) — o doc 11 diz «5 retries»; aqui 1 + 5. Qualquer entrada de `payment.*` ou `order.paid` na DLQ é **Sev1** (cliente que pagou sem confirmação); as restantes alertam se `aberta` > 1 h. Reprocessar é idempotente por construção e **repõe o evento na fila** pelo reconciliador (§6.5); **descartar** um evento `payment.*` exige duas pessoas. A DLQ guarda o envelope (P0/P1 apenas); retenção de 30 dias após resolução.
