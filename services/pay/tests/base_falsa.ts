@@ -36,6 +36,8 @@ export type Cobranca = {
   amount_minor: bigint;
   valid_until: string;
   estado: string;
+  tentativa?: number;
+  metodo?: string;
 };
 
 export type Facto = {
@@ -54,7 +56,7 @@ export type Facto = {
 type Estado = {
   encomendas: Map<
     string,
-    { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string; estado?: string }
+    { tenant_id: string; total_minor: bigint; confirmacao_dono: string; numero_publico: string; estado?: string; meio_pagamento?: string | null }
   >;
   contas: { id: string; tenant_id: string; provider: string; credenciais_ref: string; entidade: string | null; pos_id: string | null; estado: string }[];
   tectos: Map<string, bigint | null>;
@@ -126,7 +128,11 @@ export class BaseFalsa {
       case "SQL_TECTO_MANUAL_DA_LOJA":
         return [{ manual_max_minor: e.tectosManuais.get(String(v[0])) ?? null }];
       case "SQL_COBRANCA_DA_ENCOMENDA":
-        return [...e.cobrancas.values()].filter((c) => doTenant(c) && c.order_id === v[0]);
+        return [...e.cobrancas.values()]
+          .filter((c) => doTenant(c) && c.order_id === v[0])
+          .map((c) => ({ ...c, tentativa: c.tentativa ?? 1 }))
+          .sort((a, b) => b.tentativa - a.tentativa)
+          .slice(0, 1);
       case "SQL_COBRANCA_POR_ID":
         return [...e.cobrancas.values()].filter((c) => doTenant(c) && c.id === v[0]);
       case "SQL_COBRANCA_POR_REFERENCIA":
@@ -146,17 +152,22 @@ export class BaseFalsa {
           amount_minor: BigInt(String(v[6])),
           valid_until: String(v[7]),
           estado: "iniciada",
+          metodo: String(v[8]),
+          tentativa: Number(v[9]),
         };
+        const tentativa = nova.tentativa ?? 1;
         const tecto = e.tectos.get(nova.tenant_id);
         if (tecto === undefined || tecto === null || nova.amount_minor > tecto) {
           throw Object.assign(new Error("tecto"), { code: "23514" });
         }
         // A condição do `INSERT … SELECT … WHERE EXISTS` (KAM-289).
         const encomenda = e.encomendas.get(nova.order_id);
-        if (encomenda === undefined || (encomenda.estado ?? "criada") !== "criada") return [];
+        const estado = encomenda?.estado ?? "criada";
+        if (encomenda === undefined || !(estado === "criada" || (tentativa > 1 && estado === "aguarda_pagamento"))) return [];
         const colide = [...e.cobrancas.values()].some(
           (c) =>
-            c.order_id === nova.order_id ||
+            // O `UNIQUE (order_id, tentativa)` e o `payment_charges_activa_uq`.
+            (c.order_id === nova.order_id && ((c.tentativa ?? 1) === tentativa || c.estado === "iniciada" || ACEITAM.has(c.estado))) ||
             (nova.referencia !== null && c.account_id === nova.account_id && c.referencia === nova.referencia),
         );
         if (!colide) e.cobrancas.set(nova.id, nova);
@@ -243,6 +254,10 @@ export class BaseFalsa {
       case "cobranca_expirada":
         if (facto.authn !== "sistema") throw Object.assign(new Error("a expiracao e do sistema"), { code: "23514" });
         seguinte((e) => e === "emitida" || e === "aguarda_cliente", "expirada");
+        break;
+      case "cobranca_cancelada":
+        if (facto.authn !== "sistema") throw Object.assign(new Error("a anulacao e do sistema"), { code: "23514" });
+        seguinte((e) => e === "emitida", "cancelada");
         break;
       case "pagamento_divergente":
         seguinte((e) => e === "emitida", "falhada");

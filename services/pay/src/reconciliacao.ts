@@ -140,3 +140,20 @@ export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): Re
   );
   return Object.assign(reconciliador, { conhecerLoja });
 }
+
+/**
+ * Uma volta fresca e **limpa** da fila de uma conta, para quem vai anular uma referência
+ * (KAM-400). A mesma regra da expiração: uma volta suja levanta (`ExpiracaoAdiada`), e
+ * sem o facilitador activo não há como saber se o cliente já pagou.
+ */
+export function reconciliarLimpa(
+  reconciliador: ReconciliadorNaBase | null,
+): (tenantId: string, accountId: string) => Promise<void> {
+  return async (tenantId, accountId) => {
+    if (reconciliador === null) throw new Error("o adaptador nao esta activo: o evento volta a fila");
+    const contas = await reconciliador.conhecerLoja(tenantId);
+    const conta = contas.find((c) => c.segredos.accountId === accountId);
+    if (conta === undefined) throw new Error("a conta da cobranca nao e da loja");
+    await proxypay.antesDeExpirar(reconciliador, conta.segredos, async () => false);
+  };
+}

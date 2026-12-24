@@ -7,6 +7,7 @@
  * ```text
  * order.created                     emite a referência (KAM-278)
  * order.cancelled, order.expired    cancela a referência ainda pagável (KAM-297)
+ * order.payment_method_changed      anula a cobrança e emite a do meio novo (KAM-400)
  * ```
  *
  * `EVENTOS_DO_PAY` é a lista que as subscrições
@@ -18,6 +19,7 @@ import { type ClienteSql, type Efeito, type Envelope, validarPayload } from "@ka
 
 import { EVENTOS_DO_CANCELAMENTO, consumirFechoDaEncomenda } from "./cancelamento.ts";
 import { type DependenciasDaEmissao, emitirReferencia } from "./emissao.ts";
+import { type DependenciasDaMudanca, EVENTO_DA_MUDANCA, consumirMudancaDeMeio } from "./mudanca.ts";
 import { SQL_COBRANCA_DA_ENCOMENDA, SQL_EMITIR_RECUSA } from "./sql.ts";
 import type { Sql } from "./worker.ts";
 
@@ -32,7 +34,7 @@ export const RECUSAS_AO_CLIENTE = ["sem_conta", "tecto"] as const;
 export const VERSAO_DA_RECUSA = 3;
 
 /** Os eventos que o consumidor `pay` consome. */
-export const EVENTOS_DO_PAY = ["order.created", ...EVENTOS_DO_CANCELAMENTO] as const;
+export const EVENTOS_DO_PAY = ["order.created", ...EVENTOS_DO_CANCELAMENTO, EVENTO_DA_MUDANCA] as const;
 
 export type DependenciasDoConsumo = {
   /**
@@ -42,6 +44,8 @@ export type DependenciasDoConsumo = {
    */
   readonly activo: boolean;
   readonly emissao: Pick<DependenciasDaEmissao, "transaccao" | "adaptador" | "agora">;
+  /** A volta limpa da fila antes de anular uma referência (KAM-400): ver `mudanca.ts`. */
+  readonly reconciliar: DependenciasDaMudanca["reconciliar"];
   /** O `outcome` de cada consumo, para o *logger*. */
   readonly relatar: (outcome: string) => void;
   readonly alertar: (alerta: string) => void;
@@ -68,17 +72,27 @@ export function criarEfeito(deps: DependenciasDoConsumo): Efeito {
       deps.relatar(cancelado.tipo === "cancelada" ? "referencia_cancelada" : `cancelamento_${cancelado.motivo}`);
       return;
     }
+    const recusar = async (orderId: string, motivo: string): Promise<void> => {
+      deps.alertar(`pay_cobranca_recusada_${motivo}`);
+      if (!(RECUSAS_AO_CLIENTE as readonly string[]).includes(motivo)) return;
+      const payload = { order_id: orderId, motivo };
+      validarPayload("payment.reference_failed", VERSAO_DA_RECUSA, payload);
+      // Na transacção do consumo: um evento que repete não emite duas vezes.
+      await (bd as unknown as Sql).query(SQL_EMITIR_RECUSA, [envelope.tenant_id, orderId, JSON.stringify(payload)]);
+    };
+    if (envelope.tipo === EVENTO_DA_MUDANCA) {
+      const mudanca = await consumirMudancaDeMeio(envelope, { ...emissao, reconciliar: deps.reconciliar, alertar: deps.alertar });
+      if (mudanca.tipo === "recusada") {
+        await recusar(String((envelope.payload as { order_id: unknown }).order_id), mudanca.motivo);
+      }
+      deps.relatar(mudanca.tipo === "mudada" ? "meio_mudado" : `mudanca_de_meio_${mudanca.motivo}`);
+      return;
+    }
     validarPayload(envelope.tipo, envelope.versao, envelope.payload);
     const orderId = String((envelope.payload as { order_id: unknown }).order_id);
     const resultado = await emitirReferencia(bd as unknown as Sql, envelope.tenant_id, orderId, emissao);
     if (resultado.tipo === "recusada") {
-      deps.alertar(`pay_cobranca_recusada_${resultado.motivo}`);
-      if ((RECUSAS_AO_CLIENTE as readonly string[]).includes(resultado.motivo)) {
-        const payload = { order_id: orderId, motivo: resultado.motivo };
-        validarPayload("payment.reference_failed", VERSAO_DA_RECUSA, payload);
-        // Na transacção do consumo: um evento que repete não emite duas vezes.
-        await (bd as unknown as Sql).query(SQL_EMITIR_RECUSA, [envelope.tenant_id, orderId, JSON.stringify(payload)]);
-      }
+      await recusar(orderId, resultado.motivo);
     }
     deps.relatar(`referencia_${resultado.tipo}`);
   };
@@ -102,13 +116,15 @@ export function criarEfeito(deps: DependenciasDoConsumo): Efeito {
  */
 export function criarNaDlq(deps: Pick<DependenciasDoConsumo, "alertar">) {
   return async (bd: ClienteSql, envelope: Envelope): Promise<void> => {
-    if (envelope.tipo !== "order.created") return;
+    // Uma mudança de meio que falhou também se diz: a referência antiga pode já não servir (KAM-400).
+    const mudanca = envelope.tipo === EVENTO_DA_MUDANCA;
+    if (envelope.tipo !== "order.created" && !mudanca) return;
     const orderId = String((envelope.payload as { order_id: unknown }).order_id);
     const payload = { order_id: orderId, motivo: "falha_tecnica" };
     try {
       validarPayload("payment.reference_failed", VERSAO_DA_RECUSA, payload);
       const { rows } = await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId]);
-      if (rows.some((c) => c["referencia"] !== null && c["referencia"] !== undefined)) {
+      if (!mudanca && rows.some((c) => c["referencia"] !== null && c["referencia"] !== undefined)) {
         deps.alertar("pay_falha_tecnica_com_referencia");
         return;
       }

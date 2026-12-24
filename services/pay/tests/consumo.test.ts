@@ -37,6 +37,7 @@ function efeitoDe(montagem: Montagem, activo = true): { efeito: ReturnType<typeo
   const efeito = criarEfeito({
     activo,
     emissao: montagem.emissao,
+    reconciliar: async () => undefined,
     relatar: (o) => outcomes.push(o),
     alertar: (a) => outcomes.push(`alerta:${a}`),
   });
