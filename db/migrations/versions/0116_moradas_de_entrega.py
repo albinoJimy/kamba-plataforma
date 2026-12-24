@@ -34,10 +34,18 @@ entrega; os dois prazos sao *proposta* e vivem no COM. Apaga-as o *job* da reten
 Nunca com botoes, lista, *template* ou imagem, e com o texto ate ao tecto da Meta para esse
 corpo. O `kamba_app` insere-a com o resto do conteudo, e nao a muda.
 
+## A leitura do dono
+
+O `audit_log` ganha `order.address_view`: o dono viu a morada de uma encomenda, em claro.
+Escreve-a o `kamba_identity` na transaccao da decifra, com o `order_id` e nunca a morada.
+O `order.contact_view` nao a descrevia: esse e o telefone, mascarado.
+
 ## O `downgrade`
 
-Larga a coluna (uma resposta por entregar sai como texto) e a tabela, e as moradas perdem-se. **Recusa** se alguma ainda serve uma encomenda por
-entregar: a loja ficava sem saber onde a levar. Desliga-se antes a `COM_MORADA_DE_ENTREGA`.
+Larga a coluna (uma resposta por entregar sai como texto) e a tabela, e as moradas
+perdem-se. **Recusa** se alguma ainda serve uma encomenda por entregar, porque a loja ficava
+sem saber onde a levar, e se ha linhas de `order.address_view`, que o dominio anterior nao
+aceita. Desliga-se antes a `COM_MORADA_DE_ENTREGA`.
 """
 
 from __future__ import annotations
@@ -57,6 +65,49 @@ TABELA = "platform.delivery_addresses"
 RESPOSTAS = "platform.agent_replies"
 ENCOMENDAS = "platform.orders_mirror"
 
+AUDIT_LOG = "platform.audit_log"
+RESTRICAO_DA_ACCAO = "audit_log_action"
+
+#: O dominio da accao da `0111` (vinte e seis), e o de agora, com a nova no fim. Por extenso,
+#: porque o *gate* 3b le a revisao sem a correr (a licao da `0006`).
+LITERAIS_DE_ACCAO_0111 = (
+    "'price.update', 'stock.adjust', 'payment.manual_confirm', "
+    "'access.conversation', 'batch.run', 'breakglass.open', 'audit.read', "
+    "'privacy.dsar_recusado', 'privacy.dsar_rectificado', "
+    "'retention.hold_aplicado', 'retention.hold_levantado', "
+    "'order.refund_record', "
+    "'review.acesso', 'review.recusa', "
+    "'llm.orcamento_zerado', 'llm.orcamento_reposto', "
+    "'trust.tecto', "
+    "'secret.rotate', 'secret.revoke', "
+    "'order.contact_view', "
+    "'privacy.telefones_exportados', "
+    "'breakglass.close', "
+    "'breakglass.action', "
+    "'settings.update', "
+    "'refund.decide', "
+    "'bank_entry.settle'"
+)
+LITERAIS_DE_ACCAO = (
+    "'price.update', 'stock.adjust', 'payment.manual_confirm', "
+    "'access.conversation', 'batch.run', 'breakglass.open', 'audit.read', "
+    "'privacy.dsar_recusado', 'privacy.dsar_rectificado', "
+    "'retention.hold_aplicado', 'retention.hold_levantado', "
+    "'order.refund_record', "
+    "'review.acesso', 'review.recusa', "
+    "'llm.orcamento_zerado', 'llm.orcamento_reposto', "
+    "'trust.tecto', "
+    "'secret.rotate', 'secret.revoke', "
+    "'order.contact_view', "
+    "'privacy.telefones_exportados', "
+    "'breakglass.close', "
+    "'breakglass.action', "
+    "'settings.update', "
+    "'refund.decide', "
+    "'bank_entry.settle', "
+    "'order.address_view'"
+)
+
 CIFRAS = ("bairro_enc", "referencia_enc", "pin_enc")
 LEITURA_DA_APP = (
     "address_id", "tenant_id", "contact_id", "zona_id", "tem_bairro", "tem_referencia", "tem_pin",
@@ -66,7 +117,22 @@ INSERT_DA_IDENTIDADE = ("tenant_id", "contact_id", "zona_id", *CIFRAS, "dek_id",
 UPDATE_DA_IDENTIDADE = ("contact_id", "zona_id", *CIFRAS, "dek_id", "mexido_at", "expira_at")
 
 
+def _trocar_a_accao(literais: str) -> None:
+    """Troca o dominio da accao com o `FORCE` desligado, que senao a validacao nao via as linhas."""
+    op.execute(f"ALTER TABLE {AUDIT_LOG} NO FORCE ROW LEVEL SECURITY")
+    op.execute(f"ALTER TABLE {AUDIT_LOG} DROP CONSTRAINT {RESTRICAO_DA_ACCAO}")
+    op.execute(
+        f"""
+        ALTER TABLE {AUDIT_LOG}
+          ADD CONSTRAINT {RESTRICAO_DA_ACCAO}
+          CHECK (action IN ({literais}))
+        """
+    )
+    op.execute(f"ALTER TABLE {AUDIT_LOG} FORCE ROW LEVEL SECURITY")
+
+
 def upgrade() -> None:
+    _trocar_a_accao(LITERAIS_DE_ACCAO)
     op.execute(
         f"""
         CREATE TABLE {TABELA} (
@@ -144,7 +210,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # Com o `FORCE`, o dono ve zero linhas e a guarda passava sempre (KAM-050).
-    for tabela in (TABELA, ENCOMENDAS):
+    for tabela in (TABELA, ENCOMENDAS, AUDIT_LOG):
         op.execute(f"ALTER TABLE {tabela} NO FORCE ROW LEVEL SECURITY")
     linhas = (
         op.get_bind()
@@ -155,13 +221,24 @@ def downgrade() -> None:
         )
         .scalar_one()
     )
-    for tabela in (TABELA, ENCOMENDAS):
+    vistas = (
+        op.get_bind()
+        .exec_driver_sql(f"SELECT count(*) FROM {AUDIT_LOG} WHERE action = 'order.address_view'")
+        .scalar_one()
+    )
+    for tabela in (TABELA, ENCOMENDAS, AUDIT_LOG):
         op.execute(f"ALTER TABLE {tabela} FORCE ROW LEVEL SECURITY")
     if linhas:
         raise RuntimeError(
             f"downgrade recusado: ha {linhas} encomendas por entregar com morada, "
             "e a loja ficava sem saber onde as levar"
         )
+    if vistas:
+        raise RuntimeError(
+            f"downgrade recusado: ha {vistas} linhas de audit_log com order.address_view, e o "
+            "audit_log e append-only: exporte a cadeia e decida o que lhes fazer antes de descer"
+        )
+    _trocar_a_accao(LITERAIS_DE_ACCAO_0111)
     op.execute(f"REVOKE INSERT (pede_localizacao) ON {RESPOSTAS} FROM kamba_app")
     op.execute(
         f"ALTER TABLE {RESPOSTAS} DROP CONSTRAINT agent_replies_localizacao_ck, "

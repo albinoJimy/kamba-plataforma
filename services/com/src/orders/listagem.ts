@@ -242,6 +242,14 @@ export function comoVista(
     ...((linha["levantamento_ponto_nome"] ?? null) === null
       ? {}
       : { levantamentoPonto: String(linha["levantamento_ponto_nome"]) }),
+    ...((linha["entrega_zona_nome"] ?? null) === null
+      ? {}
+      : {
+          entrega: {
+            zona: String(linha["entrega_zona_nome"]),
+            taxaMinor: BigInt(String(linha["entrega_minor"])),
+          },
+        }),
   };
 }
 

@@ -202,7 +202,7 @@ import { provasEmFalta, type ProvasNaBase, type RespostaDoPedido } from "@kamba/
 import { csp } from "../pagina.ts";
 import { enderecoDoPedido } from "../rotas.ts";
 import type { LeitorDoCanal } from "./canal.ts";
-import { ESTADOS_DA_ENCOMENDA, type Comercio, type EstadoDaEncomenda } from "./comercio.ts";
+import { ESTADOS_DA_ENCOMENDA, type Comercio, type Encomenda, type EstadoDaEncomenda } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
 import { rotasDosPontos, type PontosDoPainel } from "./pontos.ts";
 import { rotasDasDevolucoes, type DevolucoesDoPainel } from "./devolucoes.ts";
@@ -925,31 +925,40 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   // `audit_log` em nome do dono. A encomenda lê-se primeiro (sem auditoria), e só
   // depois o contacto: uma encomenda que não existe não chega ao COM do
   // contacto. Fora da regra, ou de outro tenant, é o mesmo 404.
-  app.post("/painel/encomendas/:id/contacto", async (c) => {
-    metricas.pedido("contacto");
+  // **A morada segue a mesma regra** (KAM-395), e só muda o que se pede ao COM.
+  for (const dado of ["contacto", "morada"] as const) app.post(`/painel/encomendas/:id/${dado}`, async (c) => {
+    metricas.pedido(dado);
     const n = nonce();
     const sessao = await sessaoDe(c.req.header("cookie"));
     if (sessao === null) {
-      falhou("contacto", "sem_sessao");
+      falhou(dado, "sem_sessao");
       return html(paginaSemSessao(n), 401, n);
     }
     const sitio = c.req.header("sec-fetch-site");
     if (sitio !== undefined && sitio !== "same-origin") {
-      falhou("contacto", "invalido");
+      falhou(dado, "invalido");
       return html(paginaNaoEncontrada(n), 403, n, sessao.renovar);
     }
     const id = c.req.param("id").toLowerCase();
     const lida = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
       ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
       : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
-    const r = lida.tipo === "ok" ? await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id) : lida;
-    if (lida.tipo === "ok" && r.tipo === "ok") {
-      // Sem identificadores nem máscara: só o desfecho (`OBS-I`).
-      log?.info({ outcome: "painel_contacto_mostrado" });
-      return html(paginaDaEncomenda(n, lida.valor, r.valor), 200, n, sessao.renovar);
+    const mostrar = async (e: Encomenda) => {
+      if (dado === "contacto") {
+        const r = await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
+        return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor) : r;
+      }
+      const r = await comercio.moradaDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
+      return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor) : r;
+    };
+    const r = lida.tipo === "ok" ? await mostrar(lida.valor) : lida;
+    if (typeof r === "string") {
+      // Sem identificadores, máscara nem morada: só o desfecho (`OBS-I`).
+      log?.info({ outcome: dado === "contacto" ? "painel_contacto_mostrado" : "painel_morada_mostrada" });
+      return html(r, 200, n, sessao.renovar);
     }
     const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
-    falhou("contacto", indisponivel ? "indisponivel" : "nao_encontrado");
+    falhou(dado, indisponivel ? "indisponivel" : "nao_encontrado");
     return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
   });
 

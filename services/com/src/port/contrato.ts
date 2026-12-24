@@ -432,6 +432,8 @@ export interface OrderView extends OrderRef {
   readonly criadoAt: string;
   /** O ponto onde se levanta, pelo nome que tinha nesse dia (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
+  /** A zona da entrega, pelo nome que tinha nesse dia, e a taxa, já dentro do `totalMinor` (KAM-395). */
+  readonly entrega?: { readonly zona: string; readonly taxaMinor: bigint };
 }
 
 export interface OrderFilter {

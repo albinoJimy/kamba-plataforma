@@ -126,6 +126,12 @@ const LIGACOES_DA_IDENTIDADE = 4;
  */
 const ESPERA_POR_LIGACAO_MS = 5_000;
 
+/**
+ * Quanto uma instrução da identidade pode demorar (KAM-395). ***Proposta***. O cliente espera
+ * pela resposta enquanto a morada se guarda, e quatro pedidos presos enchiam o conjunto.
+ */
+const PRAZO_DA_INSTRUCAO_DE_IDENTIDADE_MS = 2_000;
+
 /** A variável que diz o ambiente. O domínio é o `AMBIENTES` do `secrets`. */
 export const VARIAVEL_DO_AMBIENTE = "KAMBA_ENV";
 
@@ -332,6 +338,7 @@ async function montarIdentidade(): Promise<{ contactos: LeitorDeContactos; cofre
     connectionString: urlDaIdentidade,
     max: LIGACOES_DA_IDENTIDADE,
     connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
+    statement_timeout: PRAZO_DA_INSTRUCAO_DE_IDENTIDADE_MS,
     application_name: "com:identidade",
   });
   // Uma ligação que cai não pode derrubar o processo: inactiva, o `pg` emite

@@ -818,6 +818,19 @@ dominios_historicos:
       descida recusa-se se houver linhas com uma das duas, porque o audit_log e
       append-only e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem
       o caminho desta entrada.
+  - revisao: "db/migrations/versions/0116_moradas_de_entrega.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-395"
+    data: "2026-12-24"
+    razao: >-
+      A 0116 (KAM-395) acrescenta ao dominio order.address_view, o dono viu a
+      morada de uma encomenda, em claro, e o dicionario §3.2 passa a declarar
+      vinte e sete (emenda deste ticket). O upgrade escreve as vinte e sete; o
+      downgrade repoe as vinte e seis da 0111, e e essa declaracao que esta
+      entrada cobre. O passo de descida recusa-se se houver linhas com ela,
+      porque o audit_log e append-only e nenhum papel tem DELETE. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0070_canal_do_dono.py"
     tabela: "owner_actions"
     coluna: "tipo"

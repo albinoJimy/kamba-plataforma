@@ -417,6 +417,10 @@ LEMBRETES = "services/com/src/lembretes"
 REV_CARRINHOS_GUARDADOS = _revisao_por_glob("*_carrinhos_guardados.py")
 CARRINHOS = "services/com/src/carrinhos"
 GUARDADO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/guardado.py"
+#: KAM-395: a morada de entrega, com o numero provisorio como as de cima.
+REV_MORADAS = _revisao_por_glob("*_moradas_de_entrega.py")
+MORADAS = "services/com/src/moradas"
+ENTREGA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/entrega.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -5913,8 +5917,8 @@ MUTACOES = [
     # (achado 4); o ensaio que a mata chama o `create_order` com um botao que
     # nao cita o carrinho do estado.
     ('grafo: a apresentacao volta a sair so pelo compose', AG_VEN_ENVIO,
-     "            com_apresentacao(deps, estado, texto),",
-     "            texto,",
+     "        final = com_apresentacao(deps, estado, texto)",
+     "        final = texto",
      AGR_UNIT),
     # As arestas da linha 34 e o ramo `degraded` da 37 passam ao lado do
     # `compose`, pelo que uma conversa que comece por um texto estatico nunca
@@ -9497,6 +9501,57 @@ MUTACOES = [
      "    guardado = larga and (vivo or as_escuras) and await largar(\n",
      "    guardado = larga and await largar(\n",
      "agr_unit"),
+    # ------------------------------ KAM-395 (morada de entrega)
+    #
+    # Duas por usar do mesmo cliente: o pin nao saberia a qual se juntar.
+    ("morada: um contacto fica com duas por usar", REV_MORADAS,
+     "CREATE UNIQUE INDEX delivery_addresses_por_usar_uq",
+     "CREATE INDEX delivery_addresses_por_usar_uq",
+     "tests"),
+    # `test_validacao_sem_morada_que_sirva_nao_ha_encomenda`.
+    ("morada: a encomenda nasce sem ela", "services/com/src/orders/create_order.ts",
+     'if (moradaId === undefined) return !(exigida && entregaModo === "entrega");',
+     "if (moradaId === undefined) return true;",
+     "tests_entrada"),
+    # O mesmo ensaio, com a de outra zona e a de outro contacto.
+    ("morada: serve a de outra pessoa", f"{MORADAS}/encomenda.ts",
+     "AND contact_id = $3 AND zona_id = $4",
+     "AND ($3::uuid IS NOT NULL OR $4::uuid IS NOT NULL)",
+     "tests_entrada"),
+    # `test_timeout_uma_morada_vencida_nao_serve_e_pede_se_outra`.
+    ("morada: uma vencida ainda serve", f"{MORADAS}/encomenda.ts",
+     "AND order_id IS NULL AND expira_at > now() AND (tem_referencia OR tem_pin)",
+     "AND order_id IS NULL AND (tem_referencia OR tem_pin)",
+     "tests_entrada"),
+    # `test_caminho_feliz_a_encomenda_leva_a_morada_cifrada_e_o_dono_le_a`.
+    ("morada: nao fica presa a encomenda", "services/com/src/orders/create_order.ts",
+     "  if (morada?.id !== undefined) await ligarMorada(e, morada.id, estado.orderId);\n",
+     "",
+     "tests_entrada"),
+    ("morada: o Assistente le-a em claro", f"{MORADAS}/moradas.ts",
+     'if (actor.kind !== "dono" || !eUuid(orderId))',
+     "if (!eUuid(orderId))",
+     "tests_entrada"),
+    # `test_validacao_um_bairro_de_outra_zona_diz_qual_e`: cobrava a taxa errada.
+    ("morada: o bairro de outra zona passa calado", f"{MORADAS}/moradas.ts",
+     'if (lido.resultado === "uma" && lido.zona.id !== zona.id) {',
+     'if (lido.resultado === "uma" && lido.zona.id === "") {',
+     "tests_entrada"),
+    # `test_da_modalidade_a_encomenda`: o que o cliente escreveu ia a janela do modelo.
+    ("morada: o texto dela fica na janela", ENTREGA_NO_AGR,
+     '**({"messages": _mascarar(estado)} if textos else {})}',
+     "}",
+     AGR_UNIT),
+    # `test_fora_das_zonas` e `test_uma_so_zona_e_o_cliente_diz_que_e_noutro_sitio`.
+    ("morada: fora das zonas nao se diz", ENTREGA_NO_AGR,
+     "        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)\n    if falta in",
+     "        return _sem_zona(recusou=True), ()\n    if falta in",
+     AGR_UNIT),
+    # `test_o_pin_e_o_texto_a_seguir_sao_a_mesma_morada`, com o pin primeiro.
+    ("morada: o texto depois do pin perde-se", ENTREGA_NO_AGR,
+     "        and _e_de_morada(texto)\n    ):\n        # O pin chegou primeiro",
+     "        and not texto\n    ):\n        # O pin chegou primeiro",
+     AGR_UNIT),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
@@ -10920,6 +10975,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_consulta_da_encomenda",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
     "test_carrinho_guardado",
+    # KAM-395: idem, para as mutacoes `morada:` do AGR.
+    "test_entrega_ao_domicilio",
 )
 
 

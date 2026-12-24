@@ -146,6 +146,10 @@ ACCOES = (
     # extensao por migracao, com a mesma recusa no `downgrade`.
     "refund.decide",
     "bank_entry.settle",
+    # A vigesima setima, da revisao das moradas (KAM-395): o dono viu a morada de uma
+    # encomenda, em claro. Escreve-a o `kamba_identity` na transaccao da decifra, como o
+    # `order.contact_view`, e com a mesma recusa no `downgrade`.
+    "order.address_view",
 )
 
 #: O dominio de `actor_type`.
