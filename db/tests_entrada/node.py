@@ -214,13 +214,26 @@ class Processo:
                 pass
             self._aberto = None
 
-    def parar(self) -> str:
+    def matar(self) -> None:
+        """`SIGKILL`: morre a meio, sem fechar nada."""
+        if self.contentor is not None:
+            subprocess.run(["docker", "kill", "--signal", "KILL", self.contentor], capture_output=True)
+        else:
+            self.popen.kill()
+        self.popen.wait(timeout=60)
+        self._fechar()
+
+    def pedir_que_pare(self) -> None:
+        """`SIGTERM`, sem esperar por ele."""
         if self.contentor is not None:
             subprocess.run(
                 ["docker", "kill", "--signal", "TERM", self.contentor], capture_output=True
             )
         else:
             self.popen.terminate()
+
+    def parar(self) -> str:
+        self.pedir_que_pare()
         try:
             self.popen.wait(timeout=60)
         except subprocess.TimeoutExpired:

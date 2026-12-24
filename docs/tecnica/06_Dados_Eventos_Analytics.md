@@ -286,7 +286,7 @@ WHERE l.ocorrido_em > now() - interval '24 hours' AND l.registado_em < now() - i
   AND l.envelope->'finalidades' ? s.finalidade       -- só quem devia receber (roteamento por finalidade)
   AND c.event_id IS NULL AND d.event_id IS NULL;
 ```
-  A segunda metade traz os pares cujas entradas na DLQ estão **todas** `reprocessada`, sem registo de consumo, dentro de 24 h contadas do `resolvido_at`. Uma entrada `aberta` ou `descartada` trava a reposição. Antes de re-enfileirar larga-se o *job* acabado anterior à resolução, porque o BullMQ ignora o `add` de um `jobId` que ainda conhece.
+  A segunda metade traz os pares cujas entradas na DLQ estão **todas** `reprocessada`, sem registo de consumo, dentro de 24 h contadas do `resolvido_at`. Uma entrada `aberta` ou `descartada` trava a reposição. Antes de re-enfileirar larga-se o *job* acabado anterior à resolução, porque o BullMQ ignora o `add` de um `jobId` que ainda conhece. Num evento perdido larga-se só o *job* **falhado** (KAM-464): um trabalho interrompido a meio duas vezes, pela morte do processo, é dado por falhado pelo BullMQ sem passar pelo consumidor, e por isso sem consumo nem DLQ.
 - **Arquivo `events_log`:** mensal, imutável, base da reconstrução (§11–§12):
 ```sql
 CREATE TABLE events_log (

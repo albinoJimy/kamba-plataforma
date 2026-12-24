@@ -473,6 +473,24 @@ class TestReprocessar(ComConsumidor):
         self.assertEqual(self.fila.pendentes(self.nome_da_fila(identificador)), 0)
         self.assertEqual(self.efeitos(), 1, "o efeito repetiu-se")
 
+    def test_um_falhado_sem_consumo_nem_entrada_na_dlq_volta_a_fila(self) -> None:
+        """KAM-464: o BullMQ da por falhado, sem chamar o consumidor, o trabalho interrompido duas vezes.
+
+        O estado e o mesmo de uma entrada que nunca se gravou, e e assim que aqui se
+        chega a ele: esperar por duas trancas caducadas levava dois minutos.
+        """
+        identificador = self._mandar_a_dlq()
+        self.cursor.execute("DELETE FROM platform.events_dlq WHERE event_id = %s", (identificador,))
+        self._repor()
+        self.assertEqual(
+            self.fila.pendentes(self.nome_da_fila(identificador)), 1,
+            f"o evento perdido ficou preso no job falhado{self.diagnostico()}",
+        )
+        reparado = self.lancar_consumidor("reparado", KAMBA_CON_EFEITO="conta")
+        self.assertTrue(self.esperar_arranque(reparado), self.diagnostico())
+        self.assertTrue(esperar_por(lambda: self.consumidos() == 1, ESPERA), self.diagnostico())
+        self.assertEqual(self.efeitos(), 1)
+
     def test_uma_passagem_a_mais_nao_entrega_outra_vez_nem_repoe_o_que_voltou_a_falhar(self) -> None:
         """Entre a reposicao e o efeito passa uma escada inteira, e o reconciliador nao pára.
 

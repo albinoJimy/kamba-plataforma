@@ -557,7 +557,7 @@ describe("o reconciliador", () => {
     );
   });
 
-  it("larga o job que foi à DLQ só quando a entrada foi mandada reprocessar (KAM-429)", async () => {
+  it("larga o job acabado antes da resolução (KAM-429), e num evento perdido só o falhado (KAM-464)", async () => {
     const bd = new BdFalsa();
     const filas = new FilasEmMemoria();
     const resolvida = "2026-12-22T10:00:00.000Z";
@@ -567,7 +567,11 @@ describe("o reconciliador", () => {
       { ...linha, event_id: "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d45", reprocessada_at: null },
     ];
     const resultado = await reporUmaVez({ bd, filas });
-    assert.deepEqual(filas.largados, [[`evt.${CONSUMER}.p3`, EVENTO, new Date(resolvida)]]);
+    assert.deepEqual(filas.largados, [
+      [`evt.${CONSUMER}.p3`, EVENTO, new Date(resolvida)],
+      // A época: nenhum concluído é anterior a ela, e um falhado larga-se sempre.
+      [`evt.${CONSUMER}.p3`, "0192f1c4-7b1e-7d2a-9c3e-5a1f0b6e2d45", new Date(0)],
+    ]);
     assert.equal(resultado.repostos, 2);
   });
 
