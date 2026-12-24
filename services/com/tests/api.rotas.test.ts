@@ -20,6 +20,7 @@ import {
 import { createApp } from "../src/app.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import { erro } from "../src/port/index.ts";
+import { Logger } from "@kamba/core-ts/logger";
 
 const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CREDENCIAL = "ensaio-rotas";
@@ -64,7 +65,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/get-import", "obterImportacao", {}],
 ];
 
-/** O COM com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
+/** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
 function montar() {
   const chamadas: string[] = [];
   const duplo = (prefixo: string, extra: Record<string, unknown> = {}): unknown =>
@@ -77,12 +78,14 @@ function montar() {
               return erro("NOT_FOUND");
             },
     });
+  const log = new Logger("com", { destino: { write: () => true } });
   const api: DependenciasDaApi = {
+    log,
     credencial: CREDENCIAL,
     operacoes: duplo("", { porta: duplo("porta.") }) as OperacoesDoCom,
     definicoes: duplo("definicoes.") as OperacoesDasDefinicoes,
   };
-  return { aplicacao: createApp(undefined, api), chamadas };
+  return { aplicacao: createApp(log, api), chamadas };
 }
 
 test("KAM-431: o COM serve exactamente estas rotas", () => {

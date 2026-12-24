@@ -1688,9 +1688,9 @@ type ModoDoDuplo = "recusa" | "sonda";
  * As operacoes do COM, em duplo, com o registo do `ctx` de cada chamada.
  *
  * A forma e a de `services/com/tests/api.interna.test.ts` — a porta mais o
- * `proposeCart` e o `createOrder` das operacoes — e nao se reinventa. As nove
- * rotas chamam **nove** operacoes (o `despachar` chama cinco da porta e quatro
- * das operacoes: as duas da saga e as duas do painel do KAM-099); os restantes
+ * `proposeCart` e o `createOrder` das operacoes — e nao se reinventa. Cada rota
+ * chama **uma** operacao, da porta, das operacoes ou das definicoes (a tabela
+ * `TRATADORES` do `api/interna.ts`, conferida pelo `api.rotas.test.ts`); os restantes
  * metodos da porta nao se duplicam, porque um duplo que nada chama e codigo que
  * ninguem mede.
  *
