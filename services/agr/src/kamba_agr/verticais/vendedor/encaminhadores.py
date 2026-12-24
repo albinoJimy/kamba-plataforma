@@ -44,6 +44,7 @@ from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...validador.render import PREFIXO_DO_CARRINHO
 from .apoio import _botao_do_turno, _opcao_do_turno
 from .arestas import INTENCOES, STALE_CONFIRMATION, VEREDICTOS_DE_GUARDA
+from .cancelamento import diz_qual_cancelar
 from .degradado import intencoes
 from .leitura import _texto_do_turno, nao_quer_cancelar, pediu_cancelamento
 from .textos import BOTAO_CANCELAR
@@ -172,8 +173,9 @@ def r_intent(estado: dict[str, Any]) -> str:
     return CHAVE_DA_INTENCAO[intencao]
 
 
-def _fala_de_cancelar(texto: str) -> bool:
-    return pediu_cancelamento(texto) or nao_quer_cancelar(texto)
+def _fala_de_cancelar(estado: dict[str, Any]) -> bool:
+    texto = _texto_do_turno(estado)
+    return pediu_cancelamento(texto) or nao_quer_cancelar(texto) or diz_qual_cancelar(estado)
 
 
 def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
@@ -188,7 +190,7 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
     if (
         _botao_do_turno(estado) == BOTAO_CANCELAR
         # KAM-460: escrito, tambem ja largou o carrinho, e a encomenda que continua tem de se dizer.
-        or (intencao == "outro" and _fala_de_cancelar(_texto_do_turno(estado)))
+        or (intencao == "outro" and _fala_de_cancelar(estado))
         or estado.get("escolha_do_turno")
     ):
         # As opcoes a mostrar outra vez (KAM-458) tambem nao precisam de modelo.

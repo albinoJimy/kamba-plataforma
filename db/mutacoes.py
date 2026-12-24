@@ -6042,6 +6042,11 @@ MUTACOES = [
      'nome = "quer_cancelar_o_pedido" if pedido.get("quer") else',
      'nome = "quer_cancelar_o_pedido" if True else',
      AGR_UNIT),
+    # KAM-460. No telefone, a referencia escrita a seguir ao «cancelar» perdia o cancelamento.
+    ('KAM-460: a referencia a seguir ao cancelar volta a consulta', AG_VEN_CLASSIFICACAO,
+     '        if not botao and diz_qual_cancelar(estado):',
+     '        if False:',
+     AGR_UNIT),
     # KAM-461. «quero a azul», na lista de tirar, tirava a azul.
     ('KAM-461: quero a azul volta a tirar o artigo', AG_VEN_FRASES,
      'return pedir("remover" if directa and escolher == "remover" else "duvidar", sku)',

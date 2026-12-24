@@ -67,6 +67,8 @@ def medir_o_cancelar():
     exigir_o_texto("uma referencia que nao existe", r, "o encontro o pedido ZZZZ9999", True)
     r = escrever(cliente, "quero cancelar a minha encomenda")
     exigir_o_texto("sem encomenda nenhuma", r, "o encontro nenhum pedido seu por concluir", True)
+    r = escrever(cliente, "ZZZZ9999")
+    exigir_o_texto("so a referencia, a seguir ao cancelar", r, "o encontro o pedido ZZZZ9999", True)
     exigir("nenhuma encomenda", encomendas(cliente) == 0, "a medicao criou uma encomenda")
 '''
 
