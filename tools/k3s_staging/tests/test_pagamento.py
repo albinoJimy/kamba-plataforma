@@ -70,7 +70,7 @@ class No:
         self.cobrancas.append([METODOS[meio], "emitida"])
         if self.defeito != "sem instrucoes":
             self.saidas.append("Pague em numerário na loja, quando for levantar o seu pedido." if meio == "numerario_loja"
-                               else f"Transfira para a conta. Pedido {NUMERO}")
+                               else "Transfira para a conta. Valor a transferir: 3 000 Kz")
 
     def receber(self, mensagem) -> None:
         self.opcoes = []
@@ -93,6 +93,7 @@ class No:
                 self.cobrar("transferencia")
         elif self.numerario["valor"] or self.defeito == "muda para o desligado":
             self.texto = "A forma de pagamento deste pedido passou a ser transferência bancária."
+            self.saidas.append(self.texto)
             self.cobrar(meio)
         else:
             self.texto = "Essa forma de pagamento já não está disponível."

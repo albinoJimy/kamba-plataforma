@@ -122,12 +122,14 @@ def comprar_e_mudar(cliente):
            "o cliente nao recebeu como pagar")
 
     antes = um("/*q:relogio*/ SELECT clock_timestamp();")
-    r = tocar_no_id(cliente, toques["transferencia"])
+    tocar_no_id(cliente, toques["transferencia"])
     certo, feitas = esperar_por(cliente, "transferencia", [("cod", "cancelada"), ("manual", "emitida")])
-    exigir("mudar de meio", certo and "passou a ser transfer" in r["texto"],
-           "a primeira nao ficou anulada com a segunda emitida", reply_id=r["id"], encomendas=feitas)
+    # As instrucoes saem por evento, e podem ser ja a ultima mensagem: procura-se em todas.
+    disse = bool(saida_com(cliente, "passou a ser transfer", antes))
+    exigir("mudar de meio", certo and disse, "a primeira nao ficou anulada com a segunda emitida, ou nao o disse",
+           disse=disse, encomendas=feitas)
     numero = feitas[0][0]
-    exigir("as instrucoes novas", bool([t for t in saida_com(cliente, numero, antes) if "na loja, quando" not in t]),
+    exigir("as instrucoes novas", bool(saida_com(cliente, "Valor a transferir:", antes)),
            "o cliente nao recebeu os dados do meio novo")
     return numero
 
@@ -147,7 +149,8 @@ def medir_o_meio():
         r = tocar_no_id(cliente, "forma:numerario_loja:" + numero)
         ficou = do_cliente(cliente)
         exigir("o meio desligado", ficou[0][1] == "transferencia" and len(ficou[0][2]) == 2 and
-               "passou a ser" not in r["texto"], "mudou para um meio desligado", reply_id=r["id"], encomendas=ficou)
+               "n\u00e3o est\u00e1 dispon" in r["texto"], "mudou para um meio desligado, ou nao o disse", reply_id=r["id"],
+               encomendas=ficou)
 
         escrever(cliente, "ja paguei")
         desde = um("/*q:relogio*/ SELECT clock_timestamp();")
