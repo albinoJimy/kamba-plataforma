@@ -3840,7 +3840,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
           orderId: casoDo(tenant), numeroPublico: marcadorDo(tenant), estado: "paga", version: 1,
           entregaModo: "levantamento", criadoAt: "2026-12-24T10:00:00.000Z",
           linhas: [{ sku: "s", nome: marcadorDo(tenant), qty: 1 }], preparacao: null, prepara: true, falta: null,
-          porDevolverMinor: 0n,
+          semEle: [], porDevolverMinor: 0n, devolvidoMinor: 0n,
         };
         return { tipo: "ok", valor: { encomendas: [encomenda], haMais: false, conferencia: true, prazoHoras: 24 } };
       },

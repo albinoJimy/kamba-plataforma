@@ -611,6 +611,11 @@ export const INVENTARIO: readonly Entrada[] = [
       "Ficticio, do intervalo +244 999 (KAM-397)",
   },
   {
+    ficheiro: "services/agr/tests/test_preparacao_da_encomenda.py",
+    ocorrencias: 2,
+    razao: "o contacto publico da loja no aviso de encomenda pronta. Ficticio, do intervalo +244 999 (KAM-406)",
+  },
+  {
     ficheiro: "services/com/tests/levantamento.test.ts",
     ocorrencias: 3,
     razao:

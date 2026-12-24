@@ -38,7 +38,7 @@ PONTO = {
     "id": "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d",
     "nome": "Loja da Mutamba",
     "endereco": "Rua Rainha Ginga 12, Luanda",
-    "contactoPublico": "+244923000111",
+    "contactoPublico": "+244999000406",
     "horario": ["08:00-18:00"] * 5 + ["08:00-13:00", ""],
     "prontoDesde": "2026-12-24T10:00:00.000Z",
 }
@@ -46,7 +46,7 @@ AS_LINHAS_DO_PONTO = (
     "Levantar em: Loja da Mutamba\n"
     "Morada: Rua Rainha Ginga 12, Luanda\n"
     "Horário: segunda a sexta das 08h00 às 18h00; sábado das 08h00 às 13h00; domingo fechado\n"
-    "Contacto da loja: +244 923 000 111"
+    "Contacto da loja: +244 999 000 406"
 )
 
 
