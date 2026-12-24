@@ -317,6 +317,23 @@ class TestQuemNaoConfirma(_ComDuasPessoas):
         self._nao_mexe(self.comprador, tratada=True)
         self.assertEqual(self.dito(self.comprador, sp.NAO_ESPERA), 1)
 
+    def test_quem_comprou_em_numerario_sem_dizer_que_pagou_tambem_nao(self) -> None:
+        cobranca, numero = self.em_numerario()
+        self.semente.execute(
+            "SELECT contact_id::text FROM platform.orders_mirror WHERE tenant_id = %s AND numero_publico = %s",
+            (self.tenant, numero),
+        )
+        comprou = self.semente.fetchone()[0]
+        self.criar_confirmador(self.tenant, comprou, papel="funcionario", segunda=True)
+        self.conversas[comprou] = self.conversa(comprou)
+        alvo = pm.numerario_do_pedido(self.app, self.tenant, self.dono, numero).pendente
+        self.dono_confirma(pendente=alvo)
+        self.assertEqual(self.dito(comprou, sp.PEDIDO_A_SEGUNDA_EM_NUMERARIO, numero), 0)
+        antes = self.fases(cobranca)
+        self.assertTrue(self.escreve(f"{numero} {KZ}", comprou))
+        self.assertEqual(self.dito(comprou, sp.NAO_ESPERA, numero), 1)
+        self.assertEqual((self.estado(cobranca), self.fases(cobranca)), ("pendente_confirmacao", antes))
+
     def test_antes_de_o_dono_confirmar_nao_ha_nada_a_confirmar(self) -> None:
         self._declarar("wamid.paguei")
         self._nao_mexe(self.segundo, tratada=True)

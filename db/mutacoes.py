@@ -9473,7 +9473,7 @@ MUTACOES = [
      "WHERE p.tenant_id = %s AND p.contact_id = %s AND p.ativo AND p.pode_segunda_aprovacao",
      "WHERE p.tenant_id = %s AND p.contact_id = %s AND p.pode_segunda_aprovacao",
      "tests_agr"),
-    # `test_quem_comprou_nao_confirma_nem_e_avisado`: a base rejeitava e o cliente pagava a ronda.
+    # `test_quem_comprou_em_numerario_sem_dizer_que_pagou_tambem_nao`: a base rejeitava e o cliente pagava a ronda.
     ("segunda pessoa: quem comprou ve o proprio pedido a espera", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
      "AND p.actor_contact_id <> %s AND o.contact_id <> %s ",
      "AND p.actor_contact_id <> %s AND %s::uuid IS NOT NULL ",
