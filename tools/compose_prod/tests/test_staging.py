@@ -106,6 +106,13 @@ class TestArranque(unittest.TestCase):
         for flag in ("KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"):
             self.assertIn(f"{flag}: ligada", job)
 
+    def test_a_flag_da_identificacao_do_cliente_e_a_mesma_em_quem_a_le(self):
+        """KAM-394: o AGR sem o COM, ou o COM sem o cofre, deixava todas as encomendas por criar."""
+        servicos = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")}
+        self.assertEqual({a.get("KAMBA_IDENTIFICACAO_DO_CLIENTE") for a in servicos.values()}, {"ligada"})
+        for variavel in ("KAMBA_COM_IDENTITY_DB_URL", "KAMBA_SECRET_KEK_CONTACT_DEK"):
+            self.assertIn(variavel, servicos["com"])
+
     def test_o_compose_da_o_que_o_arranque_exige(self):
         for servico, ler in arranque.EXIGIDO.items():
             with self.subTest(servico):

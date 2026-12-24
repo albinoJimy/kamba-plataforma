@@ -97,11 +97,41 @@ export const ESTADOS_COM_CONTACTO: readonly EstadoDaEncomenda[] = [
   "entrega_falhada",
 ];
 
-/** O contacto de uma encomenda, como o COM o devolve: **só** a máscara. */
+/** O que o cliente disse de si (KAM-394). Os números vêm mascarados, como o do WhatsApp. */
+export interface DadosDoCliente {
+  readonly nome: string | null;
+  readonly outroNumeroMascarado: string | null;
+  readonly segundoContactoMascarado: string | null;
+  readonly nif: string | null;
+  readonly email: string | null;
+  readonly observacoes: string | null;
+}
+
+/** O contacto de uma encomenda, como o COM o devolve: do telefone, **só** a máscara. */
 export interface ContactoDaEncomenda {
   readonly orderId: string;
   /** `••• ••• 789`, ou `null` se a encomenda não tem telefone a mostrar. */
   readonly telefoneMascarado: string | null;
+  /** Ausente com a `KAMBA_IDENTIFICACAO_DO_CLIENTE` desligada no COM; `null` se não disse nada. */
+  readonly dados?: DadosDoCliente | null;
+}
+
+/** Os dados do cliente do corpo do COM, ou `undefined` se um número não vier mascarado. */
+function dadosDoCliente(bruto: unknown): DadosDoCliente | null | undefined {
+  if (bruto === null) return null;
+  if (typeof bruto !== "object") return undefined;
+  const b = bruto as Record<string, unknown>;
+  const texto = (chave: keyof DadosDoCliente): string | null => (typeof b[chave] === "string" ? b[chave] : null);
+  const dados: DadosDoCliente = {
+    nome: texto("nome"),
+    outroNumeroMascarado: texto("outroNumeroMascarado"),
+    segundoContactoMascarado: texto("segundoContactoMascarado"),
+    nif: texto("nif"),
+    email: texto("email"),
+    observacoes: texto("observacoes"),
+  };
+  const mascarados = [dados.outroNumeroMascarado, dados.segundoContactoMascarado];
+  return mascarados.every((m) => m === null || FORMA_DA_MASCARA.test(m)) ? dados : undefined;
 }
 
 /** Uma oferta, como a lista do painel a mostra. */
@@ -536,7 +566,10 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
     if (mascara !== null && (typeof mascara !== "string" || !FORMA_DA_MASCARA.test(mascara))) {
       return { tipo: "erro", erro: "UPSTREAM_DOWN" };
     }
-    return { tipo: "ok", valor: { orderId: String(v["orderId"]), telefoneMascarado: mascara } };
+    const contacto = { orderId: String(v["orderId"]), telefoneMascarado: mascara };
+    if (v["dados"] === undefined) return { tipo: "ok", valor: contacto };
+    const dados = dadosDoCliente(v["dados"]);
+    return dados === undefined ? { tipo: "erro", erro: "UPSTREAM_DOWN" } : { tipo: "ok", valor: { ...contacto, dados } };
   }
 
   async moradaDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>> {
@@ -690,6 +723,8 @@ export class ComercioEmMemoria implements Comercio {
 
   /** As máscaras do duplo, por `orderId`. Sem entrada, a encomenda não tem telefone. */
   readonly mascaras = new Map<string, string>();
+  /** O que o cliente disse de si, por `orderId` (KAM-394). Sem entrada, é como a flag desligada. */
+  readonly dadosDosClientes = new Map<string, DadosDoCliente | null>();
   /** Os pedidos de contacto que o duplo recebeu, com o tenant: o que as baterias medem. */
   readonly contactosPedidos: { tenantId: string; orderId: string }[] = [];
 
@@ -698,7 +733,9 @@ export class ComercioEmMemoria implements Comercio {
     const e = (this.encomendas.get(tenantId) ?? []).find((x) => x.orderId === orderId);
     // A regra como o COM a aplica: fora dela, o mesmo `NOT_FOUND`.
     if (e === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return { tipo: "erro", erro: "NOT_FOUND" };
-    return { tipo: "ok", valor: { orderId, telefoneMascarado: this.mascaras.get(orderId) ?? null } };
+    const contacto = { orderId, telefoneMascarado: this.mascaras.get(orderId) ?? null };
+    const dados = this.dadosDosClientes.get(orderId);
+    return { tipo: "ok", valor: dados === undefined ? contacto : { ...contacto, dados } };
   }
 
   /** As moradas do duplo, por `orderId`, e os pedidos delas (KAM-395). */

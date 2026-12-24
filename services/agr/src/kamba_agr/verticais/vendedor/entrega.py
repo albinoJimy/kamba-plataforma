@@ -10,13 +10,15 @@ sem referencia   -> rua e ponto de referencia  escrito | a localizacao do WhatsA
 O que o cliente escolheu vive em `cart["entrega"]`, e quem diz o que a loja oferece e o COM, em
 cada proposta. Mudar os artigos nao mexe na escolha; mudar de zona comeca outra morada.
 
-**A morada escrita nunca chega a um modelo.** Quem a le e o `ler_a_resposta`, no `guard_in`, antes
-do classificador: entrega-a ao COM, que a cifra, e troca-a na janela por `[MORADA]`. O destino
-escrito («Viana») tem o mesmo tratamento. Do `guard_in` em diante o turno so sabe que houve
-resposta (`feito_em`), e o `cart_build` mostra o passo seguinte.
+**A morada escrita nunca chega a um modelo, nem ao *checkpoint*.** O `turno.py` tira da janela o que
+o `separar_a_morada` diz que o pode ser, antes de o grafo gravar a entrada: fica `[MORADA]`, e o
+texto vai no `MORADAS_POR_GUARDAR`. O `ler_a_resposta`, no `guard_in`, entrega-o ao COM, que o cifra.
+O destino escrito («Viana») tem o mesmo tratamento. Se afinal era outra conversa, o texto volta a
+janela. Do `guard_in` em diante o turno so sabe que houve resposta (`feito_em`), e o `cart_build`
+mostra o passo seguinte.
 
-shortcut: a mensagem crua fica no *checkpoint* da entrada do turno, como qualquer outra do cliente,
-ate a retencao dele. Revê-se se a janela passar a ser mascarada antes de o turno correr.
+shortcut: o que um audio disser entra pela transcricao, e nao passa pelo `separar_a_morada`; revê-se
+quando se ligar a transcricao de voz, com a do `identificacao.py`.
 """
 
 from __future__ import annotations
@@ -24,11 +26,13 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final
 
-from ...guardas.entrada import mascara_na_janela
-from ...moradas_de_entrega import MAXIMO_DO_BAIRRO, MoradaPorGuardar
+from ...dados_do_cliente import MARCA_DOS_DADOS
+from ...guardas import regras
+from ...guardas.entrada import mascara_na_janela, textos_na_janela
+from ...moradas_de_entrega import MARCA_DA_MORADA, MAXIMO_DO_BAIRRO, MORADAS_POR_GUARDAR, MoradaPorGuardar
 from ...saida import (
     BAIRRO_OUTRO,
     MODO_DE_ENTREGA,
@@ -72,9 +76,6 @@ POR_GUARDAR: Final = "por_guardar"
 ZONAS_POR_PAGINA: Final = 9
 BAIRROS_NA_LISTA: Final = 9
 
-#: O que fica na janela no lugar do que o cliente escreveu.
-MASCARA: Final = "[MORADA]"
-
 _QUER_ENTREGA: Final = re.compile(
     r"\b(?:entreg\w*|domicilio|(?:em|na minha|a minha) casa|receber|envi\w+|mand\w+|trag\w+|traz\w*)\b"
 )
@@ -91,6 +92,8 @@ _DE_MORADA: Final = re.compile(
     r"junto|ao lado|em frente|atras|a seguir|depois d[aoe]s?|antes d[aoe]s?|ao pe)\b"
 )
 
+#: «quero 2 perfumes para a minha casa» nao diz onde ela fica.
+_SEM_SITIO: Final = re.compile(r"\b(?:minha|nossa|em|de) casa\b")
 
 #: Um «ok» depois da pergunta da morada nao e uma morada.
 _SO_ACUSA: Final = re.compile(
@@ -348,21 +351,21 @@ def _do_cliente_neste_turno(estado: Mapping[str, Any]) -> list[tuple[str, str]]:
         texto = item.get("content") if e_mapa else getattr(item, "content", "")
         quem = item.get("id") if e_mapa else getattr(item, "id", None)
         if papel in ("user", "human") and isinstance(texto, str) and texto.strip():
-            if ids and quem not in ids:
+            if (ids and quem not in ids) or texto == MARCA_DOS_DADOS:
                 continue
             lidas.append((str(quem or ""), texto))
     return lidas[::-1]
 
 
 def _mascarar(estado: Mapping[str, Any]) -> list[Any]:
-    return mascara_na_janela([quem for quem, _ in _do_cliente_neste_turno(estado)], MASCARA)
+    return mascara_na_janela([quem for quem, _ in _do_cliente_neste_turno(estado)], MARCA_DA_MORADA)
 
 
 def _e_de_morada(texto: str) -> bool:
-    return _DE_MORADA.search(sem_acento_minusculo(texto)) is not None
+    return _DE_MORADA.search(_SEM_SITIO.sub(" ", sem_acento_minusculo(texto))) is not None
 
 
-def _e_outro_assunto(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+def _e_outro_assunto(texto: str) -> bool:
     """Se a frase e uma pergunta, ou pede o que tem regras proprias: essas mandam."""
     return (
         "?" in texto
@@ -371,6 +374,63 @@ def _e_outro_assunto(deps: Dependencias, estado: Mapping[str, Any], texto: str) 
         or pede_o_carrinho(texto)
         or (intencao_por_regras(texto) == "humano" and not _e_de_morada(texto))
     )
+
+
+def _uteis(textos: Sequence[str]) -> list[str]:
+    return [
+        t
+        for t in textos
+        if not e_saudacao(t)
+        and not any(vazia.match(sem_acento_minusculo(t)) for vazia in (_CORTESIA, _SO_ACUSA))
+    ]
+
+
+def _pode_ser_morada(escolha: Mapping[str, Any], textos: Sequence[str], logo_a_seguir: bool) -> bool:
+    """Se algum dos textos pode dizer para onde vai a encomenda. Peca por excesso: o
+    `com_o_que_se_tirou` repoe o que afinal nao era.
+    """
+    uteis = _uteis(textos)
+    if not uteis or any(_e_outro_assunto(t) for t in uteis):
+        return False
+    texto = "\n".join(uteis)
+    if _e_de_morada(texto):
+        return escolha.get("modo") != tls.LEVANTAMENTO
+    if not logo_a_seguir or escolha.get("modo") != tls.ENTREGA:
+        return False
+    return em_falta(escolha) is not None or _NOUTRO_SITIO.search(sem_acento_minusculo(texto)) is not None
+
+
+def separar_a_morada(guardado: Mapping[str, Any], turn_id: str, textos: Sequence[str]) -> tuple[bool, ...]:
+    """Quais dos textos de um lote sao a morada ou o destino. O `turno.py` tira-os da janela.
+
+    `guardado` sao os valores do *checkpoint*, antes de o turno correr. O que as guardas travam
+    fica: segue o caminho delas.
+    """
+    escolha = escolha_de(guardado)
+    sem_nada = (False,) * len(textos)
+    if not escolha:
+        return sem_nada
+    repetido = escolha.get("feito_em") == turn_id
+    logo_a_seguir = int(guardado.get("turn_seq") or 0) == int(escolha.get("turno") or 0)
+    if not repetido and not _pode_ser_morada(escolha, textos, logo_a_seguir):
+        return sem_nada
+    return tuple(regras.veredicto_por_regras(t) in (None, "ok") for t in textos)
+
+
+def com_o_que_se_tirou(
+    deps: Dependencias, estado: dict[str, Any]
+) -> tuple[dict[str, Any], list[Any]]:
+    """`(estado, mensagens)`: o estado do turno com os textos que o `turno.py` tirou, e eles."""
+    tirados = MORADAS_POR_GUARDAR.get() if deps.entrega else {}
+    ids = set(estado.get("mensagens_do_turno") or ())
+    por_id = {m.id: m for m in textos_na_janela({i: t for i, t in tirados.items() if i in ids})}
+    if not por_id:
+        return estado, []
+    janela = [
+        por_id.get(m.get("id") if isinstance(m, Mapping) else getattr(m, "id", None), m)
+        for m in estado.get("messages") or ()
+    ]
+    return dict(estado, messages=janela), list(por_id.values())
 
 
 async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -427,13 +487,8 @@ async def _pelo_texto(
 ) -> tuple[dict[str, Any], tuple[str, ...]] | None:
     from .frases_do_carrinho import pedido_escrito
 
-    uteis = [
-        t
-        for t in textos
-        if not e_saudacao(t)
-        and not any(vazia.match(sem_acento_minusculo(t)) for vazia in (_CORTESIA, _SO_ACUSA))
-    ]
-    if not uteis or any(_e_outro_assunto(deps, estado, t) for t in uteis):
+    uteis = _uteis(textos)
+    if not uteis or any(_e_outro_assunto(t) for t in uteis):
         return None
     if deps.varias_linhas and pedido_escrito(deps, estado) is not None:
         return None  # «tira a camisa», «ver carrinho»
@@ -498,7 +553,6 @@ async def _juntar(
 __all__ = [
     "BAIRRO",
     "BAIRROS_NA_LISTA",
-    "MASCARA",
     "MODALIDADE",
     "POR_GUARDAR",
     "REFERENCIA",
@@ -513,6 +567,8 @@ __all__ = [
     "identidade",
     "ja_respondeu",
     "ler_a_resposta",
+    "com_o_que_se_tirou",
+    "separar_a_morada",
     "propor",
     "toque_na_entrega",
 ]

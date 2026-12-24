@@ -447,7 +447,7 @@ class TestEsquema(ComOffboarding):
         self.cur.execute("SELECT has_table_privilege('kamba_batch', 'platform.onboarding_case', 'DELETE')")
         self.assertFalse(self.cur.fetchone()[0])
         # E as do cofre nao: e por isso que saem pelo `apagar_contactos`.
-        for tabela in ("platform.contacts", "platform.contact_deks", "platform.contact_endpoints"):
+        for tabela in ("platform.contacts", "platform.contact_deks", "platform.contact_details", "platform.contact_endpoints"):
             with self.subTest(tabela=tabela):
                 self.cur.execute("SELECT has_table_privilege('kamba_batch', %s, 'DELETE')", (tabela,))
                 self.assertFalse(self.cur.fetchone()[0])
@@ -963,6 +963,9 @@ class TestPurgaPeloCofre(ComOffboarding):
         dek = factories.dek(self.cur, tenant, contacto)
         factories.endpoint_bsuid(self.cur, tenant, contacto, dek)
         factories.endpoint_telefone(self.cur, tenant, contacto, dek)
+        self.cur.execute(
+            "INSERT INTO platform.contact_details (tenant_id, contact_id, campo, estado, valor_enc, dek_id) "
+            "VALUES (%s, %s, 'nome', 'dado', '\\x01', %s)", (tenant, contacto, dek))
         # KAM-395: uma morada de entrega, com a mesma chave.
         self.cur.execute(
             "INSERT INTO platform.delivery_zones (tenant_id, nome, provincia, municipio, bairros, preco_minor, "
@@ -990,7 +993,9 @@ class TestPurgaPeloCofre(ComOffboarding):
         self.cur.execute("SELECT count(*) FROM platform.contacts WHERE tenant_id = %s "
                          "AND (erased_at IS NULL OR phone_hmac IS NOT NULL)", (a,))
         self.assertEqual(self.cur.fetchone()[0], 0)
-        # B intacto: os endpoints, a DEK embrulhada e o contacto vivo.
+        self.assertEqual(self.contar("platform.contact_details", a), 0)
+        # B intacto: os endpoints, os dados, a DEK embrulhada e o contacto vivo.
+        self.assertEqual(self.contar("platform.contact_details", b), 1)
         self.assertEqual(self.contar("platform.contact_endpoints", b), 2)
         self.assertEqual(self.contar("platform.delivery_addresses", b), 1)
         self.cur.execute("SELECT wrapped_dek IS NOT NULL FROM platform.contact_deks WHERE tenant_id = %s", (b,))
@@ -998,9 +1003,10 @@ class TestPurgaPeloCofre(ComOffboarding):
         self.cur.execute("SELECT erased_at FROM platform.contacts WHERE contact_id = %s", (cb,))
         self.assertIsNone(self.cur.fetchone()[0])
         registos = self.purge_log(r["execucao_id"])
-        # As tres tabelas do cofre, cada uma com a sua linha: a das DEK e a prova
+        # As tabelas do cofre, cada uma com a sua linha: a das DEK e a prova
         # do *crypto-shredding* (achado 1 da revisao adversarial).
         self.assertIn(("platform.contact_endpoints", "ok", None, 2), registos)
+        self.assertIn(("platform.contact_details", "ok", None, 1), registos)
         self.assertIn(("platform.delivery_addresses", "ok", None, 1), registos)
         self.assertIn(("platform.contact_deks", "ok", None, 1), registos)
         self.assertIn(("platform.contacts", "ok", None, 2), registos)
@@ -1009,11 +1015,13 @@ class TestPurgaPeloCofre(ComOffboarding):
         a = self.tenant()
         self.contacto_com_cifra(a)
         apagar = apagar_contactos_pelo_cofre(self.cofre)
-        self.assertEqual(apagar(a), {"platform.contact_endpoints": 2, "platform.delivery_addresses": 1, "platform.contact_deks": 1,
+        self.assertEqual(apagar(a), {"platform.contact_endpoints": 2, "platform.contact_details": 1,
+                                     "platform.delivery_addresses": 1, "platform.contact_deks": 1,
                                      "platform.contacts": 1})
         self.cur.execute("SELECT erased_at FROM platform.contacts WHERE tenant_id = %s", (a,))
         antes = self.cur.fetchone()[0]
-        self.assertEqual(apagar(a), {"platform.contact_endpoints": 0, "platform.delivery_addresses": 0, "platform.contact_deks": 0,
+        self.assertEqual(apagar(a), {"platform.contact_endpoints": 0, "platform.contact_details": 0,
+                                     "platform.delivery_addresses": 0, "platform.contact_deks": 0,
                                      "platform.contacts": 0})
         self.cur.execute("SELECT erased_at FROM platform.contacts WHERE tenant_id = %s", (a,))
         self.assertEqual(self.cur.fetchone()[0], antes, "a data do apagamento nao muda")

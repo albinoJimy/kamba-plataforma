@@ -575,6 +575,15 @@ def _pseudonimo_sem_tenant(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _dado_do_cliente(cursor, tenant_id: str, canario: str) -> None:
+    """Um dado do cliente (KAM-394). O canario vai na cifra, que aqui nao e uma cifra."""
+    cursor.execute(
+        "INSERT INTO platform.contact_details (tenant_id, contact_id, dek_id, campo, estado, valor_enc) "
+        f"VALUES (%s, {_UM_CONTACTO}, {_UMA_DEK}, 'nome', 'dado', %s)",
+        (tenant_id, tenant_id, tenant_id, _octetos(canario)),
+    )
+
+
 def _dek(cursor, tenant_id: str, canario: str) -> None:
     cursor.execute(
         "INSERT INTO platform.contact_deks (tenant_id, contact_id, wrapped_dek, kek_id) "
@@ -2020,6 +2029,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "contact_endpoints"): _identidade(
         _endpoint, "bsuid_enc", "expira_at", "2099-01-01T00:00:00+00:00", _octetos
     ),
+    # KAM-394: os dados do cliente, do `kamba_identity`.
+    ("platform", "contact_details"): _identidade(
+        _dado_do_cliente, "valor_enc", "mudado_at", "2099-01-01T00:00:00+00:00", _octetos
+    ),
     # KAM-208: o pseudonimo sem tenant. So o `kamba_identity` o le e escreve, e
     # a coluna que ele altera e o `visto_at` (a resolucao renova-o).
     ("platform", "contact_xtenant_pseudonym"): _identidade(
@@ -2752,6 +2765,8 @@ ORDEM = (
     ("platform", "contacts"),
     ("platform", "contact_deks"),
     ("platform", "contact_endpoints"),
+    # KAM-394: depende de `contacts` e de `contact_deks`.
+    ("platform", "contact_details"),
     # KAM-208: depende de `contacts`.
     ("platform", "contact_xtenant_pseudonym"),
     # KAM-014: depende de `contacts` e de `tenant_channels`, e vem depois das

@@ -103,10 +103,10 @@ export async function iniciarMorada(
   cliente: ClienteDeIdentidade,
   pedido: { readonly tenantId: string; readonly contactId: string; readonly zonaId: string } & TextoDaMorada,
 ): Promise<EstadoDaMorada> {
-  return await identidade.comSelo(cliente, pedido.tenantId, pedido.contactId, async (selar, contactId) => {
+  return await identidade.comSelo(cliente, pedido.tenantId, pedido.contactId, async ({ contactId, selar }) => {
     await cliente.query(SQL.LARGAR_MORADA_POR_USAR, [pedido.tenantId, contactId]);
-    const bairro = pedido.bairro === undefined ? null : selar("bairro_enc", pedido.bairro);
-    const referencia = pedido.referencia === undefined ? null : selar("referencia_enc", pedido.referencia);
+    const bairro = pedido.bairro === undefined ? null : await selar("bairro_enc", pedido.bairro);
+    const referencia = pedido.referencia === undefined ? null : await selar("referencia_enc", pedido.referencia);
     const { rows } = await cliente.query(SQL.ABRIR_MORADA, [
       pedido.tenantId,
       contactId,
@@ -138,9 +138,9 @@ export async function juntarAMorada(
     readonly zonaId: string;
   } & TextoDaMorada,
 ): Promise<EstadoDaMorada | null> {
-  return await identidade.comSelo(cliente, pedido.tenantId, pedido.contactId, async (selar, contactId) => {
-    const bairro = pedido.bairro === undefined ? null : selar("bairro_enc", pedido.bairro);
-    const referencia = pedido.referencia === undefined ? null : selar("referencia_enc", pedido.referencia);
+  return await identidade.comSelo(cliente, pedido.tenantId, pedido.contactId, async ({ contactId, selar }) => {
+    const bairro = pedido.bairro === undefined ? null : await selar("bairro_enc", pedido.bairro);
+    const referencia = pedido.referencia === undefined ? null : await selar("referencia_enc", pedido.referencia);
     const { rows } = await cliente.query(SQL.JUNTAR_A_MORADA, [
       pedido.tenantId,
       contactId,
@@ -161,8 +161,8 @@ export async function juntarPin(
   cliente: ClienteDeIdentidade,
   pedido: { readonly tenantId: string; readonly contactId: string; readonly pin: Pin },
 ): Promise<boolean> {
-  return await identidade.comSelo(cliente, pedido.tenantId, pedido.contactId, async (selar, contactId) => {
-    const { cifra, dekId } = selar("pin_enc", paraGuardar(pedido.pin));
+  return await identidade.comSelo(cliente, pedido.tenantId, pedido.contactId, async ({ contactId, selar }) => {
+    const { cifra, dekId } = await selar("pin_enc", paraGuardar(pedido.pin));
     const { rows } = await cliente.query(SQL.JUNTAR_PIN, [
       pedido.tenantId,
       contactId,
@@ -186,14 +186,14 @@ export async function lerMorada(
   pedido: { readonly tenantId: string; readonly contactId: string; readonly orderId: string },
   antes: (cliente: ClienteDeIdentidade) => Promise<void>,
 ): Promise<MoradaEmClaro | null> {
-  return await identidade.comAbertura(cliente, pedido.tenantId, pedido.contactId, async (abrir, contactId) => {
+  return await identidade.comAbertura(cliente, pedido.tenantId, pedido.contactId, async ({ contactId, abrir }) => {
     const { rows } = await cliente.query(SQL.MORADA_DA_ENCOMENDA, [pedido.tenantId, contactId, pedido.orderId]);
     const linha = rows[0];
     if (linha === undefined) return null;
     await antes(cliente);
     const campo = async (nome: CampoCifrado): Promise<string | null> => {
       const cifra = linha[nome];
-      return cifra instanceof Uint8Array ? await abrir(nome, cifra, String(linha["dek_id"])) : null;
+      return cifra instanceof Uint8Array ? await abrir(nome, { cifra: Buffer.from(cifra), dekId: String(linha["dek_id"]) }) : null;
     };
     const pin = await campo("pin_enc");
     return {

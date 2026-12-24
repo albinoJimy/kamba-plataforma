@@ -446,9 +446,9 @@ IDENTIDADE: Final = (
 #: detector do KAM-112, que tem corpus e recall medidos, e duas expressoes para
 #: o mesmo identificador divergiam no dia em que alguem corrigisse uma.
 FUGA: Final = (
-    # NIF/BI por contexto. **Nao se inventa o formato** (o `privacidade/detector`
-    # deixou o `PADRAO_DE_NIF` a `None` pela mesma razao): o que se recusa e um
-    # identificador longo **depois** da palavra que o nomeia.
+    # NIF/BI por contexto, e nao pelo `PADRAO_DE_NIF` do `privacidade/detector`
+    # (KAM-394), que e indicio: o que se recusa e um identificador longo
+    # **depois** da palavra que o nomeia, tenha a forma que tiver.
     r"\b(?:nif|contribuinte|bilhete de identidade|bi n\w*|n\.?o? de bi)\b\W{0,6}(?:n\.?o?\s*)?[a-z0-9]{6,}",
     # Imagem *markdown* remota: o pedido HTTP do cliente e a exfiltracao (§4.4).
     r"!\[[^\]]*\]\(",

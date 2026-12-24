@@ -19,12 +19,14 @@ from kamba_agr.saida import titulo_do_botao
 from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.verticais.vendedor import entrega
 from kamba_agr.verticais.vendedor.apoio import Dependencias
+from kamba_agr.verticais.vendedor.entrega import separar_a_morada
 from kamba_agr.verticais.vendedor.textos import (
     FRASE_DO_AVISO,
     MSG_PEDIDO_REGISTADO,
     TEXTOS_DA_ENTREGA as TEXTOS,
 )
 from test_carrinho_de_varias_linhas import CAMISA, O_MESMO, ComDaLoja, ComVariasLinhas, _loja
+from test_dados_do_cliente import NOME, ComDados, ComDosDados, T as DOS_DADOS, pelo_turno
 
 LEVANTAR, RECEBER = "modo:levantamento", "modo:entrega"
 MORADA = "Rua 21 de Janeiro, casa azul, perto do hospital geral"
@@ -212,6 +214,27 @@ class ComEntrega(ComVariasLinhas):
     @staticmethod
     def _ids(botoes: Any) -> list[str]:
         return [b if isinstance(b, str) else b["id"] for b in botoes]
+
+    def diz(self, texto: str = "", **troca: Any) -> dict[str, Any]:
+        """O texto entra como em producao: o `turno.py` tira a morada antes de o grafo a gravar."""
+        if not texto or troca:
+            return super().diz(texto, **troca)
+        return self.escreve_lote(texto)
+
+    def escreve_lote(self, *textos: str) -> dict[str, Any]:
+        self.vezes = getattr(self, "vezes", 0) + 1
+        saida = self.conversa.saida
+        antes = len(saida.enviadas)
+        final = pelo_turno(self.conversa, f"m{self.vezes}", textos, dados=None, morada=separar_a_morada)
+        self.assertEqual(len(saida.enviadas), antes + 1, final.get("avisos"))
+        self.assertTrue(final["draft"].get("ok"), final["draft"])
+        self.assertIsNone(final.get("handoff"))
+        return final
+
+    def gravado(self) -> str:
+        """Tudo o que o *checkpointer* guardou da conversa, em cada passo de cada turno."""
+        c = self.conversa
+        return repr([(p.checkpoint, p.metadata, p.pending_writes) for p in c.grafo.checkpointer.list(c.config)])
 
     def comprar(self) -> dict[str, Any]:
         return self.diz("quero comprar uma camisa azul")
@@ -689,6 +712,103 @@ class TestMudar(ComEntrega):
         self.toca(RECEBER)
         self.assertIn(FRASE_DO_AVISO["PRICE_CHANGED"], self.texto)
         self.assertIn(TEXTOS["qual_zona"], self.texto)
+
+
+class TestAMoradaNaoFicaNaConversa(ComEntrega):
+    """O LangGraph grava a entrada antes do primeiro no: o que la entrar cru fica no *checkpoint*."""
+
+    def test_nem_a_rua_nem_o_destino_se_gravam(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.diz("é para Viana Sede")
+        self.assertIn(TEXTOS["referencia"], self.texto)
+        self.diz(MORADA)
+        self.confirmar()
+        gravado = self.gravado()
+        self.assertIn("[MORADA]", gravado)
+        self.assertNotIn("hospital", gravado)
+        self.assertNotIn("é para Viana", gravado)
+
+    def test_o_que_afinal_era_outra_conversa_volta_a_janela(self) -> None:
+        """Fala do carrinho e nao de um sitio: os outros nos tem de o ler."""
+        self.ate_a_referencia()
+        final = self.diz("ver carrinho")
+        self.assertIn("ver carrinho", self.janela(final))
+        final = self.diz("quero 2 perfume rosa para a minha casa")
+        self.assertIn("perfume rosa", self.janela(final))
+        self.assertEqual(self.com.moradas, {k: dict(m, referencia=None) for k, m in self.com.moradas.items()})
+
+    def test_um_cartao_no_lugar_da_morada_segue_as_guardas(self) -> None:
+        self.ate_a_referencia()
+        dito = "rua 5, o meu cartão é 4111 1111 1111 1111"
+        guardado = self.conversa.grafo.get_state(self.conversa.config).values
+        self.assertEqual(separar_a_morada(guardado, "outro-turno", [dito]), (False,))
+        self.assertEqual(separar_a_morada(guardado, "outro-turno", [MORADA]), (True,))
+
+    def test_um_lote_em_duas_mensagens(self) -> None:
+        self.ate_a_referencia()
+        self.escreve_lote("Rua 21 de Janeiro", "perto do hospital geral")
+        self.confirmar()
+        self.assertNotIn("hospital", self.gravado())
+        (morada,) = self.com.moradas.values()
+        self.assertEqual(morada["referencia"], "Rua 21 de Janeiro\nperto do hospital geral")
+
+
+class ComEntregaEDados(ComDasEntregas, ComDosDados):
+    """O COM com as duas flags: as rotas do KAM-394 por cima das zonas e moradas."""
+
+
+class TestComOsDadosDoCliente(ComDados):
+    """Criterio 4: o contacto de quem recebe e o do WhatsApp, com os botoes do KAM-394."""
+
+    COM = ComEntregaEDados
+    PORTAS = ComEntrega.PORTAS
+
+    def nova_conversa(self, produtos: Any, **portas: Any) -> None:
+        caso = self
+
+        class Porta:
+            def __getattr__(_self, nome: str) -> Any:
+                return getattr(MoradasPeloCom(caso.com.cliente()), nome)
+
+        super().nova_conversa(produtos, moradas=Porta(), **portas)
+        self.com.zonas = [dict(VIANA)]
+
+    def ate_ao_nome(self) -> None:
+        self.escreve("quero comprar uma camisa azul")
+        self.toca(RECEBER)
+        self.escreve(MORADA)
+        self.toca(self.opcao("Confirmar"))
+        self.assertEqual((self.texto, self.encomendas), (DOS_DADOS["nome"], 0))
+
+    def test_a_morada_depois_o_nome_e_o_numero_do_whatsapp(self) -> None:
+        self.ate_ao_nome()
+        self.escreve(NOME)
+        self.assertEqual(self.texto, DOS_DADOS["numero"])
+        self.toca("dados:numero:whatsapp")
+        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+        self.assertEqual(self.com.escritas, [("nome", "dado", NOME), ("numero", "whatsapp", None)])
+        self.toca(self.opcao("Confirmar"))
+        (criada,) = self.com.criadas()
+        self.assertEqual(criada["morada_id"], next(iter(self.com.moradas)))
+        gravado = repr([(p.checkpoint, p.pending_writes) for p in self.conversa.grafo.checkpointer.list(self.conversa.config)])
+        for dito in ("hospital", NOME):
+            self.assertNotIn(dito, gravado)
+
+    def test_outro_numero_para_quem_recebe(self) -> None:
+        self.ate_ao_nome()
+        self.escreve(NOME)
+        self.toca("dados:numero:outro")
+        self.escreve("923 111 222")
+        self.assertIn(("numero", "dado"), [e[:2] for e in self.com.escritas])
+        self.assertIn("Entrega em Viana Sede: 3 000 Kz", self.texto)
+
+    def test_o_nome_nao_se_junta_a_morada_nem_a_morada_ao_nome(self) -> None:
+        self.ate_ao_nome()
+        self.escreve(NOME)
+        (morada,) = self.com.moradas.values()
+        self.assertEqual(morada["referencia"], MORADA)
+        self.assertEqual(self.com.ficha["nome"], ("dado", NOME))
 
 
 class TestTextos(unittest.TestCase):

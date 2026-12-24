@@ -33,6 +33,9 @@ ate a purga, igual a que o ZIP ja leva.
 
 * **O BSUID dos clientes.** E um identificador da Meta, e nao um dado do titular;
   o processo de lote nao o decifra (`soTelefones`).
+* **Os dados que os clientes deram** (`platform.contact_details`, KAM-394): o nome, o NIF e o
+  email de cada um. A loja ve-os no painel, encomenda a encomenda; por no pacote e decisao por
+  tomar (a confirmar por parecer), e o credor esta no ticket.
 * **O catalogo da Medusa**, quando nao ha fonte: o registo de produtos da opcao
   B da D3 nao existe (o KAM-042 deixou o `RegistoAdmin` sem cliente, e a D3 esta
   por ratificar). Com `fonte_do_catalogo`, entra; sem ela, o manifesto diz

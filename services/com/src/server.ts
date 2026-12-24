@@ -71,12 +71,13 @@ import { pararSemCortar } from "./paragem.ts";
 import { operacoesDoCom } from "./adapters/registo_proprio/index.ts";
 import { SEGREDO_DA_API } from "./api/interna.ts";
 import { carrinhosGuardados, operacoesDosCarrinhos } from "./carrinhos/index.ts";
+import { identificacaoLigada, leitorDosDados, operacoesDosClientes, type CofreDosClientes } from "./clientes/index.ts";
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
 import { meiosOferecidos } from "./meios/index.ts";
-import { cofrePelaIdentidade, operacoesDasMoradas, type CofreDasMoradas } from "./moradas/index.ts";
+import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -314,10 +315,11 @@ const transaccaoDeTenant: ComTenant = async (tenantId, trabalho) => {
  * O leitor de contactos (KAM-206), **só com a ligação do `kamba_identity`**. As
  * chaves são as do `EnvKeyProvider`, como no `onboarding-web` e no CHR, e o
  * `Identidade.arrancar` recusa-as se o `KAMBA_ENV` não for este ambiente. O COM
- * só chama o `lerEndpoints`, e por isso arranca com `soLeEndpoints`: em `prod`
- * confere-se só a KEK, e o *pepper* do HMAC não lhe tem de chegar (KAM-227).
+ * lê os telefones e, desde o KAM-394, cifra e abre o que o cliente disse de si; não procura
+ * por HMAC, e por isso arranca com `soLeEndpoints`: em `prod` confere-se só a KEK, e o
+ * *pepper* não lhe tem de chegar (KAM-227).
  */
-async function montarIdentidade(): Promise<{ contactos: LeitorDeContactos; cofre: CofreDasMoradas } | null> {
+async function montarIdentidade(): Promise<CofreDosClientes & { readonly contactos: LeitorDeContactos } | null> {
   if (urlDaIdentidade === null) {
     log.info({ outcome: "contacto_da_encomenda_desligado" });
     return null;
@@ -346,11 +348,10 @@ async function montarIdentidade(): Promise<{ contactos: LeitorDeContactos; cofre
   // do KAM-217; o ouvinte é o do KAM-322).
   vigiarConjunto(poolDaIdentidade, "identidade_bd_falhou", log);
   const pool = poolDaIdentidade as unknown as PoolDaIdentidade;
-  return { contactos: leitorPelaIdentidade({ pool, identidade }), cofre: cofrePelaIdentidade({ pool, identidade }) };
+  return { pool, identidade, contactos: leitorPelaIdentidade({ pool, identidade }) };
 }
 
-const daIdentidade = await montarIdentidade();
-const contactos = daIdentidade?.contactos ?? null;
+const cofre = await montarIdentidade();
 
 // Sem reservas, o pagamento não tem o que consumir e a quantidade que o dono
 // escreve nunca desce: vendia-se sem limite o que se declarou uma vez.
@@ -363,13 +364,14 @@ if (
 
 const comZonas = process.env[BANDEIRA_DAS_ZONAS_DE_ENTREGA]?.trim() === "1";
 const comCarrinhos = carrinhosGuardados(process.env);
+const comIdentificacao = identificacaoLigada(process.env);
 const comPontos = process.env[BANDEIRA_DOS_PONTOS_DE_LEVANTAMENTO]?.trim() === "1";
 
 // A taxa é da zona: sem zonas, a morada não tinha preço.
 const comMoradas = process.env[BANDEIRA_DA_MORADA]?.trim() === "1";
 if (comMoradas && !comZonas) throw new Error(`${BANDEIRA_DA_MORADA}=1 pede ${BANDEIRA_DAS_ZONAS_DE_ENTREGA}=1`);
 /** O cofre das moradas (KAM-395). Sem a identidade a loja só levanta, e o resto do COM serve igual. */
-const cofre = comMoradas ? (daIdentidade?.cofre ?? null) : null;
+const cofreDasMoradas = comMoradas && cofre !== null ? cofrePelaIdentidade(cofre) : null;
 if (comMoradas && cofre === null) log.warn({ outcome: "morada_de_entrega_sem_identidade" });
 
 /** Os meios de pagamento que o cliente pode escolher (KAM-400). Vazio, não se pergunta. */
@@ -382,7 +384,7 @@ const operacoes = operacoesDoCom({
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
   zonasDeEntrega: comZonas,
-  moradas: cofre,
+  moradas: cofreDasMoradas,
   carrinhoGuardado: comCarrinhos,
   avisoDaEntrega: (desfecho) =>
     desfecho === "zona_aceite"
@@ -398,10 +400,13 @@ const operacoes = operacoesDoCom({
     desfecho === "meio_aceite"
       ? log.info({ outcome: "encomenda_com_meio" })
       : log.warn({ outcome: "meio_por_confirmar", error_code: desfecho }),
+  falhouAFicha: () => log.error({ outcome: "ficha_do_cliente", error_code: "nao_abriu" }),
   avisoDaImportacao: (desfecho, codigo) =>
     codigo === undefined ? log.info({ outcome: desfecho }) : log.warn({ outcome: desfecho, error_code: codigo }),
   classificador,
-  contactos,
+  contactos: cofre?.contactos ?? null,
+  identificacaoDoCliente: comIdentificacao,
+  dadosDoCliente: comIdentificacao && cofre !== null ? leitorDosDados(cofre) : null,
 });
 
 /** As definições da loja (KAM-425), só com `KAMBA_DEFINICOES_DA_LOJA=ligada`. */
@@ -411,7 +416,7 @@ const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(trans
 const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;
 
 /** A morada de uma entrega (KAM-395), só com a flag. */
-const moradas = cofre === null ? undefined : operacoesDasMoradas(transaccaoDeTenant, cofre);
+const moradas = cofreDasMoradas === null ? undefined : operacoesDasMoradas(transaccaoDeTenant, cofreDasMoradas);
 
 /** Os pontos de levantamento da loja (KAM-397), só com a flag. */
 const pontos = comPontos ? operacoesDosPontos(transaccaoDeTenant) : undefined;
@@ -425,12 +430,15 @@ const devolucoes =
 /** Os carrinhos guardados entre conversas (KAM-393), só com a flag. */
 const carrinhos = comCarrinhos ? operacoesDosCarrinhos(transaccaoDeTenant, process.env) : undefined;
 
+/** O que o cliente diz de si (KAM-394), só com a flag. Sem o cofre, respondem `UPSTREAM_DOWN`. */
+const clientes = comIdentificacao ? operacoesDosClientes(transaccaoDeTenant, cofre) : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, moradas, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, log }).fetch,
     hostname,
     port: listenPort,
   },

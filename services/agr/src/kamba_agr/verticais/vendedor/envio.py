@@ -19,6 +19,7 @@ from ...validador.veredicto import Policy, medir_validacao, validar
 from .apoio import Dependencias, MOTIVO_CITACAO, _botao_do_turno, _resposta_estatica, chave_do_turno
 from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES
 from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
+from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .perguntas import contar, pergunta_dos_ids
 from .textos import (
@@ -347,6 +348,9 @@ def safe_reply(deps: Dependencias):
         a_repetir = (estado.get("escolha_do_turno") or {}).get("repetir")
         if a_repetir and estado.get("intent") == "outro":
             fora = FRASE_DO_AVISO[QUAL_DAS_OPCOES]
+        dos_dados = resposta_ao_apagar(estado)
+        if dos_dados is not None:
+            fora = dos_dados[0]
         texto = texto_seguro_da_guarda(estado, fora)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
@@ -356,6 +360,8 @@ def safe_reply(deps: Dependencias):
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
                 Pergunta("repetida", efeito=True), tuple(Opcao(**o) for o in a_repetir)
             )
+        if dos_dados is not None and texto == dos_dados[0]:
+            resposta["draft"]["botoes"] = dos_dados[1]
         return resposta
 
     return no

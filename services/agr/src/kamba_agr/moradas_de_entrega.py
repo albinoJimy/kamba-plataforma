@@ -9,6 +9,7 @@ leva o motivo e mais nada.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -23,6 +24,13 @@ MAXIMO_DO_BAIRRO: Final = 80
 MAXIMO_DA_REFERENCIA: Final = 300
 
 FALTAS: Final = ("bairro", "referencia")
+
+#: O que fica na janela no lugar da morada, ou do destino, que o cliente escreveu.
+MARCA_DA_MORADA: Final = "[MORADA]"
+
+#: `message_id -> texto` do que o `turno.py` tirou da janela antes de o grafo a gravar. So vive o
+#: turno, como o `TEXTOS_POR_GUARDAR` dos dados do cliente (KAM-394).
+MORADAS_POR_GUARDAR: ContextVar[Mapping[str, str]] = ContextVar("moradas_por_guardar", default={})
 
 
 class MoradaPorGuardar(RuntimeError):

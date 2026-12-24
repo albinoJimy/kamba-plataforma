@@ -30,7 +30,11 @@ export interface DefinicoesDoPainel {
 }
 
 /** Os interruptores de que uma definição pode depender. */
-type Flag = "KAMBA_LEMBRETES" | "KAMBA_CARRINHO_GUARDADO" | "KAMBA_LEMBRETE_DO_CARRINHO";
+type Flag =
+  | "KAMBA_LEMBRETES"
+  | "KAMBA_CARRINHO_GUARDADO"
+  | "KAMBA_LEMBRETE_DO_CARRINHO"
+  | "KAMBA_IDENTIFICACAO_DO_CLIENTE";
 
 interface Textos {
   readonly titulo: string;
@@ -86,6 +90,30 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
     titulo: "Quanto tempo depois sai o lembrete do carrinho",
     ajuda: "Conta desde a última mensagem do cliente. Vale para os carrinhos a que o cliente mexer depois de gravar.",
     flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
+  },
+  "cliente.pedir_segundo_contacto": {
+    titulo: "Pedir um segundo contacto",
+    ajuda:
+      "Antes do primeiro pedido, o Assistente pergunta por outro número para a loja usar se não conseguir falar com o cliente. " +
+      "O cliente pode saltar a pergunta.",
+    flags: ["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+  },
+  "cliente.pedir_email": {
+    titulo: "Pedir o email",
+    ajuda: "Antes do primeiro pedido, o Assistente pergunta pelo email. O cliente pode saltar a pergunta.",
+    flags: ["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+  },
+  "cliente.pedir_observacoes": {
+    titulo: "Pedir observações para o pedido",
+    ajuda: "Em cada pedido, o Assistente pergunta se há alguma observação para a loja. O cliente pode saltar a pergunta.",
+    flags: ["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+  },
+  "cliente.exigir_nif": {
+    titulo: "Pedir o NIF para facturar",
+    ajuda:
+      "Com «Sim», o Assistente pede o NIF antes do primeiro pedido, e sem ele o pedido não fica registado: " +
+      "o cliente é encaminhado para a loja. Ligue só se precisa do NIF para facturar.",
+    flags: ["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
   },
   // KAM-400: só aparecem os meios que a plataforma oferece.
   "pagamento.transferencia": {
@@ -158,6 +186,7 @@ export function corpoDasDefinicoes(
     KAMBA_LEMBRETES: ambiente["KAMBA_LEMBRETES"],
     KAMBA_CARRINHO_GUARDADO: ambiente["KAMBA_CARRINHO_GUARDADO"],
     KAMBA_LEMBRETE_DO_CARRINHO: ambiente["KAMBA_LEMBRETE_DO_CARRINHO"],
+    KAMBA_IDENTIFICACAO_DO_CLIENTE: ambiente["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
   };
   const mostra = (d: Definicao): boolean =>
     (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");

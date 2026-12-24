@@ -134,7 +134,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
 #: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
 #: novos.
-#: **1.16.0:** a entrega ao domicilio acrescenta as chaves `entrega`, `entrega_zona_id`,
+#: **1.16.0:** a identificacao do cliente acrescenta um campo que atravessa turnos
+#: (`identificacao`), um do turno (`apagar_dados`), os tres avisos dela e os toques `dados:…`, atras
+#: da flag `KAMBA_IDENTIFICACAO_DO_CLIENTE` (KAM-394). Um *checkpoint* de antes le-se sem eles. Sem
+#: nos nem arestas novos: a pergunta toma a 23, e o pedido de apagar a 17.
+#: **1.17.0:** a entrega ao domicilio acrescenta as chaves `entrega`, `entrega_zona_id`,
 #: `entrega_esperada_minor` e `morada_id` ao `cart`, os nove avisos dela e os toques `modo:`,
 #: `zona:` e `bairro:`, atras da flag `KAMBA_ENTREGA_AO_DOMICILIO` (KAM-395). O `guard_in` passa a
 #: ler a morada antes do modelo. Um *checkpoint* de antes le-se igual. Sem nos nem arestas novos.
@@ -355,6 +359,16 @@ AVISOS_DO_CARRINHO: Final = (
     ARTIGO_FORA_DA_LOJA,
 )
 
+#: Os dos dados do cliente (KAM-394), so com a flag deles. Nascem no `identificacao.py`:
+#:
+#: * `DADOS_EM_FALTA` — ha uma pergunta aberta: o `compose` di-la, com o motivo de se repetir;
+#: * `DADOS_COMPLETOS` — o cliente respondeu a ultima, e o carrinho volta com o «Confirmar»;
+#: * `DADOS_INDISPONIVEIS` — nao se conseguiu saber o que falta: nada se encomendou.
+DADOS_EM_FALTA: Final = "DADOS_EM_FALTA"
+DADOS_COMPLETOS: Final = "DADOS_COMPLETOS"
+DADOS_INDISPONIVEIS: Final = "DADOS_INDISPONIVEIS"
+AVISOS_DOS_DADOS: Final = (DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS)
+
 #: Os do ponto de levantamento (KAM-397), so com a flag dele. Nascem do `levantamento` que o COM
 #: devolve com a proposta: o carrinho esta certo, e so nao se confirma sem saber onde se levanta.
 #:
@@ -466,6 +480,7 @@ AVISOS: Final = (
     *AVISOS_DO_CARRINHO,
     *AVISOS_DO_LEVANTAMENTO,
     *AVISOS_DO_MEIO,
+    *AVISOS_DOS_DADOS,
     *AVISOS_DA_ENTREGA,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,

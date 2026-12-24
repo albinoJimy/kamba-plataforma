@@ -31,6 +31,8 @@ from .arestas import (
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
     COMPRA_POR_REPETIR,
+    DADOS_COMPLETOS,
+    DADOS_EM_FALTA,
     ENTREGA_POR_LER,
     FORA_DAS_ZONAS,
     MUDAR_O_QUE,
@@ -44,6 +46,7 @@ from .arestas import (
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_do_estado
+from .identificacao import blocos_da_pergunta, notas_do_turno
 from .entrega import (
     BAIRRO,
     BAIRROS_NA_LISTA,
@@ -118,7 +121,12 @@ def compose(deps: Dependencias):
         ofertas = tuple(estado.get("ofertas") or ())
         avisos = tuple(estado.get("avisos") or ())
         rascunho = estado.get("draft") or {}
-        blocos: list[dict[str, Any]] = []
+        if DADOS_EM_FALTA in avisos:
+            # KAM-394. Uma pergunta de cada vez, sem o carrinho: ele volta quando acabarem.
+            return {"draft": dict(rascunho, blocos=blocos_da_pergunta(estado))}
+        blocos: list[dict[str, Any]] = (
+            notas_do_turno(estado) if DADOS_COMPLETOS in avisos else []
+        )
         carrinho = estado.get("cart")
         # **O `total` so se cita se o *fact* dele for deste turno.** O carrinho
         # sobrevive ao turno (tem de: o fluxo de dois turnos depende disso) e os

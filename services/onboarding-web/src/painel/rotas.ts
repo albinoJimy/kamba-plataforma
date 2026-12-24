@@ -167,7 +167,7 @@
  * com um 401, porque não chegou a perguntar por nenhum recurso de ninguém.
  */
 
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { randomBytes, randomUUID } from "node:crypto";
 
 import {
@@ -657,6 +657,44 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
     return json({ erro }, estado, renovar);
   }
 
+  /** O contacto ou a morada de uma encomenda, a pedido do dono. Ver a nota das duas rotas. */
+  const mostrarDaEncomenda = async (c: Context, dado: "contacto" | "morada"): Promise<Response> => {
+    metricas.pedido(dado);
+    const n = nonce();
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao === null) {
+      falhou(dado, "sem_sessao");
+      return html(paginaSemSessao(n), 401, n);
+    }
+    const sitio = c.req.header("sec-fetch-site");
+    if (sitio !== undefined && sitio !== "same-origin") {
+      falhou(dado, "invalido");
+      return html(paginaNaoEncontrada(n), 403, n, sessao.renovar);
+    }
+    const id = (c.req.param("id") ?? "").toLowerCase();
+    const lida = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+      ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
+      : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
+    const mostrar = async (e: Encomenda) => {
+      if (dado === "contacto") {
+        const r = await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
+        return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor) : r;
+      }
+      const r = await comercio.moradaDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
+      return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor) : r;
+    };
+    const r = lida.tipo === "ok" ? await mostrar(lida.valor) : lida;
+    if (typeof r === "string") {
+      // Sem identificadores, máscara nem morada: só o desfecho (`OBS-I`).
+      log?.info({ outcome: dado === "contacto" ? "painel_contacto_mostrado" : "painel_morada_mostrada" });
+      return html(r, 200, n, sessao.renovar);
+    }
+    const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
+    falhou(dado, indisponivel ? "indisponivel" : "nao_encontrado");
+    return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
+  };
+
+
   const actor = (s: SessaoDoPainel) => ({ id: s.dono, traceId: randomUUID() });
 
   app.get("/painel/entrar", async (c) => {
@@ -926,41 +964,8 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   // depois o contacto: uma encomenda que não existe não chega ao COM do
   // contacto. Fora da regra, ou de outro tenant, é o mesmo 404.
   // **A morada segue a mesma regra** (KAM-395), e só muda o que se pede ao COM.
-  for (const dado of ["contacto", "morada"] as const) app.post(`/painel/encomendas/:id/${dado}`, async (c) => {
-    metricas.pedido(dado);
-    const n = nonce();
-    const sessao = await sessaoDe(c.req.header("cookie"));
-    if (sessao === null) {
-      falhou(dado, "sem_sessao");
-      return html(paginaSemSessao(n), 401, n);
-    }
-    const sitio = c.req.header("sec-fetch-site");
-    if (sitio !== undefined && sitio !== "same-origin") {
-      falhou(dado, "invalido");
-      return html(paginaNaoEncontrada(n), 403, n, sessao.renovar);
-    }
-    const id = c.req.param("id").toLowerCase();
-    const lida = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
-      ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
-      : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
-    const mostrar = async (e: Encomenda) => {
-      if (dado === "contacto") {
-        const r = await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
-        return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor) : r;
-      }
-      const r = await comercio.moradaDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
-      return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor) : r;
-    };
-    const r = lida.tipo === "ok" ? await mostrar(lida.valor) : lida;
-    if (typeof r === "string") {
-      // Sem identificadores, máscara nem morada: só o desfecho (`OBS-I`).
-      log?.info({ outcome: dado === "contacto" ? "painel_contacto_mostrado" : "painel_morada_mostrada" });
-      return html(r, 200, n, sessao.renovar);
-    }
-    const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
-    falhou(dado, indisponivel ? "indisponivel" : "nao_encontrado");
-    return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
-  });
+  app.post("/painel/encomendas/:id/contacto", (c) => mostrarDaEncomenda(c, "contacto"));
+  app.post("/painel/encomendas/:id/morada", (c) => mostrarDaEncomenda(c, "morada"));
 
   app.get("/painel/canal", async (c) => {
     metricas.pedido("canal");

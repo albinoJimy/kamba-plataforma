@@ -498,9 +498,17 @@ test("onContactMerge devolve a função que retira o gancho", async () => {
 // --------------------------------------------------- as regras do SQL e do registo
 
 // KAM-208: e o pseudónimo sem tenant, que é tabela de tenant como as outras.
-const TABELAS_DE_TENANT = ["contacts", "contact_endpoints", "contact_deks", "contact_xtenant_pseudonym", "delivery_addresses"];
+// KAM-394: e os dados do cliente, só para os apagar e os levar numa fusão. KAM-395: e as moradas.
+const TABELAS_DE_TENANT = [
+  "contacts",
+  "contact_details",
+  "contact_endpoints",
+  "contact_deks",
+  "contact_xtenant_pseudonym",
+  "delivery_addresses",
+];
 
-test("todo o SQL do módulo usa só parâmetros ligados, e só as seis tabelas de identidade", () => {
+test("todo o SQL do módulo usa só parâmetros ligados, e só as tabelas de identidade", () => {
   const instrucoes = Object.entries(SQL.TODAS);
   assert.ok(instrucoes.length >= 30);
   // Nenhuma constante exportada ficou fora da lista que este teste percorre.
@@ -542,9 +550,9 @@ test("toda a instrução sobre uma tabela de tenant filtra (ou escreve) o tenant
     }
     // Uma vez por cada tabela de tenant referida (as subconsultas também).
     const referencias = [
-      ...sql.matchAll(/platform\.(contacts|contact_endpoints|contact_deks|contact_xtenant_pseudonym|delivery_addresses) /g),
+      ...sql.matchAll(/platform\.(contacts|contact_details|contact_endpoints|contact_deks|contact_xtenant_pseudonym|delivery_addresses) /g),
     ].length;
-    const filtros = [...sql.matchAll(/tenant_id = (\$1|e\.tenant_id)/g)].length;
+    const filtros = [...sql.matchAll(/tenant_id = (\$1|[de]\.tenant_id)/g)].length;
     assert.ok(filtros >= referencias, `${nome}: ${referencias} tabela(s), ${filtros} filtro(s) de tenant`);
     assert.match(sql, /tenant_id = \$1/, `${nome}: sem tenant_id = $1`);
   }

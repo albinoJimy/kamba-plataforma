@@ -94,7 +94,9 @@ from .contexto import (
     wamid_da_foto_do_painel,
 )
 from .estado import estado_inicial
+from .dados_do_cliente import MARCA_DOS_DADOS, TEXTOS_POR_GUARDAR
 from .guardas.entrada import mensagem_do_cliente
+from .moradas_de_entrega import MARCA_DA_MORADA, MORADAS_POR_GUARDAR
 from .mensagens import (
     FotoDoPainelNaoEncontradaError,
     LeituraDeMensagensPorLigarError,
@@ -284,7 +286,14 @@ class ExecutorDeTurnos:
         | None = None,
         ao_cliente_escrever: Callable[[InvocacaoDoAgente], Awaitable[Any]] | None = None,
         ler_foto_do_painel: Callable[[InvocacaoDoAgente], Awaitable[bool]] | None = None,
+        separar_dados: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
+        separar_morada: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
     ) -> None:
+        # KAM-394. Quais dos textos do lote respondem a uma pergunta sobre os dados do cliente.
+        # `None` com a flag desligada, e a janela fica como estava.
+        self._separar_dados = separar_dados
+        # KAM-395. O mesmo, para a morada de uma entrega.
+        self._separar_morada = separar_morada
         self._trancas = trancas
         self._ler_palavra = ler_palavra
         self._grafos = grafos
@@ -337,10 +346,11 @@ class ExecutorDeTurnos:
 
     async def _mensagens_do_lote(
         self, lote: list[Pendente]
-    ) -> tuple[list[Pendente], list[dict[str, str]], str | None]:
+    ) -> tuple[list[Pendente], list[dict[str, str]], str | None, list[str]]:
         """As mensagens do lote, redigidas, e o que fica do lote depois de as ler.
 
-        Devolve `(aceites, janela, canal)`: os pendentes que entram no grafo, as
+        Devolve `(aceites, janela, canal, textos)`, com os textos crus pela ordem da janela, para
+        o `_tirar_os_dados`: os pendentes que entram no grafo, as
         mensagens para a janela `messages` **pela unica via**
         (`guardas.mensagem_do_cliente`, com o `message_id` como `id`), e o canal
         da **ultima** mensagem lida — `None` se nenhuma se leu.
@@ -363,6 +373,7 @@ class ExecutorDeTurnos:
         aceites: list[Pendente] = []
         janela: list[dict[str, str]] = []
         canal: str | None = None
+        textos: list[str] = []
         for pendente in lote:
             invocacao = pendente.invocacao
             if invocacao.message_id is None:
@@ -388,8 +399,50 @@ class ExecutorDeTurnos:
                 continue
             aceites.append(pendente)
             janela.append(mensagem_do_cliente(lida.texto, invocacao.message_id))
+            textos.append(lida.texto)
             canal = lida.canal
-        return aceites, janela, canal
+        return aceites, janela, canal, textos
+
+    async def _tirar_os_dados(
+        self,
+        grafo: Any,
+        config: dict[str, Any],
+        turn_id: str,
+        janela: list[dict[str, str]],
+        textos: list[str],
+    ) -> tuple[list[dict[str, str]], dict[str, str], dict[str, str]]:
+        """A janela sem os dados do cliente nem a morada, e o que se tirou de cada, por `message_id`.
+
+        KAM-394 e KAM-395. O que e dos dados nao se le como morada: a pergunta deles so se faz com
+        a entrega completa, e por isso e a mais recente das duas.
+
+        **Antes do `ainvoke`**, pela razao do `mensagem_do_cliente`: o LangGraph grava a entrada
+        antes do primeiro no. Se o estado nao se ler, a excepcao sobe e o turno volta a fila:
+        seguir era por na conversa o nome ou o NIF que aqui se tiram.
+        """
+        ler = getattr(grafo, "aget_state", None)
+        quem_separa = (
+            (MARCA_DOS_DADOS, self._separar_dados),
+            (MARCA_DA_MORADA, self._separar_morada),
+        )
+        if ler is None or not textos or not any(separar for _, separar in quem_separa):
+            return janela, {}, {}
+        guardado = getattr(await ler(config), "values", None) or {}
+        marcas: dict[int, str] = {}
+        for marca, separar in quem_separa:
+            if separar is None:
+                continue
+            por_ler = [i for i in range(len(textos)) if i not in marcas]
+            sao = separar(guardado, turn_id, [textos[i] for i in por_ler])
+            marcas.update({i: marca for i, e in zip(por_ler, sao, strict=True) if e})
+        return (
+            [
+                mensagem_do_cliente(marcas[i], m["id"]) if i in marcas else m
+                for i, m in enumerate(janela)
+            ],
+            {janela[i]["id"]: textos[i] for i, m in marcas.items() if m == MARCA_DOS_DADOS},
+            {janela[i]["id"]: textos[i] for i, m in marcas.items() if m == MARCA_DA_MORADA},
+        )
 
     async def _cliente_escreveu(self, invocacao: InvocacaoDoAgente) -> None:
         """O criterio 2 do KAM-221: a janela do cliente abriu.
@@ -551,7 +604,7 @@ class ExecutorDeTurnos:
                 # ramos. Lida so no ramo do grafo, numa conversa em `dono` ou
                 # `humano` ia ao HND com 200 — o 400 dependia do modo da conversa.
                 # O HND recebe so as invocacoes que ficam.
-                aceites, janela, canal = await self._mensagens_do_lote(lote)
+                aceites, janela, canal, textos = await self._mensagens_do_lote(lote)
                 if not aceites:
                     # Todas as mensagens do lote foram recusadas: os pedidos ja
                     # tem a sua 400, e o turno nao corre em ramo nenhum.
@@ -615,6 +668,9 @@ class ExecutorDeTurnos:
                         desfecho = DESFECHO_SERVICO_INDISPONIVEL
                     if grafo is not None:
                         config = {"configurable": {"thread_id": thread_id}}
+                        janela, por_guardar, moradas = await self._tirar_os_dados(
+                            grafo, config, base.turn_id, janela, textos
+                        )
                         # KAM-338: as mais antigas saem na propria entrada, para a
                         # gravacao do `__start__` nao passar a janela.
                         if janela:
@@ -622,7 +678,13 @@ class ExecutorDeTurnos:
                                 *await recorte_da_entrada(grafo, config, janela),
                                 *janela,
                             ]
-                        await grafo.ainvoke(estado, config)
+                        marca_dos_dados = TEXTOS_POR_GUARDAR.set(por_guardar)
+                        marca_da_morada = MORADAS_POR_GUARDAR.set(moradas)
+                        try:
+                            await grafo.ainvoke(estado, config)
+                        finally:
+                            TEXTOS_POR_GUARDAR.reset(marca_dos_dados)
+                            MORADAS_POR_GUARDAR.reset(marca_da_morada)
                         desfecho = "executado"
         except BaseException as erro:  # noqa: BLE001 — repassado a quem chama
             METRICAS.contar(METRICA_TURNOS, "falhou")

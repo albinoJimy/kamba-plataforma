@@ -9,8 +9,8 @@
  *    PostgreSQL continua sem um único identificador em claro.
  * 2. **`tenant_id` em todas as instruções sobre tabelas de tenant.** A RLS já
  *    filtra; o predicado explícito é a primeira barreira e é o que usa o índice.
- * 3. **Nada fora das quatro tabelas da revisão `0003` e do pseudónimo sem
- *    tenant da `0087` (KAM-208).** O papel `kamba_identity` não lê tenants,
+ * 3. **Nada fora das quatro tabelas da revisão `0003`, do pseudónimo sem
+ *    tenant da `0087` (KAM-208) e dos dados do cliente da `0116` (KAM-394).** O papel `kamba_identity` não lê tenants,
  *    canais nem entitlements, e este ficheiro não lho pede.
  */
 
@@ -97,11 +97,6 @@ export const DEK_VIVA =
   "WHERE tenant_id = $1 AND contact_id = $2 AND destroyed_at IS NULL " +
   "ORDER BY criado_at, dek_id LIMIT 1";
 
-/** A DEK que uma linha cifrada aponta, e só se for do contacto. */
-export const DEK_POR_ID =
-  "SELECT dek_id, wrapped_dek, kek_id FROM platform.contact_deks " +
-  "WHERE tenant_id = $1 AND contact_id = $2 AND dek_id = $3";
-
 export const CRIAR_DEK =
   "INSERT INTO platform.contact_deks (dek_id, tenant_id, contact_id, wrapped_dek, kek_id) " +
   "VALUES ($1, $2, $3, $4, $5)";
@@ -153,6 +148,29 @@ export const CONTACTO =
 
 export const APAGAR_ENDPOINTS =
   "DELETE FROM platform.contact_endpoints WHERE tenant_id = $1 AND contact_id = $2";
+
+/** Os dados que o cliente deu (KAM-394), com as observações das encomendas dele. */
+export const APAGAR_DETALHES =
+  "DELETE FROM platform.contact_details WHERE tenant_id = $1 AND contact_id = $2";
+
+/**
+ * Numa fusão os dois contactos podem ter o mesmo campo: fica o que mudou por último, que é o
+ * que a pessoa disse por último. As observações já presas a uma encomenda não competem.
+ */
+export const DESEMPATAR_DETALHES =
+  "DELETE FROM platform.contact_details d WHERE d.tenant_id = $1 AND d.order_id IS NULL " +
+  "AND d.contact_id IN ($2, $3) AND EXISTS (SELECT 1 FROM platform.contact_details o " +
+  "WHERE o.tenant_id = d.tenant_id AND o.order_id IS NULL AND o.campo = d.campo " +
+  "AND o.contact_id IN ($2, $3) AND (o.mudado_at, o.detail_id) > (d.mudado_at, d.detail_id))";
+
+export const MOVER_DETALHES =
+  "UPDATE platform.contact_details SET contact_id = $3 " +
+  "WHERE tenant_id = $1 AND contact_id = $2";
+
+/** A DEK de uma cifra guardada noutra tabela, se ainda existe. */
+export const DEK_POR_ID =
+  "SELECT dek_id, wrapped_dek, kek_id FROM platform.contact_deks " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND dek_id = $3";
 
 /** KAM-395: as moradas de entrega do contacto, por usar e usadas. */
 export const APAGAR_MORADAS =
@@ -301,6 +319,10 @@ export const TODAS: Readonly<Record<string, string>> = {
   MARCAR_FUNDIDO,
   CONTACTO,
   APAGAR_ENDPOINTS,
+  APAGAR_DETALHES,
+  DESEMPATAR_DETALHES,
+  MOVER_DETALHES,
+  DEK_POR_ID,
   DESTRUIR_DEKS,
   MARCAR_APAGADO,
   ENDPOINTS_DO_CONTACTO,
@@ -311,7 +333,6 @@ export const TODAS: Readonly<Record<string, string>> = {
   DEFINIR_PSEUDONIMO_SEM_TENANT,
   RENOVAR_PSEUDONIMO_SEM_TENANT,
   APAGAR_PSEUDONIMO_SEM_TENANT,
-  DEK_POR_ID,
   APAGAR_MORADAS,
   LARGAR_MORADA_POR_USAR,
   MOVER_MORADAS,

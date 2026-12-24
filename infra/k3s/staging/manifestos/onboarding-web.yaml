@@ -82,6 +82,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_ENV"
                   value: "staging"
+                - name: "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+                  value: "ligada"
                 - name: "KAMBA_LEMBRETE_DO_CARRINHO"
                   value: "ligada"
                 - name: "NODE_ENV"

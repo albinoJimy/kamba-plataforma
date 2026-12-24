@@ -68,6 +68,16 @@ def mascara_na_janela(identificadores: Iterable[str], marca: str) -> list[Any]:
     return [HumanMessage(content=marca, id=quem) for quem in identificadores if quem]
 
 
+def textos_na_janela(textos: Mapping[str, str]) -> list[Any]:
+    """As mensagens do cliente com o texto delas, por `id`, no lugar de uma marca (KAM-395).
+
+    Para o que se tirou da janela a pensar que era uma morada, e afinal era outra conversa.
+    """
+    from langchain_core.messages import HumanMessage
+
+    return [HumanMessage(content=texto_seguro(texto), id=quem) for quem, texto in textos.items()]
+
+
 def substituicao_na_janela(estado: Mapping[str, Any]) -> list[Any]:
     """As mensagens do cliente deste turno, redigidas, se chegaram cruas a janela.
 

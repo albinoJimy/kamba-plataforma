@@ -37,6 +37,7 @@ from .arestas import (
     STALE_CONFIRMATION,
 )
 from .carrinho import _o_carrinho_outra_vez
+from .identificacao import antes_da_encomenda, tratar
 from .entrega import entrega_em_falta, escolha_de
 from .meios import meios_do_carrinho, toque_no_meio
 from .textos import MEIO_POR_EXTENSO
@@ -51,6 +52,9 @@ def confirm_gate(deps: Dependencias):
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        dos_dados = await tratar(deps, estado)
+        if dos_dados is not None:
+            return dos_dados
         carrinho = estado.get("cart")
         botao = _botao_do_turno(estado)
         no_estagio = estado.get("stage") == "awaiting_confirm"
@@ -77,6 +81,9 @@ def confirm_gate(deps: Dependencias):
             and float(carrinho.get("expira_at", 0)) > deps.relogio()
         )
         if no_estagio and cita_o_carrinho and esta_valido and not sem_ponto and meios != ():
+            por_dizer = await antes_da_encomenda(deps, estado)
+            if por_dizer is not None:
+                return por_dizer
             if do_meio is None and len(meios or ()) > 1:
                 # O prazo volta ao principio: quem esta a escolher ainda quer o carrinho.
                 return {

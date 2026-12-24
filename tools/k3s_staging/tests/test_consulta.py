@@ -102,6 +102,7 @@ class No:
         no = self
 
         class Cliente:
+            identificado = True  # KAM-394: os dados do cliente nao sao daqui
             def __init__(self):
                 no.nascidos += 1
                 self.contacto, self.escritas = f"c{no.nascidos}", []

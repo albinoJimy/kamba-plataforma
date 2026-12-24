@@ -88,6 +88,12 @@ CARRINHO_LEMBRAR_APOS: Final = Inteiro(
     chave="carrinho.lembrar_apos_min", unidade="minutos", omissao=120, minimo=60, maximo=720
 )
 
+#: O que a loja quer saber do cliente antes da encomenda (KAM-394). Le-os o COM.
+CLIENTE_SEGUNDO_CONTACTO: Final = Booleano(chave="cliente.pedir_segundo_contacto", omissao=False)
+CLIENTE_EMAIL: Final = Booleano(chave="cliente.pedir_email", omissao=False)
+CLIENTE_OBSERVACOES: Final = Booleano(chave="cliente.pedir_observacoes", omissao=False)
+CLIENTE_NIF: Final = Booleano(chave="cliente.exigir_nif", omissao=False)
+
 #: Todas, pela ordem da politica.
 CATALOGO: Final[tuple[Definicao, ...]] = (
     SILENCIO_DO_DONO,
@@ -101,4 +107,8 @@ CATALOGO: Final[tuple[Definicao, ...]] = (
     CARRINHO_GUARDAR_DIAS,
     CARRINHO_LEMBRAR,
     CARRINHO_LEMBRAR_APOS,
+    CLIENTE_SEGUNDO_CONTACTO,
+    CLIENTE_EMAIL,
+    CLIENTE_OBSERVACOES,
+    CLIENTE_NIF,
 )

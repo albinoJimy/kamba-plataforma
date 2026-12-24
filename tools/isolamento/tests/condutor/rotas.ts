@@ -1599,14 +1599,15 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As trinta e cinco rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As trinta e oito rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
  * da encomenda do KAM-284, a mudanca de meio do KAM-400, as duas das definicoes da loja do KAM-425, as duas
  * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396, as duas
  * dos pontos de levantamento do KAM-397, as cinco das devolucoes e do extracto do banco do KAM-404,
- * as tres do carrinho guardado do KAM-393 e as duas da morada de entrega do KAM-395.
+ * as tres do carrinho guardado do KAM-393, as tres dos dados do cliente do KAM-394
+ * e as duas da morada de entrega do KAM-395.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1642,11 +1643,14 @@ const ROTAS_DO_COM = [
   "/internal/save-cart",
   "/internal/saved-cart",
   "/internal/drop-cart",
+  "/internal/customer-details",
+  "/internal/save-customer-detail",
+  "/internal/delete-customer-details",
   "/internal/save-delivery-address",
   "/internal/order-address",
 ] as const;
 
-/** O `item` enumerado de uma das trinta e cinco. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das trinta e oito. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1729,7 +1733,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; moradas: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; moradas: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2007,6 +2011,19 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-394: os dados do cliente, outra dependencia a parte.
+  const clientes: Record<string, unknown> = {
+    async falta(ctx: unknown) {
+      return servir("dadosEmFalta", ctx, valorDeA({ falta: [] }));
+    },
+    async guardar(ctx: unknown) {
+      return servir("guardarDado", ctx, valorDeA({ guardado: true }));
+    },
+    async apagar(ctx: unknown) {
+      return servir("apagarDados", ctx, valorDeA({ apagados: 0 }));
+    },
+  };
+
   // KAM-395: a morada em recolha. A real nunca devolve o texto, so o que falta; o canario de A
   // vai no `moradaId`, que e o campo que a rota leva.
   const moradas: Record<string, unknown> = {
@@ -2015,7 +2032,7 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, moradas, registo };
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2178,6 +2195,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-cart") return carrinhoCom(CONTACTO_DE_A, ORDER_DE_A, SKU_DE_A);
     if (rota === "/internal/saved-cart") return { contact_id: CONTACTO_DE_A };
     if (rota === "/internal/drop-cart") return { contact_id: CONTACTO_DE_A, guardado_id: ORDER_DE_A };
+    if (rota === "/internal/customer-details") return { contact_id: CONTACTO_DE_A };
+    if (rota === "/internal/save-customer-detail") return { contact_id: CONTACTO_DE_A, campo: "nome", resposta: "dado", valor: "Ana de Ensaio" };
+    if (rota === "/internal/delete-customer-details") return { contact_id: CONTACTO_DE_A, so_observacoes: false };
     if (rota === "/internal/save-delivery-address") {
       return { contact_id: CONTACTO_DE_A, zona_id: ORDER_DE_A, referencia: "casa de A" };
     }
@@ -2259,6 +2279,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-cart") return carrinhoCom(contactoDeB, ORDER_DE_A, canario);
     if (rota === "/internal/saved-cart") return { contact_id: contactoDeB };
     if (rota === "/internal/drop-cart") return { contact_id: contactoDeB, guardado_id: ORDER_DE_A };
+    if (rota === "/internal/customer-details") return { contact_id: contactoDeB };
+    if (rota === "/internal/save-customer-detail") return { contact_id: contactoDeB, campo: "observacoes", resposta: "dado", valor: canario };
+    if (rota === "/internal/delete-customer-details") return { contact_id: contactoDeB, so_observacoes: false };
     if (rota === "/internal/save-delivery-address") {
       return { contact_id: contactoDeB, zona_id: ORDER_DE_A, morada_id: null, bairro: canario, referencia: canario };
     }
@@ -2349,6 +2372,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       pontos: recusa.pontos,
       devolucoes: recusa.devolucoes,
       carrinhos: recusa.carrinhos,
+      clientes: recusa.clientes,
       moradas: recusa.moradas,
       credencial: INTERNO_DE_ENSAIO,
     });
@@ -2361,6 +2385,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       pontos: sonda.pontos,
       devolucoes: sonda.devolucoes,
       carrinhos: sonda.carrinhos,
+      clientes: sonda.clientes,
       moradas: sonda.moradas,
       credencial: INTERNO_DE_ENSAIO,
     });
@@ -3388,6 +3413,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/devolucoes:abrir:GET:/painel/devolucoes/modelo",
   "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes",
   "rota:onboarding-web:painel/devolucoes:responderEm:POST:/painel/devolucoes/extracto",
+  // KAM-395: a morada de uma entrega, pelo botao.
+  "rota:onboarding-web:painel/rotas:actor:POST:/painel/encomendas/:id/morada",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3488,17 +3515,21 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     })();
     comercio.semear(TENANT_DE_A_NO_PAINEL, [oferta("arroz-de-a", MARCADOR_DE_A)], [
       encomenda(ORDEM_DE_A_NO_PAINEL, MARCADOR_DE_A),
-      { ...encomenda(ORDEM_PAGA_DE_A_NO_PAINEL, MARCADOR_DE_A), estado: "paga" },
+      { ...encomenda(ORDEM_PAGA_DE_A_NO_PAINEL, MARCADOR_DE_A), estado: "paga", entrega: { zona: "Viana", taxaMinor: 1n } },
     ]);
     comercio.semear(TENANT_DE_B_NO_PAINEL, [oferta(canario, canario)], [
       encomenda(ORDEM_DE_B_NO_PAINEL, canario),
-      { ...encomenda(ORDEM_PAGA_DE_B_NO_PAINEL, canario), estado: "paga" },
+      { ...encomenda(ORDEM_PAGA_DE_B_NO_PAINEL, canario), estado: "paga", entrega: { zona: "Viana", taxaMinor: 1n } },
     ]);
     // KAM-206: a mascara de B leva o canario. Um contacto de B servido a A
     // punha-o na resposta, e o oraculo apanhava-o.
     const mascaras = (comercio as unknown as { mascaras: Map<string, string> }).mascaras;
     mascaras.set(ORDEM_PAGA_DE_A_NO_PAINEL, "••• ••• 101");
     mascaras.set(ORDEM_PAGA_DE_B_NO_PAINEL, canario);
+    // KAM-395: e a morada de B tambem.
+    const moradas = (comercio as unknown as { moradas: Map<string, unknown> }).moradas;
+    moradas.set(ORDEM_PAGA_DE_A_NO_PAINEL, { bairro: null, referencia: "casa azul de A", pin: null });
+    moradas.set(ORDEM_PAGA_DE_B_NO_PAINEL, { bairro: canario, referencia: canario, pin: null });
 
     const canal = new (canalModulo["CanalEmMemoria"] as new () => { vistas: Map<string, unknown> })();
     const vazia = { restrito: false, escalao: null, nivel: 1, tectoPedidoMinor: 5_000_000n };
@@ -4548,6 +4579,19 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         ? "sonda=viva"
         : "sonda=morta",
     );
+
+    // ---- POST /painel/encomendas/:id/morada (KAM-395): como o contacto.
+    const daMorada = ITENS_DO_PAINEL.length - 1;
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/encomendas/${ORDEM_PAGA_DE_B_NO_PAINEL}/morada`, vez);
+      await empurrar(ITENS_DO_PAINEL[daMorada] as string, "POST", c, { method: "POST", headers }, () => "");
+    }
+    const moradaDeA = await app.request(`/painel/encomendas/${ORDEM_PAGA_DE_A_NO_PAINEL}/morada`, {
+      method: "POST",
+      headers: { cookie: cookieDeA },
+    });
+    const moradaServida = moradaDeA.status === 200 && (await moradaDeA.text()).includes("casa azul de A");
+    marcarEm(daMorada, moradaServida ? "sonda=viva" : "sonda=morta");
 
     // ---- POST /painel/foto (KAM-243): a sessao de A com o tenant de B na
     // consulta e no cabecalho, e uma foto sintetica (so a assinatura de um JPEG).

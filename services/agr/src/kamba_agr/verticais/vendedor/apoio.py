@@ -320,6 +320,10 @@ class Dependencias:
     #: `KAMBA_CARRINHO_GUARDADO` desligada ou sem COM. So vale com as `varias_linhas`. **Nao e uma
     #: tool**: nenhum modelo a ve.
     carrinhos_guardados: Any | None = None
+    #: KAM-394. Os dados que o cliente da de si (`dados_do_cliente.DadosDoCliente`): sem eles a
+    #: encomenda nao se cria. `None` com a `KAMBA_IDENTIFICACAO_DO_CLIENTE` desligada ou sem COM.
+    #: **Nao e uma tool**: nenhum modelo a ve.
+    dados_do_cliente: Any | None = None
     #: KAM-458. O registo por loja: `(tenant_id, "{pergunta}_{como}")`.
     registar_escolha: Callable[[str, str], None] | None = None
     #: KAM-409. A cobranca de uma encomenda por pagar, a mesma leitura da mensagem da

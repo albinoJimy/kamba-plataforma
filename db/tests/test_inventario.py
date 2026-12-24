@@ -120,6 +120,20 @@ INVENTARIO = {
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "destroyed_at": ("timestamp with time zone", SIM, None, "nao"),
     },
+    # KAM-394 (revisao dos dados do cliente): **pessoais, e cifrados**. Nenhuma coluna
+    # leva um valor em claro, e so o `kamba_identity` le a cifra.
+    "contact_details": {
+        "detail_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+        "tenant_id": ("uuid", NAO, None, "nao"),
+        "contact_id": ("uuid", NAO, None, "referencia opaca ao contacto"),
+        "campo": ("text", NAO, None, "nao — que dado e, lista fechada"),
+        "estado": ("text", NAO, None, "nao"),
+        "valor_enc": ("bytea", SIM, None, "nome, telefones, NIF, email ou observacoes, cifrado (AES-256-GCM, DEK por contacto)"),
+        "dek_id": ("uuid", SIM, None, "nao"),
+        "order_id": ("uuid", SIM, None, "referencia opaca a encomenda, so nas observacoes"),
+        "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        "mudado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    },
     "contact_endpoints": {
         "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
         "tenant_id": ("uuid", NAO, None, "nao"),
@@ -4234,6 +4248,12 @@ class TestInventario(ComBase):
                         "saved_carts_tenant_fk",
                         "saved_carts_contact_fk",
                         "saved_carts_order_fk",
+                        # KAM-394: o dado aponta a loja e, pelo par, o contacto, a DEK
+                        # que o cifra e a encomenda das observacoes.
+                        "contact_details_tenant_fk",
+                        "contact_details_contact_fk",
+                        "contact_details_dek_fk",
+                        "contact_details_order_fk",
                         # KAM-395: a morada aponta a loja e, pelo par, o contacto, a
                         # chave dele, a zona e a encomenda.
                         "delivery_addresses_tenant_fk",
@@ -4804,6 +4824,10 @@ class TestInventario(ComBase):
             # KAM-393 (revisao dos carrinhos guardados): **unico**, um aberto por
             # contacto.
             "saved_carts_aberto_uq": True,
+            # KAM-394 (revisao dos dados do cliente): **unicos** e parciais, uma linha por
+            # contacto e campo, e umas observacoes por encomenda.
+            "contact_details_campo_uq": True,
+            "contact_details_encomenda_uq": True,
             # KAM-395 (revisao das moradas de entrega): **unico**, uma por usar por
             # contacto.
             "delivery_addresses_por_usar_uq": True,
@@ -5194,6 +5218,14 @@ class TestInventario(ComBase):
                     "saved_carts_linhas_ck",
                     "saved_carts_pkey",
                     "saved_carts_total_ck",
+                    # KAM-394 (revisao dos dados do cliente).
+                    "contact_details_campo_ck",
+                    "contact_details_encomenda_ck",
+                    "contact_details_estado_ck",
+                    "contact_details_pkey",
+                    "contact_details_saltado_ck",
+                    "contact_details_valor_ck",
+                    "contact_details_whatsapp_ck",
                     # KAM-395 (revisao das moradas de entrega).
                     "delivery_addresses_cifra_ck",
                     "delivery_addresses_completa_ck",

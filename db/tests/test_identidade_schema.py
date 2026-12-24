@@ -921,10 +921,14 @@ class TestDowngradeDa0003(unittest.TestCase):
         # Nenhuma concessao por coluna. A descida da `0087` larga-as com a
         # tabela, e a politica dela entra na lista de baixo pelo `contact%`.
         #
-        # **(18, 57, 8) e nao (16, 48, 8) desde o KAM-395.** A revisao das moradas de
+        # **(19, 53, 8) e nao (16, 48, 8) desde o KAM-394.** A revisao dos dados do
+        # cliente da ao `kamba_identity` o `SELECT`, o `INSERT` e o `DELETE` da
+        # `contact_details` (16 -> 19) e o `UPDATE` de cinco colunas (48 -> 53).
+        #
+        # **(21, 62, 8) e nao (19, 53, 8) desde o KAM-395.** A revisao das moradas de
         # entrega da-lhe o `SELECT` e o `DELETE` na `delivery_addresses`, e nove colunas de
         # escrita: e quem cifra e larga a morada. A descida larga-as com a tabela.
-        self.assertEqual(em_head["identidade"], (True, 18, 57, 8))
+        self.assertEqual(em_head["identidade"], (True, 21, 62, 8))
         # `sorted` e nao a ordem da base: o `ORDER BY` de texto segue a
         # colacao do servidor, e com o `_` de `contact_xtenant_pseudonym` contra
         # o `s` de `contacts` duas colacoes dao duas ordens.
@@ -932,6 +936,7 @@ class TestDowngradeDa0003(unittest.TestCase):
             sorted(em_head["politicas"]),
             [
                 ("contact_deks", "tenant_iso"),
+                ("contact_details", "tenant_iso"),
                 ("contact_endpoints", "tenant_iso"),
                 ("contact_xtenant_pseudonym", "tenant_iso"),
                 ("contacts", "tenant_iso"),
