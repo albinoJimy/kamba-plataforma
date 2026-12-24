@@ -29328,6 +29328,7 @@ entradas:
       - "criado_at"
       - "mudado_at"
     nomes_nota:
+      - "outbound"
       - "FORCE"
       - "kamba_app"
       - "kamba_batch"
@@ -29400,7 +29401,8 @@ entradas:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
-    nomes_nota: []
+    nomes_nota:
+      - "CHECK"
     variantes_literais: []
   - seccao: "3.110"
     conceito: "Vezes em que o envio o calou"
@@ -29468,6 +29470,7 @@ entradas:
     nomes_nota:
       - "guardado"
       - "por_avisar"
+      - "DIAS_POR_AVISAR"
     variantes_literais: []
 
 tabelas:

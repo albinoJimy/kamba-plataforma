@@ -9601,8 +9601,18 @@ MUTACOES = [
      AGR_UNIT),
     # `test_pago_a_preparar_e_pronto_dao_uma_mensagem_so_a_de_pronto`.
     ("avisos guardados: um pedido da uma mensagem por passo", GUARDADOS_NO_AGR,
-     "                envios.append(Envio(aviso, relido))\n                escolhido = True\n",
-     "                envios.append(Envio(aviso, relido))\n",
+     "            escolhidos.add(da_referencia)\n",
+     "",
+     AGR_UNIT),
+    # `test_um_pedido_que_nao_se_le_nao_prende_os_outros`.
+    ("avisos guardados: um pedido por ler prende os outros", CONSUMO_NO_AGR,
+     "            if plano.erro is not None and plano.vazio and not ultima:\n",
+     "            if plano.erro is not None and not ultima:\n",
+     AGR_UNIT),
+    # `test_em_bot_com_a_janela_fechada_tambem_se_ve_no_painel`.
+    ("avisos guardados: o pago apaga o pronto por avisar", GUARDADOS_NO_AGR,
+     "    if tipo != TIPO_DA_PREPARACAO:\n        ficam.append(TIPO_DA_PREPARACAO)\n",
+     "",
      AGR_UNIT),
     # `test_um_evento_da_volta_atrasado_ve_a_conversa_de_agora`.
     ("avisos guardados: a volta escreve por cima do colega", CONSUMO_NO_AGR,
@@ -9621,14 +9631,14 @@ MUTACOES = [
      AGR_UNIT),
     # `test_sem_conversa_aberta_com_um_colega_a_nota_nao_conta`.
     ("avisos guardados: conta a nota que nao saiu", CONSUMO_NO_AGR,
-     "                if self._nota(tenant_id=tenant_id, conversation_id=conversa.id, texto=plano.nota):\n",
-     "                if self._nota(tenant_id=tenant_id, conversation_id=conversa.id, texto=plano.nota) is not None:\n",
+     "                if saiu:\n",
+     "                if saiu is not None:\n",
      AGR_UNIT),
     # `calado porque um colega entrou entretanto, volta a guardado` (resposta.bd.test.ts).
     ("avisos guardados: o que o guarda do envio cala perde-se", "packages/core-ts/src/resposta/efeito.ts",
      "      await ficarPorDar(bd, tenantId, resposta, texto.motivo);\n",
      "",
-     "tests_eventos_consumo"),
+     "tests_outbound"),
     # `test_o_cliente_por_avisar_ve_se_no_painel_ate_o_aviso_deixar_de_fazer_falta`.
     ("avisos guardados: o painel nao mostra o guardado", "services/com/src/orders/consultas.ts",
      "AND (h.estado = 'guardado'\n",

@@ -70,6 +70,7 @@ import {
   PRAZO_DA_ORFA_MS,
   PRAZO_DA_PASSAGEM_MS,
   SQL_AVISOS_PARADOS,
+  PRAZO_DE_DESISTIR_MS,
   PRAZO_DO_AVISO_PARADO_MS,
   SQL_PASSAGENS_A_EXPIRAR,
   SQL_HUMANO_SEM_PASSAGEM,
@@ -787,9 +788,13 @@ describe("os modos da conversa contra a base", () => {
       const casos = {
         parado: { modo: "bot", minutos: 20, estado: "guardado", espera: false },
         recente: { modo: "bot", minutos: 5, estado: "guardado", espera: false },
-        comColega: { modo: "humano", minutos: 20, estado: "guardado", espera: false },
-        aEspera: { modo: "bot", minutos: 20, estado: "guardado", espera: true },
+        comColega: { modo: "humano", minutos: 20, estado: "guardado", espera: false, anotado: true },
+        aEspera: { modo: "bot", minutos: 20, estado: "guardado", espera: true, anotado: true },
         porAvisar: { modo: "bot", minutos: 20, estado: "por_avisar", espera: false },
+        // A nota que esgotou a escada: torna-se a pedir.
+        semNota: { modo: "humano", minutos: 20, estado: "guardado", espera: false },
+        comODono: { modo: "dono", minutos: 20, estado: "guardado", espera: false },
+        desistido: { modo: "bot", minutos: 20, estado: "guardado", espera: false, dias: 8 },
       } as const;
       const ids: Record<string, { readonly id: string; readonly contactId: string }> = {};
       for (const [nome, caso] of Object.entries(casos)) {
@@ -799,9 +804,12 @@ describe("os modos da conversa contra a base", () => {
         // Dois avisos da mesma conversa: acorda-se a conversa, e não cada aviso.
         for (let i = 0; i < 2; i += 1) {
           await admin.query(
-            "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, contact_id, conversation_id, estado, motivo, mudado_at) " +
-              "VALUES ($1, 'agr_vendedor', gen_random_uuid(), 'cliente', 'order.paid', $2, $3, $4, 'modo_humano', $5)",
-            [tenantA, conversa.contactId, conversa.id, caso.estado, new Date(T0.getTime() - caso.minutos * 60_000)],
+            "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, contact_id, conversation_id, estado, motivo, mudado_at, nota_at, criado_at) " +
+              "VALUES ($1, 'agr_vendedor', gen_random_uuid(), 'cliente', 'order.paid', $2, $3, $4, 'modo_humano', $5, $6, $7)",
+            [
+              tenantA, conversa.contactId, conversa.id, caso.estado, new Date(T0.getTime() - caso.minutos * 60_000),
+              "anotado" in caso ? T0 : null, new Date(T0.getTime() - ("dias" in caso ? caso.dias : 0) * 24 * 3600_000),
+            ],
           );
         }
         if (caso.espera) {
@@ -818,22 +826,30 @@ describe("os modos da conversa contra a base", () => {
               tenantA,
               new Date(T0.getTime() - PRAZO_DO_AVISO_PARADO_MS),
               1000,
+              new Date(T0.getTime() - PRAZO_DE_DESISTIR_MS),
             ]),
           )
         ).rows.map((l) => l.conversation_id);
-      assert.deepEqual(await volta(), [ids.parado?.id]);
+      // Uma fusão de contactos muda o dono da conversa, e a linha guardada fica com o antigo.
+      const outro = await abrir(tenantA, canalA);
+      await admin.query("DELETE FROM platform.conversations WHERE id = $1", [outro.id]);
+      await admin.query("UPDATE platform.conversations SET contact_id = $1 WHERE id = $2", [outro.contactId, ids.parado?.id]);
+      assert.deepEqual((await volta()).sort(), [ids.parado?.id, ids.semNota?.id].sort());
       assert.deepEqual(await volta(), [], "o prazo volta a contar");
       const { rows } = await admin.query<{ p: unknown }>(
         "SELECT envelope->'payload' AS p FROM platform.events_outbox WHERE tenant_id = $1 AND tipo = 'conversation.notice_held'",
         [tenantA],
       );
-      assert.deepEqual(rows.map((l) => l.p), [
-        {
-          thread_id: `${tenantA}:${ids.parado?.contactId}`,
-          conversation_id: ids.parado?.id,
-          contact_id: ids.parado?.contactId,
-        },
-      ]);
+      const porConversa = (a: { conversation_id?: string }, b: { conversation_id?: string }) =>
+        String(a.conversation_id) < String(b.conversation_id) ? -1 : 1;
+      assert.deepEqual(
+        rows.map((l) => l.p as { conversation_id?: string }).sort(porConversa),
+        [[ids.parado?.id, outro.contactId], [ids.semNota?.id, ids.semNota?.contactId]].map(([id, dono]) => ({
+          thread_id: `${tenantA}:${dono}`,
+          conversation_id: id,
+          contact_id: dono,
+        })).sort(porConversa),
+      );
     });
 
     it("**o `humano` sem passagem nem actividade, 23 h depois do cliente, volta a `bot`** (KAM-343, decisao 6A)", async () => {

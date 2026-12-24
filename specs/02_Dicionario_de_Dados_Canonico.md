@@ -6060,15 +6060,16 @@ nesse momento e deixa de se perder: fica guardado, e sai quando a conversa volta
 | Avisos que não saíram | `platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)` | — | *proposta*. **Catorze** colunas. Quem guarda e muda os avisos ao cliente é o AGR, que consome os eventos deles (`eventos/guardados.py`); o consumidor `outbound` volta a guardar o que o envio calou. A chave é a da marca de consumo com o destinatário. RLS `FORCE`; o `kamba_app` insere e muda por coluna, e o `kamba_batch` apaga no encerramento. Sem texto: o envelope lê-se no `events_log` |
 | A quem se destina | `held_notices.destinatario` ∈ {`cliente`, `dono`} | — | *proposta*. Lista **fechada**. Só o `cliente` se escreve nesta emenda; o `dono` é do KAM-434. No `cliente` o contacto e a conversa são obrigatórios |
 | Estado de um aviso | `held_notices.estado` ∈ {`guardado`, `enviado`, `calado`, `por_avisar`} | — | *proposta*. Lista **fechada**. `guardado` espera pela volta; `enviado` saiu; `calado` já não era verdade, ou outro disse o mesmo; `por_avisar` não pode sair, e é a loja que avisa |
-| Porque está nesse estado | `held_notices.motivo` ∈ {`modo_humano`, `modo_dono`, `modo_pausada`, `passagem_a_espera`, `calado_no_envio`, `conversa_voltou`, `substituido`, `ja_nao_e_verdade`, `tratado_pelo_colega`, `sem_arquivo`, `janela_fechada`, `nao_saiu`} | — | *proposta*. **Doze** valores. A base só confere a forma |
+| Porque está nesse estado | `held_notices.motivo` ∈ {`modo_humano`, `modo_dono`, `modo_pausada`, `passagem_a_espera`, `calado_no_envio`, `conversa_voltou`, `substituido`, `ja_nao_e_verdade`, `tratado_pelo_colega`, `sem_arquivo`, `janela_fechada`, `nao_saiu`} | — | *proposta*. **Doze** valores, fechados por `CHECK`: um motivo novo entra aqui e numa migração |
 | Vezes em que o envio o calou | `held_notices.supressoes`, `TECTO_DE_SUPRESSOES` = 5 | — | *proposta*, por calibrar. Cada envio seguinte leva a chave `{consumer}:{event_id}:notificar_cliente:volta-{supressoes}`, porque a anterior já se gastou |
 | Aviso guardado, emitido | `conversation.notice_held`, com `thread_id`, `conversation_id` e `contact_id` | — | *proposta*. Manda o AGR olhar outra vez para o que está guardado, com o modo de agora. Emitem-no o AGR ao guardar, o consumidor `outbound` quando o guarda cala o envio, e a volta do lote |
 | Nota ao colega | `POST /internal/nota` do HND, com `tenant_id`, `conversation_id` e `texto` | — | *proposta*. A credencial da pausa. Responde `saiu`; 503 se a passagem ainda não tem conversa no Chatwoot. A referência para pagar não leva os números |
-| Aviso parado | `PRAZO_DO_AVISO_PARADO_MS` = 15 min | — | *proposta*, por calibrar. Há quanto tempo está guardado, com a conversa já em `bot`, até o lote voltar a emitir |
+| Aviso parado | `PRAZO_DO_AVISO_PARADO_MS` = 15 min, `PRAZO_DE_DESISTIR_MS` = 7 dias | — | *proposta*, por calibrar. Há quanto tempo está parado até o lote voltar a emitir, com a conversa já em `bot` ou num colega ainda sem a nota; e a idade a partir da qual já não emite |
 | Cliente por avisar | `clientePorAvisar` na API interna do COM; «Cliente por avisar» no painel | — | *proposta*. Verdadeiro enquanto há um aviso `guardado`, ou um `por_avisar` há menos de `DIAS_POR_AVISAR` = 7 dias (por calibrar), de uma encomenda que ainda não terminou. O do artigo em falta só conta com a falta por resolver |
 
 **Um aviso por pedido.** Com o pago, o a preparar e o pronto guardados, sai só o último, com o estado de agora. A pergunta do
-artigo em falta passa à frente dos outros, porque prende o pedido.
+artigo em falta passa à frente dos outros, porque prende o pedido. A referência para pagar vai à parte, porque nenhum outro
+aviso leva os dados dela.
 
 **O que esta emenda não decide.** O *template* para avisar fora das 24 horas, que pede aprovação da Meta e tem custo.
 

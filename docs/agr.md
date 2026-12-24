@@ -1494,7 +1494,12 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
 - **O modo muda entre a decisão e o envio:** o guarda do Outbound cala o aviso, e o consumidor `outbound` volta a guardá-lo. À
   quinta vez (*proposta*) deixa de tentar e fica `por_avisar`.
 - **Fora da janela de 24 horas** o aviso não sai, e fica `por_avisar`: sem *template* aprovado, a loja telefona.
-- **Uma rede, no lote:** um aviso guardado há mais de quinze minutos (*proposta*) com a conversa em `bot` volta a acordar o AGR.
+- **Um pedido que não se lê não prende os outros.** Os que se leram saem; esse segue a escada sozinho e, esgotada, fica
+  `por_avisar`. O colega recebe então uma nota a dizer que veja o pedido no painel.
+- **O que um aviso torna escusado:** o fim do pedido cala tudo; um passo da preparação cala os anteriores; o pago não cala o
+  «pronto para levantar». A pergunta do artigo em falta e os dados para pagar só os dá o aviso deles, e nenhum outro os cala.
+- **Uma rede, no lote:** um aviso parado há mais de quinze minutos (*proposta*) volta a acordar o AGR, com a conversa em `bot` ou
+  num colega que ainda não recebeu a nota. Ao fim de sete dias (*proposta*) desiste, e o painel continua a mostrá-lo.
 
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
 

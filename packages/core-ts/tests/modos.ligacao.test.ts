@@ -41,6 +41,7 @@ import {
   SQL_TENANTS_DA_INACTIVIDADE,
   passagemPelaMaquina,
   voltaDasPassagens,
+  PRAZO_DE_DESISTIR_MS,
   PRAZO_DO_AVISO_PARADO_MS,
   SQL_AVISOS_PARADOS,
   SQL_HUMANO_SEM_PASSAGEM,
@@ -385,8 +386,9 @@ describe("KAM-343 — o que o cliente recebe a volta das passagens", () => {
           return tenant === "c" ? [{ conversation_id: "v9" }] : [];
         }
         if (sql === SQL_AVISOS_PARADOS) {
-          // KAM-475: os avisos guardados de uma conversa que ja esta em `bot`.
+          // KAM-475: os avisos guardados que ficaram parados.
           assert.deepEqual(valores.slice(0, 2), [tenant, new Date(agora() - PRAZO_DO_AVISO_PARADO_MS)]);
+          assert.deepEqual(valores.slice(3), [new Date(agora() - PRAZO_DE_DESISTIR_MS)]);
           return tenant === "a" ? [{ conversation_id: "v1" }] : [];
         }
         assert.equal(sql, SQL_PASSAGENS_A_EXPIRAR);

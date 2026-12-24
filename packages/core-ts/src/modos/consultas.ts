@@ -553,23 +553,28 @@ export const SQL_HUMANO_SEM_PASSAGEM = `
 `;
 
 /**
- * Os avisos guardados de conversas que já estão com o assistente (KAM-475), de um tenant. A volta
- * normal é pelo `conversation.mode_changed`; esta apanha o que não o emite, como uma passagem que
- * fecha com a conversa já em `bot`. Volta a emitir o `conversation.notice_held`, e o `mudado_at`
- * espaça as repetições. `$2` é o instante do prazo (`PRAZO_DO_AVISO_PARADO_MS`), `$3` o tecto.
+ * Os avisos guardados que ficaram parados (KAM-475), de um tenant: os de uma conversa que já está
+ * com o assistente, e os que um colega ainda não recebeu em nota. A volta normal é pelo
+ * `conversation.mode_changed` e pelo `notice_held` do próprio aviso; esta apanha a passagem que fecha
+ * com a conversa já em `bot`, e a nota que esgotou a escada com o Chatwoot em baixo. Volta a emitir
+ * o `conversation.notice_held`, e o `mudado_at` espaça as repetições. O contacto é o da conversa, que
+ * numa fusão muda. `$2` é o instante do prazo (`PRAZO_DO_AVISO_PARADO_MS`), `$3` o tecto, e `$4` o
+ * instante antes do qual se desiste (`PRAZO_DE_DESISTIR_MS`): o painel continua a mostrá-lo.
  */
 export const SQL_AVISOS_PARADOS = `
   WITH paradas AS (
-    SELECT DISTINCT h.conversation_id, h.contact_id
+    SELECT DISTINCT h.conversation_id, c.contact_id
       FROM platform.held_notices h
       JOIN platform.conversations c
-        ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id AND c.mode = 'bot'
-     WHERE h.tenant_id = $1 AND h.destinatario = 'cliente' AND h.estado = 'guardado'
-       AND h.mudado_at < $2
-       AND NOT EXISTS (
-             SELECT 1 FROM platform.handoffs p
+        ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
+      LEFT JOIN LATERAL (
+             SELECT true AS a_espera FROM platform.handoffs p
               WHERE p.tenant_id = h.tenant_id AND p.conversation_id = h.conversation_id
-                AND p.status = 'waiting')
+                AND p.status = 'waiting' LIMIT 1) p ON true
+     WHERE h.tenant_id = $1 AND h.destinatario = 'cliente' AND h.estado = 'guardado'
+       AND h.mudado_at < $2 AND h.criado_at > $4
+       AND CASE WHEN c.mode = 'humano' OR (c.mode = 'bot' AND p.a_espera) THEN h.nota_at IS NULL
+                ELSE c.mode = 'bot' END
      LIMIT $3
   ), mexidas AS (
     UPDATE platform.held_notices h SET mudado_at = now()

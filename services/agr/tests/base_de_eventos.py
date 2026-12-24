@@ -51,6 +51,7 @@ _DOS_GUARDADOS = tuple(
     for sql in (
         guardados.SQL_GUARDAR, guardados.SQL_EMITIR_GUARDADO, guardados.SQL_GUARDADOS, guardados.SQL_MUDAR,
         guardados.SQL_SUBSTITUIR, guardados.SQL_ANOTAR, guardados.SQL_MENSAGEM_POR_RESPONDER,
+        guardados.SQL_SUPRESSOES,
     )
 )
 
@@ -238,7 +239,7 @@ class CursorFalso:
         )
 
     def _dos_guardados(self, texto: str, p: tuple) -> None:
-        """As sete instrucoes do `guardados.py`, com a RLS por `app.tenant_id`."""
+        """As oito instrucoes do `guardados.py`, com a RLS por `app.tenant_id`."""
         servidor, ligacao = self._ligacao.servidor, self._ligacao
         ligacao.antes_de_mexer()
         minhas = {k: l for k, l in servidor.guardados.items() if k[0] == ligacao.tenant}
@@ -259,7 +260,7 @@ class CursorFalso:
             achadas = sorted(
                 (l["ordem"], k[2], l)
                 for k, l in minhas.items()
-                if (k[1], l["contact_id"], l["estado"]) == (p[1], p[2], guardados.GUARDADO)
+                if (k[1], l["conversation_id"], l["estado"]) == (p[1], p[2], guardados.GUARDADO)
             )
             self._uma_linha(
                 [("event_id",)] * 5,
@@ -274,7 +275,7 @@ class CursorFalso:
                 if (
                     (k[1], l["order_id"]) == (p[1], p[2])
                     and k[2] != p[3]
-                    and l["tipo"] != "order.exception"
+                    and l["tipo"] not in p[4]
                     and l["estado"] in (guardados.GUARDADO, guardados.POR_AVISAR)
                 ):
                     l.update(estado=guardados.CALADO, motivo=guardados.MOTIVO_SUBSTITUIDO)
@@ -283,6 +284,9 @@ class CursorFalso:
                 linha = minhas.get((str(p[0]), str(p[1]), evento))
                 if linha is not None and linha["estado"] == guardados.GUARDADO:
                     linha["nota"] = True
+        elif texto == guardados.SQL_SUPRESSOES.strip():
+            linha = minhas.get((str(p[0]), str(p[1]), str(p[2])))
+            self._uma_linha([("supressoes",)], [] if linha is None else [(linha["supressoes"],)])
         else:
             assert texto == guardados.SQL_MENSAGEM_POR_RESPONDER.strip(), texto
             self._uma_linha([("por_responder",)], [(servidor.mensagem_por_responder,)])

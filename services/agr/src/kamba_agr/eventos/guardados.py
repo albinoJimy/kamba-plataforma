@@ -53,6 +53,8 @@ MOTIVO_JA_NAO_E: Final = "ja_nao_e_verdade"
 MOTIVO_COM_O_COLEGA: Final = "tratado_pelo_colega"
 MOTIVO_JANELA: Final = "janela_fechada"
 MOTIVO_SEM_ARQUIVO: Final = "sem_arquivo"
+#: O pedido nunca se conseguiu ler, ou o envio foi recusado por outra razao.
+MOTIVO_NAO_SAIU: Final = "nao_saiu"
 
 #: O modo `humano`, em que ha uma conversa aberta com um colega.
 MODO_HUMANO: Final = "humano"
@@ -76,12 +78,13 @@ SQL_EMITIR_GUARDADO: Final = (
     "jsonb_build_object('thread_id', %s::text, 'conversation_id', %s::text, 'contact_id', %s::text))"
 )
 
-#: O que esta por dar a um cliente, por este consumidor, do mais antigo ao mais novo. `FOR UPDATE`
-#: nao: quem muda estas linhas fa-lo sob a tranca da conversa, ou volta a guardar.
+#: O que esta por dar numa conversa, por este consumidor, do mais antigo ao mais novo. Pela conversa,
+#: e nao pelo contacto: numa fusao de contactos e ela que muda de dono. `FOR UPDATE` nao: quem muda
+#: estas linhas fa-lo sob a tranca da conversa, ou volta a guardar.
 SQL_GUARDADOS: Final = """
   SELECT h.event_id::text, h.tipo, h.order_id::text, h.supressoes, h.nota_at IS NOT NULL
     FROM platform.held_notices h
-   WHERE h.tenant_id = %s AND h.consumer = %s AND h.contact_id = %s AND h.estado = 'guardado'
+   WHERE h.tenant_id = %s AND h.consumer = %s AND h.conversation_id = %s AND h.estado = 'guardado'
      AND h.destinatario = 'cliente'
    ORDER BY h.criado_at, h.event_id
 """
@@ -93,13 +96,13 @@ SQL_MUDAR: Final = """
      AND destinatario = 'cliente'
 """
 
-#: Um aviso acabou de sair sobre este pedido: os que estavam por dar ja nao fazem falta. A pergunta
-#: do artigo em falta fica, porque nenhum outro aviso a faz.
+#: Um aviso acabou de sair sobre este pedido: os que ele torna escusados deixam de estar por dar. Os
+#: tipos do ultimo parametro ficam: ver `_ficam_por_dar`.
 SQL_SUBSTITUIR: Final = """
   UPDATE platform.held_notices
      SET estado = 'calado', motivo = 'substituido', mudado_at = now()
    WHERE tenant_id = %s AND consumer = %s AND order_id = %s AND event_id <> %s
-     AND tipo <> 'order.exception' AND estado IN ('guardado', 'por_avisar')
+     AND tipo <> ALL(%s::text[]) AND estado IN ('guardado', 'por_avisar')
      AND destinatario = 'cliente'
 """
 
@@ -108,6 +111,12 @@ SQL_ANOTAR: Final = """
      SET nota_at = now()
    WHERE tenant_id = %s AND consumer = %s AND event_id = ANY(%s::uuid[]) AND estado = 'guardado'
      AND destinatario = 'cliente'
+"""
+
+#: Quantas vezes este aviso ja se calou no envio: a chave seguinte leva o numero.
+SQL_SUPRESSOES: Final = """
+  SELECT supressoes FROM platform.held_notices
+   WHERE tenant_id = %s AND consumer = %s AND event_id = %s AND destinatario = 'cliente'
 """
 
 #: A ultima mensagem do cliente e recente e ainda nao teve resposta do assistente: foi
@@ -143,6 +152,8 @@ NOTA_DA_REFERENCIA: Final = "A referência para pagar já está pronta. O assist
 NOTA_DAS_SAIDAS: Final = "O que o cliente pode escolher: {saidas}."
 #: Uma falta sem opcoes activas: na volta ja nao se pergunta, porque um colega a tratou.
 NOTA_SEM_SAIDAS: Final = "Combine com o cliente como resolver: o assistente não lhe vai perguntar nada sobre isto."
+#: Um pedido que nao se conseguiu ler ate ao fim das tentativas.
+NOTA_POR_LER: Final = "Há uma novidade no pedido dele que não consegui ler. Veja o pedido no painel."
 NOTA_DO_PEDIDO: Final = "Pedido: {numero_publico}"
 
 #: O tecto do corpo da nota no HND (`TECTO_DO_TEXTO`).
@@ -177,6 +188,9 @@ class Plano:
     calados: tuple[tuple[Aviso, str], ...] = ()
     nota: str | None = None
     anotados: tuple[str, ...] = field(default=())
+    #: Os avisos dos pedidos que nao se conseguiram ler, e a primeira falha. Nao prendem os outros.
+    falhados: tuple[Aviso, ...] = ()
+    erro: Exception | None = None
 
     @property
     def vazio(self) -> bool:
@@ -206,20 +220,21 @@ def guardar(
     bd: Any, *, consumidor: str, envelope: Envelope, contact_id: str, conversa: Conversa
 ) -> None:
     """Guarda o aviso e di-lo, na transaccao do consumo: nunca ha marca sem aviso."""
-    conversation_id = conversa.id
     bd.executar(
         SQL_GUARDAR,
         (
             envelope.tenant_id, consumidor, envelope.id, envelope.tipo, pedido_do_evento(envelope),
-            contact_id, conversation_id, GUARDADO, motivo_de_guardar(conversa),
+            contact_id, conversa.id, GUARDADO, motivo_de_guardar(conversa),
         ),
     )
+    acordar(bd, tenant_id=envelope.tenant_id, conversation_id=conversa.id, contact_id=contact_id)
+
+
+def acordar(bd: Any, *, tenant_id: str, conversation_id: str, contact_id: str) -> None:
+    """Manda olhar para o que esta guardado nesta conversa."""
     bd.executar(
         SQL_EMITIR_GUARDADO,
-        (
-            envelope.tenant_id, conversation_id, f"{envelope.tenant_id}:{contact_id}",
-            conversation_id, contact_id,
-        ),
+        (tenant_id, conversation_id, f"{tenant_id}:{contact_id}", conversation_id, contact_id),
     )
 
 
@@ -236,11 +251,37 @@ def ficou_por_avisar(
     )
 
 
-def saiu(bd: Any, *, consumidor: str, tenant_id: str, event_id: str, order_id: str | None) -> None:
+#: Os tipos que dizem que o pedido esta pago: depois deles, os dados para pagar nao fazem falta.
+TIPOS_DE_PAGO: Final = ("order.paid", "payment.confirmed", "payment.manual_confirmed")
+
+
+def _ficam_por_dar(tipo: str) -> list[str]:
+    """Os tipos que este aviso **nao** torna escusados, no mesmo pedido.
+
+    A pergunta do artigo em falta e os dados para pagar so os da o aviso deles. O passo da
+    preparacao, que pode ser o «pronto para levantar», so o substitui outro passo, ou o fim do pedido.
+    """
+    if tipo in ("order.cancelled", "order.expired"):
+        return [TIPO_DA_FALTA]
+    ficam = [TIPO_DA_FALTA]
+    if tipo != TIPO_DA_PREPARACAO:
+        ficam.append(TIPO_DA_PREPARACAO)
+    if tipo not in TIPOS_DE_PAGO and not handlers.e_de_referencia(tipo):
+        ficam += handlers.TIPOS_DA_REFERENCIA
+    return ficam
+
+
+def saiu(bd: Any, *, consumidor: str, tenant_id: str, event_id: str, tipo: str, order_id: str | None) -> None:
     """Um aviso saiu: ele, e os que ele substitui, deixam de estar por dar."""
     bd.executar(SQL_MUDAR, (ENVIADO, MOTIVO_DA_VOLTA, tenant_id, consumidor, event_id, ENVIADO))
     if order_id is not None:
-        bd.executar(SQL_SUBSTITUIR, (tenant_id, consumidor, order_id, event_id))
+        bd.executar(SQL_SUBSTITUIR, (tenant_id, consumidor, order_id, event_id, _ficam_por_dar(tipo)))
+
+
+def supressoes_de(bd: Any, *, consumidor: str, tenant_id: str, event_id: str) -> int:
+    """Zero num aviso que nunca se guardou, que e quase todos."""
+    linhas = bd.executar(SQL_SUPRESSOES, (tenant_id, consumidor, event_id)).linhas
+    return int(linhas[0]["supressoes"]) if linhas else 0
 
 
 def mudar(bd: Any, *, consumidor: str, tenant_id: str, event_id: str, estado: str, motivo: str) -> None:
@@ -251,9 +292,9 @@ def anotar(bd: Any, *, consumidor: str, tenant_id: str, event_ids: Iterable[str]
     bd.executar(SQL_ANOTAR, (tenant_id, consumidor, list(event_ids)))
 
 
-def ler_guardados(cursor: Any, *, tenant_id: str, consumidor: str, contact_id: str) -> tuple[Aviso, ...]:
-    """O que esta por dar a este cliente, com o envelope de cada um. No contexto do *tenant*."""
-    cursor.execute(SQL_GUARDADOS, (tenant_id, consumidor, contact_id))
+def ler_guardados(cursor: Any, *, tenant_id: str, consumidor: str, conversation_id: str) -> tuple[Aviso, ...]:
+    """O que esta por dar nesta conversa, com o envelope de cada um. No contexto do *tenant*."""
+    cursor.execute(SQL_GUARDADOS, (tenant_id, consumidor, conversation_id))
     avisos: list[Aviso] = []
     for event_id, tipo, order_id, supressoes, com_nota in cursor.fetchall():
         cursor.execute(SQL_ENVELOPE_DO_ARQUIVO, (event_id,))
@@ -307,29 +348,52 @@ def _encomenda(grupo: list[Aviso], ler: Ler) -> LeituraDaEncomenda | None:
     return None if com_pedido is None else ler(com_pedido)
 
 
-def planear_envio(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes) -> Plano:
-    """Um aviso por pedido, o que ainda for verdade; os outros calam-se, com o motivo."""
+def _envio_do_pedido(
+    grupo: list[Aviso], *, ler: Ler, accoes_de: Accoes
+) -> tuple[list[Envio], list[tuple[Aviso, str]]]:
     envios: list[Envio] = []
     calados: list[tuple[Aviso, str]] = []
+    encomenda = _encomenda(grupo, ler)
+    #: O que ja sai deste pedido. Os dados para pagar vao a parte: nenhum outro aviso os leva.
+    escolhidos: set[bool] = set()
+    for aviso in grupo:
+        da_referencia = handlers.e_de_referencia(aviso.tipo)
+        if da_referencia in escolhidos:
+            calados.append((aviso, MOTIVO_SUBSTITUIDO))
+            continue
+        relido = _reler(aviso, encomenda, accoes_de)
+        if isinstance(relido, str):
+            calados.append((aviso, relido))
+        elif relido.passagem is not None and aviso.com_nota:
+            # Uma falta sem opcoes passaria a conversa a um colega, e um colega ja a teve.
+            calados.append((aviso, MOTIVO_COM_O_COLEGA))
+        else:
+            envios.append(Envio(aviso, relido))
+            escolhidos.add(da_referencia)
+    return envios, calados
+
+
+def planear_envio(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes) -> Plano:
+    """Um aviso por pedido, o que ainda for verdade; os outros calam-se, com o motivo.
+
+    Um pedido que nao se consegue ler fica como estava, e nao prende os dos outros.
+    """
+    envios: list[Envio] = []
+    calados: list[tuple[Aviso, str]] = []
+    falhados: list[Aviso] = []
+    erro: Exception | None = None
     for grupo in _por_pedido(avisos).values():
-        encomenda = _encomenda(grupo, ler)
-        escolhido = False
-        for aviso in grupo:
-            if escolhido:
-                calados.append((aviso, MOTIVO_SUBSTITUIDO))
-                continue
-            relido = _reler(aviso, encomenda, accoes_de)
-            if isinstance(relido, str):
-                calados.append((aviso, relido))
-            elif relido.passagem is not None and aviso.com_nota:
-                # Uma falta sem opcoes passaria a conversa a um colega, e um colega ja a teve.
-                calados.append((aviso, MOTIVO_COM_O_COLEGA))
-            else:
-                envios.append(Envio(aviso, relido))
-                escolhido = True
+        try:
+            do_pedido = _envio_do_pedido(grupo, ler=ler, accoes_de=accoes_de)
+        except Exception as falha:  # noqa: BLE001 — quem chama decide se se repete
+            falhados += grupo
+            erro = erro or falha
+            continue
+        envios += do_pedido[0]
+        calados += do_pedido[1]
     # Uma passagem tira a conversa ao assistente: vai no fim, para os outros avisos sairem antes.
     envios.sort(key=lambda e: e.accoes.passagem is not None)
-    return Plano(envios=tuple(envios), calados=tuple(calados))
+    return Plano(envios=tuple(envios), calados=tuple(calados), falhados=tuple(falhados), erro=erro)
 
 
 def _texto_da_nota(aviso: Aviso, accoes: handlers.AccoesDoEvento, encomenda: LeituraDaEncomenda | None) -> str:
@@ -353,24 +417,43 @@ def _texto_da_nota(aviso: Aviso, accoes: handlers.AccoesDoEvento, encomenda: Lei
     return "\n".join((*linhas, *fim))
 
 
-def planear_nota(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes) -> Plano:
-    """Uma nota com o que o colega ainda nao sabe. O que ja nao e verdade cala-se ja aqui."""
+def planear_nota(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes, ultima: bool = False) -> Plano:
+    """Uma nota com o que o colega ainda nao sabe. O que ja nao e verdade cala-se ja aqui.
+
+    Na `ultima` tentativa, um pedido que nao se le vai na nota por dizer: o colega ve-o no painel.
+    """
     textos: list[str] = []
     anotados: list[str] = []
     calados: list[tuple[Aviso, str]] = []
+    falhados: list[Aviso] = []
+    erro: Exception | None = None
     for grupo in _por_pedido(a for a in avisos if not a.com_nota).values():
-        encomenda = _encomenda(grupo, ler)
-        for aviso in reversed(grupo):
-            relido = _reler(aviso, encomenda, accoes_de)
-            if isinstance(relido, str):
-                calados.append((aviso, relido))
-                continue
-            textos.append(_texto_da_nota(aviso, relido, encomenda))
-            anotados.append(aviso.event_id)
+        try:
+            encomenda = _encomenda(grupo, ler)
+            relidos = [(aviso, _reler(aviso, encomenda, accoes_de)) for aviso in reversed(grupo)]
+            do_pedido = [
+                (aviso, _texto_da_nota(aviso, relido, encomenda))
+                for aviso, relido in relidos
+                if not isinstance(relido, str)
+            ]
+        except Exception as falha:  # noqa: BLE001 — quem chama decide se se repete
+            if ultima:
+                textos.append(NOTA_POR_LER)
+                anotados += (aviso.event_id for aviso in grupo)
+            else:
+                falhados += grupo
+                erro = erro or falha
+            continue
+        calados += ((aviso, relido) for aviso, relido in relidos if isinstance(relido, str))
+        textos += (texto for _, texto in do_pedido)
+        anotados += (aviso.event_id for aviso, _ in do_pedido)
     if not textos:
-        return Plano(calados=tuple(calados))
+        return Plano(calados=tuple(calados), falhados=tuple(falhados), erro=erro)
     nota = "\n\n".join((NOTA_ABERTURA, *textos, NOTA_FECHO))
-    return Plano(calados=tuple(calados), nota=nota[:TECTO_DA_NOTA], anotados=tuple(anotados))
+    return Plano(
+        calados=tuple(calados), nota=nota[:TECTO_DA_NOTA], anotados=tuple(anotados),
+        falhados=tuple(falhados), erro=erro,
+    )
 
 
 def ha_um_colega(conversa: Conversa) -> bool:

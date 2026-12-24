@@ -19,6 +19,7 @@ from kamba_agr import metricas as m
 from kamba_agr.eventos import guardados as g
 from kamba_agr.eventos import handlers
 from kamba_agr.eventos.consumo import EntregaPorRepetir
+from kamba_agr.eventos.encomenda import EncomendaPorLer
 from kamba_agr.eventos.notificacao import NotificacaoIndisponivel
 from kamba_agr.handoff.portas import HandoffIndisponivel
 from kamba_agr.saida import titulo_do_botao
@@ -258,6 +259,9 @@ class TestANota(ComGuardados):
             self.ficou_por_dar()
         self.assertEqual(self.linhas, [("guardado", "modo_humano")])
         self.assertEqual(len(self.servidor.consumidos), 1, "so o do pagamento")
+        # Esgotada a escada nao abre a fila de mortos: a volta do lote torna a pedir a nota.
+        self.assertEqual(self.ficou_por_dar(tentativas=6), "aplicado")
+        self.assertEqual((self.linhas, self.servidor.dlq), ([("guardado", "modo_humano")], []))
         self.nota.erro = None
         self.assertEqual(self.ficou_por_dar(), "entregue_ao_hnd")
         self.passa_a("bot")
@@ -299,6 +303,55 @@ class TestAVolta(ComGuardados):
         self.aviso({**pago, "payload": {**pago["payload"], "order_id": outro}})
         self.passa_a("bot")
         self.assertEqual(len(self.textos), 2)
+
+    def test_os_dados_para_pagar_saem_mesmo_com_o_pronto(self) -> None:
+        """Em numerario fica pronto por pagar; se o cliente muda de meio, precisa das duas coisas."""
+        por_pagar = lida("aguarda_pagamento")
+        self.aviso(*AVISOS["referencia"])
+        self.aviso(passo(), por_pagar)
+        self.encomendas.resposta = replace(leitura(), preparacao=por_pagar.preparacao)
+        self.passa_a("bot")
+        self.assertEqual(len(self.textos), 2)
+        self.assertEqual({l[0] for l in self.linhas}, {"enviado"})
+
+    def com_um_pedido_que_nao_se_le(self) -> tuple[dict[str, Any], str]:
+        mau = str(uuid.uuid4())
+
+        class SoUm(EncomendaFixa):
+            def ler(self, **pedido: str) -> Any:
+                super().ler(**pedido)
+                if pedido["order_id"] == mau:
+                    raise EncomendaPorLer("NOT_FOUND")
+                return leitura("paga")
+
+        pago = envelope_de_paga()
+        self.aviso(pago)
+        self.aviso({**pago, "payload": {**pago["payload"], "order_id": mau}})
+        self.encomendas = SoUm()
+        return pago, mau
+
+    def test_um_pedido_que_nao_se_le_nao_prende_os_outros(self) -> None:
+        self.com_um_pedido_que_nao_se_le()
+        emitidos = len(self.servidor.emitidos)
+        self.assertEqual(self.passa_a("bot"), "aplicado")
+        self.assertEqual(len(self.textos), 1)
+        self.assertEqual(sorted(self.linhas), [("enviado", "conversa_voltou"), ("guardado", "modo_humano")])
+        # O outro segue a escada num evento so dele, e no fim a loja ve-o no painel.
+        self.assertEqual(len(self.servidor.emitidos), emitidos + 1)
+        with self.assertRaises(EntregaPorRepetir):
+            self.ficou_por_dar()
+        self.assertEqual(self.ficou_por_dar(tentativas=6), "aplicado")
+        self.assertEqual(sorted(self.linhas), [("enviado", "conversa_voltou"), ("por_avisar", "nao_saiu")])
+        self.assertEqual((len(self.textos), self.servidor.dlq), (1, []))
+
+    def test_o_colega_sabe_do_pedido_que_nao_se_le(self) -> None:
+        self.com_um_pedido_que_nao_se_le()
+        self.assertEqual(self.ficou_por_dar(), "entregue_ao_hnd")
+        with self.assertRaises(EntregaPorRepetir):
+            self.ficou_por_dar()
+        self.assertEqual(self.ficou_por_dar(tentativas=6), "entregue_ao_hnd")
+        self.assertIn("Veja o pedido no painel", self.nota.textos[-1])
+        self.assertTrue(all(l["nota"] for l in self.servidor.guardados.values()))
 
     def test_a_pergunta_da_falta_prende_o_pedido_e_sai_ela(self) -> None:
         self.aviso(*AVISOS["pago"])
@@ -389,9 +442,13 @@ class TestAVolta(ComGuardados):
         self.outbound.desfecho = "sem_template"
         self.assertEqual(self.aviso(passo(), lida()), "para_dlq")
         self.assertEqual(self.linhas, [("por_avisar", "janela_fechada")])
-        # E um aviso mais novo do mesmo pedido, que saia, tira-o de la.
         self.outbound.desfecho = "livre"
-        self.assertEqual(self.aviso(*AVISOS["pago"]), "aplicado")
+        # Nem o pago nem os dados para pagar dizem que esta pronto: a loja continua a ve-lo por avisar.
+        for nome in ("pago", "referencia"):
+            self.assertEqual(self.aviso(*AVISOS[nome]), "aplicado")
+            self.assertEqual(self.linhas, [("por_avisar", "janela_fechada")])
+        # Um passo mais novo, ou o fim do pedido, tira-o de la.
+        self.assertEqual(self.aviso(*AVISOS["cancelado pela loja"]), "aplicado")
         self.assertEqual(self.linhas, [("calado", "substituido")])
 
 
