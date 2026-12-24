@@ -273,6 +273,8 @@ class TestResolver(unittest.TestCase):
         self.assertEqual(self.ids("o 10", arroz), "opt:10")
         self.assertEqual(self.ids("o de 3 kg", arroz), "opt:3")
         self.assertEqual(self.ids("o terceiro", arroz), "opt:10")
+        fraldas = Aberta(tuple(Opcao(f"opt:{n}", f"Fralda T{n}") for n in (2, 3, 4)), em_lista=True)
+        self.assertEqual(self.ids("quero o 3", fraldas), "opt:3 opt:4")
 
     def test_querer_um_artigo_nao_o_tira_do_carrinho(self) -> None:
         tirar = Aberta(

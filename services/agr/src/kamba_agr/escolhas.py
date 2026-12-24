@@ -261,7 +261,7 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
     if posicao is not None and ordenadas:
         if sem_det.isdigit():
             # «o 3» e a terceira linha, ou o «Arroz de 3 kg»: se forem duas, mostram-se as duas.
-            com_ele = re.compile(rf"\b{sem_det}[a-z]*\b")
+            com_ele = re.compile(rf"(?<!\d){sem_det}(?!\d)")
             ditas_por_numero = tuple(
                 o
                 for n, o in enumerate(ordenadas, 1)
