@@ -149,6 +149,7 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         "avisos": [],
         # KAM-392. Do turno, como os `avisos`: uma linha recusada ontem ja se explicou.
         "carrinho_do_turno": None,
+        "escolha_do_turno": None,
         "handoff_motivo": None,
         # KAM-283. **O `cart` tambem sai desta tabela, pela razao do `stage` logo
         # abaixo**: o botao `confirm:{cart_id}` chega sempre no turno seguinte ao
@@ -316,6 +317,7 @@ CAMPOS_DO_TURNO: Final = {
     "ofertas": (),
     "avisos": (),
     "carrinho_do_turno": None,
+    "escolha_do_turno": None,
     "handoff_motivo": None,
     "admissao": None,
     "draft": None,
@@ -408,6 +410,10 @@ class ConversaState(TypedDict, total=False):
     #: oferecer: que artigo, ou quantas unidades). `None` num turno que nao o tocou, e sempre
     #: com a flag desligada. Do turno (`CAMPOS_DO_TURNO`).
     carrinho_do_turno: dict[str, Any] | None
+    #: KAM-458. As opcoes `{id, rotulo, detalhe}` a mostrar outra vez, quando a resposta escrita
+    #: casa com mais do que uma (`repetir`). `None` nos outros turnos, e sempre com a flag
+    #: desligada. Do turno (`CAMPOS_DO_TURNO`).
+    escolha_do_turno: dict[str, Any] | None
     handoff_motivo: str | None
     #: O carrinho proposto (Vendedor). **Atravessa turnos** (KAM-283), e por isso
     #: fica fora do `CAMPOS_DO_TURNO` e do `estado_inicial`, como o `stage`.

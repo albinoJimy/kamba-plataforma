@@ -93,14 +93,17 @@ from ..saida import (
     TITULO_DE_MAIS,
     TITULO_DE_REMOVER,
     TITULOS,
+    titulo_do_botao,
 )
+from ..escolhas import Opcao, Pergunta, traduzir
 from .normalizacao import kz_display
 
-#: Os oito blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
+#: Os nove blocos do dicionario §3.30. Lista **fechada**. O `media` (KAM-357) e o
 #: setimo: cita um `sku` como o `item` e nao escreve texto (ver o cabecalho). A
-#: `lista` (KAM-375) e o oitavo.
+#: `lista` (KAM-375) e o oitavo, e a `pergunta` (KAM-458) o nono.
 BLOCOS: Final = (
-    "text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media", "lista"
+    "text", "item", "total", "buttons", "datetime", "referencia_pagamento", "media", "lista",
+    "pergunta",
 )
 
 #: Os prefixos dos ids de opcao de um conjunto dinamico (dicionario §3.35, emenda
@@ -572,7 +575,9 @@ def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> l
         if not isinstance(sku, str) or sku not in por_sku:
             raise BlocoInvalidoError("uma `lista` de quantidades cita um `sku` do *output* da tool")
         for n in _quantidades_ate_ao_stock(sku, facts):
-            linhas.append({"id": f"{prefixo}{n}", "titulo": str(n)})
+            # KAM-458: com o `sku` no id, uma lista antiga nao compra o artigo mostrado depois.
+            de = f"{sku}:" if bloco.get("com_sku") else ""
+            linhas.append({"id": f"{prefixo}{de}{n}", "titulo": str(n)})
     else:
         skus = bloco.get("skus")
         if not isinstance(skus, (list, tuple)) or not all(isinstance(s, str) and s for s in skus):
@@ -617,6 +622,31 @@ def _lista(bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]) -> l
     return linhas
 
 
+def _pergunta(
+    bloco: dict, facts: tuple[Any, ...], por_sku: dict[str, Oferta]
+) -> tuple[tuple[dict[str, str], ...], tuple[dict[str, str], ...]]:
+    """`(botoes, lista)` de um bloco `pergunta`: quem escolhe e o tradutor (KAM-458).
+
+    O bloco traz a declaracao (o nome, a `forma` fixa se a houver, e o `efeito`), as opcoes
+    (`ids` de titulo fixo, ou o conjunto de um bloco `lista`) e as `saidas`, por id. **Os
+    rotulos montam-se aqui**, da tabela dos titulos, das ofertas e dos *facts*.
+    """
+    nome, forma = bloco.get("pergunta"), bloco.get("forma")
+    if not isinstance(nome, str) or not nome:
+        raise BlocoInvalidoError("um bloco `pergunta` diz o nome da pergunta declarada")
+    do_conjunto = _lista(bloco, facts, por_sku) if bloco.get("opcoes") is not None else ()
+    try:
+        opcoes = tuple(Opcao(i, titulo_do_botao(i)) for i in bloco.get("ids") or ())
+        opcoes += tuple(Opcao(l["id"], l["titulo"], l.get("descricao", "")) for l in do_conjunto)
+        saidas = tuple(Opcao(i, titulo_do_botao(i)) for i in bloco.get("saidas") or ())
+        declaracao = Pergunta(
+            nome, forma, razao="a da declaracao" if forma else "", efeito=bool(bloco.get("efeito"))
+        )
+        return traduzir(declaracao, opcoes, saidas)
+    except ValueError as erro:
+        raise BlocoInvalidoError(str(erro)) from erro
+
+
 def renderizar(
     blocos: list[dict],
     facts: tuple[Any, ...] = (),
@@ -625,7 +655,7 @@ def renderizar(
     """Os blocos do `compose`, preenchidos com *facts*. Uma linha por bloco."""
     por_sku = {o.sku: o for o in ofertas}
     linhas: list[str] = []
-    botoes: list[str] = []
+    botoes: list[Any] = []
     vinculos: list[tuple[str, str]] = []
     media: str | None = None
     lista: list[dict[str, str]] = []
@@ -687,6 +717,14 @@ def renderizar(
             if lista:
                 raise BlocoInvalidoError("so uma `lista` por mensagem")
             lista = _lista(bloco, facts, por_sku)
+        elif tipo == "pergunta":
+            em_botoes, em_lista = _pergunta(bloco, facts, por_sku)
+            if em_lista and lista:
+                raise BlocoInvalidoError("so uma `lista` por mensagem")
+            lista = [*lista, *em_lista]
+            # Um id de titulo fixo sai so pelo id, como no bloco `buttons`.
+            fixos = {*(bloco.get("ids") or ()), *(bloco.get("saidas") or ())}
+            botoes.extend(b["id"] if b["id"] in fixos else b for b in em_botoes)
         else:  # buttons
             ids = bloco.get("ids", [])
             if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):

@@ -395,6 +395,10 @@ METRICA_MINIMISE_LATENCIA: Final = "agr_minimise_latency_ms"
 METRICA_GUARD_IN: Final = "agr_guard_in_total"
 METRICA_GUARD_OUT: Final = "agr_guard_out_total"
 
+#: KAM-458. As perguntas com opcoes, pelo nome da pergunta e pelo que lhe aconteceu
+#: (`{pergunta}_{como}`). A loja nao e etiqueta: vai no registo do turno.
+METRICA_ESCOLHAS: Final = "agr_escolhas_total"
+
 METRICA_EVT_CONSUMIDOS: Final = "agr_evt_consumidos_total"
 #: Entradas abertas na DLQ, por motivo. **E o «alerta» do criterio 3**: uma
 #: versao desconhecida conta aqui e escreve linha de registo, em vez de passar
@@ -594,6 +598,10 @@ def _valores_derivados(metrica: str) -> tuple[str, ...]:
         from .guardas.saida import VEREDICTOS_DE_SAIDA
 
         return tuple(sorted(VEREDICTOS_DE_SAIDA))
+    if metrica == METRICA_ESCOLHAS:
+        from .verticais.vendedor.perguntas import COMO, PERGUNTAS
+
+        return tuple(sorted(f"{p}_{c}" for p in PERGUNTAS for c in COMO))
     raise EtiquetaInvalida(f"{metrica}: nao tem valores derivados")
 
 #: A gramatica de uma etiqueta. A mesma de `ten/metricas.py`, e pela mesma
@@ -626,6 +634,7 @@ _DERIVADAS: Final = (
     METRICA_PII_MASCARADA,
     METRICA_GUARD_IN,
     METRICA_GUARD_OUT,
+    METRICA_ESCOLHAS,
 )
 
 #: As **medidas** com etiqueta (KAM-038). Fora do `_DERIVADAS` de proposito:
@@ -668,6 +677,7 @@ _MEDIDAS: Final = (
 
 _AJUDA: Final = {
     METRICA_TURNOS: ("counter", "Turnos do AGR, por desfecho."),
+    METRICA_ESCOLHAS: ("counter", "Perguntas com opcoes, por pergunta e pelo que lhes aconteceu."),
     METRICA_DURACAO: ("gauge", "Duracao do ultimo turno, em milissegundos."),
     METRICA_FILA: ("gauge", "Turnos a espera na admissao do AGR."),
     METRICA_RECUSADOS: ("counter", "Turnos recusados na admissao, por motivo."),

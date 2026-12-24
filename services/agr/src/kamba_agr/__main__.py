@@ -86,7 +86,8 @@ from .concierge.servico import Decisor
 from .degradacao import DetectorDeDegradacao
 from .guardas.classificador import ClassificadorDeGuarda
 from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
-from .verticais.vendedor.classificador import ClassificadorDeIntencao
+from .verticais.vendedor.apoio import TTL_DO_CARRINHO_S
+from .verticais.vendedor.classificador import ClassificadorDeEscolha, ClassificadorDeIntencao
 from .grafos import (
     PoliticaDoTurno,
     PortaDeGrafos,
@@ -103,6 +104,7 @@ from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
+from .opcoes_abertas import leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
 from .ligacao import (
@@ -407,6 +409,11 @@ VARIAVEL_DA_PAGINACAO = "KAMBA_PAGINACAO_DO_VENDEDOR"
 #: ve so que o carrinho ficou como estava.
 VARIAVEL_DAS_VARIAS_LINHAS = "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
 
+#: KAM-458. O tradutor de escolhas do Vendedor: a resposta escrita volta a opcao que o cliente
+#: tem no ecra, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista. So
+#: `ligada` o liga, e so com a `VARIAVEL_DA_JORNADA`, que e quem mostra as listas.
+VARIAVEL_DO_TRADUTOR = "KAMBA_TRADUTOR_DE_ESCOLHAS"
+
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
 VARIAVEL_DOS_ESGOTADOS_NO_FIM = "KAMBA_ESGOTADOS_NO_FIM"
@@ -469,6 +476,39 @@ def classificadores_do_vendedor(cliente_de_llm: Any, ligados: bool) -> dict[str,
         ),
         "classificador_de_guarda": ClassificadorDeGuarda(
             cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+        ),
+    }
+
+
+def portas_do_tradutor(
+    cliente_de_llm: Any, log: Any, *, ligado: bool, classificadores: bool
+) -> dict[str, Any]:
+    """As portas do tradutor de escolhas (KAM-458). Vazio com a flag desligada.
+
+    O desempate pelo modelo so com a flag dos classificadores tambem ligada: sem ela, decidem as
+    regras, como no resto do Vendedor.
+    """
+    if not ligado:
+        return {}
+    return {
+        "tradutor": True,
+        "opcoes_abertas": leitor_de_opcoes(
+            ligar_para_leitura,
+            prazo_s=TTL_DO_CARRINHO_S,
+            aviso=lambda: log.warn(outcome="escolhas", error_code="opcoes_por_ler"),
+        ),
+        # A contagem por loja: o `tenant_id` nao cabe numa etiqueta de metrica.
+        "registar_escolha": lambda tenant_id, oque: log.info(
+            tenant_id=tenant_id, outcome="escolha", error_code=oque
+        ),
+        **(
+            {
+                "classificador_de_escolha": ClassificadorDeEscolha(
+                    cliente_de_llm, versao_do_grafo=VERSAO_DO_VENDEDOR
+                )
+            }
+            if classificadores
+            else {}
         ),
     }
 
@@ -1135,6 +1175,13 @@ def main() -> int:
         # KAM-356: a paginacao «ver mais», gate de latencia antes de ligar.
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
+        **portas_do_tradutor(
+            cliente_de_llm,
+            log,
+            ligado=os.environ.get(VARIAVEL_DO_TRADUTOR, "") == "ligada"
+            and os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
+            classificadores=classificadores_ligados(valor_da_flag),
+        ),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.
         "pagamento_depois_do_registo": pagamento_depois_do_registo,

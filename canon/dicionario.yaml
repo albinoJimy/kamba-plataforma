@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.207"
+versao_dicionario: "1.208"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -7891,7 +7891,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Bloco do renderer"
-    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media, lista}"
+    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media, lista, pergunta}"
     literais:
       - "blocks[].type"
       - "text"
@@ -7902,6 +7902,7 @@ entradas:
       - "referencia_pagamento"
       - "media"
       - "lista"
+      - "pergunta"
     nomes:
       - "blocks"
       - "type"
@@ -7913,6 +7914,7 @@ entradas:
       - "referencia_pagamento"
       - "media"
       - "lista"
+      - "pergunta"
     nomes_nota:
       - "referencia_pagamento"
       - "payment_entity"
@@ -7936,6 +7938,7 @@ entradas:
       - "descricao"
       - "buttons"
       - "MAXIMO_DE_LINHAS"
+      - "pergunta"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Referência da imagem de uma oferta"
@@ -7980,7 +7983,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Campos de um bloco de lista"
-    canonico: "lista.opcoes ∈ {opt, var, qty, carrinho, cart_alterar, cart_remover, cart_qtd} + lista.skus (resultados e variantes) ou lista.sku (quantidades)"
+    canonico: "lista.opcoes ∈ {opt, var, qty, carrinho, cart_alterar, cart_remover, cart_qtd} + lista.skus (resultados e variantes) ou lista.sku (quantidades), e lista.com_sku"
     literais:
       - "lista.opcoes"
       - "opt"
@@ -7992,6 +7995,7 @@ entradas:
       - "cart_qtd"
       - "lista.skus"
       - "lista.sku"
+      - "lista.com_sku"
     nomes:
       - "lista.opcoes"
       - "opt"
@@ -8003,6 +8007,7 @@ entradas:
       - "cart_qtd"
       - "lista.skus"
       - "lista.sku"
+      - "lista.com_sku"
     nomes_nota:
       - "sku"
       - "id"
@@ -8013,6 +8018,7 @@ entradas:
       - "stock"
       - "price"
       - "cart_id"
+      - "com_sku"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Valor monetário normalizado"
@@ -8192,7 +8198,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8233,6 +8239,7 @@ entradas:
       - "LISTA_ANTIGA"
       - "PEDIDO_POR_VERIFICAR"
       - "FALHA_DE_MOMENTO"
+      - "QUAL_DAS_OPCOES"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8274,7 +8281,9 @@ entradas:
       - "LISTA_ANTIGA"
       - "PEDIDO_POR_VERIFICAR"
       - "FALHA_DE_MOMENTO"
+      - "QUAL_DAS_OPCOES"
     nomes_nota:
+      - "QUAL_DAS_OPCOES"
       - "FALHA_DE_MOMENTO"
       - "cart_build"
       - "QUANTIDADE_EM_FALTA"
@@ -9656,11 +9665,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
       - "qty:{n}"
+      - "qty:{sku}:{n}"
     nomes:
       - "opt"
       - "sku"
@@ -9679,6 +9689,7 @@ entradas:
       - "confirm"
       - "INTENCAO_DA_OPCAO"
       - "intencao_sem_llm"
+      - "KAMBA_TRADUTOR_DE_ESCOLHAS"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -9725,11 +9736,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.9.0"
+    canonico: "1.10.0"
     literais:
-      - "1.9.0"
+      - "1.10.0"
     nomes: []
     nomes_nota:
+      - "state.escolha_do_turno"
+      - "QUAL_DAS_OPCOES"
       - "state.queda_do_carrinho"
       - "FALHA_DE_MOMENTO"
       - "out_of_domain"
@@ -26433,6 +26446,90 @@ entradas:
       - "MAXIMO_DE_LINHAS_DO_CARRINHO"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.93"
+    conceito: "Interruptor do tradutor de escolhas"
+    canonico: "KAMBA_TRADUTOR_DE_ESCOLHAS"
+    literais:
+      - "KAMBA_TRADUTOR_DE_ESCOLHAS"
+    nomes:
+      - "KAMBA_TRADUTOR_DE_ESCOLHAS"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_JORNADA_DO_VENDEDOR"
+    variantes_literais: []
+  - seccao: "3.93"
+    conceito: "Pergunta declarada"
+    canonico: "PERGUNTAS"
+    literais:
+      - "PERGUNTAS"
+    nomes:
+      - "PERGUNTAS"
+    nomes_nota:
+      - "forma_de_resposta"
+    variantes_literais: []
+  - seccao: "3.93"
+    conceito: "Opções abertas"
+    canonico: "opcoes_abertas"
+    literais:
+      - "opcoes_abertas"
+    nomes:
+      - "opcoes_abertas"
+    nomes_nota:
+      - "entregue_at"
+    variantes_literais: []
+  - seccao: "3.93"
+    conceito: "O que se volta a perguntar"
+    canonico: "state.escolha_do_turno = {repetir: [{id, rotulo, detalhe}]}"
+    literais:
+      - "state.escolha_do_turno"
+      - "{repetir: [{id, rotulo, detalhe}]}"
+    nomes:
+      - "state.escolha_do_turno"
+      - "repetir"
+      - "id"
+      - "rotulo"
+      - "detalhe"
+    nomes_nota:
+      - "None"
+    variantes_literais: []
+  - seccao: "3.93"
+    conceito: "Aviso de escolha ambígua"
+    canonico: "QUAL_DAS_OPCOES"
+    literais:
+      - "QUAL_DAS_OPCOES"
+    nomes:
+      - "QUAL_DAS_OPCOES"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.93"
+    conceito: "Perguntas e respostas"
+    canonico: "agr_escolhas_total"
+    literais:
+      - "agr_escolhas_total"
+    nomes:
+      - "agr_escolhas_total"
+    nomes_nota:
+      - "escolha"
+      - "apresentada"
+      - "toque"
+      - "escrito"
+      - "modelo"
+      - "ambigua"
+      - "prazo"
+      - "sem_correspondencia"
+      - "tenant_id"
+      - "outcome"
+    variantes_literais: []
+  - seccao: "3.93"
+    conceito: "Opções de uma mensagem por evento"
+    canonico: "Notificacao.opcoes"
+    literais:
+      - "Notificacao.opcoes"
+    nomes:
+      - "Notificacao.opcoes"
+    nomes_nota:
+      - "agent_replies"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -29013,6 +29110,7 @@ dominios:
       - "referencia_pagamento"
       - "media"
       - "lista"
+      - "pergunta"
     seccao: "3.30"
     conceito: "Bloco do renderer"
     so_no_registo: false

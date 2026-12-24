@@ -180,19 +180,27 @@ def cart_build(deps: Dependencias):
             # KAM-375 (*select-first*): uma quantidade tocada numa `lista` e a
             # compra do artigo mostrado, com o `n` do id — nem pesquisa, nem
             # quantidade lida do rotulo.
-            # shortcut: o `qty:{n}` nao leva o `sku` (dicionario §3.35), pelo que
-            # o toque numa lista velha aplica-se a `ultima_oferta`, que um artigo
-            # mostrado depois substitui; o carrinho diz o nome. O `propose_cart` so
-            # confere o stock com o carrinho de varias linhas (KAM-392); sem ele, e o
-            # `criar_pedido` que o recusa, depois do `confirm:`. Revê-se se o §3.35 der
-            # ao `qty:` o `sku` (`qty:{sku}:{n}`).
+            # KAM-458: a lista leva o `sku` no id, e um toque numa lista antiga compra o
+            # artigo dela, e nunca o que se mostrou depois.
+            sku, _, n = escolhida[1].rpartition(":")
             anterior = _ultima_oferta_valida(deps, estado)
+            if sku and (anterior is None or anterior["sku"] != sku):
+                lido = await _com_retry(
+                    lambda: _invocar(deps, estado, "get_price_stock", {"skus": (sku,)})
+                )
+                if not lido.ok:
+                    return {"avisos": _avisos_com(estado, _aviso_do_erro(lido))}
+                anterior = _oferta_crua(lido.data["linhas"][0])
+            elif not sku and deps.tradutor:
+                # Um id de antes da flag, que nao diz o artigo. O `classify` ja o trocou pelo
+                # artigo a vista; aqui so chega quando nao ha nenhum.
+                anterior = None
             if anterior is None:
                 return {"avisos": _avisos_com(estado, ARTIGO_EM_FALTA)}
             # KAM-392: um numero tocado e sempre o total da linha, e um duplo toque na mesma
             # lista nao soma duas vezes.
             return await _carrinho_de(
-                deps, estado, anterior, int(escolhida[1]), do_mostrado=True, total=True
+                deps, estado, anterior, int(n), do_mostrado=True, total=True
             )
         texto = _texto_a_tratar(estado)
         perguntado = _pergunta_da_quantidade(deps, estado)

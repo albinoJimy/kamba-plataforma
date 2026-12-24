@@ -63,9 +63,11 @@ seria o oposto do que o criterio 2 mede.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Protocol
+from typing import Any, Final, Protocol
 
+from ..escolhas import Opcao, Pergunta, traduzir
 from ..metricas import METRICA_EVT_NOTIFICACOES, MetricasDoAgr
+from ..saida import titulo_do_botao
 from .desfechos import DESFECHOS_DA_NOTIFICACAO, DESFECHO_QUE_ALERTA
 
 #: As duas `accao` da chave `consumer:event_id:accao` (dicionario §3.33).
@@ -142,6 +144,12 @@ class Notificacao:
     #: proposta). **So no texto livre**: o *template* da janela fechada nao os
     #: leva, e quem envia o *template* deixa-os cair.
     botoes: tuple[str, ...] = ()
+    #: KAM-458: as opcoes que o cliente pode escolher, com o rotulo e o detalhe. Saem pelo tradutor
+    #: de escolhas, em botoes ou em lista, e ficam na `agent_replies` como as de um turno: uma
+    #: resposta escrita volta a elas. So no texto livre, como os `botoes`.
+    opcoes: tuple[Opcao, ...] = ()
+    #: A opcao cria, cancela ou paga: pergunta-se mesmo que seja so uma.
+    efeito: bool = False
     #: KAM-318: o texto nao tem *template* que o substitua (as instrucoes da
     #: cobranca manual). Com a janela fechada nao sai: e o `sem_template`.
     so_na_janela: bool = False
@@ -152,6 +160,15 @@ class Notificacao:
                 "uma notificacao ao cliente nomeia sempre o *template utility* que "
                 "a substitui com a janela fechada (criterio 6)"
             )
+        if self.botoes and self.opcoes:
+            raise ValueError("uma notificacao leva `botoes` ou `opcoes`, e nao os dois")
+        self.accao()
+
+    def accao(self) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+        """`(botoes, lista)` da mensagem livre, pelo tradutor (KAM-458)."""
+        opcoes = self.opcoes or tuple(Opcao(b, titulo_do_botao(b)) for b in self.botoes)
+        # Um botao de titulo fixo e sempre uma accao que se oferece, e nao uma pergunta de uma opcao.
+        return traduzir(Pergunta("notificacao", efeito=self.efeito or bool(self.botoes)), opcoes)
 
 
 class PortaDeNotificacao(Protocol):

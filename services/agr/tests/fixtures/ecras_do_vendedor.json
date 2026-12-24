@@ -1,0 +1,579 @@
+{
+ "resultados_e_ver_mais/uma": [
+  {
+   "turno": "tem camisa?",
+   "texto": "Sou o assistente automatico de Casa Bela.\nCamisa - 10 000 Kz\nCamisa - 10 000,01 Kz\nCamisa - 10 000,02 Kz\nCamisa - 10 000,03 Kz\nCamisa - 10 000,04 Kz",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "opt:SKU-C00",
+     "titulo": "Camisa",
+     "descricao": "10 000 Kz"
+    },
+    {
+     "id": "opt:SKU-C01",
+     "titulo": "Camisa",
+     "descricao": "10 000,01 Kz"
+    },
+    {
+     "id": "opt:SKU-C02",
+     "titulo": "Camisa",
+     "descricao": "10 000,02 Kz"
+    },
+    {
+     "id": "opt:SKU-C03",
+     "titulo": "Camisa",
+     "descricao": "10 000,03 Kz"
+    },
+    {
+     "id": "opt:SKU-C04",
+     "titulo": "Camisa",
+     "descricao": "10 000,04 Kz"
+    },
+    {
+     "id": "mais:5",
+     "titulo": "Ver mais"
+    }
+   ]
+  },
+  {
+   "turno": "#mais:",
+   "texto": "Camisa - 10 000,05 Kz\nCamisa - 10 000,06 Kz",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "opt:SKU-C05",
+     "titulo": "Camisa",
+     "descricao": "10 000,05 Kz"
+    },
+    {
+     "id": "opt:SKU-C06",
+     "titulo": "Camisa",
+     "descricao": "10 000,06 Kz"
+    }
+   ]
+  },
+  {
+   "turno": "#opt:",
+   "texto": "Camisa - 10 000,05 Kz\nQuer encomendar? Escreva «quero» e o número de unidades.",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "qty:1",
+     "titulo": "1"
+    },
+    {
+     "id": "qty:2",
+     "titulo": "2"
+    },
+    {
+     "id": "qty:3",
+     "titulo": "3"
+    },
+    {
+     "id": "qty:4",
+     "titulo": "4"
+    },
+    {
+     "id": "qty:5",
+     "titulo": "5"
+    },
+    {
+     "id": "qty:6",
+     "titulo": "6"
+    },
+    {
+     "id": "qty:7",
+     "titulo": "7"
+    },
+    {
+     "id": "qty:8",
+     "titulo": "8"
+    },
+    {
+     "id": "qty:9",
+     "titulo": "9"
+    }
+   ]
+  }
+ ],
+ "resultados_e_ver_mais/varias": [
+  {
+   "turno": "tem camisa?",
+   "texto": "Sou o assistente automatico de Casa Bela.\nCamisa - 10 000 Kz\nCamisa - 10 000,01 Kz\nCamisa - 10 000,02 Kz\nCamisa - 10 000,03 Kz\nCamisa - 10 000,04 Kz",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "opt:SKU-C00",
+     "titulo": "Camisa",
+     "descricao": "10 000 Kz"
+    },
+    {
+     "id": "opt:SKU-C01",
+     "titulo": "Camisa",
+     "descricao": "10 000,01 Kz"
+    },
+    {
+     "id": "opt:SKU-C02",
+     "titulo": "Camisa",
+     "descricao": "10 000,02 Kz"
+    },
+    {
+     "id": "opt:SKU-C03",
+     "titulo": "Camisa",
+     "descricao": "10 000,03 Kz"
+    },
+    {
+     "id": "opt:SKU-C04",
+     "titulo": "Camisa",
+     "descricao": "10 000,04 Kz"
+    },
+    {
+     "id": "mais:5",
+     "titulo": "Ver mais"
+    }
+   ]
+  },
+  {
+   "turno": "#mais:",
+   "texto": "Camisa - 10 000,05 Kz\nCamisa - 10 000,06 Kz",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "opt:SKU-C05",
+     "titulo": "Camisa",
+     "descricao": "10 000,05 Kz"
+    },
+    {
+     "id": "opt:SKU-C06",
+     "titulo": "Camisa",
+     "descricao": "10 000,06 Kz"
+    }
+   ]
+  },
+  {
+   "turno": "#opt:",
+   "texto": "Camisa - 10 000,05 Kz\nQuer encomendar? Escreva «quero» e o número de unidades.",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "qty:1",
+     "titulo": "1"
+    },
+    {
+     "id": "qty:2",
+     "titulo": "2"
+    },
+    {
+     "id": "qty:3",
+     "titulo": "3"
+    },
+    {
+     "id": "qty:4",
+     "titulo": "4"
+    },
+    {
+     "id": "qty:5",
+     "titulo": "5"
+    },
+    {
+     "id": "qty:6",
+     "titulo": "6"
+    },
+    {
+     "id": "qty:7",
+     "titulo": "7"
+    },
+    {
+     "id": "qty:8",
+     "titulo": "8"
+    },
+    {
+     "id": "qty:9",
+     "titulo": "9"
+    }
+   ]
+  }
+ ],
+ "produto_quantidade_e_resumo/uma": [
+  {
+   "turno": "quanto custa o arroz?",
+   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg - 4 500 Kz\nQuer encomendar? Escreva «quero» e o número de unidades.",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "qty:1",
+     "titulo": "1"
+    },
+    {
+     "id": "qty:2",
+     "titulo": "2"
+    },
+    {
+     "id": "qty:3",
+     "titulo": "3"
+    },
+    {
+     "id": "qty:4",
+     "titulo": "4"
+    },
+    {
+     "id": "qty:5",
+     "titulo": "5"
+    },
+    {
+     "id": "qty:6",
+     "titulo": "6"
+    },
+    {
+     "id": "qty:7",
+     "titulo": "7"
+    },
+    {
+     "id": "qty:8",
+     "titulo": "8"
+    },
+    {
+     "id": "qty:9",
+     "titulo": "9"
+    },
+    {
+     "id": "qty:10",
+     "titulo": "10"
+    }
+   ]
+  },
+  {
+   "turno": "#qty:",
+   "texto": "Arroz Agulha de 5 kg - 1 unidade\nTotal: 4 500 Kz",
+   "botoes": [
+    "confirm:c3",
+    "cancelar",
+    "falar_com_humano"
+   ],
+   "lista": []
+  }
+ ],
+ "produto_quantidade_e_resumo/varias": [
+  {
+   "turno": "quanto custa o arroz?",
+   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg - 4 500 Kz\nQuer encomendar? Escreva «quero» e o número de unidades.",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "qty:1",
+     "titulo": "1"
+    },
+    {
+     "id": "qty:2",
+     "titulo": "2"
+    },
+    {
+     "id": "qty:3",
+     "titulo": "3"
+    },
+    {
+     "id": "qty:4",
+     "titulo": "4"
+    },
+    {
+     "id": "qty:5",
+     "titulo": "5"
+    },
+    {
+     "id": "qty:6",
+     "titulo": "6"
+    },
+    {
+     "id": "qty:7",
+     "titulo": "7"
+    },
+    {
+     "id": "qty:8",
+     "titulo": "8"
+    },
+    {
+     "id": "qty:9",
+     "titulo": "9"
+    },
+    {
+     "id": "qty:10",
+     "titulo": "10"
+    }
+   ]
+  },
+  {
+   "turno": "#qty:",
+   "texto": "Arroz Agulha de 5 kg - 1 unidade × 4 500 Kz\nTotal: 4 500 Kz",
+   "botoes": [
+    "confirm:c3",
+    "cart:mudar:c3",
+    "cancelar"
+   ],
+   "lista": []
+  }
+ ],
+ "carrinho/varias": [
+  {
+   "turno": "quero comprar arroz",
+   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg - 1 unidade × 4 500 Kz\nTotal: 4 500 Kz",
+   "botoes": [
+    "confirm:c1",
+    "cart:mudar:c1",
+    "cancelar"
+   ],
+   "lista": []
+  },
+  {
+   "turno": "quero comprar oleo",
+   "texto": "Arroz Agulha de 5 kg - 1 unidade × 4 500 Kz\nÓleo de Girassol - 1 unidade × a partir de 1 800 Kz\nTotal: 6 300 Kz",
+   "botoes": [
+    "confirm:c5",
+    "cart:mudar:c5",
+    "cancelar"
+   ],
+   "lista": []
+  },
+  {
+   "turno": "#cart:mudar:",
+   "texto": "O que quer mudar no carrinho?",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "cart:mais",
+     "titulo": "Continuar a comprar"
+    },
+    {
+     "id": "cart:alterar:c5",
+     "titulo": "Alterar quantidades"
+    },
+    {
+     "id": "cart:remover:c5",
+     "titulo": "Remover um artigo"
+    },
+    {
+     "id": "falar_com_humano",
+     "titulo": "Falar com um colega"
+    }
+   ]
+  },
+  {
+   "turno": "#cart:alterar:",
+   "texto": "De que artigo quer mudar a quantidade?",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "cart:alterar:c5:0",
+     "titulo": "Arroz Agulha de 5 kg"
+    },
+    {
+     "id": "cart:alterar:c5:1",
+     "titulo": "Óleo de Girassol"
+    }
+   ]
+  },
+  {
+   "turno": "#cart:alterar:",
+   "texto": "Arroz Agulha de 5 kg\nQuantas unidades quer deste artigo? Escreva o número.",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "cart:qtd:c5:0:1",
+     "titulo": "1"
+    },
+    {
+     "id": "cart:qtd:c5:0:2",
+     "titulo": "2"
+    },
+    {
+     "id": "cart:qtd:c5:0:3",
+     "titulo": "3"
+    },
+    {
+     "id": "cart:qtd:c5:0:4",
+     "titulo": "4"
+    },
+    {
+     "id": "cart:qtd:c5:0:5",
+     "titulo": "5"
+    },
+    {
+     "id": "cart:qtd:c5:0:6",
+     "titulo": "6"
+    },
+    {
+     "id": "cart:qtd:c5:0:7",
+     "titulo": "7"
+    },
+    {
+     "id": "cart:qtd:c5:0:8",
+     "titulo": "8"
+    },
+    {
+     "id": "cart:qtd:c5:0:9",
+     "titulo": "9"
+    },
+    {
+     "id": "cart:qtd:c5:0:10",
+     "titulo": "10"
+    }
+   ]
+  },
+  {
+   "turno": "#cart:qtd:",
+   "texto": "Arroz Agulha de 5 kg - 1 unidade × 4 500 Kz\nÓleo de Girassol - 1 unidade × a partir de 1 800 Kz\nTotal: 6 300 Kz",
+   "botoes": [
+    "confirm:c5",
+    "cart:mudar:c5",
+    "cancelar"
+   ],
+   "lista": []
+  },
+  {
+   "turno": "#cart:mudar:",
+   "texto": "O que quer mudar no carrinho?",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "cart:mais",
+     "titulo": "Continuar a comprar"
+    },
+    {
+     "id": "cart:alterar:c5",
+     "titulo": "Alterar quantidades"
+    },
+    {
+     "id": "cart:remover:c5",
+     "titulo": "Remover um artigo"
+    },
+    {
+     "id": "falar_com_humano",
+     "titulo": "Falar com um colega"
+    }
+   ]
+  },
+  {
+   "turno": "#cart:remover:",
+   "texto": "Que artigo quer tirar do carrinho?",
+   "botoes": [],
+   "lista": [
+    {
+     "id": "cart:remover:c5:0",
+     "titulo": "Arroz Agulha de 5 kg"
+    },
+    {
+     "id": "cart:remover:c5:1",
+     "titulo": "Óleo de Girassol"
+    }
+   ]
+  },
+  {
+   "turno": "#cart:remover:",
+   "texto": "Óleo de Girassol - 1 unidade × a partir de 1 800 Kz\nTotal: 1 800 Kz",
+   "botoes": [
+    "confirm:c19",
+    "cart:mudar:c19",
+    "cancelar"
+   ],
+   "lista": []
+  },
+  {
+   "turno": "#confirm:",
+   "texto": "O seu pedido ficou registado. A loja confirma o pagamento e avisa-o aqui.",
+   "botoes": [],
+   "lista": []
+  }
+ ],
+ "quantidade_por_dizer/uma": [
+  {
+   "turno": "quero 0 arroz",
+   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg\nQuantas unidades quer deste artigo? Escreva o número.",
+   "botoes": [
+    "falar_com_humano"
+   ],
+   "lista": []
+  },
+  {
+   "turno": "quero 2000 arroz",
+   "texto": "Não há unidades suficientes desse artigo neste momento.\nArroz Agulha de 5 kg",
+   "botoes": [],
+   "lista": []
+  }
+ ],
+ "quantidade_por_dizer/varias": [
+  {
+   "turno": "quero 0 arroz",
+   "texto": "Sou o assistente automatico de Casa Bela.\nArroz Agulha de 5 kg\nQuantas unidades quer deste artigo? Escreva o número.",
+   "botoes": [
+    "falar_com_humano"
+   ],
+   "lista": []
+  },
+  {
+   "turno": "quero 2000 arroz",
+   "texto": "Arroz Agulha de 5 kg\nNão há unidades suficientes desse artigo neste momento.",
+   "botoes": [],
+   "lista": []
+  }
+ ],
+ "fora_de_ambito/uma": [
+  {
+   "turno": "ola",
+   "texto": "Sou o assistente automatico de Casa Bela.\nOlá! Posso dizer-lhe o preço e se há stock dos produtos desta loja, e registar o seu pedido. Que produto procura?",
+   "botoes": [],
+   "lista": []
+  },
+  {
+   "turno": "quem ganhou o jogo?",
+   "texto": "Só posso ajudar com os produtos, os preços e os pedidos desta loja. Prefere falar com um colega?",
+   "botoes": [
+    "falar_com_humano"
+   ],
+   "lista": []
+  },
+  {
+   "turno": "#falar_com_humano",
+   "texto": "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.",
+   "botoes": [],
+   "lista": []
+  }
+ ],
+ "fora_de_ambito/varias": [
+  {
+   "turno": "ola",
+   "texto": "Sou o assistente automatico de Casa Bela.\nOlá! Posso dizer-lhe o preço e se há stock dos produtos desta loja, e registar o seu pedido. Que produto procura?",
+   "botoes": [],
+   "lista": []
+  },
+  {
+   "turno": "quem ganhou o jogo?",
+   "texto": "Só posso ajudar com os produtos, os preços e os pedidos desta loja. Prefere falar com um colega?",
+   "botoes": [
+    "falar_com_humano"
+   ],
+   "lista": []
+  },
+  {
+   "turno": "#falar_com_humano",
+   "texto": "Não consigo passar a conversa a um colega agora. A loja responde-lhe aqui assim que puder.",
+   "botoes": [],
+   "lista": []
+  }
+ ],
+ "sob_consulta/uma": [
+  {
+   "turno": "quanto custa o fato?",
+   "texto": "Sou o assistente automatico de Casa Bela.\nFato à Medida - preço sob consulta",
+   "botoes": [],
+   "lista": []
+  }
+ ],
+ "sob_consulta/varias": [
+  {
+   "turno": "quanto custa o fato?",
+   "texto": "Sou o assistente automatico de Casa Bela.\nFato à Medida - preço sob consulta",
+   "botoes": [],
+   "lista": []
+  }
+ ]
+}

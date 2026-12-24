@@ -249,6 +249,38 @@ textos:
     texto: "Recebemos a sua mensagem e ainda não lhe conseguimos responder. Toque em Continuar para retomarmos a conversa."
     accao_seguinte: "tocar em Continuar"
 
+  # KAM-458: o tradutor de escolhas, APROVADOS pelo fundador a 2026-12-24. Saem so com
+  # KAMBA_TRADUTOR_DE_ESCOLHAS=ligada (ligada no compose de staging; prod espera pela medicao).
+  - id: vendedor_quantas_na_lista
+    texto: "Quer encomendar? Escolha na lista quantas unidades."
+    accao_seguinte: "escolher o número na lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_na_lista"
+
+  - id: vendedor_quantas_na_lista_ou_mais
+    texto: "Quer encomendar? Escolha na lista quantas unidades, ou escreva o número se quiser mais."
+    accao_seguinte: "escolher o número na lista, ou escrever um maior"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_na_lista_ou_mais"
+
+  - id: vendedor_quantas_do_artigo
+    texto: "Quantas unidades quer deste artigo? Escolha na lista."
+    accao_seguinte: "escolher o número na lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_do_artigo"
+
+  - id: vendedor_quantas_do_artigo_ou_mais
+    texto: "Quantas unidades quer deste artigo? Escolha na lista, ou escreva o número se quiser mais."
+    accao_seguinte: "escolher o número na lista, ou escrever um maior"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.quantas_do_artigo_ou_mais"
+
+  - id: vendedor_qual_das_opcoes
+    texto: "Não percebi qual quer. Escolha uma destas opções."
+    accao_seguinte: "escolher uma opção, nos botões ou na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.qual_das_opcoes"
+
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"
