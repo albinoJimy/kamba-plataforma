@@ -6,9 +6,9 @@ instalacao e nao a provoca**: espera que o `com` e o `agr` troquem de imagem.
 Quatro clientes pedem o mesmo artigo a vez, um pedido a cada 15 s, e cancelam o carrinho que sair. Nada se confirma:
 nao nasce encomenda, nem mudam precos ou stock. No fim conta-se o desfecho de cada pedido e as passagens abertas.
 
-Conta tambem as paragens do `com`, do `idx`, do Chatwoot e do LiteLLM. Reprova com uma passagem aberta ou com um pedido
-entregue
-e sem resposta. E **inconclusiva** se o `com` e o `agr` nao chegaram a trocar de imagem dentro do tempo.
+Conta tambem as paragens do `com`, do `idx`, do Chatwoot e do LiteLLM. Reprova com uma passagem aberta, com um pedido
+entregue e sem resposta, ou se o `com` parou. E **inconclusiva** se o `com` e o `agr` nao trocaram de imagem dentro do
+tempo, ou se a loja nao vendia antes e depois da troca.
 
 **Limites.** Um pedido que o GWY nao aceitou, por ele proprio estar a ser trocado, conta-se a parte: na vida real a Meta
 volta a manda-lo, e aqui nao. Os servicos olham-se de 15 em 15 s: o tempo de paragem tem esse erro, e uma paragem mais
@@ -39,15 +39,20 @@ def classificar(texto):
     return "outra"
 
 
-def veredicto(desfechos, passagens, completa):
-    """`(passou, porque)` a partir dos desfechos dos pedidos entregues e do numero de passagens."""
+def veredicto(desfechos, passagens, completa, com_parou):
+    """`(passou, porque)` a partir dos desfechos dos pedidos entregues, por ordem, e do numero de passagens."""
     if passagens or "passagem" in desfechos:
         return False, "um cliente foi entregue a uma pessoa"
     if "sem_resposta" in desfechos:
         return False, "um pedido entregue ficou sem resposta"
     if not completa:
         return False, "inconclusivo: a instalacao nao acabou dentro do tempo"
-    return True, "ninguem foi entregue a uma pessoa"
+    # Sem carrinhos antes e depois, a loja nao vendia e a medicao nao diz nada da instalacao.
+    if not desfechos or desfechos[0] != "carrinho" or desfechos[-1] != "carrinho" or "outra" in desfechos:
+        return False, "inconclusivo: a loja nao vendia fora da instalacao"
+    if com_parou or "falha_de_momento" in desfechos:
+        return False, "ninguem foi entregue a uma pessoa, mas o com parou"
+    return True, "o com nao parou e ninguem foi entregue a uma pessoa"
 '''
 
 MEDICAO = r'''
@@ -68,11 +73,12 @@ IMAGEM = "{.spec.template.spec.containers[0].image}"
 
 def trocado(nome, antes):
     """O Deployment ja so tem Pods da imagem nova, e prontos."""
-    estado = do_deployment(nome, IMAGEM + "|{.spec.replicas}|{.status.replicas}|{.status.updatedReplicas}|{.status.readyReplicas}")
+    estado = do_deployment(nome, IMAGEM + "|{.metadata.generation}|{.status.observedGeneration}|{.spec.replicas}|{.status.replicas}|{.status.updatedReplicas}|{.status.readyReplicas}")
     if not estado:
         return False
-    imagem, *contas = estado.split("|")
-    return imagem != antes and len(set(contas)) == 1
+    imagem, pedida, vista, *contas = estado.split("|")
+    # Sem a geracao, logo a seguir ao `apply` as contas ainda eram as do Pod antigo.
+    return imagem != antes and pedida == vista and len(set(contas)) == 1
 
 
 def tentar(accao):
@@ -138,6 +144,9 @@ def medir_a_instalacao():
         else:
             pedidos.append((cliente, desde))
         time.sleep(max(0, CADENCIA_S - (time.monotonic() - comeco)))
+    for nome, desde_quando in parado.items():
+        paragens[nome].append(round(time.monotonic() - desde_quando))
+        emitir("ficou parado", False, servico=nome)
     time.sleep(30)
     desfechos = []
     for cliente, desde in pedidos:
@@ -149,7 +158,7 @@ def medir_a_instalacao():
     contactos = ", ".join("'%s'" % c.contacto for c in pessoas)
     passagens = int(um("/*q:instalacao-passagens*/ SELECT count(*) FROM platform.handoffs h JOIN platform.conversations c "
                        "ON c.id = h.conversation_id WHERE c.contact_id IN (%s);" % contactos) or 0)
-    passou, porque = veredicto(desfechos, passagens, acabou is not None)
+    passou, porque = veredicto(desfechos, passagens, acabou is not None, bool(paragens["com"]))
     emitir("a instalacao", passou, porque=porque, passagens=passagens, nao_aceites_pelo_gwy=recusados,
            parados_s=paragens, instalacao_completa=acabou is not None,
            desfechos={d: desfechos.count(d) for d in sorted(set(desfechos))})

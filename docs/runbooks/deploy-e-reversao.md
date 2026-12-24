@@ -74,7 +74,7 @@ controlador sobe uma, espera pela sonda de prontidão (o `/healthz`), e só ent�
 Uma réplica nova que nunca fica pronta **nunca recebe tráfego**, e as antigas continuam a
 servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. A excepção é o
 `com` (KAM-459, `SOBREPOEM` no `tools/k3s_staging/gerar.py`): sobe um novo antes de parar o
-antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e só sai com os pedidos a meio respondidos.
+antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
 Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param
 quando a versão, a configuração ou os segredos deles mudam.
 

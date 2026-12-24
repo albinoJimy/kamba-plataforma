@@ -57,7 +57,9 @@ class No:
             return mock.Mock(returncode=0, stdout="" if nome == "com" and self.em_baixo() else "1")
         imagem = "nova" if self.acaba and self.agora > 200 else "velha"
         # Entre os 200 e os 260 s o Pod antigo ainda la esta: a troca nao acabou.
-        contas = "|1|1|1|1" if self.agora > 260 else "|1|2|1|1"
+        contas = "|2|2|1|1|1|1" if self.agora > 260 else "|2|2|1|2|1|1"
+        if 200 < self.agora < 220:
+            contas = "|2|1|1|1|1|1"  # o `apply` ja escreveu, e o controlador ainda nao viu
         return mock.Mock(returncode=0, stdout=imagem + (contas if "|" in caminho else ""))
 
     def correr(self) -> bool:
@@ -116,10 +118,11 @@ class No:
 
 
 class TestMedicao(unittest.TestCase):
-    def test_a_queda_que_se_diz_passa_e_conta_se(self) -> None:
+    def test_a_queda_que_se_diz_reprova_porque_o_com_parou_e_conta_se(self) -> None:
         no = No()
-        self.assertTrue(no.correr(), no.emitidos)
+        self.assertFalse(no.correr(), no.emitidos)
         final = no.emitidos["a instalacao"]
+        self.assertIn("mas o com parou", final["porque"])
         self.assertGreater(final["desfechos"]["falha_de_momento"], 3)
         self.assertGreater(final["desfechos"]["carrinho"], 3)
         self.assertAlmostEqual(final["parados_s"]["com"][0], 92, delta=20)
@@ -154,9 +157,24 @@ class TestMedicao(unittest.TestCase):
 
     def test_o_que_o_gwy_nao_aceitou_conta_se_a_parte(self) -> None:
         no = No(gwy_em_baixo=True)
-        self.assertTrue(no.correr(), no.emitidos)
+        self.assertFalse(no.correr(), no.emitidos)
+        self.assertIn("mas o com parou", no.emitidos["a instalacao"]["porque"])
         self.assertGreater(no.emitidos["a instalacao"]["nao_aceites_pelo_gwy"], 3)
         self.assertNotIn("sem_resposta", no.emitidos["a instalacao"]["desfechos"])
+
+    def test_uma_loja_que_nao_vende_e_inconclusiva(self) -> None:
+        espaco: dict = {}
+        exec(instalacao.FUNCOES, espaco)  # noqa: S102
+        for desfechos in ([], ["outra"] * 9, ["falha_de_momento"] * 9, ["carrinho", "outra", "carrinho"], ["carrinho", "falha_de_momento"]):
+            with self.subTest(desfechos=desfechos):
+                passou, porque = espaco["veredicto"](desfechos, 0, True, False)
+                self.assertFalse(passou)
+                self.assertIn("inconclusivo", porque)
+
+    def test_uma_paragem_que_nao_acaba_fica_registada(self) -> None:
+        no = No(parado=9999, acaba=False)
+        self.assertFalse(no.correr())
+        self.assertGreater(no.emitidos["a instalacao"]["parados_s"]["com"][0], 2000)
 
 
 if __name__ == "__main__":

@@ -429,14 +429,18 @@ class TestAplicar(Ensaio):
         Era isto que parava o Chatwoot e o LiteLLM em cada instalacao: a espera pela base levava a imagem da release.
         """
         def modelos(imagens):
+            cluster = Falso()
+            self.imagens.write_text(json.dumps(imagens), encoding="utf-8")
+            codigo, saida = self.aplicar(cluster)
+            self.assertEqual(codigo, 0, saida)
             return {
-                n: aplicar.completar(o, imagens, "192.0.2.53", dict.fromkeys(SERVICOS, "x"), SERVICOS["postgres"].imagem)
-                ["spec"]["template"]
-                for n in SERVICOS for o in lint.ler(RAIZ)[f"{n}.yaml"] if o["kind"] == "Deployment"
+                o["metadata"]["name"]: o["spec"]["template"] for o in cluster.aplicados
+                if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS
             }
 
-        nova = {k: "registo/nova@sha256:" + "f" * 64 for k in IMAGENS}
-        antes, depois = modelos(IMAGENS), modelos(nova)
+        lidas = json.loads(self.imagens.read_text(encoding="utf-8"))
+        nova = lidas | {k: "registo.exemplo/nova@sha256:" + "f" * 64 for k in IMAGENS}
+        antes, depois = modelos(lidas), modelos(nova)
         mudaram = {n for n in antes if antes[n] != depois[n]}
         self.assertEqual(mudaram, {n for n, s in SERVICOS.items() if s.dockerfile})
         self.assertFalse(mudaram & {"chatwoot", "chatwoot-worker", "litellm"})
