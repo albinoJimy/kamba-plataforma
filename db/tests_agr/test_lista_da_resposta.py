@@ -154,7 +154,7 @@ class TestOpcoesAbertas(resposta_do_agr.ComSaida):
                 SQL_OPCOES_ABERTAS, (self.tenant, self.conversa.conversation_id, prazo_s, f"{turno}:")
             )
             linha = cursor.fetchone()
-        return None if linha is None else [l["id"] for l in (linha[1] or linha[0])]
+        return None if linha is None or not linha[2] else [l["id"] for l in (linha[1] or linha[0])]
 
     def _entregar(self, chave: str) -> None:
         with tenant_guard.tx(self.app, self.tenant) as cursor:
@@ -170,7 +170,7 @@ class TestOpcoesAbertas(resposta_do_agr.ComSaida):
         self.assertEqual(self._abertas(), ["opt:SKU-100", "opt:SKU-200"])
         self.assertIsNone(self._abertas(turno="wamid.a"))
         self.emitir(chave="wamid.b:0", botoes=("falar_com_humano",))
-        self.assertEqual(self._abertas(), ["opt:SKU-100", "opt:SKU-200"])
+        self.assertIsNone(self._abertas(), "a ultima esta por entregar, e a de antes ja nao e essa")
         self._entregar("wamid.b:0")
         self.assertEqual(self._abertas(), ["falar_com_humano"])
         self.assertIsNone(self._abertas(prazo_s=0))

@@ -111,19 +111,15 @@ def classify(deps: Dependencias):
                 # KAM-458: a lista e de antes da flag e nao diz de que artigo e. Mostra-se o que
                 # esta a vista, com a lista de agora.
                 estado = dict(estado, botao=actual)
-        elif deps.tradutor and estado.get("input_kind") == "text":
+        elif deps.tradutor:
             aberta = await opcoes_abertas(deps, estado)
         delta = await _intencao(estado, aberta)
         if botao and estado.get("botao") != botao and estado.get("botao"):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
-            respondida = aberta.de_numeros and delta.get("intent") == "comprar"
-            contar(
-                deps,
-                estado,
-                pergunta_dos_ids([o.id for o in aberta.opcoes]),
-                "escrito" if respondida else "sem_correspondencia",
-            )
+            pergunta = pergunta_dos_ids([o.id for o in aberta.opcoes])
+            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados")
+            contar(deps, estado, pergunta, "escrito" if respondida else "sem_correspondencia")
         if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
             "intent"
         ) != "encomenda":
@@ -187,12 +183,12 @@ def classify(deps: Dependencias):
             _fora_do_ciclo,
             deps.classificador_de_escolha.escolher,
             texto,
-            aberta.por_escrito,
+            aberta.para_o_modelo,
             estado,
         )
         if motivo is not None and motivo != MOTIVO_DESTINO:
-            return _repetir(estado, aberta.por_escrito, "prazo")
-        opcao = next((o for o in aberta.por_escrito if o.id == escolhida), None)
+            return _repetir(estado, aberta.opcoes, "prazo")
+        opcao = next((o for o in aberta.para_o_modelo if o.id == escolhida), None)
         return None if opcao is None else await _escolhida(estado, opcao, "modelo")
 
     async def _intencao(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any]:
@@ -343,7 +339,7 @@ def classify(deps: Dependencias):
         if (
             intencao is None
             and aberta is not None
-            and aberta.por_escrito
+            and aberta.para_o_modelo
             and deps.classificador_de_escolha is not None
             and not _sem_destino(estado)
             and deps.degradacao.pode_chamar_o_llm(estado["tenant_id"])

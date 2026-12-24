@@ -8,6 +8,7 @@ nova sem forma declarada falha aqui.
 from __future__ import annotations
 
 import ast
+import asyncio
 import json
 import re
 import unittest
@@ -89,6 +90,18 @@ class Conversa(_Conversa):
                 pares = [b if isinstance(b, dict) else {"id": b, "titulo": titulo_do_botao(b)} for b in botoes]
                 return escolhas.aberta_de(pares, lista)
         return None
+
+    def turno(self, texto: str, *, tipo: str = "text") -> dict[str, Any]:
+        """Como em producao, onde cada turno escreve o `botao` dele no estado."""
+        if self._primeiro:
+            return super().turno(texto, tipo=tipo)
+        entrada = {
+            "turn_id": f"wamid.{len(self.saida.enviadas)}.{texto}"[:60],
+            "input_kind": tipo,
+            "botao": None,
+            "messages": [{"role": "user", "content": texto}],
+        }
+        return asyncio.run(self.grafo.ainvoke(entrada, self.config))
 
     def toca(self, botao: str) -> dict[str, Any]:
         return self.turno(botao, tipo="interactive")
@@ -213,6 +226,8 @@ class TestResolver(unittest.TestCase):
             "Quero o segundo, por favor": "opt:b",
             "a primeira opção": "opt:a",
             "a 2ª": "opt:b",
+            "quero o 2": "opt:b",
+            "comprar o segundo": "opt:b",
             "o 3.º": "opt:c",
             "opção 3": "opt:c",
             "2": "opt:b",
@@ -236,6 +251,11 @@ class TestResolver(unittest.TestCase):
             "tem camisa preta?",
             "a azul tem bolso?",
             "quero 2 camisa azul",
+            "quero 2",
+            "levo 1",
+            "a azul?",
+            "quero comprar camisa azul",
+            "cancelar",
             "qual é o horário?",
             "quero a preta",
             "sim",
@@ -244,6 +264,34 @@ class TestResolver(unittest.TestCase):
         ):
             with self.subTest(texto):
                 self.assertEqual(self.ids(texto), "")
+
+    def test_um_numero_que_esta_no_nome_e_na_posicao_mostra_os_dois(self) -> None:
+        arroz = Aberta(
+            tuple(Opcao(f"opt:{n}", f"Arroz de {n} kg") for n in (5, 3, 10)), em_lista=True
+        )
+        self.assertEqual(self.ids("quero o 3", arroz), "opt:3 opt:10")
+        self.assertEqual(self.ids("o 10", arroz), "opt:10")
+        self.assertEqual(self.ids("o de 3 kg", arroz), "opt:3")
+        self.assertEqual(self.ids("o terceiro", arroz), "opt:10")
+
+    def test_querer_um_artigo_nao_o_tira_do_carrinho(self) -> None:
+        tirar = Aberta(
+            (Opcao("cart:remover:c1:0", "Camisa Azul"), Opcao("cart:remover:c1:1", "Camisa Verde")),
+            em_lista=True,
+        )
+        for texto in ("fico com a azul", "prefiro a azul", "quero a primeira"):
+            with self.subTest(texto):
+                self.assertEqual(self.ids(texto, tirar), "")
+        self.assertEqual(self.ids("a azul", tirar), "cart:remover:c1:0")
+        self.assertEqual(tirar.para_o_modelo, ())
+
+    def test_o_modelo_nao_cancela(self) -> None:
+        resumo = Aberta(
+            (Opcao("confirm:c", "Confirmar"), Opcao("cart:mudar:c", "Mudar carrinho"), Opcao("cancelar", "Cancelar")),
+            em_lista=False,
+        )
+        self.assertEqual(resumo.para_o_modelo, ())
+        self.assertEqual([o.id for o in self.LISTA.para_o_modelo], [o.id for o in self.LISTA.opcoes])
 
     def test_um_numero_solto_com_artigo_a_vista_nao_e_posicao(self) -> None:
         self.assertEqual(self.ids("2", numero=False), "")
@@ -301,6 +349,31 @@ class TestRespostaEscrita(unittest.TestCase):
         conversa = Conversa(classificador_de_guarda=lambda _t, _e: "abuse")
         conversa.turno("o segundo")
         self.assertIn(textos.MSG_ABUSO, conversa.texto)
+
+    def test_o_segundo_escrito_e_depois_um_toque_compra_o_segundo(self) -> None:
+        conversa = Conversa()
+        conversa.turno("tem roupa?")
+        conversa.turno("o segundo")
+        final = conversa.toca(conversa.ids[1])
+        self.assertEqual(final["cart"]["items"], (("camisa-verde", 2),))
+        conversa.toca(conversa.saida.enviadas[-1][2][0])
+        self.assertEqual(conversa.backend.chamadas["criar_pedido"], 1)
+
+    def test_fico_com_a_azul_nao_a_tira_do_carrinho(self) -> None:
+        conversa = Conversa()
+        for toque in ("camisa azul", "camisa verde"):
+            conversa.turno(f"quanto custa a {toque}?")
+            final = conversa.toca(conversa.ids[0])
+        conversa.toca(f"cart:remover:{final['cart']['cart_id']}")
+        final = conversa.turno("fico com a azul")
+        self.assertEqual(len(final["cart"]["items"]), 2)
+
+    def test_comprar_pelo_nome_depois_da_lista_vai_ao_carrinho(self) -> None:
+        conversa = Conversa()
+        conversa.turno("tem roupa?")
+        final = conversa.turno("quero comprar camisa azul")
+        self.assertEqual(final["cart"]["items"], (("camisa-azul", 1),))
+        self.assertIn("resultados_escrito", conversa.contadas)
 
     def test_ambigua_mostra_as_que_casam(self) -> None:
         conversa = Conversa()
@@ -440,15 +513,25 @@ class TestDesempatePeloModelo(unittest.TestCase):
             degradacao=DetectorDeDegradacao(relogio=lambda: 0.0),
         )
         conversa.turno("quero comprar camisa azul")
-        conversa.turno("bora la")
-        self.assertTrue(all("Confirmar" not in p for p in modelo.pedidos))
+        final = conversa.turno("bora la")
+        self.assertEqual(modelo.pedidos, [], "com uma opcao so, nao ha o que desempatar")
         self.assertEqual(conversa.backend.chamadas.get("criar_pedido", 0), 0)
+        self.assertIsNotNone(final["cart"])
 
 
 # ------------------------------------------------------------------------- toques antigos
 
 
 class TestToquesAntigos(unittest.TestCase):
+    def test_um_sku_que_nao_cabe_no_id_pede_se_por_escrito(self) -> None:
+        """Sem o artigo no id, a lista de um comprava o outro, ou nao comprava nada."""
+        conversa = Conversa(Produto("CAM 01", "Camisa Longa", "fixo", 1_000_000, 5))
+        conversa.turno("quanto custa a camisa longa?")
+        self.assertEqual(conversa.ids, [])
+        self.assertIn(textos.TEXTOS_DA_JORNADA["passo_seguinte"], conversa.texto)
+        final = conversa.turno("quero 2")
+        self.assertEqual(final["cart"]["items"], (("CAM 01", 2),))
+
     def test_uma_quantidade_antiga_compra_o_artigo_dela(self) -> None:
         for varias in (True, False):
             with self.subTest(varias=varias):
@@ -596,13 +679,14 @@ class TestMensagemDeEvento(unittest.TestCase):
 class TestLeituraDaBase(unittest.TestCase):
     def test_le_a_ultima_entregue_da_conversa_e_nunca_a_deste_turno(self) -> None:
         pedidos: list[Any] = []
+        entregue = True
 
         class Cursor:
             def execute(self, sql: str, parametros: Any = ()) -> None:
                 pedidos.append((sql, parametros))
 
             def fetchone(self) -> Any:
-                return ([], [{"id": "opt:a", "titulo": "Camisa", "descricao": "10 Kz"}])
+                return ([], [{"id": "opt:a", "titulo": "Camisa", "descricao": "10 Kz"}], entregue)
 
             def close(self) -> None: ...
 
@@ -627,8 +711,13 @@ class TestLeituraDaBase(unittest.TestCase):
         self.assertEqual(lida, Aberta((Opcao("opt:a", "Camisa", "10 Kz"),), em_lista=True))
         sql, parametros = next(p for p in pedidos if p[0] == SQL_OPCOES_ABERTAS)
         self.assertEqual(parametros, (tenant, "v", 1800, "wamid.1:"))
-        self.assertIn("entregue_at IS NOT NULL", sql)
         self.assertTrue(Ligacao.fechada)
+        entregue = False  # a ultima esta por entregar: nem ela, nem a de antes
+        self.assertIsNone(
+            leitor_de_opcoes(Ligacao, prazo_s=1800)(
+                {"tenant_id": tenant, "conversation_id": "v", "turn_id": "wamid.1"}
+            )
+        )
 
 
 # ------------------------------------------------------------------------ o corpo de 1024

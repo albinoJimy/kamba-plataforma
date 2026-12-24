@@ -143,7 +143,7 @@ SISTEMA_DA_ESCOLHA: Final = (
 class ClassificadorDeEscolha(ClassificadorDeIntencao):
     """O `kamba-router` a escolher entre as opcoes que o cliente tem no ecra (KAM-458).
 
-    As opcoes que so um toque escolhe nao chegam aqui (`Aberta.por_escrito`). **O modelo ve uma
+    As opcoes que so um toque escolhe nao chegam aqui (`Aberta.para_o_modelo`). **O modelo ve uma
     letra por opcao, e nao o id**: a minimizacao podia mascarar os digitos de um `sku`, e uma
     resposta fora das letras oferecidas e recusada — ele nunca cria uma opcao.
     """

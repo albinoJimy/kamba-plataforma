@@ -347,6 +347,10 @@ def _jornada(
     if com_stock and not tem_o_total and not _tem_accao(blocos):
         # KAM-458: com o `sku` no id, uma lista antiga nao compra o artigo mostrado depois.
         com_sku = deps.tradutor and sku_cabe_no_id(unico["sku"])
+        if deps.tradutor and not com_sku:
+            # Um `sku` que nao cabe num id («CAM 01») nao se distingue numa lista: escreve-se.
+            blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})
+            return delta
         blocos.append(
             {
                 "type": "text",

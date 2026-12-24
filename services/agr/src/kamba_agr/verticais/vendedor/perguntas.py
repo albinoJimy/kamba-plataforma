@@ -178,9 +178,11 @@ def perguntar(nome: str, *, saidas: Sequence[str] = (), **opcoes: Any) -> dict[s
 async def opcoes_abertas(deps: Dependencias, estado: Mapping[str, Any]) -> Aberta | None:
     """As opcoes da ultima pergunta que chegou ao cliente, ou `None`.
 
-    **Uma leitura que falha nao tira o turno**: segue sem elas, como antes do tradutor.
+    Um turno com uma foto nao responde a pergunta nenhuma. **Uma leitura que falha nao tira o turno**: segue sem elas, como antes do tradutor.
     """
     if not deps.tradutor or deps.opcoes_abertas is None:
+        return None
+    if estado.get("input_kind") not in ("text", "audio", "interactive"):
         return None
     import asyncio
 

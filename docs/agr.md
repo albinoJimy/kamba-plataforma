@@ -1253,15 +1253,18 @@ Vendedor declara-se em `vendedor/perguntas.py`, e o `escolhas.py` decide se sai 
 `compose` só dá o nome e as opções; um bloco montado à mão, ou uma pergunta por declarar, falha no
 `test_escolhas.py`. Com a flag, a resposta **escrita** volta à opção que o cliente tem no ecrã:
 
-- **As opções lêem-se da `agent_replies`**, da última resposta entregue da conversa, dentro do prazo do carrinho.
-  Serve também para as mensagens por evento, e uma lista que não saiu não conta. É uma leitura por mensagem
+- **As opções lêem-se da `agent_replies`**, da última resposta com opções da conversa, dentro do prazo do carrinho.
+  Serve também para as mensagens por evento. Se ainda não foi entregue, nenhuma conta, nem a de antes. É uma leitura por mensagem
   escrita; se falhar, o turno segue sem ela.
 - **Regras primeiro.** Contam o rótulo inteiro, a posição («o segundo») e, com «o» ou «a» antes, uma parte do
   nome («a azul»). «Camisa» sozinho continua a pesquisar. Se casam várias, mostram-se essas, sem adivinhar.
 - **O modelo só desempata** com os classificadores ligados: vê letras, não ids, e uma letra que não foi oferecida é «nenhuma».
-- **«2» com um artigo à vista são duas unidades.** Só é a segunda opção quando a última lista era de artigos.
+  Nunca confirma, cancela ou tira um artigo do carrinho.
+- **«2» com um artigo à vista são duas unidades**, e «quero 2» também. «2» sozinho só é a segunda opção sem
+  artigo à vista. Se o número está também num nome («o 3», com «Arroz de 3 kg» na lista), mostram-se os dois.
 - **Um `confirm:*` e um `aceitar_orcamento:*` só se escolhem por toque.**
 - **A quantidade leva o artigo no id** (`qty:{sku}:{n}`), e um toque numa lista antiga compra o artigo dela.
+  Um `sku` que não cabe num id (com espaço, por exemplo) fica sem lista, e pede-se o número por escrito.
 
 Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções saem em lista e o texto vai inteiro. Vale sem a flag.
 **Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;

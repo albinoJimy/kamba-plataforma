@@ -22,7 +22,9 @@ As saidas («Falar com um colega», «Ver mais») contam para os tectos.
 ## O que o texto nunca faz
 
 Um id que cria ou aceita dinheiro (`SO_POR_TOQUE`) nunca sai do `resolver`: «confirmar»
-escrito nao confirma, e nem o modelo nem as regras o podem escolher.
+escrito nao confirma, e nem o modelo nem as regras o podem escolher. O «Cancelar» tambem nao
+sai daqui: escrito, tem as regras dele, que sabem se ainda ha o que cancelar. E remover um
+artigo nunca se da ao modelo.
 """
 
 from __future__ import annotations
@@ -53,8 +55,11 @@ MAXIMO_DE_OPCOES: Final = 10
 
 #: Os ids que so um toque escolhe: criam a encomenda ou aceitam um preco.
 SO_POR_TOQUE: Final = (PREFIXO_DE_CONFIRMACAO, PREFIXO_DO_ACEITO)
+#: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
+CANCELAR: Final = "cancelar"
+PREFIXO_DE_RETIRAR: Final = "cart:remover:"
 #: As saidas: nao contam como opcao nem como posicao («o segundo»).
-SAIDAS: Final = (PREFIXO_DE_MAIS, "falar_com_humano", "cart:mais", "cancelar")
+SAIDAS: Final = (PREFIXO_DE_MAIS, "falar_com_humano", "cart:mais", CANCELAR)
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,8 +146,16 @@ class Aberta:
 
     @property
     def por_escrito(self) -> tuple[Opcao, ...]:
-        """As que uma frase, ou o modelo, pode escolher."""
-        return () if self.de_numeros else tuple(o for o in self.opcoes if not so_por_toque(o.id))
+        """As que uma frase pode escolher."""
+        if self.de_numeros:
+            return ()
+        return tuple(o for o in self.opcoes if not so_por_toque(o.id) and o.id != CANCELAR)
+
+    @property
+    def para_o_modelo(self) -> tuple[Opcao, ...]:
+        """As que o modelo pode escolher. Com menos de duas nao ha o que desempatar."""
+        opcoes = tuple(o for o in self.por_escrito if not o.id.startswith(PREFIXO_DE_RETIRAR))
+        return opcoes if len(opcoes) > 1 else ()
 
 
 def so_por_toque(identificador: str) -> bool:
@@ -168,6 +181,10 @@ def aberta_de(
 _ANTES: Final = re.compile(
     r"^(?:(?:ola|sim|entao|ok|afinal|eu|quero|queria|prefiro|escolho|fico com|pode ser|comprar|levo)\s+)+"
 )
+#: Quer o artigo, ou guarda-o: nunca o tira do carrinho.
+_QUERER: Final = re.compile(r"\b(?:quero|queria|prefiro|escolho|fico|levo|comprar)\b")
+#: Compra ja: «quero comprar camisa azul» segue para o carrinho, como sem lista nenhuma.
+_COMPRAR: Final = re.compile(r"\b(?:comprar|levo)\b")
 _DEPOIS: Final = re.compile(
     r"\s+(?:por favor|pfv?|se faz favor|obrigad[oa]|da lista|dessa lista|opcao|artigo|produto)$"
 )
@@ -213,10 +230,13 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
     depois de uma lista de camisas e uma pesquisa nova.
 
     `numero_e_posicao`: se um numero solto pode ser a posicao. Quem chama sabe se ha um artigo
-    a vista de que ele fosse a quantidade.
+    a vista de que ele fosse a quantidade. Mesmo entao, so se a frase e o numero ou o leva com
+    determinante («o 2»): «quero 2» e uma quantidade.
     """
     elegiveis = aberta.por_escrito
     frase = _limpo(texto)
+    if _QUERER.search(frase):
+        elegiveis = tuple(o for o in elegiveis if not o.id.startswith(PREFIXO_DE_RETIRAR))
     if not elegiveis or not frase:
         return ()
     inteiros = [(o, _limpo(o.rotulo)) for o in elegiveis]
@@ -231,12 +251,23 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
             or (o.rotulo.endswith("…") and len(rotulo) >= 8 and dito.startswith(rotulo))
         )
         if iguais:
-            return iguais
+            return () if _COMPRAR.search(frase) else iguais
     if not aberta.em_lista:
         return ()  # os botoes nao tem ordem a vista: «o primeiro» do resumo era o «Confirmar»
     ordenadas = tuple(o for o in elegiveis if not o.id.startswith(SAIDAS))
-    posicao = _posicao(sem_det, numero_e_posicao=numero_e_posicao)
+    posicao = _posicao(
+        sem_det, numero_e_posicao=numero_e_posicao and (nucleo == frase or sem_det != nucleo)
+    )
     if posicao is not None and ordenadas:
+        if sem_det.isdigit():
+            # «o 3» e a terceira linha, ou o «Arroz de 3 kg»: se forem duas, mostram-se as duas.
+            com_ele = re.compile(rf"\b{sem_det}[a-z]*\b")
+            ditas_por_numero = tuple(
+                o
+                for n, o in enumerate(ordenadas, 1)
+                if n == posicao or com_ele.search(_limpo(o.rotulo))
+            )
+            return ditas_por_numero or ordenadas
         if posicao == -1:
             return ordenadas[-1:]
         # Uma posicao que a lista nao tem e uma escolha falhada, e nao uma pesquisa.

@@ -6,7 +6,8 @@ Le-se dela, e nao de um campo do *checkpoint*, por tres razoes:
 * uma mensagem que nasce **fora** de um turno (um evento, um *job*) escreve a mesma linha, e
   nao tem *checkpoint* para onde escrever;
 * so conta uma resposta com `entregue_at`: uma lista que nao saiu nao foi vista, e uma resposta
-  escrita nao se pode ligar a ela;
+  escrita nao se pode ligar a ela. Se a ultima esta por entregar, nao ha nenhuma: a de antes
+  tambem ja nao e «essa»;
 * o turno que se repete nao le a resposta que ele proprio deu (a chave leva o `turn_id`).
 """
 
@@ -21,10 +22,10 @@ from .escolhas import Aberta, aberta_de
 
 #: Vai pelo indice `agent_replies_conversa_idx (tenant_id, conversation_id, criado_at)`.
 SQL_OPCOES_ABERTAS: Final = (
-    "SELECT botoes, lista FROM platform.agent_replies "
+    "SELECT botoes, lista, entregue_at IS NOT NULL FROM platform.agent_replies "
     "WHERE tenant_id = %s AND conversation_id = %s "
     "AND criado_at > now() - make_interval(secs => %s) "
-    "AND entregue_at IS NOT NULL AND template_nome IS NULL "
+    "AND template_nome IS NULL "
     "AND (jsonb_array_length(botoes) > 0 OR lista IS NOT NULL) "
     "AND NOT starts_with(chave, %s) "
     "ORDER BY criado_at DESC LIMIT 1"
@@ -63,7 +64,7 @@ def leitor_de_opcoes(
             if aviso is not None:
                 aviso()
             raise
-        return None if linha is None else aberta_de(linha[0] or (), linha[1])
+        return None if linha is None or not linha[2] else aberta_de(linha[0] or (), linha[1])
 
     return ler
 

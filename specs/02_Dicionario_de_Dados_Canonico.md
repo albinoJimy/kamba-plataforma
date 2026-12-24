@@ -5659,14 +5659,14 @@ Nenhum é `tool_audit.error_code`.
 |---|---|---|---|
 | Interruptor do tradutor de escolhas | `KAMBA_TRADUTOR_DE_ESCOLHAS` | — | *proposta*. Só `ligada` o liga, no AGR, e só com a `KAMBA_JORNADA_DO_VENDEDOR`; **desligado por omissão**. Os textos foram aprovados pelo fundador a 2026-12-24 |
 | Pergunta declarada | `PERGUNTAS` | — | *proposta*. A tabela de uma vertical: o nome, a `forma_de_resposta` fixa com a razão, se tem efeito, e os textos que a fazem. Sem forma fixa, decidem o número de opções, o rótulo e o detalhe |
-| Opções abertas | `opcoes_abertas` | — | *proposta*. As da última resposta da conversa **entregue** (`entregue_at`), dentro do prazo do carrinho. Uma lista que não saiu não conta |
+| Opções abertas | `opcoes_abertas` | — | *proposta*. As da última resposta com opções da conversa, dentro do prazo do carrinho, e só se foi **entregue** (`entregue_at`). Se está por entregar, não há nenhuma |
 | O que se volta a perguntar | `state.escolha_do_turno` = `{repetir: [{id, rotulo, detalhe}]}` | — | *proposta*. **Do turno.** `None` num turno sem escolha por repetir, e sempre com a flag desligada |
 | Aviso de escolha ambígua | `QUAL_DAS_OPCOES` | — | *proposta*. A resposta escrita casa com mais do que uma opção, ou o modelo não respondeu ao desempate: mostram-se outra vez, sem adivinhar |
-| Perguntas e respostas | `agr_escolhas_total` | — | *proposta*. Etiqueta `escolha`, com a pergunta e um de sete desfechos: `apresentada`, `toque`, `escrito`, `modelo`, `ambigua`, `prazo`, `sem_correspondencia`. **Nunca `tenant_id`**: a loja vai na linha de registo com `outcome` «escolha». «Sem resposta» calcula-se: as apresentadas menos as outras |
+| Perguntas e respostas | `agr_escolhas_total` | — | *proposta*. Etiqueta `escolha`, com a pergunta e um de sete desfechos: `apresentada`, `toque`, `escrito`, `modelo`, `ambigua`, `prazo`, `sem_correspondencia`. **Nunca `tenant_id`**: a loja vai na linha de registo com `outcome` «escolha». «Sem resposta» calcula-se: as apresentadas menos `toque`, `escrito`, `modelo`, `ambigua` e `prazo`. A `sem_correspondencia` fica de fora, porque uma lista pode levar várias mensagens que não lhe respondem; e o número é aproximado, porque uma lista pode tocar-se mais do que uma vez |
 | Opções de uma mensagem por evento | `Notificacao.opcoes` | — | *proposta*. O mesmo tradutor; sai em botões ou em lista, e fica na `agent_replies` |
 
 **O que só um toque faz.** Um `confirm:*` e um `aceitar_orcamento:*` não se escolhem por escrito, nem pelas regras nem
-pelo modelo.
+pelo modelo. O modelo também não cancela nem tira um artigo do carrinho; «cancelar» escrito segue as regras de sempre.
 
 ## 4. Itens que continuam por decidir
 

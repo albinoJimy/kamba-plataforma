@@ -5978,18 +5978,23 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-458. «confirmar» escrito passava a criar a encomenda.
     ('KAM-458: uma frase passa a poder escolher o Confirmar', AG_ESCOLHAS,
-     'tuple(o for o in self.opcoes if not so_por_toque(o.id))',
-     'tuple(self.opcoes)',
+     'if not so_por_toque(o.id) and o.id != CANCELAR)',
+     'if o.id != CANCELAR)',
      AGR_UNIT),
     # «2» depois de um artigo mostrado abria a segunda opcao da lista.
+    # «aquela mais em conta» podia tirar um artigo do carrinho, ou cancelar.
+    ('KAM-458: o modelo passa a poder tirar um artigo', AG_ESCOLHAS,
+     'for o in self.por_escrito if not o.id.startswith(PREFIXO_DE_RETIRAR))',
+     'for o in self.por_escrito)',
+     AGR_UNIT),
     ('KAM-458: um numero solto passa a ser sempre a posicao', AG_ESCOLHAS,
      'return int(nucleo) if numero_e_posicao and re.fullmatch',
      'return int(nucleo) if re.fullmatch',
      AGR_UNIT),
     # Uma lista que o cliente nao viu passava a responder por ele.
     ('KAM-458: as opcoes lidas deixam de exigir a entrega', AG_OPCOES_ABERTAS,
-     '"AND entregue_at IS NOT NULL AND template_nome IS NULL "',
-     '"AND template_nome IS NULL "',
+     'return None if linha is None or not linha[2] else',
+     'return None if linha is None else',
      AGR_UNIT),
     # O destino negado so no classify (guarda decidida pelas regras) degradava o turno.
     ('guardas: o classificador volta a poder dizer card_data', AG_VEN_ENTRADA,
