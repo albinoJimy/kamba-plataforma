@@ -148,6 +148,15 @@ diferencas:
     credor: KAM-409
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_PONTOS_DE_LEVANTAMENTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-397: ligada só em `staging`, para medir, com textos que são proposta. Faltam a medição, a
+      ordem do fundador para produção, e um ponto em cada loja: sem ponto, uma loja não encomenda.
+    credor: KAM-397
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
     difere: só em staging
     estado: em_falta

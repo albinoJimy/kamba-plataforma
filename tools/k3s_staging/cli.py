@@ -13,7 +13,7 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     aplicar, atendimento, cancelar, carrinho, consulta, conversa, definicoes, entregas, escolhas, fonte, gerar, instalacao, jobs,
-    jornada, levantamento, lint, passagem_falhada, reembolsos, stock, valores, yaml_estrito,
+    jornada, levantamento, lint, passagem_falhada, pontos_na_conversa, reembolsos, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -56,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(x)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
+    p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
+    jornada.argumentos(p)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     opcoes = analisador.parse_args(argv)
@@ -95,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
             return entregas.comando(raiz, opcoes)
         if opcoes.comando == "levantamento":
             return levantamento.comando(raiz, opcoes)
+        if opcoes.comando == "pontos-na-conversa":
+            return pontos_na_conversa.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":
             return reembolsos.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
