@@ -104,6 +104,7 @@ from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
+from .encomendas_abertas import EncomendasAbertas
 from .opcoes_abertas import leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
@@ -1174,6 +1175,8 @@ def main() -> int:
         "jornada": os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
         # KAM-356: a paginacao «ver mais», gate de latencia antes de ligar.
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
+        # KAM-460: o «cancelar» diz que encomendas continuam registadas.
+        "encomendas_abertas": None if cliente_do_com is None else EncomendasAbertas(cliente_do_com),
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         **portas_do_tradutor(
             cliente_de_llm,

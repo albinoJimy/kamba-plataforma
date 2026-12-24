@@ -166,6 +166,8 @@ class TestEstadoInicial(unittest.TestCase):
             "pedido_por_escolher",
             # KAM-459: a queda mede-se de um turno para o outro.
             "queda_do_carrinho",
+            # KAM-460: o colega chega no turno seguinte ao do «cancelar».
+            "cancelamento_pedido",
         } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)

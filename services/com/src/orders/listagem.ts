@@ -326,6 +326,7 @@ export interface FiltroLido {
   readonly limite: number;
   readonly posicao: PosicaoDaPagina | null;
   readonly intervalo: IntervaloDaListagem;
+  readonly naoConcluidas: boolean;
 }
 
 /**
@@ -393,6 +394,10 @@ export function filtroLido(
   if (desde !== null && ate !== null && desde >= ate) return erro("VALIDATION_ERROR");
   const intervalo: IntervaloDaListagem = { desde, ate };
 
+  // Um valor que não é booleano é um pedido errado: ignorá-lo mostrava as concluídas.
+  const naoConcluidas = filtro.naoConcluidas ?? false;
+  if (typeof naoConcluidas !== "boolean") return erro("VALIDATION_ERROR");
+
   let posicao: PosicaoDaPagina | null = null;
   if (filtro.cursor !== undefined && filtro.cursor !== null) {
     posicao = lerCursor(anel, tenantId, filtro.cursor, intervalo);
@@ -402,7 +407,7 @@ export function filtroLido(
     if (posicao === null) return erro("VALIDATION_ERROR");
   }
 
-  return ok({ estado, contactId, limite, posicao, intervalo });
+  return ok({ estado, contactId, limite, posicao, intervalo, naoConcluidas });
 }
 
 /**
@@ -418,7 +423,7 @@ export async function listOrders(
 ): Promise<ResultadoFinal<Page<OrderView>>> {
   const lido = filtroLido(anel, l.ctx.tenantId, f);
   if (lido.tipo === "erro") return lido;
-  const { estado, contactId, limite, posicao, intervalo } = lido.valor;
+  const { estado, contactId, limite, posicao, intervalo, naoConcluidas } = lido.valor;
 
   // **Pede-se uma linha a mais do que o limite**, e é o que distingue «a página
   // acabou» de «há mais»: com exactamente `limite` linhas não se sabe qual dos
@@ -432,6 +437,7 @@ export async function listOrders(
     intervalo.desde,
     intervalo.ate,
     limite + 1,
+    naoConcluidas,
   ]);
 
   const pagina = linhas.slice(0, limite).map(comoVista);
