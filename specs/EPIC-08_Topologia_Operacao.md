@@ -107,6 +107,10 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-463](tickets/KAM-463.md) | Um aviso de pagamento recusado ou uma reconciliação falhada passam a dar alerta | chore | S | P2 | KAM-449 |
 | [KAM-464](tickets/KAM-464.md) | Uma cobrança feita durante uma instalação é recuperada | chore | S | P2 | — |
 | [KAM-465](tickets/KAM-465.md) | Uma resposta ou um pagamento parado na fila de mortos passa a dar alerta | fix | S | P1 | — |
+| [KAM-467](tickets/KAM-467.md) | Uma fusão só de documentação deixa de instalar em `staging` | chore | S | P2 | — |
+| [KAM-468](tickets/KAM-468.md) | Uma medição reserva `staging`, e a instalação espera por ela | feature | M | P2 | — |
+| [KAM-469](tickets/KAM-469.md) | Os serviços ficam prontos mais depressa durante uma instalação | chore | S | P2 | — |
+| [KAM-470](tickets/KAM-470.md) | Um comando corre em sequência as medições de um lote em `staging` | chore | M | P2 | KAM-468 |
 
 ---
 
