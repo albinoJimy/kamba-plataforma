@@ -24,11 +24,12 @@
  * ## Os feriados
  *
  * A tabela é configurável (`Feriados`): os fixos por mês-dia e os móveis por
- * data. **A lista por omissão é NÃO VERIFICADA**: são os feriados nacionais
- * fixos de Angola tal como são correntemente citados, sem a fonte primária (a
- * lei dos feriados no *Diário da República*) lida neste repositório; os móveis
- * (Carnaval, Sexta-feira Santa) e as pontes não se calculam aqui, entram por
- * data. Como validar: conferir contra a lei em vigor e corrigir a configuração.
+ * data. **A lista por omissão é INDÍCIO** (KAM-474): são os dez feriados fixos do
+ * artigo 2.º da Lei n.º 11/18, de 28 de Setembro, conferidos a 2026-12-24 numa
+ * transcrição (lex.ao) e não no *Diário da República*, e sem se achar alteração
+ * posterior (a confirmar por parecer). Os móveis (Carnaval, Sexta-feira Santa) e
+ * as pontes do artigo 6.º não se calculam aqui, entram por data. O painel do dono
+ * sugere os fixos para os pontos de levantamento, e nunca os aplica sozinho.
  */
 
 import type { Sla } from "./contrato.ts";
@@ -46,7 +47,7 @@ export interface Feriados {
   readonly datas: readonly string[];
 }
 
-/** **NÃO VERIFICADO** — ver a nota do módulo. */
+/** **INDÍCIO** — ver a nota do módulo. */
 export const FERIADOS_POR_OMISSAO: Feriados = {
   fixos: ["01-01", "02-04", "03-08", "03-23", "04-04", "05-01", "09-17", "11-02", "11-11", "12-25"],
   datas: [],

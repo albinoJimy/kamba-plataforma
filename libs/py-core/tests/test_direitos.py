@@ -1065,6 +1065,16 @@ class TestATraducaoDaColisao(unittest.TestCase):
             self.receber(self.CursorQueColide(erro))
         self.assertEqual(apanhado.exception.dsar_id, "d-ja-aberto")
 
+    def test_a_colisao_como_o_pg8000_a_da_tambem(self) -> None:
+        """KAM-394: o duplo de cima tem `pgcode`, e o `pg8000` nao. Contra a base, a colisao saia crua."""
+        for campos, espera in (
+            ({"C": "23505", "n": "dsar_requests_aberto_uq"}, PedidoEmCurso),
+            ({"C": "23505", "n": "dsar_requests_pkey"}, RuntimeError),
+            ({"C": "23514", "n": "dsar_requests_aberto_uq"}, RuntimeError),
+        ):
+            with self.subTest(campos=campos), self.assertRaises(espera):
+                self.receber(self.CursorQueColide(RuntimeError(campos)))
+
     def test_um_23505_de_outra_restricao_nao_e_traduzido(self) -> None:
         """**O ensaio que morre se alguem tirar o nome do indice da condicao.**
 

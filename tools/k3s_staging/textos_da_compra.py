@@ -1,20 +1,22 @@
-"""Os textos da compra em `staging` (KAM-471): numerario sem prazo, prazo passado, «Ver o carrinho» e «esvaziar».
+"""Os textos da compra em `staging` (KAM-471): o prazo do numerario, prazo passado, «Ver o carrinho» e «esvaziar».
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `consulta`, da `pagamento` e da `carrinho-guardado`.
 
 1. com a leitura dos pontos presa, a compra responde com o botao «Ver o carrinho»; solta, o toque traz o ponto e o «Confirmar»;
 2. o pedido por transferencia oferece «Ver como pagar»; com o prazo passado di-lo logo, so com o botao do colega, e o
    botao antigo responde o mesmo;
-3. em numerario as instrucoes nao dizem prazo; com a hora da cobranca passada, «Ver como pagar» continua a dizer como se
-   paga; confirmado pelo dono, o aviso diz que esta pago e nao promete preparar;
+3. em numerario as instrucoes so dizem um prazo se ele fechar mesmo o pedido, isto e, com a `KAMBA_NUMERARIO` ligada
+   (KAM-401); sem ela, a hora da cobranca passa e «Ver como pagar» continua a dizer como se paga. Confirmado pelo dono, o
+   aviso diz que esta pago e nao promete preparar;
 4. depois do lembrete do carrinho, escrever so «esvaziar» larga-o, como o botao.
 
 **Limites.** As horas empurram-se na base, so nas cobrancas destes clientes. A confirmacao do dono e a funcao da base que o
-WhatsApp dele chama. O «Prazo de pagamento terminado» da lista nao se mede: pedia uma terceira encomenda.
+WhatsApp dele chama. O «Prazo de pagamento terminado» da lista nao se mede: pedia uma terceira encomenda. Com a `KAMBA_NUMERARIO` ligada, o numerario que passa do prazo mede-se
+na `numerario`.
 
 **O que muda em `staging`.** A tabela dos pontos fica presa enquanto o cliente compra, 90 s no maximo: nesse tempo nenhuma
 outra compra le os pontos. A definicao do numerario volta ao que era. Ficam **duas encomendas sinteticas** do
-`stg-carregador`, uma por pagar com o prazo passado e uma paga, com os contactos delas: a base nao deixa apaga-las. Nao
+`stg-carregador`, uma por pagar com o prazo passado (que o PAY expira, com a `KAMBA_NUMERARIO` ligada) e uma paga, com os contactos delas: a base nao deixa apaga-las. Nao
 corras isto durante uma instalacao.
 
 `python -m k3s_staging --root .. textos-da-compra --ambiente staging --ssh <destino> --chave <chave>`.
@@ -113,11 +115,23 @@ def com_o_prazo_passado(cliente, resumo):
                opcoes=len(r["opcoes"]))
 
 
+def numerario_com_prazo():
+    """Com a flag do KAM-401 no PAY e no AGR, o pedido fecha mesmo na hora dita. So num dos dois, um deles mente."""
+    flags = {flag_do_pod("pay", "KAMBA_NUMERARIO") or "", *flags_dos_pods("KAMBA_NUMERARIO")}
+    exigir("a flag do prazo em numerario", len(flags) == 1, "o PAY e o AGR nao dizem o mesmo", flags=sorted(map(str, flags)))
+    return flags == {"ligada"}
+
+
 def sem_prazo(texto):
     return "Pode pagar at" not in texto and PRAZO_PASSOU not in texto and "24 h" not in texto
 
 
 def em_numerario(cliente):
+    com_prazo = numerario_com_prazo()
+
+    def prazo_certo(texto):
+        return PRAZO_PASSOU not in texto and "Pode pagar at" in texto if com_prazo else sem_prazo(texto)
+
     r = ate_ao_resumo(cliente)
     r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
     toque = [i for i in ids_de(r, "meio:") if i.split(":")[1] == "numerario_loja"]
@@ -127,15 +141,16 @@ def em_numerario(cliente):
     certo, feitas = esperar_por(cliente, "numerario_loja", [("cod", "emitida")])
     exigir("o pedido em numerario", certo, "nao ficou um pedido com uma cobranca em numerario", encomendas=feitas)
     ditas = saida_com(cliente, NA_LOJA, antes)
-    exigir("numerario sem prazo", len(ditas) == 1 and sem_prazo(ditas[0]), "as instrucoes nao sairam, ou dizem um prazo",
-           saidas=len(ditas))
+    exigir("o prazo em numerario", len(ditas) == 1 and prazo_certo(ditas[0]),
+           "as instrucoes nao sairam, ou o prazo que dizem nao e o que o pedido tem", saidas=len(ditas), com_prazo=com_prazo)
     numero = feitas[0][0]
-    passa_o_prazo(cliente)
+    if not com_prazo:
+        passa_o_prazo(cliente)
     r = escrever(cliente, PERGUNTA)
-    exigir("numerario depois da hora", r["opcoes"].get("Ver como pagar") == "pagar:" + numero and sem_prazo(r["texto"]),
+    exigir("numerario por pagar", r["opcoes"].get("Ver como pagar") == "pagar:" + numero and PRAZO_PASSOU not in r["texto"],
            "deu o prazo por passado", reply_id=r["id"])
     r = tocar_no_id(cliente, "pagar:" + numero)
-    exigir("ver como pagar em numerario", NA_LOJA in r["texto"] and numero in r["texto"] and sem_prazo(r["texto"]),
+    exigir("ver como pagar em numerario", NA_LOJA in r["texto"] and numero in r["texto"] and prazo_certo(r["texto"]),
            "nao disse como se paga", reply_id=r["id"])
     escrever(cliente, "ja paguei")
     antes = o_relogio()

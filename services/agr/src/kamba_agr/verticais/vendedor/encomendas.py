@@ -17,7 +17,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...encomendas_abertas import EncomendaAberta
-from ...saida import PREFIXO_DA_FORMA, PREFIXO_DE_RETOMAR, meio_e_referencia
+from ...encomenda_expirada import EXPIRADA
+from ...saida import PREFIXO_DA_FORMA, PREFIXO_DE_REFAZER, PREFIXO_DE_RETOMAR, meio_e_referencia
 from ...tls.erros import NOT_FOUND, VALIDATION_ERROR, Fact
 from ...validador.render import PREFIXO_DE_ENCOMENDA, PREFIXO_DE_PAGO
 from .apoio import (
@@ -207,7 +208,11 @@ def payment_resume(deps: Dependencias):
             frase = FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO]
         else:
             frase = None
-        return _com_colega(frase or TEXTOS_DA_CONSULTA["pagamento_indisponivel"])
+        resposta = _com_colega(frase or TEXTOS_DA_CONSULTA["pagamento_indisponivel"])
+        if deps.revisao and deps.encomendas_expiradas is not None and lido.ok and lido.data.get("estado") == EXPIRADA:
+            # KAM-398: o pagamento ja nao se retoma, mas o pedido refaz-se.
+            resposta["draft"]["botoes"] = (f"{PREFIXO_DE_REFAZER}{numero}", BOTAO_HUMANO)
+        return resposta
 
     async def _instrucoes(estado: dict[str, Any], encomenda: EncomendaAberta) -> dict[str, Any]:
         # O `eventos` importa os grafos: o *import* fica no corpo.

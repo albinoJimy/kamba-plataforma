@@ -243,3 +243,22 @@ describe("emissao: a conta manual (KAM-318)", () => {
     assert.equal(m.base.estado.cobrancas.size, 0);
   });
 });
+
+describe("emissao: o prazo que a loja deu (KAM-398)", () => {
+  const HORA = 3_600_000;
+  for (const [nome, opcoes, espera] of [
+    ["os 30 minutos da loja", { prazo: 30 }, HORA / 2],
+    ["sem prazo na encomenda, as 24 h de sempre", {}, 24 * HORA],
+    ["72 h com a cobranca a nascer um minuto depois: nunca alem das 72 h da criacao", { prazo: 4320, criadaEm: AGORA - 60_000 }, 72 * HORA - 60_000],
+    ["o prazo curto conta da cobranca, e nao encurta por ela sair tarde", { prazo: 30, criadaEm: AGORA - 20 * 60_000 }, HORA / 2],
+  ] as const) {
+    for (const [conta, com] of [["referencia", {}], ["manual", { semProxyPay: true, manual: {} }]] as const) {
+      it(`${nome} (${conta})`, async () => {
+        m = await montar({ ...opcoes, ...com });
+        await emitirReferencia(m.base.ligacao(TENANT), TENANT, ENCOMENDA, m.emissao);
+        const [cobranca] = [...m.base.estado.cobrancas.values()];
+        assert.equal(Date.parse(cobranca?.valid_until ?? "") - AGORA, espera);
+      });
+    }
+  }
+});

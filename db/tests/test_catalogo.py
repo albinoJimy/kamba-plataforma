@@ -631,6 +631,8 @@ class TestConvencoes(ComBase):
                 ("consent_texts", "purpose", "text", None),
                 ("consent_texts", "version", "text", None),
                 ("contact_deks", "dek_id", "uuid", "gen_random_uuid()"),
+                # KAM-394: os dados do cliente («dek» < «det» < «end»).
+                ("contact_details", "detail_id", "uuid", "gen_random_uuid()"),
                 ("contact_endpoints", "id", "uuid", "gen_random_uuid()"),
                 # KAM-208: chave natural, o contacto no seu tenant: um
                 # pseudonimo por contacto.
@@ -1658,7 +1660,10 @@ class TestConvencoes(ComBase):
              "reminders",
              # KAM-393 (revisao dos carrinhos guardados). Pelo indice parcial
              # `saved_carts_aberto_uq (tenant_id, contact_id)`. **Com** FK.
-             "saved_carts"},
+             "saved_carts",
+             # KAM-394 (revisao dos dados do cliente). Pelo indice parcial
+             # `contact_details_campo_uq (tenant_id, contact_id, campo)`. **Com** FK.
+             "contact_details"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2422,7 +2427,12 @@ class TestConvencoes(ComBase):
         # **143** desde a revisao dos carrinhos guardados (KAM-393): a
         # `saved_carts_tenant_fk` e as compostas `saved_carts_contact_fk` e
         # `saved_carts_order_fk`: um carrinho nao aponta para a encomenda de outra loja.
-        self.assertEqual(len(linhas), 143)
+        #
+        # **147** desde a revisao dos dados do cliente (KAM-394): a
+        # `contact_details_tenant_fk` e as compostas `contact_details_contact_fk`,
+        # `contact_details_dek_fk` e `contact_details_order_fk`: um dado nao se cifra com
+        # a chave de outra loja, nem se prende a encomenda dela.
+        self.assertEqual(len(linhas), 147)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

@@ -25,11 +25,7 @@ from kamba_agr.verticais.vendedor.textos import TEXTOS_DA_CONSULTA, TEXTOS_DO_LE
 COLEGA = {"falar_com_humano": "Falar com um colega"}
 
 
-class TestMedicaoDosTextos(do_pagamento.TestMedicaoDoPagamento):
-    # Os da mae ja correm no ficheiro dela.
-    test_mede_inteira_numa_loja_so_com_a_conta_manual_e_repoe = None
-    test_sem_o_dono_confirmador_falha_e_repoe_na_mesma = None
-
+class TestMedicaoDosTextos(do_pagamento.MedicaoNaBase):
     @classmethod
     def lancar_com(cls, segredos: dict[str, str]):
         return super().lancar_com({"COM_PONTOS_DE_LEVANTAMENTO": "1", **segredos})
@@ -38,10 +34,13 @@ class TestMedicaoDosTextos(do_pagamento.TestMedicaoDoPagamento):
         super().nova_loja()
         self.no_com("/internal/save-pickup-point", id=None, versao=0, nome="Maianga", endereco="Rua da Samba, 12, Maianga",
                     contacto_publico="", horario=["00:00-24:00"] * 7, preparacao_min=30, activo=True)
-        self.guiao = self.no_no(pagamento.MEDICAO + carrinho_guardado.MEDICAO + textos_da_compra.MEDICAO)
-        self.guiao.update(kubectl=self.kubectl, no_com=self.no_com)
-        self.guiao["ESPEC"].update(admin="u", base="b")
-        self.cliente = self.guiao["Cliente"]()
+        self.espaco = self.no_no(pagamento.MEDICAO + carrinho_guardado.MEDICAO + textos_da_compra.MEDICAO)
+        # Sem a flag do KAM-401: com ela, o que passa do prazo mede-se em `test_medicao_do_numerario.py`.
+        ligadas = self.espaco["flag_do_pod"]
+        self.espaco.update(kubectl=self.kubectl, no_com=self.no_com, flags_dos_pods=lambda _: [""],
+                           flag_do_pod=lambda onde, nome: "" if nome == "KAMBA_NUMERARIO" else ligadas(onde, nome))
+        self.espaco["ESPEC"].update(admin="u", base="b")
+        self.cliente = self.espaco["Cliente"]()
 
     def kubectl(self, *_, entrada: str = "", **__):
         """O `psql` que prende a tabela, noutra ligacao; soltar e o servidor a fecha-la."""
@@ -149,15 +148,15 @@ class TestMedicaoDosTextos(do_pagamento.TestMedicaoDoPagamento):
 
     def test_com_os_pontos_presos_o_carrinho_volta_e_o_prazo_passado_diz_se(self) -> None:
         self.corpo = None
-        self.guiao["com_o_prazo_passado"](self.cliente, self.guiao["ver_o_carrinho"](self.cliente))
+        self.espaco["com_o_prazo_passado"](self.cliente, self.espaco["ver_o_carrinho"](self.cliente))
         self.medido("sem ler os pontos", "os pontos soltos", "Ver o carrinho", "por pagar", "o prazo passado", "o botao antigo")
         self.cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name LIKE 'medicao-471-%'")
         self.assertEqual(self.cursor.fetchone()[0], 0)
 
     def test_em_numerario_a_hora_da_cobranca_nao_fecha_nada_e_o_dono_confirma(self) -> None:
         self.corpo = None
-        self.guiao["gravar_numerario"](True)
-        self.guiao["em_numerario"](self.cliente)
-        self.medido("numerario sem prazo", "numerario depois da hora", "ver como pagar em numerario", "pago em numerario")
+        self.espaco["gravar_numerario"](True)
+        self.espaco["em_numerario"](self.cliente)
+        self.medido("o prazo em numerario", "numerario por pagar", "ver como pagar em numerario", "pago em numerario")
         self.cursor.execute("SELECT metodo, estado, valid_until < now() FROM platform.payment_charges WHERE tenant_id = %s", (self.tenant,))
         self.assertEqual([tuple(x) for x in self.cursor.fetchall()], [("cod", "paga", True)])

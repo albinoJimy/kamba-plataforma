@@ -27,7 +27,7 @@ class Falhou(Exception):
     pass
 
 
-def correr(respostas, encomendas: str = "0") -> tuple[bool, dict[str, bool]]:
+def correr(respostas, encomendas: str = "0", revisao: str = "desligada") -> tuple[bool, dict[str, bool]]:
     fila, emitidos = list(respostas), {}
 
     def sql(_texto):
@@ -42,7 +42,7 @@ def correr(respostas, encomendas: str = "0") -> tuple[bool, dict[str, bool]]:
 
     cliente = mock.Mock(contacto="c", escritas=["t"])
     espaco = {"json": json, "Falhou": Falhou, "Cliente": lambda: cliente, "sql": sql, "um": lambda _t: encomendas,
-              "esperar": lambda f, _s=0: f()}
+              "esperar": lambda f, _s=0: f(), "flag_do_pod": lambda *_: revisao}
     exec(cancelar.carrinho.MEDICAO + cancelar.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
     espaco["exigir"] = exigir
     try:
@@ -75,6 +75,15 @@ class TestMedicao(unittest.TestCase):
         passou, emitidos = correr(CERTAS)
         self.assertTrue(passou, emitidos)
         self.assertEqual(len(emitidos), 12)
+
+    def test_com_a_revisao_da_encomenda_vai_pelo_alterar(self) -> None:
+        lista = ("O que quer alterar?", ("Carrinho", "Falar com um colega"))
+        novas = [
+            (texto, tuple("Alterar" if o == "Mudar carrinho" else o for o in opcoes))
+            for certa in CERTAS for texto, opcoes in ((lista, certa) if certa == MUDAR else (certa,))
+        ]
+        self.assertTrue(correr(novas, revisao="ligada")[0])
+        self.assertFalse(correr(CERTAS, revisao="ligada")[0])
 
     def test_cada_defeito_reprova_no_seu_passo(self) -> None:
         cancelou = ("Está bem, esvaziei o carrinho.", ())

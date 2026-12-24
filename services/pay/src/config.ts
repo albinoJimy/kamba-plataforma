@@ -34,6 +34,7 @@ export const VARIAVEIS = {
   proxypay: "KAMBA_PAY_PROXYPAY_ENABLED",
   baseDoFacilitador: "KAMBA_PAY_PROXYPAY_BASE",
   conformidade: "KAMBA_PAY_CONFORMIDADE",
+  numerario: "KAMBA_NUMERARIO",
 } as const;
 
 export const PORTA_POR_OMISSAO = 3030;
@@ -48,6 +49,8 @@ export type Configuracao = {
   /** Obrigatória com a *flag* ligada. */
   readonly baseDoFacilitador: string | null;
   readonly conformidade: readonly string[];
+  /** KAM-401: as cobranças da conta manual expiram sozinhas. Só `ligada` a liga, em qualquer ambiente. */
+  readonly numerario: boolean;
 };
 
 export class ConfiguracaoRecusada extends Error {
@@ -88,6 +91,7 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
     proxypayEnabled,
     baseDoFacilitador: baseBruta === "" ? null : baseBruta,
     conformidade: _lista(env[VARIAVEIS.conformidade]),
+    numerario: env[VARIAVEIS.numerario]?.trim() === "ligada",
   };
 }
 

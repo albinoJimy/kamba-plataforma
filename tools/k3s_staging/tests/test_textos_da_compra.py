@@ -20,6 +20,10 @@ PASSOU = "O prazo para pagar este pedido já passou."
 NA_LOJA = "Pague em numerário na loja, quando for levantar o seu pedido."
 
 
+#: Com a flag do KAM-401 em todos, o pedido em numerario fecha na hora, e as instrucoes dizem-na.
+COM_PRAZO = {**TODAS, "KAMBA_NUMERARIO": "ligada"}
+
+
 class TestGuiao(unittest.TestCase):
     def test_troca_o_laco_do_g2_pela_medicao_e_compila(self) -> None:
         texto = textos_da_compra.guiao("staging", ["k"], CONFIGURACAO)
@@ -53,6 +57,7 @@ class No:
         self.clientes: list = []
         self.emitidos: dict[str, bool] = {}
         self.actual = None
+        self.so_em = ""  #: a `KAMBA_NUMERARIO` so neste servico
 
     # ------------------------------------------------------------- a base e o no
 
@@ -60,6 +65,8 @@ class No:
         if "q:prender" in entrada and self.defeito != "nao prende":
             self.preso = True
             self.solto.wait(5)
+        if self.so_em and "KAMBA_NUMERARIO" in str(args) and self.so_em not in str(args):
+            return mock.Mock(stdout="", returncode=0)
         return mock.Mock(stdout=self.flags.get(str(args[-1]).split("$")[-1].strip('"'), ""), returncode=0)
 
     def com(self, rota, **corpo):
@@ -139,7 +146,7 @@ class No:
             em_loja = prefixo == "meio"
             c.meio, c.cobranca = ("numerario_loja", ["cod", "emitida"]) if em_loja else ("transferencia", ["manual", "emitida"])
             c.instrucoes = NA_LOJA + f"\nPedido: {NUMERO}" if em_loja else "Transfira. Valor a transferir: 3 000 Kz"
-            if em_loja and self.defeito == "numerario com prazo":
+            if em_loja and (self.flags.get("KAMBA_NUMERARIO") == "ligada") != (self.defeito == "prazo trocado"):
                 c.instrucoes += "\nPode pagar até 25/12 às 10:00."
             c.saidas.append(c.instrucoes)
             c.texto = "Pedido registado."
@@ -162,6 +169,8 @@ class No:
         no.clientes_todos = []
 
         class Cliente:
+            identificado = True  # KAM-394: os dados do cliente nao sao daqui
+
             def __init__(self):
                 self.contacto, self.escritas, self.saidas = f"c{len(no.clientes_todos)}", [], []
                 self.meio, self.cobranca, self.passou, self.guardado = "", [], False, None
@@ -206,6 +215,7 @@ class TestMedicao(unittest.TestCase):
         self.assertTrue(no.correr(), no.emitidos)
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
         self.assertEqual((no.numerario["valor"], no.numerario["daLoja"], no.preso), (False, False, False))
+        self.assertNotIn("Pode pagar até", no.clientes_todos[1].instrucoes)
         # Os dois com encomenda nao ficam para a limpeza do G2, que falhava por eles.
         self.assertEqual([c.contacto for c in no.clientes], ["c2"])
 
@@ -213,7 +223,7 @@ class TestMedicao(unittest.TestCase):
         for defeito, passo in (
             ("sem o botao", "sem ler os pontos"), ("sem o ponto", "Ver o carrinho"),
             ("o prazo nao passa", "o prazo passado"), ("ainda oferece pagar", "o prazo passado"),
-            ("numerario com prazo", "numerario sem prazo"), ("numerario vencido", "numerario depois da hora"),
+            ("prazo trocado", "o prazo em numerario"), ("numerario vencido", "numerario por pagar"),
             ("promete preparar", "pago em numerario"), ("sem lembrete", "o lembrete"), ("nao esvazia", "esvaziar escrito"),
         ):
             with self.subTest(defeito):
@@ -222,6 +232,24 @@ class TestMedicao(unittest.TestCase):
                 self.assertFalse(no.emitidos[passo], no.emitidos)
                 self.assertEqual([p for p, ok in no.emitidos.items() if not ok], [passo])
                 self.assertEqual((no.numerario["valor"], no.numerario["daLoja"], no.preso), (False, False, False))
+
+    def test_com_a_flag_do_kam_401_o_prazo_em_numerario_tem_de_vir(self) -> None:
+        no = No(flags=COM_PRAZO)
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertIn("Pode pagar até", no.clientes_todos[1].instrucoes)
+        self.assertFalse(no.clientes_todos[1].passou)
+        no = No("prazo trocado", flags=COM_PRAZO)
+        self.assertFalse(no.correr())
+        self.assertFalse(no.emitidos["o prazo em numerario"])
+
+    def test_a_flag_so_no_pay_ou_so_no_agr_reprova(self) -> None:
+        for quem in ("pay", "agr"):
+            with self.subTest(quem):
+                no = No(flags=COM_PRAZO)
+                no.so_em = quem
+                self.assertFalse(no.correr())
+                self.assertFalse(no.emitidos["a flag do prazo em numerario"])
+                self.assertFalse(no.numerario["valor"])
 
     def test_a_tabela_que_nao_se_prende_ou_nao_se_solta_nao_passa(self) -> None:
         no = No("nao prende")

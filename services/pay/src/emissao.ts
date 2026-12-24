@@ -129,8 +129,23 @@ export function meioDaEncomenda(encomenda: Readonly<Record<string, unknown>>): M
 /** A tentativa que substitui uma cobrança cancelada, com o prazo da primeira (KAM-400). */
 export type Recomeco = { readonly tentativa: number; readonly validUntil: string };
 
-/** A validade da referência: 24 h (decisão 9A do KAM-277). */
-export const VALIDADE_DA_REFERENCIA_MS = 24 * 60 * 60_000;
+/** A validade da referência em que a loja nada escolheu: 24 h (decisão 9A do KAM-277). */
+export const VALIDADE_DA_REFERENCIA_MS = pagamentos.PRAZO_DE_OMISSAO_MIN * 60_000;
+
+/** O fim das 72 h da encomenda (KAM-398): o COM recusa um prazo que passe daí (`SQL_CONFIRMAR`). */
+export function tectoDoPrazo(encomenda: Readonly<Record<string, unknown>>): number {
+  return new Date(encomenda.criado_at as string | Date).getTime() + pagamentos.PRAZO_MAXIMO_MIN * 60_000;
+}
+
+/**
+ * Até quando se pode pagar a primeira cobrança: o prazo que o COM gravou na encomenda, a contar
+ * de agora, e nunca além das 72 h da criação. Sem o tecto, uma loja com 72 h perdia todas as
+ * encomendas: a cobrança nasce uns segundos depois delas, e o COM recusava o prazo.
+ */
+export function validadeDaPrimeira(encomenda: Readonly<Record<string, unknown>>, agora: number): string {
+  const fim = agora + pagamentos.prazoDaLinhaMs(encomenda.prazo_reserva_min);
+  return new Date(Math.min(fim, tectoDoPrazo(encomenda))).toISOString();
+}
 
 /** Uma transacção **confirmada** com o contexto do tenant, numa ligação própria. */
 export type TransaccaoDeTenant = <T>(tenantId: string, trabalho: (bd: Sql) => Promise<T>) => Promise<T>;
@@ -256,7 +271,7 @@ export async function emitirReferencia(
   const chargeId = lido.cobranca === undefined ? (deps.gerarId ?? randomUUID)() : String(lido.cobranca.id);
   const validUntil =
     lido.cobranca === undefined
-      ? (recomeco?.validUntil ?? new Date(agora() + VALIDADE_DA_REFERENCIA_MS).toISOString())
+      ? (recomeco?.validUntil ?? validadeDaPrimeira(lido.encomenda, agora()))
       : new Date(lido.cobranca.valid_until as string | Date).toISOString();
   const referencias = new ReferenciasDaEncomenda(deps.transaccao, tenantId, orderId, recomeco?.tentativa);
   let resultado: Awaited<ReturnType<pagamentos.PaymentProvider["createCharge"]>>;
@@ -342,8 +357,7 @@ async function emitirManual(
   if (lido.conta === undefined) return { tipo: "recusada", motivo: "sem_conta" };
   const accountId = String(lido.conta.id);
   const chargeId = (deps.gerarId ?? randomUUID)();
-  const validUntil =
-    lido.recomeco?.validUntil ?? new Date((deps.agora ?? Date.now)() + VALIDADE_DA_REFERENCIA_MS).toISOString();
+  const validUntil = lido.recomeco?.validUntil ?? validadeDaPrimeira(lido.encomenda, (deps.agora ?? Date.now)());
   const tecto = lido.tectoGravado;
   const adaptador = new pagamentos.ManualProvider({
     limites: {

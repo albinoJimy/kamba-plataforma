@@ -220,17 +220,9 @@ CORPOS_DE_BSUID: Final = (
 
 #: O padrao do NIF com que o corpus se mede. ***NAO E CANON.***
 #:
-#: O `docs/tecnica/08` nao define o formato do NIF angolano e o bloco do KAM-112
-#: manda **nao o inventar**. Este padrao e um **parametro de medicao**, com a
-#: mesma funcao do `make x11 X11_NIF='<regex>'` do KAM-068, que resolveu a mesma
-#: ausencia no mesmo documento: serve para que o recall de NIF seja **mensuravel**
-#: em vez de ser 0% por ausencia de padrao, e diz em voz alta que foi medido com
-#: um padrao de ensaio.
-#:
-#: A forma escolhida — dez digitos, ou nove digitos e uma letra final — e a que o
-#: corpus usa para gerar os casos, pelo que a medicao e consistente por
-#: construcao. **Nao se afirma que e o formato angolano**: isso e NAO VERIFICADO,
-#: e quem souber o formato passa o seu.
+#: **Mais largo do que o do detector** (`detector.PADRAO_DE_NIF`, KAM-394): aceita tambem nove
+#: algarismos e uma letra final, que o corpus do KAM-112 gera. Fica para que as medicoes dele
+#: continuem comparaveis; o padrao que corre na conversa mede-se com os seus proprios casos.
 PADRAO_DE_NIF_DE_ENSAIO: Final = re.compile(r"(?<![0-9])\d{9}[0-9a-z](?![0-9a-z])")
 
 #: NIF sinteticos que casam o `PADRAO_DE_NIF_DE_ENSAIO`.
@@ -866,19 +858,6 @@ LIMITES: Final = (
         ),
     ),
     Limite(
-        nome="nif_sem_padrao",
-        texto="O meu NIF e 5417238690",
-        escapa="5417238690",
-        razao=(
-            "o `detector.PADRAO_DE_NIF` e `None` por omissao porque o "
-            "`docs/tecnica/08` nao define o formato e o bloco manda nao o "
-            "inventar. **Sem padrao passado, o recall de NIF e 0% por desenho** — "
-            "e o precedente e o `make x11 X11_NIF` do KAM-068. O corpus mede-o "
-            "com o `PADRAO_DE_NIF_DE_ENSAIO`, que e parametro de medicao e nao "
-            "canon"
-        ),
-    ),
-    Limite(
         nome="iban_e_conta_bancaria",
         texto="O meu IBAN e AO06 0040 0000 1234 5678 9101 5",
         escapa="AO06 0040 0000 1234 5678 9101 5",
@@ -907,17 +886,6 @@ LIMITES: Final = (
             "numeros de negocio, e mexer no `_SEP` sem medir o criterio 4 outra "
             "vez era trocar um limiar por outro. Fica para o KAM-109, com "
             "mensagens reais que digam se alguem escreve assim"
-        ),
-    ),
-    Limite(
-        nome="numero_de_bi",
-        texto="O meu BI e 003456789LA041",
-        escapa="003456789LA041",
-        razao=(
-            "o Bilhete de Identidade nao esta nos seis tipos do criterio 2 e nao "
-            "tem formato definido em documento nenhum deste repositorio — a "
-            "mesma ausencia do NIF, e o bloco manda nao inventar formatos. "
-            "Declarado para ficar medido"
         ),
     ),
     Limite(

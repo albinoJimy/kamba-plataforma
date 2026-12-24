@@ -4,6 +4,7 @@
  * ```text
  * listar(ctx, {todos})   os activos; com `todos`, só ao dono, também os desligados
  * gravar(ctx, pedido)    um ponto novo, ou outra versão do que existe; só o dono
+ * marcar(ctx, pedido)    os dias em que um ou mais pontos fecham ou mudam de horas (KAM-474)
  * ```
  *
  * A forma é a das zonas de entrega (`../entregas/zonas.ts`): só o dono escreve, quem
@@ -20,12 +21,14 @@ import {
   conflito,
   type Ctx,
   erro,
+  ESTADOS_CONCLUIDOS,
+  type OrderState,
   eUuid,
   exigirCtx,
   ok,
   type Resultado,
 } from "../port/index.ts";
-import { horarioValido } from "./horario.ts";
+import { comPeriodo, dataDeLuanda, horarioValido, horasValidas, periodoValido, porPassar } from "./horario.ts";
 
 /** Um ponto, como a base o tem. O horário são sete textos, de segunda a domingo. */
 export interface PontoDeLevantamento {
@@ -34,21 +37,42 @@ export interface PontoDeLevantamento {
   readonly endereco: string;
   readonly contactoPublico: string | null;
   readonly horario: readonly string[];
+  /** `AAAA-MM-DD/AAAA-MM-DD=horas`, por ordem. Ver o `horario.ts`. */
+  readonly diasMarcados: readonly string[];
   readonly preparacaoMin: number;
   readonly activo: boolean;
   readonly versao: number;
 }
 
-/** O que o dono grava. Sem `id`, é um ponto novo e a `versao` é 0. */
-export type GravacaoDePonto = Omit<PontoDeLevantamento, "id"> & { readonly id: string | null };
+/** O que o dono grava. Sem `id`, é um ponto novo e a `versao` é 0. Os dias marcam-se à parte. */
+export type GravacaoDePonto = Omit<PontoDeLevantamento, "id" | "diasMarcados"> & { readonly id: string | null };
+
+/** Os dias que o dono marca em um ou mais pontos. `horas` vazias fecham, e a `null` desmarcam. */
+export interface MarcacaoDeDias {
+  readonly pontos: readonly string[];
+  readonly de: string;
+  readonly ate: string;
+  readonly horas: string | null;
+}
+
+export interface ListaDePontos {
+  readonly pontos: readonly PontoDeLevantamento[];
+  /** Só com `todos`: quantas encomendas por concluir se levantam em cada ponto. Sem elas, falta. */
+  readonly porLevantar?: Readonly<Record<string, number>>;
+}
 
 export interface OperacoesDosPontos {
-  listar(ctx: Ctx, pedido: { readonly todos: boolean }): Promise<Resultado<{ readonly pontos: readonly PontoDeLevantamento[] }>>;
+  listar(ctx: Ctx, pedido: { readonly todos: boolean }): Promise<Resultado<ListaDePontos>>;
   gravar(ctx: Ctx, ponto: GravacaoDePonto): Promise<Resultado<PontoDeLevantamento>>;
+  marcar(ctx: Ctx, pedido: MarcacaoDeDias): Promise<Resultado<{ readonly pontos: readonly PontoDeLevantamento[] }>>;
 }
 
 /** Os limites da base (`CHECK` da `pickup_points`), para recusar antes de lá ir. */
 export const LIMITES_DO_PONTO = { nome: 24, endereco: 120, activos: 10, preparacaoMin: 2_880 } as const;
+/** Os períodos marcados num ponto (*proposta*). O da base. */
+export const PERIODOS_POR_PONTO = 40;
+/** Os pontos de uma marcação. Os desligados também se marcam, por isso passa dos dez activos. */
+const PONTOS_POR_MARCACAO = 50;
 
 const LETRAS = "0-9A-Za-zÀ-ÖØ-öø-ÿ";
 const FORMA_DO_NOME = new RegExp(`^[${LETRAS}][${LETRAS} .'’()ºª&-]{0,23}$`);
@@ -60,7 +84,7 @@ const NUNCA_NO_ENDERECO =
 
 const digitos = (texto: string): number => texto.replace(/\D/g, "").length;
 
-const COLUNAS = "id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao";
+const COLUNAS = "id, nome, endereco, contacto_publico, horario, dias_marcados, preparacao_min, activo, versao";
 
 /** Os activos da loja, pela ordem do nome. É o que o cliente pode escolher. */
 export const SQL_PONTOS_ACTIVOS = `
@@ -103,6 +127,36 @@ export const SQL_ALTERAR_PONTO = `
   RETURNING ${COLUNAS}
 `;
 
+/**
+ * Os pontos de uma marcação, trancados até ao fim dela, e sempre pela mesma ordem.
+ * A tranca é a do `UPDATE`: a `FOR UPDATE` fazia esperar as encomendas que apontam para o ponto.
+ */
+export const SQL_PONTOS_A_MARCAR = `
+  SELECT ${COLUNAS}
+    FROM platform.pickup_points
+   WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+   ORDER BY id
+     FOR NO KEY UPDATE
+`;
+
+export const SQL_MARCAR_DIAS = `
+  UPDATE platform.pickup_points
+     SET dias_marcados = $3::text[], actor_type = 'owner', actor_id = $4
+   WHERE tenant_id = $1 AND id = $2
+  RETURNING ${COLUNAS}
+`;
+
+/** As concluídas, e as que só esperam por dinheiro de volta ou por uma decisão. */
+const JA_NAO_SE_LEVANTAM: readonly OrderState[] = [...ESTADOS_CONCLUIDOS, "reembolso_pendente", "em_disputa"];
+
+/** Quantas encomendas falta levantar em cada ponto. */
+export const SQL_POR_LEVANTAR = `
+  SELECT levantamento_ponto_id AS id, count(*)::int AS quantas
+    FROM platform.orders_mirror
+   WHERE tenant_id = $1 AND levantamento_ponto_id IS NOT NULL AND estado <> ALL($2::text[])
+   GROUP BY levantamento_ponto_id
+`;
+
 /** Uma linha da base na forma do ponto. */
 export function comoPonto(linha: Readonly<Record<string, unknown>>): PontoDeLevantamento {
   const contacto = linha["contacto_publico"] ?? null;
@@ -112,6 +166,7 @@ export function comoPonto(linha: Readonly<Record<string, unknown>>): PontoDeLeva
     endereco: String(linha["endereco"]),
     contactoPublico: contacto === null ? null : String(contacto),
     horario: (linha["horario"] as readonly unknown[]).map(String),
+    diasMarcados: (linha["dias_marcados"] as readonly unknown[]).map(String),
     preparacaoMin: Number(linha["preparacao_min"]),
     activo: linha["activo"] === true,
     versao: Number(linha["versao"]),
@@ -203,16 +258,66 @@ async function gravarUm(
   return dela === undefined ? erro("UPSTREAM_DOWN") : conflito(dela);
 }
 
+/** Um período só com dias que ainda não passaram, a não ser para desmarcar o que já começou. */
+function marcacaoValida({ pontos, de, ate, horas }: MarcacaoDeDias, agora: Date): boolean {
+  const hoje = dataDeLuanda(agora);
+  return (
+    pontos.length >= 1 &&
+    pontos.length <= PONTOS_POR_MARCACAO &&
+    pontos.every(eUuid) &&
+    periodoValido(de, ate) &&
+    (horas === null ? ate >= hoje : de >= hoje && horasValidas(horas))
+  );
+}
+
+/** Marca em todos ou em nenhum: recusa-se antes da primeira escrita, e uma avaria desfaz tudo. */
+async function marcarEm(
+  cliente: ClienteSql,
+  tenantId: string,
+  autor: string,
+  pedido: MarcacaoDeDias,
+  agora: Date,
+): Promise<Resultado<{ readonly pontos: readonly PontoDeLevantamento[] }>> {
+  const ids = [...new Set(pedido.pontos.map((id) => id.toLowerCase()))];
+  const lidos = (await cliente.query(SQL_PONTOS_A_MARCAR, [tenantId, ids])).rows.map(comoPonto);
+  if (lidos.length !== ids.length) return erro("NOT_FOUND");
+  const novos = lidos.map((p) => comPeriodo(porPassar(p.diasMarcados, agora), pedido));
+  if (novos.some((dias) => dias.length > PERIODOS_POR_PONTO)) return erro("LIMIT_EXCEEDED");
+  const pontos: PontoDeLevantamento[] = [];
+  for (const [i, ponto] of lidos.entries()) {
+    const dias = novos[i] ?? [];
+    // O mesmo pedido outra vez não sobe a versão nem deixa outra linha na auditoria.
+    if (dias.join(";") === ponto.diasMarcados.join(";")) {
+      pontos.push(ponto);
+      continue;
+    }
+    const [gravado] = (await cliente.query(SQL_MARCAR_DIAS, [tenantId, ponto.id, [...dias], autor])).rows;
+    if (gravado === undefined) throw new Error("um ponto trancado deixou de se poder marcar");
+    pontos.push(comoPonto(gravado));
+  }
+  return ok({ pontos });
+}
+
 /** As operações, sobre a transacção de tenant de quem as monta. */
-export function operacoesDosPontos(comTenant: ComTenant): OperacoesDosPontos {
+export function operacoesDosPontos(comTenant: ComTenant, relogio: () => Date = () => new Date()): OperacoesDosPontos {
   return {
     async listar(ctx, { todos }) {
       const { tenantId, actor } = exigirCtx(ctx);
       if (todos && actor.kind !== "dono") return erro("VALIDATION_ERROR");
-      const { rows } = await comTenant(tenantId, (cliente) =>
-        cliente.query(todos ? SQL_PONTOS_DA_LOJA : SQL_PONTOS_ACTIVOS, [tenantId]),
-      );
-      return ok({ pontos: rows.map(comoPonto) });
+      return comTenant(tenantId, async (cliente) => {
+        const { rows } = await cliente.query(todos ? SQL_PONTOS_DA_LOJA : SQL_PONTOS_ACTIVOS, [tenantId]);
+        const pontos = rows.map(comoPonto).map((p) => ({ ...p, diasMarcados: porPassar(p.diasMarcados, relogio()) }));
+        if (!todos) return ok({ pontos });
+        const contadas = (await cliente.query(SQL_POR_LEVANTAR, [tenantId, JA_NAO_SE_LEVANTAM])).rows;
+        return ok({ pontos, porLevantar: Object.fromEntries(contadas.map((l) => [String(l["id"]), Number(l["quantas"])])) });
+      });
+    },
+
+    async marcar(ctx, pedido) {
+      const { tenantId, actor } = exigirCtx(ctx);
+      const agora = relogio();
+      if (actor.kind !== "dono" || !marcacaoValida(pedido, agora)) return erro("VALIDATION_ERROR");
+      return comTenant(tenantId, (cliente) => marcarEm(cliente, tenantId, actor.id, pedido, agora));
     },
 
     async gravar(ctx, pedido) {

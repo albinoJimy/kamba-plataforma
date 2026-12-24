@@ -6,8 +6,9 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
+from ...encomendas_abertas import EncomendaAberta
 from ...tls.erros import ENTITLEMENT_DENIED, NOT_FOUND, TOOL_NOT_ALLOWED
-from ...tls.pagamento_manual import DECLARADO, JA_DECLARADO, JA_PAGO, QUAL_PEDIDO
+from ...tls.pagamento_manual import DECLARADO, FORA_DO_PRAZO, JA_DECLARADO, JA_PAGO, QUAL_PEDIDO
 from .apoio import (
     Dependencias,
     _NUMERO_DO_PEDIDO,
@@ -19,6 +20,7 @@ from .apoio import (
     numero_do_pedido,
 )
 from .arestas import PAGAMENTO_DECLARADO, PAGAMENTO_JA_PAGO, PAGAMENTO_QUAL_PEDIDO
+from .encomendas import POR_PAGAR, uma
 
 #: O «paguei» do cliente (KAM-318), sobre o texto sem acentos. **Curto de
 #: proposito**: e a forma da declaracao, e e a base que decide se ha cobranca
@@ -116,6 +118,15 @@ async def _declarar_pagamento(
                 "pedido_por_escolher": None,
                 "draft": {"dados": {"estado": resultado.data.get("estado")}},
             }
+        if desfecho == FORA_DO_PRAZO:
+            # KAM-401: o pedido, que o prazo passou, e o botao do colega.
+            fechado = EncomendaAberta(
+                str(resultado.data["order_id"]),
+                str(resultado.data["numero_publico"]),
+                POR_PAGAR,
+                cobranca_vencida=True,
+            )
+            return {**await uma(deps, estado, fechado), "pedido_por_escolher": None}
         if desfecho in (DECLARADO, JA_DECLARADO):
             declarado: dict[str, Any] = {"avisos": _avisos_com(estado, PAGAMENTO_DECLARADO)}
             if deps.paguei_escolhe_o_pedido:
