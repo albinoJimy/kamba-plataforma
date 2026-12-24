@@ -1296,8 +1296,10 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
 - **O ponto de levantamento e o meio de pagamento** não se guardam: ao voltar perguntam-se outra vez. Um toque antigo num
   ponto traz o carrinho com esse ponto; um toque antigo em «como quer pagar?» mostra-o e não cria.
 - **Guardar nunca tira a resposta.** Com o COM em baixo o carrinho da conversa continua bom, e a mudança seguinte volta a guardar.
-- **«Largar carrinho»**, no lembrete, larga o carrinho desse lembrete. Se o cliente já tem outro, mostra-lhe esse. Com o COM em baixo
+- **«Esvaziar carrinho»**, no lembrete, larga o carrinho desse lembrete. Se o cliente já tem outro, mostra-lhe esse. Com o COM em baixo
   não diz que largou, e com a encomenda por verificar diz isso.
+- **«Quer pedir?»** (KAM-471) responde-se com a mesma palavra: «pedir», «sim, quero pedir 2» ou «quero pedir a camisa azul», no
+  princípio da mensagem, são uma compra. «Pedir ajuda», «a factura» e «10% de desconto» não são, nem «acabei de pedir 2».
 
 **Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a um «cancelar» deixa-o guardado, e
 ele pode voltar a oferecer-se ou a lembrar-se, com o botão de o largar.

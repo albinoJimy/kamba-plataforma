@@ -1060,7 +1060,7 @@ class TestCriterio2(unittest.TestCase):
         self.assertEqual(final["avisos"], (tabela.REFERENCIA_EM_FALTA,))
         self.assertEqual(len(saida.enviadas), 1)
         texto = saida.enviadas[0][0]
-        self.assertIn("referência do pedido", texto)
+        self.assertIn("número do pedido", texto)
         self.assertNotIn("catálogo", texto)
 
     def test_o_ciclo_do_menu_fecha_se_com_a_referencia(self) -> None:

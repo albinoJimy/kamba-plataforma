@@ -126,6 +126,7 @@ _DECLARADAS: Final = (
             "vazio",
             "MSG_NAO_ENTENDI",
             "MSG_CANCELADO",
+            "so_havia_carrinho",
             "fica_como_esta",
             "MSG_DIGA_O_QUE_PROCURA",
             "CONTINUAR_A_COMPRAR",
@@ -139,7 +140,7 @@ _DECLARADAS: Final = (
     Pergunta(
         "referencia_do_pedido",
         TEXTO,
-        "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
+        "o número vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
         textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
     ),
     Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),

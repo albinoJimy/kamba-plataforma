@@ -736,7 +736,7 @@ TEXTO_DO_PRAZO: Final = "Pode pagar até:"
 #: A linha do valor da cobranca manual (KAM-318): o valor exacto a transferir.
 TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
 
-#: KAM-400. O `metodo` de uma cobranca em numerario, e os textos dela. *Proposta*.
+#: KAM-400. O `metodo` de uma cobranca em numerario, e os textos dela, aprovados a 2026-12-24.
 METODO_EM_NUMERARIO: Final = "cod"
 TEXTO_DO_VALOR_EM_NUMERARIO: Final = "Valor a pagar:"
 TEXTOS_DO_NUMERARIO: Final = {
@@ -744,14 +744,14 @@ TEXTOS_DO_NUMERARIO: Final = {
     "numerario_entrega": "Pague em numerário quando receber o seu pedido.",
 }
 
-#: KAM-400, *proposta*. O pagamento confirmado: a referencia do pedido, o valor recebido e o
+#: KAM-400, aprovado a 2026-12-24. O pagamento confirmado: a referencia do pedido, o valor recebido e o
 #: estado. So sai com `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
 TIPOS_DO_PAGAMENTO: Final = ("order.paid",)
 TEXTO_DO_PAGO: Final = (
     "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
     "O pedido está pago, e vamos prepará-lo."
 )
-#: KAM-471, *proposta*. Em numerario paga-se ao levantar ou ao receber: ja nao ha que preparar.
+#: KAM-471, aprovado a 2026-12-24. Em numerario paga-se ao levantar ou ao receber: ja nao ha que preparar.
 TEXTO_DO_PAGO_EM_NUMERARIO: Final = (
     "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
     "O pedido está pago."

@@ -9,7 +9,7 @@ porque espera pela volta do *job*. Corre entre as 08:00 e as 19:30 de Luanda: fo
 3. ele diz «ola»: recebe o carrinho com o preco de agora, dito que mudou, e um botao novo;
 4. passam tres horas (empurram-se na base): o `CronJob` `lembretes` escreve o lembrete, uma vez, com os dois botoes, e o
    consumidor entrega-o a Meta;
-5. «Largar carrinho» larga-o, e um «ola» a seguir ja nao o traz;
+5. «Esvaziar carrinho» larga-o, e um «ola» a seguir ja nao o traz;
 6. outro carrinho, e «cancelar»: larga-o e cala o lembrete dele.
 
 **Limites.** O destino e sintetico: a Graph recusa-o, como no G2, e o que se mede e o envio chegar la. Nao cria encomendas,
@@ -94,11 +94,11 @@ def medir_o_guardado():
     botoes = um("/*q:botoes*/ SELECT encode(convert_to(botoes::text, 'UTF8'), 'hex') FROM platform.agent_replies "
                 "WHERE contact_id = '%s' AND chave = '%s:reminder:carrinho';" % (cliente.contacto, primeiro[0]))
     lembrete = {"opcoes": {o["titulo"]: o["id"] for o in json.loads(bytes.fromhex(botoes or "5b5d").decode())}}
-    exigir("leva os dois botoes", sorted(lembrete["opcoes"]) == ["Largar carrinho", "Ver o carrinho"], "faltam botoes",
+    exigir("leva os dois botoes", sorted(lembrete["opcoes"]) == ["Esvaziar carrinho", "Ver o carrinho"], "faltam botoes",
            botoes=len(lembrete["opcoes"]))
-    r = tocar(cliente, lembrete, "Largar carrinho")
+    r = tocar(cliente, lembrete, "Esvaziar carrinho")
     visto = guardado(cliente)
-    exigir("Largar carrinho larga-o", visto[:2] == [primeiro[0], "largado"] and "Confirmar" not in r["opcoes"],
+    exigir("Esvaziar carrinho larga-o", visto[:2] == [primeiro[0], "largado"] and "Confirmar" not in r["opcoes"],
            "o carrinho ficou", reply_id=r["id"], guardado=visto)
     r = escrever(cliente, "ola")
     exigir("largado nao volta", "Confirmar" not in r["opcoes"], "o carrinho largado voltou", reply_id=r["id"])

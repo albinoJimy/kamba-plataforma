@@ -43,12 +43,12 @@ const LUANDA_MS = HORA_MS;
 const ABRE_H = 8;
 const FECHA_H = 20;
 
-/** O texto e os dois botões. *Proposta*, a aprovar pelo fundador antes de ligar em produção. */
+/** O texto e os dois botões, aprovados pelo fundador a 2026-12-24. */
 export const TEXTO_DO_LEMBRETE =
-  "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Largar carrinho». " +
+  "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Esvaziar carrinho». " +
   "Se responder PARAR, deixa de receber todas as mensagens do assistente, incluindo as dos seus pedidos.";
 export const TITULO_DE_VER = "Ver o carrinho";
-export const TITULO_DE_LARGAR = "Largar carrinho";
+export const TITULO_DE_LARGAR = "Esvaziar carrinho";
 /** Os prefixos dos dois ids. Iguais aos do `kamba_agr/saida.py`, que os lê no toque. */
 export const PREFIXO_DE_RETOMAR_O_CARRINHO = "cart:retomar:";
 export const PREFIXO_DE_LARGAR = "cart:largar:";
