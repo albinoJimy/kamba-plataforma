@@ -1593,11 +1593,11 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As vinte e quatro rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As vinte e cinco rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
- * da encomenda do KAM-284, as duas das definicoes da loja do KAM-425, as duas
+ * da encomenda do KAM-284, a mudanca de meio do KAM-400, as duas das definicoes da loja do KAM-425, as duas
  * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396 e as duas
  * dos pontos de levantamento do KAM-397.
  */
@@ -1618,6 +1618,7 @@ const ROTAS_DO_COM = [
   "/internal/publish-product",
   "/internal/order-contact",
   "/internal/order-payment-reference",
+  "/internal/change-payment-method",
   "/internal/store-settings",
   "/internal/update-store-setting",
   "/internal/import-catalog",
@@ -1628,7 +1629,7 @@ const ROTAS_DO_COM = [
   "/internal/save-pickup-point",
 ] as const;
 
-/** O `item` enumerado de uma das vinte e quatro. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das vinte e cinco. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1892,6 +1893,14 @@ function operacoesDeEnsaioDoCom(
         }),
       );
     },
+    // KAM-400: a mudanca do meio de pagamento. O canario de A vai no numero publico.
+    async mudarMeio(ctx: unknown) {
+      return servir(
+        "mudarMeio",
+        ctx,
+        valorDeA({ orderId: ORDER_DE_A, numeroPublico: canarioDeA, meio: "transferencia", meios: ["transferencia"], mudou: false }),
+      );
+    },
     // KAM-390: a importacao por CSV e o estado dela. O canario de A vai no `sku`
     // de uma linha do relatorio, que e texto do ficheiro que a resposta leva.
     async importarCatalogo(ctx: unknown) {
@@ -2115,6 +2124,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
         evento_id: "evento-de-a",
       };
     }
+    if (rota === "/internal/change-payment-method") {
+      return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, meio: "transferencia" };
+    }
     return { order_id: ORDER_DE_A };
   }
 
@@ -2183,6 +2195,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
         causa: "payment.confirmed",
         evento_id: `evento-${canario}`,
       };
+    }
+    if (rota === "/internal/change-payment-method") {
+      return { order_id: canario, contact_id: contactoDeB, meio: "transferencia" };
     }
     return { order_id: canario };
   }

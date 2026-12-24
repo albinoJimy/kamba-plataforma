@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.0.0"
+VERSAO: Final = "1.1.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -56,5 +56,17 @@ SILENCIO_DO_DONO: Final = Inteiro(
     chave="atendimento.silencio_dono_min", unidade="minutos", omissao=30, minimo=5, maximo=240
 )
 
+#: Os meios por onde a loja recebe (KAM-400). Le-os o COM; aqui estao para a copia bater certo.
+PAGAMENTO_TRANSFERENCIA: Final = Booleano(chave="pagamento.transferencia", omissao=True)
+PAGAMENTO_MULTICAIXA_EXPRESS: Final = Booleano(chave="pagamento.multicaixa_express", omissao=True)
+PAGAMENTO_NUMERARIO_LOJA: Final = Booleano(chave="pagamento.numerario_loja", omissao=False)
+PAGAMENTO_NUMERARIO_ENTREGA: Final = Booleano(chave="pagamento.numerario_entrega", omissao=False)
+
 #: Todas, pela ordem da politica.
-CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO,)
+CATALOGO: Final[tuple[Definicao, ...]] = (
+    SILENCIO_DO_DONO,
+    PAGAMENTO_TRANSFERENCIA,
+    PAGAMENTO_MULTICAIXA_EXPRESS,
+    PAGAMENTO_NUMERARIO_LOJA,
+    PAGAMENTO_NUMERARIO_ENTREGA,
+)

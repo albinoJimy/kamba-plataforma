@@ -12,7 +12,7 @@
  */
 
 /** A versão do catálogo, a do ficheiro da política. */
-export const VERSAO_DO_CATALOGO = "1.0.0";
+export const VERSAO_DO_CATALOGO = "1.1.0";
 
 /** O valor de uma definição: sim ou não, um inteiro, ou o código de uma opção. */
 export type ValorDaDefinicao = boolean | number | string;
@@ -44,8 +44,20 @@ export const SILENCIO_DO_DONO = {
   maximo: 240,
 } as const satisfies Definicao;
 
+/** Os meios por onde a loja recebe (KAM-400). O COM recusa activar um sem a conta dele. */
+export const PAGAMENTO_TRANSFERENCIA = { chave: "pagamento.transferencia", tipo: "booleano", omissao: true } as const satisfies Definicao;
+export const PAGAMENTO_MULTICAIXA_EXPRESS = { chave: "pagamento.multicaixa_express", tipo: "booleano", omissao: true } as const satisfies Definicao;
+export const PAGAMENTO_NUMERARIO_LOJA = { chave: "pagamento.numerario_loja", tipo: "booleano", omissao: false } as const satisfies Definicao;
+export const PAGAMENTO_NUMERARIO_ENTREGA = { chave: "pagamento.numerario_entrega", tipo: "booleano", omissao: false } as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
-export const CATALOGO: readonly Definicao[] = [SILENCIO_DO_DONO];
+export const CATALOGO: readonly Definicao[] = [
+  SILENCIO_DO_DONO,
+  PAGAMENTO_TRANSFERENCIA,
+  PAGAMENTO_MULTICAIXA_EXPRESS,
+  PAGAMENTO_NUMERARIO_LOJA,
+  PAGAMENTO_NUMERARIO_ENTREGA,
+];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */
 export function definicaoDe(chave: string, catalogo: readonly Definicao[] = CATALOGO): Definicao | undefined {

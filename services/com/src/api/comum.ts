@@ -14,6 +14,7 @@ import type { Ctx, Erro } from "../port/index.ts";
 import type { OperacoesDasDefinicoes } from "../definicoes/index.ts";
 import type { OperacoesDasZonas, RecusaDaEntrega } from "../entregas/index.ts";
 import type { FaltaDoLevantamento, OperacoesDosPontos } from "../levantamento/index.ts";
+import type { FaltaDoMeio } from "../meios/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
@@ -49,6 +50,8 @@ export type ResultadoDaRota =
       readonly entrega?: RecusaDaEntrega;
       /** KAM-397: o que falta ao levantamento, e os pontos que a loja tem agora. */
       readonly levantamento?: FaltaDoLevantamento;
+      /** KAM-400: porque é que o meio de pagamento não serve, e os que servem agora. */
+      readonly meio?: FaltaDoMeio;
     };
 
 /** Uma rota: o `ctx` autenticado, o corpo lido, e as operações do COM. */

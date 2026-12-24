@@ -153,6 +153,14 @@ import {
 } from "../../entregas/index.ts";
 import { pontoDoRascunho } from "../../levantamento/index.ts";
 import {
+  type ErroDoMeio,
+  type MeioDaEncomenda,
+  type MeioDePagamento,
+  meiosActivos,
+  mudarMeio as mudarMeioDoModulo,
+  type PedidoDeMudanca,
+} from "../../meios/index.ts";
+import {
   RELOGIO_DO_SISTEMA,
   SQL_AUDITAR,
   SQL_EMITIR,
@@ -447,6 +455,9 @@ export interface Dependencias {
   readonly pontosDeLevantamento?: boolean;
   /** O que aconteceu ao levantamento de uma encomenda (KAM-397), para o registo do serviço. */
   readonly avisoDoLevantamento?: NonNullable<MontagemDaCriacao["avisoDoLevantamento"]>;
+  /** Os meios de pagamento que a plataforma oferece (KAM-400). Vazio, o cliente não escolhe. */
+  readonly meiosOferecidos?: readonly MeioDePagamento[];
+  readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
   /** Como acabou uma importação em fundo (KAM-390), para o registo do serviço. */
   readonly avisoDaImportacao?: NonNullable<DependenciasDaImportacao["aviso"]>;
   /**
@@ -1067,6 +1078,8 @@ export interface OperacoesDoCom {
     recusaPorLinha?: boolean,
     /** KAM-397: diz também onde se levanta, ou o que falta para o saber. */
     comPonto?: boolean,
+    /** KAM-400: diz também por onde se pode pagar. */
+    comMeios?: boolean,
   ): Promise<ResultadoFinal<Proposta> | ErroDaEntrega>;
   /** A *saga* do §6.3, idempotente por `intent_key`. */
   createOrder(ctx: Ctx, pedido: PedidoDeCriacao): Promise<ResultadoDaCriacao>;
@@ -1112,6 +1125,8 @@ export interface OperacoesDoCom {
    * está no `../../payments/referencia_ao_cliente.ts`.
    */
   referenciaDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ReferenciaDaEncomenda>>;
+  /** O meio de pagamento de uma encomenda, e a mudança dele (KAM-400). Ver `../../meios/mudanca.ts`. */
+  mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca): Promise<ResultadoFinal<MeioDaEncomenda> | ErroDoMeio>;
   /**
    * Recebe um CSV do dono e aplica-o em fundo (KAM-390). `NOT_IMPLEMENTED` com a
    * `COM_STOCK_DO_DONO` desligada. A nota está no `../../produtos/importacao.ts`.
@@ -1196,7 +1211,7 @@ export function operacoesDoCom(
   return {
     porta,
 
-    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false) {
+    async proposeCart(ctx: Ctx, rascunho: RascunhoDoCarrinho, recusaPorLinha = false, comPonto = false, comMeios = false) {
       return comRegisto(deps, ctx, async (r) => {
         const proposta = await proposeCartDoModulo(
           { ctx: r.ctx, repo: r.repo },
@@ -1209,7 +1224,13 @@ export function operacoesDoCom(
         // KAM-396: a zona e a taxa, na mesma transacção que leu os preços.
         const taxa = await taxaDoRascunho(r, rascunho, deps.zonasDeEntrega === true);
         if (taxa.tipo === "erro") return taxa;
-        const comTaxa = comEntrega(proposta.valor, taxa.taxa);
+        const oferecidos = deps.meiosOferecidos ?? [];
+        // KAM-400. Com a escolha desligada o campo não vem, e o Vendedor não pergunta.
+        const meios =
+          comMeios && oferecidos.length > 0
+            ? { meios: await meiosActivos(encomendasDe(deps, r), oferecidos, rascunho.entregaModo) }
+            : {};
+        const comTaxa = { ...comEntrega(proposta.valor, taxa.taxa), ...meios };
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
@@ -1233,6 +1254,8 @@ export function operacoesDoCom(
         ...(deps.avisoDaEntrega === undefined ? {} : { avisoDaEntrega: deps.avisoDaEntrega }),
         pontosDeLevantamento: deps.pontosDeLevantamento === true,
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
+        meiosOferecidos: deps.meiosOferecidos ?? [],
+        ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
         // O `AutoridadeDeStock` do `../../orders/create_order.ts` é um *hook*
@@ -1310,6 +1333,12 @@ export function operacoesDoCom(
         ctx,
         orderId,
       );
+    },
+
+    async mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca) {
+      // Só o Assistente, a pedido do cliente. O dono não muda a escolha de quem paga.
+      if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
+      return comRegisto(deps, ctx, (r) => mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido));
     },
 
     async referenciaDaEncomenda(ctx: Ctx, orderId: string) {

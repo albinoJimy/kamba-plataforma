@@ -57,6 +57,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/publish-product", "publicarProduto", { sku: "s", confirmacao: { actor_id: UUID, em: "2026-12-24T00:00:00Z" } }],
   ["/internal/order-contact", "contactoDaEncomenda", { order_id: UUID }],
   ["/internal/order-payment-reference", "referenciaDaEncomenda", { order_id: UUID }],
+  ["/internal/change-payment-method", "mudarMeio", { order_id: UUID, contact_id: UUID }],
   ["/internal/store-settings", "definicoes.listar", {}],
   ["/internal/update-store-setting", "definicoes.alterar", { chave: "c", valor: null, versao: 0 }],
   [

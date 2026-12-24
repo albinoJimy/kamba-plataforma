@@ -82,6 +82,7 @@ import {
   SQL_PONTOS_ACTIVOS,
   type MotivoDoLevantamento,
 } from "../src/levantamento/index.ts";
+import { SQL_CONTAS_DOS_MEIOS, type MeioDePagamento } from "../src/meios/index.ts";
 import { SQL_LER_OFERTA, SQL_RESERVAR } from "../src/reservations/consultas.ts";
 import { TABELA_DAS_RESERVAS } from "../src/reservations/reserve.ts";
 
@@ -165,6 +166,8 @@ interface Guiao {
   readonly zonas?: readonly (readonly Record<string, unknown>[] | "prazo")[];
   /** O mesmo, dos pontos de levantamento (KAM-397). */
   readonly pontos?: readonly (readonly Record<string, unknown>[] | "prazo")[];
+  /** A conta manual da loja em cada leitura (KAM-400): existe ou não. A última repete-se. */
+  readonly contaManual?: readonly boolean[];
   /** O `reservarNaCriacao` da montagem. Ausente: ligado. */
   readonly reservar?: boolean;
 }
@@ -187,6 +190,7 @@ interface Observado {
   readonly avisos: string[];
   leiturasDeZonas: number;
   leiturasDePontos: number;
+  leiturasDeContas: number;
 }
 
 const BASE_DO_RELOGIO = new Date("2026-11-04T10:00:00.000Z").getTime();
@@ -214,6 +218,7 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
     avisos: [],
     leiturasDeZonas: 0,
     leiturasDePontos: 0,
+    leiturasDeContas: 0,
   };
   let n = 0;
   /** O que o `SAVEPOINT com_criacao` guardou, para o `ROLLBACK TO` repor. */
@@ -428,6 +433,7 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
             entrega_minor: insercao.valores["entrega_minor"],
             levantamento_ponto_id: insercao.valores["levantamento_ponto_id"],
             levantamento_ponto_nome: insercao.valores["levantamento_ponto_nome"],
+            meio_pagamento: insercao.valores["meio_pagamento"],
             criado_at: new Date(BASE_DO_RELOGIO + o.avanco),
             expira_at: null,
             paga_at: null,
@@ -453,6 +459,11 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
               ],
               rowCount: 1,
             };
+          }
+          if (sql === SQL_CONTAS_DOS_MEIOS) {
+            const leituras = guiao.contaManual ?? [];
+            const ha = leituras[Math.min(o.leiturasDeContas++, leituras.length - 1)] === true;
+            return { rows: ha ? [{ provider: "manual", estado: "ativo", com_instrucoes: true }] : [], rowCount: 1 };
           }
           if (sql === SQL_ABRIR_CRIACAO) {
             marca = {
@@ -504,6 +515,8 @@ function montar(guiao: Guiao = {}): { m: MontagemDaCriacao; o: Observado } {
       avisoDaEntrega: (desfecho) => o.avisos.push(desfecho),
       pontosDeLevantamento: guiao.pontos !== undefined,
       avisoDoLevantamento: (desfecho) => o.avisos.push(desfecho),
+      meiosOferecidos: guiao.contaManual === undefined ? [] : ["transferencia", "multicaixa_express"],
+      avisoDoMeio: (desfecho) => o.avisos.push(desfecho),
       // O relógio anda com o `dormir`: a saída do laço de espera compara o
       // relógio com um limite, e com um relógio **fixo** ela nunca acontece —
       // medido, pendurou a suite inteira do COM.
@@ -1783,4 +1796,53 @@ test("KAM-397: o ponto entra no draft_hash, e sem ele o hash é o de antes", () 
   assert.notDeepEqual(draftHash({ ...base, levantamentoPontoId: OUTRO_PONTO }), com);
   assert.throws(() => draftHash({ ...base, entregaModo: "entrega", levantamentoPontoId: PONTO }));
   assert.throws(() => draftHash({ ...base, levantamentoPontoId: "maianga" }));
+});
+
+// ------------------------------------------- o meio de pagamento (KAM-400)
+
+const porMeio = (meioPagamento: MeioDePagamento): PedidoDeCriacao => ({ ...PEDIDO, meioPagamento });
+
+test("KAM-400: o meio fica na encomenda, e um segundo toque noutro meio devolve a mesma com o primeiro", async () => {
+  const { m, o } = montar({ termos: [termos()], contaManual: [true] });
+  const r = await createOrder(m, porMeio("transferencia"));
+  assert.ok(r.tipo === "ok");
+  assert.equal(r.valor.meioPagamento, "transferencia");
+  assert.equal(o.inseridas.find((i) => i["tabela"] === TABELA_DO_ESPELHO)?.["meio_pagamento"], "transferencia");
+  const outra = await createOrder(m, porMeio("multicaixa_express"));
+  assert.ok(outra.tipo === "ok" && outra.valor.repeticao);
+  assert.equal(outra.valor.meioPagamento, "transferencia");
+  assert.equal(o.orders.size, 1);
+  assert.deepEqual(o.avisos, ["meio_aceite"]);
+});
+
+for (const [nome, contaManual, meio, motivo, meios] of [
+  ["um meio sem conta", [true], "multicaixa_express", "meio_inactivo", ["transferencia"]],
+  ["um meio que a plataforma nao oferece", [true], "numerario_loja", "meio_inactivo", ["transferencia"]],
+  ["loja que ficou sem nenhum", [false], "transferencia", "loja_sem_meios", []],
+] as readonly [string, readonly boolean[], MeioDePagamento, string, readonly string[]][]) {
+  test(`KAM-400: ${nome} recusa com o motivo e os activos, e nada se escreve`, async () => {
+    const { m, o } = montar({ termos: [termos()], contaManual });
+    assert.deepEqual(await createOrder(m, porMeio(meio)), {
+      tipo: "erro", erro: "VALIDATION_ERROR", meio: { motivo, meios },
+    });
+    assert.deepEqual([o.inseridas, o.avisos, o.dormidas], [[], [motivo], []]);
+    nadaCriado(o);
+  });
+}
+
+test("KAM-400: o dono desliga o meio entre as duas transacções, e a encomenda não nasce", async () => {
+  const { m, o } = montar({ termos: [termos()], contaManual: [true, false] });
+  const r = await createOrder(m, porMeio("transferencia"));
+  assert.ok(r.tipo === "erro");
+  assert.equal(r.meio?.motivo, "loja_sem_meios");
+  assert.deepEqual([...o.intents.values()].map((i) => i.estado), ["falhada"]);
+  nadaCriado(o);
+});
+
+test("KAM-400: sem meio cria como antes, e não lê as contas", async () => {
+  const { m, o } = montar({ termos: [termos()], contaManual: [true] });
+  const r = await createOrder(m, PEDIDO);
+  assert.ok(r.tipo === "ok");
+  assert.equal(r.valor.meioPagamento, null);
+  assert.equal(o.leiturasDeContas, 0);
 });

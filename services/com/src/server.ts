@@ -73,6 +73,7 @@ import { SEGREDO_DA_API } from "./api/interna.ts";
 import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
+import { meiosOferecidos } from "./meios/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -338,6 +339,9 @@ if (
 const comZonas = process.env[BANDEIRA_DAS_ZONAS_DE_ENTREGA]?.trim() === "1";
 const comPontos = process.env[BANDEIRA_DOS_PONTOS_DE_LEVANTAMENTO]?.trim() === "1";
 
+/** Os meios de pagamento que o cliente pode escolher (KAM-400). Vazio, não se pergunta. */
+const meios = meiosOferecidos(process.env);
+
 const operacoes = operacoesDoCom({
   comTenant: transaccaoDeTenant,
   anel,
@@ -354,6 +358,11 @@ const operacoes = operacoesDoCom({
     desfecho === "ponto_aceite"
       ? log.info({ outcome: "levantamento_com_ponto" })
       : log.warn({ outcome: "levantamento_por_confirmar", error_code: desfecho }),
+  meiosOferecidos: meios,
+  avisoDoMeio: (desfecho) =>
+    desfecho === "meio_aceite"
+      ? log.info({ outcome: "encomenda_com_meio" })
+      : log.warn({ outcome: "meio_por_confirmar", error_code: desfecho }),
   avisoDaImportacao: (desfecho, codigo) =>
     codigo === undefined ? log.info({ outcome: desfecho }) : log.warn({ outcome: desfecho, error_code: codigo }),
   classificador,
@@ -361,7 +370,7 @@ const operacoes = operacoesDoCom({
 });
 
 /** As definições da loja (KAM-425), só com `KAMBA_DEFINICOES_DA_LOJA=ligada`. */
-const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(transaccaoDeTenant) : undefined;
+const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(transaccaoDeTenant, meios) : undefined;
 
 /** As zonas de entrega da loja (KAM-396), só com a flag. */
 const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;

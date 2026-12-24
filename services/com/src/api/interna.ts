@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: vinte e quatro rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: vinte e cinco rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -119,7 +119,7 @@ export const CORPO_MAXIMO_DA_IMPORTACAO = Math.ceil((BYTES_MAXIMOS_DA_FOLHA * 4)
  *
  * **Duas.** O `/internal/import-catalog` leva um CSV de até 1 MiB em base64
  * (KAM-390). O `/internal/screen` leva 32 KiB. Os textos de um produto do
- * Catálogo AI — até vinte e quatro valores de duzentos caracteres, em UTF-8 —
+ * Catálogo AI — até vinte e cinco valores de duzentos caracteres, em UTF-8 —
  * passam os oito KiB, e um 413 ali recusava o produto antes de o motor o ler.
  * O tecto global não sobe com ela: as outras rotas continuam sem pedido que o
  * precise, e um tecto mais largo do que o pedido é `JSON.parse` de graça para
@@ -137,7 +137,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As vinte e quatro rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As vinte e cinco rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -159,6 +159,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * `COM_ZONAS_DE_ENTREGA` respondem 501.
  * **E as duas dos pontos de levantamento** (KAM-397), com a mesma forma
  * (`../levantamento/index.ts`) e a `COM_PONTOS_DE_LEVANTAMENTO`.
+ * **E a do meio de pagamento** (KAM-400): ler o de uma encomenda, ou mudá-lo enquanto não
+ * está paga (`../meios/mudanca.ts`). Sem a `COM_MEIOS_DE_PAGAMENTO` não há por onde mudar.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -183,6 +185,7 @@ export const ROTAS = [
   "/internal/publish-product",
   "/internal/order-contact",
   "/internal/order-payment-reference",
+  "/internal/change-payment-method",
   "/internal/store-settings",
   "/internal/update-store-setting",
   "/internal/import-catalog",
@@ -306,7 +309,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
   /**
    * A autenticação, **antes** de o corpo ser lido.
    *
-   * Um `app.use` e não uma linha em cada rota: vinte e quatro rotas e vinte e quatro
+   * Um `app.use` e não uma linha em cada rota: vinte e cinco rotas e vinte e cinco
    * verificações era a última a nascer sem ela. O `/metrics` não passa por aqui — ver a nota
    * da rota.
    */
@@ -384,6 +387,7 @@ function responder(resultado: ResultadoDaRota): Response {
         ? {}
         : { motivo: resultado.entrega.motivo, zonas: semBigInt(resultado.entrega.zonas) }),
       ...(resultado.levantamento ?? {}),
+      ...(resultado.meio ?? {}),
     },
     ESTADO_POR_ERRO[resultado.erro],
   );
@@ -415,6 +419,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/publish-product": catalogo.publicarProduto,
   "/internal/order-contact": encomendas.contactoDaEncomenda,
   "/internal/order-payment-reference": encomendas.referenciaDaEncomenda,
+  "/internal/change-payment-method": encomendas.mudarMeioDePagamento,
   "/internal/store-settings": loja.listarDefinicoes,
   "/internal/update-store-setting": loja.alterarDefinicao,
   "/internal/import-catalog": catalogo.importarCatalogo,

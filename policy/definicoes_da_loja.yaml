@@ -31,7 +31,7 @@
 #
 # OS LIMITES E AS OMISSOES SAO PROPOSTA, a calibrar no Piloto.
 
-versao: "1.0.0"
+versao: "1.1.0"
 
 definicoes:
   # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
@@ -46,3 +46,25 @@ definicoes:
     omissao: 30
     minimo: 5
     maximo: 240
+
+  # Por onde o cliente pode pagar (KAM-400). So conta um meio que a loja activou, que a
+  # plataforma oferece (`COM_MEIOS_DE_PAGAMENTO`) e cuja conta existe: a transferencia
+  # pede a conta manual com as instrucoes, o Multicaixa Express a do facilitador, e o
+  # numerario a manual. O COM recusa activar um sem ela. Os dois primeiros valem por
+  # omissao porque sao o que a loja com conta ja recebe hoje; o numerario e sempre uma
+  # escolha da loja (ADR-016: sem opt-in nao ha pagamento na entrega).
+  - chave: pagamento.transferencia
+    tipo: booleano
+    omissao: true
+
+  - chave: pagamento.multicaixa_express
+    tipo: booleano
+    omissao: true
+
+  - chave: pagamento.numerario_loja
+    tipo: booleano
+    omissao: false
+
+  - chave: pagamento.numerario_entrega
+    tipo: booleano
+    omissao: false
