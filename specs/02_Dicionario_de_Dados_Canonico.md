@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.211 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.212 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -1968,6 +1968,13 @@ do AGR lia-a como um colega à espera, calando cada pedido seguinte do cliente a
 prazos (medido em `staging` no KAM-370). **O `cancelled` passa a ter dois sentidos**: a
 desistência do cliente (ainda sem produtor, como acima) e a recusa do provedor; quem o contar
 distingue-os pelo `external_id` nulo e pelo registo `handoff_falhou`.
+
+**Emenda 1.212 (*proposta*, KAM-459): a passagem `degraded` de um cliente que voltou ao assistente.** Quando a mensagem do cliente
+tira a conversa de `pausada` para `bot` (`cliente_escreveu` ou `cliente_reactivou`), a máquina de modos põe em `cancelled` as
+passagens `degraded` dessa conversa, na mesma transacção (`SQL_CANCELAR_DEGRADADAS`). A partição acima mantém-se: o AGR não tira
+nenhuma de `degraded`, e nada aqui tira uma de `waiting`. A reabertura pela fila também fecha como `cancelled` a `degraded` que
+tenha outra mais nova na conversa. **O `cancelled` ganha um terceiro sentido**, o da degradada que deixou de valer; quem o contar
+distingue-o pelo registo `handoff_cancelado_pelo_cliente` ou `reabertura_substituida`.
 
 (Uma lista e não uma tabela: as tabelas do §3 são lidas pelo `dict_export`, que
 exige as colunas «Conceito», «Nome canónico» e «Notas» — uma tabela auxiliar
@@ -5958,3 +5965,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.209 | Dezembro 2026 | **Emenda (*proposta*), KAM-396: as zonas de entrega da loja e a taxa na encomenda.** §3.94 nova: a tabela `platform.delivery_zones` (catorze colunas), as três colunas da entrega na `orders_mirror`, a lista fechada dos cinco motivos de recusa, o destino escrito e o interruptor `COM_ZONAS_DE_ENTREGA`, desligado por omissão. §3.39: vinte e duas rotas internas. §3.43: vinte e seis colunas. §3.44: a zona entra no `draft_hash`, só quando existe. §3.56: dois valores de `rota`. O manifesto do pacote do titular passa à 1.4.0. DDL na revisão `0109`. | Equipa KAMBÁ (redigido por agente) |
 | 1.210 | Dezembro 2026 | **Emenda (*proposta*), KAM-460 e KAM-461: o «cancelar» com uma encomenda registada diz a verdade, e um artigo do carrinho só sai quando o cliente o disse.** §3.95 nova: `state.cancelamento_pedido`, os avisos `CARRINHO_LARGADO`, `PEDIDO_CONTINUA_REGISTADO`, `CANCELAMENTO_POR_CONFIRMAR` e `TIRAR_OU_MANTER`, o id `cart:ver:{cart_id}` e o `nao_concluidas` da listagem do COM (KAM-409). §3.35: a versão 1.11.0 do grafo do Vendedor. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.211 | Dezembro 2026 | **Emenda (*proposta*), KAM-409: a consulta das encomendas pela conversa.** §3.96 nova: a flag `KAMBA_CONSULTA_DA_ENCOMENDA`, desligada por omissão, as portas `encomendas_abertas` e `encomenda_a_pagar`, o nó `payment_resume` e o aviso `SEM_PEDIDOS_POR_CONCLUIR`. §3.28: o *fact* `order_number`. §3.30: o bloco `encomenda` e as listas `enc` e `pago`. §3.35: os ids `enc:`, `pago:` e `pagar:`, e a versão 1.12.0 do grafo do Vendedor. O filtro `nao_concluidas` do `list-orders`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.212 | Dezembro 2026 | **Emenda (*proposta*), KAM-459: a passagem `degraded` de um cliente que voltou ao assistente.** §3.32: a máquina de modos põe-na em `cancelled` na transacção que tira a conversa de `pausada` para `bot`, e a fila só reabre a mais nova. O `cancelled` ganha um terceiro sentido. Nenhum nome novo. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

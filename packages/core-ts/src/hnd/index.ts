@@ -121,7 +121,7 @@ export {
   type PedidoDeRetoma,
 } from "./retoma.ts";
 
-export { Handoff, MOTIVOS_SEM_GRAFO, codigoDoErro, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
+export { Handoff, MOTIVOS_SEM_GRAFO, NOTA_SEM_EFEITO, codigoDoErro, type Dependencias, type DesfechoDoEspelho, type FilaDoEspelho } from "./provedor.ts";
 export {
   FILA_DO_ESPELHO,
   JOB_DO_ESPELHO,
