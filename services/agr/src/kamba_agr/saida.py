@@ -171,6 +171,13 @@ TITULO_DE_CONTINUAR: Final = "Continuar a comprar"
 TITULO_DE_ALTERAR: Final = "Alterar quantidades"
 TITULO_DE_REMOVER: Final = "Remover um artigo"
 
+#: KAM-461. A pergunta «tirar ou manter?» de um artigo: o «Tirar» e o id de uma linha da lista
+#: de remover, e o «Manter» mostra o carrinho como esta. Os dois titulos sao *proposta*.
+PREFIXO_DE_TIRAR: Final = "cart:remover:"
+PREFIXO_DE_MANTER: Final = "cart:ver:"
+TITULO_DE_TIRAR: Final = "Tirar"
+TITULO_DE_MANTER: Final = "Manter"
+
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. O titulo e *proposta* ao fundador.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
@@ -219,6 +226,10 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_MAIS
     if identificador.startswith(PREFIXO_DE_MUDAR) and len(identificador) > len(PREFIXO_DE_MUDAR):
         return TITULO_DE_MUDAR
+    if identificador.startswith(PREFIXO_DE_TIRAR) and len(identificador) > len(PREFIXO_DE_TIRAR):
+        return TITULO_DE_TIRAR
+    if identificador.startswith(PREFIXO_DE_MANTER) and len(identificador) > len(PREFIXO_DE_MANTER):
+        return TITULO_DE_MANTER
     if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
         return TITULO_DE_RETOMAR
     if identificador.startswith(PREFIXO_DA_LEGENDA):

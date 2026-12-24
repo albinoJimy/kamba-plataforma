@@ -6,7 +6,13 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_MUDAR, PREFIXO_DE_RETOMAR
+from ...saida import (
+    PREFIXO_DE_MAIS,
+    PREFIXO_DE_MANTER,
+    PREFIXO_DE_MUDAR,
+    PREFIXO_DE_RETOMAR,
+    PREFIXO_DE_TIRAR,
+)
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.erros import OUT_OF_STOCK
 from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
@@ -21,6 +27,7 @@ from .arestas import (
     QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
+    TIRAR_OU_MANTER,
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_do_estado
@@ -105,7 +112,11 @@ def compose(deps: Dependencias):
         for aviso in avisos:
             if aviso in _PERGUNTAS_DA_QUANTIDADE:
                 continue  # a pergunta vem depois do artigo de que fala
-            if varias is not None and aviso in (CARRINHO_VAZIO, COMPRA_POR_REPETIR):
+            if varias is not None and aviso in (
+                CARRINHO_VAZIO,
+                COMPRA_POR_REPETIR,
+                TIRAR_OU_MANTER,
+            ):
                 continue  # a consequencia vem depois dos artigos que a explicam
             if aviso == STALE_CONFIRMATION and CARRINHO_POR_ACTUALIZAR in avisos:
                 continue  # «diga-me o que procura» e «ficou como estava» contradiziam-se
@@ -114,8 +125,9 @@ def compose(deps: Dependencias):
 
         if varias is not None:
             blocos.extend(_linhas_do_carrinho(varias, ofertas, avisos, facts))
-            if CARRINHO_VAZIO in avisos:
-                blocos.append({"type": "text", "text": FRASE_DO_AVISO[CARRINHO_VAZIO]})
+            for aviso in (CARRINHO_VAZIO, TIRAR_OU_MANTER):
+                if aviso in avisos:
+                    blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
         for oferta in ofertas if varias is None else ():
             blocos.append(
                 {
@@ -165,7 +177,11 @@ def compose(deps: Dependencias):
 
         if varias is not None and COMPRA_POR_REPETIR in avisos:
             blocos.append({"type": "text", "text": FRASE_DO_AVISO[COMPRA_POR_REPETIR]})
-        if escolha is not None:
+        if escolha is not None and escolha["opcoes"] == "tirar_ou_manter":
+            tirar = f"{PREFIXO_DE_TIRAR}{escolha['cart_id']}:{escolha['linha']}"
+            manter = f"{PREFIXO_DE_MANTER}{escolha['cart_id']}"
+            blocos.append(perguntar("tirar_ou_manter", ids=(tirar, manter)))
+        elif escolha is not None:
             blocos.append(perguntar(_PERGUNTA_DO_CARRINHO[escolha["opcoes"]], **escolha))
 
         # **Do turno em que a encomenda se cria, e nao do estagio.** O

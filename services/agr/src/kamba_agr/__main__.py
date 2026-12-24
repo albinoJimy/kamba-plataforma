@@ -101,10 +101,10 @@ from .handoff.servico import ModosDoHnd, ProvedorDoHnd, ServicoDeHandoff
 from .concierge.substituicao import Substituidor
 from .handoff.retoma import Retomador
 from .orcamento.porta import PortaDeOrcamento
-from .encomendas_abertas import EncomendasAbertas
 from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
+from .encomendas_abertas import EncomendasAbertas
 from .opcoes_abertas import leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
@@ -1199,7 +1199,7 @@ def main() -> int:
         # Emenda ao KAM-318: a mesma flag do executor do `declarar_pagamento`,
         # para o `order_status` declarar a referencia depois de um «qual pedido?».
         "paguei_escolhe_o_pedido": paguei_escolhe_o_pedido,
-        # KAM-409 (a primeira tambem e do KAM-460). Sem COM ficam por ligar.
+        # KAM-409 (a primeira tambem e do KAM-460: o «cancelar» diz que encomendas continuam). Sem COM ficam por ligar.
         "encomendas_abertas": None
         if cliente_do_com is None
         else EncomendasAbertas(cliente_do_com),
