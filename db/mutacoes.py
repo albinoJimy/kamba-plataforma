@@ -10499,6 +10499,10 @@ MODULOS_DO_AGR_UNIT = (
     "test_classificadores_do_vendedor",
     "test_checkpointer",
     "test_quantidade",
+    # KAM-409, pela mesma razao de sempre: sem estas duas linhas, as mutacoes `KAM-409:` e as
+    # `KAM-458:` das escolhas sobreviviam todas.
+    "test_escolhas",
+    "test_consulta_da_encomenda",
 )
 
 
