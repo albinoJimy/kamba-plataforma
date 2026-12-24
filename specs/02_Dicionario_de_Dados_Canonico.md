@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.211 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.212 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -5727,6 +5727,15 @@ envia `levantamento`, e a lista de encomendas do painel mostra o total sem separ
 mesma frase que um que não existe, e nem se declara nem se paga. O modelo não escolhe um `pago:`; escolhem-no o toque ou
 as regras.
 
+### 3.97 A fila de mortos por tratar (KAM-465)
+
+*Emenda 1.212, **proposta**.* Sem DDL.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Idade da entrada aberta mais antiga | `evt_dlq_age_seconds` | — | *proposta* (KAM-465). *Gauge* em segundos, com a etiqueta `tipo` e o tecto do `evt_dlq_open`. Calcula-se na base, sobre o `criado_at` da `events_dlq`. Uma `agent.replied` com mais de 24 h não conta: a janela da Meta fechou |
+| Última leitura da fila de mortos | `evt_dlq_read_timestamp_seconds` | — | *proposta* (KAM-465). *Gauge* com a hora Unix, sem etiquetas. Distingue a fila vazia da fila que ninguém leu |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -5958,3 +5967,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.209 | Dezembro 2026 | **Emenda (*proposta*), KAM-396: as zonas de entrega da loja e a taxa na encomenda.** §3.94 nova: a tabela `platform.delivery_zones` (catorze colunas), as três colunas da entrega na `orders_mirror`, a lista fechada dos cinco motivos de recusa, o destino escrito e o interruptor `COM_ZONAS_DE_ENTREGA`, desligado por omissão. §3.39: vinte e duas rotas internas. §3.43: vinte e seis colunas. §3.44: a zona entra no `draft_hash`, só quando existe. §3.56: dois valores de `rota`. O manifesto do pacote do titular passa à 1.4.0. DDL na revisão `0109`. | Equipa KAMBÁ (redigido por agente) |
 | 1.210 | Dezembro 2026 | **Emenda (*proposta*), KAM-460 e KAM-461: o «cancelar» com uma encomenda registada diz a verdade, e um artigo do carrinho só sai quando o cliente o disse.** §3.95 nova: `state.cancelamento_pedido`, os avisos `CARRINHO_LARGADO`, `PEDIDO_CONTINUA_REGISTADO`, `CANCELAMENTO_POR_CONFIRMAR` e `TIRAR_OU_MANTER`, o id `cart:ver:{cart_id}` e o `nao_concluidas` da listagem do COM (KAM-409). §3.35: a versão 1.11.0 do grafo do Vendedor. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.211 | Dezembro 2026 | **Emenda (*proposta*), KAM-409: a consulta das encomendas pela conversa.** §3.96 nova: a flag `KAMBA_CONSULTA_DA_ENCOMENDA`, desligada por omissão, as portas `encomendas_abertas` e `encomenda_a_pagar`, o nó `payment_resume` e o aviso `SEM_PEDIDOS_POR_CONCLUIR`. §3.28: o *fact* `order_number`. §3.30: o bloco `encomenda` e as listas `enc` e `pago`. §3.35: os ids `enc:`, `pago:` e `pagar:`, e a versão 1.12.0 do grafo do Vendedor. O filtro `nao_concluidas` do `list-orders`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.212 | Dezembro 2026 | **Emenda (*proposta*), KAM-465: a idade e a leitura da fila de mortos.** §3.97 nova: as métricas `evt_dlq_age_seconds{tipo}` e `evt_dlq_read_timestamp_seconds`, para as regras de alerta. Sem DDL. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

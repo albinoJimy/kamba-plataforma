@@ -271,7 +271,10 @@ desfazer do lado do código a regra dos dois aprovadores.
 
 A métrica é `evt_dlq_open{tipo}`, a primeira de etiqueta aberta do repositório:
 admite nomes com a gramática `familia.verbo` e tem tecto (`MAXIMO_DE_TIPOS = 64`)
-— uma métrica que cresce sem fim deixa de ser observabilidade. É um *gauge* da
+— uma métrica que cresce sem fim deixa de ser observabilidade. O KAM-465 juntou-lhe
+a idade da mais antiga por tratar (`evt_dlq_age_seconds{tipo}`; uma `agent.replied` com
+mais de 24 h não conta) e a hora da última leitura (`evt_dlq_read_timestamp_seconds`),
+que separa a fila vazia da fila que ninguém leu. É um *gauge* da
 realidade e não um contador de chamadas, pelo que quem o publica é o processo,
 pela ligação de operação, com `publicarAbertas()` — e não quem acabou de falhar
 um evento. Quem consome tem `INSERT` na DLQ e o `SELECT` de **três colunas**, e não tem
@@ -445,7 +448,7 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 
 | # | Decisão | Estado |
 |---|---|---|
-| 1 | **A regra de alerta Sev1 não existe.** A severidade está classificada (`severidade()`, `eSev1()`) e a métrica exposta; não há Prometheus nem Alertmanager no repositório | Sem ticket próprio: é o KAM-080 (métricas, logs e alertas). A caixa do critério 5 está **vazia** por causa disto |
+| 1 | **As regras de alerta existem desde o KAM-465**, quatro, no `infra/compose/prometheus/regras/kamba.yml`. Falta o canal que leva o alerta a uma pessoa: o Alertmanager não notifica ninguém | Canal por escolher (`observabilidade.md` §4). A severidade e o prazo da `agent.replied` são *proposta* |
 | 2 | **Os *jobs* de retenção não existem.** As duas funções e o `EXECUTE` ao `kamba_batch` existem; quem as chama todos os dias não | Sem ticket; nasce com a retenção (KAM-071) ou com o procedimento de *deploy* (KAM-078) |
 | 3 | **O efeito do processo do `worker-canal` é um esqueleto.** Regista e mais nada: as verticais que consomem eventos são o KAM-038 e o *core* de comércio é o KAM-041 | Por desenho. Quem acrescentar uma vertical troca o efeito e mais nada |
 | 4 | **`evt_acoes` é nome em proposta**, como o próprio ticket diz. Está no dicionário na emenda 1.10, marcado como tal | Devolvida — de quem aprova emendas |
@@ -464,3 +467,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.2 | Novembro 2026 | **KAM-055: a quarta saida, e o `estadoDe` a receber a ligacao.** O §4 passa de tres saidas a quatro — entra o `EstadoIncompativel`, com `erro = 'estado_incompativel'` **a primeira tentativa** —, e fica escrito porque a classificacao corre **antes** do `podeTransitar`: sem ela, o `cancelada` adiava seis vezes para acabar em `adiado_sem_resolver` e o `expirada`, que esta na `TRANSICOES` de proposito (pagamento tardio, KAM-050), deixava o efeito tentar uma transicao que o grafo da base recusa. E o `estadoDe` da `MaquinaDeEstados` passa a receber o `bd` por argumento: com o cliente no construtor, a maquina lia a replica sem o `app.tenant_id` da transaccao do consumo e, sob RLS `FORCE`, devolvia `null` **sempre** — isto e, adiava todos os eventos ate a DLQ. Medido ao ligar o primeiro consumidor real; a `MaquinaNaBase` nunca tinha sido construida em producao. **E declara-se o que o espelho em Python nao acompanha** (as duas, com os 97 ensaios de paridade verdes porque nenhum compara o conjunto de saidas entre os idiomas), com credor KAM-006. | Equipa KAMBA |
 | 1.3 | Novembro 2026 | **KAM-050: os estados terminais deixam de o ser para os pagamentos.** O §4 diz que a `ESTADOS_INCOMPATIVEIS` ficou vazia e porquê, e que a `ESTADOS_DE_EXCEPCAO` leva ao efeito um pagamento sobre uma encomenda `cancelada` ou já paga, depois da verificação de ordem e antes do adiamento. O espelho em Python continua sem as duas listas, como a versão 1.2 já declarava. | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | **KAM-429: reprocessar repõe mesmo o evento.** O §5 deixa de prometer uma reposição que não acontecia: a tabela do que cada estado da DLQ faz ao reconciliador, a janela contada da resolução, o *job* acabado largado antes, as recusas da ferramenta e o que fica por saber operar. O §6 remete para lá. Sai a contagem de testes escrita à mão | Equipa KAMBÁ (redigido por agente) |
+| 1.5 | Dezembro 2026 | **KAM-465: a DLQ passa a dar alerta.** O §5 ganha a idade e a hora da leitura, e a linha 1 do §9 deixa de dizer que a regra não existe. | Equipa KAMBÁ (redigido por agente) |

@@ -843,6 +843,40 @@ metricas:
       - nome: motivo
         cardinalidade_maxima: 11
 
+  # ------------------------------------------------- a fila de mortos (KAM-465)
+  #
+  # Lidas da `platform.events_dlq` pelo lider do `consumidor`, de 5 em 5 min. O
+  # `tipo` e a familia.verbo do evento, com o tecto do codigo (`MAXIMO_DE_TIPOS`).
+  - nome: evt_dlq_open
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Entradas abertas na fila de mortos, por tipo de evento.
+    etiquetas:
+      - nome: tipo
+        cardinalidade_maxima: 64
+
+  - nome: evt_dlq_age_seconds
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: >-
+      Idade da entrada aberta mais antiga ainda por tratar, por tipo de evento.
+      Uma resposta com mais de 24 h nao conta.
+    etiquetas:
+      - nome: tipo
+        cardinalidade_maxima: 64
+
+  - nome: evt_dlq_read_timestamp_seconds
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Hora Unix da ultima leitura da fila de mortos.
+    etiquetas: []
+
   - nome: reply_suppressed_total
     tipo: counter
     fonte: packages/core-ts/src/modos/metricas.ts
@@ -991,7 +1025,8 @@ series_do_criterio_2:
 
 # ------------------------------------------------- regras que faltam escrever
 #
-# Oito das doze regras do `docs/tecnica/09` §9.2 **nao se escrevem hoje**, e a
+# Sete das doze regras do `docs/tecnica/09` §9.2 **nao se escrevem hoje** (a da
+# DLQ de `payment.*` escreveu-a o KAM-465), e a
 # razao e sempre a mesma: nao ha metrica que o processo sirva.
 #
 # **Nao se escrevem como YAML inerte de proposito.** Uma regra sobre uma serie
@@ -1003,17 +1038,6 @@ series_do_criterio_2:
 # ignorar o painel».
 
 regras_por_escrever:
-  - alerta: DLQ de payment.* (qualquer entrada aberta)
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      a serie existe (`evt_dlq_open{tipo="payment.confirmed"}`, servida pelo
-      publicador do worker-canal) e a classificacao Sev1 tambem (o prefixo
-      `payment.` esta nos PREFIXOS_SEV1 do dlq.ts, e o criterio 7 do KAM-055
-      exige o alerta); o que falta e a **regra**, que e deste ficheiro e nao do
-      consumidor
-    credor: KAM-080
-
   - alerta: callbacks (falhas HMAC > 3/h ou pagamento por reconhecer)
     severidade: P1
     runbook: RB-K02
