@@ -6,10 +6,10 @@
 # o que `tools/` ja importa.
 #
 # **O contexto nao e a pasta de trabalho**: e uma pasta feita por `git archive`
-# do commit, sem `docs/` nem `specs/`, com o `release.json` na raiz. O workflow
+# do commit, sem `docs/`, `specs/` nem `README.md`, com o `release.json` na raiz. O workflow
 # `.github/workflows/release.yaml` fa-la; a mao:
 #
-#   git archive --format=tar HEAD -- . ':(exclude)docs' ':(exclude)specs' | tar -x -C <pasta>
+#   git archive --format=tar HEAD -- . ':(exclude)docs' ':(exclude)specs' ':(exclude)README.md' | tar -x -C <pasta>
 #   cp release.json <pasta>/ && docker buildx build -f <pasta>/infra/release/Dockerfile <pasta>
 #
 # O `.dockerignore` da raiz vem no arquivo e aplica-se tambem aqui: os `*.md` da

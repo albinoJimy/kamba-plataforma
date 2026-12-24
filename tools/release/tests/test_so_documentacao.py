@@ -23,11 +23,20 @@ RUNNER = "infra/release/Dockerfile"
 
 def ignorados(texto: str) -> list[str]:
     """Os caminhos do `on.push.paths-ignore`, sem o `/**` final."""
-    push = re.search(r"^  push:\n((?:    .*\n)+)", texto, re.M)
-    lista = re.search(r"^    paths-ignore:\n((?:      - .*\n)+)", push.group(1), re.M) if push else None
-    if lista is None:
+    push = re.search(r"^  push:\n((?:    .*\n|\s*\n|\s*#.*\n)+)", texto, re.M)
+    depois = push.group(1).split("    paths-ignore:\n", 1) if push else []
+    if len(depois) != 2:
         raise AssertionError("o `push` do release.yaml nao tem `paths-ignore`")
-    return [linha.strip()[2:].strip("'\"").removesuffix("/**") for linha in lista.group(1).splitlines()]
+    lidos = []
+    for linha in depois[1].splitlines():
+        # Um comentario ou uma linha vazia nao acabam a lista: o GitHub continua a le-la.
+        if not linha.strip() or linha.lstrip().startswith("#"):
+            continue
+        item = re.fullmatch(r"      - (['\"]?)([^'\"#\s]+)\1", linha)
+        if item is None:
+            raise AssertionError(f"linha por reconhecer no `paths-ignore`: {linha!r}")
+        lidos.append(item.group(2).removesuffix("/**"))
+    return lidos
 
 
 def excluidos_do_runner(texto: str) -> list[str]:
@@ -54,6 +63,8 @@ def origens(dockerfile: str) -> list[str]:
     saida = []
     for linha in texto.splitlines():
         partes = linha.split()
+        if "type=bind" in linha or re.match(r"(COPY|ADD)\s.*\[", linha.strip(), re.I):
+            raise AssertionError(f"{dockerfile}: forma que este ensaio nao le: {linha}")
         if partes and partes[0].upper() in ("COPY", "ADD") and not any(p.startswith("--from=") for p in partes):
             saida += [p.removeprefix("./").rstrip("/") for p in partes[1:-1] if not p.startswith("--")]
     return saida
@@ -115,6 +126,12 @@ class TestSoDocumentacao(unittest.TestCase):
                 texto = self.texto.replace("      - README.md\n", f"      - README.md\n      - '{errado}'\n", 1)
                 self.assertIn(errado, ignorados(texto))
                 self.assertTrue(any(tocam(o, errado) for o in trazidos))
+
+    def test_um_comentario_nao_esconde_o_resto_da_lista(self) -> None:
+        for meio in ("      # os servicos\n", "\n", "# a margem\n"):
+            with self.subTest(meio=meio):
+                texto = self.texto.replace("      - README.md\n", f"      - README.md\n{meio}      - services/**\n", 1)
+                self.assertIn("services", ignorados(texto))
 
     def test_o_ensaio_ve_um_caminho_a_mais(self) -> None:
         self.assertTrue(any(tocam(o, "registry") for o in origens("services/agr/Dockerfile")))

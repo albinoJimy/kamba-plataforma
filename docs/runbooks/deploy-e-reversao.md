@@ -356,7 +356,8 @@ No cluster, um `CronJob` no espaço `kamba-release` corre o `python -m release p
    Alertmanager de `staging`.
 
 Um *digest* já tentado não se repete, nem depois de uma falha transitória: para repetir,
-apaga-se a chave `digest` desse `ConfigMap`, ou faz-se um *push* novo que não seja só de documentação. Uma atestação com a
+apagam-se as chaves `digest` **e** `corrida` desse `ConfigMap` (só com a `digest`, a frescura
+recusa a mesma corrida), ou faz-se um *push* novo que não seja só de documentação. Uma atestação com a
 `corrida` do *workflow* abaixo da última gravada recusa-se: mover a etiqueta `staging` para uma
 release antiga não a reimplanta. Antes da primeira escrita, o *job* grava `staging: em_curso`.
 Se o Pod morrer a meio (o `activeDeadlineSeconds`, um nó que cai), o *job* seguinte encontra-o,
@@ -367,10 +368,13 @@ espaço pode estar misto, e o procedimento é o do §4.2.
 nem na árvore que o *runner* executa, e o `tools/release/tests/test_so_documentacao.py`
 prende a lista a isso. Duas consequências para quem opera: o commit gravado no `ConfigMap`
 `kamba-release` pode ficar atrás da `main` sem haver nada por instalar, e um *push* só de
-documentação já não serve para repetir uma release falhada. Para a repetir, usa-se o
-`workflow_dispatch`, que não tem este filtro.
+documentação já não serve para repetir uma release falhada. Se a falha foi no *workflow*, antes de
+mover a etiqueta, repete-se essa corrida no separador *Actions* («Re-run failed jobs»), que
+continua a ser um `push`. Se foi no cluster, apagam-se as duas chaves, como acima. O
+`workflow_dispatch` **não** serve: publica e assina, mas não move a etiqueta `staging`.
 
-Para saber se o atraso é só de documentação, compara-se o `commit` do `ConfigMap` com a `main`.
+Para saber se o atraso é só de documentação, confirma-se que o `ConfigMap` diz `staging: implantado`
+(o `commit` grava-se também nas tentativas que falharam) e compara-se esse `commit` com a `main`.
 Sem saída, `staging` tem tudo o que há por instalar:
 
 ```bash
@@ -432,4 +436,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 0.9 | Dezembro 2026 | O KAM-423 no §3.1: antes do `apply`, a sonda que muda de tipo troca-se por JSON patch, porque o `rollout undo` a deixa a outro gestor; decisão do fundador de 2026-12-22, «Patch da sonda (1)» | Equipa KAMBÁ |
 | 1.0 | Dezembro 2026 | O KAM-424 no §3.1: a espera do `rollout status` é por réplica; decisão do fundador de 2026-12-22, «ESPERA_S por réplica» | Equipa KAMBÁ |
 | 1.1 | Dezembro 2026 | O KAM-459 no §3.1: o `com` troca-se sem parar, e a espera pela base usa a imagem do `postgres`, para uma release não trocar o Chatwoot nem o LiteLLM sem eles terem mudado | Equipa KAMBÁ |
-| 1.2 | Dezembro 2026 | O KAM-467 no §6.4: uma fusão só com `docs/`, `specs/` e o `README.md` da raiz não publica nem instala em `staging`; uma release falhada repete-se pelo `workflow_dispatch` | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | O KAM-467 no §6.4: uma fusão só com `docs/`, `specs/` e o `README.md` da raiz não publica nem instala em `staging`; como se lê o atraso e como se repete uma release falhada | Equipa KAMBÁ |
