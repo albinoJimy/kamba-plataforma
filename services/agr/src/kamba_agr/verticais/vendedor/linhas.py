@@ -250,7 +250,7 @@ async def propor_linhas(
         itens = tuple({"sku": s, "qty": q} for s, q in sorted(linhas.items()))
         proposta, rascunho = await _propor_o_carrinho(deps, estado, itens, por_linha=True)
         if not proposta.ok:
-            return _sem_proposta(deps, estado, vivo, proposta, ofertas, alvo, avisos)
+            return _sem_proposta(deps, estado, vivo, proposta, linhas, ofertas, alvo, avisos)
         fora = tuple(proposta.data.get("recusadas") or ())
         if not fora:
             break
@@ -361,6 +361,7 @@ def _sem_proposta(
     estado: Mapping[str, Any],
     vivo: Mapping[str, Any] | None,
     proposta: Any,
+    linhas: Mapping[str, int],
     ofertas: Mapping[str, Mapping[str, Any]],
     alvo: str | None,
     avisos: tuple[str, ...],
@@ -370,8 +371,14 @@ def _sem_proposta(
     if aviso in (UPSTREAM_TIMEOUT, UPSTREAM_DOWN):
         if vivo is not None:
             return _por_actualizar(deps, estado, vivo, ofertas, alvo, avisos)
-        # Sem carrinho nada se guarda: a aresta 22 leva a uma pessoa, como sem a flag.
-        return {"avisos": _avisos_com(estado, *avisos, aviso)}
+        # Sem carrinho, o `cart_build` decide pelo tempo da queda (KAM-459), como sem a flag.
+        delta: dict[str, Any] = {
+            "ofertas": (ofertas[alvo],) if alvo is not None else (),
+            "avisos": _avisos_com(estado, *avisos, aviso),
+        }
+        if alvo is not None and linhas.get(alvo, 1) > 1:
+            delta["ultima_oferta"] = _por_dizer_a_quantidade(deps, ofertas[alvo])
+        return delta
     return {
         "ofertas": (ofertas[alvo],) if alvo is not None else (),
         "avisos": _avisos_com(estado, *avisos, aviso),

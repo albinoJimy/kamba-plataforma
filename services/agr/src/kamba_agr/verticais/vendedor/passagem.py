@@ -80,9 +80,20 @@ def handoff_prepare(deps: Dependencias):
                 "motivo": motivo,
             },
             "handoff_seq": int(estado.get("handoff_seq") or 0) + 1,
+            **_queda_entregue(estado),
         }
 
     return no
+
+
+def _queda_entregue(estado: Mapping[str, Any]) -> dict[str, Any]:
+    """KAM-459: uma passagem acaba com a queda do carrinho, menos para o turno que se repete.
+
+    Apaga-la aqui fazia a repeticao do mesmo *job* recomecar a contagem, e dizer «daqui a
+    pouco» a quem ja estava entregue. O `cart_build` ignora-a a partir do turno seguinte.
+    """
+    queda = estado.get("queda_do_carrinho")
+    return {"queda_do_carrinho": dict(queda, entregue_em=estado["turn_id"])} if queda else {}
 
 
 def _degradado(
@@ -99,6 +110,7 @@ def _degradado(
     resposta = _resposta_estatica(MSG_DEGRADADO) if compor else {"draft": None}
     resposta["handoff"] = {"id": hid, "status": "degraded"}
     resposta["handoff_seq"] = int(estado.get("handoff_seq") or 0) + 1
+    resposta.update(_queda_entregue(estado))
     return resposta
 
 

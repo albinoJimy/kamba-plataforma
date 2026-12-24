@@ -1226,6 +1226,17 @@ encomenda criada não se propõe outra. Só com a flag da jornada, que é quem g
 pode ser o tamanho; as verticais Serviços e Dono continuam a ler só a última
 mensagem do lote, e um carrinho leva um artigo: «2 camisas e 3 calças» pergunta.
 
+**Uma queda curta do COM ou do IDX não entrega o cliente a uma pessoa (KAM-459).** Se o `propose_cart` ou a
+pesquisa do `cart_build` der `UPSTREAM_*` também na repetição, o cliente lê que o sistema não respondeu e que
+pode escrever daqui a pouco, com o botão para falar com um colega; a conversa fica em `bot`. O que decide é o
+tempo desde a primeira queda da conversa (`state.queda_do_carrinho`), e não o número de mensagens. Aos três
+minutos (`TOLERANCIA_DA_QUEDA_S`, *proposta*: o dobro, arredondado, dos 92 s que o `com` esteve parado numa
+instalação) a aresta 22 passa a conversa a uma pessoa, com o motivo `upstream`. A queda acaba quando o COM responde a uma proposta, ou com
+a passagem a uma pessoa. O artigo pedido fica lembrado com a jornada ligada, e o «quero esse» seguinte é ele; se
+eram várias unidades, a quantidade pergunta-se outra vez. **Limites:** a passagem só se abre quando o cliente
+escreve outra vez; com o carrinho de várias linhas e um carrinho à espera, uma queda do COM guarda-o e di-lo
+(`CARRINHO_POR_ACTUALIZAR`), sem contar para a passagem; e o `create_order` não muda: uma queda depois do «Confirmar» continua a ir a uma pessoa (KAM-440).
+
 **O carrinho de várias linhas (KAM-392, atrás de `KAMBA_CARRINHO_DE_VARIAS_LINHAS`, desligada).** Com a
 flag, o `cart_build` passa por `vendedor/linhas.py`: um artigo novo junta-se, o mesmo soma, e o resumo leva
 três botões, «Confirmar», «Mudar carrinho» e «Cancelar» (decisão do fundador de 2026-12-23). O do meio abre uma
@@ -2387,3 +2398,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.35 | 2026-12-23 | KAM-429 | §7-A: as ligações guardadas que morrem paradas trocam-se antes de se usarem, e um reinício do PostgreSQL deixa de custar um turno por ligação |
 | 1.36 | 2026-12-23 | KAM-392 | §7-F: o fora de âmbito do classificador de guarda cede ao que o cliente escreve sobre o carrinho ou a quantidade perguntada, medido em falta em `staging` |
 | 1.37 | 2026-12-24 | KAM-458 | O modo determinístico serve os toques num produto, numa quantidade e no «ver mais»; o texto livre sobre o catálogo continua a receber o menu |
+| 1.38 | 2026-12-24 | KAM-459 | §7-F: uma queda curta do COM ou do IDX no `cart_build` diz-se ao cliente e a conversa fica no assistente; a que dura vai a uma pessoa, com o motivo `upstream` |

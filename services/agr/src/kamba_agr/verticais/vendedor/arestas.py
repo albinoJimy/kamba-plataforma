@@ -106,7 +106,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: carrinho que tem a espera ou a quantidade que se lhe perguntou (KAM-392, `staging`); *patch*, como a 1.3.1.
 #: **1.8.2:** com o modelo em baixo, o `r_intent` deixa seguir os toques num produto, numa
 #: quantidade e no «ver mais», que iam ao menu (KAM-458); *patch*, pela mesma leitura.
-VERSAO_DO_GRAFO: Final = "1.8.2"
+#: **1.9.0:** o KAM-459 acrescenta um campo ao estado que atravessa turnos
+#: (`queda_do_carrinho`) e o aviso `FALHA_DE_MOMENTO`. Pela leitura do 1.4.0: nao e *patch*;
+#: nao e *major* (um *checkpoint* de antes le-se sem ele). Sem nos nem arestas novos: a aresta
+#: 22 continua, e so a toma uma queda do `cart_build` que dure.
+VERSAO_DO_GRAFO: Final = "1.9.0"
 
 #: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -265,6 +269,11 @@ QUANTIDADE_ACIMA_DO_MAXIMO: Final = "QUANTIDADE_ACIMA_DO_MAXIMO"
 #: primeiro, e diz-se que a compra ficou por tratar.
 COMPRA_POR_REPETIR: Final = "COMPRA_POR_REPETIR"
 
+#: KAM-459. O COM ou o IDX nao responderam ao `cart_build`, e a queda ainda e curta: pede-se
+#: ao cliente que tente outra vez. **Nao e um `UPSTREAM_*`**: esse vai a uma pessoa pela
+#: aresta 22.
+FALHA_DE_MOMENTO: Final = "FALHA_DE_MOMENTO"
+
 #: Os do carrinho de varias linhas (KAM-392), so com a flag dele. Nascem no `linhas.py`, pela
 #: razao do `STALE_CONFIRMATION`:
 #:
@@ -330,6 +339,7 @@ AVISOS: Final = (
     COMPRA_POR_REPETIR,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     *AVISOS_DO_CARRINHO,
+    FALHA_DE_MOMENTO,
 )
 
 #: Os desfechos da linha 4 — porque e que um turno nao corre (§3.31).

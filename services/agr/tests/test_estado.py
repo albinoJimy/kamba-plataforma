@@ -123,7 +123,7 @@ class TestEstadoInicial(unittest.TestCase):
         estado = estado_inicial(ler_invocacao(invocacao_crua()))
         self.assertEqual(sorted(estado), sorted(CHAVES_DO_521))
 
-    def test_dez_chaves_do_estado_nao_nascem_no_estado_inicial(self) -> None:
+    def test_onze_chaves_do_estado_nao_nascem_no_estado_inicial(self) -> None:
         """E o que as deixa atravessar turnos. Ver as notas no `estado.py`.
 
         O `guard_contadores` (KAM-033) e a quinta, e pela mesma razao: um
@@ -163,6 +163,8 @@ class TestEstadoInicial(unittest.TestCase):
             # Emenda ao KAM-318: a resposta so com a referencia a um «qual
             # pedido?» chega no turno seguinte ao da pergunta.
             "pedido_por_escolher",
+            # KAM-459: a queda mede-se de um turno para o outro.
+            "queda_do_carrinho",
         } | contadores_de_ids()
         for chave in fora:
             self.assertNotIn(chave, estado, chave)
