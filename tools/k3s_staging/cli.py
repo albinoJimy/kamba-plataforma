@@ -12,8 +12,9 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, cancelar, carrinho, consulta, conversa, definicoes, entregas, escolhas, fonte, gerar, instalacao, jobs,
-    jornada, levantamento, lint, passagem_falhada, reembolsos, stock, valores, yaml_estrito,
+    aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, definicoes, entregas, escolhas, fonte,
+    gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, pagamento, passagem_falhada, pontos_na_conversa,
+    reembolsos, reserva_cli, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -52,15 +53,33 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
     jornada.argumentos(q)
+    m = comandos.add_parser("lembretes", help="um lembrete depois de um reinicio em staging, no no: medicao, nao gate (KAM-438)")
+    jornada.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
+    p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
+    jornada.argumentos(p)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
+    m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
+    jornada.argumentos(m)
+    k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
+    jornada.argumentos(k)
+    v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
+    reserva_cli.argumentos(v)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
+    if reserva_cli.pede_reserva(opcoes):
+        return reserva_cli.durante(raiz, opcoes, lambda: _correr(raiz, opcoes))
+    return _correr(raiz, opcoes)
+
+
+def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
     try:
+        if opcoes.comando == "reserva":
+            return reserva_cli.comando(raiz, opcoes)
         if opcoes.comando == "aplicar":
             return aplicar.correr(raiz, opcoes)
         if opcoes.comando == "jobs":
@@ -95,8 +114,16 @@ def main(argv: list[str] | None = None) -> int:
             return entregas.comando(raiz, opcoes)
         if opcoes.comando == "levantamento":
             return levantamento.comando(raiz, opcoes)
+        if opcoes.comando == "pontos-na-conversa":
+            return pontos_na_conversa.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":
             return reembolsos.comando(raiz, opcoes)
+        if opcoes.comando == "lembretes":
+            return lembretes.comando(raiz, opcoes)
+        if opcoes.comando == "pagamento":
+            return pagamento.comando(raiz, opcoes)
+        if opcoes.comando == "carrinho-guardado":
+            return carrinho_guardado.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

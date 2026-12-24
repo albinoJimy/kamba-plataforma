@@ -1550,7 +1550,7 @@ async function lerPorContacto(
 
 // ------------------------------------------------------ a API interna do COM
 //
-// As vinte e duas superficies da API interna do COM: as vinte rotas
+// As vinte e cinco superficies da API interna do COM: as vinte rotas
 // `POST /internal/*` (sete do KAM-178, as duas do painel do dono do KAM-099, as
 // duas leituras do KAM-190, o `screen` do KAM-222, as duas do Catalogo AI do
 // KAM-119, o contacto da encomenda do KAM-206 e a referencia de pagamento do
@@ -1599,13 +1599,14 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As vinte e nove rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As trinta e tres rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
- * da encomenda do KAM-284, as duas das definicoes da loja do KAM-425, as duas
+ * da encomenda do KAM-284, a mudanca de meio do KAM-400, as duas das definicoes da loja do KAM-425, as duas
  * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396, as duas
- * dos pontos de levantamento do KAM-397 e as cinco das devolucoes e do extracto do banco do KAM-404.
+ * dos pontos de levantamento do KAM-397, as cinco das devolucoes e do extracto do banco do KAM-404
+ * e as tres do carrinho guardado do KAM-393.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1624,6 +1625,7 @@ const ROTAS_DO_COM = [
   "/internal/publish-product",
   "/internal/order-contact",
   "/internal/order-payment-reference",
+  "/internal/change-payment-method",
   "/internal/store-settings",
   "/internal/update-store-setting",
   "/internal/import-catalog",
@@ -1637,9 +1639,12 @@ const ROTAS_DO_COM = [
   "/internal/bank-entries",
   "/internal/import-bank-statement",
   "/internal/settle-bank-entry",
+  "/internal/save-cart",
+  "/internal/saved-cart",
+  "/internal/drop-cart",
 ] as const;
 
-/** O `item` enumerado de uma das vinte e nove. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das trinta e tres. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1722,7 +1727,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -1903,6 +1908,14 @@ function operacoesDeEnsaioDoCom(
         }),
       );
     },
+    // KAM-400: a mudanca do meio de pagamento. O canario de A vai no numero publico.
+    async mudarMeio(ctx: unknown) {
+      return servir(
+        "mudarMeio",
+        ctx,
+        valorDeA({ orderId: ORDER_DE_A, numeroPublico: canarioDeA, meio: "transferencia", meios: ["transferencia"], mudou: false }),
+      );
+    },
     // KAM-390: a importacao por CSV e o estado dela. O canario de A vai no `sku`
     // de uma linha do relatorio, que e texto do ficheiro que a resposta leva.
     async importarCatalogo(ctx: unknown) {
@@ -1975,7 +1988,20 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, registo };
+  // KAM-393: os carrinhos guardados, outra dependencia a parte.
+  const carrinhos: Record<string, unknown> = {
+    async guardar(ctx: unknown) {
+      return servir("guardarCarrinho", ctx, valorDeA({ guardadoId: null }));
+    },
+    async ler(ctx: unknown) {
+      return servir("lerCarrinho", ctx, valorDeA({ carrinho: null }));
+    },
+    async largar(ctx: unknown) {
+      return servir("largarCarrinho", ctx, valorDeA({ largado: true }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2102,6 +2128,14 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     return null;
   }
 
+  /** O carrinho a guardar (KAM-393), com o contacto e os nomes dados. */
+  function carrinhoCom(contacto: string, guardado: string, nome: string): Record<string, unknown> {
+    return {
+      contact_id: contacto, guardado_id: guardado, draft_id: nome, total_minor: "1000",
+      linhas: [{ sku: nome, qty: 1, preco_minor: "1000" }],
+    };
+  }
+
   /** O corpo legitimo de cada rota. Identificadores de A, e so de A. */
   function corpoDeA(rota: string): Record<string, unknown> {
     const rascunho = {
@@ -2127,6 +2161,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-pickup-point") return pontoCom(ORDER_DE_A, "ponto de A");
     const devolucao = devolucaoCom(rota, ORDER_DE_A, "TRF-DE-A");
     if (devolucao !== null) return devolucao;
+    if (rota === "/internal/save-cart") return carrinhoCom(CONTACTO_DE_A, ORDER_DE_A, SKU_DE_A);
+    if (rota === "/internal/saved-cart") return { contact_id: CONTACTO_DE_A };
+    if (rota === "/internal/drop-cart") return { contact_id: CONTACTO_DE_A, guardado_id: ORDER_DE_A };
     if (rota === "/internal/screen") {
       // KAM-230: a finalidade (a das condicoes, que a operacao confere com o
       // sujeito) e o prazo sao obrigatorios; sem eles a rota recusa antes da porta.
@@ -2159,6 +2196,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
         causa: "payment.confirmed",
         evento_id: "evento-de-a",
       };
+    }
+    if (rota === "/internal/change-payment-method") {
+      return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, meio: "transferencia" };
     }
     return { order_id: ORDER_DE_A };
   }
@@ -2199,6 +2239,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/save-pickup-point") return pontoCom(contactoDeB, canario);
     const devolucao = devolucaoCom(rota, contactoDeB, canario);
     if (devolucao !== null) return devolucao;
+    if (rota === "/internal/save-cart") return carrinhoCom(contactoDeB, ORDER_DE_A, canario);
+    if (rota === "/internal/saved-cart") return { contact_id: contactoDeB };
+    if (rota === "/internal/drop-cart") return { contact_id: contactoDeB, guardado_id: ORDER_DE_A };
     if (rota === "/internal/screen") {
       return {
         sujeito_tipo: "condicoes",
@@ -2230,6 +2273,9 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
         causa: "payment.confirmed",
         evento_id: `evento-${canario}`,
       };
+    }
+    if (rota === "/internal/change-payment-method") {
+      return { order_id: canario, contact_id: contactoDeB, meio: "transferencia" };
     }
     return { order_id: canario };
   }
@@ -2282,6 +2328,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       zonas: recusa.zonas,
       pontos: recusa.pontos,
       devolucoes: recusa.devolucoes,
+      carrinhos: recusa.carrinhos,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
@@ -2292,6 +2339,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       zonas: sonda.zonas,
       pontos: sonda.pontos,
       devolucoes: sonda.devolucoes,
+      carrinhos: sonda.carrinhos,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.

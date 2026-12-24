@@ -29,11 +29,16 @@ export interface DefinicoesDoPainel {
   alterarDefinicao(tenantId: string, a: Actor, alteracao: AlteracaoDeDefinicao): Promise<Resposta<DefinicaoDaLoja>>;
 }
 
+/** Os interruptores de que uma definição pode depender. */
+type Flag = "KAMBA_LEMBRETES" | "KAMBA_CARRINHO_GUARDADO" | "KAMBA_LEMBRETE_DO_CARRINHO";
+
 interface Textos {
   readonly titulo: string;
   readonly ajuda: string;
   /** O nome de cada opção de uma `escolha`, pelo código. */
   readonly opcoes?: Readonly<Record<string, string>>;
+  /** As variáveis sem as quais a definição não tem efeito: até valerem `ligada`, a página não a mostra. */
+  readonly flags?: readonly Flag[];
 }
 
 /** O que o dono lê de cada definição, pela chave. */
@@ -50,6 +55,60 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
     ajuda:
       "Quando há dinheiro de um cliente para devolver, a página «Devoluções» avisa se passar este prazo. " +
       "É só um aviso para si: nada se devolve nem se fecha sozinho.",
+  },
+  "lembretes.marcacao": {
+    titulo: "Lembrar as marcações aos clientes",
+    ajuda: "Com «Sim», o Assistente avisa o cliente antes da hora marcada. Com «Não», nenhum aviso sai.",
+    flags: ["KAMBA_LEMBRETES"],
+  },
+  "lembretes.marcacao_antecedencia_h": {
+    titulo: "Quanto tempo antes sai o lembrete",
+    ajuda:
+      "Conta para trás a partir da hora marcada. Vale para as marcações feitas depois de gravar: " +
+      "as que já existem mantêm a hora do lembrete que tinham.",
+    flags: ["KAMBA_LEMBRETES"],
+  },
+  "carrinho.guardar_dias": {
+    titulo: "Quantos dias se guarda o carrinho",
+    ajuda:
+      "O cliente que deixou artigos no carrinho e volta dentro deste prazo encontra-o, com os preços e o stock do dia. " +
+      "Vale para os carrinhos a que o cliente mexer depois de gravar.",
+    flags: ["KAMBA_CARRINHO_GUARDADO"],
+  },
+  "carrinho.lembrar": {
+    titulo: "Lembrar o carrinho aos clientes",
+    ajuda:
+      "Com «Sim», quem deixou artigos no carrinho recebe um só lembrete, entre as oito da manhã e as oito da noite " +
+      "e nas vinte e quatro horas depois da última mensagem dele. Com «Não», nenhum lembrete do carrinho sai.",
+    flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
+  },
+  "carrinho.lembrar_apos_min": {
+    titulo: "Quanto tempo depois sai o lembrete do carrinho",
+    ajuda: "Conta desde a última mensagem do cliente. Vale para os carrinhos a que o cliente mexer depois de gravar.",
+    flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
+  },
+  // KAM-400: só aparecem os meios que a plataforma oferece.
+  "pagamento.transferencia": {
+    titulo: "Receber por transferência bancária",
+    ajuda:
+      "O Assistente dá ao cliente os dados da sua conta, e a encomenda espera que confirme o pagamento. " +
+      "Pede a conta de recebimento com os dados bancários. Se desligar todos os meios de pagamento, o Assistente deixa de registar encomendas.",
+  },
+  "pagamento.multicaixa_express": {
+    titulo: "Receber por Multicaixa Express",
+    ajuda:
+      "O Assistente dá ao cliente uma referência para pagar, e o pagamento confirma-se sozinho. " +
+      "Pede a conta do facilitador de pagamentos ligada.",
+  },
+  "pagamento.numerario_loja": {
+    titulo: "Receber em dinheiro, na loja",
+    ajuda: "O cliente paga quando for à loja, e é a loja que confirma que recebeu. Pede uma conta de recebimento.",
+  },
+  "pagamento.numerario_entrega": {
+    titulo: "Receber em dinheiro, na entrega",
+    ajuda:
+      "O cliente paga a quem lhe leva a encomenda, e é a loja que confirma que recebeu. " +
+      "Só aparece nas encomendas para entregar. Pede uma conta de recebimento.",
   },
 };
 
@@ -89,9 +148,21 @@ function formulario(d: Definicao, lida: DefinicaoDaLoja): string {
 }
 
 /** Os formulários, um por definição do catálogo, pela ordem dele. */
-export function corpoDasDefinicoes(itens: readonly DefinicaoDaLoja[], catalogo: readonly Definicao[] = CATALOGO): string {
+export function corpoDasDefinicoes(
+  itens: readonly DefinicaoDaLoja[],
+  catalogo: readonly Definicao[] = CATALOGO,
+  ambiente: Readonly<Record<string, string | undefined>> = process.env,
+): string {
   const lidas = new Map(itens.map((i) => [i.chave, i]));
+  const valores: Readonly<Record<Flag, string | undefined>> = {
+    KAMBA_LEMBRETES: ambiente["KAMBA_LEMBRETES"],
+    KAMBA_CARRINHO_GUARDADO: ambiente["KAMBA_CARRINHO_GUARDADO"],
+    KAMBA_LEMBRETE_DO_CARRINHO: ambiente["KAMBA_LEMBRETE_DO_CARRINHO"],
+  };
+  const mostra = (d: Definicao): boolean =>
+    (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");
   return catalogo
+    .filter(mostra)
     .map((d) => {
       const lida = lidas.get(d.chave);
       // O COM ainda não a conhece (uma versão atrás): não se mostra um campo que não grava.
@@ -134,6 +205,9 @@ export const GUIAO_DAS_DEFINICOES = [
   "      return;",
   "    }",
   "    if (r.status === 401) { saida.textContent = 'A sessão terminou. Entre outra vez.'; return; }",
+  "    // KAM-400: um meio de pagamento só se liga com a conta dele.",
+  "    if (r.status === 404 && f.dataset.chave.indexOf('pagamento.') === 0) {",
+  "      saida.textContent = 'Falta a conta de recebimento deste meio. Fale connosco para a ligar.'; return; }",
   "    saida.textContent = 'Não foi possível gravar (' + (j.erro || r.status) + ').';",
   "  }",
   "  f.addEventListener('submit', function (ev) {",

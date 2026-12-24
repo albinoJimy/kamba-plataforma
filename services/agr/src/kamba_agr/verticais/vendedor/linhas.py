@@ -34,6 +34,7 @@ from .arestas import (
     AVISOS,
     CARRINHO_CHEIO,
     CARRINHO_POR_ACTUALIZAR,
+    CARRINHO_SUBSTITUIDO,
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
@@ -53,6 +54,7 @@ from .arestas import (
 )
 from .carrinho import _carrinho_da_proposta, _linhas_canonicas, _propor_o_carrinho
 from .escolha import _por_dizer_a_quantidade
+from .guardado import guardar, largar
 
 #: Os artigos diferentes que um carrinho leva. ***Proposta***: e o tecto das linhas de uma
 #: lista da Meta (`MAXIMO_DE_LINHAS`), porque e numa lista que o cliente escolhe a que
@@ -316,6 +318,7 @@ async def propor_linhas(
             "ultima_oferta": _depois_da_recusa(deps, recusadas, ofertas, alvo, linhas),
         }
         if vivo:
+            await largar(deps, estado, vivo.get("guardado_id"))
             delta.update(cart=None, stage="browsing")
         return delta
 
@@ -337,6 +340,10 @@ async def propor_linhas(
         carrinho["cart_id"] = no_estado["cart_id"]
         if no_estado.get("criacao_incerta"):
             carrinho["criacao_incerta"] = True
+    carrinho.update(await guardar(deps, estado, carrinho, vivo))
+    if carrinho.get("substituiu"):
+        # O que o cliente deixou ainda estava guardado, e e este que passa a contar (I3).
+        avisos = (*(a for a in avisos if a != CARRINHO_VENCIDO), CARRINHO_SUBSTITUIDO)
     if vivo and _mudou_o_preco(vivo, carrinho):
         avisos = (*avisos, PRICE_CHANGED)
     if carrinho.get("ponto_em_falta"):
@@ -360,7 +367,8 @@ def _mudou_o_preco(vivo: Mapping[str, Any], novo: Mapping[str, Any]) -> bool:
     if any(antigos.get(sku, valor) != valor for sku, valor in novo["precos"].items()):
         return True
     mesmas = _linhas_canonicas(tuple(vivo["linhas"])) == _linhas_canonicas(tuple(novo["linhas"]))
-    return mesmas and vivo.get("total_minor") != novo["total_minor"]
+    # Sem total: o guardado voltou com linhas a menos, e o dele somava outras.
+    return mesmas and vivo.get("total_minor") not in (None, novo["total_minor"])
 
 
 def _depois_da_recusa(
@@ -460,7 +468,7 @@ def _sem_imagem(oferta: Mapping[str, Any]) -> dict[str, Any]:
 
 
 async def mostrar_outra_vez(
-    deps: Dependencias, estado: Mapping[str, Any], *avisos: str
+    deps: Dependencias, estado: Mapping[str, Any], *avisos: str, ponto: str | None = None
 ) -> dict[str, Any]:
     """O carrinho a espera, revalidado no COM linha a linha, com os `avisos` antes."""
     vivo = None if _ja_encomendado(estado) else carrinho_de_partida(deps, estado)
@@ -468,7 +476,7 @@ async def mostrar_outra_vez(
         return {"avisos": _avisos_com(estado, *(avisos or (CARRINHO_VAZIO,)))}
     linhas = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]}
     ofertas = {o["sku"]: dict(o) for o in vivo["ofertas"]}
-    return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=avisos)
+    return await propor_linhas(deps, estado, vivo, linhas, ofertas, None, avisos=avisos, ponto=ponto)
 
 
 async def tratar_toque(
@@ -618,6 +626,7 @@ async def _fazer(
     if accao == "remover":
         del quantidades[sku]
         if not quantidades:
+            await largar(deps, estado, vivo.get("guardado_id"))
             return {
                 "avisos": _avisos_com(estado, CARRINHO_VAZIO),
                 "cart": None,

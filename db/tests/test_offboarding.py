@@ -206,6 +206,16 @@ class ComOffboarding(ComBase):
             " confirmar_variacao, linhas, total, relatorio, criado_por) "
             "VALUES (%s, repeat('a', 64), false, false, '[]', 0, '[]', 'dono')",
             (tenant,))
+        # KAM-438: um lembrete marcado.
+        self.cur.execute(
+            "INSERT INTO platform.reminders (tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate) "
+            "SELECT tenant_id, contact_id, 'marcacao', gen_random_uuid(), now(), now(), now() + interval '1 day' "
+            "  FROM platform.contacts WHERE tenant_id = %s LIMIT 1", (tenant,))
+        # KAM-393: um carrinho guardado.
+        self.cur.execute(
+            "INSERT INTO platform.saved_carts (tenant_id, contact_id, draft_id, linhas, total_minor, expira_at) "
+            "SELECT tenant_id, contact_id, 'd1', '[{\"sku\": \"a\", \"qty\": 1}]', 1, now() + interval '7 days' "
+            "  FROM platform.contacts WHERE tenant_id = %s LIMIT 1", (tenant,))
         # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a prova do encerramento
         # (`0101`), o desafio do OTP e o guia do caso, e uma revogacao do painel.
         self.cur.execute(
@@ -284,6 +294,10 @@ OPERACIONAIS_SEMEADAS = (
     "platform.painel_revogacao",
     # KAM-425 (revisao das definicoes da loja).
     "platform.tenant_settings",
+    # KAM-438 (revisao da fila de lembretes).
+    "platform.reminders",
+    # KAM-393 (revisao dos carrinhos guardados).
+    "platform.saved_carts",
 )
 SO_O_TENANT = (
     "platform.owner_actions", "platform.owner_phone_changes", "platform.quote_requests",
@@ -535,7 +549,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.6.0")
+        self.assertEqual(manifesto["versao"], "1.7.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])

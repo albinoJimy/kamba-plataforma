@@ -1096,6 +1096,8 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
         if (r.tipo === "ok") return { estado: 200, corpo: { definicao: r.valor } };
         if (r.tipo === "conflito") return { estado: 409, corpo: { erro: "conflito", definicao: r.valor } };
         if (r.erro === "VALIDATION_ERROR") return { estado: 400, corpo: { erro: "valor" } };
+        // KAM-400: um meio de pagamento sem a conta dele. Não se guarda: ligada a conta, o mesmo toque passa.
+        if (r.erro === "NOT_FOUND") return { estado: 404, corpo: { erro: "nao_encontrado" }, guardar: false };
         return { estado: 503, corpo: { erro: "indisponivel" } };
       },
     );
@@ -1104,7 +1106,15 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
     if (estado !== 200) {
       falhou(
         "definicao_gravar",
-        estado === 409 ? "conflito" : estado === 401 ? "sem_sessao" : estado >= 500 ? "indisponivel" : "invalido",
+        estado === 409
+          ? "conflito"
+          : estado === 401
+            ? "sem_sessao"
+            : estado === 404
+              ? "nao_encontrado"
+              : estado >= 500
+                ? "indisponivel"
+                : "invalido",
       );
     } else if (desfecho.tipo === "nova") {
       log?.info({ outcome: "painel_definicao_gravada" });

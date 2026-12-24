@@ -21,12 +21,15 @@ from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
 from .arestas import (
     ALTERAR_QUAL,
     ARTIGO_EM_FALTA,
+    ARTIGO_FORA_DA_LOJA,
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
     CANCELAMENTO_POR_CONFIRMAR,
     CARRINHO_CHEIO,
+    CARRINHO_GUARDADO,
     CARRINHO_LARGADO,
     CARRINHO_POR_ACTUALIZAR,
+    CARRINHO_SUBSTITUIDO,
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
@@ -46,6 +49,8 @@ from .arestas import (
     PEDIDO_NAO_ENCONTRADO,
     PEDIDO_POR_VERIFICAR,
     LOJA_SEM_PONTOS,
+    MEIO_INDISPONIVEL,
+    MEIO_POR_ESCOLHER,
     PONTO_INDISPONIVEL,
     PONTO_POR_ESCOLHER,
     PONTO_POR_LER,
@@ -301,6 +306,15 @@ TEXTOS_DO_CARRINHO: Final = {
     ),
     "vencido": "O carrinho que tinha passou do prazo, e os artigos dele já não contam.",
     "lista_antiga": "Essa lista já não está válida. Este é o seu carrinho como está agora.",
+    # KAM-393, *proposta*. O carrinho de outra conversa: a primeira sai com o total e o botao, a
+    # segunda quando nenhum artigo dele sobrou.
+    "guardado": (
+        "Guardei o carrinho que deixou a meio. Está assim, com os preços de agora, e pode "
+        "confirmá-lo no botão."
+    ),
+    "guardado_sem_artigos": "Fui ver o carrinho que deixou a meio.",
+    "substituido": "Comecei um carrinho novo. O que tinha deixado a meio já não conta.",
+    "fora_da_loja": "Do carrinho que deixou a meio saiu o que já não está à venda.",
     # A encomenda pode ter nascido sem o assistente o saber: nao convida a comprar outra vez.
     "por_verificar": (
         "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
@@ -389,6 +403,59 @@ TEXTOS_DO_LEVANTAMENTO: Final = {
     ),
 }
 
+#: KAM-400, *proposta*. O meio de pagamento, na conversa. **Nenhum tem algarismos.** So saem com
+#: `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
+TEXTOS_DOS_MEIOS: Final = {
+    # A escolha fecha o carrinho, e diz-se antes do toque.
+    "qual_meio": "Como quer pagar? O pedido fica registado quando escolher.",
+    "meio_indisponivel": (
+        "Essa forma de pagamento já não está disponível nesta loja, e nada foi encomendado."
+    ),
+    "unico": "Forma de pagamento: {meio}.",
+    "mudar_para": "Como quer pagar este pedido? Mude só se ainda não pagou.",
+    "mudou": (
+        "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
+        "que recebeu antes. Se os novos não chegarem já a seguir, toque em «Retomar pagamento»."
+    ),
+    "mudou_para_numerario": (
+        "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento "
+        "que recebeu antes."
+    ),
+    "ja_e_essa": "Este pedido já está com essa forma de pagamento.",
+    "ficou_com": (
+        "Este pedido já estava registado com outra forma de pagamento: {meio}. Se quiser outra, "
+        "toque em «Mudar pagamento»."
+    ),
+    "indisponivel_no_pedido": (
+        "Essa forma de pagamento já não está disponível nesta loja. O pedido fica como estava."
+    ),
+    # Estes quatro oferecem o colega: o botao dele sai ao lado (KAM-341).
+    "sem_meios": (
+        "A loja ainda não tem nenhuma forma de pagamento activa, e por isso não consigo "
+        "registar o pedido por aqui. Pode falar com um colega da loja."
+    ),
+    "nao_ha_outra": (
+        "Este pedido não tem outra forma de pagamento. Se precisar de ajuda, pode falar com um "
+        "colega da loja."
+    ),
+    "ja_nao_muda": (
+        "Já não consigo mudar a forma de pagamento deste pedido. Se precisar de ajuda, pode "
+        "falar com um colega da loja."
+    ),
+    "por_mudar": (
+        "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco, ou fale "
+        "com um colega da loja."
+    ),
+}
+
+#: KAM-400, *proposta*. Cada meio dentro de uma frase.
+MEIO_POR_EXTENSO: Final = {
+    "transferencia": "transferência bancária",
+    "multicaixa_express": "Multicaixa Express",
+    "numerario_loja": "numerário, na loja",
+    "numerario_entrega": "numerário, na entrega",
+}
+
 #: O que o `compose` diz por cada aviso. **Uma entrada por valor do dominio
 #: fechado**, e ha ensaio que o prova: um aviso sem frase era um aviso que o
 #: cliente nunca via, e o §6.5 manda explicar.
@@ -472,6 +539,9 @@ FRASE_DO_AVISO: Final = {
     ARTIGO_RETIRADO: TEXTOS_DO_CARRINHO["retirado"],
     ARTIGO_RETIRADO_SEM_STOCK: TEXTOS_DO_CARRINHO["retirado_sem_stock"],
     QUAL_DAS_OPCOES: TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"],
+    CARRINHO_GUARDADO: TEXTOS_DO_CARRINHO["guardado_sem_artigos"],
+    CARRINHO_SUBSTITUIDO: TEXTOS_DO_CARRINHO["substituido"],
+    ARTIGO_FORA_DA_LOJA: TEXTOS_DO_CARRINHO["fora_da_loja"],
     CARRINHO_LARGADO: TEXTOS_DO_CANCELAMENTO["carrinho_largado"],
     PEDIDO_CONTINUA_REGISTADO: TEXTOS_DO_CANCELAMENTO["aviso_continua"],
     CANCELAMENTO_POR_CONFIRMAR: TEXTOS_DO_CANCELAMENTO["aviso_por_confirmar"],
@@ -481,6 +551,8 @@ FRASE_DO_AVISO: Final = {
     PONTO_INDISPONIVEL: TEXTOS_DO_LEVANTAMENTO["ponto_indisponivel"],
     LOJA_SEM_PONTOS: TEXTOS_DO_LEVANTAMENTO["sem_pontos"],
     PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"],
+    MEIO_POR_ESCOLHER: TEXTOS_DOS_MEIOS["qual_meio"],
+    MEIO_INDISPONIVEL: TEXTOS_DOS_MEIOS["meio_indisponivel"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta
@@ -489,6 +561,7 @@ FRASE_DO_AVISO: Final = {
 #: aviso: uma frase que promete o carrinho num turno que nao o mostra era o
 #: defeito que este ticket fecha.
 FRASE_COM_O_CARRINHO: Final = {
+    CARRINHO_GUARDADO: TEXTOS_DO_CARRINHO["guardado"],
     PRICE_CHANGED: (
         "O preço mudou desde que lhe mostrei. Este é o valor novo, e pode "
         "confirmá-lo no botão."

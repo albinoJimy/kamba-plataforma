@@ -283,6 +283,13 @@ class Dependencias:
     #: `linhas.py` que se propoe outra vez com o ponto, e e o tradutor que le a resposta escrita.
     #: Desligada por omissao: liga-se com os textos aprovados, uma loja com ponto, e a medicao.
     pontos: bool = False
+    #: KAM-400. A flag `KAMBA_MEIOS_DE_PAGAMENTO`: ao confirmar, o cliente escolhe como paga se a
+    #: loja tiver mais do que um meio, e pode mudar enquanto nao pagou. Com as mesmas flags dos
+    #: `pontos`, e desligada por omissao pelas mesmas razoes: **uma loja sem meio nenhum deixa
+    #: de registar encomendas**.
+    meios: bool = False
+    #: KAM-400. A porta que le e muda o meio de uma encomenda: `meios_da_encomenda.MeiosPeloCom`.
+    meios_da_encomenda: Any | None = None
     #: KAM-458. A flag `KAMBA_TRADUTOR_DE_ESCOLHAS`: a resposta escrita volta a opcao que o
     #: cliente viu, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista.
     #: Conta com a `jornada`. Desligada por omissao. **A escolha do componente nao depende
@@ -299,6 +306,11 @@ class Dependencias:
     #: e para a consulta do KAM-409.
     #: `None` e o AGR sem COM, que tambem nao cria encomendas. **Nao e uma tool**: nenhum modelo a ve.
     encomendas_abertas: Any | None = None
+    #: KAM-393. O carrinho guardado no COM (`carrinhos_guardados.CarrinhosGuardados`): o carrinho
+    #: sobrevive a conversa, e o cliente que volta encontra-o. `None` com a
+    #: `KAMBA_CARRINHO_GUARDADO` desligada ou sem COM. So vale com as `varias_linhas`. **Nao e uma
+    #: tool**: nenhum modelo a ve.
+    carrinhos_guardados: Any | None = None
     #: KAM-458. O registo por loja: `(tenant_id, "{pergunta}_{como}")`.
     registar_escolha: Callable[[str, str], None] | None = None
     #: KAM-409. A cobranca de uma encomenda por pagar, a mesma leitura da mensagem da
@@ -310,6 +322,8 @@ class Dependencias:
     consulta_da_encomenda: bool = False
 
     def __post_init__(self) -> None:
+        if not self.varias_linhas:
+            object.__setattr__(self, "carrinhos_guardados", None)
         if self.relogio is None:
             import time
 

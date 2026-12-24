@@ -37,7 +37,11 @@ const LINHA = {
   lido_em: new Date("2026-12-02T10:00:00.000Z"),
   provider: "proxypay",
   tentativa: 1,
+  metodo: "referencia",
   instrucoes: null,
+  meio_pagamento: "multicaixa_express",
+  pago_minor: null,
+  moeda: "AOA",
   numero_publico: "K7Q2M9XA",
 };
 
@@ -78,8 +82,11 @@ test("a referencia sai com os numeros da cobranca, a entidade com o zero a esque
         validaAte: "2026-12-03T13:30:00.000Z",
         provider: "proxypay",
         tentativa: 1,
+        metodo: "referencia",
         instrucoes: null,
       },
+      meioPagamento: "multicaixa_express",
+      pago: null,
       lidoEm: "2026-12-02T10:00:00.000Z",
     },
   });
@@ -136,4 +143,10 @@ test("o SQL so le a cobranca emitida com referencia (ou a manual), e a entidade 
   assert.match(sql, /a\.tenant_id = c\.tenant_id AND a\.id = c\.account_id/);
   assert.match(sql, /o\.tenant_id = \$1 AND o\.id = \$2/);
   assert.doesNotMatch(sql, /phone|telefone|endpoint/i);
+});
+
+test("KAM-400: depois de paga, sai o que se recebeu, mesmo sem cobranca por pagar", () => {
+  const paga = comoReferencia({ ...LINHA, estado: "paga", charge_id: null, pago_minor: "2450000" });
+  assert.equal(paga.cobranca, null);
+  assert.deepEqual(paga.pago, { valorMinor: 2_450_000n, currency: "AOA" });
 });

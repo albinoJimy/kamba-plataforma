@@ -1778,6 +1778,42 @@ ESPERADO_POR_TABELA.update(
             "kamba_pay_hooks": set(),
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
+        }
+    }
+)
+
+#: A fila de lembretes (KAM-438). **Da aplicacao**, por coluna: o COM marca e fecha
+#: como `kamba_app`. O `kamba_batch` le quem venceu, e apaga no encerramento.
+ESPERADO_POR_TABELA.update(
+    {
+        "reminders": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
+#: Os carrinhos guardados (KAM-393). **Da aplicacao**, por coluna: o COM guarda e fecha
+#: como `kamba_app`, e nao apaga. O `kamba_batch` so le o `tenant_id` do `DELETE` da purga.
+ESPERADO_POR_TABELA.update(
+    {
+        "saved_carts": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
         },
     }
 )
@@ -2761,6 +2797,25 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "bank_entries", "UPDATE"): {
         "estado", "order_id", "pedido_evento_id", "abriu_caso", "actor_type", "actor_id",
     },
+    # KAM-438 (revisao da fila de lembretes). O que se lembra e a quem nao muda
+    # depois de marcado; o lote le o que precisa para achar os vencidos.
+    ("kamba_app", "reminders", "INSERT"): {
+        "tenant_id", "contact_id", "tipo", "referencia_id", "enviar_at", "proxima_at", "validade_ate",
+    },
+    ("kamba_app", "reminders", "UPDATE"): {
+        "enviar_at", "proxima_at", "validade_ate", "estado", "motivo", "chave", "tratado_at", "atualizado_at",
+    },
+    ("kamba_batch", "reminders", "SELECT"): {
+        "reminder_id", "tenant_id", "tipo", "referencia_id", "estado", "proxima_at",
+    },
+    # KAM-393 (revisao dos carrinhos guardados). De quem e o carrinho nao muda.
+    ("kamba_app", "saved_carts", "INSERT"): {
+        "tenant_id", "contact_id", "draft_id", "linhas", "total_minor", "expira_at",
+    },
+    ("kamba_app", "saved_carts", "UPDATE"): {
+        "draft_id", "linhas", "total_minor", "expira_at", "mexido_at", "estado", "order_id", "fechado_at",
+    },
+    ("kamba_batch", "saved_carts", "SELECT"): {"tenant_id"},
     # KAM-425 (revisao das definicoes da loja). O instante nao se escolhe: o
     # `criado_at` e do servidor. O lote le so o `tenant_id` do `DELETE` da purga.
     ("kamba_app", "tenant_settings", "INSERT"): {
@@ -2939,6 +2994,8 @@ COLUNAS_POR_PAPEL = {
     ("kamba_pay_encomendas", "orders_mirror", "SELECT"): {
         "id", "tenant_id", "total_minor", "currency", "estado", "confirmacao_dono",
         "numero_publico",
+        # KAM-400 (0114): por onde o cliente quer pagar.
+        "meio_pagamento",
     },
     ("kamba_pay_encomendas", "trust_level", "SELECT"): {
         "tenant_id", "tecto_pedido_minor", "currency",
@@ -3026,13 +3083,14 @@ COLUNAS_POR_PAPEL = {
     # KAM-246 (0092): a chave da arte (`media_ref`) entra no `INSERT`, e o
     # `UPDATE` continua so o `entregue_at`.
     # KAM-375 (0106): a lista e o titulo do botao entram no `INSERT`; o
-    # `UPDATE` continua so o `entregue_at`.
+    # `UPDATE` continua so o `entregue_at`. KAM-438: a `validade_ate` nos dois,
+    # porque um cancelamento encurta a de um lembrete que ainda nao saiu.
     ("kamba_app", "agent_replies", "INSERT"): {
         "tenant_id", "chave", "contact_id", "conversation_id", "canal", "texto",
         "botoes", "turno_iniciado_em", "template_nome", "template_parametros",
-        "media_ref", "lista", "lista_titulo",
+        "media_ref", "lista", "lista_titulo", "validade_ate",
     },
-    ("kamba_app", "agent_replies", "UPDATE"): {"entregue_at"},
+    ("kamba_app", "agent_replies", "UPDATE"): {"entregue_at", "validade_ate"},
     # KAM-223 (revisao do canal do dono pelo painel): a mensagem insere-se
     # sem o `criado_at`, que vem do `DEFAULT`, e nao muda. KAM-232 (revisao
     # `0083`): o `message_id` tambem, porque o CHR grava o do WhatsApp
@@ -3456,6 +3514,11 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # `GRANT UPDATE (valor_minor)` o que o banco disse.
     "refund_decisions",
     "bank_entries",
+    # KAM-438: um `GRANT UPDATE (contact_id)` a mais mandava o lembrete de um
+    # cliente a outro.
+    "reminders",
+    # KAM-393: um `GRANT UPDATE (contact_id)` a mais dava o carrinho de um cliente a outro.
+    "saved_carts",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.

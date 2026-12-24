@@ -273,6 +273,38 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.lista_antiga"
 
+  # KAM-393: o carrinho guardado e o lembrete dele. ***Proposta* ao fundador**, por aprovar antes
+  # de ligar a `KAMBA_CARRINHO_GUARDADO` e a `KAMBA_LEMBRETE_DO_CARRINHO` em producao.
+  - id: vendedor_carrinho_guardado
+    texto: "Guardei o carrinho que deixou a meio. Está assim, com os preços de agora, e pode confirmá-lo no botão."
+    accao_seguinte: "confirmar ou mudar o carrinho, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.guardado"
+
+  - id: vendedor_carrinho_guardado_sem_artigos
+    texto: "Fui ver o carrinho que deixou a meio."
+    parte_de: vendedor_carrinho_vazio
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.guardado_sem_artigos"
+
+  - id: vendedor_carrinho_substituido
+    texto: "Comecei um carrinho novo. O que tinha deixado a meio já não conta."
+    parte_de: vendedor_carrinho_guardado
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.substituido"
+
+  - id: vendedor_carrinho_fora_da_loja
+    texto: "Do carrinho que deixou a meio saiu o que já não está à venda."
+    parte_de: vendedor_carrinho_guardado
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_CARRINHO.fora_da_loja"
+
+  - id: com_lembrete_do_carrinho
+    texto: "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Largar carrinho». Para não receber mais mensagens, responda PARAR."
+    accao_seguinte: "tocar em «Ver o carrinho» ou em «Largar carrinho», ou responder PARAR"
+    copias:
+      - "services/com/src/carrinhos/lembrete.ts#TEXTO_DO_LEMBRETE"
+
   - id: vendedor_carrinho_por_verificar
     texto: "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
     accao_seguinte: "falar com um colega"
@@ -427,6 +459,105 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DO_LEVANTAMENTO.por_confirmar_outra_vez"
 
+  # KAM-400: o meio de pagamento. *Proposta*, por aprovar pelo fundador antes de ligar a
+  # `KAMBA_MEIOS_DE_PAGAMENTO` em producao. O `{meio}` e um dos quatro nomes do
+  # `MEIO_POR_EXTENSO` (dicionario §3.101).
+  - id: vendedor_meio_qual_meio
+    texto: "Como quer pagar? O pedido fica registado quando escolher."
+    accao_seguinte: "tocar numa das formas de pagamento da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.qual_meio"
+
+  - id: vendedor_meio_meio_indisponivel
+    texto: "Essa forma de pagamento já não está disponível nesta loja, e nada foi encomendado."
+    accao_seguinte: "escolher outra forma de pagamento, ou tocar em Confirmar, na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.meio_indisponivel"
+
+  - id: vendedor_meio_unico
+    texto: "Forma de pagamento: {meio}."
+    accao_seguinte: "tocar em Confirmar, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.unico"
+
+  - id: vendedor_meio_mudar_para
+    texto: "Como quer pagar este pedido? Mude só se ainda não pagou."
+    accao_seguinte: "tocar numa das formas de pagamento da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudar_para"
+
+  - id: vendedor_meio_mudou
+    texto: "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento que recebeu antes. Se os novos não chegarem já a seguir, toque em «Retomar pagamento»."
+    accao_seguinte: "esperar pelos dados novos, ou tocar em «Retomar pagamento»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudou"
+
+  - id: vendedor_meio_mudou_para_numerario
+    texto: "A forma de pagamento deste pedido passou a ser {meio}. Não use os dados de pagamento que recebeu antes."
+    accao_seguinte: "pagar em numerário, como a mensagem diz"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.mudou_para_numerario"
+
+  - id: vendedor_meio_ja_e_essa
+    texto: "Este pedido já está com essa forma de pagamento."
+    accao_seguinte: "tocar em «Retomar pagamento» para ver como se paga"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ja_e_essa"
+
+  - id: vendedor_meio_ficou_com
+    texto: "Este pedido já estava registado com outra forma de pagamento: {meio}. Se quiser outra, toque em «Mudar pagamento»."
+    accao_seguinte: "pagar como está, ou tocar em «Mudar pagamento»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ficou_com"
+
+  - id: vendedor_meio_indisponivel_no_pedido
+    texto: "Essa forma de pagamento já não está disponível nesta loja. O pedido fica como estava."
+    accao_seguinte: "tocar noutra forma de pagamento da mesma mensagem, ou pagar como estava"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.indisponivel_no_pedido"
+
+  - id: vendedor_meio_sem_meios
+    texto: "A loja ainda não tem nenhuma forma de pagamento activa, e por isso não consigo registar o pedido por aqui. Pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.sem_meios"
+
+  - id: vendedor_meio_nao_ha_outra
+    texto: "Este pedido não tem outra forma de pagamento. Se precisar de ajuda, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.nao_ha_outra"
+
+  - id: vendedor_meio_ja_nao_muda
+    texto: "Já não consigo mudar a forma de pagamento deste pedido. Se precisar de ajuda, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.ja_nao_muda"
+
+  - id: vendedor_meio_por_mudar
+    texto: "Não consegui mudar agora a forma de pagamento. Tente outra vez daqui a pouco, ou fale com um colega da loja."
+    accao_seguinte: "tentar outra vez, ou falar com um colega no botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_MEIOS.por_mudar"
+
+  - id: evento_pagamento_recebido
+    texto: "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\nO pedido está pago, e vamos prepará-lo."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO"
+
+  - id: evento_pagar_em_numerario_loja
+    texto: "Pague em numerário na loja, quando for levantar o seu pedido."
+    accao_seguinte: "pagar o valor da mesma mensagem, em numerário"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_NUMERARIO.numerario_loja"
+
+  - id: evento_pagar_em_numerario_entrega
+    texto: "Pague em numerário quando receber o seu pedido."
+    accao_seguinte: "pagar o valor da mesma mensagem, em numerário"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_NUMERARIO.numerario_entrega"
+
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"
@@ -541,6 +672,26 @@ textos:
     accao_seguinte: "pedir uma marcação ou informações"
     copias:
       - "services/agr/src/kamba_agr/verticais/servicos/nos.py#MSG_NAO_ENTENDI"
+
+  - id: servicos_marcacao_registada
+    texto: "A sua marcação ficou registada."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#_FRASE_DO_DESFECHO.confirmada"
+
+  # So quando o COM diz que o lembrete vai sair (KAM-438).
+  - id: servicos_aviso_prometido
+    texto: "Vai receber um aviso antes da hora."
+    parte_de: servicos_marcacao_registada
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#_PROMESSA_DO_AVISO"
+
+  # O corpo do *template* `lembrete_marcacao` e o da mensagem livre: sao o mesmo.
+  - id: servicos_lembrete_da_marcacao
+    texto: "Lembrete: tem marcação de {{1}} no dia {{2}} às {{3}}. Para remarcar ou cancelar, responda a esta mensagem."
+    accao_seguinte: "responder à mensagem para remarcar ou cancelar"
+    copias:
+      - "services/com/src/servicos/reminders/template.ts#CORPO_DO_TEMPLATE"
 
   # --- Pagamento por referencia (AGR) -------------------------------------------
   - id: pagamento_abertura

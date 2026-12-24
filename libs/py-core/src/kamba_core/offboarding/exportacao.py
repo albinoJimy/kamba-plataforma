@@ -101,10 +101,11 @@ from .contrato import (
 #: 1.4.0 (KAM-396): a coleccao `zonas_de_entrega`, e a taxa nas `encomendas`.
 #: 1.5.0 (KAM-397): a coleccao `pontos_de_levantamento`, e o ponto nas `encomendas`.
 #: 1.6.0 (KAM-404): as coleccoes `devolucoes` e `entradas_do_banco`.
+#: 1.7.0 (KAM-400): o meio de pagamento nas `encomendas`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.6.0"
+VERSAO_DO_MANIFESTO: Final = "1.7.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -154,7 +155,7 @@ COLECCOES: Final[Mapping[str, str]] = {
     "encomendas": """
       SELECT id, contact_id, numero_publico, estado, total_minor, currency,
              lines_snapshot, entrega_modo, entrega_zona_nome, entrega_minor,
-             levantamento_ponto_nome, paga_at, paga_via, entregue_at, deleted_at, criado_at
+             levantamento_ponto_nome, meio_pagamento, paga_at, paga_via, entregue_at, deleted_at, criado_at
         FROM platform.orders_mirror
        WHERE tenant_id = %s::uuid
        ORDER BY criado_at, id

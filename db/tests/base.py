@@ -842,6 +842,20 @@ TABELAS_PONTOS_DE_LEVANTAMENTO = ("pickup_points",)
 #: do banco (`bank_entries`, que o `kamba_app` associa por coluna e **ninguem apaga**).
 TABELAS_DEVOLUCOES_E_EXTRACTO = ("bank_entries", "refund_decisions")
 
+#: O que a revisao da fila de lembretes (KAM-438) acrescenta, pelo nome.
+#:
+#: Uma tabela: a fila (`reminders`, de tenant, RLS `FORCE` pela `tenant_iso`, FK
+#: para `tenants` e, pelo par, para `contacts`; o `kamba_app` le, insere e muda por
+#: coluna, e o `kamba_batch` le os vencidos e apaga na purga do encerramento).
+TABELAS_FILA_DE_LEMBRETES = ("reminders",)
+
+#: O que a revisao dos carrinhos guardados (KAM-393) acrescenta, pelo nome.
+#:
+#: Uma tabela: o carrinho que o cliente deixou (`saved_carts`, de tenant, RLS `FORCE`
+#: pela `tenant_iso`, FK para `tenants` e, pelo par, para `contacts` e `orders_mirror`;
+#: o `kamba_app` le, insere e muda por coluna, e o `kamba_batch` apaga na purga).
+TABELAS_CARRINHOS_GUARDADOS = ("saved_carts",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -873,13 +887,25 @@ TABELAS = tuple(
         + TABELAS_ZONAS_DE_ENTREGA
         + TABELAS_PONTOS_DE_LEVANTAMENTO
         + TABELAS_DEVOLUCOES_E_EXTRACTO
+        + TABELAS_FILA_DE_LEMBRETES
+        + TABELAS_CARRINHOS_GUARDADOS
     )
 )
 
+#: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393),
+#: que e o topo da cadeia desde ela.
+TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS = tuple(sorted(set(TABELAS) - set(TABELAS_CARRINHOS_GUARDADOS)))
+
+#: O que existe em `platform` antes da revisao da fila de lembretes (KAM-438).
+#: Deriva do de cima desde o KAM-393.
+TABELAS_ANTES_DA_FILA_DE_LEMBRETES = tuple(
+    sorted(set(TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS) - set(TABELAS_FILA_DE_LEMBRETES))
+)
+
 #: O que existe em `platform` antes da revisao das devolucoes e do extracto
-#: (KAM-404), que e o topo da cadeia desde ela.
+#: (KAM-404). Deriva do de cima desde o KAM-438.
 TABELAS_ANTES_DAS_DEVOLUCOES_E_EXTRACTO = tuple(
-    sorted(set(TABELAS) - set(TABELAS_DEVOLUCOES_E_EXTRACTO))
+    sorted(set(TABELAS_ANTES_DA_FILA_DE_LEMBRETES) - set(TABELAS_DEVOLUCOES_E_EXTRACTO))
 )
 
 #: O que existe em `platform` antes da revisao dos pontos de levantamento

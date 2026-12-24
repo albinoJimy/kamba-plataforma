@@ -12,9 +12,9 @@ no fim. **Escreve dois pontos da medicao na loja de ensaio** (cerca de um minuto
 **Fica um ponto ficticio na loja de ensaio** («Loja de ensaio»), se ela nao tiver nenhum: a flag do AGR precisa dele.
 
 **Limites.** As chamadas sao as que o painel e o Vendedor fazem ao COM, com a credencial do Pod do painel: a pagina nao
-se abre. **A conversa com o cliente nao se mede aqui**: a flag do AGR esta desligada ate o fundador aprovar os textos, e
-a medicao dela entra no PR que a ligar. Nao se confirma uma encomenda boa, porque uma encomenda criada nao se apaga: o
-ponto na encomenda mede-o o `db/tests_entrada/test_pontos_de_levantamento.py`, contra uma base real.
+se abre. A conversa com o cliente mede-a a `pontos-na-conversa`, que precisa do ponto que esta deixa. Nao se confirma
+uma encomenda boa, porque uma encomenda criada nao se apaga: o ponto na encomenda mede-o o
+`db/tests_entrada/test_pontos_de_levantamento.py`, contra uma base real.
 
 `python -m k3s_staging --root .. levantamento --ambiente staging --ssh <destino> --chave <chave>`.
 """

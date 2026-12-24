@@ -557,6 +557,11 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
     return GUIAO.replace("@ESPEC@", codificada)
 
 
+#: Os codigos com que nao se sabe se o guiao acabou no no: passou do tempo aqui, ou o `ssh` caiu (KAM-468).
+TEMPO_ESGOTADO = 124
+SEM_FIM_SABIDO = (TEMPO_ESGOTADO, 255)
+
+
 def correr_no_no(transporte: list[str], texto: str, tempo: float = 600, em_directo: bool = False) -> int:
     """Manda o guiao pela entrada. O que volta sao nomes e contagens; um erro do `ssh` passa redigido.
 
@@ -571,7 +576,7 @@ def correr_no_no(transporte: list[str], texto: str, tempo: float = 600, em_direc
         )
     except subprocess.TimeoutExpired:
         print("segredos: o no nao respondeu a tempo", file=sys.stderr)
-        return 1
+        return TEMPO_ESGOTADO
     sys.stdout.write(r.stdout or "")
     erros = [x for x in r.stderr.splitlines() if x.strip() and "post-quantum" not in x]
     sys.stderr.write("".join(redigir(x)[:300] + "\n" for x in erros[-15:]))

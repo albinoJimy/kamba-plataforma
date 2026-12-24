@@ -108,6 +108,8 @@ export async function registar(
       // KAM-397.
       levantamento_ponto_id: espelho.levantamento?.id ?? null,
       levantamento_ponto_nome: espelho.levantamento?.nome ?? null,
+      // KAM-400.
+      meio_pagamento: espelho.meioPagamento ?? null,
     },
     sufixo: DEVOLVE,
   });

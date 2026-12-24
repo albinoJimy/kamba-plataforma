@@ -74,7 +74,7 @@ ACEITES = ("sent", "delivered", "read")
 #: do consumidor: ele tranca a resposta numa ligacao e escreve o envio noutra, e ao contrario prendiam-se um ao outro
 #: sem a base o ver (`docs/evidencia/KAM-396.md`, §2).
 LIMPEZA = (
-    "agent_replies", "handoffs", "outbound_messages", "agent_messages", "media_assets", "quote_requests",
+    "agent_replies", "reminders", "saved_carts", "handoffs", "outbound_messages", "agent_messages", "media_assets", "quote_requests",
     "price_quotes", "consent_event", "contact_endpoints", "contact_deks", "contact_xtenant_pseudonym",
     "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmers", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
 )
@@ -578,8 +578,15 @@ def pods_de(deployment):
     return [l.strip() for l in feito.stdout.splitlines() if l.strip().startswith("pod/")] if feito.returncode == 0 else []
 
 
-def metricas():
-    """Os contadores de cada Pod dos tres processos que enviam, `{pod: texto}`; `None` quando um nao se leu."""
+def hora():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def metricas(horas=None):
+    """Os contadores de cada Pod dos tres processos que enviam, `{pod: texto}`; `None` quando um nao se leu.
+
+    `horas` recebe a hora a que cada Pod se leu: um a um, a volta inteira ja levou 30 s.
+    """
     linhas = {}
     for deployment in ESPEC["enviadores"]:
         pods = pods_de(deployment)
@@ -592,8 +599,46 @@ def metricas():
             if feito.returncode != 0:
                 return None
             linhas[pod] = feito.stdout
+            if horas is not None:
+                horas[pod] = hora()
     return linhas
 
+
+
+def recusas_no_registo(pod, deployment):
+    """A hora e o codigo de cada recusa que o Pod registou, logo a seguir a conta-la. Mais nenhum campo sai daqui."""
+    feito = kubectl("-n", ESPACO, "logs", pod, "-c", deployment,
+                    "--since=%ds" % (int(time.monotonic() - INICIO) + 60), tempo=60)
+    if feito.returncode != 0:
+        return None
+    vistas = []
+    for linha in feito.stdout.splitlines():
+        try:
+            registo = json.loads(linha)
+        except ValueError:
+            continue
+        if isinstance(registo, dict) and registo.get("outcome") in ("envio_recusado", "envio_a_corrigir"):
+            vistas.append([registo.get("ts"), registo.get("error_code")])
+    return vistas
+
+
+def prova_da_desistencia(antes, medidas, medir, contactos):
+    """O que decide uma jornada vermelha, escrito antes da limpeza: so horas, codigos e identificadores internos.
+
+    Uma leitura a mais, que **nao muda o veredicto**: se os contadores chegarem as recusas, a que faltava
+    contou tarde; se nao chegarem, perdeu-se. O registo de cada Pod diz a que horas ele contou cada uma.
+    """
+    medir()
+    leituras = [{"recusas_na_base": m[1], "contadas": m[2], "base_lida_em": m[4], "pods": {
+        pod: {"lido_em": m[3].get(pod), "subiu": contador(texto, "outbound_window_closed_total", "SEND_FAILED")
+              - contador(antes.get(pod, ""), "outbound_window_closed_total", "SEND_FAILED")}
+        for pod, texto in (m[0] or {}).items()}} for m in medidas]
+    linhas = sql("/*q:recusas*/ SELECT id, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), "
+                 "error_code::text FROM platform.outbound_messages WHERE contact_id IN (%s) AND state = 'failed' "
+                 "ORDER BY created_at;" % contactos)
+    emitir("prova da desistencia", False, leituras=leituras, a_ultima_e_so_prova=True,
+           recusas=[{"outbound_id": l[0], "criada_em": l[1], "codigo": l[2]} for l in linhas],
+           registo={pod: recusas_no_registo(pod, d) for d in ESPEC["enviadores"] for pod in pods_de(d)})
 
 
 def jornada_da_desistencia(antes):
@@ -606,25 +651,30 @@ def jornada_da_desistencia(antes):
     a zero e a medicao fica inconclusiva (e diz-se).
 
     KAM-457: uma recusa que caia entre a leitura dos contadores e a contagem na base esta numa e nao na
-    outra. A medicao inteira repete-se ate `ACERTO` segundos. **A ordem e de proposito**: contadores
-    primeiro, base depois. Ao contrario, uma recusa tardia que contasse tapava outra que nunca contou.
+    outra. A medicao inteira repete-se: uma vez pelo menos, e enquanto nao passarem `ACERTO`
+    segundos desde o inicio. **A ordem e de proposito**: contadores primeiro, base depois. Ao contrario, uma recusa tardia que contasse tapava outra que nunca contou.
     """
     contactos = ", ".join("'%s'" % c.contacto for c in clientes if c.contacto) or "NULL"
     medidas = []
 
     def medir():
-        depois = metricas()
+        horas = {}
+        depois = metricas(horas)
         falhadas = int(um("/*q:falhadas*/ SELECT count(*) FROM platform.outbound_messages WHERE contact_id IN (%s) "
                           "AND state = 'failed' AND error_code::text IN (%s);"
                           % (contactos, ", ".join("'%s'" % r for r in ESPEC["recusas"]))) or 0)
         lidos = antes is not None and depois is not None
         subiu = subida(antes, depois, "outbound_window_closed_total", "SEND_FAILED") if lidos else None
-        medidas.append((depois, falhadas, subiu))
+        medidas.append((depois, falhadas, subiu, horas, hora()))
         # Um `/metrics` por ler ou um Pod reiniciado nao se resolvem a espera: para logo, e diz-se.
         return subiu is None or subiu >= falhadas
 
-    esperar(medir, ACERTO)
-    depois, falhadas, subiu = medidas[-1]
+    # Pelo menos uma repeticao, por mais que a primeira demore: a 2026-12-24 ela levou os 30 s inteiros
+    # (cinco Pods, um a um), o prazo acabou com ela e a jornada ficou vermelha sem ter repetido.
+    fim = time.monotonic() + ACERTO
+    if not medir():
+        esperar(medir, fim - time.monotonic())
+    depois, falhadas, subiu = medidas[-1][:3]
     if antes is None or depois is None:
         emitir("desistencia com rasto", False, falhadas=falhadas, por_medir="um /metrics dos que enviam nao se leu")
         raise Falhou("o /metrics de um dos processos que enviam nao se leu")
@@ -635,6 +685,11 @@ def jornada_da_desistencia(antes):
     if subiu is None:
         raise Falhou("inconclusivo: um Pod dos que enviam reiniciou ou desapareceu a meio")
     if subiu < falhadas:
+        # A `limpar` apaga as linhas a seguir: sem isto, a falha de 2026-12-24 ficou por decidir duas vezes.
+        try:
+            prova_da_desistencia(antes, medidas, medir, contactos)
+        except Exception as erro:  # noqa: BLE001 - a prova que falhe nao muda o veredicto nem impede a limpeza
+            emitir("prova da desistencia", False, por_medir=type(erro).__name__)
         raise Falhou("P6: %d envio(s) recusados pela Graph e so %d contado(s) para o alerta" % (falhadas, subiu))
 
 
@@ -768,3 +823,4 @@ def argumentos(analisador) -> None:
     analisador.add_argument("--ambiente", required=True)
     analisador.add_argument("--ssh", required=True, help="o destino do ssh; nao se versiona")
     analisador.add_argument("--chave", type=Path, required=True)
+    analisador.add_argument("--reserva", help="o id de uma reserva que ja se tem (`reserva tomar`): mede dentro dela (KAM-468)")

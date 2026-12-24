@@ -175,6 +175,7 @@ def cart_build(deps: Dependencias):
     async def _carrinho(estado: dict[str, Any]) -> dict[str, Any]:
         if deps.varias_linhas:
             from .frases_do_carrinho import pedido_escrito
+            from .guardado import tratar_o_guardado
             from .linhas import (
                 escolher_ponto,
                 toque_do_carrinho,
@@ -183,6 +184,9 @@ def cart_build(deps: Dependencias):
                 tratar_toque,
             )
 
+            guardado = await tratar_o_guardado(deps, estado)
+            if guardado is not None:
+                return guardado
             ponto = toque_no_ponto(_botao_do_turno(estado)) if deps.pontos else None
             if ponto is not None:
                 return await escolher_ponto(deps, estado, ponto)
@@ -481,6 +485,8 @@ def _carrinho_da_proposta(
             # reenviar **igual**: mesma `intent_key`, uma encomenda.
             **rascunho,
             **_ponto_do_carrinho(proposta),
+            # KAM-400: os que se podem escolher. Sem a chave, o COM nao trata de meios.
+            **({"meios": proposta.data["meios"]} if "meios" in proposta.data else {}),
         },
         # Tambem sem ponto (KAM-397): o carrinho esta a espera, e «ver carrinho» ou «tira a
         # camisa» continuam a ser sobre ele. O `confirm_gate` e que nao o deixa confirmar.
@@ -571,6 +577,8 @@ async def _propor(
         rascunho = dict(rascunho, recusa_por_linha=True)
     if deps.pontos:
         rascunho = dict(rascunho, com_ponto=True)
+    if deps.meios:
+        rascunho = dict(rascunho, com_meios=True)
     return await _com_retry(
         lambda: _invocar(
             deps, estado, "propose_cart", {"items": itens}, rascunho=rascunho

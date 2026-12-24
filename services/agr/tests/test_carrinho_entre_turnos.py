@@ -697,7 +697,10 @@ class LojaManual:
         self.erro = erro
         self.pedidos: list[tuple[str, int]] = []
 
-    async def cobra_pela_manual(self, tenant_id: str, total_minor: int) -> bool:
+    async def cobra_pela_manual(
+        self, tenant_id: str, total_minor: int, *, escolhida: bool = False
+    ) -> bool:
+        del escolhida
         self.pedidos.append((tenant_id, total_minor))
         if self.erro is not None:
             raise self.erro

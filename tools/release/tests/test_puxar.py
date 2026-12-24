@@ -23,7 +23,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from k3s_staging import aplicar, yaml_estrito
+from k3s_staging import aplicar, reserva, yaml_estrito
+from k3s_staging.tests.cluster_falso import Cluster
 from release import cli, puxar
 from release import staging as release_staging
 from release.tests.apoio import COMMIT, RAIZ, digest, lock_com
@@ -64,6 +65,9 @@ class Mundo:
         #: O `data` que o *job* tinha gravado quando o `release staging` arrancou.
         self.no_staging: dict | None = None
         self.gravados: list[dict] = []
+        #: O ConfigMap da reserva (KAM-468), e o que ele dizia quando o `release staging` arrancou.
+        self.reservas = Cluster()
+        self.reserva_no_staging: dict | None = None
         self.atestacao_rc = 0
         self.staging = ("implantado", 0)
         self.pedidos: list[list[str]] = []
@@ -94,6 +98,8 @@ class Mundo:
             args = comando[comando.index("-n") + 2:]
             if args[:3] == ["get", "configmap", puxar.REGISTO]:
                 return self._r(0, json.dumps({"data": self.registo}) if self.registo is not None else "")
+            if reserva.NOME in args or args[0] == "create":
+                return self.reservas.kubectl(*args, entrada=entrada)
             if args[0] == "apply":
                 self.gravado = json.loads(entrada)
                 self.gravados.append(self.gravado)
@@ -105,6 +111,7 @@ class Mundo:
             assert ambiente["PYTHONPATH"] == str(Path(arvore) / "tools")
             if resto[0] == "staging":
                 self.no_staging = dict(self.registo or {})
+                self.reserva_no_staging = self.reservas.dados(reserva.NOME)
                 estado, codigo = self.staging
                 return self._r(codigo, "  - registo\n" + json.dumps({"estado": estado, "registo": []}))
             if resto[0] == "smoke-guarda":
@@ -179,12 +186,13 @@ class TestCaminho(Ensaio):
         self.assertEqual(guarda[guarda.index("--configuracao") + 1], "stg")
 
     def test_a_guarda_abortada_nunca_e_verde_e_nada_corre_depois(self):
-        """O teste negativo do criterio 6: depois da guarda so se grava o desfecho."""
+        """O teste negativo do criterio 6: depois da guarda so se grava o desfecho e se liberta a reserva (KAM-468)."""
         self.puxar()
         pedidos = self.mundo.pedidos
         guarda = next(i for i, p in enumerate(pedidos) if "smoke-guarda" in p)
         depois = pedidos[guarda + 1:]
-        self.assertEqual(len(depois), 1)
+        self.assertTrue(all(reserva.NOME in p for p in depois[1:]))
+        self.assertEqual(len([p for p in depois if "get" not in p]), 2)
         self.assertEqual(depois[0][0], "kubectl")
         self.assertIn("apply", depois[0])
         self.assertNotIn("verde", json.dumps(self.mundo.gravado))
@@ -668,6 +676,98 @@ class TestManifesto(unittest.TestCase):
             json.dumps([no("kamba-staging") | {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "alertmanager"}}}],
                        sort_keys=True): [("TCP", 9093)],
         })
+
+
+class TestReserva(Ensaio):
+    """KAM-468: com `staging` reservado, a instalação espera; e reserva-o enquanto corre."""
+
+    def medir(self, momento=AGORA) -> str:
+        return reserva.reservar_medicao(self.mundo.reservas.kubectl, "ramo-a", "carrinho", agora=momento)["id"]
+
+    def test_reservado_nao_escreve_nada_diz_de_quem_e_e_sai_0(self):
+        self.medir()
+        feitas = len(self.mundo.reservas.pedidos)
+        codigo, dito = self.puxar()
+        self.assertEqual(codigo, 0)
+        self.assertIn("reservado: medicao de ramo-a (carrinho), ate 2026-12-10T12:45:00Z", dito)
+        self.assertEqual(self.mundo.escritas(), [])
+        self.assertEqual(self.mundo.reservas.pedidos[feitas:], [("get", "configmap", reserva.NOME, "--ignore-not-found", "-o", "json")])
+        self.assertEqual((self.mundo.extraidas, self.mundo.alertas, self.mundo.registo), ([], [], None))
+
+    def test_depois_de_libertada_instala_a_que_a_etiqueta_diz_agora(self):
+        dono = self.medir()
+        self.assertEqual(self.puxar()[0], 0)
+        self.mundo.atestacoes = [envelope(predicado(corrida=9), sha="e" * 64)]
+        self.assertEqual(self.puxar()[0], 0)
+        reserva.libertar(self.mundo.reservas.kubectl, dono, AGORA)
+        self.puxar()
+        self.assertEqual((self.mundo.registo["corrida"], self.mundo.registo["staging"]), ("9", "implantado"))
+        self.assertEqual(len(self.mundo.extraidas), 1, "duas releases durante a reserva dão uma instalação")
+
+    def test_quem_mediu_e_morreu_nao_trava_para_sempre(self):
+        self.medir(AGORA - dt.timedelta(minutes=46))
+        self.puxar()
+        self.assertEqual(self.mundo.registo["staging"], "implantado")
+
+    def test_a_medicao_que_chega_durante_as_assinaturas_ganha(self):
+        self.mundo.reservas.antes_de_escrever = self.medir
+        codigo, dito = self.puxar()
+        self.assertEqual(codigo, 0)
+        self.assertIn("ficou reservado entretanto", dito)
+        self.assertEqual((self.mundo.gravados, self.mundo.no_staging), ([], None))
+
+    def test_a_instalacao_reserva_enquanto_corre_e_liberta_no_fim(self):
+        for estado in (("implantado", 0), ("revertido", 1)):
+            with self.subTest(estado=estado):
+                self.mundo.registo, self.mundo.staging = None, estado
+                self.puxar()
+                self.assertEqual(self.mundo.reserva_no_staging["tipo"], "instalacao")
+                self.assertTrue(reserva.activa(self.mundo.reserva_no_staging, AGORA))
+                self.assertFalse(reserva.activa(self.mundo.reservas.dados(reserva.NOME), AGORA))
+
+    def test_o_em_curso_que_nao_se_grava_liberta_na_mesma(self):
+        self.mundo.grava = 1
+        self.assertEqual(self.puxar()[0], 2)
+        self.assertFalse(reserva.activa(self.mundo.reservas.dados(reserva.NOME), AGORA))
+
+    def test_a_corrida_morta_deixa_a_reserva_e_a_release_seguinte_toma_a(self):
+        """O espaço pode estar misto, ou a outra corrida viva (um `Job` à mão): não se abre a quem mede."""
+        reserva.tomar(self.mundo.reservas.kubectl, reserva.INSTALACAO, "puxar", "commit", AGORA)
+        self.mundo.registo = {"digest": D, "corrida": "7", "commit": COMMIT, "staging": "em_curso"}
+        for codigo in (1, 0):
+            self.assertEqual(self.puxar()[0], codigo)
+            self.assertEqual(self.mundo.registo["staging"], "interrompida")
+            self.assertTrue(reserva.activa(self.mundo.reservas.dados(reserva.NOME), AGORA))
+        self.mundo.atestacoes = [envelope(predicado(corrida=9), sha="e" * 64)]
+        self.puxar()
+        self.assertEqual(self.mundo.registo["staging"], "implantado")
+
+    def test_a_reserva_que_sobrou_de_uma_instalacao_acabada_liberta_se(self):
+        self.mundo.registo = {"digest": D, "corrida": "7", "commit": COMMIT, "staging": "implantado"}
+        reserva.tomar(self.mundo.reservas.kubectl, reserva.INSTALACAO, "puxar", "commit", AGORA)
+        self.assertEqual(self.puxar()[0], 0)
+        self.medir()
+        self.assertEqual(self.puxar()[0], 0)
+        self.assertEqual(self.mundo.reservas.dados(reserva.NOME)["tipo"], "medicao", "a de quem mede não se toca")
+        self.assertTrue(reserva.activa(self.mundo.reservas.dados(reserva.NOME), AGORA))
+
+    def test_a_urgente_deixa_instalar_por_cima_de_quem_media(self):
+        self.medir()
+        reserva.tomar(self.mundo.reservas.kubectl, reserva.URGENTE, "ramo-b", "KAM-1", AGORA, commit="f" * 12)
+        self.assertEqual(self.puxar()[0], 0)
+        self.assertEqual(self.mundo.gravados, [], "espera pela correcção, e não gasta a urgente na release anterior")
+        reserva.tomar(self.mundo.reservas.kubectl, reserva.URGENTE, "ramo-b", "KAM-1", AGORA, commit=COMMIT[:12])
+        self.puxar()
+        self.assertEqual(self.mundo.registo["staging"], "implantado")
+        self.assertEqual(self.mundo.reservas.dados(reserva.NOME)["urgente_quem"], "ramo-b")
+
+    def test_a_conta_do_puxar_ja_tem_as_permissoes_que_a_reserva_pede(self):
+        documento = yaml_estrito.ler((RAIZ / "infra/k3s/release/puxar.yaml").read_text(encoding="utf-8"))
+        papel = next(o for o in documento["items"] if o["kind"] == "Role" and o["metadata"]["namespace"] == reserva.ESPACO)
+        verbos = next(r["verbs"] for r in papel["rules"] if r["resources"] == ["configmaps"])
+        self.assertEqual(verbos, ["get", "create", "patch", "delete"])
+        self.puxar()
+        self.assertLessEqual({p[0] for p in self.mundo.reservas.pedidos}, set(verbos))
 
 
 if __name__ == "__main__":

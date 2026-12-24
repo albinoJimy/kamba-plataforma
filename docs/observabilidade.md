@@ -128,7 +128,7 @@ A aritmética, porque é fácil de errar e eu errei-a: as 8 regras cobrem **4 da
 | Alerta | Sev. | §9.2 | Runbook | Nota |
 |---|---|---|---|---|
 | `ingress_parado` | P1 | linha 1 | RB-K01 | Só a metade de «0 mensagens > 10 min»; **não há sonda** |
-| `alvo_em_baixo` | P1 | **não** | RB-K01 | `up == 0`. Acrescentada: é o que apanha **uma** réplica morta de duas |
+| `alvo_em_baixo` | P1 | **não** | RB-K01 | `up == 0`, com leituras de menos de 60 s (KAM-463). Acrescentada: é o que apanha **uma** réplica morta de duas |
 | `fila_de_entrada_a_crescer` | P2 | linha 2 | RB-K03 | Mede **profundidade**, não a idade do mais antigo |
 | `fila_do_agente_a_crescer` | P2 | linha 2 | RB-K03 | Idem, do lado do AGR |
 | `latencia_de_resposta_alta` | P2 | linha 3 | RB-K03 | **Último** valor com guarda de trânsito, não um p95 |
@@ -319,3 +319,4 @@ Há uma verificação que lê o **texto servido** em vez do código: `services/a
 | 1.26 | Dezembro 2026 | KAM-418: o `esperados` do agregador passa a **13**, com o *gate* 4 partido em dois *jobs* (as partes e o que as junta). | Equipa KAMBÁ (redigido por agente) |
 | 1.27 | Dezembro 2026 | **KAM-449**: o anfitrião do HND, o `pay` e o `com-pagamentos` passam a ser raspados, e as linhas «Exposição» e «Recolha» do §1 deixam de copiar listas, que diziam três. As contagens do §2 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
 | 1.28 | Dezembro 2026 | **KAM-465**: a fila de mortos passa a dar alerta, com quatro regras; a linha da DLQ de pagamentos do §9.2 fica coberta. As contagens do §3 são do KAM-080 e não se remediram. | Equipa KAMBÁ (redigido por agente) |
+| 1.29 | Dezembro 2026 | **KAM-463**: o `alvo_em_baixo` só conta leituras com menos de 60 s, para um Pod já substituído não dar um P1 falso. | Equipa KAMBÁ (redigido por agente) |

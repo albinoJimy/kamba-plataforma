@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | **RB-K01** |
-| Versão | 1.2 |
+| Versão | 1.3 |
 | Cenário | A Cloud API da Meta não aceita envios, ou deixámos de receber *webhooks* |
 | Severidade | **P1** |
 | Alertas que o activam | `ingress_parado` (P1) e `alvo_em_baixo` (P1), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml). **Por escrever:** a metade «sonda falha 2×» do §9.2, que exige a sonda externa (D1/KAM-105) |
@@ -42,7 +42,7 @@ Quatro factos medidos que mudam o que este runbook consegue fazer hoje:
 | Alerta | Condição exacta | O que quer dizer |
 |---|---|---|
 | `ingress_parado` | `increase(gwy_requests_total[10m]) == 0` **ou** `absent(gwy_requests_total)`, entre as 06:00 e as 22:00 UTC (07:00–23:00 WAT) | Nenhum *webhook* contado em 10 min em horário comercial. **Não distingue** «a Meta não envia» de «o GWY não recebe» — o §2 distingue |
-| `alvo_em_baixo` | `up == 0` durante 2 min, para **qualquer** alvo | Um processo que o Prometheus **descobre** não responde ao `/metrics`. **Não apanha um contentor parado:** os alvos descobrem-se por DNS (`dns_sd_configs`), e uma réplica parada sai do DNS do Docker — medido a 2026-11-09 —, pelo que deixa de ter série `up` em vez de a ter a 0. O §2, ponto 1, conta os alvos por isso |
+| `alvo_em_baixo` | `up == 0` durante 2 min, com leituras de menos de 60 s, para **qualquer** alvo | Um processo que o Prometheus **descobre** não responde ao `/metrics`. **Não apanha um contentor parado:** os alvos descobrem-se por DNS (`dns_sd_configs`), e uma réplica parada sai do DNS do Docker — medido a 2026-11-09 —, pelo que deixa de ter série `up` em vez de a ter a 0. O §2, ponto 1, conta os alvos por isso |
 
 **O `alvo_em_baixo` não é só deste runbook.** Ler a etiqueta `job` e encaminhar:
 
@@ -236,3 +236,4 @@ correr** — em `prod` hoje não há: em `prod` o `entrada.ts` não arranca — 
 | 1.0 | Novembro 2026 | O *stub* do KAM-080 passa a runbook no modelo comum (**KAM-083**): encaminhamento do `alvo_em_baixo` por `job`, diagnóstico «nós contra a Meta» com comandos marcados, mitigação por ramo, critério de recuperação, e o texto à PME por aprovar. O §0 regista que o GWY do compose não arranca tal como está escrito | KAM-083 |
 | 1.1 | Novembro 2026 | **KAM-187**, integrado depois deste: a falta de consumidor da `wa-inbound` deixa de ser atribuída ao KAM-187, que pôs os quatro processos do `worker-canal` no compose; em `prod` continua, porque o `entrada.ts` não arranca (`../identidade.md` §8, linha 2) | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | **KAM-293:** o facto 1 do §0 deixa de dizer que o GWY não arranca: os três compose dão-lhe o que o arranque exige (o de `prod` pelo ficheiro de segredos do KAM-260). | Equipa KAMBÁ |
+| 1.3 | Dezembro 2026 | **KAM-463**: o `alvo_em_baixo` só conta leituras com menos de 60 s, para um Pod já substituído não dar um P1 falso. | Equipa KAMBÁ (redigido por agente) |

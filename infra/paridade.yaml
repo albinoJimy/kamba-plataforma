@@ -148,6 +148,15 @@ diferencas:
     credor: KAM-409
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_PONTOS_DE_LEVANTAMENTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-397: ligada só em `staging`, para medir, com textos que são proposta. Faltam a medição, a
+      ordem do fundador para produção, e um ponto em cada loja: sem ponto, uma loja não encomenda.
+    credor: KAM-397
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
     difere: só em staging
     estado: em_falta
@@ -239,6 +248,19 @@ diferencas:
     credor: KAM-390
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_CARRINHO_GUARDADO"
+      - "com:KAMBA_CARRINHO_GUARDADO"
+      - "com:KAMBA_LEMBRETE_DO_CARRINHO"
+      - "onboarding-web:KAMBA_CARRINHO_GUARDADO"
+      - "onboarding-web:KAMBA_LEMBRETE_DO_CARRINHO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-393: o carrinho guardado entre conversas e o lembrete dele. Falta medir em `staging`, aprovar
+      os textos e a ordem do fundador para produção; conta com o carrinho de vários artigos ligado.
+    credor: KAM-393
+  - eixo: variavel
+    nomes:
       - "com:COM_ZONAS_DE_ENTREGA"
       - "onboarding-web:COM_ZONAS_DE_ENTREGA"
     difere: só em staging
@@ -265,6 +287,16 @@ diferencas:
     razao: >-
       KAM-404: as do `com-reembolsos`, que produção não corre.
     credor: KAM-404
+  - eixo: variavel
+    nomes:
+      - "com:COM_MEIOS_DE_PAGAMENTO"
+      - "agr:KAMBA_MEIOS_DE_PAGAMENTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-400: os meios de pagamento que a loja activa e o cliente escolhe. É dinheiro: falta medir em
+      `staging`, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-400
   - eixo: variavel
     nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"
@@ -359,6 +391,15 @@ diferencas:
       proposta, e o fundador autorizou-o só para os dados sintéticos de `staging` (2026-12-02). As partições dos
       meses seguintes criam-se dentro dele, e por isso liga-se antes de haver dados reais.
     credor: KAM-071
+  - eixo: job
+    nomes:
+      - "lembretes"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
+      falar com clientes, e falta a vertical de Serviços ligada (KAM-435), sem a qual ninguém marca lembretes.
+    credor: KAM-438
   - eixo: rota
     nomes:
       - "https"

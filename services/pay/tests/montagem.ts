@@ -40,6 +40,8 @@ export async function montar(
     tecto?: bigint | null;
     estadoDaConta?: string;
     confirmacaoDono?: string;
+    /** O meio que o cliente escolheu (KAM-400). */
+    meio?: string;
     /** Sem a conta do facilitador (KAM-318). */
     semProxyPay?: boolean;
     /** Com a conta `manual`, e o `manual_max_minor` que a `ten_tecto` devolve. */
@@ -55,6 +57,7 @@ export async function montar(
     total_minor: 150_000n,
     confirmacao_dono: opcoes.confirmacaoDono ?? "nao_aplicavel",
     numero_publico: "K-0001",
+    meio_pagamento: opcoes.meio ?? null,
   });
   if (!opcoes.semProxyPay) base.estado.contas.push({
     id: CONTA,

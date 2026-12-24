@@ -62,7 +62,7 @@ KUBECTL = textwrap.dedent('''
         d["saida"].append([str(uuid.uuid4()), contacto, estado, codigo, agora(), chave or "resp:" + uuid.uuid4().hex])
         # `uma_sem_rasto`: so a primeira nunca conta.
         perdida = avaria == "uma_sem_rasto" and len(d["saida"]) == 1
-        if estado == "failed" and avaria != "sem_rasto" and not perdida:
+        if estado == "failed" and not avaria.startswith("sem_rasto") and not perdida:
             # Cada desistencia conta no Pod que enviou, a roda pelos seis: o consumidor, a entrada e
             # o HND, duas replicas cada. Uma G2 que lesse so um Pod via um sexto do que se contou.
             pods = ["pod/%s-%s" % (n, r) for n in ("worker-canal-consumidor", "worker-canal-entrada",
@@ -84,6 +84,13 @@ KUBECTL = textwrap.dedent('''
         # Duas replicas por servico, como a entrada e o HND em `staging`.
         nome = [a for a in args if a.startswith("app.kubernetes.io/name=")][0].split("=", 1)[1]
         print("pod/%s-a" % nome); print("pod/%s-b" % nome)
+    elif "logs" in args:
+        if avaria == "sem_rasto_nem_registo":
+            sys.exit(1)
+        print("linha solta que nao e JSON")
+        print(json.dumps({"ts": "2026-12-24T14:10:00.000Z", "outcome": "envio_recusado", "error_code": "100",
+                          "tenant_id": "SEGREDO-DO-REGISTO"}))
+        print(json.dumps({"ts": "2026-12-24T14:10:01.000Z", "outcome": "enviada", "msg_id": "SEGREDO-DO-REGISTO"}))
     elif any("/metrics" in a for a in args):
         # O `/metrics` de cada Pod que envia: cada um com o que contou. No `reinicio`, o 1.o Pod do
         # consumidor volta a zero entre o `antes` e o `depois`.
@@ -215,6 +222,10 @@ KUBECTL = textwrap.dedent('''
             print(sum(1 for _, c, s, cod, *_ in d["saida"] if c in ids and s == "failed" and cod in recusas))
             if cai and len(d["metricas_de"]) < 12:
                 saida(ids[0])
+        elif nome == "recusas":
+            for i, c, st, cod, t, _ in d["saida"]:
+                if c in ids and st == "failed":
+                    print("|".join([i, t, cod]))
         elif nome == "restante":
             print(sum(1 for c, _ in d["contactos"] if c in ids))
         guardar()
@@ -310,7 +321,7 @@ class TestGuiao(unittest.TestCase):
         (self.pasta / "kubectl.py").write_text(KUBECTL, encoding="utf-8")
         self.estado = self.pasta / "estado.json"
 
-    def correr(self, **ambiente: str) -> subprocess.CompletedProcess[str]:
+    def correr(self, acerto: int = 2, **ambiente: str) -> subprocess.CompletedProcess[str]:
         self.estado.write_text(json.dumps({
             "relogio": 0, "webhooks": [], "contactos": [], "por_bsuid": {}, "modo": {}, "consentiu": [],
             "respostas": [], "passagens": [], "saida": [], "consultas": [], "limpos": [], "chatwoot_apagados": [],
@@ -320,7 +331,7 @@ class TestGuiao(unittest.TestCase):
         configuracao = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
         texto = jornada.guiao("staging", [sys.executable, str(self.pasta / "kubectl.py")], configuracao)
         # O prazo da I1 encurta-se no ensaio: a avaria espera-o inteiro.
-        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("ACERTO = 30", "ACERTO = 2").replace("time.sleep(5)", "pass")
+        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("ACERTO = 30", f"ACERTO = {acerto}").replace("time.sleep(5)", "pass")
         texto = texto.replace("ESPERA_DOS_AVISOS = 180", "ESPERA_DOS_AVISOS = 1").replace("SOSSEGO = 30", "SOSSEGO = 0.5")
         return subprocess.run(
             [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=300,
@@ -412,6 +423,51 @@ class TestGuiao(unittest.TestCase):
         medidas = [p for p in traco if p["passo"] == "desistencia com rasto"][0]["medidas"]
         self.assertEqual([base - contadas for base, contadas in medidas], [1, 0])
         self.assertIn("os textos aprovados no HND", [p["passo"] for p in traco])
+
+    def test_uma_primeira_leitura_demorada_repete_na_mesma(self) -> None:
+        # A G2 de 2026-12-24, 14:06 UTC: a primeira leitura gastou o prazo todo, e nao houve segunda.
+        for avaria, codigo in (("tardia", 0), ("sem_rasto", 1)):
+            with self.subTest(avaria=avaria):
+                feito = self.correr(acerto=0, KAMBA_AVARIA=avaria)
+                self.assertEqual(feito.returncode, codigo, feito.stderr)
+                passo = [p for p in self.traco(feito) if p["passo"] == "desistencia com rasto"][0]
+                self.assertEqual(len(passo["medidas"]), 2)
+
+    def test_a_falha_escreve_a_prova_antes_de_limpar(self) -> None:
+        # 2026-12-24: a limpeza apagou duas vezes o que dizia se a recusa se perdeu ou contou tarde.
+        feito = self.correr(acerto=0, KAMBA_AVARIA="sem_rasto")
+        self.assertEqual(feito.returncode, 1)
+        traco = self.traco(feito)
+        passos = [p["passo"] for p in traco]
+        self.assertLess(passos.index("prova da desistencia"), passos.index("fim"))
+        passo, prova = (next(p for p in traco if p["passo"] == nome)
+                        for nome in ("desistencia com rasto", "prova da desistencia"))
+        # As leituras do veredicto e mais uma, que e so prova.
+        self.assertEqual(len(prova["leituras"]), len(passo["medidas"]) + 1)
+        for leitura in prova["leituras"]:
+            self.assertEqual((leitura["recusas_na_base"], leitura["contadas"]), (passo["falhadas"], 0))
+            self.assertRegex(leitura["base_lida_em"], r"^20\d\d-.*Z$")
+            self.assertEqual(len(leitura["pods"]), 6)
+            self.assertTrue(all(p["lido_em"] and p["subiu"] == 0 for p in leitura["pods"].values()))
+        self.assertEqual(len(prova["recusas"]), passo["falhadas"])
+        for recusa in prova["recusas"]:
+            self.assertEqual(sorted(recusa), ["codigo", "criada_em", "outbound_id"])
+        self.assertEqual(prova["registo"]["pod/worker-canal-hnd-a"], [["2026-12-24T14:10:00.000Z", "100"]])
+        # Do registo so saem a hora e o codigo; e nenhum destino sintetico.
+        self.assertNotIn("SEGREDO-DO-REGISTO", feito.stdout + feito.stderr)
+        self.assertNotRegex(json.dumps(prova), r"999\d{9}|KAMBA-JORNADA|wamid")
+
+    def test_sem_o_registo_dos_pods_a_falha_e_a_mesma(self) -> None:
+        # Sem o registo dos Pods a prova diz `null`, e a jornada continua vermelha pela mesma razao.
+        feito = self.correr(acerto=0, KAMBA_AVARIA="sem_rasto_nem_registo")
+        self.assertEqual(feito.returncode, 1)
+        self.assertIn("P6:", feito.stderr)
+        prova = next(p for p in self.traco(feito) if p["passo"] == "prova da desistencia")
+        self.assertEqual(set(prova["registo"].values()), {None})
+        self.assertEqual(len(self.lido()["limpos"]), 3)
+
+    def test_uma_jornada_verde_nao_escreve_a_prova(self) -> None:
+        self.assertNotIn("prova da desistencia", [p["passo"] for p in self.traco(self.correr())])
 
     def test_uma_recusa_tardia_nao_tapa_uma_que_nunca_contou(self) -> None:
         feito = self.correr(KAMBA_AVARIA="uma_sem_rasto")

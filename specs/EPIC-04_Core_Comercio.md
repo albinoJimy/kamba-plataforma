@@ -1485,6 +1485,9 @@ Testes: unit, integração com Outbound fake, contrato de templates, fuso. PR co
 
 ### Verificação dos Critérios de Aceitação
 
+*Nota de 2026-12-24 (KAM-438): a fila em memória, o `jobId` e o consumidor do `booking.created` que as linhas 1 e 4
+citam foram substituídos pela fila guardada na base; o que corre hoje está em `../docs/lembretes.md` §14.*
+
 Oito critérios, **cinco marcados**. Cada linha leva o nome do ensaio ou o comando e a saída de execução; nenhuma caixa é marcada por memória do trabalho feito. As três que ficam vazias têm a razão escrita e um credor que sobrevive à fusão.
 
 **Antes das linhas, a medição que mudou o âmbito deste ticket:** o contrato de `booking.reminder_due` **já existia por inteiro** em `refs/remotes/publico/main` — `v1` e `v2` em `contratos/eventos/booking.reminder_due/`, com exemplo cada, o espelho gerado em `libs/py-core/src/kamba_core/eventos/contratos.py` e em `packages/contracts/src/eventos.gerado.ts`, três menções no `canon/dicionario.yaml`, e a subscrição `booking.reminder_due` v1 em `registry/servicos.yaml`. Este ticket **não escreveu contrato nenhum**: o que entregou é a ligação. O inventário do que já existia está em [`../docs/lembretes.md`](../docs/lembretes.md) §2.

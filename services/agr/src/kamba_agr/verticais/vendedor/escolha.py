@@ -10,6 +10,7 @@ from ...escolhas import Aberta, Opcao, resolver
 from ...validador.render import PREFIXO_DE_PAGO
 from .apoio import Dependencias, _oferta_crua
 from .leitura import _COMPRA_DA_OFERTA, _SEM_ARTIGO, sem_acento_minusculo
+from .meios import escreveu_um_meio
 from .perguntas import opcoes_abertas
 from .quantidade import (
     POR_PERGUNTAR,
@@ -161,4 +162,6 @@ def opcoes_que_o_texto_escolhe(
 async def escolheu_por_escrito(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
     """Se a frase escolhe uma opcao do ecra: a guarda, que a ve sem a conversa, cede."""
     aberta = await opcoes_abertas(deps, estado)
-    return bool(opcoes_que_o_texto_escolhe(deps, estado, texto, aberta))
+    return escreveu_um_meio(deps, estado, aberta, texto) or bool(
+        opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
+    )

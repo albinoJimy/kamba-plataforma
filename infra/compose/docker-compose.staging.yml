@@ -714,12 +714,22 @@ services:
       # 2026-12-23. Ligada so em staging, para medir; prod espera. Conta com a jornada, e
       # com um COM que ja conheca o `recusa_por_linha` (#547).
       KAMBA_CARRINHO_DE_VARIAS_LINHAS: ligada
+      # KAM-393: o carrinho guardado entre conversas, com textos *proposta*. Ligada so em
+      # staging, para medir; prod espera. A mesma flag no `com`, que e quem o guarda, e so
+      # vale com a de cima.
+      KAMBA_CARRINHO_GUARDADO: ligada
       # KAM-458: o tradutor de escolhas, com os textos aprovados pelo fundador a 2026-12-24.
       # Ligada so em staging, para medir; prod espera. So vale com a jornada ligada.
       KAMBA_TRADUTOR_DE_ESCOLHAS: ligada
       # KAM-409: a consulta das encomendas por concluir. Ligada so em staging, para medir; os
       # textos sao proposta, e prod espera por eles e pela medicao.
       KAMBA_CONSULTA_DA_ENCOMENDA: ligada
+      # KAM-400: escolher e mudar o meio de pagamento. Ligada so em staging, para medir; os textos
+      # sao proposta. Liga-se depois da lista do `com`: sem ela nenhuma loja tem por onde receber.
+      KAMBA_MEIOS_DE_PAGAMENTO: ligada
+      # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
+      # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
+      KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
       # KAM-390: os esgotados no fim da pesquisa, menos o que melhor casa com a
       # pergunta. Ligada so em staging, para medir; prod espera.
       KAMBA_ESGOTADOS_NO_FIM: ligada
@@ -1003,11 +1013,17 @@ services:
       # `onboarding-web`, que mostra a pagina onde o dono as escreve.
       COM_ZONAS_DE_ENTREGA: "1"
       # KAM-397: os pontos de levantamento. A mesma flag no `onboarding-web`. A do agr
-      # (`KAMBA_PONTOS_DE_LEVANTAMENTO`) espera por um ponto na loja e pelos textos aprovados.
+      # e a `KAMBA_PONTOS_DE_LEVANTAMENTO`, e pede um ponto em cada loja activa.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.
       COM_REEMBOLSOS_DO_DONO: "1"
+      # KAM-400: os meios de pagamento que a loja pode ligar.
+      COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
+      # KAM-393: o carrinho guardado entre conversas e o lembrete dele. As mesmas duas no
+      # *job* `lembretes`, que o envia, e no `onboarding-web`; a primeira tambem no `agr`.
+      KAMBA_CARRINHO_GUARDADO: ligada
+      KAMBA_LEMBRETE_DO_CARRINHO: ligada
       # KAM-425: as definicoes da loja. A mesma flag nos tres servicos que as
       # gravam, mostram e cumprem: `com`, `onboarding-web` e `worker-canal-entrada`.
       # Sem uma loja a gravar nada, o comportamento e o da omissao.
@@ -1216,6 +1232,9 @@ services:
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
+      # KAM-393: as definicoes do carrinho guardado e do lembrete; as mesmas flags do `com`.
+      KAMBA_CARRINHO_GUARDADO: ligada
+      KAMBA_LEMBRETE_DO_CARRINHO: ligada
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       # KAM-223: o ambiente do cofre e os tres segredos da inscricao, sem os quais
       # o `server.ts` sai no arranque. **Obrigatorios**: um registo sem a chave

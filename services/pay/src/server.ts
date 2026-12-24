@@ -50,7 +50,7 @@ import { criarEfeito, criarNaDlq } from "./consumo.ts";
 import { type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
 import { agendarExpiracao } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
-import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase } from "./reconciliacao.ts";
+import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase, reconciliarLimpa } from "./reconciliacao.ts";
 import { adaptadorDoHook, encaminhador, type Lidos } from "./recepcao.ts";
 import { SQL_SEGREDOS_DA_CONTA } from "./sql.ts";
 import type { Sql } from "./worker.ts";
@@ -198,8 +198,20 @@ const adaptadorDaConta: DependenciasDaEmissao["adaptador"] = (conta, referencias
     referencias,
   });
 
+/** As lojas de cada volta, pela porta da base: só o tenant (decisão 2A do KAM-288). */
+async function lojasAReconciliar(): Promise<readonly string[]> {
+  const { rows } = await poolDaApp.query(SQL_LOJAS_A_RECONCILIAR, [proxypay.ID_PROXYPAY_RPS]);
+  return rows.map((linha) => String(linha.tenant_id));
+}
+
+// Um só reconciliador para a volta de 5 min, para a expiração e para a mudança de meio: é
+// ele que não deixa correr duas voltas sobre a mesma conta ao mesmo tempo, neste processo.
+const reconciliador =
+  rps === null ? null : reconciliadorNaBase({ lojas: lojasAReconciliar, transaccao, fila: rps, alertar });
+
 const dependenciasDoConsumo = {
   activo: rps !== null,
+  reconciliar: reconciliarLimpa(reconciliador),
   emissao: { transaccao, adaptador: adaptadorDaConta },
   relatar: (outcome: string) => log.info({ outcome }),
   alertar: (alerta: string) => alertar(alerta, {}),
@@ -226,16 +238,6 @@ const consumo =
         log: (dados) => log.info({ outcome: `consumo_${String(dados.desfecho)}` }),
       });
 
-/** As lojas de cada volta, pela porta da base: só o tenant (decisão 2A do KAM-288). */
-async function lojasAReconciliar(): Promise<readonly string[]> {
-  const { rows } = await poolDaApp.query(SQL_LOJAS_A_RECONCILIAR, [proxypay.ID_PROXYPAY_RPS]);
-  return rows.map((linha) => String(linha.tenant_id));
-}
-
-// Um só reconciliador para a volta de 5 min e para a expiração: é ele que não
-// deixa correr duas voltas sobre a mesma conta ao mesmo tempo, neste processo.
-const reconciliador =
-  rps === null ? null : reconciliadorNaBase({ lojas: lojasAReconciliar, transaccao, fila: rps, alertar });
 const pararReconciliacao =
   reconciliador === null ? () => undefined : reconciliador.agendar((erro) => log.excepcao(erro, "reconciliacao_falhou"));
 const pararExpiracao =

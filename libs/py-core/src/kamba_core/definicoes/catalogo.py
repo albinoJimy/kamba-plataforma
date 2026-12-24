@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.1.0"
+VERSAO: Final = "1.2.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -61,5 +61,44 @@ PRAZO_DA_DEVOLUCAO: Final = Inteiro(
     chave="pagamentos.prazo_devolucao_dias", unidade="dias", omissao=3, minimo=1, maximo=30
 )
 
+#: Se a loja lembra as marcacoes ao cliente (KAM-438).
+LEMBRAR_MARCACOES: Final = Booleano(chave="lembretes.marcacao", omissao=True)
+
+#: Quantas horas antes da marcacao sai o lembrete (KAM-438).
+ANTECEDENCIA_DO_LEMBRETE: Final = Inteiro(
+    chave="lembretes.marcacao_antecedencia_h", unidade="horas", omissao=24, minimo=2, maximo=72
+)
+
+#: Os meios por onde a loja recebe (KAM-400). Le-os o COM; aqui estao para a copia bater certo.
+PAGAMENTO_TRANSFERENCIA: Final = Booleano(chave="pagamento.transferencia", omissao=True)
+PAGAMENTO_MULTICAIXA_EXPRESS: Final = Booleano(chave="pagamento.multicaixa_express", omissao=True)
+PAGAMENTO_NUMERARIO_LOJA: Final = Booleano(chave="pagamento.numerario_loja", omissao=False)
+PAGAMENTO_NUMERARIO_ENTREGA: Final = Booleano(chave="pagamento.numerario_entrega", omissao=False)
+
+#: Quantos dias se guarda o carrinho que o cliente deixou a meio (KAM-393).
+CARRINHO_GUARDAR_DIAS: Final = Inteiro(
+    chave="carrinho.guardar_dias", unidade="dias", omissao=7, minimo=1, maximo=30
+)
+
+#: Se a loja lembra ao cliente o carrinho que ele deixou (KAM-393).
+CARRINHO_LEMBRAR: Final = Booleano(chave="carrinho.lembrar", omissao=True)
+
+#: Quantos minutos sem o cliente escrever ate ao lembrete do carrinho (KAM-393).
+CARRINHO_LEMBRAR_APOS: Final = Inteiro(
+    chave="carrinho.lembrar_apos_min", unidade="minutos", omissao=120, minimo=60, maximo=720
+)
+
 #: Todas, pela ordem da politica.
-CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO, PRAZO_DA_DEVOLUCAO)
+CATALOGO: Final[tuple[Definicao, ...]] = (
+    SILENCIO_DO_DONO,
+    PRAZO_DA_DEVOLUCAO,
+    LEMBRAR_MARCACOES,
+    ANTECEDENCIA_DO_LEMBRETE,
+    PAGAMENTO_TRANSFERENCIA,
+    PAGAMENTO_MULTICAIXA_EXPRESS,
+    PAGAMENTO_NUMERARIO_LOJA,
+    PAGAMENTO_NUMERARIO_ENTREGA,
+    CARRINHO_GUARDAR_DIAS,
+    CARRINHO_LEMBRAR,
+    CARRINHO_LEMBRAR_APOS,
+)

@@ -1282,6 +1282,26 @@ Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções sae
 **Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;
 e uma imagem com botões e mais de 1 024 caracteres sai como antes, porque a base recusa imagem com lista.
 
+**O carrinho guardado (KAM-393, atrás de `KAMBA_CARRINHO_GUARDADO`, desligada; só vale com o de várias linhas).** Cada mudança do
+carrinho guarda-se no COM (`carrinhos_guardados.py`), e passada a meia hora do *checkpoint* é de lá que ele volta
+(`vendedor/guardado.py`). Volta com uma saudação, com «o meu carrinho», com um botão antigo do carrinho e com um «Confirmar» já
+vencido, que **mostra e não cria**. Nunca se mostra o que se guardou: as linhas vão ao `propose-cart`, e o resumo leva o preço, o
+stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o cliente encomendou depois de lhe mexer, não volta.
+
+- **Quem saúda e pede outra coisa** recebe a outra coisa. Se juntar um artigo, começa um carrinho novo, que substitui o
+  guardado, e di-lo (`CARRINHO_SUBSTITUIDO`).
+- **Quem responde ao lembrete por escrito** («sim quero», «não, obrigado») é lido como se tocasse no botão, só com o lembrete a ser
+  a última coisa que recebeu. Nenhuma encomenda se cria por texto.
+- **«Larga o carrinho»** larga o que está à vista ou o guardado. «Não quero essa», sem carrinho à vista, não larga nada.
+- **O ponto de levantamento e o meio de pagamento** não se guardam: ao voltar perguntam-se outra vez. Um toque antigo num
+  ponto traz o carrinho com esse ponto; um toque antigo em «como quer pagar?» mostra-o e não cria.
+- **Guardar nunca tira a resposta.** Com o COM em baixo o carrinho da conversa continua bom, e a mudança seguinte volta a guardar.
+- **«Largar carrinho»**, no lembrete, larga o carrinho desse lembrete. Se o cliente já tem outro, mostra-lhe esse. Com o COM em baixo
+  não diz que largou, e com a encomenda por verificar diz isso.
+
+**Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a um «cancelar» deixa-o guardado, e
+ele pode voltar a oferecer-se ou a lembrar-se, com o botão de o largar.
+
 **«Cancelar» com uma encomenda registada (KAM-460).** O «cancelar», escrito ou tocado, larga o carrinho e lê no COM as encomendas
 por concluir do contacto (`Dependencias.encomendas_abertas`, uma porta e não uma *tool*: o modelo não entra). Se houver alguma, o
 `safe_reply` diz que continua registada, com até três referências, e oferece um colega. Se o cliente escreveu uma referência, fala-se só
@@ -1340,6 +1360,34 @@ SELECT t.id FROM platform.tenants t
 ```
 
 **Limites:** nada na máquina trava ligar a flag com lojas nessa lista; escrever só «Talatona» é uma pesquisa, salvo se o classificador ligado o desempatar.
+
+**O meio de pagamento (KAM-400, atrás de `KAMBA_MEIOS_DE_PAGAMENTO`, desligada).** Quem sabe que meios há é o COM, que os
+devolve no `propose-cart` e os confere no `create-order`:
+
+- **Com um só, usa-se e diz-se** no resumo. Com vários, o «Confirmar» pergunta «Como quer pagar?», em botões até três e em
+  lista com quatro, e **é o toque no meio que cria a encomenda** (`meio:{meio}:{cart_id}`). Escrever o nome de um meio mostra
+  os botões outra vez: por texto não se cria nada.
+- **Um meio desligado entretanto não cria**, e mostram-se os que há. Se o preço também mudou, volta primeiro o «Confirmar».
+- **Mudar de ideias é tocar noutro botão da mesma pergunta**, ou no «Mudar pagamento» da consulta do pedido
+  (`forma:{numero_publico}`). O COM grava a escolha e o serviço de pagamentos troca a cobrança; aqui só se diz que os dados
+  anteriores já não servem, com o «Retomar pagamento» ao lado: quem muda e volta atrás antes da troca não recebe outra
+  mensagem. Entre a escolha e a troca, os dados do meio antigo não se mandam. Depois do «paguei», ou com a cobrança vencida,
+  já não se muda.
+- **Só uma frase que é o nome de um meio responde à pergunta** («por transferência, por favor»). «Transferência feita» e «qual
+  é o IBAN?» seguem o caminho de sempre, e depois de encomendar a pergunta acabou.
+- **Se a primeira tentativa criou o pedido e não respondeu**, e o cliente toca noutro meio, diz-se com qual ficou registado e
+  dá-se o «Mudar pagamento».
+- **Em numerário não sai o IBAN**: a mensagem da cobrança leva o valor, o prazo e o pedido.
+- **O aviso de pago leva o pedido, o valor recebido e o estado**, lidos no COM. Sem um dos dois números sai o texto antigo.
+
+A mudança vai por uma porta das `Dependencias` (`meios_da_encomenda.py`) e não por uma tool: nenhum modelo a vê, só um toque
+a chama, e o COM confere o contacto. **Antes de ligar a flag num ambiente, contam-se as lojas sem nenhum meio activo**: deixam
+de registar encomendas, e o cliente fica com o botão do colega.
+
+**Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O prazo e a reserva de uma encomenda em
+numerário são do KAM-401, tal como o da transferência escolhida numa loja que também tem facilitador, e o pedido directo ao
+Multicaixa Express, sem referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
+cobra-se pela regra antiga; dura o que durar o carrinho.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2486,3 +2534,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.41 | 2026-12-24 | KAM-409 | §7-F: a consulta das encomendas por concluir, a retoma do pagamento e a lista do «paguei», atrás de flag desligada |
 | 1.42 | 2026-12-24 | KAM-397 | §7-F: o ponto de levantamento no carrinho, na confirmação e na informação da loja, atrás de flag desligada |
 | 1.43 | 2026-12-24 | KAM-460 | §7-F: a referência escrita sozinha a seguir ao «cancelar» escolhe o pedido, e já não vai à consulta |
+| 1.44 | 2026-12-24 | KAM-400 | §7-F: a escolha e a mudança do meio de pagamento, e o aviso de pago com o pedido e o valor, atrás de flag desligada |
+| 1.45 | 2026-12-24 | KAM-393 | §7-F: o carrinho guardado entre conversas (`carrinhos_guardados.py` e `vendedor/guardado.py`) e os botões do lembrete, atrás de flag desligada |

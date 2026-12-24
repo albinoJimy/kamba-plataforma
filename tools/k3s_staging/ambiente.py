@@ -110,6 +110,10 @@ PROD = Ambiente(
     },
     literais_dos_jobs={
         "KAMBA_ENV": "prod",
+        "KAMBA_LEMBRETES": "desligada",
+        "KAMBA_CARRINHO_GUARDADO": "desligada",
+        "KAMBA_LEMBRETE_DO_CARRINHO": "desligada",
+        "KAMBA_DEFINICOES_DA_LOJA": "desligada",
         # Uma so linha para a pilha toda: a da `configuracao.yaml` de `prod`.
         "KAMBA_DATA_CLASS": "${KAMBA_DATA_CLASS:?a configuracao de prod diz a classe dos dados}",
     },
@@ -118,6 +122,10 @@ PROD = Ambiente(
             "Apaga dados pelos prazos da politica de retencao, que ainda sao proposta; o fundador autorizou-a so para "
             "os dados sinteticos de staging (2026-12-02). Cria tambem as particoes dos meses seguintes: "
             "liga-se antes de haver dados reais, com a ordem dele."
+        ),
+        "lembretes": (
+            "KAM-438: fala com clientes, e ligar isso em producao e ordem do fundador. Sem a vertical de Servicos "
+            "ligada (KAM-435) ninguem marca lembretes, e a volta nao tinha o que fazer."
         ),
     },
     tudo_do_cofre=True,

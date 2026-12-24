@@ -9,10 +9,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PRAZO_DA_DEVOLUCAO, SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
+import { CATALOGO, SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
 
 import { CABECALHO_INTERNO, CABECALHO_TENANT } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
+import { meioDaDefinicao } from "../src/meios/index.ts";
 import { operacoesDasDefinicoes, SQL_GRAVAR_DEFINICAO } from "../src/definicoes/index.ts";
 import type { ClienteSql, ComTenant, Ctx } from "../src/port/index.ts";
 
@@ -62,10 +63,8 @@ test("a loja que nunca escolheu tem a omissão, e a primeira escolha é a versã
   assert.deepEqual(await b.operacoes.listar(ctx()), {
     tipo: "ok",
     valor: {
-      itens: [
-        { chave: CHAVE, valor: 30, versao: 0, daLoja: false, foraDoCatalogo: false },
-        { chave: PRAZO_DA_DEVOLUCAO.chave, valor: 3, versao: 0, daLoja: false, foraDoCatalogo: false },
-      ],
+      // KAM-400: sem a lista da plataforma, os meios de pagamento não aparecem.
+      itens: CATALOGO.filter((d) => meioDaDefinicao(d.chave) === undefined).map((d) => ({ chave: d.chave, valor: d.omissao, versao: 0, daLoja: false, foraDoCatalogo: false })),
     },
   });
   assert.deepEqual(await b.operacoes.alterar(ctx(), { chave: CHAVE, valor: 60, versao: 0 }), {

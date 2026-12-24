@@ -631,6 +631,16 @@ describe("R-07 — cod sem pagamento repetido", () => {
     assert.deepEqual(daRegra(avaliar(foto({ cobrancas })), "R-07"), []);
   });
 
+  it("nao dispara: as que o cliente trocou por outro meio (KAM-400)", () => {
+    const outra = (n: number) => `bbbbbbbb-0000-4000-8000-00000000010${n}`;
+    const cobrancas = [1, 2, 3].flatMap((n) => [
+      { ...cod("cancelada"), orderId: outra(n) },
+      { ...cod("emitida"), orderId: outra(n), metodo: "manual", criadoEm: haMinutos(5) },
+    ]);
+    assert.deepEqual(daRegra(avaliar(foto({ cobrancas })), "R-07"), []);
+    assert.equal(daRegra(avaliar(foto({ cobrancas: cobrancas.filter((c) => c.metodo === "cod") })), "R-07").length, 1);
+  });
+
   it("nao dispara: tres cobrancas cod que estao activas", () => {
     // `iniciada`, `emitida` e `aguarda_cliente` nao sao *no-show*: sao
     // cobrancas em curso, e contá-las fazia da regra uma contagem de vendas.

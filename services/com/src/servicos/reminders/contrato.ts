@@ -34,13 +34,11 @@
  * * o **gate de consentimento** é o KAM-022: a vista `consent_actual`, o
  *   `SQL_ESTADO` e o `estadoDoConsentimento`. Este módulo chama-os.
  *
- * ## Os dois números são *proposta*, e estão aqui e não no DDL
+ * ## O mínimo é *proposta*, e a antecedência é da loja
  *
- * A antecedência de 24 h e o mínimo de 2 h vêm do critério 1, que os marca
- * *proposta* e «por tenant». Ficam em constantes com a unidade no nome, pela
- * razão que o `TTL_DO_HOLD_MS` do KAM-047 escreveu: um número no `CHECK` de uma
- * coluna obriga a uma revisão de base de dados para o calibrar. O «por tenant»
- * é o passo seguinte e tem credor — ver `ANTECEDENCIA_MS`.
+ * A antecedência vem da definição `lembretes.marcacao_antecedencia_h` (KAM-438),
+ * com a omissão no catálogo do KAM-425. O mínimo de 2 h fica em constante, com a
+ * unidade no nome.
  */
 
 import { IDIOMA_BASE } from "@kamba/core-ts/outbound";
@@ -97,19 +95,6 @@ export interface BookingReminderDue {
  * enviada não deve ser reenviada por se ter mudado um número.
  */
 export const ETIQUETA_DA_ORDEM = "T-24h";
-
-/**
- * A antecedência do lembrete: **24 h, *proposta***.
- *
- * O critério 1 escreve «`inicio − 24 h` (valor *proposta*, por tenant)». O
- * valor está aqui; o **por tenant** não está, e a caixa fica por isso — ler um
- * valor por tenant precisa de uma coluna que nenhuma revisão tem (a `0007` dá
- * `tenants.fuso_horario` e os limites de `entitlements.limites`, nenhum deles
- * uma antecedência de lembrete), e acrescentá-la é uma revisão de esquema que
- * este ticket não tem. Credor: **KAM-055**, dono da cadeia Alembic nesta volta,
- * ou o ticket que calibrar o número com dados do Piloto.
- */
-export const ANTECEDENCIA_MS = 24 * 60 * 60 * 1_000;
 
 /**
  * Quanto tempo tem de faltar para o início para um lembrete tardio valer a
@@ -351,6 +336,11 @@ export interface PortaDeSaida {
     readonly idempotencyKey: string;
     readonly corpo:
       | { readonly tipo: "texto"; readonly texto: string }
+      | {
+          readonly tipo: "botoes";
+          readonly texto: string;
+          readonly botoes: readonly { readonly id: string; readonly titulo: string }[];
+        }
       | {
           readonly tipo: "template";
           readonly nome: string;

@@ -126,7 +126,15 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: nos nem arestas novos.
 #: **1.13.1:** a referencia escrita a seguir ao «cancelar» diz que pedido se quer cancelar, e ja nao
 #: vai a consulta (KAM-460, medido no telefone); *patch*, como a 1.8.1.
-VERSAO_DO_GRAFO: Final = "1.13.1"
+#: **1.14.0:** o meio de pagamento acrescenta as chaves `meios` e `encomenda_id` ao `cart`, os
+#: dois avisos dele e os toques `meio:{meio}:{cart_id}` e `forma:…`, atras da flag
+#: `KAMBA_MEIOS_DE_PAGAMENTO` (KAM-400). Um *checkpoint* de antes le-se sem elas. Sem nos nem
+#: arestas novos: a pergunta toma a 23, e mudar o meio de um pedido registado a de retomar.
+#: **1.15.0:** o carrinho guardado acrescenta as chaves `guardado_id`, `retomado_em`,
+#: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
+#: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
+#: novos.
+VERSAO_DO_GRAFO: Final = "1.15.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -306,6 +314,9 @@ FALHA_DE_MOMENTO: Final = "FALHA_DE_MOMENTO"
 #: * `CARRINHO_CHEIO` — o artigo novo passava o `MAXIMO_DE_LINHAS_DO_CARRINHO`;
 #: * `CARRINHO_POR_ACTUALIZAR` — o COM nao respondeu, e o carrinho anterior fica. **Nao e um
 #:   `UPSTREAM_*`**: esse vai a uma pessoa pela aresta 22;
+#: * `CARRINHO_GUARDADO` — o carrinho que o cliente deixou noutra conversa voltou (KAM-393);
+#: * `CARRINHO_SUBSTITUIDO` — o artigo novo comecou outro, e o guardado deixou de contar (KAM-393);
+#: * `ARTIGO_FORA_DA_LOJA` — o carrinho voltou sem um artigo que ja nao se pode nomear (KAM-393);
 #: * `ARTIGO_RETIRADO` e `ARTIGO_RETIRADO_SEM_STOCK` — o COM recusou uma linha que la estava.
 MUDAR_O_QUE: Final = "MUDAR_O_QUE"
 CONTINUAR_A_COMPRAR: Final = "CONTINUAR_A_COMPRAR"
@@ -319,6 +330,9 @@ CARRINHO_CHEIO: Final = "CARRINHO_CHEIO"
 CARRINHO_POR_ACTUALIZAR: Final = "CARRINHO_POR_ACTUALIZAR"
 ARTIGO_RETIRADO: Final = "ARTIGO_RETIRADO"
 ARTIGO_RETIRADO_SEM_STOCK: Final = "ARTIGO_RETIRADO_SEM_STOCK"
+CARRINHO_GUARDADO: Final = "CARRINHO_GUARDADO"
+CARRINHO_SUBSTITUIDO: Final = "CARRINHO_SUBSTITUIDO"
+ARTIGO_FORA_DA_LOJA: Final = "ARTIGO_FORA_DA_LOJA"
 AVISOS_DO_CARRINHO: Final = (
     MUDAR_O_QUE,
     CONTINUAR_A_COMPRAR,
@@ -332,6 +346,9 @@ AVISOS_DO_CARRINHO: Final = (
     CARRINHO_POR_ACTUALIZAR,
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
+    CARRINHO_GUARDADO,
+    CARRINHO_SUBSTITUIDO,
+    ARTIGO_FORA_DA_LOJA,
 )
 
 #: Os do ponto de levantamento (KAM-397), so com a flag dele. Nascem do `levantamento` que o COM
@@ -352,6 +369,16 @@ AVISOS_DO_LEVANTAMENTO: Final = (
     LOJA_SEM_PONTOS,
     PONTO_POR_LER,
 )
+
+#: Os do meio de pagamento (KAM-400), so com a flag dele:
+#:
+#: * `MEIO_POR_ESCOLHER` — o cliente confirmou e a loja tem mais do que um: pergunta-se;
+#: * `MEIO_INDISPONIVEL` — o escolhido foi desligado entretanto: mostram-se os de agora.
+#:
+#: Uma loja sem nenhum nao precisa de aviso: o `compose` le-o no `cart`.
+MEIO_POR_ESCOLHER: Final = "MEIO_POR_ESCOLHER"
+MEIO_INDISPONIVEL: Final = "MEIO_INDISPONIVEL"
+AVISOS_DO_MEIO: Final = (MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL)
 
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao
 #: tem: mostram-se as opcoes outra vez, sem adivinhar.
@@ -400,6 +427,7 @@ AVISOS: Final = (
     QUANTIDADE_ACIMA_DO_MAXIMO,
     *AVISOS_DO_CARRINHO,
     *AVISOS_DO_LEVANTAMENTO,
+    *AVISOS_DO_MEIO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,

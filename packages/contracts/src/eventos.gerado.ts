@@ -311,6 +311,18 @@ export interface PayloadOrderPaidV2 {
   readonly paga_via: "provider_autenticado" | "manual_auditado" | "cod_manual";
 }
 
+/** Payload de `order.payment_method_changed` v1. */
+export interface PayloadOrderPaymentMethodChanged {
+  readonly order_id: string;
+  readonly meio: "transferencia" | "multicaixa_express" | "numerario_loja" | "numerario_entrega";
+}
+
+/** Payload de `order.payment_method_changed` v2. */
+export interface PayloadOrderPaymentMethodChangedV2 {
+  readonly order_id: string;
+  readonly meio: "transferencia" | "multicaixa_express" | "numerario_loja" | "numerario_entrega";
+}
+
 /** Payload de `order.refund_requested` v1. */
 export interface PayloadOrderRefundRequested {
   readonly order_id: string;
@@ -1014,6 +1026,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["currency", "order_id", "paga_via", "valor_minor"],
         permitidos: ["currency", "order_id", "paga_via", "valor_minor"],
+      },
+    },
+  },
+  "order.payment_method_changed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["meio", "order_id"],
+        permitidos: ["meio", "order_id"],
+      },
+      2: {
+        obrigatorios: ["meio", "order_id"],
+        permitidos: ["meio", "order_id"],
       },
     },
   },

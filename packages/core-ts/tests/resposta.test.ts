@@ -76,6 +76,7 @@ interface Linha {
   lista_titulo: string | null;
   turno_iniciado_em: Date | null;
   entregue_at: Date | null;
+  validade_ate: Date | null;
 }
 
 /** As linhas da `agent_replies`, e as instruções que chegaram. */
@@ -101,6 +102,7 @@ class BaseFalsa {
       lista_titulo: null,
       turno_iniciado_em: new Date("2026-11-19T11:59:58Z"),
       entregue_at: null,
+      validade_ate: null,
       ...sobrepor,
     };
     this.linhas.push(linha);
@@ -148,6 +150,8 @@ class BaseFalsa {
           ...(sql.includes("r.lista, r.lista_titulo") ? { lista: l.lista, lista_titulo: l.lista_titulo } : {}),
           turno_iniciado_em: l.turno_iniciado_em,
           entregue_at: l.entregue_at,
+          // KAM-438: só com a coluna no texto da instrução.
+          ...(sql.includes("r.validade_ate") ? { validade_ate: l.validade_ate } : {}),
           channel_id: CANAL,
           phone_number_id: "109876543210987",
         }));
@@ -472,6 +476,27 @@ describe("efeitoDoOutbound", () => {
     await efeitoDoOutbound(saida.enviar, { aoTratar: (d) => desfechos.push(d) })(bd, envelope(payload(linha)));
     assert.equal(saida.pedidos.length, 0);
     assert.deepEqual(desfechos, ["ja_entregue"]);
+  });
+
+  it("uma resposta fora da validade não sai, nem por um reenvio que chegou tarde (KAM-438)", async () => {
+    const limite = new Date("2026-11-10T09:00:00.000Z");
+    for (const [agora, desfecho, enviados] of [
+      [limite, "caducada", 0],
+      [new Date(limite.getTime() + 60_000), "caducada", 0],
+      [new Date(limite.getTime() - 1), "enviada", 1],
+    ] as const) {
+      const bd = new BaseFalsa();
+      const linha = bd.nova({ validade_ate: limite });
+      const saida = outbound();
+      const desfechos: DesfechoDaResposta[] = [];
+      await efeitoDoOutbound(saida.enviar, { aoTratar: (d) => desfechos.push(d), agora: () => agora })(
+        bd,
+        envelope(payload(linha)),
+      );
+      assert.equal(saida.pedidos.length, enviados);
+      assert.deepEqual(desfechos, [desfecho]);
+      assert.equal(linha.entregue_at === null, enviados === 0);
+    }
   });
 
   it("uma recusa do Outbound é desfecho: não lança e não marca entregue", async () => {

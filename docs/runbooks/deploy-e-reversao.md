@@ -329,7 +329,8 @@ pacotes mudados registam-se no bloco do KAM-328.
 
 ### 6.4 O *job* que puxa (KAM-328, segunda volta)
 
-**O que corre sozinho.** Em cada `push` para `main`, o *workflow*
+**O que corre sozinho.** Em cada `push` para `main` que toque pelo menos um ficheiro fora de
+`docs/`, `specs/` e do `README.md` da raiz (KAM-467), o *workflow*
 `.github/workflows/release.yaml` faz o seguinte:
 
 1. constrói as sete imagens nossas e publica-as por *digest*, com o `${{ github.token }}`;
@@ -355,12 +356,64 @@ No cluster, um `CronJob` no espaço `kamba-release` corre o `python -m release p
    Alertmanager de `staging`.
 
 Um *digest* já tentado não se repete, nem depois de uma falha transitória: para repetir,
-apaga-se a chave `digest` desse `ConfigMap`, ou faz-se um *push* novo. Uma atestação com a
+apagam-se as chaves `digest` **e** `corrida` desse `ConfigMap` (só com a `digest`, a frescura
+recusa a mesma corrida), ou faz-se um *push* novo que não seja só de documentação. Uma atestação com a
 `corrida` do *workflow* abaixo da última gravada recusa-se: mover a etiqueta `staging` para uma
 release antiga não a reimplanta. Antes da primeira escrita, o *job* grava `staging: em_curso`.
 Se o Pod morrer a meio (o `activeDeadlineSeconds`, um nó que cai), o *job* seguinte encontra-o,
 não repete nada, grava `interrompida` e emite o `reversao_falhou` com a anotação `causa`: o
 espaço pode estar misto, e o procedimento é o do §4.2.
+
+**Quem mede reserva `staging`, e a instalação espera (KAM-468).** O `ConfigMap` `kamba-reserva` de
+`kamba-staging` diz de quem é `staging` e até quando. Cada medição do `python -m k3s_staging` reserva-o ao começar e
+liberta-o no fim. Enquanto a reserva durar, o *job* não escreve nada, diz quem a tem e sai com 0; na
+corrida seguinte instala só a *release* mais nova. Uma instalação reserva da mesma maneira, e uma
+medição que chegue a meio recusa. A reserva de uma medição caduca ao fim de 45 minutos, no máximo 60
+(*proposta*); uma ilegível, ou com a hora no futuro, não bloqueia.
+
+Um teste à mão também pode reservar. O `tomar` imprime o `id` com que se renova e se liberta:
+
+```bash
+python -m k3s_staging --root .. reserva ver      --ambiente staging --ssh <nó> --chave <chave>
+python -m k3s_staging --root .. reserva tomar    … --quem <ramo> --motivo "teste no telefone" --minutos 30
+python -m k3s_staging --root .. reserva renovar  … --id <id>
+python -m k3s_staging --root .. reserva libertar … --id <id>
+```
+
+Uma medição corrida com `--reserva <id>` usa essa reserva, renova-a e não a liberta. Sem essa opção, recusa,
+também a quem reservou. Se o `ssh` cair ou a medição for interrompida, `staging` fica reservado até
+caducar, porque o guião pode continuar vivo no nó.
+
+**Correcção urgente com a reserva activa.** Funde-se a correcção e corre-se
+`reserva urgente … --commit <commit da fusão> --quem <ramo> --motivo "<ticket e razão>"`. A reserva passa para a
+instalação desse commit durante 30 minutos: o *job* não a gasta na *release* anterior, e ninguém começa a
+medir entretanto. A medição interrompida acaba com erro. Se outra fusão entrar por cima, repete-se com o commit novo. O
+`ConfigMap` guarda o último uso (`urgente_quem`, `urgente_motivo`, `urgente_hora`), e quem o usou
+escreve-o na evidência do ticket da correcção. Não interrompe uma instalação que já começou.
+
+A reserva só trava o *job*. O `aplicar` e o `release staging` (§3.1) corridos à mão não a lêem: antes deles,
+`reserva ver`. Uma medição que os apanhe vê as imagens mudadas e acaba com erro. Uma instalação que
+morreu a meio deixa a reserva até caducar, no máximo duas horas: não se mede sobre um espaço misto, e a
+*release* seguinte toma-a.
+Só vale depois de a imagem do *job* ser instalada outra vez, porque ele não se actualiza a si próprio.
+
+**Uma fusão só de documentação não instala (KAM-467).** Nada desses caminhos entra numa imagem
+nem na árvore que o *runner* executa, e o `tools/release/tests/test_so_documentacao.py`
+prende a lista a isso. Duas consequências para quem opera: o commit gravado no `ConfigMap`
+`kamba-release` pode ficar atrás da `main` sem haver nada por instalar, e um *push* só de
+documentação já não serve para repetir uma release falhada. Se a falha foi no *workflow*, antes de
+mover a etiqueta, repete-se essa corrida no separador *Actions* («Re-run failed jobs»), que
+continua a ser um `push`. Se foi no cluster, apagam-se as duas chaves, como acima. O
+`workflow_dispatch` **não** serve: publica e assina, mas não move a etiqueta `staging`.
+
+Para saber se o atraso é só de documentação, confirma-se que o `ConfigMap` diz `staging: implantado`
+(o `commit` grava-se também nas tentativas que falharam) e compara-se esse `commit` com a `main`.
+Sem saída, `staging` tem tudo o que há por instalar:
+
+```bash
+git fetch origin main
+git diff --name-only <commit do ConfigMap> origin/main -- . ':(exclude)docs' ':(exclude)specs' ':(exclude)README.md'
+```
 
 **O que só a `main` mede.** Em PR, o *workflow* corre quando muda ele próprio,
 `infra/release/`, `db/migrations/` ou `tools/release/` (KAM-336). Aí mede as revisões que o
@@ -416,3 +469,5 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 0.9 | Dezembro 2026 | O KAM-423 no §3.1: antes do `apply`, a sonda que muda de tipo troca-se por JSON patch, porque o `rollout undo` a deixa a outro gestor; decisão do fundador de 2026-12-22, «Patch da sonda (1)» | Equipa KAMBÁ |
 | 1.0 | Dezembro 2026 | O KAM-424 no §3.1: a espera do `rollout status` é por réplica; decisão do fundador de 2026-12-22, «ESPERA_S por réplica» | Equipa KAMBÁ |
 | 1.1 | Dezembro 2026 | O KAM-459 no §3.1: o `com` troca-se sem parar, e a espera pela base usa a imagem do `postgres`, para uma release não trocar o Chatwoot nem o LiteLLM sem eles terem mudado | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | O KAM-467 no §6.4: uma fusão só com `docs/`, `specs/` e o `README.md` da raiz não publica nem instala em `staging`; como se lê o atraso e como se repete uma release falhada | Equipa KAMBÁ |
+| 1.3 | Dezembro 2026 | O KAM-468 no §6.4: a reserva de `staging`, com prazo, entre quem mede e o *job* que instala, e como se instala uma correcção urgente | Equipa KAMBÁ |

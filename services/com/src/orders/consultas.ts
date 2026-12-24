@@ -48,7 +48,7 @@ export const SQL_LER = `
          contact_id, origem, entrega_modo, expira_at, paga_at, paga_via,
          entregue_at, entrega_confirmada_por, confirmacao_dono, lines_snapshot,
          entrega_zona_id, entrega_zona_nome, entrega_minor,
-         levantamento_ponto_id, levantamento_ponto_nome, criado_at
+         levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, criado_at
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -528,7 +528,7 @@ export const SQL_ENCOMENDA_DA_CHAVE = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          confirmacao_dono, lines_snapshot,
          entrega_zona_id, entrega_zona_nome, entrega_minor,
-         levantamento_ponto_id, levantamento_ponto_nome, criado_at
+         levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, criado_at
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND intent_key = $2 AND deleted_at IS NULL
 `;

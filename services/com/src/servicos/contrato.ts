@@ -174,6 +174,26 @@ export interface Confirmacao {
   readonly confirmou: boolean;
   /** `null` quando esta chamada não emitiu (porque outra já tinha emitido). */
   readonly eventoId: string | null;
+  /**
+   * `true` quando o cliente vai receber um aviso antes da hora (KAM-438): só com ele
+   * a `true` se pode prometer. A chamada repetida diz o mesmo que a primeira.
+   */
+  readonly lembrete: boolean;
+}
+
+/** A marcação nova de uma remarcação, com a mesma promessa da `Confirmacao`. */
+export interface Remarcacao extends Marcacao {
+  readonly lembrete: boolean;
+}
+
+/**
+ * Os lembretes das marcações (KAM-438), na transacção de quem marca: uma marcação que
+ * não gravou não deixa lembrete, e um cancelamento que não gravou não tira nenhum.
+ */
+export interface PortaDosLembretes {
+  marcar(cliente: ClienteSql, tenantId: string, marcacao: Marcacao, agora: Date): Promise<void>;
+  desmarcar(cliente: ClienteSql, tenantId: string, bookingId: string): Promise<void>;
+  prometido(cliente: ClienteSql, tenantId: string, marcacao: Marcacao): Promise<boolean>;
 }
 
 /**
@@ -336,6 +356,8 @@ export interface Dependencias {
   readonly comTenant: ComTenant;
   readonly emitirBookingCreated: EmitirBookingCreated | null;
   readonly emitirBookingCancelled: EmitirBookingCancelled | null;
+  /** `null` com `KAMBA_LEMBRETES` por ligar: nada se marca e nada se promete. */
+  readonly lembretes: PortaDosLembretes | null;
   /** O relógio, injectável para que os testes de TTL não durmam. */
   readonly agora?: () => Date;
 }
@@ -368,7 +390,7 @@ export interface ServicosModule {
     ctx: Ctx,
     bookingId: string,
     slotId: string,
-  ): Promise<Resultado<Marcacao>>;
+  ): Promise<Resultado<Remarcacao>>;
   getBooking(ctx: Ctx, bookingId: string): Promise<Resultado<Marcacao>>;
   /** O varrimento do critério 3. Devolve quantos holds libertou. */
   expireHolds(ctx: Pick<Ctx, "tenantId">): Promise<number>;

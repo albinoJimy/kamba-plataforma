@@ -122,12 +122,14 @@ class ComDaLoja(test_com.ComDeEnsaio):
 
 class ComVariasLinhas(unittest.TestCase):
     PORTAS: dict[str, Any] = {"varias_linhas": True, "jornada": True}
+    #: O duplo desta classe de ensaios; sem ele, o `ComDaLoja` deste modulo, que se pode trocar.
+    COM: type[ComDaLoja] | None = None
 
     def setUp(self) -> None:
         self.nova_conversa(_loja())
 
     def nova_conversa(self, produtos: list[Produto], **portas: Any) -> None:
-        self.com = ComDaLoja(produtos)
+        self.com = (self.COM or ComDaLoja)(produtos)
         self.conversa = Conversa(
             com=self.com,
             pesquisa=BackendDeEnsaio(catalogo=tuple(produtos)).search_catalog,
@@ -510,8 +512,10 @@ class TestOsRamosDoCom(ComVariasLinhas):
         ))
         return SimpleNamespace(
             pontos=False,
+            meios=False,
             tools=ToolLayer(catalogo, abrir_ligacao=self.conversa.ligacao.nova_vaga),
             relogio=self.conversa.relogio, ttl_do_carrinho_s=1_800, varias_linhas=True,
+            carrinhos_guardados=None,
             tools_permitidas=TOOLS_DO_VENDEDOR,
         )
 

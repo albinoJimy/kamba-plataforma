@@ -210,6 +210,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
           entregaMinor: 0n,
           entregaZona: null,
           levantamento: null,
+          meioPagamento: null,
           totalMinor: 2_500_000n,
           currency: "AOA",
           confirmacaoDono: "nao_aplicavel" as const,
@@ -309,10 +310,17 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
           validaAte: "2026-12-03T13:30:00.000Z",
           provider: "proxypay",
           tentativa: 1,
+          metodo: "referencia",
           instrucoes: null,
         },
+        meioPagamento: null,
+        pago: null,
         lidoEm: "2026-12-02T10:00:00.000Z",
       });
+    },
+    async mudarMeio(_ctx: Ctx, { orderId }: { readonly orderId: string }) {
+      contar("mudarMeio");
+      return ok({ orderId, numeroPublico: "K7Q2M9XA", meio: "transferencia" as const, meios: [], mudou: false });
     },
     // KAM-390: a importação. O duplo guarda o que chegou ao módulo.
     async importarCatalogo(ctx: Ctx, pedido: PedidoDeImportacao) {
@@ -364,8 +372,8 @@ const BONS = {
 
 // ------------------------------------------------------------------- a credencial
 
-test("criterio 2: as vinte e nove rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
-  assert.equal(ROTAS.length, 29);
+test("criterio 2: as trinta e três rotas sem credencial dao 401, e nenhuma operacao corre", async () => {
+  assert.equal(ROTAS.length, 33);
   const { aplicacao, chamadas } = app();
   for (const rota of ROTAS) {
     const r = await aplicacao.fetch(
@@ -718,7 +726,7 @@ test("um corpo com caracteres multi-octeto conta em octetos e nao em UTF-16", as
 });
 
 test("um GET numa rota /internal/* nao e servido, e nao devolve 200", async () => {
-  // As vinte e nove rotas são `POST`. Um `GET` que respondesse era uma superfície que
+  // As trinta e três rotas são `POST`. Um `GET` que respondesse era uma superfície que
   // ninguém desenhou — e um `GET` é o que um *crawler* tenta primeiro.
   const { aplicacao } = app();
   for (const rota of ROTAS) {
