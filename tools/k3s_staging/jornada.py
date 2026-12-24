@@ -50,6 +50,10 @@ from . import aplicar, fonte, gerar, valores
 TENANT = "00000000-0000-4000-8000-000000276001"
 #: O prazo da I1, o mesmo do G1 (`db/tests_jornadas/invariantes.py`, `PRAZO_DA_SAIDA_S`); o ensaio confere-o.
 PRAZO_DA_SAIDA_S = 60.0
+
+#: O tecto do guiao inteiro no no, para todas as medicoes que o reusam. Os 300 s acima dos 900 de antes sao a limpeza:
+#: a espera pelos avisos, o sossego e as tentativas do DELETE. Cortado a meio, o guiao nao imprime nada.
+TEMPO_DO_GUIAO = 1200
 #: A variavel do *app secret* no ambiente do GWY (o lancador le-a do Secret montado).
 APP_SECRET = "KAMBA_SECRET_" + "META_APP_SECRET"
 
@@ -272,6 +276,8 @@ PRAZO = ESPEC["prazo"]
 TENTATIVAS_DA_LIMPEZA = 3
 #: *Proposta*: cobre as primeiras tentativas de um consumidor, e nao as ultimas (cerca de 12 min).
 ESPERA_DOS_AVISOS = 180
+#: *Proposta*: a 2026-12-24 duas respostas atrasadas sairam com 17 s de intervalo (`docs/evidencia/KAM-396.md`, seccao 2).
+SOSSEGO = 30
 TRACO = secrets.token_hex(6)
 INICIO = time.monotonic()
 
@@ -617,17 +623,20 @@ def jornada_da_desistencia(antes):
 
 
 def esperar_pelos_avisos(lista, desde):
-    """Duas leituras seguidas sem avisos por tratar, para apanhar a resposta que ainda ia nascer. Com o prazo esgotado
-    levanta, e **os dados ficam**: apaga-los punha na fila de mortos os avisos que falta tratar."""
-    fim, limpas = time.monotonic() + ESPERA_DOS_AVISOS, 0
-    while limpas < 2:
+    """`SOSSEGO` segundos seguidos sem avisos por tratar: um turno do Assistente ainda a correr nao tem aviso na base, e
+    so se ve quando a resposta nasce. Com o prazo esgotado levanta, e **os dados ficam**: apaga-los punha na fila de
+    mortos os avisos que falta tratar."""
+    fim, limpo = time.monotonic() + ESPERA_DOS_AVISOS, None
+    while True:
         faltam = sql("/*q:por-tratar*/" + ESPEC["por_tratar"] % {"tenant": TENANT, "desde": desde, "lista": lista})
-        limpas = 0 if faltam else limpas + 1
-        if faltam and time.monotonic() >= fim:
-            raise Falhou("nada se apagou: %d aviso(s) por tratar ao fim de %d s (%s)" % (
-                len(faltam), ESPERA_DOS_AVISOS, ", ".join(" ".join(f) for f in faltam[:5])))
-        if limpas < 2:
-            time.sleep(5)
+        agora = time.monotonic()
+        if faltam and agora >= fim:
+            raise Falhou("nada se apagou na base: %d aviso(s) por tratar ao fim de %d s (%s); contactos: %s" % (
+                len(faltam), ESPERA_DOS_AVISOS, ", ".join(" ".join(f) for f in faltam[:5]), lista))
+        limpo = None if faltam else (agora if limpo is None else limpo)
+        if limpo is not None and agora - limpo >= SOSSEGO:
+            return
+        time.sleep(5)
 
 
 def apagar(ordens):
@@ -651,7 +660,6 @@ def limpar():
     # A saida acalma antes de apagar, e os avisos tratam-se: um aviso cuja resposta ja nao existe acaba na fila de mortos.
     finais = ESPEC["aceites"] + ("failed", "suppressed_by_human")
     esperar(lambda: not [l for c in contactos for l in c.saida_desde(c.escritas[0]) if l[1] not in finais], 30)
-    esperar_pelos_avisos(lista, min(c.escritas[0] for c in contactos))
     passagens = [l[0] for l in sql("/*q:todas-passagens*/ SELECT h.handoff_id FROM platform.handoffs h "
                                    "JOIN platform.conversations c ON c.id = h.conversation_id "
                                    "WHERE c.contact_id IN (%s);" % lista)]
@@ -664,6 +672,8 @@ def limpar():
             feito["chatwoot"] = json.loads(r.stdout.strip().splitlines()[-1])
         except (IndexError, ValueError):
             feito["chatwoot"] = {"erro": "codigo %d" % r.returncode}
+    # So agora, junto do DELETE: o passo do Chatwoot demora, e uma resposta podia nascer entretanto.
+    esperar_pelos_avisos(lista, min(c.escritas[0] for c in contactos))
     wamids = ", ".join("'%s'" % w for c in clientes for w in c.wamids)
     apagar(ordens_da_limpeza(ESPEC["limpeza"], lista, wamids))
     feito["contactos_restantes"] = int(um("/*q:restante*/ SELECT count(*) FROM platform.contacts "
@@ -735,7 +745,7 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     else:
         kubectl = ["k3s", "kubectl"]
         transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, kubectl, configuracao), tempo=900)
+    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, kubectl, configuracao), tempo=TEMPO_DO_GUIAO)
 
 
 def argumentos(analisador) -> None:

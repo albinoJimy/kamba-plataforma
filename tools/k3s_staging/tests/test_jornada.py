@@ -310,7 +310,7 @@ class TestGuiao(unittest.TestCase):
         texto = jornada.guiao("staging", [sys.executable, str(self.pasta / "kubectl.py")], configuracao)
         # O prazo da I1 encurta-se no ensaio: a avaria espera-o inteiro.
         texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("time.sleep(5)", "pass")
-        texto = texto.replace("ESPERA_DOS_AVISOS = 180", "ESPERA_DOS_AVISOS = 1")
+        texto = texto.replace("ESPERA_DOS_AVISOS = 180", "ESPERA_DOS_AVISOS = 1").replace("SOSSEGO = 30", "SOSSEGO = 0.5")
         return subprocess.run(
             [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=300,
             env={**os.environ, "KAMBA_ESTADO": str(self.estado), **ambiente},
@@ -356,15 +356,21 @@ class TestGuiao(unittest.TestCase):
         self.assertEqual(feito.returncode, 0, feito.stderr)
         d = self.lido()
         nomes = [re.search(r"/\*q:([a-z-]+)\*/", q).group(1) for q in d["consultas"]]
-        self.assertEqual(nomes.count("por-tratar"), 5)
-        self.assertGreater(nomes.index("limpar"), len(nomes) - 1 - nomes[::-1].index("por-tratar"))
+        self.assertGreater(nomes.count("por-tratar"), 4)
+        # Junto do DELETE: a ultima leitura e a consulta antes dele, e as passagens (o Chatwoot) ja ficaram para tras.
+        self.assertEqual(nomes[nomes.index("limpar") - 1], "por-tratar")
+        self.assertLess(nomes.index("todas-passagens"), nomes.index("por-tratar"))
         self.assertEqual(len(d["limpos"]), 3)
 
     def test_um_aviso_que_ninguem_trata_sai_com_erro_e_nao_apaga(self) -> None:
         feito = self.correr(KAMBA_AVARIA="aviso_preso")
         self.assertEqual(feito.returncode, 1)
-        self.assertIn("nada se apagou: 1 aviso(s) por tratar ao fim de 1 s (painel agent.replied e1)", feito.stderr)
-        self.assertEqual(self.lido()["limpos"], [])
+        self.assertIn("nada se apagou na base: 1 aviso(s) por tratar ao fim de 1 s (painel agent.replied e1)", feito.stderr)
+        d = self.lido()
+        self.assertEqual(d["limpos"], [])
+        # Quem ficou diz-se, para se apagar depois; a fila das pessoas no Chatwoot ja saiu.
+        self.assertTrue(all(c in feito.stderr for c, _ in d["contactos"]))
+        self.assertEqual(len(d["chatwoot_apagados"]), 2)
 
     def test_a_limpeza_apaga_pela_ordem_em_que_o_consumidor_tranca(self) -> None:
         # O consumidor tranca a `agent_replies` e so depois escreve na `outbound_messages`, por outra ligacao.

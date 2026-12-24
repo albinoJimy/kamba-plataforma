@@ -32,7 +32,9 @@ class TestLimpezaDosEnsaios(ComBase):
         self.admin.autocommit = True
         self.addCleanup(self.admin.close)
         self.c = self.admin.cursor()
-        self.tenant = factories.tenant(self.c)
+        self.tenant = str(uuid.uuid4())
+        self.addCleanup(self._apagar)
+        factories.tenant(self.c, id=self.tenant)
         canal = factories.canal(self.c, self.tenant)
         self.contacto = factories.contacto(self.c, self.tenant)
         self.conversa = self._um(
@@ -44,6 +46,13 @@ class TestLimpezaDosEnsaios(ComBase):
         self._um("INSERT INTO platform.outbound_messages (tenant_id, channel_id, contact_id, conversation_id, "
                  "idempotency_key, kind) VALUES (%s, %s, %s, %s, 'r1', 'service') RETURNING id",
                  self.tenant, canal, self.contacto, self.conversa)
+
+    def _apagar(self) -> None:
+        """Sempre: o `downgrade` da 0004 e da 0005 recusa-se com linhas, e o `test_migracao` corre depois deste ficheiro."""
+        for tabela in ("events_consumed", "events_dlq", "events_outbox", "evt_agregado_seq", "outbound_messages",
+                       "agent_replies", "conversations", "contacts", "tenant_channels"):
+            self.c.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))
+        self.c.execute("DELETE FROM platform.tenants WHERE id = %s", (self.tenant,))
 
     def _um(self, sql: str, *parametros: object) -> str:
         self.c.execute(sql, parametros)
