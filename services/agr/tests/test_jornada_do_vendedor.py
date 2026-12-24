@@ -11,6 +11,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 import unittest
 
+from kamba_agr.degradacao import FALHAS_PARA_ABRIR, DetectorDeDegradacao
+from kamba_agr.llm.erros import TempoEsgotado
+from kamba_agr.metricas import MetricasDoAgr
 from kamba_agr.tls.erros import Fact
 from kamba_agr.tls.especificacoes import Pedido, Resposta
 from kamba_agr.validador.render import Oferta, renderizar
@@ -18,7 +21,9 @@ from kamba_agr.validador.veredicto import Policy, validar
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor import pesquisa
 from kamba_agr.verticais.vendedor.arestas import ARTIGO_EM_FALTA, AVISOS, PESQUISA_EXPIRADA
+from kamba_agr.verticais.vendedor.degradado.textos import OPCOES
 from kamba_agr.verticais.vendedor.fakes import BackendDeEnsaio, Produto
+from kamba_agr.verticais.vendedor.textos import BOTAO_CANCELAR, MSG_CANCELADO
 
 from test_vendedor import Relogio, _Conversa, correr, estado_de, montar
 
@@ -592,6 +597,106 @@ class TestSelectFirst(unittest.TestCase):
         conversa.turno("quanto custa a camisa")
         self.assertEqual(conversa.saida.listas[-1], ())
         self.assertTrue(conversa.saida.enviadas[-1][0])
+
+
+class TestToquesComOModeloEmBaixo(unittest.TestCase):
+    """KAM-458: um toque num id nosso nao precisa do modelo, e serve-se sem ele.
+
+    O `det` nasce com o disjuntor aberto: cada turno ja nasce degradado.
+    """
+
+    def _conversa(self, *, em_baixo: bool = True, paginacao: bool = True, **extra) -> _Conversa:
+        self.det = DetectorDeDegradacao(admissao=None, relogio=Relogio(0.0), metricas=MetricasDoAgr())
+        self.chamadas: list[str] = []
+        conversa = _Conversa(
+            jornada=True, paginacao=paginacao, degradacao=self.det,
+            classificador=self.chamadas.append, **extra,
+        )
+        if em_baixo:
+            self._cai_o_modelo(conversa)
+        return conversa
+
+    def _cai_o_modelo(self, conversa: _Conversa) -> None:
+        for _ in range(FALHAS_PARA_ABRIR):
+            self.det.registar_falha(conversa.tenant, TempoEsgotado("tempo", "router"))
+
+    def test_um_produto_tocado_mostra_se(self) -> None:
+        for botao in ("opt:SKU-100", "var:SKU-100"):
+            with self.subTest(botao):
+                conversa = self._conversa()
+                final = conversa.turno(botao, tipo="interactive")
+                self.assertTrue(final["degradado"])
+                self.assertEqual([o["sku"] for o in final["ofertas"]], ["SKU-100"])
+                self.assertIn("Camisa Azul", conversa.saida.textos[-1])
+                self.assertTrue(conversa.saida.listas[-1][0]["id"].startswith("qty:"))
+                self.assertEqual(self.chamadas, [])
+
+    def test_o_ver_mais_traz_a_pagina_seguinte(self) -> None:
+        conversa = self._conversa(em_baixo=False, backend=_BackendPaginado(catalogo=_camisas(8)))
+        conversa.turno("quanto custa a camisa")
+        self._cai_o_modelo(conversa)
+        final = conversa.turno(conversa.saida.listas[-1][-1]["id"], tipo="interactive")
+        self.assertTrue(final["degradado"])
+        self.assertEqual([o["sku"] for o in final["ofertas"]], ["SKU-C05", "SKU-C06", "SKU-C07"])
+
+    def test_uma_compra_inteira_so_com_toques(self) -> None:
+        for varias in (False, True):
+            with self.subTest(varias_linhas=varias):
+                conversa = self._conversa(varias_linhas=varias)
+                conversa.turno("opt:SKU-100", tipo="interactive")
+                final = conversa.turno("qty:2", tipo="interactive")
+                self.assertTrue(final["degradado"])
+                self.assertEqual(final["cart"]["items"], (("SKU-100", 2),))
+                confirmar = next(
+                    b for b in conversa.saida.enviadas[-1][2] if b.startswith("confirm:")
+                )
+                conversa.turno(confirmar, tipo="interactive")
+                self.assertEqual(conversa.backend.chamadas["criar_pedido"], 1)
+                self.assertEqual(self.chamadas, [])
+
+    def test_o_cancelar_tocado_diz_que_cancelou(self) -> None:
+        conversa = self._conversa()
+        conversa.turno("opt:SKU-100", tipo="interactive")
+        conversa.turno("qty:2", tipo="interactive")
+        final = conversa.turno(BOTAO_CANCELAR, tipo="interactive")
+        self.assertTrue(final["degradado"])
+        self.assertIsNone(final["cart"])
+        self.assertEqual(conversa.saida.textos[-1], MSG_CANCELADO)
+
+    def test_o_toque_que_ja_nao_vale_diz_o_mesmo_que_em_modo_normal(self) -> None:
+        for botao, aviso in (
+            ("opt:SKU-999", "NOT_FOUND"),
+            ("qty:2", ARTIGO_EM_FALTA),
+            (f"{MAIS}999", PESQUISA_EXPIRADA),
+        ):
+            with self.subTest(botao):
+                textos = []
+                for em_baixo in (False, True):
+                    conversa = self._conversa(em_baixo=em_baixo)
+                    final = conversa.turno(botao, tipo="interactive")
+                    self.assertEqual(bool(final.get("degradado")), em_baixo)
+                    self.assertIn(aviso, final["avisos"])
+                    textos.append(conversa.saida.textos[-1])
+                self.assertEqual(*textos)
+
+    def test_o_texto_livre_e_o_id_sem_forma_continuam_no_menu(self) -> None:
+        for texto, tipo in (
+            ("quanto custa a camisa azul?", "text"),
+            ("quero comprar a camisa azul", "text"),
+            ("opt:SKU-100", "text"),
+            ("qty:11", "interactive"),
+            ("opt:SKU 100", "interactive"),
+        ):
+            with self.subTest(texto):
+                conversa = self._conversa()
+                conversa.turno(texto, tipo=tipo)
+                self.assertEqual(conversa.saida.enviadas[-1][2], OPCOES)
+                self.assertNotIn("search_catalog", conversa.backend.chamadas)
+
+    def test_sem_a_flag_da_paginacao_o_ver_mais_vai_ao_menu(self) -> None:
+        conversa = self._conversa(paginacao=False)
+        conversa.turno(f"{MAIS}5", tipo="interactive")
+        self.assertEqual(conversa.saida.enviadas[-1][2], OPCOES)
 
 
 if __name__ == "__main__":

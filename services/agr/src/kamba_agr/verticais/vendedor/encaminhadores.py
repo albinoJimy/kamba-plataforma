@@ -25,7 +25,8 @@ Cada um tem um ramo de omissao, e nenhum deles e «segue em frente»:
 
 * um `veredicto` de guarda que nao esteja nos seis vai a `safe_reply`;
 * uma `intent` que nao esteja nas nove vai a `safe_reply` (chave `other`);
-* uma `intent` que o modo deterministico nao serve vai ao menu, nunca em frente;
+* uma `intent` que o modo deterministico nao serve vai ao menu, nunca em frente, salvo se
+  veio de um toque num id nosso (KAM-458);
 * um `stt` ilegivel vai a `ask_repeat`;
 * um `validate` sem veredicto conta como falha.
 
@@ -38,11 +39,13 @@ from __future__ import annotations
 from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
+from ...saida import PREFIXO_DE_MAIS
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...validador.render import PREFIXO_DO_CARRINHO
-from .apoio import _botao_do_turno
+from .apoio import _botao_do_turno, _opcao_do_turno
 from .arestas import INTENCOES, STALE_CONFIRMATION, VEREDICTOS_DE_GUARDA
 from .degradado import intencoes
+from .textos import BOTAO_CANCELAR
 
 #: Os codigos que mandam o turno ao *handoff* pelas arestas 22 e 26.
 CODIGOS_DE_UPSTREAM: Final = (UPSTREAM_TIMEOUT, UPSTREAM_DOWN)
@@ -139,8 +142,8 @@ def r_intent(estado: dict[str, Any]) -> str:
     **A degradacao decide-se antes da intencao, e nao em vez dela.** Um turno
     degradado continua a ter intencao — e por ela que se sabe se ha no de
     trabalho — e o que muda e o destino de quem **nao** tem: em modo normal uma
-    intencao de catalogo vai ao `retrieve`, e em modo degradado vai ao
-    `degraded_menu`.
+    intencao de catalogo **escrita** vai ao `retrieve`, e em modo degradado vai ao
+    `degraded_menu`. A que veio de um toque segue como em modo normal (KAM-458).
 
     As cinco intencoes que o modo serve (`intencoes.SERVIDAS`) tomam as linhas
     13 a 16 do §7.3 como qualquer outro turno — o `confirm_gate`, o
@@ -159,12 +162,27 @@ def r_intent(estado: dict[str, Any]) -> str:
     if (
         estado.get("degradado")
         and not intencoes.serve(intencao)
-        # KAM-392: uma opcao da lista do carrinho nao precisa de modelo nem de catalogo, e so
-        # com a flag dele e que um `cart:*` chega aqui como `comprar`.
-        and not (intencao == "comprar" and _botao_do_turno(estado).startswith(PREFIXO_DO_CARRINHO))
+        and not _tocou_numa_opcao(estado, intencao)
     ):
         return "menu"
     return CHAVE_DA_INTENCAO[intencao]
+
+
+def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
+    """Se a intencao veio de um id nosso, que nao precisa de modelo (KAM-458).
+
+    Um produto, uma quantidade, o «ver mais» e as opcoes do carrinho (KAM-392) dizem no id o
+    que o cliente escolheu. O `classify` ja validou a forma e as flags de cada um: um id que
+    nao e nosso, ou que a flag nao serve, chega aqui como `outro` e vai ao menu. O
+    «Cancelar» tambem chega como `outro`, com o carrinho ja largado: segue para o
+    `safe_reply`, que o diz, porque o menu respondia «nao consegui tratar esse pedido».
+    """
+    if _botao_do_turno(estado) == BOTAO_CANCELAR:
+        return True
+    return intencao in intencoes.DE_CATALOGO and (
+        _opcao_do_turno(estado) is not None
+        or _botao_do_turno(estado).startswith((PREFIXO_DO_CARRINHO, PREFIXO_DE_MAIS))
+    )
 
 
 def r_hits(estado: dict[str, Any]) -> str:

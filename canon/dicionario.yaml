@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.205"
+versao_dicionario: "1.206"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9722,9 +9722,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.8.1"
+    canonico: "1.8.2"
     literais:
-      - "1.8.1"
+      - "1.8.2"
     nomes: []
     nomes_nota:
       - "out_of_domain"
