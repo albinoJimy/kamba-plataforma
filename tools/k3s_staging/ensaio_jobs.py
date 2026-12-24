@@ -283,7 +283,7 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
             n: aplicar.resumo(moldes.get(f"{n}-segredos"), mapas["lancador"]["data"], versao)
             for n in ("postgres", *(j.nome for j in jobs.agendados(jobs.ler(RAIZ))))
         }
-        cluster.aplicar([sem_pedidos(aplicar.completar(o, imagens, resolvedor, marcas)) for o in objectos["postgres.yaml"]])
+        cluster.aplicar([sem_pedidos(aplicar.completar(o, imagens, resolvedor, marcas, servicos["postgres"].imagem)) for o in objectos["postgres.yaml"]])
         cluster.prontos(["postgres"])
         passo = aplicar.preparar_staging(RAIZ)
         pilha = aplicar.PilhaDoCluster(cluster, passo, classificacao, imagens, servicos, resolvedor)
@@ -293,7 +293,7 @@ def _correr(opcoes: argparse.Namespace, pasta: Path) -> int:
         _, encomenda = medida.semear(20)
         _, recente = medida.semear(1)
         medida.relatorio["antes"] = {"vencida": medida.estado(encomenda), "recente": medida.estado(recente)}
-        agenda = [sem_pedidos(aplicar.completar(o, imagens, resolvedor, marcas)) for o in objectos["30-jobs.yaml"]]
+        agenda = [sem_pedidos(aplicar.completar(o, imagens, resolvedor, marcas, servicos["postgres"].imagem)) for o in objectos["30-jobs.yaml"]]
         cluster.aplicar(agenda)
         semeada = time.monotonic()
         for passo_do_ensaio in (

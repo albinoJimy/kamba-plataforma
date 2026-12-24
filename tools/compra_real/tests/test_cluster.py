@@ -8,6 +8,7 @@ campanha sem a peca, que da verde pelo CLI.
 
 from __future__ import annotations
 
+import collections
 import copy
 import io
 import json
@@ -20,7 +21,7 @@ from unittest import mock
 
 from compra_real import base, cli, cluster
 from compra_real.tests.test_classificar import VERDE
-from k3s_staging import aplicar, gerar, lint
+from k3s_staging import aplicar, fonte, gerar, lint
 
 RAIZ = Path(__file__).resolve().parents[3]
 SANDBOX = cluster.base_do_facilitador(RAIZ)
@@ -37,6 +38,8 @@ def imagens_falsas() -> dict[str, str]:
 
 IMAGENS = imagens_falsas()
 ESPERADO = cluster.versionado(RAIZ, IMAGENS)
+SERVICOS = fonte.ler(RAIZ)
+MARCAS = collections.defaultdict(lambda: "x")
 
 
 def vivos(tipo: str = "Deployment") -> list[dict]:
@@ -50,11 +53,13 @@ def vivos(tipo: str = "Deployment") -> list[dict]:
             if o.get("kind") == tipo:
                 d = copy.deepcopy(o)
                 modelo = d["spec"]["jobTemplate"]["spec"] if tipo == "CronJob" else d["spec"]
-                origem = d["metadata"].get("annotations", {}).get(gerar.ORIGEM)
-                if origem:
-                    modelo["template"]["spec"]["containers"][0]["image"] = IMAGENS[origem]
-                for entrada in modelo["template"]["spec"].get("initContainers", []):
-                    entrada["image"] = IMAGENS[aplicar.DB]
+                # As imagens que o proprio `aplicar` poe, e nao uma copia da regra dele (KAM-459).
+                completo = aplicar.completar(d, IMAGENS, "192.0.2.53", MARCAS, SERVICOS["postgres"].imagem)
+                do_aplicar = completo["spec"]["jobTemplate"]["spec"] if tipo == "CronJob" else completo["spec"]
+                for lista in ("containers", "initContainers"):
+                    for c, posto in zip(modelo["template"]["spec"].get(lista, []), do_aplicar["template"]["spec"].get(lista, [])):
+                        if "image" in posto:
+                            c["image"] = posto["image"]
                 if tipo == "Deployment":
                     d["status"] = {"readyReplicas": d["spec"].get("replicas", 1)}
                 resultado.append(d)
