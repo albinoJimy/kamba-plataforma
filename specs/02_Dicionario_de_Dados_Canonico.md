@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.216 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.217 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -5806,6 +5806,15 @@ continua a pagá-la.
 de uma encomenda paga no painel é do KAM-399. O crédito não se desconta em nenhuma compra. O extracto não escreve
 `ajuste_reconciliacao` no *ledger* (o critério 7 do KAM-060).
 
+### 3.99 A fila de mortos por tratar (KAM-465)
+
+*Emenda 1.217, **proposta**.* Sem DDL.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Idade da entrada aberta mais antiga | `evt_dlq_age_seconds` | — | *proposta* (KAM-465). *Gauge* em segundos, com a etiqueta `tipo` e o tecto do `evt_dlq_open`. Calcula-se na base, sobre o `criado_at` da `events_dlq`. Uma `agent.replied` com mais de 24 h não conta: a janela da Meta fechou |
+| Última leitura da fila de mortos | `evt_dlq_read_timestamp_seconds` | — | *proposta* (KAM-465). *Gauge* com a hora Unix, sem etiquetas. Distingue a fila vazia da fila que ninguém leu |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6042,3 +6051,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.214 | Dezembro 2026 | **Emenda (*proposta*), KAM-460: a referência a seguir ao «cancelar».** §3.95: escrita sozinha depois da resposta ao «cancelar», escolhe o pedido em `state.cancelamento_pedido`. §3.35: a versão 1.13.1 do grafo do Vendedor. Sem nome novo e sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.215 | Dezembro 2026 | **Emenda (*proposta*), KAM-404: as devoluções que o dono resolve e o extracto do banco.** §3.98 nova: as tabelas `platform.refund_decisions` (nove colunas) e `platform.bank_entries` (dezassete), a função `platform.fechar_caso_de_reembolso`, o evento `order.refund_resolved`, a definição `pagamentos.prazo_devolucao_dias` e o interruptor `COM_REEMBOLSOS_DO_DONO`, desligado por omissão. §3.2: vinte e seis acções. §3.5: o tipo e dois campos de *payload*. §3.39: vinte e nove rotas internas. §3.56: quatro valores de `rota`. O manifesto do pacote do titular passa à 1.6.0. DDL na revisão `0111`. | Equipa KAMBÁ (redigido por agente) |
 | 1.216 | Dezembro 2026 | **Emenda (*proposta*), KAM-456: a fila de mortos diz porque falhou a última tentativa.** §3.5: as colunas `ultima_falha` e `ultima_falha_classe` em `events_dlq`. §3.33: a lista fechada dos onze códigos, a forma do `desconhecido`, e o que os consumidores em TypeScript guardam no lugar da mensagem do erro. O motivo `tentativas_esgotadas` e o eixo das métricas não mudam. DDL na revisão `0112`. | Equipa KAMBÁ (redigido por agente) |
+| 1.217 | Dezembro 2026 | **Emenda (*proposta*), KAM-465: a idade e a leitura da fila de mortos.** §3.99 nova: as métricas `evt_dlq_age_seconds{tipo}` e `evt_dlq_read_timestamp_seconds`, para as regras de alerta. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

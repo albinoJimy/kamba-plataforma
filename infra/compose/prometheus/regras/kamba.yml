@@ -19,17 +19,19 @@
 #
 # ## A aritmetica, porque e facil de errar e eu errei-a
 #
-#   4   linhas do doc 09 §9.2 cobertas — de **doze**: ingress parado (1), fila
-#       (2), latencia (3) e orcamento LLM (10)
-#   8   linhas do §9.2 **por escrever**, por nao haver metrica que um processo
+#   5   linhas do doc 09 §9.2 cobertas — de **doze**: ingress parado (1), fila
+#       (2), latencia (3), orcamento LLM (10) e a DLQ de `payment.*` (KAM-465)
+#   7   linhas do §9.2 **por escrever**, por nao haver metrica que um processo
 #       sirva. Nomeadas uma a uma, com credor, em
 #       `../../../../ops/metricas/catalogo.yaml`
-#   8   regras neste ficheiro: as 4 linhas acima dao **5** regras (a fila da
+#   8   regras do KAM-080: as outras 4 linhas acima dao **5** regras (a fila da
 #       duas, uma por servico), mais **3** que NAO sao do §9.2 e vao marcadas
 #       como tal (`alvo_em_baixo`, e os dois do KAM-037)
 #   +3  do KAM-353, que tambem NAO sao do §9.2: as respostas do bot que nao
 #       chegam ao cliente (janela fechada, desistencia da Graph, supressao sem
-#       turno). Ficam **11**
+#       turno)
+#   +4  do KAM-465: a da DLQ de pagamentos, que e do §9.2, e tres que nao sao (a
+#       resposta parada, os outros tipos e a fila por ler). Ficam **15**
 #
 # Uma regra sobre uma serie que ninguem produz nunca dispara, e um alerta que
 # nunca dispara **parece cobertura** — e pior do que a sua ausencia, porque
@@ -299,3 +301,81 @@ groups:
           resumo: O guarda calou uma resposta do bot sem o instante do turno, e o cliente ficou sem ela.
           qual_tenant: Le-se do campo tenant_id do registo `suprimido_sem_turno` (OBS-I).
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
+      # ----------------------------------------------- a fila de mortos (KAM-465)
+      #
+      # As series sao lidas da `platform.events_dlq` pelo lider do `consumidor`, de
+      # 5 em 5 min (`INTERVALO_POR_OMISSAO`): «logo» quer dizer ate 5 min depois.
+      # Os tipos e a hora sao os do `packages/core-ts/src/eventos/dlq.ts`, e um
+      # ensaio de `eventos.dlq.test.ts` confronta-os com estas expressoes. O
+      # `max by (tipo)` junta o Pod velho e o novo numa instalacao.
+      #
+      # `keep_firing_for`: o `consumidor` tem uma replica e para antes de arrancar a
+      # nova. Sem ele, cada instalacao calava um pagamento ainda por tratar. O custo e
+      # calar-se ate 15 min depois de a entrada fechar. Os 10 min sao *proposta*.
+      #
+      # LIMITE: um alerta por tipo, e nao por entrada. Com um ligado, a entrada
+      # seguinte do mesmo tipo nao da alerta novo: o runbook manda sempre listar.
+      #
+      # Quatro regras, e nao uma: o prazo muda com o tipo.
+
+      # A linha «DLQ de `payment.*`» do §9.2 (P1), e o `order.paid` do KAM-006. O
+      # `order.created` e do KAM-465: e o que o `pay` le para criar a cobranca, e o
+      # cliente espera por ela para pagar. Tambem o le o `trust`: a etiqueta nao diz
+      # qual dos dois falhou, e o `listar` do runbook diz. Conta
+      # todas as abertas, por mais antigas que sejam. O §9.2 aponta o RB-K02, que
+      # e do facilitador em baixo; este runbook e o que diz como tratar a entrada.
+      - alert: pagamento_na_fila_de_mortos
+        expr: 'max by (tipo) (evt_dlq_open{tipo=~"payment\\..+|order\\.paid|order\\.created"}) > 0'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P1
+          componente: worker-canal
+        annotations:
+          resumo: Um pagamento ou uma encomenda por cobrar pararam na fila de mortos, e o cliente pode estar a espera.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+      # Uma resposta que o cliente nao recebeu nao espera uma hora. A serie so existe
+      # enquanto a resposta tem menos de 24 h (`HORAS_DE_UMA_RESPOSTA`): depois, a
+      # janela da Meta fechou e um texto livre ja nao sai. As que ainda podiam sair (um
+      # *template*, ou a resposta ao dono no painel) perdem o alerta na mesma. **Passado o dia o alerta
+      # cala-se sem ninguem ter agido**, e a entrada fica contada no `evt_dlq_open`.
+      # A severidade e as 24 h sao *proposta*.
+      - alert: resposta_na_fila_de_mortos
+        expr: 'max by (tipo) (evt_dlq_age_seconds{tipo="agent.replied"}) >= 0'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Uma resposta ao cliente falhou de vez e ele nao a recebeu.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+      # Os outros tipos, ao fim de uma hora (KAM-006, `HORAS_ATE_ALERTAR`). A idade
+      # vem da base e nao de um `for: 1h`, que recomecava em cada instalacao.
+      - alert: evento_na_fila_de_mortos
+        expr: 'max by (tipo) (evt_dlq_age_seconds{tipo!~"payment\\..+|order\\.paid|order\\.created|agent\\.replied"}) > 3600'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Um evento esta na fila de mortos ha mais de uma hora e o efeito dele nao se aplicou.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+      # Fila vazia e fila por ler dao as tres regras acima caladas. Esta separa-as: a
+      # hora da ultima leitura falta, ou tem mais de tres passagens (900 s). O `for`
+      # deixa passar uma instalacao, em que o Pod novo pode esperar uma passagem
+      # pela lideranca. Os 900 s e os 10 min sao *proposta*.
+      - alert: fila_de_mortos_por_ler
+        expr: 'absent(evt_dlq_read_timestamp_seconds) or (time() - max(evt_dlq_read_timestamp_seconds) > 900)'
+        for: 10m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Ninguem esta a ler a fila de mortos; um pagamento ou uma resposta parados nao davam alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md

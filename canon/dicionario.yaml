@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.216"
+versao_dicionario: "1.217"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -27658,6 +27658,29 @@ entradas:
       - "POST"
       - "Idempotency"
       - "Key"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Idade da entrada aberta mais antiga"
+    canonico: "evt_dlq_age_seconds"
+    literais:
+      - "evt_dlq_age_seconds"
+    nomes:
+      - "evt_dlq_age_seconds"
+    nomes_nota:
+      - "tipo"
+      - "evt_dlq_open"
+      - "criado_at"
+      - "events_dlq"
+      - "agent.replied"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Última leitura da fila de mortos"
+    canonico: "evt_dlq_read_timestamp_seconds"
+    literais:
+      - "evt_dlq_read_timestamp_seconds"
+    nomes:
+      - "evt_dlq_read_timestamp_seconds"
+    nomes_nota: []
     variantes_literais: []
 
 tabelas:

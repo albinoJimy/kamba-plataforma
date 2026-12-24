@@ -10,9 +10,9 @@ procedimento inteiro **não foi ensaiado em `staging`**, e nenhum passo está ra
 | Campo | Valor |
 |---|---|
 | Cenário | Um evento falhou de vez num consumidor e o efeito dele não se aplicou |
-| Severidade | **Sev1** se o tipo for `payment.*` ou `order.paid`; as outras alertam depois de uma hora aberta |
+| Severidade | **Sev1** se o tipo for `payment.*`, `order.paid` ou `order.created` (a encomenda à espera de cobrança); uma resposta (`agent.replied`) alerta logo; as outras, depois de uma hora aberta |
 | Quem age | Operação, com o papel `kamba_batch` |
-| Alertas que apontam para aqui | **Nenhum, hoje.** A métrica `evt_dlq_open{tipo}` existe e não há regra que a leia |
+| Alertas que apontam para aqui | `pagamento_na_fila_de_mortos` (P1), `resposta_na_fila_de_mortos` (P2), `evento_na_fila_de_mortos` (P2), `fila_de_mortos_por_ler` (P2) — KAM-465. Vêem uma entrada nova em até cinco minutos, e calam-se em até quinze depois de ela fechar |
 | O porquê de cada regra | [`../consumo.md`](../consumo.md) §5 |
 | Estado | **Esboço** |
 
@@ -23,6 +23,15 @@ python db/dlq.py listar
 ```
 
 Mostra as entradas abertas e, por baixo, as já reprocessadas que ainda não têm efeito.
+
+**Se o alerta é o `fila_de_mortos_por_ler`**, a fila pode ter entradas que ninguém viu: corre o `listar` à mesma,
+e depois vê o Pod do `worker-canal-consumidor`, que é quem a lê. Parado ou preso, também não consome.
+
+**O alerta é um por tipo, e não por entrada.** Corre sempre o `listar`: com o alerta já ligado, uma segunda
+entrada do mesmo tipo não dá outro.
+
+**Uma resposta só alerta durante 24 h.** Depois a janela da Meta fechou e um texto livre já não sai: o alerta
+cala-se, mas a entrada fica aberta e o `listar` mostra-a. O cliente continua sem resposta, e responder-lhe é da loja.
 
 ## 2. Corrigir a causa
 
@@ -63,3 +72,4 @@ ninguém vai aplicar.
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Emissão, em esboço (KAM-429) | Equipa KAMBÁ (redigido por agente) |
+| 1.1 | Dezembro 2026 | **KAM-465**: quatro alertas apontam para aqui, e o que fazer quando a fila não é lida | Equipa KAMBÁ (redigido por agente) |
