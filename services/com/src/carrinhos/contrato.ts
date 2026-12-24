@@ -62,11 +62,21 @@ export interface CarrinhoGuardado {
   readonly mexidoAt: string;
   readonly expiraAt: string;
   readonly linhas: readonly LinhaGuardada[];
+  /** Quantas linhas ficaram de fora por a loja ter apagado o artigo. */
+  readonly apagadas: number;
+  /** O lembrete deste carrinho foi a última coisa que se disse ao cliente. */
+  readonly lembrado: boolean;
+}
+
+export interface Guardado {
+  /** O que ficou aberto, ou `null` se deste rascunho já nasceu uma encomenda. */
+  readonly guardadoId: string | null;
+  /** Fechou-se outro que o cliente ainda podia retomar. Diz-se-lhe. */
+  readonly substituiu: boolean;
 }
 
 export interface OperacoesDosCarrinhos {
-  /** O `guardadoId` do que ficou aberto, ou `null` se deste rascunho já nasceu uma encomenda. */
-  guardar(ctx: Ctx, carrinho: CarrinhoAGuardar): Promise<Resultado<{ readonly guardadoId: string | null }>>;
+  guardar(ctx: Ctx, carrinho: CarrinhoAGuardar): Promise<Resultado<Guardado>>;
   /** O aberto e dentro do prazo, ou `null`. */
   ler(ctx: Ctx, contactId: string): Promise<Resultado<{ readonly carrinho: CarrinhoGuardado | null }>>;
   /** Com `guardadoId`, só larga esse: um botão antigo não esvazia um carrinho novo. */

@@ -255,14 +255,17 @@ test("uma definição só se mostra com a flag de que depende ligada (KAM-438, K
   );
   const pagina = (ambiente: Record<string, string>): string => String(corpoDasDefinicoes(itens, CATALOGO, ambiente));
   // Entre aspas: `carrinho.lembrar` é o começo de `carrinho.lembrar_apos_min`.
-  for (const [flag, chaves] of Object.entries({
-    KAMBA_LEMBRETES: ["lembretes.marcacao", "lembretes.marcacao_antecedencia_h"],
-    KAMBA_CARRINHO_GUARDADO: ["carrinho.guardar_dias"],
-    KAMBA_LEMBRETE_DO_CARRINHO: ["carrinho.lembrar", "carrinho.lembrar_apos_min"],
-  })) {
+  for (const [flags, chaves] of [
+    [["KAMBA_LEMBRETES"], ["lembretes.marcacao", "lembretes.marcacao_antecedencia_h"]],
+    [["KAMBA_CARRINHO_GUARDADO"], ["carrinho.guardar_dias"]],
+    [["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"], ["carrinho.lembrar", "carrinho.lembrar_apos_min"]],
+  ] as const) {
+    const todas = Object.fromEntries(flags.map((f) => [f, "ligada"]));
     for (const chave of chaves) {
-      assert.ok(!pagina({}).includes(`"${chave}"`), chave);
-      assert.ok(pagina({ [flag]: "ligada" }).includes(`"${chave}"`), chave);
+      assert.ok(pagina(todas).includes(`"${chave}"`), chave);
+      for (const falta of flags) {
+        assert.ok(!pagina({ ...todas, [falta]: "" }).includes(`"${chave}"`), `${chave} sem ${falta}`);
+      }
     }
   }
   assert.ok(pagina({}).includes(CHAVE));

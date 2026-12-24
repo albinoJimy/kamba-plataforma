@@ -558,7 +558,7 @@ mesmo que o cliente volte a mexer. Se a resposta já estiver escrita e por entre
 carrinho fica sem lembrete: prefere-se nenhum a dois.
 
 **Antes de escrever, a volta confere**, por esta ordem: o carrinho está aberto e no prazo, sem encomenda do cliente desde
-a última mexida; a loja tem o lembrete ligado; há pelo menos um artigo à venda; há consentimento; o cliente não escreveu
+a última mexida; a loja tem o lembrete ligado; há pelo menos um artigo à venda; o cliente não escreveu PARAR; há consentimento; o cliente não escreveu
 no prazo do lembrete; não são horas de silêncio; e, na escrita, a janela aberta e a conversa com o Assistente, sem pausa.
 
 **Só com a janela de 24 h aberta.** O ticket admite o *template* aprovado fora dela, com consentimento. Não se fez: é
@@ -566,13 +566,18 @@ no prazo do lembrete; não são horas de silêncio; e, na escrita, a janela aber
 
 **Entre as 20:00 e as 08:00 de Luanda não sai** (*proposta*). Quem deixou o carrinho à noite é lembrado de manhã, ainda na
 janela: com o prazo por omissão, de 2 h, nenhum a perde por causa disto. Com o máximo de 12 h, um carrinho deixado pouco
-depois das 08:00 só tem minutos para sair na manhã seguinte, e pode não sair.
+depois das 08:00 só tem minutos para sair na manhã seguinte, e pode não sair. O que se escreveu e não se entregou até às
+20:00 caduca.
+
+**Nunca a quem escreveu PARAR**, também depois de «Continuar»: a conversa volta ao Assistente, e o consentimento que o PARAR
+retirou não. Se dentro da janela se pode lembrar quem nunca o retirou está (a confirmar por parecer) no KAM-104.
 
 **As contagens** (KAM-411 e KAM-412) lêem-se de duas tabelas: `platform.saved_carts` por `estado` diz quantos carrinhos
 deram encomenda, e a `platform.reminders` com `tipo = 'carrinho'` diz quantos lembretes saíram e porque os outros não.
 O `emitido` não é «entregue»: ver a §14.
 
-**As flags** são a `KAMBA_CARRINHO_GUARDADO` e a `KAMBA_LEMBRETE_DO_CARRINHO`, ligadas só em `staging`. O texto e os dois
+**As flags** são a `KAMBA_CARRINHO_GUARDADO` e a `KAMBA_LEMBRETE_DO_CARRINHO`, ligadas só em `staging`. No *job* são três: também a
+`KAMBA_LEMBRETES`, sem a qual a volta não corre. Desligam-se no `com` e no *job* antes de desfazer a migração. O texto e os dois
 botões são *proposta*, a aprovar pelo fundador antes de produção.
 
 ## Controlo de versões

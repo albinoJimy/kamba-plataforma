@@ -37,8 +37,8 @@ interface Textos {
   readonly ajuda: string;
   /** O nome de cada opção de uma `escolha`, pelo código. */
   readonly opcoes?: Readonly<Record<string, string>>;
-  /** A variável sem a qual a definição não tem efeito: até valer `ligada`, a página não a mostra. */
-  readonly flag?: Flag;
+  /** As variáveis sem as quais a definição não tem efeito: até valerem `ligada`, a página não a mostra. */
+  readonly flags?: readonly Flag[];
 }
 
 /** O que o dono lê de cada definição, pela chave. */
@@ -53,33 +53,33 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
   "lembretes.marcacao": {
     titulo: "Lembrar as marcações aos clientes",
     ajuda: "Com «Sim», o Assistente avisa o cliente antes da hora marcada. Com «Não», nenhum aviso sai.",
-    flag: "KAMBA_LEMBRETES",
+    flags: ["KAMBA_LEMBRETES"],
   },
   "lembretes.marcacao_antecedencia_h": {
     titulo: "Quanto tempo antes sai o lembrete",
     ajuda:
       "Conta para trás a partir da hora marcada. Vale para as marcações feitas depois de gravar: " +
       "as que já existem mantêm a hora do lembrete que tinham.",
-    flag: "KAMBA_LEMBRETES",
+    flags: ["KAMBA_LEMBRETES"],
   },
   "carrinho.guardar_dias": {
     titulo: "Quantos dias se guarda o carrinho",
     ajuda:
       "O cliente que deixou artigos no carrinho e volta dentro deste prazo encontra-o, com os preços e o stock do dia. " +
       "Vale para os carrinhos a que o cliente mexer depois de gravar.",
-    flag: "KAMBA_CARRINHO_GUARDADO",
+    flags: ["KAMBA_CARRINHO_GUARDADO"],
   },
   "carrinho.lembrar": {
     titulo: "Lembrar o carrinho aos clientes",
     ajuda:
       "Com «Sim», quem deixou artigos no carrinho recebe um só lembrete, entre as oito da manhã e as oito da noite " +
       "e nas vinte e quatro horas depois da última mensagem dele. Com «Não», nenhum lembrete do carrinho sai.",
-    flag: "KAMBA_LEMBRETE_DO_CARRINHO",
+    flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
   },
   "carrinho.lembrar_apos_min": {
     titulo: "Quanto tempo depois sai o lembrete do carrinho",
     ajuda: "Conta desde a última mensagem do cliente. Vale para os carrinhos a que o cliente mexer depois de gravar.",
-    flag: "KAMBA_LEMBRETE_DO_CARRINHO",
+    flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
   },
 };
 
@@ -130,10 +130,8 @@ export function corpoDasDefinicoes(
     KAMBA_CARRINHO_GUARDADO: ambiente["KAMBA_CARRINHO_GUARDADO"],
     KAMBA_LEMBRETE_DO_CARRINHO: ambiente["KAMBA_LEMBRETE_DO_CARRINHO"],
   };
-  const mostra = (d: Definicao): boolean => {
-    const flag = TEXTOS[d.chave]?.flag;
-    return flag === undefined || valores[flag]?.trim() === "ligada";
-  };
+  const mostra = (d: Definicao): boolean =>
+    (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");
   return catalogo
     .filter(mostra)
     .map((d) => {

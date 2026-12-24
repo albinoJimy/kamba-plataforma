@@ -21,6 +21,7 @@ from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
 from .arestas import (
     ALTERAR_QUAL,
     ARTIGO_EM_FALTA,
+    ARTIGO_FORA_DA_LOJA,
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
     CANCELAMENTO_POR_CONFIRMAR,
@@ -28,6 +29,7 @@ from .arestas import (
     CARRINHO_GUARDADO,
     CARRINHO_LARGADO,
     CARRINHO_POR_ACTUALIZAR,
+    CARRINHO_SUBSTITUIDO,
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
@@ -305,6 +307,8 @@ TEXTOS_DO_CARRINHO: Final = {
         "confirmá-lo no botão."
     ),
     "guardado_sem_artigos": "Fui ver o carrinho que deixou a meio.",
+    "substituido": "Comecei um carrinho novo. O que tinha deixado a meio já não conta.",
+    "fora_da_loja": "Do carrinho que deixou a meio saiu o que já não está à venda.",
     # A encomenda pode ter nascido sem o assistente o saber: nao convida a comprar outra vez.
     "por_verificar": (
         "Esse pedido ainda está por verificar com a loja. Prefere falar com um colega?"
@@ -454,6 +458,8 @@ FRASE_DO_AVISO: Final = {
     ARTIGO_RETIRADO_SEM_STOCK: TEXTOS_DO_CARRINHO["retirado_sem_stock"],
     QUAL_DAS_OPCOES: TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"],
     CARRINHO_GUARDADO: TEXTOS_DO_CARRINHO["guardado_sem_artigos"],
+    CARRINHO_SUBSTITUIDO: TEXTOS_DO_CARRINHO["substituido"],
+    ARTIGO_FORA_DA_LOJA: TEXTOS_DO_CARRINHO["fora_da_loja"],
     CARRINHO_LARGADO: TEXTOS_DO_CANCELAMENTO["carrinho_largado"],
     PEDIDO_CONTINUA_REGISTADO: TEXTOS_DO_CANCELAMENTO["aviso_continua"],
     CANCELAMENTO_POR_CONFIRMAR: TEXTOS_DO_CANCELAMENTO["aviso_por_confirmar"],

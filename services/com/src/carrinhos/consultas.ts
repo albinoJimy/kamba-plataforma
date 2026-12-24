@@ -1,11 +1,23 @@
 /** O SQL dos carrinhos guardados (KAM-393). Exercita-o a `db/tests_entrada/test_carrinho_guardado.py`. */
 
-/** O aberto do contacto, trancado. O fora do prazo também vem: quem guarda é que o fecha. */
+/**
+ * O contacto encomendou depois de mexer no carrinho `c`. A encomenda que nasce dele fecha-o; isto
+ * é para a que nasceu de um que o AGR não conseguiu guardar, e que tem outro rascunho. Esse
+ * carrinho não se lembra **nem se volta a oferecer**: era pedir a mesma compra duas vezes.
+ */
+const ENCOMENDOU_DEPOIS = `EXISTS (SELECT 1 FROM platform.orders_mirror e
+                 WHERE e.tenant_id = c.tenant_id AND e.contact_id = c.contact_id AND e.criado_at >= c.mexido_at)`;
+
+/**
+ * O aberto do contacto, trancado. O fora do prazo também vem: quem guarda é que o fecha.
+ * `em_vigor` é o que o cliente ainda recebia de volta.
+ */
 export const SQL_TRANCAR_ABERTO = `
-  SELECT saved_cart_id, draft_id, expira_at <= now() AS vencido
-    FROM platform.saved_carts
-   WHERE tenant_id = $1 AND contact_id = $2::uuid AND estado = 'aberto'
-     FOR UPDATE
+  SELECT c.saved_cart_id, c.draft_id, c.expira_at <= now() AS vencido,
+         c.expira_at > now() AND NOT ${ENCOMENDOU_DEPOIS} AS em_vigor
+    FROM platform.saved_carts c
+   WHERE c.tenant_id = $1 AND c.contact_id = $2::uuid AND c.estado = 'aberto'
+     FOR UPDATE OF c
 `;
 
 /** Um turno repetido depois da encomenda não volta a abrir o carrinho que ela fechou. */
@@ -50,17 +62,27 @@ export const SQL_JA_LARGADO = `
 
 /**
  * O carrinho com o nome e o tipo de preço de **agora**, em qualquer estado da oferta: o
- * que já não se vende tem de se poder nomear. A linha de uma oferta apagada não vem.
+ * que já não se vende tem de se poder nomear. A linha de uma oferta apagada vem sem nome.
+ *
+ * `lembrado`: a última coisa que se disse ao contacto foi o lembrete deste carrinho, e um «sim»
+ * ou um «não» escritos respondem-lhe.
  */
 export const SQL_LER_CARRINHO = `
   SELECT c.saved_cart_id, c.total_minor, c.mexido_at, c.expira_at,
          l.linha ->> 'sku' AS sku, (l.linha ->> 'qty')::int AS qty, l.linha ->> 'preco_minor' AS preco_minor,
-         o.nome, o.preco_tipo
+         o.nome, o.preco_tipo,
+         EXISTS (SELECT 1 FROM platform.conversations v
+                  WHERE v.tenant_id = c.tenant_id AND v.contact_id = c.contact_id
+                    AND (SELECT r.chave FROM platform.agent_replies r
+                          WHERE r.tenant_id = v.tenant_id AND r.conversation_id = v.id
+                          ORDER BY r.criado_at DESC LIMIT 1) = c.saved_cart_id || $3) AS lembrado
     FROM platform.saved_carts c
    CROSS JOIN LATERAL jsonb_array_elements(c.linhas) AS l(linha)
-    JOIN platform.offer_terms o ON o.tenant_id = c.tenant_id AND o.sku = l.linha ->> 'sku' AND o.deleted_at IS NULL
+    LEFT JOIN platform.offer_terms o
+      ON o.tenant_id = c.tenant_id AND o.sku = l.linha ->> 'sku' AND o.deleted_at IS NULL
    WHERE c.tenant_id = $1 AND c.contact_id = $2::uuid AND c.estado = 'aberto' AND c.expira_at > now()
-   ORDER BY o.sku
+     AND NOT ${ENCOMENDOU_DEPOIS}
+   ORDER BY l.linha ->> 'sku'
 `;
 
 /** Tranca o carrinho: uma encomenda a nascer dele acaba antes, ou espera pelo lembrete. */
@@ -72,17 +94,17 @@ export const SQL_TRANCAR_CARRINHO = `
 
 /**
  * O que decide se o carrinho ainda se lembra: se está aberto e no prazo, se o cliente não
- * encomendou depois de lhe mexer, se há nele algum artigo que ainda se vende, e há quanto
- * tempo o cliente não escreve.
+ * encomendou depois de lhe mexer, se há nele algum artigo que ainda se vende, se o cliente
+ * escreveu PARAR e há quanto tempo não escreve.
  *
- * A encomenda que nasce do carrinho fecha-o. A segunda condição é para a que nasceu de um
- * carrinho que o AGR não conseguiu guardar: o rascunho dela é outro.
+ * `parou` lê-se **em qualquer modo**: o «Continuar» devolve a conversa ao Assistente e não dá
+ * outra vez o consentimento que o PARAR retirou.
  */
 export const SQL_POR_LEMBRAR = `
-  SELECT c.estado = 'aberto' AND c.expira_at > now()
-           AND NOT EXISTS (SELECT 1 FROM platform.orders_mirror e
-                            WHERE e.tenant_id = c.tenant_id AND e.contact_id = c.contact_id
-                              AND e.criado_at >= c.mexido_at) AS aberto,
+  SELECT c.estado = 'aberto' AND c.expira_at > now() AND NOT ${ENCOMENDOU_DEPOIS} AS aberto,
+         EXISTS (SELECT 1 FROM platform.consent_actual a
+                  WHERE a.tenant_id = c.tenant_id AND a.contact_id = c.contact_id
+                    AND a.purpose = 'marketing' AND NOT a.accepted) AS parou,
          EXISTS (SELECT 1
                    FROM jsonb_array_elements(c.linhas) AS l(linha)
                    JOIN platform.offer_terms o

@@ -37,7 +37,9 @@ apaga no encerramento. Ninguem mais.
 ## O `downgrade`
 
 Larga a tabela. Os carrinhos guardados perdem-se, e os da conversa em curso continuam no
-*checkpoint*.
+*checkpoint*. **Desligam-se antes** a `KAMBA_CARRINHO_GUARDADO` e a `KAMBA_LEMBRETE_DO_CARRINHO`,
+no `com` e no *job*: com elas ligadas, o `create-order` fecha o carrinho na transaccao da
+encomenda, e sem a tabela nenhuma encomenda se criava.
 """
 
 from __future__ import annotations

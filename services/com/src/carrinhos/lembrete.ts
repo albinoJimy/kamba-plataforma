@@ -11,7 +11,13 @@
  * ## Horas de silêncio
  *
  * Sai entre as 08:00 e as 20:00 de Luanda, *proposta*. Quem deixou o carrinho à noite é
- * lembrado de manhã, ainda dentro da janela.
+ * lembrado de manhã, ainda dentro da janela. O que se escreveu e não se entregou até às 20:00
+ * deixa de valer.
+ *
+ * ## Nunca a quem escreveu PARAR
+ *
+ * Também depois de «Continuar»: a conversa volta, e o consentimento que o PARAR retirou não.
+ * Se dentro da janela se pode lembrar quem nunca o retirou está *a confirmar por parecer*.
  */
 
 import {
@@ -22,7 +28,7 @@ import {
   lerDefinicoes,
 } from "@kamba/core-ts/definicoes";
 
-import { LOJA_DESLIGOU, type Ambiente, type ClienteSql, type Tratador } from "../lembretes/contrato.ts";
+import { CONTACTO_PAROU, LOJA_DESLIGOU, type Ambiente, type ClienteSql, type Tratador } from "../lembretes/contrato.ts";
 import { desmarcar, marcar } from "../lembretes/fila.ts";
 import { pelaResposta } from "../lembretes/saida.ts";
 import { SQL_DESTINO } from "../servicos/reminders/consultas.ts";
@@ -39,7 +45,8 @@ const FECHA_H = 20;
 
 /** O texto e os dois botões. *Proposta*, a aprovar pelo fundador antes de ligar em produção. */
 export const TEXTO_DO_LEMBRETE =
-  "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Largar carrinho».";
+  "Ficou com artigos no carrinho desta loja. Se ainda os quiser, toque em «Ver o carrinho». Se não, toque em «Largar carrinho». " +
+  "Para não receber mais mensagens, responda PARAR.";
 export const TITULO_DE_VER = "Ver o carrinho";
 export const TITULO_DE_LARGAR = "Largar carrinho";
 /** Os prefixos dos dois ids. Iguais aos do `kamba_agr/saida.py`, que os lê no toque. */
@@ -76,6 +83,13 @@ export function foraDoSilencio(quando: Date): Date {
   return quando;
 }
 
+/** As próximas 20:00 de Luanda: um lembrete por entregar até lá já não se entrega. */
+export function fimDoDia(agora: Date): Date {
+  const luanda = agora.getTime() + LUANDA_MS;
+  const fecha = Math.floor(luanda / DIA_MS) * DIA_MS + FECHA_H * HORA_MS;
+  return new Date((luanda < fecha ? fecha : fecha + DIA_MS) - LUANDA_MS);
+}
+
 /** Marca o lembrete de um carrinho acabado de guardar, ou muda-lhe a hora se ainda não saiu. */
 export async function lembrarCarrinho(
   cliente: ClienteSql,
@@ -102,7 +116,8 @@ export async function lembrarCarrinho(
 }
 
 /** A chave da resposta: uma por carrinho, e por isso um só lembrete. */
-export const chaveDoLembreteDoCarrinho = (guardadoId: string): string => `${guardadoId}:reminder:carrinho`;
+export const SUFIXO_DA_CHAVE = ":reminder:carrinho";
+export const chaveDoLembreteDoCarrinho = (guardadoId: string): string => `${guardadoId}${SUFIXO_DA_CHAVE}`;
 
 /** `emSilencio` só se troca nos ensaios com base, que correm a qualquer hora. */
 export function tratadorDosCarrinhos(
@@ -120,6 +135,7 @@ export function tratadorDosCarrinhos(
       const e = await escolhas(cliente, l.tenantId, ambiente);
       if (!e.lembrar) return { tipo: "adiado", motivo: LOJA_DESLIGOU };
       if (carrinho["vende_se"] !== true) return { tipo: "saltado", motivo: SEM_ARTIGOS_A_VENDA };
+      if (carrinho["parou"] === true) return { tipo: "saltado", motivo: CONTACTO_PAROU };
       const semConsentimento = await portaoDoConsentimento(cliente, l.tenantId, l.contactId);
       if (semConsentimento !== null) return { tipo: "saltado", motivo: semConsentimento };
       const escreveu = carrinho["escreveu_at"];
@@ -131,7 +147,8 @@ export function tratadorDosCarrinhos(
       const destino = (await cliente.query(SQL_DESTINO, [l.tenantId, l.contactId])).rows[0];
       if (destino === undefined) return { tipo: "saltado", motivo: "SEM_CONVERSA" };
       const chave = chaveDoLembreteDoCarrinho(l.referenciaId);
-      const saida = pelaResposta(cliente, { agora, validadeAte: l.validadeAte, textoDoTemplate: () => "" });
+      const validadeAte = new Date(Math.min(l.validadeAte.getTime(), fimDoDia(agora).getTime()));
+      const saida = pelaResposta(cliente, { agora, validadeAte, textoDoTemplate: () => "" });
       const r = await saida.enviar({
         tenantId: l.tenantId,
         channelId: String(destino["channel_id"]),

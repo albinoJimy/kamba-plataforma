@@ -9253,15 +9253,25 @@ MUTACOES = [
      "if (semConsentimento !== null) return",
      "if (semConsentimento === \"nunca\") return",
      "tests_entrada"),
-    # `test_a_encomenda_de_outro_carrinho_nao_fecha_este_mas_cala_o_lembrete`.
+    # `test_a_encomenda_de_outro_carrinho_nao_fecha_este_mas_cala_o_e_ja_nao_se_oferece`.
     ("carrinho guardado: lembra quem ja encomendou", f"{CARRINHOS}/consultas.ts",
-     "AND e.criado_at >= c.mexido_at) AS aberto",
-     "AND e.criado_at >= c.mexido_at AND false) AS aberto",
+     "c.expira_at > now() AND NOT ${ENCOMENDOU_DEPOIS} AS aberto,",
+     "c.expira_at > now() AS aberto,",
+     "tests_entrada"),
+    # O mesmo ensaio: era oferecer outra vez o que o cliente ja comprou.
+    ("carrinho guardado: oferece a quem ja encomendou", f"{CARRINHOS}/consultas.ts",
+     "     AND NOT ${ENCOMENDOU_DEPOIS}\n   ORDER BY",
+     "   ORDER BY",
+     "tests_entrada"),
+    # `test_quem_escreveu_parar_nao_e_lembrado_nem_depois_de_continuar`.
+    ("carrinho guardado: lembra quem escreveu PARAR", f"{CARRINHOS}/lembrete.ts",
+     'if (carrinho["parou"] === true) return',
+     'if (carrinho["parou"] === "nunca") return',
      "tests_entrada"),
     # `test_largar_cala_o_lembrete_e_um_botao_antigo_nao_larga_o_novo`.
     ("carrinho guardado: largar nao cala o lembrete", f"{CARRINHOS}/guardados.ts",
-     '  await desmarcar(cliente, tenantId, "carrinho", guardadoId);\n}\n\nasync function guardarUm(',
-     "}\n\nasync function guardarUm(",
+     "  await cliente.query(SQL_FECHAR, [tenantId, guardadoId, estado]);\n  await desmarcar(cliente,",
+     "  await cliente.query(SQL_FECHAR, [tenantId, guardadoId, estado]);\n  if (estado === \"\") await desmarcar(cliente,",
      "tests_entrada"),
     # `test_o_cliente_a_escrever_ou_a_loja_que_desligou_adiam`.
     ("carrinho guardado: lembra quem esta a escrever", f"{CARRINHOS}/lembrete.ts",
@@ -9275,7 +9285,7 @@ MUTACOES = [
      "agr_unit"),
     # `test_revalida_o_preco_e_o_stock`.
     ("carrinho guardado: nao diz que o preco mudou", GUARDADO_NO_AGR,
-     '"precos": {l.sku: l.preco_minor for l in lido.linhas if l.preco_minor is not None},',
+     '"precos": {l.sku: l.preco_minor for l in linhas if l.preco_minor is not None},',
      '"precos": {},',
      "agr_unit"),
     # `test_quem_sauda_e_pede_outra_coisa_no_mesmo_lote_quer_a_outra_coisa`.
@@ -9287,6 +9297,22 @@ MUTACOES = [
     ("carrinho guardado: cancelar deixa-o guardado", GUARDADO_NO_AGR,
      "    for _ in range(2):\n",
      "    for _ in range(0):\n",
+     "agr_unit"),
+    # `test_a_resposta_escrita_vale_pelo_botao` e `test_um_sim_sem_lembrete_segue_as_regras_de_sempre`.
+    ("carrinho guardado: um «não» sem lembrete larga-o", GUARDADO_NO_AGR,
+     "lido is not None and lido.lembrado:",
+     "lido is not None:",
+     "agr_unit"),
+    # `test_substituir_diz_se_tambem_sem_carrinho_na_conversa_e_no_turno_repetido`.
+    ("carrinho guardado: substitui calado", "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
+     '    if carrinho.get("substituiu"):\n',
+     '    if carrinho.get("substituiu") is None:\n',
+     "agr_unit"),
+    # `test_nao_quero_essa_nao_larga_um_carrinho_que_nao_esta_a_vista`.
+    ("carrinho guardado: «não quero essa» larga o que nao se ve",
+     "services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py",
+     "    guardado = larga and (vivo or as_escuras) and await largar(\n",
+     "    guardado = larga and await largar(\n",
      "agr_unit"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #

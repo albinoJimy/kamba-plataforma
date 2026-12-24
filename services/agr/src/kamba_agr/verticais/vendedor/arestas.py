@@ -304,6 +304,8 @@ FALHA_DE_MOMENTO: Final = "FALHA_DE_MOMENTO"
 #: * `CARRINHO_POR_ACTUALIZAR` — o COM nao respondeu, e o carrinho anterior fica. **Nao e um
 #:   `UPSTREAM_*`**: esse vai a uma pessoa pela aresta 22;
 #: * `CARRINHO_GUARDADO` — o carrinho que o cliente deixou noutra conversa voltou (KAM-393);
+#: * `CARRINHO_SUBSTITUIDO` — o artigo novo comecou outro, e o guardado deixou de contar (KAM-393);
+#: * `ARTIGO_FORA_DA_LOJA` — o carrinho voltou sem um artigo que ja nao se pode nomear (KAM-393);
 #: * `ARTIGO_RETIRADO` e `ARTIGO_RETIRADO_SEM_STOCK` — o COM recusou uma linha que la estava.
 MUDAR_O_QUE: Final = "MUDAR_O_QUE"
 CONTINUAR_A_COMPRAR: Final = "CONTINUAR_A_COMPRAR"
@@ -318,6 +320,8 @@ CARRINHO_POR_ACTUALIZAR: Final = "CARRINHO_POR_ACTUALIZAR"
 ARTIGO_RETIRADO: Final = "ARTIGO_RETIRADO"
 ARTIGO_RETIRADO_SEM_STOCK: Final = "ARTIGO_RETIRADO_SEM_STOCK"
 CARRINHO_GUARDADO: Final = "CARRINHO_GUARDADO"
+CARRINHO_SUBSTITUIDO: Final = "CARRINHO_SUBSTITUIDO"
+ARTIGO_FORA_DA_LOJA: Final = "ARTIGO_FORA_DA_LOJA"
 AVISOS_DO_CARRINHO: Final = (
     MUDAR_O_QUE,
     CONTINUAR_A_COMPRAR,
@@ -332,6 +336,8 @@ AVISOS_DO_CARRINHO: Final = (
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
     CARRINHO_GUARDADO,
+    CARRINHO_SUBSTITUIDO,
+    ARTIGO_FORA_DA_LOJA,
 )
 
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao

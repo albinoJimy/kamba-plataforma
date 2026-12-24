@@ -70,12 +70,15 @@ class ComCarrinhos(EncomendasDoCom):
     # ---------------------------------------------------------------- o COM
 
     def guardar(self, draft: str = "d1", guardado: str | None = None, qty: int = 1, sku: str = SKU) -> str | None:
+        return self.guardar_e_dizer(draft, guardado, qty, sku)["guardadoId"]
+
+    def guardar_e_dizer(self, draft: str, guardado: str | None = None, qty: int = 1, sku: str = SKU) -> dict:
         codigo, resposta = self.chamar("save-cart", {
             "contact_id": self.contacto, "guardado_id": guardado, "draft_id": draft, "total_minor": str(PRECO * qty),
             "linhas": [{"sku": sku, "qty": qty, "preco_minor": str(PRECO)}],
         })
         self.assertEqual(codigo, 200, f"{resposta}{self.com.diagnostico()}")
-        return resposta["valor"]["guardadoId"]
+        return resposta["valor"]
 
     def ler(self) -> dict | None:
         codigo, resposta = self.chamar("saved-cart", {"contact_id": self.contacto})
@@ -104,6 +107,12 @@ class ComCarrinhos(EncomendasDoCom):
         self.cursor.execute(
             "SELECT chave, texto, botoes FROM platform.agent_replies WHERE tenant_id = %s", (self.tenant,))
         return [tuple(x) for x in self.cursor.fetchall()]
+
+    def por_valer(self) -> list[bool]:
+        """De cada resposta escrita, se o consumidor ainda a pode entregar."""
+        self.cursor.execute(
+            "SELECT entregue_at IS NULL AND validade_ate > now() FROM platform.agent_replies WHERE tenant_id = %s", (self.tenant,))
+        return [x[0] for x in self.cursor.fetchall()]
 
     def passar(self, horas: float) -> None:
         """Passam `horas` desde a ultima mensagem do cliente, e o lembrete vence."""
@@ -153,6 +162,27 @@ class TestGuardar(ComCarrinhos):
         lido = self.ler()
         prazo = datetime.datetime.fromisoformat(lido["expiraAt"]) - datetime.datetime.fromisoformat(lido["mexidoAt"])
         self.assertEqual(prazo, datetime.timedelta(days=2))
+
+    def test_diz_que_substituiu_so_quando_havia_um_em_vigor(self) -> None:
+        disse = lambda *a, **k: self.guardar_e_dizer(*a, **k)["substituiu"]  # noqa: E731
+        self.assertFalse(disse("d1"), "o primeiro")
+        self.assertFalse(disse("d1", qty=2), "a continuacao")
+        self.assertTrue(disse("d2"))
+        self.assertFalse(disse("d2"), "o turno repetido: quem o lembra e o AGR")
+        self.cursor.execute("UPDATE platform.saved_carts SET expira_at = now() WHERE tenant_id = %s", (self.tenant,))
+        self.assertFalse(disse("d3"), "o anterior tinha vencido")
+
+    def test_um_artigo_apagado_conta_se_e_os_outros_ficam(self) -> None:
+        self.guardar()
+        self.assertEqual(self.ler()["apagadas"], 0)
+        self.cursor.execute(
+            "UPDATE platform.saved_carts SET linhas = linhas || '[{\"sku\": \"JA-NAO-HA\", \"qty\": 1, \"preco_minor\": null}]'::jsonb "
+            " WHERE tenant_id = %s", (self.tenant,))
+        lido = self.ler()
+        self.assertEqual(([x["sku"] for x in lido["linhas"]], lido["apagadas"]), ([SKU], 1))
+        self.oferta(deleted_at=datetime.datetime.now(datetime.UTC))
+        lido = self.ler()
+        self.assertEqual((lido["linhas"], lido["apagadas"]), ([], 2))
 
     def test_continuar_muda_a_linha_e_comecar_outro_fecha_a_anterior(self) -> None:
         primeiro = self.guardar("d1")
@@ -231,14 +261,29 @@ class TestEncomenda(ComCarrinhos):
         self.assertIsNone(self.guardar(corpo["draft_id"]))
         self.assertIsNone(self.ler())
 
-    def test_a_encomenda_de_outro_carrinho_nao_fecha_este_mas_cala_o_lembrete(self) -> None:
+    def test_a_encomenda_de_outro_carrinho_nao_fecha_este_mas_cala_o_e_ja_nao_se_oferece(self) -> None:
+        """O AGR nao conseguiu guardar o rascunho que o cliente confirmou: oferecer o de antes era vender duas vezes."""
         self.consentir()
         guardado = self.guardar("outro")
+        self.assertIsNotNone(self.ler())
         self.criar(self.confirmacao())
         self.assertEqual(self.carrinhos(), [(guardado, "aberto")])
+        self.assertIsNone(self.ler())
         self.passar(3)
         self.volta()
         self.assertEqual((self.lembrete(guardado), self.respostas()), (("saltado", "CARRINHO_FECHADO"), []))
+        self.assertFalse(self.guardar_e_dizer("seguinte")["substituiu"], "ja o tinha comprado")
+        self.assertIsNotNone(self.ler())
+
+    def test_a_encomenda_depois_do_lembrete_escrito_e_por_entregar_caduca_o(self) -> None:
+        self.consentir()
+        corpo = self.confirmacao()
+        guardado = self.guardar(corpo["draft_id"])
+        self.passar(3)
+        self.volta()
+        self.assertEqual((self.lembrete(guardado)[0], self.por_valer()), ("emitido", [True]))
+        self.criar(corpo)
+        self.assertEqual(self.por_valer(), [False])
 
     def test_sem_carrinho_guardado_a_encomenda_cria_se_na_mesma(self) -> None:
         self.criar(self.confirmacao())
@@ -261,6 +306,14 @@ class TestLembrete(ComCarrinhos):
         self.assertEqual(botoes, [
             {"id": f"cart:retomar:{guardado}", "titulo": "Ver o carrinho"},
             {"id": f"cart:largar:{guardado}", "titulo": "Largar carrinho"}])
+        self.cursor.execute(
+            "SELECT validade_ate, now() FROM platform.agent_replies WHERE tenant_id = %s", (self.tenant,))
+        validade, agora = self.cursor.fetchone()
+        self.assertLessEqual(validade - agora, datetime.timedelta(hours=24))
+        limite = agora.astimezone(datetime.UTC).replace(hour=19, minute=0, second=0, microsecond=0)
+        limite += datetime.timedelta(days=int(limite <= agora))
+        self.assertLessEqual(validade, limite, "nao se entrega depois das 20:00 de Luanda")
+        self.assertTrue(self.ler()["lembrado"])
         # Mexer no carrinho depois do lembrete nao da direito a outro.
         self.guardar(qty=2)
         self.passar(3)
@@ -292,6 +345,25 @@ class TestLembrete(ComCarrinhos):
         self.assertEqual(self.lembrete(guardado), ("saltado", "SEM_OPT_IN"))
         self.assertEqual(self.respostas(), [])
 
+    def test_quem_escreveu_parar_nao_e_lembrado_nem_depois_de_continuar(self) -> None:
+        guardado = self.guardar()
+        self.consentir("marketing", False)  # o «Continuar» devolve o modo `bot`, e nao isto
+        self.passar(3)
+        self.volta()
+        self.assertEqual((self.lembrete(guardado), self.respostas()), (("saltado", "CONTACTO_PAROU"), []))
+
+    def test_o_lembrete_so_e_a_ultima_coisa_ate_haver_outra_resposta(self) -> None:
+        self.guardar()
+        self.assertFalse(self.ler()["lembrado"])
+        self.passar(3)
+        self.volta()
+        self.assertTrue(self.ler()["lembrado"])
+        self.cursor.execute(
+            "INSERT INTO platform.agent_replies (tenant_id, chave, contact_id, conversation_id, canal, texto) "
+            "SELECT tenant_id, 'outra', contact_id, id, 'whatsapp', 'Bom dia' FROM platform.conversations WHERE tenant_id = %s",
+            (self.tenant,))
+        self.assertFalse(self.ler()["lembrado"])
+
     def test_em_modo_humano_pausado_ou_depois_do_parar_nao_sai(self) -> None:
         for modo, parou, motivo in (("humano", False, "CONVERSA_COM_PESSOA"), ("pausada", False, "CONVERSA_PAUSADA"),
                                     ("pausada", True, "CONTACTO_PAROU")):
@@ -304,7 +376,8 @@ class TestLembrete(ComCarrinhos):
                 self.cursor.execute("UPDATE platform.conversations SET mode = %s WHERE tenant_id = %s", (modo, self.tenant))
                 self.passar(3)
                 self.volta()
-                self.assertEqual((self.lembrete(guardado), self.respostas()), (("pendente", motivo), []))
+                estado = "saltado" if parou else "pendente"
+                self.assertEqual((self.lembrete(guardado), self.respostas()), ((estado, motivo), []))
 
     def test_o_cliente_a_escrever_ou_a_loja_que_desligou_adiam(self) -> None:
         guardado = self.guardar()

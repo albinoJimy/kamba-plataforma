@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { carrinhosGuardados, lembreteDoCarrinhoLigado } from "../src/carrinhos/index.ts";
-import { foraDoSilencio, lembrarCarrinho, TEXTO_DO_LEMBRETE, TITULO_DE_LARGAR, TITULO_DE_VER } from "../src/carrinhos/lembrete.ts";
+import { fimDoDia, foraDoSilencio, lembrarCarrinho, TEXTO_DO_LEMBRETE, TITULO_DE_LARGAR, TITULO_DE_VER } from "../src/carrinhos/lembrete.ts";
 
 test("o lembrete sai entre as 08:00 e as 20:00 de Luanda (UTC+1)", () => {
   const casos: readonly (readonly [string, string])[] = [
@@ -19,6 +19,15 @@ test("o lembrete sai entre as 08:00 e as 20:00 de Luanda (UTC+1)", () => {
     ["2026-12-24T06:59:59.999Z", "2026-12-24T07:00:00.000Z"], // 07:59
   ];
   for (const [quando, sai] of casos) assert.equal(foraDoSilencio(new Date(quando)).toISOString(), sai, quando);
+});
+
+test("o que não se entregou até às 20:00 de Luanda já não se entrega", () => {
+  const casos: readonly (readonly [string, string])[] = [
+    ["2026-12-24T07:00:00.000Z", "2026-12-24T19:00:00.000Z"],
+    ["2026-12-24T18:59:59.999Z", "2026-12-24T19:00:00.000Z"],
+    ["2026-12-31T19:00:00.000Z", "2027-01-01T19:00:00.000Z"],
+  ];
+  for (const [quando, fim] of casos) assert.equal(fimDoDia(new Date(quando)).toISOString(), fim, quando);
 });
 
 test("um lembrete que só podia sair depois da validade não se marca, e o que havia desmarca-se", async () => {
@@ -55,7 +64,8 @@ test("nascem desligados, e o lembrete pede as duas flags", () => {
   assert.equal(lembreteDoCarrinhoLigado(ambas), true);
 });
 
-test("o texto e os botões cabem no que a Meta aceita, e o texto nomeia os dois", () => {
+test("o texto e os botões cabem no que a Meta aceita, e o texto nomeia os dois e o PARAR", () => {
+  assert.ok(TEXTO_DO_LEMBRETE.includes("responda PARAR"));
   assert.ok(TEXTO_DO_LEMBRETE.length <= 1024);
   for (const titulo of [TITULO_DE_VER, TITULO_DE_LARGAR]) {
     assert.ok(titulo.length <= 20, titulo);

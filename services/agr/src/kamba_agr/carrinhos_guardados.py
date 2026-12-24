@@ -41,6 +41,10 @@ class CarrinhoGuardado:
     guardado_id: str
     total_minor: int
     linhas: tuple[LinhaGuardada, ...]
+    #: Quantas linhas a loja apagou entretanto. Nao vem nas `linhas`: nao ha nome que lhes dar.
+    apagadas: int = 0
+    #: O lembrete deste carrinho foi a ultima coisa que o cliente recebeu.
+    lembrado: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,8 +108,12 @@ class CarrinhosGuardados:
         draft_id: str,
         total_minor: int,
         linhas: Sequence[tuple[str, int, int | None]],
-    ) -> str | None:
-        """Guarda e devolve o id. `None` e o carrinho que ja virou encomenda."""
+    ) -> tuple[str | None, bool]:
+        """Guarda e devolve `(id, substituiu)`.
+
+        Sem id, o carrinho ja virou encomenda. `substituiu`: fechou-se outro, que o cliente
+        ainda podia retomar.
+        """
         valor = self._chamar(
             GUARDAR,
             tenant_id,
@@ -122,7 +130,7 @@ class CarrinhosGuardados:
             },
         )
         novo = valor.get("guardadoId")
-        return novo if isinstance(novo, str) else None
+        return novo if isinstance(novo, str) else None, valor.get("substituiu") is True
 
     def ler(self, *, tenant_id: str, contact_id: str, turn_id: str) -> CarrinhoGuardado | None:
         """O carrinho aberto e no prazo, ou `None`."""
@@ -134,7 +142,13 @@ class CarrinhosGuardados:
             if not isinstance(carrinho, Mapping) or not isinstance(carrinho.get("guardadoId"), str):
                 raise CarrinhoPorLer("carrinho_ilegivel")
             linhas = tuple(_linha(l) for l in carrinho.get("linhas") or ())
-            return CarrinhoGuardado(carrinho["guardadoId"], _minor(carrinho.get("totalMinor")), linhas)
+            return CarrinhoGuardado(
+                carrinho["guardadoId"],
+                _minor(carrinho.get("totalMinor")),
+                linhas,
+                apagadas=int(carrinho.get("apagadas") or 0),
+                lembrado=carrinho.get("lembrado") is True,
+            )
         except CarrinhoPorLer as erro:
             self._avisar(str(erro))
             raise

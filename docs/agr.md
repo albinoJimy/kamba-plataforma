@@ -1286,15 +1286,19 @@ e uma imagem com botões e mais de 1 024 caracteres sai como antes, porque a bas
 carrinho guarda-se no COM (`carrinhos_guardados.py`), e passada a meia hora do *checkpoint* é de lá que ele volta
 (`vendedor/guardado.py`). Volta com uma saudação, com «o meu carrinho», com um botão antigo do carrinho e com um «Confirmar» já
 vencido, que **mostra e não cria**. Nunca se mostra o que se guardou: as linhas vão ao `propose-cart`, e o resumo leva o preço, o
-stock e um botão de agora. O que já não se vende sai, com a razão dita.
+stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o cliente encomendou depois de lhe mexer, não volta.
 
 - **Quem saúda e pede outra coisa** recebe a outra coisa. Se juntar um artigo, começa um carrinho novo, que substitui o
-  guardado, e di-lo.
+  guardado, e di-lo (`CARRINHO_SUBSTITUIDO`).
+- **Quem responde ao lembrete por escrito** («sim quero», «não, obrigado») é lido como se tocasse no botão, só com o lembrete a ser
+  a última coisa que recebeu. Nenhuma encomenda se cria por texto.
+- **«Larga o carrinho»** larga o que está à vista ou o guardado. «Não quero essa», sem carrinho à vista, não larga nada.
 - **Guardar nunca tira a resposta.** Com o COM em baixo o carrinho da conversa continua bom, e a mudança seguinte volta a guardar.
-- **«Largar carrinho»**, no lembrete, larga o carrinho desse lembrete. Se o cliente já tem outro à vista, mostra-lhe esse.
+- **«Largar carrinho»**, no lembrete, larga o carrinho desse lembrete. Se o cliente já tem outro, mostra-lhe esse. Com o COM em baixo
+  não diz que largou, e com a encomenda por verificar diz isso.
 
-**Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a largar deixa-o guardado, e o lembrete ainda
-pode sair, com o botão de o largar.
+**Limites:** com o modelo em baixo só os toques o trazem; um COM que falhe duas vezes a um «cancelar» deixa-o guardado, e
+ele pode voltar a oferecer-se ou a lembrar-se, com o botão de o largar.
 
 **«Cancelar» com uma encomenda registada (KAM-460).** O «cancelar», escrito ou tocado, larga o carrinho e lê no COM as encomendas
 por concluir do contacto (`Dependencias.encomendas_abertas`, uma porta e não uma *tool*: o modelo não entra). Se houver alguma, o

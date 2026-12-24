@@ -18,7 +18,12 @@ from kamba_agr.degradacao import DetectorDeDegradacao
 from kamba_agr.llm.erros import TempoEsgotado
 from kamba_agr.saida import titulo_do_botao
 from kamba_agr.tls.com import RespostaDoCom
-from kamba_agr.verticais.vendedor.guardado import botao_do_lembrete, pede_o_carrinho
+from kamba_agr.verticais.vendedor.guardado import (
+    botao_do_lembrete,
+    pede_o_carrinho,
+    resposta_ao_lembrete,
+)
+from kamba_agr.verticais.vendedor.leitura import largou_o_carrinho
 from kamba_agr.verticais.vendedor.textos import (
     FRASE_COM_O_CARRINHO,
     FRASE_DO_AVISO,
@@ -50,6 +55,10 @@ class ComGuardados(ComDaLoja):
         self.nomes = {p.sku: (p.designacao, p.preco_tipo) for p in produtos}
         self.registos: list[dict[str, Any]] = []
         self.caidas: set[str] = set()
+        self.apagados: set[str] = set()
+        self.lembrado = False
+        #: O contacto encomendou depois de mexer no aberto: o COM ja nao o oferece.
+        self.encomendou = False
 
     @property
     def aberto(self) -> dict[str, Any] | None:
@@ -71,31 +80,31 @@ class ComGuardados(ComDaLoja):
             return RespostaDoCom(200, {"tipo": "ok", "valor": tratar(corpo)})
         resposta = super().transporte(url, cabecalhos, corpo, timeout)
         aberto = self.aberto
-        if (
-            rota == "/internal/create-order"
-            and resposta.estado == 200
-            and aberto is not None
-            and aberto["draft_id"] == corpo["draft_id"]
-        ):
-            aberto["estado"] = "encomendado"
+        if rota == "/internal/create-order" and resposta.estado == 200 and aberto is not None:
+            if aberto["draft_id"] == corpo["draft_id"]:
+                aberto["estado"] = "encomendado"
+            else:
+                self.encomendou = True
         return resposta
 
     def _guardar(self, corpo: dict[str, Any]) -> dict[str, Any]:
         if any(r["draft_id"] == corpo["draft_id"] and r["estado"] == "encomendado" for r in self.registos):
-            return {"guardadoId": None}
+            return {"guardadoId": None, "substituiu": False}
         aberto = self.aberto
+        substituiu = False
         if aberto is not None and corpo["guardado_id"] != aberto["id"] and corpo["draft_id"] != aberto["draft_id"]:
             aberto["estado"] = "substituido"
-            aberto = None
+            aberto, substituiu = None, not self.encomendou
+        self.encomendou = False
         if aberto is None:
             aberto = {"id": str(uuid.uuid4()), "estado": "aberto"}
             self.registos.append(aberto)
         aberto.update(draft_id=corpo["draft_id"], total=corpo["total_minor"], linhas=corpo["linhas"])
-        return {"guardadoId": aberto["id"]}
+        return {"guardadoId": aberto["id"], "substituiu": substituiu}
 
     def _ler(self, corpo: dict[str, Any]) -> dict[str, Any]:
         aberto = self.aberto
-        if aberto is None:
+        if aberto is None or self.encomendou:
             return {"carrinho": None}
         return {
             "carrinho": {
@@ -103,6 +112,8 @@ class ComGuardados(ComDaLoja):
                 "totalMinor": aberto["total"],
                 "mexidoAt": "2026-12-24T10:00:00.000Z",
                 "expiraAt": "2026-12-31T10:00:00.000Z",
+                "apagadas": sum(l["sku"] in self.apagados for l in aberto["linhas"]),
+                "lembrado": self.lembrado,
                 "linhas": [
                     {
                         "sku": l["sku"],
@@ -112,6 +123,7 @@ class ComGuardados(ComDaLoja):
                         "precoMinor": l["preco_minor"],
                     }
                     for l in aberto["linhas"]
+                    if l["sku"] not in self.apagados
                 ],
             }
         }
@@ -148,6 +160,14 @@ class ComCarrinhoGuardado(ComVariasLinhas):
         confirmar = self.opcao("Confirmar")
         self.passa()
         return confirmar
+
+
+    def lote(self, *textos: str) -> None:
+        entrada = self.conversa.entrada()
+        ids = tuple(f"m{i}" for i in range(len(textos)))
+        entrada["messages"] = [{"role": "user", "content": t, "id": m} for m, t in zip(ids, textos, strict=True)]
+        entrada["mensagens_do_turno"] = ids
+        asyncio.run(self.conversa.grafo.ainvoke(entrada, self.conversa.config))
 
 
 class _ClienteDaConversa:
@@ -208,6 +228,45 @@ class TestGuardar(ComCarrinhoGuardado):
         self.com.caidas.clear()
         self.diz("quero 2 perfume rosa")
         self.assertEqual(len(self.com.aberto["linhas"]), 2)
+
+    def test_uma_compra_que_nao_se_guardou_nao_deixa_o_carrinho_velho_para_oferecer(self) -> None:
+        """Com o `save-cart` em baixo, a encomenda nasce de um rascunho que o COM nao tem."""
+        self.deixar_a_meio()
+        self.com.caidas = {SAVE}
+        self.diz("olá")
+        self.toca(self.opcao("Confirmar"))
+        self.assertEqual(self.com.quantas("/internal/create-order"), 1)
+        self.com.caidas.clear()
+        self.passa()
+        self.diz("olá")
+        self.assertNotIn(GUARDADO, self.texto)
+        self.assertIn(TEXTOS_DA_JORNADA["boas_vindas"], self.texto)
+
+    def test_nao_quero_essa_nao_larga_um_carrinho_que_nao_esta_a_vista(self) -> None:
+        self.deixar_a_meio()
+        self.diz("tem perfume rosa?")
+        self.diz("não quero essa")
+        self.assertEqual(self.com.estados(), ["aberto"])
+        self.assertNotIn(LARGADO, self.texto)
+
+    def test_largar_por_escrito_larga_o_a_vista_e_o_guardado(self) -> None:
+        for espera in (0, UM_DIA):
+            for texto in ("larga o carrinho", "quero esvaziar o meu carrinho", "apaga o carrinho"):
+                with self.subTest(espera=espera, texto=texto):
+                    self.nova_conversa(_loja())
+                    self.encher()
+                    self.passa(espera)
+                    final = self.diz(texto)
+                    self.assertEqual(self.com.estados(), ["largado"])
+                    self.assertIsNone(final["cart"])
+                    if espera:
+                        self.assertIn(LARGADO, self.texto)
+
+    def test_cancelar_e_pedir_outra_coisa_diz_que_largou_o_que_nao_se_via(self) -> None:
+        self.deixar_a_meio()
+        self.lote("cancela", "quero comprar uma camisa azul")
+        self.assertIn(LARGADO, self.texto)
+        self.assertEqual(self.com.estados(), ["largado", "aberto"])
 
     def test_o_turno_repetido_guarda_no_mesmo_registo(self) -> None:
         for _ in range(2):
@@ -297,21 +356,66 @@ class TestVoltar(ComCarrinhoGuardado):
 
     def test_quem_sauda_e_pede_outra_coisa_no_mesmo_lote_quer_a_outra_coisa(self) -> None:
         self.deixar_a_meio()
-        entrada = self.conversa.entrada()
-        entrada["messages"] = [
-            {"role": "user", "content": t, "id": f"m{i}"} for i, t in enumerate(("bom dia", "tem perfume rosa?"))
-        ]
-        entrada["mensagens_do_turno"] = ("m0", "m1")
-        asyncio.run(self.conversa.grafo.ainvoke(entrada, self.conversa.config))
+        self.lote("bom dia", "tem perfume rosa?")
         self.assertNotIn(GUARDADO, self.texto)
         self.assertEqual(self.com.quantas(SAVED), 0)
 
     def test_um_artigo_novo_comeca_outro_carrinho_e_diz_que_o_velho_caiu(self) -> None:
         self.deixar_a_meio()
         final = self.diz("quero comprar uma camisa azul")
-        self.assertIn(FRASE_DO_AVISO["CARRINHO_VENCIDO"], self.texto)
+        self.assertIn(FRASE_DO_AVISO["CARRINHO_SUBSTITUIDO"], self.texto)
+        self.assertNotIn(FRASE_DO_AVISO["CARRINHO_VENCIDO"], self.texto)
         self.assertEqual(self.linhas(final), {CAMISA: 1})
         self.assertEqual(self.com.estados(), ["substituido", "aberto"])
+
+    def test_substituir_diz_se_tambem_sem_carrinho_na_conversa_e_no_turno_repetido(self) -> None:
+        self.com.registos.append(
+            {"id": str(uuid.uuid4()), "estado": "aberto", "draft_id": "de-antes", "total": "500000",
+             "linhas": [{"sku": ARROZ, "qty": 1, "preco_minor": "500000"}]}
+        )
+        for volta in ("primeira", "repetida"):
+            with self.subTest(volta):
+                self.diz("quero comprar uma camisa azul", wamid=O_MESMO)
+                self.assertIn(FRASE_DO_AVISO["CARRINHO_SUBSTITUIDO"], self.texto)
+        self.assertEqual(self.com.estados(), ["substituido", "aberto"])
+        self.diz("mais um perfume rosa")
+        self.assertNotIn(FRASE_DO_AVISO["CARRINHO_SUBSTITUIDO"], self.texto)
+
+    def test_pedido_por_escrito_que_nao_se_consegue_mostrar_diz_porque(self) -> None:
+        self.diz("ver carrinho")
+        self.assertIn(VAZIO, self.texto)
+        self.deixar_a_meio()
+        self.com.caidas.add(SAVED)
+        self.diz("ver carrinho")
+        self.assertIn(MOMENTO, self.texto)
+
+    def test_o_artigo_apagado_ou_de_nome_recusado_cai_sozinho_e_diz_se(self) -> None:
+        for estraga in (
+            lambda: self.com.apagados.add(ARROZ),
+            lambda: self.com.nomes.update({ARROZ: ("Arroz a 5 000 Kz", "fixo")}),
+        ):
+            with self.subTest():
+                self.nova_conversa(_loja())
+                self.deixar_a_meio()
+                estraga()
+                final = self.diz("olá")
+                self.assertTrue(self.texto.startswith(GUARDADO), self.texto)
+                self.assertIn(FRASE_DO_AVISO["ARTIGO_FORA_DA_LOJA"], self.texto)
+                self.assertNotIn(FRASE_COM_O_CARRINHO["PRICE_CHANGED"], self.texto)
+                self.assertEqual(self.linhas(final), {CAMISA: 1, PERFUME: 2})
+
+    def test_o_confirmar_de_um_orcamento_antigo_nao_traz_o_carrinho(self) -> None:
+        self.deixar_a_meio()
+        self.toca("confirm:orc_bcdfghjklmnpqrstvwxzbcdf")
+        self.assertNotIn(GUARDADO, self.texto)
+        self.assertEqual(self.com.quantas(SAVED), 0)
+
+    def test_o_com_que_recusa_a_proposta_nao_deixa_um_carrinho_sem_id(self) -> None:
+        self.deixar_a_meio()
+        self.com.avarias["/internal/propose-cart"] = [(400, "VALIDATION_ERROR")] * 9
+        final = self.diz("olá")
+        self.assertIn(MOMENTO, self.texto)
+        self.assertIsNone(final["cart"])
 
     def test_com_o_carrinho_a_vista_nao_se_le_o_guardado(self) -> None:
         self.encher()
@@ -366,6 +470,61 @@ class TestLembrete(ComCarrinhoGuardado):
         self.assertTrue(self.texto.startswith(GUARDADO))
         self.assertIn("Total: 35 501 Kz", self.texto)
         self.assertEqual(self.resumo(), ["Confirmar", "Mudar carrinho", "Cancelar"])
+
+    def test_a_resposta_escrita_vale_pelo_botao(self) -> None:
+        for texto in ("sim quero", "Sim", "ainda quero", "quero confirmar", "sim, por favor"):
+            with self.subTest(texto):
+                self.nova_conversa(_loja())
+                self.deixar_a_meio()
+                self.com.lembrado = True
+                self.diz(texto)
+                self.assertTrue(self.texto.startswith(GUARDADO), self.texto)
+                self.assertEqual(self.com.quantas("/internal/create-order"), 0)
+        for texto in ("não, obrigado", "Já não quero", "não quero", "não"):
+            with self.subTest(texto):
+                self.nova_conversa(_loja())
+                self.deixar_a_meio()
+                self.com.lembrado = True
+                self.diz(texto)
+                self.assertIn(LARGADO, self.texto)
+                self.assertEqual(self.com.estados(), ["largado"])
+
+    def test_um_sim_sem_lembrete_segue_as_regras_de_sempre(self) -> None:
+        self.deixar_a_meio()
+        self.diz("sim")
+        self.assertNotIn(GUARDADO, self.texto)
+        self.diz("não, obrigado")
+        self.assertEqual(self.com.estados(), ["aberto"])
+
+    def test_com_a_encomenda_por_verificar_nenhum_dos_dois_botoes_a_esconde(self) -> None:
+        self.encher()
+        aberto = self.com.aberto["id"]
+        self.com.avarias["/internal/create-order"] = [(504, "UPSTREAM_TIMEOUT")] * 9
+        self.conversa.turno("", botao=self.opcao("Confirmar"))
+        for prefixo in ("cart:retomar:", "cart:largar:"):
+            with self.subTest(prefixo):
+                final = self.conversa.turno("", botao=f"{prefixo}{aberto}")
+                self.assertIn(FRASE_DO_AVISO["PEDIDO_POR_VERIFICAR"], self.texto)
+                self.assertTrue(final["cart"]["criacao_incerta"])
+        self.assertEqual(self.com.estados(), ["aberto"])
+
+    def test_largar_um_antigo_com_outro_guardado_mostra_o_outro(self) -> None:
+        self.deixar_a_meio()
+        velho = self.com.aberto["id"]
+        self.diz("quero comprar uma camisa azul")
+        self.passa()
+        final = self.toca(f"cart:largar:{velho}")
+        self.assertTrue(self.texto.startswith(GUARDADO), self.texto)
+        self.assertEqual(self.linhas(final), {CAMISA: 1})
+        self.assertEqual(self.com.estados(), ["substituido", "aberto"])
+
+    def test_largar_com_o_com_em_baixo_e_o_carrinho_a_vista_nao_diz_que_largou(self) -> None:
+        self.encher()
+        self.com.caidas = {DROP}
+        final = self.toca(f"cart:largar:{self.com.aberto['id']}")
+        self.assertIn(MOMENTO, self.texto)
+        self.assertNotIn(LARGADO, self.texto)
+        self.assertIsNotNone(final["cart"])
 
     def test_ver_com_o_carrinho_ainda_a_vista(self) -> None:
         self.encher()
@@ -432,6 +591,16 @@ class TestLeitura(unittest.TestCase):
             self.assertTrue(pede_o_carrinho(pede), pede)
         for outra in ("quero ver um carrinho de bebé", "ver carrinho de mão", "carrinhos", "quanto custa o carrinho", "finalizar"):
             self.assertFalse(pede_o_carrinho(outra), outra)
+
+    def test_a_resposta_ao_lembrete_e_a_mensagem_inteira(self) -> None:
+        for outra in ("sim, mas quanto custa?", "não sei", "agora não", "quero uma camisa", "obrigado", "quero falar com alguém"):
+            self.assertIsNone(resposta_ao_lembrete(outra), outra)
+
+    def test_largar_o_carrinho_nao_e_falar_de_um_carrinho_da_loja(self) -> None:
+        for larga in ("larga o carrinho", "Esvaziar carrinho", "pode limpar o meu carrinho?", "cancela o carrinho"):
+            self.assertTrue(largou_o_carrinho(larga), larga)
+        for outra in ("cancela o carrinho de bebé", "não larguem o carrinho", "quero um carrinho", "ver carrinho"):
+            self.assertFalse(largou_o_carrinho(outra), outra)
 
     def test_uma_resposta_ilegivel_do_com_nao_passa_por_carrinho(self) -> None:
         linha = {"sku": "A", "nome": "A", "precoTipo": "fixo", "qty": 1, "precoMinor": "100"}

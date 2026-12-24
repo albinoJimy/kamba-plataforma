@@ -33,6 +33,7 @@ from .arestas import (
     AVISOS,
     CARRINHO_CHEIO,
     CARRINHO_POR_ACTUALIZAR,
+    CARRINHO_SUBSTITUIDO,
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
@@ -310,6 +311,9 @@ async def propor_linhas(
         if no_estado.get("criacao_incerta"):
             carrinho["criacao_incerta"] = True
     carrinho.update(await guardar(deps, estado, carrinho, vivo))
+    if carrinho.get("substituiu"):
+        # O que o cliente deixou ainda estava guardado, e e este que passa a contar (I3).
+        avisos = (*(a for a in avisos if a != CARRINHO_VENCIDO), CARRINHO_SUBSTITUIDO)
     if vivo and _mudou_o_preco(vivo, carrinho):
         avisos = (*avisos, PRICE_CHANGED)
     return {
@@ -331,7 +335,8 @@ def _mudou_o_preco(vivo: Mapping[str, Any], novo: Mapping[str, Any]) -> bool:
     if any(antigos.get(sku, valor) != valor for sku, valor in novo["precos"].items()):
         return True
     mesmas = _linhas_canonicas(tuple(vivo["linhas"])) == _linhas_canonicas(tuple(novo["linhas"]))
-    return mesmas and vivo.get("total_minor") != novo["total_minor"]
+    # Sem total: o guardado voltou com linhas a menos, e o dele somava outras.
+    return mesmas and vivo.get("total_minor") not in (None, novo["total_minor"])
 
 
 def _depois_da_recusa(
