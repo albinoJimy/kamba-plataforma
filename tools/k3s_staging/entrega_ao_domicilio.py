@@ -113,9 +113,9 @@ def medir_a_entrega():
         norte = as_nossas()[list(ZONAS)[0]]
         a_encomenda(cliente, norte, da_escolha_a_morada(cliente, norte))
     finally:
-        try:
+        with a_repor():
+            # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
             desligar()
-        finally:
             if cliente.contacto and encomendas(cliente):
                 # Um contacto com encomenda nao se apaga (chaves estrangeiras).
                 clientes.remove(cliente)

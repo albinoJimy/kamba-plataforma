@@ -10,7 +10,7 @@ import time
 import unittest
 from unittest import mock
 
-from k3s_staging import aplicar, carrinho, consulta, conversa, dados_do_cliente, entrega_ao_domicilio, entregas, jornada, stock
+from k3s_staging import aplicar, carrinho, consulta, conversa, dados_do_cliente, entrega_ao_domicilio, entregas, jornada, pagamento, stock
 
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 
@@ -77,7 +77,7 @@ class No:
             valor = {"zonas": [dict(z) for z in self.zonas.values()]}
         else:
             assert rota.endswith("order-address"), rota
-            if self.estado != "pendente_confirmacao":
+            if self.estado != "paga":
                 return mock.Mock(stdout=json.dumps({"http": 404, "corpo": {"erro": "NOT_FOUND"}}), returncode=0)
             self.auditadas += self.falha != "auditoria"
             m = self.moradas[-1]
@@ -106,7 +106,6 @@ class No:
             return self.diz("Pedido registado.")
         dito = mensagem["text"]["body"]
         if dito == "ja paguei":
-            self.estado = self.estado if self.falha == "por_pagar" else "pendente_confirmacao"
             return self.diz("Vamos confirmar.")
         if "comprar" in dito:
             return self.diz("Como quer receber?", *modos, *([CONFIRMAR] if self.falha == "modalidade" else []))
@@ -125,6 +124,9 @@ class No:
             return [[m["zona"], "t" if m["referencia"] else "f", "t" if m["pin"] else "f", presa] for m in self.moradas]
         if "q:entrega" in texto:
             return [[ENCOMENDA, "entrega", str(self.encomenda["taxa"]), "750000", "ES1"]] if self.encomenda else []
+        if "q:confirmar" in texto:
+            self.estado = self.estado if self.falha == "por_pagar" else "paga"
+            return [["confirma", ""]]
         assert "q:carrinho" in texto, texto
         opcoes = [{"id": i, "titulo": t} for t, i in self.opcoes]
         return [["r", self.texto.encode().hex(), json.dumps(opcoes).encode().hex()]]
@@ -163,7 +165,8 @@ class No:
                   "clientes": self.clientes, "kubectl": self.kubectl, "pods_de": lambda _: ["p1"], "no_pod": self.no_pod,
                   "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        for parte in (stock, carrinho, consulta, dados_do_cliente, entregas, entrega_ao_domicilio):
+        exec(jornada.A_REPOR, espaco)  # noqa: S102 - o guiao e nosso
+        for parte in (stock, carrinho, consulta, pagamento, dados_do_cliente, entregas, entrega_ao_domicilio):
             exec(parte.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         try:
             espaco["medir_a_entrega"]()
@@ -186,7 +189,7 @@ class TestMedicao(unittest.TestCase):
             ("modalidade", "pergunta levantar ou receber"), ("fora", "fora das zonas"), ("pin", "a localizacao guarda-se"),
             ("outra_morada", "a rua junta-se ao pin"), ("conversa", "a rua nao fica na conversa"),
             ("registos", "a rua nao sai nos registos"), ("taxa", "uma encomenda de entrega com a taxa"),
-            ("solta", "a morada fica presa a encomenda"), ("por_pagar", "a encomenda espera pelo dono"), ("auditoria", "o dono le a morada, com auditoria"),
+            ("solta", "a morada fica presa a encomenda"), ("por_pagar", "a encomenda fica paga"), ("auditoria", "o dono le a morada, com auditoria"),
         ):
             with self.subTest(falha):
                 no = No(falha)
