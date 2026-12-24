@@ -281,6 +281,45 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.qual_das_opcoes"
 
+  # KAM-409: a consulta das encomendas. *Proposta*: por aprovar pelo fundador antes de prod. Saem
+  # so com KAMBA_CONSULTA_DA_ENCOMENDA=ligada (ligada no compose de staging), menos os dois
+  # ultimos, que respondem a um toque num botao que ja esteja no ecra.
+  - id: vendedor_consulta_sem_pedidos
+    texto: "Não tem nenhum pedido por concluir nesta loja. Para saber de um pedido já fechado, envie-me a referência dele."
+    accao_seguinte: "enviar a referência de um pedido já fechado"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.sem_pedidos"
+
+  - id: vendedor_consulta_escolha_o_pedido
+    texto: "Tem mais de um pedido por concluir. Qual quer ver?"
+    accao_seguinte: "escolher um pedido na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.escolha_o_pedido"
+
+  - id: vendedor_consulta_ha_mais_pedidos
+    texto: "Tem mais pedidos por concluir do que cabem na lista. Escolha um, ou envie-me a referência de outro."
+    accao_seguinte: "escolher um pedido na lista, ou enviar a referência de outro"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.ha_mais_pedidos"
+
+  - id: vendedor_consulta_qual_pagou
+    texto: "Tem mais de um pedido à espera de pagamento. Qual deles pagou? Se não estiver na lista, envie-me a referência."
+    accao_seguinte: "escolher na lista o pedido que pagou, ou enviar a referência"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.qual_pagou"
+
+  - id: vendedor_consulta_prazo_passou
+    texto: "O prazo para pagar este pedido já passou. Prefere falar com um colega da loja?"
+    accao_seguinte: "tocar em «Falar com um colega», na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.prazo_passou"
+
+  - id: vendedor_consulta_pagamento_indisponivel
+    texto: "Não consegui obter agora os dados de pagamento deste pedido. Tente outra vez daqui a pouco, ou fale com um colega da loja."
+    accao_seguinte: "tentar outra vez, ou tocar em «Falar com um colega»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.pagamento_indisponivel"
+
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"

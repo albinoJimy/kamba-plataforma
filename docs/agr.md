@@ -1083,7 +1083,7 @@ O código parte-se por etapa da venda desde o KAM-427, um ficheiro por etapa em
 | `linhas.py`, `frases_do_carrinho.py` | o carrinho de várias linhas (KAM-392): juntar, alterar, remover; o que o cliente escreve sobre ele |
 | `confirmacao.py` | `confirm_gate`, `create_order` |
 | `pagamento.py` | o «paguei» |
-| `pos_venda.py` | `order_status` |
+| `pos_venda.py`, `encomendas.py` | `order_status`; a consulta das encomendas e o `payment_resume` (KAM-409) |
 | `entrada.py`, `leitura.py`, `classificacao.py` | `ingest`, `stt` e `guard_in`; as regras que lêem a mensagem; `classify` |
 | `orcamento.py` | `quote_request` e o «Aceito» |
 | `resposta.py`, `envio.py`, `passagem.py` | `compose`; de `validate` a `send`; `handoff_*` e `draft_*` |
@@ -1280,6 +1280,22 @@ Vendedor declara-se em `vendedor/perguntas.py`, e o `escolhas.py` decide se sai 
 Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções saem em lista e o texto vai inteiro. Vale sem a flag.
 **Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;
 e uma imagem com botões e mais de 1 024 caracteres sai como antes, porque a base recusa imagem com lista.
+
+**A consulta das encomendas (KAM-409, atrás de `KAMBA_CONSULTA_DA_ENCOMENDA`, desligada).** «A minha encomenda?»
+sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por concluir do contacto nesta loja
+(`vendedor/encomendas.py`), em vez de pedir a referência:
+
+- **Uma só mostra-se logo**, com o número, o estado e o total. **Várias saem em lista**, com as por pagar primeiro, até
+  cinco; se houver mais, o texto di-lo, e a referência escrita chega às outras.
+- **«Retomar pagamento» só num pedido `aguarda_pagamento`.** Volta a mostrar a cobrança que já existe (a referência
+  Multicaixa, ou as instruções da conta), lida nesse instante. Não cria outra. Passado o prazo, di-lo e oferece um colega.
+- **O «paguei» com dois ou mais por pagar** mostra essa lista no lugar da pergunta escrita. O toque declara o pagamento
+  desse pedido; se a cobrança não for das que se declaram, mostra o pedido.
+- **O número que volta num toque procura-se nas encomendas deste contacto.** O de outra pessoa é «não encontrei».
+- **As concluídas não aparecem**; perguntar por uma pela referência responde como antes.
+
+**Limites:** lêem-se vinte, e uma encomenda paga conta como por concluir até a loja a dar por entregue. O ponto de
+levantamento entra com o KAM-406, e o cancelamento com o KAM-399.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2422,3 +2438,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.37 | 2026-12-24 | KAM-458 | O modo determinístico serve os toques num produto, numa quantidade e no «ver mais»; o texto livre sobre o catálogo continua a receber o menu |
 | 1.38 | 2026-12-24 | KAM-459 | §7-F: uma queda curta do COM ou do IDX no `cart_build` diz-se ao cliente e a conversa fica no assistente; a que dura vai a uma pessoa, com o motivo `upstream` |
 | 1.39 | 2026-12-24 | KAM-458 | §7-F: o tradutor de escolhas (`escolhas.py`, `opcoes_abertas.py` e `vendedor/perguntas.py`), atrás de flag desligada, e o que sai acima de 1 024 caracteres com botões |
+| 1.40 | 2026-12-24 | KAM-409 | §7-F: a consulta das encomendas por concluir, a retoma do pagamento e a lista do «paguei», atrás de flag desligada |

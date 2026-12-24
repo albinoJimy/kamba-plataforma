@@ -139,6 +139,15 @@ diferencas:
     credor: KAM-458
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_CONSULTA_DA_ENCOMENDA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-409: ligada só em `staging`, para medir, com textos que são proposta. Faltam a medição e a
+      ordem do fundador para produção.
+    credor: KAM-409
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
     difere: só em staging
     estado: em_falta

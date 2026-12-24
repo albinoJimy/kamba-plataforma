@@ -73,6 +73,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
                   value: "ligada"
+                - name: "KAMBA_CONSULTA_DA_ENCOMENDA"
+                  value: "ligada"
                 - name: "KAMBA_DADOS_DA_LOJA"
                   value: "ficticios"
                 - name: "KAMBA_DB_HOST"

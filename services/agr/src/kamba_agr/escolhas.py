@@ -24,7 +24,7 @@ As saidas («Falar com um colega», «Ver mais») contam para os tectos.
 Um id que cria ou aceita dinheiro (`SO_POR_TOQUE`) nunca sai do `resolver`: «confirmar»
 escrito nao confirma, e nem o modelo nem as regras o podem escolher. O «Cancelar» tambem nao
 sai daqui: escrito, tem as regras dele, que sabem se ainda ha o que cancelar. E remover um
-artigo nunca se da ao modelo.
+artigo, ou dizer que pedido se pagou, nunca se da ao modelo.
 """
 
 from __future__ import annotations
@@ -58,6 +58,8 @@ SO_POR_TOQUE: Final = (PREFIXO_DE_CONFIRMACAO, PREFIXO_DO_ACEITO)
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"
 PREFIXO_DE_RETIRAR: Final = "cart:remover:"
+#: Dizer que pedido se pagou (KAM-409): escolhe-o o cliente, por toque ou por regra.
+PREFIXO_DE_PAGO: Final = "pago:"
 #: As saidas: nao contam como opcao nem como posicao («o segundo»).
 SAIDAS: Final = (PREFIXO_DE_MAIS, "falar_com_humano", "cart:mais", CANCELAR)
 
@@ -154,7 +156,9 @@ class Aberta:
     @property
     def para_o_modelo(self) -> tuple[Opcao, ...]:
         """As que o modelo pode escolher. Com menos de duas nao ha o que desempatar."""
-        opcoes = tuple(o for o in self.por_escrito if not o.id.startswith(PREFIXO_DE_RETIRAR))
+        opcoes = tuple(
+            o for o in self.por_escrito if not o.id.startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))
+        )
         return opcoes if len(opcoes) > 1 else ()
 
 

@@ -232,7 +232,11 @@ def guard_out(deps: Dependencias):
             str(rascunho.get("texto") or ""),
             estado_da_tool=estado_da_tool if isinstance(estado_da_tool, str) else None,
             dominios_permitidos=deps.dominios_permitidos,
-            skus=[str(o.get("sku") or "") for o in ofertas],
+            skus=[
+                *(str(o.get("sku") or "") for o in ofertas),
+                # KAM-409: o numero de um pedido do contacto e um *fact*, e nao uma fuga.
+                *(str(f.value) for f in estado.get("facts") or () if f.kind == "order_number"),
+            ],
             designacoes=[str(o.get("nome") or "") for o in ofertas],
         )
         if deps.metricas is not None:

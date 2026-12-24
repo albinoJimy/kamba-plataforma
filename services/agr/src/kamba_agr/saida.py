@@ -171,6 +171,11 @@ TITULO_DE_CONTINUAR: Final = "Continuar a comprar"
 TITULO_DE_ALTERAR: Final = "Alterar quantidades"
 TITULO_DE_REMOVER: Final = "Remover um artigo"
 
+#: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
+#: publico dele no `id`. O titulo e *proposta* ao fundador.
+PREFIXO_DE_RETOMAR: Final = "pagar:"
+TITULO_DE_RETOMAR: Final = "Retomar pagamento"
+
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
@@ -214,6 +219,8 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_MAIS
     if identificador.startswith(PREFIXO_DE_MUDAR) and len(identificador) > len(PREFIXO_DE_MUDAR):
         return TITULO_DE_MUDAR
+    if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
+        return TITULO_DE_RETOMAR
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A

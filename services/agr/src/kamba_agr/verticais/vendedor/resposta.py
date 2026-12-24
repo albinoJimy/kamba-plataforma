@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_MUDAR
+from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_MUDAR, PREFIXO_DE_RETOMAR
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.erros import OUT_OF_STOCK
 from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
@@ -23,6 +23,7 @@ from .arestas import (
     STALE_CONFIRMATION,
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
+from .encomendas import frase_do_estado
 from .leitura import oferece_um_colega
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
 from .perguntas import perguntar
@@ -36,6 +37,7 @@ from .textos import (
     MSG_ORCAMENTO_OFERTA,
     MSG_PEDIDO_REGISTADO,
     TEXTOS_DAS_ESCOLHAS,
+    TEXTOS_DA_CONSULTA,
     TEXTOS_DA_JORNADA,
     TEXTOS_DO_CARRINHO,
     TEXTOS_DO_REGISTO,
@@ -397,6 +399,33 @@ async def _frase_do_registo(
     return TEXTOS_DO_REGISTO["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO
 
 
+def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[str, Any]]:
+    """Uma encomenda com os botoes do estado dela, ou a lista para escolher (KAM-409)."""
+    if "linhas" in consulta:
+        return [
+            {"type": "text", "text": TEXTOS_DA_CONSULTA[consulta["texto"]]},
+            perguntar(
+                consulta["pergunta"],
+                opcoes="pago" if consulta["pergunta"] == "pedido_pago" else "enc",
+                linhas=consulta["linhas"],
+                saidas=(BOTAO_HUMANO,),
+            ),
+        ]
+    fact_id = consulta["encomenda"]
+    blocos: list[dict[str, Any]] = [{"type": "encomenda", "fact_id": fact_id}]
+    frase = frase_do_estado(estado)
+    if frase is not None:
+        blocos.append({"type": "text", "text": frase})
+    if consulta["com_total"]:
+        blocos.append({"type": "total", "fact_id": fact_id})
+    if consulta["por_pagar"]:
+        retomar = f"{PREFIXO_DE_RETOMAR}{consulta['numero']}"
+        blocos.append(perguntar("pedido_accoes", ids=(retomar,), saidas=(BOTAO_HUMANO,)))
+    else:
+        blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
+    return blocos
+
+
 def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     """O que o `tools_info` e o `order_status` deixaram para o `compose` dizer.
 
@@ -415,6 +444,9 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
     if not isinstance(dados, Mapping):
         return []
+    consulta = dados.get("consulta")
+    if isinstance(consulta, Mapping):
+        return _blocos_da_consulta(consulta, str(dados.get("estado") or ""))
     blocos: list[dict[str, Any]] = []
     for campo in ("nome", "zona"):
         valor = str(dados.get(campo) or "").strip()
