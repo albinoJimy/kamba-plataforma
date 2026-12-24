@@ -267,6 +267,8 @@ export async function apagarTenant(admin: pg.Client, tenant: string): Promise<vo
   // levanta `23503`. Vem **primeiro** porque nada aponta para ela.
   // KAM-394: os dados do cliente apontam para o contacto, a DEK e a encomenda.
   await admin.query("DELETE FROM platform.contact_details WHERE tenant_id = $1", [tenant]);
+  // KAM-475: os avisos guardados apontam para o contacto e a conversa.
+  await admin.query("DELETE FROM platform.held_notices WHERE tenant_id = $1", [tenant]);
   await admin.query("DELETE FROM platform.media_assets WHERE tenant_id = $1", [
     tenant,
   ]);

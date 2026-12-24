@@ -136,6 +136,20 @@ class TestPreparacao(ComConsumidorDePagamentos):
             (self.tenant, tipo))
         return [x[0] for x in self.cursor.fetchall()]
 
+    def guardado(self, encomenda: str, tipo: str, estado: str) -> None:
+        """Um aviso ao cliente que o AGR guardou (KAM-475)."""
+        self.cursor.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) VALUES (%s, %s, %s) RETURNING id",
+            (self.tenant, self.contacto, factories.canal(self.cursor, self.tenant)))
+        self.cursor.execute(
+            "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, "
+            "  conversation_id, estado, motivo) "
+            "VALUES (%s, 'agr_vendedor', gen_random_uuid(), 'cliente', %s, %s, %s, %s, %s, 'modo_humano')",
+            (self.tenant, tipo, encomenda, self.contacto, self.cursor.fetchone()[0], estado))
+
+    def mudar_aviso(self, sql: str, encomenda: str) -> None:
+        self.cursor.execute(sql, (encomenda,))
+
     def da_loja(self, encomenda: str) -> dict:
         return next(e for e in self.valor("preparations")["encomendas"] if e["orderId"] == encomenda)
 
@@ -460,6 +474,31 @@ class TestPreparacao(ComConsumidorDePagamentos):
         self.valor("transition", {"order_id": com_diferenca, "para": "reembolso_pendente",
                                   "expected_version": lista[0]["version"], "causa": "artigo_em_falta"})
         self.assertEqual([e["orderId"] for e in self.valor("preparations")["encomendas"]], [recente, antiga])
+
+    def test_o_cliente_por_avisar_ve_se_no_painel_ate_o_aviso_deixar_de_fazer_falta(self) -> None:
+        """KAM-475: guardado ou por avisar; e uma falta resolvida ja nao se avisa."""
+        encomenda = self.paga()
+
+        def ve() -> tuple[bool, bool]:
+            lista = self.valor("list-orders", {"estado": "paga"})["itens"]
+            [da_lista] = [e for e in lista if e["orderId"] == encomenda]
+            return self.da_loja(encomenda)["clientePorAvisar"], da_lista.get("clientePorAvisar") is True
+
+        self.assertEqual(ve(), (False, False))
+        self.guardado(encomenda, "order.paid", "guardado")
+        self.assertEqual(ve(), (True, True))
+        self.mudar_aviso("UPDATE platform.held_notices SET estado = 'enviado' WHERE order_id = %s", encomenda)
+        self.assertEqual(ve(), (False, False))
+        self.guardado(encomenda, "order.preparation_changed", "por_avisar")
+        self.assertEqual(ve(), (True, True))
+        self.mudar_aviso(
+            "UPDATE platform.held_notices SET mudado_at = now() - interval '8 days' WHERE order_id = %s", encomenda
+        )
+        self.assertEqual(ve(), (False, False), "ao fim de sete dias a loja ja decidiu")
+        self.guardado(encomenda, "order.exception", "guardado")
+        self.assertEqual(ve(), (False, False), "sem falta aberta nao ha o que perguntar")
+        self.falta(encomenda, (SKU, 1))
+        self.assertEqual(ve(), (True, True))
 
     def test_falta_em_numerario_nao_oferece_saidas_e_a_loja_resolve(self) -> None:
         self.definir("falta_seguir", True)
