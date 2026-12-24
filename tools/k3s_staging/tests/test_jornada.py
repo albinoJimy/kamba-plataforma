@@ -310,7 +310,7 @@ class TestGuiao(unittest.TestCase):
         (self.pasta / "kubectl.py").write_text(KUBECTL, encoding="utf-8")
         self.estado = self.pasta / "estado.json"
 
-    def correr(self, **ambiente: str) -> subprocess.CompletedProcess[str]:
+    def correr(self, acerto: int = 2, **ambiente: str) -> subprocess.CompletedProcess[str]:
         self.estado.write_text(json.dumps({
             "relogio": 0, "webhooks": [], "contactos": [], "por_bsuid": {}, "modo": {}, "consentiu": [],
             "respostas": [], "passagens": [], "saida": [], "consultas": [], "limpos": [], "chatwoot_apagados": [],
@@ -320,7 +320,7 @@ class TestGuiao(unittest.TestCase):
         configuracao = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
         texto = jornada.guiao("staging", [sys.executable, str(self.pasta / "kubectl.py")], configuracao)
         # O prazo da I1 encurta-se no ensaio: a avaria espera-o inteiro.
-        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("ACERTO = 30", "ACERTO = 2").replace("time.sleep(5)", "pass")
+        texto = texto.replace("PRAZO = ESPEC[\"prazo\"]", "PRAZO = 2").replace("ACERTO = 30", f"ACERTO = {acerto}").replace("time.sleep(5)", "pass")
         texto = texto.replace("ESPERA_DOS_AVISOS = 180", "ESPERA_DOS_AVISOS = 1").replace("SOSSEGO = 30", "SOSSEGO = 0.5")
         return subprocess.run(
             [sys.executable, "-"], input=texto, capture_output=True, text=True, timeout=300,
@@ -412,6 +412,15 @@ class TestGuiao(unittest.TestCase):
         medidas = [p for p in traco if p["passo"] == "desistencia com rasto"][0]["medidas"]
         self.assertEqual([base - contadas for base, contadas in medidas], [1, 0])
         self.assertIn("os textos aprovados no HND", [p["passo"] for p in traco])
+
+    def test_uma_primeira_leitura_demorada_repete_na_mesma(self) -> None:
+        # A G2 de 2026-12-24, 14:06 UTC: a primeira leitura gastou o prazo todo, e nao houve segunda.
+        for avaria, codigo in (("tardia", 0), ("sem_rasto", 1)):
+            with self.subTest(avaria=avaria):
+                feito = self.correr(acerto=0, KAMBA_AVARIA=avaria)
+                self.assertEqual(feito.returncode, codigo, feito.stderr)
+                passo = [p for p in self.traco(feito) if p["passo"] == "desistencia com rasto"][0]
+                self.assertEqual(len(passo["medidas"]), 2)
 
     def test_uma_recusa_tardia_nao_tapa_uma_que_nunca_contou(self) -> None:
         feito = self.correr(KAMBA_AVARIA="uma_sem_rasto")

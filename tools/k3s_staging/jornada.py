@@ -606,8 +606,8 @@ def jornada_da_desistencia(antes):
     a zero e a medicao fica inconclusiva (e diz-se).
 
     KAM-457: uma recusa que caia entre a leitura dos contadores e a contagem na base esta numa e nao na
-    outra. A medicao inteira repete-se ate `ACERTO` segundos. **A ordem e de proposito**: contadores
-    primeiro, base depois. Ao contrario, uma recusa tardia que contasse tapava outra que nunca contou.
+    outra. A medicao inteira repete-se: uma vez pelo menos, e enquanto nao passarem `ACERTO`
+    segundos desde o inicio. **A ordem e de proposito**: contadores primeiro, base depois. Ao contrario, uma recusa tardia que contasse tapava outra que nunca contou.
     """
     contactos = ", ".join("'%s'" % c.contacto for c in clientes if c.contacto) or "NULL"
     medidas = []
@@ -623,7 +623,11 @@ def jornada_da_desistencia(antes):
         # Um `/metrics` por ler ou um Pod reiniciado nao se resolvem a espera: para logo, e diz-se.
         return subiu is None or subiu >= falhadas
 
-    esperar(medir, ACERTO)
+    # Pelo menos uma repeticao, por mais que a primeira demore: a 2026-12-24 ela levou os 30 s inteiros
+    # (cinco Pods, um a um), o prazo acabou com ela e a jornada ficou vermelha sem ter repetido.
+    fim = time.monotonic() + ACERTO
+    if not medir():
+        esperar(medir, fim - time.monotonic())
     depois, falhadas, subiu = medidas[-1]
     if antes is None or depois is None:
         emitir("desistencia com rasto", False, falhadas=falhadas, por_medir="um /metrics dos que enviam nao se leu")
