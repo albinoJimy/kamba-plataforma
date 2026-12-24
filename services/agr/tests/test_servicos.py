@@ -2005,6 +2005,21 @@ class TestAchadosDaRevisao(unittest.TestCase):
         self.assertIn(nos_mod._FRASE_DO_DESFECHO["cancelada"], frases)
         self.assertNotIn(nos_mod._FRASE_DO_DESFECHO["confirmada"], frases)
 
+    def test_o_aviso_so_se_promete_com_o_lembrete_marcado(self) -> None:
+        """KAM-438: sem `lembrete: true` do COM, a frase do aviso era uma promessa vazia."""
+        for dados, promete in (
+            ({"estado": "confirmada", "lembrete": True}, True),
+            ({"estado": "confirmada", "lembrete": False}, False),
+            ({"estado": "confirmada"}, False),
+            ({"estado": "cancelada", "lembrete": True}, False),
+        ):
+            with self.subTest(dados):
+                estado = estado_de("")
+                estado["draft"] = {"dados": {"booking_id": "B-1", **dados}}
+                blocos = no("compose", self.deps, estado)["draft"]["blocos"]
+                texto = " ".join(b.get("text", "") for b in blocos if b["type"] == "text")
+                self.assertEqual(nos_mod._PROMESSA_DO_AVISO in texto, promete)
+
     # -------------------------------------------------------------- achado 13
     def test_achado_13_a_confirmacao_cita_o_instante(self) -> None:
         """O cliente ouvia «ficou registada» **sem dia nem hora**."""

@@ -401,6 +401,10 @@ REV_CANAL_GUARDADO = _revisao_por_glob("*_canal_do_dono_guardado.py")
 #: mutacoes desse dominio: numa revisao substituida nao mudam nada (KAM-143).
 REV_DEFINICOES_DA_LOJA = _revisao_por_glob("*_definicoes_da_loja.py")
 REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
+#: KAM-438: a fila dos lembretes, pela mesma razao: o numero (`0113`) e provisorio. Os
+#: ensaios sao o `tests/test_fila_de_lembretes_schema.py` e o `tests_servicos/test_lembretes.py`.
+REV_FILA_DE_LEMBRETES = _revisao_por_glob("*_fila_de_lembretes.py")
+LEMBRETES = "services/com/src/lembretes"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9180,6 +9184,49 @@ MUTACOES = [
      "export const PRAZO_DAS_ZONAS_MS = 1_000;",
      "export const PRAZO_DAS_ZONAS_MS = 0;",
      "tests_entrada"),
+    # ------------------------------ KAM-438 (fila de lembretes)
+    #
+    # Dois lembretes para a mesma marcacao: `test_um_lembrete_por_referencia_e_por_tipo`.
+    ("lembretes: a mesma referencia leva dois", REV_FILA_DE_LEMBRETES,
+     "UNIQUE (tenant_id, tipo, referencia_id),",
+     "UNIQUE (tenant_id, tipo, referencia_id, reminder_id),",
+     "tests"),
+    # O lote passa a ler quem e o cliente: `test_o_lote_le_os_vencidos_e_nao_le_quem_e_o_cliente`.
+    ("lembretes: o lote le o contacto", REV_FILA_DE_LEMBRETES,
+     'SELECT_DO_LOTE = ("reminder_id", ',
+     'SELECT_DO_LOTE = ("reminder_id", "contact_id", ',
+     "tests"),
+    # O consumidor esteve parado e o lembrete sai depois da hora:
+    # o caso da validade em `packages/core-ts/tests_bd/resposta.bd.test.ts`.
+    ("lembretes: o consumidor nao olha para a validade", "packages/core-ts/src/resposta/efeito.ts",
+     "    if (resposta.validadeAte !== null && ",
+     "    if (Date.now() < 0 && resposta.validadeAte !== null && ",
+     "tests_outbound"),
+    # `test_concorrente_o_cancelamento_a_meio_ganha_e_nao_ha_impasse`.
+    ("lembretes: a volta nao tranca a marcacao", f"{LEMBRETES}/consultas.ts",
+     "   WHERE tenant_id = $1::uuid AND booking_id = $2::uuid\n     FOR SHARE\n",
+     "   WHERE tenant_id = $1::uuid AND booking_id = $2::uuid\n",
+     "tests_servicos"),
+    # `test_cancelar_nao_espera_por_uma_resposta_que_o_consumidor_segura`.
+    ("lembretes: cancelar espera pelo envio", f"{LEMBRETES}/consultas.ts",
+     "FOR UPDATE OF r SKIP LOCKED)",
+     "FOR UPDATE OF r)",
+     "tests_servicos"),
+    # `test_parar_pausa_e_pessoa_nao_deixam_sair_e_o_motivo_fica`.
+    ("lembretes: sai com a conversa pausada ou com uma pessoa", f"{LEMBRETES}/saida.ts",
+     'if (conversa["mode"] !== "bot") {',
+     'if (conversa["mode"] === "nunca") {',
+     "tests_servicos"),
+    # `test_depois_da_hora_da_marcacao_nunca_sai`.
+    ("lembretes: a volta nao olha para a validade", f"{LEMBRETES}/volta.ts",
+     "lembrete.validadeAte.getTime() <= agora.getTime()\n",
+     "lembrete.validadeAte.getTime() <= 0\n",
+     "tests_servicos"),
+    # `test_nao_promete_o_que_nao_sabe_enviar`.
+    ("lembretes: promete sem template aprovado", f"{LEMBRETES}/consultas.ts",
+     "AND m.status = 'approved' AND m.bloqueado_em",
+     "AND m.bloqueado_em",
+     "tests_servicos"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
@@ -9758,6 +9805,12 @@ def _copiar(destino: Path, suite: str = "tests") -> None:
     shutil.copy(
         RAIZ / "services" / "com" / "package.json",
         destino / "services" / "com" / "package.json",
+    )
+    # KAM-438: e o condutor das marcacoes, que o `tests_servicos/test_lembretes.py` lanca.
+    (destino / "services" / "com" / "tests").mkdir()
+    shutil.copy(
+        RAIZ / "services" / "com" / "tests" / "marcacoes_runner.ts",
+        destino / "services" / "com" / "tests" / "marcacoes_runner.ts",
     )
     shutil.copytree(RAIZ / "ci", destino / "ci", ignore=shutil.ignore_patterns("coverage", "sbom"))
     # KAM-028: **um** ficheiro de `docs/`, e nao a pasta. O

@@ -282,7 +282,11 @@ class TestDowngradeDasZonas(_ComLinhasGravadas):
         resultado = alembic("downgrade", "0108")
         self.assertNotEqual(resultado.returncode, 0, "o downgrade devia recusar")
         self.assertIn(f"downgrade da {REVISAO.name[:4]} recusado", resultado.stderr)
-        self.assertTrue(em_head())
+        # As revisoes acima desta desceram antes de ela recusar: a tabela continua ca.
+        alembic_ok("upgrade", "head")
+        c.execute("SELECT to_regclass(%s) IS NOT NULL", (TABELA,))
+        self.assertTrue(c.fetchone()[0])
+        conexao.commit()
         c.execute("DELETE FROM platform.orders_mirror WHERE tenant_id = %s", (self.tenant,))
         conexao.commit()
         alembic_ok("downgrade", "0108")

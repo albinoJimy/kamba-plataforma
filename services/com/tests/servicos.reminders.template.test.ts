@@ -253,8 +253,8 @@ test("a data nao tem corrida de digitos que a regua de telefone apanhe", () => {
 });
 
 test("um inicio_at invalido levanta em vez de produzir um parametro vazio", () => {
-  // A assimetria com o `instanteDoLembrete`, que devolve `null`: la a pergunta e
-  // «agendo?» e um `null` responde-lhe; aqui ja se decidiu enviar, e um
+  // A assimetria com o `agendamentoDaMarcacao`, que devolve um motivo: la a pergunta e
+  // «agendo?» e um motivo responde-lhe; aqui ja se decidiu enviar, e um
   // parametro vazio era um template **pago** com um espaco no lugar da data.
   assert.throws(
     () => parametrosDoLembrete({ ...FACTOS, inicioAt: "nao e uma data" }),

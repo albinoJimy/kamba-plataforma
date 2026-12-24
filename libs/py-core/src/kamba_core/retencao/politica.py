@@ -596,6 +596,9 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # convite esta em hash.
             _t("platform.waitlist_entry", pendencia=_RELACAO + "; sai com o caso de onboarding"),
             _t("servicos.bookings", pendencia=_RELACAO),
+            # KAM-438 (revisao da fila de lembretes). Vive com a marcacao que lembra
+            # e sai no encerramento. Sem texto e sem telefone.
+            _t("platform.reminders", pendencia=_RELACAO),
         ),
         fonte="docs/tecnica/08 §7.1 e §11 (PME: relacao + fiscal)",
     ),

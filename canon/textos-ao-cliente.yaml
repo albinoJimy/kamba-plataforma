@@ -509,6 +509,26 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/servicos/nos.py#MSG_NAO_ENTENDI"
 
+  - id: servicos_marcacao_registada
+    texto: "A sua marcação ficou registada."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#_FRASE_DO_DESFECHO.confirmada"
+
+  # So quando o COM diz que o lembrete vai sair (KAM-438).
+  - id: servicos_aviso_prometido
+    texto: "Vai receber um aviso antes da hora."
+    parte_de: servicos_marcacao_registada
+    copias:
+      - "services/agr/src/kamba_agr/verticais/servicos/nos.py#_PROMESSA_DO_AVISO"
+
+  # O corpo do *template* `lembrete_marcacao` e o da mensagem livre: sao o mesmo.
+  - id: servicos_lembrete_da_marcacao
+    texto: "Lembrete: tem marcação de {{1}} no dia {{2}} às {{3}}. Para remarcar ou cancelar, responda a esta mensagem."
+    accao_seguinte: "responder à mensagem para remarcar ou cancelar"
+    copias:
+      - "services/com/src/servicos/reminders/template.ts#CORPO_DO_TEMPLATE"
+
   # --- Pagamento por referencia (AGR) -------------------------------------------
   - id: pagamento_abertura
     texto: "Para pagar o seu pedido, use Pagamentos por Referência no Multicaixa Express ou num ATM."

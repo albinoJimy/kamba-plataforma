@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
+import { CATALOGO, SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
 
 import { CABECALHO_INTERNO, CABECALHO_TENANT } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
@@ -61,7 +61,9 @@ test("a loja que nunca escolheu tem a omissão, e a primeira escolha é a versã
   const b = base();
   assert.deepEqual(await b.operacoes.listar(ctx()), {
     tipo: "ok",
-    valor: { itens: [{ chave: CHAVE, valor: 30, versao: 0, daLoja: false, foraDoCatalogo: false }] },
+    valor: {
+      itens: CATALOGO.map((d) => ({ chave: d.chave, valor: d.omissao, versao: 0, daLoja: false, foraDoCatalogo: false })),
+    },
   });
   assert.deepEqual(await b.operacoes.alterar(ctx(), { chave: CHAVE, valor: 60, versao: 0 }), {
     tipo: "ok",

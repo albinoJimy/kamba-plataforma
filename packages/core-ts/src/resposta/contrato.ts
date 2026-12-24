@@ -88,6 +88,8 @@ export interface RespostaParaEnviar {
   readonly lista: ListaDaResposta | null;
   readonly turnoIniciadoEm: Date | null;
   readonly entregueEm: Date | null;
+  /** A partir daqui já não se envia (KAM-438). `null` numa resposta de um turno, que não caduca. */
+  readonly validadeAte: Date | null;
 }
 
 /**

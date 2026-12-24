@@ -321,6 +321,15 @@ diferencas:
       proposta, e o fundador autorizou-o só para os dados sintéticos de `staging` (2026-12-02). As partições dos
       meses seguintes criam-se dentro dele, e por isso liga-se antes de haver dados reais.
     credor: KAM-071
+  - eixo: job
+    nomes:
+      - "lembretes"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
+      falar com clientes, e falta a vertical de Serviços ligada (KAM-435), sem a qual ninguém marca lembretes.
+    credor: KAM-438
   - eixo: rota
     nomes:
       - "https"

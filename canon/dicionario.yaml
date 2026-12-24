@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.212"
+versao_dicionario: "1.213"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -23432,9 +23432,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.80"
     conceito: "Resposta de um turno"
-    canonico: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo)"
+    canonico: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate)"
     literais:
-      - "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo)"
+      - "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate)"
     nomes:
       - "platform.agent_replies"
       - "reply_id"
@@ -23453,7 +23453,9 @@ entradas:
       - "media_ref"
       - "lista"
       - "lista_titulo"
+      - "validade_ate"
     nomes_nota:
+      - "validade_ate"
       - "FORCE"
       - "kamba_app"
       - "media_ref"
@@ -26964,6 +26966,162 @@ entradas:
       - "SEM_PEDIDOS_POR_CONCLUIR"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Fila de lembretes"
+    canonico: "platform.reminders(reminder_id, tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate, estado, motivo, chave, criado_at, atualizado_at, tratado_at)"
+    literais:
+      - "platform.reminders(reminder_id, tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate, estado, motivo, chave, criado_at, atualizado_at, tratado_at)"
+    nomes:
+      - "platform.reminders"
+      - "reminder_id"
+      - "tenant_id"
+      - "contact_id"
+      - "tipo"
+      - "referencia_id"
+      - "enviar_at"
+      - "proxima_at"
+      - "validade_ate"
+      - "estado"
+      - "motivo"
+      - "chave"
+      - "criado_at"
+      - "atualizado_at"
+      - "tratado_at"
+    nomes_nota:
+      - "tenant_id"
+      - "tipo"
+      - "referencia_id"
+      - "reminders_referencia_uq"
+      - "FORCE"
+      - "kamba_app"
+      - "kamba_batch"
+      - "relacao"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Tipo de lembrete"
+    canonico: "reminders.tipo ∈ {marcacao, carrinho}"
+    literais:
+      - "reminders.tipo"
+      - "marcacao"
+      - "carrinho"
+    nomes:
+      - "reminders.tipo"
+      - "marcacao"
+      - "carrinho"
+    nomes_nota:
+      - "carrinho"
+      - "referencia_id"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Estado de um lembrete"
+    canonico: "reminders.estado ∈ {pendente, emitido, saltado, cancelado}"
+    literais:
+      - "reminders.estado"
+      - "pendente"
+      - "emitido"
+      - "saltado"
+      - "cancelado"
+    nomes:
+      - "reminders.estado"
+      - "pendente"
+      - "emitido"
+      - "saltado"
+      - "cancelado"
+    nomes_nota:
+      - "emitido"
+      - "agent_replies"
+      - "chave"
+      - "outbound_messages"
+      - "saltado"
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Hora do lembrete"
+    canonico: "enviar_at"
+    literais:
+      - "enviar_at"
+    nomes:
+      - "enviar_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Próxima tentativa"
+    canonico: "proxima_at"
+    literais:
+      - "proxima_at"
+    nomes:
+      - "proxima_at"
+    nomes_nota:
+      - "pendente"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Validade de um lembrete e de uma resposta"
+    canonico: "reminders.validade_ate, agent_replies.validade_ate"
+    literais:
+      - "reminders.validade_ate"
+      - "agent_replies.validade_ate"
+    nomes:
+      - "reminders.validade_ate"
+      - "agent_replies.validade_ate"
+    nomes_nota:
+      - "agent_replies"
+      - "outbound"
+      - "caducada"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Motivo de um lembrete por sair"
+    canonico: "reminders.motivo"
+    literais:
+      - "reminders.motivo"
+    nomes:
+      - "reminders.motivo"
+    nomes_nota:
+      - "FORA_DE_TEMPO"
+      - "FALHA_TECNICA"
+      - "LOJA_DESLIGOU"
+      - "CONTACTO_PAROU"
+      - "CONVERSA_PAUSADA"
+      - "CONVERSA_COM_PESSOA"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Interruptor dos lembretes"
+    canonico: "KAMBA_LEMBRETES"
+    literais:
+      - "KAMBA_LEMBRETES"
+    nomes:
+      - "KAMBA_LEMBRETES"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Lembrar as marcações"
+    canonico: "lembretes.marcacao"
+    literais:
+      - "lembretes.marcacao"
+    nomes:
+      - "lembretes.marcacao"
+    nomes_nota:
+      - "booleano"
+      - "true"
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Antecedência do lembrete"
+    canonico: "lembretes.marcacao_antecedencia_h"
+    literais:
+      - "lembretes.marcacao_antecedencia_h"
+    nomes:
+      - "lembretes.marcacao_antecedencia_h"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.97"
+    conceito: "Aviso prometido"
+    canonico: "Confirmacao.lembrete"
+    literais:
+      - "Confirmacao.lembrete"
+    nomes:
+      - "Confirmacao.lembrete"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -28561,8 +28719,9 @@ tabelas:
       - "media_ref"
       - "lista"
       - "lista_titulo"
+      - "validade_ate"
     aberta: false
-    assinatura: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo)"
+    assinatura: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate)"
     seccao: "3.80"
     conceito: "Resposta de um turno"
   - nome: "agent_messages"
@@ -28953,6 +29112,27 @@ tabelas:
     assinatura: "platform.delivery_zones(id, tenant_id, nome, provincia, municipio, bairros, preco_minor, currency, activa, versao, actor_type, actor_id, criado_at, atualizado_at)"
     seccao: "3.94"
     conceito: "Zona de entrega da loja"
+  - nome: "reminders"
+    esquema: "platform"
+    colunas:
+      - "reminder_id"
+      - "tenant_id"
+      - "contact_id"
+      - "tipo"
+      - "referencia_id"
+      - "enviar_at"
+      - "proxima_at"
+      - "validade_ate"
+      - "estado"
+      - "motivo"
+      - "chave"
+      - "criado_at"
+      - "atualizado_at"
+      - "tratado_at"
+    aberta: false
+    assinatura: "platform.reminders(reminder_id, tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate, estado, motivo, chave, criado_at, atualizado_at, tratado_at)"
+    seccao: "3.97"
+    conceito: "Fila de lembretes"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -31005,6 +31185,22 @@ dominios:
       - "system"
     seccao: "3.94"
     conceito: "Quem grava uma zona"
+    so_no_registo: false
+  - coluna: "reminders.tipo"
+    valores:
+      - "marcacao"
+      - "carrinho"
+    seccao: "3.97"
+    conceito: "Tipo de lembrete"
+    so_no_registo: false
+  - coluna: "reminders.estado"
+    valores:
+      - "pendente"
+      - "emitido"
+      - "saltado"
+      - "cancelado"
+    seccao: "3.97"
+    conceito: "Estado de um lembrete"
     so_no_registo: false
 
 variantes:

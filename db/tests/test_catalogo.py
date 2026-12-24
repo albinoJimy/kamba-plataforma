@@ -973,6 +973,8 @@ class TestConvencoes(ComBase):
                 # < «re»).
                 ("quote_requests", "quote_id", "uuid", "gen_random_uuid()"),
                 ("refund_cases", "id", "uuid", "gen_random_uuid()"),
+                # KAM-438: a fila de lembretes («ref» < «rem» < «rev»).
+                ("reminders", "reminder_id", "uuid", "gen_random_uuid()"),
                 # KAM-089 (0048): o caso de revisao e o registo de decisoes,
                 # pela regra geral. Entre o caso de reembolso e a decisao de
                 # screening («ref» < «rev» < «scr»).
@@ -1630,7 +1632,10 @@ class TestConvencoes(ComBase):
              "catalog_imports",
              # KAM-396 (revisao das zonas de entrega). Pela
              # `delivery_zones_tenant_id_uq (tenant_id, id)`. **Com** FK.
-             "delivery_zones"},
+             "delivery_zones",
+             # KAM-438 (revisao da fila de lembretes). Pela
+             # `reminders_referencia_uq (tenant_id, tipo, referencia_id)`. **Com** FK.
+             "reminders"},
         )
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
@@ -2369,7 +2374,10 @@ class TestConvencoes(ComBase):
         # `delivery_zones_tenant_fk`, e a composta
         # `orders_mirror_zona_do_mesmo_tenant_fk (tenant_id, entrega_zona_id)`:
         # uma encomenda nao aponta para a zona de outra loja.
-        self.assertEqual(len(linhas), 132)
+        #
+        # **134** desde a revisao da fila de lembretes (KAM-438): a
+        # `reminders_tenant_fk` e a composta `reminders_contact_fk`.
+        self.assertEqual(len(linhas), 134)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

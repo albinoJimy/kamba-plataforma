@@ -248,3 +248,15 @@ test("o menu só mostra as definições com a flag ligada", async () => {
 test("o guião compila", () => {
   assert.doesNotThrow(() => new vm.Script(GUIAO_DAS_DEFINICOES));
 });
+
+test("as definições dos lembretes só se mostram com a KAMBA_LEMBRETES ligada (KAM-438)", () => {
+  const itens = CATALOGO.map(
+    (d): DefinicaoDaLoja => ({ chave: d.chave, valor: d.omissao, versao: 0, daLoja: false, foraDoCatalogo: false }),
+  );
+  const pagina = (ambiente: Record<string, string>): string => String(corpoDasDefinicoes(itens, CATALOGO, ambiente));
+  for (const chave of ["lembretes.marcacao", "lembretes.marcacao_antecedencia_h"]) {
+    assert.ok(!pagina({}).includes(chave), chave);
+    assert.ok(pagina({ KAMBA_LEMBRETES: "ligada" }).includes(chave), chave);
+  }
+  assert.ok(pagina({}).includes(CHAVE));
+});

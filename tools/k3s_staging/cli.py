@@ -12,7 +12,7 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, carrinho, consulta, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs, jornada, lint,
+    aplicar, atendimento, carrinho, consulta, conversa, definicoes, entregas, fonte, gerar, instalacao, jobs, jornada, lembretes, lint,
     passagem_falhada, stock, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
@@ -50,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(z)
     q = comandos.add_parser("consulta", help="as encomendas do cliente e o «paguei» em staging, no no: medicao, nao gate (KAM-409)")
     jornada.argumentos(q)
+    r = comandos.add_parser("lembretes", help="um lembrete depois de um reinicio em staging, no no: medicao, nao gate (KAM-438)")
+    jornada.argumentos(r)
     opcoes = analisador.parse_args(argv)
     raiz = opcoes.root.resolve()
     try:
@@ -81,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
             return passagem_falhada.comando(raiz, opcoes)
         if opcoes.comando == "entregas":
             return entregas.comando(raiz, opcoes)
+        if opcoes.comando == "lembretes":
+            return lembretes.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

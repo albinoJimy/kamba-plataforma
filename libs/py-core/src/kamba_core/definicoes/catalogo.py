@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.0.0"
+VERSAO: Final = "1.1.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -56,5 +56,13 @@ SILENCIO_DO_DONO: Final = Inteiro(
     chave="atendimento.silencio_dono_min", unidade="minutos", omissao=30, minimo=5, maximo=240
 )
 
+#: Se a loja lembra as marcacoes ao cliente (KAM-438).
+LEMBRAR_MARCACOES: Final = Booleano(chave="lembretes.marcacao", omissao=True)
+
+#: Quantas horas antes da marcacao sai o lembrete (KAM-438).
+ANTECEDENCIA_DO_LEMBRETE: Final = Inteiro(
+    chave="lembretes.marcacao_antecedencia_h", unidade="horas", omissao=24, minimo=2, maximo=72
+)
+
 #: Todas, pela ordem da politica.
-CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO,)
+CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO, LEMBRAR_MARCACOES, ANTECEDENCIA_DO_LEMBRETE)

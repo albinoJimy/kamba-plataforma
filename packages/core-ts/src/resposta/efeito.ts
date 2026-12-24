@@ -144,6 +144,8 @@ export const DESFECHOS_DA_RESPOSTA = [
   "sem_credencial",
   "entregue_ao_painel",
   "ja_entregue",
+  // KAM-438: o prazo de um lembrete passou antes de ele sair (o consumidor esteve parado, ou cancelaram).
+  "caducada",
   "de_outro_canal",
   // KAM-246: a imagem de uma resposta com média, que se conta à parte do texto.
   "imagem_enviada",
@@ -226,6 +228,8 @@ export interface OpcoesDoEfeito {
   readonly aoTratar?: (desfecho: DesfechoDaResposta, motivo?: string) => void;
   /** O JPEG da arte (`arteDoSto`, em produção). Só o `outbound` o usa. */
   readonly lerArte?: LerArte;
+  /** O relógio da validade de uma resposta (KAM-438), para os ensaios. */
+  readonly agora?: () => Date;
 }
 
 function data(v: unknown): Date | null {
@@ -276,6 +280,7 @@ export async function respostaParaEnviar(
     lista: listaDaLinha(l["lista"], l["lista_titulo"]),
     turnoIniciadoEm: data(l["turno_iniciado_em"]),
     entregueEm: data(l["entregue_at"]),
+    validadeAte: data(l["validade_ate"]),
   };
   // A base recusa-o (`agent_replies_lista_sozinha_ck`); aqui confere-se outra
   // vez, porque com dois corpos o consumidor nao sabia qual mandar.
@@ -509,6 +514,11 @@ export function efeitoDoOutbound(enviar: EnviarResposta, opcoes: OpcoesDoEfeito 
     const tenantId = envelope.tenant_id;
     if (resposta.entregueEm !== null) {
       opcoes.aoTratar?.("ja_entregue");
+      return;
+    }
+    // Antes de qualquer envio, e também na volta de um reenvio adiado: fica sem `entregue_at`.
+    if (resposta.validadeAte !== null && resposta.validadeAte.getTime() <= (opcoes.agora?.() ?? new Date()).getTime()) {
+      opcoes.aoTratar?.("caducada");
       return;
     }
     const pedido = pedidoDaResposta(tenantId, resposta);

@@ -34,6 +34,8 @@ interface Textos {
   readonly ajuda: string;
   /** O nome de cada opção de uma `escolha`, pelo código. */
   readonly opcoes?: Readonly<Record<string, string>>;
+  /** Só tem efeito com `KAMBA_LEMBRETES=ligada` (KAM-438): até lá, a página não a mostra. */
+  readonly dosLembretes?: true;
 }
 
 /** O que o dono lê de cada definição, pela chave. */
@@ -44,6 +46,18 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
       "Quando responde a um cliente pelo seu telemóvel, o Assistente cala-se nessa conversa. " +
       "Se passar este tempo sem lhe escrever e o cliente mandar outra mensagem, o Assistente volta a responder. " +
       "Até lá, só a loja lhe responde: quanto maior o tempo, mais o cliente pode ficar à espera.",
+  },
+  "lembretes.marcacao": {
+    titulo: "Lembrar as marcações aos clientes",
+    ajuda: "Com «Sim», o Assistente avisa o cliente antes da hora marcada. Com «Não», nenhum aviso sai.",
+    dosLembretes: true,
+  },
+  "lembretes.marcacao_antecedencia_h": {
+    titulo: "Quanto tempo antes sai o lembrete",
+    ajuda:
+      "Conta para trás a partir da hora marcada. Vale para as marcações feitas depois de gravar: " +
+      "as que já existem mantêm a hora do lembrete que tinham.",
+    dosLembretes: true,
   },
 };
 
@@ -83,9 +97,16 @@ function formulario(d: Definicao, lida: DefinicaoDaLoja): string {
 }
 
 /** Os formulários, um por definição do catálogo, pela ordem dele. */
-export function corpoDasDefinicoes(itens: readonly DefinicaoDaLoja[], catalogo: readonly Definicao[] = CATALOGO): string {
+export function corpoDasDefinicoes(
+  itens: readonly DefinicaoDaLoja[],
+  catalogo: readonly Definicao[] = CATALOGO,
+  ambiente: Readonly<Record<string, string | undefined>> = process.env,
+): string {
   const lidas = new Map(itens.map((i) => [i.chave, i]));
+  const comLembretes = (ambiente["KAMBA_LEMBRETES"] ?? "").trim() === "ligada";
+  const mostra = (d: Definicao): boolean => comLembretes || TEXTOS[d.chave]?.dosLembretes !== true;
   return catalogo
+    .filter(mostra)
     .map((d) => {
       const lida = lidas.get(d.chave);
       // O COM ainda não a conhece (uma versão atrás): não se mostra um campo que não grava.

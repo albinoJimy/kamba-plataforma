@@ -21,7 +21,7 @@ class TestDefinicoesDaLoja(ComAgr):
     def _ler(self, contexto: str, tenant: str):
         ligacao = self.ligar("app")
         with tenant_guard.tx(ligacao, contexto):
-            [lida] = ler_definicoes(LigacaoDoConsumo(ligacao), tenant)
+            [lida] = [d for d in ler_definicoes(LigacaoDoConsumo(ligacao), tenant) if d.chave == CHAVE]
         return lida.valor, lida.versao, lida.da_loja
 
     def test_le_a_versao_mais_alta_desta_loja_e_so_dela(self) -> None:

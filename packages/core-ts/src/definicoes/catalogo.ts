@@ -12,7 +12,7 @@
  */
 
 /** A versão do catálogo, a do ficheiro da política. */
-export const VERSAO_DO_CATALOGO = "1.0.0";
+export const VERSAO_DO_CATALOGO = "1.1.0";
 
 /** O valor de uma definição: sim ou não, um inteiro, ou o código de uma opção. */
 export type ValorDaDefinicao = boolean | number | string;
@@ -44,8 +44,25 @@ export const SILENCIO_DO_DONO = {
   maximo: 240,
 } as const satisfies Definicao;
 
+/** Se a loja lembra as marcações ao cliente (KAM-438). */
+export const LEMBRAR_MARCACOES = {
+  chave: "lembretes.marcacao",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+
+/** Quantas horas antes da marcação sai o lembrete (KAM-438). */
+export const ANTECEDENCIA_DO_LEMBRETE = {
+  chave: "lembretes.marcacao_antecedencia_h",
+  tipo: "inteiro",
+  unidade: "horas",
+  omissao: 24,
+  minimo: 2,
+  maximo: 72,
+} as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
-export const CATALOGO: readonly Definicao[] = [SILENCIO_DO_DONO];
+export const CATALOGO: readonly Definicao[] = [SILENCIO_DO_DONO, LEMBRAR_MARCACOES, ANTECEDENCIA_DO_LEMBRETE];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */
 export function definicaoDe(chave: string, catalogo: readonly Definicao[] = CATALOGO): Definicao | undefined {

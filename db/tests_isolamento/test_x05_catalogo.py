@@ -403,6 +403,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-123: os pedidos de orcamento («pu» < «qu» < «re»).
                 ("platform", "quote_requests", "tenant_id"),
                 ("platform", "refund_cases", "tenant_id"),
+                # KAM-438: a fila de lembretes («ref» < «rem» < «rev»).
+                ("platform", "reminders", "tenant_id"),
                 # KAM-089: a fila de revisao, entre o reembolso e o screening
                 # («ref» < «rev» < «scr»), e as duas tabelas dela por ordem.
                 ("platform", "review_case", "tenant_id"),
@@ -812,6 +814,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-123: os pedidos de orcamento, uma politica so.
                 ("quote_requests", "tenant_iso", "ALL", "{public}"),
                 ("refund_cases", "tenant_iso", "ALL", "{public}"),
+                # KAM-438: a fila de lembretes («rem» < «res»).
+                ("reminders", "tenant_iso", "ALL", "{public}"),
                 # KAM-047: as duas ultimas do `servicos`, e vem **antes** das
                 # duas de `tenant_channels` — a ordem e por nome de tabela, e
                 # `resources` < `services` < `tenant_channels`. A `tenant_channels`
@@ -1084,6 +1088,8 @@ class TestCatalogoReal(ComBase):
              # KAM-123: os pedidos de orcamento.
              "quote_requests",
              "refund_cases",
+             # KAM-438: a fila de lembretes.
+             "reminders",
              # KAM-089: a fila de revisao.
              "review_case",
              "review_decision_log",

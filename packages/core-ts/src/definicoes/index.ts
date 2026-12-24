@@ -5,8 +5,10 @@
  */
 
 export {
+  ANTECEDENCIA_DO_LEMBRETE,
   CATALOGO,
   definicaoDe,
+  LEMBRAR_MARCACOES,
   SILENCIO_DO_DONO,
   valorAceite,
   VERSAO_DO_CATALOGO,

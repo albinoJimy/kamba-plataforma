@@ -829,6 +829,13 @@ TABELAS_IMPORTACAO_DO_CATALOGO = ("catalog_imports",)
 #: porque a `orders_mirror` aponta-lhe).
 TABELAS_ZONAS_DE_ENTREGA = ("delivery_zones",)
 
+#: O que a revisao da fila de lembretes (KAM-438) acrescenta, pelo nome.
+#:
+#: Uma tabela: a fila (`reminders`, de tenant, RLS `FORCE` pela `tenant_iso`, FK
+#: para `tenants` e, pelo par, para `contacts`; o `kamba_app` le, insere e muda por
+#: coluna, e o `kamba_batch` le os vencidos e apaga na purga do encerramento).
+TABELAS_FILA_DE_LEMBRETES = ("reminders",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -858,12 +865,19 @@ TABELAS = tuple(
         + TABELAS_DEFINICOES_DA_LOJA
         + TABELAS_IMPORTACAO_DO_CATALOGO
         + TABELAS_ZONAS_DE_ENTREGA
+        + TABELAS_FILA_DE_LEMBRETES
     )
 )
 
-#: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396),
+#: O que existe em `platform` antes da revisao da fila de lembretes (KAM-438),
 #: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA = tuple(sorted(set(TABELAS) - set(TABELAS_ZONAS_DE_ENTREGA)))
+TABELAS_ANTES_DA_FILA_DE_LEMBRETES = tuple(sorted(set(TABELAS) - set(TABELAS_FILA_DE_LEMBRETES)))
+
+#: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396).
+#: Deriva do de cima desde o KAM-438.
+TABELAS_ANTES_DAS_ZONAS_DE_ENTREGA = tuple(
+    sorted(set(TABELAS_ANTES_DA_FILA_DE_LEMBRETES) - set(TABELAS_ZONAS_DE_ENTREGA))
+)
 
 #: O que existe em `platform` antes da revisao do stock do dono (KAM-390).
 #: Deriva do de cima desde o KAM-396.
