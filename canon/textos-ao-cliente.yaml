@@ -957,6 +957,121 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.fica"
 
+  # KAM-395. A entrega ao domicílio: *proposta* ao fundador, por aprovar antes de ligar em produção.
+  - id: vendedor_entrega_qual_modalidade
+    texto: "Como quer receber o pedido?"
+    accao_seguinte: "tocar em «Levantar na loja» ou em «Entrega ao domicílio»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.qual_modalidade"
+
+  - id: vendedor_entrega_so_levantamento
+    texto: "O pedido levanta-se na loja."
+    accao_seguinte: "confirmar o pedido, ou escolher o ponto de levantamento"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.so_levantamento"
+
+  - id: vendedor_entrega_qual_zona
+    texto: "Onde é a entrega? Escolha a zona na lista, ou escreva o bairro."
+    accao_seguinte: "escolher a zona na lista, ou escrever o bairro"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.qual_zona"
+
+  - id: vendedor_entrega_qual_bairro
+    texto: "Em que bairro é a entrega? Escolha na lista."
+    accao_seguinte: "escolher o bairro na lista"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.qual_bairro"
+
+  - id: vendedor_entrega_escreva_o_bairro
+    texto: "Em que bairro é a entrega? Escreva o nome."
+    accao_seguinte: "escrever o nome do bairro"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.escreva_o_bairro"
+
+  - id: vendedor_entrega_referencia
+    texto: "Escreva a rua e um ponto de referência para a entrega, ou envie a localização no botão. Se a entrega é noutro sítio, escreva «outra zona»."
+    accao_seguinte: "escrever a rua e a referência, ou enviar a localização"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.referencia"
+
+  - id: vendedor_entrega_morada_guardada
+    texto: "A loja recebe a morada com o pedido."
+    accao_seguinte: "confirmar o pedido no botão que vai na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.morada_guardada"
+
+  - id: vendedor_entrega_sem_entrega
+    texto: "A loja deixou de fazer entregas."
+    parte_de: vendedor_entrega_so_levantamento
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.sem_entrega"
+
+  - id: vendedor_entrega_zona_indisponivel
+    texto: "A loja já não entrega nessa zona."
+    parte_de: vendedor_entrega_qual_zona
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.zona_indisponivel"
+
+  - id: vendedor_entrega_varias_zonas
+    texto: "Esse sítio pode ser em mais do que uma zona."
+    parte_de: vendedor_entrega_qual_zona
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.varias_zonas"
+
+  - id: vendedor_entrega_fora_das_zonas
+    texto: "A loja não entrega nesse sítio."
+    parte_de: vendedor_entrega_ou_levantar
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.fora_das_zonas"
+
+  - id: vendedor_entrega_ou_levantar
+    texto: "Pode levantar o pedido na loja, ou falar com um colega da loja."
+    accao_seguinte: "levantar o pedido na loja, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.ou_levantar"
+
+  - id: vendedor_entrega_ou_um_colega
+    texto: "Pode falar com um colega da loja para ver outra solução."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.ou_um_colega"
+
+  - id: vendedor_entrega_bairro_de_outra_zona
+    texto: "Esse bairro é de outra zona, e o preço da entrega é o dela."
+    parte_de: vendedor_entrega_referencia
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.bairro_de_outra_zona"
+
+  - id: vendedor_entrega_pin_antes_da_zona
+    texto: "Recebi a localização, mas ainda preciso de saber a zona. Depois peço-lhe a localização outra vez."
+    accao_seguinte: "escolher a zona, na pergunta que vai na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.pin_antes_da_zona"
+
+  - id: vendedor_entrega_pin_por_ler
+    texto: "Não consegui guardar a localização. Envie-a outra vez, ou escreva um ponto de referência."
+    accao_seguinte: "enviar a localização outra vez, ou escrever a referência"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.pin_por_ler"
+
+  - id: vendedor_entrega_por_ler
+    texto: "Não consegui guardar os dados da entrega agora. Escreva «ver carrinho» daqui a pouco para tentar outra vez, ou pode falar com um colega da loja."
+    accao_seguinte: "escrever «ver carrinho», ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.por_ler"
+
+  - id: vendedor_entrega_resposta_por_guardar
+    texto: "Não consegui guardar a sua resposta agora. Envie-a outra vez, por favor."
+    accao_seguinte: "enviar a resposta outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.resposta_por_guardar"
+
+  - id: vendedor_entrega_morada_por_repetir
+    texto: "Nada foi pedido, porque já não tenho a morada. Preciso dela outra vez."
+    accao_seguinte: "dar a morada outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.morada_por_repetir"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"

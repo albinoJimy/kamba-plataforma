@@ -74,6 +74,7 @@ interface Linha {
   media_ref: string | null;
   lista: unknown;
   lista_titulo: string | null;
+  pede_localizacao: boolean;
   turno_iniciado_em: Date | null;
   entregue_at: Date | null;
   validade_ate: Date | null;
@@ -100,6 +101,7 @@ class BaseFalsa {
       media_ref: null,
       lista: null,
       lista_titulo: null,
+      pede_localizacao: false,
       turno_iniciado_em: new Date("2026-11-19T11:59:58Z"),
       entregue_at: null,
       validade_ate: null,
@@ -148,6 +150,8 @@ class BaseFalsa {
           ...(sql.includes("r.media_ref") ? { media_ref: l.media_ref } : {}),
           // KAM-375: a lista e o titulo do botao so com as colunas no texto.
           ...(sql.includes("r.lista, r.lista_titulo") ? { lista: l.lista, lista_titulo: l.lista_titulo } : {}),
+          // KAM-395: só com a coluna no texto da instrução.
+          ...(sql.includes("r.pede_localizacao") ? { pede_localizacao: l.pede_localizacao } : {}),
           turno_iniciado_em: l.turno_iniciado_em,
           entregue_at: l.entregue_at,
           // KAM-438: só com a coluna no texto da instrução.
@@ -424,6 +428,29 @@ describe("efeitoDoOutbound", () => {
     await assert.rejects(efeitoDoOutbound(saida.enviar)(bd, envelope(payload(linha))), RespostaInvalidaError);
     assert.equal(saida.pedidos.length, 0);
     assert.equal(linha.entregue_at, null);
+  });
+
+  it("um pedido de localização sai com o corpo dele (KAM-395)", async () => {
+    const bd = new BaseFalsa();
+    const linha = bd.nova({ texto: "Onde é a entrega?", pede_localizacao: true });
+    const saida = outbound();
+    await efeitoDoOutbound(saida.enviar)(bd, envelope(payload(linha)));
+    assert.deepEqual(saida.pedidos[0]!.corpo, { tipo: "localizacao", texto: "Onde é a entrega?" });
+    assert.notEqual(linha.entregue_at, null);
+  });
+
+  it("um pedido de localização com outro corpo, ou comprido de mais, não sai (KAM-395)", async () => {
+    for (const mais of [
+      { botoes: [{ id: "falar_com_humano", titulo: "Falar com um colega" }] },
+      { lista: [{ id: "opt:A", titulo: "A" }], lista_titulo: "Ver opções" },
+      { texto: "x".repeat(1025) },
+    ]) {
+      const bd = new BaseFalsa();
+      const linha = bd.nova({ pede_localizacao: true, ...mais });
+      const saida = outbound();
+      await assert.rejects(efeitoDoOutbound(saida.enviar)(bd, envelope(payload(linha))), RespostaInvalidaError);
+      assert.equal(saida.pedidos.length, 0);
+    }
   });
 
   it("sem botões, o corpo é texto livre; sem início do turno, o pedido não o inventa", async () => {

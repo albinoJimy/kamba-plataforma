@@ -73,6 +73,11 @@ contexto autenticado. Só o `kamba_identity` lê o `valor_enc`, e quem o decifra
 auditoria por decifra. As duas decifras de uma leitura têm a mesma acção, `order.contact_view`: os campos mostrados só entram no
 `payload_hash`, e quem audita confirma-os a reconstruí-lo. Destruir a DEK do contacto torna-os ilegíveis, como o telefone; pedir para os apagar apaga as linhas.
 
+A revisão `0117` (KAM-395) acrescenta a `platform.delivery_addresses`: o bairro, a referência escrita e o pin de uma entrega, cifrados
+com a mesma DEK do contacto e com o campo no contexto autenticado. Só o `kamba_identity` lê as cifras; o `kamba_app` vê apenas quais já
+existem. Quem a decifra é o COM, para o painel do dono, com a acção `order.address_view` na auditoria. A que não deu encomenda dura
+**24 horas** e a usada **90 dias** (*proposta*, a confirmar por parecer), e apaga-as o *job* da retenção.
+
 Três escolhas de forma que não vinham de documento nenhum:
 
 - **As FK são compostas com o `tenant_id`.** Um endpoint, uma DEK, a lápide de
@@ -426,3 +431,4 @@ if (evento !== null) await emitir(evento);
 | 1.1 | Novembro 2026 | KAM-227: a contradição 2 do §8 resolvida pela decisão do fundador de 2026-11-20 (as chaves de `prod` vêm do ambiente do lançador, ADR-L002); a terceira recusa do §3 passa a ser a das chaves em falta, e o ponto 8 fica sem efeito. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | KAM-206: o `lerEndpoints` ganha as opções `antes`, `soTelefones` e `finalidades` (§8, ponto 4), e o COM passa a consumidor do papel `kamba_identity` e da `kek_contact_dek` (decisão do fundador de 2026-11-20); a revisão `0082` dá ao papel só o `EXECUTE` no `audit_append` e o `INSERT` nas colunas dele. | Equipa KAMBÁ |
 | 1.3 | Dezembro 2026 | KAM-394: a `platform.contact_details`, cifrada com a DEK do contacto (§2). **Proposta.** | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | KAM-395: a `platform.delivery_addresses`, cifrada com a DEK do contacto (§2). **Proposta.** | Equipa KAMBÁ |

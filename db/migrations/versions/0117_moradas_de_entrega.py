@@ -108,13 +108,16 @@ LITERAIS_DE_ACCAO = (
     "'order.address_view'"
 )
 
-CIFRAS = ("bairro_enc", "referencia_enc", "pin_enc")
 LEITURA_DA_APP = (
     "address_id", "tenant_id", "contact_id", "zona_id", "tem_bairro", "tem_referencia", "tem_pin",
     "order_id", "criado_at", "mexido_at", "expira_at",
 )
-INSERT_DA_IDENTIDADE = ("tenant_id", "contact_id", "zona_id", *CIFRAS, "dek_id", "expira_at")
-UPDATE_DA_IDENTIDADE = ("contact_id", "zona_id", *CIFRAS, "dek_id", "mexido_at", "expira_at")
+INSERT_DA_IDENTIDADE = (
+    "tenant_id", "contact_id", "zona_id", "bairro_enc", "referencia_enc", "pin_enc", "dek_id", "expira_at",
+)
+UPDATE_DA_IDENTIDADE = (
+    "contact_id", "zona_id", "bairro_enc", "referencia_enc", "pin_enc", "dek_id", "mexido_at", "expira_at",
+)
 
 
 def _trocar_a_accao(literais: str) -> None:

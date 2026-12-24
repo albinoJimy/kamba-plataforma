@@ -284,6 +284,18 @@ diferencas:
     credor: KAM-394
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_ENTREGA_AO_DOMICILIO"
+      - "com:COM_DELIVERY_ENABLED"
+      - "com:COM_MORADA_DE_ENTREGA"
+      - "worker-canal-entrada:COM_MORADA_DE_ENTREGA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-395: levantar ou receber em casa, a zona, a morada e os estados da entrega. Falta medir em
+      `staging`, aprovar os textos, o parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
+    credor: KAM-395
+  - eixo: variavel
+    nomes:
       - "com:COM_ZONAS_DE_ENTREGA"
       - "onboarding-web:COM_ZONAS_DE_ENTREGA"
     difere: só em staging
