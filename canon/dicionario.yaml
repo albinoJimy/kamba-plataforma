@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.209"
+versao_dicionario: "1.210"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -6641,7 +6641,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.27"
     conceito: "Natureza de um fact"
-    canonico: "kind ∈ {price, stock, total, datetime, quote_price, count, payment_entity, payment_reference, qty}"
+    canonico: "kind ∈ {price, stock, total, datetime, quote_price, count, payment_entity, payment_reference, qty, store_line}"
     literais:
       - "kind"
       - "price"
@@ -6653,6 +6653,7 @@ entradas:
       - "payment_entity"
       - "payment_reference"
       - "qty"
+      - "store_line"
     nomes:
       - "kind"
       - "price"
@@ -6664,9 +6665,12 @@ entradas:
       - "payment_entity"
       - "payment_reference"
       - "qty"
+      - "store_line"
     nomes_nota:
-      - "qty"
+      - "store_line"
       - "sku"
+      - "linhas_da_loja"
+      - "qty"
       - "total"
       - "propose_cart"
       - "quote_price"
@@ -7891,7 +7895,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Bloco do renderer"
-    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media, lista, pergunta}"
+    canonico: "blocks[].type ∈ {text, item, total, buttons, datetime, referencia_pagamento, media, lista, pergunta, linhas_da_loja}"
     literais:
       - "blocks[].type"
       - "text"
@@ -7903,6 +7907,7 @@ entradas:
       - "media"
       - "lista"
       - "pergunta"
+      - "linhas_da_loja"
     nomes:
       - "blocks"
       - "type"
@@ -7915,6 +7920,7 @@ entradas:
       - "media"
       - "lista"
       - "pergunta"
+      - "linhas_da_loja"
     nomes_nota:
       - "referencia_pagamento"
       - "payment_entity"
@@ -7939,6 +7945,9 @@ entradas:
       - "buttons"
       - "MAXIMO_DE_LINHAS"
       - "pergunta"
+      - "linhas_da_loja"
+      - "fact_ids"
+      - "store_line"
     variantes_literais: []
   - seccao: "3.30"
     conceito: "Referência da imagem de uma oferta"
@@ -8198,7 +8207,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8240,6 +8249,10 @@ entradas:
       - "PEDIDO_POR_VERIFICAR"
       - "FALHA_DE_MOMENTO"
       - "QUAL_DAS_OPCOES"
+      - "PONTO_POR_ESCOLHER"
+      - "PONTO_INDISPONIVEL"
+      - "LOJA_SEM_PONTOS"
+      - "PONTO_POR_LER"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8282,6 +8295,10 @@ entradas:
       - "PEDIDO_POR_VERIFICAR"
       - "FALHA_DE_MOMENTO"
       - "QUAL_DAS_OPCOES"
+      - "PONTO_POR_ESCOLHER"
+      - "PONTO_INDISPONIVEL"
+      - "LOJA_SEM_PONTOS"
+      - "PONTO_POR_LER"
     nomes_nota:
       - "QUAL_DAS_OPCOES"
       - "FALHA_DE_MOMENTO"
@@ -9665,18 +9682,21 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, ponto:{id}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
       - "qty:{n}"
       - "qty:{sku}:{n}"
+      - "ponto:{id}"
     nomes:
       - "opt"
       - "sku"
       - "var"
       - "qty"
       - "n"
+      - "ponto"
+      - "id"
     nomes_nota:
       - "lista"
       - "buttons"
@@ -9690,6 +9710,8 @@ entradas:
       - "INTENCAO_DA_OPCAO"
       - "intencao_sem_llm"
       - "KAMBA_TRADUTOR_DE_ESCOLHAS"
+      - "ponto"
+      - "id"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -9736,9 +9758,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.10.0"
+    canonico: "1.11.0"
     literais:
-      - "1.10.0"
+      - "1.11.0"
     nomes: []
     nomes_nota:
       - "state.escolha_do_turno"
@@ -10678,15 +10700,18 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Vinte e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone"
+    canonico: "Vinte e quatro, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
+      - "pickup"
+      - "points"
+      - "save"
+      - "point"
       - "delivery"
       - "zones"
-      - "save"
       - "zone"
       - "import"
       - "catalog"
@@ -11994,9 +12019,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Espelho da encomenda"
-    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
+    canonico: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome)"
     literais:
-      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
+      - "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome)"
     nomes:
       - "orders_mirror"
       - "id"
@@ -12025,6 +12050,8 @@ entradas:
       - "entrega_zona_id"
       - "entrega_zona_nome"
       - "entrega_minor"
+      - "levantamento_ponto_id"
+      - "levantamento_ponto_nome"
     nomes_nota:
       - "msisdn"
       - "contact_id"
@@ -12611,6 +12638,7 @@ entradas:
       - "qty"
       - "INTENT_REUSED_WITH_DIFFERENT_CONTENT"
       - "entrega_zona_id"
+      - "levantamento_ponto_id"
     variantes_literais: []
   - seccao: "3.44"
     conceito: "Segredo da derivação"
@@ -15641,6 +15669,8 @@ entradas:
       - "importar"
       - "zonas"
       - "zona_gravar"
+      - "pontos"
+      - "ponto_gravar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -21497,10 +21527,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.4.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.5.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.4.0"
+      - "1.5.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -21518,6 +21548,8 @@ entradas:
       - "zonas_de_entrega"
       - "delivery_zones"
       - "encomendas"
+      - "pontos_de_levantamento"
+      - "pickup_points"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"
@@ -26740,6 +26772,224 @@ entradas:
       - "motivo"
       - "tentativa"
     variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Interruptor dos pontos no COM e no painel"
+    canonico: "COM_PONTOS_DE_LEVANTAMENTO"
+    literais:
+      - "COM_PONTOS_DE_LEVANTAMENTO"
+    nomes:
+      - "COM_PONTOS_DE_LEVANTAMENTO"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Interruptor dos pontos no Vendedor"
+    canonico: "KAMBA_PONTOS_DE_LEVANTAMENTO"
+    literais:
+      - "KAMBA_PONTOS_DE_LEVANTAMENTO"
+    nomes:
+      - "KAMBA_PONTOS_DE_LEVANTAMENTO"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
+      - "KAMBA_TRADUTOR_DE_ESCOLHAS"
+      - "KAMBA_JORNADA_DO_VENDEDOR"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Ponto de levantamento"
+    canonico: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    literais:
+      - "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    nomes:
+      - "platform.pickup_points"
+      - "id"
+      - "tenant_id"
+      - "nome"
+      - "endereco"
+      - "contacto_publico"
+      - "horario"
+      - "preparacao_min"
+      - "activo"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    nomes_nota:
+      - "contacto_publico"
+      - "versao"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Horário de um ponto"
+    canonico: "pickup_points.horario"
+    literais:
+      - "pickup_points.horario"
+    nomes:
+      - "pickup_points.horario"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Preparação de um ponto"
+    canonico: "pickup_points.preparacao_min"
+    literais:
+      - "pickup_points.preparacao_min"
+    nomes:
+      - "pickup_points.preparacao_min"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Quem grava um ponto"
+    canonico: "pickup_points.actor_type ∈ {owner, staff, system}"
+    literais:
+      - "pickup_points.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes:
+      - "pickup_points.actor_type"
+      - "owner"
+      - "staff"
+      - "system"
+    nomes_nota:
+      - "delivery_zones.actor_type"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "O ponto na encomenda"
+    canonico: "orders_mirror.levantamento_ponto_id, orders_mirror.levantamento_ponto_nome"
+    literais:
+      - "orders_mirror.levantamento_ponto_id"
+      - "orders_mirror.levantamento_ponto_nome"
+    nomes:
+      - "orders_mirror.levantamento_ponto_id"
+      - "orders_mirror.levantamento_ponto_nome"
+    nomes_nota:
+      - "UPDATE"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "O ponto que o cliente escolheu"
+    canonico: "levantamento_ponto_id, com_ponto"
+    literais:
+      - "levantamento_ponto_id"
+      - "com_ponto"
+    nomes:
+      - "levantamento_ponto_id"
+      - "com_ponto"
+    nomes_nota:
+      - "propose"
+      - "cart"
+      - "create"
+      - "order"
+      - "draft_hash"
+      - "cart_id"
+      - "draft_version"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "O ponto na resposta do COM"
+    canonico: "levantamento = {id, nome, endereco, contactoPublico, horario, prontoDesde}"
+    literais:
+      - "levantamento"
+      - "{id, nome, endereco, contactoPublico, horario, prontoDesde}"
+    nomes:
+      - "levantamento"
+      - "id"
+      - "nome"
+      - "endereco"
+      - "contactoPublico"
+      - "horario"
+      - "prontoDesde"
+    nomes_nota:
+      - "prontoDesde"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Porque o levantamento não se confirma"
+    canonico: "{ponto_em_falta, ponto_indisponivel, loja_sem_pontos, prazo}"
+    literais:
+      - "ponto_em_falta"
+      - "ponto_indisponivel"
+      - "loja_sem_pontos"
+      - "prazo"
+    nomes:
+      - "ponto_em_falta"
+      - "ponto_indisponivel"
+      - "loja_sem_pontos"
+      - "prazo"
+    nomes_nota:
+      - "motivo"
+      - "pontos"
+      - "propose"
+      - "cart"
+      - "create"
+      - "order"
+      - "VALIDATION_ERROR"
+      - "prazo"
+      - "UPSTREAM_TIMEOUT"
+      - "ponto_indisponivel"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Rotas internas dos pontos"
+    canonico: "POST /internal/pickup-points, POST /internal/save-pickup-point"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "todos"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Rotas dos pontos no painel"
+    canonico: "GET /painel/pontos, POST /painel/pontos"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Desfecho do levantamento no registo"
+    canonico: "levantamento_com_ponto, levantamento_por_confirmar, levantamento_por_escolher"
+    literais:
+      - "levantamento_com_ponto"
+      - "levantamento_por_confirmar"
+      - "levantamento_por_escolher"
+    nomes:
+      - "levantamento_com_ponto"
+      - "levantamento_por_confirmar"
+      - "levantamento_por_escolher"
+    nomes_nota:
+      - "outcome"
+      - "motivo"
+      - "error_code"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "O ponto no carrinho do Vendedor"
+    canonico: "cart.levantamento_ponto_id, cart.ponto_em_falta, cart.pontos"
+    literais:
+      - "cart.levantamento_ponto_id"
+      - "cart.ponto_em_falta"
+      - "cart.pontos"
+    nomes:
+      - "cart.levantamento_ponto_id"
+      - "cart.ponto_em_falta"
+      - "cart.pontos"
+    nomes_nota:
+      - "id"
+      - "nome"
+      - "fact_id"
+      - "cart.ponto_em_falta"
+    variantes_literais: []
+  - seccao: "3.95"
+    conceito: "Avisos do levantamento"
+    canonico: "PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER"
+    literais:
+      - "PONTO_POR_ESCOLHER"
+      - "PONTO_INDISPONIVEL"
+      - "LOJA_SEM_PONTOS"
+      - "PONTO_POR_LER"
+    nomes:
+      - "PONTO_POR_ESCOLHER"
+      - "PONTO_INDISPONIVEL"
+      - "LOJA_SEM_PONTOS"
+      - "PONTO_POR_LER"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -27590,8 +27840,10 @@ tabelas:
       - "entrega_zona_id"
       - "entrega_zona_nome"
       - "entrega_minor"
+      - "levantamento_ponto_id"
+      - "levantamento_ponto_nome"
     aberta: false
-    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor)"
+    assinatura: "orders_mirror(id, tenant_id, contact_id, origem, numero_publico, intent_key, medusa_order_id, estado, confirmacao_dono, total_minor, currency, lines_snapshot, entrega_modo, expira_at, paga_at, paga_via, excepcao, entregue_at, entrega_confirmada_por, version, criado_at, atualizado_at, deleted_at, entrega_zona_id, entrega_zona_nome, entrega_minor, levantamento_ponto_id, levantamento_ponto_nome)"
     seccao: "3.43"
     conceito: "Espelho da encomenda"
   - nome: "order_intents"
@@ -28729,6 +28981,26 @@ tabelas:
     assinatura: "platform.delivery_zones(id, tenant_id, nome, provincia, municipio, bairros, preco_minor, currency, activa, versao, actor_type, actor_id, criado_at, atualizado_at)"
     seccao: "3.94"
     conceito: "Zona de entrega da loja"
+  - nome: "pickup_points"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "nome"
+      - "endereco"
+      - "contacto_publico"
+      - "horario"
+      - "preparacao_min"
+      - "activo"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    aberta: false
+    assinatura: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    seccao: "3.95"
+    conceito: "Ponto de levantamento"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -29241,6 +29513,7 @@ dominios:
       - "payment_entity"
       - "payment_reference"
       - "qty"
+      - "store_line"
     seccao: "3.27"
     conceito: "Natureza de um fact"
     so_no_registo: false
@@ -29345,6 +29618,7 @@ dominios:
       - "media"
       - "lista"
       - "pergunta"
+      - "linhas_da_loja"
     seccao: "3.30"
     conceito: "Bloco do renderer"
     so_no_registo: false
@@ -30777,6 +31051,14 @@ dominios:
       - "system"
     seccao: "3.94"
     conceito: "Quem grava uma zona"
+    so_no_registo: false
+  - coluna: "pickup_points.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+      - "system"
+    seccao: "3.95"
+    conceito: "Quem grava um ponto"
     so_no_registo: false
 
 variantes:

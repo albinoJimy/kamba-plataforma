@@ -17,7 +17,7 @@
 import type { Hono } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
-import { guiaoDaLista, rotasDaLista, type OpcoesDaLista } from "./lista_da_loja.ts";
+import { guiaoDaLista, tratadoresDaLista, type OpcoesDaLista } from "./lista_da_loja.ts";
 import { escapar, moldura } from "./pagina.ts";
 
 /** Um ponto, como o COM o devolve ao dono. */
@@ -159,8 +159,7 @@ export interface OpcoesDosPontos extends OpcoesDaLista {
 /** Monta as duas rotas na aplicação do painel. */
 export function rotasDosPontos(app: Hono, o: OpcoesDosPontos): void {
   const { pontos } = o;
-  rotasDaLista<Ponto, GravacaoDePonto, "horario" | "preparacao">(app, o, {
-    caminho: "/painel/pontos",
+  const { pagina, gravar } = tratadoresDaLista<Ponto, GravacaoDePonto, "horario" | "preparacao">(o, {
     rotas: { ler: "pontos", gravar: "ponto_gravar" },
     corpoMaximo: CORPO_MAXIMO_DO_PONTO,
     textos: TEXTOS,
@@ -171,4 +170,6 @@ export function rotasDosPontos(app: Hono, o: OpcoesDosPontos): void {
     ler: lerPonto,
     desenhar: paginaDosPontos,
   });
+  app.get("/painel/pontos", pagina);
+  app.post("/painel/pontos", gravar);
 }

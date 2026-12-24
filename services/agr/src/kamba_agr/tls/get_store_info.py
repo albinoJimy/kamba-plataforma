@@ -17,16 +17,15 @@ ficar a espera do KAM-031.
 O §6.2 escreve «Horario, morada, Plus Code». A `platform.tenants` tem
 `fuso_horario`, `zona` e `plus_code`, e **nao tem coluna de morada** — e
 `morada` e um dos sete nomes que o *lint* de PII do `docs/tecnica/08` §7.3
-proibe. Devolvem-se as tres que ha, e a divergencia esta registada no dicionario
-§3.27: acrescentar uma morada a `tenants` e decisao de quem a acrescentar, nao
-deste ticket.
+proibe. A divergencia esta registada no dicionario §3.27.
 
-O `fuso_horario` nao e «o horario da loja» — e o fuso. O horario de abertura nao
-esta no esquema em sitio nenhum, e inventar uma coluna para ele aqui era
-inventar canon. Fica nomeado como o que falta, com o ticket que o traz: e
-informacao de perfil de negocio, que e o KAM-041 (registo de comercio).
+**A morada, o horario e o contacto publicos vivem no ponto de levantamento** (KAM-397,
+`platform.pickup_points`, dicionario §3.95), e nao em `tenants`: uma loja pode ter mais do que
+um. O `executar_com_pontos` le-os a seguir e devolve-os em linhas, cada uma um *fact*
+`store_line`. So o liga a `KAMBA_PONTOS_DE_LEVANTAMENTO`; sem ela corre o `executar`, que
+devolve as tres colunas de `tenants`. O `fuso_horario` nao e «o horario da loja»: e o fuso.
 
-## Nao devolve *facts*, e isso nao e esquecimento
+## O `executar` nao devolve *facts*, e isso nao e esquecimento
 
 O ADR-007 manda que **numeros** venham de tools com `fact_id`, e o §6.2 da
 *facts* ao `get_price_stock` (`price`, `stock`), ao `propose_cart` (`total`) e ao
@@ -39,12 +38,16 @@ devolvem numeros, que sao do KAM-031 e do KAM-035.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 from kamba_core import tenant_guard
 
 from .erros import NOT_FOUND
 from .especificacoes import ErroDeBackend, Pedido, Resposta
+from .levantamento import factos_das_linhas, linhas_do_ponto
 
 #: A consulta. **Um `%s` so**, e e o `id` — o `tenant_id` do contexto nao entra
 #: no predicado alem disto porque a chave de `tenants` **e** o `id` (dicionario
@@ -87,6 +90,16 @@ SELECT nome, zona, plus_code, fuso_horario
 """
 
 
+#: Os pontos activos da loja, pela ordem que o COM mostra (KAM-397).
+SQL_PONTOS_DA_LOJA = """
+SELECT nome, endereco, contacto_publico, horario
+  FROM platform.pickup_points
+ WHERE tenant_id = %s
+   AND activo
+ ORDER BY lower(nome), id
+"""
+
+
 # **Sem *docstring*, e isso e uma descoberta e nao arrumacao.** A *docstring* de
 # um modelo Pydantic entra no `model_json_schema()` como `description`, e o
 # esquema e **o que vai ao modelo de linguagem**. A primeira versao desta classe
@@ -116,6 +129,46 @@ def executar(pedido: Pedido) -> Resposta:
     servidor** — um tecto que so existisse no cliente deixava a consulta a
     correr na base depois de o turno desistir dela.
     """
+    linhas = _ler(pedido, SQL_INFORMACAO_DA_LOJA)
+    if not linhas:
+        # Sem linha nao e «base vazia»: e o tenant do contexto a nao existir, a
+        # estar apagado, ou o contexto a ser de outro. As tres dao a mesma
+        # resposta ao grafo, e dizer qual delas foi era um oraculo sobre a
+        # existencia de um tenant a quem perguntasse com o contexto errado.
+        raise ErroDeBackend(NOT_FOUND, "a loja deste contexto nao existe ou esta apagada")
+    nome, zona, plus_code, fuso_horario = linhas[0]
+    return Resposta(
+        data={
+            "nome": nome,
+            "zona": zona,
+            "plus_code": plus_code,
+            "fuso_horario": fuso_horario,
+        }
+    )
+
+
+def executar_com_pontos(pedido: Pedido) -> Resposta:
+    """A informacao da loja e onde ela se encontra: os pontos de levantamento activos (KAM-397).
+
+    Com um so ponto, o nome dele nao se diz: e a loja.
+    """
+    loja = executar(pedido)
+    pontos = [
+        dict(zip(("nome", "endereco", "contactoPublico", "horario"), linha, strict=True))
+        for linha in _ler(pedido, SQL_PONTOS_DA_LOJA)
+    ]
+    rotulo = "Ponto de levantamento" if len(pontos) > 1 else None
+    linhas = [
+        linha for ponto in pontos for linha in linhas_do_ponto(ponto, rotulo=rotulo, com_contacto=True)
+    ]
+    ids = iter(range(1, len(linhas) + 1))
+    lido_em = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    facts = factos_das_linhas(linhas, lambda: f"loja{next(ids)}", lido_em)
+    return Resposta(data=loja.data, facts=facts)
+
+
+def _ler(pedido: Pedido, sql: str) -> list[Any]:
+    """As linhas de uma consulta com um `%s`, o tenant do contexto, sob a RLS e o tecto da tool."""
     if pedido.ligacao is None:
         raise RuntimeError(
             "a `get_store_info` le a `platform.tenants` e precisa de ligacao. "
@@ -125,8 +178,8 @@ def executar(pedido: Pedido) -> Resposta:
     try:
         with tenant_guard.tx(pedido.ligacao, pedido.ctx.tenant_id) as cursor:
             cursor.execute(f"SET LOCAL {VARIAVEL_DE_TECTO} = {int(pedido.timeout_ms)}")
-            cursor.execute(SQL_INFORMACAO_DA_LOJA, (pedido.ctx.tenant_id,))
-            linha = cursor.fetchone()
+            cursor.execute(sql, (pedido.ctx.tenant_id,))
+            return list(cursor.fetchall())
     except Exception as erro:
         # **O tecto do servidor tem de voltar como `UPSTREAM_TIMEOUT`**, e sem
         # esta traducao voltava como `UPSTREAM_DOWN`: o `camada.py` so reconhece
@@ -140,18 +193,3 @@ def executar(pedido: Pedido) -> Resposta:
                 f"a consulta passou do tecto de {pedido.timeout_ms} ms"
             ) from erro
         raise
-    if linha is None:
-        # Sem linha nao e «base vazia»: e o tenant do contexto a nao existir, a
-        # estar apagado, ou o contexto a ser de outro. As tres dao a mesma
-        # resposta ao grafo, e dizer qual delas foi era um oraculo sobre a
-        # existencia de um tenant a quem perguntasse com o contexto errado.
-        raise ErroDeBackend(NOT_FOUND, "a loja deste contexto nao existe ou esta apagada")
-    nome, zona, plus_code, fuso_horario = linha
-    return Resposta(
-        data={
-            "nome": nome,
-            "zona": zona,
-            "plus_code": plus_code,
-            "fuso_horario": fuso_horario,
-        }
-    )

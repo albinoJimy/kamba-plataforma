@@ -145,6 +145,10 @@ VIOLACOES: Final = (ENTITLEMENT_DENIED, TOOL_NOT_ALLOWED, TENANT_MISMATCH)
 #: **O `qty` e o nono** (KAM-426): as unidades de uma linha do carrinho que o COM
 #: acabou de calcular, com o `sku` da linha. Produz-o o `propose_cart`, a par do
 #: `total`: e o que deixa o resumo dizer a quantidade que o total ja traz dentro.
+#:
+#: **O `store_line` e o decimo** (KAM-397): uma linha inteira sobre o ponto de levantamento (a
+#: morada, o horario, o contacto publico, a previsao), escrita pela ToolLayer do que a base tem.
+#: O `value` e o texto da linha, e so sai igual (`tls/levantamento.py`).
 KINDS: Final = (
     "price",
     "stock",
@@ -155,6 +159,7 @@ KINDS: Final = (
     "payment_entity",
     "payment_reference",
     "qty",
+    "store_line",
 )
 
 
@@ -178,6 +183,9 @@ class ErroDeTool:
 
     codigo: str
     detalhe: str = ""
+    #: O porque de dominio, quando o codigo nao chega: hoje so o do ponto de levantamento
+    #: (`tls/levantamento.MOTIVOS`). Lista fechada, sem texto livre.
+    motivo: str = ""
 
     def __post_init__(self) -> None:
         if self.codigo not in CODIGOS:
@@ -268,6 +276,6 @@ class ToolResult:
             raise ValueError("um resultado que falhou tem de dizer com que codigo")
 
 
-def falha(codigo: str, detalhe: str = "") -> ToolResult:
+def falha(codigo: str, detalhe: str = "", motivo: str = "") -> ToolResult:
     """O resultado de uma recusa. Existe porque se escreve dez vezes."""
-    return ToolResult(ok=False, error=ErroDeTool(codigo=codigo, detalhe=detalhe))
+    return ToolResult(ok=False, error=ErroDeTool(codigo=codigo, detalhe=detalhe, motivo=motivo))

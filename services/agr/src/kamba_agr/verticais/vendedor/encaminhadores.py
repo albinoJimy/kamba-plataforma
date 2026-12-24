@@ -41,7 +41,7 @@ from typing import Any, Final
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...saida import PREFIXO_DE_MAIS
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
-from ...validador.render import PREFIXO_DO_CARRINHO
+from ...validador.render import PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO
 from .apoio import _botao_do_turno, _opcao_do_turno
 from .arestas import INTENCOES, STALE_CONFIRMATION, VEREDICTOS_DE_GUARDA
 from .degradado import intencoes
@@ -171,7 +171,7 @@ def r_intent(estado: dict[str, Any]) -> str:
 def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
     """Se a intencao veio de um id nosso, que nao precisa de modelo (KAM-458).
 
-    Um produto, uma quantidade, o «ver mais» e as opcoes do carrinho (KAM-392) dizem no id o
+    Um produto, uma quantidade, o «ver mais» as opcoes do carrinho (KAM-392) e o ponto de levantamento (KAM-397) dizem no id o
     que o cliente escolheu. O `classify` ja validou a forma e as flags de cada um: um id que
     nao e nosso, ou que a flag nao serve, chega aqui como `outro` e vai ao menu. O
     «Cancelar» tambem chega como `outro`, com o carrinho ja largado: segue para o
@@ -182,7 +182,9 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
         return True
     return intencao in intencoes.DE_CATALOGO and (
         _opcao_do_turno(estado) is not None
-        or _botao_do_turno(estado).startswith((PREFIXO_DO_CARRINHO, PREFIXO_DE_MAIS))
+        or _botao_do_turno(estado).startswith(
+            (PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO, PREFIXO_DE_MAIS)
+        )
     )
 
 

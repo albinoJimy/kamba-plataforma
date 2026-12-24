@@ -1,16 +1,18 @@
 /**
  * Uma página do painel com uma lista que o dono escreve, um cartão por linha (KAM-397).
  *
- *     GET   {caminho}   os cartões da loja, e um vazio no fim
- *     POST  {caminho}   grava um: sem `id` é novo, com `id` pede a versão lida
+ *     GET    os cartões da loja, e um vazio no fim
+ *     POST   grava um: sem `id` é novo, com `id` pede a versão lida
  *
  * As zonas de entrega e os pontos de levantamento são duas destas. Cada uma traz a leitura do
- * corpo, os textos e o desenho; as barreiras e a tradução das respostas do COM estão aqui.
+ * corpo, os textos e o desenho, e regista as duas rotas pelo caminho escrito, que é o que os
+ * leitores de rotas da borda e do isolamento lêem. As barreiras e a tradução das respostas do
+ * COM estão aqui.
  */
 
 import { randomBytes } from "node:crypto";
 
-import type { Hono } from "hono";
+import type { Context } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
 import { FORMA_DA_CHAVE, type Deduplicacao, type Guardada } from "./idempotencia.ts";
@@ -46,7 +48,6 @@ const TEXTOS_COMUNS = {
 } as const;
 
 export interface ListaDaLoja<T extends { readonly id: string; readonly versao: number }, G extends { readonly id: string | null }, E extends string> {
-  readonly caminho: string;
   readonly rotas: { readonly ler: RotaDoPainel; readonly gravar: RotaDoPainel };
   readonly corpoMaximo: number;
   readonly textos: TextosDaLista & Readonly<Record<E, string>>;
@@ -113,15 +114,15 @@ const MOTIVO_POR_ESTADO: Readonly<Record<number, MotivoDeErro>> = {
   503: "indisponivel",
 };
 
-/** Monta as duas rotas na aplicação do painel. */
-export function rotasDaLista<
+/** Os dois tratadores da página: o do `GET` e o do `POST`. */
+export function tratadoresDaLista<
   T extends { readonly id: string; readonly versao: number },
   G extends { readonly id: string | null },
   E extends string,
->(app: Hono, o: OpcoesDaLista, l: ListaDaLoja<T, G, E>): void {
+>(o: OpcoesDaLista, l: ListaDaLoja<T, G, E>): Record<"pagina" | "gravar", (c: Context) => Promise<Response>> {
   const textos: Readonly<Record<string, string>> = { ...TEXTOS_COMUNS, ...l.textos };
 
-  app.get(l.caminho, async (c) => {
+  const daPagina = async (c: Context): Promise<Response> => {
     o.pedido(l.rotas.ler);
     const n = randomBytes(12).toString("hex");
     const sessao = await o.sessaoDe(c.req.header("cookie"));
@@ -139,11 +140,11 @@ export function rotasDaLista<
       return pagina(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
     return pagina(l.desenhar(n, r.valor), 200, n, sessao.renovar);
-  });
+  };
 
   // As mesmas barreiras do `PATCH /painel/produtos/:id`, pelas razões de lá: só JSON,
   // `Idempotency-Key`, corpo com tecto e a segunda leitura da revogação.
-  app.post(l.caminho, async (c) => {
+  const gravar = async (c: Context): Promise<Response> => {
     o.pedido(l.rotas.gravar);
     const responder = (estado: number, corpo: unknown, extra: Record<string, string> = {}): Response => {
       if (estado !== 200) o.falhou(l.rotas.gravar, MOTIVO_POR_ESTADO[estado] ?? "invalido");
@@ -191,5 +192,7 @@ export function rotasDaLista<
     if (desfecho.tipo === "reutilizada") return responder(422, { erro: "idempotency_key_reutilizada" }, renovar);
     const extra = desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar;
     return responder(desfecho.resposta.estado, desfecho.resposta.corpo, extra);
-  });
+  };
+
+  return { pagina: daPagina, gravar };
 }

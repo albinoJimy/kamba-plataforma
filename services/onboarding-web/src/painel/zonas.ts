@@ -14,7 +14,7 @@
 import type { Hono } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
-import { guiaoDaLista, rotasDaLista, type OpcoesDaLista } from "./lista_da_loja.ts";
+import { guiaoDaLista, tratadoresDaLista, type OpcoesDaLista } from "./lista_da_loja.ts";
 import { escapar, kz, moldura } from "./pagina.ts";
 import { CENTIMOS_POR_KZ } from "./validacao.ts";
 
@@ -114,8 +114,7 @@ export interface OpcoesDasZonas extends OpcoesDaLista {
 /** Monta as duas rotas na aplicação do painel. */
 export function rotasDasZonas(app: Hono, o: OpcoesDasZonas): void {
   const { zonas } = o;
-  rotasDaLista<Zona, GravacaoDeZona, "preco">(app, o, {
-    caminho: "/painel/zonas",
+  const { pagina, gravar } = tratadoresDaLista<Zona, GravacaoDeZona, "preco">(o, {
     rotas: { ler: "zonas", gravar: "zona_gravar" },
     corpoMaximo: CORPO_MAXIMO_DA_ZONA,
     textos: TEXTOS,
@@ -126,4 +125,6 @@ export function rotasDasZonas(app: Hono, o: OpcoesDasZonas): void {
     ler: (corpo) => lerZona(corpo, o.maximoKz),
     desenhar: paginaDasZonas,
   });
+  app.get("/painel/zonas", pagina);
+  app.post("/painel/zonas", gravar);
 }

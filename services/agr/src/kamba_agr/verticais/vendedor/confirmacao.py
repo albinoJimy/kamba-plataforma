@@ -17,6 +17,7 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
 )
 from ...tls.com import ENTREGA_DO_PILOTO
+from ...tls.levantamento import PRAZO, factos_das_linhas
 from .apoio import (
     Dependencias,
     MOTIVO_UPSTREAM,
@@ -27,7 +28,7 @@ from .apoio import (
     _invocar,
     chave_do_turno,
 )
-from .arestas import STALE_CONFIRMATION
+from .arestas import PONTO_POR_LER, STALE_CONFIRMATION
 from .carrinho import _o_carrinho_outra_vez
 
 
@@ -43,6 +44,9 @@ def confirm_gate(deps: Dependencias):
         carrinho = estado.get("cart")
         botao = _botao_do_turno(estado)
         no_estagio = estado.get("stage") == "awaiting_confirm"
+        # KAM-397: um carrinho sem ponto nao se confirma, e o botao dele nunca saiu. O que chega
+        # aqui e o de um carrinho anterior: cai no ramo que o mostra outra vez, com a pergunta.
+        sem_ponto = isinstance(carrinho, Mapping) and bool(carrinho.get("ponto_em_falta"))
         cita_o_carrinho = (
             isinstance(carrinho, Mapping)
             and bool(carrinho.get("cart_id"))
@@ -52,7 +56,7 @@ def confirm_gate(deps: Dependencias):
             isinstance(carrinho, Mapping)
             and float(carrinho.get("expira_at", 0)) > deps.relogio()
         )
-        if no_estagio and cita_o_carrinho and esta_valido:
+        if no_estagio and cita_o_carrinho and esta_valido and not sem_ponto:
             return {}
         if cita_o_carrinho and carrinho.get("draft_gasto") == estado["turn_id"]:
             # KAM-283. **O mesmo turno, repetido**: o *job* volta a fila quando o
@@ -120,6 +124,7 @@ def create_order(deps: Dependencias):
             "entrega_modo": carrinho.get("entrega_modo") or ENTREGA_DO_PILOTO,
             "linhas": tuple(carrinho.get("linhas") or ()),
             "total_esperado_minor": carrinho.get("total_minor"),
+            "levantamento_ponto_id": carrinho.get("levantamento_ponto_id"),
         }
         caida: list[Any] = []
 
@@ -133,7 +138,8 @@ def create_order(deps: Dependencias):
                 chave=chave_do_turno(estado),
                 rascunho=rascunho,
             )
-            if _e_upstream(feito):
+            if _e_upstream(feito) and not feito.error.motivo:
+                # Com o motivo (KAM-397) o COM respondeu: a encomenda nao nasceu.
                 caida.append(feito)
             return feito
 
@@ -144,6 +150,12 @@ def create_order(deps: Dependencias):
             # vez era pedir a segunda encomenda: trata-se como a queda que foi. Desde o KAM-451 o
             # COM devolve a que existe; isto cobre as janelas que ele deixa, escritas no ticket.
             resultado = caida[0]
+        if not resultado.ok and resultado.error.motivo:
+            # KAM-397. O ponto foi desligado entre o resumo e o toque, ou nao se conseguiu ler. A
+            # encomenda nao nasceu, e a proposta diz o que falta: pergunta outra vez com os pontos
+            # de agora, ou mostra o carrinho com o botao.
+            por_ler = (PONTO_POR_LER,) if resultado.error.motivo == PRAZO else ()
+            return await _o_carrinho_outra_vez(deps, estado, *por_ler)
         if not resultado.ok and _aviso_do_erro(resultado) == PRICE_CHANGED:
             # KAM-290. O preco mudou entre a proposta e a confirmacao: o §6.5
             # (`docs/tecnica/02`) manda «novo `propose_cart`». O carrinho
@@ -197,9 +209,25 @@ def create_order(deps: Dependencias):
             # A marca do turno que cria: o `get_order_status` tambem devolve o
             # `order_id`, e uma pergunta pelo estado nao e um pedido registado.
             "draft": {"dados": {**dict(resultado.data), "pedido_criado": True}},
+            **_onde_se_levanta(resultado),
         }
 
     return no
+
+
+def _onde_se_levanta(resultado: Any) -> dict[str, Any]:
+    """As linhas do ponto, em *facts* deste turno (KAM-397).
+
+    A `tool_idempotency` guarda os dados e nao os *facts*: num turno repetido refazem-se das
+    linhas que a tool guardou, e a confirmacao sai com a mesma morada.
+    """
+    facts = tuple(resultado.facts)
+    if not facts:
+        ids = iter(range(1, 100))
+        facts = factos_das_linhas(
+            tuple(resultado.data.get("linhas_do_ponto") or ()), lambda: f"ponto{next(ids)}", ""
+        )
+    return {"facts": facts} if facts else {}
 
 
 def _e_upstream(resultado: Any) -> bool:

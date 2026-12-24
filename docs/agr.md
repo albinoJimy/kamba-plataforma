@@ -1281,6 +1281,21 @@ Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções sae
 **Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;
 e uma imagem com botões e mais de 1 024 caracteres sai como antes, porque a base recusa imagem com lista.
 
+**O ponto de levantamento (KAM-397, atrás de `KAMBA_PONTOS_DE_LEVANTAMENTO`, desligada).** Quem decide é o COM, na
+mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
+
+- **Um ponto não se pergunta, diz-se.** O resumo e a confirmação levam o nome, a morada, o horário e a previsão. Com
+  vários, a lista traz a morada curta e as horas de hoje no detalhe, e só depois da escolha aparece o «Confirmar».
+- **Trocar de ponto é tocar noutro na lista**, mesmo antiga. O botão anterior deixa de valer.
+- **Um ponto desligado depois de escolhido volta a perguntar-se**, mesmo que só reste um: o cliente viu outra morada.
+- **A morada nunca passa pelo modelo.** Cada linha é um *fact* `store_line` inteiro (dicionário §3.95), e a guarda de saída
+  só deixa passar o número da linha do contacto.
+- **Uma queda do COM continua a ser a do KAM-459.** Se só a leitura do ponto passar o prazo, a encomenda não nasce, o cliente
+  sabe-o, e o botão volta.
+
+**Limites:** uma loja sem ponto nenhum deixa de poder registar encomendas com a flag ligada, e o cliente fica com o botão do
+colega; escrever só «Talatona» é uma pesquisa, salvo se o classificador ligado o desempatar.
+
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
 continuava a cobrar até ao TTL —, e a verificação de confirmação do passo 4 do
@@ -2422,3 +2437,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.37 | 2026-12-24 | KAM-458 | O modo determinístico serve os toques num produto, numa quantidade e no «ver mais»; o texto livre sobre o catálogo continua a receber o menu |
 | 1.38 | 2026-12-24 | KAM-459 | §7-F: uma queda curta do COM ou do IDX no `cart_build` diz-se ao cliente e a conversa fica no assistente; a que dura vai a uma pessoa, com o motivo `upstream` |
 | 1.39 | 2026-12-24 | KAM-458 | §7-F: o tradutor de escolhas (`escolhas.py`, `opcoes_abertas.py` e `vendedor/perguntas.py`), atrás de flag desligada, e o que sai acima de 1 024 caracteres com botões |
+| 1.40 | 2026-12-24 | KAM-397 | §7-F: o ponto de levantamento no carrinho, na confirmação e na informação da loja, atrás de flag desligada |

@@ -235,6 +235,8 @@ def _chave_do_sql(sql: str) -> str:
         return "auditoria"
     if "HAS_COLUMN_PRIVILEGE" in texto:
         return "privilegio"
+    if "PLATFORM.PICKUP_POINTS" in texto:
+        return "pickup_points"
     # KAM-029: as quatro instrucoes de `tool_idempotency`. Sao quatro chaves e
     # nao uma porque o `_Cursor` as **executa** contra um dicionario em memoria
     # (ver `_Ligacao.idempotencia`): com respostas enlatadas, uma bateria de
@@ -2050,7 +2052,7 @@ class TestFactParaOKam032(_Base):
         # (KAM-119), e os dois de pagamento com a leitura da cobranca no COM
         # (KAM-284). O `qty` entrou com o `propose_cart` que o produz (KAM-426); o
         # `name` e o `discount` do KAM-032 continuam por entrar.
-        self.assertEqual(erros.KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference", "qty"))
+        self.assertEqual(erros.KINDS, ("price", "stock", "total", "datetime", "quote_price", "count", "payment_entity", "payment_reference", "qty", "store_line"))
         dividas = (_RAIZ / "docs/dividas-documentais.md").read_text(encoding="utf-8")
         for kind in ("`name`", "`qty`", "`discount`"):
             self.assertIn(kind, dividas)
