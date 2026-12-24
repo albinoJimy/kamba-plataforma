@@ -334,7 +334,7 @@ describe("a resposta do AGR contra a base", () => {
       assert.equal((await consumir(CONSUMIDOR_DO_OUTBOUND, envelope!)).desfecho, "aplicado");
       assert.equal(graph.envios - antes, 0);
       assert.deepEqual(await enviadas(c.tenant), []);
-      assert.equal(await entregue(reply), false);
+      assert.equal(await entregue(reply!), false);
     });
   });
 

@@ -16,6 +16,7 @@
  * volta não chegou a correr. O `CronJob` não repete: a volta seguinte é a próxima.
  */
 
+import { sairQuandoCair } from "@kamba/core-ts";
 import { instalar } from "@kamba/core-ts/logger";
 import { comBatch, comTenant } from "@kamba/core-ts/tenant_guard";
 import type { ClienteSql as ClienteDaGuarda } from "@kamba/core-ts/tenant_guard";
@@ -44,11 +45,13 @@ async function principal(): Promise<number> {
     connectionString: exigir("KAMBA_COM_OPS_DB_URL"),
     application_name: `com:${JOB}`,
   });
+  sairQuandoCair(lote, "ligacao_do_lote_caiu", log);
   const app = new Client({
     connectionString: exigir("KAMBA_COM_DB_URL"),
     // O `produtor` do `agent.replied` que cada lembrete emite (KAM-266).
     application_name: `com:${JOB}`,
   });
+  sairQuandoCair(app, "ligacao_da_app_caiu", log);
   try {
     // Dentro do `try`: uma ligação aberta que não se fecha mantém o processo vivo.
     await lote.connect();
