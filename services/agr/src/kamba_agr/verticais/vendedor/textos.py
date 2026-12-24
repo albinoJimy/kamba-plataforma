@@ -448,7 +448,7 @@ TEXTOS_DA_ENTREGA: Final = {
         "A loja recebe a morada com o pedido. Se faltar alguma coisa, escreva-a antes de confirmar."
     ),
     "morada_antes_da_zona": "Ainda não guardei a morada. Escreva-a outra vez quando eu a pedir, por favor.",
-    "outro_pedido": "Vi também o seu outro pedido. Escreva-o outra vez a seguir, por favor.",
+    "outro_pedido": "Vi também a sua outra mensagem. Escreva-a outra vez a seguir, por favor.",
     "sem_entrega": "A loja deixou de fazer entregas.",
     "sem_levantamento": "Esta loja só faz entregas.",
     "zona_indisponivel": "A loja já não entrega nessa zona.",

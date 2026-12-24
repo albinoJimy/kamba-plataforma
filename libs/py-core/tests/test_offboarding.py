@@ -326,8 +326,11 @@ class TestClassesARetirEReter(unittest.TestCase):
         # calendario, KAM-233); as que nao sao (as mensagens de uma conversa)
         # ficam fora da conta.
         com = [t for c in CAMINHOS_DO_ENCERRAMENTO for t in c.tabelas if t in relacao]
+        # As moradas (KAM-395) saem com o contacto e tem classe propria, com o prazo delas.
+        contactos = [t for t in TABELAS_DOS_CONTACTOS if t != "platform.delivery_addresses"]
+        self.assertNotIn("platform.delivery_addresses", relacao)
         self.assertEqual(
-            sorted(com + list(TABELAS_DOS_CONTACTOS) + list(RETIDAS_POR_PARECER) + list(sem_caminho())),
+            sorted(com + contactos + list(RETIDAS_POR_PARECER) + list(sem_caminho())),
             sorted(relacao),
         )
         # Nenhuma tabela em dois sitios: apagada e retida, ou retida e sem caminho.

@@ -1093,8 +1093,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.morada_antes_da_zona"
 
   - id: vendedor_entrega_outro_pedido
-    texto: "Vi também o seu outro pedido. Escreva-o outra vez a seguir, por favor."
-    accao_seguinte: "escrever outra vez o outro pedido"
+    texto: "Vi também a sua outra mensagem. Escreva-a outra vez a seguir, por favor."
+    accao_seguinte: "escrever outra vez a outra mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.outro_pedido"
 
