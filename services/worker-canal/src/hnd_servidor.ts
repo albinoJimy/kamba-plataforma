@@ -66,6 +66,7 @@ import {
 } from "@kamba/core-ts/consentimento";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import {
+  PASSAGEM_SUBSTITUIDA,
   METRICAS_DOS_MODOS,
   MaquinaDeModos,
   type PedidoDaPassagem,
@@ -277,7 +278,7 @@ export const SQL_DESTINO_DA_PASSAGEM = `
 
 /** A passagem de uma reabertura e o modo da conversa dela (KAM-343, corte 3). */
 export const SQL_CONVERSA_DA_REABERTURA = `
-  SELECT h.conversation_id, c.contact_id, c.mode
+  SELECT h.conversation_id, c.contact_id, c.mode, ${PASSAGEM_SUBSTITUIDA} AS substituida
     FROM platform.handoffs h
     JOIN platform.conversations c
       ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
@@ -793,8 +794,8 @@ async function assistenteFalhou(
  *   passagem ainda sem conversa lá (degradada) espera pela reabertura.
  * - `abertura/<handoff_id>`, corte 3: reabre a passagem degradada se a conversa ainda
  *   espera por alguém (`pausada` ou `humano`), põe-na em `humano` e manda o «humano a
- *   caminho»; se o cliente já voltou ao bot, cancela a passagem. A passagem **fica**
- *   `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
+ *   caminho». Se o cliente voltou ao assistente, ou se há uma passagem mais nova na conversa,
+ *   não a reabre (KAM-459). A passagem reaberta **fica** `degraded`: nunca `waiting` sem um `interrupt()` no AGR à espera dela.
  * - `aberta/<handoff_id>`, KAM-333: a passagem tem conversa no provedor; espelha a mensagem
  *   do cliente que a pediu e põe a conversa à vista dos agentes.
  * - `expirado/<handoff_id>/<hora>`, critérios 5 e 6: a volta do lote achou a passagem
@@ -916,13 +917,18 @@ export async function tratarDoEspelho(
   const handoffId = texto(carga.handoff_id);
   if (handoffId === null) return;
   const linha = await com(tenantId, async (m) => {
-    const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string }>(
+    const { rows } = await m.bd.query<{ conversation_id: string; contact_id: string; mode: string; substituida?: boolean }>(
       SQL_CONVERSA_DA_REABERTURA,
       [tenantId, handoffId],
     );
     return rows[0];
   });
   if (linha === undefined) return; // ja nao esta degradada
+  if (linha.substituida === true) {
+    await com(tenantId, (m) => m.handoff.close(handoffId, "cancelled"));
+    p.log?.info({ outcome: "reabertura_substituida", tenant_id: tenantId });
+    return;
+  }
   // Quem disse «PARAR» depois de a passagem abrir: nao se reabre, e a volta do lote fecha-a.
   if (await parouNaPassagem(com, tenantId, handoffId)) {
     p.log?.info({ outcome: "reabertura_depois_do_parar", tenant_id: tenantId });
@@ -932,7 +938,8 @@ export async function tratarDoEspelho(
     // O *job* nasce quando a passagem degrada, e o modo so muda depois: a pausa do AGR
     // entra quando o turno larga a tranca, o `humano` do «Falar com a loja» depois da
     // resposta HTTP. Cancelar aqui perdia a corrida quase sempre; levanta-se, e a fila
-    // volta a tentar. O «Continuar» cancela a passagem, e a linha deixa de vir.
+    // volta a tentar. O cliente que volta ao assistente cancela a passagem (`SQL_CANCELAR_DEGRADADAS`,
+    // KAM-459), e a linha deixa de vir.
     // shortcut: esgotadas as tentativas a passagem fica degraded, revê-se com a fase 3 (órfãs).
     throw new Error("reabertura: a conversa ainda nao saiu do bot");
   }
@@ -941,7 +948,20 @@ export async function tratarDoEspelho(
   );
   if (externo === null) return;
   const alvo = { tenantId, conversationId: linha.conversation_id };
-  if (linha.mode === "pausada") await com(tenantId, (m) => m.maquina.disparar(alvo, "handoff_pedido"));
+  if (linha.mode === "pausada") {
+    // KAM-459: o cliente pode ter voltado ao assistente durante a abertura. A máquina confere-o
+    // com a tranca tomada; se voltou (ou se abriu uma mais nova), não há «humano a caminho», a
+    // passagem fecha e o colega fica avisado.
+    const r = await com(tenantId, (m) => m.maquina.disparar({ ...alvo, passagemPorReabrir: handoffId }, "handoff_pedido"));
+    if (!r.ganhou) {
+      await com(tenantId, async (m) => {
+        await m.handoff.close(handoffId, "cancelled");
+        await m.handoff.notaDePassagemSemEfeito(tenantId, externo);
+      });
+      p.log?.info({ outcome: "reabertura_sem_efeito", tenant_id: tenantId });
+      return;
+    }
+  }
   const enviar = p.enviar;
   if (enviar === undefined) return;
   const saiu = await com(tenantId, (m) =>
