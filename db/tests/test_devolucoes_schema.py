@@ -29,6 +29,7 @@ from tests.base import (
     ComBase,
     alembic,
     alembic_ok,
+    em_head,
     exigir_base_descartavel,
     sqlstate,
 )
