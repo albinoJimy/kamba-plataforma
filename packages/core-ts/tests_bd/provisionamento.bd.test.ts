@@ -187,7 +187,7 @@ async function vaiADlq(envelope: Envelope): Promise<void> {
   await assert.rejects(processar({ ...opcoes(envelope), tentativa: 1 }, efeito()), { name: "TelefoneDoCasoIndisponivelError" });
   const ultima = await processar({ ...opcoes(envelope), tentativa: 6 }, efeito());
   assert.equal(ultima.desfecho, "dlq");
-  assert.match(ultima.erro ?? "", /^TelefoneDoCasoIndisponivelError: /);
+  assert.match(ultima.erro ?? "", /^erro_tecnico:TelefoneDoCasoIndisponivelError( em |$)/);
   const dlq = await admin.query("SELECT tipo, estado FROM platform.events_dlq WHERE consumer = $1 AND event_id = $2", [
     CONSUMIDOR_DO_DONO,
     envelope.id,

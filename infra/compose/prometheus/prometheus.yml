@@ -4,7 +4,7 @@
 # aqui, por extenso, que **esta configuracao nao era observabilidade**. Este
 # ficheiro e a parte que faltava: os alvos, as regras e o encaminhamento.
 #
-# ## Os alvos sao treze, alem do proprio Prometheus
+# ## Os alvos sao dezasseis, alem do proprio Prometheus
 #
 # Eram tres (`gwy`, `com`, `agr`) ate ao KAM-187, que acrescentou os quatro
 # processos do `worker-canal` **no mesmo PR** que os pos a correr no compose —
@@ -14,7 +14,8 @@
 # primeiro o `onboarding-web` (KAM-190), que passou a servir `/metrics`. O
 # decimo segundo e o recolector `registo-pg` (KAM-225), e o decimo terceiro o
 # consumidor `dono` (KAM-251), que corria em `prod` desde o KAM-241 sem alvo
-# nenhum. O resto desta nota e historia do KAM-080 e continua verdade para os modulos que nenhum
+# nenhum. Os tres seguintes sao do KAM-449: o anfitriao do HND, o `pay` e o
+# `com-pagamentos`, que corriam sem alvo. O resto desta nota e historia do KAM-080 e continua verdade para os modulos que nenhum
 # servico importa.
 #
 # O KAM-076 recusou acrescentar um `scrape_config` por servico «por
@@ -227,3 +228,40 @@ scrape_configs:
           - onboarding-web
         type: A
         port: 3003
+
+  # KAM-449. O anfitriao do HND: as passagens a uma pessoa (`hnd_*`), os modos da
+  # conversa e as recusas da saida. Sem este alvo, um aviso de passagem que a Meta
+  # recusou nao chegava ao `envio_desistido_pela_graph`. Duas replicas, e por isso
+  # `dns_sd_configs`.
+  - job_name: hnd
+    dns_sd_configs:
+      - names:
+          - worker-canal-hnd
+        type: A
+        port: 3026
+
+  # KAM-449. Os dois processos dos pagamentos. **`static_configs`, pela razao do
+  # `registo_pg`**: correm com uma replica, e um processo que nao arranca (o
+  # `com-pagamentos` recusa sem a subscricao dele) saia do DNS, o `up` deixava de
+  # existir e o `alvo_em_baixo` nunca disparava.
+  - job_name: pay
+    static_configs:
+      - targets:
+          - pay:3030
+
+  # Nas redes `data` e `ops`, e nao na `app`: o Prometheus chega-lhe pela `ops`.
+  - job_name: com_pagamentos
+    static_configs:
+      - targets:
+          - com-pagamentos:3013
+
+  # KAM-404. O mesmo processo no modo `reembolsos`, **so em `staging`**. Por DNS e nao
+  # por endereco escrito: `prod` le este ficheiro e nao tem o servico, e um endereco
+  # fixo dava la um `up 0` permanente. O custo: parado, sai do DNS e o `alvo_em_baixo`
+  # nao o ve. Passa a `static_configs` quando entrar em `prod`.
+  - job_name: com_reembolsos
+    dns_sd_configs:
+      - names:
+          - com-reembolsos
+        type: A
+        port: 3014

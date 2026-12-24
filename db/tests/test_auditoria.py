@@ -140,6 +140,12 @@ ACCOES = (
     # escolha que uma loja muda, escrita pelo *trigger* `tenant_settings_auditado`.
     # A mesma extensao por migracao, com a mesma recusa no `downgrade`.
     "settings.update",
+    # A vigesima quinta e a vigesima sexta, da revisao das devolucoes e do extracto
+    # (KAM-404): o que o dono decide sobre um caso de reembolso, e a que encomenda diz que
+    # pertence uma entrada do banco. Escrevem-nas os *triggers* das duas tabelas. A mesma
+    # extensao por migracao, com a mesma recusa no `downgrade`.
+    "refund.decide",
+    "bank_entry.settle",
 )
 
 #: O dominio de `actor_type`.

@@ -176,6 +176,8 @@ class CursorFalso:
                     "envelope": parametros[5],
                     "erro": parametros[6],
                     "tentativas": parametros[7],
+                    "ultima_falha": parametros[8],
+                    "ultima_falha_classe": parametros[9],
                 }
             )
             self.rowcount = 1

@@ -334,7 +334,7 @@ function objectoSimples(valor: object): boolean {
  * O nome da classe de um erro, sem lhe ler a mensagem. Vem do construtor e não
  * de `erro.name`, que é uma propriedade que qualquer código pode ter escrito.
  */
-function classeDe(erro: unknown): string | undefined {
+export function classeDe(erro: unknown): string | undefined {
   if (typeof erro !== "object" || erro === null) {
     return undefined;
   }

@@ -61,7 +61,7 @@ export interface LeituraDaTaxa {
   readonly emitir: { query(sql: string): Promise<unknown> };
 }
 
-/** Quanto se espera pela leitura das zonas. ***Proposta***, a calibrar em `staging`. */
+/** Quanto se espera pela leitura das zonas, ou dos pontos. ***Proposta***, a calibrar em `staging`. */
 export const PRAZO_DAS_ZONAS_MS = 1_000;
 
 export const SQL_ABRIR_ZONA = `SAVEPOINT com_zona`;
@@ -80,12 +80,16 @@ function recusar(
   return { tipo: "erro", erro, entrega: { motivo, zonas } };
 }
 
-/** As zonas activas, ou `null` se a leitura passou o prazo. */
-async function activasComPrazo(l: LeituraDaTaxa): Promise<readonly ZonaDeEntrega[] | null> {
+/** As linhas de uma leitura, ou `null` se passou o prazo. O KAM-397 lê os pontos por aqui. */
+export async function lerComPrazo(
+  l: LeituraDaTaxa,
+  sql: string,
+  valores?: readonly unknown[],
+): Promise<readonly Record<string, unknown>[] | null> {
   await l.emitir.query(SQL_ABRIR_ZONA);
   try {
     await l.emitir.query(SQL_PRAZO_DA_ZONA);
-    return (await l.repo.noTenant(SQL_ZONAS_ACTIVAS)).map(comoZona);
+    return await l.repo.noTenant(sql, valores);
   } catch (excepcao) {
     if ((excepcao as { code?: unknown } | null)?.code !== SQLSTATE_CANCELADA) throw excepcao;
     return null;
@@ -123,8 +127,9 @@ export async function taxaDoRascunho(
   if (!ligadas || entregaModo === "levantamento") {
     return entregaZonaId === undefined ? { tipo: "ok", taxa: null, zonas: [] } : { tipo: "erro", erro: "VALIDATION_ERROR" };
   }
-  const zonas = await activasComPrazo(l);
-  if (zonas === null) return recusar("UPSTREAM_TIMEOUT", "prazo");
+  const linhas = await lerComPrazo(l, SQL_ZONAS_ACTIVAS);
+  if (linhas === null) return recusar("UPSTREAM_TIMEOUT", "prazo");
+  const zonas = linhas.map(comoZona);
   if (zonas.length === 0) return recusar("VALIDATION_ERROR", "loja_sem_zonas");
   if (entregaZonaId === undefined) return recusar("VALIDATION_ERROR", "zona_em_falta", zonas);
   // A de outra loja não aparece na leitura: a resposta é a mesma da desligada, e não diz que existe.

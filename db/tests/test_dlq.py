@@ -198,6 +198,27 @@ class TestListar(_ComEntradas):
             (dlq_id, consumer, "order.created", self.tenant, 6, ERRO_TIPICO),
         )
 
+    def test_a_listagem_diz_a_ultima_falha(self) -> None:
+        com = self.entrada("order.paid", erro="tentativas_esgotadas")
+        outra = self.entrada("order.created", erro="tentativas_esgotadas")
+        self.entrada("order.created", erro="tentativas_esgotadas")
+        self.cursor.execute(
+            "UPDATE platform.events_dlq SET ultima_falha = 'sem_conversa' WHERE id = %s", (com,)
+        )
+        self.cursor.execute(
+            "UPDATE platform.events_dlq SET ultima_falha = 'desconhecido', "
+            "ultima_falha_classe = 'KeyError' WHERE id = %s",
+            (outra,),
+        )
+        entradas = dlq.listar(self.cursor)
+        self.assertEqual(
+            [e.ultima_falha for e in entradas], ["sem_conversa", "desconhecido:KeyError", None]
+        )
+        _, primeira, segunda, terceira, _ = dlq.formatar_listagem(entradas)
+        self.assertTrue(primeira.endswith("tentativas_esgotadas (sem_conversa)"), primeira)
+        self.assertTrue(segunda.endswith("(desconhecido:KeyError)"), segunda)
+        self.assertTrue(terceira.endswith("tentativas_esgotadas"), terceira)
+
     def test_a_idade_vem_de_criado_at(self) -> None:
         self.entrada("order.created", idade_horas=3)
         (entrada,) = dlq.listar(self.cursor)
@@ -207,27 +228,33 @@ class TestListar(_ComEntradas):
         self.assertLess(entrada.idade_segundos, 4 * 3600)
         self.assertEqual(dlq.formatar_idade(entrada.idade_segundos), "3h00m")
 
-    def test_payment_e_order_paid_sao_sev1_e_order_created_nao(self) -> None:
+    def test_payment_order_paid_e_order_created_sao_sev1_e_os_outros_nao(self) -> None:
         self.entrada("payment.confirmed")
         self.entrada("order.paid")
         self.entrada("order.created")
+        self.entrada("order.cancelled")
         por_tipo = {entrada.tipo: entrada.sev1 for entrada in dlq.listar(self.cursor)}
         self.assertEqual(
             por_tipo,
-            {"payment.confirmed": True, "order.paid": True, "order.created": False},
+            {
+                "payment.confirmed": True,
+                "order.paid": True,
+                "order.created": True,
+                "order.cancelled": False,
+            },
         )
 
     def test_as_sev1_vem_primeiro_ainda_que_sejam_as_mais_novas(self) -> None:
-        self.entrada("order.created", idade_horas=48)
+        self.entrada("order.cancelled", idade_horas=48)
         self.entrada("payment.confirmed", idade_horas=0)
         self.assertEqual(
             [entrada.tipo for entrada in dlq.listar(self.cursor)],
-            ["payment.confirmed", "order.created"],
+            ["payment.confirmed", "order.cancelled"],
         )
 
     def test_a_listagem_marca_as_sev1_e_conta_as_abertas(self) -> None:
         self.entrada("payment.confirmed")
-        self.entrada("order.created")
+        self.entrada("order.cancelled")
         texto = "\n".join(dlq.formatar_listagem(dlq.listar(self.cursor)))
         self.assertIn("SEV1", texto)
         self.assertIn("2 entrada(s) aberta(s), 1 Sev1", texto)

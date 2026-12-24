@@ -48,6 +48,9 @@ refaz-se), as fases por fazer ficam `cancelada`, e nada se apaga. Um pedido novo
   nunca como apagados. **Os contactos saem desde o KAM-218**: o processo dos dados apaga-os pelo cofre
   (o *crypto-shredding* do KAM-008 — os endpoints apagados, o embrulho de cada DEK destruído, o
   contacto datado como apagado), como `kamba_identity`, com a linha `platform.contacts` no `purge_log`.
+* **Os pontos de levantamento** (`pickup_points`, KAM-397) limpam-se em vez de se apagarem: as encomendas
+  apontam para eles e ficam pelo prazo fiscal. O endereço e o contacto saem, o ponto fica desligado, e o
+  certificado di-lo retido com esse fundamento, nunca apagado.
 * **O que vive fora da base**: os *traces*, as *caches* e os fornecedores de LLM e STT. Não têm caminho de
   eliminação nesta versão, e o certificado lista-os como retidos, com o fundamento. **A conta do Chatwoot e os
   trabalhos da fila saem desde o KAM-332**, pelo processo de lote, antes da purga dos dados (§6); o certificado

@@ -238,7 +238,7 @@ function inteiroDe(texto: string): bigint | null {
 const TEM_CONTROLO = /[\u0000-\u001f\u007f-\u009f]/;
 
 /** O texto do ficheiro, ou `null` se não é texto. Um `.xlsx` é um ZIP e tem octetos nulos. */
-function descodificar(bytes: Uint8Array): string | null {
+export function descodificar(bytes: Uint8Array): string | null {
   if (bytes.includes(0)) return null;
   try {
     // O `TextDecoder` tira o BOM sozinho.
@@ -248,7 +248,7 @@ function descodificar(bytes: Uint8Array): string | null {
   }
 }
 
-interface Registo {
+export interface Registo {
   readonly numero: number;
   readonly celulas: readonly string[];
 }
@@ -257,7 +257,7 @@ interface Registo {
  * Os registos do CSV (RFC 4180), sem as linhas em branco, ou `null` se umas aspas
  * ficam por fechar: daí em diante o ficheiro inteiro era uma célula só.
  */
-function registosDoCsv(texto: string): Registo[] | null {
+export function registosDoCsv(texto: string): Registo[] | null {
   const separador = separadorDe(texto);
   const registos: Registo[] = [];
   let celulas: string[] = [];
@@ -300,7 +300,7 @@ function registosDoCsv(texto: string): Registo[] | null {
 }
 
 /** O separador que mais aparece no cabeçalho; sem nenhum, a folha tem uma coluna. */
-function separadorDe(texto: string): string {
+export function separadorDe(texto: string): string {
   const cabecalho = texto.trimStart().split(/[\r\n]/, 1)[0]!;
   const conta = (s: string): number => cabecalho.split(s).length;
   return [";", ",", "\t"].reduce((a, b) => (conta(b) > conta(a) ? b : a));

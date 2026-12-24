@@ -78,15 +78,15 @@ function configuracao(papel: Papel): pg.ClientConfig {
 }
 
 /** Abre uma ligação com o papel pedido. Recusa qualquer base que não seja a descartável. */
-export async function ligar(papel: Papel): Promise<pg.Client> {
-  const cliente = new pg.Client(configuracao(papel));
+export async function ligar(papel: Papel, limites: pg.ClientConfig = {}): Promise<pg.Client> {
+  const cliente = new pg.Client({ ...configuracao(papel), ...limites });
   await cliente.connect();
   return cliente;
 }
 
 /** Um *pool* com o papel pedido, como o de um processo que atende pedidos concorrentes. */
-export function poolDe(papel: Papel, maximo: number): pg.Pool {
-  return new pg.Pool({ ...configuracao(papel), max: maximo });
+export function poolDe(papel: Papel, maximo: number, limites: pg.PoolConfig = {}): pg.Pool {
+  return new pg.Pool({ ...configuracao(papel), max: maximo, ...limites });
 }
 
 /**

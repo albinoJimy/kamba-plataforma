@@ -302,6 +302,7 @@ interface Opcoes {
   readonly ambiente?: Record<string, string | undefined>;
   readonly freeTier?: { readonly usadas: number; readonly tecto: number } | null;
   readonly limites?: Limites;
+  readonly maximoDoRetryAfterS?: number;
   /**
    * A porta 5 do KAM-021, critério 9. **`undefined` não a liga** — que é o
    * comportamento de qualquer `adapter` escrito antes daquele ticket —, e
@@ -346,6 +347,7 @@ function montar(opcoes: Opcoes = {}): Montagem {
       opcoes.freeTier === undefined || opcoes.freeTier === null
         ? null
         : async () => opcoes.freeTier as { usadas: number; tecto: number },
+    ...(opcoes.maximoDoRetryAfterS === undefined ? {} : { maximoDoRetryAfterS: opcoes.maximoDoRetryAfterS }),
     log,
     agora: () => {
       agora += 100;
@@ -509,6 +511,37 @@ describe("o backoff do 130429, de ponta a ponta (criterio 6)", () => {
 
     assert.deepEqual(dormiu.slice(1), [1000]);
     assert.ok(dormiu[1]! > BASE_DO_BACKOFF_MS, "um Retry-After ignorado era adivinhar");
+  });
+
+  it("**um Retry-After acima do máximo larga o envio com o tempo pedido, sem dormir** (KAM-462)", async () => {
+    const { saida, dormiu, meta } = montar({ guiao: [debito(600), OK], maximoDoRetryAfterS: 60 });
+    assert.deepEqual(await saida.enviar(pedido()), {
+      ok: false,
+      motivo: "SEND_FAILED",
+      codigo: 130429,
+      esperarS: 600,
+    });
+    assert.deepEqual(dormiu.slice(1), []);
+    assert.equal(meta.chamadas, 1);
+  });
+
+  it("até ao máximo, e sem máximo nenhum, espera-se aqui como sempre (KAM-462)", async () => {
+    for (const [esperar, maximoDoRetryAfterS] of [[60, 60], [600, undefined]] as const) {
+      const { saida, dormiu } = montar({
+        guiao: [debito(esperar), OK],
+        aleatorio: 1,
+        ...(maximoDoRetryAfterS === undefined ? {} : { maximoDoRetryAfterS }),
+      });
+      assert.equal((await saida.enviar(pedido())).ok, true);
+      assert.deepEqual(dormiu.slice(1), [esperar * 1000]);
+    }
+  });
+
+  it("um erro interno da Meta com Retry-After longo repete-se aqui, até ao máximo (KAM-462)", async () => {
+    const interno: RespostaDaMeta = { ok: false, codigo: 2, estadoHttp: 503, esperar: 600 };
+    const { saida, dormiu } = montar({ guiao: [interno, OK], aleatorio: 1, maximoDoRetryAfterS: 60 });
+    assert.equal((await saida.enviar(pedido())).ok, true);
+    assert.deepEqual(dormiu.slice(1), [60_000]);
   });
 
   it("**a travagem da Meta conta separada da nossa**", async () => {

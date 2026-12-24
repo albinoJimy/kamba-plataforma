@@ -3,6 +3,7 @@
 export { casarDestino, DESTINO_MAXIMO, type CasouPor, type ResultadoDoDestino } from "./destino.ts";
 export {
   comEntrega,
+  lerComPrazo,
   MOTIVOS_DA_ENTREGA,
   PRAZO_DAS_ZONAS_MS,
   SQL_ABRIR_ZONA,
@@ -12,6 +13,7 @@ export {
   taxaAceite,
   taxaDoRascunho,
   type ErroDaEntrega,
+  type LeituraDaTaxa,
   type MotivoDaEntrega,
   type RecusaDaEntrega,
   type TaxaDaEntrega,

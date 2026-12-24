@@ -6,7 +6,7 @@
 | Versão | 1.0 |
 | Cenário | A criação de referências falha, os *callbacks* do facilitador param ou chegam inválidos, ou há pagamentos que o cliente fez e nós não reconhecemos |
 | Severidade | **P1** |
-| Alertas que o activam | **Nenhum, hoje.** As quatro regras do catálogo estão por escrever (`ops/metricas/catalogo.yaml`, `regras_por_escrever`): DLQ de `payment.*`, *callbacks* (HMAC > 3/h ou pagamento por reconhecer), anomalia ≥ 3 e órfão > 24 h. **E a dos *callbacks* nomeia a métrica errada** — ver §0 |
+| Alertas que o activam | **Nenhum, hoje.** O `pagamento_na_fila_de_mortos` (KAM-465) aponta para o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md); três regras do catálogo estão por escrever (`ops/metricas/catalogo.yaml`, `regras_por_escrever`): *callbacks* (HMAC > 3/h ou pagamento por reconhecer), anomalia ≥ 3 e órfão > 24 h. **E a dos *callbacks* nomeia a métrica errada** — ver §0 |
 | Gatilho manual | Uma PME diz que o cliente pagou e a encomenda não confirmou; referências a falhar nos logs; as consultas do §2 |
 | Nível de degradação | **N4** (doc 09 §12): referência «segue em breve» ou `ManualProvider` com limite; reservas estendidas; **nunca** marcar paga sem evento |
 | Dono | Plataforma/SRE, com o Responsável de Produto para as confirmações manuais |

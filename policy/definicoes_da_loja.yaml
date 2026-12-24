@@ -31,7 +31,7 @@
 #
 # OS LIMITES E AS OMISSOES SAO PROPOSTA, a calibrar no Piloto.
 
-versao: "1.0.0"
+versao: "1.1.0"
 
 definicoes:
   # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
@@ -46,3 +46,14 @@ definicoes:
     omissao: 30
     minimo: 5
     maximo: 240
+
+  # Quantos dias a loja da a si propria para resolver uma devolucao. Passado o prazo o
+  # painel avisa, e nada se decide sozinho (KAM-404). E um prazo interno, e nao o da
+  # lei: o prazo legal do reembolso ao consumidor esta por confirmar (a confirmar por
+  # parecer).
+  - chave: pagamentos.prazo_devolucao_dias
+    tipo: inteiro
+    unidade: dias
+    omissao: 3
+    minimo: 1
+    maximo: 30
