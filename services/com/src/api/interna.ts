@@ -56,32 +56,31 @@
  *
  * O `NOT_IMPLEMENTED` traduz-se para **501**, que é o que o §3.39 manda: ele
  * «pára na API interna do COM», e nenhuma tool o devolve a um cliente.
+ *
+ * ## Um ficheiro por assunto, e as portas aqui (KAM-431)
+ *
+ * O corpo de cada rota lê-se em `catalogo.ts`, `encomendas.ts`, `loja.ts` e
+ * `screening.ts`. Este ficheiro tem o que vale para todas: a credencial, o `ctx`,
+ * o tecto do corpo e a tradução do resultado para HTTP. Uma rota nova entra na
+ * `ROTAS` e na `TRATADORES`, e a função dela vai para o ficheiro do assunto.
  */
 
 import { timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
-import type { Logger } from "@kamba/core-ts/logger";
 import { METRICAS_DA_GUARDA } from "@kamba/core-ts/tenant_guard";
 
-import {
-  CtxEmFaltaError,
-  eUuid,
-  type Ctx,
-  type Erro,
-  type OrderFilter,
-  type OrderState,
-  type ProductDraft,
-} from "../port/index.ts";
-import type { AlteracaoDeDefinicao, OperacoesDasDefinicoes } from "../definicoes/index.ts";
-import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
+import { CtxEmFaltaError, eUuid, type Ctx, type Erro } from "../port/index.ts";
 import { exposicao, TIPO_DE_CONTEUDO } from "../metricas.ts";
-import { BYTES_MAXIMOS_DA_FOLHA, type AlteracaoDeOferta, type PedidoDeImportacao } from "../produtos/index.ts";
-import { PRAZO_MAXIMO_MS, type PedidoDePublicacao, type PedidoDeScreen } from "../screening/index.ts";
-import type {
-  ErroDaCriacao,
-  PedidoDeCriacao,
-  RascunhoDoCarrinho,
-} from "../orders/index.ts";
+import { BYTES_MAXIMOS_DA_FOLHA } from "../produtos/index.ts";
+import type { ErroDaCriacao } from "../orders/index.ts";
+import * as catalogo from "./catalogo.ts";
+import type { DependenciasDaApi, ResultadoDaRota, Tratador } from "./comum.ts";
+import * as encomendas from "./encomendas.ts";
+import * as loja from "./loja.ts";
+import * as screening from "./screening.ts";
+
+export type { DependenciasDaApi } from "./comum.ts";
+export { QUANTIDADE_MAXIMA_POR_LINHA } from "./encomendas.ts";
 
 /** O cabeçalho que leva a credencial interna. Dicionário §3.24. */
 export const CABECALHO_INTERNO = "x-kamba-interno";
@@ -203,23 +202,6 @@ export const ESTADO_POR_ERRO: Readonly<Record<Erro | ErroDaCriacao, number>> = {
 /** O estado de um conflito de CAS. «Relê e reavalia» é exactamente um 409. */
 export const ESTADO_DO_CONFLITO = 409;
 
-/** O que a API interna precisa que lhe dêem. */
-export interface DependenciasDaApi {
-  readonly operacoes: OperacoesDoCom;
-  /**
-   * A credencial, já lida do cofre.
-   *
-   * **Um valor e não um anel**, pela razão que o inventário escreve para o
-   * `agr_internal_token`: a comparação é em tempo constante contra **um** valor,
-   * e um anel obrigava a comparar contra dois — o que duplica a superfície de um
-   * segredo que roda sem corte de serviço, porque quem chama repete o pedido.
-   */
-  readonly credencial: string;
-  /** KAM-425: as definições da loja. Ausente com a flag desligada, e as duas rotas dão 501. */
-  readonly definicoes?: OperacoesDasDefinicoes | undefined;
-  readonly log?: Logger;
-}
-
 /** A credencial apresentada é a nossa? Em tempo constante. */
 function credencialValida(apresentada: string | undefined, nossa: string): boolean {
   if (typeof apresentada !== "string" || apresentada.length === 0) return false;
@@ -270,65 +252,6 @@ function ctxDoPedido(
 }
 
 /**
- * As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: apanha um
- * engano de digitação, e quem limita uma compra é o stock e o tecto em dinheiro. O mesmo
- * número está no contrato da *tool* (`QUANTIDADE_MAXIMA`, `tls/vendedor.py` do AGR), que
- * recusa antes de cá chegar.
- */
-export const QUANTIDADE_MAXIMA_POR_LINHA = 9_999;
-
-/** O rascunho do carrinho que o corpo descreve, ou `null`. */
-function rascunhoDoCorpo(
-  corpo: Record<string, unknown>,
-): RascunhoDoCarrinho | null {
-  const contactId = corpo["contact_id"];
-  const draftId = corpo["draft_id"];
-  const draftVersion = corpo["draft_version"];
-  const entregaModo = corpo["entrega_modo"];
-  const linhas = corpo["linhas"];
-  if (!eUuid(contactId)) return null;
-  if (typeof draftId !== "string" || draftId.length === 0) return null;
-  if (!Number.isInteger(draftVersion) || (draftVersion as number) < 1) return null;
-  if (entregaModo !== "levantamento" && entregaModo !== "entrega") return null;
-  if (!Array.isArray(linhas) || linhas.length === 0) return null;
-
-  const resolvidas: { sku: string; qty: number }[] = [];
-  for (const item of linhas) {
-    if (typeof item !== "object" || item === null) return null;
-    const sku = (item as Record<string, unknown>)["sku"];
-    const qty = (item as Record<string, unknown>)["qty"];
-    if (typeof sku !== "string" || sku.length === 0) return null;
-    if (!Number.isInteger(qty) || (qty as number) < 1) return null;
-    if ((qty as number) > QUANTIDADE_MAXIMA_POR_LINHA) return null;
-    resolvidas.push({ sku, qty: qty as number });
-  }
-  return {
-    contactId: contactId.toLowerCase(),
-    draftId,
-    draftVersion: draftVersion as number,
-    entregaModo,
-    linhas: resolvidas,
-  };
-}
-
-/**
- * Um inteiro em unidade menor, de um corpo JSON. **Cadeia ou número inteiro.**
- *
- * O `total_minor` é `bigint` na porta e não cabe num `number` do JSON acima de
- * 2^53 cêntimos — e o `JSON.parse` arredonda-o em silêncio. Por isso a forma
- * canónica no corpo é uma **cadeia de dígitos**; um `number` aceita-se só se for
- * inteiro e seguro, para que quem chama de um cliente simples não tenha de o
- * codificar.
- */
-function emMinor(valor: unknown): bigint | null {
-  if (typeof valor === "string" && /^[0-9]+$/.test(valor)) return BigInt(valor);
-  if (typeof valor === "number" && Number.isSafeInteger(valor) && valor >= 0) {
-    return BigInt(valor);
-  }
-  return null;
-}
-
-/**
  * Uma resposta JSON com o estado que lhe pertence.
  *
  * **Não é o `c.json` do Hono**, e a razão é de tipos e não de gosto: aquele
@@ -357,222 +280,6 @@ function semBigInt(valor: unknown): unknown {
     );
   }
   return valor;
-}
-
-/**
- * A alteração de oferta que o corpo descreve, ou `null` (KAM-099).
- *
- * O `preco_minor` é `null` **explícito** para `sob_consulta` e uma cadeia de
- * dígitos (ou inteiro seguro) para os outros dois; o resto da validação — o par
- * modo/preço, a forma da versão — é do módulo, que é quem a repete para quem o
- * use sem esta API.
- */
-function alteracaoDoCorpo(corpo: Record<string, unknown>): AlteracaoDeOferta | null {
-  const sku = corpo["sku"];
-  const precoTipo = corpo["preco_tipo"];
-  const versao = corpo["versao"];
-  const stock = corpo["stock"];
-  if (typeof sku !== "string" || sku.length === 0) return null;
-  if (typeof versao !== "string") return null;
-  const bruto = corpo["preco_minor"];
-  // Sem nenhum dos dois, só o stock (KAM-390). Um sozinho é um corpo mal feito.
-  const semPreco = precoTipo === undefined && bruto === undefined;
-  if (!semPreco && typeof precoTipo !== "string") return null;
-  const precoMinor = bruto === null || semPreco ? null : emMinor(bruto);
-  if (!semPreco && bruto !== null && precoMinor === null) return null;
-  if (stock !== undefined && !Number.isSafeInteger(stock)) return null;
-  return {
-    sku,
-    preco: semPreco
-      ? null
-      : { tipo: precoTipo as NonNullable<AlteracaoDeOferta["preco"]>["tipo"], minor: precoMinor },
-    versao,
-    ...(stock === undefined ? {} : { stock: stock as number }),
-  };
-}
-
-/**
- * Quantos textos o `screen` recebe por pedido: o tecto de textos do
- * `LIMITES_DA_ENTRADA`. **Não** o tecto de caracteres: o corpo inteiro cabe nos
- * 32 KiB que o `CORPO_MAXIMO_POR_ROTA` dá a esta rota, e um corpo maior é 413,
- * que também fecha. Chega para as condições de um orçamento (até 200
- * caracteres) e para os textos de um produto do Catálogo AI (KAM-119: até
- * vinte e quatro valores de 200 caracteres) — foi o tecto do corpo que o
- * KAM-119 reviu, e não este.
- */
-export const TEXTOS_MAXIMOS_DO_SCREEN = 50;
-
-/**
- * O pedido de `screen` que o corpo descreve, ou `null` (KAM-222).
- *
- * `categoria_declarada` ausente ou `null` quer dizer «a do tenant», que é o caso
- * das condições de um orçamento. Os textos são uma lista não vazia de cadeias:
- * uma lista vazia não é um conteúdo que se possa aprovar. O `sujeito_tipo` aqui
- * só tem de ser uma cadeia não vazia: quem o confronta com os sujeitos aceites é
- * a operação (`SUJEITOS_DA_ROTA`), e recusa com o mesmo `VALIDATION_ERROR`.
- */
-function pedidoDeScreenDoCorpo(corpo: Record<string, unknown>): PedidoDeScreen | null {
-  const sujeitoTipo = corpo["sujeito_tipo"];
-  const sujeitoRef = corpo["sujeito_ref"];
-  const categoria = corpo["categoria_declarada"] ?? null;
-  const textos = corpo["textos"];
-  const finalidade = corpo["finalidade"];
-  const prazoMs = corpo["prazo_ms"];
-  if (typeof sujeitoTipo !== "string" || sujeitoTipo.length === 0) return null;
-  // KAM-230: a finalidade de transferência e o prazo de quem chama. A operação
-  // confere a finalidade com a do sujeito; aqui só a forma.
-  if (typeof finalidade !== "string" || finalidade.length === 0) return null;
-  if (!Number.isInteger(prazoMs) || (prazoMs as number) < 1 || (prazoMs as number) > PRAZO_MAXIMO_MS) return null;
-  if (typeof sujeitoRef !== "string" || sujeitoRef.length === 0 || sujeitoRef.length > 200) return null;
-  if (categoria !== null && typeof categoria !== "string") return null;
-  if (!Array.isArray(textos) || textos.length === 0 || textos.length > TEXTOS_MAXIMOS_DO_SCREEN) return null;
-  if (!textos.every((t) => typeof t === "string")) return null;
-  return {
-    sujeitoTipo,
-    sujeitoRef,
-    categoriaDeclarada: categoria,
-    textos: textos as string[],
-    finalidade,
-    prazoMs: prazoMs as number,
-  };
-}
-
-/**
- * O rascunho de produto que o corpo descreve, como `ProductDraft` da porta, ou
- * `null` (KAM-119).
- *
- * Os termos de preço vão no `atributos`, que é por onde o `rascunhoDoDraft` do
- * adaptador os lê (o §3.39 fecha o `ProductDraft` em cinco campos). O
- * `preco_minor` é obrigatório: `null` **explícito** para `sob_consulta` e uma
- * cadeia de dígitos (ou inteiro seguro) para os outros, como no `update-offer`.
- * O par modo/preço e o domínio do `preco_tipo` e do `stock_modo` são do
- * adaptador e do módulo, que os recusam com o mesmo `VALIDATION_ERROR`.
- */
-function rascunhoDeProdutoDoCorpo(corpo: Record<string, unknown>): ProductDraft | null {
-  const sku = corpo["sku"];
-  const nome = corpo["nome"];
-  const precoTipo = corpo["preco_tipo"];
-  const stockModo = corpo["stock_modo"];
-  if (typeof sku !== "string" || sku.length === 0) return null;
-  if (typeof nome !== "string" || nome.length === 0) return null;
-  if (typeof precoTipo !== "string") return null;
-  if (!("preco_minor" in corpo)) return null;
-  const bruto = corpo["preco_minor"];
-  const precoMinor = bruto === null ? null : emMinor(bruto);
-  if (bruto !== null && precoMinor === null) return null;
-  if (stockModo !== undefined && typeof stockModo !== "string") return null;
-  // KAM-209: a categoria da lista fechada, opcional. O domínio é do adaptador
-  // (`rascunhoDoDraft`), que recusa uma fora da lista com o mesmo `VALIDATION_ERROR`.
-  const categoria = corpo["categoria"];
-  if (categoria !== undefined && typeof categoria !== "string") return null;
-  return {
-    sku,
-    nome,
-    ...(categoria === undefined ? {} : { categoria }),
-    atributos: {
-      preco_tipo: precoTipo,
-      // Cadeia de dígitos e não `bigint`: o `rascunhoDoDraft` aceita as duas, e
-      // um `atributos` é um registo aberto que não devia levar tipos que o JSON
-      // não tem.
-      preco_minor: precoMinor === null ? null : precoMinor.toString(),
-      ...(stockModo === undefined ? {} : { stock_modo: stockModo }),
-    },
-  };
-}
-
-/**
- * O pedido de publicação que o corpo descreve, ou `null` (KAM-119).
- *
- * A confirmação é a do dono, e o `kind` **não** vem do corpo: é sempre `dono`,
- * porque é a única que o `confirmacaoValida` aceita — um corpo que pudesse dizer
- * `agente` só servia para ser recusado mais à frente. O `actor_id` é quem
- * confirmou: o AGR manda o `contact_id` do dono, e não o id da mensagem que o
- * critério 4 do KAM-043 descreve, porque a mesma confirmação repete-se com o
- * mesmo botão quando o Registo não a recebeu, e o actor tem de ser o mesmo. O
- * `em` é um instante ISO, que a operação confere.
- */
-function pedidoDePublicacaoDoCorpo(corpo: Record<string, unknown>): PedidoDePublicacao | null {
-  const sku = corpo["sku"];
-  const confirmacao = corpo["confirmacao"];
-  if (typeof sku !== "string" || sku.length === 0) return null;
-  if (typeof confirmacao !== "object" || confirmacao === null || Array.isArray(confirmacao)) return null;
-  const actorId = (confirmacao as Record<string, unknown>)["actor_id"];
-  const em = (confirmacao as Record<string, unknown>)["em"];
-  if (typeof actorId !== "string" || actorId.length === 0) return null;
-  if (typeof em !== "string" || em.length === 0) return null;
-  // KAM-231: a quantidade que o dono confirmou, inteiro seguro e não negativo.
-  const stock = corpo["stock"];
-  if (stock !== undefined && (!Number.isSafeInteger(stock) || (stock as number) < 0)) return null;
-  return {
-    sku,
-    confirmacao: { actor: { kind: "dono", id: actorId }, em },
-    ...(stock === undefined ? {} : { stock: stock as number }),
-  };
-}
-
-/**
- * O pedido de importação do corpo, ou `null` (KAM-390). O ficheiro vem em base64
- * porque os seus octetos podem ser Windows-1252, que um JSON não leva; quem os lê
- * é o módulo.
- */
-function pedidoDeImportacaoDoCorpo(corpo: Record<string, unknown>): PedidoDeImportacao | null {
-  const conteudo = corpo["conteudo_base64"];
-  const maximo = emMinor(corpo["preco_maximo_minor"]);
-  const publicar = corpo["publicar"];
-  const confirmarVariacao = corpo["confirmar_variacao"];
-  const repetir = corpo["repetir"];
-  if (typeof conteudo !== "string" || conteudo.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(conteudo)) return null;
-  if (maximo === null) return null;
-  if (typeof publicar !== "boolean" || typeof confirmarVariacao !== "boolean" || typeof repetir !== "boolean") return null;
-  return {
-    conteudo: Buffer.from(conteudo, "base64"),
-    precoMaximoMinor: maximo,
-    publicar,
-    confirmarVariacao,
-    repetir,
-  };
-}
-
-/** O filtro do `listOrders` que o corpo descreve. A validação é do módulo. */
-function filtroDoCorpo(corpo: Record<string, unknown>): OrderFilter {
-  const filtro: {
-    estado?: OrderState;
-    contactId?: string;
-    cursor?: string | null;
-    limite?: number;
-    criadoDesde?: string;
-    criadoAte?: string;
-  } = {};
-  if (typeof corpo["estado"] === "string") {
-    filtro.estado = corpo["estado"] as OrderState;
-  }
-  if (typeof corpo["contact_id"] === "string") {
-    filtro.contactId = corpo["contact_id"];
-  }
-  if (typeof corpo["cursor"] === "string") filtro.cursor = corpo["cursor"];
-  if (typeof corpo["limite"] === "number") filtro.limite = corpo["limite"];
-  // O intervalo do painel (KAM-190). Um valor que não é cadeia passa como cadeia
-  // vazia, que o módulo recusa: ignorá-lo devolvia o histórico inteiro a quem
-  // pediu um intervalo mal escrito.
-  for (const [campo, chave] of [["criado_desde", "criadoDesde"], ["criado_ate", "criadoAte"]] as const) {
-    const valor = corpo[campo];
-    // O `null` é «sem esta ponta», como o contrato escreve (`string | null`).
-    if (valor !== undefined && valor !== null) filtro[chave] = typeof valor === "string" ? valor : "";
-  }
-  return filtro;
-}
-
-/**
- * A alteração de uma definição que o corpo descreve, ou `null` (KAM-425).
- *
- * Só a forma: a chave e os limites são do catálogo, que a operação confere. O
- * `valor` tem de **vir**, porque o `null` repõe a omissão e uma ausência não é isso.
- */
-function alteracaoDeDefinicaoDoCorpo(corpo: Record<string, unknown>): AlteracaoDeDefinicao | null {
-  const { chave, valor, versao } = corpo;
-  if (typeof chave !== "string" || typeof versao !== "number" || !Number.isInteger(versao) || versao < 0) return null;
-  if (valor !== null && typeof valor !== "boolean" && typeof valor !== "number" && typeof valor !== "string") return null;
-  return { chave, valor, versao };
 }
 
 /**
@@ -629,7 +336,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
       }
 
       try {
-        return await despachar(rota, ctx, corpo, deps);
+        return responder(await TRATADORES[rota](ctx, corpo, deps));
       } catch (excepcao) {
         if (excepcao instanceof CtxEmFaltaError) {
           // A segunda barreira do mesmo facto: o `exigirCtx` da porta lança, e
@@ -648,12 +355,7 @@ export function apiInterna(deps: DependenciasDaApi): Hono {
 }
 
 /** A resposta de um `Resultado` da porta, com o código canónico no corpo. */
-function responder(
-  resultado:
-    | { readonly tipo: "ok"; readonly valor: unknown }
-    | { readonly tipo: "conflito"; readonly valor: unknown }
-    | { readonly tipo: "erro"; readonly erro: Erro | ErroDaCriacao },
-): Response {
+function responder(resultado: ResultadoDaRota): Response {
   if (resultado.tipo === "ok") {
     return json({ tipo: "ok", valor: semBigInt(resultado.valor) }, 200);
   }
@@ -669,228 +371,37 @@ function responder(
   );
 }
 
-/** As vinte rotas, uma a uma. O despacho é por igualdade e não por padrão. */
-async function despachar(
-  rota: (typeof ROTAS)[number],
-  ctx: Ctx,
-  corpo: Record<string, unknown>,
-  deps: DependenciasDaApi,
-): Promise<Response> {
-  const { porta } = deps.operacoes;
-
-  if (rota === "/internal/offer-view") {
-    const sku = corpo["sku"];
-    if (typeof sku !== "string" || sku.length === 0) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    return responder(await porta.getOfferView(ctx, sku));
-  }
-
-  if (rota === "/internal/propose-cart") {
-    const rascunho = rascunhoDoCorpo(corpo);
-    if (rascunho === null) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    // KAM-392: quem sabe ler as `recusadas` pede-as; os outros têm a recusa inteira.
-    const porLinha = corpo["recusa_por_linha"] === true;
-    const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha);
-    if (resultado.tipo === "erro") return responder(resultado);
-    // O `draftHash` é um `Buffer` e **não sai**: é estado interno da saga, e um
-    // *hash* de rascunho na resposta de uma tool `read` era um valor que o
-    // modelo podia citar sem o entender.
-    const { cartId, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono } =
-      resultado.valor;
-    if (porLinha) {
-      for (const recusada of recusadas) {
-        deps.log?.info({ outcome: "linha_do_carrinho_recusada", error_code: recusada.erro });
-      }
-    }
-    return responder({
-      tipo: "ok",
-      valor: {
-        cart_id: cartId,
-        total_minor: totalMinor,
-        currency,
-        exige_confirmacao_do_dono: exigeConfirmacaoDoDono,
-        linhas,
-        ...(porLinha ? { recusadas } : {}),
-      },
-    });
-  }
-
-  if (rota === "/internal/create-order") {
-    const rascunho = rascunhoDoCorpo(corpo);
-    const total = emMinor(corpo["total_esperado_minor"]);
-    const cartId = corpo["cart_id"];
-    // **O `cart_id` é obrigatório nesta rota, e a primeira versão deixava-o
-    // opcional.** O `cartIdValido` do `create_order.ts` — a comparação em tempo
-    // constante que liga o botão `confirm:{cart_id}` ao rascunho, e que a
-    // revisão adversarial do KAM-046 pôs lá — só corre **se** o pedido o
-    // trouxer. Omiti-lo saltava a barreira **sem recusa**, com a identidade da
-    // intenção a vir inteiramente do chamador; a superfície nova deixava optar
-    // por não ter a barreira. Achado da revisão adversarial.
-    //
-    // Pela TLS ele vem sempre (`ArgumentosDeCriarPedido.cart_id` tem
-    // `min_length=1`), pelo que exigi-lo aqui não fecha nenhum caminho
-    // legítimo — fecha o caminho que não devia existir.
-    if (
-      rascunho === null ||
-      total === null ||
-      typeof cartId !== "string" ||
-      cartId.length === 0
-    ) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    const pedido: PedidoDeCriacao = {
-      rascunho,
-      totalEsperadoMinor: total,
-      cartId,
-    };
-    return responder(await deps.operacoes.createOrder(ctx, pedido));
-  }
-
-  if (rota === "/internal/get-order") {
-    const orderId = corpo["order_id"];
-    if (typeof orderId !== "string") {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    return responder(await porta.getOrder(ctx, orderId));
-  }
-
-  if (rota === "/internal/list-orders") {
-    return responder(await porta.listOrders(ctx, filtroDoCorpo(corpo)));
-  }
-
-  if (rota === "/internal/list-offers") {
-    return responder(await deps.operacoes.listarOfertas(ctx));
-  }
-
-  if (rota === "/internal/get-offer") {
-    const sku = corpo["sku"];
-    if (typeof sku !== "string" || sku.length === 0) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    return responder(await deps.operacoes.obterOferta(ctx, sku));
-  }
-
-  if (rota === "/internal/channel-view") {
-    return responder(await deps.operacoes.vistaDoCanal(ctx));
-  }
-
-  if (rota === "/internal/screen") {
-    const pedido = pedidoDeScreenDoCorpo(corpo);
-    if (pedido === null) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    return responder(await deps.operacoes.screen(ctx, pedido));
-  }
-
-  if (rota === "/internal/upsert-product-draft") {
-    const rascunho = rascunhoDeProdutoDoCorpo(corpo);
-    if (rascunho === null) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    const resultado = await porta.upsertProductDraft(ctx, rascunho);
-    if (resultado.tipo !== "ok") return responder(resultado);
-    return responder({
-      tipo: "ok",
-      valor: { sku: resultado.valor.sku, registo_id: resultado.valor.registoId },
-    });
-  }
-
-  if (rota === "/internal/publish-product") {
-    const pedido = pedidoDePublicacaoDoCorpo(corpo);
-    if (pedido === null) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    // `{tipo: "ok"}` sem `valor`: a operação devolve `void`, como o
-    // `publishProduct` da porta. **Não se ecoa o `sku` do pedido** — a resposta
-    // leva só o que a operação devolve, que é o que a bateria X-01 mede.
-    return responder(await deps.operacoes.publicarProduto(ctx, pedido));
-  }
-
-  if (rota === "/internal/order-contact") {
-    const orderId = corpo["order_id"];
-    if (typeof orderId !== "string") {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    // O telefone em claro nunca chega aqui: a operação devolve só a máscara, e
-    // nenhum *log* desta rota leva o identificador, o contacto ou a máscara.
-    return responder(await deps.operacoes.contactoDaEncomenda(ctx, orderId));
-  }
-
-  if (rota === "/internal/order-payment-reference") {
-    const orderId = corpo["order_id"];
-    if (typeof orderId !== "string") {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    // Sem telefone: a resposta leva o `contact_id`, e o Outbound resolve-o.
-    return responder(await deps.operacoes.referenciaDaEncomenda(ctx, orderId));
-  }
-
-  if (rota === "/internal/import-catalog") {
-    const pedido = pedidoDeImportacaoDoCorpo(corpo);
-    if (pedido === null) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    return responder(await deps.operacoes.importarCatalogo(ctx, pedido));
-  }
-
-  if (rota === "/internal/get-import") {
-    return responder(await deps.operacoes.obterImportacao(ctx));
-  }
-
-  if (rota === "/internal/update-offer") {
-    const alteracao = alteracaoDoCorpo(corpo);
-    if (alteracao === null) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    return responder(await deps.operacoes.alterarOferta(ctx, alteracao));
-  }
-
-  if (rota === "/internal/store-settings") {
-    if (deps.definicoes === undefined) return responder({ tipo: "erro", erro: "NOT_IMPLEMENTED" });
-    return responder(await deps.definicoes.listar(ctx));
-  }
-
-  if (rota === "/internal/update-store-setting") {
-    if (deps.definicoes === undefined) return responder({ tipo: "erro", erro: "NOT_IMPLEMENTED" });
-    const alteracao = alteracaoDeDefinicaoDoCorpo(corpo);
-    if (alteracao === null) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    return responder(await deps.definicoes.alterar(ctx, alteracao));
-  }
-
-  if (rota === "/internal/transition") {
-    const orderId = corpo["order_id"];
-    const para = corpo["para"];
-    const version = corpo["expected_version"];
-    const causa = corpo["causa"];
-    if (
-      typeof orderId !== "string" ||
-      typeof para !== "string" ||
-      !Number.isInteger(version) ||
-      typeof causa !== "string" ||
-      causa.length === 0
-    ) {
-      return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-    }
-    const eventoId = corpo["evento_id"];
-    return responder(
-      await porta.transition(ctx, orderId, para as OrderState, version as number, {
-        causa,
-        eventoId: typeof eventoId === "string" ? eventoId : null,
-      }),
-    );
-  }
-
-  const orderId = corpo["order_id"];
-  if (typeof orderId !== "string") {
-    return json({ tipo: "erro", erro: "VALIDATION_ERROR" }, 400);
-  }
-  return responder(await porta.requestOwnerConfirmation(ctx, orderId));
-}
+/**
+ * A função de cada rota. O `Record` sobre as `ROTAS` não deixa compilar uma rota sem
+ * função, nem uma chave que não esteja na lista. Duas trocadas compilam: quem as
+ * apanha é o `tests/api.rotas.test.ts`.
+ *
+ * Os caminhos escrevem-se aqui e não nos ficheiros por assunto, porque é aqui que
+ * o `x-kamba-tenant` se exige — é o que o `lint_arch medusa` pede a quem nomeia uma
+ * rota `/internal/*`.
+ */
+const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
+  "/internal/offer-view": catalogo.verOferta,
+  "/internal/propose-cart": encomendas.proporCarrinho,
+  "/internal/create-order": encomendas.criarEncomenda,
+  "/internal/get-order": encomendas.obterEncomenda,
+  "/internal/list-orders": encomendas.listarEncomendas,
+  "/internal/transition": encomendas.transitar,
+  "/internal/request-owner-confirmation": encomendas.pedirConfirmacaoDoDono,
+  "/internal/list-offers": catalogo.listarOfertas,
+  "/internal/update-offer": catalogo.alterarOferta,
+  "/internal/get-offer": catalogo.obterOferta,
+  "/internal/channel-view": loja.verCanal,
+  "/internal/screen": screening.analisar,
+  "/internal/upsert-product-draft": catalogo.guardarRascunhoDeProduto,
+  "/internal/publish-product": catalogo.publicarProduto,
+  "/internal/order-contact": encomendas.contactoDaEncomenda,
+  "/internal/order-payment-reference": encomendas.referenciaDaEncomenda,
+  "/internal/store-settings": loja.listarDefinicoes,
+  "/internal/update-store-setting": loja.alterarDefinicao,
+  "/internal/import-catalog": catalogo.importarCatalogo,
+  "/internal/get-import": catalogo.obterImportacao,
+};
 
 /**
  * O `GET /metrics`, em formato Prometheus (critério 8).

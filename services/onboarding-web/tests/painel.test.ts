@@ -1317,9 +1317,9 @@ test("KAM-190: os nomes do intervalo no fio sao os que o COM le", async () => {
   assert.equal(corpos[0]?.["criado_ate"], "2026-11-02T00:00:00.000Z");
   // E sao os que a API interna do COM le: o painel nao importa codigo do COM
   // (`lint_arch`), e confronta-se o texto, como o `ORDER_STATES`.
-  const interna = readFileSync(new URL("../../com/src/api/interna.ts", import.meta.url), "utf8");
-  assert.match(interna, /\["criado_desde", "criadoDesde"\]/);
-  assert.match(interna, /\["criado_ate", "criadoAte"\]/);
+  const encomendas = readFileSync(new URL("../../com/src/api/encomendas.ts", import.meta.url), "utf8");
+  assert.match(encomendas, /\["criado_desde", "criadoDesde"\]/);
+  assert.match(encomendas, /\["criado_ate", "criadoAte"\]/);
 });
 
 test("KAM-190: um canal suspenso nao convida a religar, e um activo limitado di-lo", async () => {
