@@ -159,12 +159,13 @@ def medir_o_meio():
         exigir("o aviso de pago", len(pagos) == 1 and numero in pagos[0] and kz(int(total)) in pagos[0] and
                "est\u00e1 pago" in pagos[0], "o aviso nao traz o pedido, o valor e o estado", avisos=len(pagos))
     finally:
-        # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
-        repor_o_numerario(antes)
-        # Um contacto com encomenda nao se apaga (chaves estrangeiras).
-        if encomendas(cliente):
-            clientes.remove(cliente)
-            emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
+        with a_repor():
+            # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
+            repor_o_numerario(antes)
+            # Um contacto com encomenda nao se apaga (chaves estrangeiras).
+            if encomendas(cliente):
+                clientes.remove(cliente)
+                emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))
 '''
 
 

@@ -78,7 +78,7 @@ class No:
                   "esperar": lambda condicao, *_: condicao(), "FINAIS": ("recusado_pelo_destino",),
                   "de": lambda _l: "recusado_pelo_destino",
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(lembretes.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
+        exec(jornada.A_REPOR + lembretes.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso
         try:
             espaco["medir_os_lembretes"]()
         except Falhou:

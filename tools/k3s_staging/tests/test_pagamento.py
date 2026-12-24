@@ -146,7 +146,7 @@ class No:
                   "pods_de": lambda _: [f"pod/agr-{n}" for n in range(len(self.agr))],
                   "esperar": lambda f, _s=0: f(), "time": mock.Mock(monotonic=time.monotonic),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         espaco.update(no_com=self.com, flag_do_pod=lambda *_: LISTA)
         try:
             espaco["medir_o_meio"]()

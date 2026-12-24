@@ -137,7 +137,7 @@ class No:
                   "sql": self.sql, "um": self.um, "esperar": lambda f, _s=0: f(), "FINAIS": ("recusado_pelo_destino",),
                   "de": lambda _l: "recusado_pelo_destino",
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
-        exec(stock.MEDICAO + carrinho.MEDICAO + carrinho_guardado.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + carrinho_guardado.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         try:
             espaco["medir_o_guardado"]()
         except Falhou:

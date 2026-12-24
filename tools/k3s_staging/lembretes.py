@@ -117,7 +117,8 @@ def medir_os_lembretes():
                chave=chave, saida=[{"outbound_id": l[0], "estado": l[1], "codigo": l[2] or None, "desfecho": de(l)} for l in linhas])
         exigir("a cancelada nao deixa nada", lembrete(ids[1]) == ["cancelado", ""], "a cancelada mexeu-se")
     finally:
-        desfazer(cliente)
+        with a_repor():
+            desfazer(cliente)
 '''
 
 

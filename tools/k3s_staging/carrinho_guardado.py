@@ -74,7 +74,8 @@ def medir_o_guardado():
                "nao trouxe o carrinho revalidado", reply_id=r["id"], artigos=["Cabo USB" in r["texto"], "Carregador" in r["texto"]],
                diz_que_mudou="mudou" in r["texto"], preco_novo=kz(posto) in r["texto"])
     finally:
-        repor_o_preco(antes, posto)
+        with a_repor():
+            repor_o_preco(antes, posto)
     visto = guardado(cliente)
     exigir("continua a ser o mesmo", visto == primeiro, "abriu outro carrinho, ou perdeu o lembrete", guardado=visto)
     sql("/*q:passam-tres-horas*/ BEGIN; UPDATE platform.conversations SET last_inbound_at = last_inbound_at - "
