@@ -12,17 +12,20 @@ O que **nao** e de `staging`, e porque:
 
 - o `KAMBA_ENV` e `dev`: os outros exigem no arranque o armazenamento e o cofre;
 - o *screening* de cada artigo e uma decisao gravada na base: nao ha modelo que a tome;
-- o modelo e o `ModeloFalso`, que so responde o pior caso (ver la);
+- o modelo e o `ModeloFalso`, e o destino dele esta autorizado na base: `staging` usa a excepcao dos dados ficticios;
 - o ProxyPay fica por ligar, como em qualquer ambiente sem a conformidade dele.
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -51,14 +54,18 @@ SERVICOS = {
     "consumidor": "worker-canal-consumidor",
     "publicador": "worker-canal-publicador",
     "agr-shim": "worker-canal-agr-shim",
+    "ponte-idx": "worker-canal-ponte-idx",
+    "ponte-agr": "worker-canal-ponte-agr",
 }
-
-
+#: O que a `Pilha` liga a mao para as jornadas dela. Aqui vale o que `staging` disser.
+DAS_JORNADAS = ("KAMBA_TEXTOS_DA_PAUSA", "KAMBA_TEMPLATE_RETOMAR")
 #: Entre duas voltas dos lembretes. Em `staging` sao cinco minutos.
 ENTRE_VOLTAS_S = 5
 #: Os consumidores do `onboarding-lote`, que nao corre aqui. Com a subscricao activa, a limpeza de cada guiao
 #: esperava tres minutos por eles e recusava-se a apagar.
 SEM_PROCESSO = ("painel", "trust")
+#: O que o modelo real sempre deixou passar: uma saudacao, uma pergunta por artigos e um pedido de compra.
+PASSA_SEMPRE = re.compile(r"\bol[aá]\b|\b(tem|h[aá])\b|\bquero (comprar|os?|as?|\d+)\b", re.IGNORECASE)
 
 
 def e_flag(nome: str, valor: str) -> bool:
@@ -82,11 +89,12 @@ def flags_do_job(nome: str) -> dict[str, str]:
 
 
 class ModeloFalso:
-    """O LiteLLM em memoria, a responder sempre o pior caso que o modelo real ja deu.
+    """O LiteLLM em memoria, a responder o pior caso que o modelo real ja deu.
 
     A guarda diz `out_of_domain`, que foi o que barrou «tira o carregador» em `staging` (KAM-392): um
-    passo da compra que dependa do modelo para nao ser barrado falha aqui. O que as regras decidem nao
-    lhe chega. `perguntas` conta as chamadas.
+    passo da compra que dependa do modelo para nao ser barrado falha aqui. So passam uma saudacao, uma
+    pergunta por artigos e um pedido de compra («quero 2 cabos USB»), que as regras deixam ao modelo e o
+    real nunca barrou nas medicoes. `perguntas` conta as chamadas.
     """
 
     def __init__(self) -> None:
@@ -101,7 +109,9 @@ class ModeloFalso:
                 corpo = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
                 falso.perguntas += 1
                 sistema = str((corpo.get("messages") or [{}])[0].get("content"))
-                palavra = "outro" if "intencao" in sistema else "nenhum" if "opcoes" in sistema else "out_of_domain"
+                pedido = str((corpo.get("messages") or [{}])[-1].get("content"))
+                guarda = "ok" if PASSA_SEMPRE.search(pedido) else "out_of_domain"
+                palavra = "outro" if "intencao" in sistema else "nenhum" if "opcoes" in sistema else guarda
                 dados = json.dumps({
                     "id": "falso", "object": "chat.completion", "model": corpo.get("model"),
                     "choices": [{"index": 0, "finish_reason": "stop",
@@ -129,10 +139,13 @@ class PilhaDaLoja(Pilha):
     CONTA = {"account_id": 473, "inbox_id": 473, "bot_id": 473, "provider_user_id": 473}
 
     def __init__(self) -> None:
-        self._de_staging = flags_de_staging()
+        # Um rotulo que nao esteja aqui levanta: uma flag que se perca pelo nome nao se via.
+        self._de_staging = {**flags_de_staging(), "lembretes": flags_do_job("lembretes")}
         self.modelo = ModeloFalso()
         self.porta_do_com = porta_livre()
         self._parou = threading.Event()
+        #: Quem o tem corre a volta dos lembretes sozinho: a medicao da noite nao pode ter outra pelo meio.
+        self.trinco = os.path.join(tempfile.mkdtemp(prefix="kamba-g1-"), "lembretes")
         self._lembretes: threading.Thread | None = None
         try:
             super().__init__()
@@ -140,16 +153,20 @@ class PilhaDaLoja(Pilha):
             self.modelo.parar()
             raise
 
+    def _ambiente_de(self, rotulo: str, extra: dict[str, str]) -> dict[str, str]:
+        return super()._ambiente_de(rotulo, {k: v for k, v in extra.items() if k not in DAS_JORNADAS})
+
     def _flags(self, rotulo: str) -> dict[str, str]:
         com = f"http://127.0.0.1:{self.porta_do_com}"
         proprias = {
             "agr": {
                 "KAMBA_COM_URL": com,
                 "KAMBA_LLM_PROXY_URL": self.modelo.base,
+                "KAMBA_LLM_DIR": str(RAIZ / "llm" / "staging"),
                 f"KAMBA_SECRET_LITELLM_VIRTUAL_KEY__{loja.TENANT.replace('-', '_')}": "sk-ensaio",
             },
         }
-        return {**self._de_staging.get(SERVICOS.get(rotulo, rotulo), {}), **proprias.get(rotulo, {})}
+        return {**self._de_staging[SERVICOS.get(rotulo, rotulo)], **proprias.get(rotulo, {})}
 
     # -- a semente -------------------------------------------------------
 
@@ -168,6 +185,14 @@ class PilhaDaLoja(Pilha):
                 "ON CONFLICT (tenant_id, contact_id) DO NOTHING",
                 (loja.TENANT, loja.DONO),
             )
+        # Fora de `staging` a excepcao dos dados ficticios nao existe, e sem destino o AGR nao chega ao modelo falso.
+        self.admin.cursor().execute(
+            "INSERT INTO platform.tenant_destinations (tenant_id, provider, country, purpose, status, apd_ref, "
+            " contrato_ref, retencao_zero, sem_treino, autorizado_em) "
+            "VALUES (%s, 'anthropic', 'US', 'conversa', 'autorizado', 'ensaio', 'ensaio', true, true, "
+            " now() - interval '1 day')",
+            (loja.TENANT,),
+        )
         migrador = ligacao.ligar("migrator")
         try:
             subscricoes.semear(migrador)
@@ -249,12 +274,13 @@ class PilhaDaLoja(Pilha):
     def _varrer_os_lembretes(self) -> None:
         """O `CronJob` dos lembretes, com as flags dele, de poucos em poucos segundos em vez de cinco minutos."""
         ambiente = self._ambiente_de("lembretes", {
-            **flags_do_job("lembretes"),
             "KAMBA_COM_DB_URL": url_da_base("app"), "KAMBA_COM_OPS_DB_URL": url_da_base("batch"),
         })
         while not self._parou.wait(ENTRE_VOLTAS_S):
-            subprocess.run(["node", "services/com/src/lembretes/varrer.ts"], cwd=RAIZ, env={**os.environ, **ambiente},
-                           capture_output=True, timeout=60)
+            with open(self.trinco, "w") as trinco:
+                fcntl.flock(trinco, fcntl.LOCK_EX)
+                subprocess.run(["node", "services/com/src/lembretes/varrer.ts"], cwd=RAIZ,
+                               env={**os.environ, **ambiente}, capture_output=True, timeout=60)
 
     def _servir(self, pasta: str, guiao: str, rotulo: str, extra: dict[str, str], variavel: str = "PORT",
                 porta: int | None = None) -> None:

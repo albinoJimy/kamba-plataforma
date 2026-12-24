@@ -2734,12 +2734,12 @@ muda está todo no `guiao_de`, e o `kubectl` é o `kubectl_falso.py`. As flags l
 compose e do `jobs.yaml` de `staging`: ligar uma lá liga-a aqui.
 
 **Uma medição nova de `k3s_staging` entra no mesmo PR** no `GUIOES` do `test_medicoes.py`,
-ou no `SO_EM_STAGING` com a razão: as que param ou trocam um Pod. Sem nenhum dos dois, o
-primeiro ensaio falha. A `conversa` mede o modelo real, e continua só em `staging`.
+ou no `SO_EM_STAGING` com a razão: as que param ou trocam um Pod, e a `conversa`, que mede o
+modelo real. Sem nenhum dos dois, o primeiro ensaio falha.
 
 Verde aqui **não prova** a entrega pela Meta, a resposta do modelo, o Chatwoot real, uma
-instalação, a carga, nem as flags que estão nos Pods. O modelo falso responde sempre o
-pior caso, e a hora empurra-se na base, como em `staging`.
+instalação, a carga, o painel (só se usa o ambiente dele), nem as flags que estão nos Pods. O modelo falso barra
+tudo menos uma saudação, uma pergunta por artigos e um pedido de compra, e a hora empurra-se na base, como em `staging`.
 
 #### O que se mede em `staging`, e quando
 
@@ -2749,8 +2749,8 @@ depende está na `main`.
 | O que o PR muda | Antes de fechar o ticket |
 |---|---|
 | O servidor, a instalação, os alertas, uma tarefa com hora, ou um terceiro (Meta, Chatwoot, modelo, pagamentos) | Mede-se em `staging`. Nada aqui o substitui |
-| O fluxo do cliente (o `SUPERFICIES` de `tools/lint_backlog/staging.py`) | Funde sem esperar. Mede-se em `staging` uma vez por lote (`k3s_staging lote`), e só então fecha: é o G3, decisão do fundador de 2026-12-14 |
-| Só regras, painel ou base, fora do fluxo do cliente | Bastam os testes automáticos. Não leva caixa de `staging` |
+| O fluxo do cliente (o `SUPERFICIES` de `tools/lint_backlog/staging.py`), ou outra coisa que o cliente lê | Funde sem esperar, e só fecha medido em `staging` (G3, decisão do fundador de 2026-12-14). A medição faz-se uma vez por lote (`k3s_staging lote`, KAM-470) |
+| Só regras, painel ou base, sem nada que o cliente leia | Os testes automáticos, como até aqui: o G3 não abrange estes tickets. Uma caixa de `staging` que o ticket traga cumpre-se |
 
 **Proposta, por decidir pelo fundador:** um ticket do fluxo do cliente cujos passos
 estejam todos num guião do G1 fechava com esse guião verde no PR. O G3 fica como está
