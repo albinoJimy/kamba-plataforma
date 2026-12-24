@@ -10438,6 +10438,9 @@ MODULOS_DO_AGR_UNIT = (
     "test_vendedor",
     # KAM-283, pela mesma razao: sem esta linha as mutacoes `carrinho:` sobrevivem.
     "test_carrinho_entre_turnos",
+    # KAM-460 e KAM-461, pela mesma razao.
+    "test_cancelar_com_encomenda",
+    "test_tirar_ou_manter",
     # KAM-034, e sao **tres**. A do *handoff* e a da politica AST sao obvias; a
     # terceira nao, e e a licao desta lista outra vez: o `test_api_interna` era
     # do KAM-025 e **nunca** esteve aqui, pelo que nenhuma mutacao ao
