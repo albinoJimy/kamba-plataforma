@@ -18,6 +18,7 @@ import {
   type DependenciasDaApi,
 } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
+import type { OperacoesDasDevolucoes } from "../src/devolucoes/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import type { OperacoesDasZonas } from "../src/entregas/index.ts";
 import type { OperacoesDosPontos } from "../src/levantamento/index.ts";
@@ -78,6 +79,11 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
     "pontos.gravar",
     { versao: 0, nome: "n", endereco: "e", horario: [], preparacao_min: 0, activo: true },
   ],
+  ["/internal/refund-cases", "devolucoes.listarCasos", {}],
+  ["/internal/resolve-refund", "devolucoes.resolver", { refund_case_id: UUID, desfecho: "credito" }],
+  ["/internal/bank-entries", "devolucoes.listarEntradas", {}],
+  ["/internal/import-bank-statement", "devolucoes.carregar", { data: "24/12/2026", valor_kz: "1", referencia: "" }],
+  ["/internal/settle-bank-entry", "devolucoes.associar", { bank_entry_id: UUID, versao: 1, destino: "fora" }],
 ];
 
 /** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
@@ -101,6 +107,7 @@ function montar() {
     definicoes: duplo("definicoes.") as OperacoesDasDefinicoes,
     zonas: duplo("zonas.") as OperacoesDasZonas,
     pontos: duplo("pontos.") as OperacoesDosPontos,
+    devolucoes: duplo("devolucoes.") as OperacoesDasDevolucoes,
   };
   return { aplicacao: createApp(log, api), chamadas };
 }

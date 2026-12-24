@@ -124,6 +124,8 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `ponto_em_falta` e `pontos` ao `cart`, os quatro avisos dele e o toque `ponto:{id}`, atras da
 #: flag `KAMBA_PONTOS_DE_LEVANTAMENTO` (KAM-397). Um *checkpoint* de antes le-se sem elas. Sem
 #: nos nem arestas novos.
+#: **1.13.1:** a referencia escrita a seguir ao «cancelar» diz que pedido se quer cancelar, e ja nao
+#: vai a consulta (KAM-460, medido no telefone); *patch*, como a 1.8.1.
 #: **1.14.0:** o meio de pagamento acrescenta as chaves `meios` e `encomenda_id` ao `cart`, os
 #: dois avisos dele e os toques `meio:{meio}:{cart_id}` e `forma:…`, atras da flag
 #: `KAMBA_MEIOS_DE_PAGAMENTO` (KAM-400). Um *checkpoint* de antes le-se sem elas. Sem nos nem

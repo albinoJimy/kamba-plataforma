@@ -93,6 +93,8 @@ export const TIPO_DELIVERED = "order.delivered";
  */
 export const TIPO_EXCEPTION = "order.exception";
 export const TIPO_REFUND_REQUESTED = "order.refund_requested";
+/** O dono decidiu o caso (KAM-404). Consome-o o PAY, que fecha a `refund_cases`. */
+export const TIPO_REFUND_RESOLVED = "order.refund_resolved";
 
 /** O cliente mudou de meio de pagamento (KAM-400). Consome-o o PAY, que troca a cobrança. */
 export const TIPO_PAYMENT_METHOD_CHANGED = "order.payment_method_changed";
@@ -105,6 +107,7 @@ export const VERSAO_CANCELLED = 1;
 export const VERSAO_DELIVERED = 1;
 export const VERSAO_EXCEPTION = 1;
 export const VERSAO_REFUND_REQUESTED = 1;
+export const VERSAO_REFUND_RESOLVED = 1;
 export const VERSAO_PAYMENT_METHOD_CHANGED = 1;
 
 /** O `agregado.tipo` dos oito contratos: `order` (é `const` em todos). */

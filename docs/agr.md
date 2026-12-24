@@ -1285,10 +1285,12 @@ e uma imagem com botões e mais de 1 024 caracteres sai como antes, porque a bas
 **«Cancelar» com uma encomenda registada (KAM-460).** O «cancelar», escrito ou tocado, larga o carrinho e lê no COM as encomendas
 por concluir do contacto (`Dependencias.encomendas_abertas`, uma porta e não uma *tool*: o modelo não entra). Se houver alguma, o
 `safe_reply` diz que continua registada, com até três referências, e oferece um colega. Se o cliente escreveu uma referência, fala-se só
-dela, e uma que não é de nenhuma encomenda aberta diz-se que não se encontra. Se o COM não responder à segunda, diz-se que não se conseguiu
+dela, e uma que não é de nenhuma encomenda aberta diz-se que não se encontra. O mesmo vale para a referência escrita sozinha na mensagem
+seguinte (`diz_qual_cancelar`): «já paguei o…», «o estado do…» e uma pergunta seguem para a consulta. Se o COM não responder à segunda, diz-se que não se conseguiu
 confirmar. Quem receber a conversa até um dia depois lê no resumo `quer_cancelar_o_pedido`, só se o cliente o pediu: um «não quero mais nada»
 dá `pedido_de_que_se_falou`, e um «não quero cancelar» apaga a nota. Quando a mensagem traz também outro pedido, ou nomeia um artigo do
-carrinho, esse segue, com um aviso antes. **Limites:** nada se cancela até ao KAM-399; o aviso não leva a referência, porque o *renderer* não
+carrinho, esse segue, com um aviso antes. **Limites:** a seguir a esse aviso, a referência sozinha vai à consulta; «todos» e «o primeiro» não
+escolhem pedidos, e o colega recebe a lista inteira; nada se cancela até ao KAM-399; o aviso não leva a referência, porque o *renderer* não
 tem bloco para uma referência opaca (o colega recebe-a); e «quero falar com um colega para cancelar» responde com a verdade e o botão, sem
 abrir logo a passagem.
 
@@ -2503,4 +2505,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.40 | 2026-12-24 | KAM-460 | §7-F: o «cancelar» com uma encomenda registada diz que ela continua (`cancelamento.py`), e «quero a azul» na lista de tirar pergunta antes de tirar (KAM-461) |
 | 1.41 | 2026-12-24 | KAM-409 | §7-F: a consulta das encomendas por concluir, a retoma do pagamento e a lista do «paguei», atrás de flag desligada |
 | 1.42 | 2026-12-24 | KAM-397 | §7-F: o ponto de levantamento no carrinho, na confirmação e na informação da loja, atrás de flag desligada |
-| 1.43 | 2026-12-24 | KAM-400 | §7-F: a escolha e a mudança do meio de pagamento, e o aviso de pago com o pedido e o valor, atrás de flag desligada |
+| 1.43 | 2026-12-24 | KAM-460 | §7-F: a referência escrita sozinha a seguir ao «cancelar» escolhe o pedido, e já não vai à consulta |
+| 1.44 | 2026-12-24 | KAM-400 | §7-F: a escolha e a mudança do meio de pagamento, e o aviso de pago com o pedido e o valor, atrás de flag desligada |

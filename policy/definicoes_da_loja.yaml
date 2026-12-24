@@ -47,6 +47,17 @@ definicoes:
     minimo: 5
     maximo: 240
 
+  # Quantos dias a loja da a si propria para resolver uma devolucao. Passado o prazo o
+  # painel avisa, e nada se decide sozinho (KAM-404). E um prazo interno, e nao o da
+  # lei: o prazo legal do reembolso ao consumidor esta por confirmar (a confirmar por
+  # parecer).
+  - chave: pagamentos.prazo_devolucao_dias
+    tipo: inteiro
+    unidade: dias
+    omissao: 3
+    minimo: 1
+    maximo: 30
+
   # Por onde o cliente pode pagar (KAM-400). So conta um meio que a loja activou, que a
   # plataforma oferece (`COM_MEIOS_DE_PAGAMENTO`) e cuja conta existe: a transferencia
   # pede a conta manual com as instrucoes, o Multicaixa Express a do facilitador, e o

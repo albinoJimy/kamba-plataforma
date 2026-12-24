@@ -39,7 +39,8 @@ ate a purga, igual a que o ZIP ja leva.
   `indisponivel` com a razao, em vez de um ficheiro vazio que parecia um
   catalogo sem produtos. **O que a plataforma guarda do catalogo sai sempre**
   (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU), as
-  `zonas_de_entrega` (KAM-396), os `pontos_de_levantamento` (KAM-397) e os `aceites` (a prova de aceite do KAM-090).
+  `zonas_de_entrega` (KAM-396), os `pontos_de_levantamento` (KAM-397),
+  as `devolucoes` e as `entradas_do_banco` (KAM-404) e os `aceites` (a prova de aceite do KAM-090).
 * **O texto das conversas**: esta base guarda de cada conversa o canal, o
   modo e as janelas, e nao o texto — o CHR nao o guarda, e as mensagens vivem
   no Chatwoot (o espelho do KAM-019). A coleccao `conversas` sai com os
@@ -99,10 +100,11 @@ from .contrato import (
 #: 1.2.0 (KAM-218): as coleccoes `ofertas` e `aceites`.
 #: 1.4.0 (KAM-396): a coleccao `zonas_de_entrega`, e a taxa nas `encomendas`.
 #: 1.5.0 (KAM-397): a coleccao `pontos_de_levantamento`, e o ponto nas `encomendas`.
+#: 1.6.0 (KAM-404): as coleccoes `devolucoes` e `entradas_do_banco`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.5.0"
+VERSAO_DO_MANIFESTO: Final = "1.6.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -199,6 +201,23 @@ COLECCOES: Final[Mapping[str, str]] = {
         FROM platform.pickup_points
        WHERE tenant_id = %s::uuid
        ORDER BY criado_at, id
+    """,
+    # KAM-404: o que a loja decidiu devolver, com as tentativas que falharam, e o extracto
+    # do banco que ela carregou.
+    "devolucoes": """
+      SELECT o.numero_publico, c.motivo, c.valor_minor, o.currency, c.estado, c.criado_at, c.fechado_at,
+             d.desfecho, d.motivo_da_falha, d.prova_ref, d.criado_at AS decidido_at
+        FROM (SELECT * FROM platform.refund_cases WHERE tenant_id = %s::uuid) c
+        LEFT JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id
+        LEFT JOIN platform.refund_decisions d ON d.tenant_id = c.tenant_id AND d.refund_case_id = c.id
+       ORDER BY c.criado_at, c.id, d.criado_at, d.id
+    """,
+    "entradas_do_banco": """
+      SELECT b.data_movimento, b.valor_minor, b.currency, b.referencia, b.origem, b.estado,
+             o.numero_publico, b.criado_at, b.atualizado_at
+        FROM (SELECT * FROM platform.bank_entries WHERE tenant_id = %s::uuid) b
+        LEFT JOIN platform.orders_mirror o ON o.tenant_id = b.tenant_id AND o.id = b.order_id
+       ORDER BY b.data_movimento, b.criado_at, b.id
     """,
     # KAM-218: a prova de aceite do KAM-090 — cada documento aceite, a versao,
     # o `sha256` do texto e o `evidence_hash` que o `CHECK` da `0040` amarra ao

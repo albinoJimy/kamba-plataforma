@@ -45,6 +45,12 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
       "Se passar este tempo sem lhe escrever e o cliente mandar outra mensagem, o Assistente volta a responder. " +
       "Até lá, só a loja lhe responde: quanto maior o tempo, mais o cliente pode ficar à espera.",
   },
+  "pagamentos.prazo_devolucao_dias": {
+    titulo: "Prazo para resolver uma devolução",
+    ajuda:
+      "Quando há dinheiro de um cliente para devolver, a página «Devoluções» avisa se passar este prazo. " +
+      "É só um aviso para si: nada se devolve nem se fecha sozinho.",
+  },
   // KAM-400: só aparecem os meios que a plataforma oferece.
   "pagamento.transferencia": {
     titulo: "Receber por transferência bancária",

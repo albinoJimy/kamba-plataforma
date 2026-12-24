@@ -990,6 +990,7 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `order.exception` | COM | HND/ops | `order_id`, `excepcao` | P |
 | `order.delivered` | COM / GEO (C) | Reputação (review +2 h), Revendedores (D), DAT | `order_id`, `entrega_confirmada_por` | P |
 | `order.refund_requested` | COM | HND/ops, PAY (caso manual) | `order_id`, `motivo` | P |
+| `order.refund_resolved` | COM | PAY (fecha o caso) | `order_id`, `refund_case_id`, `desfecho` | P |
 | `review.requested` / `review.created` | Reputação | AGR, IDX (C), DAT | `order_id`, `nota`, `peso_ranking` | P (ranking: C) |
 | `booking.created` | COM (`servicos`, ao confirmar um hold) | AGR (confirma ao cliente), *scheduler* de lembretes (KAM-048), DAT | `booking_id`, `contact_id`, `service_id`, `resource_id`, `inicio_at`, `fim_at` | P |
 | `booking.cancelled` | COM (`servicos`: cancelamento do cliente, ou `expirar_holds`) | AGR, DAT | `booking_id`, `motivo` (`hold_expirado`, …) | P |

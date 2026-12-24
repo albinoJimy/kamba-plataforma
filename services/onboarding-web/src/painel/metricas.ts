@@ -73,6 +73,11 @@ export const ROTAS_DO_PAINEL = [
   // KAM-397: o mesmo, com os pontos de levantamento.
   "pontos",
   "ponto_gravar",
+  // KAM-404: a página das devoluções, o modelo do extracto, uma acção e o ficheiro.
+  "devolucoes",
+  "devolucoes_modelo",
+  "devolucao_gravar",
+  "extracto_carregar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

@@ -835,6 +835,13 @@ TABELAS_ZONAS_DE_ENTREGA = ("delivery_zones",)
 #: e os privilegios da de cima.
 TABELAS_PONTOS_DE_LEVANTAMENTO = ("pickup_points",)
 
+#: O que a revisao das devolucoes e do extracto (KAM-404) acrescenta, pelo nome.
+#:
+#: Duas tabelas de tenant, com RLS `FORCE` pela `tenant_iso`: o que o dono decidiu
+#: sobre cada caso (`refund_decisions`, so de acrescentar) e as entradas do extracto
+#: do banco (`bank_entries`, que o `kamba_app` associa por coluna e **ninguem apaga**).
+TABELAS_DEVOLUCOES_E_EXTRACTO = ("bank_entries", "refund_decisions")
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -865,12 +872,19 @@ TABELAS = tuple(
         + TABELAS_IMPORTACAO_DO_CATALOGO
         + TABELAS_ZONAS_DE_ENTREGA
         + TABELAS_PONTOS_DE_LEVANTAMENTO
+        + TABELAS_DEVOLUCOES_E_EXTRACTO
     )
 )
 
+#: O que existe em `platform` antes da revisao das devolucoes e do extracto
+#: (KAM-404), que e o topo da cadeia desde ela.
+TABELAS_ANTES_DAS_DEVOLUCOES_E_EXTRACTO = tuple(
+    sorted(set(TABELAS) - set(TABELAS_DEVOLUCOES_E_EXTRACTO))
+)
+
 #: O que existe em `platform` antes da revisao dos pontos de levantamento
-#: (KAM-397), que e o topo da cadeia desde ela.
-TABELAS_ANTES_DOS_PONTOS_DE_LEVANTAMENTO = tuple(sorted(set(TABELAS) - set(TABELAS_PONTOS_DE_LEVANTAMENTO)))
+#: (KAM-397). Deriva do de cima desde o KAM-404.
+TABELAS_ANTES_DOS_PONTOS_DE_LEVANTAMENTO = tuple(sorted(set(TABELAS_ANTES_DAS_DEVOLUCOES_E_EXTRACTO) - set(TABELAS_PONTOS_DE_LEVANTAMENTO)))
 
 #: O que existe em `platform` antes da revisao das zonas de entrega (KAM-396).
 #: Deriva do de cima desde o KAM-397.

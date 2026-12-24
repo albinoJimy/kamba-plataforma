@@ -56,6 +56,11 @@ SILENCIO_DO_DONO: Final = Inteiro(
     chave="atendimento.silencio_dono_min", unidade="minutos", omissao=30, minimo=5, maximo=240
 )
 
+#: Os dias que a loja da a si propria para resolver uma devolucao (KAM-404).
+PRAZO_DA_DEVOLUCAO: Final = Inteiro(
+    chave="pagamentos.prazo_devolucao_dias", unidade="dias", omissao=3, minimo=1, maximo=30
+)
+
 #: Os meios por onde a loja recebe (KAM-400). Le-os o COM; aqui estao para a copia bater certo.
 PAGAMENTO_TRANSFERENCIA: Final = Booleano(chave="pagamento.transferencia", omissao=True)
 PAGAMENTO_MULTICAIXA_EXPRESS: Final = Booleano(chave="pagamento.multicaixa_express", omissao=True)
@@ -65,6 +70,7 @@ PAGAMENTO_NUMERARIO_ENTREGA: Final = Booleano(chave="pagamento.numerario_entrega
 #: Todas, pela ordem da politica.
 CATALOGO: Final[tuple[Definicao, ...]] = (
     SILENCIO_DO_DONO,
+    PRAZO_DA_DEVOLUCAO,
     PAGAMENTO_TRANSFERENCIA,
     PAGAMENTO_MULTICAIXA_EXPRESS,
     PAGAMENTO_NUMERARIO_LOJA,

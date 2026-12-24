@@ -190,7 +190,10 @@ class TestRepositorioReal(unittest.TestCase):
         #
         # **KAM-428: de 79 para 82.** O `worker-canal-hnd`, o `pay` e o
         # `com-pagamentos` entram em producao, **+3 so la**.
-        self.assertEqual(resumo["servicos"], 82)
+        #
+        # **KAM-404: de 82 para 83.** O `com-reembolsos` (o mesmo processo do
+        # `com-pagamentos`, noutro modo), **+1 so em *staging***.
+        self.assertEqual(resumo["servicos"], 83)
 
         _, resumo = egress.verificar(ROOT)
         # Idem: as quatro listas de saidas sao **vazias** com `por_omissao:
@@ -245,7 +248,8 @@ class TestRepositorioReal(unittest.TestCase):
         # ficheiro ao `proxy-tls` e nao chama ninguem.
         # KAM-328: o 38.o e o `infra/release/egress.yaml`.
         # KAM-333: o 39.o e o `worker-canal-hnd`, com a Graph API (a mensagem da passagem).
-        self.assertEqual(resumo["servicos"], 39)
+        # KAM-404: o 40.o e o `com-reembolsos` (`infra/egress/`), com `destinos: []`.
+        self.assertEqual(resumo["servicos"], 40)
         # **E os destinos de 3 para 8**, que e a conta que importa ler devagar:
         # os 3 do `litellm` continuam, o `gwy` passa a declarar
         # `graph.facebook.com` (ADR-001 faz dele o unico servico que fala com a

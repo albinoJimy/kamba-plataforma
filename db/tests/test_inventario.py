@@ -3147,6 +3147,41 @@ INVENTARIO["catalog_imports"] = {
     "concluida_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: O que o dono decidiu sobre um caso de reembolso (KAM-404). So de acrescentar.
+INVENTARIO["refund_decisions"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "refund_case_id": ("uuid", NAO, None, "nao — o caso, pela FK composta"),
+    "desfecho": ("text", NAO, None, "nao — dominio de quatro"),
+    "motivo_da_falha": ("text", SIM, None, "nao — dominio de quatro, so com `falhou`"),
+    "prova_ref": ("text", SIM, None, "nao — o numero da transferencia, com forma fechada e sem espacos"),
+    "actor_type": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "identificador interno do autor, nunca o telefone nem o e-mail"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: As entradas do extracto do banco da loja (KAM-404). **Nenhum nome**: a descricao do
+#: banco traz o de quem transferiu, e a `referencia` so aceita um numero.
+INVENTARIO["bank_entries"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "data_movimento": ("date", NAO, None, "nao"),
+    "valor_minor": ("bigint", NAO, None, "nao — uma linha do extracto, e nao um saldo"),
+    "currency": ("text", NAO, "'AOA'::text", "nao"),
+    "referencia": ("text", NAO, "''::text", "nao — o numero do movimento, com forma fechada e sem espacos"),
+    "ordem": ("integer", NAO, "1", "nao — distingue duas linhas iguais no mesmo dia"),
+    "origem": ("text", NAO, None, "nao"),
+    "estado": ("text", NAO, "'por_associar'::text", "nao — dominio de quatro"),
+    "order_id": ("uuid", SIM, None, "nao — a encomenda, pela FK composta"),
+    "pedido_evento_id": ("uuid", SIM, None, "nao — o pedido que abriu o caso do excedente"),
+    "abriu_caso": ("boolean", NAO, "false", "nao"),
+    "versao": ("integer", NAO, "1", "nao"),
+    "actor_type": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "identificador interno do autor, nunca o telefone nem o e-mail"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: As zonas onde a loja entrega e o preco de cada uma (KAM-396). **Nenhum dado de
 #: cliente**: bairros e municipios que o dono escreve, com forma fechada.
 INVENTARIO["delivery_zones"] = {
@@ -4124,6 +4159,12 @@ class TestInventario(ComBase):
                         # KAM-397: o mesmo, com o ponto de levantamento.
                         "pickup_points_tenant_fk",
                         "orders_mirror_ponto_do_mesmo_tenant_fk",
+                        # KAM-404: a decisao aponta o caso e a entrada aponta a
+                        # encomenda, pelos pares. Sem cascata: sao prova fiscal.
+                        "refund_decisions_tenant_fk",
+                        "refund_decisions_caso_do_mesmo_tenant_fk",
+                        "bank_entries_tenant_fk",
+                        "bank_entries_encomenda_do_mesmo_tenant_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4676,6 +4717,11 @@ class TestInventario(ComBase):
             "delivery_zones_nome_uq": True,
             # KAM-397 (revisao dos pontos de levantamento): **unico**, idem.
             "pickup_points_nome_uq": True,
+            # KAM-404 (revisao das devolucoes e do extracto): **unicos**, uma decisao
+            # final por caso, um pagamento por encomenda e uma entrada por pedido.
+            "refund_decisions_final_uq": True,
+            "bank_entries_pagamento_uq": True,
+            "bank_entries_pedido_uq": True,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -4996,6 +5042,31 @@ class TestInventario(ComBase):
                     "catalog_imports_proxima_ck",
                     "catalog_imports_relatorio_ck",
                     "catalog_imports_total_ck",
+                    # KAM-404 (revisao das devolucoes e do extracto). O `UNIQUE` do
+                    # caso e o que a FK composta da decisao exige.
+                    "refund_cases_tenant_id_uq",
+                    "refund_decisions_pkey",
+                    "refund_decisions_desfecho_ck",
+                    "refund_decisions_motivo_ck",
+                    "refund_decisions_prova_ck",
+                    "refund_decisions_actor_type_ck",
+                    "refund_decisions_actor_id_ck",
+                    "refund_decisions_falha_ck",
+                    "refund_decisions_prova_do_reembolso_ck",
+                    "bank_entries_pkey",
+                    "bank_entries_valor_ck",
+                    "bank_entries_currency_ck",
+                    "bank_entries_referencia_ck",
+                    "bank_entries_ordem_ck",
+                    "bank_entries_origem_ck",
+                    "bank_entries_estado_ck",
+                    "bank_entries_versao_ck",
+                    "bank_entries_actor_type_ck",
+                    "bank_entries_actor_id_ck",
+                    "bank_entries_entrada_uq",
+                    "bank_entries_encomenda_ck",
+                    "bank_entries_pedido_ck",
+                    "bank_entries_abriu_caso_ck",
                     # KAM-396 (revisao das zonas de entrega).
                     "delivery_zones_actor_id_ck",
                     "delivery_zones_actor_type_ck",

@@ -740,6 +740,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     // KAM-396: a mesma do COM. Só «1» a liga.
     zonas: process.env["COM_ZONAS_DE_ENTREGA"]?.trim() === "1" ? comercio : undefined,
     pontos: process.env["COM_PONTOS_DE_LEVANTAMENTO"]?.trim() === "1" ? comercio : undefined,
+    // KAM-404: a mesma do COM. Só «1» a liga.
+    devolucoes: process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? comercio : undefined,
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,

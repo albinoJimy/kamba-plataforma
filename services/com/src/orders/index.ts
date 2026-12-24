@@ -242,8 +242,10 @@ export {
   MOTIVOS_DE_REEMBOLSO,
   TIPO_EXCEPTION,
   TIPO_REFUND_REQUESTED,
+  TIPO_REFUND_RESOLVED,
   VERSAO_EXCEPTION,
   VERSAO_REFUND_REQUESTED,
+  VERSAO_REFUND_RESOLVED,
   type Excepcao,
   type MotivoDeReembolso,
 } from "./contrato.ts";
@@ -256,7 +258,11 @@ export {
   SQL_MARCAR_EXCEPCAO,
 } from "./consultas.ts";
 
-export { payloadDeExcepcao, payloadDeReembolsoPedido } from "./eventos.ts";
+export {
+  payloadDeExcepcao,
+  payloadDeReembolsoPedido,
+  payloadDeReembolsoResolvido,
+} from "./eventos.ts";
 
 export {
   ACTORES_DO_REEMBOLSO,

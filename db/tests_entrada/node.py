@@ -100,6 +100,8 @@ def url_da_base(papel: str = "app") -> str:
         # guarda de arranque do ADR-011; a `identity` resolve o contacto.
         "resolver": ("kamba_resolver", "KAMBA_SECRET_DB_RESOLVER_PASSWORD"),
         "identity": ("kamba_identity", "KAMBA_SECRET_DB_IDENTITY_PASSWORD"),
+        # KAM-404: o consumidor dos reembolsos abre e fecha casos com o papel do PAY.
+        "pay": ("kamba_pay", "KAMBA_SECRET_DB_PAY_PASSWORD"),
     }
     nome, variavel = papeis[papel]
     senha = os.environ[variavel]

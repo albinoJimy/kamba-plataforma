@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.213"
+versao_dicionario: "1.215"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle}"
     literais:
       - "action"
       - "price.update"
@@ -759,6 +759,8 @@ entradas:
       - "breakglass.close"
       - "breakglass.action"
       - "settings.update"
+      - "refund.decide"
+      - "bank_entry.settle"
     nomes:
       - "action"
       - "price.update"
@@ -785,6 +787,8 @@ entradas:
       - "breakglass.close"
       - "breakglass.action"
       - "settings.update"
+      - "refund.decide"
+      - "bank_entry.settle"
     nomes_nota:
       - "entity_id"
       - "payload_hash"
@@ -1358,7 +1362,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved"
     literais:
       - "order.created"
       - "order.paid"
@@ -1407,6 +1411,7 @@ entradas:
       - "quote.sent"
       - "agent.replied"
       - "content.approved"
+      - "order.refund_resolved"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1455,7 +1460,9 @@ entradas:
       - "quote.sent"
       - "agent.replied"
       - "content.approved"
+      - "order.refund_resolved"
     nomes_nota:
+      - "order.refund_resolved"
       - "payment.reference_failed"
       - "falha_tecnica"
       - "order.created"
@@ -1519,7 +1526,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Campos de payload dos eventos"
-    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo"
+    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho"
     literais:
       - "order_id"
       - "review_id"
@@ -1552,6 +1559,8 @@ entradas:
       - "canal"
       - "content_item_id"
       - "modo"
+      - "refund_case_id"
+      - "desfecho"
     nomes:
       - "order_id"
       - "review_id"
@@ -1584,7 +1593,11 @@ entradas:
       - "canal"
       - "content_item_id"
       - "modo"
+      - "refund_case_id"
+      - "desfecho"
     nomes_nota:
+      - "refund_case_id"
+      - "desfecho"
       - "modo"
       - "conversations.mode"
       - "conversation.mode_changed"
@@ -9797,9 +9810,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.13.0"
+    canonico: "1.13.1"
     literais:
-      - "1.13.0"
+      - "1.13.1"
     nomes: []
     nomes_nota:
       - "payment_resume"
@@ -10744,7 +10757,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Vinte e quatro, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point"
+    canonico: "Vinte e nove, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry"
     literais:
       - "ROTAS"
     nomes:
@@ -15715,6 +15728,10 @@ entradas:
       - "zona_gravar"
       - "pontos"
       - "ponto_gravar"
+      - "devolucoes"
+      - "devolucoes_modelo"
+      - "devolucao_gravar"
+      - "extracto_carregar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -21594,10 +21611,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.5.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.6.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.5.0"
+      - "1.6.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -21617,6 +21634,9 @@ entradas:
       - "encomendas"
       - "pontos_de_levantamento"
       - "pickup_points"
+      - "devolucoes"
+      - "entradas_do_banco"
+      - "bank_entries"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"
@@ -27214,6 +27234,372 @@ entradas:
       - "PONTO_POR_LER"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Interruptor das devoluções"
+    canonico: "COM_REEMBOLSOS_DO_DONO"
+    literais:
+      - "COM_REEMBOLSOS_DO_DONO"
+    nomes:
+      - "COM_REEMBOLSOS_DO_DONO"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "com"
+      - "reembolsos"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "O que o dono decidiu"
+    canonico: "platform.refund_decisions(id, tenant_id, refund_case_id, desfecho, motivo_da_falha, prova_ref, actor_type, actor_id, criado_at)"
+    literais:
+      - "platform.refund_decisions(id, tenant_id, refund_case_id, desfecho, motivo_da_falha, prova_ref, actor_type, actor_id, criado_at)"
+    nomes:
+      - "platform.refund_decisions"
+      - "id"
+      - "tenant_id"
+      - "refund_case_id"
+      - "desfecho"
+      - "motivo_da_falha"
+      - "prova_ref"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+    nomes_nota:
+      - "refund_decisions_final_uq"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Desfecho de uma devolução"
+    canonico: "refund_decisions.desfecho ∈ {reembolsado, credito, engano, falhou}"
+    literais:
+      - "refund_decisions.desfecho"
+      - "reembolsado"
+      - "credito"
+      - "engano"
+      - "falhou"
+    nomes:
+      - "refund_decisions.desfecho"
+      - "reembolsado"
+      - "credito"
+      - "engano"
+      - "falhou"
+    nomes_nota:
+      - "falhou"
+      - "credito"
+      - "engano"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Porque a devolução falhou"
+    canonico: "refund_decisions.motivo_da_falha ∈ {conta_errada, recusado_pelo_banco, cliente_nao_responde, outro}"
+    literais:
+      - "refund_decisions.motivo_da_falha"
+      - "conta_errada"
+      - "recusado_pelo_banco"
+      - "cliente_nao_responde"
+      - "outro"
+    nomes:
+      - "refund_decisions.motivo_da_falha"
+      - "conta_errada"
+      - "recusado_pelo_banco"
+      - "cliente_nao_responde"
+      - "outro"
+    nomes_nota:
+      - "falhou"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Porta de fecho do caso"
+    canonico: "platform.fechar_caso_de_reembolso(p_tenant_id, p_refund_case_id)"
+    literais:
+      - "platform.fechar_caso_de_reembolso(p_tenant_id, p_refund_case_id)"
+    nomes:
+      - "platform.fechar_caso_de_reembolso"
+      - "p_tenant_id"
+      - "p_refund_case_id"
+    nomes_nota:
+      - "SECURITY"
+      - "DEFINER"
+      - "kamba_pay"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Decisão emitida"
+    canonico: "order.refund_resolved, com order_id, refund_case_id e desfecho"
+    literais:
+      - "order.refund_resolved"
+      - "order_id"
+      - "refund_case_id"
+      - "desfecho"
+    nomes:
+      - "order.refund_resolved"
+      - "order_id"
+      - "refund_case_id"
+      - "desfecho"
+    nomes_nota:
+      - "com_reembolsos"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Prazo da loja para devolver"
+    canonico: "pagamentos.prazo_devolucao_dias"
+    literais:
+      - "pagamentos.prazo_devolucao_dias"
+    nomes:
+      - "pagamentos.prazo_devolucao_dias"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Entrada do extracto"
+    canonico: "platform.bank_entries(id, tenant_id, data_movimento, valor_minor, currency, referencia, ordem, origem, estado, order_id, pedido_evento_id, abriu_caso, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    literais:
+      - "platform.bank_entries(id, tenant_id, data_movimento, valor_minor, currency, referencia, ordem, origem, estado, order_id, pedido_evento_id, abriu_caso, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    nomes:
+      - "platform.bank_entries"
+      - "id"
+      - "tenant_id"
+      - "data_movimento"
+      - "valor_minor"
+      - "currency"
+      - "referencia"
+      - "ordem"
+      - "origem"
+      - "estado"
+      - "order_id"
+      - "pedido_evento_id"
+      - "abriu_caso"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    nomes_nota:
+      - "ordem"
+      - "bank_entries_entrada_uq"
+      - "CHECK"
+      - "referencia"
+      - "referenciaServe"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Origem da entrada"
+    canonico: "bank_entries.origem ∈ {extracto, escrita}"
+    literais:
+      - "bank_entries.origem"
+      - "extracto"
+      - "escrita"
+    nomes:
+      - "bank_entries.origem"
+      - "extracto"
+      - "escrita"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "De quem é o dinheiro da entrada"
+    canonico: "bank_entries.estado ∈ {por_associar, pagamento, excedente, fora}"
+    literais:
+      - "bank_entries.estado"
+      - "por_associar"
+      - "pagamento"
+      - "excedente"
+      - "fora"
+    nomes:
+      - "bank_entries.estado"
+      - "por_associar"
+      - "pagamento"
+      - "excedente"
+      - "fora"
+    nomes_nota:
+      - "pagamento"
+      - "bank_entries_pagamento_uq"
+      - "excedente"
+      - "cancelada"
+      - "expirada"
+      - "abriu_caso"
+      - "por_associar"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Associação automática"
+    canonico: "a referência com o numero_publico, e o valor igual ao total"
+    literais:
+      - "numero_publico"
+    nomes:
+      - "numero_publico"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "A devolução de uma entrada"
+    canonico: "caso ∈ {por_abrir, por_resolver, resolvido}, ou nulo"
+    literais:
+      - "caso"
+      - "por_abrir"
+      - "por_resolver"
+      - "resolvido"
+    nomes:
+      - "caso"
+      - "por_abrir"
+      - "por_resolver"
+      - "resolvido"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Outro caso do mesmo dinheiro"
+    canonico: "repetido ∈ {por_resolver, tratado}, ou nulo"
+    literais:
+      - "repetido"
+      - "por_resolver"
+      - "tratado"
+    nomes:
+      - "repetido"
+      - "por_resolver"
+      - "tratado"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "A mesma transferência outra vez"
+    canonico: "outra"
+    literais:
+      - "outra"
+    nomes:
+      - "outra"
+    nomes_nota:
+      - "ordem"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Modelo do extracto"
+    canonico: "COLUNAS_DO_EXTRACTO"
+    literais:
+      - "COLUNAS_DO_EXTRACTO"
+    nomes:
+      - "COLUNAS_DO_EXTRACTO"
+    nomes_nota:
+      - "data"
+      - "referencia"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Recusa do extracto inteiro"
+    canonico: "{demasiado_grande, nao_e_csv, coluna_desconhecida, coluna_repetida, coluna_em_falta, sem_linhas, linhas_a_mais}"
+    literais:
+      - "demasiado_grande"
+      - "nao_e_csv"
+      - "coluna_desconhecida"
+      - "coluna_repetida"
+      - "coluna_em_falta"
+      - "sem_linhas"
+      - "linhas_a_mais"
+    nomes:
+      - "demasiado_grande"
+      - "nao_e_csv"
+      - "coluna_desconhecida"
+      - "coluna_repetida"
+      - "coluna_em_falta"
+      - "sem_linhas"
+      - "linhas_a_mais"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Recusa de uma linha do extracto"
+    canonico: "{colunas_a_mais, data_invalida, data_no_futuro, valor_invalido, valor_de_saida, referencia_invalida}"
+    literais:
+      - "colunas_a_mais"
+      - "data_invalida"
+      - "data_no_futuro"
+      - "valor_invalido"
+      - "valor_de_saida"
+      - "referencia_invalida"
+    nomes:
+      - "colunas_a_mais"
+      - "data_invalida"
+      - "data_no_futuro"
+      - "valor_invalido"
+      - "valor_de_saida"
+      - "referencia_invalida"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Porque uma resolução não se faz"
+    canonico: "{caso_desconhecido, caso_ja_resolvido, sem_credito, encomenda_mudou}"
+    literais:
+      - "caso_desconhecido"
+      - "caso_ja_resolvido"
+      - "sem_credito"
+      - "encomenda_mudou"
+    nomes:
+      - "caso_desconhecido"
+      - "caso_ja_resolvido"
+      - "sem_credito"
+      - "encomenda_mudou"
+    nomes_nota:
+      - "feito"
+      - "false"
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Porque uma associação não se faz"
+    canonico: "{entrada_desconhecida, entrada_mudou, encomenda_desconhecida, encomenda_por_pagar, valor_diferente, encomenda_ja_tem_entrada, caso_por_abrir, caso_ja_decidido, caso_ja_resolvido}"
+    literais:
+      - "entrada_desconhecida"
+      - "entrada_mudou"
+      - "encomenda_desconhecida"
+      - "encomenda_por_pagar"
+      - "valor_diferente"
+      - "encomenda_ja_tem_entrada"
+      - "caso_por_abrir"
+      - "caso_ja_decidido"
+      - "caso_ja_resolvido"
+    nomes:
+      - "entrada_desconhecida"
+      - "entrada_mudou"
+      - "encomenda_desconhecida"
+      - "encomenda_por_pagar"
+      - "valor_diferente"
+      - "encomenda_ja_tem_entrada"
+      - "caso_por_abrir"
+      - "caso_ja_decidido"
+      - "caso_ja_resolvido"
+    nomes_nota:
+      - "valor_diferente"
+      - "caso_por_abrir"
+      - "caso_ja_decidido"
+      - "mesmo_dinheiro"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Quem decide uma devolução"
+    canonico: "refund_decisions.actor_type ∈ {owner, staff}"
+    literais:
+      - "refund_decisions.actor_type"
+      - "owner"
+      - "staff"
+    nomes:
+      - "refund_decisions.actor_type"
+      - "owner"
+      - "staff"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Quem grava uma entrada"
+    canonico: "bank_entries.actor_type ∈ {owner, staff}"
+    literais:
+      - "bank_entries.actor_type"
+      - "owner"
+      - "staff"
+    nomes:
+      - "bank_entries.actor_type"
+      - "owner"
+      - "staff"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Rotas internas das devoluções"
+    canonico: "POST /internal/refund-cases, POST /internal/resolve-refund, POST /internal/bank-entries, POST /internal/import-bank-statement, POST /internal/settle-bank-entry"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+    variantes_literais: []
+  - seccao: "3.98"
+    conceito: "Rotas das devoluções no painel"
+    canonico: "GET /painel/devolucoes, GET /painel/devolucoes/modelo, POST /painel/devolucoes, POST /painel/devolucoes/extracto"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "POST"
+      - "Idempotency"
+      - "Key"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -29225,6 +29611,55 @@ tabelas:
     assinatura: "platform.pickup_points(id, tenant_id, nome, endereco, contacto_publico, horario, preparacao_min, activo, versao, actor_type, actor_id, criado_at, atualizado_at)"
     seccao: "3.97"
     conceito: "Ponto de levantamento"
+  - nome: "refund_decisions"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "refund_case_id"
+      - "desfecho"
+      - "motivo_da_falha"
+      - "prova_ref"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+    aberta: false
+    assinatura: "platform.refund_decisions(id, tenant_id, refund_case_id, desfecho, motivo_da_falha, prova_ref, actor_type, actor_id, criado_at)"
+    seccao: "3.98"
+    conceito: "O que o dono decidiu"
+  - nome: "fechar_caso_de_reembolso"
+    esquema: "platform"
+    colunas:
+      - "p_tenant_id"
+      - "p_refund_case_id"
+    aberta: false
+    assinatura: "platform.fechar_caso_de_reembolso(p_tenant_id, p_refund_case_id)"
+    seccao: "3.98"
+    conceito: "Porta de fecho do caso"
+  - nome: "bank_entries"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "data_movimento"
+      - "valor_minor"
+      - "currency"
+      - "referencia"
+      - "ordem"
+      - "origem"
+      - "estado"
+      - "order_id"
+      - "pedido_evento_id"
+      - "abriu_caso"
+      - "versao"
+      - "actor_type"
+      - "actor_id"
+      - "criado_at"
+      - "atualizado_at"
+    aberta: false
+    assinatura: "platform.bank_entries(id, tenant_id, data_movimento, valor_minor, currency, referencia, ordem, origem, estado, order_id, pedido_evento_id, abriu_caso, versao, actor_type, actor_id, criado_at, atualizado_at)"
+    seccao: "3.98"
+    conceito: "Entrada do extracto"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -29313,6 +29748,8 @@ dominios:
       - "breakglass.close"
       - "breakglass.action"
       - "settings.update"
+      - "refund.decide"
+      - "bank_entry.settle"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false
@@ -31287,6 +31724,69 @@ dominios:
       - "system"
     seccao: "3.97"
     conceito: "Quem grava um ponto"
+    so_no_registo: false
+  - coluna: "refund_decisions.desfecho"
+    valores:
+      - "reembolsado"
+      - "credito"
+      - "engano"
+      - "falhou"
+    seccao: "3.98"
+    conceito: "Desfecho de uma devolução"
+    so_no_registo: false
+  - coluna: "refund_decisions.motivo_da_falha"
+    valores:
+      - "conta_errada"
+      - "recusado_pelo_banco"
+      - "cliente_nao_responde"
+      - "outro"
+    seccao: "3.98"
+    conceito: "Porque a devolução falhou"
+    so_no_registo: false
+  - coluna: "bank_entries.origem"
+    valores:
+      - "extracto"
+      - "escrita"
+    seccao: "3.98"
+    conceito: "Origem da entrada"
+    so_no_registo: false
+  - coluna: "bank_entries.estado"
+    valores:
+      - "por_associar"
+      - "pagamento"
+      - "excedente"
+      - "fora"
+    seccao: "3.98"
+    conceito: "De quem é o dinheiro da entrada"
+    so_no_registo: false
+  - coluna: "caso"
+    valores:
+      - "por_abrir"
+      - "por_resolver"
+      - "resolvido"
+    seccao: "3.98"
+    conceito: "A devolução de uma entrada"
+    so_no_registo: false
+  - coluna: "repetido"
+    valores:
+      - "por_resolver"
+      - "tratado"
+    seccao: "3.98"
+    conceito: "Outro caso do mesmo dinheiro"
+    so_no_registo: false
+  - coluna: "refund_decisions.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+    seccao: "3.98"
+    conceito: "Quem decide uma devolução"
+    so_no_registo: false
+  - coluna: "bank_entries.actor_type"
+    valores:
+      - "owner"
+      - "staff"
+    seccao: "3.98"
+    conceito: "Quem grava uma entrada"
     so_no_registo: false
 
 variantes:

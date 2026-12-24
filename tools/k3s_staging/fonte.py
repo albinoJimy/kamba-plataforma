@@ -37,7 +37,8 @@ GRUPO_POR_NOME = {"node": 1000, "nobody": 65534}
 #: A entrada de origem das imagens que o compose de `prod` nao lanca pelo lancador.
 #: O `com-pagamentos`, o `pay` e o `worker-canal-hnd` sairam daqui com o KAM-428, que os pos no
 #: compose de `prod` a arrancar pelo lancador, como o `gwy` com o KAM-293.
-ENTRADAS = {"registo-pg": ()}
+#: O `com-reembolsos` (KAM-404) nao esta no compose de `prod`, e arranca como o `com-pagamentos`.
+ENTRADAS = {"registo-pg": (), "com-reembolsos": ("/usr/local/bin/docker-entrypoint.sh",)}
 LANCADOR = ("/bin/sh", segredos.LANCADOR_NO_CONTENTOR)
 #: Os servicos com `init: true` em `prod`, que o gerador traduz por um espaco de processos partilhado.
 COM_INIT = frozenset({"queue"})

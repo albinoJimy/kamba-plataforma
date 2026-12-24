@@ -522,6 +522,7 @@ emite é especulação.
 | `order.delivered` | COM | REP, DAT | order | P1 | P | `order_id`, `entrega_confirmada_por` |
 | `order.exception` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id` |
 | `order.refund_requested` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `motivo`, `valor_minor`, `currency` |
+| `order.refund_resolved` | COM | PAY (fecha o caso), DAT | order | P1 | P | `order_id`, `refund_case_id`, `desfecho` |
 | `payment.reference_issued` | PAY | AGR, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` |
 | `payment.confirmed` | PAY | COM†, AGR, REP, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `autenticacao` |
 | `payment.manual_confirmed` | PAY | COM†, DAT | order | P0 | P | `order_id`, `valor_minor`, `currency`, `autenticacao` |
@@ -600,4 +601,5 @@ fica o que o envelope não traz e mais nada.
 | 1.8 | Novembro 2026 | **KAM-264.** §6: o compose de desenvolvimento migra a base no `up`, e o publicador fica atrás do perfil `consumidores` por tamanho da pilha e não por falta de tabelas. | Equipa KAMBÁ |
 | 1.9 | Dezembro 2026 | **KAM-326.** §10: a carga do `conversation.mode_changed` é a da `v3`, `thread_id` e `modo` com os quatro modos da conversa. | Equipa KAMBÁ |
 | 1.10 | Dezembro 2026 | **KAM-343.** §10: entra o `payment.reference_failed`, a recusa definitiva da referência pelo serviço de pagamentos (sem conta, tecto), que o AGR lê para avisar o cliente com a janela aberta (decisão A do fundador de 2026-12-13). | Equipa KAMBÁ |
-| 1.11 | Dezembro 2026 | **KAM-400.** §10: entra o `order.payment_method_changed`, o cliente que muda o meio de pagamento depois de a encomenda nascer; o serviço de pagamentos anula a primeira cobrança e emite a segunda. | Equipa KAMBÁ (redigido por agente) |
+| 1.11 | Dezembro 2026 | **KAM-404.** §10: entra o `order.refund_resolved`, a decisão do dono sobre um caso de reembolso, que o consumidor de reembolsos lê para fechar o caso. | Equipa KAMBÁ (redigido por agente) |
+| 1.12 | Dezembro 2026 | **KAM-400.** §10: entra o `order.payment_method_changed`, o cliente que muda o meio de pagamento depois de a encomenda nascer; o serviço de pagamentos anula a primeira cobrança e emite a segunda. | Equipa KAMBÁ (redigido por agente) |

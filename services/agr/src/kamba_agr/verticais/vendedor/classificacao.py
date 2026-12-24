@@ -28,7 +28,7 @@ from .apoio import (
     _mensagens_deste_turno,
 )
 from .arestas import INTENCOES
-from .cancelamento import avisos_do_cancelar, ler_o_que_continua, nada_a_cancelar
+from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
@@ -271,6 +271,10 @@ def classify(deps: Dependencias):
         if not botao and nao_quer_cancelar(texto_do_turno):
             # KAM-460. «não quero cancelar» nao larga nada, e apaga o que o colega ia ler.
             return {"intent": "outro", "cancelamento_pedido": nada_a_cancelar(estado)}
+
+        if not botao and diz_qual_cancelar(estado):
+            # KAM-460. A referencia a seguir ao «cancelar» diz qual, e nao pede o estado dele.
+            return {"intent": "outro", **await ler_o_que_continua(deps, estado, larga=False)}
 
         # KAM-220. O botao «Aceito» decide como os outros identificadores
         # nossos, antes do texto e do modo degradado. Desde o KAM-226 leva a
