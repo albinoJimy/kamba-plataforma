@@ -24,7 +24,7 @@ from tests_entrada.test_carrinho_guardado import FLAGS, ComCarrinhos
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "tools"))
 
-from k3s_staging import carrinho, carrinho_guardado, stock  # noqa: E402
+from k3s_staging import carrinho, carrinho_guardado, jornada, stock  # noqa: E402
 
 ARTIGOS = {"stg-carregador": ("Carregador de parede", 600_000), "stg-cabo": ("Cabo USB tipo C", 250_000)}
 
@@ -163,7 +163,7 @@ class TestMedicaoDoCarrinhoGuardado(ComCarrinhos):
             "kubectl": self.kubectl, "esperar": self.esperar, "FINAIS": ("recusado",), "de": lambda _l: "recusado",
             "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
-        exec(stock.MEDICAO + carrinho.MEDICAO + carrinho_guardado.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + carrinho_guardado.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         espaco.update(no_com=self.no_com, flag_do_pod=lambda *_: "ligada")
         espaco["medir_o_guardado"]()
 
