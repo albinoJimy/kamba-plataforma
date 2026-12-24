@@ -100,11 +100,18 @@ MAXIMO_DE_BOTOES: Final = 3
 #: O tecto de um texto da Cloud API, e o `CHECK` da coluna.
 MAXIMO_DO_TEXTO: Final = 4096
 
+#: KAM-458. O tecto do corpo de uma mensagem **com botoes** (CONFIRMADO na documentacao da
+#: Meta, lida a 2026-12-24). O de uma mensagem com lista e o `MAXIMO_DO_TEXTO`.
+MAXIMO_DO_TEXTO_COM_BOTOES: Final = 1024
+
 #: O tecto da chave, e o `CHECK` da coluna.
 MAXIMO_DA_CHAVE: Final = 300
 
 #: O tecto do titulo de um *reply button* da Cloud API (CONFIRMADO, `E1` §5).
 MAXIMO_DO_TITULO: Final = 20
+
+#: O tecto do id de um *reply button* (CONFIRMADO na documentacao da Meta, 2026-12-24).
+MAXIMO_DO_ID_DE_BOTAO: Final = 256
 
 #: O titulo de cada botao que os grafos emitem, em `pt` de Angola.
 #:
@@ -364,7 +371,7 @@ def canal_do_turno(estado: Mapping[str, Any]) -> str:
 
 
 def _parametros_do_template(
-    template: str | None, parametros: Sequence[str], botoes: Sequence[str]
+    template: str | None, parametros: Sequence[str], botoes: Sequence[str | Mapping[str, Any]]
 ) -> list[str]:
     """Os parametros validados, em lista; levanta antes da base."""
     parametros = list(parametros)
@@ -392,7 +399,7 @@ def _parametros_do_template(
 def linhas_da_lista(
     lista: Sequence[Mapping[str, Any]],
     *,
-    botoes: Sequence[str],
+    botoes: Sequence[str | Mapping[str, Any]],
     template: str | None,
     media: str | None,
 ) -> list[dict[str, str]]:
@@ -432,11 +439,55 @@ def linhas_da_lista(
     return linhas
 
 
+def _par(botao: str | Mapping[str, Any]) -> dict[str, str]:
+    """`{id, titulo}` de um botao: pela tabela dos titulos, ou o que o tradutor ja traz (KAM-458)."""
+    if isinstance(botao, str) and botao:
+        return {"id": botao, "titulo": titulo_do_botao(botao)}
+    if isinstance(botao, Mapping) and set(botao) == {"id", "titulo"}:
+        ident, titulo = botao["id"], botao["titulo"]
+        if (
+            isinstance(ident, str)
+            and 1 <= len(ident) <= MAXIMO_DO_ID_DE_BOTAO
+            and isinstance(titulo, str)
+            and 1 <= len(titulo) <= MAXIMO_DO_TITULO
+        ):
+            return {"id": ident, "titulo": titulo}
+    raise RespostaInvalidaError("um botao e um identificador, ou um par com a forma da Meta")
+
+
+def accao_que_cabe(
+    texto: str,
+    botoes: Sequence[str | Mapping[str, Any]],
+    lista: Sequence[Mapping[str, Any]],
+    *,
+    template: str | None = None,
+    media: str | None = None,
+) -> tuple[tuple[Any, ...], tuple[Mapping[str, Any], ...]]:
+    """`(botoes, lista)`: os botoes passam a linhas de uma lista quando o texto nao cabe com eles.
+
+    KAM-458. A Meta recusa mais de 1024 caracteres com botoes e aceita 4096 com uma lista. As
+    opcoes e os ids sao os mesmos, vai tudo numa mensagem, e **nada se corta**: partir o
+    texto podia separar um total do artigo dele.
+
+    shortcut: com imagem a base recusa a lista, e os botoes ficam como estavam; so a arte do
+    social do dono o faz. Revê-se com a imagem do produto (KAM-362).
+    """
+    if (
+        not botoes
+        or lista
+        or template is not None
+        or media is not None
+        or len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES
+    ):
+        return tuple(botoes), tuple(lista)
+    return (), tuple(_par(b) for b in botoes)
+
+
 def _forma(
     texto: str,
     *,
     chave: str,
-    botoes: Sequence[str],
+    botoes: Sequence[str | Mapping[str, Any]],
     canal: str,
     template: str | None,
     parametros: Sequence[str],
@@ -449,9 +500,9 @@ def _forma(
     if not isinstance(chave, str) or not 1 <= len(chave) <= MAXIMO_DA_CHAVE:
         raise RespostaInvalidaError("a chave tem de ter entre 1 e 300 caracteres")
     botoes = tuple(botoes)
-    if len(botoes) > MAXIMO_DE_BOTOES or not all(isinstance(b, str) and b for b in botoes):
+    if len(botoes) > MAXIMO_DE_BOTOES:
         raise RespostaInvalidaError("no maximo tres botoes, cada um um identificador")
-    pares = [{"id": b, "titulo": titulo_do_botao(b)} for b in botoes]
+    pares = [_par(b) for b in botoes]
     return pares, _parametros_do_template(template, parametros, botoes)
 
 
@@ -461,7 +512,7 @@ def emitir_resposta(
     texto: str,
     *,
     chave: str,
-    botoes: Sequence[str] = (),
+    botoes: Sequence[str | Mapping[str, Any]] = (),
     canal: str = CANAL_WHATSAPP,
     turno_iniciado_em: datetime.datetime | None = None,
     template: str | None = None,
@@ -494,6 +545,8 @@ def emitir_resposta(
     # segundo, e a linha gravava-se sem botoes nem parametros (achado 3 da
     # revisao do KAM-226).
     botoes, parametros = tuple(botoes), tuple(parametros)
+    if isinstance(texto, str):
+        botoes, lista = accao_que_cabe(texto, botoes, lista, template=template, media=media)
     _forma(texto, chave=chave, botoes=botoes, canal=canal, template=template, parametros=parametros)
     _media_sem_template(media, template, estado["tenant_id"])
     lista = tuple(lista)
@@ -527,7 +580,7 @@ def gravar_resposta(
     texto: str,
     *,
     chave: str,
-    botoes: Sequence[str] = (),
+    botoes: Sequence[str | Mapping[str, Any]] = (),
     canal: str = CANAL_WHATSAPP,
     turno_iniciado_em: datetime.datetime | None = None,
     template: str | None = None,
@@ -542,6 +595,8 @@ def gravar_resposta(
     recusa uma segunda transaccao na mesma ligacao. A forma valida-se antes do
     `INSERT`, e quem chama leva o `ROLLBACK` se ela levantar.
     """
+    if isinstance(texto, str):
+        botoes, lista = accao_que_cabe(texto, tuple(botoes), lista, template=template, media=media)
     pares, parametros = _forma(
         texto, chave=chave, botoes=botoes, canal=canal, template=template, parametros=parametros
     )
@@ -619,7 +674,7 @@ class SaidaPorEvento:
         texto: str,
         *,
         chave: str,
-        botoes: Sequence[str] = (),
+        botoes: Sequence[str | Mapping[str, Any]] = (),
         media: str | None = None,
         lista: Sequence[Mapping[str, Any]] = (),
     ) -> None:
@@ -642,7 +697,7 @@ class SaidaPorEvento:
         estado: Mapping[str, Any],
         texto: str,
         chave: str,
-        botoes: Sequence[str],
+        botoes: Sequence[str | Mapping[str, Any]],
         canal: str,
         inicio: datetime.datetime,
         media: str | None = None,
@@ -681,6 +736,7 @@ __all__ = [
     "INICIO_DO_TURNO",
     "MAXIMO_DE_PARAMETROS",
     "MAXIMO_DO_PARAMETRO",
+    "MAXIMO_DO_TEXTO_COM_BOTOES",
     "RespostaInvalidaError",
     "SaidaPorEvento",
     "TIPO",
@@ -688,6 +744,7 @@ __all__ = [
     "PREFIXO_DO_ACEITO",
     "TITULOS",
     "TITULO_DA_LISTA",
+    "accao_que_cabe",
     "canal_do_turno",
     "canal_por_omissao",
     "emitir_resposta",

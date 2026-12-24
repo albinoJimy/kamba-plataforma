@@ -702,9 +702,10 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         O KAM-426 subiu-o a 1.7.0 (o campo `mensagens_do_turno` e dois avisos), e o KAM-392
         a 1.8.0 (o campo `carrinho_do_turno` e os avisos do carrinho de varias linhas), e a
         1.8.1 (o fora de ambito da guarda cede ao que fala do carrinho). O KAM-458 subiu-o a
-        1.8.2 (os toques nas listas servem-se com o modelo em baixo).
+        1.8.2 (os toques nas listas servem-se com o modelo em baixo) e a 1.9.0 (o campo
+        `escolha_do_turno` e o aviso `QUAL_DAS_OPCOES`).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.8.2")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.9.0")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

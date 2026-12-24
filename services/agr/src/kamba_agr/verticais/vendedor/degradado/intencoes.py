@@ -120,7 +120,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
     """`(prefixo, valor)` de um id de conjunto dinamico, ou `None` (KAM-375).
 
     **Valida-se a forma**, porque o id chega pelo canal: um `qty:` e um inteiro
-    de 1 ao tecto de linhas da lista, e um `opt:`/`var:` leva um `sku`. Um id com
+    de 1 ao tecto de linhas da lista, com o `sku` antes quando a lista o leva (KAM-458,
+    `qty:{sku}:{n}`), e um `opt:`/`var:` leva um `sku`. Um id com
     o prefixo e sem a forma nao e um id nosso e devolve `None` — o `classify`
     trata-o como um botao que nao conhece (`outro`), sem o mandar ao modelo.
     """
@@ -129,8 +130,14 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             continue
         valor = botao[len(prefixo) :]
         if prefixo == PREFIXO_DE_QUANTIDADE:
-            if valor.isascii() and valor.isdigit() and 1 <= int(valor) <= MAXIMO_DE_LINHAS:
-                return prefixo, str(int(valor))
+            sku, _, n = valor.rpartition(":")
+            if (
+                n.isascii()
+                and n.isdigit()
+                and 1 <= int(n) <= MAXIMO_DE_LINHAS
+                and (_SKU_DO_ID.fullmatch(sku) if ":" in valor else True)
+            ):
+                return prefixo, f"{sku}:{int(n)}" if sku else str(int(n))
             return None
         return (prefixo, valor) if _SKU_DO_ID.fullmatch(valor) else None
     return None

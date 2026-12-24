@@ -10,6 +10,7 @@ diz:
 | lista sem titulo, ou titulo sem lista, recusa | o `agent_replies_lista_par_ck` |
 | lista com botoes, *template* ou imagem recusa | o `agent_replies_lista_sozinha_ck` |
 | o `kamba_app` nao muda a lista de uma resposta emitida | o `UPDATE` por coluna, so o `entregue_at` |
+| as opcoes abertas (KAM-458) sao as da ultima resposta entregue desta conversa | o `SQL_OPCOES_ABERTAS` corre com o papel da aplicacao |
 
 As recusas da base provam-se com SQL directo, sem a guarda Python
 (`linhas_da_lista`), que recusa antes de chegar aqui.
@@ -24,6 +25,7 @@ from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, sqlstate
 
 # O `tests_agr.base` poe o `services/agr/src` no caminho, e por isso vem antes.
 from kamba_agr import saida  # noqa: E402
+from kamba_agr.opcoes_abertas import SQL_OPCOES_ABERTAS  # noqa: E402
 from kamba_core import tenant_guard  # noqa: E402
 
 LINHAS = (
@@ -141,3 +143,41 @@ class TestListaDaResposta(resposta_do_agr.ComSaida):
                         )
                 self.assertEqual(sqlstate(erro.exception), PRIVILEGIO_INSUFICIENTE)
         self.assertEqual(len(self._listas()[0][1]), 2)
+
+
+class TestOpcoesAbertas(resposta_do_agr.ComSaida):
+    """KAM-458: o que o cliente tem no ecra, lido da base com o papel da aplicacao."""
+
+    def _abertas(self, turno: str = "wamid.novo", prazo_s: float = 1800) -> list[str] | None:
+        with tenant_guard.tx(self.app, self.tenant) as cursor:
+            cursor.execute(
+                SQL_OPCOES_ABERTAS, (self.tenant, self.conversa.conversation_id, prazo_s, f"{turno}:")
+            )
+            linha = cursor.fetchone()
+        return None if linha is None else [l["id"] for l in (linha[1] or linha[0])]
+
+    def _entregar(self, chave: str) -> None:
+        with tenant_guard.tx(self.app, self.tenant) as cursor:
+            cursor.execute(
+                "UPDATE platform.agent_replies SET entregue_at = now() WHERE tenant_id = %s AND chave = %s",
+                (self.tenant, chave),
+            )
+
+    def test_so_conta_a_que_foi_entregue_e_nunca_a_deste_turno(self) -> None:
+        self.emitir(chave="wamid.a:0", lista=LINHAS)
+        self.assertIsNone(self._abertas())
+        self._entregar("wamid.a:0")
+        self.assertEqual(self._abertas(), ["opt:SKU-100", "opt:SKU-200"])
+        self.assertIsNone(self._abertas(turno="wamid.a"))
+        self.emitir(chave="wamid.b:0", botoes=("falar_com_humano",))
+        self.assertEqual(self._abertas(), ["opt:SKU-100", "opt:SKU-200"])
+        self._entregar("wamid.b:0")
+        self.assertEqual(self._abertas(), ["falar_com_humano"])
+        self.assertIsNone(self._abertas(prazo_s=0))
+
+    def test_uma_resposta_sem_opcoes_nao_apaga_as_de_antes(self) -> None:
+        self.emitir(chave="wamid.a:0", lista=LINHAS)
+        self._entregar("wamid.a:0")
+        self.emitir(chave="wamid.b:0")
+        self._entregar("wamid.b:0")
+        self.assertEqual(self._abertas(), ["opt:SKU-100", "opt:SKU-200"])

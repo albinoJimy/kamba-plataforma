@@ -177,7 +177,8 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
     «Cancelar» tambem chega como `outro`, com o carrinho ja largado: segue para o
     `safe_reply`, que o diz, porque o menu respondia «nao consegui tratar esse pedido».
     """
-    if _botao_do_turno(estado) == BOTAO_CANCELAR:
+    if _botao_do_turno(estado) == BOTAO_CANCELAR or estado.get("escolha_do_turno"):
+        # As opcoes a mostrar outra vez (KAM-458) tambem nao precisam de modelo.
         return True
     return intencao in intencoes.DE_CATALOGO and (
         _opcao_do_turno(estado) is not None

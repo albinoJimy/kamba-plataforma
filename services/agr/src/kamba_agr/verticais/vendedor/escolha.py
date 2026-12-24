@@ -6,8 +6,10 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
+from ...escolhas import Aberta, Opcao, resolver
 from .apoio import Dependencias, _oferta_crua
 from .leitura import _COMPRA_DA_OFERTA, _SEM_ARTIGO, sem_acento_minusculo
+from .perguntas import opcoes_abertas
 from .quantidade import (
     POR_PERGUNTAR,
     SEM_QUANTIDADE,
@@ -131,3 +133,26 @@ def _ultima_oferta_valida(deps: Dependencias, estado: Mapping[str, Any]) -> dict
     if deps.relogio() - float(ultima.get("em") or 0) > deps.ttl_do_carrinho_s:
         return None
     return _oferta_crua(ultima)
+
+
+def opcoes_que_o_texto_escolhe(
+    deps: Dependencias, estado: Mapping[str, Any], texto: str, aberta: Aberta | None
+) -> tuple[Opcao, ...]:
+    """As opcoes da ultima pergunta que a frase escolhe, por regras (KAM-458).
+
+    Um numero solto so e uma posicao sem artigo a vista: «2» depois de um artigo mostrado, ou de
+    um «quantas unidades?», sao duas unidades.
+    """
+    if aberta is None:
+        return ()
+    ha_artigo = (
+        _pergunta_da_quantidade(deps, estado) is not None
+        or _ultima_oferta_valida(deps, estado) is not None
+    )
+    return resolver(texto, aberta, numero_e_posicao=not ha_artigo)
+
+
+async def escolheu_por_escrito(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+    """Se a frase escolhe uma opcao do ecra: a guarda, que a ve sem a conversa, cede."""
+    aberta = await opcoes_abertas(deps, estado)
+    return bool(opcoes_que_o_texto_escolhe(deps, estado, texto, aberta))

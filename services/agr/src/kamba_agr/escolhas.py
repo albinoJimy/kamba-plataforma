@@ -1,0 +1,268 @@
+"""O tradutor de escolhas: uma pergunta e as suas opcoes, no componente do WhatsApp (KAM-458).
+
+E a metade do P13 (*select-first*, ADR-L015) que faltava: um no diz **o que pergunta** e **que
+opcoes ha**, e e aqui, e so aqui, que se decide se saem em texto, em botoes ou numa lista. A
+resposta escrita volta a mesma opcao pelo `resolver`, sem modelo.
+
+Nao leva nomes de vertical nenhuma: as perguntas de cada uma declaram-se na vertical
+(`verticais/vendedor/perguntas.py`).
+
+## A regra (*proposta*: afina-se com a medicao)
+
+| Situacao | O que sai |
+|---|---|
+| nenhuma opcao | texto, ou os botoes das saidas |
+| uma so opcao | nao se pergunta (`SEGUIR`), salvo se ela cria, cancela ou paga |
+| ate tres, com rotulo ate vinte caracteres e sem detalhe | botoes |
+| ate dez, ou com detalhe | lista |
+| mais de dez | `AGRUPAR`: quem pergunta agrupa, ou pagina com «Ver mais» |
+
+As saidas («Falar com um colega», «Ver mais») contam para os tectos.
+
+## O que o texto nunca faz
+
+Um id que cria ou aceita dinheiro (`SO_POR_TOQUE`) nunca sai do `resolver`: «confirmar»
+escrito nao confirma, e nem o modelo nem as regras o podem escolher.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Final
+
+from .saida import (
+    MAXIMO_DE_BOTOES,
+    MAXIMO_DO_TITULO,
+    PREFIXO_DE_CONFIRMACAO,
+    PREFIXO_DE_MAIS,
+    PREFIXO_DO_ACEITO,
+)
+
+#: As formas de uma resposta (dicionario §3.89, `forma_de_resposta`).
+TEXTO, BOTOES, LISTA = FORMAS = ("texto", "botoes", "lista")
+#: Nao se pergunta: ha uma so opcao, e quem pergunta di-la e segue.
+SEGUIR: Final = "seguir"
+#: Nao cabe: quem pergunta agrupa, ou pagina.
+AGRUPAR: Final = "agrupar"
+
+#: O tecto de linhas de uma lista da Meta. O `MAXIMO_DE_LINHAS` do *renderer*, que importa este
+#: modulo; um ensaio confronta os dois.
+MAXIMO_DE_OPCOES: Final = 10
+
+#: Os ids que so um toque escolhe: criam a encomenda ou aceitam um preco.
+SO_POR_TOQUE: Final = (PREFIXO_DE_CONFIRMACAO, PREFIXO_DO_ACEITO)
+#: As saidas: nao contam como opcao nem como posicao («o segundo»).
+SAIDAS: Final = (PREFIXO_DE_MAIS, "falar_com_humano", "cart:mais", "cancelar")
+
+
+@dataclass(frozen=True, slots=True)
+class Opcao:
+    """Uma opcao: o `id` que volta no toque, o rotulo e o detalhe (o preco, por exemplo)."""
+
+    id: str
+    rotulo: str
+    detalhe: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Pergunta:
+    """A declaracao de uma pergunta.
+
+    `forma` so se fixa com a `razao` escrita, e so em lista ou em texto: botoes fixos partiam-se
+    na quarta opcao. `efeito`: a opcao cria, cancela ou paga, e pergunta-se mesmo que seja uma.
+    `textos` nomeia as frases que a fazem, para o ensaio apanhar uma pergunta sem declaracao.
+    """
+
+    nome: str
+    forma: str | None = None
+    razao: str = ""
+    efeito: bool = False
+    textos: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.forma not in (None, TEXTO, LISTA):
+            raise ValueError(f"{self.nome}: a forma fixa e `texto` ou `lista`, e nao {self.forma!r}")
+        if self.forma is not None and not self.razao:
+            raise ValueError(f"{self.nome}: uma forma fixa leva a razao escrita")
+
+
+def componente(
+    pergunta: Pergunta, opcoes: Sequence[Opcao], saidas: Sequence[Opcao] = ()
+) -> str:
+    """A forma em que a pergunta sai: uma das `FORMAS`, `SEGUIR` ou `AGRUPAR`."""
+    todas = (*opcoes, *saidas)
+    if pergunta.forma == TEXTO or not todas:
+        return TEXTO
+    if len(todas) > MAXIMO_DE_OPCOES:
+        return AGRUPAR
+    if pergunta.forma is not None:
+        return pergunta.forma
+    if len(opcoes) == 1 and not pergunta.efeito:
+        return SEGUIR
+    cabe = len(todas) <= MAXIMO_DE_BOTOES and all(
+        len(o.rotulo) <= MAXIMO_DO_TITULO and not o.detalhe for o in todas
+    )
+    return BOTOES if cabe else LISTA
+
+
+def traduzir(
+    pergunta: Pergunta, opcoes: Sequence[Opcao], saidas: Sequence[Opcao] = ()
+) -> tuple[tuple[dict[str, str], ...], tuple[dict[str, str], ...]]:
+    """`(botoes, lista)`, com um dos dois sempre vazio, prontos para a `emitir_resposta`.
+
+    Levanta com `SEGUIR` ou `AGRUPAR`: sao defeitos de quem perguntou, e nao se escondem num
+    componente que a Meta recusa.
+    """
+    forma = componente(pergunta, opcoes, saidas)
+    if forma in (SEGUIR, AGRUPAR):
+        raise ValueError(f"{pergunta.nome}: {len(opcoes)} opcoes nao se perguntam assim ({forma})")
+    linhas = tuple(
+        {"id": o.id, "titulo": o.rotulo, **({"descricao": o.detalhe} if o.detalhe else {})}
+        for o in (*opcoes, *saidas)
+    )
+    if forma == TEXTO:
+        return (), ()
+    return (linhas, ()) if forma == BOTOES else ((), linhas)
+
+
+@dataclass(frozen=True, slots=True)
+class Aberta:
+    """As opcoes da ultima pergunta que o cliente recebeu, como sairam."""
+
+    opcoes: tuple[Opcao, ...]
+    em_lista: bool
+
+    @property
+    def de_numeros(self) -> bool:
+        """Se se escolhe um numero: ai «2» e a quantidade, e quem a le e a etapa dela."""
+        return any(o.rotulo.isdigit() for o in self.opcoes)
+
+    @property
+    def por_escrito(self) -> tuple[Opcao, ...]:
+        """As que uma frase, ou o modelo, pode escolher."""
+        return () if self.de_numeros else tuple(o for o in self.opcoes if not so_por_toque(o.id))
+
+
+def so_por_toque(identificador: str) -> bool:
+    return identificador.startswith(SO_POR_TOQUE)
+
+
+def aberta_de(
+    botoes: Sequence[Mapping[str, Any]], lista: Sequence[Mapping[str, Any]] | None
+) -> Aberta | None:
+    """A `Aberta` de uma linha da `agent_replies`, ou `None` sem opcoes."""
+    linhas = lista or botoes
+    if not linhas:
+        return None
+    return Aberta(
+        opcoes=tuple(
+            Opcao(str(l["id"]), str(l["titulo"]), str(l.get("descricao") or "")) for l in linhas
+        ),
+        em_lista=bool(lista),
+    )
+
+
+#: As palavras a volta da escolha: «quero o segundo, por favor».
+_ANTES: Final = re.compile(
+    r"^(?:(?:ola|sim|entao|ok|afinal|eu|quero|queria|prefiro|escolho|fico com|pode ser|comprar|levo)\s+)+"
+)
+_DEPOIS: Final = re.compile(
+    r"\s+(?:por favor|pfv?|se faz favor|obrigad[oa]|da lista|dessa lista|opcao|artigo|produto)$"
+)
+_DETERMINANTE: Final = re.compile(
+    r"^(?:o|a|os|as|esse|essa|este|esta|aquele|aquela)\s+(?=\S)"
+)
+_ORDINAIS: Final = {
+    raiz + fim: n
+    for n, raiz in enumerate(
+        ("primeir", "segund", "terceir", "quart", "quint", "sext", "setim", "oitav", "non", "decim"), 1
+    )
+    for fim in "oa"
+}
+#: «opção 2», «2.º», «2ª»: dizem que sao uma posicao.
+_POSICAO: Final = re.compile(r"(?:(?:opcao|numero|n|linha|artigo|produto) (\d{1,2})|(\d{1,2}) ?[oa])")
+
+
+def _limpo(texto: str) -> str:
+    """O texto sem acentos, sem pontuacao e com um espaco entre palavras."""
+    from .validador.normalizacao import sem_acento
+
+    texto = re.sub(r"(\d)\s*\.?\s*º", r"\1o", re.sub(r"(\d)\s*\.?\s*ª", r"\1a", texto))
+    return " ".join(re.findall(r"[a-z0-9]+", sem_acento(texto)))
+
+
+def _posicao(nucleo: str, *, numero_e_posicao: bool) -> int | None:
+    """A posicao que o texto diz (a ultima e -1), ou `None`."""
+    if nucleo in ("ultimo", "ultima"):
+        return -1
+    if nucleo in _ORDINAIS:
+        return _ORDINAIS[nucleo]
+    lido = _POSICAO.fullmatch(nucleo)
+    if lido is not None:
+        return int(lido[1] or lido[2])
+    return int(nucleo) if numero_e_posicao and re.fullmatch(r"\d{1,2}", nucleo) else None
+
+
+def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opcao, ...]:
+    """As opcoes que o texto escolhe: nenhuma, uma, ou as que casam por igual.
+
+    Tres leituras, por ordem: o rotulo inteiro; a posicao («o segundo», «opção 2»); e, com um
+    determinante, uma parte do rotulo («a azul»). Sem determinante a parte nao chega: «camisa»
+    depois de uma lista de camisas e uma pesquisa nova.
+
+    `numero_e_posicao`: se um numero solto pode ser a posicao. Quem chama sabe se ha um artigo
+    a vista de que ele fosse a quantidade.
+    """
+    elegiveis = aberta.por_escrito
+    frase = _limpo(texto)
+    if not elegiveis or not frase:
+        return ()
+    inteiros = [(o, _limpo(o.rotulo)) for o in elegiveis]
+    nucleo = _DEPOIS.sub("", _DEPOIS.sub("", _ANTES.sub("", frase)))
+    sem_det = _DETERMINANTE.sub("", nucleo)
+    for dito in dict.fromkeys((frase, nucleo, sem_det)):
+        iguais = tuple(
+            o
+            for o, rotulo in inteiros
+            if dito == rotulo
+            # Um nome cortado ao tecto da linha casa pelo que se ve dele.
+            or (o.rotulo.endswith("…") and len(rotulo) >= 8 and dito.startswith(rotulo))
+        )
+        if iguais:
+            return iguais
+    if not aberta.em_lista:
+        return ()  # os botoes nao tem ordem a vista: «o primeiro» do resumo era o «Confirmar»
+    ordenadas = tuple(o for o in elegiveis if not o.id.startswith(SAIDAS))
+    posicao = _posicao(sem_det, numero_e_posicao=numero_e_posicao)
+    if posicao is not None and ordenadas:
+        if posicao == -1:
+            return ordenadas[-1:]
+        # Uma posicao que a lista nao tem e uma escolha falhada, e nao uma pesquisa.
+        return ordenadas[posicao - 1 : posicao] or ordenadas
+    if sem_det != nucleo and "?" not in texto:
+        ditas = set(sem_det.split())
+        return tuple(o for o, rotulo in inteiros if o in ordenadas and ditas <= set(rotulo.split()))
+    return ()
+
+
+__all__ = [
+    "AGRUPAR",
+    "Aberta",
+    "BOTOES",
+    "FORMAS",
+    "LISTA",
+    "MAXIMO_DE_OPCOES",
+    "Opcao",
+    "Pergunta",
+    "SAIDAS",
+    "SEGUIR",
+    "SO_POR_TOQUE",
+    "TEXTO",
+    "aberta_de",
+    "componente",
+    "resolver",
+    "so_por_toque",
+    "traduzir",
+]

@@ -11,6 +11,7 @@ from kamba_core.idx.pesquisa import LIMITE_DA_PAGINA, LIMITE_DO_TOTAL
 
 from ...saida import PREFIXO_DE_MAIS
 from ...validador.render import PREFIXO_DE_QUANTIDADE
+from ...tls.erros import NOT_FOUND
 from ...tls.vendedor import LIMITE_DA_QUERY
 from .apoio import (
     Dependencias,
@@ -22,8 +23,9 @@ from .apoio import (
     _oferta_crua,
     _opcao_do_turno,
 )
-from .arestas import PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, TERMO_DESCONHECIDO
+from .arestas import PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES, TERMO_DESCONHECIDO
 from .leitura import _texto_a_tratar, e_saudacao
+from .perguntas import opcoes_abertas
 
 
 def _query_de(texto: str) -> str:
@@ -59,6 +61,16 @@ def retrieve(deps: Dependencias):
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        a_repetir = (estado.get("escolha_do_turno") or {}).get("repetir")
+        if a_repetir:
+            # KAM-458: a resposta casa com mais do que uma. Lidas outra vez, com o preco de agora.
+            lido = await _artigos(deps, estado, a_repetir)
+            if not lido.ok:
+                return {"ofertas": (), "avisos": _avisos_com(estado, _aviso_do_erro(lido))}
+            return {
+                "ofertas": tuple(_oferta_crua(l) for l in lido.data.get("linhas") or ()),
+                "avisos": _avisos_com(estado, QUAL_DAS_OPCOES),
+            }
         escolhida = _opcao_do_turno(estado)
         if escolhida is not None and escolhida[0] != PREFIXO_DE_QUANTIDADE:
             # KAM-375 (*select-first*): um resultado ou uma variante tocados numa
@@ -67,7 +79,20 @@ def retrieve(deps: Dependencias):
             # do canal, e um que o COM nao conhece sai pela aresta 19.
             lido = await _invocar(deps, estado, "get_price_stock", {"skus": (escolhida[1],)})
             if not lido.ok:
-                return {"ofertas": (), "avisos": _avisos_com(estado, _aviso_do_erro(lido))}
+                aviso = _aviso_do_erro(lido)
+                restam = ()
+                if aviso == NOT_FOUND:
+                    # KAM-458: o artigo ja nao existe. Mostram-se os outros da mesma lista.
+                    aberta = await opcoes_abertas(deps, estado)
+                    tocado = _botao_do_turno(estado)
+                    if aberta is not None and any(o.id == tocado for o in aberta.opcoes):
+                        outros = [{"id": o.id} for o in aberta.opcoes if o.id != tocado]
+                        lidos = await _artigos(deps, estado, outros)
+                        restam = tuple(lidos.data.get("linhas") or ()) if lidos and lidos.ok else ()
+                return {
+                    "ofertas": tuple(_oferta_crua(l) for l in restam),
+                    "avisos": _avisos_com(estado, aviso),
+                }
             return {"ofertas": tuple(_oferta_crua(l) for l in (lido.data.get("linhas") or ())[:1])}
         paginar = deps.jornada and deps.paginacao
         e_ver_mais = paginar and _botao_do_turno(estado).startswith(PREFIXO_DE_MAIS)
@@ -153,6 +178,17 @@ def retrieve(deps: Dependencias):
         return delta
 
     return com_a_jornada
+
+
+async def _artigos(deps: Dependencias, estado: Mapping[str, Any], opcoes: Any) -> Any:
+    """O preco e o stock de agora dos artigos de uma lista, ou `None` sem nenhum (KAM-458)."""
+    from .degradado.intencoes import opcao_seleccionada
+
+    escolhidas = (opcao_seleccionada(str(o["id"])) for o in opcoes)
+    skus = tuple(e[1] for e in escolhidas if e is not None and e[0] != PREFIXO_DE_QUANTIDADE)
+    if not skus:
+        return None
+    return await _invocar(deps, estado, "get_price_stock", {"skus": skus})
 
 
 def _continuacao_valida(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:

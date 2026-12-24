@@ -130,6 +130,15 @@ diferencas:
     credor: KAM-392
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_TRADUTOR_DE_ESCOLHAS"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-458: ligada só em `staging`, para medir, com os textos aprovados pelo fundador a 2026-12-24.
+      Falta a medição e a ordem dele para produção.
+    credor: KAM-458
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
     difere: só em staging
     estado: em_falta

@@ -9,7 +9,7 @@ from typing import Any, Final
 from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_MUDAR
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.erros import OUT_OF_STOCK
-from ...validador.render import sku_cabe_no_id
+from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
 from .apoio import Dependencias, _oferta_crua
 from .arestas import (
     ALTERAR_QUAL,
@@ -18,12 +18,14 @@ from .arestas import (
     COMPRA_POR_REPETIR,
     MUDAR_O_QUE,
     PAGAMENTO_JA_PAGO,
+    QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .leitura import oferece_um_colega
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
+from .perguntas import perguntar
 from .textos import (
     BOTAO_CANCELAR,
     BOTAO_HUMANO,
@@ -33,6 +35,7 @@ from .textos import (
     MSG_NAO_ENTENDI,
     MSG_ORCAMENTO_OFERTA,
     MSG_PEDIDO_REGISTADO,
+    TEXTOS_DAS_ESCOLHAS,
     TEXTOS_DA_JORNADA,
     TEXTOS_DO_CARRINHO,
     TEXTOS_DO_REGISTO,
@@ -120,11 +123,24 @@ def compose(deps: Dependencias):
                 }
             )
         for aviso in (a for a in avisos if a in _PERGUNTAS_DA_QUANTIDADE):
-            blocos.append({"type": "text", "text": FRASE_DO_AVISO[aviso]})
+            da_lista = deps.tradutor and escolha is not None and aviso == QUANTIDADE_EM_FALTA
+            blocos.append(
+                {
+                    "type": "text",
+                    "text": _quantas(
+                        facts,
+                        escolha["sku"],
+                        "quantas_do_artigo",
+                        degradado=bool(estado.get("degradado")),
+                    )
+                    if da_lista
+                    else FRASE_DO_AVISO[aviso],
+                }
+            )
             if escolha is not None:
                 continue  # a lista de quantidades sai em baixo, e uma mensagem leva uma accao
             # A saida de quem nao consegue dizer o numero, ou quer mais do que o tecto (I1).
-            blocos.append({"type": "buttons", "ids": [BOTAO_HUMANO]})
+            blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
         # KAM-357: a imagem do artigo, so quando e o unico mostrado e fora do
         # carrinho. A Meta leva uma imagem por mensagem, e a de um entre tres
         # mostrava um artigo como se fosse os outros. Sem `media_ref` nao ha
@@ -140,18 +156,15 @@ def compose(deps: Dependencias):
                 # carrinho» abre. A Meta leva tres botoes, e o «Confirmar» fica a vista.
                 mudar = f"{PREFIXO_DE_MUDAR}{carrinho['cart_id']}"
                 blocos.append(
-                    {
-                        "type": "buttons",
-                        "ids": [confirmar, BOTAO_CANCELAR, BOTAO_HUMANO]
-                        if varias is None
-                        else [confirmar, mudar, BOTAO_CANCELAR],
-                    }
+                    perguntar("confirmar", ids=(confirmar, BOTAO_CANCELAR), saidas=(BOTAO_HUMANO,))
+                    if varias is None
+                    else perguntar("confirmar", ids=(confirmar, mudar, BOTAO_CANCELAR))
                 )
 
         if varias is not None and COMPRA_POR_REPETIR in avisos:
             blocos.append({"type": "text", "text": FRASE_DO_AVISO[COMPRA_POR_REPETIR]})
         if escolha is not None:
-            blocos.append({"type": "lista", **escolha})
+            blocos.append(perguntar(_PERGUNTA_DO_CARRINHO[escolha["opcoes"]], **escolha))
 
         # **Do turno em que a encomenda se cria, e nao do estagio.** O
         # `awaiting_payment` atravessa turnos, pelo que a condicao anterior
@@ -170,10 +183,11 @@ def compose(deps: Dependencias):
         if oferta is not None and await _modulo_activo_ou_nao(deps, estado):
             blocos.append({"type": "text", "text": MSG_ORCAMENTO_OFERTA})
             blocos.append(
-                {
-                    "type": "buttons",
-                    "ids": [f"{PREFIXO_DE_CONFIRMACAO}{oferta['oferta']}", BOTAO_HUMANO],
-                }
+                perguntar(
+                    "orcamento",
+                    ids=(f"{PREFIXO_DE_CONFIRMACAO}{oferta['oferta']}",),
+                    saidas=(BOTAO_HUMANO,),
+                )
             )
             delta["orcamento_oferecido"] = oferta
 
@@ -181,7 +195,16 @@ def compose(deps: Dependencias):
             if varias is None and not {*_PERGUNTAS_DA_QUANTIDADE, OUT_OF_STOCK} & set(avisos):
                 # KAM-426: com um destes, o `cart_build` ja guardou o artigo, com a
                 # pergunta por responder.
-                delta.update(_jornada(deps, ofertas, facts, blocos, tem_o_total))
+                delta.update(
+                    _jornada(
+                        deps,
+                        ofertas,
+                        facts,
+                        blocos,
+                        tem_o_total,
+                        degradado=bool(estado.get("degradado")),
+                    )
+                )
             # Com a paginacao desligada, o `com_a_jornada` do `retrieve` ja
             # limpou uma continuacao velha antes de chegar aqui.
             cont = estado.get("paginacao")
@@ -197,11 +220,7 @@ def compose(deps: Dependencias):
                 # KAM-375 (P13 *select-first*): dois ou mais resultados saem tambem
                 # como lista seleccionavel, e o toque e o `opt:{sku}` que o
                 # `classify` resolve sem modelo. O «ver mais» vai como ultima linha.
-                lista: dict[str, Any] = {
-                    "type": "lista",
-                    "opcoes": "opt",
-                    "skus": [o["sku"] for o in ofertas],
-                }
+                lista = perguntar("resultados", opcoes="opt", skus=[o["sku"] for o in ofertas])
                 if isinstance(cont, Mapping) and cont.get("cursor"):
                     lista["mais"] = cont["cursor"]
                 blocos.append(lista)
@@ -217,9 +236,7 @@ def compose(deps: Dependencias):
                 # KAM-356: o «ver mais» leva o cursor opaco da proxima pagina no
                 # `id`. So quando ha pagina seguinte (o `retrieve` guardou o cursor)
                 # e o turno ja mostra a lista e nao leva outros botoes (o carrinho).
-                blocos.append(
-                    {"type": "buttons", "ids": [f"{PREFIXO_DE_MAIS}{cont['cursor']}"]}
-                )
+                blocos.append(perguntar("ver_mais", saidas=(f"{PREFIXO_DE_MAIS}{cont['cursor']}",)))
             if isinstance(dados, Mapping) and bool(dados.get("pedido_criado")):
                 # Com a encomenda feita, «quero comprar 1» ja nao e esse artigo.
                 delta["ultima_oferta"] = None
@@ -232,7 +249,7 @@ def compose(deps: Dependencias):
         if not _tem_accao(blocos) and any(
             b["type"] == "text" and oferece_um_colega(b["text"]) for b in blocos
         ):
-            blocos.append({"type": "buttons", "ids": [BOTAO_HUMANO]})
+            blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
         # **Preserva o rascunho em vez de o substituir.** Um `dict` novo
         # apagava o `dados` que o `tools_info` e o `order_status` deixaram, e a
         # revisao adversarial mediu a consequencia na segunda passagem do ciclo
@@ -275,12 +292,34 @@ def _linhas_do_carrinho(
     return blocos
 
 
+#: A pergunta de cada `escolha` que o `linhas.py` deixa.
+_PERGUNTA_DO_CARRINHO: Final = {
+    "carrinho": "carrinho_mudar",
+    "cart_alterar": "carrinho_alterar",
+    "cart_remover": "carrinho_remover",
+    "cart_qtd": "quantidades",
+}
+
+
+def _quantas(facts: Sequence[Any], sku: str, texto: str, *, degradado: bool) -> str:
+    """A frase por cima da lista de quantidades: so convida a escrever quem quer mais do que ela leva.
+
+    Com o modelo em baixo nao convida: o texto livre recebe o menu.
+    """
+    ha_mais = any(
+        f.kind == "stock" and f.sku == sku and (f.value or 0) > MAXIMO_DE_LINHAS for f in facts
+    )
+    return TEXTOS_DAS_ESCOLHAS[f"{texto}_ou_mais" if ha_mais and not degradado else texto]
+
+
 def _jornada(
     deps: Dependencias,
     ofertas: tuple[Any, ...],
     facts: Sequence[Any],
     blocos: list[dict[str, Any]],
     tem_o_total: bool,
+    *,
+    degradado: bool = False,
 ) -> dict[str, Any]:
     """KAM-358: guarda o artigo mostrado e propoe o passo seguinte.
 
@@ -306,16 +345,25 @@ def _jornada(
         f.kind == "stock" and f.sku == unico["sku"] and (f.value or 0) > 0 for f in facts
     )
     if com_stock and not tem_o_total and not _tem_accao(blocos):
-        blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})
+        # KAM-458: com o `sku` no id, uma lista antiga nao compra o artigo mostrado depois.
+        com_sku = deps.tradutor and sku_cabe_no_id(unico["sku"])
+        blocos.append(
+            {
+                "type": "text",
+                "text": _quantas(facts, unico["sku"], "quantas_na_lista", degradado=degradado)
+                if deps.tradutor
+                else TEXTOS_DA_JORNADA["passo_seguinte"],
+            }
+        )
         # KAM-375 (P13 *select-first*): a quantidade escolhe-se numa lista, de
         # um ate ao *fact* `stock` (no maximo dez); o toque e o `qty:{n}`.
-        blocos.append({"type": "lista", "opcoes": "qty", "sku": unico["sku"]})
+        blocos.append(perguntar("quantidades", opcoes="qty", sku=unico["sku"], com_sku=com_sku))
     return delta
 
 
 def _tem_accao(blocos: Sequence[Mapping[str, Any]]) -> bool:
     """Se o turno ja leva botoes ou uma lista: a Meta manda uma accao interactiva por mensagem."""
-    return any(b.get("type") in ("buttons", "lista") for b in blocos)
+    return any(b.get("type") in ("buttons", "lista", "pergunta") for b in blocos)
 
 
 async def _frase_do_registo(

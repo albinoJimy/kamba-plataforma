@@ -135,12 +135,14 @@ class NotificacaoPelaResposta:
                 "thread_id": f"{tenant_id}:{notificacao.contact_id}",
             }
             if janela_aberta(linha, agora, self._margem):
+                botoes, lista = notificacao.accao()
                 emitir_resposta(
                     ligacao,
                     estado,
                     notificacao.texto,
                     chave=chave,
-                    botoes=notificacao.botoes,
+                    botoes=botoes,
+                    lista=lista,
                     turno_iniciado_em=agora,
                 )
                 return LIVRE

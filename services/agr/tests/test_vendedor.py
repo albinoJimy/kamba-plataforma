@@ -2047,11 +2047,11 @@ class TestAchadosDaRevisao(unittest.TestCase):
         }
         com_espera = asyncio.run(nos_mod.compose(deps)({**base, "stage": "awaiting_confirm"}))
         tipos = [b["type"] for b in com_espera["draft"]["blocos"]]
-        self.assertIn("buttons", tipos)
+        self.assertIn("pergunta", tipos)
 
         sem_espera = asyncio.run(nos_mod.compose(deps)({**base, "stage": "browsing"}))
         tipos = [b["type"] for b in sem_espera["draft"]["blocos"]]
-        self.assertNotIn("buttons", tipos)
+        self.assertNotIn("pergunta", tipos)
         self.assertIn("total", tipos)
 
     def test_a_repeticao_do_handoff_prepare_usa_a_mesma_chave_de_envio(self) -> None:

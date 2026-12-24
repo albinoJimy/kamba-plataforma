@@ -106,7 +106,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: carrinho que tem a espera ou a quantidade que se lhe perguntou (KAM-392, `staging`); *patch*, como a 1.3.1.
 #: **1.8.2:** com o modelo em baixo, o `r_intent` deixa seguir os toques num produto, numa
 #: quantidade e no «ver mais», que iam ao menu (KAM-458); *patch*, pela mesma leitura.
-VERSAO_DO_GRAFO: Final = "1.8.2"
+#: **1.9.0:** o tradutor de escolhas acrescenta um campo ao estado, do turno
+#: (`escolha_do_turno`), o aviso `QUAL_DAS_OPCOES` e a resposta escrita que vale pelo toque, atras
+#: da flag `KAMBA_TRADUTOR_DE_ESCOLHAS` (KAM-458). Nenhuma aresta muda.
+VERSAO_DO_GRAFO: Final = "1.9.0"
 
 #: Os **vinte e quatro** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -305,6 +308,10 @@ AVISOS_DO_CARRINHO: Final = (
     ARTIGO_RETIRADO_SEM_STOCK,
 )
 
+#: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao
+#: tem: mostram-se as opcoes outra vez, sem adivinhar.
+QUAL_DAS_OPCOES: Final = "QUAL_DAS_OPCOES"
+
 #: O dominio fechado de `state.avisos` (emenda 1.40, mais o do KAM-037 e os tres
 #: do KAM-062). Os sete primeiros sao erros tipados do §6.5 que o §6.5 manda o
 #: `compose` explicar; os outros nascem em nos nossos. **Fechado** porque o `compose` decide por
@@ -330,6 +337,7 @@ AVISOS: Final = (
     COMPRA_POR_REPETIR,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     *AVISOS_DO_CARRINHO,
+    QUAL_DAS_OPCOES,
 )
 
 #: Os desfechos da linha 4 — porque e que um turno nao corre (§3.31).

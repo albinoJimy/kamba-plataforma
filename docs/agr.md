@@ -1248,6 +1248,25 @@ que ficou, para o `cart_id` do botão ser o do que o cliente vê. Quatro regras 
 **Limites:** uma mensagem com dois artigos novos pergunta, como antes; o preço que mudou diz-se sem nomear a
 linha; e a lista de quantidades vai até dez, acima disso escreve-se o número.
 
+**O tradutor de escolhas (KAM-458, atrás de `KAMBA_TRADUTOR_DE_ESCOLHAS`, desligada).** Cada pergunta do
+Vendedor declara-se em `vendedor/perguntas.py`, e o `escolhas.py` decide se sai em texto, botões ou lista. O
+`compose` só dá o nome e as opções; um bloco montado à mão, ou uma pergunta por declarar, falha no
+`test_escolhas.py`. Com a flag, a resposta **escrita** volta à opção que o cliente tem no ecrã:
+
+- **As opções lêem-se da `agent_replies`**, da última resposta entregue da conversa, dentro do prazo do carrinho.
+  Serve também para as mensagens por evento, e uma lista que não saiu não conta. É uma leitura por mensagem
+  escrita; se falhar, o turno segue sem ela.
+- **Regras primeiro.** Contam o rótulo inteiro, a posição («o segundo») e, com «o» ou «a» antes, uma parte do
+  nome («a azul»). «Camisa» sozinho continua a pesquisar. Se casam várias, mostram-se essas, sem adivinhar.
+- **O modelo só desempata** com os classificadores ligados: vê letras, não ids, e uma letra que não foi oferecida é «nenhuma».
+- **«2» com um artigo à vista são duas unidades.** Só é a segunda opção quando a última lista era de artigos.
+- **Um `confirm:*` e um `aceitar_orcamento:*` só se escolhem por toque.**
+- **A quantidade leva o artigo no id** (`qty:{sku}:{n}`), e um toque numa lista antiga compra o artigo dela.
+
+Acima de 1 024 caracteres, o máximo da Meta com botões, as mesmas opções saem em lista e o texto vai inteiro. Vale sem a flag.
+**Limites:** uma frase como «o mais barato», que as regras não lêem e o classificador de guarda dá por fora de âmbito, não chega ao desempate;
+e uma imagem com botões e mais de 1 024 caracteres sai como antes, porque a base recusa imagem com lista.
+
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
 continuava a cobrar até ao TTL —, e a verificação de confirmação do passo 4 do
@@ -2387,3 +2406,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.35 | 2026-12-23 | KAM-429 | §7-A: as ligações guardadas que morrem paradas trocam-se antes de se usarem, e um reinício do PostgreSQL deixa de custar um turno por ligação |
 | 1.36 | 2026-12-23 | KAM-392 | §7-F: o fora de âmbito do classificador de guarda cede ao que o cliente escreve sobre o carrinho ou a quantidade perguntada, medido em falta em `staging` |
 | 1.37 | 2026-12-24 | KAM-458 | O modo determinístico serve os toques num produto, numa quantidade e no «ver mais»; o texto livre sobre o catálogo continua a receber o menu |
+| 1.38 | 2026-12-24 | KAM-458 | §7-F: o tradutor de escolhas (`escolhas.py`, `opcoes_abertas.py` e `vendedor/perguntas.py`), atrás de flag desligada, e o que sai acima de 1 024 caracteres com botões |

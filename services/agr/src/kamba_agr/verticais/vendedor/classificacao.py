@@ -13,15 +13,18 @@ from collections.abc import Mapping
 from typing import Any
 
 from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
+from ...escolhas import Aberta, Opcao
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import PREFIXO_DE_MAIS
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
+from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
 from .apoio import Dependencias, MOTIVO_PEDIDO, ORIGEM_SEM_DESTINO, _botao_do_turno, _fora_do_ciclo
 from .arestas import INTENCOES
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
+    opcoes_que_o_texto_escolhe,
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
 )
@@ -41,6 +44,7 @@ from .leitura import (
 from .linhas import toque_do_carrinho
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
+from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
 
@@ -57,11 +61,69 @@ async def _chamar_o_classificador(classificador: Any, texto: str, estado: Mappin
     return await _fora_do_ciclo(classificador, texto)
 
 
+async def _com_o_disjuntor(
+    deps: Dependencias, estado: Mapping[str, Any], chamar: Any, *args: Any
+) -> tuple[Any, str | None]:
+    """`(resposta, motivo da falha)` de uma chamada ao modelo, contada no disjuntor do *tenant*.
+
+    **A degradacao a meio do turno, e e o criterio 1 do KAM-037.** O turno **nao** falha e
+    **nao** volta a fila: quem chama segue pelo caminho deterministico e responde no mesmo turno.
+
+    Apanha-se o `ErroDeLlm` e **mais nada**: um erro do checkpointer ou da base sobe, porque
+    nao e degradacao (§14, linha do checkpointer indisponivel). Ver o `degradacao.py`.
+    """
+    tenant_id = estado["tenant_id"]
+    decidido = False
+    try:
+        resposta = await chamar(*args)
+    except ErroDeLlm as erro:
+        decidido = True
+        return None, deps.degradacao.registar_falha(tenant_id, erro)
+    else:
+        decidido = True
+        deps.degradacao.registar_sucesso(tenant_id)
+        return resposta, None
+    finally:
+        # **A tentativa de meio-aberto larga-se se ninguem a julgou**, e e a correccao do achado
+        # C7. O `pode_chamar_o_llm` marcou-a como entregue; se o classificador levantar algo que
+        # **nao** e um `ErroDeLlm` — um erro da base, um defeito nosso —, a excepcao sobe (e bem:
+        # nao e degradacao) mas o disjuntor ficava com a tentativa pendurada pelo prazo da pausa.
+        # Nesse intervalo o `aberto()` e falso, pelo que os turnos nasciam normais e degradavam
+        # aqui com `motivo="breaker"` — um erro que nao e do modelo a produzir turnos degradados
+        # contados como avaria dele.
+        #
+        # O `absolver` e exactamente isto: «a resposta chegou e **nao** diz nada sobre a saude do
+        # backend». Nao toca na contagem.
+        if not decidido:
+            deps.degradacao.absolver(tenant_id)
+
+
 def classify(deps: Dependencias):
     """Linhas 11 a 17: a intencao. Regras primeiro, modelo so se preciso (§15.1)."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        delta = await _intencao(estado)
+        aberta = None
+        botao = _botao_do_turno(estado)
+        if deps.tradutor and botao:
+            contar(deps, estado, pergunta_do_id(botao), "toque")
+            actual = _artigo_a_vista_de_uma_quantidade_antiga(deps, estado, botao)
+            if actual is not None:
+                # KAM-458: a lista e de antes da flag e nao diz de que artigo e. Mostra-se o que
+                # esta a vista, com a lista de agora.
+                estado = dict(estado, botao=actual)
+        elif deps.tradutor and estado.get("input_kind") == "text":
+            aberta = await opcoes_abertas(deps, estado)
+        delta = await _intencao(estado, aberta)
+        if botao and estado.get("botao") != botao and estado.get("botao"):
+            delta = dict(delta, botao=estado["botao"])
+        if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
+            respondida = aberta.de_numeros and delta.get("intent") == "comprar"
+            contar(
+                deps,
+                estado,
+                pergunta_dos_ids([o.id for o in aberta.opcoes]),
+                "escrito" if respondida else "sem_correspondencia",
+            )
         if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
             "intent"
         ) != "encomenda":
@@ -88,7 +150,52 @@ def classify(deps: Dependencias):
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
         return delta
 
-    async def _intencao(estado: dict[str, Any]) -> dict[str, Any]:
+    async def _escolhida(
+        estado: dict[str, Any], opcao: Opcao, como: str
+    ) -> dict[str, Any]:
+        """A resposta escrita vale pelo toque na opcao: o resto do grafo le o id (KAM-458)."""
+        contar(deps, estado, pergunta_do_id(opcao.id), como)
+        tocado = {"botao": opcao.id, "input_kind": "interactive"}
+        return {**await _intencao(dict(estado, **tocado), None), **tocado}
+
+    def _repetir(
+        estado: dict[str, Any], opcoes: tuple[Opcao, ...], como: str
+    ) -> dict[str, Any]:
+        """As opcoes outra vez, sem adivinhar. As de artigo passam pelo `retrieve`, que as le de novo."""
+        contar(deps, estado, pergunta_dos_ids([o.id for o in opcoes]), como)
+        artigos = tuple(o for o in opcoes if pergunta_do_id(o.id) == "resultados")
+        return {
+            "intent": "produto" if artigos else "outro",
+            "escolha_do_turno": {
+                "repetir": tuple(
+                    {"id": o.id, "rotulo": o.rotulo, "detalhe": o.detalhe} for o in artigos or opcoes
+                )
+            },
+        }
+
+    async def _pelo_modelo(
+        estado: dict[str, Any], texto: str, aberta: Aberta
+    ) -> dict[str, Any] | None:
+        """O desempate do modelo, entre as opcoes oferecidas (KAM-458).
+
+        `None` e «nenhum»: segue o caminho de sempre, porque o cliente pode ter mudado de
+        assunto. Se o modelo falha, mostram-se as opcoes outra vez.
+        """
+        escolhida, motivo = await _com_o_disjuntor(
+            deps,
+            estado,
+            _fora_do_ciclo,
+            deps.classificador_de_escolha.escolher,
+            texto,
+            aberta.por_escrito,
+            estado,
+        )
+        if motivo is not None and motivo != MOTIVO_DESTINO:
+            return _repetir(estado, aberta.por_escrito, "prazo")
+        opcao = next((o for o in aberta.por_escrito if o.id == escolhida), None)
+        return None if opcao is None else await _escolhida(estado, opcao, "modelo")
+
+    async def _intencao(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any]:
         botao = _botao_do_turno(estado)
         if botao.startswith(PREFIXO_DE_CONFIRMACAO):
             # **Um botao de confirmacao nunca passa por modelo.** E dinheiro, e
@@ -148,6 +255,12 @@ def classify(deps: Dependencias):
             return {"intent": "produto"}
 
         texto = texto_do_turno
+        achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
+        if achadas:
+            # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.
+            if len(achadas) == 1:
+                return await _escolhida(estado, achadas[0], "escrito")
+            return _repetir(estado, achadas, "ambigua")
         if estado.get("degradado"):
             # KAM-037. **O turno ja nasceu degradado** (disjuntor aberto,
             # contrapressao): nao se vai ao modelo nem para tentar. A intencao
@@ -227,6 +340,17 @@ def classify(deps: Dependencias):
                 return {"intent": "preco_stock", "orcamento": dict(anterior, negociacao=True)}
             if intencao is None:
                 return {"intent": "preco_stock"}
+        if (
+            intencao is None
+            and aberta is not None
+            and aberta.por_escrito
+            and deps.classificador_de_escolha is not None
+            and not _sem_destino(estado)
+            and deps.degradacao.pode_chamar_o_llm(estado["tenant_id"])
+        ):
+            desempatada = await _pelo_modelo(estado, texto, aberta)
+            if desempatada is not None:
+                return desempatada
         if intencao is None and deps.classificador is not None and not _sem_destino(estado):
             tenant_id = estado["tenant_id"]
             if not deps.degradacao.pode_chamar_o_llm(tenant_id):
@@ -235,41 +359,12 @@ def classify(deps: Dependencias):
                 # degrada-se: a pergunta e `pode_chamar_o_llm` e nao «esta
                 # aberto» porque e ela que consome a tentativa de meio-aberto.
                 return _degradar(deps, estado, MOTIVO_BREAKER, botao, texto)
-            decidido = False
-            try:
-                escolhida = await _chamar_o_classificador(deps.classificador, texto, estado)
-            except ErroDeLlm as erro:
-                # **A degradacao a meio do turno, e e o criterio 1.** O turno
-                # **nao** falha e **nao** volta a fila: segue pelo caminho
-                # deterministico e responde no mesmo turno.
-                #
-                # Apanha-se o `ErroDeLlm` e **mais nada**: um erro do
-                # checkpointer ou da base sobe, porque nao e degradacao (§14,
-                # linha do checkpointer indisponivel). Ver o `degradacao.py`.
-                decidido = True
-                motivo = deps.degradacao.registar_falha(tenant_id, erro)
-                if motivo != MOTIVO_DESTINO:
-                    return _degradar(deps, estado, motivo, botao, texto)
-                # KAM-364: sem destino, a intencao e a das regras, como sem a flag.
-                escolhida = None
-            else:
-                decidido = True
-                deps.degradacao.registar_sucesso(tenant_id)
-            finally:
-                # **A tentativa de meio-aberto larga-se se ninguem a julgou**, e
-                # e a correccao do achado C7. O `pode_chamar_o_llm` marcou-a como
-                # entregue; se o classificador levantar algo que **nao** e um
-                # `ErroDeLlm` — um erro da base, um defeito nosso —, a excepcao
-                # sobe (e bem: nao e degradacao) mas o disjuntor ficava com a
-                # tentativa pendurada pelo prazo da pausa. Nesse intervalo o
-                # `aberto()` e falso, pelo que os turnos nasciam normais e
-                # degradavam aqui com `motivo="breaker"` — um erro que nao e do
-                # modelo a produzir turnos degradados contados como avaria dele.
-                #
-                # O `absolver` e exactamente isto: «a resposta chegou e **nao**
-                # diz nada sobre a saude do backend». Nao toca na contagem.
-                if not decidido:
-                    deps.degradacao.absolver(tenant_id)
+            escolhida, motivo = await _com_o_disjuntor(
+                deps, estado, _chamar_o_classificador, deps.classificador, texto, estado
+            )
+            if motivo is not None and motivo != MOTIVO_DESTINO:
+                return _degradar(deps, estado, motivo, botao, texto)
+            # KAM-364: sem destino, a intencao e a das regras, como sem a flag.
             # Um valor fora das nove **nao** entra no estado: o `r_intent`
             # mandava-o a `other` de qualquer maneira, e escrever no estado uma
             # intencao que o dicionario nao tem punha-a a viajar no checkpoint.
@@ -277,6 +372,18 @@ def classify(deps: Dependencias):
         return _com_motivo_de_humano({"intent": intencao or "outro"})
 
     return no
+
+
+def _artigo_a_vista_de_uma_quantidade_antiga(
+    deps: Dependencias, estado: Mapping[str, Any], botao: str
+) -> str | None:
+    """O `opt:` do ultimo artigo, quando o toque e um `qty:{n}` sem `sku` (KAM-458)."""
+    if not botao.startswith(PREFIXO_DE_QUANTIDADE) or botao.count(":") != 1:
+        return None
+    ultima = _ultima_oferta_valida(deps, estado)
+    if ultima is None or not sku_cabe_no_id(ultima["sku"]):
+        return None
+    return f"{PREFIXO_DE_RESULTADO}{ultima['sku']}"
 
 
 def _sem_destino(estado: Mapping[str, Any]) -> bool:

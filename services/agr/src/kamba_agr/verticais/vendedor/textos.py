@@ -42,6 +42,7 @@ from .arestas import (
     PEDIDO_NAO_ENCONTRADO,
     PEDIDO_POR_VERIFICAR,
     PESQUISA_EXPIRADA,
+    QUAL_DAS_OPCOES,
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
     REFERENCIA_EM_FALTA,
@@ -249,6 +250,22 @@ TEXTOS_DO_CARRINHO: Final = {
     ),
 }
 
+#: KAM-458. **Aprovados pelo fundador a 2026-12-24.** So saem com
+#: `KAMBA_TRADUTOR_DE_ESCOLHAS=ligada`. Os quatro primeiros saem por cima da lista de
+#: quantidades, no lugar do `passo_seguinte` e do `quantas_unidades`, que mandavam escrever. A
+#: lista para em dez, e com mais do que isso em stock o texto diz como pedir mais.
+TEXTOS_DAS_ESCOLHAS: Final = {
+    "quantas_na_lista": "Quer encomendar? Escolha na lista quantas unidades.",
+    "quantas_na_lista_ou_mais": (
+        "Quer encomendar? Escolha na lista quantas unidades, ou escreva o número se quiser mais."
+    ),
+    "quantas_do_artigo": "Quantas unidades quer deste artigo? Escolha na lista.",
+    "quantas_do_artigo_ou_mais": (
+        "Quantas unidades quer deste artigo? Escolha na lista, ou escreva o número se quiser mais."
+    ),
+    "qual_das_opcoes": "Não percebi qual quer. Escolha uma destas opções.",
+}
+
 #: O que o `compose` diz por cada aviso. **Uma entrada por valor do dominio
 #: fechado**, e ha ensaio que o prova: um aviso sem frase era um aviso que o
 #: cliente nunca via, e o §6.5 manda explicar.
@@ -330,6 +347,7 @@ FRASE_DO_AVISO: Final = {
     CARRINHO_POR_ACTUALIZAR: TEXTOS_DO_CARRINHO["por_actualizar"],
     ARTIGO_RETIRADO: TEXTOS_DO_CARRINHO["retirado"],
     ARTIGO_RETIRADO_SEM_STOCK: TEXTOS_DO_CARRINHO["retirado_sem_stock"],
+    QUAL_DAS_OPCOES: TEXTOS_DAS_ESCOLHAS["qual_das_opcoes"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta
