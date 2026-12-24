@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **463 tickets atómicos (KAM-001 a KAM-463)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **464 tickets atómicos (KAM-001 a KAM-464)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -56,11 +56,11 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368, KAM-380, KAM-400 – KAM-405, KAM-433, KAM-439 | 28 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212, KAM-355, KAM-356, KAM-385, KAM-386, KAM-413, KAM-415 | 13 | 1 |
 | EPIC-07 Segurança e Conformidade | KAM-065 – KAM-074, KAM-112, KAM-113, KAM-149, KAM-189, KAM-205, KAM-274, KAM-286, KAM-300, KAM-363, KAM-365 | 20 | 0–1 |
-| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344, KAM-366, KAM-367, KAM-370, KAM-371, KAM-421, KAM-422, KAM-423, KAM-424, KAM-428 – KAM-429, KAM-446, KAM-448 – KAM-449, KAM-455, KAM-456, KAM-457, KAM-459, KAM-463 | 65 | 0–1 |
+| EPIC-08 Topologia e Operação | KAM-075 – KAM-085, KAM-187, KAM-188, KAM-242, KAM-249, KAM-257, KAM-259 – KAM-273, KAM-276, KAM-280, KAM-281, KAM-285, KAM-293, KAM-294, KAM-296, KAM-308, KAM-309, KAM-310, KAM-319, KAM-321, KAM-322, KAM-328, KAM-342, KAM-344, KAM-366, KAM-367, KAM-370, KAM-371, KAM-421, KAM-422, KAM-423, KAM-424, KAM-428 – KAM-429, KAM-446, KAM-448 – KAM-449, KAM-455, KAM-456, KAM-457, KAM-459, KAM-463, KAM-464 | 66 | 0–1 |
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339, KAM-410 – KAM-412, KAM-425, KAM-430, KAM-437, KAM-442, KAM-444 | 51 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110, KAM-414 | 12 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-463** | **463** | — |
+| **TOTAL** | **KAM-001 – KAM-464** | **464** | — |
 
 ### 3.2 Fases
 
@@ -480,6 +480,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-457 | A jornada G2 deixa de dar falso alarme no passo «desistencia com rasto» | fix | XS | P2 | 1 | — |
 | KAM-459 | Uma instalação deixa de cortar a compra a meio e de entregar o cliente a uma pessoa | fix | M | P1 | 1 | — |
 | KAM-463 | Um aviso de pagamento recusado ou uma reconciliação falhada passam a dar alerta | chore | S | P2 | 1 | KAM-449 |
+| KAM-464 | Uma cobrança feita durante uma instalação é recuperada | chore | S | P2 | 1 | — |
 
 ### EPIC-09 — Onboarding e Governação
 

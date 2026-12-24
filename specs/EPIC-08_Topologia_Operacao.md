@@ -105,6 +105,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-457](tickets/KAM-457.md) | A jornada G2 deixa de dar falso alarme no passo «desistencia com rasto» | fix | XS | P2 | — |
 | [KAM-459](tickets/KAM-459.md) | Uma instalação deixa de cortar a compra a meio e de entregar o cliente a uma pessoa | fix | M | P1 | — |
 | [KAM-463](tickets/KAM-463.md) | Um aviso de pagamento recusado ou uma reconciliação falhada passam a dar alerta | chore | S | P2 | KAM-449 |
+| [KAM-464](tickets/KAM-464.md) | Uma cobrança feita durante uma instalação é recuperada | chore | S | P2 | — |
 
 ---
 
