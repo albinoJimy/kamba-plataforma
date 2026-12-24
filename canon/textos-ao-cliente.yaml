@@ -429,7 +429,7 @@ textos:
 
   # KAM-400: o meio de pagamento. *Proposta*, por aprovar pelo fundador antes de ligar a
   # `KAMBA_MEIOS_DE_PAGAMENTO` em producao. O `{meio}` e um dos quatro nomes do
-  # `MEIO_POR_EXTENSO` (dicionario §3.99).
+  # `MEIO_POR_EXTENSO` (dicionario §3.100).
   - id: vendedor_meio_qual_meio
     texto: "Como quer pagar? O pedido fica registado quando escolher."
     accao_seguinte: "tocar numa das formas de pagamento da mesma mensagem"

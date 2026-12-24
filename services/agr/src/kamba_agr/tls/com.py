@@ -248,13 +248,16 @@ class ClienteDoCom:
             # o §6.5 manda tratar assim é o `UPSTREAM_TIMEOUT`: um `retry` e
             # depois handoff.
             raise ErroDeBackend(
-                UPSTREAM_TIMEOUT, f"conflito de CAS em {rota}: relê e reavalia"
+                UPSTREAM_TIMEOUT,
+                f"conflito de CAS em {rota}: relê e reavalia",
+                respondeu=True,
             )
         if resposta.estado in (502, 503, 504):
             raise ErroDeBackend(UPSTREAM_DOWN, f"o COM nao respondeu a {rota}")
         raise ErroDeBackend(
             UPSTREAM_DOWN,
             f"resposta inesperada do COM em {rota}: http_{resposta.estado}",
+            respondeu=True,
         )
 
 

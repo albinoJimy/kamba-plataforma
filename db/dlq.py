@@ -77,14 +77,14 @@ JANELA_DA_REPOSICAO_H = 24
 ESTADO_DESCARTADA = "descartada"
 
 #: O que faz uma entrada **Sev1** no alerta (§6.4, criterio 5 do KAM-006):
-#: `payment.*` ou `order.paid`. E so para destacar na listagem.
+#: `payment.*`, `order.paid` ou, desde o KAM-465, `order.created`. E so para destacar na listagem.
 PREFIXO_DE_PAGAMENTO = "payment."
-TIPOS_SEV1 = ("order.paid",)
+TIPOS_SEV1 = ("order.paid", "order.created")
 
 #: Quantos aprovadores distintos o descarte exige.
 #:
 #: **Nao e a mesma pergunta que o Sev1**, e confundir as duas e o erro facil:
-#: `order.paid` e Sev1 no alerta mas nao e `payment.*`, e o criterio 6 do
+#: `order.paid` (e `order.created`) e Sev1 no alerta mas nao e `payment.*`, e o criterio 6 do
 #: KAM-006 pede os dois aprovadores so para `payment.*` («descartar uma entrada
 #: `payment.*` exige 2 aprovadores distintos»). Quem alargar a regra a
 #: `order.paid` muda esta funcao e o teste que a exerce, nao o destaque da
@@ -118,7 +118,7 @@ class ErroDeUso(Exception):
 
 
 def e_sev1(tipo: str) -> bool:
-    """A entrada e Sev1 no alerta? `payment.*` ou `order.paid` (§6.4)."""
+    """A entrada e Sev1 no alerta? `payment.*`, `order.paid` ou `order.created`."""
     return tipo.startswith(PREFIXO_DE_PAGAMENTO) or tipo in TIPOS_SEV1
 
 
@@ -140,6 +140,8 @@ class Entrada:
     tentativas: int
     erro: str
     idade_segundos: int
+    #: O codigo da ultima falha, com a classe se for `desconhecido` (`0112`, KAM-456). `None` nas entradas que o nao tem.
+    ultima_falha: str | None = None
 
     @property
     def sev1(self) -> bool:
@@ -182,7 +184,8 @@ def listar(cursor) -> list[Entrada]:
     """
     cursor.execute(
         "SELECT id, consumer, tipo, tenant_id::text, tentativas, erro, "
-        "       EXTRACT(EPOCH FROM (now() - criado_at))::bigint "
+        "       EXTRACT(EPOCH FROM (now() - criado_at))::bigint, "
+        "       ultima_falha || coalesce(':' || ultima_falha_classe, '') "
         "  FROM platform.events_dlq "
         " WHERE estado = %s "
         " ORDER BY criado_at, id",
@@ -197,6 +200,7 @@ def listar(cursor) -> list[Entrada]:
             tentativas=int(linha[4]),
             erro=linha[5],
             idade_segundos=int(linha[6]),
+            ultima_falha=linha[7],
         )
         for linha in cursor.fetchall()
     ]
@@ -226,11 +230,12 @@ def formatar_listagem(entradas: list[Entrada]) -> list[str]:
             f"{entrada.consumer:<24} "
             f"{entrada.tenant_id:<36} "
             f"{_numa_linha(entrada.erro)}"
+            f"{f' ({entrada.ultima_falha})' if entrada.ultima_falha else ''}"
         )
     sev1 = sum(1 for entrada in entradas if entrada.sev1)
     linhas.append(
         f"{len(entradas)} entrada(s) aberta(s), {sev1} Sev1 "
-        f"(payment.* ou order.paid: cliente que pagou sem confirmacao)"
+        f"(payment.*, order.paid ou order.created: cliente a espera de pagar ou de confirmacao)"
     )
     return linhas
 

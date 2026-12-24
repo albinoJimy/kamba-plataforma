@@ -97,7 +97,10 @@ class TestFalhaPermanente(ComConsumidor):
         self.assertEqual(entrada["event_id"], identificador)
         self.assertEqual(entrada["estado"], "aberta")
         self.assertEqual(entrada["tentativas"], 6, "nao foram 1 + 5")
-        self.assertIn("falha sempre", entrada["erro"])
+        # A classe e o lugar, e nunca a mensagem, que pode citar um cliente (KAM-456).
+        self.assertRegex(
+            entrada["erro"], r"^erro_tecnico:Error em consumidor_runner\.ts:\d+$"
+        )
         # «envelope P0/P1», do criterio: o que fica guardado e o envelope
         # inteiro, e a sua classe de PII e a que o produtor declarou. Um P2 aqui
         # era conteudo sensivel a ficar numa tabela de operacao.
@@ -470,6 +473,24 @@ class TestReprocessar(ComConsumidor):
         self.assertEqual(self.fila.pendentes(self.nome_da_fila(identificador)), 0)
         self.assertEqual(self.efeitos(), 1, "o efeito repetiu-se")
 
+    def test_um_falhado_sem_consumo_nem_entrada_na_dlq_volta_a_fila(self) -> None:
+        """KAM-464: o BullMQ da por falhado, sem chamar o consumidor, o trabalho interrompido duas vezes.
+
+        O estado e o mesmo de uma entrada que nunca se gravou, e e assim que aqui se
+        chega a ele: esperar por duas trancas caducadas levava dois minutos.
+        """
+        identificador = self._mandar_a_dlq()
+        self.cursor.execute("DELETE FROM platform.events_dlq WHERE event_id = %s", (identificador,))
+        self._repor()
+        self.assertEqual(
+            self.fila.pendentes(self.nome_da_fila(identificador)), 1,
+            f"o evento perdido ficou preso no job falhado{self.diagnostico()}",
+        )
+        reparado = self.lancar_consumidor("reparado", KAMBA_CON_EFEITO="conta")
+        self.assertTrue(self.esperar_arranque(reparado), self.diagnostico())
+        self.assertTrue(esperar_por(lambda: self.consumidos() == 1, ESPERA), self.diagnostico())
+        self.assertEqual(self.efeitos(), 1)
+
     def test_uma_passagem_a_mais_nao_entrega_outra_vez_nem_repoe_o_que_voltou_a_falhar(self) -> None:
         """Entre a reposicao e o efeito passa uma escada inteira, e o reconciliador nao pára.
 
@@ -654,6 +675,44 @@ class TestRetencao(ComConsumidor):
         self.assertEqual(
             restantes[0]["estado"], "aberta", "apagou a aberta, que e um efeito por aplicar"
         )
+
+
+class TestMetricasDaDlq(ComConsumidor):
+    """O que as regras de alerta da DLQ leem, contra a tabela (KAM-465)."""
+
+    def _aberta(self, tipo: str, ha: str) -> None:
+        self.cursor.execute(
+            "INSERT INTO platform.events_dlq "
+            "(consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, criado_at) "
+            "VALUES (%s, %s, %s, 1, %s, '{}'::jsonb, 'erro', 6, now() - %s::interval)",
+            (CONSUMER, str(uuid.uuid4()), tipo, self.tenant, ha),
+        )
+
+    def test_uma_resposta_antiga_nao_tem_idade_e_a_nova_tem_a_dela(self) -> None:
+        for _ in range(3):
+            self._aberta("agent.replied", "25 hours")
+        lido = self.metricas_da_dlq()
+        self.assertEqual(lido["evt_dlq_open:agent.replied"], 3)
+        self.assertNotIn("evt_dlq_age_seconds:agent.replied", lido)
+
+        self._aberta("agent.replied", "2 minutes")
+        lido = self.metricas_da_dlq()
+        self.assertEqual(lido["evt_dlq_open:agent.replied"], 4)
+        self.assertAlmostEqual(lido["evt_dlq_age_seconds:agent.replied"], 120, delta=60)
+
+    def test_os_outros_tipos_nao_perdem_o_interesse_e_fechar_cala(self) -> None:
+        self._aberta("order.created", "10 days")
+        self._aberta("order.created", "1 minute")
+        lido = self.metricas_da_dlq()
+        self.assertAlmostEqual(lido["evt_dlq_age_seconds:order.created"], 864_000, delta=60)
+
+        self.cursor.execute(
+            "UPDATE platform.events_dlq SET estado = 'reprocessada', "
+            "resolvido_at = now(), resolvido_por = 'ensaio' WHERE tipo = 'order.created'"
+        )
+        lido = self.metricas_da_dlq()
+        self.assertEqual([c for c in lido if ":" in c], [])
+        self.assertGreater(lido["evt_dlq_read_timestamp_seconds"], 0)
 
 
 if __name__ == "__main__":

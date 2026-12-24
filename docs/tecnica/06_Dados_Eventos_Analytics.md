@@ -268,6 +268,8 @@ CREATE TABLE events_dlq (
   envelope jsonb NOT NULL, erro text NOT NULL, tentativas int NOT NULL,
   estado text NOT NULL DEFAULT 'aberta' CHECK (estado IN ('aberta','reprocessada','descartada')),
   criado_at timestamptz NOT NULL DEFAULT now(), resolvido_at timestamptz, resolvido_por text,
+  ultima_falha text,                                  -- código de lista fechada (dicionário §3.33), KAM-456
+  ultima_falha_classe text,                           -- a classe do erro, só com `desconhecido`
   UNIQUE (consumer, event_id));
 ```
 Política: 6 tentativas com *backoff* (1 s, 5 s, 30 s, 2 min, 10 min) — o doc 11 diz «5 retries»; aqui 1 + 5. Qualquer entrada de `payment.*` ou `order.paid` na DLQ é **Sev1** (cliente que pagou sem confirmação); as restantes alertam se `aberta` > 1 h. Reprocessar é idempotente por construção e **repõe o evento na fila** pelo reconciliador (§6.5); **descartar** um evento `payment.*` exige duas pessoas. A DLQ guarda o envelope (P0/P1 apenas); retenção de 30 dias após resolução.
@@ -285,7 +287,7 @@ WHERE l.ocorrido_em > now() - interval '24 hours' AND l.registado_em < now() - i
   AND l.envelope->'finalidades' ? s.finalidade       -- só quem devia receber (roteamento por finalidade)
   AND c.event_id IS NULL AND d.event_id IS NULL;
 ```
-  A segunda metade traz os pares cujas entradas na DLQ estão **todas** `reprocessada`, sem registo de consumo, dentro de 24 h contadas do `resolvido_at`. Uma entrada `aberta` ou `descartada` trava a reposição. Antes de re-enfileirar larga-se o *job* acabado anterior à resolução, porque o BullMQ ignora o `add` de um `jobId` que ainda conhece.
+  A segunda metade traz os pares cujas entradas na DLQ estão **todas** `reprocessada`, sem registo de consumo, dentro de 24 h contadas do `resolvido_at`. Uma entrada `aberta` ou `descartada` trava a reposição. Antes de re-enfileirar larga-se o *job* acabado anterior à resolução, porque o BullMQ ignora o `add` de um `jobId` que ainda conhece. Num evento perdido larga-se só o *job* **falhado** (KAM-464): um trabalho interrompido a meio duas vezes, pela morte do processo, é dado por falhado pelo BullMQ sem passar pelo consumidor, e por isso sem consumo nem DLQ.
 - **Arquivo `events_log`:** mensal, imutável, base da reconstrução (§11–§12):
 ```sql
 CREATE TABLE events_log (

@@ -61,6 +61,11 @@
  * critério manda reenviar o `queued`, e é o preço de o reenvio existir: sem ele,
  * a mesma morte deixava a resposta perdida em silêncio.
  *
+ * **Só a morte do processo o faz**, e uma base que reinicia conta como tal: a ligação de
+ * operação cai e o processo sai com ela. Uma base que recusa a marca com o processo vivo (uma
+ * tranca que passou o limite, KAM-462) não: o `envioPeloSaida` guarda-a e grava-a antes de
+ * voltar a usar a chave (`./marcas.ts`).
+ *
  * ## Um canal sem credencial é desfecho, e não erro
  *
  * `CanalSemCredencialError` (`./credencial.ts`) chega **antes** de a linha do
@@ -172,6 +177,12 @@ export const CODIGOS_AMBIGUOS: readonly number[] = [CODIGO_SEM_CODIGO, 1, 2];
 /** A espera do reenvio, em segundos: a janela por minuto do *token bucket*. *Proposta*. */
 export const ESPERA_DO_REENVIO_S = 60;
 
+/**
+ * O maior `Retry-After` por que o reenvio espera, em segundos (KAM-462). *Proposta*: uma hora,
+ * para um valor sem sentido da Meta não deixar a resposta por enviar durante dias.
+ */
+export const ESPERA_MAXIMA_DO_REENVIO_S = 3_600;
+
 /** O sufixo da chave do único reenvio. Ver a nota do módulo. */
 export const SUFIXO_DO_REENVIO = ":reenvio";
 
@@ -203,15 +214,16 @@ export class ArteSemLeitorError extends Error {
 
 /**
  * A primeira tentativa não saiu, e sabe-se que não saiu: a resposta reenvia-se
- * uma vez, `ESPERA_DO_REENVIO_S` depois. É um `Adiar` do KAM-006, e não um erro:
+ * uma vez, `ESPERA_DO_REENVIO_S` depois, ou o tempo que a Meta pediu, se for mais. É um `Adiar` do KAM-006, e não um erro:
  * a fila devolve o evento com o atraso dele, e, esgotadas as tentativas, a DLQ
  * diz `adiado_sem_resolver` com o motivo. **Não leva o texto nem a chave**.
  */
 export class ReenvioAdiadoError extends Adiar {
   readonly motivo: string;
 
-  constructor(motivo: string) {
-    super(ESPERA_DO_REENVIO_S, `a resposta nao saiu (${motivo}) e reenvia-se uma vez`);
+  constructor(motivo: string, pedidoS = 0) {
+    const segundos = Math.min(Math.max(ESPERA_DO_REENVIO_S, Math.ceil(pedidoS)), ESPERA_MAXIMA_DO_REENVIO_S);
+    super(segundos, `a resposta nao saiu (${motivo}) e reenvia-se uma vez`);
     this.name = "ReenvioAdiadoError";
     this.motivo = motivo;
   }
@@ -406,7 +418,7 @@ async function enviarUma(bd: ClienteSql, enviar: EnviarResposta, pedido: Pedido)
     return { saiu: false, desfecho: "sem_credencial", motivo: resultado.motivo };
   }
   if (!resultado.ok) {
-    if (naoSaiu(resultado)) throw new ReenvioAdiadoError(resultado.motivo);
+    if (naoSaiu(resultado)) throw new ReenvioAdiadoError(resultado.motivo, resultado.esperarS);
     return { saiu: false, desfecho: eFalha(resultado.motivo) ? "falhou" : "recusada", motivo: resultado.motivo };
   }
   if (resultado.repetido) {

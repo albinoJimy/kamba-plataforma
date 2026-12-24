@@ -27,6 +27,13 @@
  * par com linha **fechada** na DLQ, e o *job* que falhou tem de sair da fila antes de
  * o `addLote` o voltar a pôr, porque o `jobId` é o mesmo.
  *
+ * ## E o que a fila deu por falhado sem ninguém o ver (KAM-464)
+ *
+ * Um processo que morre a meio devolve o trabalho à fila uma vez; à segunda, o BullMQ
+ * dá-o por falhado (`maxStalledCount`, 1 por omissão) sem chamar o consumidor: não há
+ * consumo nem entrada na DLQ. O *job* fica guardado, e sem o largar o `addLote` não
+ * fazia nada.
+ *
  * O efeito não se repete: quem o garante é o `events_consumed`, na transacção do
  * consumo, e não esta passagem.
  *
@@ -138,6 +145,7 @@ export async function reporUmaVez(
   // faz. Um `add` por evento multiplicava as idas à fila pelo número de
   // eventos perdidos — e eles vêm em rajada, por definição.
   const porFila = new Map<string, Trabalho[]>();
+  let largados = 0;
   for (const linha of linhas) {
     const { rows: calculo } = await bd.query(SQL_PARTICAO, [
       linha.tenant_id,
@@ -145,9 +153,11 @@ export async function reporUmaVez(
     ]);
     const particao = Number(calculo[0]?.particao);
     const fila = nomeDaFila(linha.consumer, particao);
-    if (linha.reprocessada_at !== null) {
-      await filas.largarAcabado(fila, linha.event_id, new Date(linha.reprocessada_at));
-    }
+    // Um evento perdido também pode ter o *job* na fila, já falhado (KAM-464): o BullMQ
+    // dá por falhado, sem chamar o consumidor, o trabalho interrompido a meio mais de uma
+    // vez. A época não larga nenhum concluído, só o falhado.
+    const antesDe = new Date(linha.reprocessada_at ?? 0);
+    if (await filas.largarAcabado(fila, linha.event_id, antesDe)) largados += 1;
     const trabalhos = porFila.get(fila) ?? [];
     trabalhos.push({
       jobId: linha.event_id,
@@ -174,6 +184,7 @@ export async function reporUmaVez(
     evento: 'reposicao',
     encontradas: linhas.length,
     repostos,
+    largados,
     filas: porFila.size,
     tentativas: REPETICAO.tentativas,
   });

@@ -144,7 +144,8 @@ Todos os comandos deste ramo: `não verificado` contra produção.
 
 1. **Não martelar.** O módulo de saída repete só os códigos `130429`, `1` e `2`, até
    **4 tentativas** com *backoff* de base 250 ms e o `Retry-After` a mandar
-   (`packages/core-ts/src/outbound/limites.ts`); `131049` e `131047` **não** se
+   (`packages/core-ts/src/outbound/limites.ts`; acima de 60 s, a resposta do assistente
+   sai da fila e volta no tempo pedido); `131049` e `131047` **não** se
    repetem. Não se reenfileira nada à mão por cima disto.
 2. Silenciar os alertas que vão repetir enquanto a causa é externa, **com prazo**:
    ```bash

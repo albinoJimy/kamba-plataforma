@@ -65,8 +65,8 @@ TOTAL = PRECO * QTY
 TECTO = 10 * TOTAL
 
 
-class TestOCircuitoDaPaga(ComConsumidorDePagamentos):
-    """Criterios 5 e 8 do KAM-279."""
+class ComLojaEEncomenda(ComConsumidorDePagamentos):
+    """O `com` de pe, uma loja com stock, e as leituras da encomenda."""
 
     @classmethod
     def _arrancar_processos(cls) -> None:
@@ -197,7 +197,26 @@ class TestOCircuitoDaPaga(ComConsumidorDePagamentos):
         )
         return int(self.cursor.fetchone()[0])
 
-    # ---------------------------------------------------------------- o ensaio
+    def _nao_publicados(self, tenant: str) -> int:
+        self.cursor.execute(
+            "SELECT count(*) FROM platform.events_outbox WHERE tenant_id = %s AND publicado_at IS NULL",
+            (tenant,),
+        )
+        return int(self.cursor.fetchone()[0])
+
+    def _referencia(self, tenant: str, encomenda: str, numero: str) -> None:
+        self._emitir(tenant, encomenda, "payment.reference_issued", {
+            "provider": "proxypay", "referencia": numero, "valor_minor": TOTAL, "currency": "AOA",
+            "expira_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 24 * 3600)),
+        })
+        self.assertTrue(
+            esperar_por(lambda: self._estado(encomenda) == "aguarda_pagamento", PUBLICACAO),
+            f"a referencia nao foi aplicada: {self._fotografia(tenant, encomenda)}{self._registos()}",
+        )
+
+
+class TestOCircuitoDaPaga(ComLojaEEncomenda):
+    """Criterios 5 e 8 do KAM-279."""
 
     def test_da_encomenda_a_paga_e_a_repeticao_nao_muda_nada(self) -> None:
         tenant, contacto = self._loja()
@@ -262,13 +281,6 @@ class TestOCircuitoDaPaga(ComConsumidorDePagamentos):
         time.sleep(PUBLICACAO / 4)
         self.assertEqual(self._fotografia(tenant, encomenda), fim)
         self.assertEqual(self._consumidos(tenant), consumidos)
-
-    def _nao_publicados(self, tenant: str) -> int:
-        self.cursor.execute(
-            "SELECT count(*) FROM platform.events_outbox WHERE tenant_id = %s AND publicado_at IS NULL",
-            (tenant,),
-        )
-        return int(self.cursor.fetchone()[0])
 
 
     def test_a_cobranca_expirada_liberta_e_expira_e_o_tardio_paga(self) -> None:
@@ -340,16 +352,6 @@ class TestOCircuitoDaPaga(ComConsumidorDePagamentos):
         )
         time.sleep(PUBLICACAO / 4)
         self.assertEqual(self._fotografia(tenant, encomenda), fim)
-
-    def _referencia(self, tenant: str, encomenda: str, numero: str) -> None:
-        self._emitir(tenant, encomenda, "payment.reference_issued", {
-            "provider": "proxypay", "referencia": numero, "valor_minor": TOTAL, "currency": "AOA",
-            "expira_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 24 * 3600)),
-        })
-        self.assertTrue(
-            esperar_por(lambda: self._estado(encomenda) == "aguarda_pagamento", PUBLICACAO),
-            f"a referencia nao foi aplicada: {self._fotografia(tenant, encomenda)}{self._registos()}",
-        )
 
     def test_a_paragem_a_meio_nao_deixa_a_reserva_libertada_com_a_encomenda_por_expirar(self) -> None:
         """KAM-289, criterio 2: a libertacao e a transicao na mesma transaccao, contra a base.

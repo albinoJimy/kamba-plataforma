@@ -156,6 +156,8 @@ METRICAS_DO_AGR = ("rota:agr:kamba_agr/app:create_app:GET:/metrics",)
 SONDAS_TS = (
     # KAM-278: o servico de pagamentos, so em `staging`.
     "rota:pay:app:criarApp:GET:/healthz",
+    # KAM-449: as series do consumo do `pay`, de dominios fechados e sem tenant.
+    "rota:pay:app:criarApp:GET:/metrics",
     "rota:com:app:createApp:GET:/healthz",
     "rota:com:payments/arranque:criarApp:GET:/healthz",
     "rota:com:payments/arranque:criarApp:GET:/metrics",

@@ -663,7 +663,7 @@ metricas:
     tipo: histogram
     fonte: services/com/src/payments/metricas.ts
     exposta_por:
-      - com
+      - com-pagamentos
     ajuda: Atraso entre o ocorrido_em do evento de pagamento e o order.paid.
     etiquetas: []
 
@@ -683,7 +683,7 @@ metricas:
     tipo: counter
     fonte: services/com/src/payments/metricas.ts
     exposta_por:
-      - com
+      - com-pagamentos
     ajuda: Sinais do motor de anomalias de pagamento, por regra.
     etiquetas:
       - nome: regra
@@ -826,11 +826,12 @@ metricas:
   - nome: outbound_window_closed_total
     tipo: counter
     fonte: packages/core-ts/src/outbound/metricas.ts
-    # O consumidor (respostas do AGR) e a entrada (avisos do gate); o HND
-    # tambem a expoe, mas so corre em `staging` e nao tem *scrape*.
+    # O consumidor (respostas do AGR), a entrada (avisos do gate) e o HND (os
+    # avisos da passagem e as respostas de um colega), que so tem *scrape* desde o KAM-449.
     exposta_por:
       - consumidor
       - entrada
+      - worker-canal-hnd
     ajuda: >-
       Envios recusados antes ou depois da chamada, por motivo. Inclui o
       WINDOW_CLOSED, que nao gasta chamada HTTP, e o SEND_FAILED, cada
@@ -842,11 +843,46 @@ metricas:
       - nome: motivo
         cardinalidade_maxima: 11
 
+  # ------------------------------------------------- a fila de mortos (KAM-465)
+  #
+  # Lidas da `platform.events_dlq` pelo lider do `consumidor`, de 5 em 5 min. O
+  # `tipo` e a familia.verbo do evento, com o tecto do codigo (`MAXIMO_DE_TIPOS`).
+  - nome: evt_dlq_open
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Entradas abertas na fila de mortos, por tipo de evento.
+    etiquetas:
+      - nome: tipo
+        cardinalidade_maxima: 64
+
+  - nome: evt_dlq_age_seconds
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: >-
+      Idade da entrada aberta mais antiga ainda por tratar, por tipo de evento.
+      Uma resposta com mais de 24 h nao conta.
+    etiquetas:
+      - nome: tipo
+        cardinalidade_maxima: 64
+
+  - nome: evt_dlq_read_timestamp_seconds
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Hora Unix da ultima leitura da fila de mortos.
+    etiquetas: []
+
   - nome: reply_suppressed_total
     tipo: counter
     fonte: packages/core-ts/src/modos/metricas.ts
     exposta_por:
       - consumidor
+      - worker-canal-hnd
     ajuda: Respostas do bot que o guarda calou, por motivo.
     etiquetas:
       - nome: motivo
@@ -879,8 +915,9 @@ series_do_criterio_2:
     metricas: []
     nota: >-
       `outbound_sent_total{kind}` existe em
-      `packages/core-ts/src/outbound/metricas.ts` e **nenhum servico importa o
-      modulo** (medido). Credor: o ticket que ligar o estagio de saida (KAM-015).
+      `packages/core-ts/src/outbound/metricas.ts`, e o `/metrics` do consumidor,
+      da entrada e do HND serve-a. Falta declara-la em `metricas`, com o dominio
+      do `kind`, antes de uma regra ou um painel a citar.
 
   - serie: latencia de ingress
     estado: exposta
@@ -923,15 +960,17 @@ series_do_criterio_2:
     metricas:
       - agr_handoff_total
     nota: >-
-      O lado do AGR. O `hnd_handoff_total` do modulo `hnd` continua sem servico
-      que o importe.
+      O lado do AGR. O `hnd_handoff_total`, do lado do HND, e servido pelo
+      `worker-canal-hnd` e raspado desde o KAM-449 (`job` `hnd`), sem regra nem
+      painel que o leia.
 
   - serie: callbacks (ok/falhados/reconciliados)
-    estado: declarada_nao_exposta
+    estado: inexistente
     metricas: []
     nota: >-
-      `hnd_callback_rejeitado_total{motivo}` existe e o modulo `hnd` nao e
-      importado por nenhum servico. «Reconciliados» nao tem metrica nenhuma.
+      Os do facilitador e os «reconciliados» nao tem metrica nenhuma: o `pay` so
+      os escreve no registo. Os do Chatwoot sao outra serie, o
+      `hnd_callback_rejeitado_total{motivo}`, raspada desde o KAM-449.
 
   - serie: custo LLM
     estado: declarada_nao_exposta
@@ -986,7 +1025,8 @@ series_do_criterio_2:
 
 # ------------------------------------------------- regras que faltam escrever
 #
-# Oito das doze regras do `docs/tecnica/09` §9.2 **nao se escrevem hoje**, e a
+# Sete das doze regras do `docs/tecnica/09` §9.2 **nao se escrevem hoje** (a da
+# DLQ de `payment.*` escreveu-a o KAM-465), e a
 # razao e sempre a mesma: nao ha metrica que o processo sirva.
 #
 # **Nao se escrevem como YAML inerte de proposito.** Uma regra sobre uma serie
@@ -998,41 +1038,27 @@ series_do_criterio_2:
 # ignorar o painel».
 
 regras_por_escrever:
-  - alerta: DLQ de payment.* (qualquer entrada aberta)
-    severidade: P1
-    runbook: RB-K02
-    falta: >-
-      a serie existe (`evt_dlq_open{tipo="payment.confirmed"}`, servida pelo
-      publicador do worker-canal) e a classificacao Sev1 tambem (o prefixo
-      `payment.` esta nos PREFIXOS_SEV1 do dlq.ts, e o criterio 7 do KAM-055
-      exige o alerta); o que falta e a **regra**, que e deste ficheiro e nao do
-      consumidor
-    credor: KAM-080
-
   - alerta: callbacks (falhas HMAC > 3/h ou pagamento por reconhecer)
     severidade: P1
     runbook: RB-K02
-    falta: hnd_callback_rejeitado_total sem servico que a sirva
-    credor: o ticket que ligar o modulo hnd
+    falta: >-
+      um contador no `pay`, que recusa o callback do facilitador (`hmac_invalido`)
+      e falha a reconciliacao so no registo. O `hnd_callback_rejeitado_total`, que
+      esta nota nomeava, e dos callbacks do Chatwoot e nao dos pagamentos
+    credor: KAM-463
 
   - alerta: sinal de anomalia de pagamento com severidade >= 3
     severidade: P1
     runbook: RB-K02
     falta: >-
-      a serie existe e e **servida** — o `fraud_signals_total{regra}` sai no
-      `/metrics` do processo de pagamentos do COM —, e o que lhe falta e ser
-      **alcancavel**: o `scrape_config` do `com` aponta para a 3002 (medido em
-      `infra/compose/prometheus/prometheus.yml`) e aquele processo serve na
-      3013. E a mesma lacuna que o `com_payment_to_paid_seconds` do KAM-055 tem,
-      e esta registada no `specs/EPIC-08` com credor KAM-080.
-      **E ha uma segunda falta, e e a que vem primeiro:** nenhum processo corre o
+      a serie existe, e **servida** e, desde o KAM-449, raspada (`job`
+      `com_pagamentos`). **O que falta e quem a encha:** nenhum processo corre o
       motor. As quatro camadas estao medidas — o motor, a porta de escrita, o
       contador servido e a raiz de composicao — e falta o condutor, um *job* que
       chame o `correrMotorDeAnomalias` por tenant. Isto e, as oito series saem a
-      zero hoje por falta de **produtor** e nao de alcance, e corrigir o alvo
-      sozinho nao as enche. Escrever a regra agora produzia um alerta sobre uma
-      serie que ninguem raspa **e** que ninguem alimenta — que este ficheiro
-      trata por pior do que a ausencia dele. Nasce no dia em que houver os dois.
+      zero por falta de **produtor**. Escrever a regra agora produzia um alerta
+      sobre uma serie que ninguem alimenta — que este ficheiro trata por pior do
+      que a ausencia dele.
     credor: KAM-080
 
   - alerta: orfao de pagamento aberto ha mais de 24 h

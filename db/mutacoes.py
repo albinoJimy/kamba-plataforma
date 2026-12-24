@@ -404,6 +404,11 @@ REV_ZONAS_DE_ENTREGA = _revisao_por_glob("*_zonas_de_entrega.py")
 REV_PONTOS_DE_LEVANTAMENTO = _revisao_por_glob("*_pontos_de_levantamento.py")
 REV_MEIO_DE_PAGAMENTO = _revisao_por_glob("*_meio_de_pagamento.py")
 REV_DEVOLUCOES = _revisao_por_glob("*_devolucoes_e_extracto.py")
+#: KAM-456: a coluna do codigo da ultima falha, por *glob* pela mesma razao.
+REV_ULTIMA_FALHA = _revisao_por_glob("*_ultima_falha_na_dlq.py")
+FALHA_PY = "libs/py-core/src/kamba_core/eventos/falha.py"
+FALHA_TS = "packages/core-ts/src/eventos/falha.ts"
+IDX_ENTREGA = "libs/py-core/src/kamba_core/idx/entrega.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -2123,8 +2128,11 @@ MUTACOES = [
     # KAM-429: as tres camadas do «Reprocessar». Qualquer delas a menos e a ferramenta
     # volta a fechar uma entrada sem o evento voltar, ou a repor o que nao devia.
     ("reconciliador: o job que foi a DLQ fica e engole a reposicao", EV_RECON,
-     "    if (linha.reprocessada_at !== null) {",
-     "    if (false) {", CONSUMO),
+     "    if (await filas.largarAcabado(fila, linha.event_id, antesDe)) largados += 1;",
+     "    void antesDe;", CONSUMO),
+    ("reconciliador: o falhado sem entrada na DLQ prende o evento perdido", EV_RECON,
+     "    if (await filas.largarAcabado(fila, linha.event_id, antesDe)) largados += 1;",
+     "    if (linha.reprocessada_at !== null && (await filas.largarAcabado(fila, linha.event_id, antesDe))) largados += 1;", CONSUMO),
     ("filas: o job falhado sem entrada na DLQ trava a reposicao", EV_FILAS,
      '    if (estado === "completed" && job.timestamp >= antesDe.getTime()) return false;',
      "    if (job.timestamp >= antesDe.getTime()) return false;", CONSUMO),
@@ -2140,6 +2148,9 @@ MUTACOES = [
     ("reconciliador: o reprocessado que ja teve efeito volta a fila", EV_CONSULTAS_CONSUMO,
      "                      WHERE c.consumer = r.consumer AND c.event_id = r.event_id)",
      "                      WHERE false)", CONSUMO),
+    ("dlq: uma resposta antiga mantem o alerta ligado para sempre", EV_CONSULTAS_CONSUMO,
+     "           WHERE tipo <> $1::text OR criado_at > now() - make_interval(hours => $2::int)",
+     "           WHERE $1::text IS NOT NULL AND $2::int > 0", CONSUMO),
     ("reconciliador: o evento reposto perde o tenant", EV_RECON,
      "        tenant_id: linha.tenant_id,\n",
      "", CONSUMO),
@@ -5316,8 +5327,8 @@ MUTACOES = [
      'ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")',
      AGR_UNIT),
     ('eventos_agr: o contacto que falha volta a subir do entregar', AG_EVT_CONSUMO,
-     "            except Exception:\n                return await self._falhou(consumidor, envelope, entrega)\n        thread_id",
-     "            except ZeroDivisionError:\n                return await self._falhou(consumidor, envelope, entrega)\n        thread_id",
+     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
+     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
      AGR_UNIT),
     ('eventos_agr: o template volta a levar o ponto do tipo', AG_EVT_HANDLERS,
      '    return tipo.replace(".", "_")',
@@ -5678,9 +5689,34 @@ MUTACOES = [
     # deixa ver a janela: «cada instrução do Saida corre numa transacção sua,
     # com o tenant local, e nunca de sessão».
     ('resposta: o Saida corre sem o tenant', RESPOSTA_ENVIO,
-     '        bd: comTenantPorInstrucao(ligacao, pedido.tenantId),\n',
-     '        bd: ligacao,\n',
+     '      const bd = comTenantPorInstrucao(ligacao, pedido.tenantId);\n',
+     '      const bd = ligacao;\n',
      SAIDA),
+    # KAM-462. Os limites de tempo do envio, e o que impede que eles repitam uma
+    # mensagem: grupo «o envio tem fim (KAM-462)».
+    ('envio: o consumidor deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  lock_timeout: 5_000,\n', '  lock_timeout: 0,\n', SAIDA),
+    ('envio: a tranca da conversa perde o prazo proprio', RESPOSTA_ENVIO,
+     '      if (texto !== SQL_TRANCAR_CONVERSA) return',
+     '      if (texto !== "") return', SAIDA),
+    ('envio: o prazo da conversa fica para as outras trancas', RESPOSTA_ENVIO,
+     '      await ligacao.query(SQL_REPOR_A_TRANCA);\n', '', SAIDA),
+    ('envio: a chave com a marca por gravar volta a enviar', RESPOSTA_ENVIO,
+     '      await o.marcas?.gravar(bd, pedido.tenantId, pedido.idempotencyKey);\n', '', SAIDA),
+    ('envio: a marca recusada perde-se', RESPOSTA_ENVIO,
+     '                o.marcas?.guardar(marca);\n', '', SAIDA),
+    ('envio: a recusa da marca volta a ser um envio falhado', 'packages/core-ts/src/outbound/adapter.ts',
+     '      if (this.#aoNaoGravar === undefined) throw erro;\n', '      throw erro;\n', SAIDA),
+    ('envio: a marca desiste-se', 'packages/core-ts/src/resposta/marcas.ts',
+     'esperas[Math.min(vez, esperas.length - 1)]', 'esperas[vez]', SAIDA),
+    ('envio: o Retry-After longo volta a prender a fila', RESPOSTA_ENVIO,
+     '        maximoDoRetryAfterS: MAXIMO_DO_RETRY_AFTER_S,\n', '', SAIDA),
+    ('envio: o reenvio ignora o tempo que a Meta pediu', 'packages/core-ts/src/resposta/efeito.ts',
+     'new ReenvioAdiadoError(resultado.motivo, resultado.esperarS)',
+     'new ReenvioAdiadoError(resultado.motivo)', SAIDA),
+    ('envio: a transaccao parada corta um envio lento', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  idle_in_transaction_session_timeout: 1_800_000,\n',
+     '  idle_in_transaction_session_timeout: 1_000,\n', SAIDA),
     # A separacao por `kind` e a mitigacao que o §9.2 nomeia para a coincidencia
     # de valores: com o `stock` aqui, o stock de um produto sustenta o preco de
     # outro.
@@ -7149,6 +7185,7 @@ MUTACOES = [
      "        if entrega.tentativas >= TENTATIVAS:\n            await self._dlq.abrir(\n"
      "                consumidor=consumidor.nome,\n                envelope=envelope,\n"
      "                motivo=TENTATIVAS_ESGOTADAS,\n                tentativas=entrega.tentativas,\n"
+     "                ultima_falha=codigo_da_falha(erro),\n"
      "            )\n            return self._contado_so(\"para_dlq\")\n"
      "        self._contado_so(\"adiado\")\n        raise EntregaPorRepetir(\n"
      "            atraso_da_tentativa_do_consumidor(entrega.tentativas), \"falhou\"\n        )",
@@ -9807,6 +9844,50 @@ MUTACOES = [
      '    ("chr", "tenant.suspended", "1", "transacao", "false"),\n',
      "",
      "tests"),
+    # ------------------------------------------------------------- KAM-456
+    #
+    # A entrada volta a dizer so `tentativas_esgotadas`: `test_seis_falhas_por_falta_de_conversa`.
+    ("ultima falha: o agr deixa de a guardar", AG_EVT_CONSUMO,
+     "                ultima_falha=codigo_da_falha(erro),\n",
+     "",
+     AGR_UNIT),
+    # O mesmo no indice: `test_a_entrada_diz_a_causa_da_ultima_tentativa`.
+    ("ultima falha: o idx deixa de a guardar", IDX_ENTREGA,
+     "                ligacao, envelope, MOTIVO_TENTATIVAS_ESGOTADAS, entrega.tentativas, falha\n",
+     "                ligacao, envelope, MOTIVO_TENTATIVAS_ESGOTADAS, entrega.tentativas\n",
+     PYCORE_UNIT),
+    # A mensagem no lugar da classe: `test_o_desconhecido_leva_a_classe_e_nunca_a_mensagem`.
+    ("ultima falha: o desconhecido leva a mensagem", FALHA_PY,
+     "    return str(codigo_com_classe(DESCONHECIDO, type(origem).__name__))",
+     '    return f"{DESCONHECIDO}:{erro}"',
+     PYCORE_UNIT),
+    # O `NotificacaoIndisponivel` no lugar do defeito: `test_a_classe_e_a_da_origem`.
+    ("ultima falha: a classe e a de quem embrulha", FALHA_PY,
+     "        origem = actual\n",
+     "",
+     PYCORE_UNIT),
+    # Um 401 do COM manda reprocessar em vao: `test_pelo_cliente_verdadeiro`.
+    ("ultima falha: uma resposta recusada passa por COM em baixo",
+     "services/agr/src/kamba_agr/eventos/encomenda.py",
+     " and not erro.respondeu\n",
+     "\n",
+     AGR_UNIT),
+    # Um COM em baixo le-se como uma recusa dele: `test_os_dois`.
+    ("ultima falha: o COM em baixo passa por recusa", "services/agr/src/kamba_agr/eventos/encomenda.py",
+     "            classe = EncomendaSemResposta if em_baixo else EncomendaPorLer",
+     "            classe = EncomendaPorLer",
+     AGR_UNIT),
+    # Os consumidores em TypeScript voltam a gravar a mensagem do erro:
+    # `test_um_handler_que_falha_sempre_abre_uma_entrada_com_seis_tentativas`.
+    ("ultima falha: o TypeScript volta a gravar a mensagem", FALHA_TS,
+     "  let texto = String(codigoComClasse(ERRO_TECNICO, classeDe(erro)));",
+     "  let texto = String(erro);",
+     CONSUMO),
+    # A coluna aceita texto livre: `test_a_coluna_recusa_uma_mensagem_um_telefone_e_uma_referencia`.
+    ("ultima falha: a classe aceita qualquer texto", REV_ULTIMA_FALHA,
+     "                       AND ultima_falha_classe ~ '^[A-Za-z_][A-Za-z0-9_]{0,63}$'))",
+     "                       AND true))",
+     AGR),
 ]
 
 
@@ -10671,6 +10752,7 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-284, pela mesma razao de sempre: sem esta linha as mutacoes da
     # referencia e do aviso de paga sobreviviam com a suite verde.
     "test_referencia_ao_cliente",
+    "test_ultima_falha",
     # KAM-143, pela mesma razao de sempre: sem estas linhas, mais de
     # vinte mutacoes (`orc:`, `saida:`, `pm:`, `KAM-364:`, a tranca perdida do
     # checkpointer e a quantidade da KAM-426) sobreviviam.
@@ -10730,6 +10812,9 @@ MODULOS_DO_PYCORE_UNIT = (
     "test_tenant_guard",
     # KAM-250: o gravador do projecto das chaves virtuais.
     "test_secrets_escrita",
+    # KAM-456: o codigo da ultima falha, e a entrada que o IDX abre com ele.
+    "test_eventos_falha",
+    "test_idx_entrega",
 )
 
 

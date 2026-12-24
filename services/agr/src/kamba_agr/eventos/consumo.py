@@ -82,6 +82,11 @@ from kamba_core.eventos import (
     consumir,
 )
 from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
+from kamba_core.eventos.falha import (
+    ENVELOPE_EM_FALTA,
+    PRECONDICAO_POR_CUMPRIR,
+    codigo_da_falha,
+)
 from kamba_core.eventos.contratos import (
     PayloadInvalidoError,
     TipoDesconhecidoError,
@@ -568,6 +573,7 @@ class ConsumidorDeEventos:
                             tenant_id=entrega.tenant_id,
                             motivo=TENTATIVAS_ESGOTADAS,
                             tentativas=entrega.tentativas,
+                            ultima_falha=ENVELOPE_EM_FALTA,
                         )
                     return None
                 self._contado_so("adiado")
@@ -682,8 +688,8 @@ class ConsumidorDeEventos:
             # leitura que falha segue a escada, como um contacto por resolver.
             try:
                 encomenda = await asyncio.to_thread(self._ler_encomenda, envelope)
-            except Exception:
-                return await self._falhou(consumidor, envelope, entrega)
+            except Exception as erro:
+                return await self._falhou(consumidor, envelope, entrega, erro)
             if da_referencia and handlers.referencia_adiada(envelope, encomenda):
                 # O atraso e o da escada do §6.4, e nao o de omissao: o COM pode
                 # estar ele proprio a recuar na sua escada, e cinco esperas de
@@ -705,8 +711,8 @@ class ConsumidorDeEventos:
                 contact_id = await asyncio.to_thread(
                     handlers.contacto_do_evento, envelope, self._contactos
                 )
-            except Exception:
-                return await self._falhou(consumidor, envelope, entrega)
+            except Exception as erro:
+                return await self._falhou(consumidor, envelope, entrega, erro)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
@@ -804,8 +810,8 @@ class ConsumidorDeEventos:
                 tentativas=entrega.tentativas,
             )
             return self._contado_so("para_dlq")
-        except Exception:
-            return await self._falhou(consumidor, envelope, entrega)
+        except Exception as erro:
+            return await self._falhou(consumidor, envelope, entrega, erro)
 
         if resultado.desfecho == "aplicado":
             self._medir_lag(consumidor, envelope)
@@ -967,15 +973,22 @@ class ConsumidorDeEventos:
                 envelope=envelope,
                 motivo=TENTATIVAS_ESGOTADAS,
                 tentativas=entrega.tentativas,
+                ultima_falha=PRECONDICAO_POR_CUMPRIR,
             )
             return self._contado_so("para_dlq")
         self._contado_so("adiado")
         raise EntregaPorRepetir(atraso_ms, "adiado")
 
     async def _falhou(
-        self, consumidor: Consumidor, envelope: Envelope, entrega: Entrega
+        self,
+        consumidor: Consumidor,
+        envelope: Envelope,
+        entrega: Entrega,
+        erro: Exception,
     ) -> str:
         """Qualquer outro erro: recua pela escada e, esgotada, abre a DLQ.
+
+        A entrada leva o **codigo** do erro (KAM-456), e nunca a mensagem dele.
 
         **O atraso vem da escada do §6.4 e nao do erro.** Quem o calcula e o
         `atraso_da_tentativa_do_consumidor` do KAM-006, com a tentativa em curso;
@@ -987,6 +1000,7 @@ class ConsumidorDeEventos:
                 envelope=envelope,
                 motivo=TENTATIVAS_ESGOTADAS,
                 tentativas=entrega.tentativas,
+                ultima_falha=codigo_da_falha(erro),
             )
             return self._contado_so("para_dlq")
         self._contado_so("adiado")

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.216"
+versao_dicionario: "1.218"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1802,9 +1802,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Fila de mortos"
-    canonico: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+    canonico: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     literais:
-      - "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+      - "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     nomes:
       - "events_dlq"
       - "id"
@@ -1820,7 +1820,11 @@ entradas:
       - "criado_at"
       - "resolvido_at"
       - "resolvido_por"
+      - "ultima_falha"
+      - "ultima_falha_classe"
     nomes_nota:
+      - "ultima_falha"
+      - "ultima_falha_classe"
       - "estado"
       - "aberta"
       - "reprocessada"
@@ -9042,6 +9046,61 @@ entradas:
     nomes_nota:
       - "events_dlq.erro"
       - "tentativas_esgotadas"
+    variantes_literais: []
+  - seccao: "3.33"
+    conceito: "Código da última falha de uma entrada da DLQ"
+    canonico: "events_dlq.ultima_falha ∈ {sem_conversa, sem_contacto, sem_marcacao, referencia_recusada, precondicao_por_cumprir, envelope_em_falta, base_indisponivel, base_recusou, servico_indisponivel, servico_recusou, desconhecido}"
+    literais:
+      - "events_dlq.ultima_falha"
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    nomes:
+      - "events_dlq.ultima_falha"
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    nomes_nota:
+      - "tentativas_esgotadas"
+      - "desconhecido"
+      - "ultima_falha_classe"
+      - "CHECK"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_"
+    variantes_literais: []
+  - seccao: "3.33"
+    conceito: "Erro técnico guardado pelos consumidores em TypeScript"
+    canonico: "erro_tecnico, com a classe, o SQLSTATE e o lugar"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "events_dlq.erro"
+      - "evt_acoes"
+      - "erro_tecnico"
+      - "Classe"
+      - "sqlstate"
+      - "c"
+      - "digo"
+      - "em"
+      - "ficheiro"
+      - "linha"
     variantes_literais: []
   - seccao: "3.33"
     conceito: "Ciclo da reindexação"
@@ -27624,6 +27683,29 @@ entradas:
       - "Key"
     variantes_literais: []
   - seccao: "3.99"
+    conceito: "Idade da entrada aberta mais antiga"
+    canonico: "evt_dlq_age_seconds"
+    literais:
+      - "evt_dlq_age_seconds"
+    nomes:
+      - "evt_dlq_age_seconds"
+    nomes_nota:
+      - "tipo"
+      - "evt_dlq_open"
+      - "criado_at"
+      - "events_dlq"
+      - "agent.replied"
+    variantes_literais: []
+  - seccao: "3.99"
+    conceito: "Última leitura da fila de mortos"
+    canonico: "evt_dlq_read_timestamp_seconds"
+    literais:
+      - "evt_dlq_read_timestamp_seconds"
+    nomes:
+      - "evt_dlq_read_timestamp_seconds"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.100"
     conceito: "Meio de pagamento"
     canonico: "{transferencia, multicaixa_express, numerario_loja, numerario_entrega}"
     literais:
@@ -27640,7 +27722,7 @@ entradas:
       - "transferencia"
       - "multicaixa_express"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Meio cobrado em método"
     canonico: "transferencia → manual, multicaixa_express → referencia, numerário → cod"
     literais:
@@ -27657,7 +27739,7 @@ entradas:
       - "cod"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Meios que a plataforma oferece"
     canonico: "COM_MEIOS_DE_PAGAMENTO"
     literais:
@@ -27666,7 +27748,7 @@ entradas:
       - "COM_MEIOS_DE_PAGAMENTO"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Interruptor dos meios no Vendedor"
     canonico: "KAMBA_MEIOS_DE_PAGAMENTO"
     literais:
@@ -27679,7 +27761,7 @@ entradas:
       - "KAMBA_TRADUTOR_DE_ESCOLHAS"
       - "KAMBA_JORNADA_DO_VENDEDOR"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Meios que a loja activa"
     canonico: "pagamento.transferencia, pagamento.multicaixa_express, pagamento.numerario_loja, pagamento.numerario_entrega"
     literais:
@@ -27695,7 +27777,7 @@ entradas:
     nomes_nota:
       - "NOT_FOUND"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Meio activo"
     canonico: "—"
     literais: []
@@ -27704,7 +27786,7 @@ entradas:
       - "numerario_entrega"
       - "suspenso"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "O meio na encomenda"
     canonico: "orders_mirror.meio_pagamento"
     literais:
@@ -27714,7 +27796,7 @@ entradas:
     nomes_nota:
       - "kamba_app"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "O meio no pedido ao COM"
     canonico: "com_meios, meio_pagamento"
     literais:
@@ -27732,7 +27814,7 @@ entradas:
       - "draft_hash"
       - "intent_key"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Porque um meio não serve"
     canonico: "{meio_inactivo, loja_sem_meios, pagamento_em_curso}"
     literais:
@@ -27748,7 +27830,7 @@ entradas:
       - "VALIDATION_ERROR"
       - "meios"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Rota do meio de uma encomenda"
     canonico: "POST /internal/change-payment-method"
     literais: []
@@ -27763,7 +27845,7 @@ entradas:
       - "mudou"
       - "NOT_FOUND"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Mudança de meio emitida"
     canonico: "order.payment_method_changed, com order_id e meio"
     literais:
@@ -27777,7 +27859,7 @@ entradas:
     nomes_nota:
       - "pay"
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "O meio no carrinho do Vendedor"
     canonico: "cart.meios, cart.encomenda_id"
     literais:
@@ -27788,7 +27870,7 @@ entradas:
       - "cart.encomenda_id"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.99"
+  - seccao: "3.100"
     conceito: "Avisos do meio"
     canonico: "MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL"
     literais:
@@ -28150,8 +28232,10 @@ tabelas:
       - "criado_at"
       - "resolvido_at"
       - "resolvido_por"
+      - "ultima_falha"
+      - "ultima_falha_classe"
     aberta: false
-    assinatura: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por)"
+    assinatura: "events_dlq(id, consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, estado, criado_at, resolvido_at, resolvido_por, ultima_falha, ultima_falha_classe)"
     seccao: "3.5"
     conceito: "Fila de mortos"
   - nome: "evt_dlq_aprovacoes"
@@ -30532,6 +30616,22 @@ dominios:
       - "ritmo"
     seccao: "3.31"
     conceito: "Desfecho da admissao do turno"
+    so_no_registo: false
+  - coluna: "events_dlq.ultima_falha"
+    valores:
+      - "sem_conversa"
+      - "sem_contacto"
+      - "sem_marcacao"
+      - "referencia_recusada"
+      - "precondicao_por_cumprir"
+      - "envelope_em_falta"
+      - "base_indisponivel"
+      - "base_recusou"
+      - "servico_indisponivel"
+      - "servico_recusou"
+      - "desconhecido"
+    seccao: "3.33"
+    conceito: "Código da última falha de uma entrada da DLQ"
     so_no_registo: false
   - coluna: "state.intent"
     valores:

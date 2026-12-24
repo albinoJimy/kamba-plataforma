@@ -328,6 +328,20 @@ describe("callback: o que o 2xx nao pode perder", () => {
     assert.deepEqual(cena.m.base.eventos.filter((e) => e === "payment.confirmed"), ["payment.confirmed"]);
   });
 
+  it("o aviso que so chega depois de a reconciliacao pagar (KAM-464): 200, duplicado, um facto so", async () => {
+    cena = await preparar();
+    const corpo = pagar(cena, "700000022");
+    await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: () => undefined }).volta();
+    assert.equal(recebidos(cena), 1);
+    const fim = cena.proximo();
+    const resposta = await cena.enviar(corpo);
+    assert.equal(resposta.status, 200);
+    await fim;
+    assert.deepEqual(cena.entregas.map((e) => e.estado), ["duplicado"]);
+    assert.equal(recebidos(cena), 1);
+    assert.deepEqual(cena.m.base.eventos.filter((e) => e === "payment.confirmed"), ["payment.confirmed"]);
+  });
+
   it("a outra via escreveu primeiro (23505): o worker repete uma vez e sai duplicado", async () => {
     cena = await preparar();
     const base = cena.m.base;

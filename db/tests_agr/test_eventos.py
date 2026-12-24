@@ -30,6 +30,7 @@ import uuid
 from pathlib import Path
 
 import ligacao
+from pg8000.dbapi import DatabaseError
 from tests import factories
 from tests_agr.base import ComAgr
 
@@ -47,6 +48,7 @@ from kamba_agr.eventos.consultas import (  # noqa: E402
     TECTO_DA_ESPERA_S,
 )
 from kamba_core.eventos.consumo import SQL_MARCAR_CONSUMIDO  # noqa: E402
+from kamba_core.eventos.falha import CODIGOS_DA_FALHA, colunas_da_falha  # noqa: E402
 
 #: O consumidor do Vendedor. Em constante e nao escrito em cada ensaio: e a
 #: primeira metade da chave das duas tabelas, e um nome diferente por engano
@@ -137,6 +139,7 @@ class ComEventos(ComAgr):
         event_id: str,
         erro: str = "versao_desconhecida",
         tentativas: int = 1,
+        ultima_falha: str | None = None,
     ) -> int:
         cursor = conexao.cursor()
         try:
@@ -152,6 +155,7 @@ class ComEventos(ComAgr):
                     json.dumps({"id": event_id, "tipo": "payment.confirmed"}),
                     erro,
                     tentativas,
+                    *colunas_da_falha(ultima_falha),
                 ),
             )
             linhas = cursor.rowcount
@@ -304,6 +308,45 @@ class TestADlqAbreEReentra(ComEventos):
             self.abrir_dlq(conexao, tenant_id=conversa.tenant_id, event_id=evento), 1
         )
         self.assertEqual(self.contar("events_dlq", evento), 2)
+
+    def test_todos_os_codigos_da_ultima_falha_entram_na_coluna(self) -> None:
+        """KAM-456: o `CHECK` da `0112` aceita a lista inteira e a classe do desconhecido."""
+        conversa = self.criar_conversa()
+        conexao = self.ligar("app")
+        for codigo in (*CODIGOS_DA_FALHA, "desconhecido:OAuth2Error", None):
+            with self.subTest(codigo=codigo):
+                evento = self.novo_evento()
+                self.abrir_dlq(
+                    conexao, tenant_id=conversa.tenant_id, event_id=evento, ultima_falha=codigo
+                )
+                self.semente.execute(
+                    "SELECT ultima_falha, ultima_falha_classe FROM platform.events_dlq "
+                    "WHERE event_id = %s",
+                    (evento,),
+                )
+                self.assertEqual(tuple(self.semente.fetchone()), colunas_da_falha(codigo))
+
+    def test_a_coluna_recusa_uma_mensagem_um_telefone_e_uma_referencia(self) -> None:
+        conversa = self.criar_conversa()
+        conexao = self.ligar("app")
+        casos = {
+            "events_dlq_ultima_falha_ck": ("o cliente escreveu", "923456789", "ref_102345678", ""),
+            "events_dlq_ultima_falha_classe_ck": (
+                "desconhecido:923456789",
+                "desconhecido:o cliente escreveu",
+                "sem_conversa:ValueError",
+            ),
+        }
+        for restricao, texto in ((r, t) for r, textos in casos.items() for t in textos):
+            with self.subTest(texto=texto), self.assertRaises(DatabaseError) as recusa:
+                self.abrir_dlq(
+                    conexao,
+                    tenant_id=conversa.tenant_id,
+                    event_id=self.novo_evento(),
+                    ultima_falha=texto,
+                )
+            self.assertEqual(recusa.exception.args[0]["n"], restricao)
+            conexao.rollback()
 
     def test_o_envelope_entra_como_jsonb(self) -> None:
         """O `::jsonb` do SQL: sem ele, a coluna recusa o texto."""

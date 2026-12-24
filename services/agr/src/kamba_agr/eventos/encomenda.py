@@ -31,6 +31,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
+from kamba_core.eventos.falha import SERVICO_INDISPONIVEL, SERVICO_RECUSOU
+
 from .handlers import ContactoPorResolver
 
 #: A rota do COM (KAM-284). Sem telefone na resposta.
@@ -46,6 +48,20 @@ AGREGADO_DA_ENCOMENDA: Final = "order"
 
 class EncomendaPorLer(ContactoPorResolver):
     """A leitura no COM nao deu uma resposta utilizavel. Ver a *docstring* do modulo."""
+
+    codigo_da_falha: str | None = SERVICO_RECUSOU
+
+
+class EncomendaSemResposta(EncomendaPorLer):
+    """O COM nao respondeu, em vez de responder outra coisa (KAM-456)."""
+
+    codigo_da_falha = SERVICO_INDISPONIVEL
+
+
+class EncomendaPorPedir(EncomendaPorLer):
+    """O pedido falhou deste lado, sem ser a rede: a causa e a da cadeia (KAM-456)."""
+
+    codigo_da_falha = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +142,7 @@ class EncomendaPorLigar:
     __slots__ = ()
 
     def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda:
-        raise EncomendaPorLer("com_por_ligar")
+        raise EncomendaSemResposta("com_por_ligar")
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,6 +250,9 @@ class EncomendaPeloCom:
         self._tecto_ms = tecto_ms
 
     def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda:
+        import httpx
+
+        from ..tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
         from ..tls.especificacoes import ErroDeBackend
 
         ctx = _CtxDoEvento(tenant_id=tenant_id, vertical=self.VERTICAL, turn_id=event_id)
@@ -243,9 +262,14 @@ class EncomendaPeloCom:
             )
         except ErroDeBackend as erro:
             # O codigo do COM vai no motivo, e nada mais: nem o corpo nem o id.
-            raise EncomendaPorLer(f"com_{erro.codigo}") from erro
+            em_baixo = erro.codigo in (UPSTREAM_DOWN, UPSTREAM_TIMEOUT) and not erro.respondeu
+            classe = EncomendaSemResposta if em_baixo else EncomendaPorLer
+            raise classe(f"com_{erro.codigo}") from erro
         except Exception as erro:  # noqa: BLE001 — o transporte, a rede, um JSON partido
-            raise EncomendaPorLer("com_indisponivel") from erro
+            da_rede = isinstance(erro, (OSError, httpx.TransportError))
+            raise (EncomendaSemResposta if da_rede else EncomendaPorPedir)(
+                "com_indisponivel"
+            ) from erro
         return ler_resposta(corpo, order_id)
 
     def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
