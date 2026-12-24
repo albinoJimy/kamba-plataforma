@@ -1007,7 +1007,7 @@ class ToolLayer:
             # cada resposta de negocio punha o contador a zero. «Nao conta» e
             # nao mexer, e e o que o `absolver` faz. Apanhado pela revisao.
             self.disjuntor.absolver(backend)
-            return falha(erro.codigo, erro.detalhe)
+            return falha(erro.codigo, erro.detalhe, erro.motivo)
         except TimeoutError as erro:
             self._contar_disjuntor(backend)
             return falha(UPSTREAM_TIMEOUT, f"`{backend}` nao respondeu: {erro}")

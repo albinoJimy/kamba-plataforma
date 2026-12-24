@@ -9,6 +9,7 @@ export {
   CATALOGO,
   definicaoDe,
   LEMBRAR_MARCACOES,
+  PRAZO_DA_DEVOLUCAO,
   SILENCIO_DO_DONO,
   valorAceite,
   VERSAO_DO_CATALOGO,

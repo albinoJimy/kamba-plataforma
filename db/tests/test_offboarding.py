@@ -221,6 +221,12 @@ class ComOffboarding(ComBase):
         self.cur.execute(
             "INSERT INTO platform.tenant_settings (tenant_id, chave, versao, valor, actor_type, actor_id) "
             "VALUES (%s, 'ensaio.dias', 1, '7', 'owner', 'dono-1')", (tenant,))
+        # KAM-397: um ponto de levantamento.
+        self.cur.execute(
+            "INSERT INTO platform.pickup_points (tenant_id, nome, endereco, contacto_publico, horario, "
+            " preparacao_min, actor_type, actor_id) "
+            "VALUES (%s, 'Maianga', 'Rua da Samba, 12', '+244222345678', "
+            " array_fill('08:00-18:00'::text, ARRAY[7]), 60, 'owner', 'dono-1')", (tenant,))
         self.cur.execute(
             "INSERT INTO platform.onboarding_case "
             "(tenant_id, origem, nome_negocio, categoria_declarada, nif_enc, nif_hmac, "
@@ -419,7 +425,8 @@ class TestEsquema(ComOffboarding):
             for tabela in caminho.tabelas:
                 with self.subTest(tabela=tabela):
                     self.cur.execute("SELECT has_table_privilege('kamba_batch', %s, 'DELETE')", (tabela,))
-                    self.assertTrue(self.cur.fetchone()[0])
+                    # KAM-397: o que se limpa nao se apaga, e o lote nem pode.
+                    self.assertEqual(self.cur.fetchone()[0], not (caminho.limpar and tabela == caminho.tabela))
         # KAM-233 (`0086`): o lote le das operacionais so o `tenant_id`, e nao a
         # tabela inteira — o `BYPASSRLS` dele nao lhe da a marca nem o pedido.
         for tabela in SO_O_TENANT:
@@ -497,6 +504,14 @@ class TestExportacao(ComOffboarding):
             self.cur.execute(
                 "INSERT INTO platform.delivery_zones (tenant_id, nome, provincia, municipio, preco_minor, actor_type, actor_id) "
                 "VALUES (%s, %s, 'Luanda', 'Belas', 100, 'owner', 'ensaio')", (tenant, f"zona {sku}"))
+            self.cur.execute(
+                "INSERT INTO platform.pickup_points (tenant_id, nome, endereco, horario, preparacao_min, actor_type, actor_id) "
+                "VALUES (%s, %s, 'Rua de ensaio', '{08:00-18:00,\"\",\"\",\"\",\"\",\"\",\"\"}', 0, 'owner', 'ensaio')",
+                (tenant, f"ponto {sku}"))
+            self.cur.execute(
+                "INSERT INTO platform.bank_entries (tenant_id, data_movimento, valor_minor, referencia, origem, "
+                "actor_type, actor_id) VALUES (%s, '2026-12-24', 100, upper(%s), 'escrita', 'owner', 'ensaio')",
+                (tenant, sku))
             factories.aceitar_contratos_vigentes(self.cur, tenant)
         self.cur.execute("SELECT signatario_ref::text FROM platform.contract_acceptance WHERE tenant_id = %s", (a,))
         assinante_a = self.cur.fetchone()[0]
@@ -505,15 +520,18 @@ class TestExportacao(ComOffboarding):
         self.pedido(a, pendentes="concluida")
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         conteudo = b"".join(self.ficheiros(r["ref"]).values())
-        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", assinante_a):
+        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", assinante_a):
             self.assertIn(valor.encode(), conteudo)
-        for valor in (b, sb["contacto"], sb["conversa"], sb["canal"], "sku-de-b", assinante_b):
+        for valor in (b, sb["contacto"], sb["conversa"], sb["canal"], "sku-de-b", "SKU-DE-B", assinante_b):
             with self.subTest(valor=valor):
                 self.assertNotIn(valor.encode(), conteudo)
         self.assertEqual(r["manifesto"]["coleccoes"]["clientes"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["conversas"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["ofertas"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["zonas_de_entrega"], 1)
+        self.assertEqual(r["manifesto"]["coleccoes"]["pontos_de_levantamento"], 1)
+        self.assertEqual(r["manifesto"]["coleccoes"]["entradas_do_banco"], 1)
+        self.assertIn("devolucoes", r["manifesto"]["coleccoes"])
         self.assertGreaterEqual(r["manifesto"]["coleccoes"]["aceites"], 1)
 
     def test_o_manifesto_leva_o_sha256_de_cada_ficheiro(self) -> None:
@@ -524,7 +542,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.4.0")
+        self.assertEqual(manifesto["versao"], "1.6.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
@@ -622,7 +640,15 @@ class TestPurga(ComOffboarding):
         for caminho in CAMINHOS_DO_ENCERRAMENTO:
             for tabela in caminho.tabelas:
                 with self.subTest(tabela=tabela):
-                    self.assertEqual(self.contar(tabela, a), 0)
+                    self.assertEqual(self.contar(tabela, a), 1 if caminho.limpar else 0)
+        # KAM-397: a linha do ponto fica para as encomendas, sem o que pode ser de uma pessoa.
+        self.cur.execute(
+            "SELECT tenant_id::text, endereco, contacto_publico, activo, actor_id FROM platform.pickup_points "
+            " WHERE tenant_id IN (%s, %s)", (a, b))
+        self.assertEqual({tuple(l) for l in self.cur.fetchall()}, {
+            (a, "Endereço removido", None, False, "offboarding"),
+            (b, "Rua da Samba, 12", "+244222345678", True, "dono-1"),
+        })
         # O tenant B ficou inteiro.
         self.assertEqual(self.contar("platform.conversations", b), 1)
         self.assertEqual(self.contar("platform.tenant_channels", b), 1)

@@ -29,7 +29,12 @@ import {
   SQL_PARA_DLQ,
 } from './consultas_consumo.ts';
 import type { Envelope } from './envelope.ts';
-import { METRICA_DLQ_ABERTAS, type Metricas } from './metricas.ts';
+import {
+  METRICA_DLQ_ABERTAS,
+  METRICA_DLQ_IDADE,
+  METRICA_DLQ_LEITURA,
+  type Metricas,
+} from './metricas.ts';
 
 import type { ClienteSql } from './publicador.ts';
 
@@ -38,13 +43,29 @@ import type { ClienteSql } from './publicador.ts';
  *
  * `payment.*` por prefixo: a família inteira move dinheiro. `order.paid` por
  * nome, porque é o evento que diz que o dinheiro chegou — sem ele, a encomenda
- * paga fica parada e o cliente espera por algo que já pagou.
+ * paga fica parada e o cliente espera por algo que já pagou. `order.created` por
+ * nome, desde o KAM-465: é o que o `pay` lê para criar a cobrança, e sem ele o
+ * cliente fica à espera de como pagar.
  */
 export const PREFIXOS_SEV1 = ['payment.'] as const;
-export const TIPOS_SEV1 = ['order.paid'] as const;
+export const TIPOS_SEV1 = ['order.paid', 'order.created'] as const;
 
 /** Quanto tempo uma entrada que não é Sev1 pode ficar aberta sem alerta (§6.4). */
 export const HORAS_ATE_ALERTAR = 1;
+
+/** A resposta do bot ao cliente: alerta sem esperar a hora (KAM-465). */
+export const TIPO_DA_RESPOSTA = 'agent.replied';
+
+/**
+ * Durante quantas horas uma resposta por entregar ainda alerta (*proposta*).
+ *
+ * São as da janela da Meta: passadas, a resposta já não sai como texto livre. Um
+ * *template* e a resposta ao dono no painel ainda podiam sair, e perdem o alerta
+ * na mesma: um dia de alerta é o limite para todas. A entrada fica aberta e contada em `evt_dlq_open`; só
+ * deixa de ter idade. Sem isto, uma resposta antiga deixava o alerta ligado para
+ * sempre, e a seguinte já não se notava.
+ */
+export const HORAS_DE_UMA_RESPOSTA = 24;
 
 /**
  * O `tipo` de uma entrada aberta sem envelope.
@@ -78,6 +99,8 @@ export interface AberturaPorTipo {
   readonly tipo: string;
   readonly quantas: number;
   readonly maisAntiga: Date;
+  /** Idade da mais antiga ainda por tratar a tempo; `null` se já só há respostas fora do prazo. */
+  readonly idadeSegundos: number | null;
 }
 
 /** O tipo move dinheiro? É pergunta de uma linha, e aparece em três sítios. */
@@ -242,27 +265,36 @@ async function escreverNaDlq(
 
 /** As entradas abertas, agrupadas por tipo. */
 export async function abertas(bd: ClienteSql): Promise<AberturaPorTipo[]> {
-  const { rows } = await bd.query(SQL_DLQ_ABERTAS);
+  const { rows } = await bd.query(SQL_DLQ_ABERTAS, [TIPO_DA_RESPOSTA, HORAS_DE_UMA_RESPOSTA]);
   return rows.map((linha) => ({
     tipo: String(linha.tipo),
     quantas: Number(linha.quantas),
     maisAntiga: new Date(String(linha.mais_antiga)),
+    idadeSegundos: linha.idade_s == null ? null : Number(linha.idade_s),
   }));
 }
 
 /**
- * Põe `evt_dlq_open{tipo}` igual ao que a tabela diz.
+ * Põe `evt_dlq_open{tipo}` e `evt_dlq_age_seconds{tipo}` iguais ao que a tabela diz.
  *
  * Repõe as séries antes de escrever: sem isso, um tipo que **deixou** de ter
  * entradas abertas ficava com o último valor para sempre — um alerta que nunca
  * se desliga é um alerta que se ignora.
+ *
+ * A hora da leitura escreve-se **no fim**: é o que distingue «a fila está vazia»
+ * de «ninguém a leu» (KAM-465).
  */
 export async function publicarAbertas(bd: ClienteSql, metricas: Metricas): Promise<void> {
   const linhas = await abertas(bd);
   metricas.reporTipos(METRICA_DLQ_ABERTAS);
+  metricas.reporTipos(METRICA_DLQ_IDADE);
   for (const linha of linhas) {
     metricas.medirPorTipo(METRICA_DLQ_ABERTAS, linha.tipo, linha.quantas);
+    if (linha.idadeSegundos !== null) {
+      metricas.medirPorTipo(METRICA_DLQ_IDADE, linha.tipo, linha.idadeSegundos);
+    }
   }
+  metricas.medir(METRICA_DLQ_LEITURA, Date.now() / 1_000);
 }
 
 /** Uma entrada pelo seu `id`, ou `null`. */

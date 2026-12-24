@@ -56,6 +56,11 @@ SILENCIO_DO_DONO: Final = Inteiro(
     chave="atendimento.silencio_dono_min", unidade="minutos", omissao=30, minimo=5, maximo=240
 )
 
+#: Os dias que a loja da a si propria para resolver uma devolucao (KAM-404).
+PRAZO_DA_DEVOLUCAO: Final = Inteiro(
+    chave="pagamentos.prazo_devolucao_dias", unidade="dias", omissao=3, minimo=1, maximo=30
+)
+
 #: Se a loja lembra as marcacoes ao cliente (KAM-438).
 LEMBRAR_MARCACOES: Final = Booleano(chave="lembretes.marcacao", omissao=True)
 
@@ -65,4 +70,6 @@ ANTECEDENCIA_DO_LEMBRETE: Final = Inteiro(
 )
 
 #: Todas, pela ordem da politica.
-CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO, LEMBRAR_MARCACOES, ANTECEDENCIA_DO_LEMBRETE)
+CATALOGO: Final[tuple[Definicao, ...]] = (
+    SILENCIO_DO_DONO, PRAZO_DA_DEVOLUCAO, LEMBRAR_MARCACOES, ANTECEDENCIA_DO_LEMBRETE,
+)

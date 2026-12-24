@@ -1200,6 +1200,41 @@ def _zona_de_entrega(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _ponto_de_levantamento(cursor, tenant_id: str, canario: str) -> None:
+    """Um ponto de levantamento (KAM-397). O canario vai no `actor_id`, como na de cima."""
+    cursor.execute(
+        "INSERT INTO platform.pickup_points "
+        "(tenant_id, nome, endereco, horario, preparacao_min, activo, actor_type, actor_id) "
+        "VALUES (%s, 'Ponto de ensaio', 'Rua de ensaio', "
+        "ARRAY['08:00-18:00', '', '', '', '', '', ''], 60, false, 'owner', %s)",
+        (tenant_id, canario),
+    )
+
+
+def _decisao_do_dono(cursor, tenant_id: str, canario: str) -> None:
+    """Uma decisao sobre o caso de reembolso ja semeado (KAM-404). O canario vai no `actor_id`.
+
+    Um `falhou`, que nao e final: o X-03 corre a receita mais do que uma vez no mesmo caso.
+    """
+    cursor.execute(
+        "INSERT INTO platform.refund_decisions "
+        "(tenant_id, refund_case_id, desfecho, motivo_da_falha, actor_type, actor_id) "
+        "VALUES (%s, (SELECT id FROM platform.refund_cases WHERE tenant_id = %s LIMIT 1), "
+        "'falhou', 'outro', 'owner', %s)",
+        (tenant_id, tenant_id, canario),
+    )
+
+
+def _entrada_do_banco(cursor, tenant_id: str, canario: str) -> None:
+    """Uma linha do extracto (KAM-404). O canario vai no `actor_id`, pela razao das de cima."""
+    cursor.execute(
+        "INSERT INTO platform.bank_entries "
+        "(tenant_id, data_movimento, valor_minor, referencia, ordem, origem, actor_type, actor_id) "
+        "VALUES (%s, '2026-12-24', 150000, 'TRF1', 1 + (random() * 1000000)::int, 'escrita', 'owner', %s)",
+        (tenant_id, canario),
+    )
+
+
 def _troca_do_dono(cursor, tenant_id: str, canario: str) -> None:
     """Uma troca de telefone do dono pedida (KAM-223). O canario vai no `pedido`.
 
@@ -1780,6 +1815,14 @@ RECEITAS: dict[tuple[str, str], Receita] = {
         _caso_de_reembolso, "motivo", None, None,
         semeador="admin", escrita_do_papel=False,
     ),
+    # KAM-404: a decisao e so de acrescentar. A entrada muda por coluna, mas pelo passo do
+    # *trigger*; a coluna que se tenta e o `actor_type`.
+    ("platform", "refund_decisions"): Receita(
+        _decisao_do_dono, "actor_id", None, None, semeador="admin"
+    ),
+    ("platform", "bank_entries"): Receita(
+        _entrada_do_banco, "actor_id", "estado", "fora", semeador="admin"
+    ),
     ("platform", "fraud_signals"): Receita(
         _sinal_de_fraude, "regra", None, None,
         semeador="admin", escrita_do_papel=False,
@@ -2148,6 +2191,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     # KAM-396: as zonas de entrega. O COM altera-as como `kamba_app`.
     ("platform", "delivery_zones"): Receita(
         _zona_de_entrega, "actor_id", "preco_minor", 1, semeador="admin"
+    ),
+    # KAM-397: os pontos de levantamento, com a mesma forma.
+    ("platform", "pickup_points"): Receita(
+        _ponto_de_levantamento, "actor_id", "preparacao_min", 1, semeador="admin"
     ),
     ("platform", "events_outbox"): Receita(
         _evento_no_outbox, "agregado_id", None, None, semeador="admin"
@@ -2752,6 +2799,8 @@ ORDEM = (
     ("platform", "tenant_settings"),
     # KAM-396: aponta `tenants`. A encomenda aponta-lhe, e a semente dela nao leva zona.
     ("platform", "delivery_zones"),
+    # KAM-397: idem, com o ponto de levantamento.
+    ("platform", "pickup_points"),
     # KAM-009: as duas so tem FK para `tenants`, e por isso ficam no fim.
     ("platform", "tenant_usage"),
     ("platform", "usage_ledger"),
@@ -2806,6 +2855,9 @@ ORDEM = (
     # `stock_reservations` e indiferente** — nenhuma aponta para outra —, e a
     # escolhida e a dos numeros dos tickets.
     ("platform", "refund_cases"),
+    # KAM-404: a decisao aponta o caso, e a entrada aponta a encomenda quando se associa.
+    ("platform", "refund_decisions"),
+    ("platform", "bank_entries"),
     ("platform", "fraud_signals"),
     # KAM-091: **sem FK nenhuma** — nem para `tenants`, porque e o passo 1 da
     # saga que escreve essa linha, nem para `onboarding_case`, que nasceu

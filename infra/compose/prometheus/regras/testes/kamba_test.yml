@@ -372,7 +372,7 @@ tests:
               job: consumidor
               instance: consumidor-1:3012
             exp_annotations:
-              resumo: "Uma resposta do bot nao saiu porque a janela de 24 h do cliente fechou."
+              resumo: "Uma resposta ao cliente nao saiu porque a janela de 24 h dele fechou."
               qual_tenant: "Le-se do campo tenant_id do registo `janela_fechada`; a metrica nao leva etiqueta de tenant (OBS-I)."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
@@ -446,3 +446,312 @@ tests:
         alertname: resposta_suprimida_sem_turno
         exp_alerts: []
 
+  # ================================================ a fila de mortos (KAM-465)
+  #
+  # As series escrevem-se como o `publicarAbertas` as publica: sem a serie do tipo
+  # quando nao ha entradas, e sem idade numa resposta com mais de 24 h.
+
+  - interval: 1m
+    name: "pagamento_na_fila_de_mortos: dispara na primeira leitura, e fechar a entrada cala-o"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x240'
+      - series: 'evt_dlq_open{tipo="payment.confirmed",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x10 1x10 stale'
+      - series: 'evt_dlq_age_seconds{tipo="payment.confirmed",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x10 0+60x10 stale'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: worker-canal
+              tipo: payment.confirmed
+            exp_annotations:
+              resumo: "Um pagamento ou uma encomenda por cobrar pararam na fila de mortos, e o cliente pode estar a espera."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+      - eval_time: 10m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts: []
+
+  - interval: 1m
+    name: "pagamento_na_fila_de_mortos: o order.paid tambem, e por mais antigo que seja"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x240'
+      - series: 'evt_dlq_open{tipo="order.paid",job="consumidor",instance="consumidor-1:3012"}'
+        values: '1x30'
+      - series: 'evt_dlq_age_seconds{tipo="order.paid",job="consumidor",instance="consumidor-1:3012"}'
+        values: '864000+60x30'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: worker-canal
+              tipo: order.paid
+            exp_annotations:
+              resumo: "Um pagamento ou uma encomenda por cobrar pararam na fila de mortos, e o cliente pode estar a espera."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+      - eval_time: 1m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+
+  - interval: 1m
+    name: "resposta_na_fila_de_mortos: dispara sem esperar a hora, e fechar a entrada cala-o"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x240'
+      - series: 'evt_dlq_open{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x10 1x10 stale'
+      - series: 'evt_dlq_age_seconds{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x10 0+60x10 stale'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: resposta_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: resposta_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              tipo: agent.replied
+            exp_annotations:
+              resumo: "Uma resposta ao cliente falhou de vez e ele nao a recebeu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+      - eval_time: 31m
+        alertname: resposta_na_fila_de_mortos
+        exp_alerts: []
+
+  - interval: 1m
+    name: "resposta_na_fila_de_mortos: passada a hora, o cliente nao da dois alertas"
+    input_series:
+      - series: 'evt_dlq_age_seconds{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+
+  - interval: 1m
+    name: "51 respostas antigas e nenhuma nova: nenhuma das regras dispara"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x240'
+      - series: 'evt_dlq_open{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
+        values: '51x240'
+    alert_rule_test:
+      - eval_time: 200m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 200m
+        alertname: resposta_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 200m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 200m
+        alertname: fila_de_mortos_por_ler
+        exp_alerts: []
+
+  - interval: 1m
+    name: "51 respostas antigas e uma nova: TEM de disparar"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x240'
+      - series: 'evt_dlq_open{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
+        values: '51x9 52x20'
+      - series: 'evt_dlq_age_seconds{tipo="agent.replied",job="consumidor",instance="consumidor-1:3012"}'
+        values: '_x10 0+60x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: resposta_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: resposta_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              tipo: agent.replied
+            exp_annotations:
+              resumo: "Uma resposta ao cliente falhou de vez e ele nao a recebeu."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+      - eval_time: 10m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+
+  - interval: 1m
+    name: "evento_na_fila_de_mortos: so passada a hora, e fechar a entrada cala-o"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x240'
+      - series: 'evt_dlq_open{tipo="order.cancelled",job="consumidor",instance="consumidor-1:3012"}'
+        values: '1x90 stale'
+      - series: 'evt_dlq_age_seconds{tipo="order.cancelled",job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x90 stale'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              tipo: order.cancelled
+            exp_annotations:
+              resumo: "Um evento esta na fila de mortos ha mais de uma hora e o efeito dele nao se aplicou."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+      - eval_time: 61m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: resposta_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 101m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+
+  - interval: 1m
+    name: "evento_na_fila_de_mortos: a troca de Pod numa instalacao nao recomeca a hora"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x240'
+      - series: 'evt_dlq_age_seconds{tipo="order.cancelled",job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x50 stale'
+      - series: 'evt_dlq_age_seconds{tipo="order.cancelled",job="consumidor",instance="consumidor-2:3012"}'
+        values: '_x54 3300+60x30'
+    alert_rule_test:
+      - eval_time: 58m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              tipo: order.cancelled
+            exp_annotations:
+              resumo: "Um evento esta na fila de mortos ha mais de uma hora e o efeito dele nao se aplicou."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+  - interval: 1m
+    name: "fila vazia e lida: nenhuma das regras dispara"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x240'
+    alert_rule_test:
+      - eval_time: 200m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 200m
+        alertname: resposta_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 200m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []
+      - eval_time: 200m
+        alertname: fila_de_mortos_por_ler
+        exp_alerts: []
+
+  - interval: 1m
+    name: "fila_de_mortos_por_ler: sem serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="consumidor",instance="consumidor-1:3012"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: fila_de_mortos_por_ler
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: fila_de_mortos_por_ler
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+            exp_annotations:
+              resumo: "Ninguem esta a ler a fila de mortos; um pagamento ou uma resposta parados nao davam alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+  - interval: 1m
+    name: "fila_de_mortos_por_ler: o leitor preso serve a ultima hora, e TEM de disparar"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: fila_de_mortos_por_ler
+        exp_alerts: []
+      - eval_time: 26m
+        alertname: fila_de_mortos_por_ler
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+            exp_annotations:
+              resumo: "Ninguem esta a ler a fila de mortos; um pagamento ou uma resposta parados nao davam alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+  - interval: 1m
+    name: "fila_de_mortos_por_ler: seis minutos sem serie, numa instalacao, nao disparam"
+    input_series:
+      - series: 'evt_dlq_read_timestamp_seconds{job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x20 stale _x5 1620+60x60'
+    alert_rule_test:
+      - eval_time: 26m
+        alertname: fila_de_mortos_por_ler
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: fila_de_mortos_por_ler
+        exp_alerts: []
+
+  - interval: 1m
+    name: "pagamento_na_fila_de_mortos: seis minutos sem serie, numa instalacao, nao o calam"
+    input_series:
+      - series: 'evt_dlq_open{tipo="payment.confirmed",job="consumidor",instance="consumidor-1:3012"}'
+        values: '1x10 stale _x5 1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: worker-canal
+              tipo: payment.confirmed
+            exp_annotations:
+              resumo: "Um pagamento ou uma encomenda por cobrar pararam na fila de mortos, e o cliente pode estar a espera."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+
+  - interval: 1m
+    name: "pagamento_na_fila_de_mortos: a encomenda por cobrar nao espera uma hora, e da um so alerta"
+    input_series:
+      - series: 'evt_dlq_open{tipo="order.created",job="consumidor",instance="consumidor-1:3012"}'
+        values: '1x90'
+      - series: 'evt_dlq_age_seconds{tipo="order.created",job="consumidor",instance="consumidor-1:3012"}'
+        values: '0+60x90'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: pagamento_na_fila_de_mortos
+        exp_alerts:
+          - exp_labels:
+              severity: P1
+              componente: worker-canal
+              tipo: order.created
+            exp_annotations:
+              resumo: "Um pagamento ou uma encomenda por cobrar pararam na fila de mortos, e o cliente pode estar a espera."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
+      - eval_time: 80m
+        alertname: evento_na_fila_de_mortos
+        exp_alerts: []

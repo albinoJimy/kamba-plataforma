@@ -124,6 +124,13 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol
 
+from kamba_core.eventos.falha import (
+    REFERENCIA_RECUSADA,
+    SEM_CONTACTO,
+    SEM_CONVERSA,
+    SEM_MARCACAO,
+)
+
 from ..registo.esquema import DESTINATARIO_CLIENTE, DESTINATARIO_DONO, DESTINATARIOS
 from .envelope import Envelope
 from .notificacao import Notificacao
@@ -158,6 +165,14 @@ class ContactoPorResolver(RuntimeError):
     que o COM existir, pelo que a escada do §6.4 e a semantica certa — e o que
     fica na DLQ e reprocessavel por construcao.
     """
+
+    codigo_da_falha = SEM_CONTACTO
+
+
+class ConversaNaoEncontrada(ContactoPorResolver):
+    """O contacto sabe-se, e nao tem conversa neste *tenant* (KAM-456)."""
+
+    codigo_da_falha = SEM_CONVERSA
 
 
 class PortaDeContacto(Protocol):
@@ -203,6 +218,8 @@ class MarcacaoPorResolver(RuntimeError):
     confirmar. Tratar as duas como a mesma coisa dava um alarme por cada
     pagamento de produto, ou um `aplicado` sobre uma confirmacao que nao houve.
     """
+
+    codigo_da_falha = SEM_MARCACAO
 
 
 class PortaDeMarcacao(Protocol):
@@ -658,7 +675,7 @@ def accoes_de(
         # *tenant* (envelope forjado, criterio 4) — e nas tres o certo e nao
         # notificar ninguem. Sobe, e a entrega e tentada outra vez; um
         # `AccoesDoEvento` vazio aqui dizia que o cliente foi avisado.
-        raise ContactoPorResolver("conversa_nao_encontrada")
+        raise ConversaNaoEncontrada("conversa_nao_encontrada")
     if e_de_referencia(envelope.tipo):
         return _accoes_da_referencia(
             envelope,
@@ -734,6 +751,8 @@ class ReferenciaRecusada(RuntimeError):
     cobranca nao sai, e o alarme e o certo — um cliente sem referencia nao paga.
     O motivo e de lista fechada e nunca leva os numeros.
     """
+
+    codigo_da_falha = REFERENCIA_RECUSADA
 
 
 def template_do_evento(tipo: str) -> str:

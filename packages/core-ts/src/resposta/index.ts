@@ -10,6 +10,7 @@ export {
   ESTADOS_QUE_SAIRAM,
   CODIGOS_AMBIGUOS,
   ESPERA_DO_REENVIO_S,
+  ESPERA_MAXIMA_DO_REENVIO_S,
   MOTIVOS_DE_FALHA,
   ArteSemLeitorError,
   ReenvioAdiadoError,
@@ -48,6 +49,7 @@ export {
   type LigacaoDoEnvio,
   type OpcoesDoEnvio,
 } from "./envio.ts";
+export { ESPERAS_DA_MARCA_MS, MarcasPorGravar, type OpcoesDasMarcas } from "./marcas.ts";
 export {
   CanalSemCredencialError,
   MOTIVOS_SEM_CREDENCIAL,

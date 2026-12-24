@@ -1187,7 +1187,7 @@ describe("KAM-092 — o tenant.activated esquece o tenant na cache do CHR", () =
       await assert.rejects(processar({ ...opcoesV2, tentativa: 1 }, efeito), { name: "VersaoDaActivacaoError" });
       const ultima = await processar({ ...opcoesV2, tentativa: 6 }, efeito);
       assert.equal(ultima.desfecho, "dlq");
-      assert.match(ultima.erro ?? "", /^VersaoDaActivacaoError: /);
+      assert.match(ultima.erro ?? "", /^erro_tecnico:VersaoDaActivacaoError( em |$)/);
       const dlq = await admin.query(
         "SELECT tipo, versao, estado FROM platform.events_dlq WHERE consumer = 'chr' AND event_id = $1",
         [v2.id],

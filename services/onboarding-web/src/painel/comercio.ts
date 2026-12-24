@@ -41,6 +41,19 @@ import type { DefinicaoDaLoja } from "@kamba/core-ts/definicoes";
 
 import type { VistaDoCanal } from "./canal.ts";
 import type { AlteracaoDeDefinicao, DefinicoesDoPainel } from "./definicoes.ts";
+import type { GravacaoDePonto, Ponto, PontosDoPainel } from "./pontos.ts";
+import type {
+  Associacao,
+  Caso,
+  DevolucoesDoPainel,
+  Entrada,
+  Extracto,
+  Feito,
+  ListaDeCasos,
+  ListaDeEntradas,
+  Resolucao,
+  ResultadoDoExtracto,
+} from "./devolucoes.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
 /** Os três modos de preço (dicionário §3.3, `preco_tipo`). */
@@ -114,6 +127,8 @@ export interface Encomenda {
   readonly currency: string;
   readonly criadoAt: string;
   readonly contactId: string;
+  /** O ponto onde o cliente levanta (KAM-397). Ausente sem ponto. */
+  readonly levantamentoPonto?: string;
 }
 
 /** O pedido de gravação, já validado pelo painel. */
@@ -245,6 +260,20 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     currency: String(bruto["currency"]),
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
+    ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
+  };
+}
+
+function ponto(bruto: Record<string, unknown>): Ponto {
+  return {
+    id: String(bruto["id"]),
+    nome: String(bruto["nome"]),
+    endereco: String(bruto["endereco"]),
+    contactoPublico: (bruto["contactoPublico"] ?? null) === null ? null : String(bruto["contactoPublico"]),
+    horario: (bruto["horario"] as unknown[]).map(String),
+    preparacaoMin: Number(bruto["preparacaoMin"]),
+    activo: bruto["activo"] === true,
+    versao: Number(bruto["versao"]),
   };
 }
 
@@ -262,6 +291,11 @@ function zona(bruto: Record<string, unknown>): Zona {
   };
 }
 
+/** O que o COM manda sobre uma devolução ou uma entrada, com o dinheiro lido como inteiro. */
+function comValor<T extends { readonly valorMinor: bigint }>(bruto: Record<string, unknown>): T {
+  return { ...bruto, valorMinor: minor(bruto["valorMinor"]) ?? 0n } as unknown as T;
+}
+
 /** Os erros do COM que o painel distingue. O resto é «indisponível». */
 const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMATCH", "LIMIT_EXCEEDED"]);
 
@@ -272,7 +306,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * outro tenant **não existe** (critério 8, «404, não 403»), e distinguir os dois
  * era dizer-lhe que acertou num identificador alheio.
  */
-export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel {
+export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel {
   readonly #base: string;
   readonly #credencial: string;
   readonly #buscar: Buscar;
@@ -384,6 +418,65 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
       currency: "AOA",
     });
     return r.tipo === "erro" ? r : { tipo: r.tipo, valor: zona(r.valor as Record<string, unknown>) };
+  }
+
+  /** Os pontos de levantamento, com os desligados (KAM-397). Ver o `./pontos.ts`. */
+  async listarPontos(tenantId: string, a: Actor): Promise<Resposta<readonly Ponto[]>> {
+    const r = await this.#chamar("/internal/pickup-points", tenantId, a, { todos: true });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    return { tipo: "ok", valor: (r.valor as { pontos: Record<string, unknown>[] }).pontos.map(ponto) };
+  }
+
+  async gravarPonto(tenantId: string, a: Actor, p: GravacaoDePonto): Promise<Resposta<Ponto>> {
+    const { contactoPublico, preparacaoMin, ...resto } = p;
+    const r = await this.#chamar("/internal/save-pickup-point", tenantId, a, {
+      ...resto,
+      contacto_publico: contactoPublico,
+      preparacao_min: preparacaoMin,
+    });
+    return r.tipo === "erro" ? r : { tipo: r.tipo, valor: ponto(r.valor as Record<string, unknown>) };
+  }
+
+  /** As devoluções e o extracto do banco (KAM-404). Ver o `./devolucoes.ts`. */
+  async listarCasos(tenantId: string, a: Actor): Promise<Resposta<ListaDeCasos>> {
+    const r = await this.#chamar("/internal/refund-cases", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as { casos: Record<string, unknown>[]; prazoDias: number };
+    return { tipo: "ok", valor: { prazoDias: v.prazoDias, casos: v.casos.map((c) => comValor<Caso>(c)) } };
+  }
+
+  async listarEntradas(tenantId: string, a: Actor): Promise<Resposta<ListaDeEntradas>> {
+    const r = await this.#chamar("/internal/bank-entries", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as { entradas: Record<string, unknown>[]; porAssociar: number };
+    return { tipo: "ok", valor: { porAssociar: v.porAssociar, entradas: v.entradas.map((e) => comValor<Entrada>(e)) } };
+  }
+
+  async resolverCaso(tenantId: string, a: Actor, x: Resolucao): Promise<Resposta<Feito>> {
+    return (await this.#chamar("/internal/resolve-refund", tenantId, a, {
+      refund_case_id: x.casoId,
+      desfecho: x.desfecho,
+      motivo_da_falha: x.motivoDaFalha,
+      prova_ref: x.provaRef,
+    })) as Resposta<Feito>;
+  }
+
+  async associarEntrada(tenantId: string, a: Actor, x: Associacao): Promise<Resposta<Feito>> {
+    return (await this.#chamar("/internal/settle-bank-entry", tenantId, a, {
+      bank_entry_id: x.entradaId,
+      versao: x.versao,
+      destino: x.destino,
+      numero_publico: x.numeroPublico,
+      mesmo_dinheiro: x.mesmoDinheiro,
+    })) as Resposta<Feito>;
+  }
+
+  async carregarExtracto(tenantId: string, a: Actor, e: Extracto): Promise<Resposta<ResultadoDoExtracto>> {
+    const corpo =
+      "conteudo" in e
+        ? { conteudo_base64: Buffer.from(e.conteudo).toString("base64") }
+        : { data: e.data, valor_kz: e.valorKz, referencia: e.referencia, outra: e.outra };
+    return (await this.#chamar("/internal/import-bank-statement", tenantId, a, corpo)) as Resposta<ResultadoDoExtracto>;
   }
 
   async alterarOferta(tenantId: string, a: Actor, x: Alteracao) {

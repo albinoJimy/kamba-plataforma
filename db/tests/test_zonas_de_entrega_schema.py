@@ -208,6 +208,8 @@ class TestZonasDeEntrega(ComBase):
 class _ComLinhasGravadas(unittest.TestCase):
     """Para o que precisa de `COMMIT`. Escreve so o administrador, que nao se audita."""
 
+    TABELAS = ("orders_mirror", "contacts", "delivery_zones")
+
     @classmethod
     def setUpClass(cls) -> None:
         exigir_base_descartavel()
@@ -235,7 +237,7 @@ class _ComLinhasGravadas(unittest.TestCase):
         conexao = ligacao.ligar("admin")
         try:
             c = conexao.cursor()
-            for tabela in ("orders_mirror", "contacts", "delivery_zones"):
+            for tabela in self.TABELAS:
                 c.execute("SELECT to_regclass(%s) IS NOT NULL", (f"platform.{tabela}",))
                 if c.fetchone()[0]:
                     c.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))

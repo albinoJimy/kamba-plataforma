@@ -47,6 +47,17 @@ definicoes:
     minimo: 5
     maximo: 240
 
+  # Quantos dias a loja da a si propria para resolver uma devolucao. Passado o prazo o
+  # painel avisa, e nada se decide sozinho (KAM-404). E um prazo interno, e nao o da
+  # lei: o prazo legal do reembolso ao consumidor esta por confirmar (a confirmar por
+  # parecer).
+  - chave: pagamentos.prazo_devolucao_dias
+    tipo: inteiro
+    unidade: dias
+    omissao: 3
+    minimo: 1
+    maximo: 30
+
   # Se a loja lembra as marcacoes ao cliente (KAM-438). Desligada, nenhum lembrete
   # se marca, os que estavam marcados nao saem, e o Assistente deixa de prometer um
   # aviso. So tem efeito com a flag `KAMBA_LEMBRETES` da plataforma ligada.

@@ -45,7 +45,15 @@
  */
 
 import { serve } from '@hono/node-server';
-import { healthz, sairQuandoCair, vigiarConjunto } from '@kamba/core-ts';
+import {
+  ESPERA_PELA_CONVERSA_MS,
+  LIMITES_DA_IDENTIDADE,
+  LIMITES_DO_CONSUMO,
+  LIMITES_DO_ENVIO,
+  healthz,
+  sairQuandoCair,
+  vigiarConjunto,
+} from '@kamba/core-ts';
 import { type Logger, instalar } from '@kamba/core-ts/logger';
 import { Hono } from 'hono';
 import pg, { Client } from 'pg';
@@ -56,6 +64,7 @@ import {
   INTERVALO_POR_OMISSAO,
   LOCK_DO_RECONCILIADOR,
   METRICAS,
+  METRICA_RETENTATIVAS,
   SQL_ELEGER,
   SQL_LARGAR,
   SQL_PAYMENT_SEM_ORDEM,
@@ -73,6 +82,7 @@ import { METRICAS_DOS_MODOS, type MetricasDosModos } from '@kamba/core-ts/modos'
 import { METRICAS_DA_SAIDA, type MetricasDaSaida, type ObterDestinatario } from '@kamba/core-ts/outbound';
 import {
   CONSUMIDOR_DO_OUTBOUND,
+  MarcasPorGravar,
   arteDoSto,
   clienteDaGraphPorCanal,
   destinatarioPelaIdentidade,
@@ -203,6 +213,8 @@ export interface PortasDoOutbound {
   readonly log?: Logger;
   readonly metricas?: MetricasDaSaida;
   readonly metricasDosModos?: MetricasDosModos;
+  /** Os envios cuja marca a base recusou (KAM-462): sem ela, um limite repetia a mensagem. */
+  readonly marcas?: MarcasPorGravar;
 }
 
 /**
@@ -229,6 +241,8 @@ export function efeitoDoConsumidor(consumer: string, portas: PortasDoOutbound): 
       ...(portas.log === undefined ? {} : { log: portas.log }),
       ...(portas.metricas === undefined ? {} : { metricas: portas.metricas }),
       ...(portas.metricasDosModos === undefined ? {} : { metricasDosModos: portas.metricasDosModos }),
+      ...(portas.marcas === undefined ? {} : { marcas: portas.marcas }),
+      esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS,
     }),
     {
       ...(portas.aoTratar === undefined ? {} : { aoTratar: portas.aoTratar }),
@@ -389,12 +403,12 @@ async function principal(): Promise<void> {
   // `efeito.ts` de `@kamba/core-ts/resposta`. Um conjunto pequeno, tomado por
   // envio. As duas portas de produção montam-se **antes** de levantar
   // *workers*, e recusam aqui: ver «O arranque do `outbound` em `prod`».
-  const envios = new pg.Pool({ connectionString: urlDaBase, max: 4 });
+  const envios = new pg.Pool({ connectionString: urlDaBase, max: 4, ...LIMITES_DO_ENVIO });
   vigiarConjunto(envios, 'ligacao_do_envio_caiu', log);
   let identidades: pg.Pool | null = null;
   let producao: PortasDeProducao | null = null;
   if (consumer === CONSUMIDOR_DO_OUTBOUND) {
-    const pool = new pg.Pool({ connectionString: exigir(VARIAVEL_DA_IDENTIDADE), max: 2 });
+    const pool = new pg.Pool({ connectionString: exigir(VARIAVEL_DA_IDENTIDADE), max: 2, ...LIMITES_DA_IDENTIDADE });
     vigiarConjunto(pool, 'ligacao_da_identidade_caiu', log);
     identidades = pool;
     producao = await portasDoOutbound({
@@ -404,12 +418,23 @@ async function principal(): Promise<void> {
         (ligacao as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
     });
   }
+  const tomar = async (): Promise<LigacaoDoEnvio> => envios.connect();
+  const devolver = (ligacao: LigacaoDoEnvio, erro?: unknown): void =>
+    (ligacao as pg.PoolClient).release(erro instanceof Error ? erro : undefined);
+  const marcas = new MarcasPorGravar({
+    tomar,
+    devolver,
+    // A marca vai ser tentada outra vez por causa de um erro: é a contagem que já existe.
+    aoGuardar: () => METRICAS.contar(METRICA_RETENTATIVAS, 'erro'),
+    log,
+  });
   const efeito = efeitoDoConsumidor(consumer, {
     meta: producao?.meta ?? null,
     destinatario: producao?.destinatario ?? null,
     arte: producao?.arte ?? null,
-    tomar: async () => envios.connect(),
-    devolver: (ligacao, erro) => (ligacao as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
+    tomar,
+    devolver,
+    marcas,
     // O motivo não vai ao registo: o `outcome` tem gramática fechada, e o
     // desfecho chega para a métrica. O detalhe vive na `outbound_messages`.
     aoTratar: (desfecho) => log.info({ outcome: `resposta_${desfecho}` }),
@@ -424,7 +449,7 @@ async function principal(): Promise<void> {
     // Uma ligação por fila, aberta à primeira entrega: a transacção do consumo
     // é da fila, e dezasseis filas numa sessão intercalavam `BEGIN`/`COMMIT`.
     ligar: async () => {
-      const cliente = new Client({ connectionString: urlDaBase });
+      const cliente = new Client({ connectionString: urlDaBase, ...LIMITES_DO_CONSUMO });
       await cliente.connect();
       return cliente;
     },
@@ -448,7 +473,11 @@ async function principal(): Promise<void> {
   const filas = new FilasBullmq({ url: urlDaFila });
   const paragem = new AbortController();
   for (const sinal of ['SIGTERM', 'SIGINT'] as const) {
-    process.on(sinal, () => paragem.abort());
+    process.on(sinal, () => {
+      paragem.abort();
+      // Já, e outra vez no fim: o fecho espera pelo envio a meio, e o prazo do cluster é curto (KAM-462).
+      void marcas.fechar();
+    });
   }
 
   const servidor = serve({ fetch: criarApp().fetch, port: porta() });
@@ -469,6 +498,7 @@ async function principal(): Promise<void> {
     await operacao.query(SQL_LARGAR, [LOCK_DO_RECONCILIADOR]).catch(() => {});
     // `fechar()` fecha os *workers* **e** as ligações que cada fila abriu.
     await consumo.fechar();
+    await marcas.fechar();
     await filas.fechar();
     await operacao.end().catch(() => {});
     await envios.end().catch(() => {});

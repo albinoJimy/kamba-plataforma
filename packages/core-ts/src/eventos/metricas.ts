@@ -11,6 +11,8 @@
  *     evt_consumed_total           counter  eventos processados, por desfecho
  *     evt_retry_total              counter  retentativas, por motivo
  *     evt_dlq_open                 gauge    entradas abertas na DLQ, por tipo
+ *     evt_dlq_age_seconds          gauge    idade da mais antiga por tratar, por tipo
+ *     evt_dlq_read_timestamp_seconds gauge  quando a DLQ foi lida pela última vez
  *
  * ## Nenhuma etiqueta leva identificadores
  *
@@ -23,7 +25,8 @@
  * etiqueta nenhuma — o `consumer` é uma lista aberta (cada ticket acrescenta um)
  * e não compensa a cardinalidade.
  *
- * **Uma excepção, declarada: o `tipo` do `evt_dlq_open`.** O critério 5 do
+ * **Uma excepção, declarada: o `tipo` do `evt_dlq_open` e do
+ * `evt_dlq_age_seconds`.** O critério 5 do
  * KAM-006 pede a métrica por tipo de evento, porque é o tipo que decide a
  * severidade do alerta — um `payment.*` na DLQ é Sev1 e um `channel.*` não. Um
  * tipo de evento não re-identifica ninguém e é limitado pelo catálogo (KAM-007),
@@ -105,6 +108,11 @@ export const METRICA_LIDER = "evt_publisher_leader";
 export const METRICA_CONSUMIDOS = "evt_consumed_total";
 export const METRICA_RETENTATIVAS = "evt_retry_total";
 export const METRICA_DLQ_ABERTAS = "evt_dlq_open";
+export const METRICA_DLQ_IDADE = "evt_dlq_age_seconds";
+export const METRICA_DLQ_LEITURA = "evt_dlq_read_timestamp_seconds";
+
+/** As métricas que levam a etiqueta `tipo`. */
+const METRICAS_POR_TIPO: readonly string[] = [METRICA_DLQ_ABERTAS, METRICA_DLQ_IDADE];
 
 /**
  * Que sufixos cada contador aceita, e como se chama a etiqueta de cada um.
@@ -150,6 +158,14 @@ const AJUDA: Record<string, [string, string]> = {
     "gauge",
     "Entradas abertas na DLQ, por tipo de evento. Um payment.* aqui e Sev1.",
   ],
+  [METRICA_DLQ_IDADE]: [
+    "gauge",
+    "Idade em segundos da entrada aberta mais antiga ainda por tratar, por tipo de evento.",
+  ],
+  [METRICA_DLQ_LEITURA]: [
+    "gauge",
+    "Hora Unix da ultima leitura da DLQ. Sem ela, fila vazia e fila por ler confundem-se.",
+  ],
 };
 
 /** Um sufixo de métrica que não está numa das listas fechadas. */
@@ -187,14 +203,14 @@ export class Metricas {
   }
 
   /**
-   * Fixa o valor de um *gauge* **por tipo de evento** (só `evt_dlq_open`).
+   * Fixa o valor de um *gauge* **por tipo de evento** (`METRICAS_POR_TIPO`).
    *
    * Valida a gramática e o tecto, pelas razões da docstring do módulo. Um tipo
    * que não case a gramática é tratado como etiqueta inválida: se um
    * identificador chegasse aqui por engano, não casava `familia.verbo`.
    */
   medirPorTipo(metrica: string, tipo: string, valor: number): void {
-    if (metrica !== METRICA_DLQ_ABERTAS) {
+    if (!METRICAS_POR_TIPO.includes(metrica)) {
       throw new EtiquetaInvalidaError(metrica, tipo);
     }
     if (!TIPO_DE_EVENTO.test(tipo)) throw new EtiquetaInvalidaError(metrica, tipo);
@@ -210,7 +226,7 @@ export class Metricas {
     this.#gauges.set(nome, valor);
   }
 
-  /** Esquece as séries de `evt_dlq_open`: a leitura seguinte é a verdade toda. */
+  /** Esquece as séries por tipo da `metrica`: a leitura seguinte é a verdade toda. */
   reporTipos(metrica: string): void {
     const prefixo = `${metrica}:`;
     for (const chave of [...this.#gauges.keys()]) {
@@ -251,7 +267,7 @@ export class Metricas {
         linhas.push(`${nome} ${gauge}`);
         continue;
       }
-      // Um *gauge* por tipo (só o `evt_dlq_open`): as séries vivem com sufixo.
+      // Um *gauge* por tipo (`METRICAS_POR_TIPO`): as séries vivem com sufixo.
       const porTipo = [...this.#gauges.keys()]
         .filter((chave) => chave.startsWith(`${nome}:`))
         .sort();

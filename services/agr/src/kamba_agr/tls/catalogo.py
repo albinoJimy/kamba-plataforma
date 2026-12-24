@@ -110,16 +110,19 @@ CREDOR_DO_HOLD: Final = "KAM-436"
 
 #: As sete que nao sao do Vendedor: a unica `ligada` do KAM-028 e as seis de
 #: Servicos. Separadas porque sao as que o `especificacoes_do_piloto` nao mexe.
-_AS_SETE_QUE_NAO_SAO_DO_VENDEDOR: Final = (
-    # A `get_store_info`. `backend="plataforma"`: le a `platform.tenants`, que e
-    # a nossa base, e nao o COM.
-    EspecificacaoDeTool(
+def _da_loja(executor: Executor = get_store_info.executar) -> EspecificacaoDeTool:
+    """A `get_store_info`. `backend="plataforma"`: le a nossa base, e nao o COM."""
+    return EspecificacaoDeTool(
         nome="get_store_info",
         klass="read",
         backend="plataforma",
         modelo=get_store_info.ArgumentosDeGetStoreInfo,
-        executor=get_store_info.executar,
-    ),
+        executor=executor,
+    )
+
+
+_AS_SETE_QUE_NAO_SAO_DO_VENDEDOR: Final = (
+    _da_loja(),
     EspecificacaoDeTool(
         nome="list_services", klass="read", backend="com", credor=CREDOR_DE_SERVICOS
     ),
@@ -532,9 +535,14 @@ def especificacoes_do_piloto(
     # Servicos. **Reconstroi-se em vez de se filtrar o `ESPECIFICACOES_DO_PILOTO`**
     # porque uma entrada `ligada` e uma `declarada` sao objectos diferentes, e
     # filtrar uma tupla fixa dava duas listas a manter em sincronia.
+    loja, *de_servicos = _AS_SETE_QUE_NAO_SAO_DO_VENDEDOR
+    if loja.nome in ligaveis:
+        # KAM-397: a que tambem le os pontos de levantamento, so quando o arranque a passa.
+        loja = _da_loja(ligaveis[loja.nome])
     return (
         *do_vendedor,
-        *_AS_SETE_QUE_NAO_SAO_DO_VENDEDOR,
+        loja,
+        *de_servicos,
         *_do_catalogo(ligaveis),
         *_do_orcamento(ligaveis),
         *_do_social(ligaveis),

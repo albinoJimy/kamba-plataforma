@@ -1298,6 +1298,8 @@ services:
           create_host_path: false
     networks:
       - data
+      # KAM-449: so para o Prometheus lhe ler o `/metrics` na 3013. Fora da `app`.
+      - ops
     mem_limit: 192m
     memswap_limit: 192m
     cpus: 0.5

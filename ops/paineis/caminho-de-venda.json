@@ -119,6 +119,18 @@
       "id": 6
     },
     {
+      "type": "timeseries",
+      "title": "Fila de mortos: entradas abertas, por tipo (inclui as respostas ja sem alerta)",
+      "targets": [
+        {
+          "expr": "max by (tipo) (evt_dlq_open)",
+          "legendFormat": "{{tipo}}",
+          "refId": "A"
+        }
+      ],
+      "id": 8
+    },
+    {
       "type": "text",
       "title": "O que este painel nao mostra",
       "options": {

@@ -133,10 +133,20 @@ export const SQL_PARA_DLQ = `
   ON CONFLICT (consumer, event_id) WHERE estado = 'aberta' DO NOTHING
 `;
 
-/** As entradas abertas, por tipo: é o que a métrica `evt_dlq_open` expõe. */
+/**
+ * As entradas abertas, por tipo: é o que as métricas `evt_dlq_*` expõem.
+ *
+ * O `idade_s` é a idade da mais antiga que ainda vale a pena tratar, pelo relógio
+ * da base. `$1` é o tipo que perde o interesse e `$2` as horas em que o perde
+ * (`TIPO_DA_RESPOSTA` e `HORAS_DE_UMA_RESPOSTA`, em `dlq.ts`); nos outros tipos
+ * contam todas. É nulo se já só há respostas fora do prazo (KAM-465).
+ */
 export const SQL_DLQ_ABERTAS = `
   SELECT tipo, count(*) AS quantas,
-         min(criado_at) AS mais_antiga
+         min(criado_at) AS mais_antiga,
+         extract(epoch FROM now() - min(criado_at) FILTER (
+           WHERE tipo <> $1::text OR criado_at > now() - make_interval(hours => $2::int)
+         ))::float8 AS idade_s
     FROM platform.events_dlq
    WHERE estado = 'aberta'
    GROUP BY tipo

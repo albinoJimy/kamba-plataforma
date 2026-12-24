@@ -136,6 +136,7 @@ from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
 from .tls.embeddings import consulta_vectorial
+from .tls.get_store_info import executar_com_pontos
 from .tls.idx import LIMIAR_DO_RRF, LigacaoVectorial, executores_do_idx
 from .tls.com import (
     SEGREDO_DO_COM,
@@ -419,6 +420,11 @@ VARIAVEL_DO_TRADUTOR = "KAMBA_TRADUTOR_DE_ESCOLHAS"
 #: mostra os do contacto, e o «paguei» com varios por pagar tambem. So `ligada` a liga, e so
 #: com os textos aprovados pelo fundador.
 VARIAVEL_DA_CONSULTA_DA_ENCOMENDA = "KAMBA_CONSULTA_DA_ENCOMENDA"
+#: KAM-397. O ponto de levantamento no carrinho, na confirmacao e na informacao da loja: so
+#: `ligada` o liga, e so com as duas flags de que precisa. Desligada por omissao: **uma loja sem
+#: ponto nenhum deixa de poder registar encomendas**, pelo que a loja configura-se antes, e os
+#: textos esperam pela aprovacao do fundador.
+VARIAVEL_DOS_PONTOS = "KAMBA_PONTOS_DE_LEVANTAMENTO"
 
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
@@ -700,6 +706,17 @@ def main() -> int:
     paguei_escolhe_o_pedido = os.environ.get(VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO, "") == "ligada"
     aviso_quando_volta = os.environ.get(VARIAVEL_DO_AVISO_QUANDO_VOLTA, "") == "ligada"
 
+    # KAM-397: so com o carrinho de varias linhas e o tradutor, que exige a jornada.
+    pontos = all(
+        flag == "ligada"
+        for flag in (
+            os.environ.get(VARIAVEL_DOS_PONTOS, ""),
+            os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, ""),
+            os.environ.get(VARIAVEL_DO_TRADUTOR, ""),
+            os.environ.get(VARIAVEL_DA_JORNADA, ""),
+        )
+    )
+
     def aviso_ao_dono(motivo: str) -> None:
         # KAM-368, criterio 1: so o motivo, sem telefone nem texto.
         log.warn(outcome="aviso_ao_dono", error_code=motivo)
@@ -710,6 +727,8 @@ def main() -> int:
                 ligacao_vectorial,
                 esgotados_no_fim=os.environ.get(VARIAVEL_DOS_ESGOTADOS_NO_FIM, "") == "ligada",
             ),
+            # KAM-397. A `get_store_info` que tambem le os pontos de levantamento.
+            **({"get_store_info": executar_com_pontos} if pontos else {}),
             # KAM-220. As duas do Orcamento expresso escrevem na nossa base, como
             # a `get_store_info` le dela: ligam-se sempre.
             # KAM-228: a porta do `screen` das condicoes, pelo mesmo cliente.
@@ -1185,6 +1204,7 @@ def main() -> int:
         "jornada": os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
         # KAM-356: a paginacao «ver mais», gate de latencia antes de ligar.
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
+        "pontos": pontos,
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         **portas_do_tradutor(
             cliente_de_llm,

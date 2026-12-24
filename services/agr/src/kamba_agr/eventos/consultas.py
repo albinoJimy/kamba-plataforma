@@ -46,11 +46,13 @@ from __future__ import annotations
 #: `dict` e um `str` sem o molde chega como `text`, que a coluna recusa.
 #:
 #: Parametros: `consumer`, `event_id`, `tipo`, `versao`, `tenant_id`,
-#: `envelope`, `erro`, `tentativas`.
+#: `envelope`, `erro`, `tentativas`, `ultima_falha`,
+#: `ultima_falha_classe` (KAM-456; `None` fora de `tentativas_esgotadas`).
 SQL_ABRIR_DLQ = """
   INSERT INTO platform.events_dlq
-    (consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas)
-  VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)
+    (consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas,
+     ultima_falha, ultima_falha_classe)
+  VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s)
       ON CONFLICT (consumer, event_id) WHERE estado = 'aberta' DO NOTHING
 """
 

@@ -25,6 +25,7 @@
 import { Adiar, EstadoIncompativel, ForaDeOrdem, TENTATIVAS, consumir } from './consumo.ts';
 import type { Efeito, OpcoesDoConsumo } from './consumo.ts';
 import { type OpcoesDaDlq, paraDlq } from './dlq.ts';
+import { erroSemMensagem } from './falha.ts';
 import { METRICA_RETENTATIVAS, type Metricas } from './metricas.ts';
 
 export type DesfechoDoTrabalho = 'aplicado' | 'duplicado' | 'adiado' | 'dlq';
@@ -114,10 +115,11 @@ export async function processar(
     }
 
     // Erro técnico. Se ainda há tentativas, conta e relança para a fila
-    // repetir; na última, abre a DLQ com a mensagem do erro.
+    // repetir; na última, abre a DLQ com a classe e o lugar do erro, e nunca com a
+    // mensagem, que pode citar dados de clientes (KAM-456).
     metricas?.contar(METRICA_RETENTATIVAS, 'erro');
     if (!ultima) throw erro;
-    const motivo = erro instanceof Error ? `${erro.name}: ${erro.message}` : String(erro);
+    const motivo = erroSemMensagem(erro);
     await paraDlq({ ...paraDlqBase, erro: motivo, tentativas: tentativa });
     return { desfecho: 'dlq', erro: motivo };
   }

@@ -93,8 +93,10 @@ export const TIPO_DELIVERED = "order.delivered";
  */
 export const TIPO_EXCEPTION = "order.exception";
 export const TIPO_REFUND_REQUESTED = "order.refund_requested";
+/** O dono decidiu o caso (KAM-404). Consome-o o PAY, que fecha a `refund_cases`. */
+export const TIPO_REFUND_RESOLVED = "order.refund_resolved";
 
-/** As versões emitidas. `v1` nos sete, como em todos os produtores. */
+/** As versões emitidas. `v1` nos oito, como em todos os produtores. */
 export const VERSAO_CREATED = 1;
 export const VERSAO_PAID = 1;
 export const VERSAO_EXPIRED = 1;
@@ -102,8 +104,9 @@ export const VERSAO_CANCELLED = 1;
 export const VERSAO_DELIVERED = 1;
 export const VERSAO_EXCEPTION = 1;
 export const VERSAO_REFUND_REQUESTED = 1;
+export const VERSAO_REFUND_RESOLVED = 1;
 
-/** O `agregado.tipo` dos sete contratos: `order` (é `const` em todos). */
+/** O `agregado.tipo` dos oito contratos: `order` (é `const` em todos). */
 export const AGREGADO_ORDER = "order";
 
 /** A classe de PII dos sete exemplos publicados: `P0`. */
@@ -360,6 +363,8 @@ export interface EspelhoNovo {
   readonly origem?: "pme" | "plataforma";
   /** A zona e a taxa (KAM-396). O `totalMinor` **já a inclui**. */
   readonly entrega?: TaxaDaEntrega | null;
+  /** O ponto onde se levanta (KAM-397), com o nome que ele tem hoje. */
+  readonly levantamento?: { readonly id: string; readonly nome: string } | null;
 }
 
 /** O que o `ctx` garante a quem escreve. Reexportado para não importar a porta. */
