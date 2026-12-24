@@ -1,7 +1,7 @@
 """O carrinho guardado e o lembrete dele em `staging` (KAM-393).
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas da `carrinho`, e limpa o contacto sintetico no fim.
-**Sobe o preco do `stg-cabo` em 100 Kz enquanto corre** (um ou dois minutos) e repoe-no. Demora ate treze minutos,
+**Sobe o preco do `stg-cabo` em 100 Kz enquanto corre** (um ou dois minutos) e repoe-no. Demora ate dezasseis minutos,
 porque espera pela volta do *job*. **Corre a qualquer hora**; perto das 08:00 e das 20:00 de Luanda espera que a hora mude.
 
 1. o cliente junta dois artigos: ficam guardados no COM, com um lembrete por sair;
@@ -143,7 +143,8 @@ def medir_o_guardado():
            espera_s=round(time.monotonic() - inicio))
     ler = lambda: sql("/*q:enviado*/ SELECT id, state, coalesce(error_code::text, '') FROM platform.outbound_messages "
                       "WHERE contact_id = '%s' AND idempotency_key LIKE '%%:reminder:carrinho';" % cliente.contacto)
-    esperar(lambda: [l for l in ler() if de(l) in FINAIS])
+    # Um destino sintetico nunca entrega, e o que sai a seguir pode esperar por isso (2 min 40 s no KAM-400).
+    esperar(lambda: [l for l in ler() if de(l) in FINAIS], 240)
     linhas = ler()
     exigir("chega a Meta uma vez", len(linhas) == 1 and de(linhas[0]) in FINAIS, "nao chegou, ou chegou mais do que uma vez",
            saida=[{"outbound_id": l[0], "estado": l[1], "codigo": l[2] or None, "desfecho": de(l)} for l in linhas])
