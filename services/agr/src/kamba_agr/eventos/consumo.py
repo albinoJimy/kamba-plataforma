@@ -342,12 +342,14 @@ class ConsumidorDeEventos:
         relogio: Callable[[], float] = time.time,
         pagamento_depois_do_registo: bool = False,
         meios: bool = False,
+        revisao: bool = False,
     ) -> None:
         self._tabela = tabela
         # KAM-361: a flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`. Ver o `_um`.
         self._pagamento_depois_do_registo = pagamento_depois_do_registo
         # KAM-400: com a `KAMBA_MEIOS_DE_PAGAMENTO`, o aviso de pago leva o pedido e o valor.
         self._meios = meios
+        self._revisao = revisao
         self._por_par: Mapping[tuple[str, int], tuple[Consumidor, ...]] = {}
         self._versoes: Mapping[str, frozenset[int]] = {}
         self._trancas = trancas
@@ -682,7 +684,11 @@ class ConsumidorDeEventos:
 
         encomenda: LeituraDaEncomenda | None = None
         da_referencia = handlers.e_de_referencia(envelope.tipo)
-        if da_referencia or (self._meios and envelope.tipo in handlers.TIPOS_DO_PAGAMENTO):
+        if (
+            da_referencia
+            or (self._meios and envelope.tipo in handlers.TIPOS_DO_PAGAMENTO)
+            or (self._revisao and envelope.tipo in handlers.TIPOS_A_REFAZER)
+        ):
             # **A referencia le a encomenda no COM antes da tranca** (KAM-284):
             # e dela que vem o contacto, e o estado decide se se espera. Uma
             # leitura que falha segue a escada, como um contacto por resolver.

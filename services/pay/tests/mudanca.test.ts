@@ -153,6 +153,34 @@ describe("mudanca: anula a primeira e emite a segunda, com uma so activa", () =>
     assert.equal(Date.parse(cobrancas(m)[2]?.valid_until ?? ""), primeira + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS);
   });
 
+  for (const [nome, prazo, ate] of [
+    ["um prazo maior no meio novo vale, a contar da criacao", 2880, 2880],
+    ["um prazo menor nao encurta o que o cliente ja tinha", 60, 1440],
+    ["e nunca alem das 72 h da criacao", 4320, 4320],
+  ] as const) {
+    it(`mudar de meio com outro prazo: ${nome} (KAM-398)`, async () => {
+      m = await montar({ manual: {}, meio: "transferencia" });
+      await emitir(m);
+      escolher(m, "numerario_loja");
+      const encomenda = m.base.estado.encomendas.get(ENCOMENDA);
+      if (encomenda !== undefined) encomenda.prazo_reserva_min = prazo;
+      await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m, { agora: () => AGORA + 3_600_000 }));
+      assert.equal(Date.parse(cobrancas(m)[1]?.valid_until ?? ""), AGORA + ate * 60_000);
+    });
+  }
+
+  it("a minutos das 72 h nao se anula: a nova podia ja nao nascer (KAM-398)", async () => {
+    m = await montar({ manual: {}, meio: "transferencia" });
+    const encomenda = m.base.estado.encomendas.get(ENCOMENDA);
+    if (encomenda !== undefined) encomenda.prazo_reserva_min = 4320;
+    await emitir(m);
+    escolher(m, "numerario_loja");
+    const quase = AGORA + 4320 * 60_000 - PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS;
+    const r = await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m, { agora: () => quase }));
+    assert.deepEqual(r, { tipo: "nada", motivo: "vencida" });
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"]);
+  });
+
   it("a volta que caiu depois de anular e so se repete passado o prazo todo nao emite", async () => {
     m = await montar({ manual: {}, meio: "transferencia" });
     await emitir(m);

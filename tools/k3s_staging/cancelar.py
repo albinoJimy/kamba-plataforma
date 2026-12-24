@@ -22,7 +22,7 @@ from . import aplicar, carrinho, conversa, jornada, stock, valores
 
 MEDICAO = r'''
 def abrir_a_lista_de_tirar(cliente, resumo):
-    r = tocar(cliente, resumo, "Mudar carrinho")
+    r = mudar_o_carrinho(cliente, resumo)
     return tocar(cliente, r, "Tirar um artigo", "list_reply")
 
 

@@ -14,15 +14,21 @@ import type { OperacoesDoCom } from "../src/adapters/registo_proprio/index.ts";
 import { CABECALHO_INTERNO, CABECALHO_TENANT } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
 import {
+  comPeriodo,
   horarioValido,
   operacoesDosPontos,
+  periodoValido,
   pontoDoRascunho,
   prontoDesde,
   SQL_ALTERAR_PONTO,
   SQL_CRIAR_PONTO,
+  SQL_MARCAR_DIAS,
+  SQL_POR_LEVANTAR,
+  SQL_PONTOS_A_MARCAR,
   SQL_PONTOS_ACTIVOS,
   SQL_PONTOS_DA_LOJA,
   type GravacaoDePonto,
+  type MarcacaoDeDias,
   type PontoDeLevantamento,
 } from "../src/levantamento/index.ts";
 import type { ClienteSql, ComTenant, Ctx } from "../src/port/index.ts";
@@ -48,6 +54,7 @@ function ponto(nome: string, campos: Partial<PontoDeLevantamento> = {}): PontoDe
     endereco: "Rua da Samba, 12, Maianga",
     contactoPublico: null,
     horario: SEMANA,
+    diasMarcados: [],
     preparacaoMin: 60,
     activo: true,
     versao: 1,
@@ -78,9 +85,51 @@ for (const [caso, horario, minutos, agora, esperado] of [
   ["um horário que nunca chega não se promete", ["09:00-09:01", "", "", "", "", "", ""], 2_880, "2026-12-21T10:00", null],
 ] as readonly [string, readonly string[], number, string, string | null][]) {
   test(`KAM-397: a hora de levantar, ${caso}`, () => {
-    assert.equal(parede(prontoDesde(horario, minutos, luanda(agora))), esperado);
+    assert.equal(parede(prontoDesde({ horario, diasMarcados: [], preparacaoMin: minutos }, luanda(agora))), esperado);
   });
 }
+
+/** O Natal de 2026 é uma sexta-feira, e o domingo seguinte é 27. */
+const NATAL = "2026-12-25/2026-12-25=";
+for (const [caso, marcados, minutos, agora, esperado] of [
+  ["a véspera à noite não promete o Natal", [NATAL], 45, "2026-12-24T19:43", "2026-12-26T08:45"],
+  ["dois dias fechados pegados ao domingo", ["2026-12-25/2026-12-26="], 45, "2026-12-24T19:43", "2026-12-28T08:45"],
+  ["a preparação que não cabe na véspera de manhã continua depois", ["2026-12-24/2026-12-24=08:00-12:00", NATAL], 120, "2026-12-24T11:00", "2026-12-26T09:00"],
+  ["a véspera de manhã chega", ["2026-12-24/2026-12-24=08:00-12:00"], 60, "2026-12-24T10:00", "2026-12-24T11:00"],
+  ["abre num domingo", ["2026-12-27/2026-12-27=10:00-14:00"], 30, "2026-12-26T15:00", "2026-12-27T10:30"],
+  // 23h30 em UTC do dia 24 já é o dia 25 em Luanda.
+  ["o dia é o de Luanda e não o de UTC", [NATAL], 0, "2026-12-25T00:30", "2026-12-26T08:00"],
+  ["fechada todos os dias em que se procura", ["2026-12-21/2027-02-18="], 0, "2026-12-21T07:00", null],
+  ["um período passado não conta", ["2026-12-01/2026-12-20="], 60, "2026-12-21T10:00", "2026-12-21T11:00"],
+] as readonly [string, readonly string[], number, string, string | null][]) {
+  test(`KAM-474: a hora de levantar, ${caso}`, () => {
+    const ponto = { horario: SEMANA, diasMarcados: marcados, preparacaoMin: minutos };
+    assert.equal(parede(prontoDesde(ponto, luanda(agora))), esperado);
+  });
+}
+
+test("KAM-474: marcar por cima fica com o último, e desmarcar tira só esses dias", () => {
+  const ferias = ["2026-12-20/2026-12-31="];
+  const vespera = { de: "2026-12-24", ate: "2026-12-24", horas: "08:00-12:00" };
+  assert.deepEqual(comPeriodo([], vespera), ["2026-12-24/2026-12-24=08:00-12:00"]);
+  assert.deepEqual(comPeriodo(ferias, vespera), [
+    "2026-12-20/2026-12-23=", "2026-12-24/2026-12-24=08:00-12:00", "2026-12-25/2026-12-31=",
+  ]);
+  assert.deepEqual(comPeriodo(ferias, { de: "2026-12-30", ate: "2027-01-02", horas: null }), ["2026-12-20/2026-12-29="]);
+  assert.deepEqual(comPeriodo(ferias, { de: "2026-12-20", ate: "2026-12-31", horas: null }), []);
+  assert.deepEqual(comPeriodo(ferias, { de: "2027-01-01", ate: "2027-01-01", horas: "" }), [...ferias, "2027-01-01/2027-01-01="]);
+});
+
+test("KAM-474: um período são duas datas que existem, por ordem, e até 60 dias", () => {
+  assert.equal(periodoValido("2028-02-29", "2028-02-29"), true);
+  assert.equal(periodoValido("2026-12-01", "2027-01-29"), true);
+  for (const [de, ate] of [
+    ["2026-12-01", "2027-01-30"], ["2026-12-25", "2026-12-24"], ["2027-02-29", "2027-02-29"], ["2027-02-30", "2027-03-01"],
+    ["25/12/2026", "25/12/2026"], ["", ""], ["2026-13-01", "2026-13-01"],
+  ] as const) {
+    assert.equal(periodoValido(de, ate), false, `${de} ${ate}`);
+  }
+});
 
 test("um horário são sete dias com intervalos que não se cruzam, e algum aberto", () => {
   const com = (dia: string) => [dia, ...SEMANA.slice(1)];
@@ -97,20 +146,34 @@ test("um horário são sete dias com intervalos que não se cruzam, e algum aber
 
 // ------------------------------------------------------------- gravar e ler
 
+/** Véspera de Natal, às 10h de Luanda. */
+const AGORA = luanda("2026-12-24T10:00");
+
 /** Uma base com pontos. `corrida` corre antes da escrita, e `falha` é a restrição que ela viola. */
 function base(pontos: PontoDeLevantamento[] = [], { corrida = () => {}, falha = [] as string[] } = {}) {
   const autores: unknown[] = [];
   const linha = (p: PontoDeLevantamento) => ({
-    ...p, contacto_publico: p.contactoPublico, preparacao_min: p.preparacaoMin,
+    ...p, contacto_publico: p.contactoPublico, preparacao_min: p.preparacaoMin, dias_marcados: p.diasMarcados,
   });
   const cliente: ClienteSql = {
     async query(sql, parametros = []) {
       assert.equal(parametros[0], TENANT);
       if (sql === SQL_PONTOS_ACTIVOS) return { rows: pontos.filter((p) => p.activo).map(linha) };
       if (sql === SQL_PONTOS_DA_LOJA) return { rows: pontos.map(linha) };
+      if (sql === SQL_POR_LEVANTAR) return { rows: [{ id: pontos[0]?.id, quantas: 2 }] };
+      if (sql === SQL_PONTOS_A_MARCAR) {
+        return { rows: pontos.filter((p) => (parametros[1] as string[]).includes(p.id)).map(linha) };
+      }
       corrida();
       const restricao = falha.shift();
       if (restricao !== undefined) throw Object.assign(new Error("23514"), { constraint: restricao });
+      if (sql === SQL_MARCAR_DIAS) {
+        const i = pontos.findIndex((p) => p.id === parametros[1]);
+        const antes = pontos[i] as PontoDeLevantamento;
+        pontos[i] = { ...antes, diasMarcados: parametros[2] as string[], versao: antes.versao + 1 };
+        autores.push(parametros[3]);
+        return { rows: [linha(pontos[i] as PontoDeLevantamento)] };
+      }
       const criar = sql === SQL_CRIAR_PONTO;
       if (!criar) assert.equal(sql, SQL_ALTERAR_PONTO);
       const [nome, endereco, contacto, horario, preparacao, activo, autor] = parametros.slice(criar ? 1 : 3);
@@ -135,7 +198,7 @@ function base(pontos: PontoDeLevantamento[] = [], { corrida = () => {}, falha = 
     assert.equal(tenantId, TENANT);
     return trabalho(cliente);
   };
-  return { pontos, autores, operacoes: operacoesDosPontos(comTenant) };
+  return { pontos, autores, operacoes: operacoesDosPontos(comTenant, () => AGORA) };
 }
 
 const NOVO: GravacaoDePonto = {
@@ -234,6 +297,63 @@ test("o Assistente lê só os activos, e o dono também os desligados", async ()
   assert.deepEqual(await nomes(ctx("agente"), true), { tipo: "erro", erro: "VALIDATION_ERROR" });
 });
 
+// ------------------------------------------------------------- os dias marcados
+
+const FECHAR: Omit<MarcacaoDeDias, "pontos"> = { de: "2026-12-25", ate: "2026-12-25", horas: "" };
+
+test("KAM-474: o dono marca o mesmo dia em vários pontos, e repetir não escreve outra vez", async () => {
+  const b = base([ponto("Maianga", { diasMarcados: ["2026-01-01/2026-01-01="] }), ponto("Zango")]);
+  const pontos = b.pontos.map((p) => p.id);
+  const feito = await b.operacoes.marcar(ctx(), { ...FECHAR, pontos });
+  assert.ok(feito.tipo === "ok");
+  assert.deepEqual(b.pontos.map((p) => [p.diasMarcados, p.versao]), [[[NATAL], 2], [[NATAL], 2]], "o passado saiu");
+  assert.deepEqual(await b.operacoes.marcar(ctx(), { ...FECHAR, pontos: pontos.map((p) => p.toUpperCase()) }), feito);
+  assert.deepEqual(b.autores, [DONO, DONO]);
+  await b.operacoes.marcar(ctx(), { ...FECHAR, pontos, horas: null });
+  assert.deepEqual(b.pontos.map((p) => p.diasMarcados), [[], []]);
+});
+
+test("KAM-474: um ponto que não se acha, ou cheio, deixa todos como estavam", async () => {
+  const cheio = Array.from({ length: 40 }, (_, i) => `2027-${String(1 + Math.floor(i / 20)).padStart(2, "0")}-${String(1 + (i % 20)).padStart(2, "0")}`)
+    .map((dia) => `${dia}/${dia}=`);
+  const b = base([ponto("Maianga"), ponto("Zango", { diasMarcados: cheio })]);
+  const [livre, outro] = b.pontos.map((p) => p.id) as [string, string];
+  assert.deepEqual(await b.operacoes.marcar(ctx(), { ...FECHAR, pontos: [livre, DONO] }), { tipo: "erro", erro: "NOT_FOUND" });
+  assert.deepEqual(await b.operacoes.marcar(ctx(), { ...FECHAR, pontos: [livre, outro] }), { tipo: "erro", erro: "LIMIT_EXCEEDED" });
+  assert.deepEqual(b.autores, []);
+});
+
+test("KAM-474: só o dono marca, e só dias que ainda não passaram", async () => {
+  const b = base([ponto("Maianga", { diasMarcados: ["2026-12-20/2026-12-26="] })]);
+  const pontos = [b.pontos[0]?.id ?? ""];
+  for (const [caso, quem, campos] of [
+    ["o Assistente", ctx("agente"), {}],
+    ["nenhum ponto", ctx(), { pontos: [] }],
+    ["um ponto que não é um", ctx(), { pontos: ["x"] }],
+    ["ao contrário", ctx(), { ate: "2026-12-24" }],
+    ["começa ontem", ctx(), { de: "2026-12-23" }],
+    ["horas sem forma", ctx(), { horas: "8-12" }],
+    ["horas trocadas", ctx(), { horas: "12:00-08:00" }],
+    ["desmarcar o que já passou", ctx(), { de: "2026-12-20", ate: "2026-12-23", horas: null }],
+  ] as readonly [string, Ctx, Partial<MarcacaoDeDias>][]) {
+    assert.deepEqual(await b.operacoes.marcar(quem, { ...FECHAR, pontos, ...campos }), { tipo: "erro", erro: "VALIDATION_ERROR" }, caso);
+  }
+  assert.deepEqual(b.autores, []);
+  assert.equal((await b.operacoes.marcar(ctx(), { pontos, de: "2026-12-20", ate: "2026-12-26", horas: null })).tipo, "ok");
+  assert.deepEqual(b.pontos[0]?.diasMarcados, []);
+});
+
+test("KAM-474: a lista não leva o que já passou, e diz ao dono quantas encomendas há por levantar", async () => {
+  const b = base([ponto("Maianga", { diasMarcados: ["2026-12-23/2026-12-23=", NATAL] })]);
+  const doDono = await b.operacoes.listar(ctx(), { todos: true });
+  assert.ok(doDono.tipo === "ok");
+  assert.deepEqual(doDono.valor.pontos[0]?.diasMarcados, [NATAL]);
+  assert.deepEqual(doDono.valor.porLevantar, { [b.pontos[0]?.id ?? ""]: 2 });
+  const doAssistente = await b.operacoes.listar(ctx("agente"), { todos: false });
+  assert.ok(doAssistente.tipo === "ok");
+  assert.equal("porLevantar" in doAssistente.valor, false);
+});
+
 // ------------------------------------------------------------- a escolha
 
 const MAIANGA = ponto("Maianga");
@@ -252,7 +372,7 @@ for (const [caso, lidos, pedido, esperado] of [
       repo: {
         async noTenant() {
           if (typeof lidos === "string") throw Object.assign(new Error(), { code: lidos });
-          return lidos.map((p) => ({ ...p, contacto_publico: null, preparacao_min: 60 }));
+          return lidos.map((p) => ({ ...p, contacto_publico: null, preparacao_min: 60, dias_marcados: [] }));
         },
       },
       emitir: { query: async () => undefined },
@@ -289,10 +409,21 @@ const CORPO = {
   horario: SEMANA, preparacao_min: 60, activo: true,
 };
 
-test("com a flag desligada as duas rotas dão 501", async () => {
+test("com a flag desligada as três rotas dão 501", async () => {
   const { pedir } = montar(undefined);
   assert.equal((await pedir("/internal/pickup-points", {}))[0], 501);
   assert.equal((await pedir("/internal/save-pickup-point", CORPO))[0], 501);
+  assert.equal((await pedir("/internal/mark-pickup-days", { ...FECHAR, pontos: [DONO] }))[0], 501);
+});
+
+test("KAM-474: a rota marca, e sem `horas` não adivinha se é para desmarcar", async () => {
+  const { pedir } = montar([MAIANGA]);
+  const corpo = { ...FECHAR, pontos: [MAIANGA.id] };
+  const [estado, marcado] = await pedir("/internal/mark-pickup-days", corpo);
+  assert.deepEqual([estado, marcado.valor.pontos[0].diasMarcados], [200, [NATAL]]);
+  for (const campos of [{ horas: undefined }, { pontos: MAIANGA.id }, { pontos: [1] }, { de: 20261225 }, { ate: null }]) {
+    assert.equal((await pedir("/internal/mark-pickup-days", { ...corpo, ...campos }))[0], 400, JSON.stringify(campos));
+  }
 });
 
 test("as rotas gravam e listam, e um corpo sem forma é 400", async () => {

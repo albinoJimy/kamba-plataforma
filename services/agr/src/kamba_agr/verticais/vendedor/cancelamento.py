@@ -23,6 +23,7 @@ from .apoio import (
 )
 from .arestas import CANCELAMENTO_POR_CONFIRMAR, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO
 from .guardado import largar
+from .identificacao import largar_observacoes
 from .leitura import _texto_do_turno, largou_o_carrinho, quer_cancelar, sem_acento_minusculo
 from .textos import FRASE_DO_AVISO, MSG_CANCELADO, TEXTOS_DO_CANCELAMENTO
 
@@ -105,7 +106,10 @@ async def ler_o_que_continua(
         deps, estado, carrinho.get("guardado_id") if vivo else None
     )
     largou = vivo or guardado or bool(anterior.get("carrinho"))
+    if larga:
+        await largar_observacoes(deps, estado)
     return {
+        **({"identificacao": None} if larga and deps.dados_do_cliente is not None else {}),
         "cancelamento_pedido": {
             "pedidos": abertas or (),
             "por_confirmar": abertas is None or (incerta and not abertas),

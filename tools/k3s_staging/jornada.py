@@ -75,7 +75,7 @@ ACEITES = ("sent", "delivered", "read")
 #: sem a base o ver (`docs/evidencia/KAM-396.md`, §2).
 LIMPEZA = (
     "agent_replies", "reminders", "saved_carts", "handoffs", "outbound_messages", "agent_messages", "media_assets", "quote_requests",
-    "price_quotes", "consent_event", "contact_endpoints", "contact_deks", "contact_xtenant_pseudonym",
+    "price_quotes", "consent_event", "contact_endpoints", "contact_details", "contact_deks", "contact_xtenant_pseudonym",
     "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmers", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
 )
 

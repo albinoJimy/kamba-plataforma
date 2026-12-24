@@ -36,8 +36,19 @@ import { OCTETOS_DE_CHAVE } from "./chaves.ts";
 export const TIPOS = ["bsuid", "telefone"] as const;
 export type Tipo = (typeof TIPOS)[number];
 
-/** As colunas cifradas, que entram no contexto autenticado. */
-export type CampoCifrado = "bsuid_enc" | "phone_enc";
+/**
+ * Os campos cifrados, que entram no contexto autenticado: uma cifra de um não abre como outro.
+ * Os dois primeiros são colunas; os `detalhe_*` são os campos da `contact_details` (KAM-394).
+ */
+export type CampoCifrado =
+  | "bsuid_enc"
+  | "phone_enc"
+  | "detalhe_nome"
+  | "detalhe_numero"
+  | "detalhe_segundo_contacto"
+  | "detalhe_nif"
+  | "detalhe_email"
+  | "detalhe_observacoes";
 
 /** Octetos de um HMAC-SHA256, e o comprimento das colunas `*_hmac`. */
 export const OCTETOS_DE_HMAC = 32;

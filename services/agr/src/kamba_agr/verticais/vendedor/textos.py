@@ -19,6 +19,14 @@ from ...tls.erros import (
 )
 from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
 from .arestas import (
+    ALTERAR_O_PEDIDO,
+    ARTIGO_FORA_DO_PEDIDO,
+    CARRINHO_POR_FECHAR,
+    PEDIDO_AINDA_CONTA,
+    PEDIDO_JA_REFEITO,
+    PEDIDO_POR_REFAZER,
+    PEDIDO_REFEITO,
+    PONTO_UNICO,
     ALTERAR_QUAL,
     ARTIGO_EM_FALTA,
     ARTIGO_FORA_DA_LOJA,
@@ -30,6 +38,9 @@ from .arestas import (
     CARRINHO_LARGADO,
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_SUBSTITUIDO,
+    DADOS_COMPLETOS,
+    DADOS_EM_FALTA,
+    DADOS_INDISPONIVEIS,
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
     COMPRA_POR_REPETIR,
@@ -455,6 +466,132 @@ TEXTOS_DOS_MEIOS: Final = {
     ),
 }
 
+#: KAM-394, *proposta*. Os dados do cliente. **Nenhum repete o que o cliente escreveu, e nenhum
+#: tem algarismos.** So saem com `KAMBA_IDENTIFICACAO_DO_CLIENTE=ligada`. A informacao ao titular
+#: que a lei pede esta (a confirmar por parecer), no KAM-104.
+TEXTOS_DOS_DADOS: Final = {
+    "nome": (
+        "Antes de registar o pedido, preciso do seu nome. Fica guardado para a loja tratar dos "
+        "seus pedidos, e pode pedir para o apagar quando quiser. Como se chama?"
+    ),
+    "nome_invalido": (
+        "Preciso do nome por letras, sem números nem símbolos, para a loja saber de quem é o "
+        "pedido. Como se chama?"
+    ),
+    "nome_recusa": (
+        "Sem o nome não consigo registar o pedido por aqui, e nada foi encomendado. O carrinho "
+        "continua à sua espera. Pode escrever o nome, ou falar com um colega da loja."
+    ),
+    "nome_duvida": (
+        "O nome serve para a loja saber de quem é o pedido e tratar dele. Quem o vê é a loja, e pode "
+        "pedir para o apagar quando quiser. Como se chama?"
+    ),
+    "duvida": (
+        "Serve só para a loja tratar dos seus pedidos. Quem o vê é a loja, e pode pedir para o apagar "
+        "quando quiser."
+    ),
+    "nome_trocado": "Fiquei com o último nome que escreveu.",
+    "numero": (
+        "A loja pode usar este número do WhatsApp para falar consigo sobre os seus pedidos?"
+    ),
+    "outro_numero": (
+        "Escreva o número de telefone em que a loja pode falar consigo, ou toque em «Usar este "
+        "número»."
+    ),
+    "numero_invalido": (
+        "Não consegui ler um número de telefone. Escreva só os algarismos, ou comece por + e o "
+        "indicativo se não for de Angola. Pode também tocar em «Usar este número»."
+    ),
+    "numero_recusa": (
+        "Sem um número a loja não consegue tratar do pedido, e nada foi encomendado. Pode tocar em "
+        "«Usar este número», escrever outro, ou falar com um colega da loja."
+    ),
+    "nif": "A loja precisa do seu NIF para passar a factura. Escreva-o, por favor.",
+    "nif_invalido": (
+        "Esse NIF não tem a forma certa: são dez algarismos, ou o número do bilhete de "
+        "identidade. Pode escrevê-lo outra vez?"
+    ),
+    "nif_recusa": (
+        "Esta loja só regista o pedido com o NIF, e nada foi encomendado. O carrinho continua "
+        "à sua espera. Pode escrever o NIF, ou falar com um colega da loja."
+    ),
+    "segundo_contacto": (
+        "Quer deixar outro número, para o caso de não atender? Escreva-o, ou toque em «Saltar»."
+    ),
+    "segundo_contacto_invalido": (
+        "Não consegui ler um número de telefone. Escreva só os algarismos, ou comece por + e o "
+        "indicativo se não for de Angola. Pode também tocar em «Saltar»."
+    ),
+    "email": "Quer deixar um email? Escreva-o, ou toque em «Saltar».",
+    "email_invalido": (
+        "Esse email não está completo. Escreva-o outra vez, ou toque em «Saltar»."
+    ),
+    "observacoes": (
+        "Quer dizer alguma coisa à loja sobre este pedido? Escreva-a numa só mensagem, ou toque "
+        "em «Saltar»."
+    ),
+    "observacoes_invalido": (
+        "Essa mensagem é comprida demais. Escreva-a mais curta, ou toque em «Saltar»."
+    ),
+    "observacoes_a_rever": (
+        "Guardei a sua mensagem para a loja ler com o pedido, e o carrinho ficou como estava. Se era uma "
+        "pergunta ou uma mudança, escreva-a outra vez agora."
+    ),
+    "outra_mensagem": "Vi também a sua outra mensagem. Escreva-a outra vez a seguir, por favor.",
+    "falha": (
+        "Não consegui guardar a resposta agora, e nada foi encomendado. Responda outra vez daqui a "
+        "pouco, por favor."
+    ),
+    "indisponiveis": (
+        "Não consegui avançar com o pedido agora, e nada foi encomendado. Toque outra vez em "
+        "«Confirmar» daqui a pouco."
+    ),
+    "completos": "Obrigado, já tenho o que preciso. Falta só confirmar o pedido no botão.",
+    "completos_sem_carrinho": (
+        "Obrigado, já tenho o que preciso. Nada foi encomendado ainda: diga-me outra vez o que "
+        "quer comprar."
+    ),
+    "apagar": (
+        "Quer apagar o nome, os contactos, o NIF e as observações que deu a esta loja? No "
+        "próximo pedido volto a perguntar."
+    ),
+    "apagados": (
+        "Apaguei o nome, os contactos, o NIF e as observações que deu a esta loja. O pedido de "
+        "eliminação ficou registado, para a loja tratar do resto da informação que tem sua."
+    ),
+    "por_apagar": (
+        "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco, ou fale com um "
+        "colega da loja."
+    ),
+    "fica": "Está bem, não apaguei nada. Se quiser alguma coisa da loja, é só dizer.",
+}
+
+#: KAM-398, *proposta* ao fundador. O resumo final, a lista do «Alterar» e o pedido refeito. Os
+#: prazos e os valores nao estao aqui: levam numeros, e saem de *facts* (`tls/condicoes.py`).
+TEXTOS_DA_REVISAO: Final = {
+    "na_loja": "Entrega: levantamento na loja, sem taxa.",
+    "desistir": "Se desistir, basta não pagar: não tem custos.",
+    "alterar_o_que": "O que quer alterar no pedido? O carrinho fica guardado.",
+    "ponto_unico": "A loja só tem este ponto de levantamento.",
+    # Com o carrinho e o botao; a segunda, quando nenhum artigo sobrou.
+    "refeito": (
+        "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo já a seguir."
+    ),
+    "refeito_sem_artigos": "Fui ver o pedido que expirou.",
+    "fora_do_pedido": "Desse pedido saiu o que já não está à venda.",
+    # Com «Este e o pedido que expirou» antes, em vez da frase de sempre do preco.
+    "preco_do_refeito": "O preço mudou desde esse pedido.",
+    "ja_refeito": "Já voltou a fazer esse pedido. Para ver como está, escreva «os meus pedidos».",
+    "ainda_conta": (
+        "Esse pedido já não está expirado. Para ver como está, escreva «os meus pedidos»."
+    ),
+    "por_fechar": (
+        "Tem outro carrinho à espera, e é esse que lhe mostro. Acabe-o ou cancele-o primeiro, e "
+        "depois toque outra vez em «Refazer pedido»."
+    ),
+    "por_refazer": "Já não consigo refazer esse pedido. Diga-me o que procura, e eu ajudo.",
+}
+
 #: KAM-400, aprovados a 2026-12-24. Cada meio dentro de uma frase.
 MEIO_POR_EXTENSO: Final = {
     "transferencia": "transferência bancária",
@@ -560,6 +697,18 @@ FRASE_DO_AVISO: Final = {
     PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"],
     MEIO_POR_ESCOLHER: TEXTOS_DOS_MEIOS["qual_meio"],
     MEIO_INDISPONIVEL: TEXTOS_DOS_MEIOS["meio_indisponivel"],
+    # O `compose` diz a pergunta do passo; esta e a de reserva.
+    DADOS_EM_FALTA: TEXTOS_DOS_DADOS["nome"],
+    DADOS_COMPLETOS: TEXTOS_DOS_DADOS["completos_sem_carrinho"],
+    DADOS_INDISPONIVEIS: TEXTOS_DOS_DADOS["indisponiveis"],
+    ALTERAR_O_PEDIDO: TEXTOS_DA_REVISAO["alterar_o_que"],
+    PONTO_UNICO: TEXTOS_DA_REVISAO["ponto_unico"],
+    PEDIDO_REFEITO: TEXTOS_DA_REVISAO["refeito_sem_artigos"],
+    ARTIGO_FORA_DO_PEDIDO: TEXTOS_DA_REVISAO["fora_do_pedido"],
+    PEDIDO_JA_REFEITO: TEXTOS_DA_REVISAO["ja_refeito"],
+    CARRINHO_POR_FECHAR: TEXTOS_DA_REVISAO["por_fechar"],
+    PEDIDO_POR_REFAZER: TEXTOS_DA_REVISAO["por_refazer"],
+    PEDIDO_AINDA_CONTA: TEXTOS_DA_REVISAO["ainda_conta"],
 }
 
 #: KAM-290. A frase do aviso quando o **mesmo** turno mostra o carrinho que esta
@@ -569,6 +718,8 @@ FRASE_DO_AVISO: Final = {
 #: defeito que este ticket fecha.
 FRASE_COM_O_CARRINHO: Final = {
     CARRINHO_GUARDADO: TEXTOS_DO_CARRINHO["guardado"],
+    DADOS_COMPLETOS: TEXTOS_DOS_DADOS["completos"],
+    PEDIDO_REFEITO: TEXTOS_DA_REVISAO["refeito"],
     PRICE_CHANGED: (
         "O preço mudou desde que lhe mostrei. Este é o valor novo, e pode "
         "confirmá-lo no botão."

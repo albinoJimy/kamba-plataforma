@@ -513,6 +513,7 @@ class TestOsRamosDoCom(ComVariasLinhas):
         return SimpleNamespace(
             pontos=False,
             meios=False,
+            revisao=False,
             tools=ToolLayer(catalogo, abrir_ligacao=self.conversa.ligacao.nova_vaga),
             relogio=self.conversa.relogio, ttl_do_carrinho_s=1_800, varias_linhas=True,
             carrinhos_guardados=None,
