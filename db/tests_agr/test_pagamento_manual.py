@@ -214,7 +214,9 @@ class TestONumerarioNaBase(_ComPedidoAEspera):
         errado = self.receber(lido.pendente, VALOR - 100, "wamid.engano")
         self.assertEqual((errado.decisao, errado.motivo), ("rejeita", "valor_nao_bate"))
         certo = self.receber(self.procurar().pendente)
-        self.assertEqual(certo, pm.Confirmacao("confirma", None, self.numero, False, True))
+        self.assertEqual(
+            certo, pm.Confirmacao("confirma", None, self.numero, False, True, estado="paga")
+        )
         self.assertEqual(self.procurar(), pm.NumerarioDoPedido(self.numero, None, pago=True))
 
     def test_com_paguei_a_accao_do_dono_fecha(self) -> None:

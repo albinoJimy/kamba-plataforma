@@ -29173,23 +29173,22 @@ entradas:
       - "valid_until"
     variantes_literais: []
   - seccao: "3.110"
-    conceito: "Aviso de pagamento por concluir"
-    canonico: "payment.not_completed, com order_id e desfecho ∈ {recusado, parcial, sem_resposta}"
+    conceito: "Evento do pagamento por concluir"
+    canonico: "order_id e desfecho ∈ {recusado, parcial, sem_resposta}"
     literais:
-      - "payment.not_completed"
       - "order_id"
       - "desfecho"
       - "recusado"
       - "parcial"
       - "sem_resposta"
     nomes:
-      - "payment.not_completed"
       - "order_id"
       - "desfecho"
       - "recusado"
       - "parcial"
       - "sem_resposta"
-    nomes_nota: []
+    nomes_nota:
+      - "payment.not_completed"
     variantes_literais: []
   - seccao: "3.110"
     conceito: "Botões do cliente"
@@ -33650,7 +33649,7 @@ dominios:
       - "parcial"
       - "sem_resposta"
     seccao: "3.110"
-    conceito: "Aviso de pagamento por concluir"
+    conceito: "Evento do pagamento por concluir"
     so_no_registo: false
   - coluna: "total.rotulo"
     valores:

@@ -64,7 +64,7 @@ fase = "expand"
 
 CONFIRMACOES = "platform.manual_confirmations"
 DECISOES_DA_0032 = "'confirma', 'exige_segunda', 'retem', 'rejeita'"
-DECISOES = f"{DECISOES_DA_0032}, 'parcial'"
+DECISOES = "'confirma', 'exige_segunda', 'retem', 'rejeita', 'parcial'"
 
 SITUACAO = "platform.cobranca_situacao(uuid)"
 RECEBER = "platform.pagamento_manual_receber(uuid, uuid, text, bigint)"
