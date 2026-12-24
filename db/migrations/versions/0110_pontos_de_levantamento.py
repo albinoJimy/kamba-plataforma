@@ -65,14 +65,19 @@ _NUNCA_NO_ENDERECO = (
     "  | $|([0-9][^0-9]*){9}|//|[[:alnum:]][.][a-z]"
     "|(^|[^[:alpha:]])(kz|kzs|akz|aoa|usd|eur|kwanzas?)([^[:alpha:]]|$)"
 )
-_HORA = "([01][0-9]|2[0-3]):[0-5][0-9]"
-_INTERVALO = f"{_HORA}-({_HORA}|24:00)"
-_DIA = f"({_INTERVALO}(,{_INTERVALO})?)?"
+#: Um ou dois periodos `HH:MM-HH:MM`, ou nada. O fim pode ser `24:00`. Por extenso, para o
+#: gate 3b ler a instrucao.
+_DIA = (
+    "(([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)"
+    "(,([01][0-9]|2[0-3]):[0-5][0-9]-(([01][0-9]|2[0-3]):[0-5][0-9]|24:00))?)?"
+)
 
 INSERT_DA_APP = (
     "tenant_id", "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo", "actor_type", "actor_id",
 )
-UPDATE_DA_APP = tuple(c for c in INSERT_DA_APP if c != "tenant_id")
+UPDATE_DA_APP = (
+    "nome", "endereco", "contacto_publico", "horario", "preparacao_min", "activo", "actor_type", "actor_id",
+)
 
 
 def upgrade() -> None:
