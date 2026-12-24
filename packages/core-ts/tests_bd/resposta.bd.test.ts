@@ -817,6 +817,9 @@ describe("a resposta do AGR contra a base", () => {
     /** Os limites de produção, com a espera por uma tranca encurtada para o ensaio. */
     const CURTO = { lock_timeout: 600 } as const;
 
+    /** Sem a mensagem do PostgreSQL: a prova por mutação lê-a como falha da infra-estrutura. */
+    const falhou = () => "falhou";
+
     /** Um processo do consumidor `outbound`, com as suas ligações e o seu cliente da Meta. */
     async function processo(o: {
       readonly limites?: boolean;
@@ -946,7 +949,7 @@ describe("a resposta do AGR contra a base", () => {
             },
           });
           try {
-            const consumo = p.consumir(envelope!).then((r) => r.desfecho);
+            const consumo = p.consumir(envelope!).then((r) => r.desfecho, falhou);
             const parado = new Promise<string>((r) => setTimeout(() => r("parado"), 4_000));
             assert.equal(await Promise.race([consumo, parado]), limites ? "aplicado" : "parado");
             if (!limites) await admin.query("SELECT pg_cancel_backend($1)", [limpeza!.pid]);
@@ -1060,7 +1063,7 @@ describe("a resposta do AGR contra a base", () => {
         },
       });
       try {
-        assert.deepEqual(await p.consumir(envelope!), { desfecho: "adiado", adiamento: ESPERA_DO_REENVIO_S });
+        assert.deepEqual(await p.consumir(envelope!).catch(falhou), { desfecho: "adiado", adiamento: ESPERA_DO_REENVIO_S });
         await largar!();
         assert.equal((await p.consumir(envelope!, 2)).desfecho, "aplicado");
         assert.deepEqual(
@@ -1085,7 +1088,7 @@ describe("a resposta do AGR contra a base", () => {
         },
       });
       try {
-        assert.equal((await p.consumir(envelope!)).desfecho, "aplicado");
+        assert.equal(await p.consumir(envelope!).then((r) => r.desfecho, falhou), "aplicado");
         assert.deepEqual(p.vistos, ["enviada"]);
         assert.equal(p.marcas.total, 1);
         await largar!();
@@ -1111,10 +1114,7 @@ describe("a resposta do AGR contra a base", () => {
           c.tenant,
           c.contacto,
         ]);
-        const envio = p.consumir(envelope!).then(
-          (r) => r.desfecho,
-          () => "falhou",
-        );
+        const envio = p.consumir(envelope!).then((r) => r.desfecho, falhou);
         await new Promise((r) => setTimeout(r, CURTO.lock_timeout * 3));
         assert.equal(p.chamadas(), 0, "o envio espera pelo turno");
         await agr.query("SELECT pg_advisory_unlock_all()");
@@ -1154,11 +1154,11 @@ describe("a resposta do AGR contra a base", () => {
         aoChamarAMeta: async () => {
           if (recusou) return;
           recusou = true;
-          return { ok: false, codigo: 130429, estadoHttp: 429, esperar: 600 };
+          return { ok: false, codigo: 130429, estadoHttp: 429, esperar: 61 };
         },
       });
       try {
-        assert.deepEqual(await p.consumir(envelope!), { desfecho: "adiado", adiamento: 600 });
+        assert.deepEqual(await p.consumir(envelope!), { desfecho: "adiado", adiamento: 61 });
         assert.equal(p.chamadas(), 1, "não insiste dentro do tempo que a Meta pediu");
         assert.equal((await p.consumir(envelope!, 2)).desfecho, "aplicado");
         assert.deepEqual(p.vistos, ["reenviada"]);
