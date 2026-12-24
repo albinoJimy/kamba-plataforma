@@ -984,6 +984,7 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `payment.confirmed` (facilitador autenticado) / `payment.manual_confirmed` (`ManualProvider`) — dois eventos distintos | PAY | COM (transição), AGR (avisa o dono; o cliente é avisado pelo `order.paid`, KAM-284), Cobranças, DAT | `order_id`, `charge_id`, `valor_minor`, `paga_via` | P |
 | `payment.failed` / `payment.mismatch` | PAY | COM (mantém estado), AGR/HND (humano) | `order_id`, `motivo` | P |
 | `payment.expired` | PAY (a cobrança vencida, depois de reconciliar: KAM-289) | COM (`aguarda_pagamento → expirada`, liberta a reserva na mesma transacção) | `order_id`, `provider`, `referencia`, `expira_at` | P |
+| `payment.not_completed` | PAY e AGR, pelas funções da conta manual (KAM-403) | AGR (avisa o cliente); a encomenda não muda de estado | `order_id`, `desfecho` | P |
 | `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
 | `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR, Cobranças (C) | `order_id` | P |
 | `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR | `order_id`, `causa` | P |

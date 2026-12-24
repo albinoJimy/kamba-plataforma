@@ -35,6 +35,7 @@ export const VARIAVEIS = {
   baseDoFacilitador: "KAMBA_PAY_PROXYPAY_BASE",
   conformidade: "KAMBA_PAY_CONFORMIDADE",
   numerario: "KAMBA_NUMERARIO",
+  incompletos: "KAMBA_PAGAMENTOS_INCOMPLETOS",
 } as const;
 
 export const PORTA_POR_OMISSAO = 3030;
@@ -51,6 +52,8 @@ export type Configuracao = {
   readonly conformidade: readonly string[];
   /** KAM-401: as cobranças da conta manual expiram sozinhas. Só `ligada` a liga, em qualquer ambiente. */
   readonly numerario: boolean;
+  /** KAM-403: a declaração do cliente sem resposta da loja volta a por pagar. Só com o numerário ligado. */
+  readonly incompletos: boolean;
 };
 
 export class ConfiguracaoRecusada extends Error {
@@ -85,13 +88,19 @@ export function lerConfiguracao(env: Readonly<Record<string, string | undefined>
   const porta = portaBruta === "" ? PORTA_POR_OMISSAO : Number(portaBruta);
   if (!Number.isInteger(porta) || porta < 1 || porta > 65_535) _recusa(`${VARIAVEIS.porta} invalida`);
 
+  const numerario = env[VARIAVEIS.numerario]?.trim() === "ligada";
+  const incompletos = env[VARIAVEIS.incompletos]?.trim() === "ligada";
+  // A cobrança que volta a `emitida` só acaba se alguém a expirar, e isso é do numerário.
+  if (incompletos && !numerario) _recusa(`${VARIAVEIS.incompletos}=ligada pede ${VARIAVEIS.numerario}=ligada`);
+
   return {
     ambiente,
     porta,
     proxypayEnabled,
     baseDoFacilitador: baseBruta === "" ? null : baseBruta,
     conformidade: _lista(env[VARIAVEIS.conformidade]),
-    numerario: env[VARIAVEIS.numerario]?.trim() === "ligada",
+    numerario,
+    incompletos,
   };
 }
 

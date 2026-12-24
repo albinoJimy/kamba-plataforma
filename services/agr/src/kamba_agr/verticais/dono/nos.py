@@ -42,7 +42,7 @@ from typing import Any, Final, NamedTuple
 
 from ...dono import accoes
 from ...tls import orcamento as orcamento_repo
-from ...tls import pagamento_manual, segunda_pessoa
+from ...tls import pagamento_manual, pagamentos_incompletos, segunda_pessoa
 from ...tls.erros import (
     ENTITLEMENT_DENIED,
     LIMIT_EXCEEDED,
@@ -209,6 +209,9 @@ def classify(deps: Dependencias):
             # As palavras das redes vao pelas regras, depois do orcamento (achado
             # I6 da revisao). Um pedido de humano ganha.
             return {"intent": "social"}
+        if await _e_recusa(deps, estado, texto):
+            # KAM-403: «nao recebi», e so isso, responde ao pagamento que o cliente declarou.
+            return {"intent": "confirmar_pagamento"}
         lida = pagamento_manual.ler_mensagem_do_dono(texto)
         if lida is not None and await _ha_pagamentos(deps, estado):
             # KAM-318, decisao 3 do fundador: **a mensagem que e so um valor (ou
@@ -602,6 +605,47 @@ async def _ha_pagamentos(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
         return False
 
 
+async def _e_recusa(deps: Dependencias, estado: Mapping[str, Any], texto: str) -> bool:
+    """O «nao recebi» do dono (KAM-403), com o numero de um pedido ou com um pagamento a espera."""
+    if not getattr(deps.pagamentos_manuais, "incompletos", False):
+        return False
+    recusa = pagamentos_incompletos.ler_recusa(texto)
+    if recusa is None:
+        return False
+    return recusa.numero is not None or await _ha_pagamentos(deps, estado)
+
+
+async def _recusar_pagamento(
+    porta: Any, estado: Mapping[str, Any], numero: str | None
+) -> dict[str, Any]:
+    """A cobranca que o dono diz nao ter recebido volta a por pagar. Quem decide e a base."""
+    try:
+        pendentes = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
+        alvos = [p for p in pendentes if numero is None or p.numero_publico == numero]
+        if len(alvos) > 1:
+            return _resposta_estatica(pagamentos_incompletos.QUAL_RECUSA)
+        if alvos:
+            alvo = alvos[0]
+        elif numero is None:
+            return _resposta_estatica(pagamentos_incompletos.RECUSA_SEM_PAGAMENTO)
+        else:
+            # Sem accao dele: recebeu e enganou-se, ou o cliente nunca disse que pagou.
+            pedido = await porta.numerario(estado["tenant_id"], estado["contact_id"], numero)
+            if pedido is None:
+                return _resposta_estatica(MSG_PAGAMENTO_NAO_ENCONTRADO)
+            if pedido.pendente is None:
+                frase = MSG_NUMERARIO_JA_PAGO if pedido.pago else MSG_NUMERARIO_FECHADO
+                return _resposta_estatica(frase.format(numero_publico=numero))
+            alvo = pedido.pendente
+        recusada = await porta.recusar(
+            estado["tenant_id"], estado["contact_id"], alvo.charge_id, estado["turn_id"]
+        )
+    except Exception:  # noqa: BLE001 — a base em baixo diz-se, e nao rebenta
+        return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
+    modelo = pagamentos_incompletos.RECUSADO if recusada else pagamentos_incompletos.NADA_A_RECUSAR
+    return _resposta_estatica(modelo.format(numero_publico=alvo.numero_publico))
+
+
 async def _numerario(
     deps: Dependencias, estado: Mapping[str, Any], numero: str | None
 ) -> pagamento_manual.NumerarioDoPedido | None:
@@ -650,6 +694,9 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     lida = pagamento_manual.ler_mensagem_do_dono(texto)
     if porta is None:
         return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
+    if await _e_recusa(deps, estado, texto):
+        recusa = pagamentos_incompletos.ler_recusa(texto)
+        return await _recusar_pagamento(porta, estado, recusa.numero if recusa else None)
     if lida is None and (falado := await _fala_de_numerario(deps, estado, texto)) is not None:
         lida = pagamento_manual.ler_recebimento(texto)
         if lida is None and falado.pendente is not None:
@@ -706,7 +753,14 @@ async def _pede_o_valor(porta: Any, estado: Mapping[str, Any]) -> str:
 
 def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:
     """A decisao da base em pt-PT, com o numero do pedido e **sem** o valor."""
-    if confirmacao.decisao == "confirma":
+    do_incompleto = (
+        pagamentos_incompletos.frase(confirmacao.decisao, confirmacao.motivo, confirmacao.estado)
+        if confirmacao.incompletos
+        else None
+    )
+    if do_incompleto is not None:
+        modelo = do_incompleto
+    elif confirmacao.decisao == "confirma":
         modelo = MSG_PAGAMENTO_CONFIRMADO
     elif confirmacao.decisao == "exige_segunda":
         modelo = segunda_pessoa.AO_DONO.get(confirmacao.segunda or "", pagamento_manual.SEGUNDA)

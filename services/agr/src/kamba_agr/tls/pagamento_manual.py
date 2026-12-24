@@ -43,6 +43,11 @@ dinheiro, e a cobranca `cod` confirma-se pela `numerario_receber` da `0117`, com
 solto so responde ao que ja se perguntou ao dono. Desligada, o numerario segue o caminho da
 transferencia, com o texto certo para dinheiro na mao.
 
+## O valor que nao fecha a conta, e o «nao recebi» (KAM-403)
+
+Com a `KAMBA_PAGAMENTOS_INCOMPLETOS`, a transferencia segue o mesmo caminho do numerario, pela
+`pagamento_manual_receber`: ver o `pagamentos_incompletos.py`.
+
 ## Os textos sao os `AVISOS` do `manual.ts`
 
 Copiados de `packages/core-ts/src/pagamentos/manual.ts` (`AVISOS`, M-9), com
@@ -74,6 +79,7 @@ from ..contexto import PERSONA_DONO
 from ..dono import accoes
 from ..orcamento import regras
 from . import orcamento
+from . import pagamentos_incompletos as incompletos_
 from .erros import NOT_FOUND
 from .especificacoes import ErroDeBackend, Executor, Pedido, Resposta
 
@@ -229,10 +235,18 @@ SQL_NUMERARIO_RECEBER: Final = SQL_MANUAL_CONFIRMAR.replace(
     "platform.manual_confirmar(", "platform.numerario_receber("
 )
 
+#: KAM-403. A mesma forma, para as duas contas, com a parte e o que chega a mais.
+SQL_PAGAMENTO_RECEBER: Final = SQL_MANUAL_CONFIRMAR.replace(
+    "platform.manual_confirmar(", "platform.pagamento_manual_receber("
+)
+
 #: KAM-401. A cobranca em numerario de um pedido da loja, pelo numero que o dono escreveu: a
-#: ultima tentativa, e a accao dele se o cliente ja disse que pagou.
+#: ultima tentativa, e a accao dele se o cliente ja disse que pagou. As tres do fim sao do
+#: KAM-403: a que expirou ainda se confirma durante uma semana, se nada se recebeu dela.
 SQL_NUMERARIO_DO_PEDIDO: Final = (
-    "SELECT c.id, o.numero_publico, c.metodo, c.estado, o.estado, a.action_id "
+    "SELECT c.id, o.numero_publico, c.metodo, c.estado, o.estado, a.action_id, "
+    "c.provider, c.valid_until, "
+    "(SELECT s.recebido_minor FROM platform.cobranca_situacao(c.id) s) "
     "FROM platform.orders_mirror o "
     "JOIN platform.payment_charges c ON c.tenant_id = o.tenant_id AND c.order_id = o.id "
     "LEFT JOIN platform.owner_actions a ON a.tenant_id = c.tenant_id AND a.ref = c.id::text "
@@ -353,6 +367,9 @@ class Confirmacao:
     numerario: bool = False
     #: KAM-433: num `exige_segunda`, o que aconteceu ao pedido a outra pessoa.
     segunda: str | None = None
+    #: KAM-403: decidiu a `pagamento_manual_receber`, e o estado em que a cobranca ficou.
+    incompletos: bool = False
+    estado: str | None = None
 
 
 def _texto(valor: Any) -> str:
@@ -372,6 +389,7 @@ def declarar(
     *,
     escolher_por_declarar: bool = False,
     com_prazo: bool = False,
+    incompletos: bool = False,
     suprimido: Callable[[str], None] | None = None,
 ) -> Declaracao:
     """A declaracao «paguei» do cliente, a accao do dono e o aviso, numa transaccao.
@@ -461,7 +479,7 @@ def declarar(
                 if declarada is not None:
                     _avisar(
                         cursor, tenant_id, charge_id, declarada[0], numero, agora, suprimido,
-                        numerario=numerario,
+                        numerario=numerario, incompletos=incompletos,
                     )
             return Declaracao(JA_DECLARADO, numero, action_id)
         cursor.execute(SQL_MANUAL_DECLARAR, (charge_id, contact_id, canal_msg_id, None))
@@ -470,7 +488,7 @@ def declarar(
             return Declaracao(JA_DECLARADO, numero, action_id)
         _avisar(
             cursor, tenant_id, charge_id, confirmacao_id, numero, agora, suprimido,
-            numerario=numerario,
+            numerario=numerario, incompletos=incompletos,
         )
         return Declaracao(DECLARADO, numero, action_id)
 
@@ -485,6 +503,7 @@ def _avisar(
     suprimido: Callable[[str], None] | None = None,
     *,
     numerario: bool = False,
+    incompletos: bool = False,
 ) -> str | None:
     """O aviso ao dono de uma declaracao, com a chave dela: a mesma no reaviso.
 
@@ -497,7 +516,10 @@ def _avisar(
     return orcamento.avisar_o_dono(
         cursor,
         tenant_id,
-        "\n".join((aviso.format(numero_publico=numero), desafio)),
+        "\n".join(
+            (aviso.format(numero_publico=numero), desafio)
+            + ((incompletos_.SE_NAO_RECEBEU.format(numero_publico=numero),) if incompletos else ())
+        ),
         f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono",
         agora,
         suprimido,
@@ -511,6 +533,7 @@ def entregar_avisos(
     agora: datetime.datetime,
     limite: int = 10,
     suprimido: Callable[[str], None] | None = None,
+    incompletos: bool = False,
 ) -> int:
     """Os avisos de pagamento que a janela fechada reteve, quando o dono escreve (KAM-368).
 
@@ -527,7 +550,7 @@ def entregar_avisos(
         return sum(
             _avisar(
                 cursor, tenant_id, _texto(c), d, str(n), agora, suprimido,
-                numerario=m == METODO_EM_NUMERARIO,
+                numerario=m == METODO_EM_NUMERARIO, incompletos=incompletos,
             )
             is not None
             for c, d, n, m in linhas
@@ -578,27 +601,48 @@ def pendentes(
 
 
 def numerario_do_pedido(
-    ligacao: Any, tenant_id: str, contact_id: str, numero_publico: str
+    ligacao: Any,
+    tenant_id: str,
+    contact_id: str,
+    numero_publico: str,
+    agora: datetime.datetime | None = None,
+    incompletos: bool = False,
 ) -> NumerarioDoPedido | None:
-    """A cobranca em numerario deste pedido da loja, ou `None` se nao se paga em numerario."""
+    """A cobranca em numerario deste pedido da loja, ou `None` se nao se paga em numerario.
+
+    Com `incompletos` (KAM-403), a de qualquer meio da conta manual, e tambem a que expirou ha
+    menos de uma semana sem nada recebido: quem pagou a tempo e so agora foi visto.
+    """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         cursor.execute(
             SQL_NUMERARIO_DO_PEDIDO,
             (TIPO_DA_ACCAO, contact_id, tenant_id, numero_publico.upper()),
         )
         linha = cursor.fetchone()
-    if linha is None or linha[2] != METODO_EM_NUMERARIO:
+    if linha is None:
         return None
-    charge_id, numero, _metodo, cobranca, encomenda, action_id = linha
+    charge_id, numero, metodo, cobranca, encomenda, action_id, provider, prazo, recebido = linha
+    numerario = metodo == METODO_EM_NUMERARIO
+    if not numerario and not (incompletos and provider == PROVIDER_MANUAL):
+        return None
     if cobranca == "paga":
         return NumerarioDoPedido(str(numero), None, pago=True)
-    if (
-        cobranca not in ("emitida", "pendente_confirmacao")
-        or encomenda not in ("aguarda_pagamento", "pendente_confirmacao")
-    ):
+    aberta = (
+        cobranca in ("emitida", "pendente_confirmacao")
+        and encomenda in ("aguarda_pagamento", "pendente_confirmacao")
+    )
+    tardia = (
+        incompletos
+        and agora is not None
+        and cobranca == "expirada"
+        and encomenda in ("aguarda_pagamento", "expirada")
+        and prazo > agora - DIAS_FORA_DO_PRAZO
+        and not recebido
+    )
+    if not aberta and not tardia:
         return NumerarioDoPedido(str(numero), None)
     return NumerarioDoPedido(
-        str(numero), Pendente(_texto(action_id) or None, _texto(charge_id), str(numero), True)
+        str(numero), Pendente(_texto(action_id) or None, _texto(charge_id), str(numero), numerario)
     )
 
 
@@ -628,6 +672,7 @@ def confirmar(
     agora: datetime.datetime,
     *,
     numerario_ligado: bool = False,
+    incompletos: bool = False,
 ) -> Confirmacao:
     """Chama a `manual_confirmar`, e fecha a accao so num `confirma`.
 
@@ -642,7 +687,7 @@ def confirmar(
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         return confirmar_no_cursor(
             cursor, tenant_id, contact_id, pendente, canal_msg_id, valor_minor, agora,
-            numerario_ligado=numerario_ligado,
+            numerario_ligado=numerario_ligado, incompletos=incompletos,
         )
 
 
@@ -657,17 +702,19 @@ def confirmar_no_cursor(
     *,
     numerario_ligado: bool = False,
     accao_de: str | None = None,
+    incompletos: bool = False,
 ) -> Confirmacao:
     """O corpo do `confirmar`, na transaccao de quem chama.
 
     `accao_de`: a accao e do dono, e quem confirma pode ser a segunda pessoa (KAM-433).
     """
     numerario = numerario_ligado and pendente.numerario
+    com_numerario = SQL_NUMERARIO_RECEBER if numerario else SQL_MANUAL_CONFIRMAR
     cursor.execute(
-        SQL_NUMERARIO_RECEBER if numerario else SQL_MANUAL_CONFIRMAR,
+        SQL_PAGAMENTO_RECEBER if incompletos else com_numerario,
         (pendente.charge_id, contact_id, canal_msg_id, valor_minor),
     )
-    _id, _evento, _estado, decisao, motivo, _bate, _sinal, repetida = cursor.fetchone()
+    _id, _evento, estado, decisao, motivo, _bate, _sinal, repetida = cursor.fetchone()
     if decisao == "confirma" and pendente.action_id is not None:
         cursor.execute(
             accoes.SQL_CONFIRMAR,
@@ -675,7 +722,10 @@ def confirmar_no_cursor(
         )
         if cursor.fetchone() is None:
             cursor.execute(accoes.SQL_EXPIRAR, (tenant_id, pendente.action_id, agora))
-    return Confirmacao(decisao, motivo, pendente.numero_publico, bool(repetida), numerario)
+    return Confirmacao(
+        decisao, motivo, pendente.numero_publico, bool(repetida), numerario,
+        incompletos=incompletos, estado=estado,
+    )
 
 
 def ler_mensagem_do_dono(texto: str) -> tuple[str | None, int] | None:
@@ -746,7 +796,10 @@ class PortaDePagamentoManual:
     nada. O papel e o `kamba_app`, que tem `EXECUTE` na `manual_confirmar`.
     """
 
-    __slots__ = ("_abrir", "_aviso", "_relogio", "_entrega_quando_volta", "_aviso_ao_dono", "_numerario")
+    __slots__ = (
+        "_abrir", "_aviso", "_relogio", "_entrega_quando_volta", "_aviso_ao_dono", "_numerario",
+        "incompletos",
+    )
 
     def __init__(
         self,
@@ -756,6 +809,7 @@ class PortaDePagamentoManual:
         entrega_quando_volta: bool = False,
         aviso_ao_dono: Callable[[str], None] | None = None,
         numerario: bool = False,
+        incompletos: bool = False,
     ) -> None:
         self._abrir = abrir_ligacao
         self._relogio = relogio or (lambda: datetime.datetime.now(datetime.UTC))
@@ -766,6 +820,8 @@ class PortaDePagamentoManual:
         self._aviso_ao_dono = aviso_ao_dono or (lambda _motivo: None)
         #: KAM-401: a flag `KAMBA_NUMERARIO`.
         self._numerario = numerario
+        #: KAM-403: a flag `KAMBA_PAGAMENTOS_INCOMPLETOS`.
+        self.incompletos = incompletos
 
     def _com_ligacao(self, funcao: Callable[..., Any], *argumentos: Any, **opcoes: Any) -> Any:
         ligacao = self._abrir()
@@ -789,7 +845,14 @@ class PortaDePagamentoManual:
         if not self._numerario:
             return None
         return await asyncio.to_thread(
-            self._com_ligacao, numerario_do_pedido, tenant_id, contact_id, numero_publico
+            self._com_ligacao, numerario_do_pedido, tenant_id, contact_id, numero_publico,
+            self._relogio(), self.incompletos,
+        )
+
+    async def recusar(self, tenant_id: str, contact_id: str, charge_id: str, canal_msg_id: str) -> bool:
+        """O «nao recebi» do dono (KAM-403)."""
+        return await asyncio.to_thread(
+            self._com_ligacao, incompletos_.recusar, tenant_id, contact_id, charge_id, canal_msg_id
         )
 
     async def ao_dono_escrever(self, invocacao: Any) -> int:
@@ -810,6 +873,7 @@ class PortaDePagamentoManual:
                 self._relogio(),
                 10,
                 self._aviso_ao_dono,
+                self.incompletos,
             )
         except Exception:  # noqa: BLE001 — quem chama engole; o registo e o rasto (achado 2)
             self._aviso_ao_dono(AVISO_ENTREGA_FALHOU)
@@ -843,6 +907,7 @@ class PortaDePagamentoManual:
             valor_minor,
             self._relogio(),
             numerario_ligado=self._numerario,
+            incompletos=self.incompletos,
         )
 
 
@@ -862,6 +927,7 @@ def executores(
     *,
     escolher_por_declarar: bool = False,
     com_prazo: bool = False,
+    incompletos: bool = False,
     aviso: Callable[[str], None] | None = None,
 ) -> dict[str, Executor]:
     """O executor do `declarar_pagamento`, com o relogio do processo (ou o de um ensaio).
@@ -894,6 +960,7 @@ def executores(
                 agora(),
                 escolher_por_declarar=escolher_por_declarar,
                 com_prazo=com_prazo,
+                incompletos=incompletos,
                 suprimido=aviso,
             )
         except PagamentoManualRecusadoError as erro:

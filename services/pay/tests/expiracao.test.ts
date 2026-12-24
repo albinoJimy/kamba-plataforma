@@ -26,7 +26,7 @@ import { afterEach, describe, it } from "node:test";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import { emitirReferencia } from "../src/emissao.ts";
-import { agendarVoltas, expirarManuais, expirarVencidas } from "../src/expiracao.ts";
+import { agendarVoltas, expirarManuais, expirarVencidas, voltarSemResposta } from "../src/expiracao.ts";
 import { reconciliadorNaBase } from "../src/reconciliacao.ts";
 import { AGORA, CHAVE, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
 
@@ -350,6 +350,24 @@ describe("expiracao: a conta manual (KAM-401)", () => {
     assert.deepEqual(await c.expirar(AGORA + 30 * DIA), { vistas: 0, expiradas: 0 });
     c.cobranca.estado = "emitida";
     assert.deepEqual(await c.expirar(AGORA + 30 * DIA), { vistas: 1, expiradas: 1 });
+  });
+
+  it("a declaracao sem resposta da loja volta a por pagar uma vez, e uma loja que falha nao para as outras (KAM-403)", async () => {
+    const c = await porPagar("pendente_confirmacao");
+    const alertas: string[] = [];
+    const volta = () =>
+      voltarSemResposta({
+        lojas: async () => ["partida", TENANT],
+        transaccao: async (tenant, trabalho) => {
+          if (tenant === "partida") throw new TypeError("sem base");
+          return c.base.transaccao(tenant, trabalho);
+        },
+        alertar: (alerta) => void alertas.push(alerta),
+      });
+    assert.deepEqual(await volta(), { voltaram: 1 });
+    assert.equal(c.cobranca.estado, "emitida");
+    assert.deepEqual(await volta(), { voltaram: 0 });
+    assert.equal(alertas.length, 2);
   });
 
   it("nao toca nas do facilitador, que se expiram so depois de lhe perguntar", async () => {

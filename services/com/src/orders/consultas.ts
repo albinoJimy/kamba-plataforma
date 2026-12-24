@@ -612,6 +612,9 @@ export const SQL_VISTA_POR_NUMERO = `
  *
  * ## O prazo de pagamento já passou? (KAM-471)
  *
+ * A `situacao` e os três números dela são da última cobrança (KAM-403), e só enquanto a
+ * encomenda não está paga.
+ *
  * A `cobranca_vencida` olha para a última cobrança, e só com a encomenda por pagar. Em
  * numerário é sempre falsa: paga-se ao levantar ou ao receber. Conta a cobrança (`cod`) e a
  * escolha do cliente, que pode já ter mudado sem a cobrança a ter seguido.
@@ -630,8 +633,19 @@ export const SQL_LISTAR = `
             WHERE c.tenant_id = orders_mirror.tenant_id AND c.order_id = orders_mirror.id
             ORDER BY c.tentativa DESC
             LIMIT 1
-         ), false) AS cobranca_vencida
+         ), false) AS cobranca_vencida,
+         s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate
     FROM platform.orders_mirror
+    LEFT JOIN LATERAL (
+      SELECT x.situacao, x.recebido_minor, x.falta_minor, x.tentar_ate
+        FROM (SELECT p.id
+                FROM platform.payment_charges p
+               WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id
+               ORDER BY p.tentativa DESC
+               LIMIT 1) u
+       CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x
+       WHERE orders_mirror.estado IN ('criada', 'aguarda_pagamento', 'expirada')
+    ) s ON true
    WHERE tenant_id = $1
      AND deleted_at IS NULL
      AND estado = COALESCE($2::text, estado)

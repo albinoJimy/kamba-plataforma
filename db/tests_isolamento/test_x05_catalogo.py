@@ -1572,6 +1572,15 @@ class TestFicheirosDePolitica(unittest.TestCase):
             "p_valor_declarado_minor bigint)",
             # A que so le: diz ao `pay` se a loja respondeu ha menos de um dia.
             "platform.cobranca_manual_em_conversa(p_charge_id uuid)",
+            # KAM-403: o valor que nao fecha a conta, a recusa e o silencio da loja.
+            "platform.pagamento_manual_receber("
+            "p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text, "
+            "p_valor_declarado_minor bigint)",
+            "platform.pagamento_manual_recusar("
+            "p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text)",
+            "platform.confirmacao_manual_por_responder(p_charge_id uuid)",
+            "platform.confirmacao_manual_sem_resposta(p_charge_id uuid)",
+            "platform.cobranca_com_recebido(p_charge_id uuid)",
         }
     )
 

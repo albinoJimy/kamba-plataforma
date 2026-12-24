@@ -39,7 +39,15 @@ from __future__ import annotations
 from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
-from ...saida import PREFIXO_DA_FORMA, PREFIXO_DE_MAIS, PREFIXO_DE_RETOMAR, PREFIXO_DO_MEIO
+from ...saida import (
+    PREFIXO_DA_FALTA,
+    PREFIXO_DA_FORMA,
+    PREFIXO_DE_MAIS,
+    PREFIXO_DE_OUTRO_MEIO,
+    PREFIXO_DE_RETOMAR,
+    PREFIXO_DE_TENTAR,
+    PREFIXO_DO_MEIO,
+)
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...validador.render import PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO
 from .apoio import _botao_do_turno, _opcao_do_turno
@@ -168,7 +176,14 @@ def r_intent(estado: dict[str, Any]) -> str:
     if intencao not in INTENCOES:
         return "other"
     if intencao == "encomenda" and _botao_do_turno(estado).startswith(
-        (PREFIXO_DE_RETOMAR, PREFIXO_DA_FORMA, PREFIXO_DO_MEIO)
+        (
+            PREFIXO_DE_RETOMAR,
+            PREFIXO_DA_FORMA,
+            PREFIXO_DO_MEIO,
+            PREFIXO_DE_TENTAR,
+            PREFIXO_DA_FALTA,
+            PREFIXO_DE_OUTRO_MEIO,
+        )
     ):
         # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido. Desde o KAM-400,
         # mudar o meio de um pedido ja registado e do mesmo no.

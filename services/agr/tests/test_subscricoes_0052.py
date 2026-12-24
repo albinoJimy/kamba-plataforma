@@ -57,11 +57,18 @@ SUFIXO_DO_CANCELAMENTO = "_recusa_da_referencia_ao_cliente.py"
 #: E a que sobe o `payment.reference_failed` a `v3`, com a falha tecnica (KAM-343). Vem
 #: depois, e a linha dela substitui a da mesma chave.
 SUFIXO_DA_FALHA_TECNICA = "_falha_tecnica_da_referencia.py"
+#: E a do pagamento que nao se concluiu (KAM-403).
+SUFIXO_DOS_INCOMPLETOS = "_pagamentos_incompletos.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
     linhas: dict[tuple[str, str], tuple[str, str, str, str, str]] = {}
-    for sufixo in (SUFIXO_DA_REFERENCIA, SUFIXO_DO_CANCELAMENTO, SUFIXO_DA_FALHA_TECNICA):
+    for sufixo in (
+        SUFIXO_DA_REFERENCIA,
+        SUFIXO_DO_CANCELAMENTO,
+        SUFIXO_DA_FALHA_TECNICA,
+        SUFIXO_DOS_INCOMPLETOS,
+    ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
         for no in arvore.body:
@@ -166,7 +173,7 @@ def linhas_do_chr() -> list[tuple[str, str, str, str, str]]:
 
 
 class TestRevisaoDaReferencia(unittest.TestCase):
-    """As revisoes do KAM-284 e do KAM-343: quatro linhas do `agr_vendedor`, nenhuma da `0052`."""
+    """As revisoes do KAM-284, do KAM-343 e do KAM-403: cinco linhas do `agr_vendedor`, nenhuma da `0052`."""
 
     def test_sao_as_duas_do_vendedor_e_a_de_pagamento_exige_ordem(self) -> None:
         self.assertEqual(
@@ -174,6 +181,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
             [
                 ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
                 ("agr_vendedor", "order.paid", "1", "transacao", "false"),
+                ("agr_vendedor", "payment.not_completed", "1", "transacao", "true"),
                 ("agr_vendedor", "payment.reference_failed", "3", "transacao", "true"),
                 ("agr_vendedor", "payment.reference_issued", "1", "transacao", "true"),
             ],

@@ -1461,6 +1461,28 @@ consulta do pedido ainda o mostra por pagar, e o «Mudar pagamento» recusa. A p
 numerário, muda também com a flag desligada. **Ligar a flag expira de uma vez as cobranças antigas da conta manual**, cem por
 loja e por minuto: contam-se antes.
 
+**O pagamento que não fecha à primeira (KAM-403, atrás de `KAMBA_PAGAMENTOS_INCOMPLETOS`, desligada; a mesma no `pay`, e só com a
+`KAMBA_NUMERARIO`).** Vale nos dois meios da conta manual. Quem decide é a base (`platform.pagamento_manual_receber` e as vizinhas,
+dicionário §3.110); quem diz em que ponto está é a `platform.cobranca_situacao`, que o COM lê:
+
+- **O dono pode dizer «não recebi»**, sozinho se só há um pagamento à espera, ou com o número do pedido
+  (`tls/pagamentos_incompletos.py`). «Ainda não recebi» não recusa nada. A cobrança volta a por pagar e o cliente sabe.
+- **Um valor diferente, dito uma vez, é engano; dito outra vez, é verdade.** Abaixo do que falta fica em parte; acima, paga e abre
+  um caso de devolução do que sobra (KAM-404). O dono nunca ouve o total nem o que falta: o valor que escreve é a prova de que o viu.
+- **A loja que não responde em 23 horas** devolve a cobrança a por pagar. São 23 e não 24 porque a janela do WhatsApp do cliente
+  fecha às 24, e o aviso ainda tem de sair.
+- **O cliente recebe um aviso com o que pode fazer** (`payment.not_completed`, `pagamento_por_concluir.py`): «Tentar outra vez»
+  e «Outro meio» num recusado, «Pagar o que falta» num parcial, «Já paguei» quando a loja não respondeu, e sempre o colega. Os
+  números são os da leitura no COM, e um aviso que já não é verdade não sai. «Outro meio» só com outro activo, e nunca depois de a
+  loja ter recebido uma parte.
+- **Quem pergunta pelo pedido ouve o mesmo**, com os mesmos botões; antes de a loja responder, ouve que o pagamento está em
+  processamento (R-165). Num pedido que expirou não há «Tentar outra vez»: há o «Refazer pedido», e se a loja já tinha recebido
+  uma parte diz-se que a vai devolver.
+
+**Limites:** o aviso só sai com a janela aberta, porque não há *template* para ele; fechada, fica na fila de mortos, com alerta.
+Um valor acima do dobro do total nunca se aceita. Dois recebimentos em parte seguidos podem dar dois avisos iguais, com os números
+do segundo. O pagamento em parte por referência é do KAM-405.
+
 **A segunda pessoa (KAM-433, atrás de `KAMBA_SEGUNDA_PESSOA`, desligada; liga-se com a `COM_SEGUNDA_PESSOA` do `com`).** Acima do
 limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`):
 

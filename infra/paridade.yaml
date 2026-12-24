@@ -332,6 +332,16 @@ diferencas:
     credor: KAM-401
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_PAGAMENTOS_INCOMPLETOS"
+      - "pay:KAMBA_PAGAMENTOS_INCOMPLETOS"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-403: a loja recusa um pagamento ou recebe só uma parte, e o cliente tenta outra vez. É
+      dinheiro: falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-403
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_REVISAO_DA_ENCOMENDA"
       - "com:KAMBA_REVISAO_DA_ENCOMENDA"
       - "onboarding-web:KAMBA_REVISAO_DA_ENCOMENDA"

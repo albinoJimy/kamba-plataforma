@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.227"
+versao_dicionario: "1.228"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1362,7 +1362,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, payment.not_completed"
     literais:
       - "order.created"
       - "order.paid"
@@ -1413,6 +1413,7 @@ entradas:
       - "content.approved"
       - "order.refund_resolved"
       - "order.payment_method_changed"
+      - "payment.not_completed"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1463,7 +1464,12 @@ entradas:
       - "content.approved"
       - "order.refund_resolved"
       - "order.payment_method_changed"
+      - "payment.not_completed"
     nomes_nota:
+      - "payment.not_completed"
+      - "order"
+      - "order_id"
+      - "desfecho"
       - "order.payment_method_changed"
       - "order.refund_resolved"
       - "payment.reference_failed"
@@ -1475,8 +1481,6 @@ entradas:
       - "agr_vendedor"
       - "sem_conta"
       - "tecto"
-      - "order"
-      - "order_id"
       - "motivo"
       - "kamba_pay_encomendas"
       - "content.approved"
@@ -9825,7 +9829,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, falta:{numero_publico}, outro:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9840,6 +9844,9 @@ entradas:
       - "cart:rever:{cart_id}"
       - "cart:ponto:{cart_id}"
       - "refazer:{numero_publico}"
+      - "tentar:{numero_publico}"
+      - "falta:{numero_publico}"
+      - "outro:{numero_publico}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
       - "forma:{numero_publico}"
@@ -9863,6 +9870,9 @@ entradas:
       - "rever"
       - "ponto"
       - "refazer"
+      - "tentar"
+      - "falta"
+      - "outro"
       - "id"
       - "meio"
       - "forma"
@@ -13103,20 +13113,23 @@ entradas:
     variantes_literais: []
   - seccao: "3.45"
     conceito: "Decisão da fase"
-    canonico: "manual_confirmations.decisao ∈ {confirma, exige_segunda, retem, rejeita}"
+    canonico: "manual_confirmations.decisao ∈ {confirma, exige_segunda, retem, rejeita, parcial}"
     literais:
       - "manual_confirmations.decisao"
       - "confirma"
       - "exige_segunda"
       - "retem"
       - "rejeita"
+      - "parcial"
     nomes:
       - "manual_confirmations.decisao"
       - "confirma"
       - "exige_segunda"
       - "retem"
       - "rejeita"
+      - "parcial"
     nomes_nota:
+      - "parcial"
       - "confirmacao"
       - "valor_bate"
       - "manual_janela"
@@ -29029,6 +29042,203 @@ entradas:
       - "chave"
       - "agent_replies"
     variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Interruptor dos pagamentos incompletos"
+    canonico: "KAMBA_PAGAMENTOS_INCOMPLETOS"
+    literais:
+      - "KAMBA_PAGAMENTOS_INCOMPLETOS"
+    nomes:
+      - "KAMBA_PAGAMENTOS_INCOMPLETOS"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_NUMERARIO"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Situação de um pagamento por concluir"
+    canonico: "platform.cobranca_situacao(p_charge_id) → situacao ∈ {em_processamento, em_verificacao, recusado, sem_resposta, parcial, expirado}, recebido_minor, falta_minor, tentar_ate"
+    literais:
+      - "platform.cobranca_situacao(p_charge_id)"
+      - "situacao"
+      - "em_processamento"
+      - "em_verificacao"
+      - "recusado"
+      - "sem_resposta"
+      - "parcial"
+      - "expirado"
+      - "recebido_minor"
+      - "falta_minor"
+      - "tentar_ate"
+    nomes:
+      - "platform.cobranca_situacao"
+      - "p_charge_id"
+      - "situacao"
+      - "em_processamento"
+      - "em_verificacao"
+      - "recusado"
+      - "sem_resposta"
+      - "parcial"
+      - "expirado"
+      - "recebido_minor"
+      - "falta_minor"
+      - "tentar_ate"
+    nomes_nota:
+      - "payment_charges"
+      - "emitida"
+      - "manual_confirmations"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Pagamento parcial"
+    canonico: "manual_confirmations.decisao = 'parcial'"
+    literais:
+      - "manual_confirmations.decisao = 'parcial'"
+    nomes:
+      - "manual_confirmations.decisao"
+      - "parcial"
+    nomes_nota:
+      - "confirmacao"
+      - "valor_bate"
+      - "valor_declarado_minor"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "A loja recebeu"
+    canonico: "platform.pagamento_manual_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    literais:
+      - "platform.pagamento_manual_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    nomes:
+      - "platform.pagamento_manual_receber"
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+      - "p_valor_declarado_minor"
+    nomes_nota:
+      - "numerario_receber"
+      - "pagamento_duplicado"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Pagamento tardio na conta manual"
+    canonico: "expirada há menos de 7 dias"
+    literais:
+      - "expirada"
+    nomes:
+      - "expirada"
+    nomes_nota:
+      - "fora_do_prazo"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "A loja não recebeu"
+    canonico: "platform.pagamento_manual_recusar(p_charge_id, p_actor_contact_id, p_canal_msg_id)"
+    literais:
+      - "platform.pagamento_manual_recusar(p_charge_id, p_actor_contact_id, p_canal_msg_id)"
+    nomes:
+      - "platform.pagamento_manual_recusar"
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+    nomes_nota:
+      - "pendente_confirmacao"
+      - "emitida"
+      - "nao_recebido"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "A loja não respondeu"
+    canonico: "platform.confirmacao_manual_sem_resposta(p_charge_id); platform.confirmacao_manual_por_responder(p_charge_id)"
+    literais:
+      - "platform.confirmacao_manual_sem_resposta(p_charge_id)"
+      - "platform.confirmacao_manual_por_responder(p_charge_id)"
+    nomes:
+      - "platform.confirmacao_manual_sem_resposta"
+      - "p_charge_id"
+      - "platform.confirmacao_manual_por_responder"
+    nomes_nota:
+      - "manual_expirar_confirmacao"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Há dinheiro recebido"
+    canonico: "platform.cobranca_com_recebido(p_charge_id)"
+    literais:
+      - "platform.cobranca_com_recebido(p_charge_id)"
+    nomes:
+      - "platform.cobranca_com_recebido"
+      - "p_charge_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Prazo para tentar outra vez"
+    canonico: "tentar_ate"
+    literais:
+      - "tentar_ate"
+    nomes:
+      - "tentar_ate"
+    nomes_nota:
+      - "valid_until"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Aviso de pagamento por concluir"
+    canonico: "payment.not_completed, com order_id e desfecho ∈ {recusado, parcial, sem_resposta}"
+    literais:
+      - "payment.not_completed"
+      - "order_id"
+      - "desfecho"
+      - "recusado"
+      - "parcial"
+      - "sem_resposta"
+    nomes:
+      - "payment.not_completed"
+      - "order_id"
+      - "desfecho"
+      - "recusado"
+      - "parcial"
+      - "sem_resposta"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Botões do cliente"
+    canonico: "tentar:{numero_publico} («Tentar outra vez»), falta:{numero_publico} («Pagar o que falta»), outro:{numero_publico} («Outro meio»)"
+    literais:
+      - "tentar:{numero_publico}"
+      - "falta:{numero_publico}"
+      - "outro:{numero_publico}"
+    nomes:
+      - "tentar"
+      - "numero_publico"
+      - "falta"
+      - "outro"
+    nomes_nota:
+      - "forma"
+      - "numero_publico"
+      - "pago"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Rótulo de um bloco total"
+    canonico: "total.rotulo ∈ {Total, Valor recebido, Valor em falta}"
+    literais:
+      - "total.rotulo"
+      - "Total"
+      - "Valor recebido"
+      - "Valor em falta"
+    nomes:
+      - "total"
+      - "total.rotulo"
+      - "Total"
+      - "Valor"
+      - "recebido"
+      - "em"
+      - "falta"
+    nomes_nota:
+      - "render.ROTULOS_DO_TOTAL"
+      - "Total"
+    variantes_literais: []
+  - seccao: "3.110"
+    conceito: "Parte recebida de uma encomenda que expirou"
+    canonico: "order.refund_requested, motivo pagamento_apos_cancelamento"
+    literais:
+      - "order.refund_requested"
+      - "pagamento_apos_cancelamento"
+    nomes:
+      - "order.refund_requested"
+      - "pagamento_apos_cancelamento"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -31171,6 +31381,59 @@ tabelas:
     assinatura: "platform.cobranca_manual_em_conversa(p_charge_id)"
     seccao: "3.106"
     conceito: "Declaração ou resposta recente"
+  - nome: "cobranca_situacao"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.cobranca_situacao(p_charge_id)"
+    seccao: "3.110"
+    conceito: "Situação de um pagamento por concluir"
+  - nome: "pagamento_manual_receber"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+      - "p_valor_declarado_minor"
+    aberta: false
+    assinatura: "platform.pagamento_manual_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    seccao: "3.110"
+    conceito: "A loja recebeu"
+  - nome: "pagamento_manual_recusar"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+    aberta: false
+    assinatura: "platform.pagamento_manual_recusar(p_charge_id, p_actor_contact_id, p_canal_msg_id)"
+    seccao: "3.110"
+    conceito: "A loja não recebeu"
+  - nome: "confirmacao_manual_sem_resposta"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.confirmacao_manual_sem_resposta(p_charge_id)"
+    seccao: "3.110"
+    conceito: "A loja não respondeu"
+  - nome: "confirmacao_manual_por_responder"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.confirmacao_manual_por_responder(p_charge_id)"
+    seccao: "3.110"
+    conceito: "A loja não respondeu"
+  - nome: "cobranca_com_recebido"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.cobranca_com_recebido(p_charge_id)"
+    seccao: "3.110"
+    conceito: "Há dinheiro recebido"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -32202,6 +32465,7 @@ dominios:
       - "exige_segunda"
       - "retem"
       - "rejeita"
+      - "parcial"
     seccao: "3.45"
     conceito: "Decisão da fase"
     so_no_registo: false
@@ -33368,6 +33632,33 @@ dominios:
       - "fica"
     seccao: "3.105"
     conceito: "O pedido de apagar"
+    so_no_registo: false
+  - coluna: "situacao"
+    valores:
+      - "em_processamento"
+      - "em_verificacao"
+      - "recusado"
+      - "sem_resposta"
+      - "parcial"
+      - "expirado"
+    seccao: "3.110"
+    conceito: "Situação de um pagamento por concluir"
+    so_no_registo: false
+  - coluna: "desfecho"
+    valores:
+      - "recusado"
+      - "parcial"
+      - "sem_resposta"
+    seccao: "3.110"
+    conceito: "Aviso de pagamento por concluir"
+    so_no_registo: false
+  - coluna: "total.rotulo"
+    valores:
+      - "Total"
+      - "Valor recebido"
+      - "Valor em falta"
+    seccao: "3.110"
+    conceito: "Rótulo de um bloco total"
     so_no_registo: false
 
 variantes:

@@ -33,6 +33,8 @@ from typing import Any, Final, Protocol
 
 from kamba_core.eventos.falha import SERVICO_INDISPONIVEL, SERVICO_RECUSOU
 
+from .. import pagamento_por_concluir
+from ..pagamento_por_concluir import PagamentoPorConcluir
 from .handlers import ContactoPorResolver
 
 #: A rota do COM (KAM-284). Sem telefone na resposta.
@@ -118,6 +120,9 @@ class LeituraDaEncomenda:
     #: `None` num COM anterior, ou quando nao os ha.
     meio_pagamento: str | None = None
     pago_minor: int | None = None
+    #: KAM-403. Em que ponto esta o pagamento que ainda nao fechou, so com a flag dele. Quando ha
+    #: o que tentar outra vez, a `cobranca` ja traz o valor **em falta** e o prazo novo.
+    pagamento: PagamentoPorConcluir | None = None
 
     @property
     def cobranca_do_meio(self) -> bool:
@@ -167,7 +172,9 @@ def _texto(corpo: Mapping[str, Any], campo: str) -> str:
     return valor
 
 
-def _cobranca(corpo: Any, numerario_com_prazo: bool) -> Cobranca | None:
+def _cobranca(
+    corpo: Any, numerario_com_prazo: bool, pagamento: PagamentoPorConcluir | None = None
+) -> Cobranca | None:
     if corpo is None:
         return None
     if not isinstance(corpo, Mapping):
@@ -190,13 +197,17 @@ def _cobranca(corpo: Any, numerario_com_prazo: bool) -> Cobranca | None:
     if isinstance(tentativa, bool) or not isinstance(tentativa, int) or tentativa < 1:
         raise EncomendaPorLer("resposta_sem_tentativa")
     instrucoes = corpo.get("instrucoes")
+    valida_ate = _texto(corpo, "validaAte")
+    if pagamento is not None and pagamento.situacao in pagamento_por_concluir.A_TENTAR:
+        # KAM-403: o que ainda falta, e o dia a mais que a resposta da loja deu.
+        valor_minor, valida_ate = pagamento.falta_minor, pagamento.tentar_ate
     return Cobranca(
         charge_id=_texto(corpo, "chargeId"),
         entidade=entidade,
         referencia=None if manual else _texto(corpo, "referencia"),
         valor_minor=valor_minor,
         currency=_texto(corpo, "currency"),
-        valida_ate=_texto(corpo, "validaAte"),
+        valida_ate=valida_ate,
         provider=provider if isinstance(provider, str) else None,
         tentativa=tentativa,
         instrucoes=instrucoes if isinstance(instrucoes, str) else None,
@@ -214,7 +225,11 @@ def _pago(corpo: Any) -> int | None:
 
 
 def ler_resposta(
-    corpo: Mapping[str, Any], order_id: str, *, numerario_com_prazo: bool = False
+    corpo: Mapping[str, Any],
+    order_id: str,
+    *,
+    numerario_com_prazo: bool = False,
+    incompletos: bool = False,
 ) -> LeituraDaEncomenda:
     """O `valor` da rota, na forma da `LeituraDaEncomenda`. Levanta `EncomendaPorLer`.
 
@@ -222,15 +237,17 @@ def ler_resposta(
     encomenda e um COM a responder outra coisa, e mandar a referencia dela a este
     cliente era falar do pagamento de uma pessoa a outra.
     """
+    pagamento = pagamento_por_concluir.ler(corpo.get("pagamento")) if incompletos else None
     leitura = LeituraDaEncomenda(
         order_id=_texto(corpo, "orderId"),
         estado=_texto(corpo, "estado"),
         contact_id=_texto(corpo, "contactId"),
-        cobranca=_cobranca(corpo.get("cobranca"), numerario_com_prazo),
+        cobranca=_cobranca(corpo.get("cobranca"), numerario_com_prazo, pagamento),
         lido_em=_texto(corpo, "lidoEm"),
         numero_publico=corpo.get("numeroPublico") if isinstance(corpo.get("numeroPublico"), str) else None,
         meio_pagamento=corpo["meioPagamento"] if isinstance(corpo.get("meioPagamento"), str) else None,
         pago_minor=_pago(corpo.get("pago")),
+        pagamento=pagamento,
     )
     if leitura.order_id.lower() != order_id.lower():
         raise EncomendaPorLer("resposta_de_outra_encomenda")
@@ -245,7 +262,7 @@ class EncomendaPeloCom:
     que a rota aceita.
     """
 
-    __slots__ = ("_cliente", "_tecto_ms", "_numerario_com_prazo")
+    __slots__ = ("_cliente", "_tecto_ms", "_numerario_com_prazo", "_incompletos")
 
     #: A «vertical» do contexto: nao ha grafo nenhum, e o actor diz-o.
     VERTICAL: Final = "eventos"
@@ -256,11 +273,14 @@ class EncomendaPeloCom:
         tecto_ms: int = TECTO_DA_LEITURA_MS,
         *,
         numerario_com_prazo: bool = False,
+        incompletos: bool = False,
     ) -> None:
         self._cliente = cliente
         self._tecto_ms = tecto_ms
         #: KAM-401: a flag `KAMBA_NUMERARIO`, a mesma do `pay`, que e quem as expira.
         self._numerario_com_prazo = numerario_com_prazo
+        #: KAM-403: a flag `KAMBA_PAGAMENTOS_INCOMPLETOS`, a mesma do `pay`.
+        self._incompletos = incompletos
 
     def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda:
         import httpx
@@ -283,7 +303,12 @@ class EncomendaPeloCom:
             raise (EncomendaSemResposta if da_rede else EncomendaPorPedir)(
                 "com_indisponivel"
             ) from erro
-        return ler_resposta(corpo, order_id, numerario_com_prazo=self._numerario_com_prazo)
+        return ler_resposta(
+            corpo,
+            order_id,
+            numerario_com_prazo=self._numerario_com_prazo,
+            incompletos=self._incompletos,
+        )
 
     def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
         """A `PortaDeContacto` do KAM-038, para os agregados `order`."""

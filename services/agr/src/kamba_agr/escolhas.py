@@ -40,6 +40,7 @@ from .saida import (
     PREFIXO_DE_CONFIRMACAO,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_MAIS,
+    PREFIXO_DE_PAGO,
     PREFIXO_DO_ACEITO,
     PREFIXO_DO_MEIO,
     PREFIXO_DOS_DADOS,
@@ -68,8 +69,6 @@ SO_POR_TOQUE: Final = (
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"
 PREFIXO_DE_RETIRAR: Final = "cart:remover:"
-#: Dizer que pedido se pagou (KAM-409): escolhe-o o cliente, por toque ou por regra.
-PREFIXO_DE_PAGO: Final = "pago:"
 PREFIXO_DE_ENCOMENDA: Final = "enc:"
 #: As saidas: nao contam como opcao nem como posicao («o segundo»).
 SAIDAS: Final = (PREFIXO_DE_MAIS, "falar_com_humano", "cart:mais", CANCELAR)

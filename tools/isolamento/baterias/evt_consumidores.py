@@ -48,7 +48,7 @@ from __future__ import annotations
 
 from ..casos import registar_caso
 
-#: Os doze consumidores que a enumeracao encontra. Literais de proposito.
+#: Os treze consumidores que a enumeracao encontra. Literais de proposito.
 CONSUMIDORES = (
     "consumidor:agr_vendedor:payment.confirmed@1",
     "consumidor:agr_vendedor:payment.manual_confirmed@1",
@@ -58,6 +58,7 @@ CONSUMIDORES = (
     "consumidor:agr_vendedor:order.paid@1",
     "consumidor:agr_vendedor:order.cancelled@1",
     "consumidor:agr_vendedor:payment.reference_failed@3",
+    "consumidor:agr_vendedor:payment.not_completed@1",
     "consumidor:agr_servicos:booking.created@1",
     "consumidor:agr_servicos:booking.reminder_due@1",
     "consumidor:agr_servicos:payment.confirmed@1",

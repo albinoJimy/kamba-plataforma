@@ -68,7 +68,7 @@ import {
   type CausaQuePaga,
 } from "../orders/contrato.ts";
 import type { OrderState } from "../orders/contrato.ts";
-import { emitir } from "../orders/eventos.ts";
+import { EMISSOES, emitir, payloadDeReembolsoPedido } from "../orders/eventos.ts";
 import {
   aplicarPagamentoExcedente,
   aplicarPagamentoTardio,
@@ -609,6 +609,16 @@ async function aplicarReferencia(
  * `payment.confirmed` passa na mesma fila, a seguir a este, e encontra a
  * encomenda `expirada` — as regras 1 e 2 do `03` §6.6.
  */
+/** O que a loja já tinha confirmado da cobrança que expirou (KAM-403). */
+export const SQL_RECEBIDO_DA_EXPIRADA = `
+  SELECT s.recebido_minor, c.currency
+    FROM platform.payment_charges c
+   CROSS JOIN LATERAL platform.cobranca_situacao(c.id) s
+   WHERE c.tenant_id = $1 AND c.order_id = $2 AND c.estado = 'expirada'
+   ORDER BY c.tentativa DESC
+   LIMIT 1
+`;
+
 async function aplicarExpiracao(
   bd: ClienteSql,
   envelope: Envelope,
@@ -658,5 +668,15 @@ async function aplicarExpiracao(
   }
   if (resultado.tipo === "erro") {
     throw new EfeitoRecusadoError("transition", resultado.erro);
+  }
+  // O pedido fechou com uma parte do dinheiro na loja (KAM-403): abre-se o caso para a devolver.
+  const [parte] = await repo.noTenant(SQL_RECEBIDO_DA_EXPIRADA, [orderId]);
+  const recebido = BigInt(String(parte?.["recebido_minor"] ?? 0));
+  if (recebido > 0n) {
+    await emitir(bd, envelope.tenant_id, {
+      ...EMISSOES.reembolso,
+      orderId,
+      payload: payloadDeReembolsoPedido(orderId, "pagamento_apos_cancelamento", recebido, String(parte?.["currency"])),
+    });
   }
 }

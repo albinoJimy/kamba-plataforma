@@ -21,6 +21,7 @@
  *
  * Não se muda depois de o cliente dizer que pagou (`pendente_confirmacao`): há dinheiro
  * talvez a caminho, e o dono tem um pedido de confirmação na mão. Fecha-se primeiro esse.
+ * **Nem depois de a loja receber uma parte** (KAM-403): a cobrança nova pedia o total outra vez.
  */
 
 import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
@@ -56,10 +57,11 @@ export interface MeioDaEncomenda {
 export const SQL_MEIO_DA_ENCOMENDA = `
   SELECT o.id, o.numero_publico, o.estado, o.confirmacao_dono, o.entrega_modo, o.meio_pagamento, o.total_minor,
          c.estado AS cobranca_estado, c.metodo AS cobranca_metodo,
-         c.valid_until <= now() AS cobranca_vencida
+         c.valid_until <= now() AS cobranca_vencida,
+         (SELECT s.recebido_minor > 0 FROM platform.cobranca_situacao(c.id) s) AS cobranca_com_recebido
     FROM platform.orders_mirror o
     LEFT JOIN LATERAL (
-      SELECT estado, metodo, valid_until
+      SELECT id, estado, metodo, valid_until
         FROM platform.payment_charges
        WHERE tenant_id = o.tenant_id AND order_id = o.id
        ORDER BY tentativa DESC
@@ -111,7 +113,8 @@ function aindaSeMuda(linha: Readonly<Record<string, unknown>>): boolean {
     ["criada", "aguarda_pagamento"].includes(String(linha["estado"])) &&
     String(linha["confirmacao_dono"]) === "nao_aplicavel" &&
     COBRANCA_QUE_SE_MUDA.includes((linha["cobranca_estado"] ?? null) as string | null) &&
-    linha["cobranca_vencida"] !== true
+    linha["cobranca_vencida"] !== true &&
+    linha["cobranca_com_recebido"] !== true
   );
 }
 

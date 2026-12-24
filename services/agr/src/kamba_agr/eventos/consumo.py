@@ -343,6 +343,8 @@ class ConsumidorDeEventos:
         pagamento_depois_do_registo: bool = False,
         meios: bool = False,
         revisao: bool = False,
+        incompletos: bool = False,
+        ha_outro_meio: Callable[[str, LeituraDaEncomenda], bool] | None = None,
     ) -> None:
         self._tabela = tabela
         # KAM-361: a flag `KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO`. Ver o `_um`.
@@ -350,6 +352,10 @@ class ConsumidorDeEventos:
         # KAM-400: com a `KAMBA_MEIOS_DE_PAGAMENTO`, o aviso de pago leva o pedido e o valor.
         self._meios = meios
         self._revisao = revisao
+        # KAM-403: com a `KAMBA_PAGAMENTOS_INCOMPLETOS`, os avisos do pagamento que nao fechou. A
+        # `ha_outro_meio` diz se o «Outro meio» tem para onde ir, e um `False` por engano so tira o botao.
+        self._incompletos = incompletos
+        self._ha_outro_meio = ha_outro_meio
         self._por_par: Mapping[tuple[str, int], tuple[Consumidor, ...]] = {}
         self._versoes: Mapping[str, frozenset[int]] = {}
         self._trancas = trancas
@@ -687,7 +693,8 @@ class ConsumidorDeEventos:
         if (
             da_referencia
             or (self._meios and envelope.tipo in handlers.TIPOS_DO_PAGAMENTO)
-            or (self._revisao and envelope.tipo in handlers.TIPOS_A_REFAZER)
+            or ((self._revisao or self._incompletos) and envelope.tipo in handlers.TIPOS_A_REFAZER)
+            or (self._incompletos and envelope.tipo in handlers.TIPOS_POR_CONCLUIR)
         ):
             # **A referencia le a encomenda no COM antes da tranca** (KAM-284):
             # e dela que vem o contacto, e o estado decide se se espera. Uma
@@ -719,6 +726,10 @@ class ConsumidorDeEventos:
                 )
             except Exception as erro:
                 return await self._falhou(consumidor, envelope, entrega, erro)
+        outro_meio = False
+        if self._ha_outro_meio is not None and handlers.pede_o_meio(envelope, encomenda):
+            # Antes da tranca, como a encomenda: e outra leitura no COM.
+            outro_meio = await asyncio.to_thread(self._ha_outro_meio, envelope.tenant_id, encomenda)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
@@ -743,6 +754,7 @@ class ConsumidorDeEventos:
                 contact_id=contact_id,
                 encomenda=encomenda,
                 esperar_pela_resposta=esperar,
+                outro_meio=outro_meio,
             )
 
     def _ler_encomenda(self, envelope: Envelope) -> LeituraDaEncomenda:
@@ -767,6 +779,7 @@ class ConsumidorDeEventos:
         contact_id: str | None = None,
         encomenda: LeituraDaEncomenda | None = None,
         esperar_pela_resposta: bool = False,
+        outro_meio: bool = False,
     ) -> str:
         """A transaccao do KAM-006, com o efeito deste ticket dentro dela."""
         do_humano = conversa is not None and conversa.do_humano
@@ -778,6 +791,7 @@ class ConsumidorDeEventos:
             contact_id=contact_id,
             do_humano=do_humano,
             encomenda=encomenda,
+            outro_meio=outro_meio,
         )
         if esperar_pela_resposta:
             segundos = atraso_da_tentativa_do_consumidor(entrega.tentativas) // 1_000
@@ -874,6 +888,7 @@ class ConsumidorDeEventos:
         contact_id: str | None,
         do_humano: bool,
         encomenda: LeituraDaEncomenda | None = None,
+        outro_meio: bool = False,
     ):
         """O efeito que corre **dentro** da transaccao do consumo.
 
@@ -946,6 +961,7 @@ class ConsumidorDeEventos:
                 contact_id=contact_id,
                 conversation_id=None if conversa is None else conversa.id,
                 encomenda=encomenda,
+                outro_meio=outro_meio,
             )
             if accoes.cliente is not None:
                 self._notificador.ao_cliente(

@@ -529,6 +529,7 @@ emite é especulação.
 | `payment.failed` | PAY | HND, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`?, `motivo` |
 | `payment.expired` | PAY | HND, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `expira_at` |
 | `payment.reference_failed` | PAY | AGR, DAT | order | P0 | P | `order_id`, `motivo` |
+| `payment.not_completed` | PAY e AGR (a loja recusou, recebeu uma parte, ou não respondeu) | AGR (avisa o cliente), DAT | order | P0 | P | `order_id`, `desfecho` |
 | `review.requested` | REP | AGR | order | P1 | P | `order_id` |
 | `review.created` | AGR/REP | REP, IDX, DAT | order | P1 | P | `order_id`, `review_id`, `nota` |
 | `query.resolved` | AGR | DAT, IDX, Ops | conversa | P1 | P | `thread_id`, `turn_id` |
@@ -603,3 +604,4 @@ fica o que o envelope não traz e mais nada.
 | 1.10 | Dezembro 2026 | **KAM-343.** §10: entra o `payment.reference_failed`, a recusa definitiva da referência pelo serviço de pagamentos (sem conta, tecto), que o AGR lê para avisar o cliente com a janela aberta (decisão A do fundador de 2026-12-13). | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | **KAM-404.** §10: entra o `order.refund_resolved`, a decisão do dono sobre um caso de reembolso, que o consumidor de reembolsos lê para fechar o caso. | Equipa KAMBÁ (redigido por agente) |
 | 1.12 | Dezembro 2026 | **KAM-400.** §10: entra o `order.payment_method_changed`, o cliente que muda o meio de pagamento depois de a encomenda nascer; o serviço de pagamentos anula a primeira cobrança e emite a segunda. | Equipa KAMBÁ (redigido por agente) |
+| 1.13 | Dezembro 2026 | **KAM-403.** §10: entra o `payment.not_completed`, o pagamento da conta manual que a loja recusou, recebeu em parte ou deixou sem resposta, que o AGR lê para avisar o cliente. | Equipa KAMBÁ (redigido por agente) |

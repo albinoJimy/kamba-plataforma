@@ -23,7 +23,7 @@
  *              uma referência anulada antes dele voltava a poder ser paga
  * emitida      do meio pedido: acabou. De outro meio: passos 1 a 4, e volta a olhar
  * cancelada    faltou o passo 5
- * paga, …      já não se muda
+ * paga, …      já não se muda, nem uma de que a loja já recebeu uma parte (KAM-403)
  * ```
  *
  * O evento não diz o meio a cobrar: lê-se da encomenda. Duas mudanças seguidas
@@ -54,6 +54,7 @@ import {
   tectoDoPrazo,
 } from "./emissao.ts";
 import {
+  SQL_COBRANCA_COM_RECEBIDO,
   SQL_COBRANCA_DA_ENCOMENDA,
   SQL_CONTA_DA_LOJA,
   SQL_ENCOMENDA_A_COBRAR,
@@ -158,6 +159,10 @@ export async function mudarMeioDaEncomenda(
     if (estado !== "emitida") return { tipo: "nada", motivo: "nao_mudavel" };
     if (String(cobranca.metodo) === METODO_DO_MEIO[meio]) {
       return mudou ? { tipo: "mudada", chargeId } : { tipo: "nada", motivo: "mesmo_meio" };
+    }
+    // KAM-403: parte do dinheiro já está na loja, e uma cobrança nova pedia o total outra vez.
+    if ((await confirmada.query(SQL_COBRANCA_COM_RECEBIDO, [chargeId])).rows[0]?.ha === true) {
+      return { tipo: "nada", motivo: "nao_mudavel" };
     }
     if (_instante(cobranca.valid_until) <= agora()) return { tipo: "nada", motivo: "vencida" };
     // KAM-398. A minutos das 72 h a cobrança nova podia já não nascer, e a antiga anulada deixava a
@@ -269,6 +274,11 @@ async function _anular(
       "{}",
       null,
     ]);
+    // A porta tranca a cobrança: uma parte confirmada entretanto vê-se só depois dela. Reverte,
+    // e o evento repetido encontra-a na pergunta de cima.
+    if ((await bd.query(SQL_COBRANCA_COM_RECEBIDO, [chargeId])).rows[0]?.ha === true) {
+      throw new Error("a loja confirmou uma parte desta cobranca: nao se anula");
+    }
   });
 }
 

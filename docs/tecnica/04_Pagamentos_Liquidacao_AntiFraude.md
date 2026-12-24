@@ -181,7 +181,7 @@ sequenceDiagram
     else valor diferente ou dono rejeita
         P->>P: evento confirmacao_manual_rejeitada
         K->>K: pendente_confirmacao para aguarda_pagamento
-        A-->>C: A loja nao confirmou o pagamento. Pode falar com a loja
+        A-->>C: A loja nao recebeu o pagamento. Pode tentar outra vez ou falar com a loja
     end
 ```
 
@@ -452,7 +452,7 @@ Correspondência com a encomenda (`03` §6): cobrança `paga` ⇒ `payment.confi
 | F-15 | **Pagamento numa encomenda `cancelada`** | G6 | `refund_cases` + alerta | `pagamento_recebido` |
 | F-16 | **Rotação de chave / chave errada** | G1 falha em massa | janela de duas chaves; alerta | inbox |
 | F-17 | **Moeda ≠ AOA ou formato de valor** | G4 | divergência; conversão **sempre** de `Minor` para `decimal2`/`inteiro_kz` no adaptador, nunca *floats* | — |
-| F-18 | **Dono rejeita / não responde (Manual)** | TTL da confirmação (omissão 24 h) | `pendente_confirmacao → emitida`; reserva mantém-se até `expira_at` | `confirmacao_manual_rejeitada` |
+| F-18 | **Dono rejeita / não responde (Manual)** | TTL da confirmação (omissão 24 h; 23 h com o KAM-403, para o aviso ao cliente sair com a janela aberta) | `pendente_confirmacao → emitida`; reserva mantém-se até `expira_at` | `confirmacao_manual_rejeitada` |
 
 ---
 

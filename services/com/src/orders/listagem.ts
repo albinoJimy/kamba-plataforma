@@ -56,6 +56,8 @@ import {
   type OrderState,
   type OrderView,
   type Page,
+  type PagamentoPorConcluir,
+  type SituacaoDoPagamento,
   type ResultadoFinal,
 } from "../port/contrato.ts";
 import type { LinhaDaEncomenda } from "./contrato.ts";
@@ -243,6 +245,22 @@ export function comoVista(
       ? {}
       : { levantamentoPonto: String(linha["levantamento_ponto_nome"]) }),
     ...(linha["cobranca_vencida"] === true ? { cobrancaVencida: true as const } : {}),
+    ...pagamentoPorConcluir(linha),
+  };
+}
+
+/** As colunas da `platform.cobranca_situacao`, ou nada: sem cobrança, ou já paga (KAM-403). */
+export function pagamentoPorConcluir(
+  linha: Readonly<Record<string, unknown>>,
+): { readonly pagamento?: PagamentoPorConcluir } {
+  if ((linha["situacao"] ?? null) === null) return {};
+  return {
+    pagamento: {
+      situacao: String(linha["situacao"]) as SituacaoDoPagamento,
+      recebidoMinor: BigInt(String(linha["recebido_minor"])),
+      faltaMinor: BigInt(String(linha["falta_minor"])),
+      tentarAte: instante(linha["tentar_ate"]),
+    },
   };
 }
 

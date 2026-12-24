@@ -4213,6 +4213,13 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.next_state": {"kamba_app", "kamba_batch"},
     "platform.numerario_receber": {"kamba_app"},
     "platform.cobranca_manual_em_conversa": {"kamba_pay_encomendas"},
+    # KAM-403 (revisao dos pagamentos incompletos): o canal recebe e recusa, o `pay` so pergunta.
+    "platform.pagamento_manual_receber": {"kamba_app"},
+    "platform.pagamento_manual_recusar": {"kamba_app"},
+    "platform.confirmacao_manual_por_responder": {"kamba_pay_encomendas"},
+    "platform.confirmacao_manual_sem_resposta": {"kamba_pay_encomendas"},
+    "platform.cobranca_com_recebido": {"kamba_pay_encomendas"},
+    "platform.cobranca_situacao": {"kamba_app"},
     "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
     # KAM-339 (0102): o painel consome a ligacao e grava a marca de acerto.
     "platform.offboarding_acertar": {"kamba_app"},

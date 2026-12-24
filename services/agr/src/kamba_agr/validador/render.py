@@ -131,6 +131,9 @@ OPCOES_DE_LISTA: Final = {
 OPCOES_DO_CARRINHO: Final = ("carrinho", "rever", "cart_alterar", "cart_remover", "cart_qtd")
 PREFIXO_DO_CARRINHO: Final = "cart:"
 
+#: O que um bloco `total` diz que o valor e (KAM-403, *proposta*). Fechada: um rotulo livre deixava
+#: chamar «Total» ao que falta.
+ROTULOS_DO_TOTAL: Final = ("Total", "Valor recebido", "Valor em falta")
 #: As encomendas do contacto numa `lista` (KAM-409, *proposta*), pela accao do toque: ver o
 #: pedido, ou dizer que foi esse que se pagou. O id leva o numero publico.
 PREFIXO_DE_ENCOMENDA: Final = "enc:"
@@ -777,7 +780,10 @@ def renderizar(
                 raise BlocoInvalidoError(
                     f"sem *fact* `total` inteiro com `fact_id` {bloco.get('fact_id')!r}"
                 )
-            linhas.append(f"Total: {kz_display(centimos)}")
+            rotulo = bloco.get("rotulo", ROTULOS_DO_TOTAL[0])
+            if rotulo not in ROTULOS_DO_TOTAL:
+                raise BlocoInvalidoError(f"o `rotulo` de um `total` e um de {list(ROTULOS_DO_TOTAL)}")
+            linhas.append(f"{rotulo}: {kz_display(centimos)}")
         elif tipo == "encomenda":
             numero = _numero_do_pedido(bloco.get("fact_id"), facts)
             linhas.append(f"{ROTULO_DA_ENCOMENDA} {numero}")

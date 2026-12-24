@@ -50,6 +50,7 @@ from ..eventos.pela_resposta import MODO_DO_BOT, janela_aberta
 from ..saida import INICIO_DO_TURNO, gravar_resposta
 from . import orcamento
 from . import pagamento_manual as pm
+from . import pagamentos_incompletos
 
 LUANDA: Final = zoneinfo.ZoneInfo("Africa/Luanda")
 
@@ -145,7 +146,7 @@ SQL_PODE_DAR_A_SEGUNDA: Final = (
 )
 
 #: A primeira aprovacao da ronda a correr: a leitura do `v_primeira` das duas funcoes. Uma
-#: declaracao nova, ou o silencio do dono (F-18), fecham a ronda anterior.
+#: declaracao nova, o silencio do dono (F-18) ou o «nao recebi» dele (KAM-403) fecham a anterior.
 _PRIMEIRA_DA_RONDA: Final = (
     "SELECT m.id, m.actor_contact_id, EXISTS (SELECT 1 FROM platform.manual_confirmations h "
     "WHERE h.tenant_id = m.tenant_id AND h.charge_id = m.charge_id AND h.decisao = 'retem' "
@@ -155,7 +156,7 @@ _PRIMEIRA_DA_RONDA: Final = (
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations r "
     "WHERE r.tenant_id = m.tenant_id AND r.charge_id = m.charge_id "
     "AND ((r.fase = 'declaracao_cliente' AND r.criado_at > m.criado_at) "
-    "OR (r.motivo = 'silencio_do_dono' AND r.criado_at >= m.criado_at))) "
+    "OR (r.motivo IN ('silencio_do_dono', 'nao_recebido') AND r.criado_at >= m.criado_at))) "
     "ORDER BY m.criado_at, m.id LIMIT 1"
 )
 SQL_PRIMEIRA: Final = (
@@ -357,6 +358,7 @@ def confirmar_pelo_dono(
     agora: datetime.datetime,
     *,
     numerario_ligado: bool = False,
+    incompletos: bool = False,
     suprimido: Callable[[str], None] | None = None,
 ) -> pm.Confirmacao:
     """O `confirmar`, e o pedido a segunda pessoa na mesma transaccao.
@@ -377,7 +379,7 @@ def confirmar_pelo_dono(
         else:
             decidida = pm.confirmar_no_cursor(
                 cursor, tenant_id, contact_id, pendente, canal_msg_id, valor_minor, agora,
-                numerario_ligado=numerario_ligado,
+                numerario_ligado=numerario_ligado, incompletos=incompletos,
             )
             if decidida.decisao != "exige_segunda":
                 return decidida
@@ -401,6 +403,7 @@ def tratar(
     agora: datetime.datetime,
     *,
     numerario_ligado: bool = False,
+    incompletos: bool = False,
     inicio_do_turno: datetime.datetime | None = None,
     suprimido: Callable[[str], None] | None = None,
 ) -> bool:
@@ -434,7 +437,7 @@ def tratar(
         else:
             resposta = _confirmar(
                 cursor, invocacao, escolhido, agora,
-                numerario_ligado=numerario_ligado, suprimido=suprimido,
+                numerario_ligado=numerario_ligado, incompletos=incompletos, suprimido=suprimido,
             )
         gravar_resposta(
             cursor,
@@ -487,6 +490,7 @@ def _confirmar(
     agora: datetime.datetime,
     *,
     numerario_ligado: bool,
+    incompletos: bool,
     suprimido: Callable[[str], None] | None,
 ) -> str:
     """A decisao da base, dita a quem escreveu, e ao dono quando muda alguma coisa para ele."""
@@ -494,15 +498,19 @@ def _confirmar(
     tenant_id, pendente = invocacao.tenant_id, alvo.pendente
     decidida = pm.confirmar_no_cursor(
         cursor, tenant_id, invocacao.contact_id, pendente, invocacao.turn_id, valor, agora,
-        numerario_ligado=numerario_ligado, accao_de=alvo.dono,
+        numerario_ligado=numerario_ligado, accao_de=alvo.dono, incompletos=incompletos,
     )
-    resposta, ao_dono = _frases(decidida.decisao, decidida.motivo, decidida.numerario)
+    resposta, ao_dono = _frases(
+        decidida.decisao, decidida.motivo, decidida.numerario, incompletos=incompletos
+    )
     if ao_dono is not None:
         _dizer_ao_dono(cursor, tenant_id, ao_dono, pendente, invocacao.turn_id, agora, suprimido)
     return resposta.format(numero_publico=pendente.numero_publico)
 
 
-def _frases(decisao: str, motivo: str | None, numerario: bool) -> tuple[str, str | None]:
+def _frases(
+    decisao: str, motivo: str | None, numerario: bool, *, incompletos: bool = False
+) -> tuple[str, str | None]:
     """O que ouve a segunda pessoa, e o que ouve o dono (`None`: nada mudou para ele)."""
     if decisao == "confirma":
         return CONFIRMADO, CONFIRMADO_AO_DONO
@@ -511,6 +519,9 @@ def _frases(decisao: str, motivo: str | None, numerario: bool) -> tuple[str, str
         return retido, retido
     if motivo != "valor_nao_bate":
         return NAO_CONFIRMADO, None
+    if incompletos:
+        # KAM-403: a cobranca nao se mexe em meio nenhum, e a confirmacao do dono fica.
+        return pagamentos_incompletos.SEGUNDA_NAO_BATE, pagamentos_incompletos.SEGUNDA_NAO_BATE_AO_DONO
     if numerario:
         return VALOR_NAO_BATE_EM_NUMERARIO, None
     return VALOR_NAO_BATE, VALOR_NAO_BATE_AO_DONO
@@ -541,6 +552,8 @@ def entregar_desfechos(
     contact_id: str,
     agora: datetime.datetime,
     suprimido: Callable[[str], None] | None = None,
+    *,
+    incompletos: bool = False,
 ) -> int:
     """O que a segunda pessoa decidiu com a janela do dono fechada, quando ele escreve.
 
@@ -556,7 +569,9 @@ def entregar_desfechos(
             pendente = pm.Pendente(
                 None, _texto(cobranca), str(numero), metodo == pm.METODO_EM_NUMERARIO
             )
-            _resposta, modelo = _frases(decisao, motivo, pendente.numerario)
+            _resposta, modelo = _frases(
+                decisao, motivo, pendente.numerario, incompletos=incompletos
+            )
             if modelo is not None and _dizer_ao_dono(
                 cursor, tenant_id, modelo, pendente, mensagem, agora, suprimido
             ):
@@ -595,6 +610,7 @@ class PortaComSegundaPessoa:
                 invocacao.contact_id,
                 self._relogio(),
                 self._aviso_ao_dono,
+                incompletos=self.incompletos,
             )
         except Exception:  # noqa: BLE001 — a mensagem do dono segue; o registo e o rasto
             self._aviso_ao_dono(pm.AVISO_ENTREGA_FALHOU)
@@ -613,6 +629,7 @@ class PortaComSegundaPessoa:
             valor_minor,
             self._relogio(),
             numerario_ligado=self._numerario,
+            incompletos=self.incompletos,
             suprimido=self._aviso_ao_dono,
         )
 
@@ -634,6 +651,7 @@ class PortaComSegundaPessoa:
                     texto,
                     self._relogio(),
                     numerario_ligado=self._numerario,
+                    incompletos=self.incompletos,
                     inicio_do_turno=INICIO_DO_TURNO.get(),
                     suprimido=self._aviso_ao_dono,
                 ),

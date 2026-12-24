@@ -734,6 +734,9 @@ services:
       # KAM-401: o dono confirma o dinheiro recebido, e o cliente sabe ate quando paga. A mesma
       # flag no `pay`, que expira as cobrancas. Ligada so em staging, para medir; prod espera.
       KAMBA_NUMERARIO: ligada
+      # KAM-403: a loja recusa um pagamento ou recebe uma parte, e o cliente tenta outra vez. A
+      # mesma flag no `pay`, e so com a do numerario. Ligada so em staging, para medir.
+      KAMBA_PAGAMENTOS_INCOMPLETOS: ligada
       # KAM-398: o resumo com as condicoes, o «Alterar» e o «Refazer pedido». Ligada so em staging,
       # para medir; os textos sao proposta. A mesma flag no `com`, que e quem da o prazo.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
@@ -1109,6 +1112,8 @@ services:
       # KAM-401: a transferencia e o numerario por pagar expiram no fim do prazo. A mesma flag
       # no `agr`: sem ela la, o cliente nao sabia do prazo.
       KAMBA_NUMERARIO: ligada
+      # KAM-403: o pagamento que a loja nao confirma volta a por pagar, com aviso ao cliente.
+      KAMBA_PAGAMENTOS_INCOMPLETOS: ligada
       # A chave da conta da loja de ensaio, pela `credenciais_ref`
       # `proxypay_api_key` (`ops/secrets-inventory.yaml`). No cluster entra pelo
       # `segredos` do no, como chave de terceiros (`infra/k3s/staging/configuracao.yaml`);
