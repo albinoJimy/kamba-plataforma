@@ -1411,7 +1411,7 @@ numerário, o dono escreve «<número do pedido> <valor>» e a cobrança confirm
 **Limites:** nenhum caminho de produção escreve a `payment_confirmers`, só as sementes de `dev` e de `staging`: sem uma linha
 lá, a confirmação recusa-se com `sem_confirmador`. **Acima do limiar da dupla aprovação (20 000 Kz, *proposta*), nenhuma loja conclui pelo WhatsApp**,
 nem em transferência: a segunda pessoa não tem por onde escrever, porque só há um dono por loja (`contacts_um_dono`, `0070`),
-e a cobrança fica à espera. **O aviso de pedido expirado raramente chega ao cliente**: passadas 24 horas da última mensagem
+e a cobrança fica à espera (KAM-433). **O aviso de pedido expirado raramente chega ao cliente**: passadas 24 horas da última mensagem
 dele precisa do template `order_expired`, que não tem aprovação registada, e cada um deixa um alerta e uma entrada na fila de
 mortos. Um «paguei» falso prende o stock até o dono responder. No painel não se confirma numerário. Entre o prazo e a expiração, a
 consulta do pedido ainda o mostra por pagar, e o «Mudar pagamento» recusa. A pergunta pelo valor, quando o pedido é em

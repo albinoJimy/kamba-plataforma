@@ -193,6 +193,17 @@ class TestASegundaAprovacao(ComNumerario):
 
 
 class TestOsLimites(ComNumerario):
+    def concluir(self, cobranca: str, **limites: int) -> None:
+        """Com o limite levantado, o dono volta a escrever e conclui.
+
+        O `em_numerario` grava: uma retida deixada na base prendia a descida da 0116 nos
+        ensaios que descem as revisoes, a seguir a este.
+        """
+        self.confirmar(self.cursor, self.tenant)
+        self.dar_limites(self.tenant, **limites)
+        self.assertEqual(self.receber(cobranca, self.dono, VALOR)[0], "paga")
+        self.confirmar(self.cursor, self.tenant)
+
     def test_o_tecto_do_dia_retem_e_a_cobranca_deixa_de_expirar(self) -> None:
         for tecto in (VALOR - 1, None):
             with self.subTest(tecto=tecto):
@@ -204,6 +215,7 @@ class TestOsLimites(ComNumerario):
                     "SELECT regra, contact_id::text FROM platform.fraud_signals WHERE id = %s", (sinal,)
                 )
                 self.assertEqual(tuple(self.cursor.fetchone()), ("manual_limite_diario", comprador))
+                self.concluir(cobranca, manual_daily_max_minor=VALOR * 10)
 
     def test_as_confirmacoes_sem_declaracao_contam_por_contacto(self) -> None:
         self.dar_limites(self.tenant, manual_max_por_contacto_24h=1)
@@ -221,6 +233,7 @@ class TestOsLimites(ComNumerario):
         # Outro cliente nao paga pelo primeiro.
         terceira, _ = self.em_numerario()
         self.assertEqual(self.receber(terceira, self.dono, VALOR)[1], "confirma")
+        self.concluir(segunda, manual_max_por_contacto_24h=10)
 
 
 class TestOQueNaoSeConfirma(ComNumerario):
