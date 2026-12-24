@@ -168,7 +168,8 @@ class TestMedicaoDoCarrinhoGuardado(ComCarrinhos):
             "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
         exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + carrinho_guardado.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
-        espaco.update(no_com=self.no_com, flag_do_pod=lambda *_: "ligada")
+        # O `com` deste ensaio nao liga a identificacao do cliente (KAM-394), e o guiao pergunta por ela.
+        espaco.update(no_com=self.no_com, flag_do_pod=lambda _d, nome: "" if nome == "KAMBA_IDENTIFICACAO_DO_CLIENTE" else "ligada")
         espaco["medir_o_guardado"]()
 
     def assertMedida(self, *passos: str) -> None:

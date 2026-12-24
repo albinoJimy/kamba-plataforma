@@ -111,6 +111,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_REVISAO_DA_ENCOMENDA"
                   value: "ligada"
+                - name: "KAMBA_SEGUNDA_PESSOA"
+                  value: "ligada"
                 - name: "KAMBA_TRADUTOR_DE_ESCOLHAS"
                   value: "ligada"
                 - name: "KAMBA_VALIDACAO_DESTINO_LLM"
