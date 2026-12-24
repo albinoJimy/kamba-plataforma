@@ -91,6 +91,16 @@ nossa e uma colisão entre *tenants* é acidente de nomes; o `wamid` é da Meta 
 globalmente único por construção, pelo que uma colisão ali é um defeito que vale
 a pena fazer barulho.
 
+**Um desfecho que a base recusa gravar não é um envio falhado** (KAM-462). Depois de a
+Meta responder, a marca (`sent` ou `failed`) pode esbarrar no limite de uma tranca, e a
+linha fica `queued` sem `wamid`: quem a lê conclui que não saiu, e reenviava. No consumidor
+`outbound`, o `Saida` entrega a marca ao `MarcasPorGravar`
+(`packages/core-ts/src/resposta/marcas.ts`) e devolve o que a Meta disse. A marca grava-se
+por trás até a base a aceitar, e **antes** de qualquer novo envio com a mesma chave: se a
+base continuar a recusar, não se envia. A memória é a do processo. Se ele morrer nessa
+janela, incluindo num reinício da base, a resposta pode sair duas vezes, como já podia
+antes (KAM-227); e com duas réplicas este desenho não chega.
+
 ---
 
 ## 4. Os estados são monótonos, e a base é que o garante
@@ -258,6 +268,12 @@ O *backoff* é exponencial com *jitter* em `[base/2, base]` — e não `[0, base
 porque um atraso que possa ser zero não é atraso e o `130429` voltava no mesmo
 instante. O `Retry-After` **manda** quando existe (`01` §16).
 
+No consumidor `outbound`, um `130429` com um `Retry-After` acima de 60 s (*proposta*) **não
+se espera dentro do envio**, que prendia a fila e a transacção (KAM-462). O envio larga-se
+sem insistir, e o reenvio único do efeito espera o tempo que a Meta pediu, até uma hora
+(*proposta*). A entrada e o HND esperam como antes. Que a Meta mande valores destes é NÃO
+VERIFICADO.
+
 **«3 tentativas» são três *repetições*, logo quatro chamadas**, e a leitura não
 é de gosto. O critério escreve «`130429` do servidor falso **3× seguida de
 200** ... **3 tentativas**»: com três chamadas no total, os três `130429`
@@ -374,3 +390,4 @@ acontece — e é ali que os quatro «**sem** chamada à API» dos critérios 1,
 |---|---|---|
 | 1.0 | 2026-10-20 | Criado pelo KAM-015. |
 | 1.1 | 2026-10-22 | **KAM-018: o passo 3 passa a ter corpo.** O `PreSendGuard` que este ticket deixou como porta e a falhar fechada tem agora implementação, em `packages/core-ts/src/modos/guarda.ts`, e corre sob `pg_advisory_xact_lock(hash(tenant_id, contact_id))` — a metade do critério 8 que ficou por cumprir («**não há *lock***»). O `Pedido` ganha um campo opcional, o `turnoIniciadoEm`, que é o `turn.started_at` do pseudocódigo do KAM-018: um envio do bot que o não traga é **recusado**. Nada mais deste módulo muda — a ordem dos sete passos é a mesma, e a linha `suppressed_by_human` é escrita pelo guarda e não pelo adapter, porque o guarda é o passo 3 e o `SQL_ENFILEIRAR` é o 4. |
+| 1.2 | 2026-12-24 | **KAM-462: o envio tem fim.** O §3 diz o que acontece quando a base recusa gravar o desfecho depois de a Meta responder, e o §6 deixa de esperar dentro do envio por um `Retry-After` longo. |

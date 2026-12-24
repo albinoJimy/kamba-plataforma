@@ -35,7 +35,7 @@ uma nota privada a dizê-lo. O registo `janela_fechada` do HND é o ponto de par
 O `Saida` largou um envio (registo `envio_a_corrigir` ou `envio_recusado`, com o
 `error_code`). A linha da `platform.outbound_messages` fica `failed` com o código. Conta
 **cada tentativa largada**: uma resposta do AGR com um código que não é `corrigir` tem o
-reenvio único do efeito 60 s depois (KAM-227), e se ele também falhar conta duas vezes. A acção
+reenvio único do efeito 60 s depois, ou no tempo que a Meta pediu (KAM-227, KAM-462), e se ele também falhar conta duas vezes. A acção
 de cada código está na tabela `ACCAO_DO_CODIGO` de `packages/core-ts/src/outbound/limites.ts`.
 
 - **`envio_a_corrigir`** (o `10` e o `131030`): o pedido volta a ser recusado até alguém
@@ -57,7 +57,20 @@ a zero: um só é um defeito de ligação de quem compôs a resposta (a linha da
 `agent_replies` sem `turno_iniciado_em`). Procura o produtor no registo
 (`suprimido_sem_turno`) e corrige-o; a resposta perdida não se recupera.
 
-## 4. O que este runbook não cobre
+## 4. `marca_por_gravar` e `marca_presa` no registo (sem alerta)
+
+A Meta respondeu, e a base não deixou gravar o desfecho: alguém tranca a linha da
+`platform.outbound_messages` (KAM-462). **A mensagem pode já ter chegado ao cliente: não a
+reenvies à mão**, mesmo que a linha diga `queued` sem `wamid`.
+
+1. `marca_por_gravar` sozinho resolve-se: o consumidor repete ao fim de 1, 5, 30, 120 e
+   600 s. `marca_presa` quer dizer que isso já passou e que continua de 10 em 10 min.
+2. Procura quem tranca (`pg_blocking_pids`, em `pg_stat_activity`) e acaba com essa
+   transacção.
+3. **Não reinicies o consumidor antes disso.** A marca vive na memória dele, e sem ela uma
+   reentrega envia a mensagem outra vez.
+
+## 5. O que este runbook não cobre
 
 As outras supressões do guarda (`modo`, `actividade_humana`, `opt_out`) têm substituta por
 construção: o «humano a caminho», o aviso de pausa, a confirmação do «PARAR», ou a própria

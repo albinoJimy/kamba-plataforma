@@ -5688,9 +5688,34 @@ MUTACOES = [
     # deixa ver a janela: «cada instrução do Saida corre numa transacção sua,
     # com o tenant local, e nunca de sessão».
     ('resposta: o Saida corre sem o tenant', RESPOSTA_ENVIO,
-     '        bd: comTenantPorInstrucao(ligacao, pedido.tenantId),\n',
-     '        bd: ligacao,\n',
+     '      const bd = comTenantPorInstrucao(ligacao, pedido.tenantId);\n',
+     '      const bd = ligacao;\n',
      SAIDA),
+    # KAM-462. Os limites de tempo do envio, e o que impede que eles repitam uma
+    # mensagem: grupo «o envio tem fim (KAM-462)».
+    ('envio: o consumidor deixa de ter limite por uma tranca', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  lock_timeout: 5_000,\n', '  lock_timeout: 0,\n', SAIDA),
+    ('envio: a tranca da conversa perde o prazo proprio', RESPOSTA_ENVIO,
+     '      if (texto !== SQL_TRANCAR_CONVERSA) return',
+     '      if (texto !== "") return', SAIDA),
+    ('envio: o prazo da conversa fica para as outras trancas', RESPOSTA_ENVIO,
+     '      await ligacao.query(SQL_REPOR_A_TRANCA);\n', '', SAIDA),
+    ('envio: a chave com a marca por gravar volta a enviar', RESPOSTA_ENVIO,
+     '      await o.marcas?.gravar(bd, pedido.tenantId, pedido.idempotencyKey);\n', '', SAIDA),
+    ('envio: a marca recusada perde-se', RESPOSTA_ENVIO,
+     '                o.marcas?.guardar(marca);\n', '', SAIDA),
+    ('envio: a recusa da marca volta a ser um envio falhado', 'packages/core-ts/src/outbound/adapter.ts',
+     '      if (this.#aoNaoGravar === undefined) throw erro;\n', '      throw erro;\n', SAIDA),
+    ('envio: a marca desiste-se', 'packages/core-ts/src/resposta/marcas.ts',
+     'esperas[Math.min(vez, esperas.length - 1)]', 'esperas[vez]', SAIDA),
+    ('envio: o Retry-After longo volta a prender a fila', RESPOSTA_ENVIO,
+     '        maximoDoRetryAfterS: MAXIMO_DO_RETRY_AFTER_S,\n', '', SAIDA),
+    ('envio: o reenvio ignora o tempo que a Meta pediu', 'packages/core-ts/src/resposta/efeito.ts',
+     'new ReenvioAdiadoError(resultado.motivo, resultado.esperarS)',
+     'new ReenvioAdiadoError(resultado.motivo)', SAIDA),
+    ('envio: a transaccao parada corta um envio lento', 'packages/core-ts/src/ligacoes_pg.ts',
+     '  idle_in_transaction_session_timeout: 1_800_000,\n',
+     '  idle_in_transaction_session_timeout: 1_000,\n', SAIDA),
     # A separacao por `kind` e a mitigacao que o §9.2 nomeia para a coincidencia
     # de valores: com o `stock` aqui, o stock de um produto sustenta o preco de
     # outro.

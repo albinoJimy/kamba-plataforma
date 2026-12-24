@@ -297,6 +297,8 @@ export type Resultado =
       readonly motivo: MotivoDeRecusa;
       /** O código da Meta, quando houve chamada e ela recusou. */
       readonly codigo: number | null;
+      /** Os segundos que a Meta pediu, quando não se esperou por eles aqui (KAM-462). */
+      readonly esperarS?: number;
     };
 
 /** Uma linha de `message_templates`, como o adapter a lê. */

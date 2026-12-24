@@ -145,6 +145,33 @@ dezasseis sessões).
 Nenhuma suite de execução vê isto com um evento de cada vez, e é por isso que o
 acoplamento está fixado por texto em `db/tests/test_consumo_contrato.py`.
 
+### Uma espera pela base tem fim (KAM-462)
+
+Os consumidores da resposta ao cliente (`outbound`, no `worker-canal`, e `painel`, no
+`onboarding-lote`) abrem as ligações com limites de tempo. O PostgreSQL não vê um ciclo
+que passa pelo processo: a transacção do consumo espera pelo envio, o envio espera por
+uma tranca de um terceiro, e o terceiro espera pela linha que o consumo trancou. A
+2026-12-24 isso parou uma fila cinco minutos e meio. Os valores são *proposta*, vivem em
+`packages/core-ts/src/ligacoes_pg.ts` e a razão de cada um está lá:
+
+| Espera | Limite |
+|---|---|
+| Por uma tranca | 5 s (`lock_timeout`) |
+| Pela tranca da conversa, que o AGR segura o turno inteiro | 90 s, só nessa instrução |
+| Por uma instrução | 15 s no servidor, 120 s do lado do cliente |
+| Transacção parada: o consumo, à espera do envio | 30 min, acima do envio mais lento que cabe nos prazos |
+| Transacção parada: o envio | 60 s |
+| Por uma ligação | consumo 10 s, envio 120 s, identidade 10 s |
+
+**O que solta o ciclo é o limite da tranca**; o de 30 min é a rede. Esgotado, é um erro
+técnico (§4): o evento recua pela escada, e a fila segue para o seguinte. Uma tranca que
+dure mais do que a escada inteira (cerca de 13 min) leva o evento à DLQ, onde antes
+esperava sem fim. Reprocessa-se (§5).
+
+Os outros consumidores não têm estes limites. O do HND não os deve ter iguais: não segura
+uma transacção à espera de outra ligação, e o `transitar` dele espera de propósito pela
+tranca do turno do AGR, que 5 s cortavam.
+
 ## 4. Quatro saídas, e a diferença entre elas
 
 A decisão não está no `consumir()` — está no `processar()` de
@@ -487,3 +514,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.4 | Dezembro 2026 | **KAM-429: reprocessar repõe mesmo o evento.** O §5 deixa de prometer uma reposição que não acontecia: a tabela do que cada estado da DLQ faz ao reconciliador, a janela contada da resolução, o *job* acabado largado antes, as recusas da ferramenta e o que fica por saber operar. O §6 remete para lá. Sai a contagem de testes escrita à mão | Equipa KAMBÁ (redigido por agente) |
 | 1.5 | Dezembro 2026 | **KAM-456: a DLQ diz porque falhou a última tentativa.** O §5 ganha a leitura da `ultima_falha` e o que cada código pede a quem opera; o §4 deixa de guardar a mensagem do erro | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | **KAM-465: a DLQ passa a dar alerta.** O §5 ganha a idade e a hora da leitura, e a linha 1 do §9 deixa de dizer que a regra não existe. | Equipa KAMBÁ (redigido por agente) |
+| 1.7 | Dezembro 2026 | **KAM-462: uma espera pela base tem fim.** O §3 ganha os limites de tempo das ligações do `outbound` e do `painel`, o que acontece quando se esgotam, e porque o HND fica de fora | Equipa KAMBÁ (redigido por agente) |

@@ -44,6 +44,8 @@ import { GraphFalso, Gerador as GeradorDeFixtures } from "@kamba/meta-sim";
 import type { Envelope } from "../src/eventos/index.ts";
 import { processar } from "../src/eventos/trabalho.ts";
 import type { Identidade } from "../src/identity/index.ts";
+import { ESPERA_PELA_CONVERSA_MS, LIMITES_DO_CONSUMO, LIMITES_DO_ENVIO } from "../src/ligacoes_pg.ts";
+import { SQL_TRANCAR_CONVERSA } from "../src/modos/consultas.ts";
 import { cifrarToken } from "../src/onboarding/cifra.ts";
 import { ClienteDaGraph, type ClienteDaMeta, type Destinatario } from "../src/outbound/index.ts";
 import {
@@ -51,6 +53,7 @@ import {
   CONSUMIDOR_DO_PAINEL,
   CanalSemCredencialError,
   ESPERA_DO_REENVIO_S,
+  MarcasPorGravar,
   arteDoSto,
   clienteDaGraphPorCanal,
   destinatarioPelaIdentidade,
@@ -807,6 +810,414 @@ describe("a resposta do AGR contra a base", () => {
         { id: "opt:SKU-200", title: "Vestido" },
       ]);
       assert.equal(await entregue(reply), true);
+    });
+  });
+
+  describe("o envio tem fim (KAM-462)", () => {
+    /** Os limites de produção, com a espera por uma tranca encurtada para o ensaio. */
+    const CURTO = { lock_timeout: 600 } as const;
+
+    /** Sem a mensagem do PostgreSQL: a prova por mutação lê-a como falha da infra-estrutura. */
+    const falhou = () => "falhou";
+
+    /** Um processo do consumidor `outbound`, com as suas ligações e o seu cliente da Meta. */
+    async function processo(o: {
+      readonly limites?: boolean;
+      readonly esperasMs?: readonly number[];
+      readonly curto?: Readonly<Record<string, number>>;
+      readonly aoChamarAMeta: () => Promise<Awaited<ReturnType<ClienteDaMeta["enviar"]>> | void>;
+    }) {
+      const comLimites = o.limites !== false;
+      const curto = o.curto ?? CURTO;
+      const abrir = () => ligar("app", comLimites ? { ...LIMITES_DO_CONSUMO, ...curto } : {});
+      const conjunto = poolDe("app", 2, comLimites ? { ...LIMITES_DO_ENVIO, ...curto } : {});
+      conjunto.on("error", () => {});
+      const tomar = async () => conjunto.connect();
+      const devolver = (l: unknown, erro?: unknown) =>
+        (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined);
+      let guardadas = 0;
+      const marcas = new MarcasPorGravar({
+        tomar,
+        devolver,
+        aoGuardar: () => {
+          guardadas += 1;
+        },
+        // Por omissão, sem relógio: é a reentrega que tem de a gravar.
+        esperasMs: o.esperasMs ?? [],
+      });
+      let chamadas = 0;
+      const vistos: DesfechoDaResposta[] = [];
+      const efeito = efeitoDoOutbound(
+        envioPeloSaida({
+          tomar,
+          devolver,
+          meta: async () => ({
+            enviar: async () => {
+              chamadas += 1;
+              const wamid = `wamid.KAM462${randomUUID()}`;
+              return (await o.aoChamarAMeta()) ?? { ok: true as const, wamid };
+            },
+          }),
+          destinatario: async (): Promise<Destinatario> => ({ bsuid: "AO.ENSAIOENSAIOENSAIO0462", telefone: null }),
+          ...(comLimites ? { marcas, esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS } : {}),
+        }),
+        { aoTratar: (d) => vistos.push(d) },
+      );
+      let bd = await abrir();
+      bd.on("error", () => {});
+      return {
+        marcas,
+        vistos,
+        chamadas: () => chamadas,
+        guardadas: () => guardadas,
+        pid: async () => (await bd.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid,
+        consumir: (envelope: Envelope, tentativa = 1) =>
+          processar({ bd, consumer: CONSUMIDOR_DO_OUTBOUND, envelope, exigeOrdem: false, tentativa }, efeito),
+        religar: async () => {
+          await bd.end().catch(() => {});
+          bd = await abrir();
+          bd.on("error", () => {});
+        },
+        fechar: async () => {
+          for (const largar of [...porLargar]) await largar();
+          await marcas.fechar();
+          await Promise.allSettled([bd.end(), conjunto.end()]);
+        },
+      };
+    }
+
+    async function linhas(tenant: string) {
+      const { rows } = await admin.query<{ chave: string; state: string; wamid: string | null }>(
+        "SELECT idempotency_key AS chave, state, wamid FROM platform.outbound_messages WHERE tenant_id = $1 ORDER BY 1",
+        [tenant],
+      );
+      return rows;
+    }
+
+    /** As trancas por largar: um ensaio que falhe a meio não pode deixar o processo preso. */
+    const porLargar = new Set<() => Promise<void>>();
+
+    /** Uma transacção de administrador que tranca a linha do envio até se largar. */
+    async function trancarOEnvio(tenant: string) {
+      const dono = await ligar("admin", { lock_timeout: 2_000 });
+      const largar = async () => {
+        if (!porLargar.delete(largar)) return;
+        await dono.query("ROLLBACK");
+        await dono.end();
+      };
+      porLargar.add(largar);
+      await dono.query("BEGIN");
+      const { rowCount } = await dono.query(
+        "SELECT 1 FROM platform.outbound_messages WHERE tenant_id = $1 FOR UPDATE",
+        [tenant],
+      );
+      assert.equal(rowCount, 1, "a linha do envio nasce antes da chamada a Meta");
+      return largar;
+    }
+
+    /** A limpeza de 2026-12-24: apaga o envio e fica à espera da resposta, que o consumo tranca. */
+    async function limpezaAMeio(tenant: string) {
+      const dono = await ligar("admin");
+      const { rows } = await dono.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+      await dono.query("BEGIN");
+      await dono.query("DELETE FROM platform.outbound_messages WHERE tenant_id = $1", [tenant]);
+      const fim = dono
+        .query("DELETE FROM platform.agent_replies WHERE tenant_id = $1", [tenant])
+        .then(() => dono.query("COMMIT"))
+        .then(
+          () => "apagou",
+          () => "cortada",
+        )
+        .finally(() => dono.end());
+      return { pid: rows[0]!.pid, fim };
+    }
+
+    for (const limites of [true, false]) {
+      it(
+        limites
+          ? "**o ciclo de 2026-12-24 solta-se sozinho**, com uma só mensagem"
+          : "e **sem os limites fica parado** até alguém cortar a limpeza (o controlo)",
+        async () => {
+          const c = await conversaNova(`ciclo-${String(limites)}`);
+          await turno(c, "wamid.ciclo:0");
+          const [envelope] = await envelopes(c.tenant);
+          let limpeza: Awaited<ReturnType<typeof limpezaAMeio>> | undefined;
+          const p = await processo({
+            limites,
+            aoChamarAMeta: async () => {
+              limpeza = await limpezaAMeio(c.tenant);
+            },
+          });
+          try {
+            const consumo = p.consumir(envelope!).then((r) => r.desfecho, falhou);
+            const parado = new Promise<string>((r) => setTimeout(() => r("parado"), 4_000));
+            assert.equal(await Promise.race([consumo, parado]), limites ? "aplicado" : "parado");
+            if (!limites) await admin.query("SELECT pg_cancel_backend($1)", [limpeza!.pid]);
+            assert.equal(await consumo, "aplicado");
+            assert.equal(await limpeza!.fim, limites ? "apagou" : "cortada");
+            assert.equal(p.chamadas(), 1, "uma mensagem");
+          } finally {
+            await p.fechar();
+          }
+        },
+      );
+    }
+
+    it("a resposta trancada por outro volta à fila, a seguinte é tratada, e depois sai uma vez", async () => {
+      const presa = await conversaNova("presa");
+      const livre = await conversaNova("livre");
+      const reply = await turno(presa, "wamid.presa:0");
+      await turno(livre, "wamid.livre:0");
+      const [daPresa] = await envelopes(presa.tenant);
+      const [daLivre] = await envelopes(livre.tenant);
+      const p = await processo({ aoChamarAMeta: async () => {} });
+      const dono = await ligar("admin");
+      try {
+        await dono.query("BEGIN");
+        await dono.query("SELECT 1 FROM platform.agent_replies WHERE reply_id = $1 FOR UPDATE", [reply]);
+        await assert.rejects(p.consumir(daPresa!), { code: "55P03" });
+        assert.equal((await p.consumir(daLivre!)).desfecho, "aplicado", "a mesma ligação serve a seguinte");
+        assert.equal(p.chamadas(), 1);
+        await dono.query("ROLLBACK");
+        assert.equal((await p.consumir(daPresa!, 2)).desfecho, "aplicado");
+        assert.equal(p.chamadas(), 2);
+        assert.equal(await entregue(reply!), true);
+      } finally {
+        await dono.end();
+        await p.fechar();
+      }
+    });
+
+    it("**o limite cai depois de a Meta aceitar e o consumo também se perde: uma só mensagem**", async () => {
+      const c = await conversaNova("aceite");
+      const reply = await turno(c, "wamid.aceite:0");
+      const [envelope] = await envelopes(c.tenant);
+      let largar: (() => Promise<void>) | undefined;
+      const p = await processo({
+        aoChamarAMeta: async () => {
+          if (largar !== undefined) return;
+          largar = await trancarOEnvio(c.tenant);
+          await admin.query("SELECT pg_terminate_backend($1)", [pid]);
+        },
+      });
+      const pid = await p.pid();
+      try {
+        await assert.rejects(p.consumir(envelope!));
+        assert.equal(p.guardadas(), 1);
+        assert.deepEqual((await linhas(c.tenant)).map((l) => [l.state, l.wamid]), [["queued", null]]);
+        // A reentrega com a linha ainda trancada: não sabe, e por isso não envia.
+        await p.religar();
+        await assert.rejects(p.consumir(envelope!, 2), { code: "55P03" });
+        assert.equal(p.chamadas(), 1);
+        await largar!();
+        assert.equal((await p.consumir(envelope!, 3)).desfecho, "aplicado");
+        assert.equal(p.chamadas(), 1, "uma chamada a Meta nas três entregas");
+        const [linha, ...resto] = await linhas(c.tenant);
+        assert.deepEqual(resto, [], "sem a chave do reenvio");
+        assert.equal(linha!.state, "sent");
+        assert.match(linha!.wamid ?? "", /^wamid\.KAM462/);
+        assert.deepEqual(p.vistos, ["repetida"]);
+        assert.equal(await entregue(reply!), true);
+        assert.equal(p.marcas.total, 0);
+      } finally {
+        await p.fechar();
+      }
+    });
+
+    it("o mesmo com uma falha ambígua da Meta: não se reenvia o que pode ter saído", async () => {
+      const c = await conversaNova("ambigua");
+      await turno(c, "wamid.ambigua:0");
+      const [envelope] = await envelopes(c.tenant);
+      let largar: (() => Promise<void>) | undefined;
+      const p = await processo({
+        aoChamarAMeta: async () => {
+          if (largar !== undefined) return;
+          largar = await trancarOEnvio(c.tenant);
+          await admin.query("SELECT pg_terminate_backend($1)", [pid]);
+          return { ok: false, codigo: -1, estadoHttp: 0, esperar: null };
+        },
+      });
+      const pid = await p.pid();
+      try {
+        await assert.rejects(p.consumir(envelope!));
+        await largar!();
+        await p.religar();
+        assert.equal((await p.consumir(envelope!, 2)).desfecho, "aplicado");
+        assert.equal(p.chamadas(), 1);
+        assert.deepEqual(p.vistos, ["falhou", "repetida_sem_envio"]);
+      } finally {
+        await p.fechar();
+      }
+    });
+
+    it("e uma recusa que se sabe não ter saído continua a reenviar-se uma vez", async () => {
+      const c = await conversaNova("recusada");
+      const reply = await turno(c, "wamid.recusada:0");
+      const [envelope] = await envelopes(c.tenant);
+      let largar: (() => Promise<void>) | undefined;
+      const p = await processo({
+        aoChamarAMeta: async () => {
+          if (largar !== undefined) return;
+          largar = await trancarOEnvio(c.tenant);
+          return { ok: false, codigo: 131000, estadoHttp: 500, esperar: null };
+        },
+      });
+      try {
+        assert.deepEqual(await p.consumir(envelope!).catch(falhou), { desfecho: "adiado", adiamento: ESPERA_DO_REENVIO_S });
+        await largar!();
+        assert.equal((await p.consumir(envelope!, 2)).desfecho, "aplicado");
+        assert.deepEqual(
+          (await linhas(c.tenant)).map((l) => [l.chave, l.state]),
+          [["wamid.recusada:0", "failed"], ["wamid.recusada:0:reenvio", "sent"]],
+        );
+        assert.equal(await entregue(reply!), true);
+      } finally {
+        await p.fechar();
+      }
+    });
+
+    it("com o consumo confirmado, a marca grava-se sozinha quando a tranca se larga", async () => {
+      const c = await conversaNova("relogio");
+      await turno(c, "wamid.relogio:0");
+      const [envelope] = await envelopes(c.tenant);
+      let largar: (() => Promise<void>) | undefined;
+      const p = await processo({
+        esperasMs: [50, 50, 200, 200, 200, 200],
+        aoChamarAMeta: async () => {
+          largar = await trancarOEnvio(c.tenant);
+        },
+      });
+      try {
+        assert.equal(await p.consumir(envelope!).then((r) => r.desfecho, falhou), "aplicado");
+        assert.deepEqual(p.vistos, ["enviada"]);
+        assert.equal(p.marcas.total, 1);
+        await largar!();
+        const fim = Date.now() + 5_000;
+        while (p.marcas.total > 0 && Date.now() < fim) await new Promise((r) => setTimeout(r, 25));
+        const [linha] = await linhas(c.tenant);
+        assert.equal(linha!.state, "sent");
+        assert.match(linha!.wamid ?? "", /^wamid\.KAM462/);
+      } finally {
+        await p.fechar();
+      }
+    });
+
+    it("um turno do AGR mais longo do que o limite das trancas não faz falhar o envio", async () => {
+      const c = await conversaNova("turno-longo");
+      const reply = await turno(c, "wamid.longo:0");
+      const [envelope] = await envelopes(c.tenant);
+      const p = await processo({ aoChamarAMeta: async () => {} });
+      const agr = await ligar("admin");
+      try {
+        // A tranca do `trancas.py`: a mesma chave, de sessão, o turno inteiro.
+        await agr.query(SQL_TRANCAR_CONVERSA.replace("pg_advisory_xact_lock", "pg_advisory_lock"), [
+          c.tenant,
+          c.contacto,
+        ]);
+        const envio = p.consumir(envelope!).then((r) => r.desfecho, falhou);
+        await new Promise((r) => setTimeout(r, CURTO.lock_timeout * 3));
+        assert.equal(p.chamadas(), 0, "o envio espera pelo turno");
+        await agr.query("SELECT pg_advisory_unlock_all()");
+        assert.equal(await envio, "aplicado", "à primeira");
+        assert.equal(p.chamadas(), 1);
+        assert.equal(await entregue(reply!), true);
+      } finally {
+        await agr.end();
+        await p.fechar();
+      }
+    });
+
+    it("**a Meta mais lenta do que os limites da base não é cortada**: sai uma vez, e o consumo confirma", async () => {
+      const c = await conversaNova("meta-lenta");
+      const reply = await turno(c, "wamid.lenta:0");
+      const [envelope] = await envelopes(c.tenant);
+      const p = await processo({
+        curto: { lock_timeout: 300, statement_timeout: 600 },
+        aoChamarAMeta: async () => new Promise((r) => setTimeout(r, 2_000)),
+      });
+      try {
+        assert.equal((await p.consumir(envelope!)).desfecho, "aplicado");
+        assert.equal(p.chamadas(), 1);
+        assert.equal(p.guardadas(), 0);
+        assert.equal(await entregue(reply!), true);
+      } finally {
+        await p.fechar();
+      }
+    });
+
+    it("um débito da Meta com espera longa larga a fila, e a resposta sai uma vez depois dela", async () => {
+      const c = await conversaNova("debito-longo");
+      const reply = await turno(c, "wamid.debito:0");
+      const [envelope] = await envelopes(c.tenant);
+      let recusou = false;
+      const p = await processo({
+        aoChamarAMeta: async () => {
+          if (recusou) return;
+          recusou = true;
+          return { ok: false, codigo: 130429, estadoHttp: 429, esperar: 61 };
+        },
+      });
+      try {
+        assert.deepEqual(await p.consumir(envelope!), { desfecho: "adiado", adiamento: 61 });
+        assert.equal(p.chamadas(), 1, "não insiste dentro do tempo que a Meta pediu");
+        assert.equal((await p.consumir(envelope!, 2)).desfecho, "aplicado");
+        assert.deepEqual(p.vistos, ["reenviada"]);
+        assert.equal(await entregue(reply!), true);
+      } finally {
+        await p.fechar();
+      }
+    });
+
+    it("o prazo da conversa vale só para a tranca dela", async () => {
+      const c = await conversaNova("prazo");
+      const reposto: string[] = [];
+      const conjunto = poolDe("app", 1, { ...LIMITES_DO_ENVIO, ...CURTO });
+      try {
+        const enviar = envioPeloSaida({
+          tomar: async () => {
+            const l = await conjunto.connect();
+            const original = l.query.bind(l) as (sql: string, v?: readonly unknown[]) => Promise<{ rows: unknown[] }>;
+            return {
+              query: async (sql: string, v?: readonly unknown[]) => {
+                const r = await original(sql, v);
+                if (sql.startsWith("SET LOCAL statement_timeout")) {
+                  const { rows } = await original(
+                    "SELECT current_setting('lock_timeout') || ' ' || current_setting('statement_timeout') AS v",
+                  );
+                  reposto.push((rows[0] as { v: string }).v);
+                }
+                return r as never;
+              },
+              release: () => l.release(),
+            } as never;
+          },
+          devolver: (l) => (l as unknown as { release(): void }).release(),
+          meta: async () => ({ enviar: async () => ({ ok: true, wamid: `wamid.${randomUUID()}` }) }),
+          destinatario: async () => ({ bsuid: "AO.ENSAIOENSAIOENSAIO0462", telefone: null }),
+          esperaPelaConversaMs: ESPERA_PELA_CONVERSA_MS,
+        });
+        const canal = (
+          await admin.query<{ id: string; numero: string }>(
+            "SELECT id::text AS id, phone_number_id AS numero FROM platform.tenant_channels WHERE tenant_id = $1",
+            [c.tenant],
+          )
+        ).rows[0]!;
+        const r = await enviar({
+          tenantId: c.tenant,
+          channelId: canal.id,
+          contactId: c.contacto,
+          conversationId: c.conversa,
+          phoneNumberId: canal.numero,
+          idempotencyKey: "wamid.prazo:0",
+          corpo: { tipo: "texto", texto: "ola" },
+          doBot: true,
+          turnoIniciadoEm: new Date(),
+        });
+        assert.equal(r.ok, true);
+        assert.deepEqual(reposto, ["600ms 15s"]);
+      } finally {
+        await conjunto.end();
+      }
     });
   });
 });
