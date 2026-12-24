@@ -18,7 +18,7 @@ from kamba_agr.eventos.handlers import MarcacaoPorResolver, ReferenciaRecusada
 from kamba_core.eventos import TENTATIVAS, Adiar
 from kamba_core.eventos.falha import codigo_da_falha
 
-TELEFONE = "+244923456789"
+TELEFONE = "+999100000001"
 REFERENCIA = "102345678"
 
 
