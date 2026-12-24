@@ -749,6 +749,11 @@ class TestConvencoes(ComBase):
                 # resumo e a unicidade nela — a mesma coisa com um nivel de
                 # indireccao a mais.
                 ("handoffs", "handoff_id", "text", None),
+                # KAM-475: a chave da marca de consumo, com o destinatario («ha» < «he» < «hm»).
+                ("held_notices", "consumer", "text", None),
+                ("held_notices", "destinatario", "text", None),
+                ("held_notices", "event_id", "uuid", None),
+                ("held_notices", "tenant_id", "uuid", None),
                 ("hmac_key_versions", "kid", "text", None),
                 # KAM-120 (revisao da Foto de produtos): o trabalho de imagem,
                 # `uuid` gerado pela regra geral, com o nome da coluna do bloco
@@ -1675,7 +1680,9 @@ class TestConvencoes(ComBase):
              "contact_details",
              # KAM-406 (revisao da preparacao da encomenda). Pela chave primaria das duas
              # primeiras e pelo `order_missing_items_order_idx`. **Com** FK.
-             "order_preparations", "order_preparation_log", "order_missing_items"},
+             "order_preparations", "order_preparation_log", "order_missing_items",
+             # KAM-475 (revisao dos avisos guardados). Pela chave primaria. **Com** FK.
+             "held_notices"},
         )
         # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
         # tabelas passava do `max_connections` por omissao (100).
@@ -2455,7 +2462,11 @@ class TestConvencoes(ComBase):
         # **153** desde a revisao da preparacao da encomenda (KAM-406): tres para `tenants`, e
         # as compostas da preparacao e do registo para a encomenda, e do artigo em falta para
         # a preparacao.
-        self.assertEqual(len(linhas), 153)
+        #
+        # **156** desde a revisao dos avisos guardados (KAM-475): a
+        # `held_notices_tenant_fk` e as compostas `held_notices_contact_fk` e
+        # `held_notices_conversation_fk`: um aviso nao vai para o cliente de outra loja.
+        self.assertEqual(len(linhas), 156)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)
