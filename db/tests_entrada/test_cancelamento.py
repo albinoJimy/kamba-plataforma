@@ -9,6 +9,7 @@ AGR (`test_cancelar_a_encomenda`), a cobranca anulada na do `pay`, e o que a loj
 from __future__ import annotations
 
 import concurrent.futures
+import time
 import unittest
 
 from tests import factories
@@ -198,6 +199,24 @@ class TestCancelamento(ComConsumidorDePagamentos):
                     self.assertEqual(self.estado(encomenda), "cancelada")
                 else:
                     self.assertEqual((desfecho, self.estado(encomenda)), ("pedido", "paga"))
+
+    def test_quem_cancela_espera_por_quem_ja_ia_a_meio(self) -> None:
+        """Sem trancar a encomenda, cancelava pelo estado antigo e acabava em erro, em vez de dizer que expirou."""
+        encomenda = self.a_espera()
+        self.cursor.execute("BEGIN")
+        self.cursor.execute(
+            "UPDATE platform.orders_mirror SET estado = 'expirada', version = version + 1 "
+            " WHERE tenant_id = %s AND id = %s RETURNING version", (self.tenant, encomenda))
+        versao = self.cursor.fetchone()[0]
+        self.cursor.execute(
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind) "
+            "VALUES (%s, %s, 'aguarda_pagamento', 'expirada', %s, 'ensaio', 'sistema')", (self.tenant, encomenda, versao))
+        with concurrent.futures.ThreadPoolExecutor(1) as tarefas:
+            toque = tarefas.submit(self.recusa, encomenda)
+            time.sleep(1)
+            self.assertFalse(toque.done())
+            self.cursor.execute("COMMIT")
+            self.assertEqual(toque.result(), "expirada")
 
     # -------------------------------------------------------------- recusas
 

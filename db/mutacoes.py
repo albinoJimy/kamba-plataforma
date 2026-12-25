@@ -10194,7 +10194,7 @@ export const MOVER_MORADAS =""",
      '${contactoVigente("o")} = $3::uuid AND o.deleted_at IS NULL',
      "$3::uuid IS NOT NULL AND o.deleted_at IS NULL",
      "tests_entrada"),
-    # `test_dois_toques_ao_mesmo_tempo_sao_um_cancelamento` e o de cancelar e pagar ao mesmo tempo.
+    # `test_quem_cancela_espera_por_quem_ja_ia_a_meio`.
     ("cancelar a encomenda: nao se tranca", f"{CANCELAMENTO_NO_COM}/consultas.ts",
      "${contactoVigente(\"o\")} = $3::uuid AND o.deleted_at IS NULL\n     FOR UPDATE OF o\n",
      "${contactoVigente(\"o\")} = $3::uuid AND o.deleted_at IS NULL\n",
