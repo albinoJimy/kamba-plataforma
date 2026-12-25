@@ -25,6 +25,7 @@ from test_carrinho_de_varias_linhas import CAMISA, ComVariasLinhas, _loja
 from test_consulta_da_encomenda import Conversa as ConversaDaConsulta
 from test_consulta_da_encomenda import aberta
 from test_dados_do_cliente import NOME, ComDados
+from test_entrega_ao_domicilio import MAIANGA, MORADA, RECEBER, VIANA, ComEntrega
 from test_ponto_de_levantamento import TALATONA
 from test_revisao_da_encomenda import ComRevisao
 
@@ -215,6 +216,70 @@ class TestS08(_Passos, ComDados):
         self.diz("quero comprar uma camisa azul")
         self.assertPasso(self.toca(self.opcao("Confirmar")), ev.IDENTIFICACAO_DO_CLIENTE)
         self.assertPasso(self.escreve(NOME), ev.IDENTIFICACAO_DO_CLIENTE)
+
+
+class TestS09AoDomicilio(_Passos, ComEntrega):
+    """KAM-395: enquanto falta uma pergunta da entrega, a venda esta na escolha dela."""
+
+    def test_s09_da_modalidade_a_morada(self) -> None:
+        self.assertPasso(self.comprar(), ev.ESCOLHA_DA_ENTREGA)
+        self.assertPasso(self.toca(RECEBER), ev.ESCOLHA_DA_ENTREGA)
+        self.assertPasso(self.toca(f"zona:{MAIANGA['id']}"), ev.ESCOLHA_DA_ENTREGA)
+        self.assertPasso(self.toca(next(iter(self.lista))), ev.ESCOLHA_DA_ENTREGA)
+        self.assertPasso(self.diz(MORADA), ev.REVISAO_DA_ENCOMENDA)
+        self.assertPasso(self.toca("modo:mudar"), ev.ESCOLHA_DA_ENTREGA)
+
+    def test_s09_os_avisos_da_entrega(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        for dito, aviso in (
+            ("Benguela", "FORA_DAS_ZONAS"),
+            ("Maianga ou Viana Sede", "ZONA_POR_ESCOLHER"),
+            ("rua da farmácia, portão azul", "MORADA_ANTES_DA_ZONA"),
+        ):
+            with self.subTest(aviso):
+                fim = self.diz(dito)
+                self.assertIn(aviso, fim["avisos"])
+                self.assertPasso(fim, ev.ESCOLHA_DA_ENTREGA)
+
+    def test_s09_a_duvida_entre_duas_zonas_nao_e_entre_artigos(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        fim = self.diz("o quinto")
+        self.assertIn("QUAL_DAS_OPCOES", fim["avisos"])
+        self.assertPasso(fim, ev.ESCOLHA_DA_ENTREGA)
+
+    def test_s09_a_zona_desligada_depois_do_resumo(self) -> None:
+        self.ate_a_referencia()
+        self.assertPasso(self.diz(MORADA), ev.REVISAO_DA_ENCOMENDA)
+        self.com.zonas = [dict(MAIANGA)]
+        fim = self.toca(self.confirmar())
+        self.assertIn("ZONA_INDISPONIVEL", fim["avisos"])
+        self.assertPasso(fim, ev.ESCOLHA_DA_ENTREGA)
+
+    def test_s09_uma_mudanca_que_falha_deixa_a_pergunta(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.com.avarias["/internal/propose-cart"] = [(503, "UPSTREAM_DOWN")] * 3
+        fim = self.diz("é para Viana Sede")
+        self.assertIn("CARRINHO_POR_ACTUALIZAR", fim["avisos"])
+        self.assertPasso(fim, ev.ESCOLHA_DA_ENTREGA)
+
+    def test_o_que_nao_e_da_entrega(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.assertFica(self.diz("a que horas fecham?"))
+        self.assertPasso(self.diz("quanto custa o perfume rosa?"), ev.APRESENTACAO_DE_RESULTADOS)
+
+    def test_um_aviso_com_a_escolha_completa_e_o_resumo(self) -> None:
+        self.ate_a_referencia()
+        fim = self.diz("Rua 5, casa azul, e quero mais um perfume rosa")
+        self.assertIn("ENTREGA_OUTRA_MENSAGEM", fim["avisos"])
+        self.assertPasso(fim, ev.REVISAO_DA_ENCOMENDA)
+
+    def test_com_a_entrega_desligada_no_com_nao_ha_o_que_escolher(self) -> None:
+        self.com.desligado = True
+        self.assertPasso(self.comprar(), ev.REVISAO_DA_ENCOMENDA)
 
 
 class TestDepoisDaEncomenda(unittest.TestCase):

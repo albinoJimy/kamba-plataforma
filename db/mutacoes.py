@@ -9557,6 +9557,10 @@ MUTACOES = [
     ("estado da venda: um carrinho vencido volta ao inicio", ESTADO_DA_VENDA_NO_AGR,
      "    if CARRINHO_VAZIO in avisos and CARRINHO_VENCIDO not in avisos:\n",
      "    if CARRINHO_VAZIO in avisos:\n", AGR_UNIT),
+    # `test_s09_da_modalidade_a_morada`.
+    ("estado da venda: a entrega por escolher passa por resumo", ESTADO_DA_VENDA_NO_AGR,
+     'por_escolher = carrinho.get("ponto_em_falta") or falta_a_entrega\n',
+     'por_escolher = carrinho.get("ponto_em_falta")\n', AGR_UNIT),
     # ------------------------------ KAM-398 (revisao final, prazo e pedido refeito)
     #
     # `test_de_trinta_minutos_a_setenta_e_duas_horas_ou_nulo`.
