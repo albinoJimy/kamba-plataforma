@@ -6276,7 +6276,7 @@ que deixou a meio, e, sem nada disso, um menu. Uma frase com um produto nunca pa
 | Botão «Ver o menu» | `menu:ver` | — | *proposta*, o rótulo incluído. Vai na retoma, e mostra o menu sem apagar o carrinho nem o pedido. «Menu», escrito, vale o mesmo |
 | Botões da retoma | `pagar:{numero_publico}`, `cart:abrir:{cart_id}`, `cart:retomar:{saved_cart_id}` | — | Os que já existem (§3.96, §3.102, §3.103), com o mesmo destino. O pedido por pagar vem primeiro; com os dois, o carrinho toma o lugar do colega |
 | Prazo da retoma | `PRAZO_DA_RETOMA_S` = 1,5 | — | *proposta*, por calibrar. Quanto a saudação espera por cada leitura, todas ao mesmo tempo. Passado ele, sai o menu |
-| Registo da entrada | `outcome` = `entrada`, com `error_code` ∈ {`saudacao`, `opcao_expirada`, `linha_retirada`, `pedido_por_prazo`, `pedido_upstream`, `carrinho_por_prazo`, `carrinho_upstream`} | — | *proposta*. Lista fechada, por loja, sem texto do cliente. A `saudacao` é um acontecimento no registo, e **não uma décima intenção** (§3.31) |
+| Registo da entrada | `outcome` = `entrada` | — | *proposta*. O campo `error_code` da linha de registo diz qual: `saudacao`, `opcao_expirada`, `linha_retirada`, `pedido_por_prazo`, `pedido_upstream`, `carrinho_por_prazo` ou `carrinho_upstream`. Lista fechada, por loja, sem texto do cliente. A `saudacao` é um acontecimento no registo, e **não uma décima intenção** (§3.31) |
 
 **Um pedido só se oferece para pagar** se a situação da cobrança dele (§3.117) diz que falta pagar, e se o prazo não passou. A leitura da
 §3.113 não chega: fala da última coisa que o cliente fez, e uma pesquisa depois do «já paguei» apaga-a.
