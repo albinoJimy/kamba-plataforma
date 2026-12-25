@@ -24,6 +24,7 @@ from kamba_agr.dados_do_cliente import (
 )
 from kamba_agr.guardas.entrada import mensagem_do_cliente
 from kamba_agr.guardas.saida import veredicto_de_saida
+from kamba_agr.moradas_de_entrega import MORADAS_POR_GUARDAR
 from kamba_agr.saida import (
     BOTAO_APAGAR_DADOS,
     BOTAO_ESTE_NUMERO,
@@ -34,6 +35,7 @@ from kamba_agr.saida import (
 )
 from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.turno import ExecutorDeTurnos
+from kamba_agr.verticais.vendedor.entrega import separar_a_morada
 from kamba_agr.verticais.vendedor.identificacao import (
     OUTRO_NUMERO,
     PRAZO_DA_PERGUNTA_S,
@@ -101,6 +103,30 @@ class _ClienteDaConversa:
         return self.caso.com.cliente().chamar(*args)
 
 
+def pelo_turno(
+    conversa: Any, id_do_lote: str, textos: tuple[str, ...], *, dados: Any, morada: Any, **troca: Any
+) -> dict[str, Any]:
+    """Um turno de texto com o que o `turno.py` faz antes do grafo: tirar os dados e a morada."""
+    entrada = conversa.entrada(**troca)
+    ids = [f"{id_do_lote}_{i}" for i in range(len(textos))]
+    executor = SimpleNamespace(_separar_dados=dados, _separar_morada=morada)
+
+    async def correr() -> dict[str, Any]:
+        janela, por_guardar, moradas = await ExecutorDeTurnos._tirar_os_dados(
+            executor, conversa.grafo, conversa.config, entrada["turn_id"],  # type: ignore[arg-type]
+            [mensagem_do_cliente(t, i) for t, i in zip(textos, ids, strict=True)], list(textos),
+        )
+        entrada["messages"], entrada["mensagens_do_turno"] = janela, tuple(ids)
+        marcas = TEXTOS_POR_GUARDAR.set(por_guardar), MORADAS_POR_GUARDAR.set(moradas)
+        try:
+            return await conversa.grafo.ainvoke(entrada, conversa.config)
+        finally:
+            TEXTOS_POR_GUARDAR.reset(marcas[0])
+            MORADAS_POR_GUARDAR.reset(marcas[1])
+
+    return asyncio.run(correr())
+
+
 class ComDados(ComVariasLinhas):
     COM = ComDosDados
 
@@ -126,26 +152,13 @@ class ComDados(ComVariasLinhas):
         """Um turno de texto pelo caminho do `turno.py`, que tira os dados da janela."""
         self.vezes += 1
         c = self.conversa
-        entrada = c.entrada(**troca)
-        ids = [f"m{self.vezes}_{i}" for i in range(len(textos))]
-        executor = SimpleNamespace(
-            _separar_dados=lambda g, t, x: separar(g, t, x, c.relogio()) if self.ligada else (False,) * len(x)
-        )
-
-        async def correr() -> dict[str, Any]:
-            janela, por_guardar = await ExecutorDeTurnos._tirar_os_dados(
-                executor, c.grafo, c.config, entrada["turn_id"],  # type: ignore[arg-type]
-                [mensagem_do_cliente(t, i) for t, i in zip(textos, ids, strict=True)], list(textos),
-            )
-            entrada["messages"], entrada["mensagens_do_turno"] = janela, tuple(ids)
-            marca = TEXTOS_POR_GUARDAR.set(por_guardar)
-            try:
-                return await c.grafo.ainvoke(entrada, c.config)
-            finally:
-                TEXTOS_POR_GUARDAR.reset(marca)
-
         antes = len(c.saida.enviadas)
-        final = asyncio.run(correr())
+        final = pelo_turno(
+            c, f"m{self.vezes}", textos,
+            dados=(lambda g, t, x: separar(g, t, x, c.relogio())) if self.ligada else None,
+            morada=separar_a_morada if self.PORTAS.get("entrega") else None,
+            **troca,
+        )
         self.assertEqual(len(c.saida.enviadas), antes + 1, "I1: cada turno leva uma mensagem")
         self.assertTrue(final["draft"].get("ok"), final["draft"])
         return final

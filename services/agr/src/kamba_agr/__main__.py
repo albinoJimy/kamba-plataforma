@@ -89,6 +89,7 @@ from .guardas.classificador import ClassificadorDeGuarda
 from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
 from .verticais.vendedor.apoio import TTL_DO_CARRINHO_S
 from .verticais.vendedor.classificador import ClassificadorDeEscolha, ClassificadorDeIntencao
+from .verticais.vendedor.entrega import separar_a_morada
 from .verticais.vendedor.identificacao import separar
 from .grafos import (
     PoliticaDoTurno,
@@ -111,6 +112,7 @@ from .dados_do_cliente import DadosDoCliente
 from .encomenda_expirada import EncomendasExpiradas
 from .encomendas_abertas import EncomendasAbertas
 from .meios_da_encomenda import MeiosPeloCom
+from .moradas_de_entrega import MoradasPeloCom
 from .opcoes_abertas import leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
@@ -446,6 +448,11 @@ VARIAVEL_DOS_PONTOS = "KAMBA_PONTOS_DE_LEVANTAMENTO"
 #: Desligada por omissao: **uma loja sem forma de pagamento activa deixa de registar
 #: encomendas**, e os textos esperam pela aprovacao do fundador.
 VARIAVEL_DOS_MEIOS = "KAMBA_MEIOS_DE_PAGAMENTO"
+#: KAM-395. O cliente escolhe levantar ou receber em casa, a zona e a morada: so `ligada` a liga, com
+#: as mesmas flags do ponto. Desligada por omissao. **Liga-se depois da `COM_MORADA_DE_ENTREGA`**, no
+#: `com` e no `worker-canal`: sem ela o COM nao diz o que a loja oferece, e fica o levantamento.
+#: Em producao espera pelos textos aprovados e pelo parecer sobre os dados pessoais (KAM-104).
+VARIAVEL_DA_ENTREGA = "KAMBA_ENTREGA_AO_DOMICILIO"
 
 #: KAM-401. O dono confirma o dinheiro recebido pelo numero do pedido e o valor, e o cliente que
 #: paga em numerario sabe ate quando: so `ligada` o liga, **com a mesma flag no `pay`**, que e
@@ -1257,6 +1264,8 @@ def main() -> int:
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
         "pontos": pontos,
         "meios": meios,
+        "entrega": carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_ENTREGA, "") == "ligada",
+        "moradas": None if cliente_do_com is None else MoradasPeloCom(cliente_do_com),
         "revisao": revisao,
         "encomendas_expiradas": None
         if cliente_do_com is None
@@ -1425,6 +1434,7 @@ def main() -> int:
         separar_dados=None
         if dados_do_cliente is None
         else lambda guardado, turn_id, textos: separar(guardado, turn_id, textos, time.time()),
+        separar_morada=separar_a_morada if portas_do_grafo["entrega"] else None,
         # KAM-221, criterio 2: a mensagem de um cliente liberta as propostas
         # dele em `aguarda_janela`, pela mesma porta do envio.
         # KAM-368: e a mensagem do dono entrega os avisos de pagamento retidos.

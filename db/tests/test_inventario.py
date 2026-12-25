@@ -3015,6 +3015,7 @@ INVENTARIO["agent_replies"] = {
     # abre. Ids de opcao e nomes do catalogo do tenant, escritos pelo AGR.
     "lista": ("jsonb", SIM, None, "nao — ids de opcao e titulos do catalogo, escritos pelo AGR"),
     "lista_titulo": ("text", SIM, None, "nao — o texto do botao, do AGR"),
+    "pede_localizacao": ("boolean", NAO, "false", "nao"),
 }
 
 #: A mensagem que entra no AGR (KAM-223, revisao do canal do dono pelo
@@ -3274,6 +3275,26 @@ INVENTARIO["saved_carts"] = {
     "mexido_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "expira_at": ("timestamp with time zone", NAO, None, "nao"),
     "fechado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: As moradas de entrega (KAM-395). **So cifras** e o que ja ha: o bairro, a referencia e o
+#: pin leem-se com a DEK do contacto, e so o `kamba_identity` os ve.
+INVENTARIO["delivery_addresses"] = {
+    "address_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "contact_id": ("uuid", NAO, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "zona_id": ("uuid", NAO, None, "nao"),
+    "bairro_enc": ("bytea", SIM, None, "**sim** — cifrado com a DEK do contacto"),
+    "referencia_enc": ("bytea", SIM, None, "**sim** — cifrada com a DEK do contacto"),
+    "pin_enc": ("bytea", SIM, None, "**sim** — cifrado com a DEK do contacto"),
+    "dek_id": ("uuid", SIM, None, "nao — a chave, e nao o segredo"),
+    "tem_bairro": ("boolean", NAO, None, "nao — gerada, so diz se ha"),
+    "tem_referencia": ("boolean", NAO, None, "nao — gerada, so diz se ha"),
+    "tem_pin": ("boolean", NAO, None, "nao — gerada, so diz se ha"),
+    "order_id": ("uuid", SIM, None, "referencia opaca a encomenda"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mexido_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "expira_at": ("timestamp with time zone", NAO, None, "nao"),
 }
 
 #: A preparacao da encomenda (KAM-406). **Sem texto do cliente e sem telefone.**
@@ -4288,6 +4309,13 @@ class TestInventario(ComBase):
                         "order_preparation_log_order_fk",
                         "order_missing_items_tenant_fk",
                         "order_missing_items_order_fk",
+                        # KAM-395: a morada aponta a loja e, pelo par, o contacto, a
+                        # chave dele, a zona e a encomenda.
+                        "delivery_addresses_tenant_fk",
+                        "delivery_addresses_contact_fk",
+                        "delivery_addresses_dek_fk",
+                        "delivery_addresses_zona_fk",
+                        "delivery_addresses_order_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4857,6 +4885,9 @@ class TestInventario(ComBase):
             "contact_details_encomenda_uq": True,
             # KAM-406 (revisao da preparacao da encomenda): **unico**, uma por resolver.
             "order_missing_items_aberta_uq": True,
+            # KAM-395 (revisao das moradas de entrega): **unico**, uma por usar por
+            # contacto.
+            "delivery_addresses_por_usar_uq": True,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -5272,6 +5303,10 @@ class TestInventario(ComBase):
                     "order_missing_items_escolha_ck",
                     "order_missing_items_escolhida_ck",
                     "order_missing_items_devolvida_ck",
+                    # KAM-395 (revisao das moradas de entrega).
+                    "delivery_addresses_cifra_ck",
+                    "delivery_addresses_completa_ck",
+                    "delivery_addresses_pkey",
                     "catalog_ingestions_bloqueada_ck",
                     "catalog_ingestions_categoria_ck",
                     "catalog_ingestions_confirmado_por_ck",
@@ -5537,6 +5572,7 @@ class TestInventario(ComBase):
                     "agent_replies_lista_par_ck",
                     "agent_replies_lista_sozinha_ck",
                     "agent_replies_lista_titulo_ck",
+                    "agent_replies_localizacao_ck",
                     # KAM-246 (0092): a forma da chave da arte, do tenant da
                     # linha e da classe `arte`, e nenhuma imagem com *template*.
                     "agent_replies_media_ref_ck",

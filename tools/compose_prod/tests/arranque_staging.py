@@ -87,6 +87,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DO_CARRINHO_GUARDADO",
     # KAM-394: o `KAMBA_IDENTIFICACAO_DO_CLIENTE`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DA_IDENTIFICACAO",
+    # KAM-395: o `KAMBA_ENTREGA_AO_DOMICILIO`, opcional (sem ele a flag fica desligada).
+    "VARIAVEL_DA_ENTREGA",
     # KAM-458: o `KAMBA_TRADUTOR_DE_ESCOLHAS`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DO_TRADUTOR",
     # KAM-409: o `KAMBA_CONSULTA_DA_ENCOMENDA`, opcional (sem ele a flag fica desligada).

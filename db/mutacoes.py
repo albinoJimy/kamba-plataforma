@@ -423,6 +423,10 @@ CARRINHOS = "services/com/src/carrinhos"
 GUARDADO_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/guardado.py"
 CLIENTES = "services/com/src/clientes"
 DADOS_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py"
+#: KAM-395: a morada de entrega, com o numero provisorio como as de cima.
+REV_MORADAS = _revisao_por_glob("*_moradas_de_entrega.py")
+MORADAS = "services/com/src/moradas"
+ENTREGA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/entrega.py"
 #: KAM-401: o numerario recebido. O numero da revisao e provisorio, como o da fila.
 REV_NUMERARIO = _revisao_por_glob("*_numerario_recebido.py")
 #: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
@@ -5657,7 +5661,9 @@ MUTACOES = [
     # Sem o `ON CONFLICT`, o turno repetido insere e emite outra vez:
     # `test_um_turno_repetido_nao_insere_nem_emite`.
     ('saida: o turno repetido emite outra vez', AG_SAIDA,
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "ON CONFLICT (tenant_id, chave) DO NOTHING RETURNING reply_id"',
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "RETURNING reply_id"',
      AGR_UNIT),
     # Sem o inicio do turno, a guarda do KAM-018 recusa todos os envios do bot
@@ -5671,7 +5677,9 @@ MUTACOES = [
     # Contra a base, o mesmo `ON CONFLICT` a menos parte o turno repetido com
     # `23505`: `test_o_turno_repetido_tres_vezes_continua_a_dar_uma`.
     ('saida: a base recebe o turno repetido', AG_SAIDA,
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "ON CONFLICT (tenant_id, chave) DO NOTHING RETURNING reply_id"',
+     '    "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) "\n'
      '    "RETURNING reply_id"',
      "tests_agr"),
     # A resposta do painel sai pelo WhatsApp:
@@ -5922,8 +5930,8 @@ MUTACOES = [
     # (achado 4); o ensaio que a mata chama o `create_order` com um botao que
     # nao cita o carrinho do estado.
     ('grafo: a apresentacao volta a sair so pelo compose', AG_VEN_ENVIO,
-     "            com_apresentacao(deps, estado, texto),",
-     "            texto,",
+     "        final = com_apresentacao(deps, estado, texto)",
+     "        final = texto",
      AGR_UNIT),
     # As arestas da linha 34 e o ramo `degraded` da 37 passam ao lado do
     # `compose`, pelo que uma conversa que comece por um texto estatico nunca
@@ -6260,9 +6268,10 @@ MUTACOES = [
     # `test_uma_base_lenta_nao_para_os_outros_turnos`.
     ('saida: o enfileirar volta a correr na event loop', AG_SAIDA,
      '        reply_id = await asyncio.to_thread(\n'
-     '            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista)\n'
+     '            self._gravar, estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista),\n'
+     '            pede_localizacao,\n'
      '        )',
-     '        reply_id = self._gravar(estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista))',
+     '        reply_id = self._gravar(estado, texto, chave, tuple(botoes), canal, inicio, media, tuple(lista), pede_localizacao)',
      AGR_UNIT),
     ('grafos: o resolve volta a correr na event loop', AG_GRAFOS,
      '        resolucao = await asyncio.to_thread(self._registo.resolve, invocacao)',
@@ -9899,6 +9908,78 @@ MUTACOES = [
      "return numero === undefined ? null : mascarar(numero);",
      "return numero ?? null;",
      "tests_entrada"),
+    # ------------------------------ KAM-395 (morada de entrega)
+    #
+    # Duas por usar do mesmo cliente: o pin nao saberia a qual se juntar.
+    ("morada: um contacto fica com duas por usar", REV_MORADAS,
+     "CREATE UNIQUE INDEX delivery_addresses_por_usar_uq",
+     "CREATE INDEX delivery_addresses_por_usar_uq",
+     "tests"),
+    # `test_validacao_sem_morada_que_sirva_nao_ha_encomenda`.
+    ("morada: a encomenda nasce sem ela", "services/com/src/orders/create_order.ts",
+     'if (moradaId === undefined) return !(exigida && entregaModo === "entrega");',
+     "if (moradaId === undefined) return true;",
+     "tests_entrada"),
+    # O mesmo ensaio, com a de outra zona e a de outro contacto.
+    ("morada: serve a de outra pessoa", f"{MORADAS}/encomenda.ts",
+     "AND m.contact_id = $3 AND m.zona_id = $4",
+     "AND ($3::uuid IS NOT NULL OR $4::uuid IS NOT NULL)",
+     "tests_entrada"),
+    # `test_timeout_uma_morada_vencida_nao_serve_e_pede_se_outra`.
+    ("morada: uma vencida ainda serve", f"{MORADAS}/encomenda.ts",
+     "AND m.order_id IS NULL AND m.expira_at > now() AND",
+     "AND m.order_id IS NULL AND",
+     "tests_entrada"),
+    # `test_caminho_feliz_a_encomenda_leva_a_morada_cifrada_e_o_dono_le_a`.
+    ("morada: nao fica presa a encomenda", "services/com/src/orders/create_order.ts",
+     "    if (!(await ligarMorada(e, pedida, estado.orderId))) {",
+     "    if (pedida.moradaId === \"\") {",
+     "tests_entrada"),
+    # `test_concorrente_a_morada_larga_se_com_a_encomenda_a_nascer`: nascia sem saber para onde vai.
+    ("morada: larga-se a meio e a encomenda fica", "services/com/src/orders/create_order.ts",
+     "    if (!(await ligarMorada(e, pedida, estado.orderId))) {",
+     "    if ((await ligarMorada(e, pedida, estado.orderId)) === null) {",
+     "tests_entrada"),
+    # `test_concorrente_confirmar_e_escrever_mais_nao_esperam_um_pelo_outro`.
+    ("morada: tranca-se antes do contacto", f"{MORADAS}/encomenda.ts",
+     "FROM platform.delivery_addresses m, platform.delivery_zones z\n   WHERE ${PRONTA}",
+     "FROM platform.delivery_addresses m, platform.delivery_zones z\n   WHERE ${PRONTA} FOR UPDATE OF m",
+     "tests_entrada"),
+    # `test_validacao_sem_o_bairro_que_a_zona_pede_nao_nasce`.
+    ("morada: nasce sem o bairro que a zona pede", f"{MORADAS}/encomenda.ts",
+     "\n     AND (m.tem_bairro OR cardinality(z.bairros) <= 1)",
+     "",
+     "tests_entrada"),
+    ("morada: o Assistente le-a em claro", f"{MORADAS}/moradas.ts",
+     'if (actor.kind !== "dono" || !eUuid(orderId))',
+     "if (!eUuid(orderId))",
+     "tests_entrada"),
+    # `test_validacao_um_bairro_de_outra_zona_diz_qual_e`: cobrava a taxa errada.
+    ("morada: o bairro de outra zona passa calado", f"{MORADAS}/moradas.ts",
+     'if (lido.resultado === "uma" && lido.zona.id !== zona.id) {',
+     'if (lido.resultado === "uma" && lido.zona.id === "") {',
+     "tests_entrada"),
+    # `test_da_modalidade_a_encomenda`: o que o cliente escreveu ia a janela do modelo.
+    ("morada: o texto dela fica na janela", ENTREGA_NO_AGR,
+     '        **({"messages": _mascarar(consumidas)} if consumidas else {}),',
+     "",
+     AGR_UNIT),
+    # `test_fora_das_zonas` e `test_uma_so_zona_e_o_cliente_diz_que_e_noutro_sitio`.
+    ("morada: fora das zonas nao se diz", ENTREGA_NO_AGR,
+     "    if zona is None:\n        return _sem_zona(recusou=True), (FORA_DAS_ZONAS,)",
+     "    if zona is None:\n        return _sem_zona(recusou=True), ()",
+     AGR_UNIT),
+    # `test_o_pin_e_o_texto_a_seguir_sao_a_mesma_morada`, com o pin primeiro.
+    ("morada: o texto depois do pin perde-se", ENTREGA_NO_AGR,
+     '    if escolha.get("modo") == tls.LEVANTAMENTO or (falta == MODALIDADE and not logo_a_seguir):',
+     '    if escolha.get("modo") == tls.LEVANTAMENTO or falta is None or (falta == MODALIDADE and not logo_a_seguir):',
+     AGR_UNIT),
+    # `test_tocar_num_ponto_antigo_muda_para_levantamento`: o resumo voltava igual, com a taxa.
+    ("morada: tocar num ponto nao muda para levantamento",
+     "services/agr/src/kamba_agr/verticais/vendedor/linhas.py",
+     '    if deps.entrega and escolha_de(estado).get("modo") == ENTREGA:',
+     '    if deps.entrega and escolha_de(estado).get("modo") == "":',
+     AGR_UNIT),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
@@ -11326,6 +11407,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_consulta_da_encomenda",
     # KAM-393: idem, para as mutacoes `carrinho guardado:` do AGR.
     "test_carrinho_guardado",
+    # KAM-395: idem, para as mutacoes `morada:` do AGR.
+    "test_entrega_ao_domicilio",
     # KAM-398: idem, para as mutacoes `revisao:` e `refazer:`.
     "test_revisao_da_encomenda",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.

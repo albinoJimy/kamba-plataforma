@@ -551,6 +551,7 @@ export const SQL_ENCOMENDA_DA_CHAVE = `
 export const SQL_VISTA = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         entrega_zona_nome, entrega_minor,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao
     FROM platform.orders_mirror
@@ -565,6 +566,7 @@ export const SQL_VISTA = `
 export const SQL_VISTA_POR_NUMERO = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         entrega_zona_nome, entrega_minor,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao
     FROM platform.orders_mirror
@@ -626,6 +628,7 @@ export const SQL_VISTA_POR_NUMERO = `
 export const SQL_LISTAR = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         entrega_zona_nome, entrega_minor,
          estado = 'aguarda_pagamento'
          AND COALESCE(meio_pagamento, '') NOT IN ('numerario_loja', 'numerario_entrega')
          AND COALESCE((

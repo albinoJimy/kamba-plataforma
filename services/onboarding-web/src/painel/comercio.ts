@@ -174,6 +174,15 @@ export interface Encomenda {
   readonly contactId: string;
   /** O ponto onde o cliente levanta (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
+  /** A zona e a taxa da entrega, já dentro do `totalMinor` (KAM-395). Ausente sem entrega. */
+  readonly entrega?: { readonly zona: string; readonly taxaMinor: bigint };
+}
+
+/** A morada de uma encomenda, em claro (KAM-395). **Só** pelo botão, com a leitura auditada no COM. */
+export interface MoradaDaEncomenda {
+  readonly bairro: string | null;
+  readonly referencia: string | null;
+  readonly pin: { readonly latitude: number; readonly longitude: number } | null;
 }
 
 /** O pedido de gravação, já validado pelo painel. */
@@ -254,6 +263,8 @@ export interface Comercio {
   obterEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<Encomenda>>;
   /** O contacto mascarado de uma encomenda (KAM-206). Auditado no COM. */
   contactoDaEncomenda(tenantId: string, a: Actor, orderId: string, ver?: NumeroDeixado | null): Promise<Resposta<ContactoDaEncomenda>>;
+  /** A morada de uma encomenda para entregar (KAM-395). Auditada no COM. */
+  moradaDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>>;
   /** Entrega um CSV ao COM, que o aplica em fundo (KAM-390). */
   importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>>;
   /** A última importação, ou `null` (KAM-390). */
@@ -297,6 +308,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
 }
 
 function encomenda(bruto: Record<string, unknown>): Encomenda {
+  const entrega = bruto["entrega"] as Record<string, unknown> | null | undefined;
   return {
     orderId: String(bruto["orderId"]),
     numeroPublico: String(bruto["numeroPublico"]),
@@ -306,6 +318,9 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
     ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
+    ...(typeof entrega === "object" && entrega !== null
+      ? { entrega: { zona: String(entrega["zona"]), taxaMinor: minor(entrega["taxaMinor"]) ?? 0n } }
+      : {}),
   };
 }
 
@@ -641,6 +656,24 @@ export class ComercioPorHttp
     return dados === undefined ? { tipo: "erro", erro: "UPSTREAM_DOWN" } : { tipo: "ok", valor: { ...contacto, dados } };
   }
 
+  async moradaDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>> {
+    const r = await this.#chamar("/internal/order-address", tenantId, a, { order_id: orderId });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Record<string, unknown>;
+    const texto = (campo: string): string | null => (typeof v[campo] === "string" ? v[campo] : null);
+    const pin = v["pin"] as Record<string, unknown> | null | undefined;
+    const [latitude, longitude] = [pin?.["latitude"], pin?.["longitude"]];
+    return {
+      tipo: "ok",
+      valor: {
+        bairro: texto("bairro"),
+        referencia: texto("referencia"),
+        // Só números entram na ligação do mapa.
+        pin: typeof latitude === "number" && typeof longitude === "number" ? { latitude, longitude } : null,
+      },
+    };
+  }
+
   async importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>> {
     const r = await this.#chamar("/internal/import-catalog", tenantId, a, {
       conteudo_base64: Buffer.from(p.conteudo).toString("base64"),
@@ -793,6 +826,20 @@ export class ComercioEmMemoria implements Comercio {
       return { tipo: "ok", valor: { ...contacto, dados: { ...dados, numeroInteiro: { campo: ver, numero } } } };
     }
     return { tipo: "ok", valor: dados === undefined ? contacto : { ...contacto, dados } };
+  }
+
+  /** As moradas do duplo, por `orderId`, e os pedidos delas (KAM-395). */
+  readonly moradas = new Map<string, MoradaDaEncomenda>();
+  readonly moradasPedidas: { tenantId: string; orderId: string }[] = [];
+
+  async moradaDaEncomenda(tenantId: string, _a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>> {
+    this.moradasPedidas.push({ tenantId, orderId });
+    const e = (this.encomendas.get(tenantId) ?? []).find((x) => x.orderId === orderId);
+    const morada = this.moradas.get(orderId);
+    if (e === undefined || morada === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) {
+      return { tipo: "erro", erro: "NOT_FOUND" };
+    }
+    return { tipo: "ok", valor: morada };
   }
 
   /** Os ficheiros que o duplo recebeu, e o que responde (KAM-390). Não os aplica: isso é do COM. */

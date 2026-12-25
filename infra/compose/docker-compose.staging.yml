@@ -279,6 +279,8 @@ services:
       ENTRADA_PORT: "3013"
       # KAM-425: o silencio do dono le-se da definicao da loja.
       KAMBA_DEFINICOES_DA_LOJA: ligada
+      # KAM-395: o pin do cliente junta-se a morada em recolha; a mesma flag do `com`.
+      COM_MORADA_DE_ENTREGA: "1"
       NODE_USE_ENV_PROXY: "1"
       KAMBA_ENV: staging
       KAMBA_FASE: piloto
@@ -722,6 +724,10 @@ services:
       # so em staging, para medir; prod espera por eles e pelo parecer. A mesma flag no `com`,
       # que e quem guarda, e no `onboarding-web`.
       KAMBA_IDENTIFICACAO_DO_CLIENTE: ligada
+      # KAM-395: levantar ou receber em casa, a zona e a morada, com textos *proposta*. Ligada so
+      # em staging, para medir. Conta com a `COM_MORADA_DE_ENTREGA` no `com` e no
+      # `worker-canal-entrada`; sem zonas activas, a loja continua so a levantar.
+      KAMBA_ENTREGA_AO_DOMICILIO: ligada
       # KAM-458: o tradutor de escolhas, com os textos aprovados pelo fundador a 2026-12-24.
       # Ligada so em staging, para medir; prod espera. So vale com a jornada ligada.
       KAMBA_TRADUTOR_DE_ESCOLHAS: ligada
@@ -1026,6 +1032,11 @@ services:
       # KAM-396: as zonas de entrega e a taxa no total. A mesma flag no
       # `onboarding-web`, que mostra a pagina onde o dono as escreve.
       COM_ZONAS_DE_ENTREGA: "1"
+      # KAM-395: a morada de uma entrega, cifrada com a ligacao de identidade de cima; pede as zonas,
+      # e sem elas o COM nao arranca. A mesma no `worker-canal-entrada`, que guarda o pin.
+      COM_MORADA_DE_ENTREGA: "1"
+      # KAM-395, criterio 9: os estados da entrega. Ligam-se com a morada, e nunca antes.
+      COM_DELIVERY_ENABLED: "1"
       # KAM-397: os pontos de levantamento. A mesma flag no `onboarding-web`. A do agr
       # e a `KAMBA_PONTOS_DE_LEVANTAMENTO`, e pede um ponto em cada loja activa.
       COM_PONTOS_DE_LEVANTAMENTO: "1"

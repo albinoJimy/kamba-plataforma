@@ -342,6 +342,9 @@ export async function apagarTenant(admin: pg.Client, tenant: string): Promise<vo
     tenant,
   ]);
   await admin.query("DELETE FROM platform.tenant_channels WHERE tenant_id = $1", [tenant]);
+  // KAM-395: a morada aponta o contacto, a chave dele e a zona.
+  await admin.query("DELETE FROM platform.delivery_addresses WHERE tenant_id = $1", [tenant]);
+  await admin.query("DELETE FROM platform.delivery_zones WHERE tenant_id = $1", [tenant]);
   await admin.query("DELETE FROM platform.contact_endpoints WHERE tenant_id = $1", [tenant]);
   await admin.query("DELETE FROM platform.contact_deks WHERE tenant_id = $1", [tenant]);
   // KAM-022: **antes** dos contactos, que a `consent_event` referencia por FK

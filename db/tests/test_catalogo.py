@@ -663,6 +663,8 @@ class TestConvencoes(ComBase):
                 # `agent_invocation` deste, e uma chave de tres colunas
                 # obrigava cada um a carregar as tres.
                 ("conversations", "id", "uuid", "gen_random_uuid()"),
+                # KAM-395: a morada de entrega («delivery_a» < «delivery_z»).
+                ("delivery_addresses", "address_id", "uuid", "gen_random_uuid()"),
                 # KAM-396: a zona de entrega («dea» < «del» < «dr»).
                 ("delivery_zones", "id", "uuid", "gen_random_uuid()"),
                 # KAM-114: o `draft_id` e `sha256(thread_id:turn_seq)`, com
@@ -1675,7 +1677,10 @@ class TestConvencoes(ComBase):
              "contact_details",
              # KAM-406 (revisao da preparacao da encomenda). Pela chave primaria das duas
              # primeiras e pelo `order_missing_items_order_idx`. **Com** FK.
-             "order_preparations", "order_preparation_log", "order_missing_items"},
+             "order_preparations", "order_preparation_log", "order_missing_items",
+             # KAM-395 (revisao das moradas de entrega). Pelo indice parcial
+             # `delivery_addresses_por_usar_uq (tenant_id, contact_id)`. **Com** FK.
+             "delivery_addresses"},
         )
         # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
         # tabelas passava do `max_connections` por omissao (100).
@@ -2455,7 +2460,10 @@ class TestConvencoes(ComBase):
         # **153** desde a revisao da preparacao da encomenda (KAM-406): tres para `tenants`, e
         # as compostas da preparacao e do registo para a encomenda, e do artigo em falta para
         # a preparacao.
-        self.assertEqual(len(linhas), 153)
+        # **158** desde a revisao das moradas de entrega (KAM-395): a
+        # `delivery_addresses_tenant_fk` e as quatro compostas (contacto, chave, zona e
+        # encomenda): nenhuma e de outra loja.
+        self.assertEqual(len(linhas), 158)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)
