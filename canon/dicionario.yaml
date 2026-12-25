@@ -28934,8 +28934,6 @@ entradas:
     nomes_nota:
       - "todos"
       - "ESTADOS_CONCLUIDOS"
-      - "reembolso_pendente"
-      - "em_disputa"
     variantes_literais: []
   - seccao: "3.108"
     conceito: "Rota dos dias no painel"

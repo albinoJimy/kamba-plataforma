@@ -5997,7 +5997,7 @@ fecha, ou abre a outras horas. **O dia marcado vale mais do que o dia da semana*
 |---|---|---|---|
 | Dias marcados | `pickup_points.dias_marcados`; `diasMarcados` na API do COM | — | *proposta*. Um texto por período, `AAAA-MM-DD/AAAA-MM-DD=horas`, com o primeiro e o último dia, os dois contados, na data de Luanda. As horas têm a forma de um dia do `horario`; sem elas, fechado. Por ordem e sem dias em comum. Até **60** dias por período e **40** períodos por ponto (*proposta*). Um período passado não se mostra, e a gravação seguinte tira-o |
 | Marcar e desmarcar | `POST /internal/mark-pickup-days`, com `pontos`, `de`, `ate` e `horas` | — | *proposta*. Só do `dono`. Os pontos marcam-se todos ou nenhum. `horas` vazias fecham, e a `null` desmarcam. Vale o último pedido: do que já lá estava ficam só os dias que ele não apanha |
-| Encomendas por levantar | `porLevantar` | — | *proposta*. Na resposta de `/internal/pickup-points` com `todos`: por ponto, as encomendas fora dos `ESTADOS_CONCLUIDOS`, da `reembolso_pendente` e da `em_disputa` |
+| Encomendas por levantar | `porLevantar` | — | *proposta*. Na resposta de `/internal/pickup-points` com `todos`: por ponto, as encomendas fora dos `ESTADOS_CONCLUIDOS` |
 | Rota dos dias no painel | `POST /painel/pontos/dias` | — | *proposta*. Leva `Idempotency-Key`. A `accao` é `fechado`, `outras` ou `normal`; a última volta ao horário da semana |
 | Dias que se dizem ao cliente | `DIAS_A_FRENTE` = 7 | — | *proposta*. Por baixo do horário da semana, «Fechado a 25 de Dezembro», com os dias marcados de hoje aos sete seguintes. É um *fact* `store_line` como as outras linhas |
 
