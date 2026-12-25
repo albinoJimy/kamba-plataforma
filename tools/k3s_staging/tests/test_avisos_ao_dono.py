@@ -71,7 +71,7 @@ class No:
             if self.defeito == "colega cala" and any(self.modos.get(e["contacto"]) == "humano" for e in grupo):
                 grupo = [e for e in grupo if self.modos.get(e["contacto"]) != "humano"]
             total = "" if self.defeito == "sem total" else "Total: 3 000 Kz"
-            self.dizer(" ".join(f"Nova encomenda: {e['numero']} 1 x Carregador {total}" for e in grupo))
+            self.dizer(" ".join(f"Novo pedido: {e['numero']} 1 x Carregador {total}" for e in grupo))
             for e in grupo:
                 e["linha"] = ["enviado", "avisado"]
 

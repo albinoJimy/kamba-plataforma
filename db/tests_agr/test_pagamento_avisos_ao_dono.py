@@ -189,7 +189,7 @@ class TestORamoFeliz(_ComLoja):
         evento = self.evento("order.created", self.encomenda)
         self.assertEqual(self.avisar(), ("dono", 1))
         [texto] = self.mensagens()
-        self.assertIn(f"Nova encomenda: {self.numero(self.encomenda)}", texto)
+        self.assertIn(f"Novo pedido: {self.numero(self.encomenda)}", texto)
         self.assertIn("2 x Vestido azul", texto)
         self.assertIn("1 x Cinto", texto)
         self.assertIn("Total: " + ad.kz_display(VALOR), texto)
@@ -210,7 +210,7 @@ class TestORamoFeliz(_ComLoja):
         self.assertEqual(self.avisar(), ("dono", 1))
         [texto] = self.mensagens()
         self.assertEqual(
-            texto, f"Pagamento confirmado da encomenda {self.numero(self.encomenda)}: {ad.kz_display(100_000)}."
+            texto, f"Pagamento confirmado do pedido {self.numero(self.encomenda)}: {ad.kz_display(100_000)}."
         )
 
     def test_a_encomenda_e_o_pagamento_dela_sao_um_so_aviso(self) -> None:
@@ -218,7 +218,7 @@ class TestORamoFeliz(_ComLoja):
         self.evento("payment.confirmed", self.encomenda, {"order_id": self.encomenda, "valor_minor": VALOR})
         self.assertEqual(self.avisar(), ("dono", 2))
         [texto] = self.mensagens()
-        self.assertIn("Já está paga.", texto)
+        self.assertIn("Já está pago.", texto)
         self.assertNotIn("Pagamento confirmado", texto)
 
     def test_o_stock_baixo_leva_o_numero_de_agora(self) -> None:
@@ -291,7 +291,7 @@ class TestAJanelaFechada(_ComLoja):
             lambda *_: {self.encomenda: ad._Encomenda("ES000001", "cancelada", VALOR, ())},
         ):
             self.avisar()
-        self.assertEqual(self.mensagens(), ["A encomenda ES000001 entrou, mas entretanto foi cancelada."])
+        self.assertEqual(self.mensagens(), ["O pedido ES000001 entrou, mas entretanto foi cancelado."])
         self.assertEqual(self.estado(evento)[0], "enviado")
 
 
@@ -600,7 +600,7 @@ class TestOCancelamento(_ComLoja):
             (None, "Ainda não estava em preparação."),
             ("em_preparacao", "Estava em preparação: não continue, e arrume os artigos."),
             ("em_conferencia", "Estava em preparação: não continue, e arrume os artigos."),
-            ("pronta", "Já estava pronta: arrume os artigos."),
+            ("pronta", "Já estava pronto: arrume os artigos."),
         ):
             with self.subTest(estado):
                 if estado:
@@ -610,7 +610,7 @@ class TestOCancelamento(_ComLoja):
                     self.assertEqual(self.avisar(), ("dono", 1), "um cancelamento nao espera pelos seguintes")
                 self.assertEqual(
                     self.mensagens()[-1],
-                    f"O cliente cancelou a encomenda ES000001, que ainda não estava paga. {ponto}",
+                    f"O cliente cancelou o pedido ES000001, que ainda não estava pago. {ponto}",
                 )
                 self.assertEqual(self.estado(evento), ("enviado", "avisado"))
 
@@ -620,7 +620,7 @@ class TestOCancelamento(_ComLoja):
         with self.em("cancelada"):
             self.assertEqual(self.avisar(), ("dono", 2))
         [texto] = self.mensagens()
-        self.assertIn("O cliente cancelou a encomenda ES000001", texto)
+        self.assertIn("O cliente cancelou o pedido ES000001", texto)
         self.assertNotIn("entrou", texto)
         self.assertEqual(self.estado(nova)[0], "enviado")
 
@@ -632,7 +632,7 @@ class TestOCancelamento(_ComLoja):
             self.assertEqual(self.avisar(), ("dono", 2))
         [texto] = self.mensagens()
         self.assertIn("não continue, e arrume os artigos", texto)
-        self.assertIn("Atenção: a encomenda foi cancelada.", texto)
+        self.assertIn("Atenção: o pedido foi cancelado.", texto)
 
     def test_o_pedido_de_uma_paga_leva_o_valor_e_diz_onde_se_decide(self) -> None:
         self.preparacao("em_preparacao")
@@ -643,7 +643,7 @@ class TestOCancelamento(_ComLoja):
         self.assertEqual(
             self.mensagens(),
             [
-                f"O cliente pediu para cancelar a encomenda ES000001, já paga: {self.valor}. Está em "
+                f"O cliente quer cancelar o pedido ES000001, já pago: {self.valor}. Está em "
                 "preparação. Aceite ou recuse no painel da loja."
             ],
         )
@@ -690,7 +690,7 @@ class TestOCancelamento(_ComLoja):
         with self.em("reembolso_pendente"):
             self.avisar()
         [texto] = self.mensagens()
-        self.assertIn(f"Já devolveu {ad.kz_display(25000)} desta encomenda: desconte-os.", texto)
+        self.assertIn(f"Já devolveu {ad.kz_display(25000)} deste pedido: desconte-os.", texto)
 
     def test_o_pedido_de_uma_que_ja_saiu_nao_diz_aceite(self) -> None:
         self.pedido()
@@ -715,7 +715,7 @@ class TestARevisao(_ComLoja):
         return self.evento(tipo, self.encomenda, {"order_id": self.encomenda, "valor_minor": VALOR})
 
     def test_o_pagamento_de_uma_encomenda_caida_diz_se(self) -> None:
-        pago = f"Pagamento confirmado da encomenda ES000001: {ad.kz_display(VALOR)}."
+        pago = f"Pagamento confirmado do pedido ES000001: {ad.kz_display(VALOR)}."
         for estado, porque in ad.CAIDAS.items():
             for nova in (False, True):
                 with self.subTest(estado=estado, nova=nova):
@@ -726,9 +726,9 @@ class TestARevisao(_ComLoja):
                         self.avisar(tentativa=ad.ULTIMA_ESPERA + 1)
                     texto = self.mensagens()[-1]
                     self.assertIn(pago, texto)
-                    self.assertIn(f"Atenção: a encomenda {porque}.", texto)
+                    self.assertIn(f"Atenção: o pedido {porque}.", texto)
                     self.assertEqual("entrou, mas entretanto" in texto, nova)
-                    self.assertNotIn("Já está paga.", texto)
+                    self.assertNotIn("Já está pago.", texto)
 
     def test_o_pagamento_do_fornecedor_sai_mesmo_com_outro_confirmado_pelo_dono(self) -> None:
         self.semente.execute(
@@ -753,7 +753,7 @@ class TestARevisao(_ComLoja):
         self.artigo("VESTIDO-AZUL", stock=1)
         self.evento("order.created", self.encomenda, ha_s=5)
         stock = self.evento("stock.low", payload={"sku": "VESTIDO-AZUL", "stock": 1})
-        with mock.patch.object(ad, "TECTO_DA_MENSAGEM", 150):
+        with mock.patch.object(ad, "TECTO_DA_MENSAGEM", 130):
             self.assertEqual(self.avisar(), ("dono", 1))
         self.assertIn("E mais 1. Veja tudo no painel da loja.", self.mensagens()[0])
         self.assertEqual(self.estado(stock)[0], "guardado")

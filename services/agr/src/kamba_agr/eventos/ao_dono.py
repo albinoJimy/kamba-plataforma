@@ -102,51 +102,50 @@ STOCK_BAIXO_LIMIAR: Final = 5
 
 #: Os estados de uma encomenda que ja nao segue, e os de uma que ja se pagou.
 CAIDAS: Final[Mapping[str, str]] = {
-    "cancelada": "foi cancelada",
+    "cancelada": "foi cancelado",
     "expirada": "expirou",
     "reembolso_pendente": "tem o reembolso pedido",
-    "reembolsada": "foi reembolsada",
+    "reembolsada": "foi reembolsado",
 }
 POR_PAGAR: Final = ("criada", "aguarda_pagamento", "pendente_confirmacao")
 
-#: Os textos ao dono. *Proposta*, por aprovar antes de ligar em producao
-#: (`canon/textos-ao-cliente.yaml`).
+#: Os textos ao dono, aprovados pelo fundador a 2026-12-25 (KAM-480).
 TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
-    "encomenda": "Nova encomenda: {numero}",
-    "encomenda_curta": "Nova encomenda {numero}: {valor}, {pagamento}.",
-    "encomenda_caida": "A encomenda {numero} entrou, mas entretanto {porque}.",
+    "encomenda": "Novo pedido: {numero}",
+    "encomenda_curta": "Novo pedido {numero}: {valor}, {pagamento}.",
+    "encomenda_caida": "O pedido {numero} entrou, mas entretanto {porque}.",
     "artigo": "{qty} x {nome}",
     "mais_artigos": "e mais {n} linhas",
     "total": "Total: {valor}",
-    "paga": "Já está paga.",
+    "paga": "Já está pago.",
     "por_pagar": "Ainda por pagar.",
-    "paga_curta": "já paga",
+    "paga_curta": "já pago",
     "por_pagar_curta": "por pagar",
-    "pagamento": "Pagamento confirmado da encomenda {numero}: {valor}.",
-    "pagamento_de_caida": "Atenção: a encomenda {porque}. Veja-a no painel da loja.",
+    "pagamento": "Pagamento confirmado do pedido {numero}: {valor}.",
+    "pagamento_de_caida": "Atenção: o pedido {porque}. Veja-o no painel da loja.",
     # KAM-399, *proposta*.
-    "cancelada": "O cliente cancelou a encomenda {numero}, que ainda não estava paga. {ponto}",
+    "cancelada": "O cliente cancelou o pedido {numero}, que ainda não estava pago. {ponto}",
     "pedido_de_cancelar": (
-        "O cliente pediu para cancelar a encomenda {numero}, já paga: {valor}. {ponto} Aceite ou "
-        "recuse no painel da loja."
+        "O cliente quer cancelar o pedido {numero}, já pago: {valor}. {ponto} Aceite ou recuse no "
+        "painel da loja."
     ),
     # A loja aceita ou recusa na mesma, mas ja nao a consegue parar.
     "pedido_de_cancelar_tarde": (
-        "O cliente pediu para cancelar a encomenda {numero}, já paga: {valor}. Mas ela já saiu, ou já "
-        "foi entregue. Fale com o cliente, e recuse o pedido no painel da loja."
+        "O cliente quer cancelar o pedido {numero}, já pago: {valor}. Mas ele já saiu, ou já foi "
+        "entregue. Fale com o cliente, e recuse o cancelamento no painel da loja."
     ),
     "cancelada_pela_regra": (
-        "A encomenda {numero}, já paga, foi cancelada a pedido do cliente, como definiu para a sua "
+        "O pedido {numero}, já pago, foi cancelado porque o cliente o quis, como definiu para a sua "
         "loja. {ponto} Falta devolver {valor}.{devolvido} Reponha a quantidade dos artigos na página "
-        "dos produtos, e veja a encomenda no painel da loja."
+        "dos produtos, e veja o pedido no painel da loja."
     ),
-    "ja_devolvido": " Já devolveu {valor} desta encomenda: desconte-os.",
+    "ja_devolvido": " Já devolveu {valor} deste pedido: desconte-os.",
     "por_comecar": "Ainda não estava em preparação.",
     "a_preparar": "Estava em preparação: não continue, e arrume os artigos.",
-    "ja_pronta": "Já estava pronta: arrume os artigos.",
+    "ja_pronta": "Já estava pronto: arrume os artigos.",
     "ponto_do_pedido_por_comecar": "Ainda não está em preparação.",
     "ponto_do_pedido_a_preparar": "Está em preparação.",
-    "ponto_do_pedido_ja_pronta": "Já está pronta.",
+    "ponto_do_pedido_ja_pronta": "Já está pronto.",
     "stock": "Stock baixo: {nome}. Disponível: {disponivel}.",
     "esgotado": "Esgotado: {nome}.",
     "varios": "Tem {n} avisos da sua loja.",

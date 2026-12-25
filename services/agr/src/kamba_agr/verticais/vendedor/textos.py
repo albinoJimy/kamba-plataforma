@@ -461,7 +461,7 @@ TEXTOS_DAS_ESCOLHAS: Final = {
     "qual_das_opcoes": "Não percebi qual quer. Escolha uma destas opções.",
 }
 
-#: KAM-388. *Proposta*, por aprovar. Saem com a flag `KAMBA_FICHA_DO_PRODUTO`.
+#: KAM-388, aprovados pelo fundador a 2026-12-25. Saem com a flag `KAMBA_FICHA_DO_PRODUTO`.
 TEXTOS_DA_FICHA: Final = {
     "o_que_fazer": "O que quer fazer?",
     "sem_detalhes": "Os detalhes deste produto não estão disponíveis de momento.",
@@ -535,7 +535,7 @@ TEXTOS_DO_LEVANTAMENTO: Final = {
     ),
 }
 
-#: KAM-395, *proposta*, por aprovar pelo fundador: so saem com `KAMBA_ENTREGA_AO_DOMICILIO=ligada`.
+#: KAM-395, aprovados pelo fundador a 2026-12-25: so saem com `KAMBA_ENTREGA_AO_DOMICILIO=ligada`.
 #: **Nenhum tem algarismos**: a zona e o preco saem na linha ao lado, de um *fact*.
 TEXTOS_DA_ENTREGA: Final = {
     "qual_modalidade": "Como quer receber o pedido?",
@@ -644,7 +644,7 @@ TEXTOS_DOS_DADOS: Final = {
     ),
     "nome_recusa": (
         "Sem o nome não consigo registar o pedido por aqui. O carrinho continua à sua espera. "
-        "Escreva o nome quando quiser. Pode também falar com um colega da loja."
+        "Escreva o nome para continuar. Pode também falar com um colega da loja."
     ),
     "nome_duvida": (
         "O nome serve para a loja saber de quem é o pedido e tratar dele. Pode pedir para o apagar "
