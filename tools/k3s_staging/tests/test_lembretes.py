@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 import time
@@ -26,6 +27,17 @@ class TestGuiao(unittest.TestCase):
         with mock.patch.object(jornada, "guiao", return_value="outro guiao\n"):
             with self.assertRaises(aplicar.Recusado):
                 lembretes.guiao("staging", ["k"], CONFIGURACAO)
+
+    def test_o_contacto_do_telefone_e_um_uuid_e_vai_no_guiao(self) -> None:
+        a = argparse.ArgumentParser(exit_on_error=False)
+        lembretes.argumentos(a)
+        base = ["--ambiente", "staging", "--ssh", "x", "--chave", "y"]
+        ident = "56d89ecc-7fc8-41e6-87b6-c0a3db1873da"
+        for resto, visto in (([], False), (["--telefone"], True), (["--telefone", ident], ident)):
+            self.assertEqual(a.parse_args(base + resto).telefone, visto)
+        self.assertIn(f"TELEFONE = {ident!r}\n", lembretes.guiao("staging", ["k"], CONFIGURACAO, ident))
+        with self.assertRaises(argparse.ArgumentError):
+            a.parse_args([*base, "--telefone", "x'; DROP"])
 
     def test_so_staging(self) -> None:
         with self.assertRaises(aplicar.Recusado):
@@ -75,7 +87,7 @@ class No:
         espaco = {"TELEFONE": False, "json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
                   "TRACO": "x", "Falhou": Falhou, "Cliente": lambda: mock.Mock(contacto="c"), "kubectl": self.kubectl,
                   "sql": self.sql, "um": lambda _t: next(ids), "pods_de": lambda _d: [self.pod],
-                  "esperar": lambda condicao, *_: condicao(), "FINAIS": ("recusado_pelo_destino",),
+                  "esperar": lambda condicao, *_: condicao(), "PRAZO": 60, "FINAIS": ("recusado_pelo_destino",),
                   "de": lambda _l: "recusado_pelo_destino",
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, ok)}
         exec(jornada.A_REPOR + lembretes.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso, e o no e falso

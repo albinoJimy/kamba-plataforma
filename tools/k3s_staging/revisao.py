@@ -4,13 +4,14 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `pagamento`.
 
 1. a flag esta no COM e em cada Pod do AGR, e a do numerario no PAY, que e quem expira uma transferencia (KAM-401);
 2. a loja da 45 minutos para pagar por transferencia: o resumo di-lo, com o que acontece a quem desiste e os tres botoes;
-3. «Alterar» abre a lista; o ponto e o carrinho voltam ao resumo com o mesmo artigo e o mesmo total, sem encomenda;
+3. «Alterar» abre a lista; o nome, o ponto e o carrinho voltam ao resumo com o mesmo artigo e o mesmo total, sem
+   encomenda; do nome, na base das respostas so ha a marca;
 4. o «Confirmar» cria uma encomenda, uma reserva e uma cobranca com os 45 minutos; mudar depois a definicao nao lhes toca;
 5. o prazo da cobranca empurra-se para tras, so nessa: a encomenda expira, e o aviso traz «Refazer pedido»;
 6. o toque, e a frase escrita, trazem o mesmo carrinho com o preco e o prazo de agora, sem criar outra encomenda;
 7. outro cliente toca no botao deste: nao ve o pedido.
 
-**Limites.** O aviso de pedido expirado so se ve ser escrito, porque a Meta recusa o numero ficticio. O que se responde por
+**Limites.** O nome so entra no texto a saida para a Meta, e mede-se em `packages/core-ts/tests_bd/resposta.bd.test.ts`. O aviso de pedido expirado so se ve ser escrito, porque a Meta recusa o numero ficticio. O que se responde por
 escrito com a lista do «Alterar» aberta nao se mede aqui: um texto so se liga a uma pergunta entregue.
 
 **O que muda em `staging`.** As definicoes do prazo e do numerario voltam ao que eram, numa versao nova. Fica **uma
@@ -76,11 +77,32 @@ def na_base(cliente):
     return linhas[0] if len(linhas) == 1 else None
 
 
+def mudado_em(cliente):
+    return sql("/*q:nome*/ SELECT mudado_at FROM platform.contact_details WHERE contact_id = '%s' AND campo = 'nome';"
+               % cliente.contacto)
+
+
+def mudar_o_nome(cliente, lista, total):
+    antes = mudado_em(cliente)
+    r = tocar(cliente, lista, "Nome", "list_reply")
+    exigir("a pergunta do nome", list(r["opcoes"]) == ["Ver o carrinho"], "nao perguntou o nome", reply_id=r["id"],
+           opcoes=list(r["opcoes"]))
+    r = escrever(cliente, "Domingos Mudado")
+    exigir_o_resumo("mudar o nome volta ao resumo", r, "45 minutos", total)
+    vistas = sql("/*q:sem-nome*/ SELECT count(*) FROM platform.agent_replies WHERE contact_id = '%s' "
+                 "AND texto LIKE '%%Mudado%%';" % cliente.contacto)
+    exigir("o nome guardou-se e nao ficou nas respostas", bool(antes) and mudado_em(cliente) != antes and
+           "Nome: [nome do cliente]" in r["texto"] and int(vistas[0][0]) == 0 and encomendas(cliente) == 0,
+           "o nome nao mudou, ou ficou escrito numa resposta", reply_id=r["id"], respostas_com_o_nome=vistas[0][0])
+    return tocar(cliente, r, "Alterar")
+
+
 def alterar(cliente, resumo, total):
+    com_nome = flag_do_pod("com", "KAMBA_IDENTIFICACAO_DO_CLIENTE") == "ligada"
     r = tocar(cliente, resumo, "Alterar")
-    exigir("a lista do Alterar", list(r["opcoes"]) == ["Ponto de levantamento", "Carrinho", "Falar com um colega"],
-           "a lista nao traz o ponto, o carrinho e o colega", reply_id=r["id"], opcoes=list(r["opcoes"]))
-    lista = r
+    exigir("a lista do Alterar", list(r["opcoes"]) == ["Nome"] * com_nome + ["Ponto de levantamento", "Carrinho", "Falar com um colega"],
+           "a lista nao traz o que se altera", reply_id=r["id"], opcoes=list(r["opcoes"]))
+    lista = mudar_o_nome(cliente, r, total) if com_nome else r
     r = tocar(cliente, lista, "Ponto de levantamento", "list_reply")
     pontos = ids_de(r, "ponto:")
     if pontos:

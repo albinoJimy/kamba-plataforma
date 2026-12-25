@@ -243,8 +243,11 @@ class HndPorLigar:
         return None
 
 
-def chave_da_accao(consumidor: str, event_id: str, accao: str) -> str:
+def chave_da_accao(consumidor: str, event_id: str, accao: str, supressoes: int = 0) -> str:
     """`{consumer}:{event_id}:{accao}` — a chave do §6.3.
+
+    KAM-475: um aviso que o guarda do envio calou ja gastou a chave dele. O envio seguinte leva
+    `:volta-{supressoes}`, e continua a sair uma vez so.
 
     Funcao e nao f-string em quem chama, pela razao do `chave_de_envio` do
     KAM-025: um formato que o dicionario fixa tem **um** dono, e escrever o
@@ -252,7 +255,8 @@ def chave_da_accao(consumidor: str, event_id: str, accao: str) -> str:
     """
     if accao not in (ACCAO_AO_CLIENTE, ACCAO_AO_DONO):
         raise ValueError(f"accao desconhecida: {accao!r}")
-    return f"{consumidor}:{event_id}:{accao}"
+    chave = f"{consumidor}:{event_id}:{accao}"
+    return f"{chave}:volta-{supressoes}" if supressoes else chave
 
 
 class Notificador:
@@ -278,13 +282,19 @@ class Notificador:
         self._aviso = aviso
 
     def ao_cliente(
-        self, *, consumidor: str, event_id: str, tenant_id: str, notificacao: Notificacao
+        self,
+        *,
+        consumidor: str,
+        event_id: str,
+        tenant_id: str,
+        notificacao: Notificacao,
+        supressoes: int = 0,
     ) -> str:
         """Notifica o cliente pelo Outbound. Devolve o desfecho e alerta se preciso."""
         desfecho = self._cliente.notificar(
             tenant_id=tenant_id,
             notificacao=notificacao,
-            chave=chave_da_accao(consumidor, event_id, ACCAO_AO_CLIENTE),
+            chave=chave_da_accao(consumidor, event_id, ACCAO_AO_CLIENTE, supressoes),
         )
         if desfecho not in DESFECHOS_DA_NOTIFICACAO or desfecho == DESFECHO_DO_DONO:
             # Uma porta que devolva outra coisa e uma porta que nao satisfaz o

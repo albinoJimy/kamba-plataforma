@@ -165,6 +165,21 @@ export interface CorpoDeLista {
   readonly linhas: readonly LinhaDeLista[];
 }
 
+/**
+ * O tecto do texto de um pedido de localização (CONFIRMADO, `DOC/messages/location-request-messages`,
+ * lida a 2026-12-24): 1024 caracteres, como o de uma mensagem com botões.
+ */
+export const MAXIMO_DO_PEDIDO_DE_LOCALIZACAO = 1024;
+
+/**
+ * Um pedido de localização (KAM-395): o texto e o botão «Enviar localização», que é da Meta e
+ * não leva título nem id nosso. A resposta chega como uma `message` `location`.
+ */
+export interface CorpoDeLocalizacao {
+  readonly tipo: "localizacao";
+  readonly texto: string;
+}
+
 /** Um envio por template, com os seus parâmetros. */
 export interface CorpoDeTemplate {
   readonly tipo: "template";
@@ -196,7 +211,13 @@ export interface CorpoDeImagem {
   readonly jpeg: Uint8Array;
 }
 
-export type Corpo = CorpoLivre | CorpoDeBotoes | CorpoDeLista | CorpoDeTemplate | CorpoDeImagem;
+export type Corpo =
+  | CorpoLivre
+  | CorpoDeBotoes
+  | CorpoDeLista
+  | CorpoDeLocalizacao
+  | CorpoDeTemplate
+  | CorpoDeImagem;
 
 /** O tipo de média que o Outbound carrega. Só JPEG: a arte do KAM-122 é JPEG. */
 export const TIPO_DA_IMAGEM = "image/jpeg";

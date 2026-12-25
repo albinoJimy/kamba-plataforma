@@ -34,6 +34,7 @@ import {
   PRAZO_DA_ORFA_MS,
   PRAZO_DA_PASSAGEM_MS,
   SQL_CONVERSA_DA_PASSAGEM,
+  SQL_AVISOS_PARADOS,
   SQL_HUMANO_SEM_PASSAGEM,
   SQL_PASSAGENS_A_EXPIRAR,
   SQL_TENANTS_DA_INACTIVIDADE,
@@ -319,12 +320,20 @@ export async function voltaDaInactividade(
   return { tenants: rows.length, pausadas, reactivadas, eventos, falhas };
 }
 
+/** Há quanto tempo um aviso guardado está parado em `bot` até a volta o acordar. *Proposta*. */
+export const PRAZO_DO_AVISO_PARADO_MS = 15 * 60_000;
+
+/** Um aviso guardado há mais do que isto já não se acorda: fica no painel. *Proposta*. */
+export const PRAZO_DE_DESISTIR_MS = 7 * 24 * 3_600_000;
+
 /** O que uma volta das passagens fez. Em números: o registo não leva tenants. */
 export interface VoltaDasPassagens {
   readonly tenants: number;
   readonly passagens: number;
   /** As conversas em `humano` sem passagem que voltam a `bot` (KAM-343, decisão 6A). */
   readonly semPassagem: number;
+  /** As conversas com avisos guardados e parados, mandadas olhar outra vez (KAM-475). */
+  readonly avisosParados: number;
   readonly falhas: number;
 }
 
@@ -349,6 +358,7 @@ export async function voltaDasPassagens(
   const hora = Math.floor(instante / 3_600_000);
   let passagens = 0;
   let semPassagem = 0;
+  let avisosParados = 0;
   let falhas = 0;
   for (const linha of rows) {
     const tenantId = String(linha.tenant_id);
@@ -375,11 +385,18 @@ export async function voltaDasPassagens(
         await enfileirar(`sem_passagem:${conversa}:${hora}`, { tenant_id: tenantId, conversation_id: conversa, hora });
         semPassagem += 1;
       }
+      const paradas = await daTenant(tenantId, SQL_AVISOS_PARADOS, [
+        tenantId,
+        new Date(instante - PRAZO_DO_AVISO_PARADO_MS),
+        TECTO_DAS_PASSAGENS,
+        new Date(instante - PRAZO_DE_DESISTIR_MS),
+      ]);
+      avisosParados += paradas.length;
     } catch {
       falhas += 1;
     }
   }
-  return { tenants: rows.length, passagens, semPassagem, falhas };
+  return { tenants: rows.length, passagens, semPassagem, avisosParados, falhas };
 }
 
 /** O que o `consentimentoPelaMaquina` precisa. */

@@ -43,6 +43,8 @@ export interface EncomendaAPreparar {
   } | null;
   /** `false` quando já não se prepara: há uma diferença por devolver, ou parou a meio. */
   readonly prepara: boolean;
+  /** Há um aviso que o cliente ainda não recebeu (KAM-475): a loja pode telefonar-lhe. */
+  readonly clientePorAvisar: boolean;
   readonly falta: {
     readonly id: string;
     readonly pedeReembolso: boolean;
@@ -92,6 +94,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): Encom
             atrasada: estado !== "pronta" && l["prepara"] === true && Date.parse(prazoAt) < agora.getTime(),
           },
     prepara: l["prepara"] === true,
+    clientePorAvisar: l["cliente_por_avisar"] === true,
     falta:
       (l["falta_id"] ?? null) === null
         ? null

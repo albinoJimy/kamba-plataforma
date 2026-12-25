@@ -231,6 +231,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "contract_acceptance", "tenant_id"),
                 # KAM-014: a conversa.
                 ("platform", "conversations", "tenant_id"),
+                # KAM-395: as moradas de entrega.
+                ("platform", "delivery_addresses", "tenant_id"),
                 # KAM-396: as zonas de entrega («del» < «dr»).
                 ("platform", "delivery_zones", "tenant_id"),
                 # KAM-114: as decisoes do modo concierge.
@@ -280,6 +282,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "fraud_signals", "tenant_id"),
                 ("platform", "handoff_accounts", "tenant_id"),
                 ("platform", "handoffs", "tenant_id"),
+                # KAM-475: os avisos guardados.
+                ("platform", "held_notices", "tenant_id"),
                 # KAM-120: o trabalho de imagem da Foto de produtos, entre
                 # `handoffs` e `kyc_check` («ha» < «im» < «ky»).
                 ("platform", "image_jobs", "tenant_id"),
@@ -628,6 +632,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-014: a primeira tabela do caminho do webhook com
                 # `tenant_id`, e por isso a primeira com politica.
                 ("conversations", "tenant_iso", "ALL", "{public}"),
+                # KAM-395: as moradas de entrega.
+                ("delivery_addresses", "tenant_iso", "ALL", "{public}"),
                 # KAM-396: as zonas de entrega, a do `db/rls.py`.
                 ("delivery_zones", "tenant_iso", "ALL", "{public}"),
                 # KAM-114.
@@ -664,6 +670,8 @@ class TestCatalogoReal(ComBase):
                 ("fraud_signals", "tenant_iso", "ALL", "{public}"),
                 ("handoff_accounts", "tenant_iso", "ALL", "{public}"),
                 ("handoffs", "tenant_iso", "ALL", "{public}"),
+                # KAM-475.
+                ("held_notices", "tenant_iso", "ALL", "{public}"),
                 # KAM-120: o trabalho de imagem, uma politica so, a do
                 # `db/rls.py` («ha» < «im» < «ky»).
                 ("image_jobs", "tenant_iso", "ALL", "{public}"),
@@ -1001,6 +1009,8 @@ class TestCatalogoReal(ComBase):
              # KAM-014: a conversa.
              # KAM-114: as decisoes do modo concierge.
              "conversations",
+             # KAM-395: as moradas de entrega.
+             "delivery_addresses",
              # KAM-396: as zonas de entrega.
              "delivery_zones", "draft_decisions",
              # KAM-070: as duas da `0038`, e entram as duas por **uma**
@@ -1025,6 +1035,8 @@ class TestCatalogoReal(ComBase):
              # `fraud_signals` antes de `handoff_accounts` ('f' < 'h').
              "fraud_signals",
              "handoff_accounts", "handoffs",
+             # KAM-475: os avisos guardados.
+             "held_notices",
              # KAM-120: o trabalho de imagem da Foto de produtos.
              "image_jobs",
              # KAM-087: a verificacao K1.

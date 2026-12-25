@@ -97,6 +97,7 @@ import {
   FINALIDADE_DO_CONTEUDO,
   LeitorSql,
   NaoPublicavelError,
+  REGRA_CLASSIFICADOR_INDISPONIVEL,
   SQL_CATEGORIA_DO_TENANT,
   SQL_PUBLICADO_SOB_TRANCA,
   SUJEITOS,
@@ -185,6 +186,12 @@ export interface PedidoDeScreen {
   readonly finalidade: string;
   /** O que sobra a quem chama, em milissegundos, quando o pedido sai (KAM-230). */
   readonly prazoMs: number;
+  /**
+   * Sem veredicto do classificador, não grava a `condicional` (KAM-388): ela ficava a
+   * recusar o mesmo texto para sempre, por uma falha de um instante. Quem o pede lê a
+   * `REGRA_CLASSIFICADOR_INDISPONIVEL` e tenta outra vez.
+   */
+  readonly soComVeredicto?: boolean;
 }
 
 /**
@@ -257,12 +264,14 @@ export function operacaoDeScreen(deps: DependenciasDoScreenDoCom): OperacaoDeScr
           politica: deps.politica,
           classificador,
           escritor: {
-            gravar: (linha) =>
-              deps.comTenant(tenantId, (cliente) =>
+            gravar: async (linha) => {
+              if (pedido.soComVeredicto === true && linha.regras.includes(REGRA_CLASSIFICADOR_INDISPONIVEL)) return;
+              await deps.comTenant(tenantId, (cliente) =>
                 (sujeitoTipo as string) === SUJEITO_DO_PRODUTO && linha.decisao === "bloqueada"
                   ? gravarComViolacao(cliente, tenantId, linha, deps.politica)
                   : new EscritorSql(sqlDe(cliente)).gravar(linha),
-              ),
+              );
+            },
           },
         },
       );

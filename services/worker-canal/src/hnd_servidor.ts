@@ -38,6 +38,7 @@ import {
   SemPrivilegioError,
   type HumanEvent,
   type NotaDoOperador,
+  ProvedorIndisponivelError,
   RESPOSTAS_AO_OPERADOR,
   type TratarDoEspelho,
   clienteDaDecisao,
@@ -612,6 +613,13 @@ export function montagem(
         }),
       decidir: (tenantId, nota) => decidirRascunho(tenantId, nota, com, p),
     },
+    nota: (n) =>
+      com(n.tenantId, async (m) => {
+        const desfecho = await m.handoff.notaNaPassagem(n.tenantId, n.conversationId, n.texto);
+        // A passagem existe e ainda não tem conversa no Chatwoot: o AGR volta daqui a pouco.
+        if (desfecho === "por_abrir") throw new ProvedorIndisponivelError("nota_por_abrir");
+        return desfecho === "espelhada";
+      }),
     avisarPausa: async (alvo) => {
       const enviar = p.enviar;
       if (enviar === undefined) return;

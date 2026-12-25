@@ -372,6 +372,8 @@ export interface Selador {
   /** O contacto vivo: o pedido, ou quem o absorveu numa fusão. */
   readonly contactId: string;
   readonly selar: (campo: CampoCifrado, valor: string) => Promise<Selado>;
+  /** Lê o que se selou com a chave em uso, para lhe juntar. `null` se foi com outra. */
+  readonly abrir: (campo: CampoCifrado, selado: Selado) => Promise<string | null>;
 }
 
 /** Dentro do `comAbertura` (KAM-394). */
@@ -674,6 +676,8 @@ export class Identidade {
         }
         const endpointsApagados = await executar(cliente, SQL.APAGAR_ENDPOINTS, [tenant, alvo.id]);
         await executar(cliente, SQL.APAGAR_DETALHES, [tenant, alvo.id]);
+        // KAM-395: a morada cifra-se com a mesma DEK, e sem ela já não se abria.
+        await executar(cliente, SQL.APAGAR_MORADAS, [tenant, alvo.id]);
         // KAM-208: o pseudónimo sem tenant vai com o contacto, ligado ou não.
         await executar(cliente, SQL.APAGAR_PSEUDONIMO_SEM_TENANT, [tenant, alvo.id]);
         const deksDestruidas = await executar(cliente, SQL.DESTRUIR_DEKS, [tenant, alvo.id]);
@@ -791,15 +795,19 @@ export class Identidade {
         const alvo = await this.#trancarVivo(cliente, tenant, pedido);
         if (alvo.erasedAt !== null) throw new ContactoApagadoError();
         let chave: { dekId: string; dek: Uint8Array } | undefined;
+        const emUso = async () => (chave ??= await this.#dekDoContacto(cliente, tenant, alvo.id));
         try {
           return await trabalho({
             contactId: alvo.id,
             selar: async (campo, valor) => {
-              chave ??= await this.#dekDoContacto(cliente, tenant, alvo.id);
-              return {
-                cifra: cifrar(chave.dek, valor, contextoDaCifra(tenant, chave.dekId, campo)),
-                dekId: chave.dekId,
-              };
+              const { dek, dekId } = await emUso();
+              return { cifra: cifrar(dek, valor, contextoDaCifra(tenant, dekId, campo)), dekId };
+            },
+            abrir: async (campo, selado) => {
+              const { dek, dekId } = await emUso();
+              return selado.dekId === dekId
+                ? decifrar(dek, selado.cifra, contextoDaCifra(tenant, dekId, campo))
+                : null;
             },
           });
         } finally {
@@ -1467,6 +1475,8 @@ export class Identidade {
     // KAM-394: a cifra segue com a DEK dela, que também passou para quem fica.
     await executar(cliente, SQL.DESEMPATAR_DETALHES, [tenant, sai.id, fica.id]);
     await executar(cliente, SQL.MOVER_DETALHES, [tenant, sai.id, fica.id]);
+    await executar(cliente, SQL.LARGAR_MORADA_POR_USAR, [tenant, sai.id]);
+    await executar(cliente, SQL.MOVER_MORADAS, [tenant, sai.id, fica.id]);
     // KAM-208: o absorvido deixa de ter número; o pseudónimo de quem fica
     // escreve-se no fim do `#resolver`, que é onde o telefone passa a ser dele.
     await executar(cliente, SQL.APAGAR_PSEUDONIMO_SEM_TENANT, [tenant, sai.id]);

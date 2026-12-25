@@ -241,6 +241,8 @@ Sem tenants `courier`, a PME define até 10 zonas numa lista (E1) com taxa fixa 
 
 **Implementado no COM (KAM-396)**, sem o GEO: a tabela é a `platform.delivery_zones`, com bairros por nome e preço fixo, e não a `geo.delivery_zone` do §7.1. O dono escreve as zonas no painel. A criação da encomenda valida a zona e soma a taxa ao total na mesma transacção. Atrás da `COM_ZONAS_DE_ENTREGA`, desligada por omissão. Os nomes estão no dicionário, §3.94.
 
+**A morada, no COM (KAM-395)**, também sem o GEO, por decisão do fundador de 2026-12-22: a conversa recolhe a zona, o bairro, a referência e o pin, e guarda-os cifrados na `platform.delivery_addresses`. **Diverge do §4 em dois pontos**: no Piloto a zona decide a taxa e o pin só completa a morada; e o pin entra cifrado na linha dela, sem o evento `address.pin_received`. Atrás da `COM_MORADA_DE_ENTREGA`, desligada por omissão. Os nomes estão no dicionário, §3.104.
+
 ---
 
 ## 8. O estafeta como tenant `courier`

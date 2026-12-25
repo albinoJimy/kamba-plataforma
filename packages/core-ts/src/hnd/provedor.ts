@@ -483,6 +483,21 @@ export class Handoff implements HandoffProvider {
   }
 
   /**
+   * Uma nota privada na conversa do colega que atende este cliente (KAM-475): o aviso que ele
+   * ainda não recebeu. `espelhada` quando saiu; os outros dois são os do `espelharNaPassagem`.
+   */
+  async notaNaPassagem(tenantId: string, conversationId: string, texto: string): Promise<DesfechoDoEspelho> {
+    const passagens = await this.#bd.query<{ external_id: string | null }>(SQL_PASSAGEM_DA_CONVERSA, [
+      tenantId,
+      conversationId,
+    ]);
+    const passagem = passagens.rows[0];
+    if (passagem === undefined) return "sem_passagem";
+    if (!passagem.external_id) return "por_abrir";
+    return (await this.notaNaConversa(tenantId, passagem.external_id, texto)) ? "espelhada" : "por_abrir";
+  }
+
+  /**
    * A nota de uma conversa que se abriu no provedor já sem ninguém à espera (KAM-459).
    *
    * shortcut: uma nota que falha perde-se, com registo; não vale repetir a reabertura por ela.

@@ -52,6 +52,7 @@ export const ROTAS_DO_PAINEL = [
   // pedido do contacto de uma encomenda.
   "produto",
   "contacto",
+  "morada",
   // KAM-243: a foto do dono para o catálogo.
   "foto",
   // KAM-246: a página Social e a ligação de descarga.
@@ -82,6 +83,8 @@ export const ROTAS_DO_PAINEL = [
   // KAM-406: a página da preparação das encomendas, e uma acção dela.
   "preparacao",
   "preparacao_gravar",
+  // KAM-388: a gravação da ficha de um produto.
+  "ficha_gravar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

@@ -279,6 +279,8 @@ services:
       ENTRADA_PORT: "3013"
       # KAM-425: o silencio do dono le-se da definicao da loja.
       KAMBA_DEFINICOES_DA_LOJA: ligada
+      # KAM-395: o pin do cliente junta-se a morada em recolha; a mesma flag do `com`.
+      COM_MORADA_DE_ENTREGA: "1"
       NODE_USE_ENV_PROXY: "1"
       KAMBA_ENV: staging
       KAMBA_FASE: piloto
@@ -722,6 +724,10 @@ services:
       # so em staging, para medir; prod espera por eles e pelo parecer. A mesma flag no `com`,
       # que e quem guarda, e no `onboarding-web`.
       KAMBA_IDENTIFICACAO_DO_CLIENTE: ligada
+      # KAM-395: levantar ou receber em casa, a zona e a morada, com textos *proposta*. Ligada so
+      # em staging, para medir. Conta com a `COM_MORADA_DE_ENTREGA` no `com` e no
+      # `worker-canal-entrada`; sem zonas activas, a loja continua so a levantar.
+      KAMBA_ENTREGA_AO_DOMICILIO: ligada
       # KAM-458: o tradutor de escolhas, com os textos aprovados pelo fundador a 2026-12-24.
       # Ligada so em staging, para medir; prod espera. So vale com a jornada ligada.
       KAMBA_TRADUTOR_DE_ESCOLHAS: ligada
@@ -740,6 +746,12 @@ services:
       # KAM-433: a segunda pessoa confirma acima do limiar, e o aviso a ela. A do `com` e a
       # `COM_SEGUNDA_PESSOA`. Ligada so em staging, para medir; os textos sao proposta.
       KAMBA_SEGUNDA_PESSOA: ligada
+      # KAM-416: guardar em que ponto esta a venda no fim de cada turno. Ligada so em staging, para
+      # medir. O cliente nao ve diferenca nenhuma: quem a le e o painel e a retoma, que ainda nao existem.
+      KAMBA_ESTADO_DA_VENDA: ligada
+      # KAM-388: «Comprar», «Ver detalhes» e «Outro produto», e a ficha que o Catalogo AI extrai.
+      # Ligada so em staging, para medir; os textos sao proposta. Conta com a `COM_FICHA_DO_PRODUTO`.
+      KAMBA_FICHA_DO_PRODUTO: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
@@ -1026,6 +1038,11 @@ services:
       # KAM-396: as zonas de entrega e a taxa no total. A mesma flag no
       # `onboarding-web`, que mostra a pagina onde o dono as escreve.
       COM_ZONAS_DE_ENTREGA: "1"
+      # KAM-395: a morada de uma entrega, cifrada com a ligacao de identidade de cima; pede as zonas,
+      # e sem elas o COM nao arranca. A mesma no `worker-canal-entrada`, que guarda o pin.
+      COM_MORADA_DE_ENTREGA: "1"
+      # KAM-395, criterio 9: os estados da entrega. Ligam-se com a morada, e nunca antes.
+      COM_DELIVERY_ENABLED: "1"
       # KAM-397: os pontos de levantamento. A mesma flag no `onboarding-web`. A do agr
       # e a `KAMBA_PONTOS_DE_LEVANTAMENTO`, e pede um ponto em cada loja activa.
       COM_PONTOS_DE_LEVANTAMENTO: "1"
@@ -1042,6 +1059,9 @@ services:
       # KAM-433: acima do limiar das duas pessoas, sem elas nao se vende pela conta manual. A do
       # agr e a `KAMBA_SEGUNDA_PESSOA`, que e por onde a segunda confirma.
       COM_SEGUNDA_PESSOA: "1"
+      # KAM-388: a ficha do produto. A mesma flag no `onboarding-web`, onde o dono a corrige; a do
+      # agr e a `KAMBA_FICHA_DO_PRODUTO`.
+      COM_FICHA_DO_PRODUTO: "1"
       # KAM-393: o carrinho guardado entre conversas e o lembrete dele. As mesmas duas no
       # *job* `lembretes`, que o envia, e no `onboarding-web`; a primeira tambem no `agr`.
       KAMBA_CARRINHO_GUARDADO: ligada
@@ -1270,6 +1290,8 @@ services:
       KAMBA_IDENTIFICACAO_DO_CLIENTE: ligada
       # KAM-398: as definicoes do prazo para pagar; a mesma flag do `com`.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
+      # KAM-388: a ficha na pagina do produto; a mesma flag do `com`.
+      COM_FICHA_DO_PRODUTO: "1"
       KAMBA_SECRET_COM_INTERNAL_TOKEN: ${KAMBA_SECRET_COM_INTERNAL_TOKEN:?o cofre entrega a credencial da API interna do COM}
       # KAM-223: o ambiente do cofre e os tres segredos da inscricao, sem os quais
       # o `server.ts` sai no arranque. **Obrigatorios**: um registo sem a chave
