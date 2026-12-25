@@ -589,7 +589,7 @@ export const cancelamentoPedido = (o: string): string => `(SELECT r.id FROM plat
            WHERE r.tenant_id = ${o}.tenant_id AND r.order_id = ${o}.id AND r.decisao IS NULL)`;
 
 /** O que a loja já devolveu dos artigos que faltaram (KAM-406): quem aceita cancelar tem de o descontar. */
-const devolvidoDosQueFaltaram = (o: string): string => `(SELECT coalesce(sum(m.valor_minor), 0) FROM platform.order_missing_items m
+export const devolvidoDosQueFaltaram = (o: string): string => `(SELECT coalesce(sum(m.valor_minor), 0) FROM platform.order_missing_items m
            WHERE m.tenant_id = ${o}.tenant_id AND m.order_id = ${o}.id
              AND m.resolucao = 'seguir_sem_ele' AND m.devolvida_at IS NOT NULL)`;
 
@@ -634,7 +634,8 @@ export const SQL_VISTA_POR_NUMERO = `
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
-         ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido
+         ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
+         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
 `;
