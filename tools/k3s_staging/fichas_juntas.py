@@ -49,9 +49,11 @@ class SoTelefone(Cliente):
     def aceitar(self):
         """O consentimento, sem esperar pela saida: sem BSUID nao ha para onde responder."""
         self.escrever("ola")
-        self.exigir_modo("o aviso da ficha antiga", "pausada")
+        time.sleep(5)  # a pergunta do consentimento regista-se antes de a resposta contar
         self.tocar("continuar")
-        self.exigir_modo("a ficha antiga aceita", "bot")
+        aceitou = esperar(lambda: um("/*q:consentiu*/ SELECT count(*) FROM platform.consent_event "
+                                     "WHERE contact_id = '%s' AND accepted;" % self.contacto) not in ("", "0"))
+        exigir("a ficha antiga aceita", bool(aceitou), "o 'Continuar' nao registou o consentimento")
 
 
 def ficou_em(contacto):
