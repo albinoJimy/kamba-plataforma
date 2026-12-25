@@ -37,6 +37,12 @@ _ALTERAR_O_PEDIDO: Final = re.compile(
     r"^\W*(?:quero |queria |posso |pode |podia )*(?:alterar|altera|mudar|muda|trocar|corrigir)"
     r"(?: (?:o |a |os |as )?(?:meu |minha |meus )?(?:pedido|encomenda|dados|entrega|morada|nome))?\W*$"
 )
+#: KAM-398. «mudar o nome», «quero trocar o nome do pedido», «o nome está errado».
+_MUDAR_O_NOME: Final = re.compile(
+    r"^\W*(?:(?:quero |queria |posso |pode |podia )*(?:alterar|altera|mudar|muda|trocar|troca|corrigir|corrige)"
+    r"(?: de| o)?(?: meu)? nome|(?:o )?(?:meu )?nome (?:esta|ficou) (?:errado|mal|mal escrito|trocado))"
+    r"(?: (?:do|no|deste|neste) (?:meu )?(?:pedido|encomenda))?\W*$"
+)
 _MUDAR_O_PONTO: Final = re.compile(
     r"^\W*(?:quero |queria |posso |pode |podia )*(?:alterar|altera|mudar|muda|trocar|troca|escolher)(?: de| o| outro)?"
     r" (?:ponto|local|sitio|lugar|levantamento)(?: (?:de|do|da|onde|levantamento|levantar|vou|recolha|recolher|entrega))*\W*$"
@@ -99,7 +105,7 @@ _DO_CARRINHO: Final = frozenset("carrinho item itens linha compra pedido lista c
 def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
     """`{accao, sku, n, repetir}` do que o cliente escreveu sobre o carrinho, ou `None`.
 
-    `accao`: `ver`, `rever` e `ponto` (KAM-398), `alterar`, `remover`, `duvidar` (tirar ou manter?), `juntar` ou `qtd` (o total da linha). `repetir`: a mensagem
+    `accao`: `ver`, `rever`, `nome` e `ponto` (KAM-398), `alterar`, `remover`, `duvidar` (tirar ou manter?), `juntar` ou `qtd` (o total da linha). `repetir`: a mensagem
     trazia tambem outro pedido, que fica por tratar e se diz.
     """
     if estado.get("input_kind") != "text" or estado.get("stage") != "awaiting_confirm":
@@ -111,7 +117,7 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
     if any(intencao_por_regras(t) == "humano" for t in textos):
         return None
     for i, texto in enumerate(textos):
-        lido = _ler(estado, vivo, texto, com_revisao=deps.revisao)
+        lido = _ler(estado, vivo, texto, com_revisao=deps.revisao, com_nome=deps.dados_do_cliente is not None)
         if lido is None:
             continue
         outros = [t for j, t in enumerate(textos) if j != i]
@@ -123,11 +129,18 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
 
 
 def _ler(
-    estado: Mapping[str, Any], vivo: Mapping[str, Any], texto: str, *, com_revisao: bool = False
+    estado: Mapping[str, Any],
+    vivo: Mapping[str, Any],
+    texto: str,
+    *,
+    com_revisao: bool = False,
+    com_nome: bool = False,
 ) -> dict[str, Any] | None:
     if largou_o_carrinho(texto):
         return None  # «apaga o carrinho» larga-o todo, e nao uma linha
     dito = sem_acento_minusculo(texto)
+    if com_revisao and com_nome and _MUDAR_O_NOME.match(dito):
+        return {"accao": "nome", "sku": None, "n": None, "repetir": False}
     if com_revisao and _ALTERAR_O_PEDIDO.match(dito):
         return {"accao": "rever", "sku": None, "n": None, "repetir": False}
     if com_revisao and vivo.get("levantamento_ponto_id") and _MUDAR_O_PONTO.match(dito):

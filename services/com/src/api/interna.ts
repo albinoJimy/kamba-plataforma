@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: quarenta rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: quarenta e quatro rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -81,6 +81,7 @@ import type { DependenciasDaApi, ResultadoDaRota, Tratador } from "./comum.ts";
 import * as devolucoes from "./devolucoes.ts";
 import * as encomendas from "./encomendas.ts";
 import * as entregas from "./entregas.ts";
+import * as moradas from "./moradas.ts";
 import * as levantamento from "./levantamento.ts";
 import * as loja from "./loja.ts";
 import * as preparacao from "./preparacao.ts";
@@ -146,7 +147,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As quarenta rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As quarenta e quatro rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -182,6 +183,10 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * **E as três da preparação** (KAM-406): a lista da loja, o artigo em falta e a resposta a ele
  * (`../preparacao/index.ts`). Sem a `COM_PREPARACAO` respondem 501, e a `/internal/transition`
  * também, quando o corpo traz `preparacao`.
+ * **E as duas da morada** (KAM-395): guardar o que o cliente disse, e mostrá-la ao dono, em
+ * claro e auditada (`../moradas/index.ts`). Sem a `COM_MORADA_DE_ENTREGA` a primeira responde 501.
+ * **E as duas da ficha do produto** (KAM-388): lê-la e gravá-la (`../produtos/ficha.ts`).
+ * Sem a `COM_FICHA_DO_PRODUTO` respondem 501.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -230,6 +235,10 @@ export const ROTAS = [
   "/internal/preparations",
   "/internal/report-missing-item",
   "/internal/resolve-missing-item",
+  "/internal/save-delivery-address",
+  "/internal/order-address",
+  "/internal/product-details",
+  "/internal/save-product-details",
 ] as const;
 
 /**
@@ -424,6 +433,7 @@ function responder(resultado: ResultadoDaRota): Response {
         : { motivo: resultado.entrega.motivo, zonas: semBigInt(resultado.entrega.zonas) }),
       ...(resultado.levantamento ?? {}),
       ...(resultado.meio ?? {}),
+      ...(resultado.morada === undefined ? {} : (semBigInt(resultado.morada) as object)),
     },
     ESTADO_POR_ERRO[resultado.erro],
   );
@@ -479,6 +489,10 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/preparations": preparacao.listar,
   "/internal/report-missing-item": preparacao.registarFalta,
   "/internal/resolve-missing-item": preparacao.resolverFalta,
+  "/internal/save-delivery-address": moradas.guardarMorada,
+  "/internal/order-address": moradas.moradaDaEncomenda,
+  "/internal/product-details": catalogo.lerFicha,
+  "/internal/save-product-details": catalogo.gravarFicha,
 };
 
 /**

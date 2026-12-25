@@ -12,14 +12,15 @@ modulo que ela ja tem (`vendedor`), so enquanto confirma as duas, e a vertical d
 5. o consumidor entrega-o a Meta uma vez, e a marcacao cancelada nao deixa nada.
 
 **Limites.** O destino e sintetico: a Graph recusa-o, como no G2, e o que se mede e o envio chegar la. Espera-se pela
-volta do *job*, e nao pela antecedencia. Com `--telefone`, o cliente e quem escreveu a loja nos ultimos 15 minutos, se for
-um so: recebe um lembrete de teste, exige-se que a Meta o de por entregue, e do contacto dele nada se apaga.
+volta do *job*, e nao pela antecedencia. Com `--telefone [contacto]`, o cliente e o contacto dito, ou a unica pessoa dos
+ultimos 15 minutos: recebe um lembrete de teste, exige-se que a Meta o de por entregue, e do contacto dele nada se apaga.
 
 `python -m k3s_staging --root .. lembretes --ambiente staging --ssh <destino> --chave <chave>`.
 """
 
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 
 from . import aplicar, conversa, jornada, valores
@@ -39,6 +40,14 @@ class ClienteDoTelefone:
     """Uma pessoa que acabou de escrever a loja. So o identificador: nem telefone, nem texto, e nada dela se apaga."""
 
     def __init__(self):
+        if TELEFONE is not True:  # dito por quem mede: os outros que escreveram nao contam, e o dono nunca serve
+            if not um("/*q:dito*/ SELECT m.contact_id FROM platform.agent_messages m JOIN platform.contacts k "
+                      "ON k.tenant_id = m.tenant_id AND k.contact_id = m.contact_id WHERE m.tenant_id = '%s' "
+                      "AND m.contact_id = '%s' AND m.canal = 'whatsapp' AND k.papel <> 'dono' "
+                      "AND m.criado_at > now() - interval '60 minutes' LIMIT 1;" % (TENANT, TELEFONE)):
+                raise Falhou("o contacto dito nao escreveu a loja nos ultimos 60 minutos, ou e o dono")
+            self.contacto = TELEFONE
+            return
         linhas = sql("/*q:recentes*/ SELECT DISTINCT contact_id FROM platform.agent_messages WHERE tenant_id = '%s' "
                      "AND canal = 'whatsapp' AND criado_at > now() - interval '15 minutes';" % TENANT)
         if len(linhas) != 1:
@@ -152,7 +161,7 @@ def medir_os_lembretes():
         ler = lambda: sql("/*q:enviado*/ SELECT id, state, coalesce(error_code::text, '') FROM platform.outbound_messages "
                           "WHERE contact_id = '%s' AND idempotency_key LIKE '%s%%';" % (cliente.contacto, chave))
         servem = lambda l: l[1] in ("delivered", "read") if TELEFONE else de(l) in FINAIS
-        esperar(lambda: [l for l in ler() if servem(l)])
+        esperar(lambda: [l for l in ler() if servem(l)], 300 if TELEFONE else PRAZO)  # um telefone pode estar sem rede
         linhas = ler()
         exigir("entregue no telefone, uma vez" if TELEFONE else "chega a Meta uma vez", len(linhas) == 1 and servem(linhas[0]), "nao chegou, ou chegou mais do que uma vez",
                chave=chave, saida=[{"outbound_id": l[0], "estado": l[1], "codigo": l[2] or None, "desfecho": de(l)} for l in linhas])
@@ -166,16 +175,17 @@ def medir_os_lembretes():
 
 def argumentos(analisador) -> None:
     jornada.argumentos(analisador)
-    analisador.add_argument("--telefone", action="store_true",
-                            help="o cliente e a unica pessoa que escreveu a loja nos ultimos 15 minutos, e recebe o lembrete")
+    analisador.add_argument("--telefone", nargs="?", const=True, default=False, type=lambda v: str(uuid.UUID(v)), metavar="CONTACTO",
+                            help="recebe o lembrete quem escreveu a loja: o contact_id dado, na ultima hora, "
+                                 "ou, sem ele, a unica pessoa dos ultimos 15 minutos")
 
 
-def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], telefone: bool = False) -> str:
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], telefone: bool | str = False) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("lembretes: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    medir_os_lembretes()\n")
-    return texto.replace(conversa.ANCORA, f"TELEFONE = {telefone}\n" + MEDICAO + "\n\n" + conversa.ANCORA)
+    return texto.replace(conversa.ANCORA, f"TELEFONE = {telefone!r}\n" + MEDICAO + "\n\n" + conversa.ANCORA)
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:

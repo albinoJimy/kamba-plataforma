@@ -35,6 +35,8 @@ _DECLARADAS: Final = (
             "quantas_do_artigo_ou_mais",
         ),
     ),
+    # KAM-388. O artigo escolhido. Com uma opcao so, seguir por ela era decidir pelo cliente.
+    Pergunta("artigo", efeito=True, textos=("o_que_fazer", "sem_detalhes")),
     Pergunta(
         "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que",)
     ),
@@ -53,18 +55,28 @@ _DECLARADAS: Final = (
     Pergunta(
         "alterar_o_pedido",
         LISTA,
-        "a lista cresce com o nome, a modalidade e a morada, e não muda de forma a cada uma",
+        "a lista cresce com a modalidade e a morada, e não muda de forma a cada uma",
         textos=("alterar_o_que",),
     ),
     Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
-    # Uma opcao so, que volta a ler os pontos: nao se pode seguir por ela sem o toque.
-    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler",)),
+    # Uma opcao so, que volta a ler os pontos, ou a guardar a zona: nao se pode seguir por ela sem o toque.
+    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler", "por_ler", "nome_mudar")),
     Pergunta(
         "ponto",
         LISTA,
         "cada linha leva a morada e as horas de hoje, que um botão não mostra; com um só, já "
         "se perdeu o que o cliente tinha escolhido, e a troca é dele",
         textos=("qual_ponto", "ponto_indisponivel"),
+    ),
+    Pergunta("modalidade", textos=("qual_modalidade",)),
+    # Uma so opcao, e o cliente e que decide se muda de ideias: pergunta-se na mesma.
+    Pergunta("fora_das_zonas", efeito=True, textos=("ou_levantar",)),
+    Pergunta("zona", LISTA, "cada linha leva o preço, que um botão não mostra", textos=("qual_zona",)),
+    Pergunta(
+        "bairro",
+        LISTA,
+        "são até nove bairros, e a mesma pergunta não muda de forma com a zona",
+        textos=("qual_bairro",),
     ),
     Pergunta("meio", efeito=True, textos=("qual_meio",)),
     Pergunta(
@@ -118,6 +130,7 @@ _DECLARADAS: Final = (
             "pagamento_indisponivel",
             "sem_pedidos",
             "sem_pontos",
+            "ou_um_colega",
             "sem_meios",
             "nao_ha_outra",
             "ja_nao_muda",
@@ -169,6 +182,21 @@ _DECLARADAS: Final = (
             "por_refazer",
         ),
     ),
+    Pergunta(
+        "morada",
+        TEXTO,
+        "a rua e o ponto de referência são de cada cliente; a localização vai no botão da Meta",
+        textos=(
+            "referencia",
+            "escreva_o_bairro",
+            "pin_antes_da_zona",
+            "pin_por_ler",
+            "morada_por_repetir",
+            "morada_antes_da_zona",
+            "morada_guardada",
+            "outro_pedido",
+        ),
+    ),
     Pergunta("valor", TEXTO, "um preço em kwanzas é um número livre", textos=("MOEDA_ESTRANGEIRA",)),
     Pergunta(
         "referencia_do_pedido",
@@ -209,6 +237,7 @@ _DO_ID: Final = {
     "opt:": "resultados",
     "var:": "resultados",
     "mais:": "ver_mais",
+    "art:": "artigo",
     "qty:": "quantidades",
     "cart:qtd:": "quantidades",
     "cart:mais": "carrinho_mudar",
@@ -218,8 +247,12 @@ _DO_ID: Final = {
     "cart:ver:": "tirar_ou_manter",
     "cart:abrir:": "ver_o_carrinho",
     "cart:rever:": "confirmar",
+    "cart:nome:": "alterar_o_pedido",
     "cart:ponto:": "alterar_o_pedido",
     "ponto:": "ponto",
+    "modo:": "modalidade",
+    "zona:": "zona",
+    "bairro:": "bairro",
     "meio:": "meio",
     "forma:": "mudar_de_meio",
     "cart:retomar:": "lembrete_do_carrinho",

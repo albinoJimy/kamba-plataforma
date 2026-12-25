@@ -24,6 +24,7 @@ from .apoio import (
     _opcao_do_turno,
 )
 from .arestas import PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES, TERMO_DESCONHECIDO
+from .ficha import ler_ficha
 from .leitura import _texto_a_tratar, e_saudacao
 from .perguntas import opcoes_abertas
 
@@ -266,7 +267,8 @@ def tools_read(deps: Dependencias):
             )
             for o in estado.get("ofertas") or ()
         )
-        return {"facts": tuple(resultado.facts), "ofertas": ofertas}
+        ficha = await ler_ficha(deps, estado, ofertas)
+        return {"facts": (*resultado.facts, *ficha), "ofertas": ofertas}
 
     return no
 

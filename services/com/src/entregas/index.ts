@@ -1,6 +1,7 @@
 /** As zonas de entrega da loja e a taxa na encomenda (KAM-396). */
 
 export { casarDestino, DESTINO_MAXIMO, type CasouPor, type ResultadoDoDestino } from "./destino.ts";
+export { MODALIDADES, opcoesDeEntrega, type Modalidade, type OpcoesDeEntrega } from "./opcoes.ts";
 export {
   comEntrega,
   lerComPrazo,

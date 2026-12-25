@@ -112,6 +112,8 @@ class ChatwootFalso:
 
     def __init__(self) -> None:
         self.fora = False
+        #: A porta, a loja e o segredo do *callback*: so a `PilhaDaLoja` os poe, para o `do_ensaio`.
+        self.hnd: tuple[int, str, str] | None = None
         self.mensagens: list[dict] = []
         self.conversas: dict[int, dict] = {}
         self._bloqueio = threading.Lock()
@@ -153,6 +155,8 @@ class ChatwootFalso:
                 if falso.fora:
                     return self._responder(503, {"error": "fora"})
                 partes = self.path.strip("/").split("/")
+                if partes == ["ensaio"]:
+                    return self._responder(200, falso.do_ensaio(corpo))
                 with falso._bloqueio:
                     if partes[-1] == "contacts":
                         origem = f"src-{secrets.token_hex(6)}"
@@ -178,6 +182,17 @@ class ChatwootFalso:
                 self._responder(404, {"error": "rota nao simulada"})
 
         return Tratador
+
+    def do_ensaio(self, pedido: dict) -> dict:
+        """O que a medicao `avisos-guardados` pede ao Chatwoot de `staging` por `rails runner` (KAM-475)."""
+        numero = self.conversa_da_passagem(pedido["passagem"])
+        with self._bloqueio:
+            notas = [m["content"] for m in self.mensagens
+                     if m["conversa"] == numero and m.get("private") and pedido["numero"] in m["content"]]
+        if pedido["resolver"]:
+            self.resolver(*self.hnd, pedido["passagem"])
+        return {"conversa": numero is not None, "notas": len(notas),
+                "prontas": sum("pronto para levantar" in n for n in notas)}
 
     def espelhou(self, wamid: str) -> bool:
         """`True` se a mensagem do cliente com este `wamid` chegou a uma conversa."""
