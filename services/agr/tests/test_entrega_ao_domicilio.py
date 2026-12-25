@@ -1118,6 +1118,13 @@ class ComEntregaEPontos(ComDasEntregas, ComDosPontos):
         ComDosPontos.__init__(self, produtos)
         ComDasEntregas.__init__(self, produtos)
         self.pontos = [dict(TALATONA), dict(LOJA_2)]
+        #: So a flag das moradas desligada no COM; os pontos continuam a vir.
+        self.sem_entregas = False
+
+    def _propor(self, rota: str, corpo: dict[str, Any]) -> RespostaDoCom:
+        if self.sem_entregas:
+            corpo = {c: v for c, v in corpo.items() if c != "com_opcoes_de_entrega"}
+        return super()._propor(rota, corpo)
 
 
 class TestComOsPontos(ComEntrega):
@@ -1131,6 +1138,22 @@ class TestComOsPontos(ComEntrega):
         self.assertFalse(any(i.startswith("ponto:") for i in self.lista))
         self.toca(LEVANTAR)
         self.assertTrue(any(i.startswith("ponto:") for i in self.lista))
+
+    def test_sem_nada_para_escolher_o_resumo_diz_o_ponto(self) -> None:
+        """A loja sem zonas, e o COM com a flag dele desligada: um ponto diz-se, dois perguntam-se."""
+        for com_desligado in (False, True):
+            for pontos in (1, 2):
+                with self.subTest(com_desligado=com_desligado, pontos=pontos):
+                    self.nova_conversa(_loja())
+                    self.com.zonas = []
+                    self.com.sem_entregas = com_desligado
+                    self.com.pontos = self.com.pontos[:pontos]
+                    self.comprar()
+                    if pontos == 1:
+                        self.assertIn("Loja Talatona", self.texto)
+                        self.assertTrue(self.confirmar())
+                    else:
+                        self.assertTrue(any(i.startswith("ponto:") for i in self.lista))
 
     def test_tocar_num_ponto_antigo_muda_para_levantamento(self) -> None:
         self.ate_a_referencia()

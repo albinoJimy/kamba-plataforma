@@ -10098,6 +10098,17 @@ MUTACOES = [
      '    if deps.entrega and escolha_de(estado).get("modo") == ENTREGA:',
      '    if deps.entrega and escolha_de(estado).get("modo") == "":',
      AGR_UNIT),
+    # `test_sem_nada_para_escolher_o_resumo_diz_o_ponto`: apanhado pelo G1 nas medicoes de outros tickets.
+    ("morada: a loja sem zonas perde o ponto no resumo", ENTREGA_NO_AGR,
+     '    return do_rascunho(escolha), escolha.get("modo") is None, escolha.get("morada_id")',
+     '    return do_rascunho(escolha), escolha.get("morada_id")',
+     AGR_UNIT),
+    # `test_timeout_os_pontos_presos_leem_se_uma_so_vez`: a medicao dos textos da compra e que o apanhou.
+    ("morada: os pontos presos leem-se duas vezes",
+     "services/com/src/levantamento/escolha.ts",
+     "const linhas = lidos === undefined ? await lerComPrazo(l, SQL_PONTOS_ACTIVOS) : lidos;",
+     "const linhas = await lerComPrazo(l, SQL_PONTOS_ACTIVOS); void lidos;",
+     "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:
