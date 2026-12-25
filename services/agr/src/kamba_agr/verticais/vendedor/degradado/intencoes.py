@@ -73,6 +73,7 @@ from ....saida import (
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
     PREFIXO_DE_TENTAR,
+    PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DO_RESTO,
     PREFIXO_DE_OUTRO_MEIO,
     TITULO_DA_SAIDA,
@@ -136,6 +137,7 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DA_FORMA: "encomenda",  # KAM-400, tambem para o no de pagar
     PREFIXO_DE_REFAZER: "comprar",  # KAM-398: o pedido que expirou volta como carrinho
     PREFIXO_DA_FALTA: "encomenda",  # KAM-406, para o mesmo no
+    PREFIXO_DO_COMPROVATIVO: "encomenda",  # KAM-407, para o mesmo no
 }
 
 #: O `numero_publico` num id: o alfabeto do `numero_do_pedido` (`apoio.py`).

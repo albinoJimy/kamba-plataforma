@@ -30,6 +30,10 @@
  * *ledger* da `0029`) e o `numero_publico` (o `{numero_publico}` do aviso)
  * vão para isso.
  *
+ * **Uma encomenda paga leva também o comprovativo (KAM-407)**: as linhas, a entrega, o total, o
+ * método e a hora, do que a encomenda guardou quando nasceu. Um produto apagado do catálogo
+ * depois da compra continua com o nome que o cliente viu.
+ *
  * ## Só o agente
  *
  * O único chamador é o consumidor de eventos do AGR. O dono tem o painel, e um
@@ -38,9 +42,9 @@
  * `contacto.ts`.
  */
 
-import { pagamentoPorConcluir } from "../orders/listagem.ts";
-import { eUuid, erro, exigirCtx, ok, type PagamentoPorConcluir, type ResultadoFinal } from "../port/index.ts";
-import type { Leitura } from "../orders/cart.ts";
+import { linhasDoSnapshot, pagamentoPorConcluir } from "../orders/listagem.ts";
+import { eUuid, erro, exigirCtx, ok, type PagamentoPorConcluir, type OrderState, type ResultadoFinal } from "../port/index.ts";
+import { totalDaLinha, type Leitura } from "../orders/cart.ts";
 import { contactoVigente } from "../orders/consultas.ts";
 
 /**
@@ -61,9 +65,8 @@ export const SQL_REFERENCIA_DA_ENCOMENDA = `
          c.id AS charge_id, c.referencia, c.amount_minor, c.currency, c.valid_until,
          a.entidade, now() AS lido_em,
          c.provider, c.tentativa, c.metodo, o.meio_pagamento,
-         (SELECT p.amount_minor FROM platform.payment_charges p
-           WHERE p.tenant_id = o.tenant_id AND p.order_id = o.id AND p.estado = 'paga'
-           ORDER BY p.tentativa DESC LIMIT 1) AS pago_minor, o.currency AS moeda,
+         pg.amount_minor AS pago_minor, pg.metodo AS pago_metodo, o.currency AS moeda,
+         o.lines_snapshot, o.total_minor, o.paga_at, o.entrega_zona_nome, o.entrega_minor,
          a.manual_instrucoes AS instrucoes, o.numero_publico,
          s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate
     FROM platform.orders_mirror o
@@ -72,6 +75,13 @@ export const SQL_REFERENCIA_DA_ENCOMENDA = `
           AND c.estado = 'emitida' AND (c.referencia IS NOT NULL OR c.provider = 'manual')
     LEFT JOIN platform.payment_accounts a
            ON a.tenant_id = c.tenant_id AND a.id = c.account_id
+    LEFT JOIN LATERAL (
+      SELECT p.amount_minor, p.metodo
+        FROM platform.payment_charges p
+       WHERE p.tenant_id = o.tenant_id AND p.order_id = o.id AND p.estado = 'paga'
+       ORDER BY p.tentativa DESC
+       LIMIT 1
+    ) pg ON true
     LEFT JOIN LATERAL (
       SELECT x.situacao, x.recebido_minor, x.falta_minor, x.tentar_ate
         FROM (SELECT p.id
@@ -106,6 +116,38 @@ export interface CobrancaEmitida {
   readonly instrucoes: string | null;
 }
 
+/**
+ * Os estados em que a encomenda está paga e o dinheiro não voltou atrás: só neles há comprovativo
+ * (KAM-407). Uma reembolsada ou com o reembolso em curso já não prova uma compra.
+ */
+export const ESTADOS_COM_COMPROVATIVO: readonly OrderState[] = [
+  "paga",
+  "em_entrega",
+  "entrega_falhada",
+  "entregue",
+  "em_disputa",
+];
+
+/** Uma linha do comprovativo: o nome guardado na encomenda, e o total dela e não o unitário. */
+export interface LinhaDoComprovativo {
+  readonly nome: string;
+  readonly qty: number;
+  readonly totalMinor: bigint;
+}
+
+/** O que o cliente comprou e pagou, tal como ficou escrito na encomenda (KAM-407). */
+export interface ComprovativoDaVenda {
+  readonly linhas: readonly LinhaDoComprovativo[];
+  readonly entrega: { readonly zona: string; readonly taxaMinor: bigint } | null;
+  /** Já inclui a taxa de entrega. */
+  readonly totalMinor: bigint;
+  readonly currency: string;
+  /** O `metodo` da cobrança **paga**, que pode não ser o do meio escolhido. */
+  readonly metodo: string;
+  /** Quando a encomenda passou a `paga`, em ISO UTC. */
+  readonly pagaAt: string;
+}
+
 /** O que sai do COM. **Sem telefone**: o contacto é o `contact_id`. */
 export interface ReferenciaDaEncomenda {
   readonly orderId: string;
@@ -118,6 +160,8 @@ export interface ReferenciaDaEncomenda {
   readonly meioPagamento: string | null;
   /** O que se recebeu, da cobrança paga, para a confirmação ao cliente. `null` por pagar. */
   readonly pago: { readonly valorMinor: bigint; readonly currency: string } | null;
+  /** `null` se a encomenda não está paga, ou se o dinheiro já voltou atrás (KAM-407). */
+  readonly comprovativo: ComprovativoDaVenda | null;
   /**
    * O que falta para o pagamento fechar (KAM-403): da **última** cobrança, também depois de
    * expirada. `null` sem cobrança ou já paga.
@@ -133,6 +177,35 @@ function instante(valor: unknown): string {
 
 function textoOuNulo(valor: unknown): string | null {
   return valor === null || valor === undefined ? null : String(valor);
+}
+
+function comoComprovativo(linha: Readonly<Record<string, unknown>>): ComprovativoDaVenda | null {
+  const pagaAt = linha["paga_at"] ?? null;
+  const metodo = linha["pago_metodo"] ?? null;
+  const comComprovativo = (ESTADOS_COM_COMPROVATIVO as readonly string[]).includes(String(linha["estado"]));
+  if (!comComprovativo || pagaAt === null || metodo === null) return null;
+  const zona = linha["entrega_zona_nome"] ?? null;
+  let linhas: readonly LinhaDoComprovativo[];
+  try {
+    linhas = linhasDoSnapshot(linha["lines_snapshot"]).map((l) => ({
+      nome: l.nome,
+      qty: l.qty,
+      totalMinor: totalDaLinha(l),
+    }));
+  } catch {
+    // A base só garante que é uma lista. Umas linhas ilegíveis não podem levar com elas a
+    // confirmação do pagamento, que sai desta mesma leitura: o AGR diz a de sempre.
+    return null;
+  }
+  return {
+    linhas,
+    entrega:
+      zona === null ? null : { zona: String(zona), taxaMinor: BigInt(String(linha["entrega_minor"])) },
+    totalMinor: BigInt(String(linha["total_minor"])),
+    currency: String(linha["moeda"]),
+    metodo: String(metodo),
+    pagaAt: instante(pagaAt),
+  };
 }
 
 /** A linha lida, na forma da resposta. Exportada para o ensaio. */
@@ -164,6 +237,7 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
       linha["pago_minor"] === null || linha["pago_minor"] === undefined
         ? null
         : { valorMinor: BigInt(String(linha["pago_minor"])), currency: String(linha["moeda"]) },
+    comprovativo: comoComprovativo(linha),
     pagamento: pagamentoPorConcluir(linha).pagamento ?? null,
     lidoEm: instante(linha["lido_em"]),
   };

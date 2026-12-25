@@ -128,6 +128,7 @@ _DECLARADAS: Final = (
             "falha_de_momento",
             "prazo_passou",
             "pagamento_indisponivel",
+            "comprovativo_indisponivel",
             "sem_pedidos",
             "sem_pontos",
             "ou_um_colega",
@@ -157,6 +158,8 @@ _DECLARADAS: Final = (
     Pergunta("pedido_accoes", efeito=True),
     # KAM-403. Tambem a escreve o aviso do pagamento que nao fechou (`eventos/handlers.py`).
     Pergunta("pagamento_por_concluir", efeito=True),
+    # KAM-407. Uma opcao so: mostra-se, e so o toque a escolhe.
+    Pergunta("comprovativo", efeito=True),
     # KAM-398. Tambem a escreve o aviso de que o pedido expirou (`eventos/handlers.py`).
     Pergunta("refazer_pedido"),
     # KAM-406. Sai do aviso da loja (`tls/preparacao.py`) e da consulta do pedido.
@@ -281,6 +284,7 @@ _DO_ID: Final = {
     "resto:": "pagamento_por_concluir",
     "outro:": "pagamento_por_concluir",
     "falta:": "artigo_em_falta",
+    "comprovativo:": "comprovativo",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as

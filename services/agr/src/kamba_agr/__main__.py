@@ -482,6 +482,10 @@ VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
 #: tentar outra vez: so `ligada` o liga, **com a mesma flag no `pay`**, e so com a do numerario,
 #: que e quem fecha os pedidos no prazo. Desligada por omissao.
 VARIAVEL_DOS_INCOMPLETOS = "KAMBA_PAGAMENTOS_INCOMPLETOS"
+#: KAM-407. O aviso de pago leva o comprovativo da venda, e a consulta de um pedido pago volta a
+#: mostra-lo: so `ligada` o liga. Desligada por omissao: os textos esperam pela aprovacao do
+#: fundador, e a ressalva de que nao e factura, por parecer.
+VARIAVEL_DO_COMPROVATIVO = "KAMBA_COMPROVATIVO_DA_VENDA"
 #: KAM-398. O resumo final com as condicoes da loja, o «Alterar» e o «Refazer pedido»: so
 #: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
 #: prazo nao vem na proposta, e o resumo sai sem essa linha.
@@ -788,6 +792,7 @@ def main() -> int:
     meios = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_MEIOS, "") == "ligada"
     numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
     incompletos = numerario and os.environ.get(VARIAVEL_DOS_INCOMPLETOS, "") == "ligada"
+    comprovativo = os.environ.get(VARIAVEL_DO_COMPROVATIVO, "") == "ligada"
     revisao = carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_REVISAO, "") == "ligada"
 
     def aviso_ao_dono(motivo: str) -> None:
@@ -1228,7 +1233,11 @@ def main() -> int:
         None
         if cliente_do_com is None
         else EncomendaPeloCom(
-            cliente_do_com, numerario_com_prazo=numerario, incompletos=incompletos
+            cliente_do_com,
+            numerario_com_prazo=numerario,
+            incompletos=incompletos,
+            comprovativo=comprovativo,
+            aviso=lambda motivo: log.warn(outcome="comprovativo", error_code=motivo),
         )
     )
     portas_do_grafo = {
@@ -1336,6 +1345,7 @@ def main() -> int:
         "fichas": FichasDoProduto(cliente_do_com)
         if cliente_do_com is not None and os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada"
         else None,
+        "comprovativo": comprovativo,
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
     if com_segunda_pessoa:
@@ -1456,6 +1466,7 @@ def main() -> int:
         meios=meios,
         revisao=revisao,
         incompletos=incompletos,
+        comprovativo=comprovativo,
         ha_outro_meio=MeiosPeloCom(cliente_do_com).ha_outro
         if meios and cliente_do_com is not None
         else None,

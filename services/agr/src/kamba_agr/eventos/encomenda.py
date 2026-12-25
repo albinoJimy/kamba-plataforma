@@ -27,7 +27,7 @@ da excepcao diz qual das duas e.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
@@ -35,6 +35,7 @@ from kamba_core.eventos.falha import SERVICO_INDISPONIVEL, SERVICO_RECUSOU
 
 from .. import pagamento_por_concluir
 from ..pagamento_por_concluir import PagamentoPorConcluir
+from ..tls.comprovativo import texto_do_comprovativo
 from ..tls.preparacao import LeituraDaPreparacao, ler_preparacao
 from .handlers import ContactoPorResolver
 
@@ -127,6 +128,8 @@ class LeituraDaEncomenda:
     #: KAM-403. Em que ponto esta o pagamento que ainda nao fechou, so com a flag dele. Quando ha
     #: o que tentar outra vez, a `cobranca` ja traz o valor **em falta** e o prazo novo.
     pagamento: PagamentoPorConcluir | None = None
+    #: KAM-407. O comprovativo da venda, ja escrito, so com a flag dele e numa encomenda paga.
+    comprovativo: str | None = None
     #: KAM-406. `None` se a preparacao nao comecou, ou com a flag do COM desligada.
     preparacao: LeituraDaPreparacao | None = None
 
@@ -230,12 +233,21 @@ def _pago(corpo: Any) -> int | None:
     return int(valor) if isinstance(valor, str) and valor.isascii() and valor.isdigit() else None
 
 
+def _meio_da_paga(comprovativo: Any, meio: str | None) -> str | None:
+    """O meio que o cliente escolheu, se foi por ele que pagou (KAM-407)."""
+    if meio is None or not isinstance(comprovativo, Mapping):
+        return None
+    return meio if METODO_DO_MEIO.get(meio) == comprovativo.get("metodo") else None
+
+
 def ler_resposta(
     corpo: Mapping[str, Any],
     order_id: str,
     *,
     numerario_com_prazo: bool = False,
     incompletos: bool = False,
+    comprovativo: bool = False,
+    aviso: Callable[[str], None] | None = None,
 ) -> LeituraDaEncomenda:
     """O `valor` da rota, na forma da `LeituraDaEncomenda`. Levanta `EncomendaPorLer`.
 
@@ -244,15 +256,28 @@ def ler_resposta(
     cliente era falar do pagamento de uma pessoa a outra.
     """
     pagamento = pagamento_por_concluir.ler(corpo.get("pagamento")) if incompletos else None
+    numero_publico = corpo["numeroPublico"] if isinstance(corpo.get("numeroPublico"), str) else None
+    meio = corpo["meioPagamento"] if isinstance(corpo.get("meioPagamento"), str) else None
+    pago_minor, lido_em = _pago(corpo.get("pago")), _texto(corpo, "lidoEm")
     leitura = LeituraDaEncomenda(
         order_id=_texto(corpo, "orderId"),
         estado=_texto(corpo, "estado"),
         contact_id=_texto(corpo, "contactId"),
         cobranca=_cobranca(corpo.get("cobranca"), numerario_com_prazo, pagamento),
-        lido_em=_texto(corpo, "lidoEm"),
-        numero_publico=corpo.get("numeroPublico") if isinstance(corpo.get("numeroPublico"), str) else None,
-        meio_pagamento=corpo["meioPagamento"] if isinstance(corpo.get("meioPagamento"), str) else None,
-        pago_minor=_pago(corpo.get("pago")),
+        lido_em=lido_em,
+        numero_publico=numero_publico,
+        meio_pagamento=meio,
+        pago_minor=pago_minor,
+        comprovativo=texto_do_comprovativo(
+            corpo.get("comprovativo"),
+            numero_publico=numero_publico,
+            pago_minor=pago_minor,
+            meio=_meio_da_paga(corpo.get("comprovativo"), meio),
+            lido_em=lido_em,
+            aviso=aviso,
+        )
+        if comprovativo
+        else None,
         pagamento=pagamento,
         preparacao=ler_preparacao(corpo.get("preparacao")),
     )
@@ -269,7 +294,7 @@ class EncomendaPeloCom:
     que a rota aceita.
     """
 
-    __slots__ = ("_cliente", "_tecto_ms", "_numerario_com_prazo", "_incompletos")
+    __slots__ = ("_cliente", "_tecto_ms", "_numerario_com_prazo", "_incompletos", "_comprovativo", "_aviso")
 
     #: A «vertical» do contexto: nao ha grafo nenhum, e o actor diz-o.
     VERTICAL: Final = "eventos"
@@ -281,6 +306,8 @@ class EncomendaPeloCom:
         *,
         numerario_com_prazo: bool = False,
         incompletos: bool = False,
+        comprovativo: bool = False,
+        aviso: Callable[[str], None] | None = None,
     ) -> None:
         self._cliente = cliente
         self._tecto_ms = tecto_ms
@@ -288,6 +315,9 @@ class EncomendaPeloCom:
         self._numerario_com_prazo = numerario_com_prazo
         #: KAM-403: a flag `KAMBA_PAGAMENTOS_INCOMPLETOS`, a mesma do `pay`.
         self._incompletos = incompletos
+        #: KAM-407: a flag `KAMBA_COMPROVATIVO_DA_VENDA`, e o registo do que nao se escreveu.
+        self._comprovativo = comprovativo
+        self._aviso = aviso
 
     def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda:
         import httpx
@@ -315,6 +345,8 @@ class EncomendaPeloCom:
             order_id,
             numerario_com_prazo=self._numerario_com_prazo,
             incompletos=self._incompletos,
+            comprovativo=self._comprovativo,
+            aviso=self._aviso,
         )
 
     def escolher_saida(

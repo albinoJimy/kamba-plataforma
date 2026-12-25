@@ -10,7 +10,9 @@ toques por id da `consulta`.
 4. o toque no outro botao da mesma pergunta muda de meio: a primeira cobranca fica anulada e nasce a segunda, sem outra
    encomenda, e as instrucoes novas chegam;
 5. a loja desliga o numerario: o toque nele nao muda nada, e diz que o pedido nao tem outra forma, porque so sobra a dele;
-6. o cliente diz que pagou e o dono confirma: o aviso traz o pedido, o valor e o estado.
+6. o cliente diz que pagou e o dono confirma: o aviso traz o pedido, o valor e o estado;
+7. com a flag do KAM-407, o mesmo aviso traz o comprovativo, um so; perguntar pelo pedido oferece o botao, e o toque
+   repete-o; o numero de outra pessoa nao o mostra.
 
 **Limites.** A confirmacao do dono e a funcao da base que o WhatsApp dele chama, com o confirmador da loja de ensaio, e
 nao uma mensagem dele. O meio **escrito** nao se mede aqui: um texto so se liga a uma pergunta entregue, e a Meta recusa o
@@ -135,6 +137,28 @@ def comprar_e_mudar(cliente):
     return numero
 
 
+def o_comprovativo(cliente, numero, aviso, total):
+    """KAM-407: no aviso de pago, na consulta, e nunca o de outra pessoa."""
+    flags = flags_dos_pods("KAMBA_COMPROVATIVO_DA_VENDA")
+    exigir("a flag do comprovativo", bool(flags) and set(flags) == {"ligada"}, "nao esta ligada em todos", flags=flags)
+    trechos = ("Comprovativo do pedido " + numero, "1 \u00d7 ", "Total: " + kz(total), "Meio de pagamento: Transfer",
+               "Confirmado em: ", "n\u00e3o \u00e9 factura nem recibo fiscal")
+    falta = [n for n, t in enumerate(trechos) if t not in aviso]
+    exigir("o comprovativo no aviso", not falta, "falta-lhe um dos campos", falta=falta)
+    r = escrever(cliente, "quero o comprovativo")
+    exigir("o botao do comprovativo", ids_de(r, "comprovativo:") == ["comprovativo:" + numero],
+           "a consulta nao o oferece", reply_id=r["id"])
+    r = tocar_no_id(cliente, "comprovativo:" + numero)
+    dito = " ".join(r["texto"].split())
+    exigir("o comprovativo outra vez", dito.startswith(trechos[0]) and aviso.endswith(dito),
+           "nao e o mesmo do aviso", reply_id=r["id"])
+    outro = Cliente()
+    outro.consentir("ola")
+    r = tocar_no_id(outro, "comprovativo:" + numero)
+    exigir("o comprovativo de outra pessoa", "nenhum pedido seu com esse" in r["texto"] and kz(total) not in r["texto"],
+           "o numero de outro cliente serviu", reply_id=r["id"])
+
+
 def medir_o_meio():
     lista = flag_do_pod("com", "COM_MEIOS_DE_PAGAMENTO") or ""
     no_agr = flags_dos_pods("KAMBA_MEIOS_DE_PAGAMENTO")
@@ -160,6 +184,7 @@ def medir_o_meio():
         total = um("/*q:total*/ SELECT total_minor FROM platform.orders_mirror WHERE contact_id = '%s';" % cliente.contacto)
         exigir("o aviso de pago", len(pagos) == 1 and numero in pagos[0] and kz(int(total)) in pagos[0] and
                "est\u00e1 pago" in pagos[0], "o aviso nao traz o pedido, o valor e o estado", avisos=len(pagos))
+        o_comprovativo(cliente, numero, pagos[0], int(total))
     finally:
         with a_repor():
             # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.

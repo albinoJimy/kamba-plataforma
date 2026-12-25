@@ -304,6 +304,20 @@ def intencao_por_regras(texto: str) -> str | None:
     return None
 
 
+#: KAM-407. Quem pede o comprovativo **da loja**. «Enviei o comprovativo» e «posso mandar o
+#: comprovativo?» falam do papel do banco, que o cliente tem: so vale o pedido a nos. O recibo fiscal
+#: e a factura sao com a loja.
+_PEDE_O_COMPROVATIVO: Final = re.compile(
+    r"\b(?:quero|queria|preciso(?: de)?|(?:me )?(?:da|de|manda|mande|envia|envie|reenvia|reenvie|passa|passe)(?:-me)?|"
+    r"ver|receber|onde esta|nao recebi|segunda via|2a via) "
+    r"(?:(?:o|do|um|me|meu|outra vez|de novo) )*(?:comprovativo|recibo)\b(?! fiscal)"
+)
+
+
+def pede_o_comprovativo(texto: str) -> bool:
+    return _PEDE_O_COMPROVATIVO.search(sem_acento_minusculo(texto)) is not None
+
+
 #: KAM-358. Uma mensagem que e **so** saudacao: «ola», «bom dia», «oi, tudo
 #: bem?», «boa tarde mano». **Comeca sempre por uma saudacao**: «tudo bem» a meio
 #: da conversa e «esta bem», e nao saudacao (achado 8 da revisao). Ancorada nas

@@ -119,6 +119,7 @@ COM_API_INTERNA = "services/com/src/api/interna.ts"
 COM_CONSULTAS_PRODUTOS = "services/com/src/produtos/consultas.ts"
 #: A leitura da referencia que o AGR manda ao cliente (KAM-284).
 COM_REFERENCIA = "services/com/src/payments/referencia_ao_cliente.ts"
+COMPROVATIVO_NO_AGR = "services/agr/src/kamba_agr/tls/comprovativo.py"
 REV3 = "db/migrations/versions/0003_identidade_de_contacto.py"
 IDENTIDADE = "tests_identidade"
 ID_CHAVES = "packages/core-ts/src/identity/chaves.ts"
@@ -6151,8 +6152,8 @@ MUTACOES = [
      "c.estado = 'emitida' AND c.valid_until <= now()",
      "tests_encomendas"),
     ('KAM-409: a cobranca de outro contacto passa a sair', AG_VEN_ENCOMENDAS,
-     'if leitura.contact_id.lower() != str(estado["contact_id"]).lower():',
-     'if False:',
+     '            if leitura.contact_id.lower() != str(estado["contact_id"]).lower():',
+     '            if False:',
      AGR_UNIT),
     ('KAM-409: a leitura das encomendas deixa de conferir o contacto', AG_ENCOMENDAS_ABERTAS,
      'if str(linha.get("contactId") or "").lower() != contact_id.lower():',
@@ -9615,6 +9616,36 @@ MUTACOES = [
      'return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"',
      'return "pedido"',
      AGR_UNIT),
+    # ------------------------------ KAM-407 (comprovativo da venda)
+    #
+    # Uma encomenda por pagar deixa de se ler, e a referencia nunca chega ao cliente.
+    ("comprovativo: uma encomenda por pagar deixa de existir", COM_REFERENCIA,
+     "    LEFT JOIN LATERAL (\n      SELECT p.amount_minor, p.metodo\n",
+     "    JOIN LATERAL (\n      SELECT p.amount_minor, p.metodo\n",
+     "tests_encomendas"),
+    # Prova a compra com uma tentativa que falhou.
+    ("comprovativo: a cobranca que falhou conta como paga", COM_REFERENCIA,
+     "p.estado = 'paga'\n       ORDER BY p.tentativa DESC",
+     "p.estado = 'falhada'\n       ORDER BY p.tentativa DESC",
+     "tests_encomendas"),
+    ("comprovativo: contas que nao batem saem na mesma", COMPROVATIVO_NO_AGR,
+     "    if soma != total:\n", "    if soma > 2 * total:\n", AGR_UNIT),
+    ("comprovativo: um controlo invisivel no nome troca a ordem do texto", COMPROVATIVO_NO_AGR,
+     'c if c.isprintable() else " "', "c", AGR_UNIT),
+    # Um motivo inesperado leva com ele a confirmacao do pagamento.
+    ("comprovativo: uma leitura ma cala a confirmacao", COMPROVATIVO_NO_AGR,
+     "    except _Ilegivel as erro:\n        avisar(str(erro))\n        return None\n",
+     "    except _Ilegivel as erro:\n        avisar(str(erro))\n        raise\n", AGR_UNIT),
+    ("comprovativo: o meio escolhido e nao o que pagou", "services/agr/src/kamba_agr/eventos/encomenda.py",
+     'return meio if METODO_DO_MEIO.get(meio) == comprovativo.get("metodo") else None',
+     "return meio", AGR_UNIT),
+    ("comprovativo: o aviso de pago nao o le", "services/agr/src/kamba_agr/eventos/consumo.py",
+     "(self._meios or self._comprovativo) and", "self._meios and", AGR_UNIT),
+    # Um botao com o numero do pedido de outro cliente da loja.
+    ("comprovativo: mostra o de outra pessoa", "services/agr/src/kamba_agr/verticais/vendedor/encomendas.py",
+     'if leitura.contact_id.lower() != str(estado["contact_id"]).lower():\n            return _com_colega(FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO])\n'
+     "        if leitura.estado not in ESTADOS_COM_COMPROVATIVO:",
+     "if leitura.estado not in ESTADOS_COM_COMPROVATIVO:", AGR_UNIT),
     # ------------------------------ KAM-401 (numerario recebido)
     #
     # Uma transferencia confirma-se sem o cliente a declarar.
@@ -11943,6 +11974,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_avisos_guardados",
     # KAM-403: a recusa, a parte e o aviso ao cliente.
     "test_pagamentos_incompletos",
+    # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.
+    "test_comprovativo_da_venda",
 )
 
 

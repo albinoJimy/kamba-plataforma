@@ -408,6 +408,11 @@ TEXTOS_DA_CONSULTA: Final = {
         "Não consegui obter agora os dados de pagamento deste pedido. Tente outra vez daqui a "
         "pouco. Pode também falar com um colega da loja."
     ),
+    # KAM-407, *proposta*. Sai com a `KAMBA_COMPROVATIVO_DA_VENDA`.
+    "comprovativo_indisponivel": (
+        "Não consegui obter agora o comprovativo deste pedido. Tente outra vez daqui a pouco. Pode "
+        "também falar com um colega da loja."
+    ),
 }
 
 #: KAM-409, aprovados a 2026-12-24. O estado de cada encomenda por concluir, no detalhe de uma linha da

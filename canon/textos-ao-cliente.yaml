@@ -784,6 +784,67 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_EM_CURSO.em_verificacao"
 
+  # KAM-407, proposta: o comprovativo da venda. So sai com KAMBA_COMPROVATIVO_DA_VENDA=ligada.
+  - id: evento_comprovativo_titulo
+    texto: "Comprovativo do pedido {numero_publico}"
+    parte_de: evento_comprovativo_ressalva
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.titulo"
+
+  - id: evento_comprovativo_linha
+    texto: "- {qty} × {nome}: {total}"
+    parte_de: evento_comprovativo_ressalva
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.linha"
+
+  - id: evento_comprovativo_e_mais
+    texto: "- E mais {quantos} artigos: {total}"
+    parte_de: evento_comprovativo_ressalva
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.e_mais"
+
+  - id: evento_comprovativo_entrega
+    texto: "- Entrega ({zona}): {taxa}"
+    parte_de: evento_comprovativo_ressalva
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.entrega"
+
+  - id: evento_comprovativo_total
+    texto: "Total: {total}"
+    parte_de: evento_comprovativo_ressalva
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.total"
+
+  - id: evento_comprovativo_recebido
+    texto: "Valor recebido: {recebido}"
+    parte_de: evento_comprovativo_ressalva
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.recebido"
+
+  - id: evento_comprovativo_metodo
+    texto: "Meio de pagamento: {metodo}"
+    parte_de: evento_comprovativo_ressalva
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.metodo"
+
+  - id: evento_comprovativo_data
+    texto: "Confirmado em: {data}"
+    parte_de: evento_comprovativo_ressalva
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.data"
+
+  - id: evento_comprovativo_ressalva
+    texto: "Este comprovativo não é factura nem recibo fiscal. Se precisar de factura, escreva «falar com um colega»."
+    accao_seguinte: "escrever «falar com um colega» se precisar de factura; senão, nada"
+    copias:
+      - "services/agr/src/kamba_agr/tls/comprovativo.py#TEXTOS_DO_COMPROVATIVO.ressalva"
+
+  - id: vendedor_consulta_comprovativo_indisponivel
+    texto: "Não consegui obter agora o comprovativo deste pedido. Tente outra vez daqui a pouco. Pode também falar com um colega da loja."
+    accao_seguinte: "tentar outra vez, ou falar com um colega no botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_CONSULTA.comprovativo_indisponivel"
+
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"

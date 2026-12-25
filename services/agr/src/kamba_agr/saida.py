@@ -253,6 +253,10 @@ TITULO_DE_OUTRO_MEIO: Final = "Outro meio"
 PREFIXO_DE_PAGO: Final = "pago:"
 TITULO_DE_PAGO: Final = "Já paguei"
 
+#: KAM-407, *proposta*. Volta a mostrar o comprovativo de um pedido pago, com o numero dele no `id`.
+PREFIXO_DO_COMPROVATIVO: Final = "comprovativo:"
+TITULO_DO_COMPROVATIVO: Final = "Ver comprovativo"
+
 #: KAM-400. Os meios de pagamento, pela ordem do COM (`services/com/src/meios/index.ts`), com o
 #: titulo de cada um, aprovados a 2026-12-24.
 TITULO_DO_MEIO: Final = {
@@ -382,6 +386,7 @@ def titulo_do_botao(identificador: str) -> str:
         (PREFIXO_DO_RESTO, TITULO_DO_RESTO),
         (PREFIXO_DE_OUTRO_MEIO, TITULO_DE_OUTRO_MEIO),
         (PREFIXO_DE_PAGO, TITULO_DE_PAGO),
+        (PREFIXO_DO_COMPROVATIVO, TITULO_DO_COMPROVATIVO),
     ):
         if identificador.startswith(prefixo) and len(identificador) > len(prefixo):
             return do_pagamento

@@ -22,6 +22,7 @@ from ...saida import (
     PREFIXO_DE_RETOMAR,
     PREFIXO_DE_REVER,
     PREFIXO_DE_TIRAR,
+    PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DA_FORMA,
     PREFIXO_DO_MEIO,
     ZONA_MAIS,
@@ -56,7 +57,7 @@ from .arestas import (
     TIRAR_OU_MANTER,
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
-from .encomendas import frase_do_estado
+from .encomendas import frase_do_estado, tem_comprovativo
 from .ficha import linhas_da_ficha, perguntar_pelo_artigo, tocou_em, ver_detalhes
 from .identificacao import blocos_da_pergunta, notas_do_turno
 from .entrega import (
@@ -344,6 +345,14 @@ def compose(deps: Dependencias):
         if isinstance(dados, Mapping) and dados.get("estado") == EXPIRADA and _pode_refazer(deps, dados):
             refazer = f"{PREFIXO_DE_REFAZER}{dados['numero_publico']}"
             blocos.append(perguntar("refazer_pedido", saidas=(refazer, BOTAO_HUMANO)))
+        if (
+            isinstance(dados, Mapping)
+            and not dados.get("consulta")
+            and dados.get("numero_publico")
+            and tem_comprovativo(deps, str(dados.get("estado") or ""))
+        ):
+            # Um pedido ja entregue nao esta entre os por concluir: chega-se a ele pelo numero.
+            blocos.append(_ver_o_comprovativo(dados["numero_publico"]))
         if (
             da_loja
             and not tem_o_total
@@ -727,9 +736,18 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
         if consulta.get("muda_de_meio"):
             ids.append(f"{PREFIXO_DA_FORMA}{consulta['numero']}")
         blocos.append(perguntar("pedido_accoes", ids=tuple(ids), saidas=(BOTAO_HUMANO,)))
+    elif consulta.get("comprovativo"):
+        blocos.append(_ver_o_comprovativo(consulta["numero"]))
     else:
         blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
     return blocos
+
+
+def _ver_o_comprovativo(numero: str) -> dict[str, Any]:
+    """KAM-407: o botao que volta a mostrar o comprovativo de um pedido pago."""
+    return perguntar(
+        "comprovativo", ids=(f"{PREFIXO_DO_COMPROVATIVO}{numero}",), saidas=(BOTAO_HUMANO,)
+    )
 
 
 def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:

@@ -108,6 +108,18 @@ class TestATabelaDoGrafo(ComEncomendas):
                     fila.append(destino)
         self.assertEqual(vistos, set(ESTADOS))
 
+    def test_de_paga_nao_se_volta_a_paga(self) -> None:
+        """KAM-407: dai haver um `order.paid` por encomenda, e a chave do aviso ao cliente, que e do evento, chegar."""
+        arestas = self.consultar("SELECT de, para FROM platform.order_state_graph")
+        vistos, fila = set(), ["paga"]
+        while fila:
+            de = fila.pop()
+            for destino in {para for origem, para in arestas if origem == de} - vistos:
+                vistos.add(destino)
+                fila.append(destino)
+        self.assertIn("reembolso_pendente", vistos)
+        self.assertNotIn("paga", vistos)
+
     def test_so_cancelada_e_reembolsada_sao_terminais(self) -> None:
         origens = {de for (de,) in self.consultar(
             "SELECT DISTINCT de FROM platform.order_state_graph"

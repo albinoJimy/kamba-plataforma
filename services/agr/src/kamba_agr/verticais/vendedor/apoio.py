@@ -345,6 +345,9 @@ class Dependencias:
     #: mostra os que estao por concluir, e o «paguei» com varios por pagar tambem. Desligada
     #: por omissao. Um botao que ja esteja no ecra trata-se com ela desligada.
     consulta_da_encomenda: bool = False
+    #: KAM-407. A flag `KAMBA_COMPROVATIVO_DA_VENDA`: um pedido pago oferece o comprovativo, e quem o
+    #: pede por escrito vai a consulta. Desligada por omissao.
+    comprovativo: bool = False
 
     def __post_init__(self) -> None:
         if not self.varias_linhas:

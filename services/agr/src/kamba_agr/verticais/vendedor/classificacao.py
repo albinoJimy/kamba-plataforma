@@ -50,6 +50,7 @@ from .leitura import (
     compra_pela_quantidade,
     e_saudacao,
     intencao_por_regras,
+    pede_o_comprovativo,
     nomeia_artigo,
     nao_quer_cancelar,
     pediu_cancelamento,
@@ -357,6 +358,9 @@ def classify(deps: Dependencias):
         if aceitou_o_colega(estado, texto):
             # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega da loja?».
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
+        if deps.comprovativo and pede_o_comprovativo(texto):
+            # KAM-407: a consulta do pedido traz o botao do comprovativo.
+            return {"intent": "encomenda"}
         intencao = intencao_por_regras(texto)
         if intencao is None and deps.jornada and e_saudacao(texto):
             # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`

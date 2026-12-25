@@ -89,6 +89,31 @@ def _instante(valor) -> str:
     return str(valor)
 
 
+def _como_comprovativo(linha: dict) -> dict | None:
+    """O `comoComprovativo` do COM (KAM-407): so de uma encomenda com cobranca paga."""
+    if linha["pago_metodo"] is None:
+        return None
+    guardadas = linha["lines_snapshot"]
+    guardadas = json.loads(guardadas) if isinstance(guardadas, str) else guardadas
+    return {
+        "linhas": [
+            {
+                "nome": l["nome"],
+                "qty": l["qty"],
+                "totalMinor": str(l["preco_minor"] * (1 if l["origem_preco"] == "cotacao_dono" else l["qty"])),
+            }
+            for l in guardadas
+        ],
+        "entrega": None if linha["entrega_zona_nome"] is None else {
+            "zona": linha["entrega_zona_nome"], "taxaMinor": str(linha["entrega_minor"]),
+        },
+        "totalMinor": str(linha["total_minor"]),
+        "currency": linha["moeda"],
+        "metodo": linha["pago_metodo"],
+        "pagaAt": _instante(linha["paga_at"]),
+    }
+
+
 def _como_referencia(linha: dict) -> dict:
     """A linha na forma do `comoReferencia` do COM, com o `bigint` em cadeia."""
     cobranca = None
@@ -106,6 +131,12 @@ def _como_referencia(linha: dict) -> dict:
         "estado": str(linha["estado"]),
         "contactId": str(linha["contact_id"]),
         "cobranca": cobranca,
+        "numeroPublico": linha["numero_publico"],
+        "meioPagamento": linha["meio_pagamento"],
+        "pago": None if linha["pago_minor"] is None else {
+            "valorMinor": str(linha["pago_minor"]), "currency": linha["moeda"],
+        },
+        "comprovativo": _como_comprovativo(linha),
         "lidoEm": _instante(linha["lido_em"]),
     }
 
@@ -254,7 +285,7 @@ class TestOCircuitoComOAgr(ComEncomendas):
 
     # ------------------------------------------------------------- o AGR
 
-    def _consumidor(self) -> ConsumidorDeEventos:
+    def _consumidor(self, *, comprovativo: bool = False) -> ConsumidorDeEventos:
         """O consumidor como o `__main__.py` o monta, com as ligacoes desta base."""
 
         def app():
@@ -265,7 +296,7 @@ class TestOCircuitoComOAgr(ComEncomendas):
             conexao.autocommit = True
             return conexao
 
-        encomendas = EncomendaPeloCom(self.com)
+        encomendas = EncomendaPeloCom(self.com, comprovativo=comprovativo)
         trancas = TrancaDeConversas(tranca)
         # O `__main__.py` fecha-a no encerramento; aqui, no fim de cada ensaio.
         self.addCleanup(lambda: asyncio.run(trancas.fechar()))
@@ -280,6 +311,7 @@ class TestOCircuitoComOAgr(ComEncomendas):
             encomendas=encomendas,
             ler_entitlement=evt.LeitorDeEntitlements(app).ler,
             metricas=m.METRICAS,
+            comprovativo=comprovativo,
         )
 
     def _entregar(self, consumidor: ConsumidorDeEventos, envelope: dict, tentativas: int = 1) -> str:
@@ -424,6 +456,58 @@ class TestOCircuitoComOAgr(ComEncomendas):
         # A DLQ a zero, e uma marca do Vendedor por evento.
         self.assertEqual(self._contar("events_dlq"), 0)
         self.assertEqual(self._contar("events_consumed", "AND consumer = %s", (CONSUMIDOR,)), 3)
+
+    def test_a_paga_leva_o_comprovativo_do_que_a_encomenda_guardou_uma_vez(self) -> None:
+        """KAM-407: a cobranca paga e nao a que falhou, a linha cotada pelo total dela, e a taxa a parte."""
+        self.semente.execute(
+            "INSERT INTO platform.delivery_zones (tenant_id, nome, provincia, municipio, preco_minor, actor_type, "
+            " actor_id) VALUES (%s, 'Talatona', 'Luanda', 'Talatona', 150000, 'owner', 'ensaio') RETURNING id::text",
+            (self.tenant,),
+        )
+        zona = self.semente.fetchone()[0]
+        encomenda = self.criar_encomenda(
+            self.tenant,
+            self.contacto,
+            total=1_350_050,
+            linhas=[
+                {"sku": "ja-apagado", "nome": "Camisa azul", "qty": 2, "preco_minor": 500_000,
+                 "preco_tipo": "fixo", "origem_preco": "offer_terms"},
+                {"sku": "cotado", "nome": "Lote 40", "qty": 10, "preco_minor": 200_050,
+                 "preco_tipo": "sob_consulta", "origem_preco": "cotacao_dono"},
+            ],
+            entrega_modo="entrega", entrega_zona_id=zona, entrega_zona_nome="Talatona", entrega_minor=150_000,
+        )
+        self._cobranca(encomenda, 1_350_049, "999000406", "falhada", 1)
+        paga = self._cobranca(encomenda, 1_350_050, "999000407", "emitida", 2)
+        versao = self.levar_a(self.tenant, encomenda, "aguarda_pagamento")
+        self.semente.execute("UPDATE platform.payment_charges SET estado = 'paga' WHERE id = %s", (paga,))
+        self.transitar(self.tenant, encomenda, "aguarda_pagamento", "paga", versao, CAUSA_PROVIDER)
+        evento = self._emitir("order.paid", encomenda, {
+            "valor_minor": 1, "currency": "AOA", "paga_via": "provider_autenticado",
+        })
+        consumidor = self._consumidor(comprovativo=True)
+        self.assertEqual([self._entregar(consumidor, evento) for _ in range(2)], ["aplicado", "duplicado"])
+
+        self.semente.execute(
+            "SELECT numero_publico, paga_at FROM platform.orders_mirror WHERE id = %s", (encomenda,)
+        )
+        numero, paga_at = self.semente.fetchone()
+        [(_, texto)] = self._respostas()
+        self.assertEqual(
+            texto,
+            "Recebemos o seu pagamento. O pedido está pago, e vamos prepará-lo.\n\n"
+            f"Comprovativo do pedido {numero}\n"
+            "- 2 × Camisa azul: 10 000 Kz\n"
+            "- 10 × Lote 40: 2 000,50 Kz\n"
+            "- Entrega (Talatona): 1 500 Kz\n"
+            "Total: 13 500,50 Kz\n"
+            "Valor recebido: 13 500,50 Kz\n"
+            "Meio de pagamento: Transferência\n"
+            f"Confirmado em: {paga_at.astimezone(LUANDA).strftime('%d/%m/%Y às %Hh%M')}\n"
+            "Este comprovativo não é factura nem recibo fiscal. Se precisar de factura, escreva «falar com um colega».",
+        )
+        # O contacto e a encomenda leem-se a parte, e cada leitura da uma linha.
+        self.assertEqual(set(self.com.linhas), {1})
 
     def test_um_contacto_que_se_fundiu_noutro_recebe_o_aviso_na_conversa_de_agora(self) -> None:
         """KAM-482: a encomenda fica com o contacto antigo e a conversa passa para o que ficou."""
