@@ -54,6 +54,9 @@ O motivo leva 5 a 300 letras, **sem telefone nem IBAN**: a base recusa nove alga
 nome é o de quem decide. **A ferramenta não prova quem está ao teclado**: duas aprovações com nomes
 diferentes escritas pela mesma pessoa contornam a regra, e quem tem a credencial do lote é que a guarda.
 
+**Não se usa em produção enquanto isto não mudar**: antes, quem decide tem de se identificar com uma credencial
+sua, e a mesma identidade não conta duas vezes. É um ticket próprio.
+
 Se a loja repetir a mesma confirmação, a linha fica a mesma, com a idade e a aprovação já dadas. Se confirmar
 **outra pessoa, ou outro valor**, nasce uma linha nova, e a aprovação antiga não conta para ela.
 
