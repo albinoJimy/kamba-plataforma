@@ -13,8 +13,8 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, dados_do_cliente, definicoes,
-    dias_marcados, entregas, escolhas, fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint,
-    lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, reembolsos, reserva_cli, stock, valores,
+    dias_marcados, entregas, escolhas, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
+    lint, lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, reembolsos, reserva_cli, stock, valores,
     yaml_estrito,
 )
 from .ambiente import AMBIENTES
@@ -70,6 +70,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(m)
     n = comandos.add_parser("numerario", help="o pedido que expira e o dinheiro que o dono confirma em staging, no no: medicao, nao gate (KAM-401)")
     jornada.argumentos(n)
+    i = comandos.add_parser("incompletos", help="o pagamento recusado, em parte ou sem resposta em staging, no no: medicao, nao gate (KAM-403)")
+    jornada.argumentos(i)
     k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
     jornada.argumentos(k)
     d = comandos.add_parser("dados-do-cliente", help="o nome e o numero antes da encomenda em staging, no no: medicao, nao gate (KAM-394)")
@@ -141,6 +143,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return pagamento.comando(raiz, opcoes)
         if opcoes.comando == "numerario":
             return numerario.comando(raiz, opcoes)
+        if opcoes.comando == "incompletos":
+            return incompletos.comando(raiz, opcoes)
         if opcoes.comando == "carrinho-guardado":
             return carrinho_guardado.comando(raiz, opcoes)
         if opcoes.comando == "dados-do-cliente":
