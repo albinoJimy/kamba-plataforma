@@ -429,6 +429,9 @@ MORADAS = "services/com/src/moradas"
 ENTREGA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/entrega.py"
 #: KAM-401: o numerario recebido. O numero da revisao e provisorio, como o da fila.
 REV_NUMERARIO = _revisao_por_glob("*_numerario_recebido.py")
+#: KAM-403: o pagamento recusado, em parte ou sem resposta.
+REV_INCOMPLETOS = _revisao_por_glob("*_pagamentos_incompletos.py")
+AGR_POR_CONCLUIR = "services/agr/src/kamba_agr/pagamento_por_concluir.py"
 #: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
 REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
 #: KAM-416: em que ponto esta a venda. O numero da revisao tambem e provisorio.
@@ -9473,6 +9476,68 @@ MUTACOES = [
      'return carrinho.get("encomenda_id") or None',
      "return None",
      AGR_UNIT),
+    # ------------------------------ KAM-403 (pagamentos incompletos)
+    #
+    # M-1: quem comprou confirma o proprio pagamento.
+    ("incompletos: quem comprou confirma", REV_INCOMPLETOS,
+     "IF p_actor_contact_id = v_cliente OR EXISTS (",
+     "IF p_actor_contact_id IS NULL OR EXISTS (",
+     "tests_pagamentos"),
+    # Um valor a menos dito uma vez ja conta como uma parte.
+    ("incompletos: a primeira vez ja e uma parte", REV_INCOMPLETOS,
+     "ELSIF NOT v_bate AND v_outra_vez AND NOT v_tardia AND v_primeira.id IS NULL",
+     "ELSIF NOT v_bate AND NOT v_tardia AND v_primeira.id IS NULL",
+     "tests_pagamentos"),
+    # O dono insiste no valor da parte, e metade paga a outra metade.
+    ("incompletos: metade dita tres vezes paga", REV_INCOMPLETOS,
+     "ELSIF v_mesma_parte AND NOT v_outra_vez THEN",
+     "ELSIF v_mesma_parte AND false THEN",
+     "tests_pagamentos"),
+    # O dono escreve um zero a mais, duas vezes.
+    ("incompletos: acima do dobro le-se como um engano", REV_INCOMPLETOS,
+     "AND v_recebido + p_valor_declarado_minor > 2 * v_charge.amount_minor\n",
+     "AND v_recebido + p_valor_declarado_minor > 200 * v_charge.amount_minor\n",
+     "tests_pagamentos"),
+    # M-5: acima do limiar, um so conclui.
+    ("incompletos: um so conclui acima do limiar", REV_INCOMPLETOS,
+     "AND (v_tecto IS NULL OR v_charge.amount_minor > v_tecto) THEN",
+     "AND v_tecto IS NULL THEN",
+     "tests_pagamentos"),
+    # Quem corrige a primeira aprovacao passa a contar como a segunda pessoa.
+    ("incompletos: a mesma pessoa e as duas", REV_INCOMPLETOS,
+     "ELSIF v_primeira.actor_contact_id = p_actor_contact_id THEN",
+     "ELSIF v_primeira.actor_contact_id IS NULL AND v_primeira.id IS NOT NULL THEN",
+     "tests_pagamentos"),
+    # O que sobra fica com a loja, sem caso de devolucao.
+    ("incompletos: a sobra nao se devolve", REV_INCOMPLETOS,
+     "IF p_valor_declarado_minor > v_falta THEN",
+     "IF p_valor_declarado_minor > 2 * v_charge.amount_minor THEN",
+     "tests_pagamentos"),
+    # Uma expirada ha meses, com o stock ja vendido, ainda se paga.
+    ("incompletos: a tardia nao tem prazo", REV_INCOMPLETOS,
+     "v_charge.valid_until < now() - interval '7 days'",
+     "v_charge.valid_until < now() - interval '700 days'",
+     "tests_pagamentos"),
+    # O PAY anula, para mudar de meio, uma cobranca de que a loja ja recebeu uma parte.
+    ("incompletos: o pay nao sabe que ha dinheiro", REV_INCOMPLETOS,
+     "WHERE m.charge_id = p_charge_id AND m.decisao = 'parcial')\n        $func$",
+     "WHERE m.charge_id = p_charge_id AND m.decisao = 'retem')\n        $func$",
+     "tests_pagamentos"),
+    # Um botao antigo de um pedido expirado da as instrucoes de pagamento.
+    ("incompletos: tentar depois do prazo", AGR_POR_CONCLUIR,
+     "return self.situacao in A_TENTAR and _instante(self.tentar_ate) > agora",
+     "return self.situacao in A_TENTAR",
+     AGR_UNIT),
+    # O aviso atrasado diz que a loja nao recebeu a quem ja voltou a dizer que pagou.
+    ("incompletos: o aviso que ja nao e verdade sai", "services/agr/src/kamba_agr/eventos/handlers.py",
+     '        or pagamento.situacao != envelope.payload.get("desfecho")\n',
+     "",
+     AGR_UNIT),
+    # KAM-475: o «em preparacao» cala quanto falta pagar.
+    ("incompletos: o em preparacao cala o que falta", "services/agr/src/kamba_agr/eventos/guardados.py",
+     'return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"',
+     'return "pedido"',
+     AGR_UNIT),
     # ------------------------------ KAM-401 (numerario recebido)
     #
     # Uma transferencia confirma-se sem o cliente a declarar.
@@ -11520,6 +11585,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_preparacao_da_encomenda",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_guardados",
+    # KAM-403: a recusa, a parte e o aviso ao cliente.
+    "test_pagamentos_incompletos",
 )
 
 

@@ -1821,6 +1821,24 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: O que a operacao decidiu de um pagamento retido (KAM-433). O lote e a auditoria so leem:
+#: escreve a `retido_decidir`, e ninguem muda nem apaga.
+ESPERADO_POR_TABELA.update(
+    {
+        "retained_payment_reviews": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: Os avisos guardados (KAM-475). **Da aplicacao**, por coluna. O `kamba_batch` so le o
 #: `tenant_id` do `DELETE` da purga.
 ESPERADO_POR_TABELA.update(
@@ -3657,6 +3675,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "saved_carts",
     # KAM-433: um `GRANT UPDATE (prazo)` a mais deixava o painel encurtar as 72 h.
     "payment_confirmer_requests",
+    # KAM-433: um `GRANT INSERT (operador)` a mais dava ao lote a aprovacao da outra pessoa.
+    "retained_payment_reviews",
     # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
     "contact_details",
     # KAM-406: um `GRANT UPDATE (order_id)` a mais dava a preparacao de uma encomenda a outra.
@@ -4356,6 +4376,16 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.next_state": {"kamba_app", "kamba_batch"},
     "platform.numerario_receber": {"kamba_app"},
     "platform.cobranca_manual_em_conversa": {"kamba_pay_encomendas"},
+    # KAM-403 (revisao dos pagamentos incompletos): o canal recebe e recusa, o `pay` so pergunta.
+    # KAM-433: so a operacao, pelo papel do lote.
+    "platform.pagamentos_retidos": {"kamba_batch"},
+    "platform.retido_decidir": {"kamba_batch"},
+    "platform.pagamento_manual_receber": {"kamba_app"},
+    "platform.pagamento_manual_recusar": {"kamba_app"},
+    "platform.confirmacao_manual_por_responder": {"kamba_pay_encomendas"},
+    "platform.confirmacao_manual_sem_resposta": {"kamba_pay_encomendas"},
+    "platform.cobranca_com_recebido": {"kamba_pay_encomendas"},
+    "platform.cobranca_situacao": {"kamba_app"},
     "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
     # KAM-339 (0102): o painel consome a ligacao e grava a marca de acerto.
     "platform.offboarding_acertar": {"kamba_app"},

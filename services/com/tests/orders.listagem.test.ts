@@ -604,6 +604,19 @@ test("KAM-471: a cobranca vencida sai so quando a base a diz", async () => {
   assert.deepEqual(r.valor.itens.map((e) => e.cobrancaVencida), [undefined, true]);
 });
 
+test("KAM-403: a situacao do pagamento sai so quando a base a da", async () => {
+  const { cliente } = baseDeEnsaio([
+    { ...linha(1), situacao: "recusado", recebido_minor: "0", falta_minor: "2450000", tentar_ate: "2026-12-03T13:30:00.000Z" },
+    { ...linha(2), situacao: null },
+  ] as unknown as ReturnType<typeof linha>[]);
+  const r = await listOrders(leitura(cliente), ANEL, { contactId: CONTACTO });
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(r.valor.itens.map((e) => e.pagamento), [
+    undefined,
+    { situacao: "recusado", recebidoMinor: 0n, faltaMinor: 2_450_000n, tentarAte: "2026-12-03T13:30:00.000Z" },
+  ]);
+});
+
 test("um order_id que nao e UUID e VALIDATION_ERROR, sem ir a base", async () => {
   const r = await getOrder(leitura(CLIENTE_PROIBIDO), "' OR 1=1 --");
   assert.deepEqual(r, { tipo: "erro", erro: "VALIDATION_ERROR" });

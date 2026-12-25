@@ -270,6 +270,8 @@ class TestConvencoes(ComBase):
                 "pickup_points",
                 # KAM-433: os pedidos para dar a segunda confirmacao.
                 "payment_confirmer_requests",
+                # KAM-433: o que a operacao decidiu de um pagamento retido.
+                "retained_payment_reviews",
                 # KAM-404: as entradas do extracto e o que o dono decidiu de cada caso.
                 "bank_entries",
                 "refund_decisions",
@@ -1011,6 +1013,7 @@ class TestConvencoes(ComBase):
                 # KAM-089 (0048): o caso de revisao e o registo de decisoes,
                 # pela regra geral. Entre o caso de reembolso e a decisao de
                 # screening («ref» < «rev» < «scr»).
+                ("retained_payment_reviews", "id", "uuid", "gen_random_uuid()"),
                 ("review_case", "id", "uuid", "gen_random_uuid()"),
                 ("review_decision_log", "id", "uuid", "gen_random_uuid()"),
                 # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
@@ -1694,7 +1697,10 @@ class TestConvencoes(ComBase):
              "held_notices",
              # KAM-433 (revisao da segunda pessoa). Pelo indice parcial
              # `payment_confirmer_requests_vivo_uq (tenant_id)`. **Com** FK.
-             "payment_confirmer_requests"},
+             "payment_confirmer_requests",
+             # KAM-433 (revisao dos pagamentos retidos). Pelo
+             # `retained_payment_reviews_tenant_idx (tenant_id, criado_at)`. **Com** FK.
+             "retained_payment_reviews"},
         )
         # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
         # tabelas passava do `max_connections` por omissao (100).
@@ -2484,7 +2490,10 @@ class TestConvencoes(ComBase):
         #
         # **163** desde a revisao da segunda pessoa da loja (KAM-433): a
         # `payment_confirmer_requests_tenant_fk` e a composta `payment_confirmer_requests_contact_fk`.
-        self.assertEqual(len(linhas), 163)
+        #
+        # **165** desde a revisao dos pagamentos retidos (KAM-433): a
+        # `retained_payment_reviews_tenant_fk` e a `retained_payment_reviews_confirmacao_fk`.
+        self.assertEqual(len(linhas), 165)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

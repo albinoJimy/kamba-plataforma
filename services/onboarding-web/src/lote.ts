@@ -66,6 +66,7 @@ import {
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
+import { RETIDOS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
 
 const log = instalar(SERVICE);
@@ -220,6 +221,10 @@ async function principal(): Promise<void> {
     const pararRegisto = setInterval(registarSegundas, config.intervaloMs);
     pararRegisto.unref();
     registarSegundas();
+    // KAM-433: o pagamento retido mais antigo, para o alerta. Sem flag: os limites retêm em qualquer ambiente.
+    const pararRetidos = setInterval(() => void RETIDOS.ler(lote, log), config.intervaloMs);
+    pararRetidos.unref();
+    void RETIDOS.ler(lote, log);
     // KAM-327: o `sem_humano_24h` da máquina de modos, uma volta de cada vez.
     // Idempotente pelo predicado: uma volta a mais pausa zero. KAM-343: de 15 em
     // 15 min (decisão 4A do fundador), e cada conversa pausada vai ao HND pela
@@ -272,6 +277,7 @@ async function principal(): Promise<void> {
     pararActivacao();
     clearInterval(pararProjeccao);
     clearInterval(pararRegisto);
+    clearInterval(pararRetidos);
     clearInterval(pararModos);
     // Os *workers* e as ligações que cada fila abriu — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um

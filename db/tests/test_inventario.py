@@ -3275,6 +3275,18 @@ INVENTARIO["payment_confirmer_requests"] = {
     "decidido_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: O que a operacao decidiu de um pagamento retido (KAM-433). O `CHECK` do motivo recusa nove
+#: algarismos seguidos: nem telefone nem IBAN.
+INVENTARIO["retained_payment_reviews"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "confirmacao_id": ("uuid", NAO, None, "nao"),
+    "decisao": ("text", NAO, None, "nao"),
+    "operador": ("text", NAO, None, "nao — nome de staff, nao do titular"),
+    "motivo": ("text", NAO, None, "nao — texto da operacao, sem telefone nem IBAN"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente
 #: escolheu, e o que foi feito disso.
 INVENTARIO["saved_carts"] = {
@@ -4332,6 +4344,9 @@ class TestInventario(ComBase):
                         # KAM-433: o pedido aponta a loja e, pelo par, quem escreveu o codigo.
                         "payment_confirmer_requests_tenant_fk",
                         "payment_confirmer_requests_contact_fk",
+                        # KAM-433: a decisao da operacao aponta a loja e a confirmacao retida.
+                        "retained_payment_reviews_tenant_fk",
+                        "retained_payment_reviews_confirmacao_fk",
                         # KAM-394: o dado aponta a loja e, pelo par, o contacto, a DEK
                         # que o cifra e a encomenda das observacoes.
                         "contact_details_tenant_fk",
@@ -5328,6 +5343,12 @@ class TestInventario(ComBase):
                     "payment_confirmer_requests_contacto_ck",
                     "payment_confirmer_requests_estado_ck",
                     "payment_confirmer_requests_pkey",
+                    # KAM-433 (revisao dos pagamentos retidos).
+                    "retained_payment_reviews_decisao_ck",
+                    "retained_payment_reviews_motivo_ck",
+                    "retained_payment_reviews_operador_ck",
+                    "retained_payment_reviews_pessoa_uq",
+                    "retained_payment_reviews_pkey",
                     # KAM-394 (revisao dos dados do cliente).
                     "contact_details_campo_ck",
                     "contact_details_encomenda_ck",

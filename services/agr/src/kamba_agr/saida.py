@@ -215,6 +215,20 @@ TITULO_DE_REFAZER: Final = "Refazer pedido"
 #: publico dele no `id`. Titulo aprovado a 2026-12-24.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
 TITULO_DE_RETOMAR: Final = "Ver como pagar"
+#: KAM-403, *proposta*. O pagamento que nao fechou: os dois mostram como se paga, o segundo com o
+#: valor que falta.
+PREFIXO_DE_TENTAR: Final = "tentar:"
+TITULO_DE_TENTAR: Final = "Tentar outra vez"
+PREFIXO_DO_RESTO: Final = "resto:"
+TITULO_DO_RESTO: Final = "Pagar o que falta"
+#: Abre a mesma pergunta do «Mudar pagamento» (`forma:{numero}`), com o nome que faz sentido a
+#: quem o pagamento falhou.
+PREFIXO_DE_OUTRO_MEIO: Final = "outro:"
+TITULO_DE_OUTRO_MEIO: Final = "Outro meio"
+#: Dizer que pedido se pagou (KAM-409): escolhe-o o cliente, por toque ou por regra. So sai em
+#: botao, com titulo, desde o KAM-403.
+PREFIXO_DE_PAGO: Final = "pago:"
+TITULO_DE_PAGO: Final = "Já paguei"
 
 #: KAM-400. Os meios de pagamento, pela ordem do COM (`services/com/src/meios/index.ts`), com o
 #: titulo de cada um, aprovados a 2026-12-24.
@@ -337,6 +351,14 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_LARGAR
     if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
         return TITULO_DE_RETOMAR
+    for prefixo, do_pagamento in (
+        (PREFIXO_DE_TENTAR, TITULO_DE_TENTAR),
+        (PREFIXO_DO_RESTO, TITULO_DO_RESTO),
+        (PREFIXO_DE_OUTRO_MEIO, TITULO_DE_OUTRO_MEIO),
+        (PREFIXO_DE_PAGO, TITULO_DE_PAGO),
+    ):
+        if identificador.startswith(prefixo) and len(identificador) > len(prefixo):
+            return do_pagamento
     if identificador.startswith(PREFIXO_DE_REVER) and len(identificador) > len(PREFIXO_DE_REVER):
         return TITULO_DE_REVER
     if identificador.startswith(PREFIXO_DE_REFAZER) and len(identificador) > len(PREFIXO_DE_REFAZER):

@@ -869,6 +869,26 @@ dominios_historicos:
       da 0070, e e essa declaracao que esta entrada cobre. O passo de descida
       recusa-se se houver accoes confirmar_pagamento na tabela. Renumerar a
       revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0032_confirmacao_manual_auditada.py"
+    tabela: "manual_confirmations"
+    coluna: "decisao"
+    ticket: "KAM-403"
+    data: "2026-12-24"
+    razao: >-
+      A 0032 (KAM-054) declara as quatro decisoes da confirmacao manual. A
+      revisao dos pagamentos incompletos (KAM-403) acrescenta a parcial, e o
+      dicionario §3.45 passa a declarar cinco (emenda 1.234). A declaracao da
+      0032 fica a dizer quatro, e e o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0128_pagamentos_incompletos.py"
+    tabela: "manual_confirmations"
+    coluna: "decisao"
+    ticket: "KAM-403"
+    data: "2026-12-24"
+    razao: >-
+      O upgrade escreve as cinco decisoes, que e o que o dicionario declara; o
+      downgrade repoe as quatro da 0032, e e essa declaracao que esta entrada
+      cobre. O passo de descida recusa-se se houver linhas parcial. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0056_trust_e_sancoes.py"
     tabela: "ts_signal"
     coluna: "tipo"

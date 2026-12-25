@@ -28,7 +28,7 @@ from k3s_staging import valores
 #: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam.
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
-    "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "preparacao", "avisos_guardados",
+    "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "preparacao", "avisos_guardados",
     "segunda_pessoa", "revisao", "pontos_na_conversa", "reembolsos", "carrinho_guardado", "estado_da_venda",
     "textos_da_compra",
 )

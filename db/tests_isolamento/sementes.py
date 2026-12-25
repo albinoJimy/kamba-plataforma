@@ -2707,6 +2707,9 @@ SEM_RECEITA_COM_RAZAO = {
     # tenant B nao confirma uma cobranca de A, que e a RLS cruzada que o DoD
     # nomeia.
     ("platform", "manual_confirmations"),
+    # KAM-433: aponta para uma confirmacao retida, pela mesma razao da de cima. O
+    # isolamento prova-se em `db/tests_pagamentos/test_retidos.py::TestAsPortas`.
+    ("platform", "retained_payment_reviews"),
     # KAM-054: a lista de quem pode confirmar, e a razao e **a unica desta
     # lista que e sobre o canario** e nao sobre uma barreira.
     #

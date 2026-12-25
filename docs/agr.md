@@ -1505,6 +1505,44 @@ consulta do pedido ainda o mostra por pagar, e o «Mudar pagamento» recusa. A p
 numerário, muda também com a flag desligada. **Ligar a flag expira de uma vez as cobranças antigas da conta manual**, cem por
 loja e por minuto: contam-se antes.
 
+**O pagamento que não fecha à primeira (KAM-403, atrás de `KAMBA_PAGAMENTOS_INCOMPLETOS`, desligada; a mesma no `pay`, e só com a
+`KAMBA_NUMERARIO`).** Vale nos dois meios da conta manual. Quem decide é a base (`platform.pagamento_manual_receber` e as vizinhas,
+dicionário §3.117); quem diz em que ponto está é a `platform.cobranca_situacao`, que o COM lê:
+
+- **O dono pode dizer «não recebi»**, sozinho se só há um pagamento à espera, ou com o número do pedido
+  (`tls/pagamentos_incompletos.py`). «Ainda não recebi» não recusa nada. A cobrança volta a por pagar e o cliente sabe.
+- **Um valor diferente, dito uma vez, é engano; dito outra vez, é verdade.** Abaixo do que falta fica em parte; acima, paga e abre
+  um caso de devolução do que sobra (KAM-404). O valor da última parte, escrito outra vez sem o cliente dizer que pagou, também se
+  repete: pode ser o dono a insistir, e não a segunda metade. O dono nunca ouve o total nem o que falta: o valor que escreve é a prova de que o viu.
+- **A loja que não responde em 23 horas** devolve a cobrança a por pagar. São 23 e não 24 porque a janela do WhatsApp do cliente
+  fecha às 24, e o aviso ainda tem de sair. A loja que responda tarde ainda pode dizer o valor, ou que não recebeu.
+- **O cliente recebe um aviso com o que pode fazer** (`payment.not_completed`, `pagamento_por_concluir.py`): «Tentar outra vez»
+  e «Outro meio» num recusado, «Pagar o que falta» num parcial, «Já paguei» quando a loja não respondeu, e sempre o colega. Os
+  números são os da leitura no COM, e um aviso que já não é verdade não sai. «Outro meio» só com outro activo, e nunca depois de a
+  loja ter recebido uma parte.
+- **Com a conversa num colega, no dono ou em pausa, o aviso fica guardado** (KAM-475) e sai na volta, se ainda for verdade. É um
+  assunto à parte, como a referência: um «em preparação» do mesmo pedido não o cala, porque nenhum outro diz quanto falta.
+- **Quem pergunta pelo pedido ouve o mesmo**, com os mesmos botões; antes de o cliente dizer que pagou, ouve que o escreva,
+  e depois que o pagamento está em processamento (R-165). Num pedido que expirou não há «Tentar outra vez»: há o «Refazer pedido», e se a loja já tinha recebido
+  uma parte diz-se que a vai devolver. «Já paguei» nesse pedido fica registado, com o colega ao lado, em vez de propor outra compra.
+
+**Limites:** o aviso só sai com a janela aberta, porque não há *template* para ele; fechada, o cliente fica «por avisar» no painel
+e o evento na fila de mortos, com alerta. É o caso provável de uma parte recebida em numerário dias depois do pedido. Um valor acima do
+dobro do total nunca se aceita. Dois recebimentos em parte seguidos podem dar dois avisos iguais, com os números do segundo. O dono
+não anula uma parte que registou: trata-a com o cliente, e uma linha do extracto do banco igual a essa parte não se associa a ela
+(KAM-404). Um pagamento à espera da segunda pessoa, ou retido por um tecto, não tem prazo (KAM-433). «Quanto falta?» sem falar do
+pedido segue para o catálogo. O pagamento em parte por referência é do KAM-405.
+
+**Antes de desligar a flag**, concluir os pagamentos que só estas funções sabem fechar. A descida da migração recusa enquanto os houver:
+
+```sql
+SELECT c.tenant_id, c.order_id, c.estado FROM platform.payment_charges c
+ WHERE c.provider = 'manual' AND c.estado IN ('emitida', 'pendente_confirmacao')
+   AND EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.fase = 'confirmacao')
+   AND (EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.decisao = 'parcial')
+        OR NOT EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.fase = 'declaracao_cliente'));
+```
+
 **A segunda pessoa (KAM-433, atrás de `KAMBA_SEGUNDA_PESSOA`, desligada; liga-se com a `COM_SEGUNDA_PESSOA` do `com`).** Acima do
 limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`):
 
@@ -1523,8 +1561,12 @@ limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`)
 
 **Limites:** com a conversa dela entregue a um colega, a segunda pessoa não consegue confirmar, e o dono ouve-o. O cliente não é
 avisado de um valor recusado. Numa transferência, um valor errado da segunda pessoa fecha a ronda, como o do dono: o cliente volta a dizer que
-pagou e o dono a confirmar. Não há lembrete por relógio a quem não responde. A libertação dos retidos é
-a parte seguinte do ticket.
+pagou e o dono a confirmar. Não há lembrete por relógio a quem não responde.
+
+**Um pagamento retido por um limite (`tls/retidos.py`, atrás da mesma flag).** Quem o liberta ou recusa é a operação da KAMBÁ, pela
+`db/retidos.py` (revisão `0129`). O dono ouve o que se decidiu quando escreve à loja, uma vez, e só se entretanto nada mudou na
+cobrança. Libertado acima do limiar, o pedido à segunda pessoa sai nessa altura. O cliente de um pagamento recusado ouve o aviso do
+`pagamento_por_concluir.py`, com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada.
 
 **O registo dela (`tls/registo_da_segunda.py`, atrás da mesma flag).** O dono pede um código no painel e a pessoa escreve «EQUIPA
 <código>» à loja, do telefone que vai confirmar. A mensagem nunca chega ao modelo, certa ou errada. O dono é avisado, e só 72 horas
@@ -2728,3 +2770,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.52 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
 | 1.53 | 2026-12-24 | KAM-416 | §7-F: em que ponto está a venda, guardado no fim de cada turno e lido por uma função, atrás de flag desligada |
 | 1.54 | 2026-12-24 | KAM-433 | §7-F: o registo da segunda pessoa por código, com aviso ao dono e 72 horas de espera, atrás da mesma flag |
+| 1.55 | 2026-12-25 | KAM-433 | §7-F: o dono ouve o que a KAMBÁ decidiu de um pagamento retido, quando escreve à loja, atrás da mesma flag |

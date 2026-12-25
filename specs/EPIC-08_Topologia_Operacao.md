@@ -5073,6 +5073,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `pay` | `KAMBA_PAY_PROXYPAY_BASE` | Só se exige com o ProxyPay ligado, e `prod` não o liga (KAM-428) | — |
 | `pay` | `KAMBA_PAY_CONFORMIDADE` | Idem: vazia, nenhum adaptador activa | — |
 | `pay` | `KAMBA_NUMERARIO` | Interruptor do KAM-401, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
+| `pay` | `KAMBA_PAGAMENTOS_INCOMPLETOS` | Interruptor do KAM-403, que `prod` não liga; o mesmo do `agr`, e só com a `KAMBA_NUMERARIO` | — |
 | `idx` | `KAMBA_IDX_REINDEX_INTERVALO_S` | Tem omissão no código (60 s) | — |
 | `idx` | `KAMBA_IDX_REINDEX_LOTE` | Tem omissão no código | — |
 | `offboarding-dados` | `KAMBA_OFFBOARDING_INTERVALO_S` | Tem omissão no código | — |

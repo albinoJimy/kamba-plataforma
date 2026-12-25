@@ -18,9 +18,11 @@ from typing import Any, Final
 
 from ...encomendas_abertas import EncomendaAberta
 from ...encomenda_expirada import EXPIRADA
+from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, TEXTOS_EM_CURSO, botoes
 from ...saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
+    PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
     meio_e_referencia,
@@ -105,6 +107,8 @@ def rotulo_da_encomenda(encomenda: EncomendaAberta) -> str:
     if prazo_terminado(encomenda):
         return ROTULO_DO_PRAZO_TERMINADO
     rotulo = ROTULO_DO_ESTADO[encomenda.estado]
+    if encomenda.estado == POR_PAGAR and encomenda.pagamento is not None:
+        rotulo = ROTULOS_POR_CONCLUIR.get(encomenda.pagamento.situacao, rotulo)
     if encomenda.preparacao is None or not ainda_prepara(encomenda.estado):
         return rotulo
     passo = "Pronto" if encomenda.preparacao == PRONTA else "Em preparação"
@@ -116,6 +120,10 @@ def frase_do_estado(estado_da_encomenda: str) -> str | None:
     if estado_da_encomenda == "criada":
         return MSG_PEDIDO_REGISTADO
     return FRASE_DO_ESTADO.get(estado_da_encomenda)
+
+
+def _agora(deps: Dependencias) -> datetime.datetime:
+    return datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC)
 
 
 async def _preparacao(
@@ -175,12 +183,16 @@ async def _preparacao(
 
 def _facts(deps: Dependencias, encomendas: Sequence[EncomendaAberta]) -> tuple[Fact, ...]:
     """O numero e o total de cada uma, com o mesmo `fact_id`: e o que os liga."""
-    lido_em = datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC).isoformat()
+    lido_em = _agora(deps).isoformat()
     facts: list[Fact] = []
     for e in encomendas:
         facts.append(Fact(e.order_id, "order_number", e.numero_publico, lido_em))
         if e.total_minor is not None:
             facts.append(Fact(e.order_id, "total", e.total_minor, lido_em))
+        if e.pagamento is not None and e.pagamento.recebido_minor > 0:
+            # Dois valores da mesma encomenda: cada um com o seu `fact_id`, para nao se trocarem.
+            facts.append(Fact(f"{e.order_id}#recebido", "total", e.pagamento.recebido_minor, lido_em))
+            facts.append(Fact(f"{e.order_id}#falta", "total", e.pagamento.falta_minor, lido_em))
     return tuple(facts)
 
 
@@ -193,14 +205,25 @@ async def uma(
     uma referencia Multicaixa pode ainda vir a caminho.
     """
     terminado = prazo_terminado(encomenda) and not pagou
-    por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado
+    pagamento = None if terminado or pagou else encomenda.pagamento
+    # A espera da loja nao ha como pagar: o texto diz que nao precisa de pagar outra vez.
+    na_loja = pagamento is not None and pagamento.situacao == EM_VERIFICACAO
+    por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado and not na_loja
+    outro_meio = por_pagar and await ha_outro_meio(deps, estado, encomenda.order_id)
+    por_concluir = por_pagar and pagamento is not None and pagamento.por_tentar(_agora(deps))
     consulta = {
         "encomenda": encomenda.order_id,
         "numero": encomenda.numero_publico,
         "com_total": encomenda.total_minor is not None,
         "por_pagar": por_pagar,
         "prazo_terminado": terminado,
-        "muda_de_meio": por_pagar and await ha_outro_meio(deps, estado, encomenda.order_id),
+        "muda_de_meio": outro_meio,
+        # KAM-403. So com a flag: sem ela a leitura do COM nao traz o pagamento.
+        "situacao": pagamento.situacao if pagamento is not None else None,
+        "com_parte": por_concluir and pagamento.recebido_minor > 0,
+        "botoes": botoes(pagamento, encomenda.numero_publico, outro_meio=outro_meio)
+        if por_concluir
+        else (),
     }
     preparacao, da_loja = await _preparacao(deps, estado, encomenda)
     if preparacao:
@@ -231,7 +254,7 @@ def lista(
 
 
 def payment_resume(deps: Dependencias):
-    """O toque em «Ver como pagar»: as instrucoes da cobranca que ja existe.
+    """O toque em «Ver como pagar», «Tentar outra vez» ou «Pagar o que falta»: as instrucoes da cobranca que ja existe.
 
     Sai direito ao `send`, como as outras respostas fixas: nao ha texto de modelo, a referencia
     passa as duas camadas dentro do `texto_da_referencia`, e as instrucoes da conta manual levam
@@ -247,7 +270,7 @@ def payment_resume(deps: Dependencias):
 
     async def _resposta(estado: dict[str, Any]) -> dict[str, Any]:
         tocada = _opcao_do_turno(estado)
-        if tocada is None or tocada[0] == PREFIXO_DA_FORMA:
+        if tocada is None or tocada[0] in (PREFIXO_DA_FORMA, PREFIXO_DE_OUTRO_MEIO):
             return await _outro_meio(estado)
         if tocada[0] == PREFIXO_DA_FALTA:
             return await _falta(estado, tocada[1])
@@ -263,7 +286,7 @@ def payment_resume(deps: Dependencias):
         return await _instrucoes(estado, encomenda)
 
     async def _outro_meio(estado: dict[str, Any]) -> dict[str, Any]:
-        """KAM-400: um `forma:` de um pedido, ou o `meio:` do carrinho que o criou."""
+        """KAM-400: um `forma:` (ou o `outro:` do KAM-403) de um pedido, ou o `meio:` do carrinho que o criou."""
         if not deps.meios:  # desligada depois de o botao sair
             return _com_colega(TEXTOS_DOS_MEIOS["ja_nao_muda"])
         botao = _botao_do_turno(estado)
@@ -271,7 +294,7 @@ def payment_resume(deps: Dependencias):
         if criada is not None:
             return await mudar_de_meio(deps, estado, criada, botao.split(":")[1])
         escolhido = meio_e_referencia(PREFIXO_DA_FORMA, botao)
-        meio, numero = escolhido or (None, botao.removeprefix(PREFIXO_DA_FORMA))
+        meio, numero = escolhido or (None, botao.rpartition(":")[2])
         abertas = await ler_abertas(deps, estado)
         if abertas is None:
             return _com_colega(TEXTOS_DOS_MEIOS["por_mudar"])
@@ -341,6 +364,8 @@ def payment_resume(deps: Dependencias):
                 return _com_colega(FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO])
             if leitura.estado != ESTADO_A_PAGAR:  # pagou-se entre as duas leituras
                 return _com_colega(frase_do_estado(leitura.estado) or indisponivel)
+            if leitura.pagamento is not None and leitura.pagamento.situacao == EM_VERIFICACAO:
+                return _com_colega(TEXTOS_EM_CURSO[EM_VERIFICACAO])
             if leitura.cobranca is None:
                 return _com_colega(indisponivel)
             if not leitura.cobranca_do_meio:  # KAM-400: a do meio novo ainda vem a caminho

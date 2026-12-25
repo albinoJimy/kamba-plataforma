@@ -72,6 +72,8 @@ export class BaseFalsa {
   estado: Estado = { encomendas: new Map(), contas: [], tectos: new Map(), tectosManuais: new Map(), cobrancas: new Map(), factos: [] };
   /** Cada consulta, pelo nome da constante. */
   readonly consultas: string[] = [];
+  /** As cobranças de que a loja já confirmou uma parte (KAM-403). */
+  readonly comRecebido = new Set<string>();
   /** Os factos que entraram por transacção confirmada, para o `events_log` falso. */
   get eventos(): readonly string[] {
     const mapa: Readonly<Record<string, string>> = {
@@ -199,6 +201,17 @@ export class BaseFalsa {
           )
           .sort((a, b) => Date.parse(a.valid_until) - Date.parse(b.valid_until))
           .slice(0, Number(v[3]));
+      // Quando a loja respondeu, e quanto recebeu, sabe-o a base: aqui diz-se de fora (KAM-403).
+      case "SQL_DECLARACOES_POR_RESPONDER":
+        return [...e.cobrancas.values()].filter((c) => doTenant(c) && c.estado === "pendente_confirmacao").slice(0, Number(v[2]));
+      case "SQL_CONFIRMACAO_SEM_RESPOSTA": {
+        const c = e.cobrancas.get(String(v[0]));
+        const voltou = c?.estado === "pendente_confirmacao";
+        if (voltou) c.estado = "emitida";
+        return [{ voltou }];
+      }
+      case "SQL_COBRANCA_COM_RECEBIDO":
+        return [{ ha: this.comRecebido.has(String(v[0])) }];
       case "SQL_COBRANCAS_PAGAVEIS":
         return [...e.cobrancas.values()]
           .filter(

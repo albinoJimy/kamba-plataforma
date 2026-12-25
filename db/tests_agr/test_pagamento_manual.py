@@ -23,6 +23,7 @@ import ligacao as ligacao_mod
 
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
+from kamba_agr.tls import pagamentos_incompletos as incompletos  # noqa: E402
 from kamba_core import tenant_guard  # noqa: E402
 from tests import factories
 from tests.factories import TECTO_DO_NIVEL_ZERO
@@ -214,7 +215,9 @@ class TestONumerarioNaBase(_ComPedidoAEspera):
         errado = self.receber(lido.pendente, VALOR - 100, "wamid.engano")
         self.assertEqual((errado.decisao, errado.motivo), ("rejeita", "valor_nao_bate"))
         certo = self.receber(self.procurar().pendente)
-        self.assertEqual(certo, pm.Confirmacao("confirma", None, self.numero, False, True))
+        self.assertEqual(
+            certo, pm.Confirmacao("confirma", None, self.numero, False, True, estado="paga")
+        )
         self.assertEqual(self.procurar(), pm.NumerarioDoPedido(self.numero, None, pago=True))
 
     def test_com_paguei_a_accao_do_dono_fecha(self) -> None:
@@ -442,6 +445,28 @@ class TestAEntregaQuandoVoltaNaBase(_ComConversaDoDono):
         # A mensagem seguinte do dono nao o repete.
         self.assertEqual(self._entregar(), 0)
         self.assertEqual(self._respostas_publicadas(), 1)
+
+    def test_depois_do_silencio_o_dono_ainda_e_avisado_e_ainda_responde(self) -> None:
+        """KAM-403: a cobranca volta a por pagar as 23 horas, e o dono que so aparece depois tem de a poder decidir."""
+        pm.declarar(self.app, self.tenant, self.comprador, "wamid.paguei", None, self.agora)
+        self.semente.execute(
+            "UPDATE platform.manual_confirmations SET criado_at = criado_at - interval '23 hours' WHERE charge_id = %s",
+            (self.cobranca,),
+        )
+        cursor = self.cursor_papel("pay_encomendas", self.tenant)
+        cursor.execute("SELECT platform.confirmacao_manual_sem_resposta(%s)", (self.cobranca,))
+        self.assertTrue(cursor.fetchone()[0])
+        cursor.connection.commit()
+        self._abrir_a_janela()
+        self.assertEqual(self._entregar(), 0, "com a flag desligada, como antes")
+        self.assertEqual(pm.pendentes(self.app, self.tenant, self.dono, self.agora), [])
+        self.assertEqual(
+            pm.entregar_avisos(self.app, self.tenant, self.dono, self.agora, incompletos=True), 1
+        )
+        [pendente] = pm.pendentes(self.app, self.tenant, self.dono, self.agora, incompletos=True)
+        self.assertEqual(pendente.charge_id, self.cobranca)
+        self.assertTrue(incompletos.recusar(self.app, self.tenant, self.dono, self.cobranca, "wamid.nao"))
+        self.assertEqual(pm.pendentes(self.app, self.tenant, self.dono, self.agora, incompletos=True), [])
 
     def test_o_aviso_que_ja_saiu_nao_se_repete(self) -> None:
         self._abrir_a_janela()

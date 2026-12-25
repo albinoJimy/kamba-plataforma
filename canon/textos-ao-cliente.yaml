@@ -695,6 +695,83 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_NUMERARIO.numerario_entrega"
 
+  # KAM-403, proposta: o pagamento que nao fechou. So saem com KAMBA_PAGAMENTOS_INCOMPLETOS=ligada.
+  - id: evento_pagamento_recusado
+    linhas:
+      - "A loja diz que não recebeu o pagamento do pedido {numero_publico}."
+      - "Se já pagou, confirme se o dinheiro saiu mesmo, e fale com um colega da loja. Se não, pode pagar até {prazo}, sem fazer outro pedido."
+    accao_seguinte: "tentar outra vez no botão, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_POR_CONCLUIR.recusado"
+
+  - id: evento_pagamento_sem_resposta
+    linhas:
+      - "A loja ainda não confirmou o pagamento do pedido {numero_publico}."
+      - "Se já pagou, não pague outra vez: toque em «Já paguei», e peço de novo à loja que confirme. Se ainda não pagou, pode pagar até {prazo}."
+    accao_seguinte: "tocar em «Já paguei», ou tentar outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_POR_CONCLUIR.sem_resposta"
+
+  - id: evento_pagamento_parcial
+    linhas:
+      - "A loja recebeu só uma parte do pagamento do pedido {numero_publico}."
+      - "Valor recebido: {recebido}"
+      - "Valor em falta: {falta}"
+      - "Pode pagar o que falta até {prazo}."
+    accao_seguinte: "pagar o que falta, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_POR_CONCLUIR.parcial"
+
+  - id: evento_pagamento_ja_recebido
+    linhas:
+      - ""
+      - "A loja já tinha recebido {recebido}. Faltam {falta}."
+    parte_de: evento_pagamento_recusado
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTO_DO_JA_RECEBIDO"
+
+  - id: evento_expirado_ja_recebido
+    texto: "A loja já tinha recebido {recebido} deste pedido, e ficou registado que tem de lhe devolver esse valor."
+    accao_seguinte: "esperar que a loja devolva o valor, ou refazer o pedido no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTO_DO_RECEBIDO_DO_EXPIRADO"
+
+  - id: evento_expirado_quem_ja_pagou
+    texto: "Se já pagou, escreva «já paguei» antes de fazer outro pedido."
+    accao_seguinte: "escrever «já paguei», ou refazer o pedido"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTO_DE_QUEM_JA_PAGOU"
+
+  - id: vendedor_consulta_pagamento_recusado
+    texto: "A loja diz que não recebeu o pagamento deste pedido. Se já pagou, confirme se o dinheiro saiu mesmo, e fale com um colega da loja. Se não, pode tentar outra vez."
+    accao_seguinte: "tentar outra vez no botão, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_NA_CONSULTA.recusado"
+
+  - id: vendedor_consulta_pagamento_sem_resposta
+    texto: "A loja ainda não confirmou o pagamento deste pedido. Se já pagou, não pague outra vez: toque em «Já paguei», e peço de novo à loja que confirme."
+    accao_seguinte: "tocar em «Já paguei», ou tentar outra vez"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_NA_CONSULTA.sem_resposta"
+
+  - id: vendedor_consulta_pagamento_parcial
+    texto: "A loja recebeu só uma parte do pagamento deste pedido."
+    accao_seguinte: "pagar o que falta, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_NA_CONSULTA.parcial"
+
+  - id: vendedor_consulta_em_processamento
+    texto: "O pedido ainda está à espera do pagamento. Se já pagou, escreva «já paguei»: o pagamento fica em processamento, e aviso aqui quando houver resposta."
+    accao_seguinte: "escrever «já paguei», ou tocar em «Ver como pagar»"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_EM_CURSO.em_processamento"
+
+  - id: vendedor_consulta_em_verificacao
+    texto: "O pagamento deste pedido está em processamento: a loja ainda o está a confirmar. Aviso aqui quando ela responder, e não precisa de pagar outra vez."
+    accao_seguinte: "esperar pelo aviso da loja, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_EM_CURSO.em_verificacao"
+
   - id: vendedor_apresentacao_sem_nome
     texto: "Sou o assistente automático desta loja. Posso ajudar com produtos, preços e pedidos."
     accao_seguinte: "perguntar por produtos, preços ou pedidos"

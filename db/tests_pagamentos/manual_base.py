@@ -130,6 +130,7 @@ class ComConfirmacaoManual(ComLedger):
                 "refund_cases",
                 "payment_confirmers",
                 "payment_confirmer_requests",
+                "retained_payment_reviews",
                 "manual_confirmations",
             ):
                 # Um ensaio de descida recusada deixa a base abaixo da revisao que criou a tabela.

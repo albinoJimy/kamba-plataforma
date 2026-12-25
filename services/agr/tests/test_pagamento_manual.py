@@ -460,7 +460,7 @@ class TestAConfirmacao(_ComCursor):
 
     def test_confirma_fecha_a_accao(self) -> None:
         confirmacao, cursor = self._confirmar("confirma", None)
-        self.assertEqual(confirmacao, pm.Confirmacao("confirma", None, NUMERO))
+        self.assertEqual(confirmacao, pm.Confirmacao("confirma", None, NUMERO, estado="paga"))
         por_sql = dict(cursor.executados)
         self.assertEqual(por_sql[pm.SQL_MANUAL_CONFIRMAR], (COBRANCA, DONO, "wamid.D", 2_500_000))
         self.assertEqual(por_sql[pm.accoes.SQL_CONFIRMAR], (AGORA, TENANT, ACCAO, DONO, AGORA))
@@ -475,6 +475,10 @@ class TestAConfirmacao(_ComCursor):
             with self.subTest(decisao=decisao):
                 _confirmacao, cursor = self._confirmar(decisao, motivo)
                 self.assertNotIn(pm.accoes.SQL_CONFIRMAR, cursor.sqls())
+
+
+#: O fornecedor, o prazo e o que ja se recebeu: so contam com a flag do KAM-403.
+MANUAL = ("manual", AGORA, 0)
 
 
 class TestONumerario(_ComCursor):
@@ -531,7 +535,7 @@ class TestONumerario(_ComCursor):
         ):
             with self.subTest(cobranca=cobranca, encomenda=encomenda):
                 self.assertEqual(
-                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, accao)),
+                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, accao, *MANUAL)),
                     pm.NumerarioDoPedido(NUMERO, pm.Pendente(accao, COBRANCA, NUMERO, True)),
                 )
 
@@ -544,13 +548,13 @@ class TestONumerario(_ComCursor):
         ):
             with self.subTest(cobranca=cobranca, encomenda=encomenda):
                 self.assertEqual(
-                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, None)),
+                    self._procurar((COBRANCA, NUMERO, "cod", cobranca, encomenda, None, *MANUAL)),
                     pm.NumerarioDoPedido(NUMERO, None, pago=pago),
                 )
 
     def test_o_que_nao_e_numerario_nao_e_daqui(self) -> None:
         self.assertIsNone(self._procurar(None))
-        linha = (COBRANCA, NUMERO, "manual", "emitida", "aguarda_pagamento", None)
+        linha = (COBRANCA, NUMERO, "manual", "emitida", "aguarda_pagamento", None, *MANUAL)
         self.assertIsNone(self._procurar(linha))
 
     def test_sem_a_flag_a_porta_nem_le(self) -> None:
@@ -823,7 +827,7 @@ class TestAReferenciaDepoisDoQualPedido(unittest.TestCase):
     def test_a_flag_chega_ao_declarar(self) -> None:
         declaracoes = _Declaracoes(pm.Declaracao(pm.DECLARADO, NUMERO, ACCAO))
         self._turno(declaracoes, "ja paguei")
-        self.assertEqual(declaracoes.opcoes, [{"escolher_por_declarar": True, "com_prazo": False, "suprimido": None}])
+        self.assertEqual(declaracoes.opcoes, [{"escolher_por_declarar": True, "com_prazo": False, "incompletos": False, "suprimido": None}])
 
 
 # ------------------------------------------------------------ o dono confirma
@@ -1152,7 +1156,7 @@ class TestAEntregaQuandoVolta(_ComCursor):
         )
         self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 2)
         self.assertEqual(
-            dict(cursor.executados)[pm.SQL_AVISOS_DO_DONO], (TENANT, DONO, pm.TIPO_DA_ACCAO, 10)
+            dict(cursor.executados)[pm.SQL_AVISOS_DO_DONO], (TENANT, DONO, pm.TIPO_DA_ACCAO, False, 10)
         )
         self.assertEqual(
             [chave for _texto, chave, _agora in self.avisos],
@@ -1199,7 +1203,7 @@ class TestAPortaQuandoODonoEscreve(unittest.TestCase):
         chamadas: list[tuple] = []
         with mock.patch.object(pm, "entregar_avisos", lambda *a: chamadas.append(a[1:]) or 1):
             self.assertEqual(asyncio.run(porta.ao_dono_escrever(self._invocacao("dono"))), 1)
-        self.assertEqual(chamadas, [(TENANT, DONO, AGORA, 10, registos.append)])
+        self.assertEqual(chamadas, [(TENANT, DONO, AGORA, 10, registos.append, False)])
         self.assertEqual(registos, [pm.AVISO_ENTREGUE_QUANDO_VOLTA])
 
     def test_uma_falha_da_entrega_deixa_rasto(self) -> None:

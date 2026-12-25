@@ -148,6 +148,7 @@ from .tls import orcamento_tools
 from .tls import pagamento_manual
 from .tls.estado_da_venda import GuardaDoEstadoDaVenda
 from .tls.registo_da_segunda import PortaComRegisto
+from .tls.retidos import PortaComRetidos
 from .tls.segunda_pessoa import PortaComSegundaPessoa
 from .tls.embeddings import consulta_vectorial
 from .tls.get_store_info import executar_com_pontos
@@ -469,6 +470,10 @@ VARIAVEL_DA_ENTREGA = "KAMBA_ENTREGA_AO_DOMICILIO"
 #: paga em numerario sabe ate quando: so `ligada` o liga, **com a mesma flag no `pay`**, que e
 #: quem expira as cobrancas. Desligada por omissao.
 VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
+#: KAM-403. A loja recusa um pagamento ou recebe so uma parte, e o cliente sabe o que falta e como
+#: tentar outra vez: so `ligada` o liga, **com a mesma flag no `pay`**, e so com a do numerario,
+#: que e quem fecha os pedidos no prazo. Desligada por omissao.
+VARIAVEL_DOS_INCOMPLETOS = "KAMBA_PAGAMENTOS_INCOMPLETOS"
 #: KAM-398. O resumo final com as condicoes da loja, o «Alterar» e o «Refazer pedido»: so
 #: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
 #: prazo nao vem na proposta, e o resumo sai sem essa linha.
@@ -770,6 +775,8 @@ def main() -> int:
     )
     pontos = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_PONTOS, "") == "ligada"
     meios = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_MEIOS, "") == "ligada"
+    numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
+    incompletos = numerario and os.environ.get(VARIAVEL_DOS_INCOMPLETOS, "") == "ligada"
     revisao = carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_REVISAO, "") == "ligada"
 
     def aviso_ao_dono(motivo: str) -> None:
@@ -793,7 +800,8 @@ def main() -> int:
             # liga-se sempre, como o orcamento.
             **pagamento_manual.executores(
                 escolher_por_declarar=paguei_escolhe_o_pedido,
-                com_prazo=os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada",
+                com_prazo=numerario,
+                incompletos=incompletos,
                 aviso=aviso_ao_dono,
             ),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
@@ -1204,12 +1212,13 @@ def main() -> int:
     )
     # A cobranca de uma encomenda: para o consumidor de eventos (KAM-284) e para o «Retomar
     # pagamento» do Vendedor (KAM-409).
-    numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
     com_segunda_pessoa = os.environ.get(VARIAVEL_DA_SEGUNDA_PESSOA, "") == "ligada"
     encomendas_pelo_com = (
         None
         if cliente_do_com is None
-        else EncomendaPeloCom(cliente_do_com, numerario_com_prazo=numerario)
+        else EncomendaPeloCom(
+            cliente_do_com, numerario_com_prazo=numerario, incompletos=incompletos
+        )
     )
     portas_do_grafo = {
         "tools": tools,
@@ -1265,6 +1274,7 @@ def main() -> int:
             entrega_quando_volta=aviso_quando_volta,
             aviso_ao_dono=aviso_ao_dono,
             numerario=numerario,
+            incompletos=incompletos,
         ),
         # O limiar do `retrieve` e o do pontuador que o `search_catalog` usa.
         # Ligado o indice real (KAM-061), e o `LIMIAR_DO_RRF` de `tls/idx.py`, e
@@ -1310,13 +1320,13 @@ def main() -> int:
         # KAM-409 (a primeira tambem e do KAM-460: o «cancelar» diz que encomendas continuam). Sem COM ficam por ligar.
         "encomendas_abertas": None
         if cliente_do_com is None
-        else EncomendasAbertas(cliente_do_com),
+        else EncomendasAbertas(cliente_do_com, incompletos=incompletos),
         "encomenda_a_pagar": encomendas_pelo_com,
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
     if com_segunda_pessoa:
-        portas_do_grafo["pagamentos_manuais"] = PortaComRegisto(
-            PortaComSegundaPessoa(portas_do_grafo["pagamentos_manuais"])
+        portas_do_grafo["pagamentos_manuais"] = PortaComRetidos(
+            PortaComRegisto(PortaComSegundaPessoa(portas_do_grafo["pagamentos_manuais"]))
         )
     try:
         grafos_do_processo = compilar(
@@ -1421,6 +1431,10 @@ def main() -> int:
         pagamento_depois_do_registo=pagamento_depois_do_registo,
         meios=meios,
         revisao=revisao,
+        incompletos=incompletos,
+        ha_outro_meio=MeiosPeloCom(cliente_do_com).ha_outro
+        if meios and cliente_do_com is not None
+        else None,
         hnd=portas_do_grafo["hnd"],
         nota=_nota_do_hnd(credencial_do_hnd),
     )

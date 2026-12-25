@@ -260,6 +260,7 @@ def _ficam_por_dar(tipo: str) -> list[str]:
 
     A pergunta do artigo em falta e os dados para pagar so os da o aviso deles. O passo da
     preparacao, que pode ser o «pronto para levantar», so o substitui outro passo, ou o fim do pedido.
+    E o pagamento que nao fechou (KAM-403), so o pago, ou outro igual: nenhum outro diz quanto falta.
     """
     if tipo in ("order.cancelled", "order.expired"):
         return [TIPO_DA_FALTA]
@@ -268,6 +269,8 @@ def _ficam_por_dar(tipo: str) -> list[str]:
         ficam.append(TIPO_DA_PREPARACAO)
     if tipo not in TIPOS_DE_PAGO and not handlers.e_de_referencia(tipo):
         ficam += handlers.TIPOS_DA_REFERENCIA
+    if tipo not in (*TIPOS_DE_PAGO, *handlers.TIPOS_POR_CONCLUIR):
+        ficam += handlers.TIPOS_POR_CONCLUIR
     return ficam
 
 
@@ -343,6 +346,12 @@ def _reler(aviso: Aviso, encomenda: LeituraDaEncomenda | None, accoes_de: Accoes
     return accoes
 
 
+def _assunto(tipo: str) -> str:
+    if handlers.e_de_referencia(tipo):
+        return "referencia"
+    return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"
+
+
 def _encomenda(grupo: list[Aviso], ler: Ler) -> LeituraDaEncomenda | None:
     com_pedido = next((a.envelope for a in grupo if a.order_id and a.envelope is not None), None)
     return None if com_pedido is None else ler(com_pedido)
@@ -354,11 +363,12 @@ def _envio_do_pedido(
     envios: list[Envio] = []
     calados: list[tuple[Aviso, str]] = []
     encomenda = _encomenda(grupo, ler)
-    #: O que ja sai deste pedido. Os dados para pagar vao a parte: nenhum outro aviso os leva.
-    escolhidos: set[bool] = set()
+    #: O que ja sai deste pedido. Os dados para pagar, e o que falta pagar, vao a parte: nenhum
+    #: outro aviso os leva.
+    escolhidos: set[str] = set()
     for aviso in grupo:
-        da_referencia = handlers.e_de_referencia(aviso.tipo)
-        if da_referencia in escolhidos:
+        assunto = _assunto(aviso.tipo)
+        if assunto in escolhidos:
             calados.append((aviso, MOTIVO_SUBSTITUIDO))
             continue
         relido = _reler(aviso, encomenda, accoes_de)
@@ -369,7 +379,7 @@ def _envio_do_pedido(
             calados.append((aviso, MOTIVO_COM_O_COLEGA))
         else:
             envios.append(Envio(aviso, relido))
-            escolhidos.add(da_referencia)
+            escolhidos.add(assunto)
     return envios, calados
 
 
