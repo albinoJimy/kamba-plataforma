@@ -543,6 +543,12 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # numeracao fiscal (nao e factura). Vivem com a relacao e saem no
             # encerramento.
             _t("platform.quote_requests", pendencia=_RELACAO),
+            # KAM-412 (revisao dos indicadores de vendas). As contas de vendas da
+            # loja e o que nela se procurou: numeros, palavras do catalogo dela e
+            # `sku`, sem contacto, conversa nem turno. Saem no encerramento; os 36
+            # meses do 06 §9.3 cumpre-os antes o *job* `indicadores`.
+            _t("dat.agg_tenant_dia", pendencia=_RELACAO),
+            _t("dat.procura_dia", pendencia=_RELACAO),
             # KAM-121 (revisao do social do dono). O perfil de marca, o
             # calendario semanal e os itens dele: o que a loja diz de si e o
             # que o modulo `social` lhe propoe publicar. Nenhuma coluna de

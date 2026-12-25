@@ -184,7 +184,9 @@ TABELAS_LG = ("checkpoint_writes", "checkpoints")
 #: *gate* 6 exige-lhe RLS `FORCE` por si. As mensais nascem do *job* da
 #: retencao (KAM-071) e **nao** entram aqui: esta lista e o que a cadeia de
 #: revisoes cria.
-TABELAS_DAT = ("llm_call_log", "llm_call_log_default")
+#:
+#: KAM-412 (revisao dos indicadores de vendas): as contas por loja e o que se procurou.
+TABELAS_DAT = ("agg_tenant_dia", "llm_call_log", "llm_call_log_default", "procura_dia")
 
 #: As do `dat` que a **matriz de privilegios** cobre. A particao fica de fora, e
 #: por uma razao e nao por esquecimento: os `GRANT` da revisao `0023` sao todos
@@ -192,7 +194,7 @@ TABELAS_DAT = ("llm_call_log", "llm_call_log_default")
 #: que o `verificar_particoes` do *gate* 6 exige dela. Uma linha de matriz para
 #: uma relacao sem privilegios era uma matriz de zeros a afirmar o que o *gate* 6
 #: ja afirma.
-TABELAS_DAT_COM_MATRIZ = ("llm_call_log",)
+TABELAS_DAT_COM_MATRIZ = ("agg_tenant_dia", "llm_call_log", "procura_dia")
 
 #: KAM-047: as do esquema `servicos` (revisao `0025`). Constante propria pela
 #: mesma razao do `TABELAS_LG` e do `TABELAS_DAT` — vivem noutro esquema e quem

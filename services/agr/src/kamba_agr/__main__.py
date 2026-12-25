@@ -63,7 +63,7 @@ from kamba_core.destinos import (
     exigir_ambiente,
     ler_excepcao,
 )
-from kamba_core.logger import Logger, instalar
+from kamba_core.logger import Logger, codigo_com_classe, instalar
 from kamba_core.secrets import AMBIENTES, EnvSecretProvider, Secrets
 from kamba_core.storage import criar_storage_s3
 from kamba_core.storage import ler_config as ler_config_do_sto
@@ -157,6 +157,7 @@ from .tls.segunda_pessoa import PortaComSegundaPessoa
 from .tls.embeddings import consulta_vectorial
 from .tls.get_store_info import executar_com_pontos
 from .tls.idx import LIMIAR_DO_RRF, LigacaoVectorial, executores_do_idx
+from .tls.procura_do_dia import VARIAVEL_DOS_INDICADORES
 from .tls.com import (
     SEGREDO_DO_COM,
     VARIAVEL_DA_BASE as VARIAVEL_DO_COM,
@@ -824,6 +825,12 @@ def main() -> int:
             **executores_do_idx(
                 ligacao_vectorial,
                 esgotados_no_fim=os.environ.get(VARIAVEL_DOS_ESGOTADOS_NO_FIM, "") == "ligada",
+                # KAM-412: o que se procurou, sem o texto do cliente.
+                contar_procura=(
+                    (lambda erro: log.warn(outcome="procura_do_dia", error_code=codigo_com_classe("contagem_perdida", erro)))
+                    if os.environ.get(VARIAVEL_DOS_INDICADORES, "") == "ligada"
+                    else None
+                ),
             ),
             # KAM-397. A `get_store_info` que tambem le os pontos de levantamento.
             **({"get_store_info": executar_com_pontos} if pontos else {}),

@@ -105,6 +105,8 @@ items:
                   value: "http://worker-canal-hnd:3026"
                 - name: "KAMBA_IDENTIFICACAO_DO_CLIENTE"
                   value: "ligada"
+                - name: "KAMBA_INDICADORES"
+                  value: "ligada"
                 - name: "KAMBA_JORNADA_DO_VENDEDOR"
                   value: "ligada"
                 - name: "KAMBA_LLM_DIR"
