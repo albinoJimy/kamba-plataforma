@@ -1477,7 +1477,8 @@ confirmação ao cliente leva na mesma mensagem o que ele comprou, a entrega, o 
 
 **Limites:** fora da janela de 24 horas sai só o *template* `order_paid`, sem valores, ou nada enquanto ele não estiver aprovado. Um artigo
 em falta que se resolveu depois do pagamento continua na lista: o comprovativo prova o que se pagou nesse dia. Com o reembolso pedido ou
-feito, deixa de se mostrar. A nota ao colega corta aos 4 000 caracteres, e com vários comprovativos longos o fim pode ficar de fora.
+feito, deixa de se mostrar. A nota ao colega corta aos 4 000 caracteres, e com vários comprovativos longos o fim pode ficar de fora. Um
+aviso de pago que ficou por avisar cala-se quando outro do mesmo pedido chega ao cliente: o comprovativo pede-se na conversa.
 
 **O ponto de levantamento (KAM-397, atrás de `KAMBA_PONTOS_DE_LEVANTAMENTO`, desligada).** Quem decide é o COM, na
 mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:

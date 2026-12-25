@@ -371,13 +371,12 @@ TIPOS_DE_PAGO: Final = ("order.paid", "payment.confirmed", "payment.manual_confi
 TIPO_DO_COMPROVATIVO: Final = "order.paid"
 
 
-def _ficam_por_dar(tipo: str, comprovativo: bool = False) -> list[str]:
+def _ficam_por_dar(tipo: str) -> list[str]:
     """Os tipos que este aviso **nao** torna escusados, no mesmo pedido.
 
     A pergunta do artigo em falta e os dados para pagar so os da o aviso deles. O passo da
     preparacao, que pode ser o «pronto para levantar», so o substitui outro passo, ou o fim do pedido.
     E o pagamento que nao fechou (KAM-403), so o pago, ou outro igual: nenhum outro diz quanto falta.
-    Com o `comprovativo` da venda (KAM-407), o pago fica: nenhum outro aviso o leva.
     """
     if tipo in ("order.cancelled", "order.expired"):
         return [TIPO_DA_FALTA]
@@ -388,25 +387,14 @@ def _ficam_por_dar(tipo: str, comprovativo: bool = False) -> list[str]:
         ficam += handlers.TIPOS_DA_REFERENCIA
     if tipo not in (*TIPOS_DE_PAGO, *handlers.TIPOS_POR_CONCLUIR):
         ficam += handlers.TIPOS_POR_CONCLUIR
-    if comprovativo:
-        ficam.append(TIPO_DO_COMPROVATIVO)
     return ficam
 
 
-def saiu(
-    bd: Any,
-    *,
-    consumidor: str,
-    tenant_id: str,
-    event_id: str,
-    tipo: str,
-    order_id: str | None,
-    comprovativo: bool = False,
-) -> None:
+def saiu(bd: Any, *, consumidor: str, tenant_id: str, event_id: str, tipo: str, order_id: str | None) -> None:
     """Um aviso saiu: ele, e os que ele substitui, deixam de estar por dar."""
     bd.executar(SQL_MUDAR, (ENVIADO, MOTIVO_DA_VOLTA, tenant_id, consumidor, event_id, ENVIADO))
     if order_id is not None:
-        bd.executar(SQL_SUBSTITUIR, (tenant_id, consumidor, order_id, event_id, _ficam_por_dar(tipo, comprovativo)))
+        bd.executar(SQL_SUBSTITUIR, (tenant_id, consumidor, order_id, event_id, _ficam_por_dar(tipo)))
 
 
 def supressoes_de(bd: Any, *, consumidor: str, tenant_id: str, event_id: str) -> int:
