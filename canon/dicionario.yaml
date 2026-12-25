@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.244"
+versao_dicionario: "1.245"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -12818,6 +12818,7 @@ entradas:
       - "U"
       - "gen_random_uuid"
       - "random"
+      - "CHECK"
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Gerador do número"
