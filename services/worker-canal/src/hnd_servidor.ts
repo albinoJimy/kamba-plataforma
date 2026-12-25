@@ -119,6 +119,9 @@ export const ESPERA_POR_LIGACAO_MS = 1_000;
  */
 export const ESPERA_PELA_IDENTIDADE_MS = 3_000;
 
+/** Quanto a paragem espera pelas mensagens a meio, dentro dos 30 s que o Kubernetes dá. *Proposta*. */
+const ESPERA_NA_PARAGEM_MS = 8_000;
+
 const SEGREDO_DA_API = "agr_internal_token";
 /** A da entrada, so para o `POST /internal/handoff` (decisao «3A», KAM-333). */
 const SEGREDO_DA_ENTRADA = "hnd_internal_token";
@@ -221,13 +224,25 @@ async function enviarAviso(
   enviar: EnviarResposta,
   botoes: readonly BotaoDoAviso[] = [],
 ): Promise<Awaited<ReturnType<EnviarResposta>> | null> {
+  const pedido = await pedidoDoAviso(alvo, texto, chave, bd, botoes);
+  return pedido === null ? null : enviar(pedido);
+}
+
+/** O pedido ao `Saida` de um aviso do HND, ou `null` sem conversa. */
+async function pedidoDoAviso(
+  alvo: { readonly tenantId: string; readonly conversationId: string },
+  texto: string,
+  chave: string,
+  bd: ClienteSql,
+  botoes: readonly BotaoDoAviso[],
+): Promise<Parameters<EnviarResposta>[0] | null> {
   const { rows } = await bd.query<{ channel_id: string; phone_number_id: string; contact_id: string }>(
     SQL_CANAL_DA_CONVERSA,
     [alvo.tenantId, alvo.conversationId],
   );
   const canal = rows[0];
   if (canal === undefined) return null;
-  return enviar({
+  return {
     tenantId: alvo.tenantId,
     channelId: canal.channel_id,
     contactId: canal.contact_id,
@@ -239,7 +254,7 @@ async function enviarAviso(
         ? { tipo: "texto", texto }
         : { tipo: "botoes", texto, botoes: botoes.map((id) => ({ id, titulo: TITULOS_DOS_BOTOES[id] })) },
     doBot: false,
-  });
+  };
 }
 
 const chaveDaDegradacao = (conversationId: string, instante: number): string => `hnd:degradado:${conversationId}:${instante}`;
@@ -452,7 +467,7 @@ async function entregar(
   };
   if (await tentar()) return;
   try {
-    await p.fila.enfileirar(`mensagem:${m.chave}`, {
+    const nova = await p.fila.enfileirar(`mensagem:${m.chave}`, {
       tenant_id: m.tenantId,
       conversation_id: m.conversationId,
       texto: m.texto,
@@ -461,6 +476,8 @@ async function entregar(
       handoff_id: m.handoffId ?? null,
       desde,
     });
+    // Um *job* acabado com o mesmo id fica retido, e engole este.
+    if (!nova) p.log?.warn({ outcome: "mensagem_ja_na_fila", tenant_id: m.tenantId });
   } catch (erro) {
     p.log?.warn({ outcome: "mensagem_sem_fila", tenant_id: m.tenantId, error_code: codigoDoErro(erro) });
     if (!(await tentar())) p.log?.error({ outcome: "mensagem_esgotada", tenant_id: m.tenantId });
@@ -608,7 +625,11 @@ export const SQL_DESTRANCAR_RASCUNHO = `SELECT pg_advisory_unlock(hashtextextend
 export function montagem(
   pool: { connect(): Promise<Pick<pg.PoolClient, "release"> & pg.ClientBase> },
   p: Portas,
-): MontagemDoHnd & { readonly espelho: TratarDoEspelho } {
+): MontagemDoHnd & {
+  readonly espelho: TratarDoEspelho;
+  /** Espera pelas mensagens a meio, até `tectoMs`: antes de fechar a fila e as ligações. */
+  readonly acabar: (tectoMs: number) => Promise<void>;
+} {
   async function com<T>(tenantId: string, f: (m: ReturnType<typeof montar>) => Promise<T>): Promise<T> {
     const ligacao = await pool.connect();
     try {
@@ -620,6 +641,13 @@ export function montagem(
       ligacao.release(erro instanceof Error ? erro : true);
       throw erro;
     }
+  }
+  /** O que corre depois de responder: a paragem do processo espera por ele (KAM-487). */
+  const emCurso = new Set<Promise<void>>();
+  function seguir(trabalho: Promise<void>): Promise<void> {
+    const seguido = trabalho.finally(() => emCurso.delete(seguido));
+    emCurso.add(seguido);
+    return seguido;
   }
   /**
    * O `handoff_pedido` e a mensagem da passagem, **depois** de responder ao AGR (KAM-333,
@@ -635,7 +663,10 @@ export function montagem(
    * em `waiting`, mas fora do relógio das 24 h, que só pausa `humano`); revê-se com um
    * reconciliador de `waiting` com a conversa em `bot`, ou com a passagem por fila.
    */
-  async function depoisDeAberta(pedido: PedidoDaPassagem & { readonly mensagem?: string }, aberto: HandoffAberto) {
+  function depoisDeAberta(pedido: PedidoDaPassagem & { readonly mensagem?: string }, aberto: HandoffAberto): Promise<void> {
+    return seguir(mudarEDizer(pedido, aberto));
+  }
+  async function mudarEDizer(pedido: PedidoDaPassagem & { readonly mensagem?: string }, aberto: HandoffAberto) {
     // Duas tentativas: a primeira pode falhar so por esperar por uma ligacao livre (2 s).
     // Repetir e seguro, porque `humano + handoff_pedido` nao tem efeito.
     for (let tentativa = 1; tentativa <= 2; tentativa += 1) {
@@ -658,6 +689,9 @@ export function montagem(
     await entregar(devida, "mensagem_da_passagem", p, () => com(tenantId, (m) => mensagemDaPassagem(pedido, m.bd, enviar)));
   }
   return {
+    acabar: async (tectoMs) => {
+      await Promise.race([Promise.allSettled([...emCurso]), new Promise((r) => setTimeout(r, tectoMs).unref())]);
+    },
     credencial: () => p.cofre.get(SEGREDO_DA_API), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
     credencialDaEntrada: () => p.cofre.get(SEGREDO_DA_ENTRADA), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_ENTRADA deste ficheiro e a dona do nome; alcanca hnd_internal_token
     segredoDoBot: (t) => p.cofre.get(`chatwoot_bot_secret/${t}`), // kamba:secrets-inventory dinamico chatwoot_bot_secret, uma instancia por tenant
@@ -703,7 +737,7 @@ export function montagem(
         if (desfecho === "por_abrir") throw new ProvedorIndisponivelError("nota_por_abrir");
         return desfecho === "espelhada";
       }),
-    avisarPausa: async (alvo) => {
+    avisarPausa: (alvo) => seguir((async () => {
       const enviar = p.enviar;
       if (enviar === undefined) return;
       const { tenantId, conversationId } = alvo;
@@ -721,7 +755,7 @@ export function montagem(
       await entregar(devida, "aviso_da_degradacao", p, () =>
         com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, enviar, () => agora)),
       );
-    },
+    })()),
     ...(p.log === undefined ? {} : { log: p.log }),
   };
 }
@@ -899,7 +933,9 @@ async function repetirMensagem(
     return;
   }
   const botoes = (Array.isArray(carga.botoes) ? carga.botoes : []) as readonly BotaoDoAviso[];
-  const desfecho = await com(tenantId, async (m) => {
+  // A ligação devolve-se antes de enviar, que toma outra do mesmo conjunto: quatro repetições ao
+  // mesmo tempo com duas cada uma ocupavam-no todo, e uma passagem nova ficava sem ligação.
+  const lido = await com(tenantId, async (m) => {
     const { rows } = await m.bd.query<{ saiu: boolean; parou: boolean; passou: boolean }>(SQL_MENSAGEM_DISPENSADA, [
       tenantId,
       conversationId,
@@ -908,15 +944,19 @@ async function repetirMensagem(
       chave,
     ]);
     const motivo = (["parou", "saiu", "passou"] as const).find((k) => rows[0]?.[k] === true);
-    if (motivo !== undefined) return `dispensada_${motivo}`;
-    const r = await enviarAviso({ tenantId, conversationId }, corpo, chave, m.bd, enviar, botoes).catch((erro: unknown) => {
+    return motivo ?? (await pedidoDoAviso({ tenantId, conversationId }, corpo, chave, m.bd, botoes));
+  });
+  let desfecho: string;
+  if (typeof lido === "string") desfecho = `dispensada_${lido}`;
+  else {
+    const r = lido === null ? null : await enviar(lido).catch((erro: unknown) => {
       if (erro instanceof CanalSemCredencialError) return null;
       throw erro;
     });
-    if (r === null || !r.ok) return "recusada";
-    // A linha já existia e a Meta não chegou a responder: não se reenvia, e não se diz que saiu.
-    return r.repetido && r.wamid === null ? "por_confirmar" : "aceite";
-  });
+    // `por_confirmar`: a linha já existia e a Meta não chegou a responder. Não se reenvia, e não se diz que saiu.
+    if (r === null || !r.ok) desfecho = "recusada";
+    else desfecho = r.repetido && r.wamid === null ? "por_confirmar" : "aceite";
+  }
   const nivel = desfecho === "recusada" || desfecho === "por_confirmar" ? "warn" : "info";
   p.log?.[nivel]({ outcome: `mensagem_repetida_${desfecho}`, tenant_id: tenantId });
 }
@@ -1328,6 +1368,7 @@ async function principal(): Promise<void> {
   for (const sinal of ["SIGTERM", "SIGINT"] as const) process.on(sinal, () => paragem.abort());
   await new Promise<void>((pronto) => paragem.signal.addEventListener("abort", () => pronto(), { once: true }));
   servidor.close();
+  await montada.acabar(ESPERA_NA_PARAGEM_MS);
   await consumidor.fechar().catch(() => {});
   await fila.fechar().catch(() => {});
   await pool.end().catch(() => {});

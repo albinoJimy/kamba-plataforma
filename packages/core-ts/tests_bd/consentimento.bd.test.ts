@@ -725,6 +725,9 @@ describe("o consentimento contra a base", () => {
       await saida(conversa, contacto, chave, "sent", em(60_000));
       await prova(contacto, "marketing", false, em(-60_000));
       assert.deepEqual(await ler(null), { saiu: false, parou: false, passou: false });
+      // Um aviso da pausa numa conversa que um colega ja recebeu.
+      await admin.query("UPDATE platform.conversations SET mode = 'humano' WHERE id = $1", [conversa]);
+      assert.equal((await ler(null))?.passou, true);
       // A passagem aberta deve a mensagem mesmo a quem voltou a escrever; fechada, ja nao.
       await admin.query(
         `INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, status, motivo)
@@ -734,6 +737,13 @@ describe("o consentimento contra a base", () => {
       await admin.query("UPDATE platform.conversations SET last_inbound_at = $2 WHERE id = $1", [conversa, em(60_000)]);
       assert.equal((await ler(passagem))?.passou, false);
       assert.equal((await ler(null))?.passou, true);
+      // Quem respondeu pela app do WhatsApp nao deixa linha de saida.
+      const humano = "UPDATE platform.conversations SET last_human_activity_at = $2 WHERE id = $1";
+      await admin.query(humano, [conversa, em(-1)]);
+      assert.equal((await ler(passagem))?.passou, false);
+      await admin.query(humano, [conversa, em(1)]);
+      assert.equal((await ler(passagem))?.passou, true);
+      await admin.query("UPDATE platform.conversations SET last_human_activity_at = NULL WHERE id = $1", [conversa]);
       await admin.query("UPDATE platform.handoffs SET status = 'resumed', resumed_at = now() WHERE handoff_id = $1", [passagem]);
       assert.equal((await ler(passagem))?.passou, true);
       await saida(conversa, contacto, `colega:${conversa}`, "sent", em(60_000));

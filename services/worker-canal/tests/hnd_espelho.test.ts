@@ -714,12 +714,28 @@ test("a ultima tentativa de uma mensagem deixa um erro no registo (KAM-487)", ()
   const anotar = (nivel: string) => (c: { outcome: string; error_code?: string }) => linhas.push([nivel, c.outcome, c.error_code]);
   const aoFalhar = aoFalharNaFila({ warn: anotar("warn"), error: anotar("error") } as never);
   aoFalhar("mensagem/hnd/h-1/msg", TENTATIVAS - 1, new Error("timeout exceeded when trying to connect"));
+  // O `pg-pool` da-o a uma ligacao nova que nao abre a tempo.
+  aoFalhar("mensagem/hnd/h-1/msg", 1, new Error("Connection terminated due to connection timeout"));
   aoFalhar("mensagem/hnd/h-1/msg", TENTATIVAS, new TypeError("segredo"));
   aoFalhar("espelho/wamid", TENTATIVAS, new Error("x"));
   assert.deepEqual(linhas, [
+    ["warn", "espelho_tentativa_falhou", "mensagem:sem_ligacao_a_base"],
     ["warn", "espelho_tentativa_falhou", "mensagem:sem_ligacao_a_base"],
     ["warn", "espelho_tentativa_falhou", "mensagem:TypeError"],
     ["error", "mensagem_esgotada", undefined],
     ["warn", "espelho_tentativa_falhou", "espelho:Error"],
   ]);
+});
+
+test("a repeticao larga a ligacao antes de enviar (KAM-487)", async () => {
+  let presas = 0;
+  const bd = { query: async (sql: string) => ({ rows: sql === SQL_MENSAGEM_DISPENSADA ? [] : [{ channel_id: "c", phone_number_id: "p", contact_id: C }] }) };
+  const com = (async (_t: string, f: (x: never) => Promise<unknown>) => {
+    presas += 1;
+    return f({ bd } as never).finally(() => (presas -= 1));
+  }) as never;
+  let noEnvio = -1;
+  const enviar = async () => ((noEnvio = presas), { ok: true, wamid: "w", repetido: false }) as never;
+  await tratarDoEspelho("mensagem/x", DEVIDA, com, { enviar });
+  assert.equal(noEnvio, 0);
 });

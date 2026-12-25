@@ -270,8 +270,9 @@ export const SQL_REPETICAO_DISPENSADA = `
  *
  * - `saiu`: outra mensagem já chegou à conversa (um colega que respondeu, o aviso da pausa);
  * - `parou`: o contacto disse «PARAR»;
- * - `passou`: a passagem que ela anuncia (`$4`) já fechou; sem passagem, o cliente já voltou a
- *   escrever, e quem lhe responde é o gate ou o assistente.
+ * - `passou`: a passagem que ela anuncia (`$4`) já fechou, ou alguém da loja já falou (também pela app
+ *   do WhatsApp, que não deixa linha de saída); sem passagem, o cliente já voltou a escrever, e quem
+ *   lhe responde é o gate ou o assistente, ou a conversa já está com um colega.
  */
 export const SQL_MENSAGEM_DISPENSADA = `
   SELECT EXISTS (
@@ -284,8 +285,8 @@ export const SQL_MENSAGEM_DISPENSADA = `
             WHERE e.tenant_id = c.tenant_id AND e.contact_id = c.contact_id
               AND e.purpose = 'marketing' AND NOT e.accepted AND e.registado_em >= $3
          ) AS parou,
-         CASE WHEN $4::text IS NULL THEN coalesce(c.last_inbound_at > $3, false)
-              ELSE NOT EXISTS (
+         CASE WHEN $4::text IS NULL THEN c.mode = 'humano' OR coalesce(c.last_inbound_at > $3, false)
+              ELSE coalesce(c.last_human_activity_at >= $3, false) OR NOT EXISTS (
                 SELECT 1 FROM platform.handoffs h
                  WHERE h.tenant_id = c.tenant_id AND h.handoff_id = $4 AND h.status IN ('waiting', 'degraded')
               ) END AS passou

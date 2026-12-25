@@ -256,7 +256,7 @@ test("sem conversa, o aviso da degradacao nao se envia (KAM-333)", async () => {
 });
 
 // KAM-487: em staging, a 2026-12-25, a mensagem levantou uma vez e o cliente ficou sem nada.
-async function comAMensagemAFalhar(erro: Error, filaEmBaixo = false) {
+async function comAMensagemAFalhar(erro: Error, filaEmBaixo = false, motivo = "handoff_degradado") {
   const { cliente } = ligacao();
   const original = cliente.query.bind(cliente) as (t: string) => Promise<unknown>;
   (cliente as unknown as { query: (t: string) => Promise<unknown> }).query = (t: string) =>
@@ -284,7 +284,7 @@ async function comAMensagemAFalhar(erro: Error, filaEmBaixo = false) {
     },
   };
   const m = montagem({ connect: async () => cliente }, p);
-  await m.avisarPausa!({ tenantId: T, conversationId: V, motivo: "handoff_degradado" } as never);
+  await m.avisarPausa!({ tenantId: T, conversationId: V, motivo } as never);
   return { jobs, linhas, chaves };
 }
 
@@ -353,4 +353,36 @@ test("o «humano a caminho» que levanta fica na fila com a passagem e o texto d
   assert.equal(id, `mensagem:hnd:${PEDIDO.handoffId}:msg`);
   assert.equal(carga.handoff_id, PEDIDO.handoffId);
   assert.equal(carga.texto, "Vou passar.");
+});
+
+test("a pausa por abuso leva a mesma chave na fila e na primeira tentativa (KAM-487)", async () => {
+  const r = await comAMensagemAFalhar(new Error("rede"), false, "abuso");
+  assert.match(r.chaves[0] ?? "", /^hnd:abuso:/);
+  assert.deepEqual(r.jobs.map((j) => j.carga.chave), r.chaves);
+});
+
+test("a paragem espera pela mensagem que esta a meio, e so ate ao tecto (KAM-487)", async () => {
+  const { cliente } = ligacao();
+  const original = cliente.query.bind(cliente) as (t: string) => Promise<unknown>;
+  (cliente as unknown as { query: (t: string) => Promise<unknown> }).query = (t: string) =>
+    t.includes("tc.phone_number_id") ? Promise.resolve({ rows: [{ channel_id: "c", phone_number_id: "p", contact_id: "k" }] }) : original(t);
+  let largar!: () => void;
+  let saiu = false;
+  const espera = new Promise<void>((r) => (largar = r));
+  const m = montagem({ connect: async () => cliente }, {
+    ...portas().p,
+    enviar: async () => {
+      await espera;
+      saiu = true;
+      return { ok: true } as never;
+    },
+  });
+  void m.avisarPausa!({ tenantId: T, conversationId: V, motivo: "abuso" } as never);
+  const vivo = setTimeout(() => {}, 5_000);
+  await m.acabar(20);
+  assert.equal(saiu, false);
+  setTimeout(largar, 20);
+  await m.acabar(4_000);
+  clearTimeout(vivo);
+  assert.equal(saiu, true);
 });
