@@ -2,7 +2,7 @@
  * O que os ficheiros de rotas da API interna partilham (KAM-431).
  *
  * Cada assunto tem o seu ficheiro — `carrinhos.ts`, `catalogo.ts`, `clientes.ts`, `devolucoes.ts`, `dia.ts`, `encomendas.ts`,
- * `entregas.ts`, `levantamento.ts`, `loja.ts`, `preparacao.ts` e `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
+ * `entregas.ts`, `indicadores.ts`, `levantamento.ts`, `loja.ts`, `preparacao.ts` e `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
  * autenticado e o corpo já lido, e devolve um **resultado**, nunca uma
  * `Response`. A credencial, o `tenant_id`, o tecto do corpo e a tradução do
  * código para o estado HTTP ficam no `interna.ts`, uma vez para todas.
@@ -24,6 +24,7 @@ import type { OperacoesDoCancelamento } from "../cancelamento/index.ts";
 import type { OperacoesDaPreparacao } from "../preparacao/index.ts";
 import type { OperacoesDaSaida } from "../saida/index.ts";
 import type { OperacoesDoDia } from "../dia/index.ts";
+import type { OperacoesDosIndicadores } from "../indicadores/index.ts";
 import type { OperacoesDasMoradas, RecusaDaMorada } from "../moradas/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
@@ -59,6 +60,8 @@ export interface DependenciasDaApi {
   readonly cancelamento?: OperacoesDoCancelamento | undefined;
   /** KAM-410: o painel do dia. Ausente com a flag desligada, e a rota dá 501. */
   readonly dia?: OperacoesDoDia | undefined;
+  /** KAM-412: os indicadores de vendas. Ausente com a flag desligada, e a rota dá 501. */
+  readonly indicadores?: OperacoesDosIndicadores | undefined;
   /** KAM-395: a morada de uma entrega. Ausente com a flag desligada, e a rota dá 501. */
   readonly moradas?: OperacoesDasMoradas | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e as duas rotas dão 501. */

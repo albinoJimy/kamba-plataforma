@@ -459,6 +459,10 @@ REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
 SAIDA_NO_COM = "services/com/src/saida"
 SAIDA_NO_AGR = "services/agr/src/kamba_agr/tls/saida_da_encomenda.py"
 CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
+#: KAM-412: os indicadores de vendas e o que se procurou.
+REV_INDICADORES = _revisao_por_glob("*_indicadores_de_vendas.py")
+INDICADORES_NO_COM = "services/com/src/indicadores"
+PROCURA_NO_AGR = "services/agr/src/kamba_agr/tls/procura_do_dia.py"
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 #: KAM-495: as confirmacoes que a KAMBA parou.
 REV_PARADAS = _revisao_por_glob("*_parar_confirmacoes.py")
@@ -471,6 +475,7 @@ PAGAMENTO_NO_PAINEL = "services/agr/src/kamba_agr/tls/pagamento_no_painel.py"
 #: KAM-475: os avisos ao cliente que ficam por dar.
 GUARDADOS_NO_AGR = "services/agr/src/kamba_agr/eventos/guardados.py"
 CONSUMO_NO_AGR = "services/agr/src/kamba_agr/eventos/consumo.py"
+ESPERA_NO_AGR = "services/agr/src/kamba_agr/eventos/espera.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -10034,6 +10039,21 @@ export const MOVER_MORADAS =""",
      "        if (por_responder or conversa.resposta_por_entregar) and ",
      "        if False and ",
      AGR_UNIT),
+    # `test_a_sequencia_de_staging_nao_chega_aos_dez_minutos` (KAM-492).
+    ("espera pela resposta: a volta seguinte chega aos dez minutos", ESPERA_NO_AGR,
+     " if ate < TECTO_DA_ESPERA_S",
+     "",
+     AGR_UNIT),
+    # `test_uma_resposta_nova_por_volta_nao_prolonga_a_espera`.
+    ("espera pela resposta: cada volta recomeca a conta", ESPERA_NO_AGR,
+     "        if agora - VALIDADE_S <= inicio <= agora + VOLTAS_S[0]:\n",
+     "        if False:\n",
+     AGR_UNIT),
+    # `test_uma_espera_nao_gasta_tentativas_e_a_falha_seguinte_gasta`.
+    ("espera pela resposta: a ponte conta-a como tentativa", "packages/core-ts/src/eventos/ponte.ts",
+     "    if (!(erro instanceof EsperarError)) throw erro;\n",
+     "    throw erro;\n",
+     CONSUMO),
     # `test_a_nota_da_referencia_nao_leva_os_numeros`.
     ("avisos guardados: a nota leva a referencia", GUARDADOS_NO_AGR,
      "    if handlers.e_de_referencia(aviso.tipo):\n",
@@ -10851,6 +10871,69 @@ export const MOVER_MORADAS =""",
     ("ficha: oferece os detalhes a quem os esta a ler", FICHA_NO_AGR,
      "ha = _da_ficha(facts) and not tocou_em(estado, PREFIXO_DE_DETALHES)",
      "ha = _da_ficha(facts)",
+     AGR_UNIT),
+    # ------------------------------ KAM-412 (indicadores de vendas)
+    #
+    # `test_uma_palavra_so_de_algarismos_ou_com_espacos_nao_se_guarda`.
+    ("indicadores: a tabela aceita um telefone", REV_INDICADORES,
+     " AND chave ~ '[a-z]'\n", "\n",
+     "tests"),
+    # `test_a_volta_nao_le_o_que_o_cliente_escreveu`.
+    ("indicadores: a volta le o texto do cliente", REV_INDICADORES,
+     'DA_MENSAGEM = ("tenant_id", "contact_id", "canal", "criado_at")',
+     'DA_MENSAGEM = ("tenant_id", "contact_id", "canal", "criado_at", "texto")',
+     "tests"),
+    # `test_a_loja_ao_lado_nao_entra_nas_contas_nem_na_leitura`: a volta passa por cima da RLS.
+    ("indicadores: as encomendas de todas as lojas", f"{INDICADORES_NO_COM}/consultas.ts",
+     "ON f.de = o.contact_id\n   WHERE tenant_id = $1 AND deleted_at",
+     "ON f.de = o.contact_id\n   WHERE deleted_at",
+     "tests_entrada"),
+    # `test_um_dia_contra_contas_feitas_a_mao`, nas tres seguintes.
+    ("indicadores: o dono conta como cliente", f"{INDICADORES_NO_COM}/consultas.ts",
+     "WHERE id = $1 AND owner_contact_id IS NOT NULL",
+     "WHERE id = $1 AND owner_contact_id IS NULL",
+     "tests_entrada"),
+    ("indicadores: o dia e o do UTC", f"{INDICADORES_NO_COM}/consultas.ts",
+     "(dia + 1)::timestamp AT TIME ZONE 'Africa/Luanda' AS ate",
+     "(dia + 1)::timestamp AT TIME ZONE 'UTC' AS ate",
+     "tests_entrada"),
+    ("indicadores: um carrinho aberto e um abandonado", f"{INDICADORES_NO_COM}/consultas.ts",
+     "(x.estado = 'aberto' AND x.expira_at <= now())",
+     "(x.estado = 'aberto')",
+     "tests_entrada"),
+    # `test_duas_fichas_fundidas_sao_uma_pessoa`.
+    ("indicadores: duas fichas da mesma pessoa contam duas", f"{INDICADORES_NO_COM}/consultas.ts",
+     "SELECT de, para FROM jsonb_to_recordset($4::jsonb) AS f(de uuid, para uuid)",
+     "SELECT de, para FROM jsonb_to_recordset($4::jsonb) AS f(de uuid, para uuid) WHERE false",
+     "tests_entrada"),
+    # `test_o_que_nao_se_sabe_e_nulo_e_o_que_se_sabe_e_zero`.
+    ("indicadores: o que nao se sabe e zero", f"{INDICADORES_NO_COM}/consultas.ts",
+     "CASE WHEN d.conversas <= l.dia THEN v.n END, CASE WHEN d.conversas <= l.dia THEN d.conversas END",
+     "coalesce(CASE WHEN d.conversas <= l.dia THEN v.n END, 0), coalesce(CASE WHEN d.conversas <= l.dia THEN d.conversas END, l.dia)",
+     "tests_entrada"),
+    # `test_so_o_dono_e_a_operacao_leem_e_so_com_a_flag`.
+    ("indicadores: o assistente le as contas", f"{INDICADORES_NO_COM}/index.ts",
+     'if (actor.kind !== "dono" && actor.kind !== "ops") return erro("VALIDATION_ERROR");\n',
+     "void actor;\n",
+     "tests_entrada"),
+    # `test_so_fica_o_que_ja_esta_no_catalogo`: era guardar o nome e o bairro de quem escreveu.
+    ("procura do dia: guarda qualquer palavra", PROCURA_NO_AGR,
+     "            AND EXISTS (\n                SELECT 1 FROM idx.search_doc d",
+     "            AND NOT EXISTS (\n                SELECT 1 FROM idx.search_doc d WHERE false) OR EXISTS (\n"
+     "                SELECT 1 FROM idx.search_doc d",
+     PRODUTOS),
+    # `test_o_dono_e_o_ensaio_da_loja_nao_contam`.
+    ("procura do dia: o dono conta", PROCURA_NO_AGR,
+     "     AND t.owner_contact_id IS DISTINCT FROM %s::uuid\n",
+     "     AND (t.owner_contact_id IS DISTINCT FROM %s::uuid OR true)\n",
+     PRODUTOS),
+    # `test_um_numero_um_correio_e_uma_letra_solta_nunca_chegam_a_consulta`.
+    ("procura do dia: um telefone passa por palavra", PROCURA_NO_AGR,
+     'r"(?=[^a-z]*[a-z])[a-z0-9-]{3,24}"', 'r"[a-z0-9-]{3,24}"',
+     AGR_UNIT),
+    # `test_ver_mais_desligada_ou_sem_tempo_nao_contam`.
+    ("procura do dia: ver mais conta outra vez", "services/agr/src/kamba_agr/tls/idx.py",
+     '        and not (pedido.paginacao or {}).get("cursor")\n', "",
      AGR_UNIT),
     # ------------------------------ KAM-393 (carrinho guardado)
     #
@@ -12588,11 +12671,15 @@ MODULOS_DO_AGR_UNIT = (
     "test_pagamentos_incompletos",
     # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.
     "test_comprovativo_da_venda",
+    # KAM-412: idem, para as mutacoes `procura do dia:` do AGR.
+    "test_procura_do_dia",
     # KAM-394: idem, para as mutacoes `dados do cliente:` do AGR. A noite de 2026-12-25 deu quatro vivas.
     "test_dados_do_cliente",
     "test_minimizacao",
     # KAM-481: idem, para as cinco do turno sem texto.
     "test_mensagem_sem_texto",
+    # KAM-492: idem, para as mutacoes `espera pela resposta:` do AGR.
+    "test_espera_pela_resposta",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:

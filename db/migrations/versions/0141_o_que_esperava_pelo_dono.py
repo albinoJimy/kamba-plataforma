@@ -48,7 +48,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0141"
-down_revision = "0139"
+down_revision = "0140"
 branch_labels = None
 depends_on = None
 # So muda corpos de funcoes: a versao anterior da aplicacao chama-as da mesma forma, e os motivos que devolvem ja os conhece.

@@ -71,6 +71,7 @@ from __future__ import annotations
 import functools
 import re
 import time
+from collections.abc import Callable
 from typing import Any, Final
 
 from kamba_core.idx import pesquisa
@@ -80,6 +81,7 @@ from kamba_core.idx.metricas import METRICAS as METRICAS_DO_IDX
 from .erros import VALIDATION_ERROR
 from .especificacoes import ErroDeBackend, Pedido, Resposta
 from .get_store_info import _e_cancelamento
+from .procura_do_dia import TECTO_MS, contar
 
 #: O limiar do `retrieve` contra o `score` normalizado deste modulo. *Proposta*;
 #: calibra-se no KAM-064 (ver a nota do modulo).
@@ -159,6 +161,7 @@ def executar(
     *,
     esgotados_no_fim: bool = False,
     com_filtros: bool = False,
+    contar_procura: Callable[[str], None] | None = None,
 ) -> Resposta:
     """`search_catalog(query, filtros)`: ate tres candidatos, com `score` em [0, 1].
 
@@ -175,6 +178,10 @@ def executar(
 
     Com `esgotados_no_fim` (KAM-390), um esgotado so sai se os disponiveis nao
     encherem a resposta, ou se for o que melhor casa com a pergunta.
+
+    Com `contar_procura` (KAM-412), a pesquisa soma ao que se procurou na loja
+    (`procura_do_dia`), e e ele quem recebe o nome do erro de uma contagem
+    perdida. Um «ver mais» e a mesma pesquisa e nao soma outra vez.
     """
     if pedido.ligacao is None:
         raise RuntimeError(
@@ -293,6 +300,21 @@ def executar(
     pergunta = pergunta_da_normalizacao(procura.normalizacao)
     if pergunta is not None:
         dados["pergunta"] = pergunta
+    # So com tempo de sobra: uma contagem nao gasta o fim do tecto da tool.
+    if (
+        contar_procura is not None
+        and procura.normalizacao is not None
+        and not (pedido.paginacao or {}).get("cursor")
+        and pedido.timeout_ms - (time.perf_counter() - inicio) * 1_000 > 2 * TECTO_MS
+    ):
+        contar(
+            pedido,
+            procura.normalizacao.q_norm,
+            # Com estas perguntas o `retrieve` larga os candidatos, e o cliente ve so a pergunta.
+            () if pergunta in ("TERMO_AMBIGUO", "MOEDA_ESTRANGEIRA")
+            else (str(c["sku"]) for c in candidatos if c["score"] >= LIMIAR_DO_RRF),
+            contar_procura,
+        )
     return Resposta(data=dados)
 
 
@@ -327,13 +349,18 @@ def executores_do_idx(
     *,
     esgotados_no_fim: bool = False,
     com_filtros: bool = False,
+    contar_procura: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """O executor do `search_catalog`, pelo nome canonico da tool."""
-    if ligacao is None and not esgotados_no_fim and not com_filtros:
+    if ligacao is None and not esgotados_no_fim and not com_filtros and contar_procura is None:
         return {"search_catalog": executar}
     return {
         "search_catalog": functools.partial(
-            executar, ligacao=ligacao, esgotados_no_fim=esgotados_no_fim, com_filtros=com_filtros
+            executar,
+            ligacao=ligacao,
+            esgotados_no_fim=esgotados_no_fim,
+            com_filtros=com_filtros,
+            contar_procura=contar_procura,
         )
     }
 
