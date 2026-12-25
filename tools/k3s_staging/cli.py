@@ -15,7 +15,8 @@ from . import (
     aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, cancelar,
     cancelar_encomenda, carrinho, carrinho_guardado, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
-    expirados_juntos, ficha, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint,
+    expirados_juntos, ficha, fichas_juntas, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento,
+    lint,
     lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
     saida_e_entrega, segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
 )
@@ -101,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     g = comandos.add_parser("avisos-guardados", help="o aviso que espera pelo colega em staging, no no: medicao, nao gate (KAM-475)")
     jornada.argumentos(g)
     e = comandos.add_parser("expirados-juntos", help="varios pedidos que expiram dao um so aviso em staging, no no: medicao, nao gate (KAM-477)")
+    expirados_juntos.argumentos(e)
+    e = comandos.add_parser("fichas-juntas", help="um pedido depois de a ficha do cliente se fundir com outra em staging, no no: medicao, nao gate (KAM-482)")
     jornada.argumentos(e)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
@@ -205,6 +208,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_guardados.comando(raiz, opcoes)
         if opcoes.comando == "expirados-juntos":
             return expirados_juntos.comando(raiz, opcoes)
+        if opcoes.comando == "fichas-juntas":
+            return fichas_juntas.comando(raiz, opcoes)
         if opcoes.comando == "estado-da-venda":
             return estado_da_venda.comando(raiz, opcoes)
         if opcoes.comando == "avisos-ao-dono":
