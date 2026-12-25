@@ -12409,6 +12409,74 @@ MODULOS_DO_AGR_UNIT = (
     "test_pagamentos_incompletos",
     # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.
     "test_comprovativo_da_venda",
+    # KAM-394: idem, para as mutacoes `dados do cliente:` do AGR. A noite de 2026-12-25 deu quatro vivas.
+    "test_dados_do_cliente",
+    "test_minimizacao",
+    # KAM-481: idem, para as cinco do turno sem texto.
+    "test_mensagem_sem_texto",
+)
+
+#: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
+#: o `test_toda_a_bateria_do_agr_esta_numa_das_listas` recusa a que ninguem decidiu. A lista de cima era a
+#: unica, e uma bateria esquecida so se via de noite, com as mutacoes dela vivas (KAM-143, dez vezes).
+FORA_DO_AGR_UNIT = (
+    "test_admissao",
+    "test_arranque",
+    "test_arranque_validacao",
+    "test_carrinho_de_varias_linhas",
+    "test_catalogo_dono",
+    "test_com",
+    "test_contexto",
+    "test_degradacao",
+    "test_descodificador",
+    "test_dono",
+    "test_embeddings_arquitectura",
+    "test_entrada_da_foto",
+    "test_esqueleto",
+    "test_estado",
+    "test_fluxo_da_conversa",
+    "test_foto_do_dono",
+    "test_foto_do_painel",
+    "test_foto_sem_tomada",
+    "test_fotos_nao_coalescem",
+    "test_golden",
+    "test_golden_dono",
+    "test_healthz",
+    "test_idx",
+    "test_idx_embeddings",
+    "test_imagem",
+    "test_imagem_do_produto",
+    "test_invariantes_do_cliente",
+    "test_isolamento",
+    "test_jornada_do_vendedor",
+    "test_ligacao",
+    "test_llm_destinos",
+    "test_llm_screening",
+    "test_mensagens",
+    "test_metricas",
+    "test_modulos_desligados",
+    "test_nome_na_saida",
+    "test_nome_pelo_chat",
+    "test_orcamento_grafos",
+    "test_queda_do_carrinho",
+    "test_redteam",
+    "test_registo_com_categoria",
+    "test_regra_de_dois",
+    "test_retencao_diaria",
+    "test_screening_pelo_com",
+    "test_servicos",
+    "test_social_aprovacao",
+    "test_social_arte",
+    "test_social_dono",
+    "test_social_painel",
+    "test_submit_quote_screening",
+    "test_subscricoes_0052",
+    "test_tectos_por_tool",
+    "test_tomada_largada",
+    "test_turno",
+    "test_vagas_do_pool",
+    "test_visao_do_catalogo",
+    "test_volta_depois_da_retencao",
 )
 
 
@@ -12434,7 +12502,7 @@ def _gate_do_agr(copia: Path) -> tuple[int, str]:
         ),
     )
     r = subprocess.run(
-        [PY, "-m", "unittest", *MODULOS_DO_AGR_UNIT],
+        [PY, "-m", "unittest", "-f", *MODULOS_DO_AGR_UNIT],  # como no `KAMBA_PARAR_NA_PRIMEIRA`
         cwd=copia,
         capture_output=True,
         text=True,
@@ -12509,7 +12577,13 @@ def _gate(copia: Path, suite: str) -> tuple[int, str]:
         text=True,
         encoding="utf-8",
         errors="replace",
-        env=dict(os.environ, KAMBA_RAIZ_NODE_MODULES=str(RAIZ), PYTHONPATH=pythonpath),
+        env=dict(
+            os.environ,
+            KAMBA_RAIZ_NODE_MODULES=str(RAIZ),
+            PYTHONPATH=pythonpath,
+            # Uma falha chega para a mutacao ser apanhada; a que sobrevive corre a suite toda na mesma.
+            KAMBA_PARAR_NA_PRIMEIRA="1",
+        ),
     )
     return r.returncode, r.stdout + r.stderr
 
