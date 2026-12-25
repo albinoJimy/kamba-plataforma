@@ -181,7 +181,7 @@ class No:
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
         exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO  # noqa: S102 - o guiao e nosso
              + avisos_ao_dono.MEDICAO, espaco)
-        espaco.update(flag_do_pod=lambda *_: self.flag, no_com=lambda *_, **__: None)
+        espaco.update(recuperar_o_dono=lambda: None, flag_do_pod=lambda *_: self.flag, no_com=lambda *_, **__: None)
         try:
             espaco["medir_os_avisos_ao_dono"]()
         except Falhou:

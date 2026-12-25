@@ -148,7 +148,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("carrinho: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
-    texto = texto.replace(conversa.LACO_DO_G2, "    medir_o_carrinho()\n")
+    texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        medir_o_carrinho()\n")
     # A `stock` primeiro: as chamadas do painel ao COM sao as dela, e o ACTOR daqui fica por cima.
     return texto.replace(conversa.ANCORA, stock.MEDICAO + MEDICAO + "\n\n" + conversa.ANCORA)
 

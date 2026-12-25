@@ -286,6 +286,92 @@ class a_repor:
         return False
 '''
 
+#: Usa o que o CORPO define, e por isso so se chama depois dele.
+DESVIO = r'''
+def dono_verdadeiro():
+    """Quem e o dono, dito por quem confirma pagamentos: e o que resta se um processo morrer com o papel desviado (KAM-493)."""
+    linhas = sql("/*q:confirmador*/ SELECT contact_id FROM platform.payment_confirmers WHERE tenant_id = '%s' AND ativo "
+                 "AND papel = 'dono';" % TENANT)
+    if len(linhas) != 1:
+        raise Falhou("inconclusivo: a loja tem %d confirmadores com papel de dono, e nao se sabe a quem o devolver" % len(linhas))
+    return linhas[0][0]
+
+
+def tem_o_papel(contacto):
+    """So ele, e tambem e o dono que a loja diz ter."""
+    return sql("/*q:papel*/ SELECT k.contact_id FROM platform.contacts k JOIN platform.tenants t ON t.id = k.tenant_id "
+               "AND t.owner_contact_id = k.contact_id WHERE k.tenant_id = '%s' AND k.papel = 'dono';" % TENANT) == [[contacto]]
+
+
+def passar_o_papel(contacto):
+    """Tira o papel a quem o tem e da-o a este, numa transaccao. O `papel_mudou_at` nao se toca: bloqueia accoes do dono."""
+    sql("/*q:passar*/ BEGIN; UPDATE platform.contacts SET papel = 'cliente' WHERE tenant_id = '%s' AND papel = 'dono'; "
+        "UPDATE platform.contacts SET papel = 'dono' WHERE tenant_id = '%s' AND contact_id = '%s'; "
+        "UPDATE platform.tenants SET owner_contact_id = '%s' WHERE id = '%s'; COMMIT;"
+        % (TENANT, TENANT, contacto, contacto, TENANT))
+
+
+def recuperar_o_dono():
+    """Devolve o papel se uma medicao anterior morreu com ele desviado. Devolve o contacto do dono verdadeiro."""
+    dono = dono_verdadeiro()
+    if not tem_o_papel(dono):
+        passar_o_papel(dono)
+        emitir("o papel de dono estava desviado", tem_o_papel(dono))
+        if not tem_o_papel(dono):
+            raise Falhou("o papel de dono nao voltou a quem o tinha")
+    return dono
+
+
+#: Os eventos que avisam o dono: o `TIPOS_PARA_O_DONO` do AGR. Um ensaio confere os dois.
+AVISAM_O_DONO = ("order.created", "payment.confirmed", "payment.manual_confirmed", "stock.low")
+
+
+class dono_desviado:
+    """`with dono_desviado():` a volta do que compra: os avisos vao para um contacto ficticio, e nao para o telefone de quem
+    e dono da loja de ensaio (KAM-493). Enquanto dura, o dono verdadeiro e atendido como cliente.
+
+    shortcut: um processo que morra a meio deixa o papel desviado ate a medicao seguinte o devolver; reve-se se
+    acontecer mais do que uma vez."""
+    def __enter__(self):
+        self.verdadeiro = recuperar_o_dono()
+        self.ficticio = Cliente()
+        self.ficticio.consentir("ola")
+        self.desde = um("/*q:relogio*/ SELECT clock_timestamp();")
+        try:
+            passar_o_papel(self.ficticio.contacto)
+        except BaseException:
+            passar_o_papel(self.verdadeiro)
+            raise
+        return self
+
+    def por_chegar(self):
+        """Avisos destas compras de que o AGR ainda nao tomou nota: depois da volta, iam para o dono verdadeiro."""
+        return int(um("/*q:por_chegar*/ SELECT count(*) FROM platform.events_outbox o WHERE o.tenant_id = '%s' "
+                      "AND o.criado_at >= '%s' AND o.tipo IN (%s) AND NOT EXISTS (SELECT 1 FROM platform.held_notices h "
+                      "WHERE h.tenant_id = o.tenant_id AND h.event_id = o.event_id AND h.destinatario = 'dono') "
+                      "AND NOT EXISTS (SELECT 1 FROM platform.events_consumed c WHERE c.event_id = o.event_id "
+                      "AND c.consumer LIKE 'agr%%');" % (TENANT, self.desde, ", ".join("'%s'" % t for t in AVISAM_O_DONO))) or 0)
+
+    def __exit__(self, tipo, erro, rasto):
+        faltam = 0
+        with a_repor():
+            try:
+                esperar(lambda: self.por_chegar() == 0, 60)
+                faltam = self.por_chegar()
+                sql("/*q:calar_o_dono*/ UPDATE platform.held_notices SET estado = 'calado', motivo = 'ja_nao_e_verdade', "
+                    "mudado_at = now() WHERE tenant_id = '%s' AND destinatario = 'dono' AND estado = 'guardado' "
+                    "AND criado_at >= '%s';" % (TENANT, self.desde))
+            finally:
+                passar_o_papel(self.verdadeiro)
+            voltou = tem_o_papel(self.verdadeiro)
+            emitir("o dono verdadeiro reposto", voltou and not faltam, avisos_por_chegar=faltam)
+            if not voltou:
+                raise Falhou("o papel de dono nao voltou a quem o tinha")
+        if faltam and tipo is None:
+            raise Falhou("%d aviso(s) destas compras ainda podem sair ao dono verdadeiro" % faltam)
+        return False
+'''
+
 CORPO = r'''
 import random, time
 
@@ -830,7 +916,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
     # A especificacao chega como lista; o `desfecho` compara com tuplos.
     tuplos = 'ESPEC["aceites"] = tuple(ESPEC["aceites"]); ESPEC["recusas"] = tuple(ESPEC["recusas"])\n'
-    return preludio.replace("@ESPEC@", codificada) + "\n" + tuplos + FUNCOES + A_REPOR + CORPO
+    return preludio.replace("@ESPEC@", codificada) + "\n" + tuplos + FUNCOES + A_REPOR + DESVIO + CORPO
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
