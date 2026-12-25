@@ -6057,7 +6057,7 @@ nesse momento e deixa de se perder: fica guardado, e sai quando a conversa volta
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Avisos que não saíram | `platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)` | — | *proposta*. **Catorze** colunas. Quem guarda e muda os avisos ao cliente é o AGR, que consome os eventos deles (`eventos/guardados.py`); o consumidor `outbound` volta a guardar o que o envio calou. A chave é a da marca de consumo com o destinatário. RLS `FORCE`; o `kamba_app` insere e muda por coluna, e o `kamba_batch` apaga no encerramento. Sem texto: o envelope lê-se no `events_log` |
+| Avisos que não saíram | `platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at, sai_apos, junto_a)` | — | *proposta*. **Dezasseis** colunas, as duas últimas do KAM-477 (§3.111). Quem guarda e muda os avisos ao cliente é o AGR, que consome os eventos deles (`eventos/guardados.py`); o consumidor `outbound` volta a guardar o que o envio calou. A chave é a da marca de consumo com o destinatário. RLS `FORCE`; o `kamba_app` insere e muda por coluna, e o `kamba_batch` apaga no encerramento. Sem texto: o envelope lê-se no `events_log` |
 | A quem se destina | `held_notices.destinatario` ∈ {`cliente`, `dono`} | — | *proposta*. Lista **fechada**. Só o `cliente` se escreve nesta emenda; o `dono` é do KAM-434. No `cliente` o contacto e a conversa são obrigatórios |
 | Estado de um aviso | `held_notices.estado` ∈ {`guardado`, `enviado`, `calado`, `por_avisar`} | — | *proposta*. Lista **fechada**. `guardado` espera pela volta; `enviado` saiu; `calado` já não era verdade, ou outro disse o mesmo; `por_avisar` não pode sair, e é a loja que avisa |
 | Porque está nesse estado | `held_notices.motivo` ∈ {`modo_humano`, `modo_dono`, `modo_pausada`, `passagem_a_espera`, `calado_no_envio`, `conversa_voltou`, `substituido`, `ja_nao_e_verdade`, `tratado_pelo_colega`, `sem_arquivo`, `janela_fechada`, `nao_saiu`} | — | *proposta*. **Doze** valores. A base só confere a forma |
@@ -6071,6 +6071,22 @@ nesse momento e deixa de se perder: fica guardado, e sai quando a conversa volta
 artigo em falta passa à frente dos outros, porque prende o pedido.
 
 **O que esta emenda não decide.** O *template* para avisar fora das 24 horas, que pede aprovação da Meta e tem custo.
+
+### 3.111 Os avisos com hora de sair, e os de quem não tem conversa (KAM-477 e KAM-478)
+
+*Emenda 1.229, **proposta**.* Revisão `0122`, sobre a tabela do §3.110. Vários pedidos do mesmo cliente que expiram dão um só aviso,
+e nenhum sai de noite. Um aviso a um contacto sem conversa fica à vista da loja.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| A partir de quando sai | `held_notices.sai_apos` | — | *proposta*. Nula: logo que a conversa o permita. Só a leva o `order.expired` |
+| O aviso que o levou | `held_notices.junto_a` | — | *proposta*. O `event_id` do aviso em cuja mensagem este foi dito. Se o envio dela não sair, seguem os dois o mesmo destino |
+| Espera pelos outros | `ESPERA_PARA_JUNTAR_S` = 60 | — | *proposta*, por calibrar. Conta do primeiro, e não recomeça |
+| Horas de silêncio | `ABRE_H` = 8, `FECHA_H` = 20, em `Africa/Luanda` | — | *proposta*. As mesmas do lembrete do carrinho (§3.103). Valem só para os avisos que se juntam |
+| Motivos novos | `held_notices.motivo`: `a_juntar`, `horas_de_silencio`, `sem_conversa` | — | *proposta*. Aos doze do §3.110 juntam-se três, quinze ao todo. O `sem_conversa` só existe em `por_avisar`, e é o único caso em que o `conversation_id` de um cliente é nulo |
+
+**Se a janela de 24 horas fechar durante a espera**, o aviso fica `por_avisar` e não vai para a fila de mortos. Vários pedidos numa
+mensagem nunca saem por *template*.
 
 ## 4. Itens que continuam por decidir
 
@@ -6320,3 +6336,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.226 | Dezembro 2026 | **Emenda (*proposta*), KAM-474: os dias em que um ponto de levantamento fecha ou muda de horas.** §3.108 nova: a coluna `pickup_points.dias_marcados`, a rota `/internal/mark-pickup-days`, a contagem `porLevantar` e a rota do painel. §3.39: trinta e quatro rotas internas. §3.56: um valor de `rota`. §3.97: catorze colunas, e o `diasMarcados` no `levantamento`. O manifesto do pacote do titular passa à 1.8.0. DDL na revisão `0119`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.227 | Dezembro 2026 | **Emenda (*proposta*), KAM-406: a preparação da encomenda, separada do pagamento.** §3.109 nova: as tabelas `platform.order_preparations` (onze colunas), `platform.order_preparation_log` (dez) e `platform.order_missing_items` (quinze), os três estados, a flag `COM_PREPARACAO`, desligada por omissão, as quatro definições `encomendas.*`, as três rotas internas e as duas do painel. §3.5: o `order.preparation_changed`, a `v3` do `order.exception` e quatro campos de *payload*. §3.35: o id `falta:` e a versão 1.18.0 do grafo do Vendedor. §3.39: quarenta rotas internas. O manifesto do pacote do titular passa à 1.9.0. DDL na revisão `0120`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.228 | Dezembro 2026 | **Emenda (*proposta*), KAM-475: os avisos ao cliente que ficam guardados.** §3.110 nova: a tabela `platform.held_notices` (catorze colunas), os quatro estados, os doze motivos, a rota `/internal/nota` do HND e o `clientePorAvisar`. §3.5: o `conversation.notice_held`. O desfecho `guardado` no consumo de eventos. DDL na revisão `0121`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.229 | Dezembro 2026 | **Emenda (*proposta*), KAM-477 e KAM-478: os avisos com hora de sair, e os de quem não tem conversa.** §3.111 nova: as colunas `held_notices.sai_apos` e `held_notices.junto_a`, a espera para juntar, as horas de silêncio e três motivos. §3.110: a tabela passa a dezasseis colunas. DDL na revisão `0122`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.228"
+versao_dicionario: "1.229"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -29308,9 +29308,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.110"
     conceito: "Avisos que não saíram"
-    canonico: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+    canonico: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at, sai_apos, junto_a)"
     literais:
-      - "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+      - "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at, sai_apos, junto_a)"
     nomes:
       - "platform.held_notices"
       - "tenant_id"
@@ -29327,7 +29327,10 @@ entradas:
       - "nota_at"
       - "criado_at"
       - "mudado_at"
+      - "sai_apos"
+      - "junto_a"
     nomes_nota:
+      - "outbound"
       - "FORCE"
       - "kamba_app"
       - "kamba_batch"
@@ -29468,6 +29471,65 @@ entradas:
     nomes_nota:
       - "guardado"
       - "por_avisar"
+      - "DIAS_POR_AVISAR"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "A partir de quando sai"
+    canonico: "held_notices.sai_apos"
+    literais:
+      - "held_notices.sai_apos"
+    nomes:
+      - "held_notices.sai_apos"
+    nomes_nota:
+      - "order.expired"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "O aviso que o levou"
+    canonico: "held_notices.junto_a"
+    literais:
+      - "held_notices.junto_a"
+    nomes:
+      - "held_notices.junto_a"
+    nomes_nota:
+      - "event_id"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Espera pelos outros"
+    canonico: "ESPERA_PARA_JUNTAR_S = 60"
+    literais:
+      - "ESPERA_PARA_JUNTAR_S"
+    nomes:
+      - "ESPERA_PARA_JUNTAR_S"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Horas de silêncio"
+    canonico: "ABRE_H = 8, FECHA_H = 20, em Africa/Luanda"
+    literais:
+      - "ABRE_H"
+      - "FECHA_H"
+    nomes:
+      - "ABRE_H"
+      - "FECHA_H"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Motivos novos"
+    canonico: "held_notices.motivo: a_juntar, horas_de_silencio, sem_conversa"
+    literais:
+      - "held_notices.motivo"
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
+    nomes:
+      - "held_notices.motivo"
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
+    nomes_nota:
+      - "sem_conversa"
+      - "por_avisar"
+      - "conversation_id"
     variantes_literais: []
 
 tabelas:
@@ -31685,8 +31747,10 @@ tabelas:
       - "nota_at"
       - "criado_at"
       - "mudado_at"
+      - "sai_apos"
+      - "junto_a"
     aberta: false
-    assinatura: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+    assinatura: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at, sai_apos, junto_a)"
     seccao: "3.110"
     conceito: "Avisos que não saíram"
 

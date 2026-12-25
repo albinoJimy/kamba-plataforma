@@ -9601,8 +9601,8 @@ MUTACOES = [
      AGR_UNIT),
     # `test_pago_a_preparar_e_pronto_dao_uma_mensagem_so_a_de_pronto`.
     ("avisos guardados: um pedido da uma mensagem por passo", GUARDADOS_NO_AGR,
-     "                envios.append(Envio(aviso, relido))\n                escolhido = True\n",
-     "                envios.append(Envio(aviso, relido))\n",
+     "                )\n                escolhido = True\n",
+     "                )\n",
      AGR_UNIT),
     # `test_um_evento_da_volta_atrasado_ve_a_conversa_de_agora`.
     ("avisos guardados: a volta escreve por cima do colega", CONSUMO_NO_AGR,
@@ -9634,6 +9634,38 @@ MUTACOES = [
      "AND (h.estado = 'guardado'\n",
      "AND (h.estado = 'nunca'\n",
      "tests_entrada"),
+    # ------------------------------ KAM-477 e KAM-478 (avisos juntos, e sem conversa)
+    #
+    # `test_cinco_pedidos_em_sete_segundos_dao_uma_mensagem`.
+    ("expirados: cada pedido leva a sua mensagem", GUARDADOS_NO_AGR,
+     "    envios = _juntar_os_expirados(envios)\n",
+     "",
+     AGR_UNIT),
+    # `test_de_noite_espera_pelas_oito_e_sai_uma_vez`.
+    ("expirados: saem de noite", CONSUMO_NO_AGR,
+     "        if guardados.fora_do_silencio(agora) != agora:\n",
+     "        if guardados.fora_do_silencio(agora) == \"nunca\":\n",
+     AGR_UNIT),
+    # `test_cinco_pedidos_em_sete_segundos_dao_uma_mensagem`: o primeiro nao espera pelos outros.
+    ("expirados: o primeiro nao espera", CONSUMO_NO_AGR,
+     "            if falta_s is not None and not avisos and esperar_mais:\n",
+     "            if falta_s == \"nunca\" and not avisos and esperar_mais:\n",
+     AGR_UNIT),
+    # `os pedidos que iam na mesma mensagem voltam com ela` (resposta.bd.test.ts).
+    ("expirados: os que iam juntos perdem-se se o envio se calar", "packages/core-ts/src/resposta/efeito.ts",
+     "  await bd.query(SQL_JUNTOS_POR_DAR, [tenantId, chave[1], chave[2], estado, porque]);\n",
+     "",
+     "tests_eventos_consumo"),
+    # `os que esperam pelas oito da manha so acordam depois` (modos.bd.test.ts).
+    ("expirados: a varredura acorda-os de noite", "packages/core-ts/src/modos/consultas.ts",
+     "       AND (h.sai_apos IS NULL OR h.sai_apos <= now())\n",
+     "",
+     "tests_modos"),
+    # `test_um_contacto_que_nao_e_da_loja_continua_a_subir`.
+    ("sem conversa: nao se confere se o contacto e da loja", GUARDADOS_NO_AGR,
+     "    if escrito.contagem != 1:\n",
+     "    if escrito.contagem > 1:\n",
+     AGR_UNIT),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
     # `test_so_se_da_um_passo_de_cada_vez_e_para_a_frente`.

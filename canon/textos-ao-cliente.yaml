@@ -1175,6 +1175,30 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_EXPIRADO"
 
+  - id: pedidos_expirados_juntos
+    texto: "O prazo para pagar estes pedidos terminou, e os artigos voltaram à loja:"
+    accao_seguinte: "a ultima linha da mesma mensagem diz o que fazer"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/guardados.py#TEXTO_DOS_EXPIRADOS"
+
+  - id: pedidos_expirados_mais
+    texto: "- e mais {quantos}"
+    accao_seguinte: "a ultima linha da mesma mensagem diz o que fazer"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/guardados.py#TEXTO_DE_MAIS_EXPIRADOS"
+
+  - id: pedidos_expirados_refazer
+    texto: "Se ainda quiser algum, escolha qual quer refazer."
+    accao_seguinte: "tocar em «Refazer» com o numero do pedido, na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/guardados.py#TEXTO_DE_REFAZER_UM"
+
+  - id: pedidos_expirados_pedir
+    texto: "Se ainda quiser algum, diga-me o que procura."
+    accao_seguinte: "dizer o que procura"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/guardados.py#TEXTO_DE_PEDIR_UM"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"

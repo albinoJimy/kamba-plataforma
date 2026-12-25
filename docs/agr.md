@@ -1496,6 +1496,15 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
 - **Fora da janela de 24 horas** o aviso não sai, e fica `por_avisar`: sem *template* aprovado, a loja telefona.
 - **Uma rede, no lote:** um aviso guardado há mais de quinze minutos (*proposta*) com a conversa em `bot` volta a acordar o AGR.
 
+**Os pedidos que expiram (KAM-477)** guardam-se também com a conversa em `bot`. O primeiro espera um minuto pelos outros do mesmo
+cliente, e saem todos numa mensagem com os números; de dia, quem os acorda é o próprio `conversation.notice_held`, que se adia. Das
+20:00 às 08:00 de Luanda não sai nenhum: o `sai_apos` fica nas 08:00, e acorda-os a volta das passagens do lote, que corre de quinze
+em quinze minutos. Se a janela de 24 horas fechar entretanto, ficam `por_avisar`. O `junto_a` liga os que foram na mesma mensagem,
+para voltarem todos se o guarda do envio a calar.
+
+**Um contacto sem conversa (KAM-478)** não tem por onde ser avisado. O aviso consome-se à primeira e fica `por_avisar`, com o motivo
+`sem_conversa`, em vez de se repetir até à fila de mortos. Só se o contacto for da loja do envelope: outro continua a levantar.
+
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
@@ -2650,3 +2659,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.48 | 2026-12-24 | KAM-398 | §7-F: a revisão final da encomenda, o «Alterar» e o «Refazer pedido», atrás de flag desligada |
 | 1.49 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |
 | 1.50 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
+| 1.51 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
