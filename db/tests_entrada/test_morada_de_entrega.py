@@ -23,12 +23,14 @@ REFERENCIA = "Rua Secreta 7, casa azul"
 class TestMoradaDeEntrega(TestZonasDeEntrega):
     @classmethod
     def lancar_com(cls, segredos: dict[str, str]):
+        # As mesmas em todos os processos: outro `com` tem de abrir o que o primeiro cifrou.
+        cls.chaves = getattr(cls, "chaves", None) or node.chaves_de_identidade()
         return super().lancar_com({
             "COM_MORADA_DE_ENTREGA": "1",
             "COM_PREPARACAO": "1",
             "KAMBA_IDENTIFICACAO_DO_CLIENTE": "ligada",
             "KAMBA_COM_IDENTITY_DB_URL": node.url_da_base("identity"),
-            **node.chaves_de_identidade(),
+            **cls.chaves,
             **segredos,
         })
 
