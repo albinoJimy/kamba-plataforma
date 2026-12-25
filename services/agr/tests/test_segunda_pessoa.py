@@ -17,6 +17,7 @@ from kamba_agr.contexto import ler_invocacao
 from kamba_agr.mensagens import MensagemLida
 from kamba_agr.tls import pagamento_manual as pm
 from kamba_agr.tls import segunda_pessoa as sp
+from kamba_agr.tls.registo_da_segunda import PortaComRegisto
 from kamba_agr.turno import ExecutorDeTurnos, Palavra
 from kamba_agr.verticais.dono.nos import frase_do_pagamento
 
@@ -173,7 +174,8 @@ class TestOArranque(unittest.TestCase):
 
     def test_so_ligada_a_liga(self) -> None:
         porta, gancho = self.arrancar("ligada")
-        self.assertIsInstance(porta, sp.PortaComSegundaPessoa)
+        self.assertIsInstance(porta, PortaComRegisto)
+        self.assertIsInstance(porta._porta, sp.PortaComSegundaPessoa)
         self.assertIs(gancho.__self__, porta)
         for valor in (None, "1"):
             porta, gancho = self.arrancar(valor)
