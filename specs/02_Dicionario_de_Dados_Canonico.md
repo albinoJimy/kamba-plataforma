@@ -6146,7 +6146,7 @@ a dos avisos ao cliente que não saíram (KAM-475), com `destinatario` = `dono`.
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | Interruptor dos avisos ao dono | `KAMBA_AVISOS_AO_DONO` | — | *proposta*. Só `ligada` o liga, no AGR e no `onboarding-web`, **sempre nos dois**; **desligado por omissão**. Desligado, nada se grava, nada sai e nada se conta |
-| Aviso ao dono | uma linha `dono` da `held_notices` por evento | — | *proposta*. Grava-se antes de o aviso se tentar, também quando sai logo. Dos tipos `order.created`, `payment.confirmed`, `payment.manual_confirmed` e `stock.low` |
+| Aviso ao dono | uma linha `dono` da `held_notices` por evento | — | *proposta*. Grava-se antes de o aviso se tentar, também quando sai logo. Dos quatro eventos da §3.5 que o `registry` manda ao dono: a encomenda nova, os dois do pagamento confirmado e o do stock baixo |
 | Aviso por dar | `held_notices.estado` = `guardado` | — | *proposta*. Espera por outro aviso, ou que o dono escreva ao assistente. Vê-se no painel |
 | Aviso que talvez não tenha chegado | `held_notices.estado` = `por_avisar` | — | *proposta*. **Nunca se repete**: o painel mostra-o durante **7** dias |
 | Porque um aviso ao dono está como está | `held_notices.motivo`, com mais seis valores | — | *proposta*. A lista é a do §3.112. `por_enviar` espera, `avisado` saiu, e `dono_sem_conversa`, `sem_contacto_do_dono` e `dono_fora_do_assistente` dizem porque não pôde sair. O `dono_ja_sabe` é o pagamento que o próprio dono confirmou |

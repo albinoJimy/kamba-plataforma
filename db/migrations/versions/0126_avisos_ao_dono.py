@@ -22,7 +22,8 @@ abre uma entrada na fila de mortos. Reprocessa-se depois, como nas outras subscr
 **Recusa** se ha avisos por dar ao dono. Sem eles, apaga as linhas do dono, porque os motivos delas
 nao cabem na lista da `0123`, a subscricao, pela chave primaria `(consumer, tipo)`, e o indice. **O
 `upgrade` nao usa `ON CONFLICT`** na subscricao, pela razao da `0052`: uma linha ja presente era de
-outra revisao. As marcas de consumo ficam.
+outra revisao. As marcas de consumo do `order.created` tiram-se: deixadas, o `downgrade` da `0005`
+recusava-se por linhas que foi esta revisao que escreveu.
 
 Assenta na `0125` da ficha do produto (KAM-388) quando ela entrar no lote.
 """
@@ -51,6 +52,13 @@ SQL_JA_PASSADAS = """
       FROM platform.events_log l
      WHERE l.tipo = 'order.created' AND l.ocorrido_em > now() - interval '2 days'
         ON CONFLICT DO NOTHING
+"""
+
+#: Sem a subscricao, nenhuma destas marcas diz nada, e a subida seguinte volta a marcar as recentes.
+SQL_DESMARCAR = """
+    DELETE FROM platform.events_consumed c
+     USING platform.events_log l
+     WHERE c.consumer = 'agr_vendedor' AND l.event_id = c.event_id AND l.tipo = 'order.created'
 """
 
 
@@ -114,4 +122,9 @@ def downgrade() -> None:
         op.execute(
             f"DELETE FROM platform.evt_subscricoes WHERE consumer = '{consumer}' AND tipo = '{tipo}'"
         )
+    op.execute("ALTER TABLE platform.events_log NO FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE platform.events_consumed NO FORCE ROW LEVEL SECURITY")
+    op.execute(SQL_DESMARCAR)
+    op.execute("ALTER TABLE platform.events_log FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE platform.events_consumed FORCE ROW LEVEL SECURITY")
     op.execute("DROP INDEX platform.held_notices_dono_idx")

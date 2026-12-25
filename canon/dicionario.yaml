@@ -29975,10 +29975,7 @@ entradas:
       - "dono"
       - "held_notices"
     nomes_nota:
-      - "order.created"
-      - "payment.confirmed"
-      - "payment.manual_confirmed"
-      - "stock.low"
+      - "registry"
     variantes_literais: []
   - seccao: "3.115"
     conceito: "Aviso por dar"
