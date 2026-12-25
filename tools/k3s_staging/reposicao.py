@@ -20,14 +20,20 @@ from . import aplicar, gerar, jornada, valores
 DISPONIVEL = 20
 #: O prefixo dos artigos da loja de ensaio (`OFERTAS`). O `med-390-rascunho` que a `stock` deixa fica de fora.
 PREFIXO = "stg-"
+#: Quantos `OFERTAS` tem. Com menos publicados, um que falta partia a medicao que o compra.
+ARTIGOS = 9
 TEMPO_S = 180
 MARCA = "kamba-reposicao:"
 
-#: Uma so instrucao: devolve quantos artigos ha e quais subiram.
+#: Se o `ssh` cair, o `psql` no Pod nao fica a espera de um trinco para escrever por cima da medicao de outra pessoa.
+PRAZOS = "SET lock_timeout = '10s'; SET statement_timeout = '30s';"
+#: Uma so instrucao: devolve quantos artigos ha e quais subiram. Tranca por SKU, como o COM: fora de ordem, uma encomenda
+#: de dois artigos a meio dava *deadlock*.
 SQL = f"""
 WITH da_loja AS (
   SELECT sku FROM platform.offer_terms
    WHERE tenant_id = '{jornada.TENANT}' AND starts_with(sku, '{PREFIXO}') AND estado = 'publicado' AND deleted_at IS NULL
+   ORDER BY sku FOR UPDATE
 ), subiu AS (
   UPDATE platform.offer_terms o SET stock_quantidade = o.stock_reservada + {DISPONIVEL}
     FROM da_loja d
@@ -45,14 +51,15 @@ feito = subprocess.run(e["kubectl"] + ["-n", e["espaco"], "exec", "-i", "deploym
                        "-d", e["base"], "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=terse", "-qAt", "-F", "|"],
                        input=e["sql"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=120)
 if feito.returncode != 0:
-    sys.exit("a base recusou: " + (feito.stderr.strip().splitlines() or ["sem resposta"])[-1][:200])
+    # A ultima linha e a do `kubectl` («command terminated»), e nao diz porque.
+    sys.exit("a base recusou: " + ([l for l in feito.stderr.splitlines() if "ERROR" in l] or ["codigo %d" % feito.returncode])[0][:200])
 print(@MARCA@ + feito.stdout.strip())
 '''
 
 
 def guiao(kubectl: list[str], configuracao: dict[str, str]) -> str:
     espec = json.dumps({"kubectl": kubectl, "espaco": gerar.ESPACO, "admin": configuracao["POSTGRES_USER"],
-                        "base": configuracao["KAMBA_DB_NAME"], "sql": SQL})
+                        "base": configuracao["KAMBA_DB_NAME"], "sql": PRAZOS + SQL})
     return GUIAO.replace("@ESPEC@", repr(espec)).replace("@MARCA@", repr(MARCA))
 
 
@@ -70,6 +77,6 @@ def repor(raiz: Path, opcoes, transporte: list[str] | None = None, correr=subpro
         erros = [x for x in feito.stderr.splitlines() if x.strip() and "post-quantum" not in x]
         raise aplicar.Recusado("a reposicao do stock falhou: " + (aplicar.redigir(erros[-1])[:300] if erros else "sem resposta"))
     artigos, subiram = respostas[0]
-    if not artigos.isdigit() or int(artigos) == 0:
-        raise aplicar.Recusado("a reposicao do stock: a loja de ensaio nao tem artigos publicados; corra o `semear` da loja")
+    if not artigos.isdigit() or int(artigos) < ARTIGOS:
+        raise aplicar.Recusado(f"a reposicao do stock: ha {artigos[:9]} artigos publicados, e a loja de ensaio tem {ARTIGOS}; corra o `semear` da loja")
     return [x for x in subiram.split(",") if x]
