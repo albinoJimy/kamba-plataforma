@@ -19,7 +19,7 @@ import type { Actor, Resposta } from "./comercio.ts";
 import { FORMA_DA_CHAVE, type Deduplicacao, type Guardada } from "./idempotencia.ts";
 import { lerAte } from "./importacao.ts";
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
-import { cabecalhos, diaEmLuanda, escapar, horaEmLuanda, kz, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { AVISO_POR_DAR, cabecalhos, diaEmLuanda, escapar, horaEmLuanda, kz, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 
 export interface LinhaAPreparar {
   readonly sku: string;
@@ -48,6 +48,8 @@ export interface EncomendaAPreparar {
   } | null;
   /** `false` quando já não se prepara: há uma diferença por devolver, ou parou a meio. */
   readonly prepara: boolean;
+  /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
+  readonly clientePorAvisar: boolean;
   readonly falta: {
     readonly id: string;
     readonly pedeReembolso: boolean;
@@ -120,7 +122,7 @@ const MUDOU_DE_MEIO = "O cliente deixou de pagar em dinheiro, e o pagamento aind
 
 /** O aviso ao cliente nem sempre sai, e a loja não pode contar com ele. */
 const QUANDO_SE_AVISA =
-  "O cliente só é avisado se tiver escrito nas últimas 24 horas e se nenhum colega estiver a falar com ele. Nos outros casos, avise-o a loja.";
+  "O cliente só é avisado se tiver escrito nas últimas 24 horas. Se um colega estiver a falar com ele, o aviso espera. Enquanto não sair, a encomenda mostra «Cliente por avisar».";
 
 const ERROS = {
   campos: "Escreva quantas unidades faltam, com um número inteiro.",
@@ -247,7 +249,7 @@ function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
   const semEle = e.semEle.length === 0 ? "" : `<p>Segue sem: ${escapar(linhasEmTexto(e.semEle))}.</p>`;
   return `<div class="cartao"><h3>Encomenda ${escapar(e.numeroPublico)}</h3>
 <p>Preparação: <strong>${escapar(estado)}</strong>${pagamento === "" ? "" : `<br>Pagamento: <strong>${pagamento}</strong>`}<br>${e.entregaModo === "entrega" ? "Para entregar" : "Para levantar na loja"}, pedida a ${quando(e.criadoAt)}</p>
-<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
+${e.clientePorAvisar ? AVISO_POR_DAR : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
 }
 
 export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string {

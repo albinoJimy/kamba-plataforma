@@ -90,6 +90,7 @@ from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
 from .verticais.vendedor.apoio import TTL_DO_CARRINHO_S
 from .verticais.vendedor.classificador import ClassificadorDeEscolha, ClassificadorDeIntencao
 from .verticais.vendedor.entrega import separar_a_morada
+from .verticais.vendedor.estado_da_venda import passo_do_turno
 from .verticais.vendedor.identificacao import separar
 from .grafos import (
     PoliticaDoTurno,
@@ -105,6 +106,7 @@ from .concierge.substituicao import Substituidor
 from .handoff.retoma import Retomador
 from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
+from .eventos.guardados import NotaPeloHnd
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
 from .carrinhos_guardados import CarrinhosGuardados
@@ -126,6 +128,7 @@ from .ligacao import (
     ligar_para_leitura,
     ligar_para_llm,
     ligar_para_mensagens,
+    ligar_para_o_estado_da_venda,
     ligar_para_tools,
     ligar_para_tranca,
 )
@@ -143,6 +146,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
+from .tls.estado_da_venda import GuardaDoEstadoDaVenda
 from .tls.segunda_pessoa import PortaComSegundaPessoa
 from .tls.embeddings import consulta_vectorial
 from .tls.get_store_info import executar_com_pontos
@@ -237,6 +241,12 @@ def _modos_do_hnd(credencial: Callable[[], str]) -> ModosDoHnd | None:
     """A `PortaDeModos` pelo mesmo anfitriao (KAM-329, criterio 5). Sem ele, a pausa fica por ligar."""
     base = os.environ.get(VARIAVEL_DO_HND, "").strip()
     return ModosDoHnd(base=base, credencial=credencial) if base else None
+
+
+def _nota_do_hnd(credencial: Callable[[], str]) -> NotaPeloHnd | None:
+    """A nota ao colega pelo mesmo anfitriao (KAM-475). Sem ele nao ha colega a quem a dar."""
+    base = os.environ.get(VARIAVEL_DO_HND, "").strip()
+    return NotaPeloHnd(base=base, credencial=credencial) if base else None
 
 
 def _rascunho_do_hnd(credencial: Callable[[], str]) -> PortaDeRascunho:
@@ -462,6 +472,9 @@ VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
 #: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
 #: prazo nao vem na proposta, e o resumo sai sem essa linha.
 VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
+#: KAM-416. O AGR guarda em que ponto ficou a venda no fim de cada turno: so `ligada` o liga.
+#: Nao muda resposta nenhuma ao cliente. Desligada, a leitura fica com o que a conversa ja tinha.
+VARIAVEL_DO_ESTADO_DA_VENDA = "KAMBA_ESTADO_DA_VENDA"
 
 #: KAM-433. Acima do limiar das duas pessoas, a segunda confirma pelo WhatsApp: so `ligada` o
 #: liga, **com a `COM_SEGUNDA_PESSOA` no `com`**, que recusa vender o que a loja nao consegue
@@ -1408,6 +1421,7 @@ def main() -> int:
         meios=meios,
         revisao=revisao,
         hnd=portas_do_grafo["hnd"],
+        nota=_nota_do_hnd(credencial_do_hnd),
     )
 
     executor = ExecutorDeTurnos(
@@ -1445,6 +1459,13 @@ def main() -> int:
         # KAM-433: a segunda confirmacao de um pagamento nao entra no grafo do cliente.
         segunda_pessoa=portas_do_grafo["pagamentos_manuais"].segunda_pessoa_escreveu
         if com_segunda_pessoa
+        else None,
+        ao_acabar=GuardaDoEstadoDaVenda(
+            ligar_para_o_estado_da_venda,
+            passo_do_turno,
+            aviso=lambda motivo: log.warn(outcome="estado_da_venda", error_code=motivo),
+        ).ao_acabar
+        if os.environ.get(VARIAVEL_DO_ESTADO_DA_VENDA, "") == "ligada"
         else None,
     )
     aplicacao = create_app(

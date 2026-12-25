@@ -208,6 +208,7 @@ ROTAS_DO_HND = (
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/hnd/callback/:tenantId",
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/handoff",
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/modos/pausa",
+    "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/nota",
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/rascunho",
 )
 

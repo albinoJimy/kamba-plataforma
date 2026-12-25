@@ -751,6 +751,11 @@ class TestConvencoes(ComBase):
                 # resumo e a unicidade nela — a mesma coisa com um nivel de
                 # indireccao a mais.
                 ("handoffs", "handoff_id", "text", None),
+                # KAM-475: a chave da marca de consumo, com o destinatario («ha» < «he» < «hm»).
+                ("held_notices", "consumer", "text", None),
+                ("held_notices", "destinatario", "text", None),
+                ("held_notices", "event_id", "uuid", None),
+                ("held_notices", "tenant_id", "uuid", None),
                 ("hmac_key_versions", "kid", "text", None),
                 # KAM-120 (revisao da Foto de produtos): o trabalho de imagem,
                 # `uuid` gerado pela regra geral, com o nome da coluna do bloco
@@ -1680,7 +1685,9 @@ class TestConvencoes(ComBase):
              "order_preparations", "order_preparation_log", "order_missing_items",
              # KAM-395 (revisao das moradas de entrega). Pelo indice parcial
              # `delivery_addresses_por_usar_uq (tenant_id, contact_id)`. **Com** FK.
-             "delivery_addresses"},
+             "delivery_addresses",
+             # KAM-475 (revisao dos avisos guardados). Pela chave primaria. **Com** FK.
+             "held_notices"},
         )
         # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
         # tabelas passava do `max_connections` por omissao (100).
@@ -2463,7 +2470,11 @@ class TestConvencoes(ComBase):
         # **158** desde a revisao das moradas de entrega (KAM-395): a
         # `delivery_addresses_tenant_fk` e as quatro compostas (contacto, chave, zona e
         # encomenda): nenhuma e de outra loja.
-        self.assertEqual(len(linhas), 158)
+        #
+        # **161** desde a revisao dos avisos guardados (KAM-475): a
+        # `held_notices_tenant_fk` e as compostas `held_notices_contact_fk` e
+        # `held_notices_conversation_fk`: um aviso nao vai para o cliente de outra loja.
+        self.assertEqual(len(linhas), 161)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

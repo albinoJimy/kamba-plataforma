@@ -40,7 +40,9 @@ id: servicos
 #
 # **1.3.0, KAM-436**: entra a tool `hold_slot`, que prende a hora que o cliente
 # escolheu. Consultar horas deixa de a prender (decisao do fundador, 2026-12-23).
-version: 1.3.0
+#
+# **1.4.0, KAM-475**: duas subscricoes novas, pela razao escrita junto delas.
+version: 1.4.0
 phase: P
 persona:
   nome: "Rececionista"
@@ -98,6 +100,12 @@ subscriptions:
   - tipo: payment.confirmed
     versao: 1
   - tipo: payment.manual_confirmed
+    versao: 1
+  # KAM-475: a conversa mudou de maos, ou um aviso ficou por dar. Sem `notifica`: nao avisam
+  # ninguem por si, e a vertical trata os avisos que guardou (`eventos/guardados.py`).
+  - tipo: conversation.mode_changed
+    versao: 3
+  - tipo: conversation.notice_held
     versao: 1
 models:
   router: kamba-router

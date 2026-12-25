@@ -552,6 +552,45 @@ export const SQL_HUMANO_SEM_PASSAGEM = `
    LIMIT $3
 `;
 
+/**
+ * Os avisos guardados que ficaram parados (KAM-475), de um tenant: os de uma conversa que já está
+ * com o assistente, e os que um colega ainda não recebeu em nota. A volta normal é pelo
+ * `conversation.mode_changed` e pelo `notice_held` do próprio aviso; esta apanha a passagem que fecha
+ * com a conversa já em `bot`, e a nota que esgotou a escada com o Chatwoot em baixo. Volta a emitir
+ * o `conversation.notice_held`, e o `mudado_at` espaça as repetições. O contacto é o da conversa, que
+ * numa fusão muda. `$2` é o instante do prazo (`PRAZO_DO_AVISO_PARADO_MS`), `$3` o tecto, e `$4` o
+ * instante antes do qual se desiste (`PRAZO_DE_DESISTIR_MS`): o painel continua a mostrá-lo.
+ */
+export const SQL_AVISOS_PARADOS = `
+  WITH paradas AS (
+    SELECT DISTINCT h.conversation_id, c.contact_id
+      FROM platform.held_notices h
+      JOIN platform.conversations c
+        ON c.tenant_id = h.tenant_id AND c.id = h.conversation_id
+      LEFT JOIN LATERAL (
+             SELECT true AS a_espera FROM platform.handoffs p
+              WHERE p.tenant_id = h.tenant_id AND p.conversation_id = h.conversation_id
+                AND p.status = 'waiting' LIMIT 1) p ON true
+     WHERE h.tenant_id = $1 AND h.destinatario = 'cliente' AND h.estado = 'guardado'
+       AND h.mudado_at < $2 AND h.criado_at > $4
+       AND CASE WHEN c.mode = 'humano' OR (c.mode = 'bot' AND p.a_espera) THEN h.nota_at IS NULL
+                ELSE c.mode = 'bot' END
+     LIMIT $3
+  ), mexidas AS (
+    UPDATE platform.held_notices h SET mudado_at = now()
+      FROM paradas p
+     WHERE h.tenant_id = $1 AND h.conversation_id = p.conversation_id
+       AND h.destinatario = 'cliente' AND h.estado = 'guardado'
+  )
+  SELECT p.conversation_id::text,
+         platform.evt_emitir('conversation.notice_held', 1::smallint, $1::uuid, 'conversation',
+           p.conversation_id::text,
+           jsonb_build_object('thread_id', $1::text || ':' || p.contact_id::text,
+                              'conversation_id', p.conversation_id::text,
+                              'contact_id', p.contact_id::text))
+    FROM paradas p
+`;
+
 export const SQL_TENANTS_DA_INACTIVIDADE = `
   SELECT id::text AS tenant_id
     FROM platform.tenants

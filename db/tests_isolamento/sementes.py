@@ -1295,6 +1295,17 @@ def _lembrete(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _aviso_guardado(cursor, tenant_id: str, canario: str) -> None:
+    """Um aviso guardado (KAM-475). O canario vai no `consumer`, que e texto livre."""
+    cursor.execute(
+        "INSERT INTO platform.held_notices "
+        "(tenant_id, consumer, event_id, destinatario, tipo, contact_id, conversation_id, estado, motivo) "
+        f"VALUES (%s, %s, gen_random_uuid(), 'cliente', 'order.paid', {_UM_CONTACTO}, {_UMA_CONVERSA}, "
+        "'guardado', 'modo_humano')",
+        (tenant_id, canario, tenant_id, tenant_id),
+    )
+
+
 def _carrinho_guardado(cursor, tenant_id: str, canario: str) -> None:
     """Um carrinho guardado (KAM-393). O canario vai no `draft_id`, o unico texto livre."""
     cursor.execute(
@@ -2183,6 +2194,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "reminders"): Receita(
         _lembrete, "chave", "proxima_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
+    # KAM-475: o aviso guardado, com `UPDATE` por coluna.
+    ("platform", "held_notices"): Receita(
+        _aviso_guardado, "consumer", "motivo", "modo_pausada", semeador="admin",
+    ),
     # KAM-393: o carrinho guardado, com `UPDATE` por coluna.
     ("platform", "saved_carts"): Receita(
         _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
@@ -2840,6 +2855,8 @@ ORDEM = (
     ("platform", "agent_replies"),
     # KAM-438: o lembrete aponta o contacto; ninguem o aponta.
     ("platform", "reminders"),
+    # KAM-475: o aviso aponta o contacto e a conversa; ninguem o aponta.
+    ("platform", "held_notices"),
     # KAM-393: o carrinho aponta o contacto; ninguem o aponta.
     ("platform", "saved_carts"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
