@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 import os
@@ -13,7 +14,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from k3s_staging import fonte, valores
+from k3s_staging import aplicar, fonte, valores
 
 RAIZ = Path(__file__).resolve().parents[3]
 SERVICOS = fonte.ler(RAIZ)
@@ -94,9 +95,9 @@ class Guiao(unittest.TestCase):
         (self.pasta / "kubectl.py").write_text(KUBECTL_FALSO, encoding="utf-8")
         self.estado = self.pasta / "estado.json"
 
-    def correr(self, ambiente: str = "staging", **ambiente_do_no: str) -> subprocess.CompletedProcess[str]:
+    def correr(self, ambiente: str = "staging", so: tuple[str, ...] = (), **ambiente_do_no: str) -> subprocess.CompletedProcess[str]:
         texto = valores.guiao(
-            CLASSIFICACAO, ambiente, {"pais": "XX", "commit": "abc"}, [sys.executable, str(self.pasta / "kubectl.py")]
+            CLASSIFICACAO, ambiente, {"pais": "XX", "commit": "abc"}, [sys.executable, str(self.pasta / "kubectl.py")], so
         )
         processo = {**os.environ, "KAMBA_ESTADO": str(self.estado), **ambiente_do_no}
         return subprocess.run([sys.executable, "-"], input=texto, capture_output=True, text=True, env=processo)
@@ -332,6 +333,45 @@ class TestCifrado(Guiao):
             self.assertIn(f"o.{funcao}(", valores.CIFRAR)
         # So fica um criptograma da versao actual da KEK (achado da revisao adversarial).
         self.assertIn("o.kidDoCriptograma(actual) === kids[0]", valores.CIFRAR)
+
+
+class TestSo(Guiao):
+    """KAM-483: `--so` leva do cofre duas chaves, e as outras ficam como estao mesmo que o cofre as tenha."""
+
+    DUAS = ("KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS")
+    DO_COFRE = {DUAS[0]: "chave-do-ensaio-0", DUAS[1]: "900000001"}
+    OUTRA = "KAMBA_SECRET_META_APP_SECRET"
+
+    def test_mudam_so_as_nomeadas_e_nada_se_cifra(self):
+        self.correr(**{self.OUTRA: "a-que-la-esta", COMO["de"]: EM_CLARO})
+        antes, execs = self.segredo(), len(json.loads(self.estado.read_text())["execs"])
+        r = self.correr(so=self.DUAS, **self.DO_COFRE, **{self.OUTRA: "outra-do-cofre", COMO["de"]: EM_CLARO + "-novo"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.segredo(), {**antes, **self.DO_COFRE})
+        self.assertEqual(len(json.loads(self.estado.read_text())["execs"]), execs)
+        self.assertIn("mudam: " + ", ".join(self.DUAS) + "\n", r.stdout)
+        for valor in (*self.DO_COFRE.values(), "outra-do-cofre", EM_CLARO):
+            self.assertNotIn(valor, r.stdout + r.stderr)
+        self.assertIn("mudam: nenhuma", self.correr(so=self.DUAS, **self.DO_COFRE).stdout)
+
+    def test_uma_que_nao_vem_ou_um_secret_por_criar_param_sem_escrever(self):
+        r = self.correr(so=self.DUAS, **self.DO_COFRE)
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn("Secret/kamba-staging-valores", json.loads(self.estado.read_text())["objectos"])
+        self.correr()
+        antes = self.segredo()
+        r = self.correr(so=self.DUAS, **{self.DUAS[0]: "chave-do-ensaio-0", self.DUAS[1]: " "})
+        self.assertEqual(r.returncode, 2)
+        self.assertIn(self.DUAS[1], r.stderr)
+        self.assertEqual(self.segredo(), antes)
+
+    def test_recusa_o_que_nao_e_de_terceiros_e_uma_lista_vazia(self):
+        for nome in (CANAL, "KAMBA_SECRET_KEK_CONTACTO_DONO", "NAO_EXISTE"):
+            with self.subTest(nome=nome), self.assertRaises(aplicar.Recusado):
+                self.correr(so=(nome,))
+        opcoes = argparse.Namespace(ambiente="staging", pais="XX", commit="abc", so=" ,")
+        with self.assertRaises(aplicar.Recusado):
+            valores.comando(RAIZ, opcoes, SERVICOS, transporte=["false"])
 
 
 class TestConfiguracaoDoCifrado(unittest.TestCase):
