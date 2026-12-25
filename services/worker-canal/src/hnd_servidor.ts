@@ -40,6 +40,7 @@ import {
   type NotaDoOperador,
   ProvedorIndisponivelError,
   RESPOSTAS_AO_OPERADOR,
+  TENTATIVAS,
   type TratarDoEspelho,
   clienteDaDecisao,
   clienteDaRetoma,
@@ -58,6 +59,7 @@ import {
   PREFIXO_DO_AVISO,
   REPETICOES_DO_AVISO_MS,
   SQL_AVISOS_ESGOTADOS,
+  SQL_MENSAGEM_DISPENSADA,
   SQL_PAROU_DESDE,
   SQL_PAROU_NA_PASSAGEM,
   SQL_REPETICAO_DISPENSADA,
@@ -110,6 +112,12 @@ export const LIGACOES = 8;
 
 /** O tecto de espera por uma ligação livre do *pool*. *Proposta*: cede 1 s às chamadas ao Chatwoot (KAM-333). */
 export const ESPERA_POR_LIGACAO_MS = 1_000;
+
+/**
+ * O tecto de espera por uma ligação `kamba_identity`. *Proposta*. Só o envio a usa, já fora do tecto
+ * do AGR, e abre-a quase sempre de novo: com 1 s, um nó lento deixou um cliente sem mensagem (KAM-487).
+ */
+export const ESPERA_PELA_IDENTIDADE_MS = 3_000;
 
 const SEGREDO_DA_API = "agr_internal_token";
 /** A da entrada, so para o `POST /internal/handoff` (decisao «3A», KAM-333). */
@@ -200,21 +208,26 @@ export const MSG_FIM_DO_ATENDIMENTO =
  * Envia ao cliente de uma conversa um texto do HND, com `doBot: false`: em `pausada` ou em
  * `humano` o guarda calava o do bot. Devolve `true` quando saiu.
  */
-export async function avisoAoCliente(
+export async function avisoAoCliente(...pedido: Parameters<typeof enviarAviso>): Promise<boolean> {
+  return (await enviarAviso(...pedido))?.ok === true;
+}
+
+/** O mesmo, com o resultado do `Saida`, ou `null` sem conversa. */
+async function enviarAviso(
   alvo: { readonly tenantId: string; readonly conversationId: string },
   texto: string,
   chave: string,
   bd: ClienteSql,
   enviar: EnviarResposta,
   botoes: readonly BotaoDoAviso[] = [],
-): Promise<boolean> {
+): Promise<Awaited<ReturnType<EnviarResposta>> | null> {
   const { rows } = await bd.query<{ channel_id: string; phone_number_id: string; contact_id: string }>(
     SQL_CANAL_DA_CONVERSA,
     [alvo.tenantId, alvo.conversationId],
   );
   const canal = rows[0];
-  if (canal === undefined) return false;
-  const r = await enviar({
+  if (canal === undefined) return null;
+  return enviar({
     tenantId: alvo.tenantId,
     channelId: canal.channel_id,
     contactId: canal.contact_id,
@@ -227,8 +240,9 @@ export async function avisoAoCliente(
         : { tipo: "botoes", texto, botoes: botoes.map((id) => ({ id, titulo: TITULOS_DOS_BOTOES[id] })) },
     doBot: false,
   });
-  return r.ok;
 }
+
+const chaveDaDegradacao = (conversationId: string, instante: number): string => `hnd:degradado:${conversationId}:${instante}`;
 
 /**
  * Envia o aviso de passagem degradada a uma conversa que a pausa do AGR acabou de pôr em
@@ -247,7 +261,7 @@ export async function avisoDaDegradacao(
   return avisoAoCliente(
     alvo,
     MSG_DEGRADADO,
-    `hnd:degradado:${alvo.conversationId}:${agora()}`,
+    chaveDaDegradacao(alvo.conversationId, agora()),
     bd,
     enviar,
     BOTOES_DA_DEGRADACAO,
@@ -357,6 +371,9 @@ export interface PassagemAceite {
   readonly mensagem?: string;
 }
 
+/** A chave do «humano a caminho»: uma por passagem. */
+const chaveDaPassagem = (handoffId: string): string => `hnd:${handoffId}:msg`;
+
 /**
  * Envia «humano a caminho» de uma passagem aceite. Devolve `true` quando saiu.
  *
@@ -380,12 +397,83 @@ export async function mensagemDaPassagem(
     contactId: p.contactId,
     conversationId: p.conversationId,
     phoneNumberId: canal.phone_number_id,
-    idempotencyKey: `hnd:${p.handoffId}:msg`,
+    idempotencyKey: chaveDaPassagem(p.handoffId),
     corpo: { tipo: "texto", texto: p.mensagem ?? MSG_HUMANO_A_CAMINHO },
     // Não é o bot: a conversa já está em `humano`, e o guarda calava-a (§10.2).
     doBot: false,
   });
   return r.ok;
+}
+
+/** Uma mensagem do HND que o cliente tem de receber (KAM-487): o que a repetição precisa de saber. */
+interface MensagemDevida {
+  readonly tenantId: string;
+  readonly conversationId: string;
+  readonly texto: string;
+  /** A mesma em todas as tentativas: é ela que impede a mensagem de sair duas vezes. */
+  readonly chave: string;
+  readonly botoes?: readonly BotaoDoAviso[];
+  /** A passagem que a mensagem anuncia: fechada, a mensagem já não é verdade. */
+  readonly handoffId?: string;
+}
+
+/** Os erros do `pg` sem ligação são `Error` sem classe: o registo tem de os distinguir. */
+function porqueFalhou(erro: unknown): string {
+  return erro instanceof Error && /connection timeout|timeout exceeded when trying to connect/i.test(erro.message)
+    ? "sem_ligacao_a_base"
+    : codigoDoErro(erro);
+}
+
+/**
+ * A primeira tentativa de uma mensagem que ninguém mais dá ao cliente (KAM-487). Em `humano` e em
+ * `pausada` a resposta do assistente é calada pelo modo, e um erro aqui (um segundo à espera de
+ * ligação, num Pod acabado de nascer) deixava o cliente sem nada (I1, I3). Se levantar, fica o *job*
+ * `mensagem/<chave>` na `hnd-espelho`, que tenta logo e depois com recuo; com a fila em baixo, tenta
+ * outra vez aqui. Nunca levanta: quem chama já mudou o modo.
+ *
+ * Só o que **levanta** se repete: uma recusa do `Saida` (a janela fechada, a Meta) já ficou na linha
+ * dele, e a mesma chave não a envia outra vez. Um canal sem credencial também não se repete.
+ */
+async function entregar(
+  m: MensagemDevida,
+  nome: string,
+  p: Pick<Portas, "fila" | "log">,
+  enviar: () => Promise<boolean>,
+): Promise<void> {
+  const desde = new Date().toISOString();
+  const tentar = async (): Promise<boolean> => {
+    try {
+      if (!(await enviar())) p.log?.warn({ outcome: `${nome}_nao_saiu`, tenant_id: m.tenantId });
+      return true;
+    } catch (erro) {
+      p.log?.warn({ outcome: `${nome}_falhou`, tenant_id: m.tenantId, error_code: porqueFalhou(erro) });
+      return erro instanceof CanalSemCredencialError;
+    }
+  };
+  if (await tentar()) return;
+  try {
+    await p.fila.enfileirar(`mensagem:${m.chave}`, {
+      tenant_id: m.tenantId,
+      conversation_id: m.conversationId,
+      texto: m.texto,
+      chave: m.chave,
+      botoes: m.botoes ?? [],
+      handoff_id: m.handoffId ?? null,
+      desde,
+    });
+  } catch (erro) {
+    p.log?.warn({ outcome: "mensagem_sem_fila", tenant_id: m.tenantId, error_code: codigoDoErro(erro) });
+    if (!(await tentar())) p.log?.error({ outcome: "mensagem_esgotada", tenant_id: m.tenantId });
+  }
+}
+
+/** O que cada tentativa falhada da fila deixa no registo; a última de uma mensagem é um erro (KAM-487). */
+export function aoFalharNaFila(log: Pick<Logger, "warn" | "error">) {
+  return (jobId: string, tentativas: number, erro: Error): void => {
+    const tipo = jobId.split("/")[0] ?? "";
+    log.warn({ outcome: "espelho_tentativa_falhou", error_code: `${tipo}:${porqueFalhou(erro)}` });
+    if (tipo === "mensagem" && tentativas >= TENTATIVAS) log.error({ outcome: "mensagem_esgotada" });
+  };
 }
 
 /** As métricas do HND deste processo: uma instância, como as dos modos. */
@@ -480,12 +568,9 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
     enviar === undefined
       ? undefined
       : async (alvo: { readonly tenantId: string; readonly conversationId: string; readonly handoffId: string }) => {
-          try {
-            const saiu = await avisoAoCliente(alvo, MSG_FIM_DO_ATENDIMENTO, `hnd:${alvo.handoffId}:fim`, bd, enviar);
-            if (!saiu) p.log?.warn({ outcome: "aviso_do_fim_nao_saiu", tenant_id: alvo.tenantId });
-          } catch {
-            p.log?.warn({ outcome: "aviso_do_fim_falhou", tenant_id: alvo.tenantId });
-          }
+          const { tenantId: t, conversationId } = alvo;
+          const m = { tenantId: t, conversationId, texto: MSG_FIM_DO_ATENDIMENTO, chave: `hnd:${alvo.handoffId}:fim` };
+          await entregar(m, "aviso_do_fim", p, () => avisoAoCliente(alvo, m.texto, m.chave, bd, enviar));
         };
   return {
     passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina, ...(aoVoltarAoBot === undefined ? {} : { aoVoltarAoBot }) }),
@@ -567,12 +652,10 @@ export function montagem(
     }
     const enviar = p.enviar;
     if (enviar === undefined) return;
-    try {
-      const saiu = await com(pedido.tenantId, (m) => mensagemDaPassagem(pedido, m.bd, enviar));
-      if (!saiu) p.log?.warn({ outcome: "mensagem_da_passagem_nao_saiu", tenant_id: pedido.tenantId });
-    } catch {
-      p.log?.warn({ outcome: "mensagem_da_passagem_falhou", tenant_id: pedido.tenantId });
-    }
+    const { tenantId, conversationId } = pedido;
+    const { handoffId } = pedido;
+    const devida = { tenantId, conversationId, handoffId, texto: pedido.mensagem ?? MSG_HUMANO_A_CAMINHO, chave: chaveDaPassagem(handoffId) };
+    await entregar(devida, "mensagem_da_passagem", p, () => com(tenantId, (m) => mensagemDaPassagem(pedido, m.bd, enviar)));
   }
   return {
     credencial: () => p.cofre.get(SEGREDO_DA_API), // kamba:secrets-inventory dinamico a constante SEGREDO_DA_API deste ficheiro e a dona do nome; alcanca agr_internal_token
@@ -623,17 +706,21 @@ export function montagem(
     avisarPausa: async (alvo) => {
       const enviar = p.enviar;
       if (enviar === undefined) return;
-      const nome = alvo.motivo === "abuso" ? "abuso" : "degradacao";
-      try {
-        const saiu = await com(alvo.tenantId, (m) =>
-          alvo.motivo === "abuso"
-            ? avisoAoCliente(alvo, textosDaPausa().abuso, `hnd:abuso:${alvo.conversationId}:${Date.now()}`, m.bd, enviar)
-            : avisoDaDegradacao(alvo, m.bd, enviar),
+      const { tenantId, conversationId } = alvo;
+      // O instante fixa-se antes da primeira tentativa: uma chave por tentativa dava dois avisos.
+      const agora = Date.now();
+      if (alvo.motivo === "abuso") {
+        const devida = { tenantId, conversationId, texto: textosDaPausa().abuso, chave: `hnd:abuso:${conversationId}:${agora}` };
+        await entregar(devida, "aviso_da_abuso", p, () =>
+          com(tenantId, (m) => avisoAoCliente(alvo, devida.texto, devida.chave, m.bd, enviar)),
         );
-        if (!saiu) p.log?.warn({ outcome: `aviso_da_${nome}_nao_saiu`, tenant_id: alvo.tenantId });
-      } catch {
-        p.log?.warn({ outcome: `aviso_da_${nome}_falhou`, tenant_id: alvo.tenantId });
+        return;
       }
+      const chave = chaveDaDegradacao(conversationId, agora);
+      const devida = { tenantId, conversationId, texto: MSG_DEGRADADO, chave, botoes: BOTOES_DA_DEGRADACAO };
+      await entregar(devida, "aviso_da_degradacao", p, () =>
+        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, enviar, () => agora)),
+      );
     },
     ...(p.log === undefined ? {} : { log: p.log }),
   };
@@ -795,6 +882,45 @@ async function assistenteFalhou(
   p.log?.warn({ outcome: "assistente_falhou_cliente_avisado", tenant_id: tenantId });
 }
 
+/** A repetição de uma mensagem do HND que levantou à primeira (KAM-487). Ver `entregar`. */
+async function repetirMensagem(
+  tenantId: string,
+  carga: Readonly<Record<string, unknown>>,
+  com: Com,
+  p: Pick<Portas, "enviar" | "log">,
+): Promise<void> {
+  const conversationId = texto(carga.conversation_id);
+  const corpo = texto(carga.texto);
+  const chave = texto(carga.chave);
+  const desde = texto(carga.desde);
+  const enviar = p.enviar;
+  if (conversationId === null || corpo === null || chave === null || desde === null || enviar === undefined) {
+    p.log?.warn({ outcome: "mensagem_ilegivel", tenant_id: tenantId });
+    return;
+  }
+  const botoes = (Array.isArray(carga.botoes) ? carga.botoes : []) as readonly BotaoDoAviso[];
+  const desfecho = await com(tenantId, async (m) => {
+    const { rows } = await m.bd.query<{ saiu: boolean; parou: boolean; passou: boolean }>(SQL_MENSAGEM_DISPENSADA, [
+      tenantId,
+      conversationId,
+      new Date(desde),
+      texto(carga.handoff_id),
+      chave,
+    ]);
+    const motivo = (["parou", "saiu", "passou"] as const).find((k) => rows[0]?.[k] === true);
+    if (motivo !== undefined) return `dispensada_${motivo}`;
+    const r = await enviarAviso({ tenantId, conversationId }, corpo, chave, m.bd, enviar, botoes).catch((erro: unknown) => {
+      if (erro instanceof CanalSemCredencialError) return null;
+      throw erro;
+    });
+    if (r === null || !r.ok) return "recusada";
+    // A linha já existia e a Meta não chegou a responder: não se reenvia, e não se diz que saiu.
+    return r.repetido && r.wamid === null ? "por_confirmar" : "aceite";
+  });
+  const nivel = desfecho === "recusada" || desfecho === "por_confirmar" ? "warn" : "info";
+  p.log?.[nivel]({ outcome: `mensagem_repetida_${desfecho}`, tenant_id: tenantId });
+}
+
 /**
  * Um *job* da fila `hnd-espelho` (KAM-343). Levantar é voltar a tentar, com recuo.
  *
@@ -813,6 +939,8 @@ async function assistenteFalhou(
  *   saiu (decisão 4A, ao fim de 1, 5 e 15 min). Não sai se alguma coisa já chegou ao cliente
  *   depois da falha; se a última falhar, o painel vê `aviso_esgotado`. Ao 2.º aviso de
  *   consentimento esgotado na conversa (decisão 6A), abre a passagem como o «Falar com a loja».
+ * - `mensagem/<chave>`, KAM-487: uma mensagem do HND que levantou à primeira (o «humano a caminho»,
+ *   os avisos da pausa e do fim). Não sai se outra já chegou ao cliente ou se ele disse «PARAR».
  * - `passagem/<handoff_id>`, critério 10: o «Falar com a loja» que o HND não recebeu. Abre-o
  *   se a passagem ainda não existe e a conversa ainda espera por alguém.
  */
@@ -827,6 +955,10 @@ export async function tratarDoEspelho(
   if (tenantId === null) return;
   if (jobId.startsWith("repeticao")) {
     await repetirAviso(tenantId, carga, com, p, abrir);
+    return;
+  }
+  if (jobId.startsWith("mensagem")) {
+    await repetirMensagem(tenantId, carga, com, p);
     return;
   }
   if (jobId.startsWith("sem_passagem")) {
@@ -1118,7 +1250,7 @@ async function envioDoHnd(
     // Não emite eventos: o nome só identifica a ligação `kamba_identity`.
     application_name: "worker-canal:hnd-identidade",
     max: 2,
-    connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
+    connectionTimeoutMillis: ESPERA_PELA_IDENTIDADE_MS,
   });
   vigiarConjunto(identidades, "ligacao_da_identidade_caiu", log);
   const identidade = await Identidade.arrancar({
@@ -1184,9 +1316,7 @@ async function principal(): Promise<void> {
   app.route("/", criarApp());
   // KAM-343: o consumidor da fila do espelho e das reaberturas.
   // KAM-378: a classe do erro e o tipo do job (o prefixo do `jobId`), nunca a mensagem nem o id.
-  const consumidor = criarConsumidorDoEspelho(exigir("KAMBA_QUEUE_URL"), montada.espelho, (jobId, _t, erro) =>
-    log.warn({ outcome: "espelho_tentativa_falhou", error_code: `${jobId.split("/")[0]}:${codigoDoErro(erro)}` }),
-  );
+  const consumidor = criarConsumidorDoEspelho(exigir("KAMBA_QUEUE_URL"), montada.espelho, aoFalharNaFila(log));
 
   const bruto = process.env.HND_PORT?.trim();
   const porta = bruto ? Number(bruto) : PORTA_POR_OMISSAO;

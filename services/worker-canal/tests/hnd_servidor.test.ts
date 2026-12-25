@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
 import { MetricasDoHnd } from "@kamba/core-ts/hnd";
+import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
 import type pg from "pg";
 
 import {
@@ -252,4 +253,104 @@ test("o aviso da degradacao sai como nao-bot, ao contacto da conversa, com o tex
 test("sem conversa, o aviso da degradacao nao se envia (KAM-333)", async () => {
   const bd = { query: async <R,>() => ({ rows: [] as readonly R[] }) };
   assert.equal(await avisoDaDegradacao({ tenantId: T, conversationId: V }, bd, async () => assert.fail("nao devia enviar")), false);
+});
+
+// KAM-487: em staging, a 2026-12-25, a mensagem levantou uma vez e o cliente ficou sem nada.
+async function comAMensagemAFalhar(erro: Error, filaEmBaixo = false) {
+  const { cliente } = ligacao();
+  const original = cliente.query.bind(cliente) as (t: string) => Promise<unknown>;
+  (cliente as unknown as { query: (t: string) => Promise<unknown> }).query = (t: string) =>
+    t.includes("tc.phone_number_id")
+      ? Promise.resolve({ rows: [{ channel_id: "c-1", phone_number_id: "p-1", contact_id: PEDIDO.contactId }] })
+      : original(t);
+  const { p: base } = portas();
+  const jobs: { id: string; carga: Record<string, unknown> }[] = [];
+  const linhas: { outcome: string; error_code?: string }[] = [];
+  const chaves: string[] = [];
+  const anotar = (c: never) => linhas.push(c);
+  const p: Portas = {
+    ...base,
+    fila: {
+      enfileirar: async (id: string, carga: Record<string, unknown>) => {
+        if (filaEmBaixo) throw new Error("redis");
+        jobs.push({ id, carga });
+        return true;
+      },
+    } as unknown as Portas["fila"],
+    log: { info: anotar, warn: anotar, error: anotar } as never,
+    enviar: async (pedido) => {
+      chaves.push(pedido.idempotencyKey);
+      throw erro;
+    },
+  };
+  const m = montagem({ connect: async () => cliente }, p);
+  await m.avisarPausa!({ tenantId: T, conversationId: V, motivo: "handoff_degradado" } as never);
+  return { jobs, linhas, chaves };
+}
+
+test("um aviso que levanta fica na fila com a chave da primeira tentativa, os botoes e a classe do erro (KAM-487)", async () => {
+  const r = await comAMensagemAFalhar(new Error("timeout exceeded when trying to connect"));
+  assert.equal(r.chaves.length, 1);
+  assert.equal(r.jobs.length, 1);
+  assert.equal(r.jobs[0]?.id, `mensagem:${r.chaves[0]}`);
+  const { desde, ...carga } = r.jobs[0]!.carga;
+  assert.ok(!Number.isNaN(Date.parse(String(desde))));
+  assert.deepEqual(carga, {
+    tenant_id: T,
+    conversation_id: V,
+    texto: MSG_DEGRADADO,
+    chave: r.chaves[0],
+    botoes: ["continuar", "falar_com_a_loja"],
+    handoff_id: null,
+  });
+  assert.deepEqual(r.linhas.map((l) => [l.outcome, l.error_code]), [["aviso_da_degradacao_falhou", "sem_ligacao_a_base"]]);
+});
+
+test("com a fila em baixo tenta outra vez aqui, com a mesma chave, e a falha fica como erro (KAM-487)", async () => {
+  const r = await comAMensagemAFalhar(new Error("rede"), true);
+  assert.equal(r.chaves.length, 2);
+  assert.equal(new Set(r.chaves).size, 1);
+  assert.deepEqual(r.linhas.map((l) => l.outcome), [
+    "aviso_da_degradacao_falhou",
+    "mensagem_sem_fila",
+    "aviso_da_degradacao_falhou",
+    "mensagem_esgotada",
+  ]);
+});
+
+test("um canal sem credencial nao se repete (KAM-487)", async () => {
+  const r = await comAMensagemAFalhar(new CanalSemCredencialError("sem_segredo"));
+  assert.equal(r.chaves.length, 1);
+  assert.deepEqual(r.jobs, []);
+});
+
+test("o «humano a caminho» que levanta fica na fila com a passagem e o texto do AGR (KAM-487)", { timeout: 5_000 }, async () => {
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ id: 5, source_id: "s-5", contact_inboxes: [{ source_id: "s-5" }], payload: { contact: { id: 5, contact_inboxes: [{ source_id: "s-5" }] } } }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+  const { cliente } = ligacao();
+  const { p: base } = portas();
+  let chegou!: (v: readonly [string, Record<string, unknown>]) => void;
+  const mensagem = new Promise<readonly [string, Record<string, unknown>]>((r) => (chegou = r));
+  const p: Portas = {
+    ...base,
+    fila: {
+      enfileirar: async (id: string, carga: Record<string, unknown>) => {
+        if (id.startsWith("mensagem:")) chegou([id, carga]);
+        return true;
+      },
+    } as unknown as Portas["fila"],
+    enviar: async () => Promise.reject(new Error("rede")),
+  };
+  const original = cliente.query.bind(cliente) as (t: string) => Promise<unknown>;
+  (cliente as unknown as { query: (t: string) => Promise<unknown> }).query = (t: string) =>
+    t.includes("tc.phone_number_id") ? Promise.resolve({ rows: [{ channel_id: "c-1", phone_number_id: "p-1" }] }) : original(t);
+  const r = await montagem({ connect: async () => cliente }, p).passagem.abrir({ ...PEDIDO, mensagem: "Vou passar." } as typeof PEDIDO);
+  assert.equal(r.aberto.estado, "waiting");
+  const [id, carga] = await mensagem;
+  assert.equal(id, `mensagem:hnd:${PEDIDO.handoffId}:msg`);
+  assert.equal(carga.handoff_id, PEDIDO.handoffId);
+  assert.equal(carga.texto, "Vou passar.");
 });

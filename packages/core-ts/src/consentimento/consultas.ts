@@ -266,6 +266,33 @@ export const SQL_REPETICAO_DISPENSADA = `
 `;
 
 /**
+ * Uma mensagem devida já não se repete (KAM-487)? Desde a primeira tentativa (`$3`):
+ *
+ * - `saiu`: outra mensagem já chegou à conversa (um colega que respondeu, o aviso da pausa);
+ * - `parou`: o contacto disse «PARAR»;
+ * - `passou`: a passagem que ela anuncia (`$4`) já fechou; sem passagem, o cliente já voltou a
+ *   escrever, e quem lhe responde é o gate ou o assistente.
+ */
+export const SQL_MENSAGEM_DISPENSADA = `
+  SELECT EXISTS (
+           SELECT 1 FROM platform.outbound_messages m
+            WHERE m.tenant_id = c.tenant_id AND m.conversation_id = c.id AND m.created_at >= $3
+              AND m.idempotency_key <> $5 AND m.state NOT IN ('failed', 'suppressed_by_human')
+         ) AS saiu,
+         EXISTS (
+           SELECT 1 FROM platform.consent_event e
+            WHERE e.tenant_id = c.tenant_id AND e.contact_id = c.contact_id
+              AND e.purpose = 'marketing' AND NOT e.accepted AND e.registado_em >= $3
+         ) AS parou,
+         CASE WHEN $4::text IS NULL THEN coalesce(c.last_inbound_at > $3, false)
+              ELSE NOT EXISTS (
+                SELECT 1 FROM platform.handoffs h
+                 WHERE h.tenant_id = c.tenant_id AND h.handoff_id = $4 AND h.status IN ('waiting', 'degraded')
+              ) END AS passou
+    FROM platform.conversations c
+   WHERE c.tenant_id = $1 AND c.id = $2`;
+
+/**
  * Quantos avisos de consentimento se esgotaram na conversa `$2` (KAM-343, decisão 6A): a
  * **última** repetição falhada de cada um, pela chave dela (`$3`, o padrão
  * `aviso:{conversation_id}:%:r{n}%`, com ou sem o sufixo da pausa). Todas as versões do texto e

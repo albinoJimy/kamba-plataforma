@@ -29,6 +29,7 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 
 import type pg from "pg";
@@ -37,6 +38,7 @@ import {
   ConsentGate,
   MetricasDoConsentimento,
   SQL_AVISOS_ESGOTADOS,
+  SQL_MENSAGEM_DISPENSADA,
   SQL_PAROU_DESDE,
   SQL_PAROU_NA_PASSAGEM,
   SQL_REGISTAR,
@@ -702,6 +704,41 @@ describe("o consentimento contra a base", () => {
       await prova(contacto, "marketing", false, em(30_000));
       assert.equal((await dispensada(conversa, original)).parou, true);
       assert.deepEqual(await dispensada(conversa, `aviso:${conversa}:9`), { saiu: false, parou: false });
+    });
+
+    it("**a mensagem devida: dispensa-a outra que chegou, um «PARAR», ou a passagem fechada (KAM-487)**", async () => {
+      const contacto = await criarContacto(tenantA);
+      const conversa = await abrirConversa(tenantA, canalA, contacto);
+      const chave = `hnd:${conversa}:msg`;
+      const passagem = randomUUID();
+      const ler = async (handoff: string | null) =>
+        (
+          await bdDe(tenantA).query<{ saiu: boolean; parou: boolean; passou: boolean }>(SQL_MENSAGEM_DISPENSADA, [
+            tenantA, conversa, new Date(T), handoff, chave,
+          ])
+        ).rows[0];
+      await admin.query("UPDATE platform.conversations SET last_inbound_at = $2 WHERE id = $1", [conversa, em(-60_000)]);
+      // Antes da falha, falhada, calada, ou a propria linha: nada disto chegou ao cliente depois.
+      await saida(conversa, contacto, `antes:${conversa}`, "read", em(-60_000));
+      await saida(conversa, contacto, `falhou:${conversa}`, "failed", em(60_000));
+      await saida(conversa, contacto, `calada:${conversa}`, "suppressed_by_human", em(60_000));
+      await saida(conversa, contacto, chave, "sent", em(60_000));
+      await prova(contacto, "marketing", false, em(-60_000));
+      assert.deepEqual(await ler(null), { saiu: false, parou: false, passou: false });
+      // A passagem aberta deve a mensagem mesmo a quem voltou a escrever; fechada, ja nao.
+      await admin.query(
+        `INSERT INTO platform.handoffs (handoff_id, tenant_id, conversation_id, status, motivo)
+         VALUES ($1, $2, $3, 'waiting', 'ensaio')`,
+        [passagem, tenantA, conversa],
+      );
+      await admin.query("UPDATE platform.conversations SET last_inbound_at = $2 WHERE id = $1", [conversa, em(60_000)]);
+      assert.equal((await ler(passagem))?.passou, false);
+      assert.equal((await ler(null))?.passou, true);
+      await admin.query("UPDATE platform.handoffs SET status = 'resumed', resumed_at = now() WHERE handoff_id = $1", [passagem]);
+      assert.equal((await ler(passagem))?.passou, true);
+      await saida(conversa, contacto, `colega:${conversa}`, "sent", em(60_000));
+      await prova(contacto, "marketing", false, em(30_000));
+      assert.deepEqual(await ler(passagem), { saiu: true, parou: true, passou: true });
     });
 
     it("**o tecto 6A: so a ultima repeticao falhada de cada aviso, de todas as pausas, nesta conversa**", async () => {
