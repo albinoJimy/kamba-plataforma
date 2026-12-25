@@ -78,7 +78,8 @@ def leitor(abrir_ligacao: Callable[[], Any]) -> Callable[[InvocacaoDoAgente], An
 
     async def ler(invocacao: InvocacaoDoAgente) -> Palavra | None:
         async with exclusiva:
-            estado["ligacao"] = aproveitar(estado["ligacao"], abrir_ligacao)
+            # Na *thread*: abrir vai a rede e pode esperar por uma vaga (KAM-494), e aqui parava os turnos todos.
+            estado["ligacao"] = await asyncio.to_thread(aproveitar, estado["ligacao"], abrir_ligacao)
             try:
                 return await asyncio.to_thread(
                     ler_palavra_sincrono, estado["ligacao"], invocacao

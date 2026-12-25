@@ -111,7 +111,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("pontos-na-conversa: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
-    texto = texto.replace(conversa.LACO_DO_G2, "    medir_os_pontos_na_conversa()\n")
+    texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        medir_os_pontos_na_conversa()\n")
     # O ACTOR que fica e o da `levantamento`, que grava os pontos.
     partes = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + levantamento.MEDICAO + MEDICAO
     return texto.replace(conversa.ANCORA, partes + "\n\n" + conversa.ANCORA)

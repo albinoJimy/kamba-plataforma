@@ -4060,6 +4060,7 @@ INVENTARIO_IDX = {
         "embedding_modelo": ("text", SIM, None, "nao"),
         "fts": ("tsvector", SIM, None, "nao; gerada do texto do catalogo"),
         "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        "caracteristicas_canon": ("ARRAY", SIM, None, "nao; caracteristicas do produto (KAM-386)"),
     },
     "termo_canonico": {
         "id": ("bigint", NAO, None, "nao"),

@@ -562,6 +562,9 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("worker-canal-entrada", "COM_MORADA_DE_ENTREGA"): (
         "bandeira do KAM-395: so «1» a liga, e `prod` nao a liga", None,
     ),
+    ("worker-canal-entrada", "KAMBA_IMAGEM_DO_CLIENTE"): (
+        "bandeira do KAM-384: so «ligada» a liga, e `prod` nao a liga", None,
+    ),
     ("com", "COM_FICHA_DO_PRODUTO"): ("bandeira do KAM-388: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_FICHA_DO_PRODUTO"): ("bandeira do KAM-388: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_PONTOS_DE_LEVANTAMENTO"): ("bandeira do KAM-397: so «1» a liga, e `prod` nao a liga", None),
@@ -656,6 +659,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
     ("idx", "KAMBA_IDX_REINDEX_LOTE"): ("tem omissao no codigo", None),
+    ("idx", "KAMBA_FILTROS_DA_PESQUISA"): ("interruptor do KAM-386: so «ligada» o liga, e `prod` nao o liga", None),
     ("offboarding-dados", "KAMBA_OFFBOARDING_INTERVALO_S"): ("tem omissao no codigo", None),
 }
 

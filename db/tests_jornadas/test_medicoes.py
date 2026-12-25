@@ -16,6 +16,7 @@ import pkgutil
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -32,8 +33,8 @@ from k3s_staging import valores
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "expirados_juntos",
-    "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "segunda_pessoa", "revisao", "pontos_na_conversa", "ficha",
-    "menu",
+    "fichas_juntas", "preparacao", "avisos_guardados", "avisos_ao_dono", "avisos_por_sms", "segunda_pessoa", "revisao", "pontos_na_conversa", "ficha",
+    "menu", "filtros",
     "reembolsos", "carrinho_guardado", "estado_da_venda", "textos_da_compra",
     "cancelar_encomenda", "saida_e_entrega",
 )
@@ -60,6 +61,7 @@ ORCAMENTO_S = gate_bd.TEMPO_MAXIMO_DOS_EVENTOS - 150
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
 _PILHA: PilhaDaLoja | None = None
+_CASA = tempfile.TemporaryDirectory()
 _FIM = time.monotonic() + ORCAMENTO_S
 
 
@@ -127,7 +129,8 @@ class Medicoes(unittest.TestCase):
         _PILHA.repor_o_stock()
         with subprocess.Popen(
             [sys.executable, "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            env={**os.environ, "KAMBA_PILHA_DA_LOJA": _PILHA.estado()},
+            # O `HOME` e da pilha: o registo do dono desviado (KAM-493) de uma corrida morta nao entra na seguinte.
+            env={**os.environ, "KAMBA_PILHA_DA_LOJA": _PILHA.estado(), "HOME": _CASA.name},
         ) as processo:
             try:
                 saida, erros = processo.communicate(guiao_de(nome), timeout=prazo)

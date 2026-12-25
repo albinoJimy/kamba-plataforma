@@ -231,11 +231,11 @@ export interface AgentInvocation {
    */
   readonly message_id?: string;
   /**
-   * A referência da média de uma `image` do dono (KAM-231): o `asset_id` da
-   * `platform.media_assets`, que o MED devolveu ou o painel gravou. **Nunca** os
-   * bytes, a chave do objecto nem o `media_id` da Meta. Só com `type: "image"`
-   * e `persona: "dono"`. Campo aditivo e opcional da v1: sem ele, a foto não
-   * chega ao catálogo.
+   * A referência da média de uma `image` (KAM-231; do cliente desde o KAM-384):
+   * o `asset_id` da `platform.media_assets`, que o MED devolveu ou o painel
+   * gravou. **Nunca** os bytes, a chave do objecto nem o `media_id` da Meta. Só
+   * com `type: "image"`. Campo aditivo e opcional da v1: sem ele, a foto do dono
+   * não chega ao catálogo e a do cliente não ficou guardada.
    */
   readonly asset_id?: string;
 }

@@ -296,6 +296,16 @@ diferencas:
     credor: KAM-395
   - eixo: variavel
     nomes:
+      - "worker-canal-entrada:KAMBA_IMAGEM_DO_CLIENTE"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-384: guarda a imagem do cliente e lê a legenda como texto. Falta medir em `staging`, aprovar os textos,
+      ligar a `retencao-e-purga`, um passo que use a imagem, e o resto da lista de `docs/media.md` §12, com o parecer do
+      KAM-104 (a confirmar por parecer) e a ordem do fundador.
+    credor: KAM-384
+  - eixo: variavel
+    nomes:
       - "com:COM_ZONAS_DE_ENTREGA"
       - "onboarding-web:COM_ZONAS_DE_ENTREGA"
     difere: só em staging
@@ -402,6 +412,17 @@ diferencas:
       KAM-383: o menu de entrada e a retoma do que ficou a meio. Falta medir em `staging`, aprovar os
       textos e a ordem do fundador para produção. Conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
     credor: KAM-383
+  - eixo: variavel
+    nomes:
+      - "idx:KAMBA_FILTROS_DA_PESQUISA"
+      - "agr:KAMBA_FILTROS_DA_PESQUISA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-386: a marca, a categoria e as características do pedido filtram a pesquisa. Falta medir em
+      `staging`, aprovar os textos e a ordem do fundador para produção. A ordem entre os
+      dois não importa: só com um ligado, a pesquisa responde como com os dois desligados.
+    credor: KAM-386
   - eixo: variavel
     nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"

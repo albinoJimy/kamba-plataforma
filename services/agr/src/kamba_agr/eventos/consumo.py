@@ -339,6 +339,12 @@ def lag_ms(ocorrido_em: str, agora: float) -> int | None:
     return max(0, int((agora - instante.timestamp()) * 1_000))
 
 
+#: Quantas transaccoes de consumo correm ao mesmo tempo neste processo, *proposta* (KAM-494). Cada uma segura uma
+#: ligacao enquanto o efeito abre outra (a notificacao): duas por consumo, e com as onze guardadas entre turnos sao
+#: dezanove das vinte do `LIGACOES_DO_PROCESSO`. Com mais, podiam todas segurar a primeira a espera da segunda.
+CONSUMOS_AO_MESMO_TEMPO: Final = 4
+
+
 class ConsumidorDeEventos:
     """Os consumidores registados, e a entrega de um evento a cada um.
 
@@ -395,6 +401,7 @@ class ConsumidorDeEventos:
         self._trancas = trancas
         self._conversas = conversas
         self._abrir = abrir_ligacao
+        self._consumos = asyncio.Semaphore(CONSUMOS_AO_MESMO_TEMPO)
         self._dlq = fila_de_mortos
         self._notificador = notificador
         self._ler_entitlement = ler_entitlement
@@ -546,16 +553,7 @@ class ConsumidorDeEventos:
         e isso que se quer — o que esta a falhar e a escrita da marca, e sem ela
         o ciclo do reconciliador volta.
         """
-        tarefa = asyncio.ensure_future(
-            asyncio.to_thread(
-                self._correr_consumo, consumidor, envelope, lambda _bd, _env: None
-            )
-        )
-        try:
-            await asyncio.shield(tarefa)
-        except asyncio.CancelledError:
-            await asyncio.wait([tarefa])
-            raise
+        await self._consumir_na_thread(consumidor, envelope, lambda _bd, _env: None)
 
     def _activos(
         self, envelope: Envelope, candidatos: tuple[Consumidor, ...]
@@ -1150,19 +1148,8 @@ class ConsumidorDeEventos:
 
             efeito = _esperar
 
-        tarefa = asyncio.ensure_future(
-            asyncio.to_thread(self._correr_consumo, consumidor, envelope, efeito)
-        )
         try:
-            resultado = await asyncio.shield(tarefa)
-        except asyncio.CancelledError:
-            # **O `to_thread` nao cancela a *thread***: sem este `wait`, o
-            # `await` levantava, o `finally` fechava a tomada, e a *thread*
-            # ficava a meio da transaccao do `consumir` sobre uma tomada
-            # fechada — com a marca inserida e o efeito possivelmente ja
-            # enfileirado. E o tratamento do `checkpointer.py` do KAM-026.
-            await asyncio.wait([tarefa])
-            raise
+            resultado = await self._consumir_na_thread(consumidor, envelope, efeito)
         except _EsperarPelaResposta as a_espera:
             self._esperar(a_espera.espera)
         except Adiar as adiamento:
@@ -1214,6 +1201,16 @@ class ConsumidorDeEventos:
             if credor is not None:
                 return self._contado_so("sem_accao")
         return self._contado_so(resultado.desfecho)
+
+    async def _consumir_na_thread(self, consumidor: Consumidor, envelope: Envelope, efeito):
+        """O `_correr_consumo` numa *thread*, `CONSUMOS_AO_MESMO_TEMPO` de cada vez."""
+        async with self._consumos:
+            # **O `to_thread` nao cancela a *thread***: sem a espera do `_ate_ao_fim`, o
+            # `await` levantava, o `finally` fechava a tomada, e a *thread*
+            # ficava a meio da transaccao do `consumir` sobre uma tomada
+            # fechada — com a marca inserida e o efeito possivelmente ja
+            # enfileirado. E o tratamento do `checkpointer.py` do KAM-026.
+            return await _ate_ao_fim(self._correr_consumo, consumidor, envelope, efeito)
 
     def _correr_consumo(self, consumidor: Consumidor, envelope: Envelope, efeito):
         """A transaccao, na *thread*: abre a tomada, consome, e fecha-a sempre.

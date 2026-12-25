@@ -70,6 +70,8 @@ items:
                   value: "5432"
                 - name: "KAMBA_ENV"
                   value: "staging"
+                - name: "KAMBA_FILTROS_DA_PESQUISA"
+                  value: "ligada"
               readinessProbe:
                 httpGet:
                   path: "/healthz"

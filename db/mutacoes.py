@@ -286,6 +286,7 @@ REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
 INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
+IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
@@ -322,6 +323,8 @@ def _revisao_por_glob(padrao: str) -> str:
 #: que e provisorio. O ensaio que a prova (`db/tests/test_catalogo_ai_schema.py`)
 #: descobre-a pelo mesmo padrao.
 REV_CATALOGO_AI = _revisao_por_glob("*_catalogo_ai.py")
+#: KAM-491: a forma do numero de um pedido novo. O numero (`0138`) e provisorio.
+REV_NUMERO_DO_PEDIDO = _revisao_por_glob("*_numero_sem_forma_de_cartao.py")
 #: KAM-097: os sinais e a escada de sancoes de T&S, descoberta pelo *glob* e nao
 #: pelo numero (`0056`), que a fila pode mudar. O ensaio que a prova
 #: (`db/tests/test_trust_schema.py`) descobre-a pelo mesmo padrao.
@@ -2094,11 +2097,19 @@ MUTACOES = [
      "    await bd.query(SQL_DEFINIR_TENANT, [tenantId, true]);\n",
      ""),
     ("trabalhador: um evento ilegivel deixa de abrir a DLQ", EV_TRABALHADOR,
-     "            await paraDlqSemEnvelope({",
-     "            await Promise.resolve({", CONSUMO),
+     "          await paraDlqSemEnvelope({",
+     "          await Promise.resolve({", CONSUMO),
     ("trabalhador: o evento que o arquivo nao tem deixa de ser adiado", EV_TRABALHADOR,
-     "            if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);",
+     "          if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);",
      "", CONSUMO),
+    # KAM-494: a base ficou sem ligacoes porque cada fila guardava a sua.
+    ("trabalhador: o consumidor deixa de ter maximo de ligacoes", EV_TRABALHADOR,
+     "paradas.length + maximo - abertas", "paradas.length + 16 - abertas", CONSUMO),
+    ("trabalhador: uma ligacao parada deixa de se largar", EV_TRABALHADOR,
+     "          if (tirarParada(bd)) void encerrar(bd);\n        }, paradaMs);",
+     "        }, paradaMs);", CONSUMO),
+    ("trabalhador: uma recusa da base gasta a vaga", EV_TRABALHADOR,
+     "        abertas -= 1;\n        chamar();\n        throw erro;", "        throw erro;", CONSUMO),
     # ------------------------------------------------------------- KAM-012
     #
     # Cada uma desfaz uma propriedade que o ticket nomeia, e a que sobreviver
@@ -2939,8 +2950,8 @@ MUTACOES = [
     # isolamento aqui e a politica `tenant_iso`, cuja mutacao esta declarada em
     # `tests_isolamento` e essa morre.
     ('media: a allowlist volta a correr no tipo anunciado', MED_PIPELINE,
-     '    const motivo = recusar(classe, contentType, bytes.byteLength, this.#limites);',
-     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, this.#limites);',
+     '    const motivo = recusar(classe, contentType, bytes.byteLength, limites);',
+     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, limites);',
      MEDIA),
     # **A ordem dos passos nao se muta por troca de linhas** — isso daria um
     # ficheiro que nem compila, e a prova por mutacao mediria o `tsc` e nao os
@@ -2965,8 +2976,21 @@ MUTACOES = [
      '    await this.#avisarAgr({',
      '    await Promise.resolve({', MEDIA),
     ('media: a retencao do audio passa a valer para tudo', MED_PIPELINE,
-     '      classe === "media_audio"\n        ? new Date(agora.getTime() + RETENCAO_DE_AUDIO_MS)\n        : null;',
+     '      classe === "media_audio"\n        ? new Date(agora.getTime() + RETENCAO_DE_AUDIO_MS)\n        : prazoDoCliente;',
      '      new Date(agora.getTime() + RETENCAO_DE_AUDIO_MS);', MEDIA),
+    # KAM-384, a imagem de um cliente:
+    # `guarda-se sem metadados, com noventa dias, na linha e no objecto`.
+    ('media: a imagem do cliente guarda-se com os metadados', MED_PIPELINE,
+     '      ({ bytes, contentType } = limpa);\n',
+     '', MEDIA),
+    # `**a imagem do cliente apagada durante a descarga nao ganha prazo outra vez**`.
+    ('media: a marcacao volta a alongar o prazo', MED_SQL,
+     '         retain_until = least(retain_until, $7)',
+     '         retain_until = $7', MEDIA),
+    # `o prazo e a chave ja estao na linha antes da descarga`.
+    ('media: a reserva da imagem do cliente nasce sem prazo', MED_PIPELINE,
+     '      doCliente ? chave : null,\n      prazoDoCliente,\n',
+     '      doCliente ? chave : null,\n      null,\n', MEDIA),
     ('media: a retencao do audio deixa de existir', MED_PIPELINE,
      'export const RETENCAO_DE_AUDIO_MS = 24 * 60 * 60 * 1000;',
      'export const RETENCAO_DE_AUDIO_MS = 100 * 365 * 24 * 60 * 60 * 1000;', MEDIA),
@@ -5675,8 +5699,23 @@ MUTACOES = [
      AGR_UNIT),
     # `test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe`.
     ('agr: uma imagem retira a pergunta da entrega', AG_VEN_ENVIO,
-     '        return {**_resposta_estatica(texto), **com_a_pergunta_de_pe(estado)}\n',
-     '        return _resposta_estatica(texto)\n',
+     '        return {**resposta, **com_a_pergunta_de_pe(estado)}\n',
+     '        return resposta\n',
+     AGR_UNIT),
+    # `test_a_legenda_e_o_texto_do_turno` (KAM-384).
+    ('agr: a legenda de uma imagem deixa de ser texto', AG_ESTADO,
+     '"text" if invocacao.message_id is not None else tipo_de_entrada(invocacao.type)',
+     'tipo_de_entrada(invocacao.type)',
+     AGR_UNIT),
+    # `test_sem_legenda_nao_repete_a_frase_antiga_e_oferece_dois_toques`.
+    ('agr: a imagem guardada volta a ter a resposta de quem nao a recebeu', AG_VEN_ENVIO,
+     '    if not estado.get("asset_id"):\n',
+     '    if True:\n',
+     AGR_UNIT),
+    # `test_da_uma_so_resposta_ate_o_cliente_dizer_outra_coisa`.
+    ('agr: um album volta a dar uma resposta por fotografia', AG_TURNO,
+     'INTERVALO_DO_ALBUM_S: Final = 10.0',
+     'INTERVALO_DO_ALBUM_S: Final = -1.0',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
@@ -7510,6 +7549,17 @@ MUTACOES = [
     # A quinta via: sem o `order_nasce_criada`, uma encomenda nasce `paga` por
     # `INSERT` directo, sem transicao, sem registo e sem evento. O
     # `TestAQuintaVia` tem de a matar.
+    # ---------------------------- KAM-491, o numero que se lia como um cartao
+    # As tres primeiras: `test_um_numero_novo_nao_tem_forma_de_cartao`.
+    ('numero do pedido: a 4.a posicao volta ao alfabeto inteiro', REV_NUMERO_DO_PEDIDO,
+     'DUAS_LETRAS = "^...[^0-9][^0-9]"', 'DUAS_LETRAS = "^....[^0-9]"', "tests_encomendas"),
+    ('numero do pedido: a 5.a posicao volta ao alfabeto inteiro', REV_NUMERO_DO_PEDIDO,
+     'DUAS_LETRAS = "^...[^0-9][^0-9]"', 'DUAS_LETRAS = "^...[^0-9]"', "tests_encomendas"),
+    ('numero do pedido: volta a sair um so de letras', REV_NUMERO_DO_PEDIDO,
+     "\n                  AND v_saida ~ '[0-9]'", "", "tests_encomendas"),
+    # `test_ao_lado_de_um_telefone_ninguem_o_troca`: com o indicativo, tres algarismos chegam.
+    ('numero do pedido: voltam os tres algarismos seguidos', REV_NUMERO_DO_PEDIDO,
+     "\n                  AND v_saida !~ '{TRES_ALGARISMOS}'", "", "tests_agr"),
     # ---------------------------- KAM-176, o UPDATE sem linhas no registo
     #
     # **Uma, e e a barreira que a revisao `0031` entrega.** A `0030` deixava o
@@ -8881,7 +8931,31 @@ MUTACOES = [
      "with tx(conexao, tenant) as previo:",
      'with tx(conexao, "00000000-0000-0000-0000-000000000000") as previo:', PRODUTOS),
     ("pesquisa: a resposta perde o filtro do publicado", IDX_PESQUISA,
-     "   WHERE v.publicado\n", "   WHERE true\n", PRODUTOS),
+     "   WHERE v.publicado\n     AND (%s", "   WHERE true\n     AND (%s", PRODUTOS),
+    # KAM-386: a consulta com filtros tem as mesmas defesas, e larga o menos possivel. No indice, a
+    # flag que chega ao consumidor e a volta que reescreve o que ela mudou.
+    ("pesquisa: com filtros, a resposta perde o filtro do publicado", IDX_PESQUISA,
+     "     WHERE v.publicado\n  ), p AS", "     WHERE true\n  ), p AS", PRODUTOS),
+    ("pesquisa: larga filtros sem precisar", IDX_PESQUISA,
+     "WHERE soma = (SELECT min(soma) FROM p)", "WHERE soma >= (SELECT min(soma) FROM p)", PRODUTOS),
+    ("pesquisa: um preco por consulta cumpre o tecto", IDX_PESQUISA,
+     "GREATEST(COALESCE(v.preco_minor, {MAXIMO_BIGINT}) - %s::bigint",
+     "GREATEST(COALESCE(v.preco_minor, 0) - %s::bigint", PRODUTOS),
+    ("pesquisa: fora do preco, o mais perto deixa de vir primeiro", IDX_PESQUISA,
+     "CASE WHEN fora_do_preco > 0 THEN (-fora_do_preco)::real ELSE o_score END",
+     "CASE WHEN fora_do_preco > 0 THEN fora_do_preco::real ELSE o_score END", PRODUTOS),
+    ("pesquisa: o que so esta na descricao passa por pedido", IDX_PESQUISA,
+     "so_parecidos = bool(largados) or not nomeado", "so_parecidos = bool(largados)", PRODUTOS),
+    ("pesquisa: com o agr por ligar, a descricao volta a responder", IDX_PESQUISA,
+     "(d.caracteristicas_canon IS NULL OR c.o_rk_sem", "(true OR c.o_rk_sem", PRODUTOS),
+    ("lexico: o que o dono acabou de escrever espera pelo TTL", IDX_LEXICO,
+     "or (a_par_do_indice and entrada.marca != marca)", "or False", PRODUTOS),
+    ("pesquisa: a marca recusada volta a sair", IDX_PESQUISA,
+     'recusa=tsquery(filtros.sem_marcas, "A")', "recusa=None", PRODUTOS),
+    ("consumidor: a ficha nao chega ao indice", IDX_CONSUMIDOR,
+     "        partial(efeito, com_ficha=com_ficha),\n", "        efeito,\n", PRODUTOS),
+    ("consumidor: ligar a flag nao reescreve o que ja la esta", IDX_CONSUMIDOR,
+     "(caracteristicas_canon IS NOT NULL) <> %s)", "%s::boolean IS NULL)", PRODUTOS),
     ("pesquisa: o teto de preco deixa de filtrar", IDX_PESQUISA,
      "(%s::bigint IS NULL OR v.preco_minor <= %s::bigint)",
      "(%s::bigint IS NULL OR %s::bigint IS NOT NULL)", PRODUTOS),
@@ -8902,8 +8976,8 @@ MUTACOES = [
     # `AND visivel`, um documento escondido cuja oferta desapareceu era marcado
     # em todas as voltas e o ciclo nao acabava.
     ("consumidor: o worker reindexa tambem os invisiveis", IDX_CONSUMIDOR,
-     "     AND visivel\n     AND norm_versao < %s\n",
-     "     AND norm_versao < %s\n", PRODUTOS),
+     "     AND visivel\n     AND (norm_versao < %s",
+     "     AND (norm_versao < %s", PRODUTOS),
     ("consumidor: o visivel ignora a oferta", IDX_CONSUMIDOR,
      'bool(linha["publicado"])', "True", PRODUTOS),
     # KAM-199: a activacao do lexico de *dataset*. A tolerancia do §14.3 na
@@ -12372,6 +12446,75 @@ MODULOS_DO_AGR_UNIT = (
     "test_pagamentos_incompletos",
     # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.
     "test_comprovativo_da_venda",
+    # KAM-394: idem, para as mutacoes `dados do cliente:` do AGR. A noite de 2026-12-25 deu quatro vivas.
+    "test_dados_do_cliente",
+    "test_minimizacao",
+    # KAM-481: idem, para as cinco do turno sem texto.
+    "test_mensagem_sem_texto",
+)
+
+#: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
+#: o `test_toda_a_bateria_do_agr_esta_numa_das_listas` recusa a que ninguem decidiu. A lista de cima era a
+#: unica, e uma bateria esquecida so se via de noite, com as mutacoes dela vivas (KAM-143, dez vezes).
+FORA_DO_AGR_UNIT = (
+    "test_admissao",
+    "test_arranque",
+    "test_arranque_validacao",
+    "test_carrinho_de_varias_linhas",
+    "test_catalogo_dono",
+    "test_com",
+    "test_contexto",
+    "test_degradacao",
+    "test_descodificador",
+    "test_dono",
+    "test_embeddings_arquitectura",
+    "test_entrada_da_foto",
+    "test_esqueleto",
+    "test_estado",
+    "test_filtros_da_pesquisa",
+    "test_fluxo_da_conversa",
+    "test_foto_do_dono",
+    "test_foto_do_painel",
+    "test_foto_sem_tomada",
+    "test_fotos_nao_coalescem",
+    "test_golden",
+    "test_golden_dono",
+    "test_healthz",
+    "test_idx",
+    "test_idx_embeddings",
+    "test_imagem",
+    "test_imagem_do_produto",
+    "test_invariantes_do_cliente",
+    "test_isolamento",
+    "test_jornada_do_vendedor",
+    "test_ligacao",
+    "test_llm_destinos",
+    "test_llm_screening",
+    "test_mensagens",
+    "test_metricas",
+    "test_modulos_desligados",
+    "test_nome_na_saida",
+    "test_nome_pelo_chat",
+    "test_orcamento_grafos",
+    "test_queda_do_carrinho",
+    "test_redteam",
+    "test_registo_com_categoria",
+    "test_regra_de_dois",
+    "test_retencao_diaria",
+    "test_screening_pelo_com",
+    "test_servicos",
+    "test_social_aprovacao",
+    "test_social_arte",
+    "test_social_dono",
+    "test_social_painel",
+    "test_submit_quote_screening",
+    "test_subscricoes_0052",
+    "test_tectos_por_tool",
+    "test_tomada_largada",
+    "test_turno",
+    "test_vagas_do_pool",
+    "test_visao_do_catalogo",
+    "test_volta_depois_da_retencao",
 )
 
 
@@ -12397,7 +12540,7 @@ def _gate_do_agr(copia: Path) -> tuple[int, str]:
         ),
     )
     r = subprocess.run(
-        [PY, "-m", "unittest", *MODULOS_DO_AGR_UNIT],
+        [PY, "-m", "unittest", "-f", *MODULOS_DO_AGR_UNIT],  # como no `KAMBA_PARAR_NA_PRIMEIRA`
         cwd=copia,
         capture_output=True,
         text=True,
@@ -12472,7 +12615,13 @@ def _gate(copia: Path, suite: str) -> tuple[int, str]:
         text=True,
         encoding="utf-8",
         errors="replace",
-        env=dict(os.environ, KAMBA_RAIZ_NODE_MODULES=str(RAIZ), PYTHONPATH=pythonpath),
+        env=dict(
+            os.environ,
+            KAMBA_RAIZ_NODE_MODULES=str(RAIZ),
+            PYTHONPATH=pythonpath,
+            # Uma falha chega para a mutacao ser apanhada; a que sobrevive corre a suite toda na mesma.
+            KAMBA_PARAR_NA_PRIMEIRA="1",
+        ),
     )
     return r.returncode, r.stdout + r.stderr
 

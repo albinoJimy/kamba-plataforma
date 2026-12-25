@@ -15,6 +15,9 @@ Meta recusa o numero ficticio.
 `stg-carregador`, com os dois contactos delas: a base nao deixa apaga-las. Os avisos guardados de noite calam-se no fim, para
 nao sairem as 08:00. Nao corras isto durante uma instalacao.
 
+**A saida as 08:00.** Com `--deixar-sair`, de noite, nao se calam: le-se de manha, na `held_notices` e na `agent_replies`,
+a que horas sairam e em quantas mensagens.
+
 `python -m k3s_staging --root .. expirados-juntos --ambiente staging --ssh <destino> --chave <chave>`.
 """
 
@@ -101,7 +104,7 @@ def medir_os_expirados_juntos():
         with a_repor():
             # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
             repor_o_numerario(antes)
-            if ids:
+            if ids and not DEIXAR_SAIR:
                 sql("/*q:calar*/ UPDATE platform.held_notices SET estado = 'calado', motivo = 'ja_nao_e_verdade' "
                     "WHERE estado = 'guardado' AND order_id IN (%s);" % ", ".join("'%s'" % o for o in ids))
             # Um contacto com encomenda nao se apaga (chaves estrangeiras).
@@ -115,12 +118,18 @@ SOSSEGO_DO_AVISO_S = 20
 '''
 
 
-def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
+def argumentos(analisador) -> None:
+    jornada.argumentos(analisador)
+    analisador.add_argument("--deixar-sair", action="store_true",
+                            help="de noite, nao calar os avisos no fim, para se ler de manha a que horas sairam")
+
+
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], deixar_sair: bool = False) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("expirados-juntos: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
-    texto = texto.replace(conversa.LACO_DO_G2, "    medir_os_expirados_juntos()\n")
-    pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + numerario.MEDICAO + MEDICAO
+    texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        medir_os_expirados_juntos()\n")
+    pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + numerario.MEDICAO + f"\nDEIXAR_SAIR = {deixar_sair!r}\n" + MEDICAO
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
 
 
@@ -129,4 +138,5 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=TEMPO_S)
+    texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, opcoes.deixar_sair)
+    return valores.correr_no_no(transporte, texto, tempo=TEMPO_S)

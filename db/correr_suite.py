@@ -19,6 +19,7 @@ falhas, erros, **qualquer** teste saltado, ou zero testes descobertos.
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -109,7 +110,9 @@ def main() -> int:
     )
     # So no G1: a saida das outras suites e lida pela prova por mutacao, que corta nas primeiras linhas.
     classe = DetalheNaHora if directorio == "tests_jornadas" else None
-    resultado = unittest.TextTestRunner(verbosity=2, resultclass=classe).run(suite)
+    # So na prova por mutacao: a um gate interessam todas as falhas, a ela a primeira.
+    primeira = os.environ.get("KAMBA_PARAR_NA_PRIMEIRA") == "1"
+    resultado = unittest.TextTestRunner(verbosity=2, resultclass=classe, failfast=primeira).run(suite)
 
     if resultado.testsRun == 0:
         print("gate de BD: nenhum teste foi descoberto.", file=sys.stderr)

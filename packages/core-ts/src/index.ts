@@ -62,9 +62,11 @@ export function port(fallback: number, env: ProcessEnv = process.env): number {
 /** O id de semente imutável do padrão P1 (ADR-L015; KAM-352), a gémea do `id_estavel` do py-core. */
 export { idEstavel } from "./id_estavel/index.ts";
 
-/** Os ouvintes de `error` das ligações ao Postgres de longa duração (KAM-322), e os limites delas (KAM-462). */
+/** Os ouvintes de `error` das ligações ao Postgres de longa duração (KAM-322), os limites delas (KAM-462), e quantas são (KAM-494). */
 export {
   ESPERA_PELA_CONVERSA_MS,
+  LIGACOES_DE_UM_CONSUMIDOR_LEVE,
+  LIGACOES_POR_CONSUMIDOR,
   LIMITES_DA_IDENTIDADE,
   LIMITES_DO_CONSUMO,
   LIMITES_DO_ENVIO,

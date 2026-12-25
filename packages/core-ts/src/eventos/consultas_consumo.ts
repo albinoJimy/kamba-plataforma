@@ -152,6 +152,19 @@ export const SQL_DLQ_ABERTAS = `
    GROUP BY tipo
 `;
 
+/**
+ * Quantas ligações o servidor tem abertas, em todas as bases, e quantas dá aos serviços (KAM-494).
+ *
+ * O `numbackends` e os três parâmetros são legíveis por qualquer papel, e não dizem quem está ligado nem a fazer o
+ * quê: a `pg_stat_activity` pedia o `pg_read_all_stats`, que mostra o texto das consultas dos outros.
+ */
+export const SQL_LIGACOES = `
+  SELECT (SELECT sum(numbackends) FROM pg_stat_database)::int AS usadas,
+         current_setting('max_connections')::int
+           - current_setting('superuser_reserved_connections')::int
+           - current_setting('reserved_connections')::int AS maximo
+`;
+
 /** Uma entrada aberta, pelo seu `id`. Para o reprocessamento e o descarte. */
 export const SQL_DLQ_POR_ID = `
   SELECT id, consumer, event_id, tipo, versao, tenant_id, envelope, erro,

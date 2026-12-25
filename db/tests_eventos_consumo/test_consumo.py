@@ -30,12 +30,14 @@ from __future__ import annotations
 import json
 import socket
 import threading
+import time
 import unittest
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import dlq
 import ligacao
+from tests.base import sqlstate
 from tests_eventos import node
 from tests_eventos.base import TIPO
 from tests_eventos_consumo.base import (
@@ -84,6 +86,87 @@ class TestDuplicado(ComConsumidor):
         self.assertEqual(self.desfechos(consumidor), ["aplicado", "duplicado"])
         self.assertEqual(self.consumidos(), 1, "duas linhas de deduplicacao")
         self.assertEqual(self.efeitos(), 1, "o efeito repetiu-se")
+
+
+class TestLigacoes(ComConsumidor):
+    """KAM-494: as dezasseis filas partilham poucas ligacoes, e as paradas largam-se."""
+
+    def ligacoes(self) -> int:
+        self.cursor.execute(
+            "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'ensaio:consumidor'"
+        )
+        return self.cursor.fetchone()[0]
+
+    def test_as_filas_todas_nao_passam_do_maximo_e_paradas_largam_as_ligacoes(self) -> None:
+        self.subscrever()
+        agregado = self.agregado_novo()
+        # Trinta agregados chegam a quase todas as filas; os seis de um so agregado sao da mesma fila.
+        self.emitir(30)
+        em_ordem = self.publicar(6, agregado=agregado)
+
+        consumidor = self.lancar_consumidor("a", KAMBA_CON_EFEITO="demora")
+        self.assertTrue(self.esperar_arranque(consumidor), self.diagnostico())
+        vistas = [0]
+
+        def acabou() -> bool:
+            vistas.append(self.ligacoes())
+            return self.consumidos() == 36
+
+        self.assertTrue(esperar_por(acabou, ESPERA), f"nao consumiu tudo{self.diagnostico()}")
+        self.assertEqual(max(vistas), 4, "o LIGACOES_POR_CONSUMIDOR, nem mais nem menos")
+        self.assertEqual(self.efeitos(), 36)
+        self.cursor.execute(
+            "SELECT event_id::text FROM platform.evt_acoes WHERE event_id = ANY(%s::uuid[]) "
+            "ORDER BY split_part(idempotency_key, ':', 4)::int",
+            (em_ordem,),
+        )
+        self.assertEqual([linha[0] for linha in self.cursor.fetchall()], em_ordem, "a ordem da fila")
+
+        # O `LIGACAO_PARADA_MS` a serio, de 30 s: depois dele, nenhuma.
+        self.assertTrue(esperar_por(lambda: self.ligacoes() == 0, 45), "ficou uma ligacao parada aberta")
+        self.publicar()
+        self.assertTrue(
+            esperar_por(lambda: self.consumidos() == 37, ESPERA),
+            f"depois de largar as ligacoes nao abriu outra{self.diagnostico()}",
+        )
+
+    def test_a_serie_diz_o_que_a_base_diz(self) -> None:
+        """Lida como `kamba_batch`, o papel da ligacao que a publica: tem de contar as dos outros papeis."""
+        antes = self.metricas_da_dlq()
+        lugares = []
+        for parametro in ("max_connections", "superuser_reserved_connections", "reserved_connections"):
+            self.cursor.execute(f"SHOW {parametro}")
+            lugares.append(int(self.cursor.fetchone()[0]))
+        self.assertEqual(antes["db_connections_max"], lugares[0] - lugares[1] - lugares[2], "os que um servico pode ter")
+        for _ in range(5):
+            self.addCleanup(ligacao.ligar("app").close)
+        depois = self.metricas_da_dlq()
+        self.assertGreaterEqual(depois["db_connections_used"], antes["db_connections_used"] + 5)
+        self.cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend'")
+        self.assertAlmostEqual(depois["db_connections_used"], self.cursor.fetchone()[0], delta=2)
+
+    def test_uma_recusa_por_falta_de_ligacoes_repete_se(self) -> None:
+        self.subscrever()
+        # Mais recusas do que ligacoes: uma que gastasse o lugar deixava o consumidor sem nenhum.
+        self.publicar(6)
+        self.addCleanup(self.cursor.execute, "ALTER ROLE kamba_app CONNECTION LIMIT -1")
+        self.cursor.execute("ALTER ROLE kamba_app CONNECTION LIMIT 0")
+        consumidor = self.lancar_consumidor(
+            "a", KAMBA_CON_EFEITO="conta", KAMBA_CON_ESCADA="1500,1500,1500,1500,1500"
+        )
+        self.assertTrue(self.esperar_arranque(consumidor), self.diagnostico())
+        with self.assertRaises(Exception) as recusa:
+            ligacao.ligar("app")
+        self.assertEqual(sqlstate(recusa.exception), "53300", "a recusa que se quer provar")
+        time.sleep(2)
+        self.assertEqual(self.consumidos(), 0)
+        self.cursor.execute("ALTER ROLE kamba_app CONNECTION LIMIT -1")
+        self.assertTrue(
+            esperar_por(lambda: self.consumidos() == 6, ESPERA),
+            f"as entregas recusadas nao se repetiram{self.diagnostico()}",
+        )
+        self.assertEqual(self.efeitos(), 6)
+        self.assertEqual(self.na_dlq(), [])
 
 
 class TestFalhaPermanente(ComConsumidor):

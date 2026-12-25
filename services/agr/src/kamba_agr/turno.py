@@ -83,7 +83,7 @@ import inspect
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 from .admissao import Admissao, Pendente
 from .saida import CANAL_DO_TURNO, CANAL_PAINEL, INICIO_DO_TURNO
@@ -134,11 +134,17 @@ class Palavra:
 TIPOS_IGNORADOS = ("reaction", "sticker")
 
 
+#: KAM-384, *proposta*, por calibrar. Uma imagem que chegue ate aqui depois da resposta a outra e
+#: do mesmo album: guarda-se, e a resposta que o cliente acabou de ler vale para as duas.
+INTERVALO_DO_ALBUM_S: Final = 10.0
+
+
 def sem_nada_que_ler(invocacao: InvocacaoDoAgente) -> bool:
     """A mensagem nao diz ao grafo o que fazer: nem texto, nem toque, nem voz, nem foto do dono.
 
-    So uma `text` traz `message_id` (KAM-232). O resto entrava com a janela vazia, os nos liam
-    nela a ultima frase escrita, e uma imagem com «quero uma camisa» no carrinho juntava outra.
+    So uma `text` traz `message_id` (KAM-232), e uma `image` com legenda (KAM-384). O resto entrava
+    com a janela vazia, os nos liam nela a ultima frase escrita, e uma imagem com «quero uma camisa»
+    no carrinho juntava outra.
     A foto do dono e do catalogo, tambem quando nao chegou (`dono/catalogo.py`). Uma localizacao
     pode ser a morada (KAM-395), e quem o sabe e o carrinho: decide-o o `ingest`.
     """
@@ -311,6 +317,10 @@ class ExecutorDeTurnos:
         # KAM-416. Recebe o estado com que o grafo acabou, ainda dentro da tranca da conversa, e
         # **nao levanta**: a resposta ja saiu. `None` com a flag desligada.
         self._ao_acabar = ao_acabar
+        # KAM-384. A ultima imagem respondida de cada conversa, para um album nao dar uma resposta
+        # por fotografia. shortcut: vive na memoria do processo, e um arranque ou outra replica
+        # podem repetir uma resposta; revê-se quando o AGR tiver mais do que uma replica.
+        self._album: dict[str, float] = {}
         # KAM-394. Quais dos textos do lote respondem a uma pergunta sobre os dados do cliente.
         # `None` com a flag desligada, e a janela fica como estava.
         self._separar_dados = separar_dados
@@ -499,6 +509,15 @@ class ExecutorDeTurnos:
             raise
         except BaseException:  # noqa: BLE001 — ver docstring
             pass
+
+    def _do_mesmo_album(self, thread_id: str, invocacoes: list[InvocacaoDoAgente]) -> bool:
+        """So imagens guardadas, logo a seguir a uma que ja teve resposta (KAM-384)."""
+        agora = self._agora()
+        self._album = {t: q for t, q in self._album.items() if agora - q <= INTERVALO_DO_ALBUM_S}
+        if thread_id not in self._album or any(i.asset_id is None for i in invocacoes):
+            return False
+        self._album[thread_id] = agora
+        return True
 
     async def _sem_as_da_segunda_pessoa(
         self,
@@ -709,7 +728,9 @@ class ExecutorDeTurnos:
                     ]
                     if not resto:
                         desfecho = "executado"
-                    elif not por_responder:
+                    elif not por_responder or (
+                        not com_que_ler and self._do_mesmo_album(thread_id, por_responder)
+                    ):
                         desfecho = "ignorado"
                     else:
                         # Decide a escrita, depois a que tem o que ler: a imagem que veio com ela
@@ -718,6 +739,12 @@ class ExecutorDeTurnos:
                         estado = estado_inicial(base)
                         if not com_que_ler:
                             estado["input_kind"] = ENTRADA_SEM_TEXTO
+                        # KAM-384. A imagem que veio com o texto que decide segue com ele.
+                        # shortcut: so a primeira do lote chega ao estado, e as outras ficam
+                        # guardadas; revê-se com o primeiro passo que leia mais do que uma.
+                        estado["asset_id"] = next(
+                            (i.asset_id for i in (base, *resto) if i.asset_id is not None), None
+                        )
                         # KAM-223. **A janela enche-se aqui, e redigida, antes do
                         # `ainvoke`**: o LangGraph grava a entrada no *checkpoint*
                         # antes do primeiro no, e um PAN cru que entrasse aqui ficava
@@ -760,6 +787,10 @@ class ExecutorDeTurnos:
                             if self._ao_acabar is not None:
                                 await self._ao_acabar(base, fim)
                             desfecho = "executado"
+                            if not com_que_ler and estado["asset_id"] is not None:
+                                self._album[thread_id] = self._agora()
+                            else:
+                                self._album.pop(thread_id, None)
         except BaseException as erro:  # noqa: BLE001 — repassado a quem chama
             METRICAS.contar(METRICA_TURNOS, "falhou")
             METRICAS.medir(METRICA_DURACAO, (self._agora() - comecou) * 1_000)

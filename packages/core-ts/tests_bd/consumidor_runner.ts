@@ -98,9 +98,8 @@ const escada = escadaDoAmbiente();
 let aplicados = 0;
 
 const consumo = criarTrabalhadores({
-  // Uma ligação por fila, como o serviço: a transacção do consumo é da fila.
   ligar: async () => {
-    const cliente = new Client({ connectionString: urlDaBase });
+    const cliente = new Client({ connectionString: urlDaBase, application_name: 'ensaio:consumidor' });
     await cliente.connect();
     return cliente;
   },
@@ -115,7 +114,8 @@ const consumo = criarTrabalhadores({
     if (EFEITO === 'falha') {
       throw new Error('efeito que falha sempre (KAMBA_CON_EFEITO=falha)');
     }
-    if (EFEITO === 'conta') {
+    if (EFEITO === 'demora') await cliente.query('SELECT pg_sleep(0.2)');
+    if (EFEITO === 'conta' || EFEITO === 'demora') {
       // Uma linha por efeito aplicado, na **mesma transacção** que a marca de
       // consumo: é assim que o critério 1 conta «1 efeito» sem depender de um
       // contador em memória, que uma re-entrega noutro processo não veria.

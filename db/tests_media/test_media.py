@@ -101,6 +101,7 @@ TESTES_OBRIGATORIOS = (
     "**duas chamadas concorrentes: o `ON CONFLICT` da reserva**",
     "**tres chamadas sequenciais: 1 linha e 1 descarga**",
     "**a marcacao do modulo nao casa quando o estado mudou**",
+    "**a imagem do cliente apagada durante a descarga nao ganha prazo outra vez**",
     "**a rejeicao que nao casa nao mente a quem chamou**",
     "**a falha que nao casa nao avisa o AGR**",
     "com o contexto de A, as midias de B nao aparecem",

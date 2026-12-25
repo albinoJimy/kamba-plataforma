@@ -121,6 +121,11 @@ jobs:
     # base antes de morrer; a esse ritmo, noventa mutacoes e as mesmas linhas de
     # base dao cerca de 105 minutos. **E uma conta, e nao uma medicao**:
     # confirma-se na primeira noite.
+    #
+    # **A noite de 2026-12-25 voltou a passar dos 150** em tres fatias, com 1616 mutacoes: a bateria
+    # `tests_entrada` cresceu de 2 para 11 minutos num dia, e cada mutacao dela corria-a inteira. Cada
+    # mutacao passa a parar no primeiro teste que falha (`KAMBA_PARAR_NA_PRIMEIRA`, em `db/mutacoes.py`):
+    # uma falha ja a da por apanhada. O tecto e as fatias ficam. O ganho por noite mede-se na seguinte.
     timeout-minutes: 150
     permissions:
       contents: read

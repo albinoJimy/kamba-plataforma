@@ -127,16 +127,17 @@ def estado_inicial(invocacao: InvocacaoDoAgente) -> dict[str, Any]:
         "persona": invocacao.persona,
         "turn_id": invocacao.turn_id,
         "thread_id": invocacao.thread_id,
-        "input_kind": tipo_de_entrada(invocacao.type),
+        # Um `message_id` e texto escrito, seja qual for o tipo: a legenda de uma imagem (KAM-384).
+        "input_kind": "text" if invocacao.message_id is not None else tipo_de_entrada(invocacao.type),
         # KAM-211. O `reply.id` de uma resposta interactiva, **do turno**: nasce
         # aqui em cada turno, como o `concierge`, e por isso um botao de um turno
         # anterior nao vale no seguinte — um texto depois de um toque nao herda o
         # toque. Nao entra na janela `messages`: e um identificador que nos
         # emitimos, e nao texto do cliente (a nota do `guard_in`).
         "botao": invocacao.botao,
-        # KAM-231. O `asset_id` da foto do dono, **do turno**, pela razao do
-        # `botao`: uma foto de um turno anterior nao volta a criar rascunho no
-        # seguinte. E um identificador da `media_assets`, e nao entra na janela.
+        # KAM-231. O `asset_id` da imagem, do dono ou do cliente (KAM-384), **do turno**,
+        # pela razao do `botao`: uma foto de um turno anterior nao volta a criar rascunho
+        # no seguinte. E um identificador da `media_assets`, e nao entra na janela.
         "asset_id": invocacao.asset_id,
         "messages": [],
         # KAM-426: as deste turno. Enche-as o `turno.py`, com a janela.
@@ -392,7 +393,7 @@ class ConversaState(TypedDict, total=False):
     #: KAM-211. O `reply.id` da resposta interactiva deste turno, ou `None`.
     #: Ver o `estado_inicial`.
     botao: str | None
-    #: KAM-231. O `asset_id` da foto do dono deste turno, ou `None`. Ver o
+    #: KAM-231. O `asset_id` da imagem deste turno, ou `None`. Ver o
     #: `estado_inicial`.
     asset_id: str | None
     messages: Annotated[list[Any], add_messages]
