@@ -3,7 +3,7 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2, as chamadas do painel da `stock` e a compra da `pagamento`.
 
 1. a flag esta no `agr` e no `onboarding-web`; um contacto sintetico fica no lugar do dono, para nada chegar a uma pessoa;
-2. encomenda nova com a janela do dono aberta: ele recebe um aviso, com o numero, o artigo e o total;
+2. encomenda nova com a janela do dono aberta: ele recebe um aviso, com o numero e o artigo, e sem o valor;
 3. com o dono a responder ao primeiro cliente, chegam mais duas encomendas, uma delas com a conversa ja num colega: nada
    sai logo, e passados os cinco minutos sai **uma** mensagem com as duas;
 4. com a janela do dono fechada, a encomenda nova nao sai pelo WhatsApp e fica por dar, com o motivo;
@@ -89,9 +89,10 @@ def avisado(rotulo, dono, desde, encomendas, segundos):
     def certos():
         return [t for t in textos_ao_dono(dono, desde) if any(numero in t for _i, numero, _t in encomendas)]
     vistos = esperar(certos, segundos) or []
-    trechos = [p for _i, numero, total in encomendas for p in ("Novo pedido: " + numero, "1 x ", "Total: " + kz(int(total)))]
+    trechos = [p for _i, numero, _t in encomendas for p in ("Novo pedido: " + numero, "1 x ")]
     exigir(rotulo, len(vistos) == 1 and all(t in vistos[0] for t in trechos), "o dono nao recebeu um so aviso certo",
            avisos=len(vistos), falta=[n for n, t in enumerate(trechos) if not vistos or t not in vistos[0]])
+    exigir(rotulo + ", sem o valor", " Kz" not in vistos[0], "o aviso diz o valor que o dono tem de ler no banco")
 
 
 def linha_de(encomenda):

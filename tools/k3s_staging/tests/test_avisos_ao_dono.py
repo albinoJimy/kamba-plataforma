@@ -70,7 +70,7 @@ class No:
         for grupo in grupos:
             if self.defeito == "colega cala" and any(self.modos.get(e["contacto"]) == "humano" for e in grupo):
                 grupo = [e for e in grupo if self.modos.get(e["contacto"]) != "humano"]
-            total = "" if self.defeito == "sem total" else "Total: 3 000 Kz"
+            total = "Total: 3 000 Kz" if self.defeito == "diz o valor" else ""
             self.dizer(" ".join(f"Novo pedido: {e['numero']} 1 x Carregador {total}" for e in grupo))
             for e in grupo:
                 e["linha"] = ["enviado", "avisado"]
@@ -207,7 +207,7 @@ class TestMedicao(unittest.TestCase):
 
     def test_cada_defeito_reprova_no_passo_dele(self) -> None:
         for passo, defeito in (
-            ("com a janela aberta", "sem total"),
+            ("com a janela aberta, sem o valor", "diz o valor"),
             ("com o dono ocupado espera", "nao espera"),
             ("as duas juntas, uma num colega", "nao junta"),
             ("as duas juntas, uma num colega", "colega cala"),

@@ -1776,6 +1776,8 @@ pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o ass
   encomendas do painel, e sai quando o dono escrever ao assistente.
 - **O texto faz-se ao sair, com o estado desse momento.** Uma encomenda cancelada entretanto diz que o foi; um artigo reposto
   cala-se. Não leva o nome nem o contacto do cliente.
+- **O aviso de um pedido novo não diz o valor.** Para confirmar um pagamento manual o dono escreve o valor que viu no banco; dito
+  no aviso, copiava-se do aviso. O pagamento já confirmado continua a dizê-lo.
 - **O dono não ouve falar de um pagamento que ele próprio confirmou.**
 - **Um envio de que não se sabe se chegou não se repete**: fica `por_avisar`, e o painel mostra-o durante sete dias.
 
@@ -2955,3 +2957,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.66 | 2026-12-25 | KAM-383 | O menu de entrada e a retoma do pedido por pagar ou do carrinho, atrás de `KAMBA_MENU_DE_ENTRADA` |
 | 1.67 | 2026-12-25 | KAM-384 | §7-F: a imagem de um cliente que ficou guardada, a legenda como texto, e os dois botões |
 | 1.68 | 2026-12-25 | KAM-386 | §7-F: a marca, as características, a categoria e o preço do pedido filtram a pesquisa, e o cliente ouve quando nada cumpre tudo |
+| 1.69 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |
