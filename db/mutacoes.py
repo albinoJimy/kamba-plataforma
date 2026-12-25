@@ -12455,6 +12455,7 @@ FORA_DO_AGR_UNIT = (
     "test_entrada_da_foto",
     "test_esqueleto",
     "test_estado",
+    "test_filtros_da_pesquisa",
     "test_fluxo_da_conversa",
     "test_foto_do_dono",
     "test_foto_do_painel",
