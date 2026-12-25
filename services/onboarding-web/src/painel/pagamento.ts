@@ -148,6 +148,8 @@ const TEXTOS_DA_REJEICAO: Readonly<Record<string, string>> = {
   cliente_nao_confirma: SEM_CONFIRMADOR,
   mesmo_confirmador: OUTRO_CONFIRMADOR,
   sem_segunda_aprovacao: OUTRO_CONFIRMADOR,
+  dono_em_espera:
+    "O pagamento não foi confirmado, e nada mudou na encomenda. Por segurança, depois de mudar o número do dono a loja espera um dia antes de confirmar pagamentos.",
   confirmacoes_suspensas: `O pagamento não foi confirmado, e nada mudou na encomenda. ${CONFIRMACOES_PARADAS}`,
 };
 

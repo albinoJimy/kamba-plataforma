@@ -79,7 +79,7 @@ from ..contacto_vigente import contacto_vigente
 from ..contexto import PERSONA_DONO
 from ..dono import accoes
 from ..orcamento import regras
-from . import confirmacoes_paradas, orcamento
+from . import confirmacoes_paradas, dono_novo, orcamento
 from . import pagamentos_incompletos as incompletos_
 from .erros import NOT_FOUND
 from .especificacoes import ErroDeBackend, Executor, Pedido, Resposta
@@ -241,17 +241,24 @@ SQL_PAGAMENTO_RECEBER: Final = SQL_MANUAL_CONFIRMAR.replace(
     "platform.manual_confirmar(", "platform.pagamento_manual_receber("
 )
 
+#: KAM-497. O que espera pela loja e de quem e dono **agora**, e nao de quem o era quando o cliente disse que
+#: pagou: a accao guarda o contacto antigo, e o numero novo nao via nada.
+_DO_DONO_VIGENTE: Final = (
+    "EXISTS (SELECT 1 FROM platform.contacts k WHERE k.tenant_id = a.tenant_id AND k.contact_id = %s "
+    "AND k.papel = 'dono' AND k.erased_at IS NULL AND k.merged_into IS NULL)"
+)
+
 #: KAM-401. A cobranca em numerario de um pedido da loja, pelo numero que o dono escreveu: a
 #: ultima tentativa, e a accao dele se o cliente ja disse que pagou. As tres do fim sao do
 #: KAM-403: a que expirou ainda se confirma durante uma semana, se nada se recebeu dela.
 SQL_NUMERARIO_DO_PEDIDO: Final = (
     "SELECT c.id, o.numero_publico, c.metodo, c.estado, o.estado, a.action_id, "
     "c.provider, c.valid_until, "
-    "(SELECT s.recebido_minor FROM platform.cobranca_situacao(c.id) s) "
+    "(SELECT s.recebido_minor FROM platform.cobranca_situacao(c.id) s), a.contact_id "
     "FROM platform.orders_mirror o "
     "JOIN platform.payment_charges c ON c.tenant_id = o.tenant_id AND c.order_id = o.id "
     "LEFT JOIN platform.owner_actions a ON a.tenant_id = c.tenant_id AND a.ref = c.id::text "
-    "AND a.tipo = %s AND a.contact_id = %s AND a.estado = 'pendente' "
+    f"AND a.tipo = %s AND {_DO_DONO_VIGENTE} AND a.estado = 'pendente' "
     "WHERE o.tenant_id = %s AND o.numero_publico = %s "
     "ORDER BY c.tentativa DESC LIMIT 1"
 )
@@ -275,10 +282,10 @@ _A_ESPERA_DA_LOJA: Final = (
 #: (achado 2 da revisao adversarial): quem decide e o estado da cobranca, e um
 #: dono que responde depois das 24 h ainda confirma um cliente que ja pagou.
 SQL_PENDENTES: Final = (
-    "SELECT a.action_id, c.id, o.numero_publico, c.metodo FROM platform.owner_actions a "
+    "SELECT a.action_id, c.id, o.numero_publico, c.metodo, a.contact_id FROM platform.owner_actions a "
     "JOIN platform.payment_charges c ON c.tenant_id = a.tenant_id AND a.ref = c.id::text "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
-    "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.tipo = %s "
+    f"WHERE a.tenant_id = %s AND {_DO_DONO_VIGENTE} AND a.tipo = %s "
     "AND a.estado = 'pendente' "
     f"AND {_A_ESPERA_DA_LOJA} "
     "ORDER BY a.criado_at, a.action_id LIMIT %s"
@@ -286,16 +293,20 @@ SQL_PENDENTES: Final = (
 
 #: KAM-368 (via b do fundador, 2026-12-20): as cobrancas a espera deste dono,
 #: cada uma com a declaracao em vigor, cujo id faz a chave do aviso dela. As
-#: mesmas accoes do `SQL_PENDENTES`, sem o prazo pela mesma razao.
+#: mesmas accoes do `SQL_PENDENTES`, sem o prazo pela mesma razao. O ultimo: o aviso ja saiu, mas ao dono
+#: anterior (KAM-497).
 SQL_AVISOS_DO_DONO: Final = (
-    "SELECT c.id, d.id, o.numero_publico, c.metodo FROM platform.owner_actions a "
+    "SELECT c.id, d.id, o.numero_publico, c.metodo, EXISTS (SELECT 1 FROM platform.agent_replies r "
+    "WHERE r.tenant_id = c.tenant_id AND r.contact_id <> %s "
+    "AND r.chave = 'pagamento:' || c.id::text || ':' || d.id::text || ':aviso_ao_dono') "
+    "FROM platform.owner_actions a "
     "JOIN platform.payment_charges c ON c.tenant_id = a.tenant_id AND a.ref = c.id::text "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     "JOIN LATERAL (SELECT m.id FROM platform.manual_confirmations m "
     "WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id "
     "AND m.fase = 'declaracao_cliente' "
     "ORDER BY m.criado_at DESC, m.id DESC LIMIT 1) d ON true "
-    "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.tipo = %s "
+    f"WHERE a.tenant_id = %s AND {_DO_DONO_VIGENTE} AND a.tipo = %s "
     "AND a.estado = 'pendente' "
     f"AND {_A_ESPERA_DA_LOJA} "
     "ORDER BY a.criado_at, a.action_id LIMIT %s"
@@ -352,6 +363,8 @@ class Pendente:
     charge_id: str
     numero_publico: str
     numerario: bool = False
+    #: De quem e a accao, que pode ser o dono anterior (KAM-497): fecha-se em nome dele.
+    accao_de: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -512,6 +525,7 @@ def _avisar(
     *,
     numerario: bool = False,
     incompletos: bool = False,
+    para: str | None = None,
 ) -> str | None:
     """O aviso ao dono de uma declaracao, com a chave dela: a mesma no reaviso.
 
@@ -519,11 +533,17 @@ def _avisar(
     `ON CONFLICT` da `agent_replies`).
 
     Com as confirmacoes da loja paradas (KAM-495) nao sai: sai com a mesma chave quando o dono
-    escrever depois de levantadas.
+    escrever depois de levantadas. O mesmo com um dono que ainda nao confirma (KAM-497).
+
+    `para`: o dono novo, quando o aviso ja saiu ao anterior. Sem isso a chave estava gasta.
     """
     if confirmacoes_paradas.paradas(cursor):
         if suprimido is not None:
             suprimido("confirmacoes_paradas")
+        return None
+    if dono_novo.em_espera(cursor, tenant_id):
+        if suprimido is not None:
+            suprimido(dono_novo.MOTIVO)
         return None
     aviso, desafio = (
         (AO_DONO_EM_NUMERARIO, DESAFIO_EM_NUMERARIO) if numerario else (AO_DONO, DESAFIO)
@@ -535,7 +555,7 @@ def _avisar(
             (aviso.format(numero_publico=numero), desafio)
             + ((incompletos_.SE_NAO_RECEBEU.format(numero_publico=numero),) if incompletos else ())
         ),
-        f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono",
+        f"pagamento:{charge_id}:{_texto(confirmacao_id)}:aviso_ao_dono" + (f":{para}" if para else ""),
         agora,
         suprimido,
     )
@@ -560,15 +580,19 @@ def entregar_avisos(
     criterio 4). Devolve quantos sairam agora.
     """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
-        cursor.execute(SQL_AVISOS_DO_DONO, (tenant_id, contact_id, TIPO_DA_ACCAO, incompletos, limite))
+        cursor.execute(
+            SQL_AVISOS_DO_DONO,
+            (contact_id, tenant_id, contact_id, TIPO_DA_ACCAO, incompletos, limite),
+        )
         linhas = cursor.fetchall()
         return sum(
             _avisar(
                 cursor, tenant_id, _texto(c), d, str(n), agora, suprimido,
                 numerario=m == METODO_EM_NUMERARIO, incompletos=incompletos,
+                para=_texto(contact_id) if ao_anterior else None,
             )
             is not None
-            for c, d, n, m in linhas
+            for c, d, n, m, ao_anterior in linhas
         )
 
 
@@ -613,7 +637,10 @@ def pendentes(
         del agora  # a assinatura fica: o prazo deixou de contar (achado 2)
         cursor.execute(SQL_PENDENTES, (tenant_id, contact_id, TIPO_DA_ACCAO, incompletos, limite))
         linhas = cursor.fetchall()
-    return [Pendente(_texto(a), _texto(c), str(n), m == METODO_EM_NUMERARIO) for a, c, n, m in linhas]
+    return [
+        Pendente(_texto(a), _texto(c), str(n), m == METODO_EM_NUMERARIO, _texto(k))
+        for a, c, n, m, k in linhas
+    ]
 
 
 def numerario_do_pedido(
@@ -637,7 +664,7 @@ def numerario_do_pedido(
         linha = cursor.fetchone()
     if linha is None:
         return None
-    charge_id, numero, metodo, cobranca, encomenda, action_id, provider, prazo, recebido = linha
+    charge_id, numero, metodo, cobranca, encomenda, action_id, provider, prazo, recebido, de = linha
     numerario = metodo == METODO_EM_NUMERARIO
     if not numerario and not (incompletos and provider == PROVIDER_MANUAL):
         return None
@@ -658,7 +685,10 @@ def numerario_do_pedido(
     if not aberta and not tardia:
         return NumerarioDoPedido(str(numero), None)
     return NumerarioDoPedido(
-        str(numero), Pendente(_texto(action_id) or None, _texto(charge_id), str(numero), numerario)
+        str(numero),
+        Pendente(
+            _texto(action_id) or None, _texto(charge_id), str(numero), numerario, _texto(de) or None
+        ),
     )
 
 
@@ -724,6 +754,10 @@ def confirmar_no_cursor(
 
     `accao_de`: a accao e do dono, e quem confirma pode ser a segunda pessoa (KAM-433).
     """
+    if dono_novo.em_espera(cursor, tenant_id, contact_id):
+        return Confirmacao(
+            "rejeita", dono_novo.MOTIVO, pendente.numero_publico, False, pendente.numerario
+        )
     numerario = numerario_ligado and pendente.numerario
     com_numerario = SQL_NUMERARIO_RECEBER if numerario else SQL_MANUAL_CONFIRMAR
     cursor.execute(
@@ -734,7 +768,7 @@ def confirmar_no_cursor(
     if decisao == "confirma" and pendente.action_id is not None:
         cursor.execute(
             accoes.SQL_CONFIRMAR,
-            (agora, tenant_id, pendente.action_id, accao_de or contact_id, agora),
+            (agora, tenant_id, pendente.action_id, accao_de or pendente.accao_de or contact_id, agora),
         )
         if cursor.fetchone() is None:
             cursor.execute(accoes.SQL_EXPIRAR, (tenant_id, pendente.action_id, agora))
@@ -880,6 +914,10 @@ class PortaDePagamentoManual:
         return await asyncio.to_thread(
             self._com_ligacao, confirmacoes_paradas.ler, tenant_id, contact_id
         )
+
+    async def em_espera(self, tenant_id: str, contact_id: str) -> bool:
+        """O dono trocou de numero ha pouco, e ainda nao confirma (KAM-497)."""
+        return await asyncio.to_thread(self._com_ligacao, dono_novo.ler, tenant_id, contact_id)
 
     async def ao_dono_escrever(self, invocacao: Any) -> int:
         """Os avisos retidos saem quando o dono escreve (KAM-368, via b).
