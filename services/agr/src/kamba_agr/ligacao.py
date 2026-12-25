@@ -73,6 +73,8 @@ from __future__ import annotations
 import os
 import select
 import socket
+import threading
+import weakref
 from collections.abc import Callable
 from typing import Any, Final
 
@@ -132,6 +134,20 @@ NOME_DAS_MENSAGENS: Final = "kamba-agr:mensagens"
 NOME_DO_ESTADO_DA_VENDA: Final = "kamba-agr:estado-da-venda"
 
 
+#: Quantas ligacoes a base este processo abre ao mesmo tempo, *proposta* (KAM-494). Onze podem ficar guardadas
+#: entre turnos (sete de um uso so, e as `KAMBA_TLS_LIGACOES` das tools); as outras vivem uma leitura. Sem este
+#: numero o tecto era o das *threads*, que muda com a maquina. Entra na conta do `infra/ligacoes.yaml`.
+LIGACOES_DO_PROCESSO: Final = 20
+#: Quanto se espera por uma vaga antes de falhar como falha uma base cheia, *proposta*. Com fim, porque quem espera
+#: pode ter outra ligacao na mao.
+ESPERA_POR_VAGA_S: Final = 5.0
+_VAGAS = threading.BoundedSemaphore(LIGACOES_DO_PROCESSO)
+
+
+class SemVagaDeLigacao(RuntimeError):
+    """O processo ja tem todas as ligacoes que pode ter. Passageira, como a base cheia."""
+
+
 class ConfiguracaoEmFalta(RuntimeError):
     """Falta uma variavel de ambiente. A mensagem diz qual; nunca um valor."""
 
@@ -158,16 +174,44 @@ def _ligar(
     porta = ambiente.get(VAR_PORTA, "5432")
     if not porta.isdigit():
         raise ConfiguracaoEmFalta(f"{VAR_PORTA} tem de ser um numero de porta")
-    ligacao = pg8000.dbapi.connect(
-        user=papel,
-        password=_exigir(var_senha, ambiente),
-        host=ambiente.get(VAR_HOST, "127.0.0.1"),
-        port=int(porta),
-        database=_exigir(VAR_BASE, ambiente),
-        application_name=nome,
-    )
+    senha, base = _exigir(var_senha, ambiente), _exigir(VAR_BASE, ambiente)
+    if not _VAGAS.acquire(timeout=ESPERA_POR_VAGA_S):
+        raise SemVagaDeLigacao(
+            f"o processo tem {LIGACOES_DO_PROCESSO} ligacoes a base abertas, e nenhuma "
+            f"se fechou em {ESPERA_POR_VAGA_S:g} s"
+        )
+    try:
+        ligacao = pg8000.dbapi.connect(
+            user=papel,
+            password=senha,
+            host=ambiente.get(VAR_HOST, "127.0.0.1"),
+            port=int(porta),
+            database=base,
+            application_name=nome,
+        )
+    except BaseException:
+        _VAGAS.release()
+        raise
+    _devolver_a_vaga_ao_fechar(ligacao)
     ligacao.autocommit = autocommit
     return ligacao
+
+
+def _devolver_a_vaga_ao_fechar(ligacao: Any) -> None:
+    """A vaga volta no `close()`, ou quando a ligacao se perde sem ele: o `aproveitar` larga assim as mortas."""
+    devolver = weakref.finalize(ligacao, _VAGAS.release)  # corre uma vez so, por mais que se chame
+    devolver.atexit = False
+    # Fraca, para a ligacao nao se segurar a si propria: com um ciclo, so o colector a largava.
+    a_ligacao = weakref.ref(ligacao)
+
+    def close() -> None:
+        viva = a_ligacao()
+        try:
+            type(viva).close(viva)
+        finally:
+            devolver()
+
+    ligacao.close = close
 
 
 def morreu_parada(ligacao: Any) -> bool:

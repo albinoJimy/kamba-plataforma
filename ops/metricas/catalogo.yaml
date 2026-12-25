@@ -905,6 +905,22 @@ metricas:
     ajuda: Hora Unix da ultima leitura da fila de mortos.
     etiquetas: []
 
+  - nome: db_connections_used
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Ligacoes abertas na base, de todos os servicos e de todas as bases do servidor.
+    etiquetas: []
+
+  - nome: db_connections_max
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Ligacoes que a base da aos servicos, sem as reservadas.
+    etiquetas: []
+
   - nome: pay_callback_rejeitado_total
     tipo: counter
     fonte: services/pay/src/metricas.ts

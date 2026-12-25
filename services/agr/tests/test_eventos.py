@@ -18,6 +18,7 @@ import json
 import re
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -33,6 +34,7 @@ from kamba_agr.eventos import (
     turnos,
 )
 from kamba_agr.eventos.consumo import ConsumidorDeEventos, EntregaPorRepetir
+from kamba_agr.ligacao import LIGACOES_DO_PROCESSO
 from kamba_agr.registo import carregar
 from kamba_agr.registo.validar import AmbienteDoRegisto
 from kamba_core.eventos import TENTATIVAS, atraso_da_tentativa_do_consumidor
@@ -2658,6 +2660,33 @@ class TestCancelamento(unittest.IsolatedAsyncioTestCase):
                 fonte = Path(modulo.__file__).read_text(encoding="utf-8")
                 self.assertIn("asyncio.shield(tarefa)", fonte)
                 self.assertIn("await asyncio.wait([tarefa])", fonte)
+
+
+class TestConsumosAoMesmoTempo(unittest.IsolatedAsyncioTestCase):
+    """KAM-494: cada consumo segura uma ligacao enquanto o efeito abre outra. Todos juntos, ficavam a espera uns dos outros."""
+
+    async def test_as_ligacoes_dos_consumos_e_dos_efeitos_cabem_ao_lado_das_guardadas(self) -> None:
+        import threading
+        import time
+
+        consumidor = monta(com_conversa())
+        a_correr, tranca = [0, 0], threading.Lock()
+
+        def lento(*_):
+            with tranca:
+                a_correr[0] += 1
+                a_correr[1] = max(a_correr)
+            time.sleep(0.02)
+            with tranca:
+                a_correr[0] -= 1
+
+        consumidor._correr_consumo = lento
+        # O executor por omissao tem poucas *threads* numa maquina pequena, e limitava por ele.
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(16))
+        await asyncio.gather(*(consumidor._consumir_na_thread(None, None, None) for _ in range(16)))
+        self.assertEqual(a_correr[1], consumo.CONSUMOS_AO_MESMO_TEMPO)
+        guardadas = 11  # ver o comentario do `LIGACOES_DO_PROCESSO`
+        self.assertLess(guardadas + 2 * consumo.CONSUMOS_AO_MESMO_TEMPO, LIGACOES_DO_PROCESSO)
 
 
 class TestTomadas(unittest.TestCase):

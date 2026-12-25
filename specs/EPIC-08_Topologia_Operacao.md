@@ -115,6 +115,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-486](tickets/KAM-486.md) | O lote de medições repõe o stock da loja de teste antes de cada medição | chore | S | P2 | KAM-470 |
 | [KAM-489](tickets/KAM-489.md) | A tarefa do prazo do dono deixa de morrer pelo prazo num nó carregado | fix | XS | P2 | KAM-421 |
 | [KAM-490](tickets/KAM-490.md) | A entrada pública deixa de parar quando uma instalação muda as rotas dela | fix | S | P1 | KAM-459 |
+| [KAM-493](tickets/KAM-493.md) | As medições em `staging` deixam de avisar o dono verdadeiro da loja de teste | chore | S | P2 | KAM-486 |
 
 ---
 

@@ -36,7 +36,7 @@ import { createHash } from "node:crypto";
 
 import { serve } from "@hono/node-server";
 import { Pool, Client } from "pg";
-import { vigiarConjunto } from "@kamba/core-ts";
+import { LIMITES_DO_CONSUMO, vigiarConjunto } from "@kamba/core-ts";
 import { METRICAS, filasDe } from "@kamba/core-ts/eventos";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { instalar } from "@kamba/core-ts/logger";
@@ -74,8 +74,14 @@ try {
   process.exit(2);
 }
 
-const poolDaApp = new Pool({ connectionString: process.env[VARIAVEIS.base], application_name: "pay" });
-const poolDosHooks = new Pool({ connectionString: process.env[VARIAVEIS.baseDosHooks], application_name: "pay:hooks" });
+/** Quantas ligações cada um dos dois conjuntos abre: a omissão do `pg`, escrita. Ver `infra/ligacoes.yaml`. */
+const LIGACOES = 10;
+const poolDaApp = new Pool({ connectionString: process.env[VARIAVEIS.base], max: LIGACOES, application_name: "pay" });
+const poolDosHooks = new Pool({
+  connectionString: process.env[VARIAVEIS.baseDosHooks],
+  max: LIGACOES,
+  application_name: "pay:hooks",
+});
 // Uma ligacao que cai, parada ou emprestada, nao derruba o processo (KAM-322).
 vigiarConjunto(poolDaApp, "ligacao_da_app_caiu", log);
 vigiarConjunto(poolDosHooks, "ligacao_dos_hooks_caiu", log);
@@ -227,7 +233,11 @@ const consumo =
     ? null
     : criarTrabalhadores({
         ligar: async () => {
-          const cliente = new Client({ connectionString: process.env[VARIAVEIS.base], application_name: "pay" });
+          const cliente = new Client({
+            connectionString: process.env[VARIAVEIS.base],
+            ...LIMITES_DO_CONSUMO,
+            application_name: "pay",
+          });
           await cliente.connect();
           return cliente;
         },

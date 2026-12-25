@@ -131,24 +131,36 @@ A assimetria não é acidental: o que o publicador perde ao desistir volta pelo
 *outbox*; o que o consumidor perderia ao desistir não volta por si, e a rede
 para isso é o reconciliador.
 
-### Uma ligação por fila
+### Uma ligação por entrega, e poucas por consumidor
 
 `concurrency: 1` limita a **fila**, não o processo: dezasseis filas são
 dezasseis trabalhos ao mesmo tempo. Com uma ligação partilhada, os `BEGIN` e
 `COMMIT` de dezasseis transacções intercalavam-se na mesma sessão — um `COMMIT`
 de uma fila fechava a transacção de outra, e a marca de consumo de um evento
 ficava confirmada com o efeito de outro. Por isso a opção do
-`criarTrabalhadores` é `ligar()`, uma fábrica, e cada fila abre a sua à primeira
-entrega (e não ao arranque: uma réplica que sirva quatro filas não abre
-dezasseis sessões).
+`criarTrabalhadores` é `ligar()`, uma fábrica, e cada entrega tem uma ligação só
+para ela, da leitura do envelope ao `COMMIT`.
+
+Até ao KAM-494 cada fila guardava a sua para sempre: com o uso, um consumidor chegava
+às dezasseis e ficava lá, e a 2026-12-25 a base de `staging` recusou serviços por não
+ter lugar. Hoje as filas de um consumidor partilham um conjunto pequeno
+(`conjuntoDoConsumo`): no máximo quatro ligações (duas nos consumidores de eventos
+raros), uma de cada vez por entrega, e uma que fique 30 s sem trabalho fecha-se. Com
+as quatro ocupadas, a entrega seguinte espera pela sua vez, por ordem de chegada; o
+BullMQ renova-lhe a tranca, e a ordem dentro da fila não muda. Essa espera não tem
+prazo próprio: acaba porque cada entrega à frente tem os limites da secção seguinte. A soma dos máximos de
+todos os serviços está no [`infra/ligacoes.yaml`](../infra/ligacoes.yaml), e um ensaio
+falha se ela deixar de caber na base. Os três números são *proposta*.
 
 Nenhuma suite de execução vê isto com um evento de cada vez, e é por isso que o
 acoplamento está fixado por texto em `db/tests/test_consumo_contrato.py`.
 
 ### Uma espera pela base tem fim (KAM-462)
 
-Os consumidores da resposta ao cliente (`outbound`, no `worker-canal`, e `painel`, no
-`onboarding-lote`) abrem as ligações com limites de tempo. O PostgreSQL não vê um ciclo
+Os consumidores que correm sobre o `criarTrabalhadores` abrem as ligações com limites de
+tempo: primeiro só os da resposta ao cliente (`outbound` e `painel`), e desde o KAM-494
+todos, porque as filas partilham poucas ligações e uma consulta presa ficava com o lugar
+das outras. O PostgreSQL não vê um ciclo
 que passa pelo processo: a transacção do consumo espera pelo envio, o envio espera por
 uma tranca de um terceiro, e o terceiro espera pela linha que o consumo trancou. A
 2026-12-24 isso parou uma fila cinco minutos e meio. Os valores são *proposta*, vivem em
@@ -168,7 +180,7 @@ técnico (§4): o evento recua pela escada, e a fila segue para o seguinte. Uma 
 dure mais do que a escada inteira (cerca de 13 min) leva o evento à DLQ, onde antes
 esperava sem fim. Reprocessa-se (§5).
 
-Os outros consumidores não têm estes limites. O do HND não os deve ter iguais: não segura
+O HND, que não consome por aqui, não os deve ter iguais (KAM-466): não segura
 uma transacção à espera de outra ligação, e o `transitar` dele espera de propósito pela
 tranca do turno do AGR, que 5 s cortavam.
 
@@ -511,7 +523,7 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 6 | **Quem recolhe as métricas.** Existem em memória e em `/metrics`; não há Prometheus | Sem ticket, como em `docs/eventos.md` §11 |
 | 7 | **Onde corre um efeito externo no laço do consumidor.** O `once()` existe e recusa-se a correr dentro da transacção do consumo (§8, ponto 3), mas o laço não tem um gancho depois do `COMMIT` e o esqueleto não tem efeitos externos | Sem ticket; nasce com a primeira vertical que mande uma mensagem (KAM-038) ou com o *core* de comércio (KAM-041) |
 | 8 | **A versão acima de `versao_max` sem conversor.** O ticket pede «evento `bloqueado` com alerta Sev2, nunca descartado», e o consumidor **não o vê**: quem converte é o publicador, à saída (`docs/eventos.md` §4), com a `versao_max` da subscrição. O estado `bloqueado` no `events_outbox` é a ressalva 3 do KAM-005, e é lá que vive | Devolvida, no KAM-005. Aqui fica a nota de que o caminho não passa pelo consumidor |
-| 9 | **Uma ligação por fila é dezasseis sessões por réplica.** Com duas réplicas são trinta e duas, mais as do publicador, contra um `max_connections` por calibrar | Registada. Uma réplica pode servir um subconjunto das partições (`filas`), e é essa a válvula; o número certo mede-se no KAM-078 |
+| 9 | **Quantas ligações à base um consumidor abre.** Eram dezasseis por réplica, sem nunca se largarem, e a base esgotou-se. Desde o KAM-494 são quatro no máximo, ou duas, contra um `max_connections` de 420 com a soma feita no `infra/ligacoes.yaml` | Decidida, em *proposta*: falta medir em `staging` se quatro chegam |
 
 ## 10. Controlo de versões
 
@@ -526,3 +538,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.6 | Dezembro 2026 | **KAM-465: a DLQ passa a dar alerta.** O §5 ganha a idade e a hora da leitura, e a linha 1 do §9 deixa de dizer que a regra não existe. | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | **KAM-462: uma espera pela base tem fim.** O §3 ganha os limites de tempo das ligações do `outbound` e do `painel`, o que acontece quando se esgotam, e porque o HND fica de fora | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | **KAM-485: uma subscrição nova não traz o passado.** O §6 ganha a coluna `desde` e o que acontece a um tipo que o consumidor ainda não conhece | Equipa KAMBÁ (redigido por agente) |
+| 1.9 | Dezembro 2026 | **KAM-494: poucas ligações por consumidor.** O §3 deixa de dizer uma ligação por fila, e a linha 9 do §9 passa a dizer o número | Equipa KAMBÁ (redigido por agente) |

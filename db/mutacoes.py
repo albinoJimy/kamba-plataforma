@@ -2096,11 +2096,19 @@ MUTACOES = [
      "    await bd.query(SQL_DEFINIR_TENANT, [tenantId, true]);\n",
      ""),
     ("trabalhador: um evento ilegivel deixa de abrir a DLQ", EV_TRABALHADOR,
-     "            await paraDlqSemEnvelope({",
-     "            await Promise.resolve({", CONSUMO),
+     "          await paraDlqSemEnvelope({",
+     "          await Promise.resolve({", CONSUMO),
     ("trabalhador: o evento que o arquivo nao tem deixa de ser adiado", EV_TRABALHADOR,
-     "            if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);",
+     "          if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);",
      "", CONSUMO),
+    # KAM-494: a base ficou sem ligacoes porque cada fila guardava a sua.
+    ("trabalhador: o consumidor deixa de ter maximo de ligacoes", EV_TRABALHADOR,
+     "paradas.length + maximo - abertas", "paradas.length + 16 - abertas", CONSUMO),
+    ("trabalhador: uma ligacao parada deixa de se largar", EV_TRABALHADOR,
+     "          if (tirarParada(bd)) void encerrar(bd);\n        }, paradaMs);",
+     "        }, paradaMs);", CONSUMO),
+    ("trabalhador: uma recusa da base gasta a vaga", EV_TRABALHADOR,
+     "        abertas -= 1;\n        chamar();\n        throw erro;", "        throw erro;", CONSUMO),
     # ------------------------------------------------------------- KAM-012
     #
     # Cada uma desfaz uma propriedade que o ticket nomeia, e a que sobreviver

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.253 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.254 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6466,6 +6466,17 @@ Tudo atrás de `KAMBA_FILTROS_DA_PESQUISA=ligada`, desligada por omissão, no `i
 Só é filtro o que **esta** loja escreveu nos seus produtos visíveis. Com a flag só num dos dois, a pesquisa
 responde como com ela desligada. Antes de voltar à imagem anterior do `idx`, desliga-se a flag e espera-se uma volta da reindexação.
 
+### 3.129 As ligações à base (KAM-494)
+
+*Emenda 1.254, **proposta**.* Sem DDL.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Ligações abertas na base | `db_connections_used` | — | *proposta*. *Gauge*, sem etiquetas. Todas as bases do servidor, de 30 em 30 s. Não diz de quem são: isso lê-se na base, pelo `docs/runbooks/base-sem-ligacoes.md` |
+| Ligações que a base dá aos serviços | `db_connections_max` | — | *proposta*. *Gauge*, sem etiquetas. O `max_connections` menos as reservadas |
+
+**O que esta emenda não decide.** O máximo de cada serviço, a folga de 20 % e os 80 % do alerta são *proposta* e vivem no `infra/ligacoes.yaml` e nas regras do Prometheus.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6739,3 +6750,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.251 | Dezembro 2026 | **Emenda (*proposta*), KAM-384: a imagem que o cliente envia.** §3.127 nova: a flag `KAMBA_IMAGEM_DO_CLIENTE`, desligada por omissão, a legenda lida como texto, o prazo de 90 dias, o apagamento e o toque `img:procurar`. §3.35: a versão 1.23.1 do grafo do Vendedor. §3.81: o `agent_invocation.asset_id` também numa `image` de um cliente. Privilégios na revisão `0136`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
 | 1.252 | Dezembro 2026 | **Emenda (*proposta*), KAM-386: os filtros do pedido na pesquisa.** §3.128 nova: a coluna `search_doc.caracteristicas_canon`, os `nomes` das categorias, o `filtros_largados`, o `so_parecidos` e a flag `KAMBA_FILTROS_DA_PESQUISA`, desligada por omissão. §3.31: dois avisos, com setenta e nove. A versão 1.23.2 do grafo do Vendedor e a 1.1.0 da política de categorias. DDL na revisão `0137`. | Equipa KAMBÁ (redigido por agente) |
 | 1.253 | Dezembro 2026 | **Emenda (*proposta*), KAM-491: o número de um pedido novo não se lê como cartão.** §3.43: a forma do `numero_publico` e do gerador. DDL na revisão `0138`. | Equipa KAMBÁ (redigido por agente) |
+| 1.254 | Dezembro 2026 | **Emenda (*proposta*), KAM-494: as ligações à base.** §3.129 nova: as métricas `db_connections_used` e `db_connections_max`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |

@@ -1806,6 +1806,9 @@ services:
       # do valor no `docker-compose.prod.yml`.
       - -c
       - reserved_connections=2
+      # KAM-494: a conta de todos os servicos esta no `infra/ligacoes.yaml`.
+      - -c
+      - max_connections=420
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro

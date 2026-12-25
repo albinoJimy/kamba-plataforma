@@ -18,8 +18,8 @@ O `kamba_core` nao tem dependencias (`libs/py-core/pyproject.toml`), e este
 processo corre com a imagem do AGR, que traz o `pg8000`. A rota e uma; o
 `ThreadingHTTPServer` serve-a com uma *thread* por pedido, e cada pedido abre e
 fecha a sua ligacao — que e o que o `tenant_guard` exige (uma ligacao por
-pedido). A casca entrega com concorrencia 1 por particao, pelo que dezasseis
-pedidos e o ciclo sao o maximo de ligacoes abertas.
+pedido). A casca entrega ate dezasseis pedidos ao mesmo tempo, um por particao, e
+so `ENTREGAS_AO_MESMO_TEMPO` abrem ligacao; os outros esperam (KAM-494).
 
 ## Dois papeis, e o segundo so le uma coisa
 
@@ -57,6 +57,10 @@ from .metricas import METRICAS, MetricasDoIdx
 #: O nome do servico, no `/healthz` e no registo.
 SERVICO: Final = "idx"
 VERSAO: Final = "0.1.0"
+#: Quantas entregas tem ligacao a base ao mesmo tempo, *proposta* (KAM-494). Entra na conta do `infra/ligacoes.yaml`.
+ENTREGAS_AO_MESMO_TEMPO: Final = 4
+#: Quanto uma entrega espera pela vez, *proposta*: abaixo dos 30 s ao fim dos quais a casca desiste.
+ESPERA_PELA_VEZ_S: Final = 10.0
 
 #: A porta da rota. Tem de coincidir com o compose e com o alvo da casca.
 VARIAVEL_DA_PORTA: Final = "IDX_PORT"
@@ -349,6 +353,8 @@ def tratador(
     no arranque ficava a recusar a casca depois da rotacao.
     """
 
+    vagas = threading.BoundedSemaphore(ENTREGAS_AO_MESMO_TEMPO)
+
     class Tratador(BaseHTTPRequestHandler):
         server_version = "kamba-idx"
         sys_version = ""
@@ -421,12 +427,16 @@ def tratador(
                 corpo = json.loads(cru)
             except (ValueError, UnicodeDecodeError):
                 return Resposta(400, "corpo_invalido", error_code="corpo_nao_e_json")
+            if not vagas.acquire(timeout=ESPERA_PELA_VEZ_S):
+                return Resposta(503, "adiado", retry_after=5)
             try:
                 return entrega.entregar(corpo)
             except Exception:  # noqa: BLE001 — a base em baixo: a fila repete
                 # A ligacao nao abriu, ou a DLQ nao escreveu. Nada ficou
                 # marcado (o `consumir` desfaz-se no erro), e o evento volta.
                 return Resposta(503, "adiado", retry_after=5)
+            finally:
+                vagas.release()
 
     return Tratador
 
