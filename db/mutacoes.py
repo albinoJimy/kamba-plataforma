@@ -9527,6 +9527,11 @@ MUTACOES = [
      "WHERE m.charge_id = p_charge_id AND m.decisao = 'parcial')\n        $func$",
      "WHERE m.charge_id = p_charge_id AND m.decisao = 'retem')\n        $func$",
      "tests_pagamentos"),
+    # O «nº» opcional engolia um numero de pedido que comeca por N: 1 em cada 32.
+    ("incompletos: um pedido que comeca por N nao se percebe", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "(?:n(?![0-9A-HJKMNP-TV-Z]{7} )",
+     "(?:n",
+     AGR_UNIT),
     # Um botao antigo de um pedido expirado da as instrucoes de pagamento.
     ("incompletos: tentar depois do prazo", AGR_POR_CONCLUIR,
      "return self.situacao in A_TENTAR and _instante(self.tentar_ate) > agora",
