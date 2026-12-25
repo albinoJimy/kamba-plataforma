@@ -690,3 +690,37 @@ funcoes:
       que a funcao liga e desliga. Devolve listas de colunas fechadas, sem o erro do evento. O
       `kamba_breakglass`, o unico com `EXECUTE`, nao le tabela nenhuma.
       `db/tests_pagamentos/test_um_so_portao.py` mede o que devolve e as tabelas fechadas.
+
+  - funcao: platform.manual_anexar(p_charge_id uuid, p_actor_contact_id uuid, p_asset_id uuid)
+    adr: ADR-013
+    razao: >-
+      Junta a cobranca um ficheiro que o cliente mandou, com o rotulo `nao_prova` (KAM-402). Escreve
+      em `manual_confirmations`, onde nenhum papel tem `INSERT`; nao mexe no estado da cobranca nem no
+      ledger. Confere que a cobranca e o ficheiro sao do mesmo contacto, no tenant do contexto.
+      `EXECUTE` so do `kamba_app`. `db/tests_pagamentos/test_transferencia.py` mede o dono do ficheiro,
+      a repeticao, a concorrencia, os tenants e o `42501`.
+
+  - funcao: platform.conta_bancaria_pedir(p_banco text, p_titular text, p_iban text, p_codigo_resumo text)
+    adr: ADR-013
+    razao: >-
+      Guarda os dados bancarios que o dono escreveu no painel e o resumo de um codigo (KAM-402). Nao
+      muda a conta. O `kamba_identity` nao tem `INSERT` na tabela: com ele dava um pedido por
+      aplicado. So o tenant do contexto. `EXECUTE` so do `kamba_identity`.
+      `db/tests_pagamentos/test_transferencia.py`.
+
+  - funcao: platform.conta_bancaria_cancelar()
+    adr: ADR-013
+    razao: >-
+      O dono desiste da mudanca de conta por confirmar (KAM-402). Sem `DELETE` do papel, que apagava
+      tambem as mudancas feitas. So o tenant do contexto. `EXECUTE` so do `kamba_identity`.
+      `db/tests_pagamentos/test_transferencia.py`.
+
+  - funcao: platform.conta_bancaria_confirmar(p_codigo_resumo text, p_contact_id uuid)
+    adr: ADR-013
+    razao: >-
+      O dono escreveu no WhatsApp dele o codigo que o painel mostrou, e os dados bancarios passam a
+      valer (KAM-402). A `0027` nega a escrita na `payment_accounts` ao `kamba_app`, e continua a
+      negar: aqui so entra o que o painel guardou, para o contacto `dono`, com o codigo dentro do
+      prazo e as confirmacoes da loja a correr. Deixa a linha de `audit_log`, e depois da activacao o
+      sinal `mudanca_de_conta`. So o tenant do contexto. `EXECUTE` so do `kamba_app`.
+      `db/tests_pagamentos/test_transferencia.py` mede quem escreve, o prazo, a paragem e os papeis.

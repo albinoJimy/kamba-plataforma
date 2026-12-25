@@ -396,6 +396,19 @@ diferencas:
     credor: KAM-433
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+      - "worker-canal-entrada:KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+      - "onboarding-web:KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+      - "onboarding-lote:KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-402: o comprovativo que o cliente manda, «Já paguei» e a conta bancária da loja. Falta medir em
+      `staging`, aprovar os textos, o que falta à `KAMBA_IMAGEM_DO_CLIENTE` e à `KAMBA_CONFIRMAR_NO_PAINEL`,
+      de que depende, e a ordem do fundador para produção.
+    credor: KAM-402
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_ESTADO_DA_VENDA"
     difere: só em staging
     estado: em_falta

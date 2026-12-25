@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { Chr, type ClienteDoChr, type ConsentimentoDoChr, MetricasDoChr, ResolvedorDeCanal } from "../src/chr/index.ts";
+import { Chr, type ClienteDoChr, type ConsentimentoDoChr, MetricasDoChr, ResolvedorDeCanal, SQL_TRANSFERENCIA_POR_PAGAR } from "../src/chr/index.ts";
 import { explodir, TEXTO_MAXIMO } from "../src/entrada/explosao.ts";
 import type { PedidoDeMidia, ResultadoDeMidia } from "../src/med/index.ts";
 import { linhaDeCanal } from "./apoio/chr-base-falsa.ts";
@@ -51,6 +51,9 @@ interface Opcoes {
   desligada?: boolean;
   resposta?: ResultadoDeMidia;
   consentimento?: ConsentimentoDoChr;
+  /** KAM-402: a flag, e se o cliente tem uma transferencia por pagar. */
+  comprovativos?: boolean;
+  porPagar?: boolean;
 }
 
 function chr(opcoes: Opcoes = {}) {
@@ -63,6 +66,7 @@ function chr(opcoes: Opcoes = {}) {
   const base: ClienteDoChr = {
     query: async (sql: string, parametros: readonly unknown[] = []) => {
       if (sql.includes("INSERT INTO platform.conversations")) return { rows: [{ id: CONVERSA, mode: opcoes.modo ?? "bot" }] };
+      if (sql === SQL_TRANSFERENCIA_POR_PAGAR) return { rows: [{ por_pagar: opcoes.porPagar ?? false }] };
       if (sql.includes("FROM platform.contacts")) return { rows: [{ papel: opcoes.papel ?? "cliente" }] };
       if (sql.includes("INSERT INTO platform.agent_messages")) textos.push(parametros[4]);
       return { rows: [] };
@@ -99,6 +103,7 @@ function chr(opcoes: Opcoes = {}) {
     },
     ...(opcoes.consentimento ? { consentimento: opcoes.consentimento } : {}),
     ...(opcoes.desligada ? {} : { imagemDoCliente: true }),
+    comprovativos: opcoes.comprovativos ?? false,
   });
   return { instancia, pedidos, textos, aoAgr, aoDono, visto };
 }
@@ -113,7 +118,8 @@ describe("a legenda na explosao (KAM-384)", () => {
     for (const caption of [undefined, "", "   ", 7, null]) {
       assert.equal("legenda" in evento({ id: MEDIA_DA_META, caption }), false, String(caption));
     }
-    assert.equal("legenda" in evento({ caption: LEGENDA }, { type: "document" }), false);
+    assert.equal("legenda" in evento({ caption: LEGENDA }, { type: "video" }), false);
+    assert.equal("legenda" in evento({ caption: LEGENDA }, { type: "document" }), false, "o tipo e que manda");
     assert.equal("texto" in evento(), false, "o CHR e que sabe se quem escreve e um cliente");
   });
 });
@@ -198,5 +204,51 @@ describe("a imagem de um cliente (KAM-384)", () => {
     await instancia.tratar(evento());
     const [invocada] = aoAgr as Invocada[];
     assert.deepEqual([pedidos.length, textos.length, invocada?.asset_id, invocada?.message_id], [0, 0, undefined, undefined]);
+  });
+});
+
+describe("o ficheiro que pode ser um comprovativo (KAM-402)", () => {
+  const documento = () =>
+    evento(undefined, {
+      type: "document",
+      document: { id: MEDIA_DA_META, mime_type: "application/pdf", caption: LEGENDA, filename: "conta-da-ana.pdf" },
+    });
+
+  it("o PDF de quem tem uma transferencia por pagar guarda-se, e a legenda le-se", async () => {
+    const { instancia, pedidos, textos, aoAgr, visto } = chr({ comprovativos: true, porPagar: true });
+    await instancia.tratar(documento());
+    const [pedido] = pedidos;
+    assert.deepEqual(
+      [pedido?.waType, pedido?.contentTypeAnunciado, pedido?.doCliente, pedido?.insiste],
+      ["document", "application/pdf", true, true],
+    );
+    // O contrato só leva `asset_id` numa `image`: o AGR encontra o PDF pelo `wamid`.
+    const [invocada] = aoAgr as Invocada[];
+    assert.deepEqual([textos, invocada?.type, invocada?.asset_id], [[LEGENDA], "document", undefined]);
+    assert.doesNotMatch(JSON.stringify([aoAgr, visto, pedidos]), /conta-da-ana/);
+  });
+
+  it("sem transferencia por pagar o PDF nao se guarda, e a imagem guarda-se como dantes", async () => {
+    const { instancia, pedidos, textos } = chr({ comprovativos: true });
+    await instancia.tratar(documento());
+    assert.deepEqual([pedidos.length, textos], [0, [LEGENDA]]);
+    await instancia.tratar(evento());
+    assert.deepEqual([pedidos.length, pedidos[0]?.insiste], [1, undefined]);
+  });
+
+  it("so de um cliente, no Vendedor, com o assistente a responder", async () => {
+    for (const opcoes of [{ papel: "dono" }, { modo: "humano" }, { vertical: "servicos" }, { desligada: true }]) {
+      const { instancia, pedidos } = chr({ comprovativos: true, porPagar: true, ...opcoes });
+      await instancia.tratar(documento());
+      assert.equal(pedidos.length, 0, JSON.stringify(opcoes));
+    }
+  });
+
+  it("com a flag desligada nada muda: nem o PDF, nem a legenda dele, nem a insistencia", async () => {
+    const { instancia, pedidos, textos } = chr({ porPagar: true });
+    await instancia.tratar(documento());
+    assert.deepEqual([pedidos.length, textos.length], [0, 0]);
+    await instancia.tratar(evento());
+    assert.equal(pedidos[0]?.insiste, undefined);
   });
 });

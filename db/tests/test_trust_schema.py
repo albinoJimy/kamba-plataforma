@@ -649,6 +649,12 @@ class TestMudancaDeConta(Base):
         self.como("kamba_batch")
         _conta_da_pme(self.cursor, self.tenant)
         self.assertEqual(len(self.sinais()), 2, "uma conta nova depois da activacao e sinal")
+        # KAM-402: os dados bancarios dizem para onde o cliente transfere.
+        self.como("kamba_batch")
+        self.cursor.execute(
+            "UPDATE platform.payment_accounts SET banco = 'BAI', titular = 'Ana Silva', "
+            "iban = 'AO29000000000000000123456' WHERE id = %s", (conta,))
+        self.assertEqual(len(self.sinais()), 3)
 
     def test_o_contexto_de_quem_escreve_volta_ao_que_era(self) -> None:
         _activar(self.cursor, self.tenant)

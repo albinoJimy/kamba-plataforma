@@ -5034,6 +5034,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `worker-canal-entrada` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`, para o aviso de consentimento ir ao Graph falso (KAM-346); fora dele a entrada recusa-a | — |
 | `worker-canal-entrada` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, o mesmo do `com`: guarda a localização que o cliente envia. `prod` não o liga | — |
 | `worker-canal-entrada` | `KAMBA_IMAGEM_DO_CLIENTE` | Interruptor do KAM-384: guarda a imagem do cliente e lê a legenda como texto. `prod` não o liga | — |
+| `worker-canal-entrada` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr`, do `onboarding-web` e do `onboarding-lote`: liga-se nos quatro, com o de cima | — |
 | `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
 | `com` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, que `prod` não liga | — |
@@ -5062,6 +5063,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_CONFIRMAR_NO_PAINEL` | Interruptor do KAM-410, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_AVISOS_AO_DONO` | Interruptor do KAM-434, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: a página que regista a segunda pessoa | — |
+| `onboarding-web` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
 | `onboarding-web` | `KAMBA_AVISOS_POR_SMS` | Interruptor do KAM-483, que `prod` não liga; o mesmo do `onboarding-lote`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_SECRET_KEK_CONTACTO_DONO` | Idem: só se lê com a `KAMBA_AVISOS_POR_SMS` | — |
 | `onboarding-lote` | `KAMBA_AVISOS_POR_SMS` | Interruptor do KAM-483, que `prod` não liga; em `prod` não há fornecedor | — |
@@ -5091,6 +5093,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `ONBOARDING_ORIGEM` | Idem | por decidir |
 | `onboarding-web` | `ONBOARDING_GWY_INTERNO_URL` | Idem | por decidir |
 | `onboarding-lote` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: regista o dono e a segunda pessoa que confirmam pagamentos | — |
+| `onboarding-lote` | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | Interruptor do KAM-402, que `prod` não liga; o mesmo do `agr` | — |
 | `onboarding-lote` | `KAMBA_CORRELACAO_ENTRE_TENANTS` | Interruptor desligado por omissão, e trancado em `prod` (KAM-208) | — |
 | `onboarding-lote` | `ONBOARDING_LOTE_AMOSTRAGEM_DESDE` | Opcional: vazia, não há amostragem | — |
 | `onboarding-lote` | `LOTE_INTERVALO_MS` | Tem omissão no código | — |

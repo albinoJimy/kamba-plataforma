@@ -45,6 +45,8 @@ const NAO_EMITEM: Readonly<Record<string, string>> = {
     "kamba_identity: sem INSERT no outbox; quem emite a fusão é a ligação bd",
   "services/worker-canal/src/entrada.ts#cliente":
     "kamba_app: o consumo da activação só esquece o tenant na cache do CHR",
+  "services/worker-canal/src/entrada.ts#deUmFicheiro":
+    "kamba_app: a `med-recuperar` só marca o ficheiro na media_assets (KAM-402)",
   "services/worker-canal/src/publicador.ts#bd":
     "kamba_batch: lê o outbox, arquiva e marca; não emite",
 };

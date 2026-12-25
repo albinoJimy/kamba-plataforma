@@ -177,20 +177,21 @@ export interface EventoDeEntrada {
    */
   readonly texto?: string;
   /**
-   * O `image.id` de uma `message` de `waType` `image` (KAM-231): o identificador
+   * O `image.id` de uma `message` de `waType` `image` (KAM-231), ou o `document.id` de um
+   * `document` (KAM-402): o identificador
    * do objecto do lado da Meta, que o MED do KAM-020 resolve e descarrega.
    * **Não é um URL**, e não sai do CHR: o AGR recebe o `asset_id` da
    * `platform.media_assets`, e nunca este valor. **Ausente** em tudo o resto.
    */
   readonly mediaId?: string;
   /**
-   * O `image.mime_type` que o webhook **anuncia**, se o trouxer (KAM-231). Não
+   * O `mime_type` que o webhook **anuncia**, se o trouxer (KAM-231). Não
    * é de confiança: o MED confere o tipo da resposta da descarga, e este só
    * serve para recusar cedo. **Ausente** sem `mediaId`.
    */
   readonly mimeAnunciado?: string;
   /**
-   * O `image.caption` de uma `message` de `waType` `image` (KAM-384), com a limpeza e o corte
+   * O `caption` de uma `message` de `waType` `image` (KAM-384) ou `document` (KAM-402), com a limpeza e o corte
    * do `texto`. Fica à parte dele porque só a do **cliente** é o texto do turno, e aqui ainda
    * não se sabe quem escreve: é o CHR que decide. Como o `texto`, **nunca** vai ao registo, à
    * quarentena nem a uma métrica. **Ausente** em tudo o resto.
@@ -314,9 +315,15 @@ function textoDaMensagem(mensagem: Record<string, unknown>): string | null {
   return mensagem.type === "text" ? textoLimpo(objecto(mensagem.text)?.body) : null;
 }
 
-/** O `image.caption` de uma mensagem `image`, ou `null` (KAM-384). O tipo é que manda. */
-function legendaDaImagem(mensagem: Record<string, unknown>): string | null {
-  return mensagem.type === "image" ? textoLimpo(objecto(mensagem.image)?.caption) : null;
+/** O objecto do ficheiro de uma mensagem `image` ou `document`, ou `null`. O tipo é que manda. */
+function ficheiroDaMensagem(mensagem: Record<string, unknown>): Record<string, unknown> | null {
+  const tipo = mensagem.type;
+  return tipo === "image" || tipo === "document" ? objecto(mensagem[tipo]) : null;
+}
+
+/** A legenda de uma imagem (KAM-384) ou de um documento (KAM-402), ou `null`. */
+function legendaDoFicheiro(mensagem: Record<string, unknown>): string | null {
+  return textoLimpo(ficheiroDaMensagem(mensagem)?.caption);
 }
 
 /** O que o cliente escreveu, limpo e cortado como o `textoDaMensagem` diz; `null` se ficar vazio. */
@@ -340,19 +347,19 @@ function eComandoBot(echo: Record<string, unknown>): boolean {
 }
 
 /**
- * O `image.id` e o `image.mime_type` de uma mensagem `image`, ou `null`
- * (KAM-231). O tipo é que manda, como no `textoDaMensagem`: um `image` colado a
+ * O `id` e o `mime_type` de uma mensagem `image` (KAM-231) ou `document` (KAM-402), ou
+ * `null`. O tipo é que manda, como no `textoDaMensagem`: um `image` colado a
  * uma mensagem de outro tipo não conta. O `id` tem o tecto dos identificadores
- * da Meta; o `mime_type`, se não for texto curto, não segue.
+ * da Meta; o `mime_type`, se não for texto curto, não segue. O nome do ficheiro
+ * não se lê: pode trazer dados do cliente, e ninguém o usa.
  */
-function midiaDaImagem(
+function midiaDoFicheiro(
   mensagem: Record<string, unknown>,
 ): { readonly mediaId: string; readonly mimeAnunciado: string | null } | null {
-  if (mensagem.type !== "image") return null;
-  const imagem = objecto(mensagem.image);
-  const mediaId = texto(imagem?.id, ID_META_MAXIMO);
+  const ficheiro = ficheiroDaMensagem(mensagem);
+  const mediaId = texto(ficheiro?.id, ID_META_MAXIMO);
   if (mediaId === null) return null;
-  return { mediaId, mimeAnunciado: texto(imagem?.mime_type, ID_META_MAXIMO) };
+  return { mediaId, mimeAnunciado: texto(ficheiro?.mime_type, ID_META_MAXIMO) };
 }
 
 /** As coordenadas de uma mensagem `location`, ou `null` (KAM-395). O tipo é que manda. */
@@ -591,8 +598,8 @@ function explodirMensagens(
     const wamid = texto(mensagem.id, EVENT_KEY_MAXIMO);
     const botao = botaoDaResposta(mensagem);
     const corpo = textoDaMensagem(mensagem);
-    const midia = midiaDaImagem(mensagem);
-    const legenda = legendaDaImagem(mensagem);
+    const midia = midiaDoFicheiro(mensagem);
+    const legenda = legendaDoFicheiro(mensagem);
     const pin = pinDaLocalizacao(mensagem);
     // KAM-202: só um texto, e só a palavra do teste. O corpo compara-se aqui, e
     // o sinal é só o booleano.

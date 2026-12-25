@@ -143,6 +143,9 @@ import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { indicadoresLigados } from "./painel/indicadores.ts";
 import { pagamentoPeloAgr } from "./painel/pagamento.ts";
 import { socialPeloAgr } from "./painel/social.ts";
+import { ComprovativosNaBase } from "./painel/comprovativos.ts";
+import { contaBancariaPeloPool, type ContaBancariaDoPainel } from "./painel/conta_bancaria.ts";
+import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
 import { testeDaActivacao } from "./painel/teste.ts";
@@ -688,13 +691,26 @@ async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefi
   };
 }
 
+/** O *pool* das páginas da segunda pessoa e da conta bancária (*proposta*): são poucos donos e um clique cada. */
+const LIGACOES_DAS_PAGINAS_DO_DONO = 2;
+let poolDasPaginasDoDono: pg.Pool | undefined;
+function paginasDoDono(): pg.Pool {
+  return (poolDasPaginasDoDono ??= poolDe(URL_DA_IDENTIDADE, "paginas_do_dono", LIGACOES_DAS_PAGINAS_DO_DONO));
+}
+
 /**
  * A página da segunda pessoa (KAM-433), com a mesma flag do COM e a ligação do `kamba_identity`.
- * Só «1» a liga. Um *pool* seu, de duas ligações (*proposta*): são poucos donos e um clique cada.
+ * Só «1» a liga.
  */
 function montarSegundaPessoa(): SegundaPessoaDoPainel | undefined {
   if (process.env["COM_SEGUNDA_PESSOA"]?.trim() !== "1" || URL_DA_IDENTIDADE === "") return undefined;
-  return segundaPessoaPeloPool(poolDe(URL_DA_IDENTIDADE, "segunda_pessoa", 2));
+  return segundaPessoaPeloPool(paginasDoDono());
+}
+
+/** A página da conta bancária (KAM-402), pela ligação do `kamba_identity`. Só com a flag. */
+function montarContaBancaria(): ContaBancariaDoPainel | undefined {
+  if (!comprovativosLigados(process.env) || URL_DA_IDENTIDADE === "") return undefined;
+  return contaBancariaPeloPool(paginasDoDono());
 }
 
 /** Quantas ligações do `kamba_app` a conversa abre. ***Proposta***, pela razão da identidade. */
@@ -791,6 +807,12 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
         ? new AvisosAoDonoNaBase(poolDaInscricao)
         : undefined,
     segundaPessoa: montarSegundaPessoa(),
+    // KAM-402: a mesma do AGR, da entrada e do lote. Só «ligada» a liga. O ficheiro lê-o o lote.
+    comprovativos:
+      comprovativosLigados(process.env) && poolDaInscricao !== null && clienteDoLote !== null
+        ? new ComprovativosNaBase(poolDaInscricao, clienteDoLote.lerComprovativo)
+        : undefined,
+    contaBancaria: montarContaBancaria(),
     avisosPorSms: await montarAvisosPorSms(),
     canal: new CanalPeloCom(comercio),
     revogacoes,

@@ -1059,6 +1059,10 @@ INVENTARIO = {
             None,
             "dados de pagamento da empresa (IBAN ou carteira), escritos pelo dono para o cliente ver; nao e dado de pessoa singular",
         ),
+        # KAM-402: os mesmos dados, em tres colunas.
+        "banco": ("text", SIM, None, "nao — nome do banco"),
+        "titular": ("text", SIM, None, "da loja — o nome que ela da aos clientes para receber; pode ser de pessoa singular"),
+        "iban": ("text", SIM, None, "da loja — a conta que ela da aos clientes para receber"),
         "estado": ("text", NAO, "'nao_iniciado'::text", "nao"),
         # O caminho critico da secao 10.2, por conta. As chaves sao do
         # KAM-091 (onboarding de retaguarda) e por isso nasce vazio — divida
@@ -3308,6 +3312,21 @@ INVENTARIO["retained_payment_reviews"] = {
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
+#: Os dados bancarios a espera do codigo do dono, e as mudancas feitas (KAM-402). Sao os que a loja da a
+#: todos os clientes para lhe pagarem; numa loja em nome individual, o titular e uma pessoa.
+INVENTARIO["payment_account_changes"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "banco": ("text", NAO, None, "nao — nome do banco"),
+    "titular": ("text", NAO, None, "da loja — o nome que ela da aos clientes para receber; pode ser de pessoa singular"),
+    "iban": ("text", NAO, None, "da loja — a conta que ela da aos clientes para receber"),
+    "codigo_resumo": ("text", NAO, None, "nao — sha256 do codigo, nunca o codigo"),
+    "prazo": ("timestamp with time zone", NAO, None, "nao"),
+    "contact_id": ("uuid", SIM, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "aplicado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: As confirmacoes que a KAMBA parou (KAM-495). Os tres motivos recusam nove algarismos seguidos.
 INVENTARIO["payment_confirmation_suspensions"] = {
     "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
@@ -4437,6 +4456,9 @@ class TestInventario(ComBase):
                         # KAM-495: a suspensao aponta a loja e, pelo par, a pessoa parada.
                         "payment_confirmation_suspensions_tenant_fk",
                         "payment_confirmation_suspensions_contact_fk",
+                        # KAM-402: o pedido aponta a loja e, pelo par, o dono que escreveu o codigo.
+                        "payment_account_changes_tenant_fk",
+                        "payment_account_changes_contact_fk",
                         # KAM-394: o dado aponta a loja e, pelo par, o contacto, a DEK
                         # que o cifra e a encomenda das observacoes.
                         "contact_details_tenant_fk",
@@ -5038,6 +5060,8 @@ class TestInventario(ComBase):
             # KAM-495 (revisao das confirmacoes paradas): **unico** e parcial, uma suspensao viva
             # por loja e por pessoa.
             "payment_confirmation_suspensions_viva_uq": True,
+            # KAM-402: **unico** e parcial, uma mudanca de conta a espera por loja.
+            "payment_account_changes_vivo_uq": True,
             # KAM-394 (revisao dos dados do cliente): **unicos** e parciais, uma linha por
             # contacto e campo, e umas observacoes por encomenda.
             "contact_details_campo_uq": True,
@@ -5444,6 +5468,13 @@ class TestInventario(ComBase):
                     "saved_carts_pkey",
                     "saved_carts_total_ck",
                     # KAM-433 (revisao da segunda pessoa da loja).
+                    # KAM-402 (revisao do comprovativo de transferencia).
+                    "payment_account_changes_aplicado_ck",
+                    "payment_account_changes_codigo_ck",
+                    "payment_account_changes_dados_ck",
+                    "payment_account_changes_pkey",
+                    "payment_accounts_dados_bancarios_ck",
+                    "manual_confirmations_comprovativo_ck",
                     "payment_confirmer_requests_codigo_ck",
                     "payment_confirmer_requests_contacto_ck",
                     "payment_confirmer_requests_estado_ck",

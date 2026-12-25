@@ -21,6 +21,7 @@ dois sitios onde o nome e calculado em execucao.
 job:agr-inbound   `FILA_AGR`      o turno do AGR; o job chama-se `turno`
 job:wa-inbound    `FILA_ENTRADA`  a entrada do canal; o job chama-se `wa`
 job:hnd-espelho   `FILA_DO_ESPELHO` a abertura degradada e o espelho do HND (KAM-333)
+job:med-recuperar `FILA_DE_RECUPERAR` o ficheiro do cliente por descarregar (KAM-402)
 job:…/filas_bullmq.ts#nome      `new Queue(nome)` — as filas de evento
 job:…/trabalhador_bullmq.ts#fila `new Worker(fila)` — idem, do lado do consumo
 job:…/ponte_bullmq.ts#fila      `new Worker(fila)` — a ponte para o Python (KAM-194)
@@ -63,7 +64,7 @@ from ..casos import registar_caso
 RAIZ = Path(__file__).resolve().parents[3]
 
 #: As duas filas com nome literal.
-FILAS_NOMEADAS = ("job:agr-inbound", "job:wa-inbound", "job:hnd-espelho")
+FILAS_NOMEADAS = ("job:agr-inbound", "job:wa-inbound", "job:hnd-espelho", "job:med-recuperar")
 
 #: Os sitios em que o nome e calculado: as filas de evento. O terceiro e o
 #: `new Worker(fila)` da ponte fila -> consumidor Python (KAM-194): consome as
@@ -122,6 +123,13 @@ CONTRATO_DA_FILA = {
     "job:hnd-espelho": (
         "packages/core-ts/src/hnd/fila_bullmq.ts",
         "JOB_DO_ESPELHO",
+        "tenant_id",
+        None,
+    ),
+    # KAM-402: depois do CHR, que e quem sabe de que loja e o ficheiro.
+    "job:med-recuperar": (
+        "packages/core-ts/src/med/fila_bullmq.ts",
+        "JOB_DE_RECUPERAR",
         "tenant_id",
         None,
     ),

@@ -36,6 +36,10 @@
  *                                   WhatsApp (KAM-410) — ver `./pagamento.ts`
  *           /painel/segunda-pessoa  quem dá a segunda confirmação dos pagamentos (KAM-433);
  *                                   404 com a flag desligada — ver `./segunda_pessoa.ts`
+ *     GET   /painel/encomendas/:id/comprovativos/:asset  o ficheiro que o cliente mandou (KAM-402);
+ *                                   404 com a flag desligada — ver `./comprovativos.ts`
+ *           /painel/conta-bancaria  para onde o cliente transfere (KAM-402); 404 com a flag
+ *                                   desligada — ver `./conta_bancaria.ts`
  *     GET   /painel/avisos          o número por onde o dono recebe SMS (KAM-483); 404
  *                                   com a flag desligada. As gravações: ver `./avisos_sms.ts`
  */
@@ -43,6 +47,8 @@
 import { Hono } from "hono";
 
 import { rotasDosAvisosPorSms } from "./avisos_sms.ts";
+import { rotasDosComprovativos } from "./comprovativos.ts";
+import { rotasDaContaBancaria } from "./conta_bancaria.ts";
 import { rotasDasDevolucoes } from "./devolucoes.ts";
 import { rotasDoDia } from "./dia.ts";
 import { rotasDaImportacao } from "./importacao.ts";
@@ -96,6 +102,8 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDoDia(app, contexto);
   rotasDosIndicadores(app, contexto);
   rotasDoPagamento(app, contexto);
+  rotasDosComprovativos(app, contexto);
+  rotasDaContaBancaria(app, contexto);
 
   /** O que as rotas de outro ficheiro recebem daqui: a sessão já verificada, e as contagens. */
   const partilhadas = {

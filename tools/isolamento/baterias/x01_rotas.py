@@ -1207,6 +1207,11 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
+    # KAM-402: um comprovativo do cliente, e a conta para onde ele transfere.
+    "rota:onboarding-web:painel/comprovativos:rotasDosComprovativos:GET:/painel/encomendas/:id/comprovativos/:asset",
+    "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria",
+    "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria",
+    "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar",
     # KAM-399: a resposta da loja a um pedido de cancelamento.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
     # KAM-410: o painel do dia, e o pagamento de uma encomenda.
@@ -1305,6 +1310,11 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa": (200,),
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar": (200,),
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar": (404,),
+    # KAM-402: a encomenda de B nao tem ficheiros no tenant da sessao, e a conta e a da loja dela.
+    "rota:onboarding-web:painel/comprovativos:rotasDosComprovativos:GET:/painel/encomendas/:id/comprovativos/:asset": (404,),
+    "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:GET:/painel/conta-bancaria": (200,),
+    "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria": (200,),
+    "rota:onboarding-web:painel/conta_bancaria:rotasDaContaBancaria:POST:/painel/conta-bancaria/cancelar": (200,),
     # KAM-483: so ha o numero da loja da sessao; o tenant do pedido nao se le.
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos": (200,),
@@ -1480,6 +1490,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "O painel do dia (KAM-410) leu-se noutro tenant que nao o da sessao: o tenant "
                 "do pedido foi lido.",
+            )
+        )
+    if ":painel/comprovativos:" in item or ":painel/conta_bancaria:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O comprovativo ou a conta bancaria (KAM-402) leu-se ou mudou-se noutro tenant que "
+                "nao o da sessao: o tenant do pedido foi lido.",
             )
         )
     if "painel/segunda_pessoa:" in item:
@@ -2034,7 +2055,7 @@ registar_caso(
 
 # ---------------------------- o pedido de encerramento no lote (KAM-332)
 #
-# A nona operacao da rota interna, e a unica que le o tenant do corpo: o
+# A nona operacao da rota interna, a primeira que le o tenant do corpo: o
 # `onboarding-web` conferiu as provas (so ele tem o *pepper*) e pede ao lote que
 # abra o pedido do tenant da sessao. Por isso fica fora do caso do guia, cuja
 # afirmacao e que nenhuma operacao le um tenant do pedido. A defesa do tenant
@@ -2045,6 +2066,8 @@ registar_caso(
 # a porta (`portas=0`), e com ela a porta responde (`sonda=200`).
 ROTAS_INTERNAS_DO_ENCERRAMENTO = (
     "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/encerramento/abrir",
+    # KAM-402: o ficheiro que um cliente mandou. Tambem le o tenant do corpo, e corre sob a RLS dele.
+    "rota:onboarding-web:lote/interno:criarAppInterna:POST:/interno/comprovativo/ler",
 )
 
 
@@ -2061,8 +2084,8 @@ def _afirmacoes_do_encerramento_interno(item: str, entradas: list[dict]) -> list
         (
             "portas",
             "0",
-            "Um pedido sem a credencial chegou a porta do encerramento: o lote "
-            "abre o pedido como `kamba_batch`, que passa a RLS.",
+            "Um pedido sem a credencial chegou a porta: o encerramento abre-se como "
+            "`kamba_batch`, que passa a RLS, e o ficheiro de um cliente saia.",
         ),
         (
             "sonda",

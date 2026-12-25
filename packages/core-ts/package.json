@@ -59,6 +59,10 @@
       "types": "./dist/eventos/ponte_bullmq.d.ts",
       "default": "./dist/eventos/ponte_bullmq.js"
     },
+    "./med/fila_bullmq": {
+      "types": "./dist/med/fila_bullmq.d.ts",
+      "default": "./dist/med/fila_bullmq.js"
+    },
     "./ten": {
       "types": "./dist/ten/index.d.ts",
       "default": "./dist/ten/index.js"

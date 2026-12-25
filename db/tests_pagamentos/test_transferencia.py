@@ -1,0 +1,384 @@
+"""O comprovativo junto da cobranca e os dados bancarios da loja: a revisao `0143` (KAM-402).
+
+| Propriedade | O que se mede |
+|---|---|
+| nao prova | nem o estado nem o ledger se mexem, e confirmar continua a pedir o valor |
+| de quem e | a cobranca e o ficheiro sao do mesmo contacto, da mesma loja |
+| nao se perde | dois comprovativos ficam os dois, tambem ao mesmo tempo |
+| nao tapa nada | um pagamento retido continua retido depois de chegar um comprovativo |
+| o dinheiro | a conta so muda com o codigo escrito pelo dono, e fica na auditoria (o sinal de confianca: `db/tests/test_trust_schema.py`) |
+
+**O nome conta**: deixa linhas na `audit_log`, que as descidas dos ensaios desta suite recusam. Corre
+depois do ultimo deles.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import threading
+import uuid
+from pathlib import Path
+
+from tests import factories
+from tests.base import alembic, alembic_ok
+from tests_pagamentos.base import VALOR
+from tests_pagamentos.test_incompletos import ComIncompletos
+
+[REVISAO] = (Path(__file__).resolve().parents[1] / "migrations" / "versions").glob("*_comprovativo_de_transferencia.py")
+[ANTES] = re.findall(r'^down_revision = "(\d+)"$', REVISAO.read_text(encoding="utf-8"), re.M)
+#: IBAN angolanos de ensaio: o algarismo de controlo esta certo, e a conta nao existe.
+CODIGO = hashlib.sha256(b"7KQ4M2XD").hexdigest()
+
+
+def iban_de_ensaio(conta: int) -> str:
+    bban = f"{conta:021d}"
+    return f"AO{98 - int(bban + '102400') % 97:02d}{bban}"
+
+
+IBAN = iban_de_ensaio(123456)
+OUTRO_IBAN = iban_de_ensaio(654321)
+
+
+class ComTransferencia(ComIncompletos):
+    def setUp(self) -> None:
+        super().setUp()
+        self.semente.execute("UPDATE platform.contacts SET papel = 'dono' WHERE contact_id = %s", (self.dono,))
+        self.addCleanup(self._limpar_ficheiros)
+        self.identidade = self.cursor_papel("identity", self.tenant)
+
+    def _limpar_ficheiros(self) -> None:
+        for tabela in ("payment_account_changes", "media_assets", "conversations", "tenant_channels"):
+            self.semente.execute("SELECT to_regclass(%s) IS NOT NULL", (f"platform.{tabela}",))
+            if self.semente.fetchone()[0]:
+                self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = ANY(%s::uuid[])", (self._tenants,))
+
+    def ficheiro(self, contacto: str | None = None, classe: str = "media_imagem", estado: str = "armazenado",
+                 tenant: str | None = None) -> str:
+        tenant = tenant or self.tenant
+        contacto = contacto or self.quem_comprou
+        asset = str(uuid.uuid4())
+        canal = factories.canal(self.semente, tenant)
+        self.semente.execute(
+            "WITH c AS (INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) VALUES (%s, %s, %s) "
+            "RETURNING id) "
+            "INSERT INTO platform.media_assets (asset_id, tenant_id, contact_id, conversation_id, wamid, media_id, "
+            "classe, estado, storage_ref, sha256, size) "
+            "SELECT %s, %s, %s, c.id, %s, 'm', %s, %s, 'ref', repeat('0', 64), 10 FROM c",
+            (tenant, contacto, canal, asset, tenant, contacto, f"wamid.{asset}", classe, estado))
+        return asset
+
+    def anexar(self, asset: str, cobranca: str | None = None, contacto: str | None = None, cursor=None) -> str:
+        cursor = cursor or self.cursor
+        cursor.execute(
+            "SELECT platform.manual_anexar(%s, %s, %s)", (cobranca or self.cobranca, contacto or self.quem_comprou, asset))
+        return cursor.fetchone()[0]
+
+    def comprovativos(self, cobranca: str | None = None) -> set[str]:
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute(
+            "SELECT evidencia_ref FROM platform.manual_confirmations "
+            "WHERE charge_id = %s AND fase = 'comprovativo_cliente'", (cobranca or self.cobranca,))
+        return {linha[0] for linha in self.semente.fetchall()}
+
+    def estado(self, cobranca: str | None = None) -> str:
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute("SELECT estado FROM platform.payment_charges WHERE id = %s", (cobranca or self.cobranca,))
+        return self.semente.fetchone()[0]
+
+
+class TestComprovativo(ComTransferencia):
+    def test_fica_ligado_e_nao_prova_nada(self) -> None:
+        self.semente.execute("SELECT count(*) FROM platform.payment_events WHERE charge_id = %s", (self.cobranca,))
+        [antes] = self.semente.fetchone()
+        asset = self.ficheiro()
+        self.assertEqual(self.anexar(asset), "associado")
+        self.assertEqual(self.comprovativos(), {f"nao_prova:{asset}"})
+        self.assertEqual(self.estado(), "emitida")
+        self.semente.execute("SELECT count(*) FROM platform.payment_events WHERE charge_id = %s", (self.cobranca,))
+        self.assertEqual(self.semente.fetchone()[0], antes, "o ledger nao se mexe")
+
+    def test_confirmar_continua_a_pedir_o_valor(self) -> None:
+        self.declarar(self.cobranca, self.quem_comprou, "d1")
+        self.assertEqual(self.anexar(self.ficheiro()), "associado")
+        self.assertEqual(self.receber(self.cobranca, self.dono, VALOR - 1)[1:3], ("rejeita", "valor_nao_bate"))
+        self.assertEqual(self.estado(), "pendente_confirmacao")
+        self.assertEqual(self.receber(self.cobranca, self.dono, VALOR)[1], "confirma")
+
+    def test_o_mesmo_ficheiro_outra_vez_e_uma_linha(self) -> None:
+        asset = self.ficheiro()
+        self.assertEqual([self.anexar(asset), self.anexar(asset)], ["associado", "repetido"])
+        self.assertEqual(len(self.comprovativos()), 1)
+
+    def test_um_que_ainda_nao_se_descarregou_tambem_se_liga(self) -> None:
+        for estado in ("pendente", "falhou"):
+            self.assertEqual(self.anexar(self.ficheiro(estado=estado)), "associado")
+
+    def test_o_que_nao_se_liga(self) -> None:
+        self.assertEqual(self.anexar(self.ficheiro(estado="rejeitado")), "desconhecido")
+        self.assertEqual(self.anexar(self.ficheiro(classe="media_audio")), "desconhecido")
+        self.assertEqual(self.anexar(self.ficheiro(self.dono)), "desconhecido", "ficheiro de outra pessoa")
+        self.assertEqual(self.anexar(self.ficheiro(self.dono), contacto=self.dono), "desconhecido", "cobranca de outra")
+        self.assertEqual(self.anexar(self.ficheiro(), self.numerario), "desconhecido", "em dinheiro nao ha comprovativo")
+        self.assertEqual(self.anexar(str(uuid.uuid4())), "desconhecido")
+        self.assertEqual(self.anexar(self.ficheiro(), str(uuid.uuid4())), "desconhecido")
+        self.assertEqual(self.comprovativos(), set())
+
+    def test_uma_loja_nao_liga_na_outra(self) -> None:
+        asset = self.ficheiro()
+        self.confirmar(self.cursor, self.tenant)
+        outra = self.cursor_papel("app", self.criar_tenant())
+        self.assertEqual(self.anexar(asset, cursor=outra), "desconhecido")
+
+    def test_a_cobranca_ja_fechada(self) -> None:
+        self.declarar(self.cobranca, self.quem_comprou, "d1")
+        ja = self.ficheiro()
+        self.anexar(ja)
+        self.receber(self.cobranca, self.dono, VALOR)
+        self.assertEqual(self.anexar(self.ficheiro()), "fechada")
+        self.assertEqual(self.anexar(ja), "repetido", "o que ja la estava continua la")
+
+    def test_ha_um_tecto(self) -> None:
+        self.assertEqual({self.anexar(self.ficheiro()) for _ in range(10)}, {"associado"})
+        self.assertEqual(self.anexar(self.ficheiro()), "cheio")
+
+    def test_a_ficha_que_ficou_depois_de_uma_fusao(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.contacts SET merged_into = %s, merged_at = now() WHERE contact_id = %s",
+            (self.cliente, self.quem_comprou))
+        self.addCleanup(factories.desfazer_fusoes, self.semente, self.tenant)
+        self.assertEqual(self.anexar(self.ficheiro(self.cliente), contacto=self.cliente), "associado")
+        self.assertEqual(self.anexar(self.ficheiro()), "desconhecido", "a ficha antiga ja nao fala")
+
+    def test_dois_ao_mesmo_tempo_ficam_os_dois(self) -> None:
+        dois, saidas = [self.ficheiro(), self.ficheiro()], []
+        cursores = [self.ligar("app").cursor() for _ in dois]
+        for cursor in cursores:
+            factories.contexto(cursor, self.tenant)
+        juntos = threading.Barrier(2)
+
+        def correr(cursor, asset: str) -> None:
+            juntos.wait()
+            saidas.append(self.anexar(asset, cursor=cursor))
+            cursor.connection.commit()
+
+        fios = [threading.Thread(target=correr, args=par) for par in zip(cursores, dois)]
+        for fio in fios:
+            fio.start()
+        for fio in fios:
+            fio.join(20)
+        self.assertEqual(saidas, ["associado"] * 2)
+        self.assertEqual(self.comprovativos(), {f"nao_prova:{a}" for a in dois})
+
+    def test_a_app_continua_sem_escrever_a_tabela(self) -> None:
+        self.assertErroSql(
+            "42501", self.cursor,
+            "INSERT INTO platform.manual_confirmations (tenant_id, charge_id, fase, canal_msg_id, evidencia_ref) "
+            "VALUES (%s, %s, 'comprovativo_cliente', 'x', 'nao_prova:x')", (self.tenant, self.cobranca))
+
+    def test_um_retido_continua_retido(self) -> None:
+        """A `confirmador_retirar` lia a ultima linha, e um comprovativo nao decide."""
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR - 1, manual_daily_max_minor=VALOR - 1)
+        self.declarar(self.cobranca, self.quem_comprou, "d1")
+        self.assertEqual(self.receber(self.cobranca, self.dono, VALOR)[1], "retem")
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute(
+            "UPDATE platform.payment_charges SET estado = 'expirada' WHERE id = %s", (self.numerario,))
+
+        def retirar() -> str:
+            self.identidade.execute("SELECT platform.confirmador_retirar(%s, 'dono')", (self.segundo,))
+            return self.identidade.fetchone()[0]
+
+        antes = retirar()
+        self.assertEqual(self.anexar(self.ficheiro()), "associado")
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual((antes, retirar()), ("com_retidos", "com_retidos"))
+
+
+class TestDadosBancarios(ComTransferencia):
+    def setUp(self) -> None:
+        super().setUp()
+        self.semente.execute(
+            "UPDATE platform.payment_accounts SET estado = 'ativo' WHERE id = %s", (self.conta,))
+        self.semente.execute("UPDATE platform.contacts SET papel_mudou_at = NULL WHERE contact_id = %s", (self.dono,))
+
+    def pedir(self, iban: str = IBAN, codigo: str = CODIGO, titular: str = "Loja da Ana, Lda") -> str:
+        self.identidade.execute(
+            "SELECT platform.conta_bancaria_pedir('BAI', %s, %s, %s)", (titular, iban, codigo))
+        [desfecho] = self.identidade.fetchone()
+        self.confirmar(self.identidade, self.tenant)
+        return desfecho
+
+    def escrever(self, contacto: str | None = None, codigo: str = CODIGO) -> str:
+        self.cursor.execute("SELECT platform.conta_bancaria_confirmar(%s, %s)", (codigo, contacto or self.dono))
+        [desfecho] = self.cursor.fetchone()
+        self.confirmar(self.cursor, self.tenant)
+        return desfecho
+
+    def na_conta(self) -> tuple:
+        self.semente.execute("SELECT banco, titular, iban FROM platform.payment_accounts WHERE id = %s", (self.conta,))
+        return tuple(self.semente.fetchone())
+
+    def test_so_muda_com_o_codigo_escrito_pelo_dono(self) -> None:
+        self.assertEqual(self.pedir(), "pedido")
+        self.assertEqual(self.na_conta(), (None, None, None), "pedir nao muda nada")
+        self.assertEqual(self.escrever(self.segundo), "invalido")
+        self.assertEqual(self.escrever(self.quem_comprou), "invalido")
+        self.assertEqual(self.escrever(codigo="0" * 64), "invalido")
+        self.assertEqual(self.na_conta(), (None, None, None))
+        self.assertEqual(self.escrever(), "aplicado")
+        self.assertEqual(self.na_conta(), ("BAI", "Loja da Ana, Lda", IBAN))
+        self.assertEqual(self.escrever(), "repetido")
+        self.semente.execute(
+            "SELECT count(*), bool_or(entity_id LIKE '%%' || %s || '%%') FROM platform.audit_log "
+            "WHERE tenant_id = %s AND entity = 'payment_accounts'", (IBAN, self.tenant))
+        self.assertEqual(tuple(self.semente.fetchone()), (1, False), "a auditoria nao leva o IBAN")
+
+    def test_o_pedido_novo_tira_o_antigo(self) -> None:
+        self.pedir()
+        novo = hashlib.sha256(b"NOVO2222").hexdigest()
+        self.pedir(OUTRO_IBAN, novo)
+        self.assertEqual(self.escrever(), "invalido")
+        self.assertEqual((self.escrever(codigo=novo), self.na_conta()[2]), ("aplicado", OUTRO_IBAN))
+
+    def test_cancelado_ou_fora_do_prazo_nao_serve(self) -> None:
+        self.pedir()
+        self.identidade.execute("SELECT platform.conta_bancaria_cancelar()")
+        self.assertTrue(self.identidade.fetchone()[0])
+        self.confirmar(self.identidade, self.tenant)
+        self.assertEqual(self.escrever(), "invalido")
+        self.pedir()
+        self.semente.execute("UPDATE platform.payment_account_changes SET prazo = now() - interval '1 minute' WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(self.escrever(), "invalido")
+
+    def test_com_as_confirmacoes_paradas_a_conta_nao_muda(self) -> None:
+        self.pedir()
+        self.semente.execute(
+            "INSERT INTO platform.payment_confirmation_suspensions (tenant_id, operador, motivo) "
+            "VALUES (%s, 'ana', 'telefone roubado')", (self.tenant,))
+        self.assertEqual((self.escrever(), self.na_conta()[2]), ("paradas", None))
+        self.assertEqual(self.pedir(), "paradas")
+
+    def test_um_dono_que_acabou_de_trocar_de_telefone_espera(self) -> None:
+        self.pedir()
+        self.semente.execute("UPDATE platform.contacts SET papel_mudou_at = now() WHERE contact_id = %s", (self.dono,))
+        self.assertEqual((self.escrever(), self.na_conta()[2]), ("dono_recente", None))
+
+    def test_uma_loja_sem_conta_manual_activa(self) -> None:
+        self.pedir()
+        self.semente.execute("UPDATE platform.payment_accounts SET estado = 'suspenso' WHERE id = %s", (self.conta,))
+        self.assertEqual((self.escrever(), self.pedir()), ("sem_conta", "sem_conta"))
+
+    def test_a_base_recusa_um_iban_errado_e_dados_a_meias(self) -> None:
+        for errado in (IBAN[:-1] + ("0" if IBAN[-1] != "0" else "1"), "PT50000201231234567890154", IBAN[:-1], "AO"):
+            self.assertErroSql(
+                "23514", self.identidade,
+                "SELECT platform.conta_bancaria_pedir('BAI', 'Ana Silva', %s, %s)", (errado, CODIGO))
+        lote = self.cursor_papel("batch")
+        self.assertErroSql(
+            "23514", lote, "UPDATE platform.payment_accounts SET iban = %s WHERE id = %s", (IBAN, self.conta))
+
+    def test_quem_nao_escreve(self) -> None:
+        for papel, sql in (
+            ("app", "UPDATE platform.payment_accounts SET iban = NULL"),
+            ("app", "SELECT iban FROM platform.payment_account_changes"),
+            ("app", f"SELECT platform.conta_bancaria_pedir('BAI', 'Ana', '{IBAN}', '{CODIGO}')"),
+            ("identity", f"SELECT platform.conta_bancaria_confirmar('{CODIGO}', '{self.dono}')"),
+            ("identity", "UPDATE platform.payment_accounts SET iban = NULL"),
+            ("identity", "SELECT codigo_resumo FROM platform.payment_account_changes"),
+            ("identity", "SELECT credenciais_ref FROM platform.payment_accounts"),
+        ):
+            with self.subTest(papel=papel, sql=sql):
+                self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
+
+
+def sql_do_painel(ficheiro: str, nome: str) -> str:
+    """A consulta que o painel ou o lote fazem, lida do codigo deles, com os `$n` repetidos por ordem."""
+    fonte = (Path(__file__).resolve().parents[2] / "services/onboarding-web/src" / ficheiro).read_text(encoding="utf-8")
+    return re.search(rf"{nome} = `(.*?)`;", fonte, re.DOTALL)[1]
+
+
+class TestOQueOPainelLe(ComTransferencia):
+    """As consultas do painel e do lote, com o papel de cada um."""
+
+    def ler(self, cursor, ficheiro: str, nome: str, *parametros: object) -> list[tuple]:
+        sql = sql_do_painel(ficheiro, nome)
+        ordem = [parametros[int(n) - 1] for n in re.findall(r"\$(\d)", sql)]
+        cursor.execute(re.sub(r"\$\d", "%s", sql), ordem)
+        return [tuple(linha) for linha in cursor.fetchall()]
+
+    def da_lista(self) -> dict[str, tuple]:
+        linhas = self.ler(
+            self.cursor, "painel/comprovativos.ts", "SQL_COMPROVATIVOS_DA_ENCOMENDA", self.tenant, self.encomenda)
+        return {linha[0]: linha[2:] for linha in linhas}
+
+    def do_lote(self, asset: str, encomenda: str | None = None) -> list[tuple]:
+        return self.ler(
+            self.cursor, "lote/comprovativo.ts", "SQL_COMPROVATIVO", self.tenant, encomenda or self.encomenda, asset)
+
+    def test_a_lista_diz_como_esta_cada_ficheiro(self) -> None:
+        imagem, pdf = self.ficheiro(), self.ficheiro(classe="media_documento")
+        a_chegar, perdido, parado = (self.ficheiro(estado="pendente") for _ in range(3))
+        passado = self.ficheiro()
+        ficheiros = (imagem, pdf, a_chegar, perdido, parado, passado)
+        self.assertEqual({self.anexar(f) for f in ficheiros}, {"associado"})
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute(
+            "UPDATE platform.media_assets SET retain_until = now() - interval '1 minute' WHERE asset_id = %s", (passado,))
+        self.semente.execute("UPDATE platform.media_assets SET estado = 'falhou' WHERE asset_id = %s", (perdido,))
+        self.semente.execute(
+            "UPDATE platform.media_assets SET criado_at = now() - interval '4 hours' WHERE asset_id = %s", (parado,))
+        self.assertEqual(self.da_lista(), {
+            imagem: ("media_imagem", "armazenado"), pdf: ("media_documento", "armazenado"),
+            a_chegar: ("media_imagem", "pendente"), perdido: ("media_imagem", "falhou"),
+            parado: ("media_imagem", "falhou"),
+            passado: ("media_imagem", "apagado"),
+        })
+        self.semente.execute("DELETE FROM platform.media_assets WHERE asset_id = %s", (imagem,))
+        self.assertEqual(self.da_lista()[imagem], (None, "apagado"))
+
+    def test_o_lote_so_da_o_que_esta_junto_a_encomenda(self) -> None:
+        junto, solto, a_chegar = self.ficheiro(), self.ficheiro(), self.ficheiro(estado="pendente")
+        self.anexar(junto)
+        self.anexar(a_chegar)
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual([linha[0] for linha in self.do_lote(junto)], ["ref"])
+        self.assertEqual(self.do_lote(solto), [], "uma imagem que ninguem juntou")
+        self.assertEqual(self.do_lote(a_chegar), [])
+        self.assertEqual(self.do_lote(junto, str(uuid.uuid4())), [], "de outra encomenda")
+        self.semente.execute(
+            "UPDATE platform.media_assets SET retain_until = now() - interval '1 minute' WHERE asset_id = %s", (junto,))
+        self.assertEqual(self.do_lote(junto), [], "fora do prazo")
+
+    def test_a_conta_que_vale_e_a_que_espera(self) -> None:
+        def ler(nome: str) -> list[tuple]:
+            return self.ler(self.identidade, "painel/conta_bancaria.ts", nome, self.tenant)
+
+        self.semente.execute("UPDATE platform.payment_accounts SET estado = 'ativo' WHERE id = %s", (self.conta,))
+        self.assertEqual((ler("SQL_CONTA_ACTUAL"), ler("SQL_CONTA_PEDIDA")), ([(None, None, None)], []))
+        self.identidade.execute("SELECT platform.conta_bancaria_pedir('BAI', 'Ana', %s, %s)", (IBAN, CODIGO))
+        self.confirmar(self.identidade, self.tenant)
+        self.assertEqual([linha[0] for linha in ler("SQL_CONTA_PEDIDA")], [IBAN])
+
+
+class TestDescida(ComTransferencia):
+    def tearDown(self) -> None:
+        for cursor in (self.cursor, self.identidade):
+            cursor.connection.rollback()
+        alembic_ok("upgrade", "head")
+        super().tearDown()
+
+    def test_recusa_se_ha_comprovativos_e_volta_atras_sem_eles(self) -> None:
+        self.anexar(self.ficheiro())
+        for cursor in (self.cursor, self.identidade):
+            cursor.connection.commit()
+        recusa = alembic("downgrade", ANTES)
+        self.assertNotEqual(recusa.returncode, 0)
+        self.assertIn("comprovativo(s) ligados a cobrancas", recusa.stdout + recusa.stderr)
+        self.semente.execute("DELETE FROM platform.manual_confirmations WHERE fase = 'comprovativo_cliente'")
+        self.semente.execute("UPDATE platform.payment_accounts SET banco = NULL, titular = NULL, iban = NULL")
+        alembic_ok("downgrade", ANTES)
+        self.semente.execute(
+            "SELECT pg_get_functiondef('platform.confirmador_retirar(uuid, text)'::regprocedure) LIKE '%%IS NOT NULL%%ORDER%%retem%%',"
+            " pg_get_functiondef('platform.ts_mudanca_de_conta()'::regprocedure) LIKE '%%iban%%'")
+        self.assertEqual(tuple(self.semente.fetchone()), (False, False))

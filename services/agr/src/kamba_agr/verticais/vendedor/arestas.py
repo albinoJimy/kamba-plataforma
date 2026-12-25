@@ -174,7 +174,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.23.2:** os avisos `NADA_NESSE_PRECO` e `NADA_COM_TUDO`, quando a pesquisa largou um filtro do
 #: pedido, e o `cart_build` que entao mostra os parecidos em vez de por um deles no carrinho, atras
 #: da flag `KAMBA_FILTROS_DA_PESQUISA` (KAM-386); *patch*, sem campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.23.2"
+#: **1.24.0:** o campo `anexo` do estado, com o toque `anexo:{asset_id}:{charge_id}` da imagem que pode
+#: ser um comprovativo, e o aviso `PEDE_COMPROVATIVO`, atras da flag
+#: `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` (KAM-402). Os toques resolvem-se antes do grafo: sem nos nem
+#: arestas novos. Um *checkpoint* de antes le-se igual.
+VERSAO_DO_GRAFO: Final = "1.24.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -328,6 +332,9 @@ PAGAMENTO_DECLARADO: Final = "PAGAMENTO_DECLARADO"
 PAGAMENTO_QUAL_PEDIDO: Final = "PAGAMENTO_QUAL_PEDIDO"
 PAGAMENTO_JA_PAGO: Final = "PAGAMENTO_JA_PAGO"
 AVISOS_DO_PAGAMENTO: Final = (PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO)
+
+#: KAM-402. O pagamento declarado e por transferencia, e a loja recebe o comprovativo por aqui.
+PEDE_COMPROVATIVO: Final = "PEDE_COMPROVATIVO"
 
 #: Os quatro do KAM-426. Nascem em nos nossos, pela razao do `STALE_CONFIRMATION`:
 #:
@@ -552,6 +559,7 @@ AVISOS: Final = (
     *AVISOS_DOS_FILTROS,
     *AVISOS_DO_ORCAMENTO,
     *AVISOS_DO_PAGAMENTO,
+    PEDE_COMPROVATIVO,
     QUANTIDADE_EM_FALTA,
     PEDIDO_NAO_ENCONTRADO,
     COMPRA_POR_REPETIR,

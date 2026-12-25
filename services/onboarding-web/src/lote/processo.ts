@@ -222,6 +222,7 @@ import pg from "pg";
 
 import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
+import { comprovativoDoLote } from "./comprovativo.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
 import { RETIDOS, SUSPENSAS } from "./retidos.ts";
 
@@ -564,6 +565,15 @@ export async function telefonesDoLote(o: {
       secrets: o.cofre ?? new EnvSecretProvider({ ambiente: o.ambiente, env }),
     });
   return telefonesPeloCofre({ pool: o.identidades, identidade, armazenamento });
+}
+
+/** O armazenamento do lote, com a credencial que lê. Levanta sem a configuração dele. */
+export function armazenamentoDoLote(o: { readonly ambiente: "dev" | "staging" | "prod"; readonly env: Ambiente }): StorageProvider {
+  const env = o.env as NodeJS.ProcessEnv;
+  return criarStorageS3({
+    config: lerConfigDoStorage({ ambiente: o.ambiente, env }),
+    secrets: new EnvSecretProvider({ ambiente: o.ambiente, env }),
+  });
 }
 
 /** Uma ligação que não é do papel que a variável promete. */
@@ -1459,6 +1469,8 @@ export async function arrancar(o: {
   readonly correlacao?: EstadoDaCorrelacao;
   /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */
   readonly metricasDoSms?: MetricasDoSms;
+  /** O armazenamento dos comprovativos (KAM-402). Só com a flag. */
+  readonly comprovativos?: Pick<StorageProvider, "get">;
 }): Promise<Arranque> {
   if (o.guia !== undefined && o.guia.credencial.trim() === "") throw new CredencialDoGuiaEmFaltaError();
   await verificarPapeis(o.lote, o.app);
@@ -1481,6 +1493,9 @@ export async function arrancar(o: {
           revisao: processo.guia.revisao,
           credencial: o.guia.credencial,
           encerramento: encerramentoDoLote(o.lote, o.app),
+          ...(o.comprovativos === undefined
+            ? {}
+            : { comprovativo: comprovativoDoLote({ app: o.app as never, armazenamento: o.comprovativos }) }),
           log: o.log,
         });
   return {

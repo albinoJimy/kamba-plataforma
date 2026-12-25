@@ -117,6 +117,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DO_MENU_DE_ENTRADA",
     # KAM-388: o `KAMBA_FICHA_DO_PRODUTO`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DA_FICHA",
+    # KAM-402: a `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, opcional (sem ela a flag fica desligada).
+    "VARIAVEL_DO_COMPROVATIVO_DE_TRANSFERENCIA",
     # KAM-412: a `KAMBA_INDICADORES`, opcional (sem ela a flag fica desligada).
     "VARIAVEL_DOS_INDICADORES",
     # KAM-390: o `KAMBA_ESGOTADOS_NO_FIM`, opcional (sem ele a flag fica desligada).

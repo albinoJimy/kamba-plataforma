@@ -878,13 +878,14 @@ describe("a observabilidade do §4.6", () => {
 });
 
 describe("as fases e as cadeias SQL", () => {
-  it("sao as cinco do §6.3, por esta ordem", () => {
+  it("sao as cinco do §6.3, por esta ordem, e o comprovativo do cliente (KAM-402)", () => {
     assert.deepEqual([...FASES], [
       "declaracao_cliente",
       "confirmacao",
       "segunda_aprovacao",
       "rejeicao",
       "reversao",
+      "comprovativo_cliente",
     ]);
   });
 

@@ -470,6 +470,9 @@ REV_DONO_NOVO = _revisao_por_glob("*_o_que_esperava_pelo_dono.py")
 #: KAM-484: quem decide pagamentos identifica-se pela chave.
 REV_QUEM_DECIDE = _revisao_por_glob("*_quem_decide_pagamentos.py")
 PORTAO = "infra/modules/host-base/kamba_breakglass.py"
+#: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
+REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
+COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-410: o painel do dia, e o pagamento confirmado no painel.
@@ -2960,8 +2963,8 @@ MUTACOES = [
     # isolamento aqui e a politica `tenant_iso`, cuja mutacao esta declarada em
     # `tests_isolamento` e essa morre.
     ('media: a allowlist volta a correr no tipo anunciado', MED_PIPELINE,
-     '    const motivo = recusar(classe, contentType, bytes.byteLength, limites);',
-     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, limites);',
+     '    const motivo = recusar(classe, contentType, bytes.byteLength, this.#limitesDe(pedido));',
+     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, this.#limitesDe(pedido));',
      MEDIA),
     # **A ordem dos passos nao se muta por troca de linhas** — isso daria um
     # ficheiro que nem compila, e a prova por mutacao mediria o `tsc` e nao os
@@ -10220,8 +10223,8 @@ export const MOVER_MORADAS =""",
      "tests_agr"),
     # `test_um_desfecho_que_deixou_de_ser_verdade_nao_sai`.
     ("segunda pessoa: o dono ouve um desfecho ultrapassado", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
-     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at) ",
-     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at AND false) ",
+     "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at) ",
+     "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at AND false) ",
      "tests_agr"),
     # `test_com_a_janela_fechada_o_dono_sabe_e_o_pedido_sai_quando_ela_escreve`.
     ("segunda pessoa: o dono ouve que ela foi avisada e nao foi", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
@@ -10278,6 +10281,63 @@ export const MOVER_MORADAS =""",
      "WHERE k.merged_into IS NOT NULL AND c.passos < 8)",
      "WHERE k.merged_into IS NOT NULL AND c.passos < 0)",
      "tests_pagamentos"),
+    # ------------------------------ KAM-402 (o comprovativo e a conta bancaria)
+    ("402: o ficheiro de outra pessoa junta-se", REV_TRANSFERENCIA,
+     '                  AND a.contact_id = p_actor_contact_id\n',
+     '',
+     "tests_pagamentos"),
+    ("402: outra pessoa junta a uma cobranca alheia", REV_TRANSFERENCIA,
+     'IF v_cliente IS NULL OR v_cliente IS DISTINCT FROM p_actor_contact_id\n',
+     'IF v_cliente IS NULL\n',
+     "tests_pagamentos"),
+    ("402: junta-se a uma cobranca fechada", REV_TRANSFERENCIA,
+     "IF v_charge.estado NOT IN ('emitida', 'pendente_confirmacao') THEN\n            RETURN 'fechada';",
+     "IF false THEN\n            RETURN 'fechada';",
+     "tests_pagamentos"),
+    ("402: sem tecto de ficheiros", REV_TRANSFERENCIA,
+     '>= {MAXIMO_POR_COBRANCA} THEN',
+     '>= 1000 THEN',
+     "tests_pagamentos"),
+    ("402: um comprovativo tapa um pagamento retido", REV_TRANSFERENCIA,
+     '    _trocar(RETIRAR, ULTIMA_LINHA, ULTIMA_QUE_DECIDIU)\n    _dados',
+     '    _dados',
+     "tests_pagamentos"),
+    ("402: quem nao e o dono muda a conta", REV_TRANSFERENCIA,
+     " AND k.papel = 'dono'\n",
+     '\n',
+     "tests_pagamentos"),
+    ("402: um codigo velho muda a conta", REV_TRANSFERENCIA,
+     'IF v_pedido.prazo <= now() THEN',
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: a conta muda com as confirmacoes paradas", REV_TRANSFERENCIA,
+     'IF platform.confirmacoes_suspensas_trancar(p_contact_id) THEN',
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: um dono de ha pouco muda a conta", REV_TRANSFERENCIA,
+     "IF v_dono.papel_mudou_at > now() - interval '24 hours' THEN",
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: a mudanca de conta nao da sinal", REV_TRANSFERENCIA,
+     '    _trocar(FUNCAO_DA_MUDANCA, CREDENCIAIS, CREDENCIAIS_E_BANCO)\n    _trigger',
+     '    _trigger',
+     "tests"),
+    ("402: o IBAN nao se confere", REV_TRANSFERENCIA,
+     '::numeric % 97 = 1',
+     '::numeric % 97 >= 0',
+     "tests_pagamentos"),
+    ("402: o toque declara outra cobranca", COMPROVATIVO_DO_CLIENTE,
+     '                cobranca=charge_id,\n',
+     '',
+     "tests_agr"),
+    ("402: fora do passo junta sem perguntar", COMPROVATIVO_DO_CLIENTE,
+     '(abertas if fala else [])',
+     'abertas',
+     "tests_agr"),
+    ("402: o dono e avisado a cada ficheiro", COMPROVATIVO_DO_CLIENTE,
+     '        if primeiro and not declara and',
+     '        if not declara and',
+     "tests_agr"),
     # ------------------------------ KAM-495 (parar as confirmacoes de uma loja)
     #
     # Uma por porta, pelos `a_porta_recusa` de `TestNinguemConfirma`.
@@ -12729,6 +12789,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_pagamentos_incompletos",
     # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.
     "test_comprovativo_da_venda",
+    # KAM-402.
+    "test_comprovativo_do_cliente",
     # KAM-412: idem, para as mutacoes `procura do dia:` do AGR.
     "test_procura_do_dia",
     # KAM-394: idem, para as mutacoes `dados do cliente:` do AGR. A noite de 2026-12-25 deu quatro vivas.

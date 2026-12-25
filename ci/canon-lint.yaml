@@ -959,6 +959,26 @@ dominios_historicos:
       revisao dos pagamentos incompletos (KAM-403) acrescenta a parcial, e o
       dicionario §3.45 passa a declarar cinco (emenda 1.237). A declaracao da
       0032 fica a dizer quatro, e e o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0032_confirmacao_manual_auditada.py"
+    tabela: "manual_confirmations"
+    coluna: "fase"
+    ticket: "KAM-402"
+    data: "2026-12-25"
+    razao: >-
+      A 0032 (KAM-054) declara as cinco fases da confirmacao manual. A revisao do
+      comprovativo de transferencia (KAM-402) acrescenta a comprovativo_cliente, e o
+      dicionario §3.45 passa a declarar seis. A declaracao da 0032 fica a dizer cinco,
+      e e o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0143_comprovativo_de_transferencia.py"
+    tabela: "manual_confirmations"
+    coluna: "fase"
+    ticket: "KAM-402"
+    data: "2026-12-25"
+    razao: >-
+      O upgrade escreve as seis fases, que e o que o dicionario declara; o downgrade
+      repoe as cinco da 0032, e e essa declaracao que esta entrada cobre. O passo de
+      descida recusa-se se houver comprovativos. Renumerar a revisao e mudar tambem o
+      caminho desta entrada.
   - revisao: "db/migrations/versions/0128_pagamentos_incompletos.py"
     tabela: "manual_confirmations"
     coluna: "decisao"

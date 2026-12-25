@@ -45,6 +45,7 @@ SQL_POR_CONFIRMAR = (
     "  FROM platform.payment_charges c "
     "  JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     "  JOIN platform.manual_confirmations m ON m.tenant_id = c.tenant_id AND m.charge_id = c.id "
+    "   AND m.fase <> 'comprovativo_cliente' "
     " WHERE c.tenant_id = %s AND c.provider = 'manual' AND c.estado = 'pendente_confirmacao' "
     " GROUP BY o.id, o.numero_publico ORDER BY max(m.criado_at)"
 )

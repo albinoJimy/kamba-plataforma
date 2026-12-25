@@ -170,6 +170,7 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.provisioning_step"),
     Caminho("platform.payment_confirmers"),
     Caminho("platform.payment_confirmer_requests"),
+    Caminho("platform.payment_account_changes"),
     Caminho("servicos.bookings"),
     # KAM-233 (decisao do fundador de 2026-11-21, Q3 = B; revisao `0086`): as
     # operacionais. O pedido de orcamento aponta para a conversa, e sai antes

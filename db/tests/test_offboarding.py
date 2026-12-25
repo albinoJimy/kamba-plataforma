@@ -241,6 +241,11 @@ class ComOffboarding(ComBase):
         self.cur.execute(
             "INSERT INTO platform.payment_confirmer_requests (tenant_id, codigo_resumo, prazo) "
             "VALUES (%s, %s, now() + interval '1 hour')", (tenant, "c" * 64))
+        # KAM-402: dados bancarios a espera do codigo.
+        self.cur.execute(
+            "INSERT INTO platform.payment_account_changes (tenant_id, banco, titular, iban, codigo_resumo, prazo) "
+            "VALUES (%s, 'BAI', 'Loja de ensaio', 'AO29000000000000000123456', %s, now() + interval '1 hour')",
+            (tenant, "d" * 64))
         # KAM-397: um ponto de levantamento.
         self.cur.execute(
             "INSERT INTO platform.pickup_points (tenant_id, nome, endereco, contacto_publico, horario, "
