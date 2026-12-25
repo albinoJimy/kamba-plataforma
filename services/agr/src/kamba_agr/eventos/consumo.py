@@ -733,6 +733,10 @@ class ConsumidorDeEventos:
                 )
             except Exception as erro:
                 return await self._falhou(consumidor, envelope, entrega, erro)
+        try:
+            contact_id = await self._conversas.vigente(envelope.tenant_id, contact_id)
+        except Exception as erro:
+            return await self._falhou(consumidor, envelope, entrega, erro)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
@@ -779,6 +783,10 @@ class ConsumidorDeEventos:
         um `bot` que entretanto passou a um colega da uma nota, e nao uma mensagem por cima dele.
         """
         contact_id = guardados.contacto_da_conversa(envelope)
+        try:
+            contact_id = await self._conversas.vigente(envelope.tenant_id, contact_id)
+        except Exception as erro:
+            return await self._falhou(consumidor, envelope, entrega, erro)
         async with self._trancas.tomar(thread_do_evento(envelope.tenant_id, contact_id)):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
             try:

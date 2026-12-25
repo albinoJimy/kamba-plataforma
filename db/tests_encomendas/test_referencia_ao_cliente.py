@@ -236,6 +236,10 @@ class TestOCircuitoComOAgr(ComEncomendas):
 
     def _limpar_o_circuito(self) -> None:
         """O que a limpeza da base nao conhece. As encomendas que transitaram ficam."""
+        # A lapide de uma fusao prende o contacto que ficou (`contacts_merged_fk`).
+        self.semente.execute(
+            "UPDATE platform.contacts SET merged_into = NULL, merged_at = NULL WHERE tenant_id = %s", (self.tenant,)
+        )
         for tabela in (
             "agent_replies", "events_dlq", "events_consumed", "events_outbox", "events_log",
             "evt_agregado_seq", "payment_charges", "payment_accounts",
@@ -416,6 +420,31 @@ class TestOCircuitoComOAgr(ComEncomendas):
         # A DLQ a zero, e uma marca do Vendedor por evento.
         self.assertEqual(self._contar("events_dlq"), 0)
         self.assertEqual(self._contar("events_consumed", "AND consumer = %s", (CONSUMIDOR,)), 3)
+
+    def test_um_contacto_que_se_fundiu_noutro_recebe_o_aviso_na_conversa_de_agora(self) -> None:
+        """KAM-482: a encomenda fica com o contacto antigo e a conversa passa para o que ficou."""
+        valor = 2_450_000
+        encomenda = self._encomenda(valor)
+        self._cobranca(encomenda, valor, "999000482", "emitida", 1)
+        self.levar_a(self.tenant, encomenda, "aguarda_pagamento")
+        ficou = self.criar_contacto(self.tenant)
+        self.semente.execute(
+            "UPDATE platform.conversations SET contact_id = %s WHERE tenant_id = %s RETURNING id::text",
+            (ficou, self.tenant),
+        )
+        [(conversa,)] = self.semente.fetchall()
+        self.semente.execute(
+            "UPDATE platform.contacts SET merged_into = %s, merged_at = now(), phone_hmac = NULL, hmac_kid = NULL "
+            " WHERE tenant_id = %s AND contact_id = %s",
+            (ficou, self.tenant, self.contacto),
+        )
+        referencia = self._referencia_emitida(encomenda, "999000482", valor)
+        self.assertEqual(self._entregar(self._consumidor(), referencia), "aplicado")
+        self.semente.execute(
+            "SELECT contact_id::text, conversation_id::text FROM platform.agent_replies WHERE tenant_id = %s",
+            (self.tenant,),
+        )
+        self.assertEqual([tuple(l) for l in self.semente.fetchall()], [(ficou, conversa)])
 
     def test_a_listagem_diz_o_prazo_terminado_e_nunca_em_numerario(self) -> None:
         """KAM-471: conta a ultima cobranca, e so com a encomenda por pagar."""

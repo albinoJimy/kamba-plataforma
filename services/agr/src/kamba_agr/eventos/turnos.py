@@ -49,7 +49,7 @@ from kamba_core import tenant_guard
 
 from ..contexto import MODO_DO_BOT, thread_id_de
 from ..ligacao import aproveitar
-from .consultas import SQL_CONVERSA_DO_CONTACTO
+from .consultas import SQL_CONTACTO_VIGENTE, SQL_CONVERSA_DO_CONTACTO
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +102,13 @@ def ler_conversa_sincrono(
     )
 
 
+def ler_vigente_sincrono(ligacao: Any, tenant_id: str, contact_id: str) -> str:
+    """O contacto no fim da cadeia de fusoes, com contexto de *tenant*. Sem fusao, o mesmo."""
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(SQL_CONTACTO_VIGENTE, (contact_id, tenant_id))
+        return str(cursor.fetchone()[0])
+
+
 class LeitorDeConversas:
     """A leitura da conversa sobre uma ligacao propria, serializada.
 
@@ -141,10 +148,15 @@ class LeitorDeConversas:
         tratamento do `checkpointer.py` do KAM-026, pela mesma razao e com a
         mesma forma.
         """
+        return await self._na_thread(ler_conversa_sincrono, tenant_id, contact_id)
+
+    async def vigente(self, tenant_id: str, contact_id: str) -> str:
+        """O contacto que ficou, se este se fundiu noutro (KAM-482); senao, ele proprio."""
+        return await self._na_thread(ler_vigente_sincrono, tenant_id, contact_id)
+
+    async def _na_thread(self, leitura: Callable[..., Any], *parametros: str) -> Any:
         async with self._exclusiva:
-            tarefa = asyncio.ensure_future(
-                asyncio.to_thread(self._ler_sincrono, tenant_id, contact_id)
-            )
+            tarefa = asyncio.ensure_future(asyncio.to_thread(self._ler_sincrono, leitura, *parametros))
             try:
                 return await asyncio.shield(tarefa)
             except asyncio.CancelledError:
@@ -153,11 +165,11 @@ class LeitorDeConversas:
                 await asyncio.wait([tarefa])
                 raise
 
-    def _ler_sincrono(self, tenant_id: str, contact_id: str) -> Conversa | None:
+    def _ler_sincrono(self, leitura: Callable[..., Any], *parametros: str) -> Any:
         """A leitura, na *thread*. Abre a tomada a primeira vez."""
         self._ligacao = aproveitar(self._ligacao, self._abrir)
         try:
-            return ler_conversa_sincrono(self._ligacao, tenant_id, contact_id)
+            return leitura(self._ligacao, *parametros)
         except Exception:
             ligacao, self._ligacao = self._ligacao, None
             try:

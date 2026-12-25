@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kamba_agr.eventos import guardados
-from kamba_agr.eventos.consultas import SQL_ABRIR_DLQ, SQL_CONVERSA_DO_CONTACTO
+from kamba_agr.eventos.consultas import SQL_ABRIR_DLQ, SQL_CONTACTO_VIGENTE, SQL_CONVERSA_DO_CONTACTO
 from kamba_core.eventos.consumo import SQL_MARCAR_CONSUMIDO, SQL_ULTIMO_SEQ
 from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
 
@@ -95,6 +95,8 @@ class Servidor:
     emitidos: list[tuple] = field(default_factory=list)
     #: A ultima mensagem do cliente e recente e sem resposta do assistente (KAM-475).
     mensagem_por_responder: bool = False
+    #: Os contactos que se fundiram: `antigo -> o que ficou` (KAM-482).
+    fundidos: dict[str, str] = field(default_factory=dict)
     trinco: threading.Lock = field(default_factory=threading.Lock)
 
     def abrir(self) -> "LigacaoFalsa":
@@ -137,6 +139,12 @@ class CursorFalso:
             return
         if texto == SQL_CONVERSA_DO_CONTACTO.strip():
             self._conversa(parametros)
+            return
+        if texto == SQL_CONTACTO_VIGENTE.strip():
+            contacto = str(parametros[0])
+            while contacto in self._ligacao.servidor.fundidos:
+                contacto = self._ligacao.servidor.fundidos[contacto]
+            self._uma_linha([("contacto",)], [(contacto,)])
             return
         if texto.startswith(_DOS_GUARDADOS):
             self._dos_guardados(texto, tuple(parametros))

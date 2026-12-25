@@ -9732,6 +9732,18 @@ MUTACOES = [
      "AND (h.estado = 'guardado'\n",
      "AND (h.estado = 'nunca'\n",
      "tests_entrada"),
+    # ------------------------------ KAM-482 (o contacto que se fundiu noutro)
+    #
+    # `test_o_aviso_vai_a_conversa_do_contacto_que_ficou`.
+    ("contacto fundido: o aviso fica com o contacto antigo", "services/agr/src/kamba_agr/eventos/turnos.py",
+     "        return await self._na_thread(ler_vigente_sincrono, tenant_id, contact_id)\n",
+     "        return contact_id\n",
+     AGR_UNIT),
+    # `test_um_contacto_que_se_fundiu_noutro_recebe_o_aviso_na_conversa_de_agora`.
+    ("contacto fundido: a cadeia nao se segue", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "  SELECT contacto::text FROM cadeia ORDER BY passos DESC LIMIT 1\n",
+     "  SELECT contacto::text FROM cadeia ORDER BY passos LIMIT 1\n",
+     "tests_encomendas"),
     # ------------------------------ KAM-433 (segunda pessoa)
     #
     # `test_quem_nao_esta_registado_ou_nao_pode_e_um_cliente`: a desactivada volta a contar.
