@@ -541,7 +541,7 @@ def _avisar(
         if suprimido is not None:
             suprimido("confirmacoes_paradas")
         return None
-    if dono_novo.em_espera(cursor, tenant_id):
+    if dono_novo.em_espera(cursor, tenant_id) is not None:
         if suprimido is not None:
             suprimido(dono_novo.MOTIVO)
         return None
@@ -754,7 +754,7 @@ def confirmar_no_cursor(
 
     `accao_de`: a accao e do dono, e quem confirma pode ser a segunda pessoa (KAM-433).
     """
-    if dono_novo.em_espera(cursor, tenant_id, contact_id):
+    if dono_novo.em_espera(cursor, tenant_id, contact_id) is not None:
         return Confirmacao(
             "rejeita", dono_novo.MOTIVO, pendente.numero_publico, False, pendente.numerario
         )
@@ -915,8 +915,8 @@ class PortaDePagamentoManual:
             self._com_ligacao, confirmacoes_paradas.ler, tenant_id, contact_id
         )
 
-    async def em_espera(self, tenant_id: str, contact_id: str) -> bool:
-        """O dono trocou de numero ha pouco, e ainda nao confirma (KAM-497)."""
+    async def em_espera(self, tenant_id: str, contact_id: str) -> datetime.datetime | None:
+        """Quando passa a espera do dono que trocou de numero ha pouco (KAM-497); `None` se ja confirma."""
         return await asyncio.to_thread(self._com_ligacao, dono_novo.ler, tenant_id, contact_id)
 
     async def ao_dono_escrever(self, invocacao: Any) -> int:

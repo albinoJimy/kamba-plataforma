@@ -38,6 +38,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any, Final, NamedTuple
 
 from ...dono import accoes
@@ -625,12 +626,12 @@ async def _paradas(porta: Any, estado: Mapping[str, Any]) -> bool:
         return False
 
 
-async def _em_espera(porta: Any, estado: Mapping[str, Any]) -> bool:
+async def _em_espera(porta: Any, estado: Mapping[str, Any]) -> datetime | None:
     """O dono trocou de numero ha pouco (KAM-497). Uma leitura que falha nao rebenta o turno."""
     try:
-        return bool(await porta.em_espera(estado["tenant_id"], estado["contact_id"]))
+        return await porta.em_espera(estado["tenant_id"], estado["contact_id"])
     except Exception:  # noqa: BLE001
-        return False
+        return None
 
 
 async def _recusar_pagamento(
@@ -715,8 +716,12 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     # Com um valor escrito segue para a base, que recusa e deixa a tentativa no ledger.
     if lida is None and await _paradas(porta, estado):
         return _resposta_estatica(confirmacoes_paradas.PARADAS)
-    if await _em_espera(porta, estado):
-        return _resposta_estatica(dono_novo.EM_ESPERA)
+    # Um valor solto com outra coisa a espera de um valor pode nao ser do pagamento: pergunta-se, como sempre.
+    solto = lida is not None and lida[0] is None and (
+        await _ha_pendentes(deps, estado) or await catalogo.ha_resposta_a_dar(deps, estado)
+    )
+    if not solto and (desde := await _em_espera(porta, estado)) is not None:
+        return _resposta_estatica(dono_novo.frase(desde))
     if await _e_recusa(deps, estado, texto):
         recusa = pagamentos_incompletos.ler_recusa(texto)
         return await _recusar_pagamento(porta, estado, recusa.numero if recusa else None)
@@ -731,9 +736,7 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     if lida is None:
         return _resposta_estatica(await _pede_o_valor(porta, estado))
     numero, valor = lida
-    if numero is None and (
-        await _ha_pendentes(deps, estado) or await catalogo.ha_resposta_a_dar(deps, estado)
-    ):
+    if solto:
         # Achado 1 da revisao adversarial: com um orcamento ou um rascunho do
         # catalogo tambem a espera de um valor, um valor solto nao confirma
         # dinheiro. O pagamento pede o numero do pedido; o orcamento, o `ORC-…`.

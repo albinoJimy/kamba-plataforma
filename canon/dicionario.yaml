@@ -32451,6 +32451,28 @@ entradas:
       - "contact_id"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.132"
+    conceito: "A primeira é do dono"
+    canonico: "sem_confirmador, nas três portas e na platform.retido_decidir"
+    literais:
+      - "sem_confirmador"
+      - "platform.retido_decidir"
+    nomes:
+      - "sem_confirmador"
+      - "platform.retido_decidir"
+    nomes_nota:
+      - "payment_confirmers"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Os prazos"
+    canonico: "24 horas de espera, e mais as de sempre"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "cobranca_manual_em_conversa"
+      - "confirmacao_manual_por_responder"
+      - "manual_expirar_confirmacao"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"

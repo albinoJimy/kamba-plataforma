@@ -1670,7 +1670,8 @@ Enquanto dura, não se avisa ninguém de um pagamento por confirmar. O cliente q
 **O dono que mudou (`tls/dono_novo.py`, KAM-497, sem flag).** O que espera pela loja é de quem é dono agora: a `owner_actions` guarda o
 contacto a quem se perguntou, e as leituras já não filtram por ele. O aviso que já saiu ao anterior sai ao novo com chave sua. No
 primeiro dia depois da troca o novo ainda não está na `payment_confirmers`: não se lhe pede nada, e o que ele escreve não chega à base,
-que recusava e, numa transferência, fazia o cliente ouvir que o pagamento falhou.
+que recusava e, numa transferência, fazia o cliente ouvir que o pagamento falhou. A resposta diz a hora a partir da qual pode; passada
+uma hora dela sem o lote o ter registado, diz que fale com a KAMBÁ.
 
 **A preparação da encomenda (KAM-406).** Sem flag no AGR: só há preparação quando o COM a tem ligada (`COM_PREPARACAO`), e a
 leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tls/preparacao.py`):

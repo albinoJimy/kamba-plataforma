@@ -131,6 +131,8 @@ pagamentos que esperam por ele. Se a segunda pessoa tinha um registo a meio, foi
 
 **Se o dono mudou de número**, os pagamentos que esperavam passam para o número novo, e o que o antigo confirmou a meio deixa de
 contar (KAM-497). Depois da troca, ele espera um dia até poder confirmar. Passado esse dia, escreve «olá» à loja e recebe-os.
+Enquanto espera nada expira, e depois tem mais um dia para responder. Se ouvir que o registo do número está atrasado, vê se o
+`onboarding-lote` está a correr. Um pagamento retido que o antigo confirmou já não se liberta: recusa-se, e o dono novo confirma-o.
 
 **Uma mensagem recusada enquanto esteve parada não vale depois.** Quem quiser confirmar escreve outra.
 

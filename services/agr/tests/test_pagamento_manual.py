@@ -938,6 +938,26 @@ class TestODonoConfirma(unittest.TestCase):
         self.assertEqual(texto, nos_do_dono.MSG_VALOR_DE_QUE)
         self.assertEqual(porta.confirmacoes, [])
 
+    def test_um_dono_que_ainda_espera_ouve_a_hora_e_o_valor_solto_continua_a_perguntar(self) -> None:
+        # KAM-497. O valor pode ser do orcamento, que ele ja pode tratar.
+        porta = PortaEmMemoria([_pendente()])
+        desde = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)
+
+        async def em_espera(*_args):
+            return desde
+
+        porta.em_espera = em_espera
+        _final, texto = self._turno(porta, "25000")
+        self.assertEqual(texto, pm.dono_novo.frase(desde))
+        _final, texto = self._turno(porta, "25000", orcamentos=_OrcamentosPendentes())
+        self.assertEqual(texto, nos_do_dono.MSG_VALOR_DE_QUE)
+        self.assertEqual(porta.confirmacoes, [])
+
+    def test_a_hora_e_a_de_luanda_com_folga_e_um_atraso_nao_promete_um_dia(self) -> None:
+        desde = datetime.datetime(2026, 12, 31, 22, 50, tzinfo=datetime.timezone.utc)
+        self.assertIn("a partir das 00:05 de 01/01.", pm.dono_novo.frase(desde, desde))
+        self.assertEqual(pm.dono_novo.frase(desde, desde + datetime.timedelta(minutes=61)), pm.dono_novo.ATRASADO)
+
     def test_nenhuma_pendente_segue_o_fluxo_de_sempre(self) -> None:
         for porta in (PortaEmMemoria([]), None):
             with self.subTest(porta=porta):

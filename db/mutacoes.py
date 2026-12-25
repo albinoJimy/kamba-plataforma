@@ -10364,11 +10364,51 @@ export const MOVER_MORADAS =""",
      AGR),
     # `test_tentar_nao_mexe_no_pagamento_e_a_resposta_diz_quando`.
     ("dono novo: no primeiro dia a tentativa chega a base", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
-     "    if dono_novo.em_espera(cursor, tenant_id, contact_id):\n", "    if False:\n",
+     "    if dono_novo.em_espera(cursor, tenant_id, contact_id) is not None:\n", "    if False:\n",
      AGR),
     # `test_o_aviso_espera_com_ele`.
     ("dono novo: no primeiro dia pede-se o que se recusa", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
-     "    if dono_novo.em_espera(cursor, tenant_id):\n", "    if False:\n",
+     "    if dono_novo.em_espera(cursor, tenant_id) is not None:\n", "    if False:\n",
+     AGR),
+    # `test_a_segunda_pessoa_nao_da_a_primeira_e_a_cobranca_nao_se_mexe`.
+    ("dono novo: a segunda pessoa da a primeira", REV_DONO_NOVO,
+     'SO_O_DONO = """IF v_conf.papel <> \'dono\' THEN', 'SO_O_DONO = """IF false THEN',
+     AGR),
+    # `test_a_segunda_pessoa_nao_da_a_primeira_e_a_cobranca_nao_se_mexe`.
+    ("dono novo: a recusa dela devolve a cobranca", REV_DONO_NOVO,
+     "WHEN v_motivo = 'sem_confirmador' AND v_conf.contact_id IS NOT NULL", 'WHEN false',
+     AGR),
+    # `test_um_retido_dela_nao_se_liberta_sem_dono`.
+    ("dono novo: liberta-se um retido sem dono", REV_DONO_NOVO,
+     "IF v_decisao = 'exige_segunda' AND v_conf.papel <> 'dono' THEN", 'IF false THEN',
+     AGR),
+    # `test_um_retido_do_antigo_que_volta_a_ser_dono_nao_se_liberta`.
+    ("dono novo: o retido do anterior ainda se liberta", REV_DONO_NOVO,
+     'OR platform.primeira_anulada(v_retida.actor_contact_id, v_retida.criado_at)', 'OR false',
+     AGR),
+    # `test_libertar_e_trocar_ao_mesmo_tempo_nao_se_bloqueiam`.
+    ("dono novo: libertar tranca depois de ler", REV_DONO_NOVO,
+     'PERFORM platform.confirmacoes_suspensas_trancar(NULL);', 'PERFORM 1;',
+     AGR),
+    # `test_nada_expira_enquanto_ele_espera_e_depois_tem_o_dia_dele`.
+    ("dono novo: a cobranca expira na espera", REV_DONO_NOVO,
+     "AND k.papel_mudou_at > now() - interval '48 hours'", 'AND false',
+     AGR),
+    # `test_uma_cobranca_criada_depois_do_dia_nao_e_presa`.
+    ("dono novo: a troca prende as cobrancas novas", REV_DONO_NOVO,
+     "AND c.criado_at < k.papel_mudou_at + interval '24 hours')", 'AND true)',
+     AGR),
+    # `test_nada_expira_enquanto_ele_espera_e_depois_tem_o_dia_dele`.
+    ("dono novo: o silencio conta na espera", REV_DONO_NOVO,
+     "(SELECT max(k.papel_mudou_at) + interval '24 hours' FROM", "(SELECT max(k.papel_mudou_at) - interval '99 days' FROM",
+     AGR),
+    # `test_nada_expira_enquanto_ele_espera_e_depois_tem_o_dia_dele`.
+    ("dono novo: o silencio antigo fecha na espera", REV_DONO_NOVO,
+     'make_interval(hours => 24 + p_janela_horas)', 'make_interval(hours => 0)',
+     AGR),
+    # `test_a_primeira_do_antigo_nao_segura_o_silencio`.
+    ("dono novo: a primeira do anterior segura o silencio", REV_DONO_NOVO,
+     'E_AINDA_CONTA = " AND NOT platform.primeira_anulada(m.actor_contact_id, m.criado_at)"', 'E_AINDA_CONTA = " AND NOT false"',
      AGR),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
