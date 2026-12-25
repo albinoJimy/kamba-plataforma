@@ -332,6 +332,19 @@ class TestARecusa(ComIncompletos):
         self.confirmar(self.cursor, self.tenant)
         self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[1], "exige_segunda")
 
+    def test_o_retido_que_a_kamba_recusa_tambem_fecha_a_ronda(self) -> None:
+        # O motivo e do KAM-433, que escreve esta linha pelas operacoes.
+        cobranca, _ = self.em_numerario(ACIMA_DA_DUPLA)
+        self.assertEqual(self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)[1], "exige_segunda")
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute(
+            "INSERT INTO platform.manual_confirmations (tenant_id, charge_id, fase, actor_contact_id, canal_msg_id, "
+            "valor_bate, motivo, decisao, criado_at) VALUES (%s, %s, 'rejeicao', %s, 'ops-1', false, "
+            "'recusado_pela_kamba', 'rejeita', clock_timestamp())",
+            (self.tenant, cobranca, self.dono),
+        )
+        self.assertEqual(self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)[1], "exige_segunda")
+
 
 class TestOSilencio(ComIncompletos):
     def sem_resposta(self, cobranca: str) -> tuple[bool, bool]:

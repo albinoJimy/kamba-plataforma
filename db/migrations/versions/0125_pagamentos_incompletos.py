@@ -268,7 +268,8 @@ def _receber() -> None:
           END IF;
 
           -- A primeira aprovacao, so da ronda a correr: fecham a anterior uma declaracao
-          -- nova, uma parte registada, a recusa da loja e o silencio dela. A ultima, porque quem
+          -- nova, uma parte registada, a recusa da loja, o silencio dela, e a recusa de um retido
+          -- pelas operacoes (KAM-433). A ultima, porque quem
           -- a deu pode te-la corrigido.
           SELECT m.* INTO v_primeira
             FROM platform.manual_confirmations m
@@ -279,7 +280,8 @@ def _receber() -> None:
                  WHERE r.charge_id = p_charge_id
                    AND ((r.fase = 'declaracao_cliente' AND r.criado_at > m.criado_at)
                         OR ((r.decisao = 'parcial'
-                             OR r.motivo IN ('silencio_do_dono', 'nao_recebido'))
+                             OR r.motivo IN (
+                               'silencio_do_dono', 'nao_recebido', 'recusado_pela_kamba'))
                             AND r.criado_at >= m.criado_at)))
             ORDER BY m.criado_at DESC, m.id DESC LIMIT 1;
           -- Quem deu a primeira e escreve outro valor corrige-se: decide-se de novo, e continua
