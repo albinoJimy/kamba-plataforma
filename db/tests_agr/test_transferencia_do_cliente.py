@@ -1,6 +1,6 @@
 """O comprovativo do cliente, contra o PostgreSQL (KAM-402).
 
-As cadeias do `kamba_agr.tls.comprovativo_do_cliente` correm como `kamba_app`, com a RLS e a `0143`
+As cadeias do `kamba_agr.verticais.vendedor.comprovativo_do_cliente` correm como `kamba_app`, com a RLS e a `0143`
 de verdade. A conta bancaria da loja tem ensaio proprio, no `test_troca_da_conta_bancaria`. Os
 dois ficam, por ordem alfabetica, depois dos ensaios de descida: deixam encomendas, e a `0030` recusa.
 
@@ -28,7 +28,7 @@ from unittest import mock
 import ligacao as ligacao_mod
 
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
-from kamba_agr.tls import comprovativo_do_cliente as cc  # noqa: E402
+from kamba_agr.verticais.vendedor import comprovativo_do_cliente as cc  # noqa: E402
 from kamba_core import tenant_guard  # noqa: E402
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
 from tests_agr.test_segunda_pessoa import _ComDuasPessoas
@@ -281,6 +281,12 @@ class TestNoPasso(_ComCliente):
             self.tratar(self.ficheiro()[0])
         self.envelhecer(1)
         self.tratar(self.ficheiro()[0])
+        self.assertEqual((len(self.juntos()), self.ultima()), (10, self.dito_com("cheio")))
+
+    def test_o_undecimo_num_album_tambem_o_diz(self) -> None:
+        self.paguei()
+        for _ in range(11):
+            self.tratar(self.ficheiro()[0])
         self.assertEqual((len(self.juntos()), self.ultima()), (10, self.dito_com("cheio")))
 
 

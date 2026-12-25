@@ -70,9 +70,9 @@ import {
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
+import { comprovativosLigados } from "./lote/comprovativo.ts";
 import { RETIDOS, SUSPENSAS } from "./lote/retidos.ts";
 import { voltaDoRegisto } from "./lote/segunda_pessoa.ts";
-import { comprovativosLigados } from "./painel/pagina.ts";
 
 const log = instalar(SERVICE);
 

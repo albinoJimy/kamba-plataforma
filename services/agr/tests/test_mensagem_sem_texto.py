@@ -21,7 +21,7 @@ from kamba_agr.estado import ENTRADA_SEM_TEXTO
 from kamba_agr.mensagens import MensagemLida
 from kamba_agr.metricas import METRICA_TURNOS, METRICAS
 from kamba_agr.saida import BOTAO_PROCURAR
-from kamba_agr.tls.comprovativo_do_cliente import Tratado
+from kamba_agr.verticais.vendedor.comprovativo_do_cliente import Tratado
 from kamba_agr.turno import sem_nada_que_ler
 from kamba_agr.verticais.dono import nos as nos_do_dono
 from kamba_agr.verticais.servicos import nos as nos_dos_servicos
@@ -194,6 +194,7 @@ class TestAImagemGuardada(_ComVariasLinhas, _ComExecutor):
 
     def test_com_cobranca_aberta_a_imagem_leva_o_toque_do_comprovativo(self) -> None:
         """KAM-402."""
+        self.diz("quero comprar uma camisa azul")
         botao = f"anexo:{uuid.uuid4()}:{uuid.uuid4()}"
         self.com_anexo(botao, _invocacao("image", asset_id=str(uuid.uuid4())))
         self.assertEqual(self.texto, MSG_IMAGEM_OU_COMPROVATIVO)
@@ -201,6 +202,13 @@ class TestAImagemGuardada(_ComVariasLinhas, _ComExecutor):
         # O botao e so deste turno.
         self.com_anexo(None, _invocacao("image", asset_id=str(uuid.uuid4())))
         self.assertEqual(self.botoes, (BOTAO_PROCURAR, BOTAO_HUMANO))
+
+    def test_a_que_ainda_nao_se_guardou_leva_o_toque_na_mesma(self) -> None:
+        """KAM-402: a descarga repete-se em fundo, e o botao ja traz a referencia reservada."""
+        botao = f"anexo:{uuid.uuid4()}:{uuid.uuid4()}"
+        self.com_anexo(botao, _invocacao("image"))
+        self.assertIn(MSG_IMAGEM_OU_COMPROVATIVO, self.texto)
+        self.assertEqual(self.botoes, (botao, BOTAO_PROCURAR, BOTAO_HUMANO))
 
     def test_o_que_a_porta_respondeu_nao_entra_no_grafo(self) -> None:
         self.diz("quero comprar uma camisa azul")

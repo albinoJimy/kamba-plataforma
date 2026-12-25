@@ -35,6 +35,7 @@ import { avisosPorSmsLigados } from "@kamba/core-ts/avisos";
 import { type DefinicaoDaLoja, definicoesLigadas } from "@kamba/core-ts/definicoes";
 import type { CanalDoDono } from "@kamba/core-ts/dono";
 
+import { comprovativosLigados } from "../lote/comprovativo.ts";
 import { cabecalhos } from "../pagina.ts";
 import type { VistaDoCanal } from "./canal.ts";
 import {
@@ -138,11 +139,6 @@ input,select,textarea,button{font-size:16px;padding:6px;max-width:100%}
 table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #eee}
 </style>`;
-}
-
-/** A `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` (KAM-402): a mesma do AGR, da entrada e do lote. */
-export function comprovativosLigados(env: Readonly<Record<string, string | undefined>>): boolean {
-  return env["KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"]?.trim() === "ligada";
 }
 
 export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""): string {

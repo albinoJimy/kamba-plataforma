@@ -62,6 +62,11 @@ class TestAContaBancaria(_ComCliente):
         self.assertNotIn(IBAN, self.textos(self.dono)[-1])
         self.escreve(f"CONTA {self.CODIGO}")
         self.assertEqual(self.textos(self.dono)[-1], banco.TEXTOS["repetido"].format(fim=IBAN[-4:]))
+        self.addCleanup(
+            self.semente.execute, "UPDATE platform.payment_accounts SET estado = 'ativo' WHERE id = %s", (self.conta,))
+        self.semente.execute("UPDATE platform.payment_accounts SET estado = 'suspenso' WHERE id = %s", (self.conta,))
+        self.escreve(f"CONTA {self.CODIGO}")
+        self.assertEqual(self.textos(self.dono)[-1], banco.TEXTOS["sem_conta"])
 
     def test_quem_nao_e_o_dono_ou_se_engana_no_codigo_nao_muda_nada(self) -> None:
         self.assertFalse(self.escreve(f"CONTA {self.CODIGO}", contacto=self.comprador), "de um cliente, e conversa")

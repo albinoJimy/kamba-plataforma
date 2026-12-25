@@ -468,7 +468,7 @@ REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 REV_PARADAS = _revisao_por_glob("*_parar_confirmacoes.py")
 #: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
 REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
-COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/tls/comprovativo_do_cliente.py"
+COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/verticais/vendedor/comprovativo_do_cliente.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-410: o painel do dia, e o pagamento confirmado no painel.
@@ -12660,6 +12660,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_pagamentos_incompletos",
     # KAM-407: idem, para as mutacoes `comprovativo:` do AGR.
     "test_comprovativo_da_venda",
+    # KAM-402.
+    "test_comprovativo_do_cliente",
     # KAM-412: idem, para as mutacoes `procura do dia:` do AGR.
     "test_procura_do_dia",
     # KAM-394: idem, para as mutacoes `dados do cliente:` do AGR. A noite de 2026-12-25 deu quatro vivas.

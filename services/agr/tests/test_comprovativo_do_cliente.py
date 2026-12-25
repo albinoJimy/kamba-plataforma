@@ -15,7 +15,7 @@ from kamba_agr.eventos import encomenda as enc
 from kamba_agr.eventos import handlers
 from kamba_agr.guardas.politica import PROMESSA_PAGO
 from kamba_agr.saida import MAXIMO_DO_TITULO, titulo_do_botao
-from kamba_agr.tls import comprovativo_do_cliente as cc
+from kamba_agr.verticais.vendedor import comprovativo_do_cliente as cc
 from kamba_agr.tls import dados_bancarios as banco
 from kamba_agr.tls import pagamento_manual as pm
 from kamba_agr.validador.normalizacao import sem_acento

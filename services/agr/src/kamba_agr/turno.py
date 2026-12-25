@@ -316,7 +316,7 @@ class ExecutorDeTurnos:
         comprovativos: Callable[[list[InvocacaoDoAgente], dict[str, str]], Awaitable[Any]] | None = None,
     ) -> None:
         # KAM-402. O «Já paguei», e o ficheiro que o cliente manda para um pagamento: um `Tratado`
-        # do `tls/comprovativo_do_cliente.py`. **Levanta** se a base falhar, e o turno repete-se.
+        # do `verticais/vendedor/comprovativo_do_cliente.py`. **Levanta** se a base falhar, e o turno repete-se.
         self._comprovativos = comprovativos
         # KAM-416. Recebe o estado com que o grafo acabou, ainda dentro da tranca da conversa, e
         # **nao levanta**: a resposta ja saiu. `None` com a flag desligada.

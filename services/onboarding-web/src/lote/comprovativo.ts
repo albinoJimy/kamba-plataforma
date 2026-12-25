@@ -10,6 +10,11 @@
 import type { StorageProvider } from "@kamba/core-ts/storage";
 import { comTenant } from "@kamba/core-ts/tenant_guard";
 
+/** A `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` (KAM-402): a mesma do AGR, da entrada e do lote. */
+export function comprovativosLigados(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env["KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"]?.trim() === "ligada";
+}
+
 /** O que sai para o painel. A lista é a do que o MED guarda de um cliente. */
 export const TIPOS_DO_COMPROVATIVO: readonly string[] = ["image/jpeg", "image/png", "application/pdf"];
 

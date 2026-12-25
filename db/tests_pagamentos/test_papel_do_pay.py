@@ -292,7 +292,8 @@ class TestLojasAReconciliar(ComLedger):
         (`pg_get_functiondef`, que ve tambem um corpo `BEGIN ATOMIC`):
 
         1. as funcoes que leem a conta, de qualquer seguranca;
-        2. as `SECURITY DEFINER` entre elas: so a porta;
+        2. as `SECURITY DEFINER` entre elas: a porta, e as duas da conta bancaria (KAM-402), que
+           filtram pelo tenant do contexto: com a variavel ligada continuam a ver so a loja delas;
         3. as `SECURITY DEFINER` que escrevem na tabela do G-1 ou chamam uma das
            da lista 1: nenhuma.
 
@@ -307,9 +308,19 @@ class TestLojasAReconciliar(ComLedger):
             leem,
             [
                 ("assert_beneficiary", False),
+                ("conta_bancaria_confirmar", True),
+                ("conta_bancaria_pedir", True),
                 ("pay_lojas_a_reconciliar", True),
                 ("resolve_webhook_token", False),
             ],
+        )
+        self.assertEqual(
+            self.consultar(
+                "SELECT p.proname::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+                "WHERE n.nspname = 'platform' AND p.proname LIKE 'conta_bancaria_%%' "
+                "AND pg_get_functiondef(p.oid) LIKE '%%WHERE a.tenant_id = v_tenant AND a.provider%%' ORDER BY 1"
+            ),
+            [("conta_bancaria_confirmar",), ("conta_bancaria_pedir",)],
         )
         self.assertEqual(
             self.consultar(

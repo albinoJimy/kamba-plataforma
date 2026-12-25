@@ -1770,7 +1770,7 @@ sessão:
 aviso de encomenda nova no WhatsApp leva-o (KAM-434).
 
 **O comprovativo de transferência (KAM-402, atrás de `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada; a mesma no
-`worker-canal-entrada`, no `onboarding-web` e no `onboarding-lote`).** Uma porta antes do grafo (`tls/comprovativo_do_cliente.py`), só para o
+`worker-canal-entrada`, no `onboarding-web` e no `onboarding-lote`).** Uma porta antes do grafo (`verticais/vendedor/comprovativo_do_cliente.py`), só para o
 cliente, com o modelo de fora:
 
 - **Nenhum ficheiro paga nada.** Fica junto da cobrança (`platform.manual_anexar`, dicionário §3.134), e o dono vê-o ao confirmar, com o valor

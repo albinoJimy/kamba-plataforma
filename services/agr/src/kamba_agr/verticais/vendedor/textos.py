@@ -17,7 +17,6 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
     VALIDATION_ERROR,
 )
-from ...tls.comprovativo_do_cliente import PEDE_O_COMPROVATIVO
 from ...tls.pagamento_manual import AO_CLIENTE_SEM_NUMERO
 from ...saida import MARCA_DO_NOME
 from .arestas import (
@@ -95,6 +94,7 @@ from .arestas import (
     ZONA_INDISPONIVEL,
     ZONA_POR_ESCOLHER,
 )
+from .comprovativo_do_cliente import PEDE_O_COMPROVATIVO
 
 #
 # **Nenhum leva digitos**, e nao e estilo: os quatro saem pelas arestas da linha

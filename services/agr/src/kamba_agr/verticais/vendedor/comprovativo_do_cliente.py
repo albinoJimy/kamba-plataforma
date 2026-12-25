@@ -38,20 +38,20 @@ from typing import Any, Final
 
 from kamba_core import tenant_guard
 
-from ..contacto_vigente import contacto_vigente
-from ..contexto import PERSONA_CLIENTE
-from ..consultas import SQL_CONTACTO_BLOQUEADO
-from ..saida import (
+from ...contacto_vigente import contacto_vigente
+from ...contexto import PERSONA_CLIENTE
+from ...consultas import SQL_CONTACTO_BLOQUEADO
+from ...saida import (
     INICIO_DO_TURNO,
     PREFIXO_DE_PAGO,
     PREFIXO_DE_PAGUEI,
     PREFIXO_DO_ANEXO,
     gravar_resposta,
 )
-from ..validador.normalizacao import sem_acento
-from . import confirmacoes_paradas, orcamento
-from . import pagamento_manual as pm
-from .segunda_pessoa import SQL_JA_RESPONDIDA
+from ...validador.normalizacao import sem_acento
+from ...tls import confirmacoes_paradas, orcamento
+from ...tls import pagamento_manual as pm
+from ...tls.segunda_pessoa import SQL_JA_RESPONDIDA
 
 VERTICAL: Final = "vendedor"
 BOTAO_HUMANO: Final = "falar_com_humano"
@@ -197,7 +197,7 @@ class Tratado:
 
     def fim(self, invocacao: Any) -> dict[str, Any]:
         """O que o grafo deixava no estado depois de um «paguei» com o pedido dito (`passo_do_turno`)."""
-        from ..verticais.vendedor.arestas import PAGAMENTO_DECLARADO
+        from .arestas import PAGAMENTO_DECLARADO
 
         return {
             "vertical": invocacao.vertical,
@@ -244,7 +244,7 @@ def _so_o_pedido(texto: str) -> str | None:
 
 def _fala_do_pagamento(texto: str) -> bool:
     """«Segue o comprovativo», «já paguei, pode ver?»: a legenda diz o que a imagem e."""
-    from ..verticais.vendedor.pagamento import declarou_pagamento
+    from .pagamento import declarou_pagamento
 
     limpo = _limpo(texto)
     return declarou_pagamento(texto) or bool(
@@ -297,7 +297,7 @@ class _Lote:
         return invocacao.type in TIPOS and not _fala_do_pagamento(self.textos.get(invocacao.message_id or "", ""))
 
     def _declara(self, invocacao: Any) -> bool:
-        from ..verticais.vendedor.pagamento import declarou_pagamento
+        from .pagamento import declarou_pagamento
 
         return declarou_pagamento(self.textos.get(invocacao.message_id, ""))
 

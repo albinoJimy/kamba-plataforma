@@ -150,7 +150,7 @@ from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
 from .tls import pagamento_no_painel
-from .tls.comprovativo_do_cliente import PortaDoComprovativo
+from .verticais.vendedor.comprovativo_do_cliente import PortaDoComprovativo
 from .tls.dados_bancarios import PortaDosDadosBancarios
 from .tls.estado_da_venda import GuardaDoEstadoDaVenda
 from .tls.registo_da_segunda import PortaComRegisto

@@ -193,7 +193,7 @@ export const SQL_PAPEL = `
  * Se o contacto tem uma cobrança por transferência à espera de pagamento (KAM-402): o que decide se
  * um PDF dele se guarda, e se o ficheiro que falhou se volta a tentar. Como `kamba_app`, com contexto.
  *
- * O predicado é o da `aberta` do `SQL_COBRANCAS` do AGR (`tls/comprovativo_do_cliente.py`), e um
+ * O predicado é o da `aberta` do `SQL_COBRANCAS` do AGR (`verticais/vendedor/comprovativo_do_cliente.py`), e um
  * ensaio confronta os dois. O comprador é o contacto que ficou de uma fusão, até oito passos.
  */
 export const SQL_TRANSFERENCIA_POR_PAGAR = `
