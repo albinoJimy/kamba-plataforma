@@ -54,7 +54,7 @@ from tests.base import (
     VIOLACAO_DE_CHECK,
     alembic_ok,
 )
-from tests_agr.base import ComAgr, descer
+from tests_agr.base import ComAgr
 
 from kamba_agr.tls import auditoria, idempotency  # noqa: E402
 from kamba_agr.tls.camada import ToolLayer  # noqa: E402
@@ -1103,7 +1103,7 @@ class TestCicloDaRevisao(ComAgr):
         self.assertEqual(self._tabelas(), TABELAS)
         self.assertIn("INTENT_REUSED_WITH_DIFFERENT_CONTENT", self._dominio_do_error_code())
 
-        descer("0021")
+        alembic_ok("downgrade", "0021")
         self.assertEqual(self._tabelas(), TABELAS_ATE_0021)
         # A assimetria declarada: o dominio **nao** volta a estreitar.
         self.assertIn(

@@ -31,7 +31,7 @@ from pathlib import Path
 
 from tests import factories
 from tests.base import TABELAS, TABELAS_ATE_0023, alembic_ok
-from tests_agr.base import ComAgr, descer
+from tests_agr.base import ComAgr
 
 _RAIZ = Path(__file__).resolve().parents[2]
 for _caminho in (
@@ -673,7 +673,7 @@ class TestCicloDaRevisao(ComAgr):
         self.assertEqual(self._tabelas(), TABELAS)
         self.assertIn("v_draft_metrics", self._vistas())
 
-        descer("0023")
+        alembic_ok("downgrade", "0023")
         self.assertEqual(self._tabelas(), TABELAS_ATE_0023)
         self.assertNotIn(
             "v_draft_metrics",
