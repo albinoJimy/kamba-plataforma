@@ -88,9 +88,11 @@ import {
   destinatarioPelaIdentidade,
   efeitoDoOutbound,
   envioPeloSaida,
+  nomePelaIdentidade,
   type ClienteDoCanal,
   type DesfechoDaResposta,
   type LerArte,
+  type LerNome,
   type LigacaoDoEnvio,
 } from '@kamba/core-ts/resposta';
 import {
@@ -195,6 +197,8 @@ export class SaidaSemPortasError extends Error {
 export interface PortasDoOutbound {
   readonly meta: ClienteDoCanal | null;
   readonly destinatario: ObterDestinatario | null;
+  /** O nome do cliente no resumo do pedido (KAM-398). */
+  readonly nome?: LerNome | undefined;
   /**
    * O leitor da arte no STO (KAM-246). `null` só em `dev` sem armazenamento: uma
    * resposta com imagem recua então pela escada (`ArteSemLeitorError`), e o texto
@@ -238,6 +242,7 @@ export function efeitoDoConsumidor(consumer: string, portas: PortasDoOutbound): 
       devolver: portas.devolver,
       meta: portas.meta,
       destinatario: portas.destinatario,
+      ...(portas.nome === undefined ? {} : { nome: portas.nome }),
       ...(portas.log === undefined ? {} : { log: portas.log }),
       ...(portas.metricas === undefined ? {} : { metricas: portas.metricas }),
       ...(portas.metricasDosModos === undefined ? {} : { metricasDosModos: portas.metricasDosModos }),
@@ -255,6 +260,8 @@ export function efeitoDoConsumidor(consumer: string, portas: PortasDoOutbound): 
 export interface PortasDeProducao {
   readonly meta: ClienteDoCanal;
   readonly destinatario: ObterDestinatario;
+  /** O nome do cliente no resumo do pedido (KAM-398). */
+  readonly nome: LerNome;
   /** O leitor da arte (KAM-246). `null` só em `dev`, sem armazenamento configurado. */
   readonly arte: LerArte | null;
 }
@@ -337,7 +344,7 @@ export async function portasDoOutbound(a: ArranqueDoOutbound): Promise<PortasDeP
   const identidade = await Identidade.arrancar({
     chaves: new EnvKeyProvider({ ambiente, env: a.env }),
     env: a.env,
-    // Só o `lerEndpoints`: o *pepper* do HMAC não chega a este processo.
+    // Só o `lerEndpoints` e o `comAbertura` do nome: o *pepper* do HMAC não chega a este processo.
     soLeEndpoints: true,
   });
   return {
@@ -347,6 +354,7 @@ export async function portasDoOutbound(a: ArranqueDoOutbound): Promise<PortasDeP
       tomar: a.tomarIdentidade,
       devolver: a.devolverIdentidade,
     }),
+    nome: nomePelaIdentidade({ identidade, tomar: a.tomarIdentidade, devolver: a.devolverIdentidade, log }),
     arte,
   };
 }
@@ -431,6 +439,7 @@ async function principal(): Promise<void> {
   const efeito = efeitoDoConsumidor(consumer, {
     meta: producao?.meta ?? null,
     destinatario: producao?.destinatario ?? null,
+    nome: producao?.nome,
     arte: producao?.arte ?? null,
     tomar,
     devolver,

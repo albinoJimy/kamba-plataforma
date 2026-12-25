@@ -85,9 +85,7 @@ def o_relogio():
 
 def ver_o_carrinho(cliente):
     with pontos_presos():
-        r = escrever(cliente, "quero comprar carregador")
-        if ids_de(r, "qty:"):
-            r = tocar_no_id(cliente, ids_de(r, "qty:")[0], "list_reply")
+        r = pedir_o_carregador(cliente)
         abrir = r["opcoes"].get("Ver o carrinho", "")
         exigir("sem ler os pontos", abrir.startswith("cart:abrir:") and COLEGA in r["opcoes"].values() and
                not ids_de(r, "confirm:"), "nao deu o Ver o carrinho com o colega, ou deixou confirmar", reply_id=r["id"])

@@ -41,9 +41,7 @@ def moradas(cliente):
 
 
 def da_escolha_a_morada(cliente, norte):
-    r = escrever(cliente, "quero comprar carregador")
-    if ids_de(r, "qty:"):
-        r = tocar_no_id(cliente, ids_de(r, "qty:")[0], "list_reply")
+    r = pedir_o_carregador(cliente)
     exigir("pergunta levantar ou receber", sorted(ids_de(r, "modo:")) == ["modo:entrega", "modo:levantamento"] and
            not ids_de(r, "confirm:"), "nao perguntou, ou deixou confirmar", reply_id=r["id"])
     r = tocar_no_id(cliente, "modo:entrega")

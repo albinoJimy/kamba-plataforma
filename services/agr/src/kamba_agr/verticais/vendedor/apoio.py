@@ -332,6 +332,10 @@ class Dependencias:
     #: encomenda nao se cria. `None` com a `KAMBA_IDENTIFICACAO_DO_CLIENTE` desligada ou sem COM.
     #: **Nao e uma tool**: nenhum modelo a ve.
     dados_do_cliente: Any | None = None
+    #: KAM-388. A ficha do produto (`ficha_do_produto.FichasDoProduto`): o artigo escolhido leva
+    #: «Comprar», «Ver detalhes» e «Outro produto», e a quantidade pergunta-se depois. `None` com
+    #: a `KAMBA_FICHA_DO_PRODUTO` desligada ou sem COM. So vale com a `jornada` e o `tradutor`.
+    fichas: Any | None = None
     #: KAM-458. O registo por loja: `(tenant_id, "{pergunta}_{como}")`.
     registar_escolha: Callable[[str, str], None] | None = None
     #: KAM-409. A cobranca de uma encomenda por pagar, a mesma leitura da mensagem da
@@ -347,6 +351,8 @@ class Dependencias:
             object.__setattr__(self, "carrinhos_guardados", None)
         if self.moradas is None or not self.varias_linhas:
             object.__setattr__(self, "entrega", False)
+        if not (self.jornada and self.tradutor):
+            object.__setattr__(self, "fichas", None)
         if self.relogio is None:
             import time
 
