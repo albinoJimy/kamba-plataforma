@@ -95,7 +95,7 @@ def com_encomendas(cliente, outro):
     antes = cobrancas(cliente)
     r = tocar_no_id(cliente, "pagar:" + numero)
     exigir("retomar o pagamento", numero in r["texto"] and "Kz" in r["texto"] and
-           # Com o KAM-402 trazem o «Já paguei», e nenhum outro botao.
+           # Com o KAM-402 trazem o "Ja paguei", e nenhum outro botao.
            len(ids_de(r, "paguei:")) == len(r["opcoes"]) and
            cobrancas(cliente) == antes, "nao repetiu as instrucoes, ou nasceu outra cobranca", reply_id=r["id"])
 
