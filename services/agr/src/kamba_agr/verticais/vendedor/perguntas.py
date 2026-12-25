@@ -230,7 +230,12 @@ _DECLARADAS: Final = (
         "a frase abre a lista dos pedidos, e o pedido de que se fala já não tem o que se escolher",
         textos=("ja_refeito", "ainda_conta"),
     ),
-    Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
+    Pergunta(
+        "nota_de_voz",
+        TEXTO,
+        "pede-se por escrito o que a nota de voz ou a imagem dizia",
+        textos=("MSG_REPETIR", "MSG_SO_TEXTO", "MSG_SO_TEXTO_POR_PAGAR"),
+    ),
 )
 PERGUNTAS: Final = {p.nome: p for p in _DECLARADAS}
 

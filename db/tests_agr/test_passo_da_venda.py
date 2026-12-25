@@ -155,6 +155,24 @@ class TestEstadoDaVenda(_ComPedidoAEspera):
         self.assertEqual(self.guardar(ev.CONFIRMACAO_DA_ENCOMENDA, encomenda=alheio), "carrinho")
         self.assertEqual(self.guardar(ev.PAGAMENTO_PENDENTE, encomenda=self.numero), "pagamento_pendente")
 
+    def test_um_pedido_do_contacto_que_se_fundiu_neste_guarda_se(self) -> None:
+        """KAM-482: a conversa passou para o contacto que ficou, e a encomenda diz o antigo."""
+        self.addCleanup(factories.desfazer_fusoes, self.semente, self.tenant)
+        self.addCleanup(
+            self.semente.execute,
+            "UPDATE platform.conversations SET contact_id = %s WHERE id = %s", (self.comprador, self.conversa),
+        )
+        self.semente.execute(
+            "UPDATE platform.conversations SET contact_id = %s WHERE id = %s", (self.cliente, self.conversa)
+        )
+        self.assertIsNone(self.guardar(ev.CONFIRMACAO_DA_ENCOMENDA, encomenda=self.encomenda))
+        factories.fundir_contacto(self.semente, self.tenant, self.comprador, self.cliente)
+        self.assertEqual(
+            self.guardar(ev.CONFIRMACAO_DA_ENCOMENDA, encomenda=self.encomenda), "pagamento_pendente"
+        )
+        pm.declarar(self.app, self.tenant, self.cliente, "wamid.declaracao", None, self.agora)
+        self.assertEqual(self.guardar(ev.PAGAMENTO_EM_VERIFICACAO, declarada=True), "pagamento_em_verificacao")
+
     def test_uma_saudacao_nao_apaga_a_encomenda_e_uma_pesquisa_comeca_outra_venda(self) -> None:
         self.guardar(ev.CONFIRMACAO_DA_ENCOMENDA, encomenda=self.encomenda)
         ola = {"so_a_partir_de": ev._ANTES_DE_ESCOLHER}

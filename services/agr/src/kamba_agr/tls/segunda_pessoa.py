@@ -45,6 +45,7 @@ from typing import Any, Final
 
 from kamba_core import tenant_guard
 
+from ..contacto_vigente import contacto_vigente
 from ..contexto import PERSONA_CLIENTE, PERSONA_DONO
 from ..eventos.pela_resposta import MODO_DO_BOT, janela_aberta
 from ..saida import INICIO_DO_TURNO, gravar_resposta
@@ -181,7 +182,7 @@ SQL_A_ESPERA: Final = (
     "LEFT JOIN platform.owner_actions a ON a.tenant_id = c.tenant_id AND a.ref = c.id::text "
     "AND a.tipo = %s AND a.estado = 'pendente' "
     "WHERE c.tenant_id = %s AND c.provider = %s AND c.estado = 'pendente_confirmacao' "
-    "AND p.actor_contact_id <> %s AND o.contact_id <> %s "
+    f"AND p.actor_contact_id <> %s AND {contacto_vigente('o')} <> %s "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations d "
     "WHERE d.tenant_id = c.tenant_id AND d.charge_id = c.id "
     "AND d.fase = 'declaracao_cliente' AND d.actor_contact_id = %s) "
@@ -204,7 +205,7 @@ SQL_QUEM_AVISAR: Final = (
     "ORDER BY (x.mode = %s) DESC, x.window_expires_at DESC NULLS LAST LIMIT 1) v ON true "
     "WHERE p.tenant_id = %s AND p.ativo AND p.pode_segunda_aprovacao AND p.contact_id <> %s "
     "AND k.papel <> 'dono' AND k.erased_at IS NULL AND k.merged_into IS NULL "
-    "AND p.contact_id <> o.contact_id "
+    f"AND p.contact_id <> {contacto_vigente('o')} "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations d "
     "WHERE d.tenant_id = c.tenant_id AND d.charge_id = c.id "
     "AND d.fase = 'declaracao_cliente' AND d.actor_contact_id = p.contact_id) "

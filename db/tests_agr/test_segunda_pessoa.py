@@ -27,6 +27,7 @@ import ligacao as ligacao_mod
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
 from kamba_agr.tls import segunda_pessoa as sp  # noqa: E402
+from tests import factories
 from tests_agr.test_pagamento_manual import _ComConversaDoDono
 from tests_pagamentos.base import VALOR
 
@@ -351,6 +352,21 @@ class TestQuemNaoConfirma(_ComDuasPessoas):
         self.assertTrue(self.escreve(f"{numero} {KZ}", comprou))
         self.assertEqual(self.dito(comprou, sp.NAO_ESPERA, numero), 1)
         self.assertEqual((self.estado(cobranca), self.fases(cobranca)), ("pendente_confirmacao", antes))
+
+    def test_quem_comprou_com_a_ficha_que_se_fundiu_na_dela_tambem_nao(self) -> None:
+        """KAM-482: o pedido diz a ficha antiga, e a segunda pessoa e quem comprou."""
+        self.addCleanup(factories.desfazer_fusoes, self.semente, self.tenant)
+        cobranca, numero = self.em_numerario()
+        self.semente.execute(
+            "SELECT contact_id::text FROM platform.orders_mirror WHERE tenant_id = %s AND numero_publico = %s",
+            (self.tenant, numero),
+        )
+        factories.fundir_contacto(self.semente, self.tenant, self.semente.fetchone()[0], self.segundo)
+        self.dono_confirma(pendente=pm.numerario_do_pedido(self.app, self.tenant, self.dono, numero).pendente)
+        self.assertEqual(self.dito(self.segundo, sp.PEDIDO_A_SEGUNDA_EM_NUMERARIO, numero), 0)
+        self.assertTrue(self.escreve(f"{numero} {KZ}", self.segundo))
+        self.assertEqual(self.dito(self.segundo, sp.NAO_ESPERA, numero), 1)
+        self.assertEqual(self.estado(cobranca), "pendente_confirmacao")
 
     def test_antes_de_o_dono_confirmar_nao_ha_nada_a_confirmar(self) -> None:
         self._declarar("wamid.paguei")

@@ -17,6 +17,7 @@ import functools
 import json
 import re
 import unittest
+import uuid
 from pathlib import Path
 from unittest import mock
 
@@ -2265,6 +2266,51 @@ class TestLigacaoDoConsumo(unittest.TestCase):
         cliente.executar("SELECT set_config('app.tenant_id', %s, %s)", (TENANT, True))
         resultado = cliente.executar(SQL_CONVERSA_DO_CONTACTO, (TENANT, CONTACTO))
         self.assertEqual(resultado.linhas[0]["conversa"], CONVERSA)
+
+
+class TestContactoFundido(unittest.TestCase):
+    """KAM-482: a encomenda diz o contacto antigo, e a conversa e do que ficou."""
+
+    def test_o_aviso_vai_a_conversa_do_contacto_que_ficou(self) -> None:
+        servidor = com_conversa()
+        antigo, do_meio = str(uuid.uuid4()), str(uuid.uuid4())
+        servidor.fundidos = {antigo: do_meio, do_meio: CONTACTO}
+        outbound = OutboundEspiao()
+        contactos = mock.Mock()
+        contactos.contacto_de.return_value = antigo
+        consumidor = monta(servidor, outbound=outbound, contactos=contactos)
+        self.assertEqual(asyncio.run(consumidor.entregar(corpo())).desfecho, "aplicado")
+        [envio] = [c["notificacao"] for c in outbound.chamadas]
+        self.assertEqual((envio.contact_id, envio.conversation_id), (CONTACTO, CONVERSA))
+
+    def test_uma_fusao_enquanto_se_espera_pela_tranca_repete_e_nao_escreve_na_conversa_antiga(self) -> None:
+        servidor = com_conversa()
+        ficou = str(uuid.uuid4())
+        servidor.conversas.append(
+            LinhaDaConversa(id=str(uuid.uuid4()), tenant_id=TENANT, contact_id=ficou, last_inbound_at=11.0)
+        )
+
+        class FundeSeAMeio(TrancaFalsa):
+            def tomar(self, thread_id: str):
+                servidor.fundidos = {CONTACTO: ficou}
+                return super().tomar(thread_id)
+
+        outbound = OutboundEspiao()
+        with self.assertRaises(EntregaPorRepetir):
+            asyncio.run(monta(servidor, outbound=outbound, tranca=FundeSeAMeio()).entregar(corpo()))
+        self.assertEqual((outbound.chamadas, servidor.consumidos), ([], {}))
+        self.assertEqual(
+            asyncio.run(monta(servidor, outbound=outbound).entregar(corpo())).desfecho, "aplicado"
+        )
+        self.assertEqual([c["notificacao"].contact_id for c in outbound.chamadas], [ficou])
+
+    def test_uma_leitura_que_falha_segue_a_escada_e_nao_rebenta(self) -> None:
+        servidor = com_conversa()
+        consumidor = monta(servidor)
+        with mock.patch.object(turnos, "ler_vigente_sincrono", side_effect=OSError("rede")):
+            with self.assertRaises(EntregaPorRepetir):
+                asyncio.run(consumidor.entregar(corpo()))
+        self.assertEqual(servidor.consumidos, {})
 
 
 class TestAgregacaoDeDesfechos(unittest.TestCase):

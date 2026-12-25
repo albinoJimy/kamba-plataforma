@@ -1,6 +1,6 @@
 /** O SQL da preparação (KAM-406). O `$1` é sempre o tenant, e cada `$n` aparece uma só vez. */
 
-import { clientePorAvisar } from "../orders/consultas.ts";
+import { clientePorAvisar, contactoVigente } from "../orders/consultas.ts";
 
 /** Uma encomenda que se pode preparar: paga, ou por pagar com numerário escolhido. A base repete-o. */
 const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
@@ -11,7 +11,7 @@ const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pe
  * pagamento muda esta linha antes de tocar na preparação, e pela mesma ordem não há impasse.
  */
 export const SQL_TRANCAR_ENCOMENDA = `
-  SELECT o.id, o.numero_publico, o.contact_id, o.estado, o.lines_snapshot, ${A_PREPARAR} AS prepara
+  SELECT o.id, o.numero_publico, ${contactoVigente("o")} AS contact_id, o.estado, o.lines_snapshot, ${A_PREPARAR} AS prepara
     FROM platform.orders_mirror o
    WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL
      FOR SHARE

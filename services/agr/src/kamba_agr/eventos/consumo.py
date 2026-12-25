@@ -753,12 +753,21 @@ class ConsumidorDeEventos:
                 )
             except Exception as erro:
                 return await self._falhou(consumidor, envelope, entrega, erro)
+        try:
+            contact_id = await self._conversas.vigente(envelope.tenant_id, contact_id)
+        except Exception as erro:
+            return await self._falhou(consumidor, envelope, entrega, erro)
         outro_meio = False
         if self._ha_outro_meio is not None and handlers.pede_o_meio(envelope, encomenda):
             # Antes da tranca, como a encomenda: e outra leitura no COM.
             outro_meio = await asyncio.to_thread(self._ha_outro_meio, envelope.tenant_id, encomenda)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
+            if await self._conversas.vigente(envelope.tenant_id, contact_id) != contact_id:
+                # Fundiu-se enquanto se esperava pela tranca, e a conversa antiga pode ter ficado.
+                return await self._adiar(
+                    consumidor, envelope, entrega, atraso_da_tentativa_do_consumidor(entrega.tentativas)
+                )
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
             # KAM-361. **A referencia so sai depois de a resposta anterior ter
             # saido**: a do turno que criou a encomenda («o seu pedido ficou
@@ -805,6 +814,13 @@ class ConsumidorDeEventos:
         um `bot` que entretanto passou a um colega da uma nota, e nao uma mensagem por cima dele.
         """
         contact_id = guardados.contacto_da_conversa(envelope)
+        try:
+            # KAM-482. Os guardados sao da conversa: numa fusao ela costuma mudar de contacto, e quando
+            # os dois ja tinham uma, a antiga fica onde estava, com os avisos e com o colega dela.
+            if await self._conversas.ler(envelope.tenant_id, contact_id) is None:
+                contact_id = await self._conversas.vigente(envelope.tenant_id, contact_id)
+        except Exception as erro:
+            return await self._falhou(consumidor, envelope, entrega, erro)
         async with self._trancas.tomar(thread_do_evento(envelope.tenant_id, contact_id)):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
             try:

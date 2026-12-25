@@ -26,6 +26,7 @@
 
 import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
 
+import { contactoVigente } from "../orders/consultas.ts";
 import { EMISSOES, emitir, payloadDeMeioMudado } from "../orders/eventos.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { erro, eUuid, ok, type ResultadoFinal } from "../port/index.ts";
@@ -67,7 +68,7 @@ export const SQL_MEIO_DA_ENCOMENDA = `
        ORDER BY tentativa DESC
        LIMIT 1
     ) c ON true
-   WHERE o.tenant_id = $1 AND o.id = $2 AND o.contact_id = $3 AND o.deleted_at IS NULL
+   WHERE o.tenant_id = $1 AND o.id = $2 AND ${contactoVigente("o")} = $3::uuid AND o.deleted_at IS NULL
 `;
 
 /**

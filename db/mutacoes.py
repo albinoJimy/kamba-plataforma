@@ -5369,8 +5369,8 @@ MUTACOES = [
      'ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")',
      AGR_UNIT),
     ('eventos_agr: o contacto que falha volta a subir do entregar', AG_EVT_CONSUMO,
-     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        outro_meio = False",
-     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        outro_meio = False",
+     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        try:\n            contact_id = await",
+     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        try:\n            contact_id = await",
      AGR_UNIT),
     ('eventos_agr: o template volta a levar o ponto do tipo', AG_EVT_HANDLERS,
      '    return tipo.replace(".", "_")',
@@ -5599,6 +5599,32 @@ MUTACOES = [
      '                    await self._cliente_escreveu(base)\n'
      '                    resto, janela, textos =',
      '                    resto, janela, textos =',
+     AGR_UNIT),
+    # Uma imagem volta a correr sobre a frase do turno anterior, e soma outra vez no carrinho:
+    # `test_pede_se_por_escrito_e_o_carrinho_fica_como_estava` (KAM-481).
+    ('agr: uma mensagem sem texto volta a repetir a frase anterior', AG_TURNO,
+     '                            estado["input_kind"] = ENTRADA_SEM_TEXTO\n',
+     '                            pass\n',
+     AGR_UNIT),
+    # `test_uma_reaccao_e_um_autocolante_contam_se_e_nao_se_respondem`.
+    ('agr: um autocolante passa a ter resposta', AG_TURNO,
+     'TIPOS_IGNORADOS = ("reaction", "sticker")',
+     'TIPOS_IGNORADOS = ("reaction",)',
+     AGR_UNIT),
+    # `test_um_texto_no_mesmo_lote_decide_ele`.
+    ('agr: a imagem que vem antes do texto volta a decidir o turno', AG_TURNO,
+     '                        base = next((i for i in por_responder if i.message_id), por_responder[0])\n',
+     '                        base = resto[0]\n',
+     AGR_UNIT),
+    # `test_a_localizacao_continua_a_servir_de_morada`: o achado grave da revisao do KAM-481.
+    ('agr: a localizacao deixa de servir de morada', AG_TURNO,
+     'invocacao.type in ("interactive", "audio", "location"):',
+     'invocacao.type in ("interactive", "audio"):',
+     AGR_UNIT),
+    # `test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe`.
+    ('agr: uma imagem retira a pergunta da entrega', AG_VEN_ENVIO,
+     '        return {**_resposta_estatica(texto), **com_a_pergunta_de_pe(estado)}\n',
+     '        return _resposta_estatica(texto)\n',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
@@ -9503,7 +9529,7 @@ MUTACOES = [
      "tests_entrada"),
     # O meio da encomenda de outro cliente: `test_mudar_depois_de_criada_emite_um_evento_por_mudanca`.
     ("meio de pagamento: qualquer contacto muda o de outro", "services/com/src/meios/mudanca.ts",
-     "WHERE o.tenant_id = $1 AND o.id = $2 AND o.contact_id = $3 AND o.deleted_at IS NULL",
+     "WHERE o.tenant_id = $1 AND o.id = $2 AND ${contactoVigente(\"o\")} = $3::uuid AND o.deleted_at IS NULL",
      "WHERE o.tenant_id = $1 AND o.id = $2 AND $3::uuid IS NOT NULL AND o.deleted_at IS NULL",
      "tests_entrada"),
     # Com mais de um, o «Confirmar» encomenda sem perguntar.
@@ -9640,7 +9666,7 @@ MUTACOES = [
      "AND p.estado = 'pendente_confirmacao')", "AND p.estado = 'confirmada')", "tests_agr"),
     # `test_o_numero_do_pedido_serve_e_o_de_outro_contacto_nao_escreve`.
     ("estado da venda: a encomenda de outro contacto entra", ESTADO_DA_VENDA_NO_TLS,
-     '"AND o.contact_id = c.contact_id AND %s IN (o.id::text, o.numero_publico) "',
+     'f"AND {contacto_vigente(\'o\')} = c.contact_id AND %s IN (o.id::text, o.numero_publico) "',
      '"AND %s IN (o.id::text, o.numero_publico) "', "tests_agr"),
     # `test_depois_da_encomenda_so_um_artigo_comeca_outra_venda`.
     ("estado da venda: quero pagar apaga a encomenda", ESTADO_DA_VENDA_NO_AGR,
@@ -9854,6 +9880,47 @@ export const MOVER_MORADAS =""",
      "AND (h.estado = 'guardado'\n",
      "AND (h.estado = 'nunca'\n",
      "tests_entrada"),
+    # ------------------------------ KAM-482 (o contacto que se fundiu noutro)
+    #
+    # `test_o_aviso_vai_a_conversa_do_contacto_que_ficou`.
+    ("contacto fundido: o aviso fica com o contacto antigo", "services/agr/src/kamba_agr/eventos/turnos.py",
+     "        return await self._na_thread(ler_vigente_sincrono, tenant_id, contact_id)\n",
+     "        return contact_id\n",
+     AGR_UNIT),
+    # `test_um_contacto_que_se_fundiu_noutro_recebe_o_aviso_na_conversa_de_agora`.
+    ("contacto fundido: a cadeia nao se segue", "services/agr/src/kamba_agr/eventos/consultas.py",
+     "  SELECT contacto::text FROM cadeia ORDER BY passos DESC LIMIT 1\n",
+     "  SELECT contacto::text FROM cadeia ORDER BY passos LIMIT 1\n",
+     "tests_encomendas"),
+    # `test_uma_fusao_enquanto_se_espera_pela_tranca_repete_e_nao_escreve_na_conversa_antiga`.
+    ("contacto fundido: a fusao a meio escreve na conversa antiga", CONSUMO_NO_AGR,
+     "            if await self._conversas.vigente(envelope.tenant_id, contact_id) != contact_id:\n",
+     "            if False:\n",
+     AGR_UNIT),
+    # `test_numa_fusao_o_colega_da_conversa_antiga_continua_a_saber`.
+    ("contacto fundido: o colega da conversa antiga deixa de saber", CONSUMO_NO_AGR,
+     "            if await self._conversas.ler(envelope.tenant_id, contact_id) is None:\n",
+     "            if True:\n",
+     AGR_UNIT),
+    # `test_quem_comprou_com_a_ficha_que_se_fundiu_na_dela_tambem_nao`.
+    ("contacto fundido: quem comprou confirma o seu pagamento", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "    f\"AND p.actor_contact_id <> %s AND {contacto_vigente('o')} <> %s \"\n",
+     "    \"AND p.actor_contact_id <> %s AND o.contact_id <> %s \"\n",
+     "tests_agr"),
+    # `test_um_pedido_do_contacto_que_se_fundiu_e_do_que_ficou`.
+    ("contacto fundido: a lista do cliente larga os pedidos antigos", "services/com/src/orders/consultas.ts",
+     "     AND COALESCE(${contactoVigente(\"orders_mirror\")} = $3::uuid, true)\n",
+     "     AND contact_id = COALESCE($3::uuid, contact_id)\n",
+     "tests_encomendas"),
+    ("contacto fundido: o pedido de outro cliente aparece", "services/com/src/orders/consultas.ts",
+     "     AND COALESCE(${contactoVigente(\"orders_mirror\")} = $3::uuid, true)\n",
+     "     AND $3::uuid IS NOT DISTINCT FROM $3::uuid\n",
+     "tests_encomendas"),
+    # `test_quem_se_fundiu_noutro_contacto_continua_a_dizer_que_pagou`.
+    ("contacto fundido: o paguei nao acha o pedido antigo", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    f\"WHERE c.tenant_id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s \"\n    \"AND c.estado IN",
+     "    \"WHERE c.tenant_id = %s AND o.contact_id = %s AND c.provider = %s \"\n    \"AND c.estado IN",
+     "tests_agr"),
     # ------------------------------ KAM-433 (segunda pessoa)
     #
     # `test_quem_nao_esta_registado_ou_nao_pode_e_um_cliente`: a desactivada volta a contar.
@@ -9863,7 +9930,7 @@ export const MOVER_MORADAS =""",
      "tests_agr"),
     # `test_quem_comprou_em_numerario_sem_dizer_que_pagou_tambem_nao`: a base rejeitava e o cliente pagava a ronda.
     ("segunda pessoa: quem comprou ve o proprio pedido a espera", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
-     "AND p.actor_contact_id <> %s AND o.contact_id <> %s ",
+     "AND p.actor_contact_id <> %s AND {contacto_vigente('o')} <> %s ",
      "AND p.actor_contact_id <> %s AND %s::uuid IS NOT NULL ",
      "tests_agr"),
     # `test_o_dono_repete_e_a_ronda_nao_se_perde`.

@@ -11,6 +11,7 @@ from typing import Any
 from ... import guardas, metricas as metricas_mod
 from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
+from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import MAXIMO_DO_TEXTO_COM_BOTOES
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
@@ -51,6 +52,8 @@ from .textos import (
     MSG_PAUSADA,
     MSG_REPETIR,
     MSG_SAIDA_BLOQUEADA,
+    MSG_SO_TEXTO,
+    MSG_SO_TEXTO_POR_PAGAR,
     TEXTOS_DA_JORNADA,
 )
 
@@ -304,10 +307,17 @@ def unknown_reply(deps: Dependencias):
 
 
 def ask_repeat(deps: Dependencias):
-    """Linha 6 -> 34: a nota de voz que nao se percebeu (§10)."""
+    """Linha 6 -> 34: a nota de voz que nao se percebeu (§10), ou o que nao traz texto."""
+    from .entrega import com_a_pergunta_de_pe
 
-    async def no(_estado: dict[str, Any]) -> dict[str, Any]:
-        return _resposta_estatica(MSG_REPETIR)
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        if estado.get("input_kind") != ENTRADA_SEM_TEXTO:
+            texto = MSG_REPETIR
+        elif estado.get("stage") == "awaiting_payment":
+            texto = MSG_SO_TEXTO_POR_PAGAR
+        else:
+            texto = MSG_SO_TEXTO
+        return {**_resposta_estatica(texto), **com_a_pergunta_de_pe(estado)}
 
     return no
 

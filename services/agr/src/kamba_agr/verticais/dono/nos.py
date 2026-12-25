@@ -51,6 +51,7 @@ from ...tls.erros import (
     UPSTREAM_TIMEOUT,
     VALIDATION_ERROR,
 )
+from ...estado import ENTRADA_SEM_TEXTO
 from ..vendedor.apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
@@ -76,7 +77,7 @@ from ..vendedor.passagem import (
 )
 from ..vendedor.pesquisa import tools_info
 from ..vendedor.resposta import _blocos_dos_dados
-from ..vendedor.textos import BOTAO_HUMANO
+from ..vendedor.textos import BOTAO_HUMANO, MSG_SO_TEXTO
 from ...orcamento import regras
 from ...orcamento.regras import NOME_NEUTRO
 from . import catalogo
@@ -807,8 +808,9 @@ async def _enviar_orcamento(deps: Dependencias, estado: Mapping[str, Any], botao
 def ask_repeat(deps: Dependencias):
     """Transicao 6 -> 22: a nota de voz que nao se percebeu."""
 
-    async def no(_estado: dict[str, Any]) -> dict[str, Any]:
-        return _resposta_estatica(MSG_REPETIR)
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        sem_texto = estado.get("input_kind") == ENTRADA_SEM_TEXTO
+        return _resposta_estatica(MSG_SO_TEXTO if sem_texto else MSG_REPETIR)
 
     return no
 

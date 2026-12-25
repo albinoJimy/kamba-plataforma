@@ -104,6 +104,15 @@ MSG_NAO_ENTENDI: Final = (
 MSG_REPETIR: Final = (
     "Não consegui ouvir a nota de voz. Pode escrever a sua mensagem?"
 )
+#: A resposta a uma imagem, a um documento ou a uma localizacao, nas tres verticais.
+MSG_SO_TEXTO: Final = "Por aqui só consigo ler mensagens escritas. Pode escrever o que precisa?"
+#: A mesma, com uma encomenda por pagar: a imagem pode ser o comprovativo, e ele nao confirma
+#: pagamento nenhum. O «já paguei» escrito avisa a loja numa cobranca manual, e nas outras
+#: mostra como esta o pagamento: por isso o texto nao diz quem confirma.
+MSG_SO_TEXTO_POR_PAGAR: Final = (
+    "Por aqui só consigo ler mensagens escritas. Se já pagou o pedido, escreva «já "
+    "paguei». Se é outra coisa, escreva o que precisa."
+)
 
 #: KAM-341 (defeito 5): a resposta ao «Cancelar», que saia com o texto de fora
 #: de ambito. Nao diz «cancelei a encomenda»: o botao larga o carrinho. **So sai

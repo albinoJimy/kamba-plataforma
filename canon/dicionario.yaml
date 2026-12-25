@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.240"
+versao_dicionario: "1.241"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -5854,13 +5854,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.24"
     conceito: "Desfecho de um turno (etiqueta outcome)"
-    canonico: "executado, entregue_ao_hnd, sem_conversa, falhou, servico_indisponivel (proposta, emenda 1.74)"
+    canonico: "executado, entregue_ao_hnd, sem_conversa, falhou, servico_indisponivel (proposta, emenda 1.74), ignorado (proposta, emenda 1.241, KAM-481: só havia reacções e autocolantes, que o ../docs/tecnica/01 §5.4 manda ignorar com contagem)"
     literais:
       - "executado"
       - "entregue_ao_hnd"
       - "sem_conversa"
       - "falhou"
       - "servico_indisponivel"
+      - "ignorado"
     nomes:
       - "outcome"
       - "executado"
@@ -5868,6 +5869,7 @@ entradas:
       - "sem_conversa"
       - "falhou"
       - "servico_indisponivel"
+      - "ignorado"
     nomes_nota:
       - "wa_type"
       - "sem_conversa"
@@ -5893,7 +5895,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.24"
     conceito: "Métricas do shim da fila"
-    canonico: "agr_shim_total{outcome} — com outcome de onze valores, os dez que o AGR responde (executado, entregue_ao_hnd, sem_conversa, descartado, tecto_do_tenant, grafo_nao_registado, servico_indisponivel, saida_por_ligar, invocacao_invalida, nao_autorizado) mais desconhecido para uma resposta que não é nenhuma delas — e agr_shim_failed_total"
+    canonico: "agr_shim_total{outcome} — com outcome de doze valores, os onze que o AGR responde (executado, entregue_ao_hnd, sem_conversa, descartado, tecto_do_tenant, grafo_nao_registado, servico_indisponivel, saida_por_ligar, ignorado, invocacao_invalida, nao_autorizado) mais desconhecido para uma resposta que não é nenhuma delas — e agr_shim_failed_total"
     literais:
       - "agr_shim_total{outcome}"
       - "outcome"
@@ -5905,6 +5907,7 @@ entradas:
       - "grafo_nao_registado"
       - "servico_indisponivel"
       - "saida_por_ligar"
+      - "ignorado"
       - "invocacao_invalida"
       - "nao_autorizado"
       - "desconhecido"
@@ -5920,6 +5923,7 @@ entradas:
       - "grafo_nao_registado"
       - "servico_indisponivel"
       - "saida_por_ligar"
+      - "ignorado"
       - "invocacao_invalida"
       - "nao_autorizado"
       - "desconhecido"
@@ -10021,9 +10025,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.20.1"
+    canonico: "1.20.2"
     literais:
-      - "1.20.1"
+      - "1.20.2"
     nomes: []
     nomes_nota:
       - "cart"
@@ -23600,6 +23604,20 @@ entradas:
     nomes_nota:
       - "message_id"
       - "estado_inicial"
+    variantes_literais: []
+  - seccao: "3.79"
+    conceito: "Turno sem nada que ler"
+    canonico: "state.input_kind = sem_texto"
+    literais:
+      - "state.input_kind"
+      - "sem_texto"
+    nomes:
+      - "state.input_kind"
+      - "sem_texto"
+    nomes_nota:
+      - "ingest"
+      - "ask_repeat"
+      - "wa_type"
     variantes_literais: []
   - seccao: "3.79"
     conceito: "Compra sem quantidade que se perceba"

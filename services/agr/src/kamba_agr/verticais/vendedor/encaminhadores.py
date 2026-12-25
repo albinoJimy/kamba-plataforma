@@ -39,6 +39,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
+from ...estado import ENTRADA_SEM_TEXTO
 from ...saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
@@ -110,10 +111,13 @@ IDIOMA_SUPORTADO: Final = "pt"
 
 
 def r_ingest(estado: dict[str, Any]) -> str:
-    """Linhas 2, 3 e 4: audio, texto/botao/localizacao, ou fim silencioso."""
+    """Linhas 2, 3 e 4: audio, texto/botao, ou fim silencioso.
+
+    O que nao traz texto toma a linha do audio, e acaba no `ask_repeat` (`ENTRADA_SEM_TEXTO`).
+    """
     if estado.get("admissao") is not None:
         return "end"
-    return "stt" if estado.get("input_kind") == "audio" else "guard_in"
+    return "stt" if estado.get("input_kind") in ("audio", ENTRADA_SEM_TEXTO) else "guard_in"
 
 
 def r_stt(estado: dict[str, Any]) -> str:

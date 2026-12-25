@@ -215,13 +215,14 @@ describe("os ajustes do worker", () => {
 });
 
 describe("desfechoDe", () => {
-  it("reconhece os oito desfechos do AGR", () => {
+  it("reconhece os desfechos do AGR", () => {
     for (const outcome of DESFECHOS_DO_AGR) {
       assert.equal(desfechoDe({ outcome }), outcome);
     }
+    assert.equal(desfechoDe({ outcome: "ignorado" }), "ignorado", "KAM-481");
   });
 
-  it("o que não é um dos oito é `desconhecido`", () => {
+  it("o que não é um deles é `desconhecido`", () => {
     for (const corpo of [null, undefined, 1, "x", {}, { outcome: "inventado" }, []]) {
       assert.equal(desfechoDe(corpo), "desconhecido");
     }

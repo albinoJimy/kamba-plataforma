@@ -1227,6 +1227,16 @@ encomenda criada não se propõe outra. Só com a flag da jornada, que é quem g
 pode ser o tamanho; as verticais Serviços e Dono continuam a ler só a última
 mensagem do lote, e um carrinho leva um artigo: «2 camisas e 3 calças» pergunta.
 
+**Uma mensagem sem texto não repete a frase anterior (KAM-481).** Só uma `text` traz `message_id`, e por isso uma imagem ou um
+documento do cliente entravam com a janela vazia: os nós liam nela a última frase escrita e cumpriam-na outra
+vez. Uma imagem com «quero comprar uma camisa azul» no carrinho juntava outra camisa. Agora o `turno.py` diz ao grafo que não há
+nada que ler (`input_kind` `sem_texto`), e ele pede que se escreva. Com uma encomenda por pagar, a imagem pode ser o comprovativo:
+o texto diz para escrever «já paguei». Uma reacção ou um autocolante não têm resposta, e contam-se em
+`agr_turns_total{outcome="ignorado"}` (`tecnica/01` §5.4). Num lote com uma mensagem escrita, decide a escrita. Vale nas três verticais.
+Uma localização continua a servir de morada quando a entrega a espera (KAM-395); fora disso, o `ingest` dá-lhe o mesmo `sem_texto`.
+A pergunta da entrega fica de pé mais um turno. Um «sim» a uma oferta anterior (falar com um colega, apagar os dados, cancelar) não:
+depois de uma imagem tem de se voltar a pedir.
+
 **Uma queda curta do COM ou do IDX não entrega o cliente a uma pessoa (KAM-459).** Se o `propose_cart` ou a
 pesquisa do `cart_build` der `UPSTREAM_*` também na repetição, o cliente lê que o sistema não respondeu e que
 pode escrever daqui a pouco, com o botão para falar com um colega; a conversa fica em `bot`. O que decide é o
@@ -1617,6 +1627,10 @@ que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o av
 **Os avisos guardados (KAM-475).** Fora do modo `bot`, ou com uma passagem à espera, o assistente não escreve ao cliente. O aviso
 de um evento fica na `platform.held_notices`, na transacção que marca o evento como consumido (`eventos/guardados.py`), e o
 desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `registry/`, sem lista à mão:
+
+**O contacto que se fundiu noutro (KAM-482).** A encomenda fica com o contacto antigo, e a conversa passa para o que ficou. O
+`eventos/consumo.py` procura esse antes de tomar a tranca, e o «já paguei» e o passo da venda comparam pelo mesmo caminho
+(`contacto_vigente.py`). No COM fá-lo o `contactoVigente` do `orders/consultas.ts`.
 
 - **Com um colega**, a conversa do Chatwoot recebe uma nota privada, pela rota `POST /internal/nota` do HND. É só então que se
   conta `entregue_ao_hnd`. Com o dono ou em pausa não há nota: o painel mostra «Cliente por avisar».
@@ -2813,3 +2827,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.55 | 2026-12-24 | KAM-434 | §7-F: os avisos ao dono da encomenda nova, do pagamento e do stock baixo, gravados antes de sair e juntos quando chegam seguidos, atrás de flag desligada |
 | 1.56 | 2026-12-24 | KAM-433 | §7-F: o registo da segunda pessoa por código, com aviso ao dono e 72 horas de espera, atrás da mesma flag |
 | 1.57 | 2026-12-25 | KAM-433 | §7-F: o dono ouve o que a KAMBÁ decidiu de um pagamento retido, quando escreve à loja, atrás da mesma flag |
+| 1.58 | 2026-12-25 | KAM-481 | §7-F: uma mensagem do cliente sem texto pede que se escreva, em vez de repetir a frase do turno anterior |
+| 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
