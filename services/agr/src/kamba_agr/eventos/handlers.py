@@ -1147,6 +1147,7 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
 
     `None` sem um dos dois (um COM anterior, um pedido lido sem cobranca paga): sai o texto de
     sempre, que nao cita numero nenhum. O que o cliente pagou nao se perde por falta de um numero.
+    Com o comprovativo da venda (KAM-407), a confirmacao leva-o na mesma mensagem.
     """
     from ..tls.erros import Fact
     from ..validador.normalizacao import kz_display
@@ -1164,6 +1165,13 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
     if encomenda.preparacao is not None:
         pronta = encomenda.preparacao.estado == PRONTA
         modelo = TEXTO_DO_PAGO_PRONTO if pronta else TEXTO_DO_PAGO_A_PREPARAR
+    if encomenda.comprovativo is not None:
+        # KAM-407. O pedido e o valor vem no comprovativo, ja conferido: da frase fica o que ele nao diz.
+        # Guardado, pode sair com o pedido ja a caminho ou entregue: ai so se diz que esta pago.
+        if encomenda.estado != "paga":
+            modelo = TEXTO_DO_PAGO_EM_NUMERARIO
+        abertura, *_, estado = modelo.split("\n")
+        return f"{abertura} {estado}\n\n{encomenda.comprovativo}"
     texto = modelo.format(
         numero_publico=encomenda.numero_publico, valor=kz_display(encomenda.pago_minor)
     )

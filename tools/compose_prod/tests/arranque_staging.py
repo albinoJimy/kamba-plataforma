@@ -103,6 +103,8 @@ LIDAS_PELO_AGR = {
     "VARIAVEL_DOS_AVISOS_AO_DONO",
     # KAM-403: a `KAMBA_PAGAMENTOS_INCOMPLETOS`, opcional (sem ela a flag fica desligada).
     "VARIAVEL_DOS_INCOMPLETOS",
+    # KAM-407: a `KAMBA_COMPROVATIVO_DA_VENDA`, opcional (sem ela a flag fica desligada).
+    "VARIAVEL_DO_COMPROVATIVO",
     # KAM-398: o `KAMBA_REVISAO_DA_ENCOMENDA`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DA_REVISAO",
     # KAM-433: a `KAMBA_SEGUNDA_PESSOA`, opcional (sem ela a flag fica desligada).

@@ -352,6 +352,7 @@ class ConsumidorDeEventos:
         meios: bool = False,
         revisao: bool = False,
         incompletos: bool = False,
+        comprovativo: bool = False,
         ha_outro_meio: Callable[[str, LeituraDaEncomenda], bool] | None = None,
         hnd: Any | None = None,
         nota: Callable[..., bool] | None = None,
@@ -371,6 +372,9 @@ class ConsumidorDeEventos:
         # `ha_outro_meio` diz se o «Outro meio» tem para onde ir, e um `False` por engano so tira o botao.
         self._incompletos = incompletos
         self._ha_outro_meio = ha_outro_meio
+        # KAM-407: com a `KAMBA_COMPROVATIVO_DA_VENDA`, o aviso de pago leva o comprovativo. **Vai com
+        # ele e nao a parte**: herda a chave, as retentativas, a fila de mortos e os guardados.
+        self._comprovativo = comprovativo
         self._por_par: Mapping[tuple[str, int], tuple[Consumidor, ...]] = {}
         self._versoes: Mapping[str, frozenset[int]] = {}
         self._trancas = trancas
@@ -807,7 +811,7 @@ class ConsumidorDeEventos:
         return (
             handlers.e_de_referencia(tipo)
             or handlers.e_da_preparacao(tipo)
-            or (self._meios and tipo in handlers.TIPOS_DO_PAGAMENTO)
+            or ((self._meios or self._comprovativo) and tipo in handlers.TIPOS_DO_PAGAMENTO)
             or ((self._revisao or self._incompletos) and tipo in handlers.TIPOS_A_REFAZER)
             or (self._incompletos and tipo in handlers.TIPOS_POR_CONCLUIR)
         )

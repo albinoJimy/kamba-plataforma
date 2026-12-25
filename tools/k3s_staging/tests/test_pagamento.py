@@ -13,6 +13,11 @@ from k3s_staging import aplicar, carrinho, consulta, conversa, jornada, pagament
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 LISTA = "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
 NUMERO = "K7Q2M9X0"
+COMPROVATIVO = (
+    f"Comprovativo do pedido {NUMERO}\n- 2 × Carregador: 3 000 Kz\nTotal: 3 000 Kz\nValor recebido: 3 000 Kz\n"
+    "Meio de pagamento: Transferência\nConfirmado em: 25/12/2026 às 14h30\n"
+    "Este comprovativo não é factura nem recibo fiscal. Se precisar de factura, escreva «falar com um colega»."
+)
 METODOS = {"transferencia": "manual", "numerario_loja": "cod"}
 
 
@@ -49,6 +54,7 @@ class No:
         self.texto, self.opcoes = "", []
         self.emitidos: dict[str, bool] = {}
         self.clientes: list = []
+        self.nascidos = 0
 
     def com(self, rota, **corpo):
         if rota.endswith("store-settings"):
@@ -72,7 +78,19 @@ class No:
             self.saidas.append("Pague em numerário na loja, quando for levantar o seu pedido." if meio == "numerario_loja"
                                else "Transfira para a conta. Valor a transferir: 3 000 Kz")
 
-    def receber(self, mensagem) -> None:
+    def aviso(self) -> str:
+        frase = "Recebemos o seu pagamento. O pedido está pago, e vamos prepará-lo."
+        if self.defeito == "sem comprovativo":
+            return f"{frase} Pedido: {NUMERO} Valor recebido: 3 000 Kz"
+        return f"{frase}\n\n{COMPROVATIVO}"
+
+    def pedir_o_comprovativo(self, contacto: str) -> None:
+        if contacto == "c1" or self.defeito == "mostra o de outro":
+            self.texto = "Outro texto." if self.defeito == "repete outro texto" else COMPROVATIVO
+        else:
+            self.texto = "Não encontrei nenhum pedido seu com esse número."
+
+    def receber(self, contacto, mensagem) -> None:
         self.opcoes = []
         if mensagem["type"] == "text":
             dito = mensagem["text"]["body"]
@@ -82,12 +100,17 @@ class No:
                 self.opcoes = ["confirm:c1"]
             elif "paguei" in dito:
                 self.texto, self.cobrancas[-1][1] = "Obrigado.", "pendente_confirmacao"
+            elif "comprovativo" in dito:
+                self.texto = f"Pedido {NUMERO}"
+                self.opcoes = [] if self.defeito == "sem botao" else [f"comprovativo:{NUMERO}", "falar_com_humano"]
             else:
                 raise AssertionError(f"um texto que a medicao nao devia escrever: {dito}")
             return
         toque = mensagem["interactive"]
         prefixo, meio, *_ = [*toque[toque["type"]]["id"].split(":"), ""]
-        if prefixo == "confirm":
+        if prefixo == "comprovativo":
+            self.pedir_o_comprovativo(contacto)
+        elif prefixo == "confirm":
             self.perguntar()
             if self.defeito == "encomenda antes":
                 self.cobrar("transferencia")
@@ -107,8 +130,7 @@ class No:
         if "q:confirmar" in texto:
             if self.defeito == "sem confirmador":
                 return []
-            self.saidas.append(f"Recebemos o seu pagamento.\nPedido: {NUMERO}\nValor recebido: 3 000 Kz\nO pedido está pago"
-                               if self.defeito != "aviso antigo" else "Recebemos o seu pagamento.")
+            self.saidas.append("Recebemos o seu pagamento." if self.defeito == "aviso antigo" else self.aviso())
             return [["confirma", ""]]
         opcoes = [{"id": i, "titulo": i} for i in self.opcoes]
         return [["r", self.texto.encode().hex(), json.dumps(opcoes).encode().hex()]]
@@ -116,16 +138,17 @@ class No:
     def um(self, texto):
         if "q:encomendas" in texto:
             return "1" if self.meio else "0"
+        if "q:quantidade" in texto:
+            return "2"
         return "300000" if "q:total" in texto else "2026-12-24"
 
     def correr(self) -> bool:
         no = self
 
         class Cliente:
-            contacto = "c1"
-
             def __init__(self):
-                self.escritas = []
+                no.nascidos += 1
+                self.contacto, self.escritas = f"c{no.nascidos}", []
                 no.clientes.append(self)
 
             def consentir(self, _texto):
@@ -133,7 +156,7 @@ class No:
 
             def enviar(self, mensagem):
                 self.escritas.append("t")
-                no.receber(mensagem)
+                no.receber(self.contacto, mensagem)
 
             def exigir_saida(self, _rotulo):
                 pass
@@ -162,14 +185,18 @@ class TestMedicao(unittest.TestCase):
                 self.assertTrue(no.correr(), no.emitidos)
                 self.assertTrue(all(no.emitidos.values()), no.emitidos)
                 self.assertEqual((no.numerario["valor"], no.numerario["daLoja"]), antes)
-                # O contacto com encomenda nao fica para a limpeza do G2.
-                self.assertEqual(no.clientes, [])
+                # O contacto com encomenda nao fica para a limpeza do G2; o que nao comprou nada fica.
+                self.assertEqual([c.contacto for c in no.clientes], ["c2"])
 
     def test_cada_defeito_reprova_no_seu_passo_e_a_definicao_volta(self) -> None:
         for defeito, passo in (("nao diz o meio", "um so meio"), ("encomenda antes", "a pergunta"),
                                ("sem instrucoes", "as instrucoes do numerario"),
                                ("duas activas", "mudar de meio"), ("muda para o desligado", "o meio desligado"),
-                               ("sem confirmador", "o dono confirma"), ("aviso antigo", "o aviso de pago")):
+                               ("sem confirmador", "o dono confirma"), ("aviso antigo", "o aviso de pago"),
+                               ("sem comprovativo", "o comprovativo no aviso"),
+                               ("sem botao", "o botao do comprovativo"),
+                               ("repete outro texto", "o comprovativo outra vez"),
+                               ("mostra o de outro", "o comprovativo de outra pessoa")):
             with self.subTest(defeito):
                 no = No(defeito)
                 self.assertFalse(no.correr())

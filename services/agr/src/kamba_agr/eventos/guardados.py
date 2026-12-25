@@ -367,6 +367,11 @@ def sem_conversa(bd: Any, *, consumidor: str, envelope: Envelope, contact_id: st
 TIPOS_DE_PAGO: Final = ("order.paid", "payment.confirmed", "payment.manual_confirmed")
 
 
+#: O aviso que leva o comprovativo da venda (KAM-407).
+TIPO_DO_COMPROVATIVO: Final = "order.paid"
+ASSUNTO_DO_COMPROVATIVO: Final = "comprovativo"
+
+
 def _ficam_por_dar(tipo: str) -> list[str]:
     """Os tipos que este aviso **nao** torna escusados, no mesmo pedido.
 
@@ -468,6 +473,9 @@ def _reler(aviso: Aviso, encomenda: LeituraDaEncomenda | None, accoes_de: Accoes
     if aviso.envelope is None:
         return MOTIVO_SEM_ARQUIVO
     estados = AINDA_E_VERDADE.get(aviso.tipo)
+    if aviso.tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
+        # KAM-407: o COM so o da enquanto a venda vale, e entregue continua a valer.
+        estados = None
     if encomenda is not None and estados is not None and encomenda.estado not in estados:
         return MOTIVO_JA_NAO_E
     accoes = accoes_de(aviso.envelope, encomenda)
@@ -476,10 +484,13 @@ def _reler(aviso: Aviso, encomenda: LeituraDaEncomenda | None, accoes_de: Accoes
     return accoes
 
 
-def _assunto(aviso: Aviso) -> str:
+def _assunto(aviso: Aviso, encomenda: LeituraDaEncomenda | None = None) -> str:
     tipo = aviso.tipo
     if _e_do_cancelamento(aviso):
         return "cancelamento"  # nem cala o «pronto», nem se cala por ele
+    if tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
+        # KAM-407: um «pronto para levantar» diz que o pedido avancou, e nao o que se pagou.
+        return ASSUNTO_DO_COMPROVATIVO
     if handlers.e_de_referencia(tipo):
         return "referencia"
     return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"
@@ -567,7 +578,7 @@ def _envio_do_pedido(
     #: outro aviso os leva.
     escolhidos: set[str] = set()
     for aviso in grupo:
-        assunto = _assunto(aviso)
+        assunto = _assunto(aviso, encomenda)
         if assunto in escolhidos:
             calados.append((aviso, MOTIVO_SUBSTITUIDO))
             continue
@@ -579,7 +590,9 @@ def _envio_do_pedido(
             calados.append((aviso, MOTIVO_COM_O_COLEGA))
         else:
             numero, pagamento = (None, None) if encomenda is None else (encomenda.numero_publico, encomenda.pagamento)
-            envios.append(Envio(aviso, relido, numero_publico=numero, pagamento=pagamento))
+            # O comprovativo sai primeiro: depois do «pronto», lia-se fora de ordem, e o `saiu` dele calava-o.
+            onde = 0 if assunto == ASSUNTO_DO_COMPROVATIVO else len(envios)
+            envios.insert(onde, Envio(aviso, relido, numero_publico=numero, pagamento=pagamento))
             escolhidos.add(assunto)
     return envios, calados
 

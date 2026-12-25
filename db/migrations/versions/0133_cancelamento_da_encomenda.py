@@ -17,8 +17,6 @@ Tres coisas, e nenhuma muda o que ja corre enquanto a `COM_CANCELAMENTO` estiver
 
 **Recusa** se ha pedidos guardados, porque os apagava, ou se alguma encomenda ja passou de
 `aguarda_pagamento` a `cancelada`: o registo dela ficava com um passo que o grafo nao tem.
-
-Assenta na `0131`. **Se a `0132` (KAM-483) entrar primeiro, e nela que passa a assentar.**
 """
 
 from __future__ import annotations

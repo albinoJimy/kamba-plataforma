@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.245"
+versao_dicionario: "1.246"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9896,7 +9896,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9915,6 +9915,7 @@ entradas:
       - "tentar:{numero_publico}"
       - "resto:{numero_publico}"
       - "outro:{numero_publico}"
+      - "comprovativo:{numero_publico}"
       - "art:comprar:{sku}"
       - "art:detalhes:{sku}"
       - "falta:{saida}:{falta_id}"
@@ -9956,6 +9957,7 @@ entradas:
       - "tentar"
       - "resto"
       - "outro"
+      - "comprovativo"
       - "art"
       - "comprar"
       - "detalhes"
@@ -9998,6 +10000,7 @@ entradas:
       - "meio"
       - "forma"
       - "falta"
+      - "comprovativo"
       - "modo"
       - "zona"
       - "bairro"
@@ -16271,6 +16274,7 @@ entradas:
       - "pago"
       - "valorMinor"
       - "currency"
+      - "comprovativo"
       - "OperacoesDoCom"
       - "actor.kind"
       - "agente"
@@ -31313,6 +31317,92 @@ entradas:
       - "state.cancelamento_pedido.por_cancelar"
     nomes:
       - "state.cancelamento_pedido.por_cancelar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Interruptor do comprovativo"
+    canonico: "KAMBA_COMPROVATIVO_DA_VENDA"
+    literais:
+      - "KAMBA_COMPROVATIVO_DA_VENDA"
+    nomes:
+      - "KAMBA_COMPROVATIVO_DA_VENDA"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Comprovativo da venda"
+    canonico: "ComprovativoDaVenda = linhas (nome, qty, totalMinor), entrega (zona, taxaMinor, ou nulo), totalMinor, currency, metodo, pagaAt"
+    literais:
+      - "ComprovativoDaVenda"
+      - "linhas"
+      - "nome"
+      - "qty"
+      - "totalMinor"
+      - "entrega"
+      - "zona"
+      - "taxaMinor"
+      - "totalMinor"
+      - "currency"
+      - "metodo"
+      - "pagaAt"
+    nomes:
+      - "ComprovativoDaVenda"
+      - "linhas"
+      - "nome"
+      - "qty"
+      - "totalMinor"
+      - "entrega"
+      - "zona"
+      - "taxaMinor"
+      - "currency"
+      - "metodo"
+      - "pagaAt"
+    nomes_nota:
+      - "comprovativo"
+      - "ReferenciaDaEncomenda"
+      - "lines_snapshot"
+      - "totalMinor"
+      - "pago"
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Estados com comprovativo"
+    canonico: "ESTADOS_COM_COMPROVATIVO = paga, em_entrega, entrega_falhada, entregue, em_disputa"
+    literais:
+      - "ESTADOS_COM_COMPROVATIVO"
+      - "paga"
+      - "em_entrega"
+      - "entrega_falhada"
+      - "entregue"
+      - "em_disputa"
+    nomes:
+      - "ESTADOS_COM_COMPROVATIVO"
+      - "paga"
+      - "em_entrega"
+      - "entrega_falhada"
+      - "entregue"
+      - "em_disputa"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Botão do comprovativo"
+    canonico: "comprovativo:{numero_publico} («Ver comprovativo»)"
+    literais:
+      - "comprovativo:{numero_publico}"
+    nomes:
+      - "comprovativo"
+      - "numero_publico"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Registo do que não se escreveu"
+    canonico: "outcome=comprovativo e o motivo em error_code"
+    literais:
+      - "outcome=comprovativo"
+      - "error_code"
+    nomes:
+      - "outcome"
+      - "comprovativo"
+      - "error_code"
     nomes_nota: []
     variantes_literais: []
 

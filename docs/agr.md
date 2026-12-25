@@ -1458,6 +1458,29 @@ sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por conclui
 **Limites:** lêem-se vinte, e uma encomenda paga conta como por concluir até a loja a dar por entregue. O ponto de
 levantamento entra com o KAM-406. Cancelar uma pede-se por «cancelar» (KAM-399, mais abaixo).
 
+**O comprovativo da venda (KAM-407, atrás de `KAMBA_COMPROVATIVO_DA_VENDA`, desligada).** Quando a encomenda fica paga, a
+confirmação ao cliente leva na mesma mensagem o que ele comprou, a entrega, o total, o valor recebido, o meio e a hora de Luanda
+(`tls/comprovativo.py`; dicionário §3.123):
+
+- **Não é um documento fiscal, e di-lo** (a confirmar por parecer). «Recibo» é um documento com regras próprias no Decreto Presidencial
+  n.º 71/25: a palavra só aparece na ressalva, e não há numeração nem imposto. A loja continua obrigada a emitir o que a lei lhe pede.
+- **Sai do que a encomenda guardou quando nasceu**, e não do catálogo: um produto apagado mantém o nome. Uma linha sem nome diz «Artigo».
+- **As contas têm de bater.** Se a soma das linhas com a taxa não for o total, ou um valor não se ler, o comprovativo não sai e a
+  confirmação sai como antes. O motivo fica no registo (`outcome=comprovativo`), sem valores.
+- **Vai com o aviso, e não à parte**: herda a chave, as repetições, a fila de mortos e os avisos guardados (KAM-475). Uma encomenda só
+  passa a `paga` uma vez, e por isso há um `order.paid` e um comprovativo.
+- **Guardado, não se perde.** Se a conversa estava com um colega, o aviso de pago com comprovativo sai na volta antes de um «pronto para
+  levantar», e são duas mensagens em vez de uma. Com o pedido já adiantado ou entregue, diz «O pedido está pago.», e não que se vai preparar.
+- **O valor recebido é o que a loja confirmou.** Numa conta manual paga em partes ou acima do total (KAM-403), pode passar o total.
+- **«Quero o comprovativo» leva à consulta do pedido**, que o oferece no botão «Ver comprovativo». Sem nenhum pedido por concluir, mostra
+  o pago mais recente. Um colega, uma compra ou uma pergunta sobre a loja na mesma mensagem vêm primeiro. Sem a
+  `KAMBA_CONSULTA_DA_ENCOMENDA`, a conversa pede primeiro o número. O pedido de outra pessoa responde como um que não existe.
+
+**Limites:** fora da janela de 24 horas sai só o *template* `order_paid`, sem valores, ou nada enquanto ele não estiver aprovado. Um artigo
+em falta que se resolveu depois do pagamento continua na lista: o comprovativo prova o que se pagou nesse dia. Com o reembolso pedido ou
+feito, deixa de se mostrar. A nota ao colega corta aos 4 000 caracteres, e com vários comprovativos longos o fim pode ficar de fora. Um
+aviso de pago que ficou por avisar cala-se quando outro do mesmo pedido chega ao cliente: o comprovativo pede-se na conversa.
+
 **O ponto de levantamento (KAM-397, atrás de `KAMBA_PONTOS_DE_LEVANTAMENTO`, desligada).** Quem decide é o COM, na
 mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
 
@@ -2864,3 +2887,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
 | 1.62 | 2026-12-25 | KAM-399 | §7-F: o cliente cancela uma encomenda, com pergunta antes, e a loja decide a que já está paga |
+| 1.63 | 2026-12-25 | KAM-407 | §7-F: o comprovativo da venda no aviso de pago e na consulta, atrás de flag desligada |

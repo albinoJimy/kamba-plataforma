@@ -49,6 +49,7 @@ from ...saida import (
     PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_RETOMAR,
     PREFIXO_DE_TENTAR,
+    PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DO_BAIRRO,
     PREFIXO_DO_MEIO,
     PREFIXO_DO_MODO,
@@ -196,11 +197,13 @@ def r_intent(estado: dict[str, Any]) -> str:
             PREFIXO_DO_RESTO,
             PREFIXO_DE_OUTRO_MEIO,
             PREFIXO_DE_DESISTIR,
+            PREFIXO_DO_COMPROVATIVO,
         )
     ):
         # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido. Desde o KAM-400,
         # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que
-        # fazer com um artigo em falta. KAM-399: e cancelar a encomenda.
+        # fazer com um artigo em falta. KAM-399: e cancelar a encomenda. O do KAM-407
+        # mostra o comprovativo, que tambem sai ja escrito.
         return "pay"
     if (
         estado.get("degradado")

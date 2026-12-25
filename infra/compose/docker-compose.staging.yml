@@ -747,6 +747,9 @@ services:
       # KAM-403: a loja recusa um pagamento ou recebe uma parte, e o cliente tenta outra vez. A
       # mesma flag no `pay`, e so com a do numerario. Ligada so em staging, para medir.
       KAMBA_PAGAMENTOS_INCOMPLETOS: ligada
+      # KAM-407: o aviso de pago leva o comprovativo, e a consulta volta a mostra-lo. So no `agr`: o
+      # `com` da-o sempre. Ligada so em staging, para medir; os textos sao proposta.
+      KAMBA_COMPROVATIVO_DA_VENDA: ligada
       # KAM-398: o resumo com as condicoes, o «Alterar» e o «Refazer pedido». Ligada so em staging,
       # para medir; os textos sao proposta. A mesma flag no `com`, que e quem da o prazo.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada

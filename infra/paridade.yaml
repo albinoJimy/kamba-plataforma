@@ -354,6 +354,15 @@ diferencas:
     credor: KAM-403
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_COMPROVATIVO_DA_VENDA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-407: o comprovativo da venda no aviso de pago e na consulta. Falta medir em `staging`, aprovar
+      os textos, o parecer sobre a ressalva e a ordem do fundador para produção.
+    credor: KAM-407
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_REVISAO_DA_ENCOMENDA"
       - "com:KAMBA_REVISAO_DA_ENCOMENDA"
       - "onboarding-web:KAMBA_REVISAO_DA_ENCOMENDA"

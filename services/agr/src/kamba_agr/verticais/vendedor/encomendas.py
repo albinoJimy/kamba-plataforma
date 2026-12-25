@@ -1,8 +1,9 @@
 """Consultar as encomendas por concluir e retomar o pagamento de uma (KAM-409).
 
 O cliente ve os pedidos dele nesta loja, escolhe um numa lista e recebe os botoes que o estado
-permite. **So accoes que existem**: retomar o pagamento de um pedido por pagar, e escolher o que
-fazer com um artigo em falta (KAM-406). Cancelar pede-se por «cancelar» (`cancelar_encomenda.py`).
+permite. **So accoes que existem**: retomar o pagamento de um pedido por pagar, escolher o que fazer
+com um artigo em falta (KAM-406), e ver o comprovativo de um pago (KAM-407). Cancelar pede-se por
+«cancelar» (`cancelar_encomenda.py`).
 
 Os ids levam o numero publico, e nao o `order_id`: e o que o cliente ja ve. Um numero que volta
 no toque procura-se sempre entre as encomendas **deste contacto nesta loja**; o de outra pessoa
@@ -26,8 +27,10 @@ from ...saida import (
     PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
+    PREFIXO_DO_COMPROVATIVO,
     meio_e_referencia,
 )
+from ...tls.comprovativo import ESTADOS_COM_COMPROVATIVO
 from ...tls.erros import NOT_FOUND, VALIDATION_ERROR, Fact
 from ...tls.levantamento import factos_das_linhas
 from ...tls.preparacao import (
@@ -98,6 +101,23 @@ async def ler_abertas(
     return tuple(sorted(abertas, key=lambda e: (e.estado != POR_PAGAR, prazo_terminado(e))))
 
 
+async def ultima_com_comprovativo(
+    deps: Dependencias, estado: Mapping[str, Any]
+) -> EncomendaAberta | None:
+    """KAM-407: a encomenda paga mais recente do contacto, tambem ja entregue. `None` se nao se leu."""
+    try:
+        lidas = await asyncio.to_thread(
+            deps.encomendas_abertas.ler,
+            tenant_id=str(estado["tenant_id"]),
+            contact_id=str(estado["contact_id"]),
+            turn_id=str(estado["turn_id"]),
+            com_concluidas=True,
+        )
+    except Exception:  # noqa: BLE001 — sem a leitura, a conversa pede o numero do pedido
+        return None
+    return next((e for e in lidas if e.estado in ESTADOS_COM_COMPROVATIVO), None)
+
+
 def prazo_terminado(encomenda: EncomendaAberta) -> bool:
     """Por pagar, com o prazo da cobranca ja passado: ja nao ha pagamento a oferecer (KAM-471)."""
     return encomenda.estado == POR_PAGAR and encomenda.cobranca_vencida
@@ -121,6 +141,11 @@ def frase_do_estado(estado_da_encomenda: str) -> str | None:
     if estado_da_encomenda == "criada":
         return MSG_PEDIDO_REGISTADO
     return FRASE_DO_ESTADO.get(estado_da_encomenda)
+
+
+def tem_comprovativo(deps: Dependencias, estado_da_encomenda: str) -> bool:
+    """Se a consulta de um pedido neste estado oferece o comprovativo da venda (KAM-407)."""
+    return deps.comprovativo and estado_da_encomenda in ESTADOS_COM_COMPROVATIVO
 
 
 def _agora(deps: Dependencias) -> datetime.datetime:
@@ -226,6 +251,8 @@ async def uma(
         if por_concluir
         else (),
     }
+    if tem_comprovativo(deps, encomenda.estado):
+        consulta["comprovativo"] = True
     preparacao, da_loja = await _preparacao(deps, estado, encomenda)
     if preparacao:
         consulta["preparacao"] = preparacao
@@ -279,6 +306,8 @@ def payment_resume(deps: Dependencias):
             from .cancelar_encomenda import desistir  # le a lista deste ficheiro
 
             return await desistir(deps, estado, f"{tocada[0]}{tocada[1]}", lambda n: _fechada(estado, n))
+        if tocada[0] == PREFIXO_DO_COMPROVATIVO:
+            return await _comprovativo(estado, tocada[1])
         numero = tocada[1]
         abertas = await ler_abertas(deps, estado)
         if abertas is None:
@@ -328,6 +357,36 @@ def payment_resume(deps: Dependencias):
         # Uma falta de outra pessoa responde como uma que ja nao se oferece.
         recusa = "ja_resolvida" if motivo == "falta_ja_resolvida" else "saida_indisponivel"
         return _com_colega(texto_da_escolha(TEXTOS_DA_PREPARACAO[recusa], falta_id, numero))
+
+    async def _comprovativo(estado: dict[str, Any], numero: str) -> dict[str, Any]:
+        """KAM-407: o comprovativo outra vez, de um pedido aberto ou ja fechado deste contacto.
+
+        Procura-se pelo `get_order_status`, que so ve os pedidos do proprio contacto: o de outra
+        pessoa da a mesma frase que um que nao existe.
+        """
+        indisponivel = TEXTOS_DA_CONSULTA["comprovativo_indisponivel"]
+        lido = await _com_retry(
+            lambda: _invocar(deps, estado, "get_order_status", {"order_id": numero})
+        )
+        if not lido.ok:
+            inexistente = _aviso_do_erro(lido) in (NOT_FOUND, VALIDATION_ERROR)
+            return _com_colega(FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO] if inexistente else indisponivel)
+        try:
+            leitura = await asyncio.to_thread(
+                deps.encomenda_a_pagar.ler,
+                tenant_id=str(estado["tenant_id"]),
+                order_id=str(lido.data["order_id"]),
+                event_id=str(estado["turn_id"]),
+            )
+        except Exception:  # noqa: BLE001 — o COM em baixo, ou a porta por ligar
+            return _com_colega(indisponivel)
+        if leitura.contact_id.lower() != str(estado["contact_id"]).lower():
+            return _com_colega(FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO])
+        if leitura.estado not in ESTADOS_COM_COMPROVATIVO:  # reembolsou-se depois de o botao sair
+            return _com_colega(frase_do_estado(leitura.estado) or indisponivel)
+        if leitura.comprovativo is None:
+            return _com_colega(indisponivel)
+        return _resposta_estatica(leitura.comprovativo)
 
     async def _fechada(estado: dict[str, Any], numero: str) -> dict[str, Any]:
         """Um botao antigo de um pedido que ja fechou, ou o numero de outra pessoa."""
@@ -405,6 +464,8 @@ __all__ = [
     "payment_resume",
     "prazo_terminado",
     "rotulo_da_encomenda",
+    "tem_comprovativo",
     "toque_da_encomenda",
+    "ultima_com_comprovativo",
     "uma",
 ]
