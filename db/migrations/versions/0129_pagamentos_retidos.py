@@ -44,6 +44,12 @@ de uma recusa, o dono ficava preso em `mesmo_confirmador`. A recusa passa a fech
 e a contar como `recusado` na situacao que o cliente ouve; troca-se em cada uma a linha dos motivos e
 mais nenhuma, sobre o corpo que a base tem.
 
+## Quem comprou com outra ficha
+
+As tres portas da confirmacao comparavam quem confirma com o contacto exacto da encomenda. Quem comprou
+com uma ficha que depois se fundiu na sua confirmava o proprio pagamento. Passam a ler a cadeia de
+`merged_into`, como a `0071`, e a `retido_decidir` tambem.
+
 ## O `downgrade`
 
 Larga as duas funcoes e a tabela, com as decisoes que la estiverem; o que elas produziram fica na
@@ -66,6 +72,30 @@ fase = "expand"
 DECISOES = "platform.retained_payment_reviews"
 RETIDOS = "platform.pagamentos_retidos()"
 DECIDIR = "platform.retido_decidir(uuid, text, text, text)"
+#: Quem comprou, ou disse que pagou, com uma ficha que depois se fundiu noutra: a cadeia de
+#: `merged_into`, ate oito passos, como na `0071`. Falta-lhe o fim: quem quer confirmar, e o parentese.
+COMPROU_COM_OUTRA_FICHA = """EXISTS (
+               WITH RECURSIVE cadeia(contacto, passos) AS (
+                 SELECT b.contacto, 0 FROM (
+                   SELECT v_cliente
+                   UNION ALL
+                   SELECT q.actor_contact_id FROM platform.manual_confirmations q
+                    WHERE q.charge_id = v_charge.id AND q.fase = 'declaracao_cliente') b(contacto)
+                 UNION ALL
+                 SELECT k.merged_into, c.passos + 1 FROM cadeia c
+                   JOIN platform.contacts k
+                     ON k.tenant_id = v_charge.tenant_id AND k.contact_id = c.contacto
+                  WHERE k.merged_into IS NOT NULL AND c.passos < 8)
+               SELECT 1 FROM cadeia c WHERE c.contacto = """
+
+#: A comparacao com o contacto exacto: a da `0032`, e a da `0117` e da `0128`.
+O_CLIENTE_DA_0032 = "IF p_actor_contact_id = v_cliente THEN"
+O_CLIENTE = "IF p_actor_contact_id = v_cliente OR EXISTS ("
+
+MANUAL_CONFIRMAR = "platform.manual_confirmar(uuid, uuid, text, bigint)"
+NUMERARIO_RECEBER = "platform.numerario_receber(uuid, uuid, text, bigint)"
+PAGAMENTO_RECEBER = "platform.pagamento_manual_receber(uuid, uuid, text, bigint)"
+
 #: O que se troca em cada funcao que ja existia: `(assinatura, antes, depois)`.
 TROCAS = (
     (
@@ -129,6 +159,9 @@ def upgrade() -> None:
     _decidir()
     for funcao, antes, depois in TROCAS:
         _trocar(funcao, antes, depois)
+    _trocar(MANUAL_CONFIRMAR, O_CLIENTE_DA_0032, f"IF {COMPROU_COM_OUTRA_FICHA}p_actor_contact_id) OR p_actor_contact_id = v_cliente THEN")
+    _trocar(NUMERARIO_RECEBER, O_CLIENTE, f"IF {COMPROU_COM_OUTRA_FICHA}p_actor_contact_id) OR p_actor_contact_id = v_cliente OR EXISTS (")
+    _trocar(PAGAMENTO_RECEBER, O_CLIENTE, f"IF {COMPROU_COM_OUTRA_FICHA}p_actor_contact_id) OR p_actor_contact_id = v_cliente OR EXISTS (")
 
 
 def _retidos() -> None:
@@ -185,7 +218,7 @@ def _retidos() -> None:
 
 def _decidir() -> None:
     op.execute(
-        """
+        f"""
         CREATE FUNCTION platform.retido_decidir(
           p_confirmacao_id uuid, p_decisao text, p_motivo text, p_operador text)
         RETURNS text
@@ -243,6 +276,11 @@ def _decidir() -> None:
                FOR SHARE;
             IF v_conf.ativo IS NOT TRUE
                OR v_retida.actor_contact_id IS NOT DISTINCT FROM v_cliente
+               OR {COMPROU_COM_OUTRA_FICHA}v_retida.actor_contact_id)
+               -- A ficha de quem confirmou fundiu-se noutra: ja nao se sabe se e outra pessoa.
+               OR EXISTS (SELECT 1 FROM platform.contacts k
+                           WHERE k.tenant_id = v_charge.tenant_id
+                             AND k.contact_id = v_retida.actor_contact_id AND k.merged_into IS NOT NULL)
                OR (v_primeira IS NOT NULL AND NOT v_conf.pode_segunda_aprovacao)
                OR v_retida.valor_bate IS NOT TRUE
                OR (v_retida.valor_declarado_minor >= v_falta) IS NOT TRUE THEN
@@ -361,6 +399,9 @@ def _trocar(funcao: str, antes: str, depois: str) -> None:
 def downgrade() -> None:
     for funcao, antes, depois in TROCAS:
         _trocar(funcao, depois, antes)
+    _trocar(MANUAL_CONFIRMAR, f"IF {COMPROU_COM_OUTRA_FICHA}p_actor_contact_id) OR p_actor_contact_id = v_cliente THEN", O_CLIENTE_DA_0032)
+    _trocar(NUMERARIO_RECEBER, f"IF {COMPROU_COM_OUTRA_FICHA}p_actor_contact_id) OR p_actor_contact_id = v_cliente OR EXISTS (", O_CLIENTE)
+    _trocar(PAGAMENTO_RECEBER, f"IF {COMPROU_COM_OUTRA_FICHA}p_actor_contact_id) OR p_actor_contact_id = v_cliente OR EXISTS (", O_CLIENTE)
     op.execute(f"DROP FUNCTION {DECIDIR}")
     op.execute(f"DROP FUNCTION {RETIDOS}")
     rls.disable_tenant_rls("retained_payment_reviews")

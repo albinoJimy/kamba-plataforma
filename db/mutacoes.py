@@ -10065,6 +10065,11 @@ export const MOVER_MORADAS =""",
      "AND e.tipo_evento = 'cobranca_expirada' AND e.recebido_at > m.criado_at",
      "AND e.tipo_evento = 'cobranca_expirada' AND e.ocorrido_at > m.criado_at",
      "tests_pagamentos"),
+    # `test_nenhuma_das_tres_portas_a_deixa_confirmar`.
+    ("retidos: quem comprou com outra ficha confirma o proprio pagamento", REV_RETIDOS,
+     "WHERE k.merged_into IS NOT NULL AND c.passos < 8)",
+     "WHERE k.merged_into IS NOT NULL AND c.passos < 0)",
+     "tests_pagamentos"),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
     # `test_so_se_da_um_passo_de_cada_vez_e_para_a_frente`.

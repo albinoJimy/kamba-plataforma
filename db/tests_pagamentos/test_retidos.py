@@ -177,6 +177,47 @@ class TestLibertar(ComRetido):
         self.assertEqual(self.estado(self.numerario), "paga")
 
 
+class TestQuemComprouComOutraFicha(ComRetido):
+    """A ficha com que se comprou fundiu-se na de quem confirma: e a mesma pessoa (M-1)."""
+
+    def fundir(self, de: str, para: str) -> None:
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute(
+            "UPDATE platform.contacts SET merged_into = %s, merged_at = now() WHERE contact_id = %s", (para, de))
+        # Os contactos apagam-se no fim, e a `contacts_merged_fk` nao os larga fundidos.
+        self.addCleanup(
+            self.semente.execute, "UPDATE platform.contacts SET merged_into = NULL, merged_at = NULL WHERE contact_id = %s", (de,))
+
+    def test_a_retida_dela_so_se_recusa(self) -> None:
+        self.fundir(self.cliente, self.dono)
+        self.assertEqual(self.libertar(), (1, 1))
+        self.assertEqual(self.estado(), "pendente_confirmacao")
+        self.assertEqual(self.decidir("recusar", "Ana"), 0)
+
+    def test_a_ficha_de_quem_confirmou_ja_fundida_so_se_recusa(self) -> None:
+        self.fundir(self.dono, self.cliente)
+        self.assertEqual(self.libertar(), (1, 1))
+        self.assertEqual(self.decidir("recusar", "Ana"), 0)
+
+    def test_nenhuma_das_tres_portas_a_deixa_confirmar(self) -> None:
+        self.dar_limites(self.tenant)
+        self.fundir(self.cliente, self.segundo)
+        self.semente.execute(
+            "SELECT o.contact_id::text FROM platform.orders_mirror o JOIN platform.payment_charges c ON c.order_id = o.id "
+            "WHERE c.id = %s", (self.numerario,))
+        self.fundir(self.semente.fetchone()[0], self.segundo)
+        self.assertEqual(
+            tuple(self.confirmar_manual(self.cobranca, self.segundo, "propria", VALOR)[3:5]), ("rejeita", "cliente_nao_confirma"))
+        self.assertEqual(self.receber(self.numerario, self.segundo, VALOR)[1:3], ("rejeita", "cliente_nao_confirma"))
+        self.cursor.execute(
+            "SELECT decisao, motivo FROM platform.pagamento_manual_receber(%s, %s, %s, %s)", (self.cobranca, self.segundo, "outra", VALOR))
+        self.assertEqual(tuple(self.cursor.fetchone()), ("rejeita", "cliente_nao_confirma"))
+        # E o dono, que e outra pessoa, continua a poder.
+        self.declarar(self.cobranca, self.cliente, "outra vez")
+        self.assertEqual(self.confirmar_manual(self.cobranca, self.dono, "do dono", VALOR)[3], "confirma")
+        self.confirmar(self.cursor, self.tenant)
+
+
 class TestAcimaDoLimiar(ComRetido):
     """Libertar levanta o limite diario, e nao a regra das duas pessoas da loja."""
 
