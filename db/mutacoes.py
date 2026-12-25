@@ -10317,6 +10317,21 @@ export const MOVER_MORADAS =""",
      "(o.meio_pagamento = 'numerario_entrega'",
      "(true",
      "tests"),
+    # `test_o_contacto_ve_se_ate_entregar_e_volta_com_a_correccao`.
+    ("saida para entrega: entregue e por pagar o contacto continua a vista", "services/com/src/orders/consultas.ts",
+     "\n           AND ${entregaDaEncomenda(o)} IS DISTINCT FROM 'entregue')`;",
+     ")`;",
+     "tests_entrada"),
+    # `test_por_pagar_uma_entregue_corrige_se_sem_dizer_ao_cliente_e_volta_a_sair`.
+    ("saida para entrega: a correccao diz ao cliente que nao estava ninguem", f"{SAIDA_NO_COM}/marcar.ts",
+     'if (antes?.estado !== "entregue") {',
+     "if (antes !== undefined) {",
+     "tests_entrada"),
+    # `test_uma_entregue_so_se_corrige_por_pagar`.
+    ("saida para entrega: uma entregue e paga volta atras", REV_SAIDA,
+     "NEW.estado = 'falhada' AND NEW.nova_data IS NULL AND v_por_pagar)",
+     "NEW.estado = 'falhada' AND NEW.nova_data IS NULL)",
+     "tests"),
     # `test_numerario_sai_por_pagar_e_o_dinheiro_a_porta_fecha_a_venda`.
     ("saida para entrega: o dinheiro a porta nao fecha a encomenda", f"{SAIDA_NO_COM}/marcar.ts",
      '  if (estado === "falhada") return;\n',

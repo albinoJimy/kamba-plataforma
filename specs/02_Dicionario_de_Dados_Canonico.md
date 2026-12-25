@@ -6357,7 +6357,7 @@ Uma encomenda em numerário na entrega sai por pagar: fica `aguarda_pagamento` a
 | Interruptor da saída e da entrega | `COM_SAIDA_E_ENTREGA` | — | *proposta*. Só `1` o liga, no `com`, no `com-pagamentos` e no `onboarding-web`; **desligado por omissão**. Pede a `COM_PREPARACAO`. Sair para entrega pede também a `COM_DELIVERY_ENABLED`; levantar não. O AGR não tem flag: segue o que o COM responde |
 | Onde está a entrega | `platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)` | — | *proposta*. **Dezasseis** colunas, RLS `FORCE`, ninguém apaga. Uma por encomenda, e só de uma já preparada. As horas e a conta das falhas escreve-as o gatilho |
 | Registo da entrega | `platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)` | — | *proposta*. **Doze** colunas. Um passo por linha, com quem o deu, escrito por gatilho na mesma transacção |
-| Estado da entrega | `order_deliveries.estado` ∈ {`em_transito`, `falhada`, `entregue`}, e o mesmo em `order_delivery_log.para` ∈ {`em_transito`, `falhada`, `entregue`} | — | *proposta*. Sem linha, ainda não saiu. Uma falhada pode voltar a sair. Um levantamento passa logo a `entregue` |
+| Estado da entrega | `order_deliveries.estado` ∈ {`em_transito`, `falhada`, `entregue`}, e o mesmo em `order_delivery_log.para` ∈ {`em_transito`, `falhada`, `entregue`} | — | *proposta*. Sem linha, ainda não saiu. Uma falhada pode voltar a sair. Um levantamento passa logo a `entregue`. Por pagar, a loja pode corrigir uma `entregue` para `falhada`: não conta como falha, não emite evento, e fica no registo |
 | Porque falhou | `order_deliveries.motivo_falha` ∈ {`cliente_ausente`, `morada_nao_encontrada`, `cliente_recusou`, `outro`} | — | *proposta*. Lista **fechada**, sem texto livre. O cliente ouve os três primeiros |
 | Quem recebeu | `order_deliveries.recebido_por` ∈ {`cliente`, `outra_pessoa`} | — | *proposta*. **Sem nome**, de propósito: não faz falta para fechar a venda |
 | Novo dia escolhido | `order_deliveries.nova_data`, `order_deliveries.novo_periodo` ∈ {`manha`, `tarde`, `noite`} | — | *proposta*. A data é a de Luanda. Só numa falhada, e escolhe-se uma vez por falha |
@@ -6381,11 +6381,14 @@ encomenda no painel.
 **O que não se deixa sair.** Uma encomenda com o cancelamento por decidir (§3.122), e uma em numerário cuja cobrança já fechou: ninguém
 podia registar o dinheiro.
 
+**O contacto e a morada.** Em numerário na entrega, a loja vê-os antes de paga (KAM-401), e deixa de os ver quando a marca entregue. Se a
+corrigir, voltam.
+
 **O cancelamento.** A caminho ou entregue, o cliente não cancela sozinho: a conversa oferece um colega. Uma falhada volta a poder
 cancelar-se, porque já ninguém vai a caminho. Fecha o limite que o §3.122 deixou escrito.
 
 **O que esta emenda não decide.** A integração com um parceiro de entregas (API `NÃO VERIFICADO`), e o que a loja faz a uma encomenda
-em numerário entregue de que nunca confirma o dinheiro: não expira, e fica à vista no painel.
+em numerário entregue de que nunca confirma o dinheiro nem corrige: não expira, e fica à vista no painel.
 
 ### 3.125 O menu de entrada e a retoma do que ficou a meio (KAM-383)
 

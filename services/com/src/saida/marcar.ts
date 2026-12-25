@@ -4,6 +4,7 @@
  * ```text
  * marcar(e, orderId, passo, version)     nada -> em_transito (entrega) | entregue (levantamento)
  *                                        em_transito -> entregue | falhada; falhada -> em_transito
+ *                                        entregue -> falhada, só por pagar: a loja corrige-a
  * acompanharPagamento(e, orderId, v)     a encomenda paga-se com a entrega já em curso
  * ```
  *
@@ -91,15 +92,17 @@ function recusaDoPasso(
 ): RecusaDaEntregaMarcada | null {
   const levanta = o["entrega_modo"] === "levantamento";
   if (o["preparacao"] !== "pronta") return "ainda_nao_pronta";
+  const porPagar = POR_PAGAR.includes(String(o["estado"]));
+  const corrige = antes?.estado === "entregue" && para === "falhada" && porPagar;
   const primeiro = levanta ? "entregue" : "em_transito";
-  if (antes === null ? para !== primeiro : !PASSOS[antes.estado].includes(para)) {
+  if (antes === null ? para !== primeiro : !corrige && !PASSOS[antes.estado].includes(para)) {
     return antes === null && !levanta ? "sem_entrega" : "passo_errado";
   }
   if (!levanta && !(e.bandeiras ?? []).includes(BANDEIRA_DA_ENTREGA)) return "entrega_desligada";
   const estado = String(o["estado"]);
   const sai = antes === null || para === "em_transito";
   if (sai && (o["cancelamento_pedido"] ?? null) !== null) return "cancelamento_pedido";
-  if (POR_PAGAR.includes(estado)) {
+  if (porPagar) {
     if (levanta || o["meio_pagamento"] !== "numerario_entrega") return "por_pagar";
     // Com a cobrança fechada, o dono já não a conseguia confirmar quando recebesse o dinheiro.
     return sai && !COBRANCA_VIVA.includes(o["cobranca_estado"]) ? "cobranca_fechada" : null;
@@ -164,11 +167,15 @@ export async function marcar(
   if (escrita === undefined) throw new EntregaPorMarcar(orderId, "a entrega mudou com a encomenda trancada");
   const depois = comoEntrega(escrita);
   await acompanhar(e, orderId, String(o["estado"]), Number(o["version"]), passo.entrega);
-  await emitir(e.emitir, e.ctx.tenantId, {
-    ...EMISSOES.entrega,
-    orderId,
-    payload: payloadDeEntrega(orderId, depois.estado, depois.version),
-  });
+  // Uma correcção não é uma ida falhada: dizer ao cliente que não estava ninguém podia ser falso.
+  // Quem fala com ele é a loja, e o painel diz-lho.
+  if (antes?.estado !== "entregue") {
+    await emitir(e.emitir, e.ctx.tenantId, {
+      ...EMISSOES.entrega,
+      orderId,
+      payload: payloadDeEntrega(orderId, depois.estado, depois.version),
+    });
+  }
   return feito({ feito: true, entrega: depois });
 }
 
