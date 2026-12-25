@@ -32,30 +32,24 @@ fase = "expand"
 
 TABELA = "platform.held_notices"
 
-
-MOTIVOS = (
-    "modo_humano", "modo_dono", "modo_pausada", "passagem_a_espera", "calado_no_envio", "conversa_voltou",
-    "substituido", "ja_nao_e_verdade", "tratado_pelo_colega", "sem_arquivo", "janela_fechada", "nao_saiu",
+ANTIGOS = (
+    "'modo_humano', 'modo_dono', 'modo_pausada', 'passagem_a_espera', 'calado_no_envio', 'conversa_voltou', "
+    "'substituido', 'ja_nao_e_verdade', 'tratado_pelo_colega', 'sem_arquivo', 'janela_fechada', 'nao_saiu'"
 )
-NOVOS = ("a_juntar", "horas_de_silencio", "sem_conversa")
-
-
-def _lista(valores: tuple[str, ...]) -> str:
-    return ", ".join(f"'{v}'" for v in valores)
-
-
-def _restringir(nome: str, condicao: str) -> None:
-    op.execute(f"ALTER TABLE {TABELA} DROP CONSTRAINT {nome}")
-    op.execute(f"ALTER TABLE {TABELA} ADD CONSTRAINT {nome} CHECK ({condicao})")
+NOVOS = "'a_juntar', 'horas_de_silencio', 'sem_conversa'"
 
 
 def upgrade() -> None:
     op.execute(f"ALTER TABLE {TABELA} ADD COLUMN sai_apos timestamptz, ADD COLUMN junto_a uuid")
-    _restringir("held_notices_motivo_ck", f"motivo IN ({_lista(MOTIVOS + NOVOS)})")
-    _restringir(
-        "held_notices_cliente_ck",
+    op.execute(f"ALTER TABLE {TABELA} DROP CONSTRAINT held_notices_motivo_ck")
+    op.execute(
+        f"ALTER TABLE {TABELA} ADD CONSTRAINT held_notices_motivo_ck CHECK (motivo IN ({ANTIGOS}, {NOVOS}))"
+    )
+    op.execute(f"ALTER TABLE {TABELA} DROP CONSTRAINT held_notices_cliente_ck")
+    op.execute(
+        f"ALTER TABLE {TABELA} ADD CONSTRAINT held_notices_cliente_ck CHECK ("
         "destinatario <> 'cliente' OR (contact_id IS NOT NULL AND "
-        "(conversation_id IS NOT NULL OR estado = 'calado' OR (estado = 'por_avisar' AND motivo = 'sem_conversa')))",
+        "(conversation_id IS NOT NULL OR estado = 'calado' OR (estado = 'por_avisar' AND motivo = 'sem_conversa'))))"
     )
     op.execute(
         f"COMMENT ON COLUMN {TABELA}.sai_apos IS "
@@ -73,7 +67,7 @@ def downgrade() -> None:
     # Com o `FORCE`, o dono ve zero linhas e a guarda passava sempre (KAM-050).
     op.execute(f"ALTER TABLE {TABELA} NO FORCE ROW LEVEL SECURITY")
     linhas = op.get_bind().exec_driver_sql(
-        f"SELECT count(*) FROM {TABELA} WHERE motivo IN ({_lista(NOVOS)}) "
+        f"SELECT count(*) FROM {TABELA} WHERE motivo IN ({NOVOS}) "
         "OR (destinatario = 'cliente' AND conversation_id IS NULL)"
     ).scalar_one()
     op.execute(f"ALTER TABLE {TABELA} FORCE ROW LEVEL SECURITY")
@@ -82,9 +76,11 @@ def downgrade() -> None:
             f"downgrade da {revision} recusado: ha {linhas} aviso(s) a espera da hora, ou sem conversa. "
             "Espere que saiam, ou avise quem falta antes de descer."
         )
-    _restringir("held_notices_motivo_ck", f"motivo IN ({_lista(MOTIVOS)})")
-    _restringir(
-        "held_notices_cliente_ck",
-        "destinatario <> 'cliente' OR (contact_id IS NOT NULL AND conversation_id IS NOT NULL)",
+    op.execute(f"ALTER TABLE {TABELA} DROP CONSTRAINT held_notices_motivo_ck")
+    op.execute(f"ALTER TABLE {TABELA} ADD CONSTRAINT held_notices_motivo_ck CHECK (motivo IN ({ANTIGOS}))")
+    op.execute(f"ALTER TABLE {TABELA} DROP CONSTRAINT held_notices_cliente_ck")
+    op.execute(
+        f"ALTER TABLE {TABELA} ADD CONSTRAINT held_notices_cliente_ck CHECK ("
+        "destinatario <> 'cliente' OR (contact_id IS NOT NULL AND conversation_id IS NOT NULL))"
     )
     op.execute(f"ALTER TABLE {TABELA} DROP COLUMN sai_apos, DROP COLUMN junto_a")

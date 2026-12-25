@@ -29469,7 +29469,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.112"
     conceito: "Porque está nesse estado"
-    canonico: "held_notices.motivo ∈ {modo_humano, modo_dono, modo_pausada, passagem_a_espera, calado_no_envio, conversa_voltou, substituido, ja_nao_e_verdade, tratado_pelo_colega, sem_arquivo, janela_fechada, nao_saiu}"
+    canonico: "held_notices.motivo ∈ {modo_humano, modo_dono, modo_pausada, passagem_a_espera, calado_no_envio, conversa_voltou, substituido, ja_nao_e_verdade, tratado_pelo_colega, sem_arquivo, janela_fechada, nao_saiu, a_juntar, horas_de_silencio, sem_conversa}"
     literais:
       - "held_notices.motivo"
       - "modo_humano"
@@ -29484,6 +29484,9 @@ entradas:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
     nomes:
       - "held_notices.motivo"
       - "modo_humano"
@@ -29498,6 +29501,9 @@ entradas:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
     nomes_nota:
       - "CHECK"
     variantes_literais: []
@@ -29613,17 +29619,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.113"
     conceito: "Motivos novos"
-    canonico: "held_notices.motivo: a_juntar, horas_de_silencio, sem_conversa"
+    canonico: "a_juntar, horas_de_silencio e sem_conversa do held_notices.motivo"
     literais:
-      - "held_notices.motivo"
       - "a_juntar"
       - "horas_de_silencio"
       - "sem_conversa"
+      - "held_notices.motivo"
     nomes:
-      - "held_notices.motivo"
       - "a_juntar"
       - "horas_de_silencio"
       - "sem_conversa"
+      - "held_notices.motivo"
     nomes_nota:
       - "sem_conversa"
       - "por_avisar"
@@ -34125,6 +34131,9 @@ dominios:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
     seccao: "3.112"
     conceito: "Porque está nesse estado"
     so_no_registo: false
