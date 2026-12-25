@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from k3s_staging import avisos_ao_dono, jornada, numerario, segunda_pessoa
+from k3s_staging import avisos_ao_dono, avisos_por_sms, jornada, numerario, segunda_pessoa
 
 RAIZ = Path(__file__).resolve().parents[3]
 AQUI = Path(jornada.__file__).parent
@@ -18,6 +18,7 @@ CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 #: As medicoes que nao desviam por inteiro, e porque.
 NAO_DESVIAM = {
     "avisos_ao_dono": "poe o seu proprio ficticio no lugar do dono",
+    "avisos_por_sms": "poe o seu proprio ficticio no lugar do dono",
     "segunda_pessoa": "o aviso do registo tem de chegar ao WhatsApp: desvia so a compra",
     "numerario": "com `--telefone` o dono e o verdadeiro; sem ele, desvia",
     "conversa": "nao compra",
@@ -239,13 +240,14 @@ class TestDesvio(unittest.TestCase):
         self.assertEqual(self.base.quem()[:2], VERDADEIRO[:2])
 
     def test_quem_precisa_do_dono_verdadeiro_repoe_o_antes_de_comecar(self) -> None:
-        for texto in (numerario.guiao("staging", ["k"], CONFIGURACAO, "preparar"), segunda_pessoa.MEDICAO, avisos_ao_dono.MEDICAO):
+        for texto in (numerario.guiao("staging", ["k"], CONFIGURACAO, "preparar"), segunda_pessoa.MEDICAO, avisos_ao_dono.MEDICAO,
+                      avisos_por_sms.MEDICAO):
             self.assertIn("    recuperar_o_dono()\n", texto)
 
     def test_os_tipos_sao_os_do_agr(self) -> None:
         agr = (RAIZ / "services/agr/src/kamba_agr/eventos/handlers.py").read_text(encoding="utf-8")
         espaco = self.espaco
-        lidos = re.search(r"^TIPOS_PARA_O_DONO: Final = \((.+)\)$", agr, re.M).group(1)
+        lidos = re.search(r"^TIPOS_PARA_O_DONO: Final = \(([^)]+)\)", agr, re.M).group(1)
         self.assertEqual(tuple(re.findall(r'"([\w.]+)"', lidos)), espaco["AVISAM_O_DONO"])
 
     def test_cada_medicao_desvia_ou_diz_porque_nao(self) -> None:
