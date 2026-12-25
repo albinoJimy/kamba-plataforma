@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.257"
+versao_dicionario: "1.258"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -32598,6 +32598,79 @@ entradas:
     nomes_nota:
       - "onboarding"
       - "lote"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "De quem é o que espera"
+    canonico: "o dono vigente"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "owner_actions"
+    variantes_literais:
+      - "contact_id"
+      - "owner_actions"
+  - seccao: "3.132"
+    conceito: "O anterior deixa de confirmar"
+    canonico: "platform.definir_dono (§3.78)"
+    literais:
+      - "platform.definir_dono"
+    nomes:
+      - "platform.definir_dono"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "A primeira aprovação dele"
+    canonico: "platform.primeira_anulada (§3.131)"
+    literais:
+      - "platform.primeira_anulada"
+    nomes:
+      - "platform.primeira_anulada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "O novo ainda não confirma"
+    canonico: "dono_em_espera, um motivo de uma rejeita"
+    literais:
+      - "dono_em_espera"
+      - "motivo"
+      - "rejeita"
+    nomes:
+      - "dono_em_espera"
+      - "motivo"
+      - "rejeita"
+    nomes_nota:
+      - "payment_confirmers"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "O aviso ao novo"
+    canonico: "a chave do aviso ao dono, com :<contact_id> no fim"
+    literais:
+      - ":<contact_id>"
+    nomes:
+      - "contact_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "A primeira é do dono"
+    canonico: "sem_confirmador, nas três portas e na platform.retido_decidir"
+    literais:
+      - "sem_confirmador"
+      - "platform.retido_decidir"
+    nomes:
+      - "sem_confirmador"
+      - "platform.retido_decidir"
+    nomes_nota:
+      - "payment_confirmers"
+    variantes_literais: []
+  - seccao: "3.132"
+    conceito: "Os prazos"
+    canonico: "24 horas de espera, e mais as de sempre"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "cobranca_manual_em_conversa"
+      - "confirmacao_manual_por_responder"
+      - "manual_expirar_confirmacao"
     variantes_literais: []
 
 tabelas:

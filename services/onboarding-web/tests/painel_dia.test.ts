@@ -328,6 +328,7 @@ test("cada decisão da base tem a sua frase, e nenhuma diz o valor", async () =>
     [{ ...errado, incompletos: true }, /carregue outra vez/],
     [{ ...errado, incompletos: true, estado: "expirada" }, /só se confirma pelo valor inteiro/],
     [{ decisao: "rejeita", motivo: "valor_acima_do_dobro" }, /muito acima/],
+    [{ decisao: "rejeita", motivo: "dono_em_espera" }, /nada mudou na encomenda\. Por segurança.*espera um dia/],
     [{ decisao: "rejeita", motivo: "confirmacoes_suspensas" }, /nada mudou na encomenda\. A KAMBÁ parou/],
     [{ decisao: "exige_segunda", segunda: "segunda_parada" }, /parou as confirmações dessa pessoa/],
     [{ decisao: "rejeita", motivo: "por_inventar" }, /^O pagamento não foi confirmado\.$/],

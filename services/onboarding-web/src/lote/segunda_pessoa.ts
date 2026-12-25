@@ -25,8 +25,9 @@ export const SQL_REGISTO_REGISTAR = `
   SELECT platform.confirmador_registar($1::uuid) AS desfecho
 `;
 
+/** Uma restrita pela Meta continua a vender: sem ela aqui, o dono que mudasse de número nunca mais confirmava (KAM-497). */
 export const SQL_REGISTO_LOJAS = `
-  SELECT t.id::text AS tenant_id FROM platform.tenants t WHERE t.estado = 'ativo' ORDER BY t.id
+  SELECT t.id::text AS tenant_id FROM platform.tenants t WHERE t.estado IN ('ativo', 'restrito') ORDER BY t.id
 `;
 /** `true` se o dono passou agora a poder dar a primeira confirmação. */
 export const SQL_REGISTO_DO_DONO = `

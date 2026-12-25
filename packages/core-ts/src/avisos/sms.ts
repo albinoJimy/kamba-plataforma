@@ -99,7 +99,8 @@ export const SQL_LOJAS_COM_SMS = `
  *
  * O dono não é avisado do que já fez (as mesmas leituras do AGR): o pagamento que ele confirmou, e o
  * que ele confirmou e espera pela segunda pessoa (KAM-433). Um pagamento data-se pela última
- * declaração do cliente, porque a acção do dono é a mesma em todas.
+ * declaração do cliente, porque a acção do dono é a mesma em todas; ou pelo dia em que um dono novo passa a
+ * poder confirmar (KAM-497), se for depois: até lá não se conta, e então conta-se de novo.
  */
 export const SQL_SITUACAO = `
   WITH por_ver AS (
@@ -118,7 +119,9 @@ export const SQL_SITUACAO = `
             OR (h.tipo = 'order.created'
                 AND o.estado NOT IN ('cancelada', 'expirada', 'reembolso_pendente', 'reembolsada')))
     UNION ALL
-    SELECT 'pagamento', c.id::text, coalesce(d.criado_at, a.criado_at)
+    SELECT 'pagamento', c.id::text, greatest(coalesce(d.criado_at, a.criado_at), (
+             SELECT max(k.papel_mudou_at) + interval '24 hours' FROM platform.contacts k
+              WHERE k.tenant_id = a.tenant_id AND k.papel = 'dono'))
       FROM platform.owner_actions a
       JOIN platform.payment_charges c ON c.tenant_id = a.tenant_id AND c.id::text = a.ref
       LEFT JOIN LATERAL (SELECT max(m.criado_at) AS criado_at FROM platform.manual_confirmations m
@@ -128,7 +131,9 @@ export const SQL_SITUACAO = `
        AND NOT EXISTS (
              SELECT 1 FROM platform.manual_confirmations m
               WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id AND m.fase = 'confirmacao'
-                AND m.decisao = 'exige_segunda' AND m.valor_bate AND m.actor_contact_id = a.contact_id
+                AND m.decisao = 'exige_segunda' AND m.valor_bate
+                AND EXISTS (SELECT 1 FROM platform.contacts k
+                             WHERE k.tenant_id = m.tenant_id AND k.contact_id = m.actor_contact_id AND k.papel = 'dono')
                 AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations r
                                  WHERE r.tenant_id = m.tenant_id AND r.charge_id = m.charge_id
                                    AND ((r.fase = 'declaracao_cliente' AND r.criado_at > m.criado_at)

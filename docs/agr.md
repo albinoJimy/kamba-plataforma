@@ -1667,6 +1667,12 @@ começa aí. O AGR nunca escreve na `payment_confirmers`: chama funções que mu
 ouve que as confirmações estão paradas e que fale com a KAMBÁ, **sem a razão**, porque pode ser quem roubou o telefone a ler.
 Enquanto dura, não se avisa ninguém de um pagamento por confirmar. O cliente que diz que pagou ouve o de sempre.
 
+**O dono que mudou (`tls/dono_novo.py`, KAM-497, sem flag).** O que espera pela loja é de quem é dono agora: a `owner_actions` guarda o
+contacto a quem se perguntou, e as leituras já não filtram por ele. O aviso que já saiu ao anterior sai ao novo com chave sua. No
+primeiro dia depois da troca o novo ainda não está na `payment_confirmers`: não se lhe pede nada, e o que ele escreve não chega à base,
+que recusava e, numa transferência, fazia o cliente ouvir que o pagamento falhou. A resposta diz a hora a partir da qual pode; passada
+uma hora dela sem o lote o ter registado, diz que fale com a KAMBÁ.
+
 **A preparação da encomenda (KAM-406).** Sem flag no AGR: só há preparação quando o COM a tem ligada (`COM_PREPARACAO`), e a
 leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tls/preparacao.py`):
 
@@ -2975,3 +2981,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.69 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |
 | 1.70 | 2026-12-25 | KAM-492 | §7-H: a espera por uma resposta por entregar acaba em 120 s e não gasta tentativas |
 | 1.71 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |
+| 1.72 | 2026-12-25 | KAM-497 | §7-F: um pagamento à espera é do dono de agora, também depois de ele trocar de número |

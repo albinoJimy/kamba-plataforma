@@ -195,6 +195,7 @@ describe("o SMS ao dono contra a base", () => {
       await admin.query(`DELETE FROM platform.${t} WHERE tenant_id = ANY($1::uuid[])`, [[loja, outra]]);
     }
     await admin.query("UPDATE platform.conversations SET last_inbound_at = NULL, window_expires_at = NULL WHERE id = $1", [conversa]);
+    await admin.query("UPDATE platform.contacts SET papel_mudou_at = NULL WHERE contact_id = $1", [dono]);
     agora = MEIO_DIA;
     sms = new FakeSmsProvider({ relogio: () => agora });
     metricas = new MetricasDoSms();
@@ -320,10 +321,33 @@ describe("o SMS ao dono contra a base", () => {
     mais(FOLGA_MS);
     const { rows } = await comTenant(admin, loja, () => admin.query(SQL_SITUACAO, [loja, agora, FOLGA_MS / 1000]));
     assert.equal(rows[0].pagamentos, 0);
+    // KAM-497: a de quem já não é o dono não conta, e o que espera é do dono novo.
+    const papel = (qual: string) =>
+      comTenant(admin, loja, () => admin.query("UPDATE platform.contacts SET papel = $2 WHERE contact_id = $1", [dono, qual]));
+    await papel("cliente");
+    const depois = await comTenant(admin, loja, () => admin.query(SQL_SITUACAO, [loja, agora, FOLGA_MS / 1000]));
+    assert.equal(depois.rows[0].pagamentos, 1);
+    await papel("dono");
     // A mesma acção, com a data de antes: conta a da declaração.
     await fase(cobranca, cliente, "declaracao_cliente", null, -1_000);
     mais(FOLGA_MS + 1_000);
     assert.equal((await volta()).enviados, 1);
+  });
+
+  it("um dono que mudou de número não é chamado antes de poder confirmar, e é-o uma vez depois", async () => {
+    await provar();
+    await declarado(await encomenda());
+    assert.equal((await volta()).enviados, 1);
+    // KAM-497: a troca foi agora, e o SMS de antes chegou ao número antigo.
+    const troca = agora;
+    await comTenant(admin, loja, () =>
+      admin.query("UPDATE platform.contacts SET papel_mudou_at = $2 WHERE contact_id = $1", [dono, troca]));
+    mais(23 * INTERVALO_MS);
+    assert.equal((await volta()).enviados, 0);
+    mais(INTERVALO_MS + FOLGA_MS + 1_000);
+    assert.equal((await volta()).enviados, 1);
+    mais(2 * INTERVALO_MS);
+    assert.equal((await volta()).enviados, 0);
   });
 
   it("uma loja restrita pela Meta continua a ter SMS; uma suspensa, não", async () => {

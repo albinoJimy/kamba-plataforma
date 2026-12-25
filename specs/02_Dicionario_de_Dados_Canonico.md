@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.257 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.258 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6527,6 +6527,21 @@ da loja, ou as dessa pessoa. Os pagamentos abertos ficam como estão e não expi
 
 **Depois de levantada**, nenhuma cobrança manual expira nas primeiras 24 horas (*proposta*).
 
+### 3.132 O que esperava pelo dono anterior (KAM-497)
+
+*Emenda 1.258, **proposta**.* Revisão `0141`. Outro dono, ou o mesmo com outro número, passa pela `platform.definir_dono`: os pagamentos
+que esperavam pela confirmação do anterior são do novo, e nada do que o anterior confirmou a meio fecha um pagamento.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| De quem é o que espera | o dono vigente | o `contact_id` da `owner_actions` | *proposta*. A `owner_actions` continua a dizer a quem se perguntou, e fecha-se em nome dele |
+| O anterior deixa de confirmar | `platform.definir_dono` (§3.78) | — | *proposta*. Na transacção da troca, sem esperar pelo lote. Pede a tranca das confirmações (§3.131), e a hora que grava no anterior é a do relógio |
+| A primeira aprovação dele | `platform.primeira_anulada` (§3.131) | — | *proposta*. Também verdadeiro se o papel de quem a deu mudou depois dela. A linha não se apaga |
+| O novo ainda não confirma | `dono_em_espera`, um `motivo` de uma `rejeita` | — | *proposta*. Do AGR, e não da base: a tentativa não lhe chega, e a cobrança não muda. Do dia da troca até o lote o escrever na `payment_confirmers` (24 horas, §3.116) |
+| O aviso ao novo | a chave do aviso ao dono, com `:<contact_id>` no fim | — | *proposta*. Só quando o aviso dessa declaração já saiu a outro contacto |
+| A primeira é do dono | `sem_confirmador`, nas três portas e na `platform.retido_decidir` | a segunda pessoa podia ficar com a primeira | *proposta*. A recusa de quem está na `payment_confirmers` não devolve a cobrança a por pagar. Um retido de quem mudou de papel ou foi parado depois já não se liberta |
+| Os prazos | 24 horas de espera, e mais as de sempre | — | *proposta*. `cobranca_manual_em_conversa`: 48 horas desde a troca, para as cobranças de antes do fim da espera. `confirmacao_manual_por_responder` e `manual_expirar_confirmacao`: contam do fim da espera |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6804,3 +6819,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.255 | Dezembro 2026 | **Emenda (*proposta*), KAM-412: os indicadores de vendas por loja.** §3.130 nova: as tabelas `dat.agg_tenant_dia` e `dat.procura_dia` (migração `0140`), a rota interna `/internal/sales-indicators`, a rota `/painel/indicadores`, o *job* `indicadores` e a flag `KAMBA_INDICADORES`, desligada por omissão. §3.39: quarenta e nove rotas internas. §3.56: um valor de `rota`. | Equipa KAMBÁ (redigido por agente) |
 | 1.256 | Dezembro 2026 | **Emenda (*proposta*), KAM-492: a espera de um evento por outra mensagem.** §3.33: o cabeçalho `x-kamba-espera-desde`, entre a ponte da fila e o AGR. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.257 | Dezembro 2026 | **Emenda (*proposta*), KAM-495: as confirmações de pagamento paradas pela KAMBÁ.** §3.131 nova: a tabela `platform.payment_confirmation_suspensions` e as funções `platform.confirmacoes_suspensas`, `primeira_anulada`, `confirmacoes_suspender` e `confirmacoes_levantar`. §3.119: o desfecho `suspenso`. §3.126: a acção `confirmacoes_paradas`. DDL na revisão `0139`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.258 | Dezembro 2026 | **Emenda (*proposta*), KAM-497: o que esperava pelo dono anterior.** §3.132 nova: a `definir_dono` tira o anterior de quem confirma, a `primeira_anulada` conta a mudança de papel, o motivo `dono_em_espera`, a primeira aprovação só do dono e os prazos que esperam por ele. DDL na revisão `0141`, sem colunas novas. | Equipa KAMBÁ (redigido por agente) |
