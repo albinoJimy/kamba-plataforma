@@ -159,6 +159,42 @@ funcoes:
       a `manual_confirmations` nem o ledger por cobranca, e continua sem ler: a
       funcao devolve so um booleano, nao escreve nada, e a `tenant_iso` com
       `FORCE` prende tambem o dono dela.
+  - funcao: platform.pagamento_manual_receber(p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text, p_valor_declarado_minor bigint)
+    adr: ADR-013
+    razao: >-
+      A loja diz quanto recebeu numa cobranca da conta manual (KAM-403). E a
+      `numerario_receber` para os dois meios, com as mesmas portas pela mesma
+      ordem, e escreve as mesmas tabelas sem `INSERT` para papel de aplicacao
+      nenhum.
+      A excepcao e estreita: so `provider = 'manual'`, o cliente le-se da
+      encomenda, quem comprou ou declarou nunca confirma, o actor tem de estar
+      na `payment_confirmers`, e um valor que nao bate so conta dito duas vezes
+      pela mesma pessoa em 24 h, sem a soma passar o dobro do total.
+  - funcao: platform.pagamento_manual_recusar(p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text)
+    adr: ADR-013
+    razao: >-
+      A loja diz que o dinheiro nao chegou (KAM-403): escreve a fase de rejeicao
+      e devolve a cobranca de `pendente_confirmacao` a `emitida`. Nunca paga
+      nada; o actor tem de ser um confirmador activo e nunca o cliente.
+  - funcao: platform.confirmacao_manual_por_responder(p_charge_id uuid)
+    adr: ADR-013
+    razao: >-
+      Diz ao `kamba_pay_encomendas` se a loja deixou passar 23 h sem responder
+      (KAM-403). O papel nao le a `manual_confirmations`, e continua sem ler:
+      devolve so um booleano, nao escreve nada, e a `tenant_iso` com `FORCE`
+      prende tambem o dono dela.
+  - funcao: platform.confirmacao_manual_sem_resposta(p_charge_id uuid)
+    adr: ADR-013
+    razao: >-
+      A `manual_expirar_confirmacao` da 0032 com o aviso ao cliente (KAM-403),
+      para o papel do `pay` a poder pedir sem ter nenhuma das escritas dela. A
+      janela de 23 h e fixa e nao um argumento, e nunca paga nada.
+  - funcao: platform.cobranca_com_recebido(p_charge_id uuid)
+    adr: ADR-013
+    razao: >-
+      Diz ao `kamba_pay_encomendas` se a loja ja recebeu uma parte (KAM-403),
+      para nao anular a cobranca. Devolve so um booleano, pela razao da
+      `cobranca_manual_em_conversa`.
   - funcao: platform.registar_sinal_de_anomalia(p_tenant_id uuid, p_regra text, p_severidade smallint, p_accao text, p_contact_id uuid, p_charge_id uuid, p_detalhe jsonb, p_janela interval)
     adr: ADR-013
     razao: >-
@@ -512,3 +548,82 @@ funcoes:
       contra esse, a barreira e a credencial do lote. `db/tests/test_marca_de_acerto_schema.py`
       mede o `42501` da escrita directa, a funcao, os tenants, o `EXECUTE` e o
       limite.
+
+  - funcao: platform.confirmador_pedir(p_codigo_resumo text)
+    adr: ADR-013
+    razao: >-
+      O dono pede no painel um codigo para a segunda pessoa (KAM-433). O `kamba_identity` nao
+      tem `INSERT` nem `UPDATE` na `payment_confirmer_requests`: com eles escolhia o prazo e o
+      estado, e registava alguem sem as 72 h e sem o aviso ao dono (achado da revisao
+      adversarial, medido). So o tenant do contexto. `EXECUTE` so do `kamba_identity`.
+      `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts` mede o `42501` e a concorrencia.
+
+  - funcao: platform.confirmador_cancelar()
+    adr: ADR-013
+    razao: >-
+      O dono desiste do pedido vivo (KAM-433), pela razao da `confirmador_pedir`: com `UPDATE` no
+      estado, um pedido cancelado voltava a `em_espera`. So o tenant do contexto. `EXECUTE` so do
+      `kamba_identity`. `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts`.
+
+  - funcao: platform.confirmador_do_dono()
+    adr: ADR-013
+    razao: >-
+      Escreve o dono da loja na `payment_confirmers` (KAM-433), onde so as sementes o punham. O
+      `kamba_batch` ja insere nela desde a `0032`, e nao le o `papel` do contacto. Nao da a segunda
+      aprovacao, espera 24 h por uma troca de telefone, nao reactiva um dono desactivado a mao, e
+      deixa a linha de `audit_log`. So o tenant do contexto. `EXECUTE` so do `kamba_batch`.
+      `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts`.
+
+  - funcao: platform.confirmador_provar(p_codigo_resumo text, p_contact_id uuid)
+    adr: ADR-013
+    razao: >-
+      Que contacto escreveu o codigo da segunda pessoa (KAM-433, revisao `0127`; decisao do
+      fundador de 2026-12-24). O `kamba_app` nao le a `payment_confirmer_requests` nem lhe
+      escreve: com `SECURITY INVOKER` era preciso dar-lho, e com isso abria e provava um
+      pedido sozinho, que e o que a `0032` lhe nega. Pede o resumo do codigo que o painel
+      mostrou, e nao regista ninguem. O `DEFINER` nao atravessa o `FORCE`: so ve o tenant do
+      contexto; nenhuma politica nova. `EXECUTE` so do `kamba_app`.
+      `db/tests_agr/test_registo_da_segunda.py` mede os codigos, os tenants e o `42501`.
+
+  - funcao: platform.confirmador_por_avisar()
+    adr: ADR-013
+    razao: >-
+      O `id` do pedido provado de que o dono ainda nao foi avisado (KAM-433), e mais nada da
+      linha: o `kamba_app` nao tem `SELECT` na tabela. So o tenant do contexto. `EXECUTE` so
+      do `kamba_app`. `db/tests_agr/test_registo_da_segunda.py`.
+
+  - funcao: platform.confirmador_avisado(p_id uuid)
+    adr: ADR-013
+    razao: >-
+      Comeca as 72 h quando o dono foi avisado (KAM-433). O prazo e da funcao: com um `UPDATE`
+      na coluna, o `kamba_app` encurtava-o. So de `provado`, uma vez, e so no tenant do
+      contexto. `EXECUTE` so do `kamba_app`. `db/tests_agr/test_registo_da_segunda.py` mede o
+      prazo e a repeticao.
+
+  - funcao: platform.confirmador_registar(p_id uuid)
+    adr: ADR-013
+    razao: >-
+      Passadas as 72 h, escreve quem da a segunda confirmacao (KAM-433). O `kamba_batch` ja
+      insere na `payment_confirmers` desde a `0032`, e nao le o `papel` nem o apagamento do
+      contacto: a funcao confere-os, e que o aviso ao dono saiu, sem lhe dar leitura da `contacts`. So um pedido vencido,
+      so no tenant do contexto, e com a linha de `audit_log`. `EXECUTE` so do `kamba_batch`.
+      `packages/core-ts/tests_bd/segunda_pessoa.bd.test.ts` mede o prazo, a repeticao, o dono e o
+      apagado.
+
+  - funcao: platform.confirmador_retirar(p_contact_id uuid, p_actor text)
+    adr: ADR-013
+    razao: >-
+      O dono desactiva a segunda pessoa no painel (KAM-433). O `kamba_identity` nao tem
+      `UPDATE` na `payment_confirmers`: com ele activava quem quisesse. So desactiva, nunca o
+      dono, recusa com pagamentos por confirmar e mais ninguem, e deixa a linha de
+      `audit_log`. So o tenant do contexto. `EXECUTE` so do `kamba_identity`.
+      `db/tests_agr/test_registo_da_segunda.py` mede as recusas e os tenants.
+
+  - funcao: platform.retido_decidir(p_confirmacao_id uuid, p_decisao text, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      A operacao da KAMBA liberta ou recusa uma confirmacao que um limite reteve (KAM-433). Escreve
+      em `manual_confirmations`, onde nenhum papel tem `INSERT`, e segue pela `append_payment_event`.
+      Libertar pede duas pessoas (`docs/tecnica/04` §9) e nao dispensa a segunda da loja. So o
+      tenant do contexto. `EXECUTE` so do `kamba_batch`. `db/tests_pagamentos/test_retidos.py` mede
+      as duas pessoas, a concorrencia, os tenants e o `42501`.

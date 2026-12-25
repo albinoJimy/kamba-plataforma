@@ -213,6 +213,7 @@ import pg from "pg";
 import { SERVICE, VERSION } from "../meta.ts";
 import { RevogacoesNaBase } from "../painel/revogacoes_sql.ts";
 import { CicloDoGuia, criarAppInterna, type ResultadoDoCicloDoGuia } from "./interno.ts";
+import { RETIDOS } from "./retidos.ts";
 
 /** As variáveis que o processo lê. Nenhuma outra. */
 export const VARIAVEIS_DO_LOTE = {
@@ -1268,6 +1269,8 @@ export function criarApp(
         metricasDaConfianca.exposicao() +
         metricasDoOffboarding.exposicao() +
         METRICAS.exposicao() +
+        // KAM-433: o pagamento retido mais antigo.
+        RETIDOS.exposicao() +
         // KAM-219: o 42501 sobre o tecto, visto pelo `comTenant`/`comBatch` deste processo.
         METRICAS_DA_GUARDA.exposicao(),
       200,

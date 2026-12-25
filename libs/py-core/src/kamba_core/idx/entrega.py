@@ -236,8 +236,14 @@ class EntregaAoIdx:
             return Resposta(200, "para_dlq")
         if envelope["tipo"] not in consumidor.TIPOS:
             # Configuracao: a `evt_subscricoes` entrega ao `idx` um tipo que o
-            # consumidor nao trata. Nenhuma tentativa o muda; a entrada guarda
-            # o envelope inteiro, e e reprocessavel no dia em que o tratar.
+            # consumidor nao trata. Repete-se antes de desistir, porque numa
+            # instalacao a subscricao chega antes de quem a trata (KAM-485); a
+            # entrada guarda o envelope inteiro, e e reprocessavel.
+            if entrega.tentativas < TENTATIVAS:
+                return Resposta(
+                    503, "adiado",
+                    retry_after=_segundos(atraso_da_tentativa_do_consumidor(entrega.tentativas)),
+                )
             self._dlq(ligacao, envelope, MOTIVO_TIPO_DESCONHECIDO, entrega.tentativas)
             return Resposta(200, "para_dlq")
 

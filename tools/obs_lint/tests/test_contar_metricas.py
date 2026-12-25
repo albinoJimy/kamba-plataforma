@@ -309,6 +309,8 @@ class TestRepositorio(unittest.TestCase):
         # Nasceu com o KAM-099 (painel do dono). Vive dentro do `onboarding-web`,
         # que o importa e **nao** o serve: o servico nao tem rota `/metrics`, e
         # abri-la e uma superficie HTTP nova com caso no gate 6.
+        # KAM-433: a idade do pagamento retido mais antigo, servida pelo lote na 3014.
+        "services/onboarding-web/src/lote/retidos.ts",
         "services/onboarding-web/src/painel/metricas.ts",
     )
 

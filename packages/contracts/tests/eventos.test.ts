@@ -28,15 +28,16 @@ import {
 const CONTRATOS = new URL("../../../contratos/eventos/", import.meta.url);
 
 /**
- * Os cinquenta e um do dicionário §3.5: os trinta e oito da emenda 1.11, os
+ * Os cinquenta e dois do dicionário §3.5: os trinta e oito da emenda 1.11, os
  * dois do KAM-050 (1.83), o `screening.violation_detected` da 1.84 (KAM-191), o
  * `billing.cycle_paid` do KAM-059, os dois `quote.*` do KAM-123, o
  * `agent.replied` do KAM-224, o `content.approved` do KAM-122 e o
  * `payment.reference_failed` do KAM-343 (1.180), o `order.refund_resolved` do
  * KAM-404, o `order.payment_method_changed` do KAM-400 e o
- * `order.preparation_changed` do KAM-406 e o `conversation.notice_held` do KAM-475.
+ * `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475 e o
+ * `payment.not_completed` do KAM-403.
  */
-const ESPERADOS = 51;
+const ESPERADOS = 52;
 
 /**
  * As versões de um tipo, lidas da pasta.

@@ -60,11 +60,15 @@ def _raiz_dos_modulos() -> Path:
     return Path(os.environ.get(VARIAVEL_DOS_MODULOS) or RAIZ)
 
 
+#: O do `worker-canal` e da ponte, que a `tests_eventos_consumo` lanca (KAM-485).
+ARVORES_DE_MODULOS = ("node_modules", "packages/core-ts/node_modules", "services/worker-canal/node_modules")
+
+
 def _ligar_modulos() -> None:
     origem = _raiz_dos_modulos()
     if origem == RAIZ:
         return
-    for relativo in ("node_modules", "packages/core-ts/node_modules"):
+    for relativo in ARVORES_DE_MODULOS:
         destino = RAIZ / relativo
         if not destino.exists():
             destino.symlink_to(origem / relativo, target_is_directory=True)
@@ -301,7 +305,7 @@ def lancar(
     ]
     modulos = _raiz_dos_modulos()
     if modulos != RAIZ:
-        for relativo in ("node_modules", "packages/core-ts/node_modules"):
+        for relativo in ARVORES_DE_MODULOS:
             (RAIZ / relativo).mkdir(parents=True, exist_ok=True)
             comando += ["--volume", f"{modulos / relativo}:/repo/{relativo}:ro"]
     for nome in (

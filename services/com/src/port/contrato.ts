@@ -439,11 +439,41 @@ export interface OrderView extends OrderRef {
    * (KAM-471). Ausente no resto, em numerário (que não tem prazo) e no `getOrder`, que não o lê.
    */
   readonly cobrancaVencida?: true;
+  /**
+   * `true` em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada
+   * (KAM-401). Só no `getOrder`.
+   */
+  readonly contactoAntesDePaga?: true;
   /** Em que ponto está a preparação (KAM-406), à parte do `estado`. Ausente se não começou. */
   readonly preparacao?: string;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). Ausente no resto. */
   readonly clientePorAvisar?: true;
+  /** O pagamento que ainda não fechou (KAM-403). Ausente sem cobrança e no `getOrder`. */
+  readonly pagamento?: PagamentoPorConcluir;
 }
+
+/**
+ * Onde está um pagamento que ainda não fechou, pela função `platform.cobranca_situacao`
+ * (KAM-403). Não é estado novo da cobrança: deriva-se das respostas da loja.
+ */
+export interface PagamentoPorConcluir {
+  readonly situacao: SituacaoDoPagamento;
+  /** O que a loja já confirmou, em unidade menor. */
+  readonly recebidoMinor: bigint;
+  readonly faltaMinor: bigint;
+  /** Até quando se pode pagar, em ISO UTC: o prazo, ou um dia depois da última resposta. */
+  readonly tentarAte: string;
+}
+
+export const SITUACOES_DO_PAGAMENTO = [
+  "em_processamento",
+  "em_verificacao",
+  "recusado",
+  "sem_resposta",
+  "parcial",
+  "expirado",
+] as const;
+export type SituacaoDoPagamento = (typeof SITUACOES_DO_PAGAMENTO)[number];
 
 export interface OrderFilter {
   readonly estado?: OrderState;

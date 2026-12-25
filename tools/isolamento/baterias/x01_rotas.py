@@ -1170,6 +1170,11 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
     # KAM-388: a ficha do produto.
     "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha",
+    # KAM-433: a segunda pessoa que confirma pagamentos — a pagina, o codigo, cancelar e retirar.
+    "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
+    "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
+    "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar",
+    "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1252,6 +1257,12 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # KAM-406: a encomenda de B nao existe para o COM no tenant da sessao, e o painel da 409.
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:GET:/painel/preparacao": (200,),
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao": (409,),
+    # KAM-433. A pagina, o codigo e o cancelamento sao do tenant da sessao. Retirar a pessoa de
+    # B responde **so** 404: no tenant da sessao ela nao existe.
+    "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa": (200,),
+    "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa": (200,),
+    "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar": (200,),
+    "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar": (404,),
 }
 
 #: Ataques por rota do painel.
@@ -1383,6 +1394,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "A preparacao das encomendas (KAM-406) leu-se ou gravou-se noutro tenant "
                 "que nao o da sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if "painel/segunda_pessoa:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A segunda pessoa (KAM-433) leu-se ou mudou-se noutro tenant que nao o da "
+                "sessao: o tenant do pedido foi lido.",
             )
         )
     if item.endswith(("GET:/painel/social", "GET:/painel/social/descarga")):

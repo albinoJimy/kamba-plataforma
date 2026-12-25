@@ -26,6 +26,34 @@ from pathlib import Path
 DB = Path(__file__).resolve().parent
 
 
+class DetalheNaHora(unittest.TextTestResult):
+    """Escreve cada falha quando ela acontece, alem da lista do fim.
+
+    A lista do fim perde-se quando o `gate_bd` corta a suite por tempo: ficava um `FAIL` sem o porque.
+    O prefixo nao e `FAIL:`, que o `mutacoes.py` conta.
+    """
+
+    def _na_hora(self, lista: list) -> None:
+        teste, detalhe = lista[-1]
+        self.stream.writeln(f"\n--- detalhe de {self.getDescription(teste)}\n{detalhe}")
+        self.stream.flush()
+
+    def addFailure(self, test, err) -> None:  # noqa: N802
+        super().addFailure(test, err)
+        self._na_hora(self.failures)
+
+    def addError(self, test, err) -> None:  # noqa: N802
+        super().addError(test, err)
+        self._na_hora(self.errors)
+
+    def addSubTest(self, test, subtest, err) -> None:  # noqa: N802
+        antes = len(self.failures), len(self.errors)
+        super().addSubTest(test, subtest, err)
+        for lista, quantas in zip((self.failures, self.errors), antes):
+            if len(lista) > quantas:
+                self._na_hora(lista)
+
+
 def main() -> int:
     sys.path.insert(0, str(DB))
     directorio = sys.argv[1] if len(sys.argv) > 1 else "tests"
@@ -79,7 +107,9 @@ def main() -> int:
     suite = unittest.defaultTestLoader.discover(
         start_dir=str(DB / directorio), top_level_dir=str(DB)
     )
-    resultado = unittest.TextTestRunner(verbosity=2).run(suite)
+    # So no G1: a saida das outras suites e lida pela prova por mutacao, que corta nas primeiras linhas.
+    classe = DetalheNaHora if directorio == "tests_jornadas" else None
+    resultado = unittest.TextTestRunner(verbosity=2, resultclass=classe).run(suite)
 
     if resultado.testsRun == 0:
         print("gate de BD: nenhum teste foi descoberto.", file=sys.stderr)

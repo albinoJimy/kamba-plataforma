@@ -260,7 +260,8 @@ class TestOCircuitoDaPaga(ComLojaEEncomenda):
         self.assertEqual(fim["stock"], (STOCK - QTY, 0), fim)
         self.assertEqual(
             fim["eventos"],
-            {"order.created": 1, "payment.reference_issued": 1, "payment.confirmed": 1, "order.paid": 1},
+            # O `stock.low` sai uma vez: a venda deixa tres unidades, abaixo do limiar (KAM-434).
+            {"order.created": 1, "payment.reference_issued": 1, "payment.confirmed": 1, "order.paid": 1, "stock.low": 1},
             fim,
         )
         self.assertEqual(fim["dlq"], 0, fim)

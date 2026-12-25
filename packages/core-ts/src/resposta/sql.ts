@@ -78,6 +78,31 @@ export const SQL_AVISO_POR_DAR = `
          motivo = EXCLUDED.motivo, nota_at = NULL, mudado_at = now()
   RETURNING estado`;
 
+/** A chave de um aviso ao dono (KAM-434, `eventos/ao_dono.py`), com o sufixo dos que voltaram. */
+export const CHAVE_DO_AVISO_AO_DONO = /^agr_[a-z]+:[0-9a-f-]{36}:notificar_dono(?::volta-\d+)?$/;
+
+/**
+ * A mensagem ao dono não saiu: os avisos que ela levava ficam por dar (KAM-434). Uma mensagem leva
+ * vários, e são os que passaram a `enviado` na transacção que a escreveu, logo com o mesmo `now()`.
+ * `$3` diz que de certeza não chegou, e que pode voltar a sair: `guardado`. Sem essa certeza é
+ * `por_avisar`, que se vê no painel e nunca se reenvia.
+ */
+export const SQL_AVISOS_AO_DONO_POR_DAR = `
+  UPDATE platform.held_notices h
+     SET estado = CASE WHEN $3::boolean THEN 'guardado' ELSE 'por_avisar' END,
+         motivo = $4, supressoes = h.supressoes + 1, mudado_at = now()
+    FROM platform.agent_replies r
+   WHERE r.tenant_id = $1 AND r.reply_id = $2::uuid
+     AND h.tenant_id = r.tenant_id AND h.destinatario = 'dono' AND h.estado = 'enviado'
+     AND h.mudado_at = r.criado_at`;
+
+/** Os pedidos que iam na mesma mensagem (KAM-477) seguem o destino dela: `$4` e `$5` são os do aviso que a levava. */
+export const SQL_JUNTOS_POR_DAR = `
+  UPDATE platform.held_notices
+     SET estado = $4, motivo = $5, junto_a = NULL, nota_at = NULL, mudado_at = now()
+   WHERE tenant_id = $1 AND consumer = $2 AND junto_a = $3::uuid AND destinatario = 'cliente'
+     AND estado = 'enviado'`;
+
 /** Manda o AGR olhar outra vez para o que está guardado, com o modo de agora (KAM-475). */
 export const SQL_EMITIR_AVISO_GUARDADO = `
   SELECT platform.evt_emitir('conversation.notice_held', 1::smallint, $1::uuid, 'conversation', $2,

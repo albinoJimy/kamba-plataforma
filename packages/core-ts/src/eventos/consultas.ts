@@ -49,7 +49,7 @@ export const SQL_PENDENTES = `
 
 /** As subscrições activas. Lidas a cada ciclo: activar uma não exige reinício. */
 export const SQL_SUBSCRICOES = `
-  SELECT consumer, tipo, versao_max, finalidade, exige_ordem
+  SELECT consumer, tipo, versao_max, finalidade, exige_ordem, desde
     FROM platform.evt_subscricoes
    WHERE activo`;
 

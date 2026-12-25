@@ -431,6 +431,51 @@ def com_o_que_se_tirou(
     return completo, [m for i, m in por_id.items() if not (ha_mais and i in moradas)]
 
 
+def _dentro_do_prazo(deps: Dependencias, estado: Mapping[str, Any], escolha: Mapping[str, Any]) -> bool:
+    """Se a etapa ainda aceita uma resposta: a morada no prazo, e um carrinho por renovar."""
+    from .linhas import carrinho_vivo
+
+    agora = deps.relogio()
+    if agora - float(escolha.get("em") or 0) > PRAZO_DA_MORADA_S:
+        return False
+    renovado = dict(estado["cart"], expira_at=agora + deps.ttl_do_carrinho_s)
+    return carrinho_vivo(deps, dict(estado, cart=renovado)) is not None
+
+
+def _logo_a_seguir(deps: Dependencias, escolha: Mapping[str, Any], turno: int) -> bool:
+    ha = deps.relogio() - float(escolha.get("em") or 0)
+    return turno - int(escolha.get("turno") or 0) == 1 and ha <= PRAZO_DA_PERGUNTA_S
+
+
+def espera_localizacao(deps: Dependencias, estado: Mapping[str, Any], turno: int) -> bool:
+    """Se uma localizacao **neste** turno responde a entrega. Fora dela nao ha quem a leia (KAM-481)."""
+    escolha = escolha_de(estado)
+    if not deps.entrega or not escolha:
+        return False
+    if ja_respondeu(estado):
+        return True
+    return _dentro_do_prazo(deps, estado, escolha) and _aceita_o_pin(
+        escolha, _logo_a_seguir(deps, escolha, turno)
+    )
+
+
+def _aceita_o_pin(escolha: Mapping[str, Any], logo_a_seguir: bool) -> bool:
+    return bool(escolha.get("morada_id")) or (logo_a_seguir and em_falta(escolha) is not None)
+
+
+def com_a_pergunta_de_pe(estado: Mapping[str, Any]) -> dict[str, Any]:
+    """O delta que deixa a pergunta da entrega valer mais um turno, ou nada.
+
+    Um turno que so pede que se escreva nao responde a pergunta nem a retira: sem isto «é no
+    Benfica», escrito depois de uma imagem, ja nao era lido como resposta (KAM-481).
+    """
+    escolha = escolha_de(estado)
+    turno = int(estado.get("turn_seq") or 0)
+    if not escolha or turno - int(escolha.get("turno") or 0) != 1:
+        return {}
+    return {"cart": dict(estado["cart"], entrega=dict(escolha, turno=turno))}
+
+
 async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
     """O delta do `guard_in` quando a mensagem responde a esta etapa, ou `None`.
 
@@ -438,8 +483,6 @@ async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[
     Um carrinho que passou do prazo enquanto o cliente escrevia a morada renova-se: os precos
     voltam do COM na proposta a seguir.
     """
-    from .linhas import carrinho_vivo
-
     escolha = escolha_de(estado)
     tipo = estado.get("input_kind")
     if not deps.entrega or not escolha or tipo not in ("text", "audio", "location"):
@@ -447,13 +490,12 @@ async def ler_a_resposta(deps: Dependencias, estado: Mapping[str, Any]) -> dict[
     lidas = [(quem, t, ler(t)) for quem, t in _do_cliente_neste_turno(estado)]
     if ja_respondeu(estado):  # o *job* repetido: ja esta guardado
         return {"messages": _mascarar([quem for quem, _, d in lidas if d.tipo in _COM_UM_SITIO])}
-    agora = deps.relogio()
-    ha = agora - float(escolha.get("em") or 0)
-    renovado = dict(estado["cart"], expira_at=agora + deps.ttl_do_carrinho_s)
-    if ha > PRAZO_DA_MORADA_S or carrinho_vivo(deps, dict(estado, cart=renovado)) is None:
+    if not _dentro_do_prazo(deps, estado, escolha):
         return None
+    agora = deps.relogio()
+    renovado = dict(estado["cart"], expira_at=agora + deps.ttl_do_carrinho_s)
     turno = int(estado.get("turn_seq") or 0)
-    logo_a_seguir = turno - int(escolha.get("turno") or 0) == 1 and ha <= PRAZO_DA_PERGUNTA_S
+    logo_a_seguir = _logo_a_seguir(deps, escolha, turno)
     consumidas: tuple[str, ...] = ()
     if lidas:
         lido = await _pelo_texto(deps, estado, escolha, lidas, logo_a_seguir)
@@ -482,7 +524,7 @@ async def _pelo_pin(
     if escolha.get("morada_id"):
         nova, avisos = await _guardar(deps, estado, escolha)
         return nova, avisos if avisos or nova.get("pin") else (PIN_POR_LER,)
-    if logo_a_seguir and em_falta(escolha) is not None:
+    if _aceita_o_pin(escolha, logo_a_seguir):
         return dict(escolha), (PIN_ANTES_DA_ZONA,)
     return None
 

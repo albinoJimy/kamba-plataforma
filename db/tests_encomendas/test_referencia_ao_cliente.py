@@ -159,13 +159,19 @@ class SaidaContada:
 
 
 class DonoContado:
-    """O aviso ao dono. Por ligar no processo (`HndPorLigar`): aqui conta-se."""
+    """O aviso ao dono (`PortaDeAvisoAoDono`): aqui conta-se. O envio prova-se na `tests_agr`."""
 
     def __init__(self) -> None:
+        self.por_dar: list[str] = []
         self.avisos: list[str] = []
 
-    def avisar(self, *, tenant_id: str, motivo: str, chave: str) -> None:
-        self.avisos.append(motivo)
+    def guardar(self, *, consumidor: str, envelope) -> None:
+        self.por_dar.append(envelope.tipo)
+
+    def avisar(self, *, bd, tenant_id: str, tentativa: int) -> tuple[str, int]:
+        dados, self.por_dar = self.por_dar, []
+        self.avisos += dados
+        return "dono", len(dados)
 
 
 def _referencia_mostrada(numero: str) -> str:
@@ -236,6 +242,8 @@ class TestOCircuitoComOAgr(ComEncomendas):
 
     def _limpar_o_circuito(self) -> None:
         """O que a limpeza da base nao conhece. As encomendas que transitaram ficam."""
+        # A lapide de uma fusao prende o contacto que ficou (`contacts_merged_fk`).
+        factories.desfazer_fusoes(self.semente, self.tenant)
         for tabela in (
             "agent_replies", "events_dlq", "events_consumed", "events_outbox", "events_log",
             "evt_agregado_seq", "payment_charges", "payment_accounts",
@@ -416,6 +424,30 @@ class TestOCircuitoComOAgr(ComEncomendas):
         # A DLQ a zero, e uma marca do Vendedor por evento.
         self.assertEqual(self._contar("events_dlq"), 0)
         self.assertEqual(self._contar("events_consumed", "AND consumer = %s", (CONSUMIDOR,)), 3)
+
+    def test_um_contacto_que_se_fundiu_noutro_recebe_o_aviso_na_conversa_de_agora(self) -> None:
+        """KAM-482: a encomenda fica com o contacto antigo e a conversa passa para o que ficou."""
+        valor = 2_450_000
+        encomenda = self._encomenda(valor)
+        self._cobranca(encomenda, valor, "999000482", "emitida", 1)
+        self.levar_a(self.tenant, encomenda, "aguarda_pagamento")
+        ficou = self.criar_contacto(self.tenant)
+        self.semente.execute(
+            "UPDATE platform.conversations SET contact_id = %s WHERE tenant_id = %s RETURNING id::text",
+            (ficou, self.tenant),
+        )
+        [(conversa,)] = self.semente.fetchall()
+        factories.fundir_contacto(self.semente, self.tenant, self.contacto, ficou)
+        referencia = self._referencia_emitida(encomenda, "999000482", valor)
+        self.assertEqual(self._entregar(self._consumidor(), referencia), "aplicado")
+        self.semente.execute(
+            "SELECT contact_id::text, conversation_id::text FROM platform.agent_replies WHERE tenant_id = %s",
+            (self.tenant,),
+        )
+        self.assertEqual([tuple(l) for l in self.semente.fetchall()], [(ficou, conversa)])
+        # A conversa compara este contacto com o dela antes de repetir os dados para pagar.
+        lida = EncomendaPeloCom(self.com).ler(tenant_id=self.tenant, order_id=encomenda, event_id="ensaio")
+        self.assertEqual(lida.contact_id, ficou)
 
     def test_a_listagem_diz_o_prazo_terminado_e_nunca_em_numerario(self) -> None:
         """KAM-471: conta a ultima cobranca, e so com a encomenda por pagar."""

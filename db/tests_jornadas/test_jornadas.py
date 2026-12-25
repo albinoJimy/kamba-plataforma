@@ -16,6 +16,7 @@ import unittest
 import uuid
 
 from tests_jornadas.invariantes import ERRO_DO_ARNES, Cliente, InvarianteViolada, defeito, esperar
+from tests_jornadas.partes import parte
 from tests_jornadas.pilha import TEMPLATE_DE_RETOMA, TEXTO_DO_AVISO, parar_a_pilha, pilha
 
 import semente_dev as semente
@@ -41,6 +42,11 @@ PROMESSA_DAS_ALTERNATIVAS = "escrever-me outra vez por aqui"
 
 #: O contador da saida que leva a desistencia e a janela fechada (`outbound/metricas.ts`).
 CONTADOR_DA_SAIDA = "outbound_window_closed_total"
+
+
+def load_tests(_carregador, ensaios, _padrao):
+    """Na parte 2 do G1 nao ha jornadas, nem a pilha delas."""
+    return unittest.TestSuite() if parte() == "2" else ensaios
 
 
 def setUpModule() -> None:  # noqa: N802
