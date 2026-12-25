@@ -93,6 +93,23 @@ SQL_LER_CONHECIDOS: Final = """
 """
 
 
+#: A marca do indice do tenant do contexto (KAM-386): muda quando se escreve ou se retira um documento.
+#: `atualizado_at` e a hora do inicio da transaccao que escreveu: uma que comece antes de outra e
+#: acabe depois nao muda a marca, e para essa fica o TTL.
+SQL_LER_MARCA_DO_INDICE: Final = """
+  SELECT count(*) AS documentos, max(d.atualizado_at) AS ultimo
+    FROM idx.search_doc d
+   WHERE d.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
+"""
+
+
+#: Sem isto, com 5 000 produtos, 400 dos 500 ms da leitura do vocabulario eram o JIT a compilar uma
+#: consulta que corre em 100, e uma loja a importar produtos pagava-os a cada pesquisa. So nesta transaccao.
+SQL_SEM_JIT: Final = """
+  SELECT set_config('jit', 'off', true)
+"""
+
+
 @dataclass(frozen=True)
 class Versoes:
     """As duas versoes do `idx.norm_versao` (ver a nota do modulo)."""
@@ -137,7 +154,8 @@ def ler_vocabulario(bd: Any) -> Vocabulario:
 
 #: O TTL do *cache*, em segundos. **Proposta**: o vocabulario muda com o
 #: catalogo e nao com a versao, e 60 s e o atraso com que um produto novo passa
-#: a corrigir *typos*. O lexico e invalidado pela versao, nao pelo TTL.
+#: a corrigir *typos*. O lexico e invalidado pela versao, nao pelo TTL. Com os filtros do pedido
+#: (KAM-386) o indice mudado invalida tudo: um valor que o *cache* nao conhece nao filtra.
 TTL_DO_CACHE_S: Final = 60.0
 
 #: Quantos tenants o *cache* guarda. **Proposta**: o Piloto tem dezenas.
@@ -151,6 +169,7 @@ class _Entrada:
     vocabulario: Vocabulario
     lido_em: float
     conhecidos: Conhecidos | None = None
+    marca: tuple[Any, ...] | None = None
 
 
 class Cache:
@@ -159,6 +178,10 @@ class Cache:
     Cada leitura paga **uma** consulta (as versoes); o lexico e o vocabulario so
     se releem quando a versao muda ou o TTL passa. O relogio entra por
     parametro, para o ensaio o controlar.
+
+    Com `a_par_do_indice` (os filtros do KAM-386) paga outra consulta, a marca do indice, e rele
+    tudo quando ela muda. Sem isto, o que o dono acabava de escrever na ficha ficava ate 60 s por
+    encontrar, com o documento ja no indice.
     """
 
     def __init__(
@@ -170,18 +193,32 @@ class Cache:
         self._relogio = relogio
         self._por_tenant: dict[str, _Entrada] = {}
 
-    def entradas(self, cursor: Any, tenant_id: object) -> tuple[Lexico, Vocabulario]:
+    def entradas(
+        self, cursor: Any, tenant_id: object, *, a_par_do_indice: bool = False
+    ) -> tuple[Lexico, Vocabulario]:
         """O lexico e o vocabulario do tenant, do *cache* ou da base."""
         chave = str(tenant_id)
         versao = ler_versoes(cursor).versao
+        # A marca le-se antes do vocabulario: um documento escrito pelo meio rele-se na proxima.
+        marca = (
+            tuple(consultar(cursor, SQL_LER_MARCA_DO_INDICE)[0].values()) if a_par_do_indice else None
+        )
         agora = self._relogio()
         entrada = self._por_tenant.get(chave)
-        if entrada is None or entrada.versao != versao or agora - entrada.lido_em > self._ttl_s:
+        if (
+            entrada is None
+            or entrada.versao != versao
+            or agora - entrada.lido_em > self._ttl_s
+            or (a_par_do_indice and entrada.marca != marca)
+        ):
+            if a_par_do_indice:
+                consultar(cursor, SQL_SEM_JIT)
             entrada = _Entrada(
                 versao=versao,
                 lexico=ler_lexico(cursor, tenant_id, versao),
                 vocabulario=ler_vocabulario(cursor),
                 lido_em=agora,
+                marca=marca,
             )
             self._por_tenant.pop(chave, None)
             self._por_tenant[chave] = entrada
