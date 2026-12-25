@@ -27,6 +27,7 @@ import ligacao as ligacao_mod
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
 from kamba_agr.tls import segunda_pessoa as sp  # noqa: E402
+from tests import factories
 from tests_agr.test_pagamento_manual import _ComConversaDoDono
 from tests_pagamentos.base import VALOR
 
@@ -44,6 +45,8 @@ class Mensagem:
 
 class _ComDuasPessoas(_ComConversaDoDono):
     """Uma transferencia um centimo acima do limiar, e as duas conversas com a janela aberta."""
+
+    incompletos = False
 
     def setUp(self) -> None:
         super().setUp()
@@ -84,7 +87,7 @@ class _ComDuasPessoas(_ComConversaDoDono):
             )
         return sp.confirmar_pelo_dono(
             self.app, self.tenant, self.dono, pendente, f"wamid.{uuid.uuid4().hex}", valor, self.agora,
-            numerario_ligado=True,
+            numerario_ligado=True, incompletos=self.incompletos,
         )
 
     def primeira(self) -> pm.Confirmacao:
@@ -96,7 +99,9 @@ class _ComDuasPessoas(_ComConversaDoDono):
         if contacto not in self.conversas:
             self.conversas[contacto] = self.conversa(contacto)
         mensagem = Mensagem(self.tenant, contacto, self.conversas[contacto], msg or f"wamid.{uuid.uuid4().hex}")
-        return sp.tratar(ligacao or self.app, mensagem, texto, self.agora, numerario_ligado=True)
+        return sp.tratar(
+            ligacao or self.app, mensagem, texto, self.agora, numerario_ligado=True, incompletos=self.incompletos
+        )
 
     def estado(self, cobranca: str | None = None) -> str:
         self.semente.execute(
@@ -161,6 +166,20 @@ class TestASegundaPessoaConfirma(_ComDuasPessoas):
             self.assertEqual((outra.decisao, outra.segunda), ("exige_segunda", sp.AVISADA))
         self.assertEqual(self.estado(), "pendente_confirmacao")
         self.assertEqual(self.dito(self.segundo, sp.PEDIDO_A_SEGUNDA), 1, "um aviso por dia")
+        self.assertTrue(self.escreve(f"{self.numero} {KZ}"))
+        self.assertEqual(self.estado(), "paga")
+
+    def test_com_os_incompletos_o_dono_corrige_o_valor_que_escreveu_a_mais(self) -> None:
+        """KAM-403. Sem isto, a segunda pessoa so fechava o pedido repetindo o engano dele."""
+        self.incompletos = True
+        self._declarar("wamid.paguei")
+        self.assertEqual(self.dono_confirma(VALOR + 100).decisao, "rejeita")
+        self.assertEqual(self.dono_confirma(VALOR + 100).segunda, sp.AVISADA)
+        self.assertTrue(self.escreve(f"{self.numero} {KZ}"))
+        self.assertEqual(self.estado(), "pendente_confirmacao", "o valor dela nao e o que ele disse")
+        self.assertEqual(self.dono_confirma().segunda, sp.AVISADA)
+        self.assertEqual(self.dono_confirma().decisao, "exige_segunda", "repetir continua a nao confirmar")
+        self.assertEqual(self.estado(), "pendente_confirmacao")
         self.assertTrue(self.escreve(f"{self.numero} {KZ}"))
         self.assertEqual(self.estado(), "paga")
 
@@ -333,6 +352,21 @@ class TestQuemNaoConfirma(_ComDuasPessoas):
         self.assertTrue(self.escreve(f"{numero} {KZ}", comprou))
         self.assertEqual(self.dito(comprou, sp.NAO_ESPERA, numero), 1)
         self.assertEqual((self.estado(cobranca), self.fases(cobranca)), ("pendente_confirmacao", antes))
+
+    def test_quem_comprou_com_a_ficha_que_se_fundiu_na_dela_tambem_nao(self) -> None:
+        """KAM-482: o pedido diz a ficha antiga, e a segunda pessoa e quem comprou."""
+        self.addCleanup(factories.desfazer_fusoes, self.semente, self.tenant)
+        cobranca, numero = self.em_numerario()
+        self.semente.execute(
+            "SELECT contact_id::text FROM platform.orders_mirror WHERE tenant_id = %s AND numero_publico = %s",
+            (self.tenant, numero),
+        )
+        factories.fundir_contacto(self.semente, self.tenant, self.semente.fetchone()[0], self.segundo)
+        self.dono_confirma(pendente=pm.numerario_do_pedido(self.app, self.tenant, self.dono, numero).pendente)
+        self.assertEqual(self.dito(self.segundo, sp.PEDIDO_A_SEGUNDA_EM_NUMERARIO, numero), 0)
+        self.assertTrue(self.escreve(f"{numero} {KZ}", self.segundo))
+        self.assertEqual(self.dito(self.segundo, sp.NAO_ESPERA, numero), 1)
+        self.assertEqual(self.estado(cobranca), "pendente_confirmacao")
 
     def test_antes_de_o_dono_confirmar_nao_ha_nada_a_confirmar(self) -> None:
         self._declarar("wamid.paguei")

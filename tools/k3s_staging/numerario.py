@@ -56,15 +56,20 @@ def esperar_pela_ultima(cliente, certa):
 
 
 def encomendar_em_numerario(cliente, quantas):
+    anterior = (a_ultima(cliente) or [None])[0]
     r = ate_ao_resumo(cliente)
     antes = um("/*q:relogio*/ SELECT clock_timestamp();")
     r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
     toques = [i for i in ids_de(r, "meio:") if i.split(":")[1] == "numerario_loja"]
     exigir("a pergunta %d" % quantas, len(toques) == 1, "nao ofereceu o numerario", reply_id=r["id"])
     tocar_no_id(cliente, toques[0])
-    certa, vista = esperar_pela_ultima(cliente, lambda v: v[4] == "emitida")
+    # A cobranca nasce por evento, depois da encomenda: ate la, a ultima com cobranca e a anterior, ja `emitida`.
+    certa, vista = esperar_pela_ultima(cliente, lambda v: v[0] != anterior and v[4] == "emitida")
     exigir("em numerario %d" % quantas, certa and encomendas(cliente) == quantas,
            "nao ficou uma encomenda nova com a cobranca emitida", encomenda=vista)
+    # As instrucoes saem por evento, depois da resposta: a chegarem na compra seguinte, passavam pela pergunta dela.
+    exigir("as instrucoes %d" % quantas, bool(saida_com(cliente, "na loja, quando for levantar", antes)),
+           "as instrucoes do numerario nao sairam", encomenda=vista)
     return vista, antes
 
 

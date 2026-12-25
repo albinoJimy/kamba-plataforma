@@ -3,8 +3,9 @@
     python -m k3s_staging --root .. lote --medicoes carrinho,stock,entregas --ambiente staging --ssh <no> --chave <chave>
 
 Reserva `staging` uma vez (KAM-468) e corre cada medicao como se corre sozinha, noutro processo e com `--reserva`. Uma
-medicao vermelha nao pára as outras. **Pára** o que torna as seguintes sem sentido: a reserva perdida, outro codigo
-instalado, uma limpeza que falhou, ou uma medicao de que nao se viu o fim. O que ficou por correr diz-se `não correu`, e o
+medicao vermelha nao pára as outras. Antes de cada uma, o stock da loja de ensaio volta a ter folga (KAM-486). **Pára** o que
+torna as seguintes sem sentido: a reserva perdida, outro codigo instalado, o stock por repor, uma limpeza que falhou, ou uma
+medicao de que nao se viu o fim. O que ficou por correr diz-se `não correu`, e o
 comando sai com erro.
 
 O relatorio leva so o que esta em `Linha`: nada do que as medicoes imprimem passa para la, porque pode trazer ids de clientes.
@@ -22,7 +23,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import aplicar, reserva, reserva_cli, valores
+from . import aplicar, reposicao, reserva, reserva_cli, valores
 
 PASSOU, FALHOU, NAO_CORREU = "passou", "falhou", "não correu"
 NAO_SE_SABE = "não se sabe"
@@ -93,7 +94,8 @@ def nomes(pedido: str, conhecidas: frozenset[str]) -> list[str]:
 
 
 def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[..., dict] = reserva_cli.pedir,
-            correr_uma: Callable[..., tuple[int, str]] = correr_uma, relogio: Callable[[], float] = time.monotonic) -> int:
+            correr_uma: Callable[..., tuple[int, str]] = correr_uma, relogio: Callable[[], float] = time.monotonic,
+            repor: Callable[..., list[str]] = reposicao.repor) -> int:
     linhas = [Linha(n) for n in nomes(opcoes.medicoes, conhecidas)]
     transporte, kubectl = reserva_cli._no(opcoes)
     dono = reserva_cli.novo_id()
@@ -113,6 +115,13 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
             if not agora["ok"] or agora["instalado"] != antes:
                 fecho = "Parou: " + ("o que está instalado mudou." if agora["ok"] else "a reserva perdeu-se.")
                 break
+            try:
+                subiram = repor(raiz, opcoes)
+            except (aplicar.Recusado, OSError) as erro:
+                print(f"lote: {erro}", file=sys.stderr, flush=True)
+                fecho = f"Parou: o stock da loja de teste não ficou reposto antes de `{linha.medicao}`."
+                break
+            print(f"lote: stock reposto em {', '.join(subiram) or 'nenhum artigo, todos tinham folga'}", flush=True)
             linha.comecou = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
             linha.resultado, linha.limpeza = FALHOU, NAO_SE_SABE
             print(f"lote: {linha.medicao}", flush=True)

@@ -161,7 +161,7 @@ def medir_os_lembretes():
         ler = lambda: sql("/*q:enviado*/ SELECT id, state, coalesce(error_code::text, '') FROM platform.outbound_messages "
                           "WHERE contact_id = '%s' AND idempotency_key LIKE '%s%%';" % (cliente.contacto, chave))
         servem = lambda l: l[1] in ("delivered", "read") if TELEFONE else de(l) in FINAIS
-        esperar(lambda: [l for l in ler() if servem(l)])
+        esperar(lambda: [l for l in ler() if servem(l)], 300 if TELEFONE else PRAZO)  # um telefone pode estar sem rede
         linhas = ler()
         exigir("entregue no telefone, uma vez" if TELEFONE else "chega a Meta uma vez", len(linhas) == 1 and servem(linhas[0]), "nao chegou, ou chegou mais do que uma vez",
                chave=chave, saida=[{"outbound_id": l[0], "estado": l[1], "codigo": l[2] or None, "desfecho": de(l)} for l in linhas])

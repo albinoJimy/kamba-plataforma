@@ -105,6 +105,25 @@ describe("mudanca: anula a primeira e emite a segunda, com uma so activa", () =>
     assert.deepEqual(cobrancas(m).map((c) => [c.estado, c.metodo]), [["cancelada", "manual"], ["emitida", "referencia"]]);
   });
 
+  it("com uma parte ja recebida pela loja nao se anula, nem se ela chega a meio (KAM-403)", async () => {
+    m = await montar({ manual: {}, meio: "transferencia" });
+    await emitir(m);
+    const [cobranca] = cobrancas(m);
+    assert.ok(cobranca !== undefined);
+    escolher(m, "numerario_loja");
+    // A meio: a primeira pergunta diz que nao, e a da transaccao que anula diz que sim.
+    const { comRecebido } = m.base;
+    const perguntas = [false, true];
+    const has = comRecebido.has.bind(comRecebido);
+    comRecebido.has = () => perguntas.shift() ?? true;
+    await assert.rejects(mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m)), /uma parte/);
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"]);
+    comRecebido.has = has;
+    comRecebido.add(cobranca.id);
+    assert.deepEqual(await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m)), { tipo: "nada", motivo: "nao_mudavel" });
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["emitida"]);
+  });
+
   it("o mesmo evento outra vez nao muda nada, e o mesmo meio tambem nao", async () => {
     m = await montar({ manual: {}, meio: "transferencia" });
     await emitir(m);

@@ -317,6 +317,9 @@ class TestOPrivilegio(ComNumerario):
         saida = alembic("downgrade", "0115")
         self.assertNotEqual(saida.returncode, 0)
         self.assertIn("por concluir", saida.stdout + saida.stderr)
+        # As revisoes acima da que recusa ja desceram: a limpeza le tabelas delas.
+        saida = alembic("upgrade", "head")
+        self.assertEqual(saida.returncode, 0, saida.stdout + saida.stderr)
         # Concluida, a guarda ja nao prende as bases dos ensaios seguintes.
         self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[0], "paga")
         self.confirmar(self.cursor, self.tenant)

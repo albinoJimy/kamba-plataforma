@@ -1803,6 +1803,42 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: Os pedidos da segunda pessoa (KAM-433). O painel (`kamba_identity`) le, e abre e cancela por
+#: funcao. **O `kamba_app` nao tem nada**: so diz, por funcao, que contacto escreveu o codigo.
+ESPERADO_POR_TABELA.update(
+    {
+        "payment_confirmer_requests": {
+            "kamba_app": set(),
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": {"SELECT"},
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
+#: O que a operacao decidiu de um pagamento retido (KAM-433). O lote e a auditoria so leem:
+#: escreve a `retido_decidir`, e ninguem muda nem apaga.
+ESPERADO_POR_TABELA.update(
+    {
+        "retained_payment_reviews": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: Os avisos guardados (KAM-475). **Da aplicacao**, por coluna. O `kamba_batch` so le o
 #: `tenant_id` do `DELETE` da purga.
 ESPERADO_POR_TABELA.update(
@@ -2878,6 +2914,13 @@ COLUNAS_POR_PAPEL = {
     ("kamba_batch", "reminders", "SELECT"): {
         "reminder_id", "tenant_id", "tipo", "referencia_id", "estado", "proxima_at",
     },
+    # KAM-433 (revisao da segunda pessoa). O painel so le: com `INSERT` ou `UPDATE` nos pedidos
+    # escolhia o prazo e o estado, e na `payment_confirmers` registava sem espera.
+    ("kamba_batch", "payment_confirmer_requests", "SELECT"): {"id", "tenant_id", "estado", "prazo"},
+    ("kamba_batch", "payment_confirmer_requests", "UPDATE"): {"estado", "decidido_at"},
+    ("kamba_identity", "payment_confirmers", "SELECT"): {
+        "tenant_id", "contact_id", "papel", "pode_segunda_aprovacao", "ativo", "criado_at",
+    },
     # KAM-393 (revisao dos carrinhos guardados). De quem e o carrinho nao muda.
     ("kamba_app", "saved_carts", "INSERT"): {
         "tenant_id", "contact_id", "draft_id", "linhas", "total_minor", "expira_at",
@@ -2889,9 +2932,11 @@ COLUNAS_POR_PAPEL = {
     # KAM-475 (revisao dos avisos guardados). De quem e o aviso, e de que evento, nao muda.
     ("kamba_app", "held_notices", "INSERT"): {
         "tenant_id", "consumer", "event_id", "destinatario", "tipo", "order_id", "contact_id", "conversation_id",
-        "estado", "motivo", "supressoes",
+        "estado", "motivo", "supressoes", "sai_apos",
     },
-    ("kamba_app", "held_notices", "UPDATE"): {"estado", "motivo", "supressoes", "nota_at", "mudado_at"},
+    ("kamba_app", "held_notices", "UPDATE"): {
+        "estado", "motivo", "supressoes", "nota_at", "mudado_at", "sai_apos", "junto_a",
+    },
     ("kamba_batch", "held_notices", "SELECT"): {"tenant_id"},
     # KAM-406 (revisao da preparacao da encomenda). O prazo e de quem e a encomenda nao mudam,
     # e do registo so se acrescenta.
@@ -3630,6 +3675,10 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "reminders",
     # KAM-393: um `GRANT UPDATE (contact_id)` a mais dava o carrinho de um cliente a outro.
     "saved_carts",
+    # KAM-433: um `GRANT UPDATE (prazo)` a mais deixava o painel encurtar as 72 h.
+    "payment_confirmer_requests",
+    # KAM-433: um `GRANT INSERT (operador)` a mais dava ao lote a aprovacao da outra pessoa.
+    "retained_payment_reviews",
     # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
     "contact_details",
     # KAM-406: um `GRANT UPDATE (order_id)` a mais dava a preparacao de uma encomenda a outra.
@@ -4278,6 +4327,15 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.churn_dono_at": {"kamba_batch"},
     "platform.churn_sinais": {"kamba_batch"},
     "platform.commission_accrual_verificar": set(),
+    # KAM-433: a prova e o aviso sao do AGR, o registo do lote, e o pedido e a retirada do painel.
+    "platform.confirmador_avisado": {"kamba_app"},
+    "platform.confirmador_cancelar": {"kamba_identity"},
+    "platform.confirmador_do_dono": {"kamba_batch"},
+    "platform.confirmador_pedir": {"kamba_identity"},
+    "platform.confirmador_por_avisar": {"kamba_app"},
+    "platform.confirmador_provar": {"kamba_app"},
+    "platform.confirmador_registar": {"kamba_batch"},
+    "platform.confirmador_retirar": {"kamba_identity"},
     "platform.contact_xtenant_esquecer": set(),
     "platform.contact_xtenant_purgar": {"kamba_batch"},
     "platform.content_items_transicao": set(),
@@ -4320,6 +4378,16 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.next_state": {"kamba_app", "kamba_batch"},
     "platform.numerario_receber": {"kamba_app"},
     "platform.cobranca_manual_em_conversa": {"kamba_pay_encomendas"},
+    # KAM-403 (revisao dos pagamentos incompletos): o canal recebe e recusa, o `pay` so pergunta.
+    # KAM-433: so a operacao, pelo papel do lote.
+    "platform.pagamentos_retidos": {"kamba_batch"},
+    "platform.retido_decidir": {"kamba_batch"},
+    "platform.pagamento_manual_receber": {"kamba_app"},
+    "platform.pagamento_manual_recusar": {"kamba_app"},
+    "platform.confirmacao_manual_por_responder": {"kamba_pay_encomendas"},
+    "platform.confirmacao_manual_sem_resposta": {"kamba_pay_encomendas"},
+    "platform.cobranca_com_recebido": {"kamba_pay_encomendas"},
+    "platform.cobranca_situacao": {"kamba_app"},
     "platform.oferta_publicavel": {"kamba_app", "kamba_batch"},
     # KAM-339 (0102): o painel consome a ligacao e grava a marca de acerto.
     "platform.offboarding_acertar": {"kamba_app"},

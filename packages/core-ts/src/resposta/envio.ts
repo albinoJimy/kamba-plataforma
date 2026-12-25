@@ -65,6 +65,7 @@ import { comTenant } from "../tenant_guard/index.ts";
 import { CanalSemCredencialError, type ClienteDoCanal } from "./credencial.ts";
 import type { EnviarResposta } from "./efeito.ts";
 import type { MarcasPorGravar } from "./marcas.ts";
+import { comAMorada, type LerMoradaDoResumo } from "./morada.ts";
 import { comONome, type LerNome } from "./nome.ts";
 
 /** A ligação de um envio: o `ClienteSql` do Outbound. */
@@ -170,6 +171,8 @@ export interface OpcoesDoEnvio {
   readonly destinatario: ObterDestinatario;
   /** Quem troca a marca do nome (`./nome.ts`, KAM-398). Sem ele, o texto sai como veio. */
   readonly nome?: LerNome;
+  /** Quem troca a marca da morada (`./morada.ts`, KAM-398). Sem ele, o texto sai como veio. */
+  readonly morada?: LerMoradaDoResumo;
   readonly limites?: Limites;
   readonly metricas?: MetricasDaSaida;
   readonly metricasDosModos?: MetricasDosModos;
@@ -195,10 +198,10 @@ export function envioPeloSaida(o: OpcoesDoEnvio): EnviarResposta {
       const meta = await o.meta(ligacao, pedido);
       const para = await o.destinatario(pedido.tenantId, pedido.contactId);
       const lerNome = o.nome;
-      const corpo =
-        lerNome === undefined
-          ? pedido.corpo
-          : await comONome(pedido.corpo, () => lerNome(pedido.tenantId, pedido.contactId));
+      const lerMorada = o.morada;
+      let corpo = pedido.corpo;
+      if (lerNome !== undefined) corpo = await comONome(corpo, () => lerNome(pedido.tenantId, pedido.contactId));
+      if (lerMorada !== undefined) corpo = await comAMorada(corpo, () => lerMorada(pedido.tenantId, pedido.contactId));
       const guarda = criarGuarda({
         comTenant: (tenantId, trabalho) =>
           comTenant(ligacao, tenantId, () =>

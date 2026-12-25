@@ -25,9 +25,12 @@ from kamba_agr.eventos import guardados as g  # noqa: E402
 from kamba_agr.eventos import turnos  # noqa: E402
 from kamba_agr.eventos.consumo import LigacaoDoConsumo  # noqa: E402
 from kamba_agr.eventos.envelope import ler_envelope  # noqa: E402
+from kamba_agr.eventos.handlers import ConversaNaoEncontrada  # noqa: E402
 from kamba_core.eventos.consumo import SQL_MARCAR_CONSUMIDO  # noqa: E402
 
 CONSUMIDOR = "agr_vendedor"
+#: 11:00 em Luanda.
+DE_DIA = datetime(2026, 12, 24, 10, 0, tzinfo=timezone.utc)
 
 
 class TestGuardadosNaBase(ComAgr):
@@ -79,7 +82,10 @@ class TestGuardadosNaBase(ComAgr):
         self.app.commit() if confirmar else self.app.rollback()
         return resultado
 
-    def guardar(self, envelope, conversa: Conversa | None = None, *, confirmar: bool = True) -> None:
+    def guardar(
+        self, envelope, conversa: Conversa | None = None, *, confirmar: bool = True, modo: str = "humano",
+        agora: datetime = DE_DIA,
+    ) -> None:
         c = conversa or self.conversa
 
         def trabalho(cursor) -> None:
@@ -89,7 +95,7 @@ class TestGuardadosNaBase(ComAgr):
             )
             g.guardar(
                 LigacaoDoConsumo(self.app), consumidor=CONSUMIDOR, envelope=envelope, contact_id=c.contact_id,
-                conversa=turnos.Conversa(c.conversation_id, "humano", False),
+                conversa=turnos.Conversa(c.conversation_id, modo, False), agora=agora,
             )
 
         self.na_app(c.tenant_id, trabalho, confirmar=confirmar)
@@ -186,6 +192,89 @@ class TestGuardadosNaBase(ComAgr):
                 ("guardado", "modo_humano"),
             ],
         )
+
+    def test_um_expirado_leva_a_hora_de_sair_e_conta_o_que_falta(self) -> None:
+        envelope = self.evento(self.conversa, "order.expired")
+        self.guardar(envelope, modo="bot", agora=datetime.now(timezone.utc).replace(microsecond=0))
+        [aviso] = self.ler()
+        self.assertEqual([l[1] for l in self.linhas()], ["guardado"])
+        self.assertGreater(aviso.falta_s, 0)
+        # Um pago guardado nao tem hora: sai logo que a conversa voltar.
+        self.guardar(self.evento(self.conversa))
+        self.assertEqual([a.falta_s is None for a in self.ler()], [False, True])
+
+    def test_os_que_saem_juntos_e_os_que_esperam_pela_manha(self) -> None:
+        leva, junto, espera = (self.evento(self.conversa, "order.expired") for _ in range(3))
+        for envelope in (leva, junto, espera):
+            self.guardar(envelope, modo="bot")
+        #: Um passo antigo do pedido que vai junto: a mensagem do fim torna-o escusado.
+        pronto = self.evento(self.conversa, "order.preparation_changed", junto.payload["order_id"])
+        self.guardar(pronto)
+        do_junto = next(a for a in self.ler() if a.event_id == junto.id)
+        de_noite = datetime(2026, 12, 24, 21, 0, tzinfo=timezone.utc)
+
+        def trabalho(_c) -> None:
+            comum = {"consumidor": CONSUMIDOR, "tenant_id": self.conversa.tenant_id}
+            bd = LigacaoDoConsumo(self.app)
+            g.juntar(bd, aviso=do_junto, junto_a=leva.id, **comum)
+            g.esperar_pela_manha(bd, event_ids=[espera.id], agora=de_noite, **comum)
+
+        self.na_app(self.conversa.tenant_id, trabalho)
+        self.semente.execute(
+            "SELECT event_id::text, estado, motivo, junto_a::text, sai_apos FROM platform.held_notices "
+            " WHERE tenant_id = %s", (self.conversa.tenant_id,),
+        )
+        linhas = {l[0]: tuple(l[1:]) for l in self.semente.fetchall()}
+        self.assertEqual(linhas[junto.id][:3], ("enviado", "conversa_voltou", leva.id))
+        self.assertEqual(linhas[pronto.id][:2], ("calado", "substituido"))
+        self.assertEqual(
+            linhas[espera.id],
+            ("guardado", "horas_de_silencio", None, datetime(2026, 12, 25, 7, 0, tzinfo=timezone.utc)),
+        )
+
+    def test_sem_conversa_so_se_guarda_o_do_contacto_desta_loja(self) -> None:
+        """KAM-478. O contacto de outra loja levanta, e a marca do consumo nao fica."""
+        outra = self.criar_conversa()
+        envelope = self.evento(self.conversa)
+
+        def guarda(contacto: str) -> None:
+            self.na_app(
+                self.conversa.tenant_id,
+                lambda _c: g.sem_conversa(
+                    LigacaoDoConsumo(self.app), consumidor=CONSUMIDOR, envelope=envelope, contact_id=contacto
+                ),
+            )
+
+        with self.assertRaises(ConversaNaoEncontrada):
+            guarda(outra.contact_id)
+        # Nem o que se fundiu noutro: esse tem conversa, e e a do que ficou.
+        self.semente.execute(
+            "INSERT INTO platform.contacts (tenant_id, merged_into, merged_at) VALUES (%s, %s, now()) RETURNING contact_id::text",
+            (self.conversa.tenant_id, self.conversa.contact_id),
+        )
+        with self.assertRaises(ConversaNaoEncontrada):
+            guarda(self.semente.fetchone()[0])
+        self.assertEqual(self.linhas(), [])
+        for _ in range(2):
+            guarda(self.conversa.contact_id)
+        self.assertEqual(self.linhas(), [(envelope.id, "por_avisar", "sem_conversa", False)])
+        # Escreveu depois, e um aviso mais novo do mesmo pedido saiu: o antigo cala-se.
+        self.na_app(
+            self.conversa.tenant_id,
+            lambda _c: g.saiu(
+                LigacaoDoConsumo(self.app), consumidor=CONSUMIDOR, tenant_id=self.conversa.tenant_id,
+                event_id=str(uuid.uuid4()), tipo="order.paid", order_id=envelope.payload["order_id"],
+            ),
+        )
+        self.assertEqual(self.linhas(), [(envelope.id, "calado", "substituido", False)])
+        # E a base nao aceita um aviso a espera de uma conversa que nao ha.
+        with self.assertRaises(Exception):
+            self.na_app(
+                self.conversa.tenant_id,
+                lambda cursor: cursor.execute(
+                    "UPDATE platform.held_notices SET estado = 'guardado' WHERE event_id = %s", (envelope.id,)
+                ),
+            )
 
     def test_um_pago_nao_apaga_o_pronto_por_avisar_e_uma_fusao_nao_perde_o_guardado(self) -> None:
         pedido = str(uuid.uuid4())

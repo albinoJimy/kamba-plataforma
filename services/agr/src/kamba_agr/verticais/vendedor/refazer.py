@@ -11,11 +11,11 @@ Um carrinho que ja esteja a espera nunca se troca calado pelo pedido antigo: fic
 from __future__ import annotations
 
 import asyncio
-import re
 from collections.abc import Mapping
-from typing import Any, Final
+from typing import Any
 
 from ...encomenda_expirada import JaNaoExpirada
+from ...escolhas import REFAZER
 from ...saida import PREFIXO_DE_REFAZER
 from ...validador.render import Oferta
 from .apoio import Dependencias, _avisos_com, _mensagens_deste_turno
@@ -33,15 +33,6 @@ from .arestas import (
 from .leitura import sem_acento_minusculo
 
 
-#: «refazer o pedido», «quero refazer a encomenda», «refaz». So o verbo: «ainda quero o pedido»
-#: tanto pode ser o que expirou como o que esta por pagar.
-_REFAZER: Final = re.compile(
-    r"^\W*(?:(?:quero|queria|gostava de|pode|podem|podes|posso|sim|ola|por favor|entao)\W+)*"
-    r"refa(?:zer|z|ca|cam|zem)(?:-o|-me)?(?:\W+(?:o|a|esse|essa|este|esta|meu|minha|me|mesmo|mesma|ultimo|ultima"
-    r"|pedido|encomenda|compra|que|expirou|por|favor|pfv|outra|vez))*\W*$"
-)
-
-
 async def pedido_a_refazer(
     deps: Dependencias, estado: Mapping[str, Any], aberta: Any
 ) -> str | None:
@@ -52,7 +43,7 @@ async def pedido_a_refazer(
     """
     if not deps.revisao or not deps.varias_linhas or deps.encomendas_expiradas is None:
         return None
-    if not any(_REFAZER.match(sem_acento_minusculo(t)) for t in _mensagens_deste_turno(estado)):
+    if not any(REFAZER.match(sem_acento_minusculo(t)) for t in _mensagens_deste_turno(estado)):
         return None
     if aberta is not None and any(o.id.startswith(PREFIXO_DE_REFAZER) for o in aberta.opcoes):
         return None

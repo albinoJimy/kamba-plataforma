@@ -5,11 +5,12 @@ no fim. **Sobe o preco do `stg-cabo` em 100 Kz enquanto corre** (cerca de um min
 
 1. a flag do carrinho esta ligada no AGR, e o cliente junta duas linhas;
 2. «Alterar» e «Carrinho» (ou «Mudar carrinho», sem a flag do KAM-398), «Tirar um artigo», e a escolha do carregador na lista: fica so o cabo;
-3. o dono muda o preco; o «Confirmar» que o cliente ja tinha nao encomenda: diz o preco novo e da outro botao;
-4. o «Confirmar» velho outra vez: recusado, e continua a nao haver encomenda.
+3. o cliente manda uma imagem (KAM-481): pede-se que escreva, e os dois cabos nao passam a quatro, que o total do passo 4 diria;
+4. o dono muda o preco; o «Confirmar» que o cliente ja tinha nao encomenda: diz o preco novo e da outro botao;
+5. o «Confirmar» velho outra vez: recusado, e continua a nao haver encomenda.
 
 **Limites.** O «Confirmar» do preco novo nao se toca, para nao criar uma encomenda: que ele encomenda mede-se na primeira
-volta do telefone (`docs/evidencia/KAM-392.md`) e no gate 4. Com o defeito que aqui se procura, o passo 3 criava uma, e
+volta do telefone (`docs/evidencia/KAM-392.md`) e no gate 4. Com o defeito que aqui se procura, o passo 4 criava uma, e
 ela ficava na loja de ensaio: a medicao reprova e diz quantas.
 
 `python -m k3s_staging --root .. carrinho --ambiente staging --ssh <destino> --chave <chave>`.
@@ -121,6 +122,9 @@ def medir_o_carrinho():
     exigir("remover pela lista", "Carregador" not in r["texto"] and "Total: " + kz(2 * antes) in r["texto"] and
            "Confirmar" in r["opcoes"], "nao ficou so o cabo", reply_id=r["id"])
     velho = r
+    r = dizer(cliente, "uma imagem", {"type": "image", "image": {"id": "0", "mime_type": "image/jpeg"}})
+    exigir("a imagem nao compra", "mensagens escritas" in r["texto"] and not r["opcoes"],
+           "a imagem nao teve o pedido de escrever", reply_id=r["id"], opcoes=len(r["opcoes"]))
     try:
         gravar_preco(posto)
         r = tocar(cliente, velho, "Confirmar")

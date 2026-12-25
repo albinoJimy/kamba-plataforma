@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ... import guardas, metricas as metricas_mod
-from ...estado import ESTAGIO_INICIAL, ESTAGIOS, reiniciar, versao_lida
+from ...estado import ENTRADA_SEM_TEXTO, ESTAGIO_INICIAL, ESTAGIOS, reiniciar, versao_lida
 from ...concierge.maquina import ordinal_seguinte
 from ...degradacao import MOTIVO_DESTINO
 from ...guardas import contadores as contadores_mod
@@ -35,7 +35,7 @@ from .escolha import (
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
 )
-from .entrega import com_o_que_se_tirou, ler_a_resposta
+from .entrega import com_o_que_se_tirou, espera_localizacao, ler_a_resposta
 from .frases_do_carrinho import pedido_escrito
 from .guardado import pede_o_carrinho, resposta_ao_lembrete
 from .identificacao import fala_dos_dados, so_dados
@@ -147,6 +147,10 @@ def ingest(deps: Dependencias):
         # tao inutilizavel como a ausencia dele, e o `ESTAGIOS` e lista fechada.
         if estado.get("stage") not in ESTAGIOS:
             delta["stage"] = ESTAGIO_INICIAL
+        if estado.get("input_kind") == "location" and not espera_localizacao(
+            deps, estado, delta["turn_seq"]
+        ):
+            delta["input_kind"] = ENTRADA_SEM_TEXTO
         recusa = deps.admitir(estado)
         if recusa is not None:
             if recusa not in RECUSAS:
@@ -200,7 +204,7 @@ def stt(deps: Dependencias):
     """Linhas 5 a 7: a nota de voz. Em Fase 0 **encaminha**, nao transcreve."""
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
-        if deps.stt is None:
+        if deps.stt is None or estado.get("input_kind") == ENTRADA_SEM_TEXTO:
             # O §14: «STT indisponivel -> `ask_repeat` pedindo texto». A voz e o
             # KAM-036, e ate la este e o comportamento **declarado** — o `r_stt`
             # le isto e manda ao `ask_repeat`.

@@ -236,17 +236,29 @@ class TestDlqSemConsumo(_ComEfeitoFalso):
 
     def test_tipo_nao_subscrito_vai_a_dlq_com_o_envelope(self) -> None:
         ligacao = Ligacao()
-        resposta = ao_idx(ligacao).entregar(corpo(envelope=envelope(tipo="order.created")))
-        self.assertEqual(resposta, Resposta(200, "para_dlq"))
+        pedido = corpo(envelope=envelope(tipo="order.created"), tentativas=TENTATIVAS)
+        self.assertEqual(ao_idx(ligacao).entregar(pedido), Resposta(200, "para_dlq"))
         [linha] = ligacao.dlq()
         self.assertEqual(linha[2], "order.created")
         self.assertEqual(linha[6], MOTIVO_TIPO_DESCONHECIDO)
         self.assertEqual(json.loads(linha[5])["id"], EVENTO, "o envelope inteiro fica")
         self.assertEqual(self.efeitos, [])
 
+    def test_tipo_nao_subscrito_repete_antes_da_dlq(self) -> None:
+        """KAM-485: numa instalacao, a subscricao chega antes de quem a trata."""
+        for tentativa in range(1, TENTATIVAS):
+            with self.subTest(tentativa=tentativa):
+                ligacao = Ligacao()
+                resposta = ao_idx(ligacao).entregar(
+                    corpo(envelope=envelope(tipo="order.created"), tentativas=tentativa)
+                )
+                self.assertEqual((resposta.estado, resposta.outcome), (503, "adiado"))
+                self.assertGreater(resposta.retry_after, 0)
+                self.assertEqual(ligacao.dlq(), [])
+
     def test_a_dlq_corre_com_o_contexto_do_tenant(self) -> None:
         ligacao = Ligacao()
-        ao_idx(ligacao).entregar(corpo(envelope=envelope(tipo="order.created")))
+        ao_idx(ligacao).entregar(corpo(envelope=envelope(tipo="order.created"), tentativas=TENTATIVAS))
         indice = [s for s, _ in ligacao.instrucoes].index(SQL_ABRIR_DLQ)
         anterior_sql, anterior_p = ligacao.instrucoes[indice - 1]
         self.assertIn("set_config", anterior_sql)

@@ -30,6 +30,7 @@ import { Idempotencia, type Deduplicacao } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import { cabecalhos } from "./pagina.ts";
 import type { PontosDoPainel } from "./pontos.ts";
+import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import type { PreparacaoDoPainel } from "./preparacao.ts";
 import type { EncerramentoDoPainel, OpcoesDaTroca, TesteDoPainel } from "./rotas_conta.ts";
 import type { OpcoesDaConversa, OpcoesDaFoto } from "./rotas_conversa.ts";
@@ -43,6 +44,7 @@ import {
   type Revogacoes,
   type SessaoDoPainel,
 } from "./sessao.ts";
+import type { SegundaPessoaDoPainel } from "./segunda_pessoa.ts";
 import type { SocialDoPainel } from "./social.ts";
 import { PRECO_MAXIMO_KZ_POR_OMISSAO } from "./validacao.ts";
 import type { ZonasDoPainel } from "./zonas.ts";
@@ -83,6 +85,10 @@ export interface OpcoesDoPainel {
   readonly preparacao?: PreparacaoDoPainel | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e a rota dá 404. */
   readonly ficha?: FichaDoPainel | undefined;
+  /** KAM-434: os avisos ao dono por receber. Ausente com a flag desligada, e a página não os diz. */
+  readonly avisosAoDono?: LeitorDosAvisosAoDono | undefined;
+  /** KAM-433: quem dá a segunda confirmação. Ausente com a flag desligada, e as quatro rotas dão 404. */
+  readonly segundaPessoa?: SegundaPessoaDoPainel | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**

@@ -71,6 +71,8 @@ items:
                   value: "staging"
                 - name: "KAMBA_NUMERARIO"
                   value: "ligada"
+                - name: "KAMBA_PAGAMENTOS_INCOMPLETOS"
+                  value: "ligada"
                 - name: "KAMBA_PAY_PROXYPAY_BASE"
                   value: "https://api.sandbox.proxypay.co.ao"
                 - name: "KAMBA_PAY_PROXYPAY_ENABLED"

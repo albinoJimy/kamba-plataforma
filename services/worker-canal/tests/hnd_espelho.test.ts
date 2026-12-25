@@ -9,9 +9,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { HumanEvent } from "@kamba/core-ts/hnd";
+import { TENTATIVAS, type HumanEvent } from "@kamba/core-ts/hnd";
 import type { Pedido, Resultado } from "@kamba/core-ts/outbound";
-import { SQL_AVISOS_ESGOTADOS, SQL_PAROU_DESDE, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
+import { CanalSemCredencialError } from "@kamba/core-ts/resposta";
+import { SQL_AVISOS_ESGOTADOS, SQL_MENSAGEM_DISPENSADA, SQL_PAROU_DESDE, SQL_REPETICAO_DISPENSADA, SQL_TEXTO_VIGENTE } from "@kamba/core-ts/consentimento";
 
 import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
 import {
@@ -24,6 +25,7 @@ import {
   MSG_ASSISTENTE_FALHOU,
   MSG_SEM_PASSAGEM,
   SQL_CANAL_DA_CONVERSA,
+  aoFalharNaFila,
   SQL_MODO_DA_CONVERSA,
   SQL_PASSAGEM_DA_CONVERSA,
   SQL_PASSAGEM_EXISTE,
@@ -625,4 +627,115 @@ test("KAM-353: o /metrics do HND expoe a saida dos textos do HND (desistencias e
   const texto = await (await criarApp().request("/metrics")).text();
   assert.match(texto, /^# TYPE outbound_window_closed_total counter$/m);
   assert.match(texto, /^# TYPE reply_suppressed_total counter$/m);
+});
+
+// KAM-487: a mensagem que levantou à primeira volta pela fila, com a mesma chave.
+const DEVIDA = {
+  tenant_id: T,
+  conversation_id: V,
+  texto: MSG_HUMANO_A_CAMINHO,
+  chave: "hnd:h-1:msg",
+  handoff_id: "h-1",
+  botoes: [],
+  desde: "2026-12-25T11:19:04.000Z",
+};
+
+async function repetida(
+  dispensa: { saiu?: boolean; parou?: boolean; passou?: boolean },
+  enviar: (p: Pedido) => Promise<Resultado>,
+  carga: Record<string, unknown> = DEVIDA,
+) {
+  const linhas: { nivel: string; outcome: unknown }[] = [];
+  const valores: unknown[] = [];
+  const registar = (nivel: string) => (c: { outcome: unknown }) => linhas.push({ nivel, outcome: c.outcome });
+  const m = {
+    bd: {
+      query: async (sql: string, v: unknown[]) => {
+        if (sql === SQL_MENSAGEM_DISPENSADA) {
+          valores.push(...v);
+          return { rows: [{ saiu: false, parou: false, passou: false, ...dispensa }] };
+        }
+        return { rows: [{ channel_id: "canal", phone_number_id: "pn", contact_id: C }] };
+      },
+    },
+  };
+  const com = (async (_t: string, f: (x: never) => Promise<unknown>) => f(m as never)) as never;
+  const log = { info: registar("info"), warn: registar("warn"), error: registar("error") } as never;
+  await tratarDoEspelho("mensagem/hnd/h-1/msg", carga, com, { enviar: enviar as never, log });
+  return { linhas, valores };
+}
+
+test("a mensagem que falhou repete-se com a mesma chave (KAM-487)", async () => {
+  const pedidos: Pedido[] = [];
+  const r = await repetida({}, async (p) => {
+    pedidos.push(p);
+    return { ok: true, id: "o", wamid: "w", repetido: false } as never;
+  });
+  assert.equal(pedidos.length, 1);
+  assert.equal(pedidos[0]?.idempotencyKey, "hnd:h-1:msg");
+  assert.equal(pedidos[0]?.doBot, false);
+  assert.deepEqual(pedidos[0]?.corpo, { tipo: "texto", texto: MSG_HUMANO_A_CAMINHO });
+  assert.deepEqual(r.valores, [T, V, new Date(DEVIDA.desde), "h-1", "hnd:h-1:msg"]);
+  assert.deepEqual(r.linhas, [{ nivel: "info", outcome: "mensagem_repetida_aceite" }]);
+});
+
+test("a repeticao leva os botoes do aviso", async () => {
+  let corpo: Pedido["corpo"] | undefined;
+  await repetida({}, async (p) => ((corpo = p.corpo), { ok: true, wamid: "w", repetido: false } as never), {
+    ...DEVIDA,
+    handoff_id: null,
+    botoes: ["continuar"],
+  });
+  assert.deepEqual(corpo, { tipo: "botoes", texto: MSG_HUMANO_A_CAMINHO, botoes: [{ id: "continuar", titulo: "Continuar" }] });
+});
+
+for (const motivo of ["parou", "saiu", "passou"] as const) {
+  test(`a repeticao nao sai quando ja nao faz sentido: ${motivo} (KAM-487)`, async () => {
+    const r = await repetida({ [motivo]: true }, async () => assert.fail("nao devia enviar"));
+    assert.deepEqual(r.linhas, [{ nivel: "info", outcome: `mensagem_repetida_dispensada_${motivo}` }]);
+  });
+}
+
+test("uma linha sem wamid nao se diz que saiu, e uma recusa nao volta a fila (KAM-487)", async () => {
+  const semProva = await repetida({}, async () => ({ ok: true, id: "o", wamid: null, repetido: true }) as never);
+  assert.deepEqual(semProva.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_por_confirmar" }]);
+  const recusada = await repetida({}, async () => ({ ok: false, motivo: "WINDOW_CLOSED", codigo: null }) as never);
+  assert.deepEqual(recusada.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_recusada" }]);
+});
+
+test("uma repeticao que levanta volta a fila, e um canal sem credencial nao (KAM-487)", async () => {
+  await assert.rejects(repetida({}, async () => Promise.reject(new Error("base em baixo"))), /base em baixo/);
+  const r = await repetida({}, async () => Promise.reject(new CanalSemCredencialError("sem_segredo")));
+  assert.deepEqual(r.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_recusada" }]);
+});
+
+test("a ultima tentativa de uma mensagem deixa um erro no registo (KAM-487)", () => {
+  const linhas: unknown[] = [];
+  const anotar = (nivel: string) => (c: { outcome: string; error_code?: string }) => linhas.push([nivel, c.outcome, c.error_code]);
+  const aoFalhar = aoFalharNaFila({ warn: anotar("warn"), error: anotar("error") } as never);
+  aoFalhar("mensagem/hnd/h-1/msg", TENTATIVAS - 1, new Error("timeout exceeded when trying to connect"));
+  // O `pg-pool` da-o a uma ligacao nova que nao abre a tempo.
+  aoFalhar("mensagem/hnd/h-1/msg", 1, new Error("Connection terminated due to connection timeout"));
+  aoFalhar("mensagem/hnd/h-1/msg", TENTATIVAS, new TypeError("segredo"));
+  aoFalhar("espelho/wamid", TENTATIVAS, new Error("x"));
+  assert.deepEqual(linhas, [
+    ["warn", "espelho_tentativa_falhou", "mensagem:sem_ligacao_a_base"],
+    ["warn", "espelho_tentativa_falhou", "mensagem:sem_ligacao_a_base"],
+    ["warn", "espelho_tentativa_falhou", "mensagem:TypeError"],
+    ["error", "mensagem_esgotada", undefined],
+    ["warn", "espelho_tentativa_falhou", "espelho:Error"],
+  ]);
+});
+
+test("a repeticao larga a ligacao antes de enviar (KAM-487)", async () => {
+  let presas = 0;
+  const bd = { query: async (sql: string) => ({ rows: sql === SQL_MENSAGEM_DISPENSADA ? [] : [{ channel_id: "c", phone_number_id: "p", contact_id: C }] }) };
+  const com = (async (_t: string, f: (x: never) => Promise<unknown>) => {
+    presas += 1;
+    return f({ bd } as never).finally(() => (presas -= 1));
+  }) as never;
+  let noEnvio = -1;
+  const enviar = async () => ((noEnvio = presas), { ok: true, wamid: "w", repetido: false }) as never;
+  await tratarDoEspelho("mensagem/x", DEVIDA, com, { enviar });
+  assert.equal(noEnvio, 0);
 });

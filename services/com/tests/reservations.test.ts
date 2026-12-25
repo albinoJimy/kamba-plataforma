@@ -395,6 +395,31 @@ test("KAM-045: o SQL_RESERVAR leva o predicado aritmético no texto", () => {
   );
 });
 
+test("KAM-434: a venda diz o stock baixo quando desce do limiar e quando esgota, e só então", async () => {
+  const { r } = ofertaQueHonraOPredicado(8);
+  const ditos: [string, number][] = [];
+  const comAviso = { ...r, aoBaixar: async (sku: string, n: number) => ditos.push([sku, n]) };
+  for (const qty of [3, 1, 1, 3]) {
+    const reservada = await reserveStock(comAviso, {
+      orderId: ENCOMENDA,
+      linhas: [{ lineNo: 0, sku: "A", qty }],
+      ttlMs: TTL_OMISSAO_MS,
+    });
+    assert.equal(reservada.tipo, "ok");
+  }
+  // 8 → 5 (no limiar, não é baixo), 4 (desceu), 3 (já estava), 0 (esgotou).
+  assert.deepEqual(ditos, [["A", 4], ["A", 0]]);
+});
+
+test("KAM-434: sem quantidade declarada não há stock baixo a dizer", async () => {
+  const { r } = ofertaQueHonraOPredicado(null, 0, "a_confirmar");
+  const reservada = await reserveStock(
+    { ...r, aoBaixar: () => assert.fail("não há quantidade") },
+    { orderId: ENCOMENDA, linhas: [{ lineNo: 0, sku: "A", qty: 1 }], ttlMs: TTL_OMISSAO_MS },
+  );
+  assert.equal(reservada.tipo, "ok");
+});
+
 test("KAM-045 critério 1: sem stock, o módulo devolve OUT_OF_STOCK", async () => {
   const { r } = ofertaQueHonraOPredicado(1);
   const primeira = await reserveStock(r, {

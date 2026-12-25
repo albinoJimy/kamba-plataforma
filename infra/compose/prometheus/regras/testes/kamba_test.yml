@@ -731,6 +731,51 @@ tests:
         alertname: fila_de_mortos_por_ler
         exp_alerts: []
 
+  # KAM-433: a idade vem da base, e uma instalacao no meio nao recomeca a conta.
+  - interval: 1m
+    name: "pagamento_retido_por_decidir: passa as 4 h, TEM de disparar, e cala-se dez minutos depois de decidido"
+    input_series:
+      - series: 'manual_retido_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '14280+60x4 0x30'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: pagamento_retido_por_decidir
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: pagamento_retido_por_decidir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: pay
+            exp_annotations:
+              resumo: "Um pagamento retido por um limite espera ha mais de 4 h que a operacao o liberte ou recuse."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+      - eval_time: 20m
+        alertname: pagamento_retido_por_decidir
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: pagamentos_retidos_por_ler
+        exp_alerts: []
+
+  - interval: 1m
+    name: "pagamentos_retidos_por_ler: sem serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: pagamentos_retidos_por_ler
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: pagamentos_retidos_por_ler
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: pay
+            exp_annotations:
+              resumo: "Ninguem esta a ler os pagamentos retidos; um parado nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+
   - interval: 1m
     name: "fila_de_mortos_por_ler: sem serie, TEM de disparar"
     input_series:

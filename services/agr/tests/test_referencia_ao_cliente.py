@@ -130,7 +130,8 @@ class EncomendaFixa:
 
 def monta(
     servidor, *, encomendas, outbound=None, hnd=None, contactos=None, pagamento_depois_do_registo=False, meios=False,
-    revisao=False, passagens=None, nota=None, tabela=None,
+    revisao=False, incompletos=False, ha_outro_meio=None, passagens=None, nota=None, tabela=None,
+    agora=1_793_000_000.0,
 ) -> ConsumidorDeEventos:
     """O consumidor do Vendedor real, sobre a base falsa do `base_de_eventos.py`."""
     return ConsumidorDeEventos(
@@ -146,10 +147,12 @@ def monta(
         contactos=contactos or ContactoFixo(CONTACTO),
         encomendas=encomendas,
         metricas=m.METRICAS,
-        relogio=lambda: 1_793_000_000.0,
+        relogio=lambda: agora,
         pagamento_depois_do_registo=pagamento_depois_do_registo,
         meios=meios,
         revisao=revisao,
+        incompletos=incompletos,
+        ha_outro_meio=ha_outro_meio,
         hnd=passagens,
         nota=nota,
     )
@@ -422,7 +425,8 @@ class TestAvisoDePaga(unittest.TestCase):
                 consumidor = monta(servidor, encomendas=EncomendaFixa(), outbound=outbound, hnd=hnd)
                 asyncio.run(consumidor.entregar(corpo(envelope_cru(tipo=tipo, payload=payload))))
                 self.assertEqual(outbound.chamadas, [], "o cliente e avisado pelo order.paid")
-                self.assertEqual([c["motivo"] for c in hnd.chamadas], [tipo])
+                self.assertEqual([t for _c, _e, t in hnd.registados], [tipo])
+                self.assertEqual(len(hnd.chamadas), 1)
 
     def test_o_vendedor_subscreve_os_dois_e_o_cliente_so_no_order_paid(self) -> None:
         do_vendedor = {c.tipo: c.notifica for c in tabela_do_registo() if c.vertical == "vendedor"}

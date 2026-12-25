@@ -845,6 +845,29 @@ dominios_historicos:
       entrada cobre. O passo de descida recusa-se se houver linhas com ela,
       porque o audit_log e append-only e nenhum papel tem DELETE. Renumerar a
       revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0123_avisos_guardados.py"
+    tabela: "held_notices"
+    coluna: "motivo"
+    ticket: "KAM-434"
+    data: "2026-12-24"
+    razao: >-
+      A 0123 (KAM-475) criou o dominio com os doze motivos dos avisos ao
+      cliente. A 0126 (KAM-434) acrescenta-lhe os seis dos avisos ao dono, por
+      DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo nome, e o dicionario
+      §3.112 passa a declarar dezoito (emenda 1.235); a 0130 (KAM-477 e KAM-478)
+      acrescenta-lhe tres da mesma forma, e passa a declarar vinte e um (emenda
+      1.238). A declaracao da 0123 fica a dizer doze, e e o que a base tinha
+      naquela revisao. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0126_avisos_ao_dono.py"
+    tabela: "held_notices"
+    coluna: "motivo"
+    ticket: "KAM-434"
+    data: "2026-12-24"
+    razao: >-
+      O upgrade da 0126 escreve dezoito motivos, os que a base tinha antes da
+      0130 (KAM-477), e o downgrade repoe os doze da 0123. O passo de descida
+      recusa-se com avisos por dar ao dono, e apaga as linhas dele. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0070_canal_do_dono.py"
     tabela: "owner_actions"
     coluna: "tipo"
@@ -869,6 +892,26 @@ dominios_historicos:
       da 0070, e e essa declaracao que esta entrada cobre. O passo de descida
       recusa-se se houver accoes confirmar_pagamento na tabela. Renumerar a
       revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0032_confirmacao_manual_auditada.py"
+    tabela: "manual_confirmations"
+    coluna: "decisao"
+    ticket: "KAM-403"
+    data: "2026-12-24"
+    razao: >-
+      A 0032 (KAM-054) declara as quatro decisoes da confirmacao manual. A
+      revisao dos pagamentos incompletos (KAM-403) acrescenta a parcial, e o
+      dicionario §3.45 passa a declarar cinco (emenda 1.237). A declaracao da
+      0032 fica a dizer quatro, e e o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0128_pagamentos_incompletos.py"
+    tabela: "manual_confirmations"
+    coluna: "decisao"
+    ticket: "KAM-403"
+    data: "2026-12-24"
+    razao: >-
+      O upgrade escreve as cinco decisoes, que e o que o dicionario declara; o
+      downgrade repoe as quatro da 0032, e e essa declaracao que esta entrada
+      cobre. O passo de descida recusa-se se houver linhas parcial. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0056_trust_e_sancoes.py"
     tabela: "ts_signal"
     coluna: "tipo"
@@ -891,6 +934,14 @@ dominios_historicos:
       declaracao que esta entrada cobre. O passo de descida recusa-se se
       houver sinais comprador_noutra_loja_do_dono, porque a ts_signal e
       append-only. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0130_avisos_com_hora.py"
+    tabela: "held_notices"
+    coluna: "motivo"
+    ticket: "KAM-477"
+    data: "2026-12-25"
+    razao: >-
+      O downgrade da 0130 repoe os dezoito da 0126, que e o que a base passa a ter
+      quando se desce. Recusa-se se houver linhas com um dos tres novos.
 
 # ------------------------------------------------ unicidades que o §3 proibe
 #

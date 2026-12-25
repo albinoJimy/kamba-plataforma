@@ -12,6 +12,8 @@ Le-se o `Makefile` e o `ci.yaml` como texto, na forma dos outros ensaios do
 
 from __future__ import annotations
 
+import importlib.util
+import io
 import json
 import re
 import unittest
@@ -238,6 +240,46 @@ class TestGate4EmPartes(_Base):
         self.assertNotIn("PARTE_PY", receita)
         self.assertIn("$(MAKE) coverage-python ||", receita)
         self.assertRegex(self.makefile, r"(?m)^ci-4: coverage-node$")
+
+
+class TestG1EmPartes(_Base):
+    """KAM-473: as partes do G1. Que juntas corram tudo, prova-o o `test_medicoes.py`."""
+
+    def test_a_matrix_do_ci_e_a_lista_de_partes(self) -> None:
+        job = _job(self.workflow, "gate-g1-jornadas")
+        self.assertEqual(_matrix(job, "parte"), _variavel(self.makefile, "PARTES_G1").split())
+        self.assertIn("run: make ci-g1 PARTE_G1=${{ matrix.parte }}\n", job)
+        self.assertIn("fail-fast: false", job)
+        self.assertIn("\n    continue-on-error: true\n", job)
+
+    def test_o_detalhe_de_uma_falha_sai_antes_do_fim_da_suite(self) -> None:
+        """Um `gate_bd` que corta a suite por tempo leva a lista do fim."""
+        especificacao = importlib.util.spec_from_file_location("correr_suite", ROOT / "db" / "correr_suite.py")
+        modulo = importlib.util.module_from_spec(especificacao)
+        especificacao.loader.exec_module(modulo)
+        saida = io.StringIO()
+        visto: dict[str, str] = {}
+
+        class Ensaio(unittest.TestCase):
+            def test_1_falha(self) -> None:
+                self.fail("razao da falha")
+
+            def test_2_erro(self) -> None:
+                raise RuntimeError("razao do erro")
+
+            def test_3_parcial(self) -> None:
+                with self.subTest(passo=1):
+                    self.fail("razao do passo")
+
+            def test_4_a_seguir(self) -> None:
+                visto["ate aqui"] = saida.getvalue()
+
+        unittest.TextTestRunner(saida, verbosity=2, resultclass=modulo.DetalheNaHora).run(
+            unittest.defaultTestLoader.loadTestsFromTestCase(Ensaio))
+        for razao in ("razao da falha", "razao do erro", "razao do passo"):
+            with self.subTest(razao=razao):
+                self.assertIn(razao, visto["ate aqui"])
+        self.assertNotIn("FAIL:", visto["ate aqui"])
 
 
 class TestAgregador(_Base):

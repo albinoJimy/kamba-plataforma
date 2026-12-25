@@ -29,7 +29,7 @@ import {
   SQL_TRANSITAR,
 } from "../src/orders/consultas.ts";
 import { CAUSA_DA_EXPIRACAO } from "../src/orders/contrato.ts";
-import { ConflitoDeTransicaoError, efeitoDePagamento } from "../src/payments/efeito.ts";
+import { ConflitoDeTransicaoError, SQL_PARTES_DA_EXPIRADA, efeitoDePagamento } from "../src/payments/efeito.ts";
 import {
   SQL_CONSUMIR,
   SQL_DEVOLVER_STOCK,
@@ -94,6 +94,8 @@ interface Inicial {
   disponivel?: number;
   /** O CAS da transição perde, como se outra entrega tivesse chegado primeiro. */
   conflito?: boolean;
+  /** O que a loja já tinha confirmado da cobrança (KAM-403). */
+  partes?: readonly bigint[];
 }
 
 function baseFalsa(inicial: Inicial) {
@@ -119,6 +121,7 @@ function baseFalsa(inicial: Inicial) {
   ];
   const registos: Record<string, unknown>[] = [];
   const emitidos: string[] = [];
+  const payloads: unknown[] = [];
   const excepcoes: unknown[] = [];
   let consumos = 0;
 
@@ -201,7 +204,11 @@ function baseFalsa(inicial: Inicial) {
         excepcoes.push(valores);
         return { rows: [{ id: ORDEM }], rowCount: 1 };
       }
+      if (sql === SQL_PARTES_DA_EXPIRADA) {
+        return { rows: (inicial.partes ?? []).map((p) => ({ recebido_minor: String(p), currency: "AOA" })), rowCount: 0 };
+      }
       if (sql === SQL_EMITIR) {
+        payloads.push(JSON.parse(String(valores[5])));
         const tipo = valores.find((v) => typeof v === "string" && /^(order|payment)\./.test(v));
         emitidos.push(String(tipo));
         return { rows: [{ event_id: "e" }], rowCount: 1 };
@@ -222,6 +229,7 @@ function baseFalsa(inicial: Inicial) {
     reservas,
     registos,
     emitidos,
+    payloads,
     excepcoes,
     get estado() {
       return estado;
@@ -262,6 +270,17 @@ test("a cobranca expirada liberta a reserva, passa a expirada e emite order.expi
   const libertar = base.vistas.findIndex((v) => v.sql === SQL_LIBERTAR);
   const transitar = base.vistas.findIndex((v) => v.sql === SQL_TRANSITAR);
   assert.ok(libertar >= 0 && transitar > libertar);
+});
+
+test("KAM-403: com uma parte recebida, expira na mesma e pede uma devolucao por cada parte", async () => {
+  const base = baseFalsa({ estado: "aguarda_pagamento", partes: [25_000n, 15_000n] });
+  await efeito(base.cliente, envelope());
+  assert.equal(base.estado, "expirada");
+  assert.deepEqual(base.emitidos, ["order.expired", "order.refund_requested", "order.refund_requested"]);
+  // Uma por transferencia: o extracto do banco (KAM-404) casa cada entrada com a do mesmo valor.
+  assert.deepEqual(base.payloads.slice(1), [25_000, 15_000].map((valor) => ({
+    order_id: ORDEM, motivo: "pagamento_apos_cancelamento", valor_minor: valor, currency: "AOA",
+  })));
 });
 
 test("o CAS da transicao perde: o efeito levanta, e o consumir reverte a libertacao", async () => {

@@ -147,11 +147,14 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
     process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
   // KAM-406: o mesmo, com a da preparação das encomendas.
   const preparacao = process.env["COM_PREPARACAO"]?.trim() === "1" ? '<a href="/painel/preparacao">Preparação</a>' : "";
+  // KAM-433: o mesmo, com a página da segunda pessoa.
+  const segunda =
+    process.env["COM_SEGUNDA_PESSOA"]?.trim() === "1" ? '<a href="/painel/segunda-pessoa">Segunda pessoa</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${segunda}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -304,6 +307,7 @@ export function paginaDeEncomendas(
   f: FiltroDasEncomendas,
   itens: readonly Encomenda[],
   proximo: string | null = null,
+  avisos = "",
 ): string {
   const opcoes = ESTADOS_DA_ENCOMENDA.map(
     (e) => `<option value="${e}"${e === f.estado ? " selected" : ""}>${escapar(NOMES_DOS_ESTADOS[e] ?? e)}</option>`,
@@ -330,7 +334,7 @@ export function paginaDeEncomendas(
   if (f.ate !== null) consulta.set("ate", f.ate);
   if (proximo !== null) consulta.set("cursor", proximo);
   const seguinte = proximo === null ? "" : `<p><a href="/painel/encomendas?${escapar(consulta.toString())}">Mais antigas</a></p>`;
-  return moldura(nonce, "Encomendas", `${filtro}${tabela}${seguinte}`);
+  return moldura(nonce, "Encomendas", `${avisos}${filtro}${tabela}${seguinte}`);
 }
 
 const NOMES_DOS_DADOS: readonly (readonly [Exclude<keyof DadosDoCliente, "numeroInteiro">, string, NumeroDeixado?])[] = [

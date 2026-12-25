@@ -62,12 +62,14 @@ def guardados(encomenda):
 
 
 def ao_cliente(cliente, desde):
-    """O que o Assistente tentou mandar ao cliente desde ai, por qualquer dos dois registos."""
-    respostas, envios = sql(
+    """`(respostas, envios, travados)` desde ai. Um travado e uma mensagem que ja ia a sair quando o colega entrou: fica a
+    linha dela, em `suppressed_by_human`, e o cliente nao a recebe."""
+    respostas, envios, travados = sql(
         "/*q:ao_cliente*/ SELECT (SELECT count(*) FROM platform.agent_replies WHERE contact_id = '%s' AND criado_at > '%s'), "
-        "(SELECT count(*) FROM platform.outbound_messages WHERE contact_id = '%s' AND created_at > '%s');"
+        "count(*) FILTER (WHERE state <> 'suppressed_by_human'), count(*) FILTER (WHERE state = 'suppressed_by_human') "
+        "FROM platform.outbound_messages WHERE contact_id = '%s' AND created_at > '%s';"
         % (cliente.contacto, desde, cliente.contacto, desde))[0]
-    return int(respostas), int(envios)
+    return int(respostas), int(envios), int(travados)
 
 
 def por_avisar(encomenda):
@@ -108,8 +110,8 @@ def com_o_colega(cliente, encomenda, numero, passagem):
     exigir("a nota do colega", nota["conversa"] and nota["prontas"] == 1, "o colega nao ve uma nota com o pedido pronto", **nota)
     exigir("por avisar no painel", por_avisar(encomenda), "a encomenda nao o diz", order_id=encomenda)
     saiu = ao_cliente(cliente, desde)
-    exigir("nada ao cliente", saiu == (0, 0) and cliente.modo() == "humano", "o assistente falou por cima do colega",
-           respostas=saiu[0], envios=saiu[1], modo=cliente.modo())
+    exigir("nada ao cliente", saiu[:2] == (0, 0) and cliente.modo() == "humano", "o assistente falou por cima do colega",
+           respostas=saiu[0], envios=saiu[1], travados=saiu[2], modo=cliente.modo())
 
 
 def a_volta(cliente, encomenda, numero, passagem, morada):

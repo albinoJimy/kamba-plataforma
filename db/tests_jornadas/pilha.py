@@ -476,9 +476,12 @@ class Pilha:
         self.processos.append(gwy)
         self._esperar(gwy, metricas)
 
+    #: A pilha que o mudar diz porque.
+    MODULO_DO_AGR = "kamba_agr"
+
     def _lancar_o_agr(self) -> node.Processo:
         self.agr = lancar_python(
-            "kamba_agr",
+            self.MODULO_DO_AGR,
             self._ambiente_de(
                 "agr", {"PORT": str(self.porta_do_agr), "HOST": "127.0.0.1", "KAMBA_HND_URL": self._hnd}
             ),

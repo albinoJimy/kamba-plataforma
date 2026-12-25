@@ -55,6 +55,7 @@ import {
 } from "../port/contrato.ts";
 import type { LinhaDaEncomenda } from "../orders/contrato.ts";
 import type { RepoDoTenant } from "../orders/transition.ts";
+import { STOCK_BAIXO_LIMIAR } from "../produtos/contrato.ts";
 import {
   ATIVA,
   ESTADOS_TERMINAIS,
@@ -95,6 +96,22 @@ export interface Reservas {
   readonly repo: RepoDoTenant;
   /** O relógio. Injectável para que os ensaios não dependam do de agora. */
   readonly agora?: () => Date;
+  /**
+   * A reserva deixou o artigo com stock baixo (KAM-434): quem chama emite o `stock.low` na mesma
+   * transacção. Só na descida, e outra vez ao esgotar, para não o repetir a cada venda.
+   */
+  readonly aoBaixar?: (sku: string, disponivel: number) => Promise<unknown>;
+}
+
+/**
+ * O que está disponível depois da reserva, se foi ela que o pôs abaixo do limiar ou a zero.
+ * `null` sem quantidade declarada, ou se já estava baixo antes.
+ */
+function baixou(movida: Readonly<Record<string, unknown>>, qty: number): number | null {
+  if (movida["stock_quantidade"] === null || movida["stock_quantidade"] === undefined) return null;
+  const depois = Number(movida["stock_quantidade"]) - Number(movida["stock_reservada"]);
+  const desceu = depois < STOCK_BAIXO_LIMIAR && depois + qty >= STOCK_BAIXO_LIMIAR;
+  return desceu || depois === 0 ? depois : null;
 }
 
 /** O pedido de reserva: o `reserveStock(ctx, orderId, ttl)` da porta. */
@@ -237,6 +254,8 @@ export async function reserveStock(
       return recusar("VALIDATION_ERROR");
     }
     criadas.push(comoReserva(criada));
+    const disponivel = movidas[0] === undefined ? null : baixou(movidas[0], linha.qty);
+    if (disponivel !== null) await r.aoBaixar?.(linha.sku, disponivel);
   }
   return ok(criadas);
 }

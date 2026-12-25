@@ -70,6 +70,14 @@ export {
   type OpcoesDoDestinatario,
 } from "./destinatario.ts";
 export {
+  MARCA_DA_MORADA_NO_RESUMO,
+  MAXIMO_DA_MORADA_ENVIADA,
+  comAMorada,
+  moradaNumaLinha,
+  moradaPelaIdentidade,
+  type LerMoradaDoResumo,
+} from "./morada.ts";
+export {
   MARCA_DO_NOME,
   MAXIMO_DO_NOME_ENVIADO,
   comONome,
