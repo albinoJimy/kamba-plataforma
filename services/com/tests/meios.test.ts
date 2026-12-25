@@ -236,6 +236,7 @@ for (const campos of [
   { cobranca_estado: "pendente_confirmacao" },
   { cobranca_estado: "paga" },
   { cobranca_vencida: true },
+  { cobranca_com_recebido: true },
   { confirmacao_dono: "pendente" },
   { paga_a_meio: true },
 ]) {

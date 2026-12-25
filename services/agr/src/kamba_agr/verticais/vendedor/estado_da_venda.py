@@ -9,7 +9,8 @@ Um turno que nao move a venda (o horario da loja, o estado de um pedido, uma ava
 a um colega) devolve `None`, e fica o que estava. Um carrinho que expirou tambem nao move nada.
 
 **Um passo novo** e uma linha no `PASSO_DO_AVISO`, se um aviso o diz, ou nada aqui, se e a
-encomenda que o diz (KAM-406, KAM-408).
+encomenda que o diz (KAM-406, KAM-408). A entrega (KAM-395) le-se na escolha do carrinho e nao nos
+avisos: perguntar a modalidade ou a zona nao traz aviso, e um aviso dela pode sair com tudo escolhido.
 """
 
 from __future__ import annotations
@@ -18,12 +19,20 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from ...escolhas import PREFIXO_DE_PAGO
-from ...saida import PREFIXO_DA_FORMA, PREFIXO_DE_RETOMAR, PREFIXO_DO_MEIO, meio_e_referencia
+from ...saida import (
+    PREFIXO_DA_FORMA,
+    PREFIXO_DE_COMPRAR,
+    PREFIXO_DE_DETALHES,
+    PREFIXO_DE_RETOMAR,
+    PREFIXO_DO_MEIO,
+    meio_e_referencia,
+)
 from ...tls.estado_da_venda import PassoDaVenda
 from ...validador.render import PREFIXO_DE_RESULTADO, PREFIXO_DE_VARIANTE
 from .apoio import _botao_do_turno, _mensagens_deste_turno, _opcao_do_turno
 from .arestas import (
     ARTIGO_EM_FALTA,
+    CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
     CARRINHO_VENCIDO,
     DADOS_EM_FALTA,
@@ -36,6 +45,7 @@ from .arestas import (
     QUANTIDADE_ACIMA_DO_MAXIMO,
     QUANTIDADE_EM_FALTA,
 )
+from .entrega import em_falta
 from .leitura import e_saudacao
 
 ATENDIMENTO_INICIAL: Final = "atendimento_inicial"
@@ -127,8 +137,10 @@ def passo_do_turno(fim: Any, agora: float) -> PassoDaVenda | None:
         return PassoDaVenda(CANCELAMENTO, encomenda=abertas[0] if abertas else None)
     for aviso, passo in PASSO_DO_AVISO.items():
         if aviso in avisos:
+            if aviso == QUAL_DAS_OPCOES and ha_carrinho and _mostrou_o_resumo(fim):
+                break  # A duvida e entre zonas ou bairros, e nao entre artigos.
             return PassoDaVenda(passo, so_a_partir_de=_SEM_ENCOMENDA if aviso == ARTIGO_EM_FALTA else None)
-    passo = _do_carrinho(fim) if ha_carrinho else None
+    passo = _do_carrinho(fim, avisos) if ha_carrinho else None
     if passo is None and CARRINHO_VENCIDO not in avisos:
         passo = _da_pesquisa(fim, avisos)
     if passo is not None:
@@ -169,18 +181,26 @@ def _ha_carrinho(fim: Mapping[str, Any], agora: float) -> bool:
     )
 
 
-def _do_carrinho(fim: Mapping[str, Any]) -> str | None:
+def _mostrou_o_resumo(fim: Mapping[str, Any]) -> bool:
+    """O turno propos o carrinho outra vez: com o total, ou so com a pergunta da entrega."""
+    total = fim["cart"].get("total_fact_id")
+    return fim.get("stage") == "awaiting_confirm" and any(
+        getattr(f, "kind", None) == "total" and f.fact_id == total for f in fim.get("facts") or ()
+    )
+
+
+def _do_carrinho(fim: Mapping[str, Any], avisos: tuple[str, ...]) -> str | None:
     """O que o turno fez ao carrinho que esta a espera, ou `None` se falou de outra coisa."""
     carrinho = fim["cart"]
     do_turno = fim.get("carrinho_do_turno") or {}
-    mostrou_o_resumo = any(
-        getattr(f, "kind", None) == "total" and f.fact_id == carrinho.get("total_fact_id")
-        for f in fim.get("facts") or ()
-    )
-    if mostrou_o_resumo and fim.get("stage") == "awaiting_confirm":
-        return ESCOLHA_DA_ENTREGA if carrinho.get("ponto_em_falta") else REVISAO_DA_ENCOMENDA
+    falta_a_entrega = em_falta(carrinho.get("entrega")) is not None
+    if _mostrou_o_resumo(fim):
+        por_escolher = carrinho.get("ponto_em_falta") or falta_a_entrega
+        return ESCOLHA_DA_ENTREGA if por_escolher else REVISAO_DA_ENCOMENDA
     if (do_turno.get("escolha") or {}).get("opcoes") == "ponto":
         return ESCOLHA_DA_ENTREGA
+    if falta_a_entrega and CARRINHO_POR_ACTUALIZAR in avisos:
+        return ESCOLHA_DA_ENTREGA  # A mudanca falhou, e a mensagem seguinte ainda responde a pergunta.
     return CARRINHO if do_turno or fim.get("intent") in ("comprar", "confirmar") else None
 
 
@@ -190,6 +210,12 @@ def _da_pesquisa(fim: Mapping[str, Any], avisos: tuple[str, ...]) -> str | None:
     if intencao not in ("produto", "preco_stock", "comprar") or PESQUISA_EXPIRADA in avisos:
         return None
     ofertas = tuple(fim.get("ofertas") or ())
+    botao = _botao_do_turno(fim)
+    if ofertas and botao.startswith((PREFIXO_DE_COMPRAR, PREFIXO_DE_DETALHES)):
+        # «Comprar» pergunta a quantidade (KAM-388), se o artigo nao esgotou entretanto.
+        esgotado = any(getattr(f, "kind", None) == "stock" and not f.value for f in fim.get("facts") or ())
+        compra = botao.startswith(PREFIXO_DE_COMPRAR) and not esgotado
+        return CONFIGURACAO_DE_PRODUTO if compra else SELECCAO_DE_PRODUTO
     tocada = _opcao_do_turno(fim)
     if tocada is not None and tocada[0] in (PREFIXO_DE_RESULTADO, PREFIXO_DE_VARIANTE) and ofertas:
         return SELECCAO_DE_PRODUTO

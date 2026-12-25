@@ -204,7 +204,7 @@ class ConversaState(TypedDict):
     channel_id: str; contact_id: str; conversation_id: str; vertical: str
     turn_id: str                             # wamid da mensagem que iniciou o turno (dedup natural)
     thread_id: str                           # f"{tenant_id}:{contact_id}"
-    input_kind: Literal["text","audio","interactive","location","image"]
+    input_kind: Literal["text","audio","interactive","location","image","sem_texto"]
     messages: Annotated[list[AnyMessage], add_messages]   # janela recortada + `summary`
     summary: str | None
     stt: SttResult | None; guard: GuardVerdict | None; intent: str | None
@@ -486,11 +486,11 @@ stateDiagram-v2
 | # | De → Para | Condição |
 |---|---|---|
 | 1 | START → `ingest` | sempre |
-| 2 | `ingest` → `stt` | `input_kind == audio` |
-| 3 | `ingest` → `guard_in` | texto, botão, localização |
+| 2 | `ingest` → `stt` | `input_kind == audio`, ou `sem_texto` (segue sempre pela 6) |
+| 3 | `ingest` → `guard_in` | texto, botão, localização que responde à entrega |
 | 4 | `ingest` → END | `turn_id` já processado, contacto bloqueado ou excesso de ritmo |
 | 5 | `stt` → `guard_in` | confiança alta e idioma `pt` |
-| 6 | `stt` → `ask_repeat` | confiança média (§10) |
+| 6 | `stt` → `ask_repeat` | confiança média (§10), ou mensagem sem texto |
 | 7 | `stt` → `handoff_prepare` | confiança baixa, idioma não suportado, duração > limite |
 | 8 | `guard_in` → `classify` | veredicto `ok` |
 | 9 | `guard_in` → `safe_reply` | `injection`, `abuse`, `out_of_domain`, `card_data` |

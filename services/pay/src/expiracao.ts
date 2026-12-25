@@ -42,6 +42,10 @@
  * `KAMBA_NUMERARIO` desligada, e então uma encomenda por pagar prende o stock até alguém
  * a cancelar. Uma cobrança em `pendente_confirmacao` nunca expira aqui: o cliente disse que
  * pagou, ou o dono já recebeu o dinheiro. E a que a loja recusou espera 24 h pela emenda.
+ *
+ * Com a `KAMBA_PAGAMENTOS_INCOMPLETOS` (KAM-403), a declaração a que a loja não respondeu em
+ * 23 h volta primeiro a por pagar (`voltarSemResposta`), e o cliente sabe-o. A fase que isso
+ * grava dá-lhe mais 24 h antes de o pedido expirar.
  */
 
 import * as pagamentos from "@kamba/core-ts/pagamentos";
@@ -49,7 +53,13 @@ import * as pagamentos from "@kamba/core-ts/pagamentos";
 import type { TransaccaoDeTenant } from "./emissao.ts";
 import type { Alertar } from "./recepcao.ts";
 import type { ReconciliadorNaBase } from "./reconciliacao.ts";
-import { SQL_COBRANCAS_MANUAIS_VENCIDAS, SQL_COBRANCAS_VENCIDAS, SQL_ESTADO_DA_COBRANCA } from "./sql.ts";
+import {
+  SQL_COBRANCAS_MANUAIS_VENCIDAS,
+  SQL_COBRANCAS_VENCIDAS,
+  SQL_CONFIRMACAO_SEM_RESPOSTA,
+  SQL_DECLARACOES_POR_RESPONDER,
+  SQL_ESTADO_DA_COBRANCA,
+} from "./sql.ts";
 
 const { proxypay } = pagamentos;
 
@@ -198,6 +208,36 @@ export async function expirarManuais(
     }
   }
   return { vistas, expiradas };
+}
+
+/**
+ * O cliente disse que pagou e a loja não respondeu em 23 h (KAM-403). Cada cobrança na sua
+ * transacção: a função relê e tranca, e por isso uma volta que caia a meio repete-se sem
+ * avisar o cliente duas vezes.
+ */
+export async function voltarSemResposta(
+  deps: Omit<DependenciasDaExpiracao, "reconciliador">,
+): Promise<{ readonly voltaram: number }> {
+  let voltaram = 0;
+  for (const tenantId of await deps.lojas()) {
+    try {
+      const ids = await deps.transaccao(tenantId, async (bd) =>
+        (await bd.query(SQL_DECLARACOES_POR_RESPONDER, [tenantId, pagamentos.PROVIDER_MANUAL, deps.lote ?? LOTE_DA_EXPIRACAO])).rows.map(
+          (l) => String(l.id),
+        ),
+      );
+      for (const id of ids) {
+        const voltou = await deps.transaccao(
+          tenantId,
+          async (bd) => (await bd.query(SQL_CONFIRMACAO_SEM_RESPOSTA, [id])).rows[0]?.voltou === true,
+        );
+        if (voltou) voltaram += 1;
+      }
+    } catch (erro) {
+      deps.alertar(pagamentos.ALERTA_DA_EXPIRACAO_ADIADA, { tenant_id: tenantId, error_code: motivoDoAdiamento(erro) });
+    }
+  }
+  return { voltaram };
 }
 
 /** As vencidas de uma loja num facilitador, as mais antigas primeiro. */

@@ -247,7 +247,7 @@ function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
         : `<p>Preparar até ${quando(p.prazoAt)}.</p>`;
   const linhas = e.linhas.map((l) => `<li>${l.qty} × ${escapar(l.nome)}</li>`).join("");
   const semEle = e.semEle.length === 0 ? "" : `<p>Segue sem: ${escapar(linhasEmTexto(e.semEle))}.</p>`;
-  return `<div class="cartao"><h3>Encomenda ${escapar(e.numeroPublico)}</h3>
+  return `<div class="cartao"><h3>Encomenda <a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}">${escapar(e.numeroPublico)}</a></h3>
 <p>Preparação: <strong>${escapar(estado)}</strong>${pagamento === "" ? "" : `<br>Pagamento: <strong>${pagamento}</strong>`}<br>${e.entregaModo === "entrega" ? "Para entregar" : "Para levantar na loja"}, pedida a ${quando(e.criadoAt)}</p>
 ${e.clientePorAvisar ? AVISO_POR_DAR : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
 }

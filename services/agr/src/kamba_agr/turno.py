@@ -93,7 +93,7 @@ from .contexto import (
     InvocacaoDoAgente,
     wamid_da_foto_do_painel,
 )
-from .estado import estado_inicial
+from .estado import ENTRADA_SEM_TEXTO, estado_inicial
 from .dados_do_cliente import MARCA_DOS_DADOS, TEXTOS_POR_GUARDAR
 from .guardas.entrada import mensagem_do_cliente
 from .moradas_de_entrega import MARCA_DA_MORADA, MORADAS_POR_GUARDAR
@@ -128,6 +128,23 @@ class Palavra:
         e o lado seguro de errar.
         """
         return self.modo != MODO_DO_BOT or self.handoff_a_espera
+
+
+#: Os `wa_type` que nao pedem resposta (`docs/tecnica/01` §5.4: «ignorar com contagem»).
+TIPOS_IGNORADOS = ("reaction", "sticker")
+
+
+def sem_nada_que_ler(invocacao: InvocacaoDoAgente) -> bool:
+    """A mensagem nao diz ao grafo o que fazer: nem texto, nem toque, nem voz, nem foto do dono.
+
+    So uma `text` traz `message_id` (KAM-232). O resto entrava com a janela vazia, os nos liam
+    nela a ultima frase escrita, e uma imagem com «quero uma camisa» no carrinho juntava outra.
+    A foto do dono e do catalogo, tambem quando nao chegou (`dono/catalogo.py`). Uma localizacao
+    pode ser a morada (KAM-395), e quem o sabe e o carrinho: decide-o o `ingest`.
+    """
+    if invocacao.message_id is not None or invocacao.type in ("interactive", "audio", "location"):
+        return False
+    return not (invocacao.type == "image" and invocacao.persona == PERSONA_DONO)
 
 
 def turno_da_foto_do_painel(invocacao: InvocacaoDoAgente) -> bool:
@@ -686,11 +703,21 @@ class ExecutorDeTurnos:
                     resto, janela, textos = await self._sem_as_da_segunda_pessoa(
                         invocacoes, janela, textos
                     )
+                    com_que_ler = [i for i in resto if not sem_nada_que_ler(i)]
+                    por_responder = com_que_ler or [
+                        i for i in resto if i.type not in TIPOS_IGNORADOS
+                    ]
                     if not resto:
                         desfecho = "executado"
+                    elif not por_responder:
+                        desfecho = "ignorado"
                     else:
-                        base = resto[0]
+                        # Decide a escrita, depois a que tem o que ler: a imagem que veio com ela
+                        # nao pede resposta, e uma nota de voz nao cala o texto que a acompanha.
+                        base = next((i for i in por_responder if i.message_id), por_responder[0])
                         estado = estado_inicial(base)
+                        if not com_que_ler:
+                            estado["input_kind"] = ENTRADA_SEM_TEXTO
                         # KAM-223. **A janela enche-se aqui, e redigida, antes do
                         # `ainvoke`**: o LangGraph grava a entrada no *checkpoint*
                         # antes do primeiro no, e um PAN cru que entrasse aqui ficava

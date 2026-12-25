@@ -134,8 +134,10 @@ import type {
 } from "./painel/rotas.ts";
 import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding";
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
+import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { socialPeloAgr } from "./painel/social.ts";
+import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
 import { testeDaActivacao } from "./painel/teste.ts";
 import { precoMaximoKz } from "./painel/validacao.ts";
@@ -672,6 +674,15 @@ async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefi
   };
 }
 
+/**
+ * A página da segunda pessoa (KAM-433), com a mesma flag do COM e a ligação do `kamba_identity`.
+ * Só «1» a liga. Um *pool* seu, de duas ligações (*proposta*): são poucos donos e um clique cada.
+ */
+function montarSegundaPessoa(): SegundaPessoaDoPainel | undefined {
+  if (process.env["COM_SEGUNDA_PESSOA"]?.trim() !== "1" || URL_DA_IDENTIDADE === "") return undefined;
+  return segundaPessoaPeloPool(poolDe(URL_DA_IDENTIDADE, "segunda_pessoa", 2));
+}
+
 /** Quantas ligações do `kamba_app` a conversa abre. ***Proposta***, pela razão da identidade. */
 const LIGACOES_DA_APP = 4;
 
@@ -746,6 +757,12 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     preparacao: process.env["COM_PREPARACAO"]?.trim() === "1" ? comercio : undefined,
     // KAM-388: a mesma do COM. Só «1» a liga.
     ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
+    // KAM-434: a mesma do AGR. Só «ligada» a liga.
+    avisosAoDono:
+      process.env["KAMBA_AVISOS_AO_DONO"]?.trim() === "ligada" && poolDaInscricao !== null
+        ? new AvisosAoDonoNaBase(poolDaInscricao)
+        : undefined,
+    segundaPessoa: montarSegundaPessoa(),
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,

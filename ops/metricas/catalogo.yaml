@@ -455,6 +455,18 @@ metricas:
           - em_curso
           - falhou
 
+  # ------------------------------------- pagamentos retidos (KAM-433)
+  #
+  # Servida pelo mesmo processo de lote, a partir da `platform.pagamentos_retidos()`.
+  # Falta quando a leitura falha, e a regra `pagamentos_retidos_por_ler` ve a falta.
+  - nome: manual_retido_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade do pagamento retido mais antigo, em segundos.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de

@@ -82,6 +82,7 @@ import {
   depoisDoTrust,
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
+import { RETIDOS } from "../src/lote/retidos.ts";
 import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
 import { SQL_CONTA } from "@kamba/core-ts/hnd";
 import { SQL_REVOGAR_DO_TENANT } from "../src/painel/revogacoes_sql.ts";
@@ -1128,4 +1129,16 @@ test("as sessões do painel (KAM-233): o corte do tenant na painel_revogacao, pe
   assert.ok(contexto >= 0 && contexto < consultas.indexOf(corte!), "o tenant posto antes do INSERT, pela RLS");
   assert.equal(lote.consultas.length, 0, "nada pela ligação do kamba_batch");
   assert.deepEqual(libertadas, [false], "a ligação volta ao pool");
+});
+
+test("KAM-433: o /metrics serve a idade do retido mais antigo, e a leitura que falha tira a série", async () => {
+  const erros: unknown[] = [];
+  const log = { error: (c: unknown) => void erros.push(c) };
+  const corpo = async () => (await criarApp().request("/metrics")).text();
+  assert.doesNotMatch(await corpo(), /^manual_retido_age_seconds /m);
+  await RETIDOS.ler({ query: async () => ({ rows: [{ idade: 14_401 }] }) } as never, log);
+  assert.match(await corpo(), /^# TYPE manual_retido_age_seconds gauge\nmanual_retido_age_seconds 14401$/m);
+  await RETIDOS.ler({ query: async () => { throw Object.assign(new Error("x"), { code: "57P01" }); } } as never, log);
+  assert.doesNotMatch(await corpo(), /^manual_retido_age_seconds /m);
+  assert.deepEqual(erros, [{ outcome: "retidos_por_ler", error_code: "57P01" }]);
 });

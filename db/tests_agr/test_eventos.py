@@ -42,6 +42,7 @@ for _caminho in (
     if str(_caminho) not in sys.path:
         sys.path.insert(0, str(_caminho))
 
+from kamba_agr.eventos import turnos  # noqa: E402
 from kamba_agr.eventos.consultas import (  # noqa: E402
     SQL_ABRIR_DLQ,
     SQL_CONVERSA_DO_CONTACTO,
@@ -368,7 +369,7 @@ class TestAConversaDoContacto(ComEventos):
         cursor = conexao.cursor()
         try:
             factories.contexto(cursor, tenant_id if como is None else como)
-            cursor.execute(SQL_CONVERSA_DO_CONTACTO, (tenant_id, contact_id))
+            cursor.execute(SQL_CONVERSA_DO_CONTACTO, (tenant_id, contact_id, None))
             return cursor.fetchone()
         finally:
             cursor.close()
@@ -383,6 +384,19 @@ class TestAConversaDoContacto(ComEventos):
         self.assertEqual(str(linha[0]), conversa.conversation_id)
         self.assertEqual(str(linha[1]), "bot")
         self.assertFalse(linha[2])
+
+    def test_o_contacto_vigente_segue_a_cadeia_ate_ao_fim(self) -> None:
+        """KAM-482: duas fusoes seguidas, e o contexto de outra loja nao a segue."""
+        conversa, outro = self.criar_conversa(), self.criar_conversa()
+        tenant, ficou = conversa.tenant_id, conversa.contact_id
+        do_meio, antigo = (factories.contacto(self.semente, tenant) for _ in range(2))
+        self.addCleanup(factories.desfazer_fusoes, self.semente, tenant)
+        factories.fundir_contacto(self.semente, tenant, antigo, do_meio)
+        factories.fundir_contacto(self.semente, tenant, do_meio, ficou)
+        conexao = self.ligar("app")
+        for quem in (antigo, do_meio, ficou):
+            self.assertEqual(turnos.ler_vigente_sincrono(conexao, tenant, quem), ficou)
+        self.assertEqual(turnos.ler_vigente_sincrono(conexao, outro.tenant_id, antigo), antigo)
 
     def test_um_handoff_a_espera_aparece(self) -> None:
         conversa = self.criar_conversa()

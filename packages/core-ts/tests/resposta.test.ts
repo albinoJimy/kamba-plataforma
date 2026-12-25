@@ -32,6 +32,7 @@ import {
   RespostaInexistenteError,
   RespostaInvalidaError,
   SQL_ESTADO_DO_ENVIO,
+  SQL_AVISOS_AO_DONO_POR_DAR,
   SQL_MARCAR_ENTREGUE,
   SQL_RESPOSTA_DO_PAINEL,
   SQL_RESPOSTA_DO_WHATSAPP,
@@ -86,6 +87,8 @@ class BaseFalsa {
   readonly instrucoes: string[] = [];
   /** A linha do Outbound por chave, para o `repetido`: o estado, ou a linha inteira. */
   readonly envios = new Map<string, string | Record<string, unknown>>();
+  /** O que se pediu para os avisos ao dono que não saíram (KAM-434). */
+  readonly avisosAoDono: unknown[][] = [];
 
   nova(sobrepor: Partial<Linha> = {}): Linha {
     const linha: Linha = {
@@ -166,6 +169,10 @@ class BaseFalsa {
       const alvo = this.linhas.filter((l) => casa(l) && (!so || l.entregue_at === null));
       for (const l of alvo) l.entregue_at = new Date();
       return { rows: [], rowCount: alvo.length };
+    }
+    if (sql === SQL_AVISOS_AO_DONO_POR_DAR) {
+      this.avisosAoDono.push([...p]);
+      return { rows: [], rowCount: 1 };
     }
     throw new Error(`instrucao sem semantica no duplo: ${sql.slice(0, 60)}`);
   }
@@ -374,6 +381,33 @@ describe("efeitoDoOutbound", () => {
     assert.equal(saida.pedidos[0]!.corpo.tipo, "texto");
     assert.equal(linha.entregue_at, null);
     assert.deepEqual(desfechos, ["recusada:WINDOW_CLOSED"]);
+  });
+
+  it("um aviso ao dono que não saiu fica por dar, e só volta a sair com a certeza de que não chegou (KAM-434)", async () => {
+    const casos = [
+      [{ ok: false, motivo: "WINDOW_CLOSED", codigo: null }, true, "janela_fechada"],
+      [{ ok: false, motivo: "GUARD_REFUSED", codigo: null }, true, "calado_no_envio"],
+      [{ ok: false, motivo: "NOT_ALLOWED", codigo: null }, false, "nao_saiu"],
+    ] as const;
+    for (const [desfecho, volta, porque] of casos) {
+      for (const sufixo of ["", ":volta-2"]) {
+        const bd = new BaseFalsa();
+        const linha = bd.nova({ chave: `agr_vendedor:${randomUUID()}:notificar_dono${sufixo}` });
+        await efeitoDoOutbound(outbound(desfecho as never).enviar)(bd, envelope(payload(linha)));
+        assert.deepEqual(bd.avisosAoDono, [[TENANT, linha.reply_id, volta, porque]]);
+        assert.equal(linha.entregue_at, null);
+      }
+    }
+  });
+
+  it("um envio ambíguo ao dono fica por avisar e não se repete (KAM-434)", async () => {
+    const bd = new BaseFalsa();
+    const linha = bd.nova({ chave: `agr_vendedor:${randomUUID()}:notificar_dono` });
+    bd.envios.set(`${TENANT}|${linha.chave}`, "ambiguous");
+    const saida = outbound({ ok: true, id: "m1", wamid: null, kind: "service", repetido: true } as never);
+    await efeitoDoOutbound(saida.enviar)(bd, envelope(payload(linha)));
+    assert.equal(saida.pedidos.length, 1);
+    assert.deepEqual(bd.avisosAoDono, [[TENANT, linha.reply_id, false, "nao_saiu"]]);
   });
 
   it("envia a resposta do WhatsApp uma vez, com a chave do turno, e marca-a entregue", async () => {

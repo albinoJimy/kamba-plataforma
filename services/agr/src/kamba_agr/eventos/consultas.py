@@ -100,6 +100,19 @@ SQL_ABRIR_DLQ = """
 #: **KAM-406: a `janela_fechada`**, com a margem da `MARGEM_DA_JANELA` do `pela_resposta.py`.
 TECTO_DA_ESPERA_S = 120  # *proposta*: cobre ate ao 4.o degrau da escada (§6.4)
 
+#: KAM-482. O contacto que ficou, quando o do evento se fundiu noutro: a conversa e as mensagens
+#: passaram para ele, e a encomenda continua a dizer o antigo. Ate oito passos, como na `0071`.
+SQL_CONTACTO_VIGENTE = """
+  WITH RECURSIVE cadeia(contacto, passos) AS (
+    SELECT %s::uuid, 0
+    UNION ALL
+    SELECT k.merged_into, c.passos + 1
+      FROM cadeia c
+      JOIN platform.contacts k ON k.tenant_id = %s AND k.contact_id = c.contacto
+     WHERE k.merged_into IS NOT NULL AND c.passos < 8)
+  SELECT contacto::text FROM cadeia ORDER BY passos DESC LIMIT 1
+"""
+
 SQL_CONVERSA_DO_CONTACTO = f"""
   SELECT c.id::text AS conversa,
          c.mode AS modo,
@@ -123,6 +136,6 @@ SQL_CONVERSA_DO_CONTACTO = f"""
     FROM platform.conversations c
    WHERE c.tenant_id = %s
      AND c.contact_id = %s
-   ORDER BY c.last_inbound_at DESC NULLS LAST, c.id
+   ORDER BY (c.id = %s::uuid) DESC NULLS LAST, c.last_inbound_at DESC NULLS LAST, c.id
    LIMIT 1
 """
