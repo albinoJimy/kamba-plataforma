@@ -99,6 +99,12 @@ class TestArranque(unittest.TestCase):
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_PREPARACAO") for n in servicos}
         self.assertEqual(flags, dict.fromkeys(servicos, "1"))
 
+    def test_a_flag_do_cancelamento_e_a_mesma_nos_dois_servicos_e_com_os_avisos_ao_dono(self):
+        """KAM-399: so no `com`, a loja nao tem onde responder; sem os avisos, nao sabe que tem de parar."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_CANCELAMENTO") for n in ("com", "onboarding-web")}
+        self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_AVISOS_AO_DONO"), "ligada")
+
     def test_a_flag_das_devolucoes_e_a_mesma_nos_dois_servicos_e_com_o_consumidor(self):
         """KAM-404: so no painel, a pagina recusa tudo; sem o consumidor, o dono decide e o caso nunca fecha."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_REEMBOLSOS_DO_DONO") for n in ("com", "onboarding-web")}
@@ -239,7 +245,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 75)  # KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 76)  # KAM-399: a do cancelamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

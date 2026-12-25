@@ -90,14 +90,9 @@ def upgrade() -> None:
         f"UPDATE ({', '.join(UPDATE_DO_PEDIDO)}) ON {PEDIDOS} TO kamba_app"
     )
     op.execute(f"GRANT SELECT ON {PEDIDOS} TO kamba_batch")
-    _versao_da_excepcao(LINHAS[0][2])
-
-
-def _versao_da_excepcao(versao: str) -> None:
-    consumer, tipo = LINHAS[0][:2]
     op.execute(
-        f"UPDATE platform.evt_subscricoes SET versao_max = {versao} "
-        f"WHERE consumer = '{consumer}' AND tipo = '{tipo}'"
+        "UPDATE platform.evt_subscricoes SET versao_max = 4 "
+        "WHERE consumer = 'agr_vendedor' AND tipo = 'order.exception'"
     )
 
 
@@ -119,6 +114,9 @@ def downgrade() -> None:
             "encomenda(s) canceladas a partir de aguarda_pagamento. Descer apagava os pedidos e deixava no "
             "registo um passo que o grafo nao tem."
         )
-    _versao_da_excepcao("3")
+    op.execute(
+        "UPDATE platform.evt_subscricoes SET versao_max = 3 "
+        "WHERE consumer = 'agr_vendedor' AND tipo = 'order.exception'"
+    )
     op.execute(f"DROP TABLE {PEDIDOS}")
     op.execute("DELETE FROM platform.order_state_graph WHERE de = 'aguarda_pagamento' AND para = 'cancelada'")

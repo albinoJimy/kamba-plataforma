@@ -241,6 +241,7 @@ stateDiagram-v2
     pendente_confirmacao --> paga: payment.manual_confirmed (confirmacao humana auditada)
     pendente_confirmacao --> aguarda_pagamento: dono rejeita
     aguarda_pagamento --> expirada: TTL (24h a 72h)
+    aguarda_pagamento --> cancelada: cliente desiste antes de pagar
     expirada --> aguarda_pagamento: nova referencia na mesma encomenda
     expirada --> cancelada: sem recuperacao
     expirada --> paga: pagamento tardio confirmado (stock re-reservado ou reembolso manual)

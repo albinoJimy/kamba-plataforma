@@ -704,7 +704,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As quarenta e quatro rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As quarenta e seis rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -714,7 +714,8 @@ registar_caso(
 #: dos dias marcados neles (KAM-474),
 #: as cinco das devolucoes e do extracto do banco do KAM-404, as tres do carrinho
 #: guardado do KAM-393, as tres dos dados do cliente do KAM-394 as tres da preparacao da encomenda
-#: do KAM-406, as duas da morada do KAM-395 e, no fim, as duas da ficha do produto do KAM-388.
+#: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388 e, no fim, as duas do
+#: cancelamento da encomenda do KAM-399.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -760,6 +761,8 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/order-address",
     "rota:com:api/interna:apiInterna:POST:/internal/product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
+    "rota:com:api/interna:apiInterna:POST:/internal/cancel-order",
+    "rota:com:api/interna:apiInterna:POST:/internal/resolve-cancellation",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -768,7 +771,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As quarenta e seis, com as metricas e a app sem API, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As quarenta e oito, com as metricas e a app sem API, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,
@@ -1175,6 +1178,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar",
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
+    # KAM-399: a resposta da loja a um pedido de cancelamento.
+    "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1257,6 +1262,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # KAM-406: a encomenda de B nao existe para o COM no tenant da sessao, e o painel da 409.
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:GET:/painel/preparacao": (200,),
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao": (409,),
+    # KAM-399: o pedido de B nao existe para o COM no tenant da sessao, e o painel da 409.
+    "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento": (409,),
     # KAM-433. A pagina, o codigo e o cancelamento sao do tenant da sessao. Retirar a pessoa de
     # B responde **so** 404: no tenant da sessao ela nao existe.
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa": (200,),
@@ -1394,6 +1401,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "A preparacao das encomendas (KAM-406) leu-se ou gravou-se noutro tenant "
                 "que nao o da sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("POST:/painel/encomendas/:id/cancelamento"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O pedido de cancelamento (KAM-399) decidiu-se noutro tenant que nao o da "
+                "sessao: o tenant do pedido foi lido.",
             )
         )
     if "painel/segunda_pessoa:" in item:

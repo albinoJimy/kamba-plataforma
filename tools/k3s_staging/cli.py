@@ -12,8 +12,8 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, avisos_ao_dono, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa,
-    dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
+    aplicar, atendimento, avisos_ao_dono, avisos_guardados, cancelar, cancelar_encomenda, carrinho, carrinho_guardado,
+    consulta, conversa, dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint,
     lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
     segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
@@ -59,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     lembretes.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
+    c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
+    jornada.argumentos(c)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
     p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
@@ -146,6 +148,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return instalacao.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":
             return cancelar.comando(raiz, opcoes)
+        if opcoes.comando == "cancelar-encomenda":
+            return cancelar_encomenda.comando(raiz, opcoes)
         if opcoes.comando == "passagem-falhada":
             return passagem_falhada.comando(raiz, opcoes)
         if opcoes.comando == "entregas":

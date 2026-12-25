@@ -446,6 +446,10 @@ FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
+#: KAM-399: o cancelamento de uma encomenda pelo cliente.
+REV_CANCELAMENTO = _revisao_por_glob("*_cancelamento_da_encomenda.py")
+CANCELAMENTO_NO_COM = "services/com/src/cancelamento"
+CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
@@ -6116,13 +6120,13 @@ MUTACOES = [
     # «2» depois de um artigo mostrado abria a segunda opcao da lista.
     # «aquela mais em conta» podia tirar um artigo do carrinho, ou cancelar.
     ('KAM-458: o modelo passa a poder tirar um artigo', AG_ESCOLHAS,
-     'startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))',
-     'startswith(PREFIXO_DE_PAGO)',
+     'startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))',
+     'startswith((PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))',
      AGR_UNIT),
     # «aquele mais em conta» declarava o pagamento de um pedido.
     ('KAM-409: o modelo passa a poder dizer que pedido se pagou', AG_ESCOLHAS,
-     'startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))',
-     'startswith(PREFIXO_DE_RETIRAR)',
+     'startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))',
+     'startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_DESISTIR))',
      AGR_UNIT),
     # O numero volta do canal: sem a procura, declarava-se a cobranca unica do contacto.
     ('KAM-409: um toque no pedido de outra pessoa passa a declarar', AG_VEN_POS_VENDA,
@@ -7054,7 +7058,7 @@ MUTACOES = [
     # O `03` §12 da o `stock.low` ao **dono**; com isto, o nivel de stock da loja
     # passa a ir para a conversa de um cliente.
     ('eventos_agr: o pagamento deixa de avisar o dono', AG_EVT_HANDLERS,
-     "    dono_por = envelope.tipo if DESTINATARIO_DONO in subscricao.notifica else None",
+     "    dono_por = envelope.tipo if ao_dono else None",
      "    dono_por = None",
      AGR_UNIT),
     # O `03` §12 manda «notifica cliente **e** dono»: o dono deixa de saber que
@@ -7097,7 +7101,7 @@ MUTACOES = [
      "        for _ in range(quantos):\n            self._contar(desfecho)\n        return desfecho",
      "        for _ in range(quantos):\n            self._contar(DESFECHO_DO_DONO)\n        return desfecho", AGR_UNIT),
     ('avisos ao dono: a conversa num colega volta a calar o dono', AG_EVT_CONSUMO,
-     "                if handlers.DESTINATARIO_DONO in consumidor.notifica:\n                    avisar_o_dono(_bd)\n",
+     "                if handlers.DESTINATARIO_DONO in consumidor.notifica and handlers.interessa_ao_dono(envelope):\n                    avisar_o_dono(_bd)\n",
      "                if False:\n                    avisar_o_dono(_bd)\n", AGR_UNIT),
     ('avisos ao dono: juntar avisos faz esperar quem fala com o cliente', AG_EVT_CONSUMO,
      "tentativa=tentativa if espera else TENTATIVAS,", "tentativa=tentativa,", AGR_UNIT),
@@ -10173,6 +10177,88 @@ export const MOVER_MORADAS =""",
      "if conversa is not None and conversa.janela_fechada:",
      "if conversa is None:",
      AGR_UNIT),
+    # ------------------------------ KAM-399 (cancelar uma encomenda)
+    #
+    # `test_um_por_decidir_de_cada_vez_e_outro_depois_da_recusa`.
+    ("cancelar a encomenda: dois pedidos por decidir", REV_CANCELAMENTO,
+     "CREATE UNIQUE INDEX order_cancel_requests_aberto_uq",
+     "CREATE INDEX order_cancel_requests_aberto_uq",
+     "tests"),
+    # `test_a_decisao_diz_se_por_inteiro`.
+    ("cancelar a encomenda: uma decisao sem quem a tomou", REV_CANCELAMENTO,
+     "CHECK ((decisao IS NULL) = (decidido_at IS NULL) AND (decisao IS NULL) = (decidido_por IS NULL)),",
+     "CHECK (true),",
+     "tests"),
+    # `test_a_encomenda_de_outro_cliente_nao_existe`.
+    ("cancelar a encomenda: outro cliente cancela-a", f"{CANCELAMENTO_NO_COM}/consultas.ts",
+     '${contactoVigente("o")} = $3::uuid AND o.deleted_at IS NULL',
+     "$3::uuid IS NOT NULL AND o.deleted_at IS NULL",
+     "tests_entrada"),
+    # `test_dois_toques_ao_mesmo_tempo_sao_um_cancelamento` e o de cancelar e pagar ao mesmo tempo.
+    ("cancelar a encomenda: nao se tranca", f"{CANCELAMENTO_NO_COM}/consultas.ts",
+     "${contactoVigente(\"o\")} = $3::uuid AND o.deleted_at IS NULL\n     FOR UPDATE OF o\n",
+     "${contactoVigente(\"o\")} = $3::uuid AND o.deleted_at IS NULL\n",
+     "tests_entrada"),
+    # `test_por_pagar_cancela_se_e_a_reserva_volta`.
+    ("cancelar a encomenda: a reserva fica presa", f"{CANCELAMENTO_NO_COM}/cancelar.ts",
+     "      orderId,\n      \"cancelada\",\n    );",
+     "      \"00000000-0000-4000-8000-000000000000\",\n      \"cancelada\",\n    );",
+     "tests_entrada"),
+    # `test_a_regra_da_loja_aceita_ate_estar_em_preparacao`.
+    ("cancelar a encomenda: a regra da loja aceita uma ja pronta", f"{CANCELAMENTO_NO_COM}/cancelar.ts",
+     '  if ((preparacao ?? "em_preparacao") !== "em_preparacao") return false;\n',
+     "",
+     "tests_entrada"),
+    # `test_a_paga_espera_pela_loja_que_aceita_e_abre_a_devolucao`.
+    ("cancelar a encomenda: a paga cancela-se sem a loja", f"{CANCELAMENTO_NO_COM}/cancelar.ts",
+     "return regra?.valor === true;",
+     "return regra !== undefined;",
+     "tests_entrada"),
+    # `test_a_loja_que_recusa_deixa_a_encomenda_como_estava`.
+    ("cancelar a encomenda: a recusa da loja tambem reembolsa", f"{CANCELAMENTO_NO_COM}/decidir.ts",
+     "  if (aceite && !emReembolso) {",
+     "  if (!emReembolso) {",
+     "tests_entrada"),
+    # `test_o_sim_so_vale_logo_a_seguir_a_pergunta`.
+    # `test_nenhum_destes_ids_chega_ao_modelo`.
+    ("cancelar a encomenda: o modelo passa a poder escolher qual", AG_ESCOLHAS,
+     "startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))",
+     "startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))",
+     AGR_UNIT),
+    # `test_so_ouve_o_que_o_cliente_fez`.
+    ("cancelar a encomenda: o dono ouve o que ele proprio cancelou", "services/agr/src/kamba_agr/eventos/handlers.py",
+     "    return campo is None or envelope.payload.get(campo) in motivos",
+     "    return campo is None or campo in envelope.payload",
+     AGR_UNIT),
+    ("cancelar a encomenda: um sim solto cancela", CANCELAR_NO_AGR,
+     "    perguntado = pedido_da_pergunta(_ultima_resposta(estado))\n    if perguntado is None:\n        return None\n",
+     "    perguntado = pedido_da_pergunta(_ultima_resposta(estado)) or \"AAAAAAAA\"\n",
+     AGR_UNIT),
+    # `test_cancelar_outra_vez_volta_a_perguntar`.
+    ("cancelar a encomenda: cancelar escrito duas vezes confirma", CANCELAR_NO_AGR,
+     '    r"(?:sim|claro|confirmo)(?:',
+     '    r"cancelar|(?:sim|claro|confirmo)(?:',
+     AGR_UNIT),
+    # `test_sem_resposta_do_com_nao_diz_que_cancelou`.
+    ("cancelar a encomenda: sem resposta diz que nao leu, e nao que nao sabe", CANCELAR_NO_AGR,
+     'TEXTOS["cancelar_por_confirmar" if sim else "cancelar_por_ler"]',
+     'TEXTOS["cancelar_por_ler"]',
+     AGR_UNIT),
+    # `test_quem_larga_o_carrinho_nao_e_perguntado_pela_encomenda`.
+    ("cancelar a encomenda: quem larga o carrinho e perguntado por ela", CANCELAR_NO_AGR,
+     "    uma = cancelaveis[0]\n    if largou:\n",
+     "    uma = cancelaveis[0]\n    if False:\n",
+     AGR_UNIT),
+    # `test_uma_decisao_que_a_encomenda_ja_nao_confirma_cala_se`.
+    ("cancelar a encomenda: a decisao que ja nao vale sai", "services/agr/src/kamba_agr/eventos/handlers.py",
+     "        if encomenda.estado not in _AINDA_DECIDIDO[decisao] or not encomenda.numero_publico:\n",
+     "        if not encomenda.numero_publico:\n",
+     AGR_UNIT),
+    # `test_o_pedido_que_a_loja_ja_decidiu_cala_se`.
+    ("cancelar a encomenda: o dono ouve um pedido que ja decidiu", "services/agr/src/kamba_agr/eventos/ao_dono.py",
+     "    if ha_pedido and decisao is None and encomenda.estado not in CAIDAS:\n",
+     "    if ha_pedido and encomenda.estado not in CAIDAS:\n",
+     "tests_agr"),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
@@ -11936,6 +12022,9 @@ MODULOS_DO_AGR_UNIT = (
     "test_ficha_do_produto",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
     "test_ponto_de_levantamento",
+    # KAM-399: idem, para as mutacoes `cancelar a encomenda:` do AGR.
+    "test_cancelar_a_encomenda",
+    "test_avisos_do_cancelamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.

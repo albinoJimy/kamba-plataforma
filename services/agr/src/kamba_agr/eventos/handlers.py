@@ -393,11 +393,11 @@ MOTIVOS_AO_DONO: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
 CANCELAMENTO_ACEITE: Final = "cancelamento_aceite"
 CANCELAMENTO_RECUSADO: Final = "cancelamento_recusado"
 TEXTOS_DA_DECISAO: Final[Mapping[str, str]] = {
-    CANCELAMENTO_ACEITE: (
+    "cancelamento_aceite": (
         "A loja aceitou cancelar o seu pedido, e vai devolver-lhe o dinheiro.\nPedido: {pedido}\n"
         "Para saber quando, pode falar com um colega da loja."
     ),
-    CANCELAMENTO_RECUSADO: (
+    "cancelamento_recusado": (
         "A loja não aceitou cancelar o seu pedido, e ele segue como estava.\nPedido: {pedido}\n"
         "Prefere falar com um colega da loja?"
     ),

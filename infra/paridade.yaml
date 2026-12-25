@@ -418,6 +418,17 @@ diferencas:
     credor: KAM-406
   - eixo: variavel
     nomes:
+      - "com:COM_CANCELAMENTO"
+      - "onboarding-web:COM_CANCELAMENTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-399: o cliente cancela uma encomenda, e a loja responde ao pedido de uma já paga. Pede a
+      `KAMBA_AVISOS_AO_DONO`, que é como a loja sabe logo. Falta medir em `staging`, aprovar os textos e a
+      ordem do fundador para produção.
+    credor: KAM-399
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_AVISOS_AO_DONO"
       - "onboarding-web:KAMBA_AVISOS_AO_DONO"
     difere: só em staging

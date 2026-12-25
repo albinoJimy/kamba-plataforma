@@ -1459,6 +1459,140 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/guardados.py#TEXTO_DE_PEDIR_UM"
 
+  # KAM-399: cancelar uma encomenda registada. ***Proposta* ao fundador**, por aprovar antes de ligar
+  # a `COM_CANCELAMENTO` em producao. Os avisos a loja (`TEXTOS_AO_DONO`) ficam fora, como os outros.
+  - id: vendedor_cancelar_encomenda_confirmar
+    texto: "Este pedido{valor} ainda não está pago. Se o cancelar, os artigos deixam de estar guardados para si. Quer cancelar o pedido {pedido}?"
+    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter encomenda», ou responder por escrito"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar"
+
+  - id: vendedor_cancelar_encomenda_confirmar_paga
+    texto: "Este pedido{valor} já está pago, e é a loja que decide se o cancela e lhe devolve o dinheiro. Quer pedir à loja que cancele o pedido {pedido}?"
+    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter encomenda», ou responder por escrito"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar_paga"
+
+  - id: vendedor_cancelar_encomenda_qual_cancelar
+    texto: "Tem mais de um pedido registado. Qual quer cancelar? Escolha na lista, ou escreva a referência."
+    accao_seguinte: "escolher o pedido na lista da mesma mensagem, ou escrever a referência"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.qual_cancelar"
+
+  - id: vendedor_cancelar_encomenda_continua_outro
+    texto: "Está bem, esvaziei o carrinho. O seu pedido {pedido} continua registado. Se também o quer cancelar, escolha «Cancelar pedido»."
+    accao_seguinte: "tocar em «Cancelar pedido», ou continuar a conversa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.continua_outro"
+
+  - id: vendedor_cancelar_encomenda_qual_tambem
+    texto: "Está bem, esvaziei o carrinho. Tem outros pedidos que continuam registados. Se também quer cancelar algum, escolha na lista, ou escreva a referência."
+    accao_seguinte: "escolher o pedido na lista da mesma mensagem, ou escrever a referência"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.qual_tambem"
+
+  - id: vendedor_cancelar_encomenda_cancelada
+    texto: "O pedido {pedido} ficou cancelado, e já não precisa de o pagar. Se quiser outra coisa, diga-me o que procura."
+    accao_seguinte: "dizer o que procura"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.cancelada"
+
+  - id: vendedor_cancelar_encomenda_pedido
+    texto: "Pedi à loja que cancele o pedido {pedido}. Como já está pago, é a loja que decide, e a resposta chega-lhe por aqui. Pode também falar com um colega da loja."
+    accao_seguinte: "esperar pela resposta da loja, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.pedido"
+
+  - id: vendedor_cancelar_encomenda_reembolso
+    texto: "O pedido {pedido} ficou cancelado. A loja já sabe que lhe tem de devolver o dinheiro. Para saber quando, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega para saber quando recebe"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.reembolso"
+
+  - id: vendedor_cancelar_encomenda_ja_pedido
+    texto: "A loja já tem o seu pedido para cancelar o {pedido}, e ainda não respondeu. Pode também falar com um colega da loja."
+    accao_seguinte: "esperar pela resposta da loja, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.ja_pedido"
+
+  - id: vendedor_cancelar_encomenda_mantida
+    texto: "Está bem, não cancelei nada. O pedido {pedido} continua registado. Se precisar de mais alguma coisa, diga-me."
+    accao_seguinte: "dizer de que mais precisa"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.mantida"
+
+  - id: vendedor_cancelar_encomenda_cancelar_por_confirmar
+    texto: "Não consegui confirmar se o pedido ficou cancelado. Pode tentar outra vez, ou falar com um colega da loja. Quer cancelar o pedido {pedido}?"
+    accao_seguinte: "tentar outra vez ou falar com um colega, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.cancelar_por_confirmar"
+
+  - id: vendedor_cancelar_encomenda_cancelar_por_ler
+    texto: "Não consegui ver agora o pedido {pedido}, e não cancelei nada. Pode tentar outra vez, ou falar com um colega da loja."
+    accao_seguinte: "tentar outra vez ou falar com um colega, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.cancelar_por_ler"
+
+  - id: vendedor_cancelar_encomenda_recusa_em_verificacao
+    texto: "O pedido {pedido} tem um pagamento que a loja está a confirmar, e por isso não o consigo cancelar por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.recusa_em_verificacao"
+
+  - id: vendedor_cancelar_encomenda_recusa_com_recebido
+    texto: "A loja já recebeu uma parte do pagamento do pedido {pedido}, e por isso não o consigo cancelar por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.recusa_com_recebido"
+
+  - id: vendedor_cancelar_encomenda_recusa_em_entrega
+    texto: "O pedido {pedido} já saiu para entrega, e por isso não o consigo cancelar por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.recusa_em_entrega"
+
+  - id: vendedor_cancelar_encomenda_recusa_entregue
+    texto: "O pedido {pedido} já foi entregue, e por isso já não se pode cancelar. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.recusa_entregue"
+
+  - id: vendedor_cancelar_encomenda_recusa_expirada
+    texto: "O prazo para pagar o pedido {pedido} já tinha terminado, e a loja já não conta com ele. Não precisa de o cancelar. Pode também falar com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.recusa_expirada"
+
+  - id: vendedor_cancelar_encomenda_recusa_outra
+    texto: "O pedido {pedido} já não se pode cancelar por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.recusa_outra"
+
+  - id: vendedor_cancelar_encomenda_aviso_por_cancelar
+    texto: "O que já tinha pedido continua registado. Para o cancelar, escreva «cancelar»."
+    accao_seguinte: "escrever «cancelar»"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.aviso_por_cancelar"
+
+  - id: evento_cancelamento_aceite
+    linhas:
+      - "A loja aceitou cancelar o seu pedido, e vai devolver-lhe o dinheiro."
+      - "Pedido: {pedido}"
+      - "Para saber quando, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DA_DECISAO.cancelamento_aceite"
+
+  - id: evento_cancelamento_recusado
+    linhas:
+      - "A loja não aceitou cancelar o seu pedido, e ele segue como estava."
+      - "Pedido: {pedido}"
+      - "Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DA_DECISAO.cancelamento_recusado"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"
