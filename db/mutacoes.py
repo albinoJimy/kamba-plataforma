@@ -323,6 +323,8 @@ def _revisao_por_glob(padrao: str) -> str:
 #: que e provisorio. O ensaio que a prova (`db/tests/test_catalogo_ai_schema.py`)
 #: descobre-a pelo mesmo padrao.
 REV_CATALOGO_AI = _revisao_por_glob("*_catalogo_ai.py")
+#: KAM-491: a forma do numero de um pedido novo. O numero (`0138`) e provisorio.
+REV_NUMERO_DO_PEDIDO = _revisao_por_glob("*_numero_sem_forma_de_cartao.py")
 #: KAM-097: os sinais e a escada de sancoes de T&S, descoberta pelo *glob* e nao
 #: pelo numero (`0056`), que a fila pode mudar. O ensaio que a prova
 #: (`db/tests/test_trust_schema.py`) descobre-a pelo mesmo padrao.
@@ -7538,6 +7540,17 @@ MUTACOES = [
     # A quinta via: sem o `order_nasce_criada`, uma encomenda nasce `paga` por
     # `INSERT` directo, sem transicao, sem registo e sem evento. O
     # `TestAQuintaVia` tem de a matar.
+    # ---------------------------- KAM-491, o numero que se lia como um cartao
+    # As tres primeiras: `test_um_numero_novo_nao_tem_forma_de_cartao`.
+    ('numero do pedido: a 4.a posicao volta ao alfabeto inteiro', REV_NUMERO_DO_PEDIDO,
+     'DUAS_LETRAS = "^...[^0-9][^0-9]"', 'DUAS_LETRAS = "^....[^0-9]"', "tests_encomendas"),
+    ('numero do pedido: a 5.a posicao volta ao alfabeto inteiro', REV_NUMERO_DO_PEDIDO,
+     'DUAS_LETRAS = "^...[^0-9][^0-9]"', 'DUAS_LETRAS = "^...[^0-9]"', "tests_encomendas"),
+    ('numero do pedido: volta a sair um so de letras', REV_NUMERO_DO_PEDIDO,
+     "\n                  AND v_saida ~ '[0-9]'", "", "tests_encomendas"),
+    # `test_ao_lado_de_um_telefone_ninguem_o_troca`: com o indicativo, tres algarismos chegam.
+    ('numero do pedido: voltam os tres algarismos seguidos', REV_NUMERO_DO_PEDIDO,
+     "\n                  AND v_saida !~ '{TRES_ALGARISMOS}'", "", "tests_agr"),
     # ---------------------------- KAM-176, o UPDATE sem linhas no registo
     #
     # **Uma, e e a barreira que a revisao `0031` entrega.** A `0030` deixava o
