@@ -80,6 +80,26 @@ class TestFiltros(ComIndice):
             with self.subTest(texto=texto):
                 self.assertEqual(self.skus(texto), esperado)
 
+    def test_o_que_o_dono_acabou_de_escrever_encontra_se_logo(self) -> None:
+        """Com o *cache* quente: a caracteristica nova filtra, e a que ele tirou deixa de filtrar."""
+        cache = lexico.Cache()
+        self.produto("carregador", "Carregador de parede", 4_500)
+        self.produto("cabo", "Cabo USB", 2_500, "Material: Metal")
+        self.assertEqual(self.skus("que produtos de plástico tem?", cache=cache), ([], ()))
+        self.produto("carregador-2", "Carregador rápido", 6_000, "Material: Plástico")
+        self.assertEqual(self.skus("que produtos de plástico tem?", cache=cache), (["carregador-2"], ()))
+        self.produto("bicicleta", "Bicicleta", 90_000, "Cor: Preto")
+        self.assertEqual(self.skus("quero uma bicicleta branca", cache=cache), (["bicicleta"], ()))
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET caracteristicas = '{}' WHERE tenant_id = %s AND sku = 'carregador-2'", (self.loja,)
+        )
+        consumidor.consumir_evento(
+            self.bd,
+            _envelope(self.loja, "catalog.product_changed", {"sku": "carregador-2", "estado": "publicado"}),
+            com_ficha=True,
+        )
+        self.assertEqual(self.skus("que produtos de plástico tem?", cache=cache), ([], ()))
+
     def test_um_preco_por_consulta_nao_cumpre_um_tecto(self) -> None:
         self.electrodomesticos()
         self.semente.execute(

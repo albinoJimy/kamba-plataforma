@@ -482,7 +482,7 @@ def procurar(
         with tx(conexao, tenant) as previo:
             previo.execute(SQL_MODELOS_DO_INDICE)
             estado = modelo_do_indice(previo.fetchall())
-            lexico, vocabulario = cache.entradas(previo, tenant)
+            lexico, vocabulario = cache.entradas(previo, tenant, a_par_do_indice=com_filtros)
             pergunta = normalizar(
                 texto, tenant, origem, lexico=lexico, vocabulario=vocabulario
             )
@@ -516,7 +516,7 @@ def procurar(
                 if vectorial is not None:
                     vectorial.mistura()
         if pergunta is None:
-            lexico, vocabulario = cache.entradas(cursor, tenant)
+            lexico, vocabulario = cache.entradas(cursor, tenant, a_par_do_indice=com_filtros)
             pergunta = normalizar(
                 texto, tenant, origem, lexico=lexico, vocabulario=vocabulario
             )

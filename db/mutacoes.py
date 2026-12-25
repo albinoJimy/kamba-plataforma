@@ -286,6 +286,7 @@ REV42 = "db/migrations/versions/0042_retencao_e_purga.py"
 #: na revisao (`0045`), pelo que e ele o alvo; a revisao so chama `criar()`.
 INDICE = "db/indice.py"
 IDX_PESQUISA = "libs/py-core/src/kamba_core/idx/pesquisa.py"
+IDX_LEXICO = "libs/py-core/src/kamba_core/idx/lexico.py"
 IDX_CONSUMIDOR = "libs/py-core/src/kamba_core/idx/consumidor.py"
 RET_JOBS = "libs/py-core/src/kamba_core/retencao/jobs.py"
 RET_HOLD = "libs/py-core/src/kamba_core/retencao/hold.py"
@@ -8925,6 +8926,8 @@ MUTACOES = [
      "so_parecidos = bool(largados) or not nomeado", "so_parecidos = bool(largados)", PRODUTOS),
     ("pesquisa: com o agr por ligar, a descricao volta a responder", IDX_PESQUISA,
      "(d.caracteristicas_canon IS NULL OR c.o_rk_sem", "(true OR c.o_rk_sem", PRODUTOS),
+    ("lexico: o que o dono acabou de escrever espera pelo TTL", IDX_LEXICO,
+     "or (a_par_do_indice and entrada.marca != marca)", "or False", PRODUTOS),
     ("pesquisa: a marca recusada volta a sair", IDX_PESQUISA,
      'recusa=tsquery(filtros.sem_marcas, "A")', "recusa=None", PRODUTOS),
     ("consumidor: a ficha nao chega ao indice", IDX_CONSUMIDOR,
