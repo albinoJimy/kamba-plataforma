@@ -39,7 +39,7 @@ const ENCOMENDA: EncomendaAPreparar = {
   orderId: ORDEM, numeroPublico: "ABCDEFGH", estado: "paga", version: 5, entregaModo: "levantamento",
   criadoAt: "2026-12-23T23:30:00.000Z", linhas: LINHAS, semEle: [],
   preparacao: { estado: "em_preparacao", version: 1, prazoAt: "2026-12-24T23:30:00.000Z", atrasada: false },
-  prepara: true, falta: null, porDevolverMinor: 0n, devolvidoMinor: 0n,
+  prepara: true, clientePorAvisar: false, falta: null, porDevolverMinor: 0n, devolvidoMinor: 0n,
 };
 const EM_FALTA = { id: FALTA, pedeReembolso: false, linhas: [{ sku: "cinto", nome: "Cinto", qty: 1 }], valorMinor: 250_000n };
 const em = (estado: string, resto: Partial<EncomendaAPreparar> = {}): EncomendaAPreparar => ({

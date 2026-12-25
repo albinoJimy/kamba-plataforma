@@ -208,6 +208,7 @@ ROTAS_DO_HND = (
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/hnd/callback/:tenantId",
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/handoff",
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/modos/pausa",
+    "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/nota",
     "rota:worker-canal:hnd:criarAppDoHnd:POST:/internal/rascunho",
 )
 
@@ -703,7 +704,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As quarenta rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As quarenta e quatro rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -712,7 +713,8 @@ registar_caso(
 #: duas das zonas de entrega do KAM-396, as duas dos pontos de levantamento do KAM-397, a
 #: dos dias marcados neles (KAM-474),
 #: as cinco das devolucoes e do extracto do banco do KAM-404, as tres do carrinho
-#: guardado do KAM-393, as tres dos dados do cliente do KAM-394 e, no fim, as tres da preparacao da encomenda do KAM-406.
+#: guardado do KAM-393, as tres dos dados do cliente do KAM-394 as tres da preparacao da encomenda
+#: do KAM-406, as duas da morada do KAM-395 e, no fim, as duas da ficha do produto do KAM-388.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -754,6 +756,10 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/preparations",
     "rota:com:api/interna:apiInterna:POST:/internal/report-missing-item",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-missing-item",
+    "rota:com:api/interna:apiInterna:POST:/internal/save-delivery-address",
+    "rota:com:api/interna:apiInterna:POST:/internal/order-address",
+    "rota:com:api/interna:apiInterna:POST:/internal/product-details",
+    "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -762,7 +768,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As quarenta, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As quarenta e seis, com as metricas e a app sem API, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,
@@ -1160,6 +1166,10 @@ ROTAS_DO_PAINEL = (
     # KAM-406: a pagina da preparacao das encomendas, e uma accao do dono.
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:GET:/painel/preparacao",
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao",
+    # KAM-395: a morada de uma entrega, pelo botao.
+    "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
+    # KAM-388: a ficha do produto.
+    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1199,6 +1209,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     # KAM-206. O contacto da encomenda de B com a sessao de A: **so** 404, igual
     # ao de uma encomenda que nao existe e ao de uma fora da regra.
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/contacto": (404,),
+    # KAM-395. A morada, pela mesma razao.
+    "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada": (404,),
     # KAM-243. A foto com a sessao de A responde **so** 200, com o `asset_id` de A
     # (a sonda): o que se mede e que o MED e o AGR so viram A.
     "rota:onboarding-web:painel/rotas_conversa:rotasDaConversa:POST:/painel/foto": (200,),
@@ -1228,6 +1240,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/pontos:rotasDosPontos:GET:/painel/pontos": (200,),
     "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos": (404,),
     "rota:onboarding-web:painel/pontos:rotasDosPontos:POST:/painel/pontos/dias": (404,),
+    # KAM-388: gravar a ficha do `sku` de B com a sessao de A responde **so** 404.
+    "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha": (404,),
     # KAM-404. A pagina responde 200 so com os casos e as entradas de A, e o modelo e um
     # texto fixo. Resolver um caso de B responde **so** 409: para o COM, no tenant da
     # sessao, ele nao existe, e o extracto escreve no tenant de A.
@@ -1325,6 +1339,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "As zonas de entrega (KAM-396) leram-se ou gravaram-se noutro tenant "
                 "que nao o da sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("POST:/painel/produtos/:id/ficha"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "A ficha do produto (KAM-388) gravou-se noutro tenant que nao o da sessao: "
+                "o tenant do pedido foi lido.",
             )
         )
     if item.endswith(("GET:/painel/pontos", "POST:/painel/pontos", "POST:/painel/pontos/dias")):

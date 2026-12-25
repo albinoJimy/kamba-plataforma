@@ -1,5 +1,5 @@
 /**
- * O anfitrião do HND: as duas rotas que levam o *handoff* à máquina de modos
+ * O anfitrião do HND: as rotas que levam o *handoff* à máquina de modos
  * (KAM-329, critérios 1 e 2).
  *
  * - `POST /internal/handoff` — o AGR pede uma pessoa. Autenticada pelo
@@ -19,6 +19,9 @@
  *   pausa (só a do AGR); publica o rascunho como nota privada na conversa do contacto no
  *   Chatwoot e responde 200 com o `external_id`, ou 503 — e o AGR degrada (§11.5). A decisão
  *   do operador volta pelo `/hnd/callback/:tenantId`, numa nota privada com um comando.
+ * - `POST /internal/nota` — o aviso que o cliente ainda não recebeu, ao colega que o atende
+ *   (KAM-475). Mesma credencial da pausa. Responde 200 com `saiu`: `false` quando não há
+ *   passagem aberta, e 503 quando ela ainda não tem conversa no Chatwoot ou ele não responde.
  *
  * O processo que monta isto (o `Handoff` com o cliente do Chatwoot, os *tokens*
  * do cofre, a fila do espelho e a retoma) não nasce aqui: o Chatwoot de
@@ -80,7 +83,27 @@ export interface MontagemDoHnd {
     readonly publicar: (pedido: PedidoDeRascunho) => Promise<string>;
     readonly decidir: (tenantId: string, nota: NotaDoOperador) => Promise<void>;
   };
+  /**
+   * A nota ao colega que atende (KAM-475). `false` sem passagem aberta; levanta quando a nota ainda
+   * não pode sair. Sem ela a rota responde 503, e o aviso continua guardado.
+   */
+  readonly nota?: (pedido: PedidoDeNota) => Promise<boolean>;
   readonly log?: Logger;
+}
+
+/** O corpo do `POST /internal/nota` (KAM-475). */
+export interface PedidoDeNota {
+  readonly tenantId: string;
+  readonly conversationId: string;
+  readonly texto: string;
+}
+
+function lerNota(corpo: unknown): PedidoDeNota | null {
+  if (typeof corpo !== "object" || corpo === null) return null;
+  const c = corpo as Record<string, unknown>;
+  if (![c.tenant_id, c.conversation_id].every((v) => typeof v === "string" && UUID.test(v))) return null;
+  if (typeof c.texto !== "string" || c.texto.length === 0 || c.texto.length > TECTO_DO_TEXTO) return null;
+  return { tenantId: c.tenant_id as string, conversationId: c.conversation_id as string, texto: c.texto };
 }
 
 /** O corpo do `POST /internal/rascunho` (KAM-377): o rascunho e a pergunta, sem o resto do estado. */
@@ -240,6 +263,26 @@ export function criarAppDoHnd(m: MontagemDoHnd): Hono {
         tenant_id: pedido.tenantId,
         error_code: codigoDoErro(erro),
       });
+      return c.json({ estado: "indisponivel" }, 503);
+    }
+  });
+
+  app.post("/internal/nota", async (c) => {
+    if (!segredoConfere(c.req.header(CABECALHO_INTERNO) ?? null, await m.credencial())) {
+      m.log?.warn({ outcome: "nota_recusada", error_code: "unauthorized" });
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    const pedido = lerNota(await c.req.json().catch(() => null));
+    if (pedido === null) {
+      m.log?.warn({ outcome: "nota_recusada", error_code: "invalid" });
+      return c.json({ error: "invalid" }, 400);
+    }
+    if (m.nota === undefined) return c.json({ estado: "por_ligar" }, 503);
+    try {
+      return c.json({ saiu: await m.nota(pedido) }, 200);
+    } catch (erro) {
+      // O AGR repete pela escada. O porque fica aqui, sem o texto.
+      m.log?.warn({ outcome: "nota_nao_saiu", tenant_id: pedido.tenantId, error_code: codigoDoErro(erro) });
       return c.json({ estado: "indisponivel" }, 503);
     }
   });

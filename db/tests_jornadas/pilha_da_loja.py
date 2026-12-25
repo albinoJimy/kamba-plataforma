@@ -40,7 +40,7 @@ from tests_jornadas.pilha import RAIZ, Pilha
 if str(RAIZ / "tools") not in sys.path:
     sys.path.insert(0, str(RAIZ / "tools"))
 
-from k3s_staging import fonte  # noqa: E402
+from k3s_staging import ficha, fonte  # noqa: E402
 
 #: Os identificadores da Meta desta loja. Ficticios.
 NUMERO = "120000000473001"
@@ -222,8 +222,27 @@ class PilhaDaLoja(Pilha):
                         " ARRAY['pilha_da_loja'], %s, 'humano', platform.conteudo_sha256_do_produto(%s, %s))",
                         (loja.TENANT, sku, decisao["versao_politica"], loja.CATEGORIA, nome),
                     )
+            self._aprovar_a_ficha(como, chamar)
             loja.semear_catalogo(como, chamar)
             loja.esperar_indice(como, 60)
+
+    def _aprovar_a_ficha(self, como, chamar) -> None:
+        """KAM-388: a ficha que a medicao escreve. Os textos vao pela ordem do `produtos/ficha.ts`."""
+        d = ficha.DETALHES
+        linhas = "; ".join(f"{c['nome']}: {c['valor']}" for c in d["caracteristicas"])
+        nome = next(n for sku, n, _ in loja.OFERTAS if sku == ficha.SKU)
+        loja._ok(chamar, "/internal/screen", {
+            "sujeito_tipo": "produto", "sujeito_ref": ficha.SKU, "textos": [nome, d["descricao"], linhas, d["garantia"]],
+            "finalidade": "classificacao_de_catalogo", "prazo_ms": 20_000,
+        })
+        with como("batch") as c:
+            c.execute(
+                "INSERT INTO platform.screening_decision (tenant_id, sujeito_tipo, sujeito_ref, decisao, regras, "
+                " versao_politica, origem, conteudo_sha256) SELECT tenant_id, sujeito_tipo, sujeito_ref, 'permitida', "
+                " regras, versao_politica, 'humano', conteudo_sha256 FROM platform.screening_decision "
+                " WHERE tenant_id = %s AND sujeito_ref = %s ORDER BY criado_at DESC, id DESC LIMIT 1",
+                (loja.TENANT, ficha.SKU),
+            )
 
     # -- os processos ----------------------------------------------------
 
@@ -302,4 +321,6 @@ class PilhaDaLoja(Pilha):
         # `kamba-<rotulo>-<acaso>.log`
         rotulos = {p.registo.stem.removeprefix("kamba-").rsplit("-", 1)[0]: str(p.registo) for p in self.processos}
         registos = {SERVICOS.get(rotulo, rotulo): registo for rotulo, registo in rotulos.items()}
-        return json.dumps({"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "servicos": nomes, "registos": registos})
+        self.chatwoot.hnd = (self.porta_do_hnd, self.LOJA.TENANT, self.segredo_do_bot)
+        return json.dumps({"contentor": os.environ["KAMBA_GATE_CONTENTOR"], "servicos": nomes, "registos": registos,
+                           "chatwoot": self.chatwoot.base})

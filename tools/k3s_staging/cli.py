@@ -12,10 +12,11 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, cancelar, carrinho, carrinho_guardado, consulta, conversa, dados_do_cliente, definicoes,
-    dias_marcados, entregas, escolhas, fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint,
-    lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
-    segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
+    aplicar, atendimento, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa,
+    dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda, ficha,
+    fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, numerario, pagamento, passagem_falhada,
+    pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao, segunda_pessoa, stock, textos_da_compra,
+    valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -64,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(p)
     d = comandos.add_parser("dias-marcados", help="um dia que a loja fecha, na conversa em staging, no no: medicao, nao gate (KAM-474)")
     jornada.argumentos(d)
+    f = comandos.add_parser("ficha", help="os botoes do artigo e a ficha dele em staging, no no: medicao, nao gate (KAM-388)")
+    jornada.argumentos(f)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
@@ -82,6 +85,12 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(d)
     p = comandos.add_parser("preparacao", help="a preparacao da encomenda e os avisos em staging, no no: medicao, nao gate (KAM-406)")
     jornada.argumentos(p)
+    x = comandos.add_parser("entrega-ao-domicilio", help="a zona, a morada e uma encomenda de entrega em staging, no no: medicao, nao gate (KAM-395)")
+    jornada.argumentos(x)
+    g = comandos.add_parser("avisos-guardados", help="o aviso que espera pelo colega em staging, no no: medicao, nao gate (KAM-475)")
+    jornada.argumentos(g)
+    w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
+    jornada.argumentos(w)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
     # O lote conhece as que se correm sozinhas, e mais nenhuma: uma medicao nova entra sem se escrever outra vez.
@@ -139,6 +148,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return levantamento.comando(raiz, opcoes)
         if opcoes.comando == "pontos-na-conversa":
             return pontos_na_conversa.comando(raiz, opcoes)
+        if opcoes.comando == "ficha":
+            return ficha.comando(raiz, opcoes)
         if opcoes.comando == "dias-marcados":
             return dias_marcados.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":
@@ -161,6 +172,12 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return dados_do_cliente.comando(raiz, opcoes)
         if opcoes.comando == "preparacao":
             return preparacao.comando(raiz, opcoes)
+        if opcoes.comando == "entrega-ao-domicilio":
+            return entrega_ao_domicilio.comando(raiz, opcoes)
+        if opcoes.comando == "avisos-guardados":
+            return avisos_guardados.comando(raiz, opcoes)
+        if opcoes.comando == "estado-da-venda":
+            return estado_da_venda.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

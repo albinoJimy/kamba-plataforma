@@ -19,8 +19,11 @@ from typing import Final
 #: `duplicado`         ja havia linha em `events_consumed`: *no-op* (criterio 2)
 #: `adiado`            a pre-condicao ainda nao se verifica; tenta-se outra vez
 #: `para_dlq`          abriu-se entrada na DLQ e nao se volta a tentar
-#: `entregue_ao_hnd`   a conversa esta com um humano; o evento **consome-se** e
-#:                     o HND e notificado (criterio 5). Consome-se, e nao se
+#: `guardado`          a conversa nao esta com o assistente: o aviso ao cliente fica
+#:                     na `held_notices` e sai na volta (KAM-475)
+#: `entregue_ao_hnd`   o colega que atende recebeu a nota com o que o cliente ainda
+#:                     nao sabe (KAM-475; antes contava sem nota nenhuma). Um aviso
+#:                     com a conversa num humano **consome-se** (criterio 5) e nao se
 #:                     adia: repeti-lo seis vezes para dizer sempre o mesmo nao
 #:                     e tentar outra vez — e a mesma leitura que o
 #:                     `entregue_ao_hnd` do `DESFECHOS` do KAM-025 faz do turno
@@ -47,6 +50,7 @@ DESFECHOS_DO_EVENTO: Final = (
     "duplicado",
     "adiado",
     "para_dlq",
+    "guardado",
     "entregue_ao_hnd",
     "sem_entitlement",
     "sem_accao",

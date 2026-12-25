@@ -59,6 +59,8 @@ SUFIXO_DO_CANCELAMENTO = "_recusa_da_referencia_ao_cliente.py"
 SUFIXO_DA_FALHA_TECNICA = "_falha_tecnica_da_referencia.py"
 #: E a da preparacao da encomenda, com o artigo em falta (KAM-406).
 SUFIXO_DA_PREPARACAO = "_preparacao_da_encomenda.py"
+#: E a dos avisos guardados, nas duas verticais (KAM-475).
+SUFIXO_DOS_GUARDADOS = "_avisos_guardados.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
@@ -68,6 +70,7 @@ def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
         SUFIXO_DO_CANCELAMENTO,
         SUFIXO_DA_FALHA_TECNICA,
         SUFIXO_DA_PREPARACAO,
+        SUFIXO_DOS_GUARDADOS,
     ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
@@ -173,12 +176,16 @@ def linhas_do_chr() -> list[tuple[str, str, str, str, str]]:
 
 
 class TestRevisaoDaReferencia(unittest.TestCase):
-    """As revisoes do KAM-284, do KAM-343 e do KAM-406: seis linhas do `agr_vendedor`, nenhuma da `0052`."""
+    """As revisoes do KAM-284, do KAM-343 e do KAM-406: seis linhas do `agr_vendedor`; e as quatro do KAM-475. Nenhuma da `0052`."""
 
     def test_sao_as_duas_do_vendedor_e_a_de_pagamento_exige_ordem(self) -> None:
         self.assertEqual(
             sorted(linhas_da_referencia()),
             [
+                ("agr_servicos", "conversation.mode_changed", "3", "transacao", "false"),
+                ("agr_servicos", "conversation.notice_held", "1", "transacao", "false"),
+                ("agr_vendedor", "conversation.mode_changed", "3", "transacao", "false"),
+                ("agr_vendedor", "conversation.notice_held", "1", "transacao", "false"),
                 ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
                 ("agr_vendedor", "order.exception", "3", "transacao", "false"),
                 ("agr_vendedor", "order.paid", "1", "transacao", "false"),

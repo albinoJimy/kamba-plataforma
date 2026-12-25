@@ -863,6 +863,13 @@ TABELAS_CARRINHOS_GUARDADOS = ("saved_carts",)
 #: `orders_mirror`; so o `kamba_identity` ve a cifra, e o `kamba_app` prende as
 #: observacoes a encomenda).
 TABELAS_DADOS_DO_CLIENTE = ("contact_details",)
+#: O que a revisao das moradas de entrega (KAM-395) acrescenta, pelo nome.
+#:
+#: Uma tabela: para onde vai a encomenda, cifrada (`delivery_addresses`, de tenant, RLS
+#: `FORCE` pela `tenant_iso`, FK para `tenants` e, pelo par, para `contacts`,
+#: `contact_deks`, `delivery_zones` e `orders_mirror`; escreve-a o `kamba_identity`, o
+#: `kamba_app` le o que nao e cifra e liga-a a encomenda, e o `kamba_batch` apaga).
+TABELAS_MORADAS_DE_ENTREGA = ("delivery_addresses",)
 
 #: O que a revisao da preparacao da encomenda (KAM-406) acrescenta, pelo nome.
 #:
@@ -870,6 +877,13 @@ TABELAS_DADOS_DO_CLIENTE = ("contact_details",)
 #: e o registo dos passos apontam pelo par para a `orders_mirror`, e o artigo em falta para a
 #: preparacao. O `kamba_app` escreve-as por coluna e **ninguem apaga**.
 TABELAS_PREPARACAO_DA_ENCOMENDA = ("order_missing_items", "order_preparation_log", "order_preparations")
+
+#: O que a revisao dos avisos guardados (KAM-475) acrescenta, pelo nome.
+#:
+#: Uma tabela: os avisos que nao sairam (`held_notices`, de tenant, RLS `FORCE` pela
+#: `tenant_iso`, FK para `tenants` e, pelo par, para `contacts` e `conversations`; o
+#: `kamba_app` le, insere e muda por coluna, e o `kamba_batch` apaga na purga).
+TABELAS_AVISOS_GUARDADOS = ("held_notices",)
 
 TABELAS = tuple(
     sorted(
@@ -906,12 +920,24 @@ TABELAS = tuple(
         + TABELAS_CARRINHOS_GUARDADOS
         + TABELAS_DADOS_DO_CLIENTE
         + TABELAS_PREPARACAO_DA_ENCOMENDA
+        + TABELAS_MORADAS_DE_ENTREGA
+        + TABELAS_AVISOS_GUARDADOS
     )
 )
 
-#: O que existe em `platform` antes da revisao da preparacao da encomenda (KAM-406),
-#: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DA_PREPARACAO = tuple(sorted(set(TABELAS) - set(TABELAS_PREPARACAO_DA_ENCOMENDA)))
+#: O que existe em `platform` antes da revisao dos avisos guardados (KAM-475), que e o
+#: topo da cadeia desde ela.
+TABELAS_ANTES_DOS_AVISOS_GUARDADOS = tuple(sorted(set(TABELAS) - set(TABELAS_AVISOS_GUARDADOS)))
+
+#: O que existe em `platform` antes da revisao das moradas de entrega (KAM-395).
+#: Deriva do de cima desde o KAM-475.
+TABELAS_ANTES_DAS_MORADAS = tuple(
+    sorted(set(TABELAS_ANTES_DOS_AVISOS_GUARDADOS) - set(TABELAS_MORADAS_DE_ENTREGA))
+)
+
+#: O que existe em `platform` antes da revisao da preparacao da encomenda (KAM-406).
+#: Deriva do de cima desde o KAM-395.
+TABELAS_ANTES_DA_PREPARACAO = tuple(sorted(set(TABELAS_ANTES_DAS_MORADAS) - set(TABELAS_PREPARACAO_DA_ENCOMENDA)))
 
 #: O que existe em `platform` antes da revisao dos dados do cliente (KAM-394).
 #: Deriva do de cima desde o KAM-406.
@@ -1632,6 +1658,29 @@ CONSULTAS_DO_CONSUMIDOR = (
 )
 
 
+def _com_os_moldes(sql: str, texto: str) -> str:
+    """O `sql` com os `${…}` resolvidos pelo que **o proprio ficheiro** declara.
+
+    Duas formas, as que os modulos usam: `${molde("alias")}`, de um
+    `export const molde = (o: string): string => `…`;`, e `${CONSTANTE}`, de um
+    numero (KAM-475). Qualquer outra falha aqui com o nome: chegava ao motor
+    como `syntax error at or near "$"`, que nao diz qual e.
+    """
+    def resolver(achado: re.Match[str]) -> str:
+        nome, alias = achado.group(1), achado.group(2)
+        if alias is None:
+            valor = re.search(rf"export const {nome} = ([\d_]+);", texto)
+            if valor:
+                return valor.group(1).replace("_", "")
+        else:
+            molde = re.search(rf"export const {nome} = \((\w+): string\): string => `(.*?)`;", texto, re.S)
+            if molde:
+                return _com_os_moldes(molde.group(2).replace(f"${{{molde.group(1)}}}", alias), texto)
+        raise AssertionError(f"nao se sabe ler {achado.group(0)}")
+
+    return re.sub(r"\$\{(\w+)(?:\(\"(\w+)\"\))?\}", resolver, sql)
+
+
 class ConsultaDoTypeScript:
     """Uma constante de SQL do TypeScript, pronta para o `pg8000`.
 
@@ -1654,7 +1703,7 @@ class ConsultaDoTypeScript:
         if achado is None:
             raise AssertionError(f"nao se encontrou {nome} em {caminho.name}")
         self.nome = nome
-        self.fonte = achado.group(1)
+        self.fonte = _com_os_moldes(achado.group(1), texto)
         self.ordem = [int(n) for n in re.findall(r"\$(\d+)", self.fonte)]
         # **O `%` literal duplica-se, e isto nao e cosmetica.** O `paramstyle`
         # do pg8000 e `format`: um `%` que nao seja `%s` ou `%%` levanta

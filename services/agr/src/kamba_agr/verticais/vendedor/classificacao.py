@@ -37,7 +37,9 @@ from .escolha import (
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
 )
+from .ficha import quer_outro_produto
 from .frases_do_carrinho import pedido_escrito
+from .entrega import ja_respondeu, toque_na_entrega
 from .guardado import botao_do_lembrete, retomar_no_classify
 from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
 from .leitura import (
@@ -119,6 +121,9 @@ def classify(deps: Dependencias):
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         aberta = None
         botao = _botao_do_turno(estado)
+        if deps.entrega and ja_respondeu(estado):
+            # KAM-395. O `guard_in` ja leu a resposta: e o `cart_build` que mostra o passo seguinte.
+            return fechar_a_pergunta(estado, {"intent": "comprar"})
         # KAM-394. Um dado do cliente, ou o pedido de os apagar, nunca chega ao modelo.
         dos_dados = await dados_no_classify(deps, estado)
         if dos_dados is not None:
@@ -139,7 +144,7 @@ def classify(deps: Dependencias):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
             pergunta = pergunta_dos_ids([o.id for o in aberta.opcoes])
-            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados")
+            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados", "artigo")
             contar(deps, estado, pergunta, "escrito" if respondida else "sem_correspondencia")
         if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
             "intent"
@@ -240,9 +245,14 @@ def classify(deps: Dependencias):
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
+        if quer_outro_produto(estado):
+            # KAM-388. O `safe_reply` pede o que procura; o «quero 2» seguinte ja nao e deste.
+            return {"intent": "outro", "ultima_oferta": None}
         if deps.pontos and toque_no_ponto(botao) is not None:
             # KAM-397. Escolher onde se levanta e a etapa da compra, como as opcoes do carrinho.
             return {"intent": "comprar"}
+        if deps.entrega and toque_na_entrega(botao) is not None:
+            return {"intent": "comprar"}  # KAM-395, pela mesma razao
         if deps.carrinhos_guardados is not None and botao_do_lembrete(botao) is not None:
             return {"intent": "comprar"}  # KAM-393: o `cart_build` traz o carrinho, ou larga-o
         if deps.varias_linhas and toque_do_carrinho(botao) is not None:

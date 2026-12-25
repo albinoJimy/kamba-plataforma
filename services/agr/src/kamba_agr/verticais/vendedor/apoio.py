@@ -125,11 +125,13 @@ class PortaDeSaida(Protocol):
         botoes: Sequence[str] = (),
         media: str | None = None,
         lista: Sequence[Mapping[str, Any]] = (),
+        pede_localizacao: bool = False,
     ) -> None:
         """`media`, quando vem, e a chave do STO da arte do social (KAM-246).
 
         `lista`, quando vem, sao as linhas `{id, titulo, descricao}` da lista
-        seleccionavel que o *renderer* montou (KAM-375).
+        seleccionavel que o *renderer* montou (KAM-375). `pede_localizacao` poe o botao da Meta que
+        a pede, e vai so com o texto (KAM-395).
 
         So os passa quem os tem: o `send` nao os poe quando o rascunho nao os
         traz, e uma porta mais antiga continua a servir os outros turnos.
@@ -288,6 +290,13 @@ class Dependencias:
     #: `pontos`, e desligada por omissao pelas mesmas razoes: **uma loja sem meio nenhum deixa
     #: de registar encomendas**.
     meios: bool = False
+    #: KAM-395. A flag `KAMBA_ENTREGA_AO_DOMICILIO`: o cliente escolhe levantar ou receber, a zona e
+    #: a morada, antes do resumo. Com as mesmas flags dos `pontos`, e desligada por omissao. Sem a
+    #: porta das moradas nao vale: nao havia onde as guardar.
+    entrega: bool = False
+    #: KAM-395. A morada da entrega, no COM: `moradas_de_entrega.MoradasPeloCom`. **Nao e uma
+    #: tool**: nenhum modelo a ve, nem ao que por ela passa.
+    moradas: Any | None = None
     #: KAM-400. A porta que le e muda o meio de uma encomenda: `meios_da_encomenda.MeiosPeloCom`.
     meios_da_encomenda: Any | None = None
     #: KAM-398. A flag `KAMBA_REVISAO_DA_ENCOMENDA`: o resumo final diz o subtotal, a taxa e as
@@ -323,6 +332,10 @@ class Dependencias:
     #: encomenda nao se cria. `None` com a `KAMBA_IDENTIFICACAO_DO_CLIENTE` desligada ou sem COM.
     #: **Nao e uma tool**: nenhum modelo a ve.
     dados_do_cliente: Any | None = None
+    #: KAM-388. A ficha do produto (`ficha_do_produto.FichasDoProduto`): o artigo escolhido leva
+    #: «Comprar», «Ver detalhes» e «Outro produto», e a quantidade pergunta-se depois. `None` com
+    #: a `KAMBA_FICHA_DO_PRODUTO` desligada ou sem COM. So vale com a `jornada` e o `tradutor`.
+    fichas: Any | None = None
     #: KAM-458. O registo por loja: `(tenant_id, "{pergunta}_{como}")`.
     registar_escolha: Callable[[str, str], None] | None = None
     #: KAM-409. A cobranca de uma encomenda por pagar, a mesma leitura da mensagem da
@@ -336,6 +349,10 @@ class Dependencias:
     def __post_init__(self) -> None:
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
+        if self.moradas is None or not self.varias_linhas:
+            object.__setattr__(self, "entrega", False)
+        if not (self.jornada and self.tradutor):
+            object.__setattr__(self, "fichas", None)
         if self.relogio is None:
             import time
 
@@ -380,6 +397,8 @@ def _mensagens_deste_turno(estado: Mapping[str, Any]) -> list[str]:
         conteudo = mensagem.get("content") if e_mapa else getattr(mensagem, "content", "")
         if quem in ids and isinstance(conteudo, str) and conteudo.strip():
             textos.append(conteudo)
+    if not textos and estado.get("input_kind") == "location":
+        return []  # KAM-395: uma localizacao nao tem texto, e a frase de ontem nao fala por ela
     return textos or [_texto_do_cliente(estado)]
 
 
