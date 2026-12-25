@@ -62,8 +62,9 @@ def encomendar_em_numerario(cliente, quantas):
     toques = [i for i in ids_de(r, "meio:") if i.split(":")[1] == "numerario_loja"]
     exigir("a pergunta %d" % quantas, len(toques) == 1, "nao ofereceu o numerario", reply_id=r["id"])
     tocar_no_id(cliente, toques[0])
-    certa, vista = esperar_pela_ultima(cliente, lambda v: v[4] == "emitida")
-    exigir("em numerario %d" % quantas, certa and encomendas(cliente) == quantas,
+    # A contagem entra na espera: enquanto a encomenda nova nao existe, a ultima e a anterior, ja `emitida`.
+    certa, vista = esperar_pela_ultima(cliente, lambda v: v[4] == "emitida" and encomendas(cliente) == quantas)
+    exigir("em numerario %d" % quantas, certa,
            "nao ficou uma encomenda nova com a cobranca emitida", encomenda=vista)
     return vista, antes
 
