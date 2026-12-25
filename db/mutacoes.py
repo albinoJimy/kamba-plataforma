@@ -466,6 +466,9 @@ PROCURA_NO_AGR = "services/agr/src/kamba_agr/tls/procura_do_dia.py"
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 #: KAM-495: as confirmacoes que a KAMBA parou.
 REV_PARADAS = _revisao_por_glob("*_parar_confirmacoes.py")
+#: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
+REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
+COMPROVATIVO_NO_AGR = "services/agr/src/kamba_agr/tls/comprovativo_do_cliente.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-410: o painel do dia, e o pagamento confirmado no painel.
@@ -10274,6 +10277,63 @@ export const MOVER_MORADAS =""",
      "WHERE k.merged_into IS NOT NULL AND c.passos < 8)",
      "WHERE k.merged_into IS NOT NULL AND c.passos < 0)",
      "tests_pagamentos"),
+    # ------------------------------ KAM-402 (o comprovativo e a conta bancaria)
+    ("402: o ficheiro de outra pessoa junta-se", REV_TRANSFERENCIA,
+     '                  AND a.contact_id = p_actor_contact_id\n',
+     '',
+     "tests_pagamentos"),
+    ("402: outra pessoa junta a uma cobranca alheia", REV_TRANSFERENCIA,
+     'IF v_cliente IS NULL OR v_cliente IS DISTINCT FROM p_actor_contact_id\n',
+     'IF v_cliente IS NULL\n',
+     "tests_pagamentos"),
+    ("402: junta-se a uma cobranca fechada", REV_TRANSFERENCIA,
+     "IF v_charge.estado NOT IN ('emitida', 'pendente_confirmacao') THEN\n            RETURN 'fechada';",
+     "IF false THEN\n            RETURN 'fechada';",
+     "tests_pagamentos"),
+    ("402: sem tecto de ficheiros", REV_TRANSFERENCIA,
+     '>= {MAXIMO_POR_COBRANCA} THEN',
+     '>= 1000 THEN',
+     "tests_pagamentos"),
+    ("402: um comprovativo tapa um pagamento retido", REV_TRANSFERENCIA,
+     '    _trocar(RETIRAR, ULTIMA_LINHA, ULTIMA_QUE_DECIDIU)\n    _dados',
+     '    _dados',
+     "tests_pagamentos"),
+    ("402: quem nao e o dono muda a conta", REV_TRANSFERENCIA,
+     " AND k.papel = 'dono'\n",
+     '\n',
+     "tests_pagamentos"),
+    ("402: um codigo velho muda a conta", REV_TRANSFERENCIA,
+     'IF v_pedido.prazo <= now() THEN',
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: a conta muda com as confirmacoes paradas", REV_TRANSFERENCIA,
+     'IF platform.confirmacoes_suspensas_trancar(p_contact_id) THEN',
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: um dono de ha pouco muda a conta", REV_TRANSFERENCIA,
+     "IF v_dono.papel_mudou_at > now() - interval '24 hours' THEN",
+     'IF false THEN',
+     "tests_pagamentos"),
+    ("402: a mudanca de conta nao da sinal", REV_TRANSFERENCIA,
+     '    _trocar(FUNCAO_DA_MUDANCA, CREDENCIAIS, CREDENCIAIS_E_BANCO)\n    _trigger',
+     '    _trigger',
+     "tests"),
+    ("402: o IBAN nao se confere", REV_TRANSFERENCIA,
+     '::numeric % 97 = 1',
+     '::numeric % 97 >= 0',
+     "tests_pagamentos"),
+    ("402: o toque declara outra cobranca", COMPROVATIVO_NO_AGR,
+     '                cobranca=charge_id,\n',
+     '',
+     "tests_agr"),
+    ("402: fora do passo junta sem perguntar", COMPROVATIVO_NO_AGR,
+     '(abertas if fala or declara_ao_lado else [])',
+     'abertas',
+     "tests_agr"),
+    ("402: o dono e avisado a cada ficheiro", COMPROVATIVO_NO_AGR,
+     '        if primeiro and not declara and',
+     '        if not declara and',
+     "tests_agr"),
     # ------------------------------ KAM-495 (parar as confirmacoes de uma loja)
     #
     # Uma por porta, pelos `a_porta_recusa` de `TestNinguemConfirma`.

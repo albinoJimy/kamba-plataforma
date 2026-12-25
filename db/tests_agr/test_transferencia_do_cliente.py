@@ -348,6 +348,14 @@ class TestForaDoPasso(_ComCliente):
                 self.assertEqual(self.estado(), "pendente_confirmacao")
                 self.envelhecer(1)
 
+    def test_o_aviso_da_declaracao_fala_do_ficheiro_e_o_segundo_nao_da_outro(self) -> None:
+        self.tratar(self.ficheiro("segue o comprovativo")[0])
+        avisos = self.textos(self.dono)
+        self.assertIn(pm.HA_COMPROVATIVO, avisos[-1])
+        self.envelhecer(1)
+        self.tratar(self.ficheiro()[0])
+        self.assertEqual((len(self.juntos()), self.textos(self.dono)), (2, avisos))
+
     def test_escrito_por_extenso_vale_o_toque(self) -> None:
         m, asset = self.ficheiro()
         self.tratar(m)
