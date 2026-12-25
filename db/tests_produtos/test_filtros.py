@@ -1,0 +1,194 @@
+"""Os filtros do pedido contra um PostgreSQL real (KAM-386).
+
+Do evento do catalogo ao que o `search_catalog` devolve: a ficha entra no indice pelo consumidor, e
+o pedido do cliente filtra por ela. O que se le de cada frase, sem base, esta em
+`libs/py-core/tests/test_idx_filtros.py`.
+"""
+
+from __future__ import annotations
+
+import unittest
+
+from tests_produtos.test_indice import ComIndice, _Cliente, _envelope, consumidor, pesquisa
+
+from kamba_core.idx import lexico  # noqa: E402 — o `test_indice` poe o caminho
+
+KZ = 100
+
+
+class TestFiltros(ComIndice):
+    def setUp(self) -> None:
+        super().setUp()
+        self.conexao = self.ligar("app")
+        cliente = self.ligar("app")
+        cliente.autocommit = True
+        self.bd = _Cliente(cliente)
+        self.loja = self.tenant_em("ativo")
+
+    def produto(
+        self, sku: str, nome: str, kz: int, *linhas: str, categoria: str | None = None, descricao: str | None = None,
+        tenant: str | None = None, com_ficha: bool = True,
+    ) -> None:
+        tenant = tenant or self.loja
+        self.criar_oferta(tenant, sku=sku, nome=nome, preco_minor=kz * KZ)
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET categoria = %s, descricao = %s, caracteristicas = %s, "
+            " ficha_origem = 'dono' WHERE tenant_id = %s AND sku = %s",
+            (categoria, descricao, list(linhas), tenant, sku),
+        )
+        consumidor.consumir_evento(
+            self.bd,
+            _envelope(tenant, "catalog.product_changed", {"sku": sku, "estado": "publicado"}),
+            com_ficha=com_ficha,
+        )
+
+    def procurar(self, texto: str, tenant: str | None = None, **opcoes) -> pesquisa.Procura:
+        opcoes = {"com_filtros": True, "cache": lexico.Cache(), **opcoes}
+        return pesquisa.procurar(self.conexao, tenant or self.loja, texto, **opcoes)
+
+    def skus(self, texto: str, **opcoes) -> tuple[list[str], tuple[str, ...]]:
+        procura = self.procurar(texto, **opcoes)
+        return sorted(linha["sku"] for linha, _ in procura.linhas), procura.largados
+
+    def electrodomesticos(self) -> None:
+        electronica = {"categoria": "electronica"}
+        # A marca do frigorifico so esta na ficha.
+        self.produto("frio-sam", "Frigorífico 300 L", 450_000, "Marca: Samsung", "Cor: Branco", **electronica)
+        self.produto("frio-sam-caro", "Frigorífico 500 L", 900_000, "Marca: Samsung", "Cor: Preto", **electronica)
+        self.produto("frio-lg", "Frigorífico LG 280 L", 400_000, "Marca: LG", "Cor: Preto", **electronica)
+        self.produto("tel-sam", "Telemóvel Samsung A15", 150_000, "Marca: Samsung", "Cor: Azul", **electronica)
+
+    def test_o_pedido_do_ticket(self) -> None:
+        """A marca que nao esta no nome encontra-se, e nem o LG nem o telemovel da marca passam."""
+        self.electrodomesticos()
+        self.assertEqual(self.skus("Frigorífico Samsung até 500 mil"), (["frio-sam"], ()))
+        # Sem os filtros, a mesma frase trazia os quatro que cabem no preco.
+        self.assertEqual(self.skus("Frigorífico Samsung até 500 mil", com_filtros=False)[0], ["frio-lg", "frio-sam", "tel-sam"])
+
+    def test_o_que_esvazia_larga_se_pelo_que_menos_custa(self) -> None:
+        self.electrodomesticos()
+        casos = {
+            "frigorifico samsung ate 100 mil": (["frio-sam", "frio-sam-caro"], ("preco",)),
+            "frigorifico samsung azul": (["frio-sam", "frio-sam-caro"], ("caracteristicas",)),
+            # O unico preto da marca custa mais: fica a marca e o preco, e cai a cor.
+            "frigorifico samsung preto ate 500 mil": (["frio-sam"], ("caracteristicas",)),
+            "telemovel lg": (["tel-sam"], ("marca",)),
+            "telemovel lg ate 100 mil": (["tel-sam"], ("marca", "preco")),
+        }
+        for texto, esperado in casos.items():
+            with self.subTest(texto=texto):
+                self.assertEqual(self.skus(texto), esperado)
+
+    def test_um_preco_por_consulta_nao_cumpre_um_tecto(self) -> None:
+        self.electrodomesticos()
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET preco_tipo = 'sob_consulta', preco_minor = NULL "
+            " WHERE tenant_id = %s AND sku = 'frio-sam'", (self.loja,)
+        )
+        self.assertEqual(self.skus("frigorifico samsung ate 500 mil"), (["frio-lg"], ("marca",)))
+
+    def test_o_despublicado_nao_sai_nem_como_parecido(self) -> None:
+        """Pausado sem evento: o indice ainda o tem, e a oferta viva manda."""
+        self.electrodomesticos()
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET estado = 'pausado' WHERE tenant_id = %s AND sku = 'frio-sam'", (self.loja,)
+        )
+        self.assertEqual(self.skus("frigorifico samsung ate 500 mil"), (["frio-lg"], ("marca",)))
+
+    def test_a_utilizacao_casa_pela_descricao_e_pelas_caracteristicas(self) -> None:
+        self.produto("pc-1", "Portátil HP 15", 300_000, descricao="Computador para escritório e estudo.")
+        self.produto("pc-2", "Portátil Dell", 350_000, "Uso: Escritório", descricao="Computador rápido.")
+        self.produto("pc-3", "Portátil Asus", 500_000, "Uso: Jogos", descricao="Computador com placa gráfica.")
+        self.assertEqual(self.skus("computador para escritório"), (["pc-1", "pc-2"], ()))
+
+    def test_a_categoria_pede_se_inteira_e_a_antiga_sem_categoria_nao_impede(self) -> None:
+        self.produto("camisa", "Camisa branca", 5_000, categoria="moda")
+        self.produto("saia", "Saia comprida", 6_000, categoria="moda")
+        self.produto("arroz", "Arroz agulha", 2_000, categoria="mercearia")
+        self.assertEqual(self.skus("que roupa tem?"), (["camisa", "saia"], ()))
+        self.assertEqual(self.skus("que roupa tem até 5500 kz?"), (["camisa"], ()))
+
+    def test_os_filtros_sao_so_os_da_loja(self) -> None:
+        """O que outra loja escreveu nao filtra nem aparece."""
+        self.electrodomesticos()
+        outra = self.tenant_em("ativo")
+        self.produto("frio-sam", "Frigorífico Samsung 300 L", 450_000, tenant=outra)
+        cache = lexico.Cache()
+        self.assertEqual(self.skus("frigorifico samsung branco", cache=cache), (["frio-sam"], ()))
+        procura = self.procurar("frigorifico samsung branco", outra, cache=cache)
+        self.assertEqual([linha["preco_minor"] for linha, _ in procura.linhas], [450_000 * KZ])
+        self.assertEqual(procura.largados, (), "«branco» e «Samsung» nao sao filtros desta loja")
+        # Suspensa, nem os valores se leem.
+        self.semente.execute("UPDATE platform.tenants SET estado = 'suspenso' WHERE id = %s", (self.loja,))
+        self.assertEqual(self.skus("frigorifico samsung branco"), ([], ()))
+
+    def test_os_parecidos_paginam_sem_repetir_nem_saltar(self) -> None:
+        for i in range(12):
+            self.produto(f"camisa-{i:02d}", f"Camisa {i}", 5_000 + i, "Cor: Azul" if i % 2 else "Cor: Branco")
+        self.semente.execute(
+            "UPDATE platform.offer_terms SET stock_quantidade = 0 WHERE tenant_id = %s AND sku IN ('camisa-01', 'camisa-03')",
+            (self.loja,),
+        )
+        for texto, no_fim, esperados, largados in (
+            ("camisa azul", False, 6, ()),
+            ("camisa azul", True, 6, ()),
+            ("camisa azul ate 100 kz", True, 6, ("preco",)),
+        ):
+            with self.subTest(texto=texto, no_fim=no_fim):
+                vistos, cursor = [], None
+                for _ in range(4):
+                    pagina = self.procurar(
+                        texto, pagina=True, limite=2, cursor_da_pagina=cursor, esgotados_no_fim=no_fim
+                    )
+                    self.assertEqual(pagina.largados, largados)
+                    vistos += [linha["sku"] for linha, _ in pagina.linhas[:2]]
+                    cursor = pagina.proximo_cursor
+                    if not pagina.ha_mais:
+                        break
+                self.assertEqual(sorted(vistos), [f"camisa-{i:02d}" for i in range(1, 12, 2)])
+                self.assertEqual(len(vistos), esperados)
+                if no_fim:
+                    self.assertIn(vistos[-1], ("camisa-01", "camisa-03"))
+
+    def test_uma_que_casa_serve_mesmo_atras_de_muitas(self) -> None:
+        """Pela posicao no RRF, a unica dentro do preco ficava abaixo do limiar do assistente."""
+        for i in range(60):
+            self.produto(f"camisa-{i:02d}", f"Camisa {i:02d}", 50_000)
+        self.produto("camisa-boa", "Camisa social de manga comprida", 3_000)
+        procura = self.procurar("camisa ate 4000 kz")
+        self.assertEqual([linha["sku"] for linha, _ in procura.linhas], ["camisa-boa"])
+        self.assertTrue(procura.casam)
+
+    def test_sem_nada_que_filtre_corre_a_consulta_de_sempre(self) -> None:
+        self.electrodomesticos()
+        self.assertEqual(self.skus("frigorifico"), self.skus("frigorifico", com_filtros=False))
+        self.assertFalse(self.procurar("frigorifico").casam)
+
+    def test_a_reindexacao_segue_a_flag_e_para(self) -> None:
+        self.produto("camisa", "Camisa", 5_000, "Marca: Lua", "Cor: Azul", categoria="moda", com_ficha=False)
+
+        def documento() -> tuple:
+            self.semente.execute(
+                "SELECT marca_canon, categoria_canon, descr_norm, caracteristicas_canon FROM idx.search_doc "
+                " WHERE tenant_id = %s", (self.loja,)
+            )
+            return tuple(self.semente.fetchone())
+
+        def reindexar(com_ficha: bool) -> list[int]:
+            feitos = []
+            for _ in range(2):
+                self.bd.executar("BEGIN")
+                self.bd.executar("SELECT set_config('app.tenant_id', %s, true)", (self.loja,))
+                feitos.append(consumidor.reindexar(self.bd, self.loja, com_ficha=com_ficha))
+                self.bd.executar("COMMIT")
+            return feitos
+
+        self.assertEqual(documento(), (None, None, "", None))
+        self.assertEqual(reindexar(True), [1, 0])
+        self.assertEqual(documento(), ("lua", "moda", "azul", ["cor:azul"]))
+        self.assertEqual(reindexar(False), [1, 0])
+        self.assertEqual(documento(), (None, None, "", None))
+
+
+if __name__ == "__main__":
+    unittest.main()

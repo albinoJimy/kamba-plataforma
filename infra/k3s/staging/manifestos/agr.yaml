@@ -95,6 +95,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_FICHA_DO_PRODUTO"
                   value: "ligada"
+                - name: "KAMBA_FILTROS_DA_PESQUISA"
+                  value: "ligada"
                 - name: "KAMBA_GOLIVE_SINTETICO"
                   value: "/etc/kamba/golive/sintetico.conf"
                 - name: "KAMBA_HND_URL"

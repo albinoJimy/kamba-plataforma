@@ -499,6 +499,10 @@ VARIAVEL_DA_SEGUNDA_PESSOA = "KAMBA_SEGUNDA_PESSOA"
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
 VARIAVEL_DOS_ESGOTADOS_NO_FIM = "KAMBA_ESGOTADOS_NO_FIM"
 
+#: KAM-386. A marca, a categoria e as caracteristicas do pedido filtram a pesquisa: so `ligada` a
+#: liga. O `idx` le a mesma variavel e escreve-as no indice: liga-se la antes.
+VARIAVEL_DOS_FILTROS = "KAMBA_FILTROS_DA_PESQUISA"
+
 #: KAM-361. A referencia de pagamento espera pelo pedido registado, e o registo de
 #: uma cobranca manual anuncia as instrucoes: so `ligada` a liga.
 VARIAVEL_DO_PAGAMENTO_DEPOIS_DO_REGISTO = "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
@@ -799,6 +803,7 @@ def main() -> int:
             **executores_do_idx(
                 ligacao_vectorial,
                 esgotados_no_fim=os.environ.get(VARIAVEL_DOS_ESGOTADOS_NO_FIM, "") == "ligada",
+                com_filtros=os.environ.get(VARIAVEL_DOS_FILTROS, "") == "ligada",
             ),
             # KAM-397. A `get_store_info` que tambem le os pontos de levantamento.
             **({"get_store_info": executar_com_pontos} if pontos else {}),

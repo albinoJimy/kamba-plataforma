@@ -42,7 +42,7 @@ from .escolha import (
     quantidade_do_artigo_mostrado,
 )
 from .leitura import _texto_a_tratar, nomeia_artigo
-from .pesquisa import _query_de
+from .pesquisa import _query_de, aviso_dos_filtros, os_parecidos
 from .quantidade import Leitura, ler_quantidade
 
 #: KAM-459. Quanto tempo, desde a primeira queda do `cart_build` numa conversa, se pede ao
@@ -265,6 +265,9 @@ def cart_build(deps: Dependencias):
             for c in pesquisa.data.get("candidatos") or ()
             if float(c.get("score", 0)) >= deps.limiar_idx
         ]
+        aviso = aviso_dos_filtros(pesquisa)
+        if aviso is not None and candidatos:
+            return await os_parecidos(deps, estado, candidatos, aviso)
         do_mostrado = False
         if not candidatos and deps.jornada and not nomeia_artigo(texto):
             # KAM-358: «quero comprar 1» pesquisava a frase inteira e dizia que o

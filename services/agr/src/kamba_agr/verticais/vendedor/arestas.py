@@ -158,7 +158,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: que se volta (KAM-398). Um *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta.
 #: **1.20.2:** uma mensagem do cliente sem texto (uma imagem, um documento) toma a 2 e acaba no
 #: `ask_repeat`, em vez de repetir a frase do turno anterior (KAM-481); *patch*, sem no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.20.2"
+#: **1.20.3:** os avisos `NADA_NESSE_PRECO` e `NADA_COM_TUDO`, quando a pesquisa largou um filtro do
+#: pedido, e o `cart_build` que entao mostra os parecidos em vez de por um deles no carrinho, atras
+#: da flag `KAMBA_FILTROS_DA_PESQUISA` (KAM-386); *patch*, sem campo do estado, no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.20.3"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -257,6 +260,12 @@ ARTIGO_EM_FALTA: Final = "ARTIGO_EM_FALTA"
 #: `ARTIGO_EM_FALTA`: «ja nao vale» nao e «nao existe», nasce no `retrieve` (nao
 #: num backend) e mostra-se no `unknown_reply`. So com a flag da jornada ligada.
 PESQUISA_EXPIRADA: Final = "PESQUISA_EXPIRADA"
+
+#: KAM-386. A loja tem o produto, mas nada cumpre tudo o que o cliente pediu, e a pesquisa largou o
+#: que esvaziava: so o preco, ou outra coisa. O que se mostra a seguir e so o mais parecido.
+NADA_NESSE_PRECO: Final = "NADA_NESSE_PRECO"
+NADA_COM_TUDO: Final = "NADA_COM_TUDO"
+AVISOS_DOS_FILTROS: Final = (NADA_NESSE_PRECO, NADA_COM_TUDO)
 
 #: As tres perguntas da normalizacao PT-AO (KAM-062, `docs/tecnica/05` §5). O
 #: `search_catalog` devolve-as e o `retrieve` poe-nas aqui; o `unknown_reply`
@@ -525,6 +534,7 @@ AVISOS: Final = (
     *PERGUNTAS_DO_IDX,
     ARTIGO_EM_FALTA,
     PESQUISA_EXPIRADA,
+    *AVISOS_DOS_FILTROS,
     *AVISOS_DO_ORCAMENTO,
     *AVISOS_DO_PAGAMENTO,
     QUANTIDADE_EM_FALTA,

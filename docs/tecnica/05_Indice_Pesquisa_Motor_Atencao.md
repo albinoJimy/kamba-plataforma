@@ -94,6 +94,7 @@ CREATE TABLE idx.search_doc (
   norm_versao      int  NOT NULL,                 -- versão do dicionário aplicada; reindexa quando muda
   nome_norm        text NOT NULL,                 -- minúsculas, sem acentos, marca/unidade canónicas
   marca_canon text, categoria_canon text,
+  caracteristicas_canon text[],                   -- 'nome:valor' da ficha; NULL => escrito sem ela (KAM-386)
   descr_norm       text NOT NULL DEFAULT '',
   zona             text,                          -- herdada do tenant, só para filtro grosseiro
   visivel          boolean NOT NULL DEFAULT true, -- publicado e tenant activo (actualizado por evento)
@@ -163,6 +164,12 @@ Exemplos de dicionário (**ilustrativos**; o léxico real é curado por *ops* e 
 | sinonimo | `telemovel`, `celular`, `telefone` | `telemovel` | atenção a «telefone fixo» (ambíguo → perguntar) |
 | marca | `ifone`, `aifone`, `i phone` | `iphone` | marca canónica `apple` em `marca_canon` |
 | erro_comum | `niker`, `naike` | `nike` | |
+
+**Os filtros do pedido (KAM-386, *proposta*, atrás de `KAMBA_FILTROS_DA_PESQUISA`, desligada por omissão).** Depois dos nove passos, `kamba_core.idx.filtros` separa da pergunta o que **esta** loja escreveu nos produtos dela, sem LLM: a marca, as características da ficha (KAM-388) e a categoria. As outras palavras que a loja conhece ficam como o produto pedido. Como se aplicam está no §6.3.
+
+- A **categoria** só filtra quando o cliente a pede inteira («que roupa tem?»). A lista fechada é larga: «frigorífico» seria `electronica`, onde também estão os telemóveis. Quem separa o frigorífico é a palavra dele.
+- Duas características do mesmo tipo («azul ou verde») bastam uma; de tipos diferentes exigem-se as duas.
+- **Limites:** uma marca que é uma palavra comum («Nova») lê-se como marca, e larga-se com aviso quando esvazia. O corrector do §5.3 pode trocar o nome de uma categoria por uma palavra parecida da loja («roupa» por «roupão»).
 
 ### 5.2 Números, moeda e restrições
 O preço que o cliente diz é **restrição**, não texto de índice. É extraído no passo 3 e aplicado sobre a **oferta viva** (§6.3), nunca sobre o índice. O cliente fala em Kz; as restrições são guardadas na **unidade menor inteira** (cêntimos de AOA, dicionário §2), daí o factor 100 entre a coluna da esquerda e a da direita.
@@ -267,6 +274,8 @@ LIMIT 3;
 ```
 
 **Os esgotados vão para o fim, e não desaparecem (KAM-390, *proposta*).** A primeira chave da ordem é o `stock_nivel`: com três ou mais produtos disponíveis, um esgotado não entra na resposta; com menos, entra a seguir a eles, marcado «sem stock», que é o que o último parágrafo desta secção pede. **O que casa melhor com a pergunta fica no lugar dele mesmo esgotado**: quem pede um artigo pelo nome ouve «sem stock», e o carrinho não leva outro produto por ele. Um filtro no `WHERE` obrigava a uma segunda consulta para o mesmo efeito, e deixava sem resposta quem pergunta por um produto que existe e acabou. O `nao_declarado` fica com os disponíveis: não é zero. Só corre com `KAMBA_ESGOTADOS_NO_FIM=ligada`, desligada por omissão até à medição em `staging`; com ela ligada, o cursor do «ver mais» leva também este primeiro termo.
+
+**Os filtros do pedido, e o que acontece quando esvaziam (KAM-386, *proposta*).** Com a `KAMBA_FILTROS_DA_PESQUISA`, cada candidato leva a soma do que falha: características 1, categoria 2, marca 4, preço 8, produto 16. Ficam os da menor soma, numa só consulta. Se for zero, cumprem tudo; se não, larga-se o que essa soma diz e o cliente ouve-o antes da lista. Uma marca serve também quando só está no nome, e um produto sem categoria escrita não falha a categoria. O `idx.candidatos` devolve 200 em vez de 40, porque os filtros se aplicam depois dele: numa loja com mais de 200 produtos a casar com a mesma palavra, o pedido pode ficar de fora. Com o preço largado, a ordem continua a ser a relevância, e não «o mais próximo acima do limite» que o último parágrafo desta secção pede.
 
 **Paginação «ver mais» (KAM-356, calibração assinada pelo fundador a 2026-12-16).** Com `KAMBA_JORNADA_DO_VENDEDOR=ligada` e `KAMBA_PAGINACAO_DO_VENDEDOR=ligada`, a resposta é paginada: **cinco** ofertas por página, até **quinze** no total (três páginas). A página seguinte pede-se por um **cursor keyset opaco** sobre `(o_score, preco_minor, sku)` — não `OFFSET`, que com o ranking RRF repete ou salta —, carregado no `id` de um botão *quick-reply* `mais:{cursor}` (não uma décima intenção: as nove ficam fechadas, e o `mais:` reusa a intenção `produto`). A continuação (`{query, cursor, total}`) vive no *checkpointer*, presa ao *thread*; um «ver mais» de uma pesquisa antiga — cujo cursor já não casa a continuação guardada, ou fora do prazo do carrinho — responde «a pesquisa expirou» (aviso `PESQUISA_EXPIRADA`) e não reabre a página antiga. O `LIMIT` da consulta passa a cinco (mais um, para saber se há página seguinte sem um `COUNT`); o tecto duro do `idx.candidatos` (`LIMITE_MAXIMO=40`) não muda. A latência da página de cinco mede-se no ambiente de referência k3s (KAM-193; p95 ≤ 300 ms, §6.4 abaixo) antes de ligar.
 

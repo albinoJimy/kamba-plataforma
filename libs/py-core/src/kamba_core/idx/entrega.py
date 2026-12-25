@@ -177,14 +177,17 @@ class EntregaAoIdx:
     razao de sempre: a decisao testa-se inteira sem PostgreSQL.
     """
 
-    __slots__ = ("_abrir", "_metricas")
+    __slots__ = ("_abrir", "_metricas", "_com_ficha")
 
     def __init__(
         self,
         abrir_ligacao: Callable[[], Any],
         metricas: Metricas | None = None,
+        *,
+        com_ficha: bool = False,
     ) -> None:
         self._abrir = abrir_ligacao
+        self._com_ficha = com_ficha
         self._metricas = metricas
 
     def entregar(self, corpo: Any) -> Resposta:
@@ -249,7 +252,7 @@ class EntregaAoIdx:
 
         try:
             resultado = consumidor.consumir_evento(
-                ClienteDaLigacao(ligacao), envelope, self._metricas
+                ClienteDaLigacao(ligacao), envelope, self._metricas, com_ficha=self._com_ficha
             )
         except Adiar as adiamento:
             return self._repetir_ou_dlq(

@@ -85,6 +85,11 @@ INTERVALO_POR_OMISSAO_S: Final = 60
 VARIAVEL_DO_LOTE: Final = "KAMBA_IDX_REINDEX_LOTE"
 LOTE_POR_OMISSAO: Final = consumidor.LOTE_DE_REINDEXACAO
 
+#: KAM-386. A categoria, a descricao e as caracteristicas entram no indice: so `ligada` a liga.
+#: Liga-se aqui antes de no AGR, que e quem filtra por elas. Desligada outra vez, a volta seguinte
+#: tira-as dos documentos.
+VARIAVEL_DOS_FILTROS: Final = "KAMBA_FILTROS_DA_PESQUISA"
+
 #: O tecto de lotes por *tenant* numa volta. **Proposta**: 50 x 200 = 10 000
 #: documentos. Nao e o alvo — e a rede contra um ciclo que nunca acaba (um
 #: lexico que muda a cada lote volta a marcar o que acabou de escrever), que
@@ -125,7 +130,7 @@ def configuracao_inteira(
 class Reindexacao:
     """O ciclo do `reindexar` do KAM-062, uma volta de cada vez."""
 
-    __slots__ = ("_abrir_app", "_abrir_batch", "_lote", "_metricas", "_embeddings")
+    __slots__ = ("_abrir_app", "_abrir_batch", "_lote", "_metricas", "_embeddings", "_com_ficha")
 
     def __init__(
         self,
@@ -134,6 +139,8 @@ class Reindexacao:
         lote: int = LOTE_POR_OMISSAO,
         metricas: MetricasDoIdx = METRICAS,
         embeddings: "CicloDeEmbeddings | None" = None,
+        *,
+        com_ficha: bool = False,
     ) -> None:
         if isinstance(lote, bool) or not isinstance(lote, int) or lote < 1:
             raise ValueError("lote e um inteiro >= 1")
@@ -144,6 +151,7 @@ class Reindexacao:
         #: O ciclo dos embeddings do KAM-063, a seguir a reindexacao de cada
         #: *tenant*. `None` enquanto o `kamba-embed` nao tem modelo.
         self._embeddings = embeddings
+        self._com_ficha = com_ficha
 
     def tenants(self) -> list[str]:
         ligacao = self._abrir_batch()
@@ -168,7 +176,7 @@ class Reindexacao:
             for _ in range(LOTES_POR_VOLTA):
                 with tenant_guard.tx(ligacao, tenant_id):
                     escritos = consumidor.reindexar(
-                        ClienteDaLigacao(ligacao), tenant_id, self._lote
+                        ClienteDaLigacao(ligacao), tenant_id, self._lote, com_ficha=self._com_ficha
                     )
                 total += escritos
                 if escritos < self._lote:

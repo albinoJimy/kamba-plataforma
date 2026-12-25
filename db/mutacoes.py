@@ -8830,7 +8830,20 @@ MUTACOES = [
      "with tx(conexao, tenant) as previo:",
      'with tx(conexao, "00000000-0000-0000-0000-000000000000") as previo:', PRODUTOS),
     ("pesquisa: a resposta perde o filtro do publicado", IDX_PESQUISA,
-     "   WHERE v.publicado\n", "   WHERE true\n", PRODUTOS),
+     "   WHERE v.publicado\n     AND (%s", "   WHERE true\n     AND (%s", PRODUTOS),
+    # KAM-386: a consulta com filtros tem as mesmas defesas, e larga o menos possivel. No indice, a
+    # flag que chega ao consumidor e a volta que reescreve o que ela mudou.
+    ("pesquisa: com filtros, a resposta perde o filtro do publicado", IDX_PESQUISA,
+     "     WHERE v.publicado\n  ), v AS", "     WHERE true\n  ), v AS", PRODUTOS),
+    ("pesquisa: larga filtros sem precisar", IDX_PESQUISA,
+     "WHERE falha = (SELECT min(falha) FROM c)", "WHERE falha >= (SELECT min(falha) FROM c)", PRODUTOS),
+    ("pesquisa: um preco por consulta cumpre o tecto", IDX_PESQUISA,
+     "CASE WHEN COALESCE(v.preco_minor, {MAXIMO_BIGINT}) > %s::bigint",
+     "CASE WHEN v.preco_minor > %s::bigint", PRODUTOS),
+    ("consumidor: a ficha nao chega ao indice", IDX_CONSUMIDOR,
+     "        partial(efeito, com_ficha=com_ficha),\n", "        efeito,\n", PRODUTOS),
+    ("consumidor: ligar a flag nao reescreve o que ja la esta", IDX_CONSUMIDOR,
+     "(caracteristicas_canon IS NOT NULL) <> %s)", "%s::boolean IS NULL)", PRODUTOS),
     ("pesquisa: o teto de preco deixa de filtrar", IDX_PESQUISA,
      "(%s::bigint IS NULL OR v.preco_minor <= %s::bigint)",
      "(%s::bigint IS NULL OR %s::bigint IS NOT NULL)", PRODUTOS),
@@ -8851,8 +8864,8 @@ MUTACOES = [
     # `AND visivel`, um documento escondido cuja oferta desapareceu era marcado
     # em todas as voltas e o ciclo nao acabava.
     ("consumidor: o worker reindexa tambem os invisiveis", IDX_CONSUMIDOR,
-     "     AND visivel\n     AND norm_versao < %s\n",
-     "     AND norm_versao < %s\n", PRODUTOS),
+     "     AND visivel\n     AND (norm_versao < %s",
+     "     AND (norm_versao < %s", PRODUTOS),
     ("consumidor: o visivel ignora a oferta", IDX_CONSUMIDOR,
      'bool(linha["publicado"])', "True", PRODUTOS),
     # KAM-199: a activacao do lexico de *dataset*. A tolerancia do §14.3 na

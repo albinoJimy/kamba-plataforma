@@ -1311,6 +1311,15 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
 - **«Quer pedir?»** (KAM-471) responde-se com a mesma palavra: «pedir», «sim, quero pedir 2» ou «quero pedir a camisa azul», no
   princípio da mensagem, são uma compra. «Pedir ajuda», «a factura» e «10% de desconto» não são, nem «acabei de pedir 2».
 
+**Os filtros do pedido (KAM-386, atrás de `KAMBA_FILTROS_DA_PESQUISA`, desligada).** «Frigorífico Samsung até 500 mil» filtra pela marca
+e pelo preço, e não só por palavras. Os filtros saem da pergunta dentro do `search_catalog`, sem LLM e só com o que a loja escreveu nos
+seus produtos; o desenho está no `tecnica/05` §5.1 e §6.3.
+
+- **Quando nada cumpre tudo**, a resposta diz primeiro o que falhou (`NADA_NESSE_PRECO` ou `NADA_COM_TUDO`) e mostra os mais
+  parecidos. O «ver mais» continua a mesma lista sem repetir o aviso.
+- **Numa compra**, os parecidos mostram-se com o preço de agora e nenhum vai para o carrinho: quem pede o azul não escolheu o branco.
+- **O que casa com um filtro passa o limiar da pesquisa**, mesmo atrás de muitos parecidos.
+
 **O artigo escolhido e a ficha dele (KAM-388, atrás de `KAMBA_FICHA_DO_PRODUTO`, desligada; só vale com a jornada e o tradutor de
 escolhas).** Mostrado um artigo só, a resposta acaba em «O que quer fazer?» com até três botões (`vendedor/ficha.py`), e a lista das
 quantidades só sai depois de «Comprar».
@@ -2845,3 +2854,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
 | 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
+| 1.62 | 2026-12-25 | KAM-386 | §7-F: a marca, as características, a categoria e o preço do pedido filtram a pesquisa, e o cliente ouve quando nada cumpre tudo |

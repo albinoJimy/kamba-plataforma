@@ -23,7 +23,14 @@ from .apoio import (
     _oferta_crua,
     _opcao_do_turno,
 )
-from .arestas import PERGUNTAS_DO_IDX, PESQUISA_EXPIRADA, QUAL_DAS_OPCOES, TERMO_DESCONHECIDO
+from .arestas import (
+    NADA_COM_TUDO,
+    NADA_NESSE_PRECO,
+    PERGUNTAS_DO_IDX,
+    PESQUISA_EXPIRADA,
+    QUAL_DAS_OPCOES,
+    TERMO_DESCONHECIDO,
+)
 from .ficha import ler_ficha
 from .leitura import _texto_a_tratar, e_saudacao
 from .perguntas import opcoes_abertas
@@ -158,6 +165,10 @@ def retrieve(deps: Dependencias):
                 "avisos": _avisos_com(estado, _aviso_do_erro(resultado)),
             }
         delta: dict[str, Any] = {"ofertas": tuple(_oferta_crua(c) for c in acima)}
+        aviso = aviso_dos_filtros(resultado)
+        if aviso is not None and acima and continuacao is None:
+            # KAM-386. O «ver mais» continua a mesma lista, e o cliente ja leu o aviso.
+            delta["avisos"] = _avisos_com(estado, aviso)
         if paginar:
             # KAM-356: o cursor da pagina seguinte (ou `None` no fim) — e o que o
             # `compose` le para mostrar, ou nao, o botao «ver mais».
@@ -228,6 +239,29 @@ def _proxima_continuacao(
     if not (resultado.data.get("ha_mais") and proximo and novo_total < LIMITE_DO_TOTAL):
         return None
     return {"query": query, "cursor": proximo, "total": novo_total, "em": deps.relogio()}
+
+
+def aviso_dos_filtros(resultado: Any) -> str | None:
+    """O aviso de uma pesquisa que largou filtros do pedido, ou `None` (KAM-386)."""
+    largados = resultado.data.get("filtros_largados")
+    if not largados:
+        return None
+    return NADA_NESSE_PRECO if tuple(largados) == ("preco",) else NADA_COM_TUDO
+
+
+async def os_parecidos(
+    deps: Dependencias, estado: Mapping[str, Any], candidatos: Any, aviso: str
+) -> dict[str, Any]:
+    """O delta de uma compra a que nada responde por inteiro (KAM-386).
+
+    Mostram-se os parecidos com o preco de agora, e **nenhum vai ao carrinho**: quem pede o azul nao
+    escolheu o branco.
+    """
+    delta = {
+        "ofertas": tuple(_oferta_crua(c) for c in candidatos),
+        "avisos": _avisos_com(estado, aviso),
+    }
+    return {**delta, **await tools_read(deps)({**estado, **delta})}
 
 
 def _ha_candidatos(deps: Dependencias, resultado: Any) -> bool:

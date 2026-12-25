@@ -1,0 +1,80 @@
+"""O que o cliente le quando a pesquisa larga um filtro do pedido dele (KAM-386)."""
+
+from __future__ import annotations
+
+import unittest
+
+from kamba_agr.tls.especificacoes import Pedido, Resposta
+from kamba_agr.verticais.vendedor import nos as nos_mod
+from kamba_agr.verticais.vendedor.arestas import AVISOS, AVISOS_DOS_FILTROS, NADA_COM_TUDO, NADA_NESSE_PRECO
+from kamba_agr.verticais.vendedor.fakes import CATALOGO
+
+from test_jornada_do_vendedor import MAIS, _BackendPaginado, _camisas
+from test_vendedor import _Conversa
+
+
+class _BackendQueLarga(_BackendPaginado):
+    largados: tuple[str, ...] = ("preco",)
+
+    def search_catalog(self, pedido: Pedido) -> Resposta:
+        resposta = super().search_catalog(pedido)
+        return Resposta(data={**resposta.data, "filtros_largados": self.largados})
+
+
+class TestAvisoDosFiltros(unittest.TestCase):
+    def conversa(self, largados: tuple[str, ...] = ("preco",), catalogo=None, **extra) -> _Conversa:
+        backend = _BackendQueLarga(catalogo=catalogo or _camisas(8))
+        backend.largados = largados
+        return _Conversa(backend=backend, jornada=True, paginacao=True, **extra)
+
+    def test_o_aviso_diz_o_que_falhou_e_vem_antes_dos_parecidos(self) -> None:
+        for largados, aviso in (
+            (("preco",), NADA_NESSE_PRECO),
+            (("marca",), NADA_COM_TUDO),
+            (("caracteristicas", "preco"), NADA_COM_TUDO),
+        ):
+            with self.subTest(largados=largados):
+                conversa = self.conversa(largados)
+                final = conversa.turno("quanto custa a camisa azul")
+                self.assertEqual(final["avisos"], (aviso,))
+                self.assertEqual(len(final["ofertas"]), 5)
+                texto = conversa.saida.textos[-1]
+                self.assertLess(texto.index(nos_mod.FRASE_DO_AVISO[aviso]), texto.index("Camisa"))
+
+    def test_o_ver_mais_nao_repete_o_aviso(self) -> None:
+        conversa = self.conversa()
+        conversa.turno("quanto custa a camisa azul")
+        botao = next(linha["id"] for linha in conversa.saida.listas[-1] if linha["id"].startswith(MAIS))
+        final = conversa.turno(botao, tipo="interactive")
+        self.assertEqual(len(final["ofertas"]), 3)
+        self.assertNotIn(NADA_NESSE_PRECO, final.get("avisos") or ())
+
+    def test_uma_compra_mostra_os_parecidos_e_nao_poe_nenhum_no_carrinho(self) -> None:
+        for varias in (False, True):
+            with self.subTest(varias_linhas=varias):
+                conversa = self.conversa(("caracteristicas",), varias_linhas=varias)
+                final = conversa.turno("quero comprar 2 camisas azuis")
+                self.assertEqual(final["intent"], "comprar")
+                self.assertIsNone(final.get("cart"))
+                self.assertIn(nos_mod.FRASE_DO_AVISO[NADA_COM_TUDO], conversa.saida.textos[-1])
+                # Com o preco de agora, e a escolha na lista: o toque abre esse artigo.
+                self.assertIn("price", {f.kind for f in final["facts"]})
+                tocado = conversa.saida.listas[-1][0]["id"]
+                self.assertTrue(tocado.startswith("opt:"))
+                final = conversa.turno(tocado, tipo="interactive")
+                self.assertEqual([o["sku"] for o in final["ofertas"]], [tocado.removeprefix("opt:")])
+
+    def test_com_um_so_parecido_a_compra_seguinte_e_dele(self) -> None:
+        conversa = self.conversa(("marca",), catalogo=CATALOGO[:1])
+        self.assertIsNone(conversa.turno("quero comprar uma camisa Lua").get("cart"))
+        final = conversa.turno("quero comprar 1")
+        self.assertEqual(final["cart"]["items"], ((CATALOGO[0].sku, 1),))
+
+    def test_os_avisos_estao_no_dominio_e_tem_frase_sem_algarismos(self) -> None:
+        for aviso in AVISOS_DOS_FILTROS:
+            self.assertIn(aviso, AVISOS)
+            self.assertFalse(any(c.isdigit() for c in nos_mod.FRASE_DO_AVISO[aviso]))
+
+
+if __name__ == "__main__":
+    unittest.main()

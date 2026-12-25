@@ -20,7 +20,7 @@ from typing import Final
 
 from ..idx.normalizacao import passo_1
 
-VERSAO: Final = "1.0.0"
+VERSAO: Final = "1.1.0"
 
 #: A categoria de quem nao cabe nas outras. Nao se avalia.
 OUTRA: Final = "outra"
@@ -53,6 +53,19 @@ CATEGORIAS: Final[Mapping[str, frozenset[str]]] = {
     OUTRA: frozenset(),
 }
 
+#: `id` -> as frases com que se pede a categoria **inteira** (KAM-386), depois do `passo_1`.
+#: Mais estreitas do que os termos, e *proposta* como eles.
+NOMES: Final[Mapping[str, tuple[str, ...]]] = {
+    "moda": ("moda", "roupa", "roupas", "vestuario"),
+    "mercearia": ("mercearia", "alimentacao", "alimento", "alimentos"),
+    "restauracao": ("restauracao", "comida", "refeicao", "refeicoes"),
+    "beleza": ("beleza", "estetica", "cosmetica", "cosmeticos"),
+    "electronica": ("electronica", "eletronica", "electronicos", "eletronicos"),
+    "servicos": ("servico", "servicos"),
+    "material_construcao": ("material de construcao", "materiais de construcao"),
+    OUTRA: (),
+}
+
 #: As que a varredura do preco anomalo avalia: todas menos a `outra`.
 AVALIA_PRECO: Final = frozenset(c for c in CATEGORIAS if c != OUTRA)
 
@@ -81,4 +94,4 @@ def categoria_de_produto(texto: str | None) -> str | None:
     return OUTRA
 
 
-__all__ = ["AVALIA_PRECO", "CATEGORIAS", "OUTRA", "VERSAO", "categoria_de_produto"]
+__all__ = ["AVALIA_PRECO", "CATEGORIAS", "NOMES", "OUTRA", "VERSAO", "categoria_de_produto"]
