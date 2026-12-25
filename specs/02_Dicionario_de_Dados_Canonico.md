@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.255 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.256 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6501,6 +6501,19 @@ da loja, ou as dessa pessoa. Os pagamentos abertos ficam como estão e não expi
 
 **Depois de levantada**, nenhuma cobrança manual expira nas primeiras 24 horas (*proposta*).
 
+### 3.132 O que esperava pelo dono anterior (KAM-497)
+
+*Emenda 1.256, **proposta**.* Revisão `0141`. Outro dono, ou o mesmo com outro número, passa pela `platform.definir_dono`: os pagamentos
+que esperavam pela confirmação do anterior são do novo, e nada do que o anterior confirmou a meio fecha um pagamento.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| De quem é o que espera | o dono vigente | o `contact_id` da `owner_actions` | *proposta*. A `owner_actions` continua a dizer a quem se perguntou, e fecha-se em nome dele |
+| O anterior deixa de confirmar | `platform.definir_dono` (§3.78) | — | *proposta*. Na transacção da troca, sem esperar pelo lote. Pede a tranca das confirmações (§3.131), e a hora que grava no anterior é a do relógio |
+| A primeira aprovação dele | `platform.primeira_anulada` (§3.131) | — | *proposta*. Também verdadeiro se o papel de quem a deu mudou depois dela. A linha não se apaga |
+| O novo ainda não confirma | `dono_em_espera`, um `motivo` de uma `rejeita` | — | *proposta*. Do AGR, e não da base: a tentativa não lhe chega, e a cobrança não muda. Do dia da troca até o lote o escrever na `payment_confirmers` (24 horas, §3.116) |
+| O aviso ao novo | a chave do aviso ao dono, com `:<contact_id>` no fim | — | *proposta*. Só quando o aviso dessa declaração já saiu a outro contacto |
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6776,3 +6789,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.253 | Dezembro 2026 | **Emenda (*proposta*), KAM-491: o número de um pedido novo não se lê como cartão.** §3.43: a forma do `numero_publico` e do gerador. DDL na revisão `0138`. | Equipa KAMBÁ (redigido por agente) |
 | 1.254 | Dezembro 2026 | **Emenda (*proposta*), KAM-494: as ligações à base.** §3.129 nova: as métricas `db_connections_used` e `db_connections_max`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.255 | Dezembro 2026 | **Emenda (*proposta*), KAM-495: as confirmações de pagamento paradas pela KAMBÁ.** §3.131 nova: a tabela `platform.payment_confirmation_suspensions` e as funções `platform.confirmacoes_suspensas`, `primeira_anulada`, `confirmacoes_suspender` e `confirmacoes_levantar`. §3.119: o desfecho `suspenso`. §3.126: a acção `confirmacoes_paradas`. DDL na revisão `0139`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.256 | Dezembro 2026 | **Emenda (*proposta*), KAM-497: o que esperava pelo dono anterior.** §3.132 nova: a `definir_dono` tira o anterior de quem confirma, a `primeira_anulada` conta a mudança de papel, e o motivo `dono_em_espera`. DDL na revisão `0141`, sem colunas novas. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

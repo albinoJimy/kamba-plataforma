@@ -320,6 +320,13 @@ describe("o SMS ao dono contra a base", () => {
     mais(FOLGA_MS);
     const { rows } = await comTenant(admin, loja, () => admin.query(SQL_SITUACAO, [loja, agora, FOLGA_MS / 1000]));
     assert.equal(rows[0].pagamentos, 0);
+    // KAM-497: a de quem já não é o dono não conta, e o que espera é do dono novo.
+    const papel = (qual: string) =>
+      comTenant(admin, loja, () => admin.query("UPDATE platform.contacts SET papel = $2 WHERE contact_id = $1", [dono, qual]));
+    await papel("cliente");
+    const depois = await comTenant(admin, loja, () => admin.query(SQL_SITUACAO, [loja, agora, FOLGA_MS / 1000]));
+    assert.equal(depois.rows[0].pagamentos, 1);
+    await papel("dono");
     // A mesma acção, com a data de antes: conta a da declaração.
     await fase(cobranca, cliente, "declaracao_cliente", null, -1_000);
     mais(FOLGA_MS + 1_000);

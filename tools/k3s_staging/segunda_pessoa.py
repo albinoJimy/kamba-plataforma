@@ -1,4 +1,4 @@
-"""A segunda pessoa em `staging` (KAM-433 e KAM-495): acima do limiar, o dono confirma e so a outra pessoa da loja fecha o pagamento.
+"""A segunda pessoa em `staging` (KAM-433, KAM-495 e KAM-497): acima do limiar, o dono confirma e so a outra pessoa da loja fecha o pagamento.
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
 
@@ -9,7 +9,9 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
 5. ela escreve um valor errado e nada muda;
 6. a KAMBA para as confirmacoes da loja (KAM-495): ela escreve o valor certo, ouve que estao paradas, e nada muda. Duas
    pessoas levantam, com as funcoes que a `db/confirmacoes.py` chama;
-7. escreve o certo, e so entao esta pago. O cliente recebe o aviso.
+7. a loja muda de dono (KAM-497), para outro contacto ficticio: a confirmacao do anterior deixa de contar, o novo ouve que
+   tem de esperar um dia, e passado esse dia (encurtado na base) confirma ele. Com `--com-o-telefone` este passo nao corre;
+8. ela escreve o certo, e so entao esta pago. O cliente recebe o aviso.
 
 **Com `--com-o-telefone`**, o passo 4 e uma mensagem do dono verdadeiro: a medicao diz o numero e o valor, espera ate
 meia hora, e depois confere que o dono recebeu o desfecho. Sem ela, a confirmacao do dono e a funcao da base que o
@@ -20,7 +22,7 @@ porque a Meta recusa o numero. O pedido do codigo escreve-se na base, e nao no p
 
 **O que muda em `staging`.** A definicao do numerario volta ao que era, numa versao nova, e a segunda pessoa deixa de o
 ser. Uma suspensao desta medicao fica levantada, tambem se falhar. Ficam **uma encomenda sintetica** paga do `stg-carregador` e os dois contactos: a base nao deixa apaga-los. Se
-falhar a meio dos passos 5 a 7, a encomenda fica a espera de confirmacao e nao expira. Nao corras isto durante uma instalacao.
+falhar a meio dos passos 5 a 8, a encomenda fica a espera de confirmacao e nao expira. Nao corras isto durante uma instalacao.
 
 `python -m k3s_staging --root .. segunda-pessoa --ambiente staging --ssh <destino> --chave <chave> [--com-o-telefone]`.
 """
@@ -153,6 +155,27 @@ def com_as_confirmacoes_paradas(cliente, segunda, certo):
            "levantou-se com uma, ou ficou parada", passos=passos)
 
 
+def com_outro_dono(cliente, segunda, numero, certo):
+    """O que esperava pelo dono anterior e do novo, e a confirmacao do anterior ja nao fecha nada. O papel volta com o `dono_desviado`."""
+    novo = Cliente()
+    novo.consentir("ola")
+    clientes.remove(novo)
+    sql("/*q:trocar_o_dono*/ SET app.tenant_id = '%s'; SELECT platform.definir_dono('%s', 'troca_de_telefone', true);"
+        % (TENANT, novo.contacto))
+    r = escrever(segunda, certo)
+    exigir("a confirmacao do dono anterior deixa de contar",
+           "espera da sua confirma" in r["texto"] and a_ultima(cliente)[4] == "pendente_confirmacao",
+           "a segunda pessoa fechou o pagamento com ela", reply_id=r["id"], encomenda=a_ultima(cliente))
+    r = escrever(novo, certo)
+    exigir("no primeiro dia o dono novo espera", "espera um dia" in r["texto"] and a_ultima(cliente)[4] == "pendente_confirmacao",
+           "mexeu na cobranca, ou nao lho disse", reply_id=r["id"], encomenda=a_ultima(cliente))
+    sql("/*q:passa-o-dia*/ BEGIN; UPDATE platform.contacts SET papel_mudou_at = papel_mudou_at - interval '25 hours' "
+        "WHERE tenant_id = '%s' AND contact_id = '%s'; %sCOMMIT;" % (TENANT, novo.contacto, CONFIRMADOR_DO_DONO))
+    r = escrever(novo, certo)
+    exigir("depois, o dono novo confirma", numero in r["texto"] and "pessoa" in r["texto"] and a_ultima(cliente)[4] == "pendente_confirmacao",
+           "a confirmacao dele nao entrou", reply_id=r["id"], encomenda=a_ultima(cliente))
+
+
 def o_que_o_dono_fez(cobranca):
     """`[contacto, decisao]` da primeira aprovacao desta cobranca."""
     linhas = sql("/*q:primeira*/ SELECT actor_contact_id, decisao FROM platform.manual_confirmations "
@@ -193,6 +216,8 @@ def as_duas_pessoas(cliente, segunda):
     exigir("o valor errado dela", "valor n" in r["texto"] and a_ultima(cliente)[4] == "pendente_confirmacao",
            "mexeu na cobranca, ou nao o disse", reply_id=r["id"])
     com_as_confirmacoes_paradas(cliente, segunda, "%s %d" % (numero, valor // 100))
+    if dono is None:
+        com_outro_dono(cliente, segunda, numero, "%s %d" % (numero, valor // 100))
     desde = um("/*q:relogio*/ SELECT clock_timestamp();")
     r = escrever(segunda, "%s %d" % (numero, valor // 100))
     exigir("a segunda pessoa confirma", "ficou confirmado" in r["texto"], "nao lho disse", reply_id=r["id"])

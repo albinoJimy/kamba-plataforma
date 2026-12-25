@@ -546,9 +546,11 @@ class TestADescida(ComParadas):
         self.parar()
         self.assertNotEqual(alembic("downgrade", ANTES).returncode, 0)
         self.assertTrue(self.suspensas())
+        self.addCleanup(alembic_ok, "upgrade", "head")
+        # A recusada ja desceu as revisoes que vieram depois da `0139`.
+        alembic_ok("upgrade", "head")
         self.retomar()
         self.confirmar(self.cursor, self.tenant)
-        self.addCleanup(alembic_ok, "upgrade", "head")
         self.semente.execute(corpos)
         antes = self.semente.fetchone()[0]
         alembic_ok("downgrade", ANTES)

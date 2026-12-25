@@ -109,7 +109,7 @@ conversas. Trata disso com a loja no mesmo telefonema.
 **Vê o que já foi confirmado.** A suspensão não desfaz pagamentos. **Uma primeira confirmação dada pelo WhatsApp do dono antes
 dela continua a contar** depois de levantada. O `ver <loja>` mostra os pagamentos por confirmar e quais já a tiveram: pergunta por
 esses ao dono antes de levantar. Os que não reconhecer, recusa-os ele depois de levantada, com «<número do pedido> não recebi»
-(com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada). A primeira de uma pessoa parada com `--pessoa` deixa logo de contar.
+(com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada). Se o dono trocar de número, essa primeira deixa de contar. A primeira de uma pessoa parada com `--pessoa` deixa logo de contar.
 
 **Se também o painel pode estar em mãos erradas, pára a loja toda**, e não só a pessoa: quem lá entra pede o registo de outra.
 
@@ -129,9 +129,8 @@ python db/confirmacoes.py levantar <id> --operador <nome> --motivo "<texto>" --p
 `suspender`: a primeira aprovação deixa de contar. Depois, o dono escreve «olá» à loja, para receber os
 pagamentos que esperam por ele. Se a segunda pessoa tinha um registo a meio, foi cancelado: pede-se outro código no painel.
 
-**Se o dono mudou de número**, o «olá» do número novo não traz os pagamentos que estavam à espera do antigo. Lê-lhe os números de
-pedido que o `ver <loja>` mostra, **sem o valor**; ele escreve o número e o valor que viu no banco (numa transferência, só com a
-`KAMBA_PAGAMENTOS_INCOMPLETOS` ligada).
+**Se o dono mudou de número**, os pagamentos que esperavam passam para o número novo, e o que o antigo confirmou a meio deixa de
+contar (KAM-497). Depois da troca, ele espera um dia até poder confirmar. Passado esse dia, escreve «olá» à loja e recebe-os.
 
 **Uma mensagem recusada enquanto esteve parada não vale depois.** Quem quiser confirmar escreve outra.
 
@@ -152,3 +151,4 @@ Trocar o dono, registar outra segunda pessoa ou o lote do onboarding não levant
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Emissão, em esboço (KAM-433) | Equipa KAMBÁ (redigido por agente) |
 | 1.1 | Dezembro 2026 | §6: parar e retomar as confirmações de uma loja (KAM-495) | Equipa KAMBÁ (redigido por agente) |
+| 1.2 | Dezembro 2026 | §6: o dono que trocou de número recebe os pagamentos à espera (KAM-497) | Equipa KAMBÁ (redigido por agente) |

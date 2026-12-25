@@ -462,6 +462,7 @@ CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encome
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 #: KAM-495: as confirmacoes que a KAMBA parou.
 REV_PARADAS = _revisao_por_glob("*_parar_confirmacoes.py")
+REV_DONO_NOVO = _revisao_por_glob("*_o_que_esperava_pelo_dono.py")
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-410: o painel do dia, e o pagamento confirmado no painel.
@@ -10338,6 +10339,36 @@ export const MOVER_MORADAS =""",
     ("paradas: a segunda pessoa ouve como confirmar", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
      "            resposta = confirmacoes_paradas.PARADAS if paradas else escolhido\n",
      "            resposta = escolhido\n",
+     AGR),
+    # ------------------------------ KAM-497 (o que esperava pelo dono anterior)
+    #
+    # `test_a_primeira_dele_nao_fecha_o_pagamento`.
+    ("dono novo: a primeira do anterior conta", REV_DONO_NOVO,
+     "AND k.papel_mudou_at >= p_dada_at)", "AND false)",
+     AGR),
+    # `test_perde_o_poder_na_troca_sem_esperar_pelo_lote`.
+    ("dono novo: o anterior confirma ate ao lote", REV_DONO_NOVO,
+     "pode_segunda_aprovacao = false, ativo = false\n", "pode_segunda_aprovacao = false\n",
+     AGR),
+    # `test_a_confirmacao_do_antigo_espera_pela_troca_a_meio`.
+    ("dono novo: a troca nao tranca", REV_DONO_NOVO,
+     "PERFORM pg_advisory_xact_lock(hashtextextended(", "PERFORM (hashtextextended(",
+     AGR),
+    # `test_recebe_o_aviso_uma_vez_sem_o_valor_e_confirma`.
+    ("dono novo: o que espera e de quem se perguntou", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "k.tenant_id = a.tenant_id AND k.contact_id = %s \"", "k.tenant_id = a.tenant_id AND k.contact_id = %s AND a.contact_id = k.contact_id \"",
+     AGR),
+    # O mesmo: a chave do aviso ao anterior esta gasta.
+    ("dono novo: o aviso vai com a chave do anterior", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "                para=_texto(contact_id) if ao_anterior else None,\n", "                para=None,\n",
+     AGR),
+    # `test_tentar_nao_mexe_no_pagamento_e_a_resposta_diz_quando`.
+    ("dono novo: no primeiro dia a tentativa chega a base", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    if dono_novo.em_espera(cursor, tenant_id, contact_id):\n", "    if False:\n",
+     AGR),
+    # `test_o_aviso_espera_com_ele`.
+    ("dono novo: no primeiro dia pede-se o que se recusa", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    if dono_novo.em_espera(cursor, tenant_id):\n", "    if False:\n",
      AGR),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
