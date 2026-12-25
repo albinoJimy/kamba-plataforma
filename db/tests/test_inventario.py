@@ -1331,6 +1331,22 @@ INVENTARIO = {
             "`CHECK`. Nula nas ofertas publicadas antes da revisao `0088`; a base "
             "nao publica sem ela",
         ),
+        # KAM-388 (0125): a ficha que o cliente le na conversa.
+        "descricao": (
+            "text",
+            SIM,
+            None,
+            "nao — texto publico da loja sobre o produto. O `CHECK` recusa nove digitos, "
+            "moeda e o que parece um endereco de Internet",
+        ),
+        "caracteristicas": (
+            "ARRAY",
+            NAO,
+            "'{}'::text[]",
+            "nao — ate dez linhas `Nome: valor` sobre o produto, com a recusa da `descricao`",
+        ),
+        "garantia": ("text", SIM, None, "nao — texto publico da loja, com a recusa da `descricao`"),
+        "ficha_origem": ("text", SIM, None, "nao — `ingestao` ou `dono`, por `CHECK`"),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "atualizado_at": (
             "timestamp with time zone",
@@ -5952,6 +5968,13 @@ class TestInventario(ComBase):
                     # KAM-209 (0088): a categoria da oferta, na lista fechada
                     # de `policy/categorias_de_produto.yaml`.
                     "offer_terms_categoria_ck",
+                    # KAM-388 (0125): a ficha do produto.
+                    "offer_terms_caracteristicas_ck",
+                    "offer_terms_descricao_ck",
+                    "offer_terms_ficha_com_origem_ck",
+                    "offer_terms_ficha_origem_ck",
+                    "offer_terms_ficha_tamanho_ck",
+                    "offer_terms_garantia_ck",
                     # KAM-045 (0033): as **tres** que a reserva de stock
                     # acrescenta a tabela do KAM-043. Eram quatro: o
                     # `offer_terms_stock_garantido_exige_quantidade_ck` saiu

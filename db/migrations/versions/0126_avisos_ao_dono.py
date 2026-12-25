@@ -25,7 +25,7 @@ nao cabem na lista da `0123`, a subscricao, pela chave primaria `(consumer, tipo
 outra revisao. As marcas de consumo do `order.created` tiram-se: deixadas, o `downgrade` da `0005`
 recusava-se por linhas que foi esta revisao que escreveu.
 
-Assenta na `0125` da ficha do produto (KAM-388) quando ela entrar no lote.
+Assenta na `0125` da ficha do produto (KAM-388).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0126"
-down_revision = "0124"
+down_revision = "0125"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao le o indice nem recebe a subscricao.

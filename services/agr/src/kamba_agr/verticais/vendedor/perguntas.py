@@ -35,6 +35,8 @@ _DECLARADAS: Final = (
             "quantas_do_artigo_ou_mais",
         ),
     ),
+    # KAM-388. O artigo escolhido. Com uma opcao so, seguir por ela era decidir pelo cliente.
+    Pergunta("artigo", efeito=True, textos=("o_que_fazer", "sem_detalhes")),
     Pergunta(
         "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que",)
     ),
@@ -235,6 +237,7 @@ _DO_ID: Final = {
     "opt:": "resultados",
     "var:": "resultados",
     "mais:": "ver_mais",
+    "art:": "artigo",
     "qty:": "quantidades",
     "cart:qtd:": "quantidades",
     "cart:mais": "carrinho_mudar",

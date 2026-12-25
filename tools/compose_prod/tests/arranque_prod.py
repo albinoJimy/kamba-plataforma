@@ -562,6 +562,8 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("worker-canal-entrada", "COM_MORADA_DE_ENTREGA"): (
         "bandeira do KAM-395: so «1» a liga, e `prod` nao a liga", None,
     ),
+    ("com", "COM_FICHA_DO_PRODUTO"): ("bandeira do KAM-388: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "COM_FICHA_DO_PRODUTO"): ("bandeira do KAM-388: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_PONTOS_DE_LEVANTAMENTO"): ("bandeira do KAM-397: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_PONTOS_DE_LEVANTAMENTO"): ("bandeira do KAM-397: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_PREPARACAO"): ("bandeira do KAM-406: so «1» a liga, e `prod` nao a liga", None),

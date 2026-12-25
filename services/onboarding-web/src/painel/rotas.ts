@@ -17,6 +17,7 @@
  *     GET   /painel/zonas           as zonas de entrega e o preço de cada uma
  *                                   (KAM-396); 404 com a flag desligada
  *     POST  /painel/zonas           grava uma zona — ver `./zonas.ts`
+ *     POST  /painel/produtos/:id/ficha  grava a ficha dele (KAM-388) — ver `./ficha.ts`
  *     GET   /painel/pontos          os pontos de levantamento, com o horário (KAM-397);
  *                                   404 com a flag desligada
  *     POST  /painel/pontos          grava um ponto — ver `./pontos.ts`

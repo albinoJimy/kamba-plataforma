@@ -745,6 +745,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     devolucoes: process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? comercio : undefined,
     // KAM-406: a mesma do COM. Só «1» a liga.
     preparacao: process.env["COM_PREPARACAO"]?.trim() === "1" ? comercio : undefined,
+    // KAM-388: a mesma do COM. Só «1» a liga.
+    ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
     // KAM-434: a mesma do AGR. Só «ligada» a liga.
     avisosAoDono:
       process.env["KAMBA_AVISOS_AO_DONO"]?.trim() === "ligada" && poolDaInscricao !== null

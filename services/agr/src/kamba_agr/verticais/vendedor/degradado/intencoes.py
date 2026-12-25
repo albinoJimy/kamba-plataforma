@@ -68,6 +68,8 @@ from ....escolhas import PREFIXO_DE_PAGO
 from ....saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
+    PREFIXO_DE_COMPRAR,
+    PREFIXO_DE_DETALHES,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
     TITULO_DA_SAIDA,
@@ -118,6 +120,9 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_RESULTADO: "produto",
     PREFIXO_DE_VARIANTE: "produto",
     PREFIXO_DE_QUANTIDADE: "comprar",
+    # KAM-388: os dois mostram o artigo; o «Comprar» com a quantidade, o outro com a ficha.
+    PREFIXO_DE_COMPRAR: "produto",
+    PREFIXO_DE_DETALHES: "produto",
     # KAM-409: os tres sao de um pedido, e o `r_intent` separa o de pagar.
     PREFIXO_DE_ENCOMENDA: "encomenda",
     PREFIXO_DE_PAGO: "encomenda",

@@ -84,10 +84,11 @@ class EncomendasDoCom(ComBase):
 
     # ---------------------------------------------------------------- o COM
 
-    def chamar(self, rota: str, corpo: dict, com=None, actor: str = "agente") -> tuple[int, dict]:
+    def chamar(self, rota: str, corpo: dict, com=None, actor: str = "agente",
+               ident: str = "agr-ensaio") -> tuple[int, dict]:
         pedido = urllib.request.Request(
             f"http://127.0.0.1:{(com or self.com).porta}/internal/{rota}",
-            data=json.dumps({**corpo, "actor": {"kind": actor, "id": "agr-ensaio"}, "trace_id": uuid.uuid4().hex}).encode(),
+            data=json.dumps({**corpo, "actor": {"kind": actor, "id": ident}, "trace_id": uuid.uuid4().hex}).encode(),
             method="POST",
             headers={
                 "content-type": "application/json",
