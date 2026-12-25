@@ -53,7 +53,9 @@ class ComRetido(ComNumerario):
     def ultima(self, cobranca: str) -> str:
         self.confirmar(self.cursor, self.tenant)
         self.semente.execute(
-            "SELECT id::text FROM platform.manual_confirmations WHERE charge_id = %s ORDER BY criado_at DESC LIMIT 1", (cobranca,))
+            # So as retidas: a declaracao do cliente, na mesma transaccao, tem a mesma hora.
+            "SELECT id::text FROM platform.manual_confirmations WHERE charge_id = %s AND decisao = 'retem' "
+            "ORDER BY criado_at DESC LIMIT 1", (cobranca,))
         return self.semente.fetchone()[0]
 
     def correr(self, *argumentos: str) -> tuple[int, str]:
