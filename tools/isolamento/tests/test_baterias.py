@@ -236,7 +236,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
         }
         self.assertEqual(do_com, esperadas)
         self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 48)
-        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 46)
+        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 48)
 
     def test_as_onze_tools(self) -> None:
         declaradas = set(x02_tools.TOOLS_LIGADAS) | set(x02_tools.TOOLS_DECLARADAS)
