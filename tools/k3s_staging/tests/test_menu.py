@@ -43,11 +43,13 @@ class No:
         self.carrinho: set[str] = set()
         self.pedidos: dict[str, list[int]] = {}
         self.texto, self.opcoes = "", []
+        self.a_vista = False
         self.clientes: list = []
         self.emitidos: dict[str, bool] = {}
 
     def responder(self, texto: str, *opcoes: str) -> None:
-        self.texto, self.opcoes = texto, list(opcoes)
+        # Como em `staging`: o numero e ficticio, a entrega recusa-se, e a lista so conta depois do `a_vista`.
+        self.texto, self.opcoes, self.a_vista = texto, list(opcoes), False
 
     def ola(self, quem: str) -> None:
         por_pagar = quem in self.pedidos and (not self.pedidos[quem][1] or self.defeito == "pede outra vez")
@@ -87,7 +89,7 @@ class No:
         elif dito == "cancelar":
             self.carrinho.discard(quem)
             self.responder("Cancelado")
-        elif dito == self.defeito:
+        elif dito == self.defeito or (dito == "comprar produtos" and not self.a_vista):
             self.responder("Escreva o nome", *CINCO)
         else:
             self.responder({
@@ -96,6 +98,9 @@ class No:
             }[dito])
 
     def sql(self, texto: str):
+        if "q:a-vista" in texto:
+            self.a_vista = "reply_id = 'r'" in texto
+            return []
         if "q:cobrancas" in texto:
             quem = texto.split("contact_id = '")[1].split("'")[0]
             return [["N1", *map(str, self.pedidos[quem])]] if quem in self.pedidos else []
