@@ -793,6 +793,8 @@ describe("os modos da conversa contra a base", () => {
         porAvisar: { modo: "bot", minutos: 20, estado: "por_avisar", espera: false },
         // KAM-477: um pedido que expirou de noite so acorda depois das oito.
         deNoite: { modo: "bot", minutos: 20, estado: "guardado", espera: false, saiEm: "8 hours" },
+        // E so a mensagem ao cliente espera: a nota ao colega torna-se a pedir.
+        semNotaDeNoite: { modo: "humano", minutos: 20, estado: "guardado", espera: false, saiEm: "8 hours" },
         // A nota que esgotou a escada: torna-se a pedir.
         semNota: { modo: "humano", minutos: 20, estado: "guardado", espera: false },
         comODono: { modo: "dono", minutos: 20, estado: "guardado", espera: false },
@@ -837,7 +839,7 @@ describe("os modos da conversa contra a base", () => {
       const outro = await abrir(tenantA, canalA);
       await admin.query("DELETE FROM platform.conversations WHERE id = $1", [outro.id]);
       await admin.query("UPDATE platform.conversations SET contact_id = $1 WHERE id = $2", [outro.contactId, ids.parado?.id]);
-      assert.deepEqual((await volta()).sort(), [ids.parado?.id, ids.semNota?.id].sort());
+      assert.deepEqual((await volta()).sort(), [ids.parado?.id, ids.semNota?.id, ids.semNotaDeNoite?.id].sort());
       assert.deepEqual(await volta(), [], "o prazo volta a contar");
       // A hora chega, e acorda.
       await admin.query("UPDATE platform.held_notices SET sai_apos = now() - interval '1 second' WHERE conversation_id = $1", [
@@ -852,7 +854,10 @@ describe("os modos da conversa contra a base", () => {
         String(a.conversation_id) < String(b.conversation_id) ? -1 : 1;
       assert.deepEqual(
         rows.map((l) => l.p as { conversation_id?: string }).sort(porConversa),
-        [[ids.parado?.id, outro.contactId], [ids.semNota?.id, ids.semNota?.contactId], [ids.deNoite?.id, ids.deNoite?.contactId]].map(([id, dono]) => ({
+        [
+          [ids.parado?.id, outro.contactId],
+          ...[ids.semNota, ids.semNotaDeNoite, ids.deNoite].map((c) => [c?.id, c?.contactId]),
+        ].map(([id, dono]) => ({
           thread_id: `${tenantA}:${dono}`,
           conversation_id: id,
           contact_id: dono,

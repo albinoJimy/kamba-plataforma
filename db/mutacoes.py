@@ -9666,12 +9666,22 @@ MUTACOES = [
     ("expirados: os que iam juntos perdem-se se o envio se calar", "packages/core-ts/src/resposta/efeito.ts",
      "  await bd.query(SQL_JUNTOS_POR_DAR, [tenantId, chave[1], chave[2], estado, porque]);\n",
      "",
-     "tests_eventos_consumo"),
+     "tests_outbound"),
     # `os que esperam pelas oito da manha so acordam depois` (modos.bd.test.ts).
     ("expirados: a varredura acorda-os de noite", "packages/core-ts/src/modos/consultas.ts",
-     "       AND (h.sai_apos IS NULL OR h.sai_apos <= now())\n",
-     "",
+     "c.mode = 'bot' AND (h.sai_apos IS NULL OR h.sai_apos <= now()) END",
+     "c.mode = 'bot' END",
      "tests_modos"),
+    # `test_um_pedido_que_expira_antes_da_repeticao_nao_muda_a_chave`.
+    ("expirados: a chave e a do mais recente", GUARDADOS_NO_AGR,
+     "    leva = min(grupo,",
+     "    leva = max(grupo,",
+     AGR_UNIT),
+    # `test_quem_fala_por_dois_canais_recebe_na_conversa_do_aviso`.
+    ("expirados: le-se a conversa mais recente e nao a do aviso", CONSUMO_NO_AGR,
+     "envelope.tenant_id, contact_id, envelope.payload.get(\"conversation_id\")",
+     "envelope.tenant_id, contact_id, None",
+     AGR_UNIT),
     # `test_um_contacto_que_nao_e_da_loja_continua_a_subir`.
     ("sem conversa: nao se confere se o contacto e da loja", GUARDADOS_NO_AGR,
      "    if escrito.contagem != 1:\n",

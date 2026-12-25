@@ -247,10 +247,26 @@ class TestGuardadosNaBase(ComAgr):
 
         with self.assertRaises(ConversaNaoEncontrada):
             guarda(outra.contact_id)
+        # Nem o que se fundiu noutro: esse tem conversa, e e a do que ficou.
+        self.semente.execute(
+            "INSERT INTO platform.contacts (tenant_id, merged_into, merged_at) VALUES (%s, %s, now()) RETURNING contact_id::text",
+            (self.conversa.tenant_id, self.conversa.contact_id),
+        )
+        with self.assertRaises(ConversaNaoEncontrada):
+            guarda(self.semente.fetchone()[0])
         self.assertEqual(self.linhas(), [])
         for _ in range(2):
             guarda(self.conversa.contact_id)
         self.assertEqual(self.linhas(), [(envelope.id, "por_avisar", "sem_conversa", False)])
+        # Escreveu depois, e um aviso mais novo do mesmo pedido saiu: o antigo cala-se.
+        self.na_app(
+            self.conversa.tenant_id,
+            lambda _c: g.saiu(
+                LigacaoDoConsumo(self.app), consumidor=CONSUMIDOR, tenant_id=self.conversa.tenant_id,
+                event_id=str(uuid.uuid4()), tipo="order.paid", order_id=envelope.payload["order_id"],
+            ),
+        )
+        self.assertEqual(self.linhas(), [(envelope.id, "calado", "substituido", False)])
         # E a base nao aceita um aviso a espera de uma conversa que nao ha.
         with self.assertRaises(Exception):
             self.na_app(

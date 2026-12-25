@@ -1525,10 +1525,12 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
 cliente, e saem todos numa mensagem com os números; de dia, quem os acorda é o próprio `conversation.notice_held`, que se adia. Das
 20:00 às 08:00 de Luanda não sai nenhum: o `sai_apos` fica nas 08:00, e acorda-os a volta das passagens do lote, que corre de quinze
 em quinze minutos. Se a janela de 24 horas fechar entretanto, ficam `por_avisar`. O `junto_a` liga os que foram na mesma mensagem,
-para voltarem todos se o guarda do envio a calar.
+para voltarem todos se o guarda do envio a calar. A chave da mensagem é a do mais antigo: um pedido que expire entre uma tentativa e a
+seguinte não a muda. Um aviso anterior do mesmo pedido espera com o expirado, que o substitui; um mais novo, como o pago, sai logo.
 
 **Um contacto sem conversa (KAM-478)** não tem por onde ser avisado. O aviso consome-se à primeira e fica `por_avisar`, com o motivo
-`sem_conversa`, em vez de se repetir até à fila de mortos. Só se o contacto for da loja do envelope: outro continua a levantar.
+`sem_conversa`, em vez de se repetir até à fila de mortos. Só se o contacto for da loja do envelope, e não se tiver fundido
+noutro: esses continuam a levantar.
 
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
 

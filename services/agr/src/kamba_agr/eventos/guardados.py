@@ -100,13 +100,14 @@ SQL_GUARDAR: Final = """
 """
 
 #: KAM-478. O contacto existe nesta loja e nao tem conversa: nao ha por onde lhe falar, e a loja
-#: ve-o no painel. Sem o contacto nao escreve nada.
+#: ve-o no painel. Sem o contacto nao escreve nada, nem com um que se fundiu noutro: a conversa e do
+#: que ficou, e dizer «sem conversa» era falso.
 SQL_SEM_CONVERSA: Final = f"""
   INSERT INTO platform.held_notices
     (tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, estado, motivo)
   SELECT c.tenant_id, %s, %s, 'cliente', %s, %s, c.contact_id, '{POR_AVISAR}', '{MOTIVO_SEM_CONVERSA}'
     FROM platform.contacts c
-   WHERE c.tenant_id = %s AND c.contact_id = %s
+   WHERE c.tenant_id = %s AND c.contact_id = %s AND c.merged_into IS NULL
       ON CONFLICT (tenant_id, consumer, event_id, destinatario) DO UPDATE
      SET estado = EXCLUDED.estado, motivo = EXCLUDED.motivo, mudado_at = now()
 """
@@ -255,6 +256,8 @@ class Plano:
     anotados: tuple[str, ...] = field(default=())
     #: Os que esperam pelas oito (KAM-477).
     de_noite: tuple[str, ...] = field(default=())
+    #: Ha pedidos expirados que ainda esperam pelos outros, e este plano ja envia o resto.
+    por_juntar: bool = False
     #: Os avisos dos pedidos que nao se conseguiram ler, e a primeira falha. Nao prendem os outros.
     falhados: tuple[Aviso, ...] = ()
     erro: Exception | None = None
@@ -466,27 +469,32 @@ def _encomenda(grupo: list[Aviso], ler: Ler) -> LeituraDaEncomenda | None:
     return None if com_pedido is None else ler(com_pedido)
 
 
-def por_sair(avisos: tuple[Aviso, ...]) -> tuple[tuple[Aviso, ...], int | None]:
-    """Os que ja podem sair, e quantos segundos faltam ao primeiro dos outros.
+def por_sair(avisos: tuple[Aviso, ...], *, de_noite: bool) -> tuple[tuple[Aviso, ...], tuple[Aviso, ...]]:
+    """Os que ja podem sair, e os que esperam: os expirados, e o que veio antes no mesmo pedido.
 
-    Quando um dos que se juntam ja pode, vao todos com ele: a espera e do primeiro, e nao recomeca
-    a cada pedido que expira.
+    De dia, quando um dos que se juntam ja pode, vao todos com ele: a espera e do primeiro, e nao
+    recomeca a cada pedido que expira. Um aviso mais velho do mesmo pedido nao sai sozinho, porque
+    o expirado o substitui; um mais novo (o pago) sai.
     """
     juntam = [a for a in avisos if junta_se(a.tipo)]
-    if not juntam or any((a.falta_s or 0) <= 0 for a in juntam):
-        return avisos, None
-    return (
-        tuple(a for a in avisos if not junta_se(a.tipo)),
-        min(a.falta_s for a in juntam if a.falta_s is not None),
+    if not de_noite and any((a.falta_s or 0) <= 0 for a in juntam):
+        return avisos, ()
+    pedidos = {a.order_id: n for n, a in enumerate(avisos) if junta_se(a.tipo)}
+    esperam = tuple(
+        a for n, a in enumerate(avisos) if junta_se(a.tipo) or (a.order_id and n < pedidos.get(a.order_id, -1))
     )
+    return tuple(a for a in avisos if a not in esperam), esperam
 
 
-def _juntar_os_expirados(envios: list[Envio]) -> list[Envio]:
-    """Varios pedidos que expiraram dao uma mensagem so, no lugar do mais recente (KAM-477)."""
+def _juntar_os_expirados(envios: list[Envio], ordem: list[str]) -> list[Envio]:
+    """Varios pedidos que expiraram dao uma mensagem so, com a chave do mais antigo (KAM-477)."""
     grupo = [e for e in envios if junta_se(e.aviso.tipo) and e.accoes.cliente is not None]
     if len(grupo) < 2:
         return envios
-    ultimo = grupo[-1]
+    # O mais antigo: um pedido que expire entre uma tentativa e a seguinte nao pode mudar a chave.
+    # shortcut: nesse caso o novo conta como dito sem ter ido na mensagem, reve-se se a escrita da
+    # resposta passar para a transaccao do consumo.
+    leva = min(grupo, key=lambda e: ordem.index(e.aviso.event_id))
     numeros = [e.numero_publico for e in grupo if e.numero_publico]
     ditos = numeros[-TECTO_DOS_JUNTOS:]
     linhas = [f"- {n}" for n in ditos]
@@ -498,11 +506,11 @@ def _juntar_os_expirados(envios: list[Envio]) -> list[Envio]:
     texto = "\n".join(
         (TEXTO_DOS_EXPIRADOS, *linhas, TEXTO_DE_REFAZER_UM if opcoes else TEXTO_DE_PEDIR_UM)
     )
-    cliente = replace(ultimo.accoes.cliente, texto=texto, botoes=(), opcoes=opcoes, efeito=True, so_na_janela=True)
+    cliente = replace(leva.accoes.cliente, texto=texto, botoes=(), opcoes=opcoes, efeito=True, so_na_janela=True)
     junto = replace(
-        ultimo, accoes=replace(ultimo.accoes, cliente=cliente), juntos=tuple(e.aviso for e in grupo[:-1])
+        leva, accoes=replace(leva.accoes, cliente=cliente), juntos=tuple(e.aviso for e in grupo if e is not leva)
     )
-    return [junto if e is ultimo else e for e in envios if e is ultimo or e not in grupo]
+    return [junto if e is leva else e for e in envios if e is leva or e not in grupo]
 
 
 def _envio_do_pedido(
@@ -550,7 +558,7 @@ def planear_envio(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes) -> 
         envios += do_pedido[0]
         calados += do_pedido[1]
     # Uma passagem tira a conversa ao assistente: vai no fim, para os outros avisos sairem antes.
-    envios = _juntar_os_expirados(envios)
+    envios = _juntar_os_expirados(envios, [a.event_id for a in avisos])
     envios.sort(key=lambda e: e.accoes.passagem is not None)
     return Plano(envios=tuple(envios), calados=tuple(calados), falhados=tuple(falhados), erro=erro)
 

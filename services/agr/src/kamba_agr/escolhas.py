@@ -41,6 +41,7 @@ from .saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_MAIS,
+    PREFIXO_DE_REFAZER,
     PREFIXO_DO_ACEITO,
     PREFIXO_DO_MEIO,
     PREFIXO_DOS_DADOS,
@@ -222,6 +223,15 @@ _ORDINAIS: Final = {
 _POSICAO: Final = re.compile(r"(?:(?:opcao|numero|n|linha|artigo|produto) (\d{1,2})|(\d{1,2}) ?[oa])")
 
 
+#: «refazer o pedido», «quero refazer a encomenda», «refaz». So o verbo: «ainda quero o pedido»
+#: tanto pode ser o que expirou como o que esta por pagar.
+REFAZER: Final = re.compile(
+    r"^\W*(?:(?:quero|queria|gostava de|pode|podem|podes|posso|sim|ola|por favor|entao)\W+)*"
+    r"refa(?:zer|z|ca|cam|zem)(?:-o|-me)?(?:\W+(?:o|a|esse|essa|este|esta|meu|minha|me|mesmo|mesma|ultimo|ultima"
+    r"|pedido|encomenda|compra|que|expirou|por|favor|pfv|outra|vez))*\W*$"
+)
+
+
 def _limpo(texto: str) -> str:
     """O texto sem acentos, sem pontuacao e com um espaco entre palavras."""
     from .validador.normalizacao import sem_acento
@@ -287,6 +297,9 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
         )
         if iguais:
             return () if _COMPRAR.search(frase) else iguais
+    if REFAZER.match(frase):
+        # «Refazer pedido» com varios no ecra: mostram-se esses, para ele dizer qual (KAM-477).
+        return tuple(o for o in elegiveis if o.id.startswith(PREFIXO_DE_REFAZER))
     if not aberta.em_lista:
         return ()  # os botoes nao tem ordem a vista: «o primeiro» do resumo era o «Confirmar»
     ordenadas = tuple(o for o in elegiveis if not o.id.startswith(SAIDAS))
@@ -323,6 +336,7 @@ __all__ = [
     "MAXIMO_DE_OPCOES",
     "Opcao",
     "Pergunta",
+    "REFAZER",
     "SAIDAS",
     "SEGUIR",
     "SO_POR_TOQUE",

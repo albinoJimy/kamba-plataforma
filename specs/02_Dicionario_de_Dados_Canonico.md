@@ -6099,10 +6099,10 @@ e nenhum sai de noite. Um aviso a um contacto sem conversa fica à vista da loja
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
 | A partir de quando sai | `held_notices.sai_apos` | — | *proposta*. Nula: logo que a conversa o permita. Só a leva o `order.expired` |
-| O aviso que o levou | `held_notices.junto_a` | — | *proposta*. O `event_id` do aviso em cuja mensagem este foi dito. Se o envio dela não sair, seguem os dois o mesmo destino |
+| O aviso que o levou | `held_notices.junto_a` | — | *proposta*. O `event_id` do aviso em cuja mensagem este foi dito, o mais antigo dos que saíram juntos. Se o envio dela não sair, seguem os dois o mesmo destino |
 | Espera pelos outros | `ESPERA_PARA_JUNTAR_S` = 60 | — | *proposta*, por calibrar. Conta do primeiro, e não recomeça |
 | Horas de silêncio | `ABRE_H` = 8, `FECHA_H` = 20, em `Africa/Luanda` | — | *proposta*. As mesmas do lembrete do carrinho (§3.103). Valem só para os avisos que se juntam |
-| Motivos novos | `held_notices.motivo`: `a_juntar`, `horas_de_silencio`, `sem_conversa` | — | *proposta*. Aos doze do §3.112 juntam-se três, quinze ao todo. O `sem_conversa` só existe em `por_avisar`, e é o único caso em que o `conversation_id` de um cliente é nulo |
+| Motivos novos | `held_notices.motivo`: `a_juntar`, `horas_de_silencio`, `sem_conversa` | — | *proposta*. Aos doze do §3.112 juntam-se três, quinze ao todo. O `sem_conversa` só existe em `por_avisar`, e só ele deixa nulo o `conversation_id` de um cliente, que assim fica se um aviso mais novo o calar |
 
 **Se a janela de 24 horas fechar durante a espera**, o aviso fica `por_avisar` e não vai para a fila de mortos. Vários pedidos numa
 mensagem nunca saem por *template*.

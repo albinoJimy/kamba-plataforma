@@ -123,6 +123,6 @@ SQL_CONVERSA_DO_CONTACTO = f"""
     FROM platform.conversations c
    WHERE c.tenant_id = %s
      AND c.contact_id = %s
-   ORDER BY c.last_inbound_at DESC NULLS LAST, c.id
+   ORDER BY (c.id = %s::uuid) DESC NULLS LAST, c.last_inbound_at DESC NULLS LAST, c.id
    LIMIT 1
 """

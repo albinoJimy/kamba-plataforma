@@ -673,14 +673,14 @@ describe("a resposta do AGR contra a base", () => {
       const [leva, junto, alheio] = [await arquivado(c.tenant), await arquivado(c.tenant), await arquivado(c.tenant)];
       for (const [evento, juntoA] of [[leva, null], [junto, leva], [alheio, randomUUID()]]) {
         await admin.query(
-          "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, contact_id, conversation_id, estado, motivo, junto_a) " +
-            "VALUES ($1, 'agr_vendedor', $2, 'cliente', 'order.expired', $3, $4, 'enviado', 'conversa_voltou', $5)",
+          "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, contact_id, conversation_id, estado, motivo, junto_a, nota_at) " +
+            "VALUES ($1, 'agr_vendedor', $2, 'cliente', 'order.expired', $3, $4, 'enviado', 'conversa_voltou', $5, now())",
           [c.tenant, evento, c.contacto, c.conversa, juntoA],
         );
       }
       await enviar(c, `agr_vendedor:${leva}:notificar_cliente`);
-      const { rows } = await admin.query<{ event_id: string; estado: string; motivo: string; junto_a: string | null }>(
-        "SELECT event_id::text, estado, motivo, junto_a::text FROM platform.held_notices WHERE tenant_id = $1",
+      const { rows } = await admin.query<{ event_id: string; estado: string; motivo: string; junto_a: string | null; nota: boolean }>(
+        "SELECT event_id::text, estado, motivo, junto_a::text, nota_at IS NOT NULL AS nota FROM platform.held_notices WHERE tenant_id = $1",
         [c.tenant],
       );
       const linhas = new Map(rows.map((l) => [l.event_id, l]));
@@ -688,6 +688,7 @@ describe("a resposta do AGR contra a base", () => {
         assert.deepEqual([linhas.get(evento!)?.estado, linhas.get(evento!)?.motivo], ["guardado", "calado_no_envio"]);
       }
       assert.equal(linhas.get(junto!)?.junto_a, null);
+      assert.equal(linhas.get(junto!)?.nota, false, "o colega novo tem de saber também deste");
       assert.equal(linhas.get(alheio!)?.estado, "enviado");
       assert.equal((await emitidos(c.tenant)).length, 1);
     });

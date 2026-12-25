@@ -780,7 +780,10 @@ class ConsumidorDeEventos:
         """
         contact_id = guardados.contacto_da_conversa(envelope)
         async with self._trancas.tomar(thread_do_evento(envelope.tenant_id, contact_id)):
-            conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
+            # A do aviso, e nao a mais recente do contacto: ele pode falar por dois canais da loja.
+            conversa = await self._conversas.ler(
+                envelope.tenant_id, contact_id, envelope.payload.get("conversation_id")
+            )
             try:
                 plano = await _ate_ao_fim(
                     self._planear, consumidor, envelope, entrega, contact_id, conversa
@@ -867,17 +870,15 @@ class ConsumidorDeEventos:
             # Na penultima tentativa ja nao se espera: um cliente que nao para de escrever nao
             # pode deixar o aviso na fila de mortos.
             return atraso_da_tentativa_do_consumidor(entrega.tentativas)
-        de_noite: tuple[str, ...] = ()
         agora = self._instante()
-        if guardados.fora_do_silencio(agora) != agora:
-            de_noite = tuple(a.event_id for a in avisos if guardados.junta_se(a.tipo))
-            avisos = tuple(a for a in avisos if not guardados.junta_se(a.tipo))
-        else:
-            avisos, falta_s = guardados.por_sair(avisos)
-            if falta_s is not None and not avisos and esperar_mais:
-                return falta_s * 1_000
+        de_noite = guardados.fora_do_silencio(agora) != agora
+        avisos, esperam = guardados.por_sair(avisos, de_noite=de_noite)
+        if esperam and not de_noite and not avisos and esperar_mais:
+            return min(a.falta_s for a in esperam if a.falta_s is not None) * 1_000
         plano = guardados.planear_envio(avisos, ler=self._ler_encomenda, accoes_de=accoes_de)
-        return replace(plano, de_noite=de_noite)
+        if de_noite:
+            return replace(plano, de_noite=tuple(a.event_id for a in esperam))
+        return replace(plano, por_juntar=bool(esperam))
 
     def _instante(self) -> datetime.datetime:
         return datetime.datetime.fromtimestamp(self._agora(), datetime.timezone.utc)
@@ -944,6 +945,11 @@ class ConsumidorDeEventos:
                     tenant_id=tenant_id,
                     event_ids=plano.de_noite,
                     agora=self._instante(),
+                )
+            if plano.por_juntar:
+                # Este evento consome-se: os que ainda esperam pelos outros levam um deles.
+                guardados.acordar(
+                    bd, tenant_id=tenant_id, conversation_id=conversa.id, contact_id=contact_id
                 )
             for envio in plano.envios:
                 self._enviar_guardado(bd, consumidor, tenant_id, conversa, envio)

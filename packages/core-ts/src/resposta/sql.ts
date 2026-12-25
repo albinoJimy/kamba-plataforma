@@ -81,7 +81,7 @@ export const SQL_AVISO_POR_DAR = `
 /** Os pedidos que iam na mesma mensagem (KAM-477) seguem o destino dela: `$4` e `$5` são os do aviso que a levava. */
 export const SQL_JUNTOS_POR_DAR = `
   UPDATE platform.held_notices
-     SET estado = $4, motivo = $5, junto_a = NULL, mudado_at = now()
+     SET estado = $4, motivo = $5, junto_a = NULL, nota_at = NULL, mudado_at = now()
    WHERE tenant_id = $1 AND consumer = $2 AND junto_a = $3::uuid AND destinatario = 'cliente'
      AND estado = 'enviado'`;
 

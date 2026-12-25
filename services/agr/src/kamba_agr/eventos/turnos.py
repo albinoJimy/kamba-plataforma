@@ -78,9 +78,11 @@ class Conversa:
 
 
 def ler_conversa_sincrono(
-    ligacao: Any, tenant_id: str, contact_id: str
+    ligacao: Any, tenant_id: str, contact_id: str, conversation_id: str | None = None
 ) -> Conversa | None:
     """A conversa do contacto, com contexto de *tenant*. `None` sem linha.
+
+    Com `conversation_id`, essa se ainda for do contacto; sem ele, a mais recente.
 
     O `tenant_id` vem do envelope **validado** e de mais lado nenhum (criterio 4,
     ADR-015): e ele que o `tenant_guard.tx` poe em `app.tenant_id`, e e por isso
@@ -89,7 +91,7 @@ def ler_conversa_sincrono(
     agregado pertence.
     """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
-        cursor.execute(SQL_CONVERSA_DO_CONTACTO, (tenant_id, contact_id))
+        cursor.execute(SQL_CONVERSA_DO_CONTACTO, (tenant_id, contact_id, conversation_id))
         linha = cursor.fetchone()
     if linha is None:
         return None
@@ -124,7 +126,9 @@ class LeitorDeConversas:
         self._ligacao: Any | None = None
         self._exclusiva = asyncio.Lock()
 
-    async def ler(self, tenant_id: str, contact_id: str) -> Conversa | None:
+    async def ler(
+        self, tenant_id: str, contact_id: str, conversation_id: str | None = None
+    ) -> Conversa | None:
         """A conversa, numa *thread*, com a tomada a abrir **dentro** dela.
 
         **A abertura da tomada tambem vai ao executor**, e a primeira versao
@@ -143,7 +147,7 @@ class LeitorDeConversas:
         """
         async with self._exclusiva:
             tarefa = asyncio.ensure_future(
-                asyncio.to_thread(self._ler_sincrono, tenant_id, contact_id)
+                asyncio.to_thread(self._ler_sincrono, tenant_id, contact_id, conversation_id)
             )
             try:
                 return await asyncio.shield(tarefa)
@@ -153,11 +157,11 @@ class LeitorDeConversas:
                 await asyncio.wait([tarefa])
                 raise
 
-    def _ler_sincrono(self, tenant_id: str, contact_id: str) -> Conversa | None:
+    def _ler_sincrono(self, tenant_id: str, contact_id: str, conversation_id: str | None) -> Conversa | None:
         """A leitura, na *thread*. Abre a tomada a primeira vez."""
         self._ligacao = aproveitar(self._ligacao, self._abrir)
         try:
-            return ler_conversa_sincrono(self._ligacao, tenant_id, contact_id)
+            return ler_conversa_sincrono(self._ligacao, tenant_id, contact_id, conversation_id)
         except Exception:
             ligacao, self._ligacao = self._ligacao, None
             try:

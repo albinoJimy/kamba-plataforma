@@ -2265,7 +2265,7 @@ class TestLigacaoDoConsumo(unittest.TestCase):
         from kamba_agr.eventos.consultas import SQL_CONVERSA_DO_CONTACTO
 
         cliente.executar("SELECT set_config('app.tenant_id', %s, %s)", (TENANT, True))
-        resultado = cliente.executar(SQL_CONVERSA_DO_CONTACTO, (TENANT, CONTACTO))
+        resultado = cliente.executar(SQL_CONVERSA_DO_CONTACTO, (TENANT, CONTACTO, None))
         self.assertEqual(resultado.linhas[0]["conversa"], CONVERSA)
 
 

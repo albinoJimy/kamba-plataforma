@@ -225,7 +225,7 @@ class CursorFalso:
             and linha.tenant_id == tenant_id
             and linha.contact_id == contact_id
         ]
-        candidatas.sort(key=lambda l: (-(l.last_inbound_at or -1e18), l.id))
+        candidatas.sort(key=lambda l: (l.id != parametros[2], -(l.last_inbound_at or -1e18), l.id))
         colunas = [("conversa",), ("modo",), ("handoff_a_espera",), ("resposta_por_entregar",), ("janela_fechada",)]
         if not candidatas:
             self._uma_linha(colunas, [])

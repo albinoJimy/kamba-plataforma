@@ -10,8 +10,8 @@ junto_a    o aviso em cuja mensagem este foi dito. Se o envio dela falhar, volta
 ```
 
 E uma restricao mais larga: um aviso ao cliente pode nao ter conversa, e so nesse caso
-fica `por_avisar` com o motivo `sem_conversa`. O contacto continua obrigatorio. A lista
-fechada dos motivos ganha tres.
+fica `por_avisar` com o motivo `sem_conversa`, ou `calado` se um aviso mais novo o tornou
+escusado. O contacto continua obrigatorio. A lista fechada dos motivos ganha tres.
 
 ## O `downgrade`
 
@@ -55,7 +55,7 @@ def upgrade() -> None:
     _restringir(
         "held_notices_cliente_ck",
         "destinatario <> 'cliente' OR (contact_id IS NOT NULL AND "
-        "(conversation_id IS NOT NULL OR (estado = 'por_avisar' AND motivo = 'sem_conversa')))",
+        "(conversation_id IS NOT NULL OR estado = 'calado' OR (estado = 'por_avisar' AND motivo = 'sem_conversa')))",
     )
     op.execute(
         f"COMMENT ON COLUMN {TABELA}.sai_apos IS "
@@ -73,7 +73,8 @@ def downgrade() -> None:
     # Com o `FORCE`, o dono ve zero linhas e a guarda passava sempre (KAM-050).
     op.execute(f"ALTER TABLE {TABELA} NO FORCE ROW LEVEL SECURITY")
     linhas = op.get_bind().exec_driver_sql(
-        f"SELECT count(*) FROM {TABELA} WHERE motivo IN ({_lista(NOVOS)})"
+        f"SELECT count(*) FROM {TABELA} WHERE motivo IN ({_lista(NOVOS)}) "
+        "OR (destinatario = 'cliente' AND conversation_id IS NULL)"
     ).scalar_one()
     op.execute(f"ALTER TABLE {TABELA} FORCE ROW LEVEL SECURITY")
     if linhas:
