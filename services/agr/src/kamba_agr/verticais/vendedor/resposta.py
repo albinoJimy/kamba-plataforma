@@ -288,7 +288,11 @@ def compose(deps: Dependencias):
             if com_o_botao and deps.revisao:
                 if condicoes:
                     blocos.append({"type": "linhas_da_loja", "fact_ids": condicoes})
-                blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO["desistir"]})
+                # KAM-480: a porta, em numerario, desistir custa a viagem. Com varios meios ainda nao se
+                # sabe qual e, e basta que um deles seja esse para nao prometer que nao ha custos.
+                a_porta = (carrinho.get("entrega") or {}).get("modo") == ENTREGA and "numerario_entrega" in (meios or ())
+                desistir = "desistir_na_entrega" if a_porta else "desistir"
+                blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO[desistir]})
             if com_o_botao and not perguntar_o_meio:
                 confirmar = f"{PREFIXO_DE_CONFIRMACAO}{carrinho['cart_id']}"
                 # KAM-392: com varias linhas o «Falar com um colega» vai na lista que o «Mudar

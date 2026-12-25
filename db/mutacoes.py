@@ -9708,6 +9708,21 @@ MUTACOES = [
      'prazos = None if corpo.get("exige_confirmacao_do_dono") else corpo.get("prazos")',
      'prazos = corpo.get("prazos")',
      AGR_UNIT),
+    # KAM-480: `test_so_o_numerario_a_porta_pede_que_se_avise_a_loja`.
+    ("revisao: promete que recusar a porta nao custa", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     'desistir = "desistir_na_entrega" if a_porta else "desistir"',
+     'desistir = "desistir"',
+     AGR_UNIT),
+    ("revisao: quem levanta na loja tambem avisa antes da entrega",
+     "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     '(carrinho.get("entrega") or {}).get("modo") == ENTREGA and "numerario_entrega" in (meios or ())',
+     '"numerario_entrega" in (meios or ())',
+     AGR_UNIT),
+    # KAM-480: `test_o_sim_a_uma_opcao_que_ja_nao_ha_leva_a_um_colega`.
+    ("preparacao: o pedido fica depois da pergunta, e o sim perde-se", "services/agr/src/kamba_agr/tls/preparacao.py",
+     'if frase.endswith("?") else',
+     'if False else',
+     AGR_UNIT),
     # `test_uma_resposta_ilegivel_cala_todas_as_linhas`.
     ("revisao: diz um prazo fora dos limites", "services/agr/src/kamba_agr/tls/condicoes.py",
      "or not MINUTOS_MINIMOS <= minutos <= MINUTOS_MAXIMOS",

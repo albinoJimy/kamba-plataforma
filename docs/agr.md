@@ -1324,7 +1324,7 @@ um preço sem moeda nem «preço» («só 5000») passa. Mudar a política de co
 
 **A revisão final e o pedido refeito (KAM-398, atrás de `KAMBA_REVISAO_DA_ENCOMENDA`, desligada; só vale com o de várias linhas).** O
 resumo passa a dizer o subtotal e a taxa, onde se levanta ou entrega, o prazo para pagar de cada meio e que se pode desistir sem
-custos enquanto não se paga. O prazo e os valores são *facts* do COM (`tls/condicoes.py`); com a confirmação do dono por fazer, o prazo
+custos enquanto não se paga. Numa entrega que a loja deixa pagar em numerário, pede que se avise antes (KAM-480). O prazo e os valores são *facts* do COM (`tls/condicoes.py`); com a confirmação do dono por fazer, o prazo
 não se diz.
 
 - **«Alterar»** substitui «Mudar carrinho» neste resumo e abre uma lista: a entrega (KAM-395), o ponto de levantamento, o carrinho e o colega. Só
@@ -1356,7 +1356,7 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
   escrito no mesmo lote já não se pergunta. O que não se usou diz-se.
 - **O que chega tarde**, passada a hora ou já noutro assunto, só se guarda se não puder ser outra coisa (`_inequivoca`): um nome de
   duas palavras que comece por um da lista, um NIF, um email, um telefone. Nunca fica na conversa.
-- **Quem recusa o nome, o número ou um NIF exigido** fica a saber que nada foi encomendado, e pode escrever ou falar com um colega. O
+- **Quem recusa o nome, o número ou um NIF exigido** fica a saber que o pedido ainda não ficou registado, e pode escrever ou falar com um colega. O
   carrinho fica.
 - **O COM em baixo** não avança nem encomenda: diz-se que não se guardou e pede-se a resposta outra vez.
 - **«Apaguem os meus dados»** pergunta primeiro, com dois botões. O «sim» regista o pedido de eliminação do titular e apaga já a ficha.
