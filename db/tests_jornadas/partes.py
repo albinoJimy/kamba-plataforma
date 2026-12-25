@@ -12,7 +12,7 @@ import os
 #: para ca quando a parte 2 for a mais lenta das duas.
 COM_AS_JORNADAS = (
     "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente", "cancelar", "consulta",
-    "pagamento", "numerario", "preparacao", "revisao", "pontos_na_conversa",
+    "pagamento", "numerario", "preparacao", "revisao", "pontos_na_conversa", "avisos_ao_dono", "menu",
 )
 #: Deixa o ponto de levantamento de que as compras precisam: corre primeiro em cada pilha.
 NAS_DUAS = ("levantamento",)

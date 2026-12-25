@@ -10,6 +10,7 @@ export const ACCOES_DO_DIA = [
   "confirmar_pagamento",
   "esperar_segunda_pessoa",
   "esperar_verificacao",
+  "confirmacoes_paradas",
   "responder_cancelamento",
   "resolver_falta",
   "comecar",
@@ -28,6 +29,8 @@ export interface PontoDaEncomenda {
   readonly aConfirmar: boolean;
   /** A loja já confirmou, e falta outra pessoa dela (`exige_segunda`) ou a KAMBÁ (`retem`). */
   readonly faltaAlguem: "exige_segunda" | "retem" | null;
+  /** A KAMBÁ parou as confirmações da loja (KAM-495): ninguém dela confirma este pagamento. */
+  readonly paradas: boolean;
   readonly paga: boolean;
   readonly meioPagamento: string | null;
   /** Há o que preparar, e a loja prepara pela plataforma. */
@@ -45,7 +48,10 @@ export interface PontoDaEncomenda {
 const porQuemEspera = (falta: PontoDaEncomenda["faltaAlguem"]): AccaoDoDia =>
   falta === "retem" ? "esperar_verificacao" : "esperar_segunda_pessoa";
 
-const receber = (p: PontoDaEncomenda): AccaoDoDia => (p.faltaAlguem === null ? "confirmar_pagamento" : porQuemEspera(p.faltaAlguem));
+function receber(p: PontoDaEncomenda): AccaoDoDia {
+  if (p.paradas) return "confirmacoes_paradas";
+  return p.faltaAlguem === null ? "confirmar_pagamento" : porQuemEspera(p.faltaAlguem);
+}
 
 function daPreparacao(p: PontoDaEncomenda): AccaoDoDia {
   if (p.comFalta) return "resolver_falta";
@@ -67,9 +73,9 @@ function daEntrega(p: PontoDaEncomenda): AccaoDoDia {
 export function accaoSeguinte(p: PontoDaEncomenda): AccaoDoDia {
   // Com a encomenda na rua, o dinheiro só chega com quem a levou.
   if (p.entrega === "em_transito") return "dizer_como_correu";
-  if (p.aConfirmar && p.faltaAlguem === null) return "confirmar_pagamento";
+  if (p.aConfirmar && p.faltaAlguem === null && !p.paradas) return "confirmar_pagamento";
   // Com o pedido por responder, a base não a deixa sair.
   if (p.cancelamentoPedido) return "responder_cancelamento";
   if (p.entrega !== null) return daEntrega(p);
-  return p.prepara ? daPreparacao(p) : porQuemEspera(p.faltaAlguem);
+  return p.prepara ? daPreparacao(p) : receber(p);
 }

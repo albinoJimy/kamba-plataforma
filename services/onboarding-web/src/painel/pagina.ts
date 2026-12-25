@@ -159,11 +159,13 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   const avisos = avisosPorSmsLigados(process.env) ? '<a href="/painel/avisos">Avisos</a>' : "";
   // KAM-410: o mesmo, com a do dia, que vem primeiro.
   const dia = process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? '<a href="/painel/dia">Hoje</a>' : "";
+  // KAM-412: o mesmo, com a dos indicadores de vendas.
+  const indicadores = process.env["KAMBA_INDICADORES"]?.trim() === "ligada" ? '<a href="/painel/indicadores">Vendas</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav>${dia}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${segunda}${avisos}${definicoes}
+<body><nav>${dia}${indicadores}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${segunda}${avisos}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -312,6 +314,9 @@ function campoDoStock(o: Oferta): string {
  */
 export const valorPorVer = (estado: string): boolean => estado === "aguarda_pagamento" || estado === "pendente_confirmacao";
 export const VALOR_POR_VER = "Valor: veja-o na sua app do banco, ou conte o dinheiro. Aparece aqui depois de paga.";
+
+/** Com as confirmações paradas pela KAMBÁ (KAM-495). Não diz porquê: pode lê-lo quem roubou o telefone. *Proposta*. */
+export const CONFIRMACOES_PARADAS = "A KAMBÁ parou as confirmações de pagamento desta loja. Fale com a KAMBÁ para as voltar a ligar.";
 
 /** O que as páginas das encomendas fazem com o painel do dia ligado (KAM-410). */
 export interface OpcoesDaEncomenda {

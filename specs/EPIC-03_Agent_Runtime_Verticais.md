@@ -8007,7 +8007,7 @@ A referência de pagamento só sai depois de a resposta anterior da conversa ter
 ### Limites conhecidos
 
 - **O tecto de 120 s (*proposta*) não é garantia absoluta.** Um registo que leve mais de 120 s a sair (a escada do próprio `outbound`, um reenvio adiado) deixa a referência sair antes dele. Sem tecto, uma resposta que nunca sai prendia a referência até à DLQ.
-- **A espera gasta a escada do consumidor**, como a encomenda por transitar: as tentativas que a espera consome deixam de servir a uma falha transitória a seguir.
+- ~~**A espera gasta a escada do consumidor**, como a encomenda por transitar.~~ **Mudou com o KAM-492:** a espera conta-se desde a primeira, acaba nos 120 s e já não gasta as tentativas; uma falha transitória a seguir tem a escada inteira.
 - **Com o concierge activo** (PLAUSÍVEL, sem ensaio), o «pedido registado» fica na `draft_decisions` até o dono aprovar, sem linha na `agent_replies`: a referência não o vê e sai primeiro. Esperar pela aprovação ficava preso ao mesmo tecto.
 
 ### Decisões do fundador

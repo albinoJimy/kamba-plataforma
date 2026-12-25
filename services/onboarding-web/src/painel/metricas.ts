@@ -89,6 +89,8 @@ export const ROTAS_DO_PAINEL = [
   "dia",
   "pagamento",
   "pagamento_confirmar",
+  // KAM-412: a página dos indicadores de vendas.
+  "indicadores",
   // KAM-388: a gravação da ficha de um produto.
   "ficha_gravar",
   // KAM-433: a página da segunda pessoa, o código, o cancelamento e a retirada.

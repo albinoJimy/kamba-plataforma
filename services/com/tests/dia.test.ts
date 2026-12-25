@@ -19,6 +19,7 @@ const ctx = (kind: string) => ({ tenantId: UUID, actor: { kind, id: UUID }, trac
 const ponto = (muda: Partial<PontoDaEncomenda>): PontoDaEncomenda => ({
   aConfirmar: false,
   faltaAlguem: null,
+  paradas: false,
   paga: true,
   meioPagamento: "transferencia_manual",
   prepara: true,
@@ -57,6 +58,11 @@ test("cada encomenda tem um passo, e so um", () => {
     [{ paga: false, aConfirmar: true, prepara: false, faltaAlguem: "exige_segunda" }, "esperar_segunda_pessoa"],
     [{ paga: false, aConfirmar: true, prepara: false, faltaAlguem: "retem" }, "esperar_verificacao"],
     [{ paga: false, aConfirmar: true, faltaAlguem: "exige_segunda" }, "comecar"],
+    // KAM-495: com as confirmações paradas, ninguém da loja confirma, e o resto segue.
+    [{ paga: false, aConfirmar: true, prepara: false, paradas: true }, "confirmacoes_paradas"],
+    [{ paga: false, aConfirmar: true, prepara: false, paradas: true, faltaAlguem: "exige_segunda" }, "confirmacoes_paradas"],
+    [{ paga: false, preparacao: "pronta", entrega: "entregue", paradas: true }, "confirmacoes_paradas"],
+    [{ paradas: true }, "comecar"],
     // KAM-399: com o cancelamento por responder, a base não a deixa sair.
     [{ preparacao: "pronta", cancelamentoPedido: true }, "responder_cancelamento"],
     [{ prepara: false, entrega: "falhada", cancelamentoPedido: true }, "responder_cancelamento"],

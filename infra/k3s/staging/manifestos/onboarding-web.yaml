@@ -103,6 +103,8 @@ items:
                   value: "staging"
                 - name: "KAMBA_IDENTIFICACAO_DO_CLIENTE"
                   value: "ligada"
+                - name: "KAMBA_INDICADORES"
+                  value: "ligada"
                 - name: "KAMBA_LEMBRETE_DO_CARRINHO"
                   value: "ligada"
                 - name: "KAMBA_REVISAO_DA_ENCOMENDA"

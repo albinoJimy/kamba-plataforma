@@ -144,7 +144,10 @@ class TestCatalogoReal(ComBase):
                 # receita de sementes, pela razao do `audit_log`: e append-only e
                 # o *trigger* `ENABLE ALWAYS` recusa o `DELETE` da limpeza. O
                 # isolamento dela prova-se em `db/tests_agr/test_llm_call_log.py`.
+                ("dat", "agg_tenant_dia", "tenant_id"),
                 ("dat", "llm_call_log", "tenant_id"),
+                # KAM-412: as contas de vendas e o que se procurou, com receita as duas.
+                ("dat", "procura_dia", "tenant_id"),
                 # KAM-061: o indice de pesquisa, no esquema `idx` — entre o
                 # `dat` e o `platform`, pelo `ORDER BY 1, 2`. As duas tem receita
                 # de sementes; a `termo_canonico` tem `tenant_id` anulavel (as
@@ -401,6 +404,8 @@ class TestCatalogoReal(ComBase):
                 # avaliada, e o X-04 ficava a medir a guarda G-1 em vez do
                 # `WITH CHECK`. As duas provam-se em `db/tests_pagamentos/`.
                 ("platform", "payment_charges", "tenant_id"),
+                # KAM-495: as confirmacoes paradas («confirma» < «confirme»).
+                ("platform", "payment_confirmation_suspensions", "tenant_id"),
                 ("platform", "payment_confirmer_requests", "tenant_id"),
                 ("platform", "payment_confirmers", "tenant_id"),
                 ("platform", "payment_events", "tenant_id"),
@@ -583,6 +588,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-223: a mensagem que entra no AGR, uma politica so.
                 ("agent_messages", "tenant_iso", "ALL", "{public}"),
                 ("agent_replies", "tenant_iso", "ALL", "{public}"),
+                # KAM-412: os indicadores de vendas.
+                ("agg_tenant_dia", "tenant_iso", "ALL", "{public}"),
                 # KAM-259: a do portao do acesso de excepcao, so de `INSERT`,
                 # so para o dono das tabelas, so para as accoes de
                 # *break-glass* sem tenant (tres desde a `0099`, KAM-263) e so
@@ -839,6 +846,8 @@ class TestCatalogoReal(ComBase):
                 # corta o que a `tenant_iso` lhe mostrava.
                 ("payment_charges", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_charges", "tenant_iso", "ALL", "{public}"),
+                # KAM-495: as confirmacoes paradas.
+                ("payment_confirmation_suspensions", "tenant_iso", "ALL", "{public}"),
                 ("payment_confirmer_requests", "tenant_iso", "ALL", "{public}"),
                 ("payment_confirmers", "tenant_iso", "ALL", "{public}"),
                 ("payment_events", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
@@ -850,6 +859,7 @@ class TestCatalogoReal(ComBase):
                 # KAM-091: **uma** politica, a `tenant_iso`, como as outras
                 # tabelas de `platform` que nao sao lidas pelo resolvedor. Entre
                 # `price_quotes` e `refund_cases` pelo nome da tabela.
+                ("procura_dia", "tenant_iso", "ALL", "{public}"),
                 ("provisioning_step", "tenant_iso", "ALL", "{public}"),
                 # KAM-071: uma politica so, a do `db/rls.py`. As linhas de
                 # `tenant_id` nulo (um `DROP` de particao) nao casam com ela, e
@@ -1138,6 +1148,8 @@ class TestCatalogoReal(ComBase):
              # `DEFINER` — sem contexto, a porta nao encontra a cobranca e
              # recusa, em vez de escrever no tenant errado.
              "payment_charges",
+             # KAM-495: as confirmacoes paradas.
+             "payment_confirmation_suspensions",
              "payment_confirmer_requests",
              "payment_confirmers",
              "payment_events",
@@ -1772,6 +1784,16 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: KAM-433: a operacao liberta ou recusa um pagamento retido por um limite.
     RETIDOS_NA_ALLOWLIST = "platform.retido_decidir(p_confirmacao_id uuid, p_decisao text, p_motivo text, p_operador text)"
 
+    #: KAM-495: parar e levantar as confirmacoes de uma loja, e a pergunta «esta parada?».
+    PARADAS_NA_ALLOWLIST = (
+        "platform.confirmacoes_suspensas(p_contact_id uuid)",
+        "platform.confirmacoes_suspensas_trancar(p_contact_id uuid)",
+        "platform.confirmacao_parada(p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint, p_canal_msg_id text)",
+        "platform.primeira_anulada(p_contact_id uuid, p_dada_at timestamp with time zone)",
+        "platform.confirmacoes_suspender(p_contact_id uuid, p_motivo text, p_operador text)",
+        "platform.confirmacoes_levantar(p_id uuid, p_motivo text, p_prova text, p_operador text)",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -1833,7 +1855,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.PAY_NA_ALLOWLIST}
             | {self.MARCA_DE_ACERTO_NA_ALLOWLIST}
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)
-            | {self.RETIDOS_NA_ALLOWLIST},
+            | {self.RETIDOS_NA_ALLOWLIST}
+            | set(self.PARADAS_NA_ALLOWLIST),
         )
 
 

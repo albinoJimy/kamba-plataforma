@@ -44,6 +44,12 @@ async function contacto(tenant: string): Promise<string> {
   return String(rows[0]?.id);
 }
 
+async function codigoDe(tenant: string): Promise<string> {
+  const r = await painel.pedir(tenant);
+  assert.ok(typeof r === "object", String(r));
+  return r.codigo;
+}
+
 /** O que o AGR faz ao receber o código: a prova e, com o aviso entregue, as 72 h. */
 async function escreve(tenant: string, codigo: string, quem: string, avisado = true): Promise<string> {
   return comTenant(app, tenant, async () => {
@@ -84,7 +90,7 @@ async function registo(tenant: string): Promise<string[][]> {
 async function aEspera(): Promise<{ tenant: string; pessoa: string }> {
   const tenant = await criarTenant(admin, "segunda");
   const pessoa = await contacto(tenant);
-  assert.equal(await escreve(tenant, String(await painel.pedir(tenant)), pessoa), "provado");
+  assert.equal(await escreve(tenant, await codigoDe(tenant), pessoa), "provado");
   return { tenant, pessoa };
 }
 
@@ -113,20 +119,20 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
 
   it("KAM-433: cancelar durante a espera impede o registo, e depois pode pedir-se outro código", async () => {
     const { tenant } = await aEspera();
-    assert.equal(await painel.pedir(tenant), null, "com alguém à espera não há outro código");
+    assert.equal(await painel.pedir(tenant), "em_curso", "com alguém à espera não há outro código");
     assert.equal(await painel.cancelar(tenant), true);
     assert.equal(await painel.cancelar(tenant), false);
     await passam72Horas(tenant);
     await registarSegundasPessoas(lote);
-    assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null, parou: false });
-    assert.notEqual(await painel.pedir(tenant), null);
+    assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null, parou: false, paradas: false });
+    await codigoDe(tenant);
   });
 
   it("KAM-433: um código novo mata o anterior, e dez pedidos ao mesmo tempo deixam um só vivo", async () => {
     const tenant = await criarTenant(admin, "segunda");
     const pessoa = await contacto(tenant);
-    const velho = String(await painel.pedir(tenant));
-    const novo = String(await painel.pedir(tenant));
+    const velho = await codigoDe(tenant);
+    const novo = await codigoDe(tenant);
     assert.equal(await escreve(tenant, velho, pessoa), "invalido");
     await Promise.all(Array.from({ length: 10 }, () => painel.pedir(tenant)));
     assert.equal(await escreve(tenant, novo, pessoa), "invalido");
@@ -141,7 +147,7 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
       await admin.query(`UPDATE platform.contacts SET ${mudar} WHERE contact_id = $1`, [pessoa]);
       await passam72Horas(tenant);
       await registarSegundasPessoas(lote);
-      assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null, parou: true }, mudar);
+      assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null, parou: true, paradas: false }, mudar);
       const { rows } = await admin.query("SELECT 1 FROM platform.payment_confirmers WHERE tenant_id = $1", [tenant]);
       assert.equal(rows.length, 0, mudar);
     }
@@ -188,7 +194,7 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
   it("KAM-433: sem o aviso ao dono não há prazo, e o código por usar expira", async () => {
     const tenant = await criarTenant(admin, "segunda");
     const pessoa = await contacto(tenant);
-    assert.equal(await escreve(tenant, String(await painel.pedir(tenant)), pessoa, false), "provado");
+    assert.equal(await escreve(tenant, await codigoDe(tenant), pessoa, false), "provado");
     await admin.query("UPDATE platform.payment_confirmer_requests SET prazo = now() - interval '9 days' WHERE tenant_id = $1", [tenant]);
     await registarSegundasPessoas(lote);
     assert.equal((await painel.ler(tenant)).pedido?.estado, "provado");
@@ -209,16 +215,26 @@ describe("a segunda pessoa da loja contra a base (KAM-433)", () => {
     assert.equal(await painel.retirar(tenant, CASO, pessoa), "nao_existe");
     assert.deepEqual((await painel.ler(tenant)).pessoas, []);
     assert.deepEqual((await registo(tenant))[1], ["owner", CASO, "payment_confirmers", `${pessoa}:retirado`]);
-    assert.equal(await escreve(tenant, String(await painel.pedir(tenant)), pessoa), "provado");
+    assert.equal(await escreve(tenant, await codigoDe(tenant), pessoa), "provado");
     await passam72Horas(tenant);
     await registarSegundasPessoas(lote);
     assert.deepEqual((await painel.ler(tenant)).pessoas.map((p) => p.contactId), [pessoa]);
   });
 
+  it("KAM-495: com as confirmações paradas, o painel di-lo, não dá código, e a espera a meio não acaba em registo", async () => {
+    const { tenant } = await aEspera();
+    await comTenant(admin, tenant, () => admin.query("SELECT platform.confirmacoes_suspender(NULL, 'whatsapp roubado', 'ana')"));
+    assert.deepEqual(await painel.ler(tenant), { pessoas: [], pedido: null, parou: false, paradas: true });
+    assert.equal(await painel.pedir(tenant), "paradas");
+    await passam72Horas(tenant);
+    await registarSegundasPessoas(lote);
+    assert.deepEqual((await painel.ler(tenant)).pessoas, []);
+  });
+
   it("KAM-433: uma loja não vê, não cancela e não retira o que é de outra, e o painel não regista ninguém", async () => {
     const a = await aEspera();
     const b = await criarTenant(admin, "segunda");
-    assert.deepEqual(await painel.ler(b), { pessoas: [], pedido: null, parou: false });
+    assert.deepEqual(await painel.ler(b), { pessoas: [], pedido: null, parou: false, paradas: false });
     assert.equal(await painel.cancelar(b), false);
     await passam72Horas(a.tenant);
     await registarSegundasPessoas(lote);

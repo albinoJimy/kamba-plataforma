@@ -1,4 +1,4 @@
-"""A segunda pessoa em `staging` (KAM-433): acima do limiar, o dono confirma e so a outra pessoa da loja fecha o pagamento.
+"""A segunda pessoa em `staging` (KAM-433 e KAM-495): acima do limiar, o dono confirma e so a outra pessoa da loja fecha o pagamento.
 
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
 
@@ -6,7 +6,10 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
 2. sem segunda pessoa, uma compra acima do limiar recusa-se antes de haver encomenda;
 3. ela regista-se como a loja a regista: um codigo escrito no WhatsApp, o aviso ao dono, e o lote. Com ela, a mesma compra fica registada em numerario;
 4. o dono confirma: o pedido **nao** fica pago, e a segunda pessoa recebe o pedido, sem o valor;
-5. ela escreve um valor errado e nada muda; escreve o certo, e so entao esta pago. O cliente recebe o aviso.
+5. ela escreve um valor errado e nada muda;
+6. a KAMBA para as confirmacoes da loja (KAM-495): ela escreve o valor certo, ouve que estao paradas, e nada muda. Duas
+   pessoas levantam, com as funcoes que a `db/confirmacoes.py` chama;
+7. escreve o certo, e so entao esta pago. O cliente recebe o aviso.
 
 **Com `--com-o-telefone`**, o passo 4 e uma mensagem do dono verdadeiro: a medicao diz o numero e o valor, espera ate
 meia hora, e depois confere que o dono recebeu o desfecho. Sem ela, a confirmacao do dono e a funcao da base que o
@@ -16,8 +19,8 @@ WhatsApp dele chama, com o confirmador da loja de ensaio.
 porque a Meta recusa o numero. O pedido do codigo escreve-se na base, e nao no painel; as 72 h encurtam-se, tambem na base.
 
 **O que muda em `staging`.** A definicao do numerario volta ao que era, numa versao nova, e a segunda pessoa deixa de o
-ser. Ficam **uma encomenda sintetica** paga do `stg-carregador` e os dois contactos: a base nao deixa apaga-los. Se
-falhar a meio do passo 5, a encomenda fica a espera de confirmacao e nao expira. Nao corras isto durante uma instalacao.
+ser. Uma suspensao desta medicao fica levantada, tambem se falhar. Ficam **uma encomenda sintetica** paga do `stg-carregador` e os dois contactos: a base nao deixa apaga-los. Se
+falhar a meio dos passos 5 a 7, a encomenda fica a espera de confirmacao e nao expira. Nao corras isto durante uma instalacao.
 
 `python -m k3s_staging --root .. segunda-pessoa --ambiente staging --ssh <destino> --chave <chave> [--com-o-telefone]`.
 """
@@ -122,6 +125,34 @@ def retirar_a_segunda(pessoa):
         raise Falhou("a segunda pessoa de ensaio continua registada")
 
 
+def suspensa():
+    """A suspensao viva da loja toda, ou vazio."""
+    return um("/*q:suspensa*/ SELECT id FROM platform.payment_confirmation_suspensions WHERE tenant_id = '%s' "
+              "AND contact_id IS NULL AND levantado_at IS NULL;" % TENANT)
+
+
+def suspender():
+    return um("/*q:suspender*/ SET app.tenant_id = '%s'; SELECT platform.confirmacoes_suspender("
+              "NULL, 'medicao em staging', '%s');" % (TENANT, ACTOR))
+
+
+def levantar(quem):
+    return um("/*q:levantar*/ SET app.tenant_id = '%s'; SELECT platform.confirmacoes_levantar("
+              "'%s', 'medicao em staging', 'documento', '%s');" % (TENANT, suspensa(), quem))
+
+
+def com_as_confirmacoes_paradas(cliente, segunda, certo):
+    """O valor certo, com a loja parada, nao fecha nada."""
+    desfecho = suspender()
+    exigir("a KAMBA para as confirmacoes", desfecho == "loja_suspensa", "a base nao as parou", desfecho=desfecho)
+    r = escrever(segunda, certo)
+    exigir("parada, a confirmacao recusa-se", "parou as confirma" in r["texto"] and a_ultima(cliente)[4] == "pendente_confirmacao",
+           "mexeu na cobranca, ou nao o disse", reply_id=r["id"], encomenda=a_ultima(cliente))
+    passos = [levantar(ACTOR), levantar(ACTOR), levantar(ACTOR + "-b")]
+    exigir("levantar pede duas pessoas", passos == ["falta_outra_pessoa", "falta_outra_pessoa", "levantada"] and not suspensa(),
+           "levantou-se com uma, ou ficou parada", passos=passos)
+
+
 def o_que_o_dono_fez(cobranca):
     """`[contacto, decisao]` da primeira aprovacao desta cobranca."""
     linhas = sql("/*q:primeira*/ SELECT actor_contact_id, decisao FROM platform.manual_confirmations "
@@ -161,6 +192,7 @@ def as_duas_pessoas(cliente, segunda):
     r = escrever(segunda, "%s %d" % (numero, valor // 100 + 1))
     exigir("o valor errado dela", "valor n" in r["texto"] and a_ultima(cliente)[4] == "pendente_confirmacao",
            "mexeu na cobranca, ou nao o disse", reply_id=r["id"])
+    com_as_confirmacoes_paradas(cliente, segunda, "%s %d" % (numero, valor // 100))
     desde = um("/*q:relogio*/ SELECT clock_timestamp();")
     r = escrever(segunda, "%s %d" % (numero, valor // 100))
     exigir("a segunda pessoa confirma", "ficou confirmado" in r["texto"], "nao lho disse", reply_id=r["id"])
@@ -183,6 +215,8 @@ def medir_a_segunda_pessoa():
     recuperar_o_dono()
     if segundas_pessoas():
         raise Falhou("inconclusivo: a loja de ensaio ja tem uma segunda pessoa")
+    if suspensa():
+        raise Falhou("inconclusivo: as confirmacoes da loja de ensaio estao paradas")
     antes = definicoes_de_pagamento()[NUMERARIO]
     cliente, segunda = Cliente(), Cliente()
     cliente.consentir("ola")
@@ -202,6 +236,11 @@ def medir_a_segunda_pessoa():
                     as_duas_pessoas(cliente, segunda)
         finally:
             with a_repor():
+                # Primeiro a suspensao: a que ficasse parava a loja de ensaio para toda a gente.
+                if suspensa():
+                    levantar(ACTOR)
+                    levantar(ACTOR + "-b")
+                    emitir("reposicao das confirmacoes", not suspensa())
                 retirar_a_segunda(segunda)
     finally:
         with a_repor():

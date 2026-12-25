@@ -211,6 +211,9 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
     Caminho("platform.held_notices"),
     # KAM-393: os carrinhos que os clientes deixaram a meio.
     Caminho("platform.saved_carts"),
+    # KAM-412: as contas de vendas da loja e o que nela se procurou.
+    Caminho("dat.agg_tenant_dia"),
+    Caminho("dat.procura_dia"),
     Caminho(
         "platform.conversations",
         ("platform.outbound_messages", "platform.handoffs", "platform.media_assets"),

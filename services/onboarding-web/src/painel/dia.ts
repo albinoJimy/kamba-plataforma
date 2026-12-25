@@ -11,7 +11,7 @@
 import type { Hono } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
-import { escapar, kz, moldura, NOMES_DOS_ESTADOS, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao, VALOR_POR_VER, valorPorVer } from "./pagina.ts";
+import { CONFIRMACOES_PARADAS, escapar, kz, moldura, NOMES_DOS_ESTADOS, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao, VALOR_POR_VER, valorPorVer } from "./pagina.ts";
 import { BOTAO_DA_PRONTA, botaoDoPasso, formularioDoPasso, GUIAO_DA_PREPARACAO, NOMES_DA_PREPARACAO, quando } from "./preparacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 import { blocoDaEntrega, blocoDaSaida, NOMES_DA_ENTREGA, saidaLigada, type EntregaDaEncomenda } from "./saida.ts";
@@ -68,6 +68,7 @@ export const PASSOS_DO_DIA: Readonly<Record<string, (e: EncomendaDoDia, confirma
       : `<p>Confirme o pagamento pelo WhatsApp: escreva ao número da loja ${escapar(e.numeroPublico)} e o valor que recebeu.</p>`,
   esperar_segunda_pessoa: () => "<p>A loja já confirmou o pagamento. Falta a segunda pessoa.</p>",
   esperar_verificacao: () => "<p>O pagamento está a ser verificado pela KAMBÁ. Não tem de fazer nada.</p>",
+  confirmacoes_paradas: () => `<p class="aviso">${CONFIRMACOES_PARADAS}</p>`,
   responder_cancelamento: (e) => verEncomenda(e, "Responder ao pedido de cancelamento"),
   resolver_falta: () => ligacao("/painel/preparacao", "Resolver o artigo em falta"),
   comecar: (e) => passo(e, botaoDoPasso("em_preparacao", "Começar a preparar")),

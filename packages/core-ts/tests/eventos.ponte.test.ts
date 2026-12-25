@@ -18,7 +18,7 @@ import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { UnrecoverableError } from "bullmq";
+import { DelayedError, UnrecoverableError } from "bullmq";
 
 import { CABECALHO_INTERNO as CABECALHO_DO_AGR } from "../src/agr/contrato.ts";
 import { ESCADA_DO_CONSUMIDOR, atrasoDaTentativaDoConsumidor } from "../src/eventos/consumo.ts";
@@ -31,6 +31,7 @@ import {
 import { PARTICOES } from "../src/eventos/particao.ts";
 import {
   AJUSTES_DA_PONTE,
+  CABECALHO_DA_ESPERA,
   CABECALHO_INTERNO,
   CAMINHO_DO_EVENTO,
   CONCORRENCIA_DA_PONTE,
@@ -38,6 +39,7 @@ import {
   type CorpoDaEntrega,
   ESPERA_MAXIMA_DA_PONTE_MS,
   EntregaRecusadaError,
+  EsperarError,
   largarAoFalhar,
   RepetirDepoisError,
   TRANCA_DA_PONTE_MS,
@@ -47,6 +49,7 @@ import {
   corpoDaEntrega,
   desfechoDaFalha,
   filasDaPonte,
+  tratarOJob,
 } from "../src/eventos/ponte.ts";
 
 const ALVO = "http://idx:8000";
@@ -341,6 +344,85 @@ describe("chamarOConsumidor — a tabela de estados", () => {
   }
 });
 
+describe("tratarOJob — uma espera não gasta uma tentativa (KAM-492)", () => {
+  const DESDE = "1793000000000";
+  const ESPERA = { "retry-after": "84", [CABECALHO_DA_ESPERA]: DESDE };
+
+  /** O *job* do BullMQ, com o que a ponte lhe mandou fazer, por ordem. */
+  function jobFalso(dados: unknown = { tenant_id: TENANT, envelope: { x: 1 }, repeticao: { tentativas: 6 } }) {
+    const feito: [string, ...unknown[]][] = [];
+    const job = {
+      id: EVENTO,
+      data: dados,
+      attemptsMade: 0,
+      async updateData(novos: unknown) {
+        feito.push(["dados", novos]);
+        job.data = novos;
+      },
+      async moveToDelayed(quando: number, token?: string) {
+        feito.push(["adiado", quando, token]);
+      },
+    };
+    return { job, feito };
+  }
+
+  it("guarda a hora no job, adia-o pelo Retry-After e lança DelayedError", async () => {
+    const { job, feito } = jobFalso();
+    const antes = Date.now();
+    await assert.rejects(() => tratarOJob(opcoes(respostaDe(503, ESPERA)), job, "tranca"), DelayedError);
+    assert.deepEqual(feito[0], [
+      "dados",
+      { tenant_id: TENANT, envelope: { x: 1 }, repeticao: { tentativas: 6 }, espera_desde: DESDE },
+    ]);
+    const [nome, quando, token] = feito[1] ?? [];
+    assert.deepEqual([nome, token, feito.length], ["adiado", "tranca", 2]);
+    assert.ok(Number(quando) >= antes + 84_000 && Number(quando) <= Date.now() + 84_000);
+  });
+
+  it("devolve a hora na entrega seguinte, no cabeçalho e não no corpo", async () => {
+    const { job, feito } = jobFalso();
+    await assert.rejects(() => tratarOJob(opcoes(respostaDe(503, ESPERA)), job), DelayedError);
+    const pedidos: Pedido[] = [];
+    await assert.rejects(() => tratarOJob(opcoes(respostaDe(503, ESPERA), pedidos), job), DelayedError);
+    assert.equal((pedidos[0]?.init?.headers as Record<string, string>)[CABECALHO_DA_ESPERA], DESDE);
+    assert.deepEqual(Object.keys(JSON.parse(String(pedidos[0]?.init?.body))).sort(), [
+      "envelope", "event_id", "tenant_id", "tentativas",
+    ]);
+    assert.deepEqual(feito.map(([nome]) => nome), ["dados", "adiado", "adiado"], "a hora não mudou: não se reescreve");
+  });
+
+  it("a primeira entrega diz que ainda não esperou", async () => {
+    const pedidos: Pedido[] = [];
+    assert.equal((await tratarOJob(opcoes(respostaDe(200), pedidos), jobFalso().job)).outcome, "entregue");
+    assert.equal((pedidos[0]?.init?.headers as Record<string, string>)[CABECALHO_DA_ESPERA], "0");
+  });
+
+  it("um 503 sem a hora, ou com uma ilegível, conta como sempre contou", async () => {
+    for (const cabecalhos of [{}, { [CABECALHO_DA_ESPERA]: "ontem" }, { [CABECALHO_DA_ESPERA]: "-1" }]) {
+      const { job, feito } = jobFalso();
+      await assert.rejects(
+        () => tratarOJob(opcoes(respostaDe(503, { "retry-after": "7", ...cabecalhos })), job),
+        (erro: unknown) => {
+          assert.ok(erro instanceof RepetirDepoisError && !(erro instanceof EsperarError));
+          return true;
+        },
+      );
+      assert.deepEqual(feito, []);
+    }
+  });
+
+  it("se a fila não deixar adiar, o erro sobe e segue a escada", async () => {
+    const { job } = jobFalso();
+    job.moveToDelayed = async () => {
+      throw new Error("Missing lock");
+    };
+    await assert.rejects(
+      () => tratarOJob(opcoes(respostaDe(503, ESPERA)), job),
+      (erro: unknown) => !(erro instanceof DelayedError) && desfechoDaFalha(erro) === "repetir",
+    );
+  });
+});
+
 describe("AJUSTES_DA_PONTE — o atraso que o BullMQ pede", () => {
   it("fora do 503, o degrau da escada pelas tentativas feitas", () => {
     const erro = new ConsumidorIndisponivelError(500, "http_500");
@@ -485,7 +567,7 @@ describe("a casca liga os ajustes certos ao Worker", () => {
     "concurrency: opcoes.concorrencia ?? CONCORRENCIA_DA_PONTE",
     "lockDuration: TRANCA_DA_PONTE_MS",
     "largarAoFalhar(erro, job.attemptsMade, job.opts.attempts)",
-    "chamarOConsumidor(opcoes, corpoDaEntrega(job))",
+    "tratarOJob(opcoes, job, token)",
   ]) {
     it(`a casca usa ${ligacao}`, () => {
       assert.ok(fonte.includes(ligacao), `ponte_bullmq.ts perdeu: ${ligacao}`);

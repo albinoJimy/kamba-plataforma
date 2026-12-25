@@ -492,6 +492,17 @@ diferencas:
     credor: KAM-410
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_INDICADORES"
+      - "com:KAMBA_INDICADORES"
+      - "onboarding-web:KAMBA_INDICADORES"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-412: os indicadores de vendas no painel, e o registo do que se procurou. Falta medir em `staging`,
+      aprovar os textos da página e a ordem do fundador para produção.
+    credor: KAM-412
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_AVISOS_AO_DONO"
       - "onboarding-web:KAMBA_AVISOS_AO_DONO"
     difere: só em staging
@@ -617,6 +628,15 @@ diferencas:
       KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
       falar com clientes, e falta a vertical de Serviços ligada (KAM-435), sem a qual ninguém marca lembretes.
     credor: KAM-438
+  - eixo: job
+    nomes:
+      - "indicadores"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-412: o manifesto de produção descreve-o parado e com a flag desligada, como a página que o lê. Falta a
+      ordem do fundador para produção.
+    credor: KAM-412
   - eixo: rota
     nomes:
       - "https"
