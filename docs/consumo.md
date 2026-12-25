@@ -53,7 +53,7 @@ tem-nas na **emenda 1.10**.
 |---|---|---|
 | `events_consumed` | `(consumer, event_id)` | A janela de deduplicação. 90 dias |
 | `events_dlq` | `id` (`bigint IDENTITY`), único em `(consumer, event_id)` | O efeito que ninguém aplicou |
-| `evt_dlq_aprovacoes` | `(dlq_id, aprovador)` | Os dois aprovadores do descarte |
+| `evt_dlq_aprovacoes` | `(dlq_id, aprovador)` | Os dois aprovadores do descarte, com o motivo de cada um |
 | `evt_acoes` | `idempotency_key` | O `once(key, fn)` dos efeitos externos |
 
 Duas **restrições** que não estão no documento e que esta revisão acrescenta,
@@ -344,8 +344,9 @@ python db/dlq.py descartar <id> --aprovador <nome>
 
 Três regras da ferramenta, e não do costume de quem opera: reprocessar e
 descartar recusam-se **pelo lado ruidoso** sobre uma entrada já fechada;
-descartar um `payment.*` exige **dois aprovadores distintos** (a primeira
-chamada registra e recusa); e a ferramenta **não toca na fila** — quem volta a
+descartar um `payment.*` **recusa-se aqui**, e faz-se pelo acesso de excepção,
+com a chave de cada uma das duas pessoas (KAM-484; a base recusa-o também ao
+`kamba_batch`); e a ferramenta **não toca na fila** — quem volta a
 pôr lá o evento é o reconciliador, na passagem seguinte (até cinco minutos), e
 a mensagem di-lo por extenso.
 
@@ -539,3 +540,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.7 | Dezembro 2026 | **KAM-462: uma espera pela base tem fim.** O §3 ganha os limites de tempo das ligações do `outbound` e do `painel`, o que acontece quando se esgotam, e porque o HND fica de fora | Equipa KAMBÁ (redigido por agente) |
 | 1.8 | Dezembro 2026 | **KAM-485: uma subscrição nova não traz o passado.** O §6 ganha a coluna `desde` e o que acontece a um tipo que o consumidor ainda não conhece | Equipa KAMBÁ (redigido por agente) |
 | 1.9 | Dezembro 2026 | **KAM-494: poucas ligações por consumidor.** O §3 deixa de dizer uma ligação por fila, e a linha 9 do §9 passa a dizer o número | Equipa KAMBÁ (redigido por agente) |
+| 1.10 | Dezembro 2026 | **KAM-484: um `payment.*` já não se descarta pela `db/dlq.py`.** O §5 diz por onde, e com que credencial | Equipa KAMBÁ (redigido por agente) |

@@ -1,6 +1,6 @@
 """As confirmacoes que a KAMBA parou, do lado de quem escreve a loja (KAM-495).
 
-Quem para e quem levanta e a operacao (`db/confirmacoes.py`), e **quem recusa e a base**: as portas da
+Quem para e quem levanta e a operacao, pelo acesso de excepcao (KAM-484), e **quem recusa e a base**: as portas da
 confirmacao devolvem `rejeita` com o `MOTIVO`, sem mexer na cobranca. Aqui le-se so para nao pedir uma
 confirmacao que se vai recusar: nem o aviso ao dono, nem o pedido a segunda pessoa, nem a pergunta pelo
 valor. O que ficou por pedir sai com a mesma chave quando ele escrever depois de levantada.

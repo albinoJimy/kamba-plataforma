@@ -8,7 +8,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
 4. o dono confirma: o pedido **nao** fica pago, e a segunda pessoa recebe o pedido, sem o valor;
 5. ela escreve um valor errado e nada muda;
 6. a KAMBA para as confirmacoes da loja (KAM-495): ela escreve o valor certo, ouve que estao paradas, e nada muda. Duas
-   pessoas levantam, com as funcoes que a `db/confirmacoes.py` chama;
+   pessoas levantam, com as funcoes que o acesso de excepcao chama;
 7. escreve o certo, e so entao esta pago. O cliente recebe o aviso.
 
 **Com `--com-o-telefone`**, o passo 4 e uma mensagem do dono verdadeiro: a medicao diz o numero e o valor, espera ate

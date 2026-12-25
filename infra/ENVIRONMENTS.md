@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — matriz de ambientes `dev` / `staging` / `prod` |
-| Versão | 1.6 |
+| Versão | 1.7 |
 | Data | Dezembro de 2026 |
 | Classificação | Documento de Referência — Interno; **verificado por máquina** |
 | Ticket | KAM-075 (EPIC-08) |
@@ -85,6 +85,16 @@ privilégios:
 |---|---|---|
 | operação | o estado dos serviços, os registos de um serviço e o reinício de um serviço | `staging` e `prod` |
 | revisão | a entrada num contentor, como o utilizador sem privilégios do serviço | só `staging` (o A5 do revisor do KAM-074) |
+| pagamentos | ver, libertar e recusar pagamentos retidos, parar e retomar as confirmações de uma loja, e descartar um `payment.*` da fila de mortos | `staging` e `prod` |
+
+**O perfil de pagamentos (KAM-484)** entrou pela decisão do fundador de 2026-12-25, que alarga a de 2026-11-27. Difere dos outros dois:
+
+- não abre *shell*: abre uma consola que só aceita os comandos desta lista, e as acções não estão no `sudoers`;
+- cada chave leva também o código da pessoa que a tem, e é esse que a base conta. Duas chaves da mesma pessoa contam por uma;
+- libertar, retomar e descartar pedem duas pessoas, em duas sessões; recusar e parar, uma;
+- quando o prazo acaba, a sessão fecha, mesmo a meio de uma pergunta.
+
+As linhas que se seguem são dos perfis de operação e de revisão, salvo a da `breakglass.action`, que é de todos.
 
 - cada acção corre por um comando fixo do portão, um dos que o `sudoers` da
   conta enumera, sem argumentos variáveis, e sobre um serviço de uma lista
@@ -109,9 +119,10 @@ Por isso o `acesso.modo` de `staging` não mudou: o modo descreve o acesso da
 equipa, e o de excepção é igual nos dois ambientes que têm *host*. Os ensaios
 estão em [`../db/tests/test_breakglass.py`](../db/tests/test_breakglass.py);
 nenhum correu num *host*, porque nenhum existe (§6). O ambiente de validação
-em k3s não serve o acesso de excepção (linha (o) do
-[`../docs/adr/ADR-L013-ambiente-de-validacao.md`](../docs/adr/ADR-L013-ambiente-de-validacao.md)):
-os perfis são do `host-base`.
+em k3s só serve o perfil de pagamentos, posto pelo
+[`k3s/instalacao/acesso-de-excepcao.sh`](k3s/instalacao/acesso-de-excepcao.sh)
+(linha (o) do [`../docs/adr/ADR-L013-ambiente-de-validacao.md`](../docs/adr/ADR-L013-ambiente-de-validacao.md)):
+os outros dois são do `host-base`.
 
 ### 2.1 Uma divergência de contagem, registada em vez de corrigida em silêncio
 
@@ -305,3 +316,4 @@ verificadas pelo `env_lint` como as outras.
 | 1.4 | Dezembro de 2026 | KAM-275: §5.2, as duas variáveis ligam-se no *compose* de `staging`, com o fornecedor dos *aliases* de `staging`; o fornecedor, o modelo, o tecto e os dois booleanos que o fundador decidiu. As sete linhas e os *tokens* não mudam | Equipa KAMBÁ |
 | 1.5 | Dezembro de 2026 | KAM-263: o §2.0 ganha os perfis do acesso de excepção (operação e revisão), as listas fechadas de serviços (decisão do fundador de 2026-12-05), a linha `breakglass.action` por acção e o reinício, no fecho de uma sessão de revisão, dos serviços em que ela entrou. As sete linhas e os *tokens* não mudam, e o `acesso.modo` dos dois ambientes também não. | Equipa KAMBÁ |
 | 1.6 | Dezembro de 2026 | KAM-344: a linha «Segredos» do §2 passa a `kamba` em `staging` e em `prod`, e o §7 ganha a linha `segredos.configuracao` (`dev`, `stg`, `prd`). Decisão do fundador de 2026-12-11 («kamba (stg, prd)»; «B, ticket próprio»): um só projecto Doppler, e os ambientes separam-se pelo par (projecto, configuração), que o `env_lint` verifica. | Equipa KAMBÁ |
+| 1.7 | Dezembro de 2026 | KAM-484: o §2.0 ganha o perfil de pagamentos (decisão do fundador de 2026-12-25), que em `staging` se instala no servidor do k3s. As sete linhas e os *tokens* não mudam. | Equipa KAMBÁ (redigido por agente) |

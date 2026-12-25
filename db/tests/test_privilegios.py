@@ -4375,7 +4375,11 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.billing_cycle_pagar": set(),
     "platform.billing_cycle_transitar": set(),
     "platform.billing_papel_no_ledger": set(),
+    # KAM-484: o portao do acesso de excepcao le e decide pagamentos, e mais ninguem.
+    "platform.breakglass_ler": {"kamba_breakglass"},
     "platform.breakglass_registar": {"kamba_breakglass"},
+    "platform.dlq_descartar_pagamento": {"kamba_breakglass"},
+    "platform.dlq_pagamento_pela_porta": set(),
     "platform.catalog_ingestions_transicao": set(),
     "platform.churn_dono_at": {"kamba_batch"},
     "platform.churn_sinais": {"kamba_batch"},
@@ -4432,15 +4436,15 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.numerario_receber": {"kamba_app"},
     "platform.cobranca_manual_em_conversa": {"kamba_pay_encomendas"},
     # KAM-403 (revisao dos pagamentos incompletos): o canal recebe e recusa, o `pay` so pergunta.
-    # KAM-433: so a operacao, pelo papel do lote.
+    # KAM-433: o alerta e a lista leem pelo papel do lote. Decidir e do portao (KAM-484).
     "platform.pagamentos_retidos": {"kamba_batch"},
-    "platform.retido_decidir": {"kamba_batch"},
+    "platform.retido_decidir": {"kamba_breakglass"},
     # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
     # perguntam se esta parada.
     "platform.confirmacao_parada": set(),
     "platform.primeira_anulada": {"kamba_app"},
-    "platform.confirmacoes_levantar": {"kamba_batch"},
-    "platform.confirmacoes_suspender": {"kamba_batch"},
+    "platform.confirmacoes_levantar": {"kamba_breakglass"},
+    "platform.confirmacoes_suspender": {"kamba_breakglass"},
     "platform.confirmacoes_suspensas": {"kamba_app", "kamba_identity"},
     "platform.confirmacoes_suspensas_trancar": set(),
     "platform.pagamento_manual_receber": {"kamba_app"},

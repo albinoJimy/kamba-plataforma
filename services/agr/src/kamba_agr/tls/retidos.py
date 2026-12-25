@@ -1,6 +1,6 @@
 """O que a KAMBA decidiu de um pagamento retido, dito ao dono (KAM-433).
 
-Um limite da loja reteve a confirmacao, e a operacao libertou-a ou recusou-a pela `db/retidos.py`
+Um limite da loja reteve a confirmacao, e a operacao libertou-a ou recusou-a pelo acesso de excepcao
 (`platform.retido_decidir`, `0129`), que grava a fase com o `canal_msg_id` a comecar por `retido:`.
 Ninguem lhe escreve nessa altura: a decisao e da base, e nao ha *template* ao dono fora da janela
 (KAM-118, KAM-368). Sai quando ele escreve a loja, e so se entretanto nada mudou na cobranca.

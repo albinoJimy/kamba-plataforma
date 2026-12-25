@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-import confirmacoes as operacao
 import ligacao as ligacao_mod
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.contexto import PERSONA_DONO
@@ -21,18 +20,14 @@ from kamba_agr.tls import pagamento_manual as pm
 from kamba_agr.tls import retidos
 from kamba_agr.tls import segunda_pessoa as sp
 from kamba_agr.verticais.dono import nos
+from tests.portao import na_base
 from tests_agr.test_retidos_ao_dono import TestODonoOuveOQueAKambaDecidiu as _ComRetidos
 from tests_agr.test_segunda_pessoa import KZ, VALOR, _ComDuasPessoas
 
 
 class _ComParadas(_ComDuasPessoas):
     def parar(self, pessoa: str | None = None) -> None:
-        conexao = ligacao_mod.ligar("batch")
-        try:
-            operacao.suspender(conexao.cursor(), self.tenant, pessoa, "whatsapp roubado", "ana")
-            conexao.commit()
-        finally:
-            conexao.close()
+        na_base(self.tenant, "SELECT platform.confirmacoes_suspender(%s, 'whatsapp roubado', 'ana')", pessoa)
 
     def levantar(self) -> None:
         self.semente.execute(
@@ -40,12 +35,8 @@ class _ComParadas(_ComDuasPessoas):
             "WHERE tenant_id = %s AND levantado_at IS NULL", (self.tenant,))
         viva = self.semente.fetchone()[0]
         for quem in ("ana", "rui"):
-            conexao = ligacao_mod.ligar("batch")
-            try:
-                operacao.levantar(conexao.cursor(), viva, "numero recuperado", "presencial", quem)
-                conexao.commit()
-            finally:
-                conexao.close()
+            na_base(
+                self.tenant, "SELECT platform.confirmacoes_levantar(%s, 'numero recuperado', 'presencial', %s)", viva, quem)
 
     def avisos(self) -> int:
         return pm.entregar_avisos(self.app, self.tenant, self.dono, self.agora)

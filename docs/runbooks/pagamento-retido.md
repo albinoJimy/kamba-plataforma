@@ -1,6 +1,6 @@
 # Runbook — um pagamento retido, e parar as confirmações de uma loja
 
-**Esboço** (KAM-433 e KAM-495). Os comandos correm nos testes contra um PostgreSQL real; o procedimento inteiro
+**Esboço** (KAM-433, KAM-484 e KAM-495). Os comandos correm nos testes contra um PostgreSQL real; o procedimento inteiro
 **não foi ensaiado em `staging`**, e nenhum passo está ratificado.
 
 **Não leva número RB-K**, pela razão do [`orcamento-de-erro.md`](orcamento-de-erro.md): a série
@@ -11,20 +11,28 @@
 |---|---|
 | Cenário | A loja confirmou um pagamento manual e um limite reteve-o: o dono ouviu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém decidir. Ou o WhatsApp do dono, ou da segunda pessoa, está em mãos erradas (§6) |
 | Severidade | P2 (*proposta*) |
-| Quem age | Operação, com o papel `kamba_batch`. **Libertar um pagamento e levantar uma suspensão pedem duas pessoas**; recusar e suspender, uma |
+| Quem age | Quem tem uma chave de pagamentos, cada pessoa com a sua. **Libertar um pagamento e retomar as confirmações pedem duas pessoas**; recusar e parar, uma |
 | Alertas que apontam para aqui | `pagamento_retido_por_decidir` (P2), com o mais antigo à espera há mais de 4 h (*proposta*); `pagamentos_retidos_por_ler` (P2), sem leitura há 15 min; `confirmacoes_suspensas_por_decidir` (P2), com uma suspensão há mais de um dia (*proposta*); `confirmacoes_suspensas_por_ler` (P2), sem leitura há 15 min |
 | Estado | **Esboço** |
 
 ## 1. Ver
 
+Entra com a tua chave, dentro da rede do servidor, com um prazo e uma razão. O prazo leva o fuso, e vai até sete dias; pede o que precisas:
+
 ```bash
-python db/retidos.py listar
+ssh -t breakglass@<servidor> '2026-12-26T18:00:00+01:00 pagamento retido da loja X'
+```
+
+Abre-se uma consola, e não uma *shell*. O `ajuda` mostra os comandos e o `sair` fecha. Cada comando fica no `audit_log` antes de correr.
+
+```text
+pagamentos> retidos
 ```
 
 Mostra os que estão retidos agora, os mais antigos primeiro: o pedido, o valor, a razão (`limite_diario`
 ou `limite_por_contacto`), a loja, e quem já aprovou a libertação e porquê.
 
-**Se o alerta é o `pagamentos_retidos_por_ler`**, corre o `listar` à mesma e vê depois o Pod do
+**Se o alerta é o `pagamentos_retidos_por_ler`**, corre o `retidos` à mesma e vê depois o Pod do
 `onboarding-lote`: é ele que lê a idade, e o registo diz `retidos_por_ler` quando a leitura falha.
 
 **O alerta é um para todos.** Com ele já ligado, um segundo pagamento retido não dá outro.
@@ -47,15 +55,13 @@ e decide depois.
 
 | A situação | O comando |
 |---|---|
-| O dinheiro entrou | `python db/retidos.py libertar <id> --operador <nome> --motivo "<texto>"`, **duas vezes, por duas pessoas** |
-| O dinheiro não entrou, ou não se consegue provar | `python db/retidos.py recusar <id> --operador <nome> --motivo "<texto>"` |
+| O dinheiro entrou | `libertar <id>`, **por duas pessoas, cada uma na sua sessão** |
+| O dinheiro não entrou, ou não se consegue provar | `recusar <id>` |
 
-O motivo leva 5 a 300 letras, **sem telefone nem IBAN**: a base recusa nove algarismos seguidos. O
-nome é o de quem decide. **A ferramenta não prova quem está ao teclado**: duas aprovações com nomes
-diferentes escritas pela mesma pessoa contornam a regra, e quem tem a credencial do lote é que a guarda.
+A consola pergunta o motivo: 5 a 300 letras, **sem telefone nem IBAN**, porque a base recusa nove algarismos seguidos.
 
-**Não se usa em produção enquanto isto não mudar**: antes, quem decide tem de se identificar com uma credencial
-sua, e a mesma identidade não conta duas vezes. É um ticket próprio.
+**Quem decide é a pessoa da chave, e ninguém o escreve.** Duas chaves da mesma pessoa contam por uma. Cada um usa só a sua: emprestar a
+chave é decidir em nome de quem a tem.
 
 Se a loja repetir a mesma confirmação, a linha fica a mesma, com a idade e a aprovação já dadas. Se confirmar
 **outra pessoa, ou outro valor**, nasce uma linha nova, e a aprovação antiga não conta para ela.
@@ -81,9 +87,11 @@ decisão do fundador.
 
 | A mensagem | O que fazer |
 |---|---|
-| Já não está retido, ou já foi decidido | Volta a correr o `listar` |
+| Já não está retido, ou já foi decidido | Volta a correr o `retidos` |
 | Quem confirmou já não pode confirmar nesta loja | Só se pode recusar. Outra pessoa da loja confirma depois |
-| As confirmações desta loja, ou de quem confirmou, estão suspensas | Só se pode recusar, ou esperar que se levante (§6) |
+| As confirmações desta loja, ou de quem confirmou, estão paradas | Só se pode recusar, ou esperar que se retomem (§6) |
+| Falta outra pessoa | A tua aprovação ficou. Entra outra, com a chave dela, e corre o mesmo comando |
+| A base recusou, ou não respondeu | Corre a listagem antes de repetir: diz se ficou feito |
 | Já fechou por prazo, e o valor pede duas pessoas | Só se pode recusar. A loja devolve o dinheiro, ou combina um pedido novo |
 
 Nada disto se contorna à mão na base: um `UPDATE` na cobrança fica sem a linha do *ledger* e sem o aviso.
@@ -94,43 +102,44 @@ Nada disto se contorna à mão na base: um `UPDATE` na cobrança fica sem a linh
 confirmar e não expiram. O que custa é a loja não receber por transferência nem em dinheiro até se levantar; o
 Multicaixa Express continua.
 
-```bash
-python db/confirmacoes.py lojas "<parte do nome>"
-python db/confirmacoes.py ver <loja>
-python db/confirmacoes.py suspender <loja> --operador <nome> --motivo "<texto>"
+```text
+pagamentos> lojas <parte do nome>
+pagamentos> loja <id da loja>
+pagamentos> parar <id da loja>
 ```
 
-**Se o WhatsApp roubado é o da segunda pessoa**, junta `--pessoa <contacto>`, com o id que o `ver` mostra. O dono continua a
-confirmar, e pode registar outra. Com o dono em `--pessoa`, pára a loja toda.
+**Se o WhatsApp roubado é o da segunda pessoa**, escreve `parar <id da loja> <id da pessoa>`, com o id que o `loja` mostra. O dono continua a
+confirmar, e pode registar outra. Com o id do dono, pára a loja toda.
 
 **A suspensão não impede o resto.** Quem tem o WhatsApp do dono continua a poder decidir devoluções, mudar preços e ler
 conversas. Trata disso com a loja no mesmo telefonema.
 
 **Vê o que já foi confirmado.** A suspensão não desfaz pagamentos. **Uma primeira confirmação dada pelo WhatsApp do dono antes
-dela continua a contar** depois de levantada. O `ver <loja>` mostra os pagamentos por confirmar e quais já a tiveram: pergunta por
+dela continua a contar** depois de levantada. O `loja <id>` mostra os pagamentos por confirmar e quais já a tiveram: pergunta por
 esses ao dono antes de levantar. Os que não reconhecer, recusa-os ele depois de levantada, com «<número do pedido> não recebi»
-(com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada). A primeira de uma pessoa parada com `--pessoa` deixa logo de contar.
+(com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada). A primeira de uma segunda pessoa parada deixa logo de contar.
 
 **Se também o painel pode estar em mãos erradas, pára a loja toda**, e não só a pessoa: quem lá entra pede o registo de outra.
 
 **O que cada um ouve.** Quem tentar confirmar lê que as confirmações estão paradas e que fale com a KAMBÁ, sem a razão, porque
 pode ser o ladrão a ler. No painel, a loja vê o mesmo. O cliente que diz que pagou ouve que a loja vai confirmar.
 
-### Levantar
+### Retomar
 
 Só com o número outra vez na mão do dono, provado **por um caminho que não seja aquele WhatsApp**: `presencial`, `documento`
 (a operadora diz de quem é o número) ou `chamada`, para outro telefone que a KAMBÁ já tinha.
 
-```bash
-python db/confirmacoes.py levantar <id> --operador <nome> --motivo "<texto>" --prova presencial
+```text
+pagamentos> paradas
+pagamentos> retomar <id da suspensão>
 ```
 
-**Duas vezes, por duas pessoas.** À primeira sai com 1 e continua parada. Se houver notícia nova entre as duas, corre outra vez o
-`suspender`: a primeira aprovação deixa de contar. Depois, o dono escreve «olá» à loja, para receber os
+**Duas pessoas, cada uma na sua sessão.** À primeira continua parada. Se houver notícia nova entre as duas, corre outra vez o
+`parar`: a primeira aprovação deixa de contar. Depois, o dono escreve «olá» à loja, para receber os
 pagamentos que esperam por ele. Se a segunda pessoa tinha um registo a meio, foi cancelado: pede-se outro código no painel.
 
 **Se o dono mudou de número**, o «olá» do número novo não traz os pagamentos que estavam à espera do antigo. Lê-lhe os números de
-pedido que o `ver <loja>` mostra, **sem o valor**; ele escreve o número e o valor que viu no banco (numa transferência, só com a
+pedido que o `loja <id>` mostra, **sem o valor**; ele escreve o número e o valor que viu no banco (numa transferência, só com a
 `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada).
 
 **Uma mensagem recusada enquanto esteve parada não vale depois.** Quem quiser confirmar escreve outra.
@@ -139,16 +148,32 @@ Trocar o dono, registar outra segunda pessoa ou o lote do onboarding não levant
 
 ### Os limites
 
-- **Em produção o comando recusa** até ao KAM-484, que dá a cada pessoa uma credencial sua. Parar sem poder levantar deixava
-  parada uma loja legítima.
-- **O nome e a prova são o que a pessoa escreve.** A base guarda-os no `audit_log` e não os confere.
+- **Quem administra o servidor pode passar por outra pessoa**: a credencial do portão está lá, legível pelo root. A regra das duas
+  pessoas vale contra quem só tem uma chave.
+- **Uma pessoa com dois códigos conta por duas.** Quem escreve a lista de chaves confere que cada pessoa tem um só código.
+- **A prova é o que a pessoa escreve.** A base guarda-a e não a confere.
+- **O código da pessoa fica no `audit_log`**, que não se apaga: usa-se um código, e não o nome completo.
 - **O cliente que já disse que pagou não tem outra saída** enquanto durar: ouve que a loja vai confirmar. Se passar de um dia, fala com
   a loja sobre esses pedidos.
-- **O alerta é um para todas as lojas.** Com um já ligado, uma segunda suspensão esquecida não dá outro: corre o `ver`.
+- **O alerta é um para todas as lojas.** Com um já ligado, uma segunda suspensão esquecida não dá outro: corre o `paradas`.
 
-## 7. Controlo de versões
+## 7. Quem tem chave
+
+Cada pessoa gera a sua, com frase-passe, e entrega **só a pública**. A lista é de quem administra o servidor:
+
+- em `staging`, um ficheiro com uma linha `<pessoa> <tipo> <base64>` por chave, e o
+  [`acesso-de-excepcao.sh`](../../infra/k3s/instalacao/acesso-de-excepcao.sh). O ficheiro substitui a lista toda;
+- em produção, a `chaves_ssh_de_breakglass` do [`host-base`](../../infra/modules/host-base/), com o perfil `pagamentos` e a `pessoa`.
+  **Nada disto está ligado em produção.**
+
+**Uma chave perdida ou roubada** tira-se da lista logo. As sessões já abertas seguem até ao prazo que pediram: fecha-as quem administra o servidor.
+
+Com menos de duas pessoas na lista pode parar-se e recusar-se, mas nada se liberta nem se retoma.
+
+## 8. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Emissão, em esboço (KAM-433) | Equipa KAMBÁ (redigido por agente) |
 | 1.1 | Dezembro 2026 | §6: parar e retomar as confirmações de uma loja (KAM-495) | Equipa KAMBÁ (redigido por agente) |
+| 1.2 | Dezembro 2026 | Decide-se pelo acesso de excepção, com a chave de cada pessoa, e não por um nome escrito; §7 nova, quem tem chave (KAM-484) | Equipa KAMBÁ (redigido por agente) |
