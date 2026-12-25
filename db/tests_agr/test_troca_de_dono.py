@@ -366,6 +366,8 @@ class TestAPrimeiraEDoDono(_Passos):
 
 class TestOAntigoDeixaDeContar(_Passos):
     def test_perde_o_poder_na_troca_sem_esperar_pelo_lote(self) -> None:
+        # Abaixo do limiar, onde uma so confirmacao fecha.
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR)
         self._declarar("wamid.paguei")
         self.trocar()
         self.assertEqual(self.directo(self.antigo).motivo, "sem_confirmador")
