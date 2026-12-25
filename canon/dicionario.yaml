@@ -30888,21 +30888,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.125"
     conceito: "Registo da entrada"
-    canonico: "outcome = entrada, com error_code ∈ {saudacao, opcao_expirada, linha_retirada, pedido_por_prazo, pedido_upstream, carrinho_por_prazo, carrinho_upstream}"
+    canonico: "outcome = entrada"
     literais:
       - "outcome"
       - "entrada"
-      - "error_code"
-      - "saudacao"
-      - "opcao_expirada"
-      - "linha_retirada"
-      - "pedido_por_prazo"
-      - "pedido_upstream"
-      - "carrinho_por_prazo"
-      - "carrinho_upstream"
     nomes:
       - "outcome"
       - "entrada"
+    nomes_nota:
       - "error_code"
       - "saudacao"
       - "opcao_expirada"
@@ -30911,8 +30904,6 @@ entradas:
       - "pedido_upstream"
       - "carrinho_por_prazo"
       - "carrinho_upstream"
-    nomes_nota:
-      - "saudacao"
     variantes_literais: []
 
 tabelas:
@@ -35647,18 +35638,6 @@ dominios:
       - "recusa"
     seccao: "3.119"
     conceito: "Decisão da operação"
-    so_no_registo: false
-  - coluna: "error_code"
-    valores:
-      - "saudacao"
-      - "opcao_expirada"
-      - "linha_retirada"
-      - "pedido_por_prazo"
-      - "pedido_upstream"
-      - "carrinho_por_prazo"
-      - "carrinho_upstream"
-    seccao: "3.125"
-    conceito: "Registo da entrada"
     so_no_registo: false
 
 variantes:
