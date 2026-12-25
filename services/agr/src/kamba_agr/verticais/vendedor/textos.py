@@ -267,7 +267,7 @@ TEXTOS_DA_ENTRADA: Final = {
     "por_pagar": "Tem o pedido {numero}, de {total}, por pagar.",
     "por_pagar_sem_total": "Tem o pedido {numero} por pagar.",
     # Antes da frase da consulta, quando o pagamento nao fechou a primeira (KAM-403).
-    "pedido": "Sobre o pedido {numero}:",
+    "sobre_o_pedido": "Sobre o pedido {numero}:",
     "outros_por_pagar": "Tem mais pedidos por pagar. Para os ver, escreva «os meus pedidos».",
     "carrinho_de_um": "Tem um artigo no carrinho, ainda por pedir.",
     "carrinho": "Tem {quantos} artigos no carrinho, ainda por pedir.",

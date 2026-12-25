@@ -221,7 +221,7 @@ async def _por_pagar(deps: Dependencias, estado: Mapping[str, Any]) -> _Parte | 
         # KAM-403: a loja recusou, recebeu uma parte, ou nao respondeu. A frase e os botoes sao os
         # da consulta, que diz a quem pode ja ter pago que nao pague outra vez.
         linhas = (
-            TEXTOS_DA_ENTRADA["pedido"].format(numero=pedido.numero_publico),
+            TEXTOS_DA_ENTRADA["sobre_o_pedido"].format(numero=pedido.numero_publico),
             TEXTOS_NA_CONSULTA[pagamento.situacao],
         )
         ids = botoes(pagamento, pedido.numero_publico, outro_meio=False)

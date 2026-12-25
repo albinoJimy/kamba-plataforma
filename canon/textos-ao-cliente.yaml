@@ -1577,7 +1577,7 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.por_pagar_sem_total"
 
-  - id: vendedor_entrada_pedido
+  - id: vendedor_entrada_sobre_o_pedido
     texto: "Sobre o pedido {numero}:"
     parte_de: vendedor_entrada_o_que_fazer_agora
     copias:
