@@ -105,6 +105,17 @@ class TestComprovativo(ComTransferencia):
         self.assertEqual(self.estado(), "pendente_confirmacao")
         self.assertEqual(self.receber(self.cobranca, self.dono, VALOR)[1], "confirma")
 
+    def test_nao_encurta_a_espera_que_a_kamba_ve(self) -> None:
+        """A consola de quem decide (KAM-484) conta desde a declaracao, e nao desde o ultimo ficheiro."""
+        self.declarar(self.cobranca, self.quem_comprou, "d1")
+        self.confirmar(self.cursor, self.tenant)
+        self.envelhecer(self.cobranca, 30)
+        self.assertEqual(self.anexar(self.ficheiro()), "associado")
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute("SELECT platform.breakglass_ler('loja', %s)", (self.tenant,))
+        [loja] = self.semente.fetchone()[0]
+        self.assertGreaterEqual(max(p["segundos"] for p in loja["por_confirmar"]), 30 * 3600)
+
     def test_o_mesmo_ficheiro_outra_vez_e_uma_linha(self) -> None:
         asset = self.ficheiro()
         self.assertEqual([self.anexar(asset), self.anexar(asset)], ["associado", "repetido"])
