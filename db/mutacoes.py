@@ -9827,8 +9827,8 @@ export const MOVER_MORADAS =""",
     #
     # `test_nenhum_aviso_sai_fora_do_bot_e_cada_um_fica_guardado`: o defeito que o ticket fecha.
     ("avisos guardados: fora do bot o aviso da se por entregue", CONSUMO_NO_AGR,
-     "                    guardados.guardar(\n                        _bd,",
-     "                    (lambda *_a, **_k: None)(\n                        _bd,",
+     "                guardados.guardar(\n                    _bd,",
+     "                (lambda *_a, **_k: None)(\n                    _bd,",
      AGR_UNIT),
     # `test_o_que_ja_nao_e_verdade_cala_se_com_o_motivo`.
     ("avisos guardados: na volta nao se rele o pedido", GUARDADOS_NO_AGR,
