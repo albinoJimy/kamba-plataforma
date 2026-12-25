@@ -1174,6 +1174,12 @@ class TestDesdeDaSubscricao(ComBase):
         )
         self.assertEqual(cursor.fetchone()[0], True, "o que a fila perdeu antes da revisao deixava de voltar")
         cursor.execute(
+            "SELECT count(*), bool_and(desde > '-infinity') FROM platform.evt_subscricoes WHERE tipo IN "
+            "('order.exception', 'order.preparation_changed', 'conversation.mode_changed', 'conversation.notice_held') "
+            "AND consumer LIKE 'agr_%%'"
+        )
+        self.assertEqual(list(cursor.fetchone()), [6, True], "as da mesma instalacao que a revisao traziam o passado")
+        cursor.execute(
             "INSERT INTO platform.evt_subscricoes (consumer, tipo, finalidade) "
             "VALUES ('ensaio_do_desde', 'order.created', 'transacao') RETURNING now() - desde = interval '1 minute'"
         )

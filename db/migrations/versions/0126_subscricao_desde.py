@@ -9,7 +9,9 @@ dele: em `staging`, a 2026-12-25, um evento de sete horas antes entrou na fila d
 minuto depois da revisao `0120`.
 
 As linhas que ja existem ficam em `-infinity`: o que a fila perdeu antes desta revisao
-continua a repor-se. As novas valem a partir de quando se escrevem, com **um minuto** de
+continua a repor-se. Menos as das revisoes `0120` e `0123`, que podem ter nascido segundos
+antes, na mesma instalacao: valem a partir desta. **Ao juntar um lote, as subscricoes que ele
+traz antes desta revisao entram na lista.** As novas valem a partir de quando se escrevem, com **um minuto** de
 folga (*proposta*): um evento cuja transaccao abriu antes da migracao e fechou durante ela tem
 um `registado_em` anterior ao `now()` dela, e sem a folga perdia-se. **Uma revisao que volte a
 ligar uma subscricao desligada tem de escrever o `desde`**: o `UPDATE` do `activo` nao o muda.
@@ -27,9 +29,20 @@ depends_on = None
 fase = "expand"
 
 
+#: As que podem nascer na mesma instalacao que esta revisao.
+RECENTES = (
+    "order.exception", "order.preparation_changed", "conversation.mode_changed", "conversation.notice_held",
+)
+
+
 def upgrade() -> None:
     op.execute("ALTER TABLE platform.evt_subscricoes ADD COLUMN desde timestamptz NOT NULL DEFAULT '-infinity'")
     op.execute("ALTER TABLE platform.evt_subscricoes ALTER COLUMN desde SET DEFAULT now() - interval '1 minute'")
+    tipos = ", ".join(f"'{t}'" for t in RECENTES)
+    op.execute(
+        "UPDATE platform.evt_subscricoes SET desde = now() - interval '1 minute' "
+        f"WHERE consumer IN ('agr_vendedor', 'agr_servicos') AND tipo IN ({tipos})"
+    )
     op.execute(
         "COMMENT ON COLUMN platform.evt_subscricoes.desde IS "
         "'A partir de quando este consumidor tem direito ao tipo (KAM-485). O reconciliador nao lhe repoe o que "

@@ -317,6 +317,18 @@ class TestPublicacao(ComFila):
             f"evt.{CONSUMER}.p0", self.fila.filas(), "dobrou a particao por modulo"
         )
 
+    def test_com_o_outbox_atrasado_uma_subscricao_nova_nao_recebe_o_de_antes(self) -> None:
+        """KAM-485: o evento espera no outbox, e a migracao subscreve-o antes de o publicador la chegar."""
+        self.subscrever(consumer="acabado_de_chegar")
+        (evento,) = self.emitir(1)
+        self.cursor.execute(
+            "UPDATE platform.evt_subscricoes SET desde = now() + interval '1 hour' WHERE consumer = 'acabado_de_chegar'"
+        )
+        self.lancar_publicador("a")
+        self.assertTrue(esperar_por(lambda: self.pendentes() == 0, ESPERA), self.diagnostico())
+        self.assertEqual(self.fila.pendentes(self.nome_da_fila(evento)), 1, "quem ja subscrevia deixou de o receber")
+        self.assertEqual(self.fila.pendentes(self.nome_da_fila(evento, "acabado_de_chegar")), 0)
+
     def test_uma_subscricao_inactiva_nao_recebe(self) -> None:
         self.cursor.execute("DELETE FROM platform.evt_subscricoes")
         self.subscrever(activo=False)

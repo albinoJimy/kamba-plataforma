@@ -1954,13 +1954,13 @@ MUTACOES = [
      EVENTOS),
     ("eventos: a entrega ignora a finalidade do envelope", EV_PUBLICADOR,
      "  return subscricoes.filter(\n"
-     "    (s) => s.tipo === envelope.tipo && finalidades.has(s.finalidade),\n"
+     "    (s) => s.tipo === envelope.tipo && finalidades.has(s.finalidade) && !(registado < Number(s.desde)),\n"
      "  );",
      "  return subscricoes.filter((s) => s.tipo === envelope.tipo);",
      EVENTOS),
     ("eventos: a entrega ignora o tipo do envelope", EV_PUBLICADOR,
      "  return subscricoes.filter(\n"
-     "    (s) => s.tipo === envelope.tipo && finalidades.has(s.finalidade),\n"
+     "    (s) => s.tipo === envelope.tipo && finalidades.has(s.finalidade) && !(registado < Number(s.desde)),\n"
      "  );",
      "  return subscricoes.filter((s) => finalidades.has(s.finalidade));",
      EVENTOS),
@@ -10721,6 +10721,13 @@ MUTACOES = [
     # Uma subscricao nova volta a trazer as ultimas 24 horas (KAM-485).
     ("subscricao nova: traz o que aconteceu antes dela", EV_CONSULTAS_CONSUMO,
      "     AND l.registado_em >= s.desde\n", "", CONSUMO),
+    # O mesmo pelo publicador, com o outbox atrasado: `test_com_o_outbox_atrasado_...`.
+    ("subscricao nova: o publicador entrega-lhe o atrasado", EV_PUBLICADOR,
+     " && !(registado < Number(s.desde))", "", "tests_eventos"),
+    # As que nascem na mesma instalacao que a revisao ficavam a valer desde sempre.
+    ("subscricao nova: as da mesma instalacao trazem o passado", REV_SUBSCRICAO_DESDE,
+     "UPDATE platform.evt_subscricoes SET desde = now() - interval '1 minute' ",
+     "UPDATE platform.evt_subscricoes SET desde = '-infinity' ", "tests"),
     # O evento de uma transaccao que abriu antes da migracao perde-se.
     ("subscricao nova: sem folga para a transaccao aberta", REV_SUBSCRICAO_DESDE,
      "SET DEFAULT now() - interval '1 minute'", "SET DEFAULT now()", CONSUMO),

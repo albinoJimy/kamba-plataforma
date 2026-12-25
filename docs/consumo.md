@@ -428,7 +428,7 @@ são os do documento, e há um teste que mostra que a carência de produção pr
 o que acabou de ser publicado.
 
 **Uma subscrição nova só vale para o que acontece depois dela** (KAM-485). A
-coluna `evt_subscricoes.desde` di-lo, e o reconciliador respeita-a: sem ela, uma
+coluna `evt_subscricoes.desde` di-lo, e o publicador e o reconciliador respeitam-na: sem ela, uma
 migração que subscrevesse um tipo entregava ao consumidor novo as últimas 24
 horas. Tem um minuto de folga, para um evento cuja transacção abriu antes da
 migração. **Quem voltar a ligar uma subscrição desligada escreve o `desde`.**
