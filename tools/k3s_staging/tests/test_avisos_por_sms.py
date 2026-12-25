@@ -71,6 +71,7 @@ class Lote:
 
     def correr(self) -> bool:
         no = self
+        self.registos: list[str] = []
 
         class Cliente:
             def __init__(self):
@@ -97,6 +98,8 @@ class Lote:
             "fechar_a_janela": lambda _dono: None, "encomenda_nova": lambda _c: ["e1", "PED1", "300000"],
             "linha_de": lambda _e: ["guardado", "janela_fechada"], "calar_os_ensaiados": lambda _l: True,
             "encomendas": lambda _c: ["e1"], "a_repor": nullcontext,
+            "recuperar_o_dono": lambda: None, "registar_o_desvio": lambda verdadeiro, _desde: self.registos.append(verdadeiro),
+            "esquecer_o_desvio": lambda: self.registos.append(""),
         }
         exec(avisos_por_sms.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
         try:
@@ -113,6 +116,7 @@ class TestMedicao(unittest.TestCase):
                 lote = Lote(numero=antes)
                 self.assertTrue(lote.correr(), lote.emitidos)
                 self.assertEqual((lote.numero, lote.sms, lote.dono), (antes, [], ["verdadeiro", "ontem"]))
+                self.assertEqual(lote.registos, ["verdadeiro", ""])
                 # O contacto com a encomenda fica: a base nao o deixa apagar.
                 self.assertEqual([c.contacto for c in lote.clientes], ["c1"])
 

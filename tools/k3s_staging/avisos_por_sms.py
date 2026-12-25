@@ -115,11 +115,14 @@ def medir_os_avisos_por_sms():
     exigir("a flag", set(flags.values()) == {"ligada"}, "falta a flag num dos dois", flags=flags)
     lote = no_lote(numero=NUMERO)
     exigir("o lote esta ligado", lote["ligado"], "falta uma chave no lote", ditos=lote.get("ditos"))
+    recuperar_o_dono()
     antes, numero, desde = quem_e_o_dono(), numero_de_antes(), agora()
     dono, cliente = Cliente(), Cliente()
     try:
         for c in (dono, cliente):
             c.consentir("ola")
+        if antes[0]:
+            registar_o_desvio(antes[0], desde)
         dar_o_papel(dono.contacto)
         escrever(dono, "ola")
         medir_o_sms(cliente, dono, desde)
@@ -134,6 +137,7 @@ def medir_os_avisos_por_sms():
                 raise Falhou("o dono ou o numero dele nao voltaram ao que eram")
             if not calados:
                 raise Falhou("ficou o aviso desta compra por dar ao dono da loja")
+            esquecer_o_desvio()
             if cliente.contacto and encomendas(cliente):
                 clientes.remove(cliente)
                 emitir("fica na loja de ensaio", True, contact_id=cliente.contacto, encomendas=encomendas(cliente))

@@ -187,7 +187,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("saida-e-entrega: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
-    texto = texto.replace(conversa.LACO_DO_G2, "    medir_a_saida()\n")
+    texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        medir_a_saida()\n")
     # O ACTOR e as DEFINICOES daqui ficam por cima dos das pecas.
     partes = (stock, carrinho, consulta, pagamento, dados_do_cliente, entregas, numerario, preparacao, entrega_ao_domicilio)
     pecas = "".join(p.MEDICAO for p in partes) + MEDICAO
