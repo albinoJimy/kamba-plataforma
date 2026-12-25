@@ -292,6 +292,70 @@ class TestDadosBancarios(ComTransferencia):
                 self.assertErroSql("42501", self.cursor_papel(papel, self.tenant), sql)
 
 
+def sql_do_painel(ficheiro: str, nome: str) -> str:
+    """A consulta que o painel ou o lote fazem, lida do codigo deles, com os `$n` repetidos por ordem."""
+    fonte = (Path(__file__).resolve().parents[2] / "services/onboarding-web/src" / ficheiro).read_text(encoding="utf-8")
+    return re.search(rf"{nome} = `(.*?)`;", fonte, re.DOTALL)[1]
+
+
+class TestOQueOPainelLe(ComTransferencia):
+    """As consultas do painel e do lote, com o papel de cada um."""
+
+    def ler(self, cursor, ficheiro: str, nome: str, *parametros: object) -> list[tuple]:
+        sql = sql_do_painel(ficheiro, nome)
+        ordem = [parametros[int(n) - 1] for n in re.findall(r"\$(\d)", sql)]
+        cursor.execute(re.sub(r"\$\d", "%s", sql), ordem)
+        return [tuple(linha) for linha in cursor.fetchall()]
+
+    def da_lista(self) -> dict[str, tuple]:
+        linhas = self.ler(
+            self.cursor, "painel/comprovativos.ts", "SQL_COMPROVATIVOS_DA_ENCOMENDA", self.tenant, self.encomenda)
+        return {linha[0]: linha[2:] for linha in linhas}
+
+    def do_lote(self, asset: str, encomenda: str | None = None) -> list[tuple]:
+        return self.ler(
+            self.cursor, "lote/comprovativo.ts", "SQL_COMPROVATIVO", self.tenant, encomenda or self.encomenda, asset)
+
+    def test_a_lista_diz_como_esta_cada_ficheiro(self) -> None:
+        imagem, pdf = self.ficheiro(), self.ficheiro(classe="media_documento")
+        a_chegar, perdido, passado = self.ficheiro(estado="pendente"), self.ficheiro(estado="falhou"), self.ficheiro()
+        ficheiros = (imagem, pdf, a_chegar, perdido, passado)
+        self.assertEqual({self.anexar(f) for f in ficheiros}, {"associado"})
+        self.confirmar(self.cursor, self.tenant)
+        self.semente.execute(
+            "UPDATE platform.media_assets SET retain_until = now() - interval '1 minute' WHERE asset_id = %s", (passado,))
+        self.assertEqual(self.da_lista(), {
+            imagem: ("media_imagem", "armazenado"), pdf: ("media_documento", "armazenado"),
+            a_chegar: ("media_imagem", "pendente"), perdido: ("media_imagem", "falhou"),
+            passado: ("media_imagem", "apagado"),
+        })
+        self.semente.execute("DELETE FROM platform.media_assets WHERE asset_id = %s", (imagem,))
+        self.assertEqual(self.da_lista()[imagem], (None, "apagado"))
+
+    def test_o_lote_so_da_o_que_esta_junto_a_encomenda(self) -> None:
+        junto, solto, a_chegar = self.ficheiro(), self.ficheiro(), self.ficheiro(estado="pendente")
+        self.anexar(junto)
+        self.anexar(a_chegar)
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual([linha[0] for linha in self.do_lote(junto)], ["ref"])
+        self.assertEqual(self.do_lote(solto), [], "uma imagem que ninguem juntou")
+        self.assertEqual(self.do_lote(a_chegar), [])
+        self.assertEqual(self.do_lote(junto, str(uuid.uuid4())), [], "de outra encomenda")
+        self.semente.execute(
+            "UPDATE platform.media_assets SET retain_until = now() - interval '1 minute' WHERE asset_id = %s", (junto,))
+        self.assertEqual(self.do_lote(junto), [], "fora do prazo")
+
+    def test_a_conta_que_vale_e_a_que_espera(self) -> None:
+        def ler(nome: str) -> list[tuple]:
+            return self.ler(self.identidade, "painel/conta_bancaria.ts", nome, self.tenant)
+
+        self.semente.execute("UPDATE platform.payment_accounts SET estado = 'ativo' WHERE id = %s", (self.conta,))
+        self.assertEqual((ler("SQL_CONTA_ACTUAL"), ler("SQL_CONTA_PEDIDA")), ([(None, None, None)], []))
+        self.identidade.execute("SELECT platform.conta_bancaria_pedir('BAI', 'Ana', %s, %s)", (IBAN, CODIGO))
+        self.confirmar(self.identidade, self.tenant)
+        self.assertEqual([linha[0] for linha in ler("SQL_CONTA_PEDIDA")], [IBAN])
+
+
 class TestDescida(ComTransferencia):
     def tearDown(self) -> None:
         for cursor in (self.cursor, self.identidade):

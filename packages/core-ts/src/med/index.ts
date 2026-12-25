@@ -49,6 +49,7 @@ export {
   SQL_MARCAR_DESFECHO,
   SQL_POR_ASSET,
   SQL_POR_ORIGEM,
+  SQL_POR_RECUPERAR,
   SQL_RESERVAR,
 } from "./consultas.ts";
 
@@ -65,6 +66,7 @@ export {
 } from "./metricas.ts";
 
 export {
+  BYTES_DO_PDF_DO_CLIENTE,
   ESPERA_INICIAL_MS,
   FACTOR_DE_ESPERA,
   Med,

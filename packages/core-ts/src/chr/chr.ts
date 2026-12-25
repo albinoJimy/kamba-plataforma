@@ -68,6 +68,7 @@ import {
   SQL_GRAVAR_MENSAGEM_DO_WHATSAPP,
   SQL_MARCAR_TESTE_RECEBIDO,
   SQL_PAPEL,
+  SQL_TRANSFERENCIA_POR_PAGAR,
   SQL_PERGUNTA_PENDENTE,
 } from "./consultas.ts";
 import { abrirConversa, type Conversa } from "./conversas.ts";
@@ -319,6 +320,7 @@ export class Chr {
   readonly #consentimento: ConsentimentoDoChr | undefined;
   readonly #pin: PinDoCliente | undefined;
   readonly #imagemDoCliente: boolean;
+  readonly #comprovativos: boolean;
 
   constructor(opcoes: {
     readonly resolvedor: ResolvedorDeCanal;
@@ -338,6 +340,8 @@ export class Chr {
     readonly pin?: PinDoCliente;
     /** `true` guarda a imagem do cliente e lê a legenda dela como texto (KAM-384). */
     readonly imagemDoCliente?: boolean;
+    /** `true`, com a de cima, guarda também o PDF de quem tem uma transferência por pagar (KAM-402). */
+    readonly comprovativos?: boolean;
   }) {
     this.#resolvedor = opcoes.resolvedor;
     this.#contacto = opcoes.contacto;
@@ -352,6 +356,7 @@ export class Chr {
     this.#consentimento = opcoes.consentimento;
     this.#pin = opcoes.pin;
     this.#imagemDoCliente = opcoes.imagemDoCliente ?? false;
+    this.#comprovativos = this.#imagemDoCliente && (opcoes.comprovativos ?? false);
   }
 
 
@@ -498,7 +503,9 @@ export class Chr {
 
     // KAM-384: a legenda da imagem de um cliente é o que ele escreveu, e daqui para a frente é
     // o texto da mensagem: grava-se antes do aviso, e um «PARAR» nela vale. A do dono não.
-    if (this.#imagemDoCliente && persona === "cliente" && evento.legenda !== undefined) {
+    // KAM-402: a de um documento, só com os comprovativos.
+    const legivel = evento.waType === "image" ? this.#imagemDoCliente : this.#comprovativos;
+    if (legivel && persona === "cliente" && evento.legenda !== undefined) {
       evento = { ...evento, texto: evento.legenda };
     }
 
@@ -651,18 +658,32 @@ export class Chr {
     // (`doCliente`): prazo, só JPEG e PNG, e sem metadados. Aqui o consentimento já foi dado
     // (5c), e só no Vendedor: os Serviços não têm passo nenhum que use uma imagem.
     //
+    // KAM-402. O ficheiro de um cliente com uma transferência por pagar pode ser o comprovativo:
+    // aí guarda-se também o PDF, e uma descarga que falhe volta a tentar-se fora da entrada
+    // (`insiste`). Sem transferência por pagar um PDF não se guarda: ninguém o ia usar.
+    //
     // O MED é idempotente pela `(tenant_id, wamid, media_id)`: a reentrega do
     // mesmo `wamid` não descarrega outra vez, e devolve o mesmo `asset_id`. Um
     // `rejeitado`, um `falhou` ou um `pendente` vão ao AGR **sem** `asset_id`, e
     // quem a mandou recebe a resposta de uma foto que não chegou. Uma falha da base
     // lança, e o *job* da `wa-inbound` repete.
     let assetId: string | null = null;
+    const imagem = evento.waType === "image";
+    const doCliente = persona === "cliente" && this.#imagemDoCliente && contexto.vertical === "vendedor";
+    const temFicheiro =
+      this.#midia !== undefined && evento.kind === "message" && typeof evento.mediaId === "string";
+    const comprovativo =
+      temFicheiro &&
+      doCliente &&
+      this.#comprovativos &&
+      (imagem || evento.waType === "document") &&
+      (await this.#temTransferenciaPorPagar(contexto.tenant_id, contactId));
     if (
       this.#midia !== undefined &&
-      (persona === "dono" || (this.#imagemDoCliente && contexto.vertical === "vendedor")) &&
       evento.kind === "message" &&
-      evento.waType === "image" &&
-      typeof evento.mediaId === "string"
+      evento.waType !== null &&
+      typeof evento.mediaId === "string" &&
+      (comprovativo || (imagem && (persona === "dono" || doCliente)))
     ) {
       const recebida = await this.#midia({
         tenantId: contexto.tenant_id,
@@ -672,6 +693,7 @@ export class Chr {
         mediaId: evento.mediaId,
         waType: evento.waType,
         ...(persona === "dono" ? {} : { doCliente: true as const }),
+        ...(comprovativo ? { insiste: true as const } : {}),
         ...(evento.mimeAnunciado === undefined
           ? {}
           : { contentTypeAnunciado: evento.mimeAnunciado }),
@@ -723,6 +745,14 @@ export class Chr {
       invocacao,
       motivo: null,
     };
+  }
+
+  /** Se o que o cliente mandou pode ser o comprovativo de uma transferência (KAM-402). */
+  async #temTransferenciaPorPagar(tenantId: string, contactId: string): Promise<boolean> {
+    const { rows } = await this.#comTenant(tenantId, (cliente) =>
+      cliente.query(SQL_TRANSFERENCIA_POR_PAGAR, [tenantId, contactId]),
+    );
+    return rows[0]?.["por_pagar"] === true;
   }
 
   /** Grava o texto de uma `message` na `agent_messages` (KAM-232), ou `null` sem texto. */

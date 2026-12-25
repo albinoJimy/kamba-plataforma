@@ -18,15 +18,18 @@ dois ficam, por ordem alfabetica, depois dos ensaios de descida: deixam encomend
 from __future__ import annotations
 
 import asyncio
+import re
 import unittest
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from unittest import mock
 
 import ligacao as ligacao_mod
 
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.tls import comprovativo_do_cliente as cc  # noqa: E402
+from kamba_core import tenant_guard  # noqa: E402
 from kamba_agr.tls import pagamento_manual as pm  # noqa: E402
 from tests_agr.test_segunda_pessoa import _ComDuasPessoas
 from tests_pagamentos.base import VALOR
@@ -266,6 +269,43 @@ class TestNoPasso(_ComCliente):
         self.envelhecer(1)
         self.tratar(self.ficheiro()[0])
         self.assertEqual((len(self.juntos()), self.ultima()), (10, self.dito_com("cheio")))
+
+
+class TestOQueOChrPergunta(_ComCliente):
+    """O CHR so guarda um PDF com uma transferencia por pagar: a mesma resposta que o AGR da."""
+
+    SQL = re.sub(
+        r"\$\d", "%s",
+        re.search(
+            r"SQL_TRANSFERENCIA_POR_PAGAR = `(.*?)`;",
+            (Path(__file__).resolve().parents[2] / "packages/core-ts/src/chr/consultas.ts").read_text(encoding="utf-8"),
+            re.DOTALL,
+        )[1],
+    )
+
+    def por_pagar(self, contacto: str) -> bool:
+        with tenant_guard.tx(self.app, self.tenant) as cursor:
+            cursor.execute(self.SQL, (self.tenant, contacto))
+            chr_ = cursor.fetchone()[0]
+            cursor.execute(cc.SQL_COBRANCAS, (0, self.tenant, contacto, pm.PROVIDER_MANUAL, pm.METODO_EM_NUMERARIO))
+            self.assertEqual(chr_, any(linha[4] for linha in cursor.fetchall()))
+        return chr_
+
+    def test_so_com_uma_transferencia_por_pagar_e_do_proprio(self) -> None:
+        self.assertTrue(self.por_pagar(self.comprador))
+        self.assertFalse(self.por_pagar(self.dono))
+        novo = str(uuid.uuid4())
+        self.semente.execute(
+            "INSERT INTO platform.contacts (contact_id, tenant_id) VALUES (%s, %s)", (novo, self.tenant))
+        self.addCleanup(
+            self.semente.execute,
+            "UPDATE platform.contacts SET merged_into = NULL, merged_at = NULL WHERE contact_id = %s", (self.comprador,))
+        self.semente.execute(
+            "UPDATE platform.contacts SET merged_into = %s, merged_at = now() WHERE contact_id = %s",
+            (novo, self.comprador))
+        self.assertTrue(self.por_pagar(novo))
+        self.semente.execute("UPDATE platform.payment_charges SET estado = 'expirada' WHERE id = %s", (self.cobranca,))
+        self.assertFalse(self.por_pagar(novo))
 
 
 class TestForaDoPasso(_ComCliente):

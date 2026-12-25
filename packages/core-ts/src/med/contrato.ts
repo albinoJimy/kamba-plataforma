@@ -89,6 +89,11 @@ export interface PedidoDeMidia {
   readonly contentTypeAnunciado?: string;
   /** `true` quando quem mandou é um cliente (KAM-384): ver a `RETENCAO_DA_IMAGEM_DO_CLIENTE_MS`. */
   readonly doCliente?: true;
+  /**
+   * Só do cliente (KAM-402): a descarga que falha por uma razão passageira deixa a linha
+   * `pendente`, e quem chama volta com o `Med.recuperar`. Sem isto, a linha fica `falhou`.
+   */
+  readonly insiste?: true;
 }
 
 /** O que o MED devolve, e é o que o chamador precisa de saber. */

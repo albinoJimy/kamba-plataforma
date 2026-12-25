@@ -18,16 +18,17 @@ import { randomBytes } from "node:crypto";
 import { describe, it } from "node:test";
 
 import { Logger } from "@kamba/core-ts/logger";
-import { ANFITRIOES_DA_DESCARGA, type Buscar, SQL_TOKEN_REF_DA_CONVERSA } from "@kamba/core-ts/med";
+import { ANFITRIOES_DA_DESCARGA, type Buscar, SQL_POR_RECUPERAR, SQL_TOKEN_REF_DA_CONVERSA } from "@kamba/core-ts/med";
 import { cifrarToken } from "@kamba/core-ts/onboarding";
 import { ArranqueAbortadoError, EnvSecretProvider, nomeDaVariavel } from "@kamba/core-ts/secrets";
-import { criarStorageFake } from "@kamba/core-ts/storage";
+import { criarStorageFake, novaChave } from "@kamba/core-ts/storage";
 
 import {
   type LigacaoDaEntrada,
   ambienteDaMidia,
   midiaDaEntrada,
   recepcaoDeMidia,
+  recuperacaoDeMidia,
   sqlDoTenant,
 } from "../src/entrada.ts";
 import { SERVICE } from "../src/meta.ts";
@@ -254,5 +255,83 @@ describe("a recepcao de midia, de ponta a ponta sem rede", () => {
       assert.equal(JSON.stringify(i).includes(TOKEN), false);
       assert.equal(JSON.stringify(i).includes(url), false);
     }
+  });
+});
+
+describe("o ficheiro de um cliente que ficou por guardar (KAM-402)", () => {
+  const pedido = {
+    tenantId: TENANT,
+    contactId: CONTACTO,
+    conversationId: CONVERSA,
+    wamid: "wamid.ENSAIO402",
+    mediaId: MEDIA_ID,
+    waType: "document",
+    doCliente: true,
+    insiste: true,
+  } as const;
+
+  /** O cofre e uma base que so conhece a linha `pendente`. */
+  function montagem() {
+    const kek = randomBytes(32).toString("base64");
+    const ref = `meta_client_token/${randomBytes(16).toString("hex")}`;
+    const cofre = new EnvSecretProvider({
+      ambiente: "staging",
+      env: { KAMBA_SECRET_KEK_TOKEN_CLIENTE: `t1:${kek}`, [nomeDaVariavel(ref)]: cifrarToken(kek, "t1", TENANT, TOKEN) },
+    });
+    const ligacao = new LigacaoQueGuarda();
+    let fechadas = 0;
+    ligacao.respostas = (texto) => {
+      if (texto.includes("INSERT INTO platform.media_assets")) return [{ asset_id: ASSET }];
+      if (texto === SQL_POR_RECUPERAR) {
+        return [{ asset_id: ASSET, estado: "pendente", classe: "media_documento", storage_ref: chave, sha256: null }];
+      }
+      if (texto === SQL_TOKEN_REF_DA_CONVERSA) return [{ token_ref: ref }];
+      if (texto.includes("UPDATE platform.media_assets")) return [{ asset_id: ASSET }];
+      return [];
+    };
+    const chave = novaChave({ tenantId: TENANT }, "media_documento");
+    const comFim = Object.assign(ligacao, { end: async () => void (fechadas += 1) });
+    return { cofre, ligacao: comFim, armazenamento: criarStorageFake().storage, fechadas: () => fechadas };
+  }
+  const emBaixo: Buscar = async () => new Response("", { status: 503 });
+
+  it("vai para a fila, e a fila em baixo nao prende a mensagem", async () => {
+    const m = montagem();
+    const naFila: string[] = [];
+    const receber = recepcaoDeMidia({ ...m, buscar: emBaixo, porRecuperar: async (asset) => void naFila.push(asset) });
+    assert.equal((await receber(pedido)).estado, "pendente");
+    assert.deepEqual(naFila, [ASSET]);
+
+    const { log, linhas } = registo();
+    const semFila = recepcaoDeMidia({ ...m, buscar: emBaixo, log, porRecuperar: () => Promise.reject(new Error("redis")) });
+    assert.equal((await semFila(pedido)).estado, "pendente");
+    assert.ok(JSON.stringify(linhas).includes("media_por_recuperar_sem_fila"));
+  });
+
+  it("sem a insistencia (KAM-384) nada vai para a fila", async () => {
+    const m = montagem();
+    const naFila: string[] = [];
+    const receber = recepcaoDeMidia({ ...m, buscar: emBaixo, porRecuperar: async (asset) => void naFila.push(asset) });
+    const { insiste: _insiste, ...imagem } = pedido;
+    assert.equal((await receber({ ...imagem, waType: "image" })).estado, "falhou");
+    assert.deepEqual(naFila, []);
+  });
+
+  it("a nova tentativa guarda-o e larga a ligacao, tambem quando falha", async () => {
+    const m = montagem();
+    const url = `https://${ANFITRIOES_DA_DESCARGA[0]}/midia?ensaio=2`;
+    let idas = 0;
+    const buscar: Buscar = async () => {
+      idas += 1;
+      return idas === 1
+        ? new Response(JSON.stringify({ url, mime_type: "application/pdf", file_size: 9 }), { status: 200 })
+        : new Response(new TextEncoder().encode("%PDF-1.4\n"), { status: 200, headers: { "content-type": "application/pdf" } });
+    };
+    const { log, linhas } = registo();
+    await recuperacaoDeMidia({ ...m, ligar: async () => m.ligacao, buscar, log })(pedido, false);
+    assert.ok(linhas.some((l) => l["outcome"] === "media_recuperada_armazenado"), JSON.stringify(linhas));
+    assert.equal(m.fechadas(), 1);
+    await assert.rejects(recuperacaoDeMidia({ ...m, ligar: async () => m.ligacao, buscar: emBaixo })(pedido, false));
+    assert.equal(m.fechadas(), 2);
   });
 });
