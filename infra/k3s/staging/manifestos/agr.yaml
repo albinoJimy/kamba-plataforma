@@ -111,6 +111,8 @@ items:
                   value: "/etc/kamba/llm"
                 - name: "KAMBA_MEIOS_DE_PAGAMENTO"
                   value: "ligada"
+                - name: "KAMBA_MENU_DE_ENTRADA"
+                  value: "ligada"
                 - name: "KAMBA_NUMERARIO"
                   value: "ligada"
                 - name: "KAMBA_PAGAMENTOS_INCOMPLETOS"

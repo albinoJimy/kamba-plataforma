@@ -41,8 +41,8 @@ class Falhou(Exception):
 class No:
     """O no falso: um COM que guarda, um Assistente que traz o carrinho, e um *job* que lembra. `falha` e o que se parte."""
 
-    def __init__(self, falha: str = "", *, flag: str = "ligada", noite: bool = False) -> None:
-        self.falha, self.flag, self.noite = falha, flag, noite
+    def __init__(self, falha: str = "", *, flag: str = "ligada", noite: bool = False, menu: bool = False) -> None:
+        self.falha, self.flag, self.noite, self.menu = falha, flag, noite, menu
         self.lancados: list[tuple] = []
         self.mudancas = 0
         self.preco = 250_000
@@ -84,6 +84,8 @@ class No:
 
     def receber(self, mensagem) -> None:
         if mensagem["type"] == "interactive":
+            if mensagem["interactive"]["button_reply"]["id"] == "cart:retomar:g0":
+                return self.resumo("O preço mudou.")
             return self.largar()
         dito = mensagem["text"]["body"]
         if dito == "cancelar":
@@ -91,6 +93,9 @@ class No:
         if dito == "ola":
             if self.aberto is None or self.falha == "volta":
                 self.texto, self.opcoes = "Em que posso ajudar?", []
+                return None
+            if self.menu:
+                self.texto, self.opcoes = "Tem 2 artigos no carrinho.", [("Ver o carrinho", "cart:retomar:g0"), ("Ver o menu", "menu:ver")]
                 return None
             return self.resumo("O preço mudou." if self.preco != self.visto else "")
         self.linhas["Carregador de parede" if "carregador" in dito else "Cabo USB tipo C"] = 1
@@ -165,6 +170,11 @@ class TestMedicao(unittest.TestCase):
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
         self.assertIn("cancelar cala o lembrete", no.emitidos)
         self.assertEqual(no.preco, 250_000)
+
+    def test_com_o_menu_de_entrada_e_o_toque_que_abre_o_carrinho(self) -> None:
+        no = No(menu=True)
+        self.assertTrue(no.correr(), no.emitidos)
+        self.assertTrue(all(no.emitidos.values()), no.emitidos)
 
     def test_cada_defeito_reprova_e_o_preco_volta_na_mesma(self) -> None:
         for falha, passo in (

@@ -10066,11 +10066,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.22.0"
+    canonico: "1.23.0"
     literais:
-      - "1.22.0"
+      - "1.23.0"
     nomes: []
     nomes_nota:
+      - "menu"
+      - "comprar"
+      - "procurar"
+      - "ver"
       - "dia"
       - "desistir"
       - "PEDIDO_POR_CANCELAR"
@@ -31337,6 +31341,92 @@ entradas:
       - "state.cancelamento_pedido.por_cancelar"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Interruptor do comprovativo"
+    canonico: "KAMBA_COMPROVATIVO_DA_VENDA"
+    literais:
+      - "KAMBA_COMPROVATIVO_DA_VENDA"
+    nomes:
+      - "KAMBA_COMPROVATIVO_DA_VENDA"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Comprovativo da venda"
+    canonico: "ComprovativoDaVenda = linhas (nome, qty, totalMinor), entrega (zona, taxaMinor, ou nulo), totalMinor, currency, metodo, pagaAt"
+    literais:
+      - "ComprovativoDaVenda"
+      - "linhas"
+      - "nome"
+      - "qty"
+      - "totalMinor"
+      - "entrega"
+      - "zona"
+      - "taxaMinor"
+      - "totalMinor"
+      - "currency"
+      - "metodo"
+      - "pagaAt"
+    nomes:
+      - "ComprovativoDaVenda"
+      - "linhas"
+      - "nome"
+      - "qty"
+      - "totalMinor"
+      - "entrega"
+      - "zona"
+      - "taxaMinor"
+      - "currency"
+      - "metodo"
+      - "pagaAt"
+    nomes_nota:
+      - "comprovativo"
+      - "ReferenciaDaEncomenda"
+      - "lines_snapshot"
+      - "totalMinor"
+      - "pago"
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Estados com comprovativo"
+    canonico: "ESTADOS_COM_COMPROVATIVO = paga, em_entrega, entrega_falhada, entregue, em_disputa"
+    literais:
+      - "ESTADOS_COM_COMPROVATIVO"
+      - "paga"
+      - "em_entrega"
+      - "entrega_falhada"
+      - "entregue"
+      - "em_disputa"
+    nomes:
+      - "ESTADOS_COM_COMPROVATIVO"
+      - "paga"
+      - "em_entrega"
+      - "entrega_falhada"
+      - "entregue"
+      - "em_disputa"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Botão do comprovativo"
+    canonico: "comprovativo:{numero_publico} («Ver comprovativo»)"
+    literais:
+      - "comprovativo:{numero_publico}"
+    nomes:
+      - "comprovativo"
+      - "numero_publico"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.123"
+    conceito: "Registo do que não se escreveu"
+    canonico: "outcome=comprovativo e o motivo em error_code"
+    literais:
+      - "outcome=comprovativo"
+      - "error_code"
+    nomes:
+      - "outcome"
+      - "comprovativo"
+      - "error_code"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.124"
     conceito: "Interruptor da saída e da entrega"
     canonico: "COM_SAIDA_E_ENTREGA"
@@ -31647,6 +31737,91 @@ entradas:
       - "entrega_falhada"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Interruptor do menu de entrada"
+    canonico: "KAMBA_MENU_DE_ENTRADA"
+    literais:
+      - "KAMBA_MENU_DE_ENTRADA"
+    nomes:
+      - "KAMBA_MENU_DE_ENTRADA"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_PAGAMENTOS_INCOMPLETOS"
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Opções do menu de entrada"
+    canonico: "menu:comprar, menu:procurar, menu:pedido, menu:loja, menu:humano"
+    literais:
+      - "menu:comprar"
+      - "menu:procurar"
+      - "menu:pedido"
+      - "menu:loja"
+      - "menu:humano"
+    nomes:
+      - "menu"
+      - "comprar"
+      - "procurar"
+      - "pedido"
+      - "loja"
+      - "humano"
+    nomes_nota:
+      - "outro"
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Botão «Ver o menu»"
+    canonico: "menu:ver"
+    literais:
+      - "menu:ver"
+    nomes:
+      - "menu"
+      - "ver"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Botões da retoma"
+    canonico: "pagar:{numero_publico}, cart:abrir:{cart_id}, cart:retomar:{saved_cart_id}"
+    literais:
+      - "pagar:{numero_publico}"
+      - "cart:abrir:{cart_id}"
+      - "cart:retomar:{saved_cart_id}"
+    nomes:
+      - "pagar"
+      - "numero_publico"
+      - "cart"
+      - "abrir"
+      - "cart_id"
+      - "retomar"
+      - "saved_cart_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Prazo da retoma"
+    canonico: "PRAZO_DA_RETOMA_S = 1,5"
+    literais:
+      - "PRAZO_DA_RETOMA_S"
+    nomes:
+      - "PRAZO_DA_RETOMA_S"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Registo da entrada"
+    canonico: "outcome = entrada"
+    literais:
+      - "outcome"
+      - "entrada"
+    nomes:
+      - "outcome"
+      - "entrada"
+    nomes_nota:
+      - "error_code"
+      - "saudacao"
+      - "opcao_expirada"
+      - "linha_retirada"
+      - "pedido_por_prazo"
+      - "pedido_upstream"
+      - "carrinho_por_prazo"
+      - "carrinho_upstream"
+    variantes_literais: []
   - seccao: "3.126"
     conceito: "Interruptor do painel do dia"
     canonico: "COM_PAINEL_DO_DIA"
@@ -31822,92 +31997,6 @@ entradas:
       - "manual_confirmations.canal_msg_id"
       - "painel.pagamento"
       - "uuid"
-    nomes_nota: []
-    variantes_literais: []
-  - seccao: "3.123"
-    conceito: "Interruptor do comprovativo"
-    canonico: "KAMBA_COMPROVATIVO_DA_VENDA"
-    literais:
-      - "KAMBA_COMPROVATIVO_DA_VENDA"
-    nomes:
-      - "KAMBA_COMPROVATIVO_DA_VENDA"
-    nomes_nota:
-      - "ligada"
-    variantes_literais: []
-  - seccao: "3.123"
-    conceito: "Comprovativo da venda"
-    canonico: "ComprovativoDaVenda = linhas (nome, qty, totalMinor), entrega (zona, taxaMinor, ou nulo), totalMinor, currency, metodo, pagaAt"
-    literais:
-      - "ComprovativoDaVenda"
-      - "linhas"
-      - "nome"
-      - "qty"
-      - "totalMinor"
-      - "entrega"
-      - "zona"
-      - "taxaMinor"
-      - "totalMinor"
-      - "currency"
-      - "metodo"
-      - "pagaAt"
-    nomes:
-      - "ComprovativoDaVenda"
-      - "linhas"
-      - "nome"
-      - "qty"
-      - "totalMinor"
-      - "entrega"
-      - "zona"
-      - "taxaMinor"
-      - "currency"
-      - "metodo"
-      - "pagaAt"
-    nomes_nota:
-      - "comprovativo"
-      - "ReferenciaDaEncomenda"
-      - "lines_snapshot"
-      - "totalMinor"
-      - "pago"
-    variantes_literais: []
-  - seccao: "3.123"
-    conceito: "Estados com comprovativo"
-    canonico: "ESTADOS_COM_COMPROVATIVO = paga, em_entrega, entrega_falhada, entregue, em_disputa"
-    literais:
-      - "ESTADOS_COM_COMPROVATIVO"
-      - "paga"
-      - "em_entrega"
-      - "entrega_falhada"
-      - "entregue"
-      - "em_disputa"
-    nomes:
-      - "ESTADOS_COM_COMPROVATIVO"
-      - "paga"
-      - "em_entrega"
-      - "entrega_falhada"
-      - "entregue"
-      - "em_disputa"
-    nomes_nota: []
-    variantes_literais: []
-  - seccao: "3.123"
-    conceito: "Botão do comprovativo"
-    canonico: "comprovativo:{numero_publico} («Ver comprovativo»)"
-    literais:
-      - "comprovativo:{numero_publico}"
-    nomes:
-      - "comprovativo"
-      - "numero_publico"
-    nomes_nota: []
-    variantes_literais: []
-  - seccao: "3.123"
-    conceito: "Registo do que não se escreveu"
-    canonico: "outcome=comprovativo e o motivo em error_code"
-    literais:
-      - "outcome=comprovativo"
-      - "error_code"
-    nomes:
-      - "outcome"
-      - "comprovativo"
-      - "error_code"
     nomes_nota: []
     variantes_literais: []
 

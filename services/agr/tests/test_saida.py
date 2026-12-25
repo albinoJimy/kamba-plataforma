@@ -302,6 +302,10 @@ class TestTitulosDosBotoes(unittest.TestCase):
             f"{saida.PREFIXO_DE_DESISTIR}K7PX2QA9",
             f"{saida.PREFIXO_DO_SIM}K7PX2QA9",
             f"{saida.PREFIXO_DE_MANTER_ENCOMENDA}K7PX2QA9",
+            # KAM-383: o menu de entrada e a retoma.
+            saida.OPCAO_COMPRAR,
+            saida.OPCAO_PROCURAR,
+            saida.OPCAO_VER_O_MENU,
             # KAM-394: os dados do cliente.
             saida.BOTAO_ESTE_NUMERO,
             saida.BOTAO_OUTRO_NUMERO,

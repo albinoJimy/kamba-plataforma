@@ -166,7 +166,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: saida `pay`, e a consulta de uma encomenda diz a entrega dela, a parte do pagamento (KAM-408). So
 #: ha entrega com a `COM_SAIDA_E_ENTREGA` do COM. Um *checkpoint* de antes le-se igual. Sem nos nem
 #: arestas novos.
-VERSAO_DO_GRAFO: Final = "1.22.0"
+#: **1.23.0:** o menu de entrada acrescenta os toques `menu:comprar`, `menu:procurar` e `menu:ver`, e
+#: uma saudacao oferece o que ficou a meio, atras da flag `KAMBA_MENU_DE_ENTRADA` (KAM-383). Sem
+#: campo do estado, no nem aresta novos: os tres tomam a 17. Um *checkpoint* de antes le-se igual.
+VERSAO_DO_GRAFO: Final = "1.23.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

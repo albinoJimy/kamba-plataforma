@@ -16,7 +16,7 @@ from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
 from ...escolhas import Aberta, Opcao, frase_limpa
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER, PREFIXO_DO_MEIO
+from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER, PREFIXO_DO_MEIO
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...tls.saida_da_encomenda import escreveu_um_dia
 from ...tls.preparacao import escreveu_uma_saida
@@ -28,6 +28,7 @@ from .apoio import (
     _botao_do_turno,
     _fora_do_ciclo,
     _mensagens_deste_turno,
+    registar_entrada,
 )
 from .arestas import INTENCOES
 from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
@@ -61,6 +62,7 @@ from .leitura import (
     sem_acento_minusculo,
 )
 from .linhas import toque_do_carrinho, toque_no_ponto
+from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
@@ -232,6 +234,9 @@ def classify(deps: Dependencias):
 
     async def _intencao(estado: dict[str, Any], aberta: Aberta | None) -> dict[str, Any]:
         botao = _botao_do_turno(estado)
+        if deps.menu_de_entrada and not estado.get("degradado") and so_saudou(estado):
+            # KAM-383. Duas saudacoes seguidas correm num turno so, e nenhuma vai ao modelo.
+            return {"intent": "outro"}
         if botao.startswith(PREFIXO_DE_CONFIRMACAO):
             # **Um botao de confirmacao nunca passa por modelo.** E dinheiro, e
             # a intencao esta no identificador do botao e nao no texto: um
@@ -254,9 +259,22 @@ def classify(deps: Dependencias):
         # emitimos — o `menu:humano` nao abria *handoff* e o identificador cru ia
         # ao modelo como texto do cliente, contra a regra do §15.1 que o
         # cabecalho deste modulo escreve para o `confirm:*`.
+        if botao in SO_DO_MENU:
+            # KAM-383. O `safe_reply` responde. Quem vai comprar ou procurar larga o artigo de que se
+            # falava, e com o modelo em baixo ouve logo que o catalogo nao se consulta.
+            if botao == OPCAO_VER_O_MENU:
+                return {"intent": "outro"}
+            return {"intent": "produto" if estado.get("degradado") else "outro", "ultima_oferta": None}
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
+        if deps.menu_de_entrada and not botao and not estado.get("degradado"):
+            # KAM-383. Antes do «cancelar»: «não quero», a frente de um carrinho guardado, larga-o.
+            escolhidas = o_que_a_resposta_escolhe(_texto_do_turno(estado), aberta)
+            if len(escolhidas) == 1:
+                return await _escolhida(estado, escolhidas[0], "escrito")
+            if escolhidas:
+                return _repetir(estado, escolhidas, "ambigua")
         if quer_outro_produto(estado):
             # KAM-388. O `safe_reply` pede o que procura; o «quero 2» seguinte ja nao e deste.
             return {"intent": "outro", "ultima_oferta": None}
@@ -374,6 +392,7 @@ def classify(deps: Dependencias):
             # KAM-341 (defeito 2): **um botao que nao conhecemos nao reclassifica
             # texto** — nem o antigo da janela, nem o identificador como frase.
             # Sai pelo `safe_reply`, que pede o que o cliente procura.
+            registar_entrada(deps, estado, "opcao_expirada")
             return {"intent": "outro"}
         if aceitou_o_colega(estado, texto):
             # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega da loja?».

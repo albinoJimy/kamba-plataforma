@@ -395,6 +395,15 @@ diferencas:
     credor: KAM-416
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_MENU_DE_ENTRADA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-383: o menu de entrada e a retoma do que ficou a meio. Falta medir em `staging`, aprovar os
+      textos e a ordem do fundador para produção. Conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
+    credor: KAM-383
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"

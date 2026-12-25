@@ -495,6 +495,11 @@ VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
 #: KAM-416. O AGR guarda em que ponto ficou a venda no fim de cada turno: so `ligada` o liga.
 #: Nao muda resposta nenhuma ao cliente. Desligada, a leitura fica com o que a conversa ja tinha.
 VARIAVEL_DO_ESTADO_DA_VENDA = "KAMBA_ESTADO_DA_VENDA"
+#: KAM-383. Uma saudacao recebe o pedido por pagar ou o carrinho que ficou a meio, e senao o menu das
+#: cinco opcoes: so `ligada` o liga, com a `VARIAVEL_DO_TRADUTOR`. Desligada por omissao: os textos
+#: esperam pela aprovacao do fundador. **Conta com a `VARIAVEL_DOS_INCOMPLETOS`**:
+#: sem ela nao se sabe quem ja disse que pagou, e a retoma so oferece o carrinho.
+VARIAVEL_DO_MENU_DE_ENTRADA = "KAMBA_MENU_DE_ENTRADA"
 
 #: KAM-433. Acima do limiar das duas pessoas, a segunda confirma pelo WhatsApp: so `ligada` o
 #: liga, **com a `COM_SEGUNDA_PESSOA` no `com`**, que recusa vender o que a loja nao consegue
@@ -599,6 +604,19 @@ def portas_do_tradutor(
             }
             if classificadores
             else {}
+        ),
+    }
+
+
+def portas_da_entrada(log: Any, *, ligada: bool) -> dict[str, Any]:
+    """As portas do menu de entrada e da retoma (KAM-383). Vazio com a flag desligada."""
+    if not ligada:
+        return {}
+
+    return {
+        "menu_de_entrada": True,
+        "registar_entrada": lambda tenant_id, oque: log.info(
+            tenant_id=tenant_id, outcome="entrada", error_code=oque
         ),
     }
 
@@ -1335,6 +1353,9 @@ def main() -> int:
             ligado=os.environ.get(VARIAVEL_DO_TRADUTOR, "") == "ligada"
             and os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
             classificadores=classificadores_ligados(valor_da_flag),
+        ),
+        **portas_da_entrada(
+            log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
         ),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.

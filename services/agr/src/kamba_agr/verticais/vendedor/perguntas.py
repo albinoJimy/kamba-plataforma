@@ -13,7 +13,7 @@ from typing import Any, Final
 
 from ... import metricas as metricas_mod
 from ...escolhas import LISTA, SAIDAS, TEXTO, Aberta, Pergunta
-from ...saida import PREFIXO_DE_MANTER, PREFIXO_DE_MUDAR
+from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MANTER, PREFIXO_DE_MUDAR
 from .apoio import Dependencias
 
 _DECLARADAS: Final = (
@@ -150,7 +150,9 @@ _DECLARADAS: Final = (
             "recusa_outra",
         ),
     ),
-    Pergunta("menu"),
+    # KAM-383: o de entrada, com cinco opcoes, sai em lista; o do modo degradado, com tres, em botoes.
+    Pergunta("menu", textos=("menu",)),
+    Pergunta("retoma", textos=("o_que_fazer_agora",)),
     Pergunta("repetida", textos=("qual_das_opcoes", "toque_para_pedir", "toque_para_escolher")),
     Pergunta(
         "pedidos",
@@ -208,6 +210,8 @@ _DECLARADAS: Final = (
             "TERMO_DESCONHECIDO",
             "compra_por_repetir",
             "por_refazer",
+            "comprar",
+            "procurar",
         ),
     ),
     Pergunta(
@@ -254,7 +258,7 @@ _DECLARADAS: Final = (
         "ver_os_pedidos",
         TEXTO,
         "a frase abre a lista dos pedidos, e o pedido de que se fala já não tem o que se escolher",
-        textos=("ja_refeito", "ainda_conta"),
+        textos=("ja_refeito", "ainda_conta", "outros_por_pagar"),
     ),
     Pergunta(
         "nota_de_voz",
@@ -299,6 +303,7 @@ _DO_ID: Final = {
     "aceitar_orcamento:": "aceitar_orcamento",
     "falar_com_humano": "colega",
     "menu:": "menu",
+    "menu:ver": "retoma",
     "enc:": "pedidos",
     "pago:": "pedido_pago",
     "pagar:": "pedido_accoes",
@@ -340,6 +345,8 @@ def pergunta_dos_ids(ids: Sequence[str]) -> str | None:
         return "carrinho_mudar"
     if any(i.startswith(PREFIXO_DE_MANTER) for i in ids):
         return "tirar_ou_manter"  # o «Tirar» ao lado leva o id de uma linha da lista
+    if OPCAO_VER_O_MENU in ids:
+        return "retoma"  # KAM-383: antes dele vem o botao do pedido, ou o do carrinho
     proprias = [i for i in ids if not i.startswith(SAIDAS)] or list(ids)
     if proprias and proprias[0].startswith(PREFIXO_DE_MUDAR):
         return "alterar_o_pedido"  # no resumo vem depois do «Confirmar» (KAM-398)

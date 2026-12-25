@@ -114,14 +114,21 @@ async def ler_abertas(
     if deps.encomendas_abertas is None:
         return None
     try:
-        lidas = await asyncio.to_thread(
-            deps.encomendas_abertas.ler,
-            tenant_id=str(estado["tenant_id"]),
-            contact_id=str(estado["contact_id"]),
-            turn_id=str(estado["turn_id"]),
-        )
+        return await ler_as_abertas(deps, estado)
     except Exception:  # noqa: BLE001 — sem a leitura, segue a pergunta da referencia
         return None
+
+
+async def ler_as_abertas(
+    deps: Dependencias, estado: Mapping[str, Any]
+) -> tuple[EncomendaAberta, ...]:
+    """O mesmo que a `ler_abertas`, a quem quer saber porque falhou: levanta."""
+    lidas = await asyncio.to_thread(
+        deps.encomendas_abertas.ler,
+        tenant_id=str(estado["tenant_id"]),
+        contact_id=str(estado["contact_id"]),
+        turn_id=str(estado["turn_id"]),
+    )
     # Um COM anterior ao filtro ignora-o e devolve tambem as concluidas: um estado sem rotulo
     # aqui e um que ja fechou.
     abertas = [e for e in lidas if e.estado in ROTULO_DO_ESTADO]
@@ -556,6 +563,7 @@ __all__ = [
     "frase_da_entrega",
     "frase_do_estado",
     "ler_abertas",
+    "ler_as_abertas",
     "lista",
     "payment_resume",
     "prazo_terminado",

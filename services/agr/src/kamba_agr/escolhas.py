@@ -39,6 +39,9 @@ from .saida import (
     BOTAO_OUTRO_PRODUTO,
     MAXIMO_DE_BOTOES,
     MAXIMO_DO_TITULO,
+    OPCAO_COMPRAR,
+    OPCAO_PROCURAR,
+    OPCAO_VER_O_MENU,
     PREFIXO_DE_COMPRAR,
     PREFIXO_DE_CONFIRMACAO,
     PREFIXO_DA_FALTA,
@@ -170,6 +173,10 @@ def traduzir(
     return (linhas, ()) if forma == BOTOES else ((), linhas)
 
 
+#: KAM-383. As opcoes que so o menu de entrada e a retoma levam: dizem que o ecra e um dos dois.
+_DO_MENU: Final = (OPCAO_COMPRAR, OPCAO_VER_O_MENU)
+
+
 @dataclass(frozen=True, slots=True)
 class Aberta:
     """As opcoes da ultima pergunta que o cliente recebeu, como sairam."""
@@ -192,6 +199,8 @@ class Aberta:
     @property
     def para_o_modelo(self) -> tuple[Opcao, ...]:
         """As que o modelo pode escolher. Com menos de duas nao ha o que desempatar."""
+        if any(o.id in _DO_MENU for o in self.opcoes):
+            return ()  # KAM-383: um produto escrito a frente do menu e uma pesquisa, e nao uma opcao
         opcoes = tuple(
             o
             for o in self.por_escrito
@@ -235,7 +244,7 @@ _DEPOIS: Final = re.compile(
 _DETERMINANTE: Final = re.compile(
     r"^(?:o|a|os|as|esse|essa|este|esta|aquele|aquela)\s+(?=\S)"
 )
-#: KAM-388: como tambem se pedem os botoes de um artigo. So com o botao a vista.
+#: KAM-388: como tambem se pedem os botoes de um artigo, e as opcoes do menu. So com o botao a vista.
 _TAMBEM_SE_DIZ: Final = {
     PREFIXO_DE_DETALHES: frozenset(
         ("detalhes", "mais detalhes", "ver os detalhes", "ver mais detalhes", "saber mais")
@@ -243,6 +252,10 @@ _TAMBEM_SE_DIZ: Final = {
     BOTAO_OUTRO_PRODUTO: frozenset(
         ("outro", "outra", "outra coisa", "outro artigo", "ver outro", "ver outro produto", "ver outro artigo")
     ),
+    # KAM-383, com o menu a vista.
+    OPCAO_COMPRAR: frozenset(("comprar",)),
+    OPCAO_PROCURAR: frozenset(("procurar", "procurar produto", "procurar produtos")),
+    OPCAO_VER_O_MENU: frozenset(("menu", "o menu")),
 }
 _ORDINAIS: Final = {
     raiz + fim: n
@@ -330,7 +343,7 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
             or (o.rotulo.endswith("…") and len(rotulo) >= 8 and dito.startswith(rotulo))
         )
         if iguais:
-            if iguais[0].id.startswith((PREFIXO_DE_COMPRAR, BOTAO_OUTRO_PRODUTO)):
+            if iguais[0].id.startswith((PREFIXO_DE_COMPRAR, BOTAO_OUTRO_PRODUTO, OPCAO_COMPRAR)):
                 return iguais  # KAM-388: «quero comprar», com o botao a vista
             return () if _COMPRAR.search(frase) else iguais
     if REFAZER.match(frase):
