@@ -159,13 +159,19 @@ class SaidaContada:
 
 
 class DonoContado:
-    """O aviso ao dono. Por ligar no processo (`HndPorLigar`): aqui conta-se."""
+    """O aviso ao dono (`PortaDeAvisoAoDono`): aqui conta-se. O envio prova-se na `tests_agr`."""
 
     def __init__(self) -> None:
+        self.por_dar: list[str] = []
         self.avisos: list[str] = []
 
-    def avisar(self, *, tenant_id: str, motivo: str, chave: str) -> None:
-        self.avisos.append(motivo)
+    def guardar(self, *, consumidor: str, envelope) -> None:
+        self.por_dar.append(envelope.tipo)
+
+    def avisar(self, *, bd, tenant_id: str, tentativa: int) -> tuple[str, int]:
+        dados, self.por_dar = self.por_dar, []
+        self.avisos += dados
+        return "dono", len(dados)
 
 
 def _referencia_mostrada(numero: str) -> str:
