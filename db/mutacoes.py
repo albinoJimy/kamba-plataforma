@@ -8845,6 +8845,8 @@ MUTACOES = [
      "CASE WHEN fora_do_preco > 0 THEN fora_do_preco::real ELSE o_score END", PRODUTOS),
     ("pesquisa: o que so esta na descricao passa por pedido", IDX_PESQUISA,
      "so_parecidos = bool(largados) or not nomeado", "so_parecidos = bool(largados)", PRODUTOS),
+    ("pesquisa: com o agr por ligar, a descricao volta a responder", IDX_PESQUISA,
+     "(d.caracteristicas_canon IS NULL OR c.o_rk_sem", "(true OR c.o_rk_sem", PRODUTOS),
     ("pesquisa: a marca recusada volta a sair", IDX_PESQUISA,
      'recusa=tsquery(filtros.sem_marcas, "A")', "recusa=None", PRODUTOS),
     ("consumidor: a ficha nao chega ao indice", IDX_CONSUMIDOR,

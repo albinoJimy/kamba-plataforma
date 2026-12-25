@@ -6267,7 +6267,7 @@ liberta-a ou recusa-a. Os limites e a regra das duas pessoas da loja não mudam.
 ### 3.128 Os filtros do pedido na pesquisa (KAM-386)
 
 *Emenda 1.244, **proposta**.* Revisão `0137`. A marca, a categoria, as características e o preço do pedido filtram a pesquisa, sem LLM.
-Tudo atrás de `KAMBA_FILTROS_DA_PESQUISA=ligada`, desligada por omissão, no `idx` e no `agr`; o `idx` liga-se primeiro.
+Tudo atrás de `KAMBA_FILTROS_DA_PESQUISA=ligada`, desligada por omissão, no `idx` e no `agr`, por qualquer ordem.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
@@ -6278,8 +6278,8 @@ Tudo atrás de `KAMBA_FILTROS_DA_PESQUISA=ligada`, desligada por omissão, no `i
 | Avisos ao cliente | `NADA_NESSE_PRECO`, `NADA_COM_TUDO` | — | *proposta*, os textos incluídos. Valores de `state.avisos` (§3.31). O primeiro quando só o preço falhou |
 | Candidatos com filtros | 200 | — | *proposta*. O `p_k` do `idx.candidatos` quando há filtros: eles aplicam-se depois. Sem filtros continua em 40 |
 
-Só é filtro o que **esta** loja escreveu nos seus produtos visíveis. Com a flag só no `idx`, a pesquisa de sempre já encontra palavras da
-ficha: o `agr` liga-se logo a seguir. Antes de voltar à imagem anterior do `idx`, desliga-se a flag e espera-se uma volta da reindexação.
+Só é filtro o que **esta** loja escreveu nos seus produtos visíveis. Com a flag só num dos dois, a pesquisa
+responde como com ela desligada. Antes de voltar à imagem anterior do `idx`, desliga-se a flag e espera-se uma volta da reindexação.
 
 ## 4. Itens que continuam por decidir
 

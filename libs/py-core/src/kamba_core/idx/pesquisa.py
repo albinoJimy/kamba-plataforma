@@ -133,17 +133,25 @@ SQL_LIMIAR: Final = """
 #: Parametros: `p_q_norm`, `p_q_or`, `p_qvec` (texto `[...]` ou nulo), o
 #: `max_preco_minor` duas vezes, o `min_preco_minor` duas vezes (nulo = sem
 #: filtro) e o `alvo_preco_minor` (nulo = sem alvo).
+#:
+#: KAM-386: a ultima condicao e para o `idx` ligado e o `agr` por ligar. Um documento escrito com a
+#: ficha so serve aqui pelo **nome** ou pela marca: pela descricao, «quero comprar uma bicicleta»
+#: punha no carrinho o capacete «para bicicleta». Sem ficha (a coluna nula), nada muda.
 SQL_RESPOSTA: Final = """
   SELECT v.sku, c.o_product_ref AS product_ref, v.nome, v.preco_minor,
          v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel
-    FROM idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
-                        %s, %s, %s::halfvec) c
+    FROM (SELECT %s::text AS q_norm, %s::text AS q_or, %s::halfvec AS qvec) p
+   CROSS JOIN LATERAL idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
+                                     p.q_norm, p.q_or, p.qvec) c
+    JOIN idx.search_doc d ON d.doc_id = c.o_doc_id
     JOIN platform.v_oferta_viva v
       ON v.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
      AND v.product_ref = c.o_product_ref
    WHERE v.publicado
      AND (%s::bigint IS NULL OR v.preco_minor <= %s::bigint)
      AND (%s::bigint IS NULL OR v.preco_minor >= %s::bigint)
+     AND (d.caracteristicas_canon IS NULL OR c.o_rk_sem IS NOT NULL OR c.o_rk_tri IS NOT NULL
+          OR ts_filter(d.fts, '{a}') @@ websearch_to_tsquery('idx.kamba_pt', p.q_or))
    ORDER BY c.o_score DESC, abs(v.preco_minor - %s::bigint) ASC NULLS LAST,
             v.preco_minor ASC NULLS LAST, v.sku
    LIMIT 3

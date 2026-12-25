@@ -20,7 +20,12 @@ from test_vendedor import _Conversa
 class _BackendQueLarga(_BackendPaginado):
     largados: tuple[str, ...] = ("preco",)
 
+    def __init__(self, **extra) -> None:
+        super().__init__(**extra)
+        self.perguntas: list[str] = []
+
     def search_catalog(self, pedido: Pedido) -> Resposta:
+        self.perguntas.append(pedido.args.query)
         resposta = super().search_catalog(pedido)
         return Resposta(data={**resposta.data, "filtros_largados": self.largados, "so_parecidos": True})
 
@@ -44,6 +49,14 @@ class TestAvisoDosFiltros(unittest.TestCase):
                 self.assertEqual(len(final["ofertas"]), 5)
                 texto = conversa.saida.textos[-1]
                 self.assertLess(texto.index(nos_mod.FRASE_DO_AVISO[aviso]), texto.index("Camisa"))
+
+    def test_a_pesquisa_recebe_o_pedido_inteiro_a_perguntar_e_a_comprar(self) -> None:
+        """Os filtros saem da pergunta dentro do `search_catalog`: ela tem de la chegar inteira."""
+        for texto in ("quanto custa um Frigorífico Samsung até 500 mil?", "quero comprar um Frigorífico Samsung até 500 mil"):
+            with self.subTest(texto=texto):
+                conversa = self.conversa()
+                conversa.turno(texto)
+                self.assertEqual(conversa.backend.perguntas, [texto])
 
     def test_o_ver_mais_nao_repete_o_aviso(self) -> None:
         conversa = self.conversa()

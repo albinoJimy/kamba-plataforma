@@ -174,7 +174,7 @@ Exemplos de dicionário (**ilustrativos**; o léxico real é curado por *ops* e 
 - Uma **recusa** («que não seja Samsung», «sem ser azul») tira o que nomeia. «Sem lactose» exige um «Lactose: Não» quando a loja o escreve.
 - As características que dizem como a loja serve («Entrega», «Garantia», «Pagamento») nunca filtram.
 - **Reversão:** a coluna só diz se o documento foi escrito com a ficha, e não quando. Antes de voltar à imagem anterior do `idx`, desliga-se a flag e espera-se uma volta da reindexação; senão a ficha antiga fica no índice. Ao avançar outra vez, a flag passa uma volta desligada antes de se ligar.
-- **Estado intermédio:** com a flag ligada só no `idx`, a pesquisa de sempre já encontra palavras da descrição e das características, sem filtros. Uma compra pode então levar ao carrinho um artigo que só tem a palavra na descrição: o `agr` liga-se logo a seguir.
+- **Ligar por qualquer ordem:** com a flag só no `idx`, a pesquisa de sempre ignora o que só está na descrição ou nas características, e responde pelo nome e pela marca. Só no `agr`, não há ficha por onde filtrar, e a ordem é a de sempre. **Limite:** a imagem do `agr` anterior a este ticket não tem esta defesa. Na primeira instalação, enquanto o Pod antigo ainda responde, uma compra pode levar ao carrinho um artigo que só tem a palavra na descrição, e o cliente ainda o confirma.
 - **Limites:** uma marca que é uma palavra comum («Nova») lê-se como marca, e larga-se com aviso quando esvazia. O corrector do §5.3 pode trocar o nome de uma categoria por uma palavra parecida da loja («roupa» por «roupão»). «36,37» sem espaço lê-se como decimal. Dois artigos na mesma frase («camisa azul e calça preta») juntam os filtros dos dois.
 
 ### 5.2 Números, moeda e restrições

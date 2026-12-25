@@ -8,8 +8,9 @@ o pedido do cliente filtra por ela. O que se le de cada frase, sem base, esta em
 from __future__ import annotations
 
 import unittest
+from types import SimpleNamespace
 
-from tests_produtos.test_indice import ComIndice, _Cliente, _envelope, consumidor, pesquisa
+from tests_produtos.test_indice import ComIndice, _agr, _Cliente, _envelope, consumidor, pesquisa
 
 from kamba_core.idx import lexico  # noqa: E402 — o `test_indice` poe o caminho
 
@@ -62,7 +63,7 @@ class TestFiltros(ComIndice):
         """A marca que nao esta no nome encontra-se, e nem o LG nem o telemovel da marca passam."""
         self.electrodomesticos()
         self.assertEqual(self.skus("Frigorífico Samsung até 500 mil"), (["frio-sam"], ()))
-        # Sem os filtros, a mesma frase trazia os quatro que cabem no preco.
+        # Sem os filtros, a mesma frase trazia os tres que cabem no preco.
         self.assertEqual(self.skus("Frigorífico Samsung até 500 mil", com_filtros=False)[0], ["frio-lg", "frio-sam", "tel-sam"])
 
     def test_o_que_esvazia_larga_se_pelo_que_menos_custa(self) -> None:
@@ -158,6 +159,48 @@ class TestFiltros(ComIndice):
         procura = self.procurar("camisa ate 4000 kz")
         self.assertEqual([linha["sku"] for linha, _ in procura.linhas], ["camisa-boa"])
         self.assertTrue(procura.casam)
+
+    def test_o_executor_filtra_so_com_a_pergunta(self) -> None:
+        """O criterio 2 pedia os filtros ao `retrieve`. A pergunta inteira basta: nada se perde.
+
+        Que o `retrieve` e a compra a mandam inteira prova-o o `test_filtros_da_pesquisa.py` do AGR.
+        """
+        self.electrodomesticos()
+        agr = _agr()
+        pedido = agr.esp.Pedido(
+            ctx=SimpleNamespace(tenant_id=self.loja),
+            args=agr.vendedor.ArgumentosDeSearchCatalog(query="Frigorífico Samsung até 500 mil"),
+            timeout_ms=2_000,
+            ligacao=self.conexao,
+        )
+        dados = agr.idx.executar(pedido, com_filtros=True).data
+        self.assertEqual([c["sku"] for c in dados["candidatos"]], ["frio-sam"])
+        self.assertNotIn("filtros_largados", dados)
+
+    def test_so_o_idx_ligado_responde_como_com_tudo_desligado(self) -> None:
+        """A flag no `idx` e nao no `agr`, seja qual for a ordem: a descricao ainda nao responde."""
+        self.produto("capacete", "Capacete", 9_000, "Uso: Bicicleta", descricao="Para bicicleta.", categoria="outra")
+        self.produto("camisa", "Camisa social", 5_000, "Cor: Azul", descricao="Camisa de algodão.")
+        self.produto("frio", "Frigorífico 300 L", 450_000, "Marca: Samsung")
+        for esgotados_no_fim in (False, True):
+            for texto, skus in (
+                ("quero comprar uma bicicleta", []),
+                ("quero comprar algodao", []),
+                ("quero comprar uma camisa", ["camisa"]),
+                ("quero comprar samsung", ["frio"]),
+            ):
+                with self.subTest(texto=texto, esgotados_no_fim=esgotados_no_fim):
+                    achados, _ = self.skus(texto, com_filtros=False, esgotados_no_fim=esgotados_no_fim)
+                    self.assertEqual(achados, skus)
+        self.assertEqual(self.skus("bicicleta")[0], ["capacete"])
+
+    def test_so_o_agr_ligado_ordena_como_sempre(self) -> None:
+        """Sem a ficha no indice a marca nao e filtro, e nada se anuncia como em falta."""
+        self.produto("frio-sam", "Frigorífico Samsung", 450_000, "Cor: Preto", com_ficha=False)
+        self.produto("frio-lg", "Frigorífico LG", 400_000, com_ficha=False)
+        procura = self.procurar("frigorifico samsung ate 500 mil")
+        self.assertEqual([linha["sku"] for linha, _ in procura.linhas], ["frio-sam", "frio-lg"])
+        self.assertEqual(procura.largados, ())
 
     def test_so_o_produto_da_o_mesmo_que_a_consulta_de_sempre(self) -> None:
         self.electrodomesticos()

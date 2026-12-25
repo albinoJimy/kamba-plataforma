@@ -766,7 +766,7 @@ services:
       # pergunta. Ligada so em staging, para medir; prod espera.
       KAMBA_ESGOTADOS_NO_FIM: ligada
       # KAM-386: a marca, a categoria e as caracteristicas do pedido filtram a pesquisa. Ligada so em
-      # staging, para medir; os textos sao proposta. O `idx` leva a mesma, e e quem se liga primeiro.
+      # staging, para medir; os textos sao proposta. O `idx` leva a mesma; a ordem nao importa.
       KAMBA_FILTROS_DA_PESQUISA: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
