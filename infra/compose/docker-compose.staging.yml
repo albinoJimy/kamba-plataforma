@@ -753,6 +753,9 @@ services:
       # KAM-433: a segunda pessoa confirma acima do limiar, e o aviso a ela. A do `com` e a
       # `COM_SEGUNDA_PESSOA`. Ligada so em staging, para medir; os textos sao proposta.
       KAMBA_SEGUNDA_PESSOA: ligada
+      # KAM-410: confirmar um pagamento no painel. A mesma flag no `onboarding-web`, que tem a pagina.
+      # Ligada so em staging; os textos sao proposta.
+      KAMBA_CONFIRMAR_NO_PAINEL: ligada
       # KAM-416: guardar em que ponto esta a venda no fim de cada turno. Ligada so em staging, para
       # medir. O cliente nao ve diferenca nenhuma: quem a le e o painel e a retoma, que ainda nao existem.
       KAMBA_ESTADO_DA_VENDA: ligada
@@ -1059,6 +1062,8 @@ services:
       # KAM-406: a preparacao das encomendas. A mesma flag no `onboarding-web` (a pagina) e
       # no `com-pagamentos` (o pagamento que a comeca).
       COM_PREPARACAO: "1"
+      # KAM-410: o painel do dia. A mesma flag no `onboarding-web`.
+      COM_PAINEL_DO_DIA: "1"
       # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       # KAM-398: o prazo para pagar por loja e por meio. A mesma flag no `agr` e no `onboarding-web`.
@@ -1292,6 +1297,9 @@ services:
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
       COM_PREPARACAO: "1"
+      # KAM-410: a pagina do dia; a mesma flag do `com`. E a do pagamento; a mesma do `agr`.
+      COM_PAINEL_DO_DIA: "1"
+      KAMBA_CONFIRMAR_NO_PAINEL: ligada
       # KAM-434: os avisos ao dono por receber, na pagina das encomendas; a mesma flag do `agr`.
       KAMBA_AVISOS_AO_DONO: ligada
       # KAM-433: a pagina da segunda pessoa; a mesma flag do `com`.

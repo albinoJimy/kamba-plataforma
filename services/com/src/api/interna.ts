@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: quarenta e quatro rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: quarenta e cinco rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -85,6 +85,7 @@ import * as moradas from "./moradas.ts";
 import * as levantamento from "./levantamento.ts";
 import * as loja from "./loja.ts";
 import * as preparacao from "./preparacao.ts";
+import * as dia from "./dia.ts";
 import * as screening from "./screening.ts";
 
 export type { DependenciasDaApi } from "./comum.ts";
@@ -147,7 +148,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As quarenta e quatro rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As quarenta e cinco rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -187,6 +188,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * claro e auditada (`../moradas/index.ts`). Sem a `COM_MORADA_DE_ENTREGA` a primeira responde 501.
  * **E as duas da ficha do produto** (KAM-388): lê-la e gravá-la (`../produtos/ficha.ts`).
  * Sem a `COM_FICHA_DO_PRODUTO` respondem 501.
+ * **E a do painel do dia** (KAM-410): as contagens e a fila da loja (`../dia/index.ts`). Sem a
+ * `COM_PAINEL_DO_DIA` responde 501.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -239,6 +242,7 @@ export const ROTAS = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/day-board",
 ] as const;
 
 /**
@@ -493,6 +497,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/order-address": moradas.moradaDaEncomenda,
   "/internal/product-details": catalogo.lerFicha,
   "/internal/save-product-details": catalogo.gravarFicha,
+  "/internal/day-board": dia.ler,
 };
 
 /**

@@ -54,6 +54,7 @@ import type {
   Resolucao,
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
+import type { EncomendaDoDia, LeitorDoDia, PainelDoDia } from "./dia.ts";
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
 import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
@@ -164,6 +165,15 @@ export interface Oferta {
   readonly versao: string;
 }
 
+/** Uma linha da encomenda, com o preço que o cliente aceitou. */
+export interface LinhaDaEncomenda {
+  readonly nome: string;
+  readonly qty: number;
+  readonly precoMinor: bigint | null;
+  /** O preço é o da linha inteira: o dono cotou-a (KAM-123). */
+  readonly cotada: boolean;
+}
+
 /** Uma encomenda, **sem telefone**: o contacto vai por `contactId`. */
 export interface Encomenda {
   readonly orderId: string;
@@ -173,6 +183,8 @@ export interface Encomenda {
   readonly currency: string;
   readonly criadoAt: string;
   readonly contactId: string;
+  /** As linhas (KAM-410). A lista não as mostra. */
+  readonly linhas?: readonly LinhaDaEncomenda[];
   /** O ponto onde o cliente levanta (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
   /** A zona e a taxa da entrega, já dentro do `totalMinor` (KAM-395). Ausente sem entrega. */
@@ -318,6 +330,15 @@ function oferta(bruto: Record<string, unknown>): Oferta {
   };
 }
 
+function linha(bruto: Record<string, unknown>): LinhaDaEncomenda {
+  return {
+    nome: String(bruto["nome"]),
+    qty: Number(bruto["qty"]),
+    precoMinor: minor(bruto["precoMinor"]),
+    cotada: bruto["origemPreco"] === "cotacao_dono",
+  };
+}
+
 function encomenda(bruto: Record<string, unknown>): Encomenda {
   const entrega = bruto["entrega"] as Record<string, unknown> | null | undefined;
   return {
@@ -328,6 +349,7 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     currency: String(bruto["currency"]),
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
+    ...(Array.isArray(bruto["linhas"]) ? { linhas: (bruto["linhas"] as Record<string, unknown>[]).map(linha) } : {}),
     ...(bruto["contactoAntesDePaga"] === true ? { contactoAntesDePaga: true as const } : {}),
     ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
     ...(typeof entrega === "object" && entrega !== null
@@ -408,7 +430,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * era dizer-lhe que acertou num identificador alheio.
  */
 export class ComercioPorHttp
-  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia
 {
   readonly #base: string;
   readonly #credencial: string;
@@ -602,6 +624,15 @@ export class ComercioPorHttp
         ? { conteudo_base64: Buffer.from(e.conteudo).toString("base64") }
         : { data: e.data, valor_kz: e.valorKz, referencia: e.referencia, outra: e.outra };
     return (await this.#chamar("/internal/import-bank-statement", tenantId, a, corpo)) as Resposta<ResultadoDoExtracto>;
+  }
+
+  /** O painel do dia (KAM-410). Ver o `./dia.ts`. */
+  async lerODia(tenantId: string, a: Actor): Promise<Resposta<PainelDoDia>> {
+    const r = await this.#chamar("/internal/day-board", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Omit<PainelDoDia, "fila"> & { fila: Record<string, unknown>[] };
+    const fila = v.fila.map((e) => ({ ...e, totalMinor: minor(e["totalMinor"]) ?? 0n }) as unknown as EncomendaDoDia);
+    return { tipo: "ok", valor: { ...v, fila } };
   }
 
   /** A preparação das encomendas (KAM-406). Ver o `./preparacao.ts`. */

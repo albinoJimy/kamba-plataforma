@@ -45,6 +45,7 @@ import {
   type NumeroDeixado,
   type Encomenda,
   type Oferta,
+  type LinhaDaEncomenda,
 } from "./comercio.ts";
 import { corpoDasDefinicoes, GUIAO_DAS_DEFINICOES } from "./definicoes.ts";
 
@@ -75,7 +76,7 @@ export function precoLegivel(o: Pick<Oferta, "precoTipo" | "precoMinor">): strin
   return o.precoTipo === "a_partir_de" ? `a partir de ${kz(o.precoMinor)}` : kz(o.precoMinor);
 }
 
-const NOMES_DOS_ESTADOS: Readonly<Record<string, string>> = {
+export const NOMES_DOS_ESTADOS: Readonly<Record<string, string>> = {
   criada: "Criada",
   aguarda_pagamento: "À espera de pagamento",
   pendente_confirmacao: "Por confirmar",
@@ -130,6 +131,9 @@ nav a{color:#0b5;font-weight:600;text-decoration:none}
 label{display:block;margin-top:8px}
 input,select,textarea,button{font-size:16px;padding:6px;max-width:100%}
 .aviso{color:#a40}
+.contagens{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.contagens .cartao{margin:0}
+.contagens strong{font-size:28px}
 table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #eee}
 </style>`;
@@ -150,11 +154,13 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   // KAM-433: o mesmo, com a página da segunda pessoa.
   const segunda =
     process.env["COM_SEGUNDA_PESSOA"]?.trim() === "1" ? '<a href="/painel/segunda-pessoa">Segunda pessoa</a>' : "";
+  // KAM-410: o mesmo, com a do dia, que vem primeiro.
+  const dia = process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? '<a href="/painel/dia">Hoje</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${segunda}${definicoes}
+<body><nav>${dia}<a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${segunda}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -397,6 +403,13 @@ export const AVISO_POR_DAR =
  * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
  * — auditada no COM — traz o telefone, mascarado. O `contactId` nunca aparece.
  */
+function parteDasLinhas(linhas: readonly LinhaDaEncomenda[]): string {
+  if (linhas.length === 0) return "";
+  const preco = (l: LinhaDaEncomenda): string =>
+    l.precoMinor === null ? "" : l.cotada ? `, ${kz(l.precoMinor)} no total` : `, ${kz(l.precoMinor)} cada`;
+  return `<h2>Artigos</h2><ul>${linhas.map((l) => `<li>${l.qty} × ${escapar(l.nome)}${escapar(preco(l))}</li>`).join("")}</ul>`;
+}
+
 export function paginaDaEncomenda(
   nonce: string,
   e: Encomenda,
@@ -426,7 +439,7 @@ ${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar =
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }
-  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDaMorada(e, morada)}${parteDoContacto}`);
+  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDasLinhas(e.linhas ?? [])}${parteDaMorada(e, morada)}${parteDoContacto}`);
 }
 
 /** A página das definições da loja (KAM-425). O corpo e o guião vêm do `./definicoes.ts`. */

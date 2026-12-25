@@ -1661,6 +1661,17 @@ noutro: esses continuam a levantar.
 
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
 
+**Confirmar um pagamento no painel (KAM-410, atrás de `KAMBA_CONFIRMAR_NO_PAINEL`, desligada; a mesma no `onboarding-web`).** O
+painel pede ao AGR por `POST /internal/painel/confirmar-pagamento` (`tls/pagamento_no_painel.py`), com a credencial dele e o tenant da
+sessão:
+
+- **A regra é a do WhatsApp**: a mesma porta, o mesmo leitor do valor e as mesmas funções da base, com os limites, a segunda pessoa e
+  a auditoria delas. A `manual_confirmations` guarda o canal no prefixo `painel.pagamento.` do `canal_msg_id`.
+- **O total nunca se diz**, nem na resposta nem na página do pagamento (KAM-403). A resposta leva códigos, e as frases são do painel.
+- **O mesmo pedido repetido não confirma duas vezes**: a chave é a mesma, e a resposta é o que ficou decidido.
+
+**Limites:** «não recebi» continua só no WhatsApp. O número do pedido e o valor dele vêem-se na fila e na página da encomenda.
+
 **Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
 pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):
 
@@ -2845,3 +2856,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
 | 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
+| 1.62 | 2026-12-25 | KAM-410 | §7-F: confirmar um pagamento no painel, com a regra do WhatsApp, atrás de flag desligada |

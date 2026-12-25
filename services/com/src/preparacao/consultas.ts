@@ -3,7 +3,7 @@
 import { clientePorAvisar, contactoVigente } from "../orders/consultas.ts";
 
 /** Uma encomenda que se pode preparar: paga, ou por pagar com numerário escolhido. A base repete-o. */
-const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
+export const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
         AND o.meio_pagamento IN ('numerario_loja', 'numerario_entrega')))`;
 
 /**

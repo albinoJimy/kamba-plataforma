@@ -28,6 +28,10 @@
  *     GET   /painel/preparacao      as encomendas a preparar (KAM-406); 404 com a flag
  *                                   desligada
  *     POST  /painel/preparacao      um passo da preparação — ver `./preparacao.ts`
+ *     GET   /painel/dia             as contagens do dia e o que espera pela loja (KAM-410);
+ *                                   404 com a flag desligada — ver `./dia.ts`
+ *           /painel/encomendas/:id/pagamento  confirmar um pagamento com a regra do
+ *                                   WhatsApp (KAM-410) — ver `./pagamento.ts`
  *           /painel/segunda-pessoa  quem dá a segunda confirmação dos pagamentos (KAM-433);
  *                                   404 com a flag desligada — ver `./segunda_pessoa.ts`
  */
@@ -35,8 +39,10 @@
 import { Hono } from "hono";
 
 import { rotasDasDevolucoes } from "./devolucoes.ts";
+import { rotasDoDia } from "./dia.ts";
 import { rotasDaImportacao } from "./importacao.ts";
 import type { RotaDoPainel } from "./metricas.ts";
+import { rotasDoPagamento } from "./pagamento.ts";
 import { rotasDosPontos } from "./pontos.ts";
 import { rotasDaPreparacao } from "./preparacao.ts";
 import { actor, contextoDoPainel, type OpcoesDoPainel } from "./rotas_comum.ts";
@@ -80,6 +86,8 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDaConta(app, contexto);
   rotasDaConversa(app, contexto);
   rotasDaSegundaPessoa(app, contexto);
+  rotasDoDia(app, contexto);
+  rotasDoPagamento(app, contexto);
 
   /** O que as rotas de outro ficheiro recebem daqui: a sessão já verificada, e as contagens. */
   const partilhadas = {

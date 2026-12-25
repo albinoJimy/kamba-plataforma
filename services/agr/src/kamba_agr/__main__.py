@@ -148,6 +148,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
+from .tls import pagamento_no_painel
 from .tls.estado_da_venda import GuardaDoEstadoDaVenda
 from .tls.registo_da_segunda import PortaComRegisto
 from .tls.retidos import PortaComRetidos
@@ -1547,6 +1548,16 @@ def main() -> int:
             *painel_social.rotas(
                 credencial=lambda: segredos.get(SEGREDO_DO_PAINEL),  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
                 painel=painel_do_social,
+            ),
+            # A confirmacao de um pagamento no painel do dono (KAM-410), pela porta do turno dele.
+            *pagamento_no_painel.rotas(
+                credencial=lambda: segredos.get(SEGREDO_DO_PAINEL),  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
+                painel=pagamento_no_painel.PagamentoNoPainel(
+                    portas_do_grafo["pagamentos_manuais"], ligar_para_accoes
+                )
+                if os.environ.get(pagamento_no_painel.VARIAVEL_DE_CONFIRMAR_NO_PAINEL, "") == "ligada"
+                else None,
+                aviso=lambda motivo: log.warn(outcome="pagamento_no_painel", error_code=motivo),
             ),
             # A quinta rota (KAM-195), com credencial propria: ver a nota do
             # `llm/screening.py`. Sem a credencial no cofre, responde 401.

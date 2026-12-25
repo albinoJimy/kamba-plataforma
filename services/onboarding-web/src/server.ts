@@ -136,6 +136,7 @@ import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
+import { pagamentoPeloAgr } from "./painel/pagamento.ts";
 import { socialPeloAgr } from "./painel/social.ts";
 import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
@@ -755,6 +756,13 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     devolucoes: process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? comercio : undefined,
     // KAM-406: a mesma do COM. Só «1» a liga.
     preparacao: process.env["COM_PREPARACAO"]?.trim() === "1" ? comercio : undefined,
+    // KAM-410: a mesma do COM. Só «1» a liga.
+    dia: process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? comercio : undefined,
+    // KAM-410: a mesma do AGR. Só «ligada» a liga, e só com o AGR montado, como a página Social.
+    pagamento:
+      process.env["KAMBA_CONFIRMAR_NO_PAINEL"]?.trim() === "ligada" && CONVERSA_MONTA
+        ? pagamentoPeloAgr({ agr: URL_DO_AGR, credencial: () => secrets.get("agr_painel_token") })
+        : undefined,
     // KAM-388: a mesma do COM. Só «1» a liga.
     ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
     // KAM-434: a mesma do AGR. Só «ligada» a liga.

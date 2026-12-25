@@ -71,6 +71,8 @@ items:
                   value: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
                 - name: "COM_MORADA_DE_ENTREGA"
                   value: "1"
+                - name: "COM_PAINEL_DO_DIA"
+                  value: "1"
                 - name: "COM_PONTOS_DE_LEVANTAMENTO"
                   value: "1"
                 - name: "COM_PREPARACAO"

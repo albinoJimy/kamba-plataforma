@@ -99,6 +99,13 @@ class TestArranque(unittest.TestCase):
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_PREPARACAO") for n in servicos}
         self.assertEqual(flags, dict.fromkeys(servicos, "1"))
 
+    def test_as_flags_do_painel_do_dia_sao_as_mesmas_nos_dois_lados(self):
+        """KAM-410: so no painel, a pagina do dia e a do pagamento respondem com uma recusa do outro servico."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_PAINEL_DO_DIA") for n in ("com", "onboarding-web")}
+        self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_CONFIRMAR_NO_PAINEL") for n in ("agr", "onboarding-web")}
+        self.assertEqual(flags, {"agr": "ligada", "onboarding-web": "ligada"})
+
     def test_a_flag_das_devolucoes_e_a_mesma_nos_dois_servicos_e_com_o_consumidor(self):
         """KAM-404: so no painel, a pagina recusa tudo; sem o consumidor, o dono decide e o caso nunca fecha."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_REEMBOLSOS_DO_DONO") for n in ("com", "onboarding-web")}
