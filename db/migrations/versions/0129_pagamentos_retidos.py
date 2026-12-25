@@ -44,6 +44,12 @@ de uma recusa, o dono ficava preso em `mesmo_confirmador`. A recusa passa a fech
 e a contar como `recusado` na situacao que o cliente ouve; troca-se em cada uma a linha dos motivos e
 mais nenhuma, sobre o corpo que a base tem.
 
+## Quem comprou com outra ficha
+
+As tres portas da confirmacao comparavam quem confirma com o contacto exacto da encomenda. Quem comprou
+com uma ficha que depois se fundiu na sua confirmava o proprio pagamento. Passam a ler a cadeia de
+`merged_into`, como a `0071`, e a `retido_decidir` tambem.
+
 ## O `downgrade`
 
 Larga as duas funcoes e a tabela, com as decisoes que la estiverem; o que elas produziram fica na
@@ -67,7 +73,34 @@ DECISOES = "platform.retained_payment_reviews"
 RETIDOS = "platform.pagamentos_retidos()"
 DECIDIR = "platform.retido_decidir(uuid, text, text, text)"
 #: O que se troca em cada funcao que ja existia: `(assinatura, antes, depois)`.
+#: Quem comprou, ou disse que pagou, com uma ficha que depois se fundiu noutra: a cadeia de
+#: `merged_into`, ate oito passos, como na `0071`. O `{actor}` e quem quer confirmar.
+COMPROU_COM_OUTRA_FICHA = """EXISTS (
+               WITH RECURSIVE cadeia(contacto, passos) AS (
+                 SELECT b.contacto, 0 FROM (
+                   SELECT v_cliente
+                   UNION ALL
+                   SELECT q.actor_contact_id FROM platform.manual_confirmations q
+                    WHERE q.charge_id = v_charge.id AND q.fase = 'declaracao_cliente') b(contacto)
+                 UNION ALL
+                 SELECT k.merged_into, c.passos + 1 FROM cadeia c
+                   JOIN platform.contacts k
+                     ON k.tenant_id = v_charge.tenant_id AND k.contact_id = c.contacto
+                  WHERE k.merged_into IS NOT NULL AND c.passos < 8)
+               SELECT 1 FROM cadeia c WHERE c.contacto = {actor})"""
+
+#: A comparacao com o contacto exacto: a da `0032`, e a da `0117` e da `0128`.
+O_CLIENTE_DA_0032 = "IF p_actor_contact_id = v_cliente THEN"
+O_CLIENTE = "IF p_actor_contact_id = v_cliente OR EXISTS ("
+E_FUNDIDO = f"IF {COMPROU_COM_OUTRA_FICHA.format(actor='p_actor_contact_id')} OR"
+
 TROCAS = (
+    (
+        "platform.manual_confirmar(uuid, uuid, text, bigint)",
+        O_CLIENTE_DA_0032, O_CLIENTE_DA_0032.replace("IF", E_FUNDIDO, 1),
+    ),
+    ("platform.numerario_receber(uuid, uuid, text, bigint)", O_CLIENTE, O_CLIENTE.replace("IF", E_FUNDIDO, 1)),
+    ("platform.pagamento_manual_receber(uuid, uuid, text, bigint)", O_CLIENTE, O_CLIENTE.replace("IF", E_FUNDIDO, 1)),
     (
         "platform.numerario_receber(uuid, uuid, text, bigint)",
         "r.motivo = 'silencio_do_dono'",
@@ -243,6 +276,11 @@ def _decidir() -> None:
                FOR SHARE;
             IF v_conf.ativo IS NOT TRUE
                OR v_retida.actor_contact_id IS NOT DISTINCT FROM v_cliente
+               OR __COMPROU__
+               -- A ficha de quem confirmou fundiu-se noutra: ja nao se sabe se e outra pessoa.
+               OR EXISTS (SELECT 1 FROM platform.contacts k
+                           WHERE k.tenant_id = v_charge.tenant_id
+                             AND k.contact_id = v_retida.actor_contact_id AND k.merged_into IS NOT NULL)
                OR (v_primeira IS NOT NULL AND NOT v_conf.pode_segunda_aprovacao)
                OR v_retida.valor_bate IS NOT TRUE
                OR (v_retida.valor_declarado_minor >= v_falta) IS NOT TRUE THEN
@@ -327,7 +365,7 @@ def _decidir() -> None:
             WHEN v_expirada THEN 'recusado_expirada'
             ELSE 'recusado' END;
         END $func$
-        """
+        """.replace("__COMPROU__", COMPROU_COM_OUTRA_FICHA.format(actor="v_retida.actor_contact_id"))
     )
     op.execute(
         f"COMMENT ON FUNCTION {DECIDIR} IS "
