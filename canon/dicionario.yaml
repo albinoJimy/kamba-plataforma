@@ -30383,6 +30383,7 @@ entradas:
       - "pago"
       - "falta_a_segunda_pessoa"
       - "recusado"
+      - "recusado_expirada"
       - "falta_outra_pessoa"
       - "sem_confirmador"
       - "fora_do_prazo"
