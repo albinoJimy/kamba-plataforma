@@ -399,6 +399,19 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.qual_das_opcoes"
 
+  # KAM-480: escreveu o nome do botao em vez de tocar. *Proposta* ao fundador; a primeira ja a leu.
+  - id: vendedor_toque_para_pedir
+    texto: "Para registar o pedido, toque numa destas opções."
+    accao_seguinte: "tocar na forma de pagamento, nos botões ou na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.toque_para_pedir"
+
+  - id: vendedor_toque_para_escolher
+    texto: "Para escolher, toque numa destas opções."
+    accao_seguinte: "tocar numa opção, nos botões ou na lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DAS_ESCOLHAS.toque_para_escolher"
+
   # KAM-409: a consulta das encomendas. Aprovados pelo fundador a 2026-12-24. Saem
   # so com KAMBA_CONSULTA_DA_ENCOMENDA=ligada (ligada no compose de staging), menos os dois
   # ultimos, que respondem a um toque num botao que ja esteja no ecra.

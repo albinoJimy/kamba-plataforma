@@ -265,6 +265,18 @@ class TestEscolher(ComMeios):
                 self.diz(dito)
                 self.assertEqual(self.com.encomendas, {})
                 self.assertEqual(self.titulos, esperados, self.texto)
+                self.assertEqual(self.texto, "Para registar o pedido, toque numa destas opções.")
+
+    def test_mudar_o_meio_por_escrito_nao_fala_em_registar(self) -> None:
+        """KAM-480: o pedido ja esta registado; o toque so muda a forma de pagamento."""
+        ids = self.encomendar("transferencia")
+        self.com.meios.remove("multicaixa_express")
+        self.toca(ids[1])
+        esperados = self.titulos
+        self.diz("numerário")
+        self.assertEqual(self.texto, "Para escolher, toque numa destas opções.")
+        self.assertEqual(self.titulos, esperados)
+        self.assertEqual(self.com.da_encomenda, "transferencia")
 
     def test_o_que_so_fala_de_um_meio_nao_e_a_resposta(self) -> None:
         """Achado da revisao: a pergunta fica no ecra, e engolia o que o cliente dizia a seguir."""

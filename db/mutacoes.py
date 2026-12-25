@@ -9887,6 +9887,17 @@ export const MOVER_MORADAS =""",
      "AND (h.estado = 'guardado'\n",
      "AND (h.estado = 'nunca'\n",
      "tests_entrada"),
+    # ------------------------------ KAM-487 (a mensagem devida ao cliente)
+    #
+    # `a mensagem devida: dispensa-a outra que chegou…` (consentimento.bd.test.ts).
+    ("mensagem devida: a passagem fechada nao a dispensa", "packages/core-ts/src/consentimento/consultas.ts",
+     "h.handoff_id = $4 AND h.status IN ('waiting', 'degraded')",
+     "h.handoff_id = $4",
+     "tests_outbound"),
+    ("mensagem devida: a propria linha conta como outra", "packages/core-ts/src/consentimento/consultas.ts",
+     "              AND m.idempotency_key <> $5 AND m.state",
+     "              AND $5::text IS NOT NULL AND m.state",
+     "tests_outbound"),
     # ------------------------------ KAM-482 (o contacto que se fundiu noutro)
     #
     # `test_o_aviso_vai_a_conversa_do_contacto_que_ficou`.

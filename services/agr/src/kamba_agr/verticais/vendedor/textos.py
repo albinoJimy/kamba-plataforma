@@ -397,6 +397,10 @@ TEXTOS_DAS_ESCOLHAS: Final = {
         "Quantas unidades quer deste artigo? Escolha na lista, ou escreva o número se quiser mais."
     ),
     "qual_das_opcoes": "Não percebi qual quer. Escolha uma destas opções.",
+    # KAM-480. O cliente escreveu o nome do botao e percebeu-se: falta so o toque, que e o que
+    # autoriza. *Proposta* ao fundador, a primeira ja lida por ele.
+    "toque_para_pedir": "Para registar o pedido, toque numa destas opções.",
+    "toque_para_escolher": "Para escolher, toque numa destas opções.",
 }
 
 #: KAM-388, aprovados pelo fundador a 2026-12-25. Saem com a flag `KAMBA_FICHA_DO_PRODUTO`.

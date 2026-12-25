@@ -143,7 +143,7 @@ _DECLARADAS: Final = (
     # KAM-383: o de entrada, com cinco opcoes, sai em lista; o do modo degradado, com tres, em botoes.
     Pergunta("menu", textos=("menu",)),
     Pergunta("retoma", textos=("o_que_fazer_agora",)),
-    Pergunta("repetida", textos=("qual_das_opcoes",)),
+    Pergunta("repetida", textos=("qual_das_opcoes", "toque_para_pedir", "toque_para_escolher")),
     Pergunta(
         "pedidos",
         LISTA,

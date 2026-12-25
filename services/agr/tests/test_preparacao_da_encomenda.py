@@ -430,6 +430,7 @@ class TestAConsulta(unittest.TestCase):
                 self.assertEqual(len(antes), 3)
                 c.diz(escrito)
                 self.assertEqual(tuple(b["id"] for b in c.botoes), antes)
+                self.assertIn("Para escolher, toque numa destas opções.", c.ecra)
                 self.assertEqual(c.deps.encomenda_a_pagar.escolhidas, [])
 
     def test_uma_frase_com_outro_assunto_nao_e_uma_saida(self) -> None:
