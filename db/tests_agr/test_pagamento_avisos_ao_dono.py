@@ -185,14 +185,16 @@ class _ComLoja(ComConfirmacaoManual):
 
 
 class TestORamoFeliz(_ComLoja):
-    def test_a_encomenda_nova_leva_numero_linhas_e_valor(self) -> None:
+    def test_a_encomenda_nova_leva_numero_e_linhas_sem_o_valor(self) -> None:
         evento = self.evento("order.created", self.encomenda)
         self.assertEqual(self.avisar(), ("dono", 1))
         [texto] = self.mensagens()
         self.assertIn(f"Novo pedido: {self.numero(self.encomenda)}", texto)
         self.assertIn("2 x Vestido azul", texto)
         self.assertIn("1 x Cinto", texto)
-        self.assertIn("Total: " + ad.kz_display(VALOR), texto)
+        # E o que o dono tem de ler no banco e escrever: dito aqui, copiava-se daqui.
+        self.assertNotIn(ad.kz_display(VALOR), texto)
+        self.assertNotIn("Kz", texto)
         self.assertIn("Ainda por pagar.", texto)
         self.assertEqual(self.estado(evento), ("enviado", "avisado"))
 
@@ -358,6 +360,7 @@ class TestJuntar(_ComLoja):
         self.assertEqual(self.avisar(), ("dono", 6))
         [texto] = self.mensagens()
         self.assertNotIn("Vestido azul", texto)
+        self.assertNotIn("Kz", texto)
         self.assertEqual(texto.count("por pagar."), 6)
 
 

@@ -1673,6 +1673,8 @@ pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o ass
   encomendas do painel, e sai quando o dono escrever ao assistente.
 - **O texto faz-se ao sair, com o estado desse momento.** Uma encomenda cancelada entretanto diz que o foi; um artigo reposto
   cala-se. Não leva o nome nem o contacto do cliente.
+- **O aviso de um pedido novo não diz o valor.** Para confirmar um pagamento manual o dono escreve o valor que viu no banco; dito
+  no aviso, copiava-se do aviso. O pagamento já confirmado continua a dizê-lo.
 - **O dono não ouve falar de um pagamento que ele próprio confirmou.**
 - **Um envio de que não se sabe se chegou não se repete**: fica `por_avisar`, e o painel mostra-o durante sete dias.
 
@@ -2845,3 +2847,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
 | 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
+| 1.62 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |

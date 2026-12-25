@@ -15,7 +15,9 @@ reentrega encontra a linha que ja la esta. **Nunca *template***, como nos outros
 (KAM-118 e KAM-368).
 
 O modo da conversa do cliente nao entra em decisao nenhuma daqui. O texto faz-se quando sai, com o
-estado de agora, e nao leva o nome nem o contacto do cliente.
+estado de agora, e nao leva o nome nem o contacto do cliente. **O aviso de um pedido novo nao diz o
+valor**: e o que o dono tem de ler no banco e escrever para confirmar o pagamento, e dito aqui
+copiava-se daqui (decisao do fundador de 2026-12-25).
 """
 
 from __future__ import annotations
@@ -109,11 +111,10 @@ POR_PAGAR: Final = ("criada", "aguarda_pagamento", "pendente_confirmacao")
 #: Os textos ao dono, aprovados pelo fundador a 2026-12-25 (KAM-480).
 TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     "encomenda": "Novo pedido: {numero}",
-    "encomenda_curta": "Novo pedido {numero}: {valor}, {pagamento}.",
+    "encomenda_curta": "Novo pedido {numero}: {pagamento}.",
     "encomenda_caida": "O pedido {numero} entrou, mas entretanto {porque}.",
     "artigo": "{qty} x {nome}",
     "mais_artigos": "e mais {n} linhas",
-    "total": "Total: {valor}",
     "paga": "Já está pago.",
     "por_pagar": "Ainda por pagar.",
     "paga_curta": "já pago",
@@ -247,10 +248,9 @@ def _bloco_da_encomenda(e: _Encomenda, *, paga: bool, curto: bool) -> str:
     t = TEXTOS_AO_DONO
     if e.estado in CAIDAS:
         return t["encomenda_caida"].format(numero=e.numero, porque=CAIDAS[e.estado])
-    valor = kz_display(e.total_minor)
     if curto:
         return t["encomenda_curta"].format(
-            numero=e.numero, valor=valor, pagamento=t["paga_curta" if paga else "por_pagar_curta"]
+            numero=e.numero, pagamento=t["paga_curta" if paga else "por_pagar_curta"]
         )
     linhas = [
         t["artigo"].format(qty=linha["qty"], nome=_nome(linha.get("nome") or linha["sku"]))
@@ -262,7 +262,6 @@ def _bloco_da_encomenda(e: _Encomenda, *, paga: bool, curto: bool) -> str:
         (
             t["encomenda"].format(numero=e.numero),
             *linhas,
-            t["total"].format(valor=valor),
             t["paga" if paga else "por_pagar"],
         )
     )
