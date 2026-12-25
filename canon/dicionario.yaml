@@ -30868,6 +30868,16 @@ entradas:
       - "search_catalog"
     variantes_literais: []
   - seccao: "3.128"
+    conceito: "Só parecidos"
+    canonico: "so_parecidos"
+    literais:
+      - "so_parecidos"
+    nomes:
+      - "so_parecidos"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.128"
     conceito: "Avisos ao cliente"
     canonico: "NADA_NESSE_PRECO, NADA_COM_TUDO"
     literais:
