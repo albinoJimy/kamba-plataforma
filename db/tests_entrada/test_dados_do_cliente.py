@@ -236,12 +236,16 @@ class TestApagar(ComDados):
 
     def test_acaba_o_prazo_das_imagens_que_o_cliente_mandou(self) -> None:
         """KAM-384. A purga da noite leva-as; largar so as observacoes nao lhes toca."""
+        canal = factories.canal(self.cursor, self.tenant)
+        self.cursor.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) VALUES (%s, %s, %s)",
+            (self.tenant, self.contacto, canal))
         self.cursor.execute(
             "INSERT INTO platform.media_assets (tenant_id, contact_id, conversation_id, wamid, media_id, classe, "
             " estado, retain_until) SELECT tenant_id, contact_id, id, 'wamid.' || id, 'm', 'media_imagem', 'pendente', "
             " now() + interval '90 days' FROM platform.conversations WHERE tenant_id = %s AND contact_id = %s",
             (self.tenant, self.contacto))
-        self.assertGreater(self.cursor.rowcount, 0)
+        self.assertEqual(self.cursor.rowcount, 1)
         por_acabar = (
             "SELECT count(*) FROM platform.media_assets WHERE tenant_id = %s AND contact_id = %s "
             " AND retain_until > now()", (self.tenant, self.contacto))
