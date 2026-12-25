@@ -305,6 +305,29 @@ class TestEntrega(ComConsumidorDePagamentos):
             ("paga", "payment.manual_confirmed", "sistema"), ("entregue", "entregue_pela_loja", "dono")])
         self.assertEqual(self.valor("preparations")["encomendas"], [])
 
+    def test_por_pagar_uma_entregue_corrige_se_sem_dizer_ao_cliente_e_volta_a_sair(self) -> None:
+        encomenda = self.por_pagar()
+        self.feito(encomenda, "em_transito", 0)
+        self.feito(encomenda, "entregue", 1, recebido_por="cliente")
+        self.assertEqual(self.recusa(encomenda, "em_transito", 2), "passo_errado")
+        avisos = self.avisos()
+        self.feito(encomenda, "falhada", 2, motivo="outro")
+        self.assertEqual((self.avisos(), self.estado(encomenda)), (avisos, "aguarda_pagamento"))
+        self.assertEqual([tuple(l)[:2] for l in self.registo(encomenda)][-1:], [("entregue", "falhada")])
+        # Ja nao esta entregue: pode expirar ou cancelar-se, ou voltar a sair.
+        self.feito(encomenda, "em_transito", 3)
+        self.assertEqual(len(self.avisos()), len(avisos) + 1)
+
+    def test_o_contacto_ve_se_ate_entregar_e_volta_com_a_correccao(self) -> None:
+        """KAM-401: em dinheiro ve-se antes de paga. Depois de entregue ja nao faz falta."""
+        encomenda = self.por_pagar()
+        ve = lambda: self.chamar("get-order", {"order_id": encomenda}, actor="dono")[1]["valor"].get("contactoAntesDePaga", False)  # noqa: E731
+        vistos = [ve()]
+        for entrega, resto in (("em_transito", {}), ("entregue", {"recebido_por": "cliente"}), ("falhada", {"motivo": "outro"})):
+            self.feito(encomenda, entrega, len(vistos) - 1, **resto)
+            vistos.append(ve())
+        self.assertEqual(vistos, [True, True, False, True])
+
     def test_numerario_pago_a_caminho_passa_a_em_entrega_e_segue(self) -> None:
         encomenda = self.por_pagar()
         self.feito(encomenda, "em_transito", 0)

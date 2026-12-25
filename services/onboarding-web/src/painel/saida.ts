@@ -143,12 +143,22 @@ export function blocoDaEntrega(e: EncomendaAPreparar): string {
     return `${cabeca}${prazo}${entregue(e, "Foi entregue", "A encomenda já foi entregue?")}${falhou}`;
   }
   if (x.estado === "falhada") return `${cabeca}${falhada(e, x)}`;
-  if (POR_PAGAR.includes(e.estado)) return `${cabeca}<p class="aviso">${COMO_CONFIRMAR}</p>`;
+  if (POR_PAGAR.includes(e.estado)) return `${cabeca}<p class="aviso">${COMO_CONFIRMAR}</p>${corrigir(e)}`;
   // O pagamento confirmou-se e a encomenda não o acompanhou: a loja fecha-a, sem outro aviso ao cliente.
   return e.estado === "paga"
     ? `${cabeca}${formulario(e, '<input type="hidden" name="recebido" value="cliente">', "entregue", "Fechar a encomenda", "A encomenda está entregue e paga. Fechá-la?")}`
     : cabeca;
 }
+
+/** Por pagar, «entregue» corrige-se: sem isto, um engano ou um cliente que não paga prendia a encomenda e o stock. */
+const corrigir = (e: EncomendaAPreparar): string =>
+  formulario(
+    e,
+    '<input type="hidden" name="motivo" value="outro">',
+    "falhada",
+    "Não ficou entregue, ou não foi paga",
+    "Marcou «entregue» por engano, ou o cliente não pagou? A encomenda volta a «Não se conseguiu entregar», e se não voltar a sair acaba por expirar. O Assistente não avisa o cliente: fale com ele. Quando expirar, o stock volta à loja: se o cliente ficou com os artigos, acerte-o.",
+  );
 
 function falhada(e: EncomendaAPreparar, x: EntregaDaEncomenda): string {
   const motivo = NOMES_DO_MOTIVO[x.motivo ?? ""] ?? "Outro motivo";
