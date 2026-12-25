@@ -322,7 +322,6 @@ class TestLigacaoDoArranque(unittest.TestCase):
                     **{p: portas[p] for p in ("jornada", "tradutor", "menu_de_entrada") if p in portas},
                 )
                 self.assertEqual(deps.menu_de_entrada, ligado)
-        self.assertIsNotNone(portas["estado_da_venda"])
 
     def test_a_tranca_renova_o_checkpointer_antes_de_se_tomar(self) -> None:
         """KAM-429: sem isto, um reinicio da base volta a custar um turno, calado."""

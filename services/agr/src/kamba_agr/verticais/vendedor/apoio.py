@@ -349,9 +349,6 @@ class Dependencias:
     #: cinco opcoes. Conta com a `jornada` e o `tradutor`, que le a resposta escrita. Desligada por
     #: omissao: os textos esperam pela aprovacao do fundador.
     menu_de_entrada: bool = False
-    #: KAM-416, para o KAM-383. `(tenant_id, conversation_id)` para o que diz a
-    #: `platform.estado_da_venda`, por uma leitura sincrona. `None` e a retoma sem ela.
-    estado_da_venda: Callable[[str, str], str | None] | None = None
     #: KAM-383. O registo por loja: `(tenant_id, acontecimento)`, um dos `ACONTECIMENTOS_DA_ENTRADA`.
     registar_entrada: Callable[[str, str], None] | None = None
 
@@ -375,7 +372,7 @@ ACONTECIMENTOS_DA_ENTRADA: Final = (
     "saudacao",
     "opcao_expirada",
     "linha_retirada",
-    *(f"{oque}_{como}" for oque in ("pedido", "carrinho", "estado") for como in ("por_prazo", "upstream")),
+    *(f"{oque}_{como}" for oque in ("pedido", "carrinho") for como in ("por_prazo", "upstream")),
 )
 
 

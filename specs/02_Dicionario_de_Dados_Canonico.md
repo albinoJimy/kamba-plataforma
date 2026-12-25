@@ -6271,15 +6271,15 @@ que deixou a meio, e, sem nada disso, um menu. Uma frase com um produto nunca pa
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Interruptor do menu de entrada | `KAMBA_MENU_DE_ENTRADA` | — | *proposta*. Só `ligada` o liga, no AGR; **desligado por omissão**. Só vale com as flags da jornada e do tradutor de escolhas, e **liga-se com a `KAMBA_ESTADO_DA_VENDA`** (§3.113): sem ela, a retoma pode pedir que pague a quem já disse que pagou |
+| Interruptor do menu de entrada | `KAMBA_MENU_DE_ENTRADA` | — | *proposta*. Só `ligada` o liga, no AGR; **desligado por omissão**. Só vale com as flags da jornada e do tradutor de escolhas, e **conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`** (§3.117): sem ela não se sabe quem já disse que pagou, e a retoma só oferece o carrinho |
 | Opções do menu de entrada | `menu:comprar`, `menu:procurar`, `menu:pedido`, `menu:loja`, `menu:humano` | — | *proposta*, os rótulos «Comprar produtos» e «Procurar um produto» incluídos. Saem numa lista (§3.35). As duas primeiras perguntam pelo produto e ficam na intenção `outro`; as outras três são as do modo degradado, com o mesmo destino |
-| Botão «Ver o menu» | `menu:ver` | — | *proposta*, o rótulo incluído. Vai na retoma, e mostra o menu sem apagar o carrinho nem o pedido |
+| Botão «Ver o menu» | `menu:ver` | — | *proposta*, o rótulo incluído. Vai na retoma, e mostra o menu sem apagar o carrinho nem o pedido. «Menu», escrito, vale o mesmo |
 | Botões da retoma | `pagar:{numero_publico}`, `cart:abrir:{cart_id}`, `cart:retomar:{saved_cart_id}` | — | Os que já existem (§3.96, §3.102, §3.103), com o mesmo destino. O pedido por pagar vem primeiro; com os dois, o carrinho toma o lugar do colega |
 | Prazo da retoma | `PRAZO_DA_RETOMA_S` = 1,5 | — | *proposta*, por calibrar. Quanto a saudação espera por cada leitura, todas ao mesmo tempo. Passado ele, sai o menu |
-| Registo da entrada | `outcome` = `entrada`, com `error_code` ∈ {`saudacao`, `opcao_expirada`, `linha_retirada`, `pedido_por_prazo`, `pedido_upstream`, `carrinho_por_prazo`, `carrinho_upstream`, `estado_por_prazo`, `estado_upstream`} | — | *proposta*. Lista fechada, por loja, sem texto do cliente. A `saudacao` é um acontecimento no registo, e **não uma décima intenção** (§3.31) |
+| Registo da entrada | `outcome` = `entrada`, com `error_code` ∈ {`saudacao`, `opcao_expirada`, `linha_retirada`, `pedido_por_prazo`, `pedido_upstream`, `carrinho_por_prazo`, `carrinho_upstream`} | — | *proposta*. Lista fechada, por loja, sem texto do cliente. A `saudacao` é um acontecimento no registo, e **não uma décima intenção** (§3.31) |
 
-**Um pedido não se oferece para pagar** se o prazo passou, se o pagamento já está em verificação ou se não se conseguiu saber em que
-ponto está a venda. Continua em «O meu pedido».
+**Um pedido só se oferece para pagar** se a situação da cobrança dele (§3.117) diz que falta pagar, e se o prazo não passou. A leitura da
+§3.113 não chega: fala da última coisa que o cliente fez, e uma pesquisa depois do «já paguei» apaga-a.
 
 ## 4. Itens que continuam por decidir
 

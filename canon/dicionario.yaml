@@ -30829,7 +30829,7 @@ entradas:
       - "KAMBA_MENU_DE_ENTRADA"
     nomes_nota:
       - "ligada"
-      - "KAMBA_ESTADO_DA_VENDA"
+      - "KAMBA_PAGAMENTOS_INCOMPLETOS"
     variantes_literais: []
   - seccao: "3.125"
     conceito: "Opções do menu de entrada"
@@ -30888,7 +30888,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.125"
     conceito: "Registo da entrada"
-    canonico: "outcome = entrada, com error_code ∈ {saudacao, opcao_expirada, linha_retirada, pedido_por_prazo, pedido_upstream, carrinho_por_prazo, carrinho_upstream, estado_por_prazo, estado_upstream}"
+    canonico: "outcome = entrada, com error_code ∈ {saudacao, opcao_expirada, linha_retirada, pedido_por_prazo, pedido_upstream, carrinho_por_prazo, carrinho_upstream}"
     literais:
       - "outcome"
       - "entrada"
@@ -30900,8 +30900,6 @@ entradas:
       - "pedido_upstream"
       - "carrinho_por_prazo"
       - "carrinho_upstream"
-      - "estado_por_prazo"
-      - "estado_upstream"
     nomes:
       - "outcome"
       - "entrada"
@@ -30913,8 +30911,6 @@ entradas:
       - "pedido_upstream"
       - "carrinho_por_prazo"
       - "carrinho_upstream"
-      - "estado_por_prazo"
-      - "estado_upstream"
     nomes_nota:
       - "saudacao"
     variantes_literais: []
@@ -35661,8 +35657,6 @@ dominios:
       - "pedido_upstream"
       - "carrinho_por_prazo"
       - "carrinho_upstream"
-      - "estado_por_prazo"
-      - "estado_upstream"
     seccao: "3.125"
     conceito: "Registo da entrada"
     so_no_registo: false

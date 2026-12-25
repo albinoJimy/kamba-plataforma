@@ -58,7 +58,7 @@ from .leitura import (
     sem_acento_minusculo,
 )
 from .linhas import toque_do_carrinho, toque_no_ponto
-from .menu import SO_DO_MENU, so_saudou
+from .menu import SO_DO_MENU, o_que_a_resposta_escolhe, so_saudou
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
 from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
@@ -256,6 +256,13 @@ def classify(deps: Dependencias):
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
+        if deps.menu_de_entrada and not botao and not estado.get("degradado"):
+            # KAM-383. Antes do «cancelar»: «não quero», a frente de um carrinho guardado, larga-o.
+            escolhidas = o_que_a_resposta_escolhe(_texto_do_turno(estado), aberta)
+            if len(escolhidas) == 1:
+                return await _escolhida(estado, escolhidas[0], "escrito")
+            if escolhidas:
+                return _repetir(estado, escolhidas, "ambigua")
         if quer_outro_produto(estado):
             # KAM-388. O `safe_reply` pede o que procura; o «quero 2» seguinte ja nao e deste.
             return {"intent": "outro", "ultima_oferta": None}

@@ -1,14 +1,14 @@
 """O menu de entrada e a retoma em `staging` (KAM-383): o que um «ola» responde, com nada a meio e com cada coisa a meio.
 
-Ferramenta de medicao, nao gate: reusa o guiao do G2 e as mensagens da `carrinho`, da `consulta` e da `estado_da_venda`.
+Ferramenta de medicao, nao gate: reusa o guiao do G2 e as mensagens da `carrinho` e da `consulta`.
 
-1. a flag do menu e a do estado da venda estao ligadas em cada Pod do AGR;
+1. a flag do menu e a dos pagamentos incompletos estao ligadas em cada Pod do AGR;
 2. sem nada a meio, um «ola» da a lista das cinco opcoes, e um produto escrito vai direito a pesquisa;
 3. cada opcao responde ao que diz, por toque e por escrito. A do colega nao se toca: abre uma passagem, e mede-a o G2;
 4. com um carrinho aberto, o «ola» oferece «Ver o carrinho»; «Ver o menu» mostra o menu e nao o apaga;
 5. com um pedido por pagar, oferece «Ver como pagar», que repete as instrucoes sem abrir outra cobranca;
 6. com o pedido e um carrinho, o pedido vem primeiro e o carrinho a seguir;
-7. depois do «ja paguei», o «ola» ja nao pede que pague.
+7. depois do «ja paguei» e de outra pesquisa, o «ola» ja nao pede que pague.
 
 Fica **uma encomenda sintetica** do `stg-carregador`, com uma unidade presa e o pagamento declarado, e o contacto dela. O
 dono da loja de ensaio pode receber o aviso. **Precisa de um ponto de levantamento activo**: o `levantamento` deixa-o ligado.
@@ -82,13 +82,15 @@ def com_o_que_ficou_a_meio(cliente):
     escrever(cliente, "cancelar")  # o carrinho: o pedido so se cancela com a referencia dele
     tocar_no_id(cliente, "pago:" + numero, "list_reply")
     exigir("o pagamento declarado", cobrancas(cliente).get(numero) == (1, 1), "nao ficou declarado")
+    # A pesquisa a meio muda o estado da venda (KAM-416), e o pagamento continua declarado.
+    escrever(cliente, "carregador")
     r = escrever(cliente, "ola")
-    exigir("quem disse que pagou nao le que pague", not ids_de(r, "pagar:") and "por pagar" not in r["texto"],
+    exigir("quem disse que pagou nao le que pague", do_menu(r) and "por pagar" not in r["texto"],
            "pediu o pagamento outra vez", reply_id=r["id"])
 
 
 def medir_o_menu():
-    for flag in ("KAMBA_MENU_DE_ENTRADA", "KAMBA_ESTADO_DA_VENDA"):
+    for flag in ("KAMBA_MENU_DE_ENTRADA", "KAMBA_PAGAMENTOS_INCOMPLETOS"):
         vistas = flags_dos_pods(flag)
         exigir("a " + flag, bool(vistas) and set(vistas) == {"ligada"}, "nao esta ligada em cada Pod", flags=vistas)
     novo = Cliente()

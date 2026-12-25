@@ -1379,12 +1379,14 @@ transcrição ainda não está ligada).
 escolhas).** Uma saudação sozinha recebe o que ficou a meio, ou uma lista de cinco opções. É o `vendedor/menu.py`, chamado pelo
 `safe_reply`, sem nó nem aresta novos. **Uma frase com um produto nunca passa por ele**, seja a primeira da conversa ou a décima.
 
-- **A retoma** lê ao mesmo tempo os pedidos por pagar, o carrinho guardado e o estado da venda, com 1,5 s para cada leitura. O pedido
-  vem primeiro, depois o carrinho, e «Ver o menu». Os botões são os que já existiam: quem os serve volta a ler tudo.
+- **A retoma** lê ao mesmo tempo os pedidos por pagar e o carrinho guardado, com 1,5 s para cada leitura. O pedido vem primeiro, depois
+  o carrinho, e «Ver o menu». Os botões são os que já existiam: quem os serve volta a ler tudo.
 - **Uma leitura que falha ou se atrasa** tira só a parte dela, fica no registo e tenta-se no «olá» seguinte. Se tudo faltar, sai o menu.
-- **Não se pede que pague** com o prazo passado, com o pagamento em verificação, ou sem se saber em que ponto está a venda.
+- **Só se pede que pague** quando a situação da cobrança (KAM-403) diz que falta pagar, e o prazo não passou. A leitura do KAM-416 não
+  chega: uma pesquisa depois do «já paguei» apaga-a. Por isso **conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`**; sem ela só se oferece o carrinho.
+- **A resposta escrita vale pelo toque**: «quero pagar», «sim», «não quero» (larga o carrinho guardado) e «menu». Com um pedido e um
+  carrinho, um «sim» pergunta qual dos dois.
 - **O texto livre escrito com o menu no ecrã** não vai ao modelo que lê escolhas: «arroz» é uma pesquisa, e não uma das cinco.
-- **Liga-se com a `KAMBA_ESTADO_DA_VENDA`.** Sem ela, quem já escreveu «já paguei» pode ler outra vez que tem um pedido por pagar.
 
 **Limites:** cada «olá» separado tem a sua resposta, e só os que chegam no mesmo turno dão uma; com o modelo em baixo fica o menu de
 três botões; e «Falar com um colega» sai da retoma quando há pedido e carrinho, e continua no menu.

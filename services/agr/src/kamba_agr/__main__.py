@@ -148,7 +148,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
-from .tls.estado_da_venda import GuardaDoEstadoDaVenda, ler as ler_o_estado_da_venda
+from .tls.estado_da_venda import GuardaDoEstadoDaVenda
 from .tls.registo_da_segunda import PortaComRegisto
 from .tls.retidos import PortaComRetidos
 from .tls.segunda_pessoa import PortaComSegundaPessoa
@@ -491,8 +491,8 @@ VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
 VARIAVEL_DO_ESTADO_DA_VENDA = "KAMBA_ESTADO_DA_VENDA"
 #: KAM-383. Uma saudacao recebe o pedido por pagar ou o carrinho que ficou a meio, e senao o menu das
 #: cinco opcoes: so `ligada` o liga, com a `VARIAVEL_DO_TRADUTOR`. Desligada por omissao: os textos
-#: esperam pela aprovacao do fundador. **Liga-se com a `VARIAVEL_DO_ESTADO_DA_VENDA`**: sem ela, a
-#: retoma nao sabe que o cliente ja disse que pagou, salvo com a `VARIAVEL_DOS_INCOMPLETOS`.
+#: esperam pela aprovacao do fundador. **Conta com a `VARIAVEL_DOS_INCOMPLETOS`**:
+#: sem ela nao se sabe quem ja disse que pagou, e a retoma so oferece o carrinho.
 VARIAVEL_DO_MENU_DE_ENTRADA = "KAMBA_MENU_DE_ENTRADA"
 
 #: KAM-433. Acima do limiar das duas pessoas, a segunda confirma pelo WhatsApp: so `ligada` o
@@ -607,16 +607,8 @@ def portas_da_entrada(log: Any, *, ligada: bool) -> dict[str, Any]:
     if not ligada:
         return {}
 
-    def estado_da_venda(tenant_id: str, conversation_id: str) -> str | None:
-        ligacao = ligar_para_leitura()
-        try:
-            return ler_o_estado_da_venda(ligacao, tenant_id, conversation_id)
-        finally:
-            ligacao.close()
-
     return {
         "menu_de_entrada": True,
-        "estado_da_venda": estado_da_venda,
         "registar_entrada": lambda tenant_id, oque: log.info(
             tenant_id=tenant_id, outcome="entrada", error_code=oque
         ),

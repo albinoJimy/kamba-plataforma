@@ -10,8 +10,10 @@ ha um pedido por pagar, ou um carrinho    a retoma, em botoes, e o «Ver o menu�
 nao ha nada, ou nao se conseguiu ler      o menu das cinco opcoes, em lista
 ```
 
-O estado da venda le-se so pela `platform.estado_da_venda` (KAM-416), pela porta `estado_da_venda`;
-o carrinho nao, porque quem pesquisa com ele aberto le-se la como quem pesquisa.
+**Em que ponto esta o pagamento di-lo o COM, cobranca a cobranca** (KAM-403), e nao a
+`platform.estado_da_venda` (KAM-416): essa fala da ultima coisa que o cliente fez, e quem disse
+«ja paguei» e a seguir pesquisou outro artigo le-se la como quem pesquisa. Sem a situacao da
+cobranca, o pedido nao se oferece.
 
 **Nada aqui cria, cancela ou paga**: os toques vao aos nos que ja os servem, que voltam a ler tudo.
 """
@@ -20,33 +22,36 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import re
 from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from ...escolhas import Opcao, traduzir
-from ...pagamento_por_concluir import EM_VERIFICACAO, TEXTOS_NA_CONSULTA, botoes
+from ...escolhas import Aberta, Opcao, frase_limpa, traduzir
+from ...pagamento_por_concluir import EM_PROCESSAMENTO, TEXTOS_NA_CONSULTA, botoes
 from ...saida import (
     OPCAO_COMPRAR,
     OPCAO_PROCURAR,
     OPCAO_VER_O_MENU,
     PREFIXO_DE_ABRIR,
+    PREFIXO_DE_PAGO,
     PREFIXO_DE_RETOMAR,
     PREFIXO_DE_RETOMAR_CARRINHO,
+    PREFIXO_DE_TENTAR,
+    PREFIXO_DO_RESTO,
     titulo_do_botao,
 )
 from ...validador.normalizacao import kz_display
 from .apoio import Dependencias, _botao_do_turno, _mensagens_deste_turno, registar_entrada
 from .degradado.textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
 from .encomendas import POR_PAGAR, ler_as_abertas, prazo_terminado
-from .estado_da_venda import PAGAMENTO_EM_VERIFICACAO
-from .guardado import ler_o_guardado, por_verificar
+from .guardado import ler_o_guardado, por_verificar, resposta_ao_lembrete
 from .leitura import _CORTESIA, e_saudacao, sem_acento_minusculo
 from .linhas import carrinho_vivo
 from .perguntas import PERGUNTAS
 from .textos import BOTAO_HUMANO, TEXTOS_DA_ENTRADA, TEXTOS_DO_CARRINHO
 
-#: Quanto a primeira resposta espera pelo que ficou a meio, com as tres leituras ao mesmo tempo.
+#: Quanto a primeira resposta espera pelo que ficou a meio, com as duas leituras ao mesmo tempo.
 #: *Proposta*, abaixo do tecto de cada uma no COM (2 s): passado ele, o cliente recebe o menu.
 PRAZO_DA_RETOMA_S: Final = 1.5
 
@@ -61,6 +66,15 @@ _DO_MENU: Final = (
     (OPCAO_LOJA, "detalhe_loja"),
     (OPCAO_HUMANO, "detalhe_humano"),
 )
+
+#: Os botoes da retoma que sao do pedido por pagar.
+_DO_PEDIDO: Final = (PREFIXO_DE_RETOMAR, PREFIXO_DE_TENTAR, PREFIXO_DO_RESTO, PREFIXO_DE_PAGO)
+_QUER_PAGAR: Final = re.compile(
+    r"^(?:(?:sim|ok|quero|queria|vou|posso|como|eu) )*(?:pagar|(?<=como )pago|(?<=como eu )pago)"
+    r"(?: (?:o|a|agora|ja|meu|minha|esse|essa|pedido|encomenda|por favor))*$"
+)
+#: Vale em qualquer turno, como o botao, que fica no ecra.
+_PEDE_O_MENU: Final = re.compile(r"^(?:(?:quero|mostra|mostre|ver|abrir) )*(?:o )?menu(?: (?:inicial|por favor))*$")
 
 _FALHOU: Final = object()
 
@@ -111,6 +125,36 @@ async def responder(
     return await _retoma(deps, estado, ola) or _menu(ola)
 
 
+def o_que_a_resposta_escolhe(texto: str, aberta: Aberta | None) -> tuple[Opcao, ...]:
+    """O que uma resposta escrita quer dizer, com a retoma no ecra: uma opcao, as que ficam em duvida, ou nada.
+
+    So o que as regras do KAM-458 nao leem no rotulo: «quero pagar», «sim», «não quero», «menu».
+    """
+    dito = frase_limpa(texto)
+    if _PEDE_O_MENU.match(dito):
+        return (_opcao(OPCAO_VER_O_MENU),)
+    opcoes = () if aberta is None else aberta.opcoes
+    if not any(o.id == OPCAO_VER_O_MENU for o in opcoes):
+        return ()
+    do_pedido = tuple(o for o in opcoes if o.id.startswith(_DO_PEDIDO))
+    do_carrinho = tuple(o for o in opcoes if o.id.startswith(PREFIXO_DE_RETOMAR_CARRINHO))
+    if _QUER_PAGAR.match(dito):
+        return do_pedido
+    resposta = resposta_ao_lembrete(texto)
+    if resposta is None:
+        return ()
+    if do_carrinho and not do_pedido:
+        return (_opcao(resposta + do_carrinho[0].id.removeprefix(PREFIXO_DE_RETOMAR_CARRINHO)),)
+    if resposta == PREFIXO_DE_RETOMAR_CARRINHO:
+        return tuple(o for o in opcoes if o.id not in (OPCAO_VER_O_MENU, BOTAO_HUMANO)) if do_pedido else ()
+    # «não quero» com as duas coisas: nao se adivinha qual. So com o pedido, segue o «cancelar».
+    return do_pedido + do_carrinho if do_carrinho else ()
+
+
+def _opcao(ident: str) -> Opcao:
+    return Opcao(ident, titulo_do_botao(ident))
+
+
 def _menu(ola: str = "") -> Resposta:
     opcoes = tuple(Opcao(i, titulo_do_botao(i), TEXTOS_DA_ENTRADA[d]) for i, d in _DO_MENU)
     _, lista = traduzir(PERGUNTAS["menu"], opcoes)
@@ -154,26 +198,25 @@ async def _por_pagar(deps: Dependencias, estado: Mapping[str, Any]) -> _Parte | 
     """O pedido por pagar mais recente, se ainda ha pagamento a fazer por ele."""
     if deps.encomendas_abertas is None:
         return None
-    lidas, passo = await asyncio.gather(
-        _no_prazo(deps, estado, "pedido", ler_as_abertas(deps, estado)), _passo(deps, estado)
-    )
+    lidas = await _no_prazo(deps, estado, "pedido", ler_as_abertas(deps, estado))
     if lidas is _FALHOU:
         return None
+    agora = datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC)
+    # So os que se sabe que estao por pagar: pedir o pagamento a quem ja disse que pagou, ou sem se
+    # saber, era pedir que pague duas vezes. Os outros continuam em «O meu pedido».
     por_pagar = [
         e
         for e in lidas
         if e.estado == POR_PAGAR
         and not prazo_terminado(e)
-        and not (e.pagamento is not None and e.pagamento.situacao == EM_VERIFICACAO)
+        and e.pagamento is not None
+        and (e.pagamento.situacao == EM_PROCESSAMENTO or e.pagamento.por_tentar(agora))
     ]
-    # O cliente ja disse que pagou, e a loja ainda nao respondeu: pedir-lhe que pague era pedir que
-    # pague duas vezes. Sem se saber o passo, cala-se pela mesma razao: o pedido continua no menu.
-    if not por_pagar or passo in (_FALHOU, PAGAMENTO_EM_VERIFICACAO):
+    if not por_pagar:
         return None
     pedido, *outros = por_pagar
     pagamento = pedido.pagamento
-    agora = datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC)
-    if pagamento is not None and pagamento.por_tentar(agora):
+    if pagamento.por_tentar(agora):
         # KAM-403: a loja recusou, recebeu uma parte, ou nao respondeu. A frase e os botoes sao os
         # da consulta, que diz a quem pode ja ter pago que nao pague outra vez.
         linhas = (
@@ -186,18 +229,9 @@ async def _por_pagar(deps: Dependencias, estado: Mapping[str, Any]) -> _Parte | 
         total = "" if pedido.total_minor is None else kz_display(pedido.total_minor)
         linhas = (TEXTOS_DA_ENTRADA[qual].format(numero=pedido.numero_publico, total=total),)
         ids = (f"{PREFIXO_DE_RETOMAR}{pedido.numero_publico}",)
-    if outros:
+    if outros and deps.consulta_da_encomenda:
         linhas += (TEXTOS_DA_ENTRADA["outros_por_pagar"],)
     return _Parte(linhas, ids)
-
-
-async def _passo(deps: Dependencias, estado: Mapping[str, Any]) -> Any:
-    if deps.estado_da_venda is None:
-        return None
-    leitura = asyncio.to_thread(
-        deps.estado_da_venda, str(estado["tenant_id"]), str(estado["conversation_id"])
-    )
-    return await _no_prazo(deps, estado, "estado", leitura)
 
 
 async def _carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> _Parte | None:
@@ -226,4 +260,4 @@ def _quantos(carrinho: Mapping[str, Any]) -> str:
     return TEXTOS_DA_ENTRADA["carrinho"].format(quantos=quantos)
 
 
-__all__ = ["PRAZO_DA_RETOMA_S", "SO_DO_MENU", "Resposta", "responder", "so_saudou"]
+__all__ = ["PRAZO_DA_RETOMA_S", "SO_DO_MENU", "Resposta", "o_que_a_resposta_escolhe", "responder", "so_saudou"]

@@ -10208,13 +10208,13 @@ export const MOVER_MORADAS =""",
      "tests_entrada"),
     # `test_quem_ja_disse_que_pagou_nao_e_mandado_pagar`.
     ("menu: manda pagar a quem ja disse que pagou", MENU_NO_AGR,
-     "passo in (_FALHOU, PAGAMENTO_EM_VERIFICACAO)",
-     "passo in (_FALHOU,)",
+     "        and (e.pagamento.situacao == EM_PROCESSAMENTO or e.pagamento.por_tentar(agora))\n",
+     "",
      AGR_UNIT),
-    # `test_sem_se_saber_o_estado_nao_se_manda_pagar`.
-    ("menu: manda pagar sem saber em que ponto esta a venda", MENU_NO_AGR,
-     "passo in (_FALHOU, PAGAMENTO_EM_VERIFICACAO)",
-     "passo in (PAGAMENTO_EM_VERIFICACAO,)",
+    # `test_nao_quero_larga_o_carrinho_guardado`.
+    ("menu: o nao quero deixa o carrinho guardado", MENU_NO_AGR,
+     "    if do_carrinho and not do_pedido:\n",
+     "    if False:\n",
      AGR_UNIT),
     # `test_5_um_pedido_expirado_nao_se_oferece`.
     ("menu: oferece um pedido com o prazo passado", MENU_NO_AGR,
@@ -11960,8 +11960,9 @@ MODULOS_DO_AGR_UNIT = (
     "test_estado_da_venda",
     # KAM-388: idem, para as mutacoes `ficha:` do AGR.
     "test_ficha_do_produto",
-    # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
+    # KAM-383: idem, para as mutacoes `menu:`.
     "test_menu_de_entrada",
+    # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
     "test_ponto_de_levantamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",

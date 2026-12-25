@@ -391,7 +391,7 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-383: o menu de entrada e a retoma do que ficou a meio. Falta medir em `staging`, aprovar os
-      textos e a ordem do fundador para produção. Liga-se com a `KAMBA_ESTADO_DA_VENDA`.
+      textos e a ordem do fundador para produção. Conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
     credor: KAM-383
   - eixo: variavel
     nomes:

@@ -30,6 +30,7 @@ COLEGA, VER = "falar_com_humano", "menu:ver"
 
 
 def aberta(numero: str = "K7Q2M9XA", estado: str = "aguarda_pagamento", **mais: Any) -> EncomendaAberta:
+    mais.setdefault("pagamento", pagamento(ppc.EM_PROCESSAMENTO))
     return EncomendaAberta(f"id-{numero}", numero, estado, mais.pop("total_minor", 2_450_000), **mais)
 
 
@@ -51,7 +52,7 @@ class Encomendas:
 
 class ComMenu(ComCarrinhoGuardado):
     def nova_conversa(self, produtos: Any, **portas: Any) -> None:
-        self.encomendas, self.contadas, self.passo = Encomendas(), [], None
+        self.encomendas, self.contadas = Encomendas(), []
         self.modelo: list[str] = []
         ligadas = {
             "tradutor": True,
@@ -59,7 +60,6 @@ class ComMenu(ComCarrinhoGuardado):
             "consulta_da_encomenda": True,
             "opcoes_abertas": self._no_ecra,
             "encomendas_abertas": self.encomendas,
-            "estado_da_venda": lambda *_: self.passo,
             "registar_entrada": lambda _tenant, oque: self.registados.append(oque),
             "registar_escolha": lambda _tenant, oque: self.contadas.append(oque),
             "classificador": lambda texto: self.modelo.append(texto) or "outro",
@@ -333,30 +333,80 @@ class TestARetoma(ComMenu):
                 self.diz("olá")
                 self.assertIn(VER, self.ids)
 
+    def test_menu_escrito_vale_em_qualquer_turno(self) -> None:
+        for antes in ("olá", "tem camisa azul?"):
+            for frase in ("menu", "ver o menu", "quero ver o menu"):
+                with self.subTest(antes=antes, frase=frase):
+                    self.diz(antes)
+                    self.diz(frase)
+                    self.e_o_menu()
+
+    def test_sem_a_consulta_nao_se_promete_a_lista_dos_pedidos(self) -> None:
+        self.nova_conversa(_loja(), consulta_da_encomenda=False)
+        self.encomendas.lidas = (aberta(), aberta("12345KZS"))
+        self.diz("olá")
+        self.assertEqual(self.ids[0], "pagar:K7Q2M9XA")
+        self.assertNotIn(T["outros_por_pagar"], self.texto)
+
     def test_ver_como_pagar_escrito_vale_pelo_toque(self) -> None:
         self.encomendas.lidas = (aberta(),)
         self.diz("olá")
         self.assertEqual(self.diz("ver como pagar")["botao"], "pagar:K7Q2M9XA")
 
     def test_quem_ja_disse_que_pagou_nao_e_mandado_pagar(self) -> None:
-        self.encomendas.lidas = (aberta(),)
-        self.passo = "pagamento_em_verificacao"
+        """Nem sem se saber: sem a `KAMBA_PAGAMENTOS_INCOMPLETOS` o COM nao diz a situacao da cobranca."""
+        for sabido in (pagamento(ppc.EM_VERIFICACAO), None):
+            with self.subTest(sabido=sabido is not None):
+                self.encomendas.lidas = (aberta(pagamento=sabido),)
+                self.diz("tem camisa azul?")
+                self.diz("olá")
+                self.e_o_menu()
+
+    def test_com_um_em_verificacao_o_outro_oferece_se(self) -> None:
+        self.encomendas.lidas = (aberta(pagamento=pagamento(ppc.EM_VERIFICACAO)), aberta("12345KZS"))
         self.diz("olá")
-        self.e_o_menu()
-        self.passo = None
-        self.encomendas.lidas = (aberta(pagamento=pagamento(ppc.EM_VERIFICACAO)),)
+        self.assertEqual(self.ids[0], "pagar:12345KZS")
+        self.assertNotIn("K7Q2M9XA", self.texto)
+
+    def test_quero_pagar_vale_pelo_toque(self) -> None:
+        self.encomendas.lidas = (aberta(),)
+        for frase in ("quero pagar", "pagar", "sim", "como pago?", "pagar o pedido"):
+            with self.subTest(frase):
+                self.diz("olá")
+                self.assertEqual(self.diz(frase)["botao"], "pagar:K7Q2M9XA")
+        self.guardar()
+        self.diz("olá")
+        self.assertEqual(self.diz("quero pagar")["botao"], "pagar:K7Q2M9XA")
+        self.diz("olá")
+        self.assertNotEqual(self.diz("já pago").get("botao"), "pagar:K7Q2M9XA", "pode querer dizer que ja pagou")
+
+    def test_sim_abre_o_carrinho_guardado(self) -> None:
+        for frase in ("sim", "confirmar", "quero"):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                self.guardar()
+                self.diz("olá")
+                self.diz(frase)
+                self.assertIn("Total: 35 501 Kz", self.texto)
+
+    def test_nao_quero_larga_o_carrinho_guardado(self) -> None:
+        self.guardar()
+        self.diz("olá")
+        self.diz("não quero")
+        self.assertEqual(self.com.estados(), ["largado"])
         self.diz("olá")
         self.e_o_menu()
 
-    def test_sem_se_saber_o_estado_nao_se_manda_pagar(self) -> None:
-        def cai(*_: str) -> str:
-            raise OSError
-
-        self.nova_conversa(_loja(), estado_da_venda=cai)
-        self.encomendas.lidas = (aberta(),)
-        self.diz("olá")
-        self.e_o_menu()
-        self.assertEqual(self.registados, ["saudacao", "estado_upstream"])
+    def test_com_as_duas_coisas_pergunta_qual(self) -> None:
+        for frase in ("sim", "não quero"):
+            with self.subTest(frase):
+                self.nova_conversa(_loja())
+                ver = self.guardar()
+                self.encomendas.lidas = (aberta(),)
+                self.diz("olá")
+                self.diz(frase)
+                self.assertEqual(self.ids, ["pagar:K7Q2M9XA", ver])
+                self.assertEqual(self.com.estados(), ["aberto"])
 
     def test_um_pagamento_que_nao_fechou_leva_a_frase_e_o_botao_dele(self) -> None:
         for situacao, ids in (
