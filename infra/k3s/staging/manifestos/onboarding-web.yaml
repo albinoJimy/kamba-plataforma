@@ -80,6 +80,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AMBIENTE"
                   value: "staging"
+                - name: "KAMBA_AVISOS_AO_DONO"
+                  value: "ligada"
                 - name: "KAMBA_CARRINHO_GUARDADO"
                   value: "ligada"
                 - name: "KAMBA_DEFINICOES_DA_LOJA"

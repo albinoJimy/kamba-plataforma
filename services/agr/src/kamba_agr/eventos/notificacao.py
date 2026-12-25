@@ -6,20 +6,18 @@ dois — e as duas notificacoes **nao partilham caminho nenhum**:
 | Destinatario | Porta | Canal | Credor da implementacao |
 |---|---|---|---|
 | cliente | `PortaDeNotificacao` | WhatsApp, pelo Outbound (janela ou *template*) | KAM-015 e KAM-024 |
-| dono | `PortaDeAvisoAoDono` | painel/e-mail do Chatwoot, pelo HND | KAM-019 e KAM-115 |
+| dono | `PortaDeAvisoAoDono` | a conversa do proprio dono, e o painel | KAM-434 (`ao_dono.py`) |
 
 ## Porque e que sao duas portas e nao uma com um argumento
 
-Porque a propriedade do criterio 7 e precisamente «a notificacao ao **dono**
-nunca usa o numero da propria loja» (`docs/tecnica/01` §11.4 regra 2), e com uma
-porta so essa propriedade era uma condicao dentro de uma funcao — isto e, uma
-linha que um dia alguem muda sem saber o que esta a mudar. Com duas, o aviso ao
-dono **nao tem** como chegar ao Outbound: ha um teste que lhe poe um espiao e
-exige zero chamadas.
+Porque um aviso ao dono nunca pode sair na conversa de um cliente, nem um *template* chegar ao
+dono. Com uma porta so, as duas coisas eram uma condicao dentro de uma funcao; com duas, o aviso
+ao dono **nao tem** como chegar a porta do cliente, e ha um teste que lhe poe um espiao e exige
+zero chamadas.
 
-A razao para a regra e a de sempre: o numero da loja e um canal de atendimento
-ao cliente, e uma mensagem do negocio para si mesmo gastava janela e debito e
-aparecia na conversa dos clientes.
+O criterio 7 do KAM-038 escolhia para o dono o painel e o e-mail do Chatwoot. Desde o KAM-226 e o
+KAM-318 a loja fala com o dono na conversa **dele**, com a janela que ele abriu, e o KAM-434 usa
+esse caminho. O e-mail das falhas de canal continua a ser do KAM-115.
 
 ## A decisao janela/*template* nao e daqui, e isso esta no criterio
 
@@ -69,14 +67,17 @@ from ..escolhas import Opcao, Pergunta, traduzir
 from ..metricas import METRICA_EVT_NOTIFICACOES, MetricasDoAgr
 from ..saida import titulo_do_botao
 from .desfechos import DESFECHOS_DA_NOTIFICACAO, DESFECHO_QUE_ALERTA
+from .envelope import Envelope
 
 #: As duas `accao` da chave `consumer:event_id:accao` (dicionario §3.33).
 ACCAO_AO_CLIENTE: Final = "notificar_cliente"
 ACCAO_AO_DONO: Final = "notificar_dono"
 
-#: O desfecho de um aviso ao dono. Um so, porque nao ha janela nem *template*
-#: num painel: o HND aceita ou levanta.
+#: Um aviso ao dono que saiu, e um que ficou por dar (KAM-434). So o primeiro diz que o dono foi
+#: avisado.
 DESFECHO_DO_DONO: Final = "dono"
+DESFECHO_DO_DONO_PENDENTE: Final = "dono_pendente"
+DESFECHOS_DO_DONO: Final = (DESFECHO_DO_DONO, DESFECHO_DO_DONO_PENDENTE)
 
 
 class NotificacaoSemTemplateError(ValueError):
@@ -194,15 +195,23 @@ class PortaDeNotificacao(Protocol):
 
 
 class PortaDeAvisoAoDono(Protocol):
-    """O HND, para o aviso ao dono (KAM-019, painel/e-mail do Chatwoot).
+    """O aviso ao dono (KAM-434, `ao_dono.AvisosAoDono`).
 
     **Nao tem `contact_id` nem `conversation_id` de cliente, e e isso que a
-    torna segura**: o que o dono precisa de saber e que algo aconteceu no seu
-    *tenant*, e o `motivo` e de lista fechada. Sem campos de conversa, nao ha
-    por onde esta porta cair no canal do cliente.
+    torna segura**: sem campos de conversa, nao ha por onde esta porta cair no
+    canal do cliente.
     """
 
-    def avisar(self, *, tenant_id: str, motivo: str, chave: str) -> None: ...
+    def guardar(self, *, consumidor: str, envelope: Envelope) -> None:
+        """Deixa o aviso por dar, em transaccao propria, antes de o evento se consumir."""
+        ...
+
+    def avisar(self, *, bd: Any, tenant_id: str, tentativa: int) -> tuple[str, int]:
+        """Da o que estiver por dar, na transaccao do consumo: o desfecho, e quantos avisos.
+
+        Levanta `Adiar` se for melhor esperar pelos seguintes.
+        """
+        ...
 
 
 class OutboundPorLigar:
@@ -228,19 +237,18 @@ class OutboundPorLigar:
 
 
 class HndPorLigar:
-    """A porta do dono, por ligar. KAM-019 entrega o provedor.
+    """A porta do dono com a `KAMBA_AVISOS_AO_DONO` desligada: o dono nao e avisado, e nada se conta.
 
-    **Nao levanta**, pela razao do `_hnd_por_ligar` do `__main__.py`: o criterio
-    7 mede **por onde** o aviso sai, e a parte que este ticket entrega e a
-    escolha do canal. Levantar fazia o evento repetir-se seis vezes e cair na
-    DLQ por o painel ainda nao estar ligado, o que e um alarme sobre um ticket e
-    nao sobre um sistema.
+    **Nao levanta**: o evento repetia-se seis vezes e caia na DLQ por uma flag desligada.
     """
 
     __slots__ = ()
 
-    def avisar(self, *, tenant_id: str, motivo: str, chave: str) -> None:
+    def guardar(self, *, consumidor: str, envelope: Envelope) -> None:
         return None
+
+    def avisar(self, *, bd: Any, tenant_id: str, tentativa: int) -> tuple[str, int]:
+        return DESFECHO_DO_DONO_PENDENTE, 0
 
 
 def chave_da_accao(consumidor: str, event_id: str, accao: str, supressoes: int = 0) -> str:
@@ -296,7 +304,7 @@ class Notificador:
             notificacao=notificacao,
             chave=chave_da_accao(consumidor, event_id, ACCAO_AO_CLIENTE, supressoes),
         )
-        if desfecho not in DESFECHOS_DA_NOTIFICACAO or desfecho == DESFECHO_DO_DONO:
+        if desfecho not in DESFECHOS_DA_NOTIFICACAO or desfecho in DESFECHOS_DO_DONO:
             # Uma porta que devolva outra coisa e uma porta que nao satisfaz o
             # contrato, e deixar passar punha uma etiqueta fora da lista fechada
             # a levantar `EtiquetaInvalida` **dentro** do consumo — isto e, um
@@ -314,17 +322,15 @@ class Notificador:
             raise NotificacaoNaoEntregue(DESFECHO_QUE_ALERTA)
         return desfecho
 
-    def ao_dono(
-        self, *, consumidor: str, event_id: str, tenant_id: str, motivo: str
-    ) -> str:
-        """Avisa o dono pelo HND. **Nunca toca na porta do cliente.**"""
-        self._dono.avisar(
-            tenant_id=tenant_id,
-            motivo=motivo,
-            chave=chave_da_accao(consumidor, event_id, ACCAO_AO_DONO),
-        )
-        self._contar(DESFECHO_DO_DONO)
-        return DESFECHO_DO_DONO
+    def registar_para_o_dono(self, *, consumidor: str, envelope: Envelope) -> None:
+        self._dono.guardar(consumidor=consumidor, envelope=envelope)
+
+    def ao_dono(self, *, bd: Any, tenant_id: str, tentativa: int) -> str:
+        """Avisa o dono, e conta so o que saiu. **Nunca toca na porta do cliente.**"""
+        desfecho, quantos = self._dono.avisar(bd=bd, tenant_id=tenant_id, tentativa=tentativa)
+        for _ in range(quantos):
+            self._contar(desfecho)
+        return desfecho
 
     def _contar(self, desfecho: str) -> None:
         if self._metricas is not None:

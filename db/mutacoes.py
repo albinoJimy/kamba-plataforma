@@ -728,6 +728,7 @@ REV76 = "db/migrations/versions/0076_template_da_resposta.py"
 AG_SAIDA = "services/agr/src/kamba_agr/saida.py"
 AG_TURNO = "services/agr/src/kamba_agr/turno.py"
 RESPOSTA_EFEITO = "packages/core-ts/src/resposta/efeito.ts"
+RESPOSTA_SQL = "packages/core-ts/src/resposta/sql.ts"
 RESPOSTA_ENVIO = "packages/core-ts/src/resposta/envio.ts"
 RESPOSTA_CONTRATO = "packages/core-ts/src/resposta/contrato.ts"
 RESPOSTA_CREDENCIAL = "packages/core-ts/src/resposta/credencial.ts"
@@ -799,6 +800,7 @@ AG_EVT_SUBSCRICOES = "services/agr/src/kamba_agr/eventos/subscricoes.py"
 AG_EVT_CONSUMO = "services/agr/src/kamba_agr/eventos/consumo.py"
 AG_EVT_DLQ = "services/agr/src/kamba_agr/eventos/dlq.py"
 AG_EVT_NOTIFICACAO = "services/agr/src/kamba_agr/eventos/notificacao.py"
+AVISOS_AO_DONO = "services/agr/src/kamba_agr/eventos/ao_dono.py"
 AG_EVT_HANDLERS = "services/agr/src/kamba_agr/eventos/handlers.py"
 AG_EVT_TURNOS = "services/agr/src/kamba_agr/eventos/turnos.py"
 AG_EVT_DESFECHOS = "services/agr/src/kamba_agr/eventos/desfechos.py"
@@ -7055,14 +7057,52 @@ MUTACOES = [
     # O criterio 6 pede «nao envia **e alerta**»: a mensagem que nao saiu passa a
     # nao deixar rasto nenhum.
     ('eventos_agr: o aviso ao dono passa pela porta do cliente', AG_EVT_NOTIFICACAO,
-     "        self._dono.avisar(\n            tenant_id=tenant_id,\n            motivo=motivo,",
-     "        self._cliente.notificar(\n            tenant_id=tenant_id,\n"
-     "            notificacao=Notificacao(\n                contact_id=motivo,\n"
-     "                conversation_id=motivo,\n                texto=motivo,\n"
-     "                template=motivo,\n            ),\n"
-     "            chave=chave_da_accao(consumidor, event_id, ACCAO_AO_CLIENTE),\n        )\n"
-     "        self._dono.avisar(\n            tenant_id=tenant_id,\n            motivo=motivo,",
+     "        desfecho, quantos = self._dono.avisar(bd=bd, tenant_id=tenant_id, tentativa=tentativa)\n",
+     "        self._cliente.notificar(tenant_id=tenant_id, notificacao=None, chave='')\n"
+     "        desfecho, quantos = self._dono.avisar(bd=bd, tenant_id=tenant_id, tentativa=tentativa)\n",
      AGR_UNIT),
+    # KAM-434: os avisos ao dono.
+    ('avisos ao dono: a metrica volta a contar o que nao saiu', AG_EVT_NOTIFICACAO,
+     "        for _ in range(quantos):\n            self._contar(desfecho)\n        return desfecho",
+     "        for _ in range(quantos):\n            self._contar(DESFECHO_DO_DONO)\n        return desfecho", AGR_UNIT),
+    ('avisos ao dono: a conversa num colega volta a calar o dono', AG_EVT_CONSUMO,
+     "                if handlers.DESTINATARIO_DONO in consumidor.notifica:\n                    avisar_o_dono(_bd)\n",
+     "                if False:\n                    avisar_o_dono(_bd)\n", AGR_UNIT),
+    ('avisos ao dono: juntar avisos faz esperar quem fala com o cliente', AG_EVT_CONSUMO,
+     "tentativa=tentativa if espera else TENTATIVAS,", "tentativa=tentativa,", AGR_UNIT),
+    ('avisos ao dono: saem sem a flag', AG_EVT_NOTIFICACAO,
+     "        self._dono = HndPorLigar() if dono is None else dono\n",
+     "        self._dono = self._cliente if dono is None else dono\n", AGR_UNIT),
+    ('avisos ao dono: a mensagem de um cliente liberta-os', AVISOS_AO_DONO,
+     "        if getattr(invocacao, \"persona\", None) != PERSONA_DONO:\n", "        if False:\n", AGR_UNIT),
+    ('avisos ao dono: duas entregas ao mesmo tempo mandam duas mensagens', AVISOS_AO_DONO,
+     "   LIMIT %s\n     FOR UPDATE\n", "   LIMIT %s\n", AGR),
+    ('avisos ao dono: o mesmo evento volta a avisar depois de avisado', AVISOS_AO_DONO,
+     "AND destinatario = 'dono' AND estado = 'guardado'\n   ORDER BY", "AND destinatario = 'dono' AND estado <> 'calado'\n   ORDER BY", AGR),
+    ('avisos ao dono: a janela fechada da o aviso por enviado', AVISOS_AO_DONO,
+     "        _mudar(cursor, tenant_id, dados, GUARDADO, motivo)\n", "        _mudar(cursor, tenant_id, dados, ENVIADO, motivo)\n", AGR),
+    ('avisos ao dono: ninguem espera pelo dono ocupado', AVISOS_AO_DONO,
+     "        if espera:\n", "        if False:\n", AGR),
+    ('avisos ao dono: a ultima tentativa tambem espera', AVISOS_AO_DONO,
+     "pode_esperar=tentativa <= ULTIMA_ESPERA,", "pode_esperar=True,", AGR),
+    ('avisos ao dono: o aviso que voltou gasta a mesma chave', AVISOS_AO_DONO,
+     'if primeiro.supressoes else ""', 'if False else ""', AGR),
+    ('avisos ao dono: o dono ouve o pagamento que confirmou', AVISOS_AO_DONO,
+     "a.tipo == PAGAMENTO_MANUAL and order_id in do_dono]", "False]", AGR),
+    ('avisos ao dono: o pagamento do fornecedor cala-se com o que o dono confirmou', AVISOS_AO_DONO,
+     "a.tipo == PAGAMENTO_MANUAL and order_id in do_dono]", "order_id in do_dono]", AGR),
+    ('avisos ao dono: o pagamento de uma encomenda caida perde-se', AVISOS_AO_DONO,
+     "(not nova or caida or len(pagamentos) > 1)", "(not nova or len(pagamentos) > 1)", AGR),
+    ('avisos ao dono: o que nao coube na mensagem da-se por enviado', AVISOS_AO_DONO,
+     "for _, grupo in blocos[:escritos] for a in grupo]", "for _, grupo in blocos for a in grupo]", AGR),
+    ('avisos ao dono: um evento ja consumido volta a gravar aviso', AVISOS_AO_DONO,
+     "WHERE c.consumer = %s AND c.event_id = %s::uuid)", "WHERE false AND c.consumer = %s AND c.event_id = %s::uuid)", AGR),
+    ('avisos ao dono: o artigo reposto continua a avisar', AVISOS_AO_DONO,
+     "if disponivel is None or disponivel >= STOCK_BAIXO_LIMIAR:", "if disponivel is None:", AGR),
+    ('avisos ao dono: o que talvez chegou volta a sair', RESPOSTA_SQL,
+     "THEN 'guardado' ELSE 'por_avisar' END,\n         motivo = $4", "THEN 'guardado' ELSE 'guardado' END,\n         motivo = $4", AGR),
+    ('avisos ao dono: a mensagem que nao saiu reabre avisos de outra', RESPOSTA_SQL,
+     "\n     AND h.mudado_at = r.criado_at`;", "`;", AGR),
     # E o criterio 7 a letra: o aviso ao dono passa a tocar o Outbound, isto e, o
     # numero da propria loja (`01` §11.4 regra 2).
     ('eventos_agr: a DLQ aceita um motivo fora da lista fechada', AG_EVT_DLQ,
@@ -9663,8 +9703,8 @@ MUTACOES = [
     #
     # `test_nenhum_aviso_sai_fora_do_bot_e_cada_um_fica_guardado`: o defeito que o ticket fecha.
     ("avisos guardados: fora do bot o aviso da se por entregue", CONSUMO_NO_AGR,
-     "                guardados.guardar(\n                    _bd,",
-     "                (lambda *_a, **_k: None)(\n                    _bd,",
+     "                    guardados.guardar(\n                        _bd,",
+     "                    (lambda *_a, **_k: None)(\n                        _bd,",
      AGR_UNIT),
     # `test_o_que_ja_nao_e_verdade_cala_se_com_o_motivo`.
     ("avisos guardados: na volta nao se rele o pedido", GUARDADOS_NO_AGR,
@@ -11597,6 +11637,7 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
+    "test_avisos_ao_dono",
     "test_avisos_guardados",
 )
 

@@ -515,7 +515,7 @@ emite é especulação.
 
 | Tipo | Produtor | Consumidores | Agregado | PII | Fase | Payload v1 |
 |---|---|---|---|---|---|---|
-| `order.created` | COM | PAY, COM/stock, DAT | order | P1 | P | `order_id`, `contact_id`, `numero_publico`, `origem`, `total_minor`, `currency`, `entrega_modo`, `expira_at`?, `linhas` |
+| `order.created` | COM | PAY, COM/stock, AGR (avisa o dono), DAT | order | P1 | P | `order_id`, `contact_id`, `numero_publico`, `origem`, `total_minor`, `currency`, `entrega_modo`, `expira_at`?, `linhas` |
 | `order.payment_method_changed` | COM | PAY (anula a cobrança e emite outra), DAT | order | P1 | P | `order_id`, `meio` |
 | `order.paid` | COM | AGR, REP, DAT | order | P1 | P | `order_id`, `valor_minor`, `currency`, `paga_via` |
 | `order.expired` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `expira_at` |
@@ -608,3 +608,4 @@ fica o que o envelope não traz e mais nada.
 | 1.12 | Dezembro 2026 | **KAM-400.** §10: entra o `order.payment_method_changed`, o cliente que muda o meio de pagamento depois de a encomenda nascer; o serviço de pagamentos anula a primeira cobrança e emite a segunda. | Equipa KAMBÁ (redigido por agente) |
 | 1.13 | Dezembro 2026 | **KAM-406.** §10: entra o `order.preparation_changed`, cada passo da preparação de uma encomenda, que o AGR lê para avisar o cliente; e o `order.exception` ganha a `v3`, com o artigo em falta. | Equipa KAMBÁ (redigido por agente) |
 | 1.14 | Dezembro 2026 | **KAM-475.** §10: entra o `conversation.notice_held`, um aviso ao cliente que ficou guardado, que o AGR lê para dar a nota ao colega ou para o enviar se a conversa já voltou. | Equipa KAMBÁ (redigido por agente) |
+| 1.15 | Dezembro 2026 | **KAM-434.** §10: o AGR passa a ler o `order.created`, para avisar o dono da encomenda nova. O contrato não muda. | Equipa KAMBÁ (redigido por agente) |

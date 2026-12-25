@@ -304,6 +304,7 @@ export function paginaDeEncomendas(
   f: FiltroDasEncomendas,
   itens: readonly Encomenda[],
   proximo: string | null = null,
+  avisos = "",
 ): string {
   const opcoes = ESTADOS_DA_ENCOMENDA.map(
     (e) => `<option value="${e}"${e === f.estado ? " selected" : ""}>${escapar(NOMES_DOS_ESTADOS[e] ?? e)}</option>`,
@@ -330,7 +331,7 @@ export function paginaDeEncomendas(
   if (f.ate !== null) consulta.set("ate", f.ate);
   if (proximo !== null) consulta.set("cursor", proximo);
   const seguinte = proximo === null ? "" : `<p><a href="/painel/encomendas?${escapar(consulta.toString())}">Mais antigas</a></p>`;
-  return moldura(nonce, "Encomendas", `${filtro}${tabela}${seguinte}`);
+  return moldura(nonce, "Encomendas", `${avisos}${filtro}${tabela}${seguinte}`);
 }
 
 const NOMES_DOS_DADOS: readonly (readonly [Exclude<keyof DadosDoCliente, "numeroInteiro">, string, NumeroDeixado?])[] = [

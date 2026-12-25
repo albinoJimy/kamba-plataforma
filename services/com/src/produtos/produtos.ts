@@ -719,8 +719,10 @@ export async function ajustarStock(
   // O `stock.low` é **adicional** e não substitui o `stock.adjusted`: o
   // consumidor do aviso ao dono (AGR) subscreve um, e o DAT subscreve o outro.
   // O limiar é *proposta* — ver `STOCK_BAIXO_LIMIAR`.
-  if (ajuste.qty < STOCK_BAIXO_LIMIAR) {
-    await emitirStockBaixo(r.emitir, r.ctx.tenantId, ajuste.sku, ajuste.qty);
+  // Conta o que está por vender, como na reserva (KAM-434): o reservado já tem dono.
+  const disponivel = grava ? ajuste.qty - Number(antes.stockReservada) : ajuste.qty;
+  if (disponivel < STOCK_BAIXO_LIMIAR) {
+    await emitirStockBaixo(r.emitir, r.ctx.tenantId, ajuste.sku, disponivel);
   }
   return ok(undefined);
 }

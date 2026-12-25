@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.234"
+versao_dicionario: "1.235"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -29814,7 +29814,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.112"
     conceito: "Porque está nesse estado"
-    canonico: "held_notices.motivo ∈ {modo_humano, modo_dono, modo_pausada, passagem_a_espera, calado_no_envio, conversa_voltou, substituido, ja_nao_e_verdade, tratado_pelo_colega, sem_arquivo, janela_fechada, nao_saiu}"
+    canonico: "held_notices.motivo ∈ {modo_humano, modo_dono, modo_pausada, passagem_a_espera, calado_no_envio, conversa_voltou, substituido, ja_nao_e_verdade, tratado_pelo_colega, sem_arquivo, janela_fechada, nao_saiu, por_enviar, avisado, dono_sem_conversa, sem_contacto_do_dono, dono_fora_do_assistente, dono_ja_sabe}"
     literais:
       - "held_notices.motivo"
       - "modo_humano"
@@ -29829,6 +29829,12 @@ entradas:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "por_enviar"
+      - "avisado"
+      - "dono_sem_conversa"
+      - "sem_contacto_do_dono"
+      - "dono_fora_do_assistente"
+      - "dono_ja_sabe"
     nomes:
       - "held_notices.motivo"
       - "modo_humano"
@@ -29843,6 +29849,12 @@ entradas:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "por_enviar"
+      - "avisado"
+      - "dono_sem_conversa"
+      - "sem_contacto_do_dono"
+      - "dono_fora_do_assistente"
+      - "dono_ja_sabe"
     nomes_nota:
       - "CHECK"
     variantes_literais: []
@@ -30098,6 +30110,110 @@ entradas:
     nomes:
       - "art"
       - "outro"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Interruptor dos avisos ao dono"
+    canonico: "KAMBA_AVISOS_AO_DONO"
+    literais:
+      - "KAMBA_AVISOS_AO_DONO"
+    nomes:
+      - "KAMBA_AVISOS_AO_DONO"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Aviso ao dono"
+    canonico: "uma linha dono da held_notices por evento"
+    literais:
+      - "dono"
+      - "held_notices"
+    nomes:
+      - "dono"
+      - "held_notices"
+    nomes_nota:
+      - "registry"
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Aviso por dar"
+    canonico: "held_notices.estado = guardado"
+    literais:
+      - "held_notices.estado"
+      - "guardado"
+    nomes:
+      - "held_notices.estado"
+      - "guardado"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Aviso que talvez não tenha chegado"
+    canonico: "held_notices.estado = por_avisar"
+    literais:
+      - "held_notices.estado"
+      - "por_avisar"
+    nomes:
+      - "held_notices.estado"
+      - "por_avisar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Porque um aviso ao dono está como está"
+    canonico: "held_notices.motivo, com mais seis valores"
+    literais:
+      - "held_notices.motivo"
+    nomes:
+      - "held_notices.motivo"
+    nomes_nota:
+      - "por_enviar"
+      - "avisado"
+      - "dono_sem_conversa"
+      - "sem_contacto_do_dono"
+      - "dono_fora_do_assistente"
+      - "dono_ja_sabe"
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Juntar os avisos"
+    canonico: "PERIODO_S = 300"
+    literais:
+      - "PERIODO_S"
+    nomes:
+      - "PERIODO_S"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Chave da mensagem ao dono"
+    canonico: "{consumer}:{event_id}:notificar_dono, com :volta-{n}"
+    literais:
+      - "{consumer}:{event_id}:notificar_dono"
+      - ":volta-{n}"
+    nomes:
+      - "consumer"
+      - "event_id"
+      - "notificar_dono"
+      - "volta"
+      - "n"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Aviso por dar, na métrica"
+    canonico: "dono_pendente"
+    literais:
+      - "dono_pendente"
+    nomes:
+      - "dono_pendente"
+    nomes_nota:
+      - "agr_evt_notificacoes_total"
+      - "dono"
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Stock baixo por uma venda"
+    canonico: "stock.low"
+    literais:
+      - "stock.low"
+    nomes:
+      - "stock.low"
     nomes_nota: []
     variantes_literais: []
 
@@ -34633,6 +34749,12 @@ dominios:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "por_enviar"
+      - "avisado"
+      - "dono_sem_conversa"
+      - "sem_contacto_do_dono"
+      - "dono_fora_do_assistente"
+      - "dono_ja_sabe"
     seccao: "3.112"
     conceito: "Porque está nesse estado"
     so_no_registo: false

@@ -365,6 +365,9 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
 #: de rebentar com um `KeyError` dentro da transaccao do consumo.
 AO_CLIENTE: Final = tuple(TEXTOS)
 
+#: Os tipos que o `ao_dono.py` sabe dizer ao dono (KAM-434).
+TIPOS_PARA_O_DONO: Final = ("order.created", "payment.confirmed", "payment.manual_confirmed", "stock.low")
+
 #: Os pares em que a vertical **subscreve** o tipo e a accao dela **nao esta
 #: escrita**. Lista fechada, com o credor na linha.
 #:
@@ -499,6 +502,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
     """
     sem_handler: list[tuple[str, str]] = []
     sem_texto: list[tuple[str, str]] = []
+    sem_texto_ao_dono: list[tuple[str, str]] = []
     diz_as_duas: list[tuple[str, str]] = []
     for subscricao in subscricoes:
         par = (subscricao.vertical, subscricao.tipo)
@@ -510,6 +514,8 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
             if not tem_credor and not tem_accao:
                 sem_handler.append(par)
             continue
+        if DESTINATARIO_DONO in subscricao.notifica and subscricao.tipo not in TIPOS_PARA_O_DONO:
+            sem_texto_ao_dono.append(par)
         if (
             DESTINATARIO_CLIENTE in subscricao.notifica
             and par not in AO_CLIENTE
@@ -529,6 +535,11 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
         problemas.append(
             f"as subscricoes {sorted(sem_texto)} declaram `{DESTINATARIO_CLIENTE}` e nao "
             "tem texto no `TEXTOS` do `eventos/handlers.py`"
+        )
+    if sem_texto_ao_dono:
+        problemas.append(
+            f"as subscricoes {sorted(sem_texto_ao_dono)} declaram `{DESTINATARIO_DONO}` e o tipo nao "
+            "esta em `TIPOS_PARA_O_DONO`: o `eventos/ao_dono.py` nao sabe o que dizer ao dono"
         )
     if diz_as_duas:
         problemas.append(

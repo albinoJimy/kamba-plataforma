@@ -975,7 +975,7 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `product.published` / `product.updated` | COM | IDX, AGR | `sku`, `versao`; **sem preço nem stock** (ADR-007) | P |
 | `price.changed` | COM | AGR (revalidar carrinhos), DAT | `sku`, `preco_tipo`, `por` (dono/ops) | P |
 | `stock.changed` / `stock.low` | COM | AGR (aviso ao dono), DAT | `sku`, `nivel` | P |
-| `order.created` | COM | PAY (cria a cobrança), DAT | `order_id`, `total_minor` (o contrato não leva a confirmação do dono: §7.3) | P |
+| `order.created` | COM | PAY (cria a cobrança), AGR (avisa o dono; KAM-434), DAT | `order_id`, `total_minor` (o contrato não leva a confirmação do dono: §7.3) | P |
 | `order.payment_method_changed` | COM (o cliente muda de meio; KAM-400) | PAY (anula a cobrança e emite outra) | `order_id`, `meio` | P |
 | `order.owner_confirmation_requested` | COM | HND/AGR (mensagem ao dono) | `order_id`, `expira_em` | P |
 | `order.owner_confirmed` / `order.owner_rejected` | COM | COM (reservar/cancelar) | `order_id` | P |

@@ -134,6 +134,7 @@ import type {
 } from "./painel/rotas.ts";
 import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding";
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
+import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { socialPeloAgr } from "./painel/social.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
@@ -746,6 +747,11 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     preparacao: process.env["COM_PREPARACAO"]?.trim() === "1" ? comercio : undefined,
     // KAM-388: a mesma do COM. Só «1» a liga.
     ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
+    // KAM-434: a mesma do AGR. Só «ligada» a liga.
+    avisosAoDono:
+      process.env["KAMBA_AVISOS_AO_DONO"]?.trim() === "ligada" && poolDaInscricao !== null
+        ? new AvisosAoDonoNaBase(poolDaInscricao)
+        : undefined,
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,

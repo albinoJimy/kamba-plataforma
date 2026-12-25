@@ -406,6 +406,16 @@ diferencas:
     credor: KAM-406
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_AVISOS_AO_DONO"
+      - "onboarding-web:KAMBA_AVISOS_AO_DONO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono. Falta medir em `staging`,
+      aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-434
+  - eixo: variavel
+    nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"
       - "onboarding-web:COM_PONTOS_DE_LEVANTAMENTO"
     difere: só em staging

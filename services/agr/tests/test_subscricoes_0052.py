@@ -61,6 +61,8 @@ SUFIXO_DA_FALHA_TECNICA = "_falha_tecnica_da_referencia.py"
 SUFIXO_DA_PREPARACAO = "_preparacao_da_encomenda.py"
 #: E a dos avisos guardados, nas duas verticais (KAM-475).
 SUFIXO_DOS_GUARDADOS = "_avisos_guardados.py"
+#: E a da encomenda nova dita ao dono (KAM-434).
+SUFIXO_DOS_AVISOS_AO_DONO = "_avisos_ao_dono.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
@@ -71,6 +73,7 @@ def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
         SUFIXO_DA_FALHA_TECNICA,
         SUFIXO_DA_PREPARACAO,
         SUFIXO_DOS_GUARDADOS,
+        SUFIXO_DOS_AVISOS_AO_DONO,
     ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
@@ -146,7 +149,7 @@ class TestRevisaoContraORegisto(unittest.TestCase):
     def test_o_canario_uma_subscricao_a_mais_no_registo_reprova(self) -> None:
         """O ensaio morde: com uma subscricao a mais declarada, a igualdade cai."""
         do_registo = {(c.nome, c.tipo, c.versao, c.exige_ordem) for c in self.tabela}
-        do_registo.add(("agr_vendedor", "order.created", 1, False))
+        do_registo.add(("agr_vendedor", "order.delivered", 1, False))
         da_revisao = {
             (consumer, tipo, int(versao), _bool(ordem))
             for consumer, tipo, versao, _finalidade, ordem in [*self.linhas, *linhas_da_referencia()]
@@ -176,7 +179,7 @@ def linhas_do_chr() -> list[tuple[str, str, str, str, str]]:
 
 
 class TestRevisaoDaReferencia(unittest.TestCase):
-    """As revisoes do KAM-284, do KAM-343 e do KAM-406: seis linhas do `agr_vendedor`; e as quatro do KAM-475. Nenhuma da `0052`."""
+    """As revisoes do KAM-284, do KAM-343 e do KAM-406: seis linhas do `agr_vendedor`; as quatro do KAM-475 e a do KAM-434. Nenhuma da `0052`."""
 
     def test_sao_as_duas_do_vendedor_e_a_de_pagamento_exige_ordem(self) -> None:
         self.assertEqual(
@@ -187,6 +190,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
                 ("agr_vendedor", "conversation.mode_changed", "3", "transacao", "false"),
                 ("agr_vendedor", "conversation.notice_held", "1", "transacao", "false"),
                 ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
+                ("agr_vendedor", "order.created", "1", "transacao", "false"),
                 ("agr_vendedor", "order.exception", "3", "transacao", "false"),
                 ("agr_vendedor", "order.paid", "1", "transacao", "false"),
                 ("agr_vendedor", "order.preparation_changed", "1", "transacao", "false"),

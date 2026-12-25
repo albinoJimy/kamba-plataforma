@@ -12,7 +12,7 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa,
+    aplicar, atendimento, avisos_ao_dono, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda, ficha,
     fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, numerario, pagamento, passagem_falhada,
     pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao, segunda_pessoa, stock, textos_da_compra,
@@ -90,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     g = comandos.add_parser("avisos-guardados", help="o aviso que espera pelo colega em staging, no no: medicao, nao gate (KAM-475)")
     jornada.argumentos(g)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
+    jornada.argumentos(w)
+    w = comandos.add_parser("avisos-ao-dono", help="a encomenda nova dita ao dono em staging, no no: medicao, nao gate (KAM-434)")
     jornada.argumentos(w)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
@@ -178,6 +180,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return avisos_guardados.comando(raiz, opcoes)
         if opcoes.comando == "estado-da-venda":
             return estado_da_venda.comando(raiz, opcoes)
+        if opcoes.comando == "avisos-ao-dono":
+            return avisos_ao_dono.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

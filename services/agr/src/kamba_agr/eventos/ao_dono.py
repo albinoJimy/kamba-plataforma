@@ -1,0 +1,552 @@
+"""Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434).
+
+O `notifica: [dono]` do `registry/` diz que eventos avisam o dono. Cada um grava uma linha `dono`
+na `platform.held_notices` (KAM-475) **antes** de se tentar o envio, numa transaccao propria: um
+processo que caia a meio retoma do registo. Depois, na transaccao que marca o evento consumido,
+sai **uma** mensagem com tudo o que esta por dar.
+
+    a janela do dono esta aberta     sai logo, pela conversa dele, como o aviso do «paguei»
+    ... e o dono esta ocupado        espera no maximo `PERIODO_S`, e sai tudo junto
+    fechada, sem conversa, sem       nada sai: a linha fica `guardado`, ve-se no painel, e sai
+      contacto                       quando ele escrever (`AvisosAoDono.ao_dono_escrever`)
+
+**Quem espera e a entrega do evento** (`Adiar`), e nao uma tarefa com hora: a fila guarda-a, e uma
+reentrega encontra a linha que ja la esta. **Nunca *template***, como nos outros avisos ao dono
+(KAM-118 e KAM-368).
+
+O modo da conversa do cliente nao entra em decisao nenhuma daqui. O texto faz-se quando sai, com o
+estado de agora, e nao leva o nome nem o contacto do cliente.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime
+import json
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+from kamba_core import tenant_guard
+from kamba_core.eventos import Adiar
+from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
+
+from ..contexto import PERSONA_DONO
+from ..metricas import METRICA_EVT_NOTIFICACOES, MetricasDoAgr
+from ..tls import orcamento
+from ..validador.normalizacao import kz_display
+from .envelope import Envelope
+from .guardados import (
+    CALADO,
+    ENVIADO,
+    GUARDADO,
+    MOTIVO_JA_NAO_E,
+    MOTIVO_JANELA,
+    MOTIVO_SEM_ARQUIVO,
+    MOTIVO_SUBSTITUIDO,
+    pedido_do_evento,
+)
+from .handlers import TIPOS_PARA_O_DONO
+from .notificacao import (
+    ACCAO_AO_DONO,
+    DESFECHO_DO_DONO,
+    DESFECHO_DO_DONO_PENDENTE,
+    chave_da_accao,
+)
+
+ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO = TIPOS_PARA_O_DONO
+PAGAMENTOS: Final = (PAGAMENTO, PAGAMENTO_MANUAL)
+
+#: Quanto um aviso espera pelos seguintes quando o dono esta ocupado. *Proposta*. Abaixo dos dez
+#: minutos ao fim dos quais o reconciliador repoe um evento por consumir.
+PERIODO_S: Final = 300
+
+#: Ate que tentativa se espera. Depois disso sai com o que houver, para que juntar avisos nunca
+#: leve um evento a fila de mortos.
+ULTIMA_ESPERA: Final = 3
+
+#: Quanto se espera pelo arquivo de um evento, que se escreve na transaccao de quem o publica.
+ESPERA_DO_ARQUIVO_S: Final = 5
+
+#: Os motivos das linhas `dono`, ao lado dos do `guardados`.
+MOTIVO_POR_ENVIAR: Final = "por_enviar"
+MOTIVO_AVISADO: Final = "avisado"
+MOTIVO_SEM_CONTACTO: Final = "sem_contacto_do_dono"
+MOTIVO_SEM_CONVERSA: Final = "dono_sem_conversa"
+MOTIVO_FORA_DO_BOT: Final = "dono_fora_do_assistente"
+MOTIVO_JA_SABE: Final = "dono_ja_sabe"
+
+#: O motivo do `avisar_o_dono` na forma da linha. O `AVISO_SEM_CONVERSA` separa-se depois: pode
+#: faltar a conversa, ou o proprio contacto.
+MOTIVOS: Final[Mapping[str, str]] = {
+    orcamento.AVISO_JANELA_FECHADA: MOTIVO_JANELA,
+    orcamento.AVISO_FORA_DO_BOT: MOTIVO_FORA_DO_BOT,
+    orcamento.AVISO_SEM_CONVERSA: MOTIVO_SEM_CONVERSA,
+}
+
+#: Quantos avisos se leem de uma vez, e a partir de quantas encomendas cada uma passa a uma linha.
+TECTO_DE_AVISOS: Final = 100
+TECTO_COM_LINHAS: Final = 5
+#: Quantas linhas de artigos se escrevem por encomenda, e quanto se escreve do nome de cada um.
+TECTO_DE_ARTIGOS: Final = 10
+TECTO_DO_NOME: Final = 60
+#: Ate onde a mensagem cresce antes de se resumir o resto, abaixo dos 4096 da resposta.
+TECTO_DA_MENSAGEM: Final = 3_500
+
+#: O `STOCK_BAIXO_LIMIAR` do COM (`services/com/src/produtos/contrato.ts`), que emite o evento. Um
+#: artigo que entretanto voltou a este numero ja nao esta baixo. Um ensaio confere os dois.
+STOCK_BAIXO_LIMIAR: Final = 5
+
+#: Os estados de uma encomenda que ja nao segue, e os de uma que ja se pagou.
+CAIDAS: Final[Mapping[str, str]] = {
+    "cancelada": "foi cancelada",
+    "expirada": "expirou",
+    "reembolso_pendente": "tem o reembolso pedido",
+    "reembolsada": "foi reembolsada",
+}
+POR_PAGAR: Final = ("criada", "aguarda_pagamento", "pendente_confirmacao")
+
+#: Os textos ao dono. *Proposta*, por aprovar antes de ligar em producao
+#: (`canon/textos-ao-cliente.yaml`).
+TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
+    "encomenda": "Nova encomenda: {numero}",
+    "encomenda_curta": "Nova encomenda {numero}: {valor}, {pagamento}.",
+    "encomenda_caida": "A encomenda {numero} entrou, mas entretanto {porque}.",
+    "artigo": "{qty} x {nome}",
+    "mais_artigos": "e mais {n} linhas",
+    "total": "Total: {valor}",
+    "paga": "Já está paga.",
+    "por_pagar": "Ainda por pagar.",
+    "paga_curta": "já paga",
+    "por_pagar_curta": "por pagar",
+    "pagamento": "Pagamento confirmado da encomenda {numero}: {valor}.",
+    "pagamento_de_caida": "Atenção: a encomenda {porque}. Veja-a no painel da loja.",
+    "stock": "Stock baixo: {nome}. Disponível: {disponivel}.",
+    "esgotado": "Esgotado: {nome}.",
+    "varios": "Tem {n} avisos da sua loja.",
+    "mais_avisos": "E mais {n}. Veja tudo no painel da loja.",
+}
+
+#: Um evento ja consumido (com a flag desligada, por exemplo) que volte da fila nao da aviso.
+SQL_REGISTAR: Final = """
+  INSERT INTO platform.held_notices
+    (tenant_id, consumer, event_id, destinatario, tipo, order_id, estado, motivo)
+  SELECT %s, %s, %s::uuid, 'dono', %s, %s::uuid, 'guardado', 'por_enviar'
+   WHERE NOT EXISTS (SELECT 1 FROM platform.events_consumed c
+                      WHERE c.consumer = %s AND c.event_id = %s::uuid)
+      ON CONFLICT (tenant_id, consumer, event_id, destinatario) DO NOTHING
+"""
+
+#: O que esta por dar ao dono, trancado: de dois eventos ao mesmo tempo, o segundo espera pelo
+#: primeiro e ja so ve o que sobrou.
+SQL_POR_DAR: Final = """
+  SELECT consumer, event_id::text, tipo, order_id::text, supressoes, criado_at
+    FROM platform.held_notices
+   WHERE tenant_id = %s AND destinatario = 'dono' AND estado = 'guardado'
+   ORDER BY criado_at, event_id
+   LIMIT %s
+     FOR UPDATE
+"""
+
+SQL_QUANTOS_POR_DAR: Final = (
+    "SELECT count(*) FROM platform.held_notices "
+    "WHERE tenant_id = %s AND destinatario = 'dono' AND estado = 'guardado'"
+)
+
+#: O dono esta a responder a um cliente? E quando saiu o ultimo aviso?
+SQL_OCUPADO: Final = """
+  SELECT EXISTS (SELECT 1 FROM platform.conversations c
+                  WHERE c.tenant_id = %s AND c.mode = 'dono'),
+         (SELECT max(h.mudado_at) FROM platform.held_notices h
+           WHERE h.tenant_id = %s AND h.destinatario = 'dono' AND h.estado = 'enviado')
+"""
+
+SQL_ENCOMENDAS: Final = """
+  SELECT id::text, numero_publico, estado, total_minor, lines_snapshot
+    FROM platform.orders_mirror
+   WHERE tenant_id = %s AND id = ANY(%s::uuid[])
+"""
+
+#: As encomendas cuja ultima confirmacao de pagamento foi do proprio dono: ja sabe, porque foi ele.
+SQL_CONFIRMADAS_PELO_DONO: Final = """
+  SELECT c.order_id::text
+    FROM platform.payment_charges c
+    JOIN LATERAL (SELECT m.actor_contact_id FROM platform.manual_confirmations m
+                   WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id AND m.decisao = 'confirma'
+                   ORDER BY m.criado_at DESC, m.id DESC LIMIT 1) u ON true
+    JOIN platform.contacts k ON k.tenant_id = c.tenant_id AND k.contact_id = u.actor_contact_id
+   WHERE c.tenant_id = %s AND c.order_id = ANY(%s::uuid[]) AND k.papel = 'dono'
+"""
+
+SQL_ARTIGOS: Final = """
+  SELECT sku, nome, stock_quantidade - stock_reservada
+    FROM platform.offer_terms
+   WHERE tenant_id = %s AND sku = ANY(%s) AND deleted_at IS NULL
+"""
+
+SQL_HA_DONO: Final = (
+    "SELECT 1 FROM platform.contacts WHERE tenant_id = %s AND papel = 'dono' "
+    "AND erased_at IS NULL AND merged_into IS NULL LIMIT 1"
+)
+
+SQL_MUDAR: Final = """
+  UPDATE platform.held_notices
+     SET estado = %s, motivo = %s, mudado_at = now()
+   WHERE tenant_id = %s AND destinatario = 'dono' AND estado = 'guardado'
+     AND event_id = ANY(%s::uuid[])
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class PorDar:
+    consumer: str
+    event_id: str
+    tipo: str
+    order_id: str | None
+    supressoes: int
+    criado_at: datetime.datetime
+
+
+@dataclass(frozen=True, slots=True)
+class _Encomenda:
+    numero: str
+    estado: str
+    total_minor: int
+    linhas: tuple[Mapping[str, Any], ...]
+
+
+def _linhas(valor: Any) -> tuple[Mapping[str, Any], ...]:
+    return tuple(json.loads(valor) if isinstance(valor, str) else valor)
+
+
+def _nome(valor: Any) -> str:
+    nome = " ".join(str(valor).split())
+    return nome if len(nome) <= TECTO_DO_NOME else nome[: TECTO_DO_NOME - 1].rstrip() + "…"
+
+
+def registar(cursor: Any, *, consumidor: str, envelope: Envelope) -> None:
+    """A linha do aviso, antes de o tentar. Uma reentrega nao grava segunda."""
+    cursor.execute(
+        SQL_REGISTAR,
+        (
+            envelope.tenant_id, consumidor, envelope.id, envelope.tipo, pedido_do_evento(envelope),
+            consumidor, envelope.id,
+        ),
+    )
+
+
+def _payload(cursor: Any, event_id: str) -> Mapping[str, Any] | None:
+    cursor.execute(SQL_ENVELOPE_DO_ARQUIVO, (event_id,))
+    linha = cursor.fetchone()
+    if linha is None:
+        return None
+    envelope = json.loads(linha[0]) if isinstance(linha[0], str) else linha[0]
+    return envelope["payload"]
+
+
+def _bloco_da_encomenda(e: _Encomenda, *, paga: bool, curto: bool) -> str:
+    t = TEXTOS_AO_DONO
+    if e.estado in CAIDAS:
+        return t["encomenda_caida"].format(numero=e.numero, porque=CAIDAS[e.estado])
+    valor = kz_display(e.total_minor)
+    if curto:
+        return t["encomenda_curta"].format(
+            numero=e.numero, valor=valor, pagamento=t["paga_curta" if paga else "por_pagar_curta"]
+        )
+    linhas = [
+        t["artigo"].format(qty=linha["qty"], nome=_nome(linha.get("nome") or linha["sku"]))
+        for linha in e.linhas[:TECTO_DE_ARTIGOS]
+    ]
+    if len(e.linhas) > TECTO_DE_ARTIGOS:
+        linhas.append(t["mais_artigos"].format(n=len(e.linhas) - TECTO_DE_ARTIGOS))
+    return "\n".join(
+        (
+            t["encomenda"].format(numero=e.numero),
+            *linhas,
+            t["total"].format(valor=valor),
+            t["paga" if paga else "por_pagar"],
+        )
+    )
+
+
+def _linha_do_pagamento(cursor: Any, encomenda: _Encomenda, aviso: PorDar) -> str:
+    payload = _payload(cursor, aviso.event_id)
+    valor = encomenda.total_minor if payload is None else int(payload["valor_minor"])
+    return TEXTOS_AO_DONO["pagamento"].format(numero=encomenda.numero, valor=kz_display(valor))
+
+
+def _ler_encomendas(cursor: Any, tenant_id: str, ids: list[str]) -> dict[str, _Encomenda]:
+    if not ids:
+        return {}
+    cursor.execute(SQL_ENCOMENDAS, (tenant_id, ids))
+    return {
+        i: _Encomenda(str(n), str(e), int(t), _linhas(linhas))
+        for i, n, e, t, linhas in cursor.fetchall()
+    }
+
+
+def _das_encomendas(
+    cursor: Any, tenant_id: str, avisos: list[PorDar]
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
+    """Um bloco por encomenda, com a encomenda nova e o pagamento dela juntos."""
+    grupos: dict[str, list[PorDar]] = {}
+    for aviso in avisos:
+        grupos.setdefault(str(aviso.order_id), []).append(aviso)
+    lidas = _ler_encomendas(cursor, tenant_id, list(grupos))
+    do_dono: set[str] = set()
+    manuais = [i for i, g in grupos.items() if any(a.tipo == PAGAMENTO_MANUAL for a in g)]
+    if manuais:
+        cursor.execute(SQL_CONFIRMADAS_PELO_DONO, (tenant_id, manuais))
+        do_dono = {str(i) for (i,) in cursor.fetchall()}
+    novas = sum(any(a.tipo == ENCOMENDA_NOVA for a in g) for g in grupos.values())
+    blocos: list[tuple[str, list[PorDar]]] = []
+    calados: list[tuple[PorDar, str]] = []
+    for order_id, grupo in grupos.items():
+        encomenda = lidas.get(order_id)
+        if encomenda is None:
+            calados += [(a, MOTIVO_JA_NAO_E) for a in grupo]
+            continue
+        nova = any(a.tipo == ENCOMENDA_NOVA for a in grupo)
+        # So o pagamento que o dono confirmou e que ele ja sabe: o do fornecedor pode ser outro.
+        dele = [a for a in grupo if a.tipo == PAGAMENTO_MANUAL and order_id in do_dono]
+        pagamentos = [a for a in grupo if a.tipo in PAGAMENTOS and a not in dele]
+        caida = CAIDAS.get(encomenda.estado)
+        partes: list[str] = []
+        if nova:
+            paga = bool(pagamentos or dele) or encomenda.estado not in POR_PAGAR
+            partes.append(_bloco_da_encomenda(encomenda, paga=paga, curto=novas > TECTO_COM_LINHAS))
+        else:
+            calados += [(a, MOTIVO_JA_SABE) for a in dele]
+        if pagamentos and (not nova or caida or len(pagamentos) > 1):
+            partes += [_linha_do_pagamento(cursor, encomenda, a) for a in pagamentos]
+            if caida:
+                partes.append(TEXTOS_AO_DONO["pagamento_de_caida"].format(porque=caida))
+        if partes:
+            blocos.append(("\n".join(partes), grupo if nova else pagamentos))
+    return blocos, calados
+
+
+def _do_stock(
+    cursor: Any,
+    tenant_id: str,
+    avisos: list[PorDar],
+    agora: datetime.datetime,
+    *,
+    pode_esperar: bool,
+) -> tuple[list[tuple[str, list[PorDar]]], list[tuple[PorDar, str]]]:
+    """Um bloco por artigo, com o stock de agora."""
+    por_sku: dict[str, PorDar] = {}
+    calados: list[tuple[PorDar, str]] = []
+    for aviso in avisos:
+        payload = _payload(cursor, aviso.event_id)
+        if payload is None:
+            if (agora - aviso.criado_at).total_seconds() > PERIODO_S:
+                calados.append((aviso, MOTIVO_SEM_ARQUIVO))
+            elif pode_esperar:
+                raise Adiar(ESPERA_DO_ARQUIVO_S, "o arquivo do evento ainda nao se le")
+            continue
+        anterior = por_sku.pop(str(payload["sku"]), None)
+        if anterior is not None:
+            calados.append((anterior, MOTIVO_SUBSTITUIDO))
+        por_sku[str(payload["sku"])] = aviso
+    if not por_sku:
+        return [], calados
+    cursor.execute(SQL_ARTIGOS, (tenant_id, list(por_sku)))
+    artigos = {str(sku): (nome, disponivel) for sku, nome, disponivel in cursor.fetchall()}
+    blocos: list[tuple[str, list[PorDar]]] = []
+    for sku, aviso in por_sku.items():
+        nome, disponivel = artigos.get(sku, (None, None))
+        if disponivel is None or disponivel >= STOCK_BAIXO_LIMIAR:
+            calados.append((aviso, MOTIVO_JA_NAO_E))
+            continue
+        chave = "esgotado" if disponivel <= 0 else "stock"
+        texto = TEXTOS_AO_DONO[chave].format(nome=_nome(nome), disponivel=disponivel)
+        blocos.append((texto, [aviso]))
+    return blocos, calados
+
+
+def _mensagem(blocos: list[str], por_ler: int) -> tuple[str, int]:
+    """O texto, e quantos blocos leva. Um aviso sai como e; varios levam uma linha a abrir.
+
+    O que nao cabe, e os `por_ler` que ficaram na base, diz-se: continua por dar, e ve-se no painel.
+    """
+    total = len(blocos) + por_ler
+    if total == 1:
+        return blocos[0], 1
+    mensagem = TEXTOS_AO_DONO["varios"].format(n=total)
+    escritos = 0
+    for bloco in blocos:
+        if len(mensagem) + len(bloco) > TECTO_DA_MENSAGEM:
+            break
+        mensagem = f"{mensagem}\n\n{bloco}"
+        escritos += 1
+    if escritos < total:
+        resto = TEXTOS_AO_DONO["mais_avisos"].format(n=total - escritos)
+        mensagem = f"{mensagem}\n\n{resto}"
+    return mensagem, escritos
+
+
+def _mudar(cursor: Any, tenant_id: str, avisos: Iterable[PorDar], estado: str, motivo: str) -> None:
+    ids = [a.event_id for a in avisos]
+    if ids:
+        cursor.execute(SQL_MUDAR, (estado, motivo, tenant_id, ids))
+
+
+def _espera(
+    cursor: Any, tenant_id: str, mais_antigo: datetime.datetime, agora: datetime.datetime
+) -> int:
+    """Quantos segundos faltam ao mais antigo, se o dono esta ocupado. Zero e «sai ja»."""
+    cursor.execute(SQL_OCUPADO, (tenant_id, tenant_id))
+    a_responder, ultimo = cursor.fetchone()
+    periodo = datetime.timedelta(seconds=PERIODO_S)
+    if not a_responder and (ultimo is None or agora - ultimo >= periodo):
+        return 0
+    return max(0, int((mais_antigo + periodo - agora).total_seconds()))
+
+
+def entregar(
+    cursor: Any,
+    tenant_id: str,
+    agora: datetime.datetime,
+    *,
+    pode_esperar: bool,
+    suprimido: Callable[[str], None] | None = None,
+) -> tuple[str, int]:
+    """Uma mensagem com tudo o que esta por dar ao dono. Devolve o desfecho, e quantos conta.
+
+    `dono` com quantos avisos sairam nela, que sao zero se outra entrega ja os deu ou se ja nenhum
+    era verdade; `dono_pendente` com um, se algum ficou por dar.
+
+    Levanta `Adiar` quando e melhor esperar pelos seguintes, e so com `pode_esperar`. Corre na
+    transaccao de quem chama.
+    """
+    cursor.execute(SQL_POR_DAR, (tenant_id, TECTO_DE_AVISOS))
+    por_dar = [
+        PorDar(str(c), str(e), str(t), None if o is None else str(o), int(s), quando)
+        for c, e, t, o, s, quando in cursor.fetchall()
+    ]
+    if not por_dar:
+        return DESFECHO_DO_DONO, 0
+    if pode_esperar:
+        espera = _espera(cursor, tenant_id, por_dar[0].criado_at, agora)
+        if espera:
+            raise Adiar(espera, "avisos ao dono a juntar")
+    das_encomendas, calados = _das_encomendas(
+        cursor, tenant_id, [a for a in por_dar if a.order_id is not None]
+    )
+    do_stock, sem_efeito = _do_stock(
+        cursor,
+        tenant_id,
+        [a for a in por_dar if a.tipo == STOCK_BAIXO],
+        agora,
+        pode_esperar=pode_esperar,
+    )
+    for aviso, motivo in (*calados, *sem_efeito):
+        _mudar(cursor, tenant_id, (aviso,), CALADO, motivo)
+    blocos = das_encomendas + do_stock
+    if not blocos:
+        ficou = len(calados) + len(sem_efeito) < len(por_dar)
+        return (DESFECHO_DO_DONO_PENDENTE, 1) if ficou else (DESFECHO_DO_DONO, 0)
+    por_ler = 0
+    if len(por_dar) == TECTO_DE_AVISOS:
+        cursor.execute(SQL_QUANTOS_POR_DAR, (tenant_id,))
+        # Os calados desta leitura ja sairam da conta.
+        por_ler = int(cursor.fetchone()[0]) - (len(por_dar) - len(calados) - len(sem_efeito))
+    texto, escritos = _mensagem([t for t, _ in blocos], por_ler)
+    dados = [a for _, grupo in blocos[:escritos] for a in grupo]
+    primeiro = dados[0]
+    # Um aviso que voltou a ficar por dar depois de escrito leva outra chave: a primeira ja se gastou.
+    volta = f":volta-{primeiro.supressoes}" if primeiro.supressoes else ""
+    motivos: list[str] = []
+    resposta = orcamento.avisar_o_dono(
+        cursor,
+        tenant_id,
+        texto,
+        chave_da_accao(primeiro.consumer, primeiro.event_id, ACCAO_AO_DONO) + volta,
+        agora,
+        motivos.append,
+    )
+    if resposta is None and motivos:
+        motivo = MOTIVOS[motivos[0]]
+        if motivo == MOTIVO_SEM_CONVERSA:
+            cursor.execute(SQL_HA_DONO, (tenant_id,))
+            if cursor.fetchone() is None:
+                motivo = MOTIVO_SEM_CONTACTO
+        _mudar(cursor, tenant_id, dados, GUARDADO, motivo)
+        if suprimido is not None:
+            suprimido(motivos[0])
+        return DESFECHO_DO_DONO_PENDENTE, 1
+    _mudar(cursor, tenant_id, dados, ENVIADO, MOTIVO_AVISADO)
+    return DESFECHO_DO_DONO, len(dados)
+
+
+class AvisosAoDono:
+    """A `PortaDeAvisoAoDono` ligada, e o gancho de quando o dono escreve."""
+
+    __slots__ = ("_abrir", "_relogio", "_aviso", "_metricas")
+
+    def __init__(
+        self,
+        abrir: Callable[[], Any],
+        *,
+        metricas: MetricasDoAgr | None = None,
+        aviso: Callable[[str], None] | None = None,
+        relogio: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
+    ) -> None:
+        self._abrir = abrir
+        self._relogio = relogio
+        self._aviso = aviso or (lambda _motivo: None)
+        self._metricas = metricas
+
+    def guardar(self, *, consumidor: str, envelope: Envelope) -> None:
+        """Grava o aviso por dar e fecha a transaccao, antes de o evento se consumir."""
+        self._em_contexto(
+            envelope.tenant_id,
+            lambda cursor: registar(cursor, consumidor=consumidor, envelope=envelope),
+        )
+
+    def avisar(self, *, bd: Any, tenant_id: str, tentativa: int) -> tuple[str, int]:
+        """O que esta por dar ao dono, na transaccao do consumo. Ver o `entregar`."""
+        return entregar(
+            bd.cursor(),
+            tenant_id,
+            self._relogio(),
+            pode_esperar=tentativa <= ULTIMA_ESPERA,
+            suprimido=self._aviso,
+        )
+
+    async def ao_dono_escrever(self, invocacao: Any) -> int:
+        """O dono escreveu, e a janela dele esta aberta: sai o que ficou por dar (KAM-368)."""
+        if getattr(invocacao, "persona", None) != PERSONA_DONO:
+            return 0
+        try:
+            desfecho, quantos = await asyncio.to_thread(
+                self._em_contexto,
+                invocacao.tenant_id,
+                lambda cursor: entregar(
+                    cursor,
+                    invocacao.tenant_id,
+                    self._relogio(),
+                    pode_esperar=False,
+                    suprimido=self._aviso,
+                ),
+            )
+        except Exception:  # noqa: BLE001 — a resposta ao dono nao se perde por um aviso
+            self._aviso("avisos_ao_dono_falharam")
+            return 0
+        saidos = quantos if desfecho == DESFECHO_DO_DONO else 0
+        if self._metricas is not None:
+            for _ in range(saidos):
+                self._metricas.contar(METRICA_EVT_NOTIFICACOES, desfecho)
+        return saidos
+
+    def _em_contexto(self, tenant_id: str, funcao: Callable[[Any], Any]) -> Any:
+        ligacao = self._abrir()
+        try:
+            with tenant_guard.tx(ligacao, tenant_id) as cursor:
+                return funcao(cursor)
+        finally:
+            try:
+                ligacao.close()
+            except Exception:  # noqa: BLE001 — a transaccao ja acabou
+                pass
