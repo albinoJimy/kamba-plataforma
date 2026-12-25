@@ -47,8 +47,8 @@ def dar_o_papel(contacto, mudou_at=""):
     dar = "UPDATE platform.contacts SET papel = 'dono', papel_mudou_at = %s WHERE tenant_id = '%s' AND contact_id = '%s'; " % (
         "'%s'" % mudou_at if mudou_at else "NULL", TENANT, contacto) if contacto else ""
     sql("/*q:papel*/ BEGIN; UPDATE platform.contacts SET papel = 'cliente' WHERE tenant_id = '%s' AND papel = 'dono'; %s"
-        "UPDATE platform.tenants SET owner_contact_id = %s WHERE id = '%s'; COMMIT;"
-        % (TENANT, dar, "'%s'" % contacto if contacto else "NULL", TENANT))
+        "UPDATE platform.tenants SET owner_contact_id = %s WHERE id = '%s'; %sCOMMIT;"
+        % (TENANT, dar, "'%s'" % contacto if contacto else "NULL", TENANT, CONFIRMADOR_DO_DONO))
 
 
 def por_o_modo(cliente, modo):
@@ -163,6 +163,8 @@ def medir_os_avisos_ao_dono():
     try:
         for c in [dono] + da_loja:
             c.consentir("ola")
+        if antes[0]:
+            registar_o_desvio(antes[0], agora())
         dar_o_papel(dono.contacto)
         escrever(dono, "ola")
         medir_com(dono, da_loja)
@@ -176,6 +178,7 @@ def medir_os_avisos_ao_dono():
                 raise Falhou("o papel de dono nao voltou a quem o tinha")
             if not calados:
                 raise Falhou("ficaram avisos destas compras por dar ao dono da loja")
+            esquecer_o_desvio()
             for c in [c for c in da_loja if c.contacto]:
                 por_o_modo(c, "bot")
                 # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza do outro.

@@ -16,6 +16,7 @@ import pkgutil
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -60,6 +61,7 @@ ORCAMENTO_S = gate_bd.TEMPO_MAXIMO_DOS_EVENTOS - 150
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
 _PILHA: PilhaDaLoja | None = None
+_CASA = tempfile.TemporaryDirectory()
 _FIM = time.monotonic() + ORCAMENTO_S
 
 
@@ -127,7 +129,8 @@ class Medicoes(unittest.TestCase):
         _PILHA.repor_o_stock()
         with subprocess.Popen(
             [sys.executable, "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            env={**os.environ, "KAMBA_PILHA_DA_LOJA": _PILHA.estado()},
+            # O `HOME` e da pilha: o registo do dono desviado (KAM-493) de uma corrida morta nao entra na seguinte.
+            env={**os.environ, "KAMBA_PILHA_DA_LOJA": _PILHA.estado(), "HOME": _CASA.name},
         ) as processo:
             try:
                 saida, erros = processo.communicate(guiao_de(nome), timeout=prazo)
