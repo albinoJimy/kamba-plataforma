@@ -105,6 +105,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-475](tickets/KAM-475.md) | Um aviso ao cliente que nasce com a conversa entregue a uma pessoa ou em pausa deixa de se perder | fix | M | P1 | KAM-406 |
 | [KAM-477](tickets/KAM-477.md) | Vários pedidos que expiram dão um só aviso ao cliente, e nenhum sai de noite | fix | S | P1 | KAM-475 |
 | [KAM-478](tickets/KAM-478.md) | Um aviso a um cliente sem conversa fica à vista da loja, em vez de acabar na fila de mortos | fix | S | P2 | KAM-475 |
+| [KAM-480](tickets/KAM-480.md) | Os textos aprovados a 25 de Dezembro ficam iguais no código | fix | S | P1 | KAM-471 |
 
 ---
 
