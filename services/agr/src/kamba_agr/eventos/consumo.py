@@ -671,7 +671,16 @@ class ConsumidorDeEventos:
         entrada e reprocessavel no dia em que o consumidor existir — que e
         precisamente o que o §6.6 quer («sem conversor, o evento fica bloqueado
         com alerta»).
+
+        **So na ultima tentativa** (KAM-485): uma instalacao aplica a migracao que
+        subscreve o tipo antes de trocar este processo, e nesses minutos quem o
+        conhece ainda nao chegou. A escada do §6.4 da-lhe cerca de doze minutos.
         """
+        if entrega.tentativas < TENTATIVAS:
+            self._contado_so("adiado")
+            raise EntregaPorRepetir(
+                atraso_da_tentativa_do_consumidor(entrega.tentativas), "adiado"
+            )
         motivo = (
             MOTIVO_VERSAO_DESCONHECIDA
             if envelope.tipo in self._versoes

@@ -77,6 +77,7 @@ function subscricao(parcial: Partial<Subscricao> = {}): Subscricao {
     versao_max: 1,
     finalidade: "transacao",
     exige_ordem: false,
+    desde: Number.NEGATIVE_INFINITY,
     ...parcial,
   };
 }
@@ -169,6 +170,12 @@ describe("roteamento por finalidade (criterio 7)", () => {
   it("nao entrega a quem subscreve outro tipo", () => {
     const alvos = destinos(envelope(), [subscricao({ tipo: "order.paid" })]);
     assert.deepEqual(alvos, []);
+  });
+
+  it("uma subscrição nova não recebe o que se registou antes dela (KAM-485)", () => {
+    const desde = new Date("2026-11-02T14:03:11.610Z");
+    assert.equal(destinos(envelope(), [subscricao({ desde })]).length, 1);
+    assert.equal(destinos(envelope(), [subscricao({ desde: new Date(desde.getTime() + 1) })]).length, 0);
   });
 
   it("um envelope com duas finalidades chega aos dois consumidores", () => {

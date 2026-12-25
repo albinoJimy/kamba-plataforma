@@ -203,6 +203,7 @@ INVENTARIO = {
         "finalidade": ("text", NAO, None, "finalidade de uso do consumidor; nao identifica ninguem"),
         "exige_ordem": ("boolean", NAO, "false", "nao"),
         "activo": ("boolean", NAO, "true", "nao"),
+        "desde": ("timestamp with time zone", NAO, "(now() - '00:01:00'::interval)", "nao"),
     },
     "events_log": {
         "event_id": ("uuid", NAO, None, "identificador do evento (UUIDv7); nao identifica pessoas"),

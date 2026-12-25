@@ -28,10 +28,16 @@ fila real diz.
 from __future__ import annotations
 
 import json
+import socket
+import threading
 import unittest
 import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import dlq
+import ligacao
+from tests_eventos import node
+from tests_eventos.base import TIPO
 from tests_eventos_consumo.base import (
     CONSUMER,
     ESPERA,
@@ -329,6 +335,52 @@ class TestReposicao(ComConsumidor):
         self.assertEqual(self.na_dlq(), [], "o evento reposto foi para a DLQ")
         self.assertEqual(self.efeitos(), 1)
 
+    def test_uma_subscricao_nova_nao_traz_o_que_aconteceu_antes_dela(self) -> None:
+        """KAM-485: uma migracao que subscreve um tipo nao entrega as ultimas 24 h a quem acabou de o subscrever."""
+        self.subscrever(consumer="outro_consumidor")
+        (antes,) = self.publicar()
+        self.cursor.execute(
+            "UPDATE platform.events_log SET registado_em = registado_em - interval '2 minutes' WHERE event_id = %s",
+            (antes,),
+        )
+        self.fila.limpar()
+        self.subscrever(nova=True)
+
+        reposicao = self.repor_uma_vez()
+        self.assertTrue(self.esperar_fim(reposicao), self.diagnostico())
+        self.assertEqual(self.fila.pendentes(self.nome_da_fila(antes)), 0, "o evento de antes chegou ao consumidor novo")
+        self.assertEqual(
+            self.fila.pendentes(self.nome_da_fila(antes, "outro_consumidor")), 1, "o de quem ja subscrevia nao voltou"
+        )
+
+    def test_um_evento_escrito_durante_a_migracao_que_o_subscreve_nao_se_perde(self) -> None:
+        """KAM-485: o publicador ainda nao ve a subscricao, e e a reposicao que o entrega.
+
+        A transaccao do evento abre antes da da migracao: o `registado_em` dele e anterior ao `now()` dela.
+        """
+        negocio, migracao = ligacao.ligar("admin"), ligacao.ligar("admin")
+        self.addCleanup(negocio.close)
+        self.addCleanup(migracao.close)
+        do_negocio, da_migracao = negocio.cursor(), migracao.cursor()
+        do_negocio.execute("SELECT now()")
+        da_migracao.execute(
+            "INSERT INTO platform.evt_subscricoes (consumer, tipo, finalidade) VALUES (%s, %s, 'transacao')",
+            (CONSUMER, TIPO),
+        )
+        do_negocio.execute(
+            "SELECT platform.evt_emitir(%s, 1::smallint, %s, 'order', %s, '{}'::jsonb, 'P1')",
+            (TIPO, self.tenant, self.agregado_novo()),
+        )
+        durante = str(do_negocio.fetchone()[0])
+        negocio.commit()
+        self.publicar(0)
+        self.assertEqual(self.fila.pendentes(self.nome_da_fila(durante)), 0, "o publicador ja via a subscricao")
+        migracao.commit()
+
+        reposicao = self.repor_uma_vez()
+        self.assertTrue(self.esperar_fim(reposicao), self.diagnostico())
+        self.assertEqual(self.fila.pendentes(self.nome_da_fila(durante)), 1, "o evento perdeu-se")
+
     def test_o_que_ja_foi_consumido_nao_volta(self) -> None:
         """A reposicao le o consumo: repor o que ja produziu efeito era duplicar."""
         self.subscrever()
@@ -421,6 +473,57 @@ class TestReposicao(ComConsumidor):
             linha for linha in reposicao.linhas() if linha.get("evento") == "passagem"
         ]
         self.assertEqual([p.get("encontradas") for p in passagens], [0])
+
+
+class TestTipoPorConhecer(ComConsumidor):
+    """KAM-485: o tipo que o consumidor ainda nao conhece espera, e nao trava a particao dele."""
+
+    def test_o_seguinte_da_mesma_fila_passa_enquanto_o_primeiro_espera(self) -> None:
+        pedidos: list[str] = []
+        por_conhecer: set[str] = set()
+
+        class Consumidor(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                evento = json.loads(self.rfile.read(int(self.headers["content-length"])))["event_id"]
+                pedidos.append(evento)
+                espera = evento in por_conhecer
+                corpo = b'{"outcome": "adiado"}' if espera else b'{"outcome": "aplicado"}'
+                self.send_response(503 if espera else 200)
+                if espera:
+                    self.send_header("Retry-After", "600")
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+
+            def log_message(self, *_args) -> None:
+                return
+
+        servidor = ThreadingHTTPServer(("127.0.0.1", 0), Consumidor)
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+
+        self.subscrever()
+        novo, conhecido = self.publicar(2, agregado=self.agregado_novo())
+        por_conhecer.add(novo)
+        self.assertEqual(self.nome_da_fila(novo), self.nome_da_fila(conhecido), "a mesma fila")
+        with socket.socket() as livre:
+            livre.bind(("127.0.0.1", 0))
+            porta = livre.getsockname()[1]
+        self.processos.append(node.lancar(
+            ["../../services/worker-canal/src/ponte.ts"],
+            {
+                "KAMBA_REDIS_URL": node.url_da_fila(False), "KAMBA_PONTE_CONSUMERS": CONSUMER,
+                "KAMBA_PONTE_ALVO": f"http://127.0.0.1:{servidor.server_port}",
+                "KAMBA_PONTE_SEGREDO": "agr_internal_token", "KAMBA_SECRET_AGR_INTERNAL_TOKEN": "ensaio",
+                "PONTE_PORT": str(porta), "HOST": "127.0.0.1",
+            },
+            rotulo="ponte",
+            registo=self.registos / "ponte.log",
+        ))
+        self.assertTrue(esperar_por(lambda: conhecido in pedidos, ESPERA), f"ficou preso atras do primeiro{self.diagnostico()}")
+        self.assertEqual(pedidos, [novo, conhecido], "o que espera voltou antes da hora, ou a ordem mudou")
 
 
 class TestReprocessar(ComConsumidor):

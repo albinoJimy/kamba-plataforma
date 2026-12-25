@@ -69,6 +69,7 @@ Concretiza os ADRs **ADR-004** (plataforma sem fundos; guardas G-1..G-6), **ADR-
 | [KAM-405](tickets/KAM-405.md) | Multicaixa Express (OPG): o pedido de pagamento no telemóvel do cliente, contra sandbox ou duplo, atrás de flag, até ao contrato com o PSP | feature | L | P1 | KAM-278, KAM-400, ext:KAM-103, KAM-403, KAM-458 |
 | [KAM-433](tickets/KAM-433.md) | Os limites de dinheiro com saída: o segundo confirmador da loja e a libertação do pagamento retido | feature | M | P1 | KAM-430 |
 | [KAM-439](tickets/KAM-439.md) | O plano que inclui a vertical Serviços, e o plano pago que uma loja pode escolher | feature | S | P1 | KAM-436 |
+| [KAM-484](tickets/KAM-484.md) | Quem decide um pagamento retido identifica-se com credencial própria | feature | M | P1 | KAM-433 |
 
 ---
 
