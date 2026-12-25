@@ -175,11 +175,14 @@ def bsuid_sintetico(aleatorio):
 
 def corpo_do_webhook(numero, bsuid, wamid, instante, mensagem, waba, telefone_id):
     item = {"from": numero, "from_user_id": bsuid, "id": wamid, "timestamp": str(instante)}
+    perfil = {"profile": {"name": "Cliente Jornada"}, "wa_id": numero, "user_id": bsuid}
+    if bsuid is None:
+        del item["from_user_id"], perfil["user_id"]
     item.update(mensagem)
     valor = {
         "messaging_product": "whatsapp",
         "metadata": {"display_phone_number": "999000351001", "phone_number_id": telefone_id},
-        "contacts": [{"profile": {"name": "Cliente Jornada"}, "wa_id": numero, "user_id": bsuid}],
+        "contacts": [perfil],
         "messages": [item],
     }
     return json.dumps({"object": "whatsapp_business_account",
