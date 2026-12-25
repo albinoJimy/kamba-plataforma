@@ -31,10 +31,18 @@ def fim(limpeza: dict | None = None, **mais) -> str:
 
 
 class TestLote(unittest.TestCase):
-    def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c"):
+    def correr(self, corridas: dict, pedidos: dict | None = None, medicoes: str = "a,b,c", reposicoes: tuple = ()):
         """`corridas`: nome -> (codigo, saida) ou excepcao. `pedidos`: accao -> lista de respostas, a ultima repete-se."""
         respostas = {"tomar": [OK], "renovar": [OK], "libertar": [OK]} | (pedidos or {})
-        self.accoes, self.corridas, self.ids = [], [], set()
+        self.accoes, self.corridas, self.ids, self.ordem = [], [], set(), []
+        por_dizer = list(reposicoes)
+
+        def repor(_raiz, _opcoes):
+            self.ordem.append("stock")
+            dito = por_dizer.pop(0) if por_dizer else []
+            if isinstance(dito, BaseException):
+                raise dito
+            return dito
 
         def pedir(_t, _k, accao, **dados):
             self.accoes.append(accao)
@@ -47,6 +55,7 @@ class TestLote(unittest.TestCase):
 
         def uma(_raiz, _opcoes, nome, dono):
             self.corridas.append(nome)
+            self.ordem.append(nome)
             self.ids.add(dono)
             dito = corridas.get(nome, (0, fim()))
             if isinstance(dito, BaseException):
@@ -59,7 +68,7 @@ class TestLote(unittest.TestCase):
             saida = io.StringIO()
             try:
                 with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(saida):
-                    return lote.comando(Path("."), opcoes, CONHECIDAS, pedir, uma, iter(range(0, 1000, 10)).__next__)
+                    return lote.comando(Path("."), opcoes, CONHECIDAS, pedir, uma, iter(range(0, 1000, 10)).__next__, repor)
             finally:
                 self.texto = ficheiro.read_text(encoding="utf-8") if ficheiro.exists() else ""
 
@@ -75,6 +84,19 @@ class TestLote(unittest.TestCase):
         self.assertIn("c" * 40, self.texto)
         self.assertIn("| 10 s | sim |", self.texto)
         self.assertNotIn(SEGREDO, self.texto)
+
+    def test_o_stock_repoe_se_antes_de_cada_medicao(self) -> None:
+        self.assertEqual(self.correr({}, reposicoes=(["stg-cabo"],)), 0)
+        self.assertEqual(self.ordem, ["stock", "a", "stock", "b", "stock", "c"])
+
+    def test_o_stock_por_repor_para_o_lote_antes_de_medir(self) -> None:
+        for erro in (aplicar.Recusado("x"), OSError("x")):
+            with self.subTest(erro=erro):
+                self.assertEqual(self.correr({}, reposicoes=([], erro)), 1)
+                self.assertEqual(self.resultados(), {"a": "passou", "b": "não correu", "c": "não correu"})
+                self.assertEqual((self.corridas, self.accoes[-1]), (["a"], "libertar"))
+                self.assertIn("não ficou reposto antes de `b`", self.texto)
+                self.assertNotIn(lote.TODAS, self.texto)
 
     def test_uma_vermelha_no_meio_nao_esconde_as_outras(self) -> None:
         self.assertEqual(self.correr({"b": (1, fim())}), 1)
