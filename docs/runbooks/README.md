@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.19 |
+| Versão | 1.21 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -45,8 +45,8 @@ alerta, [`rotacao-de-chaves-de-llm.md`](rotacao-de-chaves-de-llm.md) (KAM-030),
 (KAM-010), e um cujo alerta é uma linha de uma vista e não uma regra Prometheus,
 [`churn.md`](churn.md) (KAM-117). O KAM-353 acrescentou um, que alertas reais apontam:
 [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), e o KAM-429 o
-[`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md), com alertas desde o KAM-465, e o KAM-433 o
-[`pagamento-retido.md`](pagamento-retido.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
+[`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md), com alertas desde o KAM-465, o KAM-433 o
+[`pagamento-retido.md`](pagamento-retido.md), e o KAM-494 o [`base-sem-ligacoes.md`](base-sem-ligacoes.md). **Não foram reescritos aqui:** o bloco do KAM-083 pede os dez do §13, e
 estes têm dono próprio. Entram nas duas listas do §5 porque a regra do §9.2 vale
 para eles também.
 
@@ -161,7 +161,8 @@ KAM-219 a da recusa da base sobre o tecto, no mesmo ficheiro, e o KAM-225 a
 da mesma recusa lida do registo do PostgreSQL e a do registo parado, ainda no
 mesmo; o KAM-353 as três do que não chega ao cliente no `kamba.yml`, com o
 [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md); o KAM-465 as quatro da fila de mortos e o KAM-463 as três
-de receber um pagamento, no mesmo ficheiro, e o KAM-433 as duas de um pagamento retido. O
+de receber um pagamento, no mesmo ficheiro, o KAM-433 as duas de um pagamento retido
+e o KAM-495 as duas das confirmações suspensas. O
 `obs_lint` verifica o `runbook_url` de todas.
 
 **Nenhum alerta foi removido nem alterado aqui.** Mudar o que dispara, ou para
@@ -201,6 +202,9 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `reconciliacao_a_falhar` | P2 | RB-K02 | sim | KAM-463. Não é do §9.2; a severidade e o limiar são *proposta* |
 | `pagamento_retido_por_decidir` | P2 | `pagamento-retido.md` | sim | KAM-433. Não é do §9.2; a severidade e as 4 h são *proposta* |
 | `pagamentos_retidos_por_ler` | P2 | `pagamento-retido.md` | sim | KAM-433. Não é do §9.2; os 15 min são *proposta*. Falta a série, ou o `onboarding-lote` está em baixo |
+| `confirmacoes_suspensas_por_decidir` | P2 | `pagamento-retido.md` | sim | KAM-495. Não é do §9.2; a severidade e o dia são *proposta* |
+| `confirmacoes_suspensas_por_ler` | P2 | `pagamento-retido.md` | sim | KAM-495. Não é do §9.2; os 15 min são *proposta* |
+| `base_quase_sem_ligacoes` | P2 | `base-sem-ligacoes.md` | sim | KAM-494. Não é do §9.2; os 80 % e os cinco minutos são *proposta* |
 
 ### 5.2 Lista A — alertas sem runbook
 
@@ -316,3 +320,5 @@ procedimento.
 | 1.17 | Dezembro 2026 | **KAM-463**: as três regras de receber um pagamento, com o [`RB-K02`](RB-K02-facilitador-em-baixo.md), que deixa de estar sem alerta. | Equipa KAMBÁ (redigido por agente) |
 | 1.18 | Dezembro 2026 | **KAM-433**: as duas regras de um pagamento retido por um limite, com o [`pagamento-retido.md`](pagamento-retido.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.19 | Dezembro 2026 | **KAM-488**: a regra `mensagem_ao_cliente_perdida`, no [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md). | Equipa KAMBÁ (redigido por agente) |
+| 1.20 | Dezembro 2026 | **KAM-494**: a regra `base_quase_sem_ligacoes`, com o [`base-sem-ligacoes.md`](base-sem-ligacoes.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.21 | Dezembro 2026 | **KAM-495**: as duas regras das confirmações suspensas, no [`pagamento-retido.md`](pagamento-retido.md). | Equipa KAMBÁ (redigido por agente) |

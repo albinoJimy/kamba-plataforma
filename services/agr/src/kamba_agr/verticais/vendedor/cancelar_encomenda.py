@@ -3,7 +3,7 @@
 O «cancelar» escrito ou tocado le as encomendas (`cancelamento.py`). Se o COM diz que alguma se
 cancela, sai a pergunta daqui:
 
-    uma                 «Sim, cancelar» e «Manter encomenda», com a referencia e o total
+    uma                 «Sim, cancelar» e «Manter pedido», com a referencia e o total
     varias              uma lista, e a escolhida volta a essa pergunta
     havia um carrinho   diz-se que se esvaziou, e so um toque abre a pergunta: quem tocou no
                         «Cancelar» do resumo nao falava de uma encomenda antiga

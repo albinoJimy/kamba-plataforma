@@ -35,7 +35,7 @@ from kamba_agr.validador.normalizacao import kz_display  # noqa: E402
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DA_ENCOMENDA  # noqa: E402
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DOS_MEIOS as TEXTOS  # noqa: E402
 
-#: O tecto, mais a volta seguinte da escada das tentativas: em `staging` foram 160 s.
+#: O tecto (KAM-492), com folga para a entrega e para o registo.
 DEMORA_S = TECTO_DA_ESPERA_S + 40
 METODOS = {"transferencia": "manual", "numerario_loja": "cod"}
 NOMES = {"transferencia": "transferência bancária", "numerario_loja": "numerário na loja"}

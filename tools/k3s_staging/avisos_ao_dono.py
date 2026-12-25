@@ -3,7 +3,7 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2, as chamadas do painel da `stock` e a compra da `pagamento`.
 
 1. a flag esta no `agr` e no `onboarding-web`; um contacto sintetico fica no lugar do dono, para nada chegar a uma pessoa;
-2. encomenda nova com a janela do dono aberta: ele recebe um aviso, com o numero, o artigo e o total;
+2. encomenda nova com a janela do dono aberta: ele recebe um aviso, com o numero e o artigo, e sem o valor;
 3. com o dono a responder ao primeiro cliente, chegam mais duas encomendas, uma delas com a conversa ja num colega: nada
    sai logo, e passados os cinco minutos sai **uma** mensagem com as duas;
 4. com a janela do dono fechada, a encomenda nova nao sai pelo WhatsApp e fica por dar, com o motivo;
@@ -47,8 +47,8 @@ def dar_o_papel(contacto, mudou_at=""):
     dar = "UPDATE platform.contacts SET papel = 'dono', papel_mudou_at = %s WHERE tenant_id = '%s' AND contact_id = '%s'; " % (
         "'%s'" % mudou_at if mudou_at else "NULL", TENANT, contacto) if contacto else ""
     sql("/*q:papel*/ BEGIN; UPDATE platform.contacts SET papel = 'cliente' WHERE tenant_id = '%s' AND papel = 'dono'; %s"
-        "UPDATE platform.tenants SET owner_contact_id = %s WHERE id = '%s'; COMMIT;"
-        % (TENANT, dar, "'%s'" % contacto if contacto else "NULL", TENANT))
+        "UPDATE platform.tenants SET owner_contact_id = %s WHERE id = '%s'; %sCOMMIT;"
+        % (TENANT, dar, "'%s'" % contacto if contacto else "NULL", TENANT, CONFIRMADOR_DO_DONO))
 
 
 def por_o_modo(cliente, modo):
@@ -89,9 +89,10 @@ def avisado(rotulo, dono, desde, encomendas, segundos):
     def certos():
         return [t for t in textos_ao_dono(dono, desde) if any(numero in t for _i, numero, _t in encomendas)]
     vistos = esperar(certos, segundos) or []
-    trechos = [p for _i, numero, total in encomendas for p in ("Novo pedido: " + numero, "1 x ", "Total: " + kz(int(total)))]
+    trechos = [p for _i, numero, _t in encomendas for p in ("Novo pedido: " + numero, "1 x ")]
     exigir(rotulo, len(vistos) == 1 and all(t in vistos[0] for t in trechos), "o dono nao recebeu um so aviso certo",
            avisos=len(vistos), falta=[n for n, t in enumerate(trechos) if not vistos or t not in vistos[0]])
+    exigir(rotulo + ", sem o valor", " Kz" not in vistos[0], "o aviso diz o valor que o dono tem de ler no banco")
 
 
 def linha_de(encomenda):
@@ -157,11 +158,14 @@ def medir_com(dono, clientes_da_loja):
 def medir_os_avisos_ao_dono():
     flags = {s: flag_do_pod(s, "KAMBA_AVISOS_AO_DONO") for s in ("agr", "onboarding-web")}
     exigir("a flag", set(flags.values()) == {"ligada"}, "falta a flag num dos dois", flags=flags)
+    recuperar_o_dono()
     antes = quem_e_o_dono()
     dono, da_loja = Cliente(), [Cliente() for _ in range(4)]
     try:
         for c in [dono] + da_loja:
             c.consentir("ola")
+        if antes[0]:
+            registar_o_desvio(antes[0], agora())
         dar_o_papel(dono.contacto)
         escrever(dono, "ola")
         medir_com(dono, da_loja)
@@ -175,6 +179,7 @@ def medir_os_avisos_ao_dono():
                 raise Falhou("o papel de dono nao voltou a quem o tinha")
             if not calados:
                 raise Falhou("ficaram avisos destas compras por dar ao dono da loja")
+            esquecer_o_desvio()
             for c in [c for c in da_loja if c.contacto]:
                 por_o_modo(c, "bot")
                 # Um contacto com encomenda nao se apaga (chaves estrangeiras), e fazia falhar a limpeza do outro.

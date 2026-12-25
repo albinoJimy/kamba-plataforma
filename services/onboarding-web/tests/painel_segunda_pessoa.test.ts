@@ -29,13 +29,13 @@ const PRAZO = new Date("2026-12-27T09:30:00.000Z");
 const SESSAO = novaSessao(TENANT, CASO, AGORA);
 const COOKIE = `${NOME_DO_COOKIE_DO_PAINEL}=${cunharSessao(SESSAO, CHAVE)}`;
 
-function montar(visto: Omit<EstadoDaSegundaPessoa, "parou"> & { parou?: boolean }, porta: Partial<SegundaPessoaDoPainel> = {}, ligada = true) {
+function montar(visto: Pick<EstadoDaSegundaPessoa, "pessoas" | "pedido"> & Partial<EstadoDaSegundaPessoa>, porta: Partial<SegundaPessoaDoPainel> = {}, ligada = true) {
   const feito: unknown[][] = [];
   const metricas = new MetricasDoPainel();
   const revogacoes = new RevogacoesEmMemoria();
   const segundaPessoa: SegundaPessoaDoPainel = {
-    ler: async () => ({ parou: false, ...visto }),
-    pedir: async (...a) => (feito.push(["pedir", ...a]), "7KQ4-M2XD"),
+    ler: async () => ({ parou: false, paradas: false, ...visto }),
+    pedir: async (...a) => (feito.push(["pedir", ...a]), { codigo: "7KQ4-M2XD" }),
     cancelar: async (...a) => (feito.push(["cancelar", ...a]), true),
     retirar: async (...a) => (feito.push(["retirar", ...a]), "retirado"),
     ...porta,
@@ -63,7 +63,7 @@ test("KAM-433: a página diz o que falta em cada estado, com a hora de Luanda", 
   assert.match(await montar({ pessoas: [], pedido: { estado: "provado", prazo: PRAZO } }).pagina(), /escreva «olá» à loja/);
   assert.match(await montar({ pessoas: [], pedido: null, parou: true }).pagina(), /não chegou ao fim/);
   assert.doesNotMatch(vazia, /não chegou ao fim/);
-  const activa = await montar({ pessoas: [{ contactId: PESSOA, desde: PRAZO }], pedido: null }).pagina();
+  const activa = await montar({ pessoas: [{ contactId: PESSOA, desde: PRAZO, parada: false }], pedido: null }).pagina();
   assert.doesNotMatch(activa, /Falta registar/);
   assert.match(activa, new RegExp(`data-pessoa="${PESSOA}"`));
 });
@@ -78,7 +78,7 @@ test("KAM-433: o código sai na resposta, e cada acção vai ao tenant e ao dono
 
 test("KAM-433: cada recusa diz porquê, e nada se grava", async () => {
   const p = montar({ pessoas: [], pedido: null }, {
-    pedir: async () => null, cancelar: async () => false, retirar: async (_t, _d, p) => (p === PESSOA ? "com_pagamentos" : "com_retidos") });
+    pedir: async () => "em_curso", cancelar: async () => false, retirar: async (_t, _d, p) => (p === PESSOA ? "com_pagamentos" : "com_retidos") });
   for (const [caminho, corpo, estado, texto] of [
     ["", {}, 409, /Já há uma pessoa à espera/],
     ["/cancelar", {}, 409, /Não há nenhum pedido/],
@@ -91,6 +91,20 @@ test("KAM-433: cada recusa diz porquê, e nada se grava", async () => {
     assert.equal(r.status, estado, caminho);
     assert.match(((await r.json()) as { texto: string }).texto, texto);
   }
+});
+
+test("KAM-495: com as confirmações paradas a página di-lo, sem dizer porquê, e não dá códigos", async () => {
+  const pessoas = [{ contactId: PESSOA, desde: PRAZO, parada: true }];
+  const p = montar({ pessoas, pedido: null, paradas: true }, { pedir: async () => "paradas" });
+  const pagina = await p.pagina();
+  assert.match(pagina, /A KAMBÁ parou as confirmações de pagamento desta loja\. Fale com a KAMBÁ/);
+  assert.doesNotMatch(pagina, /Pedir um código|roub|suspens/i);
+  const r = await p.gravar("");
+  assert.deepEqual([r.status, ((await r.json()) as { erro: string }).erro], [409, "paradas"]);
+  // Só uma pessoa parada: diz-se ao pé dela, e regista-se outra.
+  const uma = await montar({ pessoas, pedido: null }).pagina();
+  assert.match(uma, /parou as confirmações desta pessoa/);
+  assert.match(uma, /Pedir um código/);
 });
 
 test("KAM-433: só JSON, e uma sessão revogada ou a flag desligada não gravam", async () => {

@@ -162,7 +162,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("avisos-guardados: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
-    texto = texto.replace(conversa.LACO_DO_G2, "    medir_os_avisos_guardados()\n")
+    texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        medir_os_avisos_guardados()\n")
     # Os passos da loja sao os da `preparacao`; o ACTOR daqui fica por cima.
     pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + preparacao.MEDICAO + MEDICAO
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)

@@ -407,6 +407,21 @@ groups:
           resumo: Ninguem esta a ler a fila de mortos; um pagamento ou uma resposta parados nao davam alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
 
+      # ---------------------------------- as ligacoes a base (KAM-494)
+      #
+      # Com a base cheia, cada servico que precise de mais uma ligacao falha, e o cliente espera
+      # pela repeticao. As duas series saem da mesma leitura, no `worker-canal-consumidor`, de 30
+      # em 30 s. Os 80 % e os cinco minutos sao *proposta*.
+      - alert: base_quase_sem_ligacoes
+        expr: 'max(db_connections_used) > 0.8 * max(db_connections_max)'
+        for: 5m
+        labels:
+          severity: P2
+          componente: postgres
+        annotations:
+          resumo: A base tem mais de 80 % das ligacoes ocupadas ha cinco minutos; cheia, recusa os servicos.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/base-sem-ligacoes.md
+
       # ---------------------------------- pagamentos retidos por um limite (KAM-433)
       #
       # O dono leu que a KAMBA verifica, e a encomenda fica por pagar ate alguem decidir. A idade
@@ -431,6 +446,30 @@ groups:
           componente: pay
         annotations:
           resumo: Ninguem esta a ler os pagamentos retidos; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+
+      # ---------------------------------- confirmacoes de pagamento suspensas (KAM-495)
+      #
+      # Suspensa, a loja nao recebe por transferencia nem em dinheiro. Um dia e *proposta*.
+      - alert: confirmacoes_suspensas_por_decidir
+        expr: 'max(manual_confirmacoes_suspensas_age_seconds) > 86400'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: As confirmacoes de pagamento de uma loja estao suspensas ha mais de um dia.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+
+      - alert: confirmacoes_suspensas_por_ler
+        expr: 'absent(manual_confirmacoes_suspensas_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: Ninguem esta a ler as suspensoes de confirmacoes; uma esquecida nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
 
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)

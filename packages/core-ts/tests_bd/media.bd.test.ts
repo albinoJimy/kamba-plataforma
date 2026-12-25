@@ -279,6 +279,40 @@ describe("o MED contra a base (KAM-020)", () => {
   });
 
   describe("a monotonia do estado", () => {
+    it("**a imagem do cliente apagada durante a descarga nao ganha prazo outra vez**", async () => {
+      const [tenant, conversa, contacto] = await tenantNovo("media-cliente");
+      const meta = new MetaFalsa();
+      meta.contentType = "image/jpeg";
+      meta.bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+      const med = medDe(tenant, meta);
+      const doCliente = { waType: "image", doCliente: true } as const;
+      const prazo = async (wamid: string) =>
+        (
+          await admin.query<{ estado: string; acabou: boolean; dias: number; ref: string }>(
+            "SELECT estado, retain_until <= now() AS acabou, storage_ref AS ref, " +
+              "round(extract(epoch FROM retain_until - now()) / 86400)::int AS dias " +
+              "FROM platform.media_assets WHERE tenant_id = $1 AND wamid = $2",
+            [tenant, wamid],
+          )
+        ).rows[0]!;
+
+      const guardada = pedido(tenant, conversa, contacto, doCliente);
+      assert.equal((await med.receber(guardada)).estado, "armazenado");
+      assert.deepEqual([(await prazo(guardada.wamid)).dias, (await prazo(guardada.wamid)).acabou], [90, false]);
+
+      const apagada = pedido(tenant, conversa, contacto, doCliente);
+      meta.antesDeDescarregar = async () => {
+        await admin.query("UPDATE platform.media_assets SET retain_until = now() WHERE tenant_id = $1 AND wamid = $2", [
+          tenant,
+          apagada.wamid,
+        ]);
+      };
+      assert.equal((await med.receber(apagada)).estado, "armazenado");
+      const linha = await prazo(apagada.wamid);
+      assert.equal(linha.acabou, true, "a purga da noite leva o objecto que esta descarga escreveu");
+      assert.match(linha.ref, /media_imagem/);
+    });
+
     it("**a marcacao do modulo nao casa quando o estado mudou**", async () => {
       // **Este e o teste que as duas mutacoes sobreviventes pediram**, e a
       // licao e minha: a primeira versao desta bateria fazia o `UPDATE` **a

@@ -76,7 +76,7 @@ ACEITES = ("sent", "delivered", "read")
 LIMPEZA = (
     "agent_replies", "held_notices", "reminders", "saved_carts", "delivery_addresses", "handoffs", "outbound_messages", "agent_messages", "media_assets", "quote_requests",
     "price_quotes", "consent_event", "contact_endpoints", "contact_details", "contact_deks", "contact_xtenant_pseudonym",
-    "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmers", "payment_confirmer_requests", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
+    "fraud_signals", "owner_actions", "owner_phone_changes", "payment_confirmation_suspensions", "payment_confirmers", "payment_confirmer_requests", "orders_mirror", "dsar_requests", "erasure_ledger", "conversations", "contacts",
 )
 
 #: No Chatwoot, com o ambiente dele. Entrada: os `handoffId` da jornada. Saida: contagens.
@@ -175,11 +175,14 @@ def bsuid_sintetico(aleatorio):
 
 def corpo_do_webhook(numero, bsuid, wamid, instante, mensagem, waba, telefone_id):
     item = {"from": numero, "from_user_id": bsuid, "id": wamid, "timestamp": str(instante)}
+    perfil = {"profile": {"name": "Cliente Jornada"}, "wa_id": numero, "user_id": bsuid}
+    if bsuid is None:
+        del item["from_user_id"], perfil["user_id"]
     item.update(mensagem)
     valor = {
         "messaging_product": "whatsapp",
         "metadata": {"display_phone_number": "999000351001", "phone_number_id": telefone_id},
-        "contacts": [{"profile": {"name": "Cliente Jornada"}, "wa_id": numero, "user_id": bsuid}],
+        "contacts": [perfil],
         "messages": [item],
     }
     return json.dumps({"object": "whatsapp_business_account",
@@ -280,6 +283,148 @@ class a_repor:
     def __exit__(self, tipo, erro, rasto):
         if tipo is not None:
             POR_REPOR.append(tipo.__name__)
+        return False
+'''
+
+#: Usa o que o CORPO define, e por isso so se chama depois dele.
+DESVIO = r'''
+import os
+
+#: Quem e o dono verdadeiro, enquanto o papel esta noutro (KAM-493). Fica no no, e nao na base: de 60 em 60 s o
+#: `onboarding-lote` faz do contacto que tem o papel o confirmador `dono`, e a base deixava de saber quem era o outro.
+REGISTO_DO_DESVIO = os.path.expanduser("~/.kamba-dono-desviado-%s.json" % ESPEC["tenant"])
+#: *Proposta*: um evento adiado volta ao AGR ate 300 s depois.
+ESPERA_DOS_AVISOS_AO_DONO = 330
+#: *Proposta*: a base que recusa uma ligacao aceita outra segundos depois.
+TENTATIVAS_DE_REPOR = 6
+#: Os eventos que avisam o dono: o `TIPOS_PARA_O_DONO` do AGR. Um ensaio confere os dois.
+AVISAM_O_DONO = ("order.created", "payment.confirmed", "payment.manual_confirmed", "stock.low", "order.cancelled", "order.exception")
+#: O que o `onboarding-lote` faz de minuto a minuto: quem tem o papel passa a ser quem confirma pagamentos.
+CONFIRMADOR_DO_DONO = "SELECT set_config('app.tenant_id', '%s', true); SELECT platform.confirmador_do_dono(); " % ESPEC["tenant"]
+
+
+def desvio_por_repor():
+    if not os.path.exists(REGISTO_DO_DESVIO):
+        return None
+    with open(REGISTO_DO_DESVIO) as ficheiro:
+        return json.load(ficheiro)
+
+
+def registar_o_desvio(verdadeiro, desde):
+    provisorio = REGISTO_DO_DESVIO + ".novo"
+    with open(provisorio, "w") as ficheiro:
+        json.dump({"verdadeiro": verdadeiro, "desde": desde}, ficheiro)
+        ficheiro.flush()
+        os.fsync(ficheiro.fileno())
+    os.replace(provisorio, REGISTO_DO_DESVIO)
+
+
+def esquecer_o_desvio():
+    if os.path.exists(REGISTO_DO_DESVIO):
+        os.remove(REGISTO_DO_DESVIO)
+
+
+def dono_da_loja():
+    """O dono, se os tres sitios que o dizem concordam: o papel, a loja e quem confirma pagamentos."""
+    linhas = sql("/*q:dono_da_loja*/ SELECT k.contact_id FROM platform.contacts k JOIN platform.tenants t ON t.id = k.tenant_id "
+                 "AND t.owner_contact_id = k.contact_id JOIN platform.payment_confirmers p ON p.tenant_id = k.tenant_id "
+                 "AND p.contact_id = k.contact_id AND p.papel = 'dono' AND p.ativo WHERE k.tenant_id = '%s' AND k.papel = 'dono';" % TENANT)
+    return linhas[0][0] if len(linhas) == 1 else ""
+
+
+def passar_o_papel(contacto):
+    """Tira o papel a quem o tem e da-o a este, numa transaccao. O `papel_mudou_at` nao se toca: bloqueia accoes do dono."""
+    sql("/*q:passar*/ BEGIN; UPDATE platform.contacts SET papel = 'cliente' WHERE tenant_id = '%s' AND papel = 'dono'; "
+        "UPDATE platform.contacts SET papel = 'dono' WHERE tenant_id = '%s' AND contact_id = '%s'; "
+        "UPDATE platform.tenants SET owner_contact_id = '%s' WHERE id = '%s'; %sCOMMIT;"
+        % (TENANT, TENANT, contacto, contacto, TENANT, CONFIRMADOR_DO_DONO))
+
+
+def devolver_o_papel(verdadeiro):
+    """Insiste: uma recusa da base neste instante deixava o dono verdadeiro sem o papel. So depois esquece o registo."""
+    for vez in range(TENTATIVAS_DE_REPOR):
+        try:
+            passar_o_papel(verdadeiro)
+            if dono_da_loja() == verdadeiro:
+                esquecer_o_desvio()
+                return
+        except Exception as erro:
+            emitir("a base recusou devolver o papel", False, erro=type(erro).__name__, vez=vez + 1)
+        if vez + 1 < TENTATIVAS_DE_REPOR:
+            time.sleep(5)
+    raise Falhou("o papel de dono nao voltou a quem o tinha: a medicao seguinte torna a tentar, por " + REGISTO_DO_DESVIO)
+
+
+def avisos_por_chegar(desde):
+    """Avisos destas compras de que o AGR ainda nao tomou nota: depois da volta, iam para o dono verdadeiro."""
+    return int(um("/*q:por_chegar*/ SELECT count(*) FROM platform.events_outbox o WHERE o.tenant_id = '%s' "
+                  "AND o.criado_at >= '%s' AND o.tipo IN (%s) AND NOT EXISTS (SELECT 1 FROM platform.held_notices h "
+                  "WHERE h.tenant_id = o.tenant_id AND h.event_id = o.event_id AND h.destinatario = 'dono') "
+                  "AND NOT EXISTS (SELECT 1 FROM platform.events_consumed c WHERE c.event_id = o.event_id "
+                  "AND c.consumer LIKE 'agr%%');" % (TENANT, desde, ", ".join("'%s'" % t for t in AVISAM_O_DONO))) or 0)
+
+
+def calar_o_dono(desde):
+    """Nada destas compras fica por dar. Devolve quantos avisos nao chegaram a tempo de se calarem."""
+    esperar(lambda: avisos_por_chegar(desde) == 0, ESPERA_DOS_AVISOS_AO_DONO)
+    faltam = avisos_por_chegar(desde)
+    sql("/*q:calar_o_dono*/ UPDATE platform.held_notices SET estado = 'calado', motivo = 'ja_nao_e_verdade', "
+        "mudado_at = now() WHERE tenant_id = '%s' AND destinatario = 'dono' AND estado = 'guardado' "
+        "AND criado_at >= '%s';" % (TENANT, desde))
+    return faltam
+
+
+def recuperar_o_dono():
+    """Acaba o que uma medicao que morreu deixou a meio: cala os avisos dela e devolve o papel. Sem desvio, nao faz nada."""
+    registo = desvio_por_repor()
+    if registo is None:
+        return
+    faltam = calar_o_dono(registo["desde"])
+    if faltam:
+        raise Falhou("%d aviso(s) de uma medicao interrompida ainda podem sair ao dono verdadeiro: repita dentro de minutos" % faltam)
+    devolver_o_papel(registo["verdadeiro"])
+    emitir("o papel de dono estava desviado, e voltou", True)
+
+
+class dono_desviado:
+    """`with dono_desviado():` a volta do que compra: os avisos vao para um contacto ficticio, e nao para o telefone de quem
+    e dono da loja de ensaio (KAM-493). Enquanto dura, o dono verdadeiro e atendido como cliente.
+
+    O contacto ficticio fica na loja: pode ter confirmado pagamentos, e as respostas que recebeu sao a marca de que ja se disse.
+
+    shortcut: um processo que morra a meio deixa o papel desviado ate a medicao seguinte o devolver; reve-se se
+    acontecer mais do que uma vez."""
+    def __enter__(self):
+        recuperar_o_dono()
+        self.verdadeiro = dono_da_loja()
+        if not self.verdadeiro:
+            raise Falhou("inconclusivo: a loja nao tem um so dono que tambem confirme pagamentos, e nao se sabe a quem o devolver")
+        ficticio = Cliente()
+        ficticio.consentir("ola")
+        clientes.remove(ficticio)
+        self.desde = um("/*q:relogio*/ SELECT clock_timestamp();")
+        registar_o_desvio(self.verdadeiro, self.desde)
+        try:
+            passar_o_papel(ficticio.contacto)
+            if dono_da_loja() != ficticio.contacto:
+                raise Falhou("o papel de dono nao passou ao contacto ficticio")
+        except BaseException:
+            with a_repor():
+                devolver_o_papel(self.verdadeiro)
+            raise
+        emitir("os avisos ao dono desviados", True, contact_id=ficticio.contacto)
+        return self
+
+    def __exit__(self, tipo, erro, rasto):
+        with a_repor():
+            faltam = None
+            try:
+                faltam = calar_o_dono(self.desde)
+            finally:
+                devolver_o_papel(self.verdadeiro)
+                emitir("o dono verdadeiro reposto", faltam == 0, avisos_por_chegar=faltam)
+            if faltam:
+                raise Falhou("%d aviso(s) destas compras ainda podem sair ao dono verdadeiro" % faltam)
         return False
 '''
 
@@ -827,7 +972,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     codificada = base64.b64encode(json.dumps(especificacao).encode()).decode()
     # A especificacao chega como lista; o `desfecho` compara com tuplos.
     tuplos = 'ESPEC["aceites"] = tuple(ESPEC["aceites"]); ESPEC["recusas"] = tuple(ESPEC["recusas"])\n'
-    return preludio.replace("@ESPEC@", codificada) + "\n" + tuplos + FUNCOES + A_REPOR + CORPO
+    return preludio.replace("@ESPEC@", codificada) + "\n" + tuplos + FUNCOES + A_REPOR + DESVIO + CORPO
 
 
 def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:

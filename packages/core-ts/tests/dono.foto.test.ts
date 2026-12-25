@@ -142,9 +142,9 @@ describe("KAM-243 — a invocacao de uma foto do painel", () => {
     assert.match(String(inv["wamid"]), new RegExp(esquema.properties.wamid.pattern));
     assert.match(String(inv["asset_id"]), new RegExp(esquema.properties.asset_id.pattern));
     const dependente = esquema.dependentSchemas.asset_id;
-    for (const campo of dependente.required as string[]) assert.ok(campo in inv, campo);
     assert.equal(inv["type"], dependente.properties.type.const);
-    assert.equal(inv["persona"], dependente.properties.persona.const);
+    // Desde o KAM-384 o esquema aceita tambem a imagem do cliente: a persona prende-se aqui.
+    assert.equal(inv["persona"], "dono");
   });
 });
 

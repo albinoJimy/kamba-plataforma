@@ -49,7 +49,7 @@ from ..contacto_vigente import contacto_vigente
 from ..contexto import PERSONA_CLIENTE, PERSONA_DONO
 from ..eventos.pela_resposta import MODO_DO_BOT, janela_aberta
 from ..saida import INICIO_DO_TURNO, gravar_resposta
-from . import orcamento
+from . import confirmacoes_paradas, orcamento
 from . import pagamento_manual as pm
 from . import pagamentos_incompletos
 
@@ -60,6 +60,7 @@ AVISADA: Final = "avisada"
 POR_AVISAR: Final = "por_avisar"
 FORA_DO_BOT: Final = "fora_do_bot"
 SEM_NINGUEM: Final = "sem_ninguem"
+SEGUNDA_PARADA: Final = "segunda_parada"
 
 #: Um valor destes e um telefone (nove algarismos), e nao um pagamento. Em centimos.
 TELEFONE_MINOR: Final = 10_000_000_000
@@ -105,6 +106,7 @@ AO_DONO: Final = {
         "segunda pessoa e a loja não tem nenhuma registada. Fale com a KAMBÁ. O pedido ainda "
         "não está pago."
     ),
+    SEGUNDA_PARADA: confirmacoes_paradas.SEGUNDA_PARADA,
 }
 CONFIRMADO: Final = "Obrigado. O pagamento do pedido {numero_publico} ficou confirmado."
 CONFIRMADO_AO_DONO: Final = (
@@ -162,6 +164,8 @@ _PRIMEIRA_DA_RONDA: Final = (
     "OR ((r.decisao = 'parcial' OR r.motivo IN ('silencio_do_dono', 'nao_recebido', "
     "'recusado_pela_kamba')) "
     "AND r.criado_at >= m.criado_at))) "
+    # KAM-495: a de quem a KAMBA parou depois de a dar.
+    "AND NOT platform.primeira_anulada(m.actor_contact_id, m.criado_at) "
     "ORDER BY m.criado_at DESC, m.id DESC LIMIT 1"
 )
 SQL_PRIMEIRA: Final = (
@@ -191,7 +195,8 @@ SQL_A_ESPERA: Final = (
 
 #: Quem pode dar a segunda aprovacao desta cobranca, com a conversa mais util de cada um.
 SQL_QUEM_AVISAR: Final = (
-    "SELECT p.contact_id, v.id, v.window_expires_at, v.mode "
+    "SELECT p.contact_id, v.id, v.window_expires_at, v.mode, "
+    "platform.confirmacoes_suspensas(p.contact_id) "
     "FROM platform.payment_confirmers p "
     "JOIN platform.contacts k ON k.tenant_id = p.tenant_id AND k.contact_id = p.contact_id "
     "JOIN platform.payment_charges c ON c.tenant_id = p.tenant_id AND c.id = %s "
@@ -336,7 +341,8 @@ def pedir_a_segunda(
     cursor.execute(
         SQL_QUEM_AVISAR, (pendente.charge_id, MODO_DO_BOT, tenant_id, quem_ja_confirmou)
     )
-    pessoas = cursor.fetchall()
+    registadas = cursor.fetchall()
+    pessoas = [p[:4] for p in registadas if not p[4]]
     recebeu, com_o_bot = False, False
     for contact_id, conversa, expira, modo in pessoas:
         com_o_bot = com_o_bot or conversa is None or modo == MODO_DO_BOT
@@ -346,6 +352,9 @@ def pedir_a_segunda(
         recebeu = True
     if recebeu:
         return AVISADA
+    if registadas and not pessoas:
+        suprimido("segunda_pessoa_parada")
+        return SEGUNDA_PARADA
     suprimido("aviso_a_segunda_pessoa_por_entregar" if pessoas else "loja_sem_segunda_pessoa")
     if not pessoas:
         return SEM_NINGUEM
@@ -389,6 +398,10 @@ def confirmar_pelo_dono(
         ja_disse = dada is not None and dada[1] == _texto(contact_id)
         corrige = ja_disse and incompletos and not dada[2] and dada[3] != valor_minor
         if ja_disse and not corrige:
+            if confirmacoes_paradas.paradas(cursor, contact_id):
+                return pm.Confirmacao(
+                    "rejeita", confirmacoes_paradas.MOTIVO, pendente.numero_publico, True
+                )
             if dada[2] and not pendente.numerario:
                 return pm.Confirmacao("retem", None, pendente.numero_publico, True)
             decidida = pm.Confirmacao(
@@ -443,15 +456,16 @@ def tratar(
         conversa = _conversa(tenant_id, contact_id, invocacao.conversation_id)
         escolhido = _escolher(cursor, tenant_id, espera, texto)
         if escolhido is None or isinstance(escolhido, str):
+            paradas = confirmacoes_paradas.paradas(cursor, contact_id)
             if escolhido is None:
                 # A mensagem abriu a janela: o que estava por pedir pede-se agora.
-                for alvo in filter(lambda a: a.pede_se, espera):
+                for alvo in filter(lambda a: a.pede_se and not paradas, espera):
                     _pedir(
                         cursor, tenant_id, (contact_id, invocacao.conversation_id),
                         (alvo.pendente, alvo.primeira), agora,
                     )
                 return False
-            resposta = escolhido
+            resposta = confirmacoes_paradas.PARADAS if paradas else escolhido
         else:
             resposta = _confirmar(
                 cursor, invocacao, escolhido, agora,
@@ -535,6 +549,8 @@ def _frases(
     if decisao == "retem":
         retido = pm.RETIDO_EM_NUMERARIO if numerario else pm.RETIDO
         return retido, retido
+    if motivo == confirmacoes_paradas.MOTIVO:
+        return confirmacoes_paradas.PARADAS, None
     if motivo != "valor_nao_bate":
         return NAO_CONFIRMADO, None
     if incompletos:

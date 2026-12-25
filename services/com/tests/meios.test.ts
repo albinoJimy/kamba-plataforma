@@ -28,7 +28,7 @@ import {
   SQL_CONTAS_DOS_MEIOS,
 } from "../src/meios/index.ts";
 import { SQL_MEIO_DA_ENCOMENDA, SQL_MUDAR_MEIO } from "../src/meios/mudanca.ts";
-import { SQL_HA_DUAS_PESSOAS } from "../src/meios/segunda_pessoa.ts";
+import { SQL_CONFIRMACOES_PARADAS, SQL_HA_DUAS_PESSOAS } from "../src/meios/segunda_pessoa.ts";
 import { SQL_EMITIR, type Encomendas } from "../src/orders/index.ts";
 import type { ClienteSql, Ctx } from "../src/port/index.ts";
 
@@ -263,7 +263,7 @@ test("um meio desligado devolve os activos, e a encomenda de outro cliente nao e
 // ------------------------------------------------- a regra das duas pessoas
 
 /** A `base`, com o limiar das duas pessoas e quem a loja tem para confirmar. */
-function comLimiar(contas: readonly Record<string, unknown>[], haDuas: boolean, encomenda?: Record<string, unknown>) {
+function comLimiar(contas: readonly Record<string, unknown>[], haDuas: boolean, encomenda?: Record<string, unknown>, paradas = false) {
   const b = base(contas, LIGADOS, { total_minor: "2000001", ...encomenda });
   const { emitir, repo } = b.e;
   const e = {
@@ -275,7 +275,7 @@ function comLimiar(contas: readonly Record<string, unknown>[], haDuas: boolean, 
     repo: {
       ...repo,
       noTenant: async (sql: string, v: readonly unknown[] = []) =>
-        sql === SQL_HA_DUAS_PESSOAS ? (haDuas ? [{ ha: 1 }] : []) : repo.noTenant(sql, v),
+        sql === SQL_CONFIRMACOES_PARADAS ? (paradas ? [{ paradas: 1 }] : []) : sql === SQL_HA_DUAS_PESSOAS ? (haDuas ? [{ ha: 1 }] : []) : repo.noTenant(sql, v),
     },
   } as unknown as Encomendas;
   return { ...b, e };
@@ -297,6 +297,14 @@ test("KAM-433: acima do limiar sem duas pessoas, sobra o que se confirma sozinho
   ] as readonly [readonly Record<string, unknown>[], boolean, bigint, readonly MeioDePagamento[] | null, unknown][]) {
     assert.deepEqual(await meiosComQuemConfirme(comLimiar(contas, haDuas).e, CLIENTE, total, escolha), esperado);
   }
+});
+
+test("KAM-495: com as confirmacoes paradas, abaixo do limiar tambem so sobra o que se confirma sozinho", async () => {
+  const todos = ["transferencia", "multicaixa_express", "numerario_loja"] as const;
+  assert.deepEqual(
+    await meiosComQuemConfirme(comLimiar([MANUAL, EXPRESS], true, {}, true).e, CLIENTE, 100n, todos), ["multicaixa_express"]);
+  assert.equal(
+    await meiosComQuemConfirme(comLimiar([MANUAL], true, {}, true).e, CLIENTE, 100n, ["transferencia"]), "sem_quem_confirme");
 });
 
 test("KAM-433: nao se muda para a conta manual sem duas pessoas, e com a flag desligada muda-se", async () => {

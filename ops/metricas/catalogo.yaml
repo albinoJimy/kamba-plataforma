@@ -467,6 +467,17 @@ metricas:
     ajuda: Idade do pagamento retido mais antigo, em segundos.
     etiquetas: []
 
+  # ------------------------------------- confirmacoes suspensas (KAM-495)
+  #
+  # Do mesmo processo e com a mesma falta, que a regra `confirmacoes_suspensas_por_ler` ve.
+  - nome: manual_confirmacoes_suspensas_age_seconds
+    tipo: gauge
+    fonte: services/onboarding-web/src/lote/retidos.ts
+    exposta_por:
+      - onboarding-lote
+    ajuda: Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.
+    etiquetas: []
+
   # ------------------------------------- confianca gradual (KAM-203)
   #
   # Servidas pelo mesmo processo de lote, onde corre o recalculo do nivel de
@@ -903,6 +914,22 @@ metricas:
     exposta_por:
       - consumidor
     ajuda: Hora Unix da ultima leitura da fila de mortos.
+    etiquetas: []
+
+  - nome: db_connections_used
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Ligacoes abertas na base, de todos os servicos e de todas as bases do servidor.
+    etiquetas: []
+
+  - nome: db_connections_max
+    tipo: gauge
+    fonte: packages/core-ts/src/eventos/metricas.ts
+    exposta_por:
+      - consumidor
+    ajuda: Ligacoes que a base da aos servicos, sem as reservadas.
     etiquetas: []
 
   - nome: pay_callback_rejeitado_total

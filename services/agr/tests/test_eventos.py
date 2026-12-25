@@ -18,6 +18,7 @@ import json
 import re
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -33,6 +34,7 @@ from kamba_agr.eventos import (
     turnos,
 )
 from kamba_agr.eventos.consumo import ConsumidorDeEventos, EntregaPorRepetir
+from kamba_agr.ligacao import LIGACOES_DO_PROCESSO
 from kamba_agr.registo import carregar
 from kamba_agr.registo.validar import AmbienteDoRegisto
 from kamba_core.eventos import TENTATIVAS, atraso_da_tentativa_do_consumidor
@@ -2660,6 +2662,33 @@ class TestCancelamento(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("await asyncio.wait([tarefa])", fonte)
 
 
+class TestConsumosAoMesmoTempo(unittest.IsolatedAsyncioTestCase):
+    """KAM-494: cada consumo segura uma ligacao enquanto o efeito abre outra. Todos juntos, ficavam a espera uns dos outros."""
+
+    async def test_as_ligacoes_dos_consumos_e_dos_efeitos_cabem_ao_lado_das_guardadas(self) -> None:
+        import threading
+        import time
+
+        consumidor = monta(com_conversa())
+        a_correr, tranca = [0, 0], threading.Lock()
+
+        def lento(*_):
+            with tranca:
+                a_correr[0] += 1
+                a_correr[1] = max(a_correr)
+            time.sleep(0.02)
+            with tranca:
+                a_correr[0] -= 1
+
+        consumidor._correr_consumo = lento
+        # O executor por omissao tem poucas *threads* numa maquina pequena, e limitava por ele.
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(16))
+        await asyncio.gather(*(consumidor._consumir_na_thread(None, None, None) for _ in range(16)))
+        self.assertEqual(a_correr[1], consumo.CONSUMOS_AO_MESMO_TEMPO)
+        guardadas = 11  # ver o comentario do `LIGACOES_DO_PROCESSO`
+        self.assertLess(guardadas + 2 * consumo.CONSUMOS_AO_MESMO_TEMPO, LIGACOES_DO_PROCESSO)
+
+
 class TestTomadas(unittest.TestCase):
     """As ligacoes abrem e fecham. Uma diferenca que cresce e uma fuga."""
 
@@ -2779,6 +2808,26 @@ class TestRotaDoEvento(unittest.IsolatedAsyncioTestCase):
         estado, _, resposta = await self._entregar(corpo(envelope_cru(versao=2), tentativas=TENTATIVAS))
         self.assertEqual(estado, 200)
         self.assertEqual(json.loads(resposta)["outcome"], "para_dlq")
+
+    async def test_uma_espera_e_503_com_a_hora_e_uma_falha_nao_a_leva(self) -> None:
+        """KAM-492: e pela hora que a ponte sabe que nao conta a tentativa."""
+        from kamba_agr.eventos.espera import CABECALHO as DA_ESPERA
+
+        recebidas: list[str | None] = []
+
+        async def entregar(_corpo, *, espera_desde=None):
+            recebidas.append(espera_desde)
+            raise EntregaPorRepetir(83_200, "adiado", None if len(recebidas) > 2 else "1793000000000")
+
+        self.consumidor.entregar = entregar
+        _, primeira, _ = await self._entregar(corpo())
+        self.cabecalhos[DA_ESPERA] = "1793000000000"
+        estado, cabecalhos, _ = await self._entregar(corpo())
+        _, da_falha, _ = await self._entregar(corpo())
+        self.assertEqual(recebidas[:2], [None, "1793000000000"])
+        self.assertEqual((estado, cabecalhos["retry-after"], cabecalhos[DA_ESPERA]), (503, "84", "1793000000000"))
+        self.assertEqual(primeira[DA_ESPERA], "1793000000000")
+        self.assertNotIn(DA_ESPERA, da_falha)
 
     async def test_uma_falha_do_outbound_e_503_com_retry_after(self) -> None:
         class Rebenta:

@@ -67,6 +67,8 @@ from .arestas import (
     PONTO_INDISPONIVEL,
     PONTO_POR_ESCOLHER,
     PONTO_POR_LER,
+    NADA_COM_TUDO,
+    NADA_NESSE_PRECO,
     PESQUISA_EXPIRADA,
     QUAL_DAS_OPCOES,
     QUANTIDADE_ACIMA_DO_MAXIMO,
@@ -113,6 +115,15 @@ MSG_SO_TEXTO: Final = "Por aqui só consigo ler mensagens escritas. Pode escreve
 MSG_SO_TEXTO_POR_PAGAR: Final = (
     "Por aqui só consigo ler mensagens escritas. Se já pagou o pedido, escreva «já "
     "paguei». Se é outra coisa, escreva o que precisa."
+)
+#: KAM-384, *proposta*. A imagem do cliente ficou guardada e nenhum passo a usa. Nao se diz que um
+#: colega a ve: o Chatwoot ainda nao a mostra. A segunda e a de quem tem um pedido por pagar.
+MSG_IMAGEM_RECEBIDA: Final = (
+    "Recebi a imagem, mas não consigo ver o que ela mostra. Escreva o que procura, ou toque numa destas opções."
+)
+MSG_IMAGEM_POR_PAGAR: Final = (
+    "Recebi a imagem, mas uma imagem não confirma o pagamento. Se já pagou o pedido, escreva «já "
+    "paguei». Se é outra coisa, escreva o que precisa, ou toque numa destas opções."
 )
 
 #: KAM-341 (defeito 5): a resposta ao «Cancelar», que saia com o texto de fora
@@ -247,6 +258,9 @@ TEXTOS_DA_JORNADA: Final = {
     # aprovado pelo fundador a 2026-12-21 («Aprovo o texto»).
     # Nao reabre a pagina antiga — pede uma pesquisa nova.
     "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
+    # KAM-386, por aprovar. A lista dos parecidos vem logo a seguir.
+    "nada_nesse_preco": "Não encontrei nada dentro desse preço. O mais parecido que a loja tem:",
+    "nada_com_tudo": "Não encontrei nada com tudo o que pediu. O mais parecido que a loja tem:",
 }
 
 #: KAM-383, *proposta*: o fundador aprova-os antes de a `KAMBA_MENU_DE_ENTRADA` se ligar. A resposta a
@@ -353,8 +367,8 @@ TEXTOS_DE_CANCELAR_A_ENCOMENDA: Final = {
         "não tiver resposta, escreva-me ou fale com um colega da loja."
     ),
     "reembolso": (
-        "O pedido {pedido} ficou cancelado. A loja já sabe que lhe tem de devolver o dinheiro. "
-        "Para saber quando, pode falar com um colega da loja."
+        "O pedido {pedido} ficou cancelado. Para tratar da devolução do dinheiro, "
+        "fale com um colega da loja."
     ),
     "ja_pedido": (
         "A loja já tem o seu pedido para cancelar o {pedido}, e ainda não respondeu. Pode também "
@@ -833,6 +847,8 @@ FRASE_DO_AVISO: Final = {
     FALHA_DE_MOMENTO: TEXTOS_DA_ENCOMENDA["falha_de_momento"],
     # KAM-356: o «ver mais» velho. Nasce no `retrieve`, mostra-se no `unknown_reply`.
     PESQUISA_EXPIRADA: TEXTOS_DA_JORNADA["pesquisa_expirou"],
+    NADA_NESSE_PRECO: TEXTOS_DA_JORNADA["nada_nesse_preco"],
+    NADA_COM_TUDO: TEXTOS_DA_JORNADA["nada_com_tudo"],
     # As tres perguntas da normalizacao (KAM-062). Sao a **unica** mensagem do
     # turno (`unknown_reply`), e por isso perguntas e nao avisos.
     TERMO_AMBIGUO: (

@@ -55,6 +55,12 @@ DESFECHOS = {
         "o pedido {numero} ja fechou por prazo, e este valor pede duas pessoas da loja. Nada mudou, e so se "
         "pode recusar. Se o dinheiro entrou, a loja devolve-o ou combina um pedido novo.",
     ),
+    # KAM-495.
+    "suspenso": (
+        SAIDA_RECUSA,
+        "as confirmacoes desta loja, ou de quem confirmou, estao paradas, e nada mudou. So se pode recusar. "
+        "`python db/confirmacoes.py ver` mostra porque.",
+    ),
     "nao_retido": (SAIDA_RECUSA, "este id nao esta retido, ou ja foi decidido. `python db/retidos.py listar` mostra os que estao."),
 }
 

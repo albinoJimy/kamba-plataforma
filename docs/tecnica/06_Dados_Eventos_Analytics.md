@@ -428,6 +428,8 @@ CREATE TABLE dat.agg_tenant_dia (
 ```
 Os dias fecham no fuso `Africa/Luanda` (UTC+1): `(ocorrido_em AT TIME ZONE 'Africa/Luanda')::date`. *Jobs* BullMQ repetíveis (já no stack); sem `pg_cron`/ferramentas novas.
 
+**Como ficou no Piloto (KAM-412, *proposta*).** A `dat.agg_tenant_dia` da migração `0140` difere do DDL acima em quatro pontos, e vale a do dicionário §3.130: (1) a chave leva `dias` ∈ {1, 7, 30}, porque pessoas distintas e medianas não se somam de dia para dia; (2) as fontes são as tabelas do Registo e a `tool_audit`, e não o `events_log`; (3) sem `dat.job_run`, porque a volta refaz os trinta dias das fontes e o `calculado_at` diz quando; (4) o que não se sabe é `NULL`, e não zero. A `dat.sinal_procura_semana` do §10.1 continua por fazer. Os números estão em `../com/indicadores-de-vendas.md`.
+
 ### 9.2 Escala: ClickHouse (**D**)
 Entra por um consumidor adicional do mesmo bus (sem tocar nos produtores), com `MergeTree`, `LowCardinality` para tipo/zona/categoria e **só** `sujeito_ref`/agregados — nunca `contact_id`. Esboço: `events(tipo LowCardinality(String), tenant_id UUID, zona LowCardinality(String), categoria LowCardinality(String), resultado LowCardinality(String), valor_minor UInt64, sujeito_ref FixedString(16), ts DateTime64(3)) ENGINE = MergeTree ORDER BY (tenant_id, ts)`. ClickHouse v26.9 é Apache-2.0 (`evidencia/E4`); a mesma stack só se justifica se for partilhada com o Langfuse v4 (§14).
 

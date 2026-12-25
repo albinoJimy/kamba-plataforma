@@ -655,6 +655,26 @@ ESPERADO_POR_TABELA.update(
             kamba_batch={"SELECT"},
             kamba_audit={"SELECT"},
         ),
+        # KAM-412: as contas escreve-as o lote, e a aplicacao so as le.
+        "agg_tenant_dia": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+            "kamba_audit": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+        # KAM-412: a aplicacao conta (por coluna, em `COLUNAS_POR_PAPEL`) e nao apaga.
+        "procura_dia": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"SELECT", "DELETE"},
+            "kamba_audit": set(),
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
         # KAM-029: a barreira de idempotencia (revisao `0022`).
         #
         # **Nao e uma tabela de auditoria e nao usa o `_auditoria`**: ali
@@ -1839,6 +1859,24 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: As confirmacoes que a KAMBA parou (KAM-495). O lote e a auditoria so leem; o resto pergunta por
+#: funcao se esta parada, e nao fica a saber porque.
+ESPERADO_POR_TABELA.update(
+    {
+        "payment_confirmation_suspensions": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: Os avisos guardados (KAM-475). **Da aplicacao**, por coluna. O `kamba_batch` so le o
 #: `tenant_id` do `DELETE` da purga.
 ESPERADO_POR_TABELA.update(
@@ -2739,6 +2777,10 @@ COLUNAS_POR_PAPEL = {
         "estado",
         "retain_until",
     },
+    # KAM-384 (revisao da midia na identidade): o apagamento acaba o prazo, e a fusao muda o
+    # contacto. Sem `storage_ref`, `wamid` nem `media_id`, que ela nao precisa de ler.
+    ("kamba_identity", "media_assets", "SELECT"): {"tenant_id", "contact_id", "retain_until"},
+    ("kamba_identity", "media_assets", "UPDATE"): {"contact_id", "retain_until"},
     # KAM-014, e e tudo o que o gancho de fusao do KAM-008 precisa: le para
     # encontrar a colisao (o contacto que fica ja tem conversa neste canal?) e
     # para dobrar os tempos, e escreve o `contact_id` e os tres tempos. **Sem
@@ -2934,7 +2976,15 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "saved_carts", "UPDATE"): {
         "draft_id", "linhas", "total_minor", "expira_at", "mexido_at", "estado", "order_id", "fechado_at",
     },
-    ("kamba_batch", "saved_carts", "SELECT"): {"tenant_id"},
+    # KAM-412: o que os indicadores contam. Nem o `order_id`, nem o total.
+    ("kamba_batch", "saved_carts", "SELECT"): {
+        "tenant_id", "contact_id", "linhas", "estado", "criado_at", "mexido_at", "expira_at",
+    },
+    # KAM-412: quem escreveu e quando. **Nunca o `texto`.**
+    ("kamba_batch", "agent_messages", "SELECT"): {"tenant_id", "contact_id", "canal", "criado_at"},
+    # KAM-412: conta uma vez, e soma. O `vezes` de uma linha nova e sempre um.
+    ("kamba_app", "procura_dia", "INSERT"): {"tenant_id", "dia", "tipo", "chave"},
+    ("kamba_app", "procura_dia", "UPDATE"): {"vezes"},
     # KAM-475 (revisao dos avisos guardados). De quem e o aviso, e de que evento, nao muda.
     ("kamba_app", "held_notices", "INSERT"): {
         "tenant_id", "consumer", "event_id", "destinatario", "tipo", "order_id", "contact_id", "conversation_id",
@@ -3369,6 +3419,8 @@ PRIVILEGIOS_DE_COLUNA =("SELECT", "INSERT", "UPDATE", "REFERENCES")
 #: que nao sabe onde a tabela esta, e nao um falso negativo.
 ESQUEMA_DA_TABELA = {
     "llm_call_log": "dat",
+    "agg_tenant_dia": "dat",
+    "procura_dia": "dat",
     # KAM-047: as quatro da agenda (revisao `0025`).
     "services": "servicos",
     "resources": "servicos",
@@ -3595,6 +3647,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     # `INSERT` por coluna, e entrar aqui de inicio e mais barato do que uma
     # divida a fechar tres linhas de versao depois.
     "llm_call_log",
+    # KAM-412: a contagem escreve-se por coluna.
+    "procura_dia",
     # KAM-014 e KAM-018, e esta entrou **medida**, como a `outbound_messages`.
     # A matriz de `conversations` esta escrita em `COLUNAS_POR_PAPEL` desde o
     # KAM-018, com as quatro colunas de `UPDATE` do `kamba_app` e um comentario
@@ -3703,6 +3757,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "payment_confirmer_requests",
     # KAM-433: um `GRANT INSERT (operador)` a mais dava ao lote a aprovacao da outra pessoa.
     "retained_payment_reviews",
+    # KAM-495: um `GRANT UPDATE (levantado_at)` a mais dava ao lote o levantar sozinho.
+    "payment_confirmation_suspensions",
     # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
     "contact_details",
     # KAM-406: um `GRANT UPDATE (order_id)` a mais dava a preparacao de uma encomenda a outra.
@@ -4411,6 +4467,14 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-433: so a operacao, pelo papel do lote.
     "platform.pagamentos_retidos": {"kamba_batch"},
     "platform.retido_decidir": {"kamba_batch"},
+    # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
+    # perguntam se esta parada.
+    "platform.confirmacao_parada": set(),
+    "platform.primeira_anulada": {"kamba_app"},
+    "platform.confirmacoes_levantar": {"kamba_batch"},
+    "platform.confirmacoes_suspender": {"kamba_batch"},
+    "platform.confirmacoes_suspensas": {"kamba_app", "kamba_identity"},
+    "platform.confirmacoes_suspensas_trancar": set(),
     "platform.pagamento_manual_receber": {"kamba_app"},
     "platform.pagamento_manual_recusar": {"kamba_app"},
     "platform.confirmacao_manual_por_responder": {"kamba_pay_encomendas"},

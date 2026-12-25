@@ -208,10 +208,10 @@ class InvocacaoDoAgente:
     #: conversa desta invocacao, e passa o texto pelo
     #: `guardas.mensagem_do_cliente` antes da janela (`mensagens.py`).
     message_id: str | None = None
-    #: KAM-231. O `asset_id` da foto do dono em `platform.media_assets`, ou
+    #: KAM-231. O `asset_id` da imagem em `platform.media_assets`, ou
     #: `None`. **Nunca os bytes** nem o `media_id` da Meta: o executor do
     #: `create_product_draft` le a linha por ele, no tenant da invocacao. So
-    #: numa `image` do dono.
+    #: numa `image`. A de um cliente (KAM-384) diz que a imagem dele ficou guardada.
     asset_id: str | None = None
 
     @property
@@ -326,10 +326,10 @@ def ler_invocacao(corpo: Any) -> InvocacaoDoAgente:
         if not isinstance(message_id, str) or not _UUID.fullmatch(message_id):
             raise InvocacaoInvalidaError("campo_invalido_message_id")
 
-    # **O `asset_id` so vem numa `image` do dono, e com a forma de um UUID**
-    # (KAM-231). Pela razao do `botao`: noutro tipo ou noutra persona e um corpo
-    # incoerente, e um cliente nao cria rascunhos de catalogo. O codigo nunca
-    # leva o valor.
+    # **O `asset_id` so vem numa `image`, e com a forma de um UUID** (KAM-231).
+    # Pela razao do `botao`: noutro tipo e um corpo incoerente. O do cliente
+    # (KAM-384) aceita-se sempre, e a flag vive no CHR, que e quem guarda; o
+    # rascunho de catalogo e do grafo do dono. O codigo nunca leva o valor.
     asset_id = None
     if "asset_id" in corpo:
         asset_id = corpo["asset_id"]
@@ -337,7 +337,6 @@ def ler_invocacao(corpo: Any) -> InvocacaoDoAgente:
             not isinstance(asset_id, str)
             or not _UUID.fullmatch(asset_id)
             or valores["type"] != TIPO_IMAGEM
-            or persona != PERSONA_DONO
         ):
             raise InvocacaoInvalidaError("campo_invalido_asset_id")
 

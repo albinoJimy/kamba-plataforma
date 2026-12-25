@@ -71,6 +71,7 @@ from __future__ import annotations
 import functools
 import re
 import time
+from collections.abc import Callable
 from typing import Any, Final
 
 from kamba_core.idx import pesquisa
@@ -80,6 +81,7 @@ from kamba_core.idx.metricas import METRICAS as METRICAS_DO_IDX
 from .erros import VALIDATION_ERROR
 from .especificacoes import ErroDeBackend, Pedido, Resposta
 from .get_store_info import _e_cancelamento
+from .procura_do_dia import TECTO_MS, contar
 
 #: O limiar do `retrieve` contra o `score` normalizado deste modulo. *Proposta*;
 #: calibra-se no KAM-064 (ver a nota do modulo).
@@ -154,7 +156,12 @@ class LigacaoVectorial:
 
 
 def executar(
-    pedido: Pedido, ligacao: LigacaoVectorial | None = None, *, esgotados_no_fim: bool = False
+    pedido: Pedido,
+    ligacao: LigacaoVectorial | None = None,
+    *,
+    esgotados_no_fim: bool = False,
+    com_filtros: bool = False,
+    contar_procura: Callable[[str], None] | None = None,
 ) -> Resposta:
     """`search_catalog(query, filtros)`: ate tres candidatos, com `score` em [0, 1].
 
@@ -166,8 +173,15 @@ def executar(
     vem da `Procura` e decide **as duas coisas** que dependem dele: o maximo
     teorico do pontuador e a etiqueta `modo` das metricas.
 
+    Com `com_filtros` (KAM-386), a marca, a categoria e as caracteristicas do pedido filtram com o
+    preco, e os que se largaram por esvaziarem voltam em `filtros_largados`.
+
     Com `esgotados_no_fim` (KAM-390), um esgotado so sai se os disponiveis nao
     encherem a resposta, ou se for o que melhor casa com a pergunta.
+
+    Com `contar_procura` (KAM-412), a pesquisa soma ao que se procurou na loja
+    (`procura_do_dia`), e e ele quem recebe o nome do erro de uma contagem
+    perdida. Um «ver mais» e a mesma pesquisa e nao soma outra vez.
     """
     if pedido.ligacao is None:
         raise RuntimeError(
@@ -198,6 +212,7 @@ def executar(
             tecto_ms=pedido.timeout_ms,
             vectorial=vectorial,
             esgotados_no_fim=esgotados_no_fim,
+            com_filtros=com_filtros,
             **extra,
         )
     except Exception as erro:
@@ -208,6 +223,9 @@ def executar(
                 f"a pesquisa passou do tecto de {pedido.timeout_ms} ms"
             ) from erro
         raise
+    # KAM-386: o que casa com o produto, a marca ou outra coisa pedida serve, ainda que haja muitos
+    # a frente dele pelas palavras: a posicao no RRF so diz a ordem.
+    piso = LIMIAR_DO_RRF if procura.casam else 0.0
     # **Uma variavel e nao dois literais**: o mesmo facto decide o maximo
     # teorico do pontuador e a etiqueta `modo` das metricas (KAM-193), e e o
     # modo que **correu**, lido da `Procura` — nao o que se pediu.
@@ -247,12 +265,12 @@ def executar(
             for (linha, o_score), no_fim in zip(
                 procura.linhas, procura.no_fim or (False,) * len(procura.linhas), strict=True
             )
-            if score_normalizado(o_score, hibrido=hibrido) >= LIMIAR_DO_RRF
+            if max(piso, score_normalizado(o_score, hibrido=hibrido)) >= LIMIAR_DO_RRF
         ]
         ha_mais = len(aceites) > limite_da_pagina
         mostradas = aceites[:limite_da_pagina]
         candidatos = [
-            {**linha, "score": round(score_normalizado(o_score, hibrido=hibrido), 4)}
+            {**linha, "score": max(piso, round(score_normalizado(o_score, hibrido=hibrido), 4))}
             for linha, o_score, _ in mostradas
         ]
         dados = {"candidatos": tuple(candidatos), "ha_mais": ha_mais}
@@ -271,13 +289,32 @@ def executar(
             dados["proximo_cursor"] = None
     else:
         candidatos = [
-            {**linha, "score": round(score_normalizado(score, hibrido=hibrido), 4)}
+            {**linha, "score": max(piso, round(score_normalizado(score, hibrido=hibrido), 4))}
             for linha, score in procura.linhas
         ]
         dados = {"candidatos": tuple(candidatos)}
+    if procura.largados:
+        dados["filtros_largados"] = procura.largados
+    if procura.so_parecidos:
+        dados["so_parecidos"] = True
     pergunta = pergunta_da_normalizacao(procura.normalizacao)
     if pergunta is not None:
         dados["pergunta"] = pergunta
+    # So com tempo de sobra: uma contagem nao gasta o fim do tecto da tool.
+    if (
+        contar_procura is not None
+        and procura.normalizacao is not None
+        and not (pedido.paginacao or {}).get("cursor")
+        and pedido.timeout_ms - (time.perf_counter() - inicio) * 1_000 > 2 * TECTO_MS
+    ):
+        contar(
+            pedido,
+            procura.normalizacao.q_norm,
+            # Com estas perguntas o `retrieve` larga os candidatos, e o cliente ve so a pergunta.
+            () if pergunta in ("TERMO_AMBIGUO", "MOEDA_ESTRANGEIRA")
+            else (str(c["sku"]) for c in candidatos if c["score"] >= LIMIAR_DO_RRF),
+            contar_procura,
+        )
     return Resposta(data=dados)
 
 
@@ -308,14 +345,22 @@ def pergunta_da_normalizacao(normalizacao: Any) -> str | None:
 
 
 def executores_do_idx(
-    ligacao: LigacaoVectorial | None = None, *, esgotados_no_fim: bool = False
+    ligacao: LigacaoVectorial | None = None,
+    *,
+    esgotados_no_fim: bool = False,
+    com_filtros: bool = False,
+    contar_procura: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """O executor do `search_catalog`, pelo nome canonico da tool."""
-    if ligacao is None and not esgotados_no_fim:
+    if ligacao is None and not esgotados_no_fim and not com_filtros and contar_procura is None:
         return {"search_catalog": executar}
     return {
         "search_catalog": functools.partial(
-            executar, ligacao=ligacao, esgotados_no_fim=esgotados_no_fim
+            executar,
+            ligacao=ligacao,
+            esgotados_no_fim=esgotados_no_fim,
+            com_filtros=com_filtros,
+            contar_procura=contar_procura,
         )
     }
 

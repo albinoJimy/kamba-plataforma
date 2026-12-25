@@ -56,6 +56,7 @@ class No:
         self.texto, self.opcoes = "", []
         self.emitidos: dict[str, bool] = {}
         self.clientes: list = []
+        self.registos: list[str] = []
 
     # Uma leitura vazia da saida e tempo a passar: e ai que o periodo de juntar acaba.
     def entregar(self) -> None:
@@ -70,7 +71,7 @@ class No:
         for grupo in grupos:
             if self.defeito == "colega cala" and any(self.modos.get(e["contacto"]) == "humano" for e in grupo):
                 grupo = [e for e in grupo if self.modos.get(e["contacto"]) != "humano"]
-            total = "" if self.defeito == "sem total" else "Total: 3 000 Kz"
+            total = "Total: 3 000 Kz" if self.defeito == "diz o valor" else ""
             self.dizer(" ".join(f"Novo pedido: {e['numero']} 1 x Carregador {total}" for e in grupo))
             for e in grupo:
                 e["linha"] = ["enviado", "avisado"]
@@ -181,7 +182,9 @@ class No:
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
         exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO  # noqa: S102 - o guiao e nosso
              + avisos_ao_dono.MEDICAO, espaco)
-        espaco.update(flag_do_pod=lambda *_: self.flag, no_com=lambda *_, **__: None)
+        espaco.update(recuperar_o_dono=lambda: None, CONFIRMADOR_DO_DONO="",
+                      registar_o_desvio=lambda verdadeiro, _desde: self.registos.append(verdadeiro),
+                      esquecer_o_desvio=lambda: self.registos.append(""), flag_do_pod=lambda *_: self.flag, no_com=lambda *_, **__: None)
         try:
             espaco["medir_os_avisos_ao_dono"]()
         except Falhou:
@@ -194,7 +197,7 @@ class TestMedicao(unittest.TestCase):
         no = No()
         self.assertTrue(no.correr(), no.emitidos)
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
-        self.assertEqual(no.dono, ANTIGO)
+        self.assertEqual((no.dono, no.registos), (ANTIGO, [ANTIGO[0], ""]))
         self.assertEqual([len(no.encomendas), set(no.modos.values())], [4, {"bot"}])
         # So o dono sintetico fica para a limpeza: os outros tem encomenda.
         self.assertEqual([c.contacto for c in no.clientes], ["c1"])
@@ -203,11 +206,11 @@ class TestMedicao(unittest.TestCase):
         no = No()
         no.dono = ["", ""]
         self.assertTrue(no.correr(), no.emitidos)
-        self.assertEqual(no.dono, ["", ""])
+        self.assertEqual((no.dono, no.registos), (["", ""], [""]))
 
     def test_cada_defeito_reprova_no_passo_dele(self) -> None:
         for passo, defeito in (
-            ("com a janela aberta", "sem total"),
+            ("com a janela aberta, sem o valor", "diz o valor"),
             ("com o dono ocupado espera", "nao espera"),
             ("as duas juntas, uma num colega", "nao junta"),
             ("as duas juntas, uma num colega", "colega cala"),

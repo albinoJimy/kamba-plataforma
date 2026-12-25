@@ -296,6 +296,16 @@ diferencas:
     credor: KAM-395
   - eixo: variavel
     nomes:
+      - "worker-canal-entrada:KAMBA_IMAGEM_DO_CLIENTE"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-384: guarda a imagem do cliente e lê a legenda como texto. Falta medir em `staging`, aprovar os textos,
+      ligar a `retencao-e-purga`, um passo que use a imagem, e o resto da lista de `docs/media.md` §12, com o parecer do
+      KAM-104 (a confirmar por parecer) e a ordem do fundador.
+    credor: KAM-384
+  - eixo: variavel
+    nomes:
       - "com:COM_ZONAS_DE_ENTREGA"
       - "onboarding-web:COM_ZONAS_DE_ENTREGA"
     difere: só em staging
@@ -404,6 +414,17 @@ diferencas:
     credor: KAM-383
   - eixo: variavel
     nomes:
+      - "idx:KAMBA_FILTROS_DA_PESQUISA"
+      - "agr:KAMBA_FILTROS_DA_PESQUISA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-386: a marca, a categoria e as características do pedido filtram a pesquisa. Falta medir em
+      `staging`, aprovar os textos e a ordem do fundador para produção. A ordem entre os
+      dois não importa: só com um ligado, a pesquisa responde como com os dois desligados.
+    credor: KAM-386
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"
@@ -469,6 +490,17 @@ diferencas:
       KAM-410: o painel do dia e a confirmação de um pagamento no painel. É dinheiro: falta aprovar os
       textos e a ordem do fundador para produção.
     credor: KAM-410
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_INDICADORES"
+      - "com:KAMBA_INDICADORES"
+      - "onboarding-web:KAMBA_INDICADORES"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-412: os indicadores de vendas no painel, e o registo do que se procurou. Falta medir em `staging`,
+      aprovar os textos da página e a ordem do fundador para produção.
+    credor: KAM-412
   - eixo: variavel
     nomes:
       - "agr:KAMBA_AVISOS_AO_DONO"
@@ -596,6 +628,15 @@ diferencas:
       KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
       falar com clientes, e falta a vertical de Serviços ligada (KAM-435), sem a qual ninguém marca lembretes.
     credor: KAM-438
+  - eixo: job
+    nomes:
+      - "indicadores"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-412: o manifesto de produção descreve-o parado e com a flag desligada, como a página que o lê. Falta a
+      ordem do fundador para produção.
+    credor: KAM-412
   - eixo: rota
     nomes:
       - "https"

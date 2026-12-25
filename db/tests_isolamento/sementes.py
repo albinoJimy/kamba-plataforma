@@ -1190,6 +1190,21 @@ def _pedido_da_segunda_pessoa(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _confirmacoes_paradas(cursor, tenant_id: str, canario: str) -> None:
+    """Uma suspensao **ja levantada** (KAM-495): com uma viva a descida da revisao recusa-se.
+
+    O canario vai no `operador`, como o seu SHA-256: o motivo recusa nove algarismos seguidos.
+    """
+    cursor.execute(
+        "INSERT INTO platform.payment_confirmation_suspensions "
+        "(tenant_id, motivo, operador, aprovado_por, aprovado_motivo, aprovado_prova, aprovado_at, "
+        " levantado_por, levantado_motivo, levantado_prova, levantado_at) "
+        "VALUES (%s, 'ensaio', encode(sha256(convert_to(%s, 'UTF8')), 'hex'), 'ana', 'ensaio', "
+        " 'presencial', now(), 'rui', 'ensaio', 'chamada', now())",
+        (tenant_id, canario),
+    )
+
+
 def _definicao_da_loja(cursor, tenant_id: str, canario: str) -> None:
     """Uma definicao da loja (KAM-425). O canario vai no `actor_id`.
 
@@ -1321,6 +1336,14 @@ def _carrinho_guardado(cursor, tenant_id: str, canario: str) -> None:
         "INSERT INTO platform.saved_carts (tenant_id, contact_id, draft_id, linhas, total_minor, expira_at) "
         f"VALUES (%s, {_UM_CONTACTO}, %s, '[{{\"sku\": \"a\", \"qty\": 1}}]', 1, now() + interval '7 days')",
         (tenant_id, tenant_id, canario),
+    )
+
+
+def _procura_do_dia(cursor, tenant_id: str, canario: str) -> None:
+    """Um produto procurado (KAM-412). O canario vai na `chave`, que num produto e o `sku`."""
+    cursor.execute(
+        "INSERT INTO dat.procura_dia (tenant_id, dia, tipo, chave) VALUES (%s, current_date, 'produto', %s)",
+        (tenant_id, canario),
     )
 
 
@@ -2211,6 +2234,8 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "saved_carts"): Receita(
         _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
+    # KAM-412: o que se procurou na loja, com `UPDATE` so da contagem.
+    ("dat", "procura_dia"): Receita(_procura_do_dia, "chave", "vezes", 7, semeador="admin"),
     # KAM-395: a morada de entrega. So a identidade ve a cifra.
     ("platform", "delivery_addresses"): _identidade(
         _morada_de_entrega, "referencia_enc", "expira_at", "2099-01-01T00:00:00+00:00", _octetos
@@ -2220,6 +2245,12 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "payment_confirmer_requests"): Receita(
         _pedido_da_segunda_pessoa, "codigo_resumo", None, None,
         papel="identity", semeador="admin", guardado=_resumo_hex, escrita_do_papel=False,
+    ),
+    # KAM-495: as confirmacoes paradas. O `kamba_app` nao as le nem escreve: pergunta por funcao, que o
+    # `tests_pagamentos/test_suspensao_das_confirmacoes.py` mede entre lojas.
+    ("platform", "payment_confirmation_suspensions"): Receita(
+        _confirmacoes_paradas, "operador", None, None,
+        semeador="admin", guardado=_resumo_hex, leitura_do_papel=False, escrita_do_papel=False,
     ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
@@ -2766,6 +2797,9 @@ SEM_RECEITA_COM_RAZAO = {
     # que faz as perguntas do X-04 — ler e escrever no nome de outro tenant, e
     # sem contexto nenhum — sem precisar de apagar nada.
     ("dat", "llm_call_log"),
+    # KAM-412: so numeros e datas, sem coluna onde um canario caiba. O isolamento prova-se em
+    # `db/tests/test_indicadores_schema.py`: a loja ao lado le zero linhas, e a aplicacao nao escreve.
+    ("dat", "agg_tenant_dia"),
     # **A particao `llm_call_log_default` nao entra aqui**, e isso mediu-se: o
     # `tabelas_isoladas` do `catalogo.py` exclui particoes
     # (`NOT c.relispartition`) desde o KAM-005, porque elas tem verificacao
@@ -2885,8 +2919,11 @@ ORDEM = (
     ("platform", "held_notices"),
     # KAM-393: o carrinho aponta o contacto; ninguem o aponta.
     ("platform", "saved_carts"),
+    ("dat", "procura_dia"),
     # KAM-433: o pedido aponta o contacto; ninguem o aponta.
     ("platform", "payment_confirmer_requests"),
+    # KAM-495: a suspensao aponta o contacto; ninguem a aponta.
+    ("platform", "payment_confirmation_suspensions"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),

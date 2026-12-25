@@ -49,7 +49,7 @@
  * correm sobre a fonte.
  */
 
-import { healthz } from "@kamba/core-ts";
+import { LIMITES_DO_CONSUMO, LIGACOES_DE_UM_CONSUMIDOR_LEVE, healthz } from "@kamba/core-ts";
 import { CONSUMIDOR_DO_DONO } from "@kamba/core-ts/dono";
 import { METRICAS, filasDe, type Efeito } from "@kamba/core-ts/eventos";
 import type { criarTrabalhadores, Trabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
@@ -161,8 +161,8 @@ export async function verificarPapeis(app: Consultavel, identidade: Consultavel)
 }
 
 /**
- * O consumidor: as dezasseis filas `evt.dono.p<n>`, uma ligação `kamba_app` por
- * fila (a transacção do consumo é da fila). O `criar` é o `criarTrabalhadores`
+ * O consumidor: as dezasseis filas `evt.dono.p<n>`, com uma ligação
+ * `kamba_app` por entrega. O `criar` é o `criarTrabalhadores`
  * que a casca importa depois de abrir a porta, pela razão do `../lote/processo.ts`.
  */
 export function consumidorDoDono(o: {
@@ -174,10 +174,15 @@ export function consumidorDoDono(o: {
 }): Trabalhadores {
   return o.criar({
     ligar: async () => {
-      const cliente = new pg.Client({ connectionString: o.urlDaApp, application_name: "onboarding-provisionamento:dono" });
+      const cliente = new pg.Client({
+        connectionString: o.urlDaApp,
+        ...LIMITES_DO_CONSUMO,
+        application_name: "onboarding-provisionamento:dono",
+      });
       await cliente.connect();
       return cliente;
     },
+    maximoDeLigacoes: LIGACOES_DE_UM_CONSUMIDOR_LEVE,
     subscricao: SUBSCRICAO_DO_DONO,
     filas: filasDe(SUBSCRICAO_DO_DONO.consumer),
     efeito: o.efeito,

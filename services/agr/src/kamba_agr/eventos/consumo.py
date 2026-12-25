@@ -69,7 +69,7 @@ import datetime
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Final, Protocol
+from typing import Any, Final, NoReturn, Protocol
 
 from kamba_core import tenant_guard
 from kamba_core.eventos import (
@@ -110,6 +110,7 @@ from .desfechos import (
 from .dlq import TENTATIVAS_ESGOTADAS, FilaDeMortos
 from .encomenda import EncomendaPorLigar, LeituraDaEncomenda, PortaDaEncomenda
 from .envelope import Envelope, EnvelopeInvalidoError, ler_envelope
+from .espera import Espera, espera_de
 from .notificacao import NotificacaoNaoEntregue, Notificador
 from .subscricoes import Consumidor, por_tipo_e_versao, versoes_subscritas
 from .turnos import LeitorDeConversas, thread_do_evento
@@ -154,9 +155,12 @@ class Entrega:
     tenant_id: str
     envelope: Any
     tentativas: int
+    #: KAM-492: desde quando este evento espera por uma resposta, como a ponte o devolveu. Vem no
+    #: cabecalho, e nao no corpo. So se le pelo `espera_de`, que recusa um valor absurdo.
+    espera_desde: str | None = None
 
 
-def ler_entrega(corpo: Any) -> Entrega:
+def ler_entrega(corpo: Any, *, espera_desde: str | None = None) -> Entrega:
     """Le o corpo de `/internal/event`. Levanta `EntregaInvalidaError`.
 
     Recusa — e nao corrige — por esta ordem: o que nao e objecto, campos a mais,
@@ -186,6 +190,7 @@ def ler_entrega(corpo: Any) -> Entrega:
         tenant_id=corpo["tenant_id"],
         envelope=corpo["envelope"],
         tentativas=tentativas,
+        espera_desde=espera_desde,
     )
 
 
@@ -213,10 +218,20 @@ class EntregaPorRepetir(RuntimeError):
     de ela subir.
     """
 
-    def __init__(self, atraso_ms: int, codigo: str) -> None:
+    def __init__(self, atraso_ms: int, codigo: str, espera_desde: str | None = None) -> None:
         super().__init__(codigo)
         self.atraso_ms = atraso_ms
         self.codigo = codigo
+        #: KAM-492: preenchido, isto e uma espera e nao uma falha, e nao conta como tentativa.
+        self.espera_desde = espera_desde
+
+
+class _EsperarPelaResposta(Exception):
+    """A espera do KAM-492, levantada **dentro** do consumo: o `ROLLBACK` leva a marca."""
+
+    def __init__(self, espera: Espera) -> None:
+        super().__init__("resposta anterior por entregar")
+        self.espera = espera
 
 
 class _Entitlement(Protocol):
@@ -324,6 +339,12 @@ def lag_ms(ocorrido_em: str, agora: float) -> int | None:
     return max(0, int((agora - instante.timestamp()) * 1_000))
 
 
+#: Quantas transaccoes de consumo correm ao mesmo tempo neste processo, *proposta* (KAM-494). Cada uma segura uma
+#: ligacao enquanto o efeito abre outra (a notificacao): duas por consumo, e com as onze guardadas entre turnos sao
+#: dezanove das vinte do `LIGACOES_DO_PROCESSO`. Com mais, podiam todas segurar a primeira a espera da segunda.
+CONSUMOS_AO_MESMO_TEMPO: Final = 4
+
+
 class ConsumidorDeEventos:
     """Os consumidores registados, e a entrega de um evento a cada um.
 
@@ -380,6 +401,7 @@ class ConsumidorDeEventos:
         self._trancas = trancas
         self._conversas = conversas
         self._abrir = abrir_ligacao
+        self._consumos = asyncio.Semaphore(CONSUMOS_AO_MESMO_TEMPO)
         self._dlq = fila_de_mortos
         self._notificador = notificador
         self._ler_entitlement = ler_entitlement
@@ -435,14 +457,14 @@ class ConsumidorDeEventos:
             if consumidor.tipo == tipo
         )
 
-    async def entregar(self, corpo: Any) -> DesfechoDaEntrega:
+    async def entregar(self, corpo: Any, *, espera_desde: str | None = None) -> DesfechoDaEntrega:
         """Entrega um evento aos consumidores que o subscrevem.
 
         Levanta `EntregaInvalidaError` (400) e `EntregaPorRepetir` (503); todos
         os outros caminhos devolvem desfecho, porque um evento que foi para a
         DLQ **foi tratado** e a fila nao o deve repetir.
         """
-        entrega = ler_entrega(corpo)
+        entrega = ler_entrega(corpo, espera_desde=espera_desde)
         envelope = await self._envelope_ou_dlq(entrega)
         if envelope is None:
             return self._contado("para_dlq")
@@ -531,16 +553,7 @@ class ConsumidorDeEventos:
         e isso que se quer — o que esta a falhar e a escrita da marca, e sem ela
         o ciclo do reconciliador volta.
         """
-        tarefa = asyncio.ensure_future(
-            asyncio.to_thread(
-                self._correr_consumo, consumidor, envelope, lambda _bd, _env: None
-            )
-        )
-        try:
-            await asyncio.shield(tarefa)
-        except asyncio.CancelledError:
-            await asyncio.wait([tarefa])
-            raise
+        await self._consumir_na_thread(consumidor, envelope, lambda _bd, _env: None)
 
     def _activos(
         self, envelope: Envelope, candidatos: tuple[Consumidor, ...]
@@ -785,15 +798,16 @@ class ConsumidorDeEventos:
             # KAM-361. **A referencia so sai depois de a resposta anterior ter
             # saido**: a do turno que criou a encomenda («o seu pedido ficou
             # registado») ja esta emitida — a tranca garante-o —, mas a fila do
-            # `outbound` pode entrega-la depois desta. Espera-se pela escada, como
-            # a encomenda que ainda nao transitou; o tecto do SQL larga a espera
-            # antes de a escada acabar na DLQ. A espera vai **dentro** do consumo,
-            # como `Adiar`: um duplicado sai `duplicado` antes dela (achado 4).
+            # `outbound` pode entrega-la depois desta. Passado o tecto (KAM-492), sai
+            # mesmo assim. A espera vai **dentro** do consumo: um duplicado sai
+            # `duplicado` antes dela (achado 4).
             esperar = (
-                self._pagamento_depois_do_registo
+                self._espera(entrega)
+                if self._pagamento_depois_do_registo
                 and da_referencia
                 and conversa is not None
                 and conversa.resposta_por_entregar
+                else None
             )
             return await self._consumir(
                 consumidor,
@@ -805,6 +819,9 @@ class ConsumidorDeEventos:
                 esperar_pela_resposta=esperar,
                 outro_meio=outro_meio,
             )
+
+    def _espera(self, entrega: Entrega) -> Espera | None:
+        return espera_de(entrega.espera_desde, tentativas=entrega.tentativas, agora=self._agora())
 
     def _le_a_encomenda(self, tipo: str) -> bool:
         """O texto deste aviso sai da leitura da encomenda, com as flags de agora?"""
@@ -846,9 +863,11 @@ class ConsumidorDeEventos:
                 )
             except Exception as erro:
                 return await self._falhou(consumidor, envelope, entrega, erro)
+            if isinstance(plano, Espera):
+                # A resposta a mensagem do cliente sai primeiro.
+                self._esperar(plano)
             if isinstance(plano, int):
-                # A resposta a mensagem do cliente sai primeiro, ou os pedidos que expiram a
-                # seguir ainda se juntam a este (KAM-477).
+                # Os pedidos que expiram a seguir ainda se juntam a este (KAM-477).
                 return await self._adiar(consumidor, envelope, entrega, plano)
             ultima = entrega.tentativas >= TENTATIVAS
             if plano.erro is not None and plano.vazio and not ultima:
@@ -872,7 +891,7 @@ class ConsumidorDeEventos:
         entrega: Entrega,
         contact_id: str,
         conversa,
-    ) -> guardados.Plano | int:
+    ) -> guardados.Plano | Espera | int:
         """O que fazer com o que esta guardado, na *thread*. Um inteiro e «daqui a tantos ms»."""
         if conversa is None:
             return guardados.Plano()
@@ -926,11 +945,10 @@ class ConsumidorDeEventos:
                 accoes_de=accoes_de,
                 ultima=entrega.tentativas >= TENTATIVAS,
             )
+        # Um cliente que nao para de escrever nao prende o aviso: passado o tecto, sai (KAM-492).
+        if (por_responder or conversa.resposta_por_entregar) and (espera := self._espera(entrega)):
+            return espera
         esperar_mais = entrega.tentativas < TENTATIVAS - 1
-        if (por_responder or conversa.resposta_por_entregar) and esperar_mais:
-            # Na penultima tentativa ja nao se espera: um cliente que nao para de escrever nao
-            # pode deixar o aviso na fila de mortos.
-            return atraso_da_tentativa_do_consumidor(entrega.tentativas)
         agora = self._instante()
         de_noite = guardados.fora_do_silencio(agora) != agora
         avisos, esperam = guardados.por_sair(avisos, de_noite=de_noite)
@@ -1098,7 +1116,7 @@ class ConsumidorDeEventos:
         conversa,
         contact_id: str | None = None,
         encomenda: LeituraDaEncomenda | None = None,
-        esperar_pela_resposta: bool = False,
+        esperar_pela_resposta: Espera | None = None,
         outro_meio: bool = False,
         guardado: Callable[[Any, Any], None] | None = None,
         com_nota: list[bool] | None = None,
@@ -1123,27 +1141,17 @@ class ConsumidorDeEventos:
         )
         if guardado is not None:
             efeito = guardado
-        if esperar_pela_resposta:
-            segundos = atraso_da_tentativa_do_consumidor(entrega.tentativas) // 1_000
+        if esperar_pela_resposta is not None:
 
-            def _esperar(_bd, _envelope, _segundos=segundos):
-                raise Adiar(_segundos, "resposta anterior por entregar")
+            def _esperar(_bd, _envelope, _espera=esperar_pela_resposta):
+                raise _EsperarPelaResposta(_espera)
 
             efeito = _esperar
 
-        tarefa = asyncio.ensure_future(
-            asyncio.to_thread(self._correr_consumo, consumidor, envelope, efeito)
-        )
         try:
-            resultado = await asyncio.shield(tarefa)
-        except asyncio.CancelledError:
-            # **O `to_thread` nao cancela a *thread***: sem este `wait`, o
-            # `await` levantava, o `finally` fechava a tomada, e a *thread*
-            # ficava a meio da transaccao do `consumir` sobre uma tomada
-            # fechada — com a marca inserida e o efeito possivelmente ja
-            # enfileirado. E o tratamento do `checkpointer.py` do KAM-026.
-            await asyncio.wait([tarefa])
-            raise
+            resultado = await self._consumir_na_thread(consumidor, envelope, efeito)
+        except _EsperarPelaResposta as a_espera:
+            self._esperar(a_espera.espera)
         except Adiar as adiamento:
             return await self._adiar(consumidor, envelope, entrega, adiamento.atraso_ms)
         except NotificacaoNaoEntregue:
@@ -1193,6 +1201,16 @@ class ConsumidorDeEventos:
             if credor is not None:
                 return self._contado_so("sem_accao")
         return self._contado_so(resultado.desfecho)
+
+    async def _consumir_na_thread(self, consumidor: Consumidor, envelope: Envelope, efeito):
+        """O `_correr_consumo` numa *thread*, `CONSUMOS_AO_MESMO_TEMPO` de cada vez."""
+        async with self._consumos:
+            # **O `to_thread` nao cancela a *thread***: sem a espera do `_ate_ao_fim`, o
+            # `await` levantava, o `finally` fechava a tomada, e a *thread*
+            # ficava a meio da transaccao do `consumir` sobre uma tomada
+            # fechada — com a marca inserida e o efeito possivelmente ja
+            # enfileirado. E o tratamento do `checkpointer.py` do KAM-026.
+            return await _ate_ao_fim(self._correr_consumo, consumidor, envelope, efeito)
 
     def _correr_consumo(self, consumidor: Consumidor, envelope: Envelope, efeito):
         """A transaccao, na *thread*: abre a tomada, consome, e fecha-a sempre.
@@ -1383,6 +1401,11 @@ class ConsumidorDeEventos:
             return
 
     # ------------------------------------------------------- retentativa e DLQ
+
+    def _esperar(self, espera: Espera) -> NoReturn:
+        """Volta mais tarde sem ser por falha: nao conta como tentativa, e nunca abre a DLQ."""
+        self._contado_so("adiado")
+        raise EntregaPorRepetir(espera.atraso_ms, "adiado", espera.desde)
 
     async def _adiar(
         self,

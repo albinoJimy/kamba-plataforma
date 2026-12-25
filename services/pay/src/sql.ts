@@ -178,9 +178,13 @@ export const SQL_CONFIRMACAO_SEM_RESPOSTA = `SELECT platform.confirmacao_manual_
 /** Se a loja já confirmou uma parte: o papel do serviço não lê quanto (KAM-403). */
 export const SQL_COBRANCA_COM_RECEBIDO = `SELECT platform.cobranca_com_recebido($1) AS ha`;
 
-/** O estado de uma cobrança, relido antes de escrever a expiração. */
+/**
+ * O estado de uma cobrança, relido antes de escrever a expiração. Numa da conta manual, relê também
+ * `cobranca_manual_em_conversa`: a KAMBÁ pode ter parado as confirmações a meio da volta (KAM-495).
+ */
 export const SQL_ESTADO_DA_COBRANCA = `
-  SELECT estado, amount_minor
+  SELECT estado, amount_minor,
+         (provider = 'manual' AND platform.cobranca_manual_em_conversa(id)) AS em_conversa
     FROM platform.payment_charges
    WHERE id = $1
 `;

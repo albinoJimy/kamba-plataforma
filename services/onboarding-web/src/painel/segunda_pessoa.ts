@@ -24,7 +24,7 @@ import type { Context, Hono } from "hono";
 import { comTenant, type ClienteSql } from "@kamba/core-ts/tenant_guard";
 
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
-import { escapar, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { CONFIRMACOES_PARADAS, escapar, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { corpoDaReentrada, html, json, type ContextoDoPainel } from "./rotas_comum.ts";
 
 /** Sem 0, 1, I, L e O. Oito caracteres são 39 bits, e vale uma hora: não se adivinha. */
@@ -34,6 +34,8 @@ const FORMA_DO_CONTACTO = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export interface PessoaQueConfirma {
   readonly contactId: string;
   readonly desde: Date;
+  /** A KAMBÁ parou as confirmações desta pessoa (KAM-495). */
+  readonly parada: boolean;
 }
 export interface PedidoEmCurso {
   readonly estado: "pedido" | "provado" | "em_espera";
@@ -45,6 +47,8 @@ export interface EstadoDaSegundaPessoa {
   readonly pedido: PedidoEmCurso | null;
   /** O último registo não chegou ao fim, e não foi o dono que o cancelou. */
   readonly parou: boolean;
+  /** A KAMBÁ parou as confirmações da loja: ninguém confirma, e ninguém se regista. */
+  readonly paradas: boolean;
 }
 
 /** `com_retidos`: o que falta fechar está à espera da KAMBÁ, e não do dono. */
@@ -52,8 +56,8 @@ export type DesfechoDaRetirada = "retirado" | "nao_existe" | "com_pagamentos" | 
 
 export interface SegundaPessoaDoPainel {
   ler(tenantId: string): Promise<EstadoDaSegundaPessoa>;
-  /** O código novo, ou `null` se já há uma pessoa à espera. */
-  pedir(tenantId: string): Promise<string | null>;
+  /** O código novo, ou porque não há: já há uma pessoa à espera, ou as confirmações da loja estão paradas. */
+  pedir(tenantId: string): Promise<{ readonly codigo: string } | "em_curso" | "paradas">;
   cancelar(tenantId: string): Promise<boolean>;
   retirar(tenantId: string, dono: string, contactId: string): Promise<DesfechoDaRetirada>;
 }
@@ -74,7 +78,8 @@ export const SQL_SEGUNDA_PESSOAS = `
   SELECT p.contact_id::text AS contact_id,
          coalesce((SELECT max(r.decidido_at) FROM platform.payment_confirmer_requests r
                     WHERE r.tenant_id = p.tenant_id AND r.contact_id = p.contact_id
-                      AND r.estado = 'activo'), p.criado_at) AS desde
+                      AND r.estado = 'activo'), p.criado_at) AS desde,
+         platform.confirmacoes_suspensas(p.contact_id) AS parada
     FROM platform.payment_confirmers p
     JOIN platform.contacts k ON k.tenant_id = p.tenant_id AND k.contact_id = p.contact_id
    WHERE p.ativo AND p.pode_segunda_aprovacao AND k.papel <> 'dono' AND k.erased_at IS NULL AND k.merged_into IS NULL
@@ -84,8 +89,9 @@ export const SQL_SEGUNDA_PEDIDO = `
   SELECT r.estado, r.prazo FROM platform.payment_confirmer_requests r
    WHERE r.estado IN ('provado', 'em_espera') OR (r.estado = 'pedido' AND r.prazo > now())
 `;
-/** `$1` o resumo do código. Uma hora, e o anterior deixa de servir; `false` se já há uma pessoa à espera. */
+/** `$1` o resumo do código. Uma hora, e o anterior deixa de servir; `false` se já há uma pessoa à espera, ou com as confirmações paradas. */
 export const SQL_SEGUNDA_PEDIR = "SELECT platform.confirmador_pedir($1) AS feito";
+export const SQL_SEGUNDA_PARADAS = "SELECT platform.confirmacoes_suspensas(NULL) AS paradas";
 export const SQL_SEGUNDA_CANCELAR = "SELECT platform.confirmador_cancelar() AS feito";
 /** O último pedido parou sozinho, no fim da espera: a pessoa mudou de número ou apagou os dados. */
 export const SQL_SEGUNDA_PAROU = `
@@ -116,6 +122,7 @@ export function segundaPessoaPeloPool(pool: { connect(): Promise<Ligacao> }): Se
       c.release(estragada);
     }
   }
+  const estaoParadas = async (c: Ligacao): Promise<boolean> => (await c.query(SQL_SEGUNDA_PARADAS)).rows[0]?.["paradas"] === true;
   return {
     ler: (tenantId) =>
       noTenant(tenantId, async (c) => {
@@ -123,7 +130,8 @@ export function segundaPessoaPeloPool(pool: { connect(): Promise<Ligacao> }): Se
         const [pedido] = (await c.query(SQL_SEGUNDA_PEDIDO)).rows;
         const parou = (await c.query(SQL_SEGUNDA_PAROU)).rows[0]?.["parou"] === true;
         return {
-          pessoas: pessoas.map((p) => ({ contactId: String(p["contact_id"]), desde: p["desde"] as Date })),
+          paradas: await estaoParadas(c),
+          pessoas: pessoas.map((p) => ({ contactId: String(p["contact_id"]), desde: p["desde"] as Date, parada: p["parada"] === true })),
           pedido:
             pedido === undefined
               ? null
@@ -135,7 +143,8 @@ export function segundaPessoaPeloPool(pool: { connect(): Promise<Ligacao> }): Se
       noTenant(tenantId, async (c) => {
         const codigo = novoCodigo();
         const { rows } = await c.query(SQL_SEGUNDA_PEDIR, [resumoDoCodigo(codigo)]);
-        return rows[0]?.["feito"] === true ? codigo : null;
+        if (rows[0]?.["feito"] === true) return { codigo };
+        return (await estaoParadas(c)) ? "paradas" : "em_curso";
       }),
     cancelar: (tenantId) => noTenant(tenantId, async (c) => (await c.query(SQL_SEGUNDA_CANCELAR)).rows[0]?.["feito"] === true),
     retirar: (tenantId, dono, contactId) =>
@@ -149,6 +158,7 @@ export function segundaPessoaPeloPool(pool: { connect(): Promise<Ligacao> }): Se
 // *Proposta*, todos os textos: o Armando aprova-os antes de a flag se ligar em produção.
 const TEXTOS = {
   em_curso: "Já há uma pessoa à espera. Cancele esse pedido para pedir outro código.",
+  paradas: CONFIRMACOES_PARADAS,
   sem_pedido: "Não há nenhum pedido em curso. Recarregue a página.",
   nao_existe: "Esta pessoa já não confirma pagamentos. Recarregue a página.",
   com_pagamentos:
@@ -215,16 +225,15 @@ export function paginaDaSegundaPessoa(nonce: string, e: EstadoDaSegundaPessoa): 
       : e.pessoas
           .map(
             (p) =>
-              `<div class="cartao"><p>Uma pessoa confirma desde ${escapar(DATA.format(p.desde))}.</p>${botao("/retirar", "Retirar", p.contactId)}</div>`,
+              `<div class="cartao"><p>Uma pessoa confirma desde ${escapar(DATA.format(p.desde))}.</p>${p.parada && !e.paradas ? '<p class="aviso">A KAMBÁ parou as confirmações desta pessoa. Fale com a KAMBÁ.</p>' : ""}${botao("/retirar", "Retirar", p.contactId)}</div>`,
           )
           .join("\n");
   return moldura(
     nonce,
     "Segunda pessoa",
-    `<p>Os pagamentos maiores por transferência ou em dinheiro pedem duas confirmações: a sua e a de outra pessoa da loja.</p>
+    `${e.paradas ? `<p class="aviso">${CONFIRMACOES_PARADAS}</p>` : ""}<p>Os pagamentos maiores por transferência ou em dinheiro pedem duas confirmações: a sua e a de outra pessoa da loja.</p>
 ${pessoas}
-<h2>Registar uma pessoa</h2>
-${emCurso(e)}`,
+${e.paradas ? "" : `<h2>Registar uma pessoa</h2>\n${emCurso(e)}`}`,
     `<script nonce="${escapar(nonce)}">${GUIAO_DA_SEGUNDA_PESSOA}</script>`,
   );
 }
@@ -250,10 +259,7 @@ export function rotasDaSegundaPessoa(app: Hono, contexto: ContextoDoPainel): voi
   });
 
   app.post("/painel/segunda-pessoa", (c) =>
-    gravar(c, "segunda_pessoa_pedir", async (p, tenantId) => {
-      const codigo = await p.pedir(tenantId);
-      return codigo === null ? "em_curso" : { codigo };
-    }),
+    gravar(c, "segunda_pessoa_pedir", (p, tenantId) => p.pedir(tenantId)),
   );
   app.post("/painel/segunda-pessoa/cancelar", (c) =>
     gravar(c, "segunda_pessoa_cancelar", async (p, tenantId) => ((await p.cancelar(tenantId)) ? {} : "sem_pedido")),

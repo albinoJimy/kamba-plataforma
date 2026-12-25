@@ -83,6 +83,7 @@ import { revisaoLigada } from "./meios/prazos.ts";
 import { cancelamentoLigado, operacoesDoCancelamento } from "./cancelamento/index.ts";
 import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, saidaLigada } from "./saida/index.ts";
+import { indicadoresLigados, operacoesDosIndicadores } from "./indicadores/index.ts";
 import { BANDEIRA_DO_PAINEL_DO_DIA, operacoesDoDia } from "./dia/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
@@ -126,6 +127,9 @@ export const SEGREDO_DA_KEK_DE_CONTACTO = "kek_contact_dek";
  * a carga real (KAM-084).
  */
 const LIGACOES_DA_IDENTIDADE = 4;
+
+/** As do conjunto da aplicação: a omissão do `pg`, escrita. Entra na conta do `infra/ligacoes.yaml`. */
+const LIGACOES = 10;
 
 /**
  * Quanto um pedido espera por uma ligação do conjunto (KAM-452). ***Proposta***, o valor
@@ -285,6 +289,7 @@ try {
  */
 const pool = new Pool({
   connectionString: process.env[VARIAVEL_DA_BASE],
+  max: LIGACOES,
   connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
   application_name: "com",
 });
@@ -458,6 +463,9 @@ const dia =
     ? operacoesDoDia(transaccaoDeTenant, preparacaoLigada(process.env), saidaLigada(process.env))
     : undefined;
 
+/** Os indicadores de vendas (KAM-412), só com a flag. */
+const indicadores = indicadoresLigados(process.env) ? operacoesDosIndicadores(transaccaoDeTenant) : undefined;
+
 /** A ficha dos produtos (KAM-388), só com a flag. */
 const fichas =
   process.env[BANDEIRA_DA_FICHA_DO_PRODUTO]?.trim() === "1"
@@ -473,7 +481,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, fichas, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, indicadores, fichas, log }).fetch,
     hostname,
     port: listenPort,
   },

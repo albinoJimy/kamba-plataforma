@@ -3307,6 +3307,24 @@ INVENTARIO["retained_payment_reviews"] = {
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
+#: As confirmacoes que a KAMBA parou (KAM-495). Os tres motivos recusam nove algarismos seguidos.
+INVENTARIO["payment_confirmation_suspensions"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "contact_id": ("uuid", SIM, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "motivo": ("text", NAO, None, "nao — texto da operacao, sem telefone nem IBAN"),
+    "operador": ("text", NAO, None, "nao — nome de staff, nao do titular"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "aprovado_por": ("text", SIM, None, "nao — nome de staff, nao do titular"),
+    "aprovado_motivo": ("text", SIM, None, "nao — texto da operacao, sem telefone nem IBAN"),
+    "aprovado_prova": ("text", SIM, None, "nao"),
+    "aprovado_at": ("timestamp with time zone", SIM, None, "nao"),
+    "levantado_por": ("text", SIM, None, "nao — nome de staff, nao do titular"),
+    "levantado_motivo": ("text", SIM, None, "nao — texto da operacao, sem telefone nem IBAN"),
+    "levantado_prova": ("text", SIM, None, "nao"),
+    "levantado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
 #: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente
 #: escolheu, e o que foi feito disso.
 INVENTARIO["saved_carts"] = {
@@ -4060,6 +4078,7 @@ INVENTARIO_IDX = {
         "embedding_modelo": ("text", SIM, None, "nao"),
         "fts": ("tsvector", SIM, None, "nao; gerada do texto do catalogo"),
         "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        "caracteristicas_canon": ("ARRAY", SIM, None, "nao; caracteristicas do produto (KAM-386)"),
     },
     "termo_canonico": {
         "id": ("bigint", NAO, None, "nao"),
@@ -4414,6 +4433,9 @@ class TestInventario(ComBase):
                         # KAM-433: a decisao da operacao aponta a loja e a confirmacao retida.
                         "retained_payment_reviews_tenant_fk",
                         "retained_payment_reviews_confirmacao_fk",
+                        # KAM-495: a suspensao aponta a loja e, pelo par, a pessoa parada.
+                        "payment_confirmation_suspensions_tenant_fk",
+                        "payment_confirmation_suspensions_contact_fk",
                         # KAM-394: o dado aponta a loja e, pelo par, o contacto, a DEK
                         # que o cifra e a encomenda das observacoes.
                         "contact_details_tenant_fk",
@@ -5012,6 +5034,9 @@ class TestInventario(ComBase):
             "saved_carts_aberto_uq": True,
             # KAM-433 (revisao da segunda pessoa): **unico** e parcial, um pedido vivo por loja.
             "payment_confirmer_requests_vivo_uq": True,
+            # KAM-495 (revisao das confirmacoes paradas): **unico** e parcial, uma suspensao viva
+            # por loja e por pessoa.
+            "payment_confirmation_suspensions_viva_uq": True,
             # KAM-394 (revisao dos dados do cliente): **unicos** e parciais, uma linha por
             # contacto e campo, e umas observacoes por encomenda.
             "contact_details_campo_uq": True,
@@ -5428,6 +5453,14 @@ class TestInventario(ComBase):
                     "retained_payment_reviews_operador_ck",
                     "retained_payment_reviews_pessoa_uq",
                     "retained_payment_reviews_pkey",
+                    # KAM-495 (revisao das confirmacoes paradas).
+                    "payment_confirmation_suspensions_aprovacao_ck",
+                    "payment_confirmation_suspensions_aprovado_prova_ck",
+                    "payment_confirmation_suspensions_levantada_ck",
+                    "payment_confirmation_suspensions_levantado_prova_ck",
+                    "payment_confirmation_suspensions_motivo_ck",
+                    "payment_confirmation_suspensions_operador_ck",
+                    "payment_confirmation_suspensions_pkey",
                     # KAM-394 (revisao dos dados do cliente).
                     "contact_details_campo_ck",
                     "contact_details_encomenda_ck",

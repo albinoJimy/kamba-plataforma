@@ -11,9 +11,12 @@ from __future__ import annotations
 import http.client
 import json
 import threading
+import time
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
+from unittest import mock
 
 from kamba_core.eventos import entrega as contrato
 from kamba_core.eventos.consumo import TENTATIVAS, Adiar
@@ -158,7 +161,7 @@ class _ComEfeitoFalso(unittest.TestCase):
         self.efeitos: list[str] = []
         self.falhar: BaseException | None = None
 
-        def efeito(bd, env) -> None:
+        def efeito(bd, env, *, com_ficha) -> None:
             if self.falhar is not None:
                 raise self.falhar
             self.efeitos.append(env["tipo"])
@@ -481,6 +484,62 @@ class TestRota(_ComEfeitoFalso):
             servidor.server_close()
         self.assertEqual((estado, cabecalhos.get("Retry-After")), (503, "5"))
 
+    def test_dezasseis_entregas_ao_mesmo_tempo_nao_passam_do_maximo_de_ligacoes(self) -> None:
+        """KAM-494: a casca entrega uma por particao, e cada uma abria a sua ligacao."""
+        abertas: list[int] = [0, 0]
+        tranca = threading.Lock()
+        cheio = threading.Event()
+
+        def abrir():
+            with tranca:
+                abertas[0] += 1
+                abertas[1] = max(abertas)
+                if abertas[0] == processo.ENTREGAS_AO_MESMO_TEMPO:
+                    cheio.set()
+            cheio.wait(5)
+            time.sleep(0.05)
+            with tranca:
+                abertas[0] -= 1
+            raise OSError("recusada")
+
+        servidor = processo.servidor(0, EntregaAoIdx(abrir), lambda: self.segredo)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        try:
+            with ThreadPoolExecutor(16) as executor:
+                estados = list(executor.map(
+                    lambda _: _Pedido(servidor)("POST", processo.CAMINHO_DO_EVENTO, corpo(), self.com_credencial)[0],
+                    range(16),
+                ))
+        finally:
+            servidor.shutdown()
+            servidor.server_close()
+        self.assertEqual(abertas[1], processo.ENTREGAS_AO_MESMO_TEMPO)
+        self.assertEqual(estados, [503] * 16)
+
+    def test_quem_nao_tem_vez_a_tempo_volta_a_fila(self) -> None:
+        a_meio, largar = threading.Event(), threading.Event()
+
+        def abrir():
+            a_meio.set()
+            largar.wait(5)
+            raise OSError("recusada")
+
+        with mock.patch.object(processo, "ENTREGAS_AO_MESMO_TEMPO", 1), mock.patch.object(processo, "ESPERA_PELA_VEZ_S", 0.05):
+            servidor = processo.servidor(0, EntregaAoIdx(abrir), lambda: self.segredo)
+            threading.Thread(target=servidor.serve_forever, daemon=True).start()
+            pedir = lambda: _Pedido(servidor)("POST", processo.CAMINHO_DO_EVENTO, corpo(), self.com_credencial)  # noqa: E731
+            try:
+                with ThreadPoolExecutor(1) as executor:
+                    primeira = executor.submit(pedir)
+                    self.assertTrue(a_meio.wait(5))
+                    estado, cabecalhos, texto = pedir()
+                    largar.set()
+                    primeira.result()
+            finally:
+                servidor.shutdown()
+                servidor.server_close()
+        self.assertEqual((estado, cabecalhos.get("Retry-After"), json.loads(texto)), (503, "5", {"outcome": "adiado"}))
+
     def test_rota_desconhecida_e_404(self) -> None:
         self.assertEqual(self.pedir("POST", "/internal/turn", corpo(), self.com_credencial)[0], 404)
         self.assertEqual(self.pedir("GET", "/internal/event")[0], 404)
@@ -492,7 +551,7 @@ class TestReindexacao(unittest.TestCase):
         self.chamadas: list[tuple[str, int]] = []
         self.restantes: dict[str, int] = {}
 
-        def reindexar(bd, tenant_id, lote) -> int:
+        def reindexar(bd, tenant_id, lote, *, com_ficha) -> int:
             self.chamadas.append((tenant_id, lote))
             feitos = min(lote, self.restantes.get(tenant_id, 0))
             self.restantes[tenant_id] = self.restantes.get(tenant_id, 0) - feitos
@@ -573,10 +632,10 @@ class TestUmTenantQueFalha(TestReindexacao):
         self.restantes = {TENANT: 0, OUTRO: 30}
         original = consumidor.reindexar
 
-        def reindexar(bd, tenant_id, lote) -> int:
+        def reindexar(bd, tenant_id, lote, *, com_ficha) -> int:
             if tenant_id == TENANT:
                 raise RuntimeError("lexico ilegivel")
-            return original(bd, tenant_id, lote)
+            return original(bd, tenant_id, lote, com_ficha=com_ficha)
 
         consumidor.reindexar = reindexar  # type: ignore[assignment]
         falhas: list[BaseException] = []
@@ -710,7 +769,7 @@ class TestCicloDeEmbeddings(unittest.TestCase):
                 return (0, 0)
 
         original = consumidor.reindexar
-        consumidor.reindexar = lambda bd, t, lote: 0  # type: ignore[assignment]
+        consumidor.reindexar = lambda bd, t, lote, com_ficha: 0  # type: ignore[assignment]
         try:
             batch = Ligacao()
             batch.responder = lambda sql, p: (["id"], [(TENANT,), (OUTRO,)], 2)  # type: ignore[method-assign]

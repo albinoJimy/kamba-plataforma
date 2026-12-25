@@ -13,8 +13,10 @@ import os
 import resource
 import socket
 import sys
+import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from apoio import invocacao_crua
 from kamba_agr import ligacao as modulo_do_agr
@@ -129,6 +131,61 @@ class TestConfiguracao(unittest.TestCase):
         self.assertNotIn("923456789", str(apanhado.exception))
 
 
+class TestMaximoDoProcesso(unittest.TestCase):
+    """KAM-494: o processo nao abre mais ligacoes do que as da conta do `infra/ligacoes.yaml`."""
+
+    AMBIENTE = {VAR_SENHA: "senha-de-ensaio", VAR_BASE: "kamba_ensaio"}
+
+    class Ligacao:
+        fechadas = 0
+        parte_ao_fechar = False
+
+        def close(self) -> None:
+            type(self).fechadas += 1
+            if self.parte_ao_fechar:
+                raise OSError("a tomada ja tinha caido")
+
+    def setUp(self) -> None:
+        for remendo in (
+            mock.patch.object(modulo_do_agr, "_VAGAS", threading.BoundedSemaphore(2)),
+            mock.patch.object(modulo_do_agr, "ESPERA_POR_VAGA_S", 0.01),
+            mock.patch("pg8000.dbapi.connect", side_effect=lambda **_: self.Ligacao()),
+        ):
+            remendo.start()
+            self.addCleanup(remendo.stop)
+
+    def abrir(self):
+        return _ligar(self.AMBIENTE, False, "x")
+
+    def test_a_que_passa_do_maximo_falha_depressa_e_fechar_da_a_vaga(self) -> None:
+        uma, outra = self.abrir(), self.abrir()
+        with self.assertRaises(modulo_do_agr.SemVagaDeLigacao):
+            self.abrir()
+        uma.close()
+        uma.close()
+        terceira = self.abrir()
+        with self.assertRaises(modulo_do_agr.SemVagaDeLigacao):
+            self.abrir()
+        del outra, terceira
+
+    def test_a_vaga_volta_quando_o_fecho_parte_e_quando_a_ligacao_se_larga_sem_fechar(self) -> None:
+        partida, largada = self.abrir(), self.abrir()
+        partida.parte_ao_fechar = True
+        with self.assertRaises(OSError):
+            partida.close()
+        self.abrir()
+        del largada  # sem ciclo: a vaga volta aqui, e nao quando o colector passar
+        self.abrir()
+
+    def test_uma_recusa_da_base_nao_gasta_a_vaga(self) -> None:
+        with mock.patch("pg8000.dbapi.connect", side_effect=OSError("53300")):
+            for _ in range(5):
+                with self.assertRaises(OSError):
+                    self.abrir()
+        guardadas = [self.abrir(), self.abrir()]
+        self.assertEqual(len(guardadas), 2)
+
+
 class TestOsDoisUsos(unittest.TestCase):
     def test_os_application_name_distinguem_as_duas(self) -> None:
         # E o que torna diagnosticavel uma tranca presa em `pg_stat_activity`.
@@ -225,6 +282,20 @@ class TestLigacaoQuebrada(unittest.IsolatedAsyncioTestCase):
         async with trancas.tomar("a:b"):
             pass
         self.assertEqual(len(abertas), 2)
+
+    async def test_o_leitor_abre_fora_do_ciclo_de_eventos(self) -> None:
+        """KAM-494: abrir pode esperar por uma vaga, e no ciclo parava os turnos todos do processo."""
+        from kamba_agr.conversa import leitor
+
+        onde: list = []
+
+        def abrir():
+            onde.append(threading.current_thread())
+            raise OSError("sem vaga")
+
+        with self.assertRaises(OSError):
+            await leitor(abrir)(ler_invocacao(invocacao_crua()))
+        self.assertIsNot(onde[0], threading.main_thread())
 
     async def test_o_leitor_larga_a_ligacao_morta_e_reabre(self) -> None:
         from kamba_agr.conversa import leitor

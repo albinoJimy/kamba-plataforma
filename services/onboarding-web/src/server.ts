@@ -140,6 +140,7 @@ import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
 import { CancelamentosNaBase } from "./painel/cancelamento.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
+import { indicadoresLigados } from "./painel/indicadores.ts";
 import { pagamentoPeloAgr } from "./painel/pagamento.ts";
 import { socialPeloAgr } from "./painel/social.ts";
 import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
@@ -775,6 +776,8 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
         : undefined,
     // KAM-410: a mesma do COM. Só «1» a liga.
     dia: process.env["COM_PAINEL_DO_DIA"]?.trim() === "1" ? comercio : undefined,
+    // KAM-412: a mesma do COM, do *job* e do AGR. Só «ligada» a liga.
+    indicadores: indicadoresLigados(process.env) ? comercio : undefined,
     // KAM-410: a mesma do AGR. Só «ligada» a liga, e só com o AGR montado, como a página Social.
     pagamento:
       process.env["KAMBA_CONFIRMAR_NO_PAINEL"]?.trim() === "ligada" && CONVERSA_MONTA

@@ -79,6 +79,10 @@ com a mesma DEK do contacto e com o campo no contexto autenticado. Só o `kamba_
 existem. Quem a decifra é o COM, para o painel do dono, com a acção `order.address_view` na auditoria. A que não deu encomenda dura
 **24 horas** e a usada **90 dias** (*proposta*, a confirmar por parecer), e apaga-as o *job* da retenção.
 
+A revisão `0136` (KAM-384) dá ao `kamba_identity` o prazo e o contacto das linhas da `platform.media_assets`, e mais nenhuma coluna. Apagar
+um contacto acaba o prazo das imagens e dos áudios dele, e a purga da noite leva o objecto e a linha; o ficheiro fica até lá. Uma linha sem
+prazo é uma foto do catálogo, e não se toca. Numa fusão, as linhas passam para o contacto que fica.
+
 Três escolhas de forma que não vinham de documento nenhum:
 
 - **As FK são compostas com o `tenant_id`.** Um endpoint, uma DEK, a lápide de
@@ -434,3 +438,4 @@ if (evento !== null) await emitir(evento);
 | 1.3 | Dezembro 2026 | KAM-394: a `platform.contact_details`, cifrada com a DEK do contacto (§2). **Proposta.** | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | KAM-394: o dono pode ver por inteiro um número que o cliente deixou, com acção própria no `audit_log` (§2), por decisão do fundador de 2026-12-24. | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | KAM-395: a `platform.delivery_addresses`, cifrada com a DEK do contacto (§2). **Proposta.** | Equipa KAMBÁ |
+| 1.6 | Dezembro 2026 | KAM-384: apagar um contacto acaba o prazo das imagens dele (§2). **Proposta.** | Equipa KAMBÁ |
