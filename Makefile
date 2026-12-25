@@ -1945,6 +1945,11 @@ ci-13-pesquisa:
 	@# da revisao adversarial: o *job* ficava vermelho em todo o PR, sem regressao).
 	@cd tools && $(ROOT)/$(VENV_PYTHON) -m eval_search.gate verificar ../ci/eval-pesquisa/relatorio.json
 
+# As duas partes do G1 (KAM-473): o CI corre uma por *job*, ao mesmo tempo. Sem
+# `PARTE_G1` correm as duas a seguir, cada uma na sua pilha.
+PARTES_G1 := 1 2
+PARTE_G1 ?=
+
 ## ci-g1: gate G1 — as jornadas do cliente pela pilha inteira (aviso; KAM-346, ADR-L016)
 ci-g1:
 	@echo "==> gate G1 (aviso): as jornadas do cliente pela pilha inteira (KAM-346)"
@@ -1957,7 +1962,11 @@ ci-g1:
 	@command -v docker >/dev/null 2>&1 || { \
 	  echo "    ERRO: o gate G1 precisa do Docker para levantar as dependencias." >&2; \
 	  exit 1; }
-	@$(VENV_PYTHON) db/gate_bd.py --suite tests_jornadas
+	@# Uma parte vermelha nao cala a outra.
+	@falhou=0; for p in $(or $(PARTE_G1),$(PARTES_G1)); do \
+	  echo "==> gate G1, parte $$p"; \
+	  KAMBA_G1_PARTE=$$p $(VENV_PYTHON) db/gate_bd.py --suite tests_jornadas || falhou=1; \
+	done; exit $$falhou
 
 ## jornada-staging: gate G2 — a jornada do cliente contra o staging real, no no (aviso; KAM-351)
 jornada-staging:
