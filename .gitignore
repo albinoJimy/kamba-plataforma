@@ -127,3 +127,4 @@ infra/envs/*/.terraform.tfstate.lock.info
 # do registo, e escreve-os o `python -m k3s_instalacao imagens`.
 infra/k3s/imagens.local.json
 infra/k3s/imagens.local.parcial
+*.tsbuildinfo
