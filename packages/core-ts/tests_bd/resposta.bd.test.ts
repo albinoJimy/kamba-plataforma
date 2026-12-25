@@ -43,7 +43,7 @@ import { GraphFalso, Gerador as GeradorDeFixtures } from "@kamba/meta-sim";
 
 import type { Envelope } from "../src/eventos/index.ts";
 import { processar } from "../src/eventos/trabalho.ts";
-import type { Identidade } from "../src/identity/index.ts";
+import { iniciarMorada, juntarPin, type Identidade } from "../src/identity/index.ts";
 import { ESPERA_PELA_CONVERSA_MS, LIMITES_DO_CONSUMO, LIMITES_DO_ENVIO } from "../src/ligacoes_pg.ts";
 import { SQL_TRANCAR_CONVERSA } from "../src/modos/consultas.ts";
 import { cifrarToken } from "../src/onboarding/cifra.ts";
@@ -60,7 +60,9 @@ import {
   efeitoDoOutbound,
   efeitoDoPainel,
   envioPeloSaida,
+  MARCA_DA_MORADA_NO_RESUMO,
   MARCA_DO_NOME,
+  moradaPelaIdentidade,
   nomePelaIdentidade,
   type DesfechoDaResposta,
 } from "../src/resposta/index.ts";
@@ -452,6 +454,11 @@ describe("a resposta do AGR contra a base", () => {
             tomar: async () => identidades.connect(),
             devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
           }),
+          morada: moradaPelaIdentidade({
+            identidade,
+            tomar: async () => identidades.connect(),
+            devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
+          }),
           nome: nomePelaIdentidade({
             identidade,
             tomar: async () => identidades.connect(),
@@ -527,6 +534,47 @@ describe("a resposta do AGR contra a base", () => {
 
       await admin.query("DELETE FROM platform.contact_details WHERE tenant_id = $1 AND campo = 'nome'", [c.tenant]);
       assert.doesNotMatch(JSON.stringify(await mandar("wamid.nome3:0")), /Nome/, "o nome foi apagado");
+    });
+
+    it("KAM-398: a morada em recolha sai só para a Meta, e na base fica a marca; de outro contacto não sai", async () => {
+      const [c, outro] = [await conversaComBsuid("resposta-morada"), await conversaComBsuid("resposta-morada-de-outro")];
+      for (const quem of [c, outro]) await tokenDoCanal(quem.tenant, await canalDe(quem), "token-de-ensaio-kam398");
+      const resumo = `Entrega ao domicílio: ${MARCA_DA_MORADA_NO_RESUMO}\nTotal: 15 500 Kz`;
+      let vez = 0;
+      const mandar = async (quem: typeof c): Promise<string> => {
+        const reply = await turno(quem, `wamid.morada${(vez += 1)}:0`);
+        await admin.query("UPDATE platform.agent_replies SET texto = $2 WHERE reply_id = $1", [reply, resumo]);
+        const envelope = (await envelopes(quem.tenant)).at(-1)!;
+        await processar({ bd: consumo, consumer: CONSUMIDOR_DO_OUTBOUND, envelope, exigeOrdem: false, tentativa: 1 }, producao());
+        assert.equal(await entregue(reply!), true);
+        return JSON.stringify(ultimoCorpo);
+      };
+      assert.doesNotMatch(await mandar(c), /domicílio/, "ainda não deu a morada");
+
+      const zona = await admin.query(
+        "INSERT INTO platform.delivery_zones (tenant_id, nome, provincia, municipio, bairros, preco_minor, activa, actor_type, actor_id) " +
+          "VALUES ($1, 'Maianga', 'Luanda', 'Luanda', ARRAY['Cassenda'], 150000, true, 'owner', 'dono-1') RETURNING id",
+        [c.tenant],
+      );
+      const ligacao = await identidades.connect();
+      try {
+        const pedido = { tenantId: c.tenant, contactId: c.contacto, zonaId: String(zona.rows[0].id) };
+        await iniciarMorada(identidade, ligacao, { ...pedido, bairro: "Cassenda", referencia: "Rua Zuleica,\ncasa azul" });
+        await juntarPin(identidade, ligacao, { ...pedido, pin: { latitude: -8.83, longitude: 13.23 } });
+      } finally {
+        ligacao.release();
+      }
+      assert.match(await mandar(c), /domicílio: Cassenda, Rua Zuleica, casa azul, localização enviada\\nTotal/);
+      assert.doesNotMatch(await mandar(outro), /domicílio|Zuleica/);
+      const { rows } = await admin.query(
+        "SELECT (SELECT string_agg(o::text, '') FROM platform.outbound_messages o WHERE tenant_id = $1) || (SELECT string_agg(r::text, '') FROM platform.agent_replies r WHERE tenant_id = $1) AS tudo",
+        [c.tenant],
+      );
+      assert.ok(rows[0].tudo.includes(MARCA_DA_MORADA_NO_RESUMO));
+      assert.equal(rows[0].tudo.includes("Zuleica"), false);
+
+      await admin.query("UPDATE platform.delivery_addresses SET expira_at = now() - interval '1 minute' WHERE tenant_id = $1", [c.tenant]);
+      assert.doesNotMatch(await mandar(c), /domicílio/, "a morada passou o prazo");
     });
 
     it("**isolamento:** o token_ref de A na linha de B não abre sob B, e nada sai", async () => {

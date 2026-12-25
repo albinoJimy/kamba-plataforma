@@ -1236,6 +1236,12 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.linha_do_nome"
 
+  - id: vendedor_revisao_linha_da_morada
+    texto: "Entrega ao domicílio: [morada de entrega]"
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.linha_da_morada"
+
   - id: vendedor_revisao_nome_mudar
     texto: "Que nome quer que fique no pedido? Escreva-o, ou volte ao carrinho sem mudar nada."
     accao_seguinte: "escrever o nome, ou tocar em «Ver o carrinho», o botão da mesma mensagem"

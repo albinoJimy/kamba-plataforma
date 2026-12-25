@@ -119,6 +119,7 @@ export {
   juntarAMorada,
   juntarPin,
   lerMorada,
+  lerMoradaPorUsar,
   pinValido,
 } from "./moradas.ts";
 export type { EstadoDaMorada, MoradaEmClaro, Pin, TextoDaMorada } from "./moradas.ts";
