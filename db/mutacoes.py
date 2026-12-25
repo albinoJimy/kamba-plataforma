@@ -9970,8 +9970,8 @@ export const MOVER_MORADAS =""",
      AGR_UNIT),
     # `test_uma_espera_nao_gasta_tentativas_e_a_falha_seguinte_gasta`.
     ("espera pela resposta: a ponte conta-a como tentativa", "packages/core-ts/src/eventos/ponte.ts",
-     "    throw new DelayedError();\n",
-     "    throw new RepetirDepoisError(erro.atrasoMs);\n",
+     "    if (!(erro instanceof EsperarError)) throw erro;\n",
+     "    throw erro;\n",
      CONSUMO),
     # `test_a_nota_da_referencia_nao_leva_os_numeros`.
     ("avisos guardados: a nota leva a referencia", GUARDADOS_NO_AGR,

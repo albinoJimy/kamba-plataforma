@@ -99,10 +99,13 @@ export const NOME_DO_CONSUMIDOR = /^[a-z][a-z0-9_]*$/;
  *
  * Num 503, diz que a volta é uma **espera** e não uma falha: o *job* volta sem gastar uma
  * tentativa. O valor é do consumidor, que tem duas réplicas e não o pode guardar em memória; a ponte
- * devolve-lho tal e qual na entrega seguinte. **O tecto também é dele**: passado esse tempo deixa de
+ * devolve-lho tal e qual na entrega seguinte, e manda `0` enquanto não houver espera. **O tecto também é dele**: passado esse tempo deixa de
  * mandar o cabeçalho.
  */
 export const CABECALHO_DA_ESPERA = "x-kamba-espera-desde";
+
+/** Ainda não esperou. Vai sempre: é pela falta do cabeçalho que se conhece uma ponte antiga. */
+export const SEM_ESPERA = "0";
 
 /** O corpo de `POST /internal/event`. Fechado: quatro campos, nem mais um. */
 export interface CorpoDaEntrega {
@@ -308,7 +311,7 @@ async function descartar(resposta: Response): Promise<void> {
 export async function chamarOConsumidor(
   opcoes: OpcoesDaChamada,
   corpo: CorpoDaEntrega,
-  esperaDesde?: string,
+  esperaDesde: string = SEM_ESPERA,
 ): Promise<{ outcome: DesfechoDaPonte; estado: number }> {
   const buscar = opcoes.buscar ?? fetch;
   const credencial = await opcoes.credencial();
@@ -319,7 +322,7 @@ export async function chamarOConsumidor(
       headers: {
         "content-type": "application/json",
         [CABECALHO_INTERNO]: credencial,
-        ...(esperaDesde === undefined ? {} : { [CABECALHO_DA_ESPERA]: esperaDesde }),
+        [CABECALHO_DA_ESPERA]: esperaDesde,
       },
       body: JSON.stringify(corpo),
       // `AbortSignal.timeout` e não um `setTimeout` à mão: ver

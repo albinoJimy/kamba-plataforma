@@ -34,7 +34,7 @@ class Fila:
 
     def __init__(self, relogio: Any, *, ponte_antiga: bool = False) -> None:
         self.relogio, self.ponte_antiga = relogio, ponte_antiga
-        self.tentativas, self.espera_desde = 1, None
+        self.tentativas, self.espera_desde = 1, None if ponte_antiga else "0"
         self.atrasos: list[int] = []
 
     def correr(self, entregar: Any, *, antes: Any = lambda: None) -> float:
@@ -177,7 +177,9 @@ class TestAsVoltas(unittest.TestCase):
             agora, desde = agora + espera.atraso_ms / 1_000, espera.desde
         self.assertEqual(atrasos, [1_000, 5_000, 30_000, 84_000])
 
-    def test_quem_ja_falhou_mais_do_que_o_tecto_nao_espera(self) -> None:
+    def test_so_com_a_ponte_antiga_e_que_a_tentativa_diz_quanto_se_esperou(self) -> None:
+        """Quatro recusas de 5 s (o tecto da loja cheio) gastam tentativas, e nao os 156 s da escada."""
+        self.assertEqual(espera_de("0", tentativas=5, agora=1_000_000.0).atraso_ms, 1_000)
         self.assertIsNotNone(espera_de(None, tentativas=4, agora=1_000_000.0))
         self.assertIsNone(espera_de(None, tentativas=5, agora=1_000_000.0))
 

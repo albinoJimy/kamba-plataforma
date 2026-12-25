@@ -2159,8 +2159,9 @@ evt.<consumer>.p<0..15>  (BullMQ, casca em TypeScript — KAM-194)
 **A espera por uma resposta por entregar acaba aos 120 s** (`TECTO_DA_ESPERA_S`, *proposta*), contados da primeira espera do
 evento e não da última resposta. As instruções de pagamento esperam pelo «pedido registado» (KAM-361), e os avisos guardados
 pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 36 e 120 segundos; passado o tecto a mensagem sai. O AGR tem
-duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a. Um valor que não seja uma hora recente é
-ignorado, e conta-se então pela tentativa em curso, que é também o que acontece com uma ponte anterior a esta. Até ao KAM-492 a
+duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a; `0` é «ainda não esperou». Um valor que não
+seja uma hora recente é ignorado, e a conta começa ali. Uma ponte anterior a esta não manda o cabeçalho, e conta-se pela tentativa
+em curso. Até ao KAM-492 a
 espera gastava os degraus da escada, e uma mensagem recusada a meio levava a volta seguinte aos 600 s
 (`eventos/espera.py`).
 

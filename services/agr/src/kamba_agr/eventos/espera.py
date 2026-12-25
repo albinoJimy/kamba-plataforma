@@ -2,7 +2,7 @@
 
 Conta-se desde a **primeira** espera do evento, e nao desde a ultima resposta: contada pela resposta, cada uma que
 falhasse recomecava a conta. O AGR tem duas replicas, por isso a hora vai na resposta 503 e a ponte devolve-a na volta
-seguinte (`CABECALHO`, dicionario §3.33). Uma volta com ele nao e uma falha, e a ponte nao a conta como tentativa.
+seguinte (`CABECALHO`, dicionario §3.33; `0` e «ainda nao esperou»). Uma volta com ele nao e uma falha, e a ponte nao a conta como tentativa.
 """
 
 from __future__ import annotations
@@ -40,13 +40,16 @@ class Espera:
 
 
 def _inicio(desde: str | None, tentativas: int, agora: float) -> float:
-    if desde is not None and _FORMA.fullmatch(desde):
+    if desde is None:
+        # So uma ponte anterior ao KAM-492 nao manda o cabecalho, e essa conta a espera como tentativa:
+        # o que ja passou le-se da escada. Com a de agora nao servia, porque ha 503 de 5 s que tambem contam.
+        return agora - sum(ESCADA_DO_CONSUMIDOR[: tentativas - 1]) / 1_000
+    if _FORMA.fullmatch(desde):
         inicio = int(desde) / 1_000
         # As duas replicas podem ter os relogios um pouco desacertados.
         if agora - VALIDADE_S <= inicio <= agora + VOLTAS_S[0]:
             return inicio
-    # Sem hora que sirva, o que ja passou e pelo menos o que a escada fez esperar ate esta tentativa.
-    return agora - sum(ESCADA_DO_CONSUMIDOR[: tentativas - 1]) / 1_000
+    return agora
 
 
 def espera_de(desde: str | None, *, tentativas: int, agora: float) -> Espera | None:

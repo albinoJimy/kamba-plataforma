@@ -391,10 +391,10 @@ describe("tratarOJob — uma espera não gasta uma tentativa (KAM-492)", () => {
     assert.deepEqual(feito.map(([nome]) => nome), ["dados", "adiado", "adiado"], "a hora não mudou: não se reescreve");
   });
 
-  it("a primeira entrega não leva o cabeçalho", async () => {
+  it("a primeira entrega diz que ainda não esperou", async () => {
     const pedidos: Pedido[] = [];
     assert.equal((await tratarOJob(opcoes(respostaDe(200), pedidos), jobFalso().job)).outcome, "entregue");
-    assert.ok(!(CABECALHO_DA_ESPERA in (pedidos[0]?.init?.headers as Record<string, string>)));
+    assert.equal((pedidos[0]?.init?.headers as Record<string, string>)[CABECALHO_DA_ESPERA], "0");
   });
 
   it("um 503 sem a hora, ou com uma ilegível, conta como sempre contou", async () => {

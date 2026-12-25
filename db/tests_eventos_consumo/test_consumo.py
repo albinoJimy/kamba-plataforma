@@ -531,7 +531,7 @@ class TestTipoPorConhecer(ComConsumidor):
         self.publicar()
         self._lancar_a_ponte(Consumidor)
         self.assertTrue(esperar_por(lambda: len(pedidos) >= 5, ESPERA), f"{pedidos}{self.diagnostico()}")
-        self.assertEqual(pedidos, [(1, None), (1, desde), (1, desde), (1, desde), (2, desde)])
+        self.assertEqual(pedidos, [(1, "0"), (1, desde), (1, desde), (1, desde), (2, desde)])
 
     def _lancar_a_ponte(self, consumidor: type[BaseHTTPRequestHandler]) -> None:
         servidor = ThreadingHTTPServer(("127.0.0.1", 0), consumidor)
