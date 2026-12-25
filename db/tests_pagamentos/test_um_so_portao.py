@@ -181,6 +181,9 @@ class TestUmSoCaminho(ComPortao):
     def test_a_credencial_do_lote_nao_decide(self) -> None:
         self.parar()
         retida, morto, viva = str(uuid.uuid4()), self.morto(), self.viva()
+        fechado = self.morto()
+        for quem in ("ana", "rui"):
+            na_base(self.tenant, DESCARTAR, fechado, MOTIVO, quem)
         lote = ligacao.ligar("batch")
         self.addCleanup(lote.close)
         cursor = lote.cursor()
@@ -192,6 +195,10 @@ class TestUmSoCaminho(ComPortao):
             "SELECT platform.breakglass_ler('retidos', '')",
             f"INSERT INTO platform.evt_dlq_aprovacoes (dlq_id, aprovador) VALUES ({morto}, 'ana')",
             f"UPDATE platform.events_dlq SET estado = 'descartada', resolvido_at = now(), resolvido_por = 'ana, rui' WHERE id = {morto}",
+            f"UPDATE platform.events_dlq SET resolvido_por = 'eva, ze' WHERE id = {fechado}",
+            *(f"INSERT INTO platform.events_dlq (consumer, event_id, tipo, versao, tenant_id, envelope, erro, tentativas, "
+              f"estado, resolvido_at, resolvido_por) SELECT consumer, event_id, tipo, versao, tenant_id, envelope, erro, "
+              f"tentativas, 'descartada', now(), 'ana, rui' FROM platform.events_dlq WHERE id = {morto}",),
         ):
             cursor.execute("SELECT set_config('app.tenant_id', %s, true)", (self.tenant,))
             with self.subTest(sql=sql[:60]), self.assertRaisesRegex(Exception, "42501"):

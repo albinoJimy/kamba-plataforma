@@ -10334,8 +10334,13 @@ export const MOVER_MORADAS =""",
      "tests_pagamentos"),
     # `test_a_credencial_do_lote_nao_decide`.
     ("quem decide: o lote descarta um payment", REV_QUEM_DECIDE,
-     "IF current_user <> 'kamba_batch' THEN",
+     "IF pg_has_role(current_user, 'kamba_migrator', 'USAGE') THEN",
      'IF true THEN',
+     "tests_pagamentos"),
+    # `test_a_credencial_do_lote_nao_decide`.
+    ("quem decide: o lote escreve um descarte ja feito", REV_QUEM_DECIDE,
+     'BEFORE INSERT OR UPDATE OF estado, resolvido_por "',
+     'BEFORE UPDATE OF estado "',
      "tests_pagamentos"),
     # `test_a_pessoa_vem_da_linha_da_chave`.
     ("quem decide: uma chave de duas pessoas serve", PORTAO,

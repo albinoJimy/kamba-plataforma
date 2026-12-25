@@ -6512,7 +6512,7 @@ Quem decidiu deixa de ser um nome escrito e passa a ser a pessoa da chave com qu
 | Quem decide | o código da pessoa, em `retained_payment_reviews.operador`, na `payment_confirmation_suspensions` e em `evt_dlq_aprovacoes.aprovador` | o nome escrito num argumento | *proposta*. Vem da lista das chaves: minúsculas, algarismos e hífen, 2 a 32. Duas chaves da mesma pessoa têm o mesmo |
 | Descartar um evento de pagamento | `platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)` | — | *proposta*. Só o `kamba_breakglass`: `descartada`, `falta_outra_pessoa`, `ja_fechada` ou `desconhecida`. Duas pessoas diferentes |
 | Porquê | `evt_dlq_aprovacoes.motivo` | — | *proposta*. Como o `retained_payment_reviews.motivo`. Nulo nas aprovações antigas |
-| Um evento de pagamento só se descarta por essa função | `platform.dlq_pagamento_pela_porta()` | — | *proposta*. *Trigger* da `events_dlq` e da `evt_dlq_aprovacoes`: recusa ao `kamba_batch` descartar e aprovar um `payment.*`. Reprocessar continua dele |
+| Um evento de pagamento só se descarta por essa função | `platform.dlq_pagamento_pela_porta()` | — | *proposta*. *Trigger* da `events_dlq` e da `evt_dlq_aprovacoes`: recusa a qualquer papel que não seja o dono descartar, aprovar ou inserir já descartado um `payment.*`. Reprocessar, e apagar ao fim da retenção, continuam do `kamba_batch` |
 | Ver antes de decidir | `platform.breakglass_ler(p_o_que, p_alvo)` | — | *proposta*. Só o `kamba_breakglass`: `retidos`, `paradas`, `mortos`, `lojas` ou `loja`, em JSON, sem telefones nem nomes de clientes |
 | Que lojas há | `breakglass_lojas`, política de leitura da `tenants` | — | *proposta*. Só para o dono das funções, e só com a variável que a `breakglass_ler` liga e desliga |
 

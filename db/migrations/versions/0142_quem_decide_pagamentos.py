@@ -18,7 +18,7 @@ retido_decidir, confirmacoes_suspender, confirmacoes_levantar   as mesmas; o EXE
                                                                kamba_batch para o kamba_breakglass
 dlq_descartar_pagamento     nova: as duas pessoas e o motivo, na base
 breakglass_ler              nova: o que o portao mostra a quem vai decidir, de todas as lojas
-dlq_pagamento_pela_porta    o kamba_batch ja nao descarta nem aprova um payment.*
+dlq_pagamento_pela_porta    nenhum servico descarta nem aprova um payment.*: so ela
 ```
 
 **Quem autentica e o portao do acesso de excepcao** (`infra/modules/host-base/kamba_breakglass.py`), que e
@@ -196,7 +196,7 @@ def _descartar() -> None:
         LANGUAGE plpgsql SECURITY INVOKER
         SET search_path = pg_catalog, platform AS $func$
         BEGIN
-          IF current_user <> 'kamba_batch' THEN
+          IF pg_has_role(current_user, 'kamba_migrator', 'USAGE') THEN
             RETURN NEW;
           ELSIF TG_TABLE_NAME = 'evt_dlq_aprovacoes' THEN
             PERFORM 1 FROM platform.events_dlq d WHERE d.id = NEW.dlq_id AND d.tipo LIKE 'payment.%';
@@ -211,12 +211,13 @@ def _descartar() -> None:
     )
     op.execute(
         f"COMMENT ON FUNCTION {PELA_PORTA} IS "
-        "'Recusa ao kamba_batch descartar um payment.* ou aprovar o descarte dele: e da "
+        "'Recusa a quem nao seja o dono descartar um payment.* ou aprovar o descarte dele: e da "
         "dlq_descartar_pagamento, com a identidade de quem decide (KAM-484).'"
     )
     op.execute(f"REVOKE ALL ON FUNCTION {PELA_PORTA} FROM PUBLIC")
     op.execute(
-        "CREATE TRIGGER events_dlq_pagamento_pela_porta BEFORE UPDATE OF estado ON platform.events_dlq "
+        "CREATE TRIGGER events_dlq_pagamento_pela_porta BEFORE INSERT OR UPDATE OF estado, resolvido_por "
+        "ON platform.events_dlq "
         "FOR EACH ROW WHEN (NEW.estado = 'descartada' AND NEW.tipo LIKE 'payment.%') "
         f"EXECUTE FUNCTION {PELA_PORTA}"
     )

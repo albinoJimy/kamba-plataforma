@@ -32458,8 +32458,8 @@ entradas:
     nomes_nota:
       - "events_dlq"
       - "evt_dlq_aprovacoes"
-      - "kamba_batch"
       - "payment"
+      - "kamba_batch"
     variantes_literais: []
   - seccao: "3.133"
     conceito: "Ver antes de decidir"
