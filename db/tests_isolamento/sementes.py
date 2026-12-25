@@ -2177,10 +2177,11 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "saved_carts"): Receita(
         _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
-    # KAM-433: o pedido da segunda pessoa, que o painel cancela como `kamba_identity`.
+    # KAM-433: o pedido da segunda pessoa. O painel le-o como `kamba_identity` e so escreve por
+    # funcao, que o `segunda_pessoa.bd.test.ts` mede entre lojas.
     ("platform", "payment_confirmer_requests"): Receita(
-        _pedido_da_segunda_pessoa, "codigo_resumo", "decidido_at", "2099-01-01T00:00:00+00:00",
-        papel="identity", semeador="admin", guardado=_resumo_hex,
+        _pedido_da_segunda_pessoa, "codigo_resumo", None, None,
+        papel="identity", semeador="admin", guardado=_resumo_hex, escrita_do_papel=False,
     ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
