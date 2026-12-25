@@ -177,9 +177,15 @@ export interface Encomenda {
   readonly levantamentoPonto?: string;
   /** A zona e a taxa da entrega, já dentro do `totalMinor` (KAM-395). Ausente sem entrega. */
   readonly entrega?: { readonly zona: string; readonly taxaMinor: bigint };
+  /** Em dinheiro na entrega e já em preparação: o contacto e a morada vêem-se por pagar (KAM-401). */
+  readonly contactoAntesDePaga?: true;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
   readonly clientePorAvisar?: true;
 }
+
+/** Se o painel oferece o contacto e a morada. Como a lista, é cópia da regra do COM, e quem decide é ele. */
+export const comContacto = (e: Pick<Encomenda, "estado" | "contactoAntesDePaga">): boolean =>
+  ESTADOS_COM_CONTACTO.includes(e.estado) || e.contactoAntesDePaga === true;
 
 /** A morada de uma encomenda, em claro (KAM-395). **Só** pelo botão, com a leitura auditada no COM. */
 export interface MoradaDaEncomenda {
@@ -322,6 +328,7 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     currency: String(bruto["currency"]),
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
+    ...(bruto["contactoAntesDePaga"] === true ? { contactoAntesDePaga: true as const } : {}),
     ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
     ...(typeof entrega === "object" && entrega !== null
       ? { entrega: { zona: String(entrega["zona"]), taxaMinor: minor(entrega["taxaMinor"]) ?? 0n } }
@@ -836,7 +843,7 @@ export class ComercioEmMemoria implements Comercio {
     this.contactosPedidos.push({ tenantId, orderId });
     const e = (this.encomendas.get(tenantId) ?? []).find((x) => x.orderId === orderId);
     // A regra como o COM a aplica: fora dela, o mesmo `NOT_FOUND`.
-    if (e === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return { tipo: "erro", erro: "NOT_FOUND" };
+    if (e === undefined || !comContacto(e)) return { tipo: "erro", erro: "NOT_FOUND" };
     const contacto = { orderId, telefoneMascarado: this.mascaras.get(orderId) ?? null };
     const dados = this.dadosDosClientes.get(orderId);
     const numero = ver === null ? undefined : this.numerosDeixados.get(orderId)?.[ver];
@@ -854,7 +861,7 @@ export class ComercioEmMemoria implements Comercio {
     this.moradasPedidas.push({ tenantId, orderId });
     const e = (this.encomendas.get(tenantId) ?? []).find((x) => x.orderId === orderId);
     const morada = this.moradas.get(orderId);
-    if (e === undefined || morada === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) {
+    if (e === undefined || morada === undefined || !comContacto(e)) {
       return { tipo: "erro", erro: "NOT_FOUND" };
     }
     return { tipo: "ok", valor: morada };

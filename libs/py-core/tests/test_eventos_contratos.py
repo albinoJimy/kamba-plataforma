@@ -26,14 +26,15 @@ from kamba_core.eventos.contratos import CATALOGO
 RAIZ = Path(__file__).resolve().parents[3]
 CONTRATOS = RAIZ / "contratos" / "eventos"
 
-#: Os cinquenta e um do dicionario §3.5: os trinta e oito da emenda 1.11, os
+#: Os cinquenta e dois do dicionario §3.5: os trinta e oito da emenda 1.11, os
 #: dois do KAM-050 (1.83), o `screening.violation_detected` da 1.84 (KAM-191), o
 #: `billing.cycle_paid` do KAM-059, os dois `quote.*` do KAM-123, o
 #: `agent.replied` do KAM-224, o `content.approved` do KAM-122 e o
 #: `payment.reference_failed` do KAM-343 (1.180), o `order.refund_resolved` do
 #: KAM-404, o `order.payment_method_changed` do KAM-400 e o
-#: `order.preparation_changed` do KAM-406 e o `conversation.notice_held` do KAM-475.
-ESPERADOS = 51
+#: `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475 e o
+#: `payment.not_completed` do KAM-403.
+ESPERADOS = 52
 
 #: Os sete do `docs/tecnica/06` §7.3.
 PROIBIDOS = ("telefone", "msisdn", "bsuid", "nome", "morada", "texto", "email")
@@ -43,8 +44,9 @@ PROIBIDOS = ("telefone", "msisdn", "bsuid", "nome", "morada", "texto", "email")
 #: desde o KAM-122 —, 93 com a `v3` de `conversation.mode_changed` (KAM-326), 95
 #: com o `payment.reference_failed` (KAM-343), 96 com a `v3` dele (a falha tecnica), 98
 #: com o `order.refund_resolved` (KAM-404) 100 com o `order.payment_method_changed` (KAM-400) e 103 com o
-#: `order.preparation_changed` e a `v3` de `order.exception` (KAM-406), e 105 com o `conversation.notice_held` (KAM-475).
-ESPERADOS_CONTRATOS = 105
+#: `order.preparation_changed` e a `v3` de `order.exception` (KAM-406), 105 com o `conversation.notice_held`
+#: (KAM-475), e 107 com o `payment.not_completed` (KAM-403).
+ESPERADOS_CONTRATOS = 107
 
 
 def versoes_de(tipo: str) -> list[int]:

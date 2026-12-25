@@ -87,6 +87,7 @@ test("a referencia sai com os numeros da cobranca, a entidade com o zero a esque
       },
       meioPagamento: "multicaixa_express",
       pago: null,
+      pagamento: null,
       lidoEm: "2026-12-02T10:00:00.000Z",
     },
   });
@@ -118,6 +119,16 @@ test("KAM-318: a cobranca manual sai sem referencia, com o provider, a tentativa
   assert.equal(cobranca?.instrucoes, "Transfira para a conta 999 da loja.");
   // Sem instrucoes sai `null`, e e o AGR que recusa mandar texto vazio.
   assert.equal(comoReferencia({ ...manual, instrucoes: null }).cobranca?.instrucoes, null);
+});
+
+test("KAM-403: o que falta sai com os tres numeros, tambem depois de a cobranca expirar", () => {
+  const parcial = {
+    ...LINHA, charge_id: null, estado: "expirada", situacao: "expirado",
+    recebido_minor: "40000", falta_minor: "60000", tentar_ate: new Date("2026-12-03T13:30:00.000Z"),
+  };
+  assert.deepEqual(comoReferencia(parcial).pagamento, {
+    situacao: "expirado", recebidoMinor: 40_000n, faltaMinor: 60_000n, tentarAte: "2026-12-03T13:30:00.000Z",
+  });
 });
 
 test("NOT_FOUND, sem ir a base: o actor que nao e o agente e o identificador que nao e UUID", async () => {

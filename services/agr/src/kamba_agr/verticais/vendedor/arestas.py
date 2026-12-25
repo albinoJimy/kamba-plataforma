@@ -156,7 +156,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: aresta novos: os dois primeiros tomam a 11, e o ultimo a 17.
 #: **1.20.1:** o toque `cart:nome:{cart_id}` abre a pergunta do nome, que passa a levar o carrinho a
 #: que se volta (KAM-398). Um *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.20.1"
+#: **1.20.2:** uma mensagem do cliente sem texto (uma imagem, um documento) toma a 2 e acaba no
+#: `ask_repeat`, em vez de repetir a frase do turno anterior (KAM-481); *patch*, sem no nem aresta.
+VERSAO_DO_GRAFO: Final = "1.20.2"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

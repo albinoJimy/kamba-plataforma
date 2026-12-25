@@ -106,8 +106,8 @@ class TestFichaDoProduto(EncomendasDoCom):
         self.assertEqual(self.gravar(APAGADA, versao=lida)[0], 409)
         self.assertEqual(self.textos(), DO_DONO)
 
-    def test_a_importacao_que_espera_pelo_dono_nao_escreve(self) -> None:
-        """As duas leram a ficha vazia; a do dono confirma primeiro."""
+    def com_a_ficha_a_mudar(self, gravacao):
+        """O que `gravacao` responde, se o dono muda a ficha depois de ela a ler e antes de ela a escrever."""
         tranca = ligacao.ligar("admin")
         self.addCleanup(tranca.close)
         cursor = tranca.cursor()
@@ -115,7 +115,7 @@ class TestFichaDoProduto(EncomendasDoCom):
             "UPDATE platform.offer_terms SET garantia = '1 ano', ficha_origem = 'dono' WHERE tenant_id = %s AND sku = %s",
             (self.tenant, SKU))
         with concurrent.futures.ThreadPoolExecutor(1) as fios:
-            importacao = fios.submit(self.importar)
+            resposta = fios.submit(gravacao)
 
             def presa() -> bool:
                 self.cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE application_name = 'com' "
@@ -124,7 +124,17 @@ class TestFichaDoProduto(EncomendasDoCom):
 
             self.assertTrue(esperar_por(presa, 10, 0.02))
             tranca.commit()
-            self.assertEqual(importacao.result(timeout=20), (200, "do_dono"))
+            return resposta.result(timeout=20)
+
+    def test_a_importacao_que_espera_pelo_dono_nao_escreve(self) -> None:
+        """As duas leram a ficha vazia; a do dono confirma primeiro."""
+        self.assertEqual(self.com_a_ficha_a_mudar(self.importar), (200, "do_dono"))
+        self.assertEqual(self.textos(), {**APAGADA, "garantia": "1 ano"})
+
+    def test_duas_gravacoes_do_dono_ao_mesmo_tempo_nao_se_perdem(self) -> None:
+        """Dois separadores do painel leram a mesma versao: a segunda a chegar sabe que a ficha mudou."""
+        lida = self.ler("dono")["versao"]
+        self.assertEqual(self.com_a_ficha_a_mudar(lambda: self.gravar(DO_DONO, versao=lida))[0], 409)
         self.assertEqual(self.textos(), {**APAGADA, "garantia": "1 ano"})
 
     def test_o_cliente_so_le_a_de_um_publicado_e_uma_loja_nao_le_a_de_outra(self) -> None:

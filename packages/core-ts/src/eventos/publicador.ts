@@ -111,6 +111,8 @@ export interface Subscricao {
   readonly versao_max: number;
   readonly finalidade: string;
   readonly exige_ordem: boolean;
+  /** A partir de quando vale (KAM-485). O `pg` lê `-infinity` como o número `-Infinity`. */
+  readonly desde: Date | number;
 }
 
 /** O que um ciclo fez. */
@@ -215,7 +217,7 @@ export function atrasoDaTentativa(tentativas: number): number {
 /**
  * Os consumidores que recebem este envelope.
  *
- * Duas condições, e as duas vêm do canon:
+ * Três condições. As duas primeiras vêm do canon:
  *
  * * `subscricao.tipo === envelope.tipo` — o §6.1 dá a `evt_subscricoes` a chave
  *   `(consumer, tipo)`;
@@ -223,7 +225,9 @@ export function atrasoDaTentativa(tentativas: number): number {
  *   finalidade** do §7.3. Um consumidor de `marketing` não recebe um evento
  *   emitido só para `transacao`, mesmo que subscreva o tipo. É a limitação de
  *   finalidade escrita em código, e não um filtro no consumidor: um filtro no
- *   consumidor já tinha o dado na mão.
+ *   consumidor já tinha o dado na mão;
+ * * `registado_em >= subscricao.desde` (KAM-485): com o outbox atrasado, uma
+ *   subscrição nova apanhava o que ficou por publicar antes dela.
  *
  * Função pura. É aqui que o critério 7 se prova sem base de dados.
  */
@@ -232,8 +236,9 @@ export function destinos(
   subscricoes: readonly Subscricao[],
 ): Subscricao[] {
   const finalidades = new Set(envelope.finalidades);
+  const registado = Date.parse(envelope.registado_em);
   return subscricoes.filter(
-    (s) => s.tipo === envelope.tipo && finalidades.has(s.finalidade),
+    (s) => s.tipo === envelope.tipo && finalidades.has(s.finalidade) && !(registado < Number(s.desde)),
   );
 }
 

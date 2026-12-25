@@ -401,6 +401,7 @@ const operacoes = operacoesDoCom({
   zonasDeEntrega: comZonas,
   moradaDeEntrega: comMoradas,
   moradas: cofreDasMoradas,
+  preparacao: preparacaoLigada(process.env),
   carrinhoGuardado: comCarrinhos,
   avisoDaEntrega: (desfecho) =>
     desfecho === "zona_aceite"

@@ -141,19 +141,14 @@ if set(MOTIVOS_DA_DLQ) != {
 #:                 alerta-se (criterio 6). E um desfecho e nao um erro: e o
 #:                 estado do sistema hoje, porque o catalogo de *templates* e o
 #:                 KAM-024
-#: `dono`          a notificacao foi ao **lado do negocio** — o dono (criterio 7)
-#:                 ou o agente humano que tem a conversa (criterio 5) — e foi
-#:                 pelo HND. Um valor para os dois, e nao dois, porque o que esta
-#:                 metrica responde e «por onde saiu»: os dois saem pelo painel
-#:                 ou pelo e-mail do Chatwoot e **nenhum** passa pelo Outbound,
-#:                 que e a propriedade do criterio 7. Quem precisa de distinguir
-#:                 o dono do agente le o `agr_evt_consumidos_total`, onde o
-#:                 segundo caso e `entregue_ao_hnd`
+#: `dono`          um aviso ao dono da loja que **saiu** (KAM-434), na conversa dele
+#: `dono_pendente` um aviso ao dono que ficou por dar: a janela dele fechada, ou sem conversa. Ve-se
+#:                 no painel, e sai quando ele escrever
 #:
 #: A decisao entre os tres primeiros e do **Outbound** (KAM-015, `01` §8.2) e
 #: nao deste codigo: o que e daqui e nao haver caminho nenhum que mande texto
 #: livre com a janela fechada.
-DESFECHOS_DA_NOTIFICACAO: Final = ("livre", "template", "sem_template", "dono")
+DESFECHOS_DA_NOTIFICACAO: Final = ("livre", "template", "sem_template", "dono", "dono_pendente")
 
 #: O desfecho que obriga a alerta. **Um e nao uma lista**, para que acrescentar
 #: outro seja uma decisao e nao uma linha.

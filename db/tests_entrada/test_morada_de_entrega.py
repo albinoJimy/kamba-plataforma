@@ -23,10 +23,14 @@ REFERENCIA = "Rua Secreta 7, casa azul"
 class TestMoradaDeEntrega(TestZonasDeEntrega):
     @classmethod
     def lancar_com(cls, segredos: dict[str, str]):
+        # As mesmas em todos os processos: outro `com` tem de abrir o que o primeiro cifrou.
+        cls.chaves = getattr(cls, "chaves", None) or node.chaves_de_identidade()
         return super().lancar_com({
             "COM_MORADA_DE_ENTREGA": "1",
+            "COM_PREPARACAO": "1",
+            "KAMBA_IDENTIFICACAO_DO_CLIENTE": "ligada",
             "KAMBA_COM_IDENTITY_DB_URL": node.url_da_base("identity"),
-            **node.chaves_de_identidade(),
+            **cls.chaves,
             **segredos,
         })
 
@@ -53,15 +57,17 @@ class TestMoradaDeEntrega(TestZonasDeEntrega):
 
     def _por_confirmar(self, order_id: str) -> None:
         """Leva-a pelo caminho do grafo, sem o circuito do pagamento, que tem a sua suite."""
-        passos = (("criada", "aguarda_pagamento", "charge.issued"),
-                  ("aguarda_pagamento", "pendente_confirmacao", "dono_declara"))
-        for versao, (de, para, causa) in enumerate(passos, start=2):
-            self.cursor.execute(
-                "WITH mudada AS (UPDATE platform.orders_mirror SET estado = %s, version = %s "
-                "                 WHERE tenant_id = %s AND id = %s RETURNING tenant_id, id) "
-                "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind) "
-                "SELECT tenant_id, id, %s, %s, %s, %s, 'ops' FROM mudada",
-                (para, versao, self.tenant, order_id, de, para, versao, causa))
+        self._passar(order_id, "criada", "aguarda_pagamento", "charge.issued")
+        self._passar(order_id, "aguarda_pagamento", "pendente_confirmacao", "dono_declara")
+
+    def _passar(self, order_id: str, de: str, para: str, causa: str) -> None:
+        versao = {"aguarda_pagamento": 2}.get(para, 3)
+        self.cursor.execute(
+            "WITH mudada AS (UPDATE platform.orders_mirror SET estado = %s, version = %s "
+            "                 WHERE tenant_id = %s AND id = %s RETURNING tenant_id, id) "
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind) "
+            "SELECT tenant_id, id, %s, %s, %s, %s, 'ops' FROM mudada",
+            (para, versao, self.tenant, order_id, de, para, versao, causa))
 
     # --------------------------------------------------------------- ensaios
 
@@ -98,6 +104,73 @@ class TestMoradaDeEntrega(TestZonasDeEntrega):
         repetida = self.criar(corpo)
         self.assertEqual((repetida["orderId"], repetida["repeticao"]), (criada["orderId"], True))
         self.assert_sem_a_morada_no_registo()
+
+    def _ve(self, order_id: str, com=None) -> tuple:
+        """O que o dono le: a morada e o numero que o cliente deixou, ou o codigo da recusa."""
+        lidos = []
+        for rota, campo in (("order-address", lambda v: v["referencia"]),
+                            ("order-contact", lambda v: v["dados"]["outroNumeroMascarado"])):
+            codigo, r = self.chamar(rota, {"order_id": order_id}, com=com, actor="dono", ident="dono-1")
+            lidos.append(campo(r["valor"]) if codigo == 200 else codigo)
+        return tuple(lidos)
+
+    A_VISTA = (REFERENCIA, "••• ••• 222")
+    FECHADA = (404, 404)
+
+    def _mudar_meio(self, order_id: str, meio: str) -> None:
+        self.cursor.execute(
+            "UPDATE platform.orders_mirror SET meio_pagamento = %s WHERE tenant_id = %s AND id = %s", (meio, self.tenant, order_id))
+
+    def _por_pagar(self, meio: str) -> str:
+        codigo, r = self.chamar("save-customer-detail", {
+            "contact_id": self.contacto, "campo": "numero", "resposta": "dado", "valor": "999 111 222"})
+        self.assertEqual(codigo, 200, f"{r}{self.com.diagnostico()}")
+        encomenda = self.criar(self.para_entregar())["orderId"]
+        self._mudar_meio(encomenda, meio)
+        self._passar(encomenda, "criada", "aguarda_pagamento", "charge.issued")
+        return encomenda
+
+    def _preparar(self, order_id: str) -> None:
+        codigo, r = self.chamar(
+            "transition", {"order_id": order_id, "preparacao": "em_preparacao", "expected_version": 0}, actor="dono")
+        self.assertEqual((codigo, r.get("valor", {}).get("feito")), (200, True), f"{r}{self.com.diagnostico()}")
+
+    def test_em_dinheiro_na_entrega_ve_se_ao_comecar_a_preparar_e_deixa_de_se_ver_ao_fechar(self) -> None:
+        """KAM-401, decisao do fundador de 2026-12-24."""
+        encomenda = self._por_pagar("numerario_entrega")
+        self.assertEqual(self._ve(encomenda), self.FECHADA)
+        self._preparar(encomenda)
+        self.assertEqual(self._ve(encomenda), self.A_VISTA, self.com.diagnostico())
+        self.cursor.execute(
+            "SELECT action, actor_type, actor_id FROM platform.audit_log WHERE tenant_id = %s AND entity_id = %s "
+            "   AND action IN ('order.address_view', 'order.contact_view') ORDER BY action", (self.tenant, encomenda))
+        self.assertEqual([tuple(x) for x in self.cursor.fetchall()], [
+            ("order.address_view", "owner", "dono-1"), ("order.contact_view", "owner", "dono-1")])
+        # O grafo so a cancela depois de expirar, e nem ai se volta a ver.
+        self._passar(encomenda, "aguarda_pagamento", "expirada", "charge.expired")
+        self.assertEqual(self._ve(encomenda), self.FECHADA)
+
+    def test_mudar_para_transferencia_fecha_o_que_se_via(self) -> None:
+        encomenda = self._por_pagar("numerario_entrega")
+        self._preparar(encomenda)
+        self.assertEqual(self._ve(encomenda), self.A_VISTA, self.com.diagnostico())
+        self._mudar_meio(encomenda, "transferencia")
+        self.assertEqual(self._ve(encomenda), self.FECHADA)
+
+    def test_desligar_a_preparacao_fecha_o_que_se_via(self) -> None:
+        encomenda = self._por_pagar("numerario_entrega")
+        self._preparar(encomenda)
+        self.assertEqual(self._ve(encomenda), self.A_VISTA, self.com.diagnostico())
+        sem = self.lancar_com({**self.segredos, "COM_PREPARACAO": "0"})
+        self.addCleanup(sem.parar)
+        self.assertEqual(self._ve(encomenda, com=sem), self.FECHADA)
+        self.assertNotIn("contactoAntesDePaga",
+                         self.chamar("get-order", {"order_id": encomenda}, com=sem, actor="dono")[1]["valor"])
+
+    def test_noutro_meio_preparar_nao_mostra_nada_antes_de_paga(self) -> None:
+        encomenda = self._por_pagar("numerario_loja")
+        self._preparar(encomenda)
+        self.assertEqual(self._ve(encomenda), self.FECHADA)
 
     def test_validacao_pede_uma_coisa_de_cada_vez(self) -> None:
         zona = self.gravar("Zango", municipio="Viana", bairros=("Zango 1", "Zango 3"))["id"]

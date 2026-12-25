@@ -54,6 +54,7 @@ import {
   reserveStock,
 } from "../reservations/reserve.ts";
 import type { LinhaAReservar } from "../reservations/contrato.ts";
+import { emitirStockBaixo } from "../produtos/eventos.ts";
 import {
   type CausaQuePaga,
   type Excepcao,
@@ -176,7 +177,11 @@ async function reReservar(e: Encomendas, orderId: string): Promise<boolean> {
   if (linhas.length === 0) return true;
   await e.emitir.query(SQL_ABRIR_RERESERVA);
   const r = await reserveStock(
-    { repo: e.repo, ...(e.agora === undefined ? {} : { agora: e.agora }) },
+    {
+      repo: e.repo,
+      ...(e.agora === undefined ? {} : { agora: e.agora }),
+      aoBaixar: (sku, disponivel) => emitirStockBaixo(e.emitir, e.ctx.tenantId, sku, disponivel),
+    },
     {
       orderId,
       linhas,

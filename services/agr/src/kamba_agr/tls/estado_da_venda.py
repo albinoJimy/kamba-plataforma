@@ -19,6 +19,7 @@ from typing import Any, Final
 
 from kamba_core import tenant_guard
 
+from ..contacto_vigente import contacto_vigente
 from ..contexto import InvocacaoDoAgente
 
 #: Quanto o fim de um turno espera pela escrita, com a tranca da conversa tomada. *Proposta*.
@@ -45,7 +46,7 @@ SQL_GUARDAR_COM_A_ENCOMENDA: Final = (
     "UPDATE platform.conversations c SET estado_da_venda = %s, venda_order_id = o.id "
     "FROM platform.orders_mirror o "
     "WHERE c.tenant_id = %s AND c.id = %s AND o.tenant_id = c.tenant_id "
-    "AND o.contact_id = c.contact_id AND %s IN (o.id::text, o.numero_publico) "
+    f"AND {contacto_vigente('o')} = c.contact_id AND %s IN (o.id::text, o.numero_publico) "
     "AND (%s <> 'pagamento_pendente' OR o.estado = 'aguarda_pagamento')"
 )
 #: Sem declaracao por confirmar nao escreve nada: a loja ja respondeu, e a encomenda di-lo.
@@ -55,7 +56,7 @@ SQL_GUARDAR_COM_A_DECLARADA: Final = (
     "WHERE c.tenant_id = %s AND c.id = %s AND o.tenant_id = c.tenant_id AND o.id = ("
     "SELECT p.order_id FROM platform.payment_charges p JOIN platform.orders_mirror d "
     "ON d.tenant_id = p.tenant_id AND d.id = p.order_id "
-    "WHERE d.tenant_id = c.tenant_id AND d.contact_id = c.contact_id "
+    f"WHERE d.tenant_id = c.tenant_id AND {contacto_vigente('d')} = c.contact_id "
     "AND p.estado = 'pendente_confirmacao' ORDER BY p.atualizado_at DESC, p.id LIMIT 1)"
 )
 

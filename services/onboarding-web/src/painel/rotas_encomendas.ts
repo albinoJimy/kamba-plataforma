@@ -12,6 +12,7 @@
 
 import type { Context, Hono } from "hono";
 
+import { parteDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Encomenda, type EstadoDaEncomenda } from "./comercio.ts";
 import { paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
@@ -83,7 +84,7 @@ async function mostrarDaEncomenda(
 }
 
 export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void {
-  const { comercio, metricas, falhou, sessaoDe } = contexto;
+  const { opcoes, comercio, log, metricas, falhou, sessaoDe } = contexto;
   app.get("/painel/encomendas", async (c) => {
     metricas.pedido("encomendas");
     const n = nonce();
@@ -128,7 +129,17 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
       falhou("encomendas", "indisponivel");
       return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
     }
-    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo), 200, n, sessao.renovar);
+    // KAM-434. Uma falha aqui não tira a lista ao dono: a página di-lo, e serve o resto.
+    const avisos =
+      opcoes.avisosAoDono === undefined
+        ? ""
+        : parteDosAvisosAoDono(
+            await opcoes.avisosAoDono.avisosAoDono(sessao.s.tenantId).catch((erro: unknown) => {
+              log?.excepcao(erro, "avisos_ao_dono");
+              return null;
+            }),
+          );
+    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, avisos), 200, n, sessao.renovar);
   });
 
   app.get("/painel/encomendas/:id", async (c) => {

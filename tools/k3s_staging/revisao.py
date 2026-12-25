@@ -11,7 +11,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `pagamento`.
 6. o toque, e a frase escrita, trazem o mesmo carrinho com o preco e o prazo de agora, sem criar outra encomenda;
 7. outro cliente toca no botao deste: nao ve o pedido.
 
-**Limites.** O nome so entra no texto a saida para a Meta, e mede-se em `packages/core-ts/tests_bd/resposta.bd.test.ts`. O aviso de pedido expirado so se ve ser escrito, porque a Meta recusa o numero ficticio. O que se responde por
+**Limites.** O nome so entra no texto a saida para a Meta, e mede-se em `packages/core-ts/tests_bd/resposta.bd.test.ts`. O aviso de pedido expirado so se ve ser escrito, porque a Meta recusa o numero ficticio. Das 20:00 as 08:00 de Luanda ele espera (KAM-477): ve-se guardado, e o «Refazer pedido» toca-se pelo id. O que se responde por
 escrito com a lista do «Alterar» aberta nao se mede aqui: um texto so se liga a uma pergunta entregue.
 
 **O que muda em `staging`.** As definicoes do prazo e do numerario voltam ao que eram, numa versao nova. Fica **uma
@@ -124,6 +124,18 @@ def botao_do_aviso(cliente, numero):
         ESPERA_DO_EVENTO_S)
 
 
+def o_aviso_da_noite(cobranca):
+    """`[estado, motivo, hora de sair]` do aviso guardado das 20:00 as 08:00 (KAM-477). Cala-o, para nao sair as oito."""
+    da_encomenda = ("tipo = 'order.expired' AND destinatario = 'cliente' AND order_id = "
+                    "(SELECT order_id FROM platform.payment_charges WHERE tenant_id = '%s' AND id = '%s')" % (TENANT, cobranca))
+    linhas = esperar(lambda: sql(
+        "/*q:guardado*/ SELECT estado, motivo, coalesce(to_char(sai_apos AT TIME ZONE 'Africa/Luanda', 'HH24:MI'), '') "
+        "FROM platform.held_notices WHERE %s;" % da_encomenda), ESPERA_DO_EVENTO_S)
+    sql("/*q:calar*/ UPDATE platform.held_notices SET estado = 'calado', motivo = 'ja_nao_e_verdade' "
+        "WHERE estado = 'guardado' AND %s;" % da_encomenda)
+    return linhas and linhas[0]
+
+
 def comprar_expirar_e_refazer(cliente, outro):
     r = ate_ao_resumo(cliente)
     total = exigir_o_resumo("as condicoes no resumo", r, "45 minutos")
@@ -139,13 +151,19 @@ def comprar_expirar_e_refazer(cliente, outro):
     exigir("mudar a definicao nao mexe na que ja existe", na_base(cliente)[:5] == vista[:5], "o prazo da encomenda mudou",
            encomenda=na_base(cliente))
 
+    de_noite = um("/*q:hora*/ SELECT extract(hour FROM now() AT TIME ZONE 'Africa/Luanda') NOT BETWEEN 8 AND 19;") == "t"
     # O tempo empurra-se na base, so nesta cobranca: a folga da expiracao sao 15 minutos.
     sql("/*q:passa-o-prazo*/ UPDATE platform.payment_charges SET valid_until = now() - interval '20 minutes' "
         "WHERE tenant_id = '%s' AND id = '%s' AND estado = 'emitida';" % (TENANT, vista[6]))
     esperar(lambda: na_base(cliente)[1] == "expirada", ESPERA_DO_EVENTO_S)
     numero = vista[0]
     exigir("expira", na_base(cliente)[1] == "expirada", "a encomenda ficou de pe", encomenda=na_base(cliente))
-    exigir("o aviso traz o Refazer pedido", bool(botao_do_aviso(cliente, numero)), "o aviso saiu sem o botao, ou nao saiu")
+    if de_noite:
+        aviso = o_aviso_da_noite(vista[6])
+        exigir("de noite o aviso espera", aviso == ["guardado", "horas_de_silencio", "08:00"],
+               "o aviso saiu de noite, ou nao ficou para as oito", aviso=aviso)
+    else:
+        exigir("o aviso traz o Refazer pedido", bool(botao_do_aviso(cliente, numero)), "o aviso saiu sem o botao, ou nao saiu")
 
     r = tocar_no_id(outro, "refazer:" + numero)
     exigir("o de outra pessoa", numero not in r["texto"] and "Confirmar" not in r["opcoes"],

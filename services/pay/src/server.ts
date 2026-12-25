@@ -48,7 +48,7 @@ import { criarApp } from "./app.ts";
 import { ConfiguracaoRecusada, VARIAVEIS, lerConfiguracao, type Configuracao } from "./config.ts";
 import { criarEfeito, criarNaDlq } from "./consumo.ts";
 import { type DependenciasDaEmissao, type TransaccaoDeTenant } from "./emissao.ts";
-import { agendarExpiracao, agendarVoltas, expirarManuais } from "./expiracao.ts";
+import { agendarExpiracao, agendarVoltas, expirarManuais, voltarSemResposta } from "./expiracao.ts";
 import { SERVICE } from "./meta.ts";
 import { METRICAS_DO_PAY } from "./metricas.ts";
 import { SQL_LOJAS_A_RECONCILIAR, reconciliadorNaBase, reconciliarLimpa } from "./reconciliacao.ts";
@@ -250,9 +250,13 @@ const pararExpiracao =
       );
 
 // KAM-401: a conta manual não tem facilitador a que perguntar, e não espera pelo RPS.
+const daContaManual = { lojas: () => lojasAReconciliar(pagamentos.PROVIDER_MANUAL), transaccao, alertar };
 const pararManuais = configuracao.numerario
   ? agendarVoltas(
-      () => expirarManuais({ lojas: () => lojasAReconciliar(pagamentos.PROVIDER_MANUAL), transaccao, alertar }),
+      async () => {
+        if (configuracao.incompletos) await voltarSemResposta(daContaManual);
+        await expirarManuais(daContaManual);
+      },
       (erro) => log.excepcao(erro, "expiracao_manual_falhou"),
     )
   : () => undefined;

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import unittest
 from unittest import mock
 
@@ -33,6 +34,13 @@ class TestGuiao(unittest.TestCase):
 
 class Falhou(Exception):
     pass
+
+
+def recusar_um_telemovel(referencia: str) -> None:
+    """A regra do telemovel do `referenciaServe` (`services/com/src/devolucoes/extracto.ts`): o COM responde 400."""
+    partes = re.split(r"[./_-]+", referencia)
+    if any(re.fullmatch(r"(00)?(244)?9\d{8}", p) for p in (*partes, "".join(partes))):
+        raise Falhou("o COM recusou (HTTP 400)")
 
 
 class No:
@@ -65,6 +73,7 @@ class No:
         if nome == "refund-cases":
             return {"casos": self.casos}
         if nome == "resolve-refund":
+            recusar_um_telemovel(corpo["prova_ref"])
             caso = next(c for c in self.casos if c["id"] == corpo["refund_case_id"])
             caso["desfecho"] = corpo["desfecho"]
             if caso["motivo"] == "disputa" and self.reembolsa:
@@ -78,6 +87,8 @@ class No:
             linhas = base64.b64decode(corpo["conteudo_base64"]).decode().split("\n")[1:]
             self.entradas = [{"id": str(i), "versao": 1, "referencia": l.split(";")[2], "estado": "por_associar"}
                              for i, l in enumerate(linhas)]
+            for entrada in self.entradas:
+                recusar_um_telemovel(entrada["referencia"])
             if self.associa:
                 self.entradas[0]["estado"] = "pagamento"
                 self.auditadas += self.audita
@@ -113,13 +124,13 @@ class No:
             return "concluido" if self.fecha else "aberto"
         return str(self.auditadas) if "q:auditoria" in texto else "24/12/2026"
 
-    def correr(self) -> bool:
+    def correr(self, traco: str = "abcdef012345") -> bool:
         def novo():
             self.clientes.append(mock.Mock(contacto="c"))
             return self.clientes[-1]
 
         espaco = {"json": json, "base64": base64, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": "t",
-                  "TRACO": "abcdef012345", "Falhou": Falhou, "Cliente": novo, "clientes": self.clientes,
+                  "TRACO": traco, "Falhou": Falhou, "Cliente": novo, "clientes": self.clientes,
                   "no_pod": self.no_pod, "kubectl": lambda *_, **__: mock.Mock(stdout=self.flag, returncode=0),
                   "sql": self.sql, "um": self.um, "esperar": lambda condicao, _segundos=0: condicao(),
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
@@ -140,6 +151,13 @@ class TestMedicao(unittest.TestCase):
         self.assertTrue(all(no.emitidos.values()), no.emitidos)
         self.assertEqual((no.estado, no.stock, no.clientes), ("reembolsada", 9, []))
         self.assertEqual([c["desfecho"] for c in no.casos], ["reembolsado"] * 3)
+
+    def test_a_referencia_nunca_parece_um_telemovel(self) -> None:
+        """O `3a13988e` do G1 do PR 677 dava `404-974362766`, que o COM recusa; os outros sao os extremos."""
+        for traco in ("3a13988e", "35a4e900", "3b9ac9ff", "00000000", "ffffffff"):
+            with self.subTest(traco):
+                no = No()
+                self.assertTrue(no.correr(traco + "0000"), no.emitidos)
 
     def test_cada_defeito_reprova_no_passo_dele_e_o_stock_volta(self) -> None:
         for passo, no in (("o duplicado abre um caso", No(abre=False)), ("o duplicado devolvido", No(fecha=False)),
