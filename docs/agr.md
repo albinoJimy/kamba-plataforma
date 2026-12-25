@@ -1769,6 +1769,28 @@ sessão:
 **Limites:** «não recebi» continua só no WhatsApp. Por pagar, o painel não mostra o valor, mas o
 aviso de encomenda nova no WhatsApp leva-o (KAM-434).
 
+**O comprovativo de transferência (KAM-402, atrás de `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada; a mesma no
+`worker-canal-entrada`, no `onboarding-web` e no `onboarding-lote`).** Uma porta antes do grafo (`tls/comprovativo_do_cliente.py`), só para o
+cliente, com o modelo de fora:
+
+- **Nenhum ficheiro paga nada.** Fica junto da cobrança (`platform.manual_anexar`, dicionário §3.134), e o dono vê-o ao confirmar, com o valor
+  por escrever. Nenhum texto diz ao cliente que está pago por causa dele.
+- **«Já paguei» é um botão das instruções**, com a cobrança dentro. Faz o mesmo que escrever «paguei», mas só àquela: o de uma cobrança
+  fechada ou substituída diz como ela está e não declara outra. A resposta convida a mandar o comprovativo.
+- **Na hora a seguir a declarar**, uma imagem ou um PDF sem legenda é o comprovativo, sem perguntar. Uma legenda que o diz («segue o
+  comprovativo») junta-o e, se faltava, declara. Escrever «é um comprovativo» a seguir vale o mesmo que o botão.
+- **Fora disso pergunta-se.** A resposta à imagem leva «É um comprovativo» só se houver uma transferência aberta; com várias, o toque
+  pergunta de que pedido é.
+- **O dono é avisado uma vez por cobrança**, e não a cada ficheiro. Se o ficheiro ainda não chegou, junta-se na mesma.
+- **As instruções trazem o banco, o titular e o IBAN** que a loja escreveu, com o IBAN sozinho na linha para se copiar. Sem eles, vale o texto
+  antigo da loja.
+- **A conta só muda com o dono no WhatsApp dele**: o painel dá um código, e ele escreve `CONTA XXXX-XXXX` (`tls/dados_bancarios.py`). Com as
+  confirmações paradas, ou com o número do dono mudado há menos de 24 horas, não muda.
+
+**Limites:** o assistente não lê o ficheiro, e não diz se é mesmo um comprovativo. Quem recebeu a conta antiga pode ainda transferir para ela.
+O IBAN confere-se na forma, e não se a conta existe ou é da loja. Quem tiver o painel **e** o WhatsApp do dono muda a conta. Uma falha
+da base repete o turno, com o ficheiro já guardado.
+
 **Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
 pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):
 
@@ -2975,3 +2997,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.69 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |
 | 1.70 | 2026-12-25 | KAM-492 | §7-H: a espera por uma resposta por entregar acaba em 120 s e não gasta tentativas |
 | 1.71 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |
+| 1.72 | 2026-12-25 | KAM-402 | §7-F: «Já paguei», o comprovativo do cliente junto da cobrança, e a conta bancária da loja, atrás de flag desligada |

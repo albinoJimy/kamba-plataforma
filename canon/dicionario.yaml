@@ -10093,11 +10093,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.23.2"
+    canonico: "1.24.0"
     literais:
-      - "1.23.2"
+      - "1.24.0"
     nomes: []
     nomes_nota:
+      - "PEDE_COMPROVATIVO"
+      - "anexo"
       - "NADA_NESSE_PRECO"
       - "NADA_COM_TUDO"
       - "asset_id"
@@ -32823,6 +32825,26 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.134"
+    conceito: "Botão que o turno pode oferecer"
+    canonico: "state.anexo"
+    literais:
+      - "state.anexo"
+    nomes:
+      - "state.anexo"
+    nomes_nota:
+      - "anexo"
+      - "None"
+    variantes_literais: []
+  - seccao: "3.134"
+    conceito: "Pedir o comprovativo"
+    canonico: "aviso PEDE_COMPROVATIVO"
+    literais:
+      - "PEDE_COMPROVATIVO"
+    nomes:
+      - "PEDE_COMPROVATIVO"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.134"
     conceito: "Página dos dados bancários"
     canonico: "/painel/conta-bancaria e /painel/conta-bancaria/cancelar"
     literais: []
@@ -32831,7 +32853,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.134"
     conceito: "Ver um comprovativo"
-    canonico: "/painel/encomendas/:id/comprovativos/:asset, sobre a /internal/lote/comprovativo do onboarding-lote"
+    canonico: "/painel/encomendas/:id/comprovativos/:asset, sobre a POST /interno/comprovativo/ler do onboarding-lote"
     literais:
       - "onboarding-lote"
     nomes:

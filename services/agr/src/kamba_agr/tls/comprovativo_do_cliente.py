@@ -65,16 +65,21 @@ PRAZO_S: Final = 10.0
 PEDE_O_COMPROVATIVO: Final = (
     "Se o tiver, envie-o aqui em fotografia ou em PDF: ajuda a loja a encontrar a transferência."
 )
-_QUEM_CONFIRMA: Final = "Quem confirma o pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
-TEXTOS: Final = {
-    "declarado": pm.AO_CLIENTE_SEM_NUMERO,
-    "declarado_com_pedido": f"{pm.AO_CLIENTE_SEM_NUMERO} {PEDE_O_COMPROVATIVO}",
-    "recebido": f"Recebi o comprovativo do pedido {{numero}} e deixei-o à vista da loja. {_QUEM_CONFIRMA}",
+#: Literais por inteiro, para o `canon/textos-ao-cliente.yaml` os comparar.
+TEXTOS_DO_COMPROVATIVO: Final = {
+    "recebido": (
+        "Recebi o comprovativo do pedido {numero} e deixei-o à vista da loja. Quem confirma o pagamento "
+        "é a loja, na conta dela, e a resposta chega-lhe aqui."
+    ),
     "adiado": (
         "Recebi o comprovativo do pedido {numero}, que ainda está a ser guardado. Não precisa de "
-        f"esperar nem de o enviar outra vez. {_QUEM_CONFIRMA}"
+        "esperar nem de o enviar outra vez. Quem confirma o pagamento é a loja, na conta dela, e a "
+        "resposta chega-lhe aqui."
     ),
-    "cheio": f"A loja já tem vários comprovativos do pedido {{numero}}, e não juntei este. {_QUEM_CONFIRMA}",
+    "cheio": (
+        "A loja já tem vários comprovativos do pedido {numero}, e não juntei este. Quem confirma o "
+        "pagamento é a loja, na conta dela, e a resposta chega-lhe aqui."
+    ),
     "de_que_pedido": "Recebi o comprovativo. De que pedido é?",
     "o_que_e": "Recebi o ficheiro, mas não consigo ver o que tem. É o comprovativo do pagamento?",
     "outro_ficheiro": (
@@ -91,6 +96,11 @@ TEXTOS: Final = {
         "fale com um colega da loja."
     ),
     "sem_dono": "Não consegui avisar a loja de que pagou. Fale com um colega, por favor.",
+}
+TEXTOS: Final = {
+    **TEXTOS_DO_COMPROVATIVO,
+    "declarado": pm.AO_CLIENTE_SEM_NUMERO,
+    "declarado_com_pedido": f"{pm.AO_CLIENTE_SEM_NUMERO} {PEDE_O_COMPROVATIVO}",
 }
 #: A quem ja tinha sido avisado da declaracao. Sem valor, como o `AO_DONO`.
 AVISO_AO_DONO: Final = (

@@ -602,7 +602,7 @@ Os prazos são **propostas** de engenharia; os legais estão por confirmar (Art.
 |---|---|---|---|
 | Conteúdo de conversa (Postgres, Chatwoot) | 90 dias após fecho; PME pode alargar até 12 meses com justificação | Job `kamba_batch` com log de eliminação | Litígio/pedido legal |
 | Áudio | ≤ 24 h após transcrição (máx. 72 h) | TTL no STO + job | — |
-| Imagem enviada por um cliente (KAM-384) | 90 dias desde a recepção | `retain_until` + job | Litígio/pedido legal |
+| Imagem enviada por um cliente (KAM-384), e o PDF de um comprovativo (KAM-402) | 90 dias desde a recepção | `retain_until` + job | Litígio/pedido legal |
 | Transcrições/`assistant_queries` | Pseudonimizadas; 12 meses | Partição mensal; `DROP PARTITION` | Agregados anonimizados (Diferido) |
 | Consentimentos e `contract_evidence` | Relação + prazo de prova (a confirmar) | Job | — |
 | Encomendas e `payment_events` | `fiscal_retention_years` (sem valor até confirmação) | Separados do chat | Obrigação fiscal |

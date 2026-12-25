@@ -76,6 +76,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_CHATWOOT_URL"
                   value: "http://chatwoot:3000"
+                - name: "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
+                  value: "ligada"
                 - name: "KAMBA_ENV"
                   value: "staging"
                 - name: "KAMBA_LLM_PROXY_URL"
