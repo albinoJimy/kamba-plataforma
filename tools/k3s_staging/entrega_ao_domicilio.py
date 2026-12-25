@@ -1,7 +1,7 @@
 """A entrega ao domicilio na conversa, em `staging` (KAM-395): a modalidade, a zona, a morada e a encomenda.
 
-Ferramenta de medicao, nao gate: reusa o guiao do G2, as mensagens da `consulta` e as zonas da `entregas`. Tres a
-quatro minutos, a qualquer hora.
+Ferramenta de medicao, nao gate: reusa o guiao do G2, as mensagens da `consulta` e as zonas da `entregas`. Quatro a
+seis minutos, a qualquer hora.
 
 1. as flags estao ligadas no AGR, no COM e na entrada, e o dono declara duas zonas;
 2. o cliente compra: pergunta-se levantar ou receber, sem «Confirmar»;
@@ -10,8 +10,10 @@ quatro minutos, a qualquer hora.
 5. a zona escolhida: diz-se a taxa e pede-se a morada;
 6. a localizacao do WhatsApp e a rua escrita ficam na **mesma** morada, cifradas;
 7. a rua nao esta na conversa guardada do AGR nem nos registos;
-8. «Confirmar»: uma encomenda de entrega, com a taxa no total e a morada presa a ela;
-9. «ja paguei», o dono confirma o pagamento, e com a encomenda paga le a morada, com a linha de auditoria.
+8. o resumo leva a marca da morada, que so o envio troca (KAM-398); «Alterar» muda para levantar, sem marca, e volta a
+   receber, noutra morada, sem encomenda pelo meio;
+9. «Confirmar»: uma encomenda de entrega, com a taxa no total e a ultima morada presa a ela;
+10. «ja paguei», o dono confirma o pagamento, e com a encomenda paga le a morada, com a linha de auditoria.
 
 **O que muda em `staging`.** Fica **uma encomenda sintetica** do `stg-carregador`, com uma unidade presa, e o contacto
 dela: a base nao deixa apaga-las. As zonas desligam-se no fim, e a loja volta a so levantar.
@@ -31,6 +33,7 @@ MEDICAO = r'''
 ACTOR = "medicao-KAM-395"
 # Inventada, e diferente em cada corrida: procura-se nos registos sem achar a de outra.
 RUA = "Ensaio" + "".join(chr(97 + b % 26) for b in secrets.token_bytes(8))
+NOVA = "Mudada" + RUA
 PIN = {"latitude": -8.838333, "longitude": 13.234444}
 
 
@@ -68,6 +71,33 @@ def da_escolha_a_morada(cliente, norte):
     return r
 
 
+def mudar_a_entrega(cliente, norte, r):
+    """KAM-398: a morada esta no resumo como marca, e "Alterar" muda a modalidade e a morada."""
+    def pelo_alterar(resumo):
+        lista = tocar(cliente, resumo, "Alterar")
+        exigir("o Alterar tem a entrega", "modo:mudar" in lista["opcoes"].values(), "falta mudar a entrega", reply_id=lista["id"])
+        return tocar_no_id(cliente, "modo:mudar", "list_reply")
+
+    def marcas(resumo):
+        return resumo["texto"].count("[morada de entrega]")
+
+    exigir("a morada no resumo, so a marca", marcas(r) == 1, "o resumo nao traz a marca da morada", reply_id=r["id"], marcas=marcas(r))
+    r = pelo_alterar(r)
+    exigir("volta a perguntar como recebe", sorted(ids_de(r, "modo:")) == ["modo:entrega", "modo:levantamento"],
+           "nao perguntou a modalidade", reply_id=r["id"])
+    r = tocar_no_id(cliente, "modo:levantamento")
+    exigir("a levantar, sem morada", marcas(r) == 0 and len(ids_de(r, "confirm:")) == 1, "ficou a morada, ou nao ha resumo",
+           reply_id=r["id"], marcas=marcas(r))
+    pelo_alterar(r)
+    tocar_no_id(cliente, "modo:entrega")
+    tocar_no_id(cliente, "zona:" + norte["id"], "list_reply")
+    dizer(cliente, "a localizacao", {"type": "location", "location": PIN})
+    r = escrever(cliente, "Rua " + NOVA + ", portao verde")
+    exigir("a morada mudada no resumo", marcas(r) == 1 and RUA not in r["texto"] and len(ids_de(r, "confirm:")) == 1 and
+           encomendas(cliente) == 0, "nao voltou ao resumo, repetiu a rua, ou encomendou", reply_id=r["id"], marcas=marcas(r))
+    return r
+
+
 def a_encomenda(cliente, norte, r):
     tocar_no_id(cliente, ids_de(r, "confirm:")[0])
     esperar(lambda: encomendas(cliente), 60)
@@ -91,7 +121,7 @@ def a_encomenda(cliente, norte, r):
     vistas = int(um("/*q:auditoria*/ SELECT count(*) FROM platform.audit_log WHERE tenant_id = '%s' "
                     "AND action = 'order.address_view' AND actor_id = '%s' AND criado_at > '%s';"
                     % (TENANT, ACTOR, cliente.escritas[-1])))
-    exigir("o dono le a morada, com auditoria", RUA in (lida.get("referencia") or "") and lida.get("pin") == PIN and vistas == 1,
+    exigir("o dono le a morada, com auditoria", NOVA in (lida.get("referencia") or "") and lida.get("pin") == PIN and vistas == 1,
            "nao a leu inteira, ou nao ficou registado", linhas_de_auditoria=vistas)
 
 
@@ -99,8 +129,9 @@ def medir_a_entrega():
     flags = {"com": flag_do_pod("com", "COM_MORADA_DE_ENTREGA"), "estados": flag_do_pod("com", "COM_DELIVERY_ENABLED"),
              "entrada": flag_do_pod("worker-canal-entrada", "COM_MORADA_DE_ENTREGA")}
     no_agr = flags_dos_pods("KAMBA_ENTREGA_AO_DOMICILIO")
-    exigir("as flags em staging", set(flags.values()) == {"1"} and set(no_agr) == {"ligada"}, "falta ligar alguma",
-           flags=flags, agr=no_agr)
+    na_revisao = flags_dos_pods("KAMBA_REVISAO_DA_ENCOMENDA")
+    exigir("as flags em staging", set(flags.values()) == {"1"} and set(no_agr) == set(na_revisao) == {"ligada"},
+           "falta ligar alguma", flags=flags, agr=no_agr, revisao=na_revisao)
     cliente = Cliente()
     cliente.consentir("ola")
     try:
@@ -109,7 +140,7 @@ def medir_a_entrega():
             z = velhas.get(nome, {"id": None, "versao": 0, "nome": nome, "precoMinor": preco})
             gravar_zona(dict(z, provincia="Luanda", municipio=MUNICIPIO, bairros=[bairro], activa=True), preco_minor=preco)
         norte = as_nossas()[list(ZONAS)[0]]
-        a_encomenda(cliente, norte, da_escolha_a_morada(cliente, norte))
+        a_encomenda(cliente, norte, mudar_a_entrega(cliente, norte, da_escolha_a_morada(cliente, norte)))
     finally:
         with a_repor():
             # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.

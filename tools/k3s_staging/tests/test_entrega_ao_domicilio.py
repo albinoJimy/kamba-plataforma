@@ -39,6 +39,8 @@ class Falhou(Exception):
 
 
 CONFIRMAR = ("Confirmar", "confirm:1")
+ALTERAR = ("Alterar", "cart:rever:1")
+MARCA = "Entrega ao domicílio: [morada de entrega]"
 ENCOMENDA = "0000000e-0000-4000-8000-000000000001"
 
 
@@ -61,7 +63,7 @@ class No:
         if "logs" in args:
             rua = self.moradas[-1]["referencia"] if self.falha == "registos" and self.moradas else ""
             return mock.Mock(stdout=f"linha {rua}", returncode=0)
-        if "KAMBA_ENTREGA" in args[-1]:
+        if "KAMBA_ENTREGA" in args[-1] or "KAMBA_REVISAO" in args[-1]:
             return mock.Mock(stdout="ligada", returncode=0)
         return mock.Mock(stdout="" if "IDENTIFICACAO" in args[-1] else self.flag, returncode=0)
 
@@ -87,11 +89,14 @@ class No:
     def diz(self, texto: str, *opcoes) -> None:
         self.texto, self.opcoes = texto, list(opcoes)
 
+    def resumo(self, marca: bool = True) -> None:
+        self.diz("Total: 7 500 Kz" + f"\n{MARCA}" * (marca and self.falha != "sem_marca"), CONFIRMAR, ALTERAR)
+
     def receber(self, mensagem) -> None:
         modos = [("Levantar na loja", "modo:levantamento"), ("Entrega ao domicílio", "modo:entrega")]
         if mensagem["type"] == "location":
             self.moradas[-1]["pin"] = None if self.falha == "pin" else mensagem["location"]
-            return self.diz("Total: 7 500 Kz", CONFIRMAR)
+            return self.resumo()
         if mensagem["type"] == "interactive":
             toque = mensagem["interactive"]
             ident = toque[toque["type"]]["id"]
@@ -101,6 +106,14 @@ class No:
             if ident.startswith("zona:"):
                 self.moradas.append({"zona": ident.removeprefix("zona:"), "referencia": "", "pin": None})
                 return self.diz("Entrega: 1 500 Kz\nEscreva a rua e um ponto de referência.")
+            if ident == ALTERAR[1]:
+                return self.diz("O que quer alterar?", *([("Mudar a entrega", "modo:mudar")] if self.falha != "alterar" else []))
+            if ident == "modo:mudar":
+                return self.diz("Como quer receber?", *modos)
+            if ident == "modo:levantamento":
+                if self.falha != "fica_a_velha":
+                    self.moradas.clear()
+                return self.resumo(marca=self.falha == "marca_a_mais")
             assert ident == "confirm:1", ident
             self.encomenda = {"taxa": 0 if self.falha == "taxa" else 150000}
             return self.diz("Pedido registado.")
@@ -115,7 +128,7 @@ class No:
             if self.falha == "outra_morada":
                 self.moradas.append(dict(self.moradas[-1], pin=None))
             self.moradas[-1]["referencia"] = dito
-            return self.diz("Total: 7 500 Kz", CONFIRMAR)
+            return self.resumo()
         return self.diz("Está bem.")
 
     def sql(self, texto: str):
@@ -189,6 +202,8 @@ class TestMedicao(unittest.TestCase):
             ("modalidade", "pergunta levantar ou receber"), ("fora", "fora das zonas"), ("pin", "a localizacao guarda-se"),
             ("outra_morada", "a rua junta-se ao pin"), ("conversa", "a rua nao fica na conversa"),
             ("registos", "a rua nao sai nos registos"), ("taxa", "uma encomenda de entrega com a taxa"),
+            ("sem_marca", "a morada no resumo, so a marca"), ("alterar", "o Alterar tem a entrega"),
+            ("marca_a_mais", "a levantar, sem morada"), ("fica_a_velha", "a morada fica presa a encomenda"),
             ("solta", "a morada fica presa a encomenda"), ("por_pagar", "a encomenda fica paga"), ("auditoria", "o dono le a morada, com auditoria"),
         ):
             with self.subTest(falha):
