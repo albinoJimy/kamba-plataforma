@@ -725,7 +725,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As quarenta e oito rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As quarenta e nove rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -786,6 +786,7 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-cancellation",
     "rota:com:api/interna:apiInterna:POST:/internal/reschedule-delivery",
     "rota:com:api/interna:apiInterna:POST:/internal/day-board",
+    "rota:com:api/interna:apiInterna:POST:/internal/sales-indicators",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -1212,6 +1213,8 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento",
+    # KAM-412: os indicadores de vendas.
+    "rota:onboarding-web:painel/indicadores:rotasDosIndicadores:GET:/painel/indicadores",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1311,6 +1314,8 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia": (200,),
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento": (404,),
     "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento": (404,),
+    # KAM-412: as contas sao as do tenant da sessao.
+    "rota:onboarding-web:painel/indicadores:rotasDosIndicadores:GET:/painel/indicadores": (200,),
 }
 
 #: Ataques por rota do painel.
@@ -1452,6 +1457,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "tenant",
                 "sessao",
                 "O pedido de cancelamento (KAM-399) decidiu-se noutro tenant que nao o da "
+                "sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("GET:/painel/indicadores"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "Os indicadores de vendas (KAM-412) leram-se noutro tenant que nao o da "
                 "sessao: o tenant do pedido foi lido.",
             )
         )

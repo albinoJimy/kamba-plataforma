@@ -1613,7 +1613,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As quarenta e oito rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As quarenta e nove rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1673,9 +1673,10 @@ const ROTAS_DO_COM = [
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
   "/internal/day-board",
+  "/internal/sales-indicators",
 ] as const;
 
-/** O `item` enumerado de uma das quarenta e oito. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das quarenta e nove. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -2121,7 +2122,14 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, dia, registo };
+  // KAM-412: os indicadores de vendas, outra ainda.
+  const indicadores: Record<string, unknown> = {
+    async ler(ctx: unknown) {
+      return servir("lerIndicadores", ctx, valorDeA({ ate: null, janelas: [], procura: null }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, dia, indicadores, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2255,7 +2263,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
 
   /** Os corpos da preparacao (KAM-406), com o `id` e o artigo dados. */
   function preparacaoCom(rota: string, id: string, sku: string): Record<string, unknown> | null {
-    if (rota === "/internal/preparations" || rota === "/internal/day-board") return {};
+    if (rota === "/internal/preparations" || rota === "/internal/day-board" || rota === "/internal/sales-indicators") return {};
     if (rota === "/internal/report-missing-item") return { order_id: id, linhas: [{ sku, qty: 1 }] };
     if (rota === "/internal/resolve-missing-item") return { falta_id: id };
     return null;
@@ -2506,6 +2514,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       moradas: recusa.moradas,
       fichas: recusa.fichas,
       dia: recusa.dia,
+      indicadores: recusa.indicadores,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
@@ -2524,6 +2533,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       moradas: sonda.moradas,
       fichas: sonda.fichas,
       dia: sonda.dia,
+      indicadores: sonda.indicadores,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.
@@ -3575,6 +3585,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
   "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
   "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento",
+  // KAM-412: os indicadores de vendas.
+  "rota:onboarding-web:painel/indicadores:rotasDosIndicadores:GET:/painel/indicadores",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -4070,6 +4082,27 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return { tipo: "ok", valor: { dia: "2026-12-24", contagens: { encomendas: 1, pagas: 1, porPagar: 0, emPreparacao: 0 }, fila, haMais: false } };
       },
     };
+    // KAM-412: as vendas de cada tenant, com o marcador dele no que se procurou.
+    const tenantsDosIndicadores: string[] = [];
+    const indicadores = {
+      lerIndicadores: async (tenant: string) => {
+        tenantsDosIndicadores.push(tenant);
+        const janela = {
+          dia: "2026-12-24", conversas: 1, conversasDesde: "2026-11-01", consultas: 1, clientesConsulta: 1, consultasDesde: "2026-11-01",
+          carrinhos: null, carrinhosItens: null, carrinhosEncomendados: null, carrinhosAbandonados: null, clientesCarrinho: null,
+          carrinhosDesde: null, pedidosCriados: 1, clientesPedido: 1, pedidosPagos: 1, clientesPago: 1, pedidosCancelados: 0,
+          pedidosExpirados: 0, gmvPagoMinor: 100_000n, pagoMedianaS: 60,
+        };
+        const procura = { termos: [{ nome: marcadorDo(tenant), vezes: 3 }], produtos: [], mostrados: 3 };
+        return {
+          tipo: "ok",
+          valor: {
+            ate: "2026-12-24", calculadoAt: "2026-12-25T00:20:00.000Z", atrasado: false,
+            janelas: [{ ...janela, dias: 7 }, { ...janela, dias: 30 }], procuraDesde: "2026-11-01", procura: { "7": procura, "30": procura },
+          },
+        };
+      },
+    };
     const pagamentosPedidos: { tenantId: string; numeroPublico: string }[] = [];
     const pagamento = {
       confirmar: async (p: { tenantId: string; numeroPublico: string }) => {
@@ -4211,6 +4244,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       preparacao,
       cancelamentos: cancelamentosDaLoja,
       dia,
+      indicadores,
       pagamento,
       segundaPessoa,
       encerramento,
@@ -5028,6 +5062,15 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     });
     const moradaServida = moradaDeA.status === 200 && (await moradaDeA.text()).includes("casa azul de A");
     marcarEm(daMorada, moradaServida ? "sonda=viva" : "sonda=morta");
+
+    // ---- KAM-412: os indicadores, com o tenant de B no pedido. O numero e so de A.
+    const osIndicadores = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/indicadores"));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/indicadores", vez);
+      tenantsDosIndicadores.length = 0;
+      await empurrar(ITENS_DO_PAINEL[osIndicadores] as string, "GET", c, { headers }, (corpo) =>
+        `${sonda(corpo)} tenant=${tenantsDosIndicadores.length === 1 && tenantsDosIndicadores[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
+    }
 
     // ---- KAM-410: o dia, com o tenant de B no pedido, e o pagamento da encomenda de B (404 nas
     // duas rotas, e nada chega ao AGR). A sonda e o pagamento da encomenda de A, fora das entradas.

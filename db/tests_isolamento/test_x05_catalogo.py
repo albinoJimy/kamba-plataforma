@@ -144,7 +144,10 @@ class TestCatalogoReal(ComBase):
                 # receita de sementes, pela razao do `audit_log`: e append-only e
                 # o *trigger* `ENABLE ALWAYS` recusa o `DELETE` da limpeza. O
                 # isolamento dela prova-se em `db/tests_agr/test_llm_call_log.py`.
+                ("dat", "agg_tenant_dia", "tenant_id"),
                 ("dat", "llm_call_log", "tenant_id"),
+                # KAM-412: as contas de vendas e o que se procurou, com receita as duas.
+                ("dat", "procura_dia", "tenant_id"),
                 # KAM-061: o indice de pesquisa, no esquema `idx` — entre o
                 # `dat` e o `platform`, pelo `ORDER BY 1, 2`. As duas tem receita
                 # de sementes; a `termo_canonico` tem `tenant_id` anulavel (as
@@ -583,6 +586,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-223: a mensagem que entra no AGR, uma politica so.
                 ("agent_messages", "tenant_iso", "ALL", "{public}"),
                 ("agent_replies", "tenant_iso", "ALL", "{public}"),
+                # KAM-412: os indicadores de vendas.
+                ("agg_tenant_dia", "tenant_iso", "ALL", "{public}"),
                 # KAM-259: a do portao do acesso de excepcao, so de `INSERT`,
                 # so para o dono das tabelas, so para as accoes de
                 # *break-glass* sem tenant (tres desde a `0099`, KAM-263) e so
@@ -850,6 +855,7 @@ class TestCatalogoReal(ComBase):
                 # KAM-091: **uma** politica, a `tenant_iso`, como as outras
                 # tabelas de `platform` que nao sao lidas pelo resolvedor. Entre
                 # `price_quotes` e `refund_cases` pelo nome da tabela.
+                ("procura_dia", "tenant_iso", "ALL", "{public}"),
                 ("provisioning_step", "tenant_iso", "ALL", "{public}"),
                 # KAM-071: uma politica so, a do `db/rls.py`. As linhas de
                 # `tenant_id` nulo (um `DROP` de particao) nao casam com ela, e

@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: quarenta e oito rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: quarenta e nove rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -87,6 +87,7 @@ import * as levantamento from "./levantamento.ts";
 import * as loja from "./loja.ts";
 import * as preparacao from "./preparacao.ts";
 import * as dia from "./dia.ts";
+import * as indicadores from "./indicadores.ts";
 import * as screening from "./screening.ts";
 
 export type { DependenciasDaApi } from "./comum.ts";
@@ -149,7 +150,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As quarenta e oito rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As quarenta e nove rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -196,6 +197,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * também, quando o corpo traz `entrega`.
  * **E a do painel do dia** (KAM-410): as contagens e a fila da loja (`../dia/index.ts`). Sem a
  * `COM_PAINEL_DO_DIA` responde 501.
+ * **E a dos indicadores de vendas** (KAM-412): as contas da última volta diária (`../indicadores/index.ts`).
+ * Sem a `KAMBA_INDICADORES` responde 501.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -252,6 +255,7 @@ export const ROTAS = [
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
   "/internal/day-board",
+  "/internal/sales-indicators",
 ] as const;
 
 /**
@@ -510,6 +514,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/resolve-cancellation": cancelamento.decidir,
   "/internal/reschedule-delivery": encomendas.reagendarEntrega,
   "/internal/day-board": dia.ler,
+  "/internal/sales-indicators": indicadores.ler,
 };
 
 /**
