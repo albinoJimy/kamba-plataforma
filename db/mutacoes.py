@@ -12451,6 +12451,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_minimizacao",
     # KAM-481: idem, para as cinco do turno sem texto.
     "test_mensagem_sem_texto",
+    # KAM-492: idem, para as mutacoes `espera pela resposta:` do AGR.
+    "test_espera_pela_resposta",
 )
 
 #: As baterias de `services/agr/tests` que a `agr_unit` **nao** corre. Uma nova entra numa das duas listas:
