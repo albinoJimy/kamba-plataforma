@@ -111,11 +111,12 @@ class TestComprovativo(ComTransferencia):
         self.assertEqual(len(self.comprovativos()), 1)
 
     def test_um_que_ainda_nao_se_descarregou_tambem_se_liga(self) -> None:
-        for estado in ("pendente", "falhou"):
-            self.assertEqual(self.anexar(self.ficheiro(estado=estado)), "associado")
+        self.assertEqual(self.anexar(self.ficheiro(estado="pendente")), "associado")
 
     def test_o_que_nao_se_liga(self) -> None:
-        self.assertEqual(self.anexar(self.ficheiro(estado="rejeitado")), "desconhecido")
+        # Enquanto a descarga se repete, a linha fica `pendente`: em `falhou` ja ninguem o vai buscar.
+        for estado in ("rejeitado", "falhou"):
+            self.assertEqual(self.anexar(self.ficheiro(estado=estado)), "desconhecido")
         self.assertEqual(self.anexar(self.ficheiro(classe="media_audio")), "desconhecido")
         self.assertEqual(self.anexar(self.ficheiro(self.dono)), "desconhecido", "ficheiro de outra pessoa")
         self.assertEqual(self.anexar(self.ficheiro(self.dono), contacto=self.dono), "desconhecido", "cobranca de outra")
