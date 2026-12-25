@@ -392,7 +392,8 @@ diferencas:
     estado: em_falta
     razao: >-
       KAM-386: a marca, a categoria e as características do pedido filtram a pesquisa. Falta medir em
-      `staging`, aprovar os textos e a ordem do fundador para produção; o `idx` liga-se primeiro.
+      `staging`, aprovar os textos e a ordem do fundador para produção; o `idx` liga-se
+      primeiro e o `agr` logo a seguir, porque o `idx` sozinho já põe as palavras da ficha na pesquisa.
     credor: KAM-386
   - eixo: variavel
     nomes:

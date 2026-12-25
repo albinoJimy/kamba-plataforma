@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import dataclasses
 import unittest
 
+from kamba_agr.tls.erros import NOT_FOUND
 from kamba_agr.tls.especificacoes import Pedido, Resposta
 from kamba_agr.verticais.vendedor import nos as nos_mod
 from kamba_agr.verticais.vendedor.arestas import AVISOS, AVISOS_DOS_FILTROS, NADA_COM_TUDO, NADA_NESSE_PRECO
 from kamba_agr.verticais.vendedor.fakes import CATALOGO
+from kamba_agr.verticais.vendedor.leitura import _SEM_ARTIGO
+from kamba_core.idx.filtros import _DE_CONVERSA
 
 from test_jornada_do_vendedor import MAIS, _BackendPaginado, _camisas
 from test_vendedor import _Conversa
@@ -18,7 +22,7 @@ class _BackendQueLarga(_BackendPaginado):
 
     def search_catalog(self, pedido: Pedido) -> Resposta:
         resposta = super().search_catalog(pedido)
-        return Resposta(data={**resposta.data, "filtros_largados": self.largados})
+        return Resposta(data={**resposta.data, "filtros_largados": self.largados, "so_parecidos": True})
 
 
 class TestAvisoDosFiltros(unittest.TestCase):
@@ -69,6 +73,38 @@ class TestAvisoDosFiltros(unittest.TestCase):
         self.assertIsNone(conversa.turno("quero comprar uma camisa Lua").get("cart"))
         final = conversa.turno("quero comprar 1")
         self.assertEqual(final["cart"]["items"], ((CATALOGO[0].sku, 1),))
+
+    def test_numa_compra_o_que_so_esta_na_descricao_mostra_se_sem_aviso(self) -> None:
+        conversa = self.conversa(())
+        final = conversa.turno("quero comprar um iphone")
+        self.assertIsNone(final.get("cart"))
+        self.assertFalse(final.get("avisos"))
+        self.assertTrue(conversa.saida.listas[-1][0]["id"].startswith("opt:"))
+
+    def test_a_loja_em_baixo_nao_se_anuncia_uma_lista_nem_se_compra_o_que_nao_se_mostrou(self) -> None:
+        conversa = self.conversa(("marca",), catalogo=CATALOGO[:1])
+        conversa.backend.avarias["get_price_stock"] = ["UPSTREAM_DOWN"] * 9
+        final = conversa.turno("quero comprar uma camisa Lua")
+        self.assertNotIn(NADA_COM_TUDO, final["avisos"])
+        self.assertIsNone(final.get("ultima_oferta"))
+
+    def test_esgotado_o_unico_parecido_diz_se_que_nao_ha(self) -> None:
+        esgotado = dataclasses.replace(CATALOGO[0], stock=0)
+        final = self.conversa(("marca",), catalogo=(esgotado,)).turno("quero comprar uma camisa Lua")
+        self.assertEqual(final["avisos"], (NOT_FOUND,))
+        self.assertIsNone(final.get("cart"))
+
+    def test_o_ver_mais_da_pesquisa_anterior_acaba(self) -> None:
+        conversa = self.conversa()
+        conversa.backend.largados = ()
+        self.assertTrue(conversa.turno("quanto custa a camisa").get("paginacao"))
+        conversa.backend.largados = ("marca",)
+        self.assertIsNone(conversa.turno("quero comprar uma camisa Lua").get("paginacao"))
+        self.assertFalse([l for l in conversa.saida.listas[-1] if l["id"].startswith(MAIS)])
+
+    def test_as_palavras_de_compra_nunca_nomeiam_um_produto_da_descricao(self) -> None:
+        """As duas listas dizem o mesmo: uma palavra so numa delas pos arroz no carrinho."""
+        self.assertLessEqual(_SEM_ARTIGO, _DE_CONVERSA)
 
     def test_os_avisos_estao_no_dominio_e_tem_frase_sem_algarismos(self) -> None:
         for aviso in AVISOS_DOS_FILTROS:

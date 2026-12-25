@@ -250,18 +250,28 @@ def aviso_dos_filtros(resultado: Any) -> str | None:
 
 
 async def os_parecidos(
-    deps: Dependencias, estado: Mapping[str, Any], candidatos: Any, aviso: str
+    deps: Dependencias, estado: Mapping[str, Any], candidatos: Any, aviso: str | None
 ) -> dict[str, Any]:
-    """O delta de uma compra a que nada responde por inteiro (KAM-386).
+    """O delta de uma compra em que o cliente ainda nao disse qual e o artigo (KAM-386).
 
     Mostram-se os parecidos com o preco de agora, e **nenhum vai ao carrinho**: quem pede o azul nao
-    escolheu o branco.
+    escolheu o branco, e quem pede um iPhone nao pediu a capa «para iPhone». A lista de uma pesquisa anterior acaba aqui, senao o «ver mais» dela saia
+    colado a esta.
     """
+    fim = {"paginacao": None} if estado.get("paginacao") else {}
     delta = {
         "ofertas": tuple(_oferta_crua(c) for c in candidatos),
-        "avisos": _avisos_com(estado, aviso),
+        **({"avisos": _avisos_com(estado, aviso)} if aviso else {}),
     }
-    return {**delta, **await tools_read(deps)({**estado, **delta})}
+    lido = await tools_read(deps)({**estado, "ofertas": delta["ofertas"]})
+    if "ofertas" not in lido:
+        # A loja nao respondeu: sem lista, nao se anuncia uma, e nao se lembra o que nao se mostrou.
+        return {**lido, "ultima_oferta": None, **fim}
+    esgotados = {f.sku for f in lido["facts"] if f.kind == "stock" and f.value == 0}
+    if all(o["sku"] in esgotados for o in lido["ofertas"]):
+        # Parecidos e esgotados nao servem a quem quer comprar.
+        return {"avisos": _avisos_com(estado, NOT_FOUND), "ultima_oferta": None, **fim}
+    return {**delta, **lido, **fim}
 
 
 def _ha_candidatos(deps: Dependencias, resultado: Any) -> bool:

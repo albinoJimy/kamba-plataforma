@@ -266,7 +266,7 @@ def cart_build(deps: Dependencias):
             if float(c.get("score", 0)) >= deps.limiar_idx
         ]
         aviso = aviso_dos_filtros(pesquisa)
-        if aviso is not None and candidatos:
+        if candidatos and pesquisa.data.get("so_parecidos"):
             return await os_parecidos(deps, estado, candidatos, aviso)
         do_mostrado = False
         if not candidatos and deps.jornada and not nomeia_artigo(texto):

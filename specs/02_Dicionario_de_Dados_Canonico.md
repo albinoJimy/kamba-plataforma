@@ -6274,11 +6274,12 @@ Tudo atrás de `KAMBA_FILTROS_DA_PESQUISA=ligada`, desligada por omissão, no `i
 | As características no índice | `idx.search_doc.caracteristicas_canon` | — | *proposta*. `text[]` de `nome:valor` normalizados, da ficha do §3.114, sem a marca, que vai para a `marca_canon`. Nula é um documento escrito sem a flag: é por ela que a reindexação sabe o que reescrever quando a flag se liga ou desliga |
 | Nomes de uma categoria | `nomes`, em `policy/categorias_de_produto.yaml` | — | *proposta*. As frases que pedem a categoria inteira («que roupa tem?»). Um termo mais estreito («bebidas») não entra |
 | Filtro largado | `filtros_largados` ⊆ {`caracteristicas`, `categoria`, `marca`, `preco`, `produto`} | — | *proposta*. Na resposta do `search_catalog`. Quando nada cumpre tudo, largam-se os que custam menos, por esta ordem de custo; o produto pedido é o último |
+| Só parecidos | `so_parecidos` | — | *proposta*. Na resposta do `search_catalog`, quando se largou um filtro ou o pedido só casa pela descrição ou pelas características. Uma compra mostra então a lista e não enche o carrinho |
 | Avisos ao cliente | `NADA_NESSE_PRECO`, `NADA_COM_TUDO` | — | *proposta*, os textos incluídos. Valores de `state.avisos` (§3.31). O primeiro quando só o preço falhou |
 | Candidatos com filtros | 200 | — | *proposta*. O `p_k` do `idx.candidatos` quando há filtros: eles aplicam-se depois. Sem filtros continua em 40 |
 
-Só é filtro o que **esta** loja escreveu nos seus produtos visíveis. Numa compra em que se largou um filtro mostram-se os parecidos, e nenhum
-vai para o carrinho.
+Só é filtro o que **esta** loja escreveu nos seus produtos visíveis. Com a flag só no `idx`, a pesquisa de sempre já encontra palavras da
+ficha: o `agr` liga-se logo a seguir. Antes de voltar à imagem anterior do `idx`, desliga-se a flag e espera-se uma volta da reindexação.
 
 ## 4. Itens que continuam por decidir
 
@@ -6543,4 +6544,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.241 | Dezembro 2026 | **Emenda (*proposta*), KAM-481: uma mensagem sem texto não repete a frase anterior.** O valor `sem_texto` do `input_kind`, o desfecho `ignorado` de um turno (também no *shim*, que passa a doze valores) e a versão 1.20.2 do grafo do Vendedor (§3.35). Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.242 | Dezembro 2026 | **Emenda (*proposta*), KAM-401: em dinheiro na entrega, a loja vê o contacto e a morada quando começa a preparar.** Na regra do contacto (KAM-206): `OrderView.contactoAntesDePaga` e a coluna `contacto_antes_de_paga` do `SQL_VISTA`. Decisão do fundador de 2026-12-24. Sem DDL e sem acção nova na auditoria. | Equipa KAMBÁ (redigido por agente) |
 | 1.243 | Dezembro 2026 | **Emenda (*proposta*), KAM-485: desde quando vale uma subscrição.** §3.5: a coluna `evt_subscricoes.desde`. DDL na revisão `0131`. | Equipa KAMBÁ (redigido por agente) |
-| 1.244 | Dezembro 2026 | **Emenda (*proposta*), KAM-386: os filtros do pedido na pesquisa.** §3.128 nova: a coluna `search_doc.caracteristicas_canon`, os `nomes` das categorias, o `filtros_largados` e a flag `KAMBA_FILTROS_DA_PESQUISA`, desligada por omissão. §3.31: dois avisos, com setenta e oito. A versão 1.20.3 do grafo do Vendedor e a 1.1.0 da política de categorias. DDL na revisão `0137`. Número provisório: a emenda reservada é a 1.252, e troca-o quem integra. | Equipa KAMBÁ (redigido por agente) |
+| 1.244 | Dezembro 2026 | **Emenda (*proposta*), KAM-386: os filtros do pedido na pesquisa.** §3.128 nova: a coluna `search_doc.caracteristicas_canon`, os `nomes` das categorias, o `filtros_largados`, o `so_parecidos` e a flag `KAMBA_FILTROS_DA_PESQUISA`, desligada por omissão. §3.31: dois avisos, com setenta e oito. A versão 1.20.3 do grafo do Vendedor e a 1.1.0 da política de categorias. DDL na revisão `0137`. Número provisório: a emenda reservada é a 1.252, e troca-o quem integra. | Equipa KAMBÁ (redigido por agente) |

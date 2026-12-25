@@ -159,10 +159,54 @@ class TestFiltros(ComIndice):
         self.assertEqual([linha["sku"] for linha, _ in procura.linhas], ["camisa-boa"])
         self.assertTrue(procura.casam)
 
-    def test_sem_nada_que_filtre_corre_a_consulta_de_sempre(self) -> None:
+    def test_so_o_produto_da_o_mesmo_que_a_consulta_de_sempre(self) -> None:
         self.electrodomesticos()
         self.assertEqual(self.skus("frigorifico"), self.skus("frigorifico", com_filtros=False))
-        self.assertFalse(self.procurar("frigorifico").casam)
+
+    def test_o_produto_e_o_do_nome_e_nao_o_da_descricao(self) -> None:
+        self.electrodomesticos()
+        self.produto("arroz", "Arroz agulha", 2_000, descricao="Pode comprar por caixa. Para casa.")
+        self.produto("capa", "Capa de silicone", 3_000, descricao="Serve em iPhone.")
+        self.assertEqual(self.skus("frigorifico lg para casa"), (["frio-lg"], ()))
+        for texto, skus, so_parecidos in (
+            ("quero comprar esse", [], False),
+            ("quero comprar uma bicicleta", [], False),
+            ("quero comprar um iphone", ["capa"], True),
+            ("quero comprar uma geladeira lg", ["frio-lg"], True),
+            ("quero comprar um telemovel", ["tel-sam"], False),
+        ):
+            with self.subTest(texto=texto):
+                procura = self.procurar(texto)
+                self.assertEqual([linha["sku"] for linha, _ in procura.linhas], skus)
+                self.assertEqual(procura.so_parecidos, so_parecidos)
+        self.assertEqual(self.skus("geladeira lg")[1], ("produto",))
+
+    def test_o_que_o_cliente_recusa_nao_sai(self) -> None:
+        self.electrodomesticos()
+        self.produto("leite-sem", "Leite UHT", 900, "Lactose: Não")
+        self.produto("leite-com", "Leite gordo", 800, "Lactose: Sim")
+        casos = {
+            "frigorifico que nao seja samsung": (["frio-lg"], ()),
+            "frigorifico sem ser preto": (["frio-sam"], ()),
+            "leite sem lactose": (["leite-sem"], ()),
+            "leite com lactose": (["leite-com"], ()),
+            "telemovel que nao seja samsung": (["tel-sam"], ("marca",)),
+        }
+        for texto, esperado in casos.items():
+            with self.subTest(texto=texto):
+                self.assertEqual(self.skus(texto), esperado)
+
+    def test_fora_do_preco_o_mais_perto_vem_primeiro(self) -> None:
+        for sku, kz in (("a", 900_000), ("b", 510_000), ("c", 700_000)):
+            self.produto(sku, "Frigorífico Samsung", kz)
+        for texto, ordem in (("frigorifico ate 500 mil", "bca"), ("frigorifico acima de 1 milhao", "acb")):
+            with self.subTest(texto=texto):
+                vistos, cursor = "", None
+                for _ in range(3):
+                    pagina = self.procurar(texto, pagina=True, limite=1, cursor_da_pagina=cursor)
+                    vistos += pagina.linhas[0][0]["sku"]
+                    cursor = pagina.proximo_cursor
+                self.assertEqual((vistos, pagina.largados), (ordem, ("preco",)))
 
     def test_a_reindexacao_segue_a_flag_e_para(self) -> None:
         self.produto("camisa", "Camisa", 5_000, "Marca: Lua", "Cor: Azul", categoria="moda", com_ficha=False)

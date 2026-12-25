@@ -38,7 +38,6 @@ from .arestas import (
     PEDIDO_REFEITO,
     ALTERAR_QUAL,
     AVISOS_DO_LEVANTAMENTO,
-    AVISOS_DOS_FILTROS,
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
     COMPRA_POR_REPETIR,
@@ -388,9 +387,9 @@ def compose(deps: Dependencias):
             # Com a paginacao desligada, o `com_a_jornada` do `retrieve` ja
             # limpou uma continuacao velha antes de chegar aqui.
             cont = estado.get("paginacao")
-            # KAM-386: uma compra que mostra so os parecidos escolhe-se na mesma lista.
-            e_pesquisa = estado.get("intent") in ("produto", "preco_stock") or bool(
-                set(AVISOS_DOS_FILTROS) & set(avisos)
+            # KAM-386: uma compra que so mostra parecidos (`os_parecidos`) escolhe-se na mesma lista.
+            e_pesquisa = estado.get("intent") in ("produto", "preco_stock") or (
+                estado.get("intent") == "comprar" and varias is None and not tem_o_total
             )
             # Um `sku` que nao cabe num id (espaco, acento) tira a lista inteira:
             # uma linha que, tocada, nao resolve era um botao morto.

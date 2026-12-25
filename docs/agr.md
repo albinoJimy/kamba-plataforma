@@ -1318,6 +1318,9 @@ seus produtos; o desenho está no `tecnica/05` §5.1 e §6.3.
 - **Quando nada cumpre tudo**, a resposta diz primeiro o que falhou (`NADA_NESSE_PRECO` ou `NADA_COM_TUDO`) e mostra os mais
   parecidos. O «ver mais» continua a mesma lista sem repetir o aviso.
 - **Numa compra**, os parecidos mostram-se com o preço de agora e nenhum vai para o carrinho: quem pede o azul não escolheu o branco.
+  O mesmo quando o pedido só casa pela descrição: quem quer um iPhone não pediu a capa «para iPhone». A quantidade dita nesse
+  pedido não se guarda, e volta a perguntar-se depois da escolha.
+- **Se a loja não responder**, não se anuncia uma lista que não se mostra; se todos os parecidos estiverem esgotados, diz-se que não há.
 - **O que casa com um filtro passa o limiar da pesquisa**, mesmo atrás de muitos parecidos.
 
 **O artigo escolhido e a ficha dele (KAM-388, atrás de `KAMBA_FICHA_DO_PRODUTO`, desligada; só vale com a jornada e o tradutor de

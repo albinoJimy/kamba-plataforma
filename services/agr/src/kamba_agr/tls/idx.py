@@ -288,6 +288,8 @@ def executar(
         dados = {"candidatos": tuple(candidatos)}
     if procura.largados:
         dados["filtros_largados"] = procura.largados
+    if procura.so_parecidos:
+        dados["so_parecidos"] = True
     pergunta = pergunta_da_normalizacao(procura.normalizacao)
     if pergunta is not None:
         dados["pergunta"] = pergunta

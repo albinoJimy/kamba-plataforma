@@ -71,7 +71,7 @@ from typing import Any, Final
 from kamba_core.tenant_guard import tx
 
 from . import lexico as lexico_mod
-from .filtros import Filtros, extrair, tsquery
+from .filtros import Filtros, Produto, extrair, negadas, tsquery
 from .embeddings import SQL_MODELOS_DO_INDICE, ConsultaVectorial, modelo_do_indice
 from .normalizacao import SEPARADOR_OR, Normalizacao, normalizar
 from .numeros import MAXIMO_BIGINT
@@ -179,16 +179,19 @@ CANDIDATOS_COM_FILTROS: Final = 200
 
 #: A consulta do §6.3 com os filtros do pedido (KAM-386). Uma so ida a base: cada candidato leva a
 #: soma do que falha, e ficam os da menor. Um filtro que nao se pediu vai nulo e nao falha. Um
-#: produto sem categoria escrita nao falha a categoria: chegou aqui pelas palavras dela.
+#: produto sem categoria escrita nao falha a categoria: chegou aqui pelas palavras dela. Quando o
+#: que falha e o preco, o `o_score` passa a ser a distancia ao pedido: o mais perto vem primeiro, e o
+#: cursor leva-a.
 SQL_COM_FILTROS: Final = f"""
   WITH c AS (
     SELECT v.sku, c.o_product_ref AS product_ref, v.nome, v.preco_minor,
            v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel,
-           CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE THEN 1 ELSE 0 END
+           GREATEST(COALESCE(v.preco_minor, {MAXIMO_BIGINT}) - %s::bigint,
+                    %s::bigint - COALESCE(v.preco_minor, 0), 0) AS fora_do_preco,
+           CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE
+                  OR NOT COALESCE(d.caracteristicas_canon, '{{}}') @> %s::text[] THEN 1 ELSE 0 END
          + CASE WHEN d.categoria_canon <> %s::text THEN 2 ELSE 0 END
          + CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE THEN 4 ELSE 0 END
-         + CASE WHEN COALESCE(v.preco_minor, {MAXIMO_BIGINT}) > %s::bigint
-                  OR COALESCE(v.preco_minor, 0) < %s::bigint THEN 8 ELSE 0 END
          + CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE THEN 16 ELSE 0 END AS falha
       FROM idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
                           %s, %s, %s::halfvec, {CANDIDATOS_COM_FILTROS}) c
@@ -197,9 +200,14 @@ SQL_COM_FILTROS: Final = f"""
         ON v.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
        AND v.product_ref = c.o_product_ref
      WHERE v.publicado
-  ), v AS (SELECT * FROM c WHERE falha = (SELECT min(falha) FROM c))
+  ), p AS (SELECT c.*, falha + CASE WHEN fora_do_preco > 0 THEN 8 ELSE 0 END AS soma FROM c),
+  v AS (
+    SELECT sku, product_ref, nome, preco_minor, preco_tipo, lido_em, stock_nivel, soma,
+           CASE WHEN fora_do_preco > 0 THEN (-fora_do_preco)::real ELSE o_score END AS o_score
+      FROM p WHERE soma = (SELECT min(soma) FROM p)
+  )
   SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
-         v.o_score, v.stock_nivel, {ESGOTADOS_NO_FIM} AS no_fim, v.falha
+         v.o_score, v.stock_nivel, {ESGOTADOS_NO_FIM} AS no_fim, v.soma
     FROM v CROSS JOIN (SELECT max(o_score) AS melhor FROM v) m
    WHERE true
    ORDER BY {ESGOTADOS_NO_FIM}, v.o_score DESC, abs(v.preco_minor - %s::bigint) ASC NULLS LAST,
@@ -336,9 +344,15 @@ def _no_fim(linha: Sequence[Any] | Mapping[str, Any]) -> bool:
     return len(linha) > 8 and bool(linha[8])
 
 
+def _todas(*condicoes: str | None, recusa: str | None) -> str | None:
+    """As condicoes de uma pergunta juntas, e o que ela recusa: `to_tsquery` ou `None`."""
+    partes = [f"({c})" for c in condicoes if c] + ([f"!({recusa})"] if recusa else [])
+    return " & ".join(partes) or None
+
+
 def _falha(linha: Sequence[Any] | Mapping[str, Any]) -> int:
     """So a consulta com filtros traz a coluna."""
-    return int(linha["falha"] if isinstance(linha, Mapping) else linha[9])
+    return int(linha["soma"] if isinstance(linha, Mapping) else linha[9])
 
 
 def _linha(linha: Sequence[Any] | Mapping[str, Any]) -> dict[str, Any]:
@@ -389,6 +403,9 @@ class Procura:
     #: KAM-386: as linhas casam com o produto, a marca, a categoria ou uma caracteristica pedida, e
     #: por isso servem mesmo com um `o_score` baixo.
     casam: bool = False
+    #: KAM-386: nenhuma linha tem no nome ou na marca o que o cliente pediu. Mostram-se, e nao se
+    #: escolhe uma por ele: quem quer comprar uma bicicleta nao pediu o capacete «para bicicleta».
+    so_parecidos: bool = False
 
 
 def _mais_apertado(a: int | None, b: int | None) -> int | None:
@@ -499,11 +516,17 @@ def procurar(
             return Procura(pergunta, ())
         restricoes = pergunta.restricoes
         tecto = _mais_apertado(max_preco_minor, restricoes.max_preco_minor)
-        filtros, produto = Filtros(), ()
+        filtros, produto, q_or = Filtros(), Produto(), pergunta.q_or
         if com_filtros:
-            filtros, produto = extrair(pergunta, cache.conhecidos(cursor, tenant), vocabulario)
+            filtros, produto = extrair(
+                pergunta, cache.conhecidos(cursor, tenant), vocabulario, negadas(texto)
+            )
             filtros = replace(filtros, max_preco_minor=tecto)
-        com_filtros = filtros.algum
+            q_or = SEPARADOR_OR.join(produto.termos)
+            com_filtros = filtros.algum or bool(produto.palavras)
+            if not com_filtros and not produto.desconhecido and qvec is None:
+                # «Quero comprar esse»: nao ha nada que procurar, diga uma descricao o que disser.
+                return Procura(pergunta, ())
         sql = sql_resposta(
             limite_sql,
             com_keyset=posicao is not None,
@@ -511,23 +534,27 @@ def procurar(
             com_filtros=com_filtros,
         )
         cursor.execute(SQL_LIMIAR, (str(limiar),))
-        parametros: list[Any] = [pergunta.q_norm, pergunta.q_or, _vector(qvec)]
+        parametros: list[Any] = [pergunta.q_norm, q_or, _vector(qvec)]
         condicoes: tuple[Any, ...] = ()
         if com_filtros:
             if filtros.categoria is not None:
                 # «Que roupa tem?»: a palavra do cliente nao esta no produto, e o id dela esta.
                 parametros[1] = SEPARADOR_OR.join(
-                    [pergunta.q_or, *filtros.categoria.split("_")]
+                    [q_or, *filtros.categoria.split("_")]
                 )
-            condicoes = (
-                " & ".join(f"({tsquery(g, 'AC')})" for g in filtros.caracteristicas) or None,
-                filtros.categoria,
-                tsquery(filtros.marcas, "A"),
-                tecto,
-                restricoes.min_preco_minor,
-                tsquery(produto),
+            marcas = _todas(tsquery(filtros.marcas, "A"), recusa=tsquery(filtros.sem_marcas, "A"))
+            caracteristicas = _todas(
+                *(tsquery(g, "AC") for g in filtros.caracteristicas),
+                recusa=tsquery(filtros.sem_caracteristicas, "AC"),
             )
-            parametros = [*condicoes, *parametros]
+            do_produto = tsquery(produto.palavras, "A" if produto.no_nome else "")
+            condicoes = (
+                caracteristicas or filtros.com_nao or None, filtros.categoria, marcas, do_produto
+            )
+            parametros = [
+                tecto, restricoes.min_preco_minor, caracteristicas, list(filtros.com_nao),
+                filtros.categoria, marcas, do_produto, *parametros,
+            ]
         else:
             parametros += [tecto, tecto, *(restricoes.min_preco_minor,) * 2]
         if posicao is not None:
@@ -555,16 +582,20 @@ def procurar(
         cursor.execute(sql, tuple(parametros))
         linhas = cursor.fetchall()
     largados: tuple[str, ...] = ()
-    casam = False
+    casam = so_parecidos = False
     if com_filtros and linhas:
         # Todas as linhas falham o mesmo: sao as da menor soma.
         falha = _falha(linhas[0])
         largados = tuple(nome for nome, bit in LARGAVEIS.items() if falha & bit)
-        do_produto = (condicoes[0], condicoes[1], condicoes[2], condicoes[5])
+        if produto.desconhecido:
+            # «Geladeira Samsung» numa loja sem geladeiras: ha a marca, e nao o que se pediu.
+            largados += ("produto",)
         casam = any(
             condicao is not None and not falha & bit
-            for condicao, bit in zip(do_produto, (1, 2, 4, 16), strict=True)
+            for condicao, bit in zip(condicoes, (1, 2, 4, 16), strict=True)
         )
+        nomeado = produto.no_nome or bool(filtros.marcas)
+        so_parecidos = bool(largados) or not nomeado
     ha_mais = False
     proximo: str | None = None
     if pagina:
@@ -592,6 +623,7 @@ def procurar(
         no_fim=tuple(_no_fim(linha) for linha in linhas),
         largados=largados,
         casam=casam,
+        so_parecidos=so_parecidos,
     )
 
 

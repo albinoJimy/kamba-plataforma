@@ -85,7 +85,8 @@ SQL_LER_CONHECIDOS: Final = """
    CROSS JOIN LATERAL (
            SELECT 'marca' AS tipo, d.marca_canon AS valor
            UNION ALL SELECT 'categoria', d.categoria_canon
-           UNION ALL SELECT 'caracteristica', unnest(d.caracteristicas_canon)) x
+           UNION ALL SELECT 'caracteristica', unnest(d.caracteristicas_canon)
+           UNION ALL SELECT 'nome', regexp_split_to_table(d.nome_norm, '\\s+')) x
    WHERE d.visivel
      AND d.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
      AND x.valor IS NOT NULL
@@ -196,13 +197,18 @@ class Cache:
         Le-se a parte das `entradas`, que correm antes na mesma transaccao: com os filtros
         desligados ninguem paga esta consulta.
         """
-        entrada = self._por_tenant[str(tenant_id)]
-        if entrada.conhecidos is None:
-            linhas = consultar(cursor, SQL_LER_CONHECIDOS)
-            entrada.conhecidos = Conhecidos.de_valores(
-                (str(l["tipo"]), str(l["valor"])) for l in linhas
-            )
-        return entrada.conhecidos
+        entrada = self._por_tenant.get(str(tenant_id))
+        if entrada is not None and entrada.conhecidos is not None:
+            return entrada.conhecidos
+        # Outro fio pode ter tirado a entrada do *cache* entretanto: le-se, e nao se guarda.
+        lexico = entrada.lexico if entrada is not None else self.entradas(cursor, tenant_id)[0]
+        vazias = frozenset(p for termo in lexico.do_tipo("stopword") for p in termo if len(termo) == 1)
+        conhecidos = Conhecidos.de_valores(
+            ((str(l["tipo"]), str(l["valor"])) for l in consultar(cursor, SQL_LER_CONHECIDOS)), vazias
+        )
+        if entrada is not None:
+            entrada.conhecidos = conhecidos
+        return conhecidos
 
 
 #: O *cache* do processo. Um por processo, e nao partilhado entre processos:

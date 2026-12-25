@@ -12,8 +12,11 @@ ja normalizada e sobre o que a loja tem escrito nos seus produtos (`Conhecidos`,
 * **categoria**: a da lista fechada do KAM-209, e so quando o cliente a pede inteira («que roupa
   tem?»). «Frigorifico» nao e categoria nenhuma: a lista diz `electronica`, que tambem tem
   telemoveis. Quem o separa e o resto do pedido.
-* **resto**: as outras palavras do pedido que a loja conhece. Com um filtro posto, o produto tem de
-  casar com uma delas: sem isto, «frigorifico Samsung» mostrava um telemovel Samsung.
+* **produto**: as outras palavras do pedido. Tem de estar uma delas no **nome** do artigo; so quando
+  nenhum nome da loja as tem e que a descricao serve («computador para escritorio»). Sem isto,
+  «frigorifico Samsung para casa» mostrava um telemovel que diz «casa» na descricao.
+* **recusas**: «que nao seja Samsung» tira a marca, e «sem lactose» exige um «Lactose: Nao» quando a
+  loja o escreve.
 
 Quem aplica, e larga o que esvazia, e a `pesquisa`.
 
@@ -23,20 +26,52 @@ esvazia, e o cliente ouve que o resultado e so parecido. Reve-se com as fichas d
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
 from ..catalogo.categorias import NOMES
 from .normalizacao import SEPARADOR_OR, Lexico, Normalizacao, Vocabulario, normalizar_documento, passo_1
+from .numeros import PALAVRAS_DE_NUMERO
 
 #: O nome da caracteristica que e a marca do produto. Vai para a `marca_canon`.
 NOME_DA_MARCA: Final = "marca"
 _SIM: Final = "sim"
 _NAO: Final = "nao"
 
-#: Palavras de uma frase qualquer, que nunca sao filtro mesmo que uma loja as escreva.
-_DE_CONVERSA: Final = frozenset("bom boa dia tarde noite ola obrigado obrigada sim nao".split())
+#: Palavras de um pedido qualquer, que nao nomeiam produto nem sao filtro mesmo que uma loja as
+#: escreva numa descricao: «pode comprar por caixa» nao responde a «quero comprar esse». Num nome de
+#: produto contam. Tem todas as do `_SEM_ARTIGO` do AGR, que um ensaio dele confere. *Proposta*.
+_DE_CONVERSA: Final = frozenset(
+    "bom boa dia tarde noite ola obrigado obrigada sim nao "
+    "quero queria queremos comprar compro compra levar levo encomendar encomendo encomenda pedir "
+    "adiciona adicionar mais menos esse essa esses essas este esta estes estas isso isto desse dessa "
+    "deste desta dessas desses destas destes dele dela deles delas entao pode ser favor por pfv "
+    "uns umas unidade unidades unid caixa caixas "
+    "par pares mesmo mesma tambem agora ele ela artigo artigos produto produtos ok okay quantidade o a "
+    "os as de do da dos das e me eu se so no na pra para com sem faz ja manda mande preciso apenas ou "
+    "sao seriam ate cerca que tem ha vende vendem quanto quanta quantos quantas custa custam preco "
+    "precos barato barata baratos baratas algum alguma coisa coisas numero ver saber procuro gostava "
+    "seja duzia duzias dusia dusias dz dzs dezena dezenas centena centenas centos meia metade".split()
+) | PALAVRAS_DE_NUMERO
+
+#: Caracteristicas que dizem como a loja serve, e nao o que o artigo e. *Proposta*.
+_DE_SERVICO: Final = frozenset(
+    "entrega garantia pagamento promocao desconto estoque stock compra minima".split()
+)
+
+_NEGACOES: Final = frozenset("sem nem excepto exceto tirando".split())
+_VERBOS_DE_RECUSA: Final = frozenset("seja sejam quero queria tenha tenham gosto".split())
+_LIGACOES: Final = _VERBOS_DE_RECUSA | frozenset("ser de da do a o as os com marca cor".split())
+
+#: Os tamanhos que se dizem so com letras.
+_LETRAS_DE_TAMANHO: Final = frozenset("p m g s l xs xl xxl xxxl pp gg".split())
+#: A que distancia dos tamanhos da loja um numero ainda se le como tamanho. *Proposta*.
+_PERTO: Final = 5
+
+#: O que separa valores da mesma linha: «S, M, L», «preto e branco». Entre algarismos nao separa.
+_ENTRE_VALORES: Final = re.compile(r"\s*(?:;|[,/](?!\d)|(?<!\d)[,/]|\s+e\s+)\s*", re.IGNORECASE)
 
 _MAX_PALAVRAS: Final = 6
 
@@ -79,62 +114,101 @@ def normalizar_ficha(
     textos = [norma(descricao or "")]
     for linha in caracteristicas:
         bruto, _, resto = linha.partition(":")
-        nome, valor = norma(bruto), norma(resto)
-        if not nome or not valor:
-            continue
+        nome = norma(bruto)
         if nome == NOME_DA_MARCA:
-            marca = marca or valor
+            marca = marca or norma(resto) or None
             continue
-        guardadas.append(f"{nome}:{valor}")
-        textos.append(_frase_da_caracteristica(nome, valor) or "")
+        for valor in filter(None, map(norma, _ENTRE_VALORES.split(resto))):
+            if nome:
+                guardadas.append(f"{nome}:{valor}")
+                textos.append(_frase_da_caracteristica(nome, valor) or "")
     return FichaNorm(marca, tuple(dict.fromkeys(guardadas)), " ".join(t for t in textos if t))
+
+
+def _singular(palavra: str) -> str:
+    """Sem o plural: «azuis» e «azul» dao o mesmo, e «papeis» e «papel» tambem."""
+    if len(palavra) < 4 or not palavra.isalpha():
+        return palavra
+    for plural, singular in (("ais", "al"), ("eis", "el"), ("ois", "ol"), ("uis", "ul"), ("oes", "ao"), ("ns", "m")):
+        if palavra.endswith(plural):
+            return palavra.removesuffix(plural) + singular
+    return palavra.removesuffix("s")
 
 
 def _raiz(palavra: str) -> str:
     """Sem o plural nem o genero, para «camisas brancas» achar «Cor: branco»."""
-    if len(palavra) < 4 or not palavra.isalpha():
-        return palavra
-    base = palavra.removesuffix("s")
-    return base[:-1] if len(base) > 3 and base[-1] in "ao" else base
-
-
-def _chave(frase: str) -> tuple[str, ...]:
-    return tuple(_raiz(p) for p in frase.split())
+    base = _singular(palavra)
+    return base[:-1] if len(base) > 3 and base.isalpha() and base[-1] in "ao" else base
 
 
 @dataclass(frozen=True)
 class Conhecidos:
     """O que os produtos visiveis de **uma** loja tem escrito, e por isso pode ser filtro."""
 
-    marcas: frozenset[tuple[str, ...]] = frozenset()
+    #: As palavras da marca -> a marca como a loja a escreveu.
+    marcas: Mapping[tuple[str, ...], str] = field(default_factory=dict)
     categorias: frozenset[str] = frozenset()
     #: A raiz da frase -> os nomes das caracteristicas e as frases como a loja as escreveu.
     caracteristicas: Mapping[tuple[str, ...], tuple[frozenset[str], tuple[str, ...]]] = field(
         default_factory=dict
     )
+    #: A raiz do nome -> os que dizem «Nao» («Lactose: Nao»), como estao no indice.
+    com_nao: Mapping[tuple[str, ...], str] = field(default_factory=dict)
+    #: O nome da caracteristica -> os valores curtos dela: «Tamanho» -> 41, 42, m.
+    medidas: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    #: As palavras dos nomes dos produtos, pelo singular.
+    nomes: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     @classmethod
-    def de_valores(cls, valores: Iterable[tuple[str, str]]) -> Conhecidos:
-        """De pares `(tipo, valor)`: `marca`, `categoria` ou `caracteristica` (`nome:valor`)."""
-        marcas: set[tuple[str, ...]] = set()
+    def de_valores(
+        cls, valores: Iterable[tuple[str, str]], vazias: frozenset[str] = frozenset()
+    ) -> Conhecidos:
+        """De pares `(tipo, valor)`: `nome`, `marca`, `categoria` ou `caracteristica` (`nome:valor`).
+
+        As `vazias` sao as *stopwords* do lexico: a pergunta ja vem sem elas.
+        """
+
+        def chave(frase: str) -> tuple[str, ...]:
+            palavras = frase.split()
+            return tuple(p for p in palavras if p not in vazias) or tuple(palavras)
+
+        marcas: dict[tuple[str, ...], str] = {}
         categorias: set[str] = set()
+        com_nao: dict[tuple[str, ...], str] = {}
         juntas: dict[tuple[str, ...], tuple[set[str], set[str]]] = {}
+        medidas: dict[str, set[str]] = {}
+        nomes: dict[str, set[str]] = {}
         for tipo, valor in valores:
-            if tipo == "marca":
-                marcas.add(tuple(valor.split()))
+            if tipo == "nome":
+                nomes.setdefault(_singular(valor), set()).add(valor)
+            elif tipo == "marca":
+                marcas[chave(valor)] = valor
+                for palavra in valor.split():
+                    nomes.setdefault(_singular(palavra), set()).add(palavra)
             elif tipo == "categoria":
                 categorias.add(valor)
             else:
                 nome, _, resto = valor.partition(":")
+                if nome in _DE_SERVICO:
+                    continue
                 frase = _frase_da_caracteristica(nome, resto)
-                if frase is not None:
-                    nomes, frases = juntas.setdefault(_chave(frase), (set(), set()))
-                    nomes.add(nome)
-                    frases.add(frase)
+                if frase is None:
+                    com_nao[tuple(_raiz(p) for p in chave(nome))] = valor
+                    continue
+                if frase != resto and resto != _SIM:
+                    medidas.setdefault(nome, set()).add(resto)
+                quais, frases = juntas.setdefault(
+                    tuple(_raiz(p) for p in chave(frase)), (set(), set())
+                )
+                quais.add(nome)
+                frases.add(frase)
         return cls(
-            frozenset(marcas),
+            marcas,
             frozenset(categorias),
             {c: (frozenset(n), tuple(sorted(f))) for c, (n, f) in juntas.items()},
+            com_nao,
+            {n: frozenset(v) for n, v in medidas.items()},
+            {s: tuple(sorted(p)) for s, p in nomes.items()},
         )
 
 
@@ -147,10 +221,53 @@ class Filtros:
     caracteristicas: tuple[tuple[str, ...], ...] = ()
     max_preco_minor: int | None = None
     min_preco_minor: int | None = None
+    #: O que o cliente recusou: «que nao seja Samsung», «sem lactose».
+    sem_marcas: tuple[str, ...] = ()
+    sem_caracteristicas: tuple[str, ...] = ()
+    #: As recusas a que a loja responde com um «Nao» escrito: exigem-no.
+    com_nao: tuple[str, ...] = ()
 
     @property
     def algum(self) -> bool:
         return self != Filtros()
+
+
+@dataclass(frozen=True)
+class Produto:
+    """O produto que o pedido nomeia, depois de tirados os filtros."""
+
+    palavras: tuple[str, ...] = ()
+    #: As palavras estao em nomes de produtos, e nao so em descricoes.
+    no_nome: bool = False
+    #: Nomeou alguma coisa que a loja nao tem escrita em lado nenhum.
+    desconhecido: bool = False
+    #: O que se procura no indice: o pedido sem a conversa e sem as recusas.
+    termos: tuple[str, ...] = ()
+
+
+def negadas(texto: str) -> frozenset[str]:
+    """A primeira palavra de cada coisa recusada: `lactose` em «leite sem lactose».
+
+    Le-se do texto e nao da pergunta normalizada, onde o «sem» pode ja nao estar.
+
+    >>> sorted(negadas("um telemóvel que não seja Samsung nem LG, sem ser usado"))
+    ['lg', 'samsung', 'usado']
+    >>> sorted(negadas("não tem Samsung?"))
+    []
+    """
+    tokens = passo_1(texto)
+    achadas: set[str] = set()
+    for i, token in enumerate(tokens):
+        if token not in _NEGACOES and token != _NAO:
+            continue
+        j = i + 1
+        # «Nao, Samsung» e uma resposta; «nao seja Samsung» recusa a marca.
+        if token == _NAO and (j >= len(tokens) or tokens[j] not in _VERBOS_DE_RECUSA):
+            continue
+        while j < len(tokens) and tokens[j] in _LIGACOES:
+            j += 1
+        achadas.update(tokens[j : j + 1])
+    return frozenset(achadas)
 
 
 def _janelas(tokens: list[str], livres: list[bool]) -> Iterable[tuple[int, int]]:
@@ -161,46 +278,116 @@ def _janelas(tokens: list[str], livres: list[bool]) -> Iterable[tuple[int, int]]
                 yield i, n
 
 
+def _medida(
+    tokens: list[str], i: int, conhecidos: Conhecidos, vocabulario: Vocabulario
+) -> tuple[frozenset[str], tuple[str, ...]] | None:
+    """«42» em «tenis preto 42»: o tamanho, dito sem a palavra «tamanho».
+
+    So depois de uma palavra da loja, porque antes dela e a quantidade («2 camisas»), e so se o
+    numero estiver perto dos que a loja escreve. Um que ela nao tem exige-se na mesma: larga-se, e o
+    cliente ouve-o. Um numero que esta no nome de um produto («iphone 15») e desse produto.
+    """
+    token = tokens[i]
+    if token in conhecidos.nomes or not any(t in vocabulario for t in tokens[:i]):
+        return None
+    if token.isdigit() and len(token) > 1:
+        nomes = []
+        for nome, valores in conhecidos.medidas.items():
+            numeros = [int(v) for v in valores if v.isdigit()]
+            if numeros and min(numeros) - _PERTO <= int(token) <= max(numeros) + _PERTO:
+                nomes.append(nome)
+    elif token in _LETRAS_DE_TAMANHO:
+        nomes = [nome for nome, valores in conhecidos.medidas.items() if token in valores]
+    else:
+        return None
+    return (frozenset(nomes), tuple(f"{nome} {token}" for nome in sorted(nomes))) if nomes else None
+
+
 def extrair(
-    pergunta: Normalizacao, conhecidos: Conhecidos, vocabulario: Vocabulario
-) -> tuple[Filtros, tuple[str, ...]]:
-    """Os filtros da pergunta, e o resto dela: as outras palavras que a loja conhece."""
+    pergunta: Normalizacao,
+    conhecidos: Conhecidos,
+    vocabulario: Vocabulario,
+    recusadas: frozenset[str] = frozenset(),
+) -> tuple[Filtros, Produto]:
+    """Os filtros da pergunta, e o produto que ela nomeia. `recusadas` sao as `negadas` do texto."""
     tokens = pergunta.q_norm.split()
     livres = [t not in _DE_CONVERSA for t in tokens]
+    corrigidas = {certa for errada, certa in pergunta.correccoes if errada in recusadas}
+    recusadas = recusadas | corrigidas
     marcas: list[str] = []
-    grupos: list[tuple[set[str], list[str]]] = []
+    sem_marcas: list[str] = []
+    sem_caracteristicas: list[str] = []
+    com_nao: list[str] = []
+    achadas: list[tuple[int, frozenset[str], tuple[str, ...]]] = []
 
     for i, n in _janelas(tokens, livres):
         janela = tuple(tokens[i : i + n])
-        achada = conhecidos.caracteristicas.get(tuple(_raiz(p) for p in janela))
-        if janela in conhecidos.marcas:
-            marcas.append(" ".join(janela))
+        raizes = tuple(_raiz(p) for p in janela)
+        recusada = janela[0] in recusadas
+        marca = conhecidos.marcas.get(janela)
+        achada = conhecidos.caracteristicas.get(raizes)
         # Uma frase so de palavras vazias («para») nao se procura, e nao filtra.
+        if marca is not None and any(p in vocabulario for p in marca.split()):
+            (sem_marcas if recusada else marcas).append(marca)
+        elif recusada and raizes in conhecidos.com_nao:
+            com_nao.append(conhecidos.com_nao[raizes])
         elif achada is not None and any(p in vocabulario for f in achada[1] for p in f.split()):
-            nomes, frases = achada
-            grupo = next((g for g in grupos if g[0] & nomes), None)
-            if grupo is None:
-                grupos.append((set(nomes), list(frases)))
+            if not recusada:
+                achadas.append((i, *achada))
+            elif not any(_singular(p) in conhecidos.nomes for p in janela):
+                sem_caracteristicas.extend(achada[1])
             else:
-                grupo[0].update(nomes)
-                grupo[1].extend(frases)
+                # «Leite sem lactose» e o nome de um produto: recusar a palavra escondia-o.
+                continue
         else:
             continue
         livres[i : i + n] = [False] * n
+    for i, livre in enumerate(livres):
+        medida = _medida(tokens, i, conhecidos, vocabulario) if livre else None
+        if medida is not None:
+            achadas.append((i, *medida))
+            livres[i] = False
 
-    usadas = {t for t, livre in zip(tokens, livres, strict=True) if not livre}
-    do_or = [t for t in pergunta.q_or.split(SEPARADOR_OR) if t and t not in usadas]
-    #: O sinonimo que o passo 8 acrescentou nao esta no `q_norm`, e conta.
-    resto = tuple(t for t in do_or if t in vocabulario or t not in tokens)
+    # Da mesma caracteristica basta uma. Um valor que esta em duas («preto» na cor e na pulseira) so
+    # se junta a outro com um «ou» pelo meio.
+    grupos: list[tuple[frozenset[str], list[str]]] = []
+    for i, nomes, frases in sorted(achadas):
+        ou = i > 0 and tokens[i - 1] == "ou"
+        grupo = next((g for g in grupos if g[0] == nomes or (ou and g[0] & nomes)), None)
+        if grupo is None:
+            grupos.append((nomes, list(frases)))
+        else:
+            grupo[1].extend(frases)
+
+    fora = {t for t, livre in zip(tokens, livres, strict=True) if not livre} | recusadas
+    ditas = [t for t in pergunta.q_or.split(SEPARADOR_OR) if t]
+    # Uma palavra de conversa conta se um produto a tiver no nome.
+    termos = tuple(
+        t
+        for t in ditas
+        if t not in recusadas and (t not in _DE_CONVERSA or _singular(t) in conhecidos.nomes)
+    )
+    no_nome = [
+        p
+        for t in termos
+        if t not in fora or t in _DE_CONVERSA
+        for p in conhecidos.nomes.get(_singular(t), ())
+        if p in vocabulario
+    ]
+    outras = [t for t in ditas if t not in fora and t in vocabulario]
+    por_saber = [t for t in pergunta.tokens_nao_resolvidos if t not in fora]
 
     categoria: str | None = None
     for i, n in _janelas(tokens, livres):
         frase = " ".join(tokens[i : i + n])
         pedida = next((c for c in sorted(conhecidos.categorias) if frase in NOMES.get(c, ())), None)
         # So quando nao ha mais nada que a loja conheca: «sabao para roupa» e sabao.
-        if pedida is not None and not set(resto) - set(frase.split()):
-            categoria, resto = pedida, ()
+        if pedida is not None and not {*no_nome, *outras} - set(frase.split()):
+            categoria, no_nome, outras = pedida, [], []
+            por_saber = [t for t in por_saber if t not in frase.split()]
             break
+    # O nome manda: «frigorifico para casa» e um frigorifico, e nao o que diz «casa» na descricao.
+    palavras = tuple(dict.fromkeys(no_nome or outras))
     restricoes = pergunta.restricoes
     return (
         Filtros(
@@ -209,8 +396,11 @@ def extrair(
             caracteristicas=tuple(tuple(dict.fromkeys(f)) for _, f in grupos),
             max_preco_minor=restricoes.max_preco_minor,
             min_preco_minor=restricoes.min_preco_minor,
+            sem_marcas=tuple(dict.fromkeys(sem_marcas)),
+            sem_caracteristicas=tuple(dict.fromkeys(sem_caracteristicas)),
+            com_nao=tuple(dict.fromkeys(com_nao)),
         ),
-        resto,
+        Produto(palavras, bool(no_nome), not palavras and bool(por_saber), termos),
     )
 
 
