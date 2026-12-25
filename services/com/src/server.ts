@@ -77,7 +77,9 @@ import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
 import { BANDEIRA_DA_SEGUNDA_PESSOA, meiosOferecidos } from "./meios/index.ts";
+import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
 import { revisaoLigada } from "./meios/prazos.ts";
+import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -127,6 +129,12 @@ const LIGACOES_DA_IDENTIDADE = 4;
  */
 const ESPERA_POR_LIGACAO_MS = 5_000;
 
+/**
+ * Quanto uma instrução da identidade pode demorar (KAM-395). ***Proposta***. O cliente espera
+ * pela resposta enquanto a morada se guarda, e quatro pedidos presos enchiam o conjunto.
+ */
+const PRAZO_DA_INSTRUCAO_DE_IDENTIDADE_MS = 2_000;
+
 /** A variável que diz o ambiente. O domínio é o `AMBIENTES` do `secrets`. */
 export const VARIAVEL_DO_AMBIENTE = "KAMBA_ENV";
 
@@ -161,6 +169,12 @@ export const BANDEIRA_DO_STOCK_DO_DONO = "COM_STOCK_DO_DONO";
  * taxa. Só `"1"` liga. O `onboarding-web` lê o mesmo nome para mostrar a página.
  */
 export const BANDEIRA_DAS_ZONAS_DE_ENTREGA = "COM_ZONAS_DE_ENTREGA";
+
+/**
+ * KAM-395: o cliente escolhe entre entrega e levantamento, e uma entrega leva a morada,
+ * cifrada. Só `"1"` liga, e pede a `COM_ZONAS_DE_ENTREGA`.
+ */
+export const BANDEIRA_DA_MORADA = "COM_MORADA_DE_ENTREGA";
 
 /**
  * KAM-397: a loja declara os pontos onde se levanta, e a encomenda leva o escolhido. Só
@@ -328,6 +342,7 @@ async function montarIdentidade(): Promise<CofreDosClientes & { readonly contact
     connectionString: urlDaIdentidade,
     max: LIGACOES_DA_IDENTIDADE,
     connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
+    statement_timeout: PRAZO_DA_INSTRUCAO_DE_IDENTIDADE_MS,
     application_name: "com:identidade",
   });
   // Uma ligação que cai não pode derrubar o processo: inactiva, o `pg` emite
@@ -354,6 +369,16 @@ const comCarrinhos = carrinhosGuardados(process.env);
 const comIdentificacao = identificacaoLigada(process.env);
 const comPontos = process.env[BANDEIRA_DOS_PONTOS_DE_LEVANTAMENTO]?.trim() === "1";
 
+// A taxa é da zona: sem zonas, a morada não tinha preço.
+const comMoradas = process.env[BANDEIRA_DA_MORADA]?.trim() === "1";
+if (comMoradas && !comZonas) throw new Error(`${BANDEIRA_DA_MORADA}=1 pede ${BANDEIRA_DAS_ZONAS_DE_ENTREGA}=1`);
+/**
+ * O cofre das moradas (KAM-395). Sem a identidade a loja só levanta, e o resto do COM serve
+ * igual. Monta-se sem a flag, que manda na recolha e não na leitura do dono.
+ */
+const cofreDasMoradas = cofre !== null ? cofrePelaIdentidade(cofre) : null;
+if (comMoradas && cofre === null) log.warn({ outcome: "morada_de_entrega_sem_identidade" });
+
 /** Os meios de pagamento que o cliente pode escolher (KAM-400). Vazio, não se pergunta. */
 const meios = meiosOferecidos(process.env);
 
@@ -367,6 +392,8 @@ const operacoes = operacoesDoCom({
   reservarNaCriacao: process.env[BANDEIRA_DA_RESERVA]?.trim() === "1",
   stockDoDono: process.env[BANDEIRA_DO_STOCK_DO_DONO]?.trim() === "1",
   zonasDeEntrega: comZonas,
+  moradaDeEntrega: comMoradas,
+  moradas: cofreDasMoradas,
   carrinhoGuardado: comCarrinhos,
   avisoDaEntrega: (desfecho) =>
     desfecho === "zona_aceite"
@@ -399,6 +426,10 @@ const definicoes = definicoesLigadas(process.env) ? operacoesDasDefinicoes(trans
 /** As zonas de entrega da loja (KAM-396), só com a flag. */
 const zonas = comZonas ? operacoesDasZonas(transaccaoDeTenant) : undefined;
 
+/** A morada de uma entrega (KAM-395), só com a flag. */
+const moradas =
+  comMoradas && cofreDasMoradas !== null ? operacoesDasMoradas(transaccaoDeTenant, cofreDasMoradas) : undefined;
+
 /** Os pontos de levantamento da loja (KAM-397), só com a flag. */
 const pontos = comPontos ? operacoesDosPontos(transaccaoDeTenant) : undefined;
 
@@ -414,12 +445,15 @@ const carrinhos = comCarrinhos ? operacoesDosCarrinhos(transaccaoDeTenant, proce
 /** O que o cliente diz de si (KAM-394), só com a flag. Sem o cofre, respondem `UPSTREAM_DOWN`. */
 const clientes = comIdentificacao ? operacoesDosClientes(transaccaoDeTenant, cofre) : undefined;
 
+/** A preparação das encomendas (KAM-406), só com a flag. */
+const preparacao = preparacaoLigada(process.env) ? operacoesDaPreparacao(transaccaoDeTenant) : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, log }).fetch,
     hostname,
     port: listenPort,
   },

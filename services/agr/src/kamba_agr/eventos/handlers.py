@@ -132,6 +132,18 @@ from kamba_core.eventos.falha import (
 )
 
 from ..registo.esquema import DESTINATARIO_CLIENTE, DESTINATARIO_DONO, DESTINATARIOS
+from ..tls.preparacao import (
+    MOTIVO_DA_FALTA,
+    PRONTA,
+    TIPO_DA_FALTA,
+    TIPO_DA_PREPARACAO,
+    TIPOS as TIPOS_DA_PREPARACAO,
+    Passagem,
+    ainda_prepara,
+    opcoes_da_falta,
+    texto_da_falta,
+    texto_do_passo,
+)
 from .envelope import Envelope
 from ..encomenda_expirada import EXPIRADA
 from .. import pagamento_por_concluir
@@ -139,6 +151,7 @@ from ..saida import PREFIXO_DE_REFAZER
 from .notificacao import Notificacao
 
 if TYPE_CHECKING:  # o `encomenda.py` importa este modulo
+    from ..escolhas import Opcao
     from .encomenda import Cobranca, LeituraDaEncomenda
 
 
@@ -288,6 +301,8 @@ class AccoesDoEvento:
 
     cliente: Notificacao | None = None
     dono_por: str | None = None
+    #: KAM-406. A conversa passa a um colega, e e o HND que fala com o cliente.
+    passagem: Passagem | None = None
 
     @property
     def toca_o_cliente(self) -> bool:
@@ -424,6 +439,11 @@ ACCOES_DE_MARCACAO: Final = (
 COM_ACCAO_DE_MARCACAO: Final = frozenset(ACCOES_DE_MARCACAO)
 
 
+#: Os eventos em que a vertical trata os avisos que guardou (KAM-475): a conversa mudou de maos, ou
+#: um aviso acabou de ficar por dar. Nao avisam ninguem por si, e valem em qualquer vertical.
+TIPOS_DOS_GUARDADOS: Final = ("conversation.mode_changed", "conversation.notice_held")
+
+
 class SemHandlerError(RuntimeError):
     """Uma subscricao sem *handler*. O AGR sai com `8`.
 
@@ -489,7 +509,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
     for subscricao in subscricoes:
         par = (subscricao.vertical, subscricao.tipo)
         tem_credor = par in POR_LIGAR
-        tem_accao = par in COM_ACCAO_DE_MARCACAO
+        tem_accao = par in COM_ACCAO_DE_MARCACAO or subscricao.tipo in TIPOS_DOS_GUARDADOS
         if tem_credor and (subscricao.notifica or tem_accao):
             diz_as_duas.append(par)
         if not subscricao.notifica:
@@ -500,6 +520,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
             DESTINATARIO_CLIENTE in subscricao.notifica
             and par not in AO_CLIENTE
             and not e_de_referencia(subscricao.tipo)
+            and not e_da_preparacao(subscricao.tipo)
         ):
             sem_texto.append(par)
     problemas: list[str] = []
@@ -602,6 +623,7 @@ def fala_com_o_cliente(subscricao: SubscricaoDeVertical) -> bool:
         not subscricao.notifica
         and par not in POR_LIGAR
         and par not in COM_ACCAO_DE_MARCACAO
+        and subscricao.tipo not in TIPOS_DOS_GUARDADOS
     ):
         raise SemHandlerError(f"sem handler para {par}")
     return DESTINATARIO_CLIENTE in subscricao.notifica
@@ -638,7 +660,16 @@ MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
 
 
 def motivo_calado(envelope: Envelope) -> bool:
-    """`True` num tipo com `MOTIVOS_AO_CLIENTE` cujo motivo nao fala com ninguem."""
+    """`True` num tipo com `MOTIVOS_AO_CLIENTE` cujo motivo nao fala com ninguem.
+
+    KAM-406: a preparacao que o pagamento comecou di-la o aviso do pagamento, e a conferencia e
+    da loja. Das excepcoes de uma encomenda, so o artigo em falta e do cliente.
+    """
+    if envelope.tipo == TIPO_DA_FALTA:
+        return envelope.payload.get("excepcao") != MOTIVO_DA_FALTA
+    if envelope.tipo == TIPO_DA_PREPARACAO:
+        passo, causa = envelope.payload.get("preparacao"), envelope.payload.get("causa")
+        return passo != PRONTA and (passo, causa) != ("em_preparacao", "loja")
     motivos = MOTIVOS_AO_CLIENTE.get(envelope.tipo)
     return motivos is not None and envelope.payload.get("motivo") not in motivos
 
@@ -688,6 +719,14 @@ def accoes_de(
         raise ConversaNaoEncontrada("conversa_nao_encontrada")
     if e_de_referencia(envelope.tipo):
         return _accoes_da_referencia(
+            envelope,
+            encomenda,
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            dono_por=dono_por,
+        )
+    if e_da_preparacao(envelope.tipo):
+        return _accoes_da_preparacao(
             envelope,
             encomenda,
             contact_id=contact_id,
@@ -791,6 +830,15 @@ TEXTO_DO_EXPIRADO: Final = (
     "O prazo para pagar o seu pedido terminou, e os artigos voltaram à loja. Se ainda o quiser, "
     "toque em «Refazer pedido»."
 )
+#: KAM-406, *proposta*. O mesmo aviso quando a preparacao ja comecou, ou ja acabou.
+TEXTO_DO_PAGO_A_PREPARAR: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago, e já está a ser preparado."
+)
+TEXTO_DO_PAGO_PRONTO: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago, e já está pronto."
+)
 
 #: KAM-403. O pagamento que a loja recusou, recebeu em parte ou nao confirmou a tempo. So sai com
 #: `KAMBA_PAGAMENTOS_INCOMPLETOS=ligada`.
@@ -829,6 +877,71 @@ def template_do_evento(tipo: str) -> str:
 def e_de_referencia(tipo: str) -> bool:
     """O texto deste tipo sai do *renderer*? (KAM-284.)"""
     return tipo in TIPOS_DA_REFERENCIA
+
+
+def e_da_preparacao(tipo: str) -> bool:
+    """O texto deste tipo sai da leitura da preparacao? (KAM-406.)"""
+    return tipo in TIPOS_DA_PREPARACAO
+
+
+def _accoes_da_preparacao(
+    envelope: Envelope,
+    encomenda: LeituraDaEncomenda | None,
+    *,
+    contact_id: str,
+    conversation_id: str,
+    dono_por: str | None,
+) -> AccoesDoEvento:
+    """O aviso de um passo, a pergunta do artigo em falta, ou a passagem a um colega (KAM-406).
+
+    O que a leitura ja nao confirma cala-se: a loja deu outro passo, ou resolveu a falta. Com
+    saidas activas o cliente escolhe; sem nenhuma, a conversa vai para um colega, e e o HND que
+    lhe diz o que falta.
+    """
+    if encomenda is None:
+        raise ContactoPorResolver("preparacao_sem_leitura")
+    calado = AccoesDoEvento(cliente=None, dono_por=dono_por)
+    opcoes: tuple[Opcao, ...] = ()
+    if envelope.tipo == TIPO_DA_PREPARACAO:
+        texto = texto_do_passo(encomenda, str(envelope.payload.get("preparacao")))
+        if texto is None:
+            return calado
+    else:
+        falta = None if encomenda.preparacao is None else encomenda.preparacao.falta
+        if (
+            falta is None
+            or falta.pede_reembolso
+            or falta.falta_id != envelope.payload.get("falta_id")
+            or not ainda_prepara(encomenda.estado)
+        ):
+            return calado
+        texto = texto_da_falta(encomenda, falta)
+        if not falta.saidas:
+            return AccoesDoEvento(
+                dono_por=dono_por,
+                passagem=Passagem(
+                    contact_id=contact_id,
+                    conversation_id=conversation_id,
+                    motivo=MOTIVO_DA_FALTA,
+                    resumo=f"motivo={MOTIVO_DA_FALTA}; pedido={encomenda.numero_publico}",
+                    mensagem=texto,
+                ),
+            )
+        opcoes = opcoes_da_falta(falta)
+    return AccoesDoEvento(
+        cliente=Notificacao(
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            texto=texto,
+            template=template_do_evento(envelope.tipo),
+            opcoes=opcoes,
+            efeito=bool(opcoes),
+            # Nao ha *template* aprovado para isto: com a janela fechada nao sai, fica na fila
+            # de mortos, e a consulta da encomenda di-lo quando o cliente escrever.
+            so_na_janela=True,
+        ),
+        dono_por=dono_por,
+    )
 
 
 def e_a_cobranca_do_evento(envelope: Envelope, encomenda: LeituraDaEncomenda) -> bool:
@@ -988,6 +1101,9 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
     )
     em_numerario = encomenda.meio_pagamento in TEXTOS_DO_NUMERARIO
     modelo = TEXTO_DO_PAGO_EM_NUMERARIO if em_numerario else TEXTO_DO_PAGO
+    if encomenda.preparacao is not None:
+        pronta = encomenda.preparacao.estado == PRONTA
+        modelo = TEXTO_DO_PAGO_PRONTO if pronta else TEXTO_DO_PAGO_A_PREPARAR
     texto = modelo.format(
         numero_publico=encomenda.numero_publico, valor=kz_display(encomenda.pago_minor)
     )

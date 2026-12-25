@@ -188,6 +188,14 @@ As métricas levam **o tipo e a duração, nunca o texto detectado**:
 
 ---
 
+### 3.5 A morada nunca chega ao pipeline (KAM-395)
+
+Uma morada escrita à mão não tem um padrão que um detector apanhe. A barreira é por isso outra, e vem antes: enquanto a conversa
+recolhe uma entrega, o `turno.py` tira da janela o que pode ser a morada ou o destino, e deixa `[MORADA]`, antes de o grafo gravar a
+entrada e antes de qualquer chamada a um modelo. O COM cifra-a e responde só o que falta. O pin nem chega ao AGR: guarda-o a entrada do
+canal, e a invocação leva só o tipo `location`. **Fica de fora** a morada que o cliente escreve sem carrinho, ou depois de a
+encomenda existir: essa é uma mensagem como as outras. A `platform.agent_messages` guarda a conversa em claro, também aqui (KAM-098). Os ensaios são o `TestAMoradaNaoFicaNaConversa`.
+
 ## 4. O que se mede, e o que a medição não diz
 
 Medido nesta máquina, com `./.venv/Scripts/python.exe -m unittest discover -s
@@ -340,3 +348,4 @@ perguntadas:
 | 1.1 | Outubro 2026 | **KAM-112, revisão adversarial: catorze achados, todos reproduzidos antes de gerar trabalho.** Oito eram furos em critérios e estão corrigidos: o `sku` reclamava a parte local de um e-mail com dígitos e o endereço saía em claro (**critério 2 e 3**); um total de nove dígitos **sem** marcador de moeda era mascarado como telefone, e o corpus não tinha o caso (**critério 4**); o selo do `MinimisedText` forjava-se de quatro maneiras (**critério 1**); a política AST recusava a forma correcta e aceitava as evasões (**critério 1**); um nome de catálogo com mais do que uma palavra não protegia nada, que é precisamente a forma de um `servicos.resources.nome` (**critério 5**); e o recall de morada, pessoa e NIF era medido sobre o dicionário do próprio detector. O corpus passa a 376 casos de PII e 277 adversariais, com e-mails com dígitos, topónimos fora do dicionário, nomes fora da lista e totais sem moeda. Três limites novos declarados (IBAN, telefone com barras, BI). Duas afirmações falsas corrigidas no sítio: o tecto de tempo **não** interrompe nada, e a falha fechada cobria só a chamada ao detector. O p95 subiu de 5,0 para 21,5 ms, contra um alvo *proposto* de 30. | Equipa KAMBÁ |
 | 1.2 | Novembro 2026 | **KAM-069**: o *gate* de destino existe, e a frase que dizia o contrário passa a separar as duas razões por que `prod` continua a negar tudo — já não por falta de tabela, mas por falta de `apd_ref` (**0 de 14** destinos, `ext:KAM-105`). As duas resolvem-se de maneiras diferentes, e confundi-las fazia parecer que o remédio era código. Sem alteração ao pipeline de minimização. |
 | 1.3 | Dezembro 2026 | **KAM-394.** §5: o NIF passa a ser detectado por omissão, nas duas formas conhecidas (INDÍCIO), e com ele o número do bilhete. **Proposta.** | Equipa KAMBÁ |
+| 1.4 | Dezembro 2026 | **KAM-395.** §3.5 nova: a morada e o destino da entrega saem da janela antes de o grafo a gravar. **Proposta.** | Equipa KAMBÁ |

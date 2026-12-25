@@ -109,6 +109,18 @@ PRAZO_NUMERARIO_ENTREGA: Final = Inteiro(
     chave="reserva.prazo_numerario_entrega_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
 )
 
+#: Se a loja confere a encomenda antes de a dar por pronta (KAM-406). Estas quatro le-as o COM.
+ENCOMENDAS_CONFERENCIA: Final = Booleano(chave="encomendas.conferencia", omissao=True)
+
+#: Quantas horas a loja da a si propria para ter uma encomenda pronta (KAM-406).
+ENCOMENDAS_PRAZO: Final = Inteiro(
+    chave="encomendas.preparacao_prazo_h", unidade="horas", omissao=24, minimo=1, maximo=168
+)
+
+#: O que se oferece ao cliente quando falta um artigo, alem de um colega (KAM-406).
+ENCOMENDAS_FALTA_SEGUIR: Final = Booleano(chave="encomendas.falta_seguir", omissao=False)
+ENCOMENDAS_FALTA_REEMBOLSO: Final = Booleano(chave="encomendas.falta_reembolso", omissao=False)
+
 #: Todas, pela ordem da politica.
 CATALOGO: Final[tuple[Definicao, ...]] = (
     SILENCIO_DO_DONO,
@@ -130,4 +142,8 @@ CATALOGO: Final[tuple[Definicao, ...]] = (
     PRAZO_MULTICAIXA_EXPRESS,
     PRAZO_NUMERARIO_LOJA,
     PRAZO_NUMERARIO_ENTREGA,
+    ENCOMENDAS_CONFERENCIA,
+    ENCOMENDAS_PRAZO,
+    ENCOMENDAS_FALTA_SEGUIR,
+    ENCOMENDAS_FALTA_REEMBOLSO,
 )

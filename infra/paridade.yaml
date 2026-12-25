@@ -284,6 +284,18 @@ diferencas:
     credor: KAM-394
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_ENTREGA_AO_DOMICILIO"
+      - "com:COM_DELIVERY_ENABLED"
+      - "com:COM_MORADA_DE_ENTREGA"
+      - "worker-canal-entrada:COM_MORADA_DE_ENTREGA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-395: levantar ou receber em casa, a zona, a morada e os estados da entrega. Falta medir em
+      `staging`, aprovar os textos, o parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
+    credor: KAM-395
+  - eixo: variavel
+    nomes:
       - "com:COM_ZONAS_DE_ENTREGA"
       - "onboarding-web:COM_ZONAS_DE_ENTREGA"
     difere: só em staging
@@ -363,6 +375,15 @@ diferencas:
     credor: KAM-433
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_ESTADO_DA_VENDA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-416: cada turno guarda em que ponto está a venda. O cliente não vê diferença. Falta medir em
+      `staging` e a ordem do fundador para produção.
+    credor: KAM-416
+  - eixo: variavel
+    nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"
       - "onboarding-web:COM_REEMBOLSOS_DO_DONO"
     difere: só em staging
@@ -371,6 +392,17 @@ diferencas:
       KAM-404: a página das devoluções e do extracto do banco. Pede o `com-reembolsos` a correr. Falta
       medir em `staging` e a ordem do fundador para produção.
     credor: KAM-404
+  - eixo: variavel
+    nomes:
+      - "com:COM_PREPARACAO"
+      - "com-pagamentos:COM_PREPARACAO"
+      - "onboarding-web:COM_PREPARACAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-406: a preparação da encomenda, separada do pagamento. Falta medir em `staging`, aprovar os
+      textos ao cliente e a ordem do fundador para produção.
+    credor: KAM-406
   - eixo: variavel
     nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"

@@ -468,7 +468,7 @@ describe("KAM-243 — o STO no arranque do onboarding-web", () => {
     assert.doesNotMatch(saida, /service_started/);
   });
 
-  it("o controlo: o mesmo staging com o STO completo arranca e abre a porta", async () => {
+  it("o controlo: o mesmo staging com o STO completo arranca, abre a porta e sai com o SIGTERM", async () => {
     // Sem ele, os dois de cima ficavam verdes por qualquer outro obrigatorio em
     // falta (achado 5 da revisao adversarial): a unica diferenca e o STO.
     const env = ambienteDeStaging({
@@ -500,8 +500,13 @@ describe("KAM-243 — o STO no arranque do onboarding-web", () => {
         resolver(saida.includes("service_started"));
       });
     });
+    const saiu = new Promise<[number | null, string | null]>((resolver) => {
+      processo.once("exit", (codigo, sinal) => resolver([codigo, sinal]));
+    });
     processo.kill();
     assert.ok(arrancou, saida);
+    // KAM-469. Sem tratador o sinal mata-o aqui (`SIGTERM`), mas o processo 1 de um contentor ignora-o.
+    assert.deepEqual(await saiu, [0, null]);
     assert.doesNotMatch(saida, /ArranqueAbortadoError/);
   });
 });

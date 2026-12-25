@@ -209,6 +209,8 @@ SQL_SUJEITOS_APAGADOS = """
 #:
 #: **Os dados que o cliente deu tambem nao** (`platform.contact_details`, KAM-394), pela mesma
 #: razao: o nome, o NIF e o email so os abre o `kamba_identity`. O credor esta no ticket.
+#: **Nem a morada de uma entrega** (`platform.delivery_addresses`, KAM-395), que tem a mesma
+#: cifra e o mesmo credor.
 SQL_EXPORTAR_CONTACTO = f"""
   SELECT contact_id, criado_at, erased_at, merged_into, merged_at
     FROM platform.contacts
@@ -229,11 +231,26 @@ SQL_EXPORTAR_CONVERSAS = f"""
 #: O `deleted_at` entra na saida em vez de filtrar a linha: uma encomenda
 #: anulada e um facto da relacao com o titular, e esconde-la de uma exportacao
 #: dava-lhe uma copia dos seus dados que nao e a que a plataforma tem.
+#:
+#: A preparacao e os artigos em falta vao dentro da encomenda (KAM-406): o que
+#: faltou e o que o titular escolheu fazer sao dados dele, e as duas tabelas so
+#: chegam ao contacto pela encomenda. Quem da loja deu cada passo nao vai.
 SQL_EXPORTAR_ENCOMENDAS = f"""
   SELECT id, numero_publico, estado, total_minor, currency, lines_snapshot,
          entrega_modo, entrega_zona_nome, entrega_minor,
          levantamento_ponto_nome, meio_pagamento, paga_at, paga_via,
-         entregue_at, deleted_at, criado_at
+         entregue_at, deleted_at, criado_at,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id
+             AND p.order_id = orders_mirror.id) AS preparacao,
+         (SELECT jsonb_agg(jsonb_build_object(
+                   'linhas', f.linhas, 'valor_minor', f.valor_minor,
+                   'escolha', f.escolha, 'escolhida_at', f.escolhida_at,
+                   'resolucao', f.resolucao, 'devolvida_at', f.devolvida_at,
+                   'criada_at', f.criada_at) ORDER BY f.criada_at, f.id)
+            FROM platform.order_missing_items f
+           WHERE f.tenant_id = orders_mirror.tenant_id
+             AND f.order_id = orders_mirror.id) AS artigos_em_falta
     FROM platform.orders_mirror
    WHERE {PREDICADO_DO_CONTACTO}
    ORDER BY criado_at, id

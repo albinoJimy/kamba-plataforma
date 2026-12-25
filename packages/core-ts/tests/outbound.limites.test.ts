@@ -397,6 +397,16 @@ describe("o cliente da Meta", () => {
     ]);
   });
 
+  it("o pedido de localizacao leva o texto e a accao da Meta, sem `reply` (KAM-395)", () => {
+    const corpo = corpoDaMeta(PARA_BSUID, { tipo: "localizacao", texto: "Onde é a entrega?" });
+    assert.equal(corpo.type, "interactive");
+    assert.deepEqual(corpo.interactive, {
+      type: "location_request_message",
+      body: { text: "Onde é a entrega?" },
+      action: { name: "send_location" },
+    });
+  });
+
   it("o botao leva o `id`, que e o que o AGR usa", () => {
     const corpo = corpoDaMeta(PARA_BSUID, {
       tipo: "botoes",

@@ -54,7 +54,8 @@ id: vendedor
 # **1.3.0** (KAM-318): uma tool nova, a `declarar_pagamento` — capacidade nova,
 # logo *minor*.
 # **1.3.1** (KAM-323): a `apresentacao` com acentos — o mesmo texto, logo *patch*.
-version: 1.3.1
+# **1.4.0** (KAM-475): duas subscricoes novas, pela razao escrita junto delas.
+version: 1.4.0
 phase: P
 persona:
   nome: "Vendedor"
@@ -152,6 +153,18 @@ subscriptions:
     versao: 3
     notifica:
       - cliente
+  # KAM-406: a loja comecou a preparar, ou ficou pronta (`tls/preparacao.py` do AGR); a conferencia e o
+  # comeco pelo pagamento calam-se (`motivo_calado`).
+  - tipo: order.preparation_changed
+    versao: 1
+    notifica:
+      - cliente
+  # KAM-406: so o artigo em falta (`v3`) fala com o cliente, e pergunta-lhe o que prefere ou
+  # passa a conversa a um colega. As outras excepcoes calam-se.
+  - tipo: order.exception
+    versao: 3
+    notifica:
+      - cliente
   # KAM-403: a loja recusou o pagamento, recebeu uma parte, ou nao respondeu.
   - tipo: payment.not_completed
     versao: 1
@@ -164,6 +177,12 @@ subscriptions:
     versao: 1
     notifica:
       - dono
+  # KAM-475: a conversa mudou de maos, ou um aviso ficou por dar. Sem `notifica`: nao avisam
+  # ninguem por si, e a vertical trata os avisos que guardou (`eventos/guardados.py`).
+  - tipo: conversation.mode_changed
+    versao: 3
+  - tipo: conversation.notice_held
+    versao: 1
 models:
   router: kamba-router
   chat: kamba-chat

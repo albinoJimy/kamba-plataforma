@@ -210,6 +210,20 @@ class PayloadConversationModeChangedV3(TypedDict):
     modo: str
 
 
+class PayloadConversationNoticeHeld(TypedDict):
+    """Payload de `conversation.notice_held` v1."""
+    thread_id: str
+    conversation_id: str
+    contact_id: str
+
+
+class PayloadConversationNoticeHeldV2(TypedDict):
+    """Payload de `conversation.notice_held` v2."""
+    thread_id: str
+    conversation_id: str
+    contact_id: str
+
+
 class PayloadOrderCancelled(TypedDict):
     """Payload de `order.cancelled` v1."""
     order_id: str
@@ -274,6 +288,14 @@ class PayloadOrderExceptionV2(TypedDict):
     evento_pagamento_id: str
 
 
+class PayloadOrderExceptionV3(TypedDict):
+    """Payload de `order.exception` v3."""
+    order_id: str
+    excepcao: str
+    evento_pagamento_id: NotRequired[str]
+    falta_id: NotRequired[str]
+
+
 class PayloadOrderExpired(TypedDict):
     """Payload de `order.expired` v1."""
     order_id: str
@@ -312,6 +334,20 @@ class PayloadOrderPaymentMethodChangedV2(TypedDict):
     """Payload de `order.payment_method_changed` v2."""
     order_id: str
     meio: str
+
+
+class PayloadOrderPreparationChanged(TypedDict):
+    """Payload de `order.preparation_changed` v1."""
+    order_id: str
+    preparacao: str
+    causa: str
+
+
+class PayloadOrderPreparationChangedV2(TypedDict):
+    """Payload de `order.preparation_changed` v2."""
+    order_id: str
+    preparacao: str
+    causa: str
 
 
 class PayloadOrderRefundRequested(TypedDict):
@@ -926,6 +962,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             },
         },
     },
+    "conversation.notice_held": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['contact_id', 'conversation_id', 'thread_id'],
+                "permitidos": ['contact_id', 'conversation_id', 'thread_id'],
+            },
+            2: {
+                "obrigatorios": ['contact_id', 'conversation_id', 'thread_id'],
+                "permitidos": ['contact_id', 'conversation_id', 'thread_id'],
+            },
+        },
+    },
     "order.cancelled": {
         "versoes": [1, 2],
         "formas": {
@@ -966,7 +1015,7 @@ CATALOGO: dict[str, dict[str, object]] = {
         },
     },
     "order.exception": {
-        "versoes": [1, 2],
+        "versoes": [1, 2, 3],
         "formas": {
             1: {
                 "obrigatorios": ['evento_pagamento_id', 'excepcao', 'order_id'],
@@ -975,6 +1024,10 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['evento_pagamento_id', 'excepcao', 'order_id'],
                 "permitidos": ['evento_pagamento_id', 'excepcao', 'order_id'],
+            },
+            3: {
+                "obrigatorios": ['excepcao', 'order_id'],
+                "permitidos": ['evento_pagamento_id', 'excepcao', 'falta_id', 'order_id'],
             },
         },
     },
@@ -1014,6 +1067,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['meio', 'order_id'],
                 "permitidos": ['meio', 'order_id'],
+            },
+        },
+    },
+    "order.preparation_changed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['causa', 'order_id', 'preparacao'],
+                "permitidos": ['causa', 'order_id', 'preparacao'],
+            },
+            2: {
+                "obrigatorios": ['causa', 'order_id', 'preparacao'],
+                "permitidos": ['causa', 'order_id', 'preparacao'],
             },
         },
     },

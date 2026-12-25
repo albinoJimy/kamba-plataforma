@@ -611,6 +611,11 @@ export const INVENTARIO: readonly Entrada[] = [
       "Ficticio, do intervalo +244 999 (KAM-397)",
   },
   {
+    ficheiro: "services/agr/tests/test_preparacao_da_encomenda.py",
+    ocorrencias: 2,
+    razao: "o contacto publico da loja no aviso de encomenda pronta. Ficticio, do intervalo +244 999 (KAM-406)",
+  },
+  {
     ficheiro: "services/com/tests/levantamento.test.ts",
     ocorrencias: 3,
     razao:
@@ -646,16 +651,16 @@ export const INVENTARIO: readonly Entrada[] = [
   },
   {
     ficheiro: "db/tests_entrada/test_dados_do_cliente.py",
-    ocorrencias: 1,
+    ocorrencias: 2,
     razao:
-      "o segundo contacto de fora de Angola, que tem de sair mascarado na ficha e nunca em claro. " +
+      "o segundo contacto de fora de Angola, que tem de sair mascarado na ficha, e o numero que o dono pede por inteiro. " +
       "Ficticio, de algarismos seguidos (KAM-394)",
   },
   {
     ficheiro: "services/onboarding-web/tests/painel.test.ts",
-    ocorrencias: 1,
+    ocorrencias: 7,
     razao:
-      "um numero por mascarar na resposta da ficha, que o painel tem de recusar. " +
+      "um numero por mascarar na resposta da ficha, que o painel tem de recusar, e os que o dono pede por inteiro. " +
       "Ficticio, do intervalo +244 999 (KAM-394)",
   },
 ];

@@ -55,8 +55,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0120"
-down_revision = "0119"
+revision = "0125"
+down_revision = "0124"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao chama as funcoes nem escreve a decisao nova.

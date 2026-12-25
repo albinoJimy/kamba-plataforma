@@ -23,7 +23,9 @@ import type { OperacoesDosClientes } from "../src/clientes/index.ts";
 import type { OperacoesDasDevolucoes } from "../src/devolucoes/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import type { OperacoesDasZonas } from "../src/entregas/index.ts";
+import type { OperacoesDasMoradas } from "../src/moradas/index.ts";
 import type { OperacoesDosPontos } from "../src/levantamento/index.ts";
+import type { OperacoesDaPreparacao } from "../src/preparacao/index.ts";
 import { erro } from "../src/port/index.ts";
 import { Logger } from "@kamba/core-ts/logger";
 
@@ -97,6 +99,11 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/customer-details", "clientes.falta", { contact_id: UUID }],
   ["/internal/save-customer-detail", "clientes.guardar", { contact_id: UUID, campo: "nome", resposta: "dado", valor: "Ana" }],
   ["/internal/delete-customer-details", "clientes.apagar", { contact_id: UUID, so_observacoes: false }],
+  ["/internal/preparations", "preparacao.listar", {}],
+  ["/internal/report-missing-item", "preparacao.registarFalta", { order_id: UUID, linhas: [{ sku: "s", qty: 1 }] }],
+  ["/internal/resolve-missing-item", "preparacao.fecharFalta", { falta_id: UUID }],
+  ["/internal/save-delivery-address", "moradas.guardar", { contact_id: UUID, zona_id: UUID }],
+  ["/internal/order-address", "moradaDaEncomenda", { order_id: UUID }],
 ];
 
 /** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
@@ -123,6 +130,8 @@ function montar() {
     devolucoes: duplo("devolucoes.") as OperacoesDasDevolucoes,
     carrinhos: duplo("carrinhos.") as OperacoesDosCarrinhos,
     clientes: duplo("clientes.") as OperacoesDosClientes,
+    preparacao: duplo("preparacao.") as OperacoesDaPreparacao,
+    moradas: duplo("moradas.") as OperacoesDasMoradas,
   };
   return { aplicacao: createApp(log, api), chamadas };
 }

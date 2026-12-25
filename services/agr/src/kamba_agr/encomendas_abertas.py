@@ -45,6 +45,8 @@ class EncomendaAberta:
     cobranca_vencida: bool = False
     #: KAM-403. Em que ponto esta o pagamento que ainda nao fechou, so com a flag dele.
     pagamento: PagamentoPorConcluir | None = None
+    #: KAM-406. Em que ponto esta a preparacao, a parte do `estado`. `None` se nao comecou.
+    preparacao: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +68,7 @@ def _encomenda(linha: Any, contact_id: str, *, incompletos: bool) -> EncomendaAb
         raise EncomendasPorLer("linha_ilegivel")
     total = linha.get("totalMinor")
     em_digitos = isinstance(total, str) and total.isascii() and total.isdigit()
+    preparacao = linha.get("preparacao")
     pagamento = pagamento_por_concluir.ler(linha.get("pagamento")) if incompletos else None
     # Uma recusa ou um silencio da loja dao mais um dia ao cliente: o prazo que conta e esse.
     ainda = pagamento is not None and pagamento.por_tentar(datetime.datetime.now(datetime.UTC))
@@ -74,6 +77,7 @@ def _encomenda(linha: Any, contact_id: str, *, incompletos: bool) -> EncomendaAb
         total_minor=int(total) if em_digitos and linha.get("currency") == "AOA" else None,
         cobranca_vencida=linha.get("cobrancaVencida") is True and not ainda,
         pagamento=pagamento,
+        preparacao=preparacao if isinstance(preparacao, str) else None,
     )
 
 

@@ -70,7 +70,7 @@ class TestVersaoDaRecusa(unittest.TestCase):
         alembic_ok("upgrade", "head")
 
     def test_sobe_para_3_desce_para_1_e_volta_so_nesta_linha(self) -> None:
-        # Desce ate ela: as revisoes de cima tambem trazem subscricoes (KAM-403).
+        # Desce ate ela: as revisoes de cima tambem trazem subscricoes (KAM-406, KAM-403).
         alembic_ok("downgrade", REVISAO)
         depois = _subscricoes()
         self.assertTrue({(*linha, True) for linha in LINHAS} <= depois)

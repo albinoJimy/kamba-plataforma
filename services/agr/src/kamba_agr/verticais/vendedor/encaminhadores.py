@@ -40,13 +40,15 @@ from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...saida import (
-    PREFIXO_DO_RESTO,
-    PREFIXO_DA_FORMA,
+    PREFIXO_DA_ZONA,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_RETOMAR,
     PREFIXO_DE_TENTAR,
+    PREFIXO_DO_BAIRRO,
     PREFIXO_DO_MEIO,
+    PREFIXO_DO_MODO,
+    PREFIXO_DO_RESTO,
 )
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...validador.render import PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO
@@ -59,6 +61,7 @@ from .arestas import (
     VEREDICTOS_DE_GUARDA,
 )
 from .cancelamento import diz_qual_cancelar
+from .entrega import ja_respondeu
 from .degradado import intencoes
 from .leitura import _texto_do_turno, nao_quer_cancelar, pediu_cancelamento
 from .textos import BOTAO_CANCELAR
@@ -180,13 +183,15 @@ def r_intent(estado: dict[str, Any]) -> str:
             PREFIXO_DE_RETOMAR,
             PREFIXO_DA_FORMA,
             PREFIXO_DO_MEIO,
+            PREFIXO_DA_FALTA,
             PREFIXO_DE_TENTAR,
             PREFIXO_DO_RESTO,
             PREFIXO_DE_OUTRO_MEIO,
         )
     ):
         # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido. Desde o KAM-400,
-        # mudar o meio de um pedido ja registado e do mesmo no.
+        # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que
+        # fazer com um artigo em falta.
         return "pay"
     if (
         estado.get("degradado")
@@ -218,13 +223,21 @@ def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:
         or estado.get("escolha_do_turno")
         # KAM-394: apagar os dados do cliente nao precisa de modelo.
         or estado.get("apagar_dados")
+        or ja_respondeu(estado)
     ):
         # As opcoes a mostrar outra vez (KAM-458) tambem nao precisam de modelo.
         return True
     return intencao in intencoes.DE_CATALOGO and (
         _opcao_do_turno(estado) is not None
         or _botao_do_turno(estado).startswith(
-            (PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO, PREFIXO_DE_MAIS)
+            (
+                PREFIXO_DO_CARRINHO,
+                PREFIXO_DO_PONTO,
+                PREFIXO_DE_MAIS,
+                PREFIXO_DO_MODO,
+                PREFIXO_DA_ZONA,
+                PREFIXO_DO_BAIRRO,
+            )
         )
     )
 
