@@ -1512,20 +1512,36 @@ dicionário §3.114); quem diz em que ponto está é a `platform.cobranca_situac
 - **O dono pode dizer «não recebi»**, sozinho se só há um pagamento à espera, ou com o número do pedido
   (`tls/pagamentos_incompletos.py`). «Ainda não recebi» não recusa nada. A cobrança volta a por pagar e o cliente sabe.
 - **Um valor diferente, dito uma vez, é engano; dito outra vez, é verdade.** Abaixo do que falta fica em parte; acima, paga e abre
-  um caso de devolução do que sobra (KAM-404). O dono nunca ouve o total nem o que falta: o valor que escreve é a prova de que o viu.
+  um caso de devolução do que sobra (KAM-404). O valor da última parte, escrito outra vez sem o cliente dizer que pagou, também se
+  repete: pode ser o dono a insistir, e não a segunda metade. O dono nunca ouve o total nem o que falta: o valor que escreve é a prova de que o viu.
 - **A loja que não responde em 23 horas** devolve a cobrança a por pagar. São 23 e não 24 porque a janela do WhatsApp do cliente
-  fecha às 24, e o aviso ainda tem de sair.
+  fecha às 24, e o aviso ainda tem de sair. A loja que responda tarde ainda pode dizer o valor, ou que não recebeu.
 - **O cliente recebe um aviso com o que pode fazer** (`payment.not_completed`, `pagamento_por_concluir.py`): «Tentar outra vez»
   e «Outro meio» num recusado, «Pagar o que falta» num parcial, «Já paguei» quando a loja não respondeu, e sempre o colega. Os
   números são os da leitura no COM, e um aviso que já não é verdade não sai. «Outro meio» só com outro activo, e nunca depois de a
   loja ter recebido uma parte.
-- **Quem pergunta pelo pedido ouve o mesmo**, com os mesmos botões; antes de a loja responder, ouve que o pagamento está em
-  processamento (R-165). Num pedido que expirou não há «Tentar outra vez»: há o «Refazer pedido», e se a loja já tinha recebido
-  uma parte diz-se que a vai devolver.
+- **Com a conversa num colega, no dono ou em pausa, o aviso fica guardado** (KAM-475) e sai na volta, se ainda for verdade. É um
+  assunto à parte, como a referência: um «em preparação» do mesmo pedido não o cala, porque nenhum outro diz quanto falta.
+- **Quem pergunta pelo pedido ouve o mesmo**, com os mesmos botões; antes de o cliente dizer que pagou, ouve que o escreva,
+  e depois que o pagamento está em processamento (R-165). Num pedido que expirou não há «Tentar outra vez»: há o «Refazer pedido», e se a loja já tinha recebido
+  uma parte diz-se que a vai devolver. «Já paguei» nesse pedido fica registado, com o colega ao lado, em vez de propor outra compra.
 
-**Limites:** o aviso só sai com a janela aberta, porque não há *template* para ele; fechada, fica na fila de mortos, com alerta.
-Um valor acima do dobro do total nunca se aceita. Dois recebimentos em parte seguidos podem dar dois avisos iguais, com os números
-do segundo. O pagamento em parte por referência é do KAM-405.
+**Limites:** o aviso só sai com a janela aberta, porque não há *template* para ele; fechada, o cliente fica «por avisar» no painel
+e o evento na fila de mortos, com alerta. É o caso provável de uma parte recebida em numerário dias depois do pedido. Um valor acima do
+dobro do total nunca se aceita. Dois recebimentos em parte seguidos podem dar dois avisos iguais, com os números do segundo. O dono
+não anula uma parte que registou: trata-a com o cliente, e uma linha do extracto do banco igual a essa parte não se associa a ela
+(KAM-404). Um pagamento à espera da segunda pessoa, ou retido por um tecto, não tem prazo (KAM-433). «Quanto falta?» sem falar do
+pedido segue para o catálogo. O pagamento em parte por referência é do KAM-405.
+
+**Antes de desligar a flag**, concluir os pagamentos que só estas funções sabem fechar. A descida da migração recusa enquanto os houver:
+
+```sql
+SELECT c.tenant_id, c.order_id, c.estado FROM platform.payment_charges c
+ WHERE c.provider = 'manual' AND c.estado IN ('emitida', 'pendente_confirmacao')
+   AND EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.fase = 'confirmacao')
+   AND (EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.decisao = 'parcial')
+        OR NOT EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.fase = 'declaracao_cliente'));
+```
 
 **A segunda pessoa (KAM-433, atrás de `KAMBA_SEGUNDA_PESSOA`, desligada; liga-se com a `COM_SEGUNDA_PESSOA` do `com`).** Acima do
 limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`):

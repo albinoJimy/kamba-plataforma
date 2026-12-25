@@ -123,7 +123,8 @@ def o_que_a_loja_nao_recebeu(cliente):
 
 def o_que_a_loja_recebeu_em_parte(cliente, vista):
     cobranca, total = vista[3], int(vista[5])
-    parte = total // 200 * 100
+    # Um terco, e nao metade: um valor igual ao da ultima parte pede outra vez confirmacao.
+    parte = total // 300 * 100
     falta = total - parte
     dado = receber(cobranca, parte, "parte-1")
     exigir("um valor a menos, uma vez", dado == [["emitida", "rejeita", "valor_nao_bate"]], "nao foi tratado como engano",

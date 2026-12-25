@@ -699,7 +699,7 @@ textos:
   - id: evento_pagamento_recusado
     linhas:
       - "A loja diz que não recebeu o pagamento do pedido {numero_publico}."
-      - "Se já pagou, confirme no seu banco se o dinheiro saiu, e fale com um colega da loja. Se não saiu, pode pagar até {prazo}, sem fazer outro pedido."
+      - "Se já pagou, confirme se o dinheiro saiu mesmo, e fale com um colega da loja. Se não, pode pagar até {prazo}, sem fazer outro pedido."
     accao_seguinte: "tentar outra vez no botão, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_POR_CONCLUIR.recusado"
@@ -736,8 +736,14 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTO_DO_RECEBIDO_DO_EXPIRADO"
 
+  - id: evento_expirado_quem_ja_pagou
+    texto: "Se já pagou, escreva «já paguei» antes de fazer outro pedido."
+    accao_seguinte: "escrever «já paguei», ou refazer o pedido"
+    copias:
+      - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTO_DE_QUEM_JA_PAGOU"
+
   - id: vendedor_consulta_pagamento_recusado
-    texto: "A loja diz que não recebeu o pagamento deste pedido. Se já pagou, confirme no seu banco se o dinheiro saiu, e fale com um colega da loja. Se não saiu, pode tentar outra vez."
+    texto: "A loja diz que não recebeu o pagamento deste pedido. Se já pagou, confirme se o dinheiro saiu mesmo, e fale com um colega da loja. Se não, pode tentar outra vez."
     accao_seguinte: "tentar outra vez no botão, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_NA_CONSULTA.recusado"
@@ -755,8 +761,8 @@ textos:
       - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_NA_CONSULTA.parcial"
 
   - id: vendedor_consulta_em_processamento
-    texto: "O pedido ainda está à espera do pagamento. Se já pagou, o pagamento está em processamento, e aviso aqui quando a loja o confirmar."
-    accao_seguinte: "esperar pelo aviso, ou tocar em «Ver como pagar»"
+    texto: "O pedido ainda está à espera do pagamento. Se já pagou, escreva «já paguei»: o pagamento fica em processamento, e aviso aqui quando houver resposta."
+    accao_seguinte: "escrever «já paguei», ou tocar em «Ver como pagar»"
     copias:
       - "services/agr/src/kamba_agr/pagamento_por_concluir.py#TEXTOS_EM_CURSO.em_processamento"
 
