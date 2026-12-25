@@ -586,6 +586,14 @@ class TestOQueSoORepositorioPodeAfirmar(unittest.TestCase):
             sorted(mutacoes.SUITES_DE_TOOLS), sorted(mutacoes.COPIA_DE_TOOLS)
         )
 
+    def test_toda_a_bateria_do_agr_esta_numa_das_listas(self) -> None:
+        """KAM-143: uma bateria esquecida fora do `MODULOS_DO_AGR_UNIT` deixava vivas as mutacoes dela."""
+        corre, fora = set(mutacoes.MODULOS_DO_AGR_UNIT), set(mutacoes.FORA_DO_AGR_UNIT)
+        ha = {f.stem for f in (mutacoes.RAIZ / "services" / "agr" / "tests").glob("test_*.py")}
+        self.assertEqual(corre & fora, set())
+        self.assertEqual(ha - corre - fora, set(), "por decidir: a prova por mutacao corre-as ou nao?")
+        self.assertEqual((corre | fora) - ha, set(), "ja nao existem")
+
     def test_toda_a_suite_de_base_de_dados_e_invocada_por_um_gate(self) -> None:
         """Uma suite declarada e **corrivel**; uma suite invocada e **corrida**.
 
