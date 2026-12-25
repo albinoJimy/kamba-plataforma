@@ -1666,7 +1666,7 @@ que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o av
 **Cancelar uma encomenda (KAM-399).** Sem flag no AGR: a leitura das encomendas traz o campo `cancelamento` só com a
 `COM_CANCELAMENTO` ligada no COM, e sem ele ficam as respostas do KAM-460.
 
-- **«Cancelar» pergunta antes.** Com uma encomenda, a pergunta leva a referência, o total, «Sim, cancelar» e «Manter encomenda». Com
+- **«Cancelar» pergunta antes.** Com uma encomenda, a pergunta leva a referência, o total, «Sim, cancelar» e «Manter pedido». Com
   várias, escolhe-se numa lista e a pergunta vem a seguir. Uma já paga pergunta se quer pedir à loja.
 - **Só o «Sim, cancelar» cancela**, tocado ou respondido por escrito («sim», «quero», «confirmo»). O escrito só vale se a pergunta
   ainda for a última mensagem que o cliente recebeu, lida da `agent_replies` (`opcoes_abertas.leitor_da_ultima_resposta`). Se

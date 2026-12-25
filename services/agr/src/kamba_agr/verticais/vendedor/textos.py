@@ -353,8 +353,8 @@ TEXTOS_DE_CANCELAR_A_ENCOMENDA: Final = {
         "não tiver resposta, escreva-me ou fale com um colega da loja."
     ),
     "reembolso": (
-        "O pedido {pedido} ficou cancelado. A loja já sabe que lhe tem de devolver o dinheiro. "
-        "Para saber quando, pode falar com um colega da loja."
+        "O pedido {pedido} ficou cancelado. Para tratar da devolução do dinheiro, "
+        "fale com um colega da loja."
     ),
     "ja_pedido": (
         "A loja já tem o seu pedido para cancelar o {pedido}, e ainda não respondeu. Pode também "

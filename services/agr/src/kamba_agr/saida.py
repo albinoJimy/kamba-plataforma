@@ -363,7 +363,7 @@ def dia_do_id(identificador: str) -> tuple[str, str, str] | None:
 TITULOS_POR_PREFIXO: Final = {
     # KAM-399, *proposta*. O mais comprido primeiro.
     PREFIXO_DO_SIM: "Sim, cancelar",
-    PREFIXO_DE_MANTER_ENCOMENDA: "Manter encomenda",
+    PREFIXO_DE_MANTER_ENCOMENDA: "Manter pedido",
     PREFIXO_DE_DESISTIR: "Cancelar pedido",
     # KAM-388, *proposta*: o `PREFIXO_DE_COMPRAR` e o `PREFIXO_DE_DETALHES`.
     "art:comprar:": "Comprar",

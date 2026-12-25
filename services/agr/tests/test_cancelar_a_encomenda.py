@@ -112,7 +112,7 @@ class TestUma(Cancelar):
         self.com.registar(A)
         self.conversa.turno("quero cancelar a minha encomenda")
         self.assertPergunta()
-        self.assertEqual([titulo_do_botao(b) for b in self.ultima[1]], ["Sim, cancelar", "Manter encomenda"])
+        self.assertEqual([titulo_do_botao(b) for b in self.ultima[1]], ["Sim, cancelar", "Manter pedido"])
         final = self.conversa.turno(botao=SIM)
         self.assertEqual(self.ultima, (TEXTOS["cancelada"].format(pedido=A), ()))
         self.assertEqual(self.com.canceladas, [A])
@@ -200,7 +200,7 @@ class TestUma(Cancelar):
                 self.assertPergunta()
 
     def test_o_nao_escrito_mantem(self) -> None:
-        for texto in ("não", "Manter encomenda", "deixe estar", "não quero cancelar", "não, obrigado", "quero manter"):
+        for texto in ("não", "Manter pedido", "deixe estar", "não quero cancelar", "não, obrigado", "quero manter"):
             with self.subTest(texto):
                 self.setUp()
                 self.com.registar(A)

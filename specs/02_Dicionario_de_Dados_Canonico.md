@@ -6315,7 +6315,7 @@ entrega nem reconhece uma repetição, e onde guarda os dados é NÃO VERIFICADO
 | Causas do cancelamento | `cliente_desiste`, `cancelamento_aceite`, `cancelamento_pela_regra` | — | *proposta*, na `causa` do `order_state_log`. A primeira é também o `motivo` do `order.cancelled`, e é por ela que a loja é avisada |
 | Excepções do cancelamento | `order.exception` com `excepcao` ∈ {`cancelamento_pedido`, `cancelamento_pela_regra`, `cancelamento_aceite`, `cancelamento_recusado`} e `cancelamento_id` | — | *proposta*. Contrato `v4`. As duas primeiras são avisos ao dono, as outras duas ao cliente |
 | Rota da decisão no painel | `POST /painel/encomendas/:id/cancelamento` | — | *proposta*. O `:id` é o da encomenda. Na métrica, `cancelamento_decidir` |
-| Botões do cancelamento | `desistir:{numero_publico}`, `desistir:sim:{numero_publico}`, `desistir:nao:{numero_publico}` | — | *proposta*. Escolher qual, «Sim, cancelar» e «Manter encomenda». Só o segundo cancela |
+| Botões do cancelamento | `desistir:{numero_publico}`, `desistir:sim:{numero_publico}`, `desistir:nao:{numero_publico}` | — | *proposta*. Escolher qual, «Sim, cancelar» e «Manter pedido». Só o segundo cancela |
 | Aviso de que se pode cancelar | `PEDIDO_POR_CANCELAR` | — | *proposta*, no `state.avisos`. Quem mudou só o carrinho ouve como se cancela a encomenda já registada |
 | Encomendas que se podem cancelar | `state.cancelamento_pedido.por_cancelar` | — | *proposta*. Número, total, quem cancela e o estado de cada uma lida ao «cancelar» |
 

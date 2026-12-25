@@ -4,7 +4,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2, a compra da `pagamento` e 
 de levantamento activo, que a `levantamento` deixa.
 
 1. a flag esta no `com` e no `onboarding-web`, e a loja tem um ponto activo;
-2. uma encomenda em numerario, ja pronta: «cancelar» pergunta com a referencia e o total, «Manter encomenda» nao muda nada,
+2. uma encomenda em numerario, ja pronta: «cancelar» pergunta com a referencia e o total, «Manter pedido» nao muda nada,
    e «Sim, cancelar» cancela-a, liberta a reserva, anula a cobranca e deixa o aviso a loja;
 3. o segundo toque em «Sim, cancelar» nao cancela outra vez;
 4. outra, paga por transferencia: o pedido vai a loja e a encomenda nao muda; a loja recusa e o cliente ouve-o;
@@ -63,7 +63,7 @@ def total_de(encomenda):
 def pedir_para_cancelar(rotulo, cliente, encomenda, numero, trecho):
     """Escreve "cancelar" e devolve a pergunta, que tem de vir com os dois botoes, a referencia e o total."""
     r = escrever(cliente, "cancelar")
-    exigir(rotulo, sorted(r["opcoes"]) == ["Manter encomenda", "Sim, cancelar"] and
+    exigir(rotulo, sorted(r["opcoes"]) == ["Manter pedido", "Sim, cancelar"] and
            all(t in r["texto"] for t in (numero, total_de(encomenda), trecho)),
            "nao perguntou com a referencia, o total e os dois botoes", reply_id=r["id"], opcoes=len(r["opcoes"]))
     return r
@@ -76,7 +76,7 @@ def por_pagar(cliente):
     antes, reservadas = como_esta(encomenda), reservas_vivas(encomenda)
     exigir("ha uma reserva", reservadas > 0, "a encomenda nao reservou stock", reservas=reservadas)
     r = pedir_para_cancelar("a pergunta", cliente, encomenda, numero, "n\u00e3o est\u00e1 pago")
-    r = tocar(cliente, r, "Manter encomenda")
+    r = tocar(cliente, r, "Manter pedido")
     exigir("manter nao muda nada", como_esta(encomenda) == antes and reservas_vivas(encomenda) == reservadas and
            numero in r["texto"], "a encomenda mudou", reply_id=r["id"], estados=como_esta(encomenda))
     r = pedir_para_cancelar("a pergunta outra vez", cliente, encomenda, numero, "n\u00e3o est\u00e1 pago")
