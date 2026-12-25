@@ -1667,13 +1667,13 @@ textos:
   # a `COM_CANCELAMENTO` em producao. Os avisos a loja (`TEXTOS_AO_DONO`) ficam fora, como os outros.
   - id: vendedor_cancelar_encomenda_confirmar
     texto: "Este pedido{valor} ainda não está pago. Se o cancelar, os artigos deixam de estar guardados para si. Quer cancelar o pedido {pedido}?"
-    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter encomenda», ou responder por escrito"
+    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter pedido», ou responder por escrito"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar"
 
   - id: vendedor_cancelar_encomenda_confirmar_paga
     texto: "Este pedido{valor} já está pago, e é a loja que decide se o cancela e lhe devolve o dinheiro. Quer pedir à loja que cancele o pedido {pedido}?"
-    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter encomenda», ou responder por escrito"
+    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter pedido», ou responder por escrito"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar_paga"
 
@@ -1708,8 +1708,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.pedido"
 
   - id: vendedor_cancelar_encomenda_reembolso
-    texto: "O pedido {pedido} ficou cancelado. A loja já sabe que lhe tem de devolver o dinheiro. Para saber quando, pode falar com um colega da loja."
-    accao_seguinte: "falar com um colega para saber quando recebe"
+    texto: "O pedido {pedido} ficou cancelado. Para tratar da devolução do dinheiro, fale com um colega da loja."
+    accao_seguinte: "falar com um colega para tratar da devolução"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.reembolso"
 
@@ -1787,9 +1787,9 @@ textos:
 
   - id: evento_cancelamento_aceite
     linhas:
-      - "A loja aceitou cancelar o seu pedido, e vai devolver-lhe o dinheiro."
+      - "A loja aceitou cancelar o seu pedido."
       - "Pedido: {pedido}"
-      - "Para saber quando, pode falar com um colega da loja."
+      - "Para tratar da devolução do dinheiro, fale com um colega da loja."
     accao_seguinte: "falar com um colega da loja"
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DA_DECISAO.cancelamento_aceite"
