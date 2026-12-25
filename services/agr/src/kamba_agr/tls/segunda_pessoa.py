@@ -150,17 +150,20 @@ SQL_PODE_DAR_A_SEGUNDA: Final = (
 _PRIMEIRA_DA_RONDA: Final = (
     "SELECT m.id, m.actor_contact_id, EXISTS (SELECT 1 FROM platform.manual_confirmations h "
     "WHERE h.tenant_id = m.tenant_id AND h.charge_id = m.charge_id AND h.decisao = 'retem' "
-    "AND h.criado_at >= m.criado_at) AS retida FROM platform.manual_confirmations m "
+    "AND h.criado_at >= m.criado_at) AS retida, m.valor_declarado_minor "
+    "FROM platform.manual_confirmations m "
     "WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id AND m.fase = 'confirmacao' "
     "AND m.decisao = 'exige_segunda' AND m.valor_bate "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations r "
     "WHERE r.tenant_id = m.tenant_id AND r.charge_id = m.charge_id "
     "AND ((r.fase = 'declaracao_cliente' AND r.criado_at > m.criado_at) "
-    "OR (r.motivo IN ('silencio_do_dono', 'nao_recebido') AND r.criado_at >= m.criado_at))) "
-    "ORDER BY m.criado_at, m.id LIMIT 1"
+    "OR ((r.decisao = 'parcial' OR r.motivo IN ('silencio_do_dono', 'nao_recebido')) "
+    "AND r.criado_at >= m.criado_at))) "
+    "ORDER BY m.criado_at DESC, m.id DESC LIMIT 1"
 )
 SQL_PRIMEIRA: Final = (
-    "SELECT p.id, p.actor_contact_id, p.retida FROM platform.payment_charges c "
+    "SELECT p.id, p.actor_contact_id, p.retida, p.valor_declarado_minor "
+    "FROM platform.payment_charges c "
     f"JOIN LATERAL ({_PRIMEIRA_DA_RONDA}) p ON true "
     "WHERE c.tenant_id = %s AND c.id = %s AND c.estado = 'pendente_confirmacao'"
 )
@@ -342,10 +345,12 @@ def pedir_a_segunda(
 # ----------------------------------------------------- a confirmacao do dono
 
 
-def _primeira(cursor: Any, tenant_id: str, charge_id: str) -> tuple[str, str, bool] | None:
+def _primeira(cursor: Any, tenant_id: str, charge_id: str) -> tuple[str, str, bool, int] | None:
     cursor.execute(SQL_PRIMEIRA, (tenant_id, charge_id))
     linha = cursor.fetchone()
-    return None if linha is None else (_texto(linha[0]), _texto(linha[1]), bool(linha[2]))
+    if linha is None:
+        return None
+    return _texto(linha[0]), _texto(linha[1]), bool(linha[2]), int(linha[3])
 
 
 def confirmar_pelo_dono(
@@ -365,12 +370,15 @@ def confirmar_pelo_dono(
 
     O dono que ja confirmou e escreve outra vez nao vai a base: a `manual_confirmar` rejeitava
     com `mesmo_confirmador` e o cliente tinha de dizer outra vez que pagou. Vale como insistir:
-    o aviso repete-se, no maximo uma vez por dia.
+    o aviso repete-se, no maximo uma vez por dia. Com `incompletos`, **outro valor** e uma
+    correccao, e vai: a base troca a primeira confirmacao, e continua a faltar outra pessoa.
     """
     registar = suprimido or (lambda _motivo: None)
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         dada = _primeira(cursor, tenant_id, pendente.charge_id)
-        if dada is not None and dada[1] == _texto(contact_id):
+        ja_disse = dada is not None and dada[1] == _texto(contact_id)
+        corrige = ja_disse and incompletos and not dada[2] and dada[3] != valor_minor
+        if ja_disse and not corrige:
             if dada[2] and not pendente.numerario:
                 return pm.Confirmacao("retem", None, pendente.numero_publico, True)
             decidida = pm.Confirmacao(

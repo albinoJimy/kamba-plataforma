@@ -651,6 +651,7 @@ def accoes_de(
     conversation_id: str | None,
     encomenda: LeituraDaEncomenda | None = None,
     outro_meio: bool = False,
+    refaz: bool = True,
 ) -> AccoesDoEvento:
     """O que **esta subscricao** faz com este evento, com a conversa ja lida.
 
@@ -702,11 +703,12 @@ def accoes_de(
             dono_por=dono_por,
             outro_meio=outro_meio,
         )
-    refazer = botoes_de_refazer(envelope.tipo, encomenda)
+    # O «Refazer pedido» e da flag do KAM-398, e a encomenda tambem se le com a do KAM-403.
+    refazer = botoes_de_refazer(envelope.tipo, encomenda) if refaz else ()
     texto = TEXTO_DO_EXPIRADO if refazer else (texto_do_pagamento(encomenda) or TEXTOS[par])
     if envelope.tipo in TIPOS_A_REFAZER and encomenda is not None:
-        recebido = pagamento_por_concluir.recebido_do_expirado(encomenda.pagamento)
-        texto = f"{texto}\n\n{recebido}" if recebido else texto
+        dinheiro = pagamento_por_concluir.dinheiro_do_expirado(encomenda.pagamento)
+        texto = f"{texto}\n\n{dinheiro}" if dinheiro else texto
     return AccoesDoEvento(
         cliente=Notificacao(
             contact_id=contact_id,

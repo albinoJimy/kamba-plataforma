@@ -1156,7 +1156,7 @@ class TestAEntregaQuandoVolta(_ComCursor):
         )
         self.assertEqual(pm.entregar_avisos(None, TENANT, DONO, AGORA), 2)
         self.assertEqual(
-            dict(cursor.executados)[pm.SQL_AVISOS_DO_DONO], (TENANT, DONO, pm.TIPO_DA_ACCAO, 10)
+            dict(cursor.executados)[pm.SQL_AVISOS_DO_DONO], (TENANT, DONO, pm.TIPO_DA_ACCAO, False, 10)
         )
         self.assertEqual(
             [chave for _texto, chave, _agora in self.avisos],

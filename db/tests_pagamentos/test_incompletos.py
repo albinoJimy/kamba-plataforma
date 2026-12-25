@@ -25,7 +25,7 @@ _COM = Path(__file__).resolve().parents[2] / "services" / "com" / "src"
 SQL_LISTAR = ConsultaDoTypeScript("SQL_LISTAR", _COM / "orders" / "consultas.ts")
 SQL_REFERENCIA = ConsultaDoTypeScript("SQL_REFERENCIA_DA_ENCOMENDA", _COM / "payments" / "referencia_ao_cliente.ts")
 SQL_MEIO = ConsultaDoTypeScript("SQL_MEIO_DA_ENCOMENDA", _COM / "meios" / "mudanca.ts")
-SQL_RECEBIDO = ConsultaDoTypeScript("SQL_RECEBIDO_DA_EXPIRADA", _COM / "payments" / "efeito.ts")
+SQL_RECEBIDO = ConsultaDoTypeScript("SQL_PARTES_DA_EXPIRADA", _COM / "payments" / "efeito.ts")
 
 
 class ComIncompletos(ComNumerario):
@@ -172,6 +172,37 @@ class TestOParcial(ComIncompletos):
         self.receber(self.cobranca, self.dono, VALOR - PARTE)
         self.confirmar(self.cursor, self.tenant)
 
+    def test_metade_dita_tres_vezes_nao_paga_a_outra_metade(self) -> None:
+        metade = VALOR // 2
+        self.assertEqual(self.duas_vezes(self.cobranca, self.dono, metade)[1], "parcial")
+        self.assertEqual(self.receber(self.cobranca, self.dono, metade)[:3], ("emitida", "rejeita", "valor_nao_bate"))
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual(self.situacao(self.cobranca), ("parcial", metade, VALOR - metade))
+        # Avisado, e a insistir: sao duas metades.
+        self.assertEqual(self.receber(self.cobranca, self.dono, metade)[:2], ("paga", "confirma"))
+        self.confirmar(self.cursor, self.tenant)
+
+    def test_a_segunda_metade_que_o_cliente_declarou_fecha_a_primeira(self) -> None:
+        metade = VALOR // 2
+        self.duas_vezes(self.cobranca, self.dono, metade)
+        self.declarar(self.cobranca, self.quem_comprou, "paguei o resto")
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual(self.receber(self.cobranca, self.dono, metade)[:2], ("paga", "confirma"))
+        self.confirmar(self.cursor, self.tenant)
+
+    def test_a_ordem_das_fases_e_a_de_quem_teve_a_tranca(self) -> None:
+        """Uma transaccao que comecou antes e esperou nao fica gravada antes das que passaram."""
+        espera = self.cursor_papel("app", self.tenant)
+        espera.execute("SELECT now()")
+        self.duas_vezes(self.cobranca, self.dono, PARTE)
+        self.receber(self.cobranca, self.dono, PARTE + 1, "depois", espera)
+        self.confirmar(espera, self.tenant)
+        self.cursor.execute(
+            "SELECT canal_msg_id FROM platform.manual_confirmations WHERE charge_id = %s "
+            "ORDER BY criado_at DESC LIMIT 1", (self.cobranca,)
+        )
+        self.assertEqual(self.cursor.fetchone()[0], "depois")
+
     def test_zero_nunca_e_uma_parte(self) -> None:
         self.assertEqual(self.duas_vezes(self.cobranca, self.dono, 0)[1:3], ("rejeita", "valor_nao_bate"))
 
@@ -211,7 +242,8 @@ class TestAcimaDoTotal(ComIncompletos):
 
     def test_mais_do_dobro_e_sempre_engano(self) -> None:
         self.assertEqual(
-            self.duas_vezes(self.cobranca, self.dono, VALOR * 2 + 1)[1:3], ("rejeita", "valor_nao_bate")
+            [self.receber(self.cobranca, self.dono, VALOR * 2 + 1)[1:3] for _ in range(2)],
+            [("rejeita", "valor_acima_do_dobro")] * 2,
         )
 
 
@@ -227,6 +259,29 @@ class TestDuasPessoas(ComIncompletos):
             self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA + PARTE)[:2], ("paga", "confirma")
         )
         self.assertEqual([a["valor_minor"] for a in self.avisos("order.refund_requested")], [PARTE])
+        self.confirmar(self.cursor, self.tenant)
+
+    def test_quem_se_enganou_na_primeira_corrige_e_falta_sempre_outra_pessoa(self) -> None:
+        cobranca, _ = self.em_numerario(ACIMA_DA_DUPLA)
+        self.assertEqual(self.duas_vezes(cobranca, self.dono, ACIMA_DA_DUPLA + PARTE)[1], "exige_segunda")
+        self.assertEqual(self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)[1], "exige_segunda")
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual(self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)[1:3], ("rejeita", "mesmo_confirmador"))
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[:2], ("paga", "confirma"))
+        self.assertEqual(self.avisos("order.refund_requested"), [])
+        self.confirmar(self.cursor, self.tenant)
+
+    def test_uma_parte_fecha_a_primeira_aprovacao(self) -> None:
+        cobranca, _ = self.em_numerario(ACIMA_DA_DUPLA)
+        self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual(self.duas_vezes(cobranca, self.dono, PARTE)[1], "parcial")
+        self.assertEqual(self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)[1:3], ("rejeita", "valor_nao_bate"))
+        resto = ACIMA_DA_DUPLA - PARTE
+        self.assertEqual(self.receber(cobranca, self.dono, resto)[1], "exige_segunda")
+        self.confirmar(self.cursor, self.tenant)
+        self.assertEqual(self.receber(cobranca, self.segundo, resto)[:2], ("paga", "confirma"))
         self.confirmar(self.cursor, self.tenant)
 
     def test_uma_parte_so_precisa_de_uma_pessoa_e_o_fecho_de_duas(self) -> None:
@@ -299,6 +354,17 @@ class TestOSilencio(ComIncompletos):
         self.assertEqual(self.sem_resposta(self.cobranca)[1], False, "a segunda volta nao escreve")
         self.assertEqual(self.situacao(self.cobranca)[0], "sem_resposta")
         self.assertEqual([a["desfecho"] for a in self.avisos()], ["sem_resposta"])
+
+    def test_a_loja_que_responde_tarde_ainda_responde(self) -> None:
+        self.declarar(self.cobranca, self.quem_comprou, "paguei")
+        self.envelhecer(self.cobranca, 23)
+        self.assertEqual(self.sem_resposta(self.cobranca), (True, True))
+        self.assertEqual(self.recusar(self.cobranca, self.dono), (True, False))
+        self.assertEqual(self.situacao(self.cobranca)[0], "recusado")
+        self.assertEqual([a["desfecho"] for a in self.avisos()], ["sem_resposta", "recusado"])
+        self.assertEqual(self.recusar(self.cobranca, self.dono), (False, False), "ja nao ha o que recusar")
+        self.assertEqual(self.receber(self.cobranca, self.dono, VALOR)[:2], ("paga", "confirma"))
+        self.confirmar(self.cursor, self.tenant)
 
     def test_um_valor_errado_da_loja_nao_e_uma_resposta(self) -> None:
         self.declarar(self.cobranca, self.quem_comprou, "paguei")
@@ -418,6 +484,14 @@ class TestADescida(ComIncompletos):
         self.assertNotEqual(saida.returncode, 0)
         self.assertIn("parcial", saida.stdout + saida.stderr)
         self.semente.execute("DELETE FROM platform.manual_confirmations WHERE charge_id = %s", (self.cobranca,))
+        cobranca, _ = self.em_numerario(ACIMA_DA_DUPLA)
+        self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)
+        self.confirmar(self.cursor, self.tenant)
+        saida = alembic("downgrade", ANTES)
+        self.assertNotEqual(saida.returncode, 0)
+        self.assertIn("sem o cliente os ter declarado", saida.stdout + saida.stderr)
+        self.receber(cobranca, self.segundo, ACIMA_DA_DUPLA)
+        self.confirmar(self.cursor, self.tenant)
         for passo, destino in (("downgrade", ANTES), ("upgrade", "head")):
             saida = alembic(passo, destino)
             self.assertEqual(saida.returncode, 0, saida.stdout + saida.stderr)

@@ -962,6 +962,7 @@ class ConsumidorDeEventos:
                 conversation_id=None if conversa is None else conversa.id,
                 encomenda=encomenda,
                 outro_meio=outro_meio,
+                refaz=self._revisao,
             )
             if accoes.cliente is not None:
                 self._notificador.ao_cliente(

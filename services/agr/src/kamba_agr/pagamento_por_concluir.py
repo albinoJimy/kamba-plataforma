@@ -36,6 +36,7 @@ from .saida import (
 RECUSADO: Final = "recusado"
 SEM_RESPOSTA: Final = "sem_resposta"
 PARCIAL: Final = "parcial"
+EM_VERIFICACAO: Final = "em_verificacao"
 #: As que pedem ao cliente que faca alguma coisa. Sao tambem os `desfecho` do evento.
 A_TENTAR: Final = (RECUSADO, SEM_RESPOSTA, PARCIAL)
 
@@ -48,8 +49,8 @@ BOTAO_DO_COLEGA: Final = "falar_com_humano"
 TEXTOS_POR_CONCLUIR: Final = {
     "recusado": (
         "A loja diz que não recebeu o pagamento do pedido {numero_publico}.\n"
-        "Se já pagou, confirme no seu banco se o dinheiro saiu, e fale com um colega da loja. "
-        "Se não saiu, pode pagar até {prazo}, sem fazer outro pedido."
+        "Se já pagou, confirme se o dinheiro saiu mesmo, e fale com um colega da loja. "
+        "Se não, pode pagar até {prazo}, sem fazer outro pedido."
     ),
     "sem_resposta": (
         "A loja ainda não confirmou o pagamento do pedido {numero_publico}.\n"
@@ -69,8 +70,8 @@ TEXTO_DO_JA_RECEBIDO: Final = "\nA loja já tinha recebido {recebido}. Faltam {f
 #: e o bloco `text` do *renderer* nao leva algarismos.
 TEXTOS_NA_CONSULTA: Final = {
     "recusado": (
-        "A loja diz que não recebeu o pagamento deste pedido. Se já pagou, confirme no seu banco "
-        "se o dinheiro saiu, e fale com um colega da loja. Se não saiu, pode tentar outra vez."
+        "A loja diz que não recebeu o pagamento deste pedido. Se já pagou, confirme se o dinheiro "
+        "saiu mesmo, e fale com um colega da loja. Se não, pode tentar outra vez."
     ),
     "sem_resposta": (
         "A loja ainda não confirmou o pagamento deste pedido. Se já pagou, não pague outra vez: "
@@ -78,12 +79,13 @@ TEXTOS_NA_CONSULTA: Final = {
     ),
     "parcial": "A loja recebeu só uma parte do pagamento deste pedido.",
 }
-#: R-165: quem pergunta antes de a loja confirmar. O numero do pedido sai no bloco de cima.
+#: R-165: quem pergunta antes de a loja confirmar. Sem o «ja paguei» ninguem avisou a loja, e
+#: por isso pede-se: mandar esperar deixava o pedido expirar com o dinheiro pago. O numero do pedido sai no bloco de cima.
 TEXTOS_EM_CURSO: Final = {
     # A guarda de saida recusa «pagamento» perto de «confirmado» sem o pagamento feito.
     "em_processamento": (
-        "O pedido ainda está à espera do pagamento. Se já pagou, o pagamento está em "
-        "processamento, e aviso aqui quando a loja o confirmar."
+        "O pedido ainda está à espera do pagamento. Se já pagou, escreva «já paguei»: o pagamento "
+        "fica em processamento, e aviso aqui quando houver resposta."
     ),
     "em_verificacao": (
         "O pagamento deste pedido está em processamento: a loja ainda o está a confirmar. Aviso "
@@ -100,6 +102,11 @@ ROTULOS_POR_CONCLUIR: Final = {
 TEXTO_DO_RECEBIDO_DO_EXPIRADO: Final = (
     "A loja já tinha recebido {recebido} deste pedido, e ficou registado que tem de lhe devolver "
     "esse valor."
+)
+
+#: O mesmo aviso, a quem nao se registou nada recebido: pode ter pago sem o dizer.
+TEXTO_DE_QUEM_JA_PAGOU: Final = (
+    "Se já pagou, escreva «já paguei» antes de fazer outro pedido."
 )
 
 
@@ -152,12 +159,14 @@ def modelo_do_aviso(pagamento: PagamentoPorConcluir) -> str:
     return modelo + TEXTO_DO_JA_RECEBIDO if com_parte else modelo
 
 
-def recebido_do_expirado(pagamento: PagamentoPorConcluir | None) -> str | None:
-    """O que dizer do dinheiro que a loja ja tinha, ou `None` se nao recebeu nada."""
+def dinheiro_do_expirado(pagamento: PagamentoPorConcluir | None) -> str | None:
+    """O que dizer do dinheiro de um pedido que expirou, ou `None` sem a flag."""
     from .validador.normalizacao import kz_display
 
-    if pagamento is None or pagamento.recebido_minor <= 0:
+    if pagamento is None:
         return None
+    if pagamento.recebido_minor <= 0:
+        return TEXTO_DE_QUEM_JA_PAGOU
     return TEXTO_DO_RECEBIDO_DO_EXPIRADO.format(recebido=kz_display(pagamento.recebido_minor))
 
 

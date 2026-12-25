@@ -32,9 +32,11 @@ SQL_RECUSAR: Final = (
 
 _NUMERO: Final = r"[0-9A-HJKMNP-TV-Z]{8}"
 _RECUSA: Final = re.compile(
-    rf"(?:(?:o )?pedido )?(?:(?P<antes>{_NUMERO}) )?(?:eu )?NAO (?:RECEBI|ENTROU|CAIU)"
-    r"(?: (?:NADA|(?:O |ESSE |ESTE )?(?:DINHEIRO|VALOR|PAGAMENTO)))?"
-    rf"(?: (?:DO |DESSE |NO )?(?:PEDIDO )?(?P<depois>{_NUMERO}))?",
+    rf"(?:NAO )?(?:(?:O )?(?:PEDIDO )?(?:N ?[ºO]? )?(?P<antes>{_NUMERO}) |(?:O )?PEDIDO )?"
+    r"(?:EU )?NAO (?:RECEBI|ENTROU|CAIU)"
+    r"(?: (?:NADA|(?:O |A |ESSE |ESSA |ESTE |ESTA |NENHUM |NENHUMA )?"
+    r"(?:DINHEIRO|VALOR|PAGAMENTO|TRANSFERENCIA)(?: NENHUMA?)?))?"
+    rf"(?: (?:DO |DESSE |NO )?(?:PEDIDO )?(?P<depois>{_NUMERO}))?(?: OBRIGAD[OA])?",
     re.IGNORECASE,
 )
 
@@ -42,19 +44,27 @@ _RECUSA: Final = re.compile(
 #
 # *Proposta*, todos: o Armando aprova-os antes de a flag se ligar em producao.
 
+#: No fim da pergunta pelo valor: quem nao recebeu nao tem valor para escrever.
+OU_NAO_RECEBEU: Final = "Se não recebeu nada, escreva: não recebi."
+
 #: No fim do aviso ao dono de que o cliente diz que pagou.
 SE_NAO_RECEBEU: Final = "Se não recebeu nada, escreva: {numero_publico} não recebi."
 
 PARTE: Final = (
-    "Registei essa parte do pagamento do pedido {numero_publico}. O pedido ainda não está pago, "
-    "e o cliente vai saber quanto falta. Quando receber o resto, escreva o número do pedido e o "
-    "valor do resto."
+    "Registei essa parte do pagamento do pedido {numero_publico}, e o pedido ainda não está pago. "
+    "Digo ao cliente quanto falta, se a conversa dele comigo ainda estiver aberta. Quando receber "
+    "o resto, escreva o número do pedido e o valor do resto."
 )
 VALOR_NAO_BATE: Final = (
     "O valor não bate com o que falta pagar no pedido {numero_publico}, e nada mudou. Veja outra "
     "vez quanto recebeu.\n"
     "Se foi mesmo esse valor, escreva outra vez o número do pedido e o mesmo valor. Se não "
     "recebeu nada, escreva: {numero_publico} não recebi."
+)
+#: Acima do dobro do pedido nunca se aceita, e repetir nao muda nada.
+VALOR_ACIMA: Final = (
+    "O valor está muito acima do pedido {numero_publico}, e nada mudou. Se o cliente pagou mais "
+    "de um pedido junto, escreva o número de cada um com o valor dele."
 )
 #: Uma cobranca que ja fechou so se confirma pelo valor inteiro: insistir nao muda nada.
 VALOR_NAO_BATE_FORA_DO_PRAZO: Final = (
@@ -68,8 +78,9 @@ FORA_DO_PRAZO: Final = (
     "novo."
 )
 RECUSADO: Final = (
-    "Registei que não recebeu o pagamento do pedido {numero_publico}. O cliente vai saber, e "
-    "pode tentar outra vez. Se o dinheiro aparecer, escreva o número do pedido e o valor."
+    "Registei que não recebeu o pagamento do pedido {numero_publico}. Digo-o ao cliente, se a "
+    "conversa dele comigo ainda estiver aberta, e ele pode tentar outra vez. Se o dinheiro "
+    "aparecer, escreva o número do pedido e o valor."
 )
 NADA_A_RECUSAR: Final = (
     "O pedido {numero_publico} não está à espera da sua confirmação, e nada mudou."
@@ -105,7 +116,7 @@ def ler_recusa(texto: str) -> Recusa | None:
     sem_acentos = "".join(
         c for c in unicodedata.normalize("NFD", texto) if not unicodedata.combining(c)
     )
-    limpo = " ".join(re.sub(r"[.,:;!?=»«\"-]", " ", sem_acentos).split())
+    limpo = " ".join(re.sub(r"[.,:;!?=»«<>\"-]", " ", sem_acentos).split())
     achada = _RECUSA.fullmatch(limpo)
     if achada is None:
         return None
@@ -133,6 +144,8 @@ def frase(decisao: str, motivo: str | None, estado: str | None) -> str | None:
         return PARTE
     if motivo == "fora_do_prazo":
         return FORA_DO_PRAZO
+    if motivo == "valor_acima_do_dobro":
+        return VALOR_ACIMA
     if motivo == "valor_nao_bate":
         return VALOR_NAO_BATE_FORA_DO_PRAZO if estado == "expirada" else VALOR_NAO_BATE
     return None

@@ -182,6 +182,7 @@ def _receber() -> None:
           v_parcial_em timestamptz;
           v_falta     bigint;
           v_outra_vez boolean;
+          v_mesma_parte boolean;
           v_tardia    boolean;
           v_bate      boolean;
           v_decisao   text;
@@ -267,7 +268,8 @@ def _receber() -> None:
           END IF;
 
           -- A primeira aprovacao, so da ronda a correr: fecham a anterior uma declaracao
-          -- nova, a recusa da loja e o silencio dela.
+          -- nova, uma parte registada, a recusa da loja e o silencio dela. A ultima, porque quem
+          -- a deu pode te-la corrigido.
           SELECT m.* INTO v_primeira
             FROM platform.manual_confirmations m
             WHERE m.charge_id = p_charge_id AND m.fase = 'confirmacao'
@@ -276,9 +278,16 @@ def _receber() -> None:
                 SELECT 1 FROM platform.manual_confirmations r
                  WHERE r.charge_id = p_charge_id
                    AND ((r.fase = 'declaracao_cliente' AND r.criado_at > m.criado_at)
-                        OR (r.motivo IN ('silencio_do_dono', 'nao_recebido')
+                        OR ((r.decisao = 'parcial'
+                             OR r.motivo IN ('silencio_do_dono', 'nao_recebido'))
                             AND r.criado_at >= m.criado_at)))
-            ORDER BY m.criado_at, m.id LIMIT 1;
+            ORDER BY m.criado_at DESC, m.id DESC LIMIT 1;
+          -- Quem deu a primeira e escreve outro valor corrige-se: decide-se de novo, e continua
+          -- a faltar outra pessoa.
+          IF v_primeira.actor_contact_id = p_actor_contact_id
+             AND p_valor_declarado_minor <> v_primeira.valor_declarado_minor THEN
+            v_primeira := NULL;
+          END IF;
 
           -- O mesmo valor, da mesma pessoa, que ja tinha sido recusado por nao bater.
           SELECT EXISTS (
@@ -290,9 +299,23 @@ def _receber() -> None:
                AND m.criado_at > now() - interval '24 hours'
                AND m.criado_at > coalesce(v_parcial_em, '-infinity'))
             INTO v_outra_vez;
+          -- O valor da ultima parte, sem o cliente ter dito que pagou mais: pode ser insistencia, e
+          -- com metade paga era tambem o que falta. Pede-se outra vez, como a um engano.
+          SELECT EXISTS (
+            SELECT 1 FROM platform.manual_confirmations m
+             WHERE m.charge_id = p_charge_id AND m.decisao = 'parcial'
+               AND m.criado_at = v_parcial_em
+               AND m.valor_declarado_minor = p_valor_declarado_minor)
+            AND NOT EXISTS (
+            SELECT 1 FROM platform.manual_confirmations d
+             WHERE d.charge_id = p_charge_id AND d.fase = 'declaracao_cliente'
+               AND d.criado_at > v_parcial_em)
+            INTO v_mesma_parte;
 
           IF v_primeira.id IS NOT NULL THEN
             v_bate := p_valor_declarado_minor = v_primeira.valor_declarado_minor;
+          ELSIF v_mesma_parte AND NOT v_outra_vez THEN
+            v_bate := false;
           ELSE
             v_bate := p_valor_declarado_minor = v_falta
               OR (NOT v_tardia AND v_outra_vez AND p_valor_declarado_minor > v_falta
@@ -318,7 +341,13 @@ def _receber() -> None:
                 AND p_valor_declarado_minor > 0 AND p_valor_declarado_minor < v_falta THEN
             v_decisao := 'parcial';
           ELSIF NOT v_bate THEN
-            v_decisao := 'rejeita'; v_motivo := 'valor_nao_bate';
+            v_decisao := 'rejeita';
+            -- Acima do dobro nunca se aceita, e insistir nao muda nada: diz-se ao dono.
+            v_motivo := CASE
+              WHEN v_primeira.id IS NULL AND NOT v_tardia
+                   AND v_recebido + p_valor_declarado_minor > 2 * v_charge.amount_minor
+                THEN 'valor_acima_do_dobro'
+              ELSE 'valor_nao_bate' END;
           ELSE
             SELECT * INTO v_janela FROM platform.manual_janela(
               v_charge.tenant_id, v_cliente, now());
@@ -361,10 +390,13 @@ def _receber() -> None:
 
           INSERT INTO platform.manual_confirmations (
               tenant_id, charge_id, fase, actor_contact_id, canal_msg_id,
-              valor_declarado_minor, valor_bate, motivo, decisao)
+              valor_declarado_minor, valor_bate, motivo, decisao, criado_at)
             VALUES (
               v_charge.tenant_id, p_charge_id, v_fase, p_actor_contact_id,
-              p_canal_msg_id, p_valor_declarado_minor, v_bate, v_motivo, v_decisao)
+              p_canal_msg_id, p_valor_declarado_minor, v_bate, v_motivo, v_decisao,
+              -- O `now()` e o inicio da transaccao, que pode ter esperado pela tranca: a ordem das
+              -- fases e a de quem a teve.
+              clock_timestamp())
             RETURNING id INTO v_id;
 
           IF v_decisao = 'retem' THEN
@@ -496,6 +528,7 @@ def _recusar() -> None:
           v_charge  platform.payment_charges;
           v_cliente uuid;
           v_id      uuid;
+          v_em_silencio boolean;
         BEGIN
           IF p_actor_contact_id IS NULL OR p_canal_msg_id IS NULL THEN
             RAISE EXCEPTION
@@ -519,8 +552,12 @@ def _recusar() -> None:
           END IF;
           SELECT o.contact_id INTO v_cliente FROM platform.orders_mirror o
             WHERE o.tenant_id = v_charge.tenant_id AND o.id = v_charge.order_id;
-          -- So ha o que recusar quando alguem disse que pagou; e quem recusa e quem confirma.
-          IF v_charge.estado <> 'pendente_confirmacao'
+          -- So ha o que recusar quando alguem disse que pagou, e a loja pode responder tarde; e
+          -- quem recusa e quem confirma.
+          v_em_silencio := v_charge.estado = 'emitida' AND coalesce(
+            (SELECT s.situacao = 'sem_resposta'
+               FROM platform.cobranca_situacao(p_charge_id) s), false);
+          IF NOT (v_charge.estado = 'pendente_confirmacao' OR v_em_silencio)
              OR p_actor_contact_id IS NOT DISTINCT FROM v_cliente
              OR EXISTS (SELECT 1 FROM platform.manual_confirmations d
                          WHERE d.charge_id = p_charge_id AND d.fase = 'declaracao_cliente'
@@ -534,23 +571,25 @@ def _recusar() -> None:
 
           INSERT INTO platform.manual_confirmations (
               tenant_id, charge_id, fase, actor_contact_id, canal_msg_id,
-              valor_bate, motivo, decisao)
+              valor_bate, motivo, decisao, criado_at)
             VALUES (
               v_charge.tenant_id, p_charge_id, 'rejeicao', p_actor_contact_id,
-              p_canal_msg_id, false, 'nao_recebido', 'rejeita')
+              p_canal_msg_id, false, 'nao_recebido', 'rejeita', clock_timestamp())
             RETURNING id INTO v_id;
-          PERFORM platform.append_payment_event(
-            p_charge_id => p_charge_id,
-            p_tipo_evento => 'confirmacao_manual_rejeitada',
-            p_account_id => v_charge.account_id,
-            p_valor_minor => v_charge.amount_minor,
-            p_authn_method => 'manual',
-            p_authn_ok => true,
-            p_decisao => 'rejeitada',
-            p_motivo => 'nao_recebido',
-            p_actor_kind => 'dono',
-            p_actor_id => p_actor_contact_id,
-            p_payload => jsonb_build_object('confirmacao_id', v_id, 'fase', 'rejeicao'));
+          IF NOT v_em_silencio THEN
+            PERFORM platform.append_payment_event(
+              p_charge_id => p_charge_id,
+              p_tipo_evento => 'confirmacao_manual_rejeitada',
+              p_account_id => v_charge.account_id,
+              p_valor_minor => v_charge.amount_minor,
+              p_authn_method => 'manual',
+              p_authn_ok => true,
+              p_decisao => 'rejeitada',
+              p_motivo => 'nao_recebido',
+              p_actor_kind => 'dono',
+              p_actor_id => p_actor_contact_id,
+              p_payload => jsonb_build_object('confirmacao_id', v_id, 'fase', 'rejeicao'));
+          END IF;
           PERFORM platform.evt_emitir(
             'payment.not_completed', 1::smallint, v_charge.tenant_id, 'order',
             v_charge.order_id::text,
@@ -561,7 +600,7 @@ def _recusar() -> None:
     )
     op.execute(
         f"COMMENT ON FUNCTION {RECUSAR} IS "
-        "'A loja diz que o dinheiro de uma cobranca em pendente_confirmacao nao chegou (KAM-403): "
+        "'A loja diz que o dinheiro nao chegou, a espera dela ou depois do silencio (KAM-403): "
         "volta a emitida, com o motivo nao_recebido, e o cliente e avisado. So um confirmador "
         "activo, e nunca o cliente (M-1). SECURITY DEFINER porque escreve em manual_confirmations.'"
     )
@@ -660,7 +699,7 @@ def _recebido() -> None:
 
 
 def downgrade() -> None:
-    """Desce, e **recusa** se ha pagamentos parciais."""
+    """Desce, e **recusa** se ha pagamentos parciais ou a meio sem o cliente os ter declarado."""
     # Com o `FORCE`, o dono ve zero linhas e a guarda passava sempre (KAM-050).
     op.execute(f"ALTER TABLE {CONFIRMACOES} NO FORCE ROW LEVEL SECURITY")
     parciais = (
@@ -668,7 +707,23 @@ def downgrade() -> None:
         .exec_driver_sql(f"SELECT count(*) FROM {CONFIRMACOES} WHERE decisao = 'parcial'")
         .scalar_one()
     )
+    op.execute("ALTER TABLE platform.payment_charges NO FORCE ROW LEVEL SECURITY")
+    presas = (
+        op.get_bind()
+        .exec_driver_sql(
+            "SELECT count(*) FROM platform.payment_charges c WHERE c.provider = 'manual' "
+            "AND c.estado = 'pendente_confirmacao' AND NOT EXISTS ("
+            f"SELECT 1 FROM {CONFIRMACOES} m WHERE m.charge_id = c.id AND m.fase = 'declaracao_cliente')"
+        )
+        .scalar_one()
+    )
+    op.execute("ALTER TABLE platform.payment_charges FORCE ROW LEVEL SECURITY")
     op.execute(f"ALTER TABLE {CONFIRMACOES} FORCE ROW LEVEL SECURITY")
+    if presas:
+        raise RuntimeError(
+            f"downgrade da {revision} recusado: ha {presas} pagamento(s) por concluir sem o "
+            "cliente os ter declarado, e a funcao antiga nao os confirma. Conclua-os antes de descer."
+        )
     if parciais:
         raise RuntimeError(
             f"downgrade da {revision} recusado: ha {parciais} pagamento(s) parcial(is), e o que a "

@@ -609,14 +609,21 @@ async function aplicarReferencia(
  * `payment.confirmed` passa na mesma fila, a seguir a este, e encontra a
  * encomenda `expirada` — as regras 1 e 2 do `03` §6.6.
  */
-/** O que a loja já tinha confirmado da cobrança que expirou (KAM-403). */
-export const SQL_RECEBIDO_DA_EXPIRADA = `
-  SELECT s.recebido_minor, c.currency
-    FROM platform.payment_charges c
-   CROSS JOIN LATERAL platform.cobranca_situacao(c.id) s
-   WHERE c.tenant_id = $1 AND c.order_id = $2 AND c.estado = 'expirada'
-   ORDER BY c.tentativa DESC
-   LIMIT 1
+/**
+ * As partes que a loja já tinha confirmado da cobrança que expirou (KAM-403). Uma a uma, porque
+ * são transferências separadas: o extracto do banco casa cada entrada com a devolução do mesmo
+ * valor (KAM-404), e uma só com a soma fazia devolver outra vez.
+ */
+export const SQL_PARTES_DA_EXPIRADA = `
+  SELECT m.valor_declarado_minor AS recebido_minor, c.currency
+    FROM (SELECT p.id, p.tenant_id, p.currency
+            FROM platform.payment_charges p
+           WHERE p.tenant_id = $1 AND p.order_id = $2 AND p.estado = 'expirada'
+           ORDER BY p.tentativa DESC
+           LIMIT 1) c
+    JOIN platform.manual_confirmations m
+      ON m.tenant_id = c.tenant_id AND m.charge_id = c.id AND m.decisao = 'parcial'
+   ORDER BY m.criado_at, m.id
 `;
 
 async function aplicarExpiracao(
@@ -669,14 +676,13 @@ async function aplicarExpiracao(
   if (resultado.tipo === "erro") {
     throw new EfeitoRecusadoError("transition", resultado.erro);
   }
-  // O pedido fechou com uma parte do dinheiro na loja (KAM-403): abre-se o caso para a devolver.
-  const [parte] = await repo.noTenant(SQL_RECEBIDO_DA_EXPIRADA, [orderId]);
-  const recebido = BigInt(String(parte?.["recebido_minor"] ?? 0));
-  if (recebido > 0n) {
+  // O pedido fechou com uma parte do dinheiro na loja (KAM-403): abre-se um caso por cada uma.
+  for (const parte of await repo.noTenant(SQL_PARTES_DA_EXPIRADA, [orderId])) {
+    const recebido = BigInt(String(parte["recebido_minor"]));
     await emitir(bd, envelope.tenant_id, {
       ...EMISSOES.reembolso,
       orderId,
-      payload: payloadDeReembolsoPedido(orderId, "pagamento_apos_cancelamento", recebido, String(parte?.["currency"])),
+      payload: payloadDeReembolsoPedido(orderId, "pagamento_apos_cancelamento", recebido, String(parte["currency"])),
     });
   }
 }

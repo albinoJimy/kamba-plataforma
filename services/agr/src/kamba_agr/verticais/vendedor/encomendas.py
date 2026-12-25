@@ -18,7 +18,7 @@ from typing import Any, Final
 
 from ...encomendas_abertas import EncomendaAberta
 from ...encomenda_expirada import EXPIRADA
-from ...pagamento_por_concluir import PARCIAL, ROTULOS_POR_CONCLUIR, botoes
+from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, TEXTOS_EM_CURSO, botoes
 from ...saida import (
     PREFIXO_DA_FORMA,
     PREFIXO_DE_OUTRO_MEIO,
@@ -118,7 +118,7 @@ def _facts(deps: Dependencias, encomendas: Sequence[EncomendaAberta]) -> tuple[F
         facts.append(Fact(e.order_id, "order_number", e.numero_publico, lido_em))
         if e.total_minor is not None:
             facts.append(Fact(e.order_id, "total", e.total_minor, lido_em))
-        if e.pagamento is not None and e.pagamento.situacao == PARCIAL:
+        if e.pagamento is not None and e.pagamento.recebido_minor > 0:
             # Dois valores da mesma encomenda: cada um com o seu `fact_id`, para nao se trocarem.
             facts.append(Fact(f"{e.order_id}#recebido", "total", e.pagamento.recebido_minor, lido_em))
             facts.append(Fact(f"{e.order_id}#falta", "total", e.pagamento.falta_minor, lido_em))
@@ -134,9 +134,11 @@ async def uma(
     uma referencia Multicaixa pode ainda vir a caminho.
     """
     terminado = prazo_terminado(encomenda) and not pagou
-    por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado
-    outro_meio = por_pagar and await ha_outro_meio(deps, estado, encomenda.order_id)
     pagamento = None if terminado or pagou else encomenda.pagamento
+    # A espera da loja nao ha como pagar: o texto diz que nao precisa de pagar outra vez.
+    na_loja = pagamento is not None and pagamento.situacao == EM_VERIFICACAO
+    por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado and not na_loja
+    outro_meio = por_pagar and await ha_outro_meio(deps, estado, encomenda.order_id)
     por_concluir = por_pagar and pagamento is not None and pagamento.por_tentar(_agora(deps))
     consulta = {
         "encomenda": encomenda.order_id,
@@ -147,6 +149,7 @@ async def uma(
         "muda_de_meio": outro_meio,
         # KAM-403. So com a flag: sem ela a leitura do COM nao traz o pagamento.
         "situacao": pagamento.situacao if pagamento is not None else None,
+        "com_parte": por_concluir and pagamento.recebido_minor > 0,
         "botoes": botoes(pagamento, encomenda.numero_publico, outro_meio=outro_meio)
         if por_concluir
         else (),
@@ -264,6 +267,8 @@ def payment_resume(deps: Dependencias):
                 return _com_colega(FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO])
             if leitura.estado != ESTADO_A_PAGAR:  # pagou-se entre as duas leituras
                 return _com_colega(frase_do_estado(leitura.estado) or indisponivel)
+            if leitura.pagamento is not None and leitura.pagamento.situacao == EM_VERIFICACAO:
+                return _com_colega(TEXTOS_EM_CURSO[EM_VERIFICACAO])
             if leitura.cobranca is None:
                 return _com_colega(indisponivel)
             if not leitura.cobranca_do_meio:  # KAM-400: a do meio novo ainda vem a caminho

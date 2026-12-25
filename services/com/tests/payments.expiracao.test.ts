@@ -29,7 +29,7 @@ import {
   SQL_TRANSITAR,
 } from "../src/orders/consultas.ts";
 import { CAUSA_DA_EXPIRACAO } from "../src/orders/contrato.ts";
-import { ConflitoDeTransicaoError, SQL_RECEBIDO_DA_EXPIRADA, efeitoDePagamento } from "../src/payments/efeito.ts";
+import { ConflitoDeTransicaoError, SQL_PARTES_DA_EXPIRADA, efeitoDePagamento } from "../src/payments/efeito.ts";
 import {
   SQL_CONSUMIR,
   SQL_DEVOLVER_STOCK,
@@ -95,7 +95,7 @@ interface Inicial {
   /** O CAS da transição perde, como se outra entrega tivesse chegado primeiro. */
   conflito?: boolean;
   /** O que a loja já tinha confirmado da cobrança (KAM-403). */
-  recebido?: bigint;
+  partes?: readonly bigint[];
 }
 
 function baseFalsa(inicial: Inicial) {
@@ -204,8 +204,8 @@ function baseFalsa(inicial: Inicial) {
         excepcoes.push(valores);
         return { rows: [{ id: ORDEM }], rowCount: 1 };
       }
-      if (sql === SQL_RECEBIDO_DA_EXPIRADA) {
-        return { rows: [{ recebido_minor: String(inicial.recebido ?? 0n), currency: "AOA" }], rowCount: 1 };
+      if (sql === SQL_PARTES_DA_EXPIRADA) {
+        return { rows: (inicial.partes ?? []).map((p) => ({ recebido_minor: String(p), currency: "AOA" })), rowCount: 0 };
       }
       if (sql === SQL_EMITIR) {
         payloads.push(JSON.parse(String(valores[5])));
@@ -272,14 +272,15 @@ test("a cobranca expirada liberta a reserva, passa a expirada e emite order.expi
   assert.ok(libertar >= 0 && transitar > libertar);
 });
 
-test("KAM-403: com uma parte recebida, expira na mesma e pede a devolucao so dessa parte", async () => {
-  const base = baseFalsa({ estado: "aguarda_pagamento", recebido: 40_000n });
+test("KAM-403: com uma parte recebida, expira na mesma e pede uma devolucao por cada parte", async () => {
+  const base = baseFalsa({ estado: "aguarda_pagamento", partes: [25_000n, 15_000n] });
   await efeito(base.cliente, envelope());
   assert.equal(base.estado, "expirada");
-  assert.deepEqual(base.emitidos, ["order.expired", "order.refund_requested"]);
-  assert.deepEqual(base.payloads[1], {
-    order_id: ORDEM, motivo: "pagamento_apos_cancelamento", valor_minor: 40_000, currency: "AOA",
-  });
+  assert.deepEqual(base.emitidos, ["order.expired", "order.refund_requested", "order.refund_requested"]);
+  // Uma por transferencia: o extracto do banco (KAM-404) casa cada entrada com a do mesmo valor.
+  assert.deepEqual(base.payloads.slice(1), [25_000, 15_000].map((valor) => ({
+    order_id: ORDEM, motivo: "pagamento_apos_cancelamento", valor_minor: valor, currency: "AOA",
+  })));
 });
 
 test("o CAS da transicao perde: o efeito levanta, e o consumir reverte a libertacao", async () => {

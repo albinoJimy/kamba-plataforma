@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from ...encomenda_expirada import EXPIRADA
-from ...pagamento_por_concluir import TEXTOS_EM_CURSO, PARCIAL, TEXTOS_NA_CONSULTA
+from ...pagamento_por_concluir import TEXTOS_EM_CURSO, TEXTOS_NA_CONSULTA
 from ...saida import (
     PREFIXO_DE_ABRIR,
     PREFIXO_DE_MAIS,
@@ -570,7 +570,7 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
         blocos.append({"type": "text", "text": frase})
     if consulta["com_total"]:
         blocos.append({"type": "total", "fact_id": fact_id})
-    if por_concluir and situacao == PARCIAL:
+    if consulta.get("com_parte"):
         for valor, rotulo in (("recebido", "Valor recebido"), ("falta", "Valor em falta")):
             blocos.append({"type": "total", "fact_id": f"{fact_id}#{valor}", "rotulo": rotulo})
     if terminado:  # KAM-471: diz-se ja aqui, e nao depois de um toque que so podia recusar

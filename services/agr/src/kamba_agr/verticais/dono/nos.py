@@ -746,9 +746,12 @@ async def _pede_o_valor(porta: Any, estado: Mapping[str, Any]) -> str:
     try:
         lidos = await porta.pendentes(estado["tenant_id"], estado["contact_id"])
     except Exception:  # noqa: BLE001 — a pergunta de sempre serve, e o valor confirma-se depois
-        return MSG_PAGAMENTO_PEDE_O_VALOR
+        lidos = []
     so_numerario = bool(lidos) and all(p.numerario for p in lidos)
-    return MSG_NUMERARIO_PEDE_O_VALOR if so_numerario else MSG_PAGAMENTO_PEDE_O_VALOR
+    frase = MSG_NUMERARIO_PEDE_O_VALOR if so_numerario else MSG_PAGAMENTO_PEDE_O_VALOR
+    if getattr(porta, "incompletos", False):
+        return f"{frase}\n{pagamentos_incompletos.OU_NAO_RECEBEU}"
+    return frase
 
 
 def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:

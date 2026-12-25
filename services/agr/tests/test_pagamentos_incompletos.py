@@ -57,6 +57,9 @@ class TestARecusaDoDono(unittest.TestCase):
             ("não recebi", None), ("Nao recebi nada.", None), ("não entrou", None),
             ("eu não recebi o pagamento", None), (f"{NUMERO} não recebi", NUMERO),
             (f"pedido {NUMERO.lower()}: não recebi!", NUMERO), (f"não recebi o pagamento do pedido {NUMERO}", NUMERO),
+            ("não recebi dinheiro nenhum", None), ("não recebi nenhum pagamento", None), ("não, não recebi", None),
+            ("não recebi a transferência", None), ("não recebi, obrigado", None), (f"o {NUMERO} não recebi", NUMERO),
+            (f"pedido n.º {NUMERO} não recebi", NUMERO), (f"<{NUMERO}> não recebi", NUMERO),
         ):
             with self.subTest(frase):
                 self.assertEqual(pi.ler_recusa(frase), pi.Recusa(numero))
@@ -119,10 +122,16 @@ class TestODonoNaConversa(unittest.TestCase):
         self._turno(porta, "não recebi")
         self.assertEqual(porta.recusas, [])
 
+    def test_quem_so_diz_que_viu_ouve_tambem_como_dizer_que_nao(self) -> None:
+        for incompletos in (True, False):
+            texto = self._turno(PortaIncompleta([_pendente()], incompletos=incompletos), "confirmo o pagamento")[1]
+            self.assertIs(pi.OU_NAO_RECEBEU in texto, incompletos)
+
     def test_o_que_o_dono_ouve_de_cada_valor(self) -> None:
         for decisao, motivo, estado, modelo in (
             ("parcial", None, "emitida", pi.PARTE),
             ("rejeita", "valor_nao_bate", "pendente_confirmacao", pi.VALOR_NAO_BATE),
+            ("rejeita", "valor_acima_do_dobro", "emitida", pi.VALOR_ACIMA),
             ("rejeita", "valor_nao_bate", "expirada", pi.VALOR_NAO_BATE_FORA_DO_PRAZO),
             ("rejeita", "fora_do_prazo", "expirada", pi.FORA_DO_PRAZO),
         ):
@@ -258,15 +267,26 @@ class TestOAviso(unittest.TestCase):
 
     def test_o_expirado_com_uma_parte_recebida_diz_que_se_devolve(self) -> None:
         aviso = self.entregar(
-            "", pagamento("expirado", 1_000_000, 1_450_000), estado="expirada", tipo="order.expired"
+            "", pagamento("expirado", 1_000_000, 1_450_000), estado="expirada", tipo="order.expired", revisao=True
         )
         self.assertEqual(
             aviso.texto,
             f"{handlers.TEXTO_DO_EXPIRADO}\n\n{pc.TEXTO_DO_RECEBIDO_DO_EXPIRADO.format(recebido='10 000 Kz')}",
         )
         self.assertEqual(self.botoes(aviso), [(f"refazer:{NUMERO_PUBLICO}", "Refazer pedido")])
-        sem = self.entregar("", pagamento("expirado"), estado="expirada", tipo="order.expired")
-        self.assertEqual(sem.texto, handlers.TEXTO_DO_EXPIRADO)
+
+    def test_o_expirado_sem_nada_recebido_pergunta_a_quem_ja_pagou(self) -> None:
+        for revisao, texto, botoes in (
+            (True, handlers.TEXTO_DO_EXPIRADO, [(f"refazer:{NUMERO_PUBLICO}", "Refazer pedido")]),
+            # O botao e o texto novo sao da `KAMBA_REVISAO_DA_ENCOMENDA`, e nao desta flag.
+            (False, handlers.TEXTOS[("vendedor", "order.expired")], []),
+        ):
+            with self.subTest(revisao=revisao):
+                aviso = self.entregar(
+                    "", pagamento("expirado"), estado="expirada", tipo="order.expired", revisao=revisao
+                )
+                self.assertEqual(aviso.texto, f"{texto}\n\n{pc.TEXTO_DE_QUEM_JA_PAGOU}")
+                self.assertEqual(self.botoes(aviso), botoes)
 
     def test_o_outro_meio_pelo_com(self) -> None:
         porta = MeiosPeloCom(None)
@@ -319,6 +339,22 @@ class TestOClienteNaConversa(unittest.TestCase):
                 c.diz(self.PERGUNTA)
                 self.assertIn(f"Pedido {A.numero_publico}\n{pc.TEXTOS_EM_CURSO[situacao]}", c.ecra)
                 self.assertIn("em processamento", c.ecra)
+                # A espera da loja nao se oferece pagar: o texto diz que nao e preciso.
+                pagar = (f"pagar:{A.numero_publico}",) if situacao == "em_processamento" else ()
+                self.assertEqual(c.botoes, (*pagar, "falar_com_humano"))
+
+    def test_um_botao_de_pagar_antigo_a_espera_da_loja_diz_que_se_espera(self) -> None:
+        for botao in ("pagar", "tentar", "falta"):
+            with self.subTest(botao):
+                c = self.conversa("em_verificacao")
+                c.toca(f"{botao}:{A.numero_publico}")
+                self.assertIn(pc.TEXTOS_EM_CURSO["em_verificacao"], c.ecra)
+
+    def test_recusado_o_resto_mostra_o_que_ja_se_recebeu(self) -> None:
+        c = self.conversa("recusado", 1_000_000, 1_450_000)
+        c.diz(self.PERGUNTA)
+        self.assertIn("Valor recebido: 10 000 Kz\nValor em falta: 14 500 Kz", c.ecra)
+        self.assertEqual(c.botoes, (f"falta:{A.numero_publico}", "falar_com_humano"))
 
     def test_cada_situacao_diz_se_com_os_botoes_dela(self) -> None:
         n = A.numero_publico
@@ -369,6 +405,22 @@ class TestOClienteNaConversa(unittest.TestCase):
         c = self.conversa("sem_resposta", tools=Tools(DECLARADO))
         c.toca(f"pago:{A.numero_publico}")
         self.assertEqual(c.tools.de("declarar_pagamento"), [{"pedido": A.numero_publico}])
+
+    def test_ja_paguei_num_pedido_que_expirou_nao_manda_comprar_outra_vez(self) -> None:
+        n = A.numero_publico
+
+        class ForaDoPrazo(Tools):
+            async def invoke(self, ctx: Any, nome: str, argumentos: dict[str, Any], **mais: Any) -> Any:
+                dado = await super().invoke(ctx, nome, argumentos, **mais)
+                if nome != "declarar_pagamento":
+                    return dado
+                return replace(dado, data={**dado.data, "order_id": A.order_id, "numero_publico": n})
+
+        c = Conversa(tools=ForaDoPrazo(pm.FORA_DO_PRAZO, **{n: "expirada"}), revisao=True, encomendas_expiradas=mock.Mock())
+        c.toca(f"pago:{n}")
+        self.assertEqual(c.tools.de("declarar_pagamento"), [{"pedido": n}])
+        self.assertIn(textos.TEXTOS_DA_CONSULTA["prazo_passou"], c.ecra)
+        self.assertEqual(c.botoes, ("falar_com_humano",))
 
     def test_um_botao_antigo_de_um_pedido_que_expirou_nao_deixa_pagar(self) -> None:
         """Expirada: sem «Tentar outra vez», e com o «Refazer pedido» do KAM-398."""

@@ -262,6 +262,13 @@ SQL_DONO_DO_TENANT: Final = (
     "AND erased_at IS NULL AND merged_into IS NULL LIMIT 1"
 )
 
+#: A cobranca espera a resposta da loja. Com a flag do KAM-403, tambem a que voltou a por pagar
+#: porque ela nao respondeu: o dono atrasado responde na mesma, e o aviso retido ainda sai.
+_A_ESPERA_DA_LOJA: Final = (
+    "(c.estado = 'pendente_confirmacao' OR (%s AND c.estado = 'emitida' AND "
+    "(SELECT s.situacao FROM platform.cobranca_situacao(c.id) s) = 'sem_resposta'))"
+)
+
 #: As accoes `confirmar_pagamento` pendentes deste dono, so com a cobranca a
 #: espera de confirmacao. Lidas por ordem de criacao. **Sem o prazo da accao**
 #: (achado 2 da revisao adversarial): quem decide e o estado da cobranca, e um
@@ -272,7 +279,7 @@ SQL_PENDENTES: Final = (
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.tipo = %s "
     "AND a.estado = 'pendente' "
-    "AND c.estado = 'pendente_confirmacao' "
+    f"AND {_A_ESPERA_DA_LOJA} "
     "ORDER BY a.criado_at, a.action_id LIMIT %s"
 )
 
@@ -289,7 +296,7 @@ SQL_AVISOS_DO_DONO: Final = (
     "ORDER BY m.criado_at DESC, m.id DESC LIMIT 1) d ON true "
     "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.tipo = %s "
     "AND a.estado = 'pendente' "
-    "AND c.estado = 'pendente_confirmacao' "
+    f"AND {_A_ESPERA_DA_LOJA} "
     "ORDER BY a.criado_at, a.action_id LIMIT %s"
 )
 
@@ -545,7 +552,7 @@ def entregar_avisos(
     criterio 4). Devolve quantos sairam agora.
     """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
-        cursor.execute(SQL_AVISOS_DO_DONO, (tenant_id, contact_id, TIPO_DA_ACCAO, limite))
+        cursor.execute(SQL_AVISOS_DO_DONO, (tenant_id, contact_id, TIPO_DA_ACCAO, incompletos, limite))
         linhas = cursor.fetchall()
         return sum(
             _avisar(
@@ -590,12 +597,13 @@ def _abrir_accao(
 
 
 def pendentes(
-    ligacao: Any, tenant_id: str, contact_id: str, agora: datetime.datetime, limite: int = 10
+    ligacao: Any, tenant_id: str, contact_id: str, agora: datetime.datetime, limite: int = 10,
+    incompletos: bool = False,
 ) -> list[Pendente]:
     """As `confirmar_pagamento` deste dono que se podem confirmar agora."""
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         del agora  # a assinatura fica: o prazo deixou de contar (achado 2)
-        cursor.execute(SQL_PENDENTES, (tenant_id, contact_id, TIPO_DA_ACCAO, limite))
+        cursor.execute(SQL_PENDENTES, (tenant_id, contact_id, TIPO_DA_ACCAO, incompletos, limite))
         linhas = cursor.fetchall()
     return [Pendente(_texto(a), _texto(c), str(n), m == METODO_EM_NUMERARIO) for a, c, n, m in linhas]
 
@@ -835,7 +843,8 @@ class PortaDePagamentoManual:
 
     async def pendentes(self, tenant_id: str, contact_id: str) -> list[Pendente]:
         return await asyncio.to_thread(
-            self._com_ligacao, pendentes, tenant_id, contact_id, self._relogio()
+            self._com_ligacao, pendentes, tenant_id, contact_id, self._relogio(),
+            incompletos=self.incompletos,
         )
 
     async def numerario(
