@@ -211,6 +211,9 @@ class TestRepositorio(unittest.TestCase):
         "libs/py-core/src/kamba_core/ten/metricas.py",
         "packages/core-ts/src/agr/metricas.ts",
         "packages/core-ts/src/avisos/metricas.ts",
+        # KAM-483: um contador, `owner_sms_total{desfecho}`, servido pelo `onboarding-lote`. Os
+        # valores saem do codigo, e nenhum leva o tenant nem o numero.
+        "packages/core-ts/src/avisos/sms.ts",
         # Nasceu com o KAM-095 (lista de espera do limite de onboarding). Cinco
         # nomes, **importados** pelo `onboarding-web` (a lista e o
         # `CapacityGate` do guia) e nao servidos: aquele processo nao tem rota
