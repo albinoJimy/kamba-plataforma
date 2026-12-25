@@ -81,7 +81,7 @@ _MAXIMO_DE_PROPOSTAS: Final = 3
 #: `cart_id` ao lado que diz de que versao do carrinho e o indice.
 _TOQUE: Final = re.compile(
     r"cart:(?:(?P<mais>mais)"
-    r"|(?P<accao>mudar|alterar|remover|ver|abrir|rever|ponto):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
+    r"|(?P<accao>mudar|alterar|remover|ver|abrir|rever|ponto|nome):(?P<cart>[A-Za-z0-9_-]{1,64})(?::(?P<linha>[0-9]))?"
     r"|qtd:(?P<cart_qtd>[A-Za-z0-9_-]{1,64}):(?P<linha_qtd>[0-9]):(?P<n>[1-9][0-9]?))"
 )
 
@@ -607,6 +607,8 @@ async def tratar_toque(
         }
     if toque["accao"] == "rever":
         return _alterar_o_pedido(deps, estado, vivo)
+    if toque["accao"] == "nome":
+        return await perguntar_o_nome(deps, estado, vivo)
     if toque["accao"] == "ponto":
         return await _mudar_de_ponto(deps, estado, vivo)
     if indice is None and len(linhas) == 1:
@@ -620,8 +622,8 @@ def _alterar_o_pedido(
 ) -> dict[str, Any]:
     """KAM-398. A lista do que se altera; o carrinho fica como esta.
 
-    shortcut: a modalidade e a morada, o ponto de levantamento, o carrinho e o colega. O nome do
-    KAM-394 entra com a segunda parte do KAM-398, com uma linha em `_lista_do_carrinho`.
+    shortcut: so o nome, a modalidade e a morada, o ponto de levantamento, o carrinho e o colega;
+    reve-se quando houver outra coisa para mudar, com uma linha em `_lista_do_carrinho`.
     """
     return {
         "avisos": _avisos_com(estado, ALTERAR_O_PEDIDO),
@@ -632,11 +634,24 @@ def _alterar_o_pedido(
             "escolha": {
                 "opcoes": "rever",
                 "cart_id": vivo["cart_id"],
+                "com_nome": deps.dados_do_cliente is not None,
                 "com_ponto": deps.pontos and bool(vivo.get("levantamento_ponto_id")),
                 **_da_para_mudar_a_entrega(deps, estado),
             },
         },
     }
+
+
+async def perguntar_o_nome(
+    deps: Dependencias, estado: Mapping[str, Any], vivo: Mapping[str, Any]
+) -> dict[str, Any]:
+    """KAM-398. Outro nome no pedido: a pergunta do KAM-394, com volta ao carrinho."""
+    if deps.dados_do_cliente is None:
+        # Uma lista enviada antes de a flag se desligar.
+        return await mostrar_outra_vez(deps, estado)
+    from .identificacao import mudar_o_nome  # la importa-se este modulo
+
+    return {**mudar_o_nome(deps, estado, str(vivo["cart_id"])), "ultima_oferta": None, "cart": _renovado(deps, estado)}
 
 
 def _da_para_mudar_a_entrega(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, bool]:
@@ -744,6 +759,8 @@ async def tratar_escrito(
             return {"avisos": _avisos_com(estado, CARRINHO_VAZIO)}
         if pedido["accao"] == "rever":
             delta = _alterar_o_pedido(deps, estado, vivo)
+        elif pedido["accao"] == "nome":
+            delta = await perguntar_o_nome(deps, estado, vivo)
         elif pedido["accao"] == "ponto":
             delta = await _mudar_de_ponto(deps, estado, vivo)
         elif pedido["accao"] == "juntar":
