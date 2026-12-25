@@ -131,6 +131,7 @@ class EncomendaFixa:
 def monta(
     servidor, *, encomendas, outbound=None, hnd=None, contactos=None, pagamento_depois_do_registo=False, meios=False,
     revisao=False, incompletos=False, ha_outro_meio=None, passagens=None, nota=None, tabela=None,
+    agora=1_793_000_000.0,
 ) -> ConsumidorDeEventos:
     """O consumidor do Vendedor real, sobre a base falsa do `base_de_eventos.py`."""
     return ConsumidorDeEventos(
@@ -146,7 +147,7 @@ def monta(
         contactos=contactos or ContactoFixo(CONTACTO),
         encomendas=encomendas,
         metricas=m.METRICAS,
-        relogio=lambda: 1_793_000_000.0,
+        relogio=lambda: agora,
         pagamento_depois_do_registo=pagamento_depois_do_registo,
         meios=meios,
         revisao=revisao,

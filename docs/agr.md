@@ -1648,6 +1648,17 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
 - **Uma rede, no lote:** um aviso parado há mais de quinze minutos (*proposta*) volta a acordar o AGR, com a conversa em `bot` ou
   num colega que ainda não recebeu a nota. Ao fim de sete dias (*proposta*) desiste, e o painel continua a mostrá-lo.
 
+**Os pedidos que expiram (KAM-477)** guardam-se também com a conversa em `bot`. O primeiro espera um minuto pelos outros do mesmo
+cliente, e saem todos numa mensagem com os números; de dia, quem os acorda é o próprio `conversation.notice_held`, que se adia. Das
+20:00 às 08:00 de Luanda não sai nenhum: o `sai_apos` fica nas 08:00, e acorda-os a volta das passagens do lote, que corre de quinze
+em quinze minutos. Se a janela de 24 horas fechar entretanto, ficam `por_avisar`. O `junto_a` liga os que foram na mesma mensagem,
+para voltarem todos se o guarda do envio a calar. A chave da mensagem é a do mais antigo: um pedido que expire entre uma tentativa e a
+seguinte não a muda. Um aviso anterior do mesmo pedido espera com o expirado, que o substitui; um mais novo, como o pago, sai logo.
+
+**Um contacto sem conversa (KAM-478)** não tem por onde ser avisado. O aviso consome-se à primeira e fica `por_avisar`, com o motivo
+`sem_conversa`, em vez de se repetir até à fila de mortos. Só se o contacto for da loja do envelope, e não se tiver fundido
+noutro: esses continuam a levantar.
+
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
 
 **Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
@@ -2829,3 +2840,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.57 | 2026-12-25 | KAM-433 | §7-F: o dono ouve o que a KAMBÁ decidiu de um pagamento retido, quando escreve à loja, atrás da mesma flag |
 | 1.58 | 2026-12-25 | KAM-481 | §7-F: uma mensagem do cliente sem texto pede que se escreva, em vez de repetir a frase do turno anterior |
 | 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
+| 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |

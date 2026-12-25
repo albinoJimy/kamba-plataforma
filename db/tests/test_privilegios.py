@@ -2932,9 +2932,11 @@ COLUNAS_POR_PAPEL = {
     # KAM-475 (revisao dos avisos guardados). De quem e o aviso, e de que evento, nao muda.
     ("kamba_app", "held_notices", "INSERT"): {
         "tenant_id", "consumer", "event_id", "destinatario", "tipo", "order_id", "contact_id", "conversation_id",
-        "estado", "motivo", "supressoes",
+        "estado", "motivo", "supressoes", "sai_apos",
     },
-    ("kamba_app", "held_notices", "UPDATE"): {"estado", "motivo", "supressoes", "nota_at", "mudado_at"},
+    ("kamba_app", "held_notices", "UPDATE"): {
+        "estado", "motivo", "supressoes", "nota_at", "mudado_at", "sai_apos", "junto_a",
+    },
     ("kamba_batch", "held_notices", "SELECT"): {"tenant_id"},
     # KAM-406 (revisao da preparacao da encomenda). O prazo e de quem e a encomenda nao mudam,
     # e do registo so se acrescenta.

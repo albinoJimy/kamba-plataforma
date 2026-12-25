@@ -12,6 +12,10 @@ nota privada, e a loja ve no painel que o cliente esta por avisar.
       em `bot`        -> rele cada pedido, e envia **um** aviso por pedido
       dono, pausa     -> nada: fica guardado
 
+**Um pedido que expirou guarda-se tambem em `bot`** (KAM-477): espera um minuto pelos outros do
+mesmo cliente, que saem todos numa mensagem, e de noite espera pelas oito. Quem o acorda e o
+proprio `conversation.notice_held`, e de noite a volta do lote, pelo `sai_apos`.
+
 **Os dois eventos fazem a mesma coisa**, e e isso que fecha as corridas: seja qual for a ordem em
 que chegam, le-se a conversa de agora, sob a tranca, e age-se sobre o que esta guardado.
 
@@ -23,17 +27,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Any, Final
 
 from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
 
+from ..escolhas import Opcao
 from ..handoff.portas import HandoffIndisponivel
 from ..handoff.servico import TIMEOUT_DO_HND_S, Transporte, _transporte_httpx
-from ..saida import titulo_do_botao
+from ..saida import PREFIXO_DE_REFAZER, titulo_do_botao
 from ..tls.preparacao import COLEGA, PRONTA, TEXTOS_DA_PREPARACAO, TIPO_DA_FALTA, TIPO_DA_PREPARACAO
 from . import handlers
 from .encomenda import LeituraDaEncomenda
 from .envelope import Envelope, ler_envelope
+from .notificacao import Notificacao
 from .turnos import Conversa
 
 #: Os dois eventos que mandam olhar para o que esta guardado.
@@ -56,6 +63,25 @@ MOTIVO_SEM_ARQUIVO: Final = "sem_arquivo"
 #: O pedido nunca se conseguiu ler, ou o envio foi recusado por outra razao.
 MOTIVO_NAO_SAIU: Final = "nao_saiu"
 
+#: KAM-477 e KAM-478, dicionario §3.118.
+MOTIVO_A_JUNTAR: Final = "a_juntar"
+MOTIVO_DE_NOITE: Final = "horas_de_silencio"
+MOTIVO_SEM_CONVERSA: Final = "sem_conversa"
+
+#: Os avisos que nao pedem nada com urgencia, que chegam aos varios e que ninguem quer receber de
+#: noite. Lista fechada, e curta de proposito: um pagamento ou um pedido pronto diz-se logo.
+JUNTAM_SE: Final = ("order.expired",)
+#: Quanto o primeiro espera pelos outros. A expiracao corre em serie, e cinco pedidos levaram sete
+#: segundos em `staging`. *Proposta*, por calibrar.
+ESPERA_PARA_JUNTAR_S: Final = 60
+#: As horas de silencio, em Luanda: as do lembrete do carrinho (`services/com/src/carrinhos/lembrete.ts`).
+ABRE_H: Final = 8
+FECHA_H: Final = 20
+#: Luanda esta uma hora a frente do UTC todo o ano.
+_LUANDA: Final = timezone(timedelta(hours=1))
+#: Uma lista do WhatsApp leva dez linhas, e o texto diz os mesmos.
+TECTO_DOS_JUNTOS: Final = 10
+
 #: O modo `humano`, em que ha uma conversa aberta com um colega.
 MODO_HUMANO: Final = "humano"
 
@@ -67,10 +93,24 @@ TECTO_DA_RESPOSTA_S: Final = 120
 SQL_GUARDAR: Final = """
   INSERT INTO platform.held_notices
     (tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id,
-     estado, motivo)
-  VALUES (%s, %s, %s, 'cliente', %s, %s, %s, %s, %s, %s)
+     estado, motivo, sai_apos)
+  VALUES (%s, %s, %s, 'cliente', %s, %s, %s, %s, %s, %s, %s)
       ON CONFLICT (tenant_id, consumer, event_id, destinatario) DO UPDATE
-     SET estado = EXCLUDED.estado, motivo = EXCLUDED.motivo, nota_at = NULL, mudado_at = now()
+     SET estado = EXCLUDED.estado, motivo = EXCLUDED.motivo, sai_apos = EXCLUDED.sai_apos,
+         junto_a = NULL, nota_at = NULL, mudado_at = now()
+"""
+
+#: KAM-478. O contacto existe nesta loja e nao tem conversa: nao ha por onde lhe falar, e a loja
+#: ve-o no painel. Sem o contacto nao escreve nada, nem com um que se fundiu noutro: a conversa e do
+#: que ficou, e dizer «sem conversa» era falso.
+SQL_SEM_CONVERSA: Final = f"""
+  INSERT INTO platform.held_notices
+    (tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, estado, motivo)
+  SELECT c.tenant_id, %s, %s, 'cliente', %s, %s, c.contact_id, '{POR_AVISAR}', '{MOTIVO_SEM_CONVERSA}'
+    FROM platform.contacts c
+   WHERE c.tenant_id = %s AND c.contact_id = %s AND c.merged_into IS NULL
+      ON CONFLICT (tenant_id, consumer, event_id, destinatario) DO UPDATE
+     SET estado = EXCLUDED.estado, motivo = EXCLUDED.motivo, mudado_at = now()
 """
 
 SQL_EMITIR_GUARDADO: Final = (
@@ -82,7 +122,8 @@ SQL_EMITIR_GUARDADO: Final = (
 #: e nao pelo contacto: numa fusao de contactos e ela que muda de dono. `FOR UPDATE` nao: quem muda
 #: estas linhas fa-lo sob a tranca da conversa, ou volta a guardar.
 SQL_GUARDADOS: Final = """
-  SELECT h.event_id::text, h.tipo, h.order_id::text, h.supressoes, h.nota_at IS NOT NULL
+  SELECT h.event_id::text, h.tipo, h.order_id::text, h.supressoes, h.nota_at IS NOT NULL,
+         ceil(extract(epoch FROM h.sai_apos - now()))::integer
     FROM platform.held_notices h
    WHERE h.tenant_id = %s AND h.consumer = %s AND h.conversation_id = %s AND h.estado = 'guardado'
      AND h.destinatario = 'cliente'
@@ -93,6 +134,21 @@ SQL_MUDAR: Final = """
   UPDATE platform.held_notices
      SET estado = %s, motivo = %s, mudado_at = now()
    WHERE tenant_id = %s AND consumer = %s AND event_id = %s AND estado <> %s
+     AND destinatario = 'cliente'
+"""
+
+#: Saiu dentro da mensagem de outro (KAM-477). Se o guarda do envio a calar, voltam os dois.
+SQL_JUNTAR: Final = f"""
+  UPDATE platform.held_notices
+     SET estado = '{ENVIADO}', motivo = %s, junto_a = %s, mudado_at = now()
+   WHERE tenant_id = %s AND consumer = %s AND event_id = %s AND estado = '{GUARDADO}'
+     AND destinatario = 'cliente'
+"""
+
+SQL_ESPERAR: Final = f"""
+  UPDATE platform.held_notices
+     SET sai_apos = %s, motivo = '{MOTIVO_DE_NOITE}', mudado_at = now()
+   WHERE tenant_id = %s AND consumer = %s AND event_id = ANY(%s::uuid[]) AND estado = '{GUARDADO}'
      AND destinatario = 'cliente'
 """
 
@@ -142,6 +198,12 @@ AINDA_E_VERDADE: Final[Mapping[str, tuple[str, ...]]] = {
     "payment.reference_failed": ("criada", "aguarda_pagamento", "expirada", "cancelada"),
 }
 
+#: Varios pedidos que expiraram, numa mensagem so (KAM-477). *Proposta*.
+TEXTO_DOS_EXPIRADOS: Final = "O prazo para pagar estes pedidos terminou, e os artigos deixaram de estar reservados:"
+TEXTO_DE_MAIS_EXPIRADOS: Final = "- e mais {quantos}"
+TEXTO_DE_REFAZER_UM: Final = "Se ainda quiser algum, escolha qual quer refazer."
+TEXTO_DE_PEDIR_UM: Final = "Se ainda quiser algum, diga-me o que procura."
+
 #: A nota ao colega. *Proposta*. So o colega a ve, no Chatwoot.
 NOTA_ABERTURA: Final = "O cliente ainda não recebeu este aviso, porque a conversa está consigo:"
 NOTA_FECHO: Final = (
@@ -170,6 +232,8 @@ class Aviso:
     supressoes: int
     com_nota: bool
     envelope: Envelope | None
+    #: Quantos segundos faltam para poder sair. `None` ou negativo: ja pode.
+    falta_s: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +242,9 @@ class Envio:
 
     aviso: Aviso
     accoes: handlers.AccoesDoEvento
+    #: Os outros pedidos que a mesma mensagem diz (KAM-477).
+    juntos: tuple[Aviso, ...] = ()
+    numero_publico: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,13 +255,17 @@ class Plano:
     calados: tuple[tuple[Aviso, str], ...] = ()
     nota: str | None = None
     anotados: tuple[str, ...] = field(default=())
+    #: Os que esperam pelas oito (KAM-477).
+    de_noite: tuple[str, ...] = field(default=())
+    #: Ha pedidos expirados que ainda esperam pelos outros, e este plano ja envia o resto.
+    por_juntar: bool = False
     #: Os avisos dos pedidos que nao se conseguiram ler, e a primeira falha. Nao prendem os outros.
     falhados: tuple[Aviso, ...] = ()
     erro: Exception | None = None
 
     @property
     def vazio(self) -> bool:
-        return not (self.envios or self.calados or self.nota)
+        return not (self.envios or self.calados or self.nota or self.de_noite)
 
 
 def e_dos_guardados(tipo: str) -> bool:
@@ -206,8 +277,31 @@ def contacto_da_conversa(envelope: Envelope) -> str:
     return str(envelope.payload.get("thread_id", "")).rpartition(":")[2]
 
 
-def motivo_de_guardar(conversa: Conversa) -> str:
-    """Porque o aviso nao saiu: o modo, ou a passagem a espera ainda em `bot`."""
+def fora_do_silencio(quando: datetime) -> datetime:
+    """O proprio instante, ou as oito da manha seguintes se cair nas horas de silencio."""
+    luanda = quando.astimezone(_LUANDA)
+    if ABRE_H <= luanda.hour < FECHA_H:
+        return quando
+    abre = luanda.replace(hour=ABRE_H, minute=0, second=0, microsecond=0)
+    return abre if luanda < abre else abre + timedelta(days=1)
+
+
+def junta_se(tipo: str) -> bool:
+    return tipo in JUNTAM_SE
+
+
+def quando_sai(tipo: str, agora: datetime) -> datetime | None:
+    """A partir de quando o aviso pode sair. `None` nos que saem logo que a conversa voltar."""
+    if not junta_se(tipo):
+        return None
+    abre = fora_do_silencio(agora)
+    return agora + timedelta(seconds=ESPERA_PARA_JUNTAR_S) if abre == agora else abre
+
+
+def motivo_de_guardar(conversa: Conversa, *, agora: datetime) -> str:
+    """Porque o aviso nao saiu: o modo, a passagem a espera ainda em `bot`, ou a hora."""
+    if not conversa.do_humano:
+        return MOTIVO_A_JUNTAR if fora_do_silencio(agora) == agora else MOTIVO_DE_NOITE
     return MOTIVO_DA_PASSAGEM if conversa.modo == "bot" else f"modo_{conversa.modo}"
 
 
@@ -217,14 +311,15 @@ def pedido_do_evento(envelope: Envelope) -> str | None:
 
 
 def guardar(
-    bd: Any, *, consumidor: str, envelope: Envelope, contact_id: str, conversa: Conversa
+    bd: Any, *, consumidor: str, envelope: Envelope, contact_id: str, conversa: Conversa, agora: datetime
 ) -> None:
     """Guarda o aviso e di-lo, na transaccao do consumo: nunca ha marca sem aviso."""
     bd.executar(
         SQL_GUARDAR,
         (
             envelope.tenant_id, consumidor, envelope.id, envelope.tipo, pedido_do_evento(envelope),
-            contact_id, conversa.id, GUARDADO, motivo_de_guardar(conversa),
+            contact_id, conversa.id, GUARDADO, motivo_de_guardar(conversa, agora=agora),
+            quando_sai(envelope.tipo, agora),
         ),
     )
     acordar(bd, tenant_id=envelope.tenant_id, conversation_id=conversa.id, contact_id=contact_id)
@@ -246,9 +341,23 @@ def ficou_por_avisar(
         SQL_GUARDAR,
         (
             envelope.tenant_id, consumidor, envelope.id, envelope.tipo, pedido_do_evento(envelope),
-            contact_id, conversation_id, POR_AVISAR, MOTIVO_JANELA,
+            contact_id, conversation_id, POR_AVISAR, MOTIVO_JANELA, None,
         ),
     )
+
+
+def sem_conversa(bd: Any, *, consumidor: str, envelope: Envelope, contact_id: str) -> None:
+    """Um contacto desta loja sem conversa nenhuma (KAM-478): fica a loja por o avisar.
+
+    Repetir a entrega nao cria a conversa, e seis tentativas so enchiam a fila de mortos. Um
+    contacto que **nao** e desta loja continua a levantar: e um envelope com defeito, ou forjado.
+    """
+    escrito = bd.executar(
+        SQL_SEM_CONVERSA,
+        (consumidor, envelope.id, envelope.tipo, pedido_do_evento(envelope), envelope.tenant_id, contact_id),
+    )
+    if escrito.contagem != 1:
+        raise handlers.ConversaNaoEncontrada("conversa_nao_encontrada")
 
 
 #: Os tipos que dizem que o pedido esta pago: depois deles, os dados para pagar nao fazem falta.
@@ -287,6 +396,19 @@ def supressoes_de(bd: Any, *, consumidor: str, tenant_id: str, event_id: str) ->
     return int(linhas[0]["supressoes"]) if linhas else 0
 
 
+def juntar(bd: Any, *, consumidor: str, tenant_id: str, aviso: Aviso, junto_a: str) -> None:
+    """Foi dito na mensagem de outro: conta como saido, e substitui o que ele substituia."""
+    bd.executar(SQL_JUNTAR, (MOTIVO_DA_VOLTA, junto_a, tenant_id, consumidor, aviso.event_id))
+    if aviso.order_id is not None:
+        bd.executar(SQL_SUBSTITUIR, (tenant_id, consumidor, aviso.order_id, aviso.event_id, _ficam_por_dar(aviso.tipo)))
+
+
+def esperar_pela_manha(
+    bd: Any, *, consumidor: str, tenant_id: str, event_ids: Iterable[str], agora: datetime
+) -> None:
+    bd.executar(SQL_ESPERAR, (fora_do_silencio(agora), tenant_id, consumidor, list(event_ids)))
+
+
 def mudar(bd: Any, *, consumidor: str, tenant_id: str, event_id: str, estado: str, motivo: str) -> None:
     bd.executar(SQL_MUDAR, (estado, motivo, tenant_id, consumidor, event_id, estado))
 
@@ -299,11 +421,11 @@ def ler_guardados(cursor: Any, *, tenant_id: str, consumidor: str, conversation_
     """O que esta por dar nesta conversa, com o envelope de cada um. No contexto do *tenant*."""
     cursor.execute(SQL_GUARDADOS, (tenant_id, consumidor, conversation_id))
     avisos: list[Aviso] = []
-    for event_id, tipo, order_id, supressoes, com_nota in cursor.fetchall():
+    for event_id, tipo, order_id, supressoes, com_nota, falta_s in cursor.fetchall():
         cursor.execute(SQL_ENVELOPE_DO_ARQUIVO, (event_id,))
         linha = cursor.fetchone()
         envelope = None if linha is None else ler_envelope(linha[0])
-        avisos.append(Aviso(event_id, tipo, order_id, int(supressoes), bool(com_nota), envelope))
+        avisos.append(Aviso(event_id, tipo, order_id, int(supressoes), bool(com_nota), envelope, falta_s))
     return tuple(avisos)
 
 
@@ -357,6 +479,61 @@ def _encomenda(grupo: list[Aviso], ler: Ler) -> LeituraDaEncomenda | None:
     return None if com_pedido is None else ler(com_pedido)
 
 
+def por_sair(avisos: tuple[Aviso, ...], *, de_noite: bool) -> tuple[tuple[Aviso, ...], tuple[Aviso, ...]]:
+    """Os que ja podem sair, e os que esperam: os expirados, e o que veio antes no mesmo pedido.
+
+    De dia, quando um dos que se juntam ja pode, vao todos com ele: a espera e do primeiro, e nao
+    recomeca a cada pedido que expira. Um aviso mais velho do mesmo pedido nao sai sozinho, porque
+    o expirado o substitui; um mais novo (o pago) sai.
+    """
+    juntam = [a for a in avisos if junta_se(a.tipo)]
+    if not de_noite and any((a.falta_s or 0) <= 0 for a in juntam):
+        return avisos, ()
+    pedidos = {a.order_id: n for n, a in enumerate(avisos) if junta_se(a.tipo)}
+    esperam = tuple(
+        a for n, a in enumerate(avisos) if junta_se(a.tipo) or (a.order_id and n < pedidos.get(a.order_id, -1))
+    )
+    return tuple(a for a in avisos if a not in esperam), esperam
+
+
+def _juntar_os_expirados(envios: list[Envio], ordem: list[str]) -> list[Envio]:
+    """Varios pedidos que expiraram dao uma mensagem so, com a chave do mais antigo (KAM-477)."""
+    grupo = [e for e in envios if junta_se(e.aviso.tipo) and e.accoes.cliente is not None]
+    if len(grupo) < 2:
+        return envios
+    # O mais antigo: um pedido que expire entre uma tentativa e a seguinte nao pode mudar a chave.
+    # shortcut: nesse caso o novo conta como dito sem ter ido na mensagem, reve-se se a escrita da
+    # resposta passar para a transaccao do consumo.
+    leva = min(grupo, key=lambda e: ordem.index(e.aviso.event_id))
+    numeros = [e.numero_publico for e in grupo if e.numero_publico]
+    ditos = numeros[-TECTO_DOS_JUNTOS:]
+    linhas = [f"- {n}" for n in ditos]
+    if len(grupo) > len(ditos):
+        linhas.append(TEXTO_DE_MAIS_EXPIRADOS.format(quantos=len(grupo) - len(ditos)))
+    # O botao so vem com o `KAMBA_REVISAO_DA_ENCOMENDA`, e so de um pedido que ainda se refaz.
+    refazer = {b.removeprefix(PREFIXO_DE_REFAZER) for e in grupo for b in e.accoes.cliente.botoes}
+    opcoes = tuple(Opcao(f"{PREFIXO_DE_REFAZER}{n}", f"Refazer {n}") for n in ditos if n in refazer)
+    texto = "\n".join(
+        (TEXTO_DOS_EXPIRADOS, *linhas, TEXTO_DE_REFAZER_UM if opcoes else TEXTO_DE_PEDIR_UM)
+    )
+    de_um = leva.accoes.cliente
+    cliente = Notificacao(
+        contact_id=de_um.contact_id,
+        conversation_id=de_um.conversation_id,
+        texto=texto,
+        template=de_um.template,
+        opcoes=opcoes,
+        efeito=True,
+        so_na_janela=True,
+    )
+    junto = Envio(
+        leva.aviso,
+        handlers.AccoesDoEvento(cliente=cliente, dono_por=leva.accoes.dono_por),
+        juntos=tuple(e.aviso for e in grupo if e is not leva),
+    )
+    return [junto if e is leva else e for e in envios if e is leva or e not in grupo]
+
+
 def _envio_do_pedido(
     grupo: list[Aviso], *, ler: Ler, accoes_de: Accoes
 ) -> tuple[list[Envio], list[tuple[Aviso, str]]]:
@@ -378,12 +555,15 @@ def _envio_do_pedido(
             # Uma falta sem opcoes passaria a conversa a um colega, e um colega ja a teve.
             calados.append((aviso, MOTIVO_COM_O_COLEGA))
         else:
-            envios.append(Envio(aviso, relido))
+            numero = None if encomenda is None else encomenda.numero_publico
+            envios.append(Envio(aviso, relido, numero_publico=numero))
             escolhidos.add(assunto)
     return envios, calados
 
 
-def planear_envio(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes) -> Plano:
+def planear_envio(
+    avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes, de_noite: tuple[str, ...] = (), por_juntar: bool = False
+) -> Plano:
     """Um aviso por pedido, o que ainda for verdade; os outros calam-se, com o motivo.
 
     Um pedido que nao se consegue ler fica como estava, e nao prende os dos outros.
@@ -402,8 +582,12 @@ def planear_envio(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes) -> 
         envios += do_pedido[0]
         calados += do_pedido[1]
     # Uma passagem tira a conversa ao assistente: vai no fim, para os outros avisos sairem antes.
+    envios = _juntar_os_expirados(envios, [a.event_id for a in avisos])
     envios.sort(key=lambda e: e.accoes.passagem is not None)
-    return Plano(envios=tuple(envios), calados=tuple(calados), falhados=tuple(falhados), erro=erro)
+    return Plano(
+        envios=tuple(envios), calados=tuple(calados), falhados=tuple(falhados), erro=erro,
+        de_noite=de_noite, por_juntar=por_juntar,
+    )
 
 
 def _texto_da_nota(aviso: Aviso, accoes: handlers.AccoesDoEvento, encomenda: LeituraDaEncomenda | None) -> str:

@@ -3357,6 +3357,9 @@ INVENTARIO["held_notices"] = {
     "nota_at": ("timestamp with time zone", SIM, None, "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "mudado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-477 (revisao dos avisos com hora).
+    "sai_apos": ("timestamp with time zone", SIM, None, "nao"),
+    "junto_a": ("uuid", SIM, None, "nao — o event_id do aviso que levou a mensagem"),
 }
 
 #: A preparacao da encomenda (KAM-406). **Sem texto do cliente e sem telefone.**

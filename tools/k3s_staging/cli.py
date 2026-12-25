@@ -13,10 +13,10 @@ from kamba_yaml import YamlSubsetError
 
 from . import (
     aplicar, atendimento, avisos_ao_dono, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa,
-    dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda, ficha,
-    fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, numerario, pagamento,
-    passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao, segunda_pessoa, stock,
-    textos_da_compra, valores, yaml_estrito,
+    dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
+    expirados_juntos, ficha, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint,
+    lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
+    segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -91,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(x)
     g = comandos.add_parser("avisos-guardados", help="o aviso que espera pelo colega em staging, no no: medicao, nao gate (KAM-475)")
     jornada.argumentos(g)
+    e = comandos.add_parser("expirados-juntos", help="varios pedidos que expiram dao um so aviso em staging, no no: medicao, nao gate (KAM-477)")
+    jornada.argumentos(e)
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
     w = comandos.add_parser("avisos-ao-dono", help="a encomenda nova dita ao dono em staging, no no: medicao, nao gate (KAM-434)")
@@ -182,6 +184,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return entrega_ao_domicilio.comando(raiz, opcoes)
         if opcoes.comando == "avisos-guardados":
             return avisos_guardados.comando(raiz, opcoes)
+        if opcoes.comando == "expirados-juntos":
+            return expirados_juntos.comando(raiz, opcoes)
         if opcoes.comando == "estado-da-venda":
             return estado_da_venda.comando(raiz, opcoes)
         if opcoes.comando == "avisos-ao-dono":
