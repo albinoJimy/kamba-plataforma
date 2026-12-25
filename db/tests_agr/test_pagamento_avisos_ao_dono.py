@@ -4,6 +4,9 @@ O que so a base diz: a tranca entre duas entregas, a chave unica por evento e de
 `GRANT` da `held_notices` para as linhas do dono, e que cada consulta do `ao_dono.py` corre.
 
 Um caso por ramo da ramificacao do ticket, e um por modo da conversa do cliente.
+
+O nome poe-no depois do `test_draft_decisions` e do `test_idempotencia`, como o `test_pagamento_manual`:
+as encomendas com pagamento ficam na base (o ledger e imutavel), e com elas a descida deles recusa-se.
 """
 
 from __future__ import annotations

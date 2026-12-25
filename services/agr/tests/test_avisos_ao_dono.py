@@ -1,7 +1,7 @@
 """O aviso ao dono no consumo dos eventos, sem base (KAM-434).
 
 O que sai, o que espera e o que se cala mede-se contra a base, em
-`db/tests_agr/test_avisos_ao_dono.py`. Aqui mede-se a ligacao: que o modo da conversa do cliente
+`db/tests_agr/test_pagamento_avisos_ao_dono.py`. Aqui mede-se a ligacao: que o modo da conversa do cliente
 nao cala o dono, que a metrica so conta o que saiu, e que juntar avisos nao gasta tentativas de
 quem tambem fala com o cliente.
 """
