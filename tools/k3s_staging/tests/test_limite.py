@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import importlib
+import inspect
+import io
 import pkgutil
 import re
 import subprocess
@@ -12,7 +15,7 @@ import unittest
 from pathlib import Path
 
 import k3s_staging
-from k3s_staging import aplicar, limite
+from k3s_staging import aplicar, limite, lote
 
 RAIZ = Path(__file__).resolve().parents[3]
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
@@ -51,6 +54,24 @@ class TestGasto(unittest.TestCase):
         self.assertGreater(len(todos), 25)
         self.assertEqual({nome for nome, texto in todos.items() if confirma(texto)}, set(limite.GASTO_MINOR))
         self.assertTrue(all(v > 0 for v in limite.GASTO_MINOR.values()))
+
+    def test_cada_uma_da_tabela_e_travada_por_um_centimo(self) -> None:
+        for nome, gasto in limite.GASTO_MINOR.items():
+            with self.subTest(nome=nome):
+                self.assertEqual(limite.porque_nao_cabe(nome, lambda g=gasto: g), "")
+                self.assertIn("precisa de", limite.porque_nao_cabe(nome, lambda g=gasto: g - 1))
+
+    def test_a_causa_de_uma_leitura_falhada_fica_no_registo(self) -> None:
+        def ler() -> int:
+            raise aplicar.Recusado("a loja nao tem limite")
+
+        erros = io.StringIO()
+        with contextlib.redirect_stderr(erros):
+            self.assertIn("não se soube", limite.porque_nao_cabe("pagamento", ler))
+        self.assertIn("a loja nao tem limite", erros.getvalue())
+
+    def test_o_lote_le_mesmo_a_base_por_omissao(self) -> None:
+        self.assertIs(inspect.signature(lote.comando).parameters["falta"].default, limite.falta)
 
 
 class TestFalta(unittest.TestCase):

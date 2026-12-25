@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from . import aplicar, jornada, reposicao
@@ -58,7 +59,9 @@ def porque_nao_cabe(medicao: str, ler) -> str:
         return ""
     try:
         resta = ler()
-    except (aplicar.Recusado, OSError):
+    except (aplicar.Recusado, OSError) as erro:
+        # Como na reposicao: a causa fica no registo de quem corre, e o relatorio leva so o que lhe cabe.
+        print(f"lote: {erro}", file=sys.stderr, flush=True)
         return "não se soube quanto falta para o limite diário da loja"
     if resta >= precisa:
         return ""
