@@ -50,6 +50,7 @@ from kamba_agr.turno import (
     sem_grafos,
 )
 from kamba_agr.verticais.vendedor import nos as nos_vendedor
+from kamba_agr.verticais.vendedor.apoio import Dependencias
 from langgraph.checkpoint.base import empty_checkpoint
 from langgraph.checkpoint.memory import InMemorySaver
 from test_arranque import AMBIENTE_BASE, TestArranque
@@ -300,6 +301,27 @@ class TestLigacaoDoArranque(unittest.TestCase):
         guarda = porta.__self__
         self.assertIs(guarda._abrir, arranque.ligar_para_o_estado_da_venda)
         self.assertIs(guarda._passo, arranque.passo_do_turno)
+
+    def test_o_menu_de_entrada_so_se_liga_com_a_flag(self) -> None:
+        """KAM-383: desligada por omissao, e so com o tradutor."""
+        base = dict(AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA))
+        tradutor = {"KAMBA_JORNADA_DO_VENDEDOR": "ligada", "KAMBA_TRADUTOR_DE_ESCOLHAS": "ligada"}
+        for mais, ligado in (
+            (tradutor, False),
+            ({**tradutor, "KAMBA_MENU_DE_ENTRADA": "1"}, False),
+            ({"KAMBA_MENU_DE_ENTRADA": "ligada"}, False),
+            ({**tradutor, "KAMBA_MENU_DE_ENTRADA": "ligada"}, True),
+        ):
+            with self.subTest(**mais):
+                codigo, _ = self._arranque._correr({**base, **mais})
+                self.assertEqual(codigo, 0)
+                portas = self.capturado["compilar"][0][1]
+                deps = Dependencias(
+                    tools=None,
+                    saida=None,
+                    **{p: portas[p] for p in ("jornada", "tradutor", "menu_de_entrada") if p in portas},
+                )
+                self.assertEqual(deps.menu_de_entrada, ligado)
 
     def test_a_tranca_renova_o_checkpointer_antes_de_se_tomar(self) -> None:
         """KAM-429: sem isto, um reinicio da base volta a custar um turno, calado."""

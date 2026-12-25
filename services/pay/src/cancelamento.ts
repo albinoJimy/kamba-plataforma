@@ -1,54 +1,44 @@
 /**
- * A referência pagável cancela-se com a encomenda (KAM-297, proposta do
- * KAM-289 aceite pela coordenação).
+ * A cobrança fecha com a encomenda (KAM-297 e KAM-399).
  *
  * ```text
- * order.cancelled  o COM cancelou a encomenda: o `03` §12 lista o PAY como
- *                  consumidor, e esta é a acção que lhe dá
- * order.expired    o `03` §12: «cancela referência»
+ * order.cancelled  anula a cobrança: a referência deixa de se poder pagar e o ledger grava
+ *                  `cobranca_cancelada`. Também a manual e o numerário, que não têm referência
+ * order.expired    o `03` §12: «cancela referência». Não escreve no ledger: a cobrança já
+ *                  expirou, ou expira pela volta do KAM-289
  * ```
- *
- * Nos dois casos a acção é a mesma: se a cobrança da encomenda ainda se pode
- * pagar (`emitida`, antes do `valid_until`), o `cancelCharge` do adaptador pede
- * ao facilitador `DELETE /references/{id}`. **Não escreve na base**: o *ledger*
- * não tem facto de cancelamento (o ticket não traz esquema), e a cobrança fica
- * `emitida` até a expiração do KAM-289 a passar a `expirada` depois do prazo,
- * com a volta da fila antes, como a qualquer outra.
  *
  * ## Uma falha do facilitador não bloqueia a encomenda, e repete-se
  *
  * O evento chega **depois** de o COM ter cancelado ou expirado a encomenda, na
- * transacção dele: o que acontece aqui já não a pode bloquear. Uma falha do
- * `cancelCharge` levanta, o consumo reverte, e o BullMQ entrega o evento outra
+ * transacção dele: o que acontece aqui já não a pode bloquear. Uma falha
+ * levanta, o consumo reverte, e o BullMQ entrega o evento outra
  * vez, até à DLQ, onde fica visível para repetir à mão. Enquanto não se
  * cancela, a referência continua pagável até ao `end_datetime`, que o
- * facilitador aplica; um pagamento que chegue entretanto é o `tardio` do
- * KAM-289, e confirma.
+ * facilitador aplica; um pagamento que chegue entretanto confirma, e o COM abre o
+ * reembolso de uma encomenda já cancelada (`orders/late_payment.ts`).
  *
  * ## A cobrança a meio da emissão
  *
  * Uma cobrança `iniciada` tem número mas pode ainda não ter o `PUT`, e a emissão
  * retoma-o sempre (`emissao.ts`). Cancelar agora era apagar uma referência que
  * o `PUT` seguinte tornava pagável outra vez. Por isso levanta, e a repetição
- * encontra-a `emitida` e cancela-a. Hoje não acontece: a barreira do KAM-289
- * impede o COM de cancelar por prazo uma encomenda com cobrança.
+ * encontra-a `emitida` e cancela-a. Acontece quando o cliente cancela nos segundos a seguir
+ * a confirmar.
  *
- * ## Hoje, adormecido
+ * ## A de que a loja já recebeu uma parte
  *
- * Com o COM de hoje nenhum evento chega com a referência ainda pagável: o
- * `order.expired` sai depois de a cobrança passar a `expirada` (KAM-289), e o
- * `order.cancelled` sai de encomendas sem referência pagável (a `criada` sem
- * cobrança, a confirmação do dono, `expirada → cancelada`); o
- * `aguarda_pagamento` não tem aresta para `cancelada`. O consumidor fica ligado
- * para o dia em que houver, e é isso que o `03` §12 lhe dá.
+ * Não se anula: o ledger tem dinheiro dela (KAM-403). O COM não deixa o cliente cancelar uma
+ * destas; se a parte entrou entretanto, alerta-se, e ao expirar o COM devolve o que se recebeu.
  */
 
 import { validarPayload } from "@kamba/core-ts/eventos";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
+import { type DependenciasDaAnulacao, anularCobranca } from "./anulacao.ts";
 import type { DependenciasDaEmissao } from "./emissao.ts";
 import { ReferenciasDaEncomenda } from "./emissao.ts";
-import { SQL_COBRANCA_DA_ENCOMENDA, SQL_SEGREDOS_DA_CONTA } from "./sql.ts";
+import { SQL_COBRANCA_COM_RECEBIDO, SQL_COBRANCA_DA_ENCOMENDA, SQL_SEGREDOS_DA_CONTA } from "./sql.ts";
 import type { Sql } from "./worker.ts";
 
 /** Os dois eventos que fecham a encomenda e cancelam a referência. */
@@ -59,8 +49,13 @@ export type ResultadoDoCancelamento =
   | {
       readonly tipo: "nada";
       /** Porque não há referência pagável a cancelar. */
-      readonly motivo: "sem_cobranca" | "sem_referencia" | "nao_pagavel" | "vencida";
+      readonly motivo: "sem_cobranca" | "sem_referencia" | "nao_pagavel" | "vencida" | "com_recebido";
     };
+
+/** O cliente cancelou, e a loja já tinha recebido uma parte: alguém tem de olhar. */
+export const ALERTA_CANCELADA_COM_RECEBIDO = "pay_cancelada_com_parte_recebida";
+
+export type DependenciasDoFecho = DependenciasDaAnulacao & Pick<DependenciasDaEmissao, "agora">;
 
 /** A cobrança ainda a meio da emissão: a repetição do evento cancela-a. */
 export class CobrancaAMeio extends Error {
@@ -68,6 +63,33 @@ export class CobrancaAMeio extends Error {
     super(`a cobranca ${chargeId} ainda esta a meio da emissao: o evento repete-se`);
     this.name = "CobrancaAMeio";
   }
+}
+
+/** Anula a cobrança por pagar de uma encomenda que se cancelou, com ou sem referência. */
+export async function anularCobrancaDaEncomenda(
+  bd: Sql,
+  tenantId: string,
+  orderId: string,
+  deps: DependenciasDoFecho,
+): Promise<ResultadoDoCancelamento> {
+  const cobranca = (await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId])).rows[0];
+  if (cobranca === undefined) return { tipo: "nada", motivo: "sem_cobranca" };
+  const chargeId = String(cobranca.id);
+  const estado = String(cobranca.estado);
+  if (estado === "iniciada") throw new CobrancaAMeio(chargeId);
+  if (estado !== "emitida") return { tipo: "nada", motivo: "nao_pagavel" };
+  if ((await bd.query(SQL_COBRANCA_COM_RECEBIDO, [chargeId])).rows[0]?.ha === true) {
+    deps.alertar(ALERTA_CANCELADA_COM_RECEBIDO);
+    return { tipo: "nada", motivo: "com_recebido" };
+  }
+  if (_vencida(cobranca, deps)) return { tipo: "nada", motivo: "vencida" };
+  await anularCobranca(deps, tenantId, orderId, cobranca);
+  return { tipo: "cancelada", chargeId };
+}
+
+/** Depois do `end_datetime` o facilitador já recusa o pagamento, e a expiração trata da cobrança. */
+function _vencida(cobranca: Readonly<Record<string, unknown>>, deps: Pick<DependenciasDaEmissao, "agora">): boolean {
+  return new Date(cobranca.valid_until as string | Date).getTime() <= (deps.agora ?? Date.now)();
 }
 
 /**
@@ -90,12 +112,7 @@ export async function cancelarReferenciaDaEncomenda(
   const estado = String(cobranca.estado);
   if (estado === "iniciada") throw new CobrancaAMeio(chargeId);
   if (estado !== "emitida") return { tipo: "nada", motivo: "nao_pagavel" };
-  const agora = (deps.agora ?? Date.now)();
-  if (new Date(cobranca.valid_until as string | Date).getTime() <= agora) {
-    // Depois do `end_datetime` o facilitador já recusa o pagamento: não há
-    // nada a cancelar, e a expiração do KAM-289 trata da cobrança.
-    return { tipo: "nada", motivo: "vencida" };
-  }
+  if (_vencida(cobranca, deps)) return { tipo: "nada", motivo: "vencida" };
   const accountId = String(cobranca.account_id);
   const ref = (await bd.query(SQL_SEGREDOS_DA_CONTA, [accountId])).rows[0]?.credenciais_ref;
   if (typeof ref !== "string") throw new Error("a conta da cobranca nao tem credenciais_ref");
@@ -120,17 +137,18 @@ export type FechoDaEncomenda = {
 
 /**
  * O `order.cancelled` ou o `order.expired`, validados contra o contrato, e a
- * referência da encomenda cancelada. Um tipo que não é um destes é
+ * cobrança da encomenda fechada. Um tipo que não é um destes é
  * configuração errada, e levanta.
  */
 export async function consumirFechoDaEncomenda(
   bd: Sql,
   envelope: FechoDaEncomenda,
-  deps: Pick<DependenciasDaEmissao, "transaccao" | "adaptador" | "agora">,
+  deps: DependenciasDoFecho,
 ): Promise<ResultadoDoCancelamento> {
   if (!(EVENTOS_DO_CANCELAMENTO as readonly string[]).includes(envelope.tipo)) {
     throw new Error(`o cancelamento da referencia nao consome ${envelope.tipo}`);
   }
   validarPayload(envelope.tipo, envelope.versao, envelope.payload);
-  return cancelarReferenciaDaEncomenda(bd, envelope.tenant_id, String(envelope.payload.order_id), deps);
+  const fechar = envelope.tipo === "order.cancelled" ? anularCobrancaDaEncomenda : cancelarReferenciaDaEncomenda;
+  return fechar(bd, envelope.tenant_id, String(envelope.payload.order_id), deps);
 }

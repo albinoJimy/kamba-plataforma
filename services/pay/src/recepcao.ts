@@ -46,7 +46,8 @@ export const ALERTA_FILA_ILEGIVEL = "pay_fila_ilegivel";
 export const ALERTA_ORFAO = "pay_pagamento_orfao";
 /**
  * Dinheiro numa cobrança que já não valia (KAM-400): anulada por uma mudança de meio, por
- * exemplo. Fica no *ledger*, ninguém mais o vê, e a encomenda continua por pagar.
+ * exemplo. Fica no *ledger*, ninguém mais o vê, e a encomenda continua por pagar. Se foi a
+ * encomenda que se cancelou, abre-se também a devolução (KAM-399).
  */
 export const ALERTA_PAGO_DEPOIS_DE_ANULADA = "pay_pagamento_em_cobranca_anulada";
 

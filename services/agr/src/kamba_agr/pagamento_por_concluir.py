@@ -36,6 +36,7 @@ from .saida import (
 RECUSADO: Final = "recusado"
 SEM_RESPOSTA: Final = "sem_resposta"
 PARCIAL: Final = "parcial"
+EM_PROCESSAMENTO: Final = "em_processamento"
 EM_VERIFICACAO: Final = "em_verificacao"
 #: As que pedem ao cliente que faca alguma coisa. Sao tambem os `desfecho` do evento.
 A_TENTAR: Final = (RECUSADO, SEM_RESPOSTA, PARCIAL)

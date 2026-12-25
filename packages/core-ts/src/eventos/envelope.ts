@@ -119,6 +119,8 @@ export const FINALIDADES_POR_VERSAO: ReadonlyMap<number, readonly string[]> = ne
   // publicador recusava-a como `envelope_invalido` e nenhum evento v3 ganhava `publicado_at` (medido
   // em staging a 2026-12-11).
   [3, FINALIDADES as readonly string[]],
+  // KAM-399: a `v4` de `order.exception` tem as mesmas dez.
+  [4, FINALIDADES as readonly string[]],
 ]);
 
 export type Finalidade = (typeof FINALIDADES)[number];

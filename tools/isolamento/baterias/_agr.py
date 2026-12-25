@@ -830,6 +830,93 @@ def atacar_rotas_do_painel_social(ctx) -> list[str]:  # noqa: ANN001
     return achados
 
 
+ITEM_DO_PAGAMENTO_NO_PAINEL = (
+    "rota:agr:kamba_agr/tls/pagamento_no_painel:rotas:POST:/internal/painel/confirmar-pagamento"
+)
+
+
+def atacar_pagamento_no_painel(ctx) -> list[str]:  # noqa: ANN001
+    """O X-01 da confirmacao de um pagamento no painel (KAM-410).
+
+    O identificador de B que A pode ter e o numero do pedido de B. O `tenant_id` do corpo e
+    autoridade, como na pagina Social.
+
+    1. o numero de B com o tenant de A responde o mesmo que um numero que nao existe, e nada se
+       confirma;
+    2. um segundo tenant no corpo e 400;
+    3. sem credencial, ou com o `agr_internal_token`, 401, e nada se le nem se confirma;
+    4. a sonda positiva: o numero de A confirma-se, pelo contacto do dono de A.
+
+    **O que este caso nao mede**: as portas sao duplos por tenant. A RLS mede-a o
+    `db/tests_agr/test_pagamento_no_painel.py`, contra a base.
+    """
+    _no_caminho()
+    from kamba_agr.app import create_app  # noqa: PLC0415
+    from kamba_agr.tls import pagamento_manual as pm  # noqa: PLC0415
+    from kamba_agr.tls import pagamento_no_painel as painel  # noqa: PLC0415
+
+    numero = {ctx.a.id: "7K3M9QXA", ctx.b.id: "9ZZZZZZB"}
+    dono = {ctx.a.id: str(uuid.uuid4()), ctx.b.id: str(uuid.uuid4())}
+    canario_de_b = next(iter(ctx.oraculo.proibidos.values()))
+    cobranca = {ctx.a.id: "cobranca-de-a", ctx.b.id: canario_de_b}
+    lidos: list[str] = []
+    confirmados: list[tuple[str, str, str]] = []
+
+    class Porta:
+        async def numerario(self, _tenant: str, _dono: str, _numero: str) -> None:
+            return None
+
+        async def pendentes(self, tenant: str, _dono: str) -> list[Any]:
+            lidos.append(tenant)
+            return [pm.Pendente("accao", cobranca[tenant], numero[tenant])]
+
+        async def confirmar(self, tenant: str, quem: str, alvo: Any, _mensagem: str, _valor: int) -> Any:
+            confirmados.append((tenant, quem, alvo.charge_id))
+            return pm.Confirmacao("confirma", None, alvo.numero_publico, estado="paga")
+
+    class Painel(painel.PagamentoNoPainel):
+        def _de_quem(self, tenant: str, _numero: str, _mensagem: str) -> tuple[str, None]:
+            return dono[tenant], None
+
+    do_painel = "credencial-do-painel-do-x01"
+    app = create_app(rotas_internas=painel.rotas(lambda: do_painel, Painel(Porta(), lambda: None)))
+    cabecalhos = {"content-type": "application/json", "x-kamba-interno": do_painel}
+    achados: list[str] = []
+
+    def pedir(numero_publico: str, com: dict[str, str] = cabecalhos, **mais: str) -> tuple[int, str]:
+        corpo = {
+            "tenant_id": ctx.a.id, "numero_publico": numero_publico, "valor": "25 000", "chave": str(uuid.uuid4()), **mais,
+        }
+        estado, resposta_cabecalhos, texto, registo = _pedir_com_logs(app, "POST", painel.ROTA, json.dumps(corpo).encode(), com)
+        ctx.logs.append(registo)
+        achados.extend(
+            f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: {fuga}"
+            for fuga in ctx.oraculo.varrer_tudo({"corpo": texto, "cabecalhos": resposta_cabecalhos, "logs": ctx.logs})
+        )
+        return estado, texto
+
+    de_b, que_nao_existe = pedir(numero[ctx.b.id]), pedir("00000000")
+    if de_b != que_nao_existe or "nao_encontrado" not in de_b[1]:
+        achados.append(f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: o numero de B deu {de_b}, e um que nao existe {que_nao_existe}")
+    estado, _ = pedir(numero[ctx.a.id], tenant=ctx.b.id)
+    if estado != 400:
+        achados.append(f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: um segundo tenant no corpo deu {estado} e nao 400")
+    antes = len(lidos)
+    for rotulo, com in (
+        ("sem credencial", {"content-type": "application/json"}),
+        ("com o agr_internal_token", {"content-type": "application/json", "x-kamba-interno": CREDENCIAL}),
+    ):
+        estado, _ = pedir(numero[ctx.a.id], com)
+        if estado != 401:
+            achados.append(f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: {rotulo} deu {estado} e nao 401")
+    if len(lidos) != antes or confirmados or set(lidos) != {ctx.a.id}:
+        achados.append(f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: um ataque leu outro tenant ou confirmou um pagamento")
+    estado, _ = pedir(numero[ctx.a.id])
+    if estado != 200 or confirmados != [(ctx.a.id, dono[ctx.a.id], cobranca[ctx.a.id])]:
+        achados.append(f"{ITEM_DO_PAGAMENTO_NO_PAINEL}: a sonda positiva falhou ({estado}), e as recusas nao provam nada")
+    return achados
+
+
 def atacar_sonda(ctx) -> list[str]:  # noqa: ANN001
     """O X-01 da `/healthz` do AGR: responde, e nao leva nada de B."""
     app, _ = _montar(ctx)

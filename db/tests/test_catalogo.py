@@ -425,6 +425,8 @@ class TestConvencoes(ComBase):
                 "order_state_log",
                 # KAM-406: o artigo em falta. As outras duas nao tem `id`.
                 "order_missing_items",
+                # KAM-399: o pedido de cancelar uma encomenda paga.
+                "order_cancel_requests",
                 "order_reconciliation_issues",
                 # KAM-045, revisao `0033`. `uuid` aleatorio e **nao**
                 # identidade, pela razao das tres acima e aqui directa: o
@@ -889,6 +891,14 @@ class TestConvencoes(ComBase):
                 # sujeito a RLS le a coluna» — nao se verifica aqui, e um
                 # `bigint` sequencial media as transicoes de toda a
                 # plataforma. A razao esta escrita na revisao `0030`.
+                # KAM-399: o pedido de cancelar uma encomenda paga.
+                ("order_cancel_requests", "id", "uuid", "gen_random_uuid()"),
+                # KAM-408: a entrega e o registo dela.
+                ("order_deliveries", "order_id", "uuid", None),
+                ("order_deliveries", "tenant_id", "uuid", None),
+                ("order_delivery_log", "order_id", "uuid", None),
+                ("order_delivery_log", "tenant_id", "uuid", None),
+                ("order_delivery_log", "version", "integer", None),
                 ("order_intents", "intent_key", "text", None),
                 ("order_intents", "tenant_id", "uuid", None),
                 # KAM-406: a preparacao, o registo dela e o artigo em falta.
@@ -1690,6 +1700,11 @@ class TestConvencoes(ComBase):
              # KAM-406 (revisao da preparacao da encomenda). Pela chave primaria das duas
              # primeiras e pelo `order_missing_items_order_idx`. **Com** FK.
              "order_preparations", "order_preparation_log", "order_missing_items",
+             # KAM-399 (revisao do cancelamento da encomenda). Pelo `order_cancel_requests_order_idx`.
+             # **Com** FK.
+             "order_cancel_requests",
+             # KAM-408 (revisao da saida e da entrega). Pela chave primaria das duas. **Com** FK.
+             "order_deliveries", "order_delivery_log",
              # KAM-395 (revisao das moradas de entrega). Pelo indice parcial
              # `delivery_addresses_por_usar_uq (tenant_id, contact_id)`. **Com** FK.
              "delivery_addresses",
@@ -2493,7 +2508,13 @@ class TestConvencoes(ComBase):
         #
         # **165** desde a revisao dos pagamentos retidos (KAM-433): a
         # `retained_payment_reviews_tenant_fk` e a `retained_payment_reviews_confirmacao_fk`.
-        self.assertEqual(len(linhas), 165)
+        #
+        # **167** desde a revisao do cancelamento da encomenda (KAM-399): a
+        # `order_cancel_requests_tenant_fk` e a composta `order_cancel_requests_order_fk`.
+        #
+        # **171** desde a revisao da saida e da entrega (KAM-408): a `order_deliveries_tenant_fk`, a
+        # `order_delivery_log_tenant_fk` e as duas compostas para a preparacao e para a encomenda.
+        self.assertEqual(len(linhas), 171)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

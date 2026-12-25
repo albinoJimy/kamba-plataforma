@@ -450,7 +450,7 @@ Por defeito cada PME é responsável e a KAMBÁ é subcontratada (Art. 5.º, 23.
 | Facilitador (ProxyPay/AppyPay) | Pagamentos | Valor, referência, telefone Express | Angola | Contrato D4 |
 | Software de facturação AGT (Vero/Cacimbo) | Facturas | Dados do cliente na factura | Angola (a confirmar) | D7 |
 | Doppler | Segredos | Nenhum (por regra) | EUA | Sem dados pessoais |
-| E-mail/SMS transaccional | Notificações | Contacto | A decidir | A decidir |
+| E-mail/SMS transaccional | Notificações e código de confirmação | Contacto | A decidir; o da Kassala (SMS) NÃO VERIFICADO | O fundador contratou a Kassala, da SudoMakes, para SMS a 2026-12-25 (KAM-483), só em `staging` e para números autorizados. O procedimento na APD está por fazer (a confirmar por parecer); o e-mail está por decidir |
 
 O doc 11 põe a Cloudflare «à frente (TLS, WAF)»: o proxy termina TLS e vê o corpo dos webhooks → é **subprocessador com acesso a conteúdo**. Opções: (a) assumir como subprocessador e incluir na notificação; (b) não colocar o *path* de webhooks atrás do proxy (a assinatura Meta já autentica) e proteger com rate limit na origem. Decidir com o advogado (§13 N1).
 

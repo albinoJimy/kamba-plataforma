@@ -34,7 +34,7 @@ CONTRATOS = RAIZ / "contratos" / "eventos"
 #: KAM-404, o `order.payment_method_changed` do KAM-400 e o
 #: `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475 e o
 #: `payment.not_completed` do KAM-403.
-ESPERADOS = 52
+ESPERADOS = 53
 
 #: Os sete do `docs/tecnica/06` §7.3.
 PROIBIDOS = ("telefone", "msisdn", "bsuid", "nome", "morada", "texto", "email")
@@ -45,8 +45,9 @@ PROIBIDOS = ("telefone", "msisdn", "bsuid", "nome", "morada", "texto", "email")
 #: com o `payment.reference_failed` (KAM-343), 96 com a `v3` dele (a falha tecnica), 98
 #: com o `order.refund_resolved` (KAM-404) 100 com o `order.payment_method_changed` (KAM-400) e 103 com o
 #: `order.preparation_changed` e a `v3` de `order.exception` (KAM-406), 105 com o `conversation.notice_held`
-#: (KAM-475), e 107 com o `payment.not_completed` (KAM-403).
-ESPERADOS_CONTRATOS = 107
+#: (KAM-475), 107 com o `payment.not_completed` (KAM-403), 108 com a `v4` de
+#: `order.exception` (KAM-399), e 110 com o `order.delivery_changed` (KAM-408).
+ESPERADOS_CONTRATOS = 110
 
 
 def versoes_de(tipo: str) -> list[int]:

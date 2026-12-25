@@ -548,6 +548,160 @@ class TestOQueJaNaoSeDiz(_ComLoja):
         self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_SEM_ARQUIVO))
 
 
+class TestOCancelamento(_ComLoja):
+    """KAM-399. O que a loja ouve quando o cliente cancela, ou pede para cancelar uma paga."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.addCleanup(self._limpar_cancelamento)
+        self.valor = ad.kz_display(VALOR)
+
+    def _limpar_cancelamento(self) -> None:
+        for tabela in ("order_cancel_requests", "order_missing_items", "order_preparations"):
+            self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))
+
+    def em(self, estado: str):
+        return mock.patch.object(
+            ad, "_ler_encomendas",
+            lambda *_: {self.encomenda: ad._Encomenda("ES000001", estado, VALOR, ())},
+        )
+
+    def preparacao(self, estado: str) -> None:
+        """A preparacao no `estado`, pelos passos que o gatilho deixa. So se prepara o que se paga em numerario."""
+        self.semente.execute(
+            "WITH e AS (UPDATE platform.orders_mirror SET estado = 'aguarda_pagamento', "
+            "             meio_pagamento = 'numerario_loja', version = version + 1 "
+            "            WHERE id = %s AND estado = 'criada' RETURNING tenant_id, id, version) "
+            "INSERT INTO platform.order_state_log "
+            "       (tenant_id, order_id, de, para, version, causa, actor_kind, actor_id) "
+            "SELECT tenant_id, id, 'criada', 'aguarda_pagamento', version, 'charge.issued', 'ops', 'ops-1' FROM e",
+            (self.encomenda,),
+        )
+        self.semente.execute(
+            "INSERT INTO platform.order_preparations (tenant_id, order_id, estado, prazo_at, causa, actor_kind, "
+            " actor_id) VALUES (%s, %s, 'em_preparacao', now(), 'loja', 'dono', 'dono-1') "
+            "ON CONFLICT (tenant_id, order_id) DO NOTHING", (self.tenant, self.encomenda),
+        )
+        if estado != "em_preparacao":
+            self.semente.execute(
+                "UPDATE platform.order_preparations SET estado = %s, version = version + 1 WHERE order_id = %s",
+                (estado, self.encomenda),
+            )
+
+    def pedido(self, decisao: str | None = None, por: str | None = None) -> None:
+        self.semente.execute(
+            "INSERT INTO platform.order_cancel_requests (id, tenant_id, order_id, decisao, decidido_por, "
+            " decidido_at) VALUES (%s, %s, %s, %s, %s, CASE WHEN %s::text IS NULL THEN NULL ELSE now() END)",
+            (str(uuid.uuid4()), self.tenant, self.encomenda, decisao, por, decisao),
+        )
+
+    def test_a_cancelada_diz_em_que_ponto_estava_e_o_que_fazer(self) -> None:
+        for estado, ponto in (
+            (None, "Ainda não estava em preparação."),
+            ("em_preparacao", "Estava em preparação: não continue, e arrume os artigos."),
+            ("em_conferencia", "Estava em preparação: não continue, e arrume os artigos."),
+            ("pronta", "Já estava pronto: arrume os artigos."),
+        ):
+            with self.subTest(estado):
+                if estado:
+                    self.preparacao(estado)
+                evento = self.evento("order.cancelled", self.encomenda)
+                with self.em("cancelada"):
+                    self.assertEqual(self.avisar(), ("dono", 1), "um cancelamento nao espera pelos seguintes")
+                self.assertEqual(
+                    self.mensagens()[-1],
+                    f"O cliente cancelou o pedido ES000001, que ainda não estava pago. {ponto}",
+                )
+                self.assertEqual(self.estado(evento), ("enviado", "avisado"))
+
+    def test_a_que_acabou_de_entrar_diz_so_que_foi_cancelada(self) -> None:
+        nova = self.evento("order.created", self.encomenda)
+        self.evento("order.cancelled", self.encomenda)
+        with self.em("cancelada"):
+            self.assertEqual(self.avisar(), ("dono", 2))
+        [texto] = self.mensagens()
+        self.assertIn("O cliente cancelou o pedido ES000001", texto)
+        self.assertNotIn("entrou", texto)
+        self.assertEqual(self.estado(nova)[0], "enviado")
+
+    def test_o_pagamento_que_chega_depois_nao_apaga_o_aviso(self) -> None:
+        self.preparacao("em_preparacao")
+        self.evento("order.cancelled", self.encomenda)
+        self.evento("payment.confirmed", self.encomenda, {"order_id": self.encomenda, "valor_minor": VALOR})
+        with self.em("cancelada"):
+            self.assertEqual(self.avisar(), ("dono", 2))
+        [texto] = self.mensagens()
+        self.assertIn("não continue, e arrume os artigos", texto)
+        self.assertIn("Atenção: o pedido foi cancelado.", texto)
+
+    def test_o_pedido_de_uma_paga_leva_o_valor_e_diz_onde_se_decide(self) -> None:
+        self.preparacao("em_preparacao")
+        self.pedido()
+        self.evento("order.exception", self.encomenda)
+        with self.em("paga"):
+            self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(
+            self.mensagens(),
+            [
+                f"O cliente quer cancelar o pedido ES000001, já pago: {self.valor}. Está em "
+                "preparação. Aceite ou recuse no painel da loja."
+            ],
+        )
+
+    def test_o_pedido_que_a_loja_ja_decidiu_cala_se(self) -> None:
+        for decisao, estado in (("aceite", "reembolso_pendente"), ("recusado", "paga")):
+            with self.subTest(decisao):
+                self.pedido(decisao, "dono:1")
+                evento = self.evento("order.exception", self.encomenda)
+                with self.em(estado):
+                    self.avisar()
+                self.assertEqual(self.estado(evento), ("calado", "ja_nao_e_verdade"))
+                self.semente.execute(
+                    "DELETE FROM platform.order_cancel_requests WHERE tenant_id = %s", (self.tenant,)
+                )
+        self.assertEqual(self.mensagens(), [])
+
+    def test_a_cancelada_pela_regra_diz_quanto_falta_devolver(self) -> None:
+        self.preparacao("pronta")
+        self.pedido("aceite", ad.PELA_REGRA)
+        self.evento("order.exception", self.encomenda)
+        with self.em("reembolso_pendente"):
+            self.assertEqual(self.avisar(), ("dono", 1))
+        [texto] = self.mensagens()
+        self.assertIn("como definiu para a sua loja", texto)
+        self.assertIn("arrume os artigos", texto)
+        # As unidades de uma paga ja sairam do stock, e nada as repoe sozinho.
+        self.assertIn("Reponha a quantidade dos artigos na página dos produtos", texto)
+        self.assertIn(f"Falta devolver {self.valor}.", texto)
+        self.assertNotIn("Já devolveu", texto)
+
+    def test_a_cancelada_pela_regra_desconta_o_que_ja_se_devolveu(self) -> None:
+        self.preparacao("em_preparacao")
+        self.pedido("aceite", ad.PELA_REGRA)
+        self.semente.execute(
+            "INSERT INTO platform.order_missing_items (id, tenant_id, order_id, linhas, valor_minor, resolucao, "
+            " resolvida_at, resolvida_por, devolvida_at, devolvida_por, actor_kind, actor_id, escolha, "
+            " escolhida_at) "
+            "VALUES (%s, %s, %s, '[{\"sku\": \"CINTO\", \"qty\": 1}]'::jsonb, 25000, 'seguir_sem_ele', now(), 'cliente', "
+            " now(), 'dono:1', 'dono', '1', 'seguir_sem_ele', now())",
+            (str(uuid.uuid4()), self.tenant, self.encomenda),
+        )
+        self.evento("order.exception", self.encomenda)
+        with self.em("reembolso_pendente"):
+            self.avisar()
+        [texto] = self.mensagens()
+        self.assertIn(f"Já devolveu {ad.kz_display(25000)} deste pedido: desconte-os.", texto)
+
+    def test_o_pedido_de_uma_que_ja_saiu_nao_diz_aceite(self) -> None:
+        self.pedido()
+        self.evento("order.exception", self.encomenda)
+        with self.em("entregue"):
+            self.avisar()
+        [texto] = self.mensagens()
+        self.assertIn("já foi entregue", texto)
+        self.assertNotIn("Aceite", texto)
+
+
 class TestARevisao(_ComLoja):
     """Os achados da revisao adversarial, um a um."""
 

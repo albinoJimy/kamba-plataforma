@@ -274,6 +274,20 @@ class PayloadOrderDeliveredV2(TypedDict):
     entrega_confirmada_por: str
 
 
+class PayloadOrderDeliveryChanged(TypedDict):
+    """Payload de `order.delivery_changed` v1."""
+    order_id: str
+    entrega: str
+    entrega_version: int
+
+
+class PayloadOrderDeliveryChangedV2(TypedDict):
+    """Payload de `order.delivery_changed` v2."""
+    order_id: str
+    entrega: str
+    entrega_version: int
+
+
 class PayloadOrderException(TypedDict):
     """Payload de `order.exception` v1."""
     order_id: str
@@ -294,6 +308,15 @@ class PayloadOrderExceptionV3(TypedDict):
     excepcao: str
     evento_pagamento_id: NotRequired[str]
     falta_id: NotRequired[str]
+
+
+class PayloadOrderExceptionV4(TypedDict):
+    """Payload de `order.exception` v4."""
+    order_id: str
+    excepcao: str
+    evento_pagamento_id: NotRequired[str]
+    falta_id: NotRequired[str]
+    cancelamento_id: NotRequired[str]
 
 
 class PayloadOrderExpired(TypedDict):
@@ -1014,8 +1037,21 @@ CATALOGO: dict[str, dict[str, object]] = {
             },
         },
     },
+    "order.delivery_changed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['entrega', 'entrega_version', 'order_id'],
+                "permitidos": ['entrega', 'entrega_version', 'order_id'],
+            },
+            2: {
+                "obrigatorios": ['entrega', 'entrega_version', 'order_id'],
+                "permitidos": ['entrega', 'entrega_version', 'order_id'],
+            },
+        },
+    },
     "order.exception": {
-        "versoes": [1, 2, 3],
+        "versoes": [1, 2, 3, 4],
         "formas": {
             1: {
                 "obrigatorios": ['evento_pagamento_id', 'excepcao', 'order_id'],
@@ -1028,6 +1064,10 @@ CATALOGO: dict[str, dict[str, object]] = {
             3: {
                 "obrigatorios": ['excepcao', 'order_id'],
                 "permitidos": ['evento_pagamento_id', 'excepcao', 'falta_id', 'order_id'],
+            },
+            4: {
+                "obrigatorios": ['excepcao', 'order_id'],
+                "permitidos": ['cancelamento_id', 'evento_pagamento_id', 'excepcao', 'falta_id', 'order_id'],
             },
         },
     },

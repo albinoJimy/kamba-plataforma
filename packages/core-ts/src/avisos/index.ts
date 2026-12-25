@@ -160,3 +160,29 @@ export {
   SQL_TENANTS_ATIVOS,
   SQL_TENANTS_SEM_CONTACTO,
 } from "./consultas.ts";
+
+export { cifraDoContacto, REF_KEK_DO_CONTACTO, type CifraDoContacto } from "./cifra.ts";
+
+export { ContactoPorSms, type EstadoDoContacto, type RespostaAoPedido } from "./contacto_sms.ts";
+
+export {
+  avisosPorSmsLigados,
+  decidirSms,
+  DESFECHOS,
+  emSilencio,
+  FOLGA_MS,
+  INTERVALO_MS,
+  METRICA_SMS_AO_DONO,
+  MetricasDoSms,
+  RAZOES,
+  SILENCIO,
+  SQL_LOJAS_COM_SMS,
+  SQL_SITUACAO,
+  TECTO_POR_DIA,
+  VARIAVEL_DO_SMS,
+  voltaDoSmsAoDono,
+  type Conjunto,
+  type OpcoesDaVolta,
+  type RelatorioDoSms,
+  type Situacao,
+} from "./sms.ts";

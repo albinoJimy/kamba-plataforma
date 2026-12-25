@@ -66,6 +66,8 @@ items:
                   value: "3013"
                 - name: "COM_PREPARACAO"
                   value: "1"
+                - name: "COM_SAIDA_E_ENTREGA"
+                  value: "1"
                 - name: "HOST"
                   value: "0.0.0.0"
                 - name: "KAMBA_COM_PAGAMENTOS_CONSUMER"

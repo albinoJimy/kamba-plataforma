@@ -42,6 +42,7 @@ import {
   SQL_AUDITAR_REEMBOLSO,
   SQL_DESFAZER_RERESERVA,
   SQL_EMITIR,
+  SQL_LIGAR_ENTREGA,
   SQL_FECHAR_RERESERVA,
   SQL_GRAFO,
   SQL_LER,
@@ -298,6 +299,7 @@ function baseFalsa(inicial: Inicial) {
         const prazo = inicial.prazo ?? null;
         return { rows: [{ tecto: prazo === null ? null : String(prazo) }], rowCount: 1 };
       }
+      if (sql === SQL_LIGAR_ENTREGA) return vazio;
       if (sql === SQL_EMITIR) return { rows: [{ event_id: "evt" }], rowCount: 1 };
       if (/^\s*(BEGIN|COMMIT|ROLLBACK)\b/i.test(sql)) return vazio;
       if (sql === SQL_DEFINIR_TENANT) return { rows: [{}], rowCount: 1 };

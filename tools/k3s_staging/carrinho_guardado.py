@@ -6,7 +6,7 @@ porque espera pela volta do *job*. **Corre a qualquer hora**; perto das 08:00 e 
 
 1. o cliente junta dois artigos: ficam guardados no COM, com um lembrete por sair;
 2. a conversa dele apaga-se do *checkpoint*, como faz a retencao, e o dono sobe o preco;
-3. ele diz «ola»: recebe o carrinho com o preco de agora, dito que mudou, e um botao novo;
+3. ele diz «ola», e toca em «Ver o carrinho» se o menu de entrada estiver ligado: recebe o carrinho com o preco de agora, dito que mudou, e um botao novo;
 4. passam tres horas (empurram-se na base): o `CronJob` `lembretes` escreve o lembrete, uma vez, com os dois botoes, e o
    consumidor entrega-o a Meta. **De noite** o `CronJob` tem de o adiar por `HORAS_DE_SILENCIO`, e quem o escreve depois
    e o codigo instalado no Pod do COM, chamado daqui sem a regra da noite e **so para este carrinho**: outro cliente com um
@@ -98,6 +98,13 @@ def escrever_sem_silencio(cliente, carrinho):
         raise Falhou("a volta sem silencio nao correu (codigo %d)" % feito.returncode)
 
 
+def o_que_ficou_a_meio(cliente):
+    """Um "ola". KAM-383: com a flag do menu, oferece o carrinho num botao, e so o toque o abre."""
+    r = escrever(cliente, "ola")
+    oferecido = [t for t, i in r["opcoes"].items() if i.startswith("cart:retomar:")]
+    return tocar(cliente, r, oferecido[0]) if oferecido else r
+
+
 def medir_o_guardado():
     for deployment, flag in (("agr", "KAMBA_CARRINHO_GUARDADO"), ("com", "KAMBA_CARRINHO_GUARDADO"),
                              ("com", "KAMBA_LEMBRETE_DO_CARRINHO")):
@@ -120,7 +127,7 @@ def medir_o_guardado():
     try:
         gravar_preco(posto)
         esquecer_a_conversa(cliente)
-        r = escrever(cliente, "ola")
+        r = o_que_ficou_a_meio(cliente)
         exigir("volta com o preco de agora", "Cabo USB" in r["texto"] and "Carregador" in r["texto"] and "mudou" in r["texto"] and
                kz(posto) in r["texto"] and r["opcoes"].get("Confirmar") not in (None, velho["opcoes"]["Confirmar"]),
                "nao trouxe o carrinho revalidado", reply_id=r["id"], artigos=["Cabo USB" in r["texto"], "Carregador" in r["texto"]],
@@ -159,7 +166,8 @@ def medir_o_guardado():
     exigir("Esvaziar carrinho larga-o", visto[:2] == [primeiro[0], "largado"] and "Confirmar" not in r["opcoes"],
            "o carrinho ficou", reply_id=r["id"], guardado=visto)
     r = escrever(cliente, "ola")
-    exigir("largado nao volta", "Confirmar" not in r["opcoes"], "o carrinho largado voltou", reply_id=r["id"])
+    exigir("largado nao volta", "Confirmar" not in r["opcoes"] and
+           not any(i.startswith("cart:") for i in r["opcoes"].values()), "o carrinho largado voltou", reply_id=r["id"])
     escrever(cliente, "quero comprar carregador")
     novo = guardado(cliente)
     exigir("outra compra abre outro", novo[0] != primeiro[0] and novo[1] == "aberto" and novo[3] == "pendente",

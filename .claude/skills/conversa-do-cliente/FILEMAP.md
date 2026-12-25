@@ -96,6 +96,8 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `packages/core-ts/src/resposta/envio.ts` | O envio de uma resposta pelo `Saida` do KAM-015, numa ligação própria (KAM-224). |
 | `packages/core-ts/src/resposta/index.ts` | A resposta do AGR, do lado de quem a entrega (KAM-224). Ver `./contrato.ts`. |
 | `packages/core-ts/src/resposta/marcas.ts` | As marcas de envio que a base recusou, à espera de serem gravadas (KAM-462). |
+| `packages/core-ts/src/resposta/morada.ts` | A morada de entrega no resumo do pedido (KAM-398), pelo caminho do nome (`./nome.ts`). |
+| `packages/core-ts/src/resposta/nome.ts` | O nome do cliente no resumo do pedido (KAM-398). |
 | `packages/core-ts/src/resposta/sql.ts` | As instruções dos dois consumidores da resposta do AGR (KAM-224). |
 
 ## packages/core-ts/src/coexistencia/
@@ -160,6 +162,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/apoio.py` | O que todas as etapas do Vendedor usam (KAM-427): as portas e as `Dependencias`, |
 | `services/agr/src/kamba_agr/verticais/vendedor/arestas.py` | Os nos e as arestas do grafo do Vendedor (§7.3, o concierge e o modo degradado). |
 | `services/agr/src/kamba_agr/verticais/vendedor/cancelamento.py` | O «cancelar» do cliente: o que se largou, e o que continua registado (KAM-460). |
+| `services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py` | Cancelar uma encomenda registada: escolher qual, confirmar, e dizer o que aconteceu (KAM-399). |
 | `services/agr/src/kamba_agr/verticais/vendedor/carrinho.py` | Etapa **carrinho**: o no `cart_build` e o que propoe, refaz e guarda o carrinho. |
 | `services/agr/src/kamba_agr/verticais/vendedor/classificacao.py` | O no `classify`: decide por regras primeiro, e o modelo so se elas nao decidirem. |
 | `services/agr/src/kamba_agr/verticais/vendedor/classificador.py` | O classificador de intencao do Vendedor: o `kamba-router`, so quando as regras nao decidem (KAM-359). |
@@ -176,6 +179,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/escolha.py` | Etapa **escolha**: que artigo da ultima oferta o cliente quer, e quantos. |
 | `services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py` | Em que ponto da venda ficou a conversa, a partir do que o turno deixou (KAM-416). |
 | `services/agr/src/kamba_agr/verticais/vendedor/fakes.py` | Os backends de ensaio das cinco tools do Vendedor — *fakes* por contrato. |
+| `services/agr/src/kamba_agr/verticais/vendedor/ficha.py` | Etapa **ficha**: depois de escolher um artigo, «Comprar», «Ver detalhes» e «Outro produto» (KAM-388). |
 | `services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py` | O que o cliente **escreve** sobre o carrinho que tem a espera (KAM-392), lido por regras. |
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |
 | `services/agr/src/kamba_agr/verticais/vendedor/guardado.py` | O carrinho guardado no COM (KAM-393): guarda-lo, larga-lo e traze-lo de volta. |
@@ -248,6 +252,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | Ficheiro | Descrição |
 |---|---|
 | `services/agr/src/kamba_agr/eventos/__init__.py` | `kamba_agr.eventos` — as verticais acordam por evento (KAM-038). |
+| `services/agr/src/kamba_agr/eventos/ao_dono.py` | Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), e cancelamento (KAM-399). |
 | `services/agr/src/kamba_agr/eventos/consultas.py` | O SQL da subscricao de eventos (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/consumo.py` | A entrega de um evento ao AGR, do corpo ao efeito (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/desfechos.py` | As tres listas fechadas da subscricao de eventos (KAM-038, dicionario §3.33). |
@@ -255,6 +260,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/eventos/encomenda.py` | A encomenda de um evento, lida no COM: o contacto e a cobranca emitida (KAM-284). |
 | `services/agr/src/kamba_agr/eventos/entitlement.py` | Que vertical esta activa para este *tenant* (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/envelope.py` | O envelope de evento v1, lido e recusado (KAM-038, `docs/tecnica/06` §4). |
+| `services/agr/src/kamba_agr/eventos/guardados.py` | Os avisos ao cliente que ficaram por dar (KAM-475). |
 | `services/agr/src/kamba_agr/eventos/handlers.py` | Os *handlers* de Piloto: o que cada evento manda dizer, e a quem (KAM-038). |
 | `services/agr/src/kamba_agr/eventos/notificacao.py` | As duas saidas de uma notificacao por evento (KAM-038, criterios 6 e 7). |
 | `services/agr/src/kamba_agr/eventos/pela_resposta.py` | A `PortaDeNotificacao` pela resposta do AGR (KAM-221, sobre o KAM-224). |
@@ -318,7 +324,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/worker-canal/src/consumidor.ts` | O processo do consumidor de eventos (KAM-006). |
 | `services/worker-canal/src/entrada.ts` | O processo que consome a fila de entrada do webhook (KAM-013). |
 | `services/worker-canal/src/graph_de_dev.ts` | A base da Graph de `dev` (KAM-265), partilhada pelos processos que enviam ao cliente. |
-| `services/worker-canal/src/hnd.ts` | O anfitrião do HND: as duas rotas que levam o *handoff* à máquina de modos |
+| `services/worker-canal/src/hnd.ts` | O anfitrião do HND: as rotas que levam o *handoff* à máquina de modos |
 | `services/worker-canal/src/hnd_servidor.ts` | O processo do anfitrião do HND (KAM-333): serve o `criarAppDoHnd` do KAM-329. |
 | `services/worker-canal/src/meta.ts` | Identidade do serviço, lida do seu próprio `package.json`. |
 | `services/worker-canal/src/ponte.ts` | O processo da ponte fila → consumidor Python (KAM-194). |

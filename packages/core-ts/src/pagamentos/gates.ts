@@ -67,6 +67,10 @@ export const ESTADO_TARDIO = "expirada" as const;
  * exige. Achado da revisão adversarial. **Nos outros, fica o facto**
  * (`pagamento_recebido`) e mais nada, como no `divergente` fora de `emitida`:
  * ops é alertado pelo veredicto, e quem decide é uma pessoa.
+ *
+ * **Com uma excepção (KAM-399): a cobrança `cancelada` de uma encomenda também `cancelada`.** Aí
+ * não há nada a pagar, e o COM abre a devolução ao ler o `payment.confirmed`. A cobrança anulada
+ * por uma mudança de meio não chega: a encomenda está viva, e pagava-se por engano.
  */
 export const ESTADOS_DO_DUPLICADO = [
   "paga",
@@ -82,6 +86,8 @@ export type CobrancaParaGates = {
   readonly amountMinor: Minor;
   readonly currency: Moeda;
   readonly estado: string;
+  /** A encomenda dela cancelou-se (KAM-399)? Sem se dizer, é como não. */
+  readonly encomendaCancelada?: boolean;
 };
 
 /** A conta que o *token* resolveu, para o G2. */
@@ -135,9 +141,11 @@ export type VeredictoDosGates =
       /**
        * O estado da cobrança, pela razão do `divergente`: o
        * `escritasDoVeredicto` só escreve `pagamento_duplicado` nos
-       * `ESTADOS_DO_DUPLICADO` (KAM-197).
+       * `ESTADOS_DO_DUPLICADO` (KAM-197), ou quando não há encomenda a pagar.
        */
       readonly estadoDaCobranca: string;
+      /** Ver o `CobrancaParaGates.encomendaCancelada`. */
+      readonly encomendaCancelada: boolean;
     };
 
 /**
@@ -257,7 +265,12 @@ export function avaliarGates(entrada: EntradaDosGates): VeredictoDosGates {
   if (cobranca.estado === ESTADO_TARDIO) {
     return { tipo: "tardio" };
   }
-  return { tipo: "duplo", gate: "G6", estadoDaCobranca: cobranca.estado };
+  return {
+    tipo: "duplo",
+    gate: "G6",
+    estadoDaCobranca: cobranca.estado,
+    encomendaCancelada: cobranca.encomendaCancelada === true,
+  };
 }
 
 /**
@@ -359,7 +372,7 @@ export function escritasDoVeredicto(
       // COM como `payment.confirmed` desde a revisão `0051` (KAM-197).
       return (ESTADOS_DO_DUPLICADO as readonly string[]).includes(
         veredicto.estadoDaCobranca,
-      )
+      ) || (veredicto.encomendaCancelada && veredicto.estadoDaCobranca === "cancelada")
         ? [
             { tipo: "pagamento_recebido", decisao: "informativo" },
             { tipo: "pagamento_duplicado", decisao: "informativo" },

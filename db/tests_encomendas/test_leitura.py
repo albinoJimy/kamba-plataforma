@@ -31,8 +31,15 @@ import uuid
 
 import ligacao
 from tests import factories
-from tests_encomendas.base import ComEncomendas
-from tests_encomendas.consultas import SQL_LISTAR, SQL_MEIO_DA_ENCOMENDA, SQL_VISTA, SQL_VISTA_POR_NUMERO
+from tests_encomendas.base import GUC_DA_ENTREGA, ComEncomendas
+from tests_encomendas.consultas import (
+    SQL_LIGAR_ENTREGA,
+    SQL_LISTAR,
+    SQL_MEIO_DA_ENCOMENDA,
+    SQL_TRANCAR_ENCOMENDA,
+    SQL_VISTA,
+    SQL_VISTA_POR_NUMERO,
+)
 
 #: Quantas linhas uma pagina traz por omissao no modulo. Ver o `listagem.ts`.
 LIMITE_POR_OMISSAO = 20
@@ -109,8 +116,8 @@ class TestAVistaDaEncomenda(ComEncomendas):
         self.tenant = self.criar_tenant()
         self.contacto = self.criar_contacto(self.tenant)
 
-    def test_a_vista_devolve_as_quinze_colunas_que_a_OrderView_precisa(self) -> None:
-        """As quinze (as ultimas do KAM-397, do KAM-406, do KAM-395, do KAM-475 e do KAM-401), por igualdade do conjunto e nao por `assertIn`.
+    def test_a_vista_devolve_as_dezoito_colunas_que_a_OrderView_precisa(self) -> None:
+        """As dezoito (as ultimas do KAM-397, do KAM-406, do KAM-395, do KAM-475, do KAM-401, do KAM-399 e do KAM-408), por igualdade do conjunto e nao por `assertIn`.
 
         A `OrderView` do §3.2 monta-se destas colunas, e uma a menos e um campo
         que o adaptador le como `undefined` — que em TypeScript nao rebenta:
@@ -137,9 +144,32 @@ class TestAVistaDaEncomenda(ComEncomendas):
                 "entrega_minor",
                 "cliente_por_avisar",
                 "contacto_antes_de_paga",
+                "cancelamento_pedido",
+                "devolvido_minor",
+                "entrega_estado",
             },
         )
         self.assertEqual(str(linhas[0]["id"]), encomenda)
+
+    def test_trancar_uma_encomenda_e_so_do_tenant_dela(self) -> None:
+        """KAM-399: o cancelamento, o pagamento e a expiracao trancam-na antes das reservas."""
+        encomenda = self.criar_encomenda(self.tenant, self.contacto)
+        (linha,) = _no_app(self.tenant, SQL_TRANCAR_ENCOMENDA, self.tenant, encomenda)
+        self.assertEqual(str(linha["id"]), encomenda)
+        outro = self.criar_tenant()
+        self.assertEqual(_no_app(outro, SQL_TRANCAR_ENCOMENDA, outro, encomenda), [])
+
+    def test_ligar_a_entrega_vale_so_na_transaccao(self) -> None:
+        """KAM-408: o nome e o que o gatilho do grafo le, e o COM liga-o por transaccao."""
+        conexao, cursor = _ligar_app(self.tenant)
+        try:
+            cursor.execute(SQL_LIGAR_ENTREGA.sql)
+            for esperado in ("on", ""):
+                cursor.execute("SELECT coalesce(current_setting(%s, true), '')", (GUC_DA_ENTREGA,))
+                self.assertEqual(cursor.fetchone()[0], esperado)
+                conexao.commit()
+        finally:
+            conexao.close()
 
     def test_a_vista_nao_ve_a_encomenda_de_outro_tenant(self) -> None:
         """O ISO-01..08 na cadeia, e nao so no adaptador.

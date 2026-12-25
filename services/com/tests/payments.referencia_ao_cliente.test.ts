@@ -87,6 +87,7 @@ test("a referencia sai com os numeros da cobranca, a entidade com o zero a esque
       },
       meioPagamento: "multicaixa_express",
       pago: null,
+      comprovativo: null,
       pagamento: null,
       lidoEm: "2026-12-02T10:00:00.000Z",
     },
@@ -129,6 +130,55 @@ test("KAM-403: o que falta sai com os tres numeros, tambem depois de a cobranca 
   assert.deepEqual(comoReferencia(parcial).pagamento, {
     situacao: "expirado", recebidoMinor: 40_000n, faltaMinor: 60_000n, tentarAte: "2026-12-03T13:30:00.000Z",
   });
+});
+
+const PAGA = {
+  ...LINHA,
+  charge_id: null,
+  estado: "paga",
+  pago_minor: "1150000",
+  pago_metodo: "manual",
+  total_minor: "1150000",
+  paga_at: new Date("2026-12-25T13:30:00.000Z"),
+  entrega_zona_nome: "Talatona",
+  entrega_minor: "150000",
+  lines_snapshot: [
+    { sku: "A", nome: "Camisa azul", qty: 2, preco_minor: "100000", preco_tipo: "fixo", origem_preco: "offer_terms" },
+    { sku: "B", nome: "Bolo", qty: 3, preco_minor: "800000", preco_tipo: "sob_consulta", origem_preco: "cotacao_dono" },
+  ],
+};
+
+test("KAM-407: o comprovativo sai do que a encomenda guardou, e uma cotacao nao se multiplica", () => {
+  assert.deepEqual(comoReferencia(PAGA).comprovativo, {
+    linhas: [
+      { nome: "Camisa azul", qty: 2, totalMinor: 200_000n },
+      { nome: "Bolo", qty: 3, totalMinor: 800_000n },
+    ],
+    entrega: { zona: "Talatona", taxaMinor: 150_000n },
+    totalMinor: 1_150_000n,
+    currency: "AOA",
+    metodo: "manual",
+    pagaAt: "2026-12-25T13:30:00.000Z",
+  });
+  const levantada = { ...PAGA, entrega_zona_nome: null, entrega_minor: "0" };
+  assert.equal(comoReferencia(levantada).comprovativo?.entrega, null);
+});
+
+test("KAM-407: so uma encomenda paga, e com o dinheiro na loja, tem comprovativo", () => {
+  for (const estado of ["paga", "em_entrega", "entrega_falhada", "entregue", "em_disputa"]) {
+    assert.notEqual(comoReferencia({ ...PAGA, estado }).comprovativo, null, estado);
+  }
+  for (const estado of ["criada", "aguarda_pagamento", "pendente_confirmacao", "expirada", "cancelada", "reembolso_pendente", "reembolsada"]) {
+    assert.equal(comoReferencia({ ...PAGA, estado }).comprovativo, null, estado);
+  }
+  assert.equal(comoReferencia({ ...PAGA, paga_at: null }).comprovativo, null);
+  assert.equal(comoReferencia({ ...PAGA, pago_minor: null, pago_metodo: null }).comprovativo, null);
+});
+
+test("KAM-407: umas linhas ilegiveis tiram o comprovativo, e nao a confirmacao do pagamento", () => {
+  const lida = comoReferencia({ ...PAGA, lines_snapshot: [{ nome: "Sem preco" }] });
+  assert.equal(lida.comprovativo, null);
+  assert.deepEqual(lida.pago, { valorMinor: 1_150_000n, currency: "AOA" });
 });
 
 test("NOT_FOUND, sem ir a base: o actor que nao e o agente e o identificador que nao e UUID", async () => {

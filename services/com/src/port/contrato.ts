@@ -446,8 +446,17 @@ export interface OrderView extends OrderRef {
   readonly contactoAntesDePaga?: true;
   /** Em que ponto está a preparação (KAM-406), à parte do `estado`. Ausente se não começou. */
   readonly preparacao?: string;
+  /**
+   * Onde vai a entrega (KAM-408): `em_transito`, `falhada` ou `entregue`, também numa encomenda por
+   * pagar em dinheiro. Ausente se ainda não saiu nem se levantou.
+   */
+  readonly entregaEstado?: string;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). Ausente no resto. */
   readonly clientePorAvisar?: true;
+  /** O pedido do cliente para cancelar uma paga, à espera da loja (KAM-399). Ausente no resto. */
+  readonly cancelamentoPedido?: string;
+  /** O que a loja já devolveu dos artigos que faltaram (KAM-406). Só no `getOrder`, e ausente a zero. */
+  readonly devolvidoMinor?: bigint;
   /** O pagamento que ainda não fechou (KAM-403). Ausente sem cobrança e no `getOrder`. */
   readonly pagamento?: PagamentoPorConcluir;
 }

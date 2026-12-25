@@ -42,12 +42,15 @@ from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...estado import ENTRADA_SEM_TEXTO
 from ...saida import (
     PREFIXO_DA_FALTA,
+    PREFIXO_DO_NOVO_DIA,
+    PREFIXO_DE_DESISTIR,
     PREFIXO_DA_FORMA,
     PREFIXO_DA_ZONA,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_RETOMAR,
     PREFIXO_DE_TENTAR,
+    PREFIXO_DO_COMPROVATIVO,
     PREFIXO_DO_BAIRRO,
     PREFIXO_DO_MEIO,
     PREFIXO_DO_MODO,
@@ -64,6 +67,7 @@ from .arestas import (
     VEREDICTOS_DE_GUARDA,
 )
 from .cancelamento import diz_qual_cancelar
+from .cancelar_encomenda import larga_a_lista
 from .entrega import ja_respondeu
 from .degradado import intencoes
 from .leitura import _texto_do_turno, nao_quer_cancelar, pediu_cancelamento
@@ -190,14 +194,19 @@ def r_intent(estado: dict[str, Any]) -> str:
             PREFIXO_DA_FORMA,
             PREFIXO_DO_MEIO,
             PREFIXO_DA_FALTA,
+            PREFIXO_DO_NOVO_DIA,
             PREFIXO_DE_TENTAR,
             PREFIXO_DO_RESTO,
             PREFIXO_DE_OUTRO_MEIO,
+            PREFIXO_DE_DESISTIR,
+            PREFIXO_DO_COMPROVATIVO,
         )
     ):
         # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido. Desde o KAM-400,
         # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que
-        # fazer com um artigo em falta.
+        # fazer com um artigo em falta. KAM-399: e cancelar a encomenda. O do KAM-407
+        # mostra o comprovativo, que tambem sai ja escrito. KAM-408: e o novo dia de uma
+        # entrega que falhou.
         return "pay"
     if (
         estado.get("degradado")
@@ -210,7 +219,12 @@ def r_intent(estado: dict[str, Any]) -> str:
 
 def _fala_de_cancelar(estado: dict[str, Any]) -> bool:
     texto = _texto_do_turno(estado)
-    return pediu_cancelamento(texto) or nao_quer_cancelar(texto) or diz_qual_cancelar(estado)
+    return (
+        pediu_cancelamento(texto)
+        or nao_quer_cancelar(texto)
+        or diz_qual_cancelar(estado)
+        or larga_a_lista(estado)
+    )
 
 
 def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:

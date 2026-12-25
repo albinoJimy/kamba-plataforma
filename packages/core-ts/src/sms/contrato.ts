@@ -2,9 +2,8 @@
  * A porta `SmsProvider` (KAM-116).
  *
  * Isto é o contrato, e mais nada: não há aqui HTTP, nem cofre, nem agregador.
- * O `FakeSmsProvider` vive em `fake.ts`, e o adaptador do agregador escolhido
- * **não existe** — a escolha é do fundador e não está feita (ver `fornecedor.ts`
- * e `../../../../docs/evidencia/KAM-116.md`). A suite de contrato
+ * O `FakeSmsProvider` vive em `fake.ts`, o adaptador da Kassala em `kassala.ts`, e
+ * quem escolhe entre os dois é o `escolha.ts` (KAM-483). A suite de contrato
  * (`tests/sms.contrato.test.ts`) corre a mesma bateria sobre qualquer
  * implementação, que é o que torna «trocar de agregador é configuração» uma
  * afirmação verificável em vez de uma intenção.
