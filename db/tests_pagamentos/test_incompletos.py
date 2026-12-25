@@ -484,7 +484,11 @@ class TestADescida(ComIncompletos):
         self.assertNotEqual(saida.returncode, 0)
         self.assertIn("parcial", saida.stdout + saida.stderr)
         self.semente.execute("DELETE FROM platform.manual_confirmations WHERE charge_id = %s", (self.cobranca,))
-        cobranca, _ = self.em_numerario(ACIMA_DA_DUPLA)
+        # Em numerario a guarda e a da 0117; numa transferencia so esta a tem.
+        cobranca = self.criar_cobranca(
+            self.tenant, self.conta, provider="manual", metodo="manual", amount_minor=ACIMA_DA_DUPLA,
+            order_id=self.criar_encomenda(self.tenant, total_minor=ACIMA_DA_DUPLA),
+        )
         self.receber(cobranca, self.dono, ACIMA_DA_DUPLA)
         self.confirmar(self.cursor, self.tenant)
         saida = alembic("downgrade", ANTES)

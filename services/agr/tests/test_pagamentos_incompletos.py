@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import Any
 from unittest import mock
 
+import test_avisos_guardados as guardados
 import test_pagamento_manual as do_dono
 from kamba_agr import pagamento_por_concluir as pc
 from kamba_agr.encomendas_abertas import EncomendasAbertas
@@ -306,6 +307,48 @@ class Meios:
 
     def pedir(self, *, meio: str | None = None, **_: Any) -> MeiosDaEncomenda:
         return MeiosDaEncomenda(A.numero_publico, "transferencia", self.meios, mudou=False)
+
+
+class TestComAConversaNumColega(guardados.ComGuardados):
+    """KAM-475: o aviso espera pela volta, e o do pedido a preparar nao o cala."""
+
+    flags = {"incompletos": True, "ha_outro_meio": lambda _tenant, _encomenda: True}
+
+    def lida(self, situacao: str, *valores: int, preparacao: str | None = None) -> Any:
+        lida = enc.ler_resposta({**RESPOSTA, "pagamento": pagamento(situacao, *valores)}, ORDEM, incompletos=True)
+        if preparacao is None:
+            return lida
+        return replace(lida, preparacao=guardados.lida(estado=preparacao).preparacao)
+
+    def nao_fechou(self, desfecho: str, lida: Any) -> str:
+        return self.aviso(guardados.simples("payment.not_completed", desfecho=desfecho), lida)
+
+    def setUp(self) -> None:
+        self.comecar(modo="humano")
+
+    def test_o_colega_tem_a_nota_e_na_volta_o_cliente_tem_o_aviso_com_os_botoes(self) -> None:
+        self.nao_fechou("recusado", self.lida("recusado"))
+        self.ficou_por_dar()
+        [nota] = self.nota.textos
+        self.assertIn("«Tentar outra vez», «Outro meio»", nota)
+        self.assertEqual(self.textos, [])
+        self.passa_a("bot")
+        [saiu] = self.textos
+        self.assertIn(f"não recebeu o pagamento do pedido {NUMERO_PUBLICO}", saiu)
+
+    def test_o_que_falta_sai_mesmo_com_o_pedido_a_preparar(self) -> None:
+        lida = self.lida("parcial", 1_000_000, 1_450_000, preparacao="em_preparacao")
+        self.nao_fechou("parcial", lida)
+        self.aviso(guardados.passo("em_preparacao"), lida)
+        self.passa_a("bot")
+        self.assertEqual(len(self.textos), 2)
+        self.assertEqual(sum("Valor em falta: 14 500 Kz" in t for t in self.textos), 1)
+
+    def test_pago_entretanto_o_aviso_cala_se(self) -> None:
+        self.nao_fechou("recusado", self.lida("recusado"))
+        self.encomendas.resposta = guardados.leitura("paga")
+        self.passa_a("bot")
+        self.assertEqual((self.textos, self.linhas), ([], [("calado", "ja_nao_e_verdade")]))
 
 
 class TestOClienteNaConversa(unittest.TestCase):

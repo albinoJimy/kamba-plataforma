@@ -712,7 +712,9 @@ def downgrade() -> None:
         op.get_bind()
         .exec_driver_sql(
             "SELECT count(*) FROM platform.payment_charges c WHERE c.provider = 'manual' "
-            "AND c.estado = 'pendente_confirmacao' AND NOT EXISTS ("
+            "AND c.estado = 'pendente_confirmacao' AND c.metodo <> 'cod' AND EXISTS ("
+            f"SELECT 1 FROM {CONFIRMACOES} a WHERE a.charge_id = c.id AND a.fase = 'confirmacao') "
+            f"AND NOT EXISTS ("
             f"SELECT 1 FROM {CONFIRMACOES} m WHERE m.charge_id = c.id AND m.fase = 'declaracao_cliente')"
         )
         .scalar_one()
