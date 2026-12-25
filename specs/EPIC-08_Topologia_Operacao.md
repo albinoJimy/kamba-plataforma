@@ -117,6 +117,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-490](tickets/KAM-490.md) | A entrada pública deixa de parar quando uma instalação muda as rotas dela | fix | S | P1 | KAM-459 |
 | [KAM-493](tickets/KAM-493.md) | As medições em `staging` deixam de avisar o dono verdadeiro da loja de teste | chore | S | P2 | KAM-486 |
 | [KAM-496](tickets/KAM-496.md) | O lote de medições conta o que falta para o limite diário da loja de teste antes de comprar | chore | S | P2 | KAM-470 |
+| [KAM-498](tickets/KAM-498.md) | Dá para entrar no painel da loja de teste, com um telefone verdadeiro que não fica no repositório | fix | S | P2 | KAM-483 |
 
 ---
 
