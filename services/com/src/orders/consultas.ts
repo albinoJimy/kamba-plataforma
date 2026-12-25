@@ -609,7 +609,7 @@ export const entregaDaEncomenda = (o: string): string => `(SELECT d.estado FROM 
  */
 export const contactoAntesDePaga = (o: string): string => `(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'
            AND EXISTS (SELECT 1 FROM platform.order_preparations p WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id)
-           AND ${entregaDaEncomenda(o)} IS DISTINCT FROM 'entregue')`;
+           AND NOT EXISTS (SELECT 1 FROM platform.order_deliveries d WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id AND d.estado = 'entregue'))`;
 
 /**
  * A `OrderView` do §3.2, para o método `getOrder` da porta.
