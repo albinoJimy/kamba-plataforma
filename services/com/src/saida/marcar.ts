@@ -21,6 +21,7 @@ import type { OrderState } from "../port/index.ts";
 import {
   SQL_AVANCAR_ENTREGA,
   SQL_ENCOMENDA_A_ENTREGAR,
+  SQL_TRANCAR_ENCOMENDA,
   SQL_TRANCAR_ENTREGA,
   SUFIXO_DA_ENTREGA,
   TABELA_DAS_ENTREGAS,
@@ -117,6 +118,7 @@ export async function marcar(
   version: number,
 ): Promise<ResultadoDaEntrega> {
   await e.emitir.query(SQL_TRANCAR_COBRANCA_DA_ENCOMENDA, [orderId]);
+  await e.repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   const [o] = await e.repo.noTenant(SQL_ENCOMENDA_A_ENTREGAR, [orderId]);
   if (o === undefined) return { tipo: "desconhecida" };
   const [linha] = await e.repo.noTenant(SQL_TRANCAR_ENTREGA, [orderId]);

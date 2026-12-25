@@ -273,6 +273,8 @@ class TestEntrega(ComConsumidorDePagamentos):
             "causa": "entrega_falhada"}, actor="dono")
         self.assertEqual((codigo, self.estado(encomenda)), (200, "reembolso_pendente"), f"{r}{self.com.diagnostico()}")
         self.assertEqual(self.recusa(encomenda, "em_transito", 4), "encomenda_nao_sai")
+        # Em reembolso ja nao ha outra entrega a dizer ao cliente.
+        self.assertNotIn("saida", self.do_cliente(encomenda))
 
     def test_sem_periodos_ou_sem_o_cliente_poder_resolver_nao_ha_dias_para_dar(self) -> None:
         encomenda = self.falhada(self.pronta())
@@ -362,6 +364,21 @@ class TestEntrega(ComConsumidorDePagamentos):
         r = self.valor("cancel-order", {"order_id": encomenda, "contact_id": self.contacto}, actor="agente")
         self.assertEqual(r["desfecho"], "pedido")
         self.assertEqual(self.recusa(encomenda, "em_transito", 0), "cancelamento_pedido")
+        self.assertEqual(self.registo(encomenda), [])
+
+    def test_concorrente_a_cobranca_que_expira_a_meio_trava_a_saida(self) -> None:
+        """A saida espera pela expiracao que ja ia a meio, e depois da espera le a cobranca como ficou."""
+        encomenda = self.por_pagar()
+        outra = ligacao.ligar("admin")
+        self.addCleanup(outra.close)
+        cursor = outra.cursor()
+        factories.contexto(cursor, self.tenant)
+        cursor.execute("UPDATE platform.payment_charges SET estado = 'expirada' WHERE order_id = %s", (encomenda,))
+        with concurrent.futures.ThreadPoolExecutor(1) as fios:
+            sai = fios.submit(self.marcar, encomenda, "em_transito", 0)
+            self.espera(lambda: self._alguem_espera("%orders_mirror%"), "a saida nao esperou pela expiracao")
+            outra.commit()
+            self.assertEqual(sai.result(30)[1]["valor"].get("motivo"), "cobranca_fechada")
         self.assertEqual(self.registo(encomenda), [])
 
     def test_concorrente_a_saida_e_o_cancelamento_ao_mesmo_tempo_ganha_um(self) -> None:

@@ -219,6 +219,13 @@ class TestEntrega(ComBase):
                 self.admin.execute("SELECT platform.entrega_em_curso(%s, %s)", (self.tenant, ident))
                 self.assertIs(self.admin.fetchone()[0], em_curso)
 
+    def test_quem_mudou_de_meio_depois_da_falha_ja_nao_segura_a_cobranca(self) -> None:
+        ident = self.saida("falhada")
+        for meio, em_curso in (("numerario_entrega", True), ("transferencia", False)):
+            self.admin.execute("UPDATE platform.orders_mirror SET meio_pagamento = %s WHERE id = %s", (meio, ident))
+            self.admin.execute("SELECT platform.entrega_em_curso(%s, %s)", (self.tenant, ident))
+            self.assertIs(self.admin.fetchone()[0], em_curso, meio)
+
     def cobranca(self, encomenda_id: str) -> str:
         # A conta e uma por loja: cada cobranca abre a sua noutra que ja nao recebe.
         self.admin.execute("UPDATE platform.payment_accounts SET estado = 'revogado' WHERE tenant_id = %s", (self.tenant,))

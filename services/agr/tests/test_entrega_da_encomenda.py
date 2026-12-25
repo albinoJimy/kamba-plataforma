@@ -12,6 +12,7 @@ from typing import Any
 
 from kamba_agr import escolhas, saida
 from kamba_agr.eventos import encomenda as enc
+from kamba_agr.eventos import guardados
 from kamba_agr.tls import saida_da_encomenda as e
 from kamba_agr.tls import preparacao as p
 from kamba_agr.validador.veredicto import validar
@@ -191,6 +192,9 @@ class TestOsGuardados(ComGuardados):
         self.passa_a("bot")
         self.assertEqual([c["notificacao"].texto for c in self.outbound.chamadas], [f"{T['a_caminho']}\n{PEDIDO}"])
 
+    def test_a_resposta_da_loja_a_um_cancelamento_nao_se_perde_com_a_saida(self) -> None:
+        self.assertIn("order.exception", guardados._ficam_por_dar(e.TIPO_DA_ENTREGA))
+
     def test_a_nota_ao_colega_diz_a_falha_sem_prometer_outro_colega(self) -> None:
         self.comecar(modo="humano")
         self.aviso(mudou("falhada", 2), falhou("cliente_ausente"))
@@ -261,6 +265,9 @@ class TestALeitura(unittest.TestCase):
             with self.subTest(frase=frase):
                 self.assertFalse(e.escreveu_um_dia(OS_IDS, frase))
         self.assertFalse(e.escreveu_um_dia(("falar_com_humano",), "sabado"))
+        # Cada palavra casa de uma so maneira: esta frase prendia o processo durante minutos.
+        self.assertFalse(e._DIZ_UM_DIA.fullmatch("pode ser " * 200 + "x"))
+        self.assertFalse(e.escreveu_um_dia(OS_IDS, "pode ser " * 20 + "sabado"))
 
     def test_os_textos_fixos_nao_levam_numeros(self) -> None:
         for nome, texto in T.items():

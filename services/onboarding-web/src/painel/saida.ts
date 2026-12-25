@@ -74,6 +74,10 @@ const COMO_CONFIRMAR =
 /** Uma encomenda que já saiu, ou que já se levantou: mostra-se por isso, e não pela preparação. */
 export const jaSaiu = (e: EncomendaAPreparar): boolean => (e.entrega ?? null) !== null && COM_ENTREGA.includes(e.estado);
 
+/** Falhou, e o cliente passou a pagar de outra maneira: só volta a sair depois de paga. */
+export const esperaPeloPagamento = (e: EncomendaAPreparar): boolean =>
+  jaSaiu(e) && e.entrega?.estado === "falhada" && POR_PAGAR.includes(e.estado) && !e.prepara;
+
 const quando = (iso: string): string => `${diaEmLuanda(iso).split("-").reverse().join("/")} às ${horaEmLuanda(iso)}`;
 
 function formulario(e: EncomendaAPreparar, corpo: string, para: string, botao: string, confirmar: string): string {
@@ -157,7 +161,11 @@ function falhada(e: EncomendaAPreparar, x: EntregaDaEncomenda): string {
     ? `<form class="accao" data-accao="reembolso" data-porque="entrega_falhada" data-encomenda="${escapar(e.orderId)}" data-versao="${e.version}">
 <button type="submit" data-confirmar="Desistir da entrega e devolver o dinheiro ao cliente? A KAMBÁ não move o dinheiro: é a loja que o devolve.">Desistir e devolver o dinheiro</button><div class="saida" role="status"></div></form>`
     : "";
-  return `<p class="aviso">${escapar(motivo)}.${vezes}</p>${dia}${e.cancelamentoPedido === true ? "" : sair(e, "Voltar a entregar")}${reembolso}`;
+  return `<p class="aviso">${escapar(motivo)}.${vezes}</p>${dia}${
+    esperaPeloPagamento(e)
+      ? '<p class="aviso">O cliente deixou de pagar em dinheiro, e o pagamento ainda não chegou. Só volta a sair depois de paga.</p>'
+      : ""
+  }${e.cancelamentoPedido === true || esperaPeloPagamento(e) ? "" : sair(e, "Voltar a entregar")}${reembolso}`;
 }
 
 /** O aviso no cimo da página: as que passaram do prazo sem se saber se chegaram. */

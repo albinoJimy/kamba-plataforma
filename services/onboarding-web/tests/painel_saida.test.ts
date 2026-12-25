@@ -107,6 +107,13 @@ test("uma falhada volta a sair, e uma paga pode devolver-se", () => {
   assert.match(escolhida, /Já falhou 2 vezes/);
 });
 
+test("falhou e o cliente mudou de meio: não se diz que é em dinheiro nem se volta a sair antes de paga", () => {
+  const html = pagina(com("aguarda_pagamento", { estado: "falhada", version: 2, falhas: 1 }, { prepara: false }));
+  assert.deepEqual(passos(html), []);
+  assert.match(html, /Pagamento: <strong>Por pagar<\/strong>/);
+  assert.match(html, /Só volta a sair depois de paga/);
+});
+
 test("entregue e por pagar espera pelo dinheiro; entregue e paga fecha-se à mão", () => {
   const entregue = { estado: "entregue", version: 2, prazoAt: null };
   const espera = pagina(com("aguarda_pagamento", entregue));

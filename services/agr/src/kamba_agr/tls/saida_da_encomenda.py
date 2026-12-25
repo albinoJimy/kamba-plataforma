@@ -246,9 +246,11 @@ def texto_do_novo_dia(resposta: RespostaDoNovoDia, lido_em: str) -> str:
     return _com_facts(resposta.numero_publico, lido_em, (pedido, dizer[recusa]), ())
 
 
+#: Quem responde so com um dia nao escreve mais do que isto.
+_MAIOR_RESPOSTA: Final = 80
 #: Por escrito, **so** um dia ou uma parte do dia, e o que se poe a volta. «boa tarde» nao e.
 _DIZ_UM_DIA: Final = re.compile(
-    r"(?:(?:ola|ok|sim|entao|eu|pode|podem|ser|quero|queria|prefiro|escolho|pode ser|vir|entregar|"
+    r"(?:(?:ola|ok|sim|entao|eu|pode|podem|ser|quero|queria|prefiro|escolho|vir|entregar|"
     r"na|no|a|o|as|ao|de|da|do|pela|pelo|dia|proxima|proximo|depois|feira|mais|por favor|pf|e|"
     r"se faz favor|obrigad[oa]) )*"
     r"(?:segunda|terca|quarta|quinta|sexta|sabado|domingo|seg|ter|qua|qui|sex|sab|dom|amanha|manha|tarde|noite|dia \d{1,2}|"
@@ -261,7 +263,7 @@ _DIZ_UM_DIA: Final = re.compile(
 def escreveu_um_dia(ids: Iterable[str], frase: str) -> bool:
     """Se respondeu por escrito a pergunta do novo dia. Mostra-se outra vez: so o toque escolhe."""
     return any(i.startswith(PREFIXO_DO_NOVO_DIA) for i in ids) and (
-        diz_uma_posicao(frase) or _DIZ_UM_DIA.fullmatch(frase) is not None
+        diz_uma_posicao(frase) or len(frase) <= _MAIOR_RESPOSTA and _DIZ_UM_DIA.fullmatch(frase) is not None
     )
 
 

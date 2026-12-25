@@ -247,10 +247,13 @@ def _em_curso() -> None:
         AS $func$
           SELECT EXISTS (
             SELECT 1 FROM {ENTREGAS} d
+              JOIN {ENCOMENDAS} o ON o.tenant_id = d.tenant_id AND o.id = d.order_id
              WHERE d.tenant_id = p_tenant_id AND d.order_id = p_order_id
+               -- Depois de uma falha o cliente pode mudar de meio, e esse paga-se antes de voltar a sair.
                AND (d.estado <> 'falhada'
-                    OR d.mudada_at > now() - {ESPERA_DA_FALHADA}
-                    OR d.nova_data >= (now() AT TIME ZONE 'Africa/Luanda')::date))
+                    OR (o.meio_pagamento = 'numerario_entrega'
+                        AND (d.mudada_at > now() - {ESPERA_DA_FALHADA}
+                        OR d.nova_data >= (now() AT TIME ZONE 'Africa/Luanda')::date))))
         $func$
         """
     )

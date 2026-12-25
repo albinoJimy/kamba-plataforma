@@ -378,8 +378,9 @@ def _ficam_por_dar(tipo: str) -> list[str]:
     if tipo in ("order.cancelled", "order.expired"):
         return [TIPO_DA_FALTA]
     if tipo == TIPO_DA_ENTREGA:
-        # KAM-408. Ja saiu: a preparacao e a falta acabaram. O que o pagamento diz continua por dizer.
-        return [*TIPOS_DE_PAGO, *handlers.TIPOS_DA_REFERENCIA, *handlers.TIPOS_POR_CONCLUIR]
+        # KAM-408. Ja saiu: a preparacao acabou. O que o pagamento diz continua por dizer, e a resposta da
+        # loja a um cancelamento, que vem no tipo da falta, tambem. A falta ja resolvida cala-se ao reler.
+        return [TIPO_DA_FALTA, *TIPOS_DE_PAGO, *handlers.TIPOS_DA_REFERENCIA, *handlers.TIPOS_POR_CONCLUIR]
     ficam = [TIPO_DA_FALTA, TIPO_DA_ENTREGA]
     if tipo != TIPO_DA_PREPARACAO:
         ficam.append(TIPO_DA_PREPARACAO)

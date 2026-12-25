@@ -3,7 +3,15 @@
 import { cancelamentoPedido, contactoVigente } from "../orders/consultas.ts";
 
 /**
- * A encomenda, a preparação e a última cobrança, com a encomenda trancada. O pagamento que chegue a
+ * A tranca vem numa instrução à parte. Lido na mesma, o que não é da linha trancada (a cobrança, o
+ * cancelamento pedido) era o de antes da espera: a encomenda saía com a cobrança acabada de expirar.
+ */
+export const SQL_TRANCAR_ENCOMENDA = `
+  SELECT id FROM platform.orders_mirror WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+`;
+
+/**
+ * A encomenda, a preparação e a última cobrança, depois da tranca. O pagamento que chegue a
  * meio espera pelo `COMMIT` e vê a entrega; a expiração da cobrança também (o gatilho da `0134`).
  */
 export const SQL_ENCOMENDA_A_ENTREGAR = `
@@ -17,7 +25,6 @@ export const SQL_ENCOMENDA_A_ENTREGAR = `
            ORDER BY c.tentativa DESC LIMIT 1) AS cobranca_estado
     FROM platform.orders_mirror o
    WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL
-     FOR UPDATE OF o
 `;
 
 export const SQL_TRANCAR_ENTREGA = `

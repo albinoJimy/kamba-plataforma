@@ -13,7 +13,7 @@ import { diaSeguinte, dataDeLuanda, fechadoEm } from "../levantamento/horario.ts
 import { comoPonto, SQL_PONTOS_ACTIVOS } from "../levantamento/pontos.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
 import type { Encomendas } from "../orders/transition.ts";
-import { SQL_ENCOMENDA_A_ENTREGAR, SQL_ENTREGA_DA_CONVERSA, SQL_REAGENDAR_ENTREGA, SQL_TRANCAR_ENTREGA } from "./consultas.ts";
+import { SQL_ENCOMENDA_A_ENTREGAR, SQL_ENTREGA_DA_CONVERSA, SQL_REAGENDAR_ENTREGA, SQL_TRANCAR_ENCOMENDA, SQL_TRANCAR_ENTREGA } from "./consultas.ts";
 import {
   type EstadoDaEntrega,
   FALHAS_ATE_AO_COLEGA,
@@ -87,7 +87,10 @@ export interface EntregaAoCliente {
   readonly opcoes: readonly OpcaoDeEntrega[];
 }
 
-/** `null` se a encomenda ainda não saiu nem se levantou. */
+/**
+ * `null` se a encomenda ainda não saiu nem se levantou, ou se falhou e já não volta a sair: numa
+ * cancelada ou em reembolso não há outra entrega a prometer, nem nada a combinar com um colega.
+ */
 export async function entregaAoCliente(
   cliente: ClienteSql,
   tenantId: string,
@@ -96,6 +99,7 @@ export async function entregaAoCliente(
 ): Promise<EntregaAoCliente | null> {
   const [linha] = (await cliente.query(SQL_ENTREGA_DA_CONVERSA, [tenantId, orderId])).rows;
   if (linha === undefined) return null;
+  if (linha["estado"] === "falhada" && !AINDA_SAI.includes(String(linha["estado_da_encomenda"]))) return null;
   const escolha = escolhaDe(linha);
   return {
     estado: String(linha["estado"]) as EstadoDaEntrega,
@@ -117,6 +121,7 @@ export async function reagendar(
   contactId: string,
   { dia, periodo }: OpcaoDeEntrega,
 ): Promise<RespostaDoReagendamento | null> {
+  await e.repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   const [o] = await e.repo.noTenant(SQL_ENCOMENDA_A_ENTREGAR, [orderId]);
   if (o === undefined || String(o["contact_id"]).toLowerCase() !== contactId) return null;
   const [antes] = await e.repo.noTenant(SQL_TRANCAR_ENTREGA, [orderId]);

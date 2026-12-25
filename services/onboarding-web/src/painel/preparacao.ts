@@ -23,6 +23,7 @@ import {
   type AccaoDaEntrega,
   blocoDaEntrega,
   blocoDaSaida,
+  esperaPeloPagamento,
   type EntregaDaEncomenda,
   jaSaiu,
   lembreteDasEntregas,
@@ -264,7 +265,7 @@ function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
   const { preparacao: p } = e;
   const saiu = jaSaiu(e);
   const porPagar = e.estado === "aguarda_pagamento" || e.estado === "pendente_confirmacao";
-  const pagamento = !e.prepara && !saiu ? "" : porPagar ? "Por pagar, em dinheiro" : "Paga";
+  const pagamento = !e.prepara && !saiu ? "" : porPagar ? (esperaPeloPagamento(e) ? "Por pagar" : "Por pagar, em dinheiro") : "Paga";
   const estado = p === null ? "Por começar" : (NOMES_DA_PREPARACAO[p.estado] ?? p.estado);
   const prazo =
     p === null || p.estado === "pronta" || !e.prepara
