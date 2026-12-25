@@ -486,6 +486,10 @@ class TestExpiracaoDaContaManual(ComServicoPay):
         (encomenda,) = self.semente.fetchone()
         self.semente.execute("UPDATE platform.orders_mirror SET meio_pagamento = 'numerario_entrega', entrega_modo = 'entrega' "
                              "WHERE id = %s", (encomenda,))
+        # Nada disto fica: o recuo da 0134 (entrega), da 0120 e da 0114 recusa-se com estas linhas, e ha ensaios que recuam.
+        self.addCleanup(self.semente.execute, "UPDATE platform.orders_mirror SET meio_pagamento = NULL WHERE id = %s", (encomenda,))
+        for tabela in ("order_preparations", "order_delivery_log", "order_deliveries"):
+            self.addCleanup(self.semente.execute, f"DELETE FROM platform.{tabela} WHERE order_id = %s", (encomenda,))
         # Numa so instrucao: a base exige o registo da transicao na mesma transaccao.
         self.semente.execute(
             "WITH o AS (UPDATE platform.orders_mirror SET estado = 'aguarda_pagamento', version = version + 1, "
