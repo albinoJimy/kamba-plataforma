@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Documento | Infraestrutura — instalação do k3s do ambiente de validação |
-| Versão | 1.1 |
+| Versão | 1.2 |
 | Data | Dezembro de 2026 |
 | Ticket | KAM-271 (EPIC-08) |
 | Documento-fonte | [`../../../docs/adr/ADR-L013-ambiente-de-validacao.md`](../../../docs/adr/ADR-L013-ambiente-de-validacao.md) |
@@ -18,6 +18,7 @@ não chegaram. O que está aqui correu em três nós descartáveis (§6) e em ne
 | [`versoes.env`](versoes.env) | A versão do k3s e do cert-manager, e as somas do binário, do arquivo de imagens e do manifesto do cert-manager |
 | [`obter.py`](obter.py) | Descarrega os três e recusa o que não tiver a soma. Corre em Python 3.8 ou mais |
 | [`instalar.sh`](instalar.sh) | Instala ou confirma **um** servidor. Corre como root, em cada um |
+| [`acesso-de-excepcao.sh`](acesso-de-excepcao.sh) | Põe no servidor o portão das decisões de pagamento, com a chave de cada pessoa (KAM-484) |
 | [`no.env.exemplo`](no.env.exemplo) | A configuração de um servidor, sem valores |
 | [`manifestos/`](manifestos/) | Os discos, o registo de imagens, a entrada, o emissor do cert-manager, a rota e o ConfigMap que diz o ambiente |
 | [`imagens-do-k3s.yaml`](imagens-do-k3s.yaml) | As imagens que o próprio k3s corre |
@@ -81,6 +82,21 @@ registo e a CA, e os outros apontam para ele.
 | Sem rede privada; ou a rota por omissão, ou um endereço público, numa interface que não está em `KAMBA_IFS_PUBLICAS` | 2 |
 | Outro Kubernetes, outro k3s, ou o `nftables.service` ligado | 1 |
 | Uma soma que não bate certo | 1 |
+
+### O portão das decisões de pagamento (KAM-484)
+
+Com a pilha no ar, como root, num servidor:
+
+```bash
+./acesso-de-excepcao.sh --ambiente staging --chaves <ficheiro>
+```
+
+O ficheiro fica **fora do repositório**: uma linha `<pessoa> <tipo> <base64>` por chave pública. Substitui a lista anterior toda, e
+duas chaves da mesma pessoa levam o mesmo código. Corre-se outra vez **quando a senha do `kamba_breakglass` rodar**, porque o servidor guarda uma
+cópia. O `--retirar` fecha o portão. O script precisa da pasta do repositório: lê o programa de `../../modules/host-base/`.
+
+Ensaiado num servidor descartável, Ubuntu 20.04, com k3s 1.31.5 (`../../../docs/evidencia/KAM-484.md`). Como se usa:
+[`../../../docs/runbooks/pagamento-retido.md`](../../../docs/runbooks/pagamento-retido.md).
 
 ### Chegar ao cluster
 
@@ -148,3 +164,4 @@ portas vindo da Internet. Isso mediu-se no primeiro servidor do fundador (§9 do
 |---|---|---|---|
 | 1.0 | Dezembro de 2026 | Primeira versão (KAM-271) | Executor do KAM-271 |
 | 1.1 | Dezembro 2026 | O primeiro servidor: um nó só (`KAMBA_NOS=1`), o cert-manager por HTTP-01, cgroup v2, e a CA do registo feita com configuração própria | Executor do KAM-271 |
+| 1.2 | Dezembro 2026 | O portão das decisões de pagamento, `acesso-de-excepcao.sh` | KAM-484 (redigido por agente) |

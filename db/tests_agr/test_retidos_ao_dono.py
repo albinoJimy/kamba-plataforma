@@ -9,12 +9,11 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-import ligacao as ligacao_mod
-import retidos as operacao
 from kamba_agr.contexto import PERSONA_DONO
 from kamba_agr.tls import pagamento_manual as pm
 from kamba_agr.tls import retidos
 from kamba_agr.tls import segunda_pessoa as sp
+from tests.portao import na_base
 from tests_agr.test_segunda_pessoa import KZ, VALOR, _ComDuasPessoas
 
 
@@ -31,12 +30,7 @@ class TestODonoOuveOQueAKambaDecidiu(_ComDuasPessoas):
             "ORDER BY criado_at DESC LIMIT 1", (cobranca or self.cobranca,))
         retida = self.semente.fetchone()[0]
         for quem in ("ana", "rui")[: 2 if decisao == "liberta" else 1]:
-            conexao = ligacao_mod.ligar("batch")
-            try:
-                operacao.decidir(conexao.cursor(), retida, decisao, "visto no extracto", quem)
-                conexao.commit()
-            finally:
-                conexao.close()
+            na_base(self.tenant, "SELECT platform.retido_decidir(%s, %s, 'visto no extracto', %s)", retida, decisao, quem)
 
     def entregar(self) -> int:
         return retidos.entregar(self.app, self.tenant, self.agora, lambda _m: None)

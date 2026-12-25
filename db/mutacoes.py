@@ -467,6 +467,9 @@ REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 #: KAM-495: as confirmacoes que a KAMBA parou.
 REV_PARADAS = _revisao_por_glob("*_parar_confirmacoes.py")
 REV_DONO_NOVO = _revisao_por_glob("*_o_que_esperava_pelo_dono.py")
+#: KAM-484: quem decide pagamentos identifica-se pela chave.
+REV_QUEM_DECIDE = _revisao_por_glob("*_quem_decide_pagamentos.py")
+PORTAO = "infra/modules/host-base/kamba_breakglass.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-410: o painel do dia, e o pagamento confirmado no painel.
@@ -10339,6 +10342,61 @@ export const MOVER_MORADAS =""",
     ("paradas: a aprovacao velha de levantar fica", REV_PARADAS,
      "               AND s.aprovado_por IS NOT NULL\n",
      "               AND false\n",
+     "tests_pagamentos"),
+    # `test_nenhum_comando_recebe_o_nome`.
+    ("quem decide: volta a aceitar o nome do argumento", PORTAO,
+     '"loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": sessao_aberta.pessoa,',
+     '"loja": loja, "alvo": alvo, "motivo": motivo, "prova": prova, "pessoa": motivo.split()[-1],',
+     "tests_pagamentos"),
+    # `test_a_credencial_do_lote_nao_decide`.
+    ("quem decide: o lote volta a decidir", REV_QUEM_DECIDE,
+     'op.execute(f"REVOKE EXECUTE ON FUNCTION {funcao} FROM {antes}")',
+     'pass',
+     "tests_pagamentos"),
+    # `test_a_credencial_do_lote_nao_decide`.
+    ("quem decide: o lote descarta um payment", REV_QUEM_DECIDE,
+     "IF pg_has_role(current_user, 'kamba_migrator', 'USAGE') THEN",
+     'IF true THEN',
+     "tests_pagamentos"),
+    # `test_a_credencial_do_lote_nao_decide`.
+    ("quem decide: o lote escreve um descarte ja feito", REV_QUEM_DECIDE,
+     'BEFORE INSERT OR UPDATE OF estado, resolvido_por "',
+     'BEFORE UPDATE OF estado "',
+     "tests_pagamentos"),
+    # `test_a_pessoa_vem_da_linha_da_chave`.
+    ("quem decide: uma chave de duas pessoas serve", PORTAO,
+     '            encontrados.add(partes[0])\n',
+     '            encontrados = {partes[0]}\n',
+     "tests_pagamentos"),
+    # `test_sem_saber_quem_e_a_sessao_nao_abre_nem_escreve`.
+    ("quem decide: sem identidade entra", PORTAO,
+     '    if perfil == PERFIL_PAGAMENTOS and not _PESSOA.fullmatch(pessoa or ""):\n',
+     '    if False:\n',
+     "tests_pagamentos"),
+    # `test_duas_chaves_da_mesma_pessoa_contam_uma_vez`.
+    ("quem decide: uma so pessoa descarta", REV_QUEM_DECIDE,
+     'WHERE a.dlq_id = p_dlq_id) < 2 THEN',
+     'WHERE a.dlq_id = p_dlq_id) < 1 THEN',
+     "tests_pagamentos"),
+    # `test_ao_mesmo_tempo`.
+    ("quem decide: dois descartes nao esperam um pelo outro", REV_QUEM_DECIDE,
+     "WHERE d.id = p_dlq_id AND d.tipo LIKE 'payment.%' FOR UPDATE;",
+     "WHERE d.id = p_dlq_id AND d.tipo LIKE 'payment.%';",
+     "tests_pagamentos"),
+    # `test_cada_decisao_fica_na_cadeia_da_loja_com_quem`.
+    ("quem decide: libertar nao deixa rasto", REV_QUEM_DECIDE,
+     '_trocar(RETIDO_DECIDIR, A_DECISAO, A_DECISAO + A_AUDITORIA)',
+     "_trocar(RETIDO_DECIDIR, A_DECISAO, A_DECISAO + ' ')",
+     "tests_pagamentos"),
+    # `test_as_aprovacoes_dadas_com_um_nome_escrito_deixam_de_contar`.
+    ("quem decide: as aprovacoes antigas contam", REV_QUEM_DECIDE,
+     '    _lojas()\n    _sem_os_nomes_escritos()\n',
+     '    _lojas()\n',
+     "tests_pagamentos"),
+    # `test_de_todas_as_lojas_e_so_o_que_e_preciso`.
+    ("quem decide: o nome da loja manda no terminal", PORTAO,
+     'c if c.isprintable() else "?"',
+     'c',
      "tests_pagamentos"),
     # `test_a_pessoa_parada_que_passa_a_dono_para_a_loja`.
     ("paradas: a pessoa parada passa a dono e a loja nao para", REV_PARADAS,

@@ -9,8 +9,7 @@ entrada de `platform.events_dlq` nao e um registo de erro: e um efeito de
 negocio que ninguem aplicou. Se o `tipo` e `payment.*` ou `order.paid`, e
 cliente que pagou sem confirmacao — Sev1 (`docs/tecnica/06` §6.4). Fechar uma
 dessas com um `UPDATE` escrito na consola nao deixa rasto de quem o fez nem
-impede fecha-la duas vezes, e **descartar** um `payment.*` tem de exigir duas
-pessoas. As tres regras que se seguem sao por isso da ferramenta, e nao do
+impede fecha-la duas vezes. As tres regras que se seguem sao por isso da ferramenta, e nao do
 costume de quem opera:
 
 1. **Reprocessar e descartar sao idempotentes pelo lado ruidoso.** Uma entrada
@@ -19,13 +18,10 @@ costume de quem opera:
    sucesso silencioso sobre uma entrada ja resolvida era um operador a pensar
    que tinha feito algo que outro ja tinha feito — e, num `payment.*`, a pensar
    que o dinheiro ja estava tratado.
-2. **O descarte de `payment.*` exige dois aprovadores distintos.** A primeira
-   chamada **registra** a aprovacao e **recusa** o descarte; a segunda, com um
-   nome diferente, descarta. A chave primaria `(dlq_id, aprovador)` de
-   `platform.evt_dlq_aprovacoes` torna a mesma pessoa a aprovar duas vezes
-   impossivel na base; aqui faz-se o `ON CONFLICT DO NOTHING` que transforma
-   isso numa mensagem legivel em vez de uma excepcao de SQL na cara de quem
-   opera.
+2. **Um `payment.*` nao se descarta aqui** (KAM-484). Pede duas pessoas, e um nome
+   escrito num argumento nao prova quem e nenhuma: descarta-se pelo acesso de
+   excepcao, com a chave de cada uma (`docs/runbooks/evento-na-fila-de-mortos.md`).
+   A base recusa-o tambem ao `kamba_batch`.
 3. **Isto nao re-enfileira: manda re-enfileirar.** Marcar `reprocessada` fecha a
    entrada, e o reconciliador poe o evento na fila na passagem seguinte (5 min,
    KAM-429). Por isso o `reprocessar` **recusa** o que o reconciliador nao
@@ -33,12 +29,6 @@ costume de quem opera:
    subscricao activa —: fechar essa entrada era dar por tratado um efeito que
    ninguem ia aplicar. E o `listar` mostra as reprocessadas cujo efeito ainda
    nao apareceu.
-
-**Nota sobre a transaccao de uma recusa.** Uma recusa de `descartar` **confirma**
-o que ja escreveu: a primeira aprovacao fica registada, e e precisamente isso
-que faz a segunda chamada poder descartar. Reverter a transaccao de uma recusa
-apagava a primeira aprovacao e a regra dos dois aprovadores nunca se cumpria. So
-um erro inesperado reverte.
 
 **Papel.** Corre como `kamba_batch`, que e quem a revisao 0005 autoriza: `SELECT`
 e `DELETE` em `events_dlq`, `UPDATE` so de `(estado, resolvido_at,
@@ -51,7 +41,7 @@ Codigos de saida, com a mesma distincao de `tools/lint_handoff/cli.py` e de
 `db/gate_bd.py`:
 
     0   fez o que foi pedido
-    1   recusou por regra (falta um aprovador, entrada ja fechada, inexistente)
+    1   recusou por regra (um payment.* a descartar, entrada ja fechada, inexistente)
     2   erro de uso (argumento invalido) ou de ambiente (configuracao, base)
 """
 
@@ -81,17 +71,6 @@ ESTADO_DESCARTADA = "descartada"
 PREFIXO_DE_PAGAMENTO = "payment."
 TIPOS_SEV1 = ("order.paid", "order.created")
 
-#: Quantos aprovadores distintos o descarte exige.
-#:
-#: **Nao e a mesma pergunta que o Sev1**, e confundir as duas e o erro facil:
-#: `order.paid` (e `order.created`) e Sev1 no alerta mas nao e `payment.*`, e o criterio 6 do
-#: KAM-006 pede os dois aprovadores so para `payment.*` («descartar uma entrada
-#: `payment.*` exige 2 aprovadores distintos»). Quem alargar a regra a
-#: `order.paid` muda esta funcao e o teste que a exerce, nao o destaque da
-#: listagem.
-APROVADORES_DE_PAGAMENTO = 2
-APROVADORES_NORMAIS = 1
-
 SAIDA_OK = 0
 SAIDA_RECUSA = 1
 SAIDA_ERRO = 2
@@ -106,11 +85,7 @@ VARIAVEL_DO_OPERADOR = "KAMBA_OPERADOR"
 
 
 class Recusa(Exception):
-    """O pedido esta bem formado e **nao** se faz: e uma regra de operacao.
-
-    Sai com 1. A transaccao de uma recusa confirma-se (ver o docstring do
-    modulo): a primeira aprovacao de um descarte tem de ficar escrita.
-    """
+    """O pedido esta bem formado e **nao** se faz: e uma regra de operacao. Sai com 1."""
 
 
 class ErroDeUso(Exception):
@@ -120,13 +95,6 @@ class ErroDeUso(Exception):
 def e_sev1(tipo: str) -> bool:
     """A entrada e Sev1 no alerta? `payment.*`, `order.paid` ou `order.created`."""
     return tipo.startswith(PREFIXO_DE_PAGAMENTO) or tipo in TIPOS_SEV1
-
-
-def aprovadores_necessarios(tipo: str) -> int:
-    """Quantos aprovadores distintos o descarte deste tipo exige."""
-    if tipo.startswith(PREFIXO_DE_PAGAMENTO):
-        return APROVADORES_DE_PAGAMENTO
-    return APROVADORES_NORMAIS
 
 
 @dataclasses.dataclass(frozen=True)
@@ -436,63 +404,27 @@ def reprocessar(cursor, dlq_id: int, operador: str) -> str:
 # ------------------------------------------------------------------- descartar
 
 
-def aprovacoes(cursor, dlq_id: int) -> list[str]:
-    """Quem ja aprovou o descarte desta entrada, pela ordem em que aprovou."""
-    cursor.execute(
-        "SELECT aprovador FROM platform.evt_dlq_aprovacoes "
-        " WHERE dlq_id = %s ORDER BY criado_at, aprovador",
-        (dlq_id,),
-    )
-    return [linha[0] for linha in cursor.fetchall()]
-
-
 def descartar(cursor, dlq_id: int, aprovador: str) -> str:
-    """Registra a aprovacao e descarta a entrada **se** houver aprovadores bastantes.
+    """Descarta a entrada, e regista quem o fez. Um `payment.*` recusa-se.
 
-    Para `payment.*` sao dois nomes distintos: a primeira chamada registra e
-    recusa. A recusa nao e um erro a reverter — a aprovacao que ela acabou de
-    escrever e o que torna a segunda chamada possivel.
+    So `payment.*`, e nao tudo o que e Sev1: `order.paid` e `order.created` sao-no
+    no alerta, e o criterio 6 do KAM-006 pede as duas pessoas so para `payment.*`.
     """
     aprovador = _nome(aprovador, "aprovador")
     tipo, _ = _entrada_para_resolver(cursor, dlq_id)
-    necessarios = aprovadores_necessarios(tipo)
-
-    # `ON CONFLICT DO NOTHING` e nao um `INSERT` seco: a chave primaria
-    # `(dlq_id, aprovador)` ja impede a repeticao, e sem isto a segunda
-    # aprovacao do mesmo nome chegava a quem opera como um SQLSTATE 23505.
+    if tipo.startswith(PREFIXO_DE_PAGAMENTO):
+        raise Recusa(
+            f"a entrada {dlq_id} ({tipo}) fica como esta: um {PREFIXO_DE_PAGAMENTO}* descarta-se pelo acesso "
+            "de excepcao, por duas pessoas (docs/runbooks/evento-na-fila-de-mortos.md)."
+        )
     cursor.execute(
         "INSERT INTO platform.evt_dlq_aprovacoes (dlq_id, aprovador) "
         "VALUES (%s, %s) ON CONFLICT (dlq_id, aprovador) DO NOTHING",
         (dlq_id, aprovador),
     )
-    repetida = cursor.rowcount == 0
-
-    ja_aprovaram = aprovacoes(cursor, dlq_id)
-    if len(ja_aprovaram) < necessarios:
-        nomes = ", ".join(ja_aprovaram)
-        if repetida:
-            raise Recusa(
-                f"{aprovador} ja tinha aprovado o descarte da entrada {dlq_id} "
-                f"({tipo}): a mesma pessoa nao conta duas vezes. O descarte de "
-                f"{PREFIXO_DE_PAGAMENTO}* exige {necessarios} aprovadores "
-                f"distintos e so ha {len(ja_aprovaram)} ({nomes}); falta um nome "
-                "diferente."
-            )
-        raise Recusa(
-            f"aprovacao de {aprovador} registada na entrada {dlq_id} ({tipo}), "
-            f"e o descarte **nao** foi feito: {PREFIXO_DE_PAGAMENTO}* exige "
-            f"{necessarios} aprovadores distintos e ja aprovaram {nomes}. "
-            "Falta um segundo aprovador: repita o comando com outro nome."
-        )
-
-    # `resolvido_por` leva os nomes todos, e nao so quem chamou por ultimo: a
-    # fonte de verdade de quem aprovou e `evt_dlq_aprovacoes` (e a chave
-    # primaria e que torna a repeticao impossivel), mas quem le a linha da DLQ
-    # tem de ver as duas pessoas sem ter de fazer uma segunda consulta.
-    _fechar(cursor, dlq_id, ESTADO_DESCARTADA, ", ".join(ja_aprovaram))
+    _fechar(cursor, dlq_id, ESTADO_DESCARTADA, aprovador)
     return (
-        f"entrada {dlq_id} ({tipo}) {ESTADO_DESCARTADA} com "
-        f"{len(ja_aprovaram)} aprovador(es): {', '.join(ja_aprovaram)}.\n"
+        f"entrada {dlq_id} ({tipo}) {ESTADO_DESCARTADA} por {aprovador}.\n"
         "    o evento nao sera aplicado. A entrada fica para a retencao de 30 "
         "dias apos resolucao."
     )
@@ -563,7 +495,7 @@ def _analisador() -> argparse.ArgumentParser:
 
     descarta = comandos.add_parser(
         "descartar",
-        help="descarta a entrada; payment.* exige dois aprovadores distintos",
+        help="descarta a entrada; um payment.* recusa-se (acesso de excepcao)",
     )
     descarta.add_argument("id", type=int, help="o `id` da entrada em events_dlq")
     descarta.add_argument(
@@ -601,10 +533,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(descartar(cursor, argumentos.id, argumentos.aprovador))
         except Recusa as recusa:
-            # Confirma-se, e e deliberado: a aprovacao que a recusa acabou de
-            # registar tem de sobreviver, ou a regra dos dois aprovadores nunca
-            # se cumpre (ver o docstring do modulo).
-            conexao.commit()
+            conexao.rollback()
             print(f"dlq: {recusa}", file=sys.stderr)
             return SAIDA_RECUSA
         except ErroDeUso as erro:

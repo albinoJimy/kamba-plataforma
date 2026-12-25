@@ -943,6 +943,8 @@ class TestCatalogoReal(ComBase):
                 ("tenant_settings", "tenant_iso", "ALL", "{public}"),
                 ("tenant_state_log", "tenant_iso", "ALL", "{public}"),
                 ("tenant_usage", "tenant_iso", "ALL", "{public}"),
+                # KAM-484: so com a variavel que a `breakglass_ler` liga.
+                ("tenants", "breakglass_lojas", "SELECT", "{kamba_migrator}"),
                 ("tenants", "resolver_leitura", "SELECT", "{kamba_resolver}"),
                 ("tenants", "tenant_iso", "ALL", "{public}"),
                 # KAM-061: o dicionario PT-AO, com **duas** politicas pela forma
@@ -1794,6 +1796,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "platform.confirmacoes_levantar(p_id uuid, p_motivo text, p_prova text, p_operador text)",
     )
 
+    #: KAM-484: o que o portao do acesso de excepcao le e descarta.
+    PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST = (
+        "platform.breakglass_ler(p_o_que text, p_alvo text)",
+        "platform.dlq_descartar_pagamento(p_dlq_id bigint, p_motivo text, p_operador text)",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -1856,7 +1864,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.MARCA_DE_ACERTO_NA_ALLOWLIST}
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)
             | {self.RETIDOS_NA_ALLOWLIST}
-            | set(self.PARADAS_NA_ALLOWLIST),
+            | set(self.PARADAS_NA_ALLOWLIST)
+            | set(self.PORTAO_DOS_PAGAMENTOS_NA_ALLOWLIST),
         )
 
 

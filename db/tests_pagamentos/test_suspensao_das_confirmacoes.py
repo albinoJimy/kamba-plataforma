@@ -1,6 +1,6 @@
 """Parar as confirmacoes de uma loja, ou de uma pessoa: a revisao `0139` e a `db/confirmacoes.py` (KAM-495).
 
-Os comandos correm como `kamba_batch`, que e como a operacao os corre.
+Para-se e retoma-se pela consola do portao do acesso de excepcao, que e como a operacao o faz (KAM-484).
 
 | Propriedade | O que se mede |
 |---|---|
@@ -8,7 +8,7 @@ Os comandos correm como `kamba_batch`, que e como a operacao os corre.
 | nada se perde | a cobranca nao se mexe, nao expira nem volta a por pagar enquanto durar |
 | nada a contorna | o lote, um dono novo, uma segunda pessoa nova, a mesma pessoa com outra ficha |
 | ao mesmo tempo | uma confirmacao entra inteira antes, ou e recusada |
-| voltar atras | duas pessoas da KAMBA, cada uma com a prova; em producao o comando recusa |
+| voltar atras | duas pessoas da KAMBA, cada uma com a prova |
 | ninguem mais | a app nao para, nao levanta, e nao le a razao |
 
 **O nome conta**: deixa linhas na `audit_log`, que as descidas dos ensaios desta suite recusam. Tem de
@@ -29,9 +29,9 @@ from unittest import mock
 
 import confirmacoes
 import ligacao
-import retidos
-from tests.base import alembic, alembic_ok
 from tests import factories
+from tests.base import alembic, alembic_ok
+from tests.portao import na_base, na_consola
 from tests_pagamentos.base import VALOR
 from tests_pagamentos.test_incompletos import ComIncompletos
 
@@ -60,9 +60,14 @@ class ComParadas(ComIncompletos):
         self.confirmar(self.cursor, self.tenant)
         return codigo, dito.getvalue()
 
+    def na_consola(self, quem: str, *linhas: str) -> tuple[int, str]:
+        self.confirmar(self.cursor, self.tenant)
+        codigo, texto = na_consola(quem, *linhas)
+        self.confirmar(self.cursor, self.tenant)
+        return codigo, texto
+
     def parar(self, pessoa: str | None = None, motivo: str = "o dono ligou, roubaram-lhe o telefone", loja: str | None = None):
-        alvo = () if pessoa is None else ("--pessoa", pessoa)
-        return self.correr("suspender", loja or self.tenant, *alvo, "--operador", "Ana", "--motivo", motivo)
+        return self.na_consola("ana", f"parar {loja or self.tenant} {pessoa or ''}", motivo)
 
     def viva(self) -> str:
         self.semente.execute(
@@ -72,12 +77,11 @@ class ComParadas(ComIncompletos):
         return suspensao
 
     def levantar(self, quem: str, suspensao: str | None = None, motivo: str = "veio ao balcao com o cartao novo") -> int:
-        return self.correr(
-            "levantar", suspensao or self.viva(), "--operador", quem, "--motivo", motivo, "--prova", "presencial")[0]
+        return self.na_consola(quem, f"retomar {suspensao or self.viva()}", "presencial", motivo)[0]
 
     def retomar(self) -> None:
         suspensao = self.viva()
-        self.assertEqual([self.levantar("Ana", suspensao), self.levantar("Rui", suspensao)], [1, 0])
+        self.assertEqual([self.levantar("ana", suspensao), self.levantar("rui", suspensao)], [1, 0])
 
     def pela(self, porta: str, cobranca: str, actor: str, msg: str | None = None, valor: int = VALOR, cursor=None) -> tuple:
         cursor = cursor or self.cursor
@@ -210,17 +214,13 @@ class TestNinguemConfirma(ComParadas):
         self.semente.execute(
             "SELECT id::text FROM platform.manual_confirmations WHERE charge_id = %s AND decisao = 'retem'", (self.cobranca,))
         (retida,) = self.semente.fetchone()
-        lote = ligacao.ligar("batch")
-        self.addCleanup(lote.close)
         for quem in ("ana", "rui"):
-            codigo, texto = retidos.decidir(lote.cursor(), retida, "liberta", "visto no extracto", quem)
-            lote.commit()
+            codigo, texto = self.na_consola(quem, f"libertar {retida}", "visto no extracto")
             self.assertEqual((codigo, "paradas" in texto), (1, True))
         self.assertEqual(self.estado(self.cobranca), "pendente_confirmacao")
         self.semente.execute("SELECT count(*) FROM platform.retained_payment_reviews WHERE confirmacao_id = %s", (retida,))
         self.assertEqual(self.semente.fetchone()[0], 0, "a aprovacao nao fica a espera do fim da suspensao")
-        self.assertEqual(retidos.decidir(lote.cursor(), retida, "recusa", "nao entrou nada", "ana")[0], 0)
-        lote.commit()
+        self.assertEqual(self.na_consola("ana", f"recusar {retida}", "nao entrou nada")[0], 0)
 
 
 class TestNadaSePerde(ComParadas):
@@ -389,14 +389,20 @@ class TestNadaAContorna(ComParadas):
 
 
 class TestAoMesmoTempo(ComParadas):
+    def suspender(self, conexao) -> None:
+        """Pela funcao, para ficar com a transaccao aberta."""
+        cursor = conexao.cursor()
+        cursor.execute("SELECT set_config('app.tenant_id', %s, true)", (self.tenant,))
+        cursor.execute("SELECT platform.confirmacoes_suspender(NULL, 'roubaram o telefone', 'ana')")
+
     def test_a_suspensao_espera_pela_confirmacao_a_meio_e_a_seguinte_e_recusada(self) -> None:
         self.assertEqual(self.pela("numerario_receber", self.numerario, self.dono)[0], "confirma")
         feito: list[str] = []
 
         def fio() -> None:
-            conexao = ligacao.ligar("batch")
+            conexao = ligacao.ligar("breakglass")
             try:
-                confirmacoes.suspender(conexao.cursor(), self.tenant, None, "roubaram o telefone", "ana")
+                self.suspender(conexao)
                 feito.append("suspensa")
                 conexao.commit()
             finally:
@@ -412,9 +418,9 @@ class TestAoMesmoTempo(ComParadas):
         self.assertEqual(self.pela("manual_confirmar", self.cobranca, self.dono), PARADA)
 
     def test_a_confirmacao_espera_pela_suspensao_a_meio_e_le_a(self) -> None:
-        conexao = ligacao.ligar("batch")
+        conexao = ligacao.ligar("breakglass")
         self.addCleanup(conexao.close)
-        confirmacoes.suspender(conexao.cursor(), self.tenant, None, "roubaram o telefone", "ana")
+        self.suspender(conexao)
         lido: list[tuple] = []
         outro = self.cursor_papel("app", self.tenant)
 
@@ -443,7 +449,7 @@ class TestOComando(ComParadas):
 
     def test_sem_motivo_loja_ou_pessoa_nao_para_nada(self) -> None:
         for motivo in ("ok", "x" * 301, "liguei ao 923 456 789"):
-            self.assertEqual(self.parar(motivo=motivo)[0], 2, motivo[:20])
+            self.assertEqual(self.parar(motivo=motivo)[0], 64, motivo[:20])
         self.assertEqual(self.parar(loja=str(uuid.uuid4()))[0], 1)
         self.assertEqual(self.parar(self.cliente)[0], 1, "um cliente nao confirma")
         self.assertEqual(self.parar(str(uuid.uuid4()))[0], 1)
@@ -464,11 +470,11 @@ class TestOComando(ComParadas):
 
     def test_parar_outra_vez_anula_a_aprovacao_de_levantar(self) -> None:
         self.parar()
-        self.assertEqual(self.levantar("Ana"), 1)
+        self.assertEqual(self.levantar("ana"), 1)
         codigo, texto = self.parar(motivo="roubaram outra vez")
         self.assertEqual((codigo, "deixou de contar" in texto), (0, True))
         self.assertIn("nada mudou", self.parar()[1])
-        self.assertEqual(self.levantar("Eva"), 1, "uma so nao levanta")
+        self.assertEqual(self.levantar("eva"), 1, "uma so nao levanta")
         self.assertTrue(self.suspensas())
         self.semente.execute(
             "SELECT count(*) FROM platform.audit_log WHERE tenant_id = %s AND entity_id LIKE '%%:aprovacao_anulada'", (self.tenant,))
@@ -477,21 +483,19 @@ class TestOComando(ComParadas):
     def test_levantar_pede_duas_pessoas_e_a_prova_de_cada_uma(self) -> None:
         self.parar()
         suspensao = self.viva()
-        self.assertEqual([self.levantar("Ana"), self.levantar(" ANA ")], [1, 1])
+        self.assertEqual([self.levantar("ana"), self.levantar("ana")], [1, 1])
         self.assertTrue(self.suspensas())
         self.assertIn("ana (presencial, veio ao balcao", self.correr("ver")[1])
-        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-            confirmacoes.main(["levantar", suspensao, "--operador", "Rui", "--motivo", "disse que sim", "--prova", "whatsapp"])
-        lote = ligacao.ligar("batch")
-        self.addCleanup(lote.close)
+        levantar = "SELECT platform.confirmacoes_levantar(%s, 'disse que sim', %s, %s)"
+        self.assertEqual(na_base(self.tenant, levantar, suspensao, "chamada", " ANA "), "falta_outra_pessoa")
+        self.assertEqual(self.na_consola("rui", f"retomar {suspensao}", "whatsapp", "disse que sim")[0], 64)
         for prova in ("whatsapp", None):
             with self.assertRaisesRegex(Exception, "payment_confirmation_suspensions_levantado_prova_ck"):
-                confirmacoes.levantar(lote.cursor(), suspensao, "disse que sim", prova, "rui")
-            lote.rollback()
-        self.assertEqual(self.levantar("Rui"), 0)
+                na_base(self.tenant, levantar, suspensao, prova, "rui")
+        self.assertEqual(self.levantar("rui"), 0)
         self.assertFalse(self.suspensas())
-        self.assertEqual(self.levantar("Eva", suspensao), 1, "ja levantada")
-        self.assertEqual(self.levantar("Eva", str(uuid.uuid4())), 1)
+        self.assertEqual(self.levantar("eva", suspensao), 1, "ja levantada")
+        self.assertEqual(self.levantar("eva", str(uuid.uuid4())), 1)
 
     def test_a_auditoria_diz_quem_e_quando(self) -> None:
         self.parar()
@@ -510,10 +514,8 @@ class TestOComando(ComParadas):
     def test_so_corre_em_dev_e_staging(self) -> None:
         for ambiente in ("prod", None, "producao"):
             with self.subTest(ambiente=ambiente):
-                codigo, texto = self.correr(
-                    "suspender", self.tenant, "--operador", "Ana", "--motivo", "roubaram o telefone", ambiente=ambiente)
-                self.assertEqual((codigo, "KAM-484" in texto), (1, True))
-        self.assertFalse(self.suspensas())
+                codigo, texto = self.correr("ver", ambiente=ambiente)
+                self.assertEqual((codigo, "acesso de excepcao" in texto), (1, True))
 
     def test_procurar_a_loja(self) -> None:
         self.semente.execute("SELECT nome FROM platform.tenants WHERE id = %s", (self.tenant,))
@@ -552,6 +554,7 @@ class TestADescida(ComParadas):
             "JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'platform' AND p.prokind = 'f'")
         self.parar()
         self.assertNotEqual(alembic("downgrade", ANTES).returncode, 0)
+        alembic_ok("upgrade", "head")  # as de cima desceram antes de esta recusar
         self.assertTrue(self.suspensas())
         self.addCleanup(alembic_ok, "upgrade", "head")
         # A recusada ja desceu as revisoes que vieram depois da `0139`.

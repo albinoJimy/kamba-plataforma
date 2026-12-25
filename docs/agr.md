@@ -1652,8 +1652,8 @@ limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`)
 avisado de um valor recusado. Numa transferência, um valor errado da segunda pessoa fecha a ronda, como o do dono: o cliente volta a dizer que
 pagou e o dono a confirmar. Não há lembrete por relógio a quem não responde.
 
-**Um pagamento retido por um limite (`tls/retidos.py`, atrás da mesma flag).** Quem o liberta ou recusa é a operação da KAMBÁ, pela
-`db/retidos.py` (revisão `0129`). O dono ouve o que se decidiu quando escreve à loja, uma vez, e só se entretanto nada mudou na
+**Um pagamento retido por um limite (`tls/retidos.py`, atrás da mesma flag).** Quem o liberta ou recusa é a operação da KAMBÁ, pelo
+acesso de excepção (revisões `0129` e `0142`). O dono ouve o que se decidiu quando escreve à loja, uma vez, e só se entretanto nada mudou na
 cobrança. Libertado acima do limiar, o pedido à segunda pessoa sai nessa altura. O cliente de um pagamento recusado ouve o aviso do
 `pagamento_por_concluir.py`, com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada.
 
@@ -1662,8 +1662,8 @@ cobrança. Libertado acima do limiar, o pedido à segunda pessoa sai nessa altur
 **depois desse aviso** o lote do onboarding a regista, se o aviso saiu mesmo. Com a janela do dono fechada, o aviso sai quando ele escrever, e a espera só
 começa aí. O AGR nunca escreve na `payment_confirmers`: chama funções que mudam o estado do pedido (revisão `0127`).
 
-**As confirmações paradas (`tls/confirmacoes_paradas.py`, KAM-495, sem flag).** A operação da KAMBÁ pára a loja, ou uma pessoa, pela
-`db/confirmacoes.py` (revisão `0139`). Quem recusa é a base: o AGR só traduz o motivo `confirmacoes_suspensas`. Quem tenta confirmar
+**As confirmações paradas (`tls/confirmacoes_paradas.py`, KAM-495, sem flag).** A operação da KAMBÁ pára a loja, ou uma pessoa, pelo
+acesso de excepção (revisões `0139` e `0142`). Quem recusa é a base: o AGR só traduz o motivo `confirmacoes_suspensas`. Quem tenta confirmar
 ouve que as confirmações estão paradas e que fale com a KAMBÁ, **sem a razão**, porque pode ser quem roubou o telefone a ler.
 Enquanto dura, não se avisa ninguém de um pagamento por confirmar. O cliente que diz que pagou ouve o de sempre.
 
@@ -2418,7 +2418,7 @@ O *lint* de arquitectura do *gate* 2 proíbe escrita no `platform` fora de
 `tls/`, porque «a TLS é a única via de leitura e escrita dos **agentes**» (§6.1,
 ADR-015). A `events_dlq` entra na lista `ESCRITAS_DO_PLANO_DE_CONTROLO` com as
 quatro condições dela, e **só o `insert`**: fechar, descartar e reprocessar são
-do `kamba_batch` e exigem dois aprovadores num `payment.*`. Um `UPDATE` escrito
+do `kamba_batch`, e descartar um `payment.*` só com duas pessoas, pelo acesso de excepção (KAM-484). Um `UPDATE` escrito
 no AGR punha quem consome a poder fechar a sua própria entrada, que é o que a
 regra dos dois existe para impedir.
 
@@ -2982,3 +2982,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.70 | 2026-12-25 | KAM-492 | §7-H: a espera por uma resposta por entregar acaba em 120 s e não gasta tentativas |
 | 1.71 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |
 | 1.72 | 2026-12-25 | KAM-497 | §7-F: um pagamento à espera é do dono de agora, também depois de ele trocar de número |
+| 1.73 | 2026-12-25 | KAM-484 | §7-F: a operação decide pelo acesso de excepção, e já não por um comando com um nome escrito |

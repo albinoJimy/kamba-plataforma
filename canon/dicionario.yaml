@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.258"
+versao_dicionario: "1.259"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1869,14 +1869,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Aprovações de descarte"
-    canonico: "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at)"
+    canonico: "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at, motivo)"
     literais:
-      - "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at)"
+      - "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at, motivo)"
     nomes:
       - "evt_dlq_aprovacoes"
       - "dlq_id"
       - "aprovador"
       - "criado_at"
+      - "motivo"
     nomes_nota:
       - "resolvido_por"
       - "text"
@@ -30867,7 +30868,7 @@ entradas:
       - "p_motivo"
       - "p_operador"
     nomes_nota:
-      - "kamba_batch"
+      - "kamba_breakglass"
       - "pago"
       - "falta_a_segunda_pessoa"
       - "recusado"
@@ -32527,7 +32528,7 @@ entradas:
       - "p_motivo"
       - "p_operador"
     nomes_nota:
-      - "kamba_batch"
+      - "kamba_breakglass"
       - "loja_suspensa"
       - "pessoa_suspensa"
       - "ja_suspensa"
@@ -32547,7 +32548,7 @@ entradas:
       - "p_prova"
       - "p_operador"
     nomes_nota:
-      - "kamba_batch"
+      - "kamba_breakglass"
       - "levantada"
       - "falta_outra_pessoa"
       - "nao_suspensa"
@@ -32671,6 +32672,94 @@ entradas:
       - "cobranca_manual_em_conversa"
       - "confirmacao_manual_por_responder"
       - "manual_expirar_confirmacao"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Perfil de quem decide pagamentos"
+    canonico: "pagamentos, na lista das chaves do host"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Quem decide"
+    canonico: "o código da pessoa, em retained_payment_reviews.operador, na payment_confirmation_suspensions e em evt_dlq_aprovacoes.aprovador"
+    literais:
+      - "retained_payment_reviews.operador"
+      - "payment_confirmation_suspensions"
+      - "evt_dlq_aprovacoes.aprovador"
+    nomes:
+      - "retained_payment_reviews.operador"
+      - "payment_confirmation_suspensions"
+      - "evt_dlq_aprovacoes.aprovador"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Descartar um evento de pagamento"
+    canonico: "platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)"
+    literais:
+      - "platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)"
+    nomes:
+      - "platform.dlq_descartar_pagamento"
+      - "p_id"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "descartada"
+      - "falta_outra_pessoa"
+      - "ja_fechada"
+      - "desconhecida"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Porquê"
+    canonico: "evt_dlq_aprovacoes.motivo"
+    literais:
+      - "evt_dlq_aprovacoes.motivo"
+    nomes:
+      - "evt_dlq_aprovacoes.motivo"
+    nomes_nota:
+      - "retained_payment_reviews.motivo"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Um evento de pagamento só se descarta por essa função"
+    canonico: "platform.dlq_pagamento_pela_porta()"
+    literais:
+      - "platform.dlq_pagamento_pela_porta()"
+    nomes:
+      - "platform.dlq_pagamento_pela_porta"
+    nomes_nota:
+      - "events_dlq"
+      - "evt_dlq_aprovacoes"
+      - "kamba_batch"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Ver antes de decidir"
+    canonico: "platform.breakglass_ler(p_o_que, p_alvo)"
+    literais:
+      - "platform.breakglass_ler(p_o_que, p_alvo)"
+    nomes:
+      - "platform.breakglass_ler"
+      - "p_o_que"
+      - "p_alvo"
+    nomes_nota:
+      - "kamba_breakglass"
+      - "retidos"
+      - "paradas"
+      - "mortos"
+      - "lojas"
+      - "loja"
+    variantes_literais: []
+  - seccao: "3.133"
+    conceito: "Que lojas há"
+    canonico: "breakglass_lojas, política de leitura da tenants"
+    literais:
+      - "breakglass_lojas"
+      - "tenants"
+    nomes:
+      - "breakglass_lojas"
+      - "tenants"
+    nomes_nota:
+      - "breakglass_ler"
     variantes_literais: []
 
 tabelas:
@@ -33035,8 +33124,9 @@ tabelas:
       - "dlq_id"
       - "aprovador"
       - "criado_at"
+      - "motivo"
     aberta: false
-    assinatura: "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at)"
+    assinatura: "evt_dlq_aprovacoes(dlq_id, aprovador, criado_at, motivo)"
     seccao: "3.5"
     conceito: "Aprovações de descarte"
   - nome: "evt_acoes"
@@ -35163,6 +35253,32 @@ tabelas:
     assinatura: "platform.confirmacoes_levantar(p_id, p_motivo, p_prova, p_operador)"
     seccao: "3.131"
     conceito: "Levantar"
+  - nome: "dlq_descartar_pagamento"
+    esquema: "platform"
+    colunas:
+      - "p_id"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.dlq_descartar_pagamento(p_id, p_motivo, p_operador)"
+    seccao: "3.133"
+    conceito: "Descartar um evento de pagamento"
+  - nome: "dlq_pagamento_pela_porta"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.dlq_pagamento_pela_porta()"
+    seccao: "3.133"
+    conceito: "Um evento de pagamento só se descarta por essa função"
+  - nome: "breakglass_ler"
+    esquema: "platform"
+    colunas:
+      - "p_o_que"
+      - "p_alvo"
+    aberta: false
+    assinatura: "platform.breakglass_ler(p_o_que, p_alvo)"
+    seccao: "3.133"
+    conceito: "Ver antes de decidir"
 
 dominios:
   - coluna: "consent_event.purpose"

@@ -249,6 +249,7 @@ INVENTARIO = {
         "dlq_id": ("bigint", NAO, None, "nao"),
         "aprovador": ("text", NAO, None, "nome de quem aprovou: pessoa da plataforma, nao titular de dados"),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        "motivo": ("text", SIM, None, "porque se descarta um payment.*; sem telefone nem IBAN, pelo CHECK (KAM-484)"),
     },
     "evt_acoes": {
         "idempotency_key": ("text", NAO, None, "consumer:event_id:accao; nao identifica pessoas"),
@@ -6657,6 +6658,7 @@ class TestInventario(ComBase):
                     "evt_acoes_estado_ck",
                     "evt_acoes_pkey",
                     "evt_dlq_aprovacoes_aprovador_ck",
+                    "evt_dlq_aprovacoes_motivo_ck",
                     "evt_dlq_aprovacoes_pkey",
                     "evt_subscricoes_payment_exige_ordem",
                     "contact_deks_destruida_ck",
