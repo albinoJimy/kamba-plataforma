@@ -1670,6 +1670,29 @@ CONSULTAS_DO_CONSUMIDOR = (
 )
 
 
+def _com_os_moldes(sql: str, texto: str) -> str:
+    """O `sql` com os `${…}` resolvidos pelo que **o proprio ficheiro** declara.
+
+    Duas formas, as que os modulos usam: `${molde("alias")}`, de um
+    `export const molde = (o: string): string => `…`;`, e `${CONSTANTE}`, de um
+    numero (KAM-475). Qualquer outra falha aqui com o nome: chegava ao motor
+    como `syntax error at or near "$"`, que nao diz qual e.
+    """
+    def resolver(achado: re.Match[str]) -> str:
+        nome, alias = achado.group(1), achado.group(2)
+        if alias is None:
+            valor = re.search(rf"export const {nome} = ([\d_]+);", texto)
+            if valor:
+                return valor.group(1).replace("_", "")
+        else:
+            molde = re.search(rf"export const {nome} = \((\w+): string\): string => `(.*?)`;", texto, re.S)
+            if molde:
+                return _com_os_moldes(molde.group(2).replace(f"${{{molde.group(1)}}}", alias), texto)
+        raise AssertionError(f"nao se sabe ler {achado.group(0)}")
+
+    return re.sub(r"\$\{(\w+)(?:\(\"(\w+)\"\))?\}", resolver, sql)
+
+
 class ConsultaDoTypeScript:
     """Uma constante de SQL do TypeScript, pronta para o `pg8000`.
 
@@ -1692,7 +1715,7 @@ class ConsultaDoTypeScript:
         if achado is None:
             raise AssertionError(f"nao se encontrou {nome} em {caminho.name}")
         self.nome = nome
-        self.fonte = achado.group(1)
+        self.fonte = _com_os_moldes(achado.group(1), texto)
         self.ordem = [int(n) for n in re.findall(r"\$(\d+)", self.fonte)]
         # **O `%` literal duplica-se, e isto nao e cosmetica.** O `paramstyle`
         # do pg8000 e `format`: um `%` que nao seja `%s` ou `%%` levanta

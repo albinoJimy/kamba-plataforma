@@ -62,11 +62,19 @@ def cobrancas(cliente):
         "WHERE o.contact_id = '%s' GROUP BY o.numero_publico;" % cliente.contacto)}
 
 
-def encomendar(cliente, quantas):
-    """Uma unidade do carregador, ate a cobranca nascer e as instrucoes sairem. Devolve os numeros de todas."""
+def pedir_o_carregador(cliente):
+    """Uma unidade do carregador. KAM-388: com a flag, a quantidade pode vir so depois do "Comprar"."""
     r = escrever(cliente, "quero comprar carregador")
+    if ids_de(r, "art:comprar:"):
+        r = tocar_no_id(cliente, ids_de(r, "art:comprar:")[0])
     if ids_de(r, "qty:"):
         r = tocar_no_id(cliente, ids_de(r, "qty:")[0], "list_reply")
+    return r
+
+
+def encomendar(cliente, quantas):
+    """Uma unidade do carregador, ate a cobranca nascer e as instrucoes sairem. Devolve os numeros de todas."""
+    r = pedir_o_carregador(cliente)
     exigir("o resumo da encomenda %d" % quantas, len(ids_de(r, "confirm:")) == 1, "nao chegou ao Confirmar",
            reply_id=r["id"])
     tocar_no_id(cliente, ids_de(r, "confirm:")[0])

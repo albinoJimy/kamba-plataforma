@@ -201,6 +201,11 @@ def _seguinte(
     return nova, avisos
 
 
+def _pedido(escolha: Mapping[str, Any]) -> tuple[Any, ...]:
+    """O que muda a resposta do COM. Por escolher nao e levantar: so quem levanta tem ponto."""
+    return do_rascunho(escolha), escolha.get("modo") is None, escolha.get("morada_id")
+
+
 async def propor(
     deps: Dependencias,
     estado: Mapping[str, Any],
@@ -220,9 +225,11 @@ async def propor(
         if lida is None:
             if proposta.ok:
                 # O COM ainda nao trata de moradas, ou tem a flag desligada: e o levantamento.
-                nova = {"modo": tls.LEVANTAMENTO}
+                antes, nova = _pedido(nova), {"modo": tls.LEVANTAMENTO}
+                if _pedido(nova) != antes:
+                    continue  # outra volta, que so quem levanta tem ponto
             return proposta, rascunho, nova, avisos
-        antes = do_rascunho(nova), nova.get("morada_id")
+        antes = _pedido(nova)
         nova, ditos = _seguinte(nova, lida)
         avisos = (*avisos, *ditos)
         if nova.get("zona_id") and not nova.get("morada_id") and POR_GUARDAR not in nova:
@@ -231,7 +238,7 @@ async def propor(
             if ditos:
                 nova[POR_GUARDAR] = True  # uma vez por turno
         nova["pode_mudar"] = tls.ENTREGA in lida["modalidades"]
-        if (do_rascunho(nova), nova.get("morada_id")) == antes:
+        if _pedido(nova) == antes:
             break
     nova.pop(POR_GUARDAR, None)
     return proposta, rascunho, nova, tuple(dict.fromkeys(avisos))

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.233"
+versao_dicionario: "1.235"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9871,7 +9871,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, falta:{saida}:{falta_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, falta:{saida}:{falta_id}, art:comprar:{sku}, art:detalhes:{sku}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9884,9 +9884,12 @@ entradas:
       - "cart:largar:{saved_cart_id}"
       - "cart:abrir:{cart_id}"
       - "cart:rever:{cart_id}"
+      - "cart:nome:{cart_id}"
       - "cart:ponto:{cart_id}"
       - "refazer:{numero_publico}"
       - "falta:{saida}:{falta_id}"
+      - "art:comprar:{sku}"
+      - "art:detalhes:{sku}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
       - "forma:{numero_publico}"
@@ -9916,11 +9919,15 @@ entradas:
       - "abrir"
       - "cart_id"
       - "rever"
+      - "nome"
       - "ponto"
       - "refazer"
       - "falta"
       - "saida"
       - "falta_id"
+      - "art"
+      - "comprar"
+      - "detalhes"
       - "id"
       - "meio"
       - "forma"
@@ -10005,14 +10012,17 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.19.0"
+    canonico: "1.20.1"
     literais:
-      - "1.19.0"
+      - "1.20.1"
     nomes: []
     nomes_nota:
+      - "cart"
+      - "nome"
+      - "art"
+      - "tools_read"
       - "cart.entrega"
       - "refeito_de"
-      - "cart"
       - "state.identificacao"
       - "state.apagar_dados"
       - "abrir"
@@ -10960,7 +10970,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Quarenta e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address"
+    canonico: "Quarenta e quatro, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details"
     literais:
       - "ROTAS"
     nomes:
@@ -15944,6 +15954,7 @@ entradas:
       - "segunda_pessoa_pedir"
       - "segunda_pessoa_cancelar"
       - "segunda_pessoa_retirar"
+      - "ficha_gravar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -28932,6 +28943,35 @@ entradas:
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.107"
+    conceito: "Mudar o nome no resumo"
+    canonico: "cart:nome:{cart_id}"
+    literais:
+      - "cart:nome:{cart_id}"
+    nomes:
+      - "cart"
+      - "nome"
+      - "cart_id"
+    nomes_nota:
+      - "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+    variantes_literais: []
+  - seccao: "3.107"
+    conceito: "Marca do nome no resumo"
+    canonico: "[nome do cliente] (MARCA_DO_NOME), MAXIMO_DO_NOME_ENVIADO (60)"
+    literais:
+      - "[nome do cliente]"
+      - "MARCA_DO_NOME"
+      - "MAXIMO_DO_NOME_ENVIADO"
+    nomes:
+      - "nome"
+      - "do"
+      - "cliente"
+      - "MARCA_DO_NOME"
+      - "MAXIMO_DO_NOME_ENVIADO"
+    nomes_nota:
+      - "outbound"
+      - "agent_replies"
+    variantes_literais: []
+  - seccao: "3.107"
     conceito: "Mudar o ponto no resumo"
     canonico: "cart:ponto:{cart_id}"
     literais:
@@ -29944,6 +29984,125 @@ entradas:
     nomes: []
     nomes_nota:
       - "pagamento_confirmado"
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "A ficha do produto"
+    canonico: "offer_terms.descricao, offer_terms.caracteristicas, offer_terms.garantia"
+    literais:
+      - "offer_terms.descricao"
+      - "offer_terms.caracteristicas"
+      - "offer_terms.garantia"
+    nomes:
+      - "offer_terms.descricao"
+      - "offer_terms.caracteristicas"
+      - "offer_terms.garantia"
+    nomes_nota:
+      - "Nome"
+      - "valor"
+      - "CHECK"
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Quem escreveu a ficha"
+    canonico: "offer_terms.ficha_origem ∈ {ingestao, dono}"
+    literais:
+      - "offer_terms.ficha_origem"
+      - "ingestao"
+      - "dono"
+    nomes:
+      - "offer_terms.ficha_origem"
+      - "ingestao"
+      - "dono"
+    nomes_nota:
+      - "dono"
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Ler e gravar a ficha"
+    canonico: "POST /internal/product-details, POST /internal/save-product-details"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "screen"
+      - "UPSTREAM_DOWN"
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Desfecho da gravação"
+    canonico: "desfecho ∈ {gravada, invalida, recusada, do_dono, mudou}"
+    literais:
+      - "desfecho"
+      - "gravada"
+      - "invalida"
+      - "recusada"
+      - "do_dono"
+      - "mudou"
+    nomes:
+      - "desfecho"
+      - "gravada"
+      - "invalida"
+      - "recusada"
+      - "do_dono"
+      - "mudou"
+    nomes_nota:
+      - "do_dono"
+      - "mudou"
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "O que a importação leva"
+    canonico: "marca, cor, tamanho, material e garantia"
+    literais:
+      - "marca"
+      - "cor"
+      - "tamanho"
+      - "material"
+      - "garantia"
+    nomes:
+      - "marca"
+      - "cor"
+      - "tamanho"
+      - "material"
+      - "garantia"
+    nomes_nota:
+      - "variantes"
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Rota da ficha no painel"
+    canonico: "POST /painel/produtos/:id/ficha"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "Idempotency"
+      - "Key"
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Botão «Comprar»"
+    canonico: "art:comprar:{sku}"
+    literais:
+      - "art:comprar:{sku}"
+    nomes:
+      - "art"
+      - "comprar"
+      - "sku"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Botão «Ver detalhes»"
+    canonico: "art:detalhes:{sku}"
+    literais:
+      - "art:detalhes:{sku}"
+    nomes:
+      - "art"
+      - "detalhes"
+      - "sku"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.114"
+    conceito: "Botão «Outro produto»"
+    canonico: "art:outro"
+    literais:
+      - "art:outro"
+    nomes:
+      - "art"
+      - "outro"
+    nomes_nota: []
     variantes_literais: []
   - seccao: "3.116"
     conceito: "Pedido de registo da segunda pessoa"
@@ -34697,6 +34856,23 @@ dominios:
       - "nao_saiu"
     seccao: "3.112"
     conceito: "Porque está nesse estado"
+    so_no_registo: false
+  - coluna: "offer_terms.ficha_origem"
+    valores:
+      - "ingestao"
+      - "dono"
+    seccao: "3.114"
+    conceito: "Quem escreveu a ficha"
+    so_no_registo: false
+  - coluna: "desfecho"
+    valores:
+      - "gravada"
+      - "invalida"
+      - "recusada"
+      - "do_dono"
+      - "mudou"
+    seccao: "3.114"
+    conceito: "Desfecho da gravação"
     so_no_registo: false
 
 variantes:

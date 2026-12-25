@@ -317,7 +317,7 @@ class TestMutacoes(ComCopia):
         punha todo este modulo vermelho — e a causa (uma data no codigo de
         teste) nao se le em nenhuma mensagem de erro do lint.
         """
-        hoje = datetime.date.today().isoformat()
+        hoje = HOJE.isoformat()  # o do `achados()`: outro `today()` dava amanha a meia-noite
         base = "  - nome: tenants.nif\n    tipo: coluna\n    ticket: KAM-003\n    data: "
         self.trocar("canon/extensoes.yaml", base + "2026-10-11\n", base + hoje + "\n")
         self.assertEqual([str(a) for a in self.achados()], [])

@@ -69,3 +69,11 @@ export {
   type LeitorDeEndpoints,
   type OpcoesDoDestinatario,
 } from "./destinatario.ts";
+export {
+  MARCA_DO_NOME,
+  MAXIMO_DO_NOME_ENVIADO,
+  comONome,
+  nomePelaIdentidade,
+  type LerNome,
+  type OpcoesDoNome,
+} from "./nome.ts";
