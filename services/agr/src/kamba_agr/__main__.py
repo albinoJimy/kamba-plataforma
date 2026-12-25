@@ -148,7 +148,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
-from .tls.estado_da_venda import GuardaDoEstadoDaVenda
+from .tls.estado_da_venda import GuardaDoEstadoDaVenda, ler as ler_o_estado_da_venda
 from .tls.registo_da_segunda import PortaComRegisto
 from .tls.retidos import PortaComRetidos
 from .tls.segunda_pessoa import PortaComSegundaPessoa
@@ -489,6 +489,11 @@ VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
 #: KAM-416. O AGR guarda em que ponto ficou a venda no fim de cada turno: so `ligada` o liga.
 #: Nao muda resposta nenhuma ao cliente. Desligada, a leitura fica com o que a conversa ja tinha.
 VARIAVEL_DO_ESTADO_DA_VENDA = "KAMBA_ESTADO_DA_VENDA"
+#: KAM-383. Uma saudacao recebe o pedido por pagar ou o carrinho que ficou a meio, e senao o menu das
+#: cinco opcoes: so `ligada` o liga, com a `VARIAVEL_DO_TRADUTOR`. Desligada por omissao: os textos
+#: esperam pela aprovacao do fundador. **Liga-se com a `VARIAVEL_DO_ESTADO_DA_VENDA`**: sem ela, a
+#: retoma nao sabe que o cliente ja disse que pagou, salvo com a `VARIAVEL_DOS_INCOMPLETOS`.
+VARIAVEL_DO_MENU_DE_ENTRADA = "KAMBA_MENU_DE_ENTRADA"
 
 #: KAM-433. Acima do limiar das duas pessoas, a segunda confirma pelo WhatsApp: so `ligada` o
 #: liga, **com a `COM_SEGUNDA_PESSOA` no `com`**, que recusa vender o que a loja nao consegue
@@ -593,6 +598,27 @@ def portas_do_tradutor(
             }
             if classificadores
             else {}
+        ),
+    }
+
+
+def portas_da_entrada(log: Any, *, ligada: bool) -> dict[str, Any]:
+    """As portas do menu de entrada e da retoma (KAM-383). Vazio com a flag desligada."""
+    if not ligada:
+        return {}
+
+    def estado_da_venda(tenant_id: str, conversation_id: str) -> str | None:
+        ligacao = ligar_para_leitura()
+        try:
+            return ler_o_estado_da_venda(ligacao, tenant_id, conversation_id)
+        finally:
+            ligacao.close()
+
+    return {
+        "menu_de_entrada": True,
+        "estado_da_venda": estado_da_venda,
+        "registar_entrada": lambda tenant_id, oque: log.info(
+            tenant_id=tenant_id, outcome="entrada", error_code=oque
         ),
     }
 
@@ -1321,6 +1347,9 @@ def main() -> int:
             ligado=os.environ.get(VARIAVEL_DO_TRADUTOR, "") == "ligada"
             and os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
             classificadores=classificadores_ligados(valor_da_flag),
+        ),
+        **portas_da_entrada(
+            log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
         ),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.

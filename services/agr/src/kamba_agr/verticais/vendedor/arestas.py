@@ -158,7 +158,10 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: que se volta (KAM-398). Um *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta.
 #: **1.20.2:** uma mensagem do cliente sem texto (uma imagem, um documento) toma a 2 e acaba no
 #: `ask_repeat`, em vez de repetir a frase do turno anterior (KAM-481); *patch*, sem no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.20.2"
+#: **1.21.0:** o menu de entrada acrescenta os toques `menu:comprar`, `menu:procurar` e `menu:ver`, e
+#: uma saudacao oferece o que ficou a meio, atras da flag `KAMBA_MENU_DE_ENTRADA` (KAM-383). Sem
+#: campo do estado, no nem aresta novos: os tres tomam a 17. Um *checkpoint* de antes le-se igual.
+VERSAO_DO_GRAFO: Final = "1.21.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

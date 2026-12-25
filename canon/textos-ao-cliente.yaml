@@ -1423,6 +1423,110 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_FICHA.sem_detalhes"
 
+  # KAM-383: a resposta a uma saudacao, com o menu ou com o que ficou a meio. Proposta: o fundador
+  # aprova-os antes de a `KAMBA_MENU_DE_ENTRADA` se ligar. Os `detalhe_*` sao as linhas da lista.
+  - id: vendedor_entrada_menu
+    texto: "Escreva o nome do produto que procura, ou escolha uma opção da lista."
+    accao_seguinte: "escrever o nome do produto, ou escolher uma opção da lista da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.menu"
+
+  - id: vendedor_entrada_o_que_fazer_agora
+    texto: "Toque no que quer fazer, ou escreva o nome do produto que procura."
+    accao_seguinte: "retomar o pedido ou o carrinho, ver o menu ou falar com um colega, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.o_que_fazer_agora"
+
+  - id: vendedor_entrada_ola
+    texto: "Olá!"
+    parte_de: vendedor_entrada_menu
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.ola"
+
+  - id: vendedor_entrada_ola_de_volta
+    texto: "Olá outra vez!"
+    parte_de: vendedor_entrada_menu
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.ola_de_volta"
+
+  - id: vendedor_entrada_detalhe_comprar
+    texto: "Já sei o que quero"
+    parte_de: vendedor_entrada_menu
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.detalhe_comprar"
+
+  - id: vendedor_entrada_detalhe_procurar
+    texto: "Ver preços e stock"
+    parte_de: vendedor_entrada_menu
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.detalhe_procurar"
+
+  - id: vendedor_entrada_detalhe_pedido
+    texto: "Ver como está ou como pagar"
+    parte_de: vendedor_entrada_menu
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.detalhe_pedido"
+
+  - id: vendedor_entrada_detalhe_loja
+    texto: "Onde fica e quando abre"
+    parte_de: vendedor_entrada_menu
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.detalhe_loja"
+
+  - id: vendedor_entrada_detalhe_humano
+    texto: "Uma pessoa da loja responde-lhe"
+    parte_de: vendedor_entrada_menu
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.detalhe_humano"
+
+  - id: vendedor_entrada_comprar
+    texto: "O que quer comprar? Escreva a quantidade e o nome do produto."
+    accao_seguinte: "escrever a quantidade e o nome do produto"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.comprar"
+
+  - id: vendedor_entrada_procurar
+    texto: "Que produto procura? Escreva o nome, a marca ou o tipo de produto."
+    accao_seguinte: "escrever o nome, a marca ou o tipo de produto"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.procurar"
+
+  - id: vendedor_entrada_por_pagar
+    texto: "Tem o pedido {numero}, de {total}, por pagar."
+    parte_de: vendedor_entrada_o_que_fazer_agora
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.por_pagar"
+
+  - id: vendedor_entrada_por_pagar_sem_total
+    texto: "Tem o pedido {numero} por pagar."
+    parte_de: vendedor_entrada_o_que_fazer_agora
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.por_pagar_sem_total"
+
+  - id: vendedor_entrada_pedido
+    texto: "Sobre o pedido {numero}:"
+    parte_de: vendedor_entrada_o_que_fazer_agora
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.pedido"
+
+  - id: vendedor_entrada_outros_por_pagar
+    texto: "Tem mais pedidos por pagar. Para os ver, escreva «os meus pedidos»."
+    parte_de: vendedor_entrada_o_que_fazer_agora
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.outros_por_pagar"
+
+  - id: vendedor_entrada_carrinho_de_um
+    texto: "Tem um artigo no carrinho, ainda por pedir."
+    parte_de: vendedor_entrada_o_que_fazer_agora
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.carrinho_de_um"
+
+  - id: vendedor_entrada_carrinho
+    texto: "Tem {quantos} artigos no carrinho, ainda por pedir."
+    parte_de: vendedor_entrada_o_que_fazer_agora
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.carrinho"
+
   - id: vendedor_revisao_por_refazer
     texto: "Já não consigo refazer esse pedido. Diga-me o que procura, e eu ajudo."
     accao_seguinte: "dizer o que procura"

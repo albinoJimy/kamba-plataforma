@@ -756,6 +756,9 @@ services:
       # KAM-416: guardar em que ponto esta a venda no fim de cada turno. Ligada so em staging, para
       # medir. O cliente nao ve diferenca nenhuma: quem a le e o painel e a retoma, que ainda nao existem.
       KAMBA_ESTADO_DA_VENDA: ligada
+      # KAM-383: um «ola» oferece o pedido por pagar ou o carrinho, e senao o menu das cinco opcoes. Ligada
+      # so em staging, para medir; os textos sao proposta. Conta com a `KAMBA_ESTADO_DA_VENDA`.
+      KAMBA_MENU_DE_ENTRADA: ligada
       # KAM-388: «Comprar», «Ver detalhes» e «Outro produto», e a ficha que o Catalogo AI extrai.
       # Ligada so em staging, para medir; os textos sao proposta. Conta com a `COM_FICHA_DO_PRODUTO`.
       KAMBA_FICHA_DO_PRODUTO: ligada

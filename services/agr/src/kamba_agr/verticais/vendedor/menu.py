@@ -1,0 +1,229 @@
+"""O menu de entrada, e a retoma do que o cliente deixou a meio (KAM-383).
+
+So com a `KAMBA_MENU_DE_ENTRADA`. **Quem abre a porta e a saudacao**: «ola», «bom dia», sozinhos.
+Uma frase com um produto nunca passa por aqui, seja a primeira da conversa ou a decima (R-040).
+
+Uma saudacao le o que ficou a meio, com prazo, e responde uma de duas coisas:
+
+```text
+ha um pedido por pagar, ou um carrinho    a retoma, em botoes, e o «Ver o menu»
+nao ha nada, ou nao se conseguiu ler      o menu das cinco opcoes, em lista
+```
+
+O estado da venda le-se so pela `platform.estado_da_venda` (KAM-416), pela porta `estado_da_venda`;
+o carrinho nao, porque quem pesquisa com ele aberto le-se la como quem pesquisa.
+
+**Nada aqui cria, cancela ou paga**: os toques vao aos nos que ja os servem, que voltam a ler tudo.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime
+from collections.abc import Awaitable, Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+from ...escolhas import Opcao, traduzir
+from ...pagamento_por_concluir import EM_VERIFICACAO, TEXTOS_NA_CONSULTA, botoes
+from ...saida import (
+    OPCAO_COMPRAR,
+    OPCAO_PROCURAR,
+    OPCAO_VER_O_MENU,
+    PREFIXO_DE_ABRIR,
+    PREFIXO_DE_RETOMAR,
+    PREFIXO_DE_RETOMAR_CARRINHO,
+    titulo_do_botao,
+)
+from ...validador.normalizacao import kz_display
+from .apoio import Dependencias, _botao_do_turno, _mensagens_deste_turno, registar_entrada
+from .degradado.textos import OPCAO_HUMANO, OPCAO_LOJA, OPCAO_PEDIDO
+from .encomendas import POR_PAGAR, ler_as_abertas, prazo_terminado
+from .estado_da_venda import PAGAMENTO_EM_VERIFICACAO
+from .guardado import ler_o_guardado, por_verificar
+from .leitura import _CORTESIA, e_saudacao, sem_acento_minusculo
+from .linhas import carrinho_vivo
+from .perguntas import PERGUNTAS
+from .textos import BOTAO_HUMANO, TEXTOS_DA_ENTRADA, TEXTOS_DO_CARRINHO
+
+#: Quanto a primeira resposta espera pelo que ficou a meio, com as tres leituras ao mesmo tempo.
+#: *Proposta*, abaixo do tecto de cada uma no COM (2 s): passado ele, o cliente recebe o menu.
+PRAZO_DA_RETOMA_S: Final = 1.5
+
+#: As tres que so existem neste menu. As outras duas, e o colega, sao as do modo degradado.
+SO_DO_MENU: Final = (OPCAO_COMPRAR, OPCAO_PROCURAR, OPCAO_VER_O_MENU)
+
+#: As cinco opcoes, com o detalhe que a linha da lista mostra.
+_DO_MENU: Final = (
+    (OPCAO_COMPRAR, "detalhe_comprar"),
+    (OPCAO_PROCURAR, "detalhe_procurar"),
+    (OPCAO_PEDIDO, "detalhe_pedido"),
+    (OPCAO_LOJA, "detalhe_loja"),
+    (OPCAO_HUMANO, "detalhe_humano"),
+)
+
+_FALHOU: Final = object()
+
+
+@dataclass(frozen=True, slots=True)
+class Resposta:
+    texto: str
+    botoes: tuple[dict[str, str], ...] = ()
+    lista: tuple[dict[str, str], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class _Parte:
+    """O que ha a retomar de um dos lados: as linhas do texto e os botoes, por ordem."""
+
+    linhas: tuple[str, ...]
+    ids: tuple[str, ...]
+
+
+def so_saudou(estado: Mapping[str, Any]) -> bool:
+    """Se tudo o que o cliente escreveu neste turno e uma saudacao, com ou sem cortesia."""
+    if _botao_do_turno(estado) or estado.get("input_kind") not in ("text", "audio"):
+        return False
+    textos = _mensagens_deste_turno(estado)
+    saudam = [e_saudacao(t) for t in textos]
+    return any(saudam) and all(
+        s or _CORTESIA.match(sem_acento_minusculo(t)) for s, t in zip(saudam, textos, strict=True)
+    )
+
+
+async def responder(
+    deps: Dependencias, estado: Mapping[str, Any], *, primeiro_turno: bool
+) -> Resposta | None:
+    """A resposta a uma saudacao ou a uma opcao so do menu, ou `None` se o turno nao e nenhuma."""
+    if not deps.menu_de_entrada or estado.get("intent") != "outro":
+        return None
+    botao = _botao_do_turno(estado)
+    if botao == OPCAO_COMPRAR:
+        return Resposta(TEXTOS_DA_ENTRADA["comprar"])
+    if botao == OPCAO_PROCURAR:
+        return Resposta(TEXTOS_DA_ENTRADA["procurar"])
+    if botao == OPCAO_VER_O_MENU:
+        return _menu()
+    if not so_saudou(estado):
+        return None
+    registar_entrada(deps, estado, "saudacao")
+    ola = TEXTOS_DA_ENTRADA["ola" if primeiro_turno else "ola_de_volta"]
+    return await _retoma(deps, estado, ola) or _menu(ola)
+
+
+def _menu(ola: str = "") -> Resposta:
+    opcoes = tuple(Opcao(i, titulo_do_botao(i), TEXTOS_DA_ENTRADA[d]) for i, d in _DO_MENU)
+    _, lista = traduzir(PERGUNTAS["menu"], opcoes)
+    return Resposta(f"{ola} {TEXTOS_DA_ENTRADA['menu']}".strip(), lista=lista)
+
+
+async def _retoma(deps: Dependencias, estado: Mapping[str, Any], ola: str) -> Resposta | None:
+    pedido, carrinho = await asyncio.gather(_por_pagar(deps, estado), _carrinho(deps, estado))
+    if pedido is None and carrinho is None:
+        return None
+    # O que esta por pagar tem prazo, e vem primeiro. Com os dois, o carrinho toma o lugar do
+    # colega, que continua no menu.
+    if carrinho is None:
+        ids = (*pedido.ids, OPCAO_VER_O_MENU, BOTAO_HUMANO)[:3]
+    elif pedido is None:
+        ids = (*carrinho.ids, OPCAO_VER_O_MENU, BOTAO_HUMANO)
+    else:
+        ids = (pedido.ids[0], *carrinho.ids, OPCAO_VER_O_MENU)
+    linhas = [ola]
+    for parte in (pedido, carrinho):
+        linhas.extend(parte.linhas if parte is not None else ())
+    linhas.append(TEXTOS_DA_ENTRADA["o_que_fazer_agora"])
+    tocaveis, _ = traduzir(PERGUNTAS["retoma"], tuple(Opcao(i, titulo_do_botao(i)) for i in ids))
+    return Resposta("\n".join(linhas), botoes=tocaveis)
+
+
+async def _no_prazo(
+    deps: Dependencias, estado: Mapping[str, Any], oque: str, leitura: Awaitable[Any]
+) -> Any:
+    """O que a leitura deu, ou `_FALHOU`. **Nunca levanta**: a saudacao tem resposta sem ela."""
+    try:
+        return await asyncio.wait_for(leitura, PRAZO_DA_RETOMA_S)
+    except TimeoutError:
+        registar_entrada(deps, estado, f"{oque}_por_prazo")
+    except Exception:  # noqa: BLE001 — o COM ou a base em baixo, ou uma resposta fora da forma
+        registar_entrada(deps, estado, f"{oque}_upstream")
+    return _FALHOU
+
+
+async def _por_pagar(deps: Dependencias, estado: Mapping[str, Any]) -> _Parte | None:
+    """O pedido por pagar mais recente, se ainda ha pagamento a fazer por ele."""
+    if deps.encomendas_abertas is None:
+        return None
+    lidas, passo = await asyncio.gather(
+        _no_prazo(deps, estado, "pedido", ler_as_abertas(deps, estado)), _passo(deps, estado)
+    )
+    if lidas is _FALHOU:
+        return None
+    por_pagar = [
+        e
+        for e in lidas
+        if e.estado == POR_PAGAR
+        and not prazo_terminado(e)
+        and not (e.pagamento is not None and e.pagamento.situacao == EM_VERIFICACAO)
+    ]
+    # O cliente ja disse que pagou, e a loja ainda nao respondeu: pedir-lhe que pague era pedir que
+    # pague duas vezes. Sem se saber o passo, cala-se pela mesma razao: o pedido continua no menu.
+    if not por_pagar or passo in (_FALHOU, PAGAMENTO_EM_VERIFICACAO):
+        return None
+    pedido, *outros = por_pagar
+    pagamento = pedido.pagamento
+    agora = datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC)
+    if pagamento is not None and pagamento.por_tentar(agora):
+        # KAM-403: a loja recusou, recebeu uma parte, ou nao respondeu. A frase e os botoes sao os
+        # da consulta, que diz a quem pode ja ter pago que nao pague outra vez.
+        linhas = (
+            TEXTOS_DA_ENTRADA["pedido"].format(numero=pedido.numero_publico),
+            TEXTOS_NA_CONSULTA[pagamento.situacao],
+        )
+        ids = botoes(pagamento, pedido.numero_publico, outro_meio=False)
+    else:
+        qual = "por_pagar" if pedido.total_minor is not None else "por_pagar_sem_total"
+        total = "" if pedido.total_minor is None else kz_display(pedido.total_minor)
+        linhas = (TEXTOS_DA_ENTRADA[qual].format(numero=pedido.numero_publico, total=total),)
+        ids = (f"{PREFIXO_DE_RETOMAR}{pedido.numero_publico}",)
+    if outros:
+        linhas += (TEXTOS_DA_ENTRADA["outros_por_pagar"],)
+    return _Parte(linhas, ids)
+
+
+async def _passo(deps: Dependencias, estado: Mapping[str, Any]) -> Any:
+    if deps.estado_da_venda is None:
+        return None
+    leitura = asyncio.to_thread(
+        deps.estado_da_venda, str(estado["tenant_id"]), str(estado["conversation_id"])
+    )
+    return await _no_prazo(deps, estado, "estado", leitura)
+
+
+async def _carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> _Parte | None:
+    """O carrinho desta conversa, ou o que ficou guardado de outra."""
+    if not deps.varias_linhas or por_verificar(deps, estado):
+        return None
+    vivo = carrinho_vivo(deps, estado)
+    if vivo is not None:
+        return _Parte((_quantos(vivo),), (f"{PREFIXO_DE_ABRIR}{vivo['cart_id']}",))
+    if deps.carrinhos_guardados is None:
+        return None
+    guardado = await _no_prazo(deps, estado, "carrinho", ler_o_guardado(deps, estado))
+    if guardado is _FALHOU or guardado is None:
+        return None
+    linhas = (_quantos(guardado),)
+    if guardado["faltam_artigos"]:
+        registar_entrada(deps, estado, "linha_retirada")
+        linhas += (TEXTOS_DO_CARRINHO["fora_da_loja"],)
+    return _Parte(linhas, (f"{PREFIXO_DE_RETOMAR_CARRINHO}{guardado['guardado_id']}",))
+
+
+def _quantos(carrinho: Mapping[str, Any]) -> str:
+    quantos = len(carrinho["linhas"])
+    if quantos == 1:
+        return TEXTOS_DA_ENTRADA["carrinho_de_um"]
+    return TEXTOS_DA_ENTRADA["carrinho"].format(quantos=quantos)
+
+
+__all__ = ["PRAZO_DA_RETOMA_S", "SO_DO_MENU", "Resposta", "responder", "so_saudou"]

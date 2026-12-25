@@ -443,6 +443,7 @@ ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_d
 REV_FICHA_DO_PRODUTO = _revisao_por_glob("*_ficha_do_produto.py")
 FICHA_NO_COM = "services/com/src/produtos/ficha.ts"
 FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
+MENU_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/menu.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
@@ -9821,7 +9822,7 @@ export const MOVER_MORADAS =""",
      AGR_UNIT),
     # `test_a_encomenda_por_verificar_nao_convida_a_outra`.
     ("refazer: convida com a encomenda por verificar", REFAZER_NO_AGR,
-     "    if _por_verificar(deps, estado):\n",
+     "    if por_verificar(deps, estado):\n",
      "    if False:\n",
      AGR_UNIT),
     # `test_sem_a_flag_sem_numero_ou_se_afinal_se_pagou_sai_o_de_sempre`.
@@ -10205,6 +10206,31 @@ export const MOVER_MORADAS =""",
      "AND ($3::boolean OR estado = 'publicado')",
      "AND ($3::boolean IS NOT NULL OR estado = 'publicado')",
      "tests_entrada"),
+    # `test_quem_ja_disse_que_pagou_nao_e_mandado_pagar`.
+    ("menu: manda pagar a quem ja disse que pagou", MENU_NO_AGR,
+     "passo in (_FALHOU, PAGAMENTO_EM_VERIFICACAO)",
+     "passo in (_FALHOU,)",
+     AGR_UNIT),
+    # `test_sem_se_saber_o_estado_nao_se_manda_pagar`.
+    ("menu: manda pagar sem saber em que ponto esta a venda", MENU_NO_AGR,
+     "passo in (_FALHOU, PAGAMENTO_EM_VERIFICACAO)",
+     "passo in (PAGAMENTO_EM_VERIFICACAO,)",
+     AGR_UNIT),
+    # `test_5_um_pedido_expirado_nao_se_oferece`.
+    ("menu: oferece um pedido com o prazo passado", MENU_NO_AGR,
+     "        and not prazo_terminado(e)\n",
+     "",
+     AGR_UNIT),
+    # `test_3_uma_leitura_que_passa_o_prazo_da_o_menu`.
+    ("menu: a saudacao espera por uma leitura lenta", MENU_NO_AGR,
+     "await asyncio.wait_for(leitura, PRAZO_DA_RETOMA_S)",
+     "await leitura",
+     AGR_UNIT),
+    # `test_um_produto_escrito_a_frente_do_menu_nao_passa_pelo_menu`.
+    ("menu: um produto escrito vai ao modelo das escolhas", "services/agr/src/kamba_agr/escolhas.py",
+     "        if any(o.id in _DO_MENU for o in self.opcoes):\n",
+     "        if False:\n",
+     AGR_UNIT),
     # Uma linha que a guarda recusa calava a resposta inteira.
     ("ficha: uma linha recusada chega a guarda de saida", FICHA_NO_AGR,
      '        == "ok"\n',
@@ -11935,6 +11961,7 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-388: idem, para as mutacoes `ficha:` do AGR.
     "test_ficha_do_produto",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
+    "test_menu_de_entrada",
     "test_ponto_de_levantamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",

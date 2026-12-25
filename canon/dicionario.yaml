@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.243"
+versao_dicionario: "1.244"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10028,11 +10028,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.20.2"
+    canonico: "1.21.0"
     literais:
-      - "1.20.2"
+      - "1.21.0"
     nomes: []
     nomes_nota:
+      - "menu"
+      - "comprar"
+      - "procurar"
+      - "ver"
       - "cart"
       - "nome"
       - "art"
@@ -30816,6 +30820,104 @@ entradas:
       - "onboarding"
       - "lote"
     variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Interruptor do menu de entrada"
+    canonico: "KAMBA_MENU_DE_ENTRADA"
+    literais:
+      - "KAMBA_MENU_DE_ENTRADA"
+    nomes:
+      - "KAMBA_MENU_DE_ENTRADA"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_ESTADO_DA_VENDA"
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Opções do menu de entrada"
+    canonico: "menu:comprar, menu:procurar, menu:pedido, menu:loja, menu:humano"
+    literais:
+      - "menu:comprar"
+      - "menu:procurar"
+      - "menu:pedido"
+      - "menu:loja"
+      - "menu:humano"
+    nomes:
+      - "menu"
+      - "comprar"
+      - "procurar"
+      - "pedido"
+      - "loja"
+      - "humano"
+    nomes_nota:
+      - "outro"
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Botão «Ver o menu»"
+    canonico: "menu:ver"
+    literais:
+      - "menu:ver"
+    nomes:
+      - "menu"
+      - "ver"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Botões da retoma"
+    canonico: "pagar:{numero_publico}, cart:abrir:{cart_id}, cart:retomar:{saved_cart_id}"
+    literais:
+      - "pagar:{numero_publico}"
+      - "cart:abrir:{cart_id}"
+      - "cart:retomar:{saved_cart_id}"
+    nomes:
+      - "pagar"
+      - "numero_publico"
+      - "cart"
+      - "abrir"
+      - "cart_id"
+      - "retomar"
+      - "saved_cart_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Prazo da retoma"
+    canonico: "PRAZO_DA_RETOMA_S = 1,5"
+    literais:
+      - "PRAZO_DA_RETOMA_S"
+    nomes:
+      - "PRAZO_DA_RETOMA_S"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.125"
+    conceito: "Registo da entrada"
+    canonico: "outcome = entrada, com error_code ∈ {saudacao, opcao_expirada, linha_retirada, pedido_por_prazo, pedido_upstream, carrinho_por_prazo, carrinho_upstream, estado_por_prazo, estado_upstream}"
+    literais:
+      - "outcome"
+      - "entrada"
+      - "error_code"
+      - "saudacao"
+      - "opcao_expirada"
+      - "linha_retirada"
+      - "pedido_por_prazo"
+      - "pedido_upstream"
+      - "carrinho_por_prazo"
+      - "carrinho_upstream"
+      - "estado_por_prazo"
+      - "estado_upstream"
+    nomes:
+      - "outcome"
+      - "entrada"
+      - "error_code"
+      - "saudacao"
+      - "opcao_expirada"
+      - "linha_retirada"
+      - "pedido_por_prazo"
+      - "pedido_upstream"
+      - "carrinho_por_prazo"
+      - "carrinho_upstream"
+      - "estado_por_prazo"
+      - "estado_upstream"
+    nomes_nota:
+      - "saudacao"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -35549,6 +35651,20 @@ dominios:
       - "recusa"
     seccao: "3.119"
     conceito: "Decisão da operação"
+    so_no_registo: false
+  - coluna: "error_code"
+    valores:
+      - "saudacao"
+      - "opcao_expirada"
+      - "linha_retirada"
+      - "pedido_por_prazo"
+      - "pedido_upstream"
+      - "carrinho_por_prazo"
+      - "carrinho_upstream"
+      - "estado_por_prazo"
+      - "estado_upstream"
+    seccao: "3.125"
+    conceito: "Registo da entrada"
     so_no_registo: false
 
 variantes:

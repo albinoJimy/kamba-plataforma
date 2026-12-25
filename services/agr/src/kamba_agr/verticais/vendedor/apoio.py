@@ -345,8 +345,19 @@ class Dependencias:
     #: mostra os que estao por concluir, e o «paguei» com varios por pagar tambem. Desligada
     #: por omissao. Um botao que ja esteja no ecra trata-se com ela desligada.
     consulta_da_encomenda: bool = False
+    #: KAM-383. A flag `KAMBA_MENU_DE_ENTRADA`: uma saudacao recebe o que ficou a meio, ou o menu das
+    #: cinco opcoes. Conta com a `jornada` e o `tradutor`, que le a resposta escrita. Desligada por
+    #: omissao: os textos esperam pela aprovacao do fundador.
+    menu_de_entrada: bool = False
+    #: KAM-416, para o KAM-383. `(tenant_id, conversation_id)` para o que diz a
+    #: `platform.estado_da_venda`, por uma leitura sincrona. `None` e a retoma sem ela.
+    estado_da_venda: Callable[[str, str], str | None] | None = None
+    #: KAM-383. O registo por loja: `(tenant_id, acontecimento)`, um dos `ACONTECIMENTOS_DA_ENTRADA`.
+    registar_entrada: Callable[[str, str], None] | None = None
 
     def __post_init__(self) -> None:
+        if not (self.jornada and self.tradutor):
+            object.__setattr__(self, "menu_de_entrada", False)
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
         if self.moradas is None or not self.varias_linhas:
@@ -357,6 +368,23 @@ class Dependencias:
             import time
 
             object.__setattr__(self, "relogio", time.time)
+
+
+#: O que o registo diz da entrada (KAM-383). Lista **fechada**, sem texto do cliente.
+ACONTECIMENTOS_DA_ENTRADA: Final = (
+    "saudacao",
+    "opcao_expirada",
+    "linha_retirada",
+    *(f"{oque}_{como}" for oque in ("pedido", "carrinho", "estado") for como in ("por_prazo", "upstream")),
+)
+
+
+def registar_entrada(deps: Dependencias, estado: Mapping[str, Any], acontecimento: str) -> None:
+    """Um acontecimento da entrada no registo, so com a flag dela."""
+    if acontecimento not in ACONTECIMENTOS_DA_ENTRADA:
+        raise ValueError(f"{acontecimento!r} nao e um acontecimento da entrada")
+    if deps.menu_de_entrada and deps.registar_entrada is not None:
+        deps.registar_entrada(str(estado["tenant_id"]), acontecimento)
 
 
 def _texto_do_cliente(estado: Mapping[str, Any]) -> str:

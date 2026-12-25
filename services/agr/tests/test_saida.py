@@ -298,6 +298,10 @@ class TestTitulosDosBotoes(unittest.TestCase):
             f"{saida.PREFIXO_DE_COMPRAR}arroz",
             f"{saida.PREFIXO_DE_DETALHES}arroz",
             saida.BOTAO_OUTRO_PRODUTO,
+            # KAM-383: o menu de entrada e a retoma.
+            saida.OPCAO_COMPRAR,
+            saida.OPCAO_PROCURAR,
+            saida.OPCAO_VER_O_MENU,
             # KAM-394: os dados do cliente.
             saida.BOTAO_ESTE_NUMERO,
             saida.BOTAO_OUTRO_NUMERO,

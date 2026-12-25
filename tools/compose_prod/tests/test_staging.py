@@ -122,6 +122,11 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
         self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_FICHA_DO_PRODUTO"), "ligada")
 
+    def test_a_do_menu_de_entrada_liga_se_com_a_do_estado_da_venda(self):
+        """KAM-383: sem o estado da venda, a retoma pede que pague a quem ja disse que pagou."""
+        agr = arranque.ambiente_de(COMPOSE, "agr")
+        self.assertEqual((agr.get("KAMBA_MENU_DE_ENTRADA"), agr.get("KAMBA_ESTADO_DA_VENDA")), ("ligada", "ligada"))
+
     def test_a_flag_dos_avisos_ao_dono_e_a_mesma_no_agr_e_no_painel(self):
         """KAM-434: so no AGR, o dono nao ve o que ficou por dar; so no painel, a pagina nada tem a dizer."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_AVISOS_AO_DONO") for n in ("agr", "onboarding-web")}

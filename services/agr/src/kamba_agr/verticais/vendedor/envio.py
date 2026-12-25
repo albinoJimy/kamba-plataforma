@@ -37,6 +37,7 @@ from .arestas import (
 from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
+from .menu import responder as responder_a_entrada
 from .perguntas import contar, pergunta_dos_ids
 from .textos import (
     BOTAO_CANCELAR,
@@ -377,6 +378,9 @@ def safe_reply(deps: Dependencias):
         a_repetir = (estado.get("escolha_do_turno") or {}).get("repetir")
         if a_repetir and estado.get("intent") == "outro":
             fora = FRASE_DO_AVISO[QUAL_DAS_OPCOES]
+        entrada = await responder_a_entrada(deps, estado, primeiro_turno=_primeiro_turno(estado))
+        if entrada is not None:
+            fora = entrada.texto
         dos_dados = resposta_ao_apagar(estado)
         if dos_dados is not None:
             fora = dos_dados[0]
@@ -389,6 +393,8 @@ def safe_reply(deps: Dependencias):
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
                 Pergunta("repetida", efeito=True), tuple(Opcao(**o) for o in a_repetir)
             )
+        if entrada is not None and texto == entrada.texto:
+            resposta["draft"]["botoes"], resposta["draft"]["lista"] = entrada.botoes, entrada.lista
         if dos_dados is not None and texto == dos_dados[0]:
             resposta["draft"]["botoes"] = dos_dados[1]
         return resposta

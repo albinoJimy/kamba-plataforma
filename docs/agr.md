@@ -1375,6 +1375,20 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
 um nome raro que chegue depois dela segue como uma mensagem qualquer; e uma nota de voz transcrita não passa pelo `separar` (a
 transcrição ainda não está ligada).
 
+**O menu de entrada e a retoma (KAM-383, atrás de `KAMBA_MENU_DE_ENTRADA`, desligada; só vale com a jornada e o tradutor de
+escolhas).** Uma saudação sozinha recebe o que ficou a meio, ou uma lista de cinco opções. É o `vendedor/menu.py`, chamado pelo
+`safe_reply`, sem nó nem aresta novos. **Uma frase com um produto nunca passa por ele**, seja a primeira da conversa ou a décima.
+
+- **A retoma** lê ao mesmo tempo os pedidos por pagar, o carrinho guardado e o estado da venda, com 1,5 s para cada leitura. O pedido
+  vem primeiro, depois o carrinho, e «Ver o menu». Os botões são os que já existiam: quem os serve volta a ler tudo.
+- **Uma leitura que falha ou se atrasa** tira só a parte dela, fica no registo e tenta-se no «olá» seguinte. Se tudo faltar, sai o menu.
+- **Não se pede que pague** com o prazo passado, com o pagamento em verificação, ou sem se saber em que ponto está a venda.
+- **O texto livre escrito com o menu no ecrã** não vai ao modelo que lê escolhas: «arroz» é uma pesquisa, e não uma das cinco.
+- **Liga-se com a `KAMBA_ESTADO_DA_VENDA`.** Sem ela, quem já escreveu «já paguei» pode ler outra vez que tem um pedido por pagar.
+
+**Limites:** cada «olá» separado tem a sua resposta, e só os que chegam no mesmo turno dão uma; com o modelo em baixo fica o menu de
+três botões; e «Falar com um colega» sai da retoma quando há pedido e carrinho, e continua no menu.
+
 **Em que ponto está a venda (KAM-416, atrás de `KAMBA_ESTADO_DA_VENDA`, desligada).** No fim de cada turno do cliente, ainda com a
 tranca da conversa, o `turno.py` entrega o estado com que o grafo acabou ao `tls/estado_da_venda.py`, que guarda o passo na conversa. Que
 passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenhuma resposta. **Lê-se só pela função
@@ -2845,3 +2859,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
 | 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
+| 1.62 | 2026-12-25 | KAM-383 | O menu de entrada e a retoma do pedido por pagar ou do carrinho, atrás de `KAMBA_MENU_DE_ENTRADA` |

@@ -135,6 +135,10 @@ TITULOS: Final = {
     "dados:apagar:nao": "Não apagar",
     # KAM-388, *proposta*: o `BOTAO_OUTRO_PRODUTO`.
     "art:outro": "Outro produto",
+    # KAM-383, *proposta*: as `OPCAO_*` de baixo.
+    "menu:comprar": "Comprar produtos",
+    "menu:procurar": "Procurar um produto",
+    "menu:ver": "Ver o menu",
     "menu:pedido": "O meu pedido",
     "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
@@ -233,6 +237,12 @@ TITULO_DE_REFAZER: Final = "Refazer pedido"
 PREFIXO_DE_COMPRAR: Final = "art:comprar:"
 PREFIXO_DE_DETALHES: Final = "art:detalhes:"
 BOTAO_OUTRO_PRODUTO: Final = "art:outro"
+
+#: KAM-383, *proposta*. As opcoes que so o menu de entrada tem, e o botao que o abre. As outras do
+#: menu sao as do modo degradado (`degradado/textos.py`).
+OPCAO_COMPRAR: Final = "menu:comprar"
+OPCAO_PROCURAR: Final = "menu:procurar"
+OPCAO_VER_O_MENU: Final = "menu:ver"
 
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. Titulo aprovado a 2026-12-24.

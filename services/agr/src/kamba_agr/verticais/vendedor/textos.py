@@ -248,6 +248,31 @@ TEXTOS_DA_JORNADA: Final = {
     "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
 }
 
+#: KAM-383, *proposta*: o fundador aprova-os antes de a `KAMBA_MENU_DE_ENTRADA` se ligar. A resposta a
+#: uma saudacao: o que ficou a meio, ou o menu. So saem pelo `safe_reply`, e o numero e o total vem do COM.
+TEXTOS_DA_ENTRADA: Final = {
+    "ola": "Olá!",
+    # Quem ja falou com o assistente desta loja.
+    "ola_de_volta": "Olá outra vez!",
+    "menu": "Escreva o nome do produto que procura, ou escolha uma opção da lista.",
+    # O detalhe de cada linha do menu.
+    "detalhe_comprar": "Já sei o que quero",
+    "detalhe_procurar": "Ver preços e stock",
+    "detalhe_pedido": "Ver como está ou como pagar",
+    "detalhe_loja": "Onde fica e quando abre",
+    "detalhe_humano": "Uma pessoa da loja responde-lhe",
+    "comprar": "O que quer comprar? Escreva a quantidade e o nome do produto.",
+    "procurar": "Que produto procura? Escreva o nome, a marca ou o tipo de produto.",
+    "por_pagar": "Tem o pedido {numero}, de {total}, por pagar.",
+    "por_pagar_sem_total": "Tem o pedido {numero} por pagar.",
+    # Antes da frase da consulta, quando o pagamento nao fechou a primeira (KAM-403).
+    "pedido": "Sobre o pedido {numero}:",
+    "outros_por_pagar": "Tem mais pedidos por pagar. Para os ver, escreva «os meus pedidos».",
+    "carrinho_de_um": "Tem um artigo no carrinho, ainda por pedir.",
+    "carrinho": "Tem {quantos} artigos no carrinho, ainda por pedir.",
+    "o_que_fazer_agora": "Toque no que quer fazer, ou escreva o nome do produto que procura.",
+}
+
 #: KAM-460. **Aprovados pelo fundador a 2026-12-24.** O «cancelar» com uma encomenda no COM, que ele nao
 #: cancela. As que oferecem o colega acabam na pergunta do colega, para o «sim» lhe responder (KAM-341),
 #: e so saem pelo `safe_reply`: as referencias vem do COM. As tres ultimas sao avisos, sem elas.

@@ -30,7 +30,13 @@ from ...saida import (
 )
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
 from ...validador.render import PREFIXO_DO_PONTO, Oferta
-from .apoio import Dependencias, _avisos_com, _botao_do_turno, _mensagens_deste_turno
+from .apoio import (
+    Dependencias,
+    _avisos_com,
+    _botao_do_turno,
+    _mensagens_deste_turno,
+    registar_entrada,
+)
 from .arestas import (
     ARTIGO_FORA_DA_LOJA,
     CARRINHO_GUARDADO,
@@ -155,7 +161,7 @@ async def largar(deps: Dependencias, estado: Mapping[str, Any], guardado_id: str
     return False
 
 
-async def _trazer(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
+async def ler_o_guardado(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
     """O guardado na forma do `cart`, **por revalidar**: sem `cart_id`, sem total que se cite.
 
     Levanta se o COM nao responder.
@@ -212,11 +218,11 @@ def _tem_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
     return (
         carrinho_vivo(deps, estado) is not None
         or estado["turn_id"] in (carrinho.get("mudado_em"), carrinho.get("draft_gasto"))
-        or _por_verificar(deps, estado)
+        or por_verificar(deps, estado)
     )
 
 
-def _por_verificar(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
+def por_verificar(deps: Dependencias, estado: Mapping[str, Any]) -> bool:
     """Se a encomenda do carrinho da conversa pode ter nascido ha pouco, sem se saber."""
     carrinho = estado.get("cart") or {}
     return bool(carrinho.get("criacao_incerta")) and float(carrinho.get("expira_at", 0)) > deps.relogio()
@@ -279,6 +285,10 @@ async def retomar_no_classify(deps: Dependencias, estado: Mapping[str, Any]) -> 
         return None
     if _trazido(estado) is not None:
         return {"intent": "comprar"}
+    from .menu import so_saudou
+
+    if deps.menu_de_entrada and so_saudou(estado):
+        return None  # KAM-383: a saudacao oferece o carrinho num botao, e nao o abre
     resposta = _responde_ao_lembrete_no_turno(estado)
     if not (resposta or _volta_ao_carrinho(estado)) or _tem_carrinho(deps, estado):
         return None
@@ -313,16 +323,18 @@ async def tratar_o_guardado(deps: Dependencias, estado: Mapping[str, Any]) -> di
     pediu = lembrete is not None or _pede_o_carrinho_no_turno(estado)
     if not pediu and toque_do_carrinho(botao) is None:
         return None
-    if lembrete is not None and _por_verificar(deps, estado):
+    if lembrete is not None and por_verificar(deps, estado):
         return {"avisos": _avisos_com(estado, PEDIDO_POR_VERIFICAR)}
     if _tem_carrinho(deps, estado):
         # Os toques do carrinho a vista sao os de sempre; o do lembrete mostra-o.
         return None if lembrete is None else await mostrar_outra_vez(deps, estado)
     try:
-        guardado = await _trazer(deps, estado)
+        guardado = await ler_o_guardado(deps, estado)
     except Exception:  # noqa: BLE001 — a porta ja o registou
         return {"avisos": _avisos_com(estado, FALHA_DE_MOMENTO)}
     if guardado is None:
+        if botao:
+            registar_entrada(deps, estado, "opcao_expirada")
         return {"avisos": _avisos_com(estado, CARRINHO_VAZIO)} if pediu else None
     return await _mostrar(deps, dict(estado, cart=guardado))
 
@@ -362,11 +374,11 @@ async def _largar_pelo_lembrete(
 
     vivo = carrinho_vivo(deps, estado)
     e_o_da_conversa = (estado.get("cart") or {}).get("guardado_id") == guardado_id
-    if e_o_da_conversa and _por_verificar(deps, estado):
+    if e_o_da_conversa and por_verificar(deps, estado):
         return {"avisos": _avisos_com(estado, PEDIDO_POR_VERIFICAR)}
     try:
         largado = bool(await _chamar(deps, estado, "largar", guardado_id=guardado_id))
-        outro = None if largado or vivo is not None else await _trazer(deps, estado)
+        outro = None if largado or vivo is not None else await ler_o_guardado(deps, estado)
     except Exception:  # noqa: BLE001 — a porta ja o registou
         # Nada se larga so deste lado: o carrinho voltava na conversa seguinte.
         return {"avisos": _avisos_com(estado, FALHA_DE_MOMENTO)}
