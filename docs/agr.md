@@ -1469,11 +1469,12 @@ confirmação ao cliente leva na mesma mensagem o que ele comprou, a entrega, o 
   confirmação sai como antes. O motivo fica no registo (`outcome=comprovativo`), sem valores.
 - **Vai com o aviso, e não à parte**: herda a chave, as repetições, a fila de mortos e os avisos guardados (KAM-475). Uma encomenda só
   passa a `paga` uma vez, e por isso há um `order.paid` e um comprovativo.
-- **Guardado, não se perde.** Se a conversa estava com um colega, o aviso de pago com comprovativo sai na volta mesmo com um «pronto para
-  levantar» a seguir, ou com o pedido já entregue; nesse caso diz «O pedido está pago.», e não que se vai preparar.
+- **Guardado, não se perde.** Se a conversa estava com um colega, o aviso de pago com comprovativo sai na volta antes de um «pronto para
+  levantar», e são duas mensagens em vez de uma. Com o pedido já adiantado ou entregue, diz «O pedido está pago.», e não que se vai preparar.
 - **O valor recebido é o que a loja confirmou.** Numa conta manual paga em partes ou acima do total (KAM-403), pode passar o total.
 - **«Quero o comprovativo» leva à consulta do pedido**, que o oferece no botão «Ver comprovativo». Sem nenhum pedido por concluir, mostra
-  o pago mais recente. Um colega, uma compra ou uma pergunta sobre a loja na mesma mensagem vêm primeiro. Sem a `KAMBA_CONSULTA_DA_ENCOMENDA`, a conversa pede primeiro o número. O pedido de outra pessoa responde como um que não existe.
+  o pago mais recente. Um colega, uma compra ou uma pergunta sobre a loja na mesma mensagem vêm primeiro. Sem a
+  `KAMBA_CONSULTA_DA_ENCOMENDA`, a conversa pede primeiro o número. O pedido de outra pessoa responde como um que não existe.
 
 **Limites:** fora da janela de 24 horas sai só o *template* `order_paid`, sem valores, ou nada enquanto ele não estiver aprovado. Um artigo
 em falta que se resolveu depois do pagamento continua na lista: o comprovativo prova o que se pagou nesse dia. Com o reembolso pedido ou

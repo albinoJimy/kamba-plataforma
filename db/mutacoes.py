@@ -9636,7 +9636,7 @@ MUTACOES = [
      "deps.comprovativo and intencao in DEIXAM_O_COMPROVATIVO and", "deps.comprovativo and", AGR_UNIT),
     # KAM-475: guardado, o «pronto para levantar» calava o aviso que levava o comprovativo.
     ("comprovativo: o aviso seguinte cala-o", "services/agr/src/kamba_agr/eventos/guardados.py",
-     '        return "comprovativo"\n', '        return "pedido"\n', AGR_UNIT),
+     '        return ASSUNTO_DO_COMPROVATIVO\n', '        return "pedido"\n', AGR_UNIT),
     ("comprovativo: entregue entretanto, perde-se", "services/agr/src/kamba_agr/eventos/guardados.py",
      "a valer.\n        estados = None\n", "a valer.\n        pass\n", AGR_UNIT),
     ("comprovativo: contas que nao batem saem na mesma", COMPROVATIVO_NO_AGR,

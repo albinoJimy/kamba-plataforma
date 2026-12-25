@@ -141,7 +141,10 @@ def o_comprovativo(cliente, numero, aviso, total):
     """KAM-407: no aviso de pago, na consulta, e nunca o de outra pessoa."""
     flags = flags_dos_pods("KAMBA_COMPROVATIVO_DA_VENDA")
     exigir("a flag do comprovativo", bool(flags) and set(flags) == {"ligada"}, "nao esta ligada em todos", flags=flags)
-    trechos = ("Comprovativo do pedido " + numero, "1 \u00d7 ", "Total: " + kz(total), "Meio de pagamento: Transfer",
+    # O cliente pediu o artigo duas vezes, e o carrinho soma: a quantidade certa e a que a encomenda guardou.
+    qty = um("/*q:quantidade*/ SELECT lines_snapshot->0->>'qty' FROM platform.orders_mirror WHERE contact_id = '%s';"
+             % cliente.contacto)
+    trechos = ("Comprovativo do pedido " + numero, "- %s \u00d7 " % qty, "Total: " + kz(total), "Meio de pagamento: Transfer",
                "Confirmado em: ", "n\u00e3o \u00e9 factura nem recibo fiscal")
     falta = [n for n, t in enumerate(trechos) if t not in aviso]
     exigir("o comprovativo no aviso", not falta, "falta-lhe um dos campos", falta=falta)

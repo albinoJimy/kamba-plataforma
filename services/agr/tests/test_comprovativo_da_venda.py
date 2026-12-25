@@ -292,7 +292,8 @@ class TestGuardadoEnquantoUmColegaFala(ComGuardados):
         self.aviso(AVISOS["pronto"][0], dataclasses.replace(AVISOS["pronto"][1], comprovativo=ESPERADO))
         self.passa_a("bot")
         self.assertEqual(len(self.textos), 2)
-        self.assertEqual(sum(t.endswith(ESPERADO) for t in self.textos), 1)
+        # O comprovativo primeiro: depois do «pronto» lia-se fora de ordem.
+        self.assertEqual([t.endswith(ESPERADO) for t in self.textos], [True, False])
         self.assertEqual(self.linhas, [("enviado", "conversa_voltou")] * 2)
 
     def test_entregue_entretanto_sai_na_mesma_e_nao_diz_que_vai_preparar(self) -> None:

@@ -14,7 +14,7 @@ CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 LISTA = "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
 NUMERO = "K7Q2M9X0"
 COMPROVATIVO = (
-    f"Comprovativo do pedido {NUMERO}\n- 1 × Carregador: 3 000 Kz\nTotal: 3 000 Kz\nValor recebido: 3 000 Kz\n"
+    f"Comprovativo do pedido {NUMERO}\n- 2 × Carregador: 3 000 Kz\nTotal: 3 000 Kz\nValor recebido: 3 000 Kz\n"
     "Meio de pagamento: Transferência\nConfirmado em: 25/12/2026 às 14h30\n"
     "Este comprovativo não é factura nem recibo fiscal. Se precisar de factura, escreva «falar com um colega»."
 )
@@ -138,6 +138,8 @@ class No:
     def um(self, texto):
         if "q:encomendas" in texto:
             return "1" if self.meio else "0"
+        if "q:quantidade" in texto:
+            return "2"
         return "300000" if "q:total" in texto else "2026-12-24"
 
     def correr(self) -> bool:
