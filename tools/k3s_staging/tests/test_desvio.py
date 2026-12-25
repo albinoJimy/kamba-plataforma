@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import re
+import sqlite3
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from k3s_staging import jornada
+from k3s_staging import avisos_ao_dono, jornada, numerario, segunda_pessoa
 
 RAIZ = Path(__file__).resolve().parents[3]
 AQUI = Path(jornada.__file__).parent
+CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 #: As medicoes que nao desviam por inteiro, e porque.
 NAO_DESVIAM = {
     "avisos_ao_dono": "poe o seu proprio ficticio no lugar do dono",
@@ -30,109 +35,216 @@ class Falhou(Exception):
 
 
 class Base:
-    """A loja, com o papel e os avisos. `morre` e a instrucao em que o processo cai."""
+    """As tabelas do desvio em SQLite, com o SQL do guiao a correr de verdade, e a volta do `onboarding-lote`."""
 
-    def __init__(self, dono: str = "verdadeiro", confirmadores: int = 1, por_chegar: int = 0) -> None:
-        self.dono, self.confirmadores, self.faltam = dono, confirmadores, por_chegar
-        self.calados = 0
-        self.passagens: list[str] = []
-        self.parte = ""
+    def __init__(self, pasta: str) -> None:
+        self.pasta, self.hora, self.recusa, self.avisos_ate = pasta, 100, {}, 0
+        self.bd = bd = sqlite3.connect(":memory:", isolation_level=None)
+        bd.create_function("now", 0, lambda: self.hora)
+        bd.create_function("clock_timestamp", 0, lambda: self.hora)
+        bd.create_function("set_config", 3, lambda *_: "")
+        bd.create_function("confirmador_do_dono", 0, lambda: 1)
+        bd.executescript("""
+            ATTACH ':memory:' AS platform;
+            CREATE TABLE platform.contacts (tenant_id, contact_id, papel);
+            CREATE TABLE platform.tenants (id, owner_contact_id);
+            CREATE TABLE platform.payment_confirmers (tenant_id, contact_id UNIQUE, papel, ativo);
+            CREATE TABLE platform.held_notices (tenant_id, event_id, destinatario, estado, motivo, mudado_at, criado_at INTEGER);
+            CREATE TABLE platform.events_outbox (tenant_id, event_id, tipo, criado_at INTEGER);
+            CREATE TABLE platform.events_consumed (consumer, event_id);
+            INSERT INTO platform.contacts VALUES ('t', 'verdadeiro', 'dono'), ('t', 'outro', 'cliente');
+            INSERT INTO platform.tenants VALUES ('t', 'verdadeiro');
+            INSERT INTO platform.payment_confirmers VALUES ('t', 'verdadeiro', 'dono', 1);
+        """)
+        self.aviso("antigo", hora=1)
+        self.emitidos: dict[str, bool] = {}
+        self.clientes: list = []
+
+    def aviso(self, evento: str, hora: int | None = None, chegou: bool = True) -> None:
+        hora = self.hora if hora is None else hora
+        self.bd.execute("INSERT INTO platform.events_outbox VALUES ('t', ?, 'order.created', ?)", (evento, hora))
+        if chegou:
+            self.bd.execute("INSERT INTO platform.held_notices VALUES ('t', ?, 'dono', 'guardado', '', 0, ?)", (evento, hora))
+
+    def volta_do_lote(self) -> None:
+        """A `platform.confirmador_do_dono` da 0127."""
+        self.bd.execute("UPDATE platform.payment_confirmers SET papel = 'funcionario', ativo = 0 WHERE papel = 'dono' "
+                        "AND contact_id NOT IN (SELECT contact_id FROM platform.contacts WHERE papel = 'dono')")
+        self.bd.execute("INSERT INTO platform.payment_confirmers SELECT 't', contact_id, 'dono', 1 FROM platform.contacts "
+                        "WHERE papel = 'dono' ON CONFLICT (contact_id) DO UPDATE SET papel = 'dono', ativo = 1 "
+                        "WHERE platform.payment_confirmers.papel <> 'dono'".replace("platform.payment_confirmers.papel", "papel"))
 
     def sql(self, texto: str) -> list[list[str]]:
         rotulo = re.search(r"/\*q:(\w+)\*/", texto).group(1)
-        if rotulo == self.parte:
+        if self.recusa.get(rotulo):
+            self.recusa[rotulo] -= 1
             raise Falhou(f"a base recusou {rotulo}")
-        if rotulo == "confirmador":
-            return [["verdadeiro"]] * self.confirmadores
-        if rotulo == "papel":
-            return [[self.dono]]
-        if rotulo == "passar":
-            self.dono = re.search(r"owner_contact_id = '(\w+)'", texto).group(1)
-            self.passagens.append(self.dono)
-        elif rotulo == "calar_o_dono":
-            assert self.dono == "ficticio", "calou depois de devolver o papel: um aviso pelo meio saia"
-            self.calados += 1
-        elif rotulo == "por_chegar":
-            return [[str(self.faltam)]]
-        elif rotulo == "relogio":
-            return [["2026-12-25 10:00:00+00"]]
-        return []
+        texto = texto.replace("::text", "")
+        if "BEGIN;" in texto:
+            self.bd.executescript(texto.replace("platform.confirmador_do_dono()", "confirmador_do_dono()"))
+            if "platform.confirmador_do_dono()" in texto:
+                self.volta_do_lote()
+            return []
+        return [[str(v) for v in linha] for linha in self.bd.execute(texto).fetchall()]
+
+    def quem(self) -> tuple:
+        """O dono pelos tres sitios, que o `dono_da_loja` do guiao tem de ver iguais."""
+        return tuple(
+            tuple(l[0] for l in self.bd.execute(q)) for q in (
+                "SELECT contact_id FROM platform.contacts WHERE papel = 'dono'",
+                "SELECT owner_contact_id FROM platform.tenants",
+                "SELECT contact_id FROM platform.payment_confirmers WHERE papel = 'dono' AND ativo"))
+
+    def avisos(self) -> dict:
+        return dict(self.bd.execute("SELECT event_id, estado FROM platform.held_notices").fetchall())
+
+    def esperar(self, condicao, _segundos=0):
+        """O tempo que passa entrega o que estava a caminho, se for para chegar."""
+        if not condicao() and self.avisos_ate:
+            for (evento,) in self.bd.execute("SELECT event_id FROM platform.events_outbox WHERE event_id NOT IN "
+                                             "(SELECT event_id FROM platform.held_notices)").fetchall():
+                self.bd.execute("INSERT INTO platform.held_notices VALUES ('t', ?, 'dono', 'guardado', '', 0, ?)", (evento, self.hora))
+        return condicao()
 
     def espaco(self) -> dict:
+        """Um processo novo sobre a mesma loja."""
         base = self
 
         class Cliente:
-            contacto = "ficticio"
+            def __init__(self) -> None:
+                self.contacto = ""
+                base.clientes.append(self)
 
             def consentir(self, _texto: str) -> None:
-                if base.parte == "consentir":
+                if base.recusa.get("consentir"):
                     raise Falhou("sem resposta")
+                self.contacto = f"ficticio{base.bd.execute('SELECT count(*) FROM platform.contacts').fetchone()[0]}"
+                base.bd.execute("INSERT INTO platform.contacts VALUES ('t', ?, 'cliente')", (self.contacto,))
 
-        self.emitidos: dict[str, bool] = {}
-        espaco = {"TENANT": "t", "Falhou": Falhou, "Cliente": Cliente, "sql": self.sql,
-                  "um": lambda t: (self.sql(t) or [[""]])[0][0], "esperar": lambda c, *_: c(),
+        espaco = {"json": json, "time": mock.Mock(), "TENANT": "t", "ESPEC": {"tenant": "t"},
+                  "Falhou": Falhou, "Cliente": Cliente, "clientes": self.clientes,
+                  "sql": self.sql, "um": lambda t: (self.sql(t) or [[""]])[0][0], "esperar": self.esperar,
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
-        exec(jornada.A_REPOR + jornada.DESVIO, espaco)  # noqa: S102 - o guiao e nosso
+        with mock.patch.dict("os.environ", {"HOME": self.pasta}):
+            exec(jornada.A_REPOR + jornada.DESVIO, espaco)  # noqa: S102 - o guiao e nosso
         return espaco
 
 
+VERDADEIRO = (("verdadeiro",),) * 3
+
+
 class TestDesvio(unittest.TestCase):
+    def setUp(self) -> None:
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.base = Base(pasta.name)
+        self.espaco = self.base.espaco()
+
+    def reposto(self) -> None:
+        self.assertEqual(self.base.quem(), VERDADEIRO)
+        self.assertEqual(list(Path(self.base.pasta).iterdir()), [])
+
+    def morrer_a_meio(self) -> None:
+        """O processo desaparece com o papel desviado: nada do que esta no `__exit__` corre."""
+        self.espaco["dono_desviado"]().__enter__()
+        self.base.volta_do_lote()
+        self.espaco = self.base.espaco()
+
     def test_durante_a_compra_o_dono_e_o_ficticio_e_depois_volta(self) -> None:
-        base = Base()
-        espaco = base.espaco()
-        with espaco["dono_desviado"]():
-            self.assertEqual(base.dono, "ficticio")
-        self.assertEqual((base.dono, base.calados, espaco["POR_REPOR"]), ("verdadeiro", 1, []))
-        self.assertTrue(base.emitidos["o dono verdadeiro reposto"])
+        with self.espaco["dono_desviado"]():
+            self.assertEqual(self.base.quem(), (("ficticio2",),) * 3)
+            self.base.volta_do_lote()
+            self.base.aviso("compra")
+        self.reposto()
+        self.assertEqual(self.base.avisos(), {"antigo": "guardado", "compra": "calado"})
+        self.assertEqual((self.espaco["POR_REPOR"], self.base.clientes), ([], []))
+        self.assertTrue(all(self.base.emitidos.values()), self.base.emitidos)
 
     def test_volta_quando_a_medicao_falha_ou_e_interrompida(self) -> None:
         for erro in (Falhou, KeyboardInterrupt, BrokenPipeError):
             with self.subTest(erro=erro.__name__):
-                base = Base()
-                espaco = base.espaco()
-                with self.assertRaises(erro), espaco["dono_desviado"]():
+                with self.assertRaises(erro), self.espaco["dono_desviado"]():
                     raise erro("a meio")
-                self.assertEqual(base.dono, "verdadeiro")
+                self.reposto()
 
-    def test_volta_quando_os_avisos_nao_se_calam_e_o_lote_sabe(self) -> None:
-        base = Base()
-        espaco = base.espaco()
-        with self.assertRaises(Falhou), espaco["dono_desviado"]():
-            base.parte = "calar_o_dono"
-        self.assertEqual((base.dono, espaco["POR_REPOR"]), ("verdadeiro", ["Falhou"]))
+    def test_um_aviso_a_caminho_espera_se_e_cala_se(self) -> None:
+        self.base.avisos_ate = 1
+        with self.espaco["dono_desviado"]():
+            self.base.aviso("a caminho", chegou=False)
+        self.reposto()
+        self.assertEqual(self.base.avisos()["a caminho"], "calado")
 
-    def test_um_aviso_por_chegar_reprova(self) -> None:
-        base = Base(por_chegar=2)
-        with self.assertRaisesRegex(Falhou, "2 aviso"), base.espaco()["dono_desviado"]():
-            pass
-        self.assertEqual(base.dono, "verdadeiro")
+    def test_um_aviso_que_nao_chega_reprova_e_para_o_lote(self) -> None:
+        with self.assertRaisesRegex(Falhou, "1 aviso"), self.espaco["dono_desviado"]():
+            self.base.aviso("perdido", chegou=False)
+        self.reposto()
+        self.assertEqual(self.espaco["POR_REPOR"], ["Falhou"])
+
+    def test_so_se_enviou_um_aviso_ja_enviado_fica_como_esta(self) -> None:
+        with self.espaco["dono_desviado"]():
+            self.base.aviso("compra")
+            self.base.bd.execute("UPDATE platform.held_notices SET estado = 'enviado' WHERE event_id = 'compra'")
+        self.assertEqual(self.base.avisos()["compra"], "enviado")
+
+    def test_volta_quando_os_avisos_nao_se_calam(self) -> None:
+        with self.assertRaises(Falhou), self.espaco["dono_desviado"]():
+            self.base.recusa["calar_o_dono"] = 1
+        self.reposto()
+        self.assertEqual(self.espaco["POR_REPOR"], ["Falhou"])
+
+    def test_insiste_quando_a_base_recusa_a_reposicao(self) -> None:
+        with self.espaco["dono_desviado"]():
+            self.base.recusa["passar"] = 3
+        self.reposto()
+
+    def test_a_base_que_nunca_aceita_deixa_o_registo_e_a_seguinte_repoe(self) -> None:
+        with self.assertRaisesRegex(Falhou, "a medicao seguinte"), self.espaco["dono_desviado"]():
+            self.base.recusa["passar"] = 6
+        self.assertNotEqual(self.base.quem(), VERDADEIRO)
+        self.assertEqual(self.espaco["POR_REPOR"], ["Falhou"])
+        self.base.espaco()["recuperar_o_dono"]()
+        self.reposto()
+
+    def test_uma_falha_a_entrada_devolve_o_papel(self) -> None:
+        with mock.patch.object(self.base, "volta_do_lote"), self.assertRaisesRegex(Falhou, "nao passou"):
+            with self.espaco["dono_desviado"]():
+                self.fail("mediu")
+        self.assertEqual(self.base.quem(), VERDADEIRO)
 
     def test_sem_ficticio_nao_se_mexe_no_dono(self) -> None:
-        base = Base()
-        espaco = base.espaco()
-        base.parte = "consentir"
-        with self.assertRaises(Falhou), espaco["dono_desviado"]():
+        self.base.recusa["consentir"] = 1
+        with self.assertRaises(Falhou), self.espaco["dono_desviado"]():
             self.fail("mediu")
-        self.assertEqual((base.dono, base.passagens), ("verdadeiro", []))
+        self.reposto()
 
-    def test_o_papel_deixado_por_um_processo_que_morreu_volta_antes_de_medir(self) -> None:
-        base = Base(dono="morto")
-        with base.espaco()["dono_desviado"]():
-            pass
-        self.assertEqual(base.passagens, ["verdadeiro", "ficticio", "verdadeiro"])
-        self.assertTrue(base.emitidos["o papel de dono estava desviado"])
+    def test_um_processo_que_morreu_e_reposto_pela_medicao_seguinte(self) -> None:
+        self.morrer_a_meio()
+        self.base.aviso("do morto")
+        with self.espaco["dono_desviado"]():
+            self.assertEqual(self.base.avisos()["do morto"], "calado")
+            self.assertEqual(self.base.quem(), (("ficticio3",),) * 3)
+        self.reposto()
 
-    def test_sem_um_so_dono_que_confirme_recusa_sem_mexer(self) -> None:
-        for quantos in (0, 2):
-            with self.subTest(confirmadores=quantos):
-                base = Base(confirmadores=quantos)
-                with self.assertRaisesRegex(Falhou, "a quem o devolver"), base.espaco()["dono_desviado"]():
-                    self.fail("mediu")
-                self.assertEqual(base.passagens, [])
+    def test_a_recuperacao_nao_devolve_o_papel_com_avisos_a_caminho(self) -> None:
+        self.morrer_a_meio()
+        self.base.aviso("do morto", chegou=False)
+        with self.assertRaisesRegex(Falhou, "interrompida"):
+            self.espaco["recuperar_o_dono"]()
+        self.assertNotEqual(self.base.quem(), VERDADEIRO)
+
+    def test_sem_um_so_dono_nos_tres_sitios_recusa_sem_mexer(self) -> None:
+        self.base.bd.execute("UPDATE platform.payment_confirmers SET ativo = 0")
+        with self.assertRaisesRegex(Falhou, "a quem o devolver"), self.espaco["dono_desviado"]():
+            self.fail("mediu")
+        self.assertEqual(self.base.quem()[:2], VERDADEIRO[:2])
+
+    def test_quem_precisa_do_dono_verdadeiro_repoe_o_antes_de_comecar(self) -> None:
+        for texto in (numerario.guiao("staging", ["k"], CONFIGURACAO, "preparar"), segunda_pessoa.MEDICAO, avisos_ao_dono.MEDICAO):
+            self.assertIn("    recuperar_o_dono()\n", texto)
 
     def test_os_tipos_sao_os_do_agr(self) -> None:
         agr = (RAIZ / "services/agr/src/kamba_agr/eventos/handlers.py").read_text(encoding="utf-8")
-        espaco = Base().espaco()
+        espaco = self.espaco
         lidos = re.search(r"^TIPOS_PARA_O_DONO: Final = \((.+)\)$", agr, re.M).group(1)
         self.assertEqual(tuple(re.findall(r'"([\w.]+)"', lidos)), espaco["AVISAM_O_DONO"])
 

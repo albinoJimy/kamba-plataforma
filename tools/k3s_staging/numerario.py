@@ -182,7 +182,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], telef
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("numerario: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     # Com o telefone na mao, o dono tem de ser o verdadeiro.
-    chamada = "    medir_o_numerario()\n" if telefone else "    with dono_desviado():\n        medir_o_numerario()\n"
+    chamada = "    recuperar_o_dono()\n    medir_o_numerario()\n" if telefone else "    with dono_desviado():\n        medir_o_numerario()\n"
     texto = texto.replace(conversa.LACO_DO_G2, chamada)
     pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + f"\nTELEFONE = {telefone!r}\n" + MEDICAO
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)

@@ -180,6 +180,7 @@ def medir_a_segunda_pessoa():
     no_com_, no_agr = flag_do_pod("com", "COM_SEGUNDA_PESSOA"), flags_dos_pods("KAMBA_SEGUNDA_PESSOA")
     exigir("as flags", no_com_ == "1" and bool(no_agr) and set(no_agr) == {"ligada"}, "falta uma flag",
            com=no_com_, agr=no_agr)
+    recuperar_o_dono()
     if segundas_pessoas():
         raise Falhou("inconclusivo: a loja de ensaio ja tem uma segunda pessoa")
     antes = definicoes_de_pagamento()[NUMERARIO]
