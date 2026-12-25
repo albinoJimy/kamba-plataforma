@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.231"
+versao_dicionario: "1.232"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -29876,6 +29876,71 @@ entradas:
       - "por_avisar"
       - "DIAS_POR_AVISAR"
     variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Interruptor do estado da venda"
+    canonico: "KAMBA_ESTADO_DA_VENDA"
+    literais:
+      - "KAMBA_ESTADO_DA_VENDA"
+    nomes:
+      - "KAMBA_ESTADO_DA_VENDA"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Passo que o turno guardou"
+    canonico: "conversations.estado_da_venda"
+    literais:
+      - "conversations.estado_da_venda"
+    nomes:
+      - "conversations.estado_da_venda"
+    nomes_nota:
+      - "atendimento_inicial"
+      - "identificacao_da_intencao"
+      - "pesquisa_de_produtos"
+      - "apresentacao_de_resultados"
+      - "seleccao_de_produto"
+      - "configuracao_de_produto"
+      - "carrinho"
+      - "identificacao_do_cliente"
+      - "escolha_da_entrega"
+      - "revisao_da_encomenda"
+      - "confirmacao_da_encomenda"
+      - "seleccao_do_pagamento"
+      - "pagamento_pendente"
+      - "pagamento_em_verificacao"
+      - "cancelamento"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Encomenda de que o passo fala"
+    canonico: "conversations.venda_order_id"
+    literais:
+      - "conversations.venda_order_id"
+    nomes:
+      - "conversations.venda_order_id"
+    nomes_nota:
+      - "orders_mirror"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Leitura única do estado"
+    canonico: "platform.estado_da_venda(conversation_id)"
+    literais:
+      - "platform.estado_da_venda(conversation_id)"
+    nomes:
+      - "platform.estado_da_venda"
+      - "conversation_id"
+    nomes_nota:
+      - "atendimento_humano"
+      - "pagamento_confirmado"
+      - "venda_concluida"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Estados ainda sem nome"
+    canonico: "—"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "pagamento_confirmado"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -32119,6 +32184,14 @@ tabelas:
     assinatura: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
     seccao: "3.112"
     conceito: "Avisos que não saíram"
+  - nome: "estado_da_venda"
+    esquema: "platform"
+    colunas:
+      - "conversation_id"
+    aberta: false
+    assinatura: "platform.estado_da_venda(conversation_id)"
+    seccao: "3.113"
+    conceito: "Leitura única do estado"
 
 dominios:
   - coluna: "consent_event.purpose"

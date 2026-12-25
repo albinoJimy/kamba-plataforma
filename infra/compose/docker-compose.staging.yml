@@ -746,6 +746,9 @@ services:
       # KAM-433: a segunda pessoa confirma acima do limiar, e o aviso a ela. A do `com` e a
       # `COM_SEGUNDA_PESSOA`. Ligada so em staging, para medir; os textos sao proposta.
       KAMBA_SEGUNDA_PESSOA: ligada
+      # KAM-416: guardar em que ponto esta a venda no fim de cada turno. Ligada so em staging, para
+      # medir. O cliente nao ve diferenca nenhuma: quem a le e o painel e a retoma, que ainda nao existem.
+      KAMBA_ESTADO_DA_VENDA: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada

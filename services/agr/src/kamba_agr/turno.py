@@ -289,7 +289,11 @@ class ExecutorDeTurnos:
         separar_dados: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
         segunda_pessoa: Callable[[InvocacaoDoAgente, str], Awaitable[bool]] | None = None,
         separar_morada: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
+        ao_acabar: Callable[[InvocacaoDoAgente, Any], Awaitable[None]] | None = None,
     ) -> None:
+        # KAM-416. Recebe o estado com que o grafo acabou, ainda dentro da tranca da conversa, e
+        # **nao levanta**: a resposta ja saiu. `None` com a flag desligada.
+        self._ao_acabar = ao_acabar
         # KAM-394. Quais dos textos do lote respondem a uma pergunta sobre os dados do cliente.
         # `None` com a flag desligada, e a janela fica como estava.
         self._separar_dados = separar_dados
@@ -722,10 +726,12 @@ class ExecutorDeTurnos:
                             marca_dos_dados = TEXTOS_POR_GUARDAR.set(por_guardar)
                             marca_da_morada = MORADAS_POR_GUARDAR.set(moradas)
                             try:
-                                await grafo.ainvoke(estado, config)
+                                fim = await grafo.ainvoke(estado, config)
                             finally:
                                 TEXTOS_POR_GUARDAR.reset(marca_dos_dados)
                                 MORADAS_POR_GUARDAR.reset(marca_da_morada)
+                            if self._ao_acabar is not None:
+                                await self._ao_acabar(base, fim)
                             desfecho = "executado"
         except BaseException as erro:  # noqa: BLE001 — repassado a quem chama
             METRICAS.contar(METRICA_TURNOS, "falhou")

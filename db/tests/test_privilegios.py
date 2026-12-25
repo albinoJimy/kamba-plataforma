@@ -2544,6 +2544,9 @@ COLUNAS_POR_PAPEL = {
         "window_expires_at",
         # KAM-202: o sinal do teste, que o CHR grava.
         "teste_recebido_at",
+        # KAM-416: o passo da venda, que o AGR grava no fim do turno.
+        "estado_da_venda",
+        "venda_order_id",
     },
     # KAM-202: a `v_draft_metrics` e `security_invoker` e passou a excluir a
     # conversa de teste; quem a le como auditoria precisa destas tres, e so
@@ -4290,6 +4293,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.delivery_zones_guardar": set(),
     "platform.deny_mutation": set(),
     "platform.dpa_em_falta": {"kamba_batch"},
+    # KAM-416.
+    "platform.estado_da_venda": {"kamba_app"},
     "platform.evento_emitido": {"kamba_batch"},
     "platform.evt_emitir": {"kamba_app", "kamba_batch", "kamba_pay_encomendas"},
     "platform.evt_limpar_consumidos": {"kamba_batch"},

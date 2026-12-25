@@ -1343,6 +1343,21 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
 **Limites:** a pergunta vence ao fim de uma hora, e até lá «camisa azul», escrito a seguir a «como se chama?», é lido como um nome;
 um nome raro que chegue depois dela segue como uma mensagem qualquer; e uma nota de voz transcrita não passa pelo `separar` (a
 transcrição ainda não está ligada).
+
+**Em que ponto está a venda (KAM-416, atrás de `KAMBA_ESTADO_DA_VENDA`, desligada).** No fim de cada turno do cliente, ainda com a
+tranca da conversa, o `turno.py` entrega o estado com que o grafo acabou ao `tls/estado_da_venda.py`, que guarda o passo na conversa. Que
+passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenhuma resposta. **Lê-se só pela função
+`platform.estado_da_venda`**, que junta a encomenda e quem tem a palavra: o pagamento, a expiração e o colega acontecem sem turno.
+
+- **Um turno que não mexe na venda não escreve**: o horário da loja, um «olá» a meio, o carrinho que expirou. Uma saudação só volta
+  ao início antes de haver artigo escolhido, ou com a venda acabada.
+- **Depois da encomenda, só um artigo mostrado ou escolhido começa outra venda.** «Quero pagar» e «tem garantia?» não.
+- **Uma falha a gravar não chega ao cliente**: a resposta já saiu, fica o passo anterior e regista-se `estado_da_venda`. A escrita tem
+  dois segundos, e a que perde o prazo não se grava por cima do turno seguinte.
+- **Um passo novo** é uma linha no `PASSO_DO_AVISO`, ou um ramo na função se é a encomenda que o diz.
+
+**Limites:** quem pesquisa com o carrinho aberto lê-se como quem pesquisa, e o carrinho continua no estado do grafo; dois contactos que
+se fundem ficam com o passo da conversa que sobra, até ao turno seguinte; a vertical de Serviços e o dono não escrevem.
 Um nome errado corrige-se escrevendo-o a seguir, enquanto se pergunta o número, ou apagando os dados. O resto da eliminação (conversas,
 encomendas) faz-se pelo pedido registado, dentro do prazo interno.
 
@@ -2706,3 +2721,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.50 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |
 | 1.51 | 2026-12-24 | KAM-395 | §7-F: levantar ou receber, a zona, o bairro e a morada, perguntados antes da encomenda e fora do alcance do modelo, atrás de flag desligada |
 | 1.52 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
+| 1.53 | 2026-12-24 | KAM-416 | §7-F: em que ponto está a venda, guardado no fim de cada turno e lido por uma função, atrás de flag desligada |

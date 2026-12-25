@@ -431,6 +431,10 @@ ENTREGA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/entrega.py"
 REV_NUMERARIO = _revisao_por_glob("*_numerario_recebido.py")
 #: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
 REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
+#: KAM-416: em que ponto esta a venda. O numero da revisao tambem e provisorio.
+REV_ESTADO_DA_VENDA = _revisao_por_glob("*_estado_da_venda.py")
+ESTADO_DA_VENDA_NO_TLS = "services/agr/src/kamba_agr/tls/estado_da_venda.py"
+ESTADO_DA_VENDA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
@@ -9516,6 +9520,43 @@ MUTACOES = [
      "    if not cobranca.numerario_com_prazo:\n        return texto\n",
      "    if cobranca.numerario_com_prazo is not None:\n        return texto\n",
      AGR_UNIT),
+    # ------------------------------ KAM-416 (em que ponto esta a venda)
+    #
+    # `test_com_um_humano_le_se_humano_e_a_devolucao_repoe_o_passo`.
+    ("estado da venda: um humano na conversa nao se ve", REV_ESTADO_DA_VENDA,
+     "c.mode IN ('dono', 'humano') OR EXISTS", "c.mode IN ('dono') OR EXISTS", "tests_agr"),
+    # `test_o_cliente_disse_que_pagou`.
+    ("estado da venda: a declaracao de pagamento nao se ve", REV_ESTADO_DA_VENDA,
+     "AND p.estado = 'pendente_confirmacao')", "AND p.estado = 'confirmada')", "tests_agr"),
+    # `test_o_numero_do_pedido_serve_e_o_de_outro_contacto_nao_escreve`.
+    ("estado da venda: a encomenda de outro contacto entra", ESTADO_DA_VENDA_NO_TLS,
+     '"AND o.contact_id = c.contact_id AND %s IN (o.id::text, o.numero_publico) "',
+     '"AND %s IN (o.id::text, o.numero_publico) "', "tests_agr"),
+    # `test_depois_da_encomenda_so_um_artigo_comeca_outra_venda`.
+    ("estado da venda: quero pagar apaga a encomenda", ESTADO_DA_VENDA_NO_AGR,
+     "so_a_partir_de=_SEM_ENCOMENDA if passo == PESQUISA_DE_PRODUTOS else None)",
+     "so_a_partir_de=None)", AGR_UNIT),
+    # `test_uma_ligacao_lenta_ja_nao_escreve`.
+    ("estado da venda: uma ligacao lenta escreve depois do turno seguinte", ESTADO_DA_VENDA_NO_TLS,
+     "            if time.monotonic() > limite:\n                raise TimeoutError\n", "", AGR_UNIT),
+    # `test_uma_saudacao_nao_apaga_a_encomenda_e_uma_pesquisa_comeca_outra_venda`.
+    ("estado da venda: uma saudacao apaga a encomenda", ESTADO_DA_VENDA_NO_TLS,
+     "lista = None if partida is None else", "lista = None if partida else", "tests_agr"),
+    # `test_uma_linha_presa_nao_prende_o_turno_nem_se_escreve_depois`.
+    ("estado da venda: a escrita atrasada chega depois", ESTADO_DA_VENDA_NO_TLS,
+     "        cursor.execute(PRAZO_NA_BASE)\n", "", "tests_agr"),
+    # `test_a_base_em_baixo_ou_um_erro_nosso_nao_falham_o_turno`.
+    ("estado da venda: uma falha da base falha o turno", ESTADO_DA_VENDA_NO_TLS,
+     "        except Exception as erro:  # noqa: BLE001 — ver a docstring do modulo\n",
+     "        except TimeoutError as erro:\n", AGR_UNIT),
+    # `test_recebe_o_estado_final_com_a_tranca_tomada`.
+    ("estado da venda: o turno nao entrega o estado", AG_TURNO,
+     "                            await self._ao_acabar(base, fim)\n",
+     "                            await self._ao_acabar(base, estado)\n", AGR_UNIT),
+    # Os do prazo do carrinho, em `test_estado_da_venda.py`.
+    ("estado da venda: um carrinho vencido volta ao inicio", ESTADO_DA_VENDA_NO_AGR,
+     "    if CARRINHO_VAZIO in avisos and CARRINHO_VENCIDO not in avisos:\n",
+     "    if CARRINHO_VAZIO in avisos:\n", AGR_UNIT),
     # ------------------------------ KAM-398 (revisao final, prazo e pedido refeito)
     #
     # `test_de_trinta_minutos_a_setenta_e_duas_horas_ou_nulo`.
@@ -11471,6 +11512,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_entrega_ao_domicilio",
     # KAM-398: idem, para as mutacoes `revisao:` e `refazer:`.
     "test_revisao_da_encomenda",
+    # KAM-416: idem, para as mutacoes `estado da venda:` do AGR.
+    "test_estado_da_venda",
     # KAM-474: idem, para a mutacao `dias marcados:` do AGR.
     "test_ponto_de_levantamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.

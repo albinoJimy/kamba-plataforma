@@ -174,6 +174,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/entrega.py` | Etapa **entrega**: levantar ou receber, a zona, e a morada (KAM-395), atras de flag. |
 | `services/agr/src/kamba_agr/verticais/vendedor/envio.py` | Da resposta composta ao cliente: `validate`, `guard_out`, `send` e as respostas |
 | `services/agr/src/kamba_agr/verticais/vendedor/escolha.py` | Etapa **escolha**: que artigo da ultima oferta o cliente quer, e quantos. |
+| `services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py` | Em que ponto da venda ficou a conversa, a partir do que o turno deixou (KAM-416). |
 | `services/agr/src/kamba_agr/verticais/vendedor/fakes.py` | Os backends de ensaio das cinco tools do Vendedor — *fakes* por contrato. |
 | `services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py` | O que o cliente **escreve** sobre o carrinho que tem a espera (KAM-392), lido por regras. |
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |

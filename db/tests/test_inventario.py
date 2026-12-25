@@ -394,6 +394,9 @@ INVENTARIO = {
         # KAM-202 (revisao da publicacao segura): o sinal do teste ponta a
         # ponta, um instante. Nem texto nem telefone.
         "teste_recebido_at": ("timestamp with time zone", SIM, None, "nao"),
+        # KAM-416: o passo da venda que o turno guardou, e a encomenda de que fala.
+        "estado_da_venda": ("text", SIM, None, "nao"),
+        "venda_order_id": ("uuid", SIM, None, "nao"),
     },
     # KAM-015. As duas tabelas da saida de canal.
     #
@@ -6402,6 +6405,7 @@ class TestInventario(ComBase):
                     # idempotente. E a `UNIQUE (tenant_id, id)` que a `0009`
                     # acrescenta a `tenant_channels` para a FK composta poder
                     # assentar nela.
+                    "conversations_estado_da_venda_ck",
                     "conversations_janela_ck",
                     "conversations_mode_ck",
                     "conversations_pkey",

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.231 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.232 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6122,6 +6122,22 @@ aviso leva os dados dela.
 
 **O que esta emenda não decide.** O *template* para avisar fora das 24 horas, que pede aprovação da Meta e tem custo.
 
+### 3.113 Em que ponto está a venda de cada conversa (KAM-416)
+
+*Emenda 1.232, **proposta**.* Revisão `0124`. Os estados S01 a S20 do documento da ANALISE-56, com um nome cada um. O **passo** é o que o
+turno do cliente guarda; o **estado** é o que se lê, depois de se ver a encomenda e quem tem a palavra.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor do estado da venda | `KAMBA_ESTADO_DA_VENDA` | — | *proposta*. Só `ligada` o liga, no AGR; **desligado por omissão**. Desligado, nenhum turno escreve o passo |
+| Passo que o turno guardou | `conversations.estado_da_venda` | — | *proposta*. Quinze valores: `atendimento_inicial` (S01), `identificacao_da_intencao` (S02), `pesquisa_de_produtos` (S03), `apresentacao_de_resultados` (S04), `seleccao_de_produto` (S05), `configuracao_de_produto` (S06), `carrinho` (S07), `identificacao_do_cliente` (S08), `escolha_da_entrega` (S09), `revisao_da_encomenda` (S10), `confirmacao_da_encomenda` (S11), `seleccao_do_pagamento` (S12), `pagamento_pendente` (S13), `pagamento_em_verificacao` (S14), `cancelamento` (S20). Nulo é a conversa sem nenhum. **Não se lê directamente** |
+| Encomenda de que o passo fala | `conversations.venda_order_id` | — | *proposta*. Referência opaca à `orders_mirror`, sem chave estrangeira; nulo antes de haver encomenda. Um artigo mostrado ou escolhido depois dela começa outra venda e larga-a; uma pergunta que não encontra nada, não |
+| Leitura única do estado | `platform.estado_da_venda(conversation_id)` | — | *proposta*. A única forma de o ler, para o painel (KAM-410) e para a retoma (KAM-383). Um colega com a palavra, ou uma passagem à espera, dá `atendimento_humano` (S19); havendo encomenda, vale o estado dela; senão, o passo guardado. Acrescenta aos quinze `pagamento_confirmado` (S15), `venda_concluida` (S18) e `atendimento_humano`. Corre com a RLS de quem chama |
+| Estados ainda sem nome | — | — | A preparação (S16, KAM-406) e a entrega ou o levantamento (S17, KAM-408) entram com os tickets deles, na mesma função. Até lá lêem-se como `pagamento_confirmado` |
+
+**Expirar um carrinho não muda o passo**: só um turno o escreve. `conversations.mode` continua a dizer só quem fala (bot, dono, humano ou
+pausada), e o `cart_status`, em que ponto está o carrinho.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6373,3 +6389,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.229 | Dezembro 2026 | **Emenda (*proposta*), KAM-394: o dono pede por inteiro um número que o cliente deixou.** §3.2: a acção `order.contact_number_view`, a vigésima sétima, por revisão. §3.105: o `ver_numero` e o `numeroInteiro` do `order-contact`. | Equipa KAMBÁ (redigido por agente) |
 | 1.230 | Dezembro 2026 | **Emenda (*proposta*), KAM-395: a entrega ao domicílio e a morada.** §3.111 nova: a tabela `platform.delivery_addresses` (quinze colunas), as flags `COM_MORADA_DE_ENTREGA` e `KAMBA_ENTREGA_AO_DOMICILIO`, desligadas por omissão, as duas rotas, os prazos e os três motivos. §3.2: a acção auditada `order.address_view`, a vigésima oitava. §3.31: os doze avisos da entrega. §3.35: os ids `modo:`, `zona:` e `bairro:`, e a versão `1.19.0` do grafo. §3.39: quarenta e duas rotas internas. §3.80: a coluna `pede_localizacao`. DDL na revisão `0122`. | Equipa KAMBÁ (redigido por agente) |
 | 1.231 | Dezembro 2026 | **Emenda (*proposta*), KAM-475: os avisos ao cliente que ficam guardados.** §3.112 nova: a tabela `platform.held_notices` (catorze colunas), os quatro estados, os doze motivos, a rota `/internal/nota` do HND e o `clientePorAvisar`. §3.5: o `conversation.notice_held`. O desfecho `guardado` no consumo de eventos. DDL na revisão `0123`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.232 | Dezembro 2026 | **Emenda (*proposta*), KAM-416: em que ponto está a venda de cada conversa.** §3.113 nova: as colunas `conversations.estado_da_venda` e `conversations.venda_order_id`, a função `platform.estado_da_venda` e a flag `KAMBA_ESTADO_DA_VENDA`, desligada por omissão. DDL na revisão `0124`. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ (redigido por agente) |
