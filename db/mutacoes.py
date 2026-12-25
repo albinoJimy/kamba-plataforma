@@ -9657,6 +9657,23 @@ MUTACOES = [
      'if com_revisao and ultima.get("escolher") == "rever" and _NADA_A_ALTERAR.match(dito):',
      "if False:",
      AGR_UNIT),
+    # O nome do cliente (KAM-398): os tres do `TestNome`, e o ensaio da base que olha para a Graph.
+    ("revisao: o resumo sai sem a linha do nome", "services/agr/src/kamba_agr/verticais/vendedor/resposta.py",
+     "if com_o_botao and deps.revisao and deps.dados_do_cliente is not None:",
+     "if False:",
+     AGR_UNIT),
+    ("revisao: o tecto dos botoes conta a marca em vez do nome", AG_SAIDA,
+     'or len(texto.replace(MARCA_DO_NOME, "x" * MAXIMO_DO_NOME_ENVIADO)) <= MAXIMO_DO_TEXTO_COM_BOTOES',
+     "or len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
+     AGR_UNIT),
+    ("revisao: quem nao muda o nome fica sem o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
+     'if aberta is None or not aberta.get("mudar"):',
+     "if True:",
+     AGR_UNIT),
+    ("revisao: a marca do nome chega ao cliente", RESPOSTA_ENVIO,
+     "await saida.enviar({ ...pedido, corpo })",
+     "await saida.enviar(pedido)",
+     SAIDA),
     # `test_a_ultima_expirada_e_so_a_deste_contacto`.
     ("refazer: escrito traz o pedido de outra pessoa", "services/agr/src/kamba_agr/encomenda_expirada.py",
      "return numero if dele and isinstance(numero, str)",
@@ -10169,6 +10186,17 @@ MUTACOES = [
      '    if deps.entrega and escolha_de(estado).get("modo") == ENTREGA:',
      '    if deps.entrega and escolha_de(estado).get("modo") == "":',
      AGR_UNIT),
+    # `test_sem_nada_para_escolher_o_resumo_diz_o_ponto`: apanhado pelo G1 nas medicoes de outros tickets.
+    ("morada: a loja sem zonas perde o ponto no resumo", ENTREGA_NO_AGR,
+     '    return do_rascunho(escolha), escolha.get("modo") is None, escolha.get("morada_id")',
+     '    return do_rascunho(escolha), escolha.get("morada_id")',
+     AGR_UNIT),
+    # `test_timeout_os_pontos_presos_leem_se_uma_so_vez`: a medicao dos textos da compra e que o apanhou.
+    ("morada: os pontos presos leem-se duas vezes",
+     "services/com/src/levantamento/escolha.ts",
+     "const linhas = lidos === undefined ? await lerComPrazo(l, SQL_PONTOS_ACTIVOS) : lidos;",
+     "const linhas = await lerComPrazo(l, SQL_PONTOS_ACTIVOS); void lidos;",
+     "tests_entrada"),
     # ------------------------------ KAM-425 (revisao das definicoes da loja)
     #
     # O codigo passa a aceitar qualquer texto, e com ele um nome ou uma morada:

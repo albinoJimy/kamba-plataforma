@@ -55,12 +55,12 @@ _DECLARADAS: Final = (
     Pergunta(
         "alterar_o_pedido",
         LISTA,
-        "a lista cresce com o nome, a modalidade e a morada, e não muda de forma a cada uma",
+        "a lista cresce com a modalidade e a morada, e não muda de forma a cada uma",
         textos=("alterar_o_que",),
     ),
     Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
     # Uma opcao so, que volta a ler os pontos, ou a guardar a zona: nao se pode seguir por ela sem o toque.
-    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler", "por_ler")),
+    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler", "por_ler", "nome_mudar")),
     Pergunta(
         "ponto",
         LISTA,
@@ -247,6 +247,7 @@ _DO_ID: Final = {
     "cart:ver:": "tirar_ou_manter",
     "cart:abrir:": "ver_o_carrinho",
     "cart:rever:": "confirmar",
+    "cart:nome:": "alterar_o_pedido",
     "cart:ponto:": "alterar_o_pedido",
     "ponto:": "ponto",
     "modo:": "modalidade",
