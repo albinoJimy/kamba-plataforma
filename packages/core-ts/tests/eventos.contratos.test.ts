@@ -117,7 +117,7 @@ describe("o catálogo que o validador lê", () => {
     // KAM-404, o `order.payment_method_changed` do KAM-400 e o
     // `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475 e o
     // `payment.not_completed` do KAM-403.
-    assert.equal(tiposComContrato().length, 52);
+    assert.equal(tiposComContrato().length, 53);
   });
 
   it("todos os exemplos do repositório passam no validador, em todas as versões", () => {
@@ -131,7 +131,8 @@ describe("o catálogo que o validador lê", () => {
     // `payment.reference_failed` (KAM-343), 96 com a `v3` dele (a falha técnica), 98 com o `order.refund_resolved`
     // (KAM-404), 100 com o `order.payment_method_changed` (KAM-400), e 103 com o
     // `order.preparation_changed` e a `v3` de `order.exception` (KAM-406), 105 com o
-    // `conversation.notice_held` (KAM-475), 107 com o `payment.not_completed` (KAM-403) —, e um
+    // `conversation.notice_held` (KAM-475), 107 com o `payment.not_completed` (KAM-403), 108 com a `v4`
+    // de `order.exception` (KAM-399), 110 com o `order.delivery_changed` (KAM-408) —, e um
     // produtor novo pode escrever a última. Validar só a primeira deixava a mais recente por verificar
     // deste lado.
     let validados = 0;
@@ -143,7 +144,7 @@ describe("o catálogo que o validador lê", () => {
         validados += 1;
       }
     }
-    assert.equal(validados, 107);
+    assert.equal(validados, 110);
   });
 });
 

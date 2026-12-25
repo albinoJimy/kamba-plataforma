@@ -29,6 +29,11 @@ destinos:
     protocolo: https
     razao: A leitura das chaves virtuais do LiteLLM, pelo agr (KAM-275); e, desde o KAM-332, a do token de cada WABA do projecto kamba-meta-tokens, pelos processos do canal, só com o token de leitura no Secret.
     ticket: KAM-275
+  - fqdn: smsapi.sudomakes.com
+    porta: 443
+    protocolo: https
+    razao: O fornecedor de SMS contratado pelo fundador a 2026-12-25 (KAM-483), pelo onboarding-web e pelo onboarding-lote, só para os números da lista autorizada.
+    ticket: KAM-483
 sem_destino:
   - fqdn: lookaside.fbsbx.com
     razao: A media da Meta só entra se entrarem fotos, e a linha (i) do ADR-L013 deixou-as fora da primeira onda.

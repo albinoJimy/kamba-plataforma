@@ -25,7 +25,7 @@ from tests.base import PRIVILEGIO_INSUFICIENTE, VIOLACAO_DE_CHECK, sqlstate
 
 # O `tests_agr.base` poe o `services/agr/src` no caminho, e por isso vem antes.
 from kamba_agr import saida  # noqa: E402
-from kamba_agr.opcoes_abertas import SQL_OPCOES_ABERTAS  # noqa: E402
+from kamba_agr.opcoes_abertas import SQL_OPCOES_ABERTAS, SQL_ULTIMA_RESPOSTA  # noqa: E402
 from kamba_core import tenant_guard  # noqa: E402
 
 LINHAS = (
@@ -162,6 +162,35 @@ class TestOpcoesAbertas(resposta_do_agr.ComSaida):
                 "UPDATE platform.agent_replies SET entregue_at = now() WHERE tenant_id = %s AND chave = %s",
                 (self.tenant, chave),
             )
+
+    def _ultima(self, turno: str = "wamid.novo") -> list[str] | None:
+        with tenant_guard.tx(self.app, self.tenant) as cursor:
+            cursor.execute(
+                SQL_ULTIMA_RESPOSTA, (self.tenant, self.conversa.conversation_id, 1800, f"{turno}:")
+            )
+            linha = cursor.fetchone()
+        return None if linha is None or not linha[1] else [b["id"] for b in linha[0]]
+
+    def test_a_ultima_resposta_e_a_ultima_que_saiu_com_ou_sem_botoes(self) -> None:
+        """KAM-399: um «sim» so cancela se a pergunta ainda e a ultima mensagem que o cliente leu."""
+        self.assertIsNone(self._ultima())
+        self.emitir(chave="wamid.a:0", botoes=("falar_com_humano",))
+        self.assertIsNone(self._ultima(), "por entregar")
+        self._entregar("wamid.a:0")
+        self.assertEqual(self._ultima(), ["falar_com_humano"])
+        self.assertIsNone(self._ultima(turno="wamid.a"))
+        # Um colega, ou o dono do telefone dele, escreveu depois da pergunta.
+        for quando, visto in (("interval '1 hour'", None), ("interval '-1 hour'", ["falar_com_humano"])):
+            self.semente.execute(
+                f"UPDATE platform.conversations SET last_human_activity_at = now() + {quando} WHERE id = %s",
+                (self.conversa.conversation_id,),
+            )
+            self.assertEqual(self._ultima(), visto)
+        # Um aviso sem botoes tambem e a ultima, e as opcoes de antes ja nao contam para o «sim».
+        self.emitir(chave="evento:1", botoes=())
+        self._entregar("evento:1")
+        self.assertEqual(self._ultima(), [])
+        self.assertEqual(self._abertas(), ["falar_com_humano"])
 
     def test_so_conta_a_que_foi_entregue_e_nunca_a_deste_turno(self) -> None:
         self.emitir(chave="wamid.a:0", lista=LINHAS)

@@ -61,7 +61,7 @@ class TestOTodo(unittest.TestCase):
         self.assertEqual(set(lint.implantacoes(OBJECTOS)), set(SERVICOS) | {gerar.DNS})
         self.assertEqual(
             SAEM & set(SERVICOS),
-            {"gwy", "agr", "litellm", "onboarding-lote", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay"},
+            {"gwy", "agr", "litellm", "onboarding-lote", "onboarding-web", "worker-canal-entrada", "worker-canal-consumidor", "worker-canal-hnd", "pay"},
         )
 
 
@@ -289,7 +289,7 @@ class TestRedes(unittest.TestCase):
         self.assertTrue(tem("com", "postgres", lint.QUALQUER))
         self.assertFalse(tem("proxy-tls", "postgres", lint.QUALQUER))
         self.assertTrue(tem("gwy", "proxy-saida", 3128))
-        for sem_destinos in ("com", "onboarding-web", "chatwoot", "idx", "prometheus"):
+        for sem_destinos in ("com", "chatwoot", "idx", "prometheus"):
             self.assertFalse(tem(sem_destinos, "proxy-saida", 3128), sem_destinos)
         self.assertEqual({a for a, b, p, _ in caminhos if b == "mundo"}, {"proxy-saida"})
         self.assertEqual({b for a, b, _, _ in caminhos if a == "traefik"}, {"proxy-tls"})
@@ -396,7 +396,7 @@ class TestSaidas(unittest.TestCase):
             (lambda d: d.update(por_omissao="abrir"), "a lista de saidas nao nega por omissao"),
             (lambda d: d["destinos"].append(destino), "exemplo.ao: aberto, e nenhum servico o declara"),
             (lambda d: d["sem_destino"].append({"fqdn": "a.ao", "razao": "x" * 30}), "a.ao: fechado, e nenhum servico o declara"),
-            (lambda d: d["destinos"].pop(), "api.doppler.com: declarado, sem destino e sem razao"),
+            (lambda d: d["destinos"].pop(), "smsapi.sudomakes.com: declarado, sem destino e sem razao"),
             (lambda d: d["sem_destino"].pop(), "generativelanguage.googleapis.com: declarado, sem destino e sem razao"),
             (lambda d: d["destinos"].append(destino | {"fqdn": "api.openai.com"}), "api.openai.com: aberto e fechado ao mesmo tempo"),
             (lambda d: d["sem_destino"][0].update(razao=""), "lookaside.fbsbx.com: sem razao"),
@@ -419,6 +419,7 @@ class TestSaidas(unittest.TestCase):
                 "api.doppler.com", "api.doppler.com:443",
                 "api.sandbox.proxypay.co.ao", "api.sandbox.proxypay.co.ao:443",
                 "graph.facebook.com", "graph.facebook.com:443",
+                "smsapi.sudomakes.com", "smsapi.sudomakes.com:443",
             ],
         )
         montado = lint.implantacoes(OBJECTOS)["proxy-saida"]["spec"]["template"]["spec"]["volumes"]

@@ -895,14 +895,14 @@ INVENTARIO = {
             NAO,
             "'email'::text",
             "nao — e o transporte e nao o interlocutor, como o consent_event.canal. "
-            "Dominio de **um** valor: o painel nao tem endereco e o sms e o KAM-116",
+            "Dois valores: o painel nao tem endereco, e o sms entrou com o KAM-483",
         ),
         "endereco_enc": (
             "bytea",
-            NAO,
+            SIM,
             None,
             "**sim, e e o unico sitio do esquema onde isto esta certo**: e o "
-            "e-mail do dono, cifrado com AES-256-GCM e DEK por tenant derivada "
+            "e-mail do dono, ou o telefone dos SMS (KAM-483), cifrado com AES-256-GCM e DEK por tenant derivada "
             "da KEK kek_contacto_dono. Nao existe coluna em claro, e e assim "
             "que a regra se garante — uma regra que depende de ninguem "
             "escrever onde da para escrever nao e uma regra",
@@ -922,9 +922,12 @@ INVENTARIO = {
             "nao — sha256 do token da ligacao de confirmacao, nunca o token. "
             "Sem chave, ao contrario dos *_hmac do KAM-008: o que obriga a HMAC "
             "la e o espaco dos numeros angolanos ter poucos milhoes de "
-            "elementos, e 32 octetos do gerador do sistema nao se enumeram",
+            "elementos, e 32 octetos do gerador do sistema nao se enumeram. O do "
+            "SMS (KAM-483) sao seis algarismos, e por isso e um HMAC com pepper",
         ),
         "confirmacao_expira_em": ("timestamp with time zone", SIM, None, "nao"),
+        # KAM-483 (0132): o tecto das cinco tentativas do codigo do SMS.
+        "confirmacao_tentativas": ("smallint", NAO, "0", "nao"),
         "invalido_at": (
             "timestamp with time zone",
             SIM,
@@ -3407,6 +3410,50 @@ INVENTARIO["order_missing_items"] = {
     "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
+INVENTARIO["order_cancel_requests"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "pedido_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "decisao": ("text", SIM, None, "nao"),
+    "decidido_at": ("timestamp with time zone", SIM, None, "nao"),
+    "decidido_por": ("text", SIM, None, "nao — o identificador de quem decidiu na plataforma, que e um UUID"),
+}
+
+#: A saida e a entrega (KAM-408). **Sem o nome de quem recebeu**, de proposito.
+INVENTARIO["order_deliveries"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "estado": ("text", NAO, None, "nao"),
+    "version": ("integer", NAO, "1", "nao"),
+    "saiu_at": ("timestamp with time zone", SIM, None, "nao"),
+    "prazo_at": ("timestamp with time zone", SIM, None, "nao"),
+    "falhas": ("integer", NAO, "0", "nao"),
+    "motivo_falha": ("text", SIM, None, "nao — uma de quatro razoes, sem texto livre"),
+    "recebido_por": ("text", SIM, None, "nao — `cliente` ou `outra_pessoa`, sem nome"),
+    "entregue_at": ("timestamp with time zone", SIM, None, "nao"),
+    "nova_data": ("date", SIM, None, "o dia que o cliente escolheu, no pacote do titular dentro da encomenda"),
+    "novo_periodo": ("text", SIM, None, "o periodo que o cliente escolheu, no pacote do titular"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mudada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["order_delivery_log"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "version": ("integer", NAO, None, "nao"),
+    "de": ("text", SIM, None, "nao"),
+    "para": ("text", NAO, None, "nao"),
+    "motivo_falha": ("text", SIM, None, "nao"),
+    "recebido_por": ("text", SIM, None, "nao — `cliente` ou `outra_pessoa`, sem nome"),
+    "nova_data": ("date", SIM, None, "o dia que o cliente escolheu, no pacote do titular dentro da encomenda"),
+    "novo_periodo": ("text", SIM, None, "o periodo que o cliente escolheu, no pacote do titular"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -4381,6 +4428,14 @@ class TestInventario(ComBase):
                         "order_preparation_log_order_fk",
                         "order_missing_items_tenant_fk",
                         "order_missing_items_order_fk",
+                        # KAM-399: o pedido de cancelar aponta a encomenda pelo par.
+                        "order_cancel_requests_tenant_fk",
+                        "order_cancel_requests_order_fk",
+                        # KAM-408: a entrega aponta a preparacao, e o registo dela a encomenda.
+                        "order_deliveries_tenant_fk",
+                        "order_deliveries_order_fk",
+                        "order_delivery_log_tenant_fk",
+                        "order_delivery_log_order_fk",
                         # KAM-395: a morada aponta a loja e, pelo par, o contacto, a
                         # chave dele, a zona e a encomenda.
                         "delivery_addresses_tenant_fk",
@@ -4963,6 +5018,8 @@ class TestInventario(ComBase):
             "contact_details_encomenda_uq": True,
             # KAM-406 (revisao da preparacao da encomenda): **unico**, uma por resolver.
             "order_missing_items_aberta_uq": True,
+            # KAM-399 (revisao do cancelamento): **unico**, um por decidir de cada vez.
+            "order_cancel_requests_aberto_uq": True,
             # KAM-395 (revisao das moradas de entrega): **unico**, uma por usar por
             # contacto.
             "delivery_addresses_por_usar_uq": True,
@@ -5405,6 +5462,27 @@ class TestInventario(ComBase):
                     "order_missing_items_escolha_ck",
                     "order_missing_items_escolhida_ck",
                     "order_missing_items_devolvida_ck",
+                    # KAM-399 (revisao do cancelamento da encomenda).
+                    "order_cancel_requests_pkey",
+                    "order_cancel_requests_decisao_ck",
+                    "order_cancel_requests_por_ck",
+                    "order_cancel_requests_decidido_ck",
+                    # KAM-408 (revisao da saida e da entrega).
+                    "order_deliveries_pkey",
+                    "order_deliveries_estado_ck",
+                    "order_deliveries_version_ck",
+                    "order_deliveries_falhas_ck",
+                    "order_deliveries_motivo_ck",
+                    "order_deliveries_recebido_ck",
+                    "order_deliveries_periodo_ck",
+                    "order_deliveries_actor_ck",
+                    "order_deliveries_actor_id_ck",
+                    "order_deliveries_em_transito_ck",
+                    "order_deliveries_falhada_ck",
+                    "order_deliveries_entregue_ck",
+                    "order_deliveries_nova_data_ck",
+                    "order_delivery_log_pkey",
+                    "order_delivery_log_para_ck",
                     # KAM-395 (revisao das moradas de entrega).
                     "delivery_addresses_cifra_ck",
                     "delivery_addresses_completa_ck",
@@ -6270,6 +6348,10 @@ class TestInventario(ComBase):
                     "owner_contacts_pkey",
                     "owner_contacts_canal_uq",
                     "owner_contacts_canal_ck",
+                    # KAM-483 (0132): as tentativas do codigo do SMS nao descem de zero.
+                    "owner_contacts_tentativas_ck",
+                    # KAM-483 (0132): so o SMS fica sem numero, e entao nada nele esta provado.
+                    "owner_contacts_retirado_ck",
                     "owner_contacts_motivo_ck",
                     "owner_contacts_invalidez_ck",
                     "owner_contacts_confirmacao_ck",

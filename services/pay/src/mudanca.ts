@@ -42,6 +42,7 @@
 import { validarPayload } from "@kamba/core-ts/eventos";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
+import { type DependenciasDaAnulacao, anularCobranca } from "./anulacao.ts";
 import { CobrancaAMeio } from "./cancelamento.ts";
 import {
   type DependenciasDaEmissao,
@@ -58,8 +59,6 @@ import {
   SQL_COBRANCA_DA_ENCOMENDA,
   SQL_CONTA_DA_LOJA,
   SQL_ENCOMENDA_A_COBRAR,
-  SQL_ESTADO_DA_COBRANCA,
-  SQL_SEGREDOS_DA_CONTA,
   SQL_TECTO_DA_LOJA,
   SQL_TECTO_MANUAL_DA_LOJA,
 } from "./sql.ts";
@@ -80,14 +79,7 @@ export const PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS = pagamentos.FOLGA_DA_EXPIRACAO_MS;
 /** As voltas de uma mudança: retomar, anular e emitir. Mais do que isto é outra coisa a mexer. */
 const PASSOS = 4;
 
-export type DependenciasDaMudanca = DependenciasDaEmissao & {
-  /**
-   * Uma volta **limpa** da fila da conta: levanta se não se conseguiu ler tudo. Sem ela
-   * não se anula, porque o cliente pode já ter pago.
-   */
-  readonly reconciliar: (tenantId: string, accountId: string) => Promise<void>;
-  readonly alertar: (alerta: string) => void;
-};
+export type DependenciasDaMudanca = DependenciasDaEmissao & DependenciasDaAnulacao;
 
 export type ResultadoDaMudanca =
   | { readonly tipo: "mudada"; readonly chargeId: string }
@@ -116,7 +108,10 @@ export async function mudarMeioDaEncomenda(
     if (encomenda === undefined) throw new Error("a encomenda da mudanca de meio nao se ve no tenant do envelope");
     const meio = meioDaEncomenda(encomenda);
     if (meio === null) return { tipo: "nada", motivo: "sem_meio" };
-    if (!["criada", "aguarda_pagamento"].includes(String(encomenda.estado))) return { tipo: "nada", motivo: "encomenda_fechada" };
+    // Com a encomenda já cancelada, uma `iniciada` acaba-se na mesma: só esta mudança a retoma, e o
+    // `order.cancelled` espera que ela chegue a `emitida` para a anular (KAM-399).
+    const fechada = !["criada", "aguarda_pagamento"].includes(String(encomenda.estado));
+    if (fechada && String(cobranca?.estado) !== "iniciada") return { tipo: "nada", motivo: "encomenda_fechada" };
 
     if (cobranca === undefined || String(cobranca.estado) === "iniciada") {
       // Sem cobrança: o `order.created` ainda não passou, ou foi recusado no meio antigo.
@@ -170,7 +165,7 @@ export async function mudarMeioDaEncomenda(
     if (tectoDoPrazo(encomenda) <= agora() + PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS) return { tipo: "nada", motivo: "vencida" };
     const recusa = await _naoSePodeCobrar(deps, tenantId, orderId, meio, BigInt(String(encomenda.total_minor)));
     if (recusa !== null) return { tipo: "recusada", motivo: recusa, semCobranca: false };
-    await _anular(deps, tenantId, orderId, cobranca);
+    await anularCobranca(deps, tenantId, orderId, cobranca);
   }
   throw new Error("a mudanca de meio nao assentou: o evento repete-se");
 }
@@ -222,64 +217,6 @@ async function _naoSePodeCobrar(
     new ReferenciasDaEncomenda(deps.transaccao, tenantId, orderId),
   );
   return null;
-}
-
-/** Os passos 2 a 4. Um pagamento que ganhe a corrida deixa a cobrança paga, e a volta seguinte lê-o. */
-async function _anular(
-  deps: DependenciasDaMudanca,
-  tenantId: string,
-  orderId: string,
-  cobranca: Readonly<Record<string, unknown>>,
-): Promise<void> {
-  const chargeId = String(cobranca.id);
-  const accountId = String(cobranca.account_id);
-  if (cobranca.referencia !== null && cobranca.referencia !== undefined) {
-    const ref = await deps.transaccao(
-      tenantId,
-      async (bd) => (await bd.query(SQL_SEGREDOS_DA_CONTA, [accountId])).rows[0]?.credenciais_ref,
-    );
-    if (typeof ref !== "string") throw new Error("a conta da cobranca nao tem credenciais_ref");
-    const adaptador = deps.adaptador(
-      { segredos: { accountId, credenciaisRef: ref }, entidade: "" },
-      new ReferenciasDaEncomenda(deps.transaccao, tenantId, orderId),
-    );
-    if (adaptador.cancelCharge === undefined) throw new Error("o adaptador nao cancela referencias");
-    try {
-      await adaptador.cancelCharge({
-        providerId: adaptador.id,
-        providerChargeId: chargeId,
-        referencia: String(cobranca.referencia),
-      });
-    } catch (erro) {
-      if (!(erro instanceof pagamentos.ProviderError && / devolveu 404$/.test(erro.message))) throw erro;
-      deps.alertar("pay_referencia_a_anular_nao_existe");
-    }
-    await deps.reconciliar(tenantId, accountId);
-  }
-  await deps.transaccao(tenantId, async (bd) => {
-    const linha = (await bd.query(SQL_ESTADO_DA_COBRANCA, [chargeId])).rows[0];
-    if (linha === undefined || String(linha.estado) !== "emitida") return;
-    await bd.query(pagamentos.SQL_APPEND_PAYMENT_EVENT, [
-      chargeId,
-      "cobranca_cancelada",
-      accountId,
-      String(linha.amount_minor),
-      "sistema",
-      true,
-      "informativo",
-      null,
-      "sistema",
-      null,
-      null,
-      "{}",
-      null,
-    ]);
-    // A porta tranca a cobrança: uma parte confirmada entretanto vê-se só depois dela. Reverte,
-    // e o evento repetido encontra-a na pergunta de cima.
-    if ((await bd.query(SQL_COBRANCA_COM_RECEBIDO, [chargeId])).rows[0]?.ha === true) {
-      throw new Error("a loja confirmou uma parte desta cobranca: nao se anula");
-    }
-  });
 }
 
 /** O evento, validado contra o contrato. */

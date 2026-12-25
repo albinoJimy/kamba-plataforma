@@ -47,6 +47,11 @@ class EncomendaAberta:
     pagamento: PagamentoPorConcluir | None = None
     #: KAM-406. Em que ponto esta a preparacao, a parte do `estado`. `None` se nao comecou.
     preparacao: str | None = None
+    #: KAM-399. Quem a cancela: `cliente`, `loja`, ou `pedido` se a loja ja o tem. `None` se nao se
+    #: cancela por aqui, ou com a `COM_CANCELAMENTO` desligada.
+    cancelamento: str | None = None
+    #: KAM-408. Em que ponto esta a entrega, a parte do `estado`. `None` se ainda nao saiu.
+    entrega: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +83,8 @@ def _encomenda(linha: Any, contact_id: str, *, incompletos: bool) -> EncomendaAb
         cobranca_vencida=linha.get("cobrancaVencida") is True and not ainda,
         pagamento=pagamento,
         preparacao=preparacao if isinstance(preparacao, str) else None,
+        cancelamento=c if (c := linha.get("cancelamento")) in ("cliente", "loja", "pedido") else None,
+        entrega=e if isinstance(e := linha.get("entregaEstado"), str) else None,
     )
 
 
@@ -90,13 +97,19 @@ class EncomendasAbertas:
         self._cliente = cliente
         self._incompletos = incompletos
 
-    def ler(self, *, tenant_id: str, contact_id: str, turn_id: str) -> tuple[EncomendaAberta, ...]:
-        """Da mais recente para a mais antiga. Sincrona: quem a chama do grafo usa uma *thread*."""
+    def ler(
+        self, *, tenant_id: str, contact_id: str, turn_id: str, com_concluidas: bool = False
+    ) -> tuple[EncomendaAberta, ...]:
+        """Da mais recente para a mais antiga. Sincrona: quem a chama do grafo usa uma *thread*.
+
+        `com_concluidas` traz tambem as que ja fecharam (KAM-407).
+        """
+        filtro = {} if com_concluidas else {"nao_concluidas": True}
         try:
             pagina = self._cliente.chamar(
                 ROTA,
                 _Ctx(tenant_id, "vendedor", turn_id),
-                {"contact_id": contact_id, "nao_concluidas": True, "limite": LIMITE},
+                {"contact_id": contact_id, **filtro, "limite": LIMITE},
                 TECTO_MS,
             )
         except Exception as erro:  # noqa: BLE001 — o codigo do COM, a rede, um JSON partido

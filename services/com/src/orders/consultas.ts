@@ -73,6 +73,20 @@ export const SQL_LER = `
 `;
 
 /**
+ * Tranca a encomenda antes das reservas dela, na ordem do cancelamento (KAM-399): quem começa pelas
+ * reservas e só depois muda a encomenda cruza-se com ele, e a base mata um dos dois.
+ */
+export const SQL_TRANCAR_ENCOMENDA = `
+  SELECT id FROM platform.orders_mirror WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+`;
+
+/**
+ * A base só deixa passar as transições da entrega com a bandeira posta na transacção (`0030`). Quem
+ * a liga é o `transition`, depois de a confrontar com as do processo.
+ */
+export const SQL_LIGAR_ENTREGA = `SELECT set_config('app.com_delivery_enabled', 'on', true)`;
+
+/**
  * O CAS do §6.2: muda o estado **se** a versão e o estado de partida baterem.
  *
  * `RETURNING *` no §6.2; aqui devolve as colunas que o chamador precisa de ler,
@@ -571,11 +585,31 @@ export const clientePorAvisar = (o: string): string => `(NOT (${o}.estado IN ('e
                    OR (h.estado = 'por_avisar' AND h.mudado_at > now() - make_interval(days => ${DIAS_POR_AVISAR})))
               AND (h.tipo <> 'order.exception' OR EXISTS (
                     SELECT 1 FROM platform.order_missing_items m
-                     WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL))))`;
+                     WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL)
+                   OR EXISTS (
+                    SELECT 1 FROM platform.order_cancel_requests c
+                     WHERE c.tenant_id = h.tenant_id AND c.order_id = h.order_id AND c.decidido_at <= h.criado_at))))`;
 
-/** Em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada (KAM-401). */
+/** O pedido do cliente para cancelar uma encomenda paga, à espera da loja (KAM-399). `null` se não há. */
+export const cancelamentoPedido = (o: string): string => `(SELECT r.id FROM platform.order_cancel_requests r
+           WHERE r.tenant_id = ${o}.tenant_id AND r.order_id = ${o}.id AND r.decisao IS NULL)`;
+
+/** O que a loja já devolveu dos artigos que faltaram (KAM-406): quem aceita cancelar tem de o descontar. */
+export const devolvidoDosQueFaltaram = (o: string): string => `(SELECT coalesce(sum(m.valor_minor), 0) FROM platform.order_missing_items m
+           WHERE m.tenant_id = ${o}.tenant_id AND m.order_id = ${o}.id
+             AND m.resolucao = 'seguir_sem_ele' AND m.devolvida_at IS NOT NULL)`;
+
+/** Onde vai a entrega (KAM-408): `em_transito`, `falhada` ou `entregue`. `null` se ainda não saiu. */
+export const entregaDaEncomenda = (o: string): string => `(SELECT d.estado FROM platform.order_deliveries d
+           WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id)`;
+
+/**
+ * Em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada (KAM-401).
+ * Depois de entregue deixam de ser precisos, mesmo com o dinheiro por confirmar (KAM-408).
+ */
 export const contactoAntesDePaga = (o: string): string => `(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'
-           AND EXISTS (SELECT 1 FROM platform.order_preparations p WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id))`;
+           AND EXISTS (SELECT 1 FROM platform.order_preparations p WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id)
+           AND NOT EXISTS (SELECT 1 FROM platform.order_deliveries d WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id AND d.estado = 'entregue'))`;
 
 /**
  * A `OrderView` do §3.2, para o método `getOrder` da porta.
@@ -594,7 +628,10 @@ export const SQL_VISTA = `
          ${contactoAntesDePaga("orders_mirror")} AS contacto_antes_de_paga,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
-         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
+         ${entregaDaEncomenda("orders_mirror")} AS entrega_estado,
+         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
+         ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
+         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -611,7 +648,10 @@ export const SQL_VISTA_POR_NUMERO = `
          ${contactoAntesDePaga("orders_mirror")} AS contacto_antes_de_paga,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
-         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
+         ${entregaDaEncomenda("orders_mirror")} AS entrega_estado,
+         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
+         ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
+         ${devolvidoDosQueFaltaram("orders_mirror")} AS devolvido_minor
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
 `;
@@ -686,7 +726,9 @@ export const SQL_LISTAR = `
          ), false) AS cobranca_vencida,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
+         ${entregaDaEncomenda("orders_mirror")} AS entrega_estado,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
+         ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
          s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate
     FROM platform.orders_mirror
     LEFT JOIN LATERAL (

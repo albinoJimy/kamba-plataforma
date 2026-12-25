@@ -52,6 +52,11 @@ APAGAR = "/internal/delete-customer-details"
 CRIAR = "/internal/create-order"
 NOME, NIF, EMAIL = "Zuleica Ndembo", "5417032198", "zuleica@exemplo.ao"
 T = TEXTOS_DOS_DADOS
+#: Os microssegundos de uma hora e os UUID mudam a cada corrida e podem calhar num telefone de
+#: ensaio: um `13:20:38.999111Z` deu «999111» por exposto a 2026-12-25. Tiram-se antes de procurar.
+SEM_ACASO = re.compile(
+    r"(?<=\d\d:\d\d:\d\d)\.\d+|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b"
+)
 
 
 class ComDosDados(ComDaLoja):
@@ -210,13 +215,19 @@ class TestAntesDaEncomenda(ComDados):
         for resposta in (NOME, "999 111 222", NIF, "999 333 444", EMAIL, "tocar à campainha azul"):
             self.escreve(resposta)
         self.assertTrue(self.texto.startswith(T["completos"]), self.texto)
-        historia = asyncio.run(self._historia())
-        enviadas = repr(self.conversa.saida.enviadas)
+        historia = SEM_ACASO.sub("", asyncio.run(self._historia()))
+        enviadas = SEM_ACASO.sub("", repr(self.conversa.saida.enviadas))
         for segredo in ("Zuleica", "999 111", "999111", NIF, "999 333", "999333", EMAIL, "campainha"):
             with self.subTest(segredo=segredo):
                 self.assertNotIn(segredo, historia)
                 self.assertNotIn(segredo, enviadas)
         self.assertIn(MARCA_DOS_DADOS, historia)
+
+    def test_a_procura_so_larga_o_que_e_do_acaso(self) -> None:
+        self.assertNotIn("999111", SEM_ACASO.sub("", "2026-12-25T13:20:38.999111Z"))
+        self.assertNotIn("999111", SEM_ACASO.sub("", "9dd1363a-eeae-4f6d-b48f-999111d20edc"))
+        for fica in ("999111" + "222", "+244" + "999111" + "222", "numero.999111", NIF):
+            self.assertEqual(SEM_ACASO.sub("", fica), fica)
 
     async def _historia(self) -> str:
         c = self.conversa

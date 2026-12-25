@@ -13,7 +13,7 @@ from typing import Any, Final
 
 from ... import metricas as metricas_mod
 from ...escolhas import LISTA, SAIDAS, TEXTO, Aberta, Pergunta
-from ...saida import PREFIXO_DE_MANTER, PREFIXO_DE_MUDAR
+from ...saida import OPCAO_VER_O_MENU, PREFIXO_DE_MANTER, PREFIXO_DE_MUDAR
 from .apoio import Dependencias
 
 _DECLARADAS: Final = (
@@ -128,6 +128,7 @@ _DECLARADAS: Final = (
             "falha_de_momento",
             "prazo_passou",
             "pagamento_indisponivel",
+            "comprovativo_indisponivel",
             "sem_pedidos",
             "sem_pontos",
             "ou_um_colega",
@@ -138,9 +139,20 @@ _DECLARADAS: Final = (
             "nome_recusa",
             "nif_recusa",
             "por_apagar",
+            "pedido",
+            "reembolso",
+            "ja_pedido",
+            "recusa_em_verificacao",
+            "recusa_com_recebido",
+            "recusa_em_entrega",
+            "recusa_entregue",
+            "recusa_expirada",
+            "recusa_outra",
         ),
     ),
-    Pergunta("menu"),
+    # KAM-383: o de entrada, com cinco opcoes, sai em lista; o do modo degradado, com tres, em botoes.
+    Pergunta("menu", textos=("menu",)),
+    Pergunta("retoma", textos=("o_que_fazer_agora",)),
     Pergunta("repetida", textos=("qual_das_opcoes", "toque_para_pedir", "toque_para_escolher")),
     Pergunta(
         "pedidos",
@@ -155,12 +167,28 @@ _DECLARADAS: Final = (
         textos=("qual_pagou", "um_de_cada_vez"),
     ),
     Pergunta("pedido_accoes", efeito=True),
+    # KAM-399. Escreve-as o `safe_reply` e o `payment_resume` (`cancelar_encomenda.py`).
+    Pergunta(
+        "qual_cancelar",
+        LISTA,
+        "cada linha leva o estado e o total, que um botão não mostra",
+        textos=("qual_cancelar", "qual_tambem", "aviso_por_cancelar"),
+    ),
+    Pergunta(
+        "cancelar_a_encomenda",
+        efeito=True,
+        textos=("confirmar", "confirmar_paga", "continua_outro", "cancelar_por_confirmar"),
+    ),
     # KAM-403. Tambem a escreve o aviso do pagamento que nao fechou (`eventos/handlers.py`).
     Pergunta("pagamento_por_concluir", efeito=True),
+    # KAM-407. Uma opcao so: mostra-se, e so o toque a escolhe.
+    Pergunta("comprovativo", efeito=True),
     # KAM-398. Tambem a escreve o aviso de que o pedido expirou (`eventos/handlers.py`).
     Pergunta("refazer_pedido"),
     # KAM-406. Sai do aviso da loja (`tls/preparacao.py`) e da consulta do pedido.
     Pergunta("artigo_em_falta", efeito=True),
+    # KAM-408. Sai do aviso da entrega que falhou (`tls/saida_da_encomenda.py`) e da consulta do pedido.
+    Pergunta("nova_entrega", efeito=True),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -182,6 +210,8 @@ _DECLARADAS: Final = (
             "TERMO_DESCONHECIDO",
             "compra_por_repetir",
             "por_refazer",
+            "comprar",
+            "procurar",
         ),
     ),
     Pergunta(
@@ -228,7 +258,7 @@ _DECLARADAS: Final = (
         "ver_os_pedidos",
         TEXTO,
         "a frase abre a lista dos pedidos, e o pedido de que se fala já não tem o que se escolher",
-        textos=("ja_refeito", "ainda_conta"),
+        textos=("ja_refeito", "ainda_conta", "outros_por_pagar"),
     ),
     Pergunta(
         "nota_de_voz",
@@ -273,6 +303,7 @@ _DO_ID: Final = {
     "aceitar_orcamento:": "aceitar_orcamento",
     "falar_com_humano": "colega",
     "menu:": "menu",
+    "menu:ver": "retoma",
     "enc:": "pedidos",
     "pago:": "pedido_pago",
     "pagar:": "pedido_accoes",
@@ -281,6 +312,11 @@ _DO_ID: Final = {
     "resto:": "pagamento_por_concluir",
     "outro:": "pagamento_por_concluir",
     "falta:": "artigo_em_falta",
+    "dia:": "nova_entrega",
+    "desistir:": "qual_cancelar",
+    "desistir:sim:": "cancelar_a_encomenda",
+    "desistir:nao:": "cancelar_a_encomenda",
+    "comprovativo:": "comprovativo",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as
@@ -309,6 +345,8 @@ def pergunta_dos_ids(ids: Sequence[str]) -> str | None:
         return "carrinho_mudar"
     if any(i.startswith(PREFIXO_DE_MANTER) for i in ids):
         return "tirar_ou_manter"  # o «Tirar» ao lado leva o id de uma linha da lista
+    if OPCAO_VER_O_MENU in ids:
+        return "retoma"  # KAM-383: antes dele vem o botao do pedido, ou o do carrinho
     proprias = [i for i in ids if not i.startswith(SAIDAS)] or list(ids)
     if proprias and proprias[0].startswith(PREFIXO_DE_MUDAR):
         return "alterar_o_pedido"  # no resumo vem depois do «Confirmar» (KAM-398)

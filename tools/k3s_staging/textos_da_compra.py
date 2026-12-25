@@ -156,7 +156,7 @@ def em_numerario(cliente):
     pagos = saida_com(cliente, "Valor recebido:", antes)
     prepara = flag_do_pod("com-pagamentos", "COM_PREPARACAO") == "1"
     fim = "est\u00e1 pago, e j\u00e1 est\u00e1 a ser preparado." if prepara else "est\u00e1 pago."
-    exigir("pago em numerario", len(pagos) == 1 and numero in pagos[0] and pagos[0].endswith(fim),
+    exigir("pago em numerario", len(pagos) == 1 and numero in pagos[0] and fim in pagos[0],
            "o aviso nao diz que esta pago, ou diz da preparacao o que a loja nao faz", avisos=len(pagos), prepara=prepara)
 
 

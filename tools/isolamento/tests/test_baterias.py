@@ -122,6 +122,7 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             + x01_rotas.ROTA_DO_SCREENING_DO_AGR
             # KAM-246: as duas da pagina Social do painel.
             + x01_rotas.ROTAS_DO_PAINEL_SOCIAL_DO_AGR
+            + x01_rotas.ROTA_DO_PAGAMENTO_NO_PAINEL
         ):
             with self.subTest(item=item):
                 self.assertIn(item, self.itens)
@@ -158,6 +159,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             - set(x01_rotas.ROTA_DO_SCREENING_DO_AGR)
             # KAM-246: as duas da pagina Social do painel, idem.
             - set(x01_rotas.ROTAS_DO_PAINEL_SOCIAL_DO_AGR)
+            # KAM-410: a do pagamento no painel, idem.
+            - set(x01_rotas.ROTA_DO_PAGAMENTO_NO_PAINEL)
             # KAM-194: as tres do processo do IDX tambem sao Python, e tem o
             # ensaio delas abaixo; sem a subtraccao apareciam aqui como rotas
             # de TypeScript que ninguem declarou.
@@ -235,8 +238,8 @@ class TestAsListasCoincidemComAEnumeracao(unittest.TestCase):
             "rota:com:payments/arranque:criarApp:GET:/metrics",
         }
         self.assertEqual(do_com, esperadas)
-        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 46)
-        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 46)
+        self.assertEqual(len(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM), 50)
+        self.assertEqual(len(set(x01_rotas.ROTAS_DA_API_INTERNA_DO_COM)), 50)
 
     def test_as_onze_tools(self) -> None:
         declaradas = set(x02_tools.TOOLS_LIGADAS) | set(x02_tools.TOOLS_DECLARADAS)

@@ -83,6 +83,12 @@ export const ROTAS_DO_PAINEL = [
   // KAM-406: a página da preparação das encomendas, e uma acção dela.
   "preparacao",
   "preparacao_gravar",
+  // KAM-399: a resposta da loja a um pedido de cancelamento.
+  "cancelamento_decidir",
+  // KAM-410: a página do dia, a do pagamento de uma encomenda, e a confirmação dele.
+  "dia",
+  "pagamento",
+  "pagamento_confirmar",
   // KAM-388: a gravação da ficha de um produto.
   "ficha_gravar",
   // KAM-433: a página da segunda pessoa, o código, o cancelamento e a retirada.
@@ -90,6 +96,11 @@ export const ROTAS_DO_PAINEL = [
   "segunda_pessoa_pedir",
   "segunda_pessoa_cancelar",
   "segunda_pessoa_retirar",
+  // KAM-483: o número por onde o dono recebe SMS — a página, o pedido do código, a prova e a retirada.
+  "avisos_sms",
+  "avisos_sms_pedir",
+  "avisos_sms_confirmar",
+  "avisos_sms_retirar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

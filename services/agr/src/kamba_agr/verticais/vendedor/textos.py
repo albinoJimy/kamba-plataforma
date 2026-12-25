@@ -58,6 +58,7 @@ from .arestas import (
     PAGAMENTO_JA_PAGO,
     PAGAMENTO_QUAL_PEDIDO,
     PEDIDO_CONTINUA_REGISTADO,
+    PEDIDO_POR_CANCELAR,
     PEDIDO_NAO_ENCONTRADO,
     PEDIDO_POR_VERIFICAR,
     LOJA_SEM_PONTOS,
@@ -248,6 +249,31 @@ TEXTOS_DA_JORNADA: Final = {
     "pesquisa_expirou": "Essa lista de produtos já expirou. Diga-me outra vez o que procura.",
 }
 
+#: KAM-383, *proposta*: o fundador aprova-os antes de a `KAMBA_MENU_DE_ENTRADA` se ligar. A resposta a
+#: uma saudacao: o que ficou a meio, ou o menu. So saem pelo `safe_reply`, e o numero e o total vem do COM.
+TEXTOS_DA_ENTRADA: Final = {
+    "ola": "Olá!",
+    # Quem ja falou com o assistente desta loja.
+    "ola_de_volta": "Olá outra vez!",
+    "menu": "Escreva o nome do produto que procura, ou escolha uma opção da lista.",
+    # O detalhe de cada linha do menu.
+    "detalhe_comprar": "Já sei o que quero",
+    "detalhe_procurar": "Ver preços e stock",
+    "detalhe_pedido": "Ver como está ou como pagar",
+    "detalhe_loja": "Onde fica e quando abre",
+    "detalhe_humano": "Uma pessoa da loja responde-lhe",
+    "comprar": "O que quer comprar? Escreva a quantidade e o nome do produto.",
+    "procurar": "Que produto procura? Escreva o nome, a marca ou o tipo de produto.",
+    "por_pagar": "Tem o pedido {numero}, de {total}, por pagar.",
+    "por_pagar_sem_total": "Tem o pedido {numero} por pagar.",
+    # Antes da frase da consulta, quando o pagamento nao fechou a primeira (KAM-403).
+    "sobre_o_pedido": "Sobre o pedido {numero}:",
+    "outros_por_pagar": "Tem mais pedidos por pagar. Para os ver, escreva «os meus pedidos».",
+    "carrinho_de_um": "Tem um artigo no carrinho, ainda por pedir.",
+    "carrinho": "Tem {quantos} artigos no carrinho, ainda por pedir.",
+    "o_que_fazer_agora": "Toque no que quer fazer, ou escreva o nome do produto que procura.",
+}
+
 #: KAM-460. **Aprovados pelo fundador a 2026-12-24.** O «cancelar» com uma encomenda no COM, que ele nao
 #: cancela. As que oferecem o colega acabam na pergunta do colega, para o «sim» lhe responder (KAM-341),
 #: e so saem pelo `safe_reply`: as referencias vem do COM. As tres ultimas sao avisos, sem elas.
@@ -289,6 +315,92 @@ TEXTOS_DO_CANCELAMENTO: Final = {
     "aviso_por_confirmar": (
         "Não consegui confirmar o que tem registado na loja. Para cancelar um pedido, pode "
         "falar com um colega da loja."
+    ),
+}
+
+#: KAM-399. ***Proposta*, por aprovar pelo fundador.** Cancelar uma encomenda registada: as perguntas,
+#: o que aconteceu, e porque nao se pode. So saem com a `COM_CANCELAMENTO` do COM, e pelo `safe_reply`
+#: ou pelo `payment_resume`: as referencias e os totais vem do COM. As duas perguntas de confirmacao
+#: acabam com a referencia, que e por onde o «sim» escrito se le (`cancelar_encomenda._CONFIRMACAO`).
+TEXTOS_DE_CANCELAR_A_ENCOMENDA: Final = {
+    "confirmar": (
+        "Este pedido{valor} ainda não está pago. Se o cancelar, os artigos deixam de estar "
+        "guardados para si. Quer cancelar o pedido {pedido}?"
+    ),
+    "confirmar_paga": (
+        "Este pedido{valor} já está pago, e é a loja que decide se o cancela e lhe devolve o "
+        "dinheiro. Quer pedir à loja que cancele o pedido {pedido}?"
+    ),
+    "qual_cancelar": (
+        "Tem mais de um pedido registado. Qual quer cancelar? Escolha na lista, ou escreva a "
+        "referência."
+    ),
+    # Largou o carrinho, e pode nao querer mais nada: nao se pergunta, oferece-se.
+    "continua_outro": (
+        "Está bem, esvaziei o carrinho. O seu pedido {pedido} continua registado. Se também o "
+        "quer cancelar, escolha «Cancelar pedido»."
+    ),
+    "qual_tambem": (
+        "Está bem, esvaziei o carrinho. Tem outros pedidos que continuam registados. Se também "
+        "quer cancelar algum, escolha na lista, ou escreva a referência."
+    ),
+    "cancelada": (
+        "O pedido {pedido} ficou cancelado, e já não precisa de o pagar. Se quiser outra coisa, "
+        "diga-me o que procura."
+    ),
+    "pedido": (
+        "Pedi à loja que cancele o pedido {pedido}. Como já está pago, é a loja que decide. Se "
+        "não tiver resposta, escreva-me ou fale com um colega da loja."
+    ),
+    "reembolso": (
+        "O pedido {pedido} ficou cancelado. A loja já sabe que lhe tem de devolver o dinheiro. "
+        "Para saber quando, pode falar com um colega da loja."
+    ),
+    "ja_pedido": (
+        "A loja já tem o seu pedido para cancelar o {pedido}, e ainda não respondeu. Pode também "
+        "falar com um colega da loja."
+    ),
+    "mantida": (
+        "Está bem, não cancelei nada. O pedido {pedido} continua registado. Estou aqui "
+        "se precisar de mais alguma coisa."
+    ),
+    "mantida_por_ler": (
+        "Está bem. Não consegui ver agora como está o pedido {pedido}. Pode perguntar-me por ele "
+        "daqui a pouco, ou falar com um colega da loja."
+    ),
+    "cancelar_por_confirmar": (
+        "Não consegui confirmar se o pedido ficou cancelado. Pode tentar outra vez, ou falar com "
+        "um colega da loja. Quer cancelar o pedido {pedido}?"
+    ),
+    "cancelar_por_ler": (
+        "Não consegui ver agora o pedido {pedido}, e não cancelei nada. Pode tentar outra vez, ou "
+        "falar com um colega da loja."
+    ),
+    "recusa_em_verificacao": (
+        "O pedido {pedido} tem um pagamento que a loja está a confirmar, e por isso não o consigo "
+        "cancelar por aqui. Prefere falar com um colega da loja?"
+    ),
+    "recusa_com_recebido": (
+        "A loja já recebeu uma parte do pagamento do pedido {pedido}, e por isso não o consigo "
+        "cancelar por aqui. Prefere falar com um colega da loja?"
+    ),
+    "recusa_em_entrega": (
+        "O pedido {pedido} já saiu para entrega, e por isso não o consigo cancelar por aqui. "
+        "Prefere falar com um colega da loja?"
+    ),
+    "recusa_entregue": (
+        "O pedido {pedido} já foi entregue, e por isso já não se pode cancelar. Prefere falar com "
+        "um colega da loja?"
+    ),
+    "recusa_expirada": (
+        "O prazo para pagar o pedido {pedido} já tinha terminado, e a loja já não conta com ele. "
+        "Não precisa de o cancelar. Pode também falar com um colega da loja."
+    ),
+    "recusa_outra": (
+        "O pedido {pedido} já não se pode cancelar por aqui. Prefere falar com um colega da loja?"
+    ),
+    "aviso_por_cancelar": (
+        "O que já tinha pedido continua registado. Para o cancelar, escreva «cancelar»."
     ),
 }
 
@@ -411,6 +523,11 @@ TEXTOS_DA_CONSULTA: Final = {
     "pagamento_indisponivel": (
         "Não consegui obter agora os dados de pagamento deste pedido. Tente outra vez daqui a "
         "pouco. Pode também falar com um colega da loja."
+    ),
+    # KAM-407, *proposta*. Sai com a `KAMBA_COMPROVATIVO_DA_VENDA`.
+    "comprovativo_indisponivel": (
+        "Não consegui obter agora o comprovativo deste pedido. Tente outra vez daqui a pouco. Pode "
+        "também falar com um colega da loja."
     ),
 }
 
@@ -776,6 +893,7 @@ FRASE_DO_AVISO: Final = {
     ARTIGO_FORA_DA_LOJA: TEXTOS_DO_CARRINHO["fora_da_loja"],
     CARRINHO_LARGADO: TEXTOS_DO_CANCELAMENTO["carrinho_largado"],
     PEDIDO_CONTINUA_REGISTADO: TEXTOS_DO_CANCELAMENTO["aviso_continua"],
+    PEDIDO_POR_CANCELAR: TEXTOS_DE_CANCELAR_A_ENCOMENDA["aviso_por_cancelar"],
     CANCELAMENTO_POR_CONFIRMAR: TEXTOS_DO_CANCELAMENTO["aviso_por_confirmar"],
     TIRAR_OU_MANTER: TEXTOS_DO_CARRINHO["tirar_ou_manter"],
     SEM_PEDIDOS_POR_CONCLUIR: TEXTOS_DA_CONSULTA["sem_pedidos"],

@@ -35,6 +35,8 @@
 #       resposta parada, os outros tipos e a fila por ler)
 #   +3  do KAM-463: duas para a linha dos callbacks do §9.2, e a volta de
 #       reconciliacao que falha, que nao e do §9.2. Ficam **18**
+#   +2  do KAM-433: o pagamento retido por um limite
+#   +1  do KAM-488, que nao e do §9.2: a mensagem do HND que se perdeu de vez. Ficam **21**
 #
 # Uma regra sobre uma serie que ninguem produz nunca dispara, e um alerta que
 # nunca dispara **parece cobertura** — e pior do que a sua ausencia, porque
@@ -310,6 +312,21 @@ groups:
         annotations:
           resumo: O guarda calou uma resposta do bot sem o instante do turno, e o cliente ficou sem ela.
           qual_tenant: Le-se do campo tenant_id do registo `suprimido_sem_turno` (OBS-I).
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+
+      # O HND deixou de tentar uma mensagem sua ao cliente (KAM-488): o «humano a caminho», o aviso
+      # da pausa ou o do fim do atendimento. Nos dois primeiros o assistente esta calado
+      # pelo modo, e o cliente fica sem nada (I1). A serie nasce sem etiqueta a zero e com etiqueta a 1: leva o «nasceu».
+      # A recusa da Graph e a janela fechada nao entram aqui: tem os alertas delas.
+      - alert: mensagem_ao_cliente_perdida
+        expr: 'increase(hnd_mensagem_perdida_total{motivo!=""}[15m]) > 0 or (hnd_mensagem_perdida_total{motivo!=""} > 0 unless hnd_mensagem_perdida_total{motivo!=""} offset 15m)'
+        for: 0m
+        labels:
+          severity: P2
+          componente: worker-canal
+        annotations:
+          resumo: Uma mensagem da passagem ou da pausa nao saiu, ou nao se sabe se saiu, e nao se tenta mais.
+          qual_tenant: Le-se do campo tenant_id do registo; o runbook diz que linha procurar por motivo (OBS-I).
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
 
       # ----------------------------------------------- a fila de mortos (KAM-465)

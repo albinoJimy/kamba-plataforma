@@ -140,8 +140,11 @@ KAM_050 = {
     ("reembolso_pendente", "reembolsada"): None,
 }
 
-#: O grafo inteiro: as vinte e uma.
-GRAFO = {**NUCLEO, **KAM_050}
+#: A do KAM-399 (revisao do cancelamento da encomenda): o cliente desiste de uma por pagar.
+KAM_399 = {("aguarda_pagamento", "cancelada"): None}
+
+#: O grafo inteiro: as vinte e duas.
+GRAFO = {**NUCLEO, **KAM_050, **KAM_399}
 
 #: A variavel de sessao que liga a entrega.
 GUC_DA_ENTREGA = "app.com_delivery_enabled"

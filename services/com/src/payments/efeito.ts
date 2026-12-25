@@ -81,6 +81,7 @@ import {
   transition,
   type Encomendas,
 } from "../orders/transition.ts";
+import { SQL_TRANCAR_ENCOMENDA } from "../orders/consultas.ts";
 import { fixarPrazo, prazoDoEvento } from "../reservations/consumers.ts";
 import { ATIVA, TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import {
@@ -91,6 +92,12 @@ import {
 } from "../reservations/reserve.ts";
 import { comecar, SQL_ABRIR_PREPARACAO, SQL_DESFAZER_PREPARACAO, SQL_FECHAR_PREPARACAO } from "../preparacao/index.ts";
 import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
+import {
+  acompanharPagamento,
+  SQL_ABRIR_ACOMPANHAMENTO,
+  SQL_DESFAZER_ACOMPANHAMENTO,
+  SQL_FECHAR_ACOMPANHAMENTO,
+} from "../saida/index.ts";
 
 /**
  * O `motivo` do `payment.failed` quando o valor não bate (critério 6).
@@ -218,6 +225,10 @@ export interface DependenciasDoPagamento {
   readonly preparar?: boolean;
   /** A preparação não começou, e o pagamento seguiu sem ela. */
   readonly preparacaoFalhou?: () => void;
+  /** KAM-408: uma encomenda paga com a entrega já em curso passa a `em_entrega` ou a `entregue`. */
+  readonly acompanharEntrega?: boolean;
+  /** A encomenda ficou paga e não acompanhou a entrega: a loja fecha-a no painel. */
+  readonly acompanhamentoFalhou?: () => void;
 }
 
 /** `tipo` é um dos dois eventos que pagam? */
@@ -467,6 +478,18 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
       }
     }
 
+    // KAM-408: o dinheiro à porta. A mesma regra: uma avaria aqui deixa a encomenda paga.
+    if (deps.acompanharEntrega === true) {
+      await bd.query(SQL_ABRIR_ACOMPANHAMENTO);
+      try {
+        await acompanharPagamento(e, orderId, resultado.estado.version);
+        await bd.query(SQL_FECHAR_ACOMPANHAMENTO);
+      } catch {
+        await bd.query(SQL_DESFAZER_ACOMPANHAMENTO);
+        deps.acompanhamentoFalhou?.();
+      }
+    }
+
     // **Observa-se aqui, e isso sobre-conta num `COMMIT` que falhe.** O efeito
     // corre dentro da transacção do `consumir`, e o `COMMIT` é depois dele:
     // se falhar, o atraso ficou contado para uma transição que não aconteceu.
@@ -538,6 +561,7 @@ async function aplicarReferencia(
     agora,
   };
 
+  await repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
   const reservas = { repo, agora };
@@ -675,8 +699,11 @@ async function aplicarExpiracao(
     agora,
   };
 
+  await repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
+  // O cliente cancelou (KAM-399), e a loja confirmou depois uma parte que já vinha a caminho.
+  if (String(antes["estado"]) === "cancelada") return await devolverPartes(bd, envelope.tenant_id, repo, orderId);
   if (String(antes["estado"]) !== "aguarda_pagamento") return;
 
   const libertadas = await releaseReservation({ repo, agora }, orderId, "expirada");
@@ -701,10 +728,19 @@ async function aplicarExpiracao(
   if (resultado.tipo === "erro") {
     throw new EfeitoRecusadoError("transition", resultado.erro);
   }
-  // O pedido fechou com uma parte do dinheiro na loja (KAM-403): abre-se um caso por cada uma.
+  await devolverPartes(bd, envelope.tenant_id, repo, orderId);
+}
+
+/** O pedido fechou com uma parte do dinheiro na loja (KAM-403): abre-se um caso por cada uma. */
+async function devolverPartes(
+  bd: ClienteSql,
+  tenantId: string,
+  repo: ReturnType<typeof repoBase>,
+  orderId: string,
+): Promise<void> {
   for (const parte of await repo.noTenant(SQL_PARTES_DA_EXPIRADA, [orderId])) {
     const recebido = BigInt(String(parte["recebido_minor"]));
-    await emitir(bd, envelope.tenant_id, {
+    await emitir(bd, tenantId, {
       ...EMISSOES.reembolso,
       orderId,
       payload: payloadDeReembolsoPedido(orderId, "pagamento_apos_cancelamento", recebido, String(parte["currency"])),

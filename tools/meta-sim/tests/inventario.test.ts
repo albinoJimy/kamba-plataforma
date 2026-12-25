@@ -271,8 +271,9 @@ describe("o inventario deste repositorio", () => {
     // dono pede por inteiro. Ficticios,
     // medidos com `varrer` depois da ultima edicao.
     // **221 em 58** com o KAM-406: o contacto da loja no aviso de pronta.
-    assert.equal(totalDeclarado(), 221);
-    assert.equal(INVENTARIO.length, 58);
+    // **246 em 62** com o KAM-483: o numero que o dono da para SMS, nos ensaios e na medicao. Inventados.
+    assert.equal(totalDeclarado(), 246);
+    assert.equal(INVENTARIO.length, 62);
   });
 
   it("nenhuma entrada e de uma pasta inteira", () => {

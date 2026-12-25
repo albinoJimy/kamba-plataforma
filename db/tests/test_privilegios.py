@@ -1927,7 +1927,11 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         }
-        for tabela in ("order_preparations", "order_preparation_log", "order_missing_items")
+        # KAM-399: os pedidos de cancelar uma encomenda paga seguem a mesma regra, e a entrega (KAM-408).
+        for tabela in (
+            "order_preparations", "order_preparation_log", "order_missing_items", "order_cancel_requests",
+            "order_deliveries", "order_delivery_log",
+        )
     }
 )
 
@@ -2721,6 +2725,8 @@ COLUNAS_POR_PAPEL = {
         "verificado_at",
         "confirmacao_hash",
         "confirmacao_expira_em",
+        # KAM-483 (0132): as tentativas do codigo do SMS.
+        "confirmacao_tentativas",
         "invalido_at",
         "motivo_invalido",
         "actualizado_at",
@@ -2955,6 +2961,24 @@ COLUNAS_POR_PAPEL = {
     ("kamba_app", "order_missing_items", "UPDATE"): {
         "resolucao", "resolvida_at", "resolvida_por", "escolha", "escolhida_at", "devolvida_at",
         "devolvida_por",
+    },
+    # KAM-399 (revisao do cancelamento da encomenda).
+    ("kamba_app", "order_cancel_requests", "INSERT"): {
+        "tenant_id", "order_id", "decisao", "decidido_at", "decidido_por",
+    },
+    ("kamba_app", "order_cancel_requests", "UPDATE"): {"decisao", "decidido_at", "decidido_por"},
+    # KAM-408 (revisao da saida e da entrega). As horas e a conta das falhas escreve-as o gatilho, e
+    # do registo so se acrescenta.
+    ("kamba_app", "order_deliveries", "INSERT"): {
+        "tenant_id", "order_id", "estado", "prazo_at", "recebido_por", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_deliveries", "UPDATE"): {
+        "estado", "version", "prazo_at", "motivo_falha", "recebido_por", "nova_data", "novo_periodo",
+        "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_delivery_log", "INSERT"): {
+        "tenant_id", "order_id", "version", "de", "para", "motivo_falha", "recebido_por", "nova_data",
+        "novo_periodo", "actor_kind", "actor_id",
     },
     # KAM-395 (revisao das moradas de entrega). O COM nao ve as cifras, e so liga a morada a
     # encomenda; quem a escreve e a identidade.
@@ -3685,6 +3709,11 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "order_preparations",
     "order_preparation_log",
     "order_missing_items",
+    # KAM-399: um `GRANT UPDATE (order_id)` a mais dava o pedido de uma encomenda a outra.
+    "order_cancel_requests",
+    # KAM-408: um `GRANT UPDATE (falhas)` a mais apagava a segunda falha.
+    "order_deliveries",
+    "order_delivery_log",
     # KAM-395: um `GRANT UPDATE (contact_id)` a mais dava a morada de um cliente a outro.
     "delivery_addresses",
     # KAM-475: um `GRANT UPDATE (contact_id)` a mais mandava o aviso de um cliente a outro.
@@ -4398,6 +4427,12 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.onboarding_gates_em_falta": {"kamba_app", "kamba_batch"},
     "platform.onboarding_smoke_transicao": set(),
     "platform.onboarding_transicoes": {"kamba_batch"},
+    # KAM-408 (revisao da saida e da entrega).
+    "platform.entrega_em_curso": {"kamba_app"},
+    "platform.order_deliveries_guardar": set(),
+    "platform.order_deliveries_prender_cobranca": set(),
+    "platform.order_deliveries_prender_encomenda": set(),
+    "platform.order_deliveries_registar": set(),
     "platform.order_entrega_exige_papel": set(),
     "platform.order_entrega_presa": set(),
     "platform.order_estado_exige_log": set(),

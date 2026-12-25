@@ -30,7 +30,9 @@ for _caminho in (RAIZ / "tools", RAIZ / "libs" / "py-core" / "src", RAIZ / "serv
 from k3s_staging import carrinho, consulta, jornada, pagamento, stock  # noqa: E402
 from kamba_agr.eventos import handlers  # noqa: E402
 from kamba_agr.eventos.consultas import TECTO_DA_ESPERA_S  # noqa: E402
+from kamba_agr.eventos.encomenda import ler_resposta  # noqa: E402
 from kamba_agr.validador.normalizacao import kz_display  # noqa: E402
+from kamba_agr.verticais.vendedor.textos import TEXTOS_DA_ENCOMENDA  # noqa: E402
 from kamba_agr.verticais.vendedor.textos import TEXTOS_DOS_MEIOS as TEXTOS  # noqa: E402
 
 #: O tecto, mais a volta seguinte da escada das tentativas: em `staging` foram 160 s.
@@ -119,6 +121,9 @@ class MedicaoNaBase(EncomendasDoCom):
 
     def receber(self, mensagem: dict) -> None:
         if mensagem["type"] == "text":
+            if mensagem["text"]["body"] == "quero o comprovativo":
+                self.dizer("O pedido está pago.", f"comprovativo:{self.numero()}")
+                return
             if "paguei" in mensagem["text"]["body"]:
                 self.cursor.execute(
                     "SELECT * FROM set_config('app.tenant_id', %s, false), platform.manual_declarar(%s, %s, %s, NULL)",
@@ -133,6 +138,9 @@ class MedicaoNaBase(EncomendasDoCom):
             return
         toque = mensagem["interactive"]
         prefixo, meio, *_ = [*toque[toque["type"]]["id"].split(":"), ""]
+        if prefixo == "comprovativo":
+            self.dizer(TEXTOS_DA_ENCOMENDA["pedido_nao_encontrado"] if self.de_outro else self.lida.comprovativo)
+            return
         if prefixo == "confirm":
             self.dizer(TEXTOS["qual_meio"], *(f"meio:{m}:c1" for m in self.meios))
         elif self.encomenda is None:
@@ -149,6 +157,30 @@ class MedicaoNaBase(EncomendasDoCom):
             self.dizer(TEXTOS["mudou"].format(meio=NOMES[meio]))
             self.cobrar(meio)
 
+    def passar(self, de: str, para: str, e_mais: str = "", *, colunas: str = "", causa: str = "ensaio") -> None:
+        """O que o COM faz ao evento do PAY: a encomenda e o registo dela, na mesma transaccao."""
+        self.cursor.execute(
+            "DO $$ DECLARE v platform.orders_mirror; BEGIN "
+            f"UPDATE platform.orders_mirror SET estado = '{para}', version = version + 1{colunas} "
+            f" WHERE id = '{self.encomenda['orderId']}' RETURNING * INTO v; "
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind, evento_id) "
+            f" VALUES (v.tenant_id, v.id, '{de}', '{para}', v.version, '{causa}', 'sistema', "
+            f" (SELECT max(event_id::text) FROM platform.events_outbox WHERE tenant_id = v.tenant_id AND tipo = '{causa}')); "
+            f"{e_mais} END $$")
+
+    def aviso_de_pago(self) -> str:
+        """O que o AGR diz a encomenda paga, pela leitura e pelos textos de producao (KAM-407)."""
+        self.passar("criada", "aguarda_pagamento")
+        self.passar("aguarda_pagamento", "paga",
+                    "INSERT INTO platform.events_consumed (consumer, event_id, tenant_id, agregado_tipo, agregado_id, "
+                    "agregado_seq) SELECT 'com', event_id, tenant_id, 'order', event_id::text, 1 FROM platform.events_outbox "
+                    " WHERE tenant_id = v.tenant_id AND tipo = 'payment.manual_confirmed';", causa="payment.manual_confirmed",
+                    colunas=", paga_at = now(), paga_via = 'manual_auditado'")
+        codigo, resposta = self.chamar("order-payment-reference", {"order_id": self.encomenda["orderId"]})
+        self.assertEqual(codigo, 200, resposta)
+        self.lida = ler_resposta(resposta["valor"], self.encomenda["orderId"], comprovativo=True)
+        return handlers.texto_do_pagamento(self.lida)
+
     # ------------------------------------------------------------ o que o guiao ve
 
     def sql(self, texto: str) -> list[list[str]]:
@@ -156,7 +188,7 @@ class MedicaoNaBase(EncomendasDoCom):
             self.cursor.execute(instrucao.replace("%", "%%"))
         linhas = [["" if v is None else str(v) for v in x] for x in self.cursor.fetchall()]
         if "q:confirmar" in texto and linhas and linhas[0][0] == "confirma":
-            self.por_evento(handlers.TEXTO_DO_PAGO.format(numero_publico=self.numero(), valor=kz_display(self.total)))
+            self.por_evento(self.aviso_de_pago())
         return linhas
 
     def numero(self) -> str:
@@ -187,6 +219,7 @@ class MedicaoNaBase(EncomendasDoCom):
 
             def enviar(self, mensagem: dict) -> None:
                 self.escritas.append(ensaio.um("SELECT clock_timestamp()"))
+                ensaio.de_outro = self is not clientes[0]
                 ensaio.receber(mensagem)
 
             def exigir_saida(self, _rotulo: str) -> None: ...
@@ -214,7 +247,8 @@ class TestMedicaoDoPagamento(MedicaoNaBase):
         self.medir()
         self.assertTrue(all(self.passos.values()), self.passos)
         self.assertLessEqual({"um so meio", "a pergunta", "em numerario", "mudar de meio", "o meio desligado",
-                              "o dono confirma", "o aviso de pago", "reposicao"}, set(self.passos))
+                              "o dono confirma", "o aviso de pago", "o comprovativo no aviso",
+                              "o comprovativo outra vez", "o comprovativo de outra pessoa", "reposicao"}, set(self.passos))
         self.assertEqual((self.do_numerario()["valor"], self.do_numerario()["daLoja"]), (False, False))
         self.cursor.execute("SELECT metodo, estado FROM platform.payment_charges WHERE tenant_id = %s ORDER BY tentativa",
                             (self.tenant,))

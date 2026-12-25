@@ -104,7 +104,7 @@ export type TratarDoEspelho = (jobId: string, carga: Readonly<Record<string, unk
 export function criarConsumidorDoEspelho(
   url: string,
   tratar: TratarDoEspelho,
-  aoFalhar?: (jobId: string, tentativas: number, erro: Error) => void,
+  aoFalhar?: (jobId: string, tentativas: number, erro: Error, tenantId?: string) => void,
 ): { fechar(): Promise<void> } {
   const ligacao = new Redis({ ...opcoesDaUrl(url), ...LIGACAO_QUE_ESPERA });
   ligacao.on("error", () => {});
@@ -115,7 +115,10 @@ export function criarConsumidorDoEspelho(
   );
   trabalhador.on("error", () => {});
   if (aoFalhar !== undefined) {
-    trabalhador.on("failed", (job, erro) => aoFalhar(job?.id ?? "", job?.attemptsMade ?? 0, erro));
+    trabalhador.on("failed", (job, erro) => {
+      const t: unknown = (job?.data as { tenant_id?: unknown } | undefined)?.tenant_id;
+      aoFalhar(job?.id ?? "", job?.attemptsMade ?? 0, erro, typeof t === "string" ? t : undefined);
+    });
   }
   return {
     async fechar() {

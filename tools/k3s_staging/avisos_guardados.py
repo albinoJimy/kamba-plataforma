@@ -8,7 +8,8 @@ de levantamento activo, que a `levantamento` deixa.
    guardados;
 3. o colega recebe no Chatwoot uma nota privada com o pedido pronto, e o painel mostra o cliente por avisar;
 4. o colega resolve a conversa no Chatwoot: sem o cliente escrever, sai **uma so mensagem**, a de pronta com a morada; os
-   passos que ela substitui calam-se, com o motivo escrito, e o painel deixa de o mostrar por avisar.
+   passos que ela substitui calam-se, com o motivo escrito, e o painel deixa de o mostrar por avisar. Com a
+   `KAMBA_COMPROVATIVO_DA_VENDA` (KAM-407), o aviso de pago sai tambem, porque leva o comprovativo.
 
 **Limites.** Quem resolve e o `rails runner` no Pod do Chatwoot, e nao uma pessoa no ecra dele: o aviso ao HND sai pelo
 caminho normal do Chatwoot. Nao se mede a volta pelo dono, por `/bot`, pelo «Continuar» nem pelo prazo da pausa, que os
@@ -122,11 +123,16 @@ def a_volta(cliente, encomenda, numero, passagem, morada):
     avisado("o aviso na volta", cliente, desde, "pronto para levantar", numero, morada)
     esperar(lambda: "guardado" not in [e for e, _, _ in guardados(encomenda).values()], 60)
     vistos = guardados(encomenda)
-    exigir("os outros calam-se", vistos["order.preparation_changed"][0] == "enviado" and
-           all(e == "calado" for t, (e, _, _) in vistos.items() if t != "order.preparation_changed"),
+    # KAM-407: nenhum outro aviso leva o comprovativo, e por isso o de pago nao se cala com o de pronta.
+    saem = {"order.preparation_changed"}
+    if set(flags_dos_pods("KAMBA_COMPROVATIVO_DA_VENDA")) == {"ligada"}:
+        saem.add("order.paid")
+        exigir("o comprovativo na volta", len(saida_com(cliente, "Comprovativo do pedido " + numero, desde)) == 1,
+               "o aviso de pago perdeu-se com o de pronta")
+    exigir("os outros calam-se", all(e == ("enviado" if t in saem else "calado") for t, (e, _, _) in vistos.items()),
            "um passo antigo ficou por dar, ou saiu tambem", avisos=vistos)
     saiu = ao_cliente(cliente, desde)
-    exigir("uma so mensagem", saiu[0] == 1, "o cliente recebeu mais do que o estado de agora", respostas=saiu[0])
+    exigir("uma so mensagem", saiu[0] == len(saem), "o cliente recebeu mais do que o estado de agora", respostas=saiu[0])
     exigir("ja avisado no painel", not por_avisar(encomenda), "a encomenda ainda o da por avisar", order_id=encomenda)
 
 

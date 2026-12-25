@@ -3,10 +3,10 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-353** — os desvios do cliente (`specs/EPIC-02_Canais_WhatsApp_Handoff.md`) |
-| Alertas | `resposta_com_janela_fechada` (P3), `envio_desistido_pela_graph` (P2), `resposta_suprimida_sem_turno` (P2), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml) |
+| Alertas | `resposta_com_janela_fechada` (P3), `envio_desistido_pela_graph` (P2), `resposta_suprimida_sem_turno` (P2), `mensagem_ao_cliente_perdida` (P2, KAM-488), em [`../../infra/compose/prometheus/regras/kamba.yml`](../../infra/compose/prometheus/regras/kamba.yml) |
 | Estado | **Proposta.** As severidades e as janelas são *proposta*; nenhum ensaio do procedimento |
 
-Os três alertas dizem a mesma coisa de três sítios: uma mensagem ao cliente não saiu, e
+Os quatro alertas dizem a mesma coisa de quatro sítios: uma mensagem ao cliente não saiu, e
 ele pode ter ficado sem saída útil (invariante I1) ou sem substituta (I3). As métricas
 vêm do `/metrics` dos processos do `worker-canal` que enviam: o consumidor `outbound` (as
 respostas do AGR, `job` `consumidor`), a entrada (os avisos do gate, `job` `entrada`) e o
@@ -70,7 +70,50 @@ reenvies à mão**, mesmo que a linha diga `queued` sem `wamid`.
 3. **Não reinicies o consumidor antes disso.** A marca vive na memória dele, e sem ela uma
    reentrega envia a mensagem outra vez.
 
-## 5. O que este runbook não cobre
+## 5. `mensagem_ao_cliente_perdida`
+
+Uma mensagem do HND não saiu, ou não se sabe se saiu, e não se tenta mais (KAM-488). É o «humano a caminho», o aviso
+de uma pausa ou o do fim do atendimento. Nos dois primeiros o assistente está calado pelo modo, e o cliente pode não
+ter recebido nada. No do fim o assistente já responde.
+
+1. Vê o `motivo` e procura a linha dele no registo do HND. Todas levam o `tenant_id`.
+
+   | `motivo` | O que aconteceu | Linha no registo |
+   |---|---|---|
+   | `esgotada` | O envio falhou em todas as tentativas, ou o processo morreu a meio vezes demais | `mensagem_esgotada`. O erro está em `espelho_tentativa_falhou` (na fila) ou na linha acabada em `_falhou` (sem fila) |
+   | `sem_credencial` | O canal não tem ligação, não tem *token* no cofre, ou a chave que o abre está errada. **Nenhuma mensagem dele sai** | a linha acabada em `_falhou`, ou `mensagem_repetida_recusada` |
+   | `recusada` | O nosso limite por minuto, um contacto sem destinatário, ou a conversa sem canal | a linha acabada em `_nao_saiu`, ou `mensagem_repetida_recusada`, ou `mensagem_ilegivel` |
+   | `por_confirmar` | A linha ficou `queued` sem `wamid`: pode ter saído ou não | `mensagem_repetida_por_confirmar` |
+
+   O princípio do nome diz a mensagem: `mensagem_da_passagem`, `aviso_da_abuso`, `aviso_da_degradacao` ou `aviso_do_fim`.
+   A classe `sem_ligacao_a_base` aponta para a base ou para o nó.
+
+2. Chega à conversa. Para o «humano a caminho», corre isto como `kamba_batch`, com o *tenant* do registo. Com a
+   `kamba_app` sem *tenant* a RLS devolve zero linhas, e isso não quer dizer que não haja nada.
+
+   ```sql
+   SELECT h.handoff_id, h.conversation_id, h.status, h.opened_at
+     FROM platform.handoffs h
+    WHERE h.tenant_id = :tenant
+      AND h.status = 'waiting'
+      AND h.opened_at > now() - interval '1 day'
+      AND NOT EXISTS (SELECT 1 FROM platform.outbound_messages o
+                       WHERE o.tenant_id = h.tenant_id
+                         AND o.idempotency_key = 'hnd:' || h.handoff_id || ':msg'
+                         AND o.wamid IS NOT NULL);
+   ```
+
+   Traz também as que não saíram pela janela fechada. As mensagens de pausa e de fim não aparecem aqui: procura em
+   `platform.outbound_messages` a chave que começa por `hnd:abuso:`, por `hnd:degradado:`, ou que acaba em `:fim`. Se nem
+   a linha se gravou, só o registo o diz.
+
+3. Corrige a causa primeiro. Com `sem_credencial`, a resposta de um colega sai pelo mesmo canal e também falha.
+4. Avisa a loja, conforme a mensagem. No «humano a caminho», um colega responde no Chatwoot e o cliente recebe. Numa
+   pausa, ninguém foi chamado e a conversa pode não existir lá: a loja contacta o cliente. No fim do atendimento não há
+   nada a fazer.
+5. **Não reenvies a mensagem à mão**: uma linha `queued` sem `wamid` pode já ter saído (§4).
+
+## 6. O que este runbook não cobre
 
 As outras supressões do guarda (`modo`, `actividade_humana`, `opt_out`) têm substituta por
 construção: o «humano a caminho», o aviso de pausa, a confirmação do «PARAR», ou a própria

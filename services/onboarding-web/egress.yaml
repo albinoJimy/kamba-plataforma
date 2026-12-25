@@ -5,8 +5,9 @@
 # de FQDN). `make supply-chain` falha se o ficheiro faltar, se `por_omissao`
 # deixar de ser `negar`, ou se um destino nao tiver nome (`*`, IP, CIDR).
 #
-# Hoje o servico e o esqueleto do KAM-001 (`/healthz`) e nao abre ligacao
-# nenhuma para fora.
+# Desde o KAM-483 sai para o fornecedor de SMS, com o codigo do registo e o do
+# numero para avisos, pelo `proxy-saida` e **so em `staging`** (`so_em`): em
+# `prod` o envio esta desligado, e a allowlist de la recusa-o.
 #
 # Cada destino: `fqdn`, `porta`, `protocolo`, `razao` e `ticket` (KAM-NNN).
 # Ligacoes a outros servicos da pilha (base de dados, fila) nao sao saidas: sao
@@ -15,4 +16,10 @@
 version: 1
 servico: onboarding-web
 por_omissao: negar
-destinos: []
+destinos:
+  - fqdn: smsapi.sudomakes.com
+    porta: 443
+    protocolo: https
+    razao: "O codigo por SMS, pela Kassala (SudoMakes), so para os numeros autorizados de staging"
+    ticket: KAM-483
+    so_em: staging

@@ -352,6 +352,7 @@ class ConsumidorDeEventos:
         meios: bool = False,
         revisao: bool = False,
         incompletos: bool = False,
+        comprovativo: bool = False,
         ha_outro_meio: Callable[[str, LeituraDaEncomenda], bool] | None = None,
         hnd: Any | None = None,
         nota: Callable[..., bool] | None = None,
@@ -371,6 +372,9 @@ class ConsumidorDeEventos:
         # `ha_outro_meio` diz se o «Outro meio» tem para onde ir, e um `False` por engano so tira o botao.
         self._incompletos = incompletos
         self._ha_outro_meio = ha_outro_meio
+        # KAM-407: com a `KAMBA_COMPROVATIVO_DA_VENDA`, o aviso de pago leva o comprovativo. **Vai com
+        # ele e nao a parte**: herda a chave, as retentativas, a fila de mortos e os guardados.
+        self._comprovativo = comprovativo
         self._por_par: Mapping[tuple[str, int], tuple[Consumidor, ...]] = {}
         self._versoes: Mapping[str, frozenset[int]] = {}
         self._trancas = trancas
@@ -709,7 +713,7 @@ class ConsumidorDeEventos:
         """Consome o evento para **um** consumidor, sob a tranca se houver conversa."""
         if guardados.e_dos_guardados(envelope.tipo):
             return await self._dos_guardados(consumidor, envelope, entrega)
-        if handlers.DESTINATARIO_DONO in consumidor.notifica:
+        if handlers.DESTINATARIO_DONO in consumidor.notifica and handlers.interessa_ao_dono(envelope):
             # KAM-434: o aviso fica escrito antes de se tentar, e nada o perde a meio.
             try:
                 await _ate_ao_fim(
@@ -807,7 +811,8 @@ class ConsumidorDeEventos:
         return (
             handlers.e_de_referencia(tipo)
             or handlers.e_da_preparacao(tipo)
-            or (self._meios and tipo in handlers.TIPOS_DO_PAGAMENTO)
+            or tipo == handlers.TIPO_DA_ENTREGA
+            or ((self._meios or self._comprovativo) and tipo in handlers.TIPOS_DO_PAGAMENTO)
             or ((self._revisao or self._incompletos) and tipo in handlers.TIPOS_A_REFAZER)
             or (self._incompletos and tipo in handlers.TIPOS_POR_CONCLUIR)
         )
@@ -1313,7 +1318,7 @@ class ConsumidorDeEventos:
                 # KAM-343: um cancelamento que nao fala com o cliente tambem nao interrompe o colega
                 # (o do proprio dono, por exemplo), e por isso nao se guarda.
                 # KAM-434: quem tem a palavra na conversa do cliente nao cala o aviso ao dono.
-                if handlers.DESTINATARIO_DONO in consumidor.notifica:
+                if handlers.DESTINATARIO_DONO in consumidor.notifica and handlers.interessa_ao_dono(envelope):
                     avisar_o_dono(_bd)
                 return
             accoes = handlers.accoes_de(

@@ -25,12 +25,16 @@ import type { LeitorDoCanal } from "./canal.ts";
 import type { Comercio } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
 import type { DevolucoesDoPainel } from "./devolucoes.ts";
+import type { LeitorDoDia } from "./dia.ts";
 import type { FichaDoPainel } from "./ficha.ts";
 import { Idempotencia, type Deduplicacao } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import { cabecalhos } from "./pagina.ts";
+import type { PagamentoDoPainel } from "./pagamento.ts";
 import type { PontosDoPainel } from "./pontos.ts";
 import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
+import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
+import type { CancelamentosDoPainel } from "./cancelamento.ts";
 import type { PreparacaoDoPainel } from "./preparacao.ts";
 import type { EncerramentoDoPainel, OpcoesDaTroca, TesteDoPainel } from "./rotas_conta.ts";
 import type { OpcoesDaConversa, OpcoesDaFoto } from "./rotas_conversa.ts";
@@ -83,12 +87,20 @@ export interface OpcoesDoPainel {
   readonly devolucoes?: DevolucoesDoPainel | undefined;
   /** KAM-406: a preparação das encomendas. Ausente com a flag desligada, e as duas rotas dão 404. */
   readonly preparacao?: PreparacaoDoPainel | undefined;
+  /** KAM-399: os pedidos de cancelamento. Ausente com a flag desligada: a rota dá 404 e nada se mostra. */
+  readonly cancelamentos?: CancelamentosDoPainel | undefined;
+  /** KAM-410: o painel do dia. Ausente com a flag desligada, e a rota dá 404. */
+  readonly dia?: LeitorDoDia | undefined;
+  /** KAM-410: confirmar um pagamento no painel. Ausente com a flag desligada, e as duas rotas dão 404. */
+  readonly pagamento?: PagamentoDoPainel | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e a rota dá 404. */
   readonly ficha?: FichaDoPainel | undefined;
   /** KAM-434: os avisos ao dono por receber. Ausente com a flag desligada, e a página não os diz. */
   readonly avisosAoDono?: LeitorDosAvisosAoDono | undefined;
   /** KAM-433: quem dá a segunda confirmação. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly segundaPessoa?: SegundaPessoaDoPainel | undefined;
+  /** KAM-483: o número por onde o dono recebe SMS. Ausente com a flag desligada, e as quatro rotas dão 404. */
+  readonly avisosPorSms?: OpcoesDosAvisosPorSms | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**

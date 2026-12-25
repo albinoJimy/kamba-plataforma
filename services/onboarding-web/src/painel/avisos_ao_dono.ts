@@ -80,6 +80,8 @@ const NOMES_DOS_AVISOS: Readonly<Record<string, string>> = {
   "payment.confirmed": "Pagamento confirmado",
   "payment.manual_confirmed": "Pagamento confirmado",
   "stock.low": "Stock baixo",
+  "order.cancelled": "Encomenda cancelada pelo cliente",
+  "order.exception": "Pedido de cancelamento",
 };
 
 function lista(avisos: readonly AvisoAoDono[]): string {

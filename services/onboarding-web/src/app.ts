@@ -34,6 +34,7 @@
  * de fora.
  */
 
+import { SmsError } from "@kamba/core-ts/sms";
 import { Hono } from "hono";
 import { healthz } from "@kamba/core-ts";
 import type { Logger } from "@kamba/core-ts/logger";
@@ -59,6 +60,11 @@ export function createApp(
   // `stderr`, sem passar pelo *logger* (KAM-068, `docs/logs.md` §3.3). Sai o
   // código e a classe, e a resposta não diz o que falhou.
   app.onError((erro, c) => {
+    // O fornecedor de SMS recusou, ou não respondeu: é tentar mais tarde, e não um defeito.
+    if (erro instanceof SmsError) {
+      log?.info({ outcome: "sms_indisponivel", error_code: erro.codigo.toLowerCase() });
+      return c.json({ erro: "indisponivel" }, 503);
+    }
     log?.excepcao(erro, "tratador_falhou");
     return c.json({ error: "internal" }, 500);
   });

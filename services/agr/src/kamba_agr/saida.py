@@ -135,6 +135,10 @@ TITULOS: Final = {
     "dados:apagar:nao": "Não apagar",
     # KAM-388, *proposta*: o `BOTAO_OUTRO_PRODUTO`.
     "art:outro": "Outro produto",
+    # KAM-383, *proposta*: as `OPCAO_*` de baixo.
+    "menu:comprar": "Comprar produtos",
+    "menu:procurar": "Procurar um produto",
+    "menu:ver": "Ver o menu",
     "menu:pedido": "O meu pedido",
     "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
@@ -234,6 +238,12 @@ PREFIXO_DE_COMPRAR: Final = "art:comprar:"
 PREFIXO_DE_DETALHES: Final = "art:detalhes:"
 BOTAO_OUTRO_PRODUTO: Final = "art:outro"
 
+#: KAM-383, *proposta*. As opcoes que so o menu de entrada tem, e o botao que o abre. As outras do
+#: menu sao as do modo degradado (`degradado/textos.py`).
+OPCAO_COMPRAR: Final = "menu:comprar"
+OPCAO_PROCURAR: Final = "menu:procurar"
+OPCAO_VER_O_MENU: Final = "menu:ver"
+
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. Titulo aprovado a 2026-12-24.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
@@ -252,6 +262,10 @@ TITULO_DE_OUTRO_MEIO: Final = "Outro meio"
 #: botao, com titulo, desde o KAM-403.
 PREFIXO_DE_PAGO: Final = "pago:"
 TITULO_DE_PAGO: Final = "Já paguei"
+
+#: KAM-407, *proposta*. Volta a mostrar o comprovativo de um pedido pago, com o numero dele no `id`.
+PREFIXO_DO_COMPROVATIVO: Final = "comprovativo:"
+TITULO_DO_COMPROVATIVO: Final = "Ver comprovativo"
 
 #: KAM-400. Os meios de pagamento, pela ordem do COM (`services/com/src/meios/index.ts`), com o
 #: titulo de cada um, aprovados a 2026-12-24.
@@ -298,6 +312,18 @@ TITULO_DA_SAIDA: Final = {
     "pedir_reembolso": "Pedir reembolso",
 }
 
+#: KAM-408. O novo dia de uma entrega que falhou: `dia:{numero}:{AAAA-MM-DD}:{periodo}`. As partes do
+#: dia sao as do COM (`services/com/src/saida/contrato.ts`), e so valem tocadas. *Proposta*.
+PREFIXO_DO_NOVO_DIA: Final = "dia:"
+TITULO_DO_PERIODO: Final = {"manha": "de manhã", "tarde": "à tarde", "noite": "à noite"}
+_DIAS_CURTOS: Final = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+
+#: KAM-399. Cancelar uma encomenda, com o numero publico dela: `desistir:{numero}` abre a pergunta,
+#: e so o `desistir:sim:{numero}` a cancela. Nao comecam por `cancelar`, que e o id do carrinho.
+#: Titulos *proposta* ao fundador (os dois ultimos sao os do ticket).
+PREFIXO_DE_DESISTIR: Final = "desistir:"
+PREFIXO_DO_SIM: Final = "desistir:sim:"
+PREFIXO_DE_MANTER_ENCOMENDA: Final = "desistir:nao:"
 
 #: KAM-394. As respostas as perguntas sobre os dados do cliente. O id nunca leva o valor.
 #: Titulos *proposta* ao fundador.
@@ -317,10 +343,28 @@ def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | Non
     return (meio, referencia) if meio in MEIOS_DE_PAGAMENTO and referencia else None
 
 
+def dia_do_id(identificador: str) -> tuple[str, str, str] | None:
+    """`(numero publico, dia, periodo)` de um `dia:` nosso, ou `None`."""
+    partes = identificador.removeprefix(PREFIXO_DO_NOVO_DIA).split(":")
+    if not identificador.startswith(PREFIXO_DO_NOVO_DIA) or len(partes) != 3:
+        return None
+    numero, dia, periodo = partes
+    if not re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{8}", numero) or periodo not in TITULO_DO_PERIODO:
+        return None
+    try:
+        return (numero, dia, periodo) if datetime.date.fromisoformat(dia).isoformat() == dia else None
+    except ValueError:
+        return None
+
+
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
 TITULOS_POR_PREFIXO: Final = {
+    # KAM-399, *proposta*. O mais comprido primeiro.
+    PREFIXO_DO_SIM: "Sim, cancelar",
+    PREFIXO_DE_MANTER_ENCOMENDA: "Manter encomenda",
+    PREFIXO_DE_DESISTIR: "Cancelar pedido",
     # KAM-388, *proposta*: o `PREFIXO_DE_COMPRAR` e o `PREFIXO_DE_DETALHES`.
     "art:comprar:": "Comprar",
     "art:detalhes:": "Ver detalhes",
@@ -382,6 +426,7 @@ def titulo_do_botao(identificador: str) -> str:
         (PREFIXO_DO_RESTO, TITULO_DO_RESTO),
         (PREFIXO_DE_OUTRO_MEIO, TITULO_DE_OUTRO_MEIO),
         (PREFIXO_DE_PAGO, TITULO_DE_PAGO),
+        (PREFIXO_DO_COMPROVATIVO, TITULO_DO_COMPROVATIVO),
     ):
         if identificador.startswith(prefixo) and len(identificador) > len(prefixo):
             return do_pagamento
@@ -399,6 +444,9 @@ def titulo_do_botao(identificador: str) -> str:
         saida = identificador[len(PREFIXO_DA_FALTA) :].partition(":")[0]
         if saida in TITULO_DA_SAIDA:
             return TITULO_DA_SAIDA[saida]
+    if (novo_dia := dia_do_id(identificador)) is not None:
+        data = datetime.date.fromisoformat(novo_dia[1])
+        return f"{_DIAS_CURTOS[data.weekday()]}, {data:%d/%m}, {TITULO_DO_PERIODO[novo_dia[2]]}"
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A

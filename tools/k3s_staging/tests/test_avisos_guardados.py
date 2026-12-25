@@ -12,7 +12,7 @@ from unittest import mock
 from k3s_staging import aplicar, avisos_guardados, carrinho, consulta, conversa, jornada, pagamento, preparacao, stock
 from k3s_staging.tests import test_preparacao as base
 
-PAGO, PASSO = "payment.manual_confirmed", "order.preparation_changed"
+PAGO, PASSO = "order.paid", "order.preparation_changed"
 
 
 class TestGuiao(unittest.TestCase):
@@ -36,8 +36,9 @@ class TestGuiao(unittest.TestCase):
 class No(base.No):
     """O no falso da `preparacao`, com o colega: o que nao sai fica em `guardados` ate ele resolver."""
 
-    def __init__(self, defeito: str = "", *, flag: str = "1") -> None:
+    def __init__(self, defeito: str = "", *, flag: str = "1", comprovativo: str = "") -> None:
         super().__init__(defeito, flag=flag)
+        self.comprovativo = comprovativo
         self.modo, self.guardados, self.notas, self.apagadas = "bot", {}, 0, []
 
     def guardar(self, tipo: str) -> None:
@@ -73,12 +74,15 @@ class No(base.No):
 
     def resolver(self, numero: str) -> None:
         self.modo = "bot"
+        sai_o_de_pago = self.comprovativo == "ligada" and self.defeito != "sem o comprovativo"
+        if sai_o_de_pago:
+            self.saidas.append(f"Recebemos o seu pagamento. Comprovativo do pedido {numero}")
         if self.defeito != "nao sai na volta":
             self.saidas.append(f"O seu pedido está pronto para levantar. Pedido: {numero} Morada: {base.MORADA}")
         if self.defeito == "saem os dois":
             self.saidas.append("O pedido foi pago.")
         for tipo, guardado in self.guardados.items():
-            guardado[:2] = ["enviado", "conversa_voltou"] if tipo == PASSO else ["calado", "substituido"]
+            guardado[:2] = ["enviado", "conversa_voltou"] if tipo == PASSO or sai_o_de_pago else ["calado", "substituido"]
         if self.defeito == "um por dar":
             self.guardados[PAGO][0] = "guardado"
 
@@ -123,7 +127,7 @@ class No(base.No):
                   "emitir": lambda passo, ok, **_: self.emitidos.__setitem__(passo, bool(ok))}
         exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO  # noqa: S102 - o guiao e nosso
              + preparacao.MEDICAO + avisos_guardados.MEDICAO, espaco)
-        espaco.update(no_com=self.com, flag_do_pod=lambda *_: self.flag)
+        espaco.update(no_com=self.com, flag_do_pod=lambda *_: self.flag, flags_dos_pods=lambda _flag: [self.comprovativo])
         try:
             espaco["medir_os_avisos_guardados"]()
         except base.Falhou:
@@ -154,6 +158,13 @@ class TestMedicao(unittest.TestCase):
                 no = No(defeito)
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo], no.emitidos)
+
+    def test_com_o_comprovativo_o_de_pago_tambem_sai(self) -> None:
+        no = No(comprovativo="ligada")
+        self.assertTrue(no.correr(), no.emitidos)
+        no = No("sem o comprovativo", comprovativo="ligada")
+        self.assertFalse(no.correr())
+        self.assertFalse(no.emitidos["o comprovativo na volta"], no.emitidos)
 
     def test_uma_mensagem_travada_a_tempo_nao_reprova(self) -> None:
         """Os dados para pagar que ja iam a sair quando o colega entrou: a linha existe e o cliente nao os recebe."""
