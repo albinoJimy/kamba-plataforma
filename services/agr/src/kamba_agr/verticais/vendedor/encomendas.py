@@ -512,6 +512,7 @@ def payment_resume(deps: Dependencias):
         from ...eventos.handlers import (
             ESTADO_A_PAGAR,
             _ainda_paga,
+            botao_de_paguei,
             texto_da_referencia,
             texto_das_instrucoes,
         )
@@ -546,7 +547,10 @@ def payment_resume(deps: Dependencias):
                 texto, _ = texto_da_referencia(leitura.cobranca, leitura.lido_em)
         except Exception:  # noqa: BLE001 — o COM em baixo, ou uma cobranca que nao se escreve
             return _com_colega(indisponivel)
-        return _resposta_estatica(texto)
+        resposta = _resposta_estatica(texto)
+        if deps.comprovativo_de_transferencia:
+            resposta["draft"]["botoes"] = botao_de_paguei(leitura.cobranca)
+        return resposta
 
     return no
 

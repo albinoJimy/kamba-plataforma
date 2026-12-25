@@ -243,7 +243,7 @@ SQL_DESFECHOS: Final = (
     "AND d.charge_id = m.charge_id AND d.decisao = 'exige_segunda' AND d.actor_contact_id = %s "
     "AND d.criado_at < m.criado_at) "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations s WHERE s.tenant_id = m.tenant_id "
-    "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at) "
+    "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at) "
     f"{POR_DIZER_AO_DONO}"
     "ORDER BY m.criado_at, m.id LIMIT 10"
 )

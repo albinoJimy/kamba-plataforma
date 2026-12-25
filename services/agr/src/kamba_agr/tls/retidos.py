@@ -43,7 +43,7 @@ SQL_DECIDIDOS: Final = (
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
     "WHERE m.tenant_id = %s AND m.criado_at > %s AND m.canal_msg_id LIKE 'retido:%%' "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations s WHERE s.tenant_id = m.tenant_id "
-    "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at) "
+    "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at) "
     f"{sp.POR_DIZER_AO_DONO}"
     "ORDER BY m.criado_at, m.id LIMIT 10"
 )

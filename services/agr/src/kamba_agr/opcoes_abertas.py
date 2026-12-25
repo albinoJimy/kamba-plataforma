@@ -8,6 +8,7 @@ Le-se dela, e nao de um campo do *checkpoint*, por estas razoes:
 * so conta uma resposta com `entregue_at`: uma lista que nao saiu nao foi vista, e uma resposta
   escrita nao se pode ligar a ela. Se a ultima esta por entregar, nao ha nenhuma: a de antes
   tambem ja nao e «essa»;
+* as instrucoes de pagamento (KAM-402) saltam-se: o «Já paguei» delas nao fecha uma lista;
 * a resposta a uma imagem (KAM-384) salta-se: quem manda uma foto a meio de uma lista e depois
   escreve «o segundo» responde a lista, e nao aos dois botoes da imagem;
 * o turno que se repete nao le a resposta que ele proprio deu (a chave leva o `turn_id`).
@@ -21,7 +22,7 @@ from typing import Any, Final
 from kamba_core import tenant_guard
 
 from .escolhas import Aberta, aberta_de
-from .saida import BOTAO_PROCURAR
+from .saida import BOTAO_PROCURAR, PREFIXO_DE_PAGUEI, PREFIXO_DO_ANEXO
 
 #: Vai pelo indice `agent_replies_conversa_idx (tenant_id, conversation_id, criado_at)`.
 SQL_OPCOES_ABERTAS: Final = (
@@ -31,6 +32,8 @@ SQL_OPCOES_ABERTAS: Final = (
     "AND template_nome IS NULL "
     "AND (jsonb_array_length(botoes) > 0 OR lista IS NOT NULL) "
     f"AND NOT botoes @> '[{{\"id\": \"{BOTAO_PROCURAR}\"}}]'::jsonb "
+    f"AND NOT starts_with(coalesce(botoes->0->>'id', ''), '{PREFIXO_DE_PAGUEI}') "
+    f"AND NOT starts_with(coalesce(botoes->0->>'id', ''), '{PREFIXO_DO_ANEXO}') "
     "AND NOT starts_with(chave, %s) "
     "ORDER BY criado_at DESC LIMIT 1"
 )

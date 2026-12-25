@@ -131,7 +131,7 @@ class EncomendaFixa:
 def monta(
     servidor, *, encomendas, outbound=None, hnd=None, contactos=None, pagamento_depois_do_registo=False, meios=False,
     revisao=False, incompletos=False, ha_outro_meio=None, passagens=None, nota=None, tabela=None,
-    agora=1_793_000_000.0, comprovativo=False,
+    agora=1_793_000_000.0, comprovativo=False, ja_paguei=False,
 ) -> ConsumidorDeEventos:
     """O consumidor do Vendedor real, sobre a base falsa do `base_de_eventos.py`."""
     return ConsumidorDeEventos(
@@ -153,6 +153,7 @@ def monta(
         revisao=revisao,
         incompletos=incompletos,
         comprovativo=comprovativo,
+        ja_paguei=ja_paguei,
         ha_outro_meio=ha_outro_meio,
         hnd=passagens,
         nota=nota,
@@ -745,6 +746,16 @@ class TestCobrancaManual(unittest.TestCase):
         # Sem *template* das instrucoes: os parametros de Entidade + Referencia nao vao, e so sai na janela.
         self.assertEqual(notificacao.parametros, ())
         self.assertTrue(notificacao.so_na_janela)
+
+    def test_com_a_flag_leva_o_ja_paguei_desta_cobranca(self) -> None:
+        """KAM-402. Desligada, a mensagem sai sem botao nenhum."""
+        for ligada, esperado in ((True, (f"paguei:{COBRANCA}",)), (False, ())):
+            outbound = OutboundEspiao()
+            consumidor = monta(
+                com_conversa(), encomendas=EncomendaFixa(leitura_manual()), outbound=outbound, ja_paguei=ligada
+            )
+            asyncio.run(consumidor.entregar(corpo(envelope_manual())))
+            self.assertEqual(outbound.chamadas[0]["notificacao"].botoes, esperado)
 
     def test_a_referencia_proxypay_continua_igual_e_sai_tambem_por_template(self) -> None:
         servidor = com_conversa()

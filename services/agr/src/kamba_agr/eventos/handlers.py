@@ -154,7 +154,7 @@ from .envelope import Envelope
 from ..encomenda_expirada import EXPIRADA
 from .. import pagamento_por_concluir
 from ..escolhas import Opcao
-from ..saida import PREFIXO_DE_REFAZER, titulo_do_botao
+from ..saida import PREFIXO_DE_PAGUEI, PREFIXO_DE_REFAZER, titulo_do_botao
 from .notificacao import Notificacao
 
 if TYPE_CHECKING:  # o `encomenda.py` importa este modulo
@@ -742,6 +742,7 @@ def accoes_de(
     encomenda: LeituraDaEncomenda | None = None,
     outro_meio: bool = False,
     refaz: bool = True,
+    ja_paguei: bool = False,
 ) -> AccoesDoEvento:
     """O que **esta subscricao** faz com este evento, com a conversa ja lida.
 
@@ -784,6 +785,7 @@ def accoes_de(
             contact_id=contact_id,
             conversation_id=conversation_id,
             dono_por=dono_por,
+            ja_paguei=ja_paguei,
         )
     if e_da_preparacao(envelope.tipo):
         return _accoes_da_preparacao(
@@ -869,6 +871,12 @@ TEXTO_DE_ABERTURA: Final = (
 TEXTO_DO_PRAZO: Final = "Pode pagar até:"
 #: A linha do valor da cobranca manual (KAM-318): o valor exacto a transferir.
 TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
+#: KAM-402, *proposta*. O IBAN sozinho na linha e sem espacos: copia-se para a app do banco.
+TEXTO_DOS_DADOS_BANCARIOS: Final = (
+    "Pague o pedido {numero_publico} por transferência para esta conta:\n"
+    "Banco: {banco}\nTitular: {titular}\nIBAN:\n{iban}\n"
+    "Referência da transferência: {numero_publico}"
+)
 
 #: KAM-400. O `metodo` de uma cobranca em numerario, e os textos dela, aprovados a 2026-12-24.
 METODO_EM_NUMERARIO: Final = "cod"
@@ -1246,23 +1254,39 @@ def texto_das_instrucoes(
     As instrucoes sao as da conta, escritas no onboarding, e citam numeros (a
     conta, o IBAN) que nao sao *facts* da cobranca. Uma conta sem instrucoes
     recusa, como a referencia sem entidade: um texto vazio nao ensina a pagar.
+
+    Com os dados bancarios do painel (KAM-402), a mensagem e feita deles, com a referencia do pedido.
     """
     from ..validador.normalizacao import kz_display
     from ..validador.render import datahora_display
 
     if cobranca.metodo == METODO_EM_NUMERARIO:
         return texto_do_numerario(cobranca, numero_publico, meio)
-    instrucoes = (cobranca.instrucoes or "").strip()
-    if not instrucoes:
-        raise ReferenciaRecusada("sem_instrucoes")
     if not numero_publico:
         raise ReferenciaRecusada("sem_numero_publico")
+    instrucoes = (cobranca.instrucoes or "").strip()
+    if cobranca.dados_bancarios is not None:
+        instrucoes = TEXTO_DOS_DADOS_BANCARIOS.format(
+            banco=cobranca.dados_bancarios.banco,
+            titular=cobranca.dados_bancarios.titular,
+            iban=cobranca.dados_bancarios.iban,
+            numero_publico=numero_publico,
+        )
+    if not instrucoes:
+        raise ReferenciaRecusada("sem_instrucoes")
     # Achado 6 da revisao adversarial: sem o valor, o cliente transfere outro, e
     # o dono rejeita um pagamento que foi feito. Os dois vem da cobranca.
     valor = f"{TEXTO_DO_VALOR_MANUAL} {kz_display(cobranca.valor_minor)}"
     prazo = f"{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
     aviso = AVISO_DO_MANUAL_AO_CLIENTE.format(numero_publico=numero_publico)
     return f"{instrucoes}\n\n{valor}\n{prazo}\n\n{aviso}"
+
+
+def botao_de_paguei(cobranca: Cobranca) -> tuple[str, ...]:
+    """O «Já paguei» **desta** cobranca, so na transferencia (KAM-402)."""
+    if not cobranca.manual or cobranca.metodo == METODO_EM_NUMERARIO:
+        return ()
+    return (f"{PREFIXO_DE_PAGUEI}{cobranca.charge_id.lower()}",)
 
 
 def por_concluir_do_evento(
@@ -1359,6 +1383,7 @@ def _accoes_da_referencia(
     contact_id: str,
     conversation_id: str,
     dono_por: str | None,
+    ja_paguei: bool = False,
 ) -> AccoesDoEvento:
     """A referencia ao cliente, com os numeros da cobranca lida no COM.
 
@@ -1400,6 +1425,7 @@ def _accoes_da_referencia(
             texto=texto,
             template=template_do_evento(envelope.tipo),
             parametros=parametros,
+            botoes=botao_de_paguei(encomenda.cobranca) if ja_paguei else (),
             so_na_janela=so_na_janela,
         ),
         dono_por=dono_por,

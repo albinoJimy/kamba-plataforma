@@ -313,7 +313,11 @@ class ExecutorDeTurnos:
         segunda_pessoa: Callable[[InvocacaoDoAgente, str], Awaitable[bool]] | None = None,
         separar_morada: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
         ao_acabar: Callable[[InvocacaoDoAgente, Any], Awaitable[None]] | None = None,
+        comprovativos: Callable[[list[InvocacaoDoAgente], dict[str, str]], Awaitable[Any]] | None = None,
     ) -> None:
+        # KAM-402. O «Já paguei», e o ficheiro que o cliente manda para um pagamento: um `Tratado`
+        # do `tls/comprovativo_do_cliente.py`. **Levanta** se a base falhar, e o turno repete-se.
+        self._comprovativos = comprovativos
         # KAM-416. Recebe o estado com que o grafo acabou, ainda dentro da tranca da conversa, e
         # **nao levanta**: a resposta ja saiu. `None` com a flag desligada.
         self._ao_acabar = ao_acabar
@@ -549,6 +553,28 @@ class ExecutorDeTurnos:
             [t for m, t in zip(janela, textos, strict=True) if m["id"] not in tratadas],
         )
 
+    async def _sem_os_comprovativos(
+        self,
+        invocacoes: list[InvocacaoDoAgente],
+        janela: list[dict[str, str]],
+        textos: list[str],
+    ) -> tuple[list[InvocacaoDoAgente], list[dict[str, str]], list[str], str | None]:
+        """O lote sem o que o `comprovativos` respondeu, e o botao da imagem que segue (KAM-402)."""
+        if self._comprovativos is None or not invocacoes:
+            return invocacoes, janela, textos, None
+        escritos = {m["id"]: t for m, t in zip(janela, textos, strict=True)}
+        tratado = await self._comprovativos(invocacoes, escritos)
+        if tratado.declarado is not None and self._ao_acabar is not None:
+            # O que o grafo deixava no estado depois de um «paguei» com o pedido dito (KAM-416).
+            await self._ao_acabar(invocacoes[0], tratado.fim(invocacoes[0]))
+        fora = {i.message_id for i in invocacoes if i.wamid in tratado.wamids}
+        return (
+            [i for i in invocacoes if i.wamid not in tratado.wamids],
+            [m for m in janela if m["id"] not in fora],
+            [t for m, t in zip(janela, textos, strict=True) if m["id"] not in fora],
+            tratado.anexo,
+        )
+
     async def correr(self, invocacao: InvocacaoDoAgente) -> DesfechoDoTurno:
         """Poe a invocacao na fila da **sua conversa** e espera pelo desfecho.
 
@@ -722,6 +748,9 @@ class ExecutorDeTurnos:
                     resto, janela, textos = await self._sem_as_da_segunda_pessoa(
                         invocacoes, janela, textos
                     )
+                    resto, janela, textos, anexo = await self._sem_os_comprovativos(
+                        resto, janela, textos
+                    )
                     com_que_ler = [i for i in resto if not sem_nada_que_ler(i)]
                     por_responder = com_que_ler or [
                         i for i in resto if i.type not in TIPOS_IGNORADOS
@@ -745,6 +774,7 @@ class ExecutorDeTurnos:
                         estado["asset_id"] = next(
                             (i.asset_id for i in (base, *resto) if i.asset_id is not None), None
                         )
+                        estado["anexo"] = anexo
                         # KAM-223. **A janela enche-se aqui, e redigida, antes do
                         # `ainvoke`**: o LangGraph grava a entrada no *checkpoint*
                         # antes do primeiro no, e um PAN cru que entrasse aqui ficava

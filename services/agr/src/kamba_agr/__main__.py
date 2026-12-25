@@ -150,6 +150,8 @@ from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
 from .tls import pagamento_no_painel
+from .tls.comprovativo_do_cliente import PortaDoComprovativo
+from .tls.dados_bancarios import PortaDosDadosBancarios
 from .tls.estado_da_venda import GuardaDoEstadoDaVenda
 from .tls.registo_da_segunda import PortaComRegisto
 from .tls.retidos import PortaComRetidos
@@ -489,6 +491,10 @@ VARIAVEL_DOS_INCOMPLETOS = "KAMBA_PAGAMENTOS_INCOMPLETOS"
 #: mostra-lo: so `ligada` o liga. Desligada por omissao: os textos esperam pela aprovacao do
 #: fundador, e a ressalva de que nao e factura, por parecer.
 VARIAVEL_DO_COMPROVATIVO = "KAMBA_COMPROVATIVO_DA_VENDA"
+#: KAM-402. O «Já paguei» nas instrucoes da transferencia, e o ficheiro que o cliente manda junto a
+#: cobranca: so `ligada` o liga, e sempre tambem no `worker-canal-entrada`, no `onboarding-web` e no
+#: `onboarding-lote`. Desligada por omissao: os textos esperam pelo fundador.
+VARIAVEL_DO_COMPROVATIVO_DE_TRANSFERENCIA = "KAMBA_COMPROVATIVO_DE_TRANSFERENCIA"
 #: KAM-398. O resumo final com as condicoes da loja, o «Alterar» e o «Refazer pedido»: so
 #: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
 #: prazo nao vem na proposta, e o resumo sai sem essa linha.
@@ -818,6 +824,7 @@ def main() -> int:
     numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
     incompletos = numerario and os.environ.get(VARIAVEL_DOS_INCOMPLETOS, "") == "ligada"
     comprovativo = os.environ.get(VARIAVEL_DO_COMPROVATIVO, "") == "ligada"
+    de_transferencia = os.environ.get(VARIAVEL_DO_COMPROVATIVO_DE_TRANSFERENCIA, "") == "ligada"
     revisao = carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_REVISAO, "") == "ligada"
 
     def aviso_ao_dono(motivo: str) -> None:
@@ -850,6 +857,7 @@ def main() -> int:
                 escolher_por_declarar=paguei_escolhe_o_pedido,
                 com_prazo=numerario,
                 incompletos=incompletos,
+                comprovativo=de_transferencia,
                 aviso=aviso_ao_dono,
             ),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
@@ -1384,6 +1392,7 @@ def main() -> int:
         if cliente_do_com is not None and os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada"
         else None,
         "comprovativo": comprovativo,
+        "comprovativo_de_transferencia": de_transferencia,
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
     if com_segunda_pessoa:
@@ -1504,6 +1513,7 @@ def main() -> int:
         meios=meios,
         revisao=revisao,
         incompletos=incompletos,
+        ja_paguei=de_transferencia,
         comprovativo=comprovativo,
         ha_outro_meio=MeiosPeloCom(cliente_do_com).ha_outro
         if meios and cliente_do_com is not None
@@ -1512,6 +1522,16 @@ def main() -> int:
         nota=_nota_do_hnd(credencial_do_hnd),
     )
 
+    mensagens_com_codigo = (
+        portas_do_grafo["pagamentos_manuais"].segunda_pessoa_escreveu if com_segunda_pessoa else None
+    )
+    if de_transferencia:
+        # KAM-402: o «CONTA <codigo>» do dono, a frente das da segunda pessoa.
+        mensagens_com_codigo = PortaDosDadosBancarios(
+            ligar_para_accoes,
+            aviso=lambda motivo: log.info(outcome="dados_bancarios", error_code=motivo),
+            seguinte=mensagens_com_codigo,
+        ).escreveu
     executor = ExecutorDeTurnos(
         trancas=trancas,
         ler_palavra=leitor(ligar_para_leitura),
@@ -1546,8 +1566,15 @@ def main() -> int:
             *(() if avisos_ao_dono is None else (avisos_ao_dono.ao_dono_escrever,)),
         ),
         # KAM-433: a segunda confirmacao de um pagamento nao entra no grafo do cliente.
-        segunda_pessoa=portas_do_grafo["pagamentos_manuais"].segunda_pessoa_escreveu
-        if com_segunda_pessoa
+        segunda_pessoa=mensagens_com_codigo,
+        # KAM-402: antes do grafo, por regra. Com a flag desligada, tudo segue como ate aqui.
+        comprovativos=PortaDoComprovativo(
+            ligar_para_accoes,
+            aviso=lambda motivo: log.info(outcome="comprovativo_do_cliente", error_code=motivo),
+            aviso_ao_dono=aviso_ao_dono,
+            incompletos=incompletos,
+        ).tratar
+        if de_transferencia
         else None,
         ao_acabar=GuardaDoEstadoDaVenda(
             ligar_para_o_estado_da_venda,

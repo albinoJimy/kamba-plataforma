@@ -54,6 +54,7 @@ from .textos import (
     MSG_COOLDOWN,
     MSG_DIGA_O_QUE_PROCURA,
     MSG_FORA_DE_AMBITO,
+    MSG_IMAGEM_OU_COMPROVATIVO,
     MSG_IMAGEM_POR_PAGAR,
     MSG_IMAGEM_RECEBIDA,
     MSG_NAO_ENTENDI,
@@ -322,6 +323,8 @@ def _resposta_a_imagem(estado: Mapping[str, Any]) -> tuple[str, tuple[str, ...]]
     """
     if not estado.get("asset_id"):
         return None
+    if estado.get("anexo"):
+        return MSG_IMAGEM_OU_COMPROVATIVO, (str(estado["anexo"]), BOTAO_PROCURAR, BOTAO_HUMANO)
     por_pagar = estado.get("stage") == "awaiting_payment"
     return MSG_IMAGEM_POR_PAGAR if por_pagar else MSG_IMAGEM_RECEBIDA, (BOTAO_PROCURAR, BOTAO_HUMANO)
 
