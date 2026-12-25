@@ -32458,7 +32458,6 @@ entradas:
     nomes_nota:
       - "events_dlq"
       - "evt_dlq_aprovacoes"
-      - "payment"
       - "kamba_batch"
     variantes_literais: []
   - seccao: "3.133"
