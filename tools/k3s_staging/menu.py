@@ -42,7 +42,7 @@ def abertura(cliente, rotulo, esperados):
 def sem_nada_a_meio(cliente):
     r = escrever(cliente, "ola")
     exigir("o menu das cinco opcoes", do_menu(r), "nao deu as cinco", reply_id=r["id"], opcoes=sorted(r["opcoes"].values()))
-    r = escrever(cliente, "carregador")
+    r = escrever(cliente, "tem carregador?")
     exigir("o produto nao passa pelo menu", "Carregador" in r["texto"] and not DO_MENU & set(r["opcoes"].values()),
            "respondeu o menu, ou nao encontrou o artigo", reply_id=r["id"])
     for ident, diz in (("menu:comprar", "O que quer comprar?"), ("menu:procurar", "Que produto procura?"),
@@ -83,7 +83,7 @@ def com_o_que_ficou_a_meio(cliente):
     tocar_no_id(cliente, "pago:" + numero, "list_reply")
     exigir("o pagamento declarado", cobrancas(cliente).get(numero) == (1, 1), "nao ficou declarado")
     # A pesquisa a meio muda o estado da venda (KAM-416), e o pagamento continua declarado.
-    escrever(cliente, "carregador")
+    escrever(cliente, "tem carregador?")
     r = escrever(cliente, "ola")
     exigir("quem disse que pagou nao le que pague", do_menu(r) and "por pagar" not in r["texto"],
            "pediu o pagamento outra vez", reply_id=r["id"])

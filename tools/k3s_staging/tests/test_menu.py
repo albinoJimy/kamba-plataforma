@@ -91,7 +91,7 @@ class No:
             self.responder("Escreva o nome", *CINCO)
         else:
             self.responder({
-                "carregador": "Carregador", "menu:comprar": "O que quer comprar?", "comprar produtos": "O que quer comprar?",
+                "tem carregador?": "Carregador", "menu:comprar": "O que quer comprar?", "comprar produtos": "O que quer comprar?",
                 "menu:procurar": "Que produto procura?", "menu:pedido": "Tem nenhum pedido por concluir", "menu:loja": "Abre as 8",
             }[dito])
 
@@ -150,7 +150,7 @@ class TestMedicao(unittest.TestCase):
     def test_cada_defeito_reprova_no_seu_passo(self) -> None:
         for defeito, passo in (
             ("quatro", "o menu das cinco opcoes"),
-            ("carregador", "o produto nao passa pelo menu"),
+            ("tem carregador?", "o produto nao passa pelo menu"),
             ("menu:comprar", "a opcao menu:comprar"),
             ("menu:pedido", "a opcao menu:pedido"),
             ("menu:loja", "a opcao menu:loja"),
