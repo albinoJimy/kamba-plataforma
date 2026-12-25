@@ -99,6 +99,29 @@ describe("explosao: mensagens", () => {
     assert.equal(hora("9".repeat(13)), undefined);
   });
 
+  it("a localizacao sai so com as coordenadas, e so se for um sitio em Angola (KAM-395)", () => {
+    const pinDe = (mensagem: Record<string, unknown>) => {
+      const { eventos } = explodir(
+        corpoDe(mudancaDeMensagens({ metadata: METADATA, messages: [{ id: "wamid.PIN", ...mensagem }] })),
+        RESUMO,
+      );
+      assert.equal(eventos.length, 1);
+      return eventos[0]!.pin;
+    };
+    const sitio = { latitude: -8.83833321, longitude: 13.234444, name: "Casa", address: "Rua 5" };
+    assert.deepEqual(pinDe({ type: "location", location: sitio }), { latitude: -8.838333, longitude: 13.234444 });
+    for (const location of [
+      { latitude: 38.7, longitude: -9.1 },
+      { latitude: "-8.8", longitude: "13.2" },
+      { latitude: -8.8 },
+      { latitude: Number.NaN, longitude: 13.2 },
+      null,
+    ]) {
+      assert.equal(pinDe({ type: "location", location }), undefined, JSON.stringify(location));
+    }
+    assert.equal(pinDe({ type: "text", text: { body: "ola" }, location: sitio }), undefined);
+  });
+
   it("tres mensagens no mesmo corpo dao tres eventos", () => {
     const { eventos } = explodir(
       corpoDe(

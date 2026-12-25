@@ -54,6 +54,7 @@ import type {
   Resolucao,
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
+import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
 /** Os três modos de preço (dicionário §3.3, `preco_tipo`). */
@@ -105,6 +106,14 @@ export interface DadosDoCliente {
   readonly nif: string | null;
   readonly email: string | null;
   readonly observacoes: string | null;
+  /** O número que o dono pediu por inteiro, e só esse. Fica no `audit_log`, no COM. */
+  readonly numeroInteiro?: { readonly campo: NumeroDeixado; readonly numero: string };
+}
+
+/** Os números que o cliente deixa, e que o dono pode pedir por inteiro (decisão de 2026-12-24). */
+export type NumeroDeixado = "numero" | "segundo_contacto";
+export function eNumeroDeixado(valor: unknown): valor is NumeroDeixado {
+  return valor === "numero" || valor === "segundo_contacto";
 }
 
 /** O contacto de uma encomenda, como o COM o devolve: do telefone, **só** a máscara. */
@@ -116,8 +125,8 @@ export interface ContactoDaEncomenda {
   readonly dados?: DadosDoCliente | null;
 }
 
-/** Os dados do cliente do corpo do COM, ou `undefined` se um número não vier mascarado. */
-function dadosDoCliente(bruto: unknown): DadosDoCliente | null | undefined {
+/** Os dados do cliente do corpo do COM, ou `undefined` se vier inteiro um número que não se pediu. */
+function dadosDoCliente(bruto: unknown, ver: NumeroDeixado | null): DadosDoCliente | null | undefined {
   if (bruto === null) return null;
   if (typeof bruto !== "object") return undefined;
   const b = bruto as Record<string, unknown>;
@@ -131,7 +140,13 @@ function dadosDoCliente(bruto: unknown): DadosDoCliente | null | undefined {
     observacoes: texto("observacoes"),
   };
   const mascarados = [dados.outroNumeroMascarado, dados.segundoContactoMascarado];
-  return mascarados.every((m) => m === null || FORMA_DA_MASCARA.test(m)) ? dados : undefined;
+  if (!mascarados.every((m) => m === null || FORMA_DA_MASCARA.test(m))) return undefined;
+  const inteiro = b["numeroInteiro"] as { campo?: unknown; numero?: unknown } | undefined;
+  if (inteiro === undefined) return dados;
+  if (ver === null || inteiro?.campo !== ver || typeof inteiro.numero !== "string" || !/^\d{9,15}$/.test(inteiro.numero)) {
+    return undefined;
+  }
+  return { ...dados, numeroInteiro: { campo: ver, numero: inteiro.numero } };
 }
 
 /** Uma oferta, como a lista do painel a mostra. */
@@ -159,6 +174,17 @@ export interface Encomenda {
   readonly contactId: string;
   /** O ponto onde o cliente levanta (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
+  /** A zona e a taxa da entrega, já dentro do `totalMinor` (KAM-395). Ausente sem entrega. */
+  readonly entrega?: { readonly zona: string; readonly taxaMinor: bigint };
+  /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
+  readonly clientePorAvisar?: true;
+}
+
+/** A morada de uma encomenda, em claro (KAM-395). **Só** pelo botão, com a leitura auditada no COM. */
+export interface MoradaDaEncomenda {
+  readonly bairro: string | null;
+  readonly referencia: string | null;
+  readonly pin: { readonly latitude: number; readonly longitude: number } | null;
 }
 
 /** O pedido de gravação, já validado pelo painel. */
@@ -238,7 +264,9 @@ export interface Comercio {
   ): Promise<Resposta<{ itens: readonly Encomenda[]; proximo: string | null }>>;
   obterEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<Encomenda>>;
   /** O contacto mascarado de uma encomenda (KAM-206). Auditado no COM. */
-  contactoDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<ContactoDaEncomenda>>;
+  contactoDaEncomenda(tenantId: string, a: Actor, orderId: string, ver?: NumeroDeixado | null): Promise<Resposta<ContactoDaEncomenda>>;
+  /** A morada de uma encomenda para entregar (KAM-395). Auditada no COM. */
+  moradaDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>>;
   /** Entrega um CSV ao COM, que o aplica em fundo (KAM-390). */
   importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>>;
   /** A última importação, ou `null` (KAM-390). */
@@ -282,6 +310,7 @@ function oferta(bruto: Record<string, unknown>): Oferta {
 }
 
 function encomenda(bruto: Record<string, unknown>): Encomenda {
+  const entrega = bruto["entrega"] as Record<string, unknown> | null | undefined;
   return {
     orderId: String(bruto["orderId"]),
     numeroPublico: String(bruto["numeroPublico"]),
@@ -291,6 +320,10 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
     ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
+    ...(typeof entrega === "object" && entrega !== null
+      ? { entrega: { zona: String(entrega["zona"]), taxaMinor: minor(entrega["taxaMinor"]) ?? 0n } }
+      : {}),
+    ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
   };
 }
 
@@ -327,6 +360,33 @@ function comValor<T extends { readonly valorMinor: bigint }>(bruto: Record<strin
   return { ...bruto, valorMinor: minor(bruto["valorMinor"]) ?? 0n } as unknown as T;
 }
 
+/** A `causa` da transição, no registo da encomenda: o reembolso nasceu de um artigo em falta. */
+const CAUSA_DO_ARTIGO_EM_FALTA = "artigo_em_falta";
+
+function encomendaAPreparar(bruto: Record<string, unknown>): EncomendaAPreparar {
+  const falta = bruto["falta"] as Record<string, unknown> | null;
+  return {
+    ...bruto,
+    falta: falta === null ? null : comValor(falta),
+    porDevolverMinor: minor(bruto["porDevolverMinor"]) ?? 0n,
+    devolvidoMinor: minor(bruto["devolvidoMinor"]) ?? 0n,
+  } as unknown as EncomendaAPreparar;
+}
+
+/** A rota e o corpo de cada acção da página, com os nomes da API interna. */
+function pedidoDaPreparacao(x: Exclude<Accao, { tipo: "reembolso" }>): readonly [string, Record<string, unknown>] {
+  switch (x.tipo) {
+    case "passo":
+      return ["/internal/transition", { order_id: x.orderId, preparacao: x.para, expected_version: x.version }];
+    case "falta":
+      return ["/internal/report-missing-item", { order_id: x.orderId, linhas: x.linhas }];
+    case "resolvida":
+      return ["/internal/resolve-missing-item", { falta_id: x.faltaId }];
+    case "devolvida":
+      return ["/internal/resolve-missing-item", { order_id: x.orderId, valor_minor: x.valorMinor.toString() }];
+  }
+}
+
 /** Os erros do COM que o painel distingue. O resto é «indisponível». */
 const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMATCH", "LIMIT_EXCEEDED"]);
 
@@ -337,7 +397,9 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * outro tenant **não existe** (critério 8, «404, não 403»), e distinguir os dois
  * era dizer-lhe que acertou num identificador alheio.
  */
-export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel {
+export class ComercioPorHttp
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel
+{
   readonly #base: string;
   readonly #credencial: string;
   readonly #buscar: Buscar;
@@ -520,6 +582,29 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
     return (await this.#chamar("/internal/import-bank-statement", tenantId, a, corpo)) as Resposta<ResultadoDoExtracto>;
   }
 
+  /** A preparação das encomendas (KAM-406). Ver o `./preparacao.ts`. */
+  async listarPreparacoes(tenantId: string, a: Actor): Promise<Resposta<ListaDePreparacoes>> {
+    const r = await this.#chamar("/internal/preparations", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Omit<ListaDePreparacoes, "encomendas"> & { encomendas: Record<string, unknown>[] };
+    return { tipo: "ok", valor: { ...v, encomendas: v.encomendas.map(encomendaAPreparar) } };
+  }
+
+  async preparar(tenantId: string, a: Actor, x: Accao): Promise<Resposta<PassoFeito>> {
+    if (x.tipo === "reembolso") {
+      // A encomenda, e não a preparação: é a aresta do KAM-050 que abre o caso.
+      const r = await this.#chamar("/internal/transition", tenantId, a, {
+        order_id: x.orderId,
+        para: "reembolso_pendente",
+        expected_version: x.version,
+        causa: CAUSA_DO_ARTIGO_EM_FALTA,
+      });
+      return r.tipo === "ok" ? { tipo: "ok", valor: { feito: true } } : (r as Resposta<never>);
+    }
+    const [rota, corpo] = pedidoDaPreparacao(x);
+    return (await this.#chamar(rota, tenantId, a, corpo)) as Resposta<PassoFeito>;
+  }
+
   async alterarOferta(tenantId: string, a: Actor, x: Alteracao) {
     const r = await this.#chamar("/internal/update-offer", tenantId, a, {
       sku: x.sku,
@@ -552,8 +637,14 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
     return { tipo: "ok" as const, valor: encomenda(r.valor as Record<string, unknown>) };
   }
 
-  async contactoDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<ContactoDaEncomenda>> {
-    const r = await this.#chamar("/internal/order-contact", tenantId, a, { order_id: orderId });
+  async contactoDaEncomenda(
+    tenantId: string,
+    a: Actor,
+    orderId: string,
+    ver: NumeroDeixado | null = null,
+  ): Promise<Resposta<ContactoDaEncomenda>> {
+    const pedido = { order_id: orderId, ...(ver === null ? {} : { ver_numero: ver }) };
+    const r = await this.#chamar("/internal/order-contact", tenantId, a, pedido);
     if (r.tipo !== "ok") return r as Resposta<never>;
     const v = r.valor as Record<string, unknown>;
     const mascara = v["telefoneMascarado"];
@@ -564,8 +655,26 @@ export class ComercioPorHttp implements Comercio, DefinicoesDoPainel, ZonasDoPai
     }
     const contacto = { orderId: String(v["orderId"]), telefoneMascarado: mascara };
     if (v["dados"] === undefined) return { tipo: "ok", valor: contacto };
-    const dados = dadosDoCliente(v["dados"]);
+    const dados = dadosDoCliente(v["dados"], ver);
     return dados === undefined ? { tipo: "erro", erro: "UPSTREAM_DOWN" } : { tipo: "ok", valor: { ...contacto, dados } };
+  }
+
+  async moradaDaEncomenda(tenantId: string, a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>> {
+    const r = await this.#chamar("/internal/order-address", tenantId, a, { order_id: orderId });
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Record<string, unknown>;
+    const texto = (campo: string): string | null => (typeof v[campo] === "string" ? v[campo] : null);
+    const pin = v["pin"] as Record<string, unknown> | null | undefined;
+    const [latitude, longitude] = [pin?.["latitude"], pin?.["longitude"]];
+    return {
+      tipo: "ok",
+      valor: {
+        bairro: texto("bairro"),
+        referencia: texto("referencia"),
+        // Só números entram na ligação do mapa.
+        pin: typeof latitude === "number" && typeof longitude === "number" ? { latitude, longitude } : null,
+      },
+    };
   }
 
   async importarCatalogo(tenantId: string, a: Actor, p: PedidoDeImportacao): Promise<Resposta<RespostaDaImportacao>> {
@@ -705,15 +814,35 @@ export class ComercioEmMemoria implements Comercio {
   readonly dadosDosClientes = new Map<string, DadosDoCliente | null>();
   /** Os pedidos de contacto que o duplo recebeu, com o tenant: o que as baterias medem. */
   readonly contactosPedidos: { tenantId: string; orderId: string }[] = [];
+  /** Os números que o cliente deixou, por inteiro: o duplo só dá o que se pede. */
+  readonly numerosDeixados = new Map<string, Partial<Record<NumeroDeixado, string>>>();
 
-  async contactoDaEncomenda(tenantId: string, _a: Actor, orderId: string): Promise<Resposta<ContactoDaEncomenda>> {
+  async contactoDaEncomenda(tenantId: string, _a: Actor, orderId: string, ver: NumeroDeixado | null = null): Promise<Resposta<ContactoDaEncomenda>> {
     this.contactosPedidos.push({ tenantId, orderId });
     const e = (this.encomendas.get(tenantId) ?? []).find((x) => x.orderId === orderId);
     // A regra como o COM a aplica: fora dela, o mesmo `NOT_FOUND`.
     if (e === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return { tipo: "erro", erro: "NOT_FOUND" };
     const contacto = { orderId, telefoneMascarado: this.mascaras.get(orderId) ?? null };
     const dados = this.dadosDosClientes.get(orderId);
+    const numero = ver === null ? undefined : this.numerosDeixados.get(orderId)?.[ver];
+    if (ver !== null && numero !== undefined && dados) {
+      return { tipo: "ok", valor: { ...contacto, dados: { ...dados, numeroInteiro: { campo: ver, numero } } } };
+    }
     return { tipo: "ok", valor: dados === undefined ? contacto : { ...contacto, dados } };
+  }
+
+  /** As moradas do duplo, por `orderId`, e os pedidos delas (KAM-395). */
+  readonly moradas = new Map<string, MoradaDaEncomenda>();
+  readonly moradasPedidas: { tenantId: string; orderId: string }[] = [];
+
+  async moradaDaEncomenda(tenantId: string, _a: Actor, orderId: string): Promise<Resposta<MoradaDaEncomenda>> {
+    this.moradasPedidas.push({ tenantId, orderId });
+    const e = (this.encomendas.get(tenantId) ?? []).find((x) => x.orderId === orderId);
+    const morada = this.moradas.get(orderId);
+    if (e === undefined || morada === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) {
+      return { tipo: "erro", erro: "NOT_FOUND" };
+    }
+    return { tipo: "ok", valor: morada };
   }
 
   /** Os ficheiros que o duplo recebeu, e o que responde (KAM-390). Não os aplica: isso é do COM. */

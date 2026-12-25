@@ -169,6 +169,7 @@ class Cursor:
             self._linhas = list(b.linhas["clientes"]) if parametros[0] == A else []
         elif any(f"FROM platform.{t}" in sql for t in ("orders_mirror", "conversations", "consent_actual",
                                                          "offer_terms", "delivery_zones", "pickup_points", "refund_cases", "bank_entries",
+                                                         "order_preparation_log", "order_missing_items",
                                                          "contract_acceptance")):
             assert "tenant_id = %s" in sql
             self.description = [("id",)]
@@ -267,7 +268,7 @@ class TestPacote(unittest.TestCase):
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
             self.assertEqual(len(ficheiros[f["nome"]]), f["bytes"])
-        self.assertEqual(manifesto["versao"], "1.8.0")
+        self.assertEqual(manifesto["versao"], "1.9.0")
         self.assertEqual(manifesto["coleccoes"], {"clientes": 1, "encomendas": 1, "ficheiros": 2})
         self.assertEqual(manifesto["indisponiveis"], [{"coleccao": "catalogo", "razao": RAZAO_SEM_CATALOGO}])
 
@@ -326,8 +327,11 @@ class TestClassesARetirEReter(unittest.TestCase):
         # calendario, KAM-233); as que nao sao (as mensagens de uma conversa)
         # ficam fora da conta.
         com = [t for c in CAMINHOS_DO_ENCERRAMENTO for t in c.tabelas if t in relacao]
+        # As moradas (KAM-395) saem com o contacto e tem classe propria, com o prazo delas.
+        contactos = [t for t in TABELAS_DOS_CONTACTOS if t != "platform.delivery_addresses"]
+        self.assertNotIn("platform.delivery_addresses", relacao)
         self.assertEqual(
-            sorted(com + list(TABELAS_DOS_CONTACTOS) + list(RETIDAS_POR_PARECER) + list(sem_caminho())),
+            sorted(com + contactos + list(RETIDAS_POR_PARECER) + list(sem_caminho())),
             sorted(relacao),
         )
         # Nenhuma tabela em dois sitios: apagada e retida, ou retida e sem caminho.
@@ -567,6 +571,8 @@ class TestExportacao(unittest.TestCase):
         self.assertIn("pontos_de_levantamento", r["manifesto"]["coleccoes"])
         self.assertIn("devolucoes", r["manifesto"]["coleccoes"])
         self.assertIn("entradas_do_banco", r["manifesto"]["coleccoes"])
+        self.assertIn("preparacoes", r["manifesto"]["coleccoes"])
+        self.assertIn("artigos_em_falta", r["manifesto"]["coleccoes"])
         self.assertIn("aceites", r["manifesto"]["coleccoes"])
         lidas = [s for s, p in base.instrucoes if "offer_terms" in s or "contract_acceptance" in s]
         self.assertEqual(len(lidas), 2)
@@ -818,7 +824,7 @@ class TestExportacaoComBytes(unittest.TestCase):
         sto, refs = _sto_com_objectos((A, b"foto-de-a"), (B, b"foto-de-b"))
         base = BaseFalsa({A: com_telefones(sto, A, fases(pendentes="concluida"))})
         r = exportar(lambda: Ligacao(base), lambda: Ligacao(base), A, sto, D0 + timedelta(days=2))
-        self.assertEqual(r["manifesto"]["versao"], "1.8.0")
+        self.assertEqual(r["manifesto"]["versao"], "1.9.0")
         from kamba_core.storage.port import Ctx
 
         pacote = b"".join(sto.get(Ctx(A), r["ref"]))

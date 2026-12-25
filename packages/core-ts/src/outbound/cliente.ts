@@ -133,6 +133,16 @@ export function corpoDaMeta(
           },
         },
       };
+    case "localizacao":
+      return {
+        ...base,
+        type: "interactive",
+        interactive: {
+          type: "location_request_message",
+          body: { text: corpo.texto },
+          action: { name: "send_location" },
+        },
+      };
     case "template":
       return {
         ...base,

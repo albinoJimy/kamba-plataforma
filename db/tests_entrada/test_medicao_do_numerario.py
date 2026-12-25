@@ -6,6 +6,8 @@ unidade reservada. A loja so tem uma, como basta: a segunda encomenda usa a que 
 
 from __future__ import annotations
 
+import uuid
+
 from tests_entrada.test_medicao_do_pagamento import Falhou, MedicaoNaBase
 
 from k3s_staging import numerario, pagamento
@@ -27,7 +29,7 @@ SOLTA = (
 
 
 class TestMedicaoDoNumerario(MedicaoNaBase):
-    guiao = pagamento.MEDICAO + numerario.MEDICAO
+    guiao = pagamento.MEDICAO + "\nTELEFONE = None\n" + numerario.MEDICAO
     entrada = "medir_o_numerario"
 
     def cobrar(self, meio: str) -> None:
@@ -70,6 +72,8 @@ class TestMedicaoDoNumerario(MedicaoNaBase):
             self.por_evento(handlers.TEXTO_DO_PAGO.format(numero_publico=self.numero(), valor=kz_display(self.total)))
         if "q:ultima" in texto and self.paga:
             linhas[0][2] = "paga"  # a encomenda so passa a `paga` por um evento consumido, e o consumidor nao corre aqui
+        if "q:do-telefone" in texto and self.paga:
+            linhas[0][1] = "paga"
         return linhas
 
     def setUp(self) -> None:
@@ -97,3 +101,55 @@ class TestMedicaoDoNumerario(MedicaoNaBase):
         with self.assertRaises(Falhou):
             self.medir()
         self.assertFalse(self.passos["o valor errado"])
+
+    # ---------------------------------------- com o telefone do dono
+
+    def parte(self, qual: str) -> None:
+        self.guiao = type(self).guiao.replace("TELEFONE = None", f"TELEFONE = {qual!r}")
+        self.medir()
+
+    def o_dono_escreveu(self, ha: str) -> None:
+        self.cursor.execute("UPDATE platform.contacts SET papel = 'dono' WHERE contact_id = %s", (self.dono,))
+        self.cursor.execute(
+            "INSERT INTO platform.agent_messages (tenant_id, contact_id, conversation_id, canal, texto, criado_at) "
+            "SELECT tenant_id, %s, id, 'whatsapp', 'ola', now() - %s::interval FROM platform.conversations WHERE tenant_id = %s",
+            (self.dono, ha, self.tenant))
+
+    def o_dono_confirma(self, *a_mais: int, mensagem: str = "wamid") -> None:
+        for minor in a_mais:
+            self.cursor.execute(
+                "SELECT n.* FROM set_config('app.tenant_id', %s, false), platform.payment_charges c, "
+                "LATERAL platform.numerario_receber(c.id, %s, %s, c.amount_minor + %s) n WHERE c.id = %s",
+                (self.tenant, self.dono, f"{mensagem}-{uuid.uuid4().hex}", minor, self.cobranca))
+
+    def test_o_pedido_do_telefone_fica_por_pagar_e_a_loja_como_estava(self) -> None:
+        self.o_dono_escreveu("1 minute")
+        self.parte("preparar")
+        self.assertTrue(all(self.passos.values()), self.passos)
+        self.assertLessEqual({"o dono escreveu agora", "sem segunda pessoa", "para o dono escrever", "reposicao"}, set(self.passos))
+        self.assertNotIn("o dono confirma", self.passos)
+        self.cursor.execute("SELECT estado FROM platform.payment_charges WHERE tenant_id = %s", (self.tenant,))
+        self.assertEqual(self.cursor.fetchall(), (["emitida"],))
+
+    def test_sem_mensagem_recente_do_dono_nao_cria_pedido(self) -> None:
+        self.o_dono_escreveu("20 minutes")
+        with self.assertRaises(Falhou):
+            self.parte("preparar")
+        self.assertFalse(self.passos["o dono escreveu agora"])
+        self.assertIsNone(self.encomenda)
+
+    def test_confere_o_que_o_dono_escreveu(self) -> None:
+        self.o_dono_escreveu("1 minute")
+        self.parte("preparar")
+        self.o_dono_confirma(100, 0)
+        self.paga = True
+        self.parte("conferir")
+        self.assertTrue(self.passos["o dono confirmou no telefone"])
+
+    def test_o_que_a_medicao_confirmou_nao_conta_como_telefone(self) -> None:
+        self.o_dono_escreveu("1 minute")
+        self.parte("preparar")
+        self.o_dono_confirma(100, 0, mensagem="medicao-401")
+        self.paga = True
+        with self.assertRaises(Falhou):
+            self.parte("conferir")

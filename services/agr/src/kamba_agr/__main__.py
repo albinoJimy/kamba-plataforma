@@ -89,6 +89,8 @@ from .guardas.classificador import ClassificadorDeGuarda
 from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
 from .verticais.vendedor.apoio import TTL_DO_CARRINHO_S
 from .verticais.vendedor.classificador import ClassificadorDeEscolha, ClassificadorDeIntencao
+from .verticais.vendedor.entrega import separar_a_morada
+from .verticais.vendedor.estado_da_venda import passo_do_turno
 from .verticais.vendedor.identificacao import separar
 from .grafos import (
     PoliticaDoTurno,
@@ -104,6 +106,7 @@ from .concierge.substituicao import Substituidor
 from .handoff.retoma import Retomador
 from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
+from .eventos.guardados import NotaPeloHnd
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
 from .carrinhos_guardados import CarrinhosGuardados
@@ -111,6 +114,7 @@ from .dados_do_cliente import DadosDoCliente
 from .encomenda_expirada import EncomendasExpiradas
 from .encomendas_abertas import EncomendasAbertas
 from .meios_da_encomenda import MeiosPeloCom
+from .moradas_de_entrega import MoradasPeloCom
 from .opcoes_abertas import leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
@@ -124,6 +128,7 @@ from .ligacao import (
     ligar_para_leitura,
     ligar_para_llm,
     ligar_para_mensagens,
+    ligar_para_o_estado_da_venda,
     ligar_para_tools,
     ligar_para_tranca,
 )
@@ -141,6 +146,8 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
+from .tls.estado_da_venda import GuardaDoEstadoDaVenda
+from .tls.segunda_pessoa import PortaComSegundaPessoa
 from .tls.embeddings import consulta_vectorial
 from .tls.get_store_info import executar_com_pontos
 from .tls.idx import LIMIAR_DO_RRF, LigacaoVectorial, executores_do_idx
@@ -234,6 +241,12 @@ def _modos_do_hnd(credencial: Callable[[], str]) -> ModosDoHnd | None:
     """A `PortaDeModos` pelo mesmo anfitriao (KAM-329, criterio 5). Sem ele, a pausa fica por ligar."""
     base = os.environ.get(VARIAVEL_DO_HND, "").strip()
     return ModosDoHnd(base=base, credencial=credencial) if base else None
+
+
+def _nota_do_hnd(credencial: Callable[[], str]) -> NotaPeloHnd | None:
+    """A nota ao colega pelo mesmo anfitriao (KAM-475). Sem ele nao ha colega a quem a dar."""
+    base = os.environ.get(VARIAVEL_DO_HND, "").strip()
+    return NotaPeloHnd(base=base, credencial=credencial) if base else None
 
 
 def _rascunho_do_hnd(credencial: Callable[[], str]) -> PortaDeRascunho:
@@ -445,6 +458,11 @@ VARIAVEL_DOS_PONTOS = "KAMBA_PONTOS_DE_LEVANTAMENTO"
 #: Desligada por omissao: **uma loja sem forma de pagamento activa deixa de registar
 #: encomendas**, e os textos esperam pela aprovacao do fundador.
 VARIAVEL_DOS_MEIOS = "KAMBA_MEIOS_DE_PAGAMENTO"
+#: KAM-395. O cliente escolhe levantar ou receber em casa, a zona e a morada: so `ligada` a liga, com
+#: as mesmas flags do ponto. Desligada por omissao. **Liga-se depois da `COM_MORADA_DE_ENTREGA`**, no
+#: `com` e no `worker-canal`: sem ela o COM nao diz o que a loja oferece, e fica o levantamento.
+#: Em producao espera pelos textos aprovados e pelo parecer sobre os dados pessoais (KAM-104).
+VARIAVEL_DA_ENTREGA = "KAMBA_ENTREGA_AO_DOMICILIO"
 
 #: KAM-401. O dono confirma o dinheiro recebido pelo numero do pedido e o valor, e o cliente que
 #: paga em numerario sabe ate quando: so `ligada` o liga, **com a mesma flag no `pay`**, que e
@@ -454,6 +472,14 @@ VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
 #: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
 #: prazo nao vem na proposta, e o resumo sai sem essa linha.
 VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
+#: KAM-416. O AGR guarda em que ponto ficou a venda no fim de cada turno: so `ligada` o liga.
+#: Nao muda resposta nenhuma ao cliente. Desligada, a leitura fica com o que a conversa ja tinha.
+VARIAVEL_DO_ESTADO_DA_VENDA = "KAMBA_ESTADO_DA_VENDA"
+
+#: KAM-433. Acima do limiar das duas pessoas, a segunda confirma pelo WhatsApp: so `ligada` o
+#: liga, **com a `COM_SEGUNDA_PESSOA` no `com`**, que recusa vender o que a loja nao consegue
+#: confirmar. Desligada por omissao.
+VARIAVEL_DA_SEGUNDA_PESSOA = "KAMBA_SEGUNDA_PESSOA"
 
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
@@ -1178,6 +1204,7 @@ def main() -> int:
     # A cobranca de uma encomenda: para o consumidor de eventos (KAM-284) e para o «Retomar
     # pagamento» do Vendedor (KAM-409).
     numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
+    com_segunda_pessoa = os.environ.get(VARIAVEL_DA_SEGUNDA_PESSOA, "") == "ligada"
     encomendas_pelo_com = (
         None
         if cliente_do_com is None
@@ -1250,6 +1277,8 @@ def main() -> int:
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
         "pontos": pontos,
         "meios": meios,
+        "entrega": carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_ENTREGA, "") == "ligada",
+        "moradas": None if cliente_do_com is None else MoradasPeloCom(cliente_do_com),
         "revisao": revisao,
         "encomendas_expiradas": None
         if cliente_do_com is None
@@ -1284,6 +1313,10 @@ def main() -> int:
         "encomenda_a_pagar": encomendas_pelo_com,
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
+    if com_segunda_pessoa:
+        portas_do_grafo["pagamentos_manuais"] = PortaComSegundaPessoa(
+            portas_do_grafo["pagamentos_manuais"]
+        )
     try:
         grafos_do_processo = compilar(
             verticais, portas_do_grafo, por_vertical={"vendedor": portas_do_vendedor}
@@ -1387,6 +1420,8 @@ def main() -> int:
         pagamento_depois_do_registo=pagamento_depois_do_registo,
         meios=meios,
         revisao=revisao,
+        hnd=portas_do_grafo["hnd"],
+        nota=_nota_do_hnd(credencial_do_hnd),
     )
 
     executor = ExecutorDeTurnos(
@@ -1413,6 +1448,7 @@ def main() -> int:
         separar_dados=None
         if dados_do_cliente is None
         else lambda guardado, turn_id, textos: separar(guardado, turn_id, textos, time.time()),
+        separar_morada=separar_a_morada if portas_do_grafo["entrega"] else None,
         # KAM-221, criterio 2: a mensagem de um cliente liberta as propostas
         # dele em `aguarda_janela`, pela mesma porta do envio.
         # KAM-368: e a mensagem do dono entrega os avisos de pagamento retidos.
@@ -1420,6 +1456,17 @@ def main() -> int:
             portas_do_grafo["orcamentos"].libertar,
             portas_do_grafo["pagamentos_manuais"].ao_dono_escrever,
         ),
+        # KAM-433: a segunda confirmacao de um pagamento nao entra no grafo do cliente.
+        segunda_pessoa=portas_do_grafo["pagamentos_manuais"].segunda_pessoa_escreveu
+        if com_segunda_pessoa
+        else None,
+        ao_acabar=GuardaDoEstadoDaVenda(
+            ligar_para_o_estado_da_venda,
+            passo_do_turno,
+            aviso=lambda motivo: log.warn(outcome="estado_da_venda", error_code=motivo),
+        ).ao_acabar
+        if os.environ.get(VARIAVEL_DO_ESTADO_DA_VENDA, "") == "ligada"
+        else None,
     )
     aplicacao = create_app(
         rotas_internas=[

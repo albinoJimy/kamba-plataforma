@@ -185,6 +185,35 @@ export const PRAZO_NUMERARIO_ENTREGA = {
   maximo: 4320,
 } as const satisfies Definicao;
 
+/** Se a loja confere a encomenda antes de a dar por pronta (KAM-406). */
+export const ENCOMENDAS_CONFERENCIA = {
+  chave: "encomendas.conferencia",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+
+/** Quantas horas a loja dá a si própria para ter uma encomenda pronta (KAM-406). Passadas, o painel avisa. */
+export const ENCOMENDAS_PRAZO = {
+  chave: "encomendas.preparacao_prazo_h",
+  tipo: "inteiro",
+  unidade: "horas",
+  omissao: 24,
+  minimo: 1,
+  maximo: 168,
+} as const satisfies Definicao;
+
+/** O que se oferece ao cliente quando falta um artigo, além de um colega (KAM-406). */
+export const ENCOMENDAS_FALTA_SEGUIR = {
+  chave: "encomendas.falta_seguir",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+export const ENCOMENDAS_FALTA_REEMBOLSO = {
+  chave: "encomendas.falta_reembolso",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
 export const CATALOGO: readonly Definicao[] = [
   SILENCIO_DO_DONO,
@@ -206,6 +235,10 @@ export const CATALOGO: readonly Definicao[] = [
   PRAZO_MULTICAIXA_EXPRESS,
   PRAZO_NUMERARIO_LOJA,
   PRAZO_NUMERARIO_ENTREGA,
+  ENCOMENDAS_CONFERENCIA,
+  ENCOMENDAS_PRAZO,
+  ENCOMENDAS_FALTA_SEGUIR,
+  ENCOMENDAS_FALTA_REEMBOLSO,
 ];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */

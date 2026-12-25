@@ -130,11 +130,11 @@ class EncomendaFixa:
 
 def monta(
     servidor, *, encomendas, outbound=None, hnd=None, contactos=None, pagamento_depois_do_registo=False, meios=False,
-    revisao=False,
+    revisao=False, passagens=None, nota=None, tabela=None,
 ) -> ConsumidorDeEventos:
     """O consumidor do Vendedor real, sobre a base falsa do `base_de_eventos.py`."""
     return ConsumidorDeEventos(
-        tabela=tuple(c for c in tabela_do_registo() if c.vertical == "vendedor"),
+        tabela=tabela or tuple(c for c in tabela_do_registo() if c.vertical == "vendedor"),
         trancas=__import__("base_de_eventos").TrancaFalsa(),
         conversas=turnos.LeitorDeConversas(servidor.abrir),
         abrir_ligacao=servidor.abrir,
@@ -150,6 +150,8 @@ def monta(
         pagamento_depois_do_registo=pagamento_depois_do_registo,
         meios=meios,
         revisao=revisao,
+        hnd=passagens,
+        nota=nota,
     )
 
 

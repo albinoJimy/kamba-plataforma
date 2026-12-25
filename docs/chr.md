@@ -208,6 +208,11 @@ o dicionário §2 diz «soft delete: estado, nunca `DELETE`», e porque
 `kamba_identity` não tem `DELETE` nesta tabela. Quem apaga é o `kamba_batch`, na
 retenção (KAM-071).
 
+**A localização do cliente (KAM-395, atrás da `COM_MORADA_DE_ENTREGA`, desligada).** Depois do consentimento, do modo e da
+matriz, e antes de entregar ao AGR, uma mensagem `location` de um cliente junta-se, cifrada, à morada de entrega que ele está a dar.
+Sem morada em recolha não se guarda. As coordenadas não vão ao registo, à quarentena nem à invocação do AGR, que leva só o tipo. Uma
+falha lança, e o *job* repete.
+
 **O evento `contact.merged` é emitido depois do `COMMIT` da fusão**, por quem
 chama — que é o que o KAM-008 fixa. Há uma janela: um `kill -9` entre o `COMMIT`
 e a emissão perde o evento. Pagar a atomicidade exigia dar ao `kamba_identity` o
@@ -345,3 +350,4 @@ Estão implementadas como *proposta*; inverter qualquer uma é uma revisão nova
 |---|---|---|---|
 | 1.0 | Outubro 2026 | Emissão inicial (KAM-014): os seis passos, os três papéis, a *cache* de 60 s, a matriz aplicada, `platform.conversations` (revisão `0009`), o contrato `agent_invocation`, as quatro métricas, os números medidos e as quatro decisões devolvidas. | Equipa KAMBÁ |
 | 1.1 | Novembro 2026 | KAM-118: a decisão 1 deixa de esperar pela coluna. O `contacts.papel` existe (revisão `0070`), o CHR lê-o na transacção que abre a conversa e escreve a persona na invocação, e o `ChannelContext` continua com os oito campos, agora por decisão (dicionário §3.78). | Equipa KAMBÁ |
+| 1.2 | Dezembro 2026 | KAM-395: a localização do cliente junta-se, cifrada, à morada de entrega em recolha, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |

@@ -38,6 +38,7 @@ from ...saida import (
     PREFIXO_DE_SALTAR,
     PREFIXO_DOS_DADOS,
 )
+from ...tls.entrega import ENTREGA
 from .apoio import (
     Dependencias,
     _avisos_com,
@@ -59,6 +60,7 @@ from .leitura import (
     quer_cancelar,
     sem_acento_minusculo,
 )
+from .leitura_da_entrega import e_de_morada
 from .perguntas import perguntar
 from .textos import BOTAO_HUMANO, TEXTOS_DA_REVISAO, TEXTOS_DOS_DADOS
 
@@ -348,7 +350,13 @@ def _aberta(estado: Mapping[str, Any], turn_id: Any, agora: float) -> Mapping[st
     ha = agora - float(pergunta.get("em") or 0)
     if ha > PRAZO_DO_INEQUIVOCO_S:
         return None
-    return dict(pergunta, so_inequivoco=ha > PRAZO_DA_PERGUNTA_S or bool(pergunta.get("largada")))
+    carrinho = estado.get("cart")
+    escolha = (carrinho.get("entrega") if isinstance(carrinho, Mapping) else None) or {}
+    return dict(
+        pergunta,
+        so_inequivoco=ha > PRAZO_DA_PERGUNTA_S or bool(pergunta.get("largada")),
+        a_entregar=escolha.get("modo") == ENTREGA,
+    )
 
 
 def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
@@ -358,6 +366,10 @@ def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
         and _NADA_A_ALTERAR.match(sem_acento_minusculo(texto))
     ):
         return Lida("recusa", aberta["passo"])
+    if aberta["passo"] == "nome" and aberta["a_entregar"] and e_de_morada(texto):
+        # KAM-395: «portão azul» a seguir a pergunta do nome ainda e a morada. «João da Praça» e uma pessoa.
+        if "," in texto or not _conhecido(texto):
+            return None
     return (_inequivoca if aberta["so_inequivoco"] else ler_resposta)(aberta["passo"], texto)
 
 

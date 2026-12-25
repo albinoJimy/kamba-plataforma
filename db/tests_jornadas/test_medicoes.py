@@ -27,8 +27,10 @@ from k3s_staging import valores
 
 #: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam.
 GUIOES = (
-    "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente", "cancelar",
-    "consulta", "pagamento", "numerario", "revisao", "pontos_na_conversa", "reembolsos", "carrinho_guardado",
+    "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
+    "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "preparacao", "avisos_guardados",
+    "segunda_pessoa", "revisao", "pontos_na_conversa", "reembolsos", "carrinho_guardado", "estado_da_venda",
+    "textos_da_compra",
 )
 #: Os guioes que so `staging` responde, e porque.
 SO_EM_STAGING = {
@@ -47,7 +49,7 @@ SOSSEGO_AQUI = 2
 ESPERA_DO_JOB_AQUI = 60
 TEMPO_DE_UM_GUIAO = 300
 #: Para todos juntos. Um servico partido esgotava o limite da suite, e com ela o que as jornadas tinham dito.
-ORCAMENTO_S = 960
+ORCAMENTO_S = 1200
 
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
@@ -79,7 +81,7 @@ def guiao_de(nome: str) -> str:
     base = {nome: os.environ[nome] for nome in ("POSTGRES_USER", "KAMBA_DB_NAME")}
     texto = importlib.import_module(f"k3s_staging.{nome}").guiao("staging", kubectl, {**valores.Configuracao(RAIZ).valores, **base})
     texto = trocar(texto, r"^SOSSEGO = \d+$", f"SOSSEGO = {SOSSEGO_AQUI}")
-    if nome == "carrinho_guardado":
+    if nome in ("carrinho_guardado", "textos_da_compra"):
         # A espera junto as 08:00 e as 20:00 cobre as voltas de cinco minutos de `staging`; aqui sao de segundos.
         for hora in ("07", "19"):
             texto = trocar(texto, f"'{hora}:40'", f"'{hora}:58'")

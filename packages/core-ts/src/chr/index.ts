@@ -36,6 +36,7 @@ export type {
   ComTenant,
   EntregaDoChr,
   ConsentimentoDoChr,
+  PinDoCliente,
   ModosDoChr,
   Quarentena,
   RecepcaoDeMidia,
