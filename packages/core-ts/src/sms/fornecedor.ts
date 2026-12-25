@@ -8,9 +8,9 @@
  *
  * ## Este ficheiro não escolhe o agregador, e é esse o ponto
  *
- * **Não há agregador escolhido.** A escolha é do fundador — ele é a única
- * autoridade para contratar fornecedores e autorizar subprocessadores — e as
- * cotações escritas que o critério 1 pede não existem. Escolher um aqui era
+ * A escolha é do fundador — ele é a única autoridade para contratar fornecedores
+ * e autorizar subprocessadores —, que contratou a Kassala a 2026-12-25 (KAM-483).
+ * Contratado não é autorizado: o estado continua `pendente`. Escolher um aqui era
  * escolher um subprocessador num ficheiro de código, que é exactamente o que o
  * ADR-008 existe para impedir.
  *

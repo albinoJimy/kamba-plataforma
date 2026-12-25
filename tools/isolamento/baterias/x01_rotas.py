@@ -1166,6 +1166,11 @@ ROTAS_DO_PAINEL = (
     # KAM-406: a pagina da preparacao das encomendas, e uma accao do dono.
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:GET:/painel/preparacao",
     "rota:onboarding-web:painel/preparacao:rotasDaPreparacao:POST:/painel/preparacao",
+    # KAM-483: o numero do dono para SMS.
+    "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos",
+    "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
+    "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
+    "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
     # KAM-395: a morada de uma entrega, pelo botao.
     "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
     # KAM-388: a ficha do produto.
@@ -1263,6 +1268,11 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa": (200,),
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar": (200,),
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar": (404,),
+    # KAM-483: so ha o numero da loja da sessao; o tenant do pedido nao se le.
+    "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos": (200,),
+    "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos": (200,),
+    "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar": (200,),
+    "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar": (200,),
 }
 
 #: Ataques por rota do painel.
@@ -1405,6 +1415,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "A segunda pessoa (KAM-433) leu-se ou mudou-se noutro tenant que nao o da "
                 "sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if ":painel/avisos_sms:" in item:
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O numero do dono para SMS (KAM-483) leu-se ou gravou-se noutro tenant "
+                "que nao o da sessao: o tenant do pedido foi lido.",
             )
         )
     if item.endswith(("GET:/painel/social", "GET:/painel/social/descarga")):

@@ -14,7 +14,8 @@
 # com o `litellm` e com o `chatwoot`**, na rede `app` e fora do `proxy-saida`
 # (estao no `NO_PROXY`): a fase `revogacao` apaga a chave do tenant e suspende a
 # conta de atendimento dele. Sao destinos internos, e nao entram em `destinos`.
-# O aviso ao dono nao sai deste processo (nao ha agregador de SMS escolhido).
+# **Desde o KAM-483 sai tambem para o `smsapi.sudomakes.com`**, o fornecedor de SMS, pelo `proxy-saida` e
+# **so em `staging`** (`so_em`): em `prod` o envio esta desligado, e a allowlist de la recusa-o.
 # **Desde o KAM-332 sai tambem para o `api.doppler.com`**, pelo `proxy-saida`,
 # para ler o *token* do WABA do projecto `kamba-meta-tokens`, quando o *token*
 # de leitura dele estiver no ambiente.
@@ -41,3 +42,10 @@ destinos:
       o *token* le-se do ambiente, como antes. O Doppler e subprocessador «sem
       dados pessoais» (`docs/tecnica/08` §8.3); a forma da API e NAO VERIFICADO.
     ticket: KAM-332
+
+  - fqdn: smsapi.sudomakes.com
+    porta: 443
+    protocolo: https
+    razao: "O SMS ao dono, pela Kassala (SudoMakes), so para os numeros autorizados de staging"
+    ticket: KAM-483
+    so_em: staging

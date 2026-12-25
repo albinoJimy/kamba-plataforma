@@ -3512,6 +3512,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar",
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
+  // KAM-483: o numero do dono para SMS.
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -4008,6 +4013,25 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return pessoa === pessoaDo(tenant) ? "retirado" : "nao_existe";
       },
     };
+    // KAM-483: o numero para SMS. O duplo regista o tenant de cada chamada, e o de B leva o canario.
+    const tenantsDosAvisosPorSms: string[] = [];
+    const contactoPorSms = {
+      estado: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return { estado: "por_provar", numeroMascarado: marcadorDo(tenant) };
+      },
+      pedir: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return { enviado: true };
+      },
+      confirmar: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return "acertou";
+      },
+      retirar: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+      },
+    };
 
     // KAM-243: a foto do dono, com a `FotoDoDono` **real** sobre portas de duplo.
     // O MED de duplo guarda por tenant, e o `asset_id` de B leva o canario: uma
@@ -4098,6 +4122,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       preparacao,
       segundaPessoa,
       encerramento,
+      avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
       stockDoDono: true,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
@@ -4467,6 +4492,31 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       const [r] = comTenantDeB("/painel/segunda-pessoa/retirar", vez);
       await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/retirar"), "POST", r, daSegunda(headers, PESSOA_DE_B), () =>
         `sonda=${aSuaPessoa.status === 200 ? "viva" : "morta"} ${doTenant()}`);
+    // ---- KAM-483: o numero para SMS, com a sessao de A e o tenant de B na consulta, no
+    // cabecalho e no corpo. As quatro respondem 200, e a marca e o tenant com que se trabalhou.
+    for (const [metodo, caminho, corpo] of [
+      ["GET", "/painel/avisos", null],
+      ["POST", "/painel/avisos", { telefone: TELEFONE_DE_A_NO_PAINEL }],
+      ["POST", "/painel/avisos/confirmar", { codigo: "424242" }],
+      ["POST", "/painel/avisos/retirar", {}],
+    ] as const) {
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith(`:${metodo}:${caminho}`)) as string;
+      for (let vez = 0; vez < 3; vez += 1) {
+        const [c, headers] = comTenantDeB(caminho, vez);
+        tenantsDosAvisosPorSms.length = 0;
+        const init =
+          corpo === null
+            ? { headers }
+            : {
+                method: metodo,
+                headers: { ...headers, "content-type": "application/json" },
+                body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
+              };
+        await empurrar(item, metodo, c, init, (resposta) => {
+          const so = tenantsDosAvisosPorSms.length > 0 && tenantsDosAvisosPorSms.every((t) => t === TENANT_DE_A_NO_PAINEL);
+          return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
+        });
+      }
     }
 
     // ---- KAM-246: a ligacao de descarga. Tres ataques: a ligacao de B com a

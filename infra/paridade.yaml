@@ -428,6 +428,30 @@ diferencas:
     credor: KAM-434
   - eixo: variavel
     nomes:
+      - "onboarding-web:KAMBA_AVISOS_POR_SMS"
+      - "onboarding-web:KAMBA_SECRET_KEK_CONTACTO_DONO"
+      - "onboarding-web:KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR"
+      - "onboarding-lote:KAMBA_AVISOS_POR_SMS"
+      - "onboarding-lote:KAMBA_SECRET_KEK_CONTACTO_DONO"
+      - "onboarding-lote:KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR"
+      - "onboarding-lote:KAMBA_SECRET_PEPPER_SMS_DESTINO"
+      - "onboarding-lote:KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR"
+      - "onboarding-web:KAMBA_SMS_PROVIDER"
+      - "onboarding-web:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
+      - "onboarding-web:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR"
+      - "onboarding-web:KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+      - "onboarding-lote:KAMBA_SMS_PROVIDER"
+      - "onboarding-lote:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
+      - "onboarding-lote:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR"
+      - "onboarding-lote:KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-483: o SMS ao dono quando o WhatsApp não deixa entregar. Em `staging` a Kassala só manda aos
+      números autorizados. Falta medir, a autorização do subprocessador, aprovar o texto e a ordem para produção.
+    credor: KAM-483
+  - eixo: variavel
+    nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"
       - "onboarding-web:COM_PONTOS_DE_LEVANTAMENTO"
     difere: só em staging

@@ -30,10 +30,13 @@
  *     POST  /painel/preparacao      um passo da preparação — ver `./preparacao.ts`
  *           /painel/segunda-pessoa  quem dá a segunda confirmação dos pagamentos (KAM-433);
  *                                   404 com a flag desligada — ver `./segunda_pessoa.ts`
+ *     GET   /painel/avisos          o número por onde o dono recebe SMS (KAM-483); 404
+ *                                   com a flag desligada. As gravações: ver `./avisos_sms.ts`
  */
 
 import { Hono } from "hono";
 
+import { rotasDosAvisosPorSms } from "./avisos_sms.ts";
 import { rotasDasDevolucoes } from "./devolucoes.ts";
 import { rotasDaImportacao } from "./importacao.ts";
 import type { RotaDoPainel } from "./metricas.ts";
@@ -80,6 +83,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDaConta(app, contexto);
   rotasDaConversa(app, contexto);
   rotasDaSegundaPessoa(app, contexto);
+  rotasDosAvisosPorSms(app, contexto);
 
   /** O que as rotas de outro ficheiro recebem daqui: a sessão já verificada, e as contagens. */
   const partilhadas = {

@@ -90,6 +90,11 @@ export const ROTAS_DO_PAINEL = [
   "segunda_pessoa_pedir",
   "segunda_pessoa_cancelar",
   "segunda_pessoa_retirar",
+  // KAM-483: o número por onde o dono recebe SMS — a página, o pedido do código, a prova e a retirada.
+  "avisos_sms",
+  "avisos_sms_pedir",
+  "avisos_sms_confirmar",
+  "avisos_sms_retirar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 
