@@ -5,6 +5,7 @@
  *     GET   /painel/produtos/:id    um produto, com o formulário (critério 2)
  *     PATCH /painel/produtos/:id    o preço e, com a `COM_STOCK_DO_DONO`, o stock,
  *                                   com `Idempotency-Key` e versão
+ *     POST  /painel/produtos/:id/ficha   a ficha, com a `COM_FICHA_DO_PRODUTO` (KAM-388)
  *
  * ## A revogação vê-se duas vezes num `PATCH`
  *
@@ -18,16 +19,21 @@
 
 import type { Hono } from "hono";
 
+import { GUIAO_DA_FICHA, lerGravacaoDaFicha, recusaDaFicha, respostaDaFicha, seccaoDaFicha } from "./ficha.ts";
 import { FORMA_DA_CHAVE, type Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro } from "./metricas.ts";
 import { paginaDeProdutos, paginaDoProduto, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
-import { actor, canonico, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
+import { actor, canonico, corpoDaReentrada, CORPO_MAXIMO_DO_PAINEL, html, json, nonce, type ContextoDoPainel, type Corpo } from "./rotas_comum.ts";
 import { lerPedido, pedeConfirmacao, variacaoPct } from "./validacao.ts";
 
 /** Um `bigint` sai como cadeia de dígitos. */
 function semBigInt(valor: unknown): unknown {
   return JSON.parse(JSON.stringify(valor, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
 }
+
+const MOTIVO_DA_FICHA: Readonly<Record<number, MotivoDeErro>> = {
+  401: "sem_sessao", 404: "nao_encontrado", 409: "conflito", 503: "indisponivel",
+};
 
 export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotencia, metricas, maximoKz, stockDoDono, falhou, sessaoDe }: ContextoDoPainel): void {
   app.get("/painel/produtos", async (c) => {
@@ -58,8 +64,15 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
       falhou("produto", "sem_sessao");
       return html(paginaSemSessao(n), 401, n);
     }
-    const r = await comercio.obterOferta(sessao.s.tenantId, actor(sessao.s), c.req.param("id"));
-    if (r.tipo === "ok") return html(paginaDoProduto(n, r.valor, stockDoDono), 200, n, sessao.renovar);
+    const sku = c.req.param("id");
+    const [r, lida] = await Promise.all([
+      comercio.obterOferta(sessao.s.tenantId, actor(sessao.s), sku),
+      opcoes.ficha?.lerFicha(sessao.s.tenantId, actor(sessao.s), sku),
+    ]);
+    if (r.tipo === "ok") {
+      const ficha = lida === undefined ? [] : [seccaoDaFicha(sku, lida.tipo === "ok" ? lida.valor : null), GUIAO_DA_FICHA];
+      return html(paginaDoProduto(n, r.valor, stockDoDono, ...ficha), 200, n, sessao.renovar);
+    }
     const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
     falhou("produto", indisponivel ? "indisponivel" : "nao_encontrado");
     return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
@@ -161,5 +174,30 @@ export function rotasDosProdutos(app: Hono, { opcoes, comercio, log, idempotenci
     if (motivo !== null) falhou("gravar", motivo);
     if (estado === 200 && desfecho.tipo === "nova") log?.info({ outcome: "painel_oferta_gravada" });
     return json(resposta, estado, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
+  });
+  // As mesmas barreiras do `PATCH`, e a mesma segunda leitura da revogação.
+  app.post("/painel/produtos/:id/ficha", async (c) => {
+    metricas.pedido("ficha_gravar");
+    const responder = (g: Guardada, extra: Record<string, string> = {}): Response => {
+      const motivo = g.estado === 200 ? null : (MOTIVO_DA_FICHA[g.estado] ?? "invalido");
+      if (motivo !== null) falhou("ficha_gravar", motivo);
+      return json(g.corpo, g.estado, extra);
+    };
+    const sessao = await sessaoDe(c.req.header("cookie"));
+    if (sessao === null) return responder(recusaDaFicha(401, "sessao"));
+    const { s, renovar } = sessao;
+    const { ficha } = opcoes;
+    if (ficha === undefined) return responder(recusaDaFicha(404, "nao_encontrado"), renovar);
+    const chave = c.req.header("idempotency-key") ?? "";
+    const lido = FORMA_DA_CHAVE.test(chave) ? lerGravacaoDaFicha(await corpoDaReentrada(c)) : "corpo";
+    if (typeof lido === "string") return responder(recusaDaFicha(400, lido), renovar);
+    const sku = c.req.param("id");
+    const desfecho = await idempotencia.uma(s.tenantId, chave, `ficha\u0000${sku}\u0000${canonico(lido)}`, async () => {
+      if (await opcoes.revogacoes.revogada(s)) return recusaDaFicha(401, "sessao");
+      return respostaDaFicha(await ficha.gravarFicha(s.tenantId, actor(s), sku, lido));
+    });
+    if (desfecho.tipo === "reutilizada") return responder(recusaDaFicha(422, "corpo"), renovar);
+    if (desfecho.resposta.estado === 200 && desfecho.tipo === "nova") log?.info({ outcome: "painel_ficha_gravada" });
+    return responder(desfecho.resposta, desfecho.tipo === "repetida" ? { ...renovar, "idempotent-replayed": "true" } : renovar);
   });
 }

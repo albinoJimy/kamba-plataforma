@@ -29,14 +29,6 @@ MEDICAO = r'''
 NORTE = "Medicao 397 norte"
 
 
-def comprar(cliente):
-    """Uma unidade do carregador, ate ao resumo ou a pergunta do ponto."""
-    r = escrever(cliente, "quero comprar carregador")
-    if ids_de(r, "qty:"):
-        r = tocar_no_id(cliente, ids_de(r, "qty:")[0], "list_reply")
-    return r
-
-
 def diz_o_ponto(texto, ponto, com_nome=True):
     """A morada e o horario, e o nome quando se diz."""
     morada = "Morada: " + " ".join(ponto["endereco"].split())
@@ -54,7 +46,7 @@ def com_um_ponto(cliente, loja):
     r = escrever(cliente, "qual e a morada da loja?")
     exigir("a morada da loja", diz_o_ponto(r["texto"], loja, com_nome=False), "nao deu a morada e o horario",
            reply_id=r["id"])
-    r = comprar(cliente)
+    r = pedir_o_carregador(cliente)
     exigir("um ponto nao se pergunta", diz_o_ponto(r["texto"], loja) and not ids_de(r, "ponto:") and
            len(ids_de(r, "confirm:")) == 1, "perguntou, ou o resumo nao diz onde se levanta", reply_id=r["id"])
 
@@ -63,7 +55,7 @@ def com_dois_pontos(cliente, loja):
     p = os_nossos().get(NORTE, {"id": None, "versao": 0, "nome": NORTE})
     gravar_ponto(dict(p, endereco=ENDERECOS[NORTE], horario=HORARIO, activo=True))
     norte = os_nossos()[NORTE]
-    r = comprar(cliente)
+    r = pedir_o_carregador(cliente)
     exigir("dois pontos perguntam-se", set(ids_de(r, "ponto:")) == {"ponto:" + loja["id"], "ponto:" + norte["id"]} and
            not ids_de(r, "confirm:"), "nao deu os dois a escolher, ou deixou confirmar", reply_id=r["id"])
     r = tocar_no_id(cliente, "ponto:" + norte["id"], "list_reply")

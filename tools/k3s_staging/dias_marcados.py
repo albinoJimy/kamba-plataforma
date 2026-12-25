@@ -1,6 +1,6 @@
 """Um dia que o dono fecha, na conversa do cliente, em `staging` (KAM-474).
 
-Ferramenta de medicao, nao gate: reusa o guiao do G2, as mensagens da `consulta` e a compra da `pontos_na_conversa`.
+Ferramenta de medicao, nao gate: reusa o guiao do G2, as mensagens da `consulta` e a compra dela.
 Corre com a loja de ensaio com um so ponto activo, o que a `levantamento` deixa, e sem dias marcados: um dia vizinho
 fechado juntava-se ao da medicao na mesma frase, e o que se repoe no fim e a lista vazia.
 
@@ -65,7 +65,7 @@ def medir_os_dias_marcados():
            dias=loja["diasMarcados"])
     cliente = Cliente()
     cliente.consentir("ola")
-    r = comprar(cliente)
+    r = pedir_o_carregador(cliente)
     prometido = dia_da_previsao(r["texto"])
     exigir("a previsao", prometido is not None, "o resumo nao diz a partir de quando se levanta", reply_id=r["id"])
     fechado = "echado a %d de %s" % (prometido.day, MESES[prometido.month - 1])

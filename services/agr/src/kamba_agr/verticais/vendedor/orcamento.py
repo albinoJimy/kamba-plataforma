@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import PREFIXO_DO_ACEITO
+from ...saida import PREFIXO_DE_DETALHES, PREFIXO_DO_ACEITO
 from ...tls.contexto import Confirmation
 from .apoio import (
     Dependencias,
@@ -20,6 +20,7 @@ from .apoio import (
     chave_do_turno,
 )
 from .arestas import ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_PEDIDO
+from .ficha import tocou_em
 from .leitura import _texto_a_tratar
 from .quantidade import ler_quantidade
 
@@ -225,6 +226,15 @@ def _oferta_de_orcamento(
     for oferta in ofertas:
         if oferta.get("preco_tipo") == "sob_consulta":
             sku = str(oferta["sku"])
+            anterior = estado.get("orcamento_oferecido")
+            if (
+                tocou_em(estado, PREFIXO_DE_DETALHES)
+                and isinstance(anterior, Mapping)
+                and anterior.get("sku") == sku
+                and float(anterior.get("expira_at") or 0) > deps.relogio()
+            ):
+                # KAM-388: ler os detalhes nao gasta o botao que ainda esta no ecra.
+                return dict(anterior)
             return {
                 "oferta": _id_da_oferta(estado, sku),
                 "sku": sku,
