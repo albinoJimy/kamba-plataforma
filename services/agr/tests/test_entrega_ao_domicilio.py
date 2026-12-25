@@ -1102,6 +1102,8 @@ class TestDesistirDoPedido(ComEntrega):
             (True, ("transferencia",), nao_custa, custa),
             (False, ("numerario_loja",), nao_custa, custa),
             (False, ("transferencia",), nao_custa, custa),
+            # O COM de hoje nao oferece este meio a quem levanta; se o oferecer, nao ha entrega a avisar.
+            (False, ("transferencia", "numerario_entrega"), nao_custa, custa),
         ):
             with self.subTest(em_casa=em_casa, meios=meios):
                 self.setUp()
