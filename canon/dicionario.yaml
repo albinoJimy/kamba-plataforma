@@ -31211,6 +31211,7 @@ entradas:
       - "order_delivery_log.para"
     nomes_nota:
       - "entregue"
+      - "falhada"
     variantes_literais: []
   - seccao: "3.124"
     conceito: "Porque falhou"

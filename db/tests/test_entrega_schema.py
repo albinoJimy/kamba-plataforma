@@ -113,10 +113,21 @@ class TestEntrega(ComBase):
             (("falhada",), "entregue", 1),
             (("falhada", "reagendada"), "reagendada", 1),
             (("entregue",), "em_transito", 1),
-            (("entregue",), "falhada", 1),
         ):
             with self.subTest(ate=ate, para=para, mais=mais):
                 self.recusa(passo(para, mais), (self.saida(*ate),), "order_deliveries_passo_ck")
+
+    def test_uma_entregue_so_se_corrige_por_pagar(self) -> None:
+        ident = self.saida("entregue")
+        self.admin.execute("SAVEPOINT por_pagar")
+        self.admin.execute(passo("falhada").replace("version = ", "recebido_por = NULL, version = ", 1), (ident,))
+        self.admin.execute(f"SELECT estado, falhas, entregue_at FROM {ENTREGAS} WHERE order_id = %s", (ident,))
+        # Nao foi outra ida a rua: nao conta para as falhas que passam a conversa a um colega.
+        self.assertEqual(tuple(self.admin.fetchone()), ("falhada", 0, None))
+        self.admin.execute("ROLLBACK TO SAVEPOINT por_pagar")
+        self.admin.execute("UPDATE platform.orders_mirror SET estado = 'paga', version = version + 1, paga_at = now(), "
+                           "paga_via = 'manual_auditado' WHERE id = %s", (ident,))
+        self.recusa(passo("falhada").replace("version = ", "recebido_por = NULL, version = ", 1), (ident,), "order_deliveries_passo_ck")
 
     def test_uma_entrega_sai_e_um_levantamento_levanta_se(self) -> None:
         self.recusa(LEVANTAR, (self.tenant, self.nova()), "order_deliveries_passo_ck")

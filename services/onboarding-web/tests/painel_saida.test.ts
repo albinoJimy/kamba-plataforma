@@ -117,7 +117,9 @@ test("falhou e o cliente mudou de meio: não se diz que é em dinheiro nem se vo
 test("entregue e por pagar espera pelo dinheiro; entregue e paga fecha-se à mão", () => {
   const entregue = { estado: "entregue", version: 2, prazoAt: null };
   const espera = pagina(com("aguarda_pagamento", entregue));
-  assert.deepEqual(passos(espera), []);
+  assert.deepEqual(passos(espera), ["falhada@2"], "por pagar, a loja corrige o que marcou por engano");
+  assert.match(espera, /name="motivo" value="outro"/);
+  assert.match(espera, /O Assistente não avisa o cliente/);
   assert.match(espera, /Falta confirmar o dinheiro\. Quando o tiver, escreva ao Assistente/);
   assert.deepEqual(passos(pagina(com("paga", entregue))), ["entregue@2"]);
   assert.deepEqual(passos(pagina(com("entregue", entregue, { porDevolverMinor: 5n }))), []);

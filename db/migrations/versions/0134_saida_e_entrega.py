@@ -27,6 +27,7 @@ nada         -> entregue                 num levantamento ja pronto e pago
 em_transito  -> entregue | falhada
 falhada      -> em_transito
 falhada      -> falhada                  o cliente escolheu outro dia: uma vez por falha
+entregue     -> falhada                  so por pagar: a loja enganou-se, ou o cliente nao pagou
 ```
 
 ## O que esta em curso
@@ -304,6 +305,8 @@ def _guarda() -> None:
               NEW.saiu_at := now();
             ELSIF NEW.estado = 'entregue' THEN
               NEW.entregue_at := now();
+            ELSE
+              NEW.entregue_at := NULL;
             END IF;
           END IF;
           SELECT o.estado, o.meio_pagamento, o.entrega_modo INTO v_estado, v_meio, v_modo
@@ -313,6 +316,9 @@ def _guarda() -> None:
             -- Nao existe, ou e de outra loja: recusam-na a FK e a politica, que correm depois.
             RETURN NEW;
           END IF;
+          -- Por pagar, so sai a que se paga em numerario ao receber. Um levantamento paga-se antes.
+          v_por_pagar := v_estado IN ('aguarda_pagamento', 'pendente_confirmacao')
+                         AND coalesce(v_meio = 'numerario_entrega', false) AND v_modo = 'entrega';
           IF TG_OP = 'UPDATE' THEN
             -- Nada mudou, ou alguem tenta dar a linha a outra loja: quem o recusa e a politica.
             IF NEW IS NOT DISTINCT FROM OLD OR NEW.tenant_id <> OLD.tenant_id THEN
@@ -321,6 +327,7 @@ def _guarda() -> None:
             IF NEW.version <> OLD.version + 1 OR NOT (
                  (OLD.estado = 'em_transito' AND NEW.estado IN ('entregue', 'falhada') AND NEW.nova_data IS NULL)
                  OR (OLD.estado = 'falhada' AND NEW.estado = 'em_transito')
+                 OR (OLD.estado = 'entregue' AND NEW.estado = 'falhada' AND NEW.nova_data IS NULL AND v_por_pagar)
                  OR (OLD.estado = 'falhada' AND NEW.estado = 'falhada' AND OLD.nova_data IS NULL
                      AND NEW.nova_data IS NOT NULL AND NEW.motivo_falha = OLD.motivo_falha)) THEN
               RAISE EXCEPTION 'order_deliveries: de % para % nao se passa', OLD.estado, NEW.estado
@@ -335,9 +342,6 @@ def _guarda() -> None:
             RAISE EXCEPTION 'order_deliveries: uma entrega comeca por sair, e um levantamento por se levantar'
               USING ERRCODE = 'check_violation', CONSTRAINT = 'order_deliveries_passo_ck';
           END IF;
-          -- Por pagar, so sai a que se paga em numerario ao receber. Um levantamento paga-se antes.
-          v_por_pagar := v_estado IN ('aguarda_pagamento', 'pendente_confirmacao')
-                         AND coalesce(v_meio = 'numerario_entrega', false) AND v_modo = 'entrega';
           IF NOT (v_por_pagar OR v_estado = 'paga'
                   OR (TG_OP = 'UPDATE' AND v_estado = 'em_entrega' AND NEW.estado <> 'em_transito')
                   OR (TG_OP = 'UPDATE' AND v_estado = 'entrega_falhada')) THEN

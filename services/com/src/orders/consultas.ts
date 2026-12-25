@@ -603,9 +603,13 @@ export const devolvidoDosQueFaltaram = (o: string): string => `(SELECT coalesce(
 export const entregaDaEncomenda = (o: string): string => `(SELECT d.estado FROM platform.order_deliveries d
            WHERE d.tenant_id = ${o}.tenant_id AND d.order_id = ${o}.id)`;
 
-/** Em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada (KAM-401). */
+/**
+ * Em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada (KAM-401).
+ * Depois de entregue deixam de ser precisos, mesmo com o dinheiro por confirmar (KAM-408).
+ */
 export const contactoAntesDePaga = (o: string): string => `(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'
-           AND EXISTS (SELECT 1 FROM platform.order_preparations p WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id))`;
+           AND EXISTS (SELECT 1 FROM platform.order_preparations p WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id)
+           AND ${entregaDaEncomenda(o)} IS DISTINCT FROM 'entregue')`;
 
 /**
  * A `OrderView` do §3.2, para o método `getOrder` da porta.
