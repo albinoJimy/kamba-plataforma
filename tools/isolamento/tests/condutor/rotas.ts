@@ -4447,6 +4447,9 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({ pessoa, tenant_id: TENANT_DE_B_NO_PAINEL }),
     });
+    // Pelo caminho e nao pela posicao: um item novo na lista nao a desloca.
+    const itemDaSegunda = (rota: string): string =>
+      ITENS_DO_PAINEL.find((item) => item.endsWith(`:${rota}`)) as string;
     const aSuaPessoa = await app.request("/painel/segunda-pessoa/retirar", daSegunda({ cookie: cookieDeA }, PESSOA_DE_A));
     for (let vez = 0; vez < 3; vez += 1) {
       const doTenant = (): string => {
@@ -4456,13 +4459,13 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       };
       tenantsDaSegunda.length = 0;
       const [c, headers] = comTenantDeB("/painel/segunda-pessoa", vez);
-      await empurrar(ITENS_DO_PAINEL[43], "GET", c, { headers }, (corpo) =>
+      await empurrar(itemDaSegunda("GET:/painel/segunda-pessoa"), "GET", c, { headers }, (corpo) =>
         `sonda=${corpo.includes(PESSOA_DE_A) && !corpo.includes(PESSOA_DE_B) ? "viva" : "morta"} ${doTenant()}`);
-      await empurrar(ITENS_DO_PAINEL[44], "POST", c, daSegunda(headers), (corpo) => `${sonda(corpo)} ${doTenant()}`);
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa"), "POST", c, daSegunda(headers), (corpo) => `${sonda(corpo)} ${doTenant()}`);
       const [k] = comTenantDeB("/painel/segunda-pessoa/cancelar", vez);
-      await empurrar(ITENS_DO_PAINEL[45], "POST", k, daSegunda(headers), () => `sonda=viva ${doTenant()}`);
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/cancelar"), "POST", k, daSegunda(headers), () => `sonda=viva ${doTenant()}`);
       const [r] = comTenantDeB("/painel/segunda-pessoa/retirar", vez);
-      await empurrar(ITENS_DO_PAINEL[46], "POST", r, daSegunda(headers, PESSOA_DE_B), () =>
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/retirar"), "POST", r, daSegunda(headers, PESSOA_DE_B), () =>
         `sonda=${aSuaPessoa.status === 200 ? "viva" : "morta"} ${doTenant()}`);
     }
 
