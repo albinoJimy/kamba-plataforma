@@ -344,6 +344,13 @@ describe("expiracao: a conta manual (KAM-401)", () => {
     assert.deepEqual(await c.expirar(fim + MINUTO), { vistas: 0, expiradas: 0 });
   });
 
+  it("a loja parada a meio da volta: a releitura ve-o, e a cobranca nao expira (KAM-495)", async () => {
+    const c = await porPagar();
+    (c.cobranca as unknown as Record<string, unknown>)["em_conversa"] = true;
+    assert.deepEqual(await c.expirar(AGORA + 30 * DIA), { vistas: 1, expiradas: 0 });
+    assert.equal(c.cobranca.estado, "emitida");
+  });
+
   it("em numerario tambem; a que espera pela confirmacao da loja nunca expira", async () => {
     const c = await porPagar("pendente_confirmacao");
     c.cobranca.metodo = "cod";

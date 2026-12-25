@@ -79,7 +79,7 @@ from ..contacto_vigente import contacto_vigente
 from ..contexto import PERSONA_DONO
 from ..dono import accoes
 from ..orcamento import regras
-from . import orcamento
+from . import confirmacoes_paradas, orcamento
 from . import pagamentos_incompletos as incompletos_
 from .erros import NOT_FOUND
 from .especificacoes import ErroDeBackend, Executor, Pedido, Resposta
@@ -517,7 +517,14 @@ def _avisar(
 
     Devolve o `reply_id`, ou `None` se nao saiu ou se ja tinha saido (o
     `ON CONFLICT` da `agent_replies`).
+
+    Com as confirmacoes da loja paradas (KAM-495) nao sai: sai com a mesma chave quando o dono
+    escrever depois de levantadas.
     """
+    if confirmacoes_paradas.paradas(cursor):
+        if suprimido is not None:
+            suprimido("confirmacoes_paradas")
+        return None
     aviso, desafio = (
         (AO_DONO_EM_NUMERARIO, DESAFIO_EM_NUMERARIO) if numerario else (AO_DONO, DESAFIO)
     )
@@ -866,6 +873,12 @@ class PortaDePagamentoManual:
         """O «nao recebi» do dono (KAM-403)."""
         return await asyncio.to_thread(
             self._com_ligacao, incompletos_.recusar, tenant_id, contact_id, charge_id, canal_msg_id
+        )
+
+    async def paradas(self, tenant_id: str, contact_id: str) -> bool:
+        """A KAMBA parou as confirmacoes desta loja, ou desta pessoa (KAM-495)."""
+        return await asyncio.to_thread(
+            self._com_ligacao, confirmacoes_paradas.ler, tenant_id, contact_id
         )
 
     async def ao_dono_escrever(self, invocacao: Any) -> int:

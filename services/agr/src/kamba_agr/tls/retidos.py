@@ -18,7 +18,7 @@ from typing import Any, Final
 from kamba_core import tenant_guard
 
 from ..contexto import PERSONA_DONO
-from . import orcamento
+from . import confirmacoes_paradas, orcamento
 from . import pagamento_manual as pm
 from . import segunda_pessoa as sp
 
@@ -86,6 +86,9 @@ def _modelo(
         return LIBERTADO
     if decisao == "rejeita":
         return RECUSADO_EM_NUMERARIO if pendente.numerario else RECUSADO
+    if confirmacoes_paradas.paradas(cursor):
+        # Fica por dizer: pedir agora a segunda confirmacao era pedir o que se vai recusar.
+        return None
     cursor.execute(sp.SQL_PRIMEIRA, (tenant_id, pendente.charge_id))
     primeira = cursor.fetchone()
     if primeira is None:

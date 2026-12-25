@@ -1662,6 +1662,11 @@ cobrança. Libertado acima do limiar, o pedido à segunda pessoa sai nessa altur
 **depois desse aviso** o lote do onboarding a regista, se o aviso saiu mesmo. Com a janela do dono fechada, o aviso sai quando ele escrever, e a espera só
 começa aí. O AGR nunca escreve na `payment_confirmers`: chama funções que mudam o estado do pedido (revisão `0127`).
 
+**As confirmações paradas (`tls/confirmacoes_paradas.py`, KAM-495, sem flag).** A operação da KAMBÁ pára a loja, ou uma pessoa, pela
+`db/confirmacoes.py` (revisão `0139`). Quem recusa é a base: o AGR só traduz o motivo `confirmacoes_suspensas`. Quem tenta confirmar
+ouve que as confirmações estão paradas e que fale com a KAMBÁ, **sem a razão**, porque pode ser quem roubou o telefone a ler.
+Enquanto dura, não se avisa ninguém de um pagamento por confirmar. O cliente que diz que pagou ouve o de sempre.
+
 **A preparação da encomenda (KAM-406).** Sem flag no AGR: só há preparação quando o COM a tem ligada (`COM_PREPARACAO`), e a
 leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tls/preparacao.py`):
 
@@ -2969,3 +2974,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.68 | 2026-12-25 | KAM-386 | §7-F: a marca, as características, a categoria e o preço do pedido filtram a pesquisa, e o cliente ouve quando nada cumpre tudo |
 | 1.69 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |
 | 1.70 | 2026-12-25 | KAM-492 | §7-H: a espera por uma resposta por entregar acaba em 120 s e não gasta tentativas |
+| 1.71 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |

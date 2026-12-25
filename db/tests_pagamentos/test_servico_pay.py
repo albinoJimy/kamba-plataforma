@@ -390,7 +390,7 @@ class TestExpiracao(ComServicoPay):
         self.assertEqual(self.vencidas(self.validade + um_segundo), [self.cobranca])
         (linha,) = self.correr(VENCIDAS, self.tenant, PROVIDER, self.validade + um_segundo, 100)
         self.assertEqual((str(linha[1]), linha[2]), (self.conta, VALOR))
-        self.assertEqual(self.correr(ESTADO_DA_COBRANCA, self.cobranca), [["emitida", VALOR]])
+        self.assertEqual(self.correr(ESTADO_DA_COBRANCA, self.cobranca), [["emitida", VALOR, False]])
         # Outra loja nao ve esta.
         outro = self.criar_tenant()
         self.contexto(self.app, outro)
@@ -586,7 +586,7 @@ class TestLojaSoComContaSuspensa(ComServicoPay):
                          [[self.conta, "suspenso"]])
         (vencida,) = self.correr(VENCIDAS, self.tenant, PROVIDER, self.limite, 100)
         self.assertEqual((str(vencida[0]), str(vencida[1])), (self.cobranca, self.conta))
-        self.assertEqual(self.correr(ESTADO_DA_COBRANCA, self.cobranca), [["emitida", VALOR]])
+        self.assertEqual(self.correr(ESTADO_DA_COBRANCA, self.cobranca), [["emitida", VALOR, False]])
         (feito,) = self.facto(self.cobranca, "cobranca_expirada", "sistema", "informativo")
         self.assertEqual(feito[3], "expirada")
         self.assertEqual(self.envelopes("payment.expired"), [[PRODUTOR]])

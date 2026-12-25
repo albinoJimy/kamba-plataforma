@@ -1,6 +1,6 @@
-# Runbook — um pagamento retido por um limite da loja
+# Runbook — um pagamento retido, e parar as confirmações de uma loja
 
-**Esboço** (KAM-433). Os comandos correm nos testes contra um PostgreSQL real; o procedimento inteiro
+**Esboço** (KAM-433 e KAM-495). Os comandos correm nos testes contra um PostgreSQL real; o procedimento inteiro
 **não foi ensaiado em `staging`**, e nenhum passo está ratificado.
 
 **Não leva número RB-K**, pela razão do [`orcamento-de-erro.md`](orcamento-de-erro.md): a série
@@ -9,10 +9,10 @@
 
 | Campo | Valor |
 |---|---|
-| Cenário | A loja confirmou um pagamento manual e um limite reteve-o. O dono ouviu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém decidir |
+| Cenário | A loja confirmou um pagamento manual e um limite reteve-o: o dono ouviu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém decidir. Ou o WhatsApp do dono, ou da segunda pessoa, está em mãos erradas (§6) |
 | Severidade | P2 (*proposta*) |
-| Quem age | Operação, com o papel `kamba_batch`. **Libertar pede duas pessoas**; recusar, uma |
-| Alertas que apontam para aqui | `pagamento_retido_por_decidir` (P2), com o mais antigo à espera há mais de 4 h (*proposta*); `pagamentos_retidos_por_ler` (P2), sem leitura há 15 min |
+| Quem age | Operação, com o papel `kamba_batch`. **Libertar um pagamento e levantar uma suspensão pedem duas pessoas**; recusar e suspender, uma |
+| Alertas que apontam para aqui | `pagamento_retido_por_decidir` (P2), com o mais antigo à espera há mais de 4 h (*proposta*); `pagamentos_retidos_por_ler` (P2), sem leitura há 15 min; `confirmacoes_suspensas_por_decidir` (P2), com uma suspensão há mais de um dia (*proposta*); `confirmacoes_suspensas_por_ler` (P2), sem leitura há 15 min |
 | Estado | **Esboço** |
 
 ## 1. Ver
@@ -40,8 +40,8 @@ erradas: liga-lhe para o número que a KAMBÁ já tinha, antes de libertar.
 seguinte; com o limite livre, a confirmação dele passa sem ninguém daqui, e a linha sai da lista.
 
 **Se suspeitas do WhatsApp do dono, recusar não chega.** Quem o tiver pode confirmar outra vez, e com o limite
-livre a confirmação passa: a retenção trava o ritmo, e não a pessoa. Escala ao fundador **antes** de decidir,
-para a loja deixar de confirmar pagamentos enquanto se verifica. Hoje isso não tem comando.
+livre a confirmação passa: a retenção trava o ritmo, e não a pessoa. **Pára primeiro as confirmações da loja (§6)**
+e decide depois.
 
 ## 3. Decidir
 
@@ -83,12 +83,72 @@ decisão do fundador.
 |---|---|
 | Já não está retido, ou já foi decidido | Volta a correr o `listar` |
 | Quem confirmou já não pode confirmar nesta loja | Só se pode recusar. Outra pessoa da loja confirma depois |
+| As confirmações desta loja, ou de quem confirmou, estão suspensas | Só se pode recusar, ou esperar que se levante (§6) |
 | Já fechou por prazo, e o valor pede duas pessoas | Só se pode recusar. A loja devolve o dinheiro, ou combina um pedido novo |
 
 Nada disto se contorna à mão na base: um `UPDATE` na cobrança fica sem a linha do *ledger* e sem o aviso.
 
-## 6. Controlo de versões
+## 6. Parar as confirmações de uma loja (KAM-495)
+
+**Na dúvida, pára primeiro e verifica depois.** Parar não apaga nem recusa nada: os pagamentos abertos ficam por
+confirmar e não expiram. O que custa é a loja não receber por transferência nem em dinheiro até se levantar; o
+Multicaixa Express continua.
+
+```bash
+python db/confirmacoes.py lojas "<parte do nome>"
+python db/confirmacoes.py ver <loja>
+python db/confirmacoes.py suspender <loja> --operador <nome> --motivo "<texto>"
+```
+
+**Se o WhatsApp roubado é o da segunda pessoa**, junta `--pessoa <contacto>`, com o id que o `ver` mostra. O dono continua a
+confirmar, e pode registar outra. Com o dono em `--pessoa`, pára a loja toda.
+
+**A suspensão não impede o resto.** Quem tem o WhatsApp do dono continua a poder decidir devoluções, mudar preços e ler
+conversas. Trata disso com a loja no mesmo telefonema.
+
+**Vê o que já foi confirmado.** A suspensão não desfaz pagamentos. **Uma primeira confirmação dada pelo WhatsApp do dono antes
+dela continua a contar** depois de levantada. O `ver <loja>` mostra os pagamentos por confirmar e quais já a tiveram: pergunta por
+esses ao dono antes de levantar. Os que não reconhecer, recusa-os ele depois de levantada, com «<número do pedido> não recebi»
+(com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada). A primeira de uma pessoa parada com `--pessoa` deixa logo de contar.
+
+**Se também o painel pode estar em mãos erradas, pára a loja toda**, e não só a pessoa: quem lá entra pede o registo de outra.
+
+**O que cada um ouve.** Quem tentar confirmar lê que as confirmações estão paradas e que fale com a KAMBÁ, sem a razão, porque
+pode ser o ladrão a ler. No painel, a loja vê o mesmo. O cliente que diz que pagou ouve que a loja vai confirmar.
+
+### Levantar
+
+Só com o número outra vez na mão do dono, provado **por um caminho que não seja aquele WhatsApp**: `presencial`, `documento`
+(a operadora diz de quem é o número) ou `chamada`, para outro telefone que a KAMBÁ já tinha.
+
+```bash
+python db/confirmacoes.py levantar <id> --operador <nome> --motivo "<texto>" --prova presencial
+```
+
+**Duas vezes, por duas pessoas.** À primeira sai com 1 e continua parada. Se houver notícia nova entre as duas, corre outra vez o
+`suspender`: a primeira aprovação deixa de contar. Depois, o dono escreve «olá» à loja, para receber os
+pagamentos que esperam por ele. Se a segunda pessoa tinha um registo a meio, foi cancelado: pede-se outro código no painel.
+
+**Se o dono mudou de número**, o «olá» do número novo não traz os pagamentos que estavam à espera do antigo. Lê-lhe os números de
+pedido que o `ver <loja>` mostra, **sem o valor**; ele escreve o número e o valor que viu no banco (numa transferência, só com a
+`KAMBA_PAGAMENTOS_INCOMPLETOS` ligada).
+
+**Uma mensagem recusada enquanto esteve parada não vale depois.** Quem quiser confirmar escreve outra.
+
+Trocar o dono, registar outra segunda pessoa ou o lote do onboarding não levantam nada.
+
+### Os limites
+
+- **Em produção o comando recusa** até ao KAM-484, que dá a cada pessoa uma credencial sua. Parar sem poder levantar deixava
+  parada uma loja legítima.
+- **O nome e a prova são o que a pessoa escreve.** A base guarda-os no `audit_log` e não os confere.
+- **O cliente que já disse que pagou não tem outra saída** enquanto durar: ouve que a loja vai confirmar. Se passar de um dia, fala com
+  a loja sobre esses pedidos.
+- **O alerta é um para todas as lojas.** Com um já ligado, uma segunda suspensão esquecida não dá outro: corre o `ver`.
+
+## 7. Controlo de versões
 
 | Versão | Data | Alteração | Autor |
 |---|---|---|---|
 | 1.0 | Dezembro 2026 | Emissão, em esboço (KAM-433) | Equipa KAMBÁ (redigido por agente) |
+| 1.1 | Dezembro 2026 | §6: parar e retomar as confirmações de uma loja (KAM-495) | Equipa KAMBÁ (redigido por agente) |

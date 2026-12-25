@@ -82,7 +82,7 @@ import {
   depoisDoTrust,
   portasDoOffboarding,
 } from "../src/lote/processo.ts";
-import { RETIDOS } from "../src/lote/retidos.ts";
+import { RETIDOS, SUSPENSAS } from "../src/lote/retidos.ts";
 import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
 import { SQL_CONTA } from "@kamba/core-ts/hnd";
 import { SQL_REVOGAR_DO_TENANT } from "../src/painel/revogacoes_sql.ts";
@@ -1141,4 +1141,13 @@ test("KAM-433: o /metrics serve a idade do retido mais antigo, e a leitura que f
   await RETIDOS.ler({ query: async () => { throw Object.assign(new Error("x"), { code: "57P01" }); } } as never, log);
   assert.doesNotMatch(await corpo(), /^manual_retido_age_seconds /m);
   assert.deepEqual(erros, [{ outcome: "retidos_por_ler", error_code: "57P01" }]);
+});
+
+test("KAM-495: o /metrics serve a idade da suspensão mais antiga, pela tabela dela", async () => {
+  const lidas: string[] = [];
+  const log = { error: () => undefined };
+  await SUSPENSAS.ler({ query: async (sql: string) => (lidas.push(sql), { rows: [{ idade: 86_401 }] }) } as never, log);
+  const corpo = await (await criarApp().request("/metrics")).text();
+  assert.match(corpo, /^# TYPE manual_confirmacoes_suspensas_age_seconds gauge\nmanual_confirmacoes_suspensas_age_seconds 86401$/m);
+  assert.match(lidas[0]!, /payment_confirmation_suspensions[^]*levantado_at IS NULL/);
 });

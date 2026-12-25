@@ -10,7 +10,11 @@
  * acima, com o dono e outra pessoa activa          como sempre
  * acima, sem as duas, com o Multicaixa Express     só esse, que se confirma sozinho
  * acima, sem as duas e sem ele                     LIMIT_EXCEEDED, e o cliente fala com um colega
+ * qualquer total, com as confirmações paradas      como acima do limiar sem as duas
  * ```
+ *
+ * As confirmações param-se quando a KAMBÁ o manda, por exemplo com o WhatsApp do dono roubado
+ * (KAM-495). Uma segunda pessoa parada não conta como a outra.
  *
  * **A regra das duas pessoas não muda aqui**: vive na `manual_confirmar` e na
  * `numerario_receber`, e um limiar por declarar nega, como lá. Quem compra não conta como
@@ -40,10 +44,18 @@ export const SQL_HA_DUAS_PESSOAS = `
     JOIN platform.payment_confirmers s
       ON s.tenant_id = p.tenant_id AND s.contact_id <> p.contact_id
      AND s.ativo AND s.pode_segunda_aprovacao AND s.contact_id <> $2
+     AND NOT platform.confirmacoes_suspensas(s.contact_id)
     JOIN platform.contacts o
       ON o.tenant_id = s.tenant_id AND o.contact_id = s.contact_id
      AND o.erased_at IS NULL AND o.merged_into IS NULL
    WHERE p.tenant_id = $1 AND p.ativo AND p.contact_id <> $2
+   LIMIT 1
+`;
+
+/** A KAMBÁ parou as confirmações desta loja: na conta manual, ninguém confirma total nenhum. */
+export const SQL_CONFIRMACOES_PARADAS = `
+  SELECT 1 AS paradas FROM platform.payment_accounts a
+   WHERE a.tenant_id = $1 AND a.provider = 'manual' AND platform.confirmacoes_suspensas(NULL)
    LIMIT 1
 `;
 
@@ -53,6 +65,7 @@ export async function faltaSegundaPessoa(
   contactId: string,
   totalMinor: bigint,
 ): Promise<boolean> {
+  if ((await e.repo.noTenant(SQL_CONFIRMACOES_PARADAS, [])).length > 0) return true;
   if (totalMinor <= BigInt(Number.MAX_SAFE_INTEGER)) {
     const limiar = await checkCeiling(e.emitir, e.ctx.tenantId, CHAVE_DO_LIMIAR_DE_DUAS_PESSOAS, Number(totalMinor));
     if (limiar.cabe) return false;

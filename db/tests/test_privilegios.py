@@ -1859,6 +1859,24 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: As confirmacoes que a KAMBA parou (KAM-495). O lote e a auditoria so leem; o resto pergunta por
+#: funcao se esta parada, e nao fica a saber porque.
+ESPERADO_POR_TABELA.update(
+    {
+        "payment_confirmation_suspensions": {
+            "kamba_app": set(),
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": {"SELECT"},
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: Os avisos guardados (KAM-475). **Da aplicacao**, por coluna. O `kamba_batch` so le o
 #: `tenant_id` do `DELETE` da purga.
 ESPERADO_POR_TABELA.update(
@@ -3739,6 +3757,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "payment_confirmer_requests",
     # KAM-433: um `GRANT INSERT (operador)` a mais dava ao lote a aprovacao da outra pessoa.
     "retained_payment_reviews",
+    # KAM-495: um `GRANT UPDATE (levantado_at)` a mais dava ao lote o levantar sozinho.
+    "payment_confirmation_suspensions",
     # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
     "contact_details",
     # KAM-406: um `GRANT UPDATE (order_id)` a mais dava a preparacao de uma encomenda a outra.
@@ -4447,6 +4467,14 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     # KAM-433: so a operacao, pelo papel do lote.
     "platform.pagamentos_retidos": {"kamba_batch"},
     "platform.retido_decidir": {"kamba_batch"},
+    # KAM-495 (revisao das confirmacoes paradas): a operacao para e levanta; a aplicacao e o painel so
+    # perguntam se esta parada.
+    "platform.confirmacao_parada": set(),
+    "platform.primeira_anulada": {"kamba_app"},
+    "platform.confirmacoes_levantar": {"kamba_batch"},
+    "platform.confirmacoes_suspender": {"kamba_batch"},
+    "platform.confirmacoes_suspensas": {"kamba_app", "kamba_identity"},
+    "platform.confirmacoes_suspensas_trancar": set(),
     "platform.pagamento_manual_receber": {"kamba_app"},
     "platform.pagamento_manual_recusar": {"kamba_app"},
     "platform.confirmacao_manual_por_responder": {"kamba_pay_encomendas"},
