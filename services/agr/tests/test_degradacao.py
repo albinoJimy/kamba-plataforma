@@ -713,10 +713,11 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         1.15.0 (os tres avisos do carrinho guardado), e o KAM-471 a 1.15.1 (o toque
         `cart:abrir:` e o prazo de pagamento terminado). O KAM-394 a 1.16.0 (a identificacao do cliente). O KAM-398 a 1.17.0
         (os oito avisos do «Alterar» e do «Refazer pedido»). O KAM-406 a 1.18.0 (o toque do
-        artigo em falta e a preparacao na consulta), e o KAM-395 a 1.19.0 (a entrega ao domicilio
-        e os doze avisos dela). O nome no «Alterar» (KAM-398) a 1.19.1.
+        artigo em falta e a preparacao na consulta), o KAM-395 a 1.19.0 (a entrega ao domicilio
+        e os doze avisos dela), e o KAM-388 a 1.20.0 (os botoes do artigo escolhido).
+        O nome no «Alterar» (KAM-398) a 1.20.1.
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.19.1")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.20.1")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()

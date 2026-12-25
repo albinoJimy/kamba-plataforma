@@ -133,6 +133,8 @@ TITULOS: Final = {
     "dados:saltar:observacoes": "Saltar",
     "dados:apagar:sim": "Apagar os dados",
     "dados:apagar:nao": "Não apagar",
+    # KAM-388, *proposta*: o `BOTAO_OUTRO_PRODUTO`.
+    "art:outro": "Outro produto",
     "menu:pedido": "O meu pedido",
     "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
@@ -227,6 +229,11 @@ _MARCAS_DO_ENVIO: Final = (
 PREFIXO_DE_REFAZER: Final = "refazer:"
 TITULO_DE_REFAZER: Final = "Refazer pedido"
 
+#: KAM-388, *proposta*. O artigo escolhido: compra-lo, ler a ficha dele, ou procurar outro.
+PREFIXO_DE_COMPRAR: Final = "art:comprar:"
+PREFIXO_DE_DETALHES: Final = "art:detalhes:"
+BOTAO_OUTRO_PRODUTO: Final = "art:outro"
+
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. Titulo aprovado a 2026-12-24.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
@@ -300,6 +307,9 @@ def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | Non
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
 TITULOS_POR_PREFIXO: Final = {
+    # KAM-388, *proposta*: o `PREFIXO_DE_COMPRAR` e o `PREFIXO_DE_DETALHES`.
+    "art:comprar:": "Comprar",
+    "art:detalhes:": "Ver detalhes",
     "preco:": "Sim, está certo",
     "preco_corrigir:": "Corrigir",
     "stock:": "Sim, está certo",

@@ -37,6 +37,7 @@ from .escolha import (
     quantidade_do_artigo_mostrado,
     respondeu_a_quantidade,
 )
+from .ficha import quer_outro_produto
 from .frases_do_carrinho import pedido_escrito
 from .entrega import ja_respondeu, toque_na_entrega
 from .guardado import botao_do_lembrete, retomar_no_classify
@@ -143,7 +144,7 @@ def classify(deps: Dependencias):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
             pergunta = pergunta_dos_ids([o.id for o in aberta.opcoes])
-            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados")
+            respondida = delta.get("intent") == "comprar" and pergunta in ("quantidades", "resultados", "artigo")
             contar(deps, estado, pergunta, "escrito" if respondida else "sem_correspondencia")
         if estado.get("pedido_por_escolher") and "pedido_por_escolher" not in delta and delta.get(
             "intent"
@@ -244,6 +245,9 @@ def classify(deps: Dependencias):
         opcao = _intencao_da_opcao(botao)
         if opcao is not None:
             return _com_motivo_de_humano({"intent": opcao})
+        if quer_outro_produto(estado):
+            # KAM-388. O `safe_reply` pede o que procura; o «quero 2» seguinte ja nao e deste.
+            return {"intent": "outro", "ultima_oferta": None}
         if deps.pontos and toque_no_ponto(botao) is not None:
             # KAM-397. Escolher onde se levanta e a etapa da compra, como as opcoes do carrinho.
             return {"intent": "comprar"}

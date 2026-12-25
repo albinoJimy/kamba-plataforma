@@ -42,6 +42,10 @@ def fica(cliente, rotulo, esperado):
 
 def ate_ao_resumo(cliente):
     r = escrever(cliente, "quero comprar carregador")
+    # KAM-388: com a flag, a quantidade so se pergunta depois do "Comprar".
+    comprar = [t for t, i in r["opcoes"].items() if i.startswith("art:comprar:")]
+    if comprar:
+        r = tocar(cliente, r, comprar[0])
     quantas = [t for t, i in r["opcoes"].items() if i.startswith("qty:")]
     if quantas:
         r = tocar(cliente, r, quantas[0], "list_reply")

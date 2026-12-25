@@ -7,7 +7,7 @@
  */
 
 import type { ProductDraft } from "../port/index.ts";
-import type { AlteracaoDeOferta, PedidoDeImportacao } from "../produtos/index.ts";
+import type { AlteracaoDeOferta, Caracteristica, GravacaoDeFicha, PedidoDeImportacao } from "../produtos/index.ts";
 import type { PedidoDePublicacao } from "../screening/index.ts";
 import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
 
@@ -139,6 +139,22 @@ function pedidoDeImportacaoDoCorpo(corpo: Record<string, unknown>): PedidoDeImpo
   };
 }
 
+/** A ficha que o corpo descreve, ou `null` (KAM-388). Só a forma: os limites são da operação. */
+function fichaDoCorpo(corpo: Record<string, unknown>): GravacaoDeFicha | null {
+  const { sku, descricao = null, garantia = null, caracteristicas = [], versao = null } = corpo;
+  if (typeof sku !== "string" || sku.length === 0) return null;
+  if (descricao !== null && typeof descricao !== "string") return null;
+  if (garantia !== null && typeof garantia !== "string") return null;
+  if (versao !== null && typeof versao !== "string") return null;
+  if (!Array.isArray(caracteristicas) || !caracteristicas.every(eCaracteristica)) return null;
+  return { sku, textos: { descricao, garantia, caracteristicas }, versao };
+}
+
+function eCaracteristica(valor: unknown): valor is Caracteristica {
+  const { nome, valor: texto } = (valor ?? {}) as Record<string, unknown>;
+  return typeof nome === "string" && typeof texto === "string";
+}
+
 /** `POST /internal/offer-view` */
 export const verOferta: Tratador = async (ctx, corpo, deps) => {
   const sku = corpo["sku"];
@@ -209,4 +225,18 @@ export const importarCatalogo: Tratador = async (ctx, corpo, deps) => {
 /** `POST /internal/get-import` */
 export const obterImportacao: Tratador = async (ctx, _corpo, deps) => {
   return await deps.operacoes.obterImportacao(ctx);
+};
+
+/** `POST /internal/product-details` */
+export const lerFicha: Tratador = async (ctx, corpo, deps) => {
+  if (deps.fichas === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { sku } = corpo;
+  return typeof sku === "string" && sku.length > 0 ? await deps.fichas.ler(ctx, sku) : CORPO_INVALIDO;
+};
+
+/** `POST /internal/save-product-details` */
+export const gravarFicha: Tratador = async (ctx, corpo, deps) => {
+  if (deps.fichas === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const ficha = fichaDoCorpo(corpo);
+  return ficha === null ? CORPO_INVALIDO : await deps.fichas.gravar(ctx, ficha);
 };

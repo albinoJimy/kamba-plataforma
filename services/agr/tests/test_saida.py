@@ -294,6 +294,10 @@ class TestTitulosDosBotoes(unittest.TestCase):
             f"{saida.PREFIXO_DE_TIRAR}65082F18EF5FAFF61ADAF767D6:0",
             f"{saida.PREFIXO_DE_MANTER}65082F18EF5FAFF61ADAF767D6",
             f"{saida.PREFIXO_DE_ABRIR}65082F18EF5FAFF61ADAF767D6",
+            # KAM-388: o artigo escolhido.
+            f"{saida.PREFIXO_DE_COMPRAR}arroz",
+            f"{saida.PREFIXO_DE_DETALHES}arroz",
+            saida.BOTAO_OUTRO_PRODUTO,
             # KAM-394: os dados do cliente.
             saida.BOTAO_ESTE_NUMERO,
             saida.BOTAO_OUTRO_NUMERO,
@@ -338,6 +342,9 @@ class TestTitulosDosBotoes(unittest.TestCase):
                 regras.PREFIXO_DE_RETOMAR,
                 # KAM-121: a legenda de um item do social.
                 social_regras.PREFIXO_DA_LEGENDA,
+                # KAM-388: o artigo escolhido.
+                saida.PREFIXO_DE_COMPRAR,
+                saida.PREFIXO_DE_DETALHES,
             },
         )
         # O prefixo sozinho nao e botao.

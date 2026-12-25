@@ -151,9 +151,12 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: `entrega_esperada_minor` e `morada_id` ao `cart`, os doze avisos dela e os toques `modo:`,
 #: `zona:` e `bairro:`, atras da flag `KAMBA_ENTREGA_AO_DOMICILIO` (KAM-395). O `guard_in` passa a
 #: ler a morada antes do modelo. Um *checkpoint* de antes le-se igual. Sem nos nem arestas novos.
-#: **1.19.1:** o toque `cart:nome:{cart_id}` abre a pergunta do nome, que passa a levar o carrinho a
+#: **1.20.0:** a ficha do produto acrescenta os toques `art:comprar:{sku}`, `art:detalhes:{sku}` e
+#: `art:outro`, atras da flag `KAMBA_FICHA_DO_PRODUTO` (KAM-388). Sem campo do estado, no nem
+#: aresta novos: os dois primeiros tomam a 11, e o ultimo a 17.
+#: **1.20.1:** o toque `cart:nome:{cart_id}` abre a pergunta do nome, que passa a levar o carrinho a
 #: que se volta (KAM-398). Um *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.19.1"
+VERSAO_DO_GRAFO: Final = "1.20.1"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
