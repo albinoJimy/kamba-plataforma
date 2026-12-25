@@ -1700,6 +1700,9 @@ class ConsultaDoTypeScript:
         caminho = CONSULTAS_DO_CONSUMIDOR if ficheiro is None else ficheiro
         texto = caminho.read_text(encoding="utf-8")
         achado = re.search(rf"export const {nome} = `(.*?)`;", texto, re.S)
+        # Um molde pode vir de outro `consultas.ts` (KAM-482): junta-se o texto dele.
+        for vizinho in re.findall(r'^import \{[^}]*\} from "(\.[^"]*consultas\.ts)";', texto, re.M):
+            texto += (caminho.parent / vizinho).read_text(encoding="utf-8")
         if achado is None:
             raise AssertionError(f"nao se encontrou {nome} em {caminho.name}")
         self.nome = nome

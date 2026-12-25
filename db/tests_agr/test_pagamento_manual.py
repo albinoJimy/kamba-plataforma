@@ -320,6 +320,16 @@ class TestAEscolhaDaCobrancaNaBase(_ComPedidoAEspera):
         self.assertEqual(self._estado(tarde), "pendente_confirmacao")
         self.assertEqual(self._estado(self.cobranca), "emitida")
 
+    def test_quem_se_fundiu_noutro_contacto_continua_a_dizer_que_pagou(self) -> None:
+        """KAM-482: o pedido ficou com o contacto antigo, e quem escreve agora e o que ficou."""
+        self.addCleanup(factories.desfazer_fusoes, self.semente, self.tenant)
+        antigo, self.comprador = self.comprador, self.cliente
+        with self.assertRaises(pm.PagamentoManualRecusadoError):
+            self._declarar()
+        factories.fundir_contacto(self.semente, self.tenant, antigo, self.cliente)
+        self.assertEqual(self._declarar().desfecho, pm.DECLARADO)
+        self.assertEqual(self._estado(self.cobranca), "pendente_confirmacao")
+
     def test_a_referencia_de_outro_contacto_nao_declara(self) -> None:
         """Com um pedido declarado e outro `emitida`, como a 16-12: a referencia
         alheia nao escolhe a `emitida` do proprio contacto (achado 1 da revisao)."""

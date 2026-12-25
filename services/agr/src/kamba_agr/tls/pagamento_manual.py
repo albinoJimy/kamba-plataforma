@@ -70,6 +70,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from kamba_core import tenant_guard
 
+from ..contacto_vigente import contacto_vigente
 from ..contexto import PERSONA_DONO
 from ..dono import accoes
 from ..orcamento import regras
@@ -166,7 +167,7 @@ AVISO_ENTREGA_FALHOU: Final = "aviso_ao_dono_entrega_falhou"
 SQL_COBRANCAS_DO_CONTACTO: Final = (
     "SELECT c.id, o.numero_publico, c.estado, c.metodo FROM platform.payment_charges c "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
-    "WHERE c.tenant_id = %s AND o.contact_id = %s AND c.provider = %s "
+    f"WHERE c.tenant_id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s "
     "AND c.estado IN ('emitida', 'pendente_confirmacao') "
     "AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao') "
     "ORDER BY c.criado_at DESC, c.id LIMIT 10"
@@ -185,22 +186,22 @@ SQL_MANUAL_DECLARAR: Final = (
 SQL_FORA_DO_PRAZO: Final = (
     "SELECT o.id, o.numero_publico FROM platform.payment_charges c "
     "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
-    "WHERE c.tenant_id = %s AND o.contact_id = %s AND c.provider = %s "
+    f"WHERE c.tenant_id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s "
     "AND c.estado = 'expirada' AND o.estado IN ('aguarda_pagamento', 'expirada') "
     "AND c.valid_until > %s AND (o.numero_publico = %s OR (%s::text IS NULL AND NOT EXISTS ("
     "SELECT 1 FROM platform.orders_mirror a JOIN platform.payment_charges v "
     "ON v.tenant_id = a.tenant_id AND v.order_id = a.id WHERE a.tenant_id = o.tenant_id "
-    "AND a.contact_id = o.contact_id AND a.estado = 'aguarda_pagamento' "
+    f"AND {contacto_vigente('a')} = {contacto_vigente('o')} AND a.estado = 'aguarda_pagamento' "
     "AND v.estado NOT IN ('expirada', 'cancelada')))) "
     "ORDER BY c.valid_until DESC LIMIT 1"
 )
 DIAS_FORA_DO_PRAZO: Final = datetime.timedelta(days=7)
 
 #: O estado de um pedido do contacto, pelo `numero_publico`. Filtra-se pelo
-#: `o.contact_id`: o numero de outro cliente nao revela nada desse pedido.
+#: contacto da encomenda: o numero de outro cliente nao revela nada desse pedido.
 SQL_PEDIDO_DO_CONTACTO: Final = (
     "SELECT o.estado FROM platform.orders_mirror o "
-    "WHERE o.tenant_id = %s AND o.contact_id = %s AND o.numero_publico = %s "
+    f"WHERE o.tenant_id = %s AND {contacto_vigente('o')} = %s AND o.numero_publico = %s "
     "LIMIT 1"
 )
 

@@ -1580,6 +1580,10 @@ que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o av
 de um evento fica na `platform.held_notices`, na transacção que marca o evento como consumido (`eventos/guardados.py`), e o
 desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `registry/`, sem lista à mão:
 
+**O contacto que se fundiu noutro (KAM-482).** A encomenda fica com o contacto antigo, e a conversa passa para o que ficou. O
+`eventos/consumo.py` procura esse antes de tomar a tranca, e o «já paguei» e o passo da venda comparam pelo mesmo caminho
+(`contacto_vigente.py`). No COM fá-lo o `contactoVigente` do `orders/consultas.ts`.
+
 - **Com um colega**, a conversa do Chatwoot recebe uma nota privada, pela rota `POST /internal/nota` do HND. É só então que se
   conta `entregue_ao_hnd`. Com o dono ou em pausa não há nota: o painel mostra «Cliente por avisar».
 - **Na volta ao assistente**, por qualquer caminho, sai **um** aviso por pedido, com o pedido relido. O que já não é verdade
@@ -2755,3 +2759,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.53 | 2026-12-24 | KAM-416 | §7-F: em que ponto está a venda, guardado no fim de cada turno e lido por uma função, atrás de flag desligada |
 | 1.54 | 2026-12-24 | KAM-388 | §7-F: os botões do artigo escolhido e a ficha do produto, atrás de flag desligada |
 | 1.55 | 2026-12-25 | KAM-481 | §7-F: uma mensagem do cliente sem texto pede que se escreva, em vez de repetir a frase do turno anterior |
+| 1.56 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |

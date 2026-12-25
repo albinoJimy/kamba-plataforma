@@ -30,8 +30,9 @@ from __future__ import annotations
 import uuid
 
 import ligacao
+from tests import factories
 from tests_encomendas.base import ComEncomendas
-from tests_encomendas.consultas import SQL_LISTAR, SQL_VISTA, SQL_VISTA_POR_NUMERO
+from tests_encomendas.consultas import SQL_LISTAR, SQL_MEIO_DA_ENCOMENDA, SQL_VISTA, SQL_VISTA_POR_NUMERO
 
 #: Quantas linhas uma pagina traz por omissao no modulo. Ver o `listagem.ts`.
 LIMITE_POR_OMISSAO = 20
@@ -216,6 +217,24 @@ class TestAListagemDeEncomendas(ComEncomendas):
             limite,
             nao_concluidas,
         )
+
+    def test_um_pedido_do_contacto_que_se_fundiu_e_do_que_ficou(self) -> None:
+        """KAM-482: duas fusoes seguidas. A encomenda diz o antigo, e quem le segue a cadeia."""
+        self.addCleanup(factories.desfazer_fusoes, self.semente, self.tenant)
+        do_meio, ficou, outro = (self.criar_contacto(self.tenant) for _ in range(3))
+        antiga = self.criar_encomenda(self.tenant, self.contacto)
+        nova = self.criar_encomenda(self.tenant, ficou)
+        dele = self.criar_encomenda(self.tenant, outro)
+        factories.fundir_contacto(self.semente, self.tenant, self.contacto, do_meio)
+        factories.fundir_contacto(self.semente, self.tenant, do_meio, ficou)
+
+        self.assertEqual({str(l["id"]) for l in self._listar(contacto=ficou)}, {antiga, nova})
+        self.assertEqual({str(l["contact_id"]) for l in self._listar(contacto=ficou)}, {ficou})
+        self.assertEqual([str(l["id"]) for l in self._listar(contacto=outro)], [dele])
+        [vista] = _no_app(self.tenant, SQL_VISTA, self.tenant, antiga)
+        self.assertEqual(str(vista["contact_id"]), ficou)
+        for quem, quantas in ((ficou, 1), (outro, 0)):
+            self.assertEqual(len(_no_app(self.tenant, SQL_MEIO_DA_ENCOMENDA, self.tenant, antiga, quem)), quantas)
 
     def test_o_coalesce_do_estado_nao_corta_nenhuma_linha(self) -> None:
         """`estado = COALESCE($2::text, estado)` com `$2` nulo devolve tudo.

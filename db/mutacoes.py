@@ -5363,8 +5363,8 @@ MUTACOES = [
      'ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")',
      AGR_UNIT),
     ('eventos_agr: o contacto que falha volta a subir do entregar', AG_EVT_CONSUMO,
-     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
-     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
+     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        try:\n            contact_id = await",
+     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        try:\n            contact_id = await",
      AGR_UNIT),
     ('eventos_agr: o template volta a levar o ponto do tipo', AG_EVT_HANDLERS,
      '    return tipo.replace(".", "_")',
@@ -9485,7 +9485,7 @@ MUTACOES = [
      "tests_entrada"),
     # O meio da encomenda de outro cliente: `test_mudar_depois_de_criada_emite_um_evento_por_mudanca`.
     ("meio de pagamento: qualquer contacto muda o de outro", "services/com/src/meios/mudanca.ts",
-     "WHERE o.tenant_id = $1 AND o.id = $2 AND o.contact_id = $3 AND o.deleted_at IS NULL",
+     "WHERE o.tenant_id = $1 AND o.id = $2 AND ${contactoVigente(\"o\")} = $3::uuid AND o.deleted_at IS NULL",
      "WHERE o.tenant_id = $1 AND o.id = $2 AND $3::uuid IS NOT NULL AND o.deleted_at IS NULL",
      "tests_entrada"),
     # Com mais de um, o «Confirmar» encomenda sem perguntar.
@@ -9560,7 +9560,7 @@ MUTACOES = [
      "AND p.estado = 'pendente_confirmacao')", "AND p.estado = 'confirmada')", "tests_agr"),
     # `test_o_numero_do_pedido_serve_e_o_de_outro_contacto_nao_escreve`.
     ("estado da venda: a encomenda de outro contacto entra", ESTADO_DA_VENDA_NO_TLS,
-     '"AND o.contact_id = c.contact_id AND %s IN (o.id::text, o.numero_publico) "',
+     'f"AND {contacto_vigente(\'o\')} = c.contact_id AND %s IN (o.id::text, o.numero_publico) "',
      '"AND %s IN (o.id::text, o.numero_publico) "', "tests_agr"),
     # `test_depois_da_encomenda_so_um_artigo_comeca_outra_venda`.
     ("estado da venda: quero pagar apaga a encomenda", ESTADO_DA_VENDA_NO_AGR,
@@ -9754,6 +9754,20 @@ MUTACOES = [
      "  SELECT contacto::text FROM cadeia ORDER BY passos DESC LIMIT 1\n",
      "  SELECT contacto::text FROM cadeia ORDER BY passos LIMIT 1\n",
      "tests_encomendas"),
+    # `test_um_pedido_do_contacto_que_se_fundiu_e_do_que_ficou`.
+    ("contacto fundido: a lista do cliente larga os pedidos antigos", "services/com/src/orders/consultas.ts",
+     "     AND COALESCE(${contactoVigente(\"orders_mirror\")} = $3::uuid, true)\n",
+     "     AND contact_id = COALESCE($3::uuid, contact_id)\n",
+     "tests_encomendas"),
+    ("contacto fundido: o pedido de outro cliente aparece", "services/com/src/orders/consultas.ts",
+     "     AND COALESCE(${contactoVigente(\"orders_mirror\")} = $3::uuid, true)\n",
+     "     AND $3::uuid IS NOT DISTINCT FROM $3::uuid\n",
+     "tests_encomendas"),
+    # `test_quem_se_fundiu_noutro_contacto_continua_a_dizer_que_pagou`.
+    ("contacto fundido: o paguei nao acha o pedido antigo", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    f\"WHERE c.tenant_id = %s AND {contacto_vigente('o')} = %s AND c.provider = %s \"\n    \"AND c.estado IN",
+     "    \"WHERE c.tenant_id = %s AND o.contact_id = %s AND c.provider = %s \"\n    \"AND c.estado IN",
+     "tests_agr"),
     # ------------------------------ KAM-433 (segunda pessoa)
     #
     # `test_quem_nao_esta_registado_ou_nao_pode_e_um_cliente`: a desactivada volta a contar.

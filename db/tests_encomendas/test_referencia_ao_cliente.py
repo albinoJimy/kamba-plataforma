@@ -237,9 +237,7 @@ class TestOCircuitoComOAgr(ComEncomendas):
     def _limpar_o_circuito(self) -> None:
         """O que a limpeza da base nao conhece. As encomendas que transitaram ficam."""
         # A lapide de uma fusao prende o contacto que ficou (`contacts_merged_fk`).
-        self.semente.execute(
-            "UPDATE platform.contacts SET merged_into = NULL, merged_at = NULL WHERE tenant_id = %s", (self.tenant,)
-        )
+        factories.desfazer_fusoes(self.semente, self.tenant)
         for tabela in (
             "agent_replies", "events_dlq", "events_consumed", "events_outbox", "events_log",
             "evt_agregado_seq", "payment_charges", "payment_accounts",
@@ -433,11 +431,7 @@ class TestOCircuitoComOAgr(ComEncomendas):
             (ficou, self.tenant),
         )
         [(conversa,)] = self.semente.fetchall()
-        self.semente.execute(
-            "UPDATE platform.contacts SET merged_into = %s, merged_at = now(), phone_hmac = NULL, hmac_kid = NULL "
-            " WHERE tenant_id = %s AND contact_id = %s",
-            (ficou, self.tenant, self.contacto),
-        )
+        factories.fundir_contacto(self.semente, self.tenant, self.contacto, ficou)
         referencia = self._referencia_emitida(encomenda, "999000482", valor)
         self.assertEqual(self._entregar(self._consumidor(), referencia), "aplicado")
         self.semente.execute(
