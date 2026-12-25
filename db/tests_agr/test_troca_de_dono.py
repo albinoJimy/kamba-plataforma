@@ -12,7 +12,6 @@ import asyncio
 import threading
 from types import SimpleNamespace
 
-import confirmacoes as operacao
 import ligacao as ligacao_mod
 import tests_agr.base  # noqa: F401 — poe o `kamba_agr` no caminho
 from kamba_agr.contexto import PERSONA_DONO
@@ -23,6 +22,7 @@ from kamba_agr.tls import segunda_pessoa as sp
 from kamba_agr.verticais.dono import nos
 from tests_agr.test_segunda_pessoa import KZ, VALOR, _ComDuasPessoas
 
+#: Pelo administrador: que papel executa as decisoes da KAMBA mede-se nos ensaios delas, e muda com o KAM-484.
 LIBERTAR = "SELECT platform.retido_decidir(%s::uuid, 'liberta', 'visto no banco', %s)"
 
 
@@ -53,7 +53,7 @@ class _ComDonoNovo(_ComDuasPessoas):
                 (int(horas * 60), self.tenant))
 
     def como(self, papel: str, sql: str, args: tuple[object, ...] = ()) -> object:
-        """A primeira coluna da primeira linha, pelo papel que o corre em producao."""
+        """A primeira coluna da primeira linha, por um papel da base."""
         conexao = ligacao_mod.ligar(papel)
         try:
             cursor = conexao.cursor()
@@ -101,7 +101,7 @@ class _Passos(_ComDonoNovo):
 
     def liberta(self) -> list[object]:
         retida = self.retida()
-        return [self.como("batch", LIBERTAR, (retida, quem)) for quem in ("ana", "rui")]
+        return [self.como("admin", LIBERTAR, (retida, quem)) for quem in ("ana", "rui")]
 
     def pedidos(self, quem: str) -> int:
         return sum(self.numero in t for t in self.textos(quem))
@@ -353,7 +353,7 @@ class TestAPrimeiraEDoDono(_Passos):
             trava.cursor().execute("SELECT 1 FROM platform.tenants WHERE id = %s FOR KEY SHARE", (self.tenant,))
             fios = [
                 corre("troca", "identity", "SELECT platform.definir_dono(%s::uuid, 'troca_de_telefone', true)", (novo,)),
-                corre("liberta", "batch", LIBERTAR, (retida, "ana")),
+                corre("liberta", "admin", LIBERTAR, (retida, "ana")),
             ]
         finally:
             trava.rollback()
@@ -409,12 +409,7 @@ class TestOAntigoDeixaDeContar(_Passos):
 
     def test_a_loja_parada_continua_parada(self) -> None:
         self._declarar("wamid.paguei")
-        conexao = ligacao_mod.ligar("batch")
-        try:
-            operacao.suspender(conexao.cursor(), self.tenant, None, "whatsapp roubado", "ana")
-            conexao.commit()
-        finally:
-            conexao.close()
+        self.como("admin", "SELECT platform.confirmacoes_suspender(NULL, 'whatsapp roubado', 'ana')")
         self.trocar()
         self.passar_um_dia()
         self.assertEqual(self.avisos(), 0)
