@@ -344,7 +344,7 @@ class TestOClienteNaConversa(unittest.TestCase):
                 self.assertEqual(c.botoes, (*pagar, "falar_com_humano"))
 
     def test_um_botao_de_pagar_antigo_a_espera_da_loja_diz_que_se_espera(self) -> None:
-        for botao in ("pagar", "tentar", "falta"):
+        for botao in ("pagar", "tentar", "resto"):
             with self.subTest(botao):
                 c = self.conversa("em_verificacao")
                 c.toca(f"{botao}:{A.numero_publico}")
@@ -378,7 +378,7 @@ class TestOClienteNaConversa(unittest.TestCase):
     def test_tentar_outra_vez_da_os_dados_com_o_que_falta_e_o_prazo_novo(self) -> None:
         for botao, situacao, numeros, valor in (
             ("tentar", "recusado", (), "24 500 Kz"),
-            ("falta", "parcial", (1_000_000, 1_450_000), "14 500 Kz"),
+            ("resto", "parcial", (1_000_000, 1_450_000), "14 500 Kz"),
         ):
             with self.subTest(botao):
                 c = self.conversa(situacao, *numeros)
@@ -425,7 +425,7 @@ class TestOClienteNaConversa(unittest.TestCase):
     def test_um_botao_antigo_de_um_pedido_que_expirou_nao_deixa_pagar(self) -> None:
         """Expirada: sem «Tentar outra vez», e com o «Refazer pedido» do KAM-398."""
         n = A.numero_publico
-        for botao in ("tentar", "falta", "outro"):
+        for botao in ("tentar", "resto", "outro"):
             with self.subTest(botao):
                 c = Conversa(tools=Tools(**{n: "expirada"}), revisao=True, encomendas_expiradas=mock.Mock(),
                              meios=True, meios_da_encomenda=Meios("transferencia"))

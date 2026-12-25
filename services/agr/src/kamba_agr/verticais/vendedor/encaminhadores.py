@@ -40,6 +40,8 @@ from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...saida import (
+    PREFIXO_DA_FALTA,
+    PREFIXO_DA_FORMA,
     PREFIXO_DA_ZONA,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_OUTRO_MEIO,
