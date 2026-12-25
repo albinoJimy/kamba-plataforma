@@ -32,7 +32,6 @@ from .arestas import (
     ORCAMENTO_FECHADO,
     PERGUNTAS_DO_IDX,
     PESQUISA_EXPIRADA,
-    QUAL_DAS_OPCOES,
 )
 from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
 from .identificacao import resposta_ao_apagar
@@ -54,6 +53,7 @@ from .textos import (
     MSG_SAIDA_BLOQUEADA,
     MSG_SO_TEXTO,
     MSG_SO_TEXTO_POR_PAGAR,
+    TEXTOS_DAS_ESCOLHAS,
     TEXTOS_DA_JORNADA,
 )
 
@@ -374,16 +374,18 @@ def safe_reply(deps: Dependencias):
             # KAM-358: «ola» recebia o fora de ambito com o botao de colega. So
             # na aresta 17 (o `intent` e do turno), e as guardas decidem primeiro.
             fora = TEXTOS_DA_JORNADA["boas_vindas"]
-        a_repetir = (estado.get("escolha_do_turno") or {}).get("repetir")
+        escolha = estado.get("escolha_do_turno") or {}
+        a_repetir = escolha.get("repetir")
+        pede_a_opcao = TEXTOS_DAS_ESCOLHAS[escolha.get("frase") or "qual_das_opcoes"]
         if a_repetir and estado.get("intent") == "outro":
-            fora = FRASE_DO_AVISO[QUAL_DAS_OPCOES]
+            fora = pede_a_opcao
         dos_dados = resposta_ao_apagar(estado)
         if dos_dados is not None:
             fora = dos_dados[0]
         texto = texto_seguro_da_guarda(estado, fora)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
-        if a_repetir and texto == FRASE_DO_AVISO[QUAL_DAS_OPCOES]:
+        if a_repetir and texto == pede_a_opcao:
             # KAM-458: as mesmas opcoes, com os mesmos ids. O toque volta a confirmar-se no no
             # que o recebe.
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(

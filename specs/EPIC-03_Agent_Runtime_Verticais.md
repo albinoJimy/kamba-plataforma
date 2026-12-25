@@ -8087,6 +8087,7 @@ A oferta viva leva o `media_ref` da imagem do produto do catálogo (`media://{as
 - [ ] O caminho `compose` → `send` liga o `Renderizacao.media` do KAM-357 à inserção na `agent_replies`, e degrada a só-texto quando o `media_ref` é nulo.
 - [ ] A imagem-por-URL à Meta (se for a via) passa pelo *gate* de destino (ADR-008); o destino e a finalidade ficam registados e a `security-review` corre sobre o egress.
 - [ ] *Golden* do Vendedor com oferta com e sem imagem, ponta a ponta até ao *Outbound*; a suite do AGR, a do `core-ts` e o contrato do `db/tests_produtos` passam.
+- [ ] Com os botões do artigo ligados (`KAMBA_FICHA_DO_PRODUTO`), a imagem vai no cabeçalho dessa mensagem de botões («Comprar», «Ver detalhes», «Outro produto»). Uma lista não aceita imagem. Transferido do KAM-388, critério 7.
 
 ### Detalhes Técnicos
 

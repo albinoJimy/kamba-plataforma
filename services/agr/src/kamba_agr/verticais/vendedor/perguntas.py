@@ -141,7 +141,7 @@ _DECLARADAS: Final = (
         ),
     ),
     Pergunta("menu"),
-    Pergunta("repetida", textos=("qual_das_opcoes",)),
+    Pergunta("repetida", textos=("qual_das_opcoes", "toque_para_pedir", "toque_para_escolher")),
     Pergunta(
         "pedidos",
         LISTA,

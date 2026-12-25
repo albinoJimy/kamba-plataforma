@@ -232,4 +232,6 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
     texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, com_o_telefone=opcoes.com_o_telefone)
-    return valores.correr_no_no(transporte, texto, tempo=TEMPO_S + ESPERA_DO_DONO_S * opcoes.com_o_telefone)
+    # A espera pelo dono imprime o pedido e o valor que ele tem de escrever: no fim ja nao servem.
+    return valores.correr_no_no(transporte, texto, tempo=TEMPO_S + ESPERA_DO_DONO_S * opcoes.com_o_telefone,
+                                em_directo=opcoes.com_o_telefone)

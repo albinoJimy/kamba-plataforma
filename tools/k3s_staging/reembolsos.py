@@ -28,6 +28,8 @@ from . import aplicar, conversa, jornada, stock, valores
 MEDICAO = r'''
 ACTOR = "medicao-KAM-404"
 ARTIGO = "stg-cabo"
+# Sempre dez algarismos: com nove a comecar por 9, o COM le um telemovel e recusa a referencia.
+DEZ = "%010d" % int(TRACO[:8], 16)
 TIPOS_DO_PAY = ("order.refund_requested", "order.refund_resolved")
 
 
@@ -75,7 +77,7 @@ def caso_novo(rotulo, encomenda, motivo):
 
 def devolver(rotulo, caso):
     r = no_com("/internal/resolve-refund", refund_case_id=caso, desfecho="reembolsado", motivo_da_falha=None,
-               prova_ref="404-%d" % int(TRACO[:8], 16))
+               prova_ref="404-" + DEZ)
     fechado = esperar(lambda: um("/*q:caso*/ SELECT estado FROM platform.refund_cases WHERE id = '%s';" % caso)
                       == "concluido", 90)
     exigir(rotulo, r["feito"] and fechado, "o caso nao fechou", refund_case_id=caso, recusa=r.get("motivo"))
@@ -84,7 +86,7 @@ def devolver(rotulo, caso):
 def medir_o_extracto(encomenda, numero, total):
     hoje = um("/*q:hoje*/ SELECT to_char(now() AT TIME ZONE 'Africa/Luanda', 'DD/MM/YYYY');")
     # So algarismos: a referencia nao aceita quatro letras seguidas, e o traco e hexadecimal.
-    solta, a_mais = ("404%d-%d" % (n, int(TRACO[:8], 16)) for n in (1, 2))
+    solta, a_mais = ("404%d-%s" % (n, DEZ) for n in (1, 2))
     kz = "%d,%02d" % divmod(int(total), 100)
     linhas = ["data;valor_kz;referencia", "%s;%s;%s" % (hoje, kz, numero), "%s;1,01;%s" % (hoje, solta),
               "%s;1,02;%s" % (hoje, a_mais)]
