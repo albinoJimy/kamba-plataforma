@@ -526,6 +526,11 @@ export interface Dependencias {
   readonly identificacaoDoCliente?: boolean;
   /** Quem abre esses dados para o dono. `null` sem a ligação do `kamba_identity`. */
   readonly dadosDoCliente?: LeitorDosDados | null;
+  /**
+   * A `COM_PREPARACAO` (KAM-406). Sem ela, uma preparação já começada deixa de abrir ao dono o
+   * contacto e a morada de uma encomenda por pagar (KAM-401). Desligado por omissão.
+   */
+  readonly preparacao?: boolean;
 }
 
 /**
@@ -1089,14 +1094,17 @@ async function zonasActivas(l: LeituraDaTaxa): Promise<readonly ZonaDeEntrega[]>
   return ((await lerComPrazo(l, SQL_ZONAS_ACTIVAS)) ?? []).map(comoZona);
 }
 
-/** A leitura da encomenda é o `getOrder` da porta, como `kamba_app`: a de outro tenant é `NOT_FOUND` pela RLS. */
-function lerParaODono(porta: Pick<CommerceRegistry, "getOrder">): MontagemDaMorada["lerEncomenda"] {
+/**
+ * A leitura da encomenda é o `getOrder` da porta, como `kamba_app`: a de outro tenant é `NOT_FOUND` pela RLS.
+ * O contacto antes de paga só passa com a preparação ligada (KAM-401).
+ */
+function lerParaODono(porta: Pick<CommerceRegistry, "getOrder">, preparacao: boolean | undefined): MontagemDaMorada["lerEncomenda"] {
   return async (ctx, id) => {
     const r = await porta.getOrder(ctx, id);
     if (r.tipo === "erro") return r;
     if (r.tipo === "conflito") return { tipo: "erro", erro: "NOT_FOUND" };
     const { orderId, estado, contactId, contactoAntesDePaga } = r.valor;
-    return { tipo: "ok", valor: { orderId, estado, contactId, ...(contactoAntesDePaga === true ? { contactoAntesDePaga } : {}) } };
+    return { tipo: "ok", valor: { orderId, estado, contactId, ...(preparacao === true && contactoAntesDePaga === true ? { contactoAntesDePaga } : {}) } };
   };
 }
 
@@ -1424,7 +1432,7 @@ export function operacoesDoCom(
     async contactoDaEncomenda(ctx: Ctx, orderId: string, ver: NumeroDeixado | null = null) {
       return contactoDaEncomendaDoModulo(
         {
-          lerEncomenda: lerParaODono(porta),
+          lerEncomenda: lerParaODono(porta, deps.preparacao),
           contactos: deps.contactos ?? null,
           dados: deps.dadosDoCliente ?? null,
           ...(deps.falhouAFicha === undefined ? {} : { falhouAFicha: deps.falhouAFicha }),
@@ -1437,7 +1445,7 @@ export function operacoesDoCom(
     },
 
     async moradaDaEncomenda(ctx: Ctx, orderId: string) {
-      return moradaDaEncomendaDoModulo({ lerEncomenda: lerParaODono(porta), cofre: deps.moradas ?? null }, ctx, orderId);
+      return moradaDaEncomendaDoModulo({ lerEncomenda: lerParaODono(porta, deps.preparacao), cofre: deps.moradas ?? null }, ctx, orderId);
     },
 
     async mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca) {

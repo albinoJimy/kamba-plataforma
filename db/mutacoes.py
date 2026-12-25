@@ -10384,6 +10384,11 @@ export const MOVER_MORADAS =""",
      "`(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'\n",
      "`(${o}.meio_pagamento = 'numerario_entrega'\n",
      "tests_entrada"),
+    # KAM-401, `test_desligar_a_preparacao_fecha_o_que_se_via`.
+    ("morada: desligar a preparacao nao a fecha", "services/com/src/adapters/registo_proprio/index.ts",
+     "...(preparacao === true && contactoAntesDePaga === true ? {",
+     "...(contactoAntesDePaga === true ? {",
+     "tests_entrada"),
     # `test_validacao_sem_morada_que_sirva_nao_ha_encomenda`.
     ("morada: a encomenda nasce sem ela", "services/com/src/orders/create_order.ts",
      'if (moradaId === undefined) return !(exigida && entregaModo === "entrega");',
