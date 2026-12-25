@@ -2154,6 +2154,15 @@ evt.<consumer>.p<0..15>  (BullMQ, casca em TypeScript — KAM-194)
 | 200 | tratado — **inclui** o que foi para a DLQ | completa o *job* |
 | 400 | o corpo não é uma entrega | não vale a pena repetir |
 | 503 + `Retry-After` | volta | re-enfileira com o atraso |
+| 503 + `Retry-After` + `x-kamba-espera-desde` | espera por outra mensagem, e não falhou (KAM-492) | re-enfileira com o atraso, **sem gastar uma tentativa** |
+
+**A espera por uma resposta por entregar acaba aos 120 s** (`TECTO_DA_ESPERA_S`, *proposta*), contados da primeira espera do
+evento e não da última resposta. As instruções de pagamento esperam pelo «pedido registado» (KAM-361), e os avisos guardados
+pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 36 e 120 segundos; passado o tecto a mensagem sai. O AGR tem
+duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a. Um valor que não seja uma hora recente é
+ignorado, e conta-se então pela tentativa em curso, que é também o que acontece com uma ponte anterior a esta. Até ao KAM-492 a
+espera gastava os degraus da escada, e uma mensagem recusada a meio levava a volta seguinte aos 600 s
+(`eventos/espera.py`).
 
 **Um evento que foi para a DLQ responde 200**, e isso enganaria quem o lesse ao
 contrário: um 500 ali punha o BullMQ a repetir o que já está registado e a
@@ -2935,3 +2944,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.64 | 2026-12-25 | KAM-408 | §7-F: o cliente sabe que a encomenda saiu, chegou ou não se conseguiu entregar, e escolhe outro dia num toque |
 | 1.65 | 2026-12-25 | KAM-410 | §7-F: confirmar um pagamento no painel, com a regra do WhatsApp, atrás de flag desligada |
 | 1.66 | 2026-12-25 | KAM-383 | O menu de entrada e a retoma do pedido por pagar ou do carrinho, atrás de `KAMBA_MENU_DE_ENTRADA` |
+| 1.67 | 2026-12-25 | KAM-492 | §7-H: a espera por uma resposta por entregar acaba em 120 s e não gasta tentativas |

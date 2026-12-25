@@ -2780,6 +2780,26 @@ class TestRotaDoEvento(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(estado, 200)
         self.assertEqual(json.loads(resposta)["outcome"], "para_dlq")
 
+    async def test_uma_espera_e_503_com_a_hora_e_uma_falha_nao_a_leva(self) -> None:
+        """KAM-492: e pela hora que a ponte sabe que nao conta a tentativa."""
+        from kamba_agr.eventos.espera import CABECALHO as DA_ESPERA
+
+        recebidas: list[str | None] = []
+
+        async def entregar(_corpo, *, espera_desde=None):
+            recebidas.append(espera_desde)
+            raise EntregaPorRepetir(83_200, "adiado", None if len(recebidas) > 2 else "1793000000000")
+
+        self.consumidor.entregar = entregar
+        _, primeira, _ = await self._entregar(corpo())
+        self.cabecalhos[DA_ESPERA] = "1793000000000"
+        estado, cabecalhos, _ = await self._entregar(corpo())
+        _, da_falha, _ = await self._entregar(corpo())
+        self.assertEqual(recebidas[:2], [None, "1793000000000"])
+        self.assertEqual((estado, cabecalhos["retry-after"], cabecalhos[DA_ESPERA]), (503, "84", "1793000000000"))
+        self.assertEqual(primeira[DA_ESPERA], "1793000000000")
+        self.assertNotIn(DA_ESPERA, da_falha)
+
     async def test_uma_falha_do_outbound_e_503_com_retry_after(self) -> None:
         class Rebenta:
             def notificar(self, **_argumentos):

@@ -465,6 +465,7 @@ PAGAMENTO_NO_PAINEL = "services/agr/src/kamba_agr/tls/pagamento_no_painel.py"
 #: KAM-475: os avisos ao cliente que ficam por dar.
 GUARDADOS_NO_AGR = "services/agr/src/kamba_agr/eventos/guardados.py"
 CONSUMO_NO_AGR = "services/agr/src/kamba_agr/eventos/consumo.py"
+ESPERA_NO_AGR = "services/agr/src/kamba_agr/eventos/espera.py"
 #: KAM-204: a revisao da entrega presa ao actor, pela razao da do Catalogo AI —
 #: o numero (`0071`) e provisorio. O ensaio que a prova e o
 #: `db/tests_encomendas/test_entrega_presa.py`.
@@ -9957,6 +9958,21 @@ export const MOVER_MORADAS =""",
      "        if (por_responder or conversa.resposta_por_entregar) and ",
      "        if False and ",
      AGR_UNIT),
+    # `test_a_sequencia_de_staging_nao_chega_aos_dez_minutos` (KAM-492).
+    ("espera pela resposta: a volta seguinte chega aos dez minutos", ESPERA_NO_AGR,
+     " if ate < TECTO_DA_ESPERA_S",
+     "",
+     AGR_UNIT),
+    # `test_uma_resposta_nova_por_volta_nao_prolonga_a_espera`.
+    ("espera pela resposta: cada volta recomeca a conta", ESPERA_NO_AGR,
+     "        if agora - VALIDADE_S <= inicio <= agora + VOLTAS_S[0]:\n",
+     "        if False:\n",
+     AGR_UNIT),
+    # `test_uma_espera_nao_gasta_tentativas_e_a_falha_seguinte_gasta`.
+    ("espera pela resposta: a ponte conta-a como tentativa", "packages/core-ts/src/eventos/ponte.ts",
+     "    throw new DelayedError();\n",
+     "    throw new RepetirDepoisError(erro.atrasoMs);\n",
+     CONSUMO),
     # `test_a_nota_da_referencia_nao_leva_os_numeros`.
     ("avisos guardados: a nota leva a referencia", GUARDADOS_NO_AGR,
      "    if handlers.e_de_referencia(aviso.tipo):\n",

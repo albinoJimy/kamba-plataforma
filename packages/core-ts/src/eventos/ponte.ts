@@ -42,7 +42,7 @@
  * do lado Python — e é por isso que repetir um 503 aqui é seguro.
  */
 
-import { UnrecoverableError } from "bullmq";
+import { DelayedError, UnrecoverableError } from "bullmq";
 
 import { CABECALHO_INTERNO } from "../agr/contrato.ts";
 import { atrasoDaTentativaDoConsumidor } from "./consumo.ts";
@@ -94,6 +94,16 @@ export const CONCORRENCIA_DA_PONTE = 1;
 /** O nome de um consumidor servido pela ponte. */
 export const NOME_DO_CONSUMIDOR = /^[a-z][a-z0-9_]*$/;
 
+/**
+ * Desde quando o consumidor espera por outra coisa, nos dois sentidos (KAM-492, dicionário §3.33).
+ *
+ * Num 503, diz que a volta é uma **espera** e não uma falha: o *job* volta sem gastar uma
+ * tentativa. O valor é do consumidor, que tem duas réplicas e não o pode guardar em memória; a ponte
+ * devolve-lho tal e qual na entrega seguinte. **O tecto também é dele**: passado esse tempo deixa de
+ * mandar o cabeçalho.
+ */
+export const CABECALHO_DA_ESPERA = "x-kamba-espera-desde";
+
 /** O corpo de `POST /internal/event`. Fechado: quatro campos, nem mais um. */
 export interface CorpoDaEntrega {
   readonly event_id: string;
@@ -131,6 +141,16 @@ export class RepetirDepoisError extends Error {
     );
     this.name = "RepetirDepoisError";
     this.atrasoMs = atrasoMs;
+  }
+}
+
+/** Um 503 que é uma espera: volta depois de `atrasoMs`, e não conta como tentativa (KAM-492). */
+export class EsperarError extends RepetirDepoisError {
+  readonly desde: string;
+  constructor(atrasoMs: number, desde: string) {
+    super(atrasoMs);
+    this.name = "EsperarError";
+    this.desde = desde;
   }
 }
 
@@ -278,6 +298,7 @@ async function descartar(resposta: Response): Promise<void> {
  * | 2xx | devolve: o *job* completa (inclui o evento que foi para a DLQ — foi tratado) |
  * | 400, 401 | `EntregaRecusadaError` (`UnrecoverableError`): nenhuma retentativa conserta um corpo nem uma credencial |
  * | 503 | `RepetirDepoisError` com o `Retry-After × 1000`; sem ele, o degrau da escada |
+ * | 503 com `x-kamba-espera-desde` | `EsperarError`: volta no mesmo prazo, sem gastar uma tentativa |
  * | outro 5xx, 429, rede, *timeout* | `ConsumidorIndisponivelError`: volta pela escada |
  * | 3xx, outro 4xx | `EntregaRecusadaError`: não melhoram |
  *
@@ -287,6 +308,7 @@ async function descartar(resposta: Response): Promise<void> {
 export async function chamarOConsumidor(
   opcoes: OpcoesDaChamada,
   corpo: CorpoDaEntrega,
+  esperaDesde?: string,
 ): Promise<{ outcome: DesfechoDaPonte; estado: number }> {
   const buscar = opcoes.buscar ?? fetch;
   const credencial = await opcoes.credencial();
@@ -297,6 +319,7 @@ export async function chamarOConsumidor(
       headers: {
         "content-type": "application/json",
         [CABECALHO_INTERNO]: credencial,
+        ...(esperaDesde === undefined ? {} : { [CABECALHO_DA_ESPERA]: esperaDesde }),
       },
       body: JSON.stringify(corpo),
       // `AbortSignal.timeout` e não um `setTimeout` à mão: ver
@@ -315,6 +338,7 @@ export async function chamarOConsumidor(
     return { outcome: "entregue", estado };
   }
   const retryAfter = resposta.headers.get("retry-after");
+  const desde = resposta.headers.get(CABECALHO_DA_ESPERA);
   await descartar(resposta);
 
   if (estado === 400) {
@@ -331,15 +355,49 @@ export async function chamarOConsumidor(
     );
   }
   if (estado === 503) {
-    throw new RepetirDepoisError(
-      atrasoDoRetryAfter(retryAfter) ?? atrasoDaTentativaDoConsumidor(corpo.tentativas),
-    );
+    const atraso = atrasoDoRetryAfter(retryAfter) ?? atrasoDaTentativaDoConsumidor(corpo.tentativas);
+    throw desde !== null && FORMA_DA_ESPERA.test(desde)
+      ? new EsperarError(atraso, desde)
+      : new RepetirDepoisError(atraso);
   }
   if (estado >= 500 || estado === 429) {
     throw new ConsumidorIndisponivelError(estado, `http_${estado}`);
   }
   // 3xx e os 4xx que sobram. Não se retentam: não melhoram.
   throw new EntregaRecusadaError(estado, "estado que esta ponte nao sabe tratar");
+}
+
+/** Milissegundos desde 1970. Outra coisa não é uma espera, e o 503 conta como sempre contou. */
+const FORMA_DA_ESPERA = /^[0-9]{1,15}$/;
+
+/** Um *job* a que se pode mudar os dados e a hora: o `Job` do BullMQ satisfaz isto. */
+export interface JobQueEspera extends JobDaPonte {
+  updateData(dados: unknown): Promise<unknown>;
+  moveToDelayed(quando: number, token?: string): Promise<unknown>;
+}
+
+/**
+ * Trata um *job*: entrega-o e, se o consumidor estiver à espera, devolve-o à fila com hora (KAM-492).
+ *
+ * O `moveToDelayed` seguido do `DelayedError` é a forma do BullMQ de adiar sem contar a tentativa. A
+ * hora da espera fica nos dados do *job*, e escreve-se **antes** de ele mudar de sítio: se uma das
+ * duas escritas falhar, o erro sobe e o *job* segue a escada, como qualquer falha.
+ */
+export async function tratarOJob(
+  opcoes: OpcoesDaChamada,
+  job: JobQueEspera,
+  token?: string,
+): Promise<{ outcome: DesfechoDaPonte; estado: number }> {
+  const dados = (typeof job.data === "object" && job.data !== null ? job.data : {}) as Record<string, unknown>;
+  const desde = typeof dados.espera_desde === "string" ? dados.espera_desde : undefined;
+  try {
+    return await chamarOConsumidor(opcoes, corpoDaEntrega(job), desde);
+  } catch (erro) {
+    if (!(erro instanceof EsperarError)) throw erro;
+    if (erro.desde !== desde) await job.updateData({ ...dados, espera_desde: erro.desde });
+    await job.moveToDelayed(Date.now() + erro.atrasoMs, token);
+    throw new DelayedError();
+  }
 }
 
 /**

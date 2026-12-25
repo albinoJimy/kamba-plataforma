@@ -499,15 +499,45 @@ class TestTipoPorConhecer(ComConsumidor):
             def log_message(self, *_args) -> None:
                 return
 
-        servidor = ThreadingHTTPServer(("127.0.0.1", 0), Consumidor)
-        self.addCleanup(servidor.server_close)
-        self.addCleanup(servidor.shutdown)
-        threading.Thread(target=servidor.serve_forever, daemon=True).start()
-
         self.subscrever()
         novo, conhecido = self.publicar(2, agregado=self.agregado_novo())
         por_conhecer.add(novo)
         self.assertEqual(self.nome_da_fila(novo), self.nome_da_fila(conhecido), "a mesma fila")
+        self._lancar_a_ponte(Consumidor)
+        self.assertTrue(esperar_por(lambda: conhecido in pedidos, ESPERA), f"ficou preso atras do primeiro{self.diagnostico()}")
+        self.assertEqual(pedidos, [novo, conhecido], "o que espera voltou antes da hora, ou a ordem mudou")
+
+    def test_uma_espera_nao_gasta_tentativas_e_a_falha_seguinte_gasta(self) -> None:
+        """KAM-492: contra o BullMQ de verdade, que e quem conta as tentativas."""
+        desde = "1793000000000"
+        pedidos: list[tuple[int, str | None]] = []
+
+        class Consumidor(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                corpo = json.loads(self.rfile.read(int(self.headers["content-length"])))
+                pedidos.append((corpo["tentativas"], self.headers.get("x-kamba-espera-desde")))
+                # Tres esperas, uma falha, e o fim.
+                self.send_response(503 if len(pedidos) <= 4 else 200)
+                self.send_header("Retry-After", "1")
+                if len(pedidos) <= 3:
+                    self.send_header("x-kamba-espera-desde", desde)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *_args) -> None:
+                return
+
+        self.subscrever()
+        self.publicar()
+        self._lancar_a_ponte(Consumidor)
+        self.assertTrue(esperar_por(lambda: len(pedidos) >= 5, ESPERA), f"{pedidos}{self.diagnostico()}")
+        self.assertEqual(pedidos, [(1, None), (1, desde), (1, desde), (1, desde), (2, desde)])
+
+    def _lancar_a_ponte(self, consumidor: type[BaseHTTPRequestHandler]) -> None:
+        servidor = ThreadingHTTPServer(("127.0.0.1", 0), consumidor)
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
         with socket.socket() as livre:
             livre.bind(("127.0.0.1", 0))
             porta = livre.getsockname()[1]
@@ -522,8 +552,6 @@ class TestTipoPorConhecer(ComConsumidor):
             rotulo="ponte",
             registo=self.registos / "ponte.log",
         ))
-        self.assertTrue(esperar_por(lambda: conhecido in pedidos, ESPERA), f"ficou preso atras do primeiro{self.diagnostico()}")
-        self.assertEqual(pedidos, [novo, conhecido], "o que espera voltou antes da hora, ou a ordem mudou")
 
 
 class TestReprocessar(ComConsumidor):

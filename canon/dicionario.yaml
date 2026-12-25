@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.250"
+versao_dicionario: "1.251"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9050,6 +9050,22 @@ entradas:
     nomes_nota:
       - "events_consumed"
       - "duplicado"
+    variantes_literais: []
+  - seccao: "3.33"
+    conceito: "Espera de um evento por outra mensagem"
+    canonico: "cabeçalho x-kamba-espera-desde"
+    literais:
+      - "x-kamba-espera-desde"
+    nomes:
+      - "x"
+      - "kamba"
+      - "espera"
+      - "desde"
+    nomes_nota:
+      - "Retry"
+      - "After"
+      - "espera_desde"
+      - "TECTO_DA_ESPERA_S"
     variantes_literais: []
   - seccao: "3.33"
     conceito: "Variáveis da casca"
