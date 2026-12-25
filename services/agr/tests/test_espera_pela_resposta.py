@@ -172,7 +172,8 @@ class TestAsInstrucoesDePagamento(unittest.TestCase):
 class TestAsVoltas(unittest.TestCase):
     def test_as_voltas_sao_as_da_escada_ate_ao_tecto(self) -> None:
         agora, desde, atrasos = 1_000_000.0, None, []
-        while espera := espera_de(desde, tentativas=1, agora=agora):
+        # Com um limite: se a conta recomecar a cada volta, falha em vez de nao acabar.
+        while len(atrasos) < 10 and (espera := espera_de(desde, tentativas=1, agora=agora)):
             atrasos.append(espera.atraso_ms)
             agora, desde = agora + espera.atraso_ms / 1_000, espera.desde
         self.assertEqual(atrasos, [1_000, 5_000, 30_000, 84_000])
