@@ -104,6 +104,7 @@ from .concierge.substituicao import Substituidor
 from .handoff.retoma import Retomador
 from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
+from .eventos.ao_dono import AvisosAoDono
 from .eventos.guardados import NotaPeloHnd
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
@@ -484,6 +485,9 @@ VARIAVEL_DO_PAGUEI_ESCOLHE_O_PEDIDO = "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
 #: KAM-368 (via b do fundador, 2026-12-20): os avisos de pagamento que a janela
 #: fechada do dono reteve saem quando ele volta a escrever. So `ligada` a liga.
 VARIAVEL_DO_AVISO_QUANDO_VOLTA = "KAMBA_AVISO_AO_DONO_QUANDO_VOLTA"
+
+#: KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono. So «ligada» a liga.
+VARIAVEL_DOS_AVISOS_AO_DONO = "KAMBA_AVISOS_AO_DONO"
 
 #: KAM-359. A flag dos dois classificadores LLM do Vendedor: so `ligada` os liga.
 VARIAVEL_DOS_CLASSIFICADORES = "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
@@ -1381,6 +1385,15 @@ def main() -> int:
     # encomenda le-se nele (`EncomendaPeloCom`): o contacto de um agregado
     # `order` e a cobranca da referencia, sem telefone. Sem COM ficam as
     # omissoes que levantam, e a escada leva a entrega a DLQ.
+    avisos_ao_dono = (
+        AvisosAoDono(
+            ligar_para_eventos,
+            metricas=METRICAS,
+            aviso=lambda motivo: log.info(outcome="aviso_ao_dono", error_code=motivo),
+        )
+        if os.environ.get(VARIAVEL_DOS_AVISOS_AO_DONO, "") == "ligada"
+        else None
+    )
     conversas_de_eventos = evt.LeitorDeConversas(ligar_para_eventos)
     consumidor_de_eventos = None if not subscricoes else evt.ConsumidorDeEventos(
         tabela=subscricoes,
@@ -1394,6 +1407,7 @@ def main() -> int:
         ),
         notificador=evt.Notificador(
             cliente=NotificacaoPelaResposta(ligar_para_saida),
+            dono=avisos_ao_dono,
             metricas=METRICAS,
             aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),
         ),
@@ -1439,6 +1453,7 @@ def main() -> int:
         ao_cliente_escrever=_em_sequencia(
             portas_do_grafo["orcamentos"].libertar,
             portas_do_grafo["pagamentos_manuais"].ao_dono_escrever,
+            *(() if avisos_ao_dono is None else (avisos_ao_dono.ao_dono_escrever,)),
         ),
         # KAM-433: a segunda confirmacao de um pagamento nao entra no grafo do cliente.
         segunda_pessoa=portas_do_grafo["pagamentos_manuais"].segunda_pessoa_escreveu

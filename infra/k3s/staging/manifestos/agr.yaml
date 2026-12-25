@@ -67,6 +67,8 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "HTTP_PROXY"
                   value: "http://proxy-saida:3128"
+                - name: "KAMBA_AVISOS_AO_DONO"
+                  value: "ligada"
                 - name: "KAMBA_AVISO_AO_DONO_QUANDO_VOLTA"
                   value: "ligada"
                 - name: "KAMBA_CARRINHO_DE_VARIAS_LINHAS"

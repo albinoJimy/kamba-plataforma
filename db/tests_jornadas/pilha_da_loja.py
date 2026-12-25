@@ -138,6 +138,9 @@ class PilhaDaLoja(Pilha):
     #: Outra conta: a base recusa a mesma em dois *tenants*, e a loja de dev pode la estar.
     CONTA = {"account_id": 473, "inbox_id": 473, "bot_id": 473, "provider_user_id": 473}
 
+    #: Os avisos ao dono juntam-se em segundos, e nao em cinco minutos (KAM-434).
+    MODULO_DO_AGR = "db.tests_jornadas.agr_apressado"
+
     def __init__(self) -> None:
         # Um rotulo que nao esteja aqui levanta: uma flag que se perca pelo nome nao se via.
         self._de_staging = {**flags_de_staging(), "lembretes": flags_do_job("lembretes")}

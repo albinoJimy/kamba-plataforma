@@ -19,6 +19,7 @@ import sys
 import time
 import unittest
 
+from tests_jornadas.agr_apressado import PERIODO_AQUI
 from tests_jornadas.pilha import RAIZ
 from tests_jornadas.pilha_da_loja import PilhaDaLoja
 
@@ -28,7 +29,7 @@ from k3s_staging import valores
 #: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam.
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente", "cancelar",
-    "consulta", "pagamento", "numerario", "preparacao", "avisos_guardados", "segunda_pessoa", "revisao",
+    "consulta", "pagamento", "numerario", "preparacao", "avisos_guardados", "avisos_ao_dono", "segunda_pessoa", "revisao",
     "pontos_na_conversa", "reembolsos", "carrinho_guardado", "textos_da_compra",
 )
 #: Os guioes que so `staging` responde, e porque.

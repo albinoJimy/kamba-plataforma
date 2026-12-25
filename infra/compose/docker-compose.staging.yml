@@ -734,6 +734,10 @@ services:
       # KAM-401: o dono confirma o dinheiro recebido, e o cliente sabe ate quando paga. A mesma
       # flag no `pay`, que expira as cobrancas. Ligada so em staging, para medir; prod espera.
       KAMBA_NUMERARIO: ligada
+      # KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono. A mesma flag no
+      # `onboarding-web`, que mostra os que ficaram por dar. Ligada so em staging, para medir; os
+      # textos sao proposta.
+      KAMBA_AVISOS_AO_DONO: ligada
       # KAM-398: o resumo com as condicoes, o «Alterar» e o «Refazer pedido». Ligada so em staging,
       # para medir; os textos sao proposta. A mesma flag no `com`, que e quem da o prazo.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
@@ -1263,6 +1267,8 @@ services:
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
       COM_PREPARACAO: "1"
+      # KAM-434: os avisos ao dono por receber, na pagina das encomendas; a mesma flag do `agr`.
+      KAMBA_AVISOS_AO_DONO: ligada
       # KAM-393: as definicoes do carrinho guardado e do lembrete; as mesmas flags do `com`.
       KAMBA_CARRINHO_GUARDADO: ligada
       KAMBA_LEMBRETE_DO_CARRINHO: ligada

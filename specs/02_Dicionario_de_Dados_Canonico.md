@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.230 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.231 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6078,7 +6078,7 @@ nesse momento e deixa de se perder: fica guardado, e sai quando a conversa volta
 | Avisos que não saíram | `platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)` | — | *proposta*. **Catorze** colunas. Quem guarda e muda os avisos ao cliente é o AGR, que consome os eventos deles (`eventos/guardados.py`); o consumidor `outbound` volta a guardar o que o envio calou. A chave é a da marca de consumo com o destinatário. RLS `FORCE`; o `kamba_app` insere e muda por coluna, e o `kamba_batch` apaga no encerramento. Sem texto: o envelope lê-se no `events_log` |
 | A quem se destina | `held_notices.destinatario` ∈ {`cliente`, `dono`} | — | *proposta*. Lista **fechada**. Só o `cliente` se escreve nesta emenda; o `dono` é do KAM-434. No `cliente` o contacto e a conversa são obrigatórios |
 | Estado de um aviso | `held_notices.estado` ∈ {`guardado`, `enviado`, `calado`, `por_avisar`} | — | *proposta*. Lista **fechada**. `guardado` espera pela volta; `enviado` saiu; `calado` já não era verdade, ou outro disse o mesmo; `por_avisar` não pode sair, e é a loja que avisa |
-| Porque está nesse estado | `held_notices.motivo` ∈ {`modo_humano`, `modo_dono`, `modo_pausada`, `passagem_a_espera`, `calado_no_envio`, `conversa_voltou`, `substituido`, `ja_nao_e_verdade`, `tratado_pelo_colega`, `sem_arquivo`, `janela_fechada`, `nao_saiu`} | — | *proposta*. **Doze** valores, fechados por `CHECK`: um motivo novo entra aqui e numa migração |
+| Porque está nesse estado | `held_notices.motivo` ∈ {`modo_humano`, `modo_dono`, `modo_pausada`, `passagem_a_espera`, `calado_no_envio`, `conversa_voltou`, `substituido`, `ja_nao_e_verdade`, `tratado_pelo_colega`, `sem_arquivo`, `janela_fechada`, `nao_saiu`, `por_enviar`, `avisado`, `dono_sem_conversa`, `sem_contacto_do_dono`, `dono_fora_do_assistente`, `dono_ja_sabe`} | — | *proposta*. **Dezoito** valores, os seis últimos só dos avisos ao dono (§3.113), fechados por `CHECK`: um motivo novo entra aqui e numa migração |
 | Vezes em que o envio o calou | `held_notices.supressoes`, `TECTO_DE_SUPRESSOES` = 5 | — | *proposta*, por calibrar. Cada envio seguinte leva a chave `{consumer}:{event_id}:notificar_cliente:volta-{supressoes}`, porque a anterior já se gastou |
 | Aviso guardado, emitido | `conversation.notice_held`, com `thread_id`, `conversation_id` e `contact_id` | — | *proposta*. Manda o AGR olhar outra vez para o que está guardado, com o modo de agora. Emitem-no o AGR ao guardar, o consumidor `outbound` quando o guarda cala o envio, e a volta do lote |
 | Nota ao colega | `POST /internal/nota` do HND, com `tenant_id`, `conversation_id` e `texto` | — | *proposta*. A credencial da pausa. Responde `saiu`; 503 se a passagem ainda não tem conversa no Chatwoot. A referência para pagar não leva os números |
@@ -6090,6 +6090,27 @@ artigo em falta passa à frente dos outros, porque prende o pedido. A referênci
 aviso leva os dados dela.
 
 **O que esta emenda não decide.** O *template* para avisar fora das 24 horas, que pede aprovação da Meta e tem custo.
+
+### 3.113 Os avisos ao dono da loja (KAM-434)
+
+*Emenda 1.231, **proposta**.* Revisão `0124`: um índice, os seis motivos novos e a subscrição do `order.created`. A tabela é a `platform.held_notices`,
+a dos avisos ao cliente que não saíram (KAM-475), com `destinatario` = `dono`. Quem escreve essas linhas é o AGR.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor dos avisos ao dono | `KAMBA_AVISOS_AO_DONO` | — | *proposta*. Só `ligada` o liga, no AGR e no `onboarding-web`, **sempre nos dois**; **desligado por omissão**. Desligado, nada se grava, nada sai e nada se conta |
+| Aviso ao dono | uma linha `dono` da `held_notices` por evento | — | *proposta*. Grava-se antes de o aviso se tentar, também quando sai logo. Dos tipos `order.created`, `payment.confirmed`, `payment.manual_confirmed` e `stock.low` |
+| Aviso por dar | `held_notices.estado` = `guardado` | — | *proposta*. Espera por outro aviso, ou que o dono escreva ao assistente. Vê-se no painel |
+| Aviso que talvez não tenha chegado | `held_notices.estado` = `por_avisar` | — | *proposta*. **Nunca se repete**: o painel mostra-o durante **7** dias |
+| Porque um aviso ao dono está como está | `held_notices.motivo`, com mais seis valores | — | *proposta*. A lista é a do §3.112. `por_enviar` espera, `avisado` saiu, e `dono_sem_conversa`, `sem_contacto_do_dono` e `dono_fora_do_assistente` dizem porque não pôde sair. O `dono_ja_sabe` é o pagamento que o próprio dono confirmou |
+| Juntar os avisos | `PERIODO_S` = **300** | — | *proposta*. Segundos que um aviso espera pelos seguintes, quando o dono está a responder a um cliente ou já saiu outro há menos disso. Espera a entrega do evento, até à terceira tentativa |
+| Chave da mensagem ao dono | `{consumer}:{event_id}:notificar_dono`, com `:volta-{n}` | — | *proposta*. A do primeiro aviso que a mensagem leva. O sufixo é de um aviso que voltou a ficar por dar depois de escrito |
+| Aviso por dar, na métrica | `dono_pendente` | — | *proposta*. Resultado da `agr_evt_notificacoes_total`. O `dono` passa a contar só o que saiu, um por aviso |
+| Stock baixo por uma venda | `stock.low` | — | *proposta*. O COM emite-o também quando uma venda faz o disponível passar abaixo de **5**, ou chegar a zero. Antes só saía quando o dono acertava a quantidade, e contava as unidades já reservadas como disponíveis |
+
+**Fora da janela de 24 h nada sai pelo WhatsApp**, nem por *template*: é decisão do fundador (KAM-118 e KAM-368).
+
+**O que esta emenda não decide.** Os 300 segundos e o limiar de 5 não estão calibrados, e os textos esperam pela aprovação do fundador.
 
 ## 4. Itens que continuam por decidir
 
@@ -6341,3 +6362,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.228 | Dezembro 2026 | **Emenda (*proposta*), KAM-406: a preparação da encomenda, separada do pagamento.** §3.110 nova: as tabelas `platform.order_preparations` (onze colunas), `platform.order_preparation_log` (dez) e `platform.order_missing_items` (quinze), os três estados, a flag `COM_PREPARACAO`, desligada por omissão, as quatro definições `encomendas.*`, as três rotas internas e as duas do painel. §3.5: o `order.preparation_changed`, a `v3` do `order.exception` e quatro campos de *payload*. §3.35: o id `falta:` e a versão 1.18.0 do grafo do Vendedor. §3.39: quarenta rotas internas. O manifesto do pacote do titular passa à 1.9.0. DDL na revisão `0120`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.229 | Dezembro 2026 | **Emenda (*proposta*), KAM-394: o dono pede por inteiro um número que o cliente deixou.** §3.2: a acção `order.contact_number_view`, a vigésima sétima, por revisão. §3.105: o `ver_numero` e o `numeroInteiro` do `order-contact`. | Equipa KAMBÁ (redigido por agente) |
 | 1.230 | Dezembro 2026 | **Emenda (*proposta*), KAM-475: os avisos ao cliente que ficam guardados.** §3.112 nova: a tabela `platform.held_notices` (catorze colunas), os quatro estados, os doze motivos, a rota `/internal/nota` do HND e o `clientePorAvisar`. §3.5: o `conversation.notice_held`. O desfecho `guardado` no consumo de eventos. DDL na revisão `0123`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.231 | Dezembro 2026 | **Emenda (*proposta*), KAM-434: os avisos ao dono da loja.** §3.113 nova: a flag `KAMBA_AVISOS_AO_DONO`, desligada por omissão, as linhas `dono` da `platform.held_notices`, com seis motivos novos, os cinco minutos em que os avisos se juntam e o resultado `dono_pendente`. O `stock.low` sai também por uma venda. DDL na revisão `0124`: um índice, a lista dos motivos e a subscrição do `order.created`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

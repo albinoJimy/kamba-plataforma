@@ -424,13 +424,24 @@ class OutboundEspiao:
 
 
 class HndEspiao:
-    """O HND. **Nunca** devia receber nada que seja do caminho do cliente."""
+    """A porta do dono. **Nunca** devia receber nada que seja do caminho do cliente.
 
-    def __init__(self) -> None:
+    `resposta` e o que a porta devolve; uma excepcao levanta-se (o `Adiar` de juntar avisos).
+    """
+
+    def __init__(self, resposta: tuple[str, int] | Exception = ("dono", 1)) -> None:
+        self.resposta = resposta
+        self.registados: list[tuple[str, str, str]] = []
         self.chamadas: list[dict[str, Any]] = []
 
-    def avisar(self, *, tenant_id: str, motivo: str, chave: str) -> None:
-        self.chamadas.append({"tenant_id": tenant_id, "motivo": motivo, "chave": chave})
+    def guardar(self, *, consumidor: str, envelope) -> None:
+        self.registados.append((consumidor, envelope.id, envelope.tipo))
+
+    def avisar(self, *, bd: Any, tenant_id: str, tentativa: int) -> tuple[str, int]:
+        self.chamadas.append({"tenant_id": tenant_id, "tentativa": tentativa})
+        if isinstance(self.resposta, Exception):
+            raise self.resposta
+        return self.resposta
 
 
 class NotaEspia:

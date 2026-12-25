@@ -1,0 +1,632 @@
+"""Os avisos ao dono, contra a base (KAM-434).
+
+O que so a base diz: a tranca entre duas entregas, a chave unica por evento e destinatario, os
+`GRANT` da `held_notices` para as linhas do dono, e que cada consulta do `ao_dono.py` corre.
+
+Um caso por ramo da ramificacao do ticket, e um por modo da conversa do cliente.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime
+import json
+import re
+import threading
+import types
+import uuid
+from pathlib import Path
+from unittest import mock
+
+import ligacao as ligacao_mod
+from tests import factories
+from tests_agr.base import ComAgr  # noqa: F401 — poe o `libs/` e o AGR no caminho
+from tests_pagamentos.base import VALOR
+from tests_pagamentos.manual_base import ComConfirmacaoManual
+
+from kamba_agr.contexto import PERSONA_CLIENTE, PERSONA_DONO  # noqa: E402
+from kamba_agr.eventos import ao_dono as ad  # noqa: E402
+from kamba_agr.eventos import guardados as g  # noqa: E402
+from kamba_core import tenant_guard  # noqa: E402
+from kamba_core.eventos import Adiar  # noqa: E402
+
+CONSUMIDOR = "agr_vendedor"
+RAIZ = Path(__file__).resolve().parents[2]
+DA_RESPOSTA = "packages/core-ts/src/resposta/sql.ts"
+DO_PAINEL = "services/onboarding-web/src/painel/avisos_ao_dono.ts"
+
+
+def sql_ts(ficheiro: str, nome: str, valores: tuple) -> tuple[str, tuple]:
+    """A instrucao que o TypeScript envia, com os `$n` na forma do `pg8000`."""
+    texto = re.search(rf"{nome} = `(.*?)`", (RAIZ / ficheiro).read_text(encoding="utf-8"), re.S)[1]
+    ordem = [int(n) - 1 for n in re.findall(r"\$(\d)", texto)]
+    return re.sub(r"\$\d", "%s", texto), tuple(valores[i] for i in ordem)
+
+
+LINHAS = [
+    {"sku": "VESTIDO-AZUL", "nome": "Vestido azul", "qty": 2, "preco_minor": 500_000},
+    {"sku": "CINTO", "nome": "Cinto", "qty": 1, "preco_minor": 250_000},
+]
+
+
+class _ComLoja(ComConfirmacaoManual):
+    """Uma loja com dono de janela aberta, uma encomenda com linhas e o assistente ligado."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.canal = factories.canal(self.semente, self.tenant)
+        self.semente.execute(
+            "UPDATE platform.contacts SET papel = 'dono' WHERE tenant_id = %s AND contact_id = %s",
+            (self.tenant, self.dono),
+        )
+        self.semente.execute(
+            "SELECT contact_id::text FROM platform.orders_mirror WHERE id = %s", (self.encomenda,)
+        )
+        self.comprador = self.semente.fetchone()[0]
+        self.conversa_do_dono = self.conversa(self.dono)
+        self.conversa_do_cliente = self.conversa(self.comprador)
+        self.linhas(self.encomenda, LINHAS)
+        self.agora = datetime.datetime.now(datetime.UTC)
+        self.suprimidos: list[str] = []
+        self.contados: list[str] = []
+        self.avisos = ad.AvisosAoDono(
+            lambda: ligacao_mod.ligar("app"),
+            metricas=types.SimpleNamespace(contar=lambda _m, d: self.contados.append(d)),
+            aviso=self.suprimidos.append,
+            relogio=lambda: self.agora,
+        )
+        # Corre antes do `_limpar_confirmacoes`: a conversa e a resposta prendem o contacto.
+        self.addCleanup(self._limpar_avisos)
+
+    def _limpar_avisos(self) -> None:
+        for tabela in ("held_notices", "agent_replies", "offer_terms", "conversations", "tenant_channels",
+                       "events_log"):
+            self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))
+
+    # ------------------------------------------------------------- sementes
+
+    def conversa(self, contacto: str, *, horas: float | None = 24) -> str:
+        conversa = str(uuid.uuid4())
+        self.semente.execute(
+            "INSERT INTO platform.conversations (id, tenant_id, contact_id, channel_id, mode, "
+            " last_inbound_at, window_expires_at) "
+            "VALUES (%s, %s, %s, %s, 'bot', now(), now() + make_interval(secs => %s))",
+            (conversa, self.tenant, contacto, self.canal, horas * 3600),
+        )
+        return conversa
+
+    def janela(self, horas: float) -> None:
+        self.semente.execute(
+            "UPDATE platform.conversations SET last_inbound_at = now() + make_interval(secs => %s) "
+            "  - interval '24 hours', window_expires_at = now() + make_interval(secs => %s) WHERE id = %s",
+            (horas * 3600, horas * 3600, self.conversa_do_dono),
+        )
+
+    def modo(self, conversa: str, modo: str) -> None:
+        self.semente.execute("UPDATE platform.conversations SET mode = %s WHERE id = %s", (modo, conversa))
+
+    def linhas(self, encomenda: str, linhas: list[dict]) -> None:
+        self.semente.execute(
+            "UPDATE platform.orders_mirror SET lines_snapshot = %s::jsonb WHERE id = %s",
+            (json.dumps(linhas), encomenda),
+        )
+
+    def artigo(self, sku: str, *, stock: int, nome: str = "Vestido azul") -> None:
+        self.semente.execute(
+            "INSERT INTO platform.offer_terms (tenant_id, sku, nome, preco_tipo, preco_minor, estado, "
+            " stock_quantidade) VALUES (%s, %s, %s, 'fixo', 100, 'publicado', %s)",
+            (self.tenant, sku, nome, stock),
+        )
+
+    def arquivar(self, evento: str, tipo: str, payload: dict) -> None:
+        self.semente.execute(
+            "INSERT INTO platform.events_log (event_id, tipo, versao, tenant_id, agregado_tipo, agregado_id, "
+            " agregado_seq, ocorrido_em, registado_em, classe_pii, envelope) "
+            "VALUES (%s, %s, 1, %s, 'order', %s, 1, now(), now(), 'nenhuma', %s::jsonb)",
+            (evento, tipo, self.tenant, evento, json.dumps({"payload": payload})),
+        )
+
+    def evento(self, tipo: str, encomenda: str | None = None, payload: dict | None = None,
+               *, id: str | None = None, ha_s: float = 0) -> str:
+        """O evento registado como o consumo o regista. `ha_s` recua a hora em que chegou."""
+        evento = id or str(uuid.uuid4())
+        if payload is not None:
+            self.arquivar(evento, tipo, payload)
+        envelope = types.SimpleNamespace(
+            id=evento, tenant_id=self.tenant, tipo=tipo,
+            payload=payload or ({"order_id": encomenda} if encomenda else {}),
+            agregado=types.SimpleNamespace(tipo="order", id=encomenda) if encomenda
+            else types.SimpleNamespace(tipo="offer", id=evento),
+        )
+        with mock.patch.object(ad, "pedido_do_evento", lambda _e: encomenda):
+            self.avisos.guardar(consumidor=CONSUMIDOR, envelope=envelope)
+        if ha_s:
+            self.semente.execute(
+                "UPDATE platform.held_notices SET criado_at = criado_at - make_interval(secs => %s) "
+                "WHERE event_id = %s", (ha_s, evento),
+            )
+        return evento
+
+    # ------------------------------------------------------------- portas
+
+    def avisar(self, *, tentativa: int = 1):
+        ligacao = ligacao_mod.ligar("app")
+        try:
+            with tenant_guard.tx(ligacao, self.tenant) as cursor:
+                bd = types.SimpleNamespace(cursor=lambda: cursor)
+                return self.avisos.avisar(bd=bd, tenant_id=self.tenant, tentativa=tentativa)
+        finally:
+            ligacao.close()
+
+    def volta(self, persona: str = PERSONA_DONO) -> int:
+        invocacao = types.SimpleNamespace(persona=persona, tenant_id=self.tenant)
+        return asyncio.run(self.avisos.ao_dono_escrever(invocacao))
+
+    def mensagens(self) -> list[str]:
+        self.semente.execute(
+            "SELECT texto FROM platform.agent_replies WHERE tenant_id = %s ORDER BY criado_at, reply_id",
+            (self.tenant,),
+        )
+        return [t for (t,) in self.semente.fetchall()]
+
+    def estado(self, evento: str) -> tuple[str, str]:
+        self.semente.execute(
+            "SELECT estado, motivo FROM platform.held_notices WHERE event_id = %s AND destinatario = 'dono'",
+            (evento,),
+        )
+        return tuple(self.semente.fetchone())
+
+    def numero(self, encomenda: str) -> str:
+        self.semente.execute("SELECT numero_publico FROM platform.orders_mirror WHERE id = %s", (encomenda,))
+        return self.semente.fetchone()[0]
+
+
+class TestORamoFeliz(_ComLoja):
+    def test_a_encomenda_nova_leva_numero_linhas_e_valor(self) -> None:
+        evento = self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono", 1))
+        [texto] = self.mensagens()
+        self.assertIn(f"Nova encomenda: {self.numero(self.encomenda)}", texto)
+        self.assertIn("2 x Vestido azul", texto)
+        self.assertIn("1 x Cinto", texto)
+        self.assertIn("Total: " + ad.kz_display(VALOR), texto)
+        self.assertIn("Ainda por pagar.", texto)
+        self.assertEqual(self.estado(evento), ("enviado", "avisado"))
+
+    def test_a_mensagem_vai_para_a_conversa_do_dono(self) -> None:
+        self.evento("order.created", self.encomenda)
+        self.avisar()
+        self.semente.execute(
+            "SELECT conversation_id::text, contact_id::text FROM platform.agent_replies WHERE tenant_id = %s",
+            (self.tenant,),
+        )
+        self.assertEqual(tuple(self.semente.fetchone()), (self.conversa_do_dono, self.dono))
+
+    def test_o_pagamento_leva_o_valor_do_evento(self) -> None:
+        self.evento("payment.confirmed", self.encomenda, {"order_id": self.encomenda, "valor_minor": 100_000})
+        self.assertEqual(self.avisar(), ("dono", 1))
+        [texto] = self.mensagens()
+        self.assertEqual(
+            texto, f"Pagamento confirmado da encomenda {self.numero(self.encomenda)}: {ad.kz_display(100_000)}."
+        )
+
+    def test_a_encomenda_e_o_pagamento_dela_sao_um_so_aviso(self) -> None:
+        self.evento("order.created", self.encomenda)
+        self.evento("payment.confirmed", self.encomenda, {"order_id": self.encomenda, "valor_minor": VALOR})
+        self.assertEqual(self.avisar(), ("dono", 2))
+        [texto] = self.mensagens()
+        self.assertIn("Já está paga.", texto)
+        self.assertNotIn("Pagamento confirmado", texto)
+
+    def test_o_stock_baixo_leva_o_numero_de_agora(self) -> None:
+        self.artigo("VESTIDO-AZUL", stock=3)
+        self.evento("stock.low", payload={"sku": "VESTIDO-AZUL", "stock": 4})
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(self.mensagens(), ["Stock baixo: Vestido azul. Disponível: 3."])
+
+    def test_sem_nada_disponivel_diz_esgotado(self) -> None:
+        self.artigo("VESTIDO-AZUL", stock=0)
+        self.evento("stock.low", payload={"sku": "VESTIDO-AZUL", "stock": 0})
+        self.avisar()
+        self.assertEqual(self.mensagens(), ["Esgotado: Vestido azul."])
+
+
+class TestOModoDaConversaDoCliente(_ComLoja):
+    def test_o_dono_sabe_da_encomenda_em_qualquer_modo_do_cliente(self) -> None:
+        for modo in ("bot", "humano", "pausada", "dono"):
+            with self.subTest(modo=modo):
+                self.modo(self.conversa_do_cliente, modo)
+                self.semente.execute("DELETE FROM platform.held_notices WHERE tenant_id = %s", (self.tenant,))
+                antes = len(self.mensagens())
+                evento = self.evento("order.created", self.encomenda, ha_s=ad.PERIODO_S)
+                self.assertEqual(self.avisar(), ("dono", 1))
+                self.assertEqual(len(self.mensagens()), antes + 1)
+                self.assertEqual(self.estado(evento)[0], "enviado")
+
+
+class TestAJanelaFechada(_ComLoja):
+    """O ramo permanente: nada sai por WhatsApp, e fica por dar ate o dono voltar."""
+
+    def test_fica_por_dar_e_sai_quando_o_dono_escreve(self) -> None:
+        self.janela(-1)
+        evento = self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono_pendente", 1))
+        self.assertEqual(self.mensagens(), [])
+        self.assertEqual(self.estado(evento), ("guardado", "janela_fechada"))
+        self.assertEqual(self.suprimidos, ["aviso_ao_dono_janela_fechada"])
+        self.assertEqual(self.contados, [])
+
+        self.janela(24)
+        self.assertEqual(self.volta(PERSONA_CLIENTE), 0)
+        self.assertEqual(self.mensagens(), [])
+        self.assertEqual(self.volta(), 1)
+        self.assertEqual(len(self.mensagens()), 1)
+        self.assertEqual(self.estado(evento), ("enviado", "avisado"))
+        self.assertEqual(self.contados, ["dono"])
+        # E uma segunda mensagem do dono nao o repete.
+        self.assertEqual(self.volta(), 0)
+        self.assertEqual(len(self.mensagens()), 1)
+
+    def test_os_avisos_de_um_dia_saem_numa_so_mensagem(self) -> None:
+        self.janela(-1)
+        outra = self.criar_encomenda(self.tenant)
+        self.linhas(outra, LINHAS[:1])
+        for encomenda in (self.encomenda, outra):
+            self.evento("order.created", encomenda)
+            self.avisar()
+        self.janela(24)
+        self.assertEqual(self.volta(), 2)
+        [texto] = self.mensagens()
+        self.assertTrue(texto.startswith("Tem 2 avisos da sua loja."), texto)
+        self.assertIn(self.numero(self.encomenda), texto)
+        self.assertIn(self.numero(outra), texto)
+
+    def test_uma_encomenda_cancelada_entretanto_diz_que_foi(self) -> None:
+        evento = self.evento("order.created", self.encomenda)
+        with mock.patch.object(
+            ad, "_ler_encomendas",
+            lambda *_: {self.encomenda: ad._Encomenda("ES000001", "cancelada", VALOR, ())},
+        ):
+            self.avisar()
+        self.assertEqual(self.mensagens(), ["A encomenda ES000001 entrou, mas entretanto foi cancelada."])
+        self.assertEqual(self.estado(evento)[0], "enviado")
+
+
+class TestAValidacao(_ComLoja):
+    def test_loja_sem_dono_registado_nao_envia_e_diz_que_falta_o_contacto(self) -> None:
+        self.semente.execute(
+            "UPDATE platform.contacts SET papel = 'cliente' WHERE contact_id = %s", (self.dono,)
+        )
+        evento = self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono_pendente", 1))
+        self.assertEqual(self.mensagens(), [])
+        self.assertEqual(self.estado(evento), ("guardado", "sem_contacto_do_dono"))
+
+    def test_dono_registado_que_nunca_escreveu_e_outro_motivo(self) -> None:
+        self.semente.execute("DELETE FROM platform.conversations WHERE id = %s", (self.conversa_do_dono,))
+        evento = self.evento("order.created", self.encomenda)
+        self.avisar()
+        self.assertEqual(self.estado(evento), ("guardado", "dono_sem_conversa"))
+
+    def test_a_conversa_do_dono_com_um_colega_espera(self) -> None:
+        self.modo(self.conversa_do_dono, "humano")
+        evento = self.evento("order.created", self.encomenda)
+        self.avisar()
+        self.assertEqual(self.estado(evento), ("guardado", "dono_fora_do_assistente"))
+
+
+class TestJuntar(_ComLoja):
+    def test_com_o_dono_a_responder_ao_cliente_os_avisos_esperam_e_juntam_se(self) -> None:
+        self.modo(self.conversa_do_cliente, "dono")
+        outra = self.criar_encomenda(self.tenant)
+        primeiro = self.evento("order.created", self.encomenda)
+        with self.assertRaises(Adiar) as espera:
+            self.avisar()
+        self.assertTrue(0 < espera.exception.segundos <= ad.PERIODO_S)
+        self.assertEqual(self.estado(primeiro), ("guardado", "por_enviar"))
+        segundo = self.evento("order.created", outra)
+        with self.assertRaises(Adiar):
+            self.avisar()
+        self.assertEqual(self.mensagens(), [])
+        self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+        self.assertEqual(self.avisar(tentativa=2), ("dono", 2))
+        self.assertEqual(len(self.mensagens()), 1)
+        self.assertEqual({self.estado(e)[0] for e in (primeiro, segundo)}, {"enviado"})
+
+    def test_a_seguir_a_um_aviso_o_proximo_espera_pelo_periodo(self) -> None:
+        self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.evento("order.created", self.criar_encomenda(self.tenant))
+        with self.assertRaises(Adiar):
+            self.avisar()
+        self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+        self.assertEqual(self.avisar(), ("dono", 1))
+
+    def test_a_ultima_tentativa_ja_nao_espera(self) -> None:
+        self.modo(self.conversa_do_cliente, "dono")
+        self.evento("order.created", self.encomenda)
+        self.assertEqual(self.avisar(tentativa=ad.ULTIMA_ESPERA + 1), ("dono", 1))
+
+    def test_muitas_encomendas_passam_a_uma_linha_cada(self) -> None:
+        for _ in range(ad.TECTO_COM_LINHAS + 1):
+            encomenda = self.criar_encomenda(self.tenant)
+            self.linhas(encomenda, LINHAS)
+            self.evento("order.created", encomenda)
+        self.assertEqual(self.avisar(), ("dono", 6))
+        [texto] = self.mensagens()
+        self.assertNotIn("Vestido azul", texto)
+        self.assertEqual(texto.count("por pagar."), 6)
+
+
+class TestORegistoEDono(_ComLoja):
+    def test_o_processo_que_cai_a_meio_retoma_do_registo(self) -> None:
+        evento = self.evento("order.created", self.encomenda)
+        with (
+            mock.patch.object(ad.orcamento, "avisar_o_dono", side_effect=RuntimeError("caiu")),
+            self.assertRaises(RuntimeError),
+        ):
+            self.avisar()
+        self.assertEqual(self.estado(evento), ("guardado", "por_enviar"))
+        self.evento("order.created", self.encomenda, id=evento)
+        self.assertEqual(self.avisar(tentativa=2), ("dono", 1))
+        self.assertEqual(len(self.mensagens()), 1)
+
+    def test_o_mesmo_evento_duas_vezes_e_um_so_aviso(self) -> None:
+        evento = self.evento("order.created", self.encomenda)
+        self.avisar()
+        self.evento("order.created", self.encomenda, id=evento)
+        self.assertEqual(self.avisar(), ("dono", 0))
+        self.assertEqual(len(self.mensagens()), 1)
+        self.semente.execute("SELECT count(*) FROM platform.held_notices WHERE event_id = %s", (evento,))
+        self.assertEqual(self.semente.fetchone()[0], 1)
+
+    def test_o_mesmo_evento_em_duas_sessoes_ao_mesmo_tempo_e_uma_mensagem(self) -> None:
+        self.evento("order.created", self.encomenda)
+        partida = threading.Barrier(2)
+        desfechos: list[object] = []
+
+        def entrega() -> None:
+            partida.wait()
+            try:
+                desfechos.append(self.avisar(tentativa=ad.ULTIMA_ESPERA + 1))
+            except Exception as erro:  # noqa: BLE001 — o ensaio confere-o em baixo
+                desfechos.append(erro)
+
+        fios = [threading.Thread(target=entrega) for _ in range(2)]
+        for fio in fios:
+            fio.start()
+        for fio in fios:
+            fio.join(20)
+        self.assertEqual(sorted(desfechos, key=repr), [("dono", 0), ("dono", 1)])
+        self.assertEqual(len(self.mensagens()), 1)
+
+    def test_um_aviso_que_a_saida_devolveu_leva_outra_chave(self) -> None:
+        """O consumidor da resposta devolve-o a `guardado` e conta mais uma supressao."""
+        evento = self.evento("order.created", self.encomenda)
+        self.avisar()
+        self.semente.execute(
+            "UPDATE platform.held_notices SET estado = 'guardado', motivo = 'janela_fechada', "
+            "supressoes = supressoes + 1 WHERE event_id = %s", (evento,),
+        )
+        self.assertEqual(self.volta(), 1)
+        self.assertEqual(len(self.mensagens()), 2)
+
+    def test_um_aviso_que_talvez_tenha_chegado_nunca_se_repete(self) -> None:
+        """O ramo do timeout: `por_avisar` ve-se no painel e nao volta a sair."""
+        evento = self.evento("order.created", self.encomenda)
+        self.avisar()
+        self.semente.execute(
+            "UPDATE platform.held_notices SET estado = 'por_avisar', motivo = 'nao_saiu' WHERE event_id = %s",
+            (evento,),
+        )
+        self.assertEqual(self.volta(), 0)
+        self.assertEqual(len(self.mensagens()), 1)
+
+    def test_a_mensagem_que_nao_saiu_devolve_todos_os_avisos_que_levava(self) -> None:
+        """O `SQL_AVISOS_AO_DONO_POR_DAR` do `core-ts`, corrido como `kamba_app`."""
+        for certeza, porque, estado in ((True, "janela_fechada", "guardado"), (False, "nao_saiu", "por_avisar")):
+            with self.subTest(certeza=certeza):
+                antes = self.evento("order.created", self.encomenda)
+                self.avisar(tentativa=ad.ULTIMA_ESPERA + 1)
+                eventos = [self.evento("order.created", self.criar_encomenda(self.tenant)) for _ in range(2)]
+                self.assertEqual(self.avisar(tentativa=ad.ULTIMA_ESPERA + 1), ("dono", 2))
+                self.semente.execute(
+                    "SELECT reply_id::text FROM platform.agent_replies WHERE tenant_id = %s "
+                    "ORDER BY criado_at DESC LIMIT 1", (self.tenant,),
+                )
+                valores = (self.tenant, self.semente.fetchone()[0], certeza, porque)
+                app = ligacao_mod.ligar("app")
+                self.addCleanup(app.close)
+                with tenant_guard.tx(app, self.tenant) as cursor:
+                    cursor.execute(*sql_ts(DA_RESPOSTA, "SQL_AVISOS_AO_DONO_POR_DAR", valores))
+                self.assertEqual({self.estado(e) for e in eventos}, {(estado, porque)})
+                self.assertEqual(self.estado(antes), ("enviado", "avisado"))
+                self.semente.execute("DELETE FROM platform.held_notices WHERE tenant_id = %s", (self.tenant,))
+
+    def test_a_outra_loja_nao_ve_os_avisos_desta(self) -> None:
+        self.janela(-1)
+        self.evento("order.created", self.encomenda)
+        self.avisar()
+        cursor = self.cursor_papel("app", self.criar_tenant())
+        self.assertEqual(ad.entregar(cursor, self.tenant, self.agora, pode_esperar=False), ("dono", 0))
+        self.assertEqual(self.mensagens(), [])
+
+
+class TestOPainel(_ComLoja):
+    """As duas leituras do painel, corridas como `kamba_app`."""
+
+    def ler(self, nome: str, valores: tuple, tenant: str | None = None) -> list[tuple]:
+        cursor = self.cursor_papel("app", tenant or self.tenant)
+        cursor.execute(*sql_ts(DO_PAINEL, nome, valores))
+        return [tuple(linha) for linha in cursor.fetchall()]
+
+    def do_estado(self, estado: str, tenant: str | None = None) -> list[tuple]:
+        return self.ler("SQL_AVISOS_AO_DONO", (tenant or self.tenant, estado, 7, 10, 20), tenant)
+
+    def test_o_que_espera_pelo_dono_ve_se_com_o_numero_da_encomenda(self) -> None:
+        self.janela(-1)
+        self.evento("order.created", self.encomenda)
+        self.assertEqual(self.do_estado("guardado"), [], "ainda a juntar-se aos seguintes")
+        self.avisar()
+        [linha] = self.do_estado("guardado")
+        self.assertEqual(
+            (linha[0], linha[2], linha[5]), ("order.created", "janela_fechada", self.numero(self.encomenda))
+        )
+        self.assertEqual(self.do_estado("guardado", self.criar_tenant()), [])
+        self.janela(24)
+        self.volta()
+        self.assertEqual(self.do_estado("guardado"), [])
+
+    def test_o_que_ficou_por_enviar_num_processo_que_morreu_ve_se(self) -> None:
+        self.evento("order.created", self.encomenda, ha_s=11 * 60)
+        self.assertEqual([x[2] for x in self.do_estado("guardado")], ["por_enviar"])
+
+    def test_o_incerto_ve_se_durante_sete_dias(self) -> None:
+        evento = self.evento("order.created", self.encomenda)
+        for dias, vistos in ((6, 1), (8, 0)):
+            self.semente.execute(
+                "UPDATE platform.held_notices SET estado = 'por_avisar', motivo = 'nao_saiu', "
+                "mudado_at = now() - make_interval(days => %s) WHERE event_id = %s", (dias, evento),
+            )
+            self.assertEqual(len(self.do_estado("por_avisar")), vistos)
+
+    def test_a_falta_do_contacto_do_dono(self) -> None:
+        self.assertEqual(self.ler("SQL_HA_DONO", (self.tenant,)), [(True,)])
+        self.semente.execute(
+            "UPDATE platform.contacts SET papel = 'cliente' WHERE contact_id = %s", (self.dono,)
+        )
+        self.assertEqual(self.ler("SQL_HA_DONO", (self.tenant,)), [(False,)])
+
+
+class TestOQueJaNaoSeDiz(_ComLoja):
+    def test_o_dono_que_confirmou_o_pagamento_nao_recebe_aviso_dele(self) -> None:
+        for actor, esperado in ((self.dono, ("calado", "dono_ja_sabe")), (self.segundo, ("enviado", "avisado"))):
+            with self.subTest(dono=actor == self.dono):
+                self.semente.execute(
+                    "DELETE FROM platform.manual_confirmations WHERE tenant_id = %s", (self.tenant,)
+                )
+                self.semente.execute(
+                    "INSERT INTO platform.manual_confirmations (tenant_id, charge_id, fase, "
+                    " actor_contact_id, canal_msg_id, valor_declarado_minor, valor_bate, decisao) "
+                    "VALUES (%s, %s, 'confirmacao', %s, %s, %s, true, 'confirma')",
+                    (self.tenant, self.cobranca, actor, f"msg-{uuid.uuid4().hex}", VALOR),
+                )
+                evento = self.evento(
+                    "payment.manual_confirmed", self.encomenda,
+                    {"order_id": self.encomenda, "valor_minor": VALOR},
+                )
+                self.avisar(tentativa=ad.ULTIMA_ESPERA + 1)
+                self.assertEqual(self.estado(evento), esperado)
+
+    def test_o_artigo_reposto_cala_se(self) -> None:
+        self.artigo("VESTIDO-AZUL", stock=ad.STOCK_BAIXO_LIMIAR)
+        evento = self.evento("stock.low", payload={"sku": "VESTIDO-AZUL", "stock": 4})
+        self.assertEqual(self.avisar(), ("dono", 0))
+        self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_JA_NAO_E))
+        self.assertEqual(self.mensagens(), [])
+
+    def test_dois_avisos_do_mesmo_artigo_sao_um(self) -> None:
+        self.artigo("VESTIDO-AZUL", stock=0)
+        velho = self.evento("stock.low", payload={"sku": "VESTIDO-AZUL", "stock": 4}, ha_s=10)
+        novo = self.evento("stock.low", payload={"sku": "VESTIDO-AZUL", "stock": 0})
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(self.estado(velho), ("calado", g.MOTIVO_SUBSTITUIDO))
+        self.assertEqual(self.estado(novo)[0], "enviado")
+
+    def test_o_stock_sem_arquivo_espera_e_depois_desiste(self) -> None:
+        evento = self.evento("stock.low")
+        with self.assertRaises(Adiar) as espera:
+            self.avisar()
+        self.assertEqual(espera.exception.segundos, ad.ESPERA_DO_ARQUIVO_S)
+        self.assertEqual(self.avisar(tentativa=ad.ULTIMA_ESPERA + 1), ("dono_pendente", 1))
+        self.assertEqual(self.estado(evento), ("guardado", "por_enviar"))
+        self.agora += datetime.timedelta(seconds=ad.PERIODO_S + 1)
+        self.avisar()
+        self.assertEqual(self.estado(evento), ("calado", g.MOTIVO_SEM_ARQUIVO))
+
+
+class TestARevisao(_ComLoja):
+    """Os achados da revisao adversarial, um a um."""
+
+    def por_estado(self, estado: str):
+        return mock.patch.object(
+            ad, "_ler_encomendas",
+            lambda *_: {self.encomenda: ad._Encomenda("ES000001", estado, VALOR, ())},
+        )
+
+    def pagou(self, tipo: str = "payment.confirmed") -> str:
+        return self.evento(tipo, self.encomenda, {"order_id": self.encomenda, "valor_minor": VALOR})
+
+    def test_o_pagamento_de_uma_encomenda_caida_diz_se(self) -> None:
+        pago = f"Pagamento confirmado da encomenda ES000001: {ad.kz_display(VALOR)}."
+        for estado, porque in ad.CAIDAS.items():
+            for nova in (False, True):
+                with self.subTest(estado=estado, nova=nova):
+                    if nova:
+                        self.evento("order.created", self.encomenda)
+                    self.pagou()
+                    with self.por_estado(estado):
+                        self.avisar(tentativa=ad.ULTIMA_ESPERA + 1)
+                    texto = self.mensagens()[-1]
+                    self.assertIn(pago, texto)
+                    self.assertIn(f"Atenção: a encomenda {porque}.", texto)
+                    self.assertEqual("entrou, mas entretanto" in texto, nova)
+                    self.assertNotIn("Já está paga.", texto)
+
+    def test_o_pagamento_do_fornecedor_sai_mesmo_com_outro_confirmado_pelo_dono(self) -> None:
+        self.semente.execute(
+            "INSERT INTO platform.manual_confirmations (tenant_id, charge_id, fase, "
+            " actor_contact_id, canal_msg_id, valor_declarado_minor, valor_bate, decisao) "
+            "VALUES (%s, %s, 'confirmacao', %s, %s, %s, true, 'confirma')",
+            (self.tenant, self.cobranca, self.dono, f"msg-{uuid.uuid4().hex}", VALOR),
+        )
+        dele, outro = self.pagou("payment.manual_confirmed"), self.pagou()
+        self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertEqual(self.estado(dele), ("calado", "dono_ja_sabe"))
+        self.assertEqual(self.estado(outro), ("enviado", "avisado"))
+
+    def test_dois_pagamentos_da_encomenda_nova_dizem_se_os_dois(self) -> None:
+        self.evento("order.created", self.encomenda)
+        self.pagou()
+        self.pagou()
+        self.assertEqual(self.avisar(), ("dono", 3))
+        self.assertEqual(self.mensagens()[0].count("Pagamento confirmado"), 2)
+
+    def test_o_que_nao_cabe_na_mensagem_continua_por_dar(self) -> None:
+        self.artigo("VESTIDO-AZUL", stock=1)
+        self.evento("order.created", self.encomenda, ha_s=5)
+        stock = self.evento("stock.low", payload={"sku": "VESTIDO-AZUL", "stock": 1})
+        with mock.patch.object(ad, "TECTO_DA_MENSAGEM", 150):
+            self.assertEqual(self.avisar(), ("dono", 1))
+        self.assertIn("E mais 1. Veja tudo no painel da loja.", self.mensagens()[0])
+        self.assertEqual(self.estado(stock)[0], "guardado")
+        self.assertEqual(self.volta(), 1)
+        self.assertEqual(self.mensagens()[-1], "Stock baixo: Vestido azul. Disponível: 1.")
+
+    def test_os_que_a_leitura_nao_trouxe_contam_se(self) -> None:
+        for _ in range(3):
+            encomenda = self.criar_encomenda(self.tenant)
+            self.linhas(encomenda, LINHAS)
+            self.evento("order.created", encomenda)
+        with mock.patch.object(ad, "TECTO_DE_AVISOS", 2):
+            self.assertEqual(self.avisar(), ("dono", 2))
+        [texto] = self.mensagens()
+        self.assertTrue(texto.startswith("Tem 3 avisos da sua loja."), texto)
+        self.assertTrue(texto.endswith("E mais 1. Veja tudo no painel da loja."), texto)
+
+    def test_um_evento_ja_consumido_que_volta_nao_grava_aviso(self) -> None:
+        evento = str(uuid.uuid4())
+        self.arquivar(evento, "order.created", {"order_id": self.encomenda})
+        self.semente.execute(self.ja_passadas())
+        self.addCleanup(
+            self.semente.execute, "DELETE FROM platform.events_consumed WHERE event_id = %s", (evento,)
+        )
+        self.evento("order.created", self.encomenda, id=evento)
+        self.semente.execute("SELECT count(*) FROM platform.held_notices WHERE event_id = %s", (evento,))
+        self.assertEqual(self.semente.fetchone()[0], 0)
+
+    @staticmethod
+    def ja_passadas() -> str:
+        """A instrucao da migracao que marca as encomendas ja existentes."""
+        [ficheiro] = (RAIZ / "db/migrations/versions").glob("*_avisos_ao_dono.py")
+        return re.search(r'SQL_JA_PASSADAS = """(.*?)"""', ficheiro.read_text(encoding="utf-8"), re.S)[1]

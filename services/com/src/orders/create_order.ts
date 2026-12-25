@@ -127,6 +127,7 @@ import {
 } from "./consultas.ts";
 import { TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import { reserveStock } from "../reservations/reserve.ts";
+import { emitirStockBaixo } from "../produtos/eventos.ts";
 import {
   cartIdValido,
   chavesDoAnel,
@@ -1155,7 +1156,11 @@ export async function concluirIntencao(
   // e é o `OUT_OF_STOCK` da 3A.
   if (reservar && confirmacao === "nao_aplicavel") {
     const reservada = await reserveStock(
-      { repo: e.repo, ...(e.agora === undefined ? {} : { agora: e.agora }) },
+      {
+        repo: e.repo,
+        ...(e.agora === undefined ? {} : { agora: e.agora }),
+        aoBaixar: (sku, disponivel) => emitirStockBaixo(e.emitir, e.ctx.tenantId, sku, disponivel),
+      },
       {
         orderId: estado.orderId,
         // **Por SKU**, com o `line_no` do *snapshot*: a função do consumo

@@ -4884,6 +4884,8 @@ class TestInventario(ComBase):
             # por dar a um cliente e os de um pedido.
             "held_notices_guardados_idx": False,
             "held_notices_por_dar_idx": False,
+            # KAM-434: o ultimo aviso ao dono, e o que ha por lhe dar.
+            "held_notices_dono_idx": False,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do

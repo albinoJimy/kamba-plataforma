@@ -107,6 +107,11 @@ class TestArranque(unittest.TestCase):
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_NUMERARIO") for n in ("agr", "pay")}
         self.assertEqual(flags, {"agr": "ligada", "pay": "ligada"})
 
+    def test_a_flag_dos_avisos_ao_dono_e_a_mesma_no_agr_e_no_painel(self):
+        """KAM-434: so no AGR, o dono nao ve o que ficou por dar; so no painel, a pagina nada tem a dizer."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_AVISOS_AO_DONO") for n in ("agr", "onboarding-web")}
+        self.assertEqual(flags, dict.fromkeys(("agr", "onboarding-web"), "ligada"))
+
     def test_a_flag_da_revisao_e_a_mesma_nos_tres_servicos(self):
         """KAM-398: so no AGR, o resumo cala o prazo; so no painel, o dono grava um prazo que nao vale."""
         servicos = [arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")]

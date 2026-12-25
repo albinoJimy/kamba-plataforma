@@ -130,6 +130,8 @@ import {
 } from "./contrato.ts";
 import {
   CHAVE_DO_AVISO,
+  CHAVE_DO_AVISO_AO_DONO,
+  SQL_AVISOS_AO_DONO_POR_DAR,
   SQL_AVISO_POR_DAR,
   SQL_EMITIR_AVISO_GUARDADO,
   SQL_ESTADO_DO_ENVIO,
@@ -510,11 +512,16 @@ async function enviarImagem(
  * Uma resposta de um turno não entra aqui: a chave dela não é a de um aviso.
  */
 async function ficarPorDar(bd: ClienteSql, tenantId: string, r: RespostaParaEnviar, motivo: string): Promise<void> {
-  const chave = CHAVE_DO_AVISO.exec(r.chave);
-  if (chave === null) return;
   // Uma repetição do consumo encontra a chave já calada, e o motivo é então o estado do envio.
   const calado = motivo === "GUARD_REFUSED" || motivo === "suppressed_by_human";
-  const porque = calado ? "calado_no_envio" : motivo === "WINDOW_CLOSED" ? "janela_fechada" : "nao_saiu";
+  const fechada = motivo === "WINDOW_CLOSED";
+  const porque = calado ? "calado_no_envio" : fechada ? "janela_fechada" : "nao_saiu";
+  if (CHAVE_DO_AVISO_AO_DONO.test(r.chave)) {
+    await bd.query(SQL_AVISOS_AO_DONO_POR_DAR, [tenantId, r.replyId, calado || fechada, porque]);
+    return;
+  }
+  const chave = CHAVE_DO_AVISO.exec(r.chave);
+  if (chave === null) return;
   const { rows } = await bd.query(SQL_AVISO_POR_DAR, [
     tenantId, chave[1], chave[2], r.contactId, r.conversationId, calado, TECTO_DE_SUPRESSOES, porque,
   ]);

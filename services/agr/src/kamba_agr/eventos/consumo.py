@@ -258,6 +258,10 @@ class LigacaoDoConsumo:
     def __init__(self, ligacao: Any) -> None:
         self._ligacao = ligacao
 
+    def cursor(self) -> Any:
+        """Um cursor na mesma transaccao, para quem escreve pela API do condutor (KAM-434)."""
+        return self._ligacao.cursor()
+
     def executar(self, sql: str, parametros: tuple[object, ...] = ()) -> Resultado:
         primeira = sql.strip().split(maxsplit=1)[0].upper() if sql.strip() else ""
         if primeira in self.TRADUZIDAS:
@@ -690,6 +694,16 @@ class ConsumidorDeEventos:
         """Consome o evento para **um** consumidor, sob a tranca se houver conversa."""
         if guardados.e_dos_guardados(envelope.tipo):
             return await self._dos_guardados(consumidor, envelope, entrega)
+        if handlers.DESTINATARIO_DONO in consumidor.notifica:
+            # KAM-434: o aviso fica escrito antes de se tentar, e nada o perde a meio.
+            try:
+                await _ate_ao_fim(
+                    lambda: self._notificador.registar_para_o_dono(
+                        consumidor=consumidor.nome, envelope=envelope
+                    )
+                )
+            except Exception as erro:
+                return await self._falhou(consumidor, envelope, entrega, erro)
         if not handlers.fala_com_o_cliente(consumidor):
             # Aviso ao dono, ou accao por ligar: nao ha conversa, nao ha
             # `thread_id`, e nao ha nada para serializar. Ver o `turnos.py`.
@@ -1016,6 +1030,7 @@ class ConsumidorDeEventos:
             contact_id=contact_id,
             do_humano=do_humano,
             encomenda=encomenda,
+            tentativa=entrega.tentativas,
         )
         if guardado is not None:
             efeito = guardado
@@ -1132,6 +1147,7 @@ class ConsumidorDeEventos:
         contact_id: str | None,
         do_humano: bool,
         encomenda: LeituraDaEncomenda | None = None,
+        tentativa: int = 1,
     ):
         """O efeito que corre **dentro** da transaccao do consumo.
 
@@ -1141,6 +1157,15 @@ class ConsumidorDeEventos:
         confirmacao da marcacao com sinal (KAM-184), a agenda, que vive no modulo
         `servicos` do outro lado da fronteira do ADR-009.
         """
+
+        def avisar_o_dono(bd) -> None:
+            # KAM-434: juntar os avisos ao dono adia a entrega, e um cliente nao espera por isso.
+            espera = not handlers.fala_com_o_cliente(consumidor)
+            self._notificador.ao_dono(
+                bd=bd,
+                tenant_id=envelope.tenant_id,
+                tentativa=tentativa if espera else TENTATIVAS,
+            )
 
         def aplicar(_bd, _envelope) -> None:
             # **Nao ha aqui guarda para a accao por ligar, e isso e uma
@@ -1181,29 +1206,25 @@ class ConsumidorDeEventos:
                 # metrica — credor **KAM-080**, que e quem tem as metricas e os
                 # alertas, e nao se inventa aqui.
                 handlers.confirmar_marcacao_com_sinal(envelope, self._marcacoes)
-            if do_humano and handlers.motivo_calado(envelope):
-                # KAM-343: um cancelamento que nao fala com o cliente tambem nao
-                # interrompe o colega (o do proprio dono, por exemplo).
-                return
             if do_humano:
                 # Criterio 5: a conversa nao esta com o assistente, e ele nao
                 # fala por cima de quem a tem. O evento consome-se, e o aviso
                 # **guarda-se na mesma transaccao** (KAM-475): o colega sabe dele
                 # por uma nota, e o cliente recebe-o na volta.
-                guardados.guardar(
-                    _bd,
-                    consumidor=consumidor.nome,
-                    envelope=envelope,
-                    contact_id=contact_id,
-                    conversa=conversa,
-                )
-                if handlers.DESTINATARIO_DONO in consumidor.notifica:
-                    self._notificador.ao_dono(
+                #
+                # KAM-343: um cancelamento que nao fala com o cliente tambem nao
+                # interrompe o colega (o do proprio dono, por exemplo).
+                if not handlers.motivo_calado(envelope):
+                    guardados.guardar(
+                        _bd,
                         consumidor=consumidor.nome,
-                        event_id=envelope.id,
-                        tenant_id=envelope.tenant_id,
-                        motivo=envelope.tipo,
+                        envelope=envelope,
+                        contact_id=contact_id,
+                        conversa=conversa,
                     )
+                # KAM-434: quem tem a palavra na conversa do cliente nao cala o aviso ao dono.
+                if handlers.DESTINATARIO_DONO in consumidor.notifica:
+                    avisar_o_dono(_bd)
                 return
             accoes = handlers.accoes_de(
                 envelope,
@@ -1238,12 +1259,7 @@ class ConsumidorDeEventos:
                     order_id=guardados.pedido_do_evento(envelope),
                 )
             if accoes.dono_por is not None:
-                self._notificador.ao_dono(
-                    consumidor=consumidor.nome,
-                    event_id=envelope.id,
-                    tenant_id=envelope.tenant_id,
-                    motivo=accoes.dono_por,
-                )
+                avisar_o_dono(_bd)
 
         return aplicar
 

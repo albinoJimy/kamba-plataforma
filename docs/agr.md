@@ -1433,7 +1433,7 @@ A mudança vai por uma porta das `Dependencias` (`meios_da_encomenda.py`) e não
 a chama, e o COM confere o contacto. **Antes de ligar a flag num ambiente, contam-se as lojas sem nenhum meio activo**: deixam
 de registar encomendas, e o cliente fica com o botão do colega.
 
-**Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O pedido directo ao Multicaixa Express, sem
+**Limites:** o aviso ao dono de que falta um meio é o do painel. O pedido directo ao Multicaixa Express, sem
 referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
 cobra-se pela regra antiga; dura o que durar o carrinho.
 
@@ -1522,6 +1522,24 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
   num colega que ainda não recebeu a nota. Ao fim de sete dias (*proposta*) desiste, e o painel continua a mostrá-lo.
 
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
+
+**Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
+pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):
+
+- **O modo da conversa do cliente não decide nada.** Só contam a conversa do dono e a janela dele.
+- **Cada aviso grava-se antes de se tentar**, na `platform.held_notices` do KAM-475, com `destinatario = 'dono'` e a chave do
+  evento. Um processo que morra a meio retoma do registo, e o mesmo evento duas vezes é uma linha só.
+- **Uma mensagem leva tudo o que está por dar.** Se o dono está a responder a um cliente, ou se já saiu outro aviso há menos de
+  cinco minutos (*proposta*), a entrega do evento adia-se e juntam-se. À quarta tentativa sai com o que houver.
+- **Com a janela de 24 h fechada nada sai**, nem por *template* (KAM-118, KAM-368). A linha fica `guardado`, vê-se na página das
+  encomendas do painel, e sai quando o dono escrever ao assistente.
+- **O texto faz-se ao sair, com o estado desse momento.** Uma encomenda cancelada entretanto diz que o foi; um artigo reposto
+  cala-se. Não leva o nome nem o contacto do cliente.
+- **O dono não ouve falar de um pagamento que ele próprio confirmou.**
+- **Um envio de que não se sabe se chegou não se repete**: fica `por_avisar`, e o painel mostra-o durante sete dias.
+
+**Limites:** o dono que tenha a conversa com um colega só os recebe quando ela voltar ao assistente e ele escrever. Um aviso que a
+Meta aceitou e depois não entregou conta como dado.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2060,7 +2078,7 @@ volta dava chave nova, e com ela uma mensagem nova.
 | Porta | Por omissão | Credor |
 |---|---|---|
 | Outbound (janela/*template*) | devolve `sem_template`: não envia, alerta, e **a entrega vai para a DLQ** | KAM-015, e o catálogo de *templates* é KAM-024 |
-| HND (dono e agente) | não faz nada; a decisão de canal é o que este ticket entrega | KAM-019, KAM-115 |
+| Aviso ao dono | não faz nada nem conta nada, com a `KAMBA_AVISOS_AO_DONO` desligada; ligada, é o `eventos/ao_dono.py` (KAM-434) | — |
 | `(agregado) -> contact_id` | **levanta** | KAM-041 (`order`), KAM-047 (`booking`) |
 | `order_id -> marcação confirmada` (`PortaDeMarcacao`, KAM-184) | **levanta** | o caminho entre o AGR e o módulo `servicos`, que **não tem ticket** — ver o `tls/servicos.py`, onde a mesma lacuna está escrita para os executores das cinco *tools* |
 
@@ -2676,3 +2694,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.49 | 2026-12-24 | KAM-433 | §7-F: a segunda pessoa confirma o pagamento pelo número do pedido e o valor, atrás de flag desligada |
 | 1.50 | 2026-12-24 | KAM-406 | §7-F: a preparação da encomenda nos avisos e na consulta, e o artigo em falta com as saídas da loja ou a passagem a um colega |
 | 1.51 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
+| 1.52 | 2026-12-24 | KAM-434 | §7-F: os avisos ao dono da encomenda nova, do pagamento e do stock baixo, gravados antes de sair e juntos quando chegam seguidos, atrás de flag desligada |

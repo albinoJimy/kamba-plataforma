@@ -422,7 +422,8 @@ class TestAvisoDePaga(unittest.TestCase):
                 consumidor = monta(servidor, encomendas=EncomendaFixa(), outbound=outbound, hnd=hnd)
                 asyncio.run(consumidor.entregar(corpo(envelope_cru(tipo=tipo, payload=payload))))
                 self.assertEqual(outbound.chamadas, [], "o cliente e avisado pelo order.paid")
-                self.assertEqual([c["motivo"] for c in hnd.chamadas], [tipo])
+                self.assertEqual([t for _c, _e, t in hnd.registados], [tipo])
+                self.assertEqual(len(hnd.chamadas), 1)
 
     def test_o_vendedor_subscreve_os_dois_e_o_cliente_so_no_order_paid(self) -> None:
         do_vendedor = {c.tipo: c.notifica for c in tabela_do_registo() if c.vertical == "vendedor"}
