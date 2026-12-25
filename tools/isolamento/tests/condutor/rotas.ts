@@ -4786,7 +4786,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     );
 
     // ---- POST /painel/encomendas/:id/morada (KAM-395): como o contacto.
-    const daMorada = ITENS_DO_PAINEL.length - 1;
+    const daMorada = ITENS_DO_PAINEL.findIndex((i) => i.endsWith("/morada"));
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB(`/painel/encomendas/${ORDEM_PAGA_DE_B_NO_PAINEL}/morada`, vez);
       await empurrar(ITENS_DO_PAINEL[daMorada] as string, "POST", c, { method: "POST", headers }, () => "");
