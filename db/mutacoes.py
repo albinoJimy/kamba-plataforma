@@ -9887,11 +9887,11 @@ export const MOVER_MORADAS =""",
      "        return await self._na_thread(ler_vigente_sincrono, tenant_id, contact_id)\n",
      "        return contact_id\n",
      AGR_UNIT),
-    # `test_um_contacto_que_se_fundiu_noutro_recebe_o_aviso_na_conversa_de_agora`.
+    # `test_o_contacto_vigente_segue_a_cadeia_ate_ao_fim`.
     ("contacto fundido: a cadeia nao se segue", "services/agr/src/kamba_agr/eventos/consultas.py",
      "  SELECT contacto::text FROM cadeia ORDER BY passos DESC LIMIT 1\n",
      "  SELECT contacto::text FROM cadeia ORDER BY passos LIMIT 1\n",
-     "tests_encomendas"),
+     "tests_agr"),
     # `test_uma_fusao_enquanto_se_espera_pela_tranca_repete_e_nao_escreve_na_conversa_antiga`.
     ("contacto fundido: a fusao a meio escreve na conversa antiga", CONSUMO_NO_AGR,
      "            if await self._conversas.vigente(envelope.tenant_id, contact_id) != contact_id:\n",
