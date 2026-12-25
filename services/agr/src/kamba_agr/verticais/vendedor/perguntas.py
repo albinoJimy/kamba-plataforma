@@ -238,7 +238,7 @@ _DO_ID: Final = {
     "pagar:": "pedido_accoes",
     "refazer:": "refazer_pedido",
     "tentar:": "pagamento_por_concluir",
-    "falta:": "pagamento_por_concluir",
+    "resto:": "pagamento_por_concluir",
     "outro:": "pagamento_por_concluir",
 }
 

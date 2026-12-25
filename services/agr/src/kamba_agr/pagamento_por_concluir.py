@@ -26,7 +26,7 @@ from typing import Any, Final
 
 from .escolhas import Opcao
 from .saida import (
-    PREFIXO_DA_FALTA,
+    PREFIXO_DO_RESTO,
     PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_PAGO,
     PREFIXO_DE_TENTAR,
@@ -178,7 +178,7 @@ def botoes(
     `outro_meio`: se a loja tem mais algum activo para este pedido.
     """
     com_parte = pagamento.recebido_minor > 0
-    ids = [f"{PREFIXO_DA_FALTA if com_parte else PREFIXO_DE_TENTAR}{numero_publico}"]
+    ids = [f"{PREFIXO_DO_RESTO if com_parte else PREFIXO_DE_TENTAR}{numero_publico}"]
     if pagamento.situacao == SEM_RESPOSTA:
         ids.insert(0, f"{PREFIXO_DE_PAGO}{numero_publico}")
     # Com uma parte recebida o meio ja nao muda: o COM recusava-o.

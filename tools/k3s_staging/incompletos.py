@@ -134,9 +134,9 @@ def o_que_a_loja_recebeu_em_parte(cliente, vista):
     aviso = aviso_com(cliente, "s\u00f3 uma parte", desde)
     exigir("o aviso da parte", bool(aviso) and "Valor recebido: " + kz(parte) in aviso["texto"] and
            "Valor em falta: " + kz(falta) in aviso["texto"] and
-           list(aviso["opcoes"].values()) == ["falta:" + vista[1], "falar_com_humano"],
+           list(aviso["opcoes"].values()) == ["resto:" + vista[1], "falar_com_humano"],
            "faltam os valores ou os botoes", opcoes=sorted(aviso["opcoes"].values()) if aviso else None)
-    r = tocar_no_id(cliente, "falta:" + vista[1])
+    r = tocar_no_id(cliente, "resto:" + vista[1])
     exigir("pagar o que falta", kz(falta) in r["texto"] and kz(total) not in r["texto"], "as instrucoes nao pedem so o que falta",
            reply_id=r["id"])
     exigir_igual("a cobranca da parte", cliente, vista, "emitida")

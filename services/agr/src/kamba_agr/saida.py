@@ -219,8 +219,8 @@ TITULO_DE_RETOMAR: Final = "Ver como pagar"
 #: valor que falta.
 PREFIXO_DE_TENTAR: Final = "tentar:"
 TITULO_DE_TENTAR: Final = "Tentar outra vez"
-PREFIXO_DA_FALTA: Final = "falta:"
-TITULO_DA_FALTA: Final = "Pagar o que falta"
+PREFIXO_DO_RESTO: Final = "resto:"
+TITULO_DO_RESTO: Final = "Pagar o que falta"
 #: Abre a mesma pergunta do «Mudar pagamento» (`forma:{numero}`), com o nome que faz sentido a
 #: quem o pagamento falhou.
 PREFIXO_DE_OUTRO_MEIO: Final = "outro:"
@@ -325,7 +325,7 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_RETOMAR
     for prefixo, do_pagamento in (
         (PREFIXO_DE_TENTAR, TITULO_DE_TENTAR),
-        (PREFIXO_DA_FALTA, TITULO_DA_FALTA),
+        (PREFIXO_DO_RESTO, TITULO_DO_RESTO),
         (PREFIXO_DE_OUTRO_MEIO, TITULO_DE_OUTRO_MEIO),
         (PREFIXO_DE_PAGO, TITULO_DE_PAGO),
     ):

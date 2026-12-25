@@ -236,14 +236,14 @@ class TestOAviso(unittest.TestCase):
         self.assertIn("Valor recebido: 10 000 Kz\nValor em falta: 14 500 Kz", aviso.texto)
         self.assertEqual(
             self.botoes(aviso),
-            [(f"falta:{NUMERO_PUBLICO}", "Pagar o que falta"), ("falar_com_humano", "Falar com um colega")],
+            [(f"resto:{NUMERO_PUBLICO}", "Pagar o que falta"), ("falar_com_humano", "Falar com um colega")],
         )
         self.meios.assert_not_called()
 
     def test_recusado_o_resto_continua_a_dizer_o_que_ja_se_recebeu(self) -> None:
         aviso = self.entregar("recusado", pagamento("recusado", 1_000_000, 1_450_000))
         self.assertIn("A loja já tinha recebido 10 000 Kz. Faltam 14 500 Kz.", aviso.texto)
-        self.assertEqual([i for i, _ in self.botoes(aviso)], [f"falta:{NUMERO_PUBLICO}", "falar_com_humano"])
+        self.assertEqual([i for i, _ in self.botoes(aviso)], [f"resto:{NUMERO_PUBLICO}", "falar_com_humano"])
 
     def test_sem_resposta_diz_para_nao_pagar_outra_vez(self) -> None:
         aviso = self.entregar("sem_resposta", pagamento("sem_resposta"))
@@ -354,14 +354,14 @@ class TestOClienteNaConversa(unittest.TestCase):
         c = self.conversa("recusado", 1_000_000, 1_450_000)
         c.diz(self.PERGUNTA)
         self.assertIn("Valor recebido: 10 000 Kz\nValor em falta: 14 500 Kz", c.ecra)
-        self.assertEqual(c.botoes, (f"falta:{A.numero_publico}", "falar_com_humano"))
+        self.assertEqual(c.botoes, (f"resto:{A.numero_publico}", "falar_com_humano"))
 
     def test_cada_situacao_diz_se_com_os_botoes_dela(self) -> None:
         n = A.numero_publico
         for situacao, numeros, botoes in (
             ("recusado", (), (f"tentar:{n}", f"outro:{n}", "falar_com_humano")),
             ("sem_resposta", (), (f"pago:{n}", f"tentar:{n}", "falar_com_humano")),
-            ("parcial", (1_000_000, 1_450_000), (f"falta:{n}", "falar_com_humano")),
+            ("parcial", (1_000_000, 1_450_000), (f"resto:{n}", "falar_com_humano")),
         ):
             with self.subTest(situacao):
                 c = self.conversa(situacao, *numeros, meios=Meios("transferencia", "numerario_loja"))
@@ -451,7 +451,7 @@ class TestOClienteNaConversa(unittest.TestCase):
 
 class TestOsTextos(unittest.TestCase):
     def test_os_rotulos_cabem_e_os_da_lista_nao_tem_algarismos(self) -> None:
-        for prefixo in ("tentar:", "falta:", "outro:", "pago:"):
+        for prefixo in ("tentar:", "resto:", "outro:", "pago:"):
             self.assertLessEqual(len(titulo_do_botao(f"{prefixo}{NUMERO}")), 20)
         for texto in (*pc.TEXTOS_NA_CONSULTA.values(), *pc.TEXTOS_EM_CURSO.values()):
             render.renderizar([{"type": "text", "text": texto}], ())

@@ -9829,7 +9829,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, falta:{numero_publico}, outro:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9845,7 +9845,7 @@ entradas:
       - "cart:ponto:{cart_id}"
       - "refazer:{numero_publico}"
       - "tentar:{numero_publico}"
-      - "falta:{numero_publico}"
+      - "resto:{numero_publico}"
       - "outro:{numero_publico}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
@@ -29192,10 +29192,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.110"
     conceito: "Botões do cliente"
-    canonico: "tentar:{numero_publico} («Tentar outra vez»), falta:{numero_publico} («Pagar o que falta»), outro:{numero_publico} («Outro meio»)"
+    canonico: "tentar:{numero_publico} («Tentar outra vez»), resto:{numero_publico} («Pagar o que falta»), outro:{numero_publico} («Outro meio»)"
     literais:
       - "tentar:{numero_publico}"
-      - "falta:{numero_publico}"
+      - "resto:{numero_publico}"
       - "outro:{numero_publico}"
     nomes:
       - "tentar"

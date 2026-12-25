@@ -40,7 +40,7 @@ from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...saida import (
-    PREFIXO_DA_FALTA,
+    PREFIXO_DO_RESTO,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_OUTRO_MEIO,
@@ -181,7 +181,7 @@ def r_intent(estado: dict[str, Any]) -> str:
             PREFIXO_DA_FORMA,
             PREFIXO_DO_MEIO,
             PREFIXO_DE_TENTAR,
-            PREFIXO_DA_FALTA,
+            PREFIXO_DO_RESTO,
             PREFIXO_DE_OUTRO_MEIO,
         )
     ):
