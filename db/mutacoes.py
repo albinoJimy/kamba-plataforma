@@ -10566,6 +10566,11 @@ export const MOVER_MORADAS =""",
      "        and (e.pagamento.situacao == EM_PROCESSAMENTO or e.pagamento.por_tentar(agora))\n",
      "",
      AGR_UNIT),
+    # `test_quem_paga_a_porta_nao_e_mandado_pagar_depois_de_a_encomenda_sair`.
+    ("menu: manda pagar uma encomenda que ja saiu para entrega", MENU_NO_AGR,
+     "        and e.entrega is None  # KAM-408: em numerario paga-se a porta, e pode ja estar pago\n",
+     "",
+     AGR_UNIT),
     # `test_nao_quero_larga_o_carrinho_guardado`.
     ("menu: o nao quero deixa o carrinho guardado", MENU_NO_AGR,
      "    if do_carrinho and not do_pedido:\n",

@@ -362,6 +362,15 @@ class TestARetoma(ComMenu):
                 self.diz("olá")
                 self.e_o_menu()
 
+    def test_quem_paga_a_porta_nao_e_mandado_pagar_depois_de_a_encomenda_sair(self) -> None:
+        """KAM-408: em numerario sai por pagar, e so a loja diz, mais tarde, que recebeu o dinheiro."""
+        for entrega in ("em_transito", "falhada", "entregue"):
+            with self.subTest(entrega=entrega):
+                self.encomendas.lidas = (aberta(entrega=entrega),)
+                self.diz("tem camisa azul?")
+                self.diz("olá")
+                self.e_o_menu()
+
     def test_com_um_em_verificacao_o_outro_oferece_se(self) -> None:
         self.encomendas.lidas = (aberta(pagamento=pagamento(ppc.EM_VERIFICACAO)), aberta("12345KZS"))
         self.diz("olá")

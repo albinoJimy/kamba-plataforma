@@ -208,6 +208,7 @@ async def _por_pagar(deps: Dependencias, estado: Mapping[str, Any]) -> _Parte | 
         e
         for e in lidas
         if e.estado == POR_PAGAR
+        and e.entrega is None  # KAM-408: em numerario paga-se a porta, e pode ja estar pago
         and not prazo_terminado(e)
         and e.pagamento is not None
         and (e.pagamento.situacao == EM_PROCESSAMENTO or e.pagamento.por_tentar(agora))
