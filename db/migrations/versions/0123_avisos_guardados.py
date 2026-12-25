@@ -43,8 +43,8 @@ from alembic import op
 
 import rls
 
-revision = "0121"
-down_revision = "0120"
+revision = "0123"
+down_revision = "0121"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao conhece a tabela.
@@ -87,7 +87,11 @@ def upgrade() -> None:
                            CONSTRAINT held_notices_estado_ck
                            CHECK (estado IN ('guardado', 'enviado', 'calado', 'por_avisar')),
           motivo           text NOT NULL
-                           CONSTRAINT held_notices_motivo_ck CHECK (motivo ~ '^[a-z][a-z_]{{2,39}}$'),
+                           CONSTRAINT held_notices_motivo_ck CHECK (motivo IN (
+                             'modo_humano', 'modo_dono', 'modo_pausada', 'passagem_a_espera', 'calado_no_envio',
+                             'conversa_voltou', 'substituido', 'ja_nao_e_verdade', 'tratado_pelo_colega',
+                             'sem_arquivo', 'janela_fechada', 'nao_saiu'
+                           )),
           supressoes       integer NOT NULL DEFAULT 0
                            CONSTRAINT held_notices_supressoes_ck CHECK (supressoes >= 0),
           nota_at          timestamptz,
@@ -105,7 +109,7 @@ def upgrade() -> None:
         """
     )
     op.execute(
-        f"CREATE INDEX held_notices_guardados_idx ON {TABELA} (tenant_id, contact_id) WHERE estado = 'guardado'"
+        f"CREATE INDEX held_notices_guardados_idx ON {TABELA} (tenant_id, conversation_id) WHERE estado = 'guardado'"
     )
     op.execute(
         f"CREATE INDEX held_notices_por_dar_idx ON {TABELA} (tenant_id, order_id) "

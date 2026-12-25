@@ -10,21 +10,21 @@ junto_a    o aviso em cuja mensagem este foi dito. Se o envio dela falhar, volta
 ```
 
 E uma restricao mais larga: um aviso ao cliente pode nao ter conversa, e so nesse caso
-fica `por_avisar` com o motivo `sem_conversa`. O contacto continua obrigatorio.
+fica `por_avisar` com o motivo `sem_conversa`. O contacto continua obrigatorio. A lista
+fechada dos motivos ganha tres.
 
 ## O `downgrade`
 
-**Recusa** se ha avisos sem conversa: a restricao antiga nao os aceita, e apaga-los era
-perder o sinal que a loja tem de que o cliente nao foi avisado. Os que esperam pela hora
-ficam, e saem mais cedo.
+**Recusa** se ha avisos com um dos tres motivos: as restricoes antigas nao os aceitam, e
+sao avisos que o cliente ainda nao recebeu.
 """
 
 from __future__ import annotations
 
 from alembic import op
 
-revision = "0122"
-down_revision = "0121"
+revision = "0124"
+down_revision = "0123"
 branch_labels = None
 depends_on = None
 # So acrescenta e alarga: a versao anterior da aplicacao continua a escrever o que escrevia.
@@ -33,16 +33,29 @@ fase = "expand"
 TABELA = "platform.held_notices"
 
 
-def _restringir(condicao: str) -> None:
-    op.execute(f"ALTER TABLE {TABELA} DROP CONSTRAINT held_notices_cliente_ck")
-    op.execute(f"ALTER TABLE {TABELA} ADD CONSTRAINT held_notices_cliente_ck CHECK ({condicao})")
+MOTIVOS = (
+    "modo_humano", "modo_dono", "modo_pausada", "passagem_a_espera", "calado_no_envio", "conversa_voltou",
+    "substituido", "ja_nao_e_verdade", "tratado_pelo_colega", "sem_arquivo", "janela_fechada", "nao_saiu",
+)
+NOVOS = ("a_juntar", "horas_de_silencio", "sem_conversa")
+
+
+def _lista(valores: tuple[str, ...]) -> str:
+    return ", ".join(f"'{v}'" for v in valores)
+
+
+def _restringir(nome: str, condicao: str) -> None:
+    op.execute(f"ALTER TABLE {TABELA} DROP CONSTRAINT {nome}")
+    op.execute(f"ALTER TABLE {TABELA} ADD CONSTRAINT {nome} CHECK ({condicao})")
 
 
 def upgrade() -> None:
     op.execute(f"ALTER TABLE {TABELA} ADD COLUMN sai_apos timestamptz, ADD COLUMN junto_a uuid")
+    _restringir("held_notices_motivo_ck", f"motivo IN ({_lista(MOTIVOS + NOVOS)})")
     _restringir(
+        "held_notices_cliente_ck",
         "destinatario <> 'cliente' OR (contact_id IS NOT NULL AND "
-        "(conversation_id IS NOT NULL OR (estado = 'por_avisar' AND motivo = 'sem_conversa')))"
+        "(conversation_id IS NOT NULL OR (estado = 'por_avisar' AND motivo = 'sem_conversa')))",
     )
     op.execute(
         f"COMMENT ON COLUMN {TABELA}.sai_apos IS "
@@ -56,17 +69,21 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Desce, e **recusa** se ha avisos sem conversa."""
+    """Desce, e **recusa** se ha avisos com um dos motivos novos."""
     # Com o `FORCE`, o dono ve zero linhas e a guarda passava sempre (KAM-050).
     op.execute(f"ALTER TABLE {TABELA} NO FORCE ROW LEVEL SECURITY")
     linhas = op.get_bind().exec_driver_sql(
-        f"SELECT count(*) FROM {TABELA} WHERE destinatario = 'cliente' AND conversation_id IS NULL"
+        f"SELECT count(*) FROM {TABELA} WHERE motivo IN ({_lista(NOVOS)})"
     ).scalar_one()
     op.execute(f"ALTER TABLE {TABELA} FORCE ROW LEVEL SECURITY")
     if linhas:
         raise RuntimeError(
-            f"downgrade da {revision} recusado: ha {linhas} aviso(s) de clientes sem conversa. "
-            "Avise-os antes de descer."
+            f"downgrade da {revision} recusado: ha {linhas} aviso(s) a espera da hora, ou sem conversa. "
+            "Espere que saiam, ou avise quem falta antes de descer."
         )
-    _restringir("destinatario <> 'cliente' OR (contact_id IS NOT NULL AND conversation_id IS NOT NULL)")
+    _restringir("held_notices_motivo_ck", f"motivo IN ({_lista(MOTIVOS)})")
+    _restringir(
+        "held_notices_cliente_ck",
+        "destinatario <> 'cliente' OR (contact_id IS NOT NULL AND conversation_id IS NOT NULL)",
+    )
     op.execute(f"ALTER TABLE {TABELA} DROP COLUMN sai_apos, DROP COLUMN junto_a")

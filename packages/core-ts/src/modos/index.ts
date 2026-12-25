@@ -90,6 +90,7 @@ export {
   BOTAO_DO_COLEGA,
   entradaDoConsentimento,
   passagemPelaMaquina,
+  PRAZO_DE_DESISTIR_MS,
   PRAZO_DO_AVISO_PARADO_MS,
   silencioDaLoja,
   tratadorDoEcho,

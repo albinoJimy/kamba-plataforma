@@ -142,6 +142,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
+from .tls.segunda_pessoa import PortaComSegundaPessoa
 from .tls.embeddings import consulta_vectorial
 from .tls.get_store_info import executar_com_pontos
 from .tls.idx import LIMIAR_DO_RRF, LigacaoVectorial, executores_do_idx
@@ -461,6 +462,11 @@ VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
 #: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
 #: prazo nao vem na proposta, e o resumo sai sem essa linha.
 VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
+
+#: KAM-433. Acima do limiar das duas pessoas, a segunda confirma pelo WhatsApp: so `ligada` o
+#: liga, **com a `COM_SEGUNDA_PESSOA` no `com`**, que recusa vender o que a loja nao consegue
+#: confirmar. Desligada por omissao.
+VARIAVEL_DA_SEGUNDA_PESSOA = "KAMBA_SEGUNDA_PESSOA"
 
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
@@ -1185,6 +1191,7 @@ def main() -> int:
     # A cobranca de uma encomenda: para o consumidor de eventos (KAM-284) e para o «Retomar
     # pagamento» do Vendedor (KAM-409).
     numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
+    com_segunda_pessoa = os.environ.get(VARIAVEL_DA_SEGUNDA_PESSOA, "") == "ligada"
     encomendas_pelo_com = (
         None
         if cliente_do_com is None
@@ -1291,6 +1298,10 @@ def main() -> int:
         "encomenda_a_pagar": encomendas_pelo_com,
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
+    if com_segunda_pessoa:
+        portas_do_grafo["pagamentos_manuais"] = PortaComSegundaPessoa(
+            portas_do_grafo["pagamentos_manuais"]
+        )
     try:
         grafos_do_processo = compilar(
             verticais, portas_do_grafo, por_vertical={"vendedor": portas_do_vendedor}
@@ -1429,6 +1440,10 @@ def main() -> int:
             portas_do_grafo["orcamentos"].libertar,
             portas_do_grafo["pagamentos_manuais"].ao_dono_escrever,
         ),
+        # KAM-433: a segunda confirmacao de um pagamento nao entra no grafo do cliente.
+        segunda_pessoa=portas_do_grafo["pagamentos_manuais"].segunda_pessoa_escreveu
+        if com_segunda_pessoa
+        else None,
     )
     aplicacao = create_app(
         rotas_internas=[

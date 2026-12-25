@@ -105,7 +105,7 @@ class TestGuardadosNaBase(ComAgr):
         return self.na_app(
             tenant_id or c.tenant_id,
             lambda cursor: g.ler_guardados(
-                cursor, tenant_id=c.tenant_id, consumidor=CONSUMIDOR, contact_id=c.contact_id
+                cursor, tenant_id=c.tenant_id, consumidor=CONSUMIDOR, conversation_id=c.conversation_id
             ),
         )
 
@@ -181,7 +181,7 @@ class TestGuardadosNaBase(ComAgr):
             self.conversa.tenant_id,
             lambda _c: g.saiu(
                 LigacaoDoConsumo(self.app), consumidor=CONSUMIDOR, tenant_id=self.conversa.tenant_id,
-                event_id=pronto.id, order_id=pedido,
+                event_id=pronto.id, tipo=pronto.tipo, order_id=pedido,
             ),
         )
         estados = {l[0]: l[1:3] for l in self.linhas()}
@@ -254,6 +254,22 @@ class TestGuardadosNaBase(ComAgr):
                     "UPDATE platform.held_notices SET estado = 'guardado' WHERE event_id = %s", (envelope.id,)
                 ),
             )
+
+    def test_um_pago_nao_apaga_o_pronto_por_avisar_e_uma_fusao_nao_perde_o_guardado(self) -> None:
+        pedido = str(uuid.uuid4())
+        pronto = self.evento(self.conversa, "order.preparation_changed", pedido)
+        self.guardar(pronto)
+        self.na_app(
+            self.conversa.tenant_id,
+            lambda _c: g.saiu(
+                LigacaoDoConsumo(self.app), consumidor=CONSUMIDOR, tenant_id=self.conversa.tenant_id,
+                event_id=str(uuid.uuid4()), tipo="order.paid", order_id=pedido,
+            ),
+        )
+        self.assertEqual([l[1] for l in self.linhas()], ["guardado"])
+        # Numa fusao a conversa muda de contacto, e a linha guardada fica com o antigo.
+        c = self.conversa
+        self.assertEqual([a.event_id for a in self.ler(Conversa(c.tenant_id, str(uuid.uuid4()), c.canal_id, c.conversation_id))], [pronto.id])
 
     def test_a_nota_fica_e_um_aviso_que_volta_a_guardar_se_perde_a(self) -> None:
         envelope = self.evento(self.conversa)

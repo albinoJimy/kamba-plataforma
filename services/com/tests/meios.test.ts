@@ -12,6 +12,7 @@ import { test } from "node:test";
 import { SQL_LER_DEFINICOES } from "@kamba/core-ts/definicoes";
 import { Logger } from "@kamba/core-ts/logger";
 import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
+import { SQL_TECTO } from "@kamba/core-ts/ten";
 
 import type { OperacoesDoCom } from "../src/adapters/registo_proprio/index.ts";
 import { CABECALHO_INTERNO, CABECALHO_TENANT } from "../src/api/interna.ts";
@@ -21,11 +22,13 @@ import {
   MEIOS_DE_PAGAMENTO,
   type MeioDePagamento,
   meiosActivos,
+  meiosComQuemConfirme,
   meiosOferecidos,
   mudarMeio,
   SQL_CONTAS_DOS_MEIOS,
 } from "../src/meios/index.ts";
 import { SQL_MEIO_DA_ENCOMENDA, SQL_MUDAR_MEIO } from "../src/meios/mudanca.ts";
+import { SQL_HA_DUAS_PESSOAS } from "../src/meios/segunda_pessoa.ts";
 import { SQL_EMITIR, type Encomendas } from "../src/orders/index.ts";
 import type { ClienteSql, Ctx } from "../src/port/index.ts";
 
@@ -198,7 +201,7 @@ test("muda: a tranca primeiro, a coluna, e o evento; com a cobranca ja trocada, 
 test("mudar de meio pede a base o prazo do meio novo, e sem a flag nenhum (KAM-398)", async () => {
   for (const [ligada, prazo] of [[true, 600], [false, null]] as const) {
     const b = base([MANUAL, EXPRESS], { "reserva.prazo_multicaixa_express_min": 600 }, {});
-    assert.equal((await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" }, ligada)).tipo, "ok");
+    assert.equal((await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, { ...PEDIDO, meio: "multicaixa_express" }, { prazoDaLoja: ligada })).tipo, "ok");
     assert.deepEqual(b.mudancas, [[ORDEM, "multicaixa_express", prazo]]);
   }
 });
@@ -252,6 +255,57 @@ test("um meio desligado devolve os activos, e a encomenda de outro cliente nao e
   for (const pedido of [{ ...PEDIDO, contactId: ORDEM }, { ...PEDIDO, orderId: "x" }]) {
     assert.deepEqual(await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, pedido), { tipo: "erro", erro: "NOT_FOUND" });
   }
+});
+
+// ------------------------------------------------- a regra das duas pessoas
+
+/** A `base`, com o limiar das duas pessoas e quem a loja tem para confirmar. */
+function comLimiar(contas: readonly Record<string, unknown>[], haDuas: boolean, encomenda?: Record<string, unknown>) {
+  const b = base(contas, LIGADOS, { total_minor: "2000001", ...encomenda });
+  const { emitir, repo } = b.e;
+  const e = {
+    ...b.e,
+    emitir: {
+      query: async (sql: string, v: readonly unknown[] = []) =>
+        sql === SQL_TECTO ? { rows: [{ tecto: "2000000" }] } : emitir.query(sql, v),
+    },
+    repo: {
+      ...repo,
+      noTenant: async (sql: string, v: readonly unknown[] = []) =>
+        sql === SQL_HA_DUAS_PESSOAS ? (haDuas ? [{ ha: 1 }] : []) : repo.noTenant(sql, v),
+    },
+  } as unknown as Encomendas;
+  return { ...b, e };
+}
+
+test("KAM-433: acima do limiar sem duas pessoas, sobra o que se confirma sozinho", async () => {
+  const todos = ["transferencia", "multicaixa_express", "numerario_loja"] as const;
+  for (const [contas, haDuas, total, escolha, esperado] of [
+    [[MANUAL, EXPRESS], false, 2_000_001n, todos, ["multicaixa_express"]],
+    [[MANUAL, EXPRESS], false, 2_000_000n, todos, todos],
+    [[MANUAL, EXPRESS], true, 2_000_001n, todos, todos],
+    [[MANUAL], false, 2_000_001n, ["transferencia"], "sem_quem_confirme"],
+    // Ninguém pergunta o meio: cobra-se pelo facilitador se a loja o tem.
+    [[MANUAL], false, 2_000_001n, null, "sem_quem_confirme"],
+    [[MANUAL, EXPRESS], false, 2_000_001n, null, []],
+    // Uma loja sem conta nenhuma não é este caso.
+    [[], false, 2_000_001n, null, []],
+    [[], false, 2_000_001n, [], []],
+  ] as readonly [readonly Record<string, unknown>[], boolean, bigint, readonly MeioDePagamento[] | null, unknown][]) {
+    assert.deepEqual(await meiosComQuemConfirme(comLimiar(contas, haDuas).e, CLIENTE, total, escolha), esperado);
+  }
+});
+
+test("KAM-433: nao se muda para a conta manual sem duas pessoas, e com a flag desligada muda-se", async () => {
+  const pedido = { ...PEDIDO, meio: "transferencia" } as const;
+  const express = { meio_pagamento: "multicaixa_express", cobranca_metodo: "referencia" };
+  const b = comLimiar([MANUAL, EXPRESS], false, express);
+  assert.deepEqual(await mudarMeio(b.e, MEIOS_DE_PAGAMENTO, pedido, { duasPessoas: true }), {
+    tipo: "erro", erro: "VALIDATION_ERROR", meio: { motivo: "meio_inactivo", meios: ["multicaixa_express"] },
+  });
+  assert.deepEqual(b.emitidos, []);
+  assert.equal((await mudarMeio(comLimiar([MANUAL, EXPRESS], true, express).e, MEIOS_DE_PAGAMENTO, pedido, { duasPessoas: true })).tipo, "ok");
+  assert.equal((await mudarMeio(comLimiar([MANUAL, EXPRESS], false, express).e, MEIOS_DE_PAGAMENTO, pedido)).tipo, "ok");
 });
 
 // --------------------------------------------------------------------- a API

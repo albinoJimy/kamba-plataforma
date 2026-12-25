@@ -95,7 +95,7 @@ from kamba_core.eventos.contratos import (
 )
 from kamba_core.id_estavel import id_estavel
 
-from ..handoff.portas import ConversaPausadaPelaPlataforma
+from ..handoff.portas import ConversaPausadaPelaPlataforma, HandoffIndisponivel
 from ..handoff.servico import ServicoDeHandoff
 from ..metricas import METRICA_EVT_CONSUMIDOS, METRICA_EVT_LAG, MetricasDoAgr
 from ..tls.preparacao import Passagem
@@ -791,13 +791,18 @@ class ConsumidorDeEventos:
                 # A resposta a mensagem do cliente sai primeiro, ou os pedidos que expiram a
                 # seguir ainda se juntam a este (KAM-477).
                 return await self._adiar(consumidor, envelope, entrega, plano)
+            ultima = entrega.tentativas >= TENTATIVAS
+            if plano.erro is not None and plano.vazio and not ultima:
+                return await self._falhou(consumidor, envelope, entrega, plano.erro)
             com_nota: list[bool] = []
             return await self._consumir(
                 consumidor,
                 envelope,
                 entrega,
                 conversa=None,
-                guardado=self._efeito_do_plano(consumidor, envelope, conversa, plano, com_nota),
+                guardado=self._efeito_do_plano(
+                    consumidor, envelope, conversa, contact_id, plano, com_nota, ultima=ultima
+                ),
                 com_nota=com_nota,
             )
 
@@ -821,7 +826,7 @@ class ConsumidorDeEventos:
                 cursor,
                 tenant_id=envelope.tenant_id,
                 consumidor=consumidor.nome,
-                contact_id=contact_id,
+                conversation_id=conversa.id,
             )
             return avisos, bool(avisos) and guardados.mensagem_por_responder(
                 cursor, tenant_id=envelope.tenant_id, conversation_id=conversa.id
@@ -851,7 +856,12 @@ class ConsumidorDeEventos:
             )
 
         if com_colega:
-            return guardados.planear_nota(avisos, ler=self._ler_encomenda, accoes_de=accoes_de)
+            return guardados.planear_nota(
+                avisos,
+                ler=self._ler_encomenda,
+                accoes_de=accoes_de,
+                ultima=entrega.tentativas >= TENTATIVAS,
+            )
         esperar_mais = entrega.tentativas < TENTATIVAS - 1
         if (por_responder or conversa.resposta_por_entregar) and esperar_mais:
             # Na penultima tentativa ja nao se espera: um cliente que nao para de escrever nao
@@ -877,8 +887,11 @@ class ConsumidorDeEventos:
         consumidor: Consumidor,
         envelope: Envelope,
         conversa,
+        contact_id: str,
         plano: guardados.Plano,
         com_nota: list[bool],
+        *,
+        ultima: bool,
     ):
         """O plano, **dentro** da transaccao do consumo. Uma repeticao leva as mesmas chaves."""
         tenant_id = envelope.tenant_id
@@ -893,10 +906,33 @@ class ConsumidorDeEventos:
                     estado=guardados.CALADO,
                     motivo=motivo,
                 )
+            if plano.falhados and not plano.vazio:
+                # Os outros avisos saem ja. Este pedido segue a sua escada, num evento so dele.
+                guardados.acordar(
+                    bd, tenant_id=tenant_id, conversation_id=conversa.id, contact_id=contact_id
+                )
+            elif ultima:
+                for aviso in plano.falhados:
+                    guardados.mudar(
+                        bd,
+                        consumidor=consumidor.nome,
+                        tenant_id=tenant_id,
+                        event_id=aviso.event_id,
+                        estado=guardados.POR_AVISAR,
+                        motivo=guardados.MOTIVO_NAO_SAIU,
+                    )
             if plano.nota is not None:
                 # shortcut: um processo que caia entre a nota e o `COMMIT` da-a outra vez; e uma nota
                 # privada a mais, e nada ao cliente. Reve-se se o HND passar a guardar a chave dela.
-                if self._nota(tenant_id=tenant_id, conversation_id=conversa.id, texto=plano.nota):
+                try:
+                    saiu = self._nota(tenant_id=tenant_id, conversation_id=conversa.id, texto=plano.nota)
+                except HandoffIndisponivel:
+                    # Esgotada a escada, o aviso fica por anotar e a volta do lote torna a pedir a nota:
+                    # uma entrada na fila de mortos por cada volta nao dizia mais nada.
+                    if not ultima:
+                        raise
+                    saiu = False
+                if saiu:
                     guardados.anotar(
                         bd, consumidor=consumidor.nome, tenant_id=tenant_id, event_ids=plano.anotados
                     )
@@ -947,7 +983,7 @@ class ConsumidorDeEventos:
                 bd,
                 consumidor=consumidor.nome,
                 tenant_id=tenant_id,
-                event_id=junto.event_id,
+                aviso=junto,
                 junto_a=aviso.event_id,
             )
         guardados.saiu(
@@ -955,6 +991,7 @@ class ConsumidorDeEventos:
             consumidor=consumidor.nome,
             tenant_id=tenant_id,
             event_id=aviso.event_id,
+            tipo=aviso.tipo,
             order_id=aviso.order_id,
         )
 
@@ -1218,6 +1255,10 @@ class ConsumidorDeEventos:
                     event_id=envelope.id,
                     tenant_id=envelope.tenant_id,
                     notificacao=accoes.cliente,
+                    # Um evento que se repete depois de o envio o ter calado: a primeira chave ja se gastou.
+                    supressoes=guardados.supressoes_de(
+                        _bd, consumidor=consumidor.nome, tenant_id=envelope.tenant_id, event_id=envelope.id
+                    ),
                 )
             if accoes.passagem is not None:
                 if conversa is not None and conversa.janela_fechada:
@@ -1230,6 +1271,7 @@ class ConsumidorDeEventos:
                     consumidor=consumidor.nome,
                     tenant_id=envelope.tenant_id,
                     event_id=envelope.id,
+                    tipo=envelope.tipo,
                     order_id=guardados.pedido_do_evento(envelope),
                 )
             if accoes.dono_por is not None:

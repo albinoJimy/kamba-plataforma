@@ -737,6 +737,9 @@ services:
       # KAM-398: o resumo com as condicoes, o «Alterar» e o «Refazer pedido». Ligada so em staging,
       # para medir; os textos sao proposta. A mesma flag no `com`, que e quem da o prazo.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
+      # KAM-433: a segunda pessoa confirma acima do limiar, e o aviso a ela. A do `com` e a
+      # `COM_SEGUNDA_PESSOA`. Ligada so em staging, para medir; os textos sao proposta.
+      KAMBA_SEGUNDA_PESSOA: ligada
       # KAM-397: o ponto de levantamento na conversa. Ligada so em staging, para medir; os textos
       # sao proposta, e prod espera por eles e pela medicao. Uma loja sem ponto nao encomenda.
       KAMBA_PONTOS_DE_LEVANTAMENTO: ligada
@@ -1036,6 +1039,9 @@ services:
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       # KAM-398: o prazo para pagar por loja e por meio. A mesma flag no `agr` e no `onboarding-web`.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
+      # KAM-433: acima do limiar das duas pessoas, sem elas nao se vende pela conta manual. A do
+      # agr e a `KAMBA_SEGUNDA_PESSOA`, que e por onde a segunda confirma.
+      COM_SEGUNDA_PESSOA: "1"
       # KAM-393: o carrinho guardado entre conversas e o lembrete dele. As mesmas duas no
       # *job* `lembretes`, que o envia, e no `onboarding-web`; a primeira tambem no `agr`.
       KAMBA_CARRINHO_GUARDADO: ligada

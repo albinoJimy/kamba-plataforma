@@ -296,13 +296,13 @@ ESCRITAS_DO_PLANO_DE_CONTROLO = frozenset(
         #
         # 1. **nada depende de modelo nem de texto do cliente** — a linha leva
         #    identificadores do envelope, o `tipo` do evento, e um `estado` e um
-        #    `motivo` de lista fechada (dicionario §3.110). Nao ha coluna de texto;
+        #    `motivo` de lista fechada (dicionario §3.112). Nao ha coluna de texto;
         # 2. **e plano de controlo** — diz que um aviso espera, saiu ou se calou;
         #    nao mexe em encomenda, preco, stock nem contacto;
         # 3. **o `tenant_id` esta na instrucao e ela corre em `tenant_guard.tx`**,
-        #    na transaccao do `consumir` ou na do `_em_contexto`; a `0121` da a
+        #    na transaccao do `consumir` ou na do `_em_contexto`; a `0123` da a
         #    `held_notices` com RLS `FORCE` e o `UPDATE` por coluna;
-        # 4. **o canon nomeia o dono** — o dicionario §3.110 diz que quem guarda
+        # 4. **o canon nomeia o dono** — o dicionario §3.112 diz que quem guarda
         #    e muda os avisos ao cliente e o AGR, que consome os eventos deles.
         #
         # **Sem `delete`**: quem apaga e o `kamba_batch`, no encerramento.

@@ -513,7 +513,8 @@ async function enviarImagem(
 async function ficarPorDar(bd: ClienteSql, tenantId: string, r: RespostaParaEnviar, motivo: string): Promise<void> {
   const chave = CHAVE_DO_AVISO.exec(r.chave);
   if (chave === null) return;
-  const calado = motivo === "GUARD_REFUSED";
+  // Uma repetição do consumo encontra a chave já calada, e o motivo é então o estado do envio.
+  const calado = motivo === "GUARD_REFUSED" || motivo === "suppressed_by_human";
   const porque = calado ? "calado_no_envio" : motivo === "WINDOW_CLOSED" ? "janela_fechada" : "nao_saiu";
   const { rows } = await bd.query(SQL_AVISO_POR_DAR, [
     tenantId, chave[1], chave[2], r.contactId, r.conversationId, calado, TECTO_DE_SUPRESSOES, porque,

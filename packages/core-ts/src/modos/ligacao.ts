@@ -323,13 +323,16 @@ export async function voltaDaInactividade(
 /** Há quanto tempo um aviso guardado está parado em `bot` até a volta o acordar. *Proposta*. */
 export const PRAZO_DO_AVISO_PARADO_MS = 15 * 60_000;
 
+/** Um aviso guardado há mais do que isto já não se acorda: fica no painel. *Proposta*. */
+export const PRAZO_DE_DESISTIR_MS = 7 * 24 * 3_600_000;
+
 /** O que uma volta das passagens fez. Em números: o registo não leva tenants. */
 export interface VoltaDasPassagens {
   readonly tenants: number;
   readonly passagens: number;
   /** As conversas em `humano` sem passagem que voltam a `bot` (KAM-343, decisão 6A). */
   readonly semPassagem: number;
-  /** As conversas em `bot` com avisos guardados, mandadas olhar outra vez (KAM-475). */
+  /** As conversas com avisos guardados e parados, mandadas olhar outra vez (KAM-475). */
   readonly avisosParados: number;
   readonly falhas: number;
 }
@@ -386,6 +389,7 @@ export async function voltaDasPassagens(
         tenantId,
         new Date(instante - PRAZO_DO_AVISO_PARADO_MS),
         TECTO_DAS_PASSAGENS,
+        new Date(instante - PRAZO_DE_DESISTIR_MS),
       ]);
       avisosParados += paradas.length;
     } catch {

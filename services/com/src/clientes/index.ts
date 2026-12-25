@@ -8,6 +8,8 @@ export {
   VARIAVEL_DA_IDENTIFICACAO,
   type Campo,
   type DadosDoCliente,
+  eNumeroDeixado,
+  type NumeroDeixado,
   type OperacoesDosClientes,
   type Resposta,
 } from "./contrato.ts";

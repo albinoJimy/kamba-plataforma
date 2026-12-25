@@ -1755,7 +1755,7 @@ describe("o canal com o colega (KAM-343)", () => {
     provedor.emBaixo = true;
     await hnd.openHandoff(pedido());
     assert.equal(await hnd.notaNaPassagem(TENANT, CONVERSA, "Está pronto."), "por_abrir");
-    assert.deepEqual(provedor.notas, []);
+    assert.equal(provedor.notas.length, 0);
     provedor.emBaixo = false;
     await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo");
     assert.equal(await hnd.notaNaPassagem(TENANT, CONVERSA, "Está pronto."), "espelhada");
@@ -1819,7 +1819,7 @@ describe("o canal com o colega (KAM-343)", () => {
       if (linha) linha.external_id = "cw-da-outra-volta";
     };
     assert.equal(await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), "cw-da-outra-volta");
-    assert.deepEqual(provedor.notas, []);
+    assert.equal(provedor.notas.length, 0);
   });
 
   it("com o provedor ainda em baixo a reabertura levanta, para a fila voltar a tentar", async () => {

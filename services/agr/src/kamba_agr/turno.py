@@ -286,6 +286,7 @@ class ExecutorDeTurnos:
         ao_cliente_escrever: Callable[[InvocacaoDoAgente], Awaitable[Any]] | None = None,
         ler_foto_do_painel: Callable[[InvocacaoDoAgente], Awaitable[bool]] | None = None,
         separar_dados: Callable[[Any, str, list[str]], tuple[bool, ...]] | None = None,
+        segunda_pessoa: Callable[[InvocacaoDoAgente, str], Awaitable[bool]] | None = None,
     ) -> None:
         # KAM-394. Quais dos textos do lote respondem a uma pergunta sobre os dados do cliente.
         # `None` com a flag desligada, e a janela fica como estava.
@@ -317,6 +318,9 @@ class ExecutorDeTurnos:
         # propostas de orcamento dele em `aguarda_janela` saem. `None` e um AGR
         # sem orcamento ligado, que nao tem propostas a espera.
         self._ao_cliente_escrever = ao_cliente_escrever
+        # KAM-433: a mensagem de quem da a segunda confirmacao de um pagamento.
+        # `None` com a `KAMBA_SEGUNDA_PESSOA` desligada: tudo segue para o grafo.
+        self._segunda_pessoa = segunda_pessoa
         # A chave e `(thread_id, conversation_id)` e nao o `thread_id`: ver a
         # *docstring* do modulo. A da tranca continua a ser o `thread_id`.
         self._pendentes: dict[tuple[str, str], list[Pendente]] = {}
@@ -456,6 +460,36 @@ class ExecutorDeTurnos:
             raise
         except BaseException:  # noqa: BLE001 — ver docstring
             pass
+
+    async def _sem_as_da_segunda_pessoa(
+        self,
+        invocacoes: list[InvocacaoDoAgente],
+        janela: list[dict[str, str]],
+        textos: list[str],
+    ) -> tuple[list[InvocacaoDoAgente], list[dict[str, str]], list[str]]:
+        """O lote sem as mensagens que confirmaram um pagamento (KAM-433), ja respondidas.
+
+        Os `textos` crus sao os da janela, pela mesma ordem, e saem com ela (KAM-394).
+
+        **Sem engolir a falha**, ao contrario do `_cliente_escreveu`: a porta so levanta numa
+        mensagem que confirma dinheiro, e entao o turno repete-se. As que ja se trataram neste
+        lote nao se repetem: a porta conhece-as pela resposta que lhes deu.
+        """
+        if self._segunda_pessoa is None:
+            return invocacoes, janela, textos
+        escritos = {m["id"]: m["content"] for m in janela}
+        tratadas = {
+            i.message_id
+            for i in invocacoes
+            if i.message_id in escritos and await self._segunda_pessoa(i, escritos[i.message_id])
+        }
+        if not tratadas:
+            return invocacoes, janela, textos
+        return (
+            [i for i in invocacoes if i.message_id not in tratadas],
+            [m for m in janela if m["id"] not in tratadas],
+            [t for m, t in zip(janela, textos, strict=True) if m["id"] not in tratadas],
+        )
 
     async def correr(self, invocacao: InvocacaoDoAgente) -> DesfechoDoTurno:
         """Poe a invocacao na fila da **sua conversa** e espera pelo desfecho.
@@ -627,45 +661,52 @@ class ExecutorDeTurnos:
                     # KAM-221: antes do grafo, para o valor chegar antes da
                     # resposta do bot.
                     await self._cliente_escreveu(base)
-                    estado = estado_inicial(base)
-                    # KAM-223. **A janela enche-se aqui, e redigida, antes do
-                    # `ainvoke`**: o LangGraph grava a entrada no *checkpoint*
-                    # antes do primeiro no, e um PAN cru que entrasse aqui ficava
-                    # la mesmo com o `guard_in` a redigi-lo depois (cabecalho de
-                    # `guardas/entrada.py`). O texto vem da base pelo
-                    # `message_id` (lido acima), e nunca do contrato.
-                    if janela:
-                        estado["messages"] = janela
-                        # KAM-426: um lote coalescido le-se inteiro, e nao so a ultima.
-                        estado["mensagens_do_turno"] = tuple(m["id"] for m in janela)
-                    try:
-                        # A porta do processo e `async` (KAM-186): le o
-                        # entitlement, o contacto e o *checkpoint* antes de
-                        # devolver o grafo. A sincrona continua a servir.
-                        grafo = self._grafos(base)
-                        if inspect.isawaitable(grafo):
-                            grafo = await grafo
-                    except VerticalRecusadaError:
-                        grafo = None
-                        desfecho = DESFECHO_SERVICO_INDISPONIVEL
-                    if grafo is not None:
-                        config = {"configurable": {"thread_id": thread_id}}
-                        janela, por_guardar = await self._tirar_os_dados(
-                            grafo, config, base.turn_id, janela, textos
-                        )
-                        # KAM-338: as mais antigas saem na propria entrada, para a
-                        # gravacao do `__start__` nao passar a janela.
-                        if janela:
-                            estado["messages"] = [
-                                *await recorte_da_entrada(grafo, config, janela),
-                                *janela,
-                            ]
-                        marca_dos_dados = TEXTOS_POR_GUARDAR.set(por_guardar)
-                        try:
-                            await grafo.ainvoke(estado, config)
-                        finally:
-                            TEXTOS_POR_GUARDAR.reset(marca_dos_dados)
+                    resto, janela, textos = await self._sem_as_da_segunda_pessoa(
+                        invocacoes, janela, textos
+                    )
+                    if not resto:
                         desfecho = "executado"
+                    else:
+                        base = resto[0]
+                        estado = estado_inicial(base)
+                        # KAM-223. **A janela enche-se aqui, e redigida, antes do
+                        # `ainvoke`**: o LangGraph grava a entrada no *checkpoint*
+                        # antes do primeiro no, e um PAN cru que entrasse aqui ficava
+                        # la mesmo com o `guard_in` a redigi-lo depois (cabecalho de
+                        # `guardas/entrada.py`). O texto vem da base pelo
+                        # `message_id` (lido acima), e nunca do contrato.
+                        if janela:
+                            estado["messages"] = janela
+                            # KAM-426: um lote coalescido le-se inteiro, e nao so a ultima.
+                            estado["mensagens_do_turno"] = tuple(m["id"] for m in janela)
+                        try:
+                            # A porta do processo e `async` (KAM-186): le o
+                            # entitlement, o contacto e o *checkpoint* antes de
+                            # devolver o grafo. A sincrona continua a servir.
+                            grafo = self._grafos(base)
+                            if inspect.isawaitable(grafo):
+                                grafo = await grafo
+                        except VerticalRecusadaError:
+                            grafo = None
+                            desfecho = DESFECHO_SERVICO_INDISPONIVEL
+                        if grafo is not None:
+                            config = {"configurable": {"thread_id": thread_id}}
+                            janela, por_guardar = await self._tirar_os_dados(
+                                grafo, config, base.turn_id, janela, textos
+                            )
+                            # KAM-338: as mais antigas saem na propria entrada, para a
+                            # gravacao do `__start__` nao passar a janela.
+                            if janela:
+                                estado["messages"] = [
+                                    *await recorte_da_entrada(grafo, config, janela),
+                                    *janela,
+                                ]
+                            marca_dos_dados = TEXTOS_POR_GUARDAR.set(por_guardar)
+                            try:
+                                await grafo.ainvoke(estado, config)
+                            finally:
+                                TEXTOS_POR_GUARDAR.reset(marca_dos_dados)
+                            desfecho = "executado"
         except BaseException as erro:  # noqa: BLE001 — repassado a quem chama
             METRICAS.contar(METRICA_TURNOS, "falhou")
             METRICAS.medir(METRICA_DURACAO, (self._agora() - comecou) * 1_000)

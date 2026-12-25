@@ -18,6 +18,10 @@ sinteticas** do `stg-carregador`, uma expirada e uma paga, com o contacto delas:
 durante uma instalacao.
 
 `python -m k3s_staging --root .. numerario --ambiente staging --ssh <destino> --chave <chave>`.
+
+**Com o telefone do dono.** `--telefone preparar` ve que o dono da loja e quem confirma e que escreveu nos ultimos 15
+minutos (nunca o numero dele), cria um pedido em numerario de um cliente ficticio e para, a dizer o numero e o valor.
+Depois de ele escrever, `--telefone conferir` le o que ficou: um valor recusado, o certo aceite e o pedido pago.
 """
 
 from __future__ import annotations
@@ -30,6 +34,8 @@ TEMPO_S = 1500
 
 MEDICAO = r'''
 ACTOR = "medicao-KAM-401"
+#: Acima disto o nivel da loja de ensaio pede outra pessoa.
+UMA_PESSOA_MINOR = 2_000_000
 
 
 def a_ultima(cliente):
@@ -100,7 +106,42 @@ def o_que_o_dono_confirma(cliente):
            "o aviso nao traz o pedido e o valor", avisos=len(pagos))
 
 
+def o_dono_ao_telefone():
+    """Quem confirma tem de ser a pessoa que tem o telefone na mao. So o identificador: nem numero, nem texto."""
+    linhas = sql("/*q:o-dono*/ SELECT k.contact_id, EXISTS (SELECT 1 FROM platform.agent_messages m "
+                 "WHERE m.tenant_id = k.tenant_id AND m.contact_id = k.contact_id AND m.canal = 'whatsapp' "
+                 "AND m.criado_at > now() - interval '15 minutes') FROM platform.contacts k "
+                 "JOIN platform.payment_confirmers p ON p.tenant_id = k.tenant_id AND p.contact_id = k.contact_id "
+                 "AND p.ativo AND p.papel = 'dono' WHERE k.tenant_id = '%s' AND k.papel = 'dono';" % TENANT)
+    exigir("o dono confirma pagamentos", len(linhas) == 1, "a loja nao tem um dono que seja confirmador", donos=len(linhas))
+    exigir("o dono escreveu agora", linhas[0][1] in ("t", "True"),
+           "o dono da loja nao escreveu nos ultimos 15 minutos: ou nao e este telefone, ou falta a mensagem dele")
+
+
+def preparar_para_o_telefone(cliente):
+    o_dono_ao_telefone()
+    vista, _ = encomendar_em_numerario(cliente, 1)
+    exigir("sem segunda pessoa", int(vista[5]) <= UMA_PESSOA_MINOR, "o valor pede uma segunda pessoa (KAM-433)",
+           valor_minor=int(vista[5]))
+    emitir("para o dono escrever", True, pedido=vista[1], valor=kz(int(vista[5])))
+
+
+def conferir_o_telefone():
+    """O ultimo pedido em numerario da loja, e o que o dono escreveu sobre ele: nada disto o guiao confirmou."""
+    linhas = sql("/*q:do-telefone*/ SELECT o.numero_publico, o.estado, c.estado, "
+                 "(SELECT string_agg(m.fase || ':' || coalesce(m.motivo, ''), ',' ORDER BY m.criado_at) "
+                 "FROM platform.manual_confirmations m WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id "
+                 "AND m.canal_msg_id NOT LIKE 'medicao-%%') FROM platform.payment_charges c "
+                 "JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+                 "WHERE c.tenant_id = '%s' AND c.metodo = 'cod' ORDER BY o.criado_at DESC, c.tentativa DESC LIMIT 1;" % TENANT)
+    exigir("o dono confirmou no telefone",
+           [l[1:] for l in linhas] == [["paga", "paga", "rejeicao:valor_nao_bate,confirmacao:"]],
+           "o pedido nao ficou pago com um valor recusado e o certo aceite", visto=linhas)
+
+
 def medir_o_numerario():
+    if TELEFONE == "conferir":
+        return conferir_o_telefone()
     no_pay, no_agr = flag_do_pod("pay", "KAMBA_NUMERARIO"), flags_dos_pods("KAMBA_NUMERARIO")
     exigir("as flags", no_pay == "ligada" and bool(no_agr) and set(no_agr) == {"ligada"}, "falta uma flag",
            pay=no_pay, agr=no_agr)
@@ -109,8 +150,11 @@ def medir_o_numerario():
     cliente.consentir("ola")
     try:
         gravar_numerario(True)
-        o_que_expira(cliente)
-        o_que_o_dono_confirma(cliente)
+        if TELEFONE == "preparar":
+            preparar_para_o_telefone(cliente)
+        else:
+            o_que_expira(cliente)
+            o_que_o_dono_confirma(cliente)
     finally:
         with a_repor():
             # Primeiro repoe a loja: o que vem a seguir le a base, e pode levantar.
@@ -122,12 +166,18 @@ def medir_o_numerario():
 '''
 
 
-def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> str:
+def argumentos(analisador) -> None:
+    jornada.argumentos(analisador)
+    analisador.add_argument("--telefone", choices=("preparar", "conferir"),
+                            help="o dono confirma no telefone dele: criar o pedido e parar, ou ler o que ficou")
+
+
+def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str], telefone: str | None = None) -> str:
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("numerario: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
     texto = texto.replace(conversa.LACO_DO_G2, "    medir_o_numerario()\n")
-    pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + MEDICAO
+    pecas = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + pagamento.MEDICAO + f"\nTELEFONE = {telefone!r}\n" + MEDICAO
     return texto.replace(conversa.ANCORA, pecas + "\n\n" + conversa.ANCORA)
 
 
@@ -136,4 +186,5 @@ def comando(raiz: Path, opcoes, transporte: list[str] | None = None) -> int:
     aplicar.exigir_staging(opcoes.ambiente, {})
     configuracao = valores.Configuracao(raiz).valores
     transporte = transporte or valores.transporte_ssh(opcoes.ssh, opcoes.chave)
-    return valores.correr_no_no(transporte, guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao), tempo=TEMPO_S)
+    texto = guiao(opcoes.ambiente, ["k3s", "kubectl"], configuracao, opcoes.telefone)
+    return valores.correr_no_no(transporte, texto, tempo=TEMPO_S)
