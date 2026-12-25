@@ -14,9 +14,9 @@ from kamba_yaml import YamlSubsetError
 from . import (
     aplicar, atendimento, avisos_ao_dono, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda, ficha,
-    fonte, gerar, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, numerario, pagamento, passagem_falhada,
-    pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao, segunda_pessoa, stock, textos_da_compra,
-    valores, yaml_estrito,
+    fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, numerario, pagamento,
+    passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao, segunda_pessoa, stock,
+    textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -77,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(y)
     p = comandos.add_parser("segunda-pessoa", help="as duas pessoas que confirmam acima do limiar em staging, no no: medicao, nao gate (KAM-433)")
     segunda_pessoa.argumentos(p)
+    i = comandos.add_parser("incompletos", help="o pagamento recusado, em parte ou sem resposta em staging, no no: medicao, nao gate (KAM-403)")
+    jornada.argumentos(i)
     k = comandos.add_parser("carrinho-guardado", help="o carrinho que volta e o lembrete dele em staging, no no: medicao, nao gate (KAM-393)")
     jornada.argumentos(k)
     x = comandos.add_parser("textos-da-compra", help="numerario, prazo passado, ver o carrinho e esvaziar em staging, no no: medicao, nao gate (KAM-471)")
@@ -162,6 +164,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return pagamento.comando(raiz, opcoes)
         if opcoes.comando == "numerario":
             return numerario.comando(raiz, opcoes)
+        if opcoes.comando == "incompletos":
+            return incompletos.comando(raiz, opcoes)
         if opcoes.comando == "revisao":
             return revisao.comando(raiz, opcoes)
         if opcoes.comando == "segunda-pessoa":

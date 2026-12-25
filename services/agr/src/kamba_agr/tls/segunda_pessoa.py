@@ -50,6 +50,7 @@ from ..eventos.pela_resposta import MODO_DO_BOT, janela_aberta
 from ..saida import INICIO_DO_TURNO, gravar_resposta
 from . import orcamento
 from . import pagamento_manual as pm
+from . import pagamentos_incompletos
 
 LUANDA: Final = zoneinfo.ZoneInfo("Africa/Luanda")
 
@@ -145,21 +146,26 @@ SQL_PODE_DAR_A_SEGUNDA: Final = (
 )
 
 #: A primeira aprovacao da ronda a correr: a leitura do `v_primeira` das duas funcoes. Uma
-#: declaracao nova, ou o silencio do dono (F-18), fecham a ronda anterior.
+#: declaracao nova, o silencio do dono (F-18), o «nao recebi» dele (KAM-403) ou uma recusa da KAMBA
+#: (`0129`) fecham a anterior.
 _PRIMEIRA_DA_RONDA: Final = (
     "SELECT m.id, m.actor_contact_id, EXISTS (SELECT 1 FROM platform.manual_confirmations h "
     "WHERE h.tenant_id = m.tenant_id AND h.charge_id = m.charge_id AND h.decisao = 'retem' "
-    "AND h.criado_at >= m.criado_at) AS retida FROM platform.manual_confirmations m "
+    "AND h.criado_at >= m.criado_at) AS retida, m.valor_declarado_minor "
+    "FROM platform.manual_confirmations m "
     "WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id AND m.fase = 'confirmacao' "
     "AND m.decisao = 'exige_segunda' AND m.valor_bate "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations r "
     "WHERE r.tenant_id = m.tenant_id AND r.charge_id = m.charge_id "
     "AND ((r.fase = 'declaracao_cliente' AND r.criado_at > m.criado_at) "
-    "OR (r.motivo = 'silencio_do_dono' AND r.criado_at >= m.criado_at))) "
-    "ORDER BY m.criado_at, m.id LIMIT 1"
+    "OR ((r.decisao = 'parcial' OR r.motivo IN ('silencio_do_dono', 'nao_recebido', "
+    "'recusado_pela_kamba')) "
+    "AND r.criado_at >= m.criado_at))) "
+    "ORDER BY m.criado_at DESC, m.id DESC LIMIT 1"
 )
 SQL_PRIMEIRA: Final = (
-    "SELECT p.id, p.actor_contact_id, p.retida FROM platform.payment_charges c "
+    "SELECT p.id, p.actor_contact_id, p.retida, p.valor_declarado_minor "
+    "FROM platform.payment_charges c "
     f"JOIN LATERAL ({_PRIMEIRA_DA_RONDA}) p ON true "
     "WHERE c.tenant_id = %s AND c.id = %s AND c.estado = 'pendente_confirmacao'"
 )
@@ -213,6 +219,12 @@ SQL_JA_RESPONDIDA: Final = (
     "SELECT 1 FROM platform.agent_replies WHERE tenant_id = %s AND chave = %s"
 )
 
+#: O dono ainda nao ouviu o passo `m`: o que ja saiu nao ocupa o `LIMIT` das duas leituras.
+POR_DIZER_AO_DONO: Final = (
+    "AND NOT EXISTS (SELECT 1 FROM platform.agent_replies a WHERE a.tenant_id = m.tenant_id AND a.chave = "
+    "'pagamento:' || m.charge_id::text || ':' || m.canal_msg_id || ':segunda_ao_dono') "
+)
+
 #: O ultimo passo de cada cobranca, quando foi da segunda pessoa e depois de o dono confirmar.
 SQL_DESFECHOS: Final = (
     "SELECT m.charge_id, o.numero_publico, c.metodo, m.canal_msg_id, m.decisao, m.motivo "
@@ -226,6 +238,7 @@ SQL_DESFECHOS: Final = (
     "AND d.criado_at < m.criado_at) "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations s WHERE s.tenant_id = m.tenant_id "
     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at) "
+    f"{POR_DIZER_AO_DONO}"
     "ORDER BY m.criado_at, m.id LIMIT 10"
 )
 
@@ -341,10 +354,12 @@ def pedir_a_segunda(
 # ----------------------------------------------------- a confirmacao do dono
 
 
-def _primeira(cursor: Any, tenant_id: str, charge_id: str) -> tuple[str, str, bool] | None:
+def _primeira(cursor: Any, tenant_id: str, charge_id: str) -> tuple[str, str, bool, int] | None:
     cursor.execute(SQL_PRIMEIRA, (tenant_id, charge_id))
     linha = cursor.fetchone()
-    return None if linha is None else (_texto(linha[0]), _texto(linha[1]), bool(linha[2]))
+    if linha is None:
+        return None
+    return _texto(linha[0]), _texto(linha[1]), bool(linha[2]), int(linha[3])
 
 
 def confirmar_pelo_dono(
@@ -357,18 +372,22 @@ def confirmar_pelo_dono(
     agora: datetime.datetime,
     *,
     numerario_ligado: bool = False,
+    incompletos: bool = False,
     suprimido: Callable[[str], None] | None = None,
 ) -> pm.Confirmacao:
     """O `confirmar`, e o pedido a segunda pessoa na mesma transaccao.
 
     O dono que ja confirmou e escreve outra vez nao vai a base: a `manual_confirmar` rejeitava
     com `mesmo_confirmador` e o cliente tinha de dizer outra vez que pagou. Vale como insistir:
-    o aviso repete-se, no maximo uma vez por dia.
+    o aviso repete-se, no maximo uma vez por dia. Com `incompletos`, **outro valor** e uma
+    correccao, e vai: a base troca a primeira confirmacao, e continua a faltar outra pessoa.
     """
     registar = suprimido or (lambda _motivo: None)
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
         dada = _primeira(cursor, tenant_id, pendente.charge_id)
-        if dada is not None and dada[1] == _texto(contact_id):
+        ja_disse = dada is not None and dada[1] == _texto(contact_id)
+        corrige = ja_disse and incompletos and not dada[2] and dada[3] != valor_minor
+        if ja_disse and not corrige:
             if dada[2] and not pendente.numerario:
                 return pm.Confirmacao("retem", None, pendente.numero_publico, True)
             decidida = pm.Confirmacao(
@@ -377,7 +396,7 @@ def confirmar_pelo_dono(
         else:
             decidida = pm.confirmar_no_cursor(
                 cursor, tenant_id, contact_id, pendente, canal_msg_id, valor_minor, agora,
-                numerario_ligado=numerario_ligado,
+                numerario_ligado=numerario_ligado, incompletos=incompletos,
             )
             if decidida.decisao != "exige_segunda":
                 return decidida
@@ -401,6 +420,7 @@ def tratar(
     agora: datetime.datetime,
     *,
     numerario_ligado: bool = False,
+    incompletos: bool = False,
     inicio_do_turno: datetime.datetime | None = None,
     suprimido: Callable[[str], None] | None = None,
 ) -> bool:
@@ -434,7 +454,7 @@ def tratar(
         else:
             resposta = _confirmar(
                 cursor, invocacao, escolhido, agora,
-                numerario_ligado=numerario_ligado, suprimido=suprimido,
+                numerario_ligado=numerario_ligado, incompletos=incompletos, suprimido=suprimido,
             )
         gravar_resposta(
             cursor,
@@ -487,6 +507,7 @@ def _confirmar(
     agora: datetime.datetime,
     *,
     numerario_ligado: bool,
+    incompletos: bool,
     suprimido: Callable[[str], None] | None,
 ) -> str:
     """A decisao da base, dita a quem escreveu, e ao dono quando muda alguma coisa para ele."""
@@ -494,15 +515,19 @@ def _confirmar(
     tenant_id, pendente = invocacao.tenant_id, alvo.pendente
     decidida = pm.confirmar_no_cursor(
         cursor, tenant_id, invocacao.contact_id, pendente, invocacao.turn_id, valor, agora,
-        numerario_ligado=numerario_ligado, accao_de=alvo.dono,
+        numerario_ligado=numerario_ligado, accao_de=alvo.dono, incompletos=incompletos,
     )
-    resposta, ao_dono = _frases(decidida.decisao, decidida.motivo, decidida.numerario)
+    resposta, ao_dono = _frases(
+        decidida.decisao, decidida.motivo, decidida.numerario, incompletos=incompletos
+    )
     if ao_dono is not None:
         _dizer_ao_dono(cursor, tenant_id, ao_dono, pendente, invocacao.turn_id, agora, suprimido)
     return resposta.format(numero_publico=pendente.numero_publico)
 
 
-def _frases(decisao: str, motivo: str | None, numerario: bool) -> tuple[str, str | None]:
+def _frases(
+    decisao: str, motivo: str | None, numerario: bool, *, incompletos: bool = False
+) -> tuple[str, str | None]:
     """O que ouve a segunda pessoa, e o que ouve o dono (`None`: nada mudou para ele)."""
     if decisao == "confirma":
         return CONFIRMADO, CONFIRMADO_AO_DONO
@@ -511,6 +536,9 @@ def _frases(decisao: str, motivo: str | None, numerario: bool) -> tuple[str, str
         return retido, retido
     if motivo != "valor_nao_bate":
         return NAO_CONFIRMADO, None
+    if incompletos:
+        # KAM-403: a cobranca nao se mexe em meio nenhum, e a confirmacao do dono fica.
+        return pagamentos_incompletos.SEGUNDA_NAO_BATE, pagamentos_incompletos.SEGUNDA_NAO_BATE_AO_DONO
     if numerario:
         return VALOR_NAO_BATE_EM_NUMERARIO, None
     return VALOR_NAO_BATE, VALOR_NAO_BATE_AO_DONO
@@ -541,6 +569,8 @@ def entregar_desfechos(
     contact_id: str,
     agora: datetime.datetime,
     suprimido: Callable[[str], None] | None = None,
+    *,
+    incompletos: bool = False,
 ) -> int:
     """O que a segunda pessoa decidiu com a janela do dono fechada, quando ele escreve.
 
@@ -556,7 +586,9 @@ def entregar_desfechos(
             pendente = pm.Pendente(
                 None, _texto(cobranca), str(numero), metodo == pm.METODO_EM_NUMERARIO
             )
-            _resposta, modelo = _frases(decisao, motivo, pendente.numerario)
+            _resposta, modelo = _frases(
+                decisao, motivo, pendente.numerario, incompletos=incompletos
+            )
             if modelo is not None and _dizer_ao_dono(
                 cursor, tenant_id, modelo, pendente, mensagem, agora, suprimido
             ):
@@ -595,6 +627,7 @@ class PortaComSegundaPessoa:
                 invocacao.contact_id,
                 self._relogio(),
                 self._aviso_ao_dono,
+                incompletos=self.incompletos,
             )
         except Exception:  # noqa: BLE001 — a mensagem do dono segue; o registo e o rasto
             self._aviso_ao_dono(pm.AVISO_ENTREGA_FALHOU)
@@ -613,6 +646,7 @@ class PortaComSegundaPessoa:
             valor_minor,
             self._relogio(),
             numerario_ligado=self._numerario,
+            incompletos=self.incompletos,
             suprimido=self._aviso_ao_dono,
         )
 
@@ -634,6 +668,7 @@ class PortaComSegundaPessoa:
                     texto,
                     self._relogio(),
                     numerario_ligado=self._numerario,
+                    incompletos=self.incompletos,
                     inicio_do_turno=INICIO_DO_TURNO.get(),
                     suprimido=self._aviso_ao_dono,
                 ),

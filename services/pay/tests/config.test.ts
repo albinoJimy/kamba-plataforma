@@ -49,6 +49,15 @@ describe("config: as flags", () => {
     }
   });
 
+  it("os pagamentos incompletos (KAM-403) so com «ligada», e nunca sem o numerario", () => {
+    const env = { KAMBA_ENV: "prod", KAMBA_NUMERARIO: "ligada" };
+    assert.equal(lerConfiguracao({ ...env, KAMBA_PAGAMENTOS_INCOMPLETOS: "ligada" }).incompletos, true);
+    for (const valor of [undefined, "", "1", "true"]) {
+      assert.equal(lerConfiguracao({ ...env, KAMBA_PAGAMENTOS_INCOMPLETOS: valor }).incompletos, false, String(valor));
+    }
+    assert.throws(() => lerConfiguracao({ KAMBA_PAGAMENTOS_INCOMPLETOS: "ligada" }), ConfiguracaoRecusada);
+  });
+
   it("a suite de conformidade le-se em lista; a omissao e vazia", () => {
     const c = lerConfiguracao({ KAMBA_ENV: "staging", KAMBA_PAY_CONFORMIDADE: " proxypay_rps ," });
     assert.deepEqual(c.conformidade, ["proxypay_rps"]);

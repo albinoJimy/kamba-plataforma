@@ -109,6 +109,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_NUMERARIO"
                   value: "ligada"
+                - name: "KAMBA_PAGAMENTOS_INCOMPLETOS"
+                  value: "ligada"
                 - name: "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
                   value: "ligada"
                 - name: "KAMBA_PAGINACAO_DO_VENDEDOR"

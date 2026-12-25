@@ -18,17 +18,18 @@ from contract_diff import catalogo, cli, exemplos, gerar, pii, subscricoes
 
 RAIZ = Path(__file__).resolve().parents[3]
 
-#: Os cinquenta e um **tipos** do dicionario §3.5: os trinta e oito da emenda
+#: Os cinquenta e dois **tipos** do dicionario §3.5: os trinta e oito da emenda
 #: 1.11, os dois do KAM-050 (1.83), o `screening.violation_detected` da 1.84
 #: (KAM-191), o `billing.cycle_paid` do KAM-059, os dois `quote.*` do KAM-123, o
 #: `agent.replied` do KAM-224, o `content.approved` do KAM-122 (1.137) e o
 #: `payment.reference_failed` do KAM-343 (1.180), o `order.refund_resolved` do
 #: KAM-404, o `order.payment_method_changed` do KAM-400 e o
-#: `order.preparation_changed` do KAM-406 e o `conversation.notice_held` do KAM-475.
+#: `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475 e o
+#: `payment.not_completed` do KAM-403.
 #: Escritos aqui a
 #: mao e nao lidos do dicionario: se alguem apagar um contrato **e** a linha do
 #: dicionario, uma contagem derivada dos dois continuava a bater.
-ESPERADOS = 51
+ESPERADOS = 52
 
 #: As versoes publicadas de cada tipo. Sao **duas** desde o KAM-159, que
 #: acrescentou a `v2` a todos: a uniao das finalidades de consentimento alarga
@@ -573,7 +574,8 @@ class TestSubscricoesDoRegisto(unittest.TestCase):
         # duas do Vendedor do KAM-284 (a referencia emitida e a encomenda paga), e
         # as duas do KAM-343 (o cancelamento e a referencia recusada) e as duas do
         # KAM-406 (o passo da preparacao e o artigo em falta), e as duas de cada vertical do
-        # KAM-475 (a mudanca de modo e o aviso guardado).
+        # KAM-475 (a mudanca de modo e o aviso guardado), e a do KAM-403 (o pagamento que nao
+        # ficou completo).
         self.assertEqual(len(lidas), 37, [(s.consumer, s.tipo) for s in lidas])
         # O `consumer` vem do `id` da vertical, e do `consumidor` da quarta
         # forma, e nao do nome do ficheiro.

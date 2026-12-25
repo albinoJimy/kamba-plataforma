@@ -531,6 +531,7 @@ emite é especulação.
 | `payment.failed` | PAY | HND, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`?, `motivo` |
 | `payment.expired` | PAY | HND, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `expira_at` |
 | `payment.reference_failed` | PAY | AGR, DAT | order | P0 | P | `order_id`, `motivo` |
+| `payment.not_completed` | PAY e AGR (a loja recusou, recebeu uma parte, ou não respondeu) | AGR (avisa o cliente), DAT | order | P0 | P | `order_id`, `desfecho` |
 | `review.requested` | REP | AGR | order | P1 | P | `order_id` |
 | `review.created` | AGR/REP | REP, IDX, DAT | order | P1 | P | `order_id`, `review_id`, `nota` |
 | `query.resolved` | AGR | DAT, IDX, Ops | conversa | P1 | P | `thread_id`, `turn_id` |
@@ -609,3 +610,4 @@ fica o que o envelope não traz e mais nada.
 | 1.13 | Dezembro 2026 | **KAM-406.** §10: entra o `order.preparation_changed`, cada passo da preparação de uma encomenda, que o AGR lê para avisar o cliente; e o `order.exception` ganha a `v3`, com o artigo em falta. | Equipa KAMBÁ (redigido por agente) |
 | 1.14 | Dezembro 2026 | **KAM-475.** §10: entra o `conversation.notice_held`, um aviso ao cliente que ficou guardado, que o AGR lê para dar a nota ao colega ou para o enviar se a conversa já voltou. | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | **KAM-434.** §10: o AGR passa a ler o `order.created`, para avisar o dono da encomenda nova. O contrato não muda. | Equipa KAMBÁ (redigido por agente) |
+| 1.16 | Dezembro 2026 | **KAM-403.** §10: entra o `payment.not_completed`, o pagamento da conta manual que a loja recusou, recebeu em parte ou deixou sem resposta, que o AGR lê para avisar o cliente. | Equipa KAMBÁ (redigido por agente) |

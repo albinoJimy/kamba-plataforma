@@ -44,6 +44,7 @@ import {
   type Revogacoes,
   type SessaoDoPainel,
 } from "./sessao.ts";
+import type { SegundaPessoaDoPainel } from "./segunda_pessoa.ts";
 import type { SocialDoPainel } from "./social.ts";
 import { PRECO_MAXIMO_KZ_POR_OMISSAO } from "./validacao.ts";
 import type { ZonasDoPainel } from "./zonas.ts";
@@ -86,6 +87,8 @@ export interface OpcoesDoPainel {
   readonly ficha?: FichaDoPainel | undefined;
   /** KAM-434: os avisos ao dono por receber. Ausente com a flag desligada, e a página não os diz. */
   readonly avisosAoDono?: LeitorDosAvisosAoDono | undefined;
+  /** KAM-433: quem dá a segunda confirmação. Ausente com a flag desligada, e as quatro rotas dão 404. */
+  readonly segundaPessoa?: SegundaPessoaDoPainel | undefined;
   readonly canal: LeitorDoCanal;
   readonly revogacoes: Revogacoes;
   /**

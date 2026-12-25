@@ -429,6 +429,9 @@ MORADAS = "services/com/src/moradas"
 ENTREGA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/entrega.py"
 #: KAM-401: o numerario recebido. O numero da revisao e provisorio, como o da fila.
 REV_NUMERARIO = _revisao_por_glob("*_numerario_recebido.py")
+#: KAM-403: o pagamento recusado, em parte ou sem resposta.
+REV_INCOMPLETOS = _revisao_por_glob("*_pagamentos_incompletos.py")
+AGR_POR_CONCLUIR = "services/agr/src/kamba_agr/pagamento_por_concluir.py"
 #: KAM-398: o prazo para pagar e o pedido refeito. O numero da revisao tambem e provisorio.
 REV_PRAZO_DA_RESERVA = _revisao_por_glob("*_prazo_da_reserva.py")
 #: KAM-416: em que ponto esta a venda. O numero da revisao tambem e provisorio.
@@ -442,6 +445,7 @@ FICHA_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/ficha.py"
 REFAZER_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/refazer.py"
 #: KAM-406: a preparacao da encomenda. O numero da revisao e provisorio, pela mesma razao.
 REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
+REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-475: os avisos ao cliente que ficam por dar.
@@ -5365,16 +5369,16 @@ MUTACOES = [
      'ESTADOS_ANTES_DE_PAGAR: Final = ("criada", "pendente_confirmacao")',
      AGR_UNIT),
     ('eventos_agr: o contacto que falha volta a subir do entregar', AG_EVT_CONSUMO,
-     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
-     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        thread_id",
+     "            except Exception as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        outro_meio = False",
+     "            except ZeroDivisionError as erro:\n                return await self._falhou(consumidor, envelope, entrega, erro)\n        outro_meio = False",
      AGR_UNIT),
     ('eventos_agr: o template volta a levar o ponto do tipo', AG_EVT_HANDLERS,
      '    return tipo.replace(".", "_")',
      "    return tipo",
      AGR_UNIT),
     ('eventos_agr: a referencia deixa de passar a camada 2', AG_EVT_HANDLERS,
-     "    if not validar(texto, facts).ok:",
-     "    if False:",
+     "    if not validar(texto, facts).ok:\n        raise ReferenciaRecusada(\"numero_sem_fact\")\n    return texto, parametros",
+     "    return texto, parametros",
      AGR_UNIT),
     ('eventos_agr: a referencia passa a ler-se do payload', AG_EVT_CONSUMO,
      "            contact_id = encomenda.contact_id",
@@ -6103,8 +6107,8 @@ MUTACOES = [
      'com_ele.search(_limpo(o.rotulo))',
      AGR_UNIT),
     ('KAM-409: a quem diz que pagou volta a oferecer-se pagar', AG_VEN_ENCOMENDAS,
-     'por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado\n',
-     'por_pagar = encomenda.estado == POR_PAGAR and not terminado\n',
+     'por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado and not na_loja\n',
+     'por_pagar = encomenda.estado == POR_PAGAR and not terminado and not na_loja\n',
      AGR_UNIT),
     # «O prazo ja passou» sobre um pedido em numerario que continua aberto.
     ('KAM-471: o numerario volta a ter prazo', AG_EVT_HANDLERS,
@@ -9517,6 +9521,68 @@ MUTACOES = [
      'return carrinho.get("encomenda_id") or None',
      "return None",
      AGR_UNIT),
+    # ------------------------------ KAM-403 (pagamentos incompletos)
+    #
+    # M-1: quem comprou confirma o proprio pagamento.
+    ("incompletos: quem comprou confirma", REV_INCOMPLETOS,
+     "IF p_actor_contact_id = v_cliente OR EXISTS (",
+     "IF p_actor_contact_id IS NULL OR EXISTS (",
+     "tests_pagamentos"),
+    # Um valor a menos dito uma vez ja conta como uma parte.
+    ("incompletos: a primeira vez ja e uma parte", REV_INCOMPLETOS,
+     "ELSIF NOT v_bate AND v_outra_vez AND NOT v_tardia AND v_primeira.id IS NULL",
+     "ELSIF NOT v_bate AND NOT v_tardia AND v_primeira.id IS NULL",
+     "tests_pagamentos"),
+    # O dono insiste no valor da parte, e metade paga a outra metade.
+    ("incompletos: metade dita tres vezes paga", REV_INCOMPLETOS,
+     "ELSIF v_mesma_parte AND NOT v_outra_vez THEN",
+     "ELSIF v_mesma_parte AND false THEN",
+     "tests_pagamentos"),
+    # O dono escreve um zero a mais, duas vezes.
+    ("incompletos: acima do dobro le-se como um engano", REV_INCOMPLETOS,
+     "AND v_recebido + p_valor_declarado_minor > 2 * v_charge.amount_minor\n",
+     "AND v_recebido + p_valor_declarado_minor > 200 * v_charge.amount_minor\n",
+     "tests_pagamentos"),
+    # M-5: acima do limiar, um so conclui.
+    ("incompletos: um so conclui acima do limiar", REV_INCOMPLETOS,
+     "AND (v_tecto IS NULL OR v_charge.amount_minor > v_tecto) THEN",
+     "AND v_tecto IS NULL THEN",
+     "tests_pagamentos"),
+    # Quem corrige a primeira aprovacao passa a contar como a segunda pessoa.
+    ("incompletos: a mesma pessoa e as duas", REV_INCOMPLETOS,
+     "ELSIF v_primeira.actor_contact_id = p_actor_contact_id THEN",
+     "ELSIF v_primeira.actor_contact_id IS NULL AND v_primeira.id IS NOT NULL THEN",
+     "tests_pagamentos"),
+    # O que sobra fica com a loja, sem caso de devolucao.
+    ("incompletos: a sobra nao se devolve", REV_INCOMPLETOS,
+     "IF p_valor_declarado_minor > v_falta THEN",
+     "IF p_valor_declarado_minor > 2 * v_charge.amount_minor THEN",
+     "tests_pagamentos"),
+    # Uma expirada ha meses, com o stock ja vendido, ainda se paga.
+    ("incompletos: a tardia nao tem prazo", REV_INCOMPLETOS,
+     "v_charge.valid_until < now() - interval '7 days'",
+     "v_charge.valid_until < now() - interval '700 days'",
+     "tests_pagamentos"),
+    # O PAY anula, para mudar de meio, uma cobranca de que a loja ja recebeu uma parte.
+    ("incompletos: o pay nao sabe que ha dinheiro", REV_INCOMPLETOS,
+     "WHERE m.charge_id = p_charge_id AND m.decisao = 'parcial')\n        $func$",
+     "WHERE m.charge_id = p_charge_id AND m.decisao = 'retem')\n        $func$",
+     "tests_pagamentos"),
+    # Um botao antigo de um pedido expirado da as instrucoes de pagamento.
+    ("incompletos: tentar depois do prazo", AGR_POR_CONCLUIR,
+     "return self.situacao in A_TENTAR and _instante(self.tentar_ate) > agora",
+     "return self.situacao in A_TENTAR",
+     AGR_UNIT),
+    # O aviso atrasado diz que a loja nao recebeu a quem ja voltou a dizer que pagou.
+    ("incompletos: o aviso que ja nao e verdade sai", "services/agr/src/kamba_agr/eventos/handlers.py",
+     '        or pagamento.situacao != envelope.payload.get("desfecho")\n',
+     "",
+     AGR_UNIT),
+    # KAM-475: o «em preparacao» cala quanto falta pagar.
+    ("incompletos: o em preparacao cala o que falta", "services/agr/src/kamba_agr/eventos/guardados.py",
+     'return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"',
+     'return "pedido"',
+     AGR_UNIT),
     # ------------------------------ KAM-401 (numerario recebido)
     #
     # Uma transferencia confirma-se sem o cliente a declarar.
@@ -9713,7 +9779,7 @@ MUTACOES = [
      AGR_UNIT),
     # `test_pago_a_preparar_e_pronto_dao_uma_mensagem_so_a_de_pronto`.
     ("avisos guardados: um pedido da uma mensagem por passo", GUARDADOS_NO_AGR,
-     "            escolhidos.add(da_referencia)\n",
+     "            escolhidos.add(assunto)\n",
      "",
      AGR_UNIT),
     # `test_um_pedido_que_nao_se_le_nao_prende_os_outros`.
@@ -9770,8 +9836,8 @@ MUTACOES = [
      "tests_agr"),
     # `test_o_dono_repete_e_a_ronda_nao_se_perde`.
     ("segunda pessoa: o dono que repete perde a ronda", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
-     "if dada is not None and dada[1] == _texto(contact_id):",
-     "if dada is not None and dada[1] is None:",
+     "ja_disse = dada is not None and dada[1] == _texto(contact_id)",
+     "ja_disse = dada is not None and dada[1] is None",
      "tests_agr"),
     # `test_o_valor_errado_da_segunda_pessoa_fecha_a_ronda_e_os_dois_sabem`.
     ("segunda pessoa: a aprovacao da ronda anterior ainda conta", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
@@ -9818,6 +9884,31 @@ MUTACOES = [
      "  if (m.segundaPessoa === true) {\n",
      "  if (m.segundaPessoa === undefined) {\n",
      "tests_entrada"),
+    # `test_duas_pessoas_e_o_caminho_da_confirmacao_de_sempre`.
+    ("retidos: uma so pessoa liberta", REV_RETIDOS,
+     "AND d.decisao = 'liberta') < 2 THEN",
+     "AND d.decisao = 'liberta') < 1 THEN",
+     "tests_pagamentos"),
+    # `test_quem_ja_nao_confirma_na_loja_nao_paga_por_esta_via`.
+    ("retidos: paga quem ja saiu da loja", REV_RETIDOS,
+     "IF v_conf.ativo IS NOT TRUE\n",
+     "IF false\n",
+     "tests_pagamentos"),
+    # `test_falta_a_segunda_pessoa_e_a_dela_tambem_se_retem_e_liberta`.
+    ("retidos: libertar dispensa a segunda pessoa da loja", REV_RETIDOS,
+     "                THEN 'exige_segunda'\n",
+     "                THEN 'confirma'\n",
+     "tests_pagamentos"),
+    # `test_repetir_a_mesma_confirmacao_nao_recomeca_a_conta_nem_perde_a_aprovacao`.
+    ("retidos: repetir a confirmacao recomeca a conta", REV_RETIDOS,
+     "           ORDER BY m.charge_id, m.criado_at, m.id\n",
+     "           ORDER BY m.charge_id, m.criado_at DESC, m.id\n",
+     "tests_pagamentos"),
+    # `test_um_valor_errado_que_a_devolveu_nao_volta_a_lista_quando_expira`.
+    ("retidos: um valor devolvido a loja volta a lista", REV_RETIDOS,
+     "AND e.tipo_evento = 'cobranca_expirada' AND e.recebido_at > m.criado_at",
+     "AND e.tipo_evento = 'cobranca_expirada' AND e.ocorrido_at > m.criado_at",
+     "tests_pagamentos"),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
     # `test_so_se_da_um_passo_de_cada_vez_e_para_a_frente`.
@@ -11639,6 +11730,8 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",
+    # KAM-403: a recusa, a parte e o aviso ao cliente.
+    "test_pagamentos_incompletos",
 )
 
 

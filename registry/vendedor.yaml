@@ -166,6 +166,11 @@ subscriptions:
     versao: 3
     notifica:
       - cliente
+  # KAM-403: a loja recusou o pagamento, recebeu uma parte, ou nao respondeu.
+  - tipo: payment.not_completed
+    versao: 1
+    notifica:
+      - cliente
   # Sem `cliente`: o §12 da `stock.low` como «aviso ao dono» e mais nada, e um
   # texto ao cliente sobre o stock baixo da loja era falar-lhe do negocio de
   # outra pessoa.

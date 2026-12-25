@@ -72,6 +72,9 @@ from ....saida import (
     PREFIXO_DE_DETALHES,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
+    PREFIXO_DE_TENTAR,
+    PREFIXO_DO_RESTO,
+    PREFIXO_DE_OUTRO_MEIO,
     TITULO_DA_SAIDA,
     meio_e_referencia,
 )
@@ -127,6 +130,9 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DE_ENCOMENDA: "encomenda",
     PREFIXO_DE_PAGO: "encomenda",
     PREFIXO_DE_RETOMAR: "encomenda",
+    PREFIXO_DE_TENTAR: "encomenda",  # KAM-403: estes tres vao tambem para o no de pagar
+    PREFIXO_DO_RESTO: "encomenda",
+    PREFIXO_DE_OUTRO_MEIO: "encomenda",
     PREFIXO_DA_FORMA: "encomenda",  # KAM-400, tambem para o no de pagar
     PREFIXO_DE_REFAZER: "comprar",  # KAM-398: o pedido que expirou volta como carrinho
     PREFIXO_DA_FALTA: "encomenda",  # KAM-406, para o mesmo no

@@ -73,6 +73,8 @@ AVISOS: dict[str, tuple[dict[str, Any], Any]] = {
 class ComGuardados(unittest.TestCase):
     #: Os consumidores. `None` sao os do Vendedor real.
     tabela: Any = None
+    #: As flags do consumidor, para os avisos que so existem com uma.
+    flags: dict[str, Any] = {}
 
     def setUp(self) -> None:
         self.comecar()
@@ -95,6 +97,7 @@ class ComGuardados(unittest.TestCase):
             passagens=self.passagens,
             nota=self.nota,
             tabela=self.tabela,
+            **self.flags,
         )
         pedido = {
             "event_id": envelope["id"], "tenant_id": TENANT, "envelope": envelope, "tentativas": tentativas,

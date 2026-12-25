@@ -8,6 +8,7 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from ...encomenda_expirada import EXPIRADA
+from ...pagamento_por_concluir import TEXTOS_EM_CURSO, TEXTOS_NA_CONSULTA
 from ...saida import (
     BAIRRO_OUTRO,
     MODO_DE_ENTREGA,
@@ -683,11 +684,22 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
     fact_id = consulta["encomenda"]
     blocos: list[dict[str, Any]] = [{"type": "encomenda", "fact_id": fact_id}]
     terminado = consulta.get("prazo_terminado")
-    frase = None if terminado else frase_do_estado(estado)
+    situacao = consulta.get("situacao")
+    # Um pagamento por concluir diz-se pelo ponto em que esta, e nao pelo estado da encomenda.
+    por_concluir = bool(consulta.get("botoes"))
+    if terminado:
+        frase = None
+    elif por_concluir:
+        frase = TEXTOS_NA_CONSULTA[situacao]
+    else:
+        frase = TEXTOS_EM_CURSO.get(situacao) or frase_do_estado(estado)
     if frase is not None:
         blocos.append({"type": "text", "text": frase})
     if consulta["com_total"]:
         blocos.append({"type": "total", "fact_id": fact_id})
+    if consulta.get("com_parte"):
+        for valor, rotulo in (("recebido", "Valor recebido"), ("falta", "Valor em falta")):
+            blocos.append({"type": "total", "fact_id": f"{fact_id}#{valor}", "rotulo": rotulo})
     if terminado:  # KAM-471: diz-se ja aqui, e nao depois de um toque que so podia recusar
         blocos.append({"type": "text", "text": TEXTOS_DA_CONSULTA["prazo_passou"]})
     preparacao = consulta.get("preparacao") or {}
@@ -700,6 +712,10 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
         # O artigo em falta decide-se primeiro (KAM-406), e uma mensagem leva uma so pergunta.
         *ids, colega = preparacao["ids"]
         blocos.append(perguntar("artigo_em_falta", ids=tuple(ids), saidas=(colega,)))
+    elif por_concluir:
+        blocos.append(
+            perguntar("pagamento_por_concluir", ids=consulta["botoes"], saidas=(BOTAO_HUMANO,))
+        )
     elif consulta["por_pagar"]:
         ids = [f"{PREFIXO_DE_RETOMAR}{consulta['numero']}"]
         if consulta.get("muda_de_meio"):

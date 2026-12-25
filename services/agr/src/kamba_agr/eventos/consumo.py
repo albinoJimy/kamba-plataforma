@@ -351,6 +351,8 @@ class ConsumidorDeEventos:
         pagamento_depois_do_registo: bool = False,
         meios: bool = False,
         revisao: bool = False,
+        incompletos: bool = False,
+        ha_outro_meio: Callable[[str, LeituraDaEncomenda], bool] | None = None,
         hnd: Any | None = None,
         nota: Callable[..., bool] | None = None,
     ) -> None:
@@ -365,6 +367,10 @@ class ConsumidorDeEventos:
         # KAM-400: com a `KAMBA_MEIOS_DE_PAGAMENTO`, o aviso de pago leva o pedido e o valor.
         self._meios = meios
         self._revisao = revisao
+        # KAM-403: com a `KAMBA_PAGAMENTOS_INCOMPLETOS`, os avisos do pagamento que nao fechou. A
+        # `ha_outro_meio` diz se o «Outro meio» tem para onde ir, e um `False` por engano so tira o botao.
+        self._incompletos = incompletos
+        self._ha_outro_meio = ha_outro_meio
         self._por_par: Mapping[tuple[str, int], tuple[Consumidor, ...]] = {}
         self._versoes: Mapping[str, frozenset[int]] = {}
         self._trancas = trancas
@@ -747,6 +753,10 @@ class ConsumidorDeEventos:
                 )
             except Exception as erro:
                 return await self._falhou(consumidor, envelope, entrega, erro)
+        outro_meio = False
+        if self._ha_outro_meio is not None and handlers.pede_o_meio(envelope, encomenda):
+            # Antes da tranca, como a encomenda: e outra leitura no COM.
+            outro_meio = await asyncio.to_thread(self._ha_outro_meio, envelope.tenant_id, encomenda)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
@@ -771,6 +781,7 @@ class ConsumidorDeEventos:
                 contact_id=contact_id,
                 encomenda=encomenda,
                 esperar_pela_resposta=esperar,
+                outro_meio=outro_meio,
             )
 
     def _le_a_encomenda(self, tipo: str) -> bool:
@@ -779,7 +790,8 @@ class ConsumidorDeEventos:
             handlers.e_de_referencia(tipo)
             or handlers.e_da_preparacao(tipo)
             or (self._meios and tipo in handlers.TIPOS_DO_PAGAMENTO)
-            or (self._revisao and tipo in handlers.TIPOS_A_REFAZER)
+            or ((self._revisao or self._incompletos) and tipo in handlers.TIPOS_A_REFAZER)
+            or (self._incompletos and tipo in handlers.TIPOS_POR_CONCLUIR)
         )
 
     # ------------------------------------------- os avisos guardados (KAM-475)
@@ -865,12 +877,17 @@ class ConsumidorDeEventos:
             )
             if subscricao is None:
                 return handlers.AccoesDoEvento()
+            lida = encomenda if self._le_a_encomenda(guardado.tipo) else None
             return handlers.accoes_de(
                 guardado,
                 subscricao=subscricao,
                 contact_id=contact_id,
                 conversation_id=conversa.id,
-                encomenda=encomenda if self._le_a_encomenda(guardado.tipo) else None,
+                encomenda=lida,
+                outro_meio=self._ha_outro_meio is not None
+                and handlers.pede_o_meio(guardado, lida)
+                and self._ha_outro_meio(envelope.tenant_id, lida),
+                refaz=self._revisao,
             )
 
         if com_colega:
@@ -1016,6 +1033,7 @@ class ConsumidorDeEventos:
         contact_id: str | None = None,
         encomenda: LeituraDaEncomenda | None = None,
         esperar_pela_resposta: bool = False,
+        outro_meio: bool = False,
         guardado: Callable[[Any, Any], None] | None = None,
         com_nota: list[bool] | None = None,
     ) -> str:
@@ -1031,6 +1049,7 @@ class ConsumidorDeEventos:
             do_humano=do_humano,
             encomenda=encomenda,
             tentativa=entrega.tentativas,
+            outro_meio=outro_meio,
         )
         if guardado is not None:
             efeito = guardado
@@ -1148,6 +1167,7 @@ class ConsumidorDeEventos:
         do_humano: bool,
         encomenda: LeituraDaEncomenda | None = None,
         tentativa: int = 1,
+        outro_meio: bool = False,
     ):
         """O efeito que corre **dentro** da transaccao do consumo.
 
@@ -1232,6 +1252,8 @@ class ConsumidorDeEventos:
                 contact_id=contact_id,
                 conversation_id=None if conversa is None else conversa.id,
                 encomenda=encomenda,
+                outro_meio=outro_meio,
+                refaz=self._revisao,
             )
             if accoes.cliente is not None:
                 self._notificador.ao_cliente(
