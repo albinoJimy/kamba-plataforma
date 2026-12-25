@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.227 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.232 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6006,9 +6006,9 @@ os dez feriados nacionais de dia certo. **INDÍCIO:** conferidos a 2026-12-24 co
 numa transcrição e não no *Diário da República* (a confirmar por parecer). O Carnaval, a Sexta-feira Santa e as pontes do artigo
 6.º não se sugerem, e a página di-lo.
 
-### 3.109 Em que ponto está a venda de cada conversa (KAM-416)
+### 3.113 Em que ponto está a venda de cada conversa (KAM-416)
 
-*Emenda 1.227, **proposta**.* Revisão `0120`. Os estados S01 a S20 do documento da ANALISE-56, com um nome cada um. O **passo** é o que o
+*Emenda 1.232, **proposta**.* Revisão `0124`. Os estados S01 a S20 do documento da ANALISE-56, com um nome cada um. O **passo** é o que o
 turno do cliente guarda; o **estado** é o que se lê, depois de se ver a encomenda e quem tem a palavra.
 
 | Conceito | Nome canónico | Substitui | Notas |
@@ -6268,4 +6268,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.224 | Dezembro 2026 | **Emenda (*proposta*), KAM-401: o dinheiro recebido pela loja, e o prazo de quem ainda não pagou.** §3.106 nova: as funções `platform.numerario_receber` e `platform.cobranca_manual_em_conversa`, a flag `KAMBA_NUMERARIO`, desligada por omissão, a mensagem do dono e a expiração das cobranças da conta manual. DDL na revisão `0117`. | Equipa KAMBÁ (redigido por agente) |
 | 1.225 | Dezembro 2026 | **Emenda (*proposta*), KAM-398: a revisão final da encomenda, o prazo para pagar por loja e por meio, e o pedido refeito.** §3.107 nova: a flag `KAMBA_REVISAO_DA_ENCOMENDA`, desligada por omissão, a coluna `orders_mirror.prazo_reserva_min`, as quatro definições `reserva.prazo_*_min`, os três ids de botão e oito avisos do `state.avisos`, com sessenta e um. §3.35: os mesmos ids, e a versão 1.16.0 do grafo do Vendedor. §3.43: trinta colunas. §3.46: o mínimo da reserva passa de 24 h a 30 min (decisão 9(a) do fundador). DDL na revisão `0118`. | Equipa KAMBÁ (redigido por agente) |
 | 1.226 | Dezembro 2026 | **Emenda (*proposta*), KAM-474: os dias em que um ponto de levantamento fecha ou muda de horas.** §3.108 nova: a coluna `pickup_points.dias_marcados`, a rota `/internal/mark-pickup-days`, a contagem `porLevantar` e a rota do painel. §3.39: trinta e quatro rotas internas. §3.56: um valor de `rota`. §3.97: catorze colunas, e o `diasMarcados` no `levantamento`. O manifesto do pacote do titular passa à 1.8.0. DDL na revisão `0119`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
-| 1.227 | Dezembro 2026 | **Emenda (*proposta*), KAM-416: em que ponto está a venda de cada conversa.** §3.109 nova: as colunas `conversations.estado_da_venda` e `conversations.venda_order_id`, a função `platform.estado_da_venda` e a flag `KAMBA_ESTADO_DA_VENDA`, desligada por omissão. DDL na revisão `0120`. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.232 | Dezembro 2026 | **Emenda (*proposta*), KAM-416: em que ponto está a venda de cada conversa.** §3.113 nova: as colunas `conversations.estado_da_venda` e `conversations.venda_order_id`, a função `platform.estado_da_venda` e a flag `KAMBA_ESTADO_DA_VENDA`, desligada por omissão. DDL na revisão `0124`. Números provisórios: renumeram-se na integração. | Equipa KAMBÁ (redigido por agente) |
