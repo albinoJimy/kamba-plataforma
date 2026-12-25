@@ -19,13 +19,16 @@ O trinco e o mesmo das outras suites: a base tem de se chamar `kamba_gate8`.
 
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
 import uuid
 from pathlib import Path
+from unittest import mock
 
 import ligacao
 from tests import factories
-from tests.base import ComBase
+from tests.base import ComBase, alembic_ok
 
 _RAIZ = Path(__file__).resolve().parents[2]
 for _caminho in (
@@ -60,8 +63,21 @@ __all__ = [
     "SQL_TRANCAR_THREAD",
     "ComAgr",
     "Conversa",
+    "descer",
     "thread_id_de",
 ]
+
+
+def descer(revisao: str) -> None:
+    """O `downgrade` com a copia logica da `0030` autorizada.
+
+    Os avisos ao dono (KAM-434) confirmam pagamentos nesta suite: o ledger nao se apaga, prende as
+    encomendas deles, e a `0030` recusa descer com encomendas sem saber onde as copiar.
+    """
+    with tempfile.TemporaryDirectory() as pasta:
+        copia = str(Path(pasta) / "0030.jsonl")
+        with mock.patch.dict(os.environ, {"KAMBA_DOWNGRADE_0030_COPIA": copia}):
+            alembic_ok("downgrade", revisao)
 
 
 class Conversa:
