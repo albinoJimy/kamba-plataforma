@@ -295,7 +295,10 @@ class TestRepositorioReal(unittest.TestCase):
         # o `worker-canal-entrada` e o `worker-canal-hnd` declaram `api.doppler.com`
         # (o *token* de cada WABA do projecto `kamba-meta-tokens`): quatro declarantes
         # novos de um destino que o proxy ja abria (KAM-250), sem FQDN novo.
-        self.assertEqual(resumo["destinos"], 25)
+        # **KAM-483: de 25 para 27.** O `onboarding-web` e o `onboarding-lote` declaram
+        # `smsapi.sudomakes.com`, o fornecedor de SMS (contratado pelo fundador a 2026-12-25):
+        # um FQDN novo, `so_em` *staging*, que o proxy de producao nao abre.
+        self.assertEqual(resumo["destinos"], 27)
 
         _, resumo = licencas.verificar(ROOT)
         self.assertEqual(resumo["estados"]["pendente_de_decisao"], 2)  # redis e valkey: D12

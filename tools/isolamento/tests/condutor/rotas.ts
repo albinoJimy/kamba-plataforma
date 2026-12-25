@@ -4101,6 +4101,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         return pessoa === pessoaDo(tenant) ? "retirado" : "nao_existe";
       },
     };
+
     // KAM-483: o numero para SMS. O duplo regista o tenant de cada chamada, e o de B leva o canario.
     const tenantsDosAvisosPorSms: string[] = [];
     const contactoPorSms = {
@@ -4602,6 +4603,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       const [r] = comTenantDeB("/painel/segunda-pessoa/retirar", vez);
       await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/retirar"), "POST", r, daSegunda(headers, PESSOA_DE_B), () =>
         `sonda=${aSuaPessoa.status === 200 ? "viva" : "morta"} ${doTenant()}`);
+    }
+
     // ---- KAM-483: o numero para SMS, com a sessao de A e o tenant de B na consulta, no
     // cabecalho e no corpo. As quatro respondem 200, e a marca e o tenant com que se trabalhou.
     for (const [metodo, caminho, corpo] of [
