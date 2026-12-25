@@ -590,7 +590,7 @@ class TestExpiradosJuntos(ComGuardados):
         self.assertEqual(
             self.textos,
             [
-                "O prazo para pagar estes pedidos terminou, e os artigos voltaram à loja:\n"
+                "O prazo para pagar estes pedidos terminou, e os artigos deixaram de estar reservados:\n"
                 "- PEDIDO0\n- PEDIDO1\n- PEDIDO2\n- PEDIDO3\n- PEDIDO4\n"
                 "Se ainda quiser algum, diga-me o que procura."
             ],

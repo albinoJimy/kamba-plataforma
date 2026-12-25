@@ -26,7 +26,7 @@ manda avisar; o texto da nota sai do proprio aviso, e um tipo novo entra sem se 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Final
 
@@ -40,6 +40,7 @@ from ..tls.preparacao import COLEGA, PRONTA, TEXTOS_DA_PREPARACAO, TIPO_DA_FALTA
 from . import handlers
 from .encomenda import LeituraDaEncomenda
 from .envelope import Envelope, ler_envelope
+from .notificacao import Notificacao
 from .turnos import Conversa
 
 #: Os dois eventos que mandam olhar para o que esta guardado.
@@ -198,7 +199,7 @@ AINDA_E_VERDADE: Final[Mapping[str, tuple[str, ...]]] = {
 }
 
 #: Varios pedidos que expiraram, numa mensagem so (KAM-477). *Proposta*.
-TEXTO_DOS_EXPIRADOS: Final = "O prazo para pagar estes pedidos terminou, e os artigos voltaram à loja:"
+TEXTO_DOS_EXPIRADOS: Final = "O prazo para pagar estes pedidos terminou, e os artigos deixaram de estar reservados:"
 TEXTO_DE_MAIS_EXPIRADOS: Final = "- e mais {quantos}"
 TEXTO_DE_REFAZER_UM: Final = "Se ainda quiser algum, escolha qual quer refazer."
 TEXTO_DE_PEDIR_UM: Final = "Se ainda quiser algum, diga-me o que procura."
@@ -506,9 +507,20 @@ def _juntar_os_expirados(envios: list[Envio], ordem: list[str]) -> list[Envio]:
     texto = "\n".join(
         (TEXTO_DOS_EXPIRADOS, *linhas, TEXTO_DE_REFAZER_UM if opcoes else TEXTO_DE_PEDIR_UM)
     )
-    cliente = replace(leva.accoes.cliente, texto=texto, botoes=(), opcoes=opcoes, efeito=True, so_na_janela=True)
-    junto = replace(
-        leva, accoes=replace(leva.accoes, cliente=cliente), juntos=tuple(e.aviso for e in grupo if e is not leva)
+    de_um = leva.accoes.cliente
+    cliente = Notificacao(
+        contact_id=de_um.contact_id,
+        conversation_id=de_um.conversation_id,
+        texto=texto,
+        template=de_um.template,
+        opcoes=opcoes,
+        efeito=True,
+        so_na_janela=True,
+    )
+    junto = Envio(
+        leva.aviso,
+        handlers.AccoesDoEvento(cliente=cliente, dono_por=leva.accoes.dono_por),
+        juntos=tuple(e.aviso for e in grupo if e is not leva),
     )
     return [junto if e is leva else e for e in envios if e is leva or e not in grupo]
 
@@ -539,7 +551,9 @@ def _envio_do_pedido(
     return envios, calados
 
 
-def planear_envio(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes) -> Plano:
+def planear_envio(
+    avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes, de_noite: tuple[str, ...] = (), por_juntar: bool = False
+) -> Plano:
     """Um aviso por pedido, o que ainda for verdade; os outros calam-se, com o motivo.
 
     Um pedido que nao se consegue ler fica como estava, e nao prende os dos outros.
@@ -560,7 +574,10 @@ def planear_envio(avisos: tuple[Aviso, ...], *, ler: Ler, accoes_de: Accoes) -> 
     # Uma passagem tira a conversa ao assistente: vai no fim, para os outros avisos sairem antes.
     envios = _juntar_os_expirados(envios, [a.event_id for a in avisos])
     envios.sort(key=lambda e: e.accoes.passagem is not None)
-    return Plano(envios=tuple(envios), calados=tuple(calados), falhados=tuple(falhados), erro=erro)
+    return Plano(
+        envios=tuple(envios), calados=tuple(calados), falhados=tuple(falhados), erro=erro,
+        de_noite=de_noite, por_juntar=por_juntar,
+    )
 
 
 def _texto_da_nota(aviso: Aviso, accoes: handlers.AccoesDoEvento, encomenda: LeituraDaEncomenda | None) -> str:

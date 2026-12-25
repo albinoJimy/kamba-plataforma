@@ -1176,7 +1176,7 @@ textos:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_EXPIRADO"
 
   - id: pedidos_expirados_juntos
-    texto: "O prazo para pagar estes pedidos terminou, e os artigos voltaram à loja:"
+    texto: "O prazo para pagar estes pedidos terminou, e os artigos deixaram de estar reservados:"
     accao_seguinte: "a ultima linha da mesma mensagem diz o que fazer"
     copias:
       - "services/agr/src/kamba_agr/eventos/guardados.py#TEXTO_DOS_EXPIRADOS"

@@ -68,7 +68,7 @@ import asyncio
 import datetime
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
 from kamba_core import tenant_guard
@@ -875,10 +875,13 @@ class ConsumidorDeEventos:
         avisos, esperam = guardados.por_sair(avisos, de_noite=de_noite)
         if esperam and not de_noite and not avisos and esperar_mais:
             return min(a.falta_s for a in esperam if a.falta_s is not None) * 1_000
-        plano = guardados.planear_envio(avisos, ler=self._ler_encomenda, accoes_de=accoes_de)
-        if de_noite:
-            return replace(plano, de_noite=tuple(a.event_id for a in esperam))
-        return replace(plano, por_juntar=bool(esperam))
+        return guardados.planear_envio(
+            avisos,
+            ler=self._ler_encomenda,
+            accoes_de=accoes_de,
+            de_noite=tuple(a.event_id for a in esperam) if de_noite else (),
+            por_juntar=bool(esperam) and not de_noite,
+        )
 
     def _instante(self) -> datetime.datetime:
         return datetime.datetime.fromtimestamp(self._agora(), datetime.timezone.utc)

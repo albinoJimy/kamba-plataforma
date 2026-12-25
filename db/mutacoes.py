@@ -9649,18 +9649,28 @@ MUTACOES = [
     #
     # `test_cinco_pedidos_em_sete_segundos_dao_uma_mensagem`.
     ("expirados: cada pedido leva a sua mensagem", GUARDADOS_NO_AGR,
-     "    envios = _juntar_os_expirados(envios)\n",
+     "    envios = _juntar_os_expirados(envios, [a.event_id for a in avisos])\n",
      "",
      AGR_UNIT),
     # `test_de_noite_espera_pelas_oito_e_sai_uma_vez`.
     ("expirados: saem de noite", CONSUMO_NO_AGR,
-     "        if guardados.fora_do_silencio(agora) != agora:\n",
-     "        if guardados.fora_do_silencio(agora) == \"nunca\":\n",
+     "        de_noite = guardados.fora_do_silencio(agora) != agora\n",
+     "        de_noite = False\n",
      AGR_UNIT),
     # `test_cinco_pedidos_em_sete_segundos_dao_uma_mensagem`: o primeiro nao espera pelos outros.
     ("expirados: o primeiro nao espera", CONSUMO_NO_AGR,
-     "            if falta_s is not None and not avisos and esperar_mais:\n",
-     "            if falta_s == \"nunca\" and not avisos and esperar_mais:\n",
+     "        if esperam and not de_noite and not avisos and esperar_mais:\n",
+     "        if False:\n",
+     AGR_UNIT),
+    # `test_o_que_sai_ja_nao_deixa_os_expirados_sem_quem_os_acorde`.
+    ("expirados: ninguem os acorda depois de outro aviso", CONSUMO_NO_AGR,
+     "            por_juntar=bool(esperam) and not de_noite,\n",
+     "",
+     AGR_UNIT),
+    # `test_o_que_veio_antes_do_expirado_nao_sai_por_ele`.
+    ("expirados: o aviso que ele substitui sai de noite", GUARDADOS_NO_AGR,
+     "if junta_se(a.tipo) or (a.order_id and n < pedidos.get(a.order_id, -1))",
+     "if junta_se(a.tipo)",
      AGR_UNIT),
     # `os pedidos que iam na mesma mensagem voltam com ela` (resposta.bd.test.ts).
     ("expirados: os que iam juntos perdem-se se o envio se calar", "packages/core-ts/src/resposta/efeito.ts",

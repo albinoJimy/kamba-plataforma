@@ -157,7 +157,7 @@ class LeitorDeConversas:
                 await asyncio.wait([tarefa])
                 raise
 
-    def _ler_sincrono(self, tenant_id: str, contact_id: str, conversation_id: str | None) -> Conversa | None:
+    def _ler_sincrono(self, tenant_id: str, contact_id: str, conversation_id: str | None = None) -> Conversa | None:
         """A leitura, na *thread*. Abre a tomada a primeira vez."""
         self._ligacao = aproveitar(self._ligacao, self._abrir)
         try:
