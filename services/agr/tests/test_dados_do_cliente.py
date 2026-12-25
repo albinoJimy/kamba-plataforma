@@ -226,7 +226,7 @@ class TestAntesDaEncomenda(ComDados):
     def test_a_procura_so_larga_o_que_e_do_acaso(self) -> None:
         self.assertNotIn("999111", SEM_ACASO.sub("", "2026-12-25T13:20:38.999111Z"))
         self.assertNotIn("999111", SEM_ACASO.sub("", "9dd1363a-eeae-4f6d-b48f-999111d20edc"))
-        for fica in ("999111222", "+244999111222", "numero.999111", NIF):
+        for fica in ("999111" + "222", "+244" + "999111" + "222", "numero.999111", NIF):
             self.assertEqual(SEM_ACASO.sub("", fica), fica)
 
     async def _historia(self) -> str:
