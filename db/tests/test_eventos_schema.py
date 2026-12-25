@@ -167,7 +167,7 @@ class ComEventos(ComBase):
         desta suite por ordem alfabetica, faz `downgrade base`.
         """
         cursor = self._limpeza.cursor()
-        for tabela in ("events_outbox", "events_log", "evt_agregado_seq"):
+        for tabela in ("events_outbox", "events_log", "evt_agregado_seq", "events_consumed"):
             cursor.execute(
                 f"DELETE FROM platform.{tabela} WHERE agregado_id LIKE 'agg-%'"
             )
@@ -1175,10 +1175,11 @@ class TestDesdeDaSubscricao(ComBase):
         self.assertEqual(cursor.fetchone()[0], True, "o que a fila perdeu antes da revisao deixava de voltar")
         cursor.execute(
             "SELECT count(*), bool_and(desde > '-infinity') FROM platform.evt_subscricoes WHERE tipo IN "
-            "('order.exception', 'order.preparation_changed', 'conversation.mode_changed', 'conversation.notice_held') "
+            "('order.exception', 'order.preparation_changed', 'conversation.mode_changed', 'conversation.notice_held', "
+            "'order.created', 'payment.not_completed') "
             "AND consumer LIKE 'agr_%%'"
         )
-        self.assertEqual(list(cursor.fetchone()), [6, True], "as da mesma instalacao que a revisao traziam o passado")
+        self.assertEqual(list(cursor.fetchone()), [8, True], "as da mesma instalacao que a revisao traziam o passado")
         cursor.execute(
             "INSERT INTO platform.evt_subscricoes (consumer, tipo, finalidade) "
             "VALUES ('ensaio_do_desde', 'order.created', 'transacao') RETURNING now() - desde = interval '1 minute'"
@@ -1233,10 +1234,12 @@ class TestDowngradeDa0004(ComBase):
         # seguinte rebentava com `duplicate key` — num ficheiro que nao era o
         # culpado. Apanhado ao acrescentar a revisao 0005 (KAM-006), que poe
         # mais um degrau entre a cabeca e a 0003.
+        # A `events_consumed` vai na lista porque a subida marca como consumidas as
+        # `order.created` recentes do arquivo (KAM-434), e o `semear` poe la uma.
         if not em_head():
             alembic_ok("upgrade", "head")
         cursor = self._livre.cursor()
-        for tabela in ("events_outbox", "events_log", "evt_agregado_seq"):
+        for tabela in ("events_outbox", "events_log", "evt_agregado_seq", "events_consumed"):
             cursor.execute(
                 f"DELETE FROM platform.{tabela} WHERE agregado_id LIKE 'agg-%'"
             )

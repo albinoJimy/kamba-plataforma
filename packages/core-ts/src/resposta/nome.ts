@@ -48,29 +48,40 @@ export interface OpcoesDoNome {
   readonly log?: Logger;
 }
 
+/** O valor de um campo do cliente, ou `null` se ele não o deu, se apagou ou se a cifra não abre. */
+export async function abrirPelaIdentidade(
+  o: OpcoesDoNome,
+  tenantId: string,
+  naoAbre: string,
+  trabalho: (ligacao: ClienteDeIdentidade) => Promise<string | null>,
+): Promise<string | null> {
+  const ligacao = await o.tomar();
+  let falha: unknown;
+  try {
+    return await trabalho(ligacao);
+  } catch (erro) {
+    if (erro instanceof ContactoApagadoError || erro instanceof DekDestruidaError) return null;
+    if (erro instanceof CifraInvalidaError) {
+      o.log?.error({ outcome: naoAbre, tenant_id: tenantId });
+      return null;
+    }
+    falha = erro;
+    throw erro;
+  } finally {
+    await o.devolver(ligacao, falha);
+  }
+}
+
 export function nomePelaIdentidade(o: OpcoesDoNome): LerNome {
-  return async (tenantId, contactId) => {
-    const ligacao = await o.tomar();
-    let falha: unknown;
-    try {
-      return await o.identidade.comAbertura(ligacao, tenantId, contactId, async (a) => {
+  return async (tenantId, contactId) =>
+    await abrirPelaIdentidade(o, tenantId, "nome_nao_abre", (ligacao) =>
+      o.identidade.comAbertura(ligacao, tenantId, contactId, async (a) => {
         const { rows } = await ligacao.query(SQL_NOME, [tenantId, a.contactId]);
         const linha = rows[0];
         if (linha === undefined) return null;
         return await a.abrir("detalhe_nome", { cifra: linha["valor_enc"], dekId: linha["dek_id"] });
-      });
-    } catch (erro) {
-      if (erro instanceof ContactoApagadoError || erro instanceof DekDestruidaError) return null;
-      if (erro instanceof CifraInvalidaError) {
-        o.log?.error({ outcome: "nome_nao_abre", tenant_id: tenantId });
-        return null;
-      }
-      falha = erro;
-      throw erro;
-    } finally {
-      await o.devolver(ligacao, falha);
-    }
-  };
+      }),
+    );
 }
 
 /** Cortado por caracteres inteiros: um corte a meio de um par dava um símbolo partido. */
@@ -81,21 +92,29 @@ function curto(nome: string): string {
     : `${letras.slice(0, MAXIMO_DO_NOME_ENVIADO - 1).join("").trimEnd()}…`;
 }
 
-/** O texto com o nome no lugar da marca, ou sem as linhas dela. */
-function trocar(texto: string, nome: string | null, maximo: number): string {
-  if (nome !== null) {
-    const comNome = texto.replaceAll(MARCA_DO_NOME, () => curto(nome));
-    if ([...comNome].length <= maximo) return comNome;
+/** O texto com o valor no lugar da marca, ou sem as linhas dela. */
+function trocar(texto: string, marca: string, valor: string | null, maximo: number): string {
+  if (valor !== null) {
+    const completo = texto.replaceAll(marca, () => valor);
+    if ([...completo].length <= maximo) return completo;
   }
   return texto
     .split("\n")
-    .filter((linha) => !linha.includes(MARCA_DO_NOME))
+    .filter((linha) => !linha.includes(marca))
     .join("\n");
 }
 
-/** O corpo que vai à Meta. Só lê o nome quando o texto leva a marca. */
-export async function comONome(corpo: Corpo, ler: () => Promise<string | null>): Promise<Corpo> {
-  if (corpo.tipo === "template" || corpo.tipo === "imagem" || !corpo.texto.includes(MARCA_DO_NOME)) return corpo;
+/** O corpo com o valor no lugar da marca. Só o lê quando o texto a leva. */
+export async function comOValor(corpo: Corpo, marca: string, ler: () => Promise<string | null>): Promise<Corpo> {
+  if (corpo.tipo === "template" || corpo.tipo === "imagem" || !corpo.texto.includes(marca)) return corpo;
   const maximo = corpo.tipo === "botoes" ? MAXIMO_COM_BOTOES : MAXIMO_DO_TEXTO;
-  return { ...corpo, texto: trocar(corpo.texto, await ler(), maximo) };
+  return { ...corpo, texto: trocar(corpo.texto, marca, await ler(), maximo) };
+}
+
+/** O corpo que vai à Meta, com o nome. */
+export async function comONome(corpo: Corpo, ler: () => Promise<string | null>): Promise<Corpo> {
+  return await comOValor(corpo, MARCA_DO_NOME, async () => {
+    const nome = await ler();
+    return nome === null ? null : curto(nome);
+  });
 }

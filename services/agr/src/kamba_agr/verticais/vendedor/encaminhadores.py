@@ -45,10 +45,13 @@ from ...saida import (
     PREFIXO_DA_FORMA,
     PREFIXO_DA_ZONA,
     PREFIXO_DE_MAIS,
+    PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_RETOMAR,
+    PREFIXO_DE_TENTAR,
     PREFIXO_DO_BAIRRO,
     PREFIXO_DO_MEIO,
     PREFIXO_DO_MODO,
+    PREFIXO_DO_RESTO,
 )
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...validador.render import PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO
@@ -182,7 +185,15 @@ def r_intent(estado: dict[str, Any]) -> str:
     if intencao not in INTENCOES:
         return "other"
     if intencao == "encomenda" and _botao_do_turno(estado).startswith(
-        (PREFIXO_DE_RETOMAR, PREFIXO_DA_FORMA, PREFIXO_DO_MEIO, PREFIXO_DA_FALTA)
+        (
+            PREFIXO_DE_RETOMAR,
+            PREFIXO_DA_FORMA,
+            PREFIXO_DO_MEIO,
+            PREFIXO_DA_FALTA,
+            PREFIXO_DE_TENTAR,
+            PREFIXO_DO_RESTO,
+            PREFIXO_DE_OUTRO_MEIO,
+        )
     ):
         # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido. Desde o KAM-400,
         # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que

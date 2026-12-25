@@ -31,14 +31,16 @@ const ANTES = new Date("2026-11-19T10:00:00.000Z");
 
 test("a regra: so os quatro estados em que o dono age, e todos sao estados da porta", () => {
   assert.deepEqual(
-    ORDER_STATES.filter((e) => contactoNecessario(e)),
+    ORDER_STATES.filter((e) => contactoNecessario({ estado: e })),
     ["pendente_confirmacao", "paga", "em_entrega", "entrega_falhada"],
   );
   for (const e of ESTADOS_COM_CONTACTO) assert.ok((ORDER_STATES as readonly string[]).includes(e), e);
   for (const fora of ["criada", "aguarda_pagamento", "entregue", "em_disputa", "reembolsada", "cancelada", "expirada"]) {
-    assert.equal(contactoNecessario(fora), false, fora);
+    assert.equal(contactoNecessario({ estado: fora }), false, fora);
   }
-  assert.equal(contactoNecessario("inventado"), false);
+  assert.equal(contactoNecessario({ estado: "inventado" }), false);
+  // KAM-401: em dinheiro na entrega e já a preparar, quem o diz é a base.
+  assert.equal(contactoNecessario({ estado: "aguarda_pagamento", contactoAntesDePaga: true }), true);
 });
 
 test("a mascara mostra os tres ultimos digitos e nada do resto, nem o comprimento", () => {

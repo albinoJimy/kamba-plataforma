@@ -207,7 +207,7 @@ class TestCriterio1Subscricoes(unittest.TestCase):
         for consumidor in self.tabela:
             self.assertEqual(consumidor.nome, f"agr_{consumidor.vertical}")
 
-    def test_os_tres_pares_que_avisam_o_dono_sao_os_do_registo(self) -> None:
+    def test_os_quatro_pares_que_avisam_o_dono_sao_os_do_registo(self) -> None:
         """**A extraccao do KAM-039 nao mudou o comportamento, e isto mede-o.**
 
         Eram as tres entradas do `AO_DONO` do `eventos/handlers.py` — todas do
@@ -225,6 +225,7 @@ class TestCriterio1Subscricoes(unittest.TestCase):
                 ("vendedor", "payment.confirmed"),
                 ("vendedor", "payment.manual_confirmed"),
                 ("vendedor", "stock.low"),
+                ("vendedor", "order.created"),
             },
         )
 
@@ -1436,19 +1437,16 @@ class TestCriterio7AvisoAoDono(unittest.TestCase):
         self.assertEqual(outbound.chamadas, [])
         self.assertEqual(len(hnd.chamadas), 1)
 
-    def test_o_aviso_ao_dono_tem_chave_propria(self) -> None:
+    def test_o_aviso_ao_dono_regista_se_antes_de_se_tentar(self) -> None:
         servidor = com_conversa()
         hnd = HndEspiao()
         asyncio.run(monta(servidor, hnd=hnd).entregar(corpo(envelope_do_pagamento())))
-        self.assertEqual(
-            hnd.chamadas[0]["chave"], f"agr_vendedor:{EVENTO}:notificar_dono"
-        )
+        self.assertEqual(hnd.registados, [("agr_vendedor", EVENTO, "payment.confirmed")])
 
     def test_o_aviso_ao_dono_nunca_passa_pela_porta_do_cliente(self) -> None:
         outbound, hnd = OutboundEspiao(), HndEspiao()
         notif.Notificador(cliente=outbound, dono=hnd).ao_dono(
-            consumidor="agr_vendedor", event_id=EVENTO, tenant_id=TENANT,
-            motivo="stock.low",
+            bd=None, tenant_id=TENANT, tentativa=1
         )
         self.assertEqual(outbound.chamadas, [])
         self.assertEqual(len(hnd.chamadas), 1)
@@ -1460,7 +1458,7 @@ class TestCriterio7AvisoAoDono(unittest.TestCase):
 
         assinatura = inspect.signature(notif.PortaDeAvisoAoDono.avisar)
         self.assertEqual(
-            set(assinatura.parameters) - {"self"}, {"tenant_id", "motivo", "chave"}
+            set(assinatura.parameters) - {"self"}, {"bd", "tenant_id", "tentativa"}
         )
 
     def test_o_modulo_de_notificacao_tem_duas_portas_distintas(self) -> None:
@@ -2280,7 +2278,7 @@ class TestLigacaoDoConsumo(unittest.TestCase):
         from kamba_agr.eventos.consultas import SQL_CONVERSA_DO_CONTACTO
 
         cliente.executar("SELECT set_config('app.tenant_id', %s, %s)", (TENANT, True))
-        resultado = cliente.executar(SQL_CONVERSA_DO_CONTACTO, (TENANT, CONTACTO))
+        resultado = cliente.executar(SQL_CONVERSA_DO_CONTACTO, (TENANT, CONTACTO, None))
         self.assertEqual(resultado.linhas[0]["conversa"], CONVERSA)
 
 

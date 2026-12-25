@@ -46,6 +46,8 @@ class Mensagem:
 class _ComDuasPessoas(_ComConversaDoDono):
     """Uma transferencia um centimo acima do limiar, e as duas conversas com a janela aberta."""
 
+    incompletos = False
+
     def setUp(self) -> None:
         super().setUp()
         self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR - 1)
@@ -85,7 +87,7 @@ class _ComDuasPessoas(_ComConversaDoDono):
             )
         return sp.confirmar_pelo_dono(
             self.app, self.tenant, self.dono, pendente, f"wamid.{uuid.uuid4().hex}", valor, self.agora,
-            numerario_ligado=True,
+            numerario_ligado=True, incompletos=self.incompletos,
         )
 
     def primeira(self) -> pm.Confirmacao:
@@ -97,7 +99,9 @@ class _ComDuasPessoas(_ComConversaDoDono):
         if contacto not in self.conversas:
             self.conversas[contacto] = self.conversa(contacto)
         mensagem = Mensagem(self.tenant, contacto, self.conversas[contacto], msg or f"wamid.{uuid.uuid4().hex}")
-        return sp.tratar(ligacao or self.app, mensagem, texto, self.agora, numerario_ligado=True)
+        return sp.tratar(
+            ligacao or self.app, mensagem, texto, self.agora, numerario_ligado=True, incompletos=self.incompletos
+        )
 
     def estado(self, cobranca: str | None = None) -> str:
         self.semente.execute(
@@ -162,6 +166,20 @@ class TestASegundaPessoaConfirma(_ComDuasPessoas):
             self.assertEqual((outra.decisao, outra.segunda), ("exige_segunda", sp.AVISADA))
         self.assertEqual(self.estado(), "pendente_confirmacao")
         self.assertEqual(self.dito(self.segundo, sp.PEDIDO_A_SEGUNDA), 1, "um aviso por dia")
+        self.assertTrue(self.escreve(f"{self.numero} {KZ}"))
+        self.assertEqual(self.estado(), "paga")
+
+    def test_com_os_incompletos_o_dono_corrige_o_valor_que_escreveu_a_mais(self) -> None:
+        """KAM-403. Sem isto, a segunda pessoa so fechava o pedido repetindo o engano dele."""
+        self.incompletos = True
+        self._declarar("wamid.paguei")
+        self.assertEqual(self.dono_confirma(VALOR + 100).decisao, "rejeita")
+        self.assertEqual(self.dono_confirma(VALOR + 100).segunda, sp.AVISADA)
+        self.assertTrue(self.escreve(f"{self.numero} {KZ}"))
+        self.assertEqual(self.estado(), "pendente_confirmacao", "o valor dela nao e o que ele disse")
+        self.assertEqual(self.dono_confirma().segunda, sp.AVISADA)
+        self.assertEqual(self.dono_confirma().decisao, "exige_segunda", "repetir continua a nao confirmar")
+        self.assertEqual(self.estado(), "pendente_confirmacao")
         self.assertTrue(self.escreve(f"{self.numero} {KZ}"))
         self.assertEqual(self.estado(), "paga")
 

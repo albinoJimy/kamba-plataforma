@@ -390,6 +390,32 @@ groups:
           resumo: Ninguem esta a ler a fila de mortos; um pagamento ou uma resposta parados nao davam alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/evento-na-fila-de-mortos.md
 
+      # ---------------------------------- pagamentos retidos por um limite (KAM-433)
+      #
+      # O dono leu que a KAMBA verifica, e a encomenda fica por pagar ate alguem decidir. A idade
+      # vem da base e nao do `for`, que recomecava em cada instalacao. As 4 h sao *proposta*.
+      - alert: pagamento_retido_por_decidir
+        expr: 'max(manual_retido_age_seconds) > 14400'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: Um pagamento retido por um limite espera ha mais de 4 h que a operacao o liberte ou recuse.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+
+      # A serie falta quando a leitura falha ou o `onboarding-lote` esta em baixo.
+      - alert: pagamentos_retidos_por_ler
+        expr: 'absent(manual_retido_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: Ninguem esta a ler os pagamentos retidos; um parado nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o

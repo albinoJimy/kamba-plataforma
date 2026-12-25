@@ -9,7 +9,7 @@ dele: em `staging`, a 2026-12-25, um evento de sete horas antes entrou na fila d
 minuto depois da revisao `0120`.
 
 As linhas que ja existem ficam em `-infinity`: o que a fila perdeu antes desta revisao
-continua a repor-se. Menos as das revisoes `0120` e `0123`, que podem ter nascido segundos
+continua a repor-se. Menos as das revisoes `0120`, `0123`, `0126` e `0128`, que podem ter nascido segundos
 antes, na mesma instalacao: valem a partir desta. **Ao juntar um lote, as subscricoes que ele
 traz antes desta revisao entram na lista.** As novas valem a partir de quando se escrevem, com **um minuto** de
 folga (*proposta*): um evento cuja transaccao abriu antes da migracao e fechou durante ela tem
@@ -21,8 +21,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0126"
-down_revision = "0125"
+revision = "0131"
+down_revision = "0130"
 branch_labels = None
 depends_on = None
 # So acrescenta uma coluna com valor por omissao: a versao anterior nao a le.
@@ -31,7 +31,8 @@ fase = "expand"
 
 #: As que podem nascer na mesma instalacao que esta revisao.
 RECENTES = (
-    "'order.exception', 'order.preparation_changed', 'conversation.mode_changed', 'conversation.notice_held'"
+    "'order.exception', 'order.preparation_changed', 'conversation.mode_changed', 'conversation.notice_held', "
+    "'order.created', 'payment.not_completed'"
 )
 
 

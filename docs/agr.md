@@ -1334,7 +1334,7 @@ um preço sem moeda nem «preço» («só 5000») passa. Mudar a política de co
 
 **A revisão final e o pedido refeito (KAM-398, atrás de `KAMBA_REVISAO_DA_ENCOMENDA`, desligada; só vale com o de várias linhas).** O
 resumo passa a dizer o subtotal e a taxa, onde se levanta ou entrega, o prazo para pagar de cada meio e que se pode desistir sem
-custos enquanto não se paga. O prazo e os valores são *facts* do COM (`tls/condicoes.py`); com a confirmação do dono por fazer, o prazo
+custos enquanto não se paga. Numa entrega que a loja deixa pagar em numerário, pede que se avise antes (KAM-480). O prazo e os valores são *facts* do COM (`tls/condicoes.py`); com a confirmação do dono por fazer, o prazo
 não se diz.
 
 - **«Alterar»** substitui «Mudar carrinho» neste resumo e abre uma lista: a entrega (KAM-395), o ponto de levantamento, o carrinho e o colega. Só
@@ -1366,7 +1366,7 @@ toque encomenda. Quem já respondeu não volta a ser perguntado, a não ser pela
   escrito no mesmo lote já não se pergunta. O que não se usou diz-se.
 - **O que chega tarde**, passada a hora ou já noutro assunto, só se guarda se não puder ser outra coisa (`_inequivoca`): um nome de
   duas palavras que comece por um da lista, um NIF, um email, um telefone. Nunca fica na conversa.
-- **Quem recusa o nome, o número ou um NIF exigido** fica a saber que nada foi encomendado, e pode escrever ou falar com um colega. O
+- **Quem recusa o nome, o número ou um NIF exigido** fica a saber que o pedido ainda não ficou registado, e pode escrever ou falar com um colega. O
   carrinho fica.
 - **O COM em baixo** não avança nem encomenda: diz-se que não se guardou e pede-se a resposta outra vez.
 - **«Apaguem os meus dados»** pergunta primeiro, com dois botões. O «sim» regista o pedido de eliminação do titular e apaga já a ficha.
@@ -1385,7 +1385,8 @@ passo é decide-o o `vendedor/estado_da_venda.py`, sem mudar nenhum nó nem nenh
 - **Depois da encomenda, só um artigo mostrado ou escolhido começa outra venda.** «Quero pagar» e «tem garantia?» não.
 - **Uma falha a gravar não chega ao cliente**: a resposta já saiu, fica o passo anterior e regista-se `estado_da_venda`. A escrita tem
   dois segundos, e a que perde o prazo não se grava por cima do turno seguinte.
-- **Um passo novo** é uma linha no `PASSO_DO_AVISO`, ou um ramo na função se é a encomenda que o diz.
+- **Um passo novo** é uma linha no `PASSO_DO_AVISO`, ou um ramo na função se é a encomenda que o diz. A entrega
+  (KAM-395) lê-se do que falta na escolha do carrinho, porque perguntar a modalidade ou a zona não traz aviso.
 
 **Limites:** quem pesquisa com o carrinho aberto lê-se como quem pesquisa, e o carrinho continua no estado do grafo; dois contactos que
 se fundem ficam com o passo da conversa que sobra, até ao turno seguinte; a vertical de Serviços e o dono não escrevem.
@@ -1508,7 +1509,7 @@ A mudança vai por uma porta das `Dependencias` (`meios_da_encomenda.py`) e não
 a chama, e o COM confere o contacto. **Antes de ligar a flag num ambiente, contam-se as lojas sem nenhum meio activo**: deixam
 de registar encomendas, e o cliente fica com o botão do colega.
 
-**Limites:** o aviso ao dono de que falta um meio é o do painel, até ao KAM-434. O pedido directo ao Multicaixa Express, sem
+**Limites:** o aviso ao dono de que falta um meio é o do painel. O pedido directo ao Multicaixa Express, sem
 referência, é do KAM-405. Um carrinho aberto antes de a flag ligar encomenda sem perguntar o meio, e
 cobra-se pela regra antiga; dura o que durar o carrinho.
 
@@ -1536,6 +1537,44 @@ consulta do pedido ainda o mostra por pagar, e o «Mudar pagamento» recusa. A p
 numerário, muda também com a flag desligada. **Ligar a flag expira de uma vez as cobranças antigas da conta manual**, cem por
 loja e por minuto: contam-se antes.
 
+**O pagamento que não fecha à primeira (KAM-403, atrás de `KAMBA_PAGAMENTOS_INCOMPLETOS`, desligada; a mesma no `pay`, e só com a
+`KAMBA_NUMERARIO`).** Vale nos dois meios da conta manual. Quem decide é a base (`platform.pagamento_manual_receber` e as vizinhas,
+dicionário §3.117); quem diz em que ponto está é a `platform.cobranca_situacao`, que o COM lê:
+
+- **O dono pode dizer «não recebi»**, sozinho se só há um pagamento à espera, ou com o número do pedido
+  (`tls/pagamentos_incompletos.py`). «Ainda não recebi» não recusa nada. A cobrança volta a por pagar e o cliente sabe.
+- **Um valor diferente, dito uma vez, é engano; dito outra vez, é verdade.** Abaixo do que falta fica em parte; acima, paga e abre
+  um caso de devolução do que sobra (KAM-404). O valor da última parte, escrito outra vez sem o cliente dizer que pagou, também se
+  repete: pode ser o dono a insistir, e não a segunda metade. O dono nunca ouve o total nem o que falta: o valor que escreve é a prova de que o viu.
+- **A loja que não responde em 23 horas** devolve a cobrança a por pagar. São 23 e não 24 porque a janela do WhatsApp do cliente
+  fecha às 24, e o aviso ainda tem de sair. A loja que responda tarde ainda pode dizer o valor, ou que não recebeu.
+- **O cliente recebe um aviso com o que pode fazer** (`payment.not_completed`, `pagamento_por_concluir.py`): «Tentar outra vez»
+  e «Outro meio» num recusado, «Pagar o que falta» num parcial, «Já paguei» quando a loja não respondeu, e sempre o colega. Os
+  números são os da leitura no COM, e um aviso que já não é verdade não sai. «Outro meio» só com outro activo, e nunca depois de a
+  loja ter recebido uma parte.
+- **Com a conversa num colega, no dono ou em pausa, o aviso fica guardado** (KAM-475) e sai na volta, se ainda for verdade. É um
+  assunto à parte, como a referência: um «em preparação» do mesmo pedido não o cala, porque nenhum outro diz quanto falta.
+- **Quem pergunta pelo pedido ouve o mesmo**, com os mesmos botões; antes de o cliente dizer que pagou, ouve que o escreva,
+  e depois que o pagamento está em processamento (R-165). Num pedido que expirou não há «Tentar outra vez»: há o «Refazer pedido», e se a loja já tinha recebido
+  uma parte diz-se que a vai devolver. «Já paguei» nesse pedido fica registado, com o colega ao lado, em vez de propor outra compra.
+
+**Limites:** o aviso só sai com a janela aberta, porque não há *template* para ele; fechada, o cliente fica «por avisar» no painel
+e o evento na fila de mortos, com alerta. É o caso provável de uma parte recebida em numerário dias depois do pedido. Um valor acima do
+dobro do total nunca se aceita. Dois recebimentos em parte seguidos podem dar dois avisos iguais, com os números do segundo. O dono
+não anula uma parte que registou: trata-a com o cliente, e uma linha do extracto do banco igual a essa parte não se associa a ela
+(KAM-404). Um pagamento à espera da segunda pessoa, ou retido por um tecto, não tem prazo (KAM-433). «Quanto falta?» sem falar do
+pedido segue para o catálogo. O pagamento em parte por referência é do KAM-405.
+
+**Antes de desligar a flag**, concluir os pagamentos que só estas funções sabem fechar. A descida da migração recusa enquanto os houver:
+
+```sql
+SELECT c.tenant_id, c.order_id, c.estado FROM platform.payment_charges c
+ WHERE c.provider = 'manual' AND c.estado IN ('emitida', 'pendente_confirmacao')
+   AND EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.fase = 'confirmacao')
+   AND (EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.decisao = 'parcial')
+        OR NOT EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.charge_id = c.id AND m.fase = 'declaracao_cliente'));
+```
+
 **A segunda pessoa (KAM-433, atrás de `KAMBA_SEGUNDA_PESSOA`, desligada; liga-se com a `COM_SEGUNDA_PESSOA` do `com`).** Acima do
 limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`):
 
@@ -1554,8 +1593,17 @@ limiar das duas pessoas, o dono confirma e falta outra (`tls/segunda_pessoa.py`)
 
 **Limites:** com a conversa dela entregue a um colega, a segunda pessoa não consegue confirmar, e o dono ouve-o. O cliente não é
 avisado de um valor recusado. Numa transferência, um valor errado da segunda pessoa fecha a ronda, como o do dono: o cliente volta a dizer que
-pagou e o dono a confirmar. Não há lembrete por relógio a quem não responde. Quem regista a segunda pessoa em produção, a retirada
-dela e a libertação dos retidos são a parte seguinte do ticket.
+pagou e o dono a confirmar. Não há lembrete por relógio a quem não responde.
+
+**Um pagamento retido por um limite (`tls/retidos.py`, atrás da mesma flag).** Quem o liberta ou recusa é a operação da KAMBÁ, pela
+`db/retidos.py` (revisão `0129`). O dono ouve o que se decidiu quando escreve à loja, uma vez, e só se entretanto nada mudou na
+cobrança. Libertado acima do limiar, o pedido à segunda pessoa sai nessa altura. O cliente de um pagamento recusado ouve o aviso do
+`pagamento_por_concluir.py`, com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada.
+
+**O registo dela (`tls/registo_da_segunda.py`, atrás da mesma flag).** O dono pede um código no painel e a pessoa escreve «EQUIPA
+<código>» à loja, do telefone que vai confirmar. A mensagem nunca chega ao modelo, certa ou errada. O dono é avisado, e só 72 horas
+**depois desse aviso** o lote do onboarding a regista, se o aviso saiu mesmo. Com a janela do dono fechada, o aviso sai quando ele escrever, e a espera só
+começa aí. O AGR nunca escreve na `payment_confirmers`: chama funções que mudam o estado do pedido (revisão `0127`).
 
 **A preparação da encomenda (KAM-406).** Sem flag no AGR: só há preparação quando o COM a tem ligada (`COM_PREPARACAO`), e a
 leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tls/preparacao.py`):
@@ -1600,7 +1648,36 @@ desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `regis
 - **Uma rede, no lote:** um aviso parado há mais de quinze minutos (*proposta*) volta a acordar o AGR, com a conversa em `bot` ou
   num colega que ainda não recebeu a nota. Ao fim de sete dias (*proposta*) desiste, e o painel continua a mostrá-lo.
 
+**Os pedidos que expiram (KAM-477)** guardam-se também com a conversa em `bot`. O primeiro espera um minuto pelos outros do mesmo
+cliente, e saem todos numa mensagem com os números; de dia, quem os acorda é o próprio `conversation.notice_held`, que se adia. Das
+20:00 às 08:00 de Luanda não sai nenhum: o `sai_apos` fica nas 08:00, e acorda-os a volta das passagens do lote, que corre de quinze
+em quinze minutos. Se a janela de 24 horas fechar entretanto, ficam `por_avisar`. O `junto_a` liga os que foram na mesma mensagem,
+para voltarem todos se o guarda do envio a calar. A chave da mensagem é a do mais antigo: um pedido que expire entre uma tentativa e a
+seguinte não a muda. Um aviso anterior do mesmo pedido espera com o expirado, que o substitui; um mais novo, como o pago, sai logo.
+
+**Um contacto sem conversa (KAM-478)** não tem por onde ser avisado. O aviso consome-se à primeira e fica `por_avisar`, com o motivo
+`sem_conversa`, em vez de se repetir até à fila de mortos. Só se o contacto for da loja do envelope, e não se tiver fundido
+noutro: esses continuam a levantar.
+
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
+
+**Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
+pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):
+
+- **O modo da conversa do cliente não decide nada.** Só contam a conversa do dono e a janela dele.
+- **Cada aviso grava-se antes de se tentar**, na `platform.held_notices` do KAM-475, com `destinatario = 'dono'` e a chave do
+  evento. Um processo que morra a meio retoma do registo, e o mesmo evento duas vezes é uma linha só.
+- **Uma mensagem leva tudo o que está por dar.** Se o dono está a responder a um cliente, ou se já saiu outro aviso há menos de
+  cinco minutos (*proposta*), a entrega do evento adia-se e juntam-se. À quarta tentativa sai com o que houver.
+- **Com a janela de 24 h fechada nada sai**, nem por *template* (KAM-118, KAM-368). A linha fica `guardado`, vê-se na página das
+  encomendas do painel, e sai quando o dono escrever ao assistente.
+- **O texto faz-se ao sair, com o estado desse momento.** Uma encomenda cancelada entretanto diz que o foi; um artigo reposto
+  cala-se. Não leva o nome nem o contacto do cliente.
+- **O dono não ouve falar de um pagamento que ele próprio confirmou.**
+- **Um envio de que não se sabe se chegou não se repete**: fica `por_avisar`, e o painel mostra-o durante sete dias.
+
+**Limites:** o dono que tenha a conversa com um colega só os recebe quando ela voltar ao assistente e ele escrever. Um aviso que a
+Meta aceitou e depois não entregou conta como dado.
 
 Os outros dois: um `cancelar` **escrito** deixava o carrinho de pé — o
 cancelamento entrava só pelo botão, e o botão que fica no ecrã do WhatsApp
@@ -2139,7 +2216,7 @@ volta dava chave nova, e com ela uma mensagem nova.
 | Porta | Por omissão | Credor |
 |---|---|---|
 | Outbound (janela/*template*) | devolve `sem_template`: não envia, alerta, e **a entrega vai para a DLQ** | KAM-015, e o catálogo de *templates* é KAM-024 |
-| HND (dono e agente) | não faz nada; a decisão de canal é o que este ticket entrega | KAM-019, KAM-115 |
+| Aviso ao dono | não faz nada nem conta nada, com a `KAMBA_AVISOS_AO_DONO` desligada; ligada, é o `eventos/ao_dono.py` (KAM-434) | — |
 | `(agregado) -> contact_id` | **levanta** | KAM-041 (`order`), KAM-047 (`booking`) |
 | `order_id -> marcação confirmada` (`PortaDeMarcacao`, KAM-184) | **levanta** | o caminho entre o AGR e o módulo `servicos`, que **não tem ticket** — ver o `tls/servicos.py`, onde a mesma lacuna está escrita para os executores das cinco *tools* |
 
@@ -2761,6 +2838,10 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.52 | 2026-12-24 | KAM-475 | §7-F: os avisos ao cliente que nascem com a conversa num colega, no dono ou em pausa guardam-se e saem na volta |
 | 1.53 | 2026-12-24 | KAM-416 | §7-F: em que ponto está a venda, guardado no fim de cada turno e lido por uma função, atrás de flag desligada |
 | 1.54 | 2026-12-24 | KAM-388 | §7-F: os botões do artigo escolhido e a ficha do produto, atrás de flag desligada |
-| 1.55 | 2026-12-25 | KAM-481 | §7-F: uma mensagem do cliente sem texto pede que se escreva, em vez de repetir a frase do turno anterior |
-| 1.56 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
-| 1.57 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
+| 1.55 | 2026-12-24 | KAM-434 | §7-F: os avisos ao dono da encomenda nova, do pagamento e do stock baixo, gravados antes de sair e juntos quando chegam seguidos, atrás de flag desligada |
+| 1.56 | 2026-12-24 | KAM-433 | §7-F: o registo da segunda pessoa por código, com aviso ao dono e 72 horas de espera, atrás da mesma flag |
+| 1.57 | 2026-12-25 | KAM-433 | §7-F: o dono ouve o que a KAMBÁ decidiu de um pagamento retido, quando escreve à loja, atrás da mesma flag |
+| 1.58 | 2026-12-25 | KAM-481 | §7-F: uma mensagem do cliente sem texto pede que se escreva, em vez de repetir a frase do turno anterior |
+| 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
+| 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
+| 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |

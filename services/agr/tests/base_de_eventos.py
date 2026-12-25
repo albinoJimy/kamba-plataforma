@@ -35,6 +35,7 @@ mais nada), e nao tem indices parciais. A prova de que o SQL **corre** e da
 
 from __future__ import annotations
 
+import math
 import threading
 from dataclasses import dataclass, field
 from typing import Any
@@ -51,6 +52,7 @@ _DOS_GUARDADOS = tuple(
     for sql in (
         guardados.SQL_GUARDAR, guardados.SQL_EMITIR_GUARDADO, guardados.SQL_GUARDADOS, guardados.SQL_MUDAR,
         guardados.SQL_SUBSTITUIR, guardados.SQL_ANOTAR, guardados.SQL_MENSAGEM_POR_RESPONDER,
+        guardados.SQL_SEM_CONVERSA, guardados.SQL_JUNTAR, guardados.SQL_ESPERAR,
         guardados.SQL_SUPRESSOES,
     )
 )
@@ -91,6 +93,10 @@ class Servidor:
     arquivo: dict[str, dict] = field(default_factory=dict)
     #: A `platform.held_notices` (KAM-475): `(tenant_id, consumer, event_id) -> linha`.
     guardados: dict[tuple[str, str, str], dict] = field(default_factory=dict)
+    #: Os contactos que existem sem conversa (KAM-478): `(tenant_id, contact_id)`.
+    contactos: set[tuple[str, str]] = field(default_factory=set)
+    #: O `now()` da base, para o `sai_apos` (KAM-477). O mesmo instante do relogio dos ensaios.
+    agora: float = 1_793_000_000.0
     #: Os `conversation.notice_held` emitidos, pelos argumentos.
     emitidos: list[tuple] = field(default_factory=list)
     #: A ultima mensagem do cliente e recente e sem resposta do assistente (KAM-475).
@@ -227,7 +233,7 @@ class CursorFalso:
             and linha.tenant_id == tenant_id
             and linha.contact_id == contact_id
         ]
-        candidatas.sort(key=lambda l: (-(l.last_inbound_at or -1e18), l.id))
+        candidatas.sort(key=lambda l: (l.id != parametros[2], -(l.last_inbound_at or -1e18), l.id))
         colunas = [("conversa",), ("modo",), ("handoff_a_espera",), ("resposta_por_entregar",), ("janela_fechada",)]
         if not candidatas:
             self._uma_linha(colunas, [])
@@ -247,7 +253,7 @@ class CursorFalso:
         )
 
     def _dos_guardados(self, texto: str, p: tuple) -> None:
-        """As oito instrucoes do `guardados.py`, com a RLS por `app.tenant_id`."""
+        """As instrucoes do `guardados.py`, com a RLS por `app.tenant_id`."""
         servidor, ligacao = self._ligacao.servidor, self._ligacao
         ligacao.antes_de_mexer()
         minhas = {k: l for k, l in servidor.guardados.items() if k[0] == ligacao.tenant}
@@ -260,7 +266,7 @@ class CursorFalso:
                 {"tipo": p[3], "order_id": p[4], "contact_id": p[5], "conversation_id": p[6],
                  "supressoes": 0, "ordem": len(servidor.guardados)},
             )
-            linha.update(estado=p[7], motivo=p[8], nota=False)
+            linha.update(estado=p[7], motivo=p[8], sai_apos=p[9], junto_a=None, nota=False)
         elif texto == guardados.SQL_EMITIR_GUARDADO.strip():
             servidor.emitidos.append(p)
             self._uma_linha([("evt_emitir",)], [("emitido",)])
@@ -271,13 +277,35 @@ class CursorFalso:
                 if (k[1], l["conversation_id"], l["estado"]) == (p[1], p[2], guardados.GUARDADO)
             )
             self._uma_linha(
-                [("event_id",)] * 5,
-                [(e, l["tipo"], l["order_id"], l["supressoes"], l["nota"]) for _, e, l in achadas],
+                [("event_id",)] * 6,
+                [
+                    (e, l["tipo"], l["order_id"], l["supressoes"], l["nota"],
+                     None if l["sai_apos"] is None else math.ceil(l["sai_apos"].timestamp() - servidor.agora))
+                    for _, e, l in achadas
+                ],
             )
         elif texto == guardados.SQL_MUDAR.strip():
             linha = minhas.get((str(p[2]), str(p[3]), str(p[4])))
             if linha is not None and linha["estado"] != p[5]:
                 linha.update(estado=p[0], motivo=p[1])
+        elif texto == guardados.SQL_SEM_CONVERSA.strip():
+            self.description = None
+            if (str(p[4]), str(p[5])) in servidor.contactos and str(p[4]) == ligacao.tenant:
+                servidor.guardados[(str(p[4]), str(p[0]), str(p[1]))] = {
+                    "tipo": p[2], "order_id": p[3], "contact_id": p[5], "conversation_id": None, "supressoes": 0,
+                    "ordem": len(servidor.guardados), "nota": False, "sai_apos": None, "junto_a": None,
+                    "estado": guardados.POR_AVISAR, "motivo": guardados.MOTIVO_SEM_CONVERSA,
+                }
+                self.rowcount = 1
+        elif texto == guardados.SQL_JUNTAR.strip():
+            linha = minhas.get((str(p[2]), str(p[3]), str(p[4])))
+            if linha is not None and linha["estado"] == guardados.GUARDADO:
+                linha.update(estado=guardados.ENVIADO, motivo=p[0], junto_a=p[1])
+        elif texto == guardados.SQL_ESPERAR.strip():
+            for evento in p[3]:
+                linha = minhas.get((str(p[1]), str(p[2]), evento))
+                if linha is not None and linha["estado"] == guardados.GUARDADO:
+                    linha.update(sai_apos=p[0], motivo=guardados.MOTIVO_DE_NOITE)
         elif texto == guardados.SQL_SUBSTITUIR.strip():
             for k, l in minhas.items():
                 if (
@@ -432,13 +460,24 @@ class OutboundEspiao:
 
 
 class HndEspiao:
-    """O HND. **Nunca** devia receber nada que seja do caminho do cliente."""
+    """A porta do dono. **Nunca** devia receber nada que seja do caminho do cliente.
 
-    def __init__(self) -> None:
+    `resposta` e o que a porta devolve; uma excepcao levanta-se (o `Adiar` de juntar avisos).
+    """
+
+    def __init__(self, resposta: tuple[str, int] | Exception = ("dono", 1)) -> None:
+        self.resposta = resposta
+        self.registados: list[tuple[str, str, str]] = []
         self.chamadas: list[dict[str, Any]] = []
 
-    def avisar(self, *, tenant_id: str, motivo: str, chave: str) -> None:
-        self.chamadas.append({"tenant_id": tenant_id, "motivo": motivo, "chave": chave})
+    def guardar(self, *, consumidor: str, envelope) -> None:
+        self.registados.append((consumidor, envelope.id, envelope.tipo))
+
+    def avisar(self, *, bd: Any, tenant_id: str, tentativa: int) -> tuple[str, int]:
+        self.chamadas.append({"tenant_id": tenant_id, "tentativa": tentativa})
+        if isinstance(self.resposta, Exception):
+            raise self.resposta
+        return self.resposta
 
 
 class NotaEspia:

@@ -573,6 +573,10 @@ export const clientePorAvisar = (o: string): string => `(NOT (${o}.estado IN ('e
                     SELECT 1 FROM platform.order_missing_items m
                      WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL))))`;
 
+/** Em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada (KAM-401). */
+export const contactoAntesDePaga = (o: string): string => `(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'
+           AND EXISTS (SELECT 1 FROM platform.order_preparations p WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id))`;
+
 /**
  * A `OrderView` do §3.2, para o método `getOrder` da porta.
  *
@@ -587,6 +591,7 @@ export const SQL_VISTA = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          ${contactoVigente("orders_mirror")} AS contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
          entrega_zona_nome, entrega_minor,
+         ${contactoAntesDePaga("orders_mirror")} AS contacto_antes_de_paga,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
@@ -603,6 +608,7 @@ export const SQL_VISTA_POR_NUMERO = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          ${contactoVigente("orders_mirror")} AS contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
          entrega_zona_nome, entrega_minor,
+         ${contactoAntesDePaga("orders_mirror")} AS contacto_antes_de_paga,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
@@ -655,6 +661,9 @@ export const SQL_VISTA_POR_NUMERO = `
  *
  * ## O prazo de pagamento já passou? (KAM-471)
  *
+ * A `situacao` e os três números dela são da última cobrança (KAM-403), e só enquanto a
+ * encomenda não está paga.
+ *
  * A `cobranca_vencida` olha para a última cobrança, e só com a encomenda por pagar. Em
  * numerário é sempre falsa: paga-se ao levantar ou ao receber. Conta a cobrança (`cod`) e a
  * escolha do cliente, que pode já ter mudado sem a cobrança a ter seguido.
@@ -677,8 +686,19 @@ export const SQL_LISTAR = `
          ), false) AS cobranca_vencida,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
-         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
+         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
+         s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate
     FROM platform.orders_mirror
+    LEFT JOIN LATERAL (
+      SELECT x.situacao, x.recebido_minor, x.falta_minor, x.tentar_ate
+        FROM (SELECT p.id
+                FROM platform.payment_charges p
+               WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id
+               ORDER BY p.tentativa DESC
+               LIMIT 1) u
+       CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x
+       WHERE orders_mirror.estado IN ('criada', 'aguarda_pagamento', 'expirada')
+    ) s ON true
    WHERE tenant_id = $1
      AND deleted_at IS NULL
      AND estado = COALESCE($2::text, estado)

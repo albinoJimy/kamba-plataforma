@@ -448,6 +448,18 @@ class PayloadPaymentManualConfirmedV2(TypedDict):
     autenticacao: dict[str, object]
 
 
+class PayloadPaymentNotCompleted(TypedDict):
+    """Payload de `payment.not_completed` v1."""
+    order_id: str
+    desfecho: str
+
+
+class PayloadPaymentNotCompletedV2(TypedDict):
+    """Payload de `payment.not_completed` v2."""
+    order_id: str
+    desfecho: str
+
+
 class PayloadPaymentReferenceFailed(TypedDict):
     """Payload de `payment.reference_failed` v1."""
     order_id: str
@@ -1146,6 +1158,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['autenticacao', 'currency', 'order_id', 'valor_minor'],
                 "permitidos": ['autenticacao', 'currency', 'order_id', 'valor_minor'],
+            },
+        },
+    },
+    "payment.not_completed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['desfecho', 'order_id'],
+                "permitidos": ['desfecho', 'order_id'],
+            },
+            2: {
+                "obrigatorios": ['desfecho', 'order_id'],
+                "permitidos": ['desfecho', 'order_id'],
             },
         },
     },

@@ -38,7 +38,8 @@
  * `contacto.ts`.
  */
 
-import { eUuid, erro, exigirCtx, ok, type ResultadoFinal } from "../port/index.ts";
+import { pagamentoPorConcluir } from "../orders/listagem.ts";
+import { eUuid, erro, exigirCtx, ok, type PagamentoPorConcluir, type ResultadoFinal } from "../port/index.ts";
 import type { Leitura } from "../orders/cart.ts";
 import { contactoVigente } from "../orders/consultas.ts";
 
@@ -63,13 +64,23 @@ export const SQL_REFERENCIA_DA_ENCOMENDA = `
          (SELECT p.amount_minor FROM platform.payment_charges p
            WHERE p.tenant_id = o.tenant_id AND p.order_id = o.id AND p.estado = 'paga'
            ORDER BY p.tentativa DESC LIMIT 1) AS pago_minor, o.currency AS moeda,
-         a.manual_instrucoes AS instrucoes, o.numero_publico
+         a.manual_instrucoes AS instrucoes, o.numero_publico,
+         s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate
     FROM platform.orders_mirror o
     LEFT JOIN platform.payment_charges c
            ON c.tenant_id = o.tenant_id AND c.order_id = o.id
           AND c.estado = 'emitida' AND (c.referencia IS NOT NULL OR c.provider = 'manual')
     LEFT JOIN platform.payment_accounts a
            ON a.tenant_id = c.tenant_id AND a.id = c.account_id
+    LEFT JOIN LATERAL (
+      SELECT x.situacao, x.recebido_minor, x.falta_minor, x.tentar_ate
+        FROM (SELECT p.id
+                FROM platform.payment_charges p
+               WHERE p.tenant_id = o.tenant_id AND p.order_id = o.id
+               ORDER BY p.tentativa DESC
+               LIMIT 1) u
+       CROSS JOIN LATERAL platform.cobranca_situacao(u.id) x
+    ) s ON true
    WHERE o.tenant_id = $1 AND o.id = $2 AND o.deleted_at IS NULL
 `;
 
@@ -107,6 +118,11 @@ export interface ReferenciaDaEncomenda {
   readonly meioPagamento: string | null;
   /** O que se recebeu, da cobrança paga, para a confirmação ao cliente. `null` por pagar. */
   readonly pago: { readonly valorMinor: bigint; readonly currency: string } | null;
+  /**
+   * O que falta para o pagamento fechar (KAM-403): da **última** cobrança, também depois de
+   * expirada. `null` sem cobrança ou já paga.
+   */
+  readonly pagamento: PagamentoPorConcluir | null;
   /** O instante da leitura, na base: o `retrieved_at` dos *facts* no AGR. */
   readonly lidoEm: string;
 }
@@ -148,6 +164,7 @@ export function comoReferencia(linha: Readonly<Record<string, unknown>>): Refere
       linha["pago_minor"] === null || linha["pago_minor"] === undefined
         ? null
         : { valorMinor: BigInt(String(linha["pago_minor"])), currency: String(linha["moeda"]) },
+    pagamento: pagamentoPorConcluir(linha).pagamento ?? null,
     lidoEm: instante(linha["lido_em"]),
   };
 }

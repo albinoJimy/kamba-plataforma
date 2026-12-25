@@ -155,6 +155,8 @@ _DECLARADAS: Final = (
         textos=("qual_pagou", "um_de_cada_vez"),
     ),
     Pergunta("pedido_accoes", efeito=True),
+    # KAM-403. Tambem a escreve o aviso do pagamento que nao fechou (`eventos/handlers.py`).
+    Pergunta("pagamento_por_concluir", efeito=True),
     # KAM-398. Tambem a escreve o aviso de que o pedido expirou (`eventos/handlers.py`).
     Pergunta("refazer_pedido"),
     # KAM-406. Sai do aviso da loja (`tls/preparacao.py`) e da consulta do pedido.
@@ -275,6 +277,9 @@ _DO_ID: Final = {
     "pago:": "pedido_pago",
     "pagar:": "pedido_accoes",
     "refazer:": "refazer_pedido",
+    "tentar:": "pagamento_por_concluir",
+    "resto:": "pagamento_por_concluir",
+    "outro:": "pagamento_por_concluir",
     "falta:": "artigo_em_falta",
 }
 

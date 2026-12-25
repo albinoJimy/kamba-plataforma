@@ -139,7 +139,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 
 | Evento (v1) | Produtor | Consumidores | Agregado | PII | Fase |
 |---|---|---|---|---|---|
-| `order.created` | COM (tool `criar_pedido`, idempotente) | PAY (emitir referência), DAT. O COM reserva o stock na transacção que o emite, e não ao lê-lo | order | P1 | P |
+| `order.created` | COM (tool `criar_pedido`, idempotente) | PAY (emitir referência), AGR (avisa o dono; KAM-434), DAT. O COM reserva o stock na transacção que o emite, e não ao lê-lo | order | P1 | P |
 | `order.payment_method_changed` | COM (o cliente muda o meio de pagamento; KAM-400) | PAY (anula a primeira cobrança e emite a segunda), DAT | order | P1 | P |
 | `order.paid` | COM, ao consumir `payment.confirmed` ou `payment.manual_confirmed` | AGR (avisa cliente e dono), REP (agenda review), DAT, GEO† (C) | order | P1 | P |
 | `order.expired` / `order.cancelled` | COM (scheduler de TTL 24–72 h / acção) | COM/stock (libertar), AGR, DAT | order | P1 | P |
@@ -152,6 +152,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | `payment.manual_confirmed` | PAY (`ManualProvider`; confirmação humana auditada, limite de valor) | COM†, **AGR**, DAT (contado à parte) | order | P0 | P |
 | `payment.failed` / `payment.expired` | PAY (valor ou referência divergente / TTL) | HND (humano), COM†, DAT | order | P0 | P |
 | `payment.reference_failed` | PAY (recusa definitiva da referência no `order.created`: sem conta, tecto; ou a falha técnica que o leva à DLQ; KAM-343) | AGR (avisa o cliente), DAT | order | P0 | P |
+| `payment.not_completed` | PAY e AGR, pelas funções da conta manual (a loja recusou, recebeu uma parte, ou não respondeu em 23 h; KAM-403) | AGR (avisa o cliente), DAT | order | P0 | P |
 | `billing.cycle_paid` | PAY (projecção do ledger: a cobrança do ciclo da assinatura fica `paga`, por evento autenticado ou por confirmação de ops com dupla aprovação; KAM-059) | régua de cobrança (KAM-058), DAT | billing_cycle | P0 | P |
 | `quote.requested` | AGR (pedido de orçamento de um produto `sob_consulta`, na transacção da `quote_requests`; um pedido repetido em dez minutos não emite; KAM-123) | DAT; o aviso ao dono é o credor KAM-220 | quote | P0 | P |
 | `quote.sent` | AGR (proposta enviada ao cliente depois do botão do dono, ou libertada quando a janela abre; KAM-123) | DAT | quote | P0 | P |

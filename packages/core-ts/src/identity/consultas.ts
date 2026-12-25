@@ -220,6 +220,11 @@ export const MORADA_DA_ENCOMENDA =
   "SELECT bairro_enc, referencia_enc, pin_enc, dek_id FROM platform.delivery_addresses " +
   "WHERE tenant_id = $1 AND contact_id = $2 AND order_id = $3 AND expira_at > now()";
 
+/** A morada em recolha do contacto, dentro do prazo: a que vai na encomenda que ele confirmar. */
+export const MORADA_POR_USAR =
+  "SELECT bairro_enc, referencia_enc, pin_enc, dek_id FROM platform.delivery_addresses " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND order_id IS NULL AND expira_at > now()";
+
 export const MOVER_MORADAS =
   "UPDATE platform.delivery_addresses SET contact_id = $3 " +
   "WHERE tenant_id = $1 AND contact_id = $2";
@@ -346,4 +351,5 @@ export const TODAS: Readonly<Record<string, string>> = {
   REFERENCIA_EM_RECOLHA,
   JUNTAR_PIN,
   MORADA_DA_ENCOMENDA,
+  MORADA_POR_USAR,
 };

@@ -4,7 +4,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
 
 1. as flags estao no COM e em cada Pod do AGR;
 2. sem segunda pessoa, uma compra acima do limiar recusa-se antes de haver encomenda;
-3. com ela, a mesma compra fica registada em numerario;
+3. ela regista-se como a loja a regista: um codigo escrito no WhatsApp, o aviso ao dono, e o lote. Com ela, a mesma compra fica registada em numerario;
 4. o dono confirma: o pedido **nao** fica pago, e a segunda pessoa recebe o pedido, sem o valor;
 5. ela escreve um valor errado e nada muda; escreve o certo, e so entao esta pago. O cliente recebe o aviso.
 
@@ -13,7 +13,7 @@ meia hora, e depois confere que o dono recebeu o desfecho. Sem ela, a confirmaca
 WhatsApp dele chama, com o confirmador da loja de ensaio.
 
 **Limites.** A segunda pessoa e um numero ficticio: o que escreve entra pelo webhook, e o que ouve so se ve ser escrito,
-porque a Meta recusa o numero. Quem a regista aqui e o administrador da base, e nao a via da loja, que ainda nao existe.
+porque a Meta recusa o numero. O pedido do codigo escreve-se na base, e nao no painel; as 72 h encurtam-se, tambem na base.
 
 **O que muda em `staging`.** A definicao do numerario volta ao que era, numa versao nova, e a segunda pessoa deixa de o
 ser. Ficam **uma encomenda sintetica** paga do `stg-carregador` e os dois contactos: a base nao deixa apaga-los. Se
@@ -61,12 +61,60 @@ def segundas_pessoas():
                   "AND pode_segunda_aprovacao AND papel <> 'dono';" % TENANT) or 0)
 
 
+def pedido_de_registo():
+    linhas = sql("/*q:pedido*/ SELECT id, estado, coalesce(contact_id::text, ''), "
+                 "coalesce(round(extract(epoch FROM prazo - now()) / 3600)::text, '') "
+                 "FROM platform.payment_confirmer_requests WHERE tenant_id = '%s' ORDER BY criado_at DESC LIMIT 1;" % TENANT)
+    return linhas[0] if linhas else None
+
+
+def largar_o_registo(pedido):
+    """So o desta medicao: a loja pode ter um verdadeiro."""
+    sql("/*q:largar*/ UPDATE platform.payment_confirmer_requests SET estado = 'cancelado', decidido_at = now() "
+        "WHERE id = '%s' AND estado IN ('pedido', 'provado', 'em_espera') RETURNING id;" % pedido)
+
+
 def registar_a_segunda(pessoa):
-    sql("/*q:registar*/ INSERT INTO platform.payment_confirmers (tenant_id, contact_id, papel, pode_segunda_aprovacao) "
-        "VALUES ('%s', '%s', 'funcionario', true) RETURNING contact_id;" % (TENANT, pessoa.contacto))
+    """O codigo, a prova, o aviso ao dono e o lote. So o codigo e as 72 h passam pela base."""
+    import hashlib, secrets
+    codigo = "".join(secrets.choice("23456789ABCDEFGHJKMNPQRSTUVWXYZ") for _ in range(7)) + secrets.choice("23456789")
+    resumo = hashlib.sha256(codigo.encode()).hexdigest()
+    novo = sql("/*q:pedir*/ INSERT INTO platform.payment_confirmer_requests (tenant_id, codigo_resumo, prazo) "
+               "VALUES ('%s', '%s', now() + interval '1 hour') ON CONFLICT DO NOTHING RETURNING id;" % (TENANT, resumo))
+    if not novo:
+        raise Falhou("inconclusivo: a loja de ensaio ja tem um registo em curso")
+    pessoa.registo = novo[0][0]
+    desde = um("/*q:relogio*/ SELECT clock_timestamp();")
+    r = escrever(pessoa, "equipa %s-%s" % (codigo[:4], codigo[4:]))
+    feito = pedido_de_registo()
+    exigir("o codigo prova o telefone", "digo est\u00e1 certo" in r["texto"] and feito[2] == pessoa.contacto,
+           "o codigo nao serviu", reply_id=r["id"], pedido=feito)
+    avisos = int(um("/*q:aviso_ao_dono*/ SELECT count(*) FROM platform.agent_replies WHERE tenant_id = '%s' "
+                    "AND texto LIKE 'Uma pessoa escreveu o c_digo%%' AND criado_at >= '%s';" % (TENANT, desde)) or 0)
+    # Com a janela do dono fechada o aviso espera por ele, e as 72 h tambem.
+    exigir("a espera so comeca com o aviso ao dono", (feito[1], feito[3], avisos) in (("em_espera", "72", 1), ("provado", "1", 0)),
+           "a espera nao bate com o aviso", estado=feito[1], horas=feito[3], avisos=avisos)
+    if segundas_pessoas():
+        raise Falhou("a pessoa ja conta antes das 72 h")
+    if feito[1] == "provado":
+        # Ninguem pode avisar o dono, e sem aviso o lote nao regista: o resto mede-se com ela escrita na base.
+        emitir("o lote fica por medir: a janela do dono esta fechada", True, estado=feito[1])
+        sql("/*q:registar*/ INSERT INTO platform.payment_confirmers (tenant_id, contact_id, papel, pode_segunda_aprovacao) "
+            "VALUES ('%s', '%s', 'funcionario', true) RETURNING contact_id;" % (TENANT, pessoa.contacto))
+        return
+    exigir("o aviso saiu", bool(esperar(lambda: int(um(
+        "/*q:aviso_enviado*/ SELECT count(*) FROM platform.outbound_messages WHERE tenant_id = '%s' AND state IN "
+        "('sent', 'delivered', 'read') AND starts_with(idempotency_key, 'segunda_pessoa:%s:');" % (TENANT, novo[0][0])) or 0),
+        ESPERA_DO_EVENTO_S)), "o WhatsApp nao aceitou o aviso ao dono")
+    sql("/*q:encurtar*/ UPDATE platform.payment_confirmer_requests SET prazo = now() "
+        "WHERE id = '%s' AND estado = 'em_espera' RETURNING id;" % novo[0][0])
+    exigir("o lote regista-a", bool(esperar(segundas_pessoas, 180)), "tres minutos depois ainda nao conta",
+           pedido=pedido_de_registo())
 
 
 def retirar_a_segunda(pessoa):
+    if getattr(pessoa, "registo", None):
+        largar_o_registo(pessoa.registo)
     sql("/*q:retirar*/ DELETE FROM platform.payment_confirmers WHERE tenant_id = '%s' AND contact_id = '%s' "
         "AND papel = 'funcionario' RETURNING contact_id;" % (TENANT, pessoa.contacto))
     emitir("reposicao da segunda pessoa", segundas_pessoas() == 0, segundas=segundas_pessoas())

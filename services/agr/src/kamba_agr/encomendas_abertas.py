@@ -11,9 +11,13 @@ sair ao cliente errado.
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
+
+from . import pagamento_por_concluir
+from .pagamento_por_concluir import PagamentoPorConcluir
 
 ROTA: Final = "/internal/list-orders"
 
@@ -39,6 +43,8 @@ class EncomendaAberta:
     total_minor: int | None = None
     #: O prazo de pagamento ja passou (KAM-471). Nunca em numerario. Um COM anterior nao o diz.
     cobranca_vencida: bool = False
+    #: KAM-403. Em que ponto esta o pagamento que ainda nao fechou, so com a flag dele.
+    pagamento: PagamentoPorConcluir | None = None
     #: KAM-406. Em que ponto esta a preparacao, a parte do `estado`. `None` se nao comecou.
     preparacao: str | None = None
 
@@ -52,7 +58,7 @@ class _Ctx:
     turn_id: str
 
 
-def _encomenda(linha: Any, contact_id: str) -> EncomendaAberta:
+def _encomenda(linha: Any, contact_id: str, *, incompletos: bool) -> EncomendaAberta:
     if not isinstance(linha, Mapping):
         raise EncomendasPorLer("linha_ilegivel")
     if str(linha.get("contactId") or "").lower() != contact_id.lower():
@@ -63,10 +69,14 @@ def _encomenda(linha: Any, contact_id: str) -> EncomendaAberta:
     total = linha.get("totalMinor")
     em_digitos = isinstance(total, str) and total.isascii() and total.isdigit()
     preparacao = linha.get("preparacao")
+    pagamento = pagamento_por_concluir.ler(linha.get("pagamento")) if incompletos else None
+    # Uma recusa ou um silencio da loja dao mais um dia ao cliente: o prazo que conta e esse.
+    ainda = pagamento is not None and pagamento.por_tentar(datetime.datetime.now(datetime.UTC))
     return EncomendaAberta(
         *campos,
         total_minor=int(total) if em_digitos and linha.get("currency") == "AOA" else None,
-        cobranca_vencida=linha.get("cobrancaVencida") is True,
+        cobranca_vencida=linha.get("cobrancaVencida") is True and not ainda,
+        pagamento=pagamento,
         preparacao=preparacao if isinstance(preparacao, str) else None,
     )
 
@@ -74,10 +84,11 @@ def _encomenda(linha: Any, contact_id: str) -> EncomendaAberta:
 class EncomendasAbertas:
     """A porta pela API interna do COM, com o `ClienteDoCom` das tools de comercio."""
 
-    __slots__ = ("_cliente",)
+    __slots__ = ("_cliente", "_incompletos")
 
-    def __init__(self, cliente: Any) -> None:
+    def __init__(self, cliente: Any, *, incompletos: bool = False) -> None:
         self._cliente = cliente
+        self._incompletos = incompletos
 
     def ler(self, *, tenant_id: str, contact_id: str, turn_id: str) -> tuple[EncomendaAberta, ...]:
         """Da mais recente para a mais antiga. Sincrona: quem a chama do grafo usa uma *thread*."""
@@ -93,4 +104,4 @@ class EncomendasAbertas:
         itens = pagina.get("itens")
         if not isinstance(itens, (list, tuple)):
             raise EncomendasPorLer("resposta_sem_itens")
-        return tuple(_encomenda(linha, contact_id) for linha in itens)
+        return tuple(_encomenda(linha, contact_id, incompletos=self._incompletos) for linha in itens)

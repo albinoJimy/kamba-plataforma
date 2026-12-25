@@ -146,6 +146,7 @@ from ..tls.preparacao import (
 )
 from .envelope import Envelope
 from ..encomenda_expirada import EXPIRADA
+from .. import pagamento_por_concluir
 from ..saida import PREFIXO_DE_REFAZER
 from .notificacao import Notificacao
 
@@ -347,6 +348,11 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
     ("vendedor", "order.cancelled"): (
         "A loja não confirmou o seu pedido. Se ainda quiser, podemos fazer outro."
     ),
+    # KAM-403. O texto de reserva: com a leitura do COM sai o de `pagamento_por_concluir.py`, e
+    # sem ela nada se diz (`_accoes_por_concluir`).
+    ("vendedor", "payment.not_completed"): (
+        "O pagamento do seu pedido ainda não está completo. Prefere falar com um colega da loja?"
+    ),
     ("servicos", "booking.created"): "A sua marcação está confirmada.",
     ("servicos", "booking.reminder_due"): (
         "Lembramos a sua marcação. Se precisar de mudar, diga-nos."
@@ -364,6 +370,9 @@ TEXTOS: Final[Mapping[tuple[str, str], str]] = {
 #: coerencia: um par que declare `cliente` sem texto levanta no arranque, em vez
 #: de rebentar com um `KeyError` dentro da transaccao do consumo.
 AO_CLIENTE: Final = tuple(TEXTOS)
+
+#: Os tipos que o `ao_dono.py` sabe dizer ao dono (KAM-434).
+TIPOS_PARA_O_DONO: Final = ("order.created", "payment.confirmed", "payment.manual_confirmed", "stock.low")
 
 #: Os pares em que a vertical **subscreve** o tipo e a accao dela **nao esta
 #: escrita**. Lista fechada, com o credor na linha.
@@ -499,6 +508,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
     """
     sem_handler: list[tuple[str, str]] = []
     sem_texto: list[tuple[str, str]] = []
+    sem_texto_ao_dono: list[tuple[str, str]] = []
     diz_as_duas: list[tuple[str, str]] = []
     for subscricao in subscricoes:
         par = (subscricao.vertical, subscricao.tipo)
@@ -510,6 +520,8 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
             if not tem_credor and not tem_accao:
                 sem_handler.append(par)
             continue
+        if DESTINATARIO_DONO in subscricao.notifica and subscricao.tipo not in TIPOS_PARA_O_DONO:
+            sem_texto_ao_dono.append(par)
         if (
             DESTINATARIO_CLIENTE in subscricao.notifica
             and par not in AO_CLIENTE
@@ -529,6 +541,11 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
         problemas.append(
             f"as subscricoes {sorted(sem_texto)} declaram `{DESTINATARIO_CLIENTE}` e nao "
             "tem texto no `TEXTOS` do `eventos/handlers.py`"
+        )
+    if sem_texto_ao_dono:
+        problemas.append(
+            f"as subscricoes {sorted(sem_texto_ao_dono)} declaram `{DESTINATARIO_DONO}` e o tipo nao "
+            "esta em `TIPOS_PARA_O_DONO`: o `eventos/ao_dono.py` nao sabe o que dizer ao dono"
         )
     if diz_as_duas:
         problemas.append(
@@ -675,6 +692,8 @@ def accoes_de(
     contact_id: str | None,
     conversation_id: str | None,
     encomenda: LeituraDaEncomenda | None = None,
+    outro_meio: bool = False,
+    refaz: bool = True,
 ) -> AccoesDoEvento:
     """O que **esta subscricao** faz com este evento, com a conversa ja lida.
 
@@ -717,7 +736,6 @@ def accoes_de(
             conversation_id=conversation_id,
             dono_por=dono_por,
         )
-    refazer = botoes_de_refazer(envelope.tipo, encomenda)
     if e_da_preparacao(envelope.tipo):
         return _accoes_da_preparacao(
             envelope,
@@ -726,15 +744,28 @@ def accoes_de(
             conversation_id=conversation_id,
             dono_por=dono_por,
         )
+    if envelope.tipo in TIPOS_POR_CONCLUIR:
+        return _accoes_por_concluir(
+            envelope,
+            encomenda,
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            dono_por=dono_por,
+            outro_meio=outro_meio,
+        )
+    # O «Refazer pedido» e da flag do KAM-398, e a encomenda tambem se le com a do KAM-403.
+    refazer = botoes_de_refazer(envelope.tipo, encomenda) if refaz else ()
+    texto = TEXTO_DO_EXPIRADO if refazer else (texto_do_pagamento(encomenda) or TEXTOS[par])
+    if envelope.tipo in TIPOS_A_REFAZER and encomenda is not None:
+        dinheiro = pagamento_por_concluir.dinheiro_do_expirado(encomenda.pagamento)
+        texto = f"{texto}\n\n{dinheiro}" if dinheiro else texto
     return AccoesDoEvento(
         cliente=Notificacao(
             contact_id=contact_id,
             conversation_id=conversation_id,
             # Uma leitura so chega aqui num `order.paid` (KAM-400) ou num `order.expired`
             # (KAM-398), e so com a flag de cada um.
-            texto=TEXTO_DO_EXPIRADO
-            if refazer
-            else (texto_do_pagamento(encomenda) or TEXTOS[par]),
+            texto=texto,
             botoes=refazer,
             # O `template` e o **tipo do evento** e nao um nome inventado: o
             # nome Meta de um *template* e por *tenant* (`message_templates`,
@@ -803,12 +834,12 @@ TEXTO_DO_PAGO_EM_NUMERARIO: Final = (
     "O pedido está pago."
 )
 
-#: KAM-398, *proposta*. O pedido que expirou sem pagamento, com o botao de o refazer. So sai com
+#: KAM-398, aprovado a 2026-12-25 (KAM-480). O pedido que expirou sem pagamento, com o botao de o refazer. So sai com
 #: `KAMBA_REVISAO_DA_ENCOMENDA=ligada`.
 TIPOS_A_REFAZER: Final = ("order.expired",)
 TEXTO_DO_EXPIRADO: Final = (
-    "O prazo para pagar o seu pedido terminou, e os artigos voltaram à loja. Se ainda o quiser, "
-    "toque em «Refazer pedido»."
+    "O prazo para pagar o seu pedido terminou, e os artigos deixaram de estar reservados. Se ainda "
+    "o quiser, toque em «Refazer pedido»."
 )
 #: KAM-406, *proposta*. O mesmo aviso quando a preparacao ja comecou, ou ja acabou.
 TEXTO_DO_PAGO_A_PREPARAR: Final = (
@@ -819,6 +850,10 @@ TEXTO_DO_PAGO_PRONTO: Final = (
     "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
     "O pedido está pago, e já está pronto."
 )
+
+#: KAM-403. O pagamento que a loja recusou, recebeu em parte ou nao confirmou a tempo. So sai com
+#: `KAMBA_PAGAMENTOS_INCOMPLETOS=ligada`.
+TIPOS_POR_CONCLUIR: Final = ("payment.not_completed",)
 
 #: O aviso ao cliente da cobranca manual (KAM-318, M-9). **Copia fiel** do
 #: `AVISOS.aoCliente` de `packages/core-ts/src/pagamentos/manual.ts`: muda-se la
@@ -1112,6 +1147,93 @@ def texto_das_instrucoes(
     prazo = f"{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
     aviso = AVISO_DO_MANUAL_AO_CLIENTE.format(numero_publico=numero_publico)
     return f"{instrucoes}\n\n{valor}\n{prazo}\n\n{aviso}"
+
+
+def por_concluir_do_evento(
+    envelope: Envelope, encomenda: LeituraDaEncomenda | None
+) -> pagamento_por_concluir.PagamentoPorConcluir | None:
+    """O pagamento de que o evento fala, se **ainda** esta nesse ponto; senao `None`.
+
+    Entre o evento e a leitura o cliente pode ter dito outra vez que pagou, ou a loja confirmado:
+    um «a loja nao recebeu» depois disso era falso, e o que vier a seguir traz o aviso dele.
+    """
+    pagamento = encomenda.pagamento if encomenda is not None else None
+    if (
+        pagamento is None
+        or encomenda.estado != ESTADO_A_PAGAR
+        or not encomenda.numero_publico
+        or pagamento.situacao != envelope.payload.get("desfecho")
+        or not pagamento.por_tentar(_instante(encomenda.lido_em))
+    ):
+        return None
+    return pagamento
+
+
+def pede_o_meio(envelope: Envelope, encomenda: LeituraDaEncomenda | None) -> bool:
+    """Se o aviso deste evento leva o «Outro meio», caso a loja tenha outro."""
+    if envelope.tipo not in TIPOS_POR_CONCLUIR:
+        return False
+    pagamento = por_concluir_do_evento(envelope, encomenda)
+    return pagamento is not None and pagamento.situacao == pagamento_por_concluir.RECUSADO
+
+
+def texto_por_concluir(
+    pagamento: pagamento_por_concluir.PagamentoPorConcluir, encomenda: LeituraDaEncomenda
+) -> str:
+    """O texto do aviso, com os numeros da leitura conferidos pela camada 2."""
+    from ..tls.erros import Fact
+    from ..validador.normalizacao import kz_display
+    from ..validador.render import datahora_display
+    from ..validador.veredicto import validar
+
+    pedido, lido_em = encomenda.order_id, encomenda.lido_em
+    facts = (
+        Fact(pedido, "order_number", encomenda.numero_publico, lido_em),
+        Fact(f"{pedido}#recebido", "total", pagamento.recebido_minor, lido_em),
+        Fact(f"{pedido}#falta", "total", pagamento.falta_minor, lido_em),
+        Fact(pedido, "datetime", pagamento.tentar_ate, lido_em),
+    )
+    texto = pagamento_por_concluir.modelo_do_aviso(pagamento).format(
+        numero_publico=encomenda.numero_publico,
+        recebido=kz_display(pagamento.recebido_minor),
+        falta=kz_display(pagamento.falta_minor),
+        prazo=datahora_display(pagamento.tentar_ate),
+    )
+    if not validar(texto, facts).ok:
+        raise ReferenciaRecusada("numero_sem_fact")
+    return texto
+
+
+def _accoes_por_concluir(
+    envelope: Envelope,
+    encomenda: LeituraDaEncomenda | None,
+    *,
+    contact_id: str,
+    conversation_id: str,
+    dono_por: str | None,
+    outro_meio: bool,
+) -> AccoesDoEvento:
+    """O que falta e o que o cliente pode fazer, com os numeros do COM e nunca do *payload*."""
+    pagamento = por_concluir_do_evento(envelope, encomenda)
+    if pagamento is None:
+        return AccoesDoEvento(cliente=None, dono_por=dono_por)
+    texto = texto_por_concluir(pagamento, encomenda)
+    return AccoesDoEvento(
+        cliente=Notificacao(
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            texto=texto,
+            template=template_do_evento(envelope.tipo),
+            opcoes=pagamento_por_concluir.opcoes(
+                pagamento, encomenda.numero_publico, outro_meio=outro_meio
+            ),
+            efeito=True,
+            # Nao ha *template* para isto, e os botoes so saem na janela. O silencio da loja
+            # avisa-se uma hora antes de ela fechar (`confirmacao_manual_por_responder`).
+            so_na_janela=True,
+        ),
+        dono_por=dono_por,
+    )
 
 
 def _accoes_da_referencia(

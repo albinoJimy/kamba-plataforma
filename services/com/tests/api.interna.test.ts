@@ -319,6 +319,7 @@ function operacoesDeEnsaio(): { operacoes: OperacoesDoCom; chamadas: Chamadas } 
         },
         meioPagamento: null,
         pago: null,
+        pagamento: null,
         lidoEm: "2026-12-02T10:00:00.000Z",
       });
     },

@@ -877,6 +877,19 @@ TABELAS_MORADAS_DE_ENTREGA = ("delivery_addresses",)
 #: e o registo dos passos apontam pelo par para a `orders_mirror`, e o artigo em falta para a
 #: preparacao. O `kamba_app` escreve-as por coluna e **ninguem apaga**.
 TABELAS_PREPARACAO_DA_ENCOMENDA = ("order_missing_items", "order_preparation_log", "order_preparations")
+#: O que a revisao da segunda pessoa da loja (KAM-433) acrescenta, pelo nome.
+#:
+#: Uma tabela: os pedidos para alguem dar a segunda confirmacao
+#: (`payment_confirmer_requests`, de tenant, RLS `FORCE` pela `tenant_iso`, FK para
+#: `tenants` e, pelo par, para `contacts`; o `kamba_identity` abre e cancela, o
+#: `kamba_app` so lhe chega por funcoes, e o `kamba_batch` apaga na purga).
+TABELAS_SEGUNDA_PESSOA = ("payment_confirmer_requests",)
+#: O que a revisao dos pagamentos retidos (KAM-433) acrescenta, pelo nome.
+#:
+#: Uma tabela: o que a operacao da KAMBA decidiu de cada um (`retained_payment_reviews`,
+#: de tenant, RLS `FORCE` pela `tenant_iso`, FK para `tenants` e para a confirmacao retida;
+#: so a `retido_decidir` a escreve, e ninguem muda nem apaga).
+TABELAS_PAGAMENTOS_RETIDOS = ("retained_payment_reviews",)
 
 #: O que a revisao dos avisos guardados (KAM-475) acrescenta, pelo nome.
 #:
@@ -922,12 +935,24 @@ TABELAS = tuple(
         + TABELAS_PREPARACAO_DA_ENCOMENDA
         + TABELAS_MORADAS_DE_ENTREGA
         + TABELAS_AVISOS_GUARDADOS
+        + TABELAS_SEGUNDA_PESSOA
+        + TABELAS_PAGAMENTOS_RETIDOS
     )
 )
 
-#: O que existe em `platform` antes da revisao dos avisos guardados (KAM-475), que e o
-#: topo da cadeia desde ela.
-TABELAS_ANTES_DOS_AVISOS_GUARDADOS = tuple(sorted(set(TABELAS) - set(TABELAS_AVISOS_GUARDADOS)))
+#: O que existe em `platform` antes da revisao dos pagamentos retidos (KAM-433),
+#: que e o topo da cadeia desde ela.
+TABELAS_ANTES_DOS_PAGAMENTOS_RETIDOS = tuple(sorted(set(TABELAS) - set(TABELAS_PAGAMENTOS_RETIDOS)))
+
+#: O que existe em `platform` antes da revisao da segunda pessoa da loja (KAM-433).
+#: Deriva do de cima desde os pagamentos retidos.
+TABELAS_ANTES_DA_SEGUNDA_PESSOA = tuple(
+    sorted(set(TABELAS_ANTES_DOS_PAGAMENTOS_RETIDOS) - set(TABELAS_SEGUNDA_PESSOA))
+)
+
+#: O que existe em `platform` antes da revisao dos avisos guardados (KAM-475).
+#: Deriva do de cima desde o KAM-433.
+TABELAS_ANTES_DOS_AVISOS_GUARDADOS = tuple(sorted(set(TABELAS_ANTES_DA_SEGUNDA_PESSOA) - set(TABELAS_AVISOS_GUARDADOS)))
 
 #: O que existe em `platform` antes da revisao das moradas de entrega (KAM-395).
 #: Deriva do de cima desde o KAM-475.

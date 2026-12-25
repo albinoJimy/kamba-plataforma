@@ -138,6 +138,9 @@ class PilhaDaLoja(Pilha):
     #: Outra conta: a base recusa a mesma em dois *tenants*, e a loja de dev pode la estar.
     CONTA = {"account_id": 473, "inbox_id": 473, "bot_id": 473, "provider_user_id": 473}
 
+    #: Os avisos ao dono juntam-se em segundos, e nao em cinco minutos (KAM-434).
+    MODULO_DO_AGR = "db.tests_jornadas.agr_apressado"
+
     def __init__(self) -> None:
         # Um rotulo que nao esteja aqui levanta: uma flag que se perca pelo nome nao se via.
         self._de_staging = {**flags_de_staging(), "lembretes": flags_do_job("lembretes")}
@@ -300,6 +303,9 @@ class PilhaDaLoja(Pilha):
                 fcntl.flock(trinco, fcntl.LOCK_EX)
                 subprocess.run(["node", "services/com/src/lembretes/varrer.ts"], cwd=RAIZ,
                                env={**os.environ, **ambiente}, capture_output=True, timeout=60)
+            # KAM-433: a volta do `onboarding-lote`, que aqui nao corre, para a segunda pessoa passar a contar.
+            subprocess.run(["node", "services/onboarding-web/tests/apoio/volta_do_registo.ts"], cwd=RAIZ,
+                           env={**os.environ, "KAMBA_LOTE_DB_URL": url_da_base("batch")}, capture_output=True, timeout=60)
 
     def _servir(self, pasta: str, guiao: str, rotulo: str, extra: dict[str, str], variavel: str = "PORT",
                 porta: int | None = None) -> None:

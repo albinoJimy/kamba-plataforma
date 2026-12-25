@@ -369,7 +369,7 @@ class TestAConversaDoContacto(ComEventos):
         cursor = conexao.cursor()
         try:
             factories.contexto(cursor, tenant_id if como is None else como)
-            cursor.execute(SQL_CONVERSA_DO_CONTACTO, (tenant_id, contact_id))
+            cursor.execute(SQL_CONVERSA_DO_CONTACTO, (tenant_id, contact_id, None))
             return cursor.fetchone()
         finally:
             cursor.close()
