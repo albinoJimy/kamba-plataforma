@@ -11433,6 +11433,7 @@ MODULOS_DO_AGR_UNIT = (
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
+    "test_avisos_ao_dono",
     "test_avisos_guardados",
 )
 
