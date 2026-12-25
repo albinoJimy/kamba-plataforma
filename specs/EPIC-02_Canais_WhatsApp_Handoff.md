@@ -136,6 +136,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-473](tickets/KAM-473.md) | As medições de `staging` que não precisam de `staging` correm em cada PR | chore | M | P1 | KAM-346 |
 | [KAM-476](tickets/KAM-476.md) | Uma passagem a um colega que só abre mais tarde diz ao cliente o motivo, e não uma mensagem genérica | fix | S | P2 | KAM-406 |
 | [KAM-483](tickets/KAM-483.md) | Um SMS ao dono quando há pedidos ou pagamentos à espera dele e o WhatsApp não deixa avisá-lo | feature | M | P1 | KAM-115, KAM-434 |
+| [KAM-487](tickets/KAM-487.md) | O cliente que pede uma pessoa recebe sempre a mensagem de que um colega vai responder | fix | S | P1 | KAM-333 |
 
 ---
 
@@ -4265,7 +4266,7 @@ nenhum telefone nem conteúdo no registo.
 | Prioridade | P1 |
 | Estimativa | M |
 | Dependências | KAM-329 |
-| Bloqueia | KAM-343, KAM-369 |
+| Bloqueia | KAM-343, KAM-369, KAM-487 |
 | Responsável sugerido | Engenheiro de Canais |
 | Documentos de referência | `../docs/modos-conversa.md` (§9), `../docs/tecnica/01_Canais_WhatsApp_Fluxo_Dual.md` (§11), `../docs/tecnica/08` (§3.6), `../services/worker-canal/src/hnd.ts`, `../packages/core-ts/src/hnd/`, `../infra/k3s/staging/` |
 
