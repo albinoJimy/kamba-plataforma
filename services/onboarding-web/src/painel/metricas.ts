@@ -85,6 +85,11 @@ export const ROTAS_DO_PAINEL = [
   "preparacao_gravar",
   // KAM-388: a gravação da ficha de um produto.
   "ficha_gravar",
+  // KAM-483: o número por onde o dono recebe SMS — a página, o pedido do código, a prova e a retirada.
+  "avisos_sms",
+  "avisos_sms_pedir",
+  "avisos_sms_confirmar",
+  "avisos_sms_retirar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

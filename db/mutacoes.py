@@ -834,6 +834,8 @@ AV_MODELOS = "packages/core-ts/src/avisos/modelos.ts"
 AV_MODULO = "packages/core-ts/src/avisos/avisos.ts"
 AV_METRICAS = "packages/core-ts/src/avisos/metricas.ts"
 AV_FORNECEDOR = "packages/core-ts/src/avisos/fornecedor.ts"
+AV_SMS = "packages/core-ts/src/avisos/sms.ts"
+AV_CONTACTO_SMS = "packages/core-ts/src/avisos/contacto_sms.ts"
 REV19 = "db/migrations/versions/0019_aviso_ao_dono.py"
 
 #: O corpo da subtransaccao da `ten_consumir`, como a revisao 0007 o escreve:
@@ -4184,6 +4186,41 @@ MUTACOES = [
     ('coexistencia: uma duracao negativa passa a entrar no histograma', CX_METRICAS,
      "    if (!Number.isFinite(segundos) || segundos < 0) {",
      "    if (false) {", SAIDA),
+
+    # ------------------------------ KAM-483, o SMS ao dono
+    ('sms ao dono: sai com a janela aberta', AV_SMS,
+     '  if (s.janelaAberta) return "janela_aberta";\n', "", AVISOS),
+    ('sms ao dono: repete os mesmos avisos', AV_SMS,
+     's.maisNovo.getTime() <= s.ultimoSaido.getTime() - FOLGA_MS) return "ja_avisado"', 'false) return "ja_avisado"', AVISOS),
+    ('sms ao dono: um pedido dentro da folga conta', AV_SMS,
+     "criado_at <= $2::timestamptz - make_interval(secs => $3::int)",
+     "criado_at <= $2::timestamptz + make_interval(secs => $3::int)", AVISOS),
+    ('sms ao dono: vai para um numero por provar', AV_SMS,
+     "AND c.verificado_at IS NOT NULL AND c.invalido_at IS NULL", "AND c.invalido_at IS NULL", AVISOS),
+    ('sms ao dono: um envio incerto volta a sair', AV_SMS,
+     "FILTER (WHERE n.estado <> 'falhado') AS ultimo_saido", "FILTER (WHERE n.estado = 'entregue') AS ultimo_saido", AVISOS),
+    ('sms ao dono: um numero recusado continua a gastar', AV_SMS,
+     "if (recusado) await bd.query(SQL_RECUSADO", "if (false) await bd.query(SQL_RECUSADO", AVISOS),
+    ('sms ao dono: uma loja que falha para as outras', AV_SMS,
+     '      desfecho = "falhou";', '      break;', AVISOS),
+    ('sms ao dono: trocar o numero herda a prova', AV_CONTACTO_SMS,
+     "endereco_enc = EXCLUDED.endereco_enc, verificado_at = NULL,", "endereco_enc = EXCLUDED.endereco_enc,", AVISOS),
+    ('sms ao dono: um codigo que nao sai apaga o numero provado', AV_CONTACTO_SMS,
+     "     SET endereco_enc = $3, verificado_at = $4,", "     SET endereco_enc = $3, verificado_at = NULL,", AVISOS),
+    ('sms ao dono: a recusa do numero antigo condena o novo', AV_SMS,
+     "canal = 'sms' AND endereco_enc = $2`", "canal = 'sms' AND $2::bytea IS NOT NULL`", AVISOS),
+    ('sms ao dono: conta o que o dono ja confirmou', AV_SMS,
+     "p.order_id = h.order_id AND k.papel = 'dono'", "p.order_id = h.order_id AND k.papel = 'ninguem'", AVISOS),
+    ('sms ao dono: pede o que espera pela segunda pessoa', AV_SMS,
+     "m.decisao = 'exige_segunda' AND m.valor_bate", "false", AVISOS),
+    ('sms ao dono: uma declaracao nova nao avisa', AV_SMS,
+     "coalesce(d.criado_at, a.criado_at)", "a.criado_at", AVISOS),
+    ('sms ao dono: o que o fornecedor recusou gasta o tecto', AV_SMS,
+     "FILTER (WHERE n.estado <> 'falhado' AND n.criado_at >", "FILTER (WHERE n.criado_at >", AVISOS),
+    ('sms ao dono: a loja restrita fica sem SMS', AV_SMS,
+     "t.estado IN ('ativo', 'restrito')", "t.estado = 'ativo'", AVISOS),
+    ('sms ao dono: retirar deixa o numero gravado', AV_CONTACTO_SMS,
+     "     SET endereco_enc = NULL, verificado_at = NULL,", "     SET verificado_at = NULL,", AVISOS),
 
     # ------------------------------ KAM-115, revisao 0019 (aviso ao dono)
     #

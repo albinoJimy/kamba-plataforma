@@ -894,14 +894,14 @@ INVENTARIO = {
             NAO,
             "'email'::text",
             "nao — e o transporte e nao o interlocutor, como o consent_event.canal. "
-            "Dominio de **um** valor: o painel nao tem endereco e o sms e o KAM-116",
+            "Dois valores: o painel nao tem endereco, e o sms entrou com o KAM-483",
         ),
         "endereco_enc": (
             "bytea",
-            NAO,
+            SIM,
             None,
             "**sim, e e o unico sitio do esquema onde isto esta certo**: e o "
-            "e-mail do dono, cifrado com AES-256-GCM e DEK por tenant derivada "
+            "e-mail do dono, ou o telefone dos SMS (KAM-483), cifrado com AES-256-GCM e DEK por tenant derivada "
             "da KEK kek_contacto_dono. Nao existe coluna em claro, e e assim "
             "que a regra se garante — uma regra que depende de ninguem "
             "escrever onde da para escrever nao e uma regra",
@@ -921,9 +921,12 @@ INVENTARIO = {
             "nao — sha256 do token da ligacao de confirmacao, nunca o token. "
             "Sem chave, ao contrario dos *_hmac do KAM-008: o que obriga a HMAC "
             "la e o espaco dos numeros angolanos ter poucos milhoes de "
-            "elementos, e 32 octetos do gerador do sistema nao se enumeram",
+            "elementos, e 32 octetos do gerador do sistema nao se enumeram. O do "
+            "SMS (KAM-483) sao seis algarismos, e por isso e um HMAC com pepper",
         ),
         "confirmacao_expira_em": ("timestamp with time zone", SIM, None, "nao"),
+        # KAM-483 (0131): o tecto das cinco tentativas do codigo do SMS.
+        "confirmacao_tentativas": ("smallint", NAO, "0", "nao"),
         "invalido_at": (
             "timestamp with time zone",
             SIM,
@@ -6223,6 +6226,10 @@ class TestInventario(ComBase):
                     "owner_contacts_pkey",
                     "owner_contacts_canal_uq",
                     "owner_contacts_canal_ck",
+                    # KAM-483 (0131): as tentativas do codigo do SMS nao descem de zero.
+                    "owner_contacts_tentativas_ck",
+                    # KAM-483 (0131): so o SMS fica sem numero, e entao nada nele esta provado.
+                    "owner_contacts_retirado_ck",
                     "owner_contacts_motivo_ck",
                     "owner_contacts_invalidez_ck",
                     "owner_contacts_confirmacao_ck",

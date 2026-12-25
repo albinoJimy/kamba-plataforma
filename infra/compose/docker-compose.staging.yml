@@ -1289,6 +1289,10 @@ services:
       COM_PREPARACAO: "1"
       # KAM-434: os avisos ao dono por receber, na pagina das encomendas; a mesma flag do `agr`.
       KAMBA_AVISOS_AO_DONO: ligada
+      # KAM-483: a pagina do numero para SMS; a mesma flag e a mesma chave do `onboarding-lote`.
+      KAMBA_AVISOS_POR_SMS: ligada
+      KAMBA_SECRET_KEK_CONTACTO_DONO: ${KAMBA_SECRET_KEK_CONTACTO_DONO:-}
+      KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR:-}
       # KAM-393: as definicoes do carrinho guardado e do lembrete; as mesmas flags do `com`.
       KAMBA_CARRINHO_GUARDADO: ligada
       KAMBA_LEMBRETE_DO_CARRINHO: ligada
@@ -1405,6 +1409,13 @@ services:
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).
       KAMBA_PAUSA_COM_PRAZO: ligada
+      # KAM-483: o SMS ao dono, com o fornecedor falso. Sem uma das duas chaves fica desligado, e o
+      # registo di-lo; o resto do lote corre.
+      KAMBA_AVISOS_POR_SMS: ligada
+      KAMBA_SECRET_KEK_CONTACTO_DONO: ${KAMBA_SECRET_KEK_CONTACTO_DONO:-}
+      KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR:-}
+      KAMBA_SECRET_PEPPER_SMS_DESTINO: ${KAMBA_SECRET_PEPPER_SMS_DESTINO:-}
+      KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR: ${KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR:-}
       # `kamba_batch` (a fila atravessa tenants, e as varreduras de T&S) e
       # `kamba_app` (a decisao humana de screening, dentro do `comTenant` do
       # tenant do caso, e o consumidor de T&S, KAM-200).

@@ -30,7 +30,7 @@ from k3s_staging import valores
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
     "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "preparacao", "avisos_guardados",
-    "avisos_ao_dono", "segunda_pessoa", "revisao", "pontos_na_conversa", "ficha", "reembolsos", "carrinho_guardado",
+    "avisos_ao_dono", "avisos_por_sms", "segunda_pessoa", "revisao", "pontos_na_conversa", "ficha", "reembolsos", "carrinho_guardado",
     "estado_da_venda", "textos_da_compra",
 )
 #: Os guioes que so `staging` responde, e porque.

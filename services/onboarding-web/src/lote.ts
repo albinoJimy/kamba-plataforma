@@ -37,6 +37,7 @@
 
 import { serve } from "@hono/node-server";
 import { vigiarConjunto } from "@kamba/core-ts";
+import { MetricasDoSms } from "@kamba/core-ts/avisos";
 import { INTERVALO_DA_CONFIANCA_POR_OMISSAO_MS } from "@kamba/core-ts/confianca";
 import { instalar } from "@kamba/core-ts/logger";
 import { EnvSecretProvider, Secrets, cofreDosTokensDoWaba } from "@kamba/core-ts/secrets";
@@ -63,6 +64,8 @@ import {
   INTERVALO_DAS_24H_MS,
   voltaDasPassagensDoLote,
   voltaDosModos,
+  smsAoDono,
+  voltaDoSms,
   registarVoltaDoOffboarding,
   registarVoltaDoTrust,
 } from "./lote/processo.ts";
@@ -109,7 +112,9 @@ async function principal(): Promise<void> {
               obrigatorios: [REF_DA_CREDENCIAL_DO_LOTE],
             })
           ).get(REF_DA_CREDENCIAL_DO_LOTE);
+    const metricasDoSms = new MetricasDoSms();
     const { processo, app: http, interna } = await arrancar({
+      metricasDoSms,
       lote,
       app,
       log,
@@ -227,6 +232,16 @@ async function principal(): Promise<void> {
     const pararModos = setInterval(pausar, INTERVALO_DAS_24H_MS);
     pararModos.unref();
     pausar();
+    // KAM-483: o SMS ao dono com o que o WhatsApp não deixou entregar, ao ritmo da fila. Uma volta
+    // de cada vez, como as outras.
+    const sms = await smsAoDono({ lote, app, ambiente: config.ambiente, env: process.env, metricas: metricasDoSms, log });
+    let smsEmCurso: Promise<void> | null = null;
+    const avisarPorSms = (): void => {
+      if (sms !== null) smsEmCurso ??= voltaDoSms(sms, log).finally(() => (smsEmCurso = null));
+    };
+    const pararSms = setInterval(avisarPorSms, config.intervaloMs);
+    pararSms.unref();
+    avisarPorSms();
     // E o consumidor dos sete tipos de evento de T&S, como `kamba_app`. O
     // `bullmq` carrega-se aqui, com a porta já aberta (ver o `consumidorDoTrust`).
     const { criarTrabalhadores } = await import("@kamba/core-ts/eventos/trabalhador_bullmq");
@@ -261,6 +276,7 @@ async function principal(): Promise<void> {
     pararActivacao();
     clearInterval(pararProjeccao);
     clearInterval(pararModos);
+    clearInterval(pararSms);
     // Os *workers* e as ligações que cada fila abriu — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.

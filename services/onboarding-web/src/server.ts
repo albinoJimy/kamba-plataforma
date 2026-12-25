@@ -56,6 +56,7 @@
 import { serve } from "@hono/node-server";
 import pg from "pg";
 import { port, vigiarConjunto } from "@kamba/core-ts";
+import { avisosPorSmsLigados, cifraDoContacto, ContactoPorSms } from "@kamba/core-ts/avisos";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
   ConversaDoDono,
@@ -135,6 +136,7 @@ import type {
 import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding";
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
+import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { socialPeloAgr } from "./painel/social.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
@@ -752,6 +754,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
       process.env["KAMBA_AVISOS_AO_DONO"]?.trim() === "ligada" && poolDaInscricao !== null
         ? new AvisosAoDonoNaBase(poolDaInscricao)
         : undefined,
+    avisosPorSms: await montarAvisosPorSms(),
     canal: new CanalPeloCom(comercio),
     revogacoes,
     casos,
@@ -786,6 +789,34 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
       : undefined,
     teste: montarTeste(),
     encerramento: montarEncerramento(),
+  };
+}
+
+/**
+ * O número para SMS (KAM-483), só com a `KAMBA_AVISOS_POR_SMS` e a base. **Sem a chave que cifra o
+ * número, a página fica desligada e o resto do painel serve**: é um extra, e não segura o arranque.
+ */
+async function montarAvisosPorSms(): Promise<OpcoesDosAvisosPorSms | undefined> {
+  if (!avisosPorSmsLigados(process.env) || poolDaInscricao === null) return undefined;
+  const cifra = cifraDoContacto(provider);
+  try {
+    await cifra.conferir();
+  } catch {
+    log.error({ outcome: "avisos_por_sms_sem_chave", error_code: "avisos_por_sms_sem_chave" });
+    return undefined;
+  }
+  return {
+    contacto: new ContactoPorSms({
+      app: poolDaInscricao,
+      cifra,
+      contadores,
+      provedor: provedorDoOtp,
+      pepper,
+      alerta: alertaDoOtp,
+    }),
+    anelDoPepper: [pepper, pepperAnterior],
+    contadores,
+    proxiesDeConfianca: proxiesDeConfianca(),
   };
 }
 

@@ -2685,6 +2685,8 @@ COLUNAS_POR_PAPEL = {
         "verificado_at",
         "confirmacao_hash",
         "confirmacao_expira_em",
+        # KAM-483 (0131): as tentativas do codigo do SMS.
+        "confirmacao_tentativas",
         "invalido_at",
         "motivo_invalido",
         "actualizado_at",

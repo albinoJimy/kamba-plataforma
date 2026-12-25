@@ -55,11 +55,13 @@ GATILHOS = (
     "qualidade_restrita",
     "sem_pagamento",
     "painel_indisponivel",
+    # KAM-483 (0131): so o SMS o usa, e nao esta no `avisos/contrato.ts`, que e a lista do KAM-115.
+    "avisos_por_dar",
 )
 
-#: Os dois canais por onde um aviso sai. **O WhatsApp nao e um deles**, e e o
+#: Os canais por onde um aviso sai: os dois do KAM-115 e o SMS do KAM-483. **O WhatsApp nao e um deles**, e e o
 #: ticket inteiro: avisar o dono pelo canal que falhou e inutil.
-CANAIS = ("email", "painel")
+CANAIS = ("email", "painel", "sms")
 
 #: Os quatro motivos de falha. O `sem_contacto` e o `indisponivel` **nao**
 #: condenam o endereco; os outros dois condenam-no (criterio 7).
@@ -456,18 +458,20 @@ class TestContactoDoDono(ComBase):
             (self.tenant, "email", CIFRA),
         )
 
-    def test_o_canal_e_um_dominio_de_um_valor(self) -> None:
-        """Um valor, e e a honestidade do estado de hoje.
+    def test_o_canal_e_o_email_ou_o_sms(self) -> None:
+        """O painel e um canal por onde o aviso sai e **nao tem endereco**; o sms entrou com o KAM-483."""
+        self.cursor.execute(INSERIR_CONTACTO, (self.tenant, "sms", CIFRA))
+        for canal in ("painel", "whatsapp"):
+            self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor, INSERIR_CONTACTO, (self.tenant, canal, CIFRA))
 
-        O painel e um canal por onde o aviso sai e **nao tem endereco**; o sms e
-        o KAM-116 e **nao esta pre-declarado**, porque um nome sem superficie e
-        o que o *gate* 3b recusa. O precedente e o
-        `consent_event.canal IN ('whatsapp')` da `0015`.
-        """
-        self.assertErroSql(
-            VIOLACAO_DE_CHECK, self.cursor, INSERIR_CONTACTO,
-            (self.tenant, "sms", CIFRA),
-        )
+    def test_so_o_sms_fica_sem_endereco_e_entao_nada_esta_provado(self) -> None:
+        """KAM-483: um numero retirado apaga-se da linha, e nao pode ficar uma prova sem ele."""
+        self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor, INSERIR_CONTACTO, (self.tenant, "email", None))
+        self.cursor.execute(INSERIR_CONTACTO, (self.tenant, "sms", None))
+        for troca in ("verificado_at = now()",
+                      "confirmacao_hash = decode(repeat('00', 32), 'hex'), confirmacao_expira_em = now()"):
+            self.assertErroSql(VIOLACAO_DE_CHECK, self.cursor,
+                               f"UPDATE platform.owner_contacts SET {troca} WHERE tenant_id = %s", (self.tenant,))
 
     def test_um_criptograma_curto_demais_e_recusado(self) -> None:
         """Trinta octetos nao e o comprimento certo de nada — e o piso.

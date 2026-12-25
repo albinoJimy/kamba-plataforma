@@ -14,7 +14,8 @@
 # com o `litellm` e com o `chatwoot`**, na rede `app` e fora do `proxy-saida`
 # (estao no `NO_PROXY`): a fase `revogacao` apaga a chave do tenant e suspende a
 # conta de atendimento dele. Sao destinos internos, e nao entram em `destinos`.
-# O aviso ao dono nao sai deste processo (nao ha agregador de SMS escolhido).
+# O SMS ao dono (KAM-483) sai deste processo, mas nao ha agregador escolhido: em `staging` e o falso, e nao
+# abre ligacao nenhuma. O destino do fornecedor entra aqui com a escolha dele.
 # **Desde o KAM-332 sai tambem para o `api.doppler.com`**, pelo `proxy-saida`,
 # para ler o *token* do WABA do projecto `kamba-meta-tokens`, quando o *token*
 # de leitura dele estiver no ambiente.

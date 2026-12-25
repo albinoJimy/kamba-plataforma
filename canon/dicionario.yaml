@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.235"
+versao_dicionario: "1.242"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -5226,7 +5226,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.23"
     conceito: "Contacto alternativo do dono"
-    canonico: "platform.owner_contacts — id, tenant_id, canal, endereco_enc, verificado_at, confirmacao_hash, confirmacao_expira_em, invalido_at, motivo_invalido, criado_at, actualizado_at"
+    canonico: "platform.owner_contacts — id, tenant_id, canal, endereco_enc, verificado_at, confirmacao_hash, confirmacao_expira_em, invalido_at, motivo_invalido, criado_at, actualizado_at, e confirmacao_tentativas desde a emenda 1.242"
     literais:
       - "platform.owner_contacts"
       - "id"
@@ -5240,6 +5240,7 @@ entradas:
       - "motivo_invalido"
       - "criado_at"
       - "actualizado_at"
+      - "confirmacao_tentativas"
     nomes:
       - "platform.owner_contacts"
       - "id"
@@ -5253,6 +5254,7 @@ entradas:
       - "motivo_invalido"
       - "criado_at"
       - "actualizado_at"
+      - "confirmacao_tentativas"
     nomes_nota:
       - "owner_notices"
       - "tenants"
@@ -5274,16 +5276,18 @@ entradas:
     variantes_literais: []
   - seccao: "3.23"
     conceito: "Canal de um contacto"
-    canonico: "owner_contacts.canal ∈ {email}"
+    canonico: "owner_contacts.canal ∈ {email, sms}"
     literais:
       - "owner_contacts.canal"
       - "email"
+      - "sms"
     nomes:
       - "owner_contacts.canal"
       - "email"
-    nomes_nota:
-      - "tenant_id"
       - "sms"
+    nomes_nota:
+      - "sms"
+      - "tenant_id"
       - "ARRAY_DOS_ECHOES"
       - "consent_event.canal"
       - "IN"
@@ -5417,7 +5421,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.23"
     conceito: "Gatilho de um aviso"
-    canonico: "owner_notices.gatilho ∈ {canal_desligado, inactividade, qualidade_restrita, sem_pagamento, painel_indisponivel}"
+    canonico: "owner_notices.gatilho ∈ {canal_desligado, inactividade, qualidade_restrita, sem_pagamento, painel_indisponivel, avisos_por_dar}"
     literais:
       - "owner_notices.gatilho"
       - "canal_desligado"
@@ -5425,6 +5429,7 @@ entradas:
       - "qualidade_restrita"
       - "sem_pagamento"
       - "painel_indisponivel"
+      - "avisos_por_dar"
     nomes:
       - "owner_notices.gatilho"
       - "canal_desligado"
@@ -5432,6 +5437,7 @@ entradas:
       - "qualidade_restrita"
       - "sem_pagamento"
       - "painel_indisponivel"
+      - "avisos_por_dar"
     nomes_nota:
       - "CHECK"
       - "pg_get_constraintdef"
@@ -5443,16 +5449,19 @@ entradas:
     variantes_literais: []
   - seccao: "3.23"
     conceito: "Canal de um aviso"
-    canonico: "owner_notices.canal ∈ {email, painel}"
+    canonico: "owner_notices.canal ∈ {email, painel, sms}"
     literais:
       - "owner_notices.canal"
       - "email"
       - "painel"
+      - "sms"
     nomes:
       - "owner_notices.canal"
       - "email"
       - "painel"
-    nomes_nota: []
+      - "sms"
+    nomes_nota:
+      - "sms"
     variantes_literais: []
   - seccao: "3.23"
     conceito: "Estado de um aviso"
@@ -30216,6 +30225,139 @@ entradas:
       - "stock.low"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Interruptor do SMS ao dono"
+    canonico: "KAMBA_AVISOS_POR_SMS"
+    literais:
+      - "KAMBA_AVISOS_POR_SMS"
+    nomes:
+      - "KAMBA_AVISOS_POR_SMS"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "lote"
+      - "prod"
+      - "sms_ao_dono_sem_fornecedor"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Número do dono para SMS"
+    canonico: "owner_contacts com canal = sms"
+    literais:
+      - "owner_contacts"
+      - "canal"
+      - "sms"
+    nomes:
+      - "owner_contacts"
+      - "canal"
+      - "sms"
+    nomes_nota:
+      - "kek_contacto_dono"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Número retirado"
+    canonico: "owner_contacts.endereco_enc nulo"
+    literais:
+      - "owner_contacts.endereco_enc"
+    nomes:
+      - "owner_contacts.endereco_enc"
+    nomes_nota:
+      - "canal"
+      - "sms"
+      - "owner_contacts_retirado_ck"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Tentativas do código"
+    canonico: "owner_contacts.confirmacao_tentativas"
+    literais:
+      - "owner_contacts.confirmacao_tentativas"
+    nomes:
+      - "owner_contacts.confirmacao_tentativas"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Aviso por SMS"
+    canonico: "uma linha sms da owner_notices, com gatilho = avisos_por_dar"
+    literais:
+      - "sms"
+      - "owner_notices"
+      - "gatilho"
+      - "avisos_por_dar"
+    nomes:
+      - "sms"
+      - "owner_notices"
+      - "gatilho"
+      - "avisos_por_dar"
+    nomes_nota:
+      - "entregue"
+      - "falhado"
+      - "pendente"
+      - "episodio"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "O que se conta"
+    canonico: "pedidos e pagamentos por ver"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+      - "held_notices"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Horas de silêncio"
+    canonico: "das 20 às 8 de Luanda"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Tectos"
+    canonico: "1 por hora e 3 em 24 h, por loja"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Modelo do SMS"
+    canonico: "avisos_por_dar, com o parâmetro por_ver"
+    literais:
+      - "avisos_por_dar"
+      - "por_ver"
+    nomes:
+      - "avisos_por_dar"
+      - "por_ver"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Métrica"
+    canonico: "owner_sms_total, com desfecho ∈ {enviado, recusado, indisponivel, incerto, falhou}"
+    literais:
+      - "owner_sms_total"
+      - "desfecho"
+      - "enviado"
+      - "recusado"
+      - "indisponivel"
+      - "incerto"
+      - "falhou"
+    nomes:
+      - "owner_sms_total"
+      - "desfecho"
+      - "enviado"
+      - "recusado"
+      - "indisponivel"
+      - "incerto"
+      - "falhou"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Rotas do número no painel"
+    canonico: "GET /painel/avisos, POST /painel/avisos, POST /painel/avisos/confirmar, POST /painel/avisos/retirar"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -32905,6 +33047,7 @@ dominios:
   - coluna: "owner_contacts.canal"
     valores:
       - "email"
+      - "sms"
     seccao: "3.23"
     conceito: "Canal de um contacto"
     so_no_registo: false
@@ -32922,6 +33065,7 @@ dominios:
       - "qualidade_restrita"
       - "sem_pagamento"
       - "painel_indisponivel"
+      - "avisos_por_dar"
     seccao: "3.23"
     conceito: "Gatilho de um aviso"
     so_no_registo: false
@@ -32929,6 +33073,7 @@ dominios:
     valores:
       - "email"
       - "painel"
+      - "sms"
     seccao: "3.23"
     conceito: "Canal de um aviso"
     so_no_registo: false
@@ -34774,6 +34919,16 @@ dominios:
       - "mudou"
     seccao: "3.114"
     conceito: "Desfecho da gravação"
+    so_no_registo: false
+  - coluna: "desfecho"
+    valores:
+      - "enviado"
+      - "recusado"
+      - "indisponivel"
+      - "incerto"
+      - "falhou"
+    seccao: "3.120"
+    conceito: "Métrica"
     so_no_registo: false
 
 variantes:

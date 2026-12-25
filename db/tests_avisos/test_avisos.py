@@ -52,6 +52,9 @@ from kamba_yaml import load_file  # noqa: E402
 FICHEIROS = (
     "tests/avisos.test.ts",
     "tests_bd/avisos.bd.test.ts",
+    # KAM-483: o SMS ao dono, a regra sem base e o resto com ela.
+    "tests/avisos_sms.test.ts",
+    "tests_bd/avisos_sms.bd.test.ts",
 )
 
 #: O grupo de `tests_bd/avisos.bd.test.ts`. Um so, e e de proposito: o ficheiro
@@ -59,7 +62,7 @@ FICHEIROS = (
 #: base se prova nao se divide por criterio, divide-se por propriedade do
 #: servidor, e as seis propriedades partilham o mesmo cenario de dois tenants e
 #: tres ligacoes.
-GRUPOS = ("o aviso ao dono contra a base",)
+GRUPOS = ("o aviso ao dono contra a base", "o SMS ao dono contra a base")
 
 #: Testes que **tem** de ter corrido e passado, pelo nome. Lista curta, com os
 #: que dao a letra do que so a base pode provar. Se um desaparecer, a suite
@@ -107,12 +110,15 @@ TESTES_DAS_REGRAS = (
 #: Os ficheiros do modulo. A cobertura mede-se em **cada um**.
 FICHEIROS_DO_MODULO = (
     "avisos.ts",
+    "cifra.ts",
     "consultas.ts",
+    "contacto_sms.ts",
     "contrato.ts",
     "decisao.ts",
     "fornecedor.ts",
     "metricas.ts",
     "modelos.ts",
+    "sms.ts",
     "index.ts",
 )
 

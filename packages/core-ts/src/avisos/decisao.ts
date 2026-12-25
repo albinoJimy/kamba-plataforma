@@ -70,6 +70,9 @@ import {
 /** O domínio do resumo, para que uma chave nossa não colida com outra de outro módulo. */
 const DOMINIO = "kamba.avisos.v1";
 
+/** O gatilho do SMS com os avisos que o WhatsApp não deixou entregar (`./sms.ts`, KAM-483). */
+export const GATILHO_POR_DAR = "avisos_por_dar";
+
 /** O separador dos campos da chave. */
 const SEPARADOR = "\u0000";
 
@@ -87,7 +90,7 @@ const SEPARADOR = "\u0000";
  */
 export function chaveDoEpisodio(
   tenantId: string,
-  gatilho: Gatilho,
+  gatilho: Gatilho | typeof GATILHO_POR_DAR,
   episodio: string,
 ): Buffer {
   const resumo = createHash("sha256");

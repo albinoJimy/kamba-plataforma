@@ -3507,6 +3507,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
   // KAM-388: a ficha do produto.
   "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha",
+  // KAM-483: o numero do dono para SMS.
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
+  "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3980,6 +3985,26 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-483: o numero para SMS. O duplo regista o tenant de cada chamada, e o de B leva o canario.
+    const tenantsDosAvisosPorSms: string[] = [];
+    const contactoPorSms = {
+      estado: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return { estado: "por_provar", numeroMascarado: marcadorDo(tenant) };
+      },
+      pedir: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return { enviado: true };
+      },
+      confirmar: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+        return "acertou";
+      },
+      retirar: async (tenant: string) => {
+        tenantsDosAvisosPorSms.push(tenant);
+      },
+    };
+
     // KAM-243: a foto do dono, com a `FotoDoDono` **real** sobre portas de duplo.
     // O MED de duplo guarda por tenant, e o `asset_id` de B leva o canario: uma
     // rota que tirasse o tenant de outro sitio que nao a sessao devolvia-o.
@@ -4068,6 +4093,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       devolucoes,
       preparacao,
       encerramento,
+      avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
       stockDoDono: true,
     });
     const cookieDeA = `kamba_painel=${cunharSessao(sessaoDeA, chave)}`;
@@ -4407,6 +4433,32 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         passoDaPreparacao(headers, CASO_DE_B, `chave-x01-passo-${vez}-0000000`),
         () => `sonda=${aSuaEncomenda.status === 200 ? "viva" : "morta"} ${tenantDaPreparacao()}`,
       );
+    }
+
+    // ---- KAM-483: o numero para SMS, com a sessao de A e o tenant de B na consulta, no
+    // cabecalho e no corpo. As quatro respondem 200, e a marca e o tenant com que se trabalhou.
+    for (const [indice, metodo, caminho, corpo] of [
+      [43, "GET", "/painel/avisos", null],
+      [44, "POST", "/painel/avisos", { telefone: TELEFONE_DE_A_NO_PAINEL }],
+      [45, "POST", "/painel/avisos/confirmar", { codigo: "424242" }],
+      [46, "POST", "/painel/avisos/retirar", {}],
+    ] as const) {
+      for (let vez = 0; vez < 3; vez += 1) {
+        const [c, headers] = comTenantDeB(caminho, vez);
+        tenantsDosAvisosPorSms.length = 0;
+        const init =
+          corpo === null
+            ? { headers }
+            : {
+                method: metodo,
+                headers: { ...headers, "content-type": "application/json" },
+                body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
+              };
+        await empurrar(ITENS_DO_PAINEL[indice], metodo, c, init, (resposta) => {
+          const so = tenantsDosAvisosPorSms.length > 0 && tenantsDosAvisosPorSms.every((t) => t === TENANT_DE_A_NO_PAINEL);
+          return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
+        });
+      }
     }
 
     // ---- KAM-246: a ligacao de descarga. Tres ataques: a ligacao de B com a
