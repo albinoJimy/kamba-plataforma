@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.18 |
+| Versão | 1.19 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -191,6 +191,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `resposta_com_janela_fechada` | P3 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; a severidade e a janela são *proposta* |
 | `envio_desistido_pela_graph` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; a severidade e a janela são *proposta* |
 | `resposta_suprimida_sem_turno` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-353. Não é do §9.2; o contador deve ficar a zero |
+| `mensagem_ao_cliente_perdida` | P2 | `resposta-que-nao-chegou.md` | sim | KAM-488. Não é do §9.2; a severidade e a janela são *proposta* |
 | `pagamento_na_fila_de_mortos` | P1 | `evento-na-fila-de-mortos.md` | sim | KAM-465. É a linha «DLQ de `payment.*`» do §9.2, que lhe dá o RB-K02; esse é o do facilitador em baixo e não trata a entrada |
 | `resposta_na_fila_de_mortos` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-465. Não é do §9.2; a severidade e as 24 h são *proposta* |
 | `evento_na_fila_de_mortos` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-465. A hora é a do KAM-006 |
@@ -314,3 +315,4 @@ procedimento.
 | 1.16 | Dezembro 2026 | **KAM-463**: o `alvo_em_baixo` só conta leituras com menos de 60 s, para um Pod já substituído não dar um P1 falso. | Equipa KAMBÁ (redigido por agente) |
 | 1.17 | Dezembro 2026 | **KAM-463**: as três regras de receber um pagamento, com o [`RB-K02`](RB-K02-facilitador-em-baixo.md), que deixa de estar sem alerta. | Equipa KAMBÁ (redigido por agente) |
 | 1.18 | Dezembro 2026 | **KAM-433**: as duas regras de um pagamento retido por um limite, com o [`pagamento-retido.md`](pagamento-retido.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
+| 1.19 | Dezembro 2026 | **KAM-488**: a regra `mensagem_ao_cliente_perdida`, no [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md). | Equipa KAMBÁ (redigido por agente) |

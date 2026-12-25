@@ -46,6 +46,12 @@ class TestOInventario(unittest.TestCase):
     def test_o_versionado_esta_conforme(self):
         self.assertEqual(varrer(), [])
 
+    def test_o_prazo_cabe_entre_duas_voltas(self):
+        """KAM-489: o prazo conta desde que o `Job` nasce. Curto, mata a volta a arrancar; longo, salta a seguinte."""
+        de_cinco = {j.nome: j.prazo for j in INVENTARIO if j.cron == "*/5 * * * *"}
+        self.assertIn(NOME, de_cinco)
+        self.assertEqual({n: p for n, p in de_cinco.items() if not 180 <= p < 300}, {})
+
     def test_ha_o_que_conferir(self):
         """Um verde sobre nada nao prova nada: os tres estados estao la."""
         por_estado = {e: [j.nome for j in INVENTARIO if j.estado == e] for e in jobs.ESTADOS}

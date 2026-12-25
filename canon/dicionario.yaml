@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.249"
+versao_dicionario: "1.250"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -3550,18 +3550,25 @@ entradas:
     variantes_literais: []
   - seccao: "3.15"
     conceito: "Métricas do handoff"
-    canonico: "hnd_handoff_total, hnd_callback_rejeitado_total, hnd_mirror_pendentes"
+    canonico: "hnd_handoff_total, hnd_callback_rejeitado_total, hnd_mirror_pendentes, hnd_mensagem_perdida_total"
     literais:
       - "hnd_handoff_total"
       - "hnd_callback_rejeitado_total"
       - "hnd_mirror_pendentes"
+      - "hnd_mensagem_perdida_total"
     nomes:
       - "hnd_handoff_total"
       - "hnd_callback_rejeitado_total"
       - "hnd_mirror_pendentes"
+      - "hnd_mensagem_perdida_total"
     nomes_nota:
-      - "hnd_callback_rejeitado_total"
+      - "hnd_mensagem_perdida_total"
       - "motivo"
+      - "esgotada"
+      - "sem_credencial"
+      - "recusada"
+      - "por_confirmar"
+      - "hnd_callback_rejeitado_total"
       - "sem_secret"
       - "secret_errado"
       - "tipo_desconhecido"
