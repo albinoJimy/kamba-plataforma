@@ -877,9 +877,9 @@ dominios_historicos:
     razao: >-
       A 0032 (KAM-054) declara as quatro decisoes da confirmacao manual. A
       revisao dos pagamentos incompletos (KAM-403) acrescenta a parcial, e o
-      dicionario §3.45 passa a declarar cinco (emenda 1.233). A declaracao da
+      dicionario §3.45 passa a declarar cinco (emenda 1.235). A declaracao da
       0032 fica a dizer quatro, e e o que a base tinha naquela revisao.
-  - revisao: "db/migrations/versions/0125_pagamentos_incompletos.py"
+  - revisao: "db/migrations/versions/0128_pagamentos_incompletos.py"
     tabela: "manual_confirmations"
     coluna: "decisao"
     ticket: "KAM-403"

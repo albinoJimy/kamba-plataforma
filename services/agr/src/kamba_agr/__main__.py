@@ -113,6 +113,7 @@ from .carrinhos_guardados import CarrinhosGuardados
 from .dados_do_cliente import DadosDoCliente
 from .encomenda_expirada import EncomendasExpiradas
 from .encomendas_abertas import EncomendasAbertas
+from .ficha_do_produto import FichasDoProduto
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
 from .opcoes_abertas import leitor_de_opcoes
@@ -316,6 +317,7 @@ def _executores_do_catalogo(
         portas = PortasDoCatalogo(
             screening=ScreeningPeloCom(cliente=cliente, sujeito_tipo=SUJEITO_DO_PRODUTO, vertical="dono"),
             registo=RegistoPeloCom(cliente=cliente),
+            ficha=os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada",
             **_portas_da_foto(entrada, ambiente, desligados),
         )
     return catalogo_tools.executores(portas)
@@ -448,6 +450,11 @@ VARIAVEL_DO_TRADUTOR = "KAMBA_TRADUTOR_DE_ESCOLHAS"
 #: mostra os do contacto, e o «paguei» com varios por pagar tambem. So `ligada` a liga, e so
 #: com os textos aprovados pelo fundador.
 VARIAVEL_DA_CONSULTA_DA_ENCOMENDA = "KAMBA_CONSULTA_DA_ENCOMENDA"
+#: KAM-388. O artigo escolhido leva «Comprar», «Ver detalhes» e «Outro produto», e publicar pelo
+#: catalogo do dono leva a ficha ao COM: so `ligada` a liga, com a `VARIAVEL_DO_TRADUTOR` para os
+#: botoes. **O COM sobe antes com a `COM_FICHA_DO_PRODUTO`**: sem ela nenhum produto tem ficha.
+#: Desligada por omissao: os textos esperam pela aprovacao do fundador.
+VARIAVEL_DA_FICHA = "KAMBA_FICHA_DO_PRODUTO"
 #: KAM-397. O ponto de levantamento no carrinho, na confirmacao e na informacao da loja: so
 #: `ligada` o liga, e so com as duas flags de que precisa. Desligada por omissao: **uma loja sem
 #: ponto nenhum deixa de poder registar encomendas**, pelo que a loja configura-se antes, e os
@@ -1320,6 +1327,9 @@ def main() -> int:
         if cliente_do_com is None
         else EncomendasAbertas(cliente_do_com, incompletos=incompletos),
         "encomenda_a_pagar": encomendas_pelo_com,
+        "fichas": FichasDoProduto(cliente_do_com)
+        if cliente_do_com is not None and os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada"
+        else None,
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
     if com_segunda_pessoa:

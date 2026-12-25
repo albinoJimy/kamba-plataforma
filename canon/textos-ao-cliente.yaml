@@ -1307,6 +1307,18 @@ textos:
   # KAM-398: o resumo com as condicoes, a lista do «Alterar» e o pedido refeito. ***Proposta* ao
   # fundador**, por aprovar antes de ligar a `KAMBA_REVISAO_DA_ENCOMENDA` em producao. As linhas do
   # prazo e da taxa levam numeros e saem de *facts* (`tls/condicoes.py`).
+  - id: vendedor_revisao_linha_do_nome
+    texto: "Nome: [nome do cliente]"
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.linha_do_nome"
+
+  - id: vendedor_revisao_nome_mudar
+    texto: "Que nome quer que fique no pedido? Escreva-o, ou volte ao carrinho sem mudar nada."
+    accao_seguinte: "escrever o nome, ou tocar em «Ver o carrinho», o botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.nome_mudar"
+
   - id: vendedor_revisao_na_loja
     texto: "Entrega: levantamento na loja, sem taxa."
     parte_de: vendedor_revisao_refeito
@@ -1372,6 +1384,20 @@ textos:
     accao_seguinte: "confirmar ou cancelar o carrinho à vista, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.por_fechar"
+
+  # KAM-388: os botoes do artigo escolhido e a ficha dele. ***Proposta* ao fundador**, por
+  # aprovar antes de ligar a `KAMBA_FICHA_DO_PRODUTO` em producao. O texto da ficha e da loja.
+  - id: vendedor_ficha_o_que_fazer
+    texto: "O que quer fazer?"
+    accao_seguinte: "comprar, ver os detalhes ou ver outro produto, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_FICHA.o_que_fazer"
+
+  - id: vendedor_ficha_sem_detalhes
+    texto: "Os detalhes deste produto não estão disponíveis de momento."
+    parte_de: vendedor_ficha_o_que_fazer
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_FICHA.sem_detalhes"
 
   - id: vendedor_revisao_por_refazer
     texto: "Já não consigo refazer esse pedido. Diga-me o que procura, e eu ajudo."

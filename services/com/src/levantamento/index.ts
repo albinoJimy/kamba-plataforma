@@ -11,6 +11,7 @@ export {
   type LevantamentoDoRascunho,
   type MotivoDoLevantamento,
   type PontoEscolhido,
+  type PontosLidos,
 } from "./escolha.ts";
 export { comPeriodo, horarioValido, periodoValido, prontoDesde } from "./horario.ts";
 export {

@@ -18,6 +18,7 @@ import type { OperacoesDasDevolucoes } from "../devolucoes/index.ts";
 import type { OperacoesDasZonas, RecusaDaEntrega } from "../entregas/index.ts";
 import type { FaltaDoLevantamento, OperacoesDosPontos } from "../levantamento/index.ts";
 import type { FaltaDoMeio } from "../meios/index.ts";
+import type { OperacoesDaFicha } from "../produtos/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import type { OperacoesDaPreparacao } from "../preparacao/index.ts";
 import type { OperacoesDasMoradas, RecusaDaMorada } from "../moradas/index.ts";
@@ -51,6 +52,8 @@ export interface DependenciasDaApi {
   readonly preparacao?: OperacoesDaPreparacao | undefined;
   /** KAM-395: a morada de uma entrega. Ausente com a flag desligada, e a rota dá 501. */
   readonly moradas?: OperacoesDasMoradas | undefined;
+  /** KAM-388: a ficha do produto. Ausente com a flag desligada, e as duas rotas dão 501. */
+  readonly fichas?: OperacoesDaFicha | undefined;
   readonly log?: Logger;
 }
 

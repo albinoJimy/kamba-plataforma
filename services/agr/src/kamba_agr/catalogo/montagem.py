@@ -253,6 +253,8 @@ class PortasDoCatalogo:
     lexico: Callable[[str], Lexico] = _lexico_vazio
     enhance: ImageEnhancePort = field(default_factory=EnhanceNulo)
     sintetica: bool = False
+    #: KAM-388: publicar leva a ficha ao Registo. So com a `KAMBA_FICHA_DO_PRODUTO` ligada.
+    ficha: bool = False
     repositorio: Callable[[Any], Repositorio] = repositorio_sobre
     agora: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
 
@@ -268,6 +270,7 @@ class PortasDoCatalogo:
             extra["fora_da_ligacao"] = ligacao.fora_da_ligacao
         return ServicoDeIngestao(
             prazo=prazo,
+            ficha=self.ficha,
             **extra,
             repositorio=self.repositorio(ligacao),
             fonte=self.fonte if self.fonte_sobre is None else self.fonte_sobre(ligacao),
