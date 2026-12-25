@@ -158,6 +158,7 @@ def medir_com(dono, clientes_da_loja):
 def medir_os_avisos_ao_dono():
     flags = {s: flag_do_pod(s, "KAMBA_AVISOS_AO_DONO") for s in ("agr", "onboarding-web")}
     exigir("a flag", set(flags.values()) == {"ligada"}, "falta a flag num dos dois", flags=flags)
+    recuperar_o_dono()
     antes = quem_e_o_dono()
     dono, da_loja = Cliente(), [Cliente() for _ in range(4)]
     try:

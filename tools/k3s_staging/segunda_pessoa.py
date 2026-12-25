@@ -193,7 +193,12 @@ def medir_a_segunda_pessoa():
                "deixou comprar o que ninguem pode confirmar", reply_id=r["id"], encomendas=encomendas(cliente))
         try:
             registar_a_segunda(segunda)
-            as_duas_pessoas(cliente, segunda)
+            # O aviso do registo tem de chegar ao WhatsApp do dono verdadeiro; os da compra, nao.
+            if COM_O_TELEFONE:
+                as_duas_pessoas(cliente, segunda)
+            else:
+                with dono_desviado():
+                    as_duas_pessoas(cliente, segunda)
         finally:
             with a_repor():
                 retirar_a_segunda(segunda)
