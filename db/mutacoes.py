@@ -9891,10 +9891,11 @@ MUTACOES = [
      '  const doDono = actor.kind === "dono";\n  if (!doDono && antes.doDono) return',
      '  const doDono = actor.kind === "dono";\n  if (doDono && !antes.doDono && versao === "") return',
      "tests_entrada"),
-    # `test_uma_versao_antiga_nao_escreve_e_uma_venda_nao_a_envelhece`.
+    # `test_duas_gravacoes_do_dono_ao_mesmo_tempo_nao_se_perdem`. A verificacao de antes do `screen` so
+    # poupa a chamada: a que vale e esta, com a linha trancada.
     ("ficha: uma versao antiga grava", FICHA_NO_COM,
-     "if (doDono && antes.versao !== pedido.versao && !mesmosTextos(antes, textos)) {\n        return conflito",
-     "if (doDono && pedido.versao === \"\") {\n        return conflito",
+     "if ((doDono && antes.versao !== versao) || ",
+     "if (",
      "tests_entrada"),
     # `test_um_texto_por_aprovar_nao_se_grava`.
     ("ficha: grava um texto que o screening nao aprovou", FICHA_NO_COM,
