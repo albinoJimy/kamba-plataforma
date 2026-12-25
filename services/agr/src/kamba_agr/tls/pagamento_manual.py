@@ -768,7 +768,10 @@ def ler_recebimento(texto: str) -> tuple[str, int] | None:
     («nao recebi 25000 do pedido…») nao confirma nada: o dono ouve como se escreve.
     """
     limpo = " ".join(re.sub(r"[:;=]|(?<=\s)-(?=\s)", " ", texto).split())
-    limpo = re.sub(r"^(?:o )?pedido (?:n\S* )?", "", limpo, flags=re.IGNORECASE)
+    # O «nº» salta-se, e um numero de pedido que comeca por N nao.
+    limpo = re.sub(
+        r"^(?:o )?pedido (?:n(?![0-9A-HJKMNP-TV-Z]{7} )\S* )?", "", limpo, flags=re.IGNORECASE
+    )
     lida = ler_mensagem_do_dono(limpo)
     if lida is not None and lida[0] is not None:
         return lida[0], lida[1]

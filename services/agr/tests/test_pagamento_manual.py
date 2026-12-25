@@ -1014,6 +1014,15 @@ class TestODonoConfirma(unittest.TestCase):
         self.assertEqual(final["intent"], "responder_orcamento")
         self.assertEqual(porta.confirmacoes, [])
 
+    def test_um_numero_de_pedido_que_comeca_por_n_nao_se_salta(self) -> None:
+        """O «nº» opcional engolia o proprio numero, e a confirmacao nao se percebia (KAM-403)."""
+        for texto in (
+            "Pedido N7K3M9QX 25 000 Kz", "o pedido n7k3m9qx: 25000", "Pedido nº N7K3M9QX 25000",
+            "pedido n N7K3M9QX 25000", "pedido numero N7K3M9QX 25000", "25000 N7K3M9QX",
+        ):
+            with self.subTest(texto):
+                self.assertEqual(pm.ler_recebimento(texto), ("N7K3M9QX", 2_500_000))
+
     def test_as_formas_naturais_confirmam_e_as_frases_ensinam(self) -> None:
         for texto in (f"{NUMERO}: 25000", f"Pedido {NUMERO} 25 000 Kz", f"25000 {NUMERO}", f"{NUMERO} - 25.000"):
             with self.subTest(texto):
