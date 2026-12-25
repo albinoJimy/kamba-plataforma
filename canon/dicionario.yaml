@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.250"
+versao_dicionario: "1.251"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -32006,6 +32006,25 @@ entradas:
       - "painel.pagamento"
       - "uuid"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Ligações abertas na base"
+    canonico: "db_connections_used"
+    literais:
+      - "db_connections_used"
+    nomes:
+      - "db_connections_used"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Ligações que a base dá aos serviços"
+    canonico: "db_connections_max"
+    literais:
+      - "db_connections_max"
+    nomes:
+      - "db_connections_max"
+    nomes_nota:
+      - "max_connections"
     variantes_literais: []
 
 tabelas:

@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.250 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.251 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6432,6 +6432,17 @@ passo seguinte de cada encomenda. Tudo desligado por omissão.
 
 **O que esta emenda não decide.** O limite de 100 e os 14 dias não estão calibrados, e os textos do painel esperam pela aprovação do fundador.
 
+### 3.127 As ligações à base (KAM-494)
+
+*Emenda 1.251, **proposta**.* Sem DDL.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Ligações abertas na base | `db_connections_used` | — | *proposta*. *Gauge*, sem etiquetas. Todas as bases do servidor, de 30 em 30 s. Não diz de quem são: isso lê-se na base, pelo `docs/runbooks/base-sem-ligacoes.md` |
+| Ligações que a base dá aos serviços | `db_connections_max` | — | *proposta*. *Gauge*, sem etiquetas. O `max_connections` menos as reservadas |
+
+**O que esta emenda não decide.** O máximo de cada serviço, a folga de 20 % e os 80 % do alerta são *proposta* e vivem no `infra/ligacoes.yaml` e nas regras do Prometheus.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6702,3 +6713,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.248 | Dezembro 2026 | **Emenda (*proposta*), KAM-383: o menu de entrada e a retoma do que ficou a meio.** §3.125 nova: a flag `KAMBA_MENU_DE_ENTRADA`, desligada por omissão, os toques `menu:comprar`, `menu:procurar` e `menu:ver`, o prazo da retoma e o registo da entrada. §3.35: a lista das opções do menu e a versão 1.21.0 do grafo do Vendedor. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.249 | Dezembro 2026 | **Emenda (*proposta*), KAM-410: o painel do dia e o pagamento no painel.** §3.126 nova: a rota interna `/internal/day-board`, a rota `/internal/painel/confirmar-pagamento` do AGR, as três rotas do painel e as flags `COM_PAINEL_DO_DIA` e `KAMBA_CONFIRMAR_NO_PAINEL`, desligadas por omissão. §3.39: quarenta e oito rotas internas. §3.56: três valores de `rota`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.250 | Dezembro 2026 | **Emenda (*proposta*), KAM-488: a mensagem da passagem que se perde de vez.** §3.15, métricas do handoff: a `hnd_mensagem_perdida_total{motivo}`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.251 | Dezembro 2026 | **Emenda (*proposta*), KAM-494: as ligações à base.** §3.127 nova: as métricas `db_connections_used` e `db_connections_max`. Sem DDL. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

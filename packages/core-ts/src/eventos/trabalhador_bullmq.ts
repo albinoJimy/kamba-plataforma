@@ -34,15 +34,16 @@
  * dentro da partição, e dois *jobs* da mesma partição em paralelo perdiam-na.
  * Escala-se com mais *workers* por fila — não com mais concorrência por fila.
  *
- * ## Uma ligação por fila, e não uma para todas
+ * ## Uma ligação por entrega, e poucas por consumidor
  *
  * `concurrency: 1` limita cada fila, **não** o processo: dezasseis filas são
- * dezasseis *jobs* ao mesmo tempo. Com uma ligação partilhada, os `BEGIN` e
+ * dezasseis *jobs* ao mesmo tempo. Com uma ligação para todas, os `BEGIN` e
  * `COMMIT` de dezasseis transacções intercalavam-se na mesma sessão — um
  * `COMMIT` de uma fila fechava a transacção de outra, e a marca de consumo de
  * um evento ficava confirmada com o efeito de outro. Por isso a opção é
- * `ligar()`, uma fábrica, e cada fila abre a sua à primeira entrega (e não ao
- * arranque: uma réplica que sirva quatro filas não abre dezasseis sessões).
+ * `ligar()`, uma fábrica, e cada entrega tem uma ligação só para ela. Até ao
+ * KAM-494 cada fila guardava a sua para sempre, e a base ficou sem lugares: ver
+ * o `conjuntoDoConsumo`.
  *
  * ## O contexto de tenant, e de onde ele vem
  *
@@ -55,7 +56,7 @@
  * do **envelope** (`consumo.ts`), que é o arquivo a dizer de quem o evento é.
  */
 
-import { Worker, UnrecoverableError } from 'bullmq';
+import { type Job, UnrecoverableError, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 
 import {
@@ -71,6 +72,7 @@ import type { Envelope } from './envelope.ts';
 import { lerEnvelope } from './envelope.ts';
 import type { MaquinaDeEstados } from './estados.ts';
 import { LIGACAO_QUE_ESPERA, opcoesDaUrl } from './filas_bullmq.ts';
+import { LIGACOES_POR_CONSUMIDOR } from '../ligacoes_pg.ts';
 import type { Metricas } from './metricas.ts';
 import type { ClienteSql } from './publicador.ts';
 import {
@@ -88,87 +90,146 @@ export interface Subscricao {
 /** Uma ligação que o trabalhador abre e, no fim, fecha. */
 export interface LigacaoDoTrabalhador extends ClienteSql {
   end(): Promise<void>;
-  /** O `error` de uma ligação que cai: o ouvinte é do `ligacaoPorFila` (KAM-322). */
+  /** O `error` de uma ligação que cai: o ouvinte é do `conjuntoDoConsumo` (KAM-322). */
   on(evento: 'error', ouvinte: (erro: Error) => void): unknown;
 }
 
-/** A ligação de uma fila: aberta à primeira entrega, guardada, e largada quando cai. */
-export interface LigacaoDeUmaFila<T> {
-  /** A ligação desta fila; abre-a se não houver nenhuma guardada. */
-  obter(): Promise<T>;
-  /** Larga a guardada, para a entrega seguinte abrir outra. */
-  largar(): void;
+/** Quanto uma ligação sem trabalho fica aberta, *proposta*. */
+export const LIGACAO_PARADA_MS = 30_000;
+
+/** Uma ligação emprestada a uma entrega. */
+export interface Emprestimo<T> {
+  readonly bd: T;
+  /** Devolve-a. `estragada` fecha-a em vez de a guardar. Só a primeira chamada conta. */
+  devolver(estragada?: boolean): void;
+}
+
+export interface ConjuntoDoConsumo<T> {
+  /** Uma ligação livre, uma nova, ou a vez, por ordem de chegada, quando estão todas emprestadas. */
+  emprestar(): Promise<Emprestimo<T>>;
+  /** Fecha as paradas. As emprestadas fecham quando voltarem. */
+  fechar(): Promise<void>;
 }
 
 /**
- * A ligação de uma fila, e o seu ouvinte de `error`.
+ * As ligações de um consumidor, partilhadas pelas filas dele (KAM-494).
  *
- * O que se guarda é a **promessa** e não a ligação: duas entregas quase
- * simultâneas na mesma fila não acontecem (`concurrency: 1`), mas guardar a
- * promessa torna isso irrelevante em vez de depender dele.
+ * Uma ligação serve **uma entrega de cada vez**, da leitura do envelope ao `COMMIT`: duas filas nunca
+ * intercalam transacções na mesma sessão. A ordem não passa por aqui, é do `concurrency: 1` da fila, que
+ * espera pela sua vez com o *job* na mão (o BullMQ renova-lhe a tranca, e a entrega não se dá por perdida).
+ * Essa espera não tem prazo próprio: acaba porque cada entrega à frente tem os `LIMITES_DO_CONSUMO`, que a
+ * `ligar` de quem consome tem de pôr. Sem eles, quatro consultas presas paravam o consumidor inteiro.
  *
- * O `pg.Client` **não religa**: depois de uma queda da base ou de um
- * *failover*, fica em erro permanente e toda a consulta devolve «Client has
- * encountered a connection error and is not queryable». Com a promessa
- * memoizada para sempre, a partição morria até ao reinício do processo —
- * dezasseis sessões a poderem morrer uma a uma, com o `/healthz` a dizer que
- * está tudo bem. Daí o `largar`, que o trabalhador chama quando uma consulta
- * falha.
+ * O `pg.Client` **não religa**: uma ligação em que uma consulta falhou devolve-se `estragada`, e fecha-se.
  *
- * **E daí o ouvinte (KAM-322)**: uma ligação que cai **parada**, entre
- * entregas, emite `error` sem consulta nenhuma a falhar, e sem ouvinte o `emit`
- * lança e derruba o processo. O ouvinte larga **só o seu próprio** `Client`: se
- * a fila já o largou e abriu outro, a promessa guardada é a do outro, e
- * largá-la fechava uma ligação viva. A entrega seguinte abre outra.
+ * **O ouvinte de `error` (KAM-322)** vive aqui: uma ligação que cai **parada** emite `error` sem consulta
+ * nenhuma a falhar, e sem ouvinte o `emit` lança e derruba o processo. A que caiu sai do conjunto, esteja
+ * parada ou emprestada, e a entrega seguinte abre outra.
+ *
+ * Não é um `pg.Pool` porque quem consome entrega uma fábrica, `ligar`, com o papel, os prazos e o
+ * `application_name` dela; o conjunto só decide quantas há.
  */
-export function ligacaoPorFila<T extends LigacaoDoTrabalhador>(
+export function conjuntoDoConsumo<T extends LigacaoDoTrabalhador>(
   ligar: () => Promise<T>,
-  abertas: Promise<T>[],
   aoCair: (erro: Error) => void = () => {},
-): LigacaoDeUmaFila<T> {
-  let minha: Promise<T> | undefined;
-  const fechar = (ligacao: Promise<T>): void => {
-    void ligacao.then((cliente) => cliente.end()).catch(() => {});
+  { maximo = LIGACOES_POR_CONSUMIDOR, paradaMs = LIGACAO_PARADA_MS }: { maximo?: number | undefined; paradaMs?: number } = {},
+): ConjuntoDoConsumo<T> {
+  const paradas: { bd: T; relogio: NodeJS.Timeout }[] = [];
+  const aEspera: (() => void)[] = [];
+  const caidas = new WeakSet<T>();
+  let abertas = 0;
+  /** Os que já foram chamados e ainda não pegaram na deles: o lugar é seu, e quem chega agora não lho tira. */
+  let chamados = 0;
+  let fechado = false;
+
+  const livres = (): number => paradas.length + maximo - abertas - chamados;
+  /** Abriu um lugar: é de quem espera há mais tempo. */
+  const chamar = (): void => {
+    while (aEspera.length > 0 && livres() > 0) {
+      chamados += 1;
+      aEspera.shift()!();
+    }
   };
+  const encerrar = async (bd: T): Promise<void> => {
+    // A vaga só se dá depois de a sessão acabar: dada antes, a base via uma a mais do que o máximo.
+    await bd.end().catch(() => {});
+    abertas -= 1;
+    chamar();
+  };
+  const tirarParada = (bd: T): boolean => {
+    const lugar = paradas.findIndex((p) => p.bd === bd);
+    if (lugar < 0) return false;
+    clearTimeout(paradas[lugar]!.relogio);
+    paradas.splice(lugar, 1);
+    return true;
+  };
+
+  const emprestimo = (bd: T): Emprestimo<T> => {
+    let devolvida = false;
+    return {
+      bd,
+      devolver: (estragada = false) => {
+        if (devolvida) return;
+        devolvida = true;
+        if (estragada || fechado || caidas.has(bd)) {
+          void encerrar(bd);
+          return;
+        }
+        const relogio = setTimeout(() => {
+          if (tirarParada(bd)) void encerrar(bd);
+        }, paradaMs);
+        relogio.unref();
+        paradas.push({ bd, relogio });
+        chamar();
+      },
+    };
+  };
+
   return {
-    obter: () => {
-      if (minha === undefined) {
-        const esta: Promise<T> = ligar().then((cliente) => {
-          cliente.on('error', (erro) => {
-            aoCair(erro);
-            if (minha === esta) minha = undefined;
-            fechar(esta);
-          });
-          return cliente;
-        });
-        // Uma `ligar()` rejeitada também se larga: guardada, a fila não voltava
-        // a tentar até ao reinício — e é o que acontece com a base a ser
-        // substituída à hora da entrega.
-        esta.catch(() => {
-          if (minha === esta) minha = undefined;
-        });
-        minha = esta;
-        abertas.push(esta);
+    async emprestar() {
+      if (livres() <= 0) {
+        await new Promise<void>((vez) => aEspera.push(vez));
+        chamados -= 1;
       }
-      return minha;
+      // A última a voltar é a primeira a sair, para as outras ficarem paradas e se fecharem.
+      const parada = paradas.at(-1);
+      if (parada !== undefined && tirarParada(parada.bd)) return emprestimo(parada.bd);
+      abertas += 1;
+      try {
+        const bd = await ligar();
+        bd.on('error', (erro) => {
+          caidas.add(bd);
+          aoCair(erro);
+          if (tirarParada(bd)) void encerrar(bd);
+        });
+        return emprestimo(bd);
+      } catch (erro) {
+        // Uma `ligar()` rejeitada devolve a vaga: guardada, o consumidor perdia uma por cada queda da base.
+        abertas -= 1;
+        chamar();
+        throw erro;
+      }
     },
-    largar: () => {
-      const morta = minha;
-      minha = undefined;
-      if (morta !== undefined) fechar(morta);
+    async fechar() {
+      fechado = true;
+      await Promise.all(
+        paradas.splice(0).map(({ bd, relogio }) => {
+          clearTimeout(relogio);
+          return encerrar(bd);
+        }),
+      );
     },
   };
 }
 
 export interface OpcoesDoTrabalhador {
   /**
-   * Abre uma ligação nova. Chamada **uma vez por fila**, à primeira entrega.
-   *
-   * Uma fábrica e não uma ligação: a transacção do consumo é da fila, e
-   * dezasseis filas numa sessão intercalavam `BEGIN`/`COMMIT`. Ver a docstring
-   * do módulo.
+   * Abre uma ligação nova. Uma fábrica e não uma ligação: dezasseis filas numa
+   * sessão intercalavam `BEGIN`/`COMMIT`. Ver a docstring do módulo.
    */
   readonly ligar: () => Promise<LigacaoDoTrabalhador>;
+  /** Quantas abre ao mesmo tempo. Por omissão, `LIGACOES_POR_CONSUMIDOR`. */
+  readonly maximoDeLigacoes?: number;
   readonly subscricao: Subscricao;
   /** As filas que este trabalhador serve (as 16 partições, ou um subconjunto). */
   readonly filas: readonly string[];
@@ -294,8 +355,8 @@ export class TenantEmFaltaError extends Error {
  *
  * O `jobId` é o `event_id`; o `tenantId` vem do *job*. O contexto é de **sessão**
  * (`is_local = false`) e não de transacção, porque esta leitura corre fora de
- * qualquer transacção — e a ligação é de uma fila só, com um *job* de cada vez,
- * pelo que não há outro consumo a ver o contexto desta. Dentro da transacção, o
+ * qualquer transacção — e a ligação é de uma entrega só, enquanto ela dura, e a
+ * seguinte põe o seu antes de ler. Dentro da transacção, o
  * `consumir()` repõe-no a partir do envelope.
  */
 export async function envelopeDoEvento(
@@ -331,7 +392,7 @@ export function tenantDoJob(dados: unknown): string {
 /** Os *workers* e o que os fecha, com as ligações que abriram. */
 export interface Trabalhadores {
   readonly trabalhadores: readonly Worker[];
-  /** Fecha os *workers* e as ligações que cada fila abriu. */
+  /** Fecha os *workers* e as ligações que eles abriram. */
   fechar(): Promise<void>;
 }
 
@@ -339,12 +400,12 @@ export interface Trabalhadores {
  * Cria os *workers*, um por fila, e devolve-os com o seu `fechar()`.
  *
  * Quem os fecha é quem os criou: este módulo não instala tratadores de sinal.
- * O `fechar()` existe porque as ligações são abertas aqui — uma por fila — e
+ * O `fechar()` existe porque as ligações são abertas aqui, e
  * quem as não fechasse deixava sessões penduradas no PostgreSQL a cada
  * reinício.
  */
 export function criarTrabalhadores(opcoes: OpcoesDoTrabalhador): Trabalhadores {
-  const { ligar, subscricao, filas, efeito, maquina, metricas, url, log, escada, depois, naDlq } = opcoes;
+  const { ligar, maximoDeLigacoes, subscricao, filas, efeito, maquina, metricas, url, log, escada, depois, naDlq } = opcoes;
   // `LIGACAO_QUE_ESPERA`, e **não** a do publicador: o BullMQ recusa um
   // `Worker` cujo cliente tenha `maxRetriesPerRequest` diferente de `null`, e
   // tem razão — um *worker* fica bloqueado à espera do próximo *job*, e uma
@@ -355,95 +416,107 @@ export function criarTrabalhadores(opcoes: OpcoesDoTrabalhador): Trabalhadores {
   // do que o critério 8 pede (o reconciliador repõe o que se perdeu).
   ligacao.on('error', () => {});
 
-  const abertas: Promise<LigacaoDoTrabalhador>[] = [];
+  const ligacoes = conjuntoDoConsumo(ligar, () => log?.({ evento: 'ligacao', desfecho: 'ligacao_caiu' }), {
+    maximo: maximoDeLigacoes,
+  });
 
   const trabalhadores = filas.map((fila) => {
-    // A ligação desta fila, aberta à primeira entrega e reutilizada: ver o
-    // `ligacaoPorFila`.
-    const { obter: ligacaoDaFila, largar: largarLigacao } = ligacaoPorFila(ligar, abertas, () =>
-      log?.({ evento: 'ligacao', fila, desfecho: 'ligacao_caiu' }),
-    );
+    /** Uma entrega, com a ligação dela na mão. `largarLigacao` diz que a sessão pode estar morta. */
+    const entregar = async (job: Job, bd: LigacaoDoTrabalhador, largarLigacao: () => void): Promise<DesfechoDoTrabalho> => {
+      const eventId = job.id ?? String(job.data?.event_id ?? '');
+      const tenantId = tenantDoJob(job.data);
+      // `attemptsMade` conta as que **já** falharam; esta é a seguinte.
+      const tentativa = job.attemptsMade + 1;
+      const ultima = tentativa >= TENTATIVAS;
+
+      // A leitura do envelope corre **antes** do `processar()`, e por isso
+      // fora da política dele. Um erro aqui, deixado a subir, esgotava as
+      // seis tentativas e deixava o *job* em `failed` no Redis — sem linha
+      // na DLQ, sem métrica e sem alerta —, e como não há `events_consumed`
+      // nem `events_dlq` o reconciliador voltava a enfileirá-lo de cinco em
+      // cinco minutos durante 24 h. Um ciclo silencioso, que é a pior forma
+      // de perder um evento. Cada classe de erro tem aqui a sua resposta.
+      let envelope: Envelope;
+      try {
+        envelope = await envelopeDoEvento(bd, eventId, tenantId);
+      } catch (erro) {
+        if (erro instanceof TenantEmFaltaError) {
+          // Nenhuma retentativa acrescenta um `tenant_id` ao *job*, e sem
+          // ele não há linha de DLQ possível: a DLQ é isolada por tenant e
+          // quem escreve está sujeito à política. Falha à primeira, para
+          // não gastar seis tentativas no que não muda.
+          log?.({ evento: 'consumo', fila, event_id: eventId, tentativa, desfecho: 'sem_tenant' });
+          throw new UnrecoverableError(erro.message);
+        }
+        if (erro instanceof EventoDesconhecidoError) {
+          // Pode ser cedo: o publicador põe o *job* na fila **antes** do
+          // `COMMIT` que arquiva, pelo que uma entrega muito rápida chega a
+          // um arquivo que ainda não tem a linha. Adia-se; esgotadas as
+          // tentativas, abre-se a entrada com o que se sabe.
+          // Fecha-se: se a escrita a seguir falhar, não se sabe se a transacção ficou aberta.
+          largarLigacao();
+          if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);
+          await paraDlqSemEnvelope({
+            bd,
+            consumer: subscricao.consumer,
+            eventId,
+            tenantId,
+            erro: erro.message,
+            tentativas: tentativa,
+          });
+          log?.({ evento: 'consumo', fila, event_id: eventId, tentativa, desfecho: 'dlq' });
+          throw new UnrecoverableError(`dlq: ${erro.message}`);
+        }
+        // Erro da base ou da ligação. A sessão pode estar morta.
+        largarLigacao();
+        throw erro;
+      }
+
+      let resultado: ResultadoDoTrabalho;
+      try {
+        resultado = await processar(
+          {
+            bd,
+            consumer: subscricao.consumer,
+            envelope,
+            exigeOrdem: subscricao.exigeOrdem,
+            tentativa,
+            ...(maquina === undefined ? {} : { maquina }),
+            ...(metricas === undefined ? {} : { metricas }),
+            ...(naDlq === undefined ? {} : { naDlq }),
+          },
+          efeito,
+        );
+      } catch (erro) {
+        // O `processar()` devolve desfecho para tudo o que é política e só
+        // relança o que é técnico — e técnico inclui «a base caiu».
+        largarLigacao();
+        throw erro;
+      }
+      // Houve um `ROLLBACK`, e se ele falhou o `processar()` não o diz: a ligação não se guarda.
+      if (resultado.desfecho === 'adiado' || resultado.desfecho === 'dlq') largarLigacao();
+      log?.({
+        evento: 'consumo',
+        fila,
+        event_id: eventId,
+        tentativa,
+        desfecho: resultado.desfecho,
+      });
+      return concluirJob(resultado, envelope, depois);
+    };
 
     return new Worker(
       fila,
       async (job) => {
-        const bd = await ligacaoDaFila();
-        const eventId = job.id ?? String(job.data?.event_id ?? '');
-        const tenantId = tenantDoJob(job.data);
-        // `attemptsMade` conta as que **já** falharam; esta é a seguinte.
-        const tentativa = job.attemptsMade + 1;
-        const ultima = tentativa >= TENTATIVAS;
-
-        // A leitura do envelope corre **antes** do `processar()`, e por isso
-        // fora da política dele. Um erro aqui, deixado a subir, esgotava as
-        // seis tentativas e deixava o *job* em `failed` no Redis — sem linha
-        // na DLQ, sem métrica e sem alerta —, e como não há `events_consumed`
-        // nem `events_dlq` o reconciliador voltava a enfileirá-lo de cinco em
-        // cinco minutos durante 24 h. Um ciclo silencioso, que é a pior forma
-        // de perder um evento. Cada classe de erro tem aqui a sua resposta.
-        let envelope: Envelope;
+        const { bd, devolver } = await ligacoes.emprestar();
+        let estragada = false;
         try {
-          envelope = await envelopeDoEvento(bd, eventId, tenantId);
-        } catch (erro) {
-          if (erro instanceof TenantEmFaltaError) {
-            // Nenhuma retentativa acrescenta um `tenant_id` ao *job*, e sem
-            // ele não há linha de DLQ possível: a DLQ é isolada por tenant e
-            // quem escreve está sujeito à política. Falha à primeira, para
-            // não gastar seis tentativas no que não muda.
-            log?.({ evento: 'consumo', fila, event_id: eventId, tentativa, desfecho: 'sem_tenant' });
-            throw new UnrecoverableError(erro.message);
-          }
-          if (erro instanceof EventoDesconhecidoError) {
-            // Pode ser cedo: o publicador põe o *job* na fila **antes** do
-            // `COMMIT` que arquiva, pelo que uma entrega muito rápida chega a
-            // um arquivo que ainda não tem a linha. Adia-se; esgotadas as
-            // tentativas, abre-se a entrada com o que se sabe.
-            if (!ultima) throw new Adiar(ADIAMENTO_POR_OMISSAO, erro.message);
-            await paraDlqSemEnvelope({
-              bd,
-              consumer: subscricao.consumer,
-              eventId,
-              tenantId,
-              erro: erro.message,
-              tentativas: tentativa,
-            });
-            log?.({ evento: 'consumo', fila, event_id: eventId, tentativa, desfecho: 'dlq' });
-            throw new UnrecoverableError(`dlq: ${erro.message}`);
-          }
-          // Erro da base ou da ligação. A sessão pode estar morta.
-          largarLigacao();
-          throw erro;
+          return await entregar(job, bd, () => {
+            estragada = true;
+          });
+        } finally {
+          devolver(estragada);
         }
-
-        let resultado: ResultadoDoTrabalho;
-        try {
-          resultado = await processar(
-            {
-              bd,
-              consumer: subscricao.consumer,
-              envelope,
-              exigeOrdem: subscricao.exigeOrdem,
-              tentativa,
-              ...(maquina === undefined ? {} : { maquina }),
-              ...(metricas === undefined ? {} : { metricas }),
-              ...(naDlq === undefined ? {} : { naDlq }),
-            },
-            efeito,
-          );
-        } catch (erro) {
-          // O `processar()` devolve desfecho para tudo o que é política e só
-          // relança o que é técnico — e técnico inclui «a base caiu».
-          largarLigacao();
-          throw erro;
-        }
-        log?.({
-          evento: 'consumo',
-          fila,
-          event_id: eventId,
-          tentativa,
-          desfecho: resultado.desfecho,
-        });
-        return concluirJob(resultado, envelope, depois);
       },
       {
         connection: ligacao,
@@ -471,14 +544,7 @@ export function criarTrabalhadores(opcoes: OpcoesDoTrabalhador): Trabalhadores {
       // marca de consumo por confirmar. Fechados os *workers*, não há mais
       // transacções.
       await Promise.all(trabalhadores.map((t) => t.close()));
-      const ligacoes = await Promise.allSettled(abertas);
-      await Promise.all(
-        ligacoes.map((resultado) =>
-          resultado.status === 'fulfilled'
-            ? resultado.value.end().catch(() => {})
-            : Promise.resolve(),
-        ),
-      );
+      await ligacoes.fechar();
       ligacao.disconnect();
     },
   };

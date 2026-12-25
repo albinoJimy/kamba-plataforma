@@ -127,6 +127,9 @@ export const SEGREDO_DA_KEK_DE_CONTACTO = "kek_contact_dek";
  */
 const LIGACOES_DA_IDENTIDADE = 4;
 
+/** As do conjunto da aplicação: a omissão do `pg`, escrita. Entra na conta do `infra/ligacoes.yaml`. */
+const LIGACOES = 10;
+
 /**
  * Quanto um pedido espera por uma ligação do conjunto (KAM-452). ***Proposta***, o valor
  * do conjunto da identidade. Sem prazo, um conjunto preso parava o COM até o reiniciarem.
@@ -285,6 +288,7 @@ try {
  */
 const pool = new Pool({
   connectionString: process.env[VARIAVEL_DA_BASE],
+  max: LIGACOES,
   connectionTimeoutMillis: ESPERA_POR_LIGACAO_MS,
   application_name: "com",
 });

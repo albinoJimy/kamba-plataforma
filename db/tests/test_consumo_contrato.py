@@ -272,7 +272,7 @@ class TestLigacaoDoWorker(unittest.TestCase):
 
 
 class TestUmaLigacaoPorFila(unittest.TestCase):
-    """A ligacao e por fila, e isso nao se ve a correr com uma particao."""
+    """A ligacao e de uma entrega so, e isso nao se ve a correr com uma particao."""
 
     @classmethod
     def setUpClass(cls) -> None:

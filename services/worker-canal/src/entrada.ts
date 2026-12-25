@@ -58,7 +58,7 @@
 import { createHash } from "node:crypto";
 
 import { serve } from "@hono/node-server";
-import { healthz, sairQuandoCair } from "@kamba/core-ts";
+import { LIMITES_DO_CONSUMO, LIGACOES_DE_UM_CONSUMIDOR_LEVE, healthz, sairQuandoCair } from "@kamba/core-ts";
 import {
   CONSUMIDOR_DO_CHR,
   Chr,
@@ -1036,14 +1036,15 @@ async function principal(): Promise<void> {
   // **O consumidor `chr` do `tenant.activated`** (KAM-201): corre aqui, e não
   // no `consumidor.ts`, porque a *cache* que ele esquece é a deste processo. O
   // consumo é `kamba_app` (a marca em `events_consumed` sob a RLS do tenant do
-  // envelope), numa ligação por fila, como no `consumidor.ts`. Cada evento
+  // envelope), numa ligação por entrega, como no `consumidor.ts`. Cada evento
   // chega a **uma** réplica: ver a nota do `chr/activacao.ts`.
   const activacoes = criarTrabalhadores({
     ligar: async () => {
-      const cliente = new Client({ connectionString: urlDaBase });
+      const cliente = new Client({ connectionString: urlDaBase, ...LIMITES_DO_CONSUMO });
       await cliente.connect();
       return cliente;
     },
+    maximoDeLigacoes: LIGACOES_DE_UM_CONSUMIDOR_LEVE,
     subscricao: { consumer: CONSUMIDOR_DO_CHR, exigeOrdem: false },
     filas: filasDe(CONSUMIDOR_DO_CHR),
     efeito: efeitoDaActivacao(resolvedor),

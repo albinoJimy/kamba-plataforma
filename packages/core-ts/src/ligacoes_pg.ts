@@ -14,7 +14,7 @@
  *   sabe reabri-lo: sai-se de forma ordenada, com o desfecho próprio no registo
  *   e código 1, e o orquestrador recria o processo.
  * - **O `Client` da fábrica `ligar`** do `criarTrabalhadores` — o ouvinte vive no
- *   `eventos/trabalhador_bullmq.ts` (`ligacaoPorFila`), e não em cada serviço.
+ *   `eventos/trabalhador_bullmq.ts` (`conjuntoDoConsumo`), e não em cada serviço.
  * - **O `pg.Pool`** — `vigiarConjunto`. O conjunto emite `error` quando cai uma
  *   ligação **parada**; uma ligação **emprestada** perde o ouvinte do conjunto
  *   enquanto está fora, e o `error` sai dela. Por isso dois ouvintes: no
@@ -56,11 +56,25 @@ const LIMITES_DE_UMA_INSTRUCAO = {
 /** Quanto o guarda do envio espera pela tranca da conversa. Ver a nota de cima. */
 export const ESPERA_PELA_CONVERSA_MS = 90_000;
 
-/** A ligação de uma fila do consumo. */
+/** Quanto um consumidor espera por abrir uma ligação. Sem prazo, uma base que não responde prendia o lugar. */
+export const ESPERA_POR_LIGAR_MS = 10_000;
+
+/**
+ * Quantas ligações à base um consumidor de eventos abre, no máximo (KAM-494), *proposta*.
+ *
+ * Eram dezasseis, uma por fila, e nunca se largavam: os consumidores enchiam a base sozinhos. O número entra na
+ * conta do `infra/ligacoes.yaml`, que soma todos os serviços, e um ensaio do `k3s_staging` prende os dois.
+ */
+export const LIGACOES_POR_CONSUMIDOR = 4;
+
+/** O mesmo, num consumidor de eventos raros (a activação de uma loja, os sinais de confiança, a resposta no painel). */
+export const LIGACOES_DE_UM_CONSUMIDOR_LEVE = 2;
+
+/** Uma ligação do consumo. Todos os consumidores a usam: as filas partilham poucas, e uma presa sem fim pára as outras. */
 export const LIMITES_DO_CONSUMO = {
   ...LIMITES_DE_UMA_INSTRUCAO,
   idle_in_transaction_session_timeout: 1_800_000,
-  connectionTimeoutMillis: 10_000,
+  connectionTimeoutMillis: ESPERA_POR_LIGAR_MS,
 } as const;
 
 /**

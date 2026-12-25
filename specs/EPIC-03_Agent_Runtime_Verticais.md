@@ -108,6 +108,7 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-480](tickets/KAM-480.md) | Os textos aprovados a 25 de Dezembro ficam iguais no código | fix | S | P1 | KAM-471 |
 | [KAM-481](tickets/KAM-481.md) | Uma mensagem sem texto do cliente não repete a última frase escrita | fix | S | P1 | KAM-392 |
 | [KAM-482](tickets/KAM-482.md) | Um pedido continua a ser do cliente depois de a ficha dele se fundir com outra | fix | M | P2 | KAM-475 |
+| [KAM-492](tickets/KAM-492.md) | As instruções de pagamento não esperam dez minutos por causa de outra mensagem que falhou | fix | S | P2 | KAM-477 |
 
 ---
 
