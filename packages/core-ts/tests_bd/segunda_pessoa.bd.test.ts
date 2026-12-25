@@ -1,6 +1,6 @@
 /**
  * A segunda pessoa da loja contra um PostgreSQL real (KAM-433): a porta do painel como
- * `kamba_identity`, a prova como `kamba_app` e a volta do lote como `kamba_batch`, sobre a `0120`.
+ * `kamba_identity`, a prova como `kamba_app` e a volta do lote como `kamba_batch`, sobre a `0122`.
  *
  * As 72 h não se esperam: o administrador recua o `prazo`. O que o AGR faz com o texto e com o
  * aviso ao dono mede-se em `db/tests_agr/test_registo_da_segunda.py`.

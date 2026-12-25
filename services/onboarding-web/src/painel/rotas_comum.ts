@@ -29,6 +29,7 @@ import { Idempotencia, type Deduplicacao } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import { cabecalhos } from "./pagina.ts";
 import type { PontosDoPainel } from "./pontos.ts";
+import type { PreparacaoDoPainel } from "./preparacao.ts";
 import type { EncerramentoDoPainel, OpcoesDaTroca, TesteDoPainel } from "./rotas_conta.ts";
 import type { OpcoesDaConversa, OpcoesDaFoto } from "./rotas_conversa.ts";
 import type { OpcoesDaReentrada } from "./rotas_entrada.ts";
@@ -78,6 +79,8 @@ export interface OpcoesDoPainel {
   readonly pontos?: PontosDoPainel | undefined;
   /** KAM-404: as devoluções e o extracto. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly devolucoes?: DevolucoesDoPainel | undefined;
+  /** KAM-406: a preparação das encomendas. Ausente com a flag desligada, e as duas rotas dão 404. */
+  readonly preparacao?: PreparacaoDoPainel | undefined;
   /** KAM-433: quem dá a segunda confirmação. Ausente com a flag desligada, e as quatro rotas dão 404. */
   readonly segundaPessoa?: SegundaPessoaDoPainel | undefined;
   readonly canal: LeitorDoCanal;

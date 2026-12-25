@@ -2,7 +2,7 @@
  * Passadas as 72 h, a pessoa começa a dar a segunda confirmação dos pagamentos (KAM-433).
  *
  * Corre como `kamba_batch`, o único papel que pode registar: o painel só abre o pedido e o AGR só
- * prova o telefone. A `confirmador_registar` (revisão `0120`) lê o contacto outra vez, porque em
+ * prova o telefone. A `confirmador_registar` (revisão `0122`) lê o contacto outra vez, porque em
  * três dias pode ter sido apagado, fundido noutro ou passado a dono, e então cancela o pedido.
  */
 
@@ -34,7 +34,7 @@ export const SQL_REGISTO_DO_DONO = `
 `;
 
 export interface ResultadoDoRegisto {
-  /** Os donos que passaram a confirmar: até à `0120`, só as sementes os escreviam. */
+  /** Os donos que passaram a confirmar: até à `0122`, só as sementes os escreviam. */
   readonly donos: number;
   readonly registados: number;
   readonly cancelados: number;

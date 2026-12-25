@@ -4,7 +4,7 @@
     a pessoa escreve «EQUIPA <codigo>» a loja, do telefone dela
     o dono e avisado, e 72 h depois o lote regista-a
 
-O que cada processo pode fazer esta na revisao `0120`: aqui so se diz que contacto escreveu o
+O que cada processo pode fazer esta na revisao `0122`: aqui so se diz que contacto escreveu o
 codigo, e que o dono foi avisado. **As 72 h contam do aviso.** Com a janela do dono fechada ele nao
 sai, e entrega-se quando ele escrever (`avisar`), como os outros avisos (KAM-368).
 

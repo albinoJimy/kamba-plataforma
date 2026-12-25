@@ -1032,6 +1032,9 @@ services:
       # KAM-404: as devolucoes e o extracto do banco. A mesma flag no `onboarding-web`, e
       # pede o `com-reembolsos` a correr: sem ele um caso nao abre nem fecha.
       COM_REEMBOLSOS_DO_DONO: "1"
+      # KAM-406: a preparacao das encomendas. A mesma flag no `onboarding-web` (a pagina) e
+      # no `com-pagamentos` (o pagamento que a comeca).
+      COM_PREPARACAO: "1"
       # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       # KAM-398: o prazo para pagar por loja e por meio. A mesma flag no `agr` e no `onboarding-web`.
@@ -1156,6 +1159,8 @@ services:
       <<: *node-env
       COM_PAGAMENTOS_PORT: "3013"
       COM_PAGAMENTOS_MODO: pagamentos
+      # KAM-406: o pagamento comeca a preparacao. A mesma flag do `com`.
+      COM_PREPARACAO: "1"
       KAMBA_COM_PAGAMENTOS_CONSUMER: com_pagamentos
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
@@ -1256,6 +1261,8 @@ services:
       COM_PONTOS_DE_LEVANTAMENTO: "1"
       # KAM-404: a pagina das devolucoes; a mesma flag do `com`.
       COM_REEMBOLSOS_DO_DONO: "1"
+      # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
+      COM_PREPARACAO: "1"
       # KAM-433: a pagina da segunda pessoa; a mesma flag do `com`.
       COM_SEGUNDA_PESSOA: "1"
       # KAM-393: as definicoes do carrinho guardado e do lembrete; as mesmas flags do `com`.

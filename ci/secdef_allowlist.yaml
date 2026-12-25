@@ -541,7 +541,7 @@ funcoes:
   - funcao: platform.confirmador_provar(p_codigo_resumo text, p_contact_id uuid)
     adr: ADR-013
     razao: >-
-      Que contacto escreveu o codigo da segunda pessoa (KAM-433, revisao `0120`; decisao do
+      Que contacto escreveu o codigo da segunda pessoa (KAM-433, revisao `0122`; decisao do
       fundador de 2026-12-24). O `kamba_app` nao le a `payment_confirmer_requests` nem lhe
       escreve: com `SECURITY INVOKER` era preciso dar-lho, e com isso abria e provava um
       pedido sozinho, que e o que a `0032` lhe nega. Pede o resumo do codigo que o painel

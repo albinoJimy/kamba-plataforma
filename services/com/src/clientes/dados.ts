@@ -28,6 +28,7 @@ import {
   normalizar,
   type Campo,
   type DadosDoCliente,
+  type NumeroDeixado,
   type OperacoesDosClientes,
 } from "./contrato.ts";
 
@@ -157,25 +158,30 @@ export function operacoesDosClientes(comTenant: ComTenant, cofre: CofreDosClient
 
 /** Quem abre os dados de um cliente para o dono da encomenda os ver. */
 export interface LeitorDosDados {
-  /** O `auditar` corre antes da decifra, na mesma transacção, com os campos que se vão mostrar. */
+  /**
+   * O `auditar` corre antes da decifra, na mesma transacção, com os campos que se vão mostrar e o
+   * número que vai sair inteiro. Sem `ver`, ou se o cliente não o deixou, sai tudo mascarado.
+   */
   dados(
     tenantId: string,
     contactId: string,
     orderId: string,
-    auditar: (cliente: ClienteDeIdentidade, campos: readonly string[]) => Promise<void>,
+    auditar: (cliente: ClienteDeIdentidade, campos: readonly string[], inteiro: NumeroDeixado | null) => Promise<void>,
+    ver?: NumeroDeixado | null,
   ): Promise<DadosDoCliente | null>;
 }
 
 export function leitorDosDados(cofre: CofreDosClientes): LeitorDosDados {
   return {
-    async dados(tenantId, contactId, orderId, auditar) {
+    async dados(tenantId, contactId, orderId, auditar, ver = null) {
       try {
         return await comLigacao(cofre, (ligacao) =>
           cofre.identidade.comAbertura(ligacao, tenantId, contactId, async (a) => {
             const { rows } = await ligacao.query(SQL_LER, [tenantId, a.contactId, orderId]);
             if (rows.length === 0) return null;
             const campos = rows.map((l) => String(l["campo"]) as Campo);
-            await auditar(ligacao, CAMPOS.filter((c) => campos.includes(c)));
+            const inteiro = ver !== null && campos.includes(ver) ? ver : null;
+            await auditar(ligacao, CAMPOS.filter((c) => campos.includes(c)), inteiro);
             const lidos = new Map<Campo, string>();
             for (const l of rows) {
               const campo = String(l["campo"]) as Campo;
@@ -185,6 +191,7 @@ export function leitorDosDados(cofre: CofreDosClientes): LeitorDosDados {
               const numero = lidos.get(campo);
               return numero === undefined ? null : mascarar(numero);
             };
+            const numero = inteiro === null ? undefined : lidos.get(inteiro);
             return {
               nome: lidos.get("nome") ?? null,
               outroNumeroMascarado: mascarado("numero"),
@@ -192,6 +199,7 @@ export function leitorDosDados(cofre: CofreDosClientes): LeitorDosDados {
               nif: lidos.get("nif") ?? null,
               email: lidos.get("email") ?? null,
               observacoes: lidos.get("observacoes") ?? null,
+              ...(inteiro === null || numero === undefined ? {} : { numeroInteiro: { campo: inteiro, numero } }),
             };
           }),
         );

@@ -124,6 +124,16 @@ export interface DadosDoCliente {
   readonly nif: string | null;
   readonly email: string | null;
   readonly observacoes: string | null;
+  /** Só quando o dono pediu este número inteiro: só algarismos, com o indicativo. */
+  readonly numeroInteiro?: { readonly campo: NumeroDeixado; readonly numero: string };
+}
+
+/** Os números que o cliente deixa, e que o dono pode pedir por inteiro na encomenda. */
+export const NUMEROS_DEIXADOS = ["numero", "segundo_contacto"] as const satisfies readonly Campo[];
+export type NumeroDeixado = (typeof NUMEROS_DEIXADOS)[number];
+
+export function eNumeroDeixado(valor: unknown): valor is NumeroDeixado {
+  return (NUMEROS_DEIXADOS as readonly unknown[]).includes(valor);
 }
 
 export interface OperacoesDosClientes {

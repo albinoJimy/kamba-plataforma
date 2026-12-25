@@ -550,7 +550,9 @@ export const SQL_ENCOMENDA_DA_CHAVE = `
  */
 export const SQL_VISTA = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
-         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome
+         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -562,7 +564,9 @@ export const SQL_VISTA = `
  */
 export const SQL_VISTA_POR_NUMERO = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
-         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome
+         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
 `;
@@ -630,7 +634,9 @@ export const SQL_LISTAR = `
             WHERE c.tenant_id = orders_mirror.tenant_id AND c.order_id = orders_mirror.id
             ORDER BY c.tentativa DESC
             LIMIT 1
-         ), false) AS cobranca_vencida
+         ), false) AS cobranca_vencida,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao
     FROM platform.orders_mirror
    WHERE tenant_id = $1
      AND deleted_at IS NULL

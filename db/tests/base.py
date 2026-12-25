@@ -864,6 +864,12 @@ TABELAS_CARRINHOS_GUARDADOS = ("saved_carts",)
 #: observacoes a encomenda).
 TABELAS_DADOS_DO_CLIENTE = ("contact_details",)
 
+#: O que a revisao da preparacao da encomenda (KAM-406) acrescenta, pelo nome.
+#:
+#: Tres tabelas de tenant, RLS `FORCE` pela `tenant_iso`, com FK para `tenants`: a preparacao
+#: e o registo dos passos apontam pelo par para a `orders_mirror`, e o artigo em falta para a
+#: preparacao. O `kamba_app` escreve-as por coluna e **ninguem apaga**.
+TABELAS_PREPARACAO_DA_ENCOMENDA = ("order_missing_items", "order_preparation_log", "order_preparations")
 #: O que a revisao da segunda pessoa da loja (KAM-433) acrescenta, pelo nome.
 #:
 #: Uma tabela: os pedidos para alguem dar a segunda confirmacao
@@ -906,6 +912,7 @@ TABELAS = tuple(
         + TABELAS_FILA_DE_LEMBRETES
         + TABELAS_CARRINHOS_GUARDADOS
         + TABELAS_DADOS_DO_CLIENTE
+        + TABELAS_PREPARACAO_DA_ENCOMENDA
         + TABELAS_SEGUNDA_PESSOA
     )
 )
@@ -914,10 +921,16 @@ TABELAS = tuple(
 #: que e o topo da cadeia desde ela.
 TABELAS_ANTES_DA_SEGUNDA_PESSOA = tuple(sorted(set(TABELAS) - set(TABELAS_SEGUNDA_PESSOA)))
 
-#: O que existe em `platform` antes da revisao dos dados do cliente (KAM-394).
+#: O que existe em `platform` antes da revisao da preparacao da encomenda (KAM-406).
 #: Deriva do de cima desde o KAM-433.
+TABELAS_ANTES_DA_PREPARACAO = tuple(
+    sorted(set(TABELAS_ANTES_DA_SEGUNDA_PESSOA) - set(TABELAS_PREPARACAO_DA_ENCOMENDA))
+)
+
+#: O que existe em `platform` antes da revisao dos dados do cliente (KAM-394).
+#: Deriva do de cima desde o KAM-406.
 TABELAS_ANTES_DOS_DADOS_DO_CLIENTE = tuple(
-    sorted(set(TABELAS_ANTES_DA_SEGUNDA_PESSOA) - set(TABELAS_DADOS_DO_CLIENTE))
+    sorted(set(TABELAS_ANTES_DA_PREPARACAO) - set(TABELAS_DADOS_DO_CLIENTE))
 )
 
 #: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393).

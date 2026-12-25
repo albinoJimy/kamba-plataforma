@@ -78,7 +78,7 @@ FICHEIROS = (
     # off-boarding, os dois que deixam tenants `restrito` sem canal restrito.
     "tests_bd/restricao.bd.test.ts",
     # KAM-433: a segunda pessoa que confirma pagamentos, pela porta do painel como
-    # `kamba_identity` e pela volta do lote, sobre a `0120`.
+    # `kamba_identity` e pela volta do lote, sobre a `0122`.
     "tests_bd/segunda_pessoa.bd.test.ts",
 )
 

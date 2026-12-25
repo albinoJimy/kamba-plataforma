@@ -9,7 +9,7 @@
  * O dono pede o código aqui, a pessoa escreve-o à loja do telefone dela, e só conta 72 h depois de
  * o dono ser avisado no WhatsApp (decisão do fundador de 2026-12-24). **Este processo não regista
  * ninguém**: a `kamba_identity` abre e cancela pedidos e chama a `confirmador_retirar`; quem escreve
- * a `payment_confirmers` é o lote (revisão `0120`).
+ * a `payment_confirmers` é o lote (revisão `0122`).
  *
  * O código mostra-se uma vez, na resposta ao `POST`, e a base guarda só o resumo. A página não
  * mostra o telefone da pessoa: o WhatsApp nem sempre o dá, e o dono sabe a quem deu o código.

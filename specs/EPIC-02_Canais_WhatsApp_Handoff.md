@@ -134,6 +134,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-462](tickets/KAM-462.md) | O envio de uma resposta ao cliente deixa de poder ficar à espera da base sem fim | fix | S | P1 | — |
 | [KAM-466](tickets/KAM-466.md) | A entrada das mensagens e a passagem a uma pessoa deixam de poder esperar pela base sem fim | fix | S | P2 | KAM-462 |
 | [KAM-473](tickets/KAM-473.md) | As medições de `staging` que não precisam de `staging` correm em cada PR | chore | M | P1 | KAM-346 |
+| [KAM-476](tickets/KAM-476.md) | Uma passagem a um colega que só abre mais tarde diz ao cliente o motivo, e não uma mensagem genérica | fix | S | P2 | KAM-406 |
 
 ---
 
