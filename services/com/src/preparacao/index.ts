@@ -29,6 +29,7 @@ export * from "./consultas.ts";
 export { linhasDe, linhasPedidas, semAsFaltas, valorDe, type PedidoDeFalta, type RespostaDaFalta } from "./faltas.ts";
 export { comecar, type RespostaDoPasso } from "./passos.ts";
 export {
+  comoEntrega,
   ENCOMENDAS_A_PREPARAR_POR_PAGINA,
   type EncomendaAPreparar,
   type ListaDePreparacoes,

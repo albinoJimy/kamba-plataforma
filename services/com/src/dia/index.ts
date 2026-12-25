@@ -5,7 +5,7 @@
  *     accao.ts       o passo seguinte de cada encomenda
  *     index.ts       a operação, só para o `dono` e o `ops`
  *
- * Só lê. Cada passo continua na rota dele: a preparação na `/internal/transition` (KAM-406), e o
+ * Só lê. Cada passo continua na rota dele: a preparação e a entrega na `/internal/transition` (KAM-406), e o
  * pagamento nas funções da base, pelo AGR (KAM-318). Só com a `COM_PAINEL_DO_DIA`.
  */
 
@@ -13,7 +13,7 @@ import { ENCOMENDAS_CONFERENCIA, lerDefinicoes } from "@kamba/core-ts/definicoes
 
 import type { ClienteSql } from "../orders/contrato.ts";
 import { type ComTenant, type Ctx, erro, exigirCtx, ok, type Resultado } from "../port/index.ts";
-import type { EstadoDaPreparacao } from "../preparacao/index.ts";
+import { comoEntrega, type EncomendaAPreparar, type EstadoDaPreparacao } from "../preparacao/index.ts";
 import { type AccaoDoDia, accaoSeguinte } from "./accao.ts";
 import { SQL_CONTAGENS_DO_DIA, SQL_FILA_DO_DIA } from "./consultas.ts";
 
@@ -25,7 +25,7 @@ export const BANDEIRA_DO_PAINEL_DO_DIA = "COM_PAINEL_DO_DIA";
 
 /** Quantas encomendas a fila mostra. *Proposta*. */
 export const ENCOMENDAS_NA_FILA = 100;
-/** Quantos dias uma paga por começar, ou uma pronta, fica na fila. *Proposta*, os mesmos do KAM-406. */
+/** Quantos dias uma paga por começar, ou uma pronta que não saiu, fica na fila. *Proposta*, os mesmos do KAM-406. */
 export const DIAS_NA_FILA = 14;
 
 /** Luanda é UTC+1, sem hora de Verão (§2). */
@@ -49,6 +49,12 @@ export interface EncomendaDoDia {
   readonly aConfirmar: boolean;
   /** `null` enquanto a preparação não começou, ou com ela desligada. */
   readonly preparacao: { readonly estado: EstadoDaPreparacao; readonly version: number; readonly atrasada: boolean } | null;
+  /** A versão da encomenda, que o reembolso de uma entrega falhada pede. */
+  readonly version: number;
+  /** `null` enquanto não saiu nem se levantou, ou com a entrega desligada (KAM-408). */
+  readonly entrega: EncomendaAPreparar["entrega"];
+  readonly prepara: boolean;
+  readonly cancelamentoPedido: boolean;
   readonly accao: AccaoDoDia;
   /** Um colega tem a conversa deste cliente (`platform.estado_da_venda`, KAM-416). */
   readonly comUmColega: boolean;
@@ -78,6 +84,9 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, conferencia: boolea
   const meioPagamento = (l["meio_pagamento"] ?? null) as string | null;
   const faltaAlguem = (l["falta_alguem"] ?? null) as "exige_segunda" | "retem" | null;
   const aConfirmar = l["a_confirmar"] === true;
+  const entrega = comoEntrega(l, agora);
+  const prepara = comPreparacao && l["prepara"] === true;
+  const cancelamentoPedido = (l["cancelamento_pedido"] ?? null) !== null;
   return {
     orderId: String(l["id"]),
     numeroPublico: String(l["numero_publico"]),
@@ -95,15 +104,21 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, conferencia: boolea
             version: Number(l["preparacao_version"]),
             atrasada: preparacao !== "pronta" && (l["prazo_at"] as Date).getTime() < agora.getTime(),
           },
+    version: Number(l["version"]),
+    entrega,
+    prepara,
+    cancelamentoPedido,
     accao: accaoSeguinte({
       aConfirmar,
       faltaAlguem,
-      paga: estado === "paga",
+      paga: estado !== "aguarda_pagamento" && estado !== "pendente_confirmacao",
       meioPagamento,
-      prepara: comPreparacao && l["prepara"] === true,
+      prepara,
       preparacao,
       comFalta: l["com_falta"] === true,
       conferencia,
+      entrega: entrega?.estado ?? null,
+      cancelamentoPedido,
     }),
     comUmColega: l["com_um_colega"] === true,
   };
@@ -112,6 +127,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, conferencia: boolea
 export function operacoesDoDia(
   comTenant: ComTenant,
   comPreparacao: boolean,
+  comEntrega: boolean,
   agora: () => Date = () => new Date(),
 ): OperacoesDoDia {
   return {
@@ -124,7 +140,7 @@ export function operacoesDoDia(
         await comTenant(tenantId, async (c) => {
           const cliente = c as unknown as ClienteSql;
           const { rows: contagens } = await cliente.query(SQL_CONTAGENS_DO_DIA, [tenantId, inicio, inicio]);
-          const { rows } = await cliente.query(SQL_FILA_DO_DIA, [tenantId, comPreparacao, DIAS_NA_FILA, ENCOMENDAS_NA_FILA + 1]);
+          const { rows } = await cliente.query(SQL_FILA_DO_DIA, [tenantId, comPreparacao, DIAS_NA_FILA, ENCOMENDAS_NA_FILA + 1, comEntrega]);
           const [conferencia] = await lerDefinicoes(cliente, tenantId, [ENCOMENDAS_CONFERENCIA]);
           const n = contagens[0] ?? {};
           return {

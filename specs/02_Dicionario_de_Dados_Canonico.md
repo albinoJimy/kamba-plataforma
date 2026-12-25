@@ -6360,8 +6360,8 @@ passo seguinte de cada encomenda. Tudo desligado por omissão.
 | Ler o dia | `POST /internal/day-board`, corpo `{}` | — | *proposta*. Só o dono e a operação. A resposta tem `dia`, `contagens`, `fila` e `haMais` |
 | O dia | `dia` | — | *proposta*. A data em `Africa/Luanda` |
 | Contagens | `contagens` com `encomendas`, `pagas`, `porPagar`, `emPreparacao` | — | *proposta*. As duas primeiras são **de hoje**: as encomendas que entraram e as que se pagaram. As outras duas são **de agora**, de qualquer dia; a última falta (`null`) sem a `COM_PREPARACAO` |
-| Fila operacional | `fila`, da mais antiga para a mais nova, com `haMais` | — | *proposta*. O que espera por um passo da loja, ou por quem falta a um pagamento que ela já confirmou, até **100** encomendas. Acima disso, saem primeiro as que já estão prontas. Uma paga por começar, ou uma pronta, sai ao fim de **14** dias |
-| Acção seguinte | `accao` ∈ {`confirmar_pagamento`, `esperar_segunda_pessoa`, `esperar_verificacao`, `resolver_falta`, `comecar`, `conferir`, `dar_por_pronta`, `entregar`} | — | *proposta*. O COM decide-a, e o painel escolhe a frase. Os passos da preparação são os do §3.110 |
+| Fila operacional | `fila`, da mais antiga para a mais nova, com `haMais` | — | *proposta*. O que espera por um passo da loja, ou por quem falta a um pagamento que ela já confirmou, até **100** encomendas. Acima disso, saem primeiro as que já estão prontas e as que vão a caminho dentro do prazo. Uma paga por começar, ou uma pronta que não saiu, deixa a fila ao fim de **14** dias. Com a `COM_SAIDA_E_ENTREGA`, uma que saiu fica até a loja dizer como correu, uma falhada até voltar a sair, e uma entregue por pagar até o dinheiro se confirmar |
+| Acção seguinte | `accao` ∈ {`confirmar_pagamento`, `esperar_segunda_pessoa`, `esperar_verificacao`, `responder_cancelamento`, `resolver_falta`, `comecar`, `conferir`, `dar_por_pronta`, `entregar`, `dizer_como_correu`, `voltar_a_entregar`, `fechar_entrega`} | — | *proposta*. O COM decide-a, e o painel escolhe a frase. Os passos da preparação são os do §3.110, os da entrega os do §3.124, e o do cancelamento responde-se na página da encomenda (§3.122) |
 | Um colega tem a conversa | `comUmColega` | — | *proposta*. Lê a `platform.estado_da_venda` (§3.113), e só para dizer que há um atendimento humano |
 | Página do dia | `GET /painel/dia` | — | *proposta* |
 | Página do pagamento | `GET` e `POST /painel/encomendas/:id/pagamento` | — | *proposta*. O dono escreve o valor que viu na aplicação do banco. O total nunca aparece nesta página (§3.117) |
@@ -6371,8 +6371,7 @@ passo seguinte de cada encomenda. Tudo desligado por omissão.
 
 **O valor de uma encomenda por pagar não se mostra** na fila, na lista, na página da encomenda nem na preparação: quem confirma vê-o no banco (§3.117).
 
-**O que esta emenda não decide.** O limite de 100 e os 14 dias não estão calibrados, e os textos do painel esperam pela aprovação do fundador. A
-fila diz que uma encomenda pronta se entrega, e ainda não há onde o marcar: esse passo é do KAM-408.
+**O que esta emenda não decide.** O limite de 100 e os 14 dias não estão calibrados, e os textos do painel esperam pela aprovação do fundador.
 
 ## 4. Itens que continuam por decidir
 

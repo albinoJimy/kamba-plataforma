@@ -3,7 +3,7 @@
 import { cancelamentoPedido, clientePorAvisar, contactoVigente } from "../orders/consultas.ts";
 
 /** Uma encomenda que se pode preparar: paga, ou por pagar com numerário escolhido. A base repete-o. */
-const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
+export const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
         AND o.meio_pagamento IN ('numerario_loja', 'numerario_entrega')))`;
 
 /**
@@ -101,6 +101,10 @@ export const SQL_DEVOLVER_DIFERENCA = `
   RETURNING id
 `;
 
+/** O que o `comoEntrega` da `./vista.ts` lê de uma `platform.order_deliveries`. */
+export const colunasDaEntrega = (d: string): string => `${d}.estado AS entrega_estado, ${d}.version AS entrega_version, ${d}.saiu_at,
+         ${d}.prazo_at AS entrega_prazo_at, ${d}.falhas, ${d}.motivo_falha, ${d}.nova_data::text AS nova_data, ${d}.novo_periodo`;
+
 /** Uma paga que se cancelou a pedido do cliente (KAM-399): a loja tem de parar. */
 const CANCELADA_PELO_CLIENTE = `EXISTS (SELECT 1 FROM platform.order_cancel_requests r
            WHERE r.tenant_id = o.tenant_id AND r.order_id = o.id AND r.decisao = 'aceite')`;
@@ -125,8 +129,7 @@ export const SQL_LISTAR_PREPARACOES = `
          ${cancelamentoPedido("o")} AS cancelamento_pedido,
          f.id AS falta_id, f.resolucao, f.linhas AS linhas_em_falta,
          coalesce(d.diferenca, 0) AS diferenca, coalesce(d.devolvido, 0) AS devolvido, d.sem_ele,
-         e.estado AS entrega_estado, e.version AS entrega_version, e.saiu_at, e.prazo_at AS entrega_prazo_at,
-         e.falhas, e.motivo_falha, e.nova_data::text AS nova_data, e.novo_periodo
+         ${colunasDaEntrega("e")}
     FROM platform.orders_mirror o
     LEFT JOIN platform.order_preparations p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
     LEFT JOIN platform.order_deliveries e ON e.tenant_id = o.tenant_id AND e.order_id = o.id

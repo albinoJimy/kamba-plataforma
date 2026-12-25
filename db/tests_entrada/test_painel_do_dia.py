@@ -40,7 +40,8 @@ class TestPainelDoDia(EncomendasDoCom):
                 cursor.execute(f"ALTER TABLE {tabela} ENABLE {'ALWAYS ' if sempre else ''}TRIGGER {nome}")
             return
         cursor.execute("SELECT tgrelid::regclass::text, tgname, tgenabled = 'A' FROM pg_trigger WHERE NOT tgisinternal "
-                       "AND tgrelid IN ('platform.orders_mirror'::regclass, 'platform.order_preparations'::regclass)")
+                       "AND tgrelid IN ('platform.orders_mirror'::regclass, 'platform.order_preparations'::regclass, "
+                       "'platform.order_deliveries'::regclass)")
         cls.gatilhos = cursor.fetchall()
         for tabela in {t for t, _, _ in cls.gatilhos}:
             cursor.execute(f"ALTER TABLE {tabela} DISABLE TRIGGER USER")
@@ -48,7 +49,7 @@ class TestPainelDoDia(EncomendasDoCom):
     @classmethod
     def lancar_com(cls, segredos: dict[str, str]):
         return super().lancar_com({
-            "COM_PAINEL_DO_DIA": "1", "COM_PREPARACAO": "1", "KAMBA_DEFINICOES_DA_LOJA": "ligada", **segredos})
+            "COM_PAINEL_DO_DIA": "1", "COM_PREPARACAO": "1", "COM_SAIDA_E_ENTREGA": "1", "KAMBA_DEFINICOES_DA_LOJA": "ligada", **segredos})
 
     def nova_loja(self) -> None:
         super().nova_loja()
@@ -110,6 +111,16 @@ class TestPainelDoDia(EncomendasDoCom):
                 " p_account_id => %s::uuid, p_valor_minor => %s, p_authn_method => 'sistema', p_authn_ok => true, "
                 " p_decisao => 'informativo', p_motivo => NULL, p_actor_kind => 'sistema', p_actor_id => NULL, "
                 " p_payload => '{}'::jsonb)", charge, self.conta, TOTAL)
+        return encomenda
+
+    def entrega(self, encomenda: str, estado: str, prazo: float = 1) -> str:
+        """Onde vai a entrega de uma encomenda, com o prazo da loja daqui a `prazo` horas."""
+        self.cursor.execute(
+            "INSERT INTO platform.order_deliveries (tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, "
+            " recebido_por, entregue_at, actor_kind, actor_id) VALUES (%s, %s, %s, 2, now(), %s, %s, %s, %s, %s, 'dono', 'ensaio')",
+            (self.tenant, encomenda, estado, self.agora + datetime.timedelta(hours=prazo), 1 if estado == "falhada" else 0,
+             "cliente_ausente" if estado == "falhada" else None, "cliente" if estado == "entregue" else None,
+             self.agora if estado == "entregue" else None))
         return encomenda
 
     def na_base(self, sql: str, *valores) -> None:
@@ -195,6 +206,48 @@ class TestPainelDoDia(EncomendasDoCom):
         self.assertEqual(self.accao(pronta), "confirmar_pagamento")
         entrega = self.encomenda("aguarda_pagamento", 2, cobranca="cod", meio="numerario_entrega", preparacao="pronta", modo="entrega")
         self.assertEqual(self.accao(entrega), "entregar")
+
+    def test_o_que_saiu_fica_ate_a_loja_dizer_como_correu(self) -> None:
+        """KAM-408: a caminho e falhada ficam sem prazo, e uma entregue por pagar ate o dinheiro se confirmar."""
+        velha = 24 * 20
+        dinheiro = {"meio": "numerario_entrega", "cobranca": "cod", "preparacao": "pronta", "modo": "entrega"}
+        na_rua = self.entrega(self.encomenda("em_entrega", velha + 5, preparacao="pronta", modo="entrega"), "em_transito")
+        na_rua_por_pagar = self.entrega(self.encomenda("aguarda_pagamento", velha + 4, **dinheiro), "em_transito")
+        falhou = self.entrega(self.encomenda("entrega_falhada", velha + 3, preparacao="pronta", modo="entrega"), "falhada")
+        por_receber = self.entrega(self.encomenda("aguarda_pagamento", velha + 2, **dinheiro), "entregue")
+        por_fechar = self.entrega(self.encomenda("paga", velha + 1, preparacao="pronta", modo="entrega"), "entregue")
+        fechada = self.entrega(self.encomenda("paga", 3, preparacao="pronta", modo="entrega"), "entregue")
+        self.na_base("UPDATE platform.orders_mirror SET estado = 'entregue', entregue_at = now(), "
+                     "entrega_confirmada_por = 'cliente' WHERE id = %s", fechada)
+        # O cliente deixou de pagar em dinheiro: espera-se por ele, ate dizer que pagou.
+        mudou = self.entrega(self.encomenda("aguarda_pagamento", 2, meio="transferencia", cobranca="manual",
+                                            preparacao="pronta", modo="entrega"), "falhada")
+        esperado = [(na_rua, "dizer_como_correu"), (na_rua_por_pagar, "dizer_como_correu"), (falhou, "voltar_a_entregar"),
+                    (por_receber, "confirmar_pagamento"), (por_fechar, "fechar_entrega")]
+        self.assertEqual(self.fila(), esperado)
+        [e] = [e for e in self.painel()["fila"] if e["orderId"] == falhou]
+        self.assertEqual((e["entrega"]["estado"], e["entrega"]["version"], e["entrega"]["motivo"], e["prepara"]),
+                         ("falhada", 2, "cliente_ausente", False))
+        self.paguei(mudou)
+        self.assertEqual(self.fila(), [*esperado, (mudou, "confirmar_pagamento")])
+        # Sem a entrega, volta-se ao de antes: as que ainda se preparam, e nenhuma das que sairam.
+        self.assertNotIn(na_rua, dict(self.fila(self.sem_preparacao)))
+
+    def test_se_nao_cabem_todas_a_falhada_e_a_atrasada_ficam(self) -> None:
+        falhou = self.entrega(self.encomenda("entrega_falhada", 1, preparacao="pronta", modo="entrega"), "falhada")
+        atrasada = self.entrega(self.encomenda("em_entrega", 2, preparacao="pronta", modo="entrega"), "em_transito", prazo=-1)
+        a_tempo = self.entrega(self.encomenda("em_entrega", 3, preparacao="pronta", modo="entrega"), "em_transito")
+        for i in range(100):
+            self.encomenda(ha=100 + i, preparacao="pronta")
+        fila = dict(self.fila())
+        self.assertEqual((len(fila), falhou in fila, atrasada in fila, a_tempo in fila), (100, True, True, False))
+
+    def test_com_o_cancelamento_por_responder_nao_se_manda_entregar(self) -> None:
+        encomenda = self.encomenda(preparacao="pronta", modo="entrega")
+        self.assertEqual(self.accao(encomenda), "entregar")
+        self.cursor.execute("INSERT INTO platform.order_cancel_requests (tenant_id, order_id) VALUES (%s, %s)",
+                            (self.tenant, encomenda))
+        self.assertEqual(self.accao(encomenda), "responder_cancelamento")
 
     def test_uma_falta_por_resolver_vem_antes_do_passo(self) -> None:
         encomenda = self.encomenda(preparacao="em_preparacao")

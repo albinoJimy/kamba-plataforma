@@ -18,6 +18,7 @@ import {
   type Decisao, type Desfecho, type PagamentoDoPainel, type PedidoDeConfirmacao,
 } from "../src/painel/pagamento.ts";
 import { rotasDoPainel } from "../src/painel/rotas.ts";
+import type { EntregaDaEncomenda } from "../src/painel/saida.ts";
 import { cunharSessao, NOME_DO_COOKIE_DO_PAINEL, novaSessao, RevogacoesEmMemoria } from "../src/painel/sessao.ts";
 
 const TENANT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -41,7 +42,8 @@ const ENCOMENDA: Encomenda = {
 };
 const NA_FILA: EncomendaDoDia = {
   orderId: ORDEM, numeroPublico: "7K3M9QXA", estado: "paga", totalMinor: 2_500_000n, criadoAt: "2026-12-24T23:30:00.000Z",
-  entregaModo: "levantamento", preparacao: null, accao: "comecar", comUmColega: false,
+  entregaModo: "levantamento", version: 3, entrega: null, prepara: true, cancelamentoPedido: false, preparacao: null,
+  accao: "comecar", comUmColega: false,
 };
 const DIA: PainelDoDia = {
   dia: "2026-12-25", contagens: { encomendas: 7, pagas: 4, porPagar: 3, emPreparacao: 2 }, fila: [NA_FILA], haMais: false,
@@ -135,12 +137,57 @@ test("cada passo do COM tem o seu botão ou a sua frase", async () => {
   assert.match(await com({ accao: "dar_por_pronta", ...preparada("em_conferencia", 2) }), passo(2, "pronta"));
   assert.match(await com({ accao: "entregar" }), /Entregue-a quando o cliente vier/);
   assert.match(await com({ accao: "entregar", entregaModo: "entrega" }), /Entregue-a ao cliente/);
+  assert.match(await com({ accao: "responder_cancelamento" }), new RegExp(`href="/painel/encomendas/${ORDEM}">Responder ao pedido`));
   assert.match(await com({ accao: "resolver_falta" }), /href="\/painel\/preparacao">Resolver o artigo/);
   assert.match(await com({ accao: "esperar_segunda_pessoa" }), /Falta a segunda pessoa/);
   assert.match(await com({ accao: "esperar_verificacao" }), /verificado pela KAMBÁ/);
   assert.match(await com({ accao: "confirmar_pagamento" }), new RegExp(`href="${DO_PAGAMENTO}">Confirmar o pagamento`));
   // Um passo que esta versão do painel não conhece não parte a página.
   assert.match(await com({ accao: "por_inventar" }), /Ver a encomenda/);
+});
+
+test("a entrega marca-se no dia, com os formulários da preparação, e só com ela ligada (KAM-408)", async () => {
+  const pronta = { preparacao: { estado: "pronta", version: 4, atrasada: false }, entregaModo: "entrega" };
+  const entrega = (estado: string, mais: Partial<EntregaDaEncomenda> = {}) => ({
+    ...pronta,
+    entrega: { estado, version: 5, saiuAt: "2026-12-25T08:00:00.000Z", prazoAt: "2026-12-25T12:00:00.000Z", atrasada: false, falhas: 0, motivo: null, novoDia: null, ...mais },
+  });
+  const com = async (muda: Partial<EncomendaDoDia>) =>
+    (await paginaCom({ fila: [{ ...NA_FILA, ...muda }] })).split("Da mais antiga")[1]!.split("<script")[0]!;
+  const botao = (versao: number, para: string, texto: string) =>
+    new RegExp(`data-accao="entrega" data-encomenda="${ORDEM}" data-versao="${versao}">[^]*name="entrega" value="${para}"[^>]*>${texto}<`);
+  const antes = process.env["COM_SAIDA_E_ENTREGA"];
+  try {
+    process.env["COM_SAIDA_E_ENTREGA"] = "1";
+    assert.match(await com({ accao: "entregar", ...pronta }), botao(0, "em_transito", "Saiu para entrega"));
+    assert.match(await com({ accao: "entregar", ...pronta, entregaModo: "levantamento" }), botao(0, "entregue", "Foi levantada"));
+    const naRua = await com({ accao: "dizer_como_correu", estado: "aguarda_pagamento", ...entrega("em_transito") });
+    assert.match(naRua, botao(5, "entregue", "Foi entregue"));
+    assert.match(naRua, botao(5, "falhada", "Não foi possível entregar"));
+    assert.match(naRua, /<strong>À espera de pagamento, a caminho<\/strong>/);
+    assert.doesNotMatch(naRua, /Kz/, "por pagar, o valor não se diz");
+    const falhada = await com({
+      accao: "voltar_a_entregar", estado: "entrega_falhada", prepara: false,
+      ...entrega("falhada", { falhas: 1, motivo: "cliente_ausente", novoDia: { dia: "2026-12-27", periodo: "manha" } }),
+    });
+    assert.match(falhada, botao(5, "em_transito", "Voltar a entregar"));
+    assert.match(falhada, /O cliente escolheu 27\/12\/2026, de manhã/);
+    assert.match(falhada, /data-porque="entrega_falhada" data-encomenda="[^"]+" data-versao="3"/);
+    assert.match(falhada, /<strong>Entrega falhada<\/strong>/);
+    assert.match(await com({ accao: "fechar_entrega", ...entrega("entregue") }), botao(5, "entregue", "Fechar a encomenda"));
+    const porReceber = await com({ accao: "confirmar_pagamento", estado: "aguarda_pagamento", ...entrega("entregue") });
+    assert.match(porReceber, /, entregue<\/strong>/);
+    assert.match(porReceber, new RegExp(`href="${DO_PAGAMENTO}">Confirmar o pagamento`));
+
+    process.env["COM_SAIDA_E_ENTREGA"] = "";
+    assert.doesNotMatch(await com({ accao: "entregar", ...pronta }), /data-accao="entrega"/);
+    const desligada = await com({ accao: "dizer_como_correu", ...entrega("em_transito") });
+    assert.doesNotMatch(desligada, /data-accao="entrega"/);
+    assert.match(desligada, /Ver a encomenda/);
+  } finally {
+    if (antes === undefined) delete process.env["COM_SAIDA_E_ENTREGA"];
+    else process.env["COM_SAIDA_E_ENTREGA"] = antes;
+  }
 });
 
 test("sem confirmar no painel, a fila manda ao WhatsApp", async () => {

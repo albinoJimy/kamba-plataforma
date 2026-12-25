@@ -25,6 +25,8 @@ const ponto = (muda: Partial<PontoDaEncomenda>): PontoDaEncomenda => ({
   preparacao: null,
   comFalta: false,
   conferencia: true,
+  entrega: null,
+  cancelamentoPedido: false,
   ...muda,
 });
 
@@ -55,6 +57,20 @@ test("cada encomenda tem um passo, e so um", () => {
     [{ paga: false, aConfirmar: true, prepara: false, faltaAlguem: "exige_segunda" }, "esperar_segunda_pessoa"],
     [{ paga: false, aConfirmar: true, prepara: false, faltaAlguem: "retem" }, "esperar_verificacao"],
     [{ paga: false, aConfirmar: true, faltaAlguem: "exige_segunda" }, "comecar"],
+    // KAM-399: com o cancelamento por responder, a base não a deixa sair.
+    [{ preparacao: "pronta", cancelamentoPedido: true }, "responder_cancelamento"],
+    [{ prepara: false, entrega: "falhada", cancelamentoPedido: true }, "responder_cancelamento"],
+    // KAM-408: o que já saiu. Na rua, o dinheiro vem com quem a levou.
+    [{ prepara: false, entrega: "em_transito" }, "dizer_como_correu"],
+    [{ paga: false, aConfirmar: true, preparacao: "pronta", entrega: "em_transito" }, "dizer_como_correu"],
+    [{ prepara: false, entrega: "falhada" }, "voltar_a_entregar"],
+    [{ paga: false, preparacao: "pronta", entrega: "falhada" }, "voltar_a_entregar"],
+    [{ paga: false, aConfirmar: true, preparacao: "pronta", entrega: "falhada" }, "confirmar_pagamento"],
+    // Mudou de meio depois de falhar: só volta a sair paga.
+    [{ paga: false, aConfirmar: true, prepara: false, entrega: "falhada", faltaAlguem: "retem" }, "esperar_verificacao"],
+    [{ paga: false, preparacao: "pronta", entrega: "entregue" }, "confirmar_pagamento"],
+    [{ paga: false, preparacao: "pronta", entrega: "entregue", aConfirmar: true, faltaAlguem: "exige_segunda" }, "esperar_segunda_pessoa"],
+    [{ preparacao: "pronta", entrega: "entregue" }, "fechar_entrega"],
   ];
   for (const [muda, accao] of casos) assert.equal(accaoSeguinte(ponto(muda)), accao, JSON.stringify(muda));
   assert.deepEqual([...new Set(casos.map(([, a]) => a))].sort(), [...ACCOES_DO_DIA].sort());
@@ -66,7 +82,7 @@ test("com a flag desligada a rota responde que nao existe", async () => {
 
 test("so o dono e o ops leem o dia, e os outros nem chegam a base", async () => {
   let ligacoes = 0;
-  const dia = operacoesDoDia((async () => (ligacoes++, {})) as never, true);
+  const dia = operacoesDoDia((async () => (ligacoes++, {})) as never, true, true);
   for (const kind of ["agente", "sistema"]) {
     assert.deepEqual(await dia.ler(ctx(kind)), { tipo: "erro", erro: "VALIDATION_ERROR" }, kind);
   }

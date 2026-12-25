@@ -85,7 +85,8 @@ const instante = (valor: unknown): string => (valor instanceof Date ? valor.toIS
 const instanteOuNulo = (valor: unknown): string | null => ((valor ?? null) === null ? null : instante(valor));
 const textoOuNulo = (valor: unknown): string | null => ((valor ?? null) === null ? null : String(valor));
 
-function comoEntrega(l: Readonly<Record<string, unknown>>, agora: Date): EncomendaAPreparar["entrega"] {
+/** A linha com as `colunasDaEntrega`. `null` enquanto não saiu nem se levantou. */
+export function comoEntrega(l: Readonly<Record<string, unknown>>, agora: Date): EncomendaAPreparar["entrega"] {
   const estado = textoOuNulo(l["entrega_estado"]) as EstadoDaEntrega | null;
   if (estado === null) return null;
   const prazoAt = instanteOuNulo(l["entrega_prazo_at"]);

@@ -455,7 +455,7 @@ const cancelamento = cancelamentoLigado(process.env)
 /** O painel do dia (KAM-410), só com a flag. */
 const dia =
   process.env[BANDEIRA_DO_PAINEL_DO_DIA]?.trim() === "1"
-    ? operacoesDoDia(transaccaoDeTenant, preparacaoLigada(process.env))
+    ? operacoesDoDia(transaccaoDeTenant, preparacaoLigada(process.env), saidaLigada(process.env))
     : undefined;
 
 /** A ficha dos produtos (KAM-388), só com a flag. */

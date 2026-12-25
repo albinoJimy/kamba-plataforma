@@ -1,5 +1,5 @@
 /**
- * A saída e a entrega de cada encomenda, na página «Preparação» do painel (KAM-408).
+ * A saída e a entrega de cada encomenda, nas páginas «Preparação» e «Hoje» do painel (KAM-408).
  *
  * A loja diz que saiu, que se entregou e a quem, ou porque não se conseguiu. Quem decide e guarda é o
  * COM (`saida/` de lá); a página, o guião e o `POST` são os do `./preparacao.ts`.
@@ -25,6 +25,12 @@ export interface EntregaDaEncomenda {
   readonly motivo: string | null;
   readonly novoDia: { readonly dia: string; readonly periodo: string } | null;
 }
+
+/** O que os blocos daqui leem de uma encomenda, na «Preparação» e no painel do dia (KAM-410). */
+export type ComEntrega = Pick<
+  EncomendaAPreparar,
+  "orderId" | "estado" | "version" | "entregaModo" | "entrega" | "prepara" | "cancelamentoPedido"
+> & { readonly preparacao: { readonly estado: string } | null };
 
 /** O que a loja marca, já com o que cada passo pede. */
 export type AccaoDaEntrega = { readonly tipo: "entrega"; readonly orderId: string; readonly version: number } & (
@@ -72,15 +78,15 @@ const COMO_CONFIRMAR =
   "Falta confirmar o dinheiro. Quando o tiver, escreva ao Assistente, pelo WhatsApp do dono, o número da encomenda e o valor recebido.";
 
 /** Uma encomenda que já saiu, ou que já se levantou: mostra-se por isso, e não pela preparação. */
-export const jaSaiu = (e: EncomendaAPreparar): boolean => (e.entrega ?? null) !== null && COM_ENTREGA.includes(e.estado);
+export const jaSaiu = (e: ComEntrega): boolean => (e.entrega ?? null) !== null && COM_ENTREGA.includes(e.estado);
 
 /** Falhou, e o cliente passou a pagar de outra maneira: só volta a sair depois de paga. */
-export const esperaPeloPagamento = (e: EncomendaAPreparar): boolean =>
+export const esperaPeloPagamento = (e: ComEntrega): boolean =>
   jaSaiu(e) && e.entrega?.estado === "falhada" && POR_PAGAR.includes(e.estado) && !e.prepara;
 
 const quando = (iso: string): string => `${diaEmLuanda(iso).split("-").reverse().join("/")} às ${horaEmLuanda(iso)}`;
 
-function formulario(e: EncomendaAPreparar, corpo: string, para: string, botao: string, confirmar: string): string {
+function formulario(e: ComEntrega, corpo: string, para: string, botao: string, confirmar: string): string {
   return `<form class="accao" data-accao="entrega" data-encomenda="${escapar(e.orderId)}" data-versao="${e.entrega?.version ?? 0}">
 ${corpo}<button type="submit" name="entrega" value="${para}" data-confirmar="${escapar(confirmar)}">${escapar(botao)}</button><div class="saida" role="status"></div></form>`;
 }
@@ -90,7 +96,7 @@ const escolha = (nome: string, rotulo: string, opcoes: Readonly<Record<string, s
     .map(([v, t]) => `<option value="${v}">${escapar(t)}</option>`)
     .join("")}</select></label> `;
 
-function entregue(e: EncomendaAPreparar, botao: string, confirmar: string): string {
+function entregue(e: ComEntrega, botao: string, confirmar: string): string {
   const dinheiro = POR_PAGAR.includes(e.estado) ? " O dinheiro confirma-se à parte, pelo WhatsApp do dono." : "";
   return formulario(
     e,
@@ -101,7 +107,7 @@ function entregue(e: EncomendaAPreparar, botao: string, confirmar: string): stri
   );
 }
 
-const sair = (e: EncomendaAPreparar, botao: string): string =>
+const sair = (e: ComEntrega, botao: string): string =>
   formulario(
     e,
     "",
@@ -111,7 +117,7 @@ const sair = (e: EncomendaAPreparar, botao: string): string =>
   );
 
 /** O primeiro passo de uma encomenda pronta: sair, ou levantar-se. */
-export function blocoDaSaida(e: EncomendaAPreparar): string {
+export function blocoDaSaida(e: ComEntrega): string {
   if (!e.prepara || (e.entrega ?? null) !== null || e.preparacao?.estado !== "pronta" || e.cancelamentoPedido === true) return "";
   if (e.entregaModo === "entrega") return sair(e, "Saiu para entrega");
   return POR_PAGAR.includes(e.estado)
@@ -120,7 +126,7 @@ export function blocoDaSaida(e: EncomendaAPreparar): string {
 }
 
 /** O que aconteceu à entrega, e o passo seguinte. Vazio se ainda não saiu. */
-export function blocoDaEntrega(e: EncomendaAPreparar): string {
+export function blocoDaEntrega(e: ComEntrega): string {
   const x = e.entrega ?? null;
   if (x === null || !jaSaiu(e)) return "";
   const cabeca = `<p>Entrega: <strong>${escapar(NOMES_DA_ENTREGA[x.estado] ?? x.estado)}</strong>${
@@ -150,7 +156,7 @@ export function blocoDaEntrega(e: EncomendaAPreparar): string {
     : cabeca;
 }
 
-function falhada(e: EncomendaAPreparar, x: EntregaDaEncomenda): string {
+function falhada(e: ComEntrega, x: EntregaDaEncomenda): string {
   const motivo = NOMES_DO_MOTIVO[x.motivo ?? ""] ?? "Outro motivo";
   const vezes = x.falhas > 1 ? ` Já falhou ${x.falhas} vezes: fale com o cliente antes de voltar a sair.` : "";
   const dia =
@@ -169,7 +175,7 @@ function falhada(e: EncomendaAPreparar, x: EntregaDaEncomenda): string {
 }
 
 /** O aviso no cimo da página: as que passaram do prazo sem se saber se chegaram. */
-export function lembreteDasEntregas(encomendas: readonly EncomendaAPreparar[]): string {
+export function lembreteDasEntregas(encomendas: readonly ComEntrega[]): string {
   const n = encomendas.filter((e) => jaSaiu(e) && e.entrega?.atrasada === true).length;
   if (n === 0) return "";
   return `<p class="aviso" role="alert">${n === 1 ? "Há 1 encomenda que saiu" : `Há ${n} encomendas que saíram`} para entrega, e passou o prazo da loja sem se saber se ${n === 1 ? "chegou" : "chegaram"}.</p>`;

@@ -31512,31 +31512,40 @@ entradas:
     nomes:
       - "fila"
       - "haMais"
-    nomes_nota: []
+    nomes_nota:
+      - "COM_SAIDA_E_ENTREGA"
     variantes_literais: []
   - seccao: "3.126"
     conceito: "Acção seguinte"
-    canonico: "accao ∈ {confirmar_pagamento, esperar_segunda_pessoa, esperar_verificacao, resolver_falta, comecar, conferir, dar_por_pronta, entregar}"
+    canonico: "accao ∈ {confirmar_pagamento, esperar_segunda_pessoa, esperar_verificacao, responder_cancelamento, resolver_falta, comecar, conferir, dar_por_pronta, entregar, dizer_como_correu, voltar_a_entregar, fechar_entrega}"
     literais:
       - "accao"
       - "confirmar_pagamento"
       - "esperar_segunda_pessoa"
       - "esperar_verificacao"
+      - "responder_cancelamento"
       - "resolver_falta"
       - "comecar"
       - "conferir"
       - "dar_por_pronta"
       - "entregar"
+      - "dizer_como_correu"
+      - "voltar_a_entregar"
+      - "fechar_entrega"
     nomes:
       - "accao"
       - "confirmar_pagamento"
       - "esperar_segunda_pessoa"
       - "esperar_verificacao"
+      - "responder_cancelamento"
       - "resolver_falta"
       - "comecar"
       - "conferir"
       - "dar_por_pronta"
       - "entregar"
+      - "dizer_como_correu"
+      - "voltar_a_entregar"
+      - "fechar_entrega"
     nomes_nota: []
     variantes_literais: []
   - seccao: "3.126"
@@ -36483,11 +36492,15 @@ dominios:
       - "confirmar_pagamento"
       - "esperar_segunda_pessoa"
       - "esperar_verificacao"
+      - "responder_cancelamento"
       - "resolver_falta"
       - "comecar"
       - "conferir"
       - "dar_por_pronta"
       - "entregar"
+      - "dizer_como_correu"
+      - "voltar_a_entregar"
+      - "fechar_entrega"
     seccao: "3.126"
     conceito: "Acção seguinte"
     so_no_registo: false
