@@ -3,7 +3,7 @@
 Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas do painel da `stock`, e limpa o contacto sintetico
 no fim. **Sobe o preco do `stg-cabo` em 100 Kz enquanto corre** (cerca de um minuto) e repoe-no.
 
-1. a flag do carrinho esta ligada no AGR, e o cliente junta duas linhas;
+1. a flag do carrinho esta ligada no AGR, e o cliente junta duas linhas, a primeira pela legenda de uma imagem (KAM-384);
 2. «Alterar» e «Carrinho» (ou «Mudar carrinho», sem a flag do KAM-398), «Tirar um artigo», e a escolha do carregador na lista: fica so o cabo;
 3. o cliente manda uma imagem (KAM-481): pede-se que escreva, e os dois cabos nao passam a quatro, que o total do passo 4 diria;
 4. o dono muda o preco; o «Confirmar» que o cliente ja tinha nao encomenda: diz o preco novo e da outro botao;
@@ -73,6 +73,11 @@ def tocar(cliente, dada, titulo, tipo="button_reply"):
         "type": tipo, tipo: {"id": dada["opcoes"][titulo], "title": titulo}}})
 
 
+def imagem(cliente, rotulo, **legenda):
+    """O `id` nao existe na Meta: a imagem nao se guarda, e a legenda le-se na mesma."""
+    return dizer(cliente, rotulo, {"type": "image", "image": {"id": "0", "mime_type": "image/jpeg", **legenda}})
+
+
 def mudar_o_carrinho(cliente, resumo):
     """KAM-398: com a flag, o resumo leva "Alterar", e o carrinho e uma linha da lista dele. Sem ela, "Mudar carrinho"."""
     if flag_do_pod("agr", "KAMBA_REVISAO_DA_ENCOMENDA") != "ligada":
@@ -110,7 +115,10 @@ def medir_o_carrinho():
     posto = antes + SUBIDA
     cliente = Cliente()
     cliente.consentir("ola")
-    escrever(cliente, "quero comprar carregador")
+    if flag_do_pod("worker-canal-entrada", "KAMBA_IMAGEM_DO_CLIENTE") == "ligada":
+        imagem(cliente, "a legenda", caption="quero comprar carregador")
+    else:
+        escrever(cliente, "quero comprar carregador")
     r = escrever(cliente, "quero 2 cabos USB")
     exigir("duas linhas no carrinho", "Cabo USB" in r["texto"] and "Carregador" in r["texto"] and
            "Confirmar" in r["opcoes"], "o carrinho nao tem as duas", reply_id=r["id"])
@@ -122,7 +130,7 @@ def medir_o_carrinho():
     exigir("remover pela lista", "Carregador" not in r["texto"] and "Total: " + kz(2 * antes) in r["texto"] and
            "Confirmar" in r["opcoes"], "nao ficou so o cabo", reply_id=r["id"])
     velho = r
-    r = dizer(cliente, "uma imagem", {"type": "image", "image": {"id": "0", "mime_type": "image/jpeg"}})
+    r = imagem(cliente, "uma imagem")
     exigir("a imagem nao compra", "mensagens escritas" in r["texto"] and not r["opcoes"],
            "a imagem nao teve o pedido de escrever", reply_id=r["id"], opcoes=len(r["opcoes"]))
     try:
@@ -148,7 +156,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("carrinho: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
-    texto = texto.replace(conversa.LACO_DO_G2, "    medir_o_carrinho()\n")
+    texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        medir_o_carrinho()\n")
     # A `stock` primeiro: as chamadas do painel ao COM sao as dela, e o ACTOR daqui fica por cima.
     return texto.replace(conversa.ANCORA, stock.MEDICAO + MEDICAO + "\n\n" + conversa.ANCORA)
 

@@ -111,6 +111,8 @@ export {
   METRICA_DLQ_ABERTAS,
   METRICA_DLQ_IDADE,
   METRICA_DLQ_LEITURA,
+  METRICA_LIGACOES_MAXIMO,
+  METRICA_LIGACOES_USADAS,
   METRICA_ERROS,
   METRICA_LIDER,
   METRICA_PUBLICADOS,
@@ -196,6 +198,7 @@ export {
   paraDlq,
   porId,
   publicarAbertas,
+  publicarLigacoes,
   severidade,
 } from "./dlq.ts";
 

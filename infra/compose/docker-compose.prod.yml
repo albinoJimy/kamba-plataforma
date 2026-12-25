@@ -1964,6 +1964,9 @@ services:
       - log_min_error_statement=panic
       - -c
       - reserved_connections=2
+      # KAM-494: a conta de todos os servicos esta no `infra/ligacoes.yaml`.
+      - -c
+      - max_connections=420
     volumes:
       # O ponto de montagem e `/var/lib/postgresql` e **nao**
       # `/var/lib/postgresql/data`: as imagens do PostgreSQL 18+ guardam os

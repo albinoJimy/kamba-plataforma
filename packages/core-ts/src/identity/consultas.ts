@@ -176,6 +176,19 @@ export const DEK_POR_ID =
 export const APAGAR_MORADAS =
   "DELETE FROM platform.delivery_addresses WHERE tenant_id = $1 AND contact_id = $2";
 
+/**
+ * KAM-384: o prazo das imagens e dos áudios que o contacto mandou acaba já, e a purga da noite
+ * leva o objecto e a linha. A identidade não chega ao armazenamento, e uma linha apagada aqui
+ * deixava lá o objecto para sempre. Uma linha sem prazo é uma foto do catálogo, e é da loja.
+ */
+export const LARGAR_MIDIA =
+  "UPDATE platform.media_assets SET retain_until = now() " +
+  "WHERE tenant_id = $1 AND contact_id = $2 AND retain_until > now()";
+
+export const MOVER_MIDIA =
+  "UPDATE platform.media_assets SET contact_id = $3 " +
+  "WHERE tenant_id = $1 AND contact_id = $2";
+
 /** Na fusão, só uma por usar pode ficar (`delivery_addresses_por_usar_uq`): larga-se a do absorvido. */
 export const LARGAR_MORADA_POR_USAR =
   "DELETE FROM platform.delivery_addresses " +
@@ -346,6 +359,8 @@ export const TODAS: Readonly<Record<string, string>> = {
   APAGAR_MORADAS,
   LARGAR_MORADA_POR_USAR,
   MOVER_MORADAS,
+  LARGAR_MIDIA,
+  MOVER_MIDIA,
   ABRIR_MORADA,
   JUNTAR_A_MORADA,
   REFERENCIA_EM_RECOLHA,

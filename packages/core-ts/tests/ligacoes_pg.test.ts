@@ -8,7 +8,7 @@
  *
  * Um ensaio por forma, e cada um morre com a mutação de tirar o ouvinte dela:
  * o `Client` de arranque (`sairQuandoCair`), o `Client` da fábrica `ligar`
- * (`ligacaoPorFila`) e o `pg.Pool` (`vigiarConjunto`, os dois ouvintes). Que
+ * (`conjuntoDoConsumo`) e o `pg.Pool` (`vigiarConjunto`, os dois ouvintes). Que
  * cada sítio chame o seu ouvinte é do inventário, no fim.
  */
 
@@ -19,7 +19,7 @@ import { describe, it } from "node:test";
 
 import pg from "pg";
 
-import { ligacaoPorFila } from "../src/eventos/trabalhador_bullmq.ts";
+import { conjuntoDoConsumo } from "../src/eventos/trabalhador_bullmq.ts";
 import { SAIDA_DA_LIGACAO_QUE_CAIU, sairQuandoCair, vigiarConjunto } from "../src/ligacoes_pg.ts";
 
 /** Um *logger* que guarda os códigos que lhe chegam. */
@@ -77,8 +77,8 @@ describe("o pg.Pool: vigiarConjunto", () => {
   });
 });
 
-describe("o Client da fábrica ligar: ligacaoPorFila", () => {
-  /** Uma fábrica que abre `pg.Client` sem os ligar, e conta os abertos e os fechados. */
+describe("o Client da fábrica ligar: conjuntoDoConsumo", () => {
+  /** Uma fábrica que abre `pg.Client` sem os ligar, e conta os abertos, os fechados e os que estão abertos. */
   function fabrica(): { abertos: pg.Client[]; fechados: pg.Client[]; ligar: () => Promise<pg.Client> } {
     const abertos: pg.Client[] = [];
     const fechados: pg.Client[] = [];
@@ -98,70 +98,168 @@ describe("o Client da fábrica ligar: ligacaoPorFila", () => {
     };
   }
 
-  /** Deixa correr os `.then` pendentes, que é onde o `fechar` chama o `end`. */
   const assentar = (): Promise<void> => new Promise((pronto) => setImmediate(pronto));
 
   it("a queda de uma ligação parada não lança, e a entrega seguinte abre outra", async () => {
     const f = fabrica();
     const quedas: Error[] = [];
-    const fila = ligacaoPorFila(f.ligar, [], (erro) => quedas.push(erro));
+    const conjunto = conjuntoDoConsumo(f.ligar, (erro) => quedas.push(erro));
 
-    const primeira = await fila.obter();
-    assert.equal(await fila.obter(), primeira, "guardada entre entregas");
-    assert.doesNotThrow(() => primeira.emit("error", QUEDA));
+    const primeira = await conjunto.emprestar();
+    primeira.devolver();
+    const outraVez = await conjunto.emprestar();
+    assert.equal(outraVez.bd, primeira.bd, "guardada entre entregas");
+    outraVez.devolver();
+    assert.doesNotThrow(() => primeira.bd.emit("error", QUEDA));
     assert.deepEqual(quedas, [QUEDA]);
     await assentar();
-    assert.deepEqual(f.fechados, [primeira], "a que caiu fecha-se");
+    assert.deepEqual(f.fechados, [primeira.bd], "a que caiu fecha-se");
 
-    const segunda = await fila.obter();
-    assert.notEqual(segunda, primeira);
-    assert.equal(f.abertos.length, 2);
+    const segunda = await conjunto.emprestar();
+    assert.notEqual(segunda.bd, primeira.bd);
   });
 
-  it("larga só a sua: a queda de uma já largada não larga a que a substituiu", async () => {
+  it("a que cai emprestada não volta ao conjunto, e fecha-se uma vez", async () => {
     const f = fabrica();
-    const fila = ligacaoPorFila(f.ligar, []);
-
-    const primeira = await fila.obter();
-    fila.largar();
-    const segunda = await fila.obter();
-    primeira.emit("error", QUEDA);
+    const conjunto = conjuntoDoConsumo(f.ligar);
+    const uma = await conjunto.emprestar();
+    assert.doesNotThrow(() => uma.bd.emit("error", QUEDA));
+    uma.devolver();
+    uma.devolver();
     await assentar();
-
-    assert.equal(await fila.obter(), segunda);
-    assert.equal(f.abertos.length, 2);
-    assert.ok(f.fechados.includes(primeira), "a que caiu fecha-se");
-    assert.ok(!f.fechados.includes(segunda), "a que a substituiu fica aberta");
+    assert.deepEqual(f.fechados, [uma.bd]);
+    assert.notEqual((await conjunto.emprestar()).bd, uma.bd);
   });
 
-  it("uma ligar() rejeitada não fica guardada: a entrega seguinte tenta outra vez", async () => {
-    let tentativas = 0;
-    const fila = ligacaoPorFila(async () => {
-      tentativas += 1;
-      if (tentativas === 1) throw QUEDA;
-      return new pg.Client();
-    }, []);
+  it("a que se devolve estragada fecha-se, e dá a vaga a quem espera", async () => {
+    const f = fabrica();
+    const conjunto = conjuntoDoConsumo(f.ligar, undefined, { maximo: 1 });
+    const uma = await conjunto.emprestar();
+    const aEspera = conjunto.emprestar();
+    uma.devolver(true);
+    const outra = await aEspera;
+    assert.notEqual(outra.bd, uma.bd);
+    assert.deepEqual(f.fechados, [uma.bd]);
+  });
 
-    await assert.rejects(fila.obter(), /terminating connection/);
-    await assentar();
-    const cliente = await fila.obter();
-    assert.ok(cliente instanceof pg.Client);
+  it("nunca passa do máximo nem empresta a mesma a dois, e serve por ordem de chegada", async () => {
+    const f = fabrica();
+    const conjunto = conjuntoDoConsumo(f.ligar, undefined, { maximo: 3 });
+    const emUso = new Set<pg.Client>();
+    const servidas: number[] = [];
+    let pico = 0;
+    await Promise.all(
+      Array.from({ length: 16 }, async (_, i) => {
+        const { bd, devolver } = await conjunto.emprestar();
+        assert.ok(!emUso.has(bd), "duas entregas na mesma ligação");
+        emUso.add(bd);
+        servidas.push(i);
+        pico = Math.max(pico, emUso.size);
+        await assentar();
+        emUso.delete(bd);
+        devolver();
+      }),
+    );
+    assert.equal(pico, 3);
+    assert.equal(f.abertos.length, 3);
+    assert.deepEqual(servidas, Array.from({ length: 16 }, (_, i) => i));
+  });
+
+  it("quem chega no instante em que abre um lugar não passa à frente de quem espera", async () => {
+    const conjunto = conjuntoDoConsumo(fabrica().ligar, undefined, { maximo: 1 });
+    const primeiro = await conjunto.emprestar();
+    const servidos: string[] = [];
+    const pedir = (nome: string): Promise<void> =>
+      conjunto.emprestar().then(({ devolver }) => {
+        servidos.push(nome);
+        devolver();
+      });
+    const antigos = [pedir("A"), pedir("B")];
+    primeiro.devolver();
+    await Promise.all([...antigos, pedir("C")]);
+    assert.deepEqual(servidos, ["A", "B", "C"]);
+  });
+
+  it("uma ligar() rejeitada não gasta a vaga, e quem espera tenta", async () => {
+    let tentativas = 0;
+    const conjunto = conjuntoDoConsumo(
+      async () => {
+        tentativas += 1;
+        if (tentativas === 1) throw QUEDA;
+        return new pg.Client();
+      },
+      undefined,
+      { maximo: 1 },
+    );
+    const primeira = conjunto.emprestar();
+    const segunda = conjunto.emprestar();
+    await assert.rejects(primeira, /terminating connection/);
+    assert.ok((await segunda).bd instanceof pg.Client);
     assert.equal(tentativas, 2);
+  });
+
+  it("uma parada fecha-se ao fim do prazo, e uma emprestada não", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = fabrica();
+    const conjunto = conjuntoDoConsumo(f.ligar, undefined, { maximo: 2, paradaMs: 1_000 });
+    const uma = await conjunto.emprestar();
+    const outra = await conjunto.emprestar();
+    uma.devolver();
+    t.mock.timers.tick(999);
+    assert.deepEqual(f.fechados, []);
+    t.mock.timers.tick(1);
+    assert.deepEqual(f.fechados, [uma.bd]);
+    t.mock.timers.tick(10_000);
+    assert.deepEqual(f.fechados, [uma.bd], "a emprestada fica");
+    outra.devolver();
+  });
+
+  it("uma entrega que chega antes do fim do prazo fica com a ligação, e o prazo dela já não a fecha", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const f = fabrica();
+    const conjunto = conjuntoDoConsumo(f.ligar, undefined, { paradaMs: 1_000 });
+    const uma = await conjunto.emprestar();
+    uma.devolver();
+    t.mock.timers.tick(999);
+    const seguinte = await conjunto.emprestar();
+    assert.equal(seguinte.bd, uma.bd);
+    t.mock.timers.tick(5_000);
+    assert.deepEqual(f.fechados, []);
+    // Devolvida outra vez, o prazo conta do princípio: um relógio esquecido fechava-a mais cedo.
+    seguinte.devolver();
+    t.mock.timers.tick(999);
+    const terceira = await conjunto.emprestar();
+    terceira.devolver();
+    t.mock.timers.tick(1);
+    assert.deepEqual(f.fechados, []);
+  });
+
+  it("o fechar fecha as paradas já, e as emprestadas quando voltam", async () => {
+    const f = fabrica();
+    const conjunto = conjuntoDoConsumo(f.ligar);
+    const uma = await conjunto.emprestar();
+    const outra = await conjunto.emprestar();
+    uma.devolver();
+    await conjunto.fechar();
+    assert.deepEqual(f.fechados, [uma.bd]);
+    outra.devolver();
+    assert.deepEqual(f.fechados, [uma.bd, outra.bd]);
   });
 });
 
-describe("o criarTrabalhadores usa o ligacaoPorFila", () => {
+describe("o criarTrabalhadores usa o conjuntoDoConsumo", () => {
   // Estático, porque o `criarTrabalhadores` quer um Redis: sem isto, um
   // trabalhador que voltasse a guardar a sua `ligar()` à mão passava os ensaios
-  // de cima e ficava sem ouvinte.
+  // de cima e ficava sem ouvinte e sem máximo.
   const texto = readFileSync(join(import.meta.dirname, "..", "src", "eventos", "trabalhador_bullmq.ts"), "utf8");
   const codigo = texto
     .split("\n")
     .filter((linha) => !/^\s*(?:\*|\/\/|\/\*)/.test(linha))
     .join("\n");
 
-  it("a ligação de cada fila vem do ligacaoPorFila", () => {
-    assert.match(codigo, /=\s*ligacaoPorFila\(ligar,/);
+  it("a ligação de cada entrega vem de um só conjuntoDoConsumo", () => {
+    assert.equal(codigo.match(/=\s*conjuntoDoConsumo\(ligar,/g)?.length, 1);
+    assert.ok(codigo.indexOf("= conjuntoDoConsumo(ligar,") < codigo.indexOf("filas.map("), "um por consumidor, e não por fila");
   });
 
   it("e a ligar() só se chama dentro dele", () => {
@@ -192,7 +290,7 @@ const PASTAS = [
  * uma entrada que deixe de bater falha, como falha uma ligação nova sem ouvinte.
  *
  * - `ligar`: um `Client` da fábrica do `criarTrabalhadores`. O ouvinte está no
- *   `core-ts` (`ligacaoPorFila`), e o inventário confirma que o `new` está
+ *   `core-ts` (`conjuntoDoConsumo`), e o inventário confirma que o `new` está
  *   mesmo dentro de um `ligar: async () => {`.
  * - `uma_volta`: um `CronJob` ou um comando que vive uma volta; um erro faz o
  *   processo sair com 1, que é o que se quer.
@@ -284,6 +382,25 @@ describe("o inventário dos new Client( e new Pool(", () => {
   it("cada ligação tem o seu ouvinte, ou está na lista de excepções", () => {
     const sem = ligacoes.filter((l) => l.falta !== null).map((l) => `${l.ficheiro}:${l.linha} ${l.forma}: ${l.falta}`);
     assert.deepEqual(sem, []);
+  });
+
+  it("cada Pool diz o seu máximo, e não fica pela omissão do pg (KAM-494)", () => {
+    const sem = fontes().flatMap(({ ficheiro, texto }) =>
+      [...texto.matchAll(/^(?!\s*(?:\*|\/\/|\/\*)).*new (?:pg\.)?Pool\(([\s\S]*?)\);/gm)]
+        .filter((m) => !/\bmax:|opcoesDoConjunto\(/.test(m[1] ?? ""))
+        .map(() => ficheiro),
+    );
+    // Um comando que se corre à mão, uma volta de cada vez.
+    assert.deepEqual(sem, ["services/pay/src/sandbox_real.ts"]);
+  });
+
+  it("cada ligação de um consumidor de eventos tem os limites de tempo (KAM-494)", () => {
+    // As filas partilham poucas: uma consulta presa sem limite fica com o lugar das outras.
+    const fabricas = fontes().flatMap(({ ficheiro, texto }) =>
+      [...texto.matchAll(/\bligar: async \(\) => \{([\s\S]*?)return cliente;/g)].map((m) => ({ ficheiro, corpo: m[1] ?? "" })),
+    );
+    assert.equal(fabricas.length, 7, "uma por consumidor");
+    assert.deepEqual(fabricas.filter((f) => !f.corpo.includes("...LIMITES_DO_CONSUMO")).map((f) => f.ficheiro), []);
   });
 
   it("cada excepção da lista ainda bate numa ligação", () => {

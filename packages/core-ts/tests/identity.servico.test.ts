@@ -506,6 +506,7 @@ const TABELAS_DE_TENANT = [
   "contact_deks",
   "contact_xtenant_pseudonym",
   "delivery_addresses",
+  "media_assets",
 ];
 
 test("todo o SQL do módulo usa só parâmetros ligados, e só as tabelas de identidade", () => {
@@ -550,7 +551,7 @@ test("toda a instrução sobre uma tabela de tenant filtra (ou escreve) o tenant
     }
     // Uma vez por cada tabela de tenant referida (as subconsultas também).
     const referencias = [
-      ...sql.matchAll(/platform\.(contacts|contact_details|contact_endpoints|contact_deks|contact_xtenant_pseudonym|delivery_addresses) /g),
+      ...sql.matchAll(/platform\.(contacts|contact_details|contact_endpoints|contact_deks|contact_xtenant_pseudonym|delivery_addresses|media_assets) /g),
     ].length;
     const filtros = [...sql.matchAll(/tenant_id = (\$1|[de]\.tenant_id)/g)].length;
     assert.ok(filtros >= referencias, `${nome}: ${referencias} tabela(s), ${filtros} filtro(s) de tenant`);

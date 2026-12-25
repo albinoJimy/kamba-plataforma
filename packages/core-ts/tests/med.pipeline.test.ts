@@ -40,6 +40,7 @@ import {
   TTL_MAXIMO_S,
 } from "../src/storage/index.ts";
 import {
+  RETENCAO_DA_IMAGEM_DO_CLIENTE_MS,
   Med,
   METRICA_BYTES,
   METRICA_DESCARGA_MS,
@@ -94,7 +95,8 @@ class BaseFalsa {
         tenant_id: String(valores[0]),
         estado: "pendente",
         classe: String(valores[5]),
-        storage_ref: null,
+        storage_ref: valores[6] ?? null,
+        retain_until: valores[7] ?? null,
         sha256: null,
       });
       return linhas([{ asset_id: assetId }]);
@@ -686,6 +688,91 @@ describe("a retencao do audio (criterio 7)", () => {
     const { med, transcritos } = montar();
     await med.transcrito(TENANT, "asset-que-nao-existe");
     assert.deepEqual(transcritos, []);
+  });
+});
+
+describe("a imagem de um cliente (KAM-384)", () => {
+  const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xfe, 0, 6, 71, 80, 83, 33, 0xff, 0xd9]);
+  const doCliente = (troca: Partial<PedidoDeMidia> = {}) => pedido({ waType: "image", doCliente: true, ...troca });
+
+  function comImagem(): Montagem {
+    const m = montar();
+    m.meta.contentType = "image/jpeg";
+    m.meta.bytes = JPEG;
+    return m;
+  }
+  const linha = (m: Montagem) => [...m.bd.linhas.values()][0]!;
+
+  it("guarda-se sem metadados, com noventa dias, na linha e no objecto", async () => {
+    const m = comImagem();
+    const r = await m.med.receber(doCliente());
+    assert.equal(r.estado, "armazenado");
+    assert.deepEqual(linha(m)["retain_until"], new Date(T0 + RETENCAO_DA_IMAGEM_DO_CLIENTE_MS));
+    assert.equal(linha(m)["size"], 4, "o comentario com o sitio saiu");
+  });
+
+  it("o prazo e a chave ja estao na linha antes da descarga", async () => {
+    const m = comImagem();
+    let antes: Record<string, unknown> = {};
+    m.meta.antesDeResolver = () => {
+      antes = { ...linha(m) };
+    };
+    await m.med.receber(doCliente());
+    assert.match(String(antes["storage_ref"]), new RegExp(`^t/${TENANT}/media_imagem/`));
+    assert.ok(antes["retain_until"] instanceof Date);
+    assert.equal(linha(m)["storage_ref"], antes["storage_ref"], "a chave reservada e a do objecto");
+  });
+
+  it("uma que nao se sabe limpar recusa-se, e a linha dela tambem tem prazo", async () => {
+    for (const [tipo, bytes] of [
+      ["image/webp", JPEG],
+      ["image/jpeg", Uint8Array.of(1, 2, 3)],
+    ] as const) {
+      const m = comImagem();
+      m.meta.contentType = tipo;
+      m.meta.bytes = bytes;
+      const r = await m.med.receber(doCliente());
+      assert.equal(r.estado, "rejeitado", tipo);
+      assert.ok(linha(m)["retain_until"] instanceof Date);
+      // Ha chave na linha e nao ha objecto: nao se assina um endereco para ela.
+      assert.equal(await m.med.urlInterna(TENANT, r.assetId), null);
+    }
+  });
+
+  it("um armazenamento que falha ou nao responde nao prende a fila, e a linha fica com prazo", async () => {
+    for (const put of [async () => Promise.reject(new Error("em baixo")), () => new Promise<never>(() => undefined)]) {
+      const m = comImagem();
+      const med = new Med({
+        bd: m.bd,
+        armazenamento: { put } as never,
+        midia: m.meta,
+        avisarAgr: async () => undefined,
+        esperaDoPutMs: 5,
+      });
+      assert.equal((await med.receber(doCliente())).estado, "pendente");
+      assert.ok(linha(m)["retain_until"] instanceof Date);
+    }
+  });
+
+  it("apagada e purgada durante a descarga, o objecto tambem sai", async () => {
+    const m = comImagem();
+    m.meta.antesDeResolver = () => m.bd.linhas.clear();
+    assert.equal((await m.med.receber(doCliente())).estado, "falhou");
+    assert.equal(m.bd.linhas.size, 0);
+    assert.equal(m.storage.total(), 0);
+  });
+
+  it("vai a Meta uma vez so", async () => {
+    const m = comImagem();
+    m.meta.emBaixo = true;
+    assert.deepEqual(await m.med.receber(doCliente()), { estado: "falhou", assetId: "asset-1", tentativas: 1 });
+    assert.equal(m.meta.resolucoes, 1);
+  });
+
+  it("outra classe de um cliente nao se guarda, porque ficava sem prazo", async () => {
+    const m = comImagem();
+    await assert.rejects(m.med.receber(doCliente({ waType: "document" })));
+    assert.equal(m.bd.linhas.size, 0);
   });
 });
 

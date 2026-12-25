@@ -701,7 +701,7 @@ def numero_do_pedido(texto: str, *, perguntado: bool = False) -> str | None:
     maiusculas numa frase que as nao tem todas; e, na resposta a nossa pergunta
     (`perguntado`), qualquer um que venha sozinho.
 
-    shortcut: um numero sem algarismos (cerca de um em vinte) em minusculas a meio de uma
+    shortcut: um numero sem algarismos (so os anteriores ao KAM-491) em minusculas a meio de uma
     frase, ou numa frase toda em maiusculas, nao se reconhece, e o cliente ouve a pergunta da
     referencia. Revê-se se a
     medicao em `staging` mostrar que acontece.

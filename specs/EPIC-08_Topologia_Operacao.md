@@ -114,6 +114,8 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-485](tickets/KAM-485.md) | Uma subscrição nova não traz eventos antigos nem perde os que chegam durante a instalação | fix | M | P1 | KAM-429 |
 | [KAM-486](tickets/KAM-486.md) | O lote de medições repõe o stock da loja de teste antes de cada medição | chore | S | P2 | KAM-470 |
 | [KAM-489](tickets/KAM-489.md) | A tarefa do prazo do dono deixa de morrer pelo prazo num nó carregado | fix | XS | P2 | KAM-421 |
+| [KAM-490](tickets/KAM-490.md) | A entrada pública deixa de parar quando uma instalação muda as rotas dela | fix | S | P1 | KAM-459 |
+| [KAM-493](tickets/KAM-493.md) | As medições em `staging` deixam de avisar o dono verdadeiro da loja de teste | chore | S | P2 | KAM-486 |
 
 ---
 
@@ -5028,6 +5030,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `worker-canal-consumidor` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`; fora dele o consumidor recusa-a | — |
 | `worker-canal-entrada` | `KAMBA_META_GRAPH_BASE` | Só existe em `dev`, para o aviso de consentimento ir ao Graph falso (KAM-346); fora dele a entrada recusa-a | — |
 | `worker-canal-entrada` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, o mesmo do `com`: guarda a localização que o cliente envia. `prod` não o liga | — |
+| `worker-canal-entrada` | `KAMBA_IMAGEM_DO_CLIENTE` | Interruptor do KAM-384: guarda a imagem do cliente e lê a legenda como texto. `prod` não o liga | — |
 | `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
 | `com` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, que `prod` não liga | — |
@@ -5098,6 +5101,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `pay` | `KAMBA_PAGAMENTOS_INCOMPLETOS` | Interruptor do KAM-403, que `prod` não liga; o mesmo do `agr`, e só com a `KAMBA_NUMERARIO` | — |
 | `idx` | `KAMBA_IDX_REINDEX_INTERVALO_S` | Tem omissão no código (60 s) | — |
 | `idx` | `KAMBA_IDX_REINDEX_LOTE` | Tem omissão no código | — |
+| `idx` | `KAMBA_FILTROS_DA_PESQUISA` | Interruptor do KAM-386, que `prod` não liga; o mesmo do `agr`, por qualquer ordem | — |
 | `offboarding-dados` | `KAMBA_OFFBOARDING_INTERVALO_S` | Tem omissão no código | — |
 
 **O limite do leitor por formas:** o que uma biblioteca lê de um ambiente que recebe inteiro (`Identidade.arrancar`, a configuração do armazenamento) não se vê daqui. Essas exigências estão nos ensaios das bibliotecas, e o *compose* dá-as; este leitor não as prova.

@@ -137,14 +137,14 @@ def _linha(tenant: str = A, **sobrepor: Any) -> dict[str, Any]:
 
 
 class TestOContrato(unittest.TestCase):
-    def test_o_asset_id_so_vem_numa_image_do_dono(self) -> None:
+    def test_o_asset_id_so_vem_numa_image(self) -> None:
         inv = ler_invocacao(invocacao_crua(type="image", persona="dono", asset_id=ASSET))
         self.assertEqual(inv.asset_id, ASSET)
         self.assertEqual(estado_inicial(inv)["asset_id"], ASSET)
         for errado in (
             {"type": "text", "persona": "dono"},
-            {"type": "image", "persona": "cliente"},
-            {"type": "image"},
+            {"type": "text", "persona": "cliente"},
+            {"type": "document", "persona": "cliente"},
         ):
             with self.subTest(errado=errado), self.assertRaises(InvocacaoInvalidaError) as e:
                 ler_invocacao(invocacao_crua(asset_id=ASSET, **errado))

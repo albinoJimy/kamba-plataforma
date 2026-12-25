@@ -72,6 +72,10 @@ class Falso(staging.ClusterMedido):
         if args[:2] == ("get", "deployment"):
             # O `alinhar_sondas` (KAM-423): aqui as sondas nunca mudam de tipo.
             return self._ok("")
+        if args[:2] == ("get", "configmap"):
+            assert args[2] == staging.ROTAS
+            dados = self.estado.get("rotas")
+            return self._ok(json.dumps({"data": dados})) if dados else subprocess.CompletedProcess(args, 1, "", "NotFound")
         if args[:2] == ("get", "cronjobs"):
             return self._ok(json.dumps({"items": [
                 {"metadata": {"name": n}, "spec": {"jobTemplate": m}} for n, m in jobs.items()
@@ -89,11 +93,15 @@ class Falso(staging.ClusterMedido):
             return self._ok("")
         if args[0] == "apply":
             self.entradas.append(entrada)
+            if self.falhas.get("rotas") and "antigas" in entrada:
+                return subprocess.CompletedProcess(args, 1, "", "erro")
             for o in json.loads(entrada)["items"]:
                 if o["kind"] == "Job":
                     self.job = o
                 if o["kind"] == "Deployment":
                     self._nova_revisao(o["metadata"]["name"], o["image"])
+                if o["kind"] == "ConfigMap" and o["metadata"]["name"] == staging.ROTAS:
+                    self.estado["rotas"] = o["data"]
                 if o["kind"] == "CronJob":
                     jobs[o["metadata"]["name"]] = o["jobTemplate"]
             return self._ok("")
@@ -299,6 +307,29 @@ class TestDeploy(Ensaio):
         with mock.patch.object(staging, "reverter", side_effect=staging.aplicar.Falhou("kubectl get saiu com 1")):
             desfecho = self.implantar([deployment("gwy", QUEBRADA)])
         self.assertEqual(desfecho.estado, "reversao_falhou")
+
+    def com_rotas(self, dados: str, gwy: str = QUEBRADA, **falhas: bool):
+        rotas = {"kind": "ConfigMap", "metadata": {"name": staging.ROTAS}, "data": {"0-Caddyfile": dados}}
+        estado = estado_inicial() | {"rotas": {"0-Caddyfile": "antigas"}}
+        return self.implantar([rotas, deployment("gwy", gwy)], estado=estado, **falhas)
+
+    def test_a_reversao_repoe_as_rotas_da_entrada_antes_dos_servicos(self):
+        """KAM-490: a entrada antiga fica de pe; com o ficheiro errado no cluster, caia no reinicio seguinte."""
+        desfecho = self.com_rotas("erradas")
+        self.assertEqual(desfecho.estado, "revertido", desfecho.registo)
+        self.assertEqual(self.estado["rotas"], {"0-Caddyfile": "antigas"})
+        self.assertEqual([p[0] for p in self.escritas()][-2:], ["apply", "rollout"])
+
+    def test_rotas_iguais_nao_se_escrevem_e_as_de_uma_release_boa_ficam(self):
+        desfecho = self.com_rotas("antigas")
+        self.assertFalse([x for x in desfecho.registo if staging.ROTAS in x])
+        self.assertEqual(self.com_rotas("novas", NOVA).estado, "implantado")
+        self.assertEqual(self.estado["rotas"], {"0-Caddyfile": "novas"})
+
+    def test_rotas_que_nao_se_repoem_nao_sao_uma_reversao(self):
+        self.assertEqual(self.com_rotas("erradas", rotas=True).estado, "reversao_falhou")
+        # Os servicos nem mudaram: mesmo assim nao se cala.
+        self.assertEqual(self.com_rotas("erradas", BOA, rotas=True, levanta=RuntimeError("x")).estado, "reversao_falhou")
 
     def test_verificacao_pos_deploy_com_um_por_pronto_reverte(self):
         def correr(raiz, opcoes, cluster_de):

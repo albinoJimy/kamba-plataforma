@@ -399,8 +399,8 @@ CANCELAMENTO_ACEITE: Final = "cancelamento_aceite"
 CANCELAMENTO_RECUSADO: Final = "cancelamento_recusado"
 TEXTOS_DA_DECISAO: Final[Mapping[str, str]] = {
     "cancelamento_aceite": (
-        "A loja aceitou cancelar o seu pedido, e vai devolver-lhe o dinheiro.\nPedido: {pedido}\n"
-        "Para saber quando, pode falar com um colega da loja."
+        "A loja aceitou cancelar o seu pedido.\nPedido: {pedido}\n"
+        "Para tratar da devolução do dinheiro, fale com um colega da loja."
     ),
     "cancelamento_recusado": (
         "A loja não aceitou cancelar o seu pedido.\nPedido: {pedido}\n"

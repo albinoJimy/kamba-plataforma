@@ -264,6 +264,12 @@ class TestFuncoes(unittest.TestCase):
         mensagem = json.loads(corpo)["entry"][0]["changes"][0]["value"]["messages"][0]
         self.assertEqual(mensagem["from_user_id"], "ZZ.x")
 
+    def test_sem_bsuid_o_corpo_nao_traz_o_campo(self) -> None:
+        corpo = self.f["corpo_do_webhook"]("999000000001", None, "wamid.a", 1, {"type": "text"}, "w", "t")
+        valor = json.loads(corpo)["entry"][0]["changes"][0]["value"]
+        self.assertNotIn("from_user_id", valor["messages"][0])
+        self.assertNotIn("user_id", valor["contacts"][0])
+
     def test_o_hmac_do_bsuid_e_o_da_identidade(self) -> None:
         # Calcula-se no Pod da entrada (a chave nao sai de la), na forma do `hmacDePesquisa`: o dominio, o
         # tipo, o tenant e o valor separados por NUL. A corrida em `staging` prova o valor; isto prova a forma.

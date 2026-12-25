@@ -213,6 +213,12 @@ matriz, e antes de entregar ao AGR, uma mensagem `location` de um cliente junta-
 Sem morada em recolha não se guarda. As coordenadas não vão ao registo, à quarentena nem à invocação do AGR, que leva só o tipo. Uma
 falha lança, e o *job* repete.
 
+**A imagem do cliente (KAM-384, atrás da `KAMBA_IMAGEM_DO_CLIENTE`, desligada).** A legenda é o texto da mensagem, desde o
+consentimento: um «PARAR» numa legenda pára. A imagem guarda-se pelo MED ([`media.md`](media.md) §12) só depois do consentimento, só com o
+assistente a responder, e só no Vendedor. A que chega antes de o cliente aceitar não se guarda, e a legenda guarda-se como qualquer
+texto. Se a Meta ou o armazenamento falharem ou demorarem mais de 5 s, a mensagem segue sem `asset_id`; só uma falha da base repete o *job*. Com uma pessoa a responder, o Chatwoot recebe `[image]` e a legenda, e
+não a imagem.
+
 **O evento `contact.merged` é emitido depois do `COMMIT` da fusão**, por quem
 chama — que é o que o KAM-008 fixa. Há uma janela: um `kill -9` entre o `COMMIT`
 e a emissão perde o evento. Pagar a atomicidade exigia dar ao `kamba_identity` o
@@ -351,3 +357,4 @@ Estão implementadas como *proposta*; inverter qualquer uma é uma revisão nova
 | 1.0 | Outubro 2026 | Emissão inicial (KAM-014): os seis passos, os três papéis, a *cache* de 60 s, a matriz aplicada, `platform.conversations` (revisão `0009`), o contrato `agent_invocation`, as quatro métricas, os números medidos e as quatro decisões devolvidas. | Equipa KAMBÁ |
 | 1.1 | Novembro 2026 | KAM-118: a decisão 1 deixa de esperar pela coluna. O `contacts.papel` existe (revisão `0070`), o CHR lê-o na transacção que abre a conversa e escreve a persona na invocação, e o `ChannelContext` continua com os oito campos, agora por decisão (dicionário §3.78). | Equipa KAMBÁ |
 | 1.2 | Dezembro 2026 | KAM-395: a localização do cliente junta-se, cifrada, à morada de entrega em recolha, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |
+| 1.3 | Dezembro 2026 | KAM-384: a imagem do cliente guarda-se e a legenda lê-se como texto, atrás de flag desligada (§5). | Equipa KAMBÁ (redigido por agente) |

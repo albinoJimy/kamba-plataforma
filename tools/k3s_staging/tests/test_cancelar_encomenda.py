@@ -104,7 +104,7 @@ class No:
                 ponto = "já está pago" if e["estado"] == "paga" else "não está pago"
                 self.texto = f"Este pedido, no valor de {TOTAL}, {ponto}. Quer cancelar o pedido {e['numero']}?"
                 self.opcoes = [(f"desistir:sim:{e['numero']}", "Sim, cancelar"),
-                               (f"desistir:nao:{e['numero']}", "Manter encomenda")]
+                               (f"desistir:nao:{e['numero']}", "Manter pedido")]
             return
         toque = mensagem["interactive"]
         ident = toque[toque["type"]]["id"]

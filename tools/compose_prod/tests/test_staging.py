@@ -165,6 +165,11 @@ class TestArranque(unittest.TestCase):
         agr = arranque.ambiente_de(COMPOSE, "agr")
         self.assertEqual((agr.get("KAMBA_MENU_DE_ENTRADA"), agr.get("KAMBA_PAGAMENTOS_INCOMPLETOS")), ("ligada", "ligada"))
 
+    def test_a_flag_dos_filtros_e_a_mesma_no_agr_e_no_idx(self):
+        """KAM-386: so no AGR, o indice nunca tem as caracteristicas; so no `idx`, ninguem filtra por elas."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_FILTROS_DA_PESQUISA") for n in ("agr", "idx")}
+        self.assertEqual(flags, {"agr": "ligada", "idx": "ligada"})
+
     def test_a_flag_dos_avisos_ao_dono_e_a_mesma_no_agr_e_no_painel(self):
         """KAM-434: so no AGR, o dono nao ve o que ficou por dar; so no painel, a pagina nada tem a dizer."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_AVISOS_AO_DONO") for n in ("agr", "onboarding-web")}

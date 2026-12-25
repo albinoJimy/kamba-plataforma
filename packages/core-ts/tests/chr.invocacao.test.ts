@@ -81,18 +81,16 @@ describe("o contrato agent_invocation", () => {
     );
   });
 
-  it("o `asset_id` e uma referencia, e so numa `image` do dono (KAM-231)", () => {
+  it("o `asset_id` e uma referencia, e so numa `image` (KAM-231, KAM-384)", () => {
     const propriedade = esquema.properties.asset_id;
     assert.equal(propriedade.format, "uuid");
     assert.ok(!new RegExp(propriedade.pattern).test("media://" + ASSET));
     assert.ok(![...esquema.required].includes("asset_id"));
-    // O esquema prende-o ao tipo e a persona.
+    // O esquema prende-o ao tipo.
     assert.deepEqual(esquema.dependentSchemas.asset_id.properties.type, { const: "image" });
-    assert.deepEqual(esquema.dependentSchemas.asset_id.properties.persona, { const: "dono" });
-    assert.deepEqual(esquema.dependentSchemas.asset_id.required, ["persona"]);
-    // E o codigo tambem: noutro tipo ou noutra persona, nao sai.
+    // E o codigo tambem: noutro tipo, nao sai.
     assert.equal(invocacao({ type: "image", persona: "dono", assetId: ASSET }).asset_id, ASSET);
-    assert.equal(invocacao({ type: "image", persona: "cliente", assetId: ASSET }).asset_id, undefined);
+    assert.equal(invocacao({ type: "image", persona: "cliente", assetId: ASSET }).asset_id, ASSET);
     assert.equal(invocacao({ type: "text", persona: "dono", assetId: ASSET }).asset_id, undefined);
     assert.equal(invocacao({ type: "image", persona: "dono" }).asset_id, undefined);
   });

@@ -31,6 +31,7 @@ from .processo import (
     SEGREDO_DA_API,
     SERVICO,
     VARIAVEL_DA_PORTA,
+    VARIAVEL_DOS_FILTROS,
     VARIAVEL_DO_INTERVALO,
     VARIAVEL_DO_LOTE,
     Reindexacao,
@@ -127,7 +128,8 @@ def main(ambiente: Any = None) -> int:
         return 2
 
     abrir_app, abrir_batch = ligadores(ambiente)
-    entrega = EntregaAoIdx(abrir_app)
+    com_ficha = ambiente.get(VARIAVEL_DOS_FILTROS, "") == "ligada"
+    entrega = EntregaAoIdx(abrir_app, com_ficha=com_ficha)
     # **Os embeddings do catalogo (KAM-063) ficam por ligar, e diz-se.** O ciclo
     # existe (`processo.CicloDeEmbeddings`) e corre a seguir a reindexacao de
     # cada *tenant* quando recebe um cliente; o cliente pede um modelo no alias
@@ -135,7 +137,7 @@ def main(ambiente: Any = None) -> int:
     # KAM-063: o Piloto fica so lexical, ADR-L012). E o mesmo estado do AGR, que regista `so_lexical_sem_modelo`:
     # sem esta linha, o silencio lia-se como indice hibrido.
     log.info(outcome="idx_embeddings", error_code="so_lexical_sem_modelo")
-    reindexacao = Reindexacao(abrir_app, abrir_batch, lote, embeddings=None)
+    reindexacao = Reindexacao(abrir_app, abrir_batch, lote, embeddings=None, com_ficha=com_ficha)
 
     def ao_responder(outcome: str, estado: int) -> None:
         # O caminho feliz nao vai a registo: uma linha por evento enchia-o. O

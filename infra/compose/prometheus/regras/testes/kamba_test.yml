@@ -1069,3 +1069,32 @@ tests:
             exp_annotations:
               resumo: "Mais de tres avisos de pagamento recusados por assinatura na ultima hora."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/RB-K02-facilitador-em-baixo.md
+
+  # ---------------------------------- as ligacoes a base (KAM-494)
+
+  - interval: 30s
+    name: "base_quase_sem_ligacoes: so ao fim de cinco minutos acima de 80 %, e nao nos 80 % certos"
+    input_series:
+      - series: 'db_connections_max{job="consumidor",instance="consumidor-1:3012"}'
+        values: '400x60'
+      - series: 'db_connections_used{job="consumidor",instance="consumidor-1:3012"}'
+        values: '320x10 321x30 100x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: base_quase_sem_ligacoes
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: base_quase_sem_ligacoes
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: base_quase_sem_ligacoes
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: postgres
+            exp_annotations:
+              resumo: "A base tem mais de 80 % das ligacoes ocupadas ha cinco minutos; cheia, recusa os servicos."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/base-sem-ligacoes.md
+      - eval_time: 22m
+        alertname: base_quase_sem_ligacoes
+        exp_alerts: []

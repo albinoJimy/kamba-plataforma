@@ -931,7 +931,9 @@ class TestDowngradeDa0003(unittest.TestCase):
         # **(22, 68, 8) e nao (21, 62, 8) desde o KAM-433.** A revisao da segunda pessoa da
         # ao `kamba_identity` o `SELECT` da `payment_confirmer_requests` (21 -> 22), que
         # so escreve por funcao, e o de seis colunas da `payment_confirmers` (62 -> 68).
-        self.assertEqual(em_head["identidade"], (True, 22, 68, 8))
+        # **(22, 71, 8) e nao (22, 68, 8) desde o KAM-384.** A revisao da midia na identidade
+        # da-lhe tres colunas da `media_assets`, para o apagamento chegar as imagens.
+        self.assertEqual(em_head["identidade"], (True, 22, 71, 8))
         # `sorted` e nao a ordem da base: o `ORDER BY` de texto segue a
         # colacao do servidor, e com o `_` de `contact_xtenant_pseudonym` contra
         # o `s` de `contacts` duas colacoes dao duas ordens.

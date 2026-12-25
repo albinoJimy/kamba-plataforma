@@ -20,9 +20,9 @@ from kamba_agr.admissao import Tectos
 from kamba_agr.contexto import ler_invocacao
 
 
-def _foto(tenant: str, contacto: str) -> Any:
+def _foto(tenant: str, contacto: str, persona: str = "dono") -> Any:
     return ler_invocacao(
-        invocacao_crua(tenant_id=tenant, contact_id=contacto, persona="dono", type="image", asset_id=str(uuid.uuid4()))
+        invocacao_crua(tenant_id=tenant, contact_id=contacto, persona=persona, type="image", asset_id=str(uuid.uuid4()))
     )
 
 
@@ -63,6 +63,12 @@ class TestAsFotosNaoCoalescem(unittest.IsolatedAsyncioTestCase):
                 vistos = await self._correr([foto, texto] if ordem == "foto_primeiro" else [texto, foto])
                 self.assertEqual(len(vistos), 2)
                 self.assertIn(foto.asset_id, vistos)
+
+    async def test_as_de_um_cliente_juntam_se_e_a_primeira_chega_ao_estado(self) -> None:
+        """KAM-384: tres fotos do mesmo artigo sao uma pergunta, e tem uma resposta."""
+        t, c = str(uuid.uuid4()), str(uuid.uuid4())
+        fotos = [_foto(t, c, "cliente") for _ in range(3)]
+        self.assertEqual(await self._correr(fotos), [fotos[0].asset_id])
 
     async def test_os_textos_continuam_a_coalescer(self) -> None:
         t, c = str(uuid.uuid4()), str(uuid.uuid4())

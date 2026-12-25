@@ -34,6 +34,7 @@ import {
 import type { PedidoDeScreen, ResultadoDoScreenDoCom } from "../screening/index.ts";
 import { ACTOR_AUDITADO, ENTIDADE_AUDITADA } from "./contrato.ts";
 import { SQL_AUDITAR } from "./consultas.ts";
+import { emitirProdutoAlterado } from "./eventos.ts";
 
 export interface Caracteristica {
   readonly nome: string;
@@ -115,7 +116,7 @@ const NUNCA = new RegExp(
   "i",
 );
 
-const COLUNAS = "nome, descricao, caracteristicas, garantia, ficha_origem";
+const COLUNAS = "nome, estado, descricao, caracteristicas, garantia, ficha_origem";
 
 /** `$3`: também os que não estão publicados, que só o dono vê. */
 export const SQL_FICHA = `
@@ -237,6 +238,8 @@ async function gravarUma(
   await cliente.query(SQL_AUDITAR, [
     tenantId, ACTOR_AUDITADO[actor.kind], actor.id, "settings.update", ENTIDADE_AUDITADA, sku, null, resumo.join("\u001f"),
   ]);
+  // KAM-386: a pesquisa encontra o produto pela ficha. Um por publicar emite quando se publicar.
+  if (gravada["estado"] === "publicado") await emitirProdutoAlterado(cliente, tenantId, sku, "publicado");
   return ok({ desfecho: "gravada", ficha: comoFicha(gravada) });
 }
 
