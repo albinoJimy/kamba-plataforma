@@ -91,6 +91,7 @@ Concretiza ADR-003, ADR-004, ADR-006, ADR-007, ADR-009, ADR-010, ADR-012, ADR-01
 | [KAM-472](tickets/KAM-472.md) | O lembrete de uma marcação deixa de chegar de noite | fix | S | P2 | KAM-438 |
 | [KAM-474](tickets/KAM-474.md) | Um ponto de levantamento conhece os dias em que a loja não abre, e a conversa deixa de prometer um feriado | fix | M | P1 | KAM-397 |
 | [KAM-479](tickets/KAM-479.md) | Quando a política de conteúdos muda, a ficha do produto também se relê, e não só o nome | fix | M | P2 | KAM-388 |
+| [KAM-491](tickets/KAM-491.md) | O número de um pedido novo deixa de poder ser lido como parte de um cartão | fix | S | P1 | — |
 
 ---
 
