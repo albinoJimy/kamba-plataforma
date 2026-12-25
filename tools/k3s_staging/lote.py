@@ -3,10 +3,10 @@
     python -m k3s_staging --root .. lote --medicoes carrinho,stock,entregas --ambiente staging --ssh <no> --chave <chave>
 
 Reserva `staging` uma vez (KAM-468) e corre cada medicao como se corre sozinha, noutro processo e com `--reserva`. Uma
-medicao vermelha nao pára as outras. Antes de cada uma, o stock da loja de ensaio volta a ter folga (KAM-486). **Pára** o que
-torna as seguintes sem sentido: a reserva perdida, outro codigo instalado, o stock por repor, uma limpeza que falhou, ou uma
-medicao de que nao se viu o fim. O que ficou por correr diz-se `não correu`, e o
-comando sai com erro.
+medicao vermelha nao pára as outras. Antes de cada uma, o stock da loja de ensaio volta a ter folga (KAM-486), e
+uma que confirme pagamentos so comeca se couber no que falta para o limite diario da loja (KAM-496); as outras seguem.
+**Pára** o que torna as seguintes sem sentido: a reserva perdida, outro codigo instalado, o stock por repor, uma limpeza que
+falhou, ou uma medicao de que nao se viu o fim. O que ficou por correr diz-se `não correu`, e o comando sai com erro.
 
 O relatorio leva so o que esta em `Linha`: nada do que as medicoes imprimem passa para la, porque pode trazer ids de clientes.
 """
@@ -23,11 +23,12 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import aplicar, reposicao, reserva, reserva_cli, valores
+from . import aplicar, limite, reposicao, reserva, reserva_cli, valores
 
 PASSOU, FALHOU, NAO_CORREU = "passou", "falhou", "não correu"
 NAO_SE_SABE = "não se sabe"
 TODAS = "Todas correram."
+NEM_TODAS = "Não correram todas: a nota diz porquê."
 
 
 @dataclasses.dataclass
@@ -95,7 +96,7 @@ def nomes(pedido: str, conhecidas: frozenset[str]) -> list[str]:
 
 def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[..., dict] = reserva_cli.pedir,
             correr_uma: Callable[..., tuple[int, str]] = correr_uma, relogio: Callable[[], float] = time.monotonic,
-            repor: Callable[..., list[str]] = reposicao.repor) -> int:
+            repor: Callable[..., list[str]] = reposicao.repor, falta: Callable[..., int] = limite.falta) -> int:
     linhas = [Linha(n) for n in nomes(opcoes.medicoes, conhecidas)]
     transporte, kubectl = reserva_cli._no(opcoes)
     dono = reserva_cli.novo_id()
@@ -115,6 +116,10 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
             if not agora["ok"] or agora["instalado"] != antes:
                 fecho = "Parou: " + ("o que está instalado mudou." if agora["ok"] else "a reserva perdeu-se.")
                 break
+            linha.nota = limite.porque_nao_cabe(linha.medicao, lambda: falta(raiz, opcoes))
+            if linha.nota:
+                print(f"lote: {linha.medicao} nao correu: {linha.nota}", flush=True)
+                continue
             try:
                 subiram = repor(raiz, opcoes)
             except (aplicar.Recusado, OSError) as erro:
@@ -147,8 +152,8 @@ def comando(raiz: Path, opcoes, conhecidas: frozenset[str], pedir: Callable[...,
     finally:
         if libertar:
             fecho = _devolver(pedir, transporte, kubectl, dono, antes, linhas) or fecho
-        fecho = fecho or ("" if all(x.comecou for x in linhas) else "Parou: interrompido.")
-        texto = relatorio(linhas, antes, fecho or TODAS)
+        fecho = fecho or ("" if all(x.comecou or x.nota for x in linhas) else "Parou: interrompido.")
+        texto = relatorio(linhas, antes, fecho or (TODAS if all(x.comecou for x in linhas) else NEM_TODAS))
         print("\n" + texto, flush=True)
         if opcoes.relatorio:
             opcoes.relatorio.write_text(texto, encoding="utf-8")
