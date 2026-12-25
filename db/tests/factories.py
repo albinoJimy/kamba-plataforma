@@ -140,6 +140,22 @@ def contacto(cursor, tenant_id: str, **campos) -> str:
     return _inserir(cursor, "contacts", valores, devolver="contact_id")
 
 
+def fundir_contacto(cursor, tenant_id: str, sai: str, fica: str) -> None:
+    """A lapide de uma fusao (KAM-008): `sai` aponta para `fica`. O resto da fusao nao se faz aqui."""
+    cursor.execute(
+        "UPDATE platform.contacts SET merged_into = %s, merged_at = now(), phone_hmac = NULL, hmac_kid = NULL "
+        " WHERE tenant_id = %s AND contact_id = %s",
+        (fica, tenant_id, sai),
+    )
+
+
+def desfazer_fusoes(cursor, tenant_id: str) -> None:
+    """Para a limpeza: a `contacts_merged_fk` prende o contacto que ficou."""
+    cursor.execute(
+        "UPDATE platform.contacts SET merged_into = NULL, merged_at = NULL WHERE tenant_id = %s", (tenant_id,)
+    )
+
+
 def dek(cursor, tenant_id: str, contact_id: str, **campos) -> str:
     """Insere uma DEK embrulhada (ruido) e devolve o `dek_id`."""
     valores = {

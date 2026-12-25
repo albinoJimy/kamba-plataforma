@@ -160,6 +160,22 @@ export const SQL_COBRANCAS_MANUAIS_VENCIDAS = `
    LIMIT $4
 `;
 
+/** As declarações a que a loja não respondeu em 23 h (KAM-403). Quem decide é a função da base. */
+export const SQL_DECLARACOES_POR_RESPONDER = `
+  SELECT c.id
+    FROM platform.payment_charges c
+   WHERE c.tenant_id = $1 AND c.provider = $2 AND c.estado = 'pendente_confirmacao'
+     AND c.order_id IS NOT NULL AND platform.confirmacao_manual_por_responder(c.id)
+   ORDER BY c.valid_until, c.id
+   LIMIT $3
+`;
+
+/** Volta a cobrança a por pagar e avisa o cliente. `false` se já não era preciso. */
+export const SQL_CONFIRMACAO_SEM_RESPOSTA = `SELECT platform.confirmacao_manual_sem_resposta($1) AS voltou`;
+
+/** Se a loja já confirmou uma parte: o papel do serviço não lê quanto (KAM-403). */
+export const SQL_COBRANCA_COM_RECEBIDO = `SELECT platform.cobranca_com_recebido($1) AS ha`;
+
 /** O estado de uma cobrança, relido antes de escrever a expiração. */
 export const SQL_ESTADO_DA_COBRANCA = `
   SELECT estado, amount_minor
@@ -213,6 +229,9 @@ export const CADEIAS_DO_PAY = [
   "SQL_SEGREDOS_DA_CONTA",
   "SQL_COBRANCAS_VENCIDAS",
   "SQL_COBRANCAS_MANUAIS_VENCIDAS",
+  "SQL_DECLARACOES_POR_RESPONDER",
+  "SQL_CONFIRMACAO_SEM_RESPOSTA",
+  "SQL_COBRANCA_COM_RECEBIDO",
   "SQL_ESTADO_DA_COBRANCA",
   "SQL_COBRANCAS_PAGAVEIS",
   "SQL_EMITIR_RECUSA",

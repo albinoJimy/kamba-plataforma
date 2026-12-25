@@ -432,6 +432,8 @@ METRICAS_DO_VALIDADOR: Final = (
 #:                    que houve turnos que nao encontraram a conversa, e a
 #:                    razao exacta nao esta ao alcance de quem le zero linhas
 #: `falhou`           levantou dentro do turno; o *job* volta a fila
+#: `ignorado`         so havia reaccoes e autocolantes, que nao pedem resposta
+#:                    (`docs/tecnica/01` §5.4); o turno nao entra no grafo
 #: `servico_indisponivel`  o `AgentRegistry.resolve` recusou a vertical (sem
 #:                    entitlement, ou desconhecida); o turno nao entra no grafo
 #:                    e o *job* completa (KAM-186). O nome e o da resposta
@@ -441,6 +443,7 @@ DESFECHOS: Final = (
     "entregue_ao_hnd",
     "sem_conversa",
     "falhou",
+    "ignorado",
     "servico_indisponivel",
 )
 

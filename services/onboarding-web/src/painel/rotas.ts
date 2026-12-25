@@ -28,6 +28,8 @@
  *     GET   /painel/preparacao      as encomendas a preparar (KAM-406); 404 com a flag
  *                                   desligada
  *     POST  /painel/preparacao      um passo da preparação — ver `./preparacao.ts`
+ *           /painel/segunda-pessoa  quem dá a segunda confirmação dos pagamentos (KAM-433);
+ *                                   404 com a flag desligada — ver `./segunda_pessoa.ts`
  *     GET   /painel/avisos          o número por onde o dono recebe SMS (KAM-483); 404
  *                                   com a flag desligada. As gravações: ver `./avisos_sms.ts`
  */
@@ -48,6 +50,7 @@ import { rotasDaEntrada } from "./rotas_entrada.ts";
 import { rotasDaLoja } from "./rotas_loja.ts";
 import { rotasDosProdutos } from "./rotas_produtos.ts";
 import { rotasDoSocial } from "./rotas_social.ts";
+import { rotasDaSegundaPessoa } from "./segunda_pessoa.ts";
 import { rotasDasZonas } from "./zonas.ts";
 
 // O que o `server.ts`, o processo de lote e os ensaios importam daqui.
@@ -79,6 +82,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDoSocial(app, contexto);
   rotasDaConta(app, contexto);
   rotasDaConversa(app, contexto);
+  rotasDaSegundaPessoa(app, contexto);
   rotasDosAvisosPorSms(app, contexto);
 
   /** O que as rotas de outro ficheiro recebem daqui: a sessão já verificada, e as contagens. */

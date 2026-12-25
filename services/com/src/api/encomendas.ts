@@ -192,10 +192,11 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
 /**
  * Com a `COM_PREPARACAO` desligada a preparação não se diz, mesmo que haja alguma começada: a loja
  * já não tem onde a avançar, e o cliente ficava parado em «está a ser preparado» (KAM-406).
+ * O contacto antes de paga, que depende dela, também não se diz (KAM-401).
  */
 function semPreparacao(encomenda: OrderView, deps: DependenciasDaApi): OrderView {
   if (deps.preparacao !== undefined) return encomenda;
-  const { preparacao: _, ...resto } = encomenda;
+  const { preparacao: _, contactoAntesDePaga: __, ...resto } = encomenda;
   return resto;
 }
 

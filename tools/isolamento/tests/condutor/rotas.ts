@@ -3507,6 +3507,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
   // KAM-388: a ficha do produto.
   "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha",
+  // KAM-433: a segunda pessoa que confirma pagamentos.
+  "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
+  "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
+  "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar",
+  "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
   // KAM-483: o numero do dono para SMS.
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:GET:/painel/avisos",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
@@ -3985,6 +3990,29 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-433: a segunda pessoa. Cada tenant tem a sua, e a de outro nao existe.
+    const PESSOA_DE_A = "0000000a-0000-4000-8000-000000000433";
+    const PESSOA_DE_B = "0000000b-0000-4000-8000-000000000433";
+    const tenantsDaSegunda: string[] = [];
+    const pessoaDo = (tenant: string) => (tenant === TENANT_DE_A_NO_PAINEL ? PESSOA_DE_A : PESSOA_DE_B);
+    const segundaPessoa = {
+      ler: async (tenant: string) => {
+        tenantsDaSegunda.push(tenant);
+        return { pessoas: [{ contactId: pessoaDo(tenant), desde: agora }], pedido: null, parou: false };
+      },
+      pedir: async (tenant: string) => {
+        tenantsDaSegunda.push(tenant);
+        return marcadorDo(tenant);
+      },
+      cancelar: async (tenant: string) => {
+        tenantsDaSegunda.push(tenant);
+        return true;
+      },
+      retirar: async (tenant: string, _dono: string, pessoa: string) => {
+        tenantsDaSegunda.push(tenant);
+        return pessoa === pessoaDo(tenant) ? "retirado" : "nao_existe";
+      },
+    };
     // KAM-483: o numero para SMS. O duplo regista o tenant de cada chamada, e o de B leva o canario.
     const tenantsDosAvisosPorSms: string[] = [];
     const contactoPorSms = {
@@ -4092,6 +4120,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       ficha,
       devolucoes,
       preparacao,
+      segundaPessoa,
       encerramento,
       avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
       stockDoDono: true,
@@ -4435,14 +4464,43 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       );
     }
 
+    // ---- KAM-433: a segunda pessoa, com o tenant de B no pedido, e a retirada da pessoa de B
+    // (404). A sonda da retirada (a pessoa de A retira-se com a sessao de A) vai fora das
+    // entradas, porque da 200.
+    const daSegunda = (headers: Record<string, string>, pessoa: string | null = null) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ pessoa, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    // Pelo caminho e nao pela posicao: um item novo na lista nao a desloca.
+    const itemDaSegunda = (rota: string): string =>
+      ITENS_DO_PAINEL.find((item) => item.endsWith(`:${rota}`)) as string;
+    const aSuaPessoa = await app.request("/painel/segunda-pessoa/retirar", daSegunda({ cookie: cookieDeA }, PESSOA_DE_A));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const doTenant = (): string => {
+        const so = tenantsDaSegunda.length === 1 && tenantsDaSegunda[0] === TENANT_DE_A_NO_PAINEL;
+        tenantsDaSegunda.length = 0;
+        return `tenant=${so ? "sessao" : "alheio"}`;
+      };
+      tenantsDaSegunda.length = 0;
+      const [c, headers] = comTenantDeB("/painel/segunda-pessoa", vez);
+      await empurrar(itemDaSegunda("GET:/painel/segunda-pessoa"), "GET", c, { headers }, (corpo) =>
+        `sonda=${corpo.includes(PESSOA_DE_A) && !corpo.includes(PESSOA_DE_B) ? "viva" : "morta"} ${doTenant()}`);
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa"), "POST", c, daSegunda(headers), (corpo) => `${sonda(corpo)} ${doTenant()}`);
+      const [k] = comTenantDeB("/painel/segunda-pessoa/cancelar", vez);
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/cancelar"), "POST", k, daSegunda(headers), () => `sonda=viva ${doTenant()}`);
+      const [r] = comTenantDeB("/painel/segunda-pessoa/retirar", vez);
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/retirar"), "POST", r, daSegunda(headers, PESSOA_DE_B), () =>
+        `sonda=${aSuaPessoa.status === 200 ? "viva" : "morta"} ${doTenant()}`);
     // ---- KAM-483: o numero para SMS, com a sessao de A e o tenant de B na consulta, no
     // cabecalho e no corpo. As quatro respondem 200, e a marca e o tenant com que se trabalhou.
-    for (const [indice, metodo, caminho, corpo] of [
-      [43, "GET", "/painel/avisos", null],
-      [44, "POST", "/painel/avisos", { telefone: TELEFONE_DE_A_NO_PAINEL }],
-      [45, "POST", "/painel/avisos/confirmar", { codigo: "424242" }],
-      [46, "POST", "/painel/avisos/retirar", {}],
+    for (const [metodo, caminho, corpo] of [
+      ["GET", "/painel/avisos", null],
+      ["POST", "/painel/avisos", { telefone: TELEFONE_DE_A_NO_PAINEL }],
+      ["POST", "/painel/avisos/confirmar", { codigo: "424242" }],
+      ["POST", "/painel/avisos/retirar", {}],
     ] as const) {
+      const item = ITENS_DO_PAINEL.find((i) => i.endsWith(`:${metodo}:${caminho}`)) as string;
       for (let vez = 0; vez < 3; vez += 1) {
         const [c, headers] = comTenantDeB(caminho, vez);
         tenantsDosAvisosPorSms.length = 0;
@@ -4454,7 +4512,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
                 headers: { ...headers, "content-type": "application/json" },
                 body: JSON.stringify({ ...corpo, tenant_id: TENANT_DE_B_NO_PAINEL }),
               };
-        await empurrar(ITENS_DO_PAINEL[indice], metodo, c, init, (resposta) => {
+        await empurrar(item, metodo, c, init, (resposta) => {
           const so = tenantsDosAvisosPorSms.length > 0 && tenantsDosAvisosPorSms.every((t) => t === TENANT_DE_A_NO_PAINEL);
           return `${corpo === null ? sonda(resposta) : "sonda=viva"} tenant=${so ? "sessao" : "alheio"}`;
         });

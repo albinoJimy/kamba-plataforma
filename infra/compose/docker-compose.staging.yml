@@ -744,6 +744,9 @@ services:
       # `onboarding-web`, que mostra os que ficaram por dar. Ligada so em staging, para medir; os
       # textos sao proposta.
       KAMBA_AVISOS_AO_DONO: ligada
+      # KAM-403: a loja recusa um pagamento ou recebe uma parte, e o cliente tenta outra vez. A
+      # mesma flag no `pay`, e so com a do numerario. Ligada so em staging, para medir.
+      KAMBA_PAGAMENTOS_INCOMPLETOS: ligada
       # KAM-398: o resumo com as condicoes, o «Alterar» e o «Refazer pedido». Ligada so em staging,
       # para medir; os textos sao proposta. A mesma flag no `com`, que e quem da o prazo.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
@@ -1136,6 +1139,8 @@ services:
       # KAM-401: a transferencia e o numerario por pagar expiram no fim do prazo. A mesma flag
       # no `agr`: sem ela la, o cliente nao sabia do prazo.
       KAMBA_NUMERARIO: ligada
+      # KAM-403: o pagamento que a loja nao confirma volta a por pagar, com aviso ao cliente.
+      KAMBA_PAGAMENTOS_INCOMPLETOS: ligada
       # A chave da conta da loja de ensaio, pela `credenciais_ref`
       # `proxypay_api_key` (`ops/secrets-inventory.yaml`). No cluster entra pelo
       # `segredos` do no, como chave de terceiros (`infra/k3s/staging/configuracao.yaml`);
@@ -1289,6 +1294,8 @@ services:
       COM_PREPARACAO: "1"
       # KAM-434: os avisos ao dono por receber, na pagina das encomendas; a mesma flag do `agr`.
       KAMBA_AVISOS_AO_DONO: ligada
+      # KAM-433: a pagina da segunda pessoa; a mesma flag do `com`.
+      COM_SEGUNDA_PESSOA: "1"
       # KAM-483: a pagina do numero para SMS; a mesma flag e a mesma chave do `onboarding-lote`.
       KAMBA_AVISOS_POR_SMS: ligada
       KAMBA_SECRET_KEK_CONTACTO_DONO: ${KAMBA_SECRET_KEK_CONTACTO_DONO:-}
@@ -1414,6 +1421,8 @@ services:
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).
       KAMBA_PAUSA_COM_PRAZO: ligada
+      # KAM-433: o dono e a segunda pessoa passam a confirmar pagamentos; a mesma flag do painel.
+      COM_SEGUNDA_PESSOA: "1"
       # KAM-483: o SMS ao dono. Sem uma das duas chaves fica desligado, e o
       # registo di-lo; o resto do lote corre.
       KAMBA_AVISOS_POR_SMS: ligada

@@ -38,6 +38,7 @@ from kamba_agr.verticais.vendedor.textos import (
 from test_carrinho_de_varias_linhas import ARROZ, CAMISA, O_MESMO, PERFUME, _loja
 from test_carrinho_guardado import ComCarrinhoGuardado, ComGuardados, _ClienteDaConversa
 from test_dados_do_cliente import GUARDAR, ComDados, ComDosDados
+from test_eventos import CONTACTO, CONVERSA, TENANT, envelope_cru
 from test_meio_de_pagamento import ComDosMeios
 from test_ponto_de_levantamento import TALATONA, VIANA, ComDosPontos
 from test_referencia_ao_cliente import (
@@ -776,14 +777,23 @@ class TestAvisoDeExpirado(unittest.TestCase):
             {**RESPOSTA, "estado": estado, "cobranca": None, "numeroPublico": numero}, ORDEM
         )
         outbound = OutboundEspiao()
-        consumidor = monta(com_conversa(), encomendas=EncomendaFixa(lida), outbound=outbound, **portas)
+        servidor = com_conversa()
+        consumidor = monta(servidor, encomendas=EncomendaFixa(lida), outbound=outbound, **portas)
         paga = envelope_de_paga()
         envelope = {**paga, "type": "order.expired"} if "type" in paga else {**paga, "tipo": "order.expired"}
         envelope["payload"] = {"order_id": ORDEM, "expira_at": "2026-12-23T10:00:00Z"}
         desfecho = asyncio.run(consumidor.entregar(corpo(envelope)))
-        self.assertEqual(desfecho.desfecho, "aplicado")
-        [chamada] = outbound.chamadas
-        return chamada["notificacao"]
+        self.assertEqual(desfecho.desfecho, "guardado")
+        # KAM-477: sai passado um minuto, com os outros que tenham expirado.
+        servidor.arquivo[envelope["id"]] = envelope
+        servidor.agora += 60
+        volta = envelope_cru(
+            id="0191f000-0000-7000-8000-0000000004e1", tipo="conversation.notice_held", versao=1,
+            agregado={"tipo": "conversation", "id": CONVERSA, "seq": 1},
+            payload={"thread_id": f"{TENANT}:{CONTACTO}", "conversation_id": CONVERSA, "contact_id": CONTACTO},
+        )
+        self.assertEqual(asyncio.run(consumidor.entregar(corpo(volta, event_id=volta["id"]))).desfecho, "aplicado")
+        return next((c["notificacao"] for c in outbound.chamadas), None)
 
     def test_leva_o_botao_de_refazer(self) -> None:
         aviso = self.entregar(revisao=True)
@@ -793,13 +803,16 @@ class TestAvisoDeExpirado(unittest.TestCase):
         self.assertEqual((botao["titulo"], lista), ("Refazer pedido", ()))
         self.assertEqual(aviso.template, "order_expired")
 
-    def test_sem_a_flag_sem_numero_ou_se_afinal_se_pagou_sai_o_de_sempre(self) -> None:
+    def test_sem_a_flag_ou_sem_numero_sai_o_de_sempre(self) -> None:
         sempre = handlers.TEXTOS[("vendedor", "order.expired")]
-        casos = ({}, {"revisao": True, "numero": None}, {"revisao": True, "estado": "paga"}, {"meios": True})
+        casos = ({}, {"revisao": True, "numero": None}, {"meios": True})
         for caso in casos:
             with self.subTest(caso):
                 aviso = self.entregar(**caso)
                 self.assertEqual((aviso.texto, aviso.botoes), (sempre, ()))
+
+    def test_se_afinal_se_pagou_cala_se(self) -> None:
+        self.assertIsNone(self.entregar(revisao=True, estado="paga"))
 
 
 class TestCondicoes(unittest.TestCase):

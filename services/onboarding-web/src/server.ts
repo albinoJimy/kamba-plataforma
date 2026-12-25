@@ -140,6 +140,7 @@ import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { socialPeloAgr } from "./painel/social.ts";
+import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
 import { RevogacoesEmMemoria, type Revogacoes } from "./painel/sessao.ts";
 import { testeDaActivacao } from "./painel/teste.ts";
 import { precoMaximoKz } from "./painel/validacao.ts";
@@ -684,6 +685,15 @@ async function montarTroca(guiaMontado: boolean): Promise<OpcoesDaTroca | undefi
   };
 }
 
+/**
+ * A página da segunda pessoa (KAM-433), com a mesma flag do COM e a ligação do `kamba_identity`.
+ * Só «1» a liga. Um *pool* seu, de duas ligações (*proposta*): são poucos donos e um clique cada.
+ */
+function montarSegundaPessoa(): SegundaPessoaDoPainel | undefined {
+  if (process.env["COM_SEGUNDA_PESSOA"]?.trim() !== "1" || URL_DA_IDENTIDADE === "") return undefined;
+  return segundaPessoaPeloPool(poolDe(URL_DA_IDENTIDADE, "segunda_pessoa", 2));
+}
+
 /** Quantas ligações do `kamba_app` a conversa abre. ***Proposta***, pela razão da identidade. */
 const LIGACOES_DA_APP = 4;
 
@@ -763,6 +773,7 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
       process.env["KAMBA_AVISOS_AO_DONO"]?.trim() === "ligada" && poolDaInscricao !== null
         ? new AvisosAoDonoNaBase(poolDaInscricao)
         : undefined,
+    segundaPessoa: montarSegundaPessoa(),
     avisosPorSms: await montarAvisosPorSms(),
     canal: new CanalPeloCom(comercio),
     revogacoes,

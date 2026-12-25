@@ -203,6 +203,7 @@ INVENTARIO = {
         "finalidade": ("text", NAO, None, "finalidade de uso do consumidor; nao identifica ninguem"),
         "exige_ordem": ("boolean", NAO, "false", "nao"),
         "activo": ("boolean", NAO, "true", "nao"),
+        "desde": ("timestamp with time zone", NAO, "(now() - '00:01:00'::interval)", "nao"),
     },
     "events_log": {
         "event_id": ("uuid", NAO, None, "identificador do evento (UUIDv7); nao identifica pessoas"),
@@ -925,7 +926,7 @@ INVENTARIO = {
             "SMS (KAM-483) sao seis algarismos, e por isso e um HMAC com pepper",
         ),
         "confirmacao_expira_em": ("timestamp with time zone", SIM, None, "nao"),
-        # KAM-483 (0131): o tecto das cinco tentativas do codigo do SMS.
+        # KAM-483 (0132): o tecto das cinco tentativas do codigo do SMS.
         "confirmacao_tentativas": ("smallint", NAO, "0", "nao"),
         "invalido_at": (
             "timestamp with time zone",
@@ -3282,6 +3283,30 @@ INVENTARIO["reminders"] = {
     "tratado_at": ("timestamp with time zone", SIM, None, "nao"),
 }
 
+#: Os pedidos para dar a segunda confirmacao (KAM-433). Do codigo, so o resumo.
+INVENTARIO["payment_confirmer_requests"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "codigo_resumo": ("text", NAO, None, "nao — sha256 do codigo, nunca o codigo"),
+    "estado": ("text", NAO, "'pedido'::text", "nao"),
+    "prazo": ("timestamp with time zone", NAO, None, "nao"),
+    "contact_id": ("uuid", SIM, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "decidido_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: O que a operacao decidiu de um pagamento retido (KAM-433). O `CHECK` do motivo recusa nove
+#: algarismos seguidos: nem telefone nem IBAN.
+INVENTARIO["retained_payment_reviews"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "confirmacao_id": ("uuid", NAO, None, "nao"),
+    "decisao": ("text", NAO, None, "nao"),
+    "operador": ("text", NAO, None, "nao — nome de staff, nao do titular"),
+    "motivo": ("text", NAO, None, "nao — texto da operacao, sem telefone nem IBAN"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente
 #: escolheu, e o que foi feito disso.
 INVENTARIO["saved_carts"] = {
@@ -3336,6 +3361,9 @@ INVENTARIO["held_notices"] = {
     "nota_at": ("timestamp with time zone", SIM, None, "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "mudado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    # KAM-477 (revisao dos avisos com hora).
+    "sai_apos": ("timestamp with time zone", SIM, None, "nao"),
+    "junto_a": ("uuid", SIM, None, "nao — o event_id do aviso que levou a mensagem"),
 }
 
 #: A preparacao da encomenda (KAM-406). **Sem texto do cliente e sem telefone.**
@@ -4336,6 +4364,12 @@ class TestInventario(ComBase):
                         "saved_carts_tenant_fk",
                         "saved_carts_contact_fk",
                         "saved_carts_order_fk",
+                        # KAM-433: o pedido aponta a loja e, pelo par, quem escreveu o codigo.
+                        "payment_confirmer_requests_tenant_fk",
+                        "payment_confirmer_requests_contact_fk",
+                        # KAM-433: a decisao da operacao aponta a loja e a confirmacao retida.
+                        "retained_payment_reviews_tenant_fk",
+                        "retained_payment_reviews_confirmacao_fk",
                         # KAM-394: o dado aponta a loja e, pelo par, o contacto, a DEK
                         # que o cifra e a encomenda das observacoes.
                         "contact_details_tenant_fk",
@@ -4924,6 +4958,8 @@ class TestInventario(ComBase):
             # KAM-393 (revisao dos carrinhos guardados): **unico**, um aberto por
             # contacto.
             "saved_carts_aberto_uq": True,
+            # KAM-433 (revisao da segunda pessoa): **unico** e parcial, um pedido vivo por loja.
+            "payment_confirmer_requests_vivo_uq": True,
             # KAM-394 (revisao dos dados do cliente): **unicos** e parciais, uma linha por
             # contacto e campo, e umas observacoes por encomenda.
             "contact_details_campo_uq": True,
@@ -5327,6 +5363,17 @@ class TestInventario(ComBase):
                     "saved_carts_linhas_ck",
                     "saved_carts_pkey",
                     "saved_carts_total_ck",
+                    # KAM-433 (revisao da segunda pessoa da loja).
+                    "payment_confirmer_requests_codigo_ck",
+                    "payment_confirmer_requests_contacto_ck",
+                    "payment_confirmer_requests_estado_ck",
+                    "payment_confirmer_requests_pkey",
+                    # KAM-433 (revisao dos pagamentos retidos).
+                    "retained_payment_reviews_decisao_ck",
+                    "retained_payment_reviews_motivo_ck",
+                    "retained_payment_reviews_operador_ck",
+                    "retained_payment_reviews_pessoa_uq",
+                    "retained_payment_reviews_pkey",
                     # KAM-394 (revisao dos dados do cliente).
                     "contact_details_campo_ck",
                     "contact_details_encomenda_ck",
@@ -6226,9 +6273,9 @@ class TestInventario(ComBase):
                     "owner_contacts_pkey",
                     "owner_contacts_canal_uq",
                     "owner_contacts_canal_ck",
-                    # KAM-483 (0131): as tentativas do codigo do SMS nao descem de zero.
+                    # KAM-483 (0132): as tentativas do codigo do SMS nao descem de zero.
                     "owner_contacts_tentativas_ck",
-                    # KAM-483 (0131): so o SMS fica sem numero, e entao nada nele esta provado.
+                    # KAM-483 (0132): so o SMS fica sem numero, e entao nada nele esta provado.
                     "owner_contacts_retirado_ck",
                     "owner_contacts_motivo_ck",
                     "owner_contacts_invalidez_ck",

@@ -120,7 +120,7 @@ class TestUltimaFalha(unittest.TestCase):
 
     def test_os_outros_motivos_ficam_sem_codigo(self) -> None:
         servidor = com_conversa()
-        asyncio.run(monta(servidor).entregar(corpo(envelope_cru(versao=2))))
+        asyncio.run(monta(servidor).entregar(corpo(envelope_cru(versao=2), tentativas=TENTATIVAS)))
         self.assertEqual(servidor.dlq[0]["erro"], "versao_desconhecida")
         self.assertIsNone(servidor.dlq[0]["ultima_falha"])
 

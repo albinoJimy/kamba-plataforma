@@ -5,10 +5,34 @@ O veredicto mede-se na pilha inteira, em `db/tests_jornadas/test_medicoes.py`.
 
 from __future__ import annotations
 
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from k3s_staging import aplicar, conversa, jornada, segunda_pessoa
+
+RAIZ = Path(__file__).resolve().parents[3]
+#: Faz de no: diz que espera, e so acaba bem se alguem o leu enquanto esperava.
+NO_FALSO = """
+import pathlib, sys, time
+sys.stdin.read()
+print("a espera do dono", flush=True)
+for _ in range(50):
+    if pathlib.Path(sys.argv[1]).exists():
+        sys.exit(0)
+    time.sleep(0.1)
+sys.exit(3)
+"""
+OPERADOR = """
+import pathlib, sys
+from types import SimpleNamespace
+from k3s_staging import segunda_pessoa
+sys.exit(segunda_pessoa.comando(pathlib.Path(sys.argv[1]), SimpleNamespace(ambiente="staging", com_o_telefone=True),
+                                transporte=[sys.executable, "-c", sys.argv[2], sys.argv[3]]))
+"""
 
 CONFIGURACAO = {"POSTGRES_USER": "admin", "KAMBA_DB_NAME": "base"}
 
@@ -32,6 +56,16 @@ class TestGuiao(unittest.TestCase):
     def test_so_staging(self) -> None:
         with self.assertRaises(aplicar.Recusado):
             segunda_pessoa.comando(mock.Mock(), mock.Mock(ambiente="prod", ssh="x", chave="y"), transporte=["nada"])
+
+    def test_com_o_telefone_a_espera_ve_se_enquanto_dura(self) -> None:
+        """O dono so escreve o pedido e o valor certos se quem corre a medicao os ler antes de ela acabar."""
+        with tempfile.TemporaryDirectory() as pasta:
+            lido = Path(pasta) / "lido"
+            with subprocess.Popen([sys.executable, "-c", OPERADOR, str(RAIZ), NO_FALSO, str(lido)],
+                                  cwd=RAIZ / "tools", stdout=subprocess.PIPE, text=True) as operador:
+                self.assertEqual(operador.stdout.readline(), "a espera do dono\n")
+                lido.touch()
+            self.assertEqual(operador.returncode, 0, "a linha so apareceu depois de a medicao acabar")
 
 
 if __name__ == "__main__":

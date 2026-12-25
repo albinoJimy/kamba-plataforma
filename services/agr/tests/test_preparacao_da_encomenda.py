@@ -430,6 +430,7 @@ class TestAConsulta(unittest.TestCase):
                 self.assertEqual(len(antes), 3)
                 c.diz(escrito)
                 self.assertEqual(tuple(b["id"] for b in c.botoes), antes)
+                self.assertIn("Para escolher, toque numa destas opções.", c.ecra)
                 self.assertEqual(c.deps.encomenda_a_pagar.escolhidas, [])
 
     def test_uma_frase_com_outro_assunto_nao_e_uma_saida(self) -> None:
@@ -490,9 +491,18 @@ class TestOToque(unittest.TestCase):
             with self.subTest(motivo=motivo):
                 c = self.toca(motivo)
                 com_pedido = motivo in ("falta_ja_resolvida", "saida_indisponivel")
-                fim = "\nPedido: K7Q2M9XA" if com_pedido else ""
-                self.assertTrue(c.ecra.endswith(T[frase] + fim), c.ecra)
+                dito = T[frase]
+                if com_pedido:
+                    # Uma pergunta fica no fim: o «sim» responde a ela (KAM-480).
+                    pedido = "Pedido: K7Q2M9XA"
+                    dito = f"{pedido}\n{dito}" if dito.endswith("?") else f"{dito}\n{pedido}"
+                self.assertTrue(c.ecra.endswith(dito), c.ecra)
                 self.assertEqual(c.botoes, ("falar_com_humano",))
+
+    def test_o_sim_a_uma_opcao_que_ja_nao_ha_leva_a_um_colega(self) -> None:
+        """KAM-480. A pergunta e a ultima linha: com o pedido a seguir, o «sim» nao respondia a nada."""
+        c = self.toca("saida_indisponivel")
+        self.assertIsNotNone(c.diz("sim").get("handoff"))
 
     def test_com_o_modelo_em_baixo_o_toque_serve_se_na_mesma(self) -> None:
         self.porta = Escolhas(lida())

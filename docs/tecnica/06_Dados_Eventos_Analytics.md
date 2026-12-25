@@ -152,6 +152,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | `payment.manual_confirmed` | PAY (`ManualProvider`; confirmação humana auditada, limite de valor) | COM†, **AGR**, DAT (contado à parte) | order | P0 | P |
 | `payment.failed` / `payment.expired` | PAY (valor ou referência divergente / TTL) | HND (humano), COM†, DAT | order | P0 | P |
 | `payment.reference_failed` | PAY (recusa definitiva da referência no `order.created`: sem conta, tecto; ou a falha técnica que o leva à DLQ; KAM-343) | AGR (avisa o cliente), DAT | order | P0 | P |
+| `payment.not_completed` | PAY e AGR, pelas funções da conta manual (a loja recusou, recebeu uma parte, ou não respondeu em 23 h; KAM-403) | AGR (avisa o cliente), DAT | order | P0 | P |
 | `billing.cycle_paid` | PAY (projecção do ledger: a cobrança do ciclo da assinatura fica `paga`, por evento autenticado ou por confirmação de ops com dupla aprovação; KAM-059) | régua de cobrança (KAM-058), DAT | billing_cycle | P0 | P |
 | `quote.requested` | AGR (pedido de orçamento de um produto `sob_consulta`, na transacção da `quote_requests`; um pedido repetido em dez minutos não emite; KAM-123) | DAT; o aviso ao dono é o credor KAM-220 | quote | P0 | P |
 | `quote.sent` | AGR (proposta enviada ao cliente depois do botão do dono, ou libertada quando a janela abre; KAM-123) | DAT | quote | P0 | P |
@@ -191,6 +192,7 @@ CREATE TABLE evt_agregado_seq (agregado_tipo text NOT NULL, agregado_id text NOT
   PRIMARY KEY (agregado_tipo, agregado_id));
 CREATE TABLE evt_subscricoes (consumer text NOT NULL, tipo text NOT NULL, versao_max smallint NOT NULL DEFAULT 1,
   finalidade text NOT NULL, exige_ordem boolean NOT NULL DEFAULT false, activo boolean NOT NULL DEFAULT true,
+  desde timestamptz NOT NULL DEFAULT now() - interval '1 minute',  -- KAM-485: o que aconteceu antes não se repõe
   PRIMARY KEY (consumer, tipo));
 CREATE OR REPLACE FUNCTION evt_emitir(
   p_tipo text, p_versao smallint, p_tenant uuid, p_agg_tipo text, p_agg_id text, p_payload jsonb,
@@ -285,6 +287,7 @@ JOIN evt_subscricoes s ON s.tipo = l.tipo AND s.activo
 LEFT JOIN events_consumed c ON c.consumer = s.consumer AND c.event_id = l.event_id
 LEFT JOIN events_dlq d ON d.consumer = s.consumer AND d.event_id = l.event_id
 WHERE l.ocorrido_em > now() - interval '24 hours' AND l.registado_em < now() - interval '10 minutes'
+  AND l.registado_em >= s.desde                      -- uma subscrição nova não traz o passado (KAM-485)
   AND l.envelope->'finalidades' ? s.finalidade       -- só quem devia receber (roteamento por finalidade)
   AND c.event_id IS NULL AND d.event_id IS NULL;
 ```

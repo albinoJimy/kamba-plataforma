@@ -224,6 +224,7 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
         s = self._semear(entidade="09999", referencia="999000124", valor=1_000)
         _consultar("UPDATE platform.payment_charges SET estado = 'paga' WHERE id = %s", (s["cobranca"],))
         [linha] = self._ler(s["tenant"], s["encomenda"])
+        self.assertEqual(linha[18:], (None, None, None, None), "paga: nada falta (KAM-403)")
         self.assertEqual(str(linha[2]), s["contacto"])
         self.assertEqual(linha[3:9], (None, None, None, None, None, None))
         # KAM-400: o que se recebeu, para o texto da confirmacao.
@@ -237,7 +238,7 @@ class TestReferenciaDaEncomenda(unittest.TestCase):
         [linha] = self._ler(s["tenant"], s["encomenda"])
         self.assertEqual(str(linha[3]), s["cobranca"])
         self.assertEqual((linha[4], linha[5], linha[8]), (None, 3_000, None))
-        provider, tentativa, metodo, meio, pago, moeda, instrucoes, numero_publico = linha[10:]
+        provider, tentativa, metodo, meio, pago, moeda, instrucoes, numero_publico = linha[10:18]
         self.assertEqual((provider, tentativa, instrucoes), ("manual", 2, "Transfira para a conta 999."))
         self.assertEqual((metodo, meio, pago, moeda), ("manual", None, None, "AOA"))
         [(esperado,)] = _consultar(

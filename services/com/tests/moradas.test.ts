@@ -137,6 +137,19 @@ test("só o dono lê a morada, nos estados em que precisa dela, e a leitura fica
   assert.equal(JSON.stringify(c.pedidos).includes("Secreta"), false);
 });
 
+test("KAM-401: em dinheiro na entrega a morada vê-se por pagar, só se a base diz que já se prepara", async () => {
+  const c = cofre();
+  const montagem = (mais: object): MontagemDaMorada => ({
+    cofre: c.duplo,
+    lerEncomenda: async () =>
+      ({ tipo: "ok", valor: { orderId: ENCOMENDA, contactId: CONTACTO, estado: "aguarda_pagamento", ...mais } }) as never,
+  });
+  assert.deepEqual(await moradaDaEncomenda(montagem({}), ctx("dono"), ENCOMENDA), { tipo: "erro", erro: "NOT_FOUND" });
+  assert.deepEqual(c.pedidos, []);
+  assert.equal((await moradaDaEncomenda(montagem({ contactoAntesDePaga: true }), ctx("dono"), ENCOMENDA)).tipo, "ok");
+  assert.match(String(c.pedidos[0]?.["sql"]), /'order\.address_view'/);
+});
+
 test("a loja oferece a entrega só com zonas, e o levantamento sempre que não haja mais nada", () => {
   const zona = { id: KILAMBA } as never;
   assert.deepEqual(opcoesDeEntrega([], false, null).modalidades, ["levantamento"]);

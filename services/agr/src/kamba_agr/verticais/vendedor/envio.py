@@ -11,6 +11,7 @@ from typing import Any
 from ... import guardas, metricas as metricas_mod
 from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
+from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import MAXIMO_DO_TEXTO_COM_BOTOES
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
@@ -31,7 +32,6 @@ from .arestas import (
     ORCAMENTO_FECHADO,
     PERGUNTAS_DO_IDX,
     PESQUISA_EXPIRADA,
-    QUAL_DAS_OPCOES,
 )
 from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
 from .identificacao import resposta_ao_apagar
@@ -51,6 +51,9 @@ from .textos import (
     MSG_PAUSADA,
     MSG_REPETIR,
     MSG_SAIDA_BLOQUEADA,
+    MSG_SO_TEXTO,
+    MSG_SO_TEXTO_POR_PAGAR,
+    TEXTOS_DAS_ESCOLHAS,
     TEXTOS_DA_JORNADA,
 )
 
@@ -304,10 +307,17 @@ def unknown_reply(deps: Dependencias):
 
 
 def ask_repeat(deps: Dependencias):
-    """Linha 6 -> 34: a nota de voz que nao se percebeu (§10)."""
+    """Linha 6 -> 34: a nota de voz que nao se percebeu (§10), ou o que nao traz texto."""
+    from .entrega import com_a_pergunta_de_pe
 
-    async def no(_estado: dict[str, Any]) -> dict[str, Any]:
-        return _resposta_estatica(MSG_REPETIR)
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        if estado.get("input_kind") != ENTRADA_SEM_TEXTO:
+            texto = MSG_REPETIR
+        elif estado.get("stage") == "awaiting_payment":
+            texto = MSG_SO_TEXTO_POR_PAGAR
+        else:
+            texto = MSG_SO_TEXTO
+        return {**_resposta_estatica(texto), **com_a_pergunta_de_pe(estado)}
 
     return no
 
@@ -364,16 +374,18 @@ def safe_reply(deps: Dependencias):
             # KAM-358: «ola» recebia o fora de ambito com o botao de colega. So
             # na aresta 17 (o `intent` e do turno), e as guardas decidem primeiro.
             fora = TEXTOS_DA_JORNADA["boas_vindas"]
-        a_repetir = (estado.get("escolha_do_turno") or {}).get("repetir")
+        escolha = estado.get("escolha_do_turno") or {}
+        a_repetir = escolha.get("repetir")
+        pede_a_opcao = TEXTOS_DAS_ESCOLHAS[escolha.get("frase") or "qual_das_opcoes"]
         if a_repetir and estado.get("intent") == "outro":
-            fora = FRASE_DO_AVISO[QUAL_DAS_OPCOES]
+            fora = pede_a_opcao
         dos_dados = resposta_ao_apagar(estado)
         if dos_dados is not None:
             fora = dos_dados[0]
         texto = texto_seguro_da_guarda(estado, fora)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
-        if a_repetir and texto == FRASE_DO_AVISO[QUAL_DAS_OPCOES]:
+        if a_repetir and texto == pede_a_opcao:
             # KAM-458: as mesmas opcoes, com os mesmos ids. O toque volta a confirmar-se no no
             # que o recebe.
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(

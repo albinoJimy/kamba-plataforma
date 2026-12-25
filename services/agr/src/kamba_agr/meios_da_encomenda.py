@@ -64,3 +64,16 @@ class MeiosPeloCom:
             meios=tuple(m for m in lido["meios"] if m in MEIOS_DE_PAGAMENTO),
             mudou=lido.get("mudou") is True,
         )
+
+    def ha_outro(self, tenant_id: str, encomenda: Any) -> bool:
+        """Se a encomenda de um aviso ainda pode mudar de meio (KAM-403). Sem resposta, `False`."""
+        try:
+            lido = self.pedir(
+                tenant_id=tenant_id,
+                contact_id=encomenda.contact_id,
+                order_id=encomenda.order_id,
+                turn_id=encomenda.order_id,
+            )
+        except MeioPorMudar:
+            return False
+        return bool(lido.outros)

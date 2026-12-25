@@ -432,6 +432,8 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.payment_charges", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.payment_callbacks_inbox", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.manual_confirmations", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-433: o que a operacao decidiu de uma confirmacao retida.
+            _t("platform.retained_payment_reviews", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.refund_cases", pendencia=_FISCAL_IMUTAVEL),
             # KAM-404: o que o dono decidiu de cada caso, e o que o banco disse. O registo
             # de dinheiro que saiu ou entrou fora da plataforma sai com o do pagamento.
@@ -549,6 +551,8 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.channel_coexistence", pendencia=_RELACAO),
             _t("platform.payment_accounts", pendencia=_RELACAO),
             _t("platform.payment_confirmers", pendencia=_RELACAO),
+            # KAM-433 (revisao da segunda pessoa). Quem escreveu o codigo e quando passou a contar.
+            _t("platform.payment_confirmer_requests", pendencia=_RELACAO),
             _t("platform.fraud_signals", pendencia=_RELACAO),
             _t("platform.provisioning_step", pendencia=_RELACAO),
             # KAM-087 (0043). O caso vive com o tenant pre-alocado. Os

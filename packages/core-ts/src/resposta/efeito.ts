@@ -141,6 +141,7 @@ import {
   SQL_AVISO_POR_DAR,
   SQL_EMITIR_AVISO_GUARDADO,
   SQL_ESTADO_DO_ENVIO,
+  SQL_JUNTOS_POR_DAR,
   SQL_MARCAR_ENTREGUE,
   SQL_RESPOSTA_DO_PAINEL,
   SQL_RESPOSTA_DO_WHATSAPP,
@@ -545,7 +546,10 @@ async function ficarPorDar(bd: ClienteSql, tenantId: string, r: RespostaParaEnvi
   const { rows } = await bd.query(SQL_AVISO_POR_DAR, [
     tenantId, chave[1], chave[2], r.contactId, r.conversationId, calado, TECTO_DE_SUPRESSOES, porque,
   ]);
-  if (rows[0]?.["estado"] === "guardado") {
+  const estado = rows[0]?.["estado"];
+  if (estado === undefined) return;
+  await bd.query(SQL_JUNTOS_POR_DAR, [tenantId, chave[1], chave[2], estado, porque]);
+  if (estado === "guardado") {
     await bd.query(SQL_EMITIR_AVISO_GUARDADO, [tenantId, r.conversationId, r.contactId]);
   }
 }

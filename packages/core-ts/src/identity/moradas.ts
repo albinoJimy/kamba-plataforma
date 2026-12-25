@@ -6,6 +6,7 @@
  * juntarAMorada     o bairro, ou mais um bocado da referência, na morada em recolha
  * juntarPin         o pin, que chega pelo CHR numa mensagem própria
  * lerMorada         a de uma encomenda, em claro, para a mostrar ao dono
+ * lerMoradaPorUsar  a que está em recolha, em claro, para o próprio cliente a rever (KAM-398)
  * ```
  *
  * Tudo corre como `kamba_identity`: é o único papel que lê as cifras. O COM vê só o que já
@@ -23,7 +24,7 @@
  */
 
 import type { CampoCifrado } from "./cripto.ts";
-import type { ClienteDeIdentidade, Identidade, Linha } from "./contactos.ts";
+import type { Abridor, ClienteDeIdentidade, Identidade, Linha } from "./contactos.ts";
 import * as SQL from "./consultas.ts";
 
 /** Quanto dura uma morada que nunca deu encomenda. ***Proposta***, (a confirmar por parecer). */
@@ -218,15 +219,35 @@ export async function lerMorada(
     const linha = rows[0];
     if (linha === undefined) return null;
     await antes(cliente);
-    const campo = async (nome: CampoCifrado): Promise<string | null> => {
-      const cifra = linha[nome];
-      return cifra instanceof Uint8Array ? await abrir(nome, { cifra: Buffer.from(cifra), dekId: String(linha["dek_id"]) }) : null;
-    };
-    const pin = await campo("pin_enc");
-    return {
-      bairro: await campo("bairro_enc"),
-      referencia: await campo("referencia_enc"),
-      pin: pin === null ? null : doGuardado(pin),
-    };
+    return await emClaro(linha, abrir);
   });
+}
+
+/**
+ * A morada em recolha do contacto, em claro, ou `null`. É a que segue na encomenda.
+ *
+ * Só para a mostrar a quem a escreveu, e por isso sem linha de auditoria.
+ */
+export async function lerMoradaPorUsar(
+  identidade: Pick<Identidade, "comAbertura">,
+  cliente: ClienteDeIdentidade,
+  pedido: { readonly tenantId: string; readonly contactId: string },
+): Promise<MoradaEmClaro | null> {
+  return await identidade.comAbertura(cliente, pedido.tenantId, pedido.contactId, async ({ contactId, abrir }) => {
+    const [linha] = (await cliente.query(SQL.MORADA_POR_USAR, [pedido.tenantId, contactId])).rows;
+    return linha === undefined ? null : await emClaro(linha, abrir);
+  });
+}
+
+async function emClaro(linha: Linha, abrir: Abridor["abrir"]): Promise<MoradaEmClaro> {
+  const campo = async (nome: CampoCifrado): Promise<string | null> => {
+    const cifra = linha[nome];
+    return cifra instanceof Uint8Array ? await abrir(nome, { cifra: Buffer.from(cifra), dekId: String(linha["dek_id"]) }) : null;
+  };
+  const pin = await campo("pin_enc");
+  return {
+    bairro: await campo("bairro_enc"),
+    referencia: await campo("referencia_enc"),
+    pin: pin === null ? null : doGuardado(pin),
+  };
 }

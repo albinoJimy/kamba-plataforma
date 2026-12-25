@@ -55,7 +55,7 @@ GATILHOS = (
     "qualidade_restrita",
     "sem_pagamento",
     "painel_indisponivel",
-    # KAM-483 (0131): so o SMS o usa, e nao esta no `avisos/contrato.ts`, que e a lista do KAM-115.
+    # KAM-483 (0132): so o SMS o usa, e nao esta no `avisos/contrato.ts`, que e a lista do KAM-115.
     "avisos_por_dar",
 )
 

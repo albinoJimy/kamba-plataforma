@@ -96,6 +96,9 @@ SQL_ENCOMENDA_DA_CHAVE = exigir("SQL_ENCOMENDA_DA_CHAVE")
 SQL_VISTA = exigir("SQL_VISTA")
 SQL_VISTA_POR_NUMERO = exigir("SQL_VISTA_POR_NUMERO")
 SQL_LISTAR = exigir("SQL_LISTAR")
+SQL_MEIO_DA_ENCOMENDA = ConsultaDoTypeScript(
+    "SQL_MEIO_DA_ENCOMENDA", ficheiro=MODULO.parents[1] / "meios" / "mudanca.ts"
+)
 
 # As cinco do KAM-050, exercitadas em `test_excepcoes.py`: a marca da excepcao,
 # a linha de auditoria do reembolso e as tres do *savepoint* da re-reserva.

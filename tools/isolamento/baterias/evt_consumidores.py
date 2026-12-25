@@ -63,6 +63,7 @@ CONSUMIDORES = (
     "consumidor:agr_vendedor:conversation.mode_changed@3",
     "consumidor:agr_vendedor:conversation.notice_held@1",
     "consumidor:agr_vendedor:order.created@1",
+    "consumidor:agr_vendedor:payment.not_completed@1",
     "consumidor:agr_servicos:booking.created@1",
     "consumidor:agr_servicos:booking.reminder_due@1",
     "consumidor:agr_servicos:payment.confirmed@1",

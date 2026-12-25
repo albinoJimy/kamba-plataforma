@@ -17,6 +17,7 @@ import functools
 import json
 import re
 import unittest
+import uuid
 from pathlib import Path
 from unittest import mock
 
@@ -34,7 +35,7 @@ from kamba_agr.eventos import (
 from kamba_agr.eventos.consumo import ConsumidorDeEventos, EntregaPorRepetir
 from kamba_agr.registo import carregar
 from kamba_agr.registo.validar import AmbienteDoRegisto
-from kamba_core.eventos import TENTATIVAS
+from kamba_core.eventos import TENTATIVAS, atraso_da_tentativa_do_consumidor
 
 from base_de_eventos import (
     AgendaDeEnsaio,
@@ -826,31 +827,44 @@ class TestCriterio3VersaoDesconhecida(unittest.TestCase):
         servidor = com_conversa()
         consumidor = self._consumidor(servidor)
         desfecho = asyncio.run(
-            consumidor.entregar(corpo(envelope_cru(versao=2)))
+            consumidor.entregar(corpo(envelope_cru(versao=2), tentativas=TENTATIVAS))
         )
         self.assertEqual(desfecho.desfecho, "para_dlq")
         self.assertEqual(servidor.dlq[0]["erro"], "versao_desconhecida")
         self.assertIn(("evt_dlq", "versao_desconhecida"), self.avisos)
         self.assertEqual(m.METRICAS.ler()["agr_evt_dlq_total:versao_desconhecida"], 1)
 
+    def test_o_que_nao_conhece_repete_antes_da_dlq(self) -> None:
+        """KAM-485: numa instalacao, a subscricao chega antes do processo que a conhece."""
+        for cru in (envelope_cru(versao=2), envelope_cru(tipo="tenant.approved", payload={"plano": "x"})):
+            for tentativa in range(1, TENTATIVAS):
+                with self.subTest(tipo=cru["tipo"], tentativa=tentativa):
+                    servidor = com_conversa()
+                    with self.assertRaises(EntregaPorRepetir) as repetir:
+                        asyncio.run(self._consumidor(servidor).entregar(corpo(cru, tentativas=tentativa)))
+                    self.assertEqual(
+                        repetir.exception.atraso_ms, atraso_da_tentativa_do_consumidor(tentativa)
+                    )
+                    self.assertEqual((servidor.dlq, self.avisos), ([], []))
+
     def test_a_entrada_fica_em_nome_de_quem_subscreve_o_tipo(self) -> None:
         """KAM-429: o reconciliador so repoe para um par com subscricao."""
         servidor = com_conversa()
         cru = envelope_cru(tipo="order.paid", versao=99)
-        asyncio.run(self._consumidor(servidor).entregar(corpo(cru)))
+        asyncio.run(self._consumidor(servidor).entregar(corpo(cru, tentativas=TENTATIVAS)))
         self.assertEqual(servidor.dlq[0]["consumer"], "agr_vendedor")
 
     def test_versao_desconhecida_nao_notifica_ninguem(self) -> None:
         servidor = com_conversa()
         outbound = OutboundEspiao()
         consumidor = monta(servidor, outbound=outbound)
-        asyncio.run(consumidor.entregar(corpo(envelope_cru(versao=2))))
+        asyncio.run(consumidor.entregar(corpo(envelope_cru(versao=2), tentativas=TENTATIVAS)))
         self.assertEqual(outbound.chamadas, [])
 
     def test_versao_desconhecida_nao_e_silencio_nem_sucesso(self) -> None:
         """O que o criterio proibe e o `aplicado` e o nada."""
         servidor = com_conversa()
-        desfecho = asyncio.run(monta(servidor).entregar(corpo(envelope_cru(versao=2))))
+        desfecho = asyncio.run(monta(servidor).entregar(corpo(envelope_cru(versao=2), tentativas=TENTATIVAS)))
         self.assertNotEqual(desfecho.desfecho, "aplicado")
         self.assertEqual(len(servidor.dlq), 1)
 
@@ -863,7 +877,8 @@ class TestCriterio3VersaoDesconhecida(unittest.TestCase):
                 corpo(
                     envelope_cru(
                         tipo="tenant.approved", payload={"plano": "x"}, versao=1
-                    )
+                    ),
+                    tentativas=TENTATIVAS,
                 )
             )
         )
@@ -871,7 +886,7 @@ class TestCriterio3VersaoDesconhecida(unittest.TestCase):
 
     def test_a_dlq_guarda_o_envelope_inteiro_quando_ele_se_leu(self) -> None:
         servidor = com_conversa()
-        asyncio.run(monta(servidor).entregar(corpo(envelope_cru(versao=2))))
+        asyncio.run(monta(servidor).entregar(corpo(envelope_cru(versao=2), tentativas=TENTATIVAS)))
         guardado = json.loads(servidor.dlq[0]["envelope"])
         self.assertEqual(set(guardado), set(env.CAMPOS_DO_ENVELOPE))
 
@@ -2263,8 +2278,53 @@ class TestLigacaoDoConsumo(unittest.TestCase):
         from kamba_agr.eventos.consultas import SQL_CONVERSA_DO_CONTACTO
 
         cliente.executar("SELECT set_config('app.tenant_id', %s, %s)", (TENANT, True))
-        resultado = cliente.executar(SQL_CONVERSA_DO_CONTACTO, (TENANT, CONTACTO))
+        resultado = cliente.executar(SQL_CONVERSA_DO_CONTACTO, (TENANT, CONTACTO, None))
         self.assertEqual(resultado.linhas[0]["conversa"], CONVERSA)
+
+
+class TestContactoFundido(unittest.TestCase):
+    """KAM-482: a encomenda diz o contacto antigo, e a conversa e do que ficou."""
+
+    def test_o_aviso_vai_a_conversa_do_contacto_que_ficou(self) -> None:
+        servidor = com_conversa()
+        antigo, do_meio = str(uuid.uuid4()), str(uuid.uuid4())
+        servidor.fundidos = {antigo: do_meio, do_meio: CONTACTO}
+        outbound = OutboundEspiao()
+        contactos = mock.Mock()
+        contactos.contacto_de.return_value = antigo
+        consumidor = monta(servidor, outbound=outbound, contactos=contactos)
+        self.assertEqual(asyncio.run(consumidor.entregar(corpo())).desfecho, "aplicado")
+        [envio] = [c["notificacao"] for c in outbound.chamadas]
+        self.assertEqual((envio.contact_id, envio.conversation_id), (CONTACTO, CONVERSA))
+
+    def test_uma_fusao_enquanto_se_espera_pela_tranca_repete_e_nao_escreve_na_conversa_antiga(self) -> None:
+        servidor = com_conversa()
+        ficou = str(uuid.uuid4())
+        servidor.conversas.append(
+            LinhaDaConversa(id=str(uuid.uuid4()), tenant_id=TENANT, contact_id=ficou, last_inbound_at=11.0)
+        )
+
+        class FundeSeAMeio(TrancaFalsa):
+            def tomar(self, thread_id: str):
+                servidor.fundidos = {CONTACTO: ficou}
+                return super().tomar(thread_id)
+
+        outbound = OutboundEspiao()
+        with self.assertRaises(EntregaPorRepetir):
+            asyncio.run(monta(servidor, outbound=outbound, tranca=FundeSeAMeio()).entregar(corpo()))
+        self.assertEqual((outbound.chamadas, servidor.consumidos), ([], {}))
+        self.assertEqual(
+            asyncio.run(monta(servidor, outbound=outbound).entregar(corpo())).desfecho, "aplicado"
+        )
+        self.assertEqual([c["notificacao"].contact_id for c in outbound.chamadas], [ficou])
+
+    def test_uma_leitura_que_falha_segue_a_escada_e_nao_rebenta(self) -> None:
+        servidor = com_conversa()
+        consumidor = monta(servidor)
+        with mock.patch.object(turnos, "ler_vigente_sincrono", side_effect=OSError("rede")):
+            with self.assertRaises(EntregaPorRepetir):
+                asyncio.run(consumidor.entregar(corpo()))
+        self.assertEqual(servidor.consumidos, {})
 
 
 class TestAgregacaoDeDesfechos(unittest.TestCase):
@@ -2712,8 +2772,8 @@ class TestRotaDoEvento(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(resposta)["outcome"], "consumidor_por_ligar")
 
     async def test_uma_versao_desconhecida_e_200_porque_foi_tratada(self) -> None:
-        """Foi para a DLQ: repetir era abrir a mesma entrada seis vezes."""
-        estado, _, resposta = await self._entregar(corpo(envelope_cru(versao=2)))
+        """Foi para a DLQ, na ultima tentativa (KAM-485): repetir era abrir a mesma entrada."""
+        estado, _, resposta = await self._entregar(corpo(envelope_cru(versao=2), tentativas=TENTATIVAS))
         self.assertEqual(estado, 200)
         self.assertEqual(json.loads(resposta)["outcome"], "para_dlq")
 

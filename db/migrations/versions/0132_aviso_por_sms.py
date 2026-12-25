@@ -19,16 +19,14 @@ O codigo do SMS tem seis algarismos, e por isso o `confirmacao_hash` leva aqui u
 
 **Recusa** se ha numeros gravados: apaga-los era desligar o aviso a quem o pediu, sem lho dizer.
 Sem eles, apaga as linhas dos numeros retirados e os avisos por SMS, que nao cabem nas listas da `0019`.
-
-Assenta na `0126` enquanto as do oitavo lote (`0127` a `0130`) nao entrarem; quem integrar muda o `down_revision`.
 """
 
 from __future__ import annotations
 
 from alembic import op
 
-revision = "0131"
-down_revision = "0126"
+revision = "0132"
+down_revision = "0131"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao escreve nem le nenhuma destas linhas.

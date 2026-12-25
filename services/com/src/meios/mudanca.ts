@@ -21,10 +21,12 @@
  *
  * Não se muda depois de o cliente dizer que pagou (`pendente_confirmacao`): há dinheiro
  * talvez a caminho, e o dono tem um pedido de confirmação na mão. Fecha-se primeiro esse.
+ * **Nem depois de a loja receber uma parte** (KAM-403): a cobrança nova pedia o total outra vez.
  */
 
 import { SQL_TRANCAR_COBRANCA_DA_ENCOMENDA } from "@kamba/core-ts/pagamentos";
 
+import { contactoVigente } from "../orders/consultas.ts";
 import { EMISSOES, emitir, payloadDeMeioMudado } from "../orders/eventos.ts";
 import type { Encomendas } from "../orders/transition.ts";
 import { erro, eUuid, ok, type ResultadoFinal } from "../port/index.ts";
@@ -56,16 +58,17 @@ export interface MeioDaEncomenda {
 export const SQL_MEIO_DA_ENCOMENDA = `
   SELECT o.id, o.numero_publico, o.estado, o.confirmacao_dono, o.entrega_modo, o.meio_pagamento, o.total_minor,
          c.estado AS cobranca_estado, c.metodo AS cobranca_metodo,
-         c.valid_until <= now() AS cobranca_vencida
+         c.valid_until <= now() AS cobranca_vencida,
+         (SELECT s.recebido_minor > 0 FROM platform.cobranca_situacao(c.id) s) AS cobranca_com_recebido
     FROM platform.orders_mirror o
     LEFT JOIN LATERAL (
-      SELECT estado, metodo, valid_until
+      SELECT id, estado, metodo, valid_until
         FROM platform.payment_charges
        WHERE tenant_id = o.tenant_id AND order_id = o.id
        ORDER BY tentativa DESC
        LIMIT 1
     ) c ON true
-   WHERE o.tenant_id = $1 AND o.id = $2 AND o.contact_id = $3 AND o.deleted_at IS NULL
+   WHERE o.tenant_id = $1 AND o.id = $2 AND ${contactoVigente("o")} = $3::uuid AND o.deleted_at IS NULL
 `;
 
 /**
@@ -111,7 +114,8 @@ function aindaSeMuda(linha: Readonly<Record<string, unknown>>): boolean {
     ["criada", "aguarda_pagamento"].includes(String(linha["estado"])) &&
     String(linha["confirmacao_dono"]) === "nao_aplicavel" &&
     COBRANCA_QUE_SE_MUDA.includes((linha["cobranca_estado"] ?? null) as string | null) &&
-    linha["cobranca_vencida"] !== true
+    linha["cobranca_vencida"] !== true &&
+    linha["cobranca_com_recebido"] !== true
   );
 }
 

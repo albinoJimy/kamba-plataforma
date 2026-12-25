@@ -85,6 +85,11 @@ export const ROTAS_DO_PAINEL = [
   "preparacao_gravar",
   // KAM-388: a gravação da ficha de um produto.
   "ficha_gravar",
+  // KAM-433: a página da segunda pessoa, o código, o cancelamento e a retirada.
+  "segunda_pessoa",
+  "segunda_pessoa_pedir",
+  "segunda_pessoa_cancelar",
+  "segunda_pessoa_retirar",
   // KAM-483: o número por onde o dono recebe SMS — a página, o pedido do código, a prova e a retirada.
   "avisos_sms",
   "avisos_sms_pedir",
