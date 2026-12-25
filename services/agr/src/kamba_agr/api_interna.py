@@ -93,6 +93,7 @@ from .contexto import (
     wamid_da_foto_do_painel,
 )
 from .eventos import EntregaInvalidaError, EntregaPorRepetir, ler_entrega
+from .eventos.espera import CABECALHO as CABECALHO_DA_ESPERA
 from .handoff.autenticacao import CABECALHO_DO_BOT
 from .handoff.maquina import DESFECHOS, DesfechoInvalidoError
 from .concierge.maquina import DecisaoInvalidaError
@@ -704,7 +705,7 @@ def rotas(
                 prioritario=entrega.envelope is None
                 or eventos.e_prioritario(_tipo_da_entrega(entrega)),
             ):
-                desfecho = await eventos.entregar(corpo)
+                desfecho = await eventos.entregar(corpo, espera_desde=pedido.headers.get(CABECALHO_DA_ESPERA))
         except TectoDoTenantCheioError:
             return JSONResponse(
                 {"outcome": "tecto_do_tenant"},
@@ -717,10 +718,13 @@ def rotas(
             # 1 000 ms que virasse `Retry-After: 1` estava certo, mas um de
             # 1 500 ms que virasse 1 pedia a repeticao antes do tempo.
             segundos = max(1, -(-repetir.atraso_ms // 1_000))
+            cabecalhos = {"Retry-After": str(segundos)}
+            if repetir.espera_desde is not None:
+                cabecalhos[CABECALHO_DA_ESPERA] = repetir.espera_desde
             return JSONResponse(
                 {"outcome": repetir.codigo},
                 status_code=503,
-                headers={"Retry-After": str(segundos)},
+                headers=cabecalhos,
             )
 
         return JSONResponse(
