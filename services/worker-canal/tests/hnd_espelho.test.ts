@@ -55,6 +55,9 @@ test("o espelho so leva a mensagem de uma conversa em humano", () => {
   assert.equal(carga?.texto, "quero trocar");
   // Um tipo sem texto vai com o tipo entre parênteses rectos.
   assert.equal(cargaDoEspelho(entrega("humano", null))?.texto, "[image]");
+  // Uma imagem com legenda (KAM-384) leva as duas coisas: o colega tem de saber que havia imagem.
+  const comLegenda = { ...entrega("humano"), mensagem: { waType: "image", texto: "tem este em azul?" } };
+  assert.equal(cargaDoEspelho(comLegenda)?.texto, "[image] tem este em azul?");
 });
 
 test("a entrega ao dono enfileira o espelho por wamid, e uma fila em baixo nao a faz falhar", async () => {

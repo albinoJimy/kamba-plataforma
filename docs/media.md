@@ -183,7 +183,7 @@ critério, e é a única leitura auto-consistente:** contar da transcrição faz
 prazo **nunca chegar** quando a transcrição nunca tem sucesso — que é
 precisamente o caso em que o áudio não devia ficar.
 
-**Uma imagem não leva prazo curto.** «Fotos de produto vivem enquanto o catálogo
+**A imagem do dono não leva prazo curto** (a de um cliente leva: §12). «Fotos de produto vivem enquanto o catálogo
 viver», diz o bloco; inventar aqui um prazo era apagá-las sem ninguém decidir. A
 política de retenção por classe é do KAM-071.
 
@@ -247,7 +247,7 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/repo" -w /repo/packages/core-t
 | **A purga do blob**, e a política de retenção por classe | KAM-071 |
 | O *crypto-shredding* por DEK de contacto | KAM-070/071 |
 | A análise de malware e de conteúdo activo | KAM-065 (modelo de ameaças) |
-| A remoção de EXIF/GPS | **Atribuída ao MED pelo `tecnica/03` §8.2**, e nenhum critério deste bloco a pede; o KAM-049 repete-a. Não se fez, e a decisão de onde vive é de quem aprova emendas — dívida **64** |
+| A remoção de EXIF/GPS da foto do dono (a do cliente faz-se: §12) | **Atribuída ao MED pelo `tecnica/03` §8.2**, e nenhum critério deste bloco a pede; o KAM-049 repete-a. Não se fez, e a decisão de onde vive é de quem aprova emendas — dívida **64** |
 | O consumidor da fila que entrega ao Chatwoot | KAM-025 |
 | O registo `X-08` em código (`registerCase`) | KAM-066 |
 | **Os números da *allowlist*** | `ext:KAM-101` e `ext:KAM-102` — a API da Meta |
@@ -256,9 +256,42 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/repo" -w /repo/packages/core-t
 | O limite de tamanho **antes** de materializar os bytes, quando a Meta não anuncia o tamanho | `ext:KAM-101` — saber se ela o anuncia |
 | Uma coluna de **motivo** da rejeição, para a repetição responder a frase certa | ninguém: o critério 4 não a pede |
 
-## 12. Controlo de versões
+## 12. A imagem de um cliente (KAM-384)
+
+Atrás da `KAMBA_IMAGEM_DO_CLIENTE`, desligada. É dado pessoal, e por isso difere da do dono:
+
+| O que | A do dono | A do cliente |
+|---|---|---|
+| Prazo | nenhum: é a foto do catálogo | **90 dias** desde a recepção (*proposta*, a confirmar por parecer, KAM-104) |
+| Tipos | JPEG, PNG, WebP | só JPEG e PNG, que são os que se sabem limpar |
+| Metadados (EXIF, GPS, textos) | ficam no objecto (dívida 64); saem ao publicar no catálogo | **saem antes de guardar**; se a imagem não se percorre até ao fim, não se guarda |
+| Tentativas à Meta | três | uma, com 5 s por pedido, porque a fila da entrada espera |
+| Armazenamento em baixo ou lento | o *job* repete | espera 5 s, e a mensagem segue sem a imagem |
+
+O prazo e a chave do objecto ficam na linha **desde a reserva**: se o processo cair entre guardar o objecto e marcar a linha, a purga
+encontra-o na mesma. E a marcação nunca alonga um prazo: um pedido de apagar que chegue durante a descarga continua a valer. Se a purga já
+tiver levado a linha, o MED apaga o objecto que acabou de escrever.
+
+**O que não está provado.** A cifra em repouso do armazenamento é NÃO VERIFICADO ([`armazenamento.md`](armazenamento.md)), e o
+`tecnica/08` pede-a para conteúdo de conversas: verifica-se antes de ligar a flag em produção. O que a imagem mostra não se analisa:
+um documento de identidade ou uma terceira pessoa ficam guardados como qualquer outra. Não há tecto de imagens por contacto.
+
+**Antes de ligar em produção**, da revisão de privacidade de 2026-12-25 (o jurídico, a confirmar por parecer):
+
+1. **A purga tem de correr.** O `retencao-e-purga` está suspenso em `prod`. Sem ele, os 90 dias e o pedido de apagar não apagam nada.
+2. **A imagem tem de servir para alguma coisa.** Hoje ninguém a vê: nem o assistente, nem o colega no Chatwoot. Até ao KAM-402 ou à
+   imagem na passagem a uma pessoa, guardá-la 90 dias não tem finalidade.
+3. **A legenda fica na `agent_messages`**, como qualquer texto do cliente, e essa tabela não tem purga nem apagamento (KAM-098).
+4. O aviso ao cliente e o «Saber mais» não falam de imagens nem do prazo, e a pergunta antes de apagar os dados não as menciona.
+5. A cifra em repouso por provar, um tecto de imagens por contacto, e o antivírus do `tecnica/08` §4.2.
+6. A exportação ao titular não inclui as imagens nem o diz, e nenhum processo aplica ainda o `privacy.erasure_requested`.
+7. Uma retenção suspensa segue o contacto: se ele se fundir noutro, as imagens passam para o outro e deixam de estar retidas.
+8. O parecer do KAM-104: fundamento, prazo, documentos de identidade, terceiros, e se quem já aceitou tem de aceitar outra vez.
+
+## 13. Controlo de versões
 
 | Versão | Data | Alteração |
 |---|---|---|
 | 1.0 | 2026-10-21 | Criado pelo KAM-020. |
 | 1.1 | 2026-10-21 | **Depois da revisão adversarial, que trouxe vinte e nove achados.** O que esta versão corrige em prosa: «a análise de malware não consta de `tecnica/`» era **falso** (o `08` §4.2 tem antivírus e *parsers* sem privilégios para o MED); «a remoção de EXIF/GPS … registado nas dívidas» apontava para uma linha que não existia, e agora é a 64; e o §11 ganha quatro linhas do que **não** está feito e não estava declarado — a dedup por conteúdo, o antivírus, o limite antes de materializar, e a coluna de motivo. |
+| 1.2 | 2026-12-25 | KAM-384: a imagem de um cliente, com prazo, sem metadados e com apagamento (§12). |

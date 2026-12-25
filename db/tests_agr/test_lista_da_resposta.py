@@ -175,6 +175,14 @@ class TestOpcoesAbertas(resposta_do_agr.ComSaida):
         self.assertEqual(self._abertas(), ["falar_com_humano"])
         self.assertIsNone(self._abertas(prazo_s=0))
 
+    def test_a_resposta_a_uma_imagem_nao_tapa_a_lista(self) -> None:
+        """KAM-384: «o segundo», depois de uma foto, continua a ser o segundo da lista."""
+        self.emitir(chave="wamid.a:0", lista=LINHAS)
+        self._entregar("wamid.a:0")
+        self.emitir(chave="wamid.b:0", botoes=("img:procurar", "falar_com_humano"))
+        self._entregar("wamid.b:0")
+        self.assertEqual(self._abertas(), ["opt:SKU-100", "opt:SKU-200"])
+
     def test_uma_resposta_sem_opcoes_nao_apaga_as_de_antes(self) -> None:
         self.emitir(chave="wamid.a:0", lista=LINHAS)
         self._entregar("wamid.a:0")

@@ -360,7 +360,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM PUBLIC;  -- + trigger BEFORE U
 | Identificadores de contacto | BSUID, telefone (quando existe), `contact_hmac` | Postgres | Colunas sensíveis cifradas; HMAC | Duração da relação + prazo de prova |
 | Telemetria e dados de PME (NIF, alvará) | Logs, métricas, traces; contacto fiscal | Loki/Prometheus, Postgres | Repouso | Logs e traces 30 d; PME: relação + fiscal |
 | Conteúdo de conversa | Texto, transcrições, localização | Postgres, Chatwoot | Repouso | 90 dias após fecho (PME pode alargar com justificação) |
-| Áudio e fotos | Notas de voz, fotos de produto | STO | Repouso | Áudio ≤ 24 h após transcrição; fotos de produto: vida do catálogo |
+| Áudio e fotos | Notas de voz, fotos de produto, imagens de clientes (KAM-384, atrás de flag desligada) | STO | Repouso | Áudio ≤ 24 h após transcrição; fotos de produto: vida do catálogo; imagens de clientes: 90 dias (*proposta*) |
 | Encomendas e pagamentos | Itens, valor, referência | Postgres, `payment_events` | Repouso | Prazo fiscal (parâmetro; valor NÃO VERIFICADO) |
 | Consentimentos | Finalidade, versão, hora | Postgres | Repouso | Prova pelo prazo da relação + prescrição |
 
@@ -602,6 +602,7 @@ Os prazos são **propostas** de engenharia; os legais estão por confirmar (Art.
 |---|---|---|---|
 | Conteúdo de conversa (Postgres, Chatwoot) | 90 dias após fecho; PME pode alargar até 12 meses com justificação | Job `kamba_batch` com log de eliminação | Litígio/pedido legal |
 | Áudio | ≤ 24 h após transcrição (máx. 72 h) | TTL no STO + job | — |
+| Imagem enviada por um cliente (KAM-384) | 90 dias desde a recepção | `retain_until` + job | Litígio/pedido legal |
 | Transcrições/`assistant_queries` | Pseudonimizadas; 12 meses | Partição mensal; `DROP PARTITION` | Agregados anonimizados (Diferido) |
 | Consentimentos e `contract_evidence` | Relação + prazo de prova (a confirmar) | Job | — |
 | Encomendas e `payment_events` | `fiscal_retention_years` (sem valor até confirmação) | Separados do chat | Obrigação fiscal |

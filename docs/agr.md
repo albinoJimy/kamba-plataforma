@@ -1234,6 +1234,12 @@ nada que ler (`input_kind` `sem_texto`), e ele pede que se escreva. Com uma enco
 o texto diz para escrever «já paguei». Uma reacção ou um autocolante não têm resposta, e contam-se em
 `agr_turns_total{outcome="ignorado"}` (`tecnica/01` §5.4). Num lote com uma mensagem escrita, decide a escrita. Vale nas três verticais.
 Uma localização continua a servir de morada quando a entrega a espera (KAM-395); fora disso, o `ingest` dá-lhe o mesmo `sem_texto`.
+Uma imagem que o CHR guardou (KAM-384) traz o `asset_id`, que fica no estado só nesse turno: a resposta diz que a imagem chegou e que o
+assistente não a vê, com «Procurar produto» e «Falar com um colega». Com um pedido por pagar, diz que uma imagem não confirma o
+pagamento. Com legenda, o turno é de texto, e a legenda é a frase do cliente. Uma legenda que não pede nada («segue
+o comprovativo») tem a mesma resposta. Num lote só chega ao estado a referência da primeira imagem. As de um álbum chegam uma a uma,
+porque cada uma espera pela descarga: as que vêm até 10 s depois da resposta à anterior não têm outra (`INTERVALO_DO_ALBUM_S`,
+*proposta*), e contam-se como `ignorado`. A resposta à imagem não tapa a pergunta que estava no ecrã: «o segundo» ainda é da lista.
 A pergunta da entrega fica de pé mais um turno. Um «sim» a uma oferta anterior (falar com um colega, apagar os dados, cancelar) não:
 depois de uma imagem tem de se voltar a pedir.
 
@@ -2845,3 +2851,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
 | 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
+| 1.62 | 2026-12-25 | KAM-384 | §7-F: a imagem de um cliente que ficou guardada, a legenda como texto, e os dois botões |

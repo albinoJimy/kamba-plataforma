@@ -158,7 +158,9 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: que se volta (KAM-398). Um *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta.
 #: **1.20.2:** uma mensagem do cliente sem texto (uma imagem, um documento) toma a 2 e acaba no
 #: `ask_repeat`, em vez de repetir a frase do turno anterior (KAM-481); *patch*, sem no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.20.2"
+#: **1.20.3:** a imagem de um cliente que ficou guardada chega ao `asset_id` do estado, e o
+#: `ask_repeat` responde-lhe com o toque `img:procurar`, que toma a 17 (KAM-384); *patch*, idem.
+VERSAO_DO_GRAFO: Final = "1.20.3"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

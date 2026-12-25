@@ -2923,8 +2923,8 @@ MUTACOES = [
     # isolamento aqui e a politica `tenant_iso`, cuja mutacao esta declarada em
     # `tests_isolamento` e essa morre.
     ('media: a allowlist volta a correr no tipo anunciado', MED_PIPELINE,
-     '    const motivo = recusar(classe, contentType, bytes.byteLength, this.#limites);',
-     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, this.#limites);',
+     '    const motivo = recusar(classe, contentType, bytes.byteLength, limites);',
+     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, limites);',
      MEDIA),
     # **A ordem dos passos nao se muta por troca de linhas** — isso daria um
     # ficheiro que nem compila, e a prova por mutacao mediria o `tsc` e nao os
@@ -2949,8 +2949,21 @@ MUTACOES = [
      '    await this.#avisarAgr({',
      '    await Promise.resolve({', MEDIA),
     ('media: a retencao do audio passa a valer para tudo', MED_PIPELINE,
-     '      classe === "media_audio"\n        ? new Date(agora.getTime() + RETENCAO_DE_AUDIO_MS)\n        : null;',
+     '      classe === "media_audio"\n        ? new Date(agora.getTime() + RETENCAO_DE_AUDIO_MS)\n        : prazoDoCliente;',
      '      new Date(agora.getTime() + RETENCAO_DE_AUDIO_MS);', MEDIA),
+    # KAM-384, a imagem de um cliente:
+    # `guarda-se sem metadados, com noventa dias, na linha e no objecto`.
+    ('media: a imagem do cliente guarda-se com os metadados', MED_PIPELINE,
+     '      ({ bytes, contentType } = limpa);\n',
+     '', MEDIA),
+    # `**a imagem do cliente apagada durante a descarga nao ganha prazo outra vez**`.
+    ('media: a marcacao volta a alongar o prazo', MED_SQL,
+     '         retain_until = least(retain_until, $7)',
+     '         retain_until = $7', MEDIA),
+    # `o prazo e a chave ja estao na linha antes da descarga`.
+    ('media: a reserva da imagem do cliente nasce sem prazo', MED_PIPELINE,
+     '      doCliente ? chave : null,\n      prazoDoCliente,\n',
+     '      doCliente ? chave : null,\n      null,\n', MEDIA),
     ('media: a retencao do audio deixa de existir', MED_PIPELINE,
      'export const RETENCAO_DE_AUDIO_MS = 24 * 60 * 60 * 1000;',
      'export const RETENCAO_DE_AUDIO_MS = 100 * 365 * 24 * 60 * 60 * 1000;', MEDIA),
@@ -5624,8 +5637,23 @@ MUTACOES = [
      AGR_UNIT),
     # `test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe`.
     ('agr: uma imagem retira a pergunta da entrega', AG_VEN_ENVIO,
-     '        return {**_resposta_estatica(texto), **com_a_pergunta_de_pe(estado)}\n',
-     '        return _resposta_estatica(texto)\n',
+     '        return {**resposta, **com_a_pergunta_de_pe(estado)}\n',
+     '        return resposta\n',
+     AGR_UNIT),
+    # `test_a_legenda_e_o_texto_do_turno` (KAM-384).
+    ('agr: a legenda de uma imagem deixa de ser texto', AG_ESTADO,
+     '"text" if invocacao.message_id is not None else tipo_de_entrada(invocacao.type)',
+     'tipo_de_entrada(invocacao.type)',
+     AGR_UNIT),
+    # `test_sem_legenda_nao_repete_a_frase_antiga_e_oferece_dois_toques`.
+    ('agr: a imagem guardada volta a ter a resposta de quem nao a recebeu', AG_VEN_ENVIO,
+     '    if not estado.get("asset_id"):\n',
+     '    if True:\n',
+     AGR_UNIT),
+    # `test_da_uma_so_resposta_ate_o_cliente_dizer_outra_coisa`.
+    ('agr: um album volta a dar uma resposta por fotografia', AG_TURNO,
+     'INTERVALO_DO_ALBUM_S: Final = 10.0',
+     'INTERVALO_DO_ALBUM_S: Final = -1.0',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.

@@ -281,6 +281,8 @@ services:
       KAMBA_DEFINICOES_DA_LOJA: ligada
       # KAM-395: o pin do cliente junta-se a morada em recolha; a mesma flag do `com`.
       COM_MORADA_DE_ENTREGA: "1"
+      # KAM-384: a imagem do cliente guarda-se e a legenda le-se como texto. So em staging, para medir.
+      KAMBA_IMAGEM_DO_CLIENTE: ligada
       NODE_USE_ENV_PROXY: "1"
       KAMBA_ENV: staging
       KAMBA_FASE: piloto

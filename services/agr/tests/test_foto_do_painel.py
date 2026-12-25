@@ -183,11 +183,10 @@ class TestARota(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.corridas, [])
 
     async def test_uma_foto_de_cliente_nem_chega_a_admissao(self) -> None:
-        # O contrato recusa um `asset_id` fora da persona `dono` (400), antes da
-        # regra da credencial: um cliente nao cria rascunhos de catalogo.
+        # Um cliente nao cria rascunhos de catalogo: a credencial do painel so serve o dono.
+        # A imagem de um cliente (KAM-384) entra pelo CHR, com a credencial do *shim*.
         estado, _, resposta = await self.pedir(foto_do_painel(persona="cliente"), CREDENCIAL_DO_PAINEL)
-        self.assertEqual(estado, 400)
-        self.assertEqual(json.loads(resposta)["error_code"], "campo_invalido_asset_id")
+        self.assertEqual(estado, 401, resposta)
         self.assertEqual(self.corridas, [])
 
     async def test_o_shim_continua_a_passar_a_foto_do_whatsapp(self) -> None:

@@ -13,7 +13,7 @@ from ...escolhas import Opcao, Pergunta, traduzir
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...estado import ENTRADA_SEM_TEXTO
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import MAXIMO_DO_TEXTO_COM_BOTOES
+from ...saida import BOTAO_PROCURAR, MAXIMO_DO_TEXTO_COM_BOTOES
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...tls.levantamento import ROTULO_DO_CONTACTO
 from ...validador.render import BlocoInvalidoError, NomeComPrecoError, Oferta, renderizar
@@ -47,6 +47,8 @@ from .textos import (
     MSG_COOLDOWN,
     MSG_DIGA_O_QUE_PROCURA,
     MSG_FORA_DE_AMBITO,
+    MSG_IMAGEM_POR_PAGAR,
+    MSG_IMAGEM_RECEBIDA,
     MSG_NAO_ENTENDI,
     MSG_PAUSADA,
     MSG_REPETIR,
@@ -306,18 +308,34 @@ def unknown_reply(deps: Dependencias):
     return no
 
 
+def _resposta_a_imagem(estado: Mapping[str, Any]) -> tuple[str, tuple[str, ...]] | None:
+    """KAM-384. O que se diz de uma imagem guardada que nenhum passo usa, e os toques que leva.
+
+    `None` sem ela: uma imagem que nao ficou guardada tem os textos do KAM-481.
+    """
+    if not estado.get("asset_id"):
+        return None
+    por_pagar = estado.get("stage") == "awaiting_payment"
+    return MSG_IMAGEM_POR_PAGAR if por_pagar else MSG_IMAGEM_RECEBIDA, (BOTAO_PROCURAR, BOTAO_HUMANO)
+
+
 def ask_repeat(deps: Dependencias):
     """Linha 6 -> 34: a nota de voz que nao se percebeu (§10), ou o que nao traz texto."""
     from .entrega import com_a_pergunta_de_pe
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        botoes: tuple[str, ...] = ()
         if estado.get("input_kind") != ENTRADA_SEM_TEXTO:
             texto = MSG_REPETIR
+        elif da_imagem := _resposta_a_imagem(estado):
+            texto, botoes = da_imagem
         elif estado.get("stage") == "awaiting_payment":
             texto = MSG_SO_TEXTO_POR_PAGAR
         else:
             texto = MSG_SO_TEXTO
-        return {**_resposta_estatica(texto), **com_a_pergunta_de_pe(estado)}
+        resposta = _resposta_estatica(texto)
+        resposta["draft"]["botoes"] = botoes
+        return {**resposta, **com_a_pergunta_de_pe(estado)}
 
     return no
 
@@ -374,6 +392,10 @@ def safe_reply(deps: Dependencias):
             # KAM-358: «ola» recebia o fora de ambito com o botao de colega. So
             # na aresta 17 (o `intent` e do turno), e as guardas decidem primeiro.
             fora = TEXTOS_DA_JORNADA["boas_vindas"]
+        # KAM-384: uma legenda que nao pede nada («segue o comprovativo») fala da imagem.
+        da_imagem = _resposta_a_imagem(estado) if fora == MSG_FORA_DE_AMBITO else None
+        if da_imagem is not None:
+            fora = da_imagem[0]
         escolha = estado.get("escolha_do_turno") or {}
         a_repetir = escolha.get("repetir")
         pede_a_opcao = TEXTOS_DAS_ESCOLHAS[escolha.get("frase") or "qual_das_opcoes"]
@@ -385,6 +407,8 @@ def safe_reply(deps: Dependencias):
         texto = texto_seguro_da_guarda(estado, fora)
         resposta = _resposta_estatica(texto)
         resposta["draft"]["botoes"] = botoes_seguros_da_guarda(estado, texto)
+        if da_imagem is not None and texto == da_imagem[0]:
+            resposta["draft"]["botoes"] = da_imagem[1]
         if a_repetir and texto == pede_a_opcao:
             # KAM-458: as mesmas opcoes, com os mesmos ids. O toque volta a confirmar-se no no
             # que o recebe.

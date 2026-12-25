@@ -181,6 +181,8 @@ const VARIAVEL_DA_PORTA = "ENTRADA_PORT";
 const VARIAVEL_DO_HND = "KAMBA_HND_URL";
 /** KAM-395: guarda o pin do cliente na morada de entrega em recolha. A mesma do COM. */
 const BANDEIRA_DA_MORADA = "COM_MORADA_DE_ENTREGA";
+/** KAM-384: `ligada` guarda a imagem do cliente e lê a legenda como texto. O AGR desta versão instala-se antes. */
+const VARIAVEL_DA_IMAGEM_DO_CLIENTE = "KAMBA_IMAGEM_DO_CLIENTE";
 /** A credencial que o HND aceita so no `POST /internal/handoff` (decisao «3A», KAM-333). */
 const SEGREDO_DO_HND = "hnd_internal_token";
 /** O tecto do pedido ao HND: o pior caso dele, três chamadas de 2,5 s. */
@@ -443,9 +445,16 @@ export function cargaDoEspelho(entrega: EntregaAoDono): Readonly<Record<string, 
     conversation_id: entrega.conversationId,
     wamid: entrega.wamid,
     wa_type: entrega.mensagem.waType,
-    texto: entrega.mensagem.texto ?? `[${entrega.mensagem.waType}]`,
+    texto: textoDoEspelho(entrega.mensagem),
     criado_em: new Date().toISOString(),
   };
+}
+
+/** Uma imagem com legenda (KAM-384) leva as duas coisas, para o colega saber que havia imagem. */
+function textoDoEspelho(mensagem: { readonly waType: string; readonly texto: string | null }): string {
+  const tipo = `[${mensagem.waType}]`;
+  if (mensagem.texto === null) return tipo;
+  return mensagem.waType === "image" ? `${tipo} ${mensagem.texto}` : mensagem.texto;
 }
 
 /**
@@ -768,6 +777,7 @@ export function recepcaoDeMidia(o: PortasDaMidia): RecepcaoDeMidia {
       midia: new ClienteDeMidiaDaGraph({
         token: tokenDaConversa({ cofre: o.cofre, bd, conversationId: pedido.conversationId }),
         ...(o.buscar === undefined ? {} : { buscar: o.buscar }),
+        ...(pedido.doCliente === true ? { esperaMaximaMs: ESPERA_DA_IMAGEM_DO_CLIENTE_MS } : {}),
       }),
       avisarAgr: async () => {},
       metricas,
@@ -776,6 +786,9 @@ export function recepcaoDeMidia(o: PortasDaMidia): RecepcaoDeMidia {
     return await med.receber(pedido);
   };
 }
+
+/** Cada pedido à Graph pela imagem de um cliente, em ms (***proposta***): a fila de entrada espera por ele. */
+export const ESPERA_DA_IMAGEM_DO_CLIENTE_MS = 5_000;
 
 export interface ArranqueDaMidia {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -1147,6 +1160,8 @@ async function principal(): Promise<void> {
     // nenhuma ligacao a mao fora de uma transacao com contexto.
     comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
     ...(midia === undefined ? {} : { midia }),
+    // KAM-384: a imagem do cliente guarda-se, e a legenda dela lê-se como texto.
+    imagemDoCliente: process.env[VARIAVEL_DA_IMAGEM_DO_CLIENTE]?.trim() === "ligada",
     // KAM-395: o pin do cliente entra, cifrado, na morada que se esta a recolher.
     ...(process.env[BANDEIRA_DA_MORADA]?.trim() === "1"
       ? {

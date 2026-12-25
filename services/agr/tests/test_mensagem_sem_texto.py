@@ -20,11 +20,17 @@ from kamba_agr.contexto import ler_invocacao
 from kamba_agr.estado import ENTRADA_SEM_TEXTO
 from kamba_agr.mensagens import MensagemLida
 from kamba_agr.metricas import METRICA_TURNOS, METRICAS
+from kamba_agr.saida import BOTAO_PROCURAR
 from kamba_agr.turno import sem_nada_que_ler
 from kamba_agr.verticais.dono import nos as nos_do_dono
 from kamba_agr.verticais.servicos import nos as nos_dos_servicos
+from kamba_agr.verticais.vendedor.encaminhadores import r_intent
 from kamba_agr.verticais.vendedor.pagamento import declarou_pagamento
 from kamba_agr.verticais.vendedor.textos import (
+    BOTAO_HUMANO,
+    MSG_DIGA_O_QUE_PROCURA,
+    MSG_IMAGEM_POR_PAGAR,
+    MSG_IMAGEM_RECEBIDA,
     MSG_SO_TEXTO,
     MSG_SO_TEXTO_POR_PAGAR,
     TEXTOS_DA_ENTREGA,
@@ -112,6 +118,119 @@ class TestOCarrinhoNaoCresce(_ComVariasLinhas, _ComExecutor):
                 self.assertEqual(self.no_carrinho(), {CAMISA: 1})
 
 
+class TestAImagemGuardada(_ComVariasLinhas, _ComExecutor):
+    """KAM-384: a imagem que o CHR guardou chega com `asset_id`, e com a legenda por `message_id`."""
+
+    def imagem(self, legenda: str | None = None) -> str:
+        asset = str(uuid.uuid4())
+        mid = str(uuid.uuid4()) if legenda else None
+        extra = {"message_id": mid} if mid else {}
+        self.correr(
+            self.conversa.grafo, _invocacao("image", asset_id=asset, **extra), textos={mid: legenda} if mid else None
+        )
+        return asset
+
+    def estado(self) -> dict[str, Any]:
+        c = self.conversa
+        return dict(asyncio.run(c.grafo.aget_state(c.config)).values)
+
+    def test_sem_legenda_nao_repete_a_frase_antiga_e_oferece_dois_toques(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        asset = self.imagem()
+        self.assertEqual(self.texto, MSG_IMAGEM_RECEBIDA)
+        self.assertEqual(self.botoes, (BOTAO_PROCURAR, BOTAO_HUMANO))
+        self.assertEqual(self.linhas(self.estado()), {CAMISA: 1})
+        self.assertEqual(self.estado()["asset_id"], asset)
+
+    def test_a_legenda_e_o_texto_do_turno(self) -> None:
+        self.imagem("quero comprar uma camisa azul")
+        self.assertEqual(self.linhas(self.estado()), {CAMISA: 1})
+        self.assertNotIn(BOTAO_PROCURAR, self.botoes)
+
+    def test_a_referencia_e_so_deste_turno(self) -> None:
+        self.assertEqual(self.imagem("quero comprar uma camisa azul"), self.estado()["asset_id"])
+        self.diz("mais duas")
+        self.assertIsNone(self.estado()["asset_id"])
+
+    def test_procurar_produto_pergunta_o_que_e_e_nao_mexe_no_carrinho(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        self.imagem()
+        self.toca(BOTAO_PROCURAR)
+        self.assertEqual(self.texto, MSG_DIGA_O_QUE_PROCURA)
+        self.assertEqual(self.linhas(self.estado()), {CAMISA: 1})
+
+    def test_o_colega_por_toque(self) -> None:
+        self.imagem()
+        self.correr(self.conversa.grafo, _invocacao("interactive", botao=BOTAO_HUMANO))
+        self.assertIsNotNone(self.estado().get("handoff"))
+
+    def test_com_um_pedido_por_pagar_a_imagem_nao_e_prova_de_nada(self) -> None:
+        self.diz("quero comprar uma camisa azul")
+        self.toca(self.opcao("Confirmar"))
+        antes = len(self.com.pedidos)
+        self.imagem()
+        self.assertEqual(self.texto, MSG_IMAGEM_POR_PAGAR)
+        self.assertEqual(self.botoes, (BOTAO_PROCURAR, BOTAO_HUMANO))
+        self.assertEqual(self.com.pedidos[antes:], [], "nem o COM nem o PAY ouvem falar dela")
+
+
+    def test_uma_legenda_que_nao_pede_nada_com_um_pedido_por_pagar_fala_da_imagem(self) -> None:
+        for legenda in ("segue o comprovativo", "aqui está"):
+            with self.subTest(legenda=legenda):
+                self.setUp()
+                self.diz("quero comprar uma camisa azul")
+                self.toca(self.opcao("Confirmar"))
+                antes = len(self.com.pedidos)
+                self.imagem(legenda)
+                self.assertEqual(self.texto, MSG_IMAGEM_POR_PAGAR)
+                self.assertEqual(self.botoes, (BOTAO_PROCURAR, BOTAO_HUMANO))
+                self.assertEqual(self.com.pedidos[antes:], [])
+
+    def test_procurar_produto_serve_com_o_modelo_em_baixo(self) -> None:
+        estado = {"intent": "outro", "degradado": True, "botao": BOTAO_PROCURAR, "input_kind": "interactive"}
+        self.assertNotEqual(r_intent(estado), "menu")
+
+
+class TestUmAlbum(_ComExecutor):
+    """KAM-384: cada fotografia espera pela descarga, e chega ao AGR depois de a anterior ter resposta."""
+
+    def respostas(self, *passos: tuple[float, Any]) -> list[str]:
+        relogio = [0.0]
+        exec_, _, _ = executor(grafo=GrafoEspia(), tectos=Tectos(coalescencia_ms=0))
+        exec_._agora = lambda: relogio[0]
+
+        async def ler(_invocacao: Any) -> MensagemLida:
+            return MensagemLida(texto="quero uma camisa", canal="whatsapp")
+
+        exec_._ler_mensagem = ler
+
+        async def todas() -> list[str]:
+            vistos = []
+            for espera, invocacao in passos:
+                relogio[0] += espera
+                vistos.append((await exec_.correr(invocacao)).desfecho)
+            return vistos
+
+        return asyncio.run(todas())
+
+    def foto(self) -> Any:
+        return _invocacao("image", asset_id=str(uuid.uuid4()))
+
+    def test_da_uma_so_resposta_ate_o_cliente_dizer_outra_coisa(self) -> None:
+        texto = _invocacao("text", message_id=str(uuid.uuid4()))
+        self.assertEqual(
+            self.respostas(
+                (0, self.foto()), (8, self.foto()), (8, self.foto()), (1, texto), (1, self.foto()), (11, self.foto())
+            ),
+            ["executado", "ignorado", "ignorado", "executado", "executado", "executado"],
+        )
+
+    def test_uma_que_nao_se_guardou_tem_a_sua_resposta(self) -> None:
+        self.assertEqual(
+            self.respostas((0, self.foto()), (1, _invocacao("image"))), ["executado", "executado"]
+        )
+
+
 class TestAEntrega(_ComEntrega, _ComExecutor):
     """KAM-395: o assistente pede a localizacao, e o que vier a meio nao lhe retira a pergunta."""
 
@@ -179,6 +298,24 @@ class TestOQueEntraNoGrafo(_ComExecutor):
                     self.assertEqual(
                         self.vistos(*lote, textos={mid: "duas"}), [("text", escrita.turn_id, ["duas"])]
                     )
+
+    def test_a_legenda_vai_como_texto_e_a_imagem_junta_se_ao_texto_que_veio_com_ela(self) -> None:
+        mid, asset = str(uuid.uuid4()), str(uuid.uuid4())
+        com_legenda = _invocacao("image", asset_id=asset, message_id=mid)
+        textos = {mid: "tem este em azul?"}
+        self.assertEqual(self.vistos(com_legenda, textos=textos), [("text", com_legenda.turn_id, [textos[mid]])])
+        muda, escrita = _invocacao("image", asset_id=asset), _invocacao("text", message_id=mid)
+        for lote in ([muda, escrita], [escrita, muda]):
+            with self.subTest(primeiro=lote[0].type):
+                assets: list[Any] = []
+
+                class Espia(GrafoEspia):
+                    async def ainvoke(self, estado: Any, config: Any) -> Any:
+                        assets.append((estado["input_kind"], estado["asset_id"]))
+                        return await super().ainvoke(estado, config)
+
+                self.correr(Espia(), *lote, textos=textos)
+                self.assertEqual(assets, [("text", asset)])
 
     def test_um_texto_atras_de_uma_nota_de_voz_nao_se_perde(self) -> None:
         mid = str(uuid.uuid4())

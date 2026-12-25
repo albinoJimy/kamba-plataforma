@@ -647,8 +647,8 @@ export class Identidade {
   /**
    * Apaga um contacto a pedido do titular (*crypto-shredding*). Idempotente.
    *
-   * Apaga os endpoints e os dados que o cliente deu, destrói as DEK e o HMAC do
-   * telefone, e data o apagamento. O `contact_id` fica — as encomendas e o *ledger* referem-no — mas
+   * Apaga os endpoints e os dados que o cliente deu, acaba o prazo das imagens
+   * dele, destrói as DEK e o HMAC do telefone, e data o apagamento. O `contact_id` fica — as encomendas e o *ledger* referem-no — mas
    * deixa de ser alguém: nada o liga a um BSUID ou a um número, e o mesmo BSUID
    * volta a resolver para um contacto **novo**.
    *
@@ -665,6 +665,9 @@ export class Identidade {
     const resultado = await this.#comRepeticao(() =>
       comTenant(cliente, tenant, async () => {
         const alvo = await this.#trancarVivo(cliente, tenant, pedido);
+        // KAM-384: antes da saída de baixo. Uma imagem que estava a entrar quando se apagou o
+        // contacto fica com o prazo inteiro, e repetir o apagamento tem de a apanhar.
+        await executar(cliente, SQL.LARGAR_MIDIA, [tenant, alvo.id]);
         if (alvo.erasedAt !== null) {
           return {
             contactId: alvo.id,
@@ -1477,6 +1480,8 @@ export class Identidade {
     await executar(cliente, SQL.MOVER_DETALHES, [tenant, sai.id, fica.id]);
     await executar(cliente, SQL.LARGAR_MORADA_POR_USAR, [tenant, sai.id]);
     await executar(cliente, SQL.MOVER_MORADAS, [tenant, sai.id, fica.id]);
+    // KAM-384: um apagamento só segue o contacto que fica, e as imagens têm de ir com ele.
+    await executar(cliente, SQL.MOVER_MIDIA, [tenant, sai.id, fica.id]);
     // KAM-208: o absorvido deixa de ter número; o pseudónimo de quem fica
     // escreve-se no fim do `#resolver`, que é onde o telefone passa a ser dele.
     await executar(cliente, SQL.APAGAR_PSEUDONIMO_SEM_TENANT, [tenant, sai.id]);

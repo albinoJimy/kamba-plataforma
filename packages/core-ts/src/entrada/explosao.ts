@@ -190,6 +190,13 @@ export interface EventoDeEntrada {
    */
   readonly mimeAnunciado?: string;
   /**
+   * O `image.caption` de uma `message` de `waType` `image` (KAM-384), com a limpeza e o corte
+   * do `texto`. Fica à parte dele porque só a do **cliente** é o texto do turno, e aqui ainda
+   * não se sabe quem escreve: é o CHR que decide. Como o `texto`, **nunca** vai ao registo, à
+   * quarentena nem a uma métrica. **Ausente** em tudo o resto.
+   */
+  readonly legenda?: string;
+  /**
    * O sítio de uma `message` de `waType` `location` (KAM-395), só com as duas coordenadas
    * e só dentro de Angola (`pinValido`). O nome e a morada que a Meta às vezes junta não
    * se leem. Como o `texto`, **nunca** vai ao registo, à quarentena, a uma métrica nem ao
@@ -304,8 +311,16 @@ export function resumoCanonico(...partes: readonly unknown[]): string {
  * pontos de código — e não unidades UTF-16, que contavam um emoji por dois.
  */
 function textoDaMensagem(mensagem: Record<string, unknown>): string | null {
-  if (mensagem.type !== "text") return null;
-  const corpo = objecto(mensagem.text)?.body;
+  return mensagem.type === "text" ? textoLimpo(objecto(mensagem.text)?.body) : null;
+}
+
+/** O `image.caption` de uma mensagem `image`, ou `null` (KAM-384). O tipo é que manda. */
+function legendaDaImagem(mensagem: Record<string, unknown>): string | null {
+  return mensagem.type === "image" ? textoLimpo(objecto(mensagem.image)?.caption) : null;
+}
+
+/** O que o cliente escreveu, limpo e cortado como o `textoDaMensagem` diz; `null` se ficar vazio. */
+function textoLimpo(corpo: unknown): string | null {
   if (typeof corpo !== "string") return null;
   const pontos = Array.from(corpo.replaceAll("\u0000", "").trim());
   if (pontos.length === 0) return null;
@@ -577,6 +592,7 @@ function explodirMensagens(
     const botao = botaoDaResposta(mensagem);
     const corpo = textoDaMensagem(mensagem);
     const midia = midiaDaImagem(mensagem);
+    const legenda = legendaDaImagem(mensagem);
     const pin = pinDaLocalizacao(mensagem);
     // KAM-202: só um texto, e só a palavra do teste. O corpo compara-se aqui, e
     // o sinal é só o booleano.
@@ -600,6 +616,7 @@ function explodirMensagens(
       ...(corpo === null ? {} : { texto: corpo }),
       ...(midia === null ? {} : { mediaId: midia.mediaId }),
       ...(midia?.mimeAnunciado == null ? {} : { mimeAnunciado: midia.mimeAnunciado }),
+      ...(legenda === null ? {} : { legenda }),
       ...(pin === null ? {} : { pin }),
       ...(eTeste ? { eTeste: true as const } : {}),
       ...(hora === null ? {} : { hora }),
