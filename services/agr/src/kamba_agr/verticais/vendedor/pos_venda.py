@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
+from ...encomenda_expirada import EXPIRADA
 from ...tls.erros import NOT_FOUND, VALIDATION_ERROR
 from ...validador.render import PREFIXO_DE_PAGO
 from .apoio import (
@@ -142,7 +143,18 @@ def order_status(deps: Dependencias):
         # numero).
         as_cegas = abertas is None and prefixo == PREFIXO_DE_PAGO and deps.paguei_escolhe_o_pedido
         if encomenda is None and not as_cegas:
-            return await _pela_referencia(estado, numero)
+            consultada = await _pela_referencia(estado, numero)
+            dados = (consultada.get("draft") or {}).get("dados") or {}
+            if (
+                prefixo != PREFIXO_DE_PAGO
+                or dados.get("estado") != EXPIRADA
+                or "declarar_pagamento" not in tuple(deps.tools_permitidas)
+            ):
+                return consultada
+            # KAM-403: e deste contacto, porque a consulta o deu, e expirou. Quem pagou ouve que o
+            # prazo passou e fala com um colega, em vez de um «Refazer pedido».
+            tardio = await _declarar_pagamento(deps, estado, "", so_o_pedido=True, tocado=numero)
+            return consultada if tardio is None else tardio
         if prefixo == PREFIXO_DE_PAGO and "declarar_pagamento" in tuple(deps.tools_permitidas):
             declarado = await _declarar_pagamento(
                 deps, estado, "", so_o_pedido=True, tocado=numero

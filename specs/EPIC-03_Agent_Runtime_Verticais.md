@@ -105,6 +105,9 @@ Concretiza ADR-002, ADR-005, ADR-007, ADR-009, ADR-010, ADR-012, ADR-013 e ADR-0
 | [KAM-475](tickets/KAM-475.md) | Um aviso ao cliente que nasce com a conversa entregue a uma pessoa ou em pausa deixa de se perder | fix | M | P1 | KAM-406 |
 | [KAM-477](tickets/KAM-477.md) | Vários pedidos que expiram dão um só aviso ao cliente, e nenhum sai de noite | fix | S | P1 | KAM-475 |
 | [KAM-478](tickets/KAM-478.md) | Um aviso a um cliente sem conversa fica à vista da loja, em vez de acabar na fila de mortos | fix | S | P2 | KAM-475 |
+| [KAM-480](tickets/KAM-480.md) | Os textos aprovados a 25 de Dezembro ficam iguais no código | fix | S | P1 | KAM-471 |
+| [KAM-481](tickets/KAM-481.md) | Uma mensagem sem texto do cliente não repete a última frase escrita | fix | S | P1 | KAM-392 |
+| [KAM-482](tickets/KAM-482.md) | Um pedido continua a ser do cliente depois de a ficha dele se fundir com outra | fix | M | P2 | KAM-475 |
 
 ---
 
@@ -8084,6 +8087,7 @@ A oferta viva leva o `media_ref` da imagem do produto do catálogo (`media://{as
 - [ ] O caminho `compose` → `send` liga o `Renderizacao.media` do KAM-357 à inserção na `agent_replies`, e degrada a só-texto quando o `media_ref` é nulo.
 - [ ] A imagem-por-URL à Meta (se for a via) passa pelo *gate* de destino (ADR-008); o destino e a finalidade ficam registados e a `security-review` corre sobre o egress.
 - [ ] *Golden* do Vendedor com oferta com e sem imagem, ponta a ponta até ao *Outbound*; a suite do AGR, a do `core-ts` e o contrato do `db/tests_produtos` passam.
+- [ ] Com os botões do artigo ligados (`KAMBA_FICHA_DO_PRODUTO`), a imagem vai no cabeçalho dessa mensagem de botões («Comprar», «Ver detalhes», «Outro produto»). Uma lista não aceita imagem. Transferido do KAM-388, critério 7.
 
 ### Detalhes Técnicos
 

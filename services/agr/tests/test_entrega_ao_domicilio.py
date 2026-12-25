@@ -1101,6 +1101,48 @@ class TestTextos(unittest.TestCase):
             self.assertEqual(entrega.toque_na_entrega(botao), botao)
 
 
+class ComDasEntregasEOsMeios(ComDasEntregas):
+    """O COM que diz tambem os meios, como o verdadeiro faz com as duas flags."""
+
+    meios: tuple[str, ...] | None = None
+
+    def _propor(self, rota: str, corpo: dict[str, Any]) -> RespostaDoCom:
+        resposta = super()._propor(rota, corpo)
+        if self.meios is not None and corpo.get("com_meios") is True and resposta.estado == 200:
+            resposta.corpo["valor"]["meios"] = list(self.meios)
+        return resposta
+
+
+class TestDesistirDoPedido(ComEntrega):
+    """KAM-480. So a entrega que se paga em numerario pede que se avise a loja."""
+
+    COM = ComDasEntregasEOsMeios
+    PORTAS = {**ComEntrega.PORTAS, "revisao": True, "meios": True}
+
+    def test_so_o_numerario_a_porta_pede_que_se_avise_a_loja(self) -> None:
+        custa, nao_custa = DA_REVISAO["desistir_na_entrega"], DA_REVISAO["desistir"]
+        for em_casa, meios, dita, calada in (
+            (True, ("numerario_entrega",), custa, nao_custa),
+            (True, ("transferencia", "numerario_entrega"), custa, nao_custa),
+            (True, ("transferencia",), nao_custa, custa),
+            (False, ("numerario_loja",), nao_custa, custa),
+            (False, ("transferencia",), nao_custa, custa),
+            # O COM de hoje nao oferece este meio a quem levanta; se o oferecer, nao ha entrega a avisar.
+            (False, ("transferencia", "numerario_entrega"), nao_custa, custa),
+        ):
+            with self.subTest(em_casa=em_casa, meios=meios):
+                self.setUp()
+                self.com.meios = meios
+                if em_casa:
+                    self.ate_a_referencia()
+                    self.diz(MORADA)
+                else:
+                    self.comprar()
+                    self.toca(LEVANTAR)
+                self.assertIn(dita, self.texto)
+                self.assertNotIn(calada, self.texto)
+
+
 class TestComARevisao(ComEntrega):
     """KAM-398 e KAM-395 no mesmo resumo: cada coisa diz-se uma vez, e muda-se no «Alterar»."""
 

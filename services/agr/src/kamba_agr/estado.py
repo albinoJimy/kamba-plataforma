@@ -73,6 +73,11 @@ ESTAGIO_INICIAL: Final = "browsing"
 #: distingue, e o mapeamento de um para o outro e do `ingest` (KAM-031).
 TIPOS_DE_ENTRADA: Final = ("text", "audio", "interactive", "location", "image")
 
+#: O `input_kind` de um turno em que nenhuma mensagem trouxe o que ler: uma imagem do cliente,
+#: um documento, uma localizacao. Poe-no o `turno.py`, que e quem sabe se houve texto. Sem ele
+#: os nos liam na janela a ultima frase escrita, e obedeciam-lhe outra vez.
+ENTRADA_SEM_TEXTO: Final = "sem_texto"
+
 #: Com que `input_kind` nasce um turno cujo `type` nao casa nenhum dos cinco.
 #: O `ingest` do KAM-031 refina; aqui so nao se perde o turno por causa disso.
 TIPO_DE_ENTRADA_POR_OMISSAO: Final = "text"

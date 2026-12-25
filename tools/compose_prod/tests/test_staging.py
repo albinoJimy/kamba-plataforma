@@ -122,15 +122,31 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
         self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_FICHA_DO_PRODUTO"), "ligada")
 
+    def test_a_flag_dos_avisos_ao_dono_e_a_mesma_no_agr_e_no_painel(self):
+        """KAM-434: so no AGR, o dono nao ve o que ficou por dar; so no painel, a pagina nada tem a dizer."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_AVISOS_AO_DONO") for n in ("agr", "onboarding-web")}
+        self.assertEqual(flags, dict.fromkeys(("agr", "onboarding-web"), "ligada"))
+
+    def test_a_dos_incompletos_liga_se_nos_dois_com_a_do_numerario(self):
+        """KAM-403: so no `agr`, o silencio da loja nunca chega ao cliente; so no `pay`, chega um aviso mudo."""
+        for servico in ("agr", "pay"):
+            ambiente = arranque.ambiente_de(COMPOSE, servico)
+            self.assertEqual(
+                (ambiente.get("KAMBA_PAGAMENTOS_INCOMPLETOS"), ambiente.get("KAMBA_NUMERARIO")), ("ligada", "ligada")
+            )
+
     def test_a_flag_da_revisao_e_a_mesma_nos_tres_servicos(self):
         """KAM-398: so no AGR, o resumo cala o prazo; so no painel, o dono grava um prazo que nao vale."""
         servicos = [arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")]
         self.assertEqual([a.get("KAMBA_REVISAO_DA_ENCOMENDA") for a in servicos], ["ligada"] * 3)
 
-    def test_a_segunda_pessoa_liga_se_nos_dois_servicos(self):
+    def test_a_segunda_pessoa_liga_se_nos_quatro_servicos(self):
         """KAM-433: so no `com`, vende-se o que ninguem consegue confirmar; so no `agr`, a loja sem ela prende o pago."""
         self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_SEGUNDA_PESSOA"), "ligada")
         self.assertEqual(arranque.ambiente_de(COMPOSE, "com").get("COM_SEGUNDA_PESSOA"), "1")
+        # Sem ela no painel, a loja nao tem onde registar quem confirma.
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "onboarding-web").get("COM_SEGUNDA_PESSOA"), "1")
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "onboarding-lote").get("COM_SEGUNDA_PESSOA"), "1")
 
     def test_as_flags_do_carrinho_guardado_sao_as_mesmas_em_quem_as_le(self):
         """KAM-393: o AGR sem o COM le uma rota que nao existe, e o COM sem o *job* marca e nao envia."""
@@ -223,7 +239,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 71)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 75)  # KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

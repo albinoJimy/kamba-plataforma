@@ -336,7 +336,7 @@ class TestLigacaoQueMorreuParada(unittest.IsolatedAsyncioTestCase):
 
         for classe, metodo, argumentos in (
             (TrancaDeConversas, "_sincrono", ("SELECT 1", "a:b")),
-            (LeitorDeConversas, "_ler_sincrono", ("t", "c")),
+            (LeitorDeConversas, "_ler_sincrono", (lambda *_: None, "t", "c")),
             (Retomador, "_sincrono", ("SELECT 1", (), "t")),
             (Decisor, "_sincrono", ("SELECT 1", (), "t")),
             (Substituidor, "_sincrono", ("t", "a:b")),

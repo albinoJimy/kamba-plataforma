@@ -82,6 +82,9 @@ LOJAS = _consulta("SQL_LOJAS_A_RECONCILIAR", RECONCILIACAO)
 APPEND = _consulta("SQL_APPEND_PAYMENT_EVENT", HOOKS)
 VENCIDAS = _consulta("SQL_COBRANCAS_VENCIDAS")
 MANUAIS_VENCIDAS = _consulta("SQL_COBRANCAS_MANUAIS_VENCIDAS")
+POR_RESPONDER = _consulta("SQL_DECLARACOES_POR_RESPONDER")
+SEM_RESPOSTA = _consulta("SQL_CONFIRMACAO_SEM_RESPOSTA")
+COM_RECEBIDO = _consulta("SQL_COBRANCA_COM_RECEBIDO")
 PAGAVEIS = _consulta("SQL_COBRANCAS_PAGAVEIS")
 ESTADO_DA_COBRANCA = _consulta("SQL_ESTADO_DA_COBRANCA")
 #: KAM-343: o `payment.reference_failed` de uma recusa definitiva, pelo papel do servico.
@@ -315,7 +318,8 @@ class TestCadeias(ComServicoPay):
         self.assertEqual(declaradas, exportadas)
         exercitadas = {c.nome for c in (ENCOMENDA, CONTA_DA_LOJA, TECTO, DA_ENCOMENDA, POR_ID, INSERIR,
                                         POR_REFERENCIA, JA_REGISTADO, SEGREDOS, VENCIDAS, ESTADO_DA_COBRANCA,
-                                        PAGAVEIS, TECTO_MANUAL, EMITIR_RECUSA, MANUAIS_VENCIDAS)}
+                                        PAGAVEIS, TECTO_MANUAL, EMITIR_RECUSA, MANUAIS_VENCIDAS,
+                                        POR_RESPONDER, SEM_RESPOSTA, COM_RECEBIDO)}
         self.assertEqual(exercitadas, exportadas)
 
 
@@ -456,6 +460,29 @@ class TestExpiracaoDaContaManual(ComServicoPay):
             (declaracao,),
         )
         self.assertEqual(self.vencidas(), set(self.por_metodo.values()))
+
+    def test_a_declarada_sem_resposta_volta_e_ainda_tem_um_dia(self) -> None:
+        """KAM-403: volta a por pagar uma vez, e a fase que isso grava adia a expiracao."""
+        por_responder = lambda: [str(l[0]) for l in self.correr(POR_RESPONDER, self.tenant, "manual", 100)]  # noqa: E731
+        self.semente.execute(
+            "INSERT INTO platform.manual_confirmations (tenant_id, charge_id, fase, actor_contact_id, "
+            "canal_msg_id, criado_at) SELECT c.tenant_id, c.id, 'declaracao_cliente', o.contact_id, "
+            "'wamid.paguei', now() - interval '23 hours' FROM platform.payment_charges c "
+            "JOIN platform.orders_mirror o ON o.id = c.order_id WHERE c.id = %s RETURNING id",
+            (self.declarada,),
+        )
+        (declaracao,) = self.semente.fetchone()
+        self.assertEqual(por_responder(), [])
+        self.semente.execute(
+            "UPDATE platform.manual_confirmations SET criado_at = now() - interval '25 hours' WHERE id = %s",
+            (declaracao,),
+        )
+        self.assertEqual(por_responder(), [self.declarada])
+        self.assertEqual([list(l) for l in self.correr(SEM_RESPOSTA, self.declarada)], [[True]])
+        self.assertEqual(por_responder(), [])
+        self.assertEqual([list(l) for l in self.correr(SEM_RESPOSTA, self.declarada)], [[False]])
+        self.assertNotIn(self.declarada, self.vencidas())
+        self.assertEqual([list(l) for l in self.correr(COM_RECEBIDO, self.declarada)], [[False]])
 
 
 class TestLojaSoComContaSuspensa(ComServicoPay):

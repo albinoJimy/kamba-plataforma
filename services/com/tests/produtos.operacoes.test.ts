@@ -727,6 +727,24 @@ test("criterio 5: acima do limiar o stock.low nao sai", async () => {
   assert.deepEqual(visto.eventos, [TIPO_STOCK_ADJUSTED]);
 });
 
+test("KAM-434: com unidades reservadas, o limiar mede o que sobra para vender", async () => {
+  const { cliente, visto } = base({
+    oferta: {
+      sku: SKU, nome: "Arroz 5 kg", preco_tipo: "fixo", preco_minor: "1250000", currency: "AOA",
+      stock_modo: "garantido", stock_quantidade: "9", stock_reservada: "4", estado: "publicado",
+    },
+  });
+  const comStock: ClienteSql = {
+    query: async (sql, parametros) =>
+      sql.includes("stock_declarar") ? { rows: [{ ok: true }] } : cliente.query(sql, parametros),
+  };
+  const resultado = await comRegisto({ ...deps(comStock), stockDoDono: true }, ctx(), (r) =>
+    ajustarStock(r, { sku: SKU, qty: 6, motivo: "ajuste_do_dono" }),
+  );
+  assert.equal(resultado.tipo, "ok");
+  assert.deepEqual(visto.eventos, [TIPO_STOCK_ADJUSTED, TIPO_STOCK_LOW]);
+});
+
 test("criterio 5: um ajuste sobre uma oferta que nao existe nao audita nem emite", async () => {
   const { cliente, visto } = base({ oferta: null });
   const resultado = await comRegisto(deps(cliente), ctx(), (r) =>

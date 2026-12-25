@@ -39,13 +39,13 @@ _POR_PAGAR: Final = ("aguarda_pagamento", "pendente_confirmacao")
 MOTIVO_DA_FALTA: Final = "artigo_em_falta"
 COLEGA: Final = "falar_com_humano"
 
-#: *Proposta*, por aprovar pelo fundador antes de ligar a `COM_PREPARACAO` em producao.
+#: Aprovados pelo fundador a 2026-12-25 (KAM-480).
 TEXTOS_DA_PREPARACAO: Final = {
     "a_ser_preparado": (
         "O seu pedido está a ser preparado. Pode perguntar por ele aqui quando quiser."
     ),
     "em_preparacao": "O seu pedido está a ser preparado.",
-    "pronto": "O seu pedido está pronto. Se tiver dúvidas, pode falar com um colega da loja.",
+    "pronto": "O seu pedido está pronto. Pode também falar com um colega da loja.",
     "pronto_para_levantar": "O seu pedido está pronto para levantar.",
     "pronto_sem_ponto": (
         "O seu pedido está pronto para levantar. Para saber onde e quando, fale com um colega da loja."
@@ -56,24 +56,22 @@ TEXTOS_DA_PREPARACAO: Final = {
     "falta": "Ao preparar o seu pedido, a loja viu que falta isto:",
     "falta_escolher": "Como prefere fazer?",
     "falta_colega": "Vou passar a conversa a um colega da loja, que resolve isto consigo aqui.",
-    "falta_em_curso": "A loja ainda está a resolver isto. Se quiser, fale com um colega.",
+    "falta_em_curso": "A loja ainda está a resolver isto. Pode também falar com um colega da loja.",
     "segue_sem_ele": (
-        "Fica combinado: o seu pedido segue sem o que falta. A diferença trata-se com a loja; "
-        "para isso, pode falar com um colega."
+        "Fica combinado: o seu pedido segue sem o que falta. A diferença trata-se com a loja. Pode "
+        "também falar com um colega da loja."
     ),
     "reembolso_pedido": (
-        "O seu pedido de reembolso ficou registado, e é a loja que decide. Para falar já com "
-        "alguém, toque em falar com um colega."
+        "O seu pedido de reembolso ficou registado, e é a loja que decide. Pode também falar com "
+        "um colega da loja."
     ),
     "ja_resolvida": (
         "Isto já ficou resolvido antes. Se alguma coisa não estiver certa, fale com um colega da loja."
     ),
-    "saida_indisponivel": (
-        "Essa opção já não está disponível. Um colega da loja pode resolver isto consigo."
-    ),
+    "saida_indisponivel": "Essa opção já não está disponível. Prefere falar com um colega da loja?",
     "por_registar": (
-        "Não consegui registar agora a sua escolha. Toque outra vez daqui a pouco, ou fale com "
-        "um colega da loja."
+        "Não consegui registar agora a sua escolha. Toque outra vez daqui a pouco. Pode também "
+        "falar com um colega da loja."
     ),
 }
 
@@ -262,7 +260,9 @@ def texto_da_escolha(frase: str, falta_id: str, numero_publico: str | None) -> s
         return frase
     from ..validador.veredicto import validar
 
-    texto = f"{frase}\nPedido: {numero_publico}"
+    # Uma pergunta fica no fim, para o «sim» ser a resposta a ela.
+    pedido = f"Pedido: {numero_publico}"
+    texto = f"{pedido}\n{frase}" if frase.endswith("?") else f"{frase}\n{pedido}"
     return texto if validar(texto, (Fact(falta_id, "order_number", numero_publico, ""),)).ok else frase
 
 

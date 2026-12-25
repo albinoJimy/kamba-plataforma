@@ -86,7 +86,8 @@ class No(base.No):
         if "q:guardados" in texto:
             return [[t, *g] for t, g in self.guardados.items()]
         if "q:ao_cliente" in texto:
-            return [[str(len(self.saidas)), "0"]]
+            return [[str(len(self.saidas)), "1" if self.defeito == "envia por cima" else "0",
+                     "1" if self.defeito == "travado a tempo" else "0"]]
         if "q:confirmar" in texto:
             super().sql(texto)
             self.saidas = []
@@ -144,6 +145,7 @@ class TestMedicao(unittest.TestCase):
             ("guardados e anotados", "sem nota"),
             ("por avisar no painel", "painel calado"),
             ("nada ao cliente", "fala por cima"),
+            ("nada ao cliente", "envia por cima"),
             ("o aviso na volta", "nao sai na volta"),
             ("os outros calam-se", "um por dar"),
             ("uma so mensagem", "saem os dois"),
@@ -152,6 +154,11 @@ class TestMedicao(unittest.TestCase):
                 no = No(defeito)
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo], no.emitidos)
+
+    def test_uma_mensagem_travada_a_tempo_nao_reprova(self) -> None:
+        """Os dados para pagar que ja iam a sair quando o colega entrou: a linha existe e o cliente nao os recebe."""
+        no = No("travado a tempo")
+        self.assertTrue(no.correr(), no.emitidos)
 
     def test_sem_a_flag_nao_compra(self) -> None:
         no = No(flag="")

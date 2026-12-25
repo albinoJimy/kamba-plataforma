@@ -37,7 +37,7 @@ import type { CanalDoDono } from "@kamba/core-ts/dono";
 import { cabecalhos } from "../pagina.ts";
 import type { VistaDoCanal } from "./canal.ts";
 import {
-  ESTADOS_COM_CONTACTO,
+  comContacto,
   ESTADOS_DA_ENCOMENDA,
   type ContactoDaEncomenda,
   type DadosDoCliente,
@@ -147,11 +147,14 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
     process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
   // KAM-406: o mesmo, com a da preparação das encomendas.
   const preparacao = process.env["COM_PREPARACAO"]?.trim() === "1" ? '<a href="/painel/preparacao">Preparação</a>' : "";
+  // KAM-433: o mesmo, com a página da segunda pessoa.
+  const segunda =
+    process.env["COM_SEGUNDA_PESSOA"]?.trim() === "1" ? '<a href="/painel/segunda-pessoa">Segunda pessoa</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${segunda}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -304,6 +307,7 @@ export function paginaDeEncomendas(
   f: FiltroDasEncomendas,
   itens: readonly Encomenda[],
   proximo: string | null = null,
+  avisos = "",
 ): string {
   const opcoes = ESTADOS_DA_ENCOMENDA.map(
     (e) => `<option value="${e}"${e === f.estado ? " selected" : ""}>${escapar(NOMES_DOS_ESTADOS[e] ?? e)}</option>`,
@@ -330,7 +334,7 @@ export function paginaDeEncomendas(
   if (f.ate !== null) consulta.set("ate", f.ate);
   if (proximo !== null) consulta.set("cursor", proximo);
   const seguinte = proximo === null ? "" : `<p><a href="/painel/encomendas?${escapar(consulta.toString())}">Mais antigas</a></p>`;
-  return moldura(nonce, "Encomendas", `${filtro}${tabela}${seguinte}`);
+  return moldura(nonce, "Encomendas", `${avisos}${filtro}${tabela}${seguinte}`);
 }
 
 const NOMES_DOS_DADOS: readonly (readonly [Exclude<keyof DadosDoCliente, "numeroInteiro">, string, NumeroDeixado?])[] = [
@@ -367,7 +371,7 @@ function parteDosDados(dados: DadosDoCliente | null | undefined, orderId: string
 
 /** A morada, ou o botão que a pede (KAM-395): como o contacto, nunca vem por omissão. */
 function parteDaMorada(e: Encomenda, morada: MoradaDaEncomenda | null): string {
-  if (e.entrega === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return "";
+  if (e.entrega === undefined || !comContacto(e)) return "";
   if (morada === null) {
     return `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/morada" class="cartao">
 <p>Vai preparar a entrega? A consulta da morada fica registada.</p><button type="submit">Ver a morada de entrega</button></form>`;
@@ -418,7 +422,7 @@ ${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar =
         : `<div class="cartao"><p>Telefone do cliente: <strong data-contacto>${escapar(contacto.telefoneMascarado)}</strong></p>
 <p>Mostramos só os últimos três algarismos. Responda ao cliente pela conversa da loja.</p></div>`;
     parteDoContacto += parteDosDados(contacto.dados, e.orderId);
-  } else if (ESTADOS_COM_CONTACTO.includes(e.estado)) {
+  } else if (comContacto(e)) {
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }

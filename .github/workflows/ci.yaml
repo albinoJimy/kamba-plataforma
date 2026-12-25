@@ -554,10 +554,15 @@ jobs:
   # invariantes do que chega ao cliente. **Nao bloqueia**: corre uma semana em
   # aviso a medir falsos alarmes, e torna-lo bloqueante e decisao do fundador.
   # Fora do `needs` do agregador e dos contextos exigidos do *ruleset*.
-  # ADR-L016
+  # ADR-L016. Em duas partes ao mesmo tempo (KAM-473): numa so, as medicoes do
+  # lote 8 passavam os 1500 s do `gate_bd`.
   gate-g1-jornadas:
-    name: "gate G1 — jornadas do cliente (aviso, nao bloqueia)"
+    name: "gate G1 — jornadas do cliente, parte ${{ matrix.parte }} (aviso, nao bloqueia)"
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
     continue-on-error: true
     timeout-minutes: 45
     permissions:
@@ -567,7 +572,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/preparar
       - name: make ci-g1
-        run: make ci-g1
+        run: make ci-g1 PARTE_G1=${{ matrix.parte }}
 
   # ---------------------------------------------------------------------------
   # Resumo

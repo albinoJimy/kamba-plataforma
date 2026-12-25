@@ -11,6 +11,8 @@ import asyncio
 import unittest
 import uuid
 from dataclasses import replace
+from dataclasses import replace
+from datetime import datetime
 from typing import Any
 from unittest import mock
 
@@ -73,6 +75,9 @@ AVISOS: dict[str, tuple[dict[str, Any], Any]] = {
 class ComGuardados(unittest.TestCase):
     #: Os consumidores. `None` sao os do Vendedor real.
     tabela: Any = None
+    #: As flags do consumidor, para os avisos que so existem com uma.
+    flags: dict[str, Any] = {}
+    revisao = False
 
     def setUp(self) -> None:
         self.comecar()
@@ -84,6 +89,10 @@ class ComGuardados(unittest.TestCase):
         self.passagens = Passagens()
         self.nota = NotaEspia()
         self.encomendas = EncomendaFixa()
+        self.agora = self.servidor.agora
+
+    def passam(self, segundos: float) -> None:
+        self.agora = self.servidor.agora = self.agora + segundos
 
     def entrega(self, envelope: dict[str, Any], *, tentativas: int = 1) -> str:
         """Uma entrega. O envelope fica no arquivo, como a relay o deixa."""
@@ -95,6 +104,7 @@ class ComGuardados(unittest.TestCase):
             passagens=self.passagens,
             nota=self.nota,
             tabela=self.tabela,
+            **{"agora": self.agora, "revisao": self.revisao, **self.flags},
         )
         pedido = {
             "event_id": envelope["id"], "tenant_id": TENANT, "envelope": envelope, "tentativas": tentativas,
@@ -169,16 +179,40 @@ class TestATabelaDoTicket(ComGuardados):
                         self.assertTrue(self.nota.textos[0].endswith(g.NOTA_FECHO))
                         self.assertIn("K7Q2M9XA", self.nota.textos[0])
 
+    def test_numa_fusao_o_colega_da_conversa_antiga_continua_a_saber(self) -> None:
+        """KAM-482: os dois contactos ja tinham conversa, e a do antigo fica onde estava."""
+        self.comecar(modo="humano")
+        self.aviso(*AVISOS["pronto"])
+        ficou = str(uuid.uuid4())
+        [antiga] = self.servidor.conversas
+        self.servidor.conversas.append(replace(antiga, id=str(uuid.uuid4()), contact_id=ficou, modo="bot"))
+        self.servidor.fundidos = {CONTACTO: ficou}
+        self.assertEqual(self.ficou_por_dar(), "entregue_ao_hnd")
+        self.assertEqual(len(self.nota.textos), 1)
+
+    def test_numa_fusao_em_que_a_conversa_mudou_de_contacto_o_aviso_sai_na_volta(self) -> None:
+        self.comecar(modo="humano")
+        self.aviso(*AVISOS["pronto"])
+        ficou = str(uuid.uuid4())
+        self.servidor.conversas[0].contact_id = ficou
+        self.servidor.fundidos = {CONTACTO: ficou}
+        self.assertEqual(self.passa_a("bot"), "aplicado")
+        self.assertEqual([c["notificacao"].contact_id for c in self.outbound.chamadas], [ficou])
+
     def test_na_volta_sai_o_mesmo_que_saia_em_bot(self) -> None:
         for nome, (envelope, resposta) in AVISOS.items():
             with self.subTest(aviso=nome):
                 self.comecar()
-                self.aviso(envelope, resposta)
+                if self.aviso(envelope, resposta) == "guardado":
+                    # KAM-477: em `bot`, um pedido que expirou sai ao fim de um minuto.
+                    self.passam(g.ESPERA_PARA_JUNTAR_S)
+                    self.ficou_por_dar()
                 em_bot = [c["notificacao"] for c in self.outbound.chamadas]
                 self.assertEqual(len(em_bot), 1)
                 for conversa, _ in FORA_DO_BOT.values():
                     self.comecar(**conversa)
                     self.aviso(envelope, resposta)
+                    self.passam(g.ESPERA_PARA_JUNTAR_S)
                     self.assertEqual(self.passa_a("bot"), "aplicado")
                     self.assertEqual([c["notificacao"] for c in self.outbound.chamadas], em_bot)
                     self.assertEqual(self.linhas, [("enviado", "conversa_voltou")])
@@ -378,6 +412,7 @@ class TestAVolta(ComGuardados):
                 self.comecar(modo="humano")
                 self.aviso(*AVISOS[nome])
                 self.encomendas.resposta = agora
+                self.passam(g.ESPERA_PARA_JUNTAR_S)
                 self.passa_a("bot")
                 self.assertEqual((self.textos, self.linhas), ([], [("calado", "ja_nao_e_verdade")]))
 
@@ -533,6 +568,243 @@ class TestPorDerivacao(ComGuardados):
         self.comecar(modo="humano")
         self.assertEqual(self.aviso(envelope_do_pagamento()), "aplicado")
         self.assertEqual(self.linhas, [])
+
+
+class PorPedido(EncomendaFixa):
+    """Cada pedido com o numero e o estado dele."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.por_id: dict[str, tuple[str, str]] = {}
+        self.lidas: dict[str, Any] = {}
+
+    def ler(self, **pedido: str) -> Any:
+        super().ler(**pedido)
+        if pedido["order_id"] in self.lidas:
+            return self.lidas[pedido["order_id"]]
+        numero, estado = self.por_id[pedido["order_id"]]
+        return replace(leitura(estado, com_cobranca=False), order_id=pedido["order_id"], numero_publico=numero)
+
+
+class TestExpiradosJuntos(ComGuardados):
+    """KAM-477: um cliente nao recebe uma rajada, nem de noite."""
+
+    #: 22:00 em Luanda. O relogio dos ensaios comeca as 08:33:20.
+    ATE_AS_22H = 13 * 3_600 + 26 * 60 + 40
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.encomendas = PorPedido()
+
+    def expira(self, numero: str, estado: str = "expirada") -> str:
+        order_id = str(uuid.uuid4())
+        self.encomendas.por_id[order_id] = (numero, estado)
+        return self.aviso(simples("order.expired", expira_at="2026-10-26T07:00:00Z", order_id=order_id))
+
+    def test_cinco_pedidos_em_sete_segundos_dao_uma_mensagem(self) -> None:
+        for n in range(5):
+            self.assertEqual(self.expira(f"PEDIDO{n}"), "guardado")
+            self.passam(1.4)
+        self.assertEqual(self.linhas, [("guardado", "a_juntar")] * 5)
+        with self.assertRaises(EntregaPorRepetir) as espera:
+            self.ficou_por_dar()
+        self.assertEqual(espera.exception.atraso_ms, 53_000)
+        self.assertEqual(self.textos, [])
+        self.passam(53)
+        self.assertEqual(self.ficou_por_dar(tentativas=2), "aplicado")
+        self.assertEqual(
+            self.textos,
+            [
+                "O prazo para pagar estes pedidos terminou, e os artigos deixaram de estar reservados:\n"
+                "- PEDIDO0\n- PEDIDO1\n- PEDIDO2\n- PEDIDO3\n- PEDIDO4\n"
+                "Se ainda quiser algum, diga-me o que procura."
+            ],
+        )
+        self.assertEqual(self.linhas, [("enviado", "conversa_voltou")] * 5)
+        # Os outros quatro `notice_held` ja nao encontram nada, e uma repeticao tambem nao.
+        for _ in range(4):
+            self.assertEqual(self.ficou_por_dar(), "aplicado")
+        self.assertEqual(len(self.textos), 1)
+
+    def test_um_so_leva_o_texto_de_sempre(self) -> None:
+        self.expira("PEDIDO0")
+        self.passam(60)
+        self.ficou_por_dar()
+        self.assertEqual(self.textos, [handlers.TEXTOS[("vendedor", "order.expired")]])
+
+    def test_os_botoes_dizem_qual_se_refaz(self) -> None:
+        self.revisao = True
+        for n in range(3):
+            self.expira(f"PEDIDO{n}")
+        self.passam(60)
+        self.ficou_por_dar()
+        [aviso] = [c["notificacao"] for c in self.outbound.chamadas]
+        self.assertTrue(aviso.texto.endswith(g.TEXTO_DE_REFAZER_UM))
+        botoes, lista = aviso.accao()
+        self.assertEqual(
+            [(o["id"], o["titulo"]) for o in (*botoes, *lista)],
+            [(f"refazer:PEDIDO{n}", f"Refazer PEDIDO{n}") for n in range(3)],
+        )
+
+    def test_mais_de_dez_cabem_numa_lista_e_diz_se_quantos_faltam(self) -> None:
+        self.revisao = True
+        for n in range(12):
+            self.expira(f"PEDIDO{n}")
+        self.passam(60)
+        self.ficou_por_dar()
+        [aviso] = [c["notificacao"] for c in self.outbound.chamadas]
+        self.assertEqual(len(aviso.accao()[1]), 10)
+        self.assertIn("- e mais 2\n", aviso.texto)
+        self.assertEqual(self.linhas, [("enviado", "conversa_voltou")] * 12)
+
+    def test_de_noite_espera_pelas_oito_e_sai_uma_vez(self) -> None:
+        self.passam(self.ATE_AS_22H)
+        for n in range(2):
+            self.expira(f"PEDIDO{n}")
+        self.assertEqual(self.linhas, [("guardado", "horas_de_silencio")] * 2)
+        # Consome-se: ninguem fica dez horas a repetir a entrega.
+        self.assertEqual(self.ficou_por_dar(), "aplicado")
+        self.assertEqual(self.textos, [])
+        for linha in self.servidor.guardados.values():
+            self.assertEqual(linha["sai_apos"].timestamp(), self.agora + 10 * 3_600)
+        self.passam(10 * 3_600)
+        self.ficou_por_dar()
+        self.assertEqual(len(self.textos), 1)
+
+    def test_uma_conversa_que_volta_de_noite_nao_acorda_o_cliente(self) -> None:
+        [conversa] = self.servidor.conversas
+        conversa.modo = "humano"
+        self.expira("PEDIDO0")
+        self.passam(self.ATE_AS_22H)
+        self.passa_a("bot")
+        self.assertEqual((self.textos, self.linhas), ([], [("guardado", "horas_de_silencio")]))
+
+    def test_de_noite_so_se_calam_os_expirados(self) -> None:
+        self.passam(self.ATE_AS_22H)
+        order_id = str(uuid.uuid4())
+        self.encomendas.por_id[order_id] = ("PAGO", "paga")
+        pago = envelope_de_paga()
+        self.assertEqual(self.aviso({**pago, "payload": {**pago["payload"], "order_id": order_id}}), "aplicado")
+        self.assertEqual(len(self.textos), 1)
+
+    def test_a_janela_que_fecha_durante_a_noite_deixa_a_loja_por_avisar(self) -> None:
+        self.passam(self.ATE_AS_22H)
+        for n in range(2):
+            self.expira(f"PEDIDO{n}")
+        self.passam(10 * 3_600)
+        self.outbound.desfecho = "sem_template"
+        self.assertEqual(self.ficou_por_dar(), "aplicado")
+        self.assertEqual((self.linhas, self.servidor.dlq), ([("por_avisar", "janela_fechada")] * 2, []))
+
+    def test_o_que_entretanto_se_pagou_nao_entra_na_mensagem(self) -> None:
+        self.expira("PEDIDO0")
+        self.expira("PEDIDO1", "paga")
+        self.expira("PEDIDO2")
+        self.passam(60)
+        self.ficou_por_dar()
+        self.assertNotIn("PEDIDO1", self.textos[0])
+        self.assertEqual(self.linhas[1], ("calado", "ja_nao_e_verdade"))
+
+    def test_os_que_vao_juntos_apontam_o_que_leva_a_mensagem(self) -> None:
+        """E por ele que o consumidor `outbound` os devolve todos, se o envio se calar."""
+        for n in range(3):
+            self.expira(f"PEDIDO{n}")
+        self.passam(60)
+        self.ficou_por_dar()
+        [chamada] = self.outbound.chamadas
+        leva = chamada["chave"].split(":")[1]
+        self.assertEqual(
+            [l["junto_a"] for l in self.servidor.guardados.values()], [None, leva, leva]
+        )
+
+    def test_um_pedido_que_expira_antes_da_repeticao_nao_muda_a_chave(self) -> None:
+        """A resposta escreve-se noutra ligacao: se o processo cair antes do `COMMIT`, ela fica."""
+        self.expira("PEDIDO0")
+        self.expira("PEDIDO1")
+        self.passam(60)
+        antes = {k: dict(l) for k, l in self.servidor.guardados.items()}
+        self.ficou_por_dar()
+        self.servidor.guardados.update(antes)
+        self.expira("PEDIDO2")
+        self.ficou_por_dar()
+        self.assertEqual(len({c["chave"] for c in self.outbound.chamadas}), 1)
+
+    def test_o_que_sai_ja_nao_deixa_os_expirados_sem_quem_os_acorde(self) -> None:
+        """O evento que envia o pago consome-se, e o expirado ainda espera pelos outros."""
+        [conversa] = self.servidor.conversas
+        conversa.modo = "humano"
+        pago = str(uuid.uuid4())
+        self.encomendas.por_id[pago] = ("PAGO", "paga")
+        aviso = envelope_de_paga()
+        self.aviso({**aviso, "payload": {**aviso["payload"], "order_id": pago}})
+        self.expira("PEDIDO0")
+        self.passam(10)
+        antes = len(self.servidor.emitidos)
+        self.passa_a("bot")
+        self.assertEqual(len(self.textos), 1)
+        self.assertEqual(len(self.servidor.emitidos), antes + 1)
+        self.passam(50)
+        self.ficou_por_dar()
+        self.assertEqual((len(self.textos), len(self.servidor.emitidos)), (2, antes + 1))
+
+    def test_o_que_veio_antes_do_expirado_nao_sai_por_ele(self) -> None:
+        """De noite o expirado espera, e o aviso que ele substitui espera com ele."""
+        [conversa] = self.servidor.conversas
+        conversa.modo = "humano"
+        pedido = str(uuid.uuid4())
+        self.encomendas.por_id[pedido] = ("PEDIDO0", "expirada")
+        for nome in ("referencia recusada", "expirado"):
+            envelope = AVISOS[nome][0]
+            self.aviso({**envelope, "payload": {**envelope["payload"], "order_id": pedido}})
+        self.passam(self.ATE_AS_22H)
+        self.passa_a("bot")
+        self.assertEqual((self.textos, self.linhas), ([], [("guardado", "horas_de_silencio")] * 2))
+        self.passam(10 * 3_600)
+        self.ficou_por_dar()
+        self.assertEqual(self.textos, [handlers.TEXTOS[("vendedor", "order.expired")]])
+
+    def test_quem_fala_por_dois_canais_recebe_na_conversa_do_aviso(self) -> None:
+        self.passam(self.ATE_AS_22H)
+        self.expira("PEDIDO0")
+        [conversa] = self.servidor.conversas
+        self.servidor.conversas.append(replace(conversa, id=str(uuid.uuid4()), last_inbound_at=self.agora))
+        self.passam(10 * 3_600)
+        self.ficou_por_dar()
+        self.assertEqual(len(self.textos), 1)
+
+    def test_o_silencio_comeca_as_vinte_e_acaba_as_oito(self) -> None:
+        def em(hora: str) -> datetime:
+            return datetime.fromisoformat(f"2026-12-24T{hora}:00+01:00")
+
+        for hora, sai in (
+            ("07:59", "2026-12-24T08:00:00+01:00"), ("08:00", None), ("19:59", None),
+            ("20:00", "2026-12-25T08:00:00+01:00"), ("00:21", "2026-12-24T08:00:00+01:00"),
+        ):
+            with self.subTest(hora):
+                self.assertEqual(g.fora_do_silencio(em(hora)), datetime.fromisoformat(sai) if sai else em(hora))
+
+
+class TestSemConversa(ComGuardados):
+    """KAM-478: a um contacto sem conversa nao ha por onde falar, e quem o avisa e a loja."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.servidor.conversas.clear()
+
+    def test_fica_por_avisar_a_primeira_e_sem_fila_de_mortos(self) -> None:
+        for nome, (envelope, resposta) in AVISOS.items():
+            with self.subTest(nome):
+                self.comecar()
+                self.servidor.conversas.clear()
+                self.servidor.contactos.add((TENANT, CONTACTO))
+                self.assertEqual(self.aviso(envelope, resposta), "guardado")
+                self.assertEqual((self.linhas, self.textos), ([("por_avisar", "sem_conversa")], []))
+                self.assertEqual((self.servidor.dlq, self.servidor.emitidos), ([], []))
+
+    def test_um_contacto_que_nao_e_da_loja_continua_a_subir(self) -> None:
+        with self.assertRaises(EntregaPorRepetir):
+            self.aviso(*AVISOS["pago"])
+        self.assertEqual((self.linhas, self.servidor.consumidos), ([], {}))
 
 
 class TestNotaPeloHnd(unittest.TestCase):

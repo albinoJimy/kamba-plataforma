@@ -308,6 +308,22 @@ ESCRITAS_DO_PLANO_DE_CONTROLO = frozenset(
         # **Sem `delete`**: quem apaga e o `kamba_batch`, no encerramento.
         ("services/agr/src/kamba_agr/eventos/guardados.py", "held_notices", "insert"),
         ("services/agr/src/kamba_agr/eventos/guardados.py", "held_notices", "update"),
+        # KAM-434: o aviso ao dono que esta por dar. As quatro condicoes acima:
+        #
+        # 1. **nada depende de modelo nem de texto do cliente** — a linha leva
+        #    identificadores, o tipo do evento e um motivo de lista fechada; o
+        #    texto faz-se ao sair e vai pela `agent_replies`;
+        # 2. **e plano de controlo** — diz que um aviso esta por dar, saiu ou se
+        #    calou; nao mexe em encomenda, preco, stock nem contacto;
+        # 3. **o `tenant_id` esta na instrucao e ela corre em
+        #    `tenant_guard.tx`** — e os `GRANT` por coluna sao da revisao da
+        #    `held_notices` (KAM-475);
+        # 4. **o dicionario nomeia o AGR como dono da escrita**, na seccao da
+        #    `held_notices`.
+        #
+        # **Sem `delete`**: um aviso que nao se da fica `calado`, com o motivo.
+        ("services/agr/src/kamba_agr/eventos/ao_dono.py", "held_notices", "insert"),
+        ("services/agr/src/kamba_agr/eventos/ao_dono.py", "held_notices", "update"),
     }
 )
 

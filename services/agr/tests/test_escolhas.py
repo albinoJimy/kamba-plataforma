@@ -219,6 +219,16 @@ class TestResolver(unittest.TestCase):
     def ids(self, texto: str, aberta: Aberta | None = None, *, numero: bool = True) -> str:
         return " ".join(o.id for o in resolver(texto, aberta or self.LISTA, numero_e_posicao=numero))
 
+    def test_refazer_pedido_escrito_com_varios_no_ecra_mostra_os_todos(self) -> None:
+        """KAM-477: «Refazer pedido» era o rotulo do botao, e com varios deixa de casar com um so."""
+        varios = Aberta(
+            (Opcao("refazer:A1", "Refazer A1"), Opcao("refazer:B2", "Refazer B2"), Opcao("cart:largar", "Outra")),
+            em_lista=False,
+        )
+        for texto in ("refazer pedido", "quero refazer o pedido"):
+            self.assertEqual(self.ids(texto, varios), "refazer:A1 refazer:B2")
+        self.assertEqual(self.ids("refazer b2", varios), "refazer:B2")
+
     def test_o_que_escolhe(self) -> None:
         for texto, esperado in {
             "o segundo": "opt:b",

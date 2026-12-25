@@ -268,6 +268,10 @@ class TestConvencoes(ComBase):
                 "delivery_zones",
                 # KAM-397: os pontos de levantamento, pela mesma razao.
                 "pickup_points",
+                # KAM-433: os pedidos para dar a segunda confirmacao.
+                "payment_confirmer_requests",
+                # KAM-433: o que a operacao decidiu de um pagamento retido.
+                "retained_payment_reviews",
                 # KAM-404: as entradas do extracto e o que o dono decidiu de cada caso.
                 "bank_entries",
                 "refund_decisions",
@@ -953,6 +957,8 @@ class TestConvencoes(ComBase):
                 # chave.
                 ("payment_callbacks_inbox", "id", "bigint", None),
                 ("payment_charges", "id", "uuid", "gen_random_uuid()"),
+                # KAM-433: o pedido da segunda pessoa, `uuid` gerada pela regra geral.
+                ("payment_confirmer_requests", "id", "uuid", "gen_random_uuid()"),
                 ("payment_confirmers", "contact_id", "uuid", None),
                 ("payment_confirmers", "tenant_id", "uuid", None),
                 ("payment_events", "id", "bigint", None),
@@ -1007,6 +1013,7 @@ class TestConvencoes(ComBase):
                 # KAM-089 (0048): o caso de revisao e o registo de decisoes,
                 # pela regra geral. Entre o caso de reembolso e a decisao de
                 # screening («ref» < «rev» < «scr»).
+                ("retained_payment_reviews", "id", "uuid", "gen_random_uuid()"),
                 ("review_case", "id", "uuid", "gen_random_uuid()"),
                 ("review_decision_log", "id", "uuid", "gen_random_uuid()"),
                 # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
@@ -1687,7 +1694,13 @@ class TestConvencoes(ComBase):
              # `delivery_addresses_por_usar_uq (tenant_id, contact_id)`. **Com** FK.
              "delivery_addresses",
              # KAM-475 (revisao dos avisos guardados). Pela chave primaria. **Com** FK.
-             "held_notices"},
+             "held_notices",
+             # KAM-433 (revisao da segunda pessoa). Pelo indice parcial
+             # `payment_confirmer_requests_vivo_uq (tenant_id)`. **Com** FK.
+             "payment_confirmer_requests",
+             # KAM-433 (revisao dos pagamentos retidos). Pelo
+             # `retained_payment_reviews_tenant_idx (tenant_id, criado_at)`. **Com** FK.
+             "retained_payment_reviews"},
         )
         # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
         # tabelas passava do `max_connections` por omissao (100).
@@ -2474,7 +2487,13 @@ class TestConvencoes(ComBase):
         # **161** desde a revisao dos avisos guardados (KAM-475): a
         # `held_notices_tenant_fk` e as compostas `held_notices_contact_fk` e
         # `held_notices_conversation_fk`: um aviso nao vai para o cliente de outra loja.
-        self.assertEqual(len(linhas), 161)
+        #
+        # **163** desde a revisao da segunda pessoa da loja (KAM-433): a
+        # `payment_confirmer_requests_tenant_fk` e a composta `payment_confirmer_requests_contact_fk`.
+        #
+        # **165** desde a revisao dos pagamentos retidos (KAM-433): a
+        # `retained_payment_reviews_tenant_fk` e a `retained_payment_reviews_confirmacao_fk`.
+        self.assertEqual(len(linhas), 165)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

@@ -3507,6 +3507,11 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/rotas_encomendas:rotasDasEncomendas:POST:/painel/encomendas/:id/morada",
   // KAM-388: a ficha do produto.
   "rota:onboarding-web:painel/rotas_produtos:rotasDosProdutos:POST:/painel/produtos/:id/ficha",
+  // KAM-433: a segunda pessoa que confirma pagamentos.
+  "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:GET:/painel/segunda-pessoa",
+  "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa",
+  "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/cancelar",
+  "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3980,6 +3985,30 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-433: a segunda pessoa. Cada tenant tem a sua, e a de outro nao existe.
+    const PESSOA_DE_A = "0000000a-0000-4000-8000-000000000433";
+    const PESSOA_DE_B = "0000000b-0000-4000-8000-000000000433";
+    const tenantsDaSegunda: string[] = [];
+    const pessoaDo = (tenant: string) => (tenant === TENANT_DE_A_NO_PAINEL ? PESSOA_DE_A : PESSOA_DE_B);
+    const segundaPessoa = {
+      ler: async (tenant: string) => {
+        tenantsDaSegunda.push(tenant);
+        return { pessoas: [{ contactId: pessoaDo(tenant), desde: agora }], pedido: null, parou: false };
+      },
+      pedir: async (tenant: string) => {
+        tenantsDaSegunda.push(tenant);
+        return marcadorDo(tenant);
+      },
+      cancelar: async (tenant: string) => {
+        tenantsDaSegunda.push(tenant);
+        return true;
+      },
+      retirar: async (tenant: string, _dono: string, pessoa: string) => {
+        tenantsDaSegunda.push(tenant);
+        return pessoa === pessoaDo(tenant) ? "retirado" : "nao_existe";
+      },
+    };
+
     // KAM-243: a foto do dono, com a `FotoDoDono` **real** sobre portas de duplo.
     // O MED de duplo guarda por tenant, e o `asset_id` de B leva o canario: uma
     // rota que tirasse o tenant de outro sitio que nao a sessao devolvia-o.
@@ -4067,6 +4096,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       ficha,
       devolucoes,
       preparacao,
+      segundaPessoa,
       encerramento,
       stockDoDono: true,
     });
@@ -4272,7 +4302,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB(`/painel/produtos/${encodeURIComponent(canario)}/ficha`, vez);
       tenantsDaFicha.length = 0;
-      await empurrar(ITENS_DO_PAINEL[39], "POST", c, gravacaoDaFicha(headers, `chave-x01-ficha-${vez}-000000`), () => {
+      await empurrar(ITENS_DO_PAINEL[42], "POST", c, gravacaoDaFicha(headers, `chave-x01-ficha-${vez}-000000`), () => {
         const so = tenantsDaFicha.length === 1 && tenantsDaFicha[0] === TENANT_DE_A_NO_PAINEL;
         return `sonda=${aSuaFicha.status === 200 ? "viva" : "morta"} tenant=${so ? "sessao" : "alheio"}`;
       });
@@ -4407,6 +4437,36 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         passoDaPreparacao(headers, CASO_DE_B, `chave-x01-passo-${vez}-0000000`),
         () => `sonda=${aSuaEncomenda.status === 200 ? "viva" : "morta"} ${tenantDaPreparacao()}`,
       );
+    }
+
+    // ---- KAM-433: a segunda pessoa, com o tenant de B no pedido, e a retirada da pessoa de B
+    // (404). A sonda da retirada (a pessoa de A retira-se com a sessao de A) vai fora das
+    // entradas, porque da 200.
+    const daSegunda = (headers: Record<string, string>, pessoa: string | null = null) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ pessoa, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    // Pelo caminho e nao pela posicao: um item novo na lista nao a desloca.
+    const itemDaSegunda = (rota: string): string =>
+      ITENS_DO_PAINEL.find((item) => item.endsWith(`:${rota}`)) as string;
+    const aSuaPessoa = await app.request("/painel/segunda-pessoa/retirar", daSegunda({ cookie: cookieDeA }, PESSOA_DE_A));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const doTenant = (): string => {
+        const so = tenantsDaSegunda.length === 1 && tenantsDaSegunda[0] === TENANT_DE_A_NO_PAINEL;
+        tenantsDaSegunda.length = 0;
+        return `tenant=${so ? "sessao" : "alheio"}`;
+      };
+      tenantsDaSegunda.length = 0;
+      const [c, headers] = comTenantDeB("/painel/segunda-pessoa", vez);
+      await empurrar(itemDaSegunda("GET:/painel/segunda-pessoa"), "GET", c, { headers }, (corpo) =>
+        `sonda=${corpo.includes(PESSOA_DE_A) && !corpo.includes(PESSOA_DE_B) ? "viva" : "morta"} ${doTenant()}`);
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa"), "POST", c, daSegunda(headers), (corpo) => `${sonda(corpo)} ${doTenant()}`);
+      const [k] = comTenantDeB("/painel/segunda-pessoa/cancelar", vez);
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/cancelar"), "POST", k, daSegunda(headers), () => `sonda=viva ${doTenant()}`);
+      const [r] = comTenantDeB("/painel/segunda-pessoa/retirar", vez);
+      await empurrar(itemDaSegunda("POST:/painel/segunda-pessoa/retirar"), "POST", r, daSegunda(headers, PESSOA_DE_B), () =>
+        `sonda=${aSuaPessoa.status === 200 ? "viva" : "morta"} ${doTenant()}`);
     }
 
     // ---- KAM-246: a ligacao de descarga. Tres ataques: a ligacao de B com a
@@ -4794,7 +4854,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     );
 
     // ---- POST /painel/encomendas/:id/morada (KAM-395): como o contacto.
-    const daMorada = ITENS_DO_PAINEL.length - 1;
+    const daMorada = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("/morada"));
     for (let vez = 0; vez < 3; vez += 1) {
       const [c, headers] = comTenantDeB(`/painel/encomendas/${ORDEM_PAGA_DE_B_NO_PAINEL}/morada`, vez);
       await empurrar(ITENS_DO_PAINEL[daMorada] as string, "POST", c, { method: "POST", headers }, () => "");

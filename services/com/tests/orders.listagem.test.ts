@@ -572,6 +572,14 @@ test("o getOrder le pelo SQL_VISTA e devolve a OrderView do §3.2", async () => 
   assert.equal(vistos[0]?.sql, SQL_VISTA);
 });
 
+test("KAM-401: o contacto antes de paga sai so quando a base o diz", async () => {
+  for (const [diz, sai] of [[true, true], [false, undefined], [null, undefined]] as const) {
+    const { cliente } = baseDeEnsaio([{ ...linha(1), contacto_antes_de_paga: diz }] as unknown as ReturnType<typeof linha>[]);
+    const r = await getOrder(leitura(cliente), linha(1).id);
+    assert.equal(r.tipo === "ok" ? r.valor.contactoAntesDePaga : "erro", sai);
+  }
+});
+
 test("KAM-426: o getOrder aceita o numero publico, em qualquer caixa, so no tenant do ctx", async () => {
   const minha = { ...linha(1), numero_publico: "K7H3Q1AB" };
   const { cliente, vistos } = baseDeEnsaio([minha]);
@@ -602,6 +610,19 @@ test("KAM-471: a cobranca vencida sai so quando a base a diz", async () => {
   assert.equal(r.tipo, "ok");
   if (r.tipo !== "ok") return;
   assert.deepEqual(r.valor.itens.map((e) => e.cobrancaVencida), [undefined, true]);
+});
+
+test("KAM-403: a situacao do pagamento sai so quando a base a da", async () => {
+  const { cliente } = baseDeEnsaio([
+    { ...linha(1), situacao: "recusado", recebido_minor: "0", falta_minor: "2450000", tentar_ate: "2026-12-03T13:30:00.000Z" },
+    { ...linha(2), situacao: null },
+  ] as unknown as ReturnType<typeof linha>[]);
+  const r = await listOrders(leitura(cliente), ANEL, { contactId: CONTACTO });
+  assert.ok(r.tipo === "ok");
+  assert.deepEqual(r.valor.itens.map((e) => e.pagamento), [
+    undefined,
+    { situacao: "recusado", recebidoMinor: 0n, faltaMinor: 2_450_000n, tentarAte: "2026-12-03T13:30:00.000Z" },
+  ]);
 });
 
 test("um order_id que nao e UUID e VALIDATION_ERROR, sem ir a base", async () => {

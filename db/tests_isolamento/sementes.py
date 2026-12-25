@@ -1181,6 +1181,15 @@ def _prova_do_encerramento(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _pedido_da_segunda_pessoa(cursor, tenant_id: str, canario: str) -> None:
+    """Um codigo por escrever (KAM-433). O canario vai no `codigo_resumo`, como o seu SHA-256."""
+    cursor.execute(
+        "INSERT INTO platform.payment_confirmer_requests (tenant_id, codigo_resumo, prazo) "
+        "VALUES (%s, encode(sha256(convert_to(%s, 'UTF8')), 'hex'), now() + interval '1 hour')",
+        (tenant_id, canario),
+    )
+
+
 def _definicao_da_loja(cursor, tenant_id: str, canario: str) -> None:
     """Uma definicao da loja (KAM-425). O canario vai no `actor_id`.
 
@@ -2206,6 +2215,12 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "delivery_addresses"): _identidade(
         _morada_de_entrega, "referencia_enc", "expira_at", "2099-01-01T00:00:00+00:00", _octetos
     ),
+    # KAM-433: o pedido da segunda pessoa. O painel le-o como `kamba_identity` e so escreve por
+    # funcao, que o `segunda_pessoa.bd.test.ts` mede entre lojas.
+    ("platform", "payment_confirmer_requests"): Receita(
+        _pedido_da_segunda_pessoa, "codigo_resumo", None, None,
+        papel="identity", semeador="admin", guardado=_resumo_hex, escrita_do_papel=False,
+    ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
     ("platform", "agent_messages"): Receita(
@@ -2692,6 +2707,9 @@ SEM_RECEITA_COM_RAZAO = {
     # tenant B nao confirma uma cobranca de A, que e a RLS cruzada que o DoD
     # nomeia.
     ("platform", "manual_confirmations"),
+    # KAM-433: aponta para uma confirmacao retida, pela mesma razao da de cima. O
+    # isolamento prova-se em `db/tests_pagamentos/test_retidos.py::TestAsPortas`.
+    ("platform", "retained_payment_reviews"),
     # KAM-054: a lista de quem pode confirmar, e a razao e **a unica desta
     # lista que e sobre o canario** e nao sobre uma barreira.
     #
@@ -2859,6 +2877,8 @@ ORDEM = (
     ("platform", "held_notices"),
     # KAM-393: o carrinho aponta o contacto; ninguem o aponta.
     ("platform", "saved_carts"),
+    # KAM-433: o pedido aponta o contacto; ninguem o aponta.
+    ("platform", "payment_confirmer_requests"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),

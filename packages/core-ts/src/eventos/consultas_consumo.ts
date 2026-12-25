@@ -232,6 +232,12 @@ export const SQL_FECHAR_ACCAO = `
  * deviam ter recebido** o evento — e a reposição passava a ser uma fuga de
  * finalidade.
  *
+ * ## Só o que aconteceu depois de se subscrever (KAM-485)
+ *
+ * Sem o `s.desde`, uma migração que subscreve um tipo entregava ao consumidor novo as
+ * últimas 24 horas dele: ninguém as consumiu, e por isso parecem perdidas. O segundo ramo
+ * não o leva, porque aí é uma pessoa que pede.
+ *
  * ## E o que a operação mandou reprocessar (KAM-429)
  *
  * O segundo ramo. Sem ele, uma entrada `reprocessada` ficava fora por ter linha na
@@ -259,6 +265,7 @@ export const SQL_A_REPOR = `
     LEFT JOIN platform.events_dlq d
            ON d.consumer = s.consumer AND d.event_id = l.event_id
    WHERE l.ocorrido_em > now() - make_interval(secs => $1)
+     AND l.registado_em >= s.desde
      AND l.registado_em < now() - make_interval(secs => $2)
      AND l.envelope->'finalidades' ? s.finalidade
      AND c.event_id IS NULL AND d.event_id IS NULL

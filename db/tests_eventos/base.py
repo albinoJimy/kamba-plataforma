@@ -113,8 +113,12 @@ class ComFila(unittest.TestCase):
         versao_max: int = 1,
         activo: bool = True,
         exige_ordem: bool | None = None,
+        nova: bool = False,
     ) -> None:
         """Semeia uma subscricao. `exige_ordem` por omissao segue o tipo.
+
+        Ja existia, por omissao: vale para tudo o que o arquivo tem. Com `nova`,
+        vale desde agora, como a que uma migracao escreve (KAM-485).
 
         A omissao e `None` e nao `False` por causa da restricao
         `evt_subscricoes_payment_exige_ordem` da revisao 0005: um
@@ -132,6 +136,11 @@ class ComFila(unittest.TestCase):
             "VALUES (%s, %s, %s, %s, %s, %s)",
             (consumer, tipo, versao_max, finalidade, activo, exige_ordem),
         )
+        if not nova:
+            self.cursor.execute(
+                "UPDATE platform.evt_subscricoes SET desde = '-infinity' WHERE consumer = %s AND tipo = %s",
+                (consumer, tipo),
+            )
 
     # ---------------------------------------------------------------- eventos
 

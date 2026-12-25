@@ -49,7 +49,7 @@ from kamba_core import tenant_guard
 
 from ..contexto import MODO_DO_BOT, thread_id_de
 from ..ligacao import aproveitar
-from .consultas import SQL_CONVERSA_DO_CONTACTO
+from .consultas import SQL_CONTACTO_VIGENTE, SQL_CONVERSA_DO_CONTACTO
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,9 +78,11 @@ class Conversa:
 
 
 def ler_conversa_sincrono(
-    ligacao: Any, tenant_id: str, contact_id: str
+    ligacao: Any, tenant_id: str, contact_id: str, conversation_id: str | None = None
 ) -> Conversa | None:
     """A conversa do contacto, com contexto de *tenant*. `None` sem linha.
+
+    Com `conversation_id`, essa se ainda for do contacto; sem ele, a mais recente.
 
     O `tenant_id` vem do envelope **validado** e de mais lado nenhum (criterio 4,
     ADR-015): e ele que o `tenant_guard.tx` poe em `app.tenant_id`, e e por isso
@@ -89,7 +91,7 @@ def ler_conversa_sincrono(
     agregado pertence.
     """
     with tenant_guard.tx(ligacao, tenant_id) as cursor:
-        cursor.execute(SQL_CONVERSA_DO_CONTACTO, (tenant_id, contact_id))
+        cursor.execute(SQL_CONVERSA_DO_CONTACTO, (tenant_id, contact_id, conversation_id))
         linha = cursor.fetchone()
     if linha is None:
         return None
@@ -100,6 +102,13 @@ def ler_conversa_sincrono(
         resposta_por_entregar=bool(linha[3]),
         janela_fechada=bool(linha[4]),
     )
+
+
+def ler_vigente_sincrono(ligacao: Any, tenant_id: str, contact_id: str) -> str:
+    """O contacto no fim da cadeia de fusoes, com contexto de *tenant*. Sem fusao, o mesmo."""
+    with tenant_guard.tx(ligacao, tenant_id) as cursor:
+        cursor.execute(SQL_CONTACTO_VIGENTE, (contact_id, tenant_id))
+        return str(cursor.fetchone()[0])
 
 
 class LeitorDeConversas:
@@ -124,7 +133,9 @@ class LeitorDeConversas:
         self._ligacao: Any | None = None
         self._exclusiva = asyncio.Lock()
 
-    async def ler(self, tenant_id: str, contact_id: str) -> Conversa | None:
+    async def ler(
+        self, tenant_id: str, contact_id: str, conversation_id: str | None = None
+    ) -> Conversa | None:
         """A conversa, numa *thread*, com a tomada a abrir **dentro** dela.
 
         **A abertura da tomada tambem vai ao executor**, e a primeira versao
@@ -141,10 +152,15 @@ class LeitorDeConversas:
         tratamento do `checkpointer.py` do KAM-026, pela mesma razao e com a
         mesma forma.
         """
+        return await self._na_thread(ler_conversa_sincrono, tenant_id, contact_id, conversation_id)
+
+    async def vigente(self, tenant_id: str, contact_id: str) -> str:
+        """O contacto que ficou, se este se fundiu noutro (KAM-482); senao, ele proprio."""
+        return await self._na_thread(ler_vigente_sincrono, tenant_id, contact_id)
+
+    async def _na_thread(self, leitura: Callable[..., Any], *parametros: str | None) -> Any:
         async with self._exclusiva:
-            tarefa = asyncio.ensure_future(
-                asyncio.to_thread(self._ler_sincrono, tenant_id, contact_id)
-            )
+            tarefa = asyncio.ensure_future(asyncio.to_thread(self._ler_sincrono, leitura, *parametros))
             try:
                 return await asyncio.shield(tarefa)
             except asyncio.CancelledError:
@@ -153,11 +169,11 @@ class LeitorDeConversas:
                 await asyncio.wait([tarefa])
                 raise
 
-    def _ler_sincrono(self, tenant_id: str, contact_id: str) -> Conversa | None:
+    def _ler_sincrono(self, leitura: Callable[..., Any], *parametros: str | None) -> Any:
         """A leitura, na *thread*. Abre a tomada a primeira vez."""
         self._ligacao = aproveitar(self._ligacao, self._abrir)
         try:
-            return ler_conversa_sincrono(self._ligacao, tenant_id, contact_id)
+            return leitura(self._ligacao, *parametros)
         except Exception:
             ligacao, self._ligacao = self._ligacao, None
             try:

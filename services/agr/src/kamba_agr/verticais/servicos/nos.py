@@ -70,6 +70,7 @@ from ...tls.erros import (
 
 # Os catorze reutilizados, e as utilitarias que eles ja tem. **Importar e nao
 # copiar** — ver o cabecalho.
+from ...estado import ENTRADA_SEM_TEXTO
 from ..vendedor.apoio import (
     Dependencias,
     MOTIVO_PEDIDO,
@@ -94,7 +95,7 @@ from ..vendedor.passagem import (
     handoff_wait,
 )
 from ..vendedor.pesquisa import tools_info
-from ..vendedor.textos import MSG_CARTAO
+from ..vendedor.textos import MSG_CARTAO, MSG_SO_TEXTO
 from . import datas
 from .arestas import (
     AVISOS,
@@ -1255,8 +1256,9 @@ def ask_repeat(deps: Dependencias):
     passam pelo `validate` e por isso nao levam digitos.
     """
 
-    async def no(_estado: dict[str, Any]) -> dict[str, Any]:
-        return _resposta_estatica(MSG_REPETIR)
+    async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        sem_texto = estado.get("input_kind") == ENTRADA_SEM_TEXTO
+        return _resposta_estatica(MSG_SO_TEXTO if sem_texto else MSG_REPETIR)
 
     return no
 

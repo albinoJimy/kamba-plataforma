@@ -560,6 +560,8 @@ export const SQL_HUMANO_SEM_PASSAGEM = `
  * o `conversation.notice_held`, e o `mudado_at` espaça as repetições. O contacto é o da conversa, que
  * numa fusão muda. `$2` é o instante do prazo (`PRAZO_DO_AVISO_PARADO_MS`), `$3` o tecto, e `$4` o
  * instante antes do qual se desiste (`PRAZO_DE_DESISTIR_MS`): o painel continua a mostrá-lo.
+ * Os que têm hora de sair (`sai_apos`, KAM-477) só acordam depois dela, e só a mensagem ao cliente
+ * espera: a nota ao colega, não.
  */
 export const SQL_AVISOS_PARADOS = `
   WITH paradas AS (
@@ -574,7 +576,7 @@ export const SQL_AVISOS_PARADOS = `
      WHERE h.tenant_id = $1 AND h.destinatario = 'cliente' AND h.estado = 'guardado'
        AND h.mudado_at < $2 AND h.criado_at > $4
        AND CASE WHEN c.mode = 'humano' OR (c.mode = 'bot' AND p.a_espera) THEN h.nota_at IS NULL
-                ELSE c.mode = 'bot' END
+                ELSE c.mode = 'bot' AND (h.sai_apos IS NULL OR h.sai_apos <= now()) END
      LIMIT $3
   ), mexidas AS (
     UPDATE platform.held_notices h SET mudado_at = now()

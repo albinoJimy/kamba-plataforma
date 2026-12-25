@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.235"
+versao_dicionario: "1.243"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1366,7 +1366,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed"
     literais:
       - "order.created"
       - "order.paid"
@@ -1419,6 +1419,7 @@ entradas:
       - "order.payment_method_changed"
       - "order.preparation_changed"
       - "conversation.notice_held"
+      - "payment.not_completed"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1471,7 +1472,12 @@ entradas:
       - "order.payment_method_changed"
       - "order.preparation_changed"
       - "conversation.notice_held"
+      - "payment.not_completed"
     nomes_nota:
+      - "payment.not_completed"
+      - "order"
+      - "order_id"
+      - "desfecho"
       - "conversation.notice_held"
       - "conversation"
       - "order.preparation_changed"
@@ -1488,8 +1494,6 @@ entradas:
       - "agr_vendedor"
       - "sem_conta"
       - "tecto"
-      - "order"
-      - "order_id"
       - "motivo"
       - "kamba_pay_encomendas"
       - "content.approved"
@@ -1739,9 +1743,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Subscrições de entrega"
-    canonico: "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo)"
+    canonico: "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo, desde)"
     literais:
-      - "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo)"
+      - "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo, desde)"
     nomes:
       - "evt_subscricoes"
       - "consumer"
@@ -1750,7 +1754,10 @@ entradas:
       - "finalidade"
       - "exige_ordem"
       - "activo"
+      - "desde"
     nomes_nota:
+      - "desde"
+      - "infinity"
       - "finalidade"
       - "envelope.finalidades"
     variantes_literais: []
@@ -5850,13 +5857,14 @@ entradas:
     variantes_literais: []
   - seccao: "3.24"
     conceito: "Desfecho de um turno (etiqueta outcome)"
-    canonico: "executado, entregue_ao_hnd, sem_conversa, falhou, servico_indisponivel (proposta, emenda 1.74)"
+    canonico: "executado, entregue_ao_hnd, sem_conversa, falhou, servico_indisponivel (proposta, emenda 1.74), ignorado (proposta, emenda 1.241, KAM-481: só havia reacções e autocolantes, que o ../docs/tecnica/01 §5.4 manda ignorar com contagem)"
     literais:
       - "executado"
       - "entregue_ao_hnd"
       - "sem_conversa"
       - "falhou"
       - "servico_indisponivel"
+      - "ignorado"
     nomes:
       - "outcome"
       - "executado"
@@ -5864,6 +5872,7 @@ entradas:
       - "sem_conversa"
       - "falhou"
       - "servico_indisponivel"
+      - "ignorado"
     nomes_nota:
       - "wa_type"
       - "sem_conversa"
@@ -5889,7 +5898,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.24"
     conceito: "Métricas do shim da fila"
-    canonico: "agr_shim_total{outcome} — com outcome de onze valores, os dez que o AGR responde (executado, entregue_ao_hnd, sem_conversa, descartado, tecto_do_tenant, grafo_nao_registado, servico_indisponivel, saida_por_ligar, invocacao_invalida, nao_autorizado) mais desconhecido para uma resposta que não é nenhuma delas — e agr_shim_failed_total"
+    canonico: "agr_shim_total{outcome} — com outcome de doze valores, os onze que o AGR responde (executado, entregue_ao_hnd, sem_conversa, descartado, tecto_do_tenant, grafo_nao_registado, servico_indisponivel, saida_por_ligar, ignorado, invocacao_invalida, nao_autorizado) mais desconhecido para uma resposta que não é nenhuma delas — e agr_shim_failed_total"
     literais:
       - "agr_shim_total{outcome}"
       - "outcome"
@@ -5901,6 +5910,7 @@ entradas:
       - "grafo_nao_registado"
       - "servico_indisponivel"
       - "saida_por_ligar"
+      - "ignorado"
       - "invocacao_invalida"
       - "nao_autorizado"
       - "desconhecido"
@@ -5916,6 +5926,7 @@ entradas:
       - "grafo_nao_registado"
       - "servico_indisponivel"
       - "saida_por_ligar"
+      - "ignorado"
       - "invocacao_invalida"
       - "nao_autorizado"
       - "desconhecido"
@@ -9871,7 +9882,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, falta:{saida}:{falta_id}, art:comprar:{sku}, art:detalhes:{sku}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9887,9 +9898,12 @@ entradas:
       - "cart:nome:{cart_id}"
       - "cart:ponto:{cart_id}"
       - "refazer:{numero_publico}"
-      - "falta:{saida}:{falta_id}"
+      - "tentar:{numero_publico}"
+      - "resto:{numero_publico}"
+      - "outro:{numero_publico}"
       - "art:comprar:{sku}"
       - "art:detalhes:{sku}"
+      - "falta:{saida}:{falta_id}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
       - "forma:{numero_publico}"
@@ -9922,12 +9936,15 @@ entradas:
       - "nome"
       - "ponto"
       - "refazer"
-      - "falta"
-      - "saida"
-      - "falta_id"
+      - "tentar"
+      - "resto"
+      - "outro"
       - "art"
       - "comprar"
       - "detalhes"
+      - "falta"
+      - "saida"
+      - "falta_id"
       - "id"
       - "meio"
       - "forma"
@@ -9940,7 +9957,6 @@ entradas:
       - "outra"
       - "bairro"
       - "resumo"
-      - "outro"
     nomes_nota:
       - "lista"
       - "buttons"
@@ -10012,9 +10028,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.20.1"
+    canonico: "1.20.2"
     literais:
-      - "1.20.1"
+      - "1.20.2"
     nomes: []
     nomes_nota:
       - "cart"
@@ -13188,20 +13204,23 @@ entradas:
     variantes_literais: []
   - seccao: "3.45"
     conceito: "Decisão da fase"
-    canonico: "manual_confirmations.decisao ∈ {confirma, exige_segunda, retem, rejeita}"
+    canonico: "manual_confirmations.decisao ∈ {confirma, exige_segunda, retem, rejeita, parcial}"
     literais:
       - "manual_confirmations.decisao"
       - "confirma"
       - "exige_segunda"
       - "retem"
       - "rejeita"
+      - "parcial"
     nomes:
       - "manual_confirmations.decisao"
       - "confirma"
       - "exige_segunda"
       - "retem"
       - "rejeita"
+      - "parcial"
     nomes_nota:
+      - "parcial"
       - "confirmacao"
       - "valor_bate"
       - "manual_janela"
@@ -15951,6 +15970,10 @@ entradas:
       - "devolucao_gravar"
       - "extracto_carregar"
       - "ficha_gravar"
+      - "segunda_pessoa"
+      - "segunda_pessoa_pedir"
+      - "segunda_pessoa_cancelar"
+      - "segunda_pessoa_retirar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -16247,6 +16270,21 @@ entradas:
       - "em_entrega"
       - "entrega_falhada"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.76"
+    conceito: "O contacto antes de paga"
+    canonico: "OrderView.contactoAntesDePaga; na linha do SQL_VISTA, contacto_antes_de_paga"
+    literais:
+      - "OrderView.contactoAntesDePaga"
+      - "SQL_VISTA"
+      - "contacto_antes_de_paga"
+    nomes:
+      - "OrderView.contactoAntesDePaga"
+      - "SQL_VISTA"
+      - "contacto_antes_de_paga"
+    nomes_nota:
+      - "numerario_entrega"
+      - "aguarda_pagamento"
     variantes_literais: []
   - seccao: "3.76"
     conceito: "A máscara do telefone"
@@ -23586,6 +23624,20 @@ entradas:
       - "estado_inicial"
     variantes_literais: []
   - seccao: "3.79"
+    conceito: "Turno sem nada que ler"
+    canonico: "state.input_kind = sem_texto"
+    literais:
+      - "state.input_kind"
+      - "sem_texto"
+    nomes:
+      - "state.input_kind"
+      - "sem_texto"
+    nomes_nota:
+      - "ingest"
+      - "ask_repeat"
+      - "wa_type"
+    variantes_literais: []
+  - seccao: "3.79"
     conceito: "Compra sem quantidade que se perceba"
     canonico: "QUANTIDADE_EM_FALTA"
     literais:
@@ -29093,6 +29145,8 @@ entradas:
     nomes_nota:
       - "todos"
       - "ESTADOS_CONCLUIDOS"
+      - "reembolso_pendente"
+      - "em_disputa"
     variantes_literais: []
   - seccao: "3.108"
     conceito: "Rota dos dias no painel"
@@ -29768,9 +29822,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.112"
     conceito: "Avisos que não saíram"
-    canonico: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+    canonico: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at, sai_apos, junto_a)"
     literais:
-      - "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+      - "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at, sai_apos, junto_a)"
     nomes:
       - "platform.held_notices"
       - "tenant_id"
@@ -29787,6 +29841,8 @@ entradas:
       - "nota_at"
       - "criado_at"
       - "mudado_at"
+      - "sai_apos"
+      - "junto_a"
     nomes_nota:
       - "outbound"
       - "FORCE"
@@ -29832,7 +29888,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.112"
     conceito: "Porque está nesse estado"
-    canonico: "held_notices.motivo ∈ {modo_humano, modo_dono, modo_pausada, passagem_a_espera, calado_no_envio, conversa_voltou, substituido, ja_nao_e_verdade, tratado_pelo_colega, sem_arquivo, janela_fechada, nao_saiu}"
+    canonico: "held_notices.motivo ∈ {modo_humano, modo_dono, modo_pausada, passagem_a_espera, calado_no_envio, conversa_voltou, substituido, ja_nao_e_verdade, tratado_pelo_colega, sem_arquivo, janela_fechada, nao_saiu, por_enviar, avisado, dono_sem_conversa, sem_contacto_do_dono, dono_fora_do_assistente, dono_ja_sabe, a_juntar, horas_de_silencio, sem_conversa}"
     literais:
       - "held_notices.motivo"
       - "modo_humano"
@@ -29847,6 +29903,15 @@ entradas:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "por_enviar"
+      - "avisado"
+      - "dono_sem_conversa"
+      - "sem_contacto_do_dono"
+      - "dono_fora_do_assistente"
+      - "dono_ja_sabe"
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
     nomes:
       - "held_notices.motivo"
       - "modo_humano"
@@ -29861,7 +29926,17 @@ entradas:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "por_enviar"
+      - "avisado"
+      - "dono_sem_conversa"
+      - "sem_contacto_do_dono"
+      - "dono_fora_do_assistente"
+      - "dono_ja_sabe"
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
     nomes_nota:
+      - "por_enviar"
       - "CHECK"
     variantes_literais: []
   - seccao: "3.112"
@@ -30117,6 +30192,629 @@ entradas:
       - "art"
       - "outro"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Interruptor dos avisos ao dono"
+    canonico: "KAMBA_AVISOS_AO_DONO"
+    literais:
+      - "KAMBA_AVISOS_AO_DONO"
+    nomes:
+      - "KAMBA_AVISOS_AO_DONO"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Aviso ao dono"
+    canonico: "uma linha dono da held_notices por evento"
+    literais:
+      - "dono"
+      - "held_notices"
+    nomes:
+      - "dono"
+      - "held_notices"
+    nomes_nota:
+      - "registry"
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Aviso por dar"
+    canonico: "held_notices.estado = guardado"
+    literais:
+      - "held_notices.estado"
+      - "guardado"
+    nomes:
+      - "held_notices.estado"
+      - "guardado"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Aviso que talvez não tenha chegado"
+    canonico: "held_notices.estado = por_avisar"
+    literais:
+      - "held_notices.estado"
+      - "por_avisar"
+    nomes:
+      - "held_notices.estado"
+      - "por_avisar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Porque um aviso ao dono está como está"
+    canonico: "held_notices.motivo, com mais seis valores"
+    literais:
+      - "held_notices.motivo"
+    nomes:
+      - "held_notices.motivo"
+    nomes_nota:
+      - "por_enviar"
+      - "avisado"
+      - "dono_sem_conversa"
+      - "sem_contacto_do_dono"
+      - "dono_fora_do_assistente"
+      - "dono_ja_sabe"
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Juntar os avisos"
+    canonico: "PERIODO_S = 300"
+    literais:
+      - "PERIODO_S"
+    nomes:
+      - "PERIODO_S"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Chave da mensagem ao dono"
+    canonico: "{consumer}:{event_id}:notificar_dono, com :volta-{n}"
+    literais:
+      - "{consumer}:{event_id}:notificar_dono"
+      - ":volta-{n}"
+    nomes:
+      - "consumer"
+      - "event_id"
+      - "notificar_dono"
+      - "volta"
+      - "n"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Aviso por dar, na métrica"
+    canonico: "dono_pendente"
+    literais:
+      - "dono_pendente"
+    nomes:
+      - "dono_pendente"
+    nomes_nota:
+      - "agr_evt_notificacoes_total"
+      - "dono"
+    variantes_literais: []
+  - seccao: "3.115"
+    conceito: "Stock baixo por uma venda"
+    canonico: "stock.low"
+    literais:
+      - "stock.low"
+    nomes:
+      - "stock.low"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Pedido de registo da segunda pessoa"
+    canonico: "platform.payment_confirmer_requests"
+    literais:
+      - "platform.payment_confirmer_requests"
+    nomes:
+      - "platform.payment_confirmer_requests"
+    nomes_nota:
+      - "id"
+      - "tenant_id"
+      - "codigo_resumo"
+      - "estado"
+      - "prazo"
+      - "contact_id"
+      - "criado_at"
+      - "decidido_at"
+      - "payment_confirmer_requests_vivo_uq"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Estado do pedido"
+    canonico: "payment_confirmer_requests.estado"
+    literais:
+      - "payment_confirmer_requests.estado"
+    nomes:
+      - "payment_confirmer_requests.estado"
+    nomes_nota:
+      - "pedido"
+      - "provado"
+      - "em_espera"
+      - "activo"
+      - "cancelado"
+      - "expirado"
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Resumo do código"
+    canonico: "payment_confirmer_requests.codigo_resumo"
+    literais:
+      - "payment_confirmer_requests.codigo_resumo"
+    nomes:
+      - "payment_confirmer_requests.codigo_resumo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Prazo do estado corrente"
+    canonico: "payment_confirmer_requests.prazo"
+    literais:
+      - "payment_confirmer_requests.prazo"
+    nomes:
+      - "payment_confirmer_requests.prazo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Mensagem do registo"
+    canonico: "«EQUIPA XXXX-XXXX»"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Pedir e cancelar"
+    canonico: "platform.confirmador_pedir(resumo), platform.confirmador_cancelar()"
+    literais:
+      - "platform.confirmador_pedir(resumo)"
+      - "platform.confirmador_cancelar()"
+    nomes:
+      - "platform.confirmador_pedir"
+      - "resumo"
+      - "platform.confirmador_cancelar"
+    nomes_nota:
+      - "INSERT"
+      - "UPDATE"
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Provar o telefone"
+    canonico: "platform.confirmador_provar(resumo, contact_id)"
+    literais:
+      - "platform.confirmador_provar(resumo, contact_id)"
+    nomes:
+      - "platform.confirmador_provar"
+      - "resumo"
+      - "contact_id"
+    nomes_nota:
+      - "provado"
+      - "ja_provado"
+      - "e_o_dono"
+      - "ja_confirma"
+      - "invalido"
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Avisar o dono"
+    canonico: "platform.confirmador_por_avisar(), platform.confirmador_avisado(id)"
+    literais:
+      - "platform.confirmador_por_avisar()"
+      - "platform.confirmador_avisado(id)"
+    nomes:
+      - "platform.confirmador_por_avisar"
+      - "platform.confirmador_avisado"
+      - "id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Registar"
+    canonico: "platform.confirmador_registar(id)"
+    literais:
+      - "platform.confirmador_registar(id)"
+    nomes:
+      - "platform.confirmador_registar"
+      - "id"
+    nomes_nota:
+      - "kamba_batch"
+      - "sent"
+      - "delivered"
+      - "read"
+      - "provado"
+      - "audit_log"
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "O dono como confirmador"
+    canonico: "platform.confirmador_do_dono()"
+    literais:
+      - "platform.confirmador_do_dono()"
+    nomes:
+      - "platform.confirmador_do_dono"
+    nomes_nota:
+      - "kamba_batch"
+      - "payment_confirmers"
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Retirar"
+    canonico: "platform.confirmador_retirar(contact_id, actor)"
+    literais:
+      - "platform.confirmador_retirar(contact_id, actor)"
+    nomes:
+      - "platform.confirmador_retirar"
+      - "contact_id"
+      - "actor"
+    nomes_nota:
+      - "retirado"
+      - "nao_existe"
+      - "com_pagamentos"
+      - "com_retidos"
+    variantes_literais: []
+  - seccao: "3.116"
+    conceito: "Página do painel"
+    canonico: "/painel/segunda-pessoa, e /cancelar e /retirar"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "COM_SEGUNDA_PESSOA"
+      - "onboarding"
+      - "web"
+      - "lote"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Interruptor dos pagamentos incompletos"
+    canonico: "KAMBA_PAGAMENTOS_INCOMPLETOS"
+    literais:
+      - "KAMBA_PAGAMENTOS_INCOMPLETOS"
+    nomes:
+      - "KAMBA_PAGAMENTOS_INCOMPLETOS"
+    nomes_nota:
+      - "ligada"
+      - "KAMBA_NUMERARIO"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Situação de um pagamento por concluir"
+    canonico: "platform.cobranca_situacao(p_charge_id) → situacao ∈ {em_processamento, em_verificacao, recusado, sem_resposta, parcial, expirado}, recebido_minor, falta_minor, tentar_ate"
+    literais:
+      - "platform.cobranca_situacao(p_charge_id)"
+      - "situacao"
+      - "em_processamento"
+      - "em_verificacao"
+      - "recusado"
+      - "sem_resposta"
+      - "parcial"
+      - "expirado"
+      - "recebido_minor"
+      - "falta_minor"
+      - "tentar_ate"
+    nomes:
+      - "platform.cobranca_situacao"
+      - "p_charge_id"
+      - "situacao"
+      - "em_processamento"
+      - "em_verificacao"
+      - "recusado"
+      - "sem_resposta"
+      - "parcial"
+      - "expirado"
+      - "recebido_minor"
+      - "falta_minor"
+      - "tentar_ate"
+    nomes_nota:
+      - "payment_charges"
+      - "emitida"
+      - "manual_confirmations"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Pagamento parcial"
+    canonico: "manual_confirmations.decisao = 'parcial'"
+    literais:
+      - "manual_confirmations.decisao = 'parcial'"
+    nomes:
+      - "manual_confirmations.decisao"
+      - "parcial"
+    nomes_nota:
+      - "confirmacao"
+      - "valor_bate"
+      - "valor_declarado_minor"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "A loja recebeu"
+    canonico: "platform.pagamento_manual_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    literais:
+      - "platform.pagamento_manual_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    nomes:
+      - "platform.pagamento_manual_receber"
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+      - "p_valor_declarado_minor"
+    nomes_nota:
+      - "numerario_receber"
+      - "pagamento_duplicado"
+      - "valor_acima_do_dobro"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Pagamento tardio na conta manual"
+    canonico: "expirada há menos de 7 dias"
+    literais:
+      - "expirada"
+    nomes:
+      - "expirada"
+    nomes_nota:
+      - "fora_do_prazo"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "A loja não recebeu"
+    canonico: "platform.pagamento_manual_recusar(p_charge_id, p_actor_contact_id, p_canal_msg_id)"
+    literais:
+      - "platform.pagamento_manual_recusar(p_charge_id, p_actor_contact_id, p_canal_msg_id)"
+    nomes:
+      - "platform.pagamento_manual_recusar"
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+    nomes_nota:
+      - "pendente_confirmacao"
+      - "emitida"
+      - "nao_recebido"
+      - "sem_resposta"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "A loja não respondeu"
+    canonico: "platform.confirmacao_manual_sem_resposta(p_charge_id); platform.confirmacao_manual_por_responder(p_charge_id)"
+    literais:
+      - "platform.confirmacao_manual_sem_resposta(p_charge_id)"
+      - "platform.confirmacao_manual_por_responder(p_charge_id)"
+    nomes:
+      - "platform.confirmacao_manual_sem_resposta"
+      - "p_charge_id"
+      - "platform.confirmacao_manual_por_responder"
+    nomes_nota:
+      - "manual_expirar_confirmacao"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Há dinheiro recebido"
+    canonico: "platform.cobranca_com_recebido(p_charge_id)"
+    literais:
+      - "platform.cobranca_com_recebido(p_charge_id)"
+    nomes:
+      - "platform.cobranca_com_recebido"
+      - "p_charge_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Prazo para tentar outra vez"
+    canonico: "tentar_ate"
+    literais:
+      - "tentar_ate"
+    nomes:
+      - "tentar_ate"
+    nomes_nota:
+      - "valid_until"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Evento do pagamento por concluir"
+    canonico: "order_id e desfecho ∈ {recusado, parcial, sem_resposta}"
+    literais:
+      - "order_id"
+      - "desfecho"
+      - "recusado"
+      - "parcial"
+      - "sem_resposta"
+    nomes:
+      - "order_id"
+      - "desfecho"
+      - "recusado"
+      - "parcial"
+      - "sem_resposta"
+    nomes_nota:
+      - "payment.not_completed"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Botões do cliente"
+    canonico: "tentar:{numero_publico} («Tentar outra vez»), resto:{numero_publico} («Pagar o que falta»), outro:{numero_publico} («Outro meio»)"
+    literais:
+      - "tentar:{numero_publico}"
+      - "resto:{numero_publico}"
+      - "outro:{numero_publico}"
+    nomes:
+      - "tentar"
+      - "numero_publico"
+      - "resto"
+      - "outro"
+    nomes_nota:
+      - "forma"
+      - "numero_publico"
+      - "pago"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Rótulo de um bloco total"
+    canonico: "total.rotulo ∈ {Total, Valor recebido, Valor em falta}"
+    literais:
+      - "total.rotulo"
+      - "Total"
+      - "Valor recebido"
+      - "Valor em falta"
+    nomes:
+      - "total"
+      - "total.rotulo"
+      - "Total"
+      - "Valor"
+      - "recebido"
+      - "em"
+      - "falta"
+    nomes_nota:
+      - "render.ROTULOS_DO_TOTAL"
+      - "Total"
+    variantes_literais: []
+  - seccao: "3.117"
+    conceito: "Parte recebida de uma encomenda que expirou"
+    canonico: "order.refund_requested, motivo pagamento_apos_cancelamento"
+    literais:
+      - "order.refund_requested"
+      - "pagamento_apos_cancelamento"
+    nomes:
+      - "order.refund_requested"
+      - "pagamento_apos_cancelamento"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.118"
+    conceito: "A partir de quando sai"
+    canonico: "held_notices.sai_apos"
+    literais:
+      - "held_notices.sai_apos"
+    nomes:
+      - "held_notices.sai_apos"
+    nomes_nota:
+      - "order.expired"
+    variantes_literais: []
+  - seccao: "3.118"
+    conceito: "O aviso que o levou"
+    canonico: "held_notices.junto_a"
+    literais:
+      - "held_notices.junto_a"
+    nomes:
+      - "held_notices.junto_a"
+    nomes_nota:
+      - "event_id"
+    variantes_literais: []
+  - seccao: "3.118"
+    conceito: "Espera pelos outros"
+    canonico: "ESPERA_PARA_JUNTAR_S = 60"
+    literais:
+      - "ESPERA_PARA_JUNTAR_S"
+    nomes:
+      - "ESPERA_PARA_JUNTAR_S"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.118"
+    conceito: "Horas de silêncio"
+    canonico: "ABRE_H = 8, FECHA_H = 20, em Africa/Luanda"
+    literais:
+      - "ABRE_H"
+      - "FECHA_H"
+    nomes:
+      - "ABRE_H"
+      - "FECHA_H"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.118"
+    conceito: "Motivos novos"
+    canonico: "a_juntar, horas_de_silencio e sem_conversa do held_notices.motivo"
+    literais:
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
+      - "held_notices.motivo"
+    nomes:
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
+      - "held_notices.motivo"
+    nomes_nota:
+      - "sem_conversa"
+      - "por_avisar"
+      - "conversation_id"
+    variantes_literais: []
+  - seccao: "3.119"
+    conceito: "O que a operação decidiu"
+    canonico: "platform.retained_payment_reviews"
+    literais:
+      - "platform.retained_payment_reviews"
+    nomes:
+      - "platform.retained_payment_reviews"
+    nomes_nota:
+      - "id"
+      - "tenant_id"
+      - "confirmacao_id"
+      - "decisao"
+      - "operador"
+      - "motivo"
+      - "criado_at"
+      - "retained_payment_reviews_pessoa_uq"
+    variantes_literais: []
+  - seccao: "3.119"
+    conceito: "Decisão da operação"
+    canonico: "retained_payment_reviews.decisao ∈ {liberta, recusa}"
+    literais:
+      - "retained_payment_reviews.decisao"
+      - "liberta"
+      - "recusa"
+    nomes:
+      - "retained_payment_reviews.decisao"
+      - "liberta"
+      - "recusa"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.119"
+    conceito: "Quem decidiu"
+    canonico: "retained_payment_reviews.operador"
+    literais:
+      - "retained_payment_reviews.operador"
+    nomes:
+      - "retained_payment_reviews.operador"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.119"
+    conceito: "Porquê"
+    canonico: "retained_payment_reviews.motivo"
+    literais:
+      - "retained_payment_reviews.motivo"
+    nomes:
+      - "retained_payment_reviews.motivo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.119"
+    conceito: "Pagamento retido agora"
+    canonico: "platform.pagamentos_retidos()"
+    literais:
+      - "platform.pagamentos_retidos()"
+    nomes:
+      - "platform.pagamentos_retidos"
+    nomes_nota:
+      - "expirada"
+    variantes_literais: []
+  - seccao: "3.119"
+    conceito: "Decidir"
+    canonico: "platform.retido_decidir(p_confirmacao_id, p_decisao, p_motivo, p_operador)"
+    literais:
+      - "platform.retido_decidir(p_confirmacao_id, p_decisao, p_motivo, p_operador)"
+    nomes:
+      - "platform.retido_decidir"
+      - "p_confirmacao_id"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_batch"
+      - "pago"
+      - "falta_a_segunda_pessoa"
+      - "recusado"
+      - "recusado_expirada"
+      - "falta_outra_pessoa"
+      - "sem_confirmador"
+      - "fora_do_prazo"
+      - "nao_retido"
+    variantes_literais: []
+  - seccao: "3.119"
+    conceito: "Motivo da fase escrita"
+    canonico: "libertado_pela_kamba e recusado_pela_kamba, na coluna motivo"
+    literais:
+      - "libertado_pela_kamba"
+      - "recusado_pela_kamba"
+      - "motivo"
+    nomes:
+      - "libertado_pela_kamba"
+      - "recusado_pela_kamba"
+      - "motivo"
+    nomes_nota:
+      - "canal_msg_id"
+      - "retido"
+      - "confirmacao_id"
+      - "recusado"
+      - "cobranca_situacao"
+    variantes_literais: []
+  - seccao: "3.119"
+    conceito: "Idade do mais antigo"
+    canonico: "manual_retido_age_seconds"
+    literais:
+      - "manual_retido_age_seconds"
+    nomes:
+      - "manual_retido_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
     variantes_literais: []
 
 tabelas:
@@ -30416,8 +31114,9 @@ tabelas:
       - "finalidade"
       - "exige_ordem"
       - "activo"
+      - "desde"
     aberta: false
-    assinatura: "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo)"
+    assinatura: "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo, desde)"
     seccao: "3.5"
     conceito: "Subscrições de entrega"
   - nome: "events_log"
@@ -32357,8 +33056,10 @@ tabelas:
       - "nota_at"
       - "criado_at"
       - "mudado_at"
+      - "sai_apos"
+      - "junto_a"
     aberta: false
-    assinatura: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+    assinatura: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at, sai_apos, junto_a)"
     seccao: "3.112"
     conceito: "Avisos que não saíram"
   - nome: "estado_da_venda"
@@ -32369,6 +33070,140 @@ tabelas:
     assinatura: "platform.estado_da_venda(conversation_id)"
     seccao: "3.113"
     conceito: "Leitura única do estado"
+  - nome: "confirmador_pedir"
+    esquema: "platform"
+    colunas:
+      - "resumo"
+    aberta: false
+    assinatura: "platform.confirmador_pedir(resumo)"
+    seccao: "3.116"
+    conceito: "Pedir e cancelar"
+  - nome: "confirmador_cancelar"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.confirmador_cancelar()"
+    seccao: "3.116"
+    conceito: "Pedir e cancelar"
+  - nome: "confirmador_provar"
+    esquema: "platform"
+    colunas:
+      - "resumo"
+      - "contact_id"
+    aberta: false
+    assinatura: "platform.confirmador_provar(resumo, contact_id)"
+    seccao: "3.116"
+    conceito: "Provar o telefone"
+  - nome: "confirmador_por_avisar"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.confirmador_por_avisar()"
+    seccao: "3.116"
+    conceito: "Avisar o dono"
+  - nome: "confirmador_avisado"
+    esquema: "platform"
+    colunas:
+      - "id"
+    aberta: false
+    assinatura: "platform.confirmador_avisado(id)"
+    seccao: "3.116"
+    conceito: "Avisar o dono"
+  - nome: "confirmador_registar"
+    esquema: "platform"
+    colunas:
+      - "id"
+    aberta: false
+    assinatura: "platform.confirmador_registar(id)"
+    seccao: "3.116"
+    conceito: "Registar"
+  - nome: "confirmador_do_dono"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.confirmador_do_dono()"
+    seccao: "3.116"
+    conceito: "O dono como confirmador"
+  - nome: "confirmador_retirar"
+    esquema: "platform"
+    colunas:
+      - "contact_id"
+      - "actor"
+    aberta: false
+    assinatura: "platform.confirmador_retirar(contact_id, actor)"
+    seccao: "3.116"
+    conceito: "Retirar"
+  - nome: "cobranca_situacao"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.cobranca_situacao(p_charge_id)"
+    seccao: "3.117"
+    conceito: "Situação de um pagamento por concluir"
+  - nome: "pagamento_manual_receber"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+      - "p_valor_declarado_minor"
+    aberta: false
+    assinatura: "platform.pagamento_manual_receber(p_charge_id, p_actor_contact_id, p_canal_msg_id, p_valor_declarado_minor)"
+    seccao: "3.117"
+    conceito: "A loja recebeu"
+  - nome: "pagamento_manual_recusar"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+      - "p_actor_contact_id"
+      - "p_canal_msg_id"
+    aberta: false
+    assinatura: "platform.pagamento_manual_recusar(p_charge_id, p_actor_contact_id, p_canal_msg_id)"
+    seccao: "3.117"
+    conceito: "A loja não recebeu"
+  - nome: "confirmacao_manual_sem_resposta"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.confirmacao_manual_sem_resposta(p_charge_id)"
+    seccao: "3.117"
+    conceito: "A loja não respondeu"
+  - nome: "confirmacao_manual_por_responder"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.confirmacao_manual_por_responder(p_charge_id)"
+    seccao: "3.117"
+    conceito: "A loja não respondeu"
+  - nome: "cobranca_com_recebido"
+    esquema: "platform"
+    colunas:
+      - "p_charge_id"
+    aberta: false
+    assinatura: "platform.cobranca_com_recebido(p_charge_id)"
+    seccao: "3.117"
+    conceito: "Há dinheiro recebido"
+  - nome: "pagamentos_retidos"
+    esquema: "platform"
+    colunas: []
+    aberta: false
+    assinatura: "platform.pagamentos_retidos()"
+    seccao: "3.119"
+    conceito: "Pagamento retido agora"
+  - nome: "retido_decidir"
+    esquema: "platform"
+    colunas:
+      - "p_confirmacao_id"
+      - "p_decisao"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.retido_decidir(p_confirmacao_id, p_decisao, p_motivo, p_operador)"
+    seccao: "3.119"
+    conceito: "Decidir"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -33402,6 +34237,7 @@ dominios:
       - "exige_segunda"
       - "retem"
       - "rejeita"
+      - "parcial"
     seccao: "3.45"
     conceito: "Decisão da fase"
     so_no_registo: false
@@ -34651,6 +35487,15 @@ dominios:
       - "sem_arquivo"
       - "janela_fechada"
       - "nao_saiu"
+      - "por_enviar"
+      - "avisado"
+      - "dono_sem_conversa"
+      - "sem_contacto_do_dono"
+      - "dono_fora_do_assistente"
+      - "dono_ja_sabe"
+      - "a_juntar"
+      - "horas_de_silencio"
+      - "sem_conversa"
     seccao: "3.112"
     conceito: "Porque está nesse estado"
     so_no_registo: false
@@ -34670,6 +35515,40 @@ dominios:
       - "mudou"
     seccao: "3.114"
     conceito: "Desfecho da gravação"
+    so_no_registo: false
+  - coluna: "situacao"
+    valores:
+      - "em_processamento"
+      - "em_verificacao"
+      - "recusado"
+      - "sem_resposta"
+      - "parcial"
+      - "expirado"
+    seccao: "3.117"
+    conceito: "Situação de um pagamento por concluir"
+    so_no_registo: false
+  - coluna: "desfecho"
+    valores:
+      - "recusado"
+      - "parcial"
+      - "sem_resposta"
+    seccao: "3.117"
+    conceito: "Evento do pagamento por concluir"
+    so_no_registo: false
+  - coluna: "total.rotulo"
+    valores:
+      - "Total"
+      - "Valor recebido"
+      - "Valor em falta"
+    seccao: "3.117"
+    conceito: "Rótulo de um bloco total"
+    so_no_registo: false
+  - coluna: "retained_payment_reviews.decisao"
+    valores:
+      - "liberta"
+      - "recusa"
+    seccao: "3.119"
+    conceito: "Decisão da operação"
     so_no_registo: false
 
 variantes:

@@ -258,6 +258,10 @@ class LigacaoDoConsumo:
     def __init__(self, ligacao: Any) -> None:
         self._ligacao = ligacao
 
+    def cursor(self) -> Any:
+        """Um cursor na mesma transaccao, para quem escreve pela API do condutor (KAM-434)."""
+        return self._ligacao.cursor()
+
     def executar(self, sql: str, parametros: tuple[object, ...] = ()) -> Resultado:
         primeira = sql.strip().split(maxsplit=1)[0].upper() if sql.strip() else ""
         if primeira in self.TRADUZIDAS:
@@ -347,6 +351,8 @@ class ConsumidorDeEventos:
         pagamento_depois_do_registo: bool = False,
         meios: bool = False,
         revisao: bool = False,
+        incompletos: bool = False,
+        ha_outro_meio: Callable[[str, LeituraDaEncomenda], bool] | None = None,
         hnd: Any | None = None,
         nota: Callable[..., bool] | None = None,
     ) -> None:
@@ -361,6 +367,10 @@ class ConsumidorDeEventos:
         # KAM-400: com a `KAMBA_MEIOS_DE_PAGAMENTO`, o aviso de pago leva o pedido e o valor.
         self._meios = meios
         self._revisao = revisao
+        # KAM-403: com a `KAMBA_PAGAMENTOS_INCOMPLETOS`, os avisos do pagamento que nao fechou. A
+        # `ha_outro_meio` diz se o «Outro meio» tem para onde ir, e um `False` por engano so tira o botao.
+        self._incompletos = incompletos
+        self._ha_outro_meio = ha_outro_meio
         self._por_par: Mapping[tuple[str, int], tuple[Consumidor, ...]] = {}
         self._versoes: Mapping[str, frozenset[int]] = {}
         self._trancas = trancas
@@ -661,7 +671,16 @@ class ConsumidorDeEventos:
         entrada e reprocessavel no dia em que o consumidor existir — que e
         precisamente o que o §6.6 quer («sem conversor, o evento fica bloqueado
         com alerta»).
+
+        **So na ultima tentativa** (KAM-485): uma instalacao aplica a migracao que
+        subscreve o tipo antes de trocar este processo, e nesses minutos quem o
+        conhece ainda nao chegou. A escada do §6.4 da-lhe cerca de doze minutos.
         """
+        if entrega.tentativas < TENTATIVAS:
+            self._contado_so("adiado")
+            raise EntregaPorRepetir(
+                atraso_da_tentativa_do_consumidor(entrega.tentativas), "adiado"
+            )
         motivo = (
             MOTIVO_VERSAO_DESCONHECIDA
             if envelope.tipo in self._versoes
@@ -690,6 +709,16 @@ class ConsumidorDeEventos:
         """Consome o evento para **um** consumidor, sob a tranca se houver conversa."""
         if guardados.e_dos_guardados(envelope.tipo):
             return await self._dos_guardados(consumidor, envelope, entrega)
+        if handlers.DESTINATARIO_DONO in consumidor.notifica:
+            # KAM-434: o aviso fica escrito antes de se tentar, e nada o perde a meio.
+            try:
+                await _ate_ao_fim(
+                    lambda: self._notificador.registar_para_o_dono(
+                        consumidor=consumidor.nome, envelope=envelope
+                    )
+                )
+            except Exception as erro:
+                return await self._falhou(consumidor, envelope, entrega, erro)
         if not handlers.fala_com_o_cliente(consumidor):
             # Aviso ao dono, ou accao por ligar: nao ha conversa, nao ha
             # `thread_id`, e nao ha nada para serializar. Ver o `turnos.py`.
@@ -733,8 +762,21 @@ class ConsumidorDeEventos:
                 )
             except Exception as erro:
                 return await self._falhou(consumidor, envelope, entrega, erro)
+        try:
+            contact_id = await self._conversas.vigente(envelope.tenant_id, contact_id)
+        except Exception as erro:
+            return await self._falhou(consumidor, envelope, entrega, erro)
+        outro_meio = False
+        if self._ha_outro_meio is not None and handlers.pede_o_meio(envelope, encomenda):
+            # Antes da tranca, como a encomenda: e outra leitura no COM.
+            outro_meio = await asyncio.to_thread(self._ha_outro_meio, envelope.tenant_id, encomenda)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
+            if await self._conversas.vigente(envelope.tenant_id, contact_id) != contact_id:
+                # Fundiu-se enquanto se esperava pela tranca, e a conversa antiga pode ter ficado.
+                return await self._adiar(
+                    consumidor, envelope, entrega, atraso_da_tentativa_do_consumidor(entrega.tentativas)
+                )
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
             # KAM-361. **A referencia so sai depois de a resposta anterior ter
             # saido**: a do turno que criou a encomenda («o seu pedido ficou
@@ -757,6 +799,7 @@ class ConsumidorDeEventos:
                 contact_id=contact_id,
                 encomenda=encomenda,
                 esperar_pela_resposta=esperar,
+                outro_meio=outro_meio,
             )
 
     def _le_a_encomenda(self, tipo: str) -> bool:
@@ -765,7 +808,8 @@ class ConsumidorDeEventos:
             handlers.e_de_referencia(tipo)
             or handlers.e_da_preparacao(tipo)
             or (self._meios and tipo in handlers.TIPOS_DO_PAGAMENTO)
-            or (self._revisao and tipo in handlers.TIPOS_A_REFAZER)
+            or ((self._revisao or self._incompletos) and tipo in handlers.TIPOS_A_REFAZER)
+            or (self._incompletos and tipo in handlers.TIPOS_POR_CONCLUIR)
         )
 
     # ------------------------------------------- os avisos guardados (KAM-475)
@@ -779,22 +823,28 @@ class ConsumidorDeEventos:
         um `bot` que entretanto passou a um colega da uma nota, e nao uma mensagem por cima dele.
         """
         contact_id = guardados.contacto_da_conversa(envelope)
+        try:
+            # KAM-482. Os guardados sao da conversa: numa fusao ela costuma mudar de contacto, e quando
+            # os dois ja tinham uma, a antiga fica onde estava, com os avisos e com o colega dela.
+            if await self._conversas.ler(envelope.tenant_id, contact_id) is None:
+                contact_id = await self._conversas.vigente(envelope.tenant_id, contact_id)
+        except Exception as erro:
+            return await self._falhou(consumidor, envelope, entrega, erro)
         async with self._trancas.tomar(thread_do_evento(envelope.tenant_id, contact_id)):
-            conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
+            # A do aviso, e nao a mais recente do contacto: ele pode falar por dois canais da loja.
+            conversa = await self._conversas.ler(
+                envelope.tenant_id, contact_id, envelope.payload.get("conversation_id")
+            )
             try:
                 plano = await _ate_ao_fim(
                     self._planear, consumidor, envelope, entrega, contact_id, conversa
                 )
             except Exception as erro:
                 return await self._falhou(consumidor, envelope, entrega, erro)
-            if plano is None:
-                # A resposta a mensagem do cliente sai primeiro.
-                return await self._adiar(
-                    consumidor,
-                    envelope,
-                    entrega,
-                    atraso_da_tentativa_do_consumidor(entrega.tentativas),
-                )
+            if isinstance(plano, int):
+                # A resposta a mensagem do cliente sai primeiro, ou os pedidos que expiram a
+                # seguir ainda se juntam a este (KAM-477).
+                return await self._adiar(consumidor, envelope, entrega, plano)
             ultima = entrega.tentativas >= TENTATIVAS
             if plano.erro is not None and plano.vazio and not ultima:
                 return await self._falhou(consumidor, envelope, entrega, plano.erro)
@@ -817,8 +867,8 @@ class ConsumidorDeEventos:
         entrega: Entrega,
         contact_id: str,
         conversa,
-    ) -> guardados.Plano | None:
-        """O que fazer com o que esta guardado, na *thread*. `None` e «ainda nao»."""
+    ) -> guardados.Plano | int:
+        """O que fazer com o que esta guardado, na *thread*. Um inteiro e «daqui a tantos ms»."""
         if conversa is None:
             return guardados.Plano()
         com_colega = guardados.ha_um_colega(conversa)
@@ -851,12 +901,17 @@ class ConsumidorDeEventos:
             )
             if subscricao is None:
                 return handlers.AccoesDoEvento()
+            lida = encomenda if self._le_a_encomenda(guardado.tipo) else None
             return handlers.accoes_de(
                 guardado,
                 subscricao=subscricao,
                 contact_id=contact_id,
                 conversation_id=conversa.id,
-                encomenda=encomenda if self._le_a_encomenda(guardado.tipo) else None,
+                encomenda=lida,
+                outro_meio=self._ha_outro_meio is not None
+                and handlers.pede_o_meio(guardado, lida)
+                and self._ha_outro_meio(envelope.tenant_id, lida),
+                refaz=self._revisao,
             )
 
         if com_colega:
@@ -866,11 +921,26 @@ class ConsumidorDeEventos:
                 accoes_de=accoes_de,
                 ultima=entrega.tentativas >= TENTATIVAS,
             )
-        if (por_responder or conversa.resposta_por_entregar) and entrega.tentativas < TENTATIVAS - 1:
+        esperar_mais = entrega.tentativas < TENTATIVAS - 1
+        if (por_responder or conversa.resposta_por_entregar) and esperar_mais:
             # Na penultima tentativa ja nao se espera: um cliente que nao para de escrever nao
             # pode deixar o aviso na fila de mortos.
-            return None
-        return guardados.planear_envio(avisos, ler=self._ler_encomenda, accoes_de=accoes_de)
+            return atraso_da_tentativa_do_consumidor(entrega.tentativas)
+        agora = self._instante()
+        de_noite = guardados.fora_do_silencio(agora) != agora
+        avisos, esperam = guardados.por_sair(avisos, de_noite=de_noite)
+        if esperam and not de_noite and not avisos and esperar_mais:
+            return min(a.falta_s for a in esperam if a.falta_s is not None) * 1_000
+        return guardados.planear_envio(
+            avisos,
+            ler=self._ler_encomenda,
+            accoes_de=accoes_de,
+            de_noite=tuple(a.event_id for a in esperam) if de_noite else (),
+            por_juntar=bool(esperam) and not de_noite,
+        )
+
+    def _instante(self) -> datetime.datetime:
+        return datetime.datetime.fromtimestamp(self._agora(), datetime.timezone.utc)
 
     def _efeito_do_plano(
         self,
@@ -927,6 +997,19 @@ class ConsumidorDeEventos:
                         bd, consumidor=consumidor.nome, tenant_id=tenant_id, event_ids=plano.anotados
                     )
                     com_nota.append(True)
+            if plano.de_noite:
+                guardados.esperar_pela_manha(
+                    bd,
+                    consumidor=consumidor.nome,
+                    tenant_id=tenant_id,
+                    event_ids=plano.de_noite,
+                    agora=self._instante(),
+                )
+            if plano.por_juntar:
+                # Este evento consome-se: os que ainda esperam pelos outros levam um deles.
+                guardados.acordar(
+                    bd, tenant_id=tenant_id, conversation_id=conversa.id, contact_id=contact_id
+                )
             for envio in plano.envios:
                 self._enviar_guardado(bd, consumidor, tenant_id, conversa, envio)
 
@@ -950,15 +1033,24 @@ class ConsumidorDeEventos:
         except NotificacaoNaoEntregue:
             # Nao vai a fila de mortos: o evento dele ja se consumiu, e a linha diz a loja que
             # avise o cliente.
-            guardados.mudar(
+            for por_avisar in (aviso, *envio.juntos):
+                guardados.mudar(
+                    bd,
+                    consumidor=consumidor.nome,
+                    tenant_id=tenant_id,
+                    event_id=por_avisar.event_id,
+                    estado=guardados.POR_AVISAR,
+                    motivo=guardados.MOTIVO_JANELA,
+                )
+            return
+        for junto in envio.juntos:
+            guardados.juntar(
                 bd,
                 consumidor=consumidor.nome,
                 tenant_id=tenant_id,
-                event_id=aviso.event_id,
-                estado=guardados.POR_AVISAR,
-                motivo=guardados.MOTIVO_JANELA,
+                aviso=junto,
+                junto_a=aviso.event_id,
             )
-            return
         guardados.saiu(
             bd,
             consumidor=consumidor.nome,
@@ -1002,20 +1094,27 @@ class ConsumidorDeEventos:
         contact_id: str | None = None,
         encomenda: LeituraDaEncomenda | None = None,
         esperar_pela_resposta: bool = False,
+        outro_meio: bool = False,
         guardado: Callable[[Any, Any], None] | None = None,
         com_nota: list[bool] | None = None,
     ) -> str:
         """A transaccao do KAM-006, com o efeito deste ticket dentro dela."""
         do_humano = conversa is not None and conversa.do_humano
-        guarda = do_humano and not handlers.motivo_calado(envelope)
+        # KAM-478: um contacto sem conversa, num aviso que falava com ele. KAM-477: um pedido que
+        # expirou guarda-se mesmo em `bot`, a espera dos outros e da hora.
+        ao_cliente = contact_id is not None and not handlers.motivo_calado(envelope)
+        sem_conversa = ao_cliente and conversa is None
+        guarda = ao_cliente and (sem_conversa or do_humano or guardados.junta_se(envelope.tipo))
         credor = handlers.accao_por_ligar(consumidor.vertical, envelope.tipo)
         efeito = self._efeito(
             consumidor,
             envelope,
             conversa=conversa,
             contact_id=contact_id,
-            do_humano=do_humano,
+            guarda=guarda,
             encomenda=encomenda,
+            tentativa=entrega.tentativas,
+            outro_meio=outro_meio,
         )
         if guardado is not None:
             efeito = guardado
@@ -1130,8 +1229,10 @@ class ConsumidorDeEventos:
         *,
         conversa,
         contact_id: str | None,
-        do_humano: bool,
+        guarda: bool,
         encomenda: LeituraDaEncomenda | None = None,
+        tentativa: int = 1,
+        outro_meio: bool = False,
     ):
         """O efeito que corre **dentro** da transaccao do consumo.
 
@@ -1141,6 +1242,15 @@ class ConsumidorDeEventos:
         confirmacao da marcacao com sinal (KAM-184), a agenda, que vive no modulo
         `servicos` do outro lado da fronteira do ADR-009.
         """
+
+        def avisar_o_dono(bd) -> None:
+            # KAM-434: juntar os avisos ao dono adia a entrega, e um cliente nao espera por isso.
+            espera = not handlers.fala_com_o_cliente(consumidor)
+            self._notificador.ao_dono(
+                bd=bd,
+                tenant_id=envelope.tenant_id,
+                tentativa=tentativa if espera else TENTATIVAS,
+            )
 
         def aplicar(_bd, _envelope) -> None:
             # **Nao ha aqui guarda para a accao por ligar, e isso e uma
@@ -1181,11 +1291,12 @@ class ConsumidorDeEventos:
                 # metrica — credor **KAM-080**, que e quem tem as metricas e os
                 # alertas, e nao se inventa aqui.
                 handlers.confirmar_marcacao_com_sinal(envelope, self._marcacoes)
-            if do_humano and handlers.motivo_calado(envelope):
-                # KAM-343: um cancelamento que nao fala com o cliente tambem nao
-                # interrompe o colega (o do proprio dono, por exemplo).
-                return
-            if do_humano:
+            calado = conversa is not None and conversa.do_humano and handlers.motivo_calado(envelope)
+            if guarda and conversa is None:
+                guardados.sem_conversa(
+                    _bd, consumidor=consumidor.nome, envelope=envelope, contact_id=contact_id
+                )
+            elif guarda:
                 # Criterio 5: a conversa nao esta com o assistente, e ele nao
                 # fala por cima de quem a tem. O evento consome-se, e o aviso
                 # **guarda-se na mesma transaccao** (KAM-475): o colega sabe dele
@@ -1196,14 +1307,14 @@ class ConsumidorDeEventos:
                     envelope=envelope,
                     contact_id=contact_id,
                     conversa=conversa,
+                    agora=self._instante(),
                 )
+            if guarda or calado:
+                # KAM-343: um cancelamento que nao fala com o cliente tambem nao interrompe o colega
+                # (o do proprio dono, por exemplo), e por isso nao se guarda.
+                # KAM-434: quem tem a palavra na conversa do cliente nao cala o aviso ao dono.
                 if handlers.DESTINATARIO_DONO in consumidor.notifica:
-                    self._notificador.ao_dono(
-                        consumidor=consumidor.nome,
-                        event_id=envelope.id,
-                        tenant_id=envelope.tenant_id,
-                        motivo=envelope.tipo,
-                    )
+                    avisar_o_dono(_bd)
                 return
             accoes = handlers.accoes_de(
                 envelope,
@@ -1211,6 +1322,8 @@ class ConsumidorDeEventos:
                 contact_id=contact_id,
                 conversation_id=None if conversa is None else conversa.id,
                 encomenda=encomenda,
+                outro_meio=outro_meio,
+                refaz=self._revisao,
             )
             if accoes.cliente is not None:
                 self._notificador.ao_cliente(
@@ -1238,12 +1351,7 @@ class ConsumidorDeEventos:
                     order_id=guardados.pedido_do_evento(envelope),
                 )
             if accoes.dono_por is not None:
-                self._notificador.ao_dono(
-                    consumidor=consumidor.nome,
-                    event_id=envelope.id,
-                    tenant_id=envelope.tenant_id,
-                    motivo=accoes.dono_por,
-                )
+                avisar_o_dono(_bd)
 
         return aplicar
 

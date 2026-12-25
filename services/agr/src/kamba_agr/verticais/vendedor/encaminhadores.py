@@ -39,15 +39,19 @@ from __future__ import annotations
 from typing import Any, Final
 
 from ...concierge.maquina import DECISOES_QUE_ENVIAM
+from ...estado import ENTRADA_SEM_TEXTO
 from ...saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
     PREFIXO_DA_ZONA,
     PREFIXO_DE_MAIS,
+    PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_RETOMAR,
+    PREFIXO_DE_TENTAR,
     PREFIXO_DO_BAIRRO,
     PREFIXO_DO_MEIO,
     PREFIXO_DO_MODO,
+    PREFIXO_DO_RESTO,
 )
 from ...tls.erros import UPSTREAM_DOWN, UPSTREAM_TIMEOUT
 from ...validador.render import PREFIXO_DO_CARRINHO, PREFIXO_DO_PONTO
@@ -107,10 +111,13 @@ IDIOMA_SUPORTADO: Final = "pt"
 
 
 def r_ingest(estado: dict[str, Any]) -> str:
-    """Linhas 2, 3 e 4: audio, texto/botao/localizacao, ou fim silencioso."""
+    """Linhas 2, 3 e 4: audio, texto/botao, ou fim silencioso.
+
+    O que nao traz texto toma a linha do audio, e acaba no `ask_repeat` (`ENTRADA_SEM_TEXTO`).
+    """
     if estado.get("admissao") is not None:
         return "end"
-    return "stt" if estado.get("input_kind") == "audio" else "guard_in"
+    return "stt" if estado.get("input_kind") in ("audio", ENTRADA_SEM_TEXTO) else "guard_in"
 
 
 def r_stt(estado: dict[str, Any]) -> str:
@@ -178,7 +185,15 @@ def r_intent(estado: dict[str, Any]) -> str:
     if intencao not in INTENCOES:
         return "other"
     if intencao == "encomenda" and _botao_do_turno(estado).startswith(
-        (PREFIXO_DE_RETOMAR, PREFIXO_DA_FORMA, PREFIXO_DO_MEIO, PREFIXO_DA_FALTA)
+        (
+            PREFIXO_DE_RETOMAR,
+            PREFIXO_DA_FORMA,
+            PREFIXO_DO_MEIO,
+            PREFIXO_DA_FALTA,
+            PREFIXO_DE_TENTAR,
+            PREFIXO_DO_RESTO,
+            PREFIXO_DE_OUTRO_MEIO,
+        )
     ):
         # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido. Desde o KAM-400,
         # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que
