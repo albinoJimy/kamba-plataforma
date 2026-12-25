@@ -89,7 +89,7 @@ def avisado(rotulo, dono, desde, encomendas, segundos):
     def certos():
         return [t for t in textos_ao_dono(dono, desde) if any(numero in t for _i, numero, _t in encomendas)]
     vistos = esperar(certos, segundos) or []
-    trechos = [p for _i, numero, total in encomendas for p in ("Nova encomenda: " + numero, "1 x ", "Total: " + kz(int(total)))]
+    trechos = [p for _i, numero, total in encomendas for p in ("Novo pedido: " + numero, "1 x ", "Total: " + kz(int(total)))]
     exigir(rotulo, len(vistos) == 1 and all(t in vistos[0] for t in trechos), "o dono nao recebeu um so aviso certo",
            avisos=len(vistos), falta=[n for n, t in enumerate(trechos) if not vistos or t not in vistos[0]])
 

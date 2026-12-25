@@ -707,7 +707,7 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DO_NUMERARIO.numerario_entrega"
 
-  # KAM-403, proposta: o pagamento que nao fechou. So saem com KAMBA_PAGAMENTOS_INCOMPLETOS=ligada.
+  # KAM-403, aprovado a 2026-12-25: o pagamento que nao fechou. So saem com KAMBA_PAGAMENTOS_INCOMPLETOS=ligada.
   - id: evento_pagamento_recusado
     linhas:
       - "A loja diz que não recebeu o pagamento do pedido {numero_publico}."
@@ -1022,7 +1022,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_invalido"
 
   - id: vendedor_dados_nome_recusa
-    texto: "Sem o nome não consigo registar o pedido por aqui. O carrinho continua à sua espera. Escreva o nome quando quiser. Pode também falar com um colega da loja."
+    texto: "Sem o nome não consigo registar o pedido por aqui. O carrinho continua à sua espera. Escreva o nome para continuar. Pode também falar com um colega da loja."
     accao_seguinte: "escrever o nome, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_recusa"
@@ -1316,8 +1316,8 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTREGA.sem_levantamento"
 
-  # KAM-398: o resumo com as condicoes, a lista do «Alterar» e o pedido refeito. ***Proposta* ao
-  # fundador**, por aprovar antes de ligar a `KAMBA_REVISAO_DA_ENCOMENDA` em producao. As linhas do
+  # KAM-398: o resumo com as condicoes, a lista do «Alterar» e o pedido refeito. Aprovados
+  # pelo fundador a 2026-12-25; so saem com `KAMBA_REVISAO_DA_ENCOMENDA=ligada`. As linhas do
   # prazo e da taxa levam numeros e saem de *facts* (`tls/condicoes.py`).
   - id: vendedor_revisao_linha_do_nome
     texto: "Nome: [nome do cliente]"
@@ -1409,8 +1409,8 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.por_fechar"
 
-  # KAM-388: os botoes do artigo escolhido e a ficha dele. ***Proposta* ao fundador**, por
-  # aprovar antes de ligar a `KAMBA_FICHA_DO_PRODUTO` em producao. O texto da ficha e da loja.
+  # KAM-388: os botoes do artigo escolhido e a ficha dele. Aprovados pelo fundador a
+  # 2026-12-25; so saem com `KAMBA_FICHA_DO_PRODUTO=ligada`. O texto da ficha e da loja.
   - id: vendedor_ficha_o_que_fazer
     texto: "O que quer fazer?"
     accao_seguinte: "comprar, ver os detalhes ou ver outro produto, nos botões da mesma mensagem"

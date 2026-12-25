@@ -99,28 +99,27 @@ STOCK_BAIXO_LIMIAR: Final = 5
 
 #: Os estados de uma encomenda que ja nao segue, e os de uma que ja se pagou.
 CAIDAS: Final[Mapping[str, str]] = {
-    "cancelada": "foi cancelada",
+    "cancelada": "foi cancelado",
     "expirada": "expirou",
     "reembolso_pendente": "tem o reembolso pedido",
-    "reembolsada": "foi reembolsada",
+    "reembolsada": "foi reembolsado",
 }
 POR_PAGAR: Final = ("criada", "aguarda_pagamento", "pendente_confirmacao")
 
-#: Os textos ao dono. *Proposta*, por aprovar antes de ligar em producao
-#: (`canon/textos-ao-cliente.yaml`).
+#: Os textos ao dono, aprovados pelo fundador a 2026-12-25 (KAM-480).
 TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
-    "encomenda": "Nova encomenda: {numero}",
-    "encomenda_curta": "Nova encomenda {numero}: {valor}, {pagamento}.",
-    "encomenda_caida": "A encomenda {numero} entrou, mas entretanto {porque}.",
+    "encomenda": "Novo pedido: {numero}",
+    "encomenda_curta": "Novo pedido {numero}: {valor}, {pagamento}.",
+    "encomenda_caida": "O pedido {numero} entrou, mas entretanto {porque}.",
     "artigo": "{qty} x {nome}",
     "mais_artigos": "e mais {n} linhas",
     "total": "Total: {valor}",
-    "paga": "Já está paga.",
+    "paga": "Já está pago.",
     "por_pagar": "Ainda por pagar.",
-    "paga_curta": "já paga",
+    "paga_curta": "já pago",
     "por_pagar_curta": "por pagar",
-    "pagamento": "Pagamento confirmado da encomenda {numero}: {valor}.",
-    "pagamento_de_caida": "Atenção: a encomenda {porque}. Veja-a no painel da loja.",
+    "pagamento": "Pagamento confirmado do pedido {numero}: {valor}.",
+    "pagamento_de_caida": "Atenção: o pedido {porque}. Veja-o no painel da loja.",
     "stock": "Stock baixo: {nome}. Disponível: {disponivel}.",
     "esgotado": "Esgotado: {nome}.",
     "varios": "Tem {n} avisos da sua loja.",
