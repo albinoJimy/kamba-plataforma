@@ -1971,7 +1971,7 @@ evt.<consumer>.p<0..15>  (BullMQ, casca em TypeScript — KAM-194)
                 │
                 ├── ler_envelope          14 campos, P2 recusada
                 ├── confrontar ponteiros  divergem -> DLQ sem envelope
-                ├── rota (tipo, versao)   sem rota -> DLQ com alerta
+                ├── rota (tipo, versao)   sem rota -> escada, e depois DLQ com alerta
                 ├── validar_payload       contrato fechado (KAM-007)
                 ├── entitlement           qual vertical consome
                 └── por consumidor:
@@ -2179,9 +2179,12 @@ um duplicado mede o tempo até uma entrega que não fez nada.
 **O `fora_de_ordem` do KAM-006 não é motivo de DLQ aqui**, e não é esquecimento:
 ele nasce dentro da pré-condição de estado, que este consumidor não corre. Ver
 abaixo. Os motivos que há são cinco — `envelope_invalido`, `tipo_desconhecido`,
-`versao_desconhecida`, `sem_template` e `tentativas_esgotadas` —, e só o último
-vem **depois** da escada do §6.4: os outros quatro não mudam entre tentativas, e
-gastar treze minutos para chegar à mesma conclusão era adiar o alerta.
+`versao_desconhecida`, `sem_template` e `tentativas_esgotadas` —, e três vêm
+**depois** da escada do §6.4: o último e, desde o KAM-485, os dois do que não se
+conhece. Numa instalação a migração subscreve o tipo antes de o AGR novo chegar, e
+desistir à primeira deitava fora os eventos desses minutos. O custo é o alerta de
+um tipo mal configurado chegar uns doze minutos mais tarde. Os outros dois não
+mudam entre tentativas, e abrem a entrada logo.
 
 ### `aplica_transicao`: o AGR é informado, não é quem decide
 
@@ -2760,3 +2763,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.54 | 2026-12-24 | KAM-388 | §7-F: os botões do artigo escolhido e a ficha do produto, atrás de flag desligada |
 | 1.55 | 2026-12-25 | KAM-481 | §7-F: uma mensagem do cliente sem texto pede que se escreva, em vez de repetir a frase do turno anterior |
 | 1.56 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
+| 1.57 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |

@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.235"
+versao_dicionario: "1.236"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1739,9 +1739,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Subscrições de entrega"
-    canonico: "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo)"
+    canonico: "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo, desde)"
     literais:
-      - "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo)"
+      - "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo, desde)"
     nomes:
       - "evt_subscricoes"
       - "consumer"
@@ -1750,7 +1750,10 @@ entradas:
       - "finalidade"
       - "exige_ordem"
       - "activo"
+      - "desde"
     nomes_nota:
+      - "desde"
+      - "infinity"
       - "finalidade"
       - "envelope.finalidades"
     variantes_literais: []
@@ -30416,8 +30419,9 @@ tabelas:
       - "finalidade"
       - "exige_ordem"
       - "activo"
+      - "desde"
     aberta: false
-    assinatura: "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo)"
+    assinatura: "evt_subscricoes(consumer, tipo, versao_max, finalidade, exige_ordem, activo, desde)"
     seccao: "3.5"
     conceito: "Subscrições de entrega"
   - nome: "events_log"

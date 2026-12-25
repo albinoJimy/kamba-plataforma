@@ -111,6 +111,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-468](tickets/KAM-468.md) | Uma medição reserva `staging`, e a instalação espera por ela | feature | M | P2 | — |
 | [KAM-469](tickets/KAM-469.md) | Os serviços ficam prontos mais depressa durante uma instalação | chore | S | P2 | — |
 | [KAM-470](tickets/KAM-470.md) | Um comando corre em sequência as medições de um lote em `staging` | chore | M | P2 | KAM-468 |
+| [KAM-485](tickets/KAM-485.md) | Uma subscrição nova não traz eventos antigos nem perde os que chegam durante a instalação | fix | M | P1 | KAM-429 |
 
 ---
 

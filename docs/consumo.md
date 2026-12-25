@@ -427,6 +427,16 @@ reposição levava dez minutos de espera real por execução. Os valores por omi
 são os do documento, e há um teste que mostra que a carência de produção protege
 o que acabou de ser publicado.
 
+**Uma subscrição nova só vale para o que acontece depois dela** (KAM-485). A
+coluna `evt_subscricoes.desde` di-lo, e o reconciliador respeita-a: sem ela, uma
+migração que subscrevesse um tipo entregava ao consumidor novo as últimas 24
+horas. Tem um minuto de folga, para um evento cuja transacção abriu antes da
+migração. **Quem voltar a ligar uma subscrição desligada escreve o `desde`.**
+
+Entre a migração e a troca dos serviços, quem recebe o tipo novo ainda não o
+conhece. O AGR e o índice repetem-no pela escada, cerca de doze minutos, antes de
+abrirem a entrada `tipo_desconhecido` ou `versao_desconhecida`.
+
 ## 7. O que se prova, e onde
 
 | Propriedade | Onde | Como |
@@ -515,3 +525,4 @@ em `test_o_job_pede_a_escada_do_consumidor`. O que a *suite* com fila mede é a
 | 1.5 | Dezembro 2026 | **KAM-456: a DLQ diz porque falhou a última tentativa.** O §5 ganha a leitura da `ultima_falha` e o que cada código pede a quem opera; o §4 deixa de guardar a mensagem do erro | Equipa KAMBÁ (redigido por agente) |
 | 1.6 | Dezembro 2026 | **KAM-465: a DLQ passa a dar alerta.** O §5 ganha a idade e a hora da leitura, e a linha 1 do §9 deixa de dizer que a regra não existe. | Equipa KAMBÁ (redigido por agente) |
 | 1.7 | Dezembro 2026 | **KAM-462: uma espera pela base tem fim.** O §3 ganha os limites de tempo das ligações do `outbound` e do `painel`, o que acontece quando se esgotam, e porque o HND fica de fora | Equipa KAMBÁ (redigido por agente) |
+| 1.8 | Dezembro 2026 | **KAM-485: uma subscrição nova não traz o passado.** O §6 ganha a coluna `desde` e o que acontece a um tipo que o consumidor ainda não conhece | Equipa KAMBÁ (redigido por agente) |

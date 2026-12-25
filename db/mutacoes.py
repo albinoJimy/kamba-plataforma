@@ -413,6 +413,7 @@ REV_ULTIMA_FALHA = _revisao_por_glob("*_ultima_falha_na_dlq.py")
 FALHA_PY = "libs/py-core/src/kamba_core/eventos/falha.py"
 FALHA_TS = "packages/core-ts/src/eventos/falha.ts"
 IDX_ENTREGA = "libs/py-core/src/kamba_core/idx/entrega.py"
+REV_SUBSCRICAO_DESDE = "db/migrations/versions/0126_subscricao_desde.py"
 #: KAM-438: a fila dos lembretes, pela mesma razao: o numero (`0113`) e provisorio. Os
 #: ensaios sao o `tests/test_fila_de_lembretes_schema.py` e o `tests_servicos/test_lembretes.py`.
 REV_FILA_DE_LEMBRETES = _revisao_por_glob("*_fila_de_lembretes.py")
@@ -10717,6 +10718,27 @@ MUTACOES = [
      "tests"),
     # ------------------------------------------------------------- KAM-456
     #
+    # Uma subscricao nova volta a trazer as ultimas 24 horas (KAM-485).
+    ("subscricao nova: traz o que aconteceu antes dela", EV_CONSULTAS_CONSUMO,
+     "     AND l.registado_em >= s.desde\n", "", CONSUMO),
+    # O evento de uma transaccao que abriu antes da migracao perde-se.
+    ("subscricao nova: sem folga para a transaccao aberta", REV_SUBSCRICAO_DESDE,
+     "SET DEFAULT now() - interval '1 minute'", "SET DEFAULT now()", CONSUMO),
+    # As que ja existiam deixam de recuperar o que a fila perdeu antes da revisao.
+    ("subscricao nova: as antigas contam a partir da revisao", REV_SUBSCRICAO_DESDE,
+     "timestamptz NOT NULL DEFAULT '-infinity'", "timestamptz NOT NULL DEFAULT now()", "tests"),
+    # O tipo por conhecer volta a morrer a primeira, no AGR e no indice.
+    ("subscricao nova: o agr desiste a primeira", AG_EVT_CONSUMO,
+     """        if entrega.tentativas < TENTATIVAS:
+            self._contado_so("adiado")
+            raise EntregaPorRepetir(
+                atraso_da_tentativa""",
+     """        if entrega.tentativas < 0:
+            self._contado_so("adiado")
+            raise EntregaPorRepetir(
+                atraso_da_tentativa""", AGR_UNIT),
+    ("subscricao nova: o idx desiste a primeira", IDX_ENTREGA,
+     "            if entrega.tentativas < TENTATIVAS:\n", "            if entrega.tentativas < 0:\n", PYCORE_UNIT),
     # A entrada volta a dizer so `tentativas_esgotadas`: `test_seis_falhas_por_falta_de_conversa`.
     ("ultima falha: o agr deixa de a guardar", AG_EVT_CONSUMO,
      "                ultima_falha=codigo_da_falha(erro),\n",

@@ -1163,6 +1163,23 @@ class TestArquivoImutavel(ComBase):
         )
 
 
+class TestDesdeDaSubscricao(ComBase):
+    """KAM-485: a que ja existia vale desde sempre, e a nova desde agora, com um minuto de folga."""
+
+    def test_as_antigas_valem_desde_sempre_e_uma_nova_desde_agora(self) -> None:
+        cursor = self.ligar("admin").cursor()
+        cursor.execute(
+            "SELECT desde = '-infinity' FROM platform.evt_subscricoes "
+            "WHERE consumer = 'idx' AND tipo = 'catalog.product_changed'"
+        )
+        self.assertEqual(cursor.fetchone()[0], True, "o que a fila perdeu antes da revisao deixava de voltar")
+        cursor.execute(
+            "INSERT INTO platform.evt_subscricoes (consumer, tipo, finalidade) "
+            "VALUES ('ensaio_do_desde', 'order.created', 'transacao') RETURNING now() - desde = interval '1 minute'"
+        )
+        self.assertEqual(cursor.fetchone()[0], True)
+
+
 class TestDowngradeDa0004(ComBase):
     """DoD «migracoes reversiveis»: o `downgrade` desfaz, e nao apaga calado.
 
