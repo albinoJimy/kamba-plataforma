@@ -15,8 +15,8 @@ from . import (
     aplicar, atendimento, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda, fonte,
     gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint, lote, numerario, pagamento,
-    passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao, segunda_pessoa, stock, textos_da_compra,
-    valores, yaml_estrito,
+    passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao, segunda_pessoa, stock,
+    textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
