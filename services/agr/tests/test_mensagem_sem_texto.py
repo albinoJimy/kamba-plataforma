@@ -24,8 +24,13 @@ from kamba_agr.turno import sem_nada_que_ler
 from kamba_agr.verticais.dono import nos as nos_do_dono
 from kamba_agr.verticais.servicos import nos as nos_dos_servicos
 from kamba_agr.verticais.vendedor.pagamento import declarou_pagamento
-from kamba_agr.verticais.vendedor.textos import MSG_SO_TEXTO, MSG_SO_TEXTO_POR_PAGAR
+from kamba_agr.verticais.vendedor.textos import (
+    MSG_SO_TEXTO,
+    MSG_SO_TEXTO_POR_PAGAR,
+    TEXTOS_DA_ENTREGA,
+)
 from test_carrinho_de_varias_linhas import CAMISA, ComVariasLinhas as _ComVariasLinhas
+from test_entrega_ao_domicilio import LEVANTAR, RECEBER, ComEntrega as _ComEntrega
 from test_turno import GrafoEspia, executor
 
 #: Os que pedem resposta. O `outro` e o que o CHR da a um video ou a um contacto.
@@ -107,6 +112,51 @@ class TestOCarrinhoNaoCresce(_ComVariasLinhas, _ComExecutor):
                 self.assertEqual(self.no_carrinho(), {CAMISA: 1})
 
 
+class TestAEntrega(_ComEntrega, _ComExecutor):
+    """KAM-395: o assistente pede a localizacao, e o que vier a meio nao lhe retira a pergunta."""
+
+    def localizacao(self) -> None:
+        for morada in self.com.moradas.values():
+            morada["pin"] = "guardado"
+        self.correr(self.conversa.grafo, _invocacao("location"))
+
+    def test_a_localizacao_continua_a_servir_de_morada(self) -> None:
+        for com_imagem in (False, True):
+            with self.subTest(com_imagem=com_imagem):
+                self.setUp()
+                self.ate_a_referencia()
+                if com_imagem:
+                    self.correr(self.conversa.grafo, _invocacao("image"))
+                self.localizacao()
+                self.assertTrue(self.confirmar())
+
+    def test_a_localizacao_antes_da_zona(self) -> None:
+        self.comprar()
+        self.toca(RECEBER)
+        self.localizacao()
+        self.assertIn(TEXTOS_DA_ENTREGA["pin_antes_da_zona"], self.texto)
+
+    def test_quem_vai_a_loja_e_manda_a_localizacao_tem_resposta(self) -> None:
+        self.comprar()
+        self.toca(LEVANTAR)
+        self.localizacao()
+        self.assertEqual(self.texto, MSG_SO_TEXTO)
+
+    def test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe(self) -> None:
+        for tipo in ("image", "audio"):
+            respostas = []
+            for vezes in (0, 2):
+                self.setUp()
+                self.comprar()
+                self.toca(RECEBER)
+                for _ in range(vezes):
+                    self.correr(self.conversa.grafo, _invocacao(tipo))
+                self.diz("é no Benfica")
+                respostas.append(self.texto)
+            with self.subTest(tipo=tipo):
+                self.assertEqual(respostas[0], respostas[1])
+
+
 class TestOQueEntraNoGrafo(_ComExecutor):
     def vistos(self, *invocacoes: Any, textos: dict[str, str] | None = None) -> list[tuple[Any, ...]]:
         vistos: list[tuple[Any, ...]] = []
@@ -129,6 +179,14 @@ class TestOQueEntraNoGrafo(_ComExecutor):
                     self.assertEqual(
                         self.vistos(*lote, textos={mid: "duas"}), [("text", escrita.turn_id, ["duas"])]
                     )
+
+    def test_um_texto_atras_de_uma_nota_de_voz_nao_se_perde(self) -> None:
+        mid = str(uuid.uuid4())
+        escrita = _invocacao("text", message_id=mid)
+        self.assertEqual(
+            self.vistos(_invocacao("audio"), escrita, textos={mid: "mais duas"}),
+            [("text", escrita.turn_id, ["mais duas"])],
+        )
 
     def test_uma_nota_de_voz_atras_de_um_autocolante_nao_se_perde(self) -> None:
         voz = _invocacao("audio")

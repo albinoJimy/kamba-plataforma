@@ -71,7 +71,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_SO_TEXTO"
 
   - id: vendedor_so_texto_por_pagar
-    texto: "Por aqui só consigo ler mensagens escritas. Se já pagou o pedido, escreva «já paguei», e a loja confirma o pagamento. Se é outra coisa, escreva o que precisa."
+    texto: "Por aqui só consigo ler mensagens escritas. Se já pagou o pedido, escreva «já paguei». Se é outra coisa, escreva o que precisa."
     accao_seguinte: "escrever «já paguei», ou o que precisa"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_SO_TEXTO_POR_PAGAR"

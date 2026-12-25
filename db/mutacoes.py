@@ -5607,8 +5607,18 @@ MUTACOES = [
      AGR_UNIT),
     # `test_um_texto_no_mesmo_lote_decide_ele`.
     ('agr: a imagem que vem antes do texto volta a decidir o turno', AG_TURNO,
-     '                        base = por_responder[0]',
-     '                        base = resto[0]',
+     '                        base = next((i for i in por_responder if i.message_id), por_responder[0])\n',
+     '                        base = resto[0]\n',
+     AGR_UNIT),
+    # `test_a_localizacao_continua_a_servir_de_morada`: o achado grave da revisao do KAM-481.
+    ('agr: a localizacao deixa de servir de morada', AG_TURNO,
+     'invocacao.type in ("interactive", "audio", "location"):',
+     'invocacao.type in ("interactive", "audio"):',
+     AGR_UNIT),
+    # `test_depois_de_uma_imagem_a_zona_escrita_ainda_se_percebe`.
+    ('agr: uma imagem retira a pergunta da entrega', AG_VEN_ENVIO,
+     '        return {**_resposta_estatica(texto), **com_a_pergunta_de_pe(estado)}\n',
+     '        return _resposta_estatica(texto)\n',
      AGR_UNIT),
     # A libertacao perde o prazo, e um Outbound pendurado prende o turno:
     # `test_uma_libertacao_pendurada_nao_prende_o_turno`.
