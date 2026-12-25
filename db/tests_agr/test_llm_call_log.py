@@ -515,7 +515,13 @@ class TestAParticao(_ComLlm):
         )
         self.assertEqual(
             linhas,
-            [("llm_call_log", "tenant_iso"), ("llm_call_log_default", "tenant_iso")],
+            [
+                # KAM-412: as duas dos indicadores, na revisao `0140`.
+                ("agg_tenant_dia", "tenant_iso"),
+                ("llm_call_log", "tenant_iso"),
+                ("llm_call_log_default", "tenant_iso"),
+                ("procura_dia", "tenant_iso"),
+            ],
         )
 
     def test_uma_particao_nova_herda_o_trigger(self) -> None:
