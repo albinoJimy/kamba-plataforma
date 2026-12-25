@@ -35,6 +35,7 @@ from kamba_core.eventos.entrega import SQL_ENVELOPE_DO_ARQUIVO
 from ..escolhas import Opcao
 from ..handoff.portas import HandoffIndisponivel
 from ..handoff.servico import TIMEOUT_DO_HND_S, Transporte, _transporte_httpx
+from ..pagamento_por_concluir import TEXTO_DE_QUEM_JA_PAGOU, PagamentoPorConcluir
 from ..saida import PREFIXO_DE_REFAZER, titulo_do_botao
 from ..tls.preparacao import COLEGA, PRONTA, TEXTOS_DA_PREPARACAO, TIPO_DA_FALTA, TIPO_DA_PREPARACAO
 from . import handlers
@@ -245,6 +246,8 @@ class Envio:
     #: Os outros pedidos que a mesma mensagem diz (KAM-477).
     juntos: tuple[Aviso, ...] = ()
     numero_publico: str | None = None
+    #: O dinheiro do pedido (KAM-403). `None` com a flag desligada.
+    pagamento: PagamentoPorConcluir | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -497,8 +500,18 @@ def por_sair(avisos: tuple[Aviso, ...], *, de_noite: bool) -> tuple[tuple[Aviso,
 
 
 def _juntar_os_expirados(envios: list[Envio], ordem: list[str]) -> list[Envio]:
-    """Varios pedidos que expiraram dao uma mensagem so, com a chave do mais antigo (KAM-477)."""
-    grupo = [e for e in envios if junta_se(e.aviso.tipo) and e.accoes.cliente is not None]
+    """Varios pedidos que expiraram dao uma mensagem so, com a chave do mais antigo (KAM-477).
+
+    Um pedido de que a loja ja recebeu uma parte sai sozinho: o aviso dele diz quanto se devolve, e a
+    mensagem de todos so diz os numeros (KAM-403).
+    """
+    grupo = [
+        e
+        for e in envios
+        if junta_se(e.aviso.tipo)
+        and e.accoes.cliente is not None
+        and (e.pagamento is None or e.pagamento.recebido_minor <= 0)
+    ]
     if len(grupo) < 2:
         return envios
     # O mais antigo: um pedido que expire entre uma tentativa e a seguinte nao pode mudar a chave.
@@ -516,6 +529,8 @@ def _juntar_os_expirados(envios: list[Envio], ordem: list[str]) -> list[Envio]:
     texto = "\n".join(
         (TEXTO_DOS_EXPIRADOS, *linhas, TEXTO_DE_REFAZER_UM if opcoes else TEXTO_DE_PEDIR_UM)
     )
+    if any(e.pagamento is not None for e in grupo):
+        texto = f"{texto}\n\n{TEXTO_DE_QUEM_JA_PAGOU}"
     de_um = leva.accoes.cliente
     cliente = Notificacao(
         contact_id=de_um.contact_id,
@@ -555,8 +570,8 @@ def _envio_do_pedido(
             # Uma falta sem opcoes passaria a conversa a um colega, e um colega ja a teve.
             calados.append((aviso, MOTIVO_COM_O_COLEGA))
         else:
-            numero = None if encomenda is None else encomenda.numero_publico
-            envios.append(Envio(aviso, relido, numero_publico=numero))
+            numero, pagamento = (None, None) if encomenda is None else (encomenda.numero_publico, encomenda.pagamento)
+            envios.append(Envio(aviso, relido, numero_publico=numero, pagamento=pagamento))
             escolhidos.add(assunto)
     return envios, calados
 

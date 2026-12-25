@@ -576,9 +576,12 @@ class PorPedido(EncomendaFixa):
     def __init__(self) -> None:
         super().__init__()
         self.por_id: dict[str, tuple[str, str]] = {}
+        self.lidas: dict[str, Any] = {}
 
     def ler(self, **pedido: str) -> Any:
         super().ler(**pedido)
+        if pedido["order_id"] in self.lidas:
+            return self.lidas[pedido["order_id"]]
         numero, estado = self.por_id[pedido["order_id"]]
         return replace(leitura(estado, com_cobranca=False), order_id=pedido["order_id"], numero_publico=numero)
 

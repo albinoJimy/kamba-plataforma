@@ -9948,6 +9948,11 @@ export const MOVER_MORADAS =""",
      "if junta_se(a.tipo) or (a.order_id and n < pedidos.get(a.order_id, -1))",
      "if junta_se(a.tipo)",
      AGR_UNIT),
+    # `test_o_que_tem_dinheiro_recebido_sai_sozinho_e_os_outros_juntos` (com o KAM-403).
+    ("expirados: o dinheiro recebido perde-se na mensagem de todos", GUARDADOS_NO_AGR,
+     "        and (e.pagamento is None or e.pagamento.recebido_minor <= 0)\n",
+     "",
+     AGR_UNIT),
     # `os pedidos que iam na mesma mensagem voltam com ela` (resposta.bd.test.ts).
     ("expirados: os que iam juntos perdem-se se o envio se calar", "packages/core-ts/src/resposta/efeito.ts",
      "  await bd.query(SQL_JUNTOS_POR_DAR, [tenantId, chave[1], chave[2], estado, porque]);\n",

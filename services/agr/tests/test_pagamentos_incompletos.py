@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+import uuid
 from dataclasses import replace
 from typing import Any
 from unittest import mock
@@ -204,8 +205,6 @@ class TestOAviso(unittest.TestCase):
             ha_outro_meio=self.meios, **portas,
         )
         payload = {"order_id": ORDEM, "desfecho": desfecho}
-        if tipo == "order.expired":
-            payload = {"order_id": ORDEM, "expira_at": "2026-12-23T10:00:00Z"}
         dado = asyncio.run(consumidor.entregar(corpo(envelope_cru(tipo=tipo, payload=payload))))
         self.assertEqual(dado.desfecho, "aplicado")
         return outbound.chamadas[0]["notificacao"] if outbound.chamadas else None
@@ -266,29 +265,6 @@ class TestOAviso(unittest.TestCase):
             with self.subTest(nome):
                 self.assertIsNone(self.entregar("recusado", corpo_do_com, **mais))
 
-    def test_o_expirado_com_uma_parte_recebida_diz_que_se_devolve(self) -> None:
-        aviso = self.entregar(
-            "", pagamento("expirado", 1_000_000, 1_450_000), estado="expirada", tipo="order.expired", revisao=True
-        )
-        self.assertEqual(
-            aviso.texto,
-            f"{handlers.TEXTO_DO_EXPIRADO}\n\n{pc.TEXTO_DO_RECEBIDO_DO_EXPIRADO.format(recebido='10 000 Kz')}",
-        )
-        self.assertEqual(self.botoes(aviso), [(f"refazer:{NUMERO_PUBLICO}", "Refazer pedido")])
-
-    def test_o_expirado_sem_nada_recebido_pergunta_a_quem_ja_pagou(self) -> None:
-        for revisao, texto, botoes in (
-            (True, handlers.TEXTO_DO_EXPIRADO, [(f"refazer:{NUMERO_PUBLICO}", "Refazer pedido")]),
-            # O botao e o texto novo sao da `KAMBA_REVISAO_DA_ENCOMENDA`, e nao desta flag.
-            (False, handlers.TEXTOS[("vendedor", "order.expired")], []),
-        ):
-            with self.subTest(revisao=revisao):
-                aviso = self.entregar(
-                    "", pagamento("expirado"), estado="expirada", tipo="order.expired", revisao=revisao
-                )
-                self.assertEqual(aviso.texto, f"{texto}\n\n{pc.TEXTO_DE_QUEM_JA_PAGOU}")
-                self.assertEqual(self.botoes(aviso), botoes)
-
     def test_o_outro_meio_pelo_com(self) -> None:
         porta = MeiosPeloCom(None)
         lida = enc.ler_resposta(RESPOSTA, ORDEM)
@@ -307,6 +283,67 @@ class Meios:
 
     def pedir(self, *, meio: str | None = None, **_: Any) -> MeiosDaEncomenda:
         return MeiosDaEncomenda(A.numero_publico, "transferencia", self.meios, mudou=False)
+
+
+class TestOExpirado(guardados.ComGuardados):
+    """O dinheiro de um pedido que expirou diz-se, tambem quando varios saem juntos (KAM-477)."""
+
+    flags = {"incompletos": True}
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.encomendas = guardados.PorPedido()
+
+    def expira(self, numero: str, recebido: int = 0) -> None:
+        ordem = str(uuid.uuid4())
+        lida = enc.ler_resposta(
+            {**RESPOSTA, "estado": "expirada", "pagamento": pagamento("expirado", recebido, 1_450_000)},
+            ORDEM, incompletos=True,
+        )
+        self.encomendas.lidas[ordem] = replace(lida, order_id=ordem, numero_publico=numero)
+        guardado = self.aviso(guardados.simples("order.expired", expira_at="2026-10-26T07:00:00Z", order_id=ordem))
+        self.assertEqual(guardado, "guardado")
+
+    def sair(self) -> list[Any]:
+        self.passam(guardados.g.ESPERA_PARA_JUNTAR_S)
+        self.ficou_por_dar()
+        return [c["notificacao"] for c in self.outbound.chamadas]
+
+    def test_com_uma_parte_recebida_diz_que_se_devolve(self) -> None:
+        self.revisao = True
+        self.expira(NUMERO_PUBLICO, 1_000_000)
+        [aviso] = self.sair()
+        self.assertEqual(
+            aviso.texto,
+            f"{handlers.TEXTO_DO_EXPIRADO}\n\n{pc.TEXTO_DO_RECEBIDO_DO_EXPIRADO.format(recebido='10 000 Kz')}",
+        )
+        self.assertEqual([b["id"] for b in aviso.accao()[0]], [f"refazer:{NUMERO_PUBLICO}"])
+
+    def test_sem_nada_recebido_pergunta_a_quem_ja_pagou(self) -> None:
+        # O botao e o texto novo sao da `KAMBA_REVISAO_DA_ENCOMENDA`, e nao desta flag.
+        for revisao, texto, botoes in (
+            (True, handlers.TEXTO_DO_EXPIRADO, [f"refazer:{NUMERO_PUBLICO}"]),
+            (False, handlers.TEXTOS[("vendedor", "order.expired")], []),
+        ):
+            with self.subTest(revisao=revisao):
+                self.revisao = revisao
+                self.expira(NUMERO_PUBLICO)
+                aviso = self.sair()[-1]
+                self.assertEqual(aviso.texto, f"{texto}\n\n{pc.TEXTO_DE_QUEM_JA_PAGOU}")
+                self.assertEqual([b["id"] for b in aviso.accao()[0]], botoes)
+
+    def test_o_que_tem_dinheiro_recebido_sai_sozinho_e_os_outros_juntos(self) -> None:
+        self.expira("PEDIDO0")
+        self.expira("PEDIDO1", 1_000_000)
+        self.expira("PEDIDO2")
+        textos_dos_avisos = [a.texto for a in self.sair()]
+        self.assertEqual(len(textos_dos_avisos), 2)
+        [junto] = [t for t in textos_dos_avisos if t.startswith(guardados.g.TEXTO_DOS_EXPIRADOS)]
+        [com_dinheiro] = [t for t in textos_dos_avisos if t != junto]
+        self.assertIn("- PEDIDO0\n- PEDIDO2\n", junto)
+        self.assertNotIn("PEDIDO1", junto)
+        self.assertTrue(junto.endswith(pc.TEXTO_DE_QUEM_JA_PAGOU))
+        self.assertIn("10 000 Kz", com_dinheiro)
 
 
 class TestComAConversaNumColega(guardados.ComGuardados):
