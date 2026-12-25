@@ -10236,7 +10236,8 @@ export const MOVER_MORADAS =""",
      "tests"),
     # `test_o_contacto_ve_se_ate_entregar_e_volta_com_a_correccao`.
     ("saida para entrega: entregue e por pagar o contacto continua a vista", "services/com/src/orders/consultas.ts",
-     "\n           AND ${entregaDaEncomenda(o)} IS DISTINCT FROM 'entregue')`;",
+     "\n           AND NOT EXISTS (SELECT 1 FROM platform.order_deliveries d WHERE d.tenant_id = ${o}.tenant_id "
+     "AND d.order_id = ${o}.id AND d.estado = 'entregue'))`;",
      ")`;",
      "tests_entrada"),
     # `test_por_pagar_uma_entregue_corrige_se_sem_dizer_ao_cliente_e_volta_a_sair`.
