@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Final
 
 #: A versao do catalogo, a do ficheiro da politica.
-VERSAO: Final = "1.1.0"
+VERSAO: Final = "1.3.0"
 
 #: O valor de uma definicao: sim ou nao, um inteiro, ou o codigo de uma opcao.
 Valor = bool | int | str
@@ -61,5 +61,89 @@ PRAZO_DA_DEVOLUCAO: Final = Inteiro(
     chave="pagamentos.prazo_devolucao_dias", unidade="dias", omissao=3, minimo=1, maximo=30
 )
 
+#: Se a loja lembra as marcacoes ao cliente (KAM-438).
+LEMBRAR_MARCACOES: Final = Booleano(chave="lembretes.marcacao", omissao=True)
+
+#: Quantas horas antes da marcacao sai o lembrete (KAM-438).
+ANTECEDENCIA_DO_LEMBRETE: Final = Inteiro(
+    chave="lembretes.marcacao_antecedencia_h", unidade="horas", omissao=24, minimo=2, maximo=72
+)
+
+#: Os meios por onde a loja recebe (KAM-400). Le-os o COM; aqui estao para a copia bater certo.
+PAGAMENTO_TRANSFERENCIA: Final = Booleano(chave="pagamento.transferencia", omissao=True)
+PAGAMENTO_MULTICAIXA_EXPRESS: Final = Booleano(chave="pagamento.multicaixa_express", omissao=True)
+PAGAMENTO_NUMERARIO_LOJA: Final = Booleano(chave="pagamento.numerario_loja", omissao=False)
+PAGAMENTO_NUMERARIO_ENTREGA: Final = Booleano(chave="pagamento.numerario_entrega", omissao=False)
+
+#: Quantos dias se guarda o carrinho que o cliente deixou a meio (KAM-393).
+CARRINHO_GUARDAR_DIAS: Final = Inteiro(
+    chave="carrinho.guardar_dias", unidade="dias", omissao=7, minimo=1, maximo=30
+)
+
+#: Se a loja lembra ao cliente o carrinho que ele deixou (KAM-393).
+CARRINHO_LEMBRAR: Final = Booleano(chave="carrinho.lembrar", omissao=True)
+
+#: Quantos minutos sem o cliente escrever ate ao lembrete do carrinho (KAM-393).
+CARRINHO_LEMBRAR_APOS: Final = Inteiro(
+    chave="carrinho.lembrar_apos_min", unidade="minutos", omissao=120, minimo=60, maximo=720
+)
+
+#: O que a loja quer saber do cliente antes da encomenda (KAM-394). Le-os o COM.
+CLIENTE_SEGUNDO_CONTACTO: Final = Booleano(chave="cliente.pedir_segundo_contacto", omissao=False)
+CLIENTE_EMAIL: Final = Booleano(chave="cliente.pedir_email", omissao=False)
+CLIENTE_OBSERVACOES: Final = Booleano(chave="cliente.pedir_observacoes", omissao=False)
+CLIENTE_NIF: Final = Booleano(chave="cliente.exigir_nif", omissao=False)
+
+#: Quanto tempo a loja guarda o stock a espera do pagamento, por meio (KAM-398). Os limites
+#: sao a decisao 9(a) do fundador: 30 minutos a 72 horas.
+PRAZO_TRANSFERENCIA: Final = Inteiro(
+    chave="reserva.prazo_transferencia_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
+)
+PRAZO_MULTICAIXA_EXPRESS: Final = Inteiro(
+    chave="reserva.prazo_multicaixa_express_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
+)
+PRAZO_NUMERARIO_LOJA: Final = Inteiro(
+    chave="reserva.prazo_numerario_loja_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
+)
+PRAZO_NUMERARIO_ENTREGA: Final = Inteiro(
+    chave="reserva.prazo_numerario_entrega_min", unidade="minutos", omissao=1440, minimo=30, maximo=4320
+)
+
+#: Se a loja confere a encomenda antes de a dar por pronta (KAM-406). Estas quatro le-as o COM.
+ENCOMENDAS_CONFERENCIA: Final = Booleano(chave="encomendas.conferencia", omissao=True)
+
+#: Quantas horas a loja da a si propria para ter uma encomenda pronta (KAM-406).
+ENCOMENDAS_PRAZO: Final = Inteiro(
+    chave="encomendas.preparacao_prazo_h", unidade="horas", omissao=24, minimo=1, maximo=168
+)
+
+#: O que se oferece ao cliente quando falta um artigo, alem de um colega (KAM-406).
+ENCOMENDAS_FALTA_SEGUIR: Final = Booleano(chave="encomendas.falta_seguir", omissao=False)
+ENCOMENDAS_FALTA_REEMBOLSO: Final = Booleano(chave="encomendas.falta_reembolso", omissao=False)
+
 #: Todas, pela ordem da politica.
-CATALOGO: Final[tuple[Definicao, ...]] = (SILENCIO_DO_DONO, PRAZO_DA_DEVOLUCAO)
+CATALOGO: Final[tuple[Definicao, ...]] = (
+    SILENCIO_DO_DONO,
+    PRAZO_DA_DEVOLUCAO,
+    LEMBRAR_MARCACOES,
+    ANTECEDENCIA_DO_LEMBRETE,
+    PAGAMENTO_TRANSFERENCIA,
+    PAGAMENTO_MULTICAIXA_EXPRESS,
+    PAGAMENTO_NUMERARIO_LOJA,
+    PAGAMENTO_NUMERARIO_ENTREGA,
+    CARRINHO_GUARDAR_DIAS,
+    CARRINHO_LEMBRAR,
+    CARRINHO_LEMBRAR_APOS,
+    CLIENTE_SEGUNDO_CONTACTO,
+    CLIENTE_EMAIL,
+    CLIENTE_OBSERVACOES,
+    CLIENTE_NIF,
+    PRAZO_TRANSFERENCIA,
+    PRAZO_MULTICAIXA_EXPRESS,
+    PRAZO_NUMERARIO_LOJA,
+    PRAZO_NUMERARIO_ENTREGA,
+    ENCOMENDAS_CONFERENCIA,
+    ENCOMENDAS_PRAZO,
+    ENCOMENDAS_FALTA_SEGUIR,
+    ENCOMENDAS_FALTA_REEMBOLSO,
+)

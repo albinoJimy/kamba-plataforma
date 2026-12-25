@@ -9,6 +9,9 @@
 | Bloqueia | — |
 | Fonte do desenho | [`tecnica/01_Canais_WhatsApp_Fluxo_Dual.md`](tecnica/01_Canais_WhatsApp_Fluxo_Dual.md) §8.2, §8.3, §8.4, [`tecnica/02_Agent_Runtime_Verticais.md`](tecnica/02_Agent_Runtime_Verticais.md) §8.2, [`tecnica/evidencia/E1_Meta_WhatsApp.md`](tecnica/evidencia/E1_Meta_WhatsApp.md) §1, §4, ADR-007, ADR-009, ADR-010, ADR-018 |
 
+> **A fila mudou no KAM-438, e a §14 é a que descreve o que corre.** As §4 a §8 e o corpo do *template* (§13)
+> continuam a valer; onde o cabeçalho, a §1, a §11 ou a §13 falarem de um módulo sem revisão, de `booking.created`, de `jobId`, de BullMQ ou de uma constante de 24 h, vale a §14.
+
 ## 1. O que o módulo faz
 
 **Lembra uma marcação no dia anterior, pelo canal mais barato que esteja aberto, e
@@ -206,22 +209,13 @@ não tem corrida de dígitos que chegue a sete, e há um ensaio a prendê-lo.
 
 ## 9. A remarcação fecha-se em duas metades, e nenhuma basta sozinha
 
-```text
-jobIdDoLembrete(booking_id, inicio_at)  ->  "lembrete:<uuid>:<iso>"
-```
+**Ao remarcar** (KAM-438): a transacção que remarca desmarca o lembrete da marcação antiga e marca o da nova. A
+marcação nova tem outro `booking_id`, e há um lembrete por referência.
 
-**No agendamento:** o `inicio_at` está no `jobId`. Sem ele, o `jobId` de uma
-marcação era sempre o mesmo e a fila deduplicava o *job* novo contra o antigo —
-remarcar de quinta para sábado deixava agendado o despertar de quarta.
+**No envio:** relê-se `estado` e `inicio` da base, com a marcação trancada. Um lembrete que encontre outro `inicio`
+devolve `MARCACAO_REMARCADA` sem enviar.
 
-**No disparo:** relê-se `estado` e `inicio` da base. O *job* antigo encontra
-outro `inicio` e devolve `MARCACAO_REMARCADA` sem enviar.
-
-Um `jobId` discriminante sozinho deixava o *job* velho a lembrar a marcação
-antiga; uma reverificação sozinha nunca agendava o novo. O «um lembrete activo
-por marcação» é a propriedade do par: dos dois *jobs* que podem estar na fila
-depois de uma remarcação, só um pode produzir mensagem — e a chave de
-idempotência garante que mesmo esse produz uma só.
+A segunda metade apanha a marcação que mude por outra via que não a do módulo.
 
 ## 10. As métricas, e porque é que o custo não é um contador daqui
 
@@ -298,10 +292,7 @@ se o volume a tornar lenta, e a alternativa é a coluna que hoje se recusa.
 
 | O que falta | Porquê | Credor |
 |---|---|---|
-| A implementação do porto de fila sobre BullMQ | O `FilasBullmq` do core serve o publicador de eventos e não tem `delay`; o `services/com` não tem processo de fila nem dependência directa de `bullmq`, e decidir o anfitrião é arquitectura. É a mesma lacuna, com a mesma razão, que o KAM-045 deixou escrita para a expiração de reservas | **KAM-071**, dono do varrimento agendado |
-| A emissão de `booking.reminder_due` quando o *job* dispara | Depende do *worker* acima: é ele que, ao despertar, põe o evento no outbox | **KAM-071** |
-| A antecedência **por tenant** | O valor de 24 h está numa constante, *proposta*. Ler um valor por *tenant* precisa de uma coluna que nenhuma revisão tem — a `0007` dá `tenants.fuso_horario` e os limites de `entitlements.limites`, nenhum deles uma antecedência de lembrete | **KAM-055** (cadeia Alembic) ou o ticket que calibrar o número com dados do Piloto |
-| A subscrição de `booking.created` no COM | O consumidor genérico com recibo em `platform.events_consumed` é do KAM-006, e nenhum processo do COM subscreve hoje. O que está entregue é a função que esse consumidor chama | **KAM-071** |
+| ~~A fila e quem a consome; a antecedência por *tenant*~~ | Feito no **KAM-438**: ver a §14 | — |
 | A ligação da porta `AvisarDono` ao painel | É a costura entre dois módulos que não se conhecem, e quem a liga é quem tem o painel — a mesma escolha que o `avisarPainel` do `hnd/resposta.ts` fez | **KAM-019** / **KAM-031** |
 
 ## 12. Dois consumidores do mesmo evento, e a decisão do fundador
@@ -486,7 +477,7 @@ dados para o calibrar.
 
 | Valor | Constante | O que decide | Onde se calibra |
 |---|---|---|---|
-| **24 h** | `ANTECEDENCIA_MS` | o instante do lembrete é `inicio − 24 h` | com dados do Piloto; o critério 1 di-lo «por tenant», e o por-*tenant* não existe — ver a §11 |
+| **24 h** | `lembretes.marcacao_antecedencia_h` (definição da loja, 2 a 72 h) | o instante do lembrete é `inicio − antecedência` | cada loja, no painel; a omissão com dados do Piloto |
 | **2 h** | `MINIMO_PARA_ENVIO_MS` | uma marcação criada com menos de 24 h de antecedência só leva lembrete **imediato** se o início estiver a **mais** de 2 h | com dados do Piloto |
 
 O limiar de 2 h protege custo e utilidade ao mesmo tempo: um lembrete que chega
@@ -499,6 +490,96 @@ limiar de 2 h entrou por achado da revisão adversarial: sem ela, toda a frontei
 era medida contra a própria constante, e pôr-lhe 4 h deixava os ensaios verdes
 com o critério 1 violado à letra.
 
+## 14. A fila guardada na base (KAM-438)
+
+```text
+confirmar, remarcar, cancelar   services/com/src/servicos/servicos.ts   marca ou desmarca, na transacção da marcação
+platform.reminders              uma linha por marcação                  sobrevive ao processo
+job `lembretes`, de 5 em 5 min  services/com/src/lembretes/varrer.ts    os portões da §4; escreve a resposta
+consumidor `outbound`           packages/core-ts/src/resposta/          chama a Meta, como em qualquer resposta
+```
+
+**O *job* não fala com a Meta.** Escreve a `agent_replies` e o evento `agent.replied` na transacção que marca o
+lembrete como `emitido`. Ou ficam os dois gravados, ou nenhum. Quem envia já garante que uma falha ambígua não se
+reenvia (KAM-227) e volta a olhar para o modo da conversa no instante do envio.
+
+**Enquanto está `pendente`, um lembrete travado espera.** Janela fechada sem *template*, PARAR, pausa, conversa com uma
+pessoa, ou uma falha técnica: fica com o motivo, e torna-se a olhar 15 minutos depois (*proposta*). Quando a validade
+passa, fica `saltado` com o motivo que o travou. Uma marcação cancelada ou remarcada salta logo.
+
+**Nunca depois da hora.** A `validade_ate` é 15 minutos antes da marcação (*proposta*), e vale duas vezes: na volta do
+*job* e no consumidor, que pode ter estado parado com a resposta já escrita. O quarto de hora é a folga para um envio
+que fique à espera da conversa ou de um reenvio.
+
+**A promessa.** «Vai receber um aviso antes da hora» só se diz quando o COM devolve `lembrete: true`: os lembretes
+estão ligados, o cliente consentiu, a loja e o canal estão activos, falta mais de uma hora para o lembrete, e há
+*template* aprovado ou a janela ainda estará aberta à hora dele. É o que se sabe ao marcar, e não uma garantia.
+
+**Limites aceites, ditos:**
+
+- **`emitido` não é entregue.** Entre a escrita e o envio (segundos, com o consumidor de pé) a conversa pode passar a
+  uma pessoa ou a janela fechar. O envio recusa-se e **não se repete**. A entrega lê-se no `entregue_at` da
+  `agent_replies`, e a recusa na `outbound_messages`, pela mesma chave.
+- Um cancelamento que chegue **enquanto** o consumidor já tem a resposta na mão não o pára: o lembrete sai. O
+  consumidor pode estar à espera do próprio turno que cancela, e esperar por ele prendia os dois.
+- Se a conversa parar ou passar a uma pessoa entre a promessa e a hora, se o cliente retirar o consentimento ou se a
+  loja desligar os lembretes, o aviso não sai, e ninguém o diz ao cliente nem à pessoa que tem a conversa.
+- Quem marca já dentro da antecedência recebe o lembrete logo, sem promessa (critério 1 do KAM-048).
+- **Os de marcação não têm horas de silêncio.** Com 6 h de antecedência, uma marcação das 08:00 lembra-se às 02:00.
+- Mudar a antecedência não mexe nos lembretes já marcados. Desligar a definição da loja ou a flag trava os que estão
+  `pendente`; um já `emitido` ainda sai.
+- O `booking_reminder_scheduled_total` não tem quem o alimente: a contagem por loja e por estado lê-se da
+  `platform.reminders`. O motivo de um lembrete por sair está na tabela e no registo; mostrá-lo no painel é do
+  KAM-437.
+
+**Antes de ligar a flag no `com`:** o lembrete diz «para remarcar ou cancelar, responda a esta mensagem», e hoje o
+Assistente só cancela a quem lhe escreva a referência, que o cliente não tem. O KAM-435 pede a lista das marcações para
+cancelar; falta o mesmo para remarcar (KAM-436). Sem as duas, o texto manda o cliente para um beco.
+
+**Outro tipo de lembrete** pede três coisas: marcá-lo com `marcar`, um `Tratador` no `varrer.ts` que tranca e relê o
+que se lembra, e o texto. A tabela, a volta, os adiamentos e a validade servem todos. O do carrinho está na §15.
+
+**A flag** é a `KAMBA_LEMBRETES`. Em `staging` está ligada **só no *job***: a vertical de Serviços não está ligada ao COM
+(KAM-435), e por isso o painel não mostra as duas definições. Quem ligar a vertical liga a flag no `com` e no
+`onboarding-web` ao mesmo tempo. Em produção o *job* está descrito e parado.
+
+## 15. O carrinho deixado a meio (KAM-393)
+
+```text
+o cliente muda o carrinho    AGR → POST /internal/save-cart       guarda, e marca o lembrete para daí a 2 h
+a encomenda nasce            services/com/src/orders/             fecha o carrinho e cala o lembrete, na mesma transacção
+job `lembretes`              services/com/src/carrinhos/lembrete.ts   confere tudo outra vez, com o carrinho trancado
+«Ver o carrinho»             AGR → saved-cart → propose-cart      mostra-o com o preço e o stock de agora
+«Esvaziar carrinho»          AGR → POST /internal/drop-cart       larga-o e cala o lembrete
+```
+
+**Um por carrinho, no máximo.** Mexer no carrinho antes de o lembrete sair muda-lhe a hora; depois de sair, não há outro,
+mesmo que o cliente volte a mexer. Se a resposta já estiver escrita e por entregar quando ele mexe, caduca, e esse
+carrinho fica sem lembrete: prefere-se nenhum a dois.
+
+**Antes de escrever, a volta confere**, por esta ordem: o carrinho está aberto e no prazo, sem encomenda do cliente desde
+a última mexida; a loja tem o lembrete ligado; há pelo menos um artigo à venda; o cliente não escreveu PARAR; há consentimento; o cliente não escreveu
+no prazo do lembrete; não são horas de silêncio; e, na escrita, a janela aberta e a conversa com o Assistente, sem pausa.
+
+**Só com a janela de 24 h aberta.** O ticket admite o *template* aprovado fora dela, com consentimento. Não se fez: é
+*marketing*, e se o consentimento de hoje chega está (a confirmar por parecer) no KAM-104.
+
+**Entre as 20:00 e as 08:00 de Luanda não sai** (*proposta*). Quem deixou o carrinho à noite é lembrado de manhã, ainda na
+janela: com o prazo por omissão, de 2 h, nenhum a perde por causa disto. Com o máximo de 12 h, um carrinho deixado pouco
+depois das 08:00 só tem minutos para sair na manhã seguinte, e pode não sair. O que se escreveu e não se entregou até às
+20:00 caduca.
+
+**Nunca a quem escreveu PARAR**, também depois de «Continuar»: a conversa volta ao Assistente, e o consentimento que o PARAR
+retirou não. Se dentro da janela se pode lembrar quem nunca o retirou está (a confirmar por parecer) no KAM-104.
+
+**As contagens** (KAM-411 e KAM-412) lêem-se de duas tabelas: `platform.saved_carts` por `estado` diz quantos carrinhos
+deram encomenda, e a `platform.reminders` com `tipo = 'carrinho'` diz quantos lembretes saíram e porque os outros não.
+O `emitido` não é «entregue»: ver a §14.
+
+**As flags** são a `KAMBA_CARRINHO_GUARDADO` e a `KAMBA_LEMBRETE_DO_CARRINHO`, ligadas só em `staging`. No *job* são três: também a
+`KAMBA_LEMBRETES`, sem a qual a volta não corre. Desligam-se no `com` e no *job* antes de desfazer a migração. O texto e os dois
+botões foram aprovados pelo fundador a 2026-12-24.
+
 ## Controlo de versões
 
 | Versão | Data | Descrição | Autor |
@@ -508,3 +589,5 @@ com o critério 1 violado à letra.
 | 1.2 | Novembro 2026 | **Decisão do fundador: o caminho canónico é o do COM.** O §12 deixa de pôr a pergunta e passa a registar a resposta, com a razão (o critério 3, e o texto do AGR a não levar números por desenho), a distinção que faltava — as duas *chaves* são canónicas, o *caminho ao cliente* é que não eram dois — e a caixa devolvida: retirar a acção ao AGR é comportamento entregue do KAM-038, com o fundador por credor, e não se fez por âmbito **e** por uma colisão de escritores medida no *worktree* do `fix/KAM-039-ao-dono-no-registry`. Fica dito sem rodeios que, hoje, cada `booking.reminder_due` consumido pela vertical Serviços abre entrada na DLQ. | Equipa KAMBÁ |
 | 1.3 | Novembro 2026 | **O §12 passa a levar a especificação executável da caixa devolvida.** Três edições, duas guardas de arranque, e duas consequências que a lista de três não cobria — o SemVer do registo e a contagem «os dois» no comentário do YAML. Com a ressalva de que duas das três são escritas contra um mecanismo que ainda não fundiu. | Equipa KAMBÁ |
 | 1.4 | Novembro 2026 | **A ressalva do §12 passa a ser uma tabela de verdade.** O mecanismo do KAM-039 fundiu, e as quatro medições do `exigir_handlers` dizem que a `main` de hoje aceita, que as três edições juntas aceitam, e que **cada subconjunto próprio recusa** — por motivos diferentes. São atómicas, e não só «juntas». | Equipa KAMBÁ |
+| 1.5 | Dezembro 2026 | **A fila passa para a base, KAM-438.** §14 nova; a §9 descreve a remarcação sem `jobId`; a §11 perde as quatro linhas que ficaram feitas ou sem objecto; a §13 aponta a antecedência para a definição da loja. | Equipa KAMBÁ (redigido por agente) |
+| 1.6 | Dezembro 2026 | **O lembrete do carrinho, KAM-393.** §15 nova; a §14 diz que a falta de horas de silêncio é só dos de marcação. | Equipa KAMBÁ (redigido por agente) |

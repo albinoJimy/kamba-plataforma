@@ -22,8 +22,8 @@ from . import aplicar, carrinho, conversa, jornada, stock, valores
 
 MEDICAO = r'''
 def abrir_a_lista_de_tirar(cliente, resumo):
-    r = tocar(cliente, resumo, "Mudar carrinho")
-    return tocar(cliente, r, "Remover um artigo", "list_reply")
+    r = mudar_o_carrinho(cliente, resumo)
+    return tocar(cliente, r, "Tirar um artigo", "list_reply")
 
 
 def exigir_a_pergunta(rotulo, r):
@@ -62,7 +62,7 @@ def medir_o_cancelar():
     r = escrever(cliente, "ver carrinho")
     exigir_o_carrinho("o carrinho ficou", r, False, True)
     r = escrever(cliente, "cancelar")
-    exigir_o_texto("cancelar so com carrinho", r, "n\u00e3o avan\u00e7o com esse pedido", False)
+    exigir_o_texto("cancelar so com carrinho", r, "esvaziei o carrinho", False)
     r = escrever(cliente, "cancela a encomenda ZZZZ9999")
     exigir_o_texto("uma referencia que nao existe", r, "o encontro o pedido ZZZZ9999", True)
     r = escrever(cliente, "quero cancelar a minha encomenda")

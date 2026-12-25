@@ -36,6 +36,8 @@ from .escolha import (
     respondeu_a_quantidade,
 )
 from .frases_do_carrinho import pedido_escrito
+from .guardado import pede_o_carrinho, resposta_ao_lembrete
+from .identificacao import fala_dos_dados, so_dados
 from .leitura import cancela_na_loja
 
 
@@ -261,6 +263,11 @@ def guard_in(deps: Dependencias):
                 veredicto = "injection"
             origem = "cooldown"
             novos, accao = contadores, None
+        elif so_dados(estado):
+            # KAM-394: o texto ja saiu da janela, e o `turno.py` so o tirou depois de as regras o
+            # deixarem passar. Nao ha nada para o modelo ler.
+            veredicto, origem = "ok", "regras"
+            novos, accao = contadores, None
         else:
             veredicto = guardas.veredicto_por_regras(texto)
             origem = "regras"
@@ -339,8 +346,13 @@ def _fala_da_compra(deps: Dependencias, estado: Mapping[str, Any], texto: str) -
     """
     return (
         cancela_na_loja(texto)
+        or fala_dos_dados(deps, estado, texto)
         or diz_qual_cancelar(estado)
         or (deps.varias_linhas and pedido_escrito(deps, estado) is not None)
+        or (
+            deps.carrinhos_guardados is not None
+            and (pede_o_carrinho(texto) or resposta_ao_lembrete(texto) is not None)
+        )
         or respondeu_a_quantidade(deps, estado, texto)
         or quantidade_do_artigo_mostrado(deps, estado, texto) is not None
     )

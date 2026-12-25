@@ -126,7 +126,28 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: nos nem arestas novos.
 #: **1.13.1:** a referencia escrita a seguir ao «cancelar» diz que pedido se quer cancelar, e ja nao
 #: vai a consulta (KAM-460, medido no telefone); *patch*, como a 1.8.1.
-VERSAO_DO_GRAFO: Final = "1.13.1"
+#: **1.14.0:** o meio de pagamento acrescenta as chaves `meios` e `encomenda_id` ao `cart`, os
+#: dois avisos dele e os toques `meio:{meio}:{cart_id}` e `forma:…`, atras da flag
+#: `KAMBA_MEIOS_DE_PAGAMENTO` (KAM-400). Um *checkpoint* de antes le-se sem elas. Sem nos nem
+#: arestas novos: a pergunta toma a 23, e mudar o meio de um pedido registado a de retomar.
+#: **1.15.0:** o carrinho guardado acrescenta as chaves `guardado_id`, `retomado_em`,
+#: `faltam_artigos` e `substituiu` ao `cart` e os tres avisos dele, atras da flag
+#: `KAMBA_CARRINHO_GUARDADO` (KAM-393). Um *checkpoint* de antes le-se igual. Sem nos nem arestas
+#: novos.
+#: **1.15.1:** o toque `cart:abrir:{cart_id}` («Ver o carrinho») e o pedido com o prazo de pagamento
+#: terminado, que ja nao oferece pagar (KAM-471); *patch*, sem campo do estado, no nem aresta.
+#: **1.16.0:** a identificacao do cliente acrescenta um campo que atravessa turnos
+#: (`identificacao`), um do turno (`apagar_dados`), os tres avisos dela e os toques `dados:…`, atras
+#: da flag `KAMBA_IDENTIFICACAO_DO_CLIENTE` (KAM-394). Um *checkpoint* de antes le-se sem eles. Sem
+#: nos nem arestas novos: a pergunta toma a 23, e o pedido de apagar a 17.
+#: **1.17.0:** a revisao do pedido acrescenta as chaves `valores`, `condicoes` e `refeito_de` ao
+#: `cart` e os avisos dela, atras da flag `KAMBA_REVISAO_DA_ENCOMENDA` (KAM-398). Um *checkpoint*
+#: de antes le-se sem elas. Sem nos nem arestas novos: «Alterar» e «Refazer pedido» tomam a 12.
+#: **1.18.0:** o artigo em falta acrescenta o toque `falta:{saida}:{falta_id}`, que toma a saida
+#: `pay`, e a consulta de uma encomenda diz a preparacao dela, a parte do pagamento (KAM-406). So
+#: ha preparacao com a `COM_PREPARACAO` do COM. Um *checkpoint* de antes le-se igual. Sem nos nem
+#: arestas novos.
+VERSAO_DO_GRAFO: Final = "1.18.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -176,7 +197,7 @@ NOS: Final = (
     # (`confirm:{oferta}`). E o no que chama o `request_quote` com a confirmacao do
     # passo 4, como o `create_order` chama o `criar_pedido`.
     "quote_request",
-    # KAM-409: o «Retomar pagamento» de um pedido por pagar (`pagar:{numero}`). Um no proprio
+    # KAM-409: o «Ver como pagar» de um pedido por pagar (`pagar:{numero}`). Um no proprio
     # porque sai direito ao `send`: as instrucoes de uma conta levam um IBAN, que o `guard_out`
     # recusa.
     "payment_resume",
@@ -306,6 +327,9 @@ FALHA_DE_MOMENTO: Final = "FALHA_DE_MOMENTO"
 #: * `CARRINHO_CHEIO` — o artigo novo passava o `MAXIMO_DE_LINHAS_DO_CARRINHO`;
 #: * `CARRINHO_POR_ACTUALIZAR` — o COM nao respondeu, e o carrinho anterior fica. **Nao e um
 #:   `UPSTREAM_*`**: esse vai a uma pessoa pela aresta 22;
+#: * `CARRINHO_GUARDADO` — o carrinho que o cliente deixou noutra conversa voltou (KAM-393);
+#: * `CARRINHO_SUBSTITUIDO` — o artigo novo comecou outro, e o guardado deixou de contar (KAM-393);
+#: * `ARTIGO_FORA_DA_LOJA` — o carrinho voltou sem um artigo que ja nao se pode nomear (KAM-393);
 #: * `ARTIGO_RETIRADO` e `ARTIGO_RETIRADO_SEM_STOCK` — o COM recusou uma linha que la estava.
 MUDAR_O_QUE: Final = "MUDAR_O_QUE"
 CONTINUAR_A_COMPRAR: Final = "CONTINUAR_A_COMPRAR"
@@ -319,6 +343,9 @@ CARRINHO_CHEIO: Final = "CARRINHO_CHEIO"
 CARRINHO_POR_ACTUALIZAR: Final = "CARRINHO_POR_ACTUALIZAR"
 ARTIGO_RETIRADO: Final = "ARTIGO_RETIRADO"
 ARTIGO_RETIRADO_SEM_STOCK: Final = "ARTIGO_RETIRADO_SEM_STOCK"
+CARRINHO_GUARDADO: Final = "CARRINHO_GUARDADO"
+CARRINHO_SUBSTITUIDO: Final = "CARRINHO_SUBSTITUIDO"
+ARTIGO_FORA_DA_LOJA: Final = "ARTIGO_FORA_DA_LOJA"
 AVISOS_DO_CARRINHO: Final = (
     MUDAR_O_QUE,
     CONTINUAR_A_COMPRAR,
@@ -332,7 +359,20 @@ AVISOS_DO_CARRINHO: Final = (
     CARRINHO_POR_ACTUALIZAR,
     ARTIGO_RETIRADO,
     ARTIGO_RETIRADO_SEM_STOCK,
+    CARRINHO_GUARDADO,
+    CARRINHO_SUBSTITUIDO,
+    ARTIGO_FORA_DA_LOJA,
 )
+
+#: Os dos dados do cliente (KAM-394), so com a flag deles. Nascem no `identificacao.py`:
+#:
+#: * `DADOS_EM_FALTA` — ha uma pergunta aberta: o `compose` di-la, com o motivo de se repetir;
+#: * `DADOS_COMPLETOS` — o cliente respondeu a ultima, e o carrinho volta com o «Confirmar»;
+#: * `DADOS_INDISPONIVEIS` — nao se conseguiu saber o que falta: nada se encomendou.
+DADOS_EM_FALTA: Final = "DADOS_EM_FALTA"
+DADOS_COMPLETOS: Final = "DADOS_COMPLETOS"
+DADOS_INDISPONIVEIS: Final = "DADOS_INDISPONIVEIS"
+AVISOS_DOS_DADOS: Final = (DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS)
 
 #: Os do ponto de levantamento (KAM-397), so com a flag dele. Nascem do `levantamento` que o COM
 #: devolve com a proposta: o carrinho esta certo, e so nao se confirma sem saber onde se levanta.
@@ -352,6 +392,45 @@ AVISOS_DO_LEVANTAMENTO: Final = (
     LOJA_SEM_PONTOS,
     PONTO_POR_LER,
 )
+
+#: Os da revisao do pedido (KAM-398), so com a flag dela:
+#:
+#: * `ALTERAR_O_PEDIDO` — a resposta ao botao «Alterar»;
+#: * `PONTO_UNICO` — pediu outro ponto de levantamento, e a loja so tem um;
+#: * `PEDIDO_REFEITO` — o pedido que expirou voltou como carrinho, revalidado;
+#: * `ARTIGO_FORA_DO_PEDIDO` — voltou sem um artigo que ja nao se pode nomear;
+#: * `PEDIDO_JA_REFEITO` — o mesmo toque, depois de confirmado o que ele trouxe;
+#: * `CARRINHO_POR_FECHAR` — ha outro carrinho a espera, que nao se troca pelo pedido;
+#: * `PEDIDO_POR_REFAZER` — nao ha o que refazer: outro contacto, ou nada que se possa mostrar;
+#: * `PEDIDO_AINDA_CONTA` — e dele, e ja nao esta expirado: o pagamento chegou tarde e contou.
+ALTERAR_O_PEDIDO: Final = "ALTERAR_O_PEDIDO"
+PONTO_UNICO: Final = "PONTO_UNICO"
+PEDIDO_REFEITO: Final = "PEDIDO_REFEITO"
+ARTIGO_FORA_DO_PEDIDO: Final = "ARTIGO_FORA_DO_PEDIDO"
+PEDIDO_JA_REFEITO: Final = "PEDIDO_JA_REFEITO"
+CARRINHO_POR_FECHAR: Final = "CARRINHO_POR_FECHAR"
+PEDIDO_POR_REFAZER: Final = "PEDIDO_POR_REFAZER"
+PEDIDO_AINDA_CONTA: Final = "PEDIDO_AINDA_CONTA"
+AVISOS_DA_REVISAO: Final = (
+    ALTERAR_O_PEDIDO,
+    PONTO_UNICO,
+    PEDIDO_REFEITO,
+    ARTIGO_FORA_DO_PEDIDO,
+    PEDIDO_JA_REFEITO,
+    CARRINHO_POR_FECHAR,
+    PEDIDO_POR_REFAZER,
+    PEDIDO_AINDA_CONTA,
+)
+
+#: Os do meio de pagamento (KAM-400), so com a flag dele:
+#:
+#: * `MEIO_POR_ESCOLHER` — o cliente confirmou e a loja tem mais do que um: pergunta-se;
+#: * `MEIO_INDISPONIVEL` — o escolhido foi desligado entretanto: mostram-se os de agora.
+#:
+#: Uma loja sem nenhum nao precisa de aviso: o `compose` le-o no `cart`.
+MEIO_POR_ESCOLHER: Final = "MEIO_POR_ESCOLHER"
+MEIO_INDISPONIVEL: Final = "MEIO_INDISPONIVEL"
+AVISOS_DO_MEIO: Final = (MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL)
 
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao
 #: tem: mostram-se as opcoes outra vez, sem adivinhar.
@@ -400,6 +479,9 @@ AVISOS: Final = (
     QUANTIDADE_ACIMA_DO_MAXIMO,
     *AVISOS_DO_CARRINHO,
     *AVISOS_DO_LEVANTAMENTO,
+    *AVISOS_DO_MEIO,
+    *AVISOS_DOS_DADOS,
+    *AVISOS_DA_REVISAO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,
@@ -425,7 +507,7 @@ VEREDICTOS_DE_GUARDA: Final = (
 
 #: As saidas do `classify`: a chave que o `r_intent` devolve -> o no. As
 #: intencoes do `INTENCOES` juntam-se em nove chaves (§7.3 linhas 11 a 17, mais
-#: a `menu` do modo deterministico, KAM-037, e a `pay` do toque em «Retomar pagamento», KAM-409).
+#: a `menu` do modo deterministico, KAM-037, e a `pay` do toque em «Ver como pagar», KAM-409).
 HANDLES: Final = {
     "search": "retrieve",
     "buy": "cart_build",

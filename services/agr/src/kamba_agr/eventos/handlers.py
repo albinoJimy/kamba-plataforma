@@ -132,10 +132,25 @@ from kamba_core.eventos.falha import (
 )
 
 from ..registo.esquema import DESTINATARIO_CLIENTE, DESTINATARIO_DONO, DESTINATARIOS
+from ..tls.preparacao import (
+    MOTIVO_DA_FALTA,
+    PRONTA,
+    TIPO_DA_FALTA,
+    TIPO_DA_PREPARACAO,
+    TIPOS as TIPOS_DA_PREPARACAO,
+    Passagem,
+    ainda_prepara,
+    opcoes_da_falta,
+    texto_da_falta,
+    texto_do_passo,
+)
 from .envelope import Envelope
+from ..encomenda_expirada import EXPIRADA
+from ..saida import PREFIXO_DE_REFAZER
 from .notificacao import Notificacao
 
 if TYPE_CHECKING:  # o `encomenda.py` importa este modulo
+    from ..escolhas import Opcao
     from .encomenda import Cobranca, LeituraDaEncomenda
 
 
@@ -285,6 +300,8 @@ class AccoesDoEvento:
 
     cliente: Notificacao | None = None
     dono_por: str | None = None
+    #: KAM-406. A conversa passa a um colega, e e o HND que fala com o cliente.
+    passagem: Passagem | None = None
 
     @property
     def toca_o_cliente(self) -> bool:
@@ -492,6 +509,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
             DESTINATARIO_CLIENTE in subscricao.notifica
             and par not in AO_CLIENTE
             and not e_de_referencia(subscricao.tipo)
+            and not e_da_preparacao(subscricao.tipo)
         ):
             sem_texto.append(par)
     problemas: list[str] = []
@@ -630,7 +648,16 @@ MOTIVOS_AO_CLIENTE: Final[Mapping[str, tuple[str, ...]]] = {
 
 
 def motivo_calado(envelope: Envelope) -> bool:
-    """`True` num tipo com `MOTIVOS_AO_CLIENTE` cujo motivo nao fala com ninguem."""
+    """`True` num tipo com `MOTIVOS_AO_CLIENTE` cujo motivo nao fala com ninguem.
+
+    KAM-406: a preparacao que o pagamento comecou di-la o aviso do pagamento, e a conferencia e
+    da loja. Das excepcoes de uma encomenda, so o artigo em falta e do cliente.
+    """
+    if envelope.tipo == TIPO_DA_FALTA:
+        return envelope.payload.get("excepcao") != MOTIVO_DA_FALTA
+    if envelope.tipo == TIPO_DA_PREPARACAO:
+        passo, causa = envelope.payload.get("preparacao"), envelope.payload.get("causa")
+        return passo != PRONTA and (passo, causa) != ("em_preparacao", "loja")
     motivos = MOTIVOS_AO_CLIENTE.get(envelope.tipo)
     return motivos is not None and envelope.payload.get("motivo") not in motivos
 
@@ -684,11 +711,25 @@ def accoes_de(
             conversation_id=conversation_id,
             dono_por=dono_por,
         )
+    refazer = botoes_de_refazer(envelope.tipo, encomenda)
+    if e_da_preparacao(envelope.tipo):
+        return _accoes_da_preparacao(
+            envelope,
+            encomenda,
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            dono_por=dono_por,
+        )
     return AccoesDoEvento(
         cliente=Notificacao(
             contact_id=contact_id,
             conversation_id=conversation_id,
-            texto=TEXTOS[par],
+            # Uma leitura so chega aqui num `order.paid` (KAM-400) ou num `order.expired`
+            # (KAM-398), e so com a flag de cada um.
+            texto=TEXTO_DO_EXPIRADO
+            if refazer
+            else (texto_do_pagamento(encomenda) or TEXTOS[par]),
+            botoes=refazer,
             # O `template` e o **tipo do evento** e nao um nome inventado: o
             # nome Meta de um *template* e por *tenant* (`message_templates`,
             # `PRIMARY KEY (tenant_id, name, lang)`, §3.14) e quem o resolve e
@@ -735,6 +776,44 @@ TEXTO_DO_PRAZO: Final = "Pode pagar até:"
 #: A linha do valor da cobranca manual (KAM-318): o valor exacto a transferir.
 TEXTO_DO_VALOR_MANUAL: Final = "Valor a transferir:"
 
+#: KAM-400. O `metodo` de uma cobranca em numerario, e os textos dela, aprovados a 2026-12-24.
+METODO_EM_NUMERARIO: Final = "cod"
+TEXTO_DO_VALOR_EM_NUMERARIO: Final = "Valor a pagar:"
+TEXTOS_DO_NUMERARIO: Final = {
+    "numerario_loja": "Pague em numerário na loja, quando for levantar o seu pedido.",
+    "numerario_entrega": "Pague em numerário quando receber o seu pedido.",
+}
+
+#: KAM-400, aprovado a 2026-12-24. O pagamento confirmado: a referencia do pedido, o valor recebido e o
+#: estado. So sai com `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
+TIPOS_DO_PAGAMENTO: Final = ("order.paid",)
+TEXTO_DO_PAGO: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago, e vamos prepará-lo."
+)
+#: KAM-471, aprovado a 2026-12-24. Em numerario paga-se ao levantar ou ao receber: ja nao ha que preparar.
+TEXTO_DO_PAGO_EM_NUMERARIO: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago."
+)
+
+#: KAM-398, *proposta*. O pedido que expirou sem pagamento, com o botao de o refazer. So sai com
+#: `KAMBA_REVISAO_DA_ENCOMENDA=ligada`.
+TIPOS_A_REFAZER: Final = ("order.expired",)
+TEXTO_DO_EXPIRADO: Final = (
+    "O prazo para pagar o seu pedido terminou, e os artigos voltaram à loja. Se ainda o quiser, "
+    "toque em «Refazer pedido»."
+)
+#: KAM-406, *proposta*. O mesmo aviso quando a preparacao ja comecou, ou ja acabou.
+TEXTO_DO_PAGO_A_PREPARAR: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago, e já está a ser preparado."
+)
+TEXTO_DO_PAGO_PRONTO: Final = (
+    "Recebemos o seu pagamento.\nPedido: {numero_publico}\nValor recebido: {valor}\n"
+    "O pedido está pago, e já está pronto."
+)
+
 #: O aviso ao cliente da cobranca manual (KAM-318, M-9). **Copia fiel** do
 #: `AVISOS.aoCliente` de `packages/core-ts/src/pagamentos/manual.ts`: muda-se la
 #: primeiro, e aqui a seguir.
@@ -768,6 +847,71 @@ def template_do_evento(tipo: str) -> str:
 def e_de_referencia(tipo: str) -> bool:
     """O texto deste tipo sai do *renderer*? (KAM-284.)"""
     return tipo in TIPOS_DA_REFERENCIA
+
+
+def e_da_preparacao(tipo: str) -> bool:
+    """O texto deste tipo sai da leitura da preparacao? (KAM-406.)"""
+    return tipo in TIPOS_DA_PREPARACAO
+
+
+def _accoes_da_preparacao(
+    envelope: Envelope,
+    encomenda: LeituraDaEncomenda | None,
+    *,
+    contact_id: str,
+    conversation_id: str,
+    dono_por: str | None,
+) -> AccoesDoEvento:
+    """O aviso de um passo, a pergunta do artigo em falta, ou a passagem a um colega (KAM-406).
+
+    O que a leitura ja nao confirma cala-se: a loja deu outro passo, ou resolveu a falta. Com
+    saidas activas o cliente escolhe; sem nenhuma, a conversa vai para um colega, e e o HND que
+    lhe diz o que falta.
+    """
+    if encomenda is None:
+        raise ContactoPorResolver("preparacao_sem_leitura")
+    calado = AccoesDoEvento(cliente=None, dono_por=dono_por)
+    opcoes: tuple[Opcao, ...] = ()
+    if envelope.tipo == TIPO_DA_PREPARACAO:
+        texto = texto_do_passo(encomenda, str(envelope.payload.get("preparacao")))
+        if texto is None:
+            return calado
+    else:
+        falta = None if encomenda.preparacao is None else encomenda.preparacao.falta
+        if (
+            falta is None
+            or falta.pede_reembolso
+            or falta.falta_id != envelope.payload.get("falta_id")
+            or not ainda_prepara(encomenda.estado)
+        ):
+            return calado
+        texto = texto_da_falta(encomenda, falta)
+        if not falta.saidas:
+            return AccoesDoEvento(
+                dono_por=dono_por,
+                passagem=Passagem(
+                    contact_id=contact_id,
+                    conversation_id=conversation_id,
+                    motivo=MOTIVO_DA_FALTA,
+                    resumo=f"motivo={MOTIVO_DA_FALTA}; pedido={encomenda.numero_publico}",
+                    mensagem=texto,
+                ),
+            )
+        opcoes = opcoes_da_falta(falta)
+    return AccoesDoEvento(
+        cliente=Notificacao(
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            texto=texto,
+            template=template_do_evento(envelope.tipo),
+            opcoes=opcoes,
+            efeito=bool(opcoes),
+            # Nao ha *template* aprovado para isto: com a janela fechada nao sai, fica na fila
+            # de mortos, e a consulta da encomenda di-lo quando o cliente escrever.
+            so_na_janela=True,
+        ),
+        dono_por=dono_por,
+    )
 
 
 def e_a_cobranca_do_evento(envelope: Envelope, encomenda: LeituraDaEncomenda) -> bool:
@@ -806,7 +950,12 @@ def _ainda_paga(cobranca: Cobranca, lido_em: str) -> bool:
     cobranca a `expirada`: um reprocessamento da DLQ dias depois mandava «pode
     pagar ate» uma data passada. Mede-se contra o instante da leitura, que e o
     relogio do COM, e nao contra o deste processo. Achado da revisao adversarial.
+
+    **Em numerario so ha prazo com a `KAMBA_NUMERARIO` ligada** (KAM-401): sem ela nada fecha a
+    encomenda por passar a hora da cobranca, e dizer «o prazo passou» era falso (KAM-471).
     """
+    if cobranca.metodo == METODO_EM_NUMERARIO and not cobranca.numerario_com_prazo:
+        return True
     try:
         return _instante(cobranca.valida_ate) > _instante(lido_em)
     except ValueError as erro:
@@ -867,7 +1016,73 @@ def texto_da_referencia(cobranca: Cobranca, lido_em: str) -> tuple[str, tuple[st
     return texto, parametros
 
 
-def texto_das_instrucoes(cobranca: Cobranca, numero_publico: str | None) -> str:
+def texto_do_numerario(cobranca: Cobranca, numero_publico: str | None, meio: str | None) -> str:
+    """Como se paga em numerario (KAM-400): sem IBAN, com o valor e o pedido.
+
+    O prazo so se diz quando a encomenda fecha mesmo nele (KAM-401).
+    """
+    from ..validador.normalizacao import kz_display
+    from ..validador.render import datahora_display
+
+    if not numero_publico:
+        raise ReferenciaRecusada("sem_numero_publico")
+    onde = TEXTOS_DO_NUMERARIO.get(meio or "", TEXTOS_DO_NUMERARIO["numerario_loja"])
+    texto = (
+        f"{onde}\n\nPedido: {numero_publico}\n"
+        f"{TEXTO_DO_VALOR_EM_NUMERARIO} {kz_display(cobranca.valor_minor)}"
+    )
+    if not cobranca.numerario_com_prazo:
+        return texto
+    return f"{texto}\n{TEXTO_DO_PRAZO} {datahora_display(cobranca.valida_ate)}"
+
+
+def botoes_de_refazer(tipo: str, encomenda: LeituraDaEncomenda | None) -> tuple[str, ...]:
+    """O «Refazer pedido» do aviso de que expirou (KAM-398), ou nada.
+
+    Nada tambem se a encomenda ja nao esta expirada: um pagamento que chegou a seguir contou, e
+    refazer o pedido era comprar duas vezes.
+    """
+    if (
+        tipo not in TIPOS_A_REFAZER
+        or encomenda is None
+        or encomenda.estado != EXPIRADA
+        or not encomenda.numero_publico
+    ):
+        return ()
+    return (f"{PREFIXO_DE_REFAZER}{encomenda.numero_publico}",)
+
+
+def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
+    """O pagamento confirmado, com o pedido e o valor recebido (KAM-400).
+
+    `None` sem um dos dois (um COM anterior, um pedido lido sem cobranca paga): sai o texto de
+    sempre, que nao cita numero nenhum. O que o cliente pagou nao se perde por falta de um numero.
+    """
+    from ..tls.erros import Fact
+    from ..validador.normalizacao import kz_display
+    from ..validador.veredicto import validar
+
+    if encomenda is None or not encomenda.numero_publico or encomenda.pago_minor is None:
+        return None
+    pedido = encomenda.order_id
+    facts = (
+        Fact(pedido, "order_number", encomenda.numero_publico, encomenda.lido_em),
+        Fact(pedido, "total", encomenda.pago_minor, encomenda.lido_em),
+    )
+    em_numerario = encomenda.meio_pagamento in TEXTOS_DO_NUMERARIO
+    modelo = TEXTO_DO_PAGO_EM_NUMERARIO if em_numerario else TEXTO_DO_PAGO
+    if encomenda.preparacao is not None:
+        pronta = encomenda.preparacao.estado == PRONTA
+        modelo = TEXTO_DO_PAGO_PRONTO if pronta else TEXTO_DO_PAGO_A_PREPARAR
+    texto = modelo.format(
+        numero_publico=encomenda.numero_publico, valor=kz_display(encomenda.pago_minor)
+    )
+    return texto if validar(texto, facts).ok else None
+
+
+def texto_das_instrucoes(
+    cobranca: Cobranca, numero_publico: str | None, meio: str | None = None
+) -> str:
     """As instrucoes da conta e o aviso do M-9, para a cobranca manual (KAM-318).
 
     **Nao passa pelo *renderer* nem pela camada 2**: nao ha aqui texto de modelo.
@@ -878,6 +1093,8 @@ def texto_das_instrucoes(cobranca: Cobranca, numero_publico: str | None) -> str:
     from ..validador.normalizacao import kz_display
     from ..validador.render import datahora_display
 
+    if cobranca.metodo == METODO_EM_NUMERARIO:
+        return texto_do_numerario(cobranca, numero_publico, meio)
     instrucoes = (cobranca.instrucoes or "").strip()
     if not instrucoes:
         raise ReferenciaRecusada("sem_instrucoes")
@@ -907,8 +1124,8 @@ def _accoes_da_referencia(
     encomenda fora de `aguarda_pagamento`, nao se manda nada**: a referencia ja
     nao paga esta encomenda (paga, expirada, outra tentativa). O consumo adia
     antes de chegar aqui quando a encomenda ainda nao transitou. **Tambem nao se
-    manda** a referencia que nao e a deste evento (outra tentativa) nem a de prazo
-    ja passado.
+    manda** a referencia que nao e a deste evento (outra tentativa), a de prazo ja
+    passado, nem a do meio que o cliente ja trocou (KAM-400): vem outra a seguir.
     """
     if encomenda is None:
         raise ContactoPorResolver("referencia_sem_leitura")
@@ -916,6 +1133,7 @@ def _accoes_da_referencia(
         encomenda.estado != ESTADO_A_PAGAR
         or encomenda.cobranca is None
         or not e_a_cobranca_do_evento(envelope, encomenda)
+        or not encomenda.cobranca_do_meio
         or not _ainda_paga(encomenda.cobranca, encomenda.lido_em)
     ):
         return AccoesDoEvento(cliente=None, dono_por=dono_por)
@@ -923,7 +1141,9 @@ def _accoes_da_referencia(
         # O *template* do `payment.reference_issued` leva Entidade + Referencia
         # (KAM-284): com a janela fechada nao serve, e um *template* das
         # instrucoes nao existe. Sai so na janela; fechada, e o `sem_template`.
-        texto = texto_das_instrucoes(encomenda.cobranca, encomenda.numero_publico)
+        texto = texto_das_instrucoes(
+            encomenda.cobranca, encomenda.numero_publico, encomenda.meio_pagamento
+        )
         parametros: tuple[str, ...] = ()
         so_na_janela = True
     else:

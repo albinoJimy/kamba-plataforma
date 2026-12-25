@@ -79,7 +79,9 @@ from .erros import (
     Fact,
 )
 from .especificacoes import ErroDeBackend, Pedido, Resposta
+from . import condicoes
 from .levantamento import MOTIVOS, do_carrinho, factos_das_linhas, linhas_do_ponto
+from .meios import MOTIVOS_DO_MEIO, meios_de
 
 #: O cabecalho da credencial interna do COM. Dicionario §3.24.
 CABECALHO_INTERNO: Final = "x-kamba-interno"
@@ -236,7 +238,7 @@ class ClienteDoCom:
         if isinstance(codigo, str) and codigo in _CODIGOS_DA_TLS:
             motivo = resposta.corpo.get("motivo")
             raise ErroDeBackend(
-                codigo, f"o COM recusou {rota}", motivo if motivo in MOTIVOS else ""
+                codigo, f"o COM recusou {rota}", motivo if motivo in (*MOTIVOS, *MOTIVOS_DO_MEIO) else ""
             )
         if resposta.estado == 409 and resposta.corpo.get("tipo") == "conflito":
             # **O terceiro caso do `Resultado` chega como 409 e sem código**, e é
@@ -378,6 +380,8 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
         # KAM-397: o mesmo canal pede o ponto de levantamento. Um COM que ainda nao o conheca,
         # ou com a flag dele desligada, nao devolve o `levantamento`, e o carrinho segue como antes.
         com_ponto = bool((pedido.rascunho or {}).get("com_ponto"))
+        com_meios = bool((pedido.rascunho or {}).get("com_meios"))  # KAM-400, pela mesma razao
+        com_prazos = bool((pedido.rascunho or {}).get("com_prazos"))  # KAM-398, idem
         corpo = cliente.chamar(
             "/internal/propose-cart",
             pedido.ctx,
@@ -385,6 +389,8 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 **rascunho,
                 **({"recusa_por_linha": True} if por_linha else {}),
                 **({"com_ponto": True} if com_ponto else {}),
+                **({"com_meios": True} if com_meios else {}),
+                **({"com_prazos": True} if com_prazos else {}),
                 # As linhas do rascunho são a **única** fonte: o `items` dos
                 # argumentos já entrou nelas, e passar as duas era o defeito que
                 # o `RascunhoDoCarrinho` do COM descreve («um pedido com
@@ -410,6 +416,11 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             if isinstance(lido, Mapping)
             else (None, ())
         )
+        partes, linhas_do_resumo = (
+            condicoes.do_carrinho(corpo, proximo=proximo_fact, lido_em=lido_em)
+            if com_prazos
+            else ({}, ())
+        )
         return Resposta(
             data={
                 "cart_id": str(corpo.get("cart_id", "")),
@@ -418,6 +429,8 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 ),
                 **({"recusadas": recusadas} if por_linha else {}),
                 **({"levantamento": ponto} if ponto is not None else {}),
+                **({"meios": meios_de(corpo["meios"])} if com_meios and "meios" in corpo else {}),
+                **partes,
                 "exige_confirmacao_do_dono": bool(
                     corpo.get("exige_confirmacao_do_dono")
                 ),
@@ -460,6 +473,7 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                     and str(linha.get("precoMinor", "")).isdigit()
                 ),
                 *linhas_do_levantamento,
+                *linhas_do_resumo,
             ),
         )
 
@@ -483,7 +497,11 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
             pedido.timeout_ms,
         )
         ponto = corpo.get("levantamento")
-        linhas = linhas_do_ponto(ponto, com_contacto=True) if isinstance(ponto, Mapping) else ()
+        linhas = (
+            linhas_do_ponto(ponto, datetime.now(timezone.utc), com_contacto=True)
+            if isinstance(ponto, Mapping)
+            else ()
+        )
         return Resposta(
             facts=factos_das_linhas(linhas, proximo_fact, _agora()),
             data={
@@ -501,6 +519,8 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 # cobranca, e o `compose` nao anuncia as instrucoes de pagamento.
                 "confirmacao_dono": str(corpo.get("confirmacaoDono", "")),
                 "total_minor": str(corpo.get("totalMinor", "")),
+                # KAM-400: o da encomenda, que numa repeticao pode nao ser o deste toque.
+                **({"meio_pagamento": meio} if (meio := corpo.get("meioPagamento")) else {}),
             }
         )
 
@@ -523,6 +543,12 @@ def executores_do_com(cliente: ClienteDoCom) -> dict[str, Any]:
                 "order_id": str(corpo.get("orderId", "")),
                 "numero_publico": str(corpo.get("numeroPublico", "")),
                 "estado": str(corpo.get("estado", "")),
+                # KAM-406: a preparacao, a parte do estado. So vem quando ja comecou.
+                **(
+                    {"preparacao": corpo["preparacao"]}
+                    if isinstance(corpo.get("preparacao"), str)
+                    else {}
+                ),
             }
         )
 
@@ -583,6 +609,8 @@ def _rascunho_de(pedido: Pedido) -> dict[str, Any]:
     }
     if rascunho.get("levantamento_ponto_id"):
         saida["levantamento_ponto_id"] = str(rascunho["levantamento_ponto_id"])
+    if rascunho.get("meio_pagamento"):
+        saida["meio_pagamento"] = str(rascunho["meio_pagamento"])  # KAM-400
     if "total_esperado_minor" in rascunho:
         saida["total_esperado_minor"] = int(rascunho["total_esperado_minor"])
     return saida

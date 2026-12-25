@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Ticket | **KAM-083** — Runbooks operacionais (`specs/EPIC-08_Topologia_Operacao.md`) |
-| Versão | 1.15 |
+| Versão | 1.17 |
 | Fontes | [`../tecnica/09_Topologia_Operacao_Escala.md`](../tecnica/09_Topologia_Operacao_Escala.md) §9.2 (alertas), §12 (degradação N0–N6), §13 (os dez runbooks), §16 (*on-call*) |
 | Ensaios | [`folha-de-ensaio.md`](folha-de-ensaio.md) — o roteiro de cada ensaio, a folha de tempos e o calendário do *game day* |
 | Evidência | [`../evidencia/KAM-083.md`](../evidencia/KAM-083.md) |
@@ -22,7 +22,7 @@
 | ID | Ficheiro | Cenário | Severidade | Activado por | Nível (§12) |
 |---|---|---|---|---|---|
 | RB-K01 | [`RB-K01-meta-em-baixo.md`](RB-K01-meta-em-baixo.md) | A Meta não aceita envios, ou a ingestão parou | P1 | `ingress_parado`, `alvo_em_baixo`; manual | N3, N6 |
-| RB-K02 | [`RB-K02-facilitador-em-baixo.md`](RB-K02-facilitador-em-baixo.md) | O facilitador de pagamentos falha ou cala-se | P1 | **manual** (as regras estão por escrever) | N4 |
+| RB-K02 | [`RB-K02-facilitador-em-baixo.md`](RB-K02-facilitador-em-baixo.md) | O facilitador de pagamentos falha ou cala-se | P1 | `avisos_de_pagamento_recusados`, `pagamento_sem_aviso`, `reconciliacao_a_falhar`; manual | N4 |
 | RB-K03 | [`RB-K03-llm-em-baixo-ou-sem-budget.md`](RB-K03-llm-em-baixo-ou-sem-budget.md) | LLM lento, em baixo ou sem *budget* | P2, P3 | `fila_de_entrada_a_crescer`, `fila_do_agente_a_crescer`, `latencia_de_resposta_alta`, `llm_sem_budget`; manual | N1, N2 |
 | RB-K04 | [`RB-K04-quality-rating-vermelho.md`](RB-K04-quality-rating-vermelho.md) | A Meta baixou a qualidade do número ou de um *template* | P1, P3 | **manual** | — |
 | RB-K05 | [`RB-K05-free-tier-esgotado.md`](RB-K05-free-tier-esgotado.md) | As 1.000 *service messages* grátis do mês aproximam-se do fim | P2, P3 | **manual** | — |
@@ -159,7 +159,8 @@ off-boarding, o KAM-203 a do recálculo da confiança no `kamba-trust.yml`, e o
 KAM-219 a da recusa da base sobre o tecto, no mesmo ficheiro, e o KAM-225 a
 da mesma recusa lida do registo do PostgreSQL e a do registo parado, ainda no
 mesmo; o KAM-353 as três do que não chega ao cliente no `kamba.yml`, com o
-[`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md); o KAM-465 as quatro da fila de mortos, no mesmo ficheiro. O
+[`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md); o KAM-465 as quatro da fila de mortos e o KAM-463 as três
+de receber um pagamento, no mesmo ficheiro. O
 `obs_lint` verifica o `runbook_url` de todas.
 
 **Nenhum alerta foi removido nem alterado aqui.** Mudar o que dispara, ou para
@@ -170,7 +171,7 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | Regra | Sev. | Aponta para | O runbook fala dela? | Nota |
 |---|---|---|---|---|
 | `ingress_parado` | P1 | RB-K01 | sim | O §9.2 dá-lhe o destino «RB-K01/K08»; a regra aponta só o RB-K01, e o caminho do *webhook* não toca na base |
-| `alvo_em_baixo` | P1 | RB-K01 | sim, **e encaminha** | `up == 0` dispara por **qualquer** alvo — o AGR e o COM incluídos —, e só o do `gwy` é ingestão. O RB-K01 §1 encaminha os outros. **E não dispara por um contentor parado** (ver §5.2) |
+| `alvo_em_baixo` | P1 | RB-K01 | sim, **e encaminha** | `up == 0`, com leituras de menos de 60 s, dispara por **qualquer** alvo — o AGR e o COM incluídos —, e só o do `gwy` é ingestão. O RB-K01 §1 encaminha os outros. **E não dispara por um contentor parado** (ver §5.2) |
 | `fila_de_entrada_a_crescer` | P2 | RB-K03 | sim, **e encaminha** | A fila de entrada a crescer é, hoje em `prod`, quase sempre falta de consumidor (o `entrada.ts` não arranca, `../identidade.md` §8 linha 2) e não o LLM |
 | `fila_do_agente_a_crescer` | P2 | RB-K03 | sim | — |
 | `latencia_de_resposta_alta` | P2 | RB-K03 | sim | — |
@@ -193,6 +194,9 @@ onde aponta, é do fundador; o que se entrega é a medição.
 | `resposta_na_fila_de_mortos` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-465. Não é do §9.2; a severidade e as 24 h são *proposta* |
 | `evento_na_fila_de_mortos` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-465. A hora é a do KAM-006 |
 | `fila_de_mortos_por_ler` | P2 | `evento-na-fila-de-mortos.md` | sim | KAM-465. Não é do §9.2; os 900 s e os 10 min são *proposta* |
+| `avisos_de_pagamento_recusados` | P1 | RB-K02 | sim | KAM-463. A linha *Callbacks* do §9.2, primeira metade |
+| `pagamento_sem_aviso` | P1 | RB-K02 | sim | KAM-463. A segunda metade; a margem de 5 min é *proposta* |
+| `reconciliacao_a_falhar` | P2 | RB-K02 | sim | KAM-463. Não é do §9.2; a severidade e o limiar são *proposta* |
 
 ### 5.2 Lista A — alertas sem runbook
 
@@ -227,13 +231,13 @@ falta. Credor: o fundador (um runbook novo fora do §13, ou o COM dentro de um d
 
 ### 5.3 Lista B — runbooks sem alerta
 
-**Oito dos dez RB-K** não têm regra nenhuma a apontar para eles — os sete da tabela
-e o RB-K09 (abaixo). Cada um declara o **gatilho manual** no cabeçalho, que é o que
+**Sete dos dez RB-K** não têm regra nenhuma a apontar para eles — os da tabela, menos o
+RB-K02 (tem três desde o KAM-463 e faltam-lhe duas), e o RB-K09 (abaixo). Cada um declara o **gatilho manual** no cabeçalho, que é o que
 o critério 3 aceita como alternativa.
 
 | Runbook | Porque não tem alerta | Regra que falta, e credor |
 |---|---|---|
-| RB-K02 | As séries existem e ninguém as serve ou as raspa | três (a da DLQ de `payment.*` escreveu-a o KAM-465, com o `evento-na-fila-de-mortos.md`): callbacks (HMAC > 3/h ou pagamento por reconhecer), anomalia de pagamento ≥ 3, órfão > 24 h — credores KAM-080 e o ticket que ligar o módulo `hnd`. **E a de *callbacks* nomeia a métrica errada:** o `hnd_callback_rejeitado_total` conta os *callbacks* do **Chatwoot** (`packages/core-ts/src/hnd/assinatura.ts`), não os do facilitador; o sinal de HMAC de pagamento é o `fraud_signals_total{regra="hmac_invalido_em_massa"}`. Corrigir a entrada é editar o catálogo do KAM-080 — fica com o fundador |
+| RB-K02 | Tem as três do KAM-463; a da DLQ de `payment.*` (KAM-465) aponta para o `evento-na-fila-de-mortos.md` | duas: anomalia de pagamento ≥ 3 e órfão > 24 h — KAM-080 |
 | RB-K04 | `channel_quality` sem serviço que a sirva | *quality rating* — o ticket que ligar o módulo `qualidade` |
 | RB-K05 | `meta_free_tier_used_ratio` sem serviço | *free tier* — KAM-023 |
 | RB-K06 | `channel_disconnected_total` sem serviço | `account_update` — o ticket que ligar o módulo `coexistencia` |
@@ -304,3 +308,5 @@ procedimento.
 | 1.13 | Dezembro 2026 | **KAM-353**: entra o [`resposta-que-nao-chegou.md`](resposta-que-nao-chegou.md), o runbook das três regras novas do `kamba.yml` (`resposta_com_janela_fechada`, `envio_desistido_pela_graph`, `resposta_suprimida_sem_turno`), na lista dos que ficam fora do §13 (passam a onze) e na tabela do §5.1 (passam a vinte). | Equipa KAMBÁ |
 | 1.14 | Dezembro 2026 | **KAM-429**: entra o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md), em esboço, na lista dos que ficam fora do §13. | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | **KAM-465**: as quatro regras da fila de mortos, com o [`evento-na-fila-de-mortos.md`](evento-na-fila-de-mortos.md). | Equipa KAMBÁ (redigido por agente) |
+| 1.16 | Dezembro 2026 | **KAM-463**: o `alvo_em_baixo` só conta leituras com menos de 60 s, para um Pod já substituído não dar um P1 falso. | Equipa KAMBÁ (redigido por agente) |
+| 1.17 | Dezembro 2026 | **KAM-463**: as três regras de receber um pagamento, com o [`RB-K02`](RB-K02-facilitador-em-baixo.md), que deixa de estar sem alerta. | Equipa KAMBÁ (redigido por agente) |

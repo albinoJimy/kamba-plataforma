@@ -138,6 +138,17 @@ class TestLimpezaDosEnsaios(ComBase):
     def _restam(self) -> str:
         return self._um("SELECT count(*) FROM platform.contacts WHERE contact_id = %s", self.contacto)
 
+    def test_a_limpeza_leva_todas_as_tabelas_que_apontam_para_o_contacto(self) -> None:
+        """KAM-393: uma tabela nova fora da lista prendia o contacto em todas as medicoes que a enchem."""
+        self.c.execute(
+            "SELECT DISTINCT t.relname::text FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+            "WHERE c.contype = 'f' AND c.confrelid = 'platform.contacts'::regclass "
+            "AND t.relnamespace = 'platform'::regnamespace")
+        apontam = {l[0] for l in self.c.fetchall()}
+        self.assertIn("saved_carts", apontam)
+        # O contacto do dono da loja e a confirmacao manual de um pagamento: nenhum ensaio os cria para o cliente sintetico.
+        self.assertEqual(apontam - set(jornada.LIMPEZA), {"tenants", "manual_confirmations"})
+
     def test_a_limpeza_nao_prende_um_envio_a_meio(self) -> None:
         self.assertEqual(self._limpeza_a_meio_de_um_envio(jornada.LIMPEZA), (True, []))
         self.assertEqual(self._restam(), "0")

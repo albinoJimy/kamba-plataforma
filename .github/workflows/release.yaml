@@ -30,6 +30,15 @@ name: release
 on:
   push:
     branches: [main]
+    # Uma fusao so com isto nao publica nem instala em staging (KAM-467): nada
+    # daqui entra numa imagem nem na arvore que o runner executa, que os exclui no
+    # `git archive` abaixo. Um so ficheiro fora da lista, e a release corre. Em
+    # duvida nao se acrescenta: o `tools/release/tests/test_so_documentacao.py`
+    # prende a lista aos Dockerfiles e a essa exclusao.
+    paths-ignore:
+      - docs/**
+      - specs/**
+      - README.md
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -332,7 +341,7 @@ jobs:
           set -euo pipefail
           arvore="$RUNNER_TEMP/arvore"
           mkdir -p "$arvore"
-          git archive --format=tar HEAD -- . ':(exclude)docs' ':(exclude)specs' | tar -x -C "$arvore"
+          git archive --format=tar HEAD -- . ':(exclude)docs' ':(exclude)specs' ':(exclude)README.md' | tar -x -C "$arvore"
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             # Num PR so se prova que a imagem constroi; nao se publica.
             echo '{}' > "$arvore/release.json"

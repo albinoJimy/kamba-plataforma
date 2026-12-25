@@ -4,7 +4,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as chamadas do painel da 
 no fim. **Sobe o preco do `stg-cabo` em 100 Kz enquanto corre** (cerca de um minuto) e repoe-no.
 
 1. a flag do carrinho esta ligada no AGR, e o cliente junta duas linhas;
-2. «Mudar carrinho», «Remover um artigo», e a escolha do carregador na lista: fica so o cabo;
+2. «Alterar» e «Carrinho» (ou «Mudar carrinho», sem a flag do KAM-398), «Tirar um artigo», e a escolha do carregador na lista: fica so o cabo;
 3. o dono muda o preco; o «Confirmar» que o cliente ja tinha nao encomenda: diz o preco novo e da outro botao;
 4. o «Confirmar» velho outra vez: recusado, e continua a nao haver encomenda.
 
@@ -32,8 +32,21 @@ def kz(minor):
     return "{:,}".format(minor // 100).replace(",", " ") + " Kz"
 
 
+def identificar(cliente):
+    """KAM-394: com a flag ligada o "Confirmar" pede antes o nome e o numero. Quem mede outra coisa da-os ja."""
+    if getattr(cliente, "identificado", False) or not cliente.contacto:
+        return
+    cliente.identificado = True
+    if flag_do_pod("com", "KAMBA_IDENTIFICACAO_DO_CLIENTE") != "ligada":
+        return
+    for dado in ({"campo": "nome", "resposta": "dado", "valor": "Cliente de Ensaio"},
+                 {"campo": "numero", "resposta": "whatsapp"}):
+        no_com("/internal/save-customer-detail", contact_id=cliente.contacto, **dado)
+
+
 def dizer(cliente, rotulo, mensagem):
     """Uma mensagem do cliente, e a resposta do AGR: `{id, texto, opcoes}`. O texto nunca se imprime."""
+    identificar(cliente)
     cliente.enviar(mensagem)
     cliente.exigir_saida(rotulo)
     linhas = esperar(lambda: sql(
@@ -57,6 +70,13 @@ def tocar(cliente, dada, titulo, tipo="button_reply"):
         raise Falhou("a resposta nao traz a opcao '%s'" % titulo)
     return dizer(cliente, titulo, {"type": "interactive", "interactive": {
         "type": tipo, tipo: {"id": dada["opcoes"][titulo], "title": titulo}}})
+
+
+def mudar_o_carrinho(cliente, resumo):
+    """KAM-398: com a flag, o resumo leva "Alterar", e o carrinho e uma linha da lista dele. Sem ela, "Mudar carrinho"."""
+    if flag_do_pod("agr", "KAMBA_REVISAO_DA_ENCOMENDA") != "ligada":
+        return tocar(cliente, resumo, "Mudar carrinho")
+    return tocar(cliente, tocar(cliente, resumo, "Alterar"), "Carrinho", "list_reply")
 
 
 def encomendas(cliente):
@@ -93,8 +113,8 @@ def medir_o_carrinho():
     r = escrever(cliente, "quero 2 cabos USB")
     exigir("duas linhas no carrinho", "Cabo USB" in r["texto"] and "Carregador" in r["texto"] and
            "Confirmar" in r["opcoes"], "o carrinho nao tem as duas", reply_id=r["id"])
-    r = tocar(cliente, r, "Mudar carrinho")
-    r = tocar(cliente, r, "Remover um artigo", "list_reply")
+    r = mudar_o_carrinho(cliente, r)
+    r = tocar(cliente, r, "Tirar um artigo", "list_reply")
     exigir("a lista dos artigos", len(r["opcoes"]) == 2 and "Carregador de parede" in r["opcoes"],
            "a lista nao traz os dois artigos", reply_id=r["id"], opcoes=len(r["opcoes"]))
     r = tocar(cliente, r, "Carregador de parede", "list_reply")
@@ -115,7 +135,8 @@ def medir_o_carrinho():
                r["opcoes"].get("Confirmar") not in (None, velho["opcoes"]["Confirmar"]),
                "o botao do preco antigo ainda serve", reply_id=r["id"], encomendas=feitas)
     finally:
-        repor_o_preco(antes, posto)
+        with a_repor():
+            repor_o_preco(antes, posto)
 '''
 
 

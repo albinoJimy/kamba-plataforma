@@ -338,7 +338,7 @@ async function lerDestino(
  *   `desactualizado` conta como ausente, e isso é do KAM-022 e não deste
  *   ticket: quem consentiu uma versão anterior do aviso não consentiu esta.
  */
-async function portaoDoConsentimento(
+export async function portaoDoConsentimento(
   cliente: ClienteSql,
   tenantId: string,
   contactId: string,
@@ -438,8 +438,8 @@ export async function entregarLembrete(
     }
 
     // **Critério 4, segunda metade.** O `inicio` **actual**. Uma remarcação
-    // reagenda com outro `jobId` (ver o `schedule.ts`); este *job* é o antigo, e
-    // o que o mata é esta comparação e não a fila.
+    // cancela o lembrete antigo e marca outro (KAM-438); se este ainda chegar aqui, o
+    // que o mata é esta comparação e não a fila.
     if (marcacao.inicioAt !== instanteComoIso(evento.inicio_at)) {
       return { bloqueio: "MARCACAO_REMARCADA" as const, marcacao, destino: null, factos: null };
     }
@@ -463,7 +463,7 @@ export async function entregarLembrete(
       // Um serviço que a marcação referencia e que não existe é uma violação da
       // chave estrangeira da revisão `0025`, logo não acontece com a base
       // íntegra. Trata-se como marcação inexistente e não se lança, pela razão
-      // do `instanteDoLembrete`: uma linha que a base não devia ter não derruba
+      // do `agendamentoDaMarcacao`: uma linha que a base não devia ter não derruba
       // o consumo de um evento — fica na métrica e na DLQ, que é onde se vê.
       return { bloqueio: "MARCACAO_INEXISTENTE" as const, marcacao, destino, factos: null };
     }

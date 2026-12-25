@@ -31,7 +31,7 @@
 #
 # OS LIMITES E AS OMISSOES SAO PROPOSTA, a calibrar no Piloto.
 
-versao: "1.1.0"
+versao: "1.3.0"
 
 definicoes:
   # Quanto tempo sem o dono escrever devolve a conversa ao Assistente, quando o
@@ -57,3 +57,152 @@ definicoes:
     omissao: 3
     minimo: 1
     maximo: 30
+
+  # Se a loja lembra as marcacoes ao cliente (KAM-438). Desligada, nenhum lembrete
+  # se marca, os que estavam marcados nao saem, e o Assistente deixa de prometer um
+  # aviso. So tem efeito com a flag `KAMBA_LEMBRETES` da plataforma ligada.
+  - chave: lembretes.marcacao
+    tipo: booleano
+    omissao: true
+
+  # Quantas horas antes da marcacao sai o lembrete. A omissao e a do KAM-048. O
+  # minimo e o limiar abaixo do qual uma marcacao ja nao leva lembrete (2 h); o
+  # maximo sao tres dias, para o aviso nao chegar cedo de mais para servir. Vale
+  # para as marcacoes feitas depois da mudanca: as outras guardam a hora que tinham.
+  - chave: lembretes.marcacao_antecedencia_h
+    tipo: inteiro
+    unidade: horas
+    omissao: 24
+    minimo: 2
+    maximo: 72
+
+  # Por onde o cliente pode pagar (KAM-400). So conta um meio que a loja activou, que a
+  # plataforma oferece (`COM_MEIOS_DE_PAGAMENTO`) e cuja conta existe: a transferencia
+  # pede a conta manual com as instrucoes, o Multicaixa Express a do facilitador, e o
+  # numerario a manual. O COM recusa activar um sem ela. Os dois primeiros valem por
+  # omissao porque sao o que a loja com conta ja recebe hoje; o numerario e sempre uma
+  # escolha da loja (ADR-016: sem opt-in nao ha pagamento na entrega).
+  - chave: pagamento.transferencia
+    tipo: booleano
+    omissao: true
+
+  - chave: pagamento.multicaixa_express
+    tipo: booleano
+    omissao: true
+
+  - chave: pagamento.numerario_loja
+    tipo: booleano
+    omissao: false
+
+  - chave: pagamento.numerario_entrega
+    tipo: booleano
+    omissao: false
+
+  # Quantos dias se guarda o carrinho que o cliente deixou a meio (KAM-393). O maximo
+  # e um mes: mais do que isso, os precos e o stock ja pouco dizem. Um carrinho ja
+  # guardado fica com o prazo que tinha ate o cliente lhe voltar a mexer. So tem efeito
+  # com a flag `KAMBA_CARRINHO_GUARDADO` da plataforma ligada.
+  - chave: carrinho.guardar_dias
+    tipo: inteiro
+    unidade: dias
+    omissao: 7
+    minimo: 1
+    maximo: 30
+
+  # Se a loja lembra ao cliente o carrinho que ele deixou, uma vez por carrinho e so
+  # com a janela de 24 h da Meta aberta (KAM-393). Desligada, os que estavam marcados
+  # nao saem. So tem efeito com a flag `KAMBA_LEMBRETE_DO_CARRINHO` ligada.
+  - chave: carrinho.lembrar
+    tipo: booleano
+    omissao: true
+
+  # Quantos minutos sem o cliente escrever ate ao lembrete do carrinho. O minimo de uma
+  # hora e para nao o interromper a meio da escolha; o maximo de doze deixa folga dentro
+  # da janela de 24 h, mesmo com as horas de silencio (20:00 as 08:00 de Luanda).
+  - chave: carrinho.lembrar_apos_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 120
+    minimo: 60
+    maximo: 720
+
+  # O que o Assistente pergunta ao cliente antes de registar a encomenda (KAM-394), alem do
+  # nome e do numero, que se perguntam sempre. Desligadas por omissao: so se recolhe o que a
+  # loja diz que precisa. O NIF, ligado, nao se pode saltar; os outros tres podem. So tem
+  # efeito com a flag `KAMBA_IDENTIFICACAO_DO_CLIENTE` da plataforma ligada.
+  - chave: cliente.pedir_segundo_contacto
+    tipo: booleano
+    omissao: false
+
+  - chave: cliente.pedir_email
+    tipo: booleano
+    omissao: false
+
+  - chave: cliente.pedir_observacoes
+    tipo: booleano
+    omissao: false
+
+  - chave: cliente.exigir_nif
+    tipo: booleano
+    omissao: false
+
+  # Quanto tempo a loja guarda o stock a espera do pagamento, por meio (KAM-398). Os
+  # limites sao a decisao 9(a) do fundador (2026-12-22): de 30 minutos a 72 horas. A
+  # omissao sao as 24 h de sempre. O prazo fica gravado na encomenda quando ela nasce:
+  # mudar a definicao so vale para as seguintes. Quem muda de meio antes de pagar fica
+  # com o maior dos dois.
+  - chave: reserva.prazo_transferencia_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 1440
+    minimo: 30
+    maximo: 4320
+
+  - chave: reserva.prazo_multicaixa_express_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 1440
+    minimo: 30
+    maximo: 4320
+
+  - chave: reserva.prazo_numerario_loja_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 1440
+    minimo: 30
+    maximo: 4320
+
+  - chave: reserva.prazo_numerario_entrega_min
+    tipo: inteiro
+    unidade: minutos
+    omissao: 1440
+    minimo: 30
+    maximo: 4320
+
+  # Se a loja confere a encomenda antes de a dar por pronta (KAM-406). Desligada, o dono
+  # passa de «em preparacao» a «pronta» num so passo. As quatro definicoes das encomendas
+  # so tem efeito com a flag `COM_PREPARACAO` da plataforma ligada.
+  - chave: encomendas.conferencia
+    tipo: booleano
+    omissao: true
+
+  # Quantas horas a loja da a si propria para ter uma encomenda pronta. Passado o prazo o
+  # painel avisa, e nada muda sozinho. O cliente nao o ve. Vale para as preparacoes que
+  # comecarem depois da mudanca.
+  - chave: encomendas.preparacao_prazo_h
+    tipo: inteiro
+    unidade: horas
+    omissao: 24
+    minimo: 1
+    maximo: 168
+
+  # O que se oferece ao cliente quando falta um artigo, alem de falar com um colega. As
+  # duas nascem desligadas: sem nenhuma, a conversa vai para um colega, como antes. So se
+  # oferecem numa encomenda paga. Nenhuma move dinheiro (ADR-004): a loja e que devolve.
+  - chave: encomendas.falta_seguir
+    tipo: booleano
+    omissao: false
+
+  - chave: encomendas.falta_reembolso
+    tipo: booleano
+    omissao: false

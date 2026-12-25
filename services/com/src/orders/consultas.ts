@@ -48,7 +48,8 @@ export const SQL_LER = `
          contact_id, origem, entrega_modo, expira_at, paga_at, paga_via,
          entregue_at, entrega_confirmada_por, confirmacao_dono, lines_snapshot,
          entrega_zona_id, entrega_zona_nome, entrega_minor,
-         levantamento_ponto_id, levantamento_ponto_nome, criado_at
+         levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, criado_at,
+         prazo_reserva_min
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -472,7 +473,8 @@ export const SQL_PRAZOS_DO_DONO_VENCIDOS = `
  * As encomendas `criada` **sem cobrança** há mais do prazo (KAM-289, 2A), de
  * todos os tenants, como `kamba_batch` (que lê a `payment_charges`, `0029`).
  *
- * O prazo conta do `criado_at` (24 h + 15 min, que quem chama subtrai) e não do
+ * O prazo conta do `criado_at` (o da linha, com o `PRAZO_DE_OMISSAO_MIN` quando é nulo, mais os 15 min da folga que quem
+ * chama já subtraiu ao `$1`) e não do
  * `atualizado_at`: nenhuma escrita sobre uma encomenda `criada` sem cobrança
  * deve adiar o fim dela. Fica de fora a que espera pelo dono, que tem o prazo
  * dela (`SQL_PRAZOS_DO_DONO_VENCIDOS`). O `NOT EXISTS` só poupa trabalho: quem
@@ -482,7 +484,8 @@ export const SQL_ENCOMENDAS_SEM_REFERENCIA = `
   SELECT o.id, o.tenant_id, o.version, o.criado_at
     FROM platform.orders_mirror o
    WHERE o.estado = 'criada' AND o.confirmacao_dono = 'nao_aplicavel'
-     AND o.deleted_at IS NULL AND o.criado_at <= $1::timestamptz
+     AND o.deleted_at IS NULL
+     AND o.criado_at <= $1::timestamptz - make_interval(mins => coalesce(o.prazo_reserva_min, 1440))
      AND NOT EXISTS (
        SELECT 1 FROM platform.payment_charges c WHERE c.order_id = o.id
      )
@@ -528,7 +531,7 @@ export const SQL_ENCOMENDA_DA_CHAVE = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          confirmacao_dono, lines_snapshot,
          entrega_zona_id, entrega_zona_nome, entrega_minor,
-         levantamento_ponto_id, levantamento_ponto_nome, criado_at
+         levantamento_ponto_id, levantamento_ponto_nome, meio_pagamento, criado_at
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND intent_key = $2 AND deleted_at IS NULL
 `;
@@ -547,7 +550,9 @@ export const SQL_ENCOMENDA_DA_CHAVE = `
  */
 export const SQL_VISTA = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
-         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome
+         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -559,7 +564,9 @@ export const SQL_VISTA = `
  */
 export const SQL_VISTA_POR_NUMERO = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
-         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome
+         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
 `;
@@ -607,12 +614,29 @@ export const SQL_VISTA_POR_NUMERO = `
  * `$9` a `true` deixa de fora os `ESTADOS_CONCLUIDOS`. É da base e não de quem lê a
  * página: cinco encomendas em aberto atrás de vinte concluídas não chegavam à página.
  *
+ * ## O prazo de pagamento já passou? (KAM-471)
+ *
+ * A `cobranca_vencida` olha para a última cobrança, e só com a encomenda por pagar. Em
+ * numerário é sempre falsa: paga-se ao levantar ou ao receber. Conta a cobrança (`cod`) e a
+ * escolha do cliente, que pode já ter mudado sem a cobrança a ter seguido.
+ *
  * O `tenant_id = $1` imediatamente depois do `WHERE` é o que o repo-base exige;
  * sem ele a consulta não chega à base (`com_repo_filtro_em_falta_total`).
  */
 export const SQL_LISTAR = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
-         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome
+         contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
+         estado = 'aguarda_pagamento'
+         AND COALESCE(meio_pagamento, '') NOT IN ('numerario_loja', 'numerario_entrega')
+         AND COALESCE((
+           SELECT c.estado = 'emitida' AND c.metodo <> 'cod' AND c.valid_until <= now()
+             FROM platform.payment_charges c
+            WHERE c.tenant_id = orders_mirror.tenant_id AND c.order_id = orders_mirror.id
+            ORDER BY c.tentativa DESC
+            LIMIT 1
+         ), false) AS cobranca_vencida,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao
     FROM platform.orders_mirror
    WHERE tenant_id = $1
      AND deleted_at IS NULL

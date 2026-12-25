@@ -33,10 +33,14 @@ from typing import Any, Final, Protocol
 
 from kamba_core.eventos.falha import SERVICO_INDISPONIVEL, SERVICO_RECUSOU
 
+from ..tls.preparacao import LeituraDaPreparacao, ler_preparacao
 from .handlers import ContactoPorResolver
 
 #: A rota do COM (KAM-284). Sem telefone na resposta.
 ROTA_DA_REFERENCIA: Final = "/internal/order-payment-reference"
+
+#: A rota em que o cliente escolhe o que fazer com um artigo em falta (KAM-406).
+ROTA_DA_FALTA: Final = "/internal/resolve-missing-item"
 
 #: O tecto da leitura, em milissegundos. *Proposta*: e uma leitura de uma linha
 #: por chave primaria, e o consumo repete-se pela escada se o COM demorar mais.
@@ -83,10 +87,23 @@ class Cobranca:
     tentativa: int = 1
     #: As `manual_instrucoes` da conta. `None` (ou so espacos) nao se manda.
     instrucoes: str | None = None
+    #: KAM-400. `cod` e numerario. `None` num COM anterior.
+    metodo: str | None = None
+    #: KAM-401. O numerario expira na hora do `valida_ate`, e por isso diz-se ao cliente.
+    numerario_com_prazo: bool = False
 
     @property
     def manual(self) -> bool:
         return self.referencia is None
+
+
+#: KAM-400. O `metodo` da cobranca de cada meio, como o PAY o grava (`services/pay/src/emissao.ts`).
+METODO_DO_MEIO: Final = {
+    "transferencia": "manual",
+    "multicaixa_express": "referencia",
+    "numerario_loja": "cod",
+    "numerario_entrega": "cod",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +118,24 @@ class LeituraDaEncomenda:
     lido_em: str
     #: O `{numero_publico}` do aviso do manual (KAM-318).
     numero_publico: str | None = None
+    #: KAM-400. O meio que o cliente escolheu, e o que se recebeu dele, em centimos de AOA.
+    #: `None` num COM anterior, ou quando nao os ha.
+    meio_pagamento: str | None = None
+    pago_minor: int | None = None
+    #: KAM-406. `None` se a preparacao nao comecou, ou com a flag do COM desligada.
+    preparacao: LeituraDaPreparacao | None = None
+
+    @property
+    def cobranca_do_meio(self) -> bool:
+        """Se a cobranca e do meio que a encomenda tem agora (KAM-400).
+
+        Entre a escolha do cliente e a troca da cobranca ha uns segundos em que a que existe e a
+        do meio antigo: os dados dela ja nao se mandam, porque se vao anular.
+        """
+        cobranca = self.cobranca
+        if cobranca is None or cobranca.metodo is None or self.meio_pagamento is None:
+            return True
+        return METODO_DO_MEIO.get(self.meio_pagamento) == cobranca.metodo
 
 
 class PortaDaEncomenda(Protocol):
@@ -138,7 +173,7 @@ def _texto(corpo: Mapping[str, Any], campo: str) -> str:
     return valor
 
 
-def _cobranca(corpo: Any) -> Cobranca | None:
+def _cobranca(corpo: Any, numerario_com_prazo: bool) -> Cobranca | None:
     if corpo is None:
         return None
     if not isinstance(corpo, Mapping):
@@ -171,10 +206,22 @@ def _cobranca(corpo: Any) -> Cobranca | None:
         provider=provider if isinstance(provider, str) else None,
         tentativa=tentativa,
         instrucoes=instrucoes if isinstance(instrucoes, str) else None,
+        metodo=corpo["metodo"] if isinstance(corpo.get("metodo"), str) else None,
+        numerario_com_prazo=numerario_com_prazo,
     )
 
 
-def ler_resposta(corpo: Mapping[str, Any], order_id: str) -> LeituraDaEncomenda:
+def _pago(corpo: Any) -> int | None:
+    """O valor recebido. O que nao venha em digitos e em AOA nao se diz ao cliente."""
+    if not isinstance(corpo, Mapping) or corpo.get("currency") != "AOA":
+        return None
+    valor = corpo.get("valorMinor")
+    return int(valor) if isinstance(valor, str) and valor.isascii() and valor.isdigit() else None
+
+
+def ler_resposta(
+    corpo: Mapping[str, Any], order_id: str, *, numerario_com_prazo: bool = False
+) -> LeituraDaEncomenda:
     """O `valor` da rota, na forma da `LeituraDaEncomenda`. Levanta `EncomendaPorLer`.
 
     **A encomenda devolvida tem de ser a pedida.** Uma resposta sobre outra
@@ -185,9 +232,12 @@ def ler_resposta(corpo: Mapping[str, Any], order_id: str) -> LeituraDaEncomenda:
         order_id=_texto(corpo, "orderId"),
         estado=_texto(corpo, "estado"),
         contact_id=_texto(corpo, "contactId"),
-        cobranca=_cobranca(corpo.get("cobranca")),
+        cobranca=_cobranca(corpo.get("cobranca"), numerario_com_prazo),
         lido_em=_texto(corpo, "lidoEm"),
         numero_publico=corpo.get("numeroPublico") if isinstance(corpo.get("numeroPublico"), str) else None,
+        meio_pagamento=corpo["meioPagamento"] if isinstance(corpo.get("meioPagamento"), str) else None,
+        pago_minor=_pago(corpo.get("pago")),
+        preparacao=ler_preparacao(corpo.get("preparacao")),
     )
     if leitura.order_id.lower() != order_id.lower():
         raise EncomendaPorLer("resposta_de_outra_encomenda")
@@ -202,14 +252,22 @@ class EncomendaPeloCom:
     que a rota aceita.
     """
 
-    __slots__ = ("_cliente", "_tecto_ms")
+    __slots__ = ("_cliente", "_tecto_ms", "_numerario_com_prazo")
 
     #: A «vertical» do contexto: nao ha grafo nenhum, e o actor diz-o.
     VERTICAL: Final = "eventos"
 
-    def __init__(self, cliente: Any, tecto_ms: int = TECTO_DA_LEITURA_MS) -> None:
+    def __init__(
+        self,
+        cliente: Any,
+        tecto_ms: int = TECTO_DA_LEITURA_MS,
+        *,
+        numerario_com_prazo: bool = False,
+    ) -> None:
         self._cliente = cliente
         self._tecto_ms = tecto_ms
+        #: KAM-401: a flag `KAMBA_NUMERARIO`, a mesma do `pay`, que e quem as expira.
+        self._numerario_com_prazo = numerario_com_prazo
 
     def ler(self, *, tenant_id: str, order_id: str, event_id: str) -> LeituraDaEncomenda:
         import httpx
@@ -232,7 +290,29 @@ class EncomendaPeloCom:
             raise (EncomendaSemResposta if da_rede else EncomendaPorPedir)(
                 "com_indisponivel"
             ) from erro
-        return ler_resposta(corpo, order_id)
+        return ler_resposta(corpo, order_id, numerario_com_prazo=self._numerario_com_prazo)
+
+    def escolher_saida(
+        self, *, tenant_id: str, contact_id: str, falta_id: str, saida: str, turn_id: str
+    ) -> tuple[str | None, str | None]:
+        """A escolha do cliente num artigo em falta (KAM-406): `(motivo da recusa, numero do pedido)`.
+
+        O motivo e `None` quando ficou registada. Repetir o mesmo toque responde como da primeira vez. Uma avaria levanta.
+        """
+        corpo = self._cliente.chamar(
+            ROTA_DA_FALTA,
+            _CtxDoEvento(tenant_id=tenant_id, vertical="vendedor", turn_id=turn_id),
+            {"falta_id": falta_id, "contact_id": contact_id, "saida": saida},
+            self._tecto_ms,
+        )
+        numero = corpo.get("numeroPublico")
+        pedido = numero if isinstance(numero, str) else None
+        if corpo.get("feito") is True:
+            return None, pedido
+        motivo = corpo.get("motivo")
+        if not isinstance(motivo, str):
+            raise EncomendaPorLer("resposta_sem_motivo")
+        return motivo, pedido
 
     def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
         """A `PortaDeContacto` do KAM-038, para os agregados `order`."""

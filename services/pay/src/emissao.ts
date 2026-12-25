@@ -72,9 +72,23 @@
  * O facto do passo 3 é o mesmo da referência (decisão 2 do fundador, 2026-12-07):
  * o *ledger* escreve `<cobrança>#<tentativa>` no lugar do número, e o
  * `payment.reference_issued` sai com `provider = 'manual'`. Quem manda as
- * instruções ao cliente é o agente, lidas pelo COM; o `pay` não as lê. Com as
- * duas contas, ganha o facilitador: o caminho manual é o da demo sem *sandbox*,
- * e uma loja que já cobra por referência não muda de caminho por ter as duas.
+ * instruções ao cliente é o agente, lidas pelo COM; o `pay` não as lê.
+ *
+ * ## O meio que o cliente escolheu (KAM-400)
+ *
+ * A encomenda traz o `meio_pagamento`, e é ele que diz a conta e o `metodo`:
+ *
+ * ```text
+ * multicaixa_express   a conta do facilitador   metodo 'referencia'
+ * transferencia        a conta manual           metodo 'manual'
+ * numerario_loja       a conta manual           metodo 'cod'
+ * numerario_entrega    a conta manual           metodo 'cod'
+ * nulo                 ninguém perguntou        a regra antiga: o facilitador ganha
+ * ```
+ *
+ * Um meio sem a conta dele é a recusa `sem_conta`, e **nunca** o outro meio: cobrar por
+ * onde o cliente não escolheu é o defeito que o ticket corrige. O numerário não tem
+ * conta própria no *ledger* (`account_id` é obrigatório), e usa a manual.
  */
 
 import { randomUUID } from "node:crypto";
@@ -95,8 +109,43 @@ import type { Sql } from "./worker.ts";
 
 const { proxypay } = pagamentos;
 
-/** A validade da referência: 24 h (decisão 9A do KAM-277). */
-export const VALIDADE_DA_REFERENCIA_MS = 24 * 60 * 60_000;
+/** Os meios que o cliente pode escolher (dicionário, KAM-400), e o `metodo` da cobrança de cada um. */
+export const METODO_DO_MEIO = {
+  transferencia: "manual",
+  multicaixa_express: "referencia",
+  numerario_loja: "cod",
+  numerario_entrega: "cod",
+} as const satisfies Readonly<Record<string, pagamentos.Metodo>>;
+export type MeioDePagamento = keyof typeof METODO_DO_MEIO;
+
+/** O meio gravado na encomenda. Um valor que este serviço não conhece levanta: não se adivinha. */
+export function meioDaEncomenda(encomenda: Readonly<Record<string, unknown>>): MeioDePagamento | null {
+  const meio = encomenda.meio_pagamento;
+  if (meio === null || meio === undefined) return null;
+  if (!Object.hasOwn(METODO_DO_MEIO, String(meio))) throw new Error("meio de pagamento desconhecido");
+  return String(meio) as MeioDePagamento;
+}
+
+/** A tentativa que substitui uma cobrança cancelada, com o prazo da primeira (KAM-400). */
+export type Recomeco = { readonly tentativa: number; readonly validUntil: string };
+
+/** A validade da referência em que a loja nada escolheu: 24 h (decisão 9A do KAM-277). */
+export const VALIDADE_DA_REFERENCIA_MS = pagamentos.PRAZO_DE_OMISSAO_MIN * 60_000;
+
+/** O fim das 72 h da encomenda (KAM-398): o COM recusa um prazo que passe daí (`SQL_CONFIRMAR`). */
+export function tectoDoPrazo(encomenda: Readonly<Record<string, unknown>>): number {
+  return new Date(encomenda.criado_at as string | Date).getTime() + pagamentos.PRAZO_MAXIMO_MIN * 60_000;
+}
+
+/**
+ * Até quando se pode pagar a primeira cobrança: o prazo que o COM gravou na encomenda, a contar
+ * de agora, e nunca além das 72 h da criação. Sem o tecto, uma loja com 72 h perdia todas as
+ * encomendas: a cobrança nasce uns segundos depois delas, e o COM recusava o prazo.
+ */
+export function validadeDaPrimeira(encomenda: Readonly<Record<string, unknown>>, agora: number): string {
+  const fim = agora + pagamentos.prazoDaLinhaMs(encomenda.prazo_reserva_min);
+  return new Date(Math.min(fim, tectoDoPrazo(encomenda))).toISOString();
+}
 
 /** Uma transacção **confirmada** com o contexto do tenant, numa ligação própria. */
 export type TransaccaoDeTenant = <T>(tenantId: string, trabalho: (bd: Sql) => Promise<T>) => Promise<T>;
@@ -143,27 +192,36 @@ export async function emitirReferencia(
   tenantId: string,
   orderId: string,
   deps: DependenciasDaEmissao,
+  recomeco?: Recomeco,
 ): Promise<ResultadoDaEmissao> {
   const agora = deps.agora ?? Date.now;
   const lido = await deps.transaccao(tenantId, async (bd) => {
     const encomenda = (await bd.query(SQL_ENCOMENDA_A_COBRAR, [orderId])).rows[0];
-    const cobranca = (await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId])).rows[0];
+    const ultima = (await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId])).rows[0];
+    // Num recomeço, a cobrança cancelada que ele substitui não se retoma.
+    const cobranca =
+      ultima !== undefined && recomeco !== undefined && Number(ultima.tentativa) < recomeco.tentativa ? undefined : ultima;
     const estados = [...pagamentos.ESTADOS_QUE_OCUPAM];
-    const conta = (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, proxypay.ID_PROXYPAY_RPS, estados])).rows[0];
+    const doFacilitador = (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, proxypay.ID_PROXYPAY_RPS, estados])).rows[0];
     // Sem conta do facilitador, a manual (KAM-318). Uma cobrança já gravada
     // retoma pelo fornecedor dela, e não pelo que a loja tem agora.
     // Uma conta do facilitador `suspenso` (fraude, §7 do doc 04) não abre a
     // manual: a suspensão não se contorna (achado 5 da revisão adversarial).
     const suspensa =
-      conta === undefined
+      doFacilitador === undefined
         ? (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, proxypay.ID_PROXYPAY_RPS, ["suspenso"]])).rows[0]
         : undefined;
+    const meio = encomenda === undefined ? null : meioDaEncomenda(encomenda);
+    const pelaManual = meio === null ? doFacilitador === undefined : METODO_DO_MEIO[meio] !== "referencia";
     const contaManual =
-      conta === undefined && suspensa === undefined
+      pelaManual && suspensa === undefined
         ? (await bd.query(SQL_CONTA_DA_LOJA, [tenantId, pagamentos.PROVIDER_MANUAL, estados])).rows[0]
         : undefined;
     const tecto = (await bd.query(SQL_TECTO_DA_LOJA, [tenantId])).rows[0];
-    return { encomenda, cobranca, conta, contaManual, tecto };
+    // Uma cobrança a meio retoma pelo fornecedor dela, seja qual for o meio de agora.
+    const aRetomar = cobranca !== undefined && String(cobranca.provider) === proxypay.ID_PROXYPAY_RPS;
+    const conta = pelaManual && !aRetomar ? undefined : doFacilitador;
+    return { encomenda, cobranca, conta, contaManual, tecto, metodo: meio === null ? "manual" : METODO_DO_MEIO[meio] };
   });
   if (lido.encomenda === undefined) {
     // O `order.created` sai na transacção do `INSERT` na `orders_mirror`: uma
@@ -180,7 +238,7 @@ export async function emitirReferencia(
   // pelo COM por prazo, ou num estado a que já não chega referência, não. Com
   // cobrança `iniciada` retoma-se sempre — a barreira garante que o COM não
   // cancelou uma encomenda que já tinha cobrança.
-  if (lido.cobranca === undefined && String(lido.encomenda.estado) !== "criada") {
+  if (lido.cobranca === undefined && !_podeCobrar(String(lido.encomenda.estado), recomeco)) {
     return { tipo: "recusada", motivo: "encomenda_fechada" };
   }
   const total = BigInt(String(lido.encomenda.total_minor));
@@ -194,6 +252,8 @@ export async function emitirReferencia(
       conta: lido.contaManual,
       total,
       tectoGravado,
+      metodo: lido.metodo === "cod" ? "cod" : "manual",
+      recomeco,
     });
   }
   if (lido.conta === undefined) return { tipo: "recusada", motivo: "sem_conta" };
@@ -211,9 +271,9 @@ export async function emitirReferencia(
   const chargeId = lido.cobranca === undefined ? (deps.gerarId ?? randomUUID)() : String(lido.cobranca.id);
   const validUntil =
     lido.cobranca === undefined
-      ? new Date(agora() + VALIDADE_DA_REFERENCIA_MS).toISOString()
+      ? (recomeco?.validUntil ?? validadeDaPrimeira(lido.encomenda, agora()))
       : new Date(lido.cobranca.valid_until as string | Date).toISOString();
-  const referencias = new ReferenciasDaEncomenda(deps.transaccao, tenantId, orderId);
+  const referencias = new ReferenciasDaEncomenda(deps.transaccao, tenantId, orderId, recomeco?.tentativa);
   let resultado: Awaited<ReturnType<pagamentos.PaymentProvider["createCharge"]>>;
   try {
     resultado = await deps.adaptador(conta, referencias).createCharge({
@@ -237,6 +297,11 @@ export async function emitirReferencia(
   // Passo 4, na transacção do consumo: confirma com o `events_consumed`.
   await _referenciaEmitida(bdDoConsumo, chargeId, accountId, total);
   return { tipo: "emitida", chargeId, referencia: resultado.referencia };
+}
+
+/** Uma primeira cobrança só entra sobre a `criada`; a que substitui outra, também em `aguarda_pagamento`. */
+function _podeCobrar(estado: string, recomeco: Recomeco | undefined): boolean {
+  return estado === "criada" || (recomeco !== undefined && recomeco.tentativa > 1 && estado === "aguarda_pagamento");
 }
 
 /** O facto `iniciada -> emitida`, na transacção do consumo. O mesmo nos dois caminhos. */
@@ -264,6 +329,9 @@ type LidoDaManual = {
   readonly conta: Record<string, unknown> | undefined;
   readonly total: bigint;
   readonly tectoGravado: bigint | null;
+  /** `cod` é o numerário, que só existe quando a loja o activou (KAM-400). */
+  readonly metodo: "manual" | "cod";
+  readonly recomeco: Recomeco | undefined;
 };
 
 /**
@@ -289,15 +357,19 @@ async function emitirManual(
   if (lido.conta === undefined) return { tipo: "recusada", motivo: "sem_conta" };
   const accountId = String(lido.conta.id);
   const chargeId = (deps.gerarId ?? randomUUID)();
-  const validUntil = new Date((deps.agora ?? Date.now)() + VALIDADE_DA_REFERENCIA_MS).toISOString();
+  const validUntil = lido.recomeco?.validUntil ?? validadeDaPrimeira(lido.encomenda, (deps.agora ?? Date.now)());
   const tecto = lido.tectoGravado;
   const adaptador = new pagamentos.ManualProvider({
     limites: {
       limitesDoManual: async (t) => {
         const linha = await deps.transaccao(t, async (bd) => (await bd.query(SQL_TECTO_MANUAL_DA_LOJA, [t])).rows[0]);
         const max = linha?.manual_max_minor;
-        // O `cod` não se cobra por aqui: a emissão pede sempre `metodo: 'manual'`.
-        return { manualMaxMinor: max === null || max === undefined ? null : BigInt(String(max)), codActivado: false };
+        // O opt-in do `cod` (ADR-016) é a definição da loja, que o COM leu ao gravar o
+        // meio na encomenda (KAM-400): sem meio de numerário, continua desligado.
+        return {
+          manualMaxMinor: max === null || max === undefined ? null : BigInt(String(max)),
+          codActivado: lido.metodo === "cod",
+        };
       },
     },
     // shortcut: o `pay` não lê as instruções (são o IBAN do dono, fora das colunas
@@ -320,7 +392,7 @@ async function emitirManual(
       numeroPublico: String(lido.encomenda.numero_publico),
       amount: lido.total,
       currency: "AOA",
-      metodo: "manual",
+      metodo: lido.metodo,
       validUntil,
       customFields: { charge: chargeId },
     });
@@ -339,11 +411,14 @@ async function emitirManual(
       null,
       lido.total.toString(),
       validUntil,
-      "manual",
+      lido.metodo,
+      lido.recomeco?.tentativa ?? 1,
     ]);
     return (await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [orderId])).rows[0];
   });
-  if (gravada === undefined) return { tipo: "recusada", motivo: "encomenda_fechada" };
+  if (gravada === undefined || Number(gravada.tentativa) < (lido.recomeco?.tentativa ?? 1)) {
+    return { tipo: "recusada", motivo: "encomenda_fechada" };
+  }
   if (String(gravada.id) !== chargeId) {
     // Outra entrega gravou primeiro. Se é manual, retoma pela dela; se é de outro
     // fornecedor, levanta, e a repetição do evento lê-a pelo caminho dela.
@@ -371,8 +446,10 @@ export class ReferenciasDaEncomenda implements pagamentos.proxypay.ReferenciasEm
   readonly #transaccao: TransaccaoDeTenant;
   readonly #tenantId: string;
   readonly #orderId: string;
+  readonly #tentativa: number;
 
-  constructor(transaccao: TransaccaoDeTenant, tenantId: string, orderId: string) {
+  constructor(transaccao: TransaccaoDeTenant, tenantId: string, orderId: string, tentativa = 1) {
+    this.#tentativa = tentativa;
     this.#transaccao = transaccao;
     this.#tenantId = tenantId;
     this.#orderId = orderId;
@@ -402,15 +479,19 @@ export class ReferenciasDaEncomenda implements pagamentos.proxypay.ReferenciasEm
         nova.valor.toString(),
         nova.validoAte,
         "referencia",
+        this.#tentativa,
       ]);
-      const ficou = _emitida((await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [this.#orderId])).rows[0]);
+      const ultima = (await bd.query(SQL_COBRANCA_DA_ENCOMENDA, [this.#orderId])).rows[0];
+      // A cancelada que esta ia substituir não é a que ficou.
+      const ficou = ultima !== undefined && Number(ultima.tentativa) < this.#tentativa ? undefined : _emitida(ultima);
       if (ficou === undefined) {
         // O `INSERT` não entrou e não há cobrança da encomenda. Ou a encomenda
         // já não está `criada` (o COM cancelou-a por prazo: recusa definitiva),
         // ou o conflito foi noutro índice (o mesmo número noutra cobrança da
         // conta): levanta, e a repetição pede outro número.
         const encomenda = (await bd.query(SQL_ENCOMENDA_A_COBRAR, [this.#orderId])).rows[0];
-        if (encomenda === undefined || String(encomenda.estado) !== "criada") {
+        const aberta = this.#tentativa > 1 ? ["criada", "aguarda_pagamento"] : ["criada"];
+        if (encomenda === undefined || !aberta.includes(String(encomenda.estado))) {
           throw new EncomendaFechada(this.#orderId);
         }
         throw new Error("a cobranca nao ficou gravada: o numero colide com outra cobranca da conta");

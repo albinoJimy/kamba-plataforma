@@ -64,6 +64,8 @@ items:
                   value: "pagamentos"
                 - name: "COM_PAGAMENTOS_PORT"
                   value: "3013"
+                - name: "COM_PREPARACAO"
+                  value: "1"
                 - name: "HOST"
                   value: "0.0.0.0"
                 - name: "KAMBA_COM_PAGAMENTOS_CONSUMER"
@@ -104,6 +106,13 @@ items:
                 - mountPath: "/run/base-preparada"
                   name: "base"
                   readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/healthz"
+                  port: 3013
+                periodSeconds: 3
+                timeoutSeconds: 10
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:

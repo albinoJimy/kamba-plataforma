@@ -242,6 +242,8 @@ export function comoVista(
     ...((linha["levantamento_ponto_nome"] ?? null) === null
       ? {}
       : { levantamentoPonto: String(linha["levantamento_ponto_nome"]) }),
+    ...(linha["cobranca_vencida"] === true ? { cobrancaVencida: true as const } : {}),
+    ...((linha["preparacao"] ?? null) === null ? {} : { preparacao: String(linha["preparacao"]) }),
   };
 }
 

@@ -6,25 +6,39 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
+from ...encomenda_expirada import EXPIRADA
 from ...saida import (
+    PREFIXO_DE_ABRIR,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_MANTER,
     PREFIXO_DE_MUDAR,
+    PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
+    PREFIXO_DE_REVER,
     PREFIXO_DE_TIRAR,
+    PREFIXO_DA_FORMA,
+    PREFIXO_DO_MEIO,
 )
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
-from ...tls.erros import OUT_OF_STOCK
+from ...tls.erros import OUT_OF_STOCK, PRICE_CHANGED
+from ...tls.preparacao import PRONTA, TEXTOS_DA_PREPARACAO, ainda_prepara
 from ...validador.render import MAXIMO_DE_LINHAS, sku_cabe_no_id
 from .apoio import Dependencias, _oferta_crua
 from .arestas import (
+    ALTERAR_O_PEDIDO,
+    PEDIDO_REFEITO,
     ALTERAR_QUAL,
     AVISOS_DO_LEVANTAMENTO,
     CARRINHO_POR_ACTUALIZAR,
     CARRINHO_VAZIO,
     COMPRA_POR_REPETIR,
+    DADOS_COMPLETOS,
+    DADOS_EM_FALTA,
     MUDAR_O_QUE,
+    MEIO_INDISPONIVEL,
+    MEIO_POR_ESCOLHER,
     PAGAMENTO_JA_PAGO,
+    PONTO_POR_LER,
     QUANTIDADE_EM_FALTA,
     REMOVER_QUAL,
     STALE_CONFIRMATION,
@@ -32,8 +46,10 @@ from .arestas import (
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_do_estado
+from .identificacao import blocos_da_pergunta, notas_do_turno
 from .leitura import oferece_um_colega
 from .linhas import AVISO_DO_PONTO
+from .meios import meios_do_carrinho
 from .orcamento import _modulo_activo_ou_nao, _oferta_de_orcamento
 from .perguntas import perguntar
 from .textos import (
@@ -42,14 +58,17 @@ from .textos import (
     FRASE_COM_O_CARRINHO,
     FRASE_DO_AVISO,
     FRASE_DO_ESTADO,
+    MEIO_POR_EXTENSO,
     MSG_NAO_ENTENDI,
     MSG_ORCAMENTO_OFERTA,
     MSG_PEDIDO_REGISTADO,
     TEXTOS_DAS_ESCOLHAS,
     TEXTOS_DA_CONSULTA,
     TEXTOS_DA_JORNADA,
+    TEXTOS_DA_REVISAO,
     TEXTOS_DO_CARRINHO,
     TEXTOS_DO_REGISTO,
+    TEXTOS_DOS_MEIOS,
 )
 
 #: Um digito, para as guardas que precisam de saber se um texto leva numeros.
@@ -91,7 +110,12 @@ def compose(deps: Dependencias):
         ofertas = tuple(estado.get("ofertas") or ())
         avisos = tuple(estado.get("avisos") or ())
         rascunho = estado.get("draft") or {}
-        blocos: list[dict[str, Any]] = []
+        if DADOS_EM_FALTA in avisos:
+            # KAM-394. Uma pergunta de cada vez, sem o carrinho: ele volta quando acabarem.
+            return {"draft": dict(rascunho, blocos=blocos_da_pergunta(estado))}
+        blocos: list[dict[str, Any]] = (
+            notas_do_turno(estado) if DADOS_COMPLETOS in avisos else []
+        )
         carrinho = estado.get("cart")
         # **O `total` so se cita se o *fact* dele for deste turno.** O carrinho
         # sobrevive ao turno (tem de: o fluxo de dois turnos depende disso) e os
@@ -107,15 +131,37 @@ def compose(deps: Dependencias):
         # KAM-290. O carrinho mostra-se com o botao dele, e e isso que decide a
         # frase do aviso: a que o promete so sai no turno que o mostra.
         em_espera = tem_o_total and estado.get("stage") == "awaiting_confirm"
-        com_o_botao = em_espera and not carrinho.get("ponto_em_falta")
+        # KAM-400: sem forma de pagar tambem nao ha «Confirmar».
+        meios = meios_do_carrinho(deps, carrinho)
+        com_o_botao = em_espera and not carrinho.get("ponto_em_falta") and meios != ()
         # KAM-397: a morada, o horario e o contacto que as tools deste turno leram. Quando falta o
         # ponto, sao o detalhe das opcoes, e nao linhas.
-        da_loja = [f.fact_id for f in facts if f.kind == "store_line"]
+        linhas_da_loja = [f.fact_id for f in facts if f.kind == "store_line"]
+        # KAM-398: o subtotal, a taxa e as condicoes tem lugar proprio no resumo.
+        valores, condicoes = (
+            [i for i in linhas_da_loja if tem_o_total and i in (carrinho.get(parte) or ())]
+            for parte in ("valores", "condicoes")
+        )
+        da_loja = [i for i in linhas_da_loja if i not in (*valores, *condicoes)]
         # KAM-392: so um turno do carrinho de varias linhas o traz.
         varias = estado.get("carrinho_do_turno")
         escolha = (varias or {}).get("escolha")
 
+        # O meio pergunta-se depois do «Confirmar»; e outra vez, com o carrinho a vista, se o
+        # escolhido deixou de servir e mais nada mudou.
+        perguntar_o_meio = len(meios or ()) > 1 and (
+            MEIO_POR_ESCOLHER in avisos
+            or (
+                MEIO_INDISPONIVEL in avisos
+                and com_o_botao
+                and PRICE_CHANGED not in avisos
+                and not (varias or {}).get("recusadas")
+            )
+        )
+
         for aviso in avisos:
+            if aviso == MEIO_POR_ESCOLHER:
+                continue  # sai junto das opcoes
             if aviso in _PERGUNTAS_DA_QUANTIDADE:
                 continue  # a pergunta vem depois do artigo de que fala
             if varias is not None and aviso in (
@@ -129,6 +175,8 @@ def compose(deps: Dependencias):
             if em_espera and not com_o_botao and aviso in (*AVISOS_DO_LEVANTAMENTO, STALE_CONFIRMATION):
                 continue  # o que falta vem depois do carrinho de que fala
             frase = FRASE_COM_O_CARRINHO.get(aviso) if com_o_botao else None
+            if aviso == PRICE_CHANGED and PEDIDO_REFEITO in avisos:
+                frase = TEXTOS_DA_REVISAO["preco_do_refeito"]
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
         if varias is not None:
@@ -171,21 +219,45 @@ def compose(deps: Dependencias):
             blocos.append({"type": "media", "sku": ofertas[0]["sku"]})
 
         if tem_o_total:
+            if valores:
+                blocos.append({"type": "linhas_da_loja", "fact_ids": valores})
             blocos.append({"type": "total", "fact_id": carrinho["total_fact_id"]})
             if em_espera and not com_o_botao:
-                blocos.extend(_o_que_falta_do_ponto(carrinho))
+                if carrinho.get("ponto_em_falta"):
+                    blocos.extend(_o_que_falta_do_ponto(carrinho))
+                else:
+                    blocos.append({"type": "text", "text": TEXTOS_DOS_MEIOS["sem_meios"]})
+                    blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
             elif da_loja:
                 blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
-            if com_o_botao:
+            elif com_o_botao and deps.revisao and not valores:
+                blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO["na_loja"]})
+            if com_o_botao and len(meios or ()) == 1:
+                unico = MEIO_POR_EXTENSO[meios[0]]
+                blocos.append(
+                    {"type": "text", "text": TEXTOS_DOS_MEIOS["unico"].format(meio=unico)}
+                )
+            if com_o_botao and deps.revisao:
+                if condicoes:
+                    blocos.append({"type": "linhas_da_loja", "fact_ids": condicoes})
+                blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO["desistir"]})
+            if com_o_botao and not perguntar_o_meio:
                 confirmar = f"{PREFIXO_DE_CONFIRMACAO}{carrinho['cart_id']}"
                 # KAM-392: com varias linhas o «Falar com um colega» vai na lista que o «Mudar
                 # carrinho» abre. A Meta leva tres botoes, e o «Confirmar» fica a vista.
-                mudar = f"{PREFIXO_DE_MUDAR}{carrinho['cart_id']}"
+                # KAM-398: com a revisao, o «Alterar» abre a lista de tudo o que se muda.
+                prefixo = PREFIXO_DE_REVER if deps.revisao else PREFIXO_DE_MUDAR
+                mudar = f"{prefixo}{carrinho['cart_id']}"
                 blocos.append(
                     perguntar("confirmar", ids=(confirmar, BOTAO_CANCELAR), saidas=(BOTAO_HUMANO,))
                     if varias is None
                     else perguntar("confirmar", ids=(confirmar, mudar, BOTAO_CANCELAR))
                 )
+
+        if perguntar_o_meio:
+            blocos.append({"type": "text", "text": FRASE_DO_AVISO[MEIO_POR_ESCOLHER]})
+            ids = tuple(f"{PREFIXO_DO_MEIO}{m}:{carrinho['cart_id']}" for m in meios)
+            blocos.append(perguntar("meio", ids=ids))
 
         if varias is not None and COMPRA_POR_REPETIR in avisos:
             blocos.append({"type": "text", "text": FRASE_DO_AVISO[COMPRA_POR_REPETIR]})
@@ -193,6 +265,8 @@ def compose(deps: Dependencias):
             tirar = f"{PREFIXO_DE_TIRAR}{escolha['cart_id']}:{escolha['linha']}"
             manter = f"{PREFIXO_DE_MANTER}{escolha['cart_id']}"
             blocos.append(perguntar("tirar_ou_manter", ids=(tirar, manter)))
+        elif escolha is not None and escolha["opcoes"] == "ponto":
+            blocos.append(_que_ponto(escolha["pontos"]))
         elif escolha is not None:
             blocos.append(perguntar(_PERGUNTA_DO_CARRINHO[escolha["opcoes"]], **escolha))
 
@@ -205,9 +279,23 @@ def compose(deps: Dependencias):
         dados = rascunho.get("dados") if isinstance(rascunho, Mapping) else None
         if isinstance(dados, Mapping) and dados.get("pedido_criado"):
             blocos.append({"type": "text", "text": await _frase_do_registo(deps, estado, dados)})
+            if dados.get("ficou_com"):
+                meio = MEIO_POR_EXTENSO[dados["ficou_com"]]
+                frase = TEXTOS_DOS_MEIOS["ficou_com"].format(meio=meio)
+                blocos.append({"type": "text", "text": frase})
+                forma = f"{PREFIXO_DA_FORMA}{dados['numero_publico']}"
+                blocos.append(perguntar("pedido_accoes", ids=(forma,), saidas=(BOTAO_HUMANO,)))
 
         blocos.extend(_blocos_dos_dados(estado))
-        if da_loja and not tem_o_total:
+        if isinstance(dados, Mapping) and dados.get("estado") == EXPIRADA and _pode_refazer(deps, dados):
+            refazer = f"{PREFIXO_DE_REFAZER}{dados['numero_publico']}"
+            blocos.append(perguntar("refazer_pedido", saidas=(refazer, BOTAO_HUMANO)))
+        if (
+            da_loja
+            and not tem_o_total
+            and not (escolha or {}).get("pontos")
+            and not (isinstance(dados, Mapping) and dados.get("consulta"))
+        ):
             # A confirmacao da encomenda, ou «onde fica a loja?».
             blocos.append({"type": "linhas_da_loja", "fact_ids": da_loja})
 
@@ -310,7 +398,7 @@ def _linhas_do_carrinho(
     for recusada in varias.get("recusadas") or ():
         blocos.append({"type": "item", "sku": recusada["sku"], "show": ["name"]})
         blocos.append({"type": "text", "text": FRASE_DO_AVISO[recusada["aviso"]]})
-    if {MUDAR_O_QUE, ALTERAR_QUAL, REMOVER_QUAL} & set(avisos):
+    if {MUDAR_O_QUE, ALTERAR_O_PEDIDO, ALTERAR_QUAL, REMOVER_QUAL} & set(avisos):
         return blocos  # os artigos vao nas linhas da lista
     recusados = {r["sku"] for r in varias.get("recusadas") or ()}
     com = {(f.kind, f.sku) for f in facts}
@@ -331,15 +419,28 @@ def _o_que_falta_do_ponto(carrinho: Mapping[str, Any]) -> list[dict[str, Any]]:
     blocos: list[dict[str, Any]] = [{"type": "text", "text": FRASE_DO_AVISO[aviso]}]
     pontos = tuple(carrinho.get("pontos") or ())
     if pontos:
-        # Dez pontos enchem a lista da Meta, e o colega fica de fora: escreve-se.
-        colega = (BOTAO_HUMANO,) if len(pontos) < MAXIMO_DE_LINHAS else ()
-        blocos.append(perguntar("ponto", saidas=colega, opcoes="ponto", pontos=pontos))
+        blocos.append(_que_ponto(pontos))
+    elif aviso == PONTO_POR_LER and carrinho.get("cart_id"):
+        # KAM-471: a frase manda tocar em «Ver o carrinho», que torna a ler os pontos.
+        ids = (f"{PREFIXO_DE_ABRIR}{carrinho['cart_id']}",)
+        blocos.append(perguntar("ver_o_carrinho", ids=ids, saidas=(BOTAO_HUMANO,)))
     return blocos
+
+
+def _que_ponto(pontos: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    # Dez pontos enchem a lista da Meta, e o colega fica de fora: escreve-se.
+    colega = (BOTAO_HUMANO,) if len(pontos) < MAXIMO_DE_LINHAS else ()
+    return perguntar("ponto", saidas=colega, opcoes="ponto", pontos=tuple(pontos))
+
+
+def _pode_refazer(deps: Dependencias, dados: Mapping[str, Any]) -> bool:
+    return deps.revisao and deps.encomendas_expiradas is not None and bool(dados.get("numero_publico"))
 
 
 #: A pergunta de cada `escolha` que o `linhas.py` deixa.
 _PERGUNTA_DO_CARRINHO: Final = {
     "carrinho": "carrinho_mudar",
+    "rever": "alterar_o_pedido",
     "cart_alterar": "carrinho_alterar",
     "cart_remover": "carrinho_remover",
     "cart_qtd": "quantidades",
@@ -436,7 +537,11 @@ async def _frase_do_registo(
     ):
         return MSG_PEDIDO_REGISTADO
     try:
-        manual = await porta.cobra_pela_manual(str(estado["tenant_id"]), int(total))
+        # KAM-400: com o meio escolhido, a conta e a dele, e nao a do facilitador por ter prioridade.
+        meio = dados.get("meio_pagamento")
+        manual = meio != "multicaixa_express" and await porta.cobra_pela_manual(
+            str(estado["tenant_id"]), int(total), escolhida=meio is not None
+        )
     except Exception:  # noqa: BLE001 — a frase de sempre, e o turno segue
         return MSG_PEDIDO_REGISTADO
     return TEXTOS_DO_REGISTO["pedido_registado_manual"] if manual else MSG_PEDIDO_REGISTADO
@@ -456,14 +561,29 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
         ]
     fact_id = consulta["encomenda"]
     blocos: list[dict[str, Any]] = [{"type": "encomenda", "fact_id": fact_id}]
-    frase = frase_do_estado(estado)
+    terminado = consulta.get("prazo_terminado")
+    frase = None if terminado else frase_do_estado(estado)
     if frase is not None:
         blocos.append({"type": "text", "text": frase})
     if consulta["com_total"]:
         blocos.append({"type": "total", "fact_id": fact_id})
-    if consulta["por_pagar"]:
-        retomar = f"{PREFIXO_DE_RETOMAR}{consulta['numero']}"
-        blocos.append(perguntar("pedido_accoes", ids=(retomar,), saidas=(BOTAO_HUMANO,)))
+    if terminado:  # KAM-471: diz-se ja aqui, e nao depois de um toque que so podia recusar
+        blocos.append({"type": "text", "text": TEXTOS_DA_CONSULTA["prazo_passou"]})
+    preparacao = consulta.get("preparacao") or {}
+    blocos.extend({"type": "text", "text": f} for f in preparacao.get("frases") or ())
+    if preparacao.get("linhas"):
+        blocos.append({"type": "linhas_da_loja", "fact_ids": list(preparacao["linhas"])})
+    if preparacao.get("depois"):
+        blocos.append({"type": "text", "text": preparacao["depois"]})
+    if preparacao.get("ids"):
+        # O artigo em falta decide-se primeiro (KAM-406), e uma mensagem leva uma so pergunta.
+        *ids, colega = preparacao["ids"]
+        blocos.append(perguntar("artigo_em_falta", ids=tuple(ids), saidas=(colega,)))
+    elif consulta["por_pagar"]:
+        ids = [f"{PREFIXO_DE_RETOMAR}{consulta['numero']}"]
+        if consulta.get("muda_de_meio"):
+            ids.append(f"{PREFIXO_DA_FORMA}{consulta['numero']}")
+        blocos.append(perguntar("pedido_accoes", ids=tuple(ids), saidas=(BOTAO_HUMANO,)))
     else:
         blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
     return blocos
@@ -494,4 +614,9 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     frase = FRASE_DO_ESTADO.get(str(dados.get("estado") or ""))
     if frase is not None and PAGAMENTO_JA_PAGO not in (estado.get("avisos") or ()):
         blocos.append({"type": "text", "text": frase})
+    preparacao = dados.get("preparacao")
+    if preparacao and ainda_prepara(str(dados.get("estado") or "")):
+        # KAM-406. Aqui nao se leu onde se levanta: a de pronta manda perguntar a um colega.
+        passo = "pronto" if preparacao == PRONTA else "em_preparacao"
+        blocos.append({"type": "text", "text": TEXTOS_DA_PREPARACAO[passo]})
     return blocos

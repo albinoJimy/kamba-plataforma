@@ -18,16 +18,17 @@ from contract_diff import catalogo, cli, exemplos, gerar, pii, subscricoes
 
 RAIZ = Path(__file__).resolve().parents[3]
 
-#: Os quarenta e oito **tipos** do dicionario §3.5: os trinta e oito da emenda
+#: Os cinquenta **tipos** do dicionario §3.5: os trinta e oito da emenda
 #: 1.11, os dois do KAM-050 (1.83), o `screening.violation_detected` da 1.84
 #: (KAM-191), o `billing.cycle_paid` do KAM-059, os dois `quote.*` do KAM-123, o
 #: `agent.replied` do KAM-224, o `content.approved` do KAM-122 (1.137) e o
-#: `payment.reference_failed` do KAM-343 (1.180) e o `order.refund_resolved` do
-#: KAM-404.
+#: `payment.reference_failed` do KAM-343 (1.180), o `order.refund_resolved` do
+#: KAM-404, o `order.payment_method_changed` do KAM-400 e o
+#: `order.preparation_changed` do KAM-406.
 #: Escritos aqui a
 #: mao e nao lidos do dicionario: se alguem apagar um contrato **e** a linha do
 #: dicionario, uma contagem derivada dos dois continuava a bater.
-ESPERADOS = 48
+ESPERADOS = 50
 
 #: As versoes publicadas de cada tipo. Sao **duas** desde o KAM-159, que
 #: acrescentou a `v2` a todos: a uniao das finalidades de consentimento alarga
@@ -37,12 +38,13 @@ VERSOES_POR_TIPO = 2
 #: Os **ficheiros** de contrato. E o que o catalogo devolve, e nao o numero de
 #: tipos — distincao que so passou a existir no dia em que nasceu a primeira
 #: segunda versao.
-#: Os tipos com uma `v3`. **Dois**: o `conversation.mode_changed`, que troca o
+#: Os tipos com uma `v3`. **Tres**: o `conversation.mode_changed`, que troca o
 #: `channel_mode` de tres valores pelo `modo` com os quatro modos da conversa
 #: (KAM-326), e o `payment.reference_failed`, que alarga o `motivo` com a
-#: `falha_tecnica` (KAM-343, decisao «avaria tecnica A»). Escrito a mao pela
+#: `falha_tecnica` (KAM-343, decisao «avaria tecnica A»), e o `order.exception`, com o
+#: artigo em falta (KAM-406). Escrito a mao pela
 #: razao do `ESPERADOS`.
-COM_V3 = frozenset({"conversation.mode_changed", "payment.reference_failed"})
+COM_V3 = frozenset({"conversation.mode_changed", "order.exception", "payment.reference_failed"})
 
 ESPERADOS_FICHEIROS = ESPERADOS * VERSOES_POR_TIPO + len(COM_V3)
 
@@ -568,8 +570,9 @@ class TestSubscricoesDoRegisto(unittest.TestCase):
         # do AGR, uma do `outbound` e uma do `painel` (KAM-224), e a do consumidor
         # `dono` (KAM-215), cujo ficheiro e o `dono_provisionamento.yaml`, e as
         # duas do Vendedor do KAM-284 (a referencia emitida e a encomenda paga), e
-        # as duas do KAM-343 (o cancelamento e a referencia recusada).
-        self.assertEqual(len(lidas), 30, [(s.consumer, s.tipo) for s in lidas])
+        # as duas do KAM-343 (o cancelamento e a referencia recusada) e as duas do
+        # KAM-406 (o passo da preparacao e o artigo em falta).
+        self.assertEqual(len(lidas), 32, [(s.consumer, s.tipo) for s in lidas])
         # O `consumer` vem do `id` da vertical, e do `consumidor` da quarta
         # forma, e nao do nome do ficheiro.
         self.assertEqual({s.consumer for s in lidas}, {"vendedor", "servicos", "idx", "chr", "trust", "outbound", "painel", "dono"})
@@ -703,11 +706,12 @@ class TestCli(unittest.TestCase):
         KAM-098 as duas do `chr` da suspensao e do encerramento, e o KAM-224 a do
         `outbound` e a do `painel`, e o KAM-215 a do `dono`, e o KAM-284 as duas
         do Vendedor (a referencia emitida e a encomenda paga), e o KAM-343 as duas
-        do cancelamento e da referencia recusada: sao trinta.
+        do cancelamento e da referencia recusada, e o KAM-406 as duas da preparacao:
+        sao trinta e duas.
         """
         codigo, texto = self.correr("subscricoes")
         self.assertEqual(codigo, cli.SAIDA_OK, texto)
-        self.assertIn("30 subscricao(oes) lida(s)", texto)
+        self.assertIn("32 subscricao(oes) lida(s)", texto)
 
     def test_sem_base_diz_que_nao_correu(self) -> None:
         """Uma verificacao que se desliga tem de o dizer na saida."""

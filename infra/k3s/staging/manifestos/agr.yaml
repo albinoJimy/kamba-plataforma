@@ -71,6 +71,8 @@ items:
                   value: "ligada"
                 - name: "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
                   value: "ligada"
+                - name: "KAMBA_CARRINHO_GUARDADO"
+                  value: "ligada"
                 - name: "KAMBA_CLASSIFICADORES_DO_VENDEDOR"
                   value: "ligada"
                 - name: "KAMBA_CONSULTA_DA_ENCOMENDA"
@@ -89,15 +91,27 @@ items:
                   value: "/etc/kamba/golive/sintetico.conf"
                 - name: "KAMBA_HND_URL"
                   value: "http://worker-canal-hnd:3026"
+                - name: "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+                  value: "ligada"
                 - name: "KAMBA_JORNADA_DO_VENDEDOR"
                   value: "ligada"
                 - name: "KAMBA_LLM_DIR"
                   value: "/etc/kamba/llm"
+                - name: "KAMBA_MEIOS_DE_PAGAMENTO"
+                  value: "ligada"
+                - name: "KAMBA_NUMERARIO"
+                  value: "ligada"
                 - name: "KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
                   value: "ligada"
                 - name: "KAMBA_PAGINACAO_DO_VENDEDOR"
                   value: "ligada"
                 - name: "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
+                  value: "ligada"
+                - name: "KAMBA_PONTOS_DE_LEVANTAMENTO"
+                  value: "ligada"
+                - name: "KAMBA_REVISAO_DA_ENCOMENDA"
+                  value: "ligada"
+                - name: "KAMBA_SEGUNDA_PESSOA"
                   value: "ligada"
                 - name: "KAMBA_TRADUTOR_DE_ESCOLHAS"
                   value: "ligada"
@@ -148,6 +162,13 @@ items:
                 - mountPath: "/run/base-preparada"
                   name: "base"
                   readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/healthz"
+                  port: 8000
+                periodSeconds: 3
+                timeoutSeconds: 10
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:

@@ -109,11 +109,11 @@ def order_status(deps: Dependencias):
             if not abertas:
                 return {"avisos": _avisos_com(estado, SEM_PEDIDOS_POR_CONCLUIR)}
             if len(abertas) == 1:
-                return uma(deps, abertas[0], pagou=declarou)
+                return await uma(deps, estado, abertas[0], pagou=declarou)
             return lista(deps, abertas)
         for encomenda in abertas or ():
             if referencia is not None and encomenda.numero_publico == referencia.upper():
-                return uma(deps, encomenda, pagou=declarou or respondeu)
+                return await uma(deps, estado, encomenda, pagou=declarou or respondeu)
         if referencia is None:
             # **«Nao me disse qual» nao e «nao existe»**, e a primeira versao
             # confundia os dois: devolvia `NOT_FOUND`, e o `compose` dizia «Nao
@@ -151,7 +151,7 @@ def order_status(deps: Dependencias):
                 return _com_a_pergunta(estado, declarado) if as_cegas else declarado
         if encomenda is None:
             return _com_a_pergunta(estado, await _pela_referencia(estado, numero))
-        return uma(deps, encomenda, pagou=prefixo == PREFIXO_DE_PAGO)
+        return await uma(deps, estado, encomenda, pagou=prefixo == PREFIXO_DE_PAGO)
 
     def _com_a_pergunta(estado: dict[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
         """Uma avaria nao gasta o «qual deles pagou?»: a referencia escrita ainda responde."""
@@ -162,7 +162,7 @@ def order_status(deps: Dependencias):
 
         O `pedido_por_escolher` fica: a referencia escrita continua a responder.
         """
-        if not deps.consulta_da_encomenda or PAGAMENTO_QUAL_PEDIDO not in declarado["avisos"]:
+        if not deps.consulta_da_encomenda or PAGAMENTO_QUAL_PEDIDO not in declarado.get("avisos", ()):
             return declarado
         por_pagar = [e for e in await ler_abertas(deps, estado) or () if e.estado == POR_PAGAR]
         if len(por_pagar) < 2:

@@ -120,6 +120,20 @@ INVENTARIO = {
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "destroyed_at": ("timestamp with time zone", SIM, None, "nao"),
     },
+    # KAM-394 (revisao dos dados do cliente): **pessoais, e cifrados**. Nenhuma coluna
+    # leva um valor em claro, e so o `kamba_identity` le a cifra.
+    "contact_details": {
+        "detail_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+        "tenant_id": ("uuid", NAO, None, "nao"),
+        "contact_id": ("uuid", NAO, None, "referencia opaca ao contacto"),
+        "campo": ("text", NAO, None, "nao — que dado e, lista fechada"),
+        "estado": ("text", NAO, None, "nao"),
+        "valor_enc": ("bytea", SIM, None, "nome, telefones, NIF, email ou observacoes, cifrado (AES-256-GCM, DEK por contacto)"),
+        "dek_id": ("uuid", SIM, None, "nao"),
+        "order_id": ("uuid", SIM, None, "referencia opaca a encomenda, so nas observacoes"),
+        "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+        "mudado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    },
     "contact_endpoints": {
         "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
         "tenant_id": ("uuid", NAO, None, "nao"),
@@ -1636,6 +1650,10 @@ INVENTARIO = {
             None,
             "nao — o nome que a loja da ao sitio onde se levanta; sai na exportacao do titular",
         ),
+        # KAM-400 (revisao do meio de pagamento).
+        "meio_pagamento": ("text", SIM, None, "nao — por onde o cliente escolheu pagar, de uma lista de quatro"),
+        # KAM-398 (revisao do prazo da reserva).
+        "prazo_reserva_min": ("integer", SIM, None, "nao — os minutos que a loja da para pagar; nulo sao as 24 h"),
         "expira_at": (
             "timestamp with time zone",
             SIM,
@@ -2978,6 +2996,8 @@ INVENTARIO["agent_replies"] = {
     "turno_iniciado_em": ("timestamp with time zone", SIM, None, "nao"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "entregue_at": ("timestamp with time zone", SIM, None, "nao"),
+    # KAM-438: a partir daqui ja nao se envia. Nula nas de um turno.
+    "validade_ate": ("timestamp with time zone", SIM, None, "nao"),
     # KAM-221 (0076): o *template* que o AGR escolheu com a janela fechada, e os
     # **valores** dos seus parametros. Contam como o `texto`: conteudo para o
     # cliente, escrito pelo AGR e nunca pelo cliente. Hoje so a referencia
@@ -3210,6 +3230,7 @@ INVENTARIO["pickup_points"] = {
     "endereco": ("text", NAO, None, "nao — o endereco publico da loja, escrito para os clientes lerem"),
     "contacto_publico": ("text", SIM, None, "nao — o telefone que a loja publica; nunca o de uma pessoa"),
     "horario": ("ARRAY", NAO, None, "nao — de segunda a domingo, hora de Luanda"),
+    "dias_marcados": ("ARRAY", NAO, "'{}'::text[]", "nao — os dias em que a loja fecha ou muda de horas (KAM-474)"),
     "preparacao_min": ("integer", NAO, None, "nao — minutos com a loja aberta"),
     "activo": ("boolean", NAO, "true", "nao"),
     "versao": ("integer", NAO, "1", "nao"),
@@ -3217,6 +3238,86 @@ INVENTARIO["pickup_points"] = {
     "actor_id": ("text", NAO, None, "identificador interno do autor, nunca o telefone nem o e-mail"),
     "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
     "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: A fila de lembretes (KAM-438). **Sem texto e sem telefone**: a hora, o estado e
+#: a referencia ao que se lembra; a mensagem vive na `agent_replies`.
+INVENTARIO["reminders"] = {
+    "reminder_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "contact_id": ("uuid", NAO, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "tipo": ("text", NAO, None, "nao — lista fechada de dois"),
+    "referencia_id": ("uuid", NAO, None, "referencia opaca a marcacao, ou ao carrinho (KAM-393)"),
+    "enviar_at": ("timestamp with time zone", NAO, None, "nao"),
+    "proxima_at": ("timestamp with time zone", NAO, None, "nao"),
+    "validade_ate": ("timestamp with time zone", NAO, None, "nao — numa marcacao, a hora dela"),
+    "estado": ("text", NAO, "'pendente'::text", "nao"),
+    "motivo": ("text", SIM, None, "nao — um codigo, com forma fechada"),
+    "chave": ("text", SIM, None, "nao — a chave de idempotencia do envio"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "atualizado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "tratado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: Os carrinhos guardados (KAM-393). **Sem texto e sem telefone**: o que o cliente
+#: escolheu, e o que foi feito disso.
+INVENTARIO["saved_carts"] = {
+    "saved_cart_id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "contact_id": ("uuid", NAO, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "draft_id": ("text", NAO, None, "nao — um hash do turno"),
+    "linhas": ("jsonb", NAO, None, "nao — sku, quantidade e preco visto"),
+    "total_minor": ("bigint", NAO, None, "nao"),
+    "estado": ("text", NAO, "'aberto'::text", "nao"),
+    "order_id": ("uuid", SIM, None, "referencia opaca a encomenda"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mexido_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "expira_at": ("timestamp with time zone", NAO, None, "nao"),
+    "fechado_at": ("timestamp with time zone", SIM, None, "nao"),
+}
+
+#: A preparacao da encomenda (KAM-406). **Sem texto do cliente e sem telefone.**
+INVENTARIO["order_preparations"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "estado": ("text", NAO, "'em_preparacao'::text", "nao"),
+    "version": ("integer", NAO, "1", "nao"),
+    "prazo_at": ("timestamp with time zone", NAO, None, "nao"),
+    "causa": ("text", NAO, None, "nao"),
+    "evento_id": ("uuid", SIM, None, "nao"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mudada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["order_preparation_log"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "version": ("integer", NAO, None, "nao"),
+    "de": ("text", SIM, None, "nao"),
+    "para": ("text", NAO, None, "nao"),
+    "causa": ("text", NAO, None, "nao"),
+    "evento_id": ("uuid", SIM, None, "nao"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["order_missing_items"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "linhas": ("jsonb", NAO, None, "nao — sku, nome do produto, quantidade e preco"),
+    "valor_minor": ("bigint", NAO, None, "nao"),
+    "resolucao": ("text", SIM, None, "nao"),
+    "resolvida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "resolvida_por": ("text", SIM, None, "referencia opaca: `cliente:` e o contacto, ou quem resolveu na loja"),
+    "escolha": ("text", SIM, None, "o que o cliente escolheu, no pacote do titular dentro da encomenda"),
+    "escolhida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "devolvida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "devolvida_por": ("text", SIM, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
@@ -4165,6 +4266,28 @@ class TestInventario(ComBase):
                         "refund_decisions_caso_do_mesmo_tenant_fk",
                         "bank_entries_tenant_fk",
                         "bank_entries_encomenda_do_mesmo_tenant_fk",
+                        # KAM-438: o lembrete aponta a loja e, pelo par, o contacto.
+                        "reminders_tenant_fk",
+                        "reminders_contact_fk",
+                        # KAM-393: o carrinho aponta a loja e, pelo par, o contacto
+                        # e a encomenda que nasceu dele.
+                        "saved_carts_tenant_fk",
+                        "saved_carts_contact_fk",
+                        "saved_carts_order_fk",
+                        # KAM-394: o dado aponta a loja e, pelo par, o contacto, a DEK
+                        # que o cifra e a encomenda das observacoes.
+                        "contact_details_tenant_fk",
+                        "contact_details_contact_fk",
+                        "contact_details_dek_fk",
+                        "contact_details_order_fk",
+                        # KAM-406: a preparacao e o registo apontam a encomenda pelo par, e o
+                        # artigo em falta a preparacao.
+                        "order_preparations_tenant_fk",
+                        "order_preparations_order_fk",
+                        "order_preparation_log_tenant_fk",
+                        "order_preparation_log_order_fk",
+                        "order_missing_items_tenant_fk",
+                        "order_missing_items_order_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4722,6 +4845,18 @@ class TestInventario(ComBase):
             "refund_decisions_final_uq": True,
             "bank_entries_pagamento_uq": True,
             "bank_entries_pedido_uq": True,
+            # KAM-438 (revisao da fila de lembretes): parcial e **nao** unico, so os
+            # pendentes, que sao os que a volta le.
+            "reminders_vencidos_idx": False,
+            # KAM-393 (revisao dos carrinhos guardados): **unico**, um aberto por
+            # contacto.
+            "saved_carts_aberto_uq": True,
+            # KAM-394 (revisao dos dados do cliente): **unicos** e parciais, uma linha por
+            # contacto e campo, e umas observacoes por encomenda.
+            "contact_details_campo_uq": True,
+            "contact_details_encomenda_uq": True,
+            # KAM-406 (revisao da preparacao da encomenda): **unico**, uma por resolver.
+            "order_missing_items_aberta_uq": True,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -5083,6 +5218,7 @@ class TestInventario(ComBase):
                     "pickup_points_actor_id_ck",
                     "pickup_points_actor_type_ck",
                     "pickup_points_contacto_publico_ck",
+                    "pickup_points_dias_marcados_ck",
                     "pickup_points_endereco_ck",
                     "pickup_points_horario_ck",
                     "pickup_points_nome_ck",
@@ -5090,6 +5226,52 @@ class TestInventario(ComBase):
                     "pickup_points_preparacao_ck",
                     "pickup_points_tenant_id_uq",
                     "pickup_points_versao_ck",
+                    # KAM-438 (revisao da fila de lembretes).
+                    "reminders_chave_ck",
+                    "reminders_emitido_ck",
+                    "reminders_estado_ck",
+                    "reminders_motivo_ck",
+                    "reminders_pkey",
+                    "reminders_referencia_uq",
+                    "reminders_saltado_ck",
+                    "reminders_tipo_ck",
+                    "reminders_tratado_ck",
+                    "reminders_validade_ck",
+                    # KAM-393 (revisao dos carrinhos guardados).
+                    "saved_carts_draft_ck",
+                    "saved_carts_encomendado_ck",
+                    "saved_carts_estado_ck",
+                    "saved_carts_fechado_ck",
+                    "saved_carts_linhas_ck",
+                    "saved_carts_pkey",
+                    "saved_carts_total_ck",
+                    # KAM-394 (revisao dos dados do cliente).
+                    "contact_details_campo_ck",
+                    "contact_details_encomenda_ck",
+                    "contact_details_estado_ck",
+                    "contact_details_pkey",
+                    "contact_details_saltado_ck",
+                    "contact_details_valor_ck",
+                    "contact_details_whatsapp_ck",
+                    # KAM-406 (revisao da preparacao da encomenda).
+                    "order_preparations_pkey",
+                    "order_preparations_estado_ck",
+                    "order_preparations_version_ck",
+                    "order_preparations_causa_ck",
+                    "order_preparations_actor_ck",
+                    "order_preparations_actor_id_ck",
+                    "order_preparation_log_pkey",
+                    "order_preparation_log_para_ck",
+                    "order_missing_items_pkey",
+                    "order_missing_items_linhas_ck",
+                    "order_missing_items_valor_ck",
+                    "order_missing_items_resolucao_ck",
+                    "order_missing_items_actor_ck",
+                    "order_missing_items_actor_id_ck",
+                    "order_missing_items_resolvida_ck",
+                    "order_missing_items_escolha_ck",
+                    "order_missing_items_escolhida_ck",
+                    "order_missing_items_devolvida_ck",
                     "catalog_ingestions_bloqueada_ck",
                     "catalog_ingestions_categoria_ck",
                     "catalog_ingestions_confirmado_por_ck",
@@ -5786,6 +5968,11 @@ class TestInventario(ComBase):
                     "orders_mirror_entrega_zona_ck",
                     # KAM-397: o ponto e o nome dele andam juntos, e so no levantamento.
                     "orders_mirror_levantamento_ponto_ck",
+                    # KAM-400: o meio e um dos quatro, e o numerario na entrega so para entregar.
+                    "orders_mirror_meio_pagamento_ck",
+                    "orders_mirror_meio_na_entrega_ck",
+                    # KAM-398: entre 30 minutos e 72 horas (decisao 9(a)).
+                    "orders_mirror_prazo_reserva_ck",
                     "orders_mirror_paga_via_ck",
                     "orders_mirror_paga_exige_via_ck",
                     "orders_mirror_excepcao_ck",

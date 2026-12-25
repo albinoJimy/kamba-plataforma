@@ -40,6 +40,8 @@ import {
   ESTADOS_COM_CONTACTO,
   ESTADOS_DA_ENCOMENDA,
   type ContactoDaEncomenda,
+  type DadosDoCliente,
+  type NumeroDeixado,
   type Encomenda,
   type Oferta,
 } from "./comercio.ts";
@@ -93,6 +95,11 @@ export function diaEmLuanda(iso: string): string {
   return Number.isFinite(ms) ? new Date(ms + 3_600_000).toISOString().slice(0, 10) : iso.slice(0, 10);
 }
 
+/** A hora de `Africa/Luanda` de um instante UTC, `15:30`. */
+export function horaEmLuanda(iso: string): string {
+  return new Date(Date.parse(iso) + 3_600_000).toISOString().slice(11, 16);
+}
+
 /**
  * O texto de cada código público de T&S (dicionário §3.68). O código é o que o
  * COM devolve; o dono lê a frase. Um código fora da lista sai tal e qual,
@@ -137,11 +144,13 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   // KAM-404: o mesmo, com a página das devoluções.
   const devolucoes =
     process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
+  // KAM-406: o mesmo, com a da preparação das encomendas.
+  const preparacao = process.env["COM_PREPARACAO"]?.trim() === "1" ? '<a href="/painel/preparacao">Preparação</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -320,6 +329,38 @@ export function paginaDeEncomendas(
   return moldura(nonce, "Encomendas", `${filtro}${tabela}${seguinte}`);
 }
 
+const NOMES_DOS_DADOS: readonly (readonly [Exclude<keyof DadosDoCliente, "numeroInteiro">, string, NumeroDeixado?])[] = [
+  ["nome", "Nome"],
+  ["outroNumeroMascarado", "Outro número", "numero"],
+  ["segundoContactoMascarado", "Segundo contacto", "segundo_contacto"],
+  ["nif", "NIF"],
+  ["email", "Email"],
+  ["observacoes", "Observações"],
+];
+
+/**
+ * O que o cliente disse de si (KAM-394). Só as linhas que ele preencheu. Um número vem mascarado,
+ * com um botão que o pede por inteiro; o pedido fica no `audit_log`.
+ */
+function parteDosDados(dados: DadosDoCliente | null | undefined, orderId: string): string {
+  if (dados === undefined) return "";
+  const linhas = NOMES_DOS_DADOS.flatMap(([chave, nome, numero]) => {
+    const valor = dados?.[chave] ?? null;
+    if (valor === null) return [];
+    if (numero !== undefined && dados?.numeroInteiro?.campo === numero) {
+      const inteiro = escapar(`+${dados.numeroInteiro.numero}`);
+      return [`<p>${nome}: <strong data-numero="${numero}"><a href="tel:${inteiro}">${inteiro}</a></strong></p>`];
+    }
+    const linha = `<p>${nome}: <strong data-cliente="${chave}">${escapar(valor)}</strong></p>`;
+    if (numero === undefined) return [linha];
+    return [
+      `${linha}<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(orderId))}/contacto?ver=${numero}">
+<button type="submit">Ver número</button> Fica registado que o viu.</form>`,
+    ];
+  });
+  return `<div class="cartao">${linhas.length === 0 ? "<p>O cliente ainda não deu o nome nem outros dados.</p>" : linhas.join("\n")}</div>`;
+}
+
 /**
  * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
  * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
@@ -341,6 +382,7 @@ export function paginaDaEncomenda(
         ? '<div class="cartao"><p>Esta encomenda não tem telefone do cliente para mostrar.</p></div>'
         : `<div class="cartao"><p>Telefone do cliente: <strong data-contacto>${escapar(contacto.telefoneMascarado)}</strong></p>
 <p>Mostramos só os últimos três algarismos. Responda ao cliente pela conversa da loja.</p></div>`;
+    parteDoContacto += parteDosDados(contacto.dados, e.orderId);
   } else if (ESTADOS_COM_CONTACTO.includes(e.estado)) {
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
@@ -439,7 +481,7 @@ const GUIAO_DA_REENTRADA = [
  * A página de quem não tem sessão. Não diz se a sessão existiu.
  *
  * **Com a reentrada** (KAM-190): o telefone, e o código que chega por SMS. Não
- * depende da sessão do registo — ver a nota do `./rotas.ts`.
+ * depende da sessão do registo — ver a nota do `./rotas_entrada.ts`.
  */
 export function paginaSemSessao(nonce: string): string {
   return `<!doctype html><html lang="pt-AO"><head><meta charset="utf-8">

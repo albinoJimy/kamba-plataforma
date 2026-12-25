@@ -81,13 +81,15 @@ import {
   transition,
   type Encomendas,
 } from "../orders/transition.ts";
-import { fixarPrazo } from "../reservations/consumers.ts";
+import { fixarPrazo, prazoDoEvento } from "../reservations/consumers.ts";
 import { ATIVA, TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import {
   commitReservation,
+  extendReservation,
   lerReservas,
   releaseReservation,
 } from "../reservations/reserve.ts";
+import { comecar, SQL_ABRIR_PREPARACAO, SQL_DESFAZER_PREPARACAO, SQL_FECHAR_PREPARACAO } from "../preparacao/index.ts";
 import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
 
 /**
@@ -212,6 +214,10 @@ export interface DependenciasDoPagamento {
   /** Chamado com o atraso em segundos entre o evento e o `order.paid`. */
   readonly observarLag?: (segundos: number) => void;
   readonly agora?: () => Date;
+  /** KAM-406: uma encomenda paga entra em preparação, se ainda não tinha começado. */
+  readonly preparar?: boolean;
+  /** A preparação não começou, e o pagamento seguiu sem ela. */
+  readonly preparacaoFalhou?: () => void;
 }
 
 /** `tipo` é um dos dois eventos que pagam? */
@@ -408,15 +414,13 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
     // `pagamento_tardio_sem_stock`, como a regra 2 do `03` §6.6.
     const semReservaViva =
       ramo === "normal" && (await linhasARefazer(e, orderId)).length > 0;
-    const resultado =
+    const tardio =
       ramo === "tardio" || semReservaViva
-        ? (
-            await aplicarPagamentoTardio(
-              e,
-              pagamento,
-              Number(antes["version"]),
-            )
-          ).resultado
+        ? await aplicarPagamentoTardio(e, pagamento, Number(antes["version"]))
+        : null;
+    const resultado =
+      tardio !== null
+        ? tardio.resultado
         : await transition(e, {
             orderId,
             para: "paga",
@@ -439,6 +443,28 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
     const reservas = await commitReservation({ repo }, orderId);
     if (reservas.tipo === "erro") {
       throw new EfeitoRecusadoError("commitReservation", reservas.erro);
+    }
+
+    // KAM-406: a preparação começa com o pagamento, na mesma transacção. Uma encomenda em
+    // numerário que a loja já preparou fica onde estava. A paga sem stock não entra: a loja
+    // tem primeiro de resolver a excepção, e começa-a à mão se conseguir o artigo.
+    //
+    // **Uma avaria aqui nunca desfaz o pagamento**: o `SAVEPOINT` deita fora só a preparação, a
+    // encomenda fica paga, e a página da loja mostra-a por começar.
+    if (deps.preparar === true && tardio?.tipo !== "sem_stock") {
+      await bd.query(SQL_ABRIR_PREPARACAO);
+      try {
+        await comecar(
+          { cliente: bd, tenantId: envelope.tenant_id, actor: e.ctx.actor, agora: agora() },
+          orderId,
+          "pagamento",
+          envelope.id,
+        );
+        await bd.query(SQL_FECHAR_PREPARACAO);
+      } catch {
+        await bd.query(SQL_DESFAZER_PREPARACAO);
+        deps.preparacaoFalhou?.();
+      }
     }
 
     // **Observa-se aqui, e isso sobre-conta num `COMMIT` que falhe.** O efeito
@@ -473,8 +499,9 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
  * ```text
  * 0  o payload contra o contrato, e o order_id contra o agregado
  * 1  ler a encomenda; só `criada` transita (os outros onze chegam pela
- *    `ESTADOS_DE_EXCEPCAO` e não mudam nada: uma segunda referência, uma
- *    encomenda já paga, uma `expirada` cujo pagamento é o tardio do KAM-050)
+ *    `ESTADOS_DE_EXCEPCAO` e não mudam de estado: uma encomenda já paga, uma
+ *    `expirada` cujo pagamento é o tardio do KAM-050). Em `aguarda_pagamento` é a
+ *    cobrança de quem mudou de meio: se vive mais, a reserva acompanha-a (KAM-398)
  * 2  recusar o que não pode ter referência: à espera do dono (8A), ou com valor
  *    ou moeda diferentes do total — vai à DLQ, que é Sev1 para `payment.`
  * 3  `fixarPrazo` das reservas provisórias, com o `expira_at` da referência
@@ -513,6 +540,19 @@ async function aplicarReferencia(
 
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
+  const reservas = { repo, agora };
+  const fimDaReferencia = {
+    orderId,
+    validaAte: typeof envelope.payload["expira_at"] === "string" ? envelope.payload["expira_at"] : null,
+  };
+  if (String(antes["estado"]) === "aguarda_pagamento" && fimDaReferencia.validaAte !== null) {
+    // Zero linhas é o normal: a mudança não esticou o prazo, ou o evento é repetido. O
+    // `expira_at` da encomenda fica o da primeira: só vai no `order.expired`, e quem expira
+    // é a cobrança.
+    const ate = prazoDoEvento(agora(), fimDaReferencia, TTL_OMISSAO_MS);
+    await extendReservation(reservas, orderId, ate.toISOString());
+    return;
+  }
   if (String(antes["estado"]) !== "criada") return;
 
   if (String(antes["confirmacao_dono"]) !== "nao_aplicavel") {
@@ -529,18 +569,7 @@ async function aplicarReferencia(
     throw new EfeitoRecusadoError("referencia", "valor ou moeda diferentes do total");
   }
 
-  const reservas = { repo, agora };
-  const fixadas = await fixarPrazo(
-    reservas,
-    {
-      orderId,
-      validaAte:
-        typeof envelope.payload["expira_at"] === "string"
-          ? envelope.payload["expira_at"]
-          : null,
-    },
-    TTL_OMISSAO_MS,
-  );
+  const fixadas = await fixarPrazo(reservas, fimDaReferencia, TTL_OMISSAO_MS);
   if (fixadas.tipo === "erro") {
     throw new EfeitoRecusadoError("fixarPrazo", fixadas.erro);
   }

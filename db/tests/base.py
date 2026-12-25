@@ -842,6 +842,35 @@ TABELAS_PONTOS_DE_LEVANTAMENTO = ("pickup_points",)
 #: do banco (`bank_entries`, que o `kamba_app` associa por coluna e **ninguem apaga**).
 TABELAS_DEVOLUCOES_E_EXTRACTO = ("bank_entries", "refund_decisions")
 
+#: O que a revisao da fila de lembretes (KAM-438) acrescenta, pelo nome.
+#:
+#: Uma tabela: a fila (`reminders`, de tenant, RLS `FORCE` pela `tenant_iso`, FK
+#: para `tenants` e, pelo par, para `contacts`; o `kamba_app` le, insere e muda por
+#: coluna, e o `kamba_batch` le os vencidos e apaga na purga do encerramento).
+TABELAS_FILA_DE_LEMBRETES = ("reminders",)
+
+#: O que a revisao dos carrinhos guardados (KAM-393) acrescenta, pelo nome.
+#:
+#: Uma tabela: o carrinho que o cliente deixou (`saved_carts`, de tenant, RLS `FORCE`
+#: pela `tenant_iso`, FK para `tenants` e, pelo par, para `contacts` e `orders_mirror`;
+#: o `kamba_app` le, insere e muda por coluna, e o `kamba_batch` apaga na purga).
+TABELAS_CARRINHOS_GUARDADOS = ("saved_carts",)
+
+#: O que a revisao dos dados do cliente (KAM-394) acrescenta, pelo nome.
+#:
+#: Uma tabela: o que o cliente disse de si (`contact_details`, de tenant, RLS `FORCE`
+#: pela `tenant_iso`, FK para `tenants` e, pelo par, para `contacts`, `contact_deks` e
+#: `orders_mirror`; so o `kamba_identity` ve a cifra, e o `kamba_app` prende as
+#: observacoes a encomenda).
+TABELAS_DADOS_DO_CLIENTE = ("contact_details",)
+
+#: O que a revisao da preparacao da encomenda (KAM-406) acrescenta, pelo nome.
+#:
+#: Tres tabelas de tenant, RLS `FORCE` pela `tenant_iso`, com FK para `tenants`: a preparacao
+#: e o registo dos passos apontam pelo par para a `orders_mirror`, e o artigo em falta para a
+#: preparacao. O `kamba_app` escreve-as por coluna e **ninguem apaga**.
+TABELAS_PREPARACAO_DA_ENCOMENDA = ("order_missing_items", "order_preparation_log", "order_preparations")
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -873,13 +902,39 @@ TABELAS = tuple(
         + TABELAS_ZONAS_DE_ENTREGA
         + TABELAS_PONTOS_DE_LEVANTAMENTO
         + TABELAS_DEVOLUCOES_E_EXTRACTO
+        + TABELAS_FILA_DE_LEMBRETES
+        + TABELAS_CARRINHOS_GUARDADOS
+        + TABELAS_DADOS_DO_CLIENTE
+        + TABELAS_PREPARACAO_DA_ENCOMENDA
     )
 )
 
+#: O que existe em `platform` antes da revisao da preparacao da encomenda (KAM-406),
+#: que e o topo da cadeia desde ela.
+TABELAS_ANTES_DA_PREPARACAO = tuple(sorted(set(TABELAS) - set(TABELAS_PREPARACAO_DA_ENCOMENDA)))
+
+#: O que existe em `platform` antes da revisao dos dados do cliente (KAM-394).
+#: Deriva do de cima desde o KAM-406.
+TABELAS_ANTES_DOS_DADOS_DO_CLIENTE = tuple(
+    sorted(set(TABELAS_ANTES_DA_PREPARACAO) - set(TABELAS_DADOS_DO_CLIENTE))
+)
+
+#: O que existe em `platform` antes da revisao dos carrinhos guardados (KAM-393).
+#: Deriva do de cima desde o KAM-394.
+TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS = tuple(
+    sorted(set(TABELAS_ANTES_DOS_DADOS_DO_CLIENTE) - set(TABELAS_CARRINHOS_GUARDADOS))
+)
+
+#: O que existe em `platform` antes da revisao da fila de lembretes (KAM-438).
+#: Deriva do de cima desde o KAM-393.
+TABELAS_ANTES_DA_FILA_DE_LEMBRETES = tuple(
+    sorted(set(TABELAS_ANTES_DOS_CARRINHOS_GUARDADOS) - set(TABELAS_FILA_DE_LEMBRETES))
+)
+
 #: O que existe em `platform` antes da revisao das devolucoes e do extracto
-#: (KAM-404), que e o topo da cadeia desde ela.
+#: (KAM-404). Deriva do de cima desde o KAM-438.
 TABELAS_ANTES_DAS_DEVOLUCOES_E_EXTRACTO = tuple(
-    sorted(set(TABELAS) - set(TABELAS_DEVOLUCOES_E_EXTRACTO))
+    sorted(set(TABELAS_ANTES_DA_FILA_DE_LEMBRETES) - set(TABELAS_DEVOLUCOES_E_EXTRACTO))
 )
 
 #: O que existe em `platform` antes da revisao dos pontos de levantamento

@@ -560,8 +560,37 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("onboarding-web", "COM_ZONAS_DE_ENTREGA"): ("bandeira do KAM-396: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_PONTOS_DE_LEVANTAMENTO"): ("bandeira do KAM-397: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_PONTOS_DE_LEVANTAMENTO"): ("bandeira do KAM-397: so «1» a liga, e `prod` nao a liga", None),
+    ("com", "COM_PREPARACAO"): ("bandeira do KAM-406: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "COM_PREPARACAO"): ("bandeira do KAM-406: so «1» a liga, e `prod` nao a liga", None),
+    ("com", "COM_MEIOS_DE_PAGAMENTO"): ("lista do KAM-400: vazia por omissao, e `prod` nao a da", None),
+    ("com", "COM_SEGUNDA_PESSOA"): ("bandeira do KAM-433: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_REEMBOLSOS_DO_DONO"): ("bandeira do KAM-404: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_REEMBOLSOS_DO_DONO"): ("bandeira do KAM-404: so «1» a liga, e `prod` nao a liga", None),
+    **{
+        (servico, variavel): ("interruptor do KAM-393: so «ligada» o liga, e `prod` nao o liga", None)
+        for servico, variavel in (
+            ("com", "KAMBA_CARRINHO_GUARDADO"),
+            ("com", "KAMBA_LEMBRETE_DO_CARRINHO"),
+            ("onboarding-web", "KAMBA_CARRINHO_GUARDADO"),
+            ("onboarding-web", "KAMBA_LEMBRETE_DO_CARRINHO"),
+        )
+    },
+    **{
+        (servico, "KAMBA_IDENTIFICACAO_DO_CLIENTE"): (
+            "interruptor do KAM-394: so «ligada» o liga, e `prod` nao o liga", None,
+        )
+        for servico in ("com", "onboarding-web")
+    },
+    **{
+        (servico, "KAMBA_REVISAO_DA_ENCOMENDA"): (
+            "interruptor do KAM-398: so «ligada» o liga, e `prod` nao o liga", None,
+        )
+        for servico in ("com", "onboarding-web")
+    },
+    ("com", "KAMBA_LEMBRETES"): ("interruptor do KAM-438: le-o o *job* `lembretes`, e nao o servico", None),
+    ("onboarding-web", "KAMBA_LEMBRETES"): (
+        "interruptor do KAM-438: so «ligada» o liga; espera pela vertical de Servicos (KAM-435)", None,
+    ),
     ("com", "KAMBA_SECRET_KEK_CONTACT_DEK"): (
         "obrigatoria so com a `KAMBA_COM_IDENTITY_DB_URL`, que e opcional (KAM-206)", None,
     ),
@@ -599,6 +628,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ),
     ("pay", "KAMBA_PAY_PROXYPAY_BASE"): ("so se exige com o ProxyPay ligado, e `prod` nao o liga (KAM-428)", None),
     ("pay", "KAMBA_PAY_CONFORMIDADE"): ("idem: vazia, nenhum adaptador activa", None),
+    ("pay", "KAMBA_NUMERARIO"): ("interruptor do KAM-401: so «ligada» o liga, e `prod` nao o liga", None),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
     ("idx", "KAMBA_IDX_REINDEX_LOTE"): ("tem omissao no codigo", None),
     ("offboarding-dados", "KAMBA_OFFBOARDING_INTERVALO_S"): ("tem omissao no codigo", None),

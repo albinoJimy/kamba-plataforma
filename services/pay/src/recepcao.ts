@@ -44,6 +44,15 @@ export const ALERTA_FILA_ILEGIVEL = "pay_fila_ilegivel";
 
 /** O alerta de um pagamento sem cobrança nossa (F-03). */
 export const ALERTA_ORFAO = "pay_pagamento_orfao";
+/**
+ * Dinheiro numa cobrança que já não valia (KAM-400): anulada por uma mudança de meio, por
+ * exemplo. Fica no *ledger*, ninguém mais o vê, e a encomenda continua por pagar.
+ */
+export const ALERTA_PAGO_DEPOIS_DE_ANULADA = "pay_pagamento_em_cobranca_anulada";
+
+export function pagouUmaAnulada(resultado: ResultadoDoWorker): boolean {
+  return resultado.veredicto.tipo === "duplo" && resultado.veredicto.estadoDaCobranca === "cancelada";
+}
 
 /** Os pagamentos lidos dos corpos já verificados, para o *worker*. */
 export type Lidos = WeakMap<VerifiedEvent, PagamentoRps>;
@@ -91,6 +100,8 @@ export type DependenciasDoEncaminhador = {
   readonly inbox: pagamentos.Inbox;
   readonly lidos: Lidos;
   readonly alertar: Alertar;
+  /** O aviso deste pagamento chegou e ficou tratado (KAM-463). */
+  readonly aoTratarAviso?: (accountId: string, providerEventId: string) => void;
   /** O fim de cada trabalho, para o *log* e para os ensaios. */
   readonly aoTerminar?: (recibo: bigint, resultado: ResultadoDoWorker | Error) => void;
 };
@@ -120,9 +131,11 @@ async function _trabalhar(trabalho: pagamentos.TrabalhoDoWorker, deps: Dependenc
         entidade: conta.entidade,
         posId: conta.posId,
       }, evento, deps.lidos.get(evento));
+      deps.aoTratarAviso?.(conta.accountId, evento.providerEventId);
       if (ultimo.veredicto.tipo === "orfao") {
         deps.alertar(ALERTA_ORFAO, { account_id: conta.accountId });
       }
+      if (pagouUmaAnulada(ultimo)) deps.alertar(ALERTA_PAGO_DEPOIS_DE_ANULADA, { account_id: conta.accountId });
     }
     const estado = ultimo === undefined ? "processado" : pagamentos.reciboDoVeredicto(ultimo.veredicto);
     await deps.inbox.marcar(recibo, estado, { authnOk: true });

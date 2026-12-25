@@ -204,6 +204,10 @@ CAMINHOS_DO_ENCERRAMENTO: Final[tuple[Caminho, ...]] = (
             "activo = false, actor_type = 'system', actor_id = 'offboarding' WHERE tenant_id = %s"
         ),
     ),
+    # KAM-438: a fila de lembretes. Um `pendente` de uma loja encerrada nao sai.
+    Caminho("platform.reminders"),
+    # KAM-393: os carrinhos que os clientes deixaram a meio.
+    Caminho("platform.saved_carts"),
     Caminho(
         "platform.conversations",
         ("platform.outbound_messages", "platform.handoffs", "platform.media_assets"),
@@ -231,6 +235,7 @@ UNIDADE_DO_STO_FORA_DA_FORMA: Final = "sto.objectos_fora_da_forma"
 #: As do cofre. Saem pelo `apagar_contactos` (o apagamento do KAM-008).
 TABELAS_DOS_CONTACTOS: Final = (
     "platform.contact_endpoints",
+    "platform.contact_details",
     "platform.contact_deks",
     "platform.contacts",
 )

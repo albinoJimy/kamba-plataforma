@@ -18,10 +18,13 @@ import {
   type DependenciasDaApi,
 } from "../src/api/interna.ts";
 import { createApp } from "../src/app.ts";
+import type { OperacoesDosCarrinhos } from "../src/carrinhos/index.ts";
+import type { OperacoesDosClientes } from "../src/clientes/index.ts";
 import type { OperacoesDasDevolucoes } from "../src/devolucoes/index.ts";
 import type { OperacoesDasDefinicoes } from "../src/definicoes/index.ts";
 import type { OperacoesDasZonas } from "../src/entregas/index.ts";
 import type { OperacoesDosPontos } from "../src/levantamento/index.ts";
+import type { OperacoesDaPreparacao } from "../src/preparacao/index.ts";
 import { erro } from "../src/port/index.ts";
 import { Logger } from "@kamba/core-ts/logger";
 
@@ -58,6 +61,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/publish-product", "publicarProduto", { sku: "s", confirmacao: { actor_id: UUID, em: "2026-12-24T00:00:00Z" } }],
   ["/internal/order-contact", "contactoDaEncomenda", { order_id: UUID }],
   ["/internal/order-payment-reference", "referenciaDaEncomenda", { order_id: UUID }],
+  ["/internal/change-payment-method", "mudarMeio", { order_id: UUID, contact_id: UUID }],
   ["/internal/store-settings", "definicoes.listar", {}],
   ["/internal/update-store-setting", "definicoes.alterar", { chave: "c", valor: null, versao: 0 }],
   [
@@ -78,11 +82,25 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
     "pontos.gravar",
     { versao: 0, nome: "n", endereco: "e", horario: [], preparacao_min: 0, activo: true },
   ],
+  ["/internal/mark-pickup-days", "pontos.marcar", { pontos: [UUID], de: "2026-12-25", ate: "2026-12-25", horas: "" }],
   ["/internal/refund-cases", "devolucoes.listarCasos", {}],
   ["/internal/resolve-refund", "devolucoes.resolver", { refund_case_id: UUID, desfecho: "credito" }],
   ["/internal/bank-entries", "devolucoes.listarEntradas", {}],
   ["/internal/import-bank-statement", "devolucoes.carregar", { data: "24/12/2026", valor_kz: "1", referencia: "" }],
   ["/internal/settle-bank-entry", "devolucoes.associar", { bank_entry_id: UUID, versao: 1, destino: "fora" }],
+  [
+    "/internal/save-cart",
+    "carrinhos.guardar",
+    { contact_id: UUID, guardado_id: null, draft_id: "d1", total_minor: "1", linhas: [{ sku: "s", qty: 1, preco_minor: "1" }] },
+  ],
+  ["/internal/saved-cart", "carrinhos.ler", { contact_id: UUID }],
+  ["/internal/drop-cart", "carrinhos.largar", { contact_id: UUID }],
+  ["/internal/customer-details", "clientes.falta", { contact_id: UUID }],
+  ["/internal/save-customer-detail", "clientes.guardar", { contact_id: UUID, campo: "nome", resposta: "dado", valor: "Ana" }],
+  ["/internal/delete-customer-details", "clientes.apagar", { contact_id: UUID, so_observacoes: false }],
+  ["/internal/preparations", "preparacao.listar", {}],
+  ["/internal/report-missing-item", "preparacao.registarFalta", { order_id: UUID, linhas: [{ sku: "s", qty: 1 }] }],
+  ["/internal/resolve-missing-item", "preparacao.fecharFalta", { falta_id: UUID }],
 ];
 
 /** O COM montado como o `server.ts` o monta, com *logger*, e com duplos que recusam tudo com `NOT_FOUND` e guardam o nome da operação. */
@@ -107,6 +125,9 @@ function montar() {
     zonas: duplo("zonas.") as OperacoesDasZonas,
     pontos: duplo("pontos.") as OperacoesDosPontos,
     devolucoes: duplo("devolucoes.") as OperacoesDasDevolucoes,
+    carrinhos: duplo("carrinhos.") as OperacoesDosCarrinhos,
+    clientes: duplo("clientes.") as OperacoesDosClientes,
+    preparacao: duplo("preparacao.") as OperacoesDaPreparacao,
   };
   return { aplicacao: createApp(log, api), chamadas };
 }

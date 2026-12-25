@@ -43,6 +43,10 @@ UPDATE_DA_APP_EM_ENCOMENDAS = (
     "version",
     "atualizado_at",
     "deleted_at",
+    # KAM-400: o cliente muda de meio enquanto a encomenda nao esta paga.
+    "meio_pagamento",
+    # KAM-398: segue o meio, que o cliente ainda pode mudar antes de pagar.
+    "prazo_reserva_min",
 )
 
 #: O que ele **nao** pode alterar, e a razao de cada uma esta na revisao `0030`.

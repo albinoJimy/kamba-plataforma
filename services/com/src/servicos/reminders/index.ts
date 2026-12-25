@@ -3,8 +3,7 @@
  *
  *     contrato.ts    o vocabulário: tipos, domínios fechados, constantes
  *     consultas.ts   as duas cadeias SQL próprias, confrontadas pelo gate 8
- *     consumers.ts   `booking.created` → agenda (a primeira seta do critério 1)
- *     schedule.ts    quando o lembrete dispara (funções puras, sem fila)
+ *     schedule.ts    quando o lembrete sai (função pura; a fila é a do KAM-438)
  *     template.ts    o corpo e os parâmetros, **só de factos da marcação**
  *     deliver.ts     os portões e o envio pelo Outbound
  *     metricas.ts    os três contadores
@@ -16,7 +15,6 @@
  */
 
 export {
-  ANTECEDENCIA_MS,
   CAMPOS_DE_FACTO,
   ETIQUETA_DA_ORDEM,
   FINALIDADE_DO_LEMBRETE,
@@ -49,27 +47,11 @@ export {
 } from "./consultas.ts";
 
 export {
-  BOOKING_CREATED,
-  agendarDoBookingCreated,
-  type BookingCreated,
-  type Dependencias as DependenciasDoAgendamento,
-} from "./consumers.ts";
-
-export {
   ESTADO_QUE_LEMBRA,
-  FILA_DOS_LEMBRETES,
-  FilaDeLembretesEmMemoria,
-  JOB_DO_LEMBRETE,
   MOTIVOS_DE_NAO_AGENDAR,
   agendamentoDaMarcacao,
-  agendarLembrete,
-  atrasoAte,
-  instanteDoLembrete,
-  jobIdDoLembrete,
   type Agendamento,
-  type FilaDeLembretes,
   type MotivoDeNaoAgendar,
-  type TrabalhoDoLembrete,
 } from "./schedule.ts";
 
 export {
@@ -77,6 +59,7 @@ export {
   CORPO_DO_TEMPLATE,
   InicioInvalidoError,
   LINGUA_DA_FORMATACAO,
+  corpoComParametros,
   dataDeLuanda,
   horaDeLuanda,
   parametrosDoLembrete,

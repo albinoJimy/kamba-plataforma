@@ -50,9 +50,10 @@ class TestOInventario(unittest.TestCase):
         """Um verde sobre nada nao prova nada: os tres estados estao la."""
         por_estado = {e: [j.nome for j in INVENTARIO if j.estado == e] for e in jobs.ESTADOS}
         # KAM-289: o cancelamento das encomendas sem referencia, a seguir ao prazo do dono.
+        # KAM-438: a volta dos lembretes.
         self.assertEqual(
             por_estado["agendado"],
-            [NOME, "encomendas-sem-referencia", "retencao-e-purga", "verificacao-da-auditoria"],
+            [NOME, "encomendas-sem-referencia", "lembretes", "retencao-e-purga", "verificacao-da-auditoria"],
         )
         self.assertEqual(por_estado["dentro_de"], ["particoes-dos-meses-seguintes"])
         self.assertEqual(
@@ -65,7 +66,7 @@ class TestOInventario(unittest.TestCase):
                 "reconciliacao-do-proxypay",
             },
         )
-        self.assertGreaterEqual(len(por_estado["por_agendar"]), 14)
+        self.assertGreaterEqual(len(por_estado["por_agendar"]), 13)
 
     def test_cada_linha_tem_o_ponto_de_entrada_com_linha(self):
         for job in INVENTARIO:

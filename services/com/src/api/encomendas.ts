@@ -5,10 +5,13 @@
  * quem autentica e responde. Ver o `comum.ts`.
  */
 
-import { eUuid, type OrderFilter, type OrderState } from "../port/index.ts";
+import { eUuid, ok, type OrderFilter, type OrderState, type OrderView } from "../port/index.ts";
 import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
 import { semPonto } from "../levantamento/index.ts";
-import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
+import { eMeio } from "../meios/index.ts";
+import { eEstadoDaPreparacao } from "../preparacao/index.ts";
+import { eNumeroDeixado } from "../clientes/index.ts";
+import { CORPO_INVALIDO, type DependenciasDaApi, emMinor, type Tratador } from "./comum.ts";
 
 /**
  * As unidades de uma linha do carrinho (KAM-426). ***Proposta***, a calibrar: apanha um
@@ -102,12 +105,12 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
   }
   // KAM-392: quem sabe ler as `recusadas` pede-as; os outros têm a recusa inteira.
   const porLinha = corpo["recusa_por_linha"] === true;
-  const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha, corpo["com_ponto"] === true);
+  const resultado = await deps.operacoes.proposeCart(ctx, rascunho, porLinha, corpo["com_ponto"] === true, corpo["com_meios"] === true, corpo["com_prazos"] === true);
   if (resultado.tipo === "erro") return resultado;
   // O `draftHash` é um `Buffer` e **não sai**: é estado interno da saga, e um
   // *hash* de rascunho na resposta de uma tool `read` era um valor que o
   // modelo podia citar sem o entender.
-  const { cartId, subtotalMinor, entrega, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono, levantamento } =
+  const { cartId, subtotalMinor, entrega, totalMinor, currency, linhas, recusadas, exigeConfirmacaoDoDono, levantamento, meios, prazos } =
     resultado.valor;
   if (levantamento !== null && semPonto(levantamento)) {
     const linha = { outcome: "levantamento_por_escolher", error_code: levantamento.motivo };
@@ -115,6 +118,8 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
     if (levantamento.motivo === "ponto_em_falta") deps.log?.info(linha);
     else deps.log?.warn(linha);
   }
+  // Uma loja que não recebe por lado nenhum não vende, e alguém tem de o ver (KAM-400).
+  if (meios?.length === 0) deps.log?.warn({ outcome: "meio_por_escolher", error_code: "loja_sem_meios" });
   if (porLinha) {
     for (const recusada of recusadas) {
       deps.log?.info({ outcome: "linha_do_carrinho_recusada", error_code: recusada.erro });
@@ -133,6 +138,8 @@ export const proporCarrinho: Tratador = async (ctx, corpo, deps) => {
       linhas,
       ...(porLinha ? { recusadas } : {}),
       ...(levantamento === null ? {} : { levantamento }),
+      ...(meios === undefined ? {} : { meios }),
+      ...(prazos === undefined ? {} : { prazos }),
     },
   };
 };
@@ -143,6 +150,7 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
   const total = emMinor(corpo["total_esperado_minor"]);
   const taxa = emMinor(corpo["entrega_esperada_minor"]);
   const cartId = corpo["cart_id"];
+  const meio = corpo["meio_pagamento"] ?? undefined;
   // **O `cart_id` é obrigatório nesta rota, e a primeira versão deixava-o
   // opcional.** O `cartIdValido` do `create_order.ts` — a comparação em tempo
   // constante que liga o botão `confirm:{cart_id}` ao rascunho, e que a
@@ -161,7 +169,8 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
     (rascunho.entregaZonaId === undefined) !== ((corpo["entrega_esperada_minor"] ?? null) === null) ||
     (rascunho.entregaZonaId !== undefined && taxa === null) ||
     typeof cartId !== "string" ||
-    cartId.length === 0
+    cartId.length === 0 ||
+    (meio !== undefined && !eMeio(meio))
   ) {
     return CORPO_INVALIDO;
   }
@@ -170,9 +179,20 @@ export const criarEncomenda: Tratador = async (ctx, corpo, deps) => {
     totalEsperadoMinor: total,
     ...(taxa === null ? {} : { entregaEsperadaMinor: taxa }),
     cartId,
+    ...(meio === undefined ? {} : { meioPagamento: meio }),
   };
   return await deps.operacoes.createOrder(ctx, pedido);
 };
+
+/**
+ * Com a `COM_PREPARACAO` desligada a preparação não se diz, mesmo que haja alguma começada: a loja
+ * já não tem onde a avançar, e o cliente ficava parado em «está a ser preparado» (KAM-406).
+ */
+function semPreparacao(encomenda: OrderView, deps: DependenciasDaApi): OrderView {
+  if (deps.preparacao !== undefined) return encomenda;
+  const { preparacao: _, ...resto } = encomenda;
+  return resto;
+}
 
 /** `POST /internal/get-order` */
 export const obterEncomenda: Tratador = async (ctx, corpo, deps) => {
@@ -180,16 +200,24 @@ export const obterEncomenda: Tratador = async (ctx, corpo, deps) => {
   if (typeof orderId !== "string") {
     return CORPO_INVALIDO;
   }
-  return await deps.operacoes.porta.getOrder(ctx, orderId);
+  const lida = await deps.operacoes.porta.getOrder(ctx, orderId);
+  return lida.tipo === "ok" ? ok(semPreparacao(lida.valor, deps)) : lida;
 };
 
 /** `POST /internal/list-orders` */
 export const listarEncomendas: Tratador = async (ctx, corpo, deps) => {
-  return await deps.operacoes.porta.listOrders(ctx, filtroDoCorpo(corpo));
+  const lista = await deps.operacoes.porta.listOrders(ctx, filtroDoCorpo(corpo));
+  if (lista.tipo !== "ok") return lista;
+  return ok({ ...lista.valor, itens: lista.valor.itens.map((e) => semPreparacao(e, deps)) });
 };
 
-/** `POST /internal/transition` */
+/**
+ * `POST /internal/transition`: muda a encomenda (`para`) **ou** a preparação dela
+ * (`preparacao`, KAM-406), e nunca as duas no mesmo pedido. Cada uma tem a sua
+ * `expected_version`; a da preparação é `0` enquanto ela não começou.
+ */
 export const transitar: Tratador = async (ctx, corpo, deps) => {
+  if (corpo["preparacao"] !== undefined) return await transitarPreparacao(ctx, corpo, deps);
   const orderId = corpo["order_id"];
   const para = corpo["para"];
   const version = corpo["expected_version"];
@@ -210,6 +238,15 @@ export const transitar: Tratador = async (ctx, corpo, deps) => {
   });
 };
 
+const transitarPreparacao: Tratador = async (ctx, corpo, deps) => {
+  if (deps.preparacao === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { order_id: orderId, preparacao, expected_version: version, para } = corpo;
+  if (typeof orderId !== "string" || !eEstadoDaPreparacao(preparacao) || typeof version !== "number" || para !== undefined) {
+    return CORPO_INVALIDO;
+  }
+  return await deps.preparacao.avancar(ctx, orderId, preparacao, version);
+};
+
 /** `POST /internal/request-owner-confirmation` */
 export const pedirConfirmacaoDoDono: Tratador = async (ctx, corpo, deps) => {
   const orderId = corpo["order_id"];
@@ -225,9 +262,11 @@ export const contactoDaEncomenda: Tratador = async (ctx, corpo, deps) => {
   if (typeof orderId !== "string") {
     return CORPO_INVALIDO;
   }
-  // O telefone em claro nunca chega aqui: a operação devolve só a máscara, e
-  // nenhum *log* desta rota leva o identificador, o contacto ou a máscara.
-  return await deps.operacoes.contactoDaEncomenda(ctx, orderId);
+  const ver = corpo["ver_numero"] ?? null;
+  if (ver !== null && !eNumeroDeixado(ver)) return CORPO_INVALIDO;
+  // O telefone do WhatsApp em claro nunca chega aqui, e um número que o cliente deixou só com
+  // `ver_numero` (KAM-394). Nenhum *log* desta rota leva o identificador, o contacto ou a máscara.
+  return await deps.operacoes.contactoDaEncomenda(ctx, orderId, ver);
 };
 
 /** `POST /internal/order-payment-reference` */
@@ -237,5 +276,28 @@ export const referenciaDaEncomenda: Tratador = async (ctx, corpo, deps) => {
     return CORPO_INVALIDO;
   }
   // Sem telefone: a resposta leva o `contact_id`, e o Outbound resolve-o.
-  return await deps.operacoes.referenciaDaEncomenda(ctx, orderId);
+  const referencia = await deps.operacoes.referenciaDaEncomenda(ctx, orderId);
+  if (referencia.tipo !== "ok" || deps.preparacao === undefined) return referencia;
+  // KAM-406: a preparação lê-se à parte. Sem ela começada, a resposta é a de sempre.
+  const preparacao = await deps.preparacao.aoCliente(ctx, orderId);
+  if (preparacao.tipo !== "ok") return preparacao;
+  return preparacao.valor === null ? referencia : ok({ ...referencia.valor, preparacao: preparacao.valor });
+};
+
+/** `POST /internal/change-payment-method`: sem `meio`, só lê (KAM-400). */
+export const mudarMeioDePagamento: Tratador = async (ctx, corpo, deps) => {
+  const orderId = corpo["order_id"];
+  const contactId = corpo["contact_id"];
+  const meio = corpo["meio"] ?? undefined;
+  if (typeof orderId !== "string" || typeof contactId !== "string" || (meio !== undefined && !eMeio(meio))) {
+    return CORPO_INVALIDO;
+  }
+  const resultado = await deps.operacoes.mudarMeio(ctx, { orderId, contactId, meio });
+  if (resultado.tipo === "erro") {
+    if ("meio" in resultado) deps.log?.warn({ outcome: "meio_por_mudar", error_code: resultado.meio.motivo });
+    return resultado;
+  }
+  if (resultado.valor.mudou) deps.log?.info({ outcome: "meio_mudado" });
+  const { orderId: id, numeroPublico, meio: actual, meios, mudou } = resultado.valor;
+  return { tipo: "ok", valor: { order_id: id, numero_publico: numeroPublico, meio: actual, meios, mudou } };
 };

@@ -262,11 +262,17 @@ describe("o inventario deste repositorio", () => {
     // publicador acrescenta um payload com telefone (duas formas), ficticio do
     // intervalo `+244 999`, e medido com `varrer` depois da ultima edicao.
     //
-    // **203 em 54 ficheiros desde o KAM-397**: o contacto publico de um ponto
+    // **205 em 54 ficheiros desde o KAM-474** (203 no KAM-397): o contacto publico de um ponto
     // de levantamento, que a base so aceita como numero de Angola. Sao
     // ficticios, medidos com `varrer` depois da ultima edicao.
-    assert.equal(totalDeclarado(), 203);
-    assert.equal(INVENTARIO.length, 54);
+    //
+    // **219 em 57 ficheiros desde o KAM-394**: o numero de contacto que o
+    // cliente deixa antes da encomenda, no COM, na base e no painel, e o que o
+    // dono pede por inteiro. Ficticios,
+    // medidos com `varrer` depois da ultima edicao.
+    // **221 em 58** com o KAM-406: o contacto da loja no aviso de pronta.
+    assert.equal(totalDeclarado(), 221);
+    assert.equal(INVENTARIO.length, 58);
   });
 
   it("nenhuma entrada e de uma pasta inteira", () => {

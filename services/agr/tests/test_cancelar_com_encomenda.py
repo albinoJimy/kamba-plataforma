@@ -17,7 +17,7 @@ from kamba_agr.tls.com import RespostaDoCom
 from kamba_agr.tls.erros import UPSTREAM_DOWN
 from kamba_agr.verticais.vendedor import encaminhadores
 from kamba_agr.verticais.vendedor.arestas import CANCELAMENTO_POR_CONFIRMAR, PEDIDO_CONTINUA_REGISTADO
-from kamba_agr.verticais.vendedor.cancelamento import PRAZO_PARA_O_COLEGA_S
+from kamba_agr.verticais.vendedor.cancelamento import PRAZO_PARA_O_COLEGA_S, resposta_ao_cancelar
 from kamba_agr.verticais.vendedor.textos import MSG_CANCELADO, TEXTOS_DO_CANCELAMENTO
 from test_carrinho_entre_turnos import ComDoCarrinho, Conversa
 
@@ -124,8 +124,13 @@ class TestOQueSeDiz(ComEncomenda):
     def test_so_com_carrinho_e_como_hoje(self) -> None:
         self.conversa.propor()
         final = self.conversa.turno("cancelar")
-        self.assertEqual(self.ultima, (MSG_CANCELADO, ()))
+        self.assertEqual(self.ultima, (TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"], ()))
         self.assertIsNone(final["cart"])
+
+    def test_sem_carrinho_nem_leitura_das_encomendas_nao_diz_que_esvaziou(self) -> None:
+        self.assertEqual(resposta_ao_cancelar({"turn_id": "t"}), MSG_CANCELADO)
+        lido = {"turn_id": "t", "cancelamento_pedido": {"turn_id": "t", "carrinho": True}}
+        self.assertEqual(resposta_ao_cancelar(lido), TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"])
 
     def test_encomenda_e_carrinho_diz_as_duas_coisas(self) -> None:
         self.com.registar("AAAA2222")
@@ -168,7 +173,7 @@ class TestOQueSeDiz(ComEncomenda):
                 self.com.registar("AAAA2222", estado)
                 self.conversa.propor()
                 self.conversa.turno("cancelar")
-                self.assertEqual(self.ultima[0], MSG_CANCELADO)
+                self.assertEqual(self.ultima[0], TEXTOS_DO_CANCELAMENTO["so_havia_carrinho"])
 
     def test_a_encomenda_de_outro_contacto_nao_aparece(self) -> None:
         """O COM filtra pelo contacto. Se um dia nao filtrar, nada dele sai ao cliente."""

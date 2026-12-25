@@ -274,6 +274,14 @@ class PayloadOrderExceptionV2(TypedDict):
     evento_pagamento_id: str
 
 
+class PayloadOrderExceptionV3(TypedDict):
+    """Payload de `order.exception` v3."""
+    order_id: str
+    excepcao: str
+    evento_pagamento_id: NotRequired[str]
+    falta_id: NotRequired[str]
+
+
 class PayloadOrderExpired(TypedDict):
     """Payload de `order.expired` v1."""
     order_id: str
@@ -300,6 +308,32 @@ class PayloadOrderPaidV2(TypedDict):
     valor_minor: int
     currency: str
     paga_via: str
+
+
+class PayloadOrderPaymentMethodChanged(TypedDict):
+    """Payload de `order.payment_method_changed` v1."""
+    order_id: str
+    meio: str
+
+
+class PayloadOrderPaymentMethodChangedV2(TypedDict):
+    """Payload de `order.payment_method_changed` v2."""
+    order_id: str
+    meio: str
+
+
+class PayloadOrderPreparationChanged(TypedDict):
+    """Payload de `order.preparation_changed` v1."""
+    order_id: str
+    preparacao: str
+    causa: str
+
+
+class PayloadOrderPreparationChangedV2(TypedDict):
+    """Payload de `order.preparation_changed` v2."""
+    order_id: str
+    preparacao: str
+    causa: str
 
 
 class PayloadOrderRefundRequested(TypedDict):
@@ -942,7 +976,7 @@ CATALOGO: dict[str, dict[str, object]] = {
         },
     },
     "order.exception": {
-        "versoes": [1, 2],
+        "versoes": [1, 2, 3],
         "formas": {
             1: {
                 "obrigatorios": ['evento_pagamento_id', 'excepcao', 'order_id'],
@@ -951,6 +985,10 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['evento_pagamento_id', 'excepcao', 'order_id'],
                 "permitidos": ['evento_pagamento_id', 'excepcao', 'order_id'],
+            },
+            3: {
+                "obrigatorios": ['excepcao', 'order_id'],
+                "permitidos": ['evento_pagamento_id', 'excepcao', 'falta_id', 'order_id'],
             },
         },
     },
@@ -977,6 +1015,32 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['currency', 'order_id', 'paga_via', 'valor_minor'],
                 "permitidos": ['currency', 'order_id', 'paga_via', 'valor_minor'],
+            },
+        },
+    },
+    "order.payment_method_changed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['meio', 'order_id'],
+                "permitidos": ['meio', 'order_id'],
+            },
+            2: {
+                "obrigatorios": ['meio', 'order_id'],
+                "permitidos": ['meio', 'order_id'],
+            },
+        },
+    },
+    "order.preparation_changed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['causa', 'order_id', 'preparacao'],
+                "permitidos": ['causa', 'order_id', 'preparacao'],
+            },
+            2: {
+                "obrigatorios": ['causa', 'order_id', 'preparacao'],
+                "permitidos": ['causa', 'order_id', 'preparacao'],
             },
         },
     },

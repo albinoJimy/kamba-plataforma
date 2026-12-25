@@ -17,10 +17,9 @@
  * texto, e uma variável é uma rota que ele não sabe ler. A igualdade com a
  * constante confere-a o `callback.test.ts`.
  *
- * O `/metrics` fica na mesma porta: a borda só encaminha `/hooks/pay/*`. As séries são as do
- * `eventos/metricas.ts`, que o consumidor deste processo já conta, com etiquetas de listas
- * fechadas e sem loja, cliente nem encomenda (`OBS-I`). Uma falha da reconciliação ou do
- * *callback* continua só no registo: não tem contador.
+ * O `/metrics` fica na mesma porta: a borda só encaminha `/hooks/pay/*`. Serve as séries do
+ * `eventos/metricas.ts`, que o consumidor deste processo já conta, e as do `metricas.ts` daqui
+ * (KAM-463). Etiquetas de listas fechadas, sem loja, cliente nem encomenda (`OBS-I`).
  */
 
 import { Hono } from "hono";
@@ -30,6 +29,7 @@ import type { Logger } from "@kamba/core-ts/logger";
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import { SERVICE, VERSION } from "./meta.ts";
+import { METRICAS_DO_PAY, type MetricasDoPay } from "./metricas.ts";
 
 /** O `Content-Type` do formato de exposição do Prometheus. */
 export const TIPO_DE_CONTEUDO = "text/plain; version=0.0.4; charset=utf-8";
@@ -37,7 +37,7 @@ export const TIPO_DE_CONTEUDO = "text/plain; version=0.0.4; charset=utf-8";
 /** O caminho do §5.1, por extenso. Ver o cabeçalho. */
 export const ROTA_DO_CALLBACK = "/hooks/pay/:provider/:webhook_token";
 
-export function criarApp(hooks?: pagamentos.DependenciasDoHook, log?: Logger): Hono {
+export function criarApp(hooks?: pagamentos.DependenciasDoHook, log?: Logger, metricas: MetricasDoPay = METRICAS_DO_PAY): Hono {
   const app = new Hono();
 
   app.onError((erro, c) => {
@@ -46,7 +46,7 @@ export function criarApp(hooks?: pagamentos.DependenciasDoHook, log?: Logger): H
   });
 
   app.get("/healthz", (c) => c.json(healthz(SERVICE, VERSION)));
-  app.get("/metrics", (c) => c.text(METRICAS.exposicao(), 200, { "content-type": TIPO_DE_CONTEUDO }));
+  app.get("/metrics", (c) => c.text(METRICAS.exposicao() + metricas.exposicao(), 200, { "content-type": TIPO_DE_CONTEUDO }));
 
   app.post("/hooks/pay/:provider/:webhook_token", async (c) => {
     if (hooks === undefined) return c.json({ error: "unavailable" }, 503);

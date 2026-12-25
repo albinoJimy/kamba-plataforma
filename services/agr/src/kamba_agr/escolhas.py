@@ -38,8 +38,12 @@ from .saida import (
     MAXIMO_DE_BOTOES,
     MAXIMO_DO_TITULO,
     PREFIXO_DE_CONFIRMACAO,
+    PREFIXO_DA_FALTA,
+    PREFIXO_DA_FORMA,
     PREFIXO_DE_MAIS,
     PREFIXO_DO_ACEITO,
+    PREFIXO_DO_MEIO,
+    PREFIXO_DOS_DADOS,
 )
 
 #: As formas de uma resposta (dicionario §3.89, `forma_de_resposta`).
@@ -53,8 +57,17 @@ AGRUPAR: Final = "agrupar"
 #: modulo; um ensaio confronta os dois.
 MAXIMO_DE_OPCOES: Final = 10
 
-#: Os ids que so um toque escolhe: criam a encomenda ou aceitam um preco.
-SO_POR_TOQUE: Final = (PREFIXO_DE_CONFIRMACAO, PREFIXO_DO_ACEITO)
+#: Os ids que so um toque escolhe: criam a encomenda, aceitam um preco, trocam a cobranca ou
+#: decidem um artigo em falta (KAM-406). Os dos dados do cliente (KAM-394) tem a leitura escrita
+#: deles, que corre antes.
+SO_POR_TOQUE: Final = (
+    PREFIXO_DE_CONFIRMACAO,
+    PREFIXO_DO_ACEITO,
+    PREFIXO_DO_MEIO,
+    PREFIXO_DA_FORMA,
+    PREFIXO_DOS_DADOS,
+    PREFIXO_DA_FALTA,
+)
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"
 PREFIXO_DE_RETIRAR: Final = "cart:remover:"
@@ -227,6 +240,17 @@ def _posicao(nucleo: str, *, numero_e_posicao: bool) -> int | None:
     if lido is not None:
         return int(lido[1] or lido[2])
     return int(nucleo) if numero_e_posicao and re.fullmatch(r"\d{1,2}", nucleo) else None
+
+
+def frase_limpa(texto: str) -> str:
+    """O texto como as regras de escolha o leem: minusculas, sem acentos nem pontuacao."""
+    return _limpo(texto.lower())
+
+
+def diz_uma_posicao(frase: str) -> bool:
+    """«o segundo», «opcao 2», numa `frase_limpa`: diz qual, por uma posicao. Um numero solto nao."""
+    nucleo = _DETERMINANTE.sub("", _DEPOIS.sub("", _ANTES.sub("", frase)))
+    return _posicao(nucleo, numero_e_posicao=False) is not None
 
 
 def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opcao, ...]:

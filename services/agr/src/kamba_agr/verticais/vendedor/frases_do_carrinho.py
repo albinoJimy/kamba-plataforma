@@ -23,6 +23,7 @@ from .leitura import (
     aceitou_o_colega,
     e_saudacao,
     intencao_por_regras,
+    largou_o_carrinho,
     pediu_cancelamento,
     sem_acento_minusculo,
 )
@@ -31,6 +32,22 @@ from .quantidade import ler_quantidade, nucleo_do_nome, palavras_soltas
 
 _REMOVER: Final = re.compile(r"\b(?:tira|tire|tirar|retira\w*|retire|remov\w+|apaga\w*|elimin\w+)\b")
 _ALTERAR: Final = re.compile(r"\b(?:alter(?:a|ar|e|o)|mud(?:a|ar|e|o)|corrig\w+)\b")
+#: KAM-398. O botao «Alterar» do resumo, escrito em vez de tocado.
+_ALTERAR_O_PEDIDO: Final = re.compile(
+    r"^\W*(?:quero |queria |posso |pode |podia )*(?:alterar|altera|mudar|muda|trocar|corrigir)"
+    r"(?: (?:o |a |os |as )?(?:meu |minha |meus )?(?:pedido|encomenda|dados|entrega|morada|nome))?\W*$"
+)
+_MUDAR_O_PONTO: Final = re.compile(
+    r"^\W*(?:quero |queria |posso |pode |podia )*(?:alterar|altera|mudar|muda|trocar|troca|escolher)(?: de| o| outro)?"
+    r" (?:ponto|local|sitio|lugar|levantamento)(?: (?:de|do|da|onde|levantamento|levantar|vou|recolha|recolher|entrega))*\W*$"
+)
+#: Quem abriu a lista do «Alterar», ou a dos pontos, e afinal nao muda nada: volta o resumo, porque
+#: a pergunta diz que o carrinho fica guardado. «cancelar» e «ja nao quero o pedido» nao casam.
+_NADA_A_ALTERAR: Final = re.compile(
+    r"^\W*(?:(?:nao|nada|afinal|ok|ja|esquece|obrigado|obrigada)\W+)*"
+    r"(?:nao|nada|nenhum|nenhuma|voltar|volta|deixa(?: (?:estar|assim|ficar))?|fica(?: (?:assim|como esta))?|esta (?:bem|bom) assim"
+    r"|(?:quero |vou )?(?:mudar|alterar|trocar)(?: (?:nada|de ponto|o ponto))?)\W*$"
+)
 _CORRIGE: Final = re.compile(r"\b(?:afinal|so|apenas|em vez|digo|alias)\b|^\W*nao\W")
 #: «altera o arroz para 3»: o `quantidade.py` le esse «para» como rotulo de outra coisa.
 _PASSA_A: Final = re.compile(r"\bpara (\d{1,4})\W*$")
@@ -82,7 +99,7 @@ _DO_CARRINHO: Final = frozenset("carrinho item itens linha compra pedido lista c
 def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
     """`{accao, sku, n, repetir}` do que o cliente escreveu sobre o carrinho, ou `None`.
 
-    `accao`: `ver`, `alterar`, `remover`, `duvidar` (tirar ou manter?), `juntar` ou `qtd` (o total da linha). `repetir`: a mensagem
+    `accao`: `ver`, `rever` e `ponto` (KAM-398), `alterar`, `remover`, `duvidar` (tirar ou manter?), `juntar` ou `qtd` (o total da linha). `repetir`: a mensagem
     trazia tambem outro pedido, que fica por tratar e se diz.
     """
     if estado.get("input_kind") != "text" or estado.get("stage") != "awaiting_confirm":
@@ -94,7 +111,7 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
     if any(intencao_por_regras(t) == "humano" for t in textos):
         return None
     for i, texto in enumerate(textos):
-        lido = _ler(estado, vivo, texto)
+        lido = _ler(estado, vivo, texto, com_revisao=deps.revisao)
         if lido is None:
             continue
         outros = [t for j, t in enumerate(textos) if j != i]
@@ -105,9 +122,19 @@ def pedido_escrito(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, A
     return None
 
 
-def _ler(estado: Mapping[str, Any], vivo: Mapping[str, Any], texto: str) -> dict[str, Any] | None:
+def _ler(
+    estado: Mapping[str, Any], vivo: Mapping[str, Any], texto: str, *, com_revisao: bool = False
+) -> dict[str, Any] | None:
+    if largou_o_carrinho(texto):
+        return None  # «apaga o carrinho» larga-o todo, e nao uma linha
     dito = sem_acento_minusculo(texto)
+    if com_revisao and _ALTERAR_O_PEDIDO.match(dito):
+        return {"accao": "rever", "sku": None, "n": None, "repetir": False}
+    if com_revisao and vivo.get("levantamento_ponto_id") and _MUDAR_O_PONTO.match(dito):
+        return {"accao": "ponto", "sku": None, "n": None, "repetir": False}
     ultima = estado.get("ultima_oferta") or {}
+    if com_revisao and ultima.get("escolher") == "rever" and _NADA_A_ALTERAR.match(dito):
+        return {"accao": "ver", "sku": None, "n": None, "repetir": False}
     qtys = {str(l["sku"]): int(l["qty"]) for l in vivo["linhas"]}
 
     def pedir(accao: str, sku: str | None = None, n: int | None = None) -> dict[str, Any]:

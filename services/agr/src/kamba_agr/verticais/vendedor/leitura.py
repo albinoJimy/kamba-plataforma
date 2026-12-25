@@ -163,6 +163,21 @@ _PEDE_UNIDADES: Final = (
     # Nem o que se conta e nao se compra, nem o que ja se pagou: «quero 2 camisas, ja paguei».
     rf"(?!\s+(?:{_NAO_SE_VENDE})\b)(?![\s\S]*\b(?:paguei|transferi)\b)"
 )
+#: O que se pede a uma loja e nao se compra: «quero pedir a factura», «queria pedir 2 orçamentos».
+_NAO_SE_COMPRA: Final = (
+    rf"{_NAO_SE_VENDE}|fact?uras?|recibos?|comprovativos?|orcamentos?|descontos?|reembolsos?|devoluc\w+|"
+    r"trocas?|ajudas?|apoio|favor|informac\w+|opini\w+|contactos?|numeros?|horarios?|catalogos?|precos?|"
+    r"localizac\w+|moradas?|dinheiro|estado|cancelamentos?|entregas?|contas?|pedidos?|encomendas?"
+)
+#: KAM-471. A resposta escrita ao nosso «Quer pedir?»: «pedir», «quero pedir esse», «sim, quero pedir 2»,
+#: «quero pedir a camisa azul». **So no principio da mensagem**: «acabei de pedir 2» e «quanto
+#: custa pedir 2?» falam de outra coisa.
+_QUER_PEDIR: Final = (
+    r"(?m:^)\W*(?:sim\W+)?(?:eu )?(?:(?:quero|queria|queremos) )?pedir"
+    r"(?:(?: (?:este|esta|esse|essa|isso))?\W*(?m:$)"
+    rf"| (?:(?:mais|so|apenas|umas|uns) )*(?:\d+x?|{'|'.join(sorted(PALAVRAS_DE_QUANTIDADE - {'e'}))}|os?|as?)\b"
+    rf"(?!\s*%)(?!\s+por cento)(?!\s+(?:\w+ )?(?:{_NAO_SE_COMPRA})\b)(?![\s\S]*\b(?:paguei|transferi)\b)\s*\w*)"
+)
 _REGRAS_DE_INTENCAO: Final = (
     # **O `humano` exige que a pessoa seja o objecto do pedido**, e nao uma
     # mencao. A revisao adversarial mediu o custo da versao larga (achado 13):
@@ -179,7 +194,7 @@ _REGRAS_DE_INTENCAO: Final = (
     # apanhava «quero saber da minha encomenda». E o `entrega` solto saiu do
     # `encomenda` — «quero comprar duas camisas, a entrega e em casa?» e uma
     # compra, nao uma pergunta sobre uma encomenda.
-    ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma))\b|" + _PEDE_UNIDADES),
+    ("comprar", r"\b(?:comprar|compro|levar|levo|encomendar|adiciona\w*|quero (?:um|uma))\b|" + _PEDE_UNIDADES + "|" + _QUER_PEDIR),
     ("preco_stock", r"\b(?:preco|precos|custa|quanto|stock|unidades|disponivel)\b"),
     # KAM-409: tambem no plural e sem determinante («os meus pedidos», «estado da encomenda»). Um
     # «encomendas» solto continua de fora: «fazem encomendas?» nao pergunta por nenhuma.
@@ -215,8 +230,14 @@ _QUER_CANCELAR: Final = re.compile(
     rf"nao (?:vou )?quer\w*(?: \w+){{0,3}} {_ENCOMENDA}|nao preciso (?:mais )?d[ao]s? (?:minhas? |meus? )?{_ENCOMENDA}|"
     rf"(?:esquece|apag\w+|elimin\w+|retir\w+|tir\w+) (?:[ao]s? )?(?:minhas? |meus? )?{_ENCOMENDA})\b"
 )
+#: KAM-393. «larga o carrinho»: o da conversa, e nao o «carrinho de bebe» que a loja vende.
+_LARGA_O_CARRINHO: Final = re.compile(
+    r"\b(?<!nao )(?<!nunca )(?:larg|esvazi|limp|apag|elimin|cancel|desist|esquec)\w*(?: [od]o?)?(?: (?:meu|tudo do))? carrinho\b(?! d[eao]s?\b)"
+)
 #: O que so larga o carrinho: «nao quero mais nada» e «deixa estar» nao mandam cancelar encomenda.
-_LARGA: Final = re.compile(r"\b(?:nao quero(?! (?:gastar|esperar|demorar))|deixa estar)\b")
+_LARGA: Final = re.compile(
+    rf"\b(?:nao quero(?! (?:gastar|esperar|demorar))|deixa estar)\b|{_LARGA_O_CARRINHO.pattern}"
+)
 #: «nao quero cancelar», «nao cancelem a encomenda», «nunca pedi para cancelar».
 _NAO_CANCELAR: Final = re.compile(
     r"\b(?:ja )?(?:nao|nunca)(?: (?:quero|queria|e|era|preciso|precisa|precisam|pedi|vou|vamos))?"
@@ -231,6 +252,11 @@ def _sem_a_negacao(texto: str) -> str:
 def quer_cancelar(texto: str) -> bool:
     """Se o cliente pediu, com todas as letras, para cancelar (KAM-460)."""
     return bool(_QUER_CANCELAR.search(_sem_a_negacao(texto)))
+
+
+def largou_o_carrinho(texto: str) -> bool:
+    """Se o cliente mandou, com todas as letras, largar o carrinho (KAM-393)."""
+    return bool(_LARGA_O_CARRINHO.search(_sem_a_negacao(texto)))
 
 
 def pediu_cancelamento(texto: str) -> bool:
@@ -305,7 +331,7 @@ def e_saudacao(texto: str) -> bool:
 #: tambem (achado 1 da revisao) — e a pesquisa que o nao encontrou continua a
 #: dizer `NOT_FOUND`.
 _SEM_ARTIGO: Final = frozenset(
-    "quero queria comprar compro levar levo encomendar encomendo adiciona "
+    "quero queria comprar compro levar levo encomendar encomendo pedir adiciona "
     "adicionar mais esse essa este esta isso isto desse dessa deste desta entao "
     "sim pode ser favor por pfv um uma dois duas tres quatro cinco seis sete oito "
     "nove dez unidade unidades caixa caixas par pares mesmo mesma tambem agora "

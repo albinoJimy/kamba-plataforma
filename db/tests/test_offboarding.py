@@ -206,6 +206,16 @@ class ComOffboarding(ComBase):
             " confirmar_variacao, linhas, total, relatorio, criado_por) "
             "VALUES (%s, repeat('a', 64), false, false, '[]', 0, '[]', 'dono')",
             (tenant,))
+        # KAM-438: um lembrete marcado.
+        self.cur.execute(
+            "INSERT INTO platform.reminders (tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate) "
+            "SELECT tenant_id, contact_id, 'marcacao', gen_random_uuid(), now(), now(), now() + interval '1 day' "
+            "  FROM platform.contacts WHERE tenant_id = %s LIMIT 1", (tenant,))
+        # KAM-393: um carrinho guardado.
+        self.cur.execute(
+            "INSERT INTO platform.saved_carts (tenant_id, contact_id, draft_id, linhas, total_minor, expira_at) "
+            "SELECT tenant_id, contact_id, 'd1', '[{\"sku\": \"a\", \"qty\": 1}]', 1, now() + interval '7 days' "
+            "  FROM platform.contacts WHERE tenant_id = %s LIMIT 1", (tenant,))
         # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a prova do encerramento
         # (`0101`), o desafio do OTP e o guia do caso, e uma revogacao do painel.
         self.cur.execute(
@@ -284,6 +294,10 @@ OPERACIONAIS_SEMEADAS = (
     "platform.painel_revogacao",
     # KAM-425 (revisao das definicoes da loja).
     "platform.tenant_settings",
+    # KAM-438 (revisao da fila de lembretes).
+    "platform.reminders",
+    # KAM-393 (revisao dos carrinhos guardados).
+    "platform.saved_carts",
 )
 SO_O_TENANT = (
     "platform.owner_actions", "platform.owner_phone_changes", "platform.quote_requests",
@@ -433,7 +447,7 @@ class TestEsquema(ComOffboarding):
         self.cur.execute("SELECT has_table_privilege('kamba_batch', 'platform.onboarding_case', 'DELETE')")
         self.assertFalse(self.cur.fetchone()[0])
         # E as do cofre nao: e por isso que saem pelo `apagar_contactos`.
-        for tabela in ("platform.contacts", "platform.contact_deks", "platform.contact_endpoints"):
+        for tabela in ("platform.contacts", "platform.contact_deks", "platform.contact_details", "platform.contact_endpoints"):
             with self.subTest(tabela=tabela):
                 self.cur.execute("SELECT has_table_privilege('kamba_batch', %s, 'DELETE')", (tabela,))
                 self.assertFalse(self.cur.fetchone()[0])
@@ -505,6 +519,25 @@ class TestExportacao(ComOffboarding):
                 "INSERT INTO platform.bank_entries (tenant_id, data_movimento, valor_minor, referencia, origem, "
                 "actor_type, actor_id) VALUES (%s, '2026-12-24', 100, upper(%s), 'escrita', 'owner', 'ensaio')",
                 (tenant, sku))
+            # KAM-406: uma encomenda em preparacao, com um artigo em falta.
+            self.cur.execute(
+                "WITH o AS (INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, "
+                "  lines_snapshot, meio_pagamento) SELECT tenant_id, contact_id, %s, 1, '[]', 'numerario_loja' "
+                "  FROM platform.contacts WHERE tenant_id = %s LIMIT 1 RETURNING id) SELECT id::text FROM o",
+                (f"ik-{sku}", tenant))
+            encomenda = self.cur.fetchone()[0]
+            self.cur.execute(
+                "WITH u AS (UPDATE platform.orders_mirror SET estado = 'aguarda_pagamento', version = 2, "
+                "  expira_at = now() + interval '1 day' WHERE id = %s RETURNING tenant_id, id) "
+                "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, causa, actor_kind, actor_id, version) "
+                "SELECT tenant_id, id, 'criada', 'aguarda_pagamento', 'ensaio', 'ops', 'ops-1', 2 FROM u", (encomenda,))
+            self.cur.execute(
+                "INSERT INTO platform.order_preparations (tenant_id, order_id, prazo_at, causa, actor_kind, actor_id) "
+                "VALUES (%s, %s, now(), 'loja', 'dono', 'ensaio')", (tenant, encomenda))
+            self.cur.execute(
+                "INSERT INTO platform.order_missing_items (tenant_id, order_id, linhas, valor_minor, actor_kind, actor_id) "
+                "VALUES (%s, %s, jsonb_build_array(jsonb_build_object('sku', %s::text)), 1, 'dono', 'ensaio')",
+                (tenant, encomenda, f"falta-{sku}"))
             factories.aceitar_contratos_vigentes(self.cur, tenant)
         self.cur.execute("SELECT signatario_ref::text FROM platform.contract_acceptance WHERE tenant_id = %s", (a,))
         assinante_a = self.cur.fetchone()[0]
@@ -513,7 +546,7 @@ class TestExportacao(ComOffboarding):
         self.pedido(a, pendentes="concluida")
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         conteudo = b"".join(self.ficheiros(r["ref"]).values())
-        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", assinante_a):
+        for valor in (sa["contacto"], sa["conversa"], "sku-de-a", "SKU-DE-A", "falta-sku-de-a", assinante_a):
             self.assertIn(valor.encode(), conteudo)
         for valor in (b, sb["contacto"], sb["conversa"], sb["canal"], "sku-de-b", "SKU-DE-B", assinante_b):
             with self.subTest(valor=valor):
@@ -525,6 +558,8 @@ class TestExportacao(ComOffboarding):
         self.assertEqual(r["manifesto"]["coleccoes"]["pontos_de_levantamento"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["entradas_do_banco"], 1)
         self.assertIn("devolucoes", r["manifesto"]["coleccoes"])
+        self.assertEqual(r["manifesto"]["coleccoes"]["preparacoes"], 1)
+        self.assertEqual(r["manifesto"]["coleccoes"]["artigos_em_falta"], 1)
         self.assertGreaterEqual(r["manifesto"]["coleccoes"]["aceites"], 1)
 
     def test_o_manifesto_leva_o_sha256_de_cada_ficheiro(self) -> None:
@@ -535,7 +570,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.6.0")
+        self.assertEqual(manifesto["versao"], "1.9.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])
@@ -949,6 +984,9 @@ class TestPurgaPeloCofre(ComOffboarding):
         dek = factories.dek(self.cur, tenant, contacto)
         factories.endpoint_bsuid(self.cur, tenant, contacto, dek)
         factories.endpoint_telefone(self.cur, tenant, contacto, dek)
+        self.cur.execute(
+            "INSERT INTO platform.contact_details (tenant_id, contact_id, campo, estado, valor_enc, dek_id) "
+            "VALUES (%s, %s, 'nome', 'dado', '\\x01', %s)", (tenant, contacto, dek))
         return contacto
 
     def test_os_contactos_de_a_saem_pelo_cofre_e_os_de_b_ficam(self) -> None:
@@ -965,16 +1003,19 @@ class TestPurgaPeloCofre(ComOffboarding):
         self.cur.execute("SELECT count(*) FROM platform.contacts WHERE tenant_id = %s "
                          "AND (erased_at IS NULL OR phone_hmac IS NOT NULL)", (a,))
         self.assertEqual(self.cur.fetchone()[0], 0)
-        # B intacto: os endpoints, a DEK embrulhada e o contacto vivo.
+        self.assertEqual(self.contar("platform.contact_details", a), 0)
+        # B intacto: os endpoints, os dados, a DEK embrulhada e o contacto vivo.
+        self.assertEqual(self.contar("platform.contact_details", b), 1)
         self.assertEqual(self.contar("platform.contact_endpoints", b), 2)
         self.cur.execute("SELECT wrapped_dek IS NOT NULL FROM platform.contact_deks WHERE tenant_id = %s", (b,))
         self.assertTrue(self.cur.fetchone()[0])
         self.cur.execute("SELECT erased_at FROM platform.contacts WHERE contact_id = %s", (cb,))
         self.assertIsNone(self.cur.fetchone()[0])
         registos = self.purge_log(r["execucao_id"])
-        # As tres tabelas do cofre, cada uma com a sua linha: a das DEK e a prova
+        # As tabelas do cofre, cada uma com a sua linha: a das DEK e a prova
         # do *crypto-shredding* (achado 1 da revisao adversarial).
         self.assertIn(("platform.contact_endpoints", "ok", None, 2), registos)
+        self.assertIn(("platform.contact_details", "ok", None, 1), registos)
         self.assertIn(("platform.contact_deks", "ok", None, 1), registos)
         self.assertIn(("platform.contacts", "ok", None, 2), registos)
 
@@ -982,11 +1023,11 @@ class TestPurgaPeloCofre(ComOffboarding):
         a = self.tenant()
         self.contacto_com_cifra(a)
         apagar = apagar_contactos_pelo_cofre(self.cofre)
-        self.assertEqual(apagar(a), {"platform.contact_endpoints": 2, "platform.contact_deks": 1,
+        self.assertEqual(apagar(a), {"platform.contact_endpoints": 2, "platform.contact_details": 1, "platform.contact_deks": 1,
                                      "platform.contacts": 1})
         self.cur.execute("SELECT erased_at FROM platform.contacts WHERE tenant_id = %s", (a,))
         antes = self.cur.fetchone()[0]
-        self.assertEqual(apagar(a), {"platform.contact_endpoints": 0, "platform.contact_deks": 0,
+        self.assertEqual(apagar(a), {"platform.contact_endpoints": 0, "platform.contact_details": 0, "platform.contact_deks": 0,
                                      "platform.contacts": 0})
         self.cur.execute("SELECT erased_at FROM platform.contacts WHERE tenant_id = %s", (a,))
         self.assertEqual(self.cur.fetchone()[0], antes, "a data do apagamento nao muda")

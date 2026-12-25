@@ -196,6 +196,19 @@ test("sessão revogada não lê nem grava; flag desligada e COM em baixo dão 50
   assert.equal((await app.fetch(patch({ valor: 60, versao: 0 }))).status, 503);
 });
 
+test("KAM-400: um meio de pagamento sem conta dá 404, e o mesmo pedido volta a tentar", async () => {
+  const d = new Duplo();
+  d.erro = "NOT_FOUND";
+  const { app, metricas } = montar(d);
+  const ligar = () => patch({ valor: true, versao: 0 }, { "idempotency-key": "ligar-o-meio-0001" }, "pagamento.numerario_loja");
+  const r = await app.fetch(ligar());
+  assert.deepEqual([r.status, await r.json()], [404, { erro: "nao_encontrado" }]);
+  assert.equal(metricas.valor("definicao_gravar", "nao_encontrado"), 1);
+  assert.equal((await app.fetch(ligar())).status, 404);
+  assert.equal(d.pedidos.length, 2);
+  assert.match(GUIAO_DAS_DEFINICOES, /Falta a conta de recebimento deste meio/);
+});
+
 function rotasSemDefinicoes() {
   return rotasDoPainel({
     comercio: new ComercioEmMemoria(),
@@ -247,4 +260,35 @@ test("o menu só mostra as definições com a flag ligada", async () => {
 
 test("o guião compila", () => {
   assert.doesNotThrow(() => new vm.Script(GUIAO_DAS_DEFINICOES));
+});
+
+test("uma definição só se mostra com a flag de que depende ligada (KAM-438, KAM-393, KAM-398, KAM-406)", () => {
+  const itens = CATALOGO.map(
+    (d): DefinicaoDaLoja => ({ chave: d.chave, valor: d.omissao, versao: 0, daLoja: false, foraDoCatalogo: false }),
+  );
+  const pagina = (ambiente: Record<string, string>): string => String(corpoDasDefinicoes(itens, CATALOGO, ambiente));
+  // Entre aspas: `carrinho.lembrar` é o começo de `carrinho.lembrar_apos_min`.
+  for (const [flags, chaves] of [
+    [["KAMBA_LEMBRETES"], ["lembretes.marcacao", "lembretes.marcacao_antecedencia_h"]],
+    [["KAMBA_CARRINHO_GUARDADO"], ["carrinho.guardar_dias"]],
+    [["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"], ["carrinho.lembrar", "carrinho.lembrar_apos_min"]],
+    [["KAMBA_IDENTIFICACAO_DO_CLIENTE"], ["cliente.pedir_segundo_contacto", "cliente.pedir_email", "cliente.pedir_observacoes", "cliente.exigir_nif"]],
+    [
+      ["KAMBA_REVISAO_DA_ENCOMENDA"],
+      ["transferencia", "multicaixa_express", "numerario_loja", "numerario_entrega"].map((m) => `reserva.prazo_${m}_min`),
+    ],
+    [
+      ["COM_PREPARACAO"],
+      ["encomendas.conferencia", "encomendas.preparacao_prazo_h", "encomendas.falta_seguir", "encomendas.falta_reembolso"],
+    ],
+  ] as const) {
+    const todas = Object.fromEntries(flags.map((f) => [f, f === "COM_PREPARACAO" ? "1" : "ligada"]));
+    for (const chave of chaves) {
+      assert.ok(pagina(todas).includes(`"${chave}"`), chave);
+      for (const falta of flags) {
+        assert.ok(!pagina({ ...todas, [falta]: "" }).includes(`"${chave}"`), `${chave} sem ${falta}`);
+      }
+    }
+  }
+  assert.ok(pagina({}).includes(CHAVE));
 });

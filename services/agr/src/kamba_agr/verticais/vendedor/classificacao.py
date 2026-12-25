@@ -13,11 +13,12 @@ from collections.abc import Mapping
 from typing import Any
 
 from ...degradacao import MOTIVO_BREAKER, MOTIVO_DESTINO
-from ...escolhas import Aberta, Opcao
+from ...escolhas import Aberta, Opcao, frase_limpa
 from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
-from ...saida import PREFIXO_DE_MAIS
+from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
+from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
 from .apoio import (
     Dependencias,
@@ -37,6 +38,8 @@ from .escolha import (
     respondeu_a_quantidade,
 )
 from .frases_do_carrinho import pedido_escrito
+from .guardado import botao_do_lembrete, retomar_no_classify
+from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
 from .leitura import (
     _COMPRA_DA_OFERTA,
     _separar_o_cancelamento,
@@ -53,9 +56,11 @@ from .leitura import (
 )
 from .linhas import toque_do_carrinho, toque_no_ponto
 from .orcamento import _decidir_o_aceito, _ultimo_sob_consulta, pediu_para_aceitar, pediu_uma_conta
+from .meios import encomenda_do_toque, escreveu_um_meio, toque_no_meio
 from .pagamento import _FALA_DE_PAGAR, _pedido_por_escolher
 from .perguntas import contar, opcoes_abertas, pergunta_do_id, pergunta_dos_ids
 from .pos_venda import da_o_numero_do_pedido
+from .refazer import pedido_a_refazer
 from .textos import BOTAO_CANCELAR, BOTAO_HUMANO
 
 
@@ -114,6 +119,11 @@ def classify(deps: Dependencias):
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         aberta = None
         botao = _botao_do_turno(estado)
+        # KAM-394. Um dado do cliente, ou o pedido de os apagar, nunca chega ao modelo.
+        dos_dados = await dados_no_classify(deps, estado)
+        if dos_dados is not None:
+            contar(deps, estado, pergunta_do_id(botao) if botao else None, "toque")
+            return dos_dados
         if deps.tradutor and botao:
             contar(deps, estado, pergunta_do_id(botao), "toque")
             actual = _artigo_a_vista_de_uma_quantidade_antiga(deps, estado, botao)
@@ -123,7 +133,8 @@ def classify(deps: Dependencias):
                 estado = dict(estado, botao=actual)
         elif deps.tradutor:
             aberta = await opcoes_abertas(deps, estado)
-        delta = await _intencao(estado, aberta)
+        # KAM-393. O carrinho de outra conversa volta antes de a frase ir a qualquer regra.
+        delta = await retomar_no_classify(deps, estado) or await _intencao(estado, aberta)
         if botao and estado.get("botao") != botao and estado.get("botao"):
             delta = dict(delta, botao=estado["botao"])
         if aberta is not None and "botao" not in delta and not delta.get("escolha_do_turno"):
@@ -155,7 +166,7 @@ def classify(deps: Dependencias):
             ultima = dict(estado["ultima_oferta"])
             ultima.pop("quantidade_por_dizer")
             delta = dict(delta, ultima_oferta=ultima if deps.jornada else None)
-        return delta
+        return fechar_a_pergunta(estado, delta)
 
     async def _escolhida(
         estado: dict[str, Any], opcao: Opcao, como: str
@@ -210,6 +221,12 @@ def classify(deps: Dependencias):
             # classificador neste caminho era um modelo a decidir se uma
             # encomenda se cria.
             return {"intent": "confirmar"}
+        if toque_no_meio(deps, estado) is not None:
+            # KAM-400. Escolher como se paga cria a encomenda, como o `confirm:`; depois de ela
+            # existir, e mudar de meio.
+            return {
+                "intent": "confirmar" if encomenda_do_toque(deps, estado) is None else "encomenda"
+            }
         if botao == BOTAO_HUMANO:
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         # KAM-037. **Um `menu:*` decide em TODOS os turnos, degradado ou nao**, e
@@ -226,6 +243,8 @@ def classify(deps: Dependencias):
         if deps.pontos and toque_no_ponto(botao) is not None:
             # KAM-397. Escolher onde se levanta e a etapa da compra, como as opcoes do carrinho.
             return {"intent": "comprar"}
+        if deps.carrinhos_guardados is not None and botao_do_lembrete(botao) is not None:
+            return {"intent": "comprar"}  # KAM-393: o `cart_build` traz o carrinho, ou larga-o
         if deps.varias_linhas and toque_do_carrinho(botao) is not None:
             # KAM-392. Alterar, remover ou continuar e a etapa da compra: a mesma intencao, e
             # o `cart_build` le a accao no id. Nunca passa por modelo, pela razao do `confirm:`.
@@ -239,6 +258,15 @@ def classify(deps: Dependencias):
             # KAM-392. «tira a camisa», «ver carrinho»: antes do cancelamento, porque «não
             # quero o perfume» com tres artigos no carrinho nao os larga a todos.
             return {"intent": "comprar"}
+        if not botao:
+            # KAM-398. Escrito vale pelo toque: traz o carrinho, e nao cria encomenda.
+            numero = await pedido_a_refazer(deps, estado, aberta)
+            if numero is not None:
+                return {
+                    "intent": "comprar",
+                    "botao": f"{PREFIXO_DE_REFAZER}{numero}",
+                    "input_kind": "interactive",
+                }
         texto_do_turno = _texto_do_turno(estado)
         if botao == BOTAO_CANCELAR or pediu_cancelamento(texto_do_turno):
             # O §7.3 nao tem no de cancelamento, e nao precisa: o cancelar e um
@@ -286,6 +314,10 @@ def classify(deps: Dependencias):
             return {"intent": "produto"}
 
         texto = texto_do_turno
+        if aberta is not None and escreveu_um_meio(deps, estado, aberta, texto):
+            return _repetir(estado, aberta.opcoes, "ambigua")
+        if aberta is not None and escreveu_uma_saida((o.id for o in aberta.opcoes), frase_limpa(texto)):
+            return _repetir(estado, aberta.opcoes, "ambigua")
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:
             # KAM-458. Antes da pesquisa e do modo degradado: as regras nao precisam de modelo.
@@ -313,7 +345,7 @@ def classify(deps: Dependencias):
             # Sai pelo `safe_reply`, que pede o que o cliente procura.
             return {"intent": "outro"}
         if aceitou_o_colega(estado, texto):
-            # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega?».
+            # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega da loja?».
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
         intencao = intencao_por_regras(texto)
         if intencao is None and deps.jornada and e_saudacao(texto):

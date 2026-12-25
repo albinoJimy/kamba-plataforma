@@ -419,6 +419,8 @@ class TestConvencoes(ComBase):
                 # segundo `(de, para)`, que e o par que ele declara valido.
                 "orders_mirror",
                 "order_state_log",
+                # KAM-406: o artigo em falta. As outras duas nao tem `id`.
+                "order_missing_items",
                 "order_reconciliation_issues",
                 # KAM-045, revisao `0033`. `uuid` aleatorio e **nao**
                 # identidade, pela razao das tres acima e aqui directa: o
@@ -631,6 +633,8 @@ class TestConvencoes(ComBase):
                 ("consent_texts", "purpose", "text", None),
                 ("consent_texts", "version", "text", None),
                 ("contact_deks", "dek_id", "uuid", "gen_random_uuid()"),
+                # KAM-394: os dados do cliente («dek» < «det» < «end»).
+                ("contact_details", "detail_id", "uuid", "gen_random_uuid()"),
                 ("contact_endpoints", "id", "uuid", "gen_random_uuid()"),
                 # KAM-208: chave natural, o contacto no seu tenant: um
                 # pseudonimo por contacto.
@@ -876,6 +880,13 @@ class TestConvencoes(ComBase):
                 # plataforma. A razao esta escrita na revisao `0030`.
                 ("order_intents", "intent_key", "text", None),
                 ("order_intents", "tenant_id", "uuid", None),
+                # KAM-406: a preparacao, o registo dela e o artigo em falta.
+                ("order_missing_items", "id", "uuid", "gen_random_uuid()"),
+                ("order_preparation_log", "order_id", "uuid", None),
+                ("order_preparation_log", "tenant_id", "uuid", None),
+                ("order_preparation_log", "version", "integer", None),
+                ("order_preparations", "order_id", "uuid", None),
+                ("order_preparations", "tenant_id", "uuid", None),
                 ("order_reconciliation_issues", "id", "uuid", "gen_random_uuid()"),
                 ("order_state_graph", "de", "text", None),
                 ("order_state_graph", "para", "text", None),
@@ -984,11 +995,15 @@ class TestConvencoes(ComBase):
                 ("refund_cases", "id", "uuid", "gen_random_uuid()"),
                 # KAM-404: a decisao do dono sobre o caso.
                 ("refund_decisions", "id", "uuid", "gen_random_uuid()"),
+                # KAM-438: a fila de lembretes («ref» < «rem» < «rev»).
+                ("reminders", "reminder_id", "uuid", "gen_random_uuid()"),
                 # KAM-089 (0048): o caso de revisao e o registo de decisoes,
                 # pela regra geral. Entre o caso de reembolso e a decisao de
                 # screening («ref» < «rev» < «scr»).
                 ("review_case", "id", "uuid", "gen_random_uuid()"),
                 ("review_decision_log", "id", "uuid", "gen_random_uuid()"),
+                # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
+                ("saved_carts", "saved_cart_id", "uuid", "gen_random_uuid()"),
                 # KAM-088 (0044): a decisao de screening, `uuid` gerada pela
                 # regra geral e nao o `bigserial` do bloco — um sequencial
                 # dizia quantas decisoes a plataforma toma. Entre o caso de
@@ -1648,21 +1663,37 @@ class TestConvencoes(ComBase):
              # KAM-404 (revisao das devolucoes e do extracto). Pelos indices que
              # comecam pelo `tenant_id`: o `refund_decisions_caso_idx` e o
              # `bank_entries_estado_idx`. **Com** FK.
-             "refund_decisions", "bank_entries"},
+             "refund_decisions", "bank_entries",
+             # KAM-438 (revisao da fila de lembretes). Pela
+             # `reminders_referencia_uq (tenant_id, tipo, referencia_id)`. **Com** FK.
+             "reminders",
+             # KAM-393 (revisao dos carrinhos guardados). Pelo indice parcial
+             # `saved_carts_aberto_uq (tenant_id, contact_id)`. **Com** FK.
+             "saved_carts",
+             # KAM-394 (revisao dos dados do cliente). Pelo indice parcial
+             # `contact_details_campo_uq (tenant_id, contact_id, campo)`. **Com** FK.
+             "contact_details",
+             # KAM-406 (revisao da preparacao da encomenda). Pela chave primaria das duas
+             # primeiras e pelo `order_missing_items_order_idx`. **Com** FK.
+             "order_preparations", "order_preparation_log", "order_missing_items"},
         )
+        # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
+        # tabelas passava do `max_connections` por omissao (100).
+        cursor = self.ligar("admin").cursor()
         for tabela, anulavel in com_tenant:
             with self.subTest(tabela=tabela):
                 self.assertEqual(
                     anulavel, "YES" if tabela in self.ANULAVEIS else "NO",
                     "o `tenant_id` anulavel e excepcao e tem de estar em ANULAVEIS",
                 )
-                primeiras = self.consultar(
+                cursor.execute(
                     "SELECT a.attname FROM pg_index i "
                     "JOIN pg_attribute a ON a.attrelid = i.indrelid "
                     " AND a.attnum = i.indkey[0] "
                     "WHERE i.indrelid = %s::regclass",
                     (f"platform.{tabela}",),
                 )
+                primeiras = [tuple(linha) for linha in cursor.fetchall()]
                 # `audit_heads` e indexada por `chave`, que **e** o
                 # `tenant_id` — `coalesce(tenant_id, zero)`, coluna gerada e
                 # armazenada. O propósito da regra (o predicado que a RLS
@@ -1789,6 +1820,14 @@ class TestConvencoes(ComBase):
         # `currency` explicita ao lado (`orders_mirror_currency_ck`, dominio de
         # um valor).
         ("orders_mirror", "total_minor"),
+        # KAM-393, revisao dos carrinhos guardados. O total que o cliente viu no resumo do
+        # carrinho, para se lhe dizer que mudou. **Nao e um saldo**: nao se cobra nem se deve
+        # por ele, e a encomenda nasce do total que o COM volta a somar. Em kwanzas, como o
+        # carrinho (dominio de um valor no COM).
+        ("saved_carts", "total_minor"),
+        # KAM-406, revisao da preparacao da encomenda. O valor dos artigos que faltaram, na
+        # moeda da encomenda, que e a da linha para que aponta. A plataforma nao o move.
+        ("order_missing_items", "valor_minor"),
         # KAM-054, revisao `0032`. O valor que **o dono escreveu** ao olhar para
         # a app do banco dele (M-4). Nao e um saldo, e aqui a distincao e mais
         # curta do que nas outras: nao e sequer um montante que a plataforma
@@ -2400,7 +2439,23 @@ class TestConvencoes(ComBase):
         # `refund_decisions_caso_do_mesmo_tenant_fk` e
         # `bank_entries_encomenda_do_mesmo_tenant_fk`: nem a decisao nem a entrada
         # apontam para outra loja.
-        self.assertEqual(len(linhas), 138)
+        #
+        # **140** desde a revisao da fila de lembretes (KAM-438): a
+        # `reminders_tenant_fk` e a composta `reminders_contact_fk`.
+        #
+        # **143** desde a revisao dos carrinhos guardados (KAM-393): a
+        # `saved_carts_tenant_fk` e as compostas `saved_carts_contact_fk` e
+        # `saved_carts_order_fk`: um carrinho nao aponta para a encomenda de outra loja.
+        #
+        # **147** desde a revisao dos dados do cliente (KAM-394): a
+        # `contact_details_tenant_fk` e as compostas `contact_details_contact_fk`,
+        # `contact_details_dek_fk` e `contact_details_order_fk`: um dado nao se cifra com
+        # a chave de outra loja, nem se prende a encomenda dela.
+        #
+        # **153** desde a revisao da preparacao da encomenda (KAM-406): tres para `tenants`, e
+        # as compostas da preparacao e do registo para a encomenda, e do artigo em falta para
+        # a preparacao.
+        self.assertEqual(len(linhas), 153)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

@@ -117,6 +117,8 @@ def medir_o_ficheiro(antes, posto):
     exigir("o ficheiro e aceite", r["resultado"] == "aceite", "nao foi aceite", resultado=r["resultado"])
     feita = esperar(lambda: [i for i in [no_com("/internal/get-import")] if i and i["estado"] == "concluida"], 60)
     if not feita:
+        # Ainda pode escrever depois do `repor`, que le o stock de agora: o lote nao mede por cima.
+        POR_REPOR.append("importacao")
         raise Falhou("a importacao nao acabou em 60 s")
     i = feita[0]
     recusadas = [[l["numero"], l["sku"], l["motivo"]] for l in i["recusadas"]]
@@ -215,7 +217,8 @@ def medir_o_stock():
         medir_o_ficheiro(antes, posto)
         medir_a_pesquisa(antes, posto)
     finally:
-        repor(antes, posto)
+        with a_repor():
+            repor(antes, posto)
 '''
 
 

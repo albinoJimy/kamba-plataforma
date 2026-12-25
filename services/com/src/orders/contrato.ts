@@ -96,6 +96,11 @@ export const TIPO_REFUND_REQUESTED = "order.refund_requested";
 /** O dono decidiu o caso (KAM-404). Consome-o o PAY, que fecha a `refund_cases`. */
 export const TIPO_REFUND_RESOLVED = "order.refund_resolved";
 
+/** O cliente mudou de meio de pagamento (KAM-400). Consome-o o PAY, que troca a cobrança. */
+export const TIPO_PAYMENT_METHOD_CHANGED = "order.payment_method_changed";
+/** A preparação deu um passo, com o pagamento à parte (KAM-406). */
+export const TIPO_PREPARATION_CHANGED = "order.preparation_changed";
+
 /** As versões emitidas. `v1` nos oito, como em todos os produtores. */
 export const VERSAO_CREATED = 1;
 export const VERSAO_PAID = 1;
@@ -105,6 +110,10 @@ export const VERSAO_DELIVERED = 1;
 export const VERSAO_EXCEPTION = 1;
 export const VERSAO_REFUND_REQUESTED = 1;
 export const VERSAO_REFUND_RESOLVED = 1;
+export const VERSAO_PAYMENT_METHOD_CHANGED = 1;
+export const VERSAO_PREPARATION_CHANGED = 1;
+/** O `order.exception` do artigo em falta: só a `v3` o tem, sem `evento_pagamento_id` (KAM-406). */
+export const VERSAO_EXCEPTION_DA_FALTA = 3;
 
 /** O `agregado.tipo` dos oito contratos: `order` (é `const` em todos). */
 export const AGREGADO_ORDER = "order";
@@ -365,6 +374,10 @@ export interface EspelhoNovo {
   readonly entrega?: TaxaDaEntrega | null;
   /** O ponto onde se levanta (KAM-397), com o nome que ele tem hoje. */
   readonly levantamento?: { readonly id: string; readonly nome: string } | null;
+  /** Por onde o cliente escolheu pagar (KAM-400). Nulo quando ninguém perguntou. */
+  readonly meioPagamento?: string | null;
+  /** Os minutos que a loja dá para pagar (KAM-398). Nulo são as 24 h de omissão. */
+  readonly prazoReservaMin?: number | null;
 }
 
 /** O que o `ctx` garante a quem escreve. Reexportado para não importar a porta. */

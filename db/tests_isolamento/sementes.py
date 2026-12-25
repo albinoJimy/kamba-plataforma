@@ -575,6 +575,15 @@ def _pseudonimo_sem_tenant(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _dado_do_cliente(cursor, tenant_id: str, canario: str) -> None:
+    """Um dado do cliente (KAM-394). O canario vai na cifra, que aqui nao e uma cifra."""
+    cursor.execute(
+        "INSERT INTO platform.contact_details (tenant_id, contact_id, dek_id, campo, estado, valor_enc) "
+        f"VALUES (%s, {_UM_CONTACTO}, {_UMA_DEK}, 'nome', 'dado', %s)",
+        (tenant_id, tenant_id, tenant_id, _octetos(canario)),
+    )
+
+
 def _dek(cursor, tenant_id: str, canario: str) -> None:
     cursor.execute(
         "INSERT INTO platform.contact_deks (tenant_id, contact_id, wrapped_dek, kek_id) "
@@ -1266,6 +1275,32 @@ def _resposta_do_agr(cursor, tenant_id: str, canario: str) -> None:
         "(tenant_id, chave, contact_id, conversation_id, canal, texto) "
         f"VALUES (%s, %s, {_UM_CONTACTO}, {_UMA_CONVERSA}, 'whatsapp', %s)",
         (tenant_id, canario, tenant_id, tenant_id, canario),
+    )
+
+
+def _lembrete(cursor, tenant_id: str, canario: str) -> None:
+    """Um lembrete emitido (KAM-438). O canario vai na `chave`, o unico texto livre.
+
+    Em dois passos, como o modulo: o `INSERT` do `kamba_app` nao tem a `chave`, e com ela
+    a escrita cruzada morria por privilegio e nao pela politica.
+    """
+    cursor.execute(
+        "INSERT INTO platform.reminders (tenant_id, contact_id, tipo, referencia_id, enviar_at, proxima_at, validade_ate) "
+        f"VALUES (%s, {_UM_CONTACTO}, 'marcacao', gen_random_uuid(), now(), now(), now() + interval '1 day')",
+        (tenant_id, tenant_id),
+    )
+    cursor.execute(
+        "UPDATE platform.reminders SET estado = 'emitido', chave = %s, tratado_at = now() WHERE tenant_id = %s",
+        (canario, tenant_id),
+    )
+
+
+def _carrinho_guardado(cursor, tenant_id: str, canario: str) -> None:
+    """Um carrinho guardado (KAM-393). O canario vai no `draft_id`, o unico texto livre."""
+    cursor.execute(
+        "INSERT INTO platform.saved_carts (tenant_id, contact_id, draft_id, linhas, total_minor, expira_at) "
+        f"VALUES (%s, {_UM_CONTACTO}, %s, '[{{\"sku\": \"a\", \"qty\": 1}}]', 1, now() + interval '7 days')",
+        (tenant_id, tenant_id, canario),
     )
 
 
@@ -1975,6 +2010,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "contact_endpoints"): _identidade(
         _endpoint, "bsuid_enc", "expira_at", "2099-01-01T00:00:00+00:00", _octetos
     ),
+    # KAM-394: os dados do cliente, do `kamba_identity`.
+    ("platform", "contact_details"): _identidade(
+        _dado_do_cliente, "valor_enc", "mudado_at", "2099-01-01T00:00:00+00:00", _octetos
+    ),
     # KAM-208: o pseudonimo sem tenant. So o `kamba_identity` o le e escreve, e
     # a coluna que ele altera e o `visto_at` (a resolucao renova-o).
     ("platform", "contact_xtenant_pseudonym"): _identidade(
@@ -2120,6 +2159,14 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     # e o `entregue_at`, que e o unico `GRANT UPDATE` por coluna.
     ("platform", "agent_replies"): Receita(
         _resposta_do_agr, "texto", "entregue_at", "2099-01-01T00:00:00+00:00", semeador="admin",
+    ),
+    # KAM-438: a fila de lembretes, com `UPDATE` por coluna.
+    ("platform", "reminders"): Receita(
+        _lembrete, "chave", "proxima_at", "2099-01-01T00:00:00+00:00", semeador="admin",
+    ),
+    # KAM-393: o carrinho guardado, com `UPDATE` por coluna.
+    ("platform", "saved_carts"): Receita(
+        _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
@@ -2534,6 +2581,15 @@ SEM_RECEITA_COM_RAZAO = {
     # `UPDATE` sem linhas passava ate a revisao `0031` (KAM-176), e a assimetria
     # nesta nota era a ressalva tacita que esse ticket existiu para fechar.
     ("platform", "order_state_log"),
+    # KAM-406: a preparacao da encomenda, os passos dela e o artigo em falta. So se prepara
+    # uma encomenda que ja saiu de `criada`, e essa tem linhas no `order_state_log`, que nao
+    # se apaga: uma receita semeava e nao limpava. O isolamento prova-se em
+    # `db/tests/test_preparacao_schema.py::test_a_loja_do_lado_nao_le_nem_escreve`, nas tres:
+    # A nao se le do contexto de B nem sem contexto, com a sonda positiva ao lado, e a
+    # escrita em nome de B cai na politica.
+    ("platform", "order_preparations"),
+    ("platform", "order_preparation_log"),
+    ("platform", "order_missing_items"),
     # KAM-053: a cobranca, e aqui a razao **nao** e a do ledger — ela e mutavel,
     # o `kamba_app` tem `INSERT` e o `kamba_batch` apaga com `DELETE`. Uma
     # receita escrevia-se e limpava-se sem problema. O que a tira desta bateria
@@ -2695,6 +2751,8 @@ ORDEM = (
     ("platform", "contacts"),
     ("platform", "contact_deks"),
     ("platform", "contact_endpoints"),
+    # KAM-394: depende de `contacts` e de `contact_deks`.
+    ("platform", "contact_details"),
     # KAM-208: depende de `contacts`.
     ("platform", "contact_xtenant_pseudonym"),
     # KAM-014: depende de `contacts` e de `tenant_channels`, e vem depois das
@@ -2757,6 +2815,10 @@ ORDEM = (
     # KAM-224: a resposta do AGR aponta o contacto e a conversa, pelo que vem
     # depois dos dois; ninguem a aponta.
     ("platform", "agent_replies"),
+    # KAM-438: o lembrete aponta o contacto; ninguem o aponta.
+    ("platform", "reminders"),
+    # KAM-393: o carrinho aponta o contacto; ninguem o aponta.
+    ("platform", "saved_carts"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),

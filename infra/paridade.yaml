@@ -148,6 +148,15 @@ diferencas:
     credor: KAM-409
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_PONTOS_DE_LEVANTAMENTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-397: ligada só em `staging`, para medir, com textos que são proposta. Faltam a medição, a
+      ordem do fundador para produção, e um ponto em cada loja: sem ponto, uma loja não encomenda.
+    credor: KAM-397
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_PAGAMENTO_DEPOIS_DO_REGISTO"
     difere: só em staging
     estado: em_falta
@@ -239,6 +248,42 @@ diferencas:
     credor: KAM-390
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_CARRINHO_GUARDADO"
+      - "com:KAMBA_CARRINHO_GUARDADO"
+      - "com:KAMBA_LEMBRETE_DO_CARRINHO"
+      - "onboarding-web:KAMBA_CARRINHO_GUARDADO"
+      - "onboarding-web:KAMBA_LEMBRETE_DO_CARRINHO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-393: o carrinho guardado entre conversas e o lembrete dele. Falta medir em `staging`, aprovar
+      os textos e a ordem do fundador para produção; conta com o carrinho de vários artigos ligado.
+    credor: KAM-393
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_IDENTIFICACAO_DO_CLIENTE"
+      - "com:KAMBA_IDENTIFICACAO_DO_CLIENTE"
+      - "onboarding-web:KAMBA_IDENTIFICACAO_DO_CLIENTE"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-394: o nome, o número e os outros dados do cliente, pedidos antes da encomenda. Falta medir em
+      `staging`, aprovar os textos, o parecer do KAM-104 (a confirmar por parecer) e a ordem do fundador.
+    credor: KAM-394
+  - eixo: variavel
+    nomes:
+      - "com:KAMBA_COM_IDENTITY_DB_URL"
+      - "com:KAMBA_SECRET_KEK_CONTACT_DEK"
+    difere: valor diferente
+    staging: "${*:?}"
+    producao: "${*:-}"
+    estado: aceite
+    razao: >-
+      KAM-394: em `staging` são obrigatórias, porque a identificação do cliente está ligada e sem elas nenhuma
+      encomenda nascia. Em produção continuam opcionais enquanto essa flag estiver desligada.
+    credor: KAM-394
+  - eixo: variavel
+    nomes:
       - "com:COM_ZONAS_DE_ENTREGA"
       - "onboarding-web:COM_ZONAS_DE_ENTREGA"
     difere: só em staging
@@ -267,6 +312,47 @@ diferencas:
     credor: KAM-404
   - eixo: variavel
     nomes:
+      - "com:COM_MEIOS_DE_PAGAMENTO"
+      - "agr:KAMBA_MEIOS_DE_PAGAMENTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-400: os meios de pagamento que a loja activa e o cliente escolhe. É dinheiro: falta medir em
+      `staging`, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-400
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_NUMERARIO"
+      - "pay:KAMBA_NUMERARIO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-401: o dono confirma o dinheiro recebido, e as cobranças da conta manual por pagar expiram.
+      É dinheiro: falta medir em `staging`, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-401
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_REVISAO_DA_ENCOMENDA"
+      - "com:KAMBA_REVISAO_DA_ENCOMENDA"
+      - "onboarding-web:KAMBA_REVISAO_DA_ENCOMENDA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-398: o prazo para pagar por loja, as condições no resumo e refazer a encomenda expirada. Falta
+      medir em `staging`, aprovar os textos e a ordem do fundador para produção; conta com os meios.
+    credor: KAM-398
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_SEGUNDA_PESSOA"
+      - "com:COM_SEGUNDA_PESSOA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-433: a segunda pessoa confirma pelo WhatsApp acima do limiar. É dinheiro: falta medir em
+      `staging`, a via que regista essa pessoa, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-433
+  - eixo: variavel
+    nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"
       - "onboarding-web:COM_REEMBOLSOS_DO_DONO"
     difere: só em staging
@@ -275,6 +361,17 @@ diferencas:
       KAM-404: a página das devoluções e do extracto do banco. Pede o `com-reembolsos` a correr. Falta
       medir em `staging` e a ordem do fundador para produção.
     credor: KAM-404
+  - eixo: variavel
+    nomes:
+      - "com:COM_PREPARACAO"
+      - "com-pagamentos:COM_PREPARACAO"
+      - "onboarding-web:COM_PREPARACAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-406: a preparação da encomenda, separada do pagamento. Falta medir em `staging`, aprovar os
+      textos ao cliente e a ordem do fundador para produção.
+    credor: KAM-406
   - eixo: variavel
     nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"
@@ -359,6 +456,15 @@ diferencas:
       proposta, e o fundador autorizou-o só para os dados sintéticos de `staging` (2026-12-02). As partições dos
       meses seguintes criam-se dentro dele, e por isso liga-se antes de haver dados reais.
     credor: KAM-071
+  - eixo: job
+    nomes:
+      - "lembretes"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-438: o manifesto de produção descreve-o parado e com a flag desligada. Falta a ordem do fundador para
+      falar com clientes, e falta a vertical de Serviços ligada (KAM-435), sem a qual ninguém marca lembretes.
+    credor: KAM-438
   - eixo: rota
     nomes:
       - "https"

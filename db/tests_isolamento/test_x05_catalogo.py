@@ -214,6 +214,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "commission_accruals", "tenant_id"),
                 ("platform", "consent_event", "tenant_id"),
                 ("platform", "contact_deks", "tenant_id"),
+                # KAM-394: os dados do cliente («dek» < «det» < «end»).
+                ("platform", "contact_details", "tenant_id"),
                 ("platform", "contact_endpoints", "tenant_id"),
                 # KAM-208: o pseudonimo sem tenant («contact_x» < «contacts»,
                 # porque '_' < 's').
@@ -332,6 +334,10 @@ class TestCatalogoReal(ComBase):
                 # tem `tenant_id`, e a descoberta do X-05 pergunta pela coluna.
                 # E tabela de referencia, como a `evt_subscricoes`.
                 ("platform", "order_intents", "tenant_id"),
+                # KAM-406: a preparacao, o registo dela e o artigo em falta.
+                ("platform", "order_missing_items", "tenant_id"),
+                ("platform", "order_preparation_log", "tenant_id"),
+                ("platform", "order_preparations", "tenant_id"),
                 ("platform", "order_reconciliation_issues", "tenant_id"),
                 ("platform", "order_state_log", "tenant_id"),
                 ("platform", "orders_mirror", "tenant_id"),
@@ -409,10 +415,14 @@ class TestCatalogoReal(ComBase):
                 ("platform", "refund_cases", "tenant_id"),
                 # KAM-404: o que o dono decidiu do caso.
                 ("platform", "refund_decisions", "tenant_id"),
+                # KAM-438: a fila de lembretes («ref» < «rem» < «rev»).
+                ("platform", "reminders", "tenant_id"),
                 # KAM-089: a fila de revisao, entre o reembolso e o screening
                 # («ref» < «rev» < «scr»), e as duas tabelas dela por ordem.
                 ("platform", "review_case", "tenant_id"),
                 ("platform", "review_decision_log", "tenant_id"),
+                # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
+                ("platform", "saved_carts", "tenant_id"),
                 # KAM-088: a decisao de screening («ref» < «scr» < «sto»).
                 ("platform", "screening_decision", "tenant_id"),
                 # KAM-045: a reserva de stock, entre o caso de reembolso e o
@@ -605,6 +615,7 @@ class TestCatalogoReal(ComBase):
                 # KAM-022: a prova de consentimento.
                 ("consent_event", "tenant_iso", "ALL", "{public}"),
                 ("contact_deks", "tenant_iso", "ALL", "{public}"),
+                ("contact_details", "tenant_iso", "ALL", "{public}"),
                 ("contact_endpoints", "tenant_iso", "ALL", "{public}"),
                 # KAM-208: o pseudonimo sem tenant.
                 ("contact_xtenant_pseudonym", "tenant_iso", "ALL", "{public}"),
@@ -716,6 +727,10 @@ class TestCatalogoReal(ComBase):
                 # escreve. O `order_state_graph` nao aparece: nao tem
                 # `tenant_id`, e e tabela de referencia.
                 ("order_intents", "tenant_iso", "ALL", "{public}"),
+                # KAM-406.
+                ("order_missing_items", "tenant_iso", "ALL", "{public}"),
+                ("order_preparation_log", "tenant_iso", "ALL", "{public}"),
+                ("order_preparations", "tenant_iso", "ALL", "{public}"),
                 ("order_reconciliation_issues", "tenant_iso", "ALL", "{public}"),
                 ("order_state_log", "tenant_iso", "ALL", "{public}"),
                 ("orders_mirror", "tenant_iso", "ALL", "{public}"),
@@ -824,6 +839,8 @@ class TestCatalogoReal(ComBase):
                 ("refund_cases", "tenant_iso", "ALL", "{public}"),
                 # KAM-404.
                 ("refund_decisions", "tenant_iso", "ALL", "{public}"),
+                # KAM-438: a fila de lembretes («rem» < «res»).
+                ("reminders", "tenant_iso", "ALL", "{public}"),
                 # KAM-047: as duas ultimas do `servicos`, e vem **antes** das
                 # duas de `tenant_channels` — a ordem e por nome de tabela, e
                 # `resources` < `services` < `tenant_channels`. A `tenant_channels`
@@ -836,6 +853,8 @@ class TestCatalogoReal(ComBase):
                 # screening («res» < «rev» < «scr»).
                 ("review_case", "tenant_iso", "ALL", "{public}"),
                 ("review_decision_log", "tenant_iso", "ALL", "{public}"),
+                # KAM-393: o carrinho guardado («rev» < «sav» < «scr»).
+                ("saved_carts", "tenant_iso", "ALL", "{public}"),
                 # KAM-088: a decisao de screening, entre `resources` e
                 # `services` pela colacao `C` («res» < «scr» < «ser»).
                 ("screening_decision", "tenant_iso", "ALL", "{public}"),
@@ -973,7 +992,8 @@ class TestCatalogoReal(ComBase):
              "commission_accruals",
              "consent_event",
              # KAM-208: o pseudonimo sem tenant, entre as da identidade.
-             "contact_deks", "contact_endpoints", "contact_xtenant_pseudonym", "contacts",
+             # KAM-394: e os dados do cliente.
+             "contact_deks", "contact_details", "contact_endpoints", "contact_xtenant_pseudonym", "contacts",
              # KAM-121: o calendario e os itens do social («conta» < «conte»).
              "content_calendar", "content_items",
              # KAM-090: a prova de aceite, com a `tenant_iso` do `db/rls.py`.
@@ -1049,7 +1069,10 @@ class TestCatalogoReal(ComBase):
              # falhou. Quem acrescentar uma tabela isolada corre o *gate* 6
              # **inteiro**: as listas sao perguntas diferentes sobre a mesma
              # tabela. Medido outra vez, com 31 erros e 2 falhas.
-             "order_intents", "order_reconciliation_issues",
+             "order_intents",
+             # KAM-406: a preparacao, o registo dela e o artigo em falta.
+             "order_missing_items", "order_preparation_log", "order_preparations",
+             "order_reconciliation_issues",
              "order_state_log", "orders_mirror",
              "outbound_messages",
              # KAM-118: as fichas das accoes sensiveis do dono, antes das do
@@ -1102,9 +1125,13 @@ class TestCatalogoReal(ComBase):
              "refund_cases",
              # KAM-404: a decisao do dono.
              "refund_decisions",
+             # KAM-438: a fila de lembretes.
+             "reminders",
              # KAM-089: a fila de revisao.
              "review_case",
              "review_decision_log",
+             # KAM-393: o carrinho guardado.
+             "saved_carts",
              # KAM-088: a decisao de screening.
              "screening_decision",
              # KAM-045: a reserva de stock, entre o caso de reembolso e o canal.
@@ -1521,11 +1548,11 @@ class TestFicheirosDePolitica(unittest.TestCase):
         "p_ocorrido_at timestamp with time zone)"
     )
 
-    #: As quatro portas de escrita da `manual_confirmations` (KAM-054, revisao
+    #: As cinco portas de escrita da `manual_confirmations` (KAM-054, revisao
     #: `0032`). Pela mesma razao da `APPEND_NA_ALLOWLIST`: declara-se o que a
     #: allowlist **tem de** conter, e nao o que ela tem hoje.
     #:
-    #: **Sao quatro e nao uma, e a pergunta que o decide nao e de estilo:** onde
+    #: **Sao cinco e nao uma, e a pergunta que o decide nao e de estilo:** onde
     #: pode viver a regra M-1. Com as funcoes a `SECURITY INVOKER`, o
     #: `kamba_app` precisava de `INSERT` na `manual_confirmations` — e com esse
     #: privilegio escreve uma fase `declaracao_cliente` com o `actor_contact_id`
@@ -1550,6 +1577,12 @@ class TestFicheirosDePolitica(unittest.TestCase):
             "platform.manual_reverter("
             "p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text, "
             "p_motivo text)",
+            # KAM-401, revisao `0117`: a quinta porta, so para numerario.
+            "platform.numerario_receber("
+            "p_charge_id uuid, p_actor_contact_id uuid, p_canal_msg_id text, "
+            "p_valor_declarado_minor bigint)",
+            # A que so le: diz ao `pay` se a loja respondeu ha menos de um dia.
+            "platform.cobranca_manual_em_conversa(p_charge_id uuid)",
         }
     )
 

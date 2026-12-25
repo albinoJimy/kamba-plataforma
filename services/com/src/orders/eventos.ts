@@ -45,14 +45,19 @@ import {
   TIPO_EXPIRED,
   TIPO_EXCEPTION,
   TIPO_PAID,
+  TIPO_PAYMENT_METHOD_CHANGED,
+  TIPO_PREPARATION_CHANGED,
   TIPO_REFUND_REQUESTED,
   TIPO_REFUND_RESOLVED,
   VERSAO_CANCELLED,
   VERSAO_CREATED,
   VERSAO_DELIVERED,
   VERSAO_EXCEPTION,
+  VERSAO_EXCEPTION_DA_FALTA,
   VERSAO_EXPIRED,
   VERSAO_PAID,
+  VERSAO_PAYMENT_METHOD_CHANGED,
+  VERSAO_PREPARATION_CHANGED,
   VERSAO_REFUND_REQUESTED,
   VERSAO_REFUND_RESOLVED,
   type ClienteSql,
@@ -233,6 +238,21 @@ export function payloadDeReembolsoPedido(
   };
 }
 
+/** O payload de `order.payment_method_changed` (KAM-400). Quem o consome relê a encomenda. */
+export function payloadDeMeioMudado(orderId: string, meio: string): Record<string, unknown> {
+  return { order_id: orderId, meio };
+}
+
+/** O `payload` do `order.exception` de um artigo em falta (KAM-406). As linhas leem-se do COM. */
+export function payloadDeArtigoEmFalta(orderId: string, faltaId: string): Record<string, unknown> {
+  return { order_id: orderId, excepcao: "artigo_em_falta", falta_id: faltaId };
+}
+
+/** O `payload` do `order.preparation_changed` (KAM-406). */
+export function payloadDePreparacao(orderId: string, preparacao: string, causa: string): Record<string, unknown> {
+  return { order_id: orderId, preparacao, causa };
+}
+
 /**
  * O payload de `order.refund_resolved` (KAM-404): qual o caso e como acabou.
  *
@@ -291,4 +311,7 @@ export const EMISSOES = {
   excepcao: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION },
   reembolso: { tipo: TIPO_REFUND_REQUESTED, versao: VERSAO_REFUND_REQUESTED },
   reembolsoResolvido: { tipo: TIPO_REFUND_RESOLVED, versao: VERSAO_REFUND_RESOLVED },
+  artigoEmFalta: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DA_FALTA },
+  preparacao: { tipo: TIPO_PREPARATION_CHANGED, versao: VERSAO_PREPARATION_CHANGED },
+  meioMudado: { tipo: TIPO_PAYMENT_METHOD_CHANGED, versao: VERSAO_PAYMENT_METHOD_CHANGED },
 } as const;

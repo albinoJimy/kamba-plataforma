@@ -976,6 +976,7 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `price.changed` | COM | AGR (revalidar carrinhos), DAT | `sku`, `preco_tipo`, `por` (dono/ops) | P |
 | `stock.changed` / `stock.low` | COM | AGR (aviso ao dono), DAT | `sku`, `nivel` | P |
 | `order.created` | COM | PAY (cria a cobrança), DAT | `order_id`, `total_minor` (o contrato não leva a confirmação do dono: §7.3) | P |
+| `order.payment_method_changed` | COM (o cliente muda de meio; KAM-400) | PAY (anula a cobrança e emite outra) | `order_id`, `meio` | P |
 | `order.owner_confirmation_requested` | COM | HND/AGR (mensagem ao dono) | `order_id`, `expira_em` | P |
 | `order.owner_confirmed` / `order.owner_rejected` | COM | COM (reservar/cancelar) | `order_id` | P |
 | `order.reserved` | COM | DAT, AGR | `order_id`, `expira_at` | P |
@@ -986,7 +987,8 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
 | `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR, Cobranças (C) | `order_id` | P |
 | `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR | `order_id`, `causa` | P |
-| `order.exception` | COM | HND/ops | `order_id`, `excepcao` | P |
+| `order.exception` | COM | HND/ops; o AGR no `artigo_em_falta` (`v3`, KAM-406) | `order_id`, `excepcao` | P |
+| `order.preparation_changed` | COM (a loja ou o pagamento deram um passo na preparação; KAM-406) | AGR (avisa o cliente) | `order_id`, `preparacao`, `causa` | P |
 | `order.delivered` | COM / GEO (C) | Reputação (review +2 h), Revendedores (D), DAT | `order_id`, `entrega_confirmada_por` | P |
 | `order.refund_requested` | COM | HND/ops, PAY (caso manual) | `order_id`, `motivo` | P |
 | `order.refund_resolved` | COM | PAY (fecha o caso) | `order_id`, `refund_case_id`, `desfecho` | P |

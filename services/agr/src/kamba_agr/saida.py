@@ -125,6 +125,14 @@ MAXIMO_DO_ID_DE_BOTAO: Final = 256
 TITULOS: Final = {
     "cancelar": "Cancelar",
     "falar_com_humano": "Falar com um colega",
+    # KAM-394, *proposta*. Os ids sao os `BOTAO_*` de baixo.
+    "dados:numero:whatsapp": "Usar este número",
+    "dados:numero:outro": "Outro número",
+    "dados:saltar:segundo_contacto": "Saltar",
+    "dados:saltar:email": "Saltar",
+    "dados:saltar:observacoes": "Saltar",
+    "dados:apagar:sim": "Apagar os dados",
+    "dados:apagar:nao": "Não apagar",
     "menu:pedido": "O meu pedido",
     "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
@@ -169,19 +177,88 @@ PREFIXO_DE_MUDAR: Final = "cart:mudar:"
 TITULO_DE_MUDAR: Final = "Mudar carrinho"
 TITULO_DE_CONTINUAR: Final = "Continuar a comprar"
 TITULO_DE_ALTERAR: Final = "Alterar quantidades"
-TITULO_DE_REMOVER: Final = "Remover um artigo"
+TITULO_DE_REMOVER: Final = "Tirar um artigo"
 
 #: KAM-461. A pergunta «tirar ou manter?» de um artigo: o «Tirar» e o id de uma linha da lista
-#: de remover, e o «Manter» mostra o carrinho como esta. Os dois titulos sao *proposta*.
+#: de remover, e o «Manter» mostra o carrinho como esta. Titulos aprovados a 2026-12-24.
 PREFIXO_DE_TIRAR: Final = "cart:remover:"
 PREFIXO_DE_MANTER: Final = "cart:ver:"
 TITULO_DE_TIRAR: Final = "Tirar"
 TITULO_DE_MANTER: Final = "Manter"
 
+#: KAM-393. Os dois botoes do lembrete do carrinho, com o id do carrinho guardado. **Quem os
+#: escreve e o COM** (`services/com/src/carrinhos/lembrete.ts`), e o AGR so os le no toque. O
+#: primeiro tambem se diz por escrito. Titulos aprovados a 2026-12-24.
+PREFIXO_DE_RETOMAR_CARRINHO: Final = "cart:retomar:"
+PREFIXO_DE_LARGAR: Final = "cart:largar:"
+TITULO_DE_VER_O_CARRINHO: Final = "Ver o carrinho"
+TITULO_DE_LARGAR: Final = "Esvaziar carrinho"
+#: KAM-471. O mesmo «Ver o carrinho», para o carrinho da conversa: o `cart:ver:` faz o mesmo mas
+#: chama-se «Manter», e o `cart:retomar:` e o de um carrinho guardado.
+PREFIXO_DE_ABRIR: Final = "cart:abrir:"
+
+#: KAM-398. O resumo final leva «Alterar» no lugar do «Mudar carrinho», e abre a lista do que se
+#: muda no pedido: `cart:rever:` e nao `cart:alterar:`, que e o das quantidades (KAM-392). Os
+#: titulos sao *proposta* ao fundador.
+PREFIXO_DE_REVER: Final = "cart:rever:"
+PREFIXO_DE_MUDAR_O_PONTO: Final = "cart:ponto:"
+TITULO_DE_REVER: Final = "Alterar"
+TITULO_DE_MUDAR_O_PONTO: Final = "Ponto de levantamento"
+TITULO_DO_CARRINHO: Final = "Carrinho"
+
+#: KAM-398. Refazer um pedido que expirou sem pagamento, com o numero publico dele no `id`.
+#: Mostra o carrinho; so o «Confirmar» dele cria a encomenda. Titulo *proposta* ao fundador.
+PREFIXO_DE_REFAZER: Final = "refazer:"
+TITULO_DE_REFAZER: Final = "Refazer pedido"
+
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
-#: publico dele no `id`. O titulo e *proposta* ao fundador.
+#: publico dele no `id`. Titulo aprovado a 2026-12-24.
 PREFIXO_DE_RETOMAR: Final = "pagar:"
-TITULO_DE_RETOMAR: Final = "Retomar pagamento"
+TITULO_DE_RETOMAR: Final = "Ver como pagar"
+
+#: KAM-400. Os meios de pagamento, pela ordem do COM (`services/com/src/meios/index.ts`), com o
+#: titulo de cada um, aprovados a 2026-12-24.
+TITULO_DO_MEIO: Final = {
+    "transferencia": "Transferência",
+    "multicaixa_express": "Multicaixa Express",
+    "numerario_loja": "Numerário na loja",
+    "numerario_entrega": "Numerário na entrega",
+}
+MEIOS_DE_PAGAMENTO: Final = tuple(TITULO_DO_MEIO)
+#: O meio com que se fecha um carrinho: `meio:{meio}:{cart_id}`. **Cria a encomenda**, como o
+#: `confirm:`, e por isso so vale tocado.
+PREFIXO_DO_MEIO: Final = "meio:"
+#: O meio de um pedido ja registado: `forma:{numero_publico}` pergunta, e
+#: `forma:{meio}:{numero_publico}` muda-o.
+PREFIXO_DA_FORMA: Final = "forma:"
+TITULO_DA_FORMA: Final = "Mudar pagamento"
+
+#: KAM-406. O que o cliente escolhe num artigo em falta: `falta:{saida}:{falta_id}`. As saidas sao
+#: as do COM (`services/com/src/preparacao/contrato.ts`), e so valem tocadas. *Proposta*.
+PREFIXO_DA_FALTA: Final = "falta:"
+TITULO_DA_SAIDA: Final = {
+    "seguir_sem_ele": "Seguir sem ele",
+    "pedir_reembolso": "Pedir reembolso",
+}
+
+
+#: KAM-394. As respostas as perguntas sobre os dados do cliente. O id nunca leva o valor.
+#: Titulos *proposta* ao fundador.
+PREFIXO_DOS_DADOS: Final = "dados:"
+BOTAO_ESTE_NUMERO: Final = "dados:numero:whatsapp"
+BOTAO_OUTRO_NUMERO: Final = "dados:numero:outro"
+PREFIXO_DE_SALTAR: Final = "dados:saltar:"
+BOTAO_APAGAR_DADOS: Final = "dados:apagar:sim"
+BOTAO_NAO_APAGAR_DADOS: Final = "dados:apagar:nao"
+
+
+def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | None:
+    """`(meio, referencia)` de um `{prefixo}{meio}:{referencia}` nosso, ou `None`."""
+    if not identificador.startswith(prefixo):
+        return None
+    meio, _, referencia = identificador[len(prefixo) :].partition(":")
+    return (meio, referencia) if meio in MEIOS_DE_PAGAMENTO and referencia else None
+
 
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
@@ -230,8 +307,30 @@ def titulo_do_botao(identificador: str) -> str:
         return TITULO_DE_TIRAR
     if identificador.startswith(PREFIXO_DE_MANTER) and len(identificador) > len(PREFIXO_DE_MANTER):
         return TITULO_DE_MANTER
+    if identificador.startswith(PREFIXO_DE_RETOMAR_CARRINHO) and len(identificador) > len(
+        PREFIXO_DE_RETOMAR_CARRINHO
+    ):
+        return TITULO_DE_VER_O_CARRINHO
+    if identificador.startswith(PREFIXO_DE_ABRIR) and len(identificador) > len(PREFIXO_DE_ABRIR):
+        return TITULO_DE_VER_O_CARRINHO
+    if identificador.startswith(PREFIXO_DE_LARGAR) and len(identificador) > len(PREFIXO_DE_LARGAR):
+        return TITULO_DE_LARGAR
     if identificador.startswith(PREFIXO_DE_RETOMAR) and len(identificador) > len(PREFIXO_DE_RETOMAR):
         return TITULO_DE_RETOMAR
+    if identificador.startswith(PREFIXO_DE_REVER) and len(identificador) > len(PREFIXO_DE_REVER):
+        return TITULO_DE_REVER
+    if identificador.startswith(PREFIXO_DE_REFAZER) and len(identificador) > len(PREFIXO_DE_REFAZER):
+        return TITULO_DE_REFAZER
+    for prefixo in (PREFIXO_DO_MEIO, PREFIXO_DA_FORMA):
+        do_meio = meio_e_referencia(prefixo, identificador)
+        if do_meio is not None:
+            return TITULO_DO_MEIO[do_meio[0]]
+    if re.fullmatch(rf"{PREFIXO_DA_FORMA}[^:]+", identificador):
+        return TITULO_DA_FORMA
+    if identificador.startswith(PREFIXO_DA_FALTA):
+        saida = identificador[len(PREFIXO_DA_FALTA) :].partition(":")[0]
+        if saida in TITULO_DA_SAIDA:
+            return TITULO_DA_SAIDA[saida]
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A

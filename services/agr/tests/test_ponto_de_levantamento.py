@@ -14,6 +14,7 @@ from typing import Any
 from unittest import mock
 
 from kamba_agr.escolhas import aberta_de
+from kamba_agr.saida import titulo_do_botao
 from kamba_agr.tls import get_store_info, levantamento
 from kamba_agr.tls.catalogo import catalogo_do_piloto
 from kamba_agr.tls.com import RespostaDoCom
@@ -46,6 +47,7 @@ def ponto(id_: str, nome: str, endereco: str, **troca: Any) -> dict[str, Any]:
         "endereco": endereco,
         "contactoPublico": "+244999000397",
         "horario": list(SEMANA),
+        "diasMarcados": [],
         "preparacaoMin": 60,
         "activo": True,
         "versao": 1,
@@ -81,7 +83,7 @@ class ComDosPontos(ComDaLoja):
             return {"motivo": "ponto_em_falta", "pontos": activos}
         for p in activos:
             if pedido in (None, p["id"]):
-                campos = ("id", "nome", "endereco", "contactoPublico", "horario")
+                campos = ("id", "nome", "endereco", "contactoPublico", "horario", "diasMarcados")
                 return {**{c: p[c] for c in campos}, "prontoDesde": "2026-12-24T13:30:00.000Z"}
         return {"motivo": "ponto_indisponivel", "pontos": activos}
 
@@ -192,6 +194,15 @@ class TestUmPonto(ComPontos):
         self.com.pontos[0]["horario"] = ["10:00-16:00"] * 7
         self.toca(self.confirmar())
         self.assertIn("Horário: todos os dias das 10h00 às 16h00", self.texto)
+
+    def test_a_confirmacao_diz_o_dia_que_o_dono_acabou_de_fechar(self) -> None:
+        """KAM-474, o mesmo ramo com um dia marcado."""
+        self.diz("quero comprar uma camisa azul")
+        self.assertNotIn("Fechado", self.texto)
+        hoje = datetime.datetime.now(levantamento.LUANDA).date()
+        self.com.pontos[0]["diasMarcados"] = [f"{hoje}/{hoje}="]
+        self.toca(self.confirmar())
+        self.assertIn(f"\nFechado a {hoje.day} de ", self.texto)
 
     def test_sem_ler_o_ponto_a_confirmacao_sai_com_o_nome(self) -> None:
         """Ramo parcial: a encomenda existe, e o que nao se leu cala-se."""
@@ -362,9 +373,28 @@ class TestPrazo(ComPontos):
         self.com.sem_ler = 1
         self.diz("quero comprar uma camisa azul")
         self.assertIn(TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"], self.texto)
-        self.assertEqual(self.botoes, ("falar_com_humano",))
-        self.diz("ver carrinho")
+        ver, colega = self.botoes
+        self.assertEqual((titulo_do_botao(ver), colega), ("Ver o carrinho", "falar_com_humano"))
+        self.toca(ver)
         self.assertPergunta("qual_ponto")
+
+    def test_ver_o_carrinho_enquanto_a_leitura_falha_volta_a_oferecer_se(self) -> None:
+        self.com.sem_ler = 1
+        self.diz("quero comprar uma camisa azul")
+        self.com.sem_ler = 1
+        self.toca(self.botoes[0])
+        self.assertIn(TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"], self.texto)
+        self.diz("ver carrinho")  # escrito, continua a servir
+        self.assertPergunta("qual_ponto")
+
+    def test_ver_o_carrinho_ja_sem_carrinho_tem_resposta(self) -> None:
+        self.com.sem_ler = 1
+        self.diz("quero comprar uma camisa azul")
+        ver = self.botoes[0]
+        self.diz("cancelar")
+        self.toca(ver)
+        self.assertTrue(self.texto)
+        self.assertNotIn(ver, self.botoes)
 
     def test_na_confirmacao_repete_se_uma_vez_e_o_botao_volta(self) -> None:
         self.diz("quero comprar uma camisa azul")
@@ -461,11 +491,47 @@ class TestAsLinhas(unittest.TestCase):
     def test_o_dia_de_hoje_e_o_de_luanda(self) -> None:
         # 23h30 de sabado em UTC ja e domingo em Luanda.
         sabado = datetime.datetime(2026, 12, 26, 23, 30, tzinfo=datetime.timezone.utc)
-        self.assertEqual(levantamento.horario_de_hoje(SEMANA, sabado), "hoje fechado")
+        self.assertEqual(levantamento.horario_de_hoje({"horario": SEMANA}, sabado), "hoje fechado")
+
+    def test_hoje_e_o_dia_marcado_e_nao_o_da_semana(self) -> None:
+        marcados = ["2026-12-20/2026-12-22=", "2026-12-23/2026-12-23=08:00-12:00", "2026-12-24/2026-12-27="]
+        for hora, dito in (("2026-12-22T22:30", "hoje fechado"), ("2026-12-22T23:30", "hoje 08h00-12h00")):
+            with self.subTest(hora):
+                agora = datetime.datetime.fromisoformat(f"{hora}+00:00")
+                self.assertEqual(levantamento.horario_de_hoje({**TALATONA, "diasMarcados": marcados}, agora), dito)
+
+    def test_os_dias_marcados_que_ai_vem(self) -> None:
+        """Quarta, 23 de Dezembro: de hoje a 30."""
+        for marcados, dito in (
+            ([], None),
+            (["2026-12-25/2026-12-25="], "Fechado a 25 de Dezembro"),
+            (["2026-12-23/2026-12-23="], "Fechado a 23 de Dezembro"),
+            (["2026-12-30/2027-01-02="], "Fechado de 30 de Dezembro a 2 de Janeiro"),
+            (["2026-12-20/2026-12-26="], "Fechado até 26 de Dezembro"),
+            (["2026-12-24/2026-12-24=", "2026-12-25/2026-12-26="], "Fechado de 24 a 26 de Dezembro"),
+            (
+                ["2026-12-24/2026-12-24=08:00-12:00", "2026-12-25/2026-12-25=", "2026-12-27/2026-12-28=00:00-24:00"],
+                "A 24 de Dezembro das 08h00 às 12h00; fechado a 25 de Dezembro; de 27 a 28 de Dezembro a qualquer hora",
+            ),
+            (["2026-12-20/2026-12-22=", "2026-12-31/2027-01-01="], None),
+        ):
+            with self.subTest(dito):
+                self.assertEqual(levantamento.dias_diferentes({"diasMarcados": marcados}, QUARTA), dito)
+
+    def test_um_com_anterior_nao_manda_os_dias(self) -> None:
+        antigo = {c: v for c, v in TALATONA.items() if c != "diasMarcados"}
+        self.assertEqual(levantamento.linhas_do_ponto(antigo, QUARTA), levantamento.linhas_do_ponto(TALATONA, QUARTA))
+
+    def test_fechada_por_muito_tempo_sai_sem_previsao(self) -> None:
+        fechada = {**TALATONA, "diasMarcados": ["2026-12-23/2027-02-20="], "prontoDesde": None}
+        linhas = levantamento.linhas_do_ponto(fechada, QUARTA)
+        self.assertEqual(linhas[-1], "Fechado de 23 de Dezembro a 20 de Fevereiro")
 
 
 class TestOValidadorEAGuarda(unittest.TestCase):
-    LINHAS = levantamento.linhas_do_ponto({**TALATONA, "prontoDesde": None}, com_contacto=True)
+    LINHAS = levantamento.linhas_do_ponto(
+        {**TALATONA, "prontoDesde": None, "diasMarcados": ["2026-12-25/2026-12-25="]}, QUARTA, com_contacto=True
+    )
     FACTS = levantamento.factos_das_linhas(LINHAS, iter("abcdef").__next__, "")
 
     def test_a_linha_so_vale_inteira(self) -> None:
@@ -495,10 +561,10 @@ class TestOValidadorEAGuarda(unittest.TestCase):
 
 class TestInformacaoDaLoja(unittest.TestCase):
     LOJA = (("nome", "zona", "plus_code", "fuso_horario"), [("Casa Kianda", "Luanda", "6GCR2F", "Africa/Luanda")])
-    COLUNAS = ("nome", "endereco", "contacto_publico", "horario")
+    COLUNAS = ("nome", "endereco", "contacto_publico", "horario", "dias_marcados")
 
     def _linhas(self, *pontos: tuple[Any, ...]) -> list[str]:
-        ligacao = _Ligacao(outro=self.LOJA, pickup_points=(self.COLUNAS, list(pontos)))
+        ligacao = _Ligacao(outro=self.LOJA, pickup_points=(self.COLUNAS, [p if len(p) == 5 else (*p, []) for p in pontos]))
         ctx = ToolContext(
             tenant_id="11111111-1111-4111-8111-111111111111", channel_id="c1", contact_id="k1",
             conversation_id="v1", turn_id="t1", vertical="vendedor", run_id="r1", graph_version="1",
@@ -533,6 +599,23 @@ class TestInformacaoDaLoja(unittest.TestCase):
         linhas = self._linhas(*[(f"Ponto {n}" + "a" * 16, "R" * 120, "+244999000397", semana) for n in range(10)])
         self.assertLess(len("\n".join(linhas)), 3_000)
         self.assertEqual(sum(l.startswith("Horário: hoje ") for l in linhas), 10)
+
+    def test_quatro_pontos_com_tudo_diferente_cabem(self) -> None:
+        """KAM-474: o pior caso com a semana escrita, com um dia marcado diferente em cada dia."""
+        horas = [f"08:0{n}-12:30,14:00-18:00" for n in range(8)]
+        hoje = datetime.datetime.now(levantamento.LUANDA).date()
+        dias = [(hoje + datetime.timedelta(days=n)).isoformat() for n in range(8)]
+        marcados = [f"{d}/{d}={h}" for d, h in zip(dias, horas, strict=True)]
+        cheio = ("R" * 120, "+244999000397", horas[:7], marcados)
+        linhas = self._linhas(*[(f"Ponto {n}" + "a" * 16, *cheio) for n in range(4)])
+        self.assertLess(len("\n".join(linhas)), 3_100)
+        self.assertTrue(any(l.startswith("Horário: hoje ") for l in linhas))
+
+    def test_a_loja_diz_o_dia_marcado_que_le_da_base(self) -> None:
+        hoje = datetime.datetime.now(levantamento.LUANDA).date()
+        fechado = ("Loja", "Rua do Mercado", None, SEMANA, [f"{hoje}/{hoje}="])
+        self.assertIn(f"Fechado a {hoje.day} de {levantamento.MESES[hoje.month - 1]}", self._linhas(fechado))
+        self.assertEqual(self._linhas(*[fechado] * 10).count("Horário: hoje fechado"), 10)
 
     def test_sem_pontos_fica_o_que_havia(self) -> None:
         self.assertEqual(self._linhas(), [])

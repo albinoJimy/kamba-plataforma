@@ -708,9 +708,14 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         O KAM-460 subiu-o a 1.11.0 (o campo `cancelamento_pedido` e os seus dois avisos), com o
         aviso do KAM-461. O KAM-409 a 1.12.0 (o no `payment_resume` e o aviso
         `SEM_PEDIDOS_POR_CONCLUIR`). O KAM-397 a 1.13.0 (os quatro avisos do ponto de
-        levantamento), e o KAM-460 a 1.13.1 (a referencia a seguir ao «cancelar»).
+        levantamento), o KAM-460 a 1.13.1 (a referencia a seguir ao «cancelar») e o KAM-400 a
+        1.14.0 (os dois avisos do meio de pagamento). O KAM-393 a
+        1.15.0 (os tres avisos do carrinho guardado), e o KAM-471 a 1.15.1 (o toque
+        `cart:abrir:` e o prazo de pagamento terminado). O KAM-394 a 1.16.0 (a identificacao do cliente). O KAM-398 a 1.17.0
+        (os oito avisos do «Alterar» e do «Refazer pedido»), e o KAM-406 a 1.18.0 (o toque do
+        artigo em falta e a preparacao na consulta).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.13.1")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.18.0")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()
@@ -1057,7 +1062,7 @@ class TestCriterio2(unittest.TestCase):
         self.assertEqual(final["avisos"], (tabela.REFERENCIA_EM_FALTA,))
         self.assertEqual(len(saida.enviadas), 1)
         texto = saida.enviadas[0][0]
-        self.assertIn("referência do pedido", texto)
+        self.assertIn("número do pedido", texto)
         self.assertNotIn("catálogo", texto)
 
     def test_o_ciclo_do_menu_fecha_se_com_a_referencia(self) -> None:

@@ -29,11 +29,22 @@ export interface DefinicoesDoPainel {
   alterarDefinicao(tenantId: string, a: Actor, alteracao: AlteracaoDeDefinicao): Promise<Resposta<DefinicaoDaLoja>>;
 }
 
+/** Os interruptores de que uma definição pode depender. */
+type Flag =
+  | "KAMBA_LEMBRETES"
+  | "KAMBA_CARRINHO_GUARDADO"
+  | "KAMBA_LEMBRETE_DO_CARRINHO"
+  | "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+  | "KAMBA_REVISAO_DA_ENCOMENDA"
+  | "COM_PREPARACAO";
+
 interface Textos {
   readonly titulo: string;
   readonly ajuda: string;
   /** O nome de cada opção de uma `escolha`, pelo código. */
   readonly opcoes?: Readonly<Record<string, string>>;
+  /** As variáveis sem as quais a definição não tem efeito: até estarem ligadas, a página não a mostra. */
+  readonly flags?: readonly Flag[];
 }
 
 /** O que o dono lê de cada definição, pela chave. */
@@ -51,7 +62,141 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
       "Quando há dinheiro de um cliente para devolver, a página «Devoluções» avisa se passar este prazo. " +
       "É só um aviso para si: nada se devolve nem se fecha sozinho.",
   },
+  "lembretes.marcacao": {
+    titulo: "Lembrar as marcações aos clientes",
+    ajuda: "Com «Sim», o Assistente avisa o cliente antes da hora marcada. Com «Não», nenhum aviso sai.",
+    flags: ["KAMBA_LEMBRETES"],
+  },
+  "lembretes.marcacao_antecedencia_h": {
+    titulo: "Quanto tempo antes sai o lembrete",
+    ajuda:
+      "Conta para trás a partir da hora marcada. Vale para as marcações feitas depois de gravar: " +
+      "as que já existem mantêm a hora do lembrete que tinham.",
+    flags: ["KAMBA_LEMBRETES"],
+  },
+  "carrinho.guardar_dias": {
+    titulo: "Quantos dias se guarda o carrinho",
+    ajuda:
+      "O cliente que deixou artigos no carrinho e volta dentro deste prazo encontra-o, com os preços e o stock do dia. " +
+      "Vale para os carrinhos a que o cliente mexer depois de gravar.",
+    flags: ["KAMBA_CARRINHO_GUARDADO"],
+  },
+  "carrinho.lembrar": {
+    titulo: "Lembrar o carrinho aos clientes",
+    ajuda:
+      "Com «Sim», quem deixou artigos no carrinho recebe um só lembrete, entre as oito da manhã e as oito da noite " +
+      "e nas vinte e quatro horas depois da última mensagem dele. Com «Não», nenhum lembrete do carrinho sai.",
+    flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
+  },
+  "carrinho.lembrar_apos_min": {
+    titulo: "Quanto tempo depois sai o lembrete do carrinho",
+    ajuda: "Conta desde a última mensagem do cliente. Vale para os carrinhos a que o cliente mexer depois de gravar.",
+    flags: ["KAMBA_CARRINHO_GUARDADO", "KAMBA_LEMBRETE_DO_CARRINHO"],
+  },
+  "cliente.pedir_segundo_contacto": {
+    titulo: "Pedir um segundo contacto",
+    ajuda:
+      "Antes do primeiro pedido, o Assistente pergunta por outro número para a loja usar se não conseguir falar com o cliente. " +
+      "O cliente pode saltar a pergunta.",
+    flags: ["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+  },
+  "cliente.pedir_email": {
+    titulo: "Pedir o email",
+    ajuda: "Antes do primeiro pedido, o Assistente pergunta pelo email. O cliente pode saltar a pergunta.",
+    flags: ["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+  },
+  "cliente.pedir_observacoes": {
+    titulo: "Pedir observações para o pedido",
+    ajuda: "Em cada pedido, o Assistente pergunta se há alguma observação para a loja. O cliente pode saltar a pergunta.",
+    flags: ["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+  },
+  "cliente.exigir_nif": {
+    titulo: "Pedir o NIF para facturar",
+    ajuda:
+      "Com «Sim», o Assistente pede o NIF antes do primeiro pedido, e sem ele o pedido não fica registado: " +
+      "o cliente é encaminhado para a loja. Ligue só se precisa do NIF para facturar.",
+    flags: ["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+  },
+  // KAM-406: a preparação das encomendas.
+  "encomendas.conferencia": {
+    titulo: "Conferir a encomenda antes de a dar por pronta",
+    ajuda:
+      "Com «Sim», a encomenda passa por «Em conferência» antes de o cliente ser avisado de que está pronta. " +
+      "Com «Não», pode dá-la por pronta logo depois de a preparar.",
+    flags: ["COM_PREPARACAO"],
+  },
+  "encomendas.preparacao_prazo_h": {
+    titulo: "Prazo para preparar uma encomenda",
+    ajuda:
+      "Conta desde que a preparação começa. Se passar sem a encomenda ficar pronta, a página «Preparação» avisa. " +
+      "É só um aviso para si, e vale para as encomendas que começarem depois de gravar.",
+    flags: ["COM_PREPARACAO"],
+  },
+  "encomendas.falta_seguir": {
+    titulo: "Artigo em falta: o cliente pode seguir sem ele",
+    ajuda:
+      "Com «Sim», quando faltar um artigo numa encomenda paga, o cliente pode escolher receber o resto. " +
+      "A loja tem de lhe devolver o valor do que faltou, e a página «Preparação» lembra-o.",
+    flags: ["COM_PREPARACAO"],
+  },
+  "encomendas.falta_reembolso": {
+    titulo: "Artigo em falta: o cliente pode pedir o reembolso",
+    ajuda:
+      "Com «Sim», quando faltar um artigo numa encomenda paga, o cliente pode pedir o dinheiro de volta. " +
+      "É só um pedido: é a loja que o aceita, e que devolve o dinheiro.",
+    flags: ["COM_PREPARACAO"],
+  },
+  // KAM-400: só aparecem os meios que a plataforma oferece.
+  "pagamento.transferencia": {
+    titulo: "Receber por transferência bancária",
+    ajuda:
+      "O Assistente dá ao cliente os dados da sua conta, e a encomenda espera que confirme o pagamento. " +
+      "Pede a conta de recebimento com os dados bancários. Se desligar todos os meios de pagamento, o Assistente deixa de registar encomendas.",
+  },
+  "pagamento.multicaixa_express": {
+    titulo: "Receber por Multicaixa Express",
+    ajuda:
+      "O Assistente dá ao cliente uma referência para pagar, e o pagamento confirma-se sozinho. " +
+      "Pede a conta do facilitador de pagamentos ligada.",
+  },
+  "pagamento.numerario_loja": {
+    titulo: "Receber em dinheiro, na loja",
+    ajuda: "O cliente paga quando for à loja, e é a loja que confirma que recebeu. Pede uma conta de recebimento.",
+  },
+  "pagamento.numerario_entrega": {
+    titulo: "Receber em dinheiro, na entrega",
+    ajuda:
+      "O cliente paga a quem lhe leva a encomenda, e é a loja que confirma que recebeu. " +
+      "Só aparece nas encomendas para entregar. Pede uma conta de recebimento.",
+  },
+  "reserva.prazo_transferencia_min": prazoParaPagar(
+    "Prazo para pagar por transferência bancária",
+    "Quanto tempo o cliente tem para fazer a transferência.",
+  ),
+  "reserva.prazo_multicaixa_express_min": prazoParaPagar(
+    "Prazo para pagar por Multicaixa Express",
+    "Quanto tempo a referência de pagamento fica válida.",
+  ),
+  "reserva.prazo_numerario_loja_min": prazoParaPagar(
+    "Prazo para pagar em dinheiro, na loja",
+    "Quanto tempo o cliente tem para ir à loja pagar. Conte com as horas em que a loja está fechada.",
+  ),
+  "reserva.prazo_numerario_entrega_min": prazoParaPagar(
+    "Prazo para pagar em dinheiro, na entrega",
+    "Quanto tempo a loja tem para entregar a encomenda e receber.",
+  ),
 };
+
+/** KAM-398: o prazo para pagar, um por meio. O `COM` conta-o desde que a encomenda nasce. */
+function prazoParaPagar(titulo: string, ajuda: string): Textos {
+  return {
+    titulo,
+    ajuda:
+      `${ajuda} Enquanto o prazo corre, os artigos ficam reservados para esse cliente. ` +
+      "Vale para as encomendas feitas depois de gravar. Uma hora são 60 minutos, e um dia são 1440.",
+    flags: ["KAMBA_REVISAO_DA_ENCOMENDA"],
+  };
+}
 
 const SIM_OU_NAO: Readonly<Record<string, string>> = { sim: "Sim", nao: "Não" };
 
@@ -89,9 +234,25 @@ function formulario(d: Definicao, lida: DefinicaoDaLoja): string {
 }
 
 /** Os formulários, um por definição do catálogo, pela ordem dele. */
-export function corpoDasDefinicoes(itens: readonly DefinicaoDaLoja[], catalogo: readonly Definicao[] = CATALOGO): string {
+export function corpoDasDefinicoes(
+  itens: readonly DefinicaoDaLoja[],
+  catalogo: readonly Definicao[] = CATALOGO,
+  ambiente: Readonly<Record<string, string | undefined>> = process.env,
+): string {
   const lidas = new Map(itens.map((i) => [i.chave, i]));
+  const valores: Readonly<Record<Flag, string | undefined>> = {
+    KAMBA_LEMBRETES: ambiente["KAMBA_LEMBRETES"],
+    KAMBA_CARRINHO_GUARDADO: ambiente["KAMBA_CARRINHO_GUARDADO"],
+    KAMBA_LEMBRETE_DO_CARRINHO: ambiente["KAMBA_LEMBRETE_DO_CARRINHO"],
+    KAMBA_IDENTIFICACAO_DO_CLIENTE: ambiente["KAMBA_IDENTIFICACAO_DO_CLIENTE"],
+    KAMBA_REVISAO_DA_ENCOMENDA: ambiente["KAMBA_REVISAO_DA_ENCOMENDA"],
+    // As flags do COM ligam-se com «1».
+    COM_PREPARACAO: ambiente["COM_PREPARACAO"]?.trim() === "1" ? "ligada" : "",
+  };
+  const mostra = (d: Definicao): boolean =>
+    (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");
   return catalogo
+    .filter(mostra)
     .map((d) => {
       const lida = lidas.get(d.chave);
       // O COM ainda não a conhece (uma versão atrás): não se mostra um campo que não grava.
@@ -134,6 +295,9 @@ export const GUIAO_DAS_DEFINICOES = [
   "      return;",
   "    }",
   "    if (r.status === 401) { saida.textContent = 'A sessão terminou. Entre outra vez.'; return; }",
+  "    // KAM-400: um meio de pagamento só se liga com a conta dele.",
+  "    if (r.status === 404 && f.dataset.chave.indexOf('pagamento.') === 0) {",
+  "      saida.textContent = 'Falta a conta de recebimento deste meio. Fale connosco para a ligar.'; return; }",
   "    saida.textContent = 'Não foi possível gravar (' + (j.erro || r.status) + ').';",
   "  }",
   "  f.addEventListener('submit', function (ev) {",

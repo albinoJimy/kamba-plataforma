@@ -13,7 +13,7 @@ from typing import Any, Final
 
 from ... import metricas as metricas_mod
 from ...escolhas import LISTA, SAIDAS, TEXTO, Aberta, Pergunta
-from ...saida import PREFIXO_DE_MANTER
+from ...saida import PREFIXO_DE_MANTER, PREFIXO_DE_MUDAR
 from .apoio import Dependencias
 
 _DECLARADAS: Final = (
@@ -50,7 +50,15 @@ _DECLARADAS: Final = (
         "são os artigos do carrinho, de um a dez, com nomes que não cabem num botão",
         textos=("remover_qual",),
     ),
+    Pergunta(
+        "alterar_o_pedido",
+        LISTA,
+        "a lista cresce com o nome, a modalidade e a morada, e não muda de forma a cada uma",
+        textos=("alterar_o_que",),
+    ),
     Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
+    # Uma opcao so, que volta a ler os pontos: nao se pode seguir por ela sem o toque.
+    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler",)),
     Pergunta(
         "ponto",
         LISTA,
@@ -58,7 +66,34 @@ _DECLARADAS: Final = (
         "se perdeu o que o cliente tinha escolhido, e a troca é dele",
         textos=("qual_ponto", "ponto_indisponivel"),
     ),
+    Pergunta("meio", efeito=True, textos=("qual_meio",)),
+    Pergunta(
+        "mudar_de_meio",
+        efeito=True,
+        textos=("mudar_para", "indisponivel_no_pedido"),
+    ),
     Pergunta("confirmar", efeito=True),
+    # KAM-393. Escreve-a o COM, com botoes; aqui so se le o toque.
+    Pergunta("lembrete_do_carrinho"),
+    # KAM-394. Os dados do cliente. O nome e os outros valores sao texto livre.
+    Pergunta(
+        "numero_do_cliente",
+        efeito=True,
+        textos=("numero", "outro_numero", "numero_invalido", "numero_recusa"),
+    ),
+    Pergunta(
+        "dado_opcional",
+        efeito=True,
+        textos=(
+            "segundo_contacto",
+            "email",
+            "observacoes",
+            "segundo_contacto_invalido",
+            "email_invalido",
+            "observacoes_invalido",
+        ),
+    ),
+    Pergunta("apagar_dados", efeito=True, textos=("apagar",)),
     Pergunta("orcamento", efeito=True, textos=("MSG_ORCAMENTO_OFERTA",)),
     Pergunta("aceitar_orcamento", efeito=True),
     Pergunta("ver_mais"),
@@ -83,7 +118,13 @@ _DECLARADAS: Final = (
             "pagamento_indisponivel",
             "sem_pedidos",
             "sem_pontos",
-            "ponto_por_ler",
+            "sem_meios",
+            "nao_ha_outra",
+            "ja_nao_muda",
+            "por_mudar",
+            "nome_recusa",
+            "nif_recusa",
+            "por_apagar",
         ),
     ),
     Pergunta("menu"),
@@ -101,6 +142,10 @@ _DECLARADAS: Final = (
         textos=("qual_pagou", "um_de_cada_vez"),
     ),
     Pergunta("pedido_accoes", efeito=True),
+    # KAM-398. Tambem a escreve o aviso de que o pedido expirou (`eventos/handlers.py`).
+    Pergunta("refazer_pedido"),
+    # KAM-406. Sai do aviso da loja (`tls/preparacao.py`) e da consulta do pedido.
+    Pergunta("artigo_em_falta", efeito=True),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -113,6 +158,7 @@ _DECLARADAS: Final = (
             "vazio",
             "MSG_NAO_ENTENDI",
             "MSG_CANCELADO",
+            "so_havia_carrinho",
             "fica_como_esta",
             "MSG_DIGA_O_QUE_PROCURA",
             "CONTINUAR_A_COMPRAR",
@@ -120,14 +166,39 @@ _DECLARADAS: Final = (
             "TERMO_AMBIGUO",
             "TERMO_DESCONHECIDO",
             "compra_por_repetir",
+            "por_refazer",
         ),
     ),
     Pergunta("valor", TEXTO, "um preço em kwanzas é um número livre", textos=("MOEDA_ESTRANGEIRA",)),
     Pergunta(
         "referencia_do_pedido",
         TEXTO,
-        "a referência vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
+        "o número vem da mensagem do pedido; com a consulta ligada, escolhe-se numa lista",
         textos=("REFERENCIA_EM_FALTA", "PAGAMENTO_QUAL_PEDIDO", "pedido_nao_encontrado"),
+    ),
+    Pergunta(
+        "dados_do_cliente",
+        TEXTO,
+        "o nome e o NIF são de cada cliente, e não há opções a mostrar",
+        textos=(
+            "nome",
+            "nif",
+            "nome_invalido",
+            "nif_invalido",
+            "nome_duvida",
+            "duvida",
+            "falha",
+            "completos_sem_carrinho",
+            "outra_mensagem",
+            "observacoes_a_rever",
+        ),
+    ),
+    # KAM-398.
+    Pergunta(
+        "ver_os_pedidos",
+        TEXTO,
+        "a frase abre a lista dos pedidos, e o pedido de que se fala já não tem o que se escolher",
+        textos=("ja_refeito", "ainda_conta"),
     ),
     Pergunta("nota_de_voz", TEXTO, "pede-se outra vez o que a nota de voz dizia", textos=("MSG_REPETIR",)),
 )
@@ -145,7 +216,17 @@ _DO_ID: Final = {
     "cart:alterar:": "carrinho_alterar",
     "cart:remover:": "carrinho_remover",
     "cart:ver:": "tirar_ou_manter",
+    "cart:abrir:": "ver_o_carrinho",
+    "cart:rever:": "confirmar",
+    "cart:ponto:": "alterar_o_pedido",
     "ponto:": "ponto",
+    "meio:": "meio",
+    "forma:": "mudar_de_meio",
+    "cart:retomar:": "lembrete_do_carrinho",
+    "cart:largar:": "lembrete_do_carrinho",
+    "dados:numero:": "numero_do_cliente",
+    "dados:saltar:": "dado_opcional",
+    "dados:apagar:": "apagar_dados",
     "confirm:": "confirmar",
     "confirm:orc_": "orcamento",
     "cancelar": "confirmar",
@@ -155,6 +236,8 @@ _DO_ID: Final = {
     "enc:": "pedidos",
     "pago:": "pedido_pago",
     "pagar:": "pedido_accoes",
+    "refazer:": "refazer_pedido",
+    "falta:": "artigo_em_falta",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as
@@ -184,6 +267,8 @@ def pergunta_dos_ids(ids: Sequence[str]) -> str | None:
     if any(i.startswith(PREFIXO_DE_MANTER) for i in ids):
         return "tirar_ou_manter"  # o «Tirar» ao lado leva o id de uma linha da lista
     proprias = [i for i in ids if not i.startswith(SAIDAS)] or list(ids)
+    if proprias and proprias[0].startswith(PREFIXO_DE_MUDAR):
+        return "alterar_o_pedido"  # no resumo vem depois do «Confirmar» (KAM-398)
     return pergunta_do_id(proprias[0]) if proprias else None
 
 

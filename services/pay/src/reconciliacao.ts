@@ -19,7 +19,15 @@
 import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import type { TransaccaoDeTenant } from "./emissao.ts";
-import { ALERTA_FILA_ILEGIVEL, ALERTA_ORFAO, type Alertar, processarComRepeticao } from "./recepcao.ts";
+import type { MetricasDoPay } from "./metricas.ts";
+import {
+  ALERTA_FILA_ILEGIVEL,
+  ALERTA_ORFAO,
+  ALERTA_PAGO_DEPOIS_DE_ANULADA,
+  type Alertar,
+  pagouUmaAnulada,
+  processarComRepeticao,
+} from "./recepcao.ts";
 import { SQL_COBRANCA_POR_REFERENCIA } from "./sql.ts";
 
 const { proxypay } = pagamentos;
@@ -58,8 +66,16 @@ export type DependenciasDaReconciliacaoNaBase = {
   readonly transaccao: TransaccaoDeTenant;
   readonly fila: pagamentos.proxypay.FilaRps;
   readonly alertar: Alertar;
+  /** Os contadores do KAM-463. */
+  readonly metricas?: Pick<MetricasDoPay, "voltaFalhada" | "encontrado">;
   readonly agora?: () => number;
 };
+
+/**
+ * O registo de cada conta cuja volta falhou: `pay_reconciliacao_<motivo>`. Leva o
+ * `tenant_id`, que o *logger* aceita; o `account_id` ele deita fora.
+ */
+export const ALERTA_DA_VOLTA = "pay_reconciliacao";
 
 /**
  * O `Reconciliador` com as portas sobre a base, e a forma de conhecer as contas
@@ -120,13 +136,16 @@ export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): Re
       },
       processar: async (acct, evento, pagamento) => {
         const conta = daConta(acct.accountId);
-        await processarComRepeticao(
+        const r = await processarComRepeticao(
           deps.transaccao,
           conta.tenantId,
           { accountId: acct.accountId, provider: proxypay.ID_PROXYPAY_RPS, entidade: conta.entidade, posId: conta.posId },
           evento,
           pagamento,
         );
+        if (pagouUmaAnulada(r)) deps.alertar(ALERTA_PAGO_DEPOIS_DE_ANULADA, { account_id: acct.accountId });
+        // Escreveu: o aviso ainda não o tinha posto no *ledger*.
+        if (r.escritos.length > 0) deps.metricas?.encontrado(acct.accountId, evento.providerEventId);
       },
       alertarOrfao: async (accountId) => {
         deps.alertar(ALERTA_ORFAO, { account_id: accountId });
@@ -134,9 +153,38 @@ export function reconciliadorNaBase(deps: DependenciasDaReconciliacaoNaBase): Re
       alertarIlegivel: async (accountId, chave, motivo) => {
         deps.alertar(ALERTA_FILA_ILEGIVEL, { account_id: accountId, chave, motivo });
       },
+      aoTerminarVolta: (volta) => {
+        const falhadas: [string, string][] = [];
+        for (const accountId of volta?.falhas.keys() ?? []) falhadas.push([accountId, "conta_por_ler"]);
+        for (const [accountId, resultado] of volta?.resultados ?? []) {
+          const motivo = proxypay.motivoPorLimpar(resultado);
+          if (motivo !== null) falhadas.push([accountId, motivo]);
+        }
+        if (volta === undefined || falhadas.length > 0) deps.metricas?.voltaFalhada();
+        for (const [accountId, motivo] of falhadas) {
+          deps.alertar(`${ALERTA_DA_VOLTA}_${motivo}`, { tenant_id: conhecidas.get(accountId)?.tenantId });
+        }
+      },
       ...(deps.agora === undefined ? {} : { agora: deps.agora }),
     },
     contas,
   );
   return Object.assign(reconciliador, { conhecerLoja });
+}
+
+/**
+ * Uma volta fresca e **limpa** da fila de uma conta, para quem vai anular uma referência
+ * (KAM-400). A mesma regra da expiração: uma volta suja levanta (`ExpiracaoAdiada`), e
+ * sem o facilitador activo não há como saber se o cliente já pagou.
+ */
+export function reconciliarLimpa(
+  reconciliador: ReconciliadorNaBase | null,
+): (tenantId: string, accountId: string) => Promise<void> {
+  return async (tenantId, accountId) => {
+    if (reconciliador === null) throw new Error("o adaptador nao esta activo: o evento volta a fila");
+    const contas = await reconciliador.conhecerLoja(tenantId);
+    const conta = contas.find((c) => c.segredos.accountId === accountId);
+    if (conta === undefined) throw new Error("a conta da cobranca nao e da loja");
+    await proxypay.antesDeExpirar(reconciliador, conta.segredos, async () => false);
+  };
 }

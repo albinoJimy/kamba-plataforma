@@ -37,6 +37,7 @@
  * *log* ou uma captura não fica com um número que se marque.
  */
 
+import type { DadosDoCliente, LeitorDosDados, NumeroDeixado } from "../clientes/index.ts";
 import { eUuid, erro, exigirCtx, ok, type Ctx, type ResultadoFinal } from "../port/index.ts";
 
 /** Os estados em que o dono vê o contacto. *Proposta* (KAM-206). */
@@ -121,9 +122,25 @@ export const SQL_AUDITAR_CONTACTO = `
   )
 `;
 
+/**
+ * A linha de quem viu **um número inteiro** (KAM-394, decisão do fundador de 2026-12-24). Outra
+ * acção, para o registo distinguir quem viu a máscara de quem viu o número.
+ */
+export const ACCAO_DO_NUMERO = "order.contact_number_view";
+export const SQL_AUDITAR_NUMERO = `
+  SELECT platform.audit_append(
+    $1::uuid, 'owner', $2, 'order.contact_number_view', 'order', $3, NULL, sha256($4::bytea)
+  )
+`;
+
 /** O texto canónico do `payload_hash`. Exportado para o ensaio o reconstruir. */
-export function textoDaAuditoria(orderId: string, estado: string): string {
-  return [ACCAO_DO_CONTACTO, orderId, estado].join("\x1f");
+export function textoDaAuditoria(
+  orderId: string,
+  estado: string,
+  campos: readonly string[] = [],
+  accao: string = ACCAO_DO_CONTACTO,
+): string {
+  return [accao, orderId, estado, ...campos].join("\x1f");
 }
 
 /** A ligação da leitura do contacto: só o `query`, como a do `pg`. */
@@ -154,11 +171,13 @@ export interface EncomendaDoContacto {
   readonly contactId: string;
 }
 
-/** O que sai do COM: **nunca** o telefone em claro. */
+/** O que sai do COM: do telefone do WhatsApp, **nunca** mais do que a máscara. */
 export interface ContactoDaEncomenda {
   readonly orderId: string;
   /** `••• ••• 789`, ou `null` se não há telefone a mostrar. */
   readonly telefoneMascarado: string | null;
+  /** O que o cliente disse de si (KAM-394). Só com a flag; `null` se não disse nada. */
+  readonly dados?: DadosDoCliente | null;
 }
 
 /** O que a operação precisa que lhe dêem. */
@@ -167,6 +186,10 @@ export interface MontagemDoContacto {
   lerEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<EncomendaDoContacto>>;
   /** `null` sem a ligação do `kamba_identity`: a rota responde `UPSTREAM_DOWN`. */
   readonly contactos: LeitorDeContactos | null;
+  /** KAM-394: quem abre o nome, o NIF e o resto. Ausente com a flag desligada. */
+  readonly dados?: LeitorDosDados | null;
+  /** A ficha existe e não abriu: diz-se no registo, sem identificador nem valor. */
+  readonly falhouAFicha?: () => void;
   readonly agora: () => Date;
 }
 
@@ -187,11 +210,15 @@ export interface MontagemDoContacto {
  * diferente dizia ao dono, ou a quem tivesse a sessão dele, em que estado está
  * uma encomenda que ele não pode ver de outra forma — e dizia a quem tenta que
  * acertou num identificador.
+ *
+ * Com `ver`, um dos números que o cliente **deixou** (KAM-394) sai também inteiro, com uma linha
+ * de auditoria própria, escrita antes da decifra. O do WhatsApp nunca sai.
  */
 export async function contactoDaEncomenda(
   m: MontagemDoContacto,
   ctx: Ctx,
   orderId: string,
+  ver: NumeroDeixado | null = null,
 ): Promise<ResultadoFinal<ContactoDaEncomenda>> {
   const validado = exigirCtx(ctx);
   if (validado.actor.kind !== "dono") return erro("NOT_FOUND");
@@ -204,16 +231,37 @@ export async function contactoDaEncomenda(
   if (!contactoNecessario(encomenda.estado)) return erro("NOT_FOUND");
   if (m.contactos === null) return erro("UPSTREAM_DOWN");
 
-  const telefones = await m.contactos.telefones(validado.tenantId, encomenda.contactId, async (cliente) => {
-    await cliente.query(SQL_AUDITAR_CONTACTO, [
+  // Duas linhas de auditoria, uma por decifra: a do telefone, e a dos dados (KAM-394), que diz
+  // no resumo que campos se mostraram. Nenhuma leva um valor.
+  const auditar = async (
+    cliente: ClienteDoContacto,
+    campos: readonly string[] = [],
+    inteiro: NumeroDeixado | null = null,
+  ): Promise<void> => {
+    if (inteiro !== null) await auditar(cliente, campos);
+    const texto =
+      inteiro === null
+        ? textoDaAuditoria(encomenda.orderId, encomenda.estado, campos)
+        : textoDaAuditoria(encomenda.orderId, encomenda.estado, [inteiro], ACCAO_DO_NUMERO);
+    await cliente.query(inteiro === null ? SQL_AUDITAR_CONTACTO : SQL_AUDITAR_NUMERO, [
       validado.tenantId,
       validado.actor.id,
       encomenda.orderId,
       // Octetos e não texto: é o `bytea` que o `sha256` resume, e um texto
       // passava pela entrada `escape` do PostgreSQL, que lê as barras.
-      Buffer.from(textoDaAuditoria(encomenda.orderId, encomenda.estado), "utf8"),
+      Buffer.from(texto, "utf8"),
     ]);
-  });
+  };
+  const telefones = await m.contactos.telefones(validado.tenantId, encomenda.contactId, (c) => auditar(c));
   const telefone = telefones === null ? null : telefoneDaEncomenda(telefones, m.agora());
-  return ok({ orderId: encomenda.orderId, telefoneMascarado: telefone === null ? null : mascarar(telefone) });
+  const contacto = { orderId: encomenda.orderId, telefoneMascarado: telefone === null ? null : mascarar(telefone) };
+  if (m.dados === undefined || m.dados === null) return ok(contacto);
+  try {
+    return ok({ ...contacto, dados: await m.dados.dados(validado.tenantId, encomenda.contactId, encomenda.orderId, auditar, ver) });
+  } catch {
+    // Uma ficha que não abre não tira o telefone ao dono. A resposta vai sem `dados`, e o painel não
+    // diz que o cliente não os deu.
+    m.falhouAFicha?.();
+    return ok(contacto);
+  }
 }

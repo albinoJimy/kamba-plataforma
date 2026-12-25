@@ -33,6 +33,9 @@ ate a purga, igual a que o ZIP ja leva.
 
 * **O BSUID dos clientes.** E um identificador da Meta, e nao um dado do titular;
   o processo de lote nao o decifra (`soTelefones`).
+* **Os dados que os clientes deram** (`platform.contact_details`, KAM-394): o nome, o NIF e o
+  email de cada um. A loja ve-os no painel, encomenda a encomenda; por no pacote e decisao por
+  tomar (a confirmar por parecer), e o credor esta no ticket.
 * **O catalogo da Medusa**, quando nao ha fonte: o registo de produtos da opcao
   B da D3 nao existe (o KAM-042 deixou o `RegistoAdmin` sem cliente, e a D3 esta
   por ratificar). Com `fonte_do_catalogo`, entra; sem ela, o manifesto diz
@@ -40,7 +43,8 @@ ate a purga, igual a que o ZIP ja leva.
   catalogo sem produtos. **O que a plataforma guarda do catalogo sai sempre**
   (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU), as
   `zonas_de_entrega` (KAM-396), os `pontos_de_levantamento` (KAM-397),
-  as `devolucoes` e as `entradas_do_banco` (KAM-404) e os `aceites` (a prova de aceite do KAM-090).
+  as `devolucoes` e as `entradas_do_banco` (KAM-404), as `preparacoes` e os
+  `artigos_em_falta` (KAM-406) e os `aceites` (a prova de aceite do KAM-090).
 * **O texto das conversas**: esta base guarda de cada conversa o canal, o
   modo e as janelas, e nao o texto — o CHR nao o guarda, e as mensagens vivem
   no Chatwoot (o espelho do KAM-019). A coleccao `conversas` sai com os
@@ -101,10 +105,13 @@ from .contrato import (
 #: 1.4.0 (KAM-396): a coleccao `zonas_de_entrega`, e a taxa nas `encomendas`.
 #: 1.5.0 (KAM-397): a coleccao `pontos_de_levantamento`, e o ponto nas `encomendas`.
 #: 1.6.0 (KAM-404): as coleccoes `devolucoes` e `entradas_do_banco`.
+#: 1.7.0 (KAM-400): o meio de pagamento nas `encomendas`.
+#: 1.8.0 (KAM-474): os dias marcados nos `pontos_de_levantamento`.
+#: 1.9.0 (KAM-406): as coleccoes `preparacoes` e `artigos_em_falta`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.6.0"
+VERSAO_DO_MANIFESTO: Final = "1.9.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -154,7 +161,7 @@ COLECCOES: Final[Mapping[str, str]] = {
     "encomendas": """
       SELECT id, contact_id, numero_publico, estado, total_minor, currency,
              lines_snapshot, entrega_modo, entrega_zona_nome, entrega_minor,
-             levantamento_ponto_nome, paga_at, paga_via, entregue_at, deleted_at, criado_at
+             levantamento_ponto_nome, meio_pagamento, paga_at, paga_via, entregue_at, deleted_at, criado_at
         FROM platform.orders_mirror
        WHERE tenant_id = %s::uuid
        ORDER BY criado_at, id
@@ -196,7 +203,7 @@ COLECCOES: Final[Mapping[str, str]] = {
     """,
     # KAM-397: os pontos onde o cliente levanta, com os desligados.
     "pontos_de_levantamento": """
-      SELECT nome, endereco, contacto_publico, horario, preparacao_min, activo,
+      SELECT nome, endereco, contacto_publico, horario, dias_marcados, preparacao_min, activo,
              criado_at, atualizado_at
         FROM platform.pickup_points
        WHERE tenant_id = %s::uuid
@@ -218,6 +225,20 @@ COLECCOES: Final[Mapping[str, str]] = {
         FROM (SELECT * FROM platform.bank_entries WHERE tenant_id = %s::uuid) b
         LEFT JOIN platform.orders_mirror o ON o.tenant_id = b.tenant_id AND o.id = b.order_id
        ORDER BY b.data_movimento, b.criado_at, b.id
+    """,
+    # KAM-406: a preparacao de cada encomenda, passo a passo, e o que faltou.
+    "preparacoes": """
+      SELECT o.numero_publico, p.version, p.de, p.para, p.causa, p.criado_at
+        FROM (SELECT * FROM platform.order_preparation_log WHERE tenant_id = %s::uuid) p
+        LEFT JOIN platform.orders_mirror o ON o.tenant_id = p.tenant_id AND o.id = p.order_id
+       ORDER BY p.criado_at, p.order_id, p.version
+    """,
+    "artigos_em_falta": """
+      SELECT o.numero_publico, f.linhas, f.valor_minor, o.currency, f.resolucao, f.resolvida_at,
+             f.devolvida_at, f.criada_at
+        FROM (SELECT * FROM platform.order_missing_items WHERE tenant_id = %s::uuid) f
+        LEFT JOIN platform.orders_mirror o ON o.tenant_id = f.tenant_id AND o.id = f.order_id
+       ORDER BY f.criada_at, f.id
     """,
     # KAM-218: a prova de aceite do KAM-090 — cada documento aceite, a versao,
     # o `sha256` do texto e o `evidence_hash` que o `CHECK` da `0040` amarra ao

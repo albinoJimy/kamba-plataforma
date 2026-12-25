@@ -70,14 +70,18 @@ export const ROTAS_DO_PAINEL = [
   // KAM-396: a página das zonas de entrega, e a gravação de uma.
   "zonas",
   "zona_gravar",
-  // KAM-397: o mesmo, com os pontos de levantamento.
+  // KAM-397: o mesmo, com os pontos de levantamento. O último marca dias (KAM-474).
   "pontos",
   "ponto_gravar",
+  "ponto_dias",
   // KAM-404: a página das devoluções, o modelo do extracto, uma acção e o ficheiro.
   "devolucoes",
   "devolucoes_modelo",
   "devolucao_gravar",
   "extracto_carregar",
+  // KAM-406: a página da preparação das encomendas, e uma acção dela.
+  "preparacao",
+  "preparacao_gravar",
 ] as const;
 export type RotaDoPainel = (typeof ROTAS_DO_PAINEL)[number];
 

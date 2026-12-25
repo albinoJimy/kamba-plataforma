@@ -35,7 +35,7 @@ CAMISA, PERFUME, ARROZ = "SKU-1", "SKU 2/á", "SKU-3"
 #: O `turn_id` e o `wamid`: o mesmo e o turno repetido.
 O_MESMO = "wamid.HBgMMjQ0OTAwMDAwMDAwFQIAEhggO_MESMO"
 #: As opcoes que ficam atras do «Mudar carrinho».
-DE_MUDAR = ("Continuar a comprar", "Alterar quantidades", "Remover um artigo")
+DE_MUDAR = ("Continuar a comprar", "Alterar quantidades", "Tirar um artigo")
 SEM_UNIDADES = FRASE_DO_AVISO["OUT_OF_STOCK"]
 
 
@@ -122,12 +122,14 @@ class ComDaLoja(test_com.ComDeEnsaio):
 
 class ComVariasLinhas(unittest.TestCase):
     PORTAS: dict[str, Any] = {"varias_linhas": True, "jornada": True}
+    #: O duplo desta classe de ensaios; sem ele, o `ComDaLoja` deste modulo, que se pode trocar.
+    COM: type[ComDaLoja] | None = None
 
     def setUp(self) -> None:
         self.nova_conversa(_loja())
 
     def nova_conversa(self, produtos: list[Produto], **portas: Any) -> None:
-        self.com = ComDaLoja(produtos)
+        self.com = (self.COM or ComDaLoja)(produtos)
         self.conversa = Conversa(
             com=self.com,
             pesquisa=BackendDeEnsaio(catalogo=tuple(produtos)).search_catalog,
@@ -211,7 +213,7 @@ class TestJuntar(ComVariasLinhas):
         self.assertEqual(self.texto, TEXTOS_DO_CARRINHO["mudar_o_que"])
         self.assertEqual(
             list(self.lista.values()),
-            ["Continuar a comprar", "Alterar quantidades", "Remover um artigo",
+            ["Continuar a comprar", "Alterar quantidades", "Tirar um artigo",
              "Falar com um colega"],
         )
         self.assertEqual(self.linhas(final), {CAMISA: 1, PERFUME: 2, ARROZ: 1})
@@ -293,7 +295,7 @@ class TestJuntar(ComVariasLinhas):
         self.assertIn(TEXTOS_DO_CARRINHO["cheio"], self.texto)
         self.assertEqual(len(self.linhas(final)), MAXIMO_DE_LINHAS_DO_CARRINHO)
         self.assertIn("Confirmar", self.resumo())
-        self.toca(self.opcao("Remover um artigo"))
+        self.toca(self.opcao("Tirar um artigo"))
         self.assertEqual(len(self.lista), MAXIMO_DE_LINHAS_DO_CARRINHO)
 
     def test_a_soma_acima_do_maximo_por_linha_pergunta_e_guarda_o_carrinho(self) -> None:
@@ -372,7 +374,7 @@ class TestAlterarERemover(ComVariasLinhas):
 
     def test_remover_uma_linha(self) -> None:
         self.encher()
-        self.toca(self.opcao("Remover um artigo"))
+        self.toca(self.opcao("Tirar um artigo"))
         self.assertEqual(self.texto, TEXTOS_DO_CARRINHO["remover_qual"])
         final = self.toca(self.opcao("Perfume Rosa"))
         self.assertEqual(self.linhas(final), {CAMISA: 1, ARROZ: 1})
@@ -381,7 +383,7 @@ class TestAlterarERemover(ComVariasLinhas):
 
     def test_remover_a_ultima_esvazia_e_diz(self) -> None:
         self.diz("quero comprar uma camisa azul")
-        confirmar, remover = self.opcao("Confirmar"), self.opcao("Remover um artigo")
+        confirmar, remover = self.opcao("Confirmar"), self.opcao("Tirar um artigo")
         final = self.toca(remover)
         self.assertEqual(self.texto, TEXTOS_DO_CARRINHO["vazio"])
         self.assertIsNone(final["cart"])
@@ -510,8 +512,11 @@ class TestOsRamosDoCom(ComVariasLinhas):
         ))
         return SimpleNamespace(
             pontos=False,
+            meios=False,
+            revisao=False,
             tools=ToolLayer(catalogo, abrir_ligacao=self.conversa.ligacao.nova_vaga),
             relogio=self.conversa.relogio, ttl_do_carrinho_s=1_800, varias_linhas=True,
+            carrinhos_guardados=None,
             tools_permitidas=TOOLS_DO_VENDEDOR,
         )
 
@@ -573,7 +578,7 @@ class TestOPrecoEOsBotoesVelhos(ComVariasLinhas):
     def test_um_toque_depois_da_encomenda_nao_mexe_nela(self) -> None:
         self.encher()
         confirmar = self.opcao("Confirmar")
-        remover = self.opcao("Remover um artigo")
+        remover = self.opcao("Tirar um artigo")
         self.toca(confirmar)
         final = self.toca(remover)
         self.assertIn("STALE_CONFIRMATION", final["avisos"])
@@ -741,7 +746,7 @@ class TestOQueSeEscreve(ComVariasLinhas):
 
     def test_o_nome_responde_a_que_artigo(self) -> None:
         self.encher()
-        self.toca(self.opcao("Remover um artigo"))
+        self.toca(self.opcao("Tirar um artigo"))
         self.assertEqual(self.linhas(self.diz("o perfume")), {CAMISA: 1, ARROZ: 1})
         self.toca(self.opcao("Alterar quantidades"))
         self.assertIn(arestas.QUANTIDADE_EM_FALTA, self.diz("arroz")["avisos"])
@@ -870,7 +875,7 @@ class TestDepoisDaRecusa(ComVariasLinhas):
 
     def test_o_toque_repetido_nao_muda_duas_vezes(self) -> None:
         self.encher()
-        self.toca(self.opcao("Remover um artigo"))
+        self.toca(self.opcao("Tirar um artigo"))
         tirar = self.opcao("Camisa Azul")
         for _ in range(2):
             self.assertEqual(self.linhas(self.toca(tirar, wamid=O_MESMO)), {PERFUME: 2, ARROZ: 1})

@@ -18,6 +18,7 @@ from ...tls.erros import (
 )
 from ...tls.com import ENTREGA_DO_PILOTO
 from ...tls.levantamento import factos_das_linhas
+from ...tls.meios import MOTIVOS_DO_MEIO
 from .apoio import (
     Dependencias,
     MOTIVO_UPSTREAM,
@@ -28,8 +29,11 @@ from .apoio import (
     _invocar,
     chave_do_turno,
 )
-from .arestas import PONTO_POR_LER, STALE_CONFIRMATION
+from .arestas import MEIO_INDISPONIVEL, MEIO_POR_ESCOLHER, PONTO_POR_LER, STALE_CONFIRMATION
 from .carrinho import _o_carrinho_outra_vez
+from .identificacao import antes_da_encomenda, tratar
+from .meios import meios_do_carrinho, toque_no_meio
+from .textos import MEIO_POR_EXTENSO
 
 
 def confirm_gate(deps: Dependencias):
@@ -41,22 +45,40 @@ def confirm_gate(deps: Dependencias):
     """
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
+        dos_dados = await tratar(deps, estado)
+        if dos_dados is not None:
+            return dos_dados
         carrinho = estado.get("cart")
         botao = _botao_do_turno(estado)
         no_estagio = estado.get("stage") == "awaiting_confirm"
         # KAM-397: um carrinho sem ponto nao se confirma, e o botao dele nunca saiu. O que chega
         # aqui e o de um carrinho anterior: cai no ramo que o mostra outra vez, com a pergunta.
         sem_ponto = isinstance(carrinho, Mapping) and bool(carrinho.get("ponto_em_falta"))
+        # KAM-400: o toque no meio de pagamento confirma o carrinho que cita. Sem meio nenhum
+        # tambem nao se confirma, pela razao do ponto.
+        do_meio = toque_no_meio(deps, estado)
+        meios = meios_do_carrinho(deps, carrinho)
         cita_o_carrinho = (
             isinstance(carrinho, Mapping)
             and bool(carrinho.get("cart_id"))
-            and botao == f"{PREFIXO_DE_CONFIRMACAO}{carrinho['cart_id']}"
+            and (do_meio[1] if do_meio else botao.removeprefix(PREFIXO_DE_CONFIRMACAO))
+            == carrinho["cart_id"]
+            and (do_meio is not None or botao.startswith(PREFIXO_DE_CONFIRMACAO))
         )
         esta_valido = (
             isinstance(carrinho, Mapping)
             and float(carrinho.get("expira_at", 0)) > deps.relogio()
         )
-        if no_estagio and cita_o_carrinho and esta_valido and not sem_ponto:
+        if no_estagio and cita_o_carrinho and esta_valido and not sem_ponto and meios != ():
+            por_dizer = await antes_da_encomenda(deps, estado)
+            if por_dizer is not None:
+                return por_dizer
+            if do_meio is None and len(meios or ()) > 1:
+                # O prazo volta ao principio: quem esta a escolher ainda quer o carrinho.
+                return {
+                    "avisos": _avisos_com(estado, MEIO_POR_ESCOLHER),
+                    "cart": dict(carrinho, expira_at=deps.relogio() + deps.ttl_do_carrinho_s),
+                }
             return {}
         if cita_o_carrinho and carrinho.get("draft_gasto") == estado["turn_id"]:
             # KAM-283. **O mesmo turno, repetido**: o *job* volta a fila quando o
@@ -127,6 +149,12 @@ def create_order(deps: Dependencias):
             # Com a flag desligada a meio de um carrinho, o ponto larga-se, como no `propor_linhas`.
             "levantamento_ponto_id": carrinho.get("levantamento_ponto_id") if deps.pontos else None,
         }
+        do_meio = toque_no_meio(deps, estado)
+        meios = meios_do_carrinho(deps, carrinho) or ()
+        if do_meio is not None:
+            rascunho["meio_pagamento"] = do_meio[0]
+        elif len(meios) == 1:
+            rascunho["meio_pagamento"] = meios[0]  # KAM-400: o unico, que o resumo ja disse
         caida: list[Any] = []
 
         async def criar() -> Any:
@@ -156,6 +184,9 @@ def create_order(deps: Dependencias):
             # encomenda nao nasceu, e a proposta diz o que falta e pergunta outra vez.
             delta = await _o_carrinho_outra_vez(deps, estado)
             novo = delta.get("cart")
+            if resultado.error.motivo in MOTIVOS_DO_MEIO:
+                # KAM-400. O meio foi desligado entre a pergunta e o toque.
+                return dict(delta, avisos=(MEIO_INDISPONIVEL, *delta["avisos"]))
             if not novo or novo.get("ponto_em_falta"):
                 return delta
             # O ponto ja se le, ou ja nao se pede: o botao volta, e diz-se que nada se registou.
@@ -209,14 +240,36 @@ def create_order(deps: Dependencias):
             "stage": "awaiting_payment",
             # O `turn_id` que o gastou, e nao `True`: e por ele que o `confirm_gate`
             # distingue a repeticao do mesmo turno de um toque novo.
-            "cart": {**carrinho, "draft_gasto": estado["turn_id"]},
+            "cart": {
+                **carrinho,
+                "draft_gasto": estado["turn_id"],
+                # KAM-400: para o toque noutro meio da mesma pergunta mudar esta encomenda.
+                **({"encomenda_id": resultado.data.get("order_id")} if deps.meios else {}),
+            },
             # A marca do turno que cria: o `get_order_status` tambem devolve o
             # `order_id`, e uma pergunta pelo estado nao e um pedido registado.
-            "draft": {"dados": {**dict(resultado.data), "pedido_criado": True}},
+            "draft": {
+                "dados": {
+                    **dict(resultado.data),
+                    "pedido_criado": True,
+                    **_ficou_com(resultado.data, rascunho.get("meio_pagamento")),
+                }
+            },
             **_onde_se_levanta(resultado),
         }
 
     return no
+
+
+def _ficou_com(dados: Mapping[str, Any], pedido: str | None) -> dict[str, str]:
+    """O meio da encomenda, se nao e o deste toque (KAM-400).
+
+    A primeira tentativa criou-a e nao respondeu, e o cliente tocou entretanto noutro meio.
+    """
+    registado = dados.get("meio_pagamento")
+    if pedido is None or registado not in MEIO_POR_EXTENSO or registado == pedido:
+        return {}
+    return {"ficou_com": registado}
 
 
 def _onde_se_levanta(resultado: Any) -> dict[str, Any]:

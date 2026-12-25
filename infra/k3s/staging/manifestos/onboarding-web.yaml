@@ -62,6 +62,8 @@ items:
               env:
                 - name: "COM_PONTOS_DE_LEVANTAMENTO"
                   value: "1"
+                - name: "COM_PREPARACAO"
+                  value: "1"
                 - name: "COM_REEMBOLSOS_DO_DONO"
                   value: "1"
                 - name: "COM_STOCK_DO_DONO"
@@ -76,10 +78,18 @@ items:
                   value: "http://proxy-saida:3128"
                 - name: "KAMBA_AMBIENTE"
                   value: "staging"
+                - name: "KAMBA_CARRINHO_GUARDADO"
+                  value: "ligada"
                 - name: "KAMBA_DEFINICOES_DA_LOJA"
                   value: "ligada"
                 - name: "KAMBA_ENV"
                   value: "staging"
+                - name: "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+                  value: "ligada"
+                - name: "KAMBA_LEMBRETE_DO_CARRINHO"
+                  value: "ligada"
+                - name: "KAMBA_REVISAO_DA_ENCOMENDA"
+                  value: "ligada"
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NO_PROXY"
@@ -124,6 +134,13 @@ items:
                 - mountPath: "/run/base-preparada"
                   name: "base"
                   readOnly: true
+              startupProbe:
+                failureThreshold: 300
+                httpGet:
+                  path: "/healthz"
+                  port: 3003
+                periodSeconds: 3
+                timeoutSeconds: 10
           dnsPolicy: "None"
           enableServiceLinks: false
           securityContext:

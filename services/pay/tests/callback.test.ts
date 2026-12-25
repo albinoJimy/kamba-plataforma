@@ -13,6 +13,13 @@ import * as pagamentos from "@kamba/core-ts/pagamentos";
 
 import { ROTA_DO_CALLBACK, criarApp } from "../src/app.ts";
 import { emitirReferencia } from "../src/emissao.ts";
+import {
+  MARGEM_DO_AVISO_MS,
+  METRICA_AVISOS_RECUSADOS,
+  METRICA_RECUPERADOS,
+  METRICA_VOLTAS_FALHADAS,
+  MetricasDoPay,
+} from "../src/metricas.ts";
 import { reconciliadorNaBase } from "../src/reconciliacao.ts";
 import { ALERTA_CALLBACK_ILEGIVEL, ALERTA_FILA_ILEGIVEL, adaptadorDoHook, encaminhador, processarComRepeticao, type Lidos } from "../src/recepcao.ts";
 import type { ResultadoDoWorker } from "../src/worker.ts";
@@ -30,6 +37,9 @@ type Cena = {
   proximo(): Promise<ResultadoDoWorker | Error>;
   enviar(corpo: string, opcoes?: { assinatura?: string; token?: string }): Promise<Response>;
   referencia: string;
+  /** Os contadores do KAM-463, com o relógio na mão do ensaio. */
+  readonly metricas: MetricasDoPay;
+  avancar(ms: number): void;
 };
 
 let cena: Cena | undefined;
@@ -61,9 +71,11 @@ async function preparar(opcoes: { workerMorto?: boolean } = {}): Promise<Cena> {
     },
   };
   const lidos: Lidos = new WeakMap();
-  const alertar = (alerta: string): void => {
+  let agora = 0;
+  const metricas = new MetricasDoPay(() => agora);
+  const alertar = metricas.contarRecusas((alerta) => {
     alertas.push(alerta);
-  };
+  });
   const hooks: pagamentos.DependenciasDoHook = {
     inbox,
     resolverToken: async (token) =>
@@ -77,16 +89,21 @@ async function preparar(opcoes: { workerMorto?: boolean } = {}): Promise<Cena> {
     // O *worker* morto é o processo que reinicia entre o 2xx e a escrita.
     encaminhar: opcoes.workerMorto
       ? () => undefined
-      : encaminhador({ transaccao: m.base.transaccao, inbox, lidos, alertar, aoTerminar: (_r, r) => esperas.shift()?.(r) }),
+      : encaminhador({ transaccao: m.base.transaccao, inbox, lidos, alertar, aoTratarAviso: (c, id) => metricas.avisoTratado(c, id), aoTerminar: (_r, r) => esperas.shift()?.(r) }),
+    alertar,
     sha256: (corpo) => new Uint8Array(createHash("sha256").update(corpo).digest()),
     prazoDaVerificacao: 2_000,
   };
-  const app = criarApp(hooks);
+  const app = criarApp(hooks, undefined, metricas);
   return {
     m,
     entregas,
     alertas,
     referencia: emitida.referencia,
+    metricas,
+    avancar: (ms) => {
+      agora += ms;
+    },
     proximo: () => new Promise((resolver) => esperas.push(resolver)),
     async enviar(corpo, o = {}) {
       return app.request(`/hooks/pay/${proxypay.ID_PROXYPAY_RPS}/${o.token ?? TOKEN}`, {
@@ -258,6 +275,43 @@ describe("callback: G2-G7 pela porta do ledger", () => {
   });
 });
 
+describe("dinheiro numa cobranca anulada por uma mudanca de meio (KAM-400)", () => {
+  it("fica no ledger, a cobranca nao se move, e alerta: ninguem mais o via", async () => {
+    cena = await preparar();
+    const cobranca = [...cena.m.base.estado.cobrancas.values()][0];
+    assert.ok(cobranca !== undefined);
+    cobranca.estado = "cancelada";
+    const fim = cena.proximo();
+    await cena.enviar(pagar(cena, "700000015"));
+    const r = await fim;
+    assert.ok(!(r instanceof Error));
+    assert.deepEqual([r.veredicto.tipo, r.escritos], ["duplo", ["pagamento_recebido"]]);
+    assert.equal(cobranca.estado, "cancelada");
+    assert.ok(cena.alertas.includes("pay_pagamento_em_cobranca_anulada"));
+  });
+
+  it("tambem quando so a fila do facilitador o traz", async () => {
+    cena = await preparar({ workerMorto: true });
+    const cobranca = [...cena.m.base.estado.cobrancas.values()][0];
+    assert.ok(cobranca !== undefined);
+    cobranca.estado = "cancelada";
+    await cena.enviar(pagar(cena, "700000018"));
+    const alertas: string[] = [];
+    await reconciliadorNaBase({ lojas: async () => [TENANT], transaccao: cena.m.base.transaccao, fila: cena.m.rps, alertar: (a) => alertas.push(a) }).volta();
+    assert.deepEqual(alertas, ["pay_pagamento_em_cobranca_anulada"]);
+  });
+
+  it("um segundo pagamento de uma ja paga nao e este alerta", async () => {
+    cena = await preparar();
+    for (const id of ["700000016", "700000017"]) {
+      const fim = cena.proximo();
+      await cena.enviar(pagar(cena, id));
+      await fim;
+    }
+    assert.ok(!cena.alertas.includes("pay_pagamento_em_cobranca_anulada"));
+  });
+});
+
 describe("callback: o que o 2xx nao pode perder", () => {
   it("o processo morre entre o 2xx e a escrita: a fila do facilitador repoe, uma vez", async () => {
     cena = await preparar({ workerMorto: true });
@@ -347,6 +401,7 @@ describe("callback: o que o 2xx nao pode perder", () => {
     assert.equal(r.status, 200);
     assert.deepEqual(cena.entregas.map((e) => e.estado), ["erro"]);
     assert.ok(cena.alertas.includes(ALERTA_CALLBACK_ILEGIVEL));
+    assert.equal(cena.metricas.ler(METRICA_AVISOS_RECUSADOS), 0, "a assinatura estava certa: outro alerta nao e uma recusa");
     assert.equal(recebidos(cena), 0);
     // Na fila, o ilegivel alerta e fica; um pagamento legivel atras dele processa-se.
     pagar(cena, "700000031");
@@ -360,7 +415,7 @@ describe("callback: o que o 2xx nao pode perder", () => {
     const resultado = volta.resultados.get(CONTA);
     assert.equal(resultado?.ilegiveis, 1);
     assert.equal(resultado?.reconhecidos, 1);
-    assert.deepEqual(alertas, [ALERTA_FILA_ILEGIVEL]);
+    assert.deepEqual(alertas, [ALERTA_FILA_ILEGIVEL, "pay_reconciliacao_pagamento_ilegivel"]);
     assert.deepEqual(cena.m.servidor.fila(CHAVE), ["700000030"]);
   });
 });
@@ -375,5 +430,144 @@ describe("reconciliacao na base: o estado vem da base", () => {
     assert.ok(conta !== undefined);
     conta.estado = "credenciais_recebidas";
     assert.equal((await reconciliador().volta()).resultados.has(CONTA), false);
+  });
+});
+
+/** Os três contadores, pela ordem: recusados, voltas falhadas, recuperados. */
+const contadores = (c: Cena): number[] =>
+  [METRICA_AVISOS_RECUSADOS, METRICA_VOLTAS_FALHADAS, METRICA_RECUPERADOS].map((m) => c.metricas.ler(m));
+
+function reconciliar(
+  c: Cena,
+  o: { lojas?: () => Promise<readonly string[]>; fila?: pagamentos.proxypay.FilaRps; registo?: [string, unknown][] } = {},
+): ReturnType<ReturnType<typeof reconciliadorNaBase>["volta"]> {
+  return reconciliadorNaBase({
+    lojas: o.lojas ?? (async () => [TENANT]),
+    transaccao: c.m.base.transaccao,
+    fila: o.fila ?? c.m.rps,
+    alertar: (alerta, detalhe) => o.registo?.push([alerta, detalhe]),
+    metricas: c.metricas,
+  }).volta();
+}
+
+describe("contadores: o que falha entre o pagamento e a loja (KAM-463)", () => {
+  it("assinatura errada: 401, sobe um o dos recusados, e so esse", async () => {
+    cena = await preparar();
+    assert.deepEqual(contadores(cena), [0, 0, 0]);
+    const r = await cena.enviar(pagar(cena, "700000040"), { assinatura: "0".repeat(64) });
+    assert.equal(r.status, 401);
+    assert.deepEqual(contadores(cena), [1, 0, 0]);
+    assert.equal(recebidos(cena), 0);
+    assert.deepEqual(cena.m.base.eventos.filter((e) => e.startsWith("payment.") && e !== "payment.reference_issued"), []);
+  });
+
+  it("um token desconhecido e um aviso certo nao contam como recusa", async () => {
+    cena = await preparar();
+    await cena.enviar("{}", { token: "x".repeat(43) });
+    const fim = cena.proximo();
+    await cena.enviar(pagar(cena, "700000041"));
+    await fim;
+    assert.deepEqual(contadores(cena), [0, 0, 0]);
+  });
+
+  it("o aviso perdido: conta so depois da margem, uma vez", async () => {
+    cena = await preparar();
+    pagar(cena, "700000042");
+    await reconciliar(cena);
+    assert.equal(recebidos(cena), 1);
+    cena.avancar(MARGEM_DO_AVISO_MS - 1);
+    assert.deepEqual(contadores(cena), [0, 0, 0]);
+    cena.avancar(1);
+    assert.deepEqual(contadores(cena), [0, 0, 1]);
+    await reconciliar(cena);
+    cena.avancar(MARGEM_DO_AVISO_MS);
+    assert.deepEqual(contadores(cena), [0, 0, 1]);
+  });
+
+  it("o aviso que chega logo a seguir a volta nao conta: ele nao se perdeu", async () => {
+    cena = await preparar();
+    const corpo = pagar(cena, "700000043");
+    await reconciliar(cena);
+    const fim = cena.proximo();
+    await cena.enviar(corpo);
+    await fim;
+    cena.avancar(MARGEM_DO_AVISO_MS);
+    assert.deepEqual(contadores(cena), [0, 0, 0]);
+  });
+
+  it("o aviso que so chega passada a margem ja se contou, mesmo sem recolha pelo meio", async () => {
+    cena = await preparar();
+    const corpo = pagar(cena, "700000048");
+    await reconciliar(cena);
+    cena.avancar(MARGEM_DO_AVISO_MS);
+    const fim = cena.proximo();
+    await cena.enviar(corpo);
+    await fim;
+    assert.deepEqual(contadores(cena), [0, 0, 1]);
+  });
+
+  it("o aviso que ficou por escrever e a volta recuperou: conta", async () => {
+    cena = await preparar({ workerMorto: true });
+    await cena.enviar(pagar(cena, "700000044"));
+    await reconciliar(cena);
+    cena.avancar(MARGEM_DO_AVISO_MS);
+    assert.deepEqual(contadores(cena), [0, 0, 1]);
+  });
+
+  it("o aviso tratado primeiro, com o pagamento ainda na fila: a volta nao o conta", async () => {
+    cena = await preparar();
+    const fim = cena.proximo();
+    await cena.enviar(pagar(cena, "700000045"));
+    await fim;
+    await reconciliar(cena);
+    cena.avancar(MARGEM_DO_AVISO_MS);
+    assert.deepEqual(contadores(cena), [0, 0, 0]);
+  });
+
+  it("um orfao na fila nao e uma volta falhada nem um pagamento recuperado", async () => {
+    cena = await preparar();
+    pagar(cena, "700000046", { referencia: "999999999" });
+    await reconciliar(cena);
+    cena.avancar(MARGEM_DO_AVISO_MS);
+    assert.deepEqual(contadores(cena), [0, 0, 0]);
+  });
+
+  it("a conta que nao se le: a volta conta uma falha, e o registo leva a loja", async () => {
+    cena = await preparar();
+    const registo: [string, unknown][] = [];
+    const fila = { ...cena.m.rps, entradasPorReconhecer: async () => Promise.reject(new pagamentos.AuthError("chave revogada")) };
+    await reconciliar(cena, { fila: fila as unknown as pagamentos.proxypay.FilaRps, registo });
+    assert.deepEqual(contadores(cena), [0, 1, 0]);
+    assert.deepEqual(registo, [["pay_reconciliacao_conta_por_ler", { tenant_id: TENANT }]]);
+  });
+
+  it("as lojas que nao se leem: a volta levanta como dantes, e conta uma falha", async () => {
+    cena = await preparar();
+    await assert.rejects(reconciliar(cena, { lojas: async () => Promise.reject(new Error("base em baixo")) }), /base em baixo/);
+    assert.deepEqual(contadores(cena), [0, 1, 0]);
+  });
+
+  it("um pagamento lido que nao se escreveu: a volta nao foi limpa, e conta", async () => {
+    cena = await preparar();
+    pagar(cena, "700000047");
+    const registo: [string, unknown][] = [];
+    const base = cena.m.base;
+    const transaccao = base.transaccao;
+    const volta = reconciliadorNaBase({
+      lojas: async () => [TENANT],
+      transaccao: (tenant, trabalho) =>
+        transaccao(tenant, (bd) =>
+          trabalho({
+            query: (texto, valores) =>
+              texto === pagamentos.SQL_APPEND_PAYMENT_EVENT ? Promise.reject(new Error("base cheia")) : bd.query(texto, valores),
+          }),
+        ),
+      fila: cena.m.rps,
+      alertar: (alerta, detalhe) => registo.push([alerta, detalhe]),
+      metricas: cena.metricas,
+    }).volta();
+    assert.equal((await volta).falhas.size, 0);
+    assert.deepEqual(contadores(cena), [0, 1, 0]);
+    assert.deepEqual(registo, [["pay_reconciliacao_processamento_falhado", { tenant_id: TENANT }]]);
   });
 });

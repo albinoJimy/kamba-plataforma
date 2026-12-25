@@ -47,6 +47,7 @@ ligacoes. Uma falha aqui e um `return`, nunca um `uvicorn.run` a meio.
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -88,6 +89,7 @@ from .guardas.classificador import ClassificadorDeGuarda
 from .verticais.vendedor.arestas import VERSAO_DO_GRAFO as VERSAO_DO_VENDEDOR
 from .verticais.vendedor.apoio import TTL_DO_CARRINHO_S
 from .verticais.vendedor.classificador import ClassificadorDeEscolha, ClassificadorDeIntencao
+from .verticais.vendedor.identificacao import separar
 from .grafos import (
     PoliticaDoTurno,
     PortaDeGrafos,
@@ -104,7 +106,11 @@ from .orcamento.porta import PortaDeOrcamento
 from .eventos.encomenda import EncomendaPeloCom
 from .eventos.pela_resposta import NotificacaoPelaResposta
 from .mensagens import LeitorDeMensagens
+from .carrinhos_guardados import CarrinhosGuardados
+from .dados_do_cliente import DadosDoCliente
+from .encomenda_expirada import EncomendasExpiradas
 from .encomendas_abertas import EncomendasAbertas
+from .meios_da_encomenda import MeiosPeloCom
 from .opcoes_abertas import leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
@@ -135,6 +141,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
+from .tls.segunda_pessoa import PortaComSegundaPessoa
 from .tls.embeddings import consulta_vectorial
 from .tls.get_store_info import executar_com_pontos
 from .tls.idx import LIMIAR_DO_RRF, LigacaoVectorial, executores_do_idx
@@ -411,6 +418,15 @@ VARIAVEL_DA_PAGINACAO = "KAMBA_PAGINACAO_DO_VENDEDOR"
 #: ve so que o carrinho ficou como estava.
 VARIAVEL_DAS_VARIAS_LINHAS = "KAMBA_CARRINHO_DE_VARIAS_LINHAS"
 
+#: KAM-393. O carrinho guardado no COM, que o cliente encontra quando volta. So `ligada` a liga,
+#: so com a `VARIAVEL_DAS_VARIAS_LINHAS`, e **o COM sobe antes com a mesma**: sem ela as tres
+#: rotas respondem 501, e a conversa segue como se nao houvesse carrinho guardado.
+VARIAVEL_DO_CARRINHO_GUARDADO = "KAMBA_CARRINHO_GUARDADO"
+
+#: KAM-394. O Vendedor pede o nome e confirma o numero antes de criar a encomenda. A mesma
+#: variavel no COM, que guarda os dados. Desligada por omissao.
+VARIAVEL_DA_IDENTIFICACAO = "KAMBA_IDENTIFICACAO_DO_CLIENTE"
+
 #: KAM-458. O tradutor de escolhas do Vendedor: a resposta escrita volta a opcao que o cliente
 #: tem no ecra, a quantidade leva o `sku` no id, e o texto deixa de contradizer a lista. So
 #: `ligada` o liga, e so com a `VARIAVEL_DA_JORNADA`, que e quem mostra as listas.
@@ -425,6 +441,25 @@ VARIAVEL_DA_CONSULTA_DA_ENCOMENDA = "KAMBA_CONSULTA_DA_ENCOMENDA"
 #: ponto nenhum deixa de poder registar encomendas**, pelo que a loja configura-se antes, e os
 #: textos esperam pela aprovacao do fundador.
 VARIAVEL_DOS_PONTOS = "KAMBA_PONTOS_DE_LEVANTAMENTO"
+#: KAM-400. O cliente escolhe o meio de pagamento ao confirmar, pode muda-lo enquanto nao pagou, e
+#: o aviso de pago leva o pedido e o valor: so `ligada` o liga, com as mesmas flags do ponto.
+#: Desligada por omissao: **uma loja sem forma de pagamento activa deixa de registar
+#: encomendas**, e os textos esperam pela aprovacao do fundador.
+VARIAVEL_DOS_MEIOS = "KAMBA_MEIOS_DE_PAGAMENTO"
+
+#: KAM-401. O dono confirma o dinheiro recebido pelo numero do pedido e o valor, e o cliente que
+#: paga em numerario sabe ate quando: so `ligada` o liga, **com a mesma flag no `pay`**, que e
+#: quem expira as cobrancas. Desligada por omissao.
+VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
+#: KAM-398. O resumo final com as condicoes da loja, o «Alterar» e o «Refazer pedido»: so
+#: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
+#: prazo nao vem na proposta, e o resumo sai sem essa linha.
+VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
+
+#: KAM-433. Acima do limiar das duas pessoas, a segunda confirma pelo WhatsApp: so `ligada` o
+#: liga, **com a `COM_SEGUNDA_PESSOA` no `com`**, que recusa vender o que a loja nao consegue
+#: confirmar. Desligada por omissao.
+VARIAVEL_DA_SEGUNDA_PESSOA = "KAMBA_SEGUNDA_PESSOA"
 
 #: KAM-390. Um produto esgotado so aparece na pesquisa quando os disponiveis nao
 #: enchem a resposta, ou quando e o que casa melhor com a pergunta: so `ligada` a liga.
@@ -707,15 +742,14 @@ def main() -> int:
     aviso_quando_volta = os.environ.get(VARIAVEL_DO_AVISO_QUANDO_VOLTA, "") == "ligada"
 
     # KAM-397: so com o carrinho de varias linhas e o tradutor, que exige a jornada.
-    pontos = all(
-        flag == "ligada"
-        for flag in (
-            os.environ.get(VARIAVEL_DOS_PONTOS, ""),
-            os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, ""),
-            os.environ.get(VARIAVEL_DO_TRADUTOR, ""),
-            os.environ.get(VARIAVEL_DA_JORNADA, ""),
-        )
+    carrinho_com_escolhas = (
+        os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada"
+        and os.environ.get(VARIAVEL_DO_TRADUTOR, "") == "ligada"
+        and os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada"
     )
+    pontos = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_PONTOS, "") == "ligada"
+    meios = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_MEIOS, "") == "ligada"
+    revisao = carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_REVISAO, "") == "ligada"
 
     def aviso_ao_dono(motivo: str) -> None:
         # KAM-368, criterio 1: so o motivo, sem telefone nem texto.
@@ -737,7 +771,9 @@ def main() -> int:
             # `manual_declarar` da `0032`, a `owner_actions` e o aviso ao dono):
             # liga-se sempre, como o orcamento.
             **pagamento_manual.executores(
-                escolher_por_declarar=paguei_escolhe_o_pedido, aviso=aviso_ao_dono
+                escolher_por_declarar=paguei_escolhe_o_pedido,
+                com_prazo=os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada",
+                aviso=aviso_ao_dono,
             ),
             # KAM-119. As quatro do catalogo do dono: ver o `_executores_do_catalogo`.
             **_executores_do_catalogo(credencial_do_com, entrada_da_foto, ambiente, desligados),
@@ -1002,6 +1038,16 @@ def main() -> int:
     # `grafo_porta_por_ligar` mais abaixo) e decidem as regras. O *alias* e o
     # custo por turno sao decisoes do fundador (bloco do KAM-359).
     valor_da_flag = os.environ.get(VARIAVEL_DOS_CLASSIFICADORES, "")
+    dados_do_cliente = (
+        DadosDoCliente(
+            cliente_do_com,
+            abrir_ligacao=ligar_para_accoes,
+            aviso=lambda motivo: log.warn(outcome="dados_do_cliente", error_code=motivo),
+        )
+        if cliente_do_com is not None
+        and os.environ.get(VARIAVEL_DA_IDENTIFICACAO, "") == "ligada"
+        else None
+    )
     portas_do_vendedor = classificadores_do_vendedor(
         cliente_de_llm, classificadores_ligados(valor_da_flag)
     )
@@ -1137,8 +1183,12 @@ def main() -> int:
     )
     # A cobranca de uma encomenda: para o consumidor de eventos (KAM-284) e para o «Retomar
     # pagamento» do Vendedor (KAM-409).
+    numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
+    com_segunda_pessoa = os.environ.get(VARIAVEL_DA_SEGUNDA_PESSOA, "") == "ligada"
     encomendas_pelo_com = (
-        None if cliente_do_com is None else EncomendaPeloCom(cliente_do_com)
+        None
+        if cliente_do_com is None
+        else EncomendaPeloCom(cliente_do_com, numerario_com_prazo=numerario)
     )
     portas_do_grafo = {
         "tools": tools,
@@ -1193,6 +1243,7 @@ def main() -> int:
             aviso=lambda motivo: log.warn(outcome="frase_do_registo", error_code=motivo),
             entrega_quando_volta=aviso_quando_volta,
             aviso_ao_dono=aviso_ao_dono,
+            numerario=numerario,
         ),
         # O limiar do `retrieve` e o do pontuador que o `search_catalog` usa.
         # Ligado o indice real (KAM-061), e o `LIMIAR_DO_RRF` de `tls/idx.py`, e
@@ -1205,7 +1256,21 @@ def main() -> int:
         # KAM-356: a paginacao «ver mais», gate de latencia antes de ligar.
         "paginacao": os.environ.get(VARIAVEL_DA_PAGINACAO, "") == "ligada",
         "pontos": pontos,
+        "meios": meios,
+        "revisao": revisao,
+        "encomendas_expiradas": None
+        if cliente_do_com is None
+        else EncomendasExpiradas(cliente_do_com),
+        "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
+        "carrinhos_guardados": CarrinhosGuardados(
+            cliente_do_com,
+            aviso=lambda motivo: log.warn(outcome="carrinho_guardado", error_code=motivo),
+        )
+        if cliente_do_com is not None
+        and os.environ.get(VARIAVEL_DO_CARRINHO_GUARDADO, "") == "ligada"
+        else None,
+        "dados_do_cliente": dados_do_cliente,
         **portas_do_tradutor(
             cliente_de_llm,
             log,
@@ -1226,6 +1291,10 @@ def main() -> int:
         "encomenda_a_pagar": encomendas_pelo_com,
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
+    if com_segunda_pessoa:
+        portas_do_grafo["pagamentos_manuais"] = PortaComSegundaPessoa(
+            portas_do_grafo["pagamentos_manuais"]
+        )
     try:
         grafos_do_processo = compilar(
             verticais, portas_do_grafo, por_vertical={"vendedor": portas_do_vendedor}
@@ -1327,6 +1396,9 @@ def main() -> int:
         metricas=METRICAS,
         aviso=lambda onde, desfecho: log.warn(outcome=onde, error_code=desfecho),
         pagamento_depois_do_registo=pagamento_depois_do_registo,
+        meios=meios,
+        revisao=revisao,
+        hnd=portas_do_grafo["hnd"],
     )
 
     executor = ExecutorDeTurnos(
@@ -1350,6 +1422,9 @@ def main() -> int:
         # KAM-243: a foto de um turno do painel, lida pela mesma ligacao, com a
         # prova de que o contacto e o dono (achado 1 da revisao adversarial).
         ler_foto_do_painel=LeitorDeMensagens(ligar_para_mensagens).foto_do_painel,
+        separar_dados=None
+        if dados_do_cliente is None
+        else lambda guardado, turn_id, textos: separar(guardado, turn_id, textos, time.time()),
         # KAM-221, criterio 2: a mensagem de um cliente liberta as propostas
         # dele em `aguarda_janela`, pela mesma porta do envio.
         # KAM-368: e a mensagem do dono entrega os avisos de pagamento retidos.
@@ -1357,6 +1432,10 @@ def main() -> int:
             portas_do_grafo["orcamentos"].libertar,
             portas_do_grafo["pagamentos_manuais"].ao_dono_escrever,
         ),
+        # KAM-433: a segunda confirmacao de um pagamento nao entra no grafo do cliente.
+        segunda_pessoa=portas_do_grafo["pagamentos_manuais"].segunda_pessoa_escreveu
+        if com_segunda_pessoa
+        else None,
     )
     aplicacao = create_app(
         rotas_internas=[

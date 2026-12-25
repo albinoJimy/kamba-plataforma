@@ -399,6 +399,10 @@ POLITICA: Final[tuple[Classe, ...]] = (
         (
             _t("platform.orders_mirror", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.order_state_log", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-406: a preparacao, os passos dela e o que faltou, com o valor. Seguem a encomenda.
+            _t("platform.order_preparations", pendencia=_FISCAL_IMUTAVEL),
+            _t("platform.order_preparation_log", pendencia=_FISCAL_IMUTAVEL),
+            _t("platform.order_missing_items", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.order_intents", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.order_reconciliation_issues", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.stock_reservations", pendencia=_FISCAL_IMUTAVEL),
@@ -497,6 +501,9 @@ POLITICA: Final[tuple[Classe, ...]] = (
                 pendencia=_RELACAO + "; visto_at aos 90 dias pela purga do lote de T&S (KAM-208)",
             ),
             _t("platform.contact_deks", pendencia=_RELACAO),
+            # KAM-394 (revisao dos dados do cliente). O nome, o segundo contacto, o
+            # NIF, o email e as observacoes, cifrados com a DEK do contacto: saem com ele.
+            _t("platform.contact_details", pendencia=_RELACAO),
             _t("platform.conversations", pendencia=_RELACAO),
             _t("platform.owner_contacts", pendencia=_RELACAO),
             _t("platform.owner_notices", pendencia=_RELACAO),
@@ -604,6 +611,12 @@ POLITICA: Final[tuple[Classe, ...]] = (
             # convite esta em hash.
             _t("platform.waitlist_entry", pendencia=_RELACAO + "; sai com o caso de onboarding"),
             _t("servicos.bookings", pendencia=_RELACAO),
+            # KAM-438 (revisao da fila de lembretes). Vive com a marcacao que lembra
+            # e sai no encerramento. Sem texto e sem telefone.
+            _t("platform.reminders", pendencia=_RELACAO),
+            # KAM-393 (revisao dos carrinhos guardados). Os fechados ficam para as
+            # contagens (KAM-411 e KAM-412). Sem texto e sem telefone.
+            _t("platform.saved_carts", pendencia=_RELACAO),
         ),
         fonte="docs/tecnica/08 §7.1 e §11 (PME: relacao + fiscal)",
     ),

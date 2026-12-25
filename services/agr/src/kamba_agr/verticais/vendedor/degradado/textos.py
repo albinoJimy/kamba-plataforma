@@ -166,7 +166,7 @@ MSG_SEM_CATALOGO: Final = (
 #: aviso `REFERENCIA_EM_FALTA`, para que a mesma pergunta valha no modo normal.
 #: Fica aqui como o rotulo da intencao, e e o que o menu diz quando ja perguntou.
 MSG_PEDE_REFERENCIA: Final = (
-    "Diga-me a referência do pedido e eu consulto-o. Ou escolha outra opção."
+    "Diga-me o número do pedido e eu consulto-o. Ou escolha outra opção."
 )
 
 #: Os textos deste modulo, para o ensaio que os renderiza todos. **Derivado nao

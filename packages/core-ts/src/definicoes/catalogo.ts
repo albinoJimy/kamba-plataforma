@@ -12,7 +12,7 @@
  */
 
 /** A versão do catálogo, a do ficheiro da política. */
-export const VERSAO_DO_CATALOGO = "1.1.0";
+export const VERSAO_DO_CATALOGO = "1.3.0";
 
 /** O valor de uma definição: sim ou não, um inteiro, ou o código de uma opção. */
 export type ValorDaDefinicao = boolean | number | string;
@@ -54,8 +54,192 @@ export const PRAZO_DA_DEVOLUCAO = {
   maximo: 30,
 } as const satisfies Definicao;
 
+/** Se a loja lembra as marcações ao cliente (KAM-438). */
+export const LEMBRAR_MARCACOES = {
+  chave: "lembretes.marcacao",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+
+/** Quantas horas antes da marcação sai o lembrete (KAM-438). */
+export const ANTECEDENCIA_DO_LEMBRETE = {
+  chave: "lembretes.marcacao_antecedencia_h",
+  tipo: "inteiro",
+  unidade: "horas",
+  omissao: 24,
+  minimo: 2,
+  maximo: 72,
+} as const satisfies Definicao;
+
+/** Os meios por onde a loja recebe (KAM-400). O COM recusa activar um sem a conta dele. */
+export const PAGAMENTO_TRANSFERENCIA = {
+  chave: "pagamento.transferencia",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+export const PAGAMENTO_MULTICAIXA_EXPRESS = {
+  chave: "pagamento.multicaixa_express",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+export const PAGAMENTO_NUMERARIO_LOJA = {
+  chave: "pagamento.numerario_loja",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+export const PAGAMENTO_NUMERARIO_ENTREGA = {
+  chave: "pagamento.numerario_entrega",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
+/** Quantos dias se guarda o carrinho que o cliente deixou a meio (KAM-393). */
+export const CARRINHO_GUARDAR_DIAS = {
+  chave: "carrinho.guardar_dias",
+  tipo: "inteiro",
+  unidade: "dias",
+  omissao: 7,
+  minimo: 1,
+  maximo: 30,
+} as const satisfies Definicao;
+
+/** Se a loja lembra ao cliente o carrinho que ele deixou (KAM-393). */
+export const CARRINHO_LEMBRAR = {
+  chave: "carrinho.lembrar",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+
+/** Quantos minutos sem o cliente escrever até ao lembrete do carrinho (KAM-393). */
+export const CARRINHO_LEMBRAR_APOS = {
+  chave: "carrinho.lembrar_apos_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 120,
+  minimo: 60,
+  maximo: 720,
+} as const satisfies Definicao;
+
+/** Se o Assistente pede um segundo contacto antes da encomenda (KAM-394). */
+export const CLIENTE_SEGUNDO_CONTACTO = {
+  chave: "cliente.pedir_segundo_contacto",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
+/** Se o Assistente pede o email do cliente (KAM-394). */
+export const CLIENTE_EMAIL = {
+  chave: "cliente.pedir_email",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
+/** Se o Assistente pergunta por observações para o pedido (KAM-394). */
+export const CLIENTE_OBSERVACOES = {
+  chave: "cliente.pedir_observacoes",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
+/** Se a loja precisa do NIF para facturar: ligada, o cliente não o pode saltar (KAM-394). */
+export const CLIENTE_NIF = {
+  chave: "cliente.exigir_nif",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
+/**
+ * Quanto tempo a loja guarda o stock à espera do pagamento, por meio (KAM-398). Os limites
+ * são a decisão 9(a) do fundador: 30 minutos a 72 horas. A omissão são as 24 h de sempre.
+ */
+export const PRAZO_TRANSFERENCIA = {
+  chave: "reserva.prazo_transferencia_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 1440,
+  minimo: 30,
+  maximo: 4320,
+} as const satisfies Definicao;
+export const PRAZO_MULTICAIXA_EXPRESS = {
+  chave: "reserva.prazo_multicaixa_express_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 1440,
+  minimo: 30,
+  maximo: 4320,
+} as const satisfies Definicao;
+export const PRAZO_NUMERARIO_LOJA = {
+  chave: "reserva.prazo_numerario_loja_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 1440,
+  minimo: 30,
+  maximo: 4320,
+} as const satisfies Definicao;
+export const PRAZO_NUMERARIO_ENTREGA = {
+  chave: "reserva.prazo_numerario_entrega_min",
+  tipo: "inteiro",
+  unidade: "minutos",
+  omissao: 1440,
+  minimo: 30,
+  maximo: 4320,
+} as const satisfies Definicao;
+
+/** Se a loja confere a encomenda antes de a dar por pronta (KAM-406). */
+export const ENCOMENDAS_CONFERENCIA = {
+  chave: "encomendas.conferencia",
+  tipo: "booleano",
+  omissao: true,
+} as const satisfies Definicao;
+
+/** Quantas horas a loja dá a si própria para ter uma encomenda pronta (KAM-406). Passadas, o painel avisa. */
+export const ENCOMENDAS_PRAZO = {
+  chave: "encomendas.preparacao_prazo_h",
+  tipo: "inteiro",
+  unidade: "horas",
+  omissao: 24,
+  minimo: 1,
+  maximo: 168,
+} as const satisfies Definicao;
+
+/** O que se oferece ao cliente quando falta um artigo, além de um colega (KAM-406). */
+export const ENCOMENDAS_FALTA_SEGUIR = {
+  chave: "encomendas.falta_seguir",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+export const ENCOMENDAS_FALTA_REEMBOLSO = {
+  chave: "encomendas.falta_reembolso",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
-export const CATALOGO: readonly Definicao[] = [SILENCIO_DO_DONO, PRAZO_DA_DEVOLUCAO];
+export const CATALOGO: readonly Definicao[] = [
+  SILENCIO_DO_DONO,
+  PRAZO_DA_DEVOLUCAO,
+  LEMBRAR_MARCACOES,
+  ANTECEDENCIA_DO_LEMBRETE,
+  PAGAMENTO_TRANSFERENCIA,
+  PAGAMENTO_MULTICAIXA_EXPRESS,
+  PAGAMENTO_NUMERARIO_LOJA,
+  PAGAMENTO_NUMERARIO_ENTREGA,
+  CARRINHO_GUARDAR_DIAS,
+  CARRINHO_LEMBRAR,
+  CARRINHO_LEMBRAR_APOS,
+  CLIENTE_SEGUNDO_CONTACTO,
+  CLIENTE_EMAIL,
+  CLIENTE_OBSERVACOES,
+  CLIENTE_NIF,
+  PRAZO_TRANSFERENCIA,
+  PRAZO_MULTICAIXA_EXPRESS,
+  PRAZO_NUMERARIO_LOJA,
+  PRAZO_NUMERARIO_ENTREGA,
+  ENCOMENDAS_CONFERENCIA,
+  ENCOMENDAS_PRAZO,
+  ENCOMENDAS_FALTA_SEGUIR,
+  ENCOMENDAS_FALTA_REEMBOLSO,
+];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */
 export function definicaoDe(chave: string, catalogo: readonly Definicao[] = CATALOGO): Definicao | undefined {
