@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Any, Final
 
 from ...encomenda_expirada import EXPIRADA
@@ -13,6 +14,7 @@ from ...saida import (
     MODO_DE_ENTREGA,
     MODO_DE_LEVANTAMENTO,
     PREFIXO_DE_ABRIR,
+    PREFIXO_DE_COMPRAR,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_MANTER,
     PREFIXO_DE_MUDAR,
@@ -55,6 +57,7 @@ from .arestas import (
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
 from .encomendas import frase_do_estado
+from .ficha import linhas_da_ficha, perguntar_pelo_artigo, tocou_em, ver_detalhes
 from .identificacao import blocos_da_pergunta, notas_do_turno
 from .entrega import (
     BAIRRO,
@@ -160,7 +163,7 @@ def compose(deps: Dependencias):
         )
         # KAM-397: a morada, o horario e o contacto que as tools deste turno leram. Quando falta o
         # ponto, sao o detalhe das opcoes, e nao linhas.
-        linhas_da_loja = [f.fact_id for f in facts if f.kind == "store_line"]
+        linhas_da_loja = [f.fact_id for f in facts if f.kind == "store_line" and f.sku is None]
         # KAM-398: o subtotal, a taxa e as condicoes tem lugar proprio no resumo.
         valores, condicoes = (
             [i for i in linhas_da_loja if tem_o_total and i in (carrinho.get(parte) or ())]
@@ -210,6 +213,8 @@ def compose(deps: Dependencias):
                 frase = TEXTOS_DA_REVISAO["preco_do_refeito"]
             blocos.append({"type": "text", "text": frase or FRASE_DO_AVISO[aviso]})
 
+        if com_o_botao and deps.revisao and deps.dados_do_cliente is not None:
+            blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO["linha_do_nome"]})
         if varias is not None:
             if not so_a_pergunta:
                 blocos.extend(_linhas_do_carrinho(varias, ofertas, avisos, facts))
@@ -249,6 +254,7 @@ def compose(deps: Dependencias):
         # bloco, e a resposta sai so com texto.
         if len(ofertas) == 1 and ofertas[0].get("media_ref") and not tem_o_total:
             blocos.append({"type": "media", "sku": ofertas[0]["sku"]})
+        blocos.extend(linhas_da_ficha(estado, facts))
 
         if tem_o_total:
             if valores and (not so_a_pergunta or por_entregar in (BAIRRO, REFERENCIA)):
@@ -348,7 +354,10 @@ def compose(deps: Dependencias):
             blocos.append(
                 perguntar(
                     "orcamento",
-                    ids=(f"{PREFIXO_DE_CONFIRMACAO}{oferta['oferta']}",),
+                    ids=(
+                        f"{PREFIXO_DE_CONFIRMACAO}{oferta['oferta']}",
+                        *ver_detalhes(estado, ofertas[0]["sku"], facts),
+                    ),
                     saidas=(BOTAO_HUMANO,),
                 )
             )
@@ -365,6 +374,7 @@ def compose(deps: Dependencias):
                         facts,
                         blocos,
                         tem_o_total,
+                        estado=estado,
                         degradado=bool(estado.get("degradado")),
                     )
                 )
@@ -553,6 +563,7 @@ def _jornada(
     blocos: list[dict[str, Any]],
     tem_o_total: bool,
     *,
+    estado: Mapping[str, Any] = MappingProxyType({}),
     degradado: bool = False,
 ) -> dict[str, Any]:
     """KAM-358: guarda o artigo mostrado e propoe o passo seguinte.
@@ -578,6 +589,29 @@ def _jornada(
     com_stock = unico is not None and any(
         f.kind == "stock" and f.sku == unico["sku"] and (f.value or 0) > 0 for f in facts
     )
+    if (
+        deps.fichas is not None
+        and len(ofertas) == 1
+        and sku_cabe_no_id(ofertas[0]["sku"])
+        and not tem_o_total
+        and not _tem_accao(blocos)
+        # KAM-388: tocado o «Comprar», segue-se a lista de quantidades de sempre.
+        and not (com_stock and tocou_em(estado, PREFIXO_DE_COMPRAR))
+        # Um preco que nao se leu diz-se com um colega, e nao com estes botoes.
+        and not any(b["type"] == "text" and oferece_um_colega(b["text"]) for b in blocos)
+    ):
+        if unico is not None and not any(f.kind == "price" and f.sku == unico["sku"] for f in facts):
+            blocos.append(perguntar("colega", saidas=(BOTAO_HUMANO,)))
+            return delta
+        # Um stock que a loja confirma a mao nao traz *fact*, e compra-se na mesma.
+        esgotado = any(f.kind == "stock" and f.sku == ofertas[0]["sku"] and not f.value for f in facts)
+        compravel = unico is not None and not esgotado
+        if not (compravel and tocou_em(estado, PREFIXO_DE_COMPRAR)):
+            blocos.extend(perguntar_pelo_artigo(estado, ofertas[0], facts, compravel=compravel))
+        else:
+            # Sem o numero que ha, nao ha lista de quantidades: escreve-se.
+            blocos.append({"type": "text", "text": TEXTOS_DA_JORNADA["passo_seguinte"]})
+        return delta
     if com_stock and not tem_o_total and not _tem_accao(blocos):
         # KAM-458: com o `sku` no id, uma lista antiga nao compra o artigo mostrado depois.
         com_sku = deps.tradutor and sku_cabe_no_id(unico["sku"])

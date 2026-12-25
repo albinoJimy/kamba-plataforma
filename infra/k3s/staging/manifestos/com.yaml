@@ -65,6 +65,8 @@ items:
               env:
                 - name: "COM_DELIVERY_ENABLED"
                   value: "1"
+                - name: "COM_FICHA_DO_PRODUTO"
+                  value: "1"
                 - name: "COM_MEIOS_DE_PAGAMENTO"
                   value: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
                 - name: "COM_MORADA_DE_ENTREGA"

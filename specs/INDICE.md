@@ -12,7 +12,7 @@
 
 ## 1. Propósito
 
-Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **479 tickets atómicos (KAM-001 a KAM-479)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
+Este conjunto materializa o **backlog executável** da KAMBÁ para a **Fase 0 (Fundação / esqueleto andante)** e a **Fase 1 (Piloto)**. Decompõe o trabalho em **480 tickets atómicos (KAM-001 a KAM-480)** distribuídos por **11 epics** (KAM-111 a KAM-117 foram acrescentados na consolidação, e o KAM-128 a KAM-148, e o KAM-149 depois dela; todos pertencem aos epics indicados no §3.1), cada um com critérios de aceitação SMART, Definition of Done, testes requeridos e prompt de handoff para o **Claude Code (CLI)**.
 
 O que **não** está aqui: a Fase 2 (Clusters) e a Fase 3 (Escala). Esses epics (geo e logística, estafetas, analytics e Score, índice federado, AdsEngine, vitrine SEO, API pública, Fluxo B) só se escrevem quando o **Gate do Piloto (KAM-110)** for verde. Está declarado em §6.
 
@@ -51,7 +51,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 |------|-------|-------------|------|
 | EPIC-01 Fundações e Dados | KAM-001 – KAM-012, KAM-111, KAM-128 – KAM-148, KAM-150 – KAM-174, KAM-177, KAM-180 – KAM-183, KAM-185, KAM-194, KAM-213, KAM-229, KAM-258, KAM-305 – KAM-307, KAM-311 – KAM-317, KAM-320, KAM-326, KAM-335, KAM-336, KAM-345, KAM-347 – KAM-350, KAM-352, KAM-418, KAM-419, KAM-420, KAM-450 | 93 | 0–1 |
 | EPIC-02 Canais WhatsApp e Handoff | KAM-013 – KAM-024, KAM-115, KAM-235, KAM-325, KAM-327, KAM-329, KAM-333, KAM-337, KAM-343, KAM-346, KAM-351, KAM-353, KAM-354, KAM-360, KAM-369, KAM-372, KAM-376, KAM-377, KAM-378, KAM-379, KAM-441, KAM-443, KAM-447, KAM-462, KAM-466, KAM-473, KAM-476 | 38 | 0–1 |
-| EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375, KAM-383, KAM-384, KAM-387, KAM-409, KAM-416, KAM-426 – KAM-427, KAM-434, KAM-445, KAM-453, KAM-458, KAM-460 – KAM-461, KAM-471, KAM-475, KAM-477 – KAM-478 | 64 | 0–1 |
+| EPIC-03 Agent Runtime e Verticais | KAM-025 – KAM-040, KAM-114, KAM-184, KAM-186, KAM-214, KAM-247, KAM-250, KAM-275, KAM-283, KAM-284, KAM-287, KAM-290 – KAM-292, KAM-295, KAM-299, KAM-301, KAM-302, KAM-323, KAM-330, KAM-338, KAM-340, KAM-341, KAM-357, KAM-358, KAM-359, KAM-361, KAM-362, KAM-364, KAM-373, KAM-374, KAM-375, KAM-383, KAM-384, KAM-387, KAM-409, KAM-416, KAM-426 – KAM-427, KAM-434, KAM-445, KAM-453, KAM-458, KAM-460 – KAM-461, KAM-471, KAM-475, KAM-477 – KAM-478, KAM-480 | 65 | 0–1 |
 | EPIC-04 Core de Comércio | KAM-041 – KAM-051, KAM-176, KAM-178, KAM-179, KAM-202, KAM-204, KAM-279, KAM-282, KAM-324, KAM-331, KAM-334, KAM-381, KAM-382, KAM-388 – KAM-399, KAM-406 – KAM-408, KAM-417, KAM-431 – KAM-432, KAM-435 – KAM-436, KAM-438, KAM-440, KAM-451, KAM-452, KAM-454, KAM-472, KAM-474, KAM-479 | 51 | 0–1 |
 | EPIC-05 Pagamentos e Billing | KAM-052 – KAM-060, KAM-175, KAM-197, KAM-277, KAM-278, KAM-288, KAM-289, KAM-297, KAM-298, KAM-318, KAM-368, KAM-380, KAM-400 – KAM-405, KAM-433, KAM-439 | 28 | 0–1 |
 | EPIC-06 Índice e Pesquisa | KAM-061 – KAM-064, KAM-193, KAM-199, KAM-212, KAM-355, KAM-356, KAM-385, KAM-386, KAM-413, KAM-415 | 13 | 1 |
@@ -60,7 +60,7 @@ O backlog é a interface entre o conjunto técnico (`../docs/tecnica/`) e a exec
 | EPIC-09 Onboarding e Governação | KAM-086 – KAM-099, KAM-116, KAM-117, KAM-190 – KAM-192, KAM-195, KAM-196, KAM-198, KAM-200, KAM-201, KAM-203, KAM-206 – KAM-210, KAM-218 – KAM-219, KAM-225, KAM-233, KAM-236, KAM-239, KAM-240, KAM-248, KAM-253, KAM-254, KAM-304, KAM-332, KAM-339, KAM-410 – KAM-412, KAM-425, KAM-430, KAM-437, KAM-442, KAM-444 | 51 | 1 |
 | EPIC-10 Spikes, Validação e Gates | KAM-100 – KAM-110, KAM-414 | 12 | 0–1 |
 | EPIC-11 Módulos de Entrada | KAM-118 – KAM-127, KAM-211, KAM-215 – KAM-217, KAM-220 – KAM-224, KAM-226 – KAM-228, KAM-230 – KAM-232, KAM-234, KAM-237, KAM-238, KAM-241, KAM-243 – KAM-246, KAM-251, KAM-252, KAM-255, KAM-256, KAM-303 | 38 | 1 |
-| **TOTAL** | **KAM-001 – KAM-479** | **479** | — |
+| **TOTAL** | **KAM-001 – KAM-480** | **480** | — |
 
 ### 3.2 Fases
 
@@ -288,6 +288,7 @@ Itens com tempo de espera externo (arrancam na **semana 1**, em paralelo ao cód
 | KAM-475 | Um aviso ao cliente que nasce com a conversa entregue a uma pessoa ou em pausa deixa de se perder | fix | M | P1 | 1 | KAM-406 |
 | KAM-477 | Vários pedidos que expiram dão um só aviso ao cliente, e nenhum sai de noite | fix | S | P1 | 1 | KAM-475 |
 | KAM-478 | Um aviso a um cliente sem conversa fica à vista da loja, em vez de acabar na fila de mortos | fix | S | P2 | 1 | KAM-475 |
+| KAM-480 | Os textos aprovados a 25 de Dezembro ficam iguais no código | fix | S | P1 | 1 | KAM-471 |
 
 ### EPIC-04 — Core de Comércio
 

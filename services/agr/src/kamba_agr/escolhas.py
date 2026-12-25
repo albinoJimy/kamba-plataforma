@@ -36,10 +36,13 @@ from typing import Any, Final
 
 from .saida import (
     BAIRRO_OUTRO,
+    BOTAO_OUTRO_PRODUTO,
     MAXIMO_DE_BOTOES,
     MAXIMO_DO_TITULO,
+    PREFIXO_DE_COMPRAR,
     PREFIXO_DE_CONFIRMACAO,
     PREFIXO_DA_FALTA,
+    PREFIXO_DE_DETALHES,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_MAIS,
     PREFIXO_DE_PAGO,
@@ -221,6 +224,15 @@ _DEPOIS: Final = re.compile(
 _DETERMINANTE: Final = re.compile(
     r"^(?:o|a|os|as|esse|essa|este|esta|aquele|aquela)\s+(?=\S)"
 )
+#: KAM-388: como tambem se pedem os botoes de um artigo. So com o botao a vista.
+_TAMBEM_SE_DIZ: Final = {
+    PREFIXO_DE_DETALHES: frozenset(
+        ("detalhes", "mais detalhes", "ver os detalhes", "ver mais detalhes", "saber mais")
+    ),
+    BOTAO_OUTRO_PRODUTO: frozenset(
+        ("outro", "outra", "outra coisa", "outro artigo", "ver outro", "ver outro produto", "ver outro artigo")
+    ),
+}
 _ORDINAIS: Final = {
     raiz + fim: n
     for n, raiz in enumerate(
@@ -286,16 +298,20 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
     inteiros = [(o, _limpo(o.rotulo)) for o in elegiveis]
     nucleo = _DEPOIS.sub("", _DEPOIS.sub("", _ANTES.sub("", frase)))
     sem_det = _DETERMINANTE.sub("", nucleo)
-    for dito in dict.fromkeys((frase, nucleo, sem_det)):
+    # «quero outro produto»: o `_DEPOIS` tirava o «produto», que faz parte do botao.
+    for dito in dict.fromkeys((frase, _ANTES.sub("", frase), nucleo, sem_det)):
         iguais = tuple(
             o
             for o, rotulo in inteiros
             if dito == rotulo
             or (de_pedidos and dito == o.id.partition(":")[2].lower())
             # Um nome cortado ao tecto da linha casa pelo que se ve dele.
+            or any(o.id.startswith(p) and dito in ditos for p, ditos in _TAMBEM_SE_DIZ.items())
             or (o.rotulo.endswith("…") and len(rotulo) >= 8 and dito.startswith(rotulo))
         )
         if iguais:
+            if iguais[0].id.startswith((PREFIXO_DE_COMPRAR, BOTAO_OUTRO_PRODUTO)):
+                return iguais  # KAM-388: «quero comprar», com o botao a vista
             return () if _COMPRAR.search(frase) else iguais
     if not aberta.em_lista:
         return ()  # os botoes nao tem ordem a vista: «o primeiro» do resumo era o «Confirmar»

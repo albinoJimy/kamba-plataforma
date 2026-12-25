@@ -328,6 +328,8 @@ TESTES_OBRIGATORIOS = (
     # lacuna do criterio 6 — so provados contra a `BaseFalsa` —, e o setimo e o
     # instante que o `SQL_DESLIGAR_CANAL` escreve, que nenhum teste lia.
     "[bd] o passo não entra numa sincronização que já falhou",
+    # KAM-398: o nome do cliente so existe na mensagem que vai a Meta.
+    "KAM-398: o nome sai do cofre só para a Meta, e na base fica a marca; apagado, sai sem a linha",
     "[bd] concluir depois do prazo não concluí",
     "[bd] concluir sem os dois passos não concluí",
     "[bd] o alerta das 12 h é idempotente, e é o `alertado_em` que o faz",

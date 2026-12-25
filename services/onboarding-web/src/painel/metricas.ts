@@ -83,6 +83,8 @@ export const ROTAS_DO_PAINEL = [
   // KAM-406: a página da preparação das encomendas, e uma acção dela.
   "preparacao",
   "preparacao_gravar",
+  // KAM-388: a gravação da ficha de um produto.
+  "ficha_gravar",
   // KAM-433: a página da segunda pessoa, o código, o cancelamento e a retirada.
   "segunda_pessoa",
   "segunda_pessoa_pedir",

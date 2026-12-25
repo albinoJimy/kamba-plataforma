@@ -86,9 +86,7 @@ def saida_com(cliente, trecho, desde):
 
 
 def ate_ao_resumo(cliente):
-    r = escrever(cliente, "quero comprar carregador")
-    if ids_de(r, "qty:"):
-        r = tocar_no_id(cliente, ids_de(r, "qty:")[0], "list_reply")
+    r = pedir_o_carregador(cliente)
     exigir("o resumo", len(ids_de(r, "confirm:")) == 1, "nao chegou ao Confirmar", reply_id=r["id"])
     return r
 

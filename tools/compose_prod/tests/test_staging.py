@@ -116,6 +116,12 @@ class TestArranque(unittest.TestCase):
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_NUMERARIO") for n in ("agr", "pay")}
         self.assertEqual(flags, {"agr": "ligada", "pay": "ligada"})
 
+    def test_a_flag_da_ficha_do_produto_e_a_mesma_em_quem_a_le(self):
+        """KAM-388: o AGR sem o COM le uma rota que nao existe, e nunca mostra «Ver detalhes»."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_FICHA_DO_PRODUTO") for n in ("com", "onboarding-web")}
+        self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_FICHA_DO_PRODUTO"), "ligada")
+
     def test_a_dos_incompletos_liga_se_nos_dois_com_a_do_numerario(self):
         """KAM-403: so no `agr`, o silencio da loja nunca chega ao cliente; so no `pay`, chega um aviso mudo."""
         for servico in ("agr", "pay"):
@@ -228,7 +234,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 74)  # KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 75)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha; KAM-433: as quatro da segunda pessoa
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

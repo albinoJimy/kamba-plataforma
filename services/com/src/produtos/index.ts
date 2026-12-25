@@ -182,3 +182,16 @@ export {
   type RecusaAoAplicar,
   type RespostaDaImportacao,
 } from "./importacao.ts";
+
+export {
+  LIMITES_DA_FICHA,
+  arrumarFicha,
+  operacoesDaFicha,
+  type CampoDaFicha,
+  type Caracteristica,
+  type DesfechoDaFicha,
+  type FichaDoProduto,
+  type GravacaoDeFicha,
+  type OperacoesDaFicha,
+  type TextosDaFicha,
+} from "./ficha.ts";

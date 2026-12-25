@@ -28,9 +28,9 @@ from k3s_staging import valores
 #: Pela ordem em que correm: o `levantamento` deixa o ponto de que as compras precisam.
 GUIOES = (
     "levantamento", "dias_marcados", "entregas", "stock", "definicoes", "carrinho", "dados_do_cliente",
-    "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "preparacao", "avisos_guardados",
-    "segunda_pessoa", "revisao", "pontos_na_conversa", "reembolsos", "carrinho_guardado", "estado_da_venda",
-    "textos_da_compra",
+    "entrega_ao_domicilio", "cancelar", "consulta", "pagamento", "numerario", "incompletos", "preparacao",
+    "avisos_guardados", "segunda_pessoa", "revisao", "pontos_na_conversa", "ficha", "reembolsos", "carrinho_guardado",
+    "estado_da_venda", "textos_da_compra",
 )
 #: Os guioes que so `staging` responde, e porque.
 SO_EM_STAGING = {
@@ -49,7 +49,7 @@ SOSSEGO_AQUI = 2
 ESPERA_DO_JOB_AQUI = 60
 TEMPO_DE_UM_GUIAO = 300
 #: Para todos juntos. Um servico partido esgotava o limite da suite, e com ela o que as jornadas tinham dito.
-ORCAMENTO_S = 1200
+ORCAMENTO_S = 1500
 
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
