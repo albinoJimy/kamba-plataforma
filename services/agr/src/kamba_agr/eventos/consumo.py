@@ -1062,6 +1062,7 @@ class ConsumidorDeEventos:
             event_id=aviso.event_id,
             tipo=aviso.tipo,
             order_id=aviso.order_id,
+            comprovativo=self._comprovativo,
         )
 
     def _em_contexto(self, tenant_id: str, trabalho: Callable[[Any], Any]) -> Any:
@@ -1353,6 +1354,7 @@ class ConsumidorDeEventos:
                     event_id=envelope.id,
                     tipo=envelope.tipo,
                     order_id=guardados.pedido_do_evento(envelope),
+                    comprovativo=self._comprovativo,
                 )
             if accoes.dono_por is not None:
                 avisar_o_dono(_bd)

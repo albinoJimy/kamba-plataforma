@@ -43,6 +43,7 @@ from .entrega import ja_respondeu, toque_na_entrega
 from .guardado import botao_do_lembrete, retomar_no_classify
 from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
 from .leitura import (
+    DEIXAM_O_COMPROVATIVO,
     _COMPRA_DA_OFERTA,
     _separar_o_cancelamento,
     _texto_do_turno,
@@ -358,10 +359,11 @@ def classify(deps: Dependencias):
         if aceitou_o_colega(estado, texto):
             # KAM-341 (defeito 1): o «sim» a «Prefere falar com um colega da loja?».
             return {"intent": "humano", "handoff_motivo": MOTIVO_PEDIDO}
-        if deps.comprovativo and pede_o_comprovativo(texto):
-            # KAM-407: a consulta do pedido traz o botao do comprovativo.
-            return {"intent": "encomenda"}
         intencao = intencao_por_regras(texto)
+        if deps.comprovativo and intencao in DEIXAM_O_COMPROVATIVO and pede_o_comprovativo(texto):
+            # KAM-407: a consulta do pedido traz o botao do comprovativo. Um colega, uma compra ou uma
+            # pergunta sobre a loja na mesma mensagem vem primeiro.
+            return {"intent": "encomenda"}
         if intencao is None and deps.jornada and e_saudacao(texto):
             # KAM-358: a saudacao nao vai ao modelo. Sai pelo `safe_reply`
             # (aresta 17), que responde com as boas-vindas em vez do fora de ambito.

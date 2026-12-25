@@ -1118,6 +1118,9 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
         modelo = TEXTO_DO_PAGO_PRONTO if pronta else TEXTO_DO_PAGO_A_PREPARAR
     if encomenda.comprovativo is not None:
         # KAM-407. O pedido e o valor vem no comprovativo, ja conferido: da frase fica o que ele nao diz.
+        # Guardado, pode sair com o pedido ja a caminho ou entregue: ai so se diz que esta pago.
+        if encomenda.estado != "paga":
+            modelo = TEXTO_DO_PAGO_EM_NUMERARIO
         abertura, *_, estado = modelo.split("\n")
         return f"{abertura} {estado}\n\n{encomenda.comprovativo}"
     texto = modelo.format(

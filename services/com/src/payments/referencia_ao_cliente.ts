@@ -34,6 +34,9 @@
  * método e a hora, do que a encomenda guardou quando nasceu. Um produto apagado do catálogo
  * depois da compra continua com o nome que o cliente viu.
  *
+ * **O que se recebeu pode passar o total**: na conta manual, a loja escreve o valor e a sobra
+ * devolve-se (KAM-403). O `pago` soma o que ela confirmou, e nunca diz menos do que a cobrança.
+ *
  * ## Só o agente
  *
  * O único chamador é o consumidor de eventos do AGR. O dono tem o painel, e um
@@ -76,7 +79,11 @@ export const SQL_REFERENCIA_DA_ENCOMENDA = `
     LEFT JOIN platform.payment_accounts a
            ON a.tenant_id = c.tenant_id AND a.id = c.account_id
     LEFT JOIN LATERAL (
-      SELECT p.amount_minor, p.metodo
+      SELECT GREATEST(p.amount_minor, (
+               SELECT sum(m.valor_declarado_minor)::bigint
+                 FROM platform.manual_confirmations m
+                WHERE m.charge_id = p.id AND m.decisao IN ('parcial', 'confirma')
+             )) AS amount_minor, p.metodo
         FROM platform.payment_charges p
        WHERE p.tenant_id = o.tenant_id AND p.order_id = o.id AND p.estado = 'paga'
        ORDER BY p.tentativa DESC

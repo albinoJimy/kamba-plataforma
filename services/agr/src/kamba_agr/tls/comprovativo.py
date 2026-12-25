@@ -5,8 +5,8 @@ o mesmo no aviso de que esta paga (`eventos/handlers.py`) e a quem o volta a ped
 (`verticais/vendedor/encomendas.py`).
 
 **Nao e factura nem recibo, e di-lo.** «Recibo» e tambem um documento fiscal do Regime Juridico das
-Facturas (Decreto Presidencial n.º 71/25, art. 3.º), com mencoes obrigatorias proprias: por isso esta
-mensagem chama-se «comprovativo», e nao leva numeracao nem imposto. Se a ressalva chega, a confirmar
+Facturas (Decreto Presidencial n.º 71/25, art. 3.º; INDICIO, lido em reproducoes), com mencoes obrigatorias
+proprias: por isso esta mensagem chama-se «comprovativo», e nao leva numeracao nem imposto. Se a ressalva chega, a confirmar
 por parecer. Uma mensagem fiscal e a D7, fora daqui.
 
 **So existe com a `KAMBA_COMPROVATIVO_DA_VENDA` ligada**: sem ela a leitura do COM traz `None`.

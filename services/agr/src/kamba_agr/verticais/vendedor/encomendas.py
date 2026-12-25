@@ -99,6 +99,23 @@ async def ler_abertas(
     return tuple(sorted(abertas, key=lambda e: (e.estado != POR_PAGAR, prazo_terminado(e))))
 
 
+async def ultima_com_comprovativo(
+    deps: Dependencias, estado: Mapping[str, Any]
+) -> EncomendaAberta | None:
+    """KAM-407: a encomenda paga mais recente do contacto, tambem ja entregue. `None` se nao se leu."""
+    try:
+        lidas = await asyncio.to_thread(
+            deps.encomendas_abertas.ler,
+            tenant_id=str(estado["tenant_id"]),
+            contact_id=str(estado["contact_id"]),
+            turn_id=str(estado["turn_id"]),
+            com_concluidas=True,
+        )
+    except Exception:  # noqa: BLE001 — sem a leitura, a conversa pede o numero do pedido
+        return None
+    return next((e for e in lidas if e.estado in ESTADOS_COM_COMPROVATIVO), None)
+
+
 def prazo_terminado(encomenda: EncomendaAberta) -> bool:
     """Por pagar, com o prazo da cobranca ja passado: ja nao ha pagamento a oferecer (KAM-471)."""
     return encomenda.estado == POR_PAGAR and encomenda.cobranca_vencida
@@ -443,5 +460,6 @@ __all__ = [
     "rotulo_da_encomenda",
     "tem_comprovativo",
     "toque_da_encomenda",
+    "ultima_com_comprovativo",
     "uma",
 ]

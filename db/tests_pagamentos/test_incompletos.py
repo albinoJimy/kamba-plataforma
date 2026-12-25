@@ -65,6 +65,11 @@ class ComIncompletos(ComNumerario):
         )
         return tuple(self.cursor.fetchone())
 
+    def ler(self, consulta: ConsultaDoTypeScript, *valores: object) -> list[dict]:
+        self.cursor.execute(consulta.sql, consulta.args(self.tenant, *valores))
+        colunas = [c[0] for c in self.cursor.description]
+        return [dict(zip(colunas, linha)) for linha in self.cursor.fetchall()]
+
     def situacao(self, cobranca: str) -> tuple | None:
         self.cursor.execute(
             "SELECT situacao, recebido_minor, falta_minor FROM platform.cobranca_situacao(%s)", (cobranca,)
@@ -234,11 +239,16 @@ class TestAcimaDoTotal(ComIncompletos):
             self.avisos("order.refund_requested"),
             [{"order_id": self.encomenda, "motivo": "pagamento_duplicado", "valor_minor": PARTE, "currency": "AOA"}],
         )
+        # KAM-407: o cliente le quanto a loja recebeu, e nao o total.
+        [aviso] = self.ler(SQL_REFERENCIA, self.encomenda)
+        self.assertEqual((aviso["pago_minor"], aviso["total_minor"]), (VALOR + PARTE, VALOR))
 
     def test_a_sobra_conta_o_que_ja_se_recebeu(self) -> None:
         self.duas_vezes(self.cobranca, self.dono, PARTE)
         self.assertEqual(self.duas_vezes(self.cobranca, self.dono, VALOR)[:2], ("paga", "confirma"))
         self.assertEqual([a["valor_minor"] for a in self.avisos("order.refund_requested")], [PARTE])
+        [aviso] = self.ler(SQL_REFERENCIA, self.encomenda)
+        self.assertEqual(aviso["pago_minor"], VALOR + PARTE)
 
     def test_mais_do_dobro_e_sempre_engano(self) -> None:
         self.assertEqual(
@@ -461,11 +471,6 @@ class TestOPagamentoTardio(ComIncompletos):
 
 class TestOQueOComLe(ComIncompletos):
     """As quatro leituras do `com`, com o SQL dele e como `kamba_app`."""
-
-    def ler(self, consulta: ConsultaDoTypeScript, *valores: object) -> list[dict]:
-        self.cursor.execute(consulta.sql, consulta.args(self.tenant, *valores))
-        colunas = [c[0] for c in self.cursor.description]
-        return [dict(zip(colunas, linha)) for linha in self.cursor.fetchall()]
 
     def test_a_lista_o_aviso_e_a_mudanca_de_meio_dizem_a_mesma_coisa(self) -> None:
         self.duas_vezes(self.cobranca, self.dono, PARTE)

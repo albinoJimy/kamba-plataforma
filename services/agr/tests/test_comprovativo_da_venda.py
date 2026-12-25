@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import dataclasses
 import json
 import re
 import unittest
@@ -22,10 +23,12 @@ from kamba_agr import saida
 from kamba_agr.eventos import encomenda as enc
 from kamba_agr.eventos import handlers
 from kamba_agr.eventos.consumo import EntregaPorRepetir
+from kamba_agr.eventos.notificacao import NotificacaoIndisponivel
 from kamba_agr.tls import comprovativo
 from kamba_agr.tls.erros import NOT_FOUND, UPSTREAM_DOWN, ToolResult, falha
 from kamba_agr.verticais.vendedor import textos
 from kamba_agr.verticais.vendedor.leitura import pede_o_comprovativo
+from test_avisos_guardados import AVISOS, ComGuardados
 from test_consulta_da_encomenda import CONTACTO as DO_CLIENTE
 from test_consulta_da_encomenda import TENANT as DA_LOJA
 from test_consulta_da_encomenda import Conversa, aberta
@@ -221,7 +224,7 @@ class TestAoPassarAPaga(unittest.TestCase):
             ],
         )
 
-    def test_timeout_e_transitoria_repetem_pela_escada_e_depois_sai_um_so(self) -> None:
+    def test_timeout_sem_resposta_do_com_repete_pela_escada_e_depois_sai_um_so(self) -> None:
         with self.assertRaises(EntregaPorRepetir) as erro:
             self.entregar(EncomendaFixa(erro=enc.EncomendaSemResposta("com_indisponivel")))
         self.assertGreater(erro.exception.atraso_ms, 0)
@@ -229,11 +232,39 @@ class TestAoPassarAPaga(unittest.TestCase):
         self.assertEqual(self.entregar(EncomendaFixa(lida())), "aplicado")
         self.assertEqual(len(self.ditas), 1)
 
-    def test_parcial_e_concorrente_o_mesmo_evento_manda_um_so(self) -> None:
+    def test_concorrente_o_mesmo_evento_manda_um_so(self) -> None:
         encomendas = EncomendaFixa(lida())
         self.assertEqual(self.entregar(encomendas), "aplicado")
         self.assertEqual(self.entregar(encomendas), "duplicado")
         self.assertEqual(len(self.ditas), 1)
+        self.assertEqual(len({c["chave"] for c in self.outbound.chamadas}), 1)
+
+    def test_transitoria_o_envio_recusado_repete_e_a_mensagem_sai_uma_vez(self) -> None:
+        envio = self.outbound.notificar
+
+        def recusa(**_pedido):
+            raise NotificacaoIndisponivel("limite de taxa")
+
+        self.outbound.notificar = recusa
+        with self.assertRaises(EntregaPorRepetir):
+            self.entregar(EncomendaFixa(lida()))
+        self.outbound.notificar = envio
+        self.assertEqual(self.entregar(EncomendaFixa(lida())), "aplicado")
+        self.assertEqual(self.ditas, [f"{CONFIRMACAO}\n\n{ESPERADO}"])
+
+    def test_parcial_enviado_e_a_marca_a_falhar_repete_com_a_mesma_chave(self) -> None:
+        """A chave igual e o que faz a `agent_replies` nao inserir segunda mensagem."""
+        envio = self.outbound.notificar
+
+        def cai_depois_de_enviar(**pedido):
+            envio(**pedido)
+            raise NotificacaoIndisponivel("caiu depois de enviar")
+
+        self.outbound.notificar = cai_depois_de_enviar
+        with self.assertRaises(EntregaPorRepetir):
+            self.entregar(EncomendaFixa(lida()))
+        self.outbound.notificar = envio
+        self.assertEqual(self.entregar(EncomendaFixa(lida())), "aplicado")
         self.assertEqual(len({c["chave"] for c in self.outbound.chamadas}), 1)
 
     def test_permanente_fora_da_janela_fica_registado_que_nao_saiu_e_continua_na_consulta(self) -> None:
@@ -248,6 +279,35 @@ class TestAoPassarAPaga(unittest.TestCase):
         self.assertIn(ESPERADO, c.ecra)
 
 
+class TestGuardadoEnquantoUmColegaFala(ComGuardados):
+    """KAM-475: o aviso guardado sai na volta, e o que veio depois nao leva o comprovativo com ele."""
+
+    flags = {"comprovativo": True}
+
+    def setUp(self) -> None:
+        self.comecar(modo="humano")
+
+    def test_o_pronto_nao_cala_o_comprovativo(self) -> None:
+        self.aviso(envelope_de_paga(), lida())
+        self.aviso(AVISOS["pronto"][0], dataclasses.replace(AVISOS["pronto"][1], comprovativo=ESPERADO))
+        self.passa_a("bot")
+        self.assertEqual(len(self.textos), 2)
+        self.assertEqual(sum(t.endswith(ESPERADO) for t in self.textos), 1)
+        self.assertEqual(self.linhas, [("enviado", "conversa_voltou")] * 2)
+
+    def test_entregue_entretanto_sai_na_mesma_e_nao_diz_que_vai_preparar(self) -> None:
+        self.aviso(envelope_de_paga(), lida())
+        self.encomendas.resposta = lida(dict(resposta(), estado="entregue"))
+        self.passa_a("bot")
+        self.assertEqual(self.textos, [f"Recebemos o seu pagamento. O pedido está pago.\n\n{ESPERADO}"])
+
+    def test_reembolsado_entretanto_cala_se(self) -> None:
+        self.aviso(envelope_de_paga(), lida())
+        self.encomendas.resposta = lida(dict(resposta(), estado="reembolsada", comprovativo=None))
+        self.passa_a("bot")
+        self.assertEqual((self.textos, self.linhas), ([], [("calado", "ja_nao_e_verdade")]))
+
+
 class ToolsDosPedidos:
     """O `get_order_status` do contacto: devolve o id, como o COM."""
 
@@ -255,7 +315,7 @@ class ToolsDosPedidos:
         self.estados = estados
 
     async def invoke(self, _ctx, nome, argumentos, **_):
-        estado = self.estados.get(argumentos["order_id"])
+        estado = self.estados.get(argumentos.get("order_id"))
         if nome != "get_order_status" or estado is None:
             return falha(NOT_FOUND)
         if estado == "em_baixo":
@@ -322,6 +382,27 @@ class TestReenvioPelaConsulta(unittest.TestCase):
         frase = re.search(r"escreva «(.+)»", c.ecra)[1]
         self.assertEqual(c.diz(frase)["intent"], "humano")
 
+    def test_o_que_mais_se_pediu_na_mesma_mensagem_vem_primeiro(self) -> None:
+        for frase in (
+            "quero falar com um colega, preciso do recibo", "preciso de um recibo com NIF, quero falar com um colega",
+            "quero comprar 2 camisas e manda o recibo", "a que horas fecham? preciso do recibo",
+        ):
+            with self.subTest(frase=frase):
+                com, sem = conversa(PAGO).diz(frase), conversa(PAGO, comprovativo=False).diz(frase)
+                self.assertEqual(com["intent"], sem["intent"])
+                self.assertNotEqual(com["intent"], "encomenda")
+
+    def test_sem_nada_por_concluir_mostra_o_ultimo_que_se_pagou(self) -> None:
+        c = conversa()
+        fechadas = (aberta("K7Q2M9XB", "cancelada"), aberta(PAGO.numero_publico, "entregue"), aberta("K7Q2M9XC", "entregue"))
+        ler = c.encomendas.ler
+        c.encomendas.ler = lambda **p: fechadas if p.get("com_concluidas") else ler(**p)
+        c.diz("quero o comprovativo")
+        self.assertEqual(self.ids(c), [VER, COLEGA])
+        # Quem nao pede o comprovativo ouve o de sempre.
+        c.diz("como está o meu pedido?")
+        self.assertIn("nenhum pedido por concluir", c.ecra)
+
     def test_um_pedido_entregue_chega_se_a_ele_pelo_numero(self) -> None:
         c = conversa(estados={PAGO.numero_publico: "entregue"})
         c.diz(f"como está o pedido {PAGO.numero_publico}?")
@@ -375,12 +456,15 @@ class TestReenvioPelaConsulta(unittest.TestCase):
         for frase in (
             "quero o comprovativo", "Queria o meu recibo", "me manda o recibo", "envie-me o comprovativo por favor",
             "posso receber o comprovativo?", "preciso de um recibo", "segunda via do comprovativo",
-            "onde está o comprovativo?", "não recebi o comprovativo",
+            "onde está o comprovativo?", "não recebi o comprovativo", "Pode enviar-me o comprovativo?",
+            "podem mandar o recibo?", "quero os comprovativos", "Boa tarde, manda o recibo",
         ):
             self.assertTrue(pede_o_comprovativo(frase), frase)
         for frase in (
             "enviei o comprovativo", "já mandei o comprovativo", "posso enviar o comprovativo?",
             "vou mandar o comprovativo", "este é o comprovativo", "comprovativo", "quero um livro de recibos",
+            "o meu marido já envia o comprovativo", "não recebi o comprovativo do banco",
+            "quero comprovativo de residência", "não quero o comprovativo",
             "quero o recibo fiscal", "recebi o comprovativo", "quero a factura",
         ):
             self.assertFalse(pede_o_comprovativo(frase), frase)

@@ -9620,14 +9620,25 @@ MUTACOES = [
     #
     # Uma encomenda por pagar deixa de se ler, e a referencia nunca chega ao cliente.
     ("comprovativo: uma encomenda por pagar deixa de existir", COM_REFERENCIA,
-     "    LEFT JOIN LATERAL (\n      SELECT p.amount_minor, p.metodo\n",
-     "    JOIN LATERAL (\n      SELECT p.amount_minor, p.metodo\n",
+     "    LEFT JOIN LATERAL (\n      SELECT GREATEST(p.amount_minor, (\n",
+     "    JOIN LATERAL (\n      SELECT GREATEST(p.amount_minor, (\n",
      "tests_encomendas"),
     # Prova a compra com uma tentativa que falhou.
     ("comprovativo: a cobranca que falhou conta como paga", COM_REFERENCIA,
      "p.estado = 'paga'\n       ORDER BY p.tentativa DESC",
      "p.estado = 'falhada'\n       ORDER BY p.tentativa DESC",
      "tests_encomendas"),
+    # KAM-403: a loja recebeu mais do que o total, e o cliente lia so o total.
+    ("comprovativo: a parte recebida antes nao conta", COM_REFERENCIA,
+     "m.decisao IN ('parcial', 'confirma')", "m.decisao IN ('confirma')", "tests_pagamentos"),
+    # Quem pede um colega e fala no recibo fica sem o colega.
+    ("comprovativo: passa a frente de um colega e de uma compra", "services/agr/src/kamba_agr/verticais/vendedor/classificacao.py",
+     "deps.comprovativo and intencao in DEIXAM_O_COMPROVATIVO and", "deps.comprovativo and", AGR_UNIT),
+    # KAM-475: guardado, o «pronto para levantar» calava o aviso que levava o comprovativo.
+    ("comprovativo: o aviso seguinte cala-o", "services/agr/src/kamba_agr/eventos/guardados.py",
+     "    if comprovativo:\n        ficam.append", "    if False:\n        ficam.append", AGR_UNIT),
+    ("comprovativo: entregue entretanto, perde-se", "services/agr/src/kamba_agr/eventos/guardados.py",
+     "a valer.\n        estados = None\n", "a valer.\n        pass\n", AGR_UNIT),
     ("comprovativo: contas que nao batem saem na mesma", COMPROVATIVO_NO_AGR,
      "    if soma != total:\n", "    if soma > 2 * total:\n", AGR_UNIT),
     ("comprovativo: um controlo invisivel no nome troca a ordem do texto", COMPROVATIVO_NO_AGR,

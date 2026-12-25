@@ -30863,6 +30863,7 @@ entradas:
       - "ReferenciaDaEncomenda"
       - "lines_snapshot"
       - "totalMinor"
+      - "pago"
     variantes_literais: []
   - seccao: "3.123"
     conceito: "Estados com comprovativo"
