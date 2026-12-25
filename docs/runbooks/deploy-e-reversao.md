@@ -72,9 +72,12 @@ que com duas réplicas dá **uma réplica nova de cada vez e zero indisponíveis
 controlador sobe uma, espera pela sonda de prontidão (o `/healthz`), e só então manda
 `SIGTERM` a uma antiga, que tem o `terminationGracePeriodSeconds` (30 s) para esvaziar.
 Uma réplica nova que nunca fica pronta **nunca recebe tráfego**, e as antigas continuam a
-servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. A excepção é o
+servir. Os de uma réplica são `Recreate`: param, e voltam na imagem nova. Há duas excepções. Uma é o
 `com` (KAM-459, `SOBREPOEM` no `tools/k3s_staging/gerar.py`): sobe um novo antes de parar o
 antigo, que atende mais 10 s depois do `SIGTERM` (*proposta*) e acaba os pedidos a meio dentro dos mesmos 30 s.
+A outra é a entrada pública, o `proxy-tls` (KAM-490): o mesmo, com os 10 s num `preStop`, e o novo só fica pronto quando a rede
+dele já responde. Um `Caddyfile` que não carregue deixa o Pod novo em `CrashLoopBackOff` e o antigo a servir, e a reversão repõe o
+ficheiro das rotas antes dos Deployments.
 Um serviço cuja imagem, molde e valores não mudaram não é trocado: o Chatwoot e o LiteLLM só param
 quando a versão, a configuração ou os segredos deles mudam.
 Os serviços que respondem por HTTP têm também uma sonda só de arranque (KAM-469), de 3 em 3 s até à primeira
@@ -106,7 +109,7 @@ o `aplicar` pode ter corrido passos da base e tirado a marca `base-preparada`, o
 no registo dele). Mede da escrita dos
 serviços ao fim da reversão; o tecto é 300 s (*proposta*). Não repõe a base: as
 migrações são *expand*, e o que a reversão prova é que a versão anterior corre contra o
-esquema novo. Nem os `ConfigMap` dos moldes, que a release pode ter mudado: um molde
+esquema novo. Repõe o `ConfigMap` das rotas da entrada (KAM-490), mas não os dos moldes, que a release pode ter mudado: um molde
 novo que a versão anterior não saiba ler aparece como reposição que não fica pronta.
 
 **Medido no nó, a 2026-12-06.** O deploy da `main` (`ddde0ed2`): `implantado`, 28
@@ -488,3 +491,4 @@ Fora desse espaço, só `get` por `resourceNames`: o `ConfigMap`
 | 1.3 | Dezembro 2026 | O KAM-468 no §6.4: a reserva de `staging`, com prazo, entre quem mede e o *job* que instala, e como se instala uma correcção urgente | Equipa KAMBÁ |
 | 1.4 | Dezembro 2026 | O KAM-469 no §3.1: a sonda só de arranque dos serviços que respondem por HTTP, e o reinício que ela pode causar | Equipa KAMBÁ |
 | 1.5 | Dezembro 2026 | O KAM-470 no §6.4: o comando que corre as medições de um lote de seguida | Equipa KAMBÁ |
+| 1.6 | Dezembro 2026 | O KAM-490 no §3.1: a entrada pública troca-se sem parar, e a reversão repõe-lhe o ficheiro das rotas | Equipa KAMBÁ |

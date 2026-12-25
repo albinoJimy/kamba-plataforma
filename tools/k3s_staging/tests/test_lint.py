@@ -166,6 +166,10 @@ class TestPropriedades(unittest.TestCase):
             ),
             "o contexto do Pod": lambda i, m, c: m["spec"]["securityContext"].update(supplementalGroups=[0]),
             "a sonda": lambda i, m, c: c.update(readinessProbe={}),
+            # KAM-490: quem tem a espera a saida perde-a, e quem nao a tem ganha-a.
+            "a saida": lambda i, m, c: c.pop("lifecycle") if "lifecycle" in c else c.update(
+                lifecycle=gerar.saida_de(gerar.BORDA_SERVICO)
+            ),
             "uma montagem por volume": lambda i, m, c: m["spec"]["volumes"].append({"name": "x", "configMap": {}}),
             "um ficheiro so": lambda i, m, c: (
                 m["spec"]["volumes"].append({"name": "x", "configMap": {"name": "x"}}),
@@ -188,6 +192,13 @@ class TestPropriedades(unittest.TestCase):
                 mudar(implantacao, modelo, modelo["spec"]["containers"][0])
                 with self.subTest(nome, o_que=o_que):
                     self.exige(objectos, f"{nome}: nao e como no compose: {o_que}")
+            # KAM-459, KAM-490: a volta ao `Recreate` recusa-se em quem se sobrepoe, e so nesses.
+            objectos, por_nome = mexido()
+            por_nome[nome]["spec"]["strategy"] = {"type": "Recreate"}
+            with self.subTest(nome, troca="Recreate"):
+                (self.assertNotIn if servico.replicas == 1 and nome not in gerar.SOBREPOEM else self.assertIn)(
+                    f"{nome}: nao e como no compose: a troca", lint.propriedades(objectos, SERVICOS)
+                )
             # A marca por montar nao trava o Pod: o kubelet ignora um volume que ninguem usa.
             for volume, o_que in ((gerar.GATILHO, "a espera pela base"), ("segredos", "a montagem dos segredos")):
                 objectos, por_nome = mexido()
