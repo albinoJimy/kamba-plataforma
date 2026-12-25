@@ -67,7 +67,7 @@ class TestMedicaoDeStaging(ComLembretes):
             "json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": self.tenant,
             "TRACO": "ensaio", "TELEFONE": telefone, "Falhou": Falhou, "Cliente": lambda: cliente, "kubectl": self._kubectl, "sql": self._sql,
             "um": lambda t: next((linha[0] for linha in self._sql(t)), ""), "pods_de": lambda _d: [self.pod],
-            "esperar": self._esperar, "FINAIS": ("recusado",), "de": lambda _l: "recusado",
+            "esperar": self._esperar, "PRAZO": 60, "FINAIS": ("recusado",), "de": lambda _l: "recusado",
             "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
         exec(jornada.A_REPOR + medicao.MEDICAO, espaco)  # noqa: S102 - o guiao e nosso
