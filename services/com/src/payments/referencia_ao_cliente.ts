@@ -68,10 +68,11 @@ export const SQL_REFERENCIA_DA_ENCOMENDA = `
          c.id AS charge_id, c.referencia, c.amount_minor, c.currency, c.valid_until,
          a.entidade, now() AS lido_em,
          c.provider, c.tentativa, c.metodo, o.meio_pagamento,
-         pg.amount_minor AS pago_minor, pg.metodo AS pago_metodo, o.currency AS moeda,
-         o.lines_snapshot, o.total_minor, o.paga_at, o.entrega_zona_nome, o.entrega_minor,
+         pg.amount_minor AS pago_minor, o.currency AS moeda,
          a.manual_instrucoes AS instrucoes, o.numero_publico,
-         s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate
+         s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate,
+         pg.metodo AS pago_metodo, o.lines_snapshot, o.total_minor, o.paga_at,
+         o.entrega_zona_nome, o.entrega_minor
     FROM platform.orders_mirror o
     LEFT JOIN platform.payment_charges c
            ON c.tenant_id = o.tenant_id AND c.order_id = o.id
