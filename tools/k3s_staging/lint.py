@@ -93,7 +93,9 @@ def _comuns(nome: str, implantacao: dict) -> list[str]:
     if len(especificacao["containers"]) != 1:
         achados.append(f"{nome}: mais do que um contentor")
     contentor = especificacao["containers"][0]
-    achados += [f"{nome}: chave do contentor por conferir: {c}" for c in sorted(set(contentor) - DO_CONTENTOR)]
+    # KAM-490: um gancho pode correr comandos. So passa a espera a saida da entrada, tal e qual.
+    esperado = DO_CONTENTOR | ({"lifecycle"} if contentor.get("lifecycle") == gerar.saida_de(nome) else set())
+    achados += [f"{nome}: chave do contentor por conferir: {c}" for c in sorted(set(contentor) - esperado)]
     contexto = contentor.get("securityContext", {})
     do_pod = especificacao.get("securityContext", {})
     pedidos = contentor.get("resources", {}).get("requests", {})
@@ -173,8 +175,12 @@ def _sonda_como(sonda: dict, servico: fonte.Servico) -> bool:
     )
 
 
-def _arranque_como(sonda: dict | None, servico: fonte.Servico) -> bool:
-    """So nos servicos com `httpGet`, com o mesmo GET da de prontidao, e com o prazo que nao reinicia um arranque lento."""
+def _arranque_como(sonda: dict | None, servico: fonte.Servico, amb: Ambiente) -> bool:
+    """So nos servicos com `httpGet`, com o mesmo GET da de prontidao, e com o prazo que nao reinicia um arranque lento.
+    A entrada e a excepcao (KAM-490): um `exec` que confere tambem a rede do Pod."""
+    if servico.nome == gerar.BORDA_SERVICO:
+        return sonda == {"exec": {"command": gerar.arranque_da_entrada(amb)}, "failureThreshold": gerar.TENTATIVAS_DO_ARRANQUE,
+                         "periodSeconds": gerar.PERIODO_DO_ARRANQUE, "timeoutSeconds": gerar.PRAZO_DA_SONDA}
     http = servico.sonda_http
     if not http:
         return sonda is None
@@ -260,7 +266,8 @@ def _como_no_compose(
             "fsGroup": servico.gid, "runAsNonRoot": True, "seccompProfile": {"type": "RuntimeDefault"},
         } | ({"supplementalGroups": list(servico.grupos)} if servico.grupos else {}),
         "a sonda": _sonda_como(contentor.get("readinessProbe", {}), servico),
-        "a sonda de arranque": _arranque_como(contentor.get("startupProbe"), servico),
+        "a sonda de arranque": _arranque_como(contentor.get("startupProbe"), servico, amb),
+        "a saida": contentor.get("lifecycle") == gerar.saida_de(nome),
         "os pedidos de volume": all(
             v["persistentVolumeClaim"]["claimName"] == n for n, v in volumes.items() if "persistentVolumeClaim" in v
         ),

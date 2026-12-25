@@ -16,8 +16,8 @@ de cada vez. No k3s isso e o `RollingUpdate` dos Deployments de **duas** replica
 controlador sobe uma, espera pela sonda de prontidao (o `/healthz`), e so entao manda
 `SIGTERM` a uma antiga. Nesses, uma replica nova que nunca fica pronta **nunca recebe
 trafego** e as antigas continuam a servir. Os de **uma** replica sao `Recreate`
-(`gerar.py`): param, e uma release partida deixa-os em baixo ate a reversao. O `com` e a
-excepcao (KAM-459): uma replica, mas o novo fica pronto antes de o antigo parar. Servicos
+(`gerar.py`): param, e uma release partida deixa-os em baixo ate a reversao. O `com` e o
+`proxy-tls` sao a excepcao (KAM-459, KAM-490): uma replica, mas o novo fica pronto antes de o antigo parar. Servicos
 diferentes rolam ao mesmo tempo; as duas replicas do mesmo servico nunca. O `rolling.rolar`
 fica para um anfitriao sem controlador (o *compose*).
 
@@ -118,6 +118,16 @@ def fotografia(cluster: aplicar.Cluster) -> Fotografia:
     )
 
 
+#: KAM-490: o `ConfigMap` das rotas da entrada publica.
+ROTAS = f"{gerar.BORDA_SERVICO}-ficheiros"
+
+
+def rotas(cluster: aplicar.Cluster) -> dict | None:
+    """As rotas da entrada que estao no cluster; `None` se nao as ha ou nao se leram."""
+    feito = cluster.tentar("get", "configmap", ROTAS, "-o", "json")
+    return json.loads(feito.stdout).get("data") if _correu(feito) else None
+
+
 class PrepullFalhou(RuntimeError):
     """O `Job` do pre-pull nao acabou bem no prazo: nada da release se escreveu (KAM-422)."""
 
@@ -178,6 +188,7 @@ class ClusterMedido(aplicar.Cluster):
         self.relogio: Callable[[], float] = time.monotonic
         self.sono: Callable[[float], None] = time.sleep
         self.antes: Fotografia | None = None
+        self.rotas_de_antes: dict | None = None
         self.no_ar: float | None = None
         self.prepull: float | None = None
 
@@ -187,6 +198,7 @@ class ClusterMedido(aplicar.Cluster):
             if self.imagens_da_release:
                 self.prepull = prepuxar(self, self.imagens_da_release, self.relogio, self.sono)
             self.antes = fotografia(self)
+            self.rotas_de_antes = rotas(self)
         if self.no_ar is None and any(
             o["kind"] == "Deployment" and o["metadata"]["name"] not in (*gerar.ESTADO, gerar.DNS) for o in objectos
         ):
@@ -198,14 +210,29 @@ def _correu(resultado) -> bool:
     return resultado is not None and resultado.returncode == 0
 
 
-def reverter(cluster: aplicar.Cluster, antes: Fotografia, registo: list[str]) -> str:
+def reverter(cluster: ClusterMedido, antes: Fotografia, registo: list[str]) -> str:
     """Repoe o que mudou. Devolve `revertido`, `reversao_falhou` ou `falhou_antes_dos_servicos`.
 
-    shortcut: nao repoe os ConfigMaps (moldes, `lancador`, `*-ficheiros`) nem a base, que
+    As rotas da entrada publica repoem-se primeiro (KAM-490): a entrada antiga continua de pe com um
+    `Caddyfile` errado, e sem isto o reinicio seguinte dela lia-o e caia, ja depois de um `revertido`.
+
+    shortcut: nao repoe os outros ConfigMaps (moldes, `lancador`, `*-ficheiros`) nem a base, que
     a release pode ter mudado no lugar; um ficheiro que a versao anterior nao le aparece
     como reposicao que nao fica pronta. Rever quando houver lock com os ConfigMaps.
     """
     deployments, modelos = antes
+    ok = True
+    if cluster.rotas_de_antes is not None and rotas(cluster) != cluster.rotas_de_antes:
+        registo.append(f"repor configmap/{ROTAS}")
+        try:
+            # O `aplicar` da classe de base, com o nosso gestor: um `patch` deixava o campo a outro.
+            aplicar.Cluster.aplicar(cluster, [{
+                "apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": ROTAS, "namespace": gerar.ESPACO},
+                "data": cluster.rotas_de_antes,
+            }])
+        except aplicar.Falhou:
+            registo.append(f"reposicao-falhou configmap/{ROTAS}")
+            ok = False
     agora_dep, agora_mod = fotografia(cluster)
     mudaram = sorted(n for n, (_, m) in agora_dep.items() if n in deployments and m != deployments[n][1])
     novos = sorted(set(agora_dep) - set(deployments))
@@ -214,8 +241,7 @@ def reverter(cluster: aplicar.Cluster, antes: Fotografia, registo: list[str]) ->
     if not (mudaram or novos or jobs or jobs_novos):
         # O `aplicar` pode ter corrido passos da base e tirado a marca `base-preparada`: isso nao se desfaz aqui.
         registo.append("nenhum Deployment nem CronJob mudou: a falha foi antes dos servicos (ver o registo do aplicar)")
-        return "falhou_antes_dos_servicos"
-    ok = True
+        return "falhou_antes_dos_servicos" if ok else "reversao_falhou"
     for nome in mudaram:
         revisao = deployments[nome][0]
         registo.append(f"repor deployment/{nome} na revisao {revisao}")

@@ -71,6 +71,7 @@ import {
   esperar,
   filasDe,
   publicarAbertas,
+  publicarLigacoes,
   reporUmaVez,
 } from '@kamba/core-ts/eventos';
 import type { Efeito } from '@kamba/core-ts/eventos';
@@ -273,6 +274,8 @@ export interface PortasDeProducao {
   readonly arte: LerArte | null;
 }
 
+/** De quanto em quanto tempo se contam as ligações à base, *proposta*. */
+const INTERVALO_DAS_LIGACOES_MS = 30_000;
 /** O nome do processo no cofre e nas recusas de arranque. */
 const SERVICO_DO_CONSUMIDOR = 'worker-canal-consumidor';
 
@@ -464,8 +467,7 @@ async function principal(): Promise<void> {
   });
 
   const consumo = criarTrabalhadores({
-    // Uma ligação por fila, aberta à primeira entrega: a transacção do consumo
-    // é da fila, e dezasseis filas numa sessão intercalavam `BEGIN`/`COMMIT`.
+    // Uma ligação por entrega, de um conjunto pequeno: ver o `conjuntoDoConsumo`.
     ligar: async () => {
       const cliente = new Client({ connectionString: urlDaBase, ...LIMITES_DO_CONSUMO });
       await cliente.connect();
@@ -500,6 +502,13 @@ async function principal(): Promise<void> {
 
   const servidor = serve({ fetch: criarApp().fetch, port: porta() });
 
+  // As ligações em uso (KAM-494), com ritmo próprio: o alerta olha para cinco minutos, que é uma volta inteira do
+  // reconciliador. Pela ligação de operação, que já está aberta: com a base cheia, uma nova era recusada, e era aí
+  // que a série fazia falta.
+  const contarLigacoes = setInterval(() => {
+    void publicarLigacoes(operacao, METRICAS).catch((erro: unknown) => log.excepcao(erro, 'ligacoes_por_contar'));
+  }, INTERVALO_DAS_LIGACOES_MS);
+
   // O reconciliador, com o **seu** lock: amarrá-lo ao do publicador fazia uma
   // réplica em espera para publicar ficar em espera para repor. Corre na
   // ligação de operação, que já está aberta desde a verificação de arranque.
@@ -513,8 +522,9 @@ async function principal(): Promise<void> {
       await esperar(INTERVALO_POR_OMISSAO, paragem.signal);
     }
   } finally {
+    clearInterval(contarLigacoes);
     await operacao.query(SQL_LARGAR, [LOCK_DO_RECONCILIADOR]).catch(() => {});
-    // `fechar()` fecha os *workers* **e** as ligações que cada fila abriu.
+    // `fechar()` fecha os *workers* **e** as ligações que eles abriram.
     await consumo.fechar();
     await marcas.fechar();
     await filas.fechar();

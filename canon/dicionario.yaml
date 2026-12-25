@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.250"
+versao_dicionario: "1.254"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -8303,7 +8303,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR, PEDIDO_POR_CANCELAR}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR, PEDIDO_POR_CANCELAR, NADA_NESSE_PRECO, NADA_COM_TUDO}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8383,6 +8383,8 @@ entradas:
       - "ENTREGA_OUTRA_MENSAGEM"
       - "MORADA_POR_REPETIR"
       - "PEDIDO_POR_CANCELAR"
+      - "NADA_NESSE_PRECO"
+      - "NADA_COM_TUDO"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8463,9 +8465,12 @@ entradas:
       - "ENTREGA_OUTRA_MENSAGEM"
       - "MORADA_POR_REPETIR"
       - "PEDIDO_POR_CANCELAR"
+      - "NADA_NESSE_PRECO"
+      - "NADA_COM_TUDO"
     nomes_nota:
-      - "PEDIDO_POR_CANCELAR"
+      - "retrieve"
       - "cart_build"
+      - "PEDIDO_POR_CANCELAR"
       - "confirm_gate"
       - "CARRINHO_GUARDADO"
       - "CARRINHO_SUBSTITUIDO"
@@ -8481,7 +8486,6 @@ entradas:
       - "PAGAMENTO_JA_PAGO"
       - "KAMBA_PAGUEI_ESCOLHE_O_PEDIDO"
       - "ARTIGO_EM_FALTA"
-      - "retrieve"
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Consulta de pedido sem referência dada"
@@ -10073,14 +10077,18 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.23.0"
+    canonico: "1.23.2"
     literais:
-      - "1.23.0"
+      - "1.23.2"
     nomes: []
     nomes_nota:
+      - "NADA_NESSE_PRECO"
+      - "NADA_COM_TUDO"
+      - "asset_id"
+      - "img"
+      - "procurar"
       - "menu"
       - "comprar"
-      - "procurar"
       - "ver"
       - "dia"
       - "desistir"
@@ -12865,6 +12873,7 @@ entradas:
       - "U"
       - "gen_random_uuid"
       - "random"
+      - "CHECK"
     variantes_literais: []
   - seccao: "3.43"
     conceito: "Gerador do número"
@@ -17077,7 +17086,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.59"
     conceito: "Documento do índice"
-    canonico: "idx.search_doc, quinze colunas"
+    canonico: "idx.search_doc, dezasseis colunas"
     literais:
       - "idx.search_doc"
     nomes:
@@ -17098,6 +17107,7 @@ entradas:
       - "embedding_modelo"
       - "fts"
       - "atualizado_at"
+      - "caracteristicas_canon"
       - "FORCE"
       - "tenant_iso"
       - "kamba_app"
@@ -17126,7 +17136,8 @@ entradas:
       - "search_doc.descr_norm"
       - "search_doc.marca_canon"
       - "search_doc.categoria_canon"
-    nomes_nota: []
+    nomes_nota:
+      - "KAMBA_FILTROS_DA_PESQUISA"
     variantes_literais: []
   - seccao: "3.59"
     conceito: "Versão da normalização"
@@ -19912,7 +19923,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.68"
     conceito: "A lista das categorias de produto"
-    canonico: "policy/categorias_de_produto.yaml, versão 1.0.0"
+    canonico: "policy/categorias_de_produto.yaml, versão 1.1.0"
     literais: []
     nomes: []
     nomes_nota:
@@ -19921,6 +19932,7 @@ entradas:
       - "CATEGORIAS"
       - "kamba_core.catalogo.categorias"
       - "id"
+      - "nomes"
     variantes_literais: []
   - seccao: "3.68"
     conceito: "A guarda na publicação"
@@ -24009,8 +24021,8 @@ entradas:
       - "message_id"
       - "platform.media_assets"
       - "image"
-      - "dono"
       - "dependentSchemas"
+      - "dono"
       - "armazenado"
       - "create_product_draft"
       - "media_id"
@@ -32006,6 +32018,196 @@ entradas:
       - "painel.pagamento"
       - "uuid"
     nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Flag"
+    canonico: "KAMBA_IMAGEM_DO_CLIENTE"
+    literais:
+      - "KAMBA_IMAGEM_DO_CLIENTE"
+    nomes:
+      - "KAMBA_IMAGEM_DO_CLIENTE"
+    nomes_nota:
+      - "ligada"
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "asset_id"
+      - "message_id"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Legenda"
+    canonico: "EventoDeEntrada.legenda"
+    literais:
+      - "EventoDeEntrada.legenda"
+    nomes:
+      - "EventoDeEntrada.legenda"
+    nomes_nota:
+      - "image.caption"
+      - "texto"
+      - "message_id"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Pedido de um cliente ao MED"
+    canonico: "PedidoDeMidia.doCliente"
+    literais:
+      - "PedidoDeMidia.doCliente"
+    nomes:
+      - "PedidoDeMidia.doCliente"
+    nomes_nota:
+      - "media_imagem"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Prazo"
+    canonico: "RETENCAO_DA_IMAGEM_DO_CLIENTE_MS = 90 dias"
+    literais:
+      - "RETENCAO_DA_IMAGEM_DO_CLIENTE_MS"
+    nomes:
+      - "RETENCAO_DA_IMAGEM_DO_CLIENTE_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Espera pela Meta"
+    canonico: "ESPERA_DA_IMAGEM_DO_CLIENTE_MS = 5 000"
+    literais:
+      - "ESPERA_DA_IMAGEM_DO_CLIENTE_MS"
+    nomes:
+      - "ESPERA_DA_IMAGEM_DO_CLIENTE_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Espera pelo armazenamento"
+    canonico: "ESPERA_DO_PUT_DO_CLIENTE_MS = 5 000"
+    literais:
+      - "ESPERA_DO_PUT_DO_CLIENTE_MS"
+    nomes:
+      - "ESPERA_DO_PUT_DO_CLIENTE_MS"
+    nomes_nota:
+      - "pendente"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Um álbum"
+    canonico: "INTERVALO_DO_ALBUM_S = 10"
+    literais:
+      - "INTERVALO_DO_ALBUM_S"
+    nomes:
+      - "INTERVALO_DO_ALBUM_S"
+    nomes_nota:
+      - "ignorado"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Apagar"
+    canonico: "LARGAR_MIDIA e MOVER_MIDIA da identidade, SQL_LARGAR_MIDIA do COM"
+    literais:
+      - "LARGAR_MIDIA"
+      - "MOVER_MIDIA"
+      - "SQL_LARGAR_MIDIA"
+    nomes:
+      - "LARGAR_MIDIA"
+      - "MOVER_MIDIA"
+      - "SQL_LARGAR_MIDIA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Botão «Procurar produto»"
+    canonico: "img:procurar"
+    literais:
+      - "img:procurar"
+    nomes:
+      - "img"
+      - "procurar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.128"
+    conceito: "As características no índice"
+    canonico: "idx.search_doc.caracteristicas_canon"
+    literais:
+      - "idx.search_doc.caracteristicas_canon"
+    nomes:
+      - "idx.search_doc.caracteristicas_canon"
+    nomes_nota:
+      - "text"
+      - "nome"
+      - "valor"
+      - "marca_canon"
+    variantes_literais: []
+  - seccao: "3.128"
+    conceito: "Nomes de uma categoria"
+    canonico: "nomes, em policy/categorias_de_produto.yaml"
+    literais:
+      - "nomes"
+    nomes:
+      - "nomes"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.128"
+    conceito: "Filtro largado"
+    canonico: "filtros_largados ⊆ {caracteristicas, categoria, marca, preco, produto}"
+    literais:
+      - "filtros_largados"
+      - "caracteristicas"
+      - "categoria"
+      - "marca"
+      - "preco"
+      - "produto"
+    nomes:
+      - "filtros_largados"
+      - "caracteristicas"
+      - "categoria"
+      - "marca"
+      - "preco"
+      - "produto"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.128"
+    conceito: "Só parecidos"
+    canonico: "so_parecidos"
+    literais:
+      - "so_parecidos"
+    nomes:
+      - "so_parecidos"
+    nomes_nota:
+      - "search_catalog"
+    variantes_literais: []
+  - seccao: "3.128"
+    conceito: "Avisos ao cliente"
+    canonico: "NADA_NESSE_PRECO, NADA_COM_TUDO"
+    literais:
+      - "NADA_NESSE_PRECO"
+      - "NADA_COM_TUDO"
+    nomes:
+      - "NADA_NESSE_PRECO"
+      - "NADA_COM_TUDO"
+    nomes_nota:
+      - "state.avisos"
+    variantes_literais: []
+  - seccao: "3.128"
+    conceito: "Candidatos com filtros"
+    canonico: "200"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "p_k"
+      - "idx.candidatos"
+    variantes_literais: []
+  - seccao: "3.129"
+    conceito: "Ligações abertas na base"
+    canonico: "db_connections_used"
+    literais:
+      - "db_connections_used"
+    nomes:
+      - "db_connections_used"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.129"
+    conceito: "Ligações que a base dá aos serviços"
+    canonico: "db_connections_max"
+    literais:
+      - "db_connections_max"
+    nomes:
+      - "db_connections_max"
+    nomes_nota:
+      - "max_connections"
     variantes_literais: []
 
 tabelas:

@@ -73,6 +73,7 @@ class TestAsCopiasSaoAPolitica(unittest.TestCase):
         for c in p["categorias"]:
             with self.subTest(categoria=c["id"]):
                 self.assertEqual(categorias.CATEGORIAS[c["id"]], frozenset(c["termos"]))
+                self.assertEqual(categorias.NOMES[c["id"]], tuple(c["nomes"]))
         self.assertEqual(
             categorias.AVALIA_PRECO, frozenset(c["id"] for c in p["categorias"] if c["avalia_preco"])
         )

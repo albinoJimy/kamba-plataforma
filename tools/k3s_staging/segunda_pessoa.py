@@ -180,6 +180,7 @@ def medir_a_segunda_pessoa():
     no_com_, no_agr = flag_do_pod("com", "COM_SEGUNDA_PESSOA"), flags_dos_pods("KAMBA_SEGUNDA_PESSOA")
     exigir("as flags", no_com_ == "1" and bool(no_agr) and set(no_agr) == {"ligada"}, "falta uma flag",
            com=no_com_, agr=no_agr)
+    recuperar_o_dono()
     if segundas_pessoas():
         raise Falhou("inconclusivo: a loja de ensaio ja tem uma segunda pessoa")
     antes = definicoes_de_pagamento()[NUMERARIO]
@@ -193,7 +194,12 @@ def medir_a_segunda_pessoa():
                "deixou comprar o que ninguem pode confirmar", reply_id=r["id"], encomendas=encomendas(cliente))
         try:
             registar_a_segunda(segunda)
-            as_duas_pessoas(cliente, segunda)
+            # O aviso do registo tem de chegar ao WhatsApp do dono verdadeiro; os da compra, nao.
+            if COM_O_TELEFONE:
+                as_duas_pessoas(cliente, segunda)
+            else:
+                with dono_desviado():
+                    as_duas_pessoas(cliente, segunda)
         finally:
             with a_repor():
                 retirar_a_segunda(segunda)

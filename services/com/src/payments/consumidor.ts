@@ -39,6 +39,7 @@
  */
 
 import { serve } from "@hono/node-server";
+import { LIMITES_DO_CONSUMO } from "@kamba/core-ts";
 import { MaquinaNaBase, filasDe, METRICAS } from "@kamba/core-ts/eventos";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
 import { instalar } from "@kamba/core-ts/logger";
@@ -92,11 +93,14 @@ async function principal(): Promise<void> {
   }
 
   const consumo = criarTrabalhadores({
-    // Uma ligação por fila, aberta à primeira entrega: a transacção do consumo
-    // é da fila, e dezasseis filas numa sessão intercalavam `BEGIN`/`COMMIT`.
+    // Uma ligação por entrega, de um conjunto pequeno: ver o `conjuntoDoConsumo`.
     ligar: async () => {
       // O `application_name` é o `produtor` do que o efeito emite (KAM-282).
-      const cliente = new Client({ connectionString: urlDaBase, application_name: `com:${qual}` });
+      const cliente = new Client({
+        connectionString: urlDaBase,
+        ...LIMITES_DO_CONSUMO,
+        application_name: `com:${qual}`,
+      });
       await cliente.connect();
       return cliente;
     },
@@ -136,7 +140,7 @@ async function principal(): Promise<void> {
     if (paragem.signal.aborted) return resolver();
     paragem.signal.addEventListener("abort", () => resolver(), { once: true });
   });
-  // `fechar()` fecha os *workers* **e** as ligações que cada fila abriu.
+  // `fechar()` fecha os *workers* **e** as ligações à base.
   await consumo.fechar();
   servidor.close();
 }

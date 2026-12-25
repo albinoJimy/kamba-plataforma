@@ -26,11 +26,16 @@
  * provedor devolve e por isso deixa recurso órfão numa corrida. Aqui não há
  * órfão possível — o que pode sobrar é uma linha em `pendente`, que é nossa e
  * que a purga do KAM-071 vê.
+ *
+ * **O `storage_ref` e o `retain_until` só vão na imagem de um cliente** (KAM-384); são nulos nas
+ * outras. Escritos antes do `put`, um processo que caia entre ele e a marcação deixa uma linha
+ * com prazo a apontar para o objecto, e a purga leva os dois.
  */
 export const SQL_RESERVAR = `
   INSERT INTO platform.media_assets
-         (tenant_id, contact_id, conversation_id, wamid, media_id, classe, estado)
-  VALUES ($1, $2, $3, $4, $5, $6, 'pendente')
+         (tenant_id, contact_id, conversation_id, wamid, media_id, classe, estado,
+          storage_ref, retain_until)
+  VALUES ($1, $2, $3, $4, $5, $6, 'pendente', $7, $8)
       ON CONFLICT (tenant_id, wamid, media_id) DO NOTHING
    RETURNING asset_id
 `;
@@ -60,6 +65,9 @@ export const SQL_POR_ASSET = `
  * reescrevia um `armazenado` já feito — ou, pior, ressuscitava um `rejeitado`.
  * Zero linhas aqui significa «outro já tratou isto», e quem chama tem de saber
  * distingui-lo de um erro.
+ *
+ * **O prazo só encurta** (`least`, que ignora os nulos): um contacto apagado durante a descarga
+ * já o antecipou (KAM-384), e esta escrita não o repõe.
  */
 export const SQL_MARCAR_ARMAZENADO = `
   UPDATE platform.media_assets
@@ -68,7 +76,7 @@ export const SQL_MARCAR_ARMAZENADO = `
          size = $4,
          sha256 = $5,
          storage_ref = $6,
-         retain_until = $7
+         retain_until = least(retain_until, $7)
    WHERE tenant_id = $1 AND asset_id = $2
      AND estado = 'pendente'
    RETURNING asset_id, estado

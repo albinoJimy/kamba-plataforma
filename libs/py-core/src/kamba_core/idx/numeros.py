@@ -133,6 +133,8 @@ _UNIDADES: Final = {
     "setecentas": 700, "oitocentos": 800, "oitocentas": 800,
     "novecentos": 900, "novecentas": 900,
 }
+#: As palavras de que um numero por extenso se faz.
+PALAVRAS_DE_NUMERO: Final = frozenset(_UNIDADES) | {"mil", "milhao", "milhoes"}
 
 #: «um» e «uma» sao artigo antes de serem numero: so abrem um numero quando a
 #: palavra seguinte tambem e de numero («um milhao»). «quero um telemovel»

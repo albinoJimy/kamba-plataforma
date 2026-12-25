@@ -18,8 +18,8 @@ O `kamba_core` nao tem dependencias (`libs/py-core/pyproject.toml`), e este
 processo corre com a imagem do AGR, que traz o `pg8000`. A rota e uma; o
 `ThreadingHTTPServer` serve-a com uma *thread* por pedido, e cada pedido abre e
 fecha a sua ligacao — que e o que o `tenant_guard` exige (uma ligacao por
-pedido). A casca entrega com concorrencia 1 por particao, pelo que dezasseis
-pedidos e o ciclo sao o maximo de ligacoes abertas.
+pedido). A casca entrega ate dezasseis pedidos ao mesmo tempo, um por particao, e
+so `ENTREGAS_AO_MESMO_TEMPO` abrem ligacao; os outros esperam (KAM-494).
 
 ## Dois papeis, e o segundo so le uma coisa
 
@@ -57,6 +57,10 @@ from .metricas import METRICAS, MetricasDoIdx
 #: O nome do servico, no `/healthz` e no registo.
 SERVICO: Final = "idx"
 VERSAO: Final = "0.1.0"
+#: Quantas entregas tem ligacao a base ao mesmo tempo, *proposta* (KAM-494). Entra na conta do `infra/ligacoes.yaml`.
+ENTREGAS_AO_MESMO_TEMPO: Final = 4
+#: Quanto uma entrega espera pela vez, *proposta*: abaixo dos 30 s ao fim dos quais a casca desiste.
+ESPERA_PELA_VEZ_S: Final = 10.0
 
 #: A porta da rota. Tem de coincidir com o compose e com o alvo da casca.
 VARIAVEL_DA_PORTA: Final = "IDX_PORT"
@@ -84,6 +88,11 @@ INTERVALO_POR_OMISSAO_S: Final = 60
 #: Documentos por transaccao. **Proposta**, a do KAM-062.
 VARIAVEL_DO_LOTE: Final = "KAMBA_IDX_REINDEX_LOTE"
 LOTE_POR_OMISSAO: Final = consumidor.LOTE_DE_REINDEXACAO
+
+#: KAM-386. A categoria, a descricao e as caracteristicas entram no indice: so `ligada` a liga.
+#: Liga-se aqui antes de no AGR, que e quem filtra por elas. Desligada outra vez, a volta seguinte
+#: tira-as dos documentos.
+VARIAVEL_DOS_FILTROS: Final = "KAMBA_FILTROS_DA_PESQUISA"
 
 #: O tecto de lotes por *tenant* numa volta. **Proposta**: 50 x 200 = 10 000
 #: documentos. Nao e o alvo — e a rede contra um ciclo que nunca acaba (um
@@ -125,7 +134,7 @@ def configuracao_inteira(
 class Reindexacao:
     """O ciclo do `reindexar` do KAM-062, uma volta de cada vez."""
 
-    __slots__ = ("_abrir_app", "_abrir_batch", "_lote", "_metricas", "_embeddings")
+    __slots__ = ("_abrir_app", "_abrir_batch", "_lote", "_metricas", "_embeddings", "_com_ficha")
 
     def __init__(
         self,
@@ -134,6 +143,8 @@ class Reindexacao:
         lote: int = LOTE_POR_OMISSAO,
         metricas: MetricasDoIdx = METRICAS,
         embeddings: "CicloDeEmbeddings | None" = None,
+        *,
+        com_ficha: bool = False,
     ) -> None:
         if isinstance(lote, bool) or not isinstance(lote, int) or lote < 1:
             raise ValueError("lote e um inteiro >= 1")
@@ -144,6 +155,7 @@ class Reindexacao:
         #: O ciclo dos embeddings do KAM-063, a seguir a reindexacao de cada
         #: *tenant*. `None` enquanto o `kamba-embed` nao tem modelo.
         self._embeddings = embeddings
+        self._com_ficha = com_ficha
 
     def tenants(self) -> list[str]:
         ligacao = self._abrir_batch()
@@ -168,7 +180,7 @@ class Reindexacao:
             for _ in range(LOTES_POR_VOLTA):
                 with tenant_guard.tx(ligacao, tenant_id):
                     escritos = consumidor.reindexar(
-                        ClienteDaLigacao(ligacao), tenant_id, self._lote
+                        ClienteDaLigacao(ligacao), tenant_id, self._lote, com_ficha=self._com_ficha
                     )
                 total += escritos
                 if escritos < self._lote:
@@ -341,6 +353,8 @@ def tratador(
     no arranque ficava a recusar a casca depois da rotacao.
     """
 
+    vagas = threading.BoundedSemaphore(ENTREGAS_AO_MESMO_TEMPO)
+
     class Tratador(BaseHTTPRequestHandler):
         server_version = "kamba-idx"
         sys_version = ""
@@ -413,12 +427,16 @@ def tratador(
                 corpo = json.loads(cru)
             except (ValueError, UnicodeDecodeError):
                 return Resposta(400, "corpo_invalido", error_code="corpo_nao_e_json")
+            if not vagas.acquire(timeout=ESPERA_PELA_VEZ_S):
+                return Resposta(503, "adiado", retry_after=5)
             try:
                 return entrega.entregar(corpo)
             except Exception:  # noqa: BLE001 — a base em baixo: a fila repete
                 # A ligacao nao abriu, ou a DLQ nao escreveu. Nada ficou
                 # marcado (o `consumir` desfaz-se no erro), e o evento volta.
                 return Resposta(503, "adiado", retry_after=5)
+            finally:
+                vagas.release()
 
     return Tratador
 

@@ -1,0 +1,243 @@
+# Quantas ligacoes a base cada servico abre, no maximo, e se cabem (KAM-494).
+#
+# O `tools/k3s_staging/ligacoes.py` le isto contra os manifestos de `staging` e de `prod` e contra o codigo, e
+# falha se um servico com credencial da base nao estiver aqui, se o codigo abrir ligacoes ou consumir eventos num sitio
+# novo, ou se a soma passar da folga. Onde o `texto` tem um `#`, o numero le-se do codigo e nao se escreve aqui; as
+# `vezes` sao os conjuntos iguais que o servico abre com ele. A soma conta as replicas todas a dobrar quando a troca de
+# Pods e por sobreposicao (os que saem ainda estao a fechar quando os ultimos entram), e tudo no maximo ao mesmo
+# tempo: e o pior caso, e nao o uso.
+#
+# Se nao couber: baixar um maximo, ou subir o `max_connections` aqui, nos dois compose, e gerar os manifestos. Cada
+# ligacao usada gastou 2,4 MB no ensaio (394 ligacoes, 927 MB), e o limite de memoria da base e 5 GB.
+
+version: 1
+max_connections: 420
+reserved_connections: 2
+superuser_reserved_connections: 3
+folga_por_cento: 20
+
+servicos:
+  agr:
+    - nome: o processo inteiro
+      ficheiro: services/agr/src/kamba_agr/ligacao.py
+      texto: "LIGACOES_DO_PROCESSO: Final = #"
+  chatwoot:
+    - nome: o conjunto do Rails
+      maximo: 5
+      porque: o RAILS_MAX_THREADS por omissao, lido no config/database.yml da imagem v4.18.0
+  chatwoot-worker:
+    - nome: o conjunto do Sidekiq
+      maximo: 10
+      porque: o SIDEKIQ_CONCURRENCY por omissao, lido no config/database.yml da imagem v4.18.0
+  litellm:
+    - nome: o conjunto do Prisma
+      maximo: 10
+      porque: o database_connection_pool_limit por omissao, lido no pacote litellm 1.104.2, com um so worker
+  com:
+    - nome: a aplicacao
+      ficheiro: services/com/src/server.ts
+      texto: "const LIGACOES = #;"
+    - nome: a identidade
+      ficheiro: services/com/src/server.ts
+      texto: "const LIGACOES_DA_IDENTIDADE = #;"
+  com-pagamentos:
+    - nome: o consumo
+      ficheiro: packages/core-ts/src/ligacoes_pg.ts
+      texto: "LIGACOES_POR_CONSUMIDOR = #;"
+    - nome: a verificacao do arranque
+      maximo: 1
+      ficheiro: services/com/src/payments/consumidor.ts
+      texto: "const operacao = new Client("
+  com-reembolsos:
+    - nome: o consumo
+      ficheiro: packages/core-ts/src/ligacoes_pg.ts
+      texto: "LIGACOES_POR_CONSUMIDOR = #;"
+    - nome: a verificacao do arranque
+      maximo: 1
+      ficheiro: services/com/src/payments/consumidor.ts
+      texto: "const operacao = new Client("
+  prazo-do-dono:
+    - nome: o lote e a aplicacao
+      maximo: 2
+      ficheiro: services/com/src/orders/varrer_prazo_do_dono.ts
+      texto: "const app = new Client("
+  encomendas-sem-referencia:
+    - nome: o lote e a aplicacao
+      maximo: 2
+      ficheiro: services/com/src/orders/varrer_sem_referencia.ts
+      texto: "const app = new Client("
+  lembretes:
+    - nome: o lote e a aplicacao
+      maximo: 2
+      ficheiro: services/com/src/lembretes/varrer.ts
+      texto: "const app = new Client("
+  retencao-e-purga:
+    - nome: o lote e o dono das tabelas
+      maximo: 2
+      porque: uma volta em serie, com um papel de cada vez e a ligacao das particoes
+  verificacao-da-auditoria:
+    - nome: o lote
+      maximo: 1
+      porque: uma volta em serie
+  idx:
+    - nome: a entrega
+      ficheiro: libs/py-core/src/kamba_core/idx/processo.py
+      texto: "ENTREGAS_AO_MESMO_TEMPO: Final = #"
+    - nome: a reindexacao
+      maximo: 2
+      porque: uma volta em serie, com a da lista dos tenants e a da aplicacao
+  offboarding-dados:
+    - nome: os tres papeis
+      maximo: 3
+      porque: uma fase de cada vez, com uma ligacao por papel
+  onboarding-lote:
+    - nome: os conjuntos do lote, da aplicacao e da identidade
+      vezes: 3
+      ficheiro: services/onboarding-web/src/lote/processo.ts
+      texto: "    max: #,"
+    - nome: o consumo dos sinais de confianca e o da resposta no painel
+      vezes: 2
+      ficheiro: packages/core-ts/src/ligacoes_pg.ts
+      texto: "LIGACOES_DE_UM_CONSUMIDOR_LEVE = #;"
+  onboarding-provisionamento:
+    - nome: a aplicacao
+      ficheiro: services/onboarding-web/src/provisionamento.ts
+      texto: "max: #, application_name"
+    - nome: a identidade
+      ficheiro: services/onboarding-web/src/provisionamento.ts
+      texto: "    max: #,"
+    - nome: o consumo dos avisos ao dono
+      ficheiro: packages/core-ts/src/ligacoes_pg.ts
+      texto: "LIGACOES_DE_UM_CONSUMIDOR_LEVE = #;"
+  onboarding-web:
+    - nome: a inscricao
+      ficheiro: services/onboarding-web/src/server.ts
+      texto: "const LIGACOES_DA_INSCRICAO = #;"
+    - nome: a idempotencia
+      ficheiro: services/onboarding-web/src/server.ts
+      texto: "const LIGACOES_DA_IDEMPOTENCIA = #;"
+    - nome: a identidade
+      ficheiro: services/onboarding-web/src/server.ts
+      texto: "const LIGACOES_DA_IDENTIDADE = #;"
+    - nome: a aplicacao
+      ficheiro: services/onboarding-web/src/server.ts
+      texto: "const LIGACOES_DA_APP = #;"
+    - nome: o teste do numero
+      ficheiro: services/onboarding-web/src/server.ts
+      texto: "const LIGACOES_DO_TESTE = #;"
+    - nome: as provas
+      ficheiro: services/onboarding-web/src/server.ts
+      texto: "const LIGACOES_DAS_PROVAS = #;"
+  pay:
+    - nome: o conjunto da aplicacao e o dos avisos do banco
+      vezes: 2
+      ficheiro: services/pay/src/server.ts
+      texto: "const LIGACOES = #;"
+    - nome: o consumo
+      ficheiro: packages/core-ts/src/ligacoes_pg.ts
+      texto: "LIGACOES_POR_CONSUMIDOR = #;"
+  worker-canal-consumidor:
+    - nome: o consumo
+      ficheiro: packages/core-ts/src/ligacoes_pg.ts
+      texto: "LIGACOES_POR_CONSUMIDOR = #;"
+    - nome: o envio
+      ficheiro: services/worker-canal/src/consumidor.ts
+      texto: "max: #, ...LIMITES_DO_ENVIO"
+    - nome: a identidade
+      ficheiro: services/worker-canal/src/consumidor.ts
+      texto: "max: #, ...LIMITES_DA_IDENTIDADE"
+    - nome: a operacao
+      maximo: 1
+      ficheiro: services/worker-canal/src/consumidor.ts
+      texto: "const operacao = new Client("
+  worker-canal-entrada:
+    - nome: a aplicacao, o resolvedor e a identidade
+      maximo: 3
+      ficheiro: services/worker-canal/src/entrada.ts
+      texto: "const identidadeBd = new Client("
+    - nome: o consumo da activacao
+      ficheiro: packages/core-ts/src/ligacoes_pg.ts
+      texto: "LIGACOES_DE_UM_CONSUMIDOR_LEVE = #;"
+  worker-canal-hnd:
+    - nome: a aplicacao
+      ficheiro: services/worker-canal/src/hnd_servidor.ts
+      texto: "export const LIGACOES = #;"
+    - nome: a identidade
+      ficheiro: services/worker-canal/src/hnd_servidor.ts
+      texto: "    max: #,"
+  worker-canal-publicador:
+    - nome: a do processo
+      maximo: 1
+      ficheiro: services/worker-canal/src/publicador.ts
+      texto: "const bd = new Client("
+
+# O que liga a base sem manifesto proprio.
+fora_dos_manifestos:
+  - nome: a preparacao da base numa instalacao
+    maximo: 2
+  - nome: a copia de seguranca
+    maximo: 2
+  - nome: uma pessoa ou uma medicao
+    maximo: 4
+
+# Quantos `new Pool(`, `new Client(` e, em Python, `pg8000.dbapi.connect(` ha em cada ficheiro. Um a mais e um maximo por contar em cima.
+aberturas:
+  - ficheiro: services/com/src/lembretes/varrer.ts
+    quantas: 2
+  - ficheiro: services/com/src/orders/varrer_prazo_do_dono.ts
+    quantas: 2
+  - ficheiro: services/com/src/orders/varrer_sem_referencia.ts
+    quantas: 2
+  - ficheiro: services/com/src/payments/consumidor.ts
+    quantas: 2
+  - ficheiro: services/com/src/server.ts
+    quantas: 2
+  - ficheiro: services/onboarding-web/src/lote.ts
+    quantas: 3
+  - ficheiro: services/onboarding-web/src/lote/processo.ts
+    quantas: 2
+  - ficheiro: services/onboarding-web/src/provisionamento.ts
+    quantas: 2
+  - ficheiro: services/onboarding-web/src/provisionamento/processo.ts
+    quantas: 1
+  - ficheiro: services/onboarding-web/src/server.ts
+    quantas: 1
+  - ficheiro: services/pay/src/sandbox_real.ts
+    quantas: 1
+  - ficheiro: services/pay/src/server.ts
+    quantas: 3
+  - ficheiro: services/worker-canal/src/consumidor.ts
+    quantas: 4
+  - ficheiro: services/worker-canal/src/entrada.ts
+    quantas: 4
+  - ficheiro: services/worker-canal/src/hnd_servidor.ts
+    quantas: 2
+  - ficheiro: services/worker-canal/src/publicador.ts
+    quantas: 1
+  - ficheiro: libs/py-core/src/kamba_core/destinos/linha_de_validacao.py
+    quantas: 1
+  - ficheiro: libs/py-core/src/kamba_core/idx/__main__.py
+    quantas: 1
+  - ficheiro: libs/py-core/src/kamba_core/offboarding/servico.py
+    quantas: 1
+  - ficheiro: services/agr/src/kamba_agr/ligacao.py
+    quantas: 1
+  - ficheiro: services/agr/src/kamba_agr/retencao_diaria.py
+    quantas: 1
+
+# Quem consome eventos, e com que maximo. Sem o `maximoDeLigacoes`, e o `LIGACOES_POR_CONSUMIDOR`.
+consumos:
+  - ficheiro: services/com/src/payments/consumidor.ts
+    maximo: LIGACOES_POR_CONSUMIDOR
+  - ficheiro: services/onboarding-web/src/lote/processo.ts
+    maximo: LIGACOES_DE_UM_CONSUMIDOR_LEVE
+  - ficheiro: services/onboarding-web/src/lote/processo.ts
+    maximo: LIGACOES_DE_UM_CONSUMIDOR_LEVE
+  - ficheiro: services/onboarding-web/src/provisionamento/processo.ts
+    maximo: LIGACOES_DE_UM_CONSUMIDOR_LEVE
+  - ficheiro: services/pay/src/server.ts
+    maximo: LIGACOES_POR_CONSUMIDOR
+  - ficheiro: services/worker-canal/src/consumidor.ts
+    maximo: LIGACOES_POR_CONSUMIDOR
+  - ficheiro: services/worker-canal/src/entrada.ts
+    maximo: LIGACOES_DE_UM_CONSUMIDOR_LEVE

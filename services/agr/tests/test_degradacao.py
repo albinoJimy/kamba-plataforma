@@ -719,8 +719,10 @@ class TestContratoDoSubGrafo(unittest.TestCase):
         O KAM-399 a 1.21.0 (cancelar uma encomenda e o aviso `PEDIDO_POR_CANCELAR`).
         O KAM-408 a 1.22.0 (o novo dia de uma entrega que falhou, e a entrega na consulta).
         O KAM-383 a 1.23.0 (o menu de entrada e a retoma).
+        O KAM-384 a 1.23.1 (a imagem guardada de um cliente).
+        O KAM-386 a 1.23.2 (os dois avisos dos filtros da pesquisa).
         """
-        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.23.0")
+        self.assertEqual(tabela.VERSAO_DO_GRAFO, "1.23.2")
 
     def test_o_grafo_compilado_tem_as_arestas_novas(self) -> None:
         grafo, _, _, _, _ = montar()
