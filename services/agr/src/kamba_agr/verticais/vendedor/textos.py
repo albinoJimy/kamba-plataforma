@@ -534,7 +534,7 @@ TEXTOS_DOS_MEIOS: Final = {
     ),
 }
 
-#: KAM-394, *proposta*. Os dados do cliente. **Nenhum repete o que o cliente escreveu, e nenhum
+#: KAM-394, aprovados pelo fundador a 2026-12-25 (KAM-480). Os dados do cliente. **Nenhum repete o que o cliente escreveu, e nenhum
 #: tem algarismos.** So saem com `KAMBA_IDENTIFICACAO_DO_CLIENTE=ligada`. A informacao ao titular
 #: que a lei pede esta (a confirmar por parecer), no KAM-104.
 TEXTOS_DOS_DADOS: Final = {
@@ -547,16 +547,15 @@ TEXTOS_DOS_DADOS: Final = {
         "pedido. Como se chama?"
     ),
     "nome_recusa": (
-        "Sem o nome não consigo registar o pedido por aqui, e nada foi encomendado. O carrinho "
-        "continua à sua espera. Pode escrever o nome, ou falar com um colega da loja."
+        "Sem o nome não consigo registar o pedido por aqui. O carrinho continua à sua espera. "
+        "Escreva o nome quando quiser. Pode também falar com um colega da loja."
     ),
     "nome_duvida": (
-        "O nome serve para a loja saber de quem é o pedido e tratar dele. Quem o vê é a loja, e pode "
-        "pedir para o apagar quando quiser. Como se chama?"
+        "O nome serve para a loja saber de quem é o pedido e tratar dele. Pode pedir para o apagar "
+        "quando quiser. Como se chama?"
     ),
     "duvida": (
-        "Serve só para a loja tratar dos seus pedidos. Quem o vê é a loja, e pode pedir para o apagar "
-        "quando quiser."
+        "Serve só para a loja tratar dos seus pedidos, e pode pedir para o apagar quando quiser."
     ),
     "nome_trocado": "Fiquei com o último nome que escreveu.",
     "numero": (
@@ -571,8 +570,8 @@ TEXTOS_DOS_DADOS: Final = {
         "indicativo se não for de Angola. Pode também tocar em «Usar este número»."
     ),
     "numero_recusa": (
-        "Sem um número a loja não consegue tratar do pedido, e nada foi encomendado. Pode tocar em "
-        "«Usar este número», escrever outro, ou falar com um colega da loja."
+        "Sem um número a loja não consegue tratar do pedido, e ele ainda não ficou registado. "
+        "Toque em «Usar este número» ou escreva outro. Pode também falar com um colega da loja."
     ),
     "nif": "A loja precisa do seu NIF para passar a factura. Escreva-o, por favor.",
     "nif_invalido": (
@@ -580,8 +579,9 @@ TEXTOS_DOS_DADOS: Final = {
         "identidade. Pode escrevê-lo outra vez?"
     ),
     "nif_recusa": (
-        "Esta loja só regista o pedido com o NIF, e nada foi encomendado. O carrinho continua "
-        "à sua espera. Pode escrever o NIF, ou falar com um colega da loja."
+        # Nao «Escreva o NIF quando quiser»: a guarda de saida le um numero a seguir a «NIF», e troca o texto.
+        "Esta loja só regista o pedido com o NIF. O carrinho continua à sua espera. Quando quiser, "
+        "escreva o NIF. Pode também falar com um colega da loja."
     ),
     "segundo_contacto": (
         "Quer deixar outro número, para o caso de não atender? Escreva-o, ou toque em «Saltar»."
@@ -590,7 +590,10 @@ TEXTOS_DOS_DADOS: Final = {
         "Não consegui ler um número de telefone. Escreva só os algarismos, ou comece por + e o "
         "indicativo se não for de Angola. Pode também tocar em «Saltar»."
     ),
-    "email": "Quer deixar um email? Escreva-o, ou toque em «Saltar».",
+    "email": (
+        "Quer deixar um email, para a loja falar consigo sobre os pedidos? Escreva-o, ou toque em "
+        "«Saltar»."
+    ),
     "email_invalido": (
         "Esse email não está completo. Escreva-o outra vez, ou toque em «Saltar»."
     ),
@@ -607,17 +610,17 @@ TEXTOS_DOS_DADOS: Final = {
     ),
     "outra_mensagem": "Vi também a sua outra mensagem. Escreva-a outra vez a seguir, por favor.",
     "falha": (
-        "Não consegui guardar a resposta agora, e nada foi encomendado. Responda outra vez daqui a "
-        "pouco, por favor."
+        "Não consegui guardar a resposta agora, e o pedido ainda não ficou registado. Responda "
+        "outra vez daqui a pouco, por favor."
     ),
     "indisponiveis": (
-        "Não consegui avançar com o pedido agora, e nada foi encomendado. Toque outra vez em "
-        "«Confirmar» daqui a pouco."
+        "Não consegui avançar com o pedido agora, e ele ainda não ficou registado. Toque outra vez "
+        "em «Confirmar» daqui a pouco."
     ),
     "completos": "Obrigado, já tenho o que preciso. Falta só confirmar o pedido no botão.",
     "completos_sem_carrinho": (
-        "Obrigado, já tenho o que preciso. Nada foi encomendado ainda: diga-me outra vez o que "
-        "quer comprar."
+        "Obrigado, já tenho o que preciso. O pedido ainda não ficou registado: diga-me outra vez o "
+        "que quer comprar."
     ),
     "apagar": (
         "Quer apagar o nome, os contactos, o NIF e as observações que deu a esta loja? No "
@@ -628,13 +631,13 @@ TEXTOS_DOS_DADOS: Final = {
         "eliminação ficou registado, para a loja tratar do resto da informação que tem sua."
     ),
     "por_apagar": (
-        "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco, ou fale com um "
-        "colega da loja."
+        "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco. Pode também falar "
+        "com um colega da loja."
     ),
     "fica": "Está bem, não apaguei nada. Se quiser alguma coisa da loja, é só dizer.",
 }
 
-#: KAM-398, *proposta* ao fundador. O resumo final, a lista do «Alterar» e o pedido refeito. Os
+#: KAM-398, aprovados pelo fundador a 2026-12-25 (KAM-480). O resumo final, a lista do «Alterar» e o pedido refeito. Os
 #: prazos e os valores nao estao aqui: levam numeros, e saem de *facts* (`tls/condicoes.py`).
 TEXTOS_DA_REVISAO: Final = {
     # A marca troca-a o envio pelo nome (`saida.MARCA_DO_NOME`); sem nome guardado, a linha nao sai.
@@ -642,12 +645,11 @@ TEXTOS_DA_REVISAO: Final = {
     "nome_mudar": "Que nome quer que fique no pedido? Escreva-o, ou volte ao carrinho sem mudar nada.",
     "na_loja": "Entrega: levantamento na loja, sem taxa.",
     "desistir": "Se desistir, basta não pagar: não tem custos.",
+    "desistir_na_entrega": "Se desistir, avise a loja antes da entrega.",
     "alterar_o_que": "O que quer alterar no pedido? O carrinho fica guardado.",
     "ponto_unico": "A loja só tem este ponto de levantamento.",
     # Com o carrinho e o botao; a segunda, quando nenhum artigo sobrou.
-    "refeito": (
-        "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo já a seguir."
-    ),
+    "refeito": "Este é o pedido que expirou, com os preços de agora. Pode confirmá-lo já a seguir.",
     "refeito_sem_artigos": "Fui ver o pedido que expirou.",
     "fora_do_pedido": "Desse pedido saiu o que já não está à venda.",
     # Com «Este e o pedido que expirou» antes, em vez da frase de sempre do preco.

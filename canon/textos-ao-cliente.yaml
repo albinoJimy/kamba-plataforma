@@ -435,7 +435,7 @@ textos:
   # KAM-397: o ponto de levantamento. Aprovados pelo fundador a 2026-12-24, antes de ligar a
   # `KAMBA_PONTOS_DE_LEVANTAMENTO`. As linhas «Levantar em:», «Morada:», «Horário:», «Contacto da
   # loja:» e «Previsão para levantar:» sao *facts* da loja (dicionario §3.97), e nao textos daqui.
-  # Tambem a «Fechado a 25 de Dezembro» dos dias marcados (KAM-474, §3.108), por aprovar pelo fundador.
+  # Tambem a «Fechado a 25 de Dezembro» dos dias marcados (KAM-474, §3.108), aprovada pelo fundador a 2026-12-25.
   - id: vendedor_qual_ponto
     texto: "Onde quer levantar o pedido? Escolha o ponto na lista."
     accao_seguinte: "escolher um ponto na lista da mesma mensagem"
@@ -560,7 +560,7 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO_EM_NUMERARIO"
 
-  # KAM-406: *proposta*, por aprovar pelo fundador antes de ligar a COM_PREPARACAO em produção.
+  # KAM-406: aprovados pelo fundador a 2026-12-25 (KAM-480).
   - id: preparacao_a_ser_preparado
     texto: "O seu pedido está a ser preparado. Pode perguntar por ele aqui quando quiser."
     accao_seguinte: "perguntar pelo pedido nesta conversa"
@@ -574,7 +574,7 @@ textos:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.em_preparacao"
 
   - id: preparacao_pronto
-    texto: "O seu pedido está pronto. Se tiver dúvidas, pode falar com um colega da loja."
+    texto: "O seu pedido está pronto. Pode também falar com um colega da loja."
     accao_seguinte: "falar com um colega da loja"
     copias:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.pronto"
@@ -628,19 +628,19 @@ textos:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.falta_colega"
 
   - id: preparacao_falta_em_curso
-    texto: "A loja ainda está a resolver isto. Se quiser, fale com um colega."
+    texto: "A loja ainda está a resolver isto. Pode também falar com um colega da loja."
     accao_seguinte: "falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.falta_em_curso"
 
   - id: preparacao_segue_sem_ele
-    texto: "Fica combinado: o seu pedido segue sem o que falta. A diferença trata-se com a loja; para isso, pode falar com um colega."
+    texto: "Fica combinado: o seu pedido segue sem o que falta. A diferença trata-se com a loja. Pode também falar com um colega da loja."
     accao_seguinte: "falar com um colega sobre a diferença"
     copias:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.segue_sem_ele"
 
   - id: preparacao_reembolso_pedido
-    texto: "O seu pedido de reembolso ficou registado, e é a loja que decide. Para falar já com alguém, toque em falar com um colega."
+    texto: "O seu pedido de reembolso ficou registado, e é a loja que decide. Pode também falar com um colega da loja."
     accao_seguinte: "esperar pela loja, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.reembolso_pedido"
@@ -652,13 +652,13 @@ textos:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.ja_resolvida"
 
   - id: preparacao_saida_indisponivel
-    texto: "Essa opção já não está disponível. Um colega da loja pode resolver isto consigo."
+    texto: "Essa opção já não está disponível. Prefere falar com um colega da loja?"
     accao_seguinte: "falar com um colega, no botão da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.saida_indisponivel"
 
   - id: preparacao_por_registar
-    texto: "Não consegui registar agora a sua escolha. Toque outra vez daqui a pouco, ou fale com um colega da loja."
+    texto: "Não consegui registar agora a sua escolha. Toque outra vez daqui a pouco. Pode também falar com um colega da loja."
     accao_seguinte: "tocar outra vez, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.por_registar"
@@ -933,19 +933,19 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_invalido"
 
   - id: vendedor_dados_nome_recusa
-    texto: "Sem o nome não consigo registar o pedido por aqui, e nada foi encomendado. O carrinho continua à sua espera. Pode escrever o nome, ou falar com um colega da loja."
+    texto: "Sem o nome não consigo registar o pedido por aqui. O carrinho continua à sua espera. Escreva o nome quando quiser. Pode também falar com um colega da loja."
     accao_seguinte: "escrever o nome, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_recusa"
 
   - id: vendedor_dados_nome_duvida
-    texto: "O nome serve para a loja saber de quem é o pedido e tratar dele. Quem o vê é a loja, e pode pedir para o apagar quando quiser. Como se chama?"
+    texto: "O nome serve para a loja saber de quem é o pedido e tratar dele. Pode pedir para o apagar quando quiser. Como se chama?"
     accao_seguinte: "dizer o nome, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nome_duvida"
 
   - id: vendedor_dados_duvida
-    texto: "Serve só para a loja tratar dos seus pedidos. Quem o vê é a loja, e pode pedir para o apagar quando quiser."
+    texto: "Serve só para a loja tratar dos seus pedidos, e pode pedir para o apagar quando quiser."
     parte_de: vendedor_dados_numero
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.duvida"
@@ -975,7 +975,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.numero_invalido"
 
   - id: vendedor_dados_numero_recusa
-    texto: "Sem um número a loja não consegue tratar do pedido, e nada foi encomendado. Pode tocar em «Usar este número», escrever outro, ou falar com um colega da loja."
+    texto: "Sem um número a loja não consegue tratar do pedido, e ele ainda não ficou registado. Toque em «Usar este número» ou escreva outro. Pode também falar com um colega da loja."
     accao_seguinte: "tocar em «Usar este número», escrever outro, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.numero_recusa"
@@ -993,7 +993,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nif_invalido"
 
   - id: vendedor_dados_nif_recusa
-    texto: "Esta loja só regista o pedido com o NIF, e nada foi encomendado. O carrinho continua à sua espera. Pode escrever o NIF, ou falar com um colega da loja."
+    texto: "Esta loja só regista o pedido com o NIF. O carrinho continua à sua espera. Quando quiser, escreva o NIF. Pode também falar com um colega da loja."
     accao_seguinte: "escrever o NIF, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.nif_recusa"
@@ -1011,7 +1011,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.segundo_contacto_invalido"
 
   - id: vendedor_dados_email
-    texto: "Quer deixar um email? Escreva-o, ou toque em «Saltar»."
+    texto: "Quer deixar um email, para a loja falar consigo sobre os pedidos? Escreva-o, ou toque em «Saltar»."
     accao_seguinte: "escrever o email, ou tocar em «Saltar»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.email"
@@ -1047,13 +1047,13 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.outra_mensagem"
 
   - id: vendedor_dados_falha
-    texto: "Não consegui guardar a resposta agora, e nada foi encomendado. Responda outra vez daqui a pouco, por favor."
+    texto: "Não consegui guardar a resposta agora, e o pedido ainda não ficou registado. Responda outra vez daqui a pouco, por favor."
     accao_seguinte: "responder outra vez"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.falha"
 
   - id: vendedor_dados_indisponiveis
-    texto: "Não consegui avançar com o pedido agora, e nada foi encomendado. Toque outra vez em «Confirmar» daqui a pouco."
+    texto: "Não consegui avançar com o pedido agora, e ele ainda não ficou registado. Toque outra vez em «Confirmar» daqui a pouco."
     accao_seguinte: "tocar outra vez em «Confirmar»"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.indisponiveis"
@@ -1065,7 +1065,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.completos"
 
   - id: vendedor_dados_completos_sem_carrinho
-    texto: "Obrigado, já tenho o que preciso. Nada foi encomendado ainda: diga-me outra vez o que quer comprar."
+    texto: "Obrigado, já tenho o que preciso. O pedido ainda não ficou registado: diga-me outra vez o que quer comprar."
     accao_seguinte: "dizer outra vez o que quer comprar"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.completos_sem_carrinho"
@@ -1083,7 +1083,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.apagados"
 
   - id: vendedor_dados_por_apagar
-    texto: "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco, ou fale com um colega da loja."
+    texto: "Não consegui apagar os seus dados agora. Tente outra vez daqui a pouco. Pode também falar com um colega da loja."
     accao_seguinte: "tentar outra vez, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.por_apagar"
@@ -1094,7 +1094,7 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DOS_DADOS.fica"
 
-  # KAM-395. A entrega ao domicílio: *proposta* ao fundador, por aprovar antes de ligar em produção.
+  # KAM-395. A entrega ao domicílio: aprovada pelo fundador a 2026-12-25 (KAM-480).
   - id: vendedor_entrega_qual_modalidade
     texto: "Como quer receber o pedido?"
     accao_seguinte: "tocar em «Levantar na loja» ou em «Entrega ao domicílio»"
@@ -1254,6 +1254,12 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.desistir"
 
+  - id: vendedor_revisao_desistir_na_entrega
+    texto: "Se desistir, avise a loja antes da entrega."
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.desistir_na_entrega"
+
   - id: vendedor_revisao_alterar_o_que
     texto: "O que quer alterar no pedido? O carrinho fica guardado."
     accao_seguinte: "escolher uma linha da lista que vai na mesma mensagem"
@@ -1267,7 +1273,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.ponto_unico"
 
   - id: vendedor_revisao_refeito
-    texto: "Este é o pedido que expirou, com os preços e o stock de agora. Pode confirmá-lo já a seguir."
+    texto: "Este é o pedido que expirou, com os preços de agora. Pode confirmá-lo já a seguir."
     accao_seguinte: "confirmar, alterar ou cancelar, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.refeito"
@@ -1329,7 +1335,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.por_refazer"
 
   - id: pedido_expirado_com_refazer
-    texto: "O prazo para pagar o seu pedido terminou, e os artigos voltaram à loja. Se ainda o quiser, toque em «Refazer pedido»."
+    texto: "O prazo para pagar o seu pedido terminou, e os artigos deixaram de estar reservados. Se ainda o quiser, toque em «Refazer pedido»."
     accao_seguinte: "tocar em «Refazer pedido», na mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_EXPIRADO"

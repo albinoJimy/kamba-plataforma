@@ -803,12 +803,12 @@ TEXTO_DO_PAGO_EM_NUMERARIO: Final = (
     "O pedido está pago."
 )
 
-#: KAM-398, *proposta*. O pedido que expirou sem pagamento, com o botao de o refazer. So sai com
+#: KAM-398, aprovado a 2026-12-25 (KAM-480). O pedido que expirou sem pagamento, com o botao de o refazer. So sai com
 #: `KAMBA_REVISAO_DA_ENCOMENDA=ligada`.
 TIPOS_A_REFAZER: Final = ("order.expired",)
 TEXTO_DO_EXPIRADO: Final = (
-    "O prazo para pagar o seu pedido terminou, e os artigos voltaram à loja. Se ainda o quiser, "
-    "toque em «Refazer pedido»."
+    "O prazo para pagar o seu pedido terminou, e os artigos deixaram de estar reservados. Se ainda "
+    "o quiser, toque em «Refazer pedido»."
 )
 #: KAM-406, *proposta*. O mesmo aviso quando a preparacao ja comecou, ou ja acabou.
 TEXTO_DO_PAGO_A_PREPARAR: Final = (
