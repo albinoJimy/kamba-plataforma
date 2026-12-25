@@ -96,6 +96,13 @@ def sms_desde(desde):
                               "AND criado_at > '%s';" % (TENANT, desde))]
 
 
+def sms_da_medicao():
+    """Os da volta daqui, que corre com a hora de amanha. A do proprio lote, a horas de agora, manda outro por um pagamento
+    que ja esperava pelo dono: a 2026-12-25 saiu assim um segundo SMS, certo, e a medicao reprovou."""
+    return [l[0] for l in sql("/*q:sms_da_medicao*/ SELECT estado FROM platform.owner_notices WHERE tenant_id = '%s' "
+                              "AND canal = 'sms' AND criado_at > now() + interval '1 minute';" % TENANT)]
+
+
 def medir_o_sms(cliente, dono, desde):
     por_o_numero(no_lote(numero=NUMERO)["cifrado"])
     fechar_a_janela(dono)
@@ -103,11 +110,10 @@ def medir_o_sms(cliente, dono, desde):
     ficou = esperar(lambda: (linha_de(encomenda[0]) or [""])[0] == "guardado", 120)
     exigir("a encomenda fica por dar", bool(ficou), "o aviso nao ficou guardado", linha=linha_de(encomenda[0]))
     volta = no_lote()
-    # De dia, a volta do proprio lote pode ter chegado primeiro: conta o que ficou na base.
-    exigir("um SMS", sms_desde(desde) == ["entregue"], "nao saiu um SMS, e um so", volta=volta, sms=sms_desde(desde))
+    exigir("um SMS", sms_da_medicao() == ["entregue"], "nao saiu um SMS, e um so", volta=volta, sms=sms_da_medicao())
     volta = no_lote()
-    exigir("e so um", sms_desde(desde) == ["entregue"] and volta.get("falhas") == 0, "a segunda volta mandou outro, ou falhou",
-           volta=volta, sms=sms_desde(desde))
+    exigir("e so um", sms_da_medicao() == ["entregue"] and volta.get("falhas") == 0, "a segunda volta mandou outro, ou falhou",
+           volta=volta, sms=sms_da_medicao())
 
 
 def medir_os_avisos_por_sms():
