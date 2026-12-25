@@ -206,3 +206,12 @@ definicoes:
   - chave: encomendas.falta_reembolso
     tipo: booleano
     omissao: false
+
+  # Se o cliente cancela sozinho uma encomenda ja paga, enquanto nao passou de «em
+  # preparacao» (KAM-399). Desligada, o pedido vai ao dono, que aceita ou recusa no painel.
+  # Por pagar, o cliente cancela sempre sozinho: isso nao se configura (decisao do fundador
+  # de 2026-12-23). Ligada, nao move dinheiro (ADR-004): abre o caso de devolucao, e a loja e
+  # que devolve. So tem efeito com a flag `COM_CANCELAMENTO` da plataforma ligada.
+  - chave: encomendas.cancelar_paga
+    tipo: booleano
+    omissao: false

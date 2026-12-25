@@ -214,6 +214,13 @@ export const ENCOMENDAS_FALTA_REEMBOLSO = {
   omissao: false,
 } as const satisfies Definicao;
 
+/** Se o cliente cancela sozinho uma encomenda já paga até ela estar em preparação (KAM-399). Desligada, decide o dono. */
+export const ENCOMENDAS_CANCELAR_PAGA = {
+  chave: "encomendas.cancelar_paga",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
 export const CATALOGO: readonly Definicao[] = [
   SILENCIO_DO_DONO,
@@ -239,6 +246,7 @@ export const CATALOGO: readonly Definicao[] = [
   ENCOMENDAS_PRAZO,
   ENCOMENDAS_FALTA_SEGUIR,
   ENCOMENDAS_FALTA_REEMBOLSO,
+  ENCOMENDAS_CANCELAR_PAGA,
 ];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */

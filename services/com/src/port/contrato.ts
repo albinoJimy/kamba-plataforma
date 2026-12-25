@@ -448,6 +448,8 @@ export interface OrderView extends OrderRef {
   readonly preparacao?: string;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). Ausente no resto. */
   readonly clientePorAvisar?: true;
+  /** O pedido do cliente para cancelar uma paga, à espera da loja (KAM-399). Ausente no resto. */
+  readonly cancelamentoPedido?: string;
   /** O pagamento que ainda não fechou (KAM-403). Ausente sem cobrança e no `getOrder`. */
   readonly pagamento?: PagamentoPorConcluir;
 }

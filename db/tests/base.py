@@ -898,6 +898,13 @@ TABELAS_PAGAMENTOS_RETIDOS = ("retained_payment_reviews",)
 #: `kamba_app` le, insere e muda por coluna, e o `kamba_batch` apaga na purga).
 TABELAS_AVISOS_GUARDADOS = ("held_notices",)
 
+#: O que a revisao do cancelamento da encomenda (KAM-399) acrescenta, pelo nome.
+#:
+#: Uma tabela: os pedidos de cancelar uma encomenda paga (`order_cancel_requests`, de tenant,
+#: RLS `FORCE` pela `tenant_iso`, FK para `tenants` e, pelo par, para a `orders_mirror`; o
+#: `kamba_app` insere e decide por coluna, e **ninguem apaga**).
+TABELAS_CANCELAMENTO_DA_ENCOMENDA = ("order_cancel_requests",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -937,12 +944,19 @@ TABELAS = tuple(
         + TABELAS_AVISOS_GUARDADOS
         + TABELAS_SEGUNDA_PESSOA
         + TABELAS_PAGAMENTOS_RETIDOS
+        + TABELAS_CANCELAMENTO_DA_ENCOMENDA
     )
 )
 
-#: O que existe em `platform` antes da revisao dos pagamentos retidos (KAM-433),
+#: O que existe em `platform` antes da revisao do cancelamento da encomenda (KAM-399),
 #: que e o topo da cadeia desde ela.
-TABELAS_ANTES_DOS_PAGAMENTOS_RETIDOS = tuple(sorted(set(TABELAS) - set(TABELAS_PAGAMENTOS_RETIDOS)))
+TABELAS_ANTES_DO_CANCELAMENTO = tuple(sorted(set(TABELAS) - set(TABELAS_CANCELAMENTO_DA_ENCOMENDA)))
+
+#: O que existe em `platform` antes da revisao dos pagamentos retidos (KAM-433).
+#: Deriva do de cima desde o KAM-399.
+TABELAS_ANTES_DOS_PAGAMENTOS_RETIDOS = tuple(
+    sorted(set(TABELAS_ANTES_DO_CANCELAMENTO) - set(TABELAS_PAGAMENTOS_RETIDOS))
+)
 
 #: O que existe em `platform` antes da revisao da segunda pessoa da loja (KAM-433).
 #: Deriva do de cima desde os pagamentos retidos.

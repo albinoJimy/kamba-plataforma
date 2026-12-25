@@ -7,6 +7,7 @@
 
 import { eUuid, ok, type OrderFilter, type OrderState, type OrderView } from "../port/index.ts";
 import type { PedidoDeCriacao, RascunhoDoCarrinho } from "../orders/index.ts";
+import { quemCancela, type QuemCancela } from "../cancelamento/index.ts";
 import { semPonto } from "../levantamento/index.ts";
 import { eMeio } from "../meios/index.ts";
 import { eEstadoDaPreparacao } from "../preparacao/index.ts";
@@ -200,6 +201,18 @@ function semPreparacao(encomenda: OrderView, deps: DependenciasDaApi): OrderView
   return resto;
 }
 
+/** A encomenda, com quem a pode cancelar (KAM-399). Sem a flag não se diz, nem um pedido que já houvesse. */
+type ComCancelamento = OrderView & { readonly cancelamento?: QuemCancela };
+
+function comCancelamento(encomenda: OrderView, deps: DependenciasDaApi): ComCancelamento {
+  if (deps.cancelamento === undefined) {
+    const { cancelamentoPedido: _, ...resto } = encomenda;
+    return resto;
+  }
+  const quem = quemCancela(encomenda);
+  return quem === null ? encomenda : { ...encomenda, cancelamento: quem };
+}
+
 /** `POST /internal/get-order` */
 export const obterEncomenda: Tratador = async (ctx, corpo, deps) => {
   const orderId = corpo["order_id"];
@@ -207,14 +220,14 @@ export const obterEncomenda: Tratador = async (ctx, corpo, deps) => {
     return CORPO_INVALIDO;
   }
   const lida = await deps.operacoes.porta.getOrder(ctx, orderId);
-  return lida.tipo === "ok" ? ok(semPreparacao(lida.valor, deps)) : lida;
+  return lida.tipo === "ok" ? ok(comCancelamento(semPreparacao(lida.valor, deps), deps)) : lida;
 };
 
 /** `POST /internal/list-orders` */
 export const listarEncomendas: Tratador = async (ctx, corpo, deps) => {
   const lista = await deps.operacoes.porta.listOrders(ctx, filtroDoCorpo(corpo));
   if (lista.tipo !== "ok") return lista;
-  return ok({ ...lista.valor, itens: lista.valor.itens.map((e) => semPreparacao(e, deps)) });
+  return ok({ ...lista.valor, itens: lista.valor.itens.map((e) => comCancelamento(semPreparacao(e, deps), deps)) });
 };
 
 /**

@@ -80,6 +80,7 @@ import { operacoesDosPontos } from "./levantamento/index.ts";
 import { BANDEIRA_DA_SEGUNDA_PESSOA, meiosOferecidos } from "./meios/index.ts";
 import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
 import { revisaoLigada } from "./meios/prazos.ts";
+import { cancelamentoLigado, operacoesDoCancelamento } from "./cancelamento/index.ts";
 import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
@@ -455,6 +456,11 @@ const clientes = comIdentificacao ? operacoesDosClientes(transaccaoDeTenant, cof
 
 /** A preparação das encomendas (KAM-406), só com a flag. */
 const preparacao = preparacaoLigada(process.env) ? operacoesDaPreparacao(transaccaoDeTenant) : undefined;
+/** O cancelamento de uma encomenda (KAM-399), só com a flag. */
+const cancelamento = cancelamentoLigado(process.env)
+  ? operacoesDoCancelamento(transaccaoDeTenant, bandeirasDoAmbiente())
+  : undefined;
+
 /** A ficha dos produtos (KAM-388), só com a flag. */
 const fichas =
   process.env[BANDEIRA_DA_FICHA_DO_PRODUTO]?.trim() === "1"
@@ -470,7 +476,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, fichas, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, cancelamento, fichas, log }).fetch,
     hostname,
     port: listenPort,
   },

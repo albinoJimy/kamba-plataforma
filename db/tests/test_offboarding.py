@@ -552,6 +552,8 @@ class TestExportacao(ComOffboarding):
                 "INSERT INTO platform.order_missing_items (tenant_id, order_id, linhas, valor_minor, actor_kind, actor_id) "
                 "VALUES (%s, %s, jsonb_build_array(jsonb_build_object('sku', %s::text)), 1, 'dono', 'ensaio')",
                 (tenant, encomenda, f"falta-{sku}"))
+            self.cur.execute(
+                "INSERT INTO platform.order_cancel_requests (tenant_id, order_id) VALUES (%s, %s)", (tenant, encomenda))
             factories.aceitar_contratos_vigentes(self.cur, tenant)
         self.cur.execute("SELECT signatario_ref::text FROM platform.contract_acceptance WHERE tenant_id = %s", (a,))
         assinante_a = self.cur.fetchone()[0]
@@ -574,6 +576,7 @@ class TestExportacao(ComOffboarding):
         self.assertIn("devolucoes", r["manifesto"]["coleccoes"])
         self.assertEqual(r["manifesto"]["coleccoes"]["preparacoes"], 1)
         self.assertEqual(r["manifesto"]["coleccoes"]["artigos_em_falta"], 1)
+        self.assertEqual(r["manifesto"]["coleccoes"]["pedidos_de_cancelamento"], 1)
         self.assertGreaterEqual(r["manifesto"]["coleccoes"]["aceites"], 1)
 
     def test_o_manifesto_leva_o_sha256_de_cada_ficheiro(self) -> None:
@@ -584,7 +587,7 @@ class TestExportacao(ComOffboarding):
         r = exportar(self.batch, self.app, a, self.armazenamento, D0 + timedelta(days=2))
         ficheiros = self.ficheiros(r["ref"])
         manifesto = json.loads(ficheiros.pop("manifesto.json"))
-        self.assertEqual(manifesto["versao"], "1.10.0")
+        self.assertEqual(manifesto["versao"], "1.11.0")
         self.assertEqual(sorted(f["nome"] for f in manifesto["ficheiros"]), sorted(ficheiros))
         for f in manifesto["ficheiros"]:
             self.assertEqual(hashlib.sha256(ficheiros[f["nome"]]).hexdigest(), f["sha256"])

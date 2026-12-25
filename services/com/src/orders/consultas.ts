@@ -573,6 +573,10 @@ export const clientePorAvisar = (o: string): string => `(NOT (${o}.estado IN ('e
                     SELECT 1 FROM platform.order_missing_items m
                      WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL))))`;
 
+/** O pedido do cliente para cancelar uma encomenda paga, à espera da loja (KAM-399). `null` se não há. */
+export const cancelamentoPedido = (o: string): string => `(SELECT r.id FROM platform.order_cancel_requests r
+           WHERE r.tenant_id = ${o}.tenant_id AND r.order_id = ${o}.id AND r.decisao IS NULL)`;
+
 /** Em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada (KAM-401). */
 export const contactoAntesDePaga = (o: string): string => `(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'
            AND EXISTS (SELECT 1 FROM platform.order_preparations p WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id))`;
@@ -594,7 +598,8 @@ export const SQL_VISTA = `
          ${contactoAntesDePaga("orders_mirror")} AS contacto_antes_de_paga,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
-         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
+         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
+         ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -611,7 +616,8 @@ export const SQL_VISTA_POR_NUMERO = `
          ${contactoAntesDePaga("orders_mirror")} AS contacto_antes_de_paga,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
-         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
+         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
+         ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
 `;
@@ -687,6 +693,7 @@ export const SQL_LISTAR = `
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar,
+         ${cancelamentoPedido("orders_mirror")} AS cancelamento_pedido,
          s.situacao, s.recebido_minor, s.falta_minor, s.tentar_ate
     FROM platform.orders_mirror
     LEFT JOIN LATERAL (

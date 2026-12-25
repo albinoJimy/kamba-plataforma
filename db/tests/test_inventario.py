@@ -3407,6 +3407,16 @@ INVENTARIO["order_missing_items"] = {
     "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
 }
 
+INVENTARIO["order_cancel_requests"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "pedido_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "decisao": ("text", SIM, None, "nao"),
+    "decidido_at": ("timestamp with time zone", SIM, None, "nao"),
+    "decidido_por": ("text", SIM, None, "nao — o identificador de quem decidiu na plataforma, que e um UUID"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -4381,6 +4391,9 @@ class TestInventario(ComBase):
                         "order_preparation_log_order_fk",
                         "order_missing_items_tenant_fk",
                         "order_missing_items_order_fk",
+                        # KAM-399: o pedido de cancelar aponta a encomenda pelo par.
+                        "order_cancel_requests_tenant_fk",
+                        "order_cancel_requests_order_fk",
                         # KAM-395: a morada aponta a loja e, pelo par, o contacto, a
                         # chave dele, a zona e a encomenda.
                         "delivery_addresses_tenant_fk",
@@ -4963,6 +4976,8 @@ class TestInventario(ComBase):
             "contact_details_encomenda_uq": True,
             # KAM-406 (revisao da preparacao da encomenda): **unico**, uma por resolver.
             "order_missing_items_aberta_uq": True,
+            # KAM-399 (revisao do cancelamento): **unico**, um por decidir de cada vez.
+            "order_cancel_requests_aberto_uq": True,
             # KAM-395 (revisao das moradas de entrega): **unico**, uma por usar por
             # contacto.
             "delivery_addresses_por_usar_uq": True,
@@ -5405,6 +5420,11 @@ class TestInventario(ComBase):
                     "order_missing_items_escolha_ck",
                     "order_missing_items_escolhida_ck",
                     "order_missing_items_devolvida_ck",
+                    # KAM-399 (revisao do cancelamento da encomenda).
+                    "order_cancel_requests_pkey",
+                    "order_cancel_requests_decisao_ck",
+                    "order_cancel_requests_por_ck",
+                    "order_cancel_requests_decidido_ck",
                     # KAM-395 (revisao das moradas de entrega).
                     "delivery_addresses_cifra_ck",
                     "delivery_addresses_completa_ck",

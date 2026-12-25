@@ -394,4 +394,4 @@ class TestCoberturaDasConsultas(ComEncomendas):
         _, cursor = self.ligar_app(self.criar_tenant())
         cursor.execute(SQL_GRAFO.sql)
         linhas = cursor.fetchall()
-        self.assertEqual(len(linhas), 21, "as doze do nucleo e as nove do KAM-050")
+        self.assertEqual(len(linhas), 22, "as doze do nucleo, as nove do KAM-050 e a do KAM-399")

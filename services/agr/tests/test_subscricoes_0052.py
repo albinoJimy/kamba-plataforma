@@ -194,7 +194,7 @@ class TestRevisaoDaReferencia(unittest.TestCase):
                 ("agr_vendedor", "conversation.notice_held", "1", "transacao", "false"),
                 ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
                 ("agr_vendedor", "order.created", "1", "transacao", "false"),
-                ("agr_vendedor", "order.exception", "3", "transacao", "false"),
+                ("agr_vendedor", "order.exception", "4", "transacao", "false"),
                 ("agr_vendedor", "order.paid", "1", "transacao", "false"),
                 ("agr_vendedor", "order.preparation_changed", "1", "transacao", "false"),
                 ("agr_vendedor", "payment.not_completed", "1", "transacao", "true"),

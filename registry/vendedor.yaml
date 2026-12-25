@@ -142,11 +142,13 @@ subscriptions:
     notifica:
       - cliente
   # KAM-343: so os motivos do dono falam com o cliente (`MOTIVOS_AO_CLIENTE` do
-  # `eventos/handlers.py`, decisao M1 do fundador).
+  # `eventos/handlers.py`, decisao M1 do fundador). KAM-399: a que o cliente cancelou diz-se ao
+  # dono, que pode estar a prepara-la; o cliente ja o ouviu na conversa.
   - tipo: order.cancelled
     versao: 1
     notifica:
       - cliente
+      - dono
   # KAM-343, criterio 12 (decisao A do fundador): a referencia que o servico de
   # pagamentos recusou, com a janela ainda aberta. A `v3` traz a falha tecnica (decisao
   # «avaria técnica A», revisao `0104`), e o `pay` so emite a `v3`.
@@ -160,12 +162,14 @@ subscriptions:
     versao: 1
     notifica:
       - cliente
-  # KAM-406: so o artigo em falta (`v3`) fala com o cliente, e pergunta-lhe o que prefere ou
-  # passa a conversa a um colega. As outras excepcoes calam-se.
+  # KAM-406: o artigo em falta (`v3`) fala com o cliente, e pergunta-lhe o que prefere ou
+  # passa a conversa a um colega. KAM-399 (`v4`): o pedido de cancelar uma encomenda paga vai ao
+  # dono, e a decisao dele ao cliente. As outras excepcoes calam-se.
   - tipo: order.exception
-    versao: 3
+    versao: 4
     notifica:
       - cliente
+      - dono
   # KAM-403: a loja recusou o pagamento, recebeu uma parte, ou nao respondeu.
   - tipo: payment.not_completed
     versao: 1
