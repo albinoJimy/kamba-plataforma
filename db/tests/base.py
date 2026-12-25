@@ -878,6 +878,13 @@ TABELAS_MORADAS_DE_ENTREGA = ("delivery_addresses",)
 #: preparacao. O `kamba_app` escreve-as por coluna e **ninguem apaga**.
 TABELAS_PREPARACAO_DA_ENCOMENDA = ("order_missing_items", "order_preparation_log", "order_preparations")
 
+#: O que a revisao dos avisos guardados (KAM-475) acrescenta, pelo nome.
+#:
+#: Uma tabela: os avisos que nao sairam (`held_notices`, de tenant, RLS `FORCE` pela
+#: `tenant_iso`, FK para `tenants` e, pelo par, para `contacts` e `conversations`; o
+#: `kamba_app` le, insere e muda por coluna, e o `kamba_batch` apaga na purga).
+TABELAS_AVISOS_GUARDADOS = ("held_notices",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -914,12 +921,19 @@ TABELAS = tuple(
         + TABELAS_DADOS_DO_CLIENTE
         + TABELAS_PREPARACAO_DA_ENCOMENDA
         + TABELAS_MORADAS_DE_ENTREGA
+        + TABELAS_AVISOS_GUARDADOS
     )
 )
 
-#: O que existe em `platform` antes da revisao das moradas de entrega (KAM-395), que e o
+#: O que existe em `platform` antes da revisao dos avisos guardados (KAM-475), que e o
 #: topo da cadeia desde ela.
-TABELAS_ANTES_DAS_MORADAS = tuple(sorted(set(TABELAS) - set(TABELAS_MORADAS_DE_ENTREGA)))
+TABELAS_ANTES_DOS_AVISOS_GUARDADOS = tuple(sorted(set(TABELAS) - set(TABELAS_AVISOS_GUARDADOS)))
+
+#: O que existe em `platform` antes da revisao das moradas de entrega (KAM-395).
+#: Deriva do de cima desde o KAM-475.
+TABELAS_ANTES_DAS_MORADAS = tuple(
+    sorted(set(TABELAS_ANTES_DOS_AVISOS_GUARDADOS) - set(TABELAS_MORADAS_DE_ENTREGA))
+)
 
 #: O que existe em `platform` antes da revisao da preparacao da encomenda (KAM-406).
 #: Deriva do de cima desde o KAM-395.

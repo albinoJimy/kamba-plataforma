@@ -3297,6 +3297,25 @@ INVENTARIO["delivery_addresses"] = {
     "expira_at": ("timestamp with time zone", NAO, None, "nao"),
 }
 
+#: Os avisos guardados (KAM-475). **Sem texto e sem telefone**: o texto escreve-se na
+#: volta, com o pedido relido, e o envelope le-se no `events_log`.
+INVENTARIO["held_notices"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "consumer": ("text", NAO, None, "nao"),
+    "event_id": ("uuid", NAO, None, "nao"),
+    "destinatario": ("text", NAO, None, "nao — lista fechada de dois"),
+    "tipo": ("text", NAO, None, "nao — o tipo do evento"),
+    "order_id": ("uuid", SIM, None, "referencia opaca a encomenda"),
+    "contact_id": ("uuid", SIM, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "conversation_id": ("uuid", SIM, None, "referencia opaca a conversa"),
+    "estado": ("text", NAO, "'guardado'::text", "nao"),
+    "motivo": ("text", NAO, None, "nao — um codigo, com forma fechada"),
+    "supressoes": ("integer", NAO, "0", "nao"),
+    "nota_at": ("timestamp with time zone", SIM, None, "nao"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mudado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: A preparacao da encomenda (KAM-406). **Sem texto do cliente e sem telefone.**
 INVENTARIO["order_preparations"] = {
     "tenant_id": ("uuid", NAO, None, "nao"),
@@ -4316,6 +4335,10 @@ class TestInventario(ComBase):
                         "delivery_addresses_dek_fk",
                         "delivery_addresses_zona_fk",
                         "delivery_addresses_order_fk",
+                        # KAM-475: o aviso aponta a loja e, pelos pares, o contacto e a conversa.
+                        "held_notices_tenant_fk",
+                        "held_notices_contact_fk",
+                        "held_notices_conversation_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4888,6 +4911,10 @@ class TestInventario(ComBase):
             # KAM-395 (revisao das moradas de entrega): **unico**, uma por usar por
             # contacto.
             "delivery_addresses_por_usar_uq": True,
+            # KAM-475 (revisao dos avisos guardados): parciais e **nao** unicos, os que estao
+            # por dar a um cliente e os de um pedido.
+            "held_notices_guardados_idx": False,
+            "held_notices_por_dar_idx": False,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -5284,6 +5311,13 @@ class TestInventario(ComBase):
                     "contact_details_saltado_ck",
                     "contact_details_valor_ck",
                     "contact_details_whatsapp_ck",
+                    # KAM-475 (revisao dos avisos guardados).
+                    "held_notices_pkey",
+                    "held_notices_cliente_ck",
+                    "held_notices_destinatario_ck",
+                    "held_notices_estado_ck",
+                    "held_notices_motivo_ck",
+                    "held_notices_supressoes_ck",
                     # KAM-406 (revisao da preparacao da encomenda).
                     "order_preparations_pkey",
                     "order_preparations_estado_ck",

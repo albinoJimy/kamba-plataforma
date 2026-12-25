@@ -381,6 +381,10 @@ function parteDaMorada(e: Encomenda, morada: MoradaDaEncomenda | null): string {
   return `<div class="cartao" data-morada><p>Entrega em ${escapar(e.entrega.zona)}</p>${linhas}</div>`;
 }
 
+/** O cliente ainda não sabe o que mudou nesta encomenda (KAM-475). */
+export const AVISO_POR_DAR =
+  '<p class="aviso"><strong>Cliente por avisar.</strong> O que mudou nesta encomenda ainda não lhe foi dito. Se for urgente, fale com ele.</p>';
+
 /**
  * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
  * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
@@ -400,7 +404,7 @@ export function paginaDaEncomenda(
 <p>Entrega em ${escapar(e.entrega.zona)}: ${escapar(kz(e.entrega.taxaMinor))}</p>
 <p>Total: ${escapar(kz(e.totalMinor))}</p>`;
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
-${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${
+${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
   }</div>`;
   let parteDoContacto = "";

@@ -216,6 +216,10 @@ class ComOffboarding(ComBase):
             "INSERT INTO platform.saved_carts (tenant_id, contact_id, draft_id, linhas, total_minor, expira_at) "
             "SELECT tenant_id, contact_id, 'd1', '[{\"sku\": \"a\", \"qty\": 1}]', 1, now() + interval '7 days' "
             "  FROM platform.contacts WHERE tenant_id = %s LIMIT 1", (tenant,))
+        # KAM-475: um aviso por dar.
+        self.cur.execute(
+            "INSERT INTO platform.held_notices (tenant_id, consumer, event_id, destinatario, tipo, motivo) "
+            "VALUES (%s, 'agr_vendedor', gen_random_uuid(), 'dono', 'order.paid', 'janela_fechada')", (tenant,))
         # KAM-248 (decisao do fundador de 2026-12-09, P4 = A): a prova do encerramento
         # (`0101`), o desafio do OTP e o guia do caso, e uma revogacao do painel.
         self.cur.execute(
@@ -298,6 +302,8 @@ OPERACIONAIS_SEMEADAS = (
     "platform.reminders",
     # KAM-393 (revisao dos carrinhos guardados).
     "platform.saved_carts",
+    # KAM-475 (revisao dos avisos guardados).
+    "platform.held_notices",
 )
 SO_O_TENANT = (
     "platform.owner_actions", "platform.owner_phone_changes", "platform.quote_requests",
@@ -309,6 +315,8 @@ SO_O_TENANT = (
     "platform.tenant_settings",
     # KAM-390 (revisao do stock do dono).
     "platform.catalog_imports",
+    # KAM-475 (revisao dos avisos guardados).
+    "platform.held_notices",
 )
 
 

@@ -176,6 +176,8 @@ export interface Encomenda {
   readonly levantamentoPonto?: string;
   /** A zona e a taxa da entrega, já dentro do `totalMinor` (KAM-395). Ausente sem entrega. */
   readonly entrega?: { readonly zona: string; readonly taxaMinor: bigint };
+  /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
+  readonly clientePorAvisar?: true;
 }
 
 /** A morada de uma encomenda, em claro (KAM-395). **Só** pelo botão, com a leitura auditada no COM. */
@@ -321,6 +323,7 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     ...(typeof entrega === "object" && entrega !== null
       ? { entrega: { zona: String(entrega["zona"]), taxaMinor: minor(entrega["taxaMinor"]) ?? 0n } }
       : {}),
+    ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
   };
 }
 

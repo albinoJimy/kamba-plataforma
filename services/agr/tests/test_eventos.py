@@ -1077,26 +1077,29 @@ class TestCriterio5TurnoPorEvento(unittest.TestCase):
         asyncio.run(todas())
         self.assertEqual(tranca.sobrepostas, 0)
 
-    def test_nao_corre_com_a_conversa_pausada_e_notifica_o_hnd(self) -> None:
+    def test_nao_corre_com_a_conversa_pausada_e_guarda_o_aviso(self) -> None:
         servidor = com_conversa(modo="pausada")
         outbound, hnd = OutboundEspiao(), HndEspiao()
         desfecho = asyncio.run(
             monta(servidor, outbound=outbound, hnd=hnd).entregar(corpo())
         )
-        self.assertEqual(desfecho.desfecho, "entregue_ao_hnd")
+        # KAM-475: guarda-se, e so conta `entregue_ao_hnd` quando a nota ao colega sai.
+        self.assertEqual(desfecho.desfecho, "guardado")
         self.assertEqual(outbound.chamadas, [])
-        self.assertEqual(len(hnd.chamadas), 1)
-        self.assertEqual(hnd.chamadas[0]["motivo"], "order.paid")
+        self.assertEqual(hnd.chamadas, [])
+        [linha] = servidor.guardados.values()
+        self.assertEqual((linha["tipo"], linha["motivo"]), ("order.paid", "modo_pausada"))
 
-    def test_nao_corre_com_handoff_em_waiting_e_notifica_o_hnd(self) -> None:
+    def test_nao_corre_com_handoff_em_waiting_e_guarda_o_aviso(self) -> None:
         servidor = com_conversa(handoff_a_espera=True)
         outbound, hnd = OutboundEspiao(), HndEspiao()
         desfecho = asyncio.run(
             monta(servidor, outbound=outbound, hnd=hnd).entregar(corpo())
         )
-        self.assertEqual(desfecho.desfecho, "entregue_ao_hnd")
+        self.assertEqual(desfecho.desfecho, "guardado")
         self.assertEqual(outbound.chamadas, [])
-        self.assertEqual(len(hnd.chamadas), 1)
+        self.assertEqual(hnd.chamadas, [])
+        self.assertEqual([l["motivo"] for l in servidor.guardados.values()], ["passagem_a_espera"])
 
     def test_um_modo_novo_fecha_a_porta_por_omissao(self) -> None:
         """Lista de permitidos e nao de proibidos (KAM-014, criterio 5)."""
@@ -2022,8 +2025,7 @@ class TestAccaoDeMarcacaoDosServicos(unittest.TestCase):
         no `TEXTOS` que ela obriga —, e o ensaio comeca por medir que o arranque
         as aceita, senao media um estado impossivel.
 
-        Um humano com a palavra decide **a quem se fala** (o HND em vez do
-        cliente) e nao se o negocio acontece.
+        Um humano com a palavra decide **quando se fala** com o cliente e nao se o negocio acontece.
         """
         par = ("servicos", "payment.confirmed")
         textos = dict(handlers.TEXTOS)
@@ -2046,9 +2048,9 @@ class TestAccaoDeMarcacaoDosServicos(unittest.TestCase):
             )
             desfecho = asyncio.run(consumidor.entregar(corpo(envelope_do_pagamento())))
 
-        self.assertEqual(desfecho.por_consumidor, (("agr_servicos", "entregue_ao_hnd"),))
-        # Quem foi avisado e o HND e nao o cliente — isso nao mudou...
-        self.assertEqual(len(hnd.chamadas), 1)
+        self.assertEqual(desfecho.por_consumidor, (("agr_servicos", "guardado"),))
+        # O aviso ao cliente guarda-se (KAM-475), e o assistente nao fala por cima...
+        self.assertEqual(hnd.chamadas, [])
         self.assertEqual(self.outbound.chamadas, [])
         # ... e a marcacao **ficou confirmada**, que e o que mudou.
         self.assertEqual(self.agenda.estado_de(MARCACAO), "confirmada")

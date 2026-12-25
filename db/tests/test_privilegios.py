@@ -1803,6 +1803,24 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: Os avisos guardados (KAM-475). **Da aplicacao**, por coluna. O `kamba_batch` so le o
+#: `tenant_id` do `DELETE` da purga.
+ESPERADO_POR_TABELA.update(
+    {
+        "held_notices": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: Os carrinhos guardados (KAM-393). **Da aplicacao**, por coluna: o COM guarda e fecha
 #: como `kamba_app`, e nao apaga. O `kamba_batch` so le o `tenant_id` do `DELETE` da purga.
 ESPERADO_POR_TABELA.update(
@@ -2865,6 +2883,13 @@ COLUNAS_POR_PAPEL = {
         "draft_id", "linhas", "total_minor", "expira_at", "mexido_at", "estado", "order_id", "fechado_at",
     },
     ("kamba_batch", "saved_carts", "SELECT"): {"tenant_id"},
+    # KAM-475 (revisao dos avisos guardados). De quem e o aviso, e de que evento, nao muda.
+    ("kamba_app", "held_notices", "INSERT"): {
+        "tenant_id", "consumer", "event_id", "destinatario", "tipo", "order_id", "contact_id", "conversation_id",
+        "estado", "motivo", "supressoes",
+    },
+    ("kamba_app", "held_notices", "UPDATE"): {"estado", "motivo", "supressoes", "nota_at", "mudado_at"},
+    ("kamba_batch", "held_notices", "SELECT"): {"tenant_id"},
     # KAM-406 (revisao da preparacao da encomenda). O prazo e de quem e a encomenda nao mudam,
     # e do registo so se acrescenta.
     ("kamba_app", "order_preparations", "INSERT"): {
@@ -3610,6 +3635,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "order_missing_items",
     # KAM-395: um `GRANT UPDATE (contact_id)` a mais dava a morada de um cliente a outro.
     "delivery_addresses",
+    # KAM-475: um `GRANT UPDATE (contact_id)` a mais mandava o aviso de um cliente a outro.
+    "held_notices",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.

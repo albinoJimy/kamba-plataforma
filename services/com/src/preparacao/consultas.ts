@@ -1,5 +1,7 @@
 /** O SQL da preparação (KAM-406). O `$1` é sempre o tenant, e cada `$n` aparece uma só vez. */
 
+import { clientePorAvisar } from "../orders/consultas.ts";
+
 /** Uma encomenda que se pode preparar: paga, ou por pagar com numerário escolhido. A base repete-o. */
 const A_PREPARAR = `(o.estado = 'paga' OR (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao')
         AND o.meio_pagamento IN ('numerario_loja', 'numerario_entrega')))`;
@@ -112,6 +114,7 @@ export const SQL_LISTAR_PREPARACOES = `
   SELECT o.id, o.numero_publico, o.estado AS estado_da_encomenda, o.version AS version_da_encomenda,
          o.meio_pagamento, o.entrega_modo, o.lines_snapshot, o.criado_at,
          p.estado, p.version, p.prazo_at, ${A_PREPARAR} AS prepara,
+         ${clientePorAvisar("o")} AS cliente_por_avisar,
          f.id AS falta_id, f.resolucao, f.linhas AS linhas_em_falta,
          coalesce(d.diferenca, 0) AS diferenca, coalesce(d.devolvido, 0) AS devolvido, d.sem_ele
     FROM platform.orders_mirror o

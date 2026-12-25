@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.230"
+versao_dicionario: "1.231"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1366,7 +1366,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held"
     literais:
       - "order.created"
       - "order.paid"
@@ -1418,6 +1418,7 @@ entradas:
       - "order.refund_resolved"
       - "order.payment_method_changed"
       - "order.preparation_changed"
+      - "conversation.notice_held"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1469,7 +1470,10 @@ entradas:
       - "order.refund_resolved"
       - "order.payment_method_changed"
       - "order.preparation_changed"
+      - "conversation.notice_held"
     nomes_nota:
+      - "conversation.notice_held"
+      - "conversation"
       - "order.preparation_changed"
       - "order.exception"
       - "v3"
@@ -1496,7 +1500,6 @@ entradas:
       - "aprovado"
       - "hash"
       - "agent.replied"
-      - "conversation"
       - "conversation_id"
       - "reply_id"
       - "thread_id"
@@ -8781,12 +8784,13 @@ entradas:
     variantes_literais: []
   - seccao: "3.33"
     conceito: "Desfecho do consumo de um evento"
-    canonico: "aplicado, duplicado, adiado, para_dlq, entregue_ao_hnd, sem_entitlement, sem_accao"
+    canonico: "aplicado, duplicado, adiado, para_dlq, guardado, entregue_ao_hnd, sem_entitlement, sem_accao"
     literais:
       - "aplicado"
       - "duplicado"
       - "adiado"
       - "para_dlq"
+      - "guardado"
       - "entregue_ao_hnd"
       - "sem_entitlement"
       - "sem_accao"
@@ -8795,15 +8799,17 @@ entradas:
       - "duplicado"
       - "adiado"
       - "para_dlq"
+      - "guardado"
       - "entregue_ao_hnd"
       - "sem_entitlement"
       - "sem_accao"
     nomes_nota:
+      - "guardado"
+      - "entregue_ao_hnd"
       - "agr_evt_consumidos_total"
       - "DESFECHOS_DO_CONSUMO"
       - "adiado"
       - "para_dlq"
-      - "entregue_ao_hnd"
       - "sem_entitlement"
       - "evt_subscricoes"
       - "consumer"
@@ -29702,6 +29708,174 @@ entradas:
     nomes_nota:
       - "outcome"
     variantes_literais: []
+  - seccao: "3.112"
+    conceito: "Avisos que não saíram"
+    canonico: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+    literais:
+      - "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+    nomes:
+      - "platform.held_notices"
+      - "tenant_id"
+      - "consumer"
+      - "event_id"
+      - "destinatario"
+      - "tipo"
+      - "order_id"
+      - "contact_id"
+      - "conversation_id"
+      - "estado"
+      - "motivo"
+      - "supressoes"
+      - "nota_at"
+      - "criado_at"
+      - "mudado_at"
+    nomes_nota:
+      - "outbound"
+      - "FORCE"
+      - "kamba_app"
+      - "kamba_batch"
+      - "events_log"
+    variantes_literais: []
+  - seccao: "3.112"
+    conceito: "A quem se destina"
+    canonico: "held_notices.destinatario ∈ {cliente, dono}"
+    literais:
+      - "held_notices.destinatario"
+      - "cliente"
+      - "dono"
+    nomes:
+      - "held_notices.destinatario"
+      - "cliente"
+      - "dono"
+    nomes_nota:
+      - "cliente"
+      - "dono"
+    variantes_literais: []
+  - seccao: "3.112"
+    conceito: "Estado de um aviso"
+    canonico: "held_notices.estado ∈ {guardado, enviado, calado, por_avisar}"
+    literais:
+      - "held_notices.estado"
+      - "guardado"
+      - "enviado"
+      - "calado"
+      - "por_avisar"
+    nomes:
+      - "held_notices.estado"
+      - "guardado"
+      - "enviado"
+      - "calado"
+      - "por_avisar"
+    nomes_nota:
+      - "guardado"
+      - "enviado"
+      - "calado"
+      - "por_avisar"
+    variantes_literais: []
+  - seccao: "3.112"
+    conceito: "Porque está nesse estado"
+    canonico: "held_notices.motivo ∈ {modo_humano, modo_dono, modo_pausada, passagem_a_espera, calado_no_envio, conversa_voltou, substituido, ja_nao_e_verdade, tratado_pelo_colega, sem_arquivo, janela_fechada, nao_saiu}"
+    literais:
+      - "held_notices.motivo"
+      - "modo_humano"
+      - "modo_dono"
+      - "modo_pausada"
+      - "passagem_a_espera"
+      - "calado_no_envio"
+      - "conversa_voltou"
+      - "substituido"
+      - "ja_nao_e_verdade"
+      - "tratado_pelo_colega"
+      - "sem_arquivo"
+      - "janela_fechada"
+      - "nao_saiu"
+    nomes:
+      - "held_notices.motivo"
+      - "modo_humano"
+      - "modo_dono"
+      - "modo_pausada"
+      - "passagem_a_espera"
+      - "calado_no_envio"
+      - "conversa_voltou"
+      - "substituido"
+      - "ja_nao_e_verdade"
+      - "tratado_pelo_colega"
+      - "sem_arquivo"
+      - "janela_fechada"
+      - "nao_saiu"
+    nomes_nota:
+      - "CHECK"
+    variantes_literais: []
+  - seccao: "3.112"
+    conceito: "Vezes em que o envio o calou"
+    canonico: "held_notices.supressoes, TECTO_DE_SUPRESSOES = 5"
+    literais:
+      - "held_notices.supressoes"
+      - "TECTO_DE_SUPRESSOES"
+    nomes:
+      - "held_notices.supressoes"
+      - "TECTO_DE_SUPRESSOES"
+    nomes_nota:
+      - "consumer"
+      - "event_id"
+      - "notificar_cliente"
+      - "volta"
+      - "supressoes"
+    variantes_literais: []
+  - seccao: "3.112"
+    conceito: "Aviso guardado, emitido"
+    canonico: "conversation.notice_held, com thread_id, conversation_id e contact_id"
+    literais:
+      - "conversation.notice_held"
+      - "thread_id"
+      - "conversation_id"
+      - "contact_id"
+    nomes:
+      - "conversation.notice_held"
+      - "thread_id"
+      - "conversation_id"
+      - "contact_id"
+    nomes_nota:
+      - "outbound"
+    variantes_literais: []
+  - seccao: "3.112"
+    conceito: "Nota ao colega"
+    canonico: "POST /internal/nota do HND, com tenant_id, conversation_id e texto"
+    literais:
+      - "tenant_id"
+      - "conversation_id"
+      - "texto"
+    nomes:
+      - "tenant_id"
+      - "conversation_id"
+      - "texto"
+    nomes_nota:
+      - "saiu"
+    variantes_literais: []
+  - seccao: "3.112"
+    conceito: "Aviso parado"
+    canonico: "PRAZO_DO_AVISO_PARADO_MS = 15 min, PRAZO_DE_DESISTIR_MS = 7 dias"
+    literais:
+      - "PRAZO_DO_AVISO_PARADO_MS"
+      - "PRAZO_DE_DESISTIR_MS"
+    nomes:
+      - "PRAZO_DO_AVISO_PARADO_MS"
+      - "PRAZO_DE_DESISTIR_MS"
+    nomes_nota:
+      - "bot"
+    variantes_literais: []
+  - seccao: "3.112"
+    conceito: "Cliente por avisar"
+    canonico: "clientePorAvisar na API interna do COM; «Cliente por avisar» no painel"
+    literais:
+      - "clientePorAvisar"
+    nomes:
+      - "clientePorAvisar"
+    nomes_nota:
+      - "guardado"
+      - "por_avisar"
+      - "DIAS_POR_AVISAR"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -31924,6 +32098,27 @@ tabelas:
     assinatura: "platform.delivery_addresses(address_id, tenant_id, contact_id, zona_id, bairro_enc, referencia_enc, pin_enc, dek_id, tem_bairro, tem_referencia, tem_pin, order_id, criado_at, mexido_at, expira_at)"
     seccao: "3.111"
     conceito: "Morada de entrega"
+  - nome: "held_notices"
+    esquema: "platform"
+    colunas:
+      - "tenant_id"
+      - "consumer"
+      - "event_id"
+      - "destinatario"
+      - "tipo"
+      - "order_id"
+      - "contact_id"
+      - "conversation_id"
+      - "estado"
+      - "motivo"
+      - "supressoes"
+      - "nota_at"
+      - "criado_at"
+      - "mudado_at"
+    aberta: false
+    assinatura: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
+    seccao: "3.112"
+    conceito: "Avisos que não saíram"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -34175,6 +34370,39 @@ dominios:
       - "referencia"
     seccao: "3.111"
     conceito: "O que falta à morada"
+    so_no_registo: false
+  - coluna: "held_notices.destinatario"
+    valores:
+      - "cliente"
+      - "dono"
+    seccao: "3.112"
+    conceito: "A quem se destina"
+    so_no_registo: false
+  - coluna: "held_notices.estado"
+    valores:
+      - "guardado"
+      - "enviado"
+      - "calado"
+      - "por_avisar"
+    seccao: "3.112"
+    conceito: "Estado de um aviso"
+    so_no_registo: false
+  - coluna: "held_notices.motivo"
+    valores:
+      - "modo_humano"
+      - "modo_dono"
+      - "modo_pausada"
+      - "passagem_a_espera"
+      - "calado_no_envio"
+      - "conversa_voltou"
+      - "substituido"
+      - "ja_nao_e_verdade"
+      - "tratado_pelo_colega"
+      - "sem_arquivo"
+      - "janela_fechada"
+      - "nao_saiu"
+    seccao: "3.112"
+    conceito: "Porque está nesse estado"
     so_no_registo: false
 
 variantes:

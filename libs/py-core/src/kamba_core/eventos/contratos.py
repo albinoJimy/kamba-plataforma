@@ -210,6 +210,20 @@ class PayloadConversationModeChangedV3(TypedDict):
     modo: str
 
 
+class PayloadConversationNoticeHeld(TypedDict):
+    """Payload de `conversation.notice_held` v1."""
+    thread_id: str
+    conversation_id: str
+    contact_id: str
+
+
+class PayloadConversationNoticeHeldV2(TypedDict):
+    """Payload de `conversation.notice_held` v2."""
+    thread_id: str
+    conversation_id: str
+    contact_id: str
+
+
 class PayloadOrderCancelled(TypedDict):
     """Payload de `order.cancelled` v1."""
     order_id: str
@@ -933,6 +947,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             3: {
                 "obrigatorios": ['modo', 'thread_id'],
                 "permitidos": ['modo', 'thread_id'],
+            },
+        },
+    },
+    "conversation.notice_held": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['contact_id', 'conversation_id', 'thread_id'],
+                "permitidos": ['contact_id', 'conversation_id', 'thread_id'],
+            },
+            2: {
+                "obrigatorios": ['contact_id', 'conversation_id', 'thread_id'],
+                "permitidos": ['contact_id', 'conversation_id', 'thread_id'],
             },
         },
     },
