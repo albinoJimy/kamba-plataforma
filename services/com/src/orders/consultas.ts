@@ -538,6 +538,23 @@ export const SQL_ENCOMENDA_DA_CHAVE = `
 
 // --------------------------------- KAM-178: as duas leituras da porta
 
+/** Quantos dias se mostra um aviso que não pode sair, se a encomenda não mudar. *Proposta*. */
+export const DIAS_POR_AVISAR = 7;
+
+/**
+ * O cliente está por avisar desta encomenda (KAM-475)? Há um aviso guardado, ou um que não pode
+ * sair e que a loja tem de dar. Uma encomenda que terminou já não o pede, nem um artigo em falta
+ * que se resolveu.
+ */
+export const clientePorAvisar = (o: string): string => `(NOT (${o}.estado IN ('entregue', 'reembolsada')) AND EXISTS (
+           SELECT 1 FROM platform.held_notices h
+            WHERE h.tenant_id = ${o}.tenant_id AND h.order_id = ${o}.id AND h.destinatario = 'cliente'
+              AND (h.estado = 'guardado'
+                   OR (h.estado = 'por_avisar' AND h.mudado_at > now() - make_interval(days => ${DIAS_POR_AVISAR})))
+              AND (h.tipo <> 'order.exception' OR EXISTS (
+                    SELECT 1 FROM platform.order_missing_items m
+                     WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL))))`;
+
 /**
  * A `OrderView` do §3.2, para o método `getOrder` da porta.
  *
@@ -554,7 +571,10 @@ export const SQL_VISTA = `
          entrega_zona_nome, entrega_minor,
          (estado = 'aguarda_pagamento' AND meio_pagamento = 'numerario_entrega' AND EXISTS (
            SELECT 1 FROM platform.order_preparations p
-            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id)) AS contacto_antes_de_paga
+            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id)) AS contacto_antes_de_paga,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
+         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
 `;
@@ -570,7 +590,10 @@ export const SQL_VISTA_POR_NUMERO = `
          entrega_zona_nome, entrega_minor,
          (estado = 'aguarda_pagamento' AND meio_pagamento = 'numerario_entrega' AND EXISTS (
            SELECT 1 FROM platform.order_preparations p
-            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id)) AS contacto_antes_de_paga
+            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id)) AS contacto_antes_de_paga,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
+         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
     FROM platform.orders_mirror
    WHERE tenant_id = $1 AND numero_publico = $2 AND deleted_at IS NULL
 `;
@@ -639,7 +662,10 @@ export const SQL_LISTAR = `
             WHERE c.tenant_id = orders_mirror.tenant_id AND c.order_id = orders_mirror.id
             ORDER BY c.tentativa DESC
             LIMIT 1
-         ), false) AS cobranca_vencida
+         ), false) AS cobranca_vencida,
+         (SELECT p.estado FROM platform.order_preparations p
+           WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
+         ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
     FROM platform.orders_mirror
    WHERE tenant_id = $1
      AND deleted_at IS NULL

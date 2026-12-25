@@ -280,6 +280,9 @@ class RegistoFake:
     despublicar_nome_novo: bool = False
     falhar_oferta: bool = False
     falhar_rascunho: bool = False
+    #: KAM-388: as fichas gravadas, e a falha a pedido.
+    fichas: list[tuple[str, str, dict[str, Campo]]] = field(default_factory=list)
+    falhar_ficha: bool = False
 
     def rascunho(
         self, tenant_id: str, sku: str, campos: Mapping[str, Campo], *, tecto_s: float | None = None
@@ -331,6 +334,14 @@ class RegistoFake:
         if self.falhar_oferta:
             raise RuntimeError("registo em baixo")
         return self.ofertas.get((tenant_id, sku))
+
+    def ficha(
+        self, tenant_id: str, sku: str, campos: Mapping[str, Campo], *, tecto_s: float | None = None
+    ) -> None:
+        self.tectos.append(tecto_s)
+        if self.falhar_ficha:
+            raise RuntimeError("registo em baixo")
+        self.fichas.append((tenant_id, sku, dict(campos)))
 
 
 LEXICO = (

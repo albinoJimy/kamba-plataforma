@@ -128,6 +128,8 @@ NOME_DAS_ACCOES: Final = "kamba-agr:accoes"
 NOME_DA_SAIDA: Final = "kamba-agr:saida"
 #: A leitura da mensagem de texto de um turno (KAM-223).
 NOME_DAS_MENSAGENS: Final = "kamba-agr:mensagens"
+#: KAM-416: a escrita do passo da venda, no fim do turno.
+NOME_DO_ESTADO_DA_VENDA: Final = "kamba-agr:estado-da-venda"
 
 
 class ConfiguracaoEmFalta(RuntimeError):
@@ -396,3 +398,11 @@ def ligar_para_mensagens(ambiente: Any = None) -> Any:
     `SELECT`; o `kamba_agr` nao tem `USAGE` no `platform` (KAM-026).
     """
     return _ligar(ambiente, autocommit=False, nome=NOME_DAS_MENSAGENS)
+
+
+def ligar_para_o_estado_da_venda(ambiente: Any = None) -> Any:
+    """A ligacao de quem escreve em que ponto ficou a venda (KAM-416). `kamba_app`.
+
+    Uma por escrita, aberta e fechada pela `GuardaDoEstadoDaVenda`, pela razao da `ligar_para_saida`.
+    """
+    return _ligar(ambiente, autocommit=False, nome=NOME_DO_ESTADO_DA_VENDA)

@@ -507,8 +507,9 @@ classe de PII e a fase vêm do `docs/tecnica/06` §5; o **payload** vem dos
 contratos em `contratos/eventos/`, e foi lido deles para que não haja uma
 terceira cópia escrita à mão. Um `?` marca um campo opcional.
 
-Os oito últimos não estão no §5: são os que outros documentos exigem e a
-emenda 1.11 do dicionário acrescentou ao catálogo. Tudo o que está aqui é Fase
+Os nove últimos não estão no §5: são os que outros documentos exigem e a
+emenda 1.11 do dicionário acrescentou ao catálogo, mais o
+`conversation.notice_held` do KAM-475. Tudo o que está aqui é Fase
 P — Fase C e D não têm contrato, porque um contrato para um evento que ninguém
 emite é especulação.
 
@@ -520,7 +521,8 @@ emite é especulação.
 | `order.expired` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `expira_at` |
 | `order.cancelled` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `motivo` |
 | `order.delivered` | COM | REP, DAT | order | P1 | P | `order_id`, `entrega_confirmada_por` |
-| `order.exception` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id` |
+| `order.exception` | COM | HND (dono e ops), DAT; o AGR na `v3`, só com o artigo em falta | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id`; na `v3`, `falta_id` em vez dele no `artigo_em_falta` |
+| `order.preparation_changed` | COM | AGR (avisa o cliente), DAT | order | P1 | P | `order_id`, `preparacao`, `causa` |
 | `order.refund_requested` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `motivo`, `valor_minor`, `currency` |
 | `order.refund_resolved` | COM | PAY (fecha o caso), DAT | order | P1 | P | `order_id`, `refund_case_id`, `desfecho` |
 | `payment.reference_issued` | PAY | AGR, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` |
@@ -554,6 +556,7 @@ emite é especulação.
 | `channel.inactivity_warning` | CHR | AGR, Ops | tenant | P0 | P | `phone_number_id` |
 | `contact.merged` | CHR | AGR, COM, DAT | contact | P1 | P | `contact_id`, `merged_into` |
 | `conversation.mode_changed` | HND | AGR, Ops | conversa | P1 | P | `thread_id`, `modo` (v3, KAM-326; a v1 e a v2 tinham `channel_mode`) |
+| `conversation.notice_held` | AGR; o consumidor `outbound`; a volta do lote | AGR | conversa | P0 | P | `thread_id`, `conversation_id`, `contact_id` |
 | `booking.created` | SRV | AGR, DAT | booking | P1 | P | `booking_id`, `contact_id`, `service_id`, `resource_id`?, `inicio_at`, `fim_at` |
 | `booking.reminder_due` | SRV | COM (`servicos/reminders`) | booking | P1 | P | `booking_id`, `inicio_at` |
 | `booking.cancelled` | SRV | AGR, DAT | booking | P1 | P | `booking_id`, `motivo` |
@@ -603,3 +606,5 @@ fica o que o envelope não traz e mais nada.
 | 1.10 | Dezembro 2026 | **KAM-343.** §10: entra o `payment.reference_failed`, a recusa definitiva da referência pelo serviço de pagamentos (sem conta, tecto), que o AGR lê para avisar o cliente com a janela aberta (decisão A do fundador de 2026-12-13). | Equipa KAMBÁ |
 | 1.11 | Dezembro 2026 | **KAM-404.** §10: entra o `order.refund_resolved`, a decisão do dono sobre um caso de reembolso, que o consumidor de reembolsos lê para fechar o caso. | Equipa KAMBÁ (redigido por agente) |
 | 1.12 | Dezembro 2026 | **KAM-400.** §10: entra o `order.payment_method_changed`, o cliente que muda o meio de pagamento depois de a encomenda nascer; o serviço de pagamentos anula a primeira cobrança e emite a segunda. | Equipa KAMBÁ (redigido por agente) |
+| 1.13 | Dezembro 2026 | **KAM-406.** §10: entra o `order.preparation_changed`, cada passo da preparação de uma encomenda, que o AGR lê para avisar o cliente; e o `order.exception` ganha a `v3`, com o artigo em falta. | Equipa KAMBÁ (redigido por agente) |
+| 1.14 | Dezembro 2026 | **KAM-475.** §10: entra o `conversation.notice_held`, um aviso ao cliente que ficou guardado, que o AGR lê para dar a nota ao colega ou para o enviar se a conversa já voltou. | Equipa KAMBÁ (redigido por agente) |

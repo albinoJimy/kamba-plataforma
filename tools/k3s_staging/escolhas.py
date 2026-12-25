@@ -57,6 +57,12 @@ def procurar(cliente):
     return r
 
 
+def ate_a_quantidade(cliente, r):
+    """KAM-388: com a flag, a quantidade so se pergunta depois do "Comprar"."""
+    comprar = ids_de(r, "art:comprar:")
+    return tocar_no_id(cliente, r, comprar[0], "button_reply") if comprar else r
+
+
 def quantidades(rotulo, r, sku):
     """A resposta e a lista de quantidades deste artigo, e so dele."""
     lidos = ids_de(r, "qty:")
@@ -103,7 +109,7 @@ def so_com_toques():
     r = procurar(cliente)
     artigo = ids_de(r, "opt:")[0]
     sku = artigo[len("opt:"):]
-    r = tocar_no_id(cliente, r, artigo)
+    r = ate_a_quantidade(cliente, tocar_no_id(cliente, r, artigo))
     lidos = quantidades("o artigo tocado", r, sku)
     r = tocar_no_id(cliente, r, lidos[0])
     resumo("a quantidade tocada", r, sku=sku)
@@ -115,9 +121,9 @@ def com_uma_quantidade_antiga():
     cliente.consentir("ola")
     r = procurar(cliente)
     artigo = ids_de(r, "opt:")[1]
-    antiga = tocar_no_id(cliente, r, artigo)
+    antiga = ate_a_quantidade(cliente, tocar_no_id(cliente, r, artigo))
     lidos = quantidades("o segundo artigo tocado", antiga, artigo[len("opt:"):])
-    r = escrever(cliente, "quanto custa o carregador?")
+    r = ate_a_quantidade(cliente, escrever(cliente, "quanto custa o carregador?"))
     quantidades("outro artigo a vista", r, "stg-carregador")
     r = tocar_no_id(cliente, antiga, lidos[0])
     resumo("a quantidade antiga", r)
@@ -157,10 +163,10 @@ def com_o_modelo_em_baixo():
         exigir("o texto livre sem modelo", bool(ids_de(r, "menu:")), "o texto livre nao recebeu o menu de avaria",
                reply_id=r["id"])
         r = tocar_no_id(cliente, lista, mais[0])
-        exigir("o 'ver mais' sem modelo", bool(ids_de(r, "opt:") or ids_de(r, "qty:")) and not ids_de(r, "menu:"),
+        exigir("o 'ver mais' sem modelo", bool(ids_de(r, "opt:") or ids_de(r, "qty:") or ids_de(r, "art:")) and not ids_de(r, "menu:"),
                "o 'ver mais' nao trouxe mais artigos", reply_id=r["id"])
         artigo = ids_de(lista, "opt:")[0]
-        r = tocar_no_id(cliente, lista, artigo)
+        r = ate_a_quantidade(cliente, tocar_no_id(cliente, lista, artigo))
         lidos = quantidades("o artigo sem modelo", r, artigo[len("opt:"):])
         r = tocar_no_id(cliente, r, lidos[0])
         resumo("a quantidade sem modelo", r)

@@ -79,13 +79,20 @@ function escolhido(ponto: PontoDeLevantamento, agora: Date): PontoEscolhido {
   };
 }
 
-/** O ponto que o rascunho pede, lido agora; sem pedido, o único que a loja tiver. */
+/** As linhas dos pontos activos, ou `null` se a leitura passou o prazo. */
+export type PontosLidos = Awaited<ReturnType<typeof lerComPrazo>>;
+
+/**
+ * O ponto que o rascunho pede; sem pedido, o único que a loja tiver. Quem já leu os pontos nesta
+ * proposta dá as linhas (KAM-395): uma segunda leitura parada somava outro prazo ao do Vendedor.
+ */
 export async function pontoDoRascunho(
   l: LeituraDaTaxa,
   pontoId: string | undefined,
   agora: Date,
+  lidos?: PontosLidos,
 ): Promise<LevantamentoDoRascunho> {
-  const linhas = await lerComPrazo(l, SQL_PONTOS_ACTIVOS);
+  const linhas = lidos === undefined ? await lerComPrazo(l, SQL_PONTOS_ACTIVOS) : lidos;
   if (linhas === null) return { motivo: "prazo", pontos: [] };
   const pontos = linhas.map(comoPonto);
   const [primeiro, segundo] = pontos;

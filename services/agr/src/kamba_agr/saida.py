@@ -133,6 +133,8 @@ TITULOS: Final = {
     "dados:saltar:observacoes": "Saltar",
     "dados:apagar:sim": "Apagar os dados",
     "dados:apagar:nao": "Não apagar",
+    # KAM-388, *proposta*: o `BOTAO_OUTRO_PRODUTO`.
+    "art:outro": "Outro produto",
     "menu:pedido": "O meu pedido",
     "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
@@ -202,14 +204,27 @@ PREFIXO_DE_ABRIR: Final = "cart:abrir:"
 #: titulos sao *proposta* ao fundador.
 PREFIXO_DE_REVER: Final = "cart:rever:"
 PREFIXO_DE_MUDAR_O_PONTO: Final = "cart:ponto:"
+PREFIXO_DE_MUDAR_O_NOME: Final = "cart:nome:"
 TITULO_DE_REVER: Final = "Alterar"
 TITULO_DE_MUDAR_O_PONTO: Final = "Ponto de levantamento"
 TITULO_DO_CARRINHO: Final = "Carrinho"
+TITULO_DO_NOME: Final = "Nome"
+
+#: KAM-398. O nome do cliente nunca chega ao AGR (KAM-394): o resumo leva esta marca, e e o envio
+#: que a troca pelo nome, ou tira a linha se nao o houver. **A mesma** do
+#: `packages/core-ts/src/resposta/nome.ts`, tal como o tecto; um ensaio confronta-as.
+MARCA_DO_NOME: Final = "[nome do cliente]"
+MAXIMO_DO_NOME_ENVIADO: Final = 60
 
 #: KAM-398. Refazer um pedido que expirou sem pagamento, com o numero publico dele no `id`.
 #: Mostra o carrinho; so o «Confirmar» dele cria a encomenda. Titulo *proposta* ao fundador.
 PREFIXO_DE_REFAZER: Final = "refazer:"
 TITULO_DE_REFAZER: Final = "Refazer pedido"
+
+#: KAM-388, *proposta*. O artigo escolhido: compra-lo, ler a ficha dele, ou procurar outro.
+PREFIXO_DE_COMPRAR: Final = "art:comprar:"
+PREFIXO_DE_DETALHES: Final = "art:detalhes:"
+BOTAO_OUTRO_PRODUTO: Final = "art:outro"
 
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. Titulo aprovado a 2026-12-24.
@@ -253,6 +268,14 @@ TITULOS_DA_ENTREGA: Final = {
     BAIRRO_OUTRO: "Outro bairro",
 }
 
+#: KAM-406. O que o cliente escolhe num artigo em falta: `falta:{saida}:{falta_id}`. As saidas sao
+#: as do COM (`services/com/src/preparacao/contrato.ts`), e so valem tocadas. *Proposta*.
+PREFIXO_DA_FALTA: Final = "falta:"
+TITULO_DA_SAIDA: Final = {
+    "seguir_sem_ele": "Seguir sem ele",
+    "pedir_reembolso": "Pedir reembolso",
+}
+
 
 #: KAM-394. As respostas as perguntas sobre os dados do cliente. O id nunca leva o valor.
 #: Titulos *proposta* ao fundador.
@@ -276,6 +299,9 @@ def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | Non
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
 TITULOS_POR_PREFIXO: Final = {
+    # KAM-388, *proposta*: o `PREFIXO_DE_COMPRAR` e o `PREFIXO_DE_DETALHES`.
+    "art:comprar:": "Comprar",
+    "art:detalhes:": "Ver detalhes",
     "preco:": "Sim, está certo",
     "preco_corrigir:": "Corrigir",
     "stock:": "Sim, está certo",
@@ -339,6 +365,10 @@ def titulo_do_botao(identificador: str) -> str:
             return TITULO_DO_MEIO[do_meio[0]]
     if re.fullmatch(rf"{PREFIXO_DA_FORMA}[^:]+", identificador):
         return TITULO_DA_FORMA
+    if identificador.startswith(PREFIXO_DA_FALTA):
+        saida = identificador[len(PREFIXO_DA_FALTA) :].partition(":")[0]
+        if saida in TITULO_DA_SAIDA:
+            return TITULO_DA_SAIDA[saida]
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A
@@ -611,7 +641,8 @@ def accao_que_cabe(
         or lista
         or template is not None
         or media is not None
-        or len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES
+        # Com a marca do nome conta o maior nome que o envio la poe (KAM-398).
+        or len(texto.replace(MARCA_DO_NOME, "x" * MAXIMO_DO_NOME_ENVIADO)) <= MAXIMO_DO_TEXTO_COM_BOTOES
     ):
         return tuple(botoes), tuple(lista)
     return (), tuple(_par(b) for b in botoes)

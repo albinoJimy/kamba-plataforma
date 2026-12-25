@@ -394,6 +394,9 @@ INVENTARIO = {
         # KAM-202 (revisao da publicacao segura): o sinal do teste ponta a
         # ponta, um instante. Nem texto nem telefone.
         "teste_recebido_at": ("timestamp with time zone", SIM, None, "nao"),
+        # KAM-416: o passo da venda que o turno guardou, e a encomenda de que fala.
+        "estado_da_venda": ("text", SIM, None, "nao"),
+        "venda_order_id": ("uuid", SIM, None, "nao"),
     },
     # KAM-015. As duas tabelas da saida de canal.
     #
@@ -1328,6 +1331,22 @@ INVENTARIO = {
             "`CHECK`. Nula nas ofertas publicadas antes da revisao `0088`; a base "
             "nao publica sem ela",
         ),
+        # KAM-388 (0125): a ficha que o cliente le na conversa.
+        "descricao": (
+            "text",
+            SIM,
+            None,
+            "nao — texto publico da loja sobre o produto. O `CHECK` recusa nove digitos, "
+            "moeda e o que parece um endereco de Internet",
+        ),
+        "caracteristicas": (
+            "ARRAY",
+            NAO,
+            "'{}'::text[]",
+            "nao — ate dez linhas `Nome: valor` sobre o produto, com a recusa da `descricao`",
+        ),
+        "garantia": ("text", SIM, None, "nao — texto publico da loja, com a recusa da `descricao`"),
+        "ficha_origem": ("text", SIM, None, "nao — `ingestao` ou `dono`, por `CHECK`"),
         "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
         "atualizado_at": (
             "timestamp with time zone",
@@ -3297,6 +3316,69 @@ INVENTARIO["delivery_addresses"] = {
     "expira_at": ("timestamp with time zone", NAO, None, "nao"),
 }
 
+#: Os avisos guardados (KAM-475). **Sem texto e sem telefone**: o texto escreve-se na
+#: volta, com o pedido relido, e o envelope le-se no `events_log`.
+INVENTARIO["held_notices"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "consumer": ("text", NAO, None, "nao"),
+    "event_id": ("uuid", NAO, None, "nao"),
+    "destinatario": ("text", NAO, None, "nao — lista fechada de dois"),
+    "tipo": ("text", NAO, None, "nao — o tipo do evento"),
+    "order_id": ("uuid", SIM, None, "referencia opaca a encomenda"),
+    "contact_id": ("uuid", SIM, None, "referencia opaca a contacts (KAM-008, ADR-010)"),
+    "conversation_id": ("uuid", SIM, None, "referencia opaca a conversa"),
+    "estado": ("text", NAO, "'guardado'::text", "nao"),
+    "motivo": ("text", NAO, None, "nao — um codigo, com forma fechada"),
+    "supressoes": ("integer", NAO, "0", "nao"),
+    "nota_at": ("timestamp with time zone", SIM, None, "nao"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mudado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
+#: A preparacao da encomenda (KAM-406). **Sem texto do cliente e sem telefone.**
+INVENTARIO["order_preparations"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "estado": ("text", NAO, "'em_preparacao'::text", "nao"),
+    "version": ("integer", NAO, "1", "nao"),
+    "prazo_at": ("timestamp with time zone", NAO, None, "nao"),
+    "causa": ("text", NAO, None, "nao"),
+    "evento_id": ("uuid", SIM, None, "nao"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mudada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["order_preparation_log"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "version": ("integer", NAO, None, "nao"),
+    "de": ("text", SIM, None, "nao"),
+    "para": ("text", NAO, None, "nao"),
+    "causa": ("text", NAO, None, "nao"),
+    "evento_id": ("uuid", SIM, None, "nao"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["order_missing_items"] = {
+    "id": ("uuid", NAO, "gen_random_uuid()", "nao"),
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "linhas": ("jsonb", NAO, None, "nao — sku, nome do produto, quantidade e preco"),
+    "valor_minor": ("bigint", NAO, None, "nao"),
+    "resolucao": ("text", SIM, None, "nao"),
+    "resolvida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "resolvida_por": ("text", SIM, None, "referencia opaca: `cliente:` e o contacto, ou quem resolveu na loja"),
+    "escolha": ("text", SIM, None, "o que o cliente escolheu, no pacote do titular dentro da encomenda"),
+    "escolhida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "devolvida_at": ("timestamp with time zone", SIM, None, "nao"),
+    "devolvida_por": ("text", SIM, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -4257,6 +4339,14 @@ class TestInventario(ComBase):
                         "contact_details_contact_fk",
                         "contact_details_dek_fk",
                         "contact_details_order_fk",
+                        # KAM-406: a preparacao e o registo apontam a encomenda pelo par, e o
+                        # artigo em falta a preparacao.
+                        "order_preparations_tenant_fk",
+                        "order_preparations_order_fk",
+                        "order_preparation_log_tenant_fk",
+                        "order_preparation_log_order_fk",
+                        "order_missing_items_tenant_fk",
+                        "order_missing_items_order_fk",
                         # KAM-395: a morada aponta a loja e, pelo par, o contacto, a
                         # chave dele, a zona e a encomenda.
                         "delivery_addresses_tenant_fk",
@@ -4264,6 +4354,10 @@ class TestInventario(ComBase):
                         "delivery_addresses_dek_fk",
                         "delivery_addresses_zona_fk",
                         "delivery_addresses_order_fk",
+                        # KAM-475: o aviso aponta a loja e, pelos pares, o contacto e a conversa.
+                        "held_notices_tenant_fk",
+                        "held_notices_contact_fk",
+                        "held_notices_conversation_fk",
                         # KAM-120 (revisao da Foto de produtos): o trabalho de
                         # imagem aponta o tenant, sem cascata pela mesma razao —
                         # o original e a versao saem do STO pelo
@@ -4831,9 +4925,15 @@ class TestInventario(ComBase):
             # contacto e campo, e umas observacoes por encomenda.
             "contact_details_campo_uq": True,
             "contact_details_encomenda_uq": True,
+            # KAM-406 (revisao da preparacao da encomenda): **unico**, uma por resolver.
+            "order_missing_items_aberta_uq": True,
             # KAM-395 (revisao das moradas de entrega): **unico**, uma por usar por
             # contacto.
             "delivery_addresses_por_usar_uq": True,
+            # KAM-475 (revisao dos avisos guardados): parciais e **nao** unicos, os que estao
+            # por dar a um cliente e os de um pedido.
+            "held_notices_guardados_idx": False,
+            "held_notices_por_dar_idx": False,
             # KAM-120 (revisao da Foto de produtos): parcial e **nao** unico.
             # Cobre so os trabalhos `bloqueada_gate`, a fila humana do que
             # espera por um destino, uma carta ou o detector. A unicidade do
@@ -5230,6 +5330,32 @@ class TestInventario(ComBase):
                     "contact_details_saltado_ck",
                     "contact_details_valor_ck",
                     "contact_details_whatsapp_ck",
+                    # KAM-475 (revisao dos avisos guardados).
+                    "held_notices_pkey",
+                    "held_notices_cliente_ck",
+                    "held_notices_destinatario_ck",
+                    "held_notices_estado_ck",
+                    "held_notices_motivo_ck",
+                    "held_notices_supressoes_ck",
+                    # KAM-406 (revisao da preparacao da encomenda).
+                    "order_preparations_pkey",
+                    "order_preparations_estado_ck",
+                    "order_preparations_version_ck",
+                    "order_preparations_causa_ck",
+                    "order_preparations_actor_ck",
+                    "order_preparations_actor_id_ck",
+                    "order_preparation_log_pkey",
+                    "order_preparation_log_para_ck",
+                    "order_missing_items_pkey",
+                    "order_missing_items_linhas_ck",
+                    "order_missing_items_valor_ck",
+                    "order_missing_items_resolucao_ck",
+                    "order_missing_items_actor_ck",
+                    "order_missing_items_actor_id_ck",
+                    "order_missing_items_resolvida_ck",
+                    "order_missing_items_escolha_ck",
+                    "order_missing_items_escolhida_ck",
+                    "order_missing_items_devolvida_ck",
                     # KAM-395 (revisao das moradas de entrega).
                     "delivery_addresses_cifra_ck",
                     "delivery_addresses_completa_ck",
@@ -5840,6 +5966,13 @@ class TestInventario(ComBase):
                     # KAM-209 (0088): a categoria da oferta, na lista fechada
                     # de `policy/categorias_de_produto.yaml`.
                     "offer_terms_categoria_ck",
+                    # KAM-388 (0125): a ficha do produto.
+                    "offer_terms_caracteristicas_ck",
+                    "offer_terms_descricao_ck",
+                    "offer_terms_ficha_com_origem_ck",
+                    "offer_terms_ficha_origem_ck",
+                    "offer_terms_ficha_tamanho_ck",
+                    "offer_terms_garantia_ck",
                     # KAM-045 (0033): as **tres** que a reserva de stock
                     # acrescenta a tabela do KAM-043. Eram quatro: o
                     # `offer_terms_stock_garantido_exige_quantidade_ck` saiu
@@ -6295,6 +6428,7 @@ class TestInventario(ComBase):
                     # idempotente. E a `UNIQUE (tenant_id, id)` que a `0009`
                     # acrescenta a `tenant_channels` para a FK composta poder
                     # assentar nela.
+                    "conversations_estado_da_venda_ck",
                     "conversations_janela_ck",
                     "conversations_mode_ck",
                     "conversations_pkey",

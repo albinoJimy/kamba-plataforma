@@ -35,6 +35,8 @@ _DECLARADAS: Final = (
             "quantas_do_artigo_ou_mais",
         ),
     ),
+    # KAM-388. O artigo escolhido. Com uma opcao so, seguir por ela era decidir pelo cliente.
+    Pergunta("artigo", efeito=True, textos=("o_que_fazer", "sem_detalhes")),
     Pergunta(
         "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que",)
     ),
@@ -53,12 +55,12 @@ _DECLARADAS: Final = (
     Pergunta(
         "alterar_o_pedido",
         LISTA,
-        "a lista cresce com o nome, a modalidade e a morada, e não muda de forma a cada uma",
+        "a lista cresce com a modalidade e a morada, e não muda de forma a cada uma",
         textos=("alterar_o_que",),
     ),
     Pergunta("tirar_ou_manter", textos=("tirar_ou_manter",)),
     # Uma opcao so, que volta a ler os pontos, ou a guardar a zona: nao se pode seguir por ela sem o toque.
-    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler", "por_ler")),
+    Pergunta("ver_o_carrinho", efeito=True, textos=("ponto_por_ler", "por_ler", "nome_mudar")),
     Pergunta(
         "ponto",
         LISTA,
@@ -155,6 +157,8 @@ _DECLARADAS: Final = (
     Pergunta("pedido_accoes", efeito=True),
     # KAM-398. Tambem a escreve o aviso de que o pedido expirou (`eventos/handlers.py`).
     Pergunta("refazer_pedido"),
+    # KAM-406. Sai do aviso da loja (`tls/preparacao.py`) e da consulta do pedido.
+    Pergunta("artigo_em_falta", efeito=True),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -233,6 +237,7 @@ _DO_ID: Final = {
     "opt:": "resultados",
     "var:": "resultados",
     "mais:": "ver_mais",
+    "art:": "artigo",
     "qty:": "quantidades",
     "cart:qtd:": "quantidades",
     "cart:mais": "carrinho_mudar",
@@ -242,6 +247,7 @@ _DO_ID: Final = {
     "cart:ver:": "tirar_ou_manter",
     "cart:abrir:": "ver_o_carrinho",
     "cart:rever:": "confirmar",
+    "cart:nome:": "alterar_o_pedido",
     "cart:ponto:": "alterar_o_pedido",
     "ponto:": "ponto",
     "modo:": "modalidade",
@@ -264,6 +270,7 @@ _DO_ID: Final = {
     "pago:": "pedido_pago",
     "pagar:": "pedido_accoes",
     "refazer:": "refazer_pedido",
+    "falta:": "artigo_em_falta",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as

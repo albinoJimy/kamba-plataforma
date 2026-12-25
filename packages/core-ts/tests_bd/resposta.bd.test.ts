@@ -60,6 +60,8 @@ import {
   efeitoDoOutbound,
   efeitoDoPainel,
   envioPeloSaida,
+  MARCA_DO_NOME,
+  nomePelaIdentidade,
   type DesfechoDaResposta,
 } from "../src/resposta/index.ts";
 import { EnvSecretProvider, nomeDaVariavel } from "../src/secrets/index.ts";
@@ -398,10 +400,12 @@ describe("a resposta do AGR contra a base", () => {
   describe("as portas de produção (KAM-227)", () => {
     /** O `fetch` do cliente da Graph, ligado ao servidor falso, que guarda o cabeçalho. */
     const autorizacoes: string[] = [];
+    let ultimoCorpo: unknown = null;
     const buscar = (async (url: string, init: RequestInit) => {
       const cabecalhos = init.headers as Record<string, string>;
       autorizacoes.push(cabecalhos["authorization"] ?? "");
       const corpo = JSON.parse(String(init.body)) as Record<string, unknown>;
+      ultimoCorpo = corpo;
       const r = graph.responder({
         metodo: "POST",
         caminho: new URL(url).pathname,
@@ -448,6 +452,11 @@ describe("a resposta do AGR contra a base", () => {
             tomar: async () => identidades.connect(),
             devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
           }),
+          nome: nomePelaIdentidade({
+            identidade,
+            tomar: async () => identidades.connect(),
+            devolver: (l, erro) => (l as pg.PoolClient).release(erro instanceof Error ? erro : undefined),
+          }),
         }),
         { aoTratar: (d, m) => desfechos.push(m === undefined ? d : (`${d}:${m}` as DesfechoDaResposta)) },
       );
@@ -480,6 +489,44 @@ describe("a resposta do AGR contra a base", () => {
       assert.equal(graph.envios - antes, 1);
       assert.deepEqual(autorizacoes, ["Bearer token-de-ensaio-kam227-a"]);
       assert.equal(await entregue(reply!), true);
+    });
+
+    it("KAM-398: o nome sai do cofre só para a Meta, e na base fica a marca; apagado, sai sem a linha", async () => {
+      const c = await conversaComBsuid("resposta-nome");
+      await tokenDoCanal(c.tenant, await canalDe(c), "token-de-ensaio-kam398");
+      const resumo = `Nome: ${MARCA_DO_NOME}\nTotal: 12 500 Kz`;
+      const mandar = async (chave: string): Promise<unknown> => {
+        const reply = await turno(c, chave);
+        await admin.query("UPDATE platform.agent_replies SET texto = $2 WHERE reply_id = $1", [reply, resumo]);
+        const envelope = (await envelopes(c.tenant)).at(-1)!;
+        await processar({ bd: consumo, consumer: CONSUMIDOR_DO_OUTBOUND, envelope, exigeOrdem: false, tentativa: 1 }, producao());
+        assert.equal(await entregue(reply!), true);
+        return ultimoCorpo;
+      };
+      assert.doesNotMatch(JSON.stringify(await mandar("wamid.nome1:0")), /Nome/, "ainda não deu o nome");
+
+      const ligacao = await identidades.connect();
+      try {
+        await identidade.comSelo(ligacao, c.tenant, c.contacto, async (s) => {
+          const { cifra, dekId } = await s.selar("detalhe_nome", "Zuleica De Ensaio");
+          await ligacao.query(
+            "INSERT INTO platform.contact_details (tenant_id, contact_id, campo, estado, valor_enc, dek_id) VALUES ($1, $2, 'nome', 'dado', $3, $4)",
+            [c.tenant, s.contactId, cifra, dekId],
+          );
+        });
+      } finally {
+        ligacao.release();
+      }
+      assert.match(JSON.stringify(await mandar("wamid.nome2:0")), /Nome: Zuleica De Ensaio\\nTotal/);
+      const { rows } = await admin.query(
+        "SELECT (SELECT string_agg(o::text, '') FROM platform.outbound_messages o WHERE tenant_id = $1) || (SELECT string_agg(r::text, '') FROM platform.agent_replies r WHERE tenant_id = $1) AS tudo",
+        [c.tenant],
+      );
+      assert.ok(rows[0].tudo.includes(MARCA_DO_NOME));
+      assert.equal(rows[0].tudo.includes("Zuleica"), false);
+
+      await admin.query("DELETE FROM platform.contact_details WHERE tenant_id = $1 AND campo = 'nome'", [c.tenant]);
+      assert.doesNotMatch(JSON.stringify(await mandar("wamid.nome3:0")), /Nome/, "o nome foi apagado");
     });
 
     it("**isolamento:** o token_ref de A na linha de B não abre sob B, e nada sai", async () => {
@@ -605,6 +652,107 @@ describe("a resposta do AGR contra a base", () => {
       assert.equal(graph.envios - antes, 0);
       assert.deepEqual(desfechos, ["recusada"]);
       assert.equal(await entregue(reply!), false);
+    });
+  });
+
+  describe("o aviso de um evento que não sai fica por dar (KAM-475)", () => {
+    const PEDIDO = "9b2f6c1a-7e3d-4c80-b5a1-2d9e8f7a6b50";
+    const eventos: string[] = [];
+
+    after(async () => {
+      await admin.query("DELETE FROM platform.events_log WHERE event_id = ANY($1::uuid[])", [eventos]);
+    });
+
+    /** Um evento já no arquivo, como a relay o deixa. */
+    async function arquivado(tenant: string): Promise<string> {
+      const evento = randomUUID();
+      eventos.push(evento);
+      await admin.query(
+        "INSERT INTO platform.events_log (event_id, tipo, versao, tenant_id, agregado_tipo, agregado_id, agregado_seq, " +
+          "ocorrido_em, registado_em, classe_pii, envelope) " +
+          "VALUES ($1, 'order.paid', 1, $2, 'order', $3, 1, now(), now(), 'P0', $4)",
+        [evento, tenant, PEDIDO, JSON.stringify({ id: evento, tipo: "order.paid", payload: { order_id: PEDIDO } })],
+      );
+      return evento;
+    }
+
+    /** O AGR escreve a resposta e o Outbound consome-a. */
+    async function enviar(c: Conversa, chave: string): Promise<void> {
+      assert.ok(await turno(c, chave));
+      const envelope = (await envelopes(c.tenant)).at(-1);
+      assert.equal((await consumir(CONSUMIDOR_DO_OUTBOUND, envelope!)).desfecho, "aplicado");
+    }
+
+    async function porDar(tenant: string): Promise<unknown[]> {
+      const { rows } = await admin.query(
+        "SELECT consumer, event_id::text, destinatario, tipo, order_id::text, contact_id::text, conversation_id::text, " +
+          "estado, motivo, supressoes FROM platform.held_notices WHERE tenant_id = $1",
+        [tenant],
+      );
+      return rows;
+    }
+
+    async function emitidos(tenant: string): Promise<unknown[]> {
+      const { rows } = await admin.query<{ p: unknown }>(
+        "SELECT envelope->'payload' AS p FROM platform.events_outbox WHERE tenant_id = $1 AND tipo = 'conversation.notice_held'",
+        [tenant],
+      );
+      return rows.map((r) => r.p);
+    }
+
+    it("calado porque um colega entrou entretanto, volta a guardado, com o pedido e o evento da volta", async () => {
+      const c = await conversaNova("aviso-calado", "humano");
+      const evento = await arquivado(c.tenant);
+      await enviar(c, `agr_vendedor:${evento}:notificar_cliente`);
+      assert.deepEqual(await porDar(c.tenant), [
+        {
+          consumer: "agr_vendedor", event_id: evento, destinatario: "cliente", tipo: "order.paid", order_id: PEDIDO,
+          contact_id: c.contacto, conversation_id: c.conversa, estado: "guardado", motivo: "calado_no_envio", supressoes: 1,
+        },
+      ]);
+      assert.deepEqual(await emitidos(c.tenant), [
+        { thread_id: `${c.tenant}:${c.contacto}`, conversation_id: c.conversa, contact_id: c.contacto },
+      ]);
+    });
+
+    it("à quinta vez calado deixa de insistir, e a loja vê-o por avisar", async () => {
+      const c = await conversaNova("aviso-teimoso", "humano");
+      const evento = await arquivado(c.tenant);
+      const vistos: unknown[] = [];
+      for (let vez = 0; vez < 5; vez += 1) {
+        await enviar(c, `agr_vendedor:${evento}:notificar_cliente${vez === 0 ? "" : `:volta-${vez}`}`);
+        vistos.push((await porDar(c.tenant)).map((l) => (l as { estado: string }).estado));
+      }
+      assert.deepEqual(vistos, [["guardado"], ["guardado"], ["guardado"], ["guardado"], ["por_avisar"]]);
+      assert.equal((await emitidos(c.tenant)).length, 4, "quem ficou por avisar já não chama o AGR");
+    });
+
+    it("com a janela fechada fica logo por avisar", async () => {
+      const c = await conversaNova("aviso-janela");
+      await admin.query(
+        "UPDATE platform.conversations SET last_inbound_at = now() - interval '25 hours', window_expires_at = now() - interval '1 hour' WHERE id = $1",
+        [c.conversa],
+      );
+      const evento = await arquivado(c.tenant);
+      await enviar(c, `agr_vendedor:${evento}:notificar_cliente`);
+      const [linha] = (await porDar(c.tenant)) as { estado: string; motivo: string; supressoes: number }[];
+      assert.deepEqual([linha?.estado, linha?.motivo, linha?.supressoes], ["por_avisar", "janela_fechada", 0]);
+      assert.deepEqual(await emitidos(c.tenant), []);
+    });
+
+    it("a resposta de um turno calada, e um aviso que saiu, não deixam nada por dar", async () => {
+      const calada = await conversaNova("aviso-turno", "humano");
+      await enviar(calada, "wamid.nao-e-aviso:0");
+      const saiu = await conversaNova("aviso-saiu");
+      await enviar(saiu, `agr_vendedor:${await arquivado(saiu.tenant)}:notificar_cliente`);
+      assert.deepEqual([await porDar(calada.tenant), await porDar(saiu.tenant)], [[], []]);
+    });
+
+    it("um evento de outra loja na chave não deixa linha nenhuma", async () => {
+      const a = await conversaNova("aviso-loja-a");
+      const b = await conversaNova("aviso-loja-b", "humano");
+      await enviar(b, `agr_vendedor:${await arquivado(a.tenant)}:notificar_cliente`);
+      assert.deepEqual([await porDar(a.tenant), await porDar(b.tenant)], [[], []]);
     });
   });
 

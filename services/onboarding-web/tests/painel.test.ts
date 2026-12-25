@@ -843,6 +843,45 @@ test("KAM-394: com o contacto vem o que o cliente disse de si, so as linhas pree
   assert.doesNotMatch(detalhe, /Zuleica|5417032198/);
 });
 
+test("KAM-394: o dono pede um numero por inteiro, e so esse sai da mascara", async () => {
+  const m = montar();
+  m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "paga" })]);
+  m.comercio.mascaras.set(ORDEM_A, "••• ••• 789");
+  m.comercio.dadosDosClientes.set(ORDEM_A, { ...DADOS_DO_CLIENTE, segundoContactoMascarado: "••• ••• 444" });
+  m.comercio.numerosDeixados.set(ORDEM_A, { numero: "244999000222", segundo_contacto: "244999000444" });
+  const caminho = `/painel/encomendas/${ORDEM_A}/contacto`;
+  const ver = async (consulta: string): Promise<Response> => await m.app.fetch(pedirContacto(caminho + consulta, cookieDe(sessaoA())));
+  const mascarado = await (await ver("")).text();
+  assert.ok(mascarado.includes(`action="${caminho}?ver=numero"`) && mascarado.includes(`action="${caminho}?ver=segundo_contacto"`));
+  assert.doesNotMatch(mascarado, /24499900/);
+  const inteiro = await (await ver("?ver=segundo_contacto")).text();
+  assert.match(inteiro, /data-numero="segundo_contacto"><a href="tel:\+244999000444">\+244999000444</);
+  assert.match(inteiro, /data-cliente="outroNumeroMascarado">••• ••• 222</, "o outro continua mascarado");
+  assert.doesNotMatch(inteiro, /244999000222/);
+  const antes = m.comercio.contactosPedidos.length;
+  assert.equal((await ver("?ver=nif")).status, 404);
+  assert.equal(m.comercio.contactosPedidos.length, antes, "um campo desconhecido nao chega ao COM");
+});
+
+test("KAM-394: adversarial - um numero inteiro que nao se pediu e recusado", async () => {
+  const pedidos: unknown[] = [];
+  const com = (numeroInteiro: unknown): ComercioPorHttp =>
+    new ComercioPorHttp("http://com:3002", "cred", async (_url, init) => {
+      pedidos.push(JSON.parse(String(init?.body)));
+      const valor = { orderId: ORDEM_A, telefoneMascarado: null, dados: { ...DADOS_DO_CLIENTE, numeroInteiro } };
+      return new Response(JSON.stringify({ tipo: "ok", valor }));
+    });
+  const a = { id: CASO_A, traceId: "t" };
+  const recusa = { tipo: "erro", erro: "UPSTREAM_DOWN" };
+  const certo = { campo: "numero", numero: "244999000222" };
+  assert.deepEqual(await com(certo).contactoDaEncomenda(TENANT_A, a, ORDEM_A), recusa, "sem o pedir");
+  assert.deepEqual(await com(certo).contactoDaEncomenda(TENANT_A, a, ORDEM_A, "segundo_contacto"), recusa, "outro campo");
+  assert.deepEqual(await com({ campo: "numero", numero: "<b>" }).contactoDaEncomenda(TENANT_A, a, ORDEM_A, "numero"), recusa);
+  assert.equal((await com(certo).contactoDaEncomenda(TENANT_A, a, ORDEM_A, "numero")).tipo, "ok");
+  assert.ok(!("ver_numero" in (pedidos[0] as object)));
+  assert.equal((pedidos.at(-1) as Record<string, unknown>)["ver_numero"], "numero");
+});
+
 test("KAM-394: adversarial - um COM que devolva um numero do cliente em claro e recusado", async () => {
   const responder = (dados: unknown): ComercioPorHttp =>
     new ComercioPorHttp("http://com:3002", "cred", async () =>

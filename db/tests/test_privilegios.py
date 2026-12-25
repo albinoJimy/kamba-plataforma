@@ -1803,6 +1803,24 @@ ESPERADO_POR_TABELA.update(
     }
 )
 
+#: Os avisos guardados (KAM-475). **Da aplicacao**, por coluna. O `kamba_batch` so le o
+#: `tenant_id` do `DELETE` da purga.
+ESPERADO_POR_TABELA.update(
+    {
+        "held_notices": {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"DELETE"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        },
+    }
+)
+
 #: Os carrinhos guardados (KAM-393). **Da aplicacao**, por coluna: o COM guarda e fecha
 #: como `kamba_app`, e nao apaga. O `kamba_batch` so le o `tenant_id` do `DELETE` da purga.
 ESPERADO_POR_TABELA.update(
@@ -1855,6 +1873,25 @@ ESPERADO_POR_TABELA.update(
             "public": set(),
         }
         for tabela in ("refund_decisions", "bank_entries")
+    }
+)
+
+#: A preparacao da encomenda (KAM-406). O COM le e escreve como `kamba_app`, por coluna; o
+#: lote le, para o pacote do titular. **Ninguem apaga**: seguem o prazo fiscal da encomenda.
+ESPERADO_POR_TABELA.update(
+    {
+        tabela: {
+            "kamba_app": {"SELECT"},
+            "kamba_batch": {"SELECT"},
+            "kamba_resolver": set(),
+            "kamba_identity": set(),
+            "kamba_audit": set(),
+            "kamba_agr": set(),
+            "kamba_pay_hooks": set(),
+            "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
+            "public": set(),
+        }
+        for tabela in ("order_preparations", "order_preparation_log", "order_missing_items")
     }
 )
 
@@ -2507,6 +2544,9 @@ COLUNAS_POR_PAPEL = {
         "window_expires_at",
         # KAM-202: o sinal do teste, que o CHR grava.
         "teste_recebido_at",
+        # KAM-416: o passo da venda, que o AGR grava no fim do turno.
+        "estado_da_venda",
+        "venda_order_id",
     },
     # KAM-202: a `v_draft_metrics` e `security_invoker` e passou a excluir a
     # conversa de teste; quem a le como auditoria precisa destas tres, e so
@@ -2846,6 +2886,31 @@ COLUNAS_POR_PAPEL = {
         "draft_id", "linhas", "total_minor", "expira_at", "mexido_at", "estado", "order_id", "fechado_at",
     },
     ("kamba_batch", "saved_carts", "SELECT"): {"tenant_id"},
+    # KAM-475 (revisao dos avisos guardados). De quem e o aviso, e de que evento, nao muda.
+    ("kamba_app", "held_notices", "INSERT"): {
+        "tenant_id", "consumer", "event_id", "destinatario", "tipo", "order_id", "contact_id", "conversation_id",
+        "estado", "motivo", "supressoes",
+    },
+    ("kamba_app", "held_notices", "UPDATE"): {"estado", "motivo", "supressoes", "nota_at", "mudado_at"},
+    ("kamba_batch", "held_notices", "SELECT"): {"tenant_id"},
+    # KAM-406 (revisao da preparacao da encomenda). O prazo e de quem e a encomenda nao mudam,
+    # e do registo so se acrescenta.
+    ("kamba_app", "order_preparations", "INSERT"): {
+        "tenant_id", "order_id", "prazo_at", "causa", "evento_id", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_preparations", "UPDATE"): {
+        "estado", "version", "causa", "evento_id", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_preparation_log", "INSERT"): {
+        "tenant_id", "order_id", "de", "para", "version", "causa", "evento_id", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_missing_items", "INSERT"): {
+        "tenant_id", "order_id", "linhas", "valor_minor", "actor_kind", "actor_id",
+    },
+    ("kamba_app", "order_missing_items", "UPDATE"): {
+        "resolucao", "resolvida_at", "resolvida_por", "escolha", "escolhida_at", "devolvida_at",
+        "devolvida_por",
+    },
     # KAM-395 (revisao das moradas de entrega). O COM nao ve as cifras, e so liga a morada a
     # encomenda; quem a escreve e a identidade.
     ("kamba_app", "delivery_addresses", "SELECT"): {
@@ -3567,8 +3632,14 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "saved_carts",
     # KAM-394: um `GRANT SELECT (valor_enc)` a mais punha a cifra ao alcance da aplicacao.
     "contact_details",
+    # KAM-406: um `GRANT UPDATE (order_id)` a mais dava a preparacao de uma encomenda a outra.
+    "order_preparations",
+    "order_preparation_log",
+    "order_missing_items",
     # KAM-395: um `GRANT UPDATE (contact_id)` a mais dava a morada de um cliente a outro.
     "delivery_addresses",
+    # KAM-475: um `GRANT UPDATE (contact_id)` a mais mandava o aviso de um cliente a outro.
+    "held_notices",
 )
 
 #: Colunas que `kamba_app` **nao** pode alterar depois do insert, e porque.
@@ -4222,6 +4293,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.delivery_zones_guardar": set(),
     "platform.deny_mutation": set(),
     "platform.dpa_em_falta": {"kamba_batch"},
+    # KAM-416.
+    "platform.estado_da_venda": {"kamba_app"},
     "platform.evento_emitido": {"kamba_batch"},
     "platform.evt_emitir": {"kamba_app", "kamba_batch", "kamba_pay_encomendas"},
     "platform.evt_limpar_consumidos": {"kamba_batch"},
@@ -4262,6 +4335,8 @@ EXECUTE_POR_FUNCAO: dict[str, set[str]] = {
     "platform.order_estado_exige_log": set(),
     "platform.order_nasce_criada": set(),
     "platform.order_numero_publico": {"kamba_app", "kamba_batch"},
+    "platform.order_preparations_guardar": set(),
+    "platform.order_preparations_registar": set(),
     "platform.order_transicao_valida": set(),
     "platform.pay_lojas_a_reconciliar": {"kamba_pay_encomendas"},
     "platform.payment_charge_dentro_do_tecto": set(),

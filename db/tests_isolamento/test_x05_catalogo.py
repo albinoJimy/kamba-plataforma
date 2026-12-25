@@ -282,6 +282,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "fraud_signals", "tenant_id"),
                 ("platform", "handoff_accounts", "tenant_id"),
                 ("platform", "handoffs", "tenant_id"),
+                # KAM-475: os avisos guardados.
+                ("platform", "held_notices", "tenant_id"),
                 # KAM-120: o trabalho de imagem da Foto de produtos, entre
                 # `handoffs` e `kyc_check` («ha» < «im» < «ky»).
                 ("platform", "image_jobs", "tenant_id"),
@@ -336,6 +338,10 @@ class TestCatalogoReal(ComBase):
                 # tem `tenant_id`, e a descoberta do X-05 pergunta pela coluna.
                 # E tabela de referencia, como a `evt_subscricoes`.
                 ("platform", "order_intents", "tenant_id"),
+                # KAM-406: a preparacao, o registo dela e o artigo em falta.
+                ("platform", "order_missing_items", "tenant_id"),
+                ("platform", "order_preparation_log", "tenant_id"),
+                ("platform", "order_preparations", "tenant_id"),
                 ("platform", "order_reconciliation_issues", "tenant_id"),
                 ("platform", "order_state_log", "tenant_id"),
                 ("platform", "orders_mirror", "tenant_id"),
@@ -664,6 +670,8 @@ class TestCatalogoReal(ComBase):
                 ("fraud_signals", "tenant_iso", "ALL", "{public}"),
                 ("handoff_accounts", "tenant_iso", "ALL", "{public}"),
                 ("handoffs", "tenant_iso", "ALL", "{public}"),
+                # KAM-475.
+                ("held_notices", "tenant_iso", "ALL", "{public}"),
                 # KAM-120: o trabalho de imagem, uma politica so, a do
                 # `db/rls.py` («ha» < «im» < «ky»).
                 ("image_jobs", "tenant_iso", "ALL", "{public}"),
@@ -727,6 +735,10 @@ class TestCatalogoReal(ComBase):
                 # escreve. O `order_state_graph` nao aparece: nao tem
                 # `tenant_id`, e e tabela de referencia.
                 ("order_intents", "tenant_iso", "ALL", "{public}"),
+                # KAM-406.
+                ("order_missing_items", "tenant_iso", "ALL", "{public}"),
+                ("order_preparation_log", "tenant_iso", "ALL", "{public}"),
+                ("order_preparations", "tenant_iso", "ALL", "{public}"),
                 ("order_reconciliation_issues", "tenant_iso", "ALL", "{public}"),
                 ("order_state_log", "tenant_iso", "ALL", "{public}"),
                 ("orders_mirror", "tenant_iso", "ALL", "{public}"),
@@ -1023,6 +1035,8 @@ class TestCatalogoReal(ComBase):
              # `fraud_signals` antes de `handoff_accounts` ('f' < 'h').
              "fraud_signals",
              "handoff_accounts", "handoffs",
+             # KAM-475: os avisos guardados.
+             "held_notices",
              # KAM-120: o trabalho de imagem da Foto de produtos.
              "image_jobs",
              # KAM-087: a verificacao K1.
@@ -1067,7 +1081,10 @@ class TestCatalogoReal(ComBase):
              # falhou. Quem acrescentar uma tabela isolada corre o *gate* 6
              # **inteiro**: as listas sao perguntas diferentes sobre a mesma
              # tabela. Medido outra vez, com 31 erros e 2 falhas.
-             "order_intents", "order_reconciliation_issues",
+             "order_intents",
+             # KAM-406: a preparacao, o registo dela e o artigo em falta.
+             "order_missing_items", "order_preparation_log", "order_preparations",
+             "order_reconciliation_issues",
              "order_state_log", "orders_mirror",
              "outbound_messages",
              # KAM-118: as fichas das accoes sensiveis do dono, antes das do

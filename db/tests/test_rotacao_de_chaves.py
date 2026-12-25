@@ -142,6 +142,7 @@ class TestDowngradeDaRotacao(unittest.TestCase):
         posteriores = {
             "order.contact_view", "privacy.telefones_exportados", "breakglass.close",
             "breakglass.action", "settings.update", "refund.decide", "bank_entry.settle",
+            "order.contact_number_view",
             "order.address_view",
         }
         esperadas = [a for a in ACCOES if not a.startswith("secret.") and a not in posteriores]

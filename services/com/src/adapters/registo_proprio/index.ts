@@ -93,7 +93,7 @@ import {
 // fecha o `OUT_OF_STOCK` do `createOrder`. Os nomes levam `DoModulo` como os do
 // `orders`, para que a chamada diga de onde vem.
 import { fecharComAEncomenda } from "../../carrinhos/index.ts";
-import { prenderObservacoes, type LeitorDosDados } from "../../clientes/index.ts";
+import { prenderObservacoes, type LeitorDosDados, type NumeroDeixado } from "../../clientes/index.ts";
 import {
   autoridadeDeStock as autoridadeDeStockDoModulo,
   commitReservation as commitReservationDoModulo,
@@ -157,7 +157,7 @@ import {
 } from "../../entregas/index.ts";
 import { lerComPrazo, SQL_ZONAS_ACTIVAS, type LeituraDaTaxa, type ZonaDeEntrega } from "../../entregas/index.ts";
 import { comoZona } from "../../entregas/zonas.ts";
-import { pontoDoRascunho, SQL_PONTOS_ACTIVOS } from "../../levantamento/index.ts";
+import { pontoDoRascunho, type PontosLidos, SQL_PONTOS_ACTIVOS } from "../../levantamento/index.ts";
 import {
   moradaDaEncomenda as moradaDaEncomendaDoModulo,
   type CofreDasMoradas,
@@ -169,6 +169,7 @@ import {
   type MeioDaEncomenda,
   type MeioDePagamento,
   meiosActivos,
+  meiosComQuemConfirme,
   mudarMeio as mudarMeioDoModulo,
   type PedidoDeMudanca,
 } from "../../meios/index.ts";
@@ -489,6 +490,8 @@ export interface Dependencias {
   readonly avisoDoLevantamento?: NonNullable<MontagemDaCriacao["avisoDoLevantamento"]>;
   /** Os meios de pagamento que a plataforma oferece (KAM-400). Vazio, o cliente não escolhe. */
   readonly meiosOferecidos?: readonly MeioDePagamento[];
+  /** KAM-433 (`COM_SEGUNDA_PESSOA`): ver o `segundaPessoa` do `create_order.ts`. */
+  readonly segundaPessoa?: boolean;
   readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
   /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo para pagar é o que a loja escolheu. */
   readonly prazoDaLoja?: boolean;
@@ -1086,11 +1089,6 @@ async function zonasActivas(l: LeituraDaTaxa): Promise<readonly ZonaDeEntrega[]>
   return ((await lerComPrazo(l, SQL_ZONAS_ACTIVAS)) ?? []).map(comoZona);
 }
 
-/** Se há onde levantar. Sem o conseguir ler, sim: é o que quem propõe já trata a seguir. */
-async function haPontos(l: LeituraDaTaxa): Promise<boolean> {
-  return (await lerComPrazo(l, SQL_PONTOS_ACTIVOS))?.length !== 0;
-}
-
 /** A leitura da encomenda é o `getOrder` da porta, como `kamba_app`: a de outro tenant é `NOT_FOUND` pela RLS. */
 function lerParaODono(porta: Pick<CommerceRegistry, "getOrder">): MontagemDaMorada["lerEncomenda"] {
   return async (ctx, id) => {
@@ -1185,7 +1183,7 @@ export interface OperacoesDoCom {
    * da porta**, pela razão do `proposeCart`. A nota está no
    * `../../orders/contacto.ts`.
    */
-  contactoDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ContactoDaEncomenda>>;
+  contactoDaEncomenda(ctx: Ctx, orderId: string, ver?: NumeroDeixado | null): Promise<ResultadoFinal<ContactoDaEncomenda>>;
   /** A morada de uma encomenda, em claro e auditada, ao dono (KAM-395). Ver o `../../moradas/moradas.ts`. */
   moradaDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<MoradaDaEncomenda>>;
   /**
@@ -1300,33 +1298,35 @@ export function operacoesDoCom(
           escolhe && taxa.tipo === "erro" && "entrega" in taxa && taxa.entrega.motivo !== "prazo" ? taxa : null;
         if (taxa.tipo === "erro" && porEscolher === null) return taxa;
         let opcoes = {};
+        let pontos: PontosLidos | undefined;
         if (escolhe) {
           const lidas = porEscolher?.entrega.zonas ?? (rascunho.entregaModo === "entrega" && taxa.tipo === "ok" ? taxa.zonas : await zonasActivas(r));
-          const levanta = deps.pontosDeLevantamento !== true || (await haPontos(r));
-          opcoes = { opcoesDeEntrega: opcoesDeEntrega(lidas, levanta, porEscolher) };
+          // Só com zonas é que os pontos decidem a modalidade. Sem os conseguir ler, a loja levanta:
+          // é o que quem propõe já trata a seguir.
+          if (lidas.length > 0 && deps.pontosDeLevantamento === true) pontos = await lerComPrazo(r, SQL_PONTOS_ACTIVOS);
+          opcoes = { opcoesDeEntrega: opcoesDeEntrega(lidas, pontos?.length !== 0, porEscolher) };
         }
         const oferecidos = deps.meiosOferecidos ?? [];
         // KAM-400. Com a escolha desligada o campo não vem, e o Vendedor não pergunta.
-        const meios: Pick<Proposta, "meios"> =
-          comMeios && oferecidos.length > 0
-            ? { meios: await meiosActivos(encomendasDe(deps, r), oferecidos, rascunho.entregaModo) }
-            : {};
+        const e = encomendasDe(deps, r);
+        let escolha = comMeios && oferecidos.length > 0 ? await meiosActivos(e, oferecidos, rascunho.entregaModo) : null;
+        const total = comEntrega(proposta.valor, taxa.tipo === "ok" ? taxa.taxa : null);
+        if (deps.segundaPessoa === true) {
+          // KAM-433: antes de qualquer instrução de pagamento, e não depois de o cliente pagar.
+          const comQuemConfirme = await meiosComQuemConfirme(e, rascunho.contactId, total.totalMinor, escolha);
+          if (comQuemConfirme === "sem_quem_confirme") return erro("LIMIT_EXCEEDED");
+          if (escolha !== null) escolha = comQuemConfirme;
+        }
+        const meios: Pick<Proposta, "meios"> = escolha === null ? {} : { meios: escolha };
         // KAM-398. Sem escolha de meio há um só prazo, o de quem paga pela conta da loja.
         const prazos =
-          comPrazos && deps.prazoDaLoja === true
-            ? { prazos: await prazosDosMeios(encomendasDe(deps, r), meios.meios ?? [null]) }
-            : {};
-        const comTaxa = {
-          ...comEntrega(proposta.valor, taxa.tipo === "ok" ? taxa.taxa : null),
-          ...meios,
-          ...prazos,
-          ...opcoes,
-        };
+          comPrazos && deps.prazoDaLoja === true ? { prazos: await prazosDosMeios(e, meios.meios ?? [null]) } : {};
+        const comTaxa = { ...total, ...meios, ...prazos, ...opcoes };
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
         if (deps.pontosDeLevantamento !== true || !comPonto || rascunho.entregaModo !== "levantamento") return ok(comTaxa);
-        return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho.levantamentoPontoId, agora()) });
+        return ok({ ...comTaxa, levantamento: await pontoDoRascunho(r, rascunho.levantamentoPontoId, agora(), pontos) });
       });
     },
 
@@ -1359,6 +1359,7 @@ export function operacoesDoCom(
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
         meiosOferecidos: deps.meiosOferecidos ?? [],
         prazoDaLoja: deps.prazoDaLoja === true,
+        segundaPessoa: deps.segundaPessoa === true,
         ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
@@ -1420,7 +1421,7 @@ export function operacoesDoCom(
       return publicarDoCom(ctx, pedido);
     },
 
-    async contactoDaEncomenda(ctx: Ctx, orderId: string) {
+    async contactoDaEncomenda(ctx: Ctx, orderId: string, ver: NumeroDeixado | null = null) {
       return contactoDaEncomendaDoModulo(
         {
           lerEncomenda: lerParaODono(porta),
@@ -1431,6 +1432,7 @@ export function operacoesDoCom(
         },
         ctx,
         orderId,
+        ver,
       );
     },
 
@@ -1441,7 +1443,12 @@ export function operacoesDoCom(
     async mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca) {
       // Só o Assistente, a pedido do cliente. O dono não muda a escolha de quem paga.
       if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
-      return comRegisto(deps, ctx, (r) => mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido, deps.prazoDaLoja === true));
+      return comRegisto(deps, ctx, (r) =>
+        mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido, {
+          prazoDaLoja: deps.prazoDaLoja === true,
+          duasPessoas: deps.segundaPessoa === true,
+        }),
+      );
     },
 
     async referenciaDaEncomenda(ctx: Ctx, orderId: string) {

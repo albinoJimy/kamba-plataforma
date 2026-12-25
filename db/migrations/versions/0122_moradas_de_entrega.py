@@ -54,8 +54,8 @@ from alembic import op
 
 import rls
 
-revision = "0120"
-down_revision = "0119"
+revision = "0122"
+down_revision = "0121"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao conhece a tabela.
@@ -68,9 +68,9 @@ ENCOMENDAS = "platform.orders_mirror"
 AUDIT_LOG = "platform.audit_log"
 RESTRICAO_DA_ACCAO = "audit_log_action"
 
-#: O dominio da accao da `0111` (vinte e seis), e o de agora, com a nova no fim. Por extenso,
+#: O dominio da accao da `0121` (vinte e sete), e o de agora, com a nova no fim. Por extenso,
 #: porque o *gate* 3b le a revisao sem a correr (a licao da `0006`).
-LITERAIS_DE_ACCAO_0111 = (
+LITERAIS_DE_ACCAO_0121 = (
     "'price.update', 'stock.adjust', 'payment.manual_confirm', "
     "'access.conversation', 'batch.run', 'breakglass.open', 'audit.read', "
     "'privacy.dsar_recusado', 'privacy.dsar_rectificado', "
@@ -86,7 +86,8 @@ LITERAIS_DE_ACCAO_0111 = (
     "'breakglass.action', "
     "'settings.update', "
     "'refund.decide', "
-    "'bank_entry.settle'"
+    "'bank_entry.settle', "
+    "'order.contact_number_view'"
 )
 LITERAIS_DE_ACCAO = (
     "'price.update', 'stock.adjust', 'payment.manual_confirm', "
@@ -105,6 +106,7 @@ LITERAIS_DE_ACCAO = (
     "'settings.update', "
     "'refund.decide', "
     "'bank_entry.settle', "
+    "'order.contact_number_view', "
     "'order.address_view'"
 )
 
@@ -241,7 +243,7 @@ def downgrade() -> None:
             f"downgrade recusado: ha {vistas} linhas de audit_log com order.address_view, e o "
             "audit_log e append-only: exporte a cadeia e decida o que lhes fazer antes de descer"
         )
-    _trocar_a_accao(LITERAIS_DE_ACCAO_0111)
+    _trocar_a_accao(LITERAIS_DE_ACCAO_0121)
     op.execute(f"REVOKE INSERT (pede_localizacao) ON {RESPOSTAS} FROM kamba_app")
     op.execute(
         f"ALTER TABLE {RESPOSTAS} DROP CONSTRAINT agent_replies_localizacao_ck, "

@@ -4,17 +4,20 @@
  */
 
 import assert from "node:assert/strict";
+import type { LeitorDosDados } from "../src/clientes/index.ts";
 import { test } from "node:test";
 
 import { ORDER_STATES, type Ctx, type ResultadoFinal } from "../src/port/index.ts";
 import {
   ACCAO_DO_CONTACTO,
+  ACCAO_DO_NUMERO,
   ENTIDADE_DO_CONTACTO,
   contactoDaEncomenda,
   contactoNecessario,
   ESTADOS_COM_CONTACTO,
   mascarar,
   SQL_AUDITAR_CONTACTO,
+  SQL_AUDITAR_NUMERO,
   telefoneDaEncomenda,
   textoDaAuditoria,
   type EncomendaDoContacto,
@@ -190,6 +193,37 @@ test("KAM-394: uma ficha que nao abre nao tira o telefone ao dono, e diz-se", as
   const resultado = await contactoDaEncomenda({ ...m, dados, falhouAFicha: () => (avisos += 1) }, CTX_DONO, ORDEM);
   assert.deepEqual(resultado, { tipo: "ok", valor: { orderId: ORDEM, telefoneMascarado: "••• ••• 789" } });
   assert.equal(avisos, 1);
+});
+
+test("KAM-394: ver um numero inteiro escreve a linha da mascara e outra, com accao propria", async () => {
+  const { m, r } = montagem("paga");
+  const linhas: [string, string][] = [];
+  const cliente = {
+    async query(sql: string, parametros: readonly unknown[] = []) {
+      linhas.push([sql, String(parametros[3])]);
+      return { rows: [], rowCount: 0 };
+    },
+  };
+  const pedidos: unknown[] = [];
+  const dados: LeitorDosDados = {
+    async dados(_t, _c, _o, auditar, ver) {
+      pedidos.push(ver);
+      await auditar(cliente, ["nome", "numero"], ver ?? null);
+      return null;
+    },
+  };
+  await contactoDaEncomenda({ ...m, dados }, CTX_DONO, ORDEM, "numero");
+  assert.deepEqual(linhas, [
+    [SQL_AUDITAR_CONTACTO, textoDaAuditoria(ORDEM, "paga", ["nome", "numero"])],
+    [SQL_AUDITAR_NUMERO, `${ACCAO_DO_NUMERO}\x1f${ORDEM}\x1fpaga\x1fnumero`],
+  ]);
+  assert.ok(SQL_AUDITAR_NUMERO.includes(`'${ACCAO_DO_NUMERO}'`));
+  linhas.length = 0;
+  await contactoDaEncomenda({ ...m, dados }, CTX_DONO, ORDEM);
+  assert.deepEqual([linhas.length, pedidos], [1, ["numero", null]]);
+  const agente: Ctx = { ...CTX_DONO, actor: { kind: "agente", id: "agr" } };
+  assert.deepEqual(await contactoDaEncomenda({ ...m, dados }, agente, ORDEM, "numero"), { tipo: "erro", erro: "NOT_FOUND" });
+  assert.ok(r.passos.length > 0);
 });
 
 test("a operacao: se a auditoria falha, a decifra nao corre e o erro sobe", async () => {

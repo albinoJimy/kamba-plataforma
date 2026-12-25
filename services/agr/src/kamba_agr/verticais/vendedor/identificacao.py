@@ -34,6 +34,7 @@ from ...saida import (
     BOTAO_ESTE_NUMERO,
     BOTAO_NAO_APAGAR_DADOS,
     BOTAO_OUTRO_NUMERO,
+    PREFIXO_DE_ABRIR,
     PREFIXO_DE_SALTAR,
     PREFIXO_DOS_DADOS,
 )
@@ -47,6 +48,7 @@ from .apoio import (
 )
 from .arestas import DADOS_COMPLETOS, DADOS_EM_FALTA, DADOS_INDISPONIVEIS
 from .carrinho import _o_carrinho_outra_vez
+from .frases_do_carrinho import _NADA_A_ALTERAR
 from .guardado import pede_o_carrinho
 from .leitura import (
     _CORTESIA,
@@ -60,7 +62,7 @@ from .leitura import (
 )
 from .leitura_da_entrega import e_de_morada
 from .perguntas import perguntar
-from .textos import BOTAO_HUMANO, TEXTOS_DOS_DADOS
+from .textos import BOTAO_HUMANO, TEXTOS_DA_REVISAO, TEXTOS_DOS_DADOS
 
 #: Os passos. Sao os campos do COM, menos o `outro_numero`, que tambem se guarda no `numero`.
 OUTRO_NUMERO: Final = "outro_numero"
@@ -358,6 +360,12 @@ def _aberta(estado: Mapping[str, Any], turn_id: Any, agora: float) -> Mapping[st
 
 
 def _ler(aberta: Mapping[str, Any], texto: str) -> Lida | None:
+    if (
+        aberta.get("mudar")
+        and not aberta["so_inequivoco"]
+        and _NADA_A_ALTERAR.match(sem_acento_minusculo(texto))
+    ):
+        return Lida("recusa", aberta["passo"])
     if aberta["passo"] == "nome" and aberta["a_entregar"] and e_de_morada(texto):
         # KAM-395: «portão azul» a seguir a pergunta do nome ainda e a morada. «João da Praça» e uma pessoa.
         if "," in texto or not _conhecido(texto):
@@ -431,7 +439,12 @@ async def no_classify(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str
     if botao:
         return None
     textos = [] if so_dados(estado) else _mensagens_deste_turno(estado)
-    if _respostas(deps, estado) and not any(_e_uma_ordem(t) for t in textos):
+    respostas = _respostas(deps, estado)
+    if respostas and all(r.tipo == "recusa" for r in respostas) and (
+        volta := _voltar_ao_carrinho(deps, estado)
+    ):
+        return volta
+    if respostas and not any(_e_uma_ordem(t) for t in textos):
         return {"intent": "confirmar"}
     if estado.get("input_kind") not in ("text", "audio"):
         return None
@@ -439,6 +452,19 @@ async def no_classify(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str
         return {"intent": "outro", "apagar_dados": "perguntar", "identificacao": None}
     ditas = {r for t in textos if (r := _responde_ao_apagar(estado, t)) is not None}
     return await _apagar(deps, estado, ditas.pop()) if len(ditas) == 1 else None
+
+
+def _voltar_ao_carrinho(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
+    """KAM-398. Quem afinal nao muda o nome vale pelo toque no «Ver o carrinho» da pergunta."""
+    aberta = _aberta(estado, estado["turn_id"], deps.relogio())
+    if aberta is None or not aberta.get("mudar"):
+        return None
+    return {
+        "intent": "comprar",
+        "botao": f"{PREFIXO_DE_ABRIR}{aberta['mudar']}",
+        "input_kind": "interactive",
+        "identificacao": {**_fechada(estado, aberta), "largada": True},
+    }
 
 
 async def _apagar(deps: Dependencias, estado: Mapping[str, Any], quer: bool) -> dict[str, Any]:
@@ -632,7 +658,7 @@ def _notas(
 
 def _fechada(estado: Mapping[str, Any], aberta: Mapping[str, Any]) -> dict[str, Any]:
     """Sem pergunta aberta, com a de antes a mao para o turno que se repita."""
-    return {"mudado_em": estado["turn_id"], "antes": {"passo": aberta["passo"], "em": aberta["em"]}}
+    return {"mudado_em": estado["turn_id"], "antes": {c: aberta.get(c) for c in ("passo", "em", "mudar")}}
 
 
 def _pergunta(
@@ -649,6 +675,7 @@ def _pergunta(
             **_fechada(estado, aberta),
             "passo": passo,
             "em": deps.relogio(),
+            "mudar": aberta.get("mudar") if passo == "nome" else None,
             "motivo": motivo,
             "notas": notas,
         },
@@ -658,6 +685,11 @@ def _pergunta(
         # Quem esta a responder ainda quer o carrinho, como no meio de pagamento.
         delta["cart"] = dict(carrinho, expira_at=deps.relogio() + deps.ttl_do_carrinho_s)
     return delta
+
+
+def mudar_o_nome(deps: Dependencias, estado: Mapping[str, Any], cart_id: str) -> dict[str, Any]:
+    """KAM-398. A pergunta do nome, aberta pelo «Alterar». `mudar` e o carrinho a que se volta."""
+    return _pergunta(deps, estado, {"passo": None, "em": 0, "mudar": cart_id}, "nome", "mudar")
 
 
 async def antes_da_encomenda(deps: Dependencias, estado: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -688,14 +720,18 @@ def blocos_da_pergunta(estado: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
     passo, motivo = pergunta["passo"], pergunta.get("motivo")
     textos = [TEXTOS_DOS_DADOS[nota] for nota in pergunta.get("notas") or ()]
     campo = "numero" if passo == OUTRO_NUMERO else passo
-    if motivo == "falha":
+    if motivo == "mudar":
+        textos.append(TEXTOS_DA_REVISAO["nome_mudar"])
+    elif motivo == "falha":
         textos.append(TEXTOS_DOS_DADOS["falha"])
     elif motivo == "duvida" and campo != "nome":
         textos += [TEXTOS_DOS_DADOS["duvida"], TEXTOS_DOS_DADOS[passo]]
     else:
         textos.append(TEXTOS_DOS_DADOS[passo if motivo is None else f"{campo}_{motivo}"])
     blocos = [{"type": "text", "text": "\n".join(textos)}]
-    if passo in ("numero", OUTRO_NUMERO):
+    if pergunta.get("mudar"):
+        blocos.append(perguntar("ver_o_carrinho", ids=(f"{PREFIXO_DE_ABRIR}{pergunta['mudar']}",)))
+    elif passo in ("numero", OUTRO_NUMERO):
         ids = (BOTAO_ESTE_NUMERO, BOTAO_OUTRO_NUMERO) if passo == "numero" else (BOTAO_ESTE_NUMERO,)
         colega = (BOTAO_HUMANO,) if motivo == "recusa" else ()
         blocos.append(perguntar("numero_do_cliente", ids=ids, saidas=colega))

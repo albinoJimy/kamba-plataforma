@@ -355,6 +355,36 @@ diferencas:
     credor: KAM-398
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_SEGUNDA_PESSOA"
+      - "com:COM_SEGUNDA_PESSOA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-433: a segunda pessoa confirma pelo WhatsApp acima do limiar. É dinheiro: falta medir em
+      `staging`, a via que regista essa pessoa, aprovar os textos e a ordem do fundador para produção.
+    credor: KAM-433
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_ESTADO_DA_VENDA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-416: cada turno guarda em que ponto está a venda. O cliente não vê diferença. Falta medir em
+      `staging` e a ordem do fundador para produção.
+    credor: KAM-416
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_FICHA_DO_PRODUTO"
+      - "com:COM_FICHA_DO_PRODUTO"
+      - "onboarding-web:COM_FICHA_DO_PRODUTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-388: a ficha do produto e os botões do artigo escolhido. Falta medir em `staging`, aprovar os
+      textos e a ordem do fundador para produção.
+    credor: KAM-388
+  - eixo: variavel
+    nomes:
       - "com:COM_REEMBOLSOS_DO_DONO"
       - "onboarding-web:COM_REEMBOLSOS_DO_DONO"
     difere: só em staging
@@ -363,6 +393,17 @@ diferencas:
       KAM-404: a página das devoluções e do extracto do banco. Pede o `com-reembolsos` a correr. Falta
       medir em `staging` e a ordem do fundador para produção.
     credor: KAM-404
+  - eixo: variavel
+    nomes:
+      - "com:COM_PREPARACAO"
+      - "com-pagamentos:COM_PREPARACAO"
+      - "onboarding-web:COM_PREPARACAO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-406: a preparação da encomenda, separada do pagamento. Falta medir em `staging`, aprovar os
+      textos ao cliente e a ordem do fundador para produção.
+    credor: KAM-406
   - eixo: variavel
     nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"

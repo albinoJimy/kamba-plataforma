@@ -5028,7 +5028,9 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `COM_DELIVERY_ENABLED` | Bandeira que só «1» liga, desligada no Piloto | — |
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
 | `com` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, que `prod` não liga | — |
+| `com` | `COM_PREPARACAO` | Bandeira do KAM-406, que `prod` não liga | — |
 | `com` | `COM_MEIOS_DE_PAGAMENTO` | Lista do KAM-400, vazia em `prod` | — |
+| `com` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, que `prod` não liga; a do `agr` é a `KAMBA_SEGUNDA_PESSOA`, e ligam-se as duas | — |
 | `com` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, que `prod` não liga | — |
 | `com` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, que `prod` não liga | — |
 | `com` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, que `prod` não liga | — |
@@ -5036,16 +5038,19 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, que `prod` não liga; só vale com o de cima | — |
 | `com` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, que `prod` não liga; pede a `KAMBA_COM_IDENTITY_DB_URL`, sem a qual nenhum dado se guarda | — |
 | `com` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, que `prod` não liga; pede a `COM_ZONAS_DE_ENTREGA` e a `KAMBA_COM_IDENTITY_DB_URL` | — |
+| `com` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, que `prod` não liga | — |
 | `com` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, que `prod` não liga | — |
 | `com` | `KAMBA_LEMBRETES` | Interruptor do KAM-438, que o *job* `lembretes` lê, e não o serviço | — |
 | `com` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Obrigatória só com a `KAMBA_COM_IDENTITY_DB_URL`, que é opcional (KAM-206) | — |
 | `onboarding-web` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `COM_PREPARACAO` | Bandeira do KAM-406, a mesma do `com` e do `com-pagamentos`: liga-se nos três | — |
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_CARRINHO_GUARDADO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_LEMBRETE_DO_CARRINHO` | Interruptor do KAM-393, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, o mesmo do `com` e do `agr`: liga-se nos três | — |
+| `onboarding-web` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_LEMBRETES` | Interruptor do KAM-438, que `prod` não liga; espera pela vertical de Serviços (KAM-435) | — |
 | `onboarding-web` | `PAINEL_PRECO_MAXIMO_KZ` | Tem omissão no código | — |

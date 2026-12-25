@@ -8,12 +8,13 @@ As linhas da «Ramificacao do fluxo» que sao da base e do COM. A conversa mede-
 from __future__ import annotations
 
 import concurrent.futures
+import time
 import unittest
 
 import ligacao
 from tests import factories
 from tests_entrada import node
-from tests_entrada.encomendas import PRECO, esperar_por
+from tests_entrada.encomendas import PRECO, EncomendasDoCom, esperar_por
 from tests_entrada.test_zonas_de_entrega import TAXA, TestZonasDeEntrega
 
 REFERENCIA = "Rua Secreta 7, casa azul"
@@ -240,6 +241,42 @@ class TestMoradaDeEntrega(TestZonasDeEntrega):
         self.gravar("Kilamba", ident=self.zona, versao=1, activa=False)
         _, so = self.chamar("propose-cart", {**rascunho, "com_opcoes_de_entrega": True})
         self.assertEqual(so["valor"]["opcoes_de_entrega"], {"modalidades": ["levantamento"], "zonas": [], "motivo": None})
+
+
+class TestMoradaComPontos(EncomendasDoCom):
+    """O COM com as moradas e os pontos do KAM-397, como em `staging`."""
+
+    gravar_zona = TestZonasDeEntrega.gravar
+
+    @classmethod
+    def lancar_com(cls, segredos: dict[str, str]):
+        return super().lancar_com({
+            "COM_MORADA_DE_ENTREGA": "1",
+            "COM_ZONAS_DE_ENTREGA": "1",
+            "COM_PONTOS_DE_LEVANTAMENTO": "1",
+            "KAMBA_COM_IDENTITY_DB_URL": node.url_da_base("identity"),
+            **node.chaves_de_identidade(),
+            **segredos,
+        })
+
+    def test_timeout_os_pontos_presos_leem_se_uma_so_vez(self) -> None:
+        """A segunda leitura presa somava outro segundo, e a proposta passava o prazo do Vendedor."""
+        self.gravar_zona("Kilamba")
+        base = self.confirmacao()
+        rascunho = {c: base[c] for c in ("contact_id", "draft_id", "draft_version", "entrega_modo", "linhas")}
+        tranca = ligacao.ligar("admin")
+        self.addCleanup(tranca.close)
+        tranca.cursor().execute("LOCK TABLE platform.pickup_points IN ACCESS EXCLUSIVE MODE")
+        try:
+            antes = time.monotonic()
+            codigo, lida = self.chamar("propose-cart", {**rascunho, "com_ponto": True, "com_opcoes_de_entrega": True})
+            demorou = time.monotonic() - antes
+        finally:
+            tranca.rollback()
+        self.assertEqual(codigo, 200, f"{lida}{self.com.diagnostico()}")
+        self.assertEqual(lida["valor"]["opcoes_de_entrega"]["modalidades"], ["levantamento", "entrega"])
+        self.assertEqual(lida["valor"]["levantamento"]["motivo"], "prazo")
+        self.assertTrue(0.9 < demorou < 1.9, f"o prazo e de um segundo, e demorou {demorou:.2f}")
 
 
 # A base herda-se para correr os ensaios das zonas **com a morada ligada**; no modulo dela correm sem.

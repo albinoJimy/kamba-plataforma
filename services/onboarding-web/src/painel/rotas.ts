@@ -17,6 +17,7 @@
  *     GET   /painel/zonas           as zonas de entrega e o preço de cada uma
  *                                   (KAM-396); 404 com a flag desligada
  *     POST  /painel/zonas           grava uma zona — ver `./zonas.ts`
+ *     POST  /painel/produtos/:id/ficha  grava a ficha dele (KAM-388) — ver `./ficha.ts`
  *     GET   /painel/pontos          os pontos de levantamento, com o horário (KAM-397);
  *                                   404 com a flag desligada
  *     POST  /painel/pontos          grava um ponto — ver `./pontos.ts`
@@ -24,6 +25,9 @@
  *     GET   /painel/devolucoes      o dinheiro a devolver e as entradas do extracto do
  *                                   banco (KAM-404); 404 com a flag desligada. O
  *                                   modelo e as gravações: ver `./devolucoes.ts`
+ *     GET   /painel/preparacao      as encomendas a preparar (KAM-406); 404 com a flag
+ *                                   desligada
+ *     POST  /painel/preparacao      um passo da preparação — ver `./preparacao.ts`
  */
 
 import { Hono } from "hono";
@@ -32,6 +36,7 @@ import { rotasDasDevolucoes } from "./devolucoes.ts";
 import { rotasDaImportacao } from "./importacao.ts";
 import type { RotaDoPainel } from "./metricas.ts";
 import { rotasDosPontos } from "./pontos.ts";
+import { rotasDaPreparacao } from "./preparacao.ts";
 import { actor, contextoDoPainel, type OpcoesDoPainel } from "./rotas_comum.ts";
 import { rotasDaConta } from "./rotas_conta.ts";
 import { rotasDaConversa } from "./rotas_conversa.ts";
@@ -88,6 +93,7 @@ export function rotasDoPainel(opcoes: OpcoesDoPainel): Hono {
   rotasDasZonas(app, { ...partilhadas, zonas: opcoes.zonas, idempotencia });
   rotasDosPontos(app, { ...partilhadas, pontos: opcoes.pontos, idempotencia, relogio });
   rotasDasDevolucoes(app, { ...partilhadas, devolucoes: opcoes.devolucoes, idempotencia });
+  rotasDaPreparacao(app, { ...partilhadas, preparacao: opcoes.preparacao, idempotencia });
 
   return app;
 }

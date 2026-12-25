@@ -178,7 +178,7 @@ extensoes:
     tipo: valor
     ticket: KAM-008
     data: 2026-10-12
-  # `contact_endpoints.finalidade=entrega` saiu com a emenda 1.227 (KAM-395): o §3.109
+  # `contact_endpoints.finalidade=entrega` saiu com a emenda 1.230 (KAM-395): o §3.111
   # nomeia a chave `cart.entrega`, e a extensao ficou redundante.
   - nome: contact_endpoints.finalidade=contacto_pedido
     tipo: valor

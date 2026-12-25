@@ -42,6 +42,7 @@ import {
   type ContactoDaEncomenda,
   type DadosDoCliente,
   type MoradaDaEncomenda,
+  type NumeroDeixado,
   type Encomenda,
   type Oferta,
 } from "./comercio.ts";
@@ -95,6 +96,11 @@ export function diaEmLuanda(iso: string): string {
   return Number.isFinite(ms) ? new Date(ms + 3_600_000).toISOString().slice(0, 10) : iso.slice(0, 10);
 }
 
+/** A hora de `Africa/Luanda` de um instante UTC, `15:30`. */
+export function horaEmLuanda(iso: string): string {
+  return new Date(Date.parse(iso) + 3_600_000).toISOString().slice(11, 16);
+}
+
 /**
  * O texto de cada código público de T&S (dicionário §3.68). O código é o que o
  * COM devolve; o dono lê a frase. Um código fora da lista sai tal e qual,
@@ -139,11 +145,13 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   // KAM-404: o mesmo, com a página das devoluções.
   const devolucoes =
     process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
+  // KAM-406: o mesmo, com a da preparação das encomendas.
+  const preparacao = process.env["COM_PREPARACAO"]?.trim() === "1" ? '<a href="/painel/preparacao">Preparação</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -197,7 +205,7 @@ const GUIAO_DOS_PRODUTOS = [
   "      j = await r.json().catch(function () { return {}; });",
   "    }",
   "    if (r.ok) {",
-  "      f.dataset.versao = j.versao;",
+  "      document.querySelectorAll('form[data-versao]').forEach(function (x) { x.dataset.versao = j.versao; });",
   "      if (mudaPreco) { f.dataset.tipo = tipo; f.dataset.kz = kz; }",
   "      if (mudaStock) f.dataset.stock = stock;",
   "      saida.textContent = 'Gravado.'; return;",
@@ -256,8 +264,10 @@ export function paginaDeProdutos(nonce: string, ofertas: readonly Oferta[], trun
  * A quantidade é a que o COM guarda: inclui o reservado por encomendas por pagar, e
  * o pago já saiu dela. A frase ao lado do campo di-lo, porque o dono conta caixas
  * na prateleira e as pagas por levantar ainda lá estão.
+ *
+ * `ficha` e o guião dela vêm do `./ficha.ts`, vazios com a `COM_FICHA_DO_PRODUTO` desligada.
  */
-export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false): string {
+export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false, ficha = "", guiaoDaFicha = ""): string {
   // **Um preço com cêntimos não se pré-preenche.** O campo é em Kz inteiros
   // (critério 5), e pôr lá o valor arredondado fazia uma gravação qualquer
   // cortar os cêntimos sem o dono ver. Fica vazio, e o preço exacto está no
@@ -268,8 +278,9 @@ export function paginaDoProduto(nonce: string, o: Oferta, stockDoDono = false): 
 <label>Modo do preço <select name="preco_tipo">${opcoesDoModo(o.precoTipo)}</select></label>
 <label>Preço em Kz <input name="preco_kz" inputmode="numeric" pattern="[0-9]*" value="${escapar(kzActual)}"></label>${stockDoDono ? campoDoStock(o) : ""}
 <button type="submit">Gravar</button> <span class="saida" role="status"></span></form>
+${ficha}
 <p><a href="/painel/produtos">Voltar aos produtos</a></p>`;
-  return moldura(nonce, o.nome, formulario, `<script nonce="${escapar(nonce)}">${GUIAO_DOS_PRODUTOS}</script>`);
+  return moldura(nonce, o.nome, formulario, `<script nonce="${escapar(nonce)}">${GUIAO_DOS_PRODUTOS}\n${guiaoDaFicha}</script>`);
 }
 
 function campoDoStock(o: Oferta): string {
@@ -322,21 +333,34 @@ export function paginaDeEncomendas(
   return moldura(nonce, "Encomendas", `${filtro}${tabela}${seguinte}`);
 }
 
-const NOMES_DOS_DADOS: readonly (readonly [keyof DadosDoCliente, string])[] = [
+const NOMES_DOS_DADOS: readonly (readonly [Exclude<keyof DadosDoCliente, "numeroInteiro">, string, NumeroDeixado?])[] = [
   ["nome", "Nome"],
-  ["outroNumeroMascarado", "Outro número"],
-  ["segundoContactoMascarado", "Segundo contacto"],
+  ["outroNumeroMascarado", "Outro número", "numero"],
+  ["segundoContactoMascarado", "Segundo contacto", "segundo_contacto"],
   ["nif", "NIF"],
   ["email", "Email"],
   ["observacoes", "Observações"],
 ];
 
-/** O que o cliente disse de si (KAM-394). Só as linhas que ele preencheu. */
-function parteDosDados(dados: DadosDoCliente | null | undefined): string {
+/**
+ * O que o cliente disse de si (KAM-394). Só as linhas que ele preencheu. Um número vem mascarado,
+ * com um botão que o pede por inteiro; o pedido fica no `audit_log`.
+ */
+function parteDosDados(dados: DadosDoCliente | null | undefined, orderId: string): string {
   if (dados === undefined) return "";
-  const linhas = NOMES_DOS_DADOS.flatMap(([chave, nome]) => {
+  const linhas = NOMES_DOS_DADOS.flatMap(([chave, nome, numero]) => {
     const valor = dados?.[chave] ?? null;
-    return valor === null ? [] : [`<p>${nome}: <strong data-cliente="${chave}">${escapar(valor)}</strong></p>`];
+    if (valor === null) return [];
+    if (numero !== undefined && dados?.numeroInteiro?.campo === numero) {
+      const inteiro = escapar(`+${dados.numeroInteiro.numero}`);
+      return [`<p>${nome}: <strong data-numero="${numero}"><a href="tel:${inteiro}">${inteiro}</a></strong></p>`];
+    }
+    const linha = `<p>${nome}: <strong data-cliente="${chave}">${escapar(valor)}</strong></p>`;
+    if (numero === undefined) return [linha];
+    return [
+      `${linha}<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(orderId))}/contacto?ver=${numero}">
+<button type="submit">Ver número</button> Fica registado que o viu.</form>`,
+    ];
   });
   return `<div class="cartao">${linhas.length === 0 ? "<p>O cliente ainda não deu o nome nem outros dados.</p>" : linhas.join("\n")}</div>`;
 }
@@ -360,6 +384,10 @@ function parteDaMorada(e: Encomenda, morada: MoradaDaEncomenda | null): string {
   return `<div class="cartao" data-morada><p>Entrega em ${escapar(e.entrega.zona)}</p>${linhas}</div>`;
 }
 
+/** O cliente ainda não sabe o que mudou nesta encomenda (KAM-475). */
+export const AVISO_POR_DAR =
+  '<p class="aviso"><strong>Cliente por avisar.</strong> O que mudou nesta encomenda ainda não lhe foi dito. Se for urgente, fale com ele.</p>';
+
 /**
  * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
  * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
@@ -379,7 +407,7 @@ export function paginaDaEncomenda(
 <p>Entrega em ${escapar(e.entrega.zona)}: ${escapar(kz(e.entrega.taxaMinor))}</p>
 <p>Total: ${escapar(kz(e.totalMinor))}</p>`;
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
-${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${
+${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
   }</div>`;
   let parteDoContacto = "";
@@ -389,7 +417,7 @@ ${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${
         ? '<div class="cartao"><p>Esta encomenda não tem telefone do cliente para mostrar.</p></div>'
         : `<div class="cartao"><p>Telefone do cliente: <strong data-contacto>${escapar(contacto.telefoneMascarado)}</strong></p>
 <p>Mostramos só os últimos três algarismos. Responda ao cliente pela conversa da loja.</p></div>`;
-    parteDoContacto += parteDosDados(contacto.dados);
+    parteDoContacto += parteDosDados(contacto.dados, e.orderId);
   } else if (comContacto(e)) {
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;

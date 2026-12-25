@@ -560,6 +560,129 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO_EM_NUMERARIO"
 
+  # KAM-406: *proposta*, por aprovar pelo fundador antes de ligar a COM_PREPARACAO em produção.
+  - id: preparacao_a_ser_preparado
+    texto: "O seu pedido está a ser preparado. Pode perguntar por ele aqui quando quiser."
+    accao_seguinte: "perguntar pelo pedido nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.a_ser_preparado"
+
+  - id: preparacao_em_preparacao
+    texto: "O seu pedido está a ser preparado."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.em_preparacao"
+
+  - id: preparacao_pronto
+    texto: "O seu pedido está pronto. Se tiver dúvidas, pode falar com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.pronto"
+
+  - id: preparacao_pronto_para_levantar
+    texto: "O seu pedido está pronto para levantar."
+    accao_seguinte: "levantar o pedido no ponto e no horário que vêm na mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.pronto_para_levantar"
+
+  - id: preparacao_pronto_sem_ponto
+    texto: "O seu pedido está pronto para levantar. Para saber onde e quando, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.pronto_sem_ponto"
+
+  - id: preparacao_pronto_para_entrega
+    texto: "O seu pedido está pronto. A loja trata agora da entrega."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.pronto_para_entrega"
+
+  - id: preparacao_paga_ao_levantar
+    texto: "O pagamento faz-se em numerário, quando o for levantar."
+    accao_seguinte: "pagar em numerário ao levantar"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.paga_ao_levantar"
+
+  - id: preparacao_paga_ao_receber
+    texto: "O pagamento faz-se em numerário, quando o receber."
+    accao_seguinte: "pagar em numerário ao receber"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.paga_ao_receber"
+
+  - id: preparacao_falta
+    texto: "Ao preparar o seu pedido, a loja viu que falta isto:"
+    parte_de: preparacao_falta_escolher
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.falta"
+
+  - id: preparacao_falta_escolher
+    texto: "Como prefere fazer?"
+    accao_seguinte: "tocar numa das saídas, ou no botão do colega"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.falta_escolher"
+
+  - id: preparacao_falta_colega
+    texto: "Vou passar a conversa a um colega da loja, que resolve isto consigo aqui."
+    accao_seguinte: "esperar pelo colega, nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.falta_colega"
+
+  - id: preparacao_falta_em_curso
+    texto: "A loja ainda está a resolver isto. Se quiser, fale com um colega."
+    accao_seguinte: "falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.falta_em_curso"
+
+  - id: preparacao_segue_sem_ele
+    texto: "Fica combinado: o seu pedido segue sem o que falta. A diferença trata-se com a loja; para isso, pode falar com um colega."
+    accao_seguinte: "falar com um colega sobre a diferença"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.segue_sem_ele"
+
+  - id: preparacao_reembolso_pedido
+    texto: "O seu pedido de reembolso ficou registado, e é a loja que decide. Para falar já com alguém, toque em falar com um colega."
+    accao_seguinte: "esperar pela loja, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.reembolso_pedido"
+
+  - id: preparacao_ja_resolvida
+    texto: "Isto já ficou resolvido antes. Se alguma coisa não estiver certa, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.ja_resolvida"
+
+  - id: preparacao_saida_indisponivel
+    texto: "Essa opção já não está disponível. Um colega da loja pode resolver isto consigo."
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.saida_indisponivel"
+
+  - id: preparacao_por_registar
+    texto: "Não consegui registar agora a sua escolha. Toque outra vez daqui a pouco, ou fale com um colega da loja."
+    accao_seguinte: "tocar outra vez, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/tls/preparacao.py#TEXTOS_DA_PREPARACAO.por_registar"
+
+  - id: evento_pagamento_recebido_a_preparar
+    linhas:
+      - "Recebemos o seu pagamento."
+      - "Pedido: {numero_publico}"
+      - "Valor recebido: {valor}"
+      - "O pedido está pago, e já está a ser preparado."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO_A_PREPARAR"
+
+  - id: evento_pagamento_recebido_pronto
+    linhas:
+      - "Recebemos o seu pagamento."
+      - "Pedido: {numero_publico}"
+      - "Valor recebido: {valor}"
+      - "O pedido está pago, e já está pronto."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTO_DO_PAGO_PRONTO"
+
   - id: evento_pagar_em_numerario_loja
     texto: "Pague em numerário na loja, quando for levantar o seu pedido."
     accao_seguinte: "pagar o valor da mesma mensagem, em numerário"
@@ -1107,6 +1230,18 @@ textos:
   # KAM-398: o resumo com as condicoes, a lista do «Alterar» e o pedido refeito. ***Proposta* ao
   # fundador**, por aprovar antes de ligar a `KAMBA_REVISAO_DA_ENCOMENDA` em producao. As linhas do
   # prazo e da taxa levam numeros e saem de *facts* (`tls/condicoes.py`).
+  - id: vendedor_revisao_linha_do_nome
+    texto: "Nome: [nome do cliente]"
+    parte_de: vendedor_revisao_refeito
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.linha_do_nome"
+
+  - id: vendedor_revisao_nome_mudar
+    texto: "Que nome quer que fique no pedido? Escreva-o, ou volte ao carrinho sem mudar nada."
+    accao_seguinte: "escrever o nome, ou tocar em «Ver o carrinho», o botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.nome_mudar"
+
   - id: vendedor_revisao_na_loja
     texto: "Entrega: levantamento na loja, sem taxa."
     parte_de: vendedor_revisao_refeito
@@ -1172,6 +1307,20 @@ textos:
     accao_seguinte: "confirmar ou cancelar o carrinho à vista, nos botões da mesma mensagem"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_REVISAO.por_fechar"
+
+  # KAM-388: os botoes do artigo escolhido e a ficha dele. ***Proposta* ao fundador**, por
+  # aprovar antes de ligar a `KAMBA_FICHA_DO_PRODUTO` em producao. O texto da ficha e da loja.
+  - id: vendedor_ficha_o_que_fazer
+    texto: "O que quer fazer?"
+    accao_seguinte: "comprar, ver os detalhes ou ver outro produto, nos botões da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_FICHA.o_que_fazer"
+
+  - id: vendedor_ficha_sem_detalhes
+    texto: "Os detalhes deste produto não estão disponíveis de momento."
+    parte_de: vendedor_ficha_o_que_fazer
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_FICHA.sem_detalhes"
 
   - id: vendedor_revisao_por_refazer
     texto: "Já não consigo refazer esse pedido. Diga-me o que procura, e eu ajudo."
