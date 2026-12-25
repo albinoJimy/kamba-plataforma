@@ -93,7 +93,7 @@ import {
 // fecha o `OUT_OF_STOCK` do `createOrder`. Os nomes levam `DoModulo` como os do
 // `orders`, para que a chamada diga de onde vem.
 import { fecharComAEncomenda } from "../../carrinhos/index.ts";
-import { prenderObservacoes, type LeitorDosDados } from "../../clientes/index.ts";
+import { prenderObservacoes, type LeitorDosDados, type NumeroDeixado } from "../../clientes/index.ts";
 import {
   autoridadeDeStock as autoridadeDeStockDoModulo,
   commitReservation as commitReservationDoModulo,
@@ -160,6 +160,7 @@ import {
   type MeioDaEncomenda,
   type MeioDePagamento,
   meiosActivos,
+  meiosComQuemConfirme,
   mudarMeio as mudarMeioDoModulo,
   type PedidoDeMudanca,
 } from "../../meios/index.ts";
@@ -470,6 +471,8 @@ export interface Dependencias {
   readonly avisoDoLevantamento?: NonNullable<MontagemDaCriacao["avisoDoLevantamento"]>;
   /** Os meios de pagamento que a plataforma oferece (KAM-400). Vazio, o cliente não escolhe. */
   readonly meiosOferecidos?: readonly MeioDePagamento[];
+  /** KAM-433 (`COM_SEGUNDA_PESSOA`): ver o `segundaPessoa` do `create_order.ts`. */
+  readonly segundaPessoa?: boolean;
   readonly avisoDoMeio?: NonNullable<MontagemDaCriacao["avisoDoMeio"]>;
   /** KAM-398 (`KAMBA_REVISAO_DA_ENCOMENDA`): o prazo para pagar é o que a loja escolheu. */
   readonly prazoDaLoja?: boolean;
@@ -1143,7 +1146,7 @@ export interface OperacoesDoCom {
    * da porta**, pela razão do `proposeCart`. A nota está no
    * `../../orders/contacto.ts`.
    */
-  contactoDaEncomenda(ctx: Ctx, orderId: string): Promise<ResultadoFinal<ContactoDaEncomenda>>;
+  contactoDaEncomenda(ctx: Ctx, orderId: string, ver?: NumeroDeixado | null): Promise<ResultadoFinal<ContactoDaEncomenda>>;
   /**
    * A referência de pagamento de uma encomenda, ao agente (KAM-284, forma 7A do
    * KAM-277). **Não é método da porta**, pela razão do `proposeCart`. A nota
@@ -1251,16 +1254,20 @@ export function operacoesDoCom(
         if (taxa.tipo === "erro") return taxa;
         const oferecidos = deps.meiosOferecidos ?? [];
         // KAM-400. Com a escolha desligada o campo não vem, e o Vendedor não pergunta.
-        const meios: Pick<Proposta, "meios"> =
-          comMeios && oferecidos.length > 0
-            ? { meios: await meiosActivos(encomendasDe(deps, r), oferecidos, rascunho.entregaModo) }
-            : {};
+        const e = encomendasDe(deps, r);
+        let escolha = comMeios && oferecidos.length > 0 ? await meiosActivos(e, oferecidos, rascunho.entregaModo) : null;
+        const total = comEntrega(proposta.valor, taxa.taxa);
+        if (deps.segundaPessoa === true) {
+          // KAM-433: antes de qualquer instrução de pagamento, e não depois de o cliente pagar.
+          const comQuemConfirme = await meiosComQuemConfirme(e, rascunho.contactId, total.totalMinor, escolha);
+          if (comQuemConfirme === "sem_quem_confirme") return erro("LIMIT_EXCEEDED");
+          if (escolha !== null) escolha = comQuemConfirme;
+        }
+        const meios: Pick<Proposta, "meios"> = escolha === null ? {} : { meios: escolha };
         // KAM-398. Sem escolha de meio há um só prazo, o de quem paga pela conta da loja.
         const prazos =
-          comPrazos && deps.prazoDaLoja === true
-            ? { prazos: await prazosDosMeios(encomendasDe(deps, r), meios.meios ?? [null]) }
-            : {};
-        const comTaxa = { ...comEntrega(proposta.valor, taxa.taxa), ...meios, ...prazos };
+          comPrazos && deps.prazoDaLoja === true ? { prazos: await prazosDosMeios(e, meios.meios ?? [null]) } : {};
+        const comTaxa = { ...total, ...meios, ...prazos };
         // KAM-397. Quem não o pede não o sabe ler, e continua a vender como antes.
         // Com a flag desligada a meio de um carrinho, o ponto ignora-se: a resposta vem sem o
         // campo, e o Vendedor larga-o. Recusar aqui prendia o carrinho.
@@ -1297,6 +1304,7 @@ export function operacoesDoCom(
         ...(deps.avisoDoLevantamento === undefined ? {} : { avisoDoLevantamento: deps.avisoDoLevantamento }),
         meiosOferecidos: deps.meiosOferecidos ?? [],
         prazoDaLoja: deps.prazoDaLoja === true,
+        segundaPessoa: deps.segundaPessoa === true,
         ...(deps.avisoDoMeio === undefined ? {} : { avisoDoMeio: deps.avisoDoMeio }),
         // **A fonte do `OUT_OF_STOCK`, e é a dívida que o KAM-045 vem pagar.**
         //
@@ -1358,7 +1366,7 @@ export function operacoesDoCom(
       return publicarDoCom(ctx, pedido);
     },
 
-    async contactoDaEncomenda(ctx: Ctx, orderId: string) {
+    async contactoDaEncomenda(ctx: Ctx, orderId: string, ver: NumeroDeixado | null = null) {
       return contactoDaEncomendaDoModulo(
         {
           // A leitura da encomenda é o `getOrder` da porta, como `kamba_app`: o
@@ -1376,13 +1384,19 @@ export function operacoesDoCom(
         },
         ctx,
         orderId,
+        ver,
       );
     },
 
     async mudarMeio(ctx: Ctx, pedido: PedidoDeMudanca) {
       // Só o Assistente, a pedido do cliente. O dono não muda a escolha de quem paga.
       if (exigirCtx(ctx).actor.kind !== "agente") return erro("NOT_FOUND");
-      return comRegisto(deps, ctx, (r) => mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido, deps.prazoDaLoja === true));
+      return comRegisto(deps, ctx, (r) =>
+        mudarMeioDoModulo(encomendasDe(deps, r), deps.meiosOferecidos ?? [], pedido, {
+          prazoDaLoja: deps.prazoDaLoja === true,
+          duasPessoas: deps.segundaPessoa === true,
+        }),
+      );
     },
 
     async referenciaDaEncomenda(ctx: Ctx, orderId: string) {

@@ -152,6 +152,18 @@ subscriptions:
     versao: 3
     notifica:
       - cliente
+  # KAM-406: a loja comecou a preparar, ou ficou pronta (`tls/preparacao.py` do AGR); a conferencia e o
+  # comeco pelo pagamento calam-se (`motivo_calado`).
+  - tipo: order.preparation_changed
+    versao: 1
+    notifica:
+      - cliente
+  # KAM-406: so o artigo em falta (`v3`) fala com o cliente, e pergunta-lhe o que prefere ou
+  # passa a conversa a um colega. As outras excepcoes calam-se.
+  - tipo: order.exception
+    versao: 3
+    notifica:
+      - cliente
   # Sem `cliente`: o §12 da `stock.low` como «aviso ao dono» e mais nada, e um
   # texto ao cliente sobre o stock baixo da loja era falar-lhe do negocio de
   # outra pessoa.

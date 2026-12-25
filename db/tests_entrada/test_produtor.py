@@ -120,6 +120,9 @@ class ComPublicador(ComEntrada):
 class ComConsumidorDePagamentos(ComPublicador):
     """O consumidor de `payment.*` do COM, no modo `pagamentos`, com a subscricao dele."""
 
+    #: O que uma suite liga a mais neste processo.
+    AMBIENTE_DO_CONSUMIDOR: dict[str, str] = {}
+
     @classmethod
     def _arrancar_processos(cls) -> None:
         # **Antes** do processo: ele recusa arrancar sem a subscricao dele.
@@ -143,6 +146,7 @@ class ComConsumidorDePagamentos(ComPublicador):
                 "KAMBA_COM_PAGAMENTOS_CONSUMER": CONSUMER,
                 "KAMBA_COM_DB_URL": node.url_da_base("app"),
                 "KAMBA_COM_OPS_DB_URL": node.url_da_base("batch"),
+                **cls.AMBIENTE_DO_CONSUMIDOR,
             },
         )
 

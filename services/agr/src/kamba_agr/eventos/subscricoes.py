@@ -166,10 +166,15 @@ def por_tipo_e_versao(
     uma chave desconhecida com uma lista vazia, e uma lista vazia lia-se «nao ha
     nada a fazer com este evento» — que e exactamente o silencio que o criterio 3
     proibe. Com o `dict`, a ausencia e `None` e quem pergunta tem de decidir.
+
+    **A versao subscrita e a maior que se le**, como o `versao_max` da `evt_subscricoes`: o
+    publicador desce uma versao mais nova e entrega a mais antiga tal e qual. O `order.exception`
+    chega em `v1` e em `v3` (KAM-406), e cada uma valida-se contra o contrato dela.
     """
     agrupado: dict[tuple[str, int], list[Consumidor]] = {}
     for consumidor in tabela:
-        agrupado.setdefault((consumidor.tipo, consumidor.versao), []).append(consumidor)
+        for versao in range(1, consumidor.versao + 1):
+            agrupado.setdefault((consumidor.tipo, versao), []).append(consumidor)
     return {chave: tuple(valor) for chave, valor in agrupado.items()}
 
 

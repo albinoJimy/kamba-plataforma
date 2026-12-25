@@ -20,6 +20,13 @@ class TestGuiao(unittest.TestCase):
         compile(texto, "guiao", "exec")
         self.assertNotIn(conversa.LACO_DO_G2, texto)
         self.assertIn("    medir_o_numerario()\n", texto)
+        self.assertIn("\nTELEFONE = None\n", texto)
+
+    def test_com_o_telefone_o_guiao_sabe_a_parte(self) -> None:
+        for parte in ("preparar", "conferir"):
+            texto = numerario.guiao("staging", ["k"], CONFIGURACAO, parte)
+            compile(texto.encode("ascii"), "guiao", "exec")
+            self.assertIn(f"\nTELEFONE = '{parte}'\n", texto)
 
     def test_um_g2_mudado_recusa_em_vez_de_correr_outra_coisa(self) -> None:
         with mock.patch.object(jornada, "guiao", return_value="outro guiao\n"):
