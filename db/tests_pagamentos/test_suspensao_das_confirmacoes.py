@@ -150,7 +150,13 @@ class TestNinguemConfirma(ComParadas):
         self.assertEqual(self.pela("manual_confirmar", self.cobranca, self.segundo)[0], "confirma")
         self.assertEqual(self.estado(self.cobranca), "paga")
 
+    def como_dono(self) -> None:
+        """Desde o KAM-497 so a da quem esta como dono na `payment_confirmers`; aqui interessa quem foi parado depois."""
+        self.semente.execute(
+            "UPDATE platform.payment_confirmers SET papel = 'dono' WHERE contact_id = %s", (self.segundo,))
+
     def test_a_primeira_de_quem_foi_parado_deixa_de_contar(self) -> None:
+        self.como_dono()
         self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR - 1)
         outra = self.criar_contacto(self.tenant)
         self.criar_confirmador(self.tenant, outra, papel="funcionario", segunda=True)
@@ -165,6 +171,7 @@ class TestNinguemConfirma(ComParadas):
             self.assertEqual(self.pela(porta, cobranca, outra)[0], "confirma")
 
     def test_nem_com_os_pagamentos_incompletos(self) -> None:
+        self.como_dono()
         self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR - 1)
         self.assertEqual(self.pela("pagamento_manual_receber", self.cobranca, self.segundo)[0], "exige_segunda")
         self.parar(self.segundo)
