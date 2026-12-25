@@ -66,6 +66,9 @@ def encomendar_em_numerario(cliente, quantas):
     certa, vista = esperar_pela_ultima(cliente, lambda v: v[4] == "emitida" and encomendas(cliente) == quantas)
     exigir("em numerario %d" % quantas, certa,
            "nao ficou uma encomenda nova com a cobranca emitida", encomenda=vista)
+    # As instrucoes saem por evento, depois da resposta: a chegarem na compra seguinte, passavam pela pergunta dela.
+    exigir("as instrucoes %d" % quantas, bool(saida_com(cliente, "na loja, quando for levantar", antes)),
+           "as instrucoes do numerario nao sairam", encomenda=vista)
     return vista, antes
 
 
