@@ -210,6 +210,19 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.pesquisa_expirou"
 
+  # KAM-386: a pesquisa largou um filtro do pedido. *Proposta*, por aprovar pelo fundador.
+  # Sai so com KAMBA_FILTROS_DA_PESQUISA ligada, antes da lista dos parecidos.
+  - id: vendedor_nada_nesse_preco
+    texto: "Não encontrei nada dentro desse preço. O mais parecido que a loja tem:"
+    accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.nada_nesse_preco"
+  - id: vendedor_nada_com_tudo
+    texto: "Não encontrei nada com tudo o que pediu. O mais parecido que a loja tem:"
+    accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.nada_com_tudo"
+
   # KAM-426: os quatro textos da encomenda, aprovados pelo fundador a 2026-12-22.
   - id: vendedor_quantas_unidades
     texto: "Quantas unidades quer deste artigo? Escreva o número."

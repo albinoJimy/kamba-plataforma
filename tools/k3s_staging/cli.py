@@ -15,7 +15,7 @@ from . import (
     aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, cancelar,
     cancelar_encomenda, carrinho, carrinho_guardado, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
-    expirados_juntos, ficha, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint,
+    expirados_juntos, ficha, filtros, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint,
     lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
     saida_e_entrega, segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
 )
@@ -74,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(f)
     m = comandos.add_parser("menu", help="o menu de entrada e a retoma do que ficou a meio em staging, no no: medicao, nao gate (KAM-383)")
     jornada.argumentos(m)
+    f = comandos.add_parser("filtros", help="os filtros da pesquisa em staging, no no: medicao, nao gate (KAM-386)")
+    jornada.argumentos(f)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
@@ -171,6 +173,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return ficha.comando(raiz, opcoes)
         if opcoes.comando == "menu":
             return menu.comando(raiz, opcoes)
+        if opcoes.comando == "filtros":
+            return filtros.comando(raiz, opcoes)
         if opcoes.comando == "dias-marcados":
             return dias_marcados.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":

@@ -41,6 +41,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final
 
+from .filtros import Conhecidos
 from .normalizacao import Lexico, Vocabulario
 
 #: As linhas activas do lexico que o contexto deixa ler (globais e do tenant).
@@ -73,6 +74,22 @@ SQL_LER_VOCABULARIO: Final = """
      AND w.palavra <> ''
      AND to_tsvector('idx.kamba_pt'::regconfig, w.palavra) <> ''::tsvector
    GROUP BY w.palavra
+"""
+
+
+#: O que os produtos visiveis do tenant do contexto tem escrito, e pode ser filtro (KAM-386).
+SQL_LER_CONHECIDOS: Final = """
+  SELECT DISTINCT x.tipo, x.valor
+    FROM idx.search_doc d
+    JOIN platform.tenants t ON t.id = d.tenant_id AND t.estado = 'ativo'
+   CROSS JOIN LATERAL (
+           SELECT 'marca' AS tipo, d.marca_canon AS valor
+           UNION ALL SELECT 'categoria', d.categoria_canon
+           UNION ALL SELECT 'caracteristica', unnest(d.caracteristicas_canon)
+           UNION ALL SELECT 'nome', regexp_split_to_table(d.nome_norm, '\\s+')) x
+   WHERE d.visivel
+     AND d.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
+     AND x.valor IS NOT NULL
 """
 
 
@@ -133,6 +150,7 @@ class _Entrada:
     lexico: Lexico
     vocabulario: Vocabulario
     lido_em: float
+    conhecidos: Conhecidos | None = None
 
 
 class Cache:
@@ -172,6 +190,25 @@ class Cache:
             while len(self._por_tenant) > MAXIMO_DE_TENANTS_NO_CACHE:
                 self._por_tenant.pop(next(iter(self._por_tenant)))
         return entrada.lexico, entrada.vocabulario
+
+    def conhecidos(self, cursor: Any, tenant_id: object) -> Conhecidos:
+        """O que pode ser filtro nesta loja, lido uma vez por entrada do *cache*.
+
+        Le-se a parte das `entradas`, que correm antes na mesma transaccao: com os filtros
+        desligados ninguem paga esta consulta.
+        """
+        entrada = self._por_tenant.get(str(tenant_id))
+        if entrada is not None and entrada.conhecidos is not None:
+            return entrada.conhecidos
+        # Outro fio pode ter tirado a entrada do *cache* entretanto: le-se, e nao se guarda.
+        lexico = entrada.lexico if entrada is not None else self.entradas(cursor, tenant_id)[0]
+        vazias = frozenset(p for termo in lexico.do_tipo("stopword") for p in termo if len(termo) == 1)
+        conhecidos = Conhecidos.de_valores(
+            ((str(l["tipo"]), str(l["valor"])) for l in consultar(cursor, SQL_LER_CONHECIDOS)), vazias
+        )
+        if entrada is not None:
+            entrada.conhecidos = conhecidos
+        return conhecidos
 
 
 #: O *cache* do processo. Um por processo, e nao partilhado entre processos:

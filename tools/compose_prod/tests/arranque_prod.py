@@ -659,6 +659,7 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ),
     ("idx", "KAMBA_IDX_REINDEX_INTERVALO_S"): ("tem omissao no codigo (60 s)", None),
     ("idx", "KAMBA_IDX_REINDEX_LOTE"): ("tem omissao no codigo", None),
+    ("idx", "KAMBA_FILTROS_DA_PESQUISA"): ("interruptor do KAM-386: so «ligada» o liga, e `prod` nao o liga", None),
     ("offboarding-dados", "KAMBA_OFFBOARDING_INTERVALO_S"): ("tem omissao no codigo", None),
 }
 

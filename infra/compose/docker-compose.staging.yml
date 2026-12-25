@@ -776,6 +776,9 @@ services:
       # KAM-390: os esgotados no fim da pesquisa, menos o que melhor casa com a
       # pergunta. Ligada so em staging, para medir; prod espera.
       KAMBA_ESGOTADOS_NO_FIM: ligada
+      # KAM-386: a marca, a categoria e as caracteristicas do pedido filtram a pesquisa. Ligada so em
+      # staging, para medir; os textos sao proposta. O `idx` leva a mesma; a ordem nao importa.
+      KAMBA_FILTROS_DA_PESQUISA: ligada
       # KAM-361: a referencia de pagamento espera pelo «pedido registado», e o
       # registo de uma cobranca manual anuncia as instrucoes (texto aprovado pelo
       # fundador a 2026-12-16, D1). Ligada so em staging; prod espera pela medicao.
@@ -904,6 +907,8 @@ services:
     environment:
       HOST: 0.0.0.0
       IDX_PORT: "8061"
+      # KAM-386: escreve no indice a marca e as caracteristicas da ficha do produto. So em staging.
+      KAMBA_FILTROS_DA_PESQUISA: ligada
       KAMBA_COMMIT_SHA: ${KAMBA_COMMIT_SHA:?o deploy passa o SHA da release}
       KAMBA_DATA_CLASS: ${KAMBA_DATA_CLASS:-synthetic}
       KAMBA_ENV: staging

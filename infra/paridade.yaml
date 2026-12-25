@@ -414,6 +414,17 @@ diferencas:
     credor: KAM-383
   - eixo: variavel
     nomes:
+      - "idx:KAMBA_FILTROS_DA_PESQUISA"
+      - "agr:KAMBA_FILTROS_DA_PESQUISA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-386: a marca, a categoria e as características do pedido filtram a pesquisa. Falta medir em
+      `staging`, aprovar os textos e a ordem do fundador para produção. A ordem entre os
+      dois não importa: só com um ligado, a pesquisa responde como com os dois desligados.
+    credor: KAM-386
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
       - "com:COM_FICHA_DO_PRODUTO"
       - "onboarding-web:COM_FICHA_DO_PRODUTO"

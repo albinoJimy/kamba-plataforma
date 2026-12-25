@@ -5097,6 +5097,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `pay` | `KAMBA_PAGAMENTOS_INCOMPLETOS` | Interruptor do KAM-403, que `prod` não liga; o mesmo do `agr`, e só com a `KAMBA_NUMERARIO` | — |
 | `idx` | `KAMBA_IDX_REINDEX_INTERVALO_S` | Tem omissão no código (60 s) | — |
 | `idx` | `KAMBA_IDX_REINDEX_LOTE` | Tem omissão no código | — |
+| `idx` | `KAMBA_FILTROS_DA_PESQUISA` | Interruptor do KAM-386, que `prod` não liga; o mesmo do `agr`, por qualquer ordem | — |
 | `offboarding-dados` | `KAMBA_OFFBOARDING_INTERVALO_S` | Tem omissão no código | — |
 
 **O limite do leitor por formas:** o que uma biblioteca lê de um ambiente que recebe inteiro (`Identidade.arrancar`, a configuração do armazenamento) não se vê daqui. Essas exigências estão nos ensaios das bibliotecas, e o *compose* dá-as; este leitor não as prova.

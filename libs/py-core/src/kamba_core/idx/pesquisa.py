@@ -29,6 +29,14 @@ esta ligacao (`db/tests_produtos/test_indice.py`, `TestResposta`).
 * **O `alvo_preco_minor`** («250 mil» sem verbo, §5.2) so desempata: a ordem
   manda o `o_score`, e o alvo entra depois dele, pela distancia ao preco.
 
+## Os filtros do pedido (KAM-386)
+
+Com `com_filtros`, a marca, a categoria e as caracteristicas que a loja tem escritas saem do texto
+(`kamba_core.idx.filtros`) e filtram com o preco. **Um filtro que esvazia larga-se** e o resto da
+pergunta responde: a `Procura.largados` di-lo, e quem chama avisa o cliente. Larga-se o menos
+possivel, e primeiro o que menos importa: as caracteristicas, a categoria, a marca, o preco, e so
+no fim o produto pedido.
+
 ## A pergunta passa pela normalizacao PT-AO (KAM-062)
 
 O texto do cliente passa pelos nove passos do §5.1
@@ -57,14 +65,15 @@ import base64
 import binascii
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from kamba_core.tenant_guard import tx
 
 from . import lexico as lexico_mod
+from .filtros import Filtros, Produto, extrair, negadas, tsquery
 from .embeddings import SQL_MODELOS_DO_INDICE, ConsultaVectorial, modelo_do_indice
-from .normalizacao import Normalizacao, normalizar
+from .normalizacao import SEPARADOR_OR, Normalizacao, normalizar
 from .numeros import MAXIMO_BIGINT
 
 #: O que fica para a pesquisa quando o vector da pergunta gasta o seu prazo, em
@@ -124,17 +133,25 @@ SQL_LIMIAR: Final = """
 #: Parametros: `p_q_norm`, `p_q_or`, `p_qvec` (texto `[...]` ou nulo), o
 #: `max_preco_minor` duas vezes, o `min_preco_minor` duas vezes (nulo = sem
 #: filtro) e o `alvo_preco_minor` (nulo = sem alvo).
+#:
+#: KAM-386: a ultima condicao e para o `idx` ligado e o `agr` por ligar. Um documento escrito com a
+#: ficha so serve aqui pelo **nome** ou pela marca: pela descricao, «quero comprar uma bicicleta»
+#: punha no carrinho o capacete «para bicicleta». Sem ficha (a coluna nula), nada muda.
 SQL_RESPOSTA: Final = """
   SELECT v.sku, c.o_product_ref AS product_ref, v.nome, v.preco_minor,
          v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel
-    FROM idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
-                        %s, %s, %s::halfvec) c
+    FROM (SELECT %s::text AS q_norm, %s::text AS q_or, %s::halfvec AS qvec) p
+   CROSS JOIN LATERAL idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
+                                     p.q_norm, p.q_or, p.qvec) c
+    JOIN idx.search_doc d ON d.doc_id = c.o_doc_id
     JOIN platform.v_oferta_viva v
       ON v.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
      AND v.product_ref = c.o_product_ref
    WHERE v.publicado
      AND (%s::bigint IS NULL OR v.preco_minor <= %s::bigint)
      AND (%s::bigint IS NULL OR v.preco_minor >= %s::bigint)
+     AND (d.caracteristicas_canon IS NULL OR c.o_rk_sem IS NOT NULL OR c.o_rk_tri IS NOT NULL
+          OR ts_filter(d.fts, '{a}') @@ websearch_to_tsquery('idx.kamba_pt', p.q_or))
    ORDER BY c.o_score DESC, abs(v.preco_minor - %s::bigint) ASC NULLS LAST,
             v.preco_minor ASC NULLS LAST, v.sku
    LIMIT 3
@@ -157,6 +174,57 @@ SQL_COM_ESGOTADOS_NO_FIM: Final = f"""
             v.preco_minor ASC NULLS LAST, v.sku
    LIMIT 3
 """
+
+#: Os filtros, pelo que custa larga-los. A soma dos que um candidato falha ordena os conjuntos a
+#: largar: a menor de todas e o que se larga.
+LARGAVEIS: Final = {"caracteristicas": 1, "categoria": 2, "marca": 4, "preco": 8, "produto": 16}
+
+#: O `p_k` com filtros. **Proposta**: os que a pergunta traz filtram-se depois do `idx.candidatos`,
+#: e com 40 uma loja com muitas camisas cortava a azul antes de a ver.
+#: shortcut: numa loja com mais de 200 produtos a casar com a mesma palavra, o que o filtro pede
+#: pode ficar de fora. Reve-se quando uma loja passar os 2 000 produtos.
+CANDIDATOS_COM_FILTROS: Final = 200
+
+#: A consulta do §6.3 com os filtros do pedido (KAM-386). Uma so ida a base: cada candidato leva a
+#: soma do que falha, e ficam os da menor. Um filtro que nao se pediu vai nulo e nao falha. Um
+#: produto sem categoria escrita nao falha a categoria: chegou aqui pelas palavras dela. Quando o
+#: que falha e o preco, o `o_score` passa a ser a distancia ao pedido: o mais perto vem primeiro, e o
+#: cursor leva-a.
+SQL_COM_FILTROS: Final = f"""
+  WITH c AS (
+    SELECT v.sku, c.o_product_ref AS product_ref, v.nome, v.preco_minor,
+           v.preco_tipo, v.lido_em, c.o_score, v.stock_nivel,
+           GREATEST(COALESCE(v.preco_minor, {MAXIMO_BIGINT}) - %s::bigint,
+                    %s::bigint - COALESCE(v.preco_minor, 0), 0) AS fora_do_preco,
+           CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE
+                  OR NOT COALESCE(d.caracteristicas_canon, '{{}}') @> %s::text[] THEN 1 ELSE 0 END
+         + CASE WHEN d.categoria_canon <> %s::text THEN 2 ELSE 0 END
+         + CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE THEN 4 ELSE 0 END
+         + CASE WHEN d.fts @@ to_tsquery('idx.kamba_pt', %s) IS FALSE THEN 16 ELSE 0 END AS falha
+      FROM idx.candidatos(NULLIF(current_setting('app.tenant_id', true), '')::uuid,
+                          %s, %s, %s::halfvec, {CANDIDATOS_COM_FILTROS}) c
+      JOIN idx.search_doc d ON d.doc_id = c.o_doc_id
+      JOIN platform.v_oferta_viva v
+        ON v.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
+       AND v.product_ref = c.o_product_ref
+     WHERE v.publicado
+  ), p AS (SELECT c.*, falha + CASE WHEN fora_do_preco > 0 THEN 8 ELSE 0 END AS soma FROM c),
+  v AS (
+    SELECT sku, product_ref, nome, preco_minor, preco_tipo, lido_em, stock_nivel, soma,
+           CASE WHEN fora_do_preco > 0 THEN (-fora_do_preco)::real ELSE o_score END AS o_score
+      FROM p WHERE soma = (SELECT min(soma) FROM p)
+  )
+  SELECT v.sku, v.product_ref, v.nome, v.preco_minor, v.preco_tipo, v.lido_em,
+         v.o_score, v.stock_nivel, {ESGOTADOS_NO_FIM} AS no_fim, v.soma
+    FROM v CROSS JOIN (SELECT max(o_score) AS melhor FROM v) m
+   WHERE true
+   ORDER BY {ESGOTADOS_NO_FIM}, v.o_score DESC, abs(v.preco_minor - %s::bigint) ASC NULLS LAST,
+            v.preco_minor ASC NULLS LAST, v.sku
+   LIMIT 3
+"""
+
+#: O primeiro termo da ordem quando os esgotados nao vao para o fim: falso para todos.
+_NUNCA_NO_FIM: Final = "(v.o_score IS NULL)"
 
 #: O maior `limite` que a avaliacao pode pedir: o `p_k` por omissao do
 #: `idx.candidatos` (§6.2). Acima dele a lista ja vem cortada pela funcao.
@@ -187,7 +255,11 @@ KEYSET_DA_PAGINA: Final = """     AND (-c.o_score,
 
 
 def sql_resposta(
-    limite: int = LIMITE_DA_RESPOSTA, *, com_keyset: bool = False, esgotados_no_fim: bool = False
+    limite: int = LIMITE_DA_RESPOSTA,
+    *,
+    com_keyset: bool = False,
+    esgotados_no_fim: bool = False,
+    com_filtros: bool = False,
 ) -> str:
     """O `SQL_RESPOSTA` com outro `LIMIT` (avaliacao, KAM-064) e/ou keyset (KAM-356).
 
@@ -196,17 +268,23 @@ def sql_resposta(
     `recall@10`, pela **mesma** consulta: a ordem e total (acaba no `sku`), e as
     tres primeiras de dez sao as tres da resposta. Com `com_keyset`, a consulta
     ganha o predicado da paginacao antes do `ORDER BY`. Com `esgotados_no_fim`
-    (KAM-390), a ordem **e** o keyset ganham o mesmo primeiro termo.
+    (KAM-390), a ordem **e** o keyset ganham o mesmo primeiro termo. A de `com_filtros`
+    (KAM-386) tem-no sempre.
     """
     if isinstance(limite, bool) or not isinstance(limite, int) or not 1 <= limite <= LIMITE_MAXIMO:
         raise ValueError(f"limite fora de 1..{LIMITE_MAXIMO}: {limite!r}")
-    sql = SQL_COM_ESGOTADOS_NO_FIM if esgotados_no_fim else SQL_RESPOSTA
+    if com_filtros:
+        sql = SQL_COM_FILTROS
+    else:
+        sql = SQL_COM_ESGOTADOS_NO_FIM if esgotados_no_fim else SQL_RESPOSTA
     if com_keyset:
         keyset = KEYSET_DA_PAGINA
-        if esgotados_no_fim:
+        if esgotados_no_fim or com_filtros:
             keyset = keyset.replace("(-c.o_score", f"({ESGOTADOS_NO_FIM}, -v.o_score", 1)
             keyset = keyset.replace("> (%s::real", "> (%s::boolean, %s::real", 1)
         sql = sql.replace("   ORDER BY", f"{keyset}   ORDER BY", 1)
+    if com_filtros and not esgotados_no_fim:
+        sql = sql.replace(ESGOTADOS_NO_FIM, _NUNCA_NO_FIM)
     if limite != LIMITE_DA_RESPOSTA:
         sql = sql.replace(f"LIMIT {LIMITE_DA_RESPOSTA}\n", f"LIMIT {limite}\n", 1)
     return sql
@@ -274,6 +352,17 @@ def _no_fim(linha: Sequence[Any] | Mapping[str, Any]) -> bool:
     return len(linha) > 8 and bool(linha[8])
 
 
+def _todas(*condicoes: str | None, recusa: str | None) -> str | None:
+    """As condicoes de uma pergunta juntas, e o que ela recusa: `to_tsquery` ou `None`."""
+    partes = [f"({c})" for c in condicoes if c] + ([f"!({recusa})"] if recusa else [])
+    return " & ".join(partes) or None
+
+
+def _falha(linha: Sequence[Any] | Mapping[str, Any]) -> int:
+    """So a consulta com filtros traz a coluna."""
+    return int(linha["soma"] if isinstance(linha, Mapping) else linha[9])
+
+
 def _linha(linha: Sequence[Any] | Mapping[str, Any]) -> dict[str, Any]:
     if isinstance(linha, Mapping):
         sku, ref, nome = linha["sku"], linha["product_ref"], linha["nome"]
@@ -317,6 +406,14 @@ class Procura:
     proximo_cursor: str | None = None
     #: KAM-390: por linha, se passou para o fim por estar esgotada. O cursor leva-o.
     no_fim: tuple[bool, ...] = ()
+    #: KAM-386: os filtros do pedido que esvaziavam e se largaram, pelos nomes de `LARGAVEIS`.
+    largados: tuple[str, ...] = ()
+    #: KAM-386: as linhas casam com o produto, a marca, a categoria ou uma caracteristica pedida, e
+    #: por isso servem mesmo com um `o_score` baixo.
+    casam: bool = False
+    #: KAM-386: nenhuma linha tem no nome ou na marca o que o cliente pediu. Mostram-se, e nao se
+    #: escolhe uma por ele: quem quer comprar uma bicicleta nao pediu o capacete «para bicicleta».
+    so_parecidos: bool = False
 
 
 def _mais_apertado(a: int | None, b: int | None) -> int | None:
@@ -340,6 +437,7 @@ def procurar(
     cursor_da_pagina: str | None = None,
     pagina: bool = False,
     esgotados_no_fim: bool = False,
+    com_filtros: bool = False,
 ) -> Procura:
     """Normaliza a pergunta (§5.1) e devolve ate tres ofertas publicadas.
 
@@ -372,9 +470,6 @@ def procurar(
     # ha pagina seguinte sem um COUNT (as paginas sao de cinco, abaixo do tecto).
     posicao = descodificar_cursor(cursor_da_pagina) if (pagina and cursor_da_pagina) else None
     limite_sql = min(limite + 1, LIMITE_MAXIMO) if pagina else limite
-    sql = sql_resposta(
-        limite_sql, com_keyset=posicao is not None, esgotados_no_fim=esgotados_no_fim
-    )
     modelo_esperado: str | None = None
     pergunta: Normalizacao | None = None
     if qvec is None and vectorial is not None:
@@ -429,18 +524,49 @@ def procurar(
             return Procura(pergunta, ())
         restricoes = pergunta.restricoes
         tecto = _mais_apertado(max_preco_minor, restricoes.max_preco_minor)
+        filtros, produto, q_or = Filtros(), Produto(), pergunta.q_or
+        if com_filtros:
+            filtros, produto = extrair(
+                pergunta, cache.conhecidos(cursor, tenant), vocabulario, negadas(texto)
+            )
+            filtros = replace(filtros, max_preco_minor=tecto)
+            q_or = SEPARADOR_OR.join(produto.termos)
+            com_filtros = filtros.algum or bool(produto.palavras)
+            if not com_filtros and not produto.desconhecido and qvec is None:
+                # «Quero comprar esse»: nao ha nada que procurar, diga uma descricao o que disser.
+                return Procura(pergunta, ())
+        sql = sql_resposta(
+            limite_sql,
+            com_keyset=posicao is not None,
+            esgotados_no_fim=esgotados_no_fim,
+            com_filtros=com_filtros,
+        )
         cursor.execute(SQL_LIMIAR, (str(limiar),))
-        parametros: list[Any] = [
-            pergunta.q_norm,
-            pergunta.q_or,
-            _vector(qvec),
-            tecto,
-            tecto,
-            restricoes.min_preco_minor,
-            restricoes.min_preco_minor,
-        ]
+        parametros: list[Any] = [pergunta.q_norm, q_or, _vector(qvec)]
+        condicoes: tuple[Any, ...] = ()
+        if com_filtros:
+            if filtros.categoria is not None:
+                # «Que roupa tem?»: a palavra do cliente nao esta no produto, e o id dela esta.
+                parametros[1] = SEPARADOR_OR.join(
+                    [q_or, *filtros.categoria.split("_")]
+                )
+            marcas = _todas(tsquery(filtros.marcas, "A"), recusa=tsquery(filtros.sem_marcas, "A"))
+            caracteristicas = _todas(
+                *(tsquery(g, "AC") for g in filtros.caracteristicas),
+                recusa=tsquery(filtros.sem_caracteristicas, "AC"),
+            )
+            do_produto = tsquery(produto.palavras, "A" if produto.no_nome else "")
+            condicoes = (
+                caracteristicas or filtros.com_nao or None, filtros.categoria, marcas, do_produto
+            )
+            parametros = [
+                tecto, restricoes.min_preco_minor, caracteristicas, list(filtros.com_nao),
+                filtros.categoria, marcas, do_produto, *parametros,
+            ]
+        else:
+            parametros += [tecto, tecto, *(restricoes.min_preco_minor,) * 2]
         if posicao is not None:
-            # Os sete parametros do keyset (oito com os esgotados no fim), pela
+            # Os sete parametros do keyset (oito com os esgotados no fim ou os filtros), pela
             # ordem dos `%s` de `KEYSET_DA_PAGINA`. O `alvo` do lado esquerdo e o mesmo do `ORDER BY`;
             # a `dist` do cursor reconstroi-se dele, e um `preco` nulo e a sentinela.
             ks_score, ks_preco, ks_sku, ks_no_fim = posicao
@@ -454,7 +580,7 @@ def procurar(
                 restricoes.alvo_preco_minor,
                 MAXIMO_BIGINT,
                 MAXIMO_BIGINT,
-                *((ks_no_fim,) if esgotados_no_fim else ()),
+                *((ks_no_fim,) if esgotados_no_fim or com_filtros else ()),
                 -ks_score,
                 dist,
                 MAXIMO_BIGINT if ks_preco is None else ks_preco,
@@ -463,6 +589,21 @@ def procurar(
         parametros.append(restricoes.alvo_preco_minor)
         cursor.execute(sql, tuple(parametros))
         linhas = cursor.fetchall()
+    largados: tuple[str, ...] = ()
+    casam = so_parecidos = False
+    if com_filtros and linhas:
+        # Todas as linhas falham o mesmo: sao as da menor soma.
+        falha = _falha(linhas[0])
+        largados = tuple(nome for nome, bit in LARGAVEIS.items() if falha & bit)
+        if produto.desconhecido:
+            # «Geladeira Samsung» numa loja sem geladeiras: ha a marca, e nao o que se pediu.
+            largados += ("produto",)
+        casam = any(
+            condicao is not None and not falha & bit
+            for condicao, bit in zip(condicoes, (1, 2, 4, 16), strict=True)
+        )
+        nomeado = produto.no_nome or bool(filtros.marcas)
+        so_parecidos = bool(largados) or not nomeado
     ha_mais = False
     proximo: str | None = None
     if pagina:
@@ -488,6 +629,9 @@ def procurar(
         ha_mais=ha_mais,
         proximo_cursor=proximo,
         no_fim=tuple(_no_fim(linha) for linha in linhas),
+        largados=largados,
+        casam=casam,
+        so_parecidos=so_parecidos,
     )
 
 

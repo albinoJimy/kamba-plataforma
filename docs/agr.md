@@ -1317,6 +1317,18 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
 - **«Quer pedir?»** (KAM-471) responde-se com a mesma palavra: «pedir», «sim, quero pedir 2» ou «quero pedir a camisa azul», no
   princípio da mensagem, são uma compra. «Pedir ajuda», «a factura» e «10% de desconto» não são, nem «acabei de pedir 2».
 
+**Os filtros do pedido (KAM-386, atrás de `KAMBA_FILTROS_DA_PESQUISA`, desligada).** «Frigorífico Samsung até 500 mil» filtra pela marca
+e pelo preço, e não só por palavras. Os filtros saem da pergunta dentro do `search_catalog`, sem LLM e só com o que a loja escreveu nos
+seus produtos; o desenho está no `tecnica/05` §5.1 e §6.3.
+
+- **Quando nada cumpre tudo**, a resposta diz primeiro o que falhou (`NADA_NESSE_PRECO` ou `NADA_COM_TUDO`) e mostra os mais
+  parecidos. O «ver mais» continua a mesma lista sem repetir o aviso.
+- **Numa compra**, os parecidos mostram-se com o preço de agora e nenhum vai para o carrinho: quem pede o azul não escolheu o branco.
+  O mesmo quando o pedido só casa pela descrição: quem quer um iPhone não pediu a capa «para iPhone». A quantidade dita nesse
+  pedido não se guarda, e volta a perguntar-se depois da escolha.
+- **Se a loja não responder**, não se anuncia uma lista que não se mostra; se todos os parecidos estiverem esgotados, diz-se que não há.
+- **O que casa com um filtro passa o limiar da pesquisa**, mesmo atrás de muitos parecidos.
+
 **O artigo escolhido e a ficha dele (KAM-388, atrás de `KAMBA_FICHA_DO_PRODUTO`, desligada; só vale com a jornada e o tradutor de
 escolhas).** Mostrado um artigo só, a resposta acaba em «O que quer fazer?» com até três botões (`vendedor/ficha.py`), e a lista das
 quantidades só sai depois de «Comprar».
@@ -2942,3 +2954,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.65 | 2026-12-25 | KAM-410 | §7-F: confirmar um pagamento no painel, com a regra do WhatsApp, atrás de flag desligada |
 | 1.66 | 2026-12-25 | KAM-383 | O menu de entrada e a retoma do pedido por pagar ou do carrinho, atrás de `KAMBA_MENU_DE_ENTRADA` |
 | 1.67 | 2026-12-25 | KAM-384 | §7-F: a imagem de um cliente que ficou guardada, a legenda como texto, e os dois botões |
+| 1.68 | 2026-12-25 | KAM-386 | §7-F: a marca, as características, a categoria e o preço do pedido filtram a pesquisa, e o cliente ouve quando nada cumpre tudo |

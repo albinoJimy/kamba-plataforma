@@ -13,7 +13,7 @@
  */
 
 /** A versão da lista, a do ficheiro da política. */
-export const VERSAO_DAS_CATEGORIAS = "1.0.0";
+export const VERSAO_DAS_CATEGORIAS = "1.1.0";
 
 /** A categoria de quem não cabe nas outras. Não se avalia. */
 export const CATEGORIA_OUTRA = "outra";

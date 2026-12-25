@@ -158,7 +158,7 @@ class _ComEfeitoFalso(unittest.TestCase):
         self.efeitos: list[str] = []
         self.falhar: BaseException | None = None
 
-        def efeito(bd, env) -> None:
+        def efeito(bd, env, *, com_ficha) -> None:
             if self.falhar is not None:
                 raise self.falhar
             self.efeitos.append(env["tipo"])
@@ -492,7 +492,7 @@ class TestReindexacao(unittest.TestCase):
         self.chamadas: list[tuple[str, int]] = []
         self.restantes: dict[str, int] = {}
 
-        def reindexar(bd, tenant_id, lote) -> int:
+        def reindexar(bd, tenant_id, lote, *, com_ficha) -> int:
             self.chamadas.append((tenant_id, lote))
             feitos = min(lote, self.restantes.get(tenant_id, 0))
             self.restantes[tenant_id] = self.restantes.get(tenant_id, 0) - feitos
@@ -573,10 +573,10 @@ class TestUmTenantQueFalha(TestReindexacao):
         self.restantes = {TENANT: 0, OUTRO: 30}
         original = consumidor.reindexar
 
-        def reindexar(bd, tenant_id, lote) -> int:
+        def reindexar(bd, tenant_id, lote, *, com_ficha) -> int:
             if tenant_id == TENANT:
                 raise RuntimeError("lexico ilegivel")
-            return original(bd, tenant_id, lote)
+            return original(bd, tenant_id, lote, com_ficha=com_ficha)
 
         consumidor.reindexar = reindexar  # type: ignore[assignment]
         falhas: list[BaseException] = []
@@ -710,7 +710,7 @@ class TestCicloDeEmbeddings(unittest.TestCase):
                 return (0, 0)
 
         original = consumidor.reindexar
-        consumidor.reindexar = lambda bd, t, lote: 0  # type: ignore[assignment]
+        consumidor.reindexar = lambda bd, t, lote, com_ficha: 0  # type: ignore[assignment]
         try:
             batch = Ligacao()
             batch.responder = lambda sql, p: (["id"], [(TENANT,), (OUTRO,)], 2)  # type: ignore[method-assign]

@@ -101,11 +101,17 @@ const TRIADA = { publicavel: true, regras: [] as readonly string[] } as Resultad
 function base(p: Produto | null, opcoes: { screen?: "recusa" | "cai" | "ninguem"; durante?: () => void } = {}) {
   const vistos: (readonly string[])[] = [];
   const auditados: (readonly unknown[])[] = [];
+  const emitidos: unknown[] = [];
   const cliente: ClienteSql = {
     async query(sql, parametros = []) {
       if (sql.includes("audit_append")) {
         auditados.push(parametros);
         return { rows: [] };
+      }
+      if (sql.includes("evt_emitir")) {
+        assert.deepEqual([parametros[0], parametros[2]], ["catalog.product_changed", TENANT]);
+        emitidos.push(JSON.parse(String(parametros[5])));
+        return { rows: [{ event_id: "e" }] };
       }
       assert.deepEqual(parametros.slice(0, 2), [TENANT, "camisa"]);
       if (p === null) return { rows: [] };
@@ -141,7 +147,7 @@ function base(p: Produto | null, opcoes: { screen?: "recusa" | "cai" | "ninguem"
     operacoes.gravar(quem, {
       sku: "camisa", textos, versao: versao !== undefined ? versao : quem === DONO ? await versaoLida() : null,
     });
-  return { operacoes, gravar, versaoLida, vistos, auditados, avisos };
+  return { operacoes, gravar, versaoLida, vistos, auditados, emitidos, avisos };
 }
 
 const desfecho = (r: { tipo: string; valor?: unknown; erro?: unknown }): unknown =>
@@ -162,6 +168,16 @@ test("o dono grava, o texto vai ao screening com o nome, e o resumo da auditoria
   assert.equal(desfecho(await b.gravar(DONO, TEXTOS, lida)), "ok:gravada");
   assert.equal(b.auditados.length, 1);
   assert.deepEqual(b.avisos, [], "o dono já lê o desfecho no ecrã");
+});
+
+test("a ficha gravada diz à pesquisa que o produto mudou, uma vez e só se estiver publicado", async () => {
+  for (const [estado, esperados] of [["publicado", 1], ["pausado", 0]] as const) {
+    const b = base(produto({ estado }));
+    const lida = await b.versaoLida();
+    assert.equal(desfecho(await b.gravar(DONO, TEXTOS, lida)), "ok:gravada");
+    assert.equal(desfecho(await b.gravar(DONO, TEXTOS, lida)), "ok:gravada");
+    assert.deepEqual(b.emitidos, Array(esperados).fill({ sku: "camisa", estado: "publicado" }));
+  }
 });
 
 test("um texto que o screening não deixa publicar não se grava, e sem classificador também não", async () => {
