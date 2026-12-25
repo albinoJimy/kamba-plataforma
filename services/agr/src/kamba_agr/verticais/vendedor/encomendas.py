@@ -2,7 +2,7 @@
 
 O cliente ve os pedidos dele nesta loja, escolhe um numa lista e recebe os botoes que o estado
 permite. **So accoes que existem**: retomar o pagamento de um pedido por pagar, e escolher o que
-fazer com um artigo em falta (KAM-406). O cancelamento entra com o KAM-399.
+fazer com um artigo em falta (KAM-406). Cancelar pede-se por «cancelar» (`cancelar_encomenda.py`).
 
 Os ids levam o numero publico, e nao o `order_id`: e o que o cliente ja ve. Um numero que volta
 no toque procura-se sempre entre as encomendas **deste contacto nesta loja**; o de outra pessoa
@@ -22,6 +22,7 @@ from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, TEXT
 from ...saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
+    PREFIXO_DE_DESISTIR,
     PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
@@ -274,6 +275,10 @@ def payment_resume(deps: Dependencias):
             return await _outro_meio(estado)
         if tocada[0] == PREFIXO_DA_FALTA:
             return await _falta(estado, tocada[1])
+        if tocada[0] == PREFIXO_DE_DESISTIR:
+            from .cancelar_encomenda import desistir  # le a lista deste ficheiro
+
+            return await desistir(deps, estado, f"{tocada[0]}{tocada[1]}", lambda n: _fechada(estado, n))
         numero = tocada[1]
         abertas = await ler_abertas(deps, estado)
         if abertas is None:

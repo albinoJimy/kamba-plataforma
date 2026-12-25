@@ -3,7 +3,7 @@
  * instruções que importam.
  *
  * O que só a base prova (a corrida com o pagamento, dois toques ao mesmo tempo, os eventos no
- * *outbox*, o isolamento) corre em `db/tests_encomendas/test_cancelamento.py`.
+ * *outbox*, o isolamento) corre em `db/tests_entrada/test_cancelamento.py`.
  */
 
 import assert from "node:assert/strict";

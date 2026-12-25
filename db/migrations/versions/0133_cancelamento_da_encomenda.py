@@ -38,6 +38,9 @@ ENCOMENDAS = "platform.orders_mirror"
 INSERT_DO_PEDIDO = ("tenant_id", "order_id", "decisao", "decidido_at", "decidido_por")
 UPDATE_DO_PEDIDO = ("decisao", "decidido_at", "decidido_por")
 
+#: O que o AGR passa a receber, na forma da `0052`: a `v4` no lugar da `v3` da `0120`.
+LINHAS = (("agr_vendedor", "order.exception", "4", "transacao", "false"),)
+
 
 def upgrade() -> None:
     op.execute(
@@ -87,9 +90,14 @@ def upgrade() -> None:
         f"UPDATE ({', '.join(UPDATE_DO_PEDIDO)}) ON {PEDIDOS} TO kamba_app"
     )
     op.execute(f"GRANT SELECT ON {PEDIDOS} TO kamba_batch")
+    _versao_da_excepcao(LINHAS[0][2])
+
+
+def _versao_da_excepcao(versao: str) -> None:
+    consumer, tipo = LINHAS[0][:2]
     op.execute(
-        "UPDATE platform.evt_subscricoes SET versao_max = 4 "
-        "WHERE consumer = 'agr_vendedor' AND tipo = 'order.exception'"
+        f"UPDATE platform.evt_subscricoes SET versao_max = {versao} "
+        f"WHERE consumer = '{consumer}' AND tipo = '{tipo}'"
     )
 
 
@@ -111,9 +119,6 @@ def downgrade() -> None:
             "encomenda(s) canceladas a partir de aguarda_pagamento. Descer apagava os pedidos e deixava no "
             "registo um passo que o grafo nao tem."
         )
-    op.execute(
-        "UPDATE platform.evt_subscricoes SET versao_max = 3 "
-        "WHERE consumer = 'agr_vendedor' AND tipo = 'order.exception'"
-    )
+    _versao_da_excepcao("3")
     op.execute(f"DROP TABLE {PEDIDOS}")
     op.execute("DELETE FROM platform.order_state_graph WHERE de = 'aguarda_pagamento' AND para = 'cancelada'")

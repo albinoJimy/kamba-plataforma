@@ -1,4 +1,4 @@
-"""Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434).
+"""Os avisos ao dono: encomenda nova, pagamento e stock baixo (KAM-434), e cancelamento (KAM-399).
 
 O `notifica: [dono]` do `registry/` diz que eventos avisam o dono. Cada um grava uma linha `dono`
 na `platform.held_notices` (KAM-475) **antes** de se tentar o envio, numa transaccao propria: um
@@ -54,7 +54,10 @@ from .notificacao import (
     chave_da_accao,
 )
 
-ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO = TIPOS_PARA_O_DONO
+ENCOMENDA_NOVA, PAGAMENTO, PAGAMENTO_MANUAL, STOCK_BAIXO, CANCELADA, EXCEPCAO = TIPOS_PARA_O_DONO
+#: Os do cliente que cancelou, ou pediu para cancelar. A loja pode estar a preparar a encomenda:
+#: nunca esperam pelos seguintes.
+CANCELAMENTOS: Final = (CANCELADA, EXCEPCAO)
 PAGAMENTOS: Final = (PAGAMENTO, PAGAMENTO_MANUAL)
 
 #: Quanto um aviso espera pelos seguintes quando o dono esta ocupado. *Proposta*. Abaixo dos dez
@@ -121,6 +124,22 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
     "por_pagar_curta": "por pagar",
     "pagamento": "Pagamento confirmado da encomenda {numero}: {valor}.",
     "pagamento_de_caida": "Atenção: a encomenda {porque}. Veja-a no painel da loja.",
+    # KAM-399, *proposta*.
+    "cancelada": "O cliente cancelou a encomenda {numero}, que ainda não estava paga. {ponto}",
+    "pedido_de_cancelar": (
+        "O cliente pediu para cancelar a encomenda {numero}, já paga: {valor}. {ponto} Aceite ou "
+        "recuse no painel da loja."
+    ),
+    "cancelada_pela_regra": (
+        "A encomenda {numero}, já paga, foi cancelada a pedido do cliente, como definiu para a sua "
+        "loja. {ponto} Falta devolver {valor}: veja-a no painel da loja."
+    ),
+    "por_comecar": "Ainda não estava em preparação.",
+    "a_preparar": "Estava em preparação: não continue, e reponha os artigos.",
+    "ja_pronta": "Já estava pronta: reponha os artigos.",
+    "ponto_do_pedido_por_comecar": "Ainda não está em preparação.",
+    "ponto_do_pedido_a_preparar": "Está em preparação.",
+    "ponto_do_pedido_ja_pronta": "Já está pronta.",
     "stock": "Stock baixo: {nome}. Disponível: {disponivel}.",
     "esgotado": "Esgotado: {nome}.",
     "varios": "Tem {n} avisos da sua loja.",
@@ -177,6 +196,25 @@ SQL_CONFIRMADAS_PELO_DONO: Final = """
     JOIN platform.contacts k ON k.tenant_id = c.tenant_id AND k.contact_id = u.actor_contact_id
    WHERE c.tenant_id = %s AND c.order_id = ANY(%s::uuid[]) AND k.papel = 'dono'
 """
+
+#: KAM-399. Em que ponto estava a preparacao de cada uma, e o ultimo pedido de cancelamento dela.
+SQL_CANCELAMENTOS: Final = """
+  SELECT o.id::text, p.estado, r.id IS NOT NULL, r.decisao, r.decidido_por
+    FROM platform.orders_mirror o
+    LEFT JOIN platform.order_preparations p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
+    LEFT JOIN LATERAL (SELECT c.id, c.decisao, c.decidido_por FROM platform.order_cancel_requests c
+                        WHERE c.tenant_id = o.tenant_id AND c.order_id = o.id
+                        ORDER BY c.pedido_at DESC, c.id DESC LIMIT 1) r ON true
+   WHERE o.tenant_id = %s AND o.id = ANY(%s::uuid[])
+"""
+#: O `decidido_por` de um pedido que a regra da loja aceitou (`services/com/src/cancelamento`).
+PELA_REGRA: Final = "regra_da_loja"
+_PONTO: Final[Mapping[str | None, str]] = {
+    None: "por_comecar",
+    "em_preparacao": "a_preparar",
+    "em_conferencia": "a_preparar",
+    "pronta": "ja_pronta",
+}
 
 SQL_ARTIGOS: Final = """
   SELECT sku, nome, stock_quantidade - stock_reservada
@@ -275,6 +313,25 @@ def _linha_do_pagamento(cursor: Any, encomenda: _Encomenda, aviso: PorDar) -> st
     return TEXTOS_AO_DONO["pagamento"].format(numero=encomenda.numero, valor=kz_display(valor))
 
 
+def _do_cancelamento(encomenda: _Encomenda, lido: tuple[Any, ...], *, por_pagar: bool) -> str | None:
+    """O que o dono tem de saber do cancelamento, com o estado de agora, ou `None` se ja decidiu.
+
+    `por_pagar` e a que o cliente cancelou antes de pagar, que nunca volta a seguir: a loja tem de
+    parar de a preparar mesmo que entretanto chegue um pagamento.
+    """
+    preparacao, ha_pedido, decisao, por = lido
+    ponto = _PONTO[preparacao]
+    t = TEXTOS_AO_DONO
+    valores = {"numero": encomenda.numero, "valor": kz_display(encomenda.total_minor), "ponto": t[ponto]}
+    if por_pagar:
+        return t["cancelada"].format(**valores)
+    if ha_pedido and por == PELA_REGRA:
+        return t["cancelada_pela_regra"].format(**valores)
+    if ha_pedido and decisao is None and encomenda.estado not in CAIDAS:
+        return t["pedido_de_cancelar"].format(**{**valores, "ponto": t[f"ponto_do_pedido_{ponto}"]})
+    return None
+
+
 def _ler_encomendas(cursor: Any, tenant_id: str, ids: list[str]) -> dict[str, _Encomenda]:
     if not ids:
         return {}
@@ -298,6 +355,11 @@ def _das_encomendas(
     if manuais:
         cursor.execute(SQL_CONFIRMADAS_PELO_DONO, (tenant_id, manuais))
         do_dono = {str(i) for (i,) in cursor.fetchall()}
+    cancelamentos: dict[str, tuple[Any, ...]] = {}
+    canceladas = [i for i, g in grupos.items() if any(a.tipo in CANCELAMENTOS for a in g)]
+    if canceladas:
+        cursor.execute(SQL_CANCELAMENTOS, (tenant_id, canceladas))
+        cancelamentos = {str(i): tuple(resto) for i, *resto in cursor.fetchall()}
     novas = sum(any(a.tipo == ENCOMENDA_NOVA for a in g) for g in grupos.values())
     blocos: list[tuple[str, list[PorDar]]] = []
     calados: list[tuple[PorDar, str]] = []
@@ -312,7 +374,19 @@ def _das_encomendas(
         pagamentos = [a for a in grupo if a.tipo in PAGAMENTOS and a not in dele]
         caida = CAIDAS.get(encomenda.estado)
         partes: list[str] = []
-        if nova:
+        do_cancelar = [a for a in grupo if a.tipo in CANCELAMENTOS]
+        cancelamento = None
+        if do_cancelar:
+            por_pagar = any(a.tipo == CANCELADA for a in do_cancelar)
+            cancelamento = _do_cancelamento(encomenda, cancelamentos[order_id], por_pagar=por_pagar)
+        if cancelamento is None:
+            calados += [(a, MOTIVO_JA_NAO_E) for a in do_cancelar]
+            do_cancelar = []
+        if cancelamento is not None and caida:
+            # Diz tudo o que o «entrou, mas entretanto foi cancelada» dizia, e em que ponto estava.
+            partes.append(cancelamento)
+            calados += [] if nova else [(a, MOTIVO_JA_SABE) for a in dele]
+        elif nova:
             paga = bool(pagamentos or dele) or encomenda.estado not in POR_PAGAR
             partes.append(_bloco_da_encomenda(encomenda, paga=paga, curto=novas > TECTO_COM_LINHAS))
         else:
@@ -321,8 +395,11 @@ def _das_encomendas(
             partes += [_linha_do_pagamento(cursor, encomenda, a) for a in pagamentos]
             if caida:
                 partes.append(TEXTOS_AO_DONO["pagamento_de_caida"].format(porque=caida))
+        if cancelamento is not None and not caida:
+            partes.append(cancelamento)
         if partes:
-            blocos.append(("\n".join(partes), grupo if nova else pagamentos))
+            ditos = [a for a in grupo if a.tipo not in CANCELAMENTOS] if nova else pagamentos
+            blocos.append(("\n".join(partes), [*ditos, *do_cancelar]))
     return blocos, calados
 
 
@@ -427,7 +504,7 @@ def entregar(
     ]
     if not por_dar:
         return DESFECHO_DO_DONO, 0
-    if pode_esperar:
+    if pode_esperar and not any(a.tipo in CANCELAMENTOS for a in por_dar):
         espera = _espera(cursor, tenant_id, por_dar[0].criado_at, agora)
         if espera:
             raise Adiar(espera, "avisos ao dono a juntar")

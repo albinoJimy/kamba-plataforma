@@ -36,7 +36,8 @@ type Flag =
   | "KAMBA_LEMBRETE_DO_CARRINHO"
   | "KAMBA_IDENTIFICACAO_DO_CLIENTE"
   | "KAMBA_REVISAO_DA_ENCOMENDA"
-  | "COM_PREPARACAO";
+  | "COM_PREPARACAO"
+  | "COM_CANCELAMENTO";
 
 interface Textos {
   readonly titulo: string;
@@ -61,6 +62,13 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
     ajuda:
       "Quando há dinheiro de um cliente para devolver, a página «Devoluções» avisa se passar este prazo. " +
       "É só um aviso para si: nada se devolve nem se fecha sozinho.",
+  },
+  "encomendas.cancelar_paga": {
+    titulo: "Cancelar sozinho as encomendas pagas",
+    ajuda:
+      "Uma encomenda por pagar, o cliente cancela-a sempre. Numa já paga, com «Não» é a loja que aceita ou recusa cada pedido. " +
+      "Com «Sim», cancela-se logo se a preparação ainda não começou ou vai em «Em preparação», e a loja tem de devolver o dinheiro ao cliente.",
+    flags: ["COM_CANCELAMENTO"],
   },
   "lembretes.marcacao": {
     titulo: "Lembrar as marcações aos clientes",
@@ -248,6 +256,7 @@ export function corpoDasDefinicoes(
     KAMBA_REVISAO_DA_ENCOMENDA: ambiente["KAMBA_REVISAO_DA_ENCOMENDA"],
     // As flags do COM ligam-se com «1».
     COM_PREPARACAO: ambiente["COM_PREPARACAO"]?.trim() === "1" ? "ligada" : "",
+    COM_CANCELAMENTO: ambiente["COM_CANCELAMENTO"]?.trim() === "1" ? "ligada" : "",
   };
   const mostra = (d: Definicao): boolean =>
     (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");

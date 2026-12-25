@@ -158,7 +158,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: que se volta (KAM-398). Um *checkpoint* de antes le-se igual. Sem campo do estado, no nem aresta.
 #: **1.20.2:** uma mensagem do cliente sem texto (uma imagem, um documento) toma a 2 e acaba no
 #: `ask_repeat`, em vez de repetir a frase do turno anterior (KAM-481); *patch*, sem no nem aresta.
-VERSAO_DO_GRAFO: Final = "1.20.2"
+#: **1.21.0:** cancelar uma encomenda acrescenta a chave `por_cancelar` ao `cancelamento_pedido`, o
+#: aviso `PEDIDO_POR_CANCELAR` e os toques `desistir:`, `desistir:sim:` e `desistir:nao:`, que tomam a
+#: saida `pay`, e o «sim» escrito que responde a pergunta (KAM-399). So saem com a
+#: `COM_CANCELAMENTO` do COM. Um *checkpoint* de antes le-se igual. Sem nos nem arestas novos.
+VERSAO_DO_GRAFO: Final = "1.21.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -495,9 +499,11 @@ QUAL_DAS_OPCOES: Final = "QUAL_DAS_OPCOES"
 #:
 #: * `CARRINHO_LARGADO` — o «cancelar» largou um carrinho, e o turno diz tambem o que continua;
 #: * `PEDIDO_CONTINUA_REGISTADO` — ha uma encomenda por concluir, que o «cancelar» nao cancela;
+#: * `PEDIDO_POR_CANCELAR` — a mesma, quando ja se cancela por aqui (KAM-399): diz como se pede;
 #: * `CANCELAMENTO_POR_CONFIRMAR` — o COM nao respondeu, e nao se sabe se ha.
 CARRINHO_LARGADO: Final = "CARRINHO_LARGADO"
 PEDIDO_CONTINUA_REGISTADO: Final = "PEDIDO_CONTINUA_REGISTADO"
+PEDIDO_POR_CANCELAR: Final = "PEDIDO_POR_CANCELAR"
 CANCELAMENTO_POR_CONFIRMAR: Final = "CANCELAMENTO_POR_CONFIRMAR"
 
 #: KAM-461. Com a lista de remover aberta, a frase nomeia um artigo e nao diz que e para o tirar
@@ -541,6 +547,7 @@ AVISOS: Final = (
     FALHA_DE_MOMENTO,
     CARRINHO_LARGADO,
     PEDIDO_CONTINUA_REGISTADO,
+    PEDIDO_POR_CANCELAR,
     CANCELAMENTO_POR_CONFIRMAR,
     TIRAR_OU_MANTER,
     SEM_PEDIDOS_POR_CONCLUIR,

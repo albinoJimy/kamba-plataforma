@@ -42,6 +42,7 @@ from ...concierge.maquina import DECISOES_QUE_ENVIAM
 from ...estado import ENTRADA_SEM_TEXTO
 from ...saida import (
     PREFIXO_DA_FALTA,
+    PREFIXO_DE_DESISTIR,
     PREFIXO_DA_FORMA,
     PREFIXO_DA_ZONA,
     PREFIXO_DE_MAIS,
@@ -193,11 +194,12 @@ def r_intent(estado: dict[str, Any]) -> str:
             PREFIXO_DE_TENTAR,
             PREFIXO_DO_RESTO,
             PREFIXO_DE_OUTRO_MEIO,
+            PREFIXO_DE_DESISTIR,
         )
     ):
         # KAM-409: o toque diz a accao; a intencao continua a ser a do pedido. Desde o KAM-400,
         # mudar o meio de um pedido ja registado e do mesmo no; e, desde o KAM-406, escolher o que
-        # fazer com um artigo em falta.
+        # fazer com um artigo em falta. KAM-399: e cancelar a encomenda.
         return "pay"
     if (
         estado.get("degradado")

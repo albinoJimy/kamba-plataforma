@@ -45,6 +45,8 @@ export interface EncomendaAPreparar {
   readonly prepara: boolean;
   /** Há um aviso que o cliente ainda não recebeu (KAM-475): a loja pode telefonar-lhe. */
   readonly clientePorAvisar: boolean;
+  /** O cliente pediu para a cancelar, e a loja ainda não respondeu (KAM-399). */
+  readonly cancelamentoPedido: boolean;
   readonly falta: {
     readonly id: string;
     readonly pedeReembolso: boolean;
@@ -95,6 +97,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): Encom
           },
     prepara: l["prepara"] === true,
     clientePorAvisar: l["cliente_por_avisar"] === true,
+    cancelamentoPedido: (l["cancelamento_pedido"] ?? null) !== null,
     falta:
       (l["falta_id"] ?? null) === null
         ? null

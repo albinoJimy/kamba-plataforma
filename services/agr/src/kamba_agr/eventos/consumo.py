@@ -709,7 +709,7 @@ class ConsumidorDeEventos:
         """Consome o evento para **um** consumidor, sob a tranca se houver conversa."""
         if guardados.e_dos_guardados(envelope.tipo):
             return await self._dos_guardados(consumidor, envelope, entrega)
-        if handlers.DESTINATARIO_DONO in consumidor.notifica:
+        if handlers.DESTINATARIO_DONO in consumidor.notifica and handlers.interessa_ao_dono(envelope):
             # KAM-434: o aviso fica escrito antes de se tentar, e nada o perde a meio.
             try:
                 await _ate_ao_fim(
@@ -1313,7 +1313,7 @@ class ConsumidorDeEventos:
                 # KAM-343: um cancelamento que nao fala com o cliente tambem nao interrompe o colega
                 # (o do proprio dono, por exemplo), e por isso nao se guarda.
                 # KAM-434: quem tem a palavra na conversa do cliente nao cala o aviso ao dono.
-                if handlers.DESTINATARIO_DONO in consumidor.notifica:
+                if handlers.DESTINATARIO_DONO in consumidor.notifica and handlers.interessa_ao_dono(envelope):
                     avisar_o_dono(_bd)
                 return
             accoes = handlers.accoes_de(

@@ -34,7 +34,12 @@ from .arestas import (
     PESQUISA_EXPIRADA,
     QUAL_DAS_OPCOES,
 )
-from .cancelamento import com_o_aviso_do_cancelar, diz_qual_cancelar, resposta_ao_cancelar
+from .cancelamento import (
+    com_o_aviso_do_cancelar,
+    diz_qual_cancelar,
+    pergunta_do_turno,
+    resposta_ao_cancelar,
+)
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .perguntas import contar, pergunta_dos_ids
@@ -389,6 +394,11 @@ def safe_reply(deps: Dependencias):
             resposta["draft"]["botoes"], resposta["draft"]["lista"] = traduzir(
                 Pergunta("repetida", efeito=True), tuple(Opcao(**o) for o in a_repetir)
             )
+        a_cancelar = pergunta_do_turno(estado)
+        if a_cancelar is not None and texto == a_cancelar["texto"]:
+            # KAM-399. A guarda que decidiu outra coisa ficou com o texto dela, e sem estes botoes.
+            resposta["draft"]["botoes"] = a_cancelar["botoes"]
+            resposta["draft"]["lista"] = a_cancelar["lista"]
         if dos_dados is not None and texto == dos_dados[0]:
             resposta["draft"]["botoes"] = dos_dados[1]
         return resposta

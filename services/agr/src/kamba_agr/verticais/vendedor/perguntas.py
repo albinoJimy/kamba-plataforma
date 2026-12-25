@@ -138,6 +138,15 @@ _DECLARADAS: Final = (
             "nome_recusa",
             "nif_recusa",
             "por_apagar",
+            "pedido",
+            "reembolso",
+            "ja_pedido",
+            "recusa_em_verificacao",
+            "recusa_com_recebido",
+            "recusa_em_entrega",
+            "recusa_entregue",
+            "recusa_expirada",
+            "recusa_outra",
         ),
     ),
     Pergunta("menu"),
@@ -155,6 +164,18 @@ _DECLARADAS: Final = (
         textos=("qual_pagou", "um_de_cada_vez"),
     ),
     Pergunta("pedido_accoes", efeito=True),
+    # KAM-399. Escreve-as o `safe_reply` e o `payment_resume` (`cancelar_encomenda.py`).
+    Pergunta(
+        "qual_cancelar",
+        LISTA,
+        "cada linha leva o estado e o total, que um botão não mostra",
+        textos=("qual_cancelar", "qual_tambem", "aviso_por_cancelar"),
+    ),
+    Pergunta(
+        "cancelar_a_encomenda",
+        efeito=True,
+        textos=("confirmar", "confirmar_paga", "continua_outro", "cancelar_por_confirmar"),
+    ),
     # KAM-403. Tambem a escreve o aviso do pagamento que nao fechou (`eventos/handlers.py`).
     Pergunta("pagamento_por_concluir", efeito=True),
     # KAM-398. Tambem a escreve o aviso de que o pedido expirou (`eventos/handlers.py`).
@@ -281,6 +302,9 @@ _DO_ID: Final = {
     "resto:": "pagamento_por_concluir",
     "outro:": "pagamento_por_concluir",
     "falta:": "artigo_em_falta",
+    "desistir:": "qual_cancelar",
+    "desistir:sim:": "cancelar_a_encomenda",
+    "desistir:nao:": "cancelar_a_encomenda",
 }
 
 #: O que aconteceu a uma pergunta. «Sem resposta» e a diferenca entre as apresentadas e as

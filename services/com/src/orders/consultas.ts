@@ -571,7 +571,10 @@ export const clientePorAvisar = (o: string): string => `(NOT (${o}.estado IN ('e
                    OR (h.estado = 'por_avisar' AND h.mudado_at > now() - make_interval(days => ${DIAS_POR_AVISAR})))
               AND (h.tipo <> 'order.exception' OR EXISTS (
                     SELECT 1 FROM platform.order_missing_items m
-                     WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL))))`;
+                     WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL)
+                   OR EXISTS (
+                    SELECT 1 FROM platform.order_cancel_requests c
+                     WHERE c.tenant_id = h.tenant_id AND c.order_id = h.order_id AND c.decidido_at <= h.criado_at))))`;
 
 /** O pedido do cliente para cancelar uma encomenda paga, à espera da loja (KAM-399). `null` se não há. */
 export const cancelamentoPedido = (o: string): string => `(SELECT r.id FROM platform.order_cancel_requests r

@@ -50,6 +50,8 @@ export interface EncomendaAPreparar {
   readonly prepara: boolean;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
   readonly clientePorAvisar: boolean;
+  /** O cliente pediu para a cancelar, e a loja ainda não respondeu (KAM-399). */
+  readonly cancelamentoPedido?: boolean;
   readonly falta: {
     readonly id: string;
     readonly pedeReembolso: boolean;
@@ -116,9 +118,13 @@ export const TEXTOS_DAS_RECUSAS: Readonly<Record<string, string>> = {
 /** Porque uma encomenda que a loja já preparava parou. As outras chaves são de encomendas por pagar. */
 const PARADAS: Readonly<Record<string, string>> = {
   expirada: "O prazo para pagar acabou, e a encomenda expirou.",
-  cancelada: "A encomenda foi cancelada.",
+  cancelada: "A encomenda foi cancelada. Reponha os artigos que já tinha separado.",
 };
 const MUDOU_DE_MEIO = "O cliente deixou de pagar em dinheiro, e o pagamento ainda não chegou. A preparação continua quando chegar.";
+
+/** Quem decide é a página da encomenda, que tem os botões. */
+const CANCELAMENTO_POR_DECIDIR =
+  '<p class="aviso">O cliente pediu para cancelar esta encomenda. Abra-a e responda antes de continuar.</p>';
 
 /** O aviso ao cliente nem sempre sai, e a loja não pode contar com ele. */
 const QUANDO_SE_AVISA =
@@ -249,7 +255,7 @@ function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
   const semEle = e.semEle.length === 0 ? "" : `<p>Segue sem: ${escapar(linhasEmTexto(e.semEle))}.</p>`;
   return `<div class="cartao"><h3>Encomenda <a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}">${escapar(e.numeroPublico)}</a></h3>
 <p>Preparação: <strong>${escapar(estado)}</strong>${pagamento === "" ? "" : `<br>Pagamento: <strong>${pagamento}</strong>`}<br>${e.entregaModo === "entrega" ? "Para entregar" : "Para levantar na loja"}, pedida a ${quando(e.criadoAt)}</p>
-${e.clientePorAvisar ? AVISO_POR_DAR : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
+${e.clientePorAvisar ? AVISO_POR_DAR : ""}${e.cancelamentoPedido === true ? CANCELAMENTO_POR_DECIDIR : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
 }
 
 export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string {

@@ -65,6 +65,8 @@ SUFIXO_DOS_GUARDADOS = "_avisos_guardados.py"
 SUFIXO_DOS_AVISOS_AO_DONO = "_avisos_ao_dono.py"
 #: E a do pagamento que nao se concluiu (KAM-403).
 SUFIXO_DOS_INCOMPLETOS = "_pagamentos_incompletos.py"
+#: E a do cancelamento, que sobe o `order.exception` a `v4` (KAM-399).
+SUFIXO_DO_CANCELAMENTO_DA_ENCOMENDA = "_cancelamento_da_encomenda.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
@@ -77,6 +79,7 @@ def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
         SUFIXO_DOS_GUARDADOS,
         SUFIXO_DOS_AVISOS_AO_DONO,
         SUFIXO_DOS_INCOMPLETOS,
+        SUFIXO_DO_CANCELAMENTO_DA_ENCOMENDA,
     ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))

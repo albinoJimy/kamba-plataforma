@@ -30,6 +30,7 @@ from .apoio import (
 )
 from .arestas import INTENCOES
 from .cancelamento import avisos_do_cancelar, diz_qual_cancelar, ler_o_que_continua, nada_a_cancelar
+from .cancelar_encomenda import resposta_escrita
 from .escolha import (
     _pergunta_da_quantidade,
     _ultima_oferta_valida,
@@ -129,6 +130,13 @@ def classify(deps: Dependencias):
         if dos_dados is not None:
             contar(deps, estado, pergunta_do_id(botao) if botao else None, "toque")
             return dos_dados
+        # KAM-399. «sim» a «Quer cancelar o pedido …?» vale pelo toque. So as regras o leem.
+        escrito = None if botao else resposta_escrita(estado)
+        if escrito is not None:
+            contar(deps, estado, pergunta_do_id(escrito), "escrito")
+            return fechar_a_pergunta(
+                estado, {"intent": "encomenda", "botao": escrito, "input_kind": "interactive"}
+            )
         if deps.tradutor and botao:
             contar(deps, estado, pergunta_do_id(botao), "toque")
             actual = _artigo_a_vista_de_uma_quantidade_antiga(deps, estado, botao)

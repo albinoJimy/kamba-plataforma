@@ -69,6 +69,7 @@ from ....saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_COMPRAR,
+    PREFIXO_DE_DESISTIR,
     PREFIXO_DE_DETALHES,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
@@ -136,6 +137,7 @@ INTENCAO_DO_PREFIXO: Final = {
     PREFIXO_DA_FORMA: "encomenda",  # KAM-400, tambem para o no de pagar
     PREFIXO_DE_REFAZER: "comprar",  # KAM-398: o pedido que expirou volta como carrinho
     PREFIXO_DA_FALTA: "encomenda",  # KAM-406, para o mesmo no
+    PREFIXO_DE_DESISTIR: "encomenda",  # KAM-399, para o mesmo no: escolher, confirmar ou manter
 }
 
 #: O `numero_publico` num id: o alfabeto do `numero_do_pedido` (`apoio.py`).
@@ -178,6 +180,8 @@ def opcao_seleccionada(botao: str) -> tuple[str, str] | None:
             return None
         if prefixo == PREFIXO_DA_FALTA:
             return (prefixo, valor) if _FALTA_DO_ID.fullmatch(valor) else None
+        if prefixo == PREFIXO_DE_DESISTIR:
+            return (prefixo, valor) if re.fullmatch(rf"(?:sim:|nao:)?{_NUMERO_DO_ID.pattern}", valor) else None
         if prefixo == PREFIXO_DE_REFAZER or INTENCAO_DO_PREFIXO[prefixo] == "encomenda":
             # `forma:{meio}:{numero}` escolhe, e `forma:{numero}` pergunta.
             com_meio = meio_e_referencia(prefixo, botao) if prefixo == PREFIXO_DA_FORMA else None
