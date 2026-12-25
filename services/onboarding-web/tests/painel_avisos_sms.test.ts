@@ -164,6 +164,9 @@ test("no lote: sem a flag cala-se; em produção, ou sem uma chave, fica desliga
   for (const falta of ["KAMBA_SECRET_KEK_CONTACTO_DONO", "KAMBA_SECRET_PEPPER_SMS_DESTINO"]) {
     assert.deepEqual(await montarSms("staging", { ...CHAVES, [falta]: "" }), { ligado: false, ditos: ["sms_ao_dono_sem_chave"] });
   }
+  // A Kassala escolhida sem a chave dela corre com o falso; um nome desconhecido desliga.
+  assert.deepEqual(await montarSms("staging", { ...CHAVES, KAMBA_SMS_PROVIDER: "kassala" }), { ligado: true, ditos: ["sms_so_o_falso"] });
+  assert.deepEqual(await montarSms("staging", { ...CHAVES, KAMBA_SMS_PROVIDER: "outro" }), { ligado: false, ditos: ["sms_ao_dono_sem_fornecedor"] });
 });
 
 test("a base em baixo diz-se no registo, e não derruba o lote", async () => {

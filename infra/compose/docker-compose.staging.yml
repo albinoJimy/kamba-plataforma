@@ -1313,6 +1313,11 @@ services:
       KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR: ${KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR:-}
       KAMBA_SECRET_PEPPER_SMS_DESTINO: ${KAMBA_SECRET_PEPPER_SMS_DESTINO:?o cofre entrega o pepper do destino do SMS}
       KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR: ${KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR:-}
+      # KAM-483: a Kassala. So manda um SMS a serio aos numeros da lista; sem a chave ou sem a lista, o falso.
+      KAMBA_SMS_PROVIDER: kassala
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
+      KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
       # KAM-223: a conversa do dono com o Assistente. **Opcional**, como a troca:
       # so monta com o painel, com esta cadeia (`kamba_app`) e com o AGR, e entao
       # a credencial do painel passa a obrigatoria no arranque.
@@ -1409,13 +1414,18 @@ services:
       # depois da ultima mensagem do cliente (menos a do «PARAR»). Ligada em *staging*; em
       # producao espera pela medicao daqui (G3 do ticket).
       KAMBA_PAUSA_COM_PRAZO: ligada
-      # KAM-483: o SMS ao dono, com o fornecedor falso. Sem uma das duas chaves fica desligado, e o
+      # KAM-483: o SMS ao dono. Sem uma das duas chaves fica desligado, e o
       # registo di-lo; o resto do lote corre.
       KAMBA_AVISOS_POR_SMS: ligada
       KAMBA_SECRET_KEK_CONTACTO_DONO: ${KAMBA_SECRET_KEK_CONTACTO_DONO:-}
       KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR:-}
       KAMBA_SECRET_PEPPER_SMS_DESTINO: ${KAMBA_SECRET_PEPPER_SMS_DESTINO:-}
       KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR: ${KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR:-}
+      # KAM-483: a Kassala. So manda um SMS a serio aos numeros da lista; sem a chave ou sem a lista, o falso.
+      KAMBA_SMS_PROVIDER: kassala
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
+      KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
       # `kamba_batch` (a fila atravessa tenants, e as varreduras de T&S) e
       # `kamba_app` (a decisao humana de screening, dentro do `comTenant` do
       # tenant do caso, e o consumidor de T&S, KAM-200).

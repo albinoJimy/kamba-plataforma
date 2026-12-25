@@ -21,9 +21,9 @@
  *
  * A **credencial** tem anel porque uma rotação de credencial sem janela é um
  * corte de serviço: durante a troca, o agregador pode já ter a nova e nós ainda
- * a antiga, ou o contrário. Quem envia tenta a actual e, no `PROVIDER_DOWN` ou
- * no 401, a anterior — e isso é do adaptador, que sabe o que o agregador
- * devolve.
+ * a antiga, ou o contrário. Quem envia tenta a actual e, **só no 401**, a
+ * anterior: num `PROVIDER_DOWN` o SMS pode ter saído, e a segunda tentativa
+ * mandava dois. Isso é do adaptador, que sabe o que o agregador devolve.
  *
  * O **segredo do recibo** tem anel pela razão que o KAM-013 escreveu para a
  * Meta: durante uma rotação chegam corpos assinados com o segredo antigo, e

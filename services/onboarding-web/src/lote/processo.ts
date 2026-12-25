@@ -98,7 +98,7 @@
  * (decisão do fundador de 2026-11-20), e o lote corre como `kamba_batch`. O duplo `FakeSmsProvider` não entra aqui — um
  * aviso «enviado» para lado nenhum resolvia o efeito e o dono nunca sabia.
  * O SMS do KAM-483 também sai daqui e não muda isto: o número é o que o dono deu para esse fim, com
- * a chave dele, e em produção não há fornecedor.
+ * a chave dele, e em produção não há envio.
  * O `AvisoSemVia` levanta `AvisoSemDestinoError`: a fase e o screening aplicam-se
  * (vêm antes), o efeito fica por reaplicar, e o ciclo di-lo em cada volta.
  */
@@ -214,7 +214,7 @@ import {
   type OpcoesDaVolta,
 } from "@kamba/core-ts/avisos";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
-import { anelDoPepper as anelDoPepperDoSms, FakeSmsProvider } from "@kamba/core-ts/sms";
+import { anelDoPepper as anelDoPepperDoSms, fornecedorDeSms } from "@kamba/core-ts/sms";
 import { MaquinaDeModos, prazoDaPausaLigado, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
 import { filaDoGuia } from "@kamba/core-ts/revisao";
 import { Hono } from "hono";
@@ -1225,9 +1225,9 @@ export async function voltaDasPassagensDoLote(
 /**
  * O que a volta do SMS ao dono precisa (KAM-483), ou `null` com ela desligada.
  *
- * **Em `prod` não há fornecedor**: escolhê-lo, contratá-lo e ligá-lo é do fundador. Ligar a flag lá
- * não manda nada, e o registo di-lo. O falso não entra em `prod`, porque um SMS «enviado» para lado
- * nenhum dava o dono como avisado. O mesmo sem as chaves: o resto do lote corre.
+ * **Em `prod` não há envio**: o fornecedor está contratado, e ligá-lo lá é ordem do fundador. Ligar a
+ * flag lá não manda nada, e o registo di-lo. O falso não entra em `prod`, porque um SMS «enviado» para
+ * lado nenhum dava o dono como avisado. O mesmo sem as chaves: o resto do lote corre.
  */
 export async function smsAoDono(o: {
   readonly lote: ConjuntoDoLote;
@@ -1244,13 +1244,21 @@ export async function smsAoDono(o: {
   };
   if (o.ambiente === "prod") return desligado("sms_ao_dono_sem_fornecedor");
   const cofre = new EnvSecretProvider({ ambiente: o.ambiente, env: o.env as NodeJS.ProcessEnv });
+  let chaves: Pick<OpcoesDaVolta, "cifra" | "pepper">;
   try {
     const cifra = cifraDoContacto(cofre);
     await cifra.conferir();
     const [pepper] = await anelDoPepperDoSms(cofre);
-    return { lote: o.lote, app: o.app, sms: new FakeSmsProvider(), cifra, pepper, metricas: o.metricas };
+    chaves = { cifra, pepper };
   } catch {
     return desligado("sms_ao_dono_sem_chave");
+  }
+  const alerta = (motivo: string): void => o.log.error({ outcome: motivo, error_code: motivo });
+  try {
+    const sms = await fornecedorDeSms({ ambiente: o.ambiente, env: o.env, cofre, pepper: chaves.pepper, alerta });
+    return { lote: o.lote, app: o.app, sms, ...chaves, metricas: o.metricas };
+  } catch {
+    return desligado("sms_ao_dono_sem_fornecedor");
   }
 }
 

@@ -123,6 +123,10 @@ class TestArranque(unittest.TestCase):
             self.assertEqual(ambiente.get("KAMBA_AVISOS_POR_SMS"), "ligada", nome)
             self.assertIn("KAMBA_SECRET_KEK_CONTACTO_DONO", ambiente, nome)
             self.assertIn("KAMBA_SECRET_PEPPER_SMS_DESTINO", ambiente, nome)
+            # A Kassala: sem a lista dos autorizados, um numero inventado podia receber um SMS a serio.
+            self.assertEqual(ambiente.get("KAMBA_SMS_PROVIDER"), "kassala", nome)
+            self.assertIn("KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL", ambiente, nome)
+            self.assertIn("KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS", ambiente, nome)
 
     def test_a_flag_da_ficha_do_produto_e_a_mesma_em_quem_a_le(self):
         """KAM-388: o AGR sem o COM le uma rota que nao existe, e nunca mostra «Ver detalhes»."""

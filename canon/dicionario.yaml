@@ -30352,6 +30352,68 @@ entradas:
       - "lote"
     variantes_literais: []
   - seccao: "3.120"
+    conceito: "Fornecedor do SMS"
+    canonico: "KAMBA_SMS_PROVIDER = kassala"
+    literais:
+      - "KAMBA_SMS_PROVIDER"
+      - "kassala"
+    nomes:
+      - "KAMBA_SMS_PROVIDER"
+      - "kassala"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+      - "lote"
+      - "staging"
+      - "prod"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Chave da Kassala"
+    canonico: "sms_agregador_credencial (KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL)"
+    literais:
+      - "sms_agregador_credencial"
+      - "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
+    nomes:
+      - "sms_agregador_credencial"
+      - "KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Números a que se manda a sério"
+    canonico: "sms_destinos_autorizados (KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS)"
+    literais:
+      - "sms_destinos_autorizados"
+      - "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+    nomes:
+      - "sms_destinos_autorizados"
+      - "KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+    nomes_nota:
+      - "staging"
+    variantes_literais: []
+  - seccao: "3.120"
+    conceito: "Alertas do fornecedor"
+    canonico: "sms_chave_recusada, sms_sem_saldo, sms_recusado, sms_sem_ligacao, sms_incerto, sms_so_o_falso, sms_lista_invalida"
+    literais:
+      - "sms_chave_recusada"
+      - "sms_sem_saldo"
+      - "sms_recusado"
+      - "sms_sem_ligacao"
+      - "sms_incerto"
+      - "sms_so_o_falso"
+      - "sms_lista_invalida"
+    nomes:
+      - "sms_chave_recusada"
+      - "sms_sem_saldo"
+      - "sms_recusado"
+      - "sms_sem_ligacao"
+      - "sms_incerto"
+      - "sms_so_o_falso"
+      - "sms_lista_invalida"
+    nomes_nota:
+      - "outcome"
+      - "sms_incerto"
+    variantes_literais: []
+  - seccao: "3.120"
     conceito: "Rotas do número no painel"
     canonico: "GET /painel/avisos, POST /painel/avisos, POST /painel/avisos/confirmar, POST /painel/avisos/retirar"
     literais: []

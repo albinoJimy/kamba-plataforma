@@ -5050,6 +5050,8 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-lote` | `KAMBA_AVISOS_POR_SMS` | Interruptor do KAM-483, que `prod` não liga; em `prod` não há fornecedor | — |
 | `onboarding-lote` | `KAMBA_SECRET_KEK_CONTACTO_DONO` | Idem: só se lê com a `KAMBA_AVISOS_POR_SMS` | — |
 | `onboarding-lote` | `KAMBA_SECRET_PEPPER_SMS_DESTINO` | Idem | — |
+| `onboarding-web` | `KAMBA_SMS_PROVIDER` | O fornecedor de SMS (KAM-483), que `prod` não liga; vazio é o falso | — |
+| `onboarding-lote` | `KAMBA_SMS_PROVIDER` | Idem | — |
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_ZONAS_DE_ENTREGA` | Bandeira do KAM-396, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_PONTOS_DE_LEVANTAMENTO` | Bandeira do KAM-397, a mesma do `com`: liga-se nos dois | — |

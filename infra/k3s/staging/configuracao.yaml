@@ -52,6 +52,10 @@ terceiros:
   - KAMBA_SECRET_CHATWOOT_USER_TOKEN__00000000_0000_4000_8000_000000276001
   # KAM-333: o Chatwoot gera-o e ignora o que se lhe mande; escreve-o o `atendimento`, lido da API da conta.
   - KAMBA_SECRET_CHATWOOT_BOT_SECRET__00000000_0000_4000_8000_000000276001
+  # KAM-483: a chave da Kassala, e os números, separados por vírgulas, que recebem um SMS a sério. São telefones de
+  #   pessoas, e por isso entram pelo cofre. Sem os dois, o fornecedor é o falso.
+  - KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL
+  - KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS
 gerados:
   - KAMBA_LOJA_PROXYPAY_WEBHOOK
   # KAM-483: cifra o número do dono para SMS. Opcional nos dois serviços, e por isso o nó gera-o por estar aqui.

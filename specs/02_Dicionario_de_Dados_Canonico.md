@@ -6189,7 +6189,7 @@ o contacto é o `onboarding-web`; quem manda o SMS é o `onboarding-lote`.
 
 | Conceito | Nome canónico | Substitui | Notas |
 |---|---|---|---|
-| Interruptor do SMS ao dono | `KAMBA_AVISOS_POR_SMS` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`, **sempre nos dois**; **desligado por omissão**. Em `prod`, ligado, o lote recusa e regista `sms_ao_dono_sem_fornecedor`: não há fornecedor escolhido |
+| Interruptor do SMS ao dono | `KAMBA_AVISOS_POR_SMS` | — | *proposta*. Só `ligada` o liga, no `onboarding-web` e no `onboarding-lote`, **sempre nos dois**; **desligado por omissão**. Em `prod`, ligado, o lote recusa e regista `sms_ao_dono_sem_fornecedor`: o envio lá é ordem do fundador |
 | Número do dono para SMS | `owner_contacts` com `canal` = `sms` | — | *proposta*. O dono escreve-o no painel e confirma-o com o código do registo. Cifrado com a `kek_contacto_dono`, e não com a do telefone do registo |
 | Número retirado | `owner_contacts.endereco_enc` nulo | — | *proposta*. Só com `canal` = `sms`, e então nada nele está provado (`owner_contacts_retirado_ck`). A linha fica, o número não |
 | Tentativas do código | `owner_contacts.confirmacao_tentativas` | — | *proposta*. Não desce de zero. O tecto é o do código do registo |
@@ -6199,10 +6199,14 @@ o contacto é o `onboarding-web`; quem manda o SMS é o `onboarding-lote`.
 | Tectos | **1** por hora e **3** em 24 h, por loja | — | *proposta*, por calibrar com o preço do fornecedor. Espera-se **10** minutos por mais avisos antes de contar |
 | Modelo do SMS | `avisos_por_dar`, com o parâmetro `por_ver` | — | *proposta*. Duas contagens e mais nada: nem nome, nem valor, nem número de pedido |
 | Métrica | `owner_sms_total`, com `desfecho` ∈ {`enviado`, `recusado`, `indisponivel`, `incerto`, `falhou`} | — | *proposta*. No `onboarding-lote`, sem a loja |
+| Fornecedor do SMS | `KAMBA_SMS_PROVIDER` = `kassala` | — | *proposta*. A Kassala, da SudoMakes, contratada pelo fundador a 2026-12-25. Vazio é o falso. No `onboarding-web` (o código) e no `onboarding-lote` (o aviso), só em `staging`; em `prod` a escolha recusa sempre |
+| Chave da Kassala | `sms_agregador_credencial` (`KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL`) | — | O segredo do KAM-116. É a chave «sem restrição», e vai no corpo do pedido |
+| Números a que se manda a sério | `sms_destinos_autorizados` (`KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS`) | — | *proposta*. Separados por vírgulas, com ou sem o indicativo. Quem não está na lista recebe do falso, porque o fornecedor não tem ambiente de teste e os números de `staging` são inventados |
+| Alertas do fornecedor | `sms_chave_recusada`, `sms_sem_saldo`, `sms_recusado`, `sms_sem_ligacao`, `sms_incerto`, `sms_so_o_falso`, `sms_lista_invalida` | — | *proposta*. O `outcome` da linha de registo. Só `sms_incerto` pode ter saído, e não se repete |
 | Rotas do número no painel | `GET /painel/avisos`, `POST /painel/avisos`, `POST /painel/avisos/confirmar`, `POST /painel/avisos/retirar` | — | *proposta*. O tenant é o da sessão. O número só volta mascarado |
 
-**O que esta emenda não decide.** O fornecedor, o contrato, o preço e a ligação em `prod` são do fundador, e o texto do SMS espera pela
-aprovação dele. O correio electrónico fica para depois: não há endereço do dono guardado.
+**O que esta emenda não decide.** A ligação em `prod` é do fundador, e o texto do SMS espera pela aprovação dele. O fornecedor não dá relatório de
+entrega nem reconhece uma repetição, e onde guarda os dados é NÃO VERIFICADO. O correio electrónico fica para depois: não há endereço do dono guardado.
 
 ## 4. Itens que continuam por decidir
 
@@ -6459,4 +6463,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.233 | Dezembro 2026 | **Emenda (*proposta*), KAM-388: a ficha do produto e os botões do artigo escolhido.** §3.114 nova: as quatro colunas da ficha na `offer_terms`, as rotas `/internal/product-details` e `/internal/save-product-details`, a rota do painel, os botões `art:comprar:`, `art:detalhes:` e `art:outro`, e as flags `COM_FICHA_DO_PRODUTO` e `KAMBA_FICHA_DO_PRODUTO`, desligadas por omissão. §3.35: os mesmos ids, e a versão 1.20.0 do grafo do Vendedor. §3.39: quarenta e quatro rotas internas. §3.56: um valor de `rota`. O manifesto do pacote do titular passa à 1.10.0. DDL na revisão `0125`. | Equipa KAMBÁ (redigido por agente) |
 | 1.234 | Dezembro 2026 | **Emenda (*proposta*), KAM-398: o nome do cliente no resumo final e no «Alterar».** §3.107: o toque `cart:nome:{cart_id}`, a `MARCA_DO_NOME` e o `MAXIMO_DO_NOME_ENVIADO`. §3.35: o mesmo id e a versão 1.20.1 do grafo do Vendedor. Sem DDL. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
 | 1.235 | Dezembro 2026 | **Emenda (*proposta*), KAM-434: os avisos ao dono da loja.** §3.115 nova: a flag `KAMBA_AVISOS_AO_DONO`, desligada por omissão, as linhas `dono` da `platform.held_notices`, com seis motivos novos, os cinco minutos em que os avisos se juntam e o resultado `dono_pendente`. O `stock.low` sai também por uma venda. DDL na revisão `0126`: um índice, a lista dos motivos e a subscrição do `order.created`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
-| 1.242 | Dezembro 2026 | **Emenda (*proposta*), KAM-483: o SMS ao dono.** §3.120 nova: a flag `KAMBA_AVISOS_POR_SMS`, desligada por omissão, o número do dono com `canal` = `sms`, o gatilho `avisos_por_dar`, os tectos, as horas de silêncio, a métrica `owner_sms_total` e as quatro rotas do painel. §3.23: os três domínios e a coluna `confirmacao_tentativas`. DDL na revisão `0131`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.242 | Dezembro 2026 | **Emenda (*proposta*), KAM-483: o SMS ao dono.** §3.120 nova: a flag `KAMBA_AVISOS_POR_SMS`, desligada por omissão, o número do dono com `canal` = `sms`, o gatilho `avisos_por_dar`, os tectos, as horas de silêncio, a métrica `owner_sms_total`, as quatro rotas do painel e o fornecedor, a Kassala, só para números autorizados. §3.23: os três domínios e a coluna `confirmacao_tentativas`. DDL na revisão `0131`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

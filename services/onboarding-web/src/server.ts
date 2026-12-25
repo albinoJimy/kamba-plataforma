@@ -36,10 +36,10 @@
  * configurado e sem a rota interna, o arranque recusa (`LoteEmFaltaEmProducaoError`).
  *
  * **E o arranque em `prod` continua a recusar**, agora por outra razão
- * (`SmsFalsoEmProducaoError`): o SMS do OTP é o `FakeSmsProvider` em todos os
- * ambientes, porque não há adaptador de agregador real. Os repositórios já não
- * são o motivo; o fornecedor de SMS é. Fica assim até ao agregador (KAM-116),
- * por decisão da coordenação de 2026-11-22 (C1, no bloco do KAM-236).
+ * (`SmsFalsoEmProducaoError`): o envio de SMS em `prod` está desligado. O
+ * fornecedor está contratado e tem adaptador (KAM-483), e ligá-lo lá é ordem do
+ * fundador. A recusa vem da decisão da coordenação de 2026-11-22 (C1, no bloco
+ * do KAM-236).
  *
  * Em `dev` e `staging` sem a ligação, arranca sobre memória, e é o que torna o
  * fluxo exercitável ponta a ponta com o `FakeSmsProvider` (critério 8 do
@@ -113,6 +113,7 @@ import {
 } from "@kamba/core-ts/storage";
 import {
   FakeSmsProvider,
+  fornecedorDeSms,
   REF_PEPPER as REF_PEPPER_DO_SMS,
   anelDoPepper as anelDoPepperDoSms,
 } from "@kamba/core-ts/sms";
@@ -269,21 +270,20 @@ const LIGACOES_DA_INSCRICAO = 6;
 const LIGACOES_DA_IDEMPOTENCIA = 4;
 
 /**
- * Levantado em `prod` enquanto o SMS for o `FakeSmsProvider` (KAM-236, achado 1
- * da revisão adversarial). **Não há adaptador de agregador real** (KAM-116: «não
- * há agregador escolhido»), e o `../../packages/core-ts/src/sms/fake.ts` promete
+ * Levantado em `prod` enquanto o SMS lá estiver desligado (KAM-236, achado 1 da
+ * revisão adversarial; KAM-483). O `../../packages/core-ts/src/sms/fake.ts` promete
  * que o falso nunca corre em `prod`. Com o registo na base, `prod` arrancava:
  * o `Otp.enviar` dizia «enviado», nenhum SMS saía, os códigos ficavam em claro
  * na memória do processo e cada caso parava em `otp_pendente`. Falha fechado até
- * haver um fornecedor real ligado aqui.
+ * haver ordem de ligar o fornecedor aqui.
  */
 export class SmsFalsoEmProducaoError extends Error {
   override readonly name = "SmsFalsoEmProducaoError";
 
   constructor() {
     super(
-      "o onboarding-web nao arranca em prod com o FakeSmsProvider: nao ha adaptador de " +
-        "agregador de SMS real, e o OTP do registo e da reentrada nao chegava a ninguem",
+      "o onboarding-web nao arranca em prod com o FakeSmsProvider: o envio de SMS esta " +
+        "desligado em prod ate ordem do fundador, e o OTP do registo e da reentrada nao chegava a ninguem",
     );
   }
 }
@@ -341,7 +341,7 @@ if (env === "prod" && !NA_BASE) throw new BaseEmFaltaEmProducaoError();
 if (GUIA_PELO_LOTE && !NA_BASE) {
   throw new Error(`a ${VARIAVEL_DO_LOTE} pede a ${VARIAVEL_DA_APP}: o estado do guia vive na base`);
 }
-// O SMS é o falso em qualquer ambiente (ver o erro): em `prod`, recusa.
+// O SMS está desligado em `prod` (ver o erro).
 if (env === "prod") throw new SmsFalsoEmProducaoError();
 
 /** O STO é obrigatório fora de `dev` (KAM-243). Ver `SEGREDOS_DO_STO`. */
@@ -450,11 +450,20 @@ const revogacoes: Revogacoes =
   poolDaInscricao === null ? new RevogacoesEmMemoria() : new RevogacoesNaBase(poolDaInscricao);
 log.info({ outcome: NA_BASE ? "registo_na_base" : "registo_em_memoria" });
 const antiabuso = new AntiAbuso({ contadores, chave: pepper });
-// O `FakeSmsProvider` é o que `staging` usa, por decisão do critério 8 do
-// KAM-116: **não há agregador escolhido** e escrever um adaptador para um
-// agregador hipotético era inventar a API dele.
-const provedorDoOtp = new OtpPorSmsLocal({ sms: new FakeSmsProvider(), pepperDoDestino });
 const alertaDoOtp = (motivo: string): void => log.error({ outcome: motivo, error_code: motivo });
+// O falso, a não ser para os números autorizados de `staging` com a chave da Kassala (KAM-483).
+// Uma configuração errada do SMS não derruba o painel: fica o falso. Em `prod` não se chega aqui.
+const sms = await fornecedorDeSms({
+  ambiente: env,
+  env: process.env,
+  cofre: provider,
+  pepper: pepperDoDestino,
+  alerta: alertaDoOtp,
+}).catch(() => {
+  alertaDoOtp("sms_so_o_falso");
+  return new FakeSmsProvider();
+});
+const provedorDoOtp = new OtpPorSmsLocal({ sms, pepperDoDestino });
 const otp = new Otp({
   repositorio: repositorioDoOtp,
   contadores,
