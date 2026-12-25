@@ -1190,6 +1190,21 @@ def _pedido_da_segunda_pessoa(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _confirmacoes_paradas(cursor, tenant_id: str, canario: str) -> None:
+    """Uma suspensao **ja levantada** (KAM-495): com uma viva a descida da revisao recusa-se.
+
+    O canario vai no `operador`, como o seu SHA-256: o motivo recusa nove algarismos seguidos.
+    """
+    cursor.execute(
+        "INSERT INTO platform.payment_confirmation_suspensions "
+        "(tenant_id, motivo, operador, aprovado_por, aprovado_motivo, aprovado_prova, aprovado_at, "
+        " levantado_por, levantado_motivo, levantado_prova, levantado_at) "
+        "VALUES (%s, 'ensaio', encode(sha256(convert_to(%s, 'UTF8')), 'hex'), 'ana', 'ensaio', "
+        " 'presencial', now(), 'rui', 'ensaio', 'chamada', now())",
+        (tenant_id, canario),
+    )
+
+
 def _definicao_da_loja(cursor, tenant_id: str, canario: str) -> None:
     """Uma definicao da loja (KAM-425). O canario vai no `actor_id`.
 
@@ -2221,6 +2236,12 @@ RECEITAS: dict[tuple[str, str], Receita] = {
         _pedido_da_segunda_pessoa, "codigo_resumo", None, None,
         papel="identity", semeador="admin", guardado=_resumo_hex, escrita_do_papel=False,
     ),
+    # KAM-495: as confirmacoes paradas. O `kamba_app` nao as le nem escreve: pergunta por funcao, que o
+    # `tests_pagamentos/test_suspensao_das_confirmacoes.py` mede entre lojas.
+    ("platform", "payment_confirmation_suspensions"): Receita(
+        _confirmacoes_paradas, "operador", None, None,
+        semeador="admin", guardado=_resumo_hex, leitura_do_papel=False, escrita_do_papel=False,
+    ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
     ("platform", "agent_messages"): Receita(
@@ -2887,6 +2908,8 @@ ORDEM = (
     ("platform", "saved_carts"),
     # KAM-433: o pedido aponta o contacto; ninguem o aponta.
     ("platform", "payment_confirmer_requests"),
+    # KAM-495: a suspensao aponta o contacto; ninguem a aponta.
+    ("platform", "payment_confirmation_suspensions"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o
     # contacto, pelo que vem depois deles; ninguem as aponta.
     ("platform", "agent_messages"),

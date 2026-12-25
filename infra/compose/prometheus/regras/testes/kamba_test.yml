@@ -801,6 +801,51 @@ tests:
               resumo: "Ninguem esta a ler os pagamentos retidos; um parado nao dava alerta."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
 
+  # KAM-495.
+  - interval: 1m
+    name: "confirmacoes_suspensas_por_decidir: passa um dia, TEM de disparar, e cala-se dez minutos depois de levantada"
+    input_series:
+      - series: 'manual_confirmacoes_suspensas_age_seconds{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '86280+60x4 0x30'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: confirmacoes_suspensas_por_decidir
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: confirmacoes_suspensas_por_decidir
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: pay
+            exp_annotations:
+              resumo: "As confirmacoes de pagamento de uma loja estao suspensas ha mais de um dia."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+      - eval_time: 20m
+        alertname: confirmacoes_suspensas_por_decidir
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: confirmacoes_suspensas_por_ler
+        exp_alerts: []
+
+  - interval: 1m
+    name: "confirmacoes_suspensas_por_ler: sem serie, TEM de disparar"
+    input_series:
+      - series: 'up{job="onboarding-lote",instance="onboarding-lote:3014"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: confirmacoes_suspensas_por_ler
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: confirmacoes_suspensas_por_ler
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: pay
+            exp_annotations:
+              resumo: "Ninguem esta a ler as suspensoes de confirmacoes; uma esquecida nao dava alerta."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+
   - interval: 1m
     name: "fila_de_mortos_por_ler: sem serie, TEM de disparar"
     input_series:

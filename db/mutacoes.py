@@ -457,6 +457,8 @@ SAIDA_NO_COM = "services/com/src/saida"
 SAIDA_NO_AGR = "services/agr/src/kamba_agr/tls/saida_da_encomenda.py"
 CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
+#: KAM-495: as confirmacoes que a KAMBA parou.
+REV_PARADAS = _revisao_por_glob("*_parar_confirmacoes.py")
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-410: o painel do dia, e o pagamento confirmado no painel.
@@ -10178,6 +10180,71 @@ export const MOVER_MORADAS =""",
      "WHERE k.merged_into IS NOT NULL AND c.passos < 8)",
      "WHERE k.merged_into IS NOT NULL AND c.passos < 0)",
      "tests_pagamentos"),
+    # ------------------------------ KAM-495 (parar as confirmacoes de uma loja)
+    #
+    # Uma por porta, pelos `a_porta_recusa` de `TestNinguemConfirma`.
+    ("paradas: a transferencia confirma-se", REV_PARADAS,
+     """    "IF v_charge.estado = 'pendente_confirmacao'\\n"\n""",
+     """    "IF false\\n"\n""",
+     "tests_pagamentos"),
+    ("paradas: o numerario confirma-se", REV_PARADAS,
+     """    "IF v_charge.estado IN ('emitida', 'pendente_confirmacao')\\n"\n""",
+     """    "IF false\\n"\n""",
+     "tests_pagamentos"),
+    ("paradas: com os incompletos confirma-se", REV_PARADAS,
+     """    "IF v_charge.estado IN ('emitida', 'pendente_confirmacao', 'expirada')\\n"\n""",
+     """    "IF false\\n"\n""",
+     "tests_pagamentos"),
+    # `test_nem_dizer_que_nao_recebeu`.
+    ("paradas: quem roubou diz que nao recebeu", REV_PARADAS,
+     'NO_NAO_RECEBI = """IF platform.confirmacoes_suspensas_trancar(p_actor_contact_id) THEN\n',
+     'NO_NAO_RECEBI = """IF false THEN\n',
+     "tests_pagamentos"),
+    # `test_um_retido_nao_se_liberta_e_ainda_se_recusa`.
+    ("paradas: um retido liberta-se", REV_PARADAS,
+     'AO_LIBERTAR = """IF platform.confirmacoes_suspensas_trancar(v_retida.actor_contact_id) THEN\n',
+     'AO_LIBERTAR = """IF false THEN\n',
+     "tests_pagamentos"),
+    # `test_o_dono_sozinho_para_a_loja_toda`.
+    ("paradas: o dono parado nao para a loja", REV_PARADAS,
+     "              v_contacto := NULL;\n",
+     "              v_contacto := p_contact_id;\n",
+     "tests_pagamentos"),
+    # `test_registar_uma_segunda_pessoa`.
+    ("paradas: a loja parada da codigos", REV_PARADAS,
+     'AO_PEDIR = """IF platform.confirmacoes_suspensas_trancar(NULL) THEN\n',
+     'AO_PEDIR = """IF false THEN\n',
+     "tests_pagamentos"),
+    # `test_a_pessoa_parada_nao_se_regista_outra_vez_e_outra_pode`.
+    ("paradas: a pessoa parada regista-se outra vez", REV_PARADAS,
+     'NAO_SUSPENSO = " AND NOT platform.confirmacoes_suspensas(v_contacto)"\n',
+     'NAO_SUSPENSO = " AND true"\n',
+     "tests_pagamentos"),
+    # `test_uma_cobranca_vencida_nao_expira_enquanto_dura_nem_nas_24_horas_seguintes`.
+    ("paradas: a cobranca expira enquanto dura", REV_PARADAS,
+     "               AND (s.levantado_at IS NULL OR s.levantado_at > now() - interval '24 hours'))\"\"\"\n",
+     "               AND s.levantado_at > now() - interval '24 hours')\"\"\"\n",
+     "tests_pagamentos"),
+    # `test_a_confirmacao_espera_pela_suspensao_a_meio_e_le_a`.
+    ("paradas: a suspensao nao tranca", REV_PARADAS,
+     "          PERFORM pg_advisory_xact_lock(hashtextextended(",
+     "          PERFORM (hashtextextended(",
+     "tests_pagamentos"),
+    # `test_levantar_pede_duas_pessoas_e_a_prova_de_cada_uma`.
+    ("paradas: uma so pessoa levanta", REV_PARADAS,
+     "          ELSIF v_viva.aprovado_por = v_operador THEN\n",
+     "          ELSIF false THEN\n",
+     "tests_pagamentos"),
+    # `test_o_dono_nao_recebe_o_pedido_e_recebe_o_depois_de_levantada`.
+    ("paradas: o dono recebe o pedido de confirmar", "services/agr/src/kamba_agr/tls/pagamento_manual.py",
+     "    if confirmacoes_paradas.paradas(cursor):\n",
+     "    if False:\n",
+     AGR),
+    # `test_a_segunda_pessoa_ouve_que_esta_parada`.
+    ("paradas: a segunda pessoa ouve como confirmar", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "            resposta = confirmacoes_paradas.PARADAS if paradas else escolhido\n",
+     "            resposta = escolhido\n",
+     AGR),
     # ------------------------------ KAM-406 (preparacao da encomenda)
     #
     # `test_so_se_da_um_passo_de_cada_vez_e_para_a_frente`.

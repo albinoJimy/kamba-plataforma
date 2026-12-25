@@ -401,6 +401,8 @@ class TestCatalogoReal(ComBase):
                 # avaliada, e o X-04 ficava a medir a guarda G-1 em vez do
                 # `WITH CHECK`. As duas provam-se em `db/tests_pagamentos/`.
                 ("platform", "payment_charges", "tenant_id"),
+                # KAM-495: as confirmacoes paradas («confirma» < «confirme»).
+                ("platform", "payment_confirmation_suspensions", "tenant_id"),
                 ("platform", "payment_confirmer_requests", "tenant_id"),
                 ("platform", "payment_confirmers", "tenant_id"),
                 ("platform", "payment_events", "tenant_id"),
@@ -839,6 +841,8 @@ class TestCatalogoReal(ComBase):
                 # corta o que a `tenant_iso` lhe mostrava.
                 ("payment_charges", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
                 ("payment_charges", "tenant_iso", "ALL", "{public}"),
+                # KAM-495: as confirmacoes paradas.
+                ("payment_confirmation_suspensions", "tenant_iso", "ALL", "{public}"),
                 ("payment_confirmer_requests", "tenant_iso", "ALL", "{public}"),
                 ("payment_confirmers", "tenant_iso", "ALL", "{public}"),
                 ("payment_events", "pay_encomendas_sem_ciclos", "ALL", "{kamba_pay_encomendas}"),
@@ -1138,6 +1142,8 @@ class TestCatalogoReal(ComBase):
              # `DEFINER` — sem contexto, a porta nao encontra a cobranca e
              # recusa, em vez de escrever no tenant errado.
              "payment_charges",
+             # KAM-495: as confirmacoes paradas.
+             "payment_confirmation_suspensions",
              "payment_confirmer_requests",
              "payment_confirmers",
              "payment_events",
@@ -1772,6 +1778,15 @@ class TestFicheirosDePolitica(unittest.TestCase):
     #: KAM-433: a operacao liberta ou recusa um pagamento retido por um limite.
     RETIDOS_NA_ALLOWLIST = "platform.retido_decidir(p_confirmacao_id uuid, p_decisao text, p_motivo text, p_operador text)"
 
+    #: KAM-495: parar e levantar as confirmacoes de uma loja, e a pergunta «esta parada?».
+    PARADAS_NA_ALLOWLIST = (
+        "platform.confirmacoes_suspensas(p_contact_id uuid)",
+        "platform.confirmacoes_suspensas_trancar(p_contact_id uuid)",
+        "platform.confirmacao_parada(p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint)",
+        "platform.confirmacoes_suspender(p_contact_id uuid, p_motivo text, p_operador text)",
+        "platform.confirmacoes_levantar(p_id uuid, p_motivo text, p_prova text, p_operador text)",
+    )
+
     MARCA_DE_ACERTO_NA_ALLOWLIST = (
         "platform.offboarding_acertar("
         "p_tenant uuid, p_resumo text, p_agora timestamp with time zone)"
@@ -1833,7 +1848,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
             | {self.PAY_NA_ALLOWLIST}
             | {self.MARCA_DE_ACERTO_NA_ALLOWLIST}
             | set(self.SEGUNDA_PESSOA_NA_ALLOWLIST)
-            | {self.RETIDOS_NA_ALLOWLIST},
+            | {self.RETIDOS_NA_ALLOWLIST}
+            | set(self.PARADAS_NA_ALLOWLIST),
         )
 
 

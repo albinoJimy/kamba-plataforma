@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.250 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.251 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -6432,6 +6432,29 @@ passo seguinte de cada encomenda. Tudo desligado por omissão.
 
 **O que esta emenda não decide.** O limite de 100 e os 14 dias não estão calibrados, e os textos do painel esperam pela aprovação do fundador.
 
+### 3.131 As confirmações de pagamento paradas pela KAMBÁ (KAM-495)
+
+*Emenda 1.251, **proposta**.* Revisão `0139`. Com o WhatsApp do dono ou da segunda pessoa em mãos erradas, a operação pára as confirmações
+da loja, ou as dessa pessoa. Os pagamentos abertos ficam como estão e não expiram.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Uma suspensão | `platform.payment_confirmation_suspensions` | — | *proposta*. `id`, `tenant_id`, `contact_id`, `motivo`, `operador`, `criado_at`. Uma viva por loja e por pessoa (`payment_confirmation_suspensions_viva_uq`) |
+| Quem está parado | `payment_confirmation_suspensions.contact_id` | — | *proposta*. Nulo: a loja toda. O dono suspende-se sempre pela loja toda, porque um dono novo entrava activo |
+| A primeira das duas pessoas a levantar | `aprovado_por`, `aprovado_motivo`, `aprovado_prova`, `aprovado_at` | — | *proposta*. As quatro juntas, ou nenhuma |
+| A segunda, que levanta | `levantado_por`, `levantado_motivo`, `levantado_prova`, `levantado_at` | — | *proposta*. Nunca a mesma pessoa. Uma suspensão está viva enquanto `levantado_at` for nulo |
+| Por onde se viu que o número voltou a ser da loja | `payment_confirmation_suspensions.aprovado_prova` ∈ {`presencial`, `documento`, `chamada`} | — | *proposta*. Nunca o próprio WhatsApp. É o que a pessoa escreve; a base não o confere |
+| O mesmo, da segunda pessoa | `payment_confirmation_suspensions.levantado_prova` ∈ {`presencial`, `documento`, `chamada`} | — | *proposta* |
+| Estão paradas? | `platform.confirmacoes_suspensas(p_contact_id)` | — | *proposta*. Só sim ou não: quem pergunta não lê a razão. Com nulo, só a loja. Vale para a pessoa e para uma ficha fundida na dela (`merged_into`) |
+| Parar | `platform.confirmacoes_suspender(p_contact_id, p_motivo, p_operador)` | — | *proposta*. Só a `kamba_batch`, pela `db/confirmacoes.py`: `loja_suspensa`, `pessoa_suspensa`, `ja_suspensa`, `loja_desconhecida` ou `pessoa_desconhecida`. Uma pessoa chega |
+| Levantar | `platform.confirmacoes_levantar(p_id, p_motivo, p_prova, p_operador)` | — | *proposta*. Só a `kamba_batch`: `levantada`, `falta_outra_pessoa` ou `nao_suspensa`. Duas pessoas diferentes |
+| Motivo de uma recusa | `confirmacoes_suspensas`, na coluna `motivo` do ledger e na resposta das três portas da confirmação | — | *proposta*. Com a decisão `rejeita`, sem linha na `manual_confirmations` e sem mexer na cobrança, para o cliente não ouvir que o pagamento falhou |
+| Decidir um retido com a loja parada | `suspenso`, um desfecho da `retido_decidir` (§3.119) | — | *proposta*. Não se liberta; recusar continua a poder-se |
+| Acção no painel do dia | `confirmacoes_paradas`, um valor da `accao` (§3.126) | — | *proposta*. Em vez de pedir uma confirmação que se ia recusar |
+| Idade da mais antiga | `manual_confirmacoes_suspensas_age_seconds` | — | *proposta*. *Gauge* do `onboarding-lote`; falta quando a leitura falha. Alerta ao fim de um dia |
+
+**Depois de levantada**, nenhuma cobrança manual expira nas primeiras 24 horas (*proposta*).
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6702,3 +6725,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.248 | Dezembro 2026 | **Emenda (*proposta*), KAM-383: o menu de entrada e a retoma do que ficou a meio.** §3.125 nova: a flag `KAMBA_MENU_DE_ENTRADA`, desligada por omissão, os toques `menu:comprar`, `menu:procurar` e `menu:ver`, o prazo da retoma e o registo da entrada. §3.35: a lista das opções do menu e a versão 1.21.0 do grafo do Vendedor. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.249 | Dezembro 2026 | **Emenda (*proposta*), KAM-410: o painel do dia e o pagamento no painel.** §3.126 nova: a rota interna `/internal/day-board`, a rota `/internal/painel/confirmar-pagamento` do AGR, as três rotas do painel e as flags `COM_PAINEL_DO_DIA` e `KAMBA_CONFIRMAR_NO_PAINEL`, desligadas por omissão. §3.39: quarenta e oito rotas internas. §3.56: três valores de `rota`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.250 | Dezembro 2026 | **Emenda (*proposta*), KAM-488: a mensagem da passagem que se perde de vez.** §3.15, métricas do handoff: a `hnd_mensagem_perdida_total{motivo}`. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
+| 1.251 | Dezembro 2026 | **Emenda (*proposta*), KAM-495: as confirmações de pagamento paradas pela KAMBÁ.** §3.131 nova: a tabela `platform.payment_confirmation_suspensions` e as funções `platform.confirmacoes_suspensas`, `confirmacoes_suspender` e `confirmacoes_levantar`. §3.119: o desfecho `suspenso`. §3.126: a acção `confirmacoes_paradas`. DDL na revisão `0139`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

@@ -627,3 +627,42 @@ funcoes:
       Libertar pede duas pessoas (`docs/tecnica/04` §9) e nao dispensa a segunda da loja. So o
       tenant do contexto. `EXECUTE` so do `kamba_batch`. `db/tests_pagamentos/test_retidos.py` mede
       as duas pessoas, a concorrencia, os tenants e o `42501`.
+
+  - funcao: platform.confirmacoes_suspensas(p_contact_id uuid)
+    adr: ADR-013
+    razao: >-
+      Se as confirmacoes da loja do contexto, ou de uma pessoa dela, estao paradas (KAM-495). O
+      `kamba_app` e o `kamba_identity` nao leem a `payment_confirmation_suspensions`, que diz quem
+      parou e porque: recebem so sim ou nao. So o tenant do contexto. `EXECUTE` dos dois.
+      `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
+
+  - funcao: platform.confirmacoes_suspensas_trancar(p_contact_id uuid)
+    adr: ADR-013
+    razao: >-
+      A mesma pergunta, para as funcoes que decidem (KAM-495): espera por uma suspensao a meio e
+      segura a seguinte. Chama-se de dentro de outras `DEFINER`, que correm com o `search_path` fixo
+      e o mesmo dono. Sem `EXECUTE` para papel nenhum. Mede-a o `TestAoMesmoTempo` do
+      `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
+
+  - funcao: platform.confirmacao_parada(p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint)
+    adr: ADR-013
+    razao: >-
+      A recusa comum das tres portas da confirmacao manual (KAM-495), com a linha da tentativa no
+      ledger, onde nenhum papel tem `INSERT`. Nao move a cobranca. Sem `EXECUTE` para papel nenhum.
+      `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
+
+  - funcao: platform.confirmacoes_suspender(p_contact_id uuid, p_motivo text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      A operacao da KAMBA para as confirmacoes de uma loja, ou de uma pessoa (KAM-495). Nenhum papel
+      tem `INSERT` na tabela; a funcao confere a pessoa, para a loja toda quando e o dono, cancela os
+      registos a meio e deixa a linha de `audit_log`. So o tenant do contexto. `EXECUTE` so do
+      `kamba_batch`. `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
+
+  - funcao: platform.confirmacoes_levantar(p_id uuid, p_motivo text, p_prova text, p_operador text)
+    adr: ADR-013
+    razao: >-
+      Duas pessoas da KAMBA levantam uma suspensao, cada uma com a prova do numero (KAM-495). Com
+      `UPDATE` na tabela, uma so levantava. **O limite da `retido_decidir`:** o nome e o que quem opera
+      escreve, ate ao KAM-484. So o tenant do contexto. `EXECUTE` so do `kamba_batch`.
+      `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.

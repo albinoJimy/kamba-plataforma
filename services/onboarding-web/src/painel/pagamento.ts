@@ -21,7 +21,7 @@ import type { Hono } from "hono";
 import type { Encomenda, Resposta } from "./comercio.ts";
 import type { Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro } from "./metricas.ts";
-import { escapar, moldura, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { CONFIRMACOES_PARADAS, escapar, moldura, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, corpoDaReentrada, html, json, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 import { CABECALHO_DA_CREDENCIAL } from "./social.ts";
 
@@ -133,6 +133,8 @@ export const TEXTOS_DA_SEGUNDA: Readonly<Record<string, string>> = {
     "Já temos a sua confirmação, e falta a da outra pessoa da loja. A conversa dela está entregue a um colega. Quando esse atendimento acabar, peça-lhe que escreva «olá» ao número da loja. Até lá, a encomenda ainda não está paga.",
   sem_ninguem:
     "Já temos a sua confirmação, mas este valor precisa de uma segunda pessoa e a loja não tem nenhuma registada. Fale com a KAMBÁ. A encomenda ainda não está paga.",
+  segunda_parada:
+    "Já temos a sua confirmação, e falta a da outra pessoa da loja. A KAMBÁ parou as confirmações dessa pessoa: fale com a KAMBÁ. A encomenda ainda não está paga.",
 };
 const SEGUNDA = "Este pagamento precisa também da confirmação de outra pessoa da loja. A encomenda ainda não está paga.";
 
@@ -146,6 +148,7 @@ const TEXTOS_DA_REJEICAO: Readonly<Record<string, string>> = {
   cliente_nao_confirma: SEM_CONFIRMADOR,
   mesmo_confirmador: OUTRO_CONFIRMADOR,
   sem_segunda_aprovacao: OUTRO_CONFIRMADOR,
+  confirmacoes_suspensas: `O pagamento não foi confirmado, e nada mudou na encomenda. ${CONFIRMACOES_PARADAS}`,
 };
 
 function textoDoValorErrado(d: Decisao): string {

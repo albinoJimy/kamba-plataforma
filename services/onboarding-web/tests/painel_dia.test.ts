@@ -141,6 +141,7 @@ test("cada passo do COM tem o seu botão ou a sua frase", async () => {
   assert.match(await com({ accao: "resolver_falta" }), /href="\/painel\/preparacao">Resolver o artigo/);
   assert.match(await com({ accao: "esperar_segunda_pessoa" }), /Falta a segunda pessoa/);
   assert.match(await com({ accao: "esperar_verificacao" }), /verificado pela KAMBÁ/);
+  assert.match(await com({ accao: "confirmacoes_paradas" }), /parou as confirmações de pagamento desta loja/);
   assert.match(await com({ accao: "confirmar_pagamento" }), new RegExp(`href="${DO_PAGAMENTO}">Confirmar o pagamento`));
   // Um passo que esta versão do painel não conhece não parte a página.
   assert.match(await com({ accao: "por_inventar" }), /Ver a encomenda/);
@@ -327,6 +328,8 @@ test("cada decisão da base tem a sua frase, e nenhuma diz o valor", async () =>
     [{ ...errado, incompletos: true }, /carregue outra vez/],
     [{ ...errado, incompletos: true, estado: "expirada" }, /só se confirma pelo valor inteiro/],
     [{ decisao: "rejeita", motivo: "valor_acima_do_dobro" }, /muito acima/],
+    [{ decisao: "rejeita", motivo: "confirmacoes_suspensas" }, /nada mudou na encomenda\. A KAMBÁ parou/],
+    [{ decisao: "exige_segunda", segunda: "segunda_parada" }, /parou as confirmações dessa pessoa/],
     [{ decisao: "rejeita", motivo: "por_inventar" }, /^O pagamento não foi confirmado\.$/],
   ];
   for (const [muda, frase] of casos) {
@@ -335,7 +338,7 @@ test("cada decisão da base tem a sua frase, e nenhuma diz o valor", async () =>
     assert.doesNotMatch(texto, /\d/);
   }
   const agr = await readFile(new URL("../../agr/src/kamba_agr/tls/segunda_pessoa.py", import.meta.url), "utf8");
-  const segundas = ["AVISADA", "POR_AVISAR", "FORA_DO_BOT", "SEM_NINGUEM"].map((n) => new RegExp(`^${n}: Final = "([a-z_]+)"`, "m").exec(agr)![1]!);
+  const segundas = ["AVISADA", "POR_AVISAR", "FORA_DO_BOT", "SEM_NINGUEM", "SEGUNDA_PARADA"].map((n) => new RegExp(`^${n}: Final = "([a-z_]+)"`, "m").exec(agr)![1]!);
   assert.deepEqual(Object.keys(TEXTOS_DA_SEGUNDA).sort(), segundas.sort());
 });
 

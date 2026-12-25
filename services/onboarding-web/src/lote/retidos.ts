@@ -1,44 +1,71 @@
 /**
- * Há quanto tempo espera o pagamento retido mais antigo (KAM-433).
+ * Há quanto tempo espera o que a KAMBÁ tem de decidir: o pagamento retido mais antigo (KAM-433), e a
+ * loja ou a pessoa com as confirmações paradas há mais tempo (KAM-495).
  *
  * ```text
- * manual_retido_age_seconds   gauge   a idade do mais antigo; 0 sem nenhum
+ * manual_retido_age_seconds                    gauge   a idade do mais antigo; 0 sem nenhum
+ * manual_confirmacoes_suspensas_age_seconds    gauge   o mesmo, das suspensões por levantar
  * ```
  *
  * Um limite da loja reteve-o, o dono leu que a KAMBÁ verifica, e a encomenda fica por pagar até alguém
  * decidir com a `db/retidos.py`. Lê-se da `platform.pagamentos_retidos()` (revisão `0129`), que é também
- * o que a lista mostra. Sem etiquetas: qual é a loja lê-se na lista (`OBS-I`).
+ * o que a lista mostra. A suspensão levanta-se com a `db/confirmacoes.py`. Sem etiquetas: qual é a loja lê-se na lista (`OBS-I`).
  *
  * **Uma leitura que falha tira a série**, em vez de deixar o último valor: um zero velho dizia que não
- * havia nada retido. A regra `pagamentos_retidos_por_ler` vê a falta dela.
+ * havia nada à espera. As regras `pagamentos_retidos_por_ler` e `confirmacoes_suspensas_por_ler` vêem a
+ * falta delas.
  */
 
 import type { Logger } from "@kamba/core-ts/logger";
 import type { ConjuntoDoLote } from "@kamba/core-ts/qualidade";
 
 export const METRICA_DOS_RETIDOS = "manual_retido_age_seconds";
+export const METRICA_DAS_SUSPENSAS = "manual_confirmacoes_suspensas_age_seconds";
 export const SQL_IDADE_DOS_RETIDOS = `
   SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - r.retido_at))), 0)::float8 AS idade
     FROM platform.pagamentos_retidos() r
 `;
 
-export class MetricaDosRetidos {
+/** De todas as lojas, pelo papel do lote. */
+export const SQL_IDADE_DAS_SUSPENSAS = `
+  SELECT coalesce(max(EXTRACT(EPOCH FROM (now() - s.criado_at))), 0)::float8 AS idade
+    FROM platform.payment_confirmation_suspensions s
+   WHERE s.levantado_at IS NULL
+`;
+
+export class MetricaDaEspera {
+  readonly #nome: string;
+  readonly #ajuda: string;
+  readonly #sql: string;
+  readonly #falhou: string;
   #idade: number | null = null;
+
+  constructor(nome: string, ajuda: string, sql: string, falhou: string) {
+    this.#nome = nome;
+    this.#ajuda = ajuda;
+    this.#sql = sql;
+    this.#falhou = falhou;
+  }
 
   async ler(lote: Pick<ConjuntoDoLote, "query">, log: Pick<Logger, "error">): Promise<void> {
     try {
-      this.#idade = Number((await lote.query(SQL_IDADE_DOS_RETIDOS)).rows[0]?.["idade"]);
+      this.#idade = Number((await lote.query(this.#sql)).rows[0]?.["idade"]);
     } catch (erro) {
       this.#idade = null;
-      log.error({ outcome: "retidos_por_ler", error_code: (erro as { code?: string }).code ?? "leitura_falhou" });
+      log.error({ outcome: this.#falhou, error_code: (erro as { code?: string }).code ?? "leitura_falhou" });
     }
   }
 
   exposicao(): string {
-    const cabeca = `# HELP ${METRICA_DOS_RETIDOS} Idade do pagamento retido mais antigo, em segundos.\n# TYPE ${METRICA_DOS_RETIDOS} gauge\n`;
-    return this.#idade === null ? cabeca : `${cabeca}${METRICA_DOS_RETIDOS} ${this.#idade}\n`;
+    const cabeca = `# HELP ${this.#nome} ${this.#ajuda}\n# TYPE ${this.#nome} gauge\n`;
+    return this.#idade === null ? cabeca : `${cabeca}${this.#nome} ${this.#idade}\n`;
   }
 }
 
-/** A do processo: a volta escreve-a e o `/metrics` serve-a. */
-export const RETIDOS = new MetricaDosRetidos();
+/** As do processo: a volta escreve-as e o `/metrics` serve-as. */
+export const RETIDOS = new MetricaDaEspera(
+  METRICA_DOS_RETIDOS, "Idade do pagamento retido mais antigo, em segundos.", SQL_IDADE_DOS_RETIDOS, "retidos_por_ler",
+);
+export const SUSPENSAS = new MetricaDaEspera(
+  METRICA_DAS_SUSPENSAS, "Idade da suspensao de confirmacoes mais antiga por levantar, em segundos.", SQL_IDADE_DAS_SUSPENSAS, "suspensas_por_ler",
+);

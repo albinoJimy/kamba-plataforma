@@ -84,7 +84,8 @@ export const SQL_FILA_DO_DIA = `
   SELECT o.*, EXISTS (
            SELECT 1 FROM platform.conversations v
             WHERE v.tenant_id = o.tenant_id AND v.contact_id = ${contactoVigente("o")}
-              AND platform.estado_da_venda(v.id) = 'atendimento_humano') AS com_um_colega
+              AND platform.estado_da_venda(v.id) = 'atendimento_humano') AS com_um_colega,
+         platform.confirmacoes_suspensas(NULL) AS paradas
     FROM fila o
    ORDER BY o.por_ultimo, o.criado_at, o.id
 `;

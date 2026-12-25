@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.250"
+versao_dicionario: "1.251"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -32007,6 +32007,184 @@ entradas:
       - "uuid"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Uma suspensão"
+    canonico: "platform.payment_confirmation_suspensions"
+    literais:
+      - "platform.payment_confirmation_suspensions"
+    nomes:
+      - "platform.payment_confirmation_suspensions"
+    nomes_nota:
+      - "id"
+      - "tenant_id"
+      - "contact_id"
+      - "motivo"
+      - "operador"
+      - "criado_at"
+      - "payment_confirmation_suspensions_viva_uq"
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Quem está parado"
+    canonico: "payment_confirmation_suspensions.contact_id"
+    literais:
+      - "payment_confirmation_suspensions.contact_id"
+    nomes:
+      - "payment_confirmation_suspensions.contact_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "A primeira das duas pessoas a levantar"
+    canonico: "aprovado_por, aprovado_motivo, aprovado_prova, aprovado_at"
+    literais:
+      - "aprovado_por"
+      - "aprovado_motivo"
+      - "aprovado_prova"
+      - "aprovado_at"
+    nomes:
+      - "aprovado_por"
+      - "aprovado_motivo"
+      - "aprovado_prova"
+      - "aprovado_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "A segunda, que levanta"
+    canonico: "levantado_por, levantado_motivo, levantado_prova, levantado_at"
+    literais:
+      - "levantado_por"
+      - "levantado_motivo"
+      - "levantado_prova"
+      - "levantado_at"
+    nomes:
+      - "levantado_por"
+      - "levantado_motivo"
+      - "levantado_prova"
+      - "levantado_at"
+    nomes_nota:
+      - "levantado_at"
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Por onde se viu que o número voltou a ser da loja"
+    canonico: "payment_confirmation_suspensions.aprovado_prova ∈ {presencial, documento, chamada}"
+    literais:
+      - "payment_confirmation_suspensions.aprovado_prova"
+      - "presencial"
+      - "documento"
+      - "chamada"
+    nomes:
+      - "payment_confirmation_suspensions.aprovado_prova"
+      - "presencial"
+      - "documento"
+      - "chamada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "O mesmo, da segunda pessoa"
+    canonico: "payment_confirmation_suspensions.levantado_prova ∈ {presencial, documento, chamada}"
+    literais:
+      - "payment_confirmation_suspensions.levantado_prova"
+      - "presencial"
+      - "documento"
+      - "chamada"
+    nomes:
+      - "payment_confirmation_suspensions.levantado_prova"
+      - "presencial"
+      - "documento"
+      - "chamada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Estão paradas?"
+    canonico: "platform.confirmacoes_suspensas(p_contact_id)"
+    literais:
+      - "platform.confirmacoes_suspensas(p_contact_id)"
+    nomes:
+      - "platform.confirmacoes_suspensas"
+      - "p_contact_id"
+    nomes_nota:
+      - "merged_into"
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Parar"
+    canonico: "platform.confirmacoes_suspender(p_contact_id, p_motivo, p_operador)"
+    literais:
+      - "platform.confirmacoes_suspender(p_contact_id, p_motivo, p_operador)"
+    nomes:
+      - "platform.confirmacoes_suspender"
+      - "p_contact_id"
+      - "p_motivo"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_batch"
+      - "loja_suspensa"
+      - "pessoa_suspensa"
+      - "ja_suspensa"
+      - "loja_desconhecida"
+      - "pessoa_desconhecida"
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Levantar"
+    canonico: "platform.confirmacoes_levantar(p_id, p_motivo, p_prova, p_operador)"
+    literais:
+      - "platform.confirmacoes_levantar(p_id, p_motivo, p_prova, p_operador)"
+    nomes:
+      - "platform.confirmacoes_levantar"
+      - "p_id"
+      - "p_motivo"
+      - "p_prova"
+      - "p_operador"
+    nomes_nota:
+      - "kamba_batch"
+      - "levantada"
+      - "falta_outra_pessoa"
+      - "nao_suspensa"
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Motivo de uma recusa"
+    canonico: "confirmacoes_suspensas, na coluna motivo do ledger e na resposta das três portas da confirmação"
+    literais:
+      - "confirmacoes_suspensas"
+      - "motivo"
+    nomes:
+      - "confirmacoes_suspensas"
+      - "motivo"
+    nomes_nota:
+      - "rejeita"
+      - "manual_confirmations"
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Decidir um retido com a loja parada"
+    canonico: "suspenso, um desfecho da retido_decidir (§3.119)"
+    literais:
+      - "suspenso"
+      - "retido_decidir"
+    nomes:
+      - "suspenso"
+      - "retido_decidir"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Acção no painel do dia"
+    canonico: "confirmacoes_paradas, um valor da accao (§3.126)"
+    literais:
+      - "confirmacoes_paradas"
+      - "accao"
+    nomes:
+      - "confirmacoes_paradas"
+      - "accao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.131"
+    conceito: "Idade da mais antiga"
+    canonico: "manual_confirmacoes_suspensas_age_seconds"
+    literais:
+      - "manual_confirmacoes_suspensas_age_seconds"
+    nomes:
+      - "manual_confirmacoes_suspensas_age_seconds"
+    nomes_nota:
+      - "onboarding"
+      - "lote"
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -34460,6 +34638,35 @@ tabelas:
     assinatura: "platform.entrega_em_curso(p_tenant_id, p_order_id)"
     seccao: "3.124"
     conceito: "Entrega em curso"
+  - nome: "confirmacoes_suspensas"
+    esquema: "platform"
+    colunas:
+      - "p_contact_id"
+    aberta: false
+    assinatura: "platform.confirmacoes_suspensas(p_contact_id)"
+    seccao: "3.131"
+    conceito: "Estão paradas?"
+  - nome: "confirmacoes_suspender"
+    esquema: "platform"
+    colunas:
+      - "p_contact_id"
+      - "p_motivo"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.confirmacoes_suspender(p_contact_id, p_motivo, p_operador)"
+    seccao: "3.131"
+    conceito: "Parar"
+  - nome: "confirmacoes_levantar"
+    esquema: "platform"
+    colunas:
+      - "p_id"
+      - "p_motivo"
+      - "p_prova"
+      - "p_operador"
+    aberta: false
+    assinatura: "platform.confirmacoes_levantar(p_id, p_motivo, p_prova, p_operador)"
+    seccao: "3.131"
+    conceito: "Levantar"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -36916,6 +37123,22 @@ dominios:
       - "fechado"
     seccao: "3.126"
     conceito: "Desfecho da confirmação"
+    so_no_registo: false
+  - coluna: "payment_confirmation_suspensions.aprovado_prova"
+    valores:
+      - "presencial"
+      - "documento"
+      - "chamada"
+    seccao: "3.131"
+    conceito: "Por onde se viu que o número voltou a ser da loja"
+    so_no_registo: false
+  - coluna: "payment_confirmation_suspensions.levantado_prova"
+    valores:
+      - "presencial"
+      - "documento"
+      - "chamada"
+    seccao: "3.131"
+    conceito: "O mesmo, da segunda pessoa"
     so_no_registo: false
 
 variantes:

@@ -439,6 +439,8 @@ POLITICA: Final[tuple[Classe, ...]] = (
             _t("platform.manual_confirmations", pendencia=_FISCAL_IMUTAVEL),
             # KAM-433: o que a operacao decidiu de uma confirmacao retida.
             _t("platform.retained_payment_reviews", pendencia=_FISCAL_IMUTAVEL),
+            # KAM-495: de quando a quando a KAMBA parou as confirmacoes, quem e porque.
+            _t("platform.payment_confirmation_suspensions", pendencia=_FISCAL_IMUTAVEL),
             _t("platform.refund_cases", pendencia=_FISCAL_IMUTAVEL),
             # KAM-404: o que o dono decidiu de cada caso, e o que o banco disse. O registo
             # de dinheiro que saiu ou entrou fora da plataforma sai com o do pagamento.

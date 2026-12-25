@@ -433,6 +433,30 @@ groups:
           resumo: Ninguem esta a ler os pagamentos retidos; um parado nao dava alerta.
           runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
 
+      # ---------------------------------- confirmacoes de pagamento suspensas (KAM-495)
+      #
+      # Suspensa, a loja nao recebe por transferencia nem em dinheiro. Um dia e *proposta*.
+      - alert: confirmacoes_suspensas_por_decidir
+        expr: 'max(manual_confirmacoes_suspensas_age_seconds) > 86400'
+        for: 0m
+        keep_firing_for: 10m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: As confirmacoes de pagamento de uma loja estao suspensas ha mais de um dia.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+
+      - alert: confirmacoes_suspensas_por_ler
+        expr: 'absent(manual_confirmacoes_suspensas_age_seconds)'
+        for: 15m
+        labels:
+          severity: P2
+          componente: pay
+        annotations:
+          resumo: Ninguem esta a ler as suspensoes de confirmacoes; uma esquecida nao dava alerta.
+          runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/pagamento-retido.md
+
       # ---------------------------------- receber um pagamento (KAM-463, RB-K02)
       #
       # As tres series sao do `pay`, nascem a zero e nao levam etiquetas. **Enquanto o

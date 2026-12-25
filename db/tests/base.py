@@ -912,6 +912,13 @@ TABELAS_CANCELAMENTO_DA_ENCOMENDA = ("order_cancel_requests",)
 #: escreve por coluna, e **ninguem apaga**.
 TABELAS_SAIDA_E_ENTREGA = ("order_deliveries", "order_delivery_log")
 
+#: O que a revisao das confirmacoes paradas (KAM-495) acrescenta, pelo nome.
+#:
+#: Uma tabela: as lojas e as pessoas cujas confirmacoes a KAMBA parou
+#: (`payment_confirmation_suspensions`, de tenant, RLS `FORCE` pela `tenant_iso`, FK para
+#: `tenants` e, pelo par, para `contacts`; so duas funcoes a escrevem, e **ninguem apaga**).
+TABELAS_CONFIRMACOES_PARADAS = ("payment_confirmation_suspensions",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -953,12 +960,19 @@ TABELAS = tuple(
         + TABELAS_PAGAMENTOS_RETIDOS
         + TABELAS_CANCELAMENTO_DA_ENCOMENDA
         + TABELAS_SAIDA_E_ENTREGA
+        + TABELAS_CONFIRMACOES_PARADAS
     )
 )
 
-#: O que existe em `platform` antes da revisao da saida e da entrega (KAM-408), que e o topo
+#: O que existe em `platform` antes da revisao das confirmacoes paradas (KAM-495), que e o topo
 #: da cadeia desde ela.
-TABELAS_ANTES_DA_SAIDA = tuple(sorted(set(TABELAS) - set(TABELAS_SAIDA_E_ENTREGA)))
+TABELAS_ANTES_DAS_CONFIRMACOES_PARADAS = tuple(sorted(set(TABELAS) - set(TABELAS_CONFIRMACOES_PARADAS)))
+
+#: O que existe em `platform` antes da revisao da saida e da entrega (KAM-408).
+#: Deriva do de cima desde o KAM-495.
+TABELAS_ANTES_DA_SAIDA = tuple(
+    sorted(set(TABELAS_ANTES_DAS_CONFIRMACOES_PARADAS) - set(TABELAS_SAIDA_E_ENTREGA))
+)
 
 #: O que existe em `platform` antes da revisao do cancelamento da encomenda (KAM-399).
 #: Deriva do de cima desde o KAM-408.

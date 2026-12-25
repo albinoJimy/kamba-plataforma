@@ -313,6 +313,9 @@ function campoDoStock(o: Oferta): string {
 export const valorPorVer = (estado: string): boolean => estado === "aguarda_pagamento" || estado === "pendente_confirmacao";
 export const VALOR_POR_VER = "Valor: veja-o na sua app do banco, ou conte o dinheiro. Aparece aqui depois de paga.";
 
+/** Com as confirmações paradas pela KAMBÁ (KAM-495). Não diz porquê: pode lê-lo quem roubou o telefone. *Proposta*. */
+export const CONFIRMACOES_PARADAS = "A KAMBÁ parou as confirmações de pagamento desta loja. Fale com a KAMBÁ para as voltar a ligar.";
+
 /** O que as páginas das encomendas fazem com o painel do dia ligado (KAM-410). */
 export interface OpcoesDaEncomenda {
   readonly escondeOValor: boolean;

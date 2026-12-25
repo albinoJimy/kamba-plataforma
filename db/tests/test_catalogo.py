@@ -272,6 +272,8 @@ class TestConvencoes(ComBase):
                 "payment_confirmer_requests",
                 # KAM-433: o que a operacao decidiu de um pagamento retido.
                 "retained_payment_reviews",
+                # KAM-495: as confirmacoes que a KAMBA parou.
+                "payment_confirmation_suspensions",
                 # KAM-404: as entradas do extracto e o que o dono decidiu de cada caso.
                 "bank_entries",
                 "refund_decisions",
@@ -967,6 +969,8 @@ class TestConvencoes(ComBase):
                 # chave.
                 ("payment_callbacks_inbox", "id", "bigint", None),
                 ("payment_charges", "id", "uuid", "gen_random_uuid()"),
+                # KAM-495: a suspensao, `uuid` gerada pela regra geral.
+                ("payment_confirmation_suspensions", "id", "uuid", "gen_random_uuid()"),
                 # KAM-433: o pedido da segunda pessoa, `uuid` gerada pela regra geral.
                 ("payment_confirmer_requests", "id", "uuid", "gen_random_uuid()"),
                 ("payment_confirmers", "contact_id", "uuid", None),
@@ -1715,7 +1719,10 @@ class TestConvencoes(ComBase):
              "payment_confirmer_requests",
              # KAM-433 (revisao dos pagamentos retidos). Pelo
              # `retained_payment_reviews_tenant_idx (tenant_id, criado_at)`. **Com** FK.
-             "retained_payment_reviews"},
+             "retained_payment_reviews",
+             # KAM-495 (revisao das confirmacoes paradas). Pelo
+             # `payment_confirmation_suspensions_tenant_idx (tenant_id, levantado_at)`. **Com** FK.
+             "payment_confirmation_suspensions"},
         )
         # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
         # tabelas passava do `max_connections` por omissao (100).
@@ -2514,7 +2521,11 @@ class TestConvencoes(ComBase):
         #
         # **171** desde a revisao da saida e da entrega (KAM-408): a `order_deliveries_tenant_fk`, a
         # `order_delivery_log_tenant_fk` e as duas compostas para a preparacao e para a encomenda.
-        self.assertEqual(len(linhas), 171)
+        #
+        # **173** desde a revisao das confirmacoes paradas (KAM-495): a
+        # `payment_confirmation_suspensions_tenant_fk` e a composta
+        # `payment_confirmation_suspensions_contact_fk`: nao se para uma pessoa de outra loja.
+        self.assertEqual(len(linhas), 173)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)
