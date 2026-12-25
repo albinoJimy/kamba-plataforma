@@ -9748,9 +9748,22 @@ MUTACOES = [
      "if False:",
      AGR_UNIT),
     ("revisao: o tecto dos botoes conta a marca em vez do nome", AG_SAIDA,
-     'or len(texto.replace(MARCA_DO_NOME, "x" * MAXIMO_DO_NOME_ENVIADO)) <= MAXIMO_DO_TEXTO_COM_BOTOES',
+     "or _depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
      "or len(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES",
      AGR_UNIT),
+    # A morada (KAM-398): os do `TestComARevisao` da entrega, e o ensaio da base que olha para a Graph.
+    ("revisao: a morada sai de outra encomenda ou fora do prazo", "packages/core-ts/src/identity/consultas.ts",
+     """"WHERE tenant_id = $1 AND contact_id = $2 AND order_id IS NULL AND expira_at > now()";
+
+export const MOVER_MORADAS =""",
+     """"WHERE tenant_id = $1 AND contact_id = $2";
+
+export const MOVER_MORADAS =""",
+     SAIDA),
+    ("revisao: a marca da morada chega ao cliente", RESPOSTA_ENVIO,
+     "if (lerMorada !== undefined) corpo =",
+     "if (lerMorada === undefined) corpo =",
+     SAIDA),
     ("revisao: quem nao muda o nome fica sem o carrinho", "services/agr/src/kamba_agr/verticais/vendedor/identificacao.py",
      'if aberta is None or not aberta.get("mudar"):',
      "if True:",

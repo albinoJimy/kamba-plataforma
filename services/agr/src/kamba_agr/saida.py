@@ -215,6 +215,14 @@ TITULO_DO_NOME: Final = "Nome"
 #: `packages/core-ts/src/resposta/nome.ts`, tal como o tecto; um ensaio confronta-as.
 MARCA_DO_NOME: Final = "[nome do cliente]"
 MAXIMO_DO_NOME_ENVIADO: Final = 60
+#: A da morada de entrega (KAM-395), pela mesma razao e pelo mesmo caminho: `resposta/morada.ts`.
+MARCA_DA_MORADA_NO_RESUMO: Final = "[morada de entrega]"
+MAXIMO_DA_MORADA_ENVIADA: Final = 200
+#: O que o envio pode por no lugar de cada marca, no maximo.
+_MARCAS_DO_ENVIO: Final = (
+    (MARCA_DO_NOME, MAXIMO_DO_NOME_ENVIADO),
+    (MARCA_DA_MORADA_NO_RESUMO, MAXIMO_DA_MORADA_ENVIADA),
+)
 
 #: KAM-398. Refazer um pedido que expirou sem pagamento, com o numero publico dele no `id`.
 #: Mostra o carrinho; so o «Confirmar» dele cria a encomenda. Titulo *proposta* ao fundador.
@@ -641,6 +649,13 @@ def _par(botao: str | Mapping[str, Any]) -> dict[str, str]:
     raise RespostaInvalidaError("um botao e um identificador, ou um par com a forma da Meta")
 
 
+def _depois_do_envio(texto: str) -> int:
+    """O tamanho do texto com o maior valor que o envio poe no lugar de cada marca (KAM-398)."""
+    for marca, maximo in _MARCAS_DO_ENVIO:
+        texto = texto.replace(marca, "x" * maximo)
+    return len(texto)
+
+
 def accao_que_cabe(
     texto: str,
     botoes: Sequence[str | Mapping[str, Any]],
@@ -663,8 +678,7 @@ def accao_que_cabe(
         or lista
         or template is not None
         or media is not None
-        # Com a marca do nome conta o maior nome que o envio la poe (KAM-398).
-        or len(texto.replace(MARCA_DO_NOME, "x" * MAXIMO_DO_NOME_ENVIADO)) <= MAXIMO_DO_TEXTO_COM_BOTOES
+        or _depois_do_envio(texto) <= MAXIMO_DO_TEXTO_COM_BOTOES
     ):
         return tuple(botoes), tuple(lista)
     return (), tuple(_par(b) for b in botoes)

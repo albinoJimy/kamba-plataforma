@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.239"
+versao_dicionario: "1.240"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -28952,7 +28952,9 @@ entradas:
       - "cart"
       - "rever"
       - "cart_id"
-    nomes_nota: []
+    nomes_nota:
+      - "modo"
+      - "mudar"
     variantes_literais: []
   - seccao: "3.107"
     conceito: "Mudar o nome no resumo"
@@ -28982,6 +28984,22 @@ entradas:
     nomes_nota:
       - "outbound"
       - "agent_replies"
+    variantes_literais: []
+  - seccao: "3.107"
+    conceito: "Marca da morada no resumo"
+    canonico: "[morada de entrega] (MARCA_DA_MORADA_NO_RESUMO), MAXIMO_DA_MORADA_ENVIADA (200)"
+    literais:
+      - "[morada de entrega]"
+      - "MARCA_DA_MORADA_NO_RESUMO"
+      - "MAXIMO_DA_MORADA_ENVIADA"
+    nomes:
+      - "morada"
+      - "de"
+      - "entrega"
+      - "MARCA_DA_MORADA_NO_RESUMO"
+      - "MAXIMO_DA_MORADA_ENVIADA"
+    nomes_nota:
+      - "outbound"
     variantes_literais: []
   - seccao: "3.107"
     conceito: "Mudar o ponto no resumo"

@@ -10,9 +10,11 @@ from __future__ import annotations
 import json
 import unittest
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import test_com
+from kamba_agr import saida
 from kamba_agr.escolhas import aberta_de
 from kamba_agr.moradas_de_entrega import MoradaPorGuardar, MoradasPeloCom
 from kamba_agr.saida import titulo_do_botao
@@ -1065,6 +1067,29 @@ class TestComOsDadosDoCliente(ComDados):
         self.assertEqual(self.com.ficha["nome"], ("dado", NOME))
 
 
+class TestMudarONomeNumaEntrega(TestComOsDadosDoCliente):
+    """KAM-398: com a revisao, o nome muda-se no «Alterar» e a entrega fica como estava."""
+
+    PORTAS = {**ComEntrega.PORTAS, "revisao": True}
+
+    def test_o_nome_novo_volta_ao_resumo_com_a_mesma_morada(self) -> None:
+        self.com.ficha = {"nome": ("dado", NOME), "numero": ("whatsapp", None)}
+        self.escreve("quero comprar uma camisa azul")
+        self.toca(RECEBER)
+        self.escreve(MORADA)
+        self.toca(self.opcao("Alterar"))
+        self.assertEqual(list(self.lista.values()), ["Nome", "Mudar a entrega", "Carrinho", "Falar com um colega"])
+        self.toca(self.opcao("Nome"))
+        self.escreve("Domingos Kiala")
+        self.assertEqual(self.com.ficha["nome"], ("dado", "Domingos Kiala"))
+        self.assertIn(saida.MARCA_DO_NOME, self.texto)
+        self.assertIn(saida.MARCA_DA_MORADA_NO_RESUMO, self.texto)
+        self.assertEqual(self.resumo(), ["Confirmar", "Alterar", "Cancelar"])
+        (morada,) = self.com.moradas.values()
+        self.assertEqual(morada["referencia"], MORADA)
+        self.assertEqual(self.encomendas, 0)
+
+
 class TestTextos(unittest.TestCase):
     def test_nenhum_leva_algarismos(self) -> None:
         self.assertEqual([n for n, t in TEXTOS.items() if any(c.isdigit() for c in t)], [])
@@ -1136,6 +1161,7 @@ class TestComARevisao(ComEntrega):
                 "Subtotal: 12 500 Kz",
                 "Taxa de entrega (Viana Sede): 3 000 Kz",
                 "Total: 15 500 Kz",
+                f"Entrega ao domicílio: {saida.MARCA_DA_MORADA_NO_RESUMO}",
                 TEXTOS["morada_guardada"],
                 DA_REVISAO["desistir"],
             ],
@@ -1153,6 +1179,37 @@ class TestComARevisao(ComEntrega):
         self.assertIn("modo:mudar", self.lista)
         self.toca("modo:mudar")
         self.assertIn(TEXTOS["qual_modalidade"], self.texto)
+
+    def test_mudar_de_morada_ou_para_levantar_volta_ao_resumo_com_o_mesmo_carrinho(self) -> None:
+        """Criterio 2 do KAM-398. A morada nova e outra, e a encomenda leva a ultima."""
+        self.ate_ao_resumo()
+        antes = self.conversa.grafo.get_state(self.conversa.config).values["cart"]["linhas"]
+        self.toca(next(b for b in self.botoes if b.startswith("cart:rever:")))
+        self.toca("modo:mudar")
+        self.toca(RECEBER)
+        self.toca(f"zona:{VIANA['id']}")
+        final = self.diz("Rua da Farmácia, portão verde")
+        self.assertEqual(list(final["cart"]["linhas"]), list(antes))
+        self.assertEqual(self.texto.count(saida.MARCA_DA_MORADA_NO_RESUMO), 1)
+        self.assertNotIn("portão", self.texto)
+        self.toca(next(b for b in self.botoes if b.startswith("cart:rever:")))
+        self.toca("modo:mudar")
+        final = self.toca(LEVANTAR)
+        self.assertEqual(list(final["cart"]["linhas"]), list(antes))
+        self.assertNotIn(saida.MARCA_DA_MORADA_NO_RESUMO, self.texto)
+        self.assertEqual(self.resumo(), ["Confirmar", "Alterar", "Cancelar"])
+        self.assertEqual(self.com.criadas(), [])
+
+    def test_a_marca_e_o_tecto_sao_os_do_envio(self) -> None:
+        raiz = Path(__file__).resolve().parents[3]
+        fonte = (raiz / "packages/core-ts/src/resposta/morada.ts").read_text(encoding="utf-8")
+        self.assertIn(f'MARCA_DA_MORADA_NO_RESUMO = "{saida.MARCA_DA_MORADA_NO_RESUMO}"', fonte)
+        self.assertIn(f"MAXIMO_DA_MORADA_ENVIADA = {saida.MAXIMO_DA_MORADA_ENVIADA};", fonte)
+
+    def test_a_morada_conta_para_o_tecto_dos_botoes(self) -> None:
+        justo = "x" * (saida.MAXIMO_DO_TEXTO_COM_BOTOES - saida.MAXIMO_DA_MORADA_ENVIADA)
+        self.assertEqual(saida.accao_que_cabe(justo + saida.MARCA_DA_MORADA_NO_RESUMO, ("cancelar",), ())[1], ())
+        self.assertEqual(len(saida.accao_que_cabe("x" + justo + saida.MARCA_DA_MORADA_NO_RESUMO, ("cancelar",), ())[1]), 1)
 
 
 class ComEntregaEPontos(ComDasEntregas, ComDosPontos):

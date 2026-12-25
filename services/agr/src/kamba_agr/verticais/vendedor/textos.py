@@ -642,6 +642,8 @@ TEXTOS_DOS_DADOS: Final = {
 TEXTOS_DA_REVISAO: Final = {
     # A marca troca-a o envio pelo nome (`saida.MARCA_DO_NOME`); sem nome guardado, a linha nao sai.
     "linha_do_nome": "Nome: [nome do cliente]",
+    # Outra marca, trocada pela morada em recolha (`saida.MARCA_DA_MORADA_NO_RESUMO`).
+    "linha_da_morada": "Entrega ao domicílio: [morada de entrega]",
     "nome_mudar": "Que nome quer que fique no pedido? Escreva-o, ou volte ao carrinho sem mudar nada.",
     "na_loja": "Entrega: levantamento na loja, sem taxa.",
     "desistir": "Se desistir, basta não pagar: não tem custos.",

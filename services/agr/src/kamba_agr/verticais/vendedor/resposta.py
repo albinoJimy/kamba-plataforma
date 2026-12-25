@@ -279,6 +279,8 @@ def compose(deps: Dependencias):
             elif com_o_botao and entrega and not valores:
                 blocos.append({"type": "text", "text": TEXTOS_DA_ENTREGA["so_levantamento"]})
             if com_o_botao and entrega and carrinho["entrega"].get("modo") == ENTREGA:
+                if deps.revisao:
+                    blocos.append({"type": "text", "text": TEXTOS_DA_REVISAO["linha_da_morada"]})
                 blocos.append({"type": "text", "text": TEXTOS_DA_ENTREGA["morada_guardada"]})
             if com_o_botao and len(meios or ()) == 1:
                 unico = MEIO_POR_EXTENSO[meios[0]]

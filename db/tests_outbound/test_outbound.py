@@ -330,6 +330,7 @@ TESTES_OBRIGATORIOS = (
     "[bd] o passo não entra numa sincronização que já falhou",
     # KAM-398: o nome do cliente so existe na mensagem que vai a Meta.
     "KAM-398: o nome sai do cofre só para a Meta, e na base fica a marca; apagado, sai sem a linha",
+    "KAM-398: a morada em recolha sai só para a Meta, e na base fica a marca; de outro contacto não sai",
     "[bd] concluir depois do prazo não concluí",
     "[bd] concluir sem os dois passos não concluí",
     "[bd] o alerta das 12 h é idempotente, e é o `alertado_em` que o faz",
