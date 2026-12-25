@@ -325,7 +325,7 @@ class TestPublicacao(ComFila):
             "UPDATE platform.evt_subscricoes SET desde = now() + interval '1 hour' WHERE consumer = 'acabado_de_chegar'"
         )
         self.lancar_publicador("a")
-        self.assertTrue(esperar_por(lambda: self.pendentes() == 0, ESPERA), self.diagnostico())
+        self.assertTrue(esperar_por(lambda: self.pendentes() == 0, 30), self.diagnostico())
         self.assertEqual(self.fila.pendentes(self.nome_da_fila(evento)), 1, "quem ja subscrevia deixou de o receber")
         self.assertEqual(self.fila.pendentes(self.nome_da_fila(evento, "acabado_de_chegar")), 0)
 

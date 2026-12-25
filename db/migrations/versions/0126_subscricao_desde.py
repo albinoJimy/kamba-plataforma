@@ -31,17 +31,16 @@ fase = "expand"
 
 #: As que podem nascer na mesma instalacao que esta revisao.
 RECENTES = (
-    "order.exception", "order.preparation_changed", "conversation.mode_changed", "conversation.notice_held",
+    "'order.exception', 'order.preparation_changed', 'conversation.mode_changed', 'conversation.notice_held'"
 )
 
 
 def upgrade() -> None:
     op.execute("ALTER TABLE platform.evt_subscricoes ADD COLUMN desde timestamptz NOT NULL DEFAULT '-infinity'")
     op.execute("ALTER TABLE platform.evt_subscricoes ALTER COLUMN desde SET DEFAULT now() - interval '1 minute'")
-    tipos = ", ".join(f"'{t}'" for t in RECENTES)
     op.execute(
         "UPDATE platform.evt_subscricoes SET desde = now() - interval '1 minute' "
-        f"WHERE consumer IN ('agr_vendedor', 'agr_servicos') AND tipo IN ({tipos})"
+        f"WHERE consumer IN ('agr_vendedor', 'agr_servicos') AND tipo IN ({RECENTES})"
     )
     op.execute(
         "COMMENT ON COLUMN platform.evt_subscricoes.desde IS "
