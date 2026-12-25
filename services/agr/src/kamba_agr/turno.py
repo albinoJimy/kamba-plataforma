@@ -139,9 +139,10 @@ def sem_nada_que_ler(invocacao: InvocacaoDoAgente) -> bool:
 
     So uma `text` traz `message_id` (KAM-232). O resto entrava com a janela vazia, os nos liam
     nela a ultima frase escrita, e uma imagem com «quero uma camisa» no carrinho juntava outra.
-    A foto do dono e do catalogo, tambem quando nao chegou (`dono/catalogo.py`).
+    A foto do dono e do catalogo, tambem quando nao chegou (`dono/catalogo.py`). Uma localizacao
+    pode ser a morada (KAM-395), e quem o sabe e o carrinho: decide-o o `ingest`.
     """
-    if invocacao.message_id is not None or invocacao.type in ("interactive", "audio"):
+    if invocacao.message_id is not None or invocacao.type in ("interactive", "audio", "location"):
         return False
     return not (invocacao.type == "image" and invocacao.persona == PERSONA_DONO)
 
@@ -711,8 +712,9 @@ class ExecutorDeTurnos:
                     elif not por_responder:
                         desfecho = "ignorado"
                     else:
-                        # A que tem o que ler decide: a imagem que veio com ela nao pede resposta.
-                        base = por_responder[0]
+                        # Decide a escrita, depois a que tem o que ler: a imagem que veio com ela
+                        # nao pede resposta, e uma nota de voz nao cala o texto que a acompanha.
+                        base = next((i for i in por_responder if i.message_id), por_responder[0])
                         estado = estado_inicial(base)
                         if not com_que_ler:
                             estado["input_kind"] = ENTRADA_SEM_TEXTO

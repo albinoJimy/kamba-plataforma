@@ -1227,12 +1227,15 @@ encomenda criada não se propõe outra. Só com a flag da jornada, que é quem g
 pode ser o tamanho; as verticais Serviços e Dono continuam a ler só a última
 mensagem do lote, e um carrinho leva um artigo: «2 camisas e 3 calças» pergunta.
 
-**Uma mensagem sem texto não repete a frase anterior (KAM-481).** Só uma `text` traz `message_id`, e por isso uma imagem, um
-documento ou uma localização do cliente entravam com a janela vazia: os nós liam nela a última frase escrita e cumpriam-na outra
+**Uma mensagem sem texto não repete a frase anterior (KAM-481).** Só uma `text` traz `message_id`, e por isso uma imagem ou um
+documento do cliente entravam com a janela vazia: os nós liam nela a última frase escrita e cumpriam-na outra
 vez. Uma imagem com «quero comprar uma camisa azul» no carrinho juntava outra camisa. Agora o `turno.py` diz ao grafo que não há
 nada que ler (`input_kind` `sem_texto`), e ele pede que se escreva. Com uma encomenda por pagar, a imagem pode ser o comprovativo:
 o texto diz para escrever «já paguei». Uma reacção ou um autocolante não têm resposta, e contam-se em
 `agr_turns_total{outcome="ignorado"}` (`tecnica/01` §5.4). Num lote com uma mensagem escrita, decide a escrita. Vale nas três verticais.
+Uma localização continua a servir de morada quando a entrega a espera (KAM-395); fora disso, o `ingest` dá-lhe o mesmo `sem_texto`.
+A pergunta da entrega fica de pé mais um turno. Um «sim» a uma oferta anterior (falar com um colega, apagar os dados, cancelar) não:
+depois de uma imagem tem de se voltar a pedir.
 
 **Uma queda curta do COM ou do IDX não entrega o cliente a uma pessoa (KAM-459).** Se o `propose_cart` ou a
 pesquisa do `cart_build` der `UPSTREAM_*` também na repetição, o cliente lê que o sistema não respondeu e que

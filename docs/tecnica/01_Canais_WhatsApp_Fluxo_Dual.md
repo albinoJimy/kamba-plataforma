@@ -252,7 +252,7 @@ de 1,5 s (a calibrar), sem nunca atrasar mais do que isso; (3) estados (`sent`/`
 | `text` | Directo ao AGR |
 | `audio` (nota de voz) | `media_id` → GET autenticado → StorageProvider (ADR-014) → MED/STT (`02` §11). URL Meta nunca persistida (expira) |
 | `image`, `document` | MED; imagem pode ser comprovativo: **nunca prova de pagamento** (ADR-013). Enquanto o MED não serve o cliente, pede-se texto (KAM-481) |
-| `location` | Pin para morada de entrega (GEO, C); até lá, pede-se texto (KAM-481) |
+| `location` | Pin para morada de entrega (GEO, C). Numa entrega em curso junta-se à morada (KAM-395); fora dela, pede-se texto (KAM-481) |
 | `interactive` (`button_reply`, `list_reply`) | Evento tipado com `reply.id`; o AGR confia no `id` que emitiu, não no título |
 | `order` (carrinho nativo) | Fora do Piloto (§4.5); registar e responder com fluxo próprio |
 | `reaction`, `sticker`, `unsupported` | Ignorar com contagem; `unsupported` → pedir texto |

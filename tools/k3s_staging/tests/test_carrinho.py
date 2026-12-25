@@ -43,9 +43,10 @@ def hexa(texto: str) -> str:
 class No:
     """O no falso: uma oferta com preco, e um Assistente que obedece (ou nao) ao preco e aos botoes."""
 
-    def __init__(self, *, flag="ligada", encomenda=False, cala=False, tira=True, intruso=False, revisao="desligada") -> None:
+    def __init__(self, *, flag="ligada", encomenda=False, cala=False, tira=True, intruso=False, revisao="desligada",
+                 imagem_compra=False) -> None:
         self.flag, self.encomenda, self.cala, self.tira, self.intruso = flag, encomenda, cala, tira, intruso
-        self.revisao = revisao
+        self.revisao, self.imagem_compra = revisao, imagem_compra
         self.preco, self.precos_postos = 250_000, []
         self.linhas: dict[str, int] = {}
         self.versao, self.mostrado, self.pedidos = 1, 0, 0
@@ -82,6 +83,12 @@ class No:
             self.linhas.update({"stg-carregador": 1} if "carregador" in dito else {"stg-cabo": 2})
             self.versao += 1
             return self.resumo()
+        if mensagem["type"] == "image":
+            if self.imagem_compra:
+                self.linhas["stg-cabo"] += 2
+                return self.resumo()
+            self.texto, self.opcoes = "Por aqui só consigo ler mensagens escritas.", []
+            return None
         toque = mensagem["interactive"]
         ident = toque[toque["type"]]["id"]
         if ident == "rever":
@@ -148,7 +155,7 @@ class TestMedicao(unittest.TestCase):
 
     def test_cada_defeito_reprova_e_o_preco_volta_na_mesma(self) -> None:
         for passo, no in (("remover pela lista", No(tira=False)), ("o preco que mudou", No(encomenda=True)),
-                          ("o preco que mudou", No(cala=True))):
+                          ("a imagem nao compra", No(imagem_compra=True)), ("o preco que mudou", No(cala=True))):
             with self.subTest(passo):
                 self.assertFalse(no.correr())
                 self.assertFalse(no.emitidos[passo])

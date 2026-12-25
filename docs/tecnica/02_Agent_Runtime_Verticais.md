@@ -487,7 +487,7 @@ stateDiagram-v2
 |---|---|---|
 | 1 | START → `ingest` | sempre |
 | 2 | `ingest` → `stt` | `input_kind == audio`, ou `sem_texto` (segue sempre pela 6) |
-| 3 | `ingest` → `guard_in` | texto, botão |
+| 3 | `ingest` → `guard_in` | texto, botão, localização que responde à entrega |
 | 4 | `ingest` → END | `turn_id` já processado, contacto bloqueado ou excesso de ritmo |
 | 5 | `stt` → `guard_in` | confiança alta e idioma `pt` |
 | 6 | `stt` → `ask_repeat` | confiança média (§10), ou mensagem sem texto |

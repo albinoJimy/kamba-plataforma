@@ -308,12 +308,16 @@ def unknown_reply(deps: Dependencias):
 
 def ask_repeat(deps: Dependencias):
     """Linha 6 -> 34: a nota de voz que nao se percebeu (§10), ou o que nao traz texto."""
+    from .entrega import com_a_pergunta_de_pe
 
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         if estado.get("input_kind") != ENTRADA_SEM_TEXTO:
-            return _resposta_estatica(MSG_REPETIR)
-        por_pagar = estado.get("stage") == "awaiting_payment"
-        return _resposta_estatica(MSG_SO_TEXTO_POR_PAGAR if por_pagar else MSG_SO_TEXTO)
+            texto = MSG_REPETIR
+        elif estado.get("stage") == "awaiting_payment":
+            texto = MSG_SO_TEXTO_POR_PAGAR
+        else:
+            texto = MSG_SO_TEXTO
+        return {**_resposta_estatica(texto), **com_a_pergunta_de_pe(estado)}
 
     return no
 
