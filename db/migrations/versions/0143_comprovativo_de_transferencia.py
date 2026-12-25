@@ -20,8 +20,9 @@ descarga repete-se em fundo, e a ligacao ja esta feita.
 ## Quem lia «a ultima linha da cobranca»
 
 A `confirmador_retirar` (`0127`) lia a decisao da ultima linha, e um comprovativo, que nao decide nada,
-tapava um pagamento retido. Passa a ler a ultima que decidiu. As outras funcoes filtram pela fase, pela
-decisao ou pelo motivo.
+tapava um pagamento retido. Passa a ler a ultima que decidiu. A `cobranca_manual_em_conversa` (`0134`) e a
+`cobranca_situacao` (`0128`) contam qualquer linha, e fica assim: quem mandou um comprovativo tem conversa, e
+a cobranca dele expira mais tarde. As outras filtram pela fase, pela decisao ou pelo motivo.
 
 ## Os dados bancarios
 
@@ -160,7 +161,7 @@ def _anexar() -> None:
                 WHERE a.tenant_id = v_charge.tenant_id AND a.asset_id = p_asset_id
                   AND a.contact_id = p_actor_contact_id
                   AND a.classe IN ('media_imagem', 'media_documento')
-                  AND a.estado <> 'rejeitado') THEN
+                  AND a.estado IN ('pendente', 'armazenado')) THEN
             RETURN 'desconhecido';
           END IF;
           IF EXISTS (SELECT 1 FROM {CONFIRMACOES} m

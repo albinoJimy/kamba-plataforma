@@ -126,6 +126,8 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(flags, dict.fromkeys(servicos, "ligada"))
         self.assertEqual(
             arranque.ambiente_de(COMPOSE, "worker-canal-entrada").get("KAMBA_IMAGEM_DO_CLIENTE"), "ligada")
+        # O aviso ao dono manda-o a pagina do pagamento, que so existe com esta.
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "onboarding-web").get("KAMBA_CONFIRMAR_NO_PAINEL"), "ligada")
 
     def test_a_flag_dos_indicadores_e_a_mesma_nos_tres_servicos(self):
         """KAM-412: sem ela no `agr` ninguem conta o que se procurou, e a pagina dizia que nada se procurou."""

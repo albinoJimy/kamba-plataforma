@@ -1780,7 +1780,8 @@ cliente, com o modelo de fora:
 - **Na hora a seguir a declarar**, uma imagem ou um PDF sem legenda é o comprovativo, sem perguntar. Uma legenda que o diz («segue o
   comprovativo») junta-o e, se faltava, declara. Escrever «é um comprovativo» a seguir vale o mesmo que o botão.
 - **Fora disso pergunta-se.** A resposta à imagem leva «É um comprovativo» só se houver uma transferência aberta; com várias, o toque
-  pergunta de que pedido é.
+  pergunta de que pedido é, e o número escrito a seguir vale o mesmo que o botão. Uma legenda de outro assunto segue para a conversa.
+- **Com o pedido dito, vale o que se disse.** «Já paguei o pedido N» ao lado do ficheiro escolhe esse, mesmo que outro já estivesse declarado.
 - **O dono é avisado uma vez por cobrança**, e não a cada ficheiro. Se o ficheiro ainda não chegou, junta-se na mesma.
 - **As instruções trazem o banco, o titular e o IBAN** que a loja escreveu, com o IBAN sozinho na linha para se copiar. Sem eles, vale o texto
   antigo da loja.
@@ -1789,7 +1790,9 @@ cliente, com o modelo de fora:
 
 **Limites:** o assistente não lê o ficheiro, e não diz se é mesmo um comprovativo. Quem recebeu a conta antiga pode ainda transferir para ela.
 O IBAN confere-se na forma, e não se a conta existe ou é da loja. Quem tiver o painel **e** o WhatsApp do dono muda a conta. Uma falha
-da base repete o turno, com o ficheiro já guardado.
+da base repete o turno, com o ficheiro já guardado. Se o processo cair entre a declaração e o fim do turno, o ponto da venda (KAM-416) fica
+por actualizar até à mensagem seguinte. Desligada a flag, os botões «Já paguei» já enviados deixam de ser tratados aqui: o que o toque
+faz então está por verificar. A ordem de instalar está em `docs/media.md` §12.1.
 
 **Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
 pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):

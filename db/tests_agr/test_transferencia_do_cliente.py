@@ -195,21 +195,19 @@ class TestNoPasso(_ComCliente):
 
     def test_nem_imagem_nem_pdf_pede_outra_vez(self) -> None:
         self.paguei()
-        for m in (self.ficheiro(tipo="document", estado="rejeitado")[0], self.mensagem("document")):
+        # O `falhou` ja nao se repete: dizer «não precisa de enviar outra vez» deixava a loja sem ele.
+        for m in (self.ficheiro(tipo="document", estado="rejeitado")[0], self.ficheiro(estado="falhou")[0],
+                  self.mensagem("document")):
             self.assertEqual(len(self.tratar(m).wamids), 1)
             self.assertEqual(self.ultima(), cc.TEXTOS["outro_ficheiro"])
         self.assertEqual(self.juntos(), [])
 
     def test_por_descarregar_junta_se_na_mesma_e_ninguem_espera(self) -> None:
         self.paguei()
-        for estado in ("pendente", "falhou"):
-            with self.subTest(estado):
-                self.envelhecer(1)
-                m, asset = self.ficheiro(estado=estado)
-                self.tratar(m)
-                self.assertIn(asset, self.juntos())
-                self.assertEqual(self.ultima(), self.dito_com("adiado"))
-        self.assertEqual(self.avisos, ["associacao_adiada"] * 2)
+        m, asset = self.ficheiro(estado="pendente")
+        self.tratar(m)
+        self.assertEqual((self.juntos(), self.ultima()), ([asset], self.dito_com("adiado")))
+        self.assertEqual(self.avisos, ["associacao_adiada"])
 
     def test_dois_ficheiros_ficam_os_dois_e_um_album_tem_uma_resposta(self) -> None:
         self.paguei()
@@ -252,15 +250,30 @@ class TestNoPasso(_ComCliente):
         self.assertEqual((self.juntos(), self.juntos(cobranca)), ([], [asset]))
         self.assertEqual(self.ultima(), self.dito_com("recebido", numero))
 
+    def test_o_pedido_escrito_responde_a_pergunta_e_so_a_ela(self) -> None:
+        cobranca, numero = self.outra_encomenda()
+        self.paguei()
+        self.paguei(cobranca)
+        sem_pergunta = self.mensagem(texto=numero)
+        self.assertEqual(self.tratar(sem_pergunta), cc.Tratado())
+        (a, um), (b, dois) = self.ficheiro(), self.ficheiro()
+        self.tratar(a)
+        self.tratar(b)
+        self.assertEqual(self.textos(self.comprador).count(cc.TEXTOS["de_que_pedido"]), 1, "um album, uma pergunta")
+        self.assertEqual(len(self.tratar(self.mensagem(texto=f"é do {numero.lower()}")).wamids), 1)
+        self.assertEqual((self.juntos(), set(self.juntos(cobranca))), ([], {um, dois}))
+
     def test_uma_legenda_de_outro_assunto_segue_para_o_grafo(self) -> None:
         self.paguei()
-        m, asset = self.ficheiro("quero mais duas camisas")
-        self.assertEqual(self.tratar(m).wamids, frozenset())
-        self.assertEqual(self.juntos(), [asset])
-        pergunta, outro = self.ficheiro("tem este em azul?")
-        tratado = self.tratar(pergunta)
-        self.assertEqual((tratado.wamids, tratado.anexo), (frozenset(), f"anexo:{outro}:{self.cobranca}"))
-        self.assertEqual(self.juntos(), [asset])
+        avisos = self.textos(self.dono)
+        for legenda in ("quero esta em azul", "tem este em azul?"):
+            m, asset = self.ficheiro(legenda)
+            tratado = self.tratar(m)
+            self.assertEqual((tratado.wamids, tratado.anexo), (frozenset(), f"anexo:{asset}:{self.cobranca}"))
+        self.assertEqual((self.juntos(), self.textos(self.dono)), ([], avisos))
+        # A do comprovativo verdadeiro continua a avisar.
+        self.tratar(self.ficheiro()[0])
+        self.assertEqual(len(self.textos(self.dono)), len(avisos) + 1)
 
     def test_o_undecimo_diz_que_a_loja_ja_tem_varios(self) -> None:
         self.paguei()
@@ -380,6 +393,29 @@ class TestForaDoPasso(_ComCliente):
         tratado = self.tratar(m, texto)
         self.assertEqual((tratado.wamids, tratado.declarado), (frozenset({m.wamid}), None))
         self.assertEqual((self.juntos(), self.textos(self.comprador)), ([asset], []))
+
+    def test_com_outro_pedido_ja_declarado_o_texto_ao_lado_e_que_diz_de_qual_e(self) -> None:
+        cobranca, numero = self.outra_encomenda()
+        self.paguei()
+        m, asset = self.ficheiro()
+        self.tratar(m, self.mensagem(texto=f"já paguei o pedido {numero}"))
+        self.assertEqual((self.juntos(), self.juntos(cobranca)), ([], [asset]))
+        self.envelhecer(1)
+        outro, _asset = self.ficheiro()
+        self.tratar(outro, self.mensagem(texto="já paguei"))
+        self.assertEqual((self.juntos(), self.juntos(cobranca)), ([], [asset]), "sem o numero, pergunta-se")
+        self.assertEqual(self.ultima(), cc.TEXTOS["de_que_pedido"])
+
+    def test_o_que_diz_o_que_e_vale_para_a_imagem_do_mesmo_lote(self) -> None:
+        for depois in (lambda: (self.mensagem(texto="é o comprovativo"), None), lambda: self.ficheiro("segue o comprovativo")):
+            m, asset = self.ficheiro()
+            segunda, outro = depois()
+            antes = len(self.textos(self.comprador))
+            tratado = self.tratar(m, segunda)
+            self.assertEqual((tratado.wamids, tratado.anexo), (frozenset({m.wamid, segunda.wamid}), None))
+            self.assertLessEqual({asset, outro} - {None}, set(self.juntos()))
+            self.assertEqual(len(self.textos(self.comprador)), antes + 1)
+            self.envelhecer(1)
 
 
 class TestAPorta(_ComCliente):

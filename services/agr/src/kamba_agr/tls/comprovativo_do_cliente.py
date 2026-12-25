@@ -11,7 +11,10 @@ nao se resolve (uma legenda com uma pergunta, uma imagem sem cobranca aberta) se
 ## O que «no passo do pagamento» quer dizer
 
 O cliente disse que pagou ha menos de uma hora (*proposta*), por toque ou por escrito, ou di-lo nesta
-mensagem. So com um pedido nessa situacao: com dois pergunta-se de qual e.
+mensagem. So com um pedido nessa situacao: com dois pergunta-se de qual e. Se o diz num texto ao lado
+do ficheiro, vale o pedido que o texto nomeia, e nao o que ele tinha declarado antes.
+
+Uma legenda de outro assunto segue para o grafo, e o ficheiro dela nao se junta.
 
 ## Uma transaccao
 
@@ -137,14 +140,14 @@ SQL_DO_ALBUM: Final = (
     "SELECT a.asset_id, a.estado FROM platform.media_assets a "
     "JOIN platform.media_assets t ON t.tenant_id = a.tenant_id AND t.conversation_id = a.conversation_id "
     "AND t.contact_id = a.contact_id "
-    "WHERE t.tenant_id = %s AND t.asset_id = %s AND t.contact_id = %s AND a.estado <> 'rejeitado' "
+    "WHERE t.tenant_id = %s AND t.asset_id = %s AND t.contact_id = %s AND a.estado IN ('pendente', 'armazenado') "
     "AND a.criado_at BETWEEN t.criado_at - make_interval(secs => %s) AND t.criado_at + make_interval(secs => %s) "
     "ORDER BY a.asset_id <> t.asset_id, a.criado_at LIMIT 10"
 )
 #: O ultimo ficheiro da conversa que ainda nao se juntou: e desse que fala «é um comprovativo» escrito.
 SQL_ULTIMO_POR_JUNTAR: Final = (
     "SELECT a.asset_id FROM platform.media_assets a "
-    "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.conversation_id = %s AND a.estado <> 'rejeitado' "
+    "WHERE a.tenant_id = %s AND a.contact_id = %s AND a.conversation_id = %s AND a.estado IN ('pendente', 'armazenado') "
     "AND a.criado_at > now() - make_interval(secs => %s) "
     "AND NOT EXISTS (SELECT 1 FROM platform.manual_confirmations m WHERE m.tenant_id = a.tenant_id "
     "AND m.canal_msg_id = 'comprovativo:' || a.asset_id::text) "
@@ -154,13 +157,27 @@ SQL_DO_MESMO_ALBUM: Final = (
     "SELECT 1 FROM platform.manual_confirmations WHERE tenant_id = %s AND charge_id = %s "
     "AND fase = 'comprovativo_cliente' AND criado_at > now() - make_interval(secs => %s) LIMIT 1"
 )
+#: A pergunta «de que pedido e?», se foi a ultima coisa que se disse nesta conversa.
+SQL_PERGUNTA: Final = (
+    "SELECT botoes, criado_at > now() - make_interval(secs => %s) FROM ("
+    "SELECT botoes, criado_at, texto FROM platform.agent_replies "
+    "WHERE tenant_id = %s AND conversation_id = %s ORDER BY criado_at DESC LIMIT 1) r "
+    "WHERE r.texto = %s AND r.criado_at > now() - make_interval(secs => %s)"
+)
 SQL_ANEXAR: Final = "SELECT platform.manual_anexar(%s, %s, %s)"
 
+#: «K7Q2M9X0», «pedido K7Q2M9X0», «é do K7Q2M9X0»: a resposta escrita a pergunta.
+_SO_O_PEDIDO: Final = re.compile(
+    rf"\s*(?:e )?(?:(?:d?[oa] )?pedido |d?[oa] )?({pm.NUMERO_PUBLICO.pattern})[\s.!]*", re.IGNORECASE
+)
 _UUID: Final = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 _TOQUE_PAGUEI: Final = re.compile(f"{PREFIXO_DE_PAGUEI}({_UUID})")
 _TOQUE_ANEXO: Final = re.compile(f"{PREFIXO_DO_ANEXO}({_UUID})(?::({_UUID}))?")
-_COMPROVATIVO: Final = re.compile(r"\b(?:comprovativo|comprovante|talao|recibo)\b")
-_NEGA: Final = re.compile(r"\b(?:nao|sem)\b")
+_COMPROVATIVO: Final = re.compile(r"\b(?:comprovativo|comprovante|talao)\b")
+#: O que nega, o que ainda se vai fazer, e quem pede um a loja.
+_NAO_E_ESTE: Final = re.compile(
+    r"\b(?:nao|sem|quando|amanha|depois|logo|mais tarde|ja envio|ja mando|vou|vamos|quero|queria|preciso)\b"
+)
 #: O «É um comprovativo» do botao, escrito.
 _E_UM_COMPROVATIVO: Final = re.compile(
     r"(?:sim|isso)?[\s,.]*(?:isto )?e (?:um |o |o meu |um dos )?(?:comprovativo|comprovante|talao)"
@@ -206,6 +223,7 @@ def interessa(invocacoes: Sequence[Any], textos: Mapping[str, str]) -> bool:
         i.type in TIPOS
         or (i.botao or "").startswith((PREFIXO_DE_PAGUEI, PREFIXO_DO_ANEXO))
         or _e_um_comprovativo(textos.get(i.message_id or "", ""))
+        or _so_o_pedido(textos.get(i.message_id or "", "")) is not None
         for i in invocacoes
     )
 
@@ -218,13 +236,19 @@ def _e_um_comprovativo(texto: str) -> bool:
     return len(texto) <= 60 and _E_UM_COMPROVATIVO.fullmatch(_limpo(texto)) is not None
 
 
+def _so_o_pedido(texto: str) -> str | None:
+    lido = _SO_O_PEDIDO.fullmatch(sem_acento(texto)) if len(texto) <= 40 else None
+    # Todos os numeros levam um algarismo ou nao se distinguem de uma palavra.
+    return lido[1].upper() if lido and re.search(r"\d", lido[1]) else None
+
+
 def _fala_do_pagamento(texto: str) -> bool:
     """«Segue o comprovativo», «já paguei, pode ver?»: a legenda diz o que a imagem e."""
     from ..verticais.vendedor.pagamento import declarou_pagamento
 
     limpo = _limpo(texto)
     return declarou_pagamento(texto) or bool(
-        _COMPROVATIVO.search(limpo) and "?" not in limpo and not _NEGA.search(limpo)
+        _COMPROVATIVO.search(limpo) and "?" not in limpo and not _NAO_E_ESTE.search(limpo)
     )
 
 
@@ -259,25 +283,32 @@ class _Lote:
         if contacto is None or contacto[0]:
             return Tratado()
         # O texto que declara o pagamento segue para o grafo, e e ele que responde.
-        declara_ao_lado = any(
-            self._declara(i) for i in self.invocacoes if i.type not in TIPOS and i.message_id
+        declara_ao_lado = " ".join(
+            self.textos.get(i.message_id, "") for i in self.invocacoes
+            if i.type not in TIPOS and i.message_id and self._declara(i)
         )
-        for invocacao in self.invocacoes:
+        # Primeiro o que diz o que o ficheiro e: «é o comprovativo» depois da imagem vale para ela.
+        for invocacao in sorted(self.invocacoes, key=self._muda):
             if self._uma(invocacao, declara_ao_lado):
                 self.wamids.add(invocacao.wamid)
         return Tratado(frozenset(self.wamids), self.anexo, self.declarado)
+
+    def _muda(self, invocacao: Any) -> bool:
+        return invocacao.type in TIPOS and not _fala_do_pagamento(self.textos.get(invocacao.message_id or "", ""))
 
     def _declara(self, invocacao: Any) -> bool:
         from ..verticais.vendedor.pagamento import declarou_pagamento
 
         return declarou_pagamento(self.textos.get(invocacao.message_id, ""))
 
-    def _uma(self, invocacao: Any, declara_ao_lado: bool) -> bool:
+    def _uma(self, invocacao: Any, declara_ao_lado: str) -> bool:
         """`True` se a mensagem ficou respondida (ou nao precisa de resposta)."""
         texto = self.textos.get(invocacao.message_id or "", "")
         pago = _TOQUE_PAGUEI.fullmatch(invocacao.botao or "")
         anexo = _TOQUE_ANEXO.fullmatch(invocacao.botao or "")
         escrito = invocacao.type not in TIPOS and _e_um_comprovativo(texto)
+        if invocacao.type not in TIPOS and (numero := _so_o_pedido(texto)) is not None:
+            anexo = _TOQUE_ANEXO.fullmatch(self._botao_do_pedido(numero))
         if not (pago or anexo or escrito or invocacao.type in TIPOS):
             return False
         self.cursor.execute(SQL_JA_RESPONDIDA, (self.tenant_id, self._chave(invocacao)))
@@ -361,7 +392,7 @@ class _Lote:
 
     # ----------------------------------------------------------- o ficheiro
 
-    def _ficheiro(self, invocacao: Any, legenda: str, declara_ao_lado: bool) -> bool:
+    def _ficheiro(self, invocacao: Any, legenda: str, declara_ao_lado: str) -> bool:
         cobrancas = self._cobrancas()
         abertas = [c for c in cobrancas if c.aberta]
         if not abertas:
@@ -372,32 +403,30 @@ class _Lote:
             )
         self.cursor.execute(SQL_FICHEIRO, (self.tenant_id, invocacao.wamid, self.contact_id))
         linha = self.cursor.fetchone()
-        guardado = linha is not None and linha[1] != "rejeitado"
+        guardado = linha is not None and linha[1] in ("pendente", "armazenado")
         fala = bool(legenda) and _fala_do_pagamento(legenda)
-        alvos = [c for c in abertas if c.no_passo] or (abertas if fala or declara_ao_lado else [])
-        nomeado = [c for c in abertas if c.numero in pm.numeros_no_texto(legenda)] if fala else []
-        alvos = nomeado or alvos
-        if not alvos or ("?" in legenda and not fala):
+        if declara_ao_lado:
+            # Qual delas o texto declara decide-o o grafo: so se escolhe aqui o que ele nomeia.
+            alvos = abertas
+        else:
+            alvos = [c for c in abertas if c.no_passo] or (abertas if fala else [])
+        dito = legenda if fala else declara_ao_lado
+        alvos = [c for c in abertas if c.numero in pm.numeros_no_texto(dito)] or alvos
+        if not alvos or (legenda and not fala):
             return self._fora_do_passo(invocacao, linha, guardado, legenda, abertas)
         if not guardado:
-            # Com uma legenda que diz outra coisa, responde-se a legenda.
-            return (fala or not legenda) and self._responder(invocacao, "outro_ficheiro")
+            return self._responder(invocacao, "outro_ficheiro")
         asset_id, estado = str(linha[0]), linha[1]
-        calado = bool(legenda) and not fala
         if len(alvos) > 1:
-            if calado:
-                return self._fora_do_passo(invocacao, linha, guardado, legenda, alvos)
             return self._perguntar_de_qual(invocacao, asset_id, alvos)
         alvo = alvos[0]
         do_album = self._do_mesmo_album(alvo.charge_id)
-        # O texto ao lado declara no grafo, e uma legenda de outro assunto nao declara nada.
-        declara = alvo.estado == "emitida" and not calado and not declara_ao_lado
+        # O texto ao lado declara no grafo.
+        declara = alvo.estado == "emitida" and not declara_ao_lado
         desfecho = self._juntar(alvo, asset_id, estado, declara=declara)
-        if calado:
-            return False
         if declara_ao_lado:
             return True
-        if do_album or desfecho == "repetido":
+        if (do_album and desfecho != "cheio") or desfecho == "repetido":
             if declara:
                 self._declarar(invocacao, alvo.charge_id, alvo.numero)
             return True
@@ -419,8 +448,12 @@ class _Lote:
         return False
 
     def _perguntar_de_qual(self, invocacao: Any, asset_id: str, alvos: list[_Cobranca]) -> bool:
-        # shortcut: tres botoes, os pedidos mais recentes; quem tem quatro por pagar escreve o numero
-        # na legenda. Revê-se se aparecer um cliente com mais.
+        # shortcut: tres botoes, os pedidos mais recentes; quem tem quatro por pagar nao ve o quarto, e
+        # manda o ficheiro com o numero na legenda. Revê-se se aparecer um cliente com mais.
+        pergunta = self._pergunta()
+        if pergunta is not None and pergunta[1]:
+            # O resto do album: o toque junta-os todos (`SQL_DO_ALBUM`).
+            return True
         return self._responder(
             invocacao,
             "de_que_pedido",
@@ -490,6 +523,23 @@ class _Lote:
         return True
 
     # ------------------------------------------------------------ as leituras
+
+    def _pergunta(self) -> Any:
+        """`(botoes, ha segundos)` da pergunta «de que pedido e?» ainda por responder, ou `None`."""
+        self.cursor.execute(
+            SQL_PERGUNTA,
+            (
+                ALBUM.total_seconds(), self.tenant_id, self.conversation_id, TEXTOS["de_que_pedido"],
+                PASSO_DO_PAGAMENTO.total_seconds(),
+            ),
+        )
+        return self.cursor.fetchone()
+
+    def _botao_do_pedido(self, numero: str) -> str:
+        """O botao da pergunta com este numero: escreve-lo vale o toque. Sem pergunta, vazio."""
+        pergunta = self._pergunta()
+        titulo = f"Pedido {numero}"
+        return next((str(b["id"]) for b in (pergunta[0] if pergunta else ()) if b.get("titulo") == titulo), "")
 
     @staticmethod
     def _chave(invocacao: Any) -> str:

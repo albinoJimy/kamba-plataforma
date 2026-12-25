@@ -39,11 +39,12 @@ export interface ComprovativosDoPainel {
   readonly abrir: LerComprovativo;
 }
 
-/** `$1` a loja, `$2` a encomenda. O ficheiro fora do prazo conta como apagado: a purga da noite leva-o. */
+/** `$1` a loja, `$2` a encomenda. O ficheiro fora do prazo conta como apagado: a purga da noite leva-o. O que não chegou em
+ *  três horas já não chega: a `med-recuperar` desiste ao fim de uma. */
 export const SQL_COMPROVATIVOS_DA_ENCOMENDA = `
   SELECT substr(m.canal_msg_id, length('comprovativo:') + 1) AS asset_id, m.criado_at, a.classe,
          CASE WHEN a.asset_id IS NULL OR a.retain_until <= now() THEN 'apagado'
-              WHEN a.estado = 'rejeitado' THEN 'falhou'
+              WHEN a.estado = 'rejeitado' OR (a.estado = 'pendente' AND a.criado_at < now() - interval '3 hours') THEN 'falhou'
               ELSE a.estado END AS estado
     FROM platform.manual_confirmations m
     JOIN platform.payment_charges c ON c.tenant_id = m.tenant_id AND c.id = m.charge_id

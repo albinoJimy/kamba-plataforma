@@ -22,7 +22,7 @@ from typing import Any, Final
 
 from kamba_core import tenant_guard
 
-from ..contexto import PREFIXO_DO_WAMID_DO_PAINEL
+from ..contexto import PERSONA_DONO, PREFIXO_DO_WAMID_DO_PAINEL
 from ..saida import CANAL_PAINEL, CANAL_WHATSAPP, INICIO_DO_TURNO, gravar_resposta
 from .registo_da_segunda import resumo
 from .segunda_pessoa import PRAZO_S, SQL_JA_RESPONDIDA
@@ -59,7 +59,7 @@ TEXTOS: Final = {
 SQL_CONFIRMAR: Final = "SELECT platform.conta_bancaria_confirmar(%s, %s)"
 SQL_CONTA: Final = (
     "SELECT iban, titular FROM platform.payment_accounts "
-    "WHERE tenant_id = %s AND provider = 'manual' AND iban IS NOT NULL LIMIT 1"
+    "WHERE tenant_id = %s AND provider = 'manual' AND estado = 'ativo' AND iban IS NOT NULL"
 )
 
 
@@ -86,7 +86,9 @@ def confirmar(
             desfecho = str(cursor.fetchone()[0])
         if desfecho in ("aplicado", "repetido"):
             cursor.execute(SQL_CONTA, (tenant_id,))
-            iban, titular = cursor.fetchone()
+            conta = cursor.fetchone()
+            # «Repetido», numa loja que ja nao tem a conta activa.
+            desfecho, iban, titular = ("sem_conta", "", "") if conta is None else (desfecho, *conta)
         gravar_resposta(
             cursor,
             {
@@ -128,7 +130,8 @@ class PortaDosDadosBancarios:
 
     async def escreveu(self, invocacao: Any, texto: str) -> bool:
         """Uma falha **levanta** e o turno repete-se: o codigo nao pode seguir para o modelo."""
-        codigo = ler_codigo(texto)
+        # «conta 45678923» de um cliente e conversa, e o codigo so serve ao dono.
+        codigo = ler_codigo(texto) if invocacao.persona == PERSONA_DONO else None
         if codigo is None:
             return self._seguinte is not None and await self._seguinte(invocacao, texto)
         desfecho = await asyncio.wait_for(

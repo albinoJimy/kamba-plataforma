@@ -797,7 +797,8 @@ export function recepcaoDeMidia(o: PortasDaMidia): RecepcaoDeMidia {
       try {
         await o.porRecuperar(resultado.assetId, pedido);
       } catch (erro) {
-        // O comprovativo junta-se na mesma, e o dono ve que falta o ficheiro. A mensagem segue.
+        // Ninguem o volta a tentar, e a linha fica `pendente`: ao fim de tres horas o painel diz ao dono que
+        // nao chegou. A mensagem segue.
         o.log?.excepcao(erro, "media_por_recuperar_sem_fila");
       }
     }

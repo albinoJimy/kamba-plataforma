@@ -38,7 +38,9 @@ class TestAContaBancaria(_ComCliente):
 
     def escreve(self, texto: str, contacto: str | None = None, wamid: str | None = None) -> bool:
         m = self.mensagem(contacto=contacto or self.dono)
-        m = Mensagem(m.tenant_id, m.contact_id, m.conversation_id, wamid or m.wamid)
+        m = Mensagem(
+            m.tenant_id, m.contact_id, m.conversation_id, wamid or m.wamid,
+            persona="cliente" if contacto else "dono")
         self.vistos: list[str] = []
 
         async def seguinte(_invocacao, visto) -> bool:
@@ -62,10 +64,9 @@ class TestAContaBancaria(_ComCliente):
         self.assertEqual(self.textos(self.dono)[-1], banco.TEXTOS["repetido"].format(fim=IBAN[-4:]))
 
     def test_quem_nao_e_o_dono_ou_se_engana_no_codigo_nao_muda_nada(self) -> None:
-        self.assertTrue(self.escreve(f"CONTA {self.CODIGO}", contacto=self.comprador))
+        self.assertFalse(self.escreve(f"CONTA {self.CODIGO}", contacto=self.comprador), "de um cliente, e conversa")
         self.assertTrue(self.escreve("CONTA 2222-2222"))
-        for quem in (self.comprador, self.dono):
-            self.assertEqual(self.textos(quem)[-1], banco.TEXTOS["invalido"])
+        self.assertEqual(self.textos(self.dono)[-1], banco.TEXTOS["invalido"])
         self.assertIsNone(self.iban())
 
     def test_no_chat_do_painel_nao_conta(self) -> None:

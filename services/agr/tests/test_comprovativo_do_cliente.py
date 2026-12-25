@@ -68,6 +68,8 @@ class TestALeitura(unittest.TestCase):
         for texto, fala in (
             ("Segue o comprovativo", True), ("comprovante da transferência", True), ("já paguei, pode ver?", True),
             ("é este o comprovativo?", False), ("não tenho o comprovativo", False), ("tem em azul", False),
+            ("amanhã envio o comprovativo", False), ("ainda vou pagar, depois mando o comprovativo", False),
+            ("quero o recibo", False), ("preciso de um recibo", False), ("envio o comprovativo", True),
         ):
             with self.subTest(texto):
                 self.assertIs(cc._fala_do_pagamento(texto), fala)
@@ -80,6 +82,14 @@ class TestALeitura(unittest.TestCase):
         ):
             with self.subTest(texto):
                 self.assertIs(cc._e_um_comprovativo(texto), vale)
+
+    def test_o_pedido_escrito(self) -> None:
+        for texto, numero in (
+            ("K7Q2M9X0", "K7Q2M9X0"), ("pedido k7q2m9x0", "K7Q2M9X0"), ("é do K7Q2M9X0.", "K7Q2M9X0"),
+            ("quero uma camisa", None), ("camisa", None), ("já paguei o K7Q2M9X0", None),
+        ):
+            with self.subTest(texto):
+                self.assertEqual(cc._so_o_pedido(texto), numero)
 
     def test_o_codigo_da_conta(self) -> None:
         for texto, codigo in (

@@ -321,10 +321,11 @@ def _resposta_a_imagem(estado: Mapping[str, Any]) -> tuple[str, tuple[str, ...]]
 
     `None` sem ela: uma imagem que nao ficou guardada tem os textos do KAM-481.
     """
-    if not estado.get("asset_id"):
-        return None
+    # Antes do `asset_id`: a que ainda se esta a guardar tem o botao e nao tem a referencia (KAM-402).
     if estado.get("anexo"):
         return MSG_IMAGEM_OU_COMPROVATIVO, (str(estado["anexo"]), BOTAO_PROCURAR, BOTAO_HUMANO)
+    if not estado.get("asset_id"):
+        return None
     por_pagar = estado.get("stage") == "awaiting_payment"
     return MSG_IMAGEM_POR_PAGAR if por_pagar else MSG_IMAGEM_RECEBIDA, (BOTAO_PROCURAR, BOTAO_HUMANO)
 

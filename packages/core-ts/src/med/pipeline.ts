@@ -210,6 +210,16 @@ interface Reserva {
 }
 
 /** O MED: recebe mídia e emite URL interna. */
+/**
+ * KAM-402: uma fotografia que o cliente anexou por «Documento» é uma imagem, com a limpeza e os limites
+ * dela. Decide o tipo que a Meta anuncia, e o tipo real confere-se depois da descarga.
+ */
+function classeDoPedido(pedido: PedidoDeMidia): Classe | null {
+  const [anunciado] = (pedido.contentTypeAnunciado ?? "").toLowerCase().split(";");
+  const eImagem = ["image/jpeg", "image/png"].includes((anunciado ?? "").trim());
+  return pedido.doCliente === true && pedido.waType === "document" && eImagem ? "media_imagem" : classeDe(pedido.waType);
+}
+
 export class Med {
   readonly #bd: ClienteSql;
   readonly #armazenamento: StorageProvider;
@@ -251,7 +261,7 @@ export class Med {
    */
   async receber(pedido: PedidoDeMidia): Promise<ResultadoDeMidia> {
     const ctx: Ctx = { tenantId: pedido.tenantId };
-    const classe = classeDe(pedido.waType);
+    const classe = classeDoPedido(pedido);
     if (classe === null) {
       // **Não se reserva linha para o que não é mídia.** Uma linha com classe
       // inventada não passava o `media_assets_classe_ck`, e uma tabela de mídia

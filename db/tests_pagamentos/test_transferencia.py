@@ -318,15 +318,20 @@ class TestOQueOPainelLe(ComTransferencia):
 
     def test_a_lista_diz_como_esta_cada_ficheiro(self) -> None:
         imagem, pdf = self.ficheiro(), self.ficheiro(classe="media_documento")
-        a_chegar, perdido, passado = self.ficheiro(estado="pendente"), self.ficheiro(estado="falhou"), self.ficheiro()
-        ficheiros = (imagem, pdf, a_chegar, perdido, passado)
+        a_chegar, perdido, parado = (self.ficheiro(estado="pendente") for _ in range(3))
+        passado = self.ficheiro()
+        ficheiros = (imagem, pdf, a_chegar, perdido, parado, passado)
         self.assertEqual({self.anexar(f) for f in ficheiros}, {"associado"})
         self.confirmar(self.cursor, self.tenant)
         self.semente.execute(
             "UPDATE platform.media_assets SET retain_until = now() - interval '1 minute' WHERE asset_id = %s", (passado,))
+        self.semente.execute("UPDATE platform.media_assets SET estado = 'falhou' WHERE asset_id = %s", (perdido,))
+        self.semente.execute(
+            "UPDATE platform.media_assets SET criado_at = now() - interval '4 hours' WHERE asset_id = %s", (parado,))
         self.assertEqual(self.da_lista(), {
             imagem: ("media_imagem", "armazenado"), pdf: ("media_documento", "armazenado"),
             a_chegar: ("media_imagem", "pendente"), perdido: ("media_imagem", "falhou"),
+            parado: ("media_imagem", "falhou"),
             passado: ("media_imagem", "apagado"),
         })
         self.semente.execute("DELETE FROM platform.media_assets WHERE asset_id = %s", (imagem,))

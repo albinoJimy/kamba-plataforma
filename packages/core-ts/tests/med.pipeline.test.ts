@@ -799,6 +799,13 @@ describe("a imagem de um cliente (KAM-384)", () => {
       assert.match(String(linha(m)["storage_ref"]), new RegExp(`^t/${TENANT}/media_documento/`));
     });
 
+    it("uma fotografia mandada como documento e uma imagem", async () => {
+      const m = comImagem();
+      const r = await m.med.receber(documento({ contentTypeAnunciado: "image/jpeg" }));
+      assert.equal(r.estado, "armazenado");
+      assert.match(String(linha(m)["storage_ref"]), new RegExp(`^t/${TENANT}/media_imagem/`));
+    });
+
     it("o que nao e um PDF, ou e grande de mais, recusa-se", async () => {
       for (const [tipo, bytes, motivo] of [
         ["application/msword", PDF, "tipo_nao_permitido"],

@@ -295,8 +295,10 @@ que confirma com o valor que viu na app do banco.
 
 - **Um PDF só se guarda com uma transferência por pagar.** Até 5 MiB (*proposta*), com a marca `%PDF-` no princípio, e com o prazo de 90 dias da
   imagem. O nome do ficheiro não se lê nem se guarda.
+- **Uma fotografia mandada como documento é uma imagem**, com a limpeza dos metadados e os limites dela.
 - **Uma descarga que falhou repete-se fora da fila da entrada**, na `med-recuperar`: oito tentativas, a dobrar desde 30 s (*proposta*), cerca
-  de uma hora. Só para quem tem uma transferência por pagar. O cliente não espera: a resposta diz que o ficheiro ainda está a ser guardado.
+  de uma hora. Só para quem tem uma transferência por pagar. O cliente não espera: a resposta diz que o ficheiro ainda está a ser guardado. Se a fila
+  não a aceitou, ou ao fim de três horas, o painel diz que não chegou.
 - **O dono abre-o no painel, pela página do pagamento.** A credencial do painel só grava, e por isso é o `onboarding-lote` que lê, e só um
   ficheiro junto a uma cobrança daquela encomenda, daquela loja e dentro do prazo. A imagem abre sozinha e sem poder correr nada; o PDF descarrega-se.
 
@@ -306,6 +308,11 @@ fora do passo do pagamento que não seja um comprovativo fica guardado na mesma,
 
 **Antes de ligar em produção**, além da lista de cima: o parecer do KAM-104 cobre também o PDF, que traz o nome, o IBAN e às vezes o saldo de
 quem pagou (a confirmar por parecer).
+
+**Ordem de instalar:** a migração, o `worker-canal-entrada` e o `onboarding-lote`, o `onboarding-web` (com a `KAMBA_CONFIRMAR_NO_PAINEL`, porque
+o ficheiro abre-se na página do pagamento) e o `agr` no fim, que é quem convida a mandar. Desliga-se ao contrário.
+
+**Por verificar:** a repetição na `med-recuperar` com a fila verdadeira; os ensaios usam uma de imitação. Um PDF do telefone, guardado e aberto no painel.
 
 ## 13. Controlo de versões
 

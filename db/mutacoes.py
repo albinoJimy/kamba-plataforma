@@ -468,7 +468,7 @@ REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 REV_PARADAS = _revisao_por_glob("*_parar_confirmacoes.py")
 #: KAM-402: o comprovativo do cliente e a conta bancaria da loja.
 REV_TRANSFERENCIA = _revisao_por_glob("*_comprovativo_de_transferencia.py")
-COMPROVATIVO_NO_AGR = "services/agr/src/kamba_agr/tls/comprovativo_do_cliente.py"
+COMPROVATIVO_DO_CLIENTE = "services/agr/src/kamba_agr/tls/comprovativo_do_cliente.py"
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
 #: KAM-410: o painel do dia, e o pagamento confirmado no painel.
@@ -2959,8 +2959,8 @@ MUTACOES = [
     # isolamento aqui e a politica `tenant_iso`, cuja mutacao esta declarada em
     # `tests_isolamento` e essa morre.
     ('media: a allowlist volta a correr no tipo anunciado', MED_PIPELINE,
-     '    const motivo = recusar(classe, contentType, bytes.byteLength, limites);',
-     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, limites);',
+     '    const motivo = recusar(classe, contentType, bytes.byteLength, this.#limitesDe(pedido));',
+     '    const motivo = recusar(classe, pedido.contentTypeAnunciado ?? contentType, bytes.byteLength, this.#limitesDe(pedido));',
      MEDIA),
     # **A ordem dos passos nao se muta por troca de linhas** — isso daria um
     # ficheiro que nem compila, e a prova por mutacao mediria o `tsc` e nao os
@@ -10219,8 +10219,8 @@ export const MOVER_MORADAS =""",
      "tests_agr"),
     # `test_um_desfecho_que_deixou_de_ser_verdade_nao_sai`.
     ("segunda pessoa: o dono ouve um desfecho ultrapassado", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
-     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at) ",
-     "AND s.charge_id = m.charge_id AND s.criado_at > m.criado_at AND false) ",
+     "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at) ",
+     "AND s.charge_id = m.charge_id AND s.fase <> 'comprovativo_cliente' AND s.criado_at > m.criado_at AND false) ",
      "tests_agr"),
     # `test_com_a_janela_fechada_o_dono_sabe_e_o_pedido_sai_quando_ela_escreve`.
     ("segunda pessoa: o dono ouve que ela foi avisada e nao foi", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
@@ -10322,15 +10322,15 @@ export const MOVER_MORADAS =""",
      '::numeric % 97 = 1',
      '::numeric % 97 >= 0',
      "tests_pagamentos"),
-    ("402: o toque declara outra cobranca", COMPROVATIVO_NO_AGR,
+    ("402: o toque declara outra cobranca", COMPROVATIVO_DO_CLIENTE,
      '                cobranca=charge_id,\n',
      '',
      "tests_agr"),
-    ("402: fora do passo junta sem perguntar", COMPROVATIVO_NO_AGR,
-     '(abertas if fala or declara_ao_lado else [])',
+    ("402: fora do passo junta sem perguntar", COMPROVATIVO_DO_CLIENTE,
+     '(abertas if fala else [])',
      'abertas',
      "tests_agr"),
-    ("402: o dono e avisado a cada ficheiro", COMPROVATIVO_NO_AGR,
+    ("402: o dono e avisado a cada ficheiro", COMPROVATIVO_DO_CLIENTE,
      '        if primeiro and not declara and',
      '        if not declara and',
      "tests_agr"),
