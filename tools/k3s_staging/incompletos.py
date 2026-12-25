@@ -78,7 +78,9 @@ def exigir_igual(rotulo, cliente, antes, estado):
 
 
 def encomendar_por_transferencia(cliente, quantas):
+    """So devolve com as instrucoes ja escritas: saem por evento, e podiam passar pela resposta seguinte."""
     r = ate_ao_resumo(cliente)
+    desde = agora()
     r = tocar_no_id(cliente, ids_de(r, "confirm:")[0])
     toques = [i for i in ids_de(r, "meio:") if i.split(":")[1] == "transferencia"]
     if toques:
@@ -86,6 +88,8 @@ def encomendar_por_transferencia(cliente, quantas):
     certa, vista = esperar_pela_ultima(cliente, lambda v: v[4] == "emitida")
     exigir("a encomenda %d" % quantas, certa and encomendas(cliente) == quantas, "nao ficou com a cobranca emitida",
            encomenda=vista)
+    exigir("as instrucoes da encomenda %d" % quantas, bool(saida_com(cliente, "Valor a transferir:", desde)),
+           "o cliente nao recebeu como pagar", encomenda=vista)
     return vista
 
 
