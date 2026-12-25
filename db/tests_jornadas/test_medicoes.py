@@ -114,6 +114,7 @@ class Medicoes(unittest.TestCase):
         prazo = min(TEMPO_DE_UM_GUIAO, _FIM - time.monotonic())
         if prazo <= 0:
             self.fail(f"{nome} nao correu: os guioes anteriores gastaram os {ORCAMENTO_S} s de todos")
+        _PILHA.repor_o_stock()
         with subprocess.Popen(
             [sys.executable, "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             env={**os.environ, "KAMBA_PILHA_DA_LOJA": _PILHA.estado()},
