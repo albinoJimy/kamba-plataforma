@@ -9,8 +9,8 @@
  *
  * A decisão continua a ser a `decidirPorSilencio` do `./owner_confirmation.ts`,
  * com os mesmos quinze minutos *proposta*; este ficheiro só lhe dá quem a corra.
- * Corre-o um `CronJob` de `staging` (`infra/k3s/staging/jobs.yaml`) a cada
- * minuto, uma volta e sai — o de `prod` está descrito e por instalar
+ * Corre-o um `CronJob` de `staging` (`infra/k3s/staging/jobs.yaml`) de cinco em
+ * cinco minutos, uma volta e sai — o de `prod` está descrito e por instalar
  * (`infra/k3s/prod/`, KAM-428).
  *
  * ## Idempotente, e seguro a dois
@@ -44,7 +44,7 @@ export const JOB_DO_PRAZO_DO_DONO = "prazo_do_dono";
 /**
  * Quantas encomendas cabem numa volta. **100, *proposta*,** como o
  * `LOTE_DO_VARRIMENTO` das reservas: o critério não diz quantas, e o que sobrar
- * fica para a volta do minuto seguinte, por ordem de antiguidade.
+ * fica para a volta seguinte, por ordem de antiguidade.
  */
 export const LOTE_DO_PRAZO_DO_DONO = 100;
 

@@ -18,6 +18,7 @@ import { EntregaDoCanal, cargaDoEspelho } from "../src/entrada.ts";
 import {
   MSG_ALTERNATIVAS,
   MSG_FIM_DO_ATENDIMENTO,
+  METRICAS_DO_HND,
   MSG_HUMANO_A_CAMINHO,
   MSG_PAUSADA_POR_ABUSO,
   NOTA_DO_PARAR,
@@ -705,7 +706,9 @@ test("uma linha sem wamid nao se diz que saiu, e uma recusa nao volta a fila (KA
 
 test("uma repeticao que levanta volta a fila, e um canal sem credencial nao (KAM-487)", async () => {
   await assert.rejects(repetida({}, async () => Promise.reject(new Error("base em baixo"))), /base em baixo/);
+  METRICAS_DO_HND.repor();
   const r = await repetida({}, async () => Promise.reject(new CanalSemCredencialError("sem_segredo")));
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:sem_credencial": 1 });
   assert.deepEqual(r.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_recusada" }]);
 });
 
@@ -713,6 +716,7 @@ test("a ultima tentativa de uma mensagem deixa um erro no registo (KAM-487)", ()
   const linhas: unknown[] = [];
   const anotar = (nivel: string) => (c: { outcome: string; error_code?: string }) => linhas.push([nivel, c.outcome, c.error_code]);
   const aoFalhar = aoFalharNaFila({ warn: anotar("warn"), error: anotar("error") } as never);
+  METRICAS_DO_HND.repor();
   aoFalhar("mensagem/hnd/h-1/msg", TENTATIVAS - 1, new Error("timeout exceeded when trying to connect"));
   // O `pg-pool` da-o a uma ligacao nova que nao abre a tempo.
   aoFalhar("mensagem/hnd/h-1/msg", 1, new Error("Connection terminated due to connection timeout"));
@@ -725,6 +729,8 @@ test("a ultima tentativa de uma mensagem deixa um erro no registo (KAM-487)", ()
     ["error", "mensagem_esgotada", undefined],
     ["warn", "espelho_tentativa_falhou", "espelho:Error"],
   ]);
+  // KAM-488: so a que se perdeu conta, e uma vez.
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:esgotada": 1 });
 });
 
 test("a repeticao larga a ligacao antes de enviar (KAM-487)", async () => {

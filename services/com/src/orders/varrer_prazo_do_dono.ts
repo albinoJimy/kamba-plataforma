@@ -15,7 +15,7 @@
  *
  * Saída: **0** a volta correu e nenhuma encomenda falhou; **1** alguma falhou, ou
  * a volta não chegou a correr. O `CronJob` não repete (`backoffLimit: 0`): a
- * volta seguinte é a do minuto seguinte.
+ * volta seguinte é a de cinco minutos depois.
  */
 
 import { instalar } from "@kamba/core-ts/logger";

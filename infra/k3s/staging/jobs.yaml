@@ -35,7 +35,8 @@ jobs:
     redes:
       - data
     cron: "*/5 * * * *"
-    prazo_s: 50
+    # KAM-489: conta desde que o Pod nasce, e arrancar num nó carregado leva mais do que o trabalho.
+    prazo_s: 240
     ambiente:
       NODE_ENV: production
       KAMBA_ENV: staging

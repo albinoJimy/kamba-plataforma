@@ -34,6 +34,7 @@ import {
   type ClienteSql,
   Handoff,
   type HandoffAberto,
+  METRICA_PERDIDAS,
   MetricasDoHnd,
   SemPrivilegioError,
   type HumanEvent,
@@ -462,7 +463,9 @@ async function entregar(
       return true;
     } catch (erro) {
       p.log?.warn({ outcome: `${nome}_falhou`, tenant_id: m.tenantId, error_code: porqueFalhou(erro) });
-      return erro instanceof CanalSemCredencialError;
+      if (!(erro instanceof CanalSemCredencialError)) return false;
+      METRICAS_DO_HND.contar(METRICA_PERDIDAS, "sem_credencial");
+      return true;
     }
   };
   if (await tentar()) return;
@@ -480,16 +483,20 @@ async function entregar(
     if (!nova) p.log?.warn({ outcome: "mensagem_ja_na_fila", tenant_id: m.tenantId });
   } catch (erro) {
     p.log?.warn({ outcome: "mensagem_sem_fila", tenant_id: m.tenantId, error_code: codigoDoErro(erro) });
-    if (!(await tentar())) p.log?.error({ outcome: "mensagem_esgotada", tenant_id: m.tenantId });
+    if (await tentar()) return;
+    METRICAS_DO_HND.contar(METRICA_PERDIDAS, "esgotada");
+    p.log?.error({ outcome: "mensagem_esgotada", tenant_id: m.tenantId });
   }
 }
 
-/** O que cada tentativa falhada da fila deixa no registo; a última de uma mensagem é um erro (KAM-487). */
+/** O que cada tentativa falhada da fila deixa no registo; a última de uma mensagem é um erro, e conta (KAM-488). */
 export function aoFalharNaFila(log: Pick<Logger, "warn" | "error">) {
   return (jobId: string, tentativas: number, erro: Error): void => {
     const tipo = jobId.split("/")[0] ?? "";
     log.warn({ outcome: "espelho_tentativa_falhou", error_code: `${tipo}:${porqueFalhou(erro)}` });
-    if (tipo === "mensagem" && tentativas >= TENTATIVAS) log.error({ outcome: "mensagem_esgotada" });
+    if (tipo !== "mensagem" || tentativas < TENTATIVAS) return;
+    METRICAS_DO_HND.contar(METRICA_PERDIDAS, "esgotada");
+    log.error({ outcome: "mensagem_esgotada" });
   };
 }
 
@@ -950,8 +957,9 @@ async function repetirMensagem(
   if (typeof lido === "string") desfecho = `dispensada_${lido}`;
   else {
     const r = lido === null ? null : await enviar(lido).catch((erro: unknown) => {
-      if (erro instanceof CanalSemCredencialError) return null;
-      throw erro;
+      if (!(erro instanceof CanalSemCredencialError)) throw erro;
+      METRICAS_DO_HND.contar(METRICA_PERDIDAS, "sem_credencial");
+      return null;
     });
     // `por_confirmar`: a linha já existia e a Meta não chegou a responder. Não se reenvia, e não se diz que saiu.
     if (r === null || !r.ok) desfecho = "recusada";

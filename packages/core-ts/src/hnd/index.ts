@@ -75,6 +75,8 @@ export {
   METRICAS_DO_HND,
   METRICA_HANDOFFS,
   METRICA_PENDENTES,
+  METRICA_PERDIDAS,
+  MOTIVOS_DA_PERDA,
   METRICA_RECUSAS,
   MetricaDesconhecidaError,
   MetricasDoHnd,

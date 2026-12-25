@@ -482,6 +482,31 @@ tests:
         exp_alerts: []
 
   - interval: 1m
+    name: "mensagem_ao_cliente_perdida: a primeira, serie nascida a 1 — TEM de disparar, e cala-se passada a janela"
+    input_series:
+      - series: 'hnd_mensagem_perdida_total{motivo="esgotada",job="hnd",instance="hnd-1:3026"}'
+        values: '_x20 1x100'
+      - series: 'hnd_mensagem_perdida_total{job="hnd",instance="hnd-2:3026"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: mensagem_ao_cliente_perdida
+        exp_alerts:
+          - exp_labels:
+              severity: P2
+              componente: worker-canal
+              motivo: esgotada
+              job: hnd
+              instance: hnd-1:3026
+            exp_annotations:
+              resumo: "Uma mensagem da passagem a uma pessoa nao saiu e nao se tenta mais; o cliente ficou sem ela."
+              qual_tenant: "Le-se do campo tenant_id do registo; um job esgotado na fila nao o leva, e o runbook diz como chegar a conversa (OBS-I)."
+              runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
+      - eval_time: 60m
+        alertname: mensagem_ao_cliente_perdida
+        exp_alerts: []
+
+  - interval: 1m
     name: "resposta_suprimida_sem_turno: a primeira, serie nascida a 1 — TEM de disparar"
     input_series:
       - series: 'reply_suppressed_total{motivo="sem_turno",job="consumidor",instance="consumidor-1:3012"}'

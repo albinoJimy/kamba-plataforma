@@ -113,6 +113,7 @@ O epic concretiza **ADR-008** (alojamento, *backups*, CDN e observabilidade são
 | [KAM-470](tickets/KAM-470.md) | Um comando corre em sequência as medições de um lote em `staging` | chore | M | P2 | KAM-468 |
 | [KAM-485](tickets/KAM-485.md) | Uma subscrição nova não traz eventos antigos nem perde os que chegam durante a instalação | fix | M | P1 | KAM-429 |
 | [KAM-486](tickets/KAM-486.md) | O lote de medições repõe o stock da loja de teste antes de cada medição | chore | S | P2 | KAM-470 |
+| [KAM-489](tickets/KAM-489.md) | A tarefa do prazo do dono deixa de morrer pelo prazo num nó carregado | fix | XS | P2 | KAM-421 |
 
 ---
 

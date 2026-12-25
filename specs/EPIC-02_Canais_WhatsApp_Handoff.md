@@ -137,6 +137,7 @@ constante interpolada no nome, e não como texto literal.
 | [KAM-476](tickets/KAM-476.md) | Uma passagem a um colega que só abre mais tarde diz ao cliente o motivo, e não uma mensagem genérica | fix | S | P2 | KAM-406 |
 | [KAM-483](tickets/KAM-483.md) | Um SMS ao dono quando há pedidos ou pagamentos à espera dele e o WhatsApp não deixa avisá-lo | feature | M | P1 | KAM-115, KAM-434 |
 | [KAM-487](tickets/KAM-487.md) | O cliente que pede uma pessoa recebe sempre a mensagem de que um colega vai responder | fix | S | P1 | KAM-333 |
+| [KAM-488](tickets/KAM-488.md) | Um alerta avisa quando uma mensagem da passagem a uma pessoa se perde de vez | feature | S | P1 | KAM-487 |
 
 ---
 
