@@ -25,10 +25,12 @@ import type { LeitorDoCanal } from "./canal.ts";
 import type { Comercio } from "./comercio.ts";
 import type { DefinicoesDoPainel } from "./definicoes.ts";
 import type { DevolucoesDoPainel } from "./devolucoes.ts";
+import type { LeitorDoDia } from "./dia.ts";
 import type { FichaDoPainel } from "./ficha.ts";
 import { Idempotencia, type Deduplicacao } from "./idempotencia.ts";
 import { MetricasDoPainel, type MotivoDeErro, type RotaDoPainel } from "./metricas.ts";
 import { cabecalhos } from "./pagina.ts";
+import type { PagamentoDoPainel } from "./pagamento.ts";
 import type { PontosDoPainel } from "./pontos.ts";
 import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
@@ -87,6 +89,10 @@ export interface OpcoesDoPainel {
   readonly preparacao?: PreparacaoDoPainel | undefined;
   /** KAM-399: os pedidos de cancelamento. Ausente com a flag desligada: a rota dá 404 e nada se mostra. */
   readonly cancelamentos?: CancelamentosDoPainel | undefined;
+  /** KAM-410: o painel do dia. Ausente com a flag desligada, e a rota dá 404. */
+  readonly dia?: LeitorDoDia | undefined;
+  /** KAM-410: confirmar um pagamento no painel. Ausente com a flag desligada, e as duas rotas dão 404. */
+  readonly pagamento?: PagamentoDoPainel | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e a rota dá 404. */
   readonly ficha?: FichaDoPainel | undefined;
   /** KAM-434: os avisos ao dono por receber. Ausente com a flag desligada, e a página não os diz. */

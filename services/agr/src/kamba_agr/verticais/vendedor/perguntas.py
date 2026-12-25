@@ -185,6 +185,8 @@ _DECLARADAS: Final = (
     Pergunta("refazer_pedido"),
     # KAM-406. Sai do aviso da loja (`tls/preparacao.py`) e da consulta do pedido.
     Pergunta("artigo_em_falta", efeito=True),
+    # KAM-408. Sai do aviso da entrega que falhou (`tls/saida_da_encomenda.py`) e da consulta do pedido.
+    Pergunta("nova_entrega", efeito=True),
     # As de texto livre.
     Pergunta(
         "pesquisa",
@@ -305,6 +307,7 @@ _DO_ID: Final = {
     "resto:": "pagamento_por_concluir",
     "outro:": "pagamento_por_concluir",
     "falta:": "artigo_em_falta",
+    "dia:": "nova_entrega",
     "desistir:": "qual_cancelar",
     "desistir:sim:": "cancelar_a_encomenda",
     "desistir:nao:": "cancelar_a_encomenda",

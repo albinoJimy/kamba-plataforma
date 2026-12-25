@@ -450,10 +450,17 @@ REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
 #: KAM-399: o cancelamento de uma encomenda pelo cliente.
 REV_CANCELAMENTO = _revisao_por_glob("*_cancelamento_da_encomenda.py")
 CANCELAMENTO_NO_COM = "services/com/src/cancelamento"
+#: KAM-408: a saida e a entrega.
+REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
+SAIDA_NO_COM = "services/com/src/saida"
+SAIDA_NO_AGR = "services/agr/src/kamba_agr/tls/saida_da_encomenda.py"
 CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
+#: KAM-410: o painel do dia, e o pagamento confirmado no painel.
+DIA_NO_COM = "services/com/src/dia"
+PAGAMENTO_NO_PAINEL = "services/agr/src/kamba_agr/tls/pagamento_no_painel.py"
 #: KAM-475: os avisos ao cliente que ficam por dar.
 GUARDADOS_NO_AGR = "services/agr/src/kamba_agr/eventos/guardados.py"
 CONSUMO_NO_AGR = "services/agr/src/kamba_agr/eventos/consumo.py"
@@ -6176,8 +6183,8 @@ MUTACOES = [
      'com_ele.search(_limpo(o.rotulo))',
      AGR_UNIT),
     ('KAM-409: a quem diz que pagou volta a oferecer-se pagar', AG_VEN_ENCOMENDAS,
-     'por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado and not na_loja\n',
-     'por_pagar = encomenda.estado == POR_PAGAR and not terminado and not na_loja\n',
+     'por_pagar = encomenda.estado == POR_PAGAR and not (pagou or terminado or na_loja or entregue)\n',
+     'por_pagar = encomenda.estado == POR_PAGAR and not (terminado or na_loja or entregue)\n',
      AGR_UNIT),
     # «O prazo ja passou» sobre um pedido em numerario que continua aberto.
     ('KAM-471: o numerario volta a ter prazo', AG_EVT_HANDLERS,
@@ -10267,6 +10274,83 @@ export const MOVER_MORADAS =""",
      "if conversa is not None and conversa.janela_fechada:",
      "if conversa is None:",
      AGR_UNIT),
+    # ------------------------------ KAM-408 (a saida e a entrega)
+    #
+    # `test_por_pagar_so_sai_em_numerario_na_entrega`.
+    ("saida para entrega: por pagar sai em qualquer meio", REV_SAIDA,
+     "AND coalesce(v_meio = 'numerario_entrega', false) AND v_modo = 'entrega';",
+     "AND v_modo = 'entrega';",
+     "tests"),
+    # `test_a_cobranca_nao_expira_enquanto_a_entrega_esta_em_curso`.
+    ("saida para entrega: a cobranca expira com o estafeta a caminho", REV_SAIDA,
+     "            IF platform.entrega_em_curso(NEW.tenant_id, NEW.order_id) THEN",
+     "            IF false THEN",
+     "tests"),
+    # `test_a_caminho_a_encomenda_nao_se_cancela_nao_expira_nem_muda_de_meio`.
+    ("saida para entrega: a encomenda expira com o estafeta a caminho", REV_SAIDA,
+     "NEW.estado IN ('cancelada', 'expirada') AND NEW.estado <> OLD.estado",
+     "NEW.estado IN ('cancelada') AND NEW.estado <> OLD.estado",
+     "tests"),
+    # `test_uma_falhada_espera_tres_dias_ou_pelo_dia_combinado`.
+    ("saida para entrega: o dia combinado nao segura a cobranca", REV_SAIDA,
+     "                        OR d.nova_data >= (now() AT TIME ZONE 'Africa/Luanda')::date))))",
+     "                        ))))",
+     "tests"),
+    # `test_concorrente_um_cancelamento_pedido_trava_a_saida`.
+    ("saida para entrega: sai com um cancelamento por decidir", f"{SAIDA_NO_COM}/marcar.ts",
+     '  if (sai && (o["cancelamento_pedido"] ?? null) !== null) return "cancelamento_pedido";\n',
+     "",
+     "tests_entrada"),
+    # `test_com_a_cobranca_fechada_nao_sai`.
+    ("saida para entrega: sai com a cobranca fechada", f"{SAIDA_NO_COM}/marcar.ts",
+     'return sai && !COBRANCA_VIVA.includes(o["cobranca_estado"]) ? "cobranca_fechada" : null;',
+     "return null;",
+     "tests_entrada"),
+    # `test_concorrente_a_cobranca_que_expira_a_meio_trava_a_saida`.
+    ("saida para entrega: a cobranca le-se antes da tranca", f"{SAIDA_NO_COM}/marcar.ts",
+     "  await e.repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);\n",
+     "",
+     "tests_entrada"),
+    # `test_quem_mudou_de_meio_depois_da_falha_ja_nao_segura_a_cobranca`.
+    ("saida para entrega: qualquer meio segura a cobranca de uma falhada", REV_SAIDA,
+     "(o.meio_pagamento = 'numerario_entrega'",
+     "(true",
+     "tests"),
+    # `test_numerario_sai_por_pagar_e_o_dinheiro_a_porta_fecha_a_venda`.
+    ("saida para entrega: o dinheiro a porta nao fecha a encomenda", f"{SAIDA_NO_COM}/marcar.ts",
+     '  if (estado === "falhada") return;\n',
+     '  if (estado !== "em_transito") return;\n',
+     "tests_entrada"),
+    # `test_a_segunda_falha_vai_para_a_loja_que_pode_devolver`.
+    ("saida para entrega: a segunda falha volta a oferecer dias", f"{SAIDA_NO_COM}/reagendar.ts",
+     '  Number(entrega["falhas"]) < FALHAS_ATE_AO_COLEGA &&\n',
+     "",
+     "tests_entrada"),
+    # `test_falha_o_cliente_escolhe_o_dia_e_volta_a_sair`.
+    ("saida para entrega: um segundo toque diz que mudou o dia", f"{SAIDA_NO_COM}/reagendar.ts",
+     "    return ja.dia === dia && ja.periodo === periodo\n",
+     "    return ja.dia !== \"\"\n",
+     "tests_entrada"),
+    # `test_o_que_a_leitura_ja_nao_confirma_cala_se`.
+    ("saida para entrega: um aviso que ja nao vale sai", SAIDA_NO_AGR,
+     "if lida is None or lida.version != version or not",
+     "if lida is None or not",
+     AGR_UNIT),
+    # `test_uma_recusa_ou_uma_avaria_nunca_diz_que_ficou_combinado`.
+    ("saida para entrega: uma recusa diz que ficou combinado", SAIDA_NO_AGR,
+     'dizer["combinado" if resposta.motivo is None else "ja_combinado"]',
+     'dizer["combinado"]',
+     AGR_UNIT),
+    # `test_por_escrito_so_um_dia`.
+    ("saida para entrega: boa tarde passa a ser um dia", SAIDA_NO_AGR,
+     'r"(?:(?:ola|ok|',
+     'r"(?:(?:boa|ola|ok|',
+     AGR_UNIT),
+    # `test_diz_que_ja_saiu_ou_se_entregou_e_oferece_o_colega`.
+    ("saida para entrega: por pagar e a caminho nao se diz que ja saiu", CANCELAR_NO_AGR,
+     'saiu = encomenda.entrega == EM_TRANSITO or encomenda.estado == "em_entrega"',
+     'saiu = encomenda.estado == "em_entrega"',
+     AGR_UNIT),
     # ------------------------------ KAM-399 (cancelar uma encomenda)
     #
     # `test_um_por_decidir_de_cada_vez_e_outro_depois_da_recusa`.
@@ -10389,6 +10473,61 @@ export const MOVER_MORADAS =""",
      "    if ha_pedido and decisao is None and encomenda.estado not in CAIDAS:\n",
      "    if ha_pedido and encomenda.estado not in CAIDAS:\n",
      "tests_agr"),
+    # ------------------------------ KAM-410 (painel do dia)
+    #
+    # `test_o_dia_comeca_a_meia_noite_de_luanda`.
+    ("painel do dia: o dia comeca a meia-noite de UTC", f"{DIA_NO_COM}/index.ts",
+     "const DESVIO_DE_LUANDA_MS = 3_600_000;",
+     "const DESVIO_DE_LUANDA_MS = 0;",
+     "tests_entrada"),
+    # `test_se_nao_cabem_todas_ficam_de_fora_as_prontas`.
+    ("painel do dia: a fila corta as que estao por fazer", f"{DIA_NO_COM}/consultas.ts",
+     "     ORDER BY por_ultimo, o.criado_at, o.id\n",
+     "     ORDER BY o.criado_at, o.id\n",
+     "tests_entrada"),
+    # KAM-408, os tres que se seguem: `test_o_que_saiu_fica_ate_a_loja_dizer_como_correu`.
+    ("painel do dia: a que mudou de meio depois de falhar espera pela loja", f"{DIA_NO_COM}/consultas.ts",
+     "OR (d.order_id IS NOT NULL AND (${A_PREPARAR} OR o.estado IN ('em_entrega', 'entrega_falhada')))",
+     "OR d.order_id IS NOT NULL",
+     "tests_entrada"),
+    ("painel do dia: a que saiu por pagar desaparece", f"{DIA_NO_COM}/consultas.ts",
+     "(d.order_id IS NOT NULL AND (${A_PREPARAR} OR o.estado IN",
+     "(d.order_id IS NOT NULL AND (o.estado IN",
+     "tests_entrada"),
+    ("painel do dia: com a entrega desligada le-se na mesma", f"{DIA_NO_COM}/consultas.ts",
+     " AND $5::boolean\n",
+     " AND ($5::boolean OR true)\n",
+     "tests_entrada"),
+    # `test_se_nao_cabem_todas_a_falhada_e_a_atrasada_ficam`.
+    ("painel do dia: a que se atrasou na rua e a primeira a sair", f"{DIA_NO_COM}/consultas.ts",
+     "(d.estado = 'em_transito' AND d.prazo_at >= now()) IS TRUE",
+     "d.estado = 'em_transito'",
+     "tests_entrada"),
+    # `test_a_recusa_fecha_a_ronda_e_a_declaracao_nova_abre_outra`.
+    ("painel do dia: espera pela segunda pessoa de uma ronda fechada", f"{DIA_NO_COM}/consultas.ts",
+     "r.fase = 'declaracao_cliente' OR ",
+     "",
+     "tests_entrada"),
+    # `test_retido_por_um_limite_espera_pela_kamba_e_em_dinheiro_pelo_dono`.
+    ("painel do dia: em dinheiro o retido fica a espera da KAMBA", f"{DIA_NO_COM}/consultas.ts",
+     "OR (m.decisao = 'retem' AND c.metodo <> 'cod')",
+     "OR m.decisao = 'retem'",
+     "tests_entrada"),
+    # `test_a_mesma_chave_outra_vez_diz_o_mesmo_e_nao_confirma_duas_vezes`.
+    ("pagamento no painel: um pedido repetido nao encontra o que decidiu", PAGAMENTO_NO_PAINEL,
+     "        if feita is not None:\n",
+     "        if feita is None and dono is None:\n",
+     AGR),
+    # `test_so_confirma_o_pedido_do_numero`.
+    ("pagamento no painel: confirma-se outro pedido", PAGAMENTO_NO_PAINEL,
+     "next((p for p in pendentes if p.numero_publico == numero), None)",
+     "next(iter(pendentes), None)",
+     AGR_UNIT),
+    # `test_sem_credencial_ou_com_a_flag_desligada_nada_corre`.
+    ("pagamento no painel: responde sem credencial", PAGAMENTO_NO_PAINEL,
+     "        if not _autenticado_ou_fechado(pedido, credencial):\n            return _nao_autorizado()\n",
+     "",
+     AGR_UNIT),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
@@ -12154,9 +12293,13 @@ MODULOS_DO_AGR_UNIT = (
     "test_ponto_de_levantamento",
     # KAM-399: idem, para as mutacoes `cancelar a encomenda:` do AGR.
     "test_cancelar_a_encomenda",
+    # KAM-408, pela mesma razao.
+    "test_entrega_da_encomenda",
     "test_avisos_do_cancelamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",
+    # KAM-410: idem, para as mutacoes `pagamento no painel:` do AGR.
+    "test_pagamento_no_painel",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",

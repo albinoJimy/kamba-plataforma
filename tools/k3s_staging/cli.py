@@ -17,7 +17,7 @@ from . import (
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint,
     lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
-    segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
+    saida_e_entrega, segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -61,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
     c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
+    jornada.argumentos(c)
+    c = comandos.add_parser("saida-e-entrega", help="a encomenda que sai, falha e se entrega em staging, no no: medicao, nao gate (KAM-408)")
     jornada.argumentos(c)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
@@ -153,6 +155,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return cancelar.comando(raiz, opcoes)
         if opcoes.comando == "cancelar-encomenda":
             return cancelar_encomenda.comando(raiz, opcoes)
+        if opcoes.comando == "saida-e-entrega":
+            return saida_e_entrega.comando(raiz, opcoes)
         if opcoes.comando == "passagem-falhada":
             return passagem_falhada.comando(raiz, opcoes)
         if opcoes.comando == "entregas":

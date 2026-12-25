@@ -3420,6 +3420,40 @@ INVENTARIO["order_cancel_requests"] = {
     "decidido_por": ("text", SIM, None, "nao — o identificador de quem decidiu na plataforma, que e um UUID"),
 }
 
+#: A saida e a entrega (KAM-408). **Sem o nome de quem recebeu**, de proposito.
+INVENTARIO["order_deliveries"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "estado": ("text", NAO, None, "nao"),
+    "version": ("integer", NAO, "1", "nao"),
+    "saiu_at": ("timestamp with time zone", SIM, None, "nao"),
+    "prazo_at": ("timestamp with time zone", SIM, None, "nao"),
+    "falhas": ("integer", NAO, "0", "nao"),
+    "motivo_falha": ("text", SIM, None, "nao — uma de quatro razoes, sem texto livre"),
+    "recebido_por": ("text", SIM, None, "nao — `cliente` ou `outra_pessoa`, sem nome"),
+    "entregue_at": ("timestamp with time zone", SIM, None, "nao"),
+    "nova_data": ("date", SIM, None, "o dia que o cliente escolheu, no pacote do titular dentro da encomenda"),
+    "novo_periodo": ("text", SIM, None, "o periodo que o cliente escolheu, no pacote do titular"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+    "mudada_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+INVENTARIO["order_delivery_log"] = {
+    "tenant_id": ("uuid", NAO, None, "nao"),
+    "order_id": ("uuid", NAO, None, "nao"),
+    "version": ("integer", NAO, None, "nao"),
+    "de": ("text", SIM, None, "nao"),
+    "para": ("text", NAO, None, "nao"),
+    "motivo_falha": ("text", SIM, None, "nao"),
+    "recebido_por": ("text", SIM, None, "nao — `cliente` ou `outra_pessoa`, sem nome"),
+    "nova_data": ("date", SIM, None, "o dia que o cliente escolheu, no pacote do titular dentro da encomenda"),
+    "novo_periodo": ("text", SIM, None, "o periodo que o cliente escolheu, no pacote do titular"),
+    "actor_kind": ("text", NAO, None, "nao"),
+    "actor_id": ("text", NAO, None, "nao — o identificador de quem deu o passo na plataforma, que e um UUID"),
+    "criado_at": ("timestamp with time zone", NAO, "now()", "nao"),
+}
+
 #: Os desafios das duas provas do titular no pedido de encerramento (KAM-248,
 #: revisao das provas do encerramento): o OTP e a ligacao ao e-mail, um por prova
 #: e por tenant. **So o HMAC** do codigo ou o `sha256` do *token*, nunca o codigo
@@ -4397,6 +4431,11 @@ class TestInventario(ComBase):
                         # KAM-399: o pedido de cancelar aponta a encomenda pelo par.
                         "order_cancel_requests_tenant_fk",
                         "order_cancel_requests_order_fk",
+                        # KAM-408: a entrega aponta a preparacao, e o registo dela a encomenda.
+                        "order_deliveries_tenant_fk",
+                        "order_deliveries_order_fk",
+                        "order_delivery_log_tenant_fk",
+                        "order_delivery_log_order_fk",
                         # KAM-395: a morada aponta a loja e, pelo par, o contacto, a
                         # chave dele, a zona e a encomenda.
                         "delivery_addresses_tenant_fk",
@@ -5428,6 +5467,22 @@ class TestInventario(ComBase):
                     "order_cancel_requests_decisao_ck",
                     "order_cancel_requests_por_ck",
                     "order_cancel_requests_decidido_ck",
+                    # KAM-408 (revisao da saida e da entrega).
+                    "order_deliveries_pkey",
+                    "order_deliveries_estado_ck",
+                    "order_deliveries_version_ck",
+                    "order_deliveries_falhas_ck",
+                    "order_deliveries_motivo_ck",
+                    "order_deliveries_recebido_ck",
+                    "order_deliveries_periodo_ck",
+                    "order_deliveries_actor_ck",
+                    "order_deliveries_actor_id_ck",
+                    "order_deliveries_em_transito_ck",
+                    "order_deliveries_falhada_ck",
+                    "order_deliveries_entregue_ck",
+                    "order_deliveries_nova_data_ck",
+                    "order_delivery_log_pkey",
+                    "order_delivery_log_para_ck",
                     # KAM-395 (revisao das moradas de entrega).
                     "delivery_addresses_cifra_ck",
                     "delivery_addresses_completa_ck",

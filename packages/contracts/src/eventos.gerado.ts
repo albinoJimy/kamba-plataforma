@@ -283,6 +283,20 @@ export interface PayloadOrderDeliveredV2 {
   readonly entrega_confirmada_por: "cliente" | "dono" | "estafeta";
 }
 
+/** Payload de `order.delivery_changed` v1. */
+export interface PayloadOrderDeliveryChanged {
+  readonly order_id: string;
+  readonly entrega: "em_transito" | "falhada" | "entregue";
+  readonly entrega_version: number;
+}
+
+/** Payload de `order.delivery_changed` v2. */
+export interface PayloadOrderDeliveryChangedV2 {
+  readonly order_id: string;
+  readonly entrega: "em_transito" | "falhada" | "entregue";
+  readonly entrega_version: number;
+}
+
 /** Payload de `order.exception` v1. */
 export interface PayloadOrderException {
   readonly order_id: string;
@@ -1057,6 +1071,19 @@ export const CATALOGO = {
       2: {
         obrigatorios: ["entrega_confirmada_por", "order_id"],
         permitidos: ["entrega_confirmada_por", "order_id"],
+      },
+    },
+  },
+  "order.delivery_changed": {
+    versoes: [1, 2],
+    formas: {
+      1: {
+        obrigatorios: ["entrega", "entrega_version", "order_id"],
+        permitidos: ["entrega", "entrega_version", "order_id"],
+      },
+      2: {
+        obrigatorios: ["entrega", "entrega_version", "order_id"],
+        permitidos: ["entrega", "entrega_version", "order_id"],
       },
     },
   },

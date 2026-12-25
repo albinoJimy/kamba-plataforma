@@ -282,6 +282,10 @@ test("uma definição só se mostra com a flag de que depende ligada (KAM-438, K
       ["encomendas.conferencia", "encomendas.preparacao_prazo_h", "encomendas.falta_seguir", "encomendas.falta_reembolso"],
     ],
     [["COM_CANCELAMENTO"], ["encomendas.cancelar_paga"]],
+    [
+      ["COM_PREPARACAO", "COM_SAIDA_E_ENTREGA"],
+      ["entregas.transito_prazo_h", "entregas.periodo_manha", "entregas.periodo_tarde", "entregas.periodo_noite"],
+    ],
   ] as const) {
     const todas = Object.fromEntries(flags.map((f) => [f, f.startsWith("COM_") ? "1" : "ligada"]));
     for (const chave of chaves) {

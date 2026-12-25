@@ -570,8 +570,16 @@ LISTA_FECHADA: dict[tuple[str, str], tuple[str, str | None]] = {
     ("onboarding-web", "COM_PREPARACAO"): ("bandeira do KAM-406: so «1» a liga, e `prod` nao a liga", None),
     ("com", "COM_CANCELAMENTO"): ("bandeira do KAM-399: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "COM_CANCELAMENTO"): ("bandeira do KAM-399: so «1» a liga, e `prod` nao a liga", None),
+    ("com", "COM_SAIDA_E_ENTREGA"): ("bandeira do KAM-408: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "COM_SAIDA_E_ENTREGA"): ("bandeira do KAM-408: so «1» a liga, e `prod` nao a liga", None),
     ("onboarding-web", "KAMBA_AVISOS_AO_DONO"): (
         "interruptor do KAM-434: so «ligada» o liga, e `prod` nao o liga",
+        None,
+    ),
+    ("com", "COM_PAINEL_DO_DIA"): ("bandeira do KAM-410: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "COM_PAINEL_DO_DIA"): ("bandeira do KAM-410: so «1» a liga, e `prod` nao a liga", None),
+    ("onboarding-web", "KAMBA_CONFIRMAR_NO_PAINEL"): (
+        "interruptor do KAM-410: so «ligada» o liga, e `prod` nao o liga",
         None,
     ),
     ("com", "COM_MEIOS_DE_PAGAMENTO"): ("lista do KAM-400: vazia por omissao, e `prod` nao a da", None),

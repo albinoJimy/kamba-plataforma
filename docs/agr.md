@@ -1665,6 +1665,22 @@ que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o av
 - **O cliente ouve a decisão** (`eventos/handlers.py`), se ela ainda for verdade. Fora da janela de 24 horas não sai, por não haver
   *template*: o pedido fica com «Cliente por avisar» no painel.
 
+**A saída e a entrega (KAM-408).** Sem flag no AGR: a leitura da encomenda traz o campo `saida` só com a `COM_SAIDA_E_ENTREGA` ligada
+no COM (`tls/saida_da_encomenda.py`).
+
+- **Cada aviso relê a encomenda e compara a versão da entrega.** O `order.delivery_changed` cala-se se a loja já registou outro passo:
+  esse traz o aviso dele.
+- **Uma encomenda em numerário sai por pagar.** O aviso leva o valor a ter pronto.
+- **Uma falha pergunta outro dia**, numa lista dos três dias seguintes em que a loja abre, com as partes do dia que ela declarou. A
+  última linha é «Outra altura», que passa a um colega.
+- **Sem dias a oferecer, a conversa passa a um colega** pelo HND, com o motivo `entrega_falhada`: a loja não declarou partes do dia, é a
+  segunda falha, o cliente não quis receber ou a morada não se encontrou. Quem decide isto é o COM.
+- **Só um toque escolhe** (`dia:{numero}:{dia}:{periodo}`), e uma vez por falha. Quem escreve um dia («amanhã de manhã») vê a lista
+  outra vez. O segundo toque ouve o dia que já ficou.
+- **A consulta do pedido diz onde está a entrega**, e repete a pergunta por responder a quem estava fora da janela de 24 h: estes avisos
+  não têm *template*. Depende da `KAMBA_CONSULTA_DA_ENCOMENDA`.
+- **«Cancelar» com o pedido a caminho** responde que já saiu e oferece um colega, mesmo por pagar.
+
 **Os avisos guardados (KAM-475).** Fora do modo `bot`, ou com uma passagem à espera, o assistente não escreve ao cliente. O aviso
 de um evento fica na `platform.held_notices`, na transacção que marca o evento como consumido (`eventos/guardados.py`), e o
 desfecho é `guardado`. Vale para tudo o que tem `notifica: [cliente]` no `registry/`, sem lista à mão:
@@ -1701,6 +1717,18 @@ seguinte não a muda. Um aviso anterior do mesmo pedido espera com o expirado, q
 noutro: esses continuam a levantar.
 
 O aviso ao dono usa a mesma tabela, com o destinatário `dono`, e é do KAM-434.
+
+**Confirmar um pagamento no painel (KAM-410, atrás de `KAMBA_CONFIRMAR_NO_PAINEL`, desligada; a mesma no `onboarding-web`).** O
+painel pede ao AGR por `POST /internal/painel/confirmar-pagamento` (`tls/pagamento_no_painel.py`), com a credencial dele e o tenant da
+sessão:
+
+- **A regra é a do WhatsApp**: a mesma porta, o mesmo leitor do valor e as mesmas funções da base, com os limites, a segunda pessoa e
+  a auditoria delas. A `manual_confirmations` guarda o canal no prefixo `painel.pagamento.` do `canal_msg_id`.
+- **O total nunca se diz**, nem na resposta nem na página do pagamento (KAM-403). A resposta leva códigos, e as frases são do painel.
+- **O mesmo pedido repetido não confirma duas vezes**: a chave é a mesma, e a resposta é o que ficou decidido.
+
+**Limites:** «não recebi» continua só no WhatsApp. Por pagar, o painel não mostra o valor, mas o
+aviso de encomenda nova no WhatsApp leva-o (KAM-434).
 
 **Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
 pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):
@@ -2888,3 +2916,5 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
 | 1.62 | 2026-12-25 | KAM-399 | §7-F: o cliente cancela uma encomenda, com pergunta antes, e a loja decide a que já está paga |
 | 1.63 | 2026-12-25 | KAM-407 | §7-F: o comprovativo da venda no aviso de pago e na consulta, atrás de flag desligada |
+| 1.64 | 2026-12-25 | KAM-408 | §7-F: o cliente sabe que a encomenda saiu, chegou ou não se conseguiu entregar, e escolhe outro dia num toque |
+| 1.65 | 2026-12-25 | KAM-410 | §7-F: confirmar um pagamento no painel, com a regra do WhatsApp, atrás de flag desligada |

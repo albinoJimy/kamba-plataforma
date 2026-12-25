@@ -523,6 +523,7 @@ emite é especulação.
 | `order.delivered` | COM | REP, DAT | order | P1 | P | `order_id`, `entrega_confirmada_por` |
 | `order.exception` | COM | HND (dono e ops), DAT; o AGR na `v3`, com o artigo em falta, e na `v4`, com um cancelamento pedido ou decidido | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id`; na `v3`, `falta_id` em vez dele no `artigo_em_falta`; na `v4`, `cancelamento_id` nos quatro cancelamentos |
 | `order.preparation_changed` | COM | AGR (avisa o cliente), DAT | order | P1 | P | `order_id`, `preparacao`, `causa` |
+| `order.delivery_changed` | COM | AGR (avisa o cliente), DAT | order | P1 | P | `order_id`, `entrega`, `entrega_version` |
 | `order.refund_requested` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `motivo`, `valor_minor`, `currency` |
 | `order.refund_resolved` | COM | PAY (fecha o caso), DAT | order | P1 | P | `order_id`, `refund_case_id`, `desfecho` |
 | `payment.reference_issued` | PAY | AGR, COM†, DAT | order | P0 | P | `order_id`, `provider`, `referencia`, `valor_minor`, `currency`, `expira_at` |
@@ -612,3 +613,4 @@ fica o que o envelope não traz e mais nada.
 | 1.15 | Dezembro 2026 | **KAM-434.** §10: o AGR passa a ler o `order.created`, para avisar o dono da encomenda nova. O contrato não muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.16 | Dezembro 2026 | **KAM-403.** §10: entra o `payment.not_completed`, o pagamento da conta manual que a loja recusou, recebeu em parte ou deixou sem resposta, que o AGR lê para avisar o cliente. | Equipa KAMBÁ (redigido por agente) |
 | 1.17 | Dezembro 2026 | **KAM-399.** §10: o `order.exception` ganha a `v4`, com o pedido do cliente para cancelar uma encomenda paga e a decisão da loja, que o AGR lê para avisar o dono e o cliente. | Equipa KAMBÁ (redigido por agente) |
+| 1.18 | Dezembro 2026 | **KAM-408.** §10: entra o `order.delivery_changed`, a encomenda que saiu, foi entregue ou não se conseguiu entregar, que o AGR lê para avisar o cliente. | Equipa KAMBÁ (redigido por agente) |

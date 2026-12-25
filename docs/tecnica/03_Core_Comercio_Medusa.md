@@ -642,6 +642,11 @@ stateDiagram-v2
 | em_disputa | entregue | decisão a favor da PME | aprovação humana | `entregue_at` e quem confirmou ficam os da entrega | — (não é entrega nova) |
 | reembolso_pendente | reembolsada | reembolso manual registado | actor `dono` ou `ops` identificado | linha de `audit_log` (`order.refund_record`) | — |
 
+**A entrega regista-se à parte (KAM-408, *proposta*).** A `order_deliveries` diz se a encomenda está em trânsito, falhada ou entregue, e a
+encomenda paga acompanha-a nesta tabela, na mesma transacção. Uma em numerário na entrega **sai por pagar**: fica `aguarda_pagamento`, e
+enquanto a entrega está em curso não se cancela, não expira nem muda de meio. Quando a loja confirma o dinheiro, passa a `paga` e ao
+estado em que a entrega está (dicionário §3.124).
+
 Implementação: a tabela é dados (`order_state_graph(de, para)`) validados por *trigger* `BEFORE UPDATE` sobre `estado`; a função `transition` faz `UPDATE ... WHERE id=$1 AND version=$2 AND estado=$de RETURNING *`, grava `order_state_log` e `events_outbox` na **mesma transacção**. Falha de CAS ⇒ reler e reavaliar (nunca forçar).
 
 ### 6.3 Idempotência de criação de pedido (correcção do doc 11 §4.2)
@@ -992,6 +997,7 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297, e anula a cobrança que o cliente cancelou, KAM-399), AGR (avisa a loja quando foi o cliente que cancelou, `cliente_desiste`: KAM-399) | `order_id`, `causa` | P |
 | `order.exception` | COM | HND/ops; o AGR no `artigo_em_falta` (`v3`, KAM-406) e nos quatro cancelamentos (`v4`, KAM-399) | `order_id`, `excepcao` | P |
 | `order.preparation_changed` | COM (a loja ou o pagamento deram um passo na preparação; KAM-406) | AGR (avisa o cliente) | `order_id`, `preparacao`, `causa` | P |
+| `order.delivery_changed` | COM (a encomenda saiu, foi entregue ou a entrega falhou; KAM-408) | AGR (avisa o cliente) | `order_id`, `entrega`, `entrega_version` | P |
 | `order.delivered` | COM / GEO (C) | Reputação (review +2 h), Revendedores (D), DAT | `order_id`, `entrega_confirmada_por` | P |
 | `order.refund_requested` | COM | HND/ops, PAY (caso manual) | `order_id`, `motivo` | P |
 | `order.refund_resolved` | COM | PAY (fecha o caso) | `order_id`, `refund_case_id`, `desfecho` | P |

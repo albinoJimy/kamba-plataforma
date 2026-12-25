@@ -406,7 +406,7 @@ class TestAVolta(ComGuardados):
 
     def test_o_que_ja_nao_e_verdade_cala_se_com_o_motivo(self) -> None:
         depois = {
-            "pago": leitura("entregue"),
+            "pago": leitura("reembolsada"),
             "a ser preparado": lida(),
             "pronto": lida("entregue"),
             "artigo em falta": lida(estado="em_preparacao"),

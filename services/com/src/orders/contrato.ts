@@ -100,6 +100,8 @@ export const TIPO_REFUND_RESOLVED = "order.refund_resolved";
 export const TIPO_PAYMENT_METHOD_CHANGED = "order.payment_method_changed";
 /** A preparação deu um passo, com o pagamento à parte (KAM-406). */
 export const TIPO_PREPARATION_CHANGED = "order.preparation_changed";
+/** Saiu, entregou-se ou não se conseguiu entregar (KAM-408). Emite-se também por pagar. */
+export const TIPO_DELIVERY_CHANGED = "order.delivery_changed";
 
 /** As versões emitidas. `v1` nos oito, como em todos os produtores. */
 export const VERSAO_CREATED = 1;
@@ -112,6 +114,7 @@ export const VERSAO_REFUND_REQUESTED = 1;
 export const VERSAO_REFUND_RESOLVED = 1;
 export const VERSAO_PAYMENT_METHOD_CHANGED = 1;
 export const VERSAO_PREPARATION_CHANGED = 1;
+export const VERSAO_DELIVERY_CHANGED = 1;
 /** O `order.exception` do artigo em falta: só a `v3` o tem, sem `evento_pagamento_id` (KAM-406). */
 export const VERSAO_EXCEPTION_DA_FALTA = 3;
 /** E o do cancelamento, só na `v4`, com o `cancelamento_id` (KAM-399). */

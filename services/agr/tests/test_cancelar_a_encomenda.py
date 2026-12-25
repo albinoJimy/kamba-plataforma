@@ -324,6 +324,35 @@ class TestVarias(Cancelar):
         self.assertPergunta()
 
 
+class TestJaSaiu(Cancelar):
+    """KAM-408: uma que saiu, mesmo por pagar, nao se cancela, e o cliente ouve porque."""
+
+    def test_diz_que_ja_saiu_ou_se_entregou_e_oferece_o_colega(self) -> None:
+        for estado, entrega, texto in (
+            ("aguarda_pagamento", "em_transito", "recusa_em_entrega"),
+            ("aguarda_pagamento", "entregue", "recusa_entregue"),
+            ("em_entrega", None, "recusa_em_entrega"),
+        ):
+            with self.subTest(estado=estado, entrega=entrega):
+                self.com.registadas.clear()
+                self.com.registar(A, estado, quem=None, entregaEstado=entrega)
+                self.conversa = self.nova()
+                self.conversa.turno("cancelar")
+                self.assertEqual(self.ultima, (TEXTOS[texto].format(pedido=A), COLEGA))
+                self.assertEqual(self.com.canceladas, [])
+
+    def test_com_outra_que_se_cancela_pergunta_por_essa(self) -> None:
+        self.com.registar(A)
+        self.com.registar(B, quem=None, entregaEstado="em_transito")
+        self.conversa.turno("cancelar")
+        self.assertPergunta()
+
+    def test_uma_que_falhou_nao_diz_que_vai_a_caminho(self) -> None:
+        self.com.registar(A, quem=None, entregaEstado="falhada")
+        self.conversa.turno("cancelar")
+        self.assertEqual(self.ultima[0], TEXTOS_DO_CANCELAMENTO["continua"].format(pedido=A))
+
+
 class TestPaga(Cancelar):
     def setUp(self) -> None:
         super().setUp()
@@ -368,11 +397,6 @@ class TestQuandoNaoSePode(Cancelar):
                 self.conversa.turno("cancelar")
                 self.conversa.turno(botao=SIM)
                 self.assertEqual(self.ultima, (TEXTOS[f"recusa_{motivo}"].format(pedido=A), COLEGA))
-
-    def test_a_que_saiu_para_entrega_fica_com_o_texto_de_sempre(self) -> None:
-        self.com.registar(A, "em_entrega", quem=None)
-        self.conversa.turno("cancelar")
-        self.assertContinua(A)
 
     def test_sem_resposta_do_com_nao_diz_que_cancelou(self) -> None:
         self.com.registar(A)

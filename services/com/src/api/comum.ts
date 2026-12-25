@@ -1,7 +1,7 @@
 /**
  * O que os ficheiros de rotas da API interna partilham (KAM-431).
  *
- * Cada assunto tem o seu ficheiro — `carrinhos.ts`, `catalogo.ts`, `clientes.ts`, `devolucoes.ts`, `encomendas.ts`,
+ * Cada assunto tem o seu ficheiro — `carrinhos.ts`, `catalogo.ts`, `clientes.ts`, `devolucoes.ts`, `dia.ts`, `encomendas.ts`,
  * `entregas.ts`, `levantamento.ts`, `loja.ts`, `preparacao.ts` e `screening.ts` — e cada rota é uma função `Tratador`: recebe o `ctx` já
  * autenticado e o corpo já lido, e devolve um **resultado**, nunca uma
  * `Response`. A credencial, o `tenant_id`, o tecto do corpo e a tradução do
@@ -22,6 +22,8 @@ import type { OperacoesDaFicha } from "../produtos/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import type { OperacoesDoCancelamento } from "../cancelamento/index.ts";
 import type { OperacoesDaPreparacao } from "../preparacao/index.ts";
+import type { OperacoesDaSaida } from "../saida/index.ts";
+import type { OperacoesDoDia } from "../dia/index.ts";
 import type { OperacoesDasMoradas, RecusaDaMorada } from "../moradas/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
@@ -51,8 +53,12 @@ export interface DependenciasDaApi {
   readonly clientes?: OperacoesDosClientes | undefined;
   /** KAM-406: a preparação das encomendas. Ausente com a flag desligada, e as três rotas dão 501. */
   readonly preparacao?: OperacoesDaPreparacao | undefined;
+  /** KAM-408: a saída e a entrega. Ausente com a flag desligada, e a rota do novo dia dá 501. */
+  readonly saida?: OperacoesDaSaida | undefined;
   /** O cancelamento de uma encomenda (KAM-399). Ausente, as duas rotas dele respondem 501. */
   readonly cancelamento?: OperacoesDoCancelamento | undefined;
+  /** KAM-410: o painel do dia. Ausente com a flag desligada, e a rota dá 501. */
+  readonly dia?: OperacoesDoDia | undefined;
   /** KAM-395: a morada de uma entrega. Ausente com a flag desligada, e a rota dá 501. */
   readonly moradas?: OperacoesDasMoradas | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e as duas rotas dão 501. */

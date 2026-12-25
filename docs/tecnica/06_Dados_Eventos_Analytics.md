@@ -146,6 +146,7 @@ Chave de ordem = `agregado`. Consumidores marcados «†» exigem ordem por agre
 | `order.delivered` | COM (levantamento) / GEO (código de entrega, C) | REP, DAT, `ads` (D) | order | P1 | P |
 | `order.exception` / `order.refund_requested` | COM (pagamento tardio, pagamento a mais e aresta para `reembolso_pendente`; `03` §6.6) | HND (dono e ops: resolução manual e reembolso fora da plataforma, ADR-004), AGR (o artigo em falta, `v3`, KAM-406; os cancelamentos, `v4`, KAM-399), DAT | order | P1 | P |
 | `order.preparation_changed` | COM (a loja ou o pagamento deram um passo na preparação; KAM-406) | AGR (avisa o cliente), DAT | order | P1 | P |
+| `order.delivery_changed` | COM (a encomenda saiu, foi entregue ou a entrega falhou; KAM-408) | AGR (avisa o cliente), DAT | order | P1 | P |
 | `order.refund_resolved` | COM (o dono decide um caso de reembolso no painel; ADR-004) | COM (o consumidor de reembolsos, com o papel do PAY: fecha o caso), DAT | order | P1 | P |
 | `payment.reference_issued` | PAY | AGR (envia referência), COM† (→ `aguarda_pagamento`), DAT | order | P0 | P |
 | `payment.confirmed` | PAY, **só** por callback autenticado (ADR-013) | COM†, AGR, REP, DAT, Score (D) | order | P0 | P |

@@ -132,6 +132,11 @@ from kamba_core.eventos.falha import (
 )
 
 from ..registo.esquema import DESTINATARIO_CLIENTE, DESTINATARIO_DONO, DESTINATARIOS
+from ..tls.saida_da_encomenda import (
+    MOTIVO_DA_PASSAGEM as MOTIVO_DA_ENTREGA,
+    TIPO_DA_ENTREGA,
+    aviso_da_entrega,
+)
 from ..tls.preparacao import (
     COLEGA,
     MOTIVO_DA_FALTA,
@@ -562,6 +567,7 @@ def exigir_handlers(subscricoes: Iterable[SubscricaoDeVertical]) -> None:
             and par not in AO_CLIENTE
             and not e_de_referencia(subscricao.tipo)
             and not e_da_preparacao(subscricao.tipo)
+            and subscricao.tipo != TIPO_DA_ENTREGA
         ):
             sem_texto.append(par)
     problemas: list[str] = []
@@ -787,6 +793,14 @@ def accoes_de(
             conversation_id=conversation_id,
             dono_por=dono_por,
         )
+    if envelope.tipo == TIPO_DA_ENTREGA:
+        return _accoes_da_entrega(
+            envelope,
+            encomenda,
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            dono_por=dono_por,
+        )
     if envelope.tipo in TIPOS_POR_CONCLUIR:
         return _accoes_por_concluir(
             envelope,
@@ -1004,6 +1018,48 @@ def _accoes_da_preparacao(
     )
 
 
+def _accoes_da_entrega(
+    envelope: Envelope,
+    encomenda: LeituraDaEncomenda | None,
+    *,
+    contact_id: str,
+    conversation_id: str,
+    dono_por: str | None,
+) -> AccoesDoEvento:
+    """A caminho, entregue, ou a falha: com dias a oferecer o cliente escolhe, e sem eles fala um
+    colega (KAM-408). O que a leitura ja nao confirma cala-se, porque outro passo traz o aviso dele.
+    """
+    if encomenda is None:
+        raise ContactoPorResolver("entrega_sem_leitura")
+    aviso = aviso_da_entrega(encomenda, envelope.payload.get("entrega_version"))
+    if aviso is None:
+        return AccoesDoEvento(cliente=None, dono_por=dono_por)
+    if aviso.passa:
+        return AccoesDoEvento(
+            dono_por=dono_por,
+            passagem=Passagem(
+                contact_id=contact_id,
+                conversation_id=conversation_id,
+                motivo=MOTIVO_DA_ENTREGA,
+                resumo=f"motivo={MOTIVO_DA_ENTREGA}; pedido={encomenda.numero_publico}",
+                mensagem=aviso.texto,
+            ),
+        )
+    return AccoesDoEvento(
+        cliente=Notificacao(
+            contact_id=contact_id,
+            conversation_id=conversation_id,
+            texto=aviso.texto,
+            template=template_do_evento(envelope.tipo),
+            opcoes=aviso.opcoes,
+            efeito=bool(aviso.opcoes),
+            # Como na preparacao: nao ha *template* aprovado, e com a janela fechada nao sai.
+            so_na_janela=True,
+        ),
+        dono_por=dono_por,
+    )
+
+
 def e_a_cobranca_do_evento(envelope: Envelope, encomenda: LeituraDaEncomenda) -> bool:
     """A cobranca lida e a que o evento anunciou? Pela referencia do *payload*.
 
@@ -1162,7 +1218,10 @@ def texto_do_pagamento(encomenda: LeituraDaEncomenda | None) -> str | None:
     )
     em_numerario = encomenda.meio_pagamento in TEXTOS_DO_NUMERARIO
     modelo = TEXTO_DO_PAGO_EM_NUMERARIO if em_numerario else TEXTO_DO_PAGO
-    if encomenda.preparacao is not None:
+    if encomenda.saida is not None:
+        # KAM-408. Ja saiu ou ja se entregou: «vamos prepará-lo» e «já está pronto» eram falsos.
+        modelo = TEXTO_DO_PAGO_EM_NUMERARIO
+    elif encomenda.preparacao is not None:
         pronta = encomenda.preparacao.estado == PRONTA
         modelo = TEXTO_DO_PAGO_PRONTO if pronta else TEXTO_DO_PAGO_A_PREPARAR
     if encomenda.comprovativo is not None:

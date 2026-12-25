@@ -36,6 +36,7 @@ from kamba_core.eventos.falha import SERVICO_INDISPONIVEL, SERVICO_RECUSOU
 from .. import pagamento_por_concluir
 from ..pagamento_por_concluir import PagamentoPorConcluir
 from ..tls.comprovativo import texto_do_comprovativo
+from ..tls.saida_da_encomenda import LeituraDaEntrega, RespostaDoNovoDia, ler_entrega, ler_resposta_do_dia
 from ..tls.preparacao import LeituraDaPreparacao, ler_preparacao
 from .handlers import ContactoPorResolver
 
@@ -44,6 +45,9 @@ ROTA_DA_REFERENCIA: Final = "/internal/order-payment-reference"
 
 #: A rota em que o cliente escolhe o que fazer com um artigo em falta (KAM-406).
 ROTA_DA_FALTA: Final = "/internal/resolve-missing-item"
+
+#: A rota em que o cliente escolhe o novo dia de uma entrega que falhou (KAM-408).
+ROTA_DO_NOVO_DIA: Final = "/internal/reschedule-delivery"
 
 #: O tecto da leitura, em milissegundos. *Proposta*: e uma leitura de uma linha
 #: por chave primaria, e o consumo repete-se pela escada se o COM demorar mais.
@@ -132,6 +136,8 @@ class LeituraDaEncomenda:
     comprovativo: str | None = None
     #: KAM-406. `None` se a preparacao nao comecou, ou com a flag do COM desligada.
     preparacao: LeituraDaPreparacao | None = None
+    #: KAM-408. `None` se ainda nao saiu nem se levantou, ou com a flag do COM desligada.
+    saida: LeituraDaEntrega | None = None
 
     @property
     def cobranca_do_meio(self) -> bool:
@@ -280,6 +286,7 @@ def ler_resposta(
         else None,
         pagamento=pagamento,
         preparacao=ler_preparacao(corpo.get("preparacao")),
+        saida=ler_entrega(corpo.get("saida")),
     )
     if leitura.order_id.lower() != order_id.lower():
         raise EncomendaPorLer("resposta_de_outra_encomenda")
@@ -370,6 +377,21 @@ class EncomendaPeloCom:
         if not isinstance(motivo, str):
             raise EncomendaPorLer("resposta_sem_motivo")
         return motivo, pedido
+
+    def escolher_dia(
+        self, *, tenant_id: str, contact_id: str, order_id: str, dia: str, periodo: str, turn_id: str
+    ) -> RespostaDoNovoDia:
+        """O novo dia de uma entrega que falhou (KAM-408). Repetir o toque responde o mesmo. Uma avaria levanta."""
+        corpo = self._cliente.chamar(
+            ROTA_DO_NOVO_DIA,
+            _CtxDoEvento(tenant_id=tenant_id, vertical="vendedor", turn_id=turn_id),
+            {"order_id": order_id, "contact_id": contact_id, "dia": dia, "periodo": periodo},
+            self._tecto_ms,
+        )
+        resposta = ler_resposta_do_dia(corpo)
+        if resposta is None:
+            raise EncomendaPorLer("resposta_sem_desfecho")
+        return resposta
 
     def contacto_de(self, agregado_tipo: str, agregado_id: str, *, tenant_id: str) -> str:
         """A `PortaDeContacto` do KAM-038, para os agregados `order`."""

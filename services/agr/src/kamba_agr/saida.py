@@ -302,6 +302,11 @@ TITULO_DA_SAIDA: Final = {
     "pedir_reembolso": "Pedir reembolso",
 }
 
+#: KAM-408. O novo dia de uma entrega que falhou: `dia:{numero}:{AAAA-MM-DD}:{periodo}`. As partes do
+#: dia sao as do COM (`services/com/src/saida/contrato.ts`), e so valem tocadas. *Proposta*.
+PREFIXO_DO_NOVO_DIA: Final = "dia:"
+TITULO_DO_PERIODO: Final = {"manha": "de manhã", "tarde": "à tarde", "noite": "à noite"}
+_DIAS_CURTOS: Final = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
 
 #: KAM-399. Cancelar uma encomenda, com o numero publico dela: `desistir:{numero}` abre a pergunta,
 #: e so o `desistir:sim:{numero}` a cancela. Nao comecam por `cancelar`, que e o id do carrinho.
@@ -326,6 +331,20 @@ def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | Non
         return None
     meio, _, referencia = identificador[len(prefixo) :].partition(":")
     return (meio, referencia) if meio in MEIOS_DE_PAGAMENTO and referencia else None
+
+
+def dia_do_id(identificador: str) -> tuple[str, str, str] | None:
+    """`(numero publico, dia, periodo)` de um `dia:` nosso, ou `None`."""
+    partes = identificador.removeprefix(PREFIXO_DO_NOVO_DIA).split(":")
+    if not identificador.startswith(PREFIXO_DO_NOVO_DIA) or len(partes) != 3:
+        return None
+    numero, dia, periodo = partes
+    if not re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{8}", numero) or periodo not in TITULO_DO_PERIODO:
+        return None
+    try:
+        return (numero, dia, periodo) if datetime.date.fromisoformat(dia).isoformat() == dia else None
+    except ValueError:
+        return None
 
 
 #: Os botoes do catalogo do dono (KAM-119) levam a ingestao no `id` (e o valor,
@@ -415,6 +434,9 @@ def titulo_do_botao(identificador: str) -> str:
         saida = identificador[len(PREFIXO_DA_FALTA) :].partition(":")[0]
         if saida in TITULO_DA_SAIDA:
             return TITULO_DA_SAIDA[saida]
+    if (novo_dia := dia_do_id(identificador)) is not None:
+        data = datetime.date.fromisoformat(novo_dia[1])
+        return f"{_DIAS_CURTOS[data.weekday()]}, {data:%d/%m}, {TITULO_DO_PERIODO[novo_dia[2]]}"
     if identificador.startswith(PREFIXO_DA_LEGENDA):
         # KAM-121: os botoes de legenda saem dois a dois, e com o mesmo titulo o
         # dono nao sabia qual era a de cada ideia (achado M4 da revisao). A

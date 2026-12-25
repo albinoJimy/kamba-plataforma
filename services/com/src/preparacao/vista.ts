@@ -10,6 +10,7 @@ import type { LeituraDaTaxa } from "../entregas/taxa.ts";
 import { pontoDaEncomenda, type PontoEscolhido } from "../levantamento/escolha.ts";
 import type { ClienteSql } from "../orders/contrato.ts";
 import { SQL_LISTAR_PREPARACOES, SQL_PREPARACAO_DA_CONVERSA } from "./consultas.ts";
+import type { EstadoDaEntrega, MotivoDaFalha, OpcaoDeEntrega, PeriodoDaEntrega } from "../saida/contrato.ts";
 import type { EstadoDaPreparacao, LinhaEmFalta, SaidaDaFalta } from "./contrato.ts";
 import { faltasDaEncomenda, linhasDe, saidasDaFalta, semAsFaltas, valorDe } from "./faltas.ts";
 
@@ -41,6 +42,19 @@ export interface EncomendaAPreparar {
     /** Passou o prazo da loja sem ficar pronta. */
     readonly atrasada: boolean;
   } | null;
+  /** `null` enquanto não saiu nem se levantou (KAM-408). */
+  readonly entrega: {
+    readonly estado: EstadoDaEntrega;
+    readonly version: number;
+    readonly saiuAt: string | null;
+    readonly prazoAt: string | null;
+    /** Passou o prazo da loja sem se dizer se chegou. */
+    readonly atrasada: boolean;
+    readonly falhas: number;
+    readonly motivo: MotivoDaFalha | null;
+    /** O dia que o cliente escolheu depois de uma falha. */
+    readonly novoDia: OpcaoDeEntrega | null;
+  } | null;
   /** `false` quando já não se prepara: há uma diferença por devolver, ou parou a meio. */
   readonly prepara: boolean;
   /** Há um aviso que o cliente ainda não recebeu (KAM-475): a loja pode telefonar-lhe. */
@@ -68,7 +82,26 @@ export interface ListaDePreparacoes {
 }
 
 const instante = (valor: unknown): string => (valor instanceof Date ? valor.toISOString() : String(valor));
+const instanteOuNulo = (valor: unknown): string | null => ((valor ?? null) === null ? null : instante(valor));
 const textoOuNulo = (valor: unknown): string | null => ((valor ?? null) === null ? null : String(valor));
+
+/** A linha com as `colunasDaEntrega`. `null` enquanto não saiu nem se levantou. */
+export function comoEntrega(l: Readonly<Record<string, unknown>>, agora: Date): EncomendaAPreparar["entrega"] {
+  const estado = textoOuNulo(l["entrega_estado"]) as EstadoDaEntrega | null;
+  if (estado === null) return null;
+  const prazoAt = instanteOuNulo(l["entrega_prazo_at"]);
+  const dia = textoOuNulo(l["nova_data"]);
+  return {
+    estado,
+    version: Number(l["entrega_version"]),
+    saiuAt: instanteOuNulo(l["saiu_at"]),
+    prazoAt,
+    atrasada: estado === "em_transito" && prazoAt !== null && Date.parse(prazoAt) < agora.getTime(),
+    falhas: Number(l["falhas"]),
+    motivo: textoOuNulo(l["motivo_falha"]) as MotivoDaFalha | null,
+    novoDia: dia === null ? null : { dia, periodo: String(l["novo_periodo"]) as PeriodoDaEntrega },
+  };
+}
 
 function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): EncomendaAPreparar {
   const estado = textoOuNulo(l["estado"]) as EstadoDaPreparacao | null;
@@ -95,6 +128,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, agora: Date): Encom
             prazoAt,
             atrasada: estado !== "pronta" && l["prepara"] === true && Date.parse(prazoAt) < agora.getTime(),
           },
+    entrega: comoEntrega(l, agora),
     prepara: l["prepara"] === true,
     clientePorAvisar: l["cliente_por_avisar"] === true,
     cancelamentoPedido: (l["cancelamento_pedido"] ?? null) !== null,

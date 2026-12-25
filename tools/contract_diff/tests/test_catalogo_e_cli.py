@@ -18,18 +18,18 @@ from contract_diff import catalogo, cli, exemplos, gerar, pii, subscricoes
 
 RAIZ = Path(__file__).resolve().parents[3]
 
-#: Os cinquenta e dois **tipos** do dicionario §3.5: os trinta e oito da emenda
+#: Os cinquenta e tres **tipos** do dicionario §3.5: os trinta e oito da emenda
 #: 1.11, os dois do KAM-050 (1.83), o `screening.violation_detected` da 1.84
 #: (KAM-191), o `billing.cycle_paid` do KAM-059, os dois `quote.*` do KAM-123, o
 #: `agent.replied` do KAM-224, o `content.approved` do KAM-122 (1.137) e o
 #: `payment.reference_failed` do KAM-343 (1.180), o `order.refund_resolved` do
 #: KAM-404, o `order.payment_method_changed` do KAM-400 e o
-#: `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475 e o
-#: `payment.not_completed` do KAM-403.
+#: `order.preparation_changed` do KAM-406, o `conversation.notice_held` do KAM-475, o
+#: `payment.not_completed` do KAM-403 e o `order.delivery_changed` do KAM-408.
 #: Escritos aqui a
 #: mao e nao lidos do dicionario: se alguem apagar um contrato **e** a linha do
 #: dicionario, uma contagem derivada dos dois continuava a bater.
-ESPERADOS = 52
+ESPERADOS = 53
 
 #: As versoes publicadas de cada tipo. Sao **duas** desde o KAM-159, que
 #: acrescentou a `v2` a todos: a uniao das finalidades de consentimento alarga
@@ -577,8 +577,9 @@ class TestSubscricoesDoRegisto(unittest.TestCase):
         # as duas do KAM-343 (o cancelamento e a referencia recusada) e as duas do
         # KAM-406 (o passo da preparacao e o artigo em falta), e as duas de cada vertical do
         # KAM-475 (a mudanca de modo e o aviso guardado), e a do KAM-403 (o pagamento que nao
-        # ficou completo), e a do KAM-434 (a encomenda nova, dita ao dono).
-        self.assertEqual(len(lidas), 38, [(s.consumer, s.tipo) for s in lidas])
+        # ficou completo), e a do KAM-434 (a encomenda nova, dita ao dono),
+        # e a do KAM-408 (a saida e a entrega).
+        self.assertEqual(len(lidas), 39, [(s.consumer, s.tipo) for s in lidas])
         # O `consumer` vem do `id` da vertical, e do `consumidor` da quarta
         # forma, e nao do nome do ficheiro.
         self.assertEqual({s.consumer for s in lidas}, {"vendedor", "servicos", "idx", "chr", "trust", "outbound", "painel", "dono"})
@@ -717,7 +718,7 @@ class TestCli(unittest.TestCase):
         """
         codigo, texto = self.correr("subscricoes")
         self.assertEqual(codigo, cli.SAIDA_OK, texto)
-        self.assertIn("38 subscricao(oes) lida(s)", texto)
+        self.assertIn("39 subscricao(oes) lida(s)", texto)
 
     def test_sem_base_diz_que_nao_correu(self) -> None:
         """Uma verificacao que se desliga tem de o dizer na saida."""

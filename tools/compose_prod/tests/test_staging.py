@@ -105,6 +105,20 @@ class TestArranque(unittest.TestCase):
         self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
         self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_AVISOS_AO_DONO"), "ligada")
 
+    def test_a_flag_da_saida_e_a_mesma_nos_tres_servicos_e_com_a_preparacao(self):
+        """KAM-408: sem ela no `com-pagamentos`, o dinheiro confirmado a porta nao fecha a encomenda."""
+        servicos = ("com", "com-pagamentos", "onboarding-web")
+        for flag in ("COM_SAIDA_E_ENTREGA", "COM_PREPARACAO"):
+            flags = {n: arranque.ambiente_de(COMPOSE, n).get(flag) for n in servicos}
+            self.assertEqual(flags, dict.fromkeys(servicos, "1"), flag)
+
+    def test_as_flags_do_painel_do_dia_sao_as_mesmas_nos_dois_lados(self):
+        """KAM-410: so no painel, a pagina do dia e a do pagamento respondem com uma recusa do outro servico."""
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_PAINEL_DO_DIA") for n in ("com", "onboarding-web")}
+        self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("KAMBA_CONFIRMAR_NO_PAINEL") for n in ("agr", "onboarding-web")}
+        self.assertEqual(flags, {"agr": "ligada", "onboarding-web": "ligada"})
+
     def test_a_flag_das_devolucoes_e_a_mesma_nos_dois_servicos_e_com_o_consumidor(self):
         """KAM-404: so no painel, a pagina recusa tudo; sem o consumidor, o dono decide e o caso nunca fecha."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_REEMBOLSOS_DO_DONO") for n in ("com", "onboarding-web")}
@@ -257,7 +271,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 80)  # KAM-399: a do cancelamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha; KAM-483: as quatro do SMS ao dono
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 83)  # KAM-483: as quatro do SMS ao dono; KAM-399: a do cancelamento; KAM-410: a do dia e as duas do pagamento; KAM-433: as quatro da segunda pessoa; KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

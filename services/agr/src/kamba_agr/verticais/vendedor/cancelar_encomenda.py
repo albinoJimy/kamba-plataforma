@@ -26,6 +26,7 @@ from typing import Any, Final
 from ...encomendas_abertas import EncomendaAberta
 from ...escolhas import Opcao, frase_limpa, traduzir
 from ...saida import PREFIXO_DE_DESISTIR, PREFIXO_DE_MANTER_ENCOMENDA, PREFIXO_DO_SIM, titulo_do_botao
+from ...tls.saida_da_encomenda import EM_TRANSITO, ENTREGUE
 from ...validador.normalizacao import kz_display
 from .apoio import (
     REPETICOES_DE_UPSTREAM,
@@ -136,6 +137,14 @@ def larga_a_lista(estado: Mapping[str, Any]) -> bool:
     return bool(ditas) and all(_NAO.fullmatch(d) for d in ditas)
 
 
+def recusa_da_entrega(encomenda: EncomendaAberta) -> str | None:
+    """O texto de uma que saiu ou se entregou, mesmo por pagar (KAM-408), ou `None`."""
+    if encomenda.entrega == ENTREGUE:
+        return "recusa_entregue"
+    saiu = encomenda.entrega == EM_TRANSITO or encomenda.estado == "em_entrega"
+    return "recusa_em_entrega" if saiu else None
+
+
 def resumo(encomenda: EncomendaAberta) -> dict[str, Any]:
     """O que a pergunta precisa de uma encomenda, em valores simples: vai no *checkpoint*."""
     return {
@@ -151,6 +160,9 @@ def pergunta_ao_cancelar(pedido: Mapping[str, Any]) -> dict[str, Any] | None:
     lidas: Sequence[Mapping[str, Any]] = tuple(pedido.get("por_cancelar") or ())
     cancelaveis = [e for e in lidas if e["quem"] in (CLIENTE, LOJA)]
     largou = bool(pedido.get("carrinho"))
+    if not cancelaveis and pedido.get("ja_saiu"):
+        texto = TEXTOS[pedido["ja_saiu"]].format(pedido=pedido["pedidos"][0])
+        return _pergunta(_com_o_carrinho(largou, texto), (BOTAO_HUMANO,))
     if not cancelaveis:
         ja = next((e for e in lidas if e["quem"] == JA_PEDIDO), None)
         # Com outra que nao se cancela por aqui, vale o texto que as diz a todas.
@@ -300,6 +312,7 @@ __all__ = [
     "numero_do_toque",
     "pedido_da_pergunta",
     "pergunta_ao_cancelar",
+    "recusa_da_entrega",
     "resposta_confirmada",
     "resposta_escrita",
     "resumo",

@@ -215,3 +215,29 @@ definicoes:
   - chave: encomendas.cancelar_paga
     tipo: booleano
     omissao: false
+
+  # Quantas horas a loja da a si propria para entregar uma encomenda que saiu (KAM-408). Passado
+  # o prazo o painel avisa, e nada muda sozinho. O cliente nao o ve. Vale para as que sairem
+  # depois da mudanca. As quatro definicoes das entregas so tem efeito com a flag
+  # `COM_SAIDA_E_ENTREGA` da plataforma ligada.
+  - chave: entregas.transito_prazo_h
+    tipo: inteiro
+    unidade: horas
+    omissao: 6
+    minimo: 1
+    maximo: 72
+
+  # As partes do dia em que a loja volta a tentar uma entrega que falhou. O cliente escolhe uma,
+  # num dos tres dias seguintes. Desligadas por omissao: sem nenhuma, a conversa vai para um
+  # colega, que combina a nova entrega.
+  - chave: entregas.periodo_manha
+    tipo: booleano
+    omissao: false
+
+  - chave: entregas.periodo_tarde
+    tipo: booleano
+    omissao: false
+
+  - chave: entregas.periodo_noite
+    tipo: booleano
+    omissao: false

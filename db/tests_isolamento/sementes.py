@@ -2647,6 +2647,10 @@ SEM_RECEITA_COM_RAZAO = {
     # `order_state_log`. O isolamento prova-se em
     # `db/tests/test_cancelamento_schema.py::test_a_loja_do_lado_nao_le_nem_escreve`.
     ("platform", "order_cancel_requests"),
+    # KAM-408: a entrega e os passos dela, pela mesma razao: so sai uma encomenda preparada. O
+    # isolamento prova-se em `db/tests/test_entrega_schema.py::test_a_loja_do_lado_nao_le_nem_escreve`.
+    ("platform", "order_deliveries"),
+    ("platform", "order_delivery_log"),
     # KAM-053: a cobranca, e aqui a razao **nao** e a do ledger — ela e mutavel,
     # o `kamba_app` tem `INSERT` e o `kamba_batch` apaga com `DELETE`. Uma
     # receita escrevia-se e limpava-se sem problema. O que a tira desta bateria

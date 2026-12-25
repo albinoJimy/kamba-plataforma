@@ -138,6 +138,11 @@ ROTAS_DO_PAINEL_SOCIAL_DO_AGR = (
     "rota:agr:kamba_agr/social/painel:rotas:POST:/internal/social/descarga",
 )
 
+#: A confirmacao de um pagamento no painel (KAM-410), com a credencial do painel.
+ROTA_DO_PAGAMENTO_NO_PAINEL = (
+    "rota:agr:kamba_agr/tls/pagamento_no_painel:rotas:POST:/internal/painel/confirmar-pagamento",
+)
+
 #: A sonda do AGR. Sem identificadores.
 SONDA_DO_AGR = ("rota:agr:kamba_agr/app:create_app:GET:/healthz",)
 
@@ -301,6 +306,12 @@ def _conduzir_screening_do_agr(ctx) -> list[str]:  # noqa: ANN001
     return atacar_rota_do_screening(ctx)
 
 
+def _conduzir_pagamento_no_painel(ctx) -> list[str]:  # noqa: ANN001
+    from ._agr import atacar_pagamento_no_painel  # noqa: PLC0415
+
+    return atacar_pagamento_no_painel(ctx)
+
+
 def _conduzir_painel_social_do_agr(ctx) -> list[str]:  # noqa: ANN001
     from ._agr import atacar_rotas_do_painel_social  # noqa: PLC0415
 
@@ -454,6 +465,16 @@ registar_caso(
     camada="rotas",
     enumeravel=ROTAS_DO_PAINEL_SOCIAL_DO_AGR,
     fn=_conduzir_painel_social_do_agr,
+    precisa="agr",
+    origens=("corpo", "cabecalhos", "logs"),
+)
+
+registar_caso(
+    id="X-01/agr/pagamento-no-painel",
+    bateria="X-01",
+    camada="rotas",
+    enumeravel=ROTA_DO_PAGAMENTO_NO_PAINEL,
+    fn=_conduzir_pagamento_no_painel,
     precisa="agr",
     origens=("corpo", "cabecalhos", "logs"),
 )
@@ -704,7 +725,7 @@ registar_caso(
 # sao exigidas aqui: uma afirmacao nao medida nao e um verde.
 
 
-#: As quarenta e seis rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
+#: As quarenta e oito rotas `POST /internal/*`, pela ordem da constante `ROTAS` do COM:
 #: as sete do KAM-178, as duas do painel do dono (KAM-099), as duas leituras do
 #: KAM-190 — uma oferta so, e o estado do canal —, o `screen` do KAM-222 e as
 #: duas do Catalogo AI do KAM-119 (o rascunho e a publicacao), o contacto da
@@ -714,8 +735,8 @@ registar_caso(
 #: dos dias marcados neles (KAM-474),
 #: as cinco das devolucoes e do extracto do banco do KAM-404, as tres do carrinho
 #: guardado do KAM-393, as tres dos dados do cliente do KAM-394 as tres da preparacao da encomenda
-#: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388 e, no fim, as duas do
-#: cancelamento da encomenda do KAM-399.
+#: do KAM-406, as duas da morada do KAM-395, as duas da ficha do produto do KAM-388, as duas do
+#: cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408 e, no fim, o painel do dia do KAM-410.
 ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/offer-view",
     "rota:com:api/interna:apiInterna:POST:/internal/propose-cart",
@@ -763,6 +784,8 @@ ROTAS_POST_DA_API_INTERNA_DO_COM = (
     "rota:com:api/interna:apiInterna:POST:/internal/save-product-details",
     "rota:com:api/interna:apiInterna:POST:/internal/cancel-order",
     "rota:com:api/interna:apiInterna:POST:/internal/resolve-cancellation",
+    "rota:com:api/interna:apiInterna:POST:/internal/reschedule-delivery",
+    "rota:com:api/interna:apiInterna:POST:/internal/day-board",
 )
 
 #: O `GET /metrics` do COM. Sem credencial e sem identificadores (§3.39).
@@ -771,7 +794,7 @@ ITEM_DAS_METRICAS_DO_COM = "rota:com:api/interna:rotaDasMetricas:GET:/metrics"
 #: O `ALL /internal/*` da app construida **sem** a API montada.
 ITEM_SEM_API_DO_COM = "rota:com:app:createApp:ALL:/internal/*"
 
-#: As quarenta e oito, com as metricas e a app sem API, que e o que o caso cobre. Literais pela razao do topo do modulo: um
+#: As cinquenta, com as metricas e a app sem API, que e o que o caso cobre. Literais pela razao do topo do modulo: um
 #: filtro fazia uma rota nova nascer coberta.
 ROTAS_DA_API_INTERNA_DO_COM = (
     *ROTAS_POST_DA_API_INTERNA_DO_COM,
@@ -1185,6 +1208,10 @@ ROTAS_DO_PAINEL = (
     "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
     # KAM-399: a resposta da loja a um pedido de cancelamento.
     "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
+    # KAM-410: o painel do dia, e o pagamento de uma encomenda.
+    "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
+    "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
+    "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento",
 )
 
 #: Os estados de cada rota, quando nao sao os do `RECUSAS_ACEITAVEIS`. As listas
@@ -1280,6 +1307,10 @@ ACEITAVEIS_DO_PAINEL: dict[str, tuple[int, ...]] = {
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar": (200,),
     "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar": (200,),
+    # KAM-410: o dia e o do tenant da sessao, e a encomenda de B nao tem pagina nem pagamento.
+    "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia": (200,),
+    "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento": (404,),
+    "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento": (404,),
 }
 
 #: Ataques por rota do painel.
@@ -1422,6 +1453,17 @@ def _afirmacoes_do_painel(item: str, entradas: list[dict]) -> list[str]:
                 "sessao",
                 "O pedido de cancelamento (KAM-399) decidiu-se noutro tenant que nao o da "
                 "sessao: o tenant do pedido foi lido.",
+            )
+        )
+    if item.endswith("GET:/painel/dia"):
+        achados.extend(
+            _exigir_marca(
+                item,
+                entradas,
+                "tenant",
+                "sessao",
+                "O painel do dia (KAM-410) leu-se noutro tenant que nao o da sessao: o tenant "
+                "do pedido foi lido.",
             )
         )
     if "painel/segunda_pessoa:" in item:

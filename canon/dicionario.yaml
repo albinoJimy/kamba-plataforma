@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.246"
+versao_dicionario: "1.249"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1366,7 +1366,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Tipos do Piloto"
-    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed"
+    canonico: "order.created, order.paid, order.expired, order.cancelled, order.delivered, payment.reference_issued, payment.confirmed, payment.manual_confirmed, payment.failed, payment.expired, payment.reference_failed, review.requested, review.created, query.resolved, query.unresolved, query.handoff, tenant.approved, tenant.provisioned, tenant.activated, tenant.suspended, tenant.reactivated, tenant.closed, catalog.product_changed, catalog.price_changed, stock.reserved, stock.released, stock.adjusted, stock.low, consent.recorded, consent.withdrawn, privacy.erasure_requested, privacy.erasure_applied, channel.updated, channel.inactivity_warning, contact.merged, conversation.mode_changed, booking.created, booking.reminder_due, booking.cancelled, order.exception, order.refund_requested, screening.violation_detected, billing.cycle_paid, quote.requested, quote.sent, agent.replied, content.approved, order.refund_resolved, order.payment_method_changed, order.preparation_changed, conversation.notice_held, payment.not_completed, order.delivery_changed"
     literais:
       - "order.created"
       - "order.paid"
@@ -1420,6 +1420,7 @@ entradas:
       - "order.preparation_changed"
       - "conversation.notice_held"
       - "payment.not_completed"
+      - "order.delivery_changed"
     nomes:
       - "order.created"
       - "order.paid"
@@ -1473,9 +1474,11 @@ entradas:
       - "order.preparation_changed"
       - "conversation.notice_held"
       - "payment.not_completed"
+      - "order.delivery_changed"
     nomes_nota:
-      - "payment.not_completed"
+      - "order.delivery_changed"
       - "order"
+      - "payment.not_completed"
       - "order_id"
       - "desfecho"
       - "conversation.notice_held"
@@ -1544,7 +1547,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Campos de payload dos eventos"
-    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho, meio, preparacao, causa, excepcao, falta_id, cancelamento_id"
+    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho, meio, preparacao, causa, excepcao, falta_id, cancelamento_id, entrega, entrega_version"
     literais:
       - "order_id"
       - "review_id"
@@ -1585,6 +1588,8 @@ entradas:
       - "excepcao"
       - "falta_id"
       - "cancelamento_id"
+      - "entrega"
+      - "entrega_version"
     nomes:
       - "order_id"
       - "review_id"
@@ -1625,6 +1630,8 @@ entradas:
       - "excepcao"
       - "falta_id"
       - "cancelamento_id"
+      - "entrega"
+      - "entrega_version"
     nomes_nota:
       - "meio"
       - "refund_case_id"
@@ -9896,7 +9903,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, comprovativo:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, dia:{numero_publico}:{AAAA-MM-DD}:{periodo}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9922,6 +9929,7 @@ entradas:
       - "desistir:{numero_publico}"
       - "desistir:sim:{numero_publico}"
       - "desistir:nao:{numero_publico}"
+      - "dia:{numero_publico}:{AAAA-MM-DD}:{periodo}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
       - "forma:{numero_publico}"
@@ -9967,6 +9975,11 @@ entradas:
       - "desistir"
       - "sim"
       - "nao"
+      - "dia"
+      - "AAAA"
+      - "MM"
+      - "DD"
+      - "periodo"
       - "id"
       - "meio"
       - "forma"
@@ -10053,11 +10066,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.21.0"
+    canonico: "1.22.0"
     literais:
-      - "1.21.0"
+      - "1.22.0"
     nomes: []
     nomes_nota:
+      - "dia"
       - "desistir"
       - "PEDIDO_POR_CANCELAR"
       - "por_cancelar"
@@ -11015,7 +11029,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Quarenta e seis, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation"
+    canonico: "Quarenta e oito, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board"
     literais:
       - "ROTAS"
     nomes:
@@ -16003,6 +16017,10 @@ entradas:
       - "segunda_pessoa_pedir"
       - "segunda_pessoa_cancelar"
       - "segunda_pessoa_retirar"
+      - "cancelamento_decidir"
+      - "dia"
+      - "pagamento"
+      - "pagamento_confirmar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -16012,7 +16030,6 @@ entradas:
       - "indisponivel"
       - "limite"
       - "activo"
-      - "cancelamento_decidir"
     variantes_literais: []
   - seccao: "3.56"
     conceito: "O estado do canal no painel"
@@ -21904,10 +21921,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.11.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.12.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.11.0"
+      - "1.12.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -21933,6 +21950,7 @@ entradas:
       - "preparacoes"
       - "artigos_em_falta"
       - "pedidos_de_cancelamento"
+      - "entregas"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"
@@ -31319,6 +31337,493 @@ entradas:
       - "state.cancelamento_pedido.por_cancelar"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Interruptor da saída e da entrega"
+    canonico: "COM_SAIDA_E_ENTREGA"
+    literais:
+      - "COM_SAIDA_E_ENTREGA"
+    nomes:
+      - "COM_SAIDA_E_ENTREGA"
+    nomes_nota:
+      - "com"
+      - "pagamentos"
+      - "onboarding"
+      - "web"
+      - "COM_PREPARACAO"
+      - "COM_DELIVERY_ENABLED"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Onde está a entrega"
+    canonico: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+    literais:
+      - "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+    nomes:
+      - "platform.order_deliveries"
+      - "tenant_id"
+      - "order_id"
+      - "estado"
+      - "version"
+      - "saiu_at"
+      - "prazo_at"
+      - "falhas"
+      - "motivo_falha"
+      - "recebido_por"
+      - "entregue_at"
+      - "nova_data"
+      - "novo_periodo"
+      - "actor_kind"
+      - "actor_id"
+      - "criada_at"
+      - "mudada_at"
+    nomes_nota:
+      - "FORCE"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Registo da entrega"
+    canonico: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+    literais:
+      - "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+    nomes:
+      - "platform.order_delivery_log"
+      - "tenant_id"
+      - "order_id"
+      - "version"
+      - "de"
+      - "para"
+      - "motivo_falha"
+      - "recebido_por"
+      - "nova_data"
+      - "novo_periodo"
+      - "actor_kind"
+      - "actor_id"
+      - "criado_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Estado da entrega"
+    canonico: "order_deliveries.estado ∈ {em_transito, falhada, entregue}, e o mesmo em order_delivery_log.para ∈ {em_transito, falhada, entregue}"
+    literais:
+      - "order_deliveries.estado"
+      - "em_transito"
+      - "falhada"
+      - "entregue"
+      - "order_delivery_log.para"
+      - "em_transito"
+      - "falhada"
+      - "entregue"
+    nomes:
+      - "order_deliveries.estado"
+      - "em_transito"
+      - "falhada"
+      - "entregue"
+      - "order_delivery_log.para"
+    nomes_nota:
+      - "entregue"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Porque falhou"
+    canonico: "order_deliveries.motivo_falha ∈ {cliente_ausente, morada_nao_encontrada, cliente_recusou, outro}"
+    literais:
+      - "order_deliveries.motivo_falha"
+      - "cliente_ausente"
+      - "morada_nao_encontrada"
+      - "cliente_recusou"
+      - "outro"
+    nomes:
+      - "order_deliveries.motivo_falha"
+      - "cliente_ausente"
+      - "morada_nao_encontrada"
+      - "cliente_recusou"
+      - "outro"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Quem recebeu"
+    canonico: "order_deliveries.recebido_por ∈ {cliente, outra_pessoa}"
+    literais:
+      - "order_deliveries.recebido_por"
+      - "cliente"
+      - "outra_pessoa"
+    nomes:
+      - "order_deliveries.recebido_por"
+      - "cliente"
+      - "outra_pessoa"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Novo dia escolhido"
+    canonico: "order_deliveries.nova_data, order_deliveries.novo_periodo ∈ {manha, tarde, noite}"
+    literais:
+      - "order_deliveries.nova_data"
+      - "order_deliveries.novo_periodo"
+      - "manha"
+      - "tarde"
+      - "noite"
+    nomes:
+      - "order_deliveries.nova_data"
+      - "order_deliveries.novo_periodo"
+      - "manha"
+      - "tarde"
+      - "noite"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Prazo para entregar"
+    canonico: "order_deliveries.prazo_at; definição entregas.transito_prazo_h"
+    literais:
+      - "order_deliveries.prazo_at"
+      - "entregas.transito_prazo_h"
+    nomes:
+      - "order_deliveries.prazo_at"
+      - "entregas.transito_prazo_h"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Partes do dia em que a loja entrega"
+    canonico: "entregas.periodo_manha, entregas.periodo_tarde, entregas.periodo_noite"
+    literais:
+      - "entregas.periodo_manha"
+      - "entregas.periodo_tarde"
+      - "entregas.periodo_noite"
+    nomes:
+      - "entregas.periodo_manha"
+      - "entregas.periodo_tarde"
+      - "entregas.periodo_noite"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Entrega em curso"
+    canonico: "platform.entrega_em_curso(p_tenant_id, p_order_id)"
+    literais:
+      - "platform.entrega_em_curso(p_tenant_id, p_order_id)"
+    nomes:
+      - "platform.entrega_em_curso"
+      - "p_tenant_id"
+      - "p_order_id"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "O que a base recusa durante a entrega"
+    canonico: "orders_mirror_entrega_em_curso, payment_charges_entrega_em_curso"
+    literais:
+      - "orders_mirror_entrega_em_curso"
+      - "payment_charges_entrega_em_curso"
+    nomes:
+      - "orders_mirror_entrega_em_curso"
+      - "payment_charges_entrega_em_curso"
+    nomes_nota:
+      - "ENABLE"
+      - "ALWAYS"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Passo da entrega"
+    canonico: "POST /internal/transition com entrega, e motivo ou recebido_por"
+    literais:
+      - "entrega"
+      - "motivo"
+      - "recebido_por"
+    nomes:
+      - "entrega"
+      - "motivo"
+      - "recebido_por"
+    nomes_nota:
+      - "dono"
+      - "expected_version"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Porque um passo não se deu"
+    canonico: "{ainda_nao_pronta, passo_errado, sem_entrega, por_pagar, cobranca_fechada, cancelamento_pedido, encomenda_nao_sai, entrega_desligada}"
+    literais:
+      - "ainda_nao_pronta"
+      - "passo_errado"
+      - "sem_entrega"
+      - "por_pagar"
+      - "cobranca_fechada"
+      - "cancelamento_pedido"
+      - "encomenda_nao_sai"
+      - "entrega_desligada"
+    nomes:
+      - "ainda_nao_pronta"
+      - "passo_errado"
+      - "sem_entrega"
+      - "por_pagar"
+      - "cobranca_fechada"
+      - "cancelamento_pedido"
+      - "encomenda_nao_sai"
+      - "entrega_desligada"
+    nomes_nota:
+      - "feito"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Rota do novo dia"
+    canonico: "POST /internal/reschedule-delivery (order_id, contact_id, dia, periodo)"
+    literais:
+      - "order_id"
+      - "contact_id"
+      - "dia"
+      - "periodo"
+    nomes:
+      - "order_id"
+      - "contact_id"
+      - "dia"
+      - "periodo"
+    nomes_nota:
+      - "agente"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Porque o dia não ficou"
+    canonico: "{ja_nao_se_reagenda, ja_reagendada, periodo_indisponivel}"
+    literais:
+      - "ja_nao_se_reagenda"
+      - "ja_reagendada"
+      - "periodo_indisponivel"
+    nomes:
+      - "ja_nao_se_reagenda"
+      - "ja_reagendada"
+      - "periodo_indisponivel"
+    nomes_nota:
+      - "feito"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "A entrega na leitura da conversa"
+    canonico: "saida (estado, version, entregaModo, motivo, escolha, opcoes)"
+    literais:
+      - "saida"
+      - "estado"
+      - "version"
+      - "entregaModo"
+      - "motivo"
+      - "escolha"
+      - "opcoes"
+    nomes:
+      - "saida"
+      - "estado"
+      - "version"
+      - "entregaModo"
+      - "motivo"
+      - "escolha"
+      - "opcoes"
+    nomes_nota:
+      - "opcoes"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Passo da entrega emitido"
+    canonico: "order.delivery_changed, com order_id, entrega e entrega_version"
+    literais:
+      - "order.delivery_changed"
+      - "order_id"
+      - "entrega"
+      - "entrega_version"
+    nomes:
+      - "order.delivery_changed"
+      - "order_id"
+      - "entrega"
+      - "entrega_version"
+    nomes_nota:
+      - "order"
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Id de um novo dia"
+    canonico: "dia:{numero_publico}:{AAAA-MM-DD}:{periodo}"
+    literais:
+      - "dia:{numero_publico}:{AAAA-MM-DD}:{periodo}"
+    nomes:
+      - "dia"
+      - "numero_publico"
+      - "AAAA"
+      - "MM"
+      - "DD"
+      - "periodo"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.124"
+    conceito: "Motivo da passagem a um colega"
+    canonico: "entrega_falhada"
+    literais:
+      - "entrega_falhada"
+    nomes:
+      - "entrega_falhada"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Interruptor do painel do dia"
+    canonico: "COM_PAINEL_DO_DIA"
+    literais:
+      - "COM_PAINEL_DO_DIA"
+    nomes:
+      - "COM_PAINEL_DO_DIA"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Interruptor do pagamento no painel"
+    canonico: "KAMBA_CONFIRMAR_NO_PAINEL"
+    literais:
+      - "KAMBA_CONFIRMAR_NO_PAINEL"
+    nomes:
+      - "KAMBA_CONFIRMAR_NO_PAINEL"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "KAMBA_NUMERARIO"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Ler o dia"
+    canonico: "POST /internal/day-board, corpo {}"
+    literais:
+      - "{}"
+    nomes: []
+    nomes_nota:
+      - "dia"
+      - "contagens"
+      - "fila"
+      - "haMais"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "O dia"
+    canonico: "dia"
+    literais:
+      - "dia"
+    nomes:
+      - "dia"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Contagens"
+    canonico: "contagens com encomendas, pagas, porPagar, emPreparacao"
+    literais:
+      - "contagens"
+      - "encomendas"
+      - "pagas"
+      - "porPagar"
+      - "emPreparacao"
+    nomes:
+      - "contagens"
+      - "encomendas"
+      - "pagas"
+      - "porPagar"
+      - "emPreparacao"
+    nomes_nota:
+      - "null"
+      - "COM_PREPARACAO"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Fila operacional"
+    canonico: "fila, da mais antiga para a mais nova, com haMais"
+    literais:
+      - "fila"
+      - "haMais"
+    nomes:
+      - "fila"
+      - "haMais"
+    nomes_nota:
+      - "COM_SAIDA_E_ENTREGA"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Acção seguinte"
+    canonico: "accao ∈ {confirmar_pagamento, esperar_segunda_pessoa, esperar_verificacao, responder_cancelamento, resolver_falta, comecar, conferir, dar_por_pronta, entregar, dizer_como_correu, voltar_a_entregar, fechar_entrega}"
+    literais:
+      - "accao"
+      - "confirmar_pagamento"
+      - "esperar_segunda_pessoa"
+      - "esperar_verificacao"
+      - "responder_cancelamento"
+      - "resolver_falta"
+      - "comecar"
+      - "conferir"
+      - "dar_por_pronta"
+      - "entregar"
+      - "dizer_como_correu"
+      - "voltar_a_entregar"
+      - "fechar_entrega"
+    nomes:
+      - "accao"
+      - "confirmar_pagamento"
+      - "esperar_segunda_pessoa"
+      - "esperar_verificacao"
+      - "responder_cancelamento"
+      - "resolver_falta"
+      - "comecar"
+      - "conferir"
+      - "dar_por_pronta"
+      - "entregar"
+      - "dizer_como_correu"
+      - "voltar_a_entregar"
+      - "fechar_entrega"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Um colega tem a conversa"
+    canonico: "comUmColega"
+    literais:
+      - "comUmColega"
+    nomes:
+      - "comUmColega"
+    nomes_nota:
+      - "platform.estado_da_venda"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Página do dia"
+    canonico: "GET /painel/dia"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Página do pagamento"
+    canonico: "GET e POST /painel/encomendas/:id/pagamento"
+    literais:
+      - "GET"
+    nomes:
+      - "GET"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Confirmar no painel"
+    canonico: "POST /internal/painel/confirmar-pagamento, do AGR"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "agr_painel_token"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Desfecho da confirmação"
+    canonico: "outcome ∈ {decidido, nao_encontrado, ja_pago, fechado}"
+    literais:
+      - "outcome"
+      - "decidido"
+      - "nao_encontrado"
+      - "ja_pago"
+      - "fechado"
+    nomes:
+      - "outcome"
+      - "decidido"
+      - "nao_encontrado"
+      - "ja_pago"
+      - "fechado"
+    nomes_nota:
+      - "painel_por_ligar"
+      - "decidido"
+      - "decisao"
+      - "motivo"
+      - "estado"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Chave de uma confirmação no painel"
+    canonico: "manual_confirmations.canal_msg_id = painel.pagamento.{uuid}"
+    literais:
+      - "manual_confirmations.canal_msg_id"
+      - "painel.pagamento.{uuid}"
+    nomes:
+      - "manual_confirmations.canal_msg_id"
+      - "painel.pagamento"
+      - "uuid"
+    nomes_nota: []
+    variantes_literais: []
   - seccao: "3.123"
     conceito: "Interruptor do comprovativo"
     canonico: "KAMBA_COMPROVATIVO_DA_VENDA"
@@ -33807,6 +34312,57 @@ tabelas:
     assinatura: "platform.order_cancel_requests(id, tenant_id, order_id, pedido_at, decisao, decidido_at, decidido_por)"
     seccao: "3.122"
     conceito: "Pedido de cancelar uma paga"
+  - nome: "order_deliveries"
+    esquema: "platform"
+    colunas:
+      - "tenant_id"
+      - "order_id"
+      - "estado"
+      - "version"
+      - "saiu_at"
+      - "prazo_at"
+      - "falhas"
+      - "motivo_falha"
+      - "recebido_por"
+      - "entregue_at"
+      - "nova_data"
+      - "novo_periodo"
+      - "actor_kind"
+      - "actor_id"
+      - "criada_at"
+      - "mudada_at"
+    aberta: false
+    assinatura: "platform.order_deliveries(tenant_id, order_id, estado, version, saiu_at, prazo_at, falhas, motivo_falha, recebido_por, entregue_at, nova_data, novo_periodo, actor_kind, actor_id, criada_at, mudada_at)"
+    seccao: "3.124"
+    conceito: "Onde está a entrega"
+  - nome: "order_delivery_log"
+    esquema: "platform"
+    colunas:
+      - "tenant_id"
+      - "order_id"
+      - "version"
+      - "de"
+      - "para"
+      - "motivo_falha"
+      - "recebido_por"
+      - "nova_data"
+      - "novo_periodo"
+      - "actor_kind"
+      - "actor_id"
+      - "criado_at"
+    aberta: false
+    assinatura: "platform.order_delivery_log(tenant_id, order_id, version, de, para, motivo_falha, recebido_por, nova_data, novo_periodo, actor_kind, actor_id, criado_at)"
+    seccao: "3.124"
+    conceito: "Registo da entrega"
+  - nome: "entrega_em_curso"
+    esquema: "platform"
+    colunas:
+      - "p_tenant_id"
+      - "p_order_id"
+    aberta: false
+    assinatura: "platform.entrega_em_curso(p_tenant_id, p_order_id)"
+    seccao: "3.124"
+    conceito: "Entrega em curso"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -36197,6 +36753,72 @@ dominios:
       - "cancelamento_recusado"
     seccao: "3.122"
     conceito: "Excepções do cancelamento"
+    so_no_registo: false
+  - coluna: "order_deliveries.estado"
+    valores:
+      - "em_transito"
+      - "falhada"
+      - "entregue"
+    seccao: "3.124"
+    conceito: "Estado da entrega"
+    so_no_registo: false
+  - coluna: "order_delivery_log.para"
+    valores:
+      - "em_transito"
+      - "falhada"
+      - "entregue"
+    seccao: "3.124"
+    conceito: "Estado da entrega"
+    so_no_registo: false
+  - coluna: "order_deliveries.motivo_falha"
+    valores:
+      - "cliente_ausente"
+      - "morada_nao_encontrada"
+      - "cliente_recusou"
+      - "outro"
+    seccao: "3.124"
+    conceito: "Porque falhou"
+    so_no_registo: false
+  - coluna: "order_deliveries.recebido_por"
+    valores:
+      - "cliente"
+      - "outra_pessoa"
+    seccao: "3.124"
+    conceito: "Quem recebeu"
+    so_no_registo: false
+  - coluna: "order_deliveries.novo_periodo"
+    valores:
+      - "manha"
+      - "tarde"
+      - "noite"
+    seccao: "3.124"
+    conceito: "Novo dia escolhido"
+    so_no_registo: false
+  - coluna: "accao"
+    valores:
+      - "confirmar_pagamento"
+      - "esperar_segunda_pessoa"
+      - "esperar_verificacao"
+      - "responder_cancelamento"
+      - "resolver_falta"
+      - "comecar"
+      - "conferir"
+      - "dar_por_pronta"
+      - "entregar"
+      - "dizer_como_correu"
+      - "voltar_a_entregar"
+      - "fechar_entrega"
+    seccao: "3.126"
+    conceito: "Acção seguinte"
+    so_no_registo: false
+  - coluna: "outcome"
+    valores:
+      - "decidido"
+      - "nao_encontrado"
+      - "ja_pago"
+      - "fechado"
+    seccao: "3.126"
+    conceito: "Desfecho da confirmação"
     so_no_registo: false
 
 variantes:

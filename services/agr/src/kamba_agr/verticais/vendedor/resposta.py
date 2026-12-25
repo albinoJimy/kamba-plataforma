@@ -57,7 +57,7 @@ from .arestas import (
     TIRAR_OU_MANTER,
 )
 from .carrinho import _PERGUNTAS_DA_QUANTIDADE
-from .encomendas import frase_do_estado, tem_comprovativo
+from .encomendas import frase_da_entrega, frase_do_estado, tem_comprovativo
 from .ficha import linhas_da_ficha, perguntar_pelo_artigo, tocou_em, ver_detalhes
 from .identificacao import blocos_da_pergunta, notas_do_turno
 from .entrega import (
@@ -704,6 +704,8 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
     por_concluir = bool(consulta.get("botoes"))
     if terminado:
         frase = None
+    elif consulta.get("entregue"):  # KAM-408
+        frase = frase_do_estado("entregue")
     elif por_concluir:
         frase = TEXTOS_NA_CONSULTA[situacao]
     else:
@@ -724,9 +726,9 @@ def _blocos_da_consulta(consulta: Mapping[str, Any], estado: str) -> list[dict[s
     if preparacao.get("depois"):
         blocos.append({"type": "text", "text": preparacao["depois"]})
     if preparacao.get("ids"):
-        # O artigo em falta decide-se primeiro (KAM-406), e uma mensagem leva uma so pergunta.
+        # O artigo em falta (KAM-406) e o novo dia (KAM-408) decidem-se primeiro, e uma mensagem leva uma so pergunta.
         *ids, colega = preparacao["ids"]
-        blocos.append(perguntar("artigo_em_falta", ids=tuple(ids), saidas=(colega,)))
+        blocos.append(perguntar(preparacao.get("pergunta") or "artigo_em_falta", ids=tuple(ids), saidas=(colega,)))
     elif por_concluir:
         blocos.append(
             perguntar("pagamento_por_concluir", ids=consulta["botoes"], saidas=(BOTAO_HUMANO,))
@@ -775,7 +777,10 @@ def _blocos_dos_dados(estado: Mapping[str, Any]) -> list[dict[str, Any]]:
     frase = FRASE_DO_ESTADO.get(str(dados.get("estado") or ""))
     if frase is not None and PAGAMENTO_JA_PAGO not in (estado.get("avisos") or ()):
         blocos.append({"type": "text", "text": frase})
-    preparacao = dados.get("preparacao")
+    entrega = dados.get("entrega")
+    preparacao = None if entrega else dados.get("preparacao")
+    if entrega and (da_entrega := frase_da_entrega(str(entrega))) not in (None, frase):
+        blocos.append({"type": "text", "text": da_entrega})
     if preparacao and ainda_prepara(str(dados.get("estado") or "")):
         # KAM-406. Aqui nao se leu onde se levanta: a de pronta manda perguntar a um colega.
         passo = "pronto" if preparacao == PRONTA else "em_preparacao"

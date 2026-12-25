@@ -28,7 +28,13 @@ from .arestas import (
     PEDIDO_CONTINUA_REGISTADO,
     PEDIDO_POR_CANCELAR,
 )
-from .cancelar_encomenda import JA_PEDIDO, pedido_da_pergunta, pergunta_ao_cancelar, resumo
+from .cancelar_encomenda import (
+    JA_PEDIDO,
+    pedido_da_pergunta,
+    pergunta_ao_cancelar,
+    recusa_da_entrega,
+    resumo,
+)
 from .guardado import largar
 from .identificacao import largar_observacoes
 from .leitura import _texto_do_turno, largou_o_carrinho, quer_cancelar, sem_acento_minusculo
@@ -107,6 +113,7 @@ async def ler_o_que_continua(
     responde = diz_qual_cancelar(estado)
     escritas = set(re.findall(r"[A-Z0-9]+", "\n".join(textos).upper()))
     por_cancelar = () if abertas is None else tuple(resumo(e) for e in abertas if e.cancelamento)
+    ja_sairam = {e.numero_publico: r for e in abertas or () if (r := recusa_da_entrega(e))}
     abertas = None if abertas is None else tuple(e.numero_publico for e in abertas)
     indicadas = tuple(n for n in abertas or () if n in escritas)
     indicado = next((n for t in textos if (n := numero_do_pedido(t, perguntado=responde))), None)
@@ -132,6 +139,7 @@ async def ler_o_que_continua(
         "cancelamento_pedido": {
             "pedidos": abertas or (),
             "por_cancelar": tuple(e for e in por_cancelar if e["numero"] in (abertas or ())),
+            "ja_saiu": ja_sairam.get(abertas[0]) if len(abertas or ()) == 1 else None,
             "por_confirmar": abertas is None or (incerta and not abertas),
             "por_achar": por_achar if deps.encomendas_abertas is not None else None,
             "nenhum": quer and not largou and not abertas and deps.encomendas_abertas is not None,
