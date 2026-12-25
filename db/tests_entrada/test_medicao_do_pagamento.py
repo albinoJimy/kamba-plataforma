@@ -171,7 +171,8 @@ class MedicaoNaBase(EncomendasDoCom):
     def um(self, texto: str) -> str:
         return next((linha[0] for linha in self.sql(texto)), "")
 
-    def medir(self) -> None:
+    def no_no(self, medicao: str) -> dict:
+        """O que o guiao encontra no no, com esta medicao por cima das que ela usa."""
         self.cobranca, self.tentativa, self.encomenda = None, 0, None
         ensaio = self
 
@@ -197,9 +198,12 @@ class MedicaoNaBase(EncomendasDoCom):
             "kubectl": lambda *_, **__: types.SimpleNamespace(stdout="ligada", returncode=0), "pods_de": lambda _d: ["pod/agr-1"],
             "esperar": self.esperar, "emitir": lambda passo, ok, **_: self.passos.__setitem__(passo, ok),
         }
-        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + self.guiao, espaco)  # noqa: S102 - o guiao e nosso
+        exec(jornada.A_REPOR + stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + medicao, espaco)  # noqa: S102 - o guiao e nosso
         espaco.update(no_com=self.no_com, flag_do_pod=lambda _d, nome: DO_POD.get(nome, "ligada"))
-        espaco[self.entrada]()
+        return espaco
+
+    def medir(self) -> None:
+        self.no_no(self.guiao)[self.entrada]()
 
     def do_numerario(self) -> dict:
         return next(i for i in self.no_com("/internal/store-settings")["itens"] if i["chave"] == "pagamento.numerario_loja")

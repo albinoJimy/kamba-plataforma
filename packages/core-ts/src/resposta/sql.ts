@@ -23,7 +23,7 @@
 export const SQL_RESPOSTA_DO_WHATSAPP = `
   SELECT r.reply_id, r.chave, r.contact_id, r.conversation_id, r.texto, r.botoes,
          r.template_nome, r.template_parametros, r.media_ref, r.lista, r.lista_titulo,
-         r.turno_iniciado_em, r.entregue_at, r.validade_ate, c.channel_id, tc.phone_number_id
+         r.pede_localizacao, r.turno_iniciado_em, r.entregue_at, r.validade_ate, c.channel_id, tc.phone_number_id
     FROM platform.agent_replies r
     JOIN platform.conversations c
       ON c.tenant_id = r.tenant_id AND c.id = r.conversation_id
@@ -45,6 +45,44 @@ export const SQL_RESPOSTA_DO_PAINEL = `
 export const SQL_MARCAR_ENTREGUE = `
   UPDATE platform.agent_replies SET entregue_at = now()
    WHERE tenant_id = $1 AND reply_id = $2 AND entregue_at IS NULL`;
+
+/**
+ * O consumidor e o evento de uma chave de aviso do AGR (`chave_da_accao`, §6.3), com o sufixo dos
+ * avisos que voltaram depois de calados (KAM-475).
+ */
+export const CHAVE_DO_AVISO = /^(agr_[a-z]+):([0-9a-f-]{36}):notificar_cliente(?::volta-\d+)?$/;
+
+/** Quantas vezes um aviso se cala no envio até a loja ter de avisar o cliente. *Proposta*. */
+export const TECTO_DE_SUPRESSOES = 5;
+
+/**
+ * Um aviso que o AGR escreveu e não saiu fica por dar (KAM-475), na transacção que consome a
+ * resposta. `$6` diz que quem o calou foi o modo da conversa: volta a `guardado`, com mais uma
+ * supressão, e só ao `TECTO_DE_SUPRESSOES` (`$7`) passa a `por_avisar`. Qualquer outra recusa é
+ * `por_avisar` logo. O tipo e o pedido saem do arquivo; sem o evento lá não há linha.
+ */
+export const SQL_AVISO_POR_DAR = `
+  INSERT INTO platform.held_notices AS h
+         (tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id,
+          estado, motivo, supressoes)
+  SELECT e.tenant_id, $2, e.event_id, 'cliente', e.envelope->>'tipo', (e.envelope->'payload'->>'order_id')::uuid,
+         $4::uuid, $5::uuid,
+         CASE WHEN $6::boolean THEN 'guardado' ELSE 'por_avisar' END,
+         $8, CASE WHEN $6::boolean THEN 1 ELSE 0 END
+    FROM platform.events_log e
+   WHERE e.tenant_id = $1 AND e.event_id = $3::uuid
+      ON CONFLICT (tenant_id, consumer, event_id, destinatario) DO UPDATE
+     SET supressoes = h.supressoes + EXCLUDED.supressoes,
+         estado = CASE WHEN h.supressoes + EXCLUDED.supressoes >= $7::integer THEN 'por_avisar'
+                       ELSE EXCLUDED.estado END,
+         motivo = EXCLUDED.motivo, nota_at = NULL, mudado_at = now()
+  RETURNING estado`;
+
+/** Manda o AGR olhar outra vez para o que está guardado, com o modo de agora (KAM-475). */
+export const SQL_EMITIR_AVISO_GUARDADO = `
+  SELECT platform.evt_emitir('conversation.notice_held', 1::smallint, $1::uuid, 'conversation', $2,
+         jsonb_build_object('thread_id', $1::text || ':' || $3::text,
+                            'conversation_id', $2::text, 'contact_id', $3::text))`;
 
 /**
  * O estado da linha do Outbound de uma chave, quando o `Saida` diz `repetido`.

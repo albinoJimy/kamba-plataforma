@@ -79,10 +79,25 @@ class TestArranque(unittest.TestCase):
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_ZONAS_DE_ENTREGA") for n in ("com", "onboarding-web")}
         self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
 
+    def test_as_flags_da_entrega_ao_domicilio_ligam_se_juntas(self):
+        """KAM-395: o AGR sem o COM perguntava uma morada que ninguem guarda, e a entrada sem ela perdia o pin."""
+        ambientes = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "worker-canal-entrada")}
+        self.assertEqual(ambientes["agr"].get("KAMBA_ENTREGA_AO_DOMICILIO"), "ligada")
+        for servico in ("com", "worker-canal-entrada"):
+            self.assertEqual(ambientes[servico].get("COM_MORADA_DE_ENTREGA"), "1", servico)
+        self.assertEqual(ambientes["com"].get("COM_DELIVERY_ENABLED"), "1")
+        self.assertEqual(ambientes["com"].get("COM_ZONAS_DE_ENTREGA"), "1")
+
     def test_a_flag_dos_pontos_de_levantamento_e_a_mesma_nos_dois_servicos(self):
         """KAM-397: o agr so a liga depois, com um ponto na loja: sem ponto nenhum, nao se compra."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_PONTOS_DE_LEVANTAMENTO") for n in ("com", "onboarding-web")}
         self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
+
+    def test_a_flag_da_preparacao_e_a_mesma_nos_tres_servicos(self):
+        """KAM-406: sem ela no `com-pagamentos`, uma encomenda paga nao comeca a preparar-se sozinha."""
+        servicos = ("com", "com-pagamentos", "onboarding-web")
+        flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_PREPARACAO") for n in servicos}
+        self.assertEqual(flags, dict.fromkeys(servicos, "1"))
 
     def test_a_flag_das_devolucoes_e_a_mesma_nos_dois_servicos_e_com_o_consumidor(self):
         """KAM-404: so no painel, a pagina recusa tudo; sem o consumidor, o dono decide e o caso nunca fecha."""
@@ -111,6 +126,11 @@ class TestArranque(unittest.TestCase):
         """KAM-398: so no AGR, o resumo cala o prazo; so no painel, o dono grava um prazo que nao vale."""
         servicos = [arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "onboarding-web")]
         self.assertEqual([a.get("KAMBA_REVISAO_DA_ENCOMENDA") for a in servicos], ["ligada"] * 3)
+
+    def test_a_segunda_pessoa_liga_se_nos_dois_servicos(self):
+        """KAM-433: so no `com`, vende-se o que ninguem consegue confirmar; so no `agr`, a loja sem ela prende o pago."""
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "agr").get("KAMBA_SEGUNDA_PESSOA"), "ligada")
+        self.assertEqual(arranque.ambiente_de(COMPOSE, "com").get("COM_SEGUNDA_PESSOA"), "1")
 
     def test_as_flags_do_carrinho_guardado_sao_as_mesmas_em_quem_as_le(self):
         """KAM-393: o AGR sem o COM le uma rota que nao existe, e o COM sem o *job* marca e nao envia."""
@@ -203,7 +223,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 68)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-388: a da ficha
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 71)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada; KAM-388: a da ficha
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

@@ -262,7 +262,7 @@ test("o guião compila", () => {
   assert.doesNotThrow(() => new vm.Script(GUIAO_DAS_DEFINICOES));
 });
 
-test("uma definição só se mostra com a flag de que depende ligada (KAM-438, KAM-393, KAM-398)", () => {
+test("uma definição só se mostra com a flag de que depende ligada (KAM-438, KAM-393, KAM-398, KAM-406)", () => {
   const itens = CATALOGO.map(
     (d): DefinicaoDaLoja => ({ chave: d.chave, valor: d.omissao, versao: 0, daLoja: false, foraDoCatalogo: false }),
   );
@@ -277,8 +277,12 @@ test("uma definição só se mostra com a flag de que depende ligada (KAM-438, K
       ["KAMBA_REVISAO_DA_ENCOMENDA"],
       ["transferencia", "multicaixa_express", "numerario_loja", "numerario_entrega"].map((m) => `reserva.prazo_${m}_min`),
     ],
+    [
+      ["COM_PREPARACAO"],
+      ["encomendas.conferencia", "encomendas.preparacao_prazo_h", "encomendas.falta_seguir", "encomendas.falta_reembolso"],
+    ],
   ] as const) {
-    const todas = Object.fromEntries(flags.map((f) => [f, "ligada"]));
+    const todas = Object.fromEntries(flags.map((f) => [f, f === "COM_PREPARACAO" ? "1" : "ligada"]));
     for (const chave of chaves) {
       assert.ok(pagina(todas).includes(`"${chave}"`), chave);
       for (const falta of flags) {

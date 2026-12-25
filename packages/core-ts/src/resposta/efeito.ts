@@ -111,7 +111,13 @@ import type { Envelope } from "../eventos/envelope.ts";
 import type { ClienteSql } from "../eventos/publicador.ts";
 import { CODIGO_SEM_CODIGO } from "../outbound/cliente.ts";
 import { eDefinitivo } from "../outbound/limites.ts";
-import { IDIOMA_BASE, type Corpo, type Pedido, type Resultado } from "../outbound/contrato.ts";
+import {
+  IDIOMA_BASE,
+  MAXIMO_DO_PEDIDO_DE_LOCALIZACAO,
+  type Corpo,
+  type Pedido,
+  type Resultado,
+} from "../outbound/contrato.ts";
 import { ObjectoInexistenteError } from "../storage/port.ts";
 import { ArteRecusadaError, chaveDaArte, type LerArte } from "./arte.ts";
 import { CanalSemCredencialError } from "./credencial.ts";
@@ -129,10 +135,14 @@ import {
   type RespostaParaEnviar,
 } from "./contrato.ts";
 import {
+  CHAVE_DO_AVISO,
+  SQL_AVISO_POR_DAR,
+  SQL_EMITIR_AVISO_GUARDADO,
   SQL_ESTADO_DO_ENVIO,
   SQL_MARCAR_ENTREGUE,
   SQL_RESPOSTA_DO_PAINEL,
   SQL_RESPOSTA_DO_WHATSAPP,
+  TECTO_DE_SUPRESSOES,
 } from "./sql.ts";
 
 /** O envio de um pedido ao Outbound. Em produção, `envioPeloSaida`. */
@@ -290,6 +300,7 @@ export async function respostaParaEnviar(
     template: templateDaLinha(l["template_nome"], l["template_parametros"]),
     mediaRef: mediaDaLinha(l["media_ref"]),
     lista: listaDaLinha(l["lista"], l["lista_titulo"]),
+    pedeLocalizacao: l["pede_localizacao"] === true,
     turnoIniciadoEm: data(l["turno_iniciado_em"]),
     entregueEm: data(l["entregue_at"]),
     validadeAte: data(l["validade_ate"]),
@@ -301,6 +312,17 @@ export async function respostaParaEnviar(
     (resposta.botoes.length > 0 || resposta.template !== null || resposta.mediaRef !== null)
   ) {
     throw new RespostaInvalidaError("lista com botoes, template ou imagem");
+  }
+  // KAM-395, e a base tambem (`agent_replies_localizacao_ck`).
+  if (
+    resposta.pedeLocalizacao &&
+    (resposta.lista !== null ||
+      resposta.botoes.length > 0 ||
+      resposta.template !== null ||
+      resposta.mediaRef !== null ||
+      Array.from(resposta.texto).length > MAXIMO_DO_PEDIDO_DE_LOCALIZACAO)
+  ) {
+    throw new RespostaInvalidaError("pedido de localizacao com outro corpo, ou comprido de mais");
   }
   return resposta;
 }
@@ -327,9 +349,11 @@ export function pedidoDaResposta(tenantId: string, r: RespostaParaEnviar): Pedid
         }
       : r.lista !== null
         ? { tipo: "lista", texto: r.texto, titulo: r.lista.titulo, linhas: r.lista.linhas }
-        : r.botoes.length === 0
-          ? { tipo: "texto", texto: r.texto }
-          : { tipo: "botoes", texto: r.texto, botoes: r.botoes };
+        : r.pedeLocalizacao
+          ? { tipo: "localizacao", texto: r.texto }
+          : r.botoes.length === 0
+            ? { tipo: "texto", texto: r.texto }
+            : { tipo: "botoes", texto: r.texto, botoes: r.botoes };
   return {
     tenantId,
     channelId: r.channelId,
@@ -500,6 +524,26 @@ async function enviarImagem(
 }
 
 /**
+ * O aviso de um evento que não saiu fica por dar, em vez de se perder (KAM-475). Calado pelo guarda
+ * do modo, volta quando a conversa voltar ao assistente: o `conversation.notice_held` manda o AGR
+ * reler o modo, que pode já ter mudado outra vez. Por outra razão, a loja vê-o no painel.
+ * Uma resposta de um turno não entra aqui: a chave dela não é a de um aviso.
+ */
+async function ficarPorDar(bd: ClienteSql, tenantId: string, r: RespostaParaEnviar, motivo: string): Promise<void> {
+  const chave = CHAVE_DO_AVISO.exec(r.chave);
+  if (chave === null) return;
+  // Uma repetição do consumo encontra a chave já calada, e o motivo é então o estado do envio.
+  const calado = motivo === "GUARD_REFUSED" || motivo === "suppressed_by_human";
+  const porque = calado ? "calado_no_envio" : motivo === "WINDOW_CLOSED" ? "janela_fechada" : "nao_saiu";
+  const { rows } = await bd.query(SQL_AVISO_POR_DAR, [
+    tenantId, chave[1], chave[2], r.contactId, r.conversationId, calado, TECTO_DE_SUPRESSOES, porque,
+  ]);
+  if (rows[0]?.["estado"] === "guardado") {
+    await bd.query(SQL_EMITIR_AVISO_GUARDADO, [tenantId, r.conversationId, r.contactId]);
+  }
+}
+
+/**
  * O efeito do consumidor `outbound`: a resposta de canal `whatsapp` sai pelo
  * `Saida` do KAM-015.
  *
@@ -541,6 +585,7 @@ export function efeitoDoOutbound(enviar: EnviarResposta, opcoes: OpcoesDoEfeito 
     }
     const texto = await enviarUma(bd, enviar, pedido);
     if (!texto.saiu) {
+      await ficarPorDar(bd, tenantId, resposta, texto.motivo);
       opcoes.aoTratar?.(texto.desfecho, texto.motivo);
       return;
     }

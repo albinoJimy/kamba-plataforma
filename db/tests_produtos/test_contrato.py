@@ -368,7 +368,7 @@ class TestOsPrivilegios(ComOfertas):
                 "deleted_at",
                 # KAM-209 (0088): a categoria da lista fechada.
                 "categoria",
-                # KAM-388 (0120): a ficha.
+                # KAM-388 (0125): a ficha.
                 "descricao",
                 "caracteristicas",
                 "garantia",

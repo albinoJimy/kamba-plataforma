@@ -26,19 +26,14 @@ texto, sem os caracteres com que o WhatsApp formata.
 
 **Recusa** se o dono ja escreveu alguma ficha. O que veio da ingestao continua na
 `catalog_ingestion`, e perde-se so aqui.
-
-## Numero
-
-Provisorio: a `0120` e do KAM-406 e a `0121` do KAM-394, e quem fundir depois
-renumera.
 """
 
 from __future__ import annotations
 
 from alembic import op
 
-revision = "0120"
-down_revision = "0119"
+revision = "0125"
+down_revision = "0124"
 branch_labels = None
 depends_on = None
 # So acrescenta colunas com omissao: a versao anterior da aplicacao nao as conhece.
@@ -120,7 +115,7 @@ def downgrade() -> None:
     op.execute(f"ALTER TABLE {OFERTAS} FORCE ROW LEVEL SECURITY")
     if linhas:
         raise RuntimeError(
-            f"downgrade da 0120 recusado: ha {linhas} produto(s) com a ficha escrita pelo dono, e sem as "
+            f"downgrade da 0125 recusado: ha {linhas} produto(s) com a ficha escrita pelo dono, e sem as "
             "colunas ela perde-se. Exporte-as antes de descer."
         )
     op.execute(f"REVOKE UPDATE ({', '.join(COLUNAS)}) ON {OFERTAS} FROM kamba_app")

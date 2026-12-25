@@ -843,6 +843,45 @@ test("KAM-394: com o contacto vem o que o cliente disse de si, so as linhas pree
   assert.doesNotMatch(detalhe, /Zuleica|5417032198/);
 });
 
+test("KAM-394: o dono pede um numero por inteiro, e so esse sai da mascara", async () => {
+  const m = montar();
+  m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "paga" })]);
+  m.comercio.mascaras.set(ORDEM_A, "••• ••• 789");
+  m.comercio.dadosDosClientes.set(ORDEM_A, { ...DADOS_DO_CLIENTE, segundoContactoMascarado: "••• ••• 444" });
+  m.comercio.numerosDeixados.set(ORDEM_A, { numero: "244999000222", segundo_contacto: "244999000444" });
+  const caminho = `/painel/encomendas/${ORDEM_A}/contacto`;
+  const ver = async (consulta: string): Promise<Response> => await m.app.fetch(pedirContacto(caminho + consulta, cookieDe(sessaoA())));
+  const mascarado = await (await ver("")).text();
+  assert.ok(mascarado.includes(`action="${caminho}?ver=numero"`) && mascarado.includes(`action="${caminho}?ver=segundo_contacto"`));
+  assert.doesNotMatch(mascarado, /24499900/);
+  const inteiro = await (await ver("?ver=segundo_contacto")).text();
+  assert.match(inteiro, /data-numero="segundo_contacto"><a href="tel:\+244999000444">\+244999000444</);
+  assert.match(inteiro, /data-cliente="outroNumeroMascarado">••• ••• 222</, "o outro continua mascarado");
+  assert.doesNotMatch(inteiro, /244999000222/);
+  const antes = m.comercio.contactosPedidos.length;
+  assert.equal((await ver("?ver=nif")).status, 404);
+  assert.equal(m.comercio.contactosPedidos.length, antes, "um campo desconhecido nao chega ao COM");
+});
+
+test("KAM-394: adversarial - um numero inteiro que nao se pediu e recusado", async () => {
+  const pedidos: unknown[] = [];
+  const com = (numeroInteiro: unknown): ComercioPorHttp =>
+    new ComercioPorHttp("http://com:3002", "cred", async (_url, init) => {
+      pedidos.push(JSON.parse(String(init?.body)));
+      const valor = { orderId: ORDEM_A, telefoneMascarado: null, dados: { ...DADOS_DO_CLIENTE, numeroInteiro } };
+      return new Response(JSON.stringify({ tipo: "ok", valor }));
+    });
+  const a = { id: CASO_A, traceId: "t" };
+  const recusa = { tipo: "erro", erro: "UPSTREAM_DOWN" };
+  const certo = { campo: "numero", numero: "244999000222" };
+  assert.deepEqual(await com(certo).contactoDaEncomenda(TENANT_A, a, ORDEM_A), recusa, "sem o pedir");
+  assert.deepEqual(await com(certo).contactoDaEncomenda(TENANT_A, a, ORDEM_A, "segundo_contacto"), recusa, "outro campo");
+  assert.deepEqual(await com({ campo: "numero", numero: "<b>" }).contactoDaEncomenda(TENANT_A, a, ORDEM_A, "numero"), recusa);
+  assert.equal((await com(certo).contactoDaEncomenda(TENANT_A, a, ORDEM_A, "numero")).tipo, "ok");
+  assert.ok(!("ver_numero" in (pedidos[0] as object)));
+  assert.equal((pedidos.at(-1) as Record<string, unknown>)["ver_numero"], "numero");
+});
+
 test("KAM-394: adversarial - um COM que devolva um numero do cliente em claro e recusado", async () => {
   const responder = (dados: unknown): ComercioPorHttp =>
     new ComercioPorHttp("http://com:3002", "cred", async () =>
@@ -1529,4 +1568,96 @@ test("KAM-207: o /metrics serve a etiqueta religar", async () => {
   const m = new MetricasDoPainel();
   assert.match(m.exposicao(), /painel_pedidos_total\{rota="religar"\} 0/);
   assert.match(m.exposicao(), /painel_erros_total\{rota="religar",motivo="conflito"\} 0/);
+});
+
+// ------------------------------------------------------------------ KAM-395
+
+const PARA_ENTREGAR = { totalMinor: 1_400_000n, entrega: { zona: "Maianga <b>", taxaMinor: 150_000n } } as const;
+const MORADA_A = {
+  bairro: "Cassenda",
+  referencia: "Rua 21, <i>casa azul</i>",
+  pin: { latitude: -8.838333, longitude: 13.234444 },
+};
+
+test("KAM-395: a encomenda para entregar separa os artigos, a taxa e o total, e a outra fica como estava", async () => {
+  const m = montar();
+  m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "paga", ...PARA_ENTREGAR })]);
+  m.comercio.moradas.set(ORDEM_A, MORADA_A);
+  const corpo = await (await m.app.fetch(get(`/painel/encomendas/${ORDEM_A}`, cookieDe(sessaoA())))).text();
+  assert.match(corpo, /Artigos: 12[^<]*500[^<]*<\/p>\s*<p>Entrega em Maianga &lt;b&gt;: 1[^<]*500[^<]*<\/p>\s*<p>Total: 14[^<]*000/);
+  assert.doesNotMatch(corpo, /Valor:/);
+  // A morada nunca vem por omissão, nem se pede ao COM.
+  assert.match(corpo, new RegExp(`action="/painel/encomendas/${ORDEM_A}/morada"`));
+  assert.doesNotMatch(corpo, /Cassenda|casa azul|13\.234/);
+  assert.equal(m.comercio.moradasPedidas.length, 0);
+
+  m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "paga" })]);
+  const levantar = await (await m.app.fetch(get(`/painel/encomendas/${ORDEM_A}`, cookieDe(sessaoA())))).text();
+  assert.match(levantar, /Valor:/);
+  assert.doesNotMatch(levantar, /\/morada"|Entrega em/);
+});
+
+test("KAM-395: o botão mostra a morada, escapada, com o tenant da sessão", async () => {
+  const m = montar();
+  m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "paga", ...PARA_ENTREGAR })]);
+  m.comercio.moradas.set(ORDEM_A, MORADA_A);
+  const r = await m.app.fetch(pedirContacto(`/painel/encomendas/${ORDEM_A}/morada?tenant_id=${TENANT_B}`, cookieDe(sessaoA())));
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  const corpo = await r.text();
+  assert.match(corpo, /Bairro: Cassenda/);
+  assert.match(corpo, /Referência: Rua 21, &lt;i&gt;casa azul&lt;\/i&gt;/);
+  assert.match(corpo, /href="geo:-8\.838333,13\.234444"/);
+  assert.doesNotMatch(corpo, /\/morada"/);
+  assert.deepEqual(m.comercio.moradasPedidas, [{ tenantId: TENANT_A, orderId: ORDEM_A }]);
+  assert.match(m.metricas.exposicao(), /painel_pedidos_total\{rota="morada"\} 1/);
+});
+
+test("KAM-395: a morada de outra loja, fora da regra ou sem sessão não sai, e outra origem é recusada", async () => {
+  const m = montar();
+  m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "entregue", ...PARA_ENTREGAR })]);
+  m.comercio.semear(TENANT_B, [], [encomenda(ORDEM_B, { estado: "paga", ...PARA_ENTREGAR })]);
+  for (const id of [ORDEM_A, ORDEM_B]) m.comercio.moradas.set(id, MORADA_A);
+  const fechada = await (await m.app.fetch(get(`/painel/encomendas/${ORDEM_A}`, cookieDe(sessaoA())))).text();
+  assert.doesNotMatch(fechada, /\/morada"/);
+  for (const [id, cookie, estado] of [
+    [ORDEM_A, cookieDe(sessaoA()), 404],
+    [ORDEM_B, cookieDe(sessaoA()), 404],
+    [ORDEM_A, "", 401],
+  ] as const) {
+    const r = await m.app.fetch(pedirContacto(`/painel/encomendas/${id}/morada`, cookie));
+    assert.equal(r.status, estado);
+    assert.doesNotMatch(await r.text(), /Cassenda|casa azul/);
+  }
+  const antes = m.comercio.moradasPedidas.length;
+  const deFora = await m.app.fetch(
+    new Request(`http://127.0.0.1/painel/encomendas/${ORDEM_A}/morada`, {
+      method: "POST",
+      headers: { cookie: cookieDe(sessaoA()), "sec-fetch-site": "cross-site" },
+    }),
+  );
+  assert.equal(deFora.status, 403);
+  assert.equal(m.comercio.moradasPedidas.length, antes);
+});
+
+test("KAM-395: o adaptador lê a taxa como inteiro, e do pin só aceita números", async () => {
+  const respostas: Record<string, unknown> = {
+    "/internal/get-order": {
+      orderId: ORDEM_A, numeroPublico: "A1", estado: "paga", totalMinor: "1400000", currency: "AOA",
+      criadoAt: "2026-12-24T10:00:00Z", contactId: "c", entrega: { zona: "Maianga", taxaMinor: "150000" },
+    },
+    "/internal/order-address": {
+      orderId: ORDEM_A, bairro: null, referencia: "casa azul", pin: { latitude: "1\"><script>", longitude: 13 },
+    },
+  };
+  const com = new ComercioPorHttp("http://com:3002", "cred", async (url) =>
+    new Response(JSON.stringify({ tipo: "ok", valor: respostas[url.slice("http://com:3002".length)] })),
+  );
+  const dono = { id: CASO_A, traceId: "t" };
+  const lida = await com.obterEncomenda(TENANT_A, dono, ORDEM_A);
+  assert.deepEqual(lida.tipo === "ok" && lida.valor.entrega, { zona: "Maianga", taxaMinor: 150_000n });
+  assert.deepEqual(await com.moradaDaEncomenda(TENANT_A, dono, ORDEM_A), {
+    tipo: "ok",
+    valor: { bairro: null, referencia: "casa azul", pin: null },
+  });
 });

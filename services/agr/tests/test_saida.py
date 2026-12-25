@@ -72,7 +72,7 @@ class Cursor:
         if sql.startswith("SELECT set_config"):
             self.tenant = p[0]
             self.linhas = [(p[0],)]
-        elif sql in (saida.SQL_INSERIR, saida.SQL_INSERIR_COM_TEMPLATE, saida.SQL_INSERIR_COM_MEDIA, saida.SQL_INSERIR_COM_LISTA):
+        elif sql in (saida.SQL_INSERIR, saida.SQL_INSERIR_COM_TEMPLATE, saida.SQL_INSERIR_COM_MEDIA, saida.SQL_INSERIR_COM_LISTA, saida.SQL_INSERIR_COM_LOCALIZACAO):
             # A do *template* (KAM-221) leva o nome e os valores no fim; o
             # resto da semantica e a mesma.
             tenant, chave, contacto, conversa, canal, texto, botoes, inicio = p[:8]
@@ -603,7 +603,8 @@ class TestAListaDaResposta(unittest.TestCase):
         self.base = Base()
 
     def emitir(self, chave: str = "k:0", **argumentos: Any) -> str | None:
-        return emitir_resposta(Ligacao(self.base), estado(), "Escolha uma opcao.", chave=chave, **argumentos)
+        texto = argumentos.pop("texto", "Escolha uma opcao.")
+        return emitir_resposta(Ligacao(self.base), estado(), texto, chave=chave, **argumentos)
 
     def test_a_lista_grava_se_com_a_instrucao_dela_e_o_titulo_do_botao(self) -> None:
         reply_id = self.emitir(lista=self.LINHAS)
@@ -653,4 +654,17 @@ class TestAListaDaResposta(unittest.TestCase):
         porta = SaidaPorEvento(lambda: Ligacao(self.base))
         asyncio.run(porta.enfileirar(estado(), "ola", chave="k:9", lista=self.LINHAS))
         self.assertEqual(len(self.base.respostas[0]["lista"]), 2)
+
+    def test_o_pedido_de_localizacao_tem_a_instrucao_dele(self) -> None:
+        """KAM-395. So texto, curto; o botao e da Meta."""
+        self.emitir(pede_localizacao=True)
+        self.assertIn(saida.SQL_INSERIR_COM_LOCALIZACAO, self.base.instrucoes)
+        self.assertNotIn(saida.SQL_INSERIR, self.base.instrucoes)
+
+    def test_o_pedido_de_localizacao_nao_leva_outro_corpo(self) -> None:
+        for mais in ({"botoes": ("falar_com_humano",)}, {"lista": self.LINHAS}, {"texto": "x" * 1025}):
+            with self.subTest(mais=sorted(mais)):
+                with self.assertRaises(RespostaInvalidaError):
+                    self.emitir(pede_localizacao=True, **mais)
+        self.assertEqual(self.base.respostas, [])
 

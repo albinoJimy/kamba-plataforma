@@ -143,10 +143,18 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: **1.17.0:** a revisao do pedido acrescenta as chaves `valores`, `condicoes` e `refeito_de` ao
 #: `cart` e os avisos dela, atras da flag `KAMBA_REVISAO_DA_ENCOMENDA` (KAM-398). Um *checkpoint*
 #: de antes le-se sem elas. Sem nos nem arestas novos: «Alterar» e «Refazer pedido» tomam a 12.
-#: **1.18.0:** a ficha do produto acrescenta os toques `art:comprar:{sku}`, `art:detalhes:{sku}` e
+#: **1.18.0:** o artigo em falta acrescenta o toque `falta:{saida}:{falta_id}`, que toma a saida
+#: `pay`, e a consulta de uma encomenda diz a preparacao dela, a parte do pagamento (KAM-406). So
+#: ha preparacao com a `COM_PREPARACAO` do COM. Um *checkpoint* de antes le-se igual. Sem nos nem
+#: arestas novos.
+#: **1.19.0:** a entrega ao domicilio acrescenta as chaves `entrega`, `zona_cotada`,
+#: `entrega_esperada_minor` e `morada_id` ao `cart`, os doze avisos dela e os toques `modo:`,
+#: `zona:` e `bairro:`, atras da flag `KAMBA_ENTREGA_AO_DOMICILIO` (KAM-395). O `guard_in` passa a
+#: ler a morada antes do modelo. Um *checkpoint* de antes le-se igual. Sem nos nem arestas novos.
+#: **1.20.0:** a ficha do produto acrescenta os toques `art:comprar:{sku}`, `art:detalhes:{sku}` e
 #: `art:outro`, atras da flag `KAMBA_FICHA_DO_PRODUTO` (KAM-388). Sem campo do estado, no nem
 #: aresta novos: os dois primeiros tomam a 11, e o ultimo a 17.
-VERSAO_DO_GRAFO: Final = "1.18.0"
+VERSAO_DO_GRAFO: Final = "1.20.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros
@@ -431,6 +439,49 @@ MEIO_POR_ESCOLHER: Final = "MEIO_POR_ESCOLHER"
 MEIO_INDISPONIVEL: Final = "MEIO_INDISPONIVEL"
 AVISOS_DO_MEIO: Final = (MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL)
 
+#: Os da entrega ao domicilio (KAM-395), so com a flag dela. Dizem o que aconteceu; **a pergunta
+#: seguinte nao e um aviso**: o `compose` le-a na escolha do carrinho.
+#:
+#: * `SEM_ENTREGA` — a loja deixou de entregar, e o cliente tinha escolhido a entrega;
+#: * `ZONA_INDISPONIVEL` — a zona escolhida foi desligada entretanto;
+#: * `ZONA_POR_ESCOLHER` — o sitio escrito pode ser mais do que uma;
+#: * `FORA_DAS_ZONAS` — «Outra zona», ou um sitio que nao e de nenhuma;
+#: * `BAIRRO_DE_OUTRA_ZONA` — o bairro e doutra zona, e e o preco dessa que conta;
+#: * `PIN_ANTES_DA_ZONA` — a localizacao veio antes da zona, que ela nao decide;
+#: * `PIN_POR_LER` — a localizacao nao ficou guardada;
+#: * `ENTREGA_POR_LER` — o COM nao respondeu. **Nao e um `UPSTREAM_*`**, pela razao do
+#:   `CARRINHO_POR_ACTUALIZAR`;
+#: * `MORADA_POR_REPETIR` — a encomenda nao nasceu porque a morada ja nao servia;
+#: * `SEM_LEVANTAMENTO` — o cliente quer levantar, e a loja so entrega;
+#: * `MORADA_ANTES_DA_ZONA` — a rua veio antes da zona, e sem ela nao se guarda;
+#: * `ENTREGA_OUTRA_MENSAGEM` — a morada ficou guardada, e a mensagem ao lado ficou por tratar.
+SEM_ENTREGA: Final = "SEM_ENTREGA"
+ZONA_INDISPONIVEL: Final = "ZONA_INDISPONIVEL"
+ZONA_POR_ESCOLHER: Final = "ZONA_POR_ESCOLHER"
+FORA_DAS_ZONAS: Final = "FORA_DAS_ZONAS"
+BAIRRO_DE_OUTRA_ZONA: Final = "BAIRRO_DE_OUTRA_ZONA"
+PIN_ANTES_DA_ZONA: Final = "PIN_ANTES_DA_ZONA"
+PIN_POR_LER: Final = "PIN_POR_LER"
+ENTREGA_POR_LER: Final = "ENTREGA_POR_LER"
+MORADA_POR_REPETIR: Final = "MORADA_POR_REPETIR"
+SEM_LEVANTAMENTO: Final = "SEM_LEVANTAMENTO"
+MORADA_ANTES_DA_ZONA: Final = "MORADA_ANTES_DA_ZONA"
+ENTREGA_OUTRA_MENSAGEM: Final = "ENTREGA_OUTRA_MENSAGEM"
+AVISOS_DA_ENTREGA: Final = (
+    SEM_ENTREGA,
+    ZONA_INDISPONIVEL,
+    ZONA_POR_ESCOLHER,
+    FORA_DAS_ZONAS,
+    BAIRRO_DE_OUTRA_ZONA,
+    PIN_ANTES_DA_ZONA,
+    PIN_POR_LER,
+    ENTREGA_POR_LER,
+    MORADA_POR_REPETIR,
+    SEM_LEVANTAMENTO,
+    MORADA_ANTES_DA_ZONA,
+    ENTREGA_OUTRA_MENSAGEM,
+)
+
 #: KAM-458. A resposta escrita casa com mais do que uma opcao, ou com uma posicao que a lista nao
 #: tem: mostram-se as opcoes outra vez, sem adivinhar.
 QUAL_DAS_OPCOES: Final = "QUAL_DAS_OPCOES"
@@ -480,6 +531,7 @@ AVISOS: Final = (
     *AVISOS_DO_LEVANTAMENTO,
     *AVISOS_DO_MEIO,
     *AVISOS_DOS_DADOS,
+    *AVISOS_DA_ENTREGA,
     *AVISOS_DA_REVISAO,
     QUAL_DAS_OPCOES,
     FALHA_DE_MOMENTO,

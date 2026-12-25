@@ -198,6 +198,18 @@ CAMINHO_IDEMPOTENCIA_DO_PAINEL: Final = Caminho(
         WHERE tenant_id = %s::uuid AND criado_at < %s""",
 )
 
+#: KAM-395: as moradas de entrega, por tenant, pelo prazo que a linha leva. Indice
+#: `delivery_addresses_expira_idx`.
+CAMINHO_MORADAS: Final = Caminho(
+    "platform.delivery_addresses",
+    """SELECT DISTINCT tenant_id FROM platform.delivery_addresses
+        WHERE expira_at < %s""",
+    """SELECT count(*) FROM platform.delivery_addresses
+        WHERE tenant_id = %s::uuid AND expira_at < %s""",
+    """DELETE FROM platform.delivery_addresses
+        WHERE tenant_id = %s::uuid AND expira_at < %s""",
+)
+
 #: **O fecho da conversa**, que o bloco manda definir no PR: o mais tardio de
 #: `window_expires_at` (a janela de 24 h do canal, que fecha sozinha) e
 #: `last_human_activity_at` (o humano do HND). Um contacto com varias conversas
@@ -235,6 +247,7 @@ CAMINHOS: Final[Mapping[str, tuple[Caminho, ...]]] = {
     "entrada_em_quarentena": (CAMINHO_QUARENTENA,),
     "contadores_do_registo": (CAMINHO_CONTADORES_DO_REGISTO,),
     "idempotencia_do_painel": (CAMINHO_IDEMPOTENCIA_DO_PAINEL,),
+    "moradas_de_entrega": (CAMINHO_MORADAS,),
 }
 
 # ---------------------------------------------------------------- objectos
@@ -322,6 +335,9 @@ SQL_CONTAR_MES: Final = {
 COLUNA_FISCAL: Final[Mapping[str, str]] = {
     "platform.orders_mirror": "criado_at",
     "platform.order_state_log": "em",
+    "platform.order_preparations": "criada_at",
+    "platform.order_preparation_log": "criado_at",
+    "platform.order_missing_items": "criada_at",
     "platform.order_intents": "criado_at",
     "platform.order_reconciliation_issues": "aberta_at",
     "platform.stock_reservations": "criado_at",

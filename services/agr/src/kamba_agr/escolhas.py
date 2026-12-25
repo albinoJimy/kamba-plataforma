@@ -35,17 +35,21 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from .saida import (
+    BAIRRO_OUTRO,
     BOTAO_OUTRO_PRODUTO,
     MAXIMO_DE_BOTOES,
     MAXIMO_DO_TITULO,
     PREFIXO_DE_COMPRAR,
     PREFIXO_DE_CONFIRMACAO,
+    PREFIXO_DA_FALTA,
     PREFIXO_DE_DETALHES,
     PREFIXO_DA_FORMA,
     PREFIXO_DE_MAIS,
     PREFIXO_DO_ACEITO,
     PREFIXO_DO_MEIO,
     PREFIXO_DOS_DADOS,
+    ZONA_MAIS,
+    ZONA_OUTRA,
 )
 
 #: As formas de uma resposta (dicionario §3.89, `forma_de_resposta`).
@@ -59,14 +63,16 @@ AGRUPAR: Final = "agrupar"
 #: modulo; um ensaio confronta os dois.
 MAXIMO_DE_OPCOES: Final = 10
 
-#: Os ids que so um toque escolhe: criam a encomenda, aceitam um preco ou trocam a cobranca. Os
-#: dos dados do cliente (KAM-394) tem a leitura escrita deles, que corre antes.
+#: Os ids que so um toque escolhe: criam a encomenda, aceitam um preco, trocam a cobranca ou
+#: decidem um artigo em falta (KAM-406). Os dos dados do cliente (KAM-394) tem a leitura escrita
+#: deles, que corre antes.
 SO_POR_TOQUE: Final = (
     PREFIXO_DE_CONFIRMACAO,
     PREFIXO_DO_ACEITO,
     PREFIXO_DO_MEIO,
     PREFIXO_DA_FORMA,
     PREFIXO_DOS_DADOS,
+    PREFIXO_DA_FALTA,
 )
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"
@@ -75,7 +81,15 @@ PREFIXO_DE_RETIRAR: Final = "cart:remover:"
 PREFIXO_DE_PAGO: Final = "pago:"
 PREFIXO_DE_ENCOMENDA: Final = "enc:"
 #: As saidas: nao contam como opcao nem como posicao («o segundo»).
-SAIDAS: Final = (PREFIXO_DE_MAIS, "falar_com_humano", "cart:mais", CANCELAR)
+SAIDAS: Final = (
+    PREFIXO_DE_MAIS,
+    "falar_com_humano",
+    "cart:mais",
+    CANCELAR,
+    ZONA_MAIS,
+    ZONA_OUTRA,
+    BAIRRO_OUTRO,
+)
 
 
 @dataclass(frozen=True, slots=True)

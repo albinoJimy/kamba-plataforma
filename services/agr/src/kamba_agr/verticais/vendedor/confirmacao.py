@@ -16,7 +16,7 @@ from ...tls.erros import (
     UPSTREAM_DOWN,
     UPSTREAM_TIMEOUT,
 )
-from ...tls.com import ENTREGA_DO_PILOTO
+from ...tls.entrega import LEVANTAMENTO, MORADA_EM_FALTA, TAXA_MUDADA
 from ...tls.levantamento import factos_das_linhas
 from ...tls.meios import MOTIVOS_DO_MEIO
 from .apoio import (
@@ -29,9 +29,16 @@ from .apoio import (
     _invocar,
     chave_do_turno,
 )
-from .arestas import MEIO_INDISPONIVEL, MEIO_POR_ESCOLHER, PONTO_POR_LER, STALE_CONFIRMATION
+from .arestas import (
+    MEIO_INDISPONIVEL,
+    MEIO_POR_ESCOLHER,
+    MORADA_POR_REPETIR,
+    PONTO_POR_LER,
+    STALE_CONFIRMATION,
+)
 from .carrinho import _o_carrinho_outra_vez
 from .identificacao import antes_da_encomenda, tratar
+from .entrega import entrega_em_falta, escolha_de
 from .meios import meios_do_carrinho, toque_no_meio
 from .textos import MEIO_POR_EXTENSO
 
@@ -53,7 +60,11 @@ def confirm_gate(deps: Dependencias):
         no_estagio = estado.get("stage") == "awaiting_confirm"
         # KAM-397: um carrinho sem ponto nao se confirma, e o botao dele nunca saiu. O que chega
         # aqui e o de um carrinho anterior: cai no ramo que o mostra outra vez, com a pergunta.
-        sem_ponto = isinstance(carrinho, Mapping) and bool(carrinho.get("ponto_em_falta"))
+        sem_ponto = isinstance(carrinho, Mapping) and (
+            bool(carrinho.get("ponto_em_falta"))
+            # KAM-395: nem sem se saber como e para onde vai, pela mesma razao.
+            or entrega_em_falta(deps, carrinho) is not None
+        )
         # KAM-400: o toque no meio de pagamento confirma o carrinho que cita. Sem meio nenhum
         # tambem nao se confirma, pela razao do ponto.
         do_meio = toque_no_meio(deps, estado)
@@ -143,12 +154,19 @@ def create_order(deps: Dependencias):
         rascunho = {
             "draft_id": carrinho.get("draft_id"),
             "draft_version": carrinho.get("draft_version"),
-            "entrega_modo": carrinho.get("entrega_modo") or ENTREGA_DO_PILOTO,
+            # Com a flag desligada a meio de um carrinho, vale o levantamento: o total deixa de bater
+            # certo, e o COM recusa em vez de criar uma entrega que ja nao se faz.
+            "entrega_modo": carrinho.get("entrega_modo") or LEVANTAMENTO,
             "linhas": tuple(carrinho.get("linhas") or ()),
             "total_esperado_minor": carrinho.get("total_minor"),
             # Com a flag desligada a meio de um carrinho, o ponto larga-se, como no `propor_linhas`.
             "levantamento_ponto_id": carrinho.get("levantamento_ponto_id") if deps.pontos else None,
         }
+        if not deps.entrega:
+            rascunho["entrega_modo"] = LEVANTAMENTO
+        elif carrinho.get("entrega_zona_id"):
+            for campo in ("entrega_zona_id", "entrega_esperada_minor", "morada_id"):
+                rascunho[campo] = carrinho.get(campo)
         do_meio = toque_no_meio(deps, estado)
         meios = meios_do_carrinho(deps, carrinho) or ()
         if do_meio is not None:
@@ -179,7 +197,12 @@ def create_order(deps: Dependencias):
             # vez era pedir a segunda encomenda: trata-se como a queda que foi. Desde o KAM-451 o
             # COM devolve a que existe; isto cobre as janelas que ele deixa, escritas no ticket.
             resultado = caida[0]
-        if not resultado.ok and resultado.error.motivo:
+        if not resultado.ok and resultado.error.motivo == MORADA_EM_FALTA:
+            # KAM-395. A morada passou do prazo, ou a zona pede agora o bairro: comeca-se outra.
+            escolha = {c: v for c, v in escolha_de(estado).items() if c in ("modo", "zona_id")}
+            sem_morada = dict(carrinho, entrega=escolha)
+            return await _o_carrinho_outra_vez(deps, dict(estado, cart=sem_morada), MORADA_POR_REPETIR)
+        if not resultado.ok and resultado.error.motivo and resultado.error.motivo != TAXA_MUDADA:
             # KAM-397. O ponto foi desligado entre o resumo e o toque, ou nao se conseguiu ler. A
             # encomenda nao nasceu, e a proposta diz o que falta e pergunta outra vez.
             delta = await _o_carrinho_outra_vez(deps, estado)
@@ -187,7 +210,7 @@ def create_order(deps: Dependencias):
             if resultado.error.motivo in MOTIVOS_DO_MEIO:
                 # KAM-400. O meio foi desligado entre a pergunta e o toque.
                 return dict(delta, avisos=(MEIO_INDISPONIVEL, *delta["avisos"]))
-            if not novo or novo.get("ponto_em_falta"):
+            if not novo or novo.get("ponto_em_falta") or entrega_em_falta(deps, novo) is not None:
                 return delta
             # O ponto ja se le, ou ja nao se pede: o botao volta, e diz-se que nada se registou.
             return dict(delta, avisos=(*delta["avisos"], PONTO_POR_LER))

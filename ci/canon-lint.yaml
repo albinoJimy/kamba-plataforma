@@ -818,6 +818,33 @@ dominios_historicos:
       descida recusa-se se houver linhas com uma das duas, porque o audit_log e
       append-only e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem
       o caminho desta entrada.
+  - revisao: "db/migrations/versions/0121_numero_visto_pelo_dono.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-394"
+    data: "2026-12-24"
+    razao: >-
+      A 0121 (KAM-394, decisao do fundador de 2026-12-24) acrescenta ao dominio
+      order.contact_number_view, o dono viu por inteiro um numero que o cliente
+      deixou, e o dicionario §3.2 passa a declarar vinte e sete (emenda 1.229).
+      O upgrade escreve as vinte e sete; o downgrade repoe as vinte e seis da
+      0111, e e essa declaracao que esta entrada cobre. O passo de descida
+      recusa-se se houver linhas da accao nova, porque o audit_log e append-only
+      e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem o caminho
+      desta entrada.
+  - revisao: "db/migrations/versions/0122_moradas_de_entrega.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-395"
+    data: "2026-12-24"
+    razao: >-
+      A 0122 (KAM-395) acrescenta ao dominio order.address_view, o dono viu a
+      morada de uma encomenda, em claro, e o dicionario §3.2 passa a declarar
+      vinte e oito (emenda deste ticket). O upgrade escreve as vinte e oito; o
+      downgrade repoe as vinte e sete da 0121, e e essa declaracao que esta
+      entrada cobre. O passo de descida recusa-se se houver linhas com ela,
+      porque o audit_log e append-only e nenhum papel tem DELETE. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0070_canal_do_dono.py"
     tabela: "owner_actions"
     coluna: "tipo"

@@ -75,7 +75,19 @@ from .arestas import (
     STALE_CONFIRMATION,
     TERMO_AMBIGUO,
     TERMO_DESCONHECIDO,
+    BAIRRO_DE_OUTRA_ZONA,
+    ENTREGA_POR_LER,
+    FORA_DAS_ZONAS,
+    MORADA_POR_REPETIR,
+    SEM_LEVANTAMENTO,
+    MORADA_ANTES_DA_ZONA,
+    ENTREGA_OUTRA_MENSAGEM,
+    PIN_ANTES_DA_ZONA,
+    PIN_POR_LER,
+    SEM_ENTREGA,
     TIRAR_OU_MANTER,
+    ZONA_INDISPONIVEL,
+    ZONA_POR_ESCOLHER,
 )
 
 #
@@ -426,6 +438,55 @@ TEXTOS_DO_LEVANTAMENTO: Final = {
     ),
 }
 
+#: KAM-395, *proposta*, por aprovar pelo fundador: so saem com `KAMBA_ENTREGA_AO_DOMICILIO=ligada`.
+#: **Nenhum tem algarismos**: a zona e o preco saem na linha ao lado, de um *fact*.
+TEXTOS_DA_ENTREGA: Final = {
+    "qual_modalidade": "Como quer receber o pedido?",
+    "so_levantamento": "O pedido levanta-se na loja.",
+    "qual_zona": "Onde é a entrega? Escolha a zona na lista, ou escreva o bairro.",
+    "qual_bairro": "Em que bairro é a entrega? Escolha na lista.",
+    "escreva_o_bairro": "Em que bairro é a entrega? Escreva o nome.",
+    "referencia": (
+        "Escreva a rua e um ponto de referência para a entrega, ou envie a localização no "
+        "botão. Se a entrega é noutro sítio, escreva «outra zona»."
+    ),
+    "morada_guardada": (
+        "A loja recebe a morada com o pedido. Se faltar alguma coisa, escreva-a antes de confirmar."
+    ),
+    "morada_antes_da_zona": "Ainda não guardei a morada. Escreva-a outra vez quando eu a pedir, por favor.",
+    "outro_pedido": "Vi também a sua outra mensagem. Escreva-a outra vez a seguir, por favor.",
+    "sem_entrega": "A loja deixou de fazer entregas.",
+    "sem_levantamento": "Esta loja só faz entregas.",
+    "zona_indisponivel": "A loja já não entrega nessa zona.",
+    "varias_zonas": "Esse sítio pode ser em mais do que uma zona.",
+    "fora_das_zonas": "Esse sítio não está nas zonas de entrega da loja.",
+    # Quem escreveu o nome de outra maneira ainda pode acertar: um erro de escrita nao e um «nao».
+    "ou_levantar": (
+        "Pode escrever só o nome do bairro, ou levantar o pedido na loja. Pode também falar com um "
+        "colega da loja."
+    ),
+    "ou_um_colega": (
+        "Pode escrever só o nome do bairro. Prefere falar com um colega da loja?"
+    ),
+    "bairro_de_outra_zona": "Esse bairro é de outra zona, e a taxa de entrega é a dela.",
+    "pin_antes_da_zona": (
+        "Recebi a localização, mas ainda preciso de saber a zona. Depois peço-lhe a "
+        "localização outra vez."
+    ),
+    "pin_por_ler": (
+        "Não consegui guardar a localização. Envie-a outra vez, ou escreva um ponto de referência."
+    ),
+    # Oferece o colega: o `compose` poe o botao dele ao lado quando nao ha outra pergunta (KAM-341).
+    "por_ler": (
+        "Não consegui guardar os dados da entrega agora. Toque em «Ver o carrinho» daqui a pouco "
+        "para tentar outra vez. Pode também falar com um colega da loja."
+    ),
+    "resposta_por_guardar": "Não consegui guardar a sua resposta agora. Envie-a outra vez, por favor.",
+    "morada_por_repetir": (
+        "O pedido ainda não ficou registado, porque já não tenho a morada. Preciso dela outra vez."
+    ),
+}
+
 #: KAM-400, aprovados a 2026-12-24. O meio de pagamento, na conversa. **Nenhum tem algarismos.** So saem com
 #: `KAMBA_MEIOS_DE_PAGAMENTO=ligada`.
 TEXTOS_DOS_MEIOS: Final = {
@@ -701,6 +762,18 @@ FRASE_DO_AVISO: Final = {
     PONTO_INDISPONIVEL: TEXTOS_DO_LEVANTAMENTO["ponto_indisponivel"],
     LOJA_SEM_PONTOS: TEXTOS_DO_LEVANTAMENTO["sem_pontos"],
     PONTO_POR_LER: TEXTOS_DO_LEVANTAMENTO["ponto_por_ler"],
+    SEM_ENTREGA: TEXTOS_DA_ENTREGA["sem_entrega"],
+    ZONA_INDISPONIVEL: TEXTOS_DA_ENTREGA["zona_indisponivel"],
+    ZONA_POR_ESCOLHER: TEXTOS_DA_ENTREGA["varias_zonas"],
+    FORA_DAS_ZONAS: TEXTOS_DA_ENTREGA["fora_das_zonas"],
+    BAIRRO_DE_OUTRA_ZONA: TEXTOS_DA_ENTREGA["bairro_de_outra_zona"],
+    PIN_ANTES_DA_ZONA: TEXTOS_DA_ENTREGA["pin_antes_da_zona"],
+    PIN_POR_LER: TEXTOS_DA_ENTREGA["pin_por_ler"],
+    ENTREGA_POR_LER: TEXTOS_DA_ENTREGA["resposta_por_guardar"],
+    MORADA_POR_REPETIR: TEXTOS_DA_ENTREGA["morada_por_repetir"],
+    SEM_LEVANTAMENTO: TEXTOS_DA_ENTREGA["sem_levantamento"],
+    MORADA_ANTES_DA_ZONA: TEXTOS_DA_ENTREGA["morada_antes_da_zona"],
+    ENTREGA_OUTRA_MENSAGEM: TEXTOS_DA_ENTREGA["outro_pedido"],
     MEIO_POR_ESCOLHER: TEXTOS_DOS_MEIOS["qual_meio"],
     MEIO_INDISPONIVEL: TEXTOS_DOS_MEIOS["meio_indisponivel"],
     # O `compose` diz a pergunta do passo; esta e a de reserva.

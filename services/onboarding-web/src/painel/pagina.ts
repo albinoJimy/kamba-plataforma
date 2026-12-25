@@ -41,6 +41,8 @@ import {
   ESTADOS_DA_ENCOMENDA,
   type ContactoDaEncomenda,
   type DadosDoCliente,
+  type MoradaDaEncomenda,
+  type NumeroDeixado,
   type Encomenda,
   type Oferta,
 } from "./comercio.ts";
@@ -94,6 +96,11 @@ export function diaEmLuanda(iso: string): string {
   return Number.isFinite(ms) ? new Date(ms + 3_600_000).toISOString().slice(0, 10) : iso.slice(0, 10);
 }
 
+/** A hora de `Africa/Luanda` de um instante UTC, `15:30`. */
+export function horaEmLuanda(iso: string): string {
+  return new Date(Date.parse(iso) + 3_600_000).toISOString().slice(11, 16);
+}
+
 /**
  * O texto de cada código público de T&S (dicionário §3.68). O código é o que o
  * COM devolve; o dono lê a frase. Um código fora da lista sai tal e qual,
@@ -138,11 +145,13 @@ export function moldura(nonce: string, titulo: string, corpo: string, guiao = ""
   // KAM-404: o mesmo, com a página das devoluções.
   const devolucoes =
     process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? '<a href="/painel/devolucoes">Devoluções</a>' : "";
+  // KAM-406: o mesmo, com a da preparação das encomendas.
+  const preparacao = process.env["COM_PREPARACAO"]?.trim() === "1" ? '<a href="/painel/preparacao">Preparação</a>' : "";
   return `<!doctype html>
 <html lang="pt-AO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapar(titulo)} — KAMBÁ</title>${estilo(nonce)}</head>
-<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a><a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
+<body><nav><a href="/painel/produtos">Produtos</a><a href="/painel/encomendas">Encomendas</a>${preparacao}<a href="/painel/canal">Canal</a><a href="/painel/social">Social</a>${zonas}${pontos}${devolucoes}${definicoes}
 <form method="post" action="/painel/sair"><button type="submit">Sair</button></form></nav>
 <h1>${escapar(titulo)}</h1>
 ${corpo}${guiao}</body></html>`;
@@ -324,24 +333,60 @@ export function paginaDeEncomendas(
   return moldura(nonce, "Encomendas", `${filtro}${tabela}${seguinte}`);
 }
 
-const NOMES_DOS_DADOS: readonly (readonly [keyof DadosDoCliente, string])[] = [
+const NOMES_DOS_DADOS: readonly (readonly [Exclude<keyof DadosDoCliente, "numeroInteiro">, string, NumeroDeixado?])[] = [
   ["nome", "Nome"],
-  ["outroNumeroMascarado", "Outro número"],
-  ["segundoContactoMascarado", "Segundo contacto"],
+  ["outroNumeroMascarado", "Outro número", "numero"],
+  ["segundoContactoMascarado", "Segundo contacto", "segundo_contacto"],
   ["nif", "NIF"],
   ["email", "Email"],
   ["observacoes", "Observações"],
 ];
 
-/** O que o cliente disse de si (KAM-394). Só as linhas que ele preencheu. */
-function parteDosDados(dados: DadosDoCliente | null | undefined): string {
+/**
+ * O que o cliente disse de si (KAM-394). Só as linhas que ele preencheu. Um número vem mascarado,
+ * com um botão que o pede por inteiro; o pedido fica no `audit_log`.
+ */
+function parteDosDados(dados: DadosDoCliente | null | undefined, orderId: string): string {
   if (dados === undefined) return "";
-  const linhas = NOMES_DOS_DADOS.flatMap(([chave, nome]) => {
+  const linhas = NOMES_DOS_DADOS.flatMap(([chave, nome, numero]) => {
     const valor = dados?.[chave] ?? null;
-    return valor === null ? [] : [`<p>${nome}: <strong data-cliente="${chave}">${escapar(valor)}</strong></p>`];
+    if (valor === null) return [];
+    if (numero !== undefined && dados?.numeroInteiro?.campo === numero) {
+      const inteiro = escapar(`+${dados.numeroInteiro.numero}`);
+      return [`<p>${nome}: <strong data-numero="${numero}"><a href="tel:${inteiro}">${inteiro}</a></strong></p>`];
+    }
+    const linha = `<p>${nome}: <strong data-cliente="${chave}">${escapar(valor)}</strong></p>`;
+    if (numero === undefined) return [linha];
+    return [
+      `${linha}<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(orderId))}/contacto?ver=${numero}">
+<button type="submit">Ver número</button> Fica registado que o viu.</form>`,
+    ];
   });
   return `<div class="cartao">${linhas.length === 0 ? "<p>O cliente ainda não deu o nome nem outros dados.</p>" : linhas.join("\n")}</div>`;
 }
+
+/** A morada, ou o botão que a pede (KAM-395): como o contacto, nunca vem por omissão. */
+function parteDaMorada(e: Encomenda, morada: MoradaDaEncomenda | null): string {
+  if (e.entrega === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return "";
+  if (morada === null) {
+    return `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/morada" class="cartao">
+<p>Vai preparar a entrega? A consulta da morada fica registada.</p><button type="submit">Ver a morada de entrega</button></form>`;
+  }
+  const { bairro, referencia, pin } = morada;
+  const linhas = [
+    bairro === null ? "" : `<p>Bairro: ${escapar(bairro)}</p>`,
+    referencia === null ? "" : `<p>Referência: ${escapar(referencia)}</p>`,
+    // Os números vão escritos e a ligação é do sistema: nada sai do painel sem o dono tocar.
+    pin === null
+      ? ""
+      : `<p>Localização: <a href="geo:${pin.latitude},${pin.longitude}">${pin.latitude}, ${pin.longitude}</a></p>`,
+  ].join("");
+  return `<div class="cartao" data-morada><p>Entrega em ${escapar(e.entrega.zona)}</p>${linhas}</div>`;
+}
+
+/** O cliente ainda não sabe o que mudou nesta encomenda (KAM-475). */
+export const AVISO_POR_DAR =
+  '<p class="aviso"><strong>Cliente por avisar.</strong> O que mudou nesta encomenda ainda não lhe foi dito. Se for urgente, fale com ele.</p>';
 
 /**
  * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
@@ -352,9 +397,17 @@ export function paginaDaEncomenda(
   nonce: string,
   e: Encomenda,
   contacto: ContactoDaEncomenda | null = null,
+  morada: MoradaDaEncomenda | null = null,
 ): string {
+  // A taxa já está no total: mostra-se em separado para o dono não a tomar por venda (KAM-395).
+  const valores =
+    e.entrega === undefined
+      ? `<p>Valor: ${escapar(kz(e.totalMinor))}</p>`
+      : `<p>Artigos: ${escapar(kz(e.totalMinor - e.entrega.taxaMinor))}</p>
+<p>Entrega em ${escapar(e.entrega.zona)}: ${escapar(kz(e.entrega.taxaMinor))}</p>
+<p>Total: ${escapar(kz(e.totalMinor))}</p>`;
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
-<p>Valor: ${escapar(kz(e.totalMinor))}</p><p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${
+${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
   }</div>`;
   let parteDoContacto = "";
@@ -364,12 +417,12 @@ export function paginaDaEncomenda(
         ? '<div class="cartao"><p>Esta encomenda não tem telefone do cliente para mostrar.</p></div>'
         : `<div class="cartao"><p>Telefone do cliente: <strong data-contacto>${escapar(contacto.telefoneMascarado)}</strong></p>
 <p>Mostramos só os últimos três algarismos. Responda ao cliente pela conversa da loja.</p></div>`;
-    parteDoContacto += parteDosDados(contacto.dados);
+    parteDoContacto += parteDosDados(contacto.dados, e.orderId);
   } else if (ESTADOS_COM_CONTACTO.includes(e.estado)) {
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }
-  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDoContacto}`);
+  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDaMorada(e, morada)}${parteDoContacto}`);
 }
 
 /** A página das definições da loja (KAM-425). O corpo e o guião vêm do `./definicoes.ts`. */

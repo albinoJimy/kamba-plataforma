@@ -64,6 +64,7 @@ import {
   Chr,
   type EntregaDoChr,
   METRICAS_DO_CHR,
+  type PinDoCliente,
   type RecepcaoDeMidia,
   ResolvedorDeCanal,
   type ResultadoDoChr,
@@ -101,7 +102,7 @@ import {
 import { METRICAS, filasDe } from "@kamba/core-ts/eventos";
 import { type FilaDoEspelho, TENTATIVAS_DA_PASSAGEM, criarFilaDoEspelho } from "@kamba/core-ts/hnd";
 import { criarTrabalhadores } from "@kamba/core-ts/eventos/trabalhador_bullmq";
-import { type ClienteDeIdentidade, EnvKeyProvider, Identidade } from "@kamba/core-ts/identity";
+import { type ClienteDeIdentidade, EnvKeyProvider, Identidade, juntarPin } from "@kamba/core-ts/identity";
 import { type Logger, instalar } from "@kamba/core-ts/logger";
 import { definicoesLigadas } from "@kamba/core-ts/definicoes";
 import {
@@ -178,6 +179,8 @@ const VARIAVEL_DA_FILA = "KAMBA_QUEUE_URL";
 const VARIAVEL_DA_PORTA = "ENTRADA_PORT";
 /** O anfitrião do HND (KAM-333). Sem ela, o «Falar com a loja» só muda o modo. */
 const VARIAVEL_DO_HND = "KAMBA_HND_URL";
+/** KAM-395: guarda o pin do cliente na morada de entrega em recolha. A mesma do COM. */
+const BANDEIRA_DA_MORADA = "COM_MORADA_DE_ENTREGA";
 /** A credencial que o HND aceita so no `POST /internal/handoff` (decisao «3A», KAM-333). */
 const SEGREDO_DO_HND = "hnd_internal_token";
 /** O tecto do pedido ao HND: o pior caso dele, três chamadas de 2,5 s. */
@@ -1144,6 +1147,16 @@ async function principal(): Promise<void> {
     // nenhuma ligacao a mao fora de uma transacao com contexto.
     comTenant: (tenant, trabalho) => comTenant(bd, tenant, () => trabalho(bd)),
     ...(midia === undefined ? {} : { midia }),
+    // KAM-395: o pin do cliente entra, cifrado, na morada que se esta a recolher.
+    ...(process.env[BANDEIRA_DA_MORADA]?.trim() === "1"
+      ? {
+          pin: async (pedido: Parameters<PinDoCliente>[0]) => {
+            // Só o desfecho: nem o contacto nem as coordenadas.
+            const guardado = await juntarPin(identidade, identidadeBd, pedido);
+            log.info({ outcome: guardado ? "pin_guardado" : "pin_sem_morada" });
+          },
+        }
+      : {}),
     // KAM-327: a mensagem do cliente fora de `bot` e o `cliente_escreveu`.
     modos: async (alvo) => (await maquina.disparar(alvo, "cliente_escreveu")).modo,
     // KAM-329: o `ConsentGate` antes do AGR, e a reactivacao de `pausada`.

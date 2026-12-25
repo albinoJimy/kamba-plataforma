@@ -1748,6 +1748,21 @@ describe("o canal com o colega (KAM-343)", () => {
     assert.deepEqual(provedor.espelhadas, []);
   });
 
+  it("a nota ao colega vai para a conversa dele, e nunca para o cliente (KAM-475)", async () => {
+    const { hnd, provedor } = montar();
+    await hnd.ensureAccount(TENANT);
+    assert.equal(await hnd.notaNaPassagem(TENANT, CONVERSA, "Está pronto."), "sem_passagem");
+    provedor.emBaixo = true;
+    await hnd.openHandoff(pedido());
+    assert.equal(await hnd.notaNaPassagem(TENANT, CONVERSA, "Está pronto."), "por_abrir");
+    assert.equal(provedor.notas.length, 0);
+    provedor.emBaixo = false;
+    await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo");
+    assert.equal(await hnd.notaNaPassagem(TENANT, CONVERSA, "Está pronto."), "espelhada");
+    assert.equal(provedor.notas.at(-1)?.endsWith(":Está pronto."), true);
+    assert.deepEqual(provedor.espelhadas, []);
+  });
+
   it("**a reabertura grava a conversa e a passagem fica degraded, nunca waiting**", async () => {
     // Uma `waiting` sem `interrupt()` no AGR fechava-lhe a porta sem ninguem a retomar.
     const { hnd, bd, provedor } = montar();
@@ -1804,7 +1819,7 @@ describe("o canal com o colega (KAM-343)", () => {
       if (linha) linha.external_id = "cw-da-outra-volta";
     };
     assert.equal(await hnd.reabrir(TENANT, "h_abc", CONTACTO, "resumo"), "cw-da-outra-volta");
-    assert.deepEqual(provedor.notas, []);
+    assert.equal(provedor.notas.length, 0);
   });
 
   it("com o provedor ainda em baixo a reabertura levanta, para a fila voltar a tentar", async () => {
