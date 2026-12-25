@@ -272,6 +272,8 @@ class TestConvencoes(ComBase):
                 "payment_confirmer_requests",
                 # KAM-433: o que a operacao decidiu de um pagamento retido.
                 "retained_payment_reviews",
+                # KAM-402: os dados bancarios a espera do codigo do dono.
+                "payment_account_changes",
                 # KAM-495: as confirmacoes que a KAMBA parou.
                 "payment_confirmation_suspensions",
                 # KAM-404: as entradas do extracto e o que o dono decidiu de cada caso.
@@ -946,6 +948,8 @@ class TestConvencoes(ComBase):
                 # recusa NULL — foi o que obrigou a `audit_heads` a ter uma
                 # coluna gerada por COALESCE. A posicao e por `ORDER BY 1, 2`:
                 # depois de `owner_notices` ('ow' < 'pa').
+                # KAM-402: a mudanca de conta («account_» < «accounts»).
+                ("payment_account_changes", "id", "uuid", "gen_random_uuid()"),
                 ("payment_accounts", "id", "uuid", "gen_random_uuid()"),
                 # KAM-053: as quatro do ledger, e cada uma com uma forma
                 # diferente — e as quatro diferencas sao decisoes.
@@ -1722,7 +1726,10 @@ class TestConvencoes(ComBase):
              "retained_payment_reviews",
              # KAM-495 (revisao das confirmacoes paradas). Pelo
              # `payment_confirmation_suspensions_tenant_idx (tenant_id, levantado_at)`. **Com** FK.
-             "payment_confirmation_suspensions"},
+             "payment_confirmation_suspensions",
+             # KAM-402 (revisao do comprovativo de transferencia). Pelo
+             # `payment_account_changes_tenant_idx (tenant_id, criado_at)`. **Com** FK.
+             "payment_account_changes"},
         )
         # Uma ligacao para o ciclo todo: o `consultar` abre uma por chamada, e com mais de noventa
         # tabelas passava do `max_connections` por omissao (100).
@@ -2525,7 +2532,10 @@ class TestConvencoes(ComBase):
         # **173** desde a revisao das confirmacoes paradas (KAM-495): a
         # `payment_confirmation_suspensions_tenant_fk` e a composta
         # `payment_confirmation_suspensions_contact_fk`: nao se para uma pessoa de outra loja.
-        self.assertEqual(len(linhas), 173)
+        #
+        # **175** desde a revisao do comprovativo de transferencia (KAM-402): a
+        # `payment_account_changes_tenant_fk` e a composta `payment_account_changes_contact_fk`.
+        self.assertEqual(len(linhas), 175)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

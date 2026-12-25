@@ -4,7 +4,7 @@
 |---|---|
 | Produto | KAMBÁ (nome de trabalho) — plataforma WhatsApp-native de comércio conversacional para Angola |
 | Documento | Foundation — Dicionário de Dados Canónico |
-| Versão | 1.257 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
+| Versão | 1.258 — **PROPOSTA** (a do §6; o cabeçalho ficou em 1.0 durante treze emendas, e é a linha 7 do KAM-141) |
 | Data | Novembro de 2026 |
 | Classificação | Documento de Referência — Interno |
 | Documento-fonte | `../docs/tecnica/` (docs 00–10), `specs/EPIC-*.md` |
@@ -2582,7 +2582,7 @@ política `pay_receita_propria` (§3.67) dá-lhe a leitura da conta própria, e 
 
 | Conceito | Nome canónico | Substitui | Nota |
 |---|---|---|---|
-| Conta de pagamento | `payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at)` | — | **Catorze colunas e a lista é fechada** (revisão `0027`). Sem coluna de dinheiro nenhuma, e isso é a G-3 e não uma omissão: o `test_nao_ha_colunas_de_dinheiro_nem_saldos` recusa `%saldo%`, `%balance%`, `%_minor` e `%_kz` em `platform`. Os factos de dinheiro vivem no ledger (KAM-053) |
+| Conta de pagamento | `payment_accounts(id, beneficiary_kind, tenant_id, provider, entidade, pos_id, iec, credenciais_ref, webhook_token, liquidacao_destino, manual_instrucoes, estado, checklist, criado_at, banco, titular, iban)` | — | **Dezassete colunas e a lista é fechada** (catorze da revisão `0027`; `banco`, `titular` e `iban` da `0143`, §3.134). Sem coluna de dinheiro nenhuma, e isso é a G-3 e não uma omissão: o `test_nao_ha_colunas_de_dinheiro_nem_saldos` recusa `%saldo%`, `%balance%`, `%_minor` e `%_kz` em `platform`. Os factos de dinheiro vivem no ledger (KAM-053) |
 | Estado da conta de pagamento | `payment_accounts.estado` ∈ {`nao_iniciado`, `docs_recolhidos`, `banco_em_curso`, `facilitador_em_curso`, `credenciais_recebidas`, `teste_sandbox_ok`, `ativo`, `suspenso`, `revogado`} | — | **Nove**, do `CHECK` do §6.2, pela ordem do `stateDiagram-v2` do §10.2. A transição é função **pura** e a tabela de arestas é a do diagrama, com **nenhuma a mais**: 72 dos 81 pares `(estado, gatilho)` são recusados, e há ensaio a contá-los. `nao_iniciado → ativo` não existe; `teste_sandbox_ok → ativo` existe e exige o sinal «primeira cobrança real conciliada», que é a **única** aresta com sinal exigido. `suspenso → revogado` **não existe no diagrama**, e a lacuna fica na dívida **152** |
 | Estados em que a conta cobra | `ativo` **e** `teste_sandbox_ok` | — | **Dois, e não um.** É o predicado do índice parcial `payment_accounts_um_ativo` do §6.2, e tem de ser também o de «pode cobrar»: o §10.2 faz de `teste_sandbox_ok → ativo` uma transição com o gatilho «primeira cobrança **real** conciliada», pelo que a conta tem de poder cobrar **antes** de ser `ativo`. A primeira implementação lia «só o `ativo`» e deixava o *onboarding* num impasse em que nenhuma conta chegava a `ativo` — apanhado por revisão adversarial. A pergunta «está em produção plena?» é outra (`estaActiva`), e fundi-las foi o defeito |
 | Destino da liquidação | `payment_accounts.liquidacao_destino` ∈ {`conta_banco`, `carteira_unitel_money`, `conta_pme_fora_plataforma`} | — | Do `CHECK` do §6.2. Anulável: uma conta em `nao_iniciado` ainda não tem destino. A KAMBÁ **não** está no caminho do dinheiro em nenhum dos três (ADR-004, §10.1) |
@@ -3406,7 +3406,7 @@ o caminho é a `platform.manual_janela`.
 | Marca da segunda aprovação | `payment_confirmers.pode_segunda_aprovacao boolean` | — | §6.2, omissão `false`. Acima de `manual_dupla_acima_minor` a conclusão exige **outro** confirmador com esta marca (M-5): a marca não basta sozinha, e o mesmo contacto não aprova duas vezes |
 | Confirmador activo | `payment_confirmers.ativo boolean` | — | §6.2, omissão `true`. Um confirmador desactivado é indistinguível de um que não existe, para efeitos de M-1: as duas leituras dão `confirmacao_manual_rejeitada`. É assim de propósito — retirar um funcionário é pôr isto a `false`, não apagar a linha, e a linha fica para a auditoria |
 | Registo de cada fase da confirmação | `manual_confirmations(id, tenant_id, charge_id, fase, actor_contact_id, canal_msg_id, valor_declarado_minor, valor_bate, evidencia_ref, motivo, criado_at)` | — | Onze colunas, revisão `0032`. O M-6 («auditoria total») é esta tabela: actor, `canal_msg_id`, valor declarado e hora, por fase. **Nenhum papel de aplicação tem `UPDATE` nem `DELETE`**: uma fase escrita não se reescreve, e o que corrige uma confirmação é outra fase — a `reversao` |
-| Fase da confirmação | `manual_confirmations.fase` ∈ {`declaracao_cliente`, `confirmacao`, `segunda_aprovacao`, `rejeicao`, `reversao`} | — | §6.3. Os cinco. A `declaracao_cliente` é a única que o cliente escreve, e é a que **não** decide nada: cria a fase e põe a cobrança em `pendente_confirmacao`, e mais nada (critério 3) |
+| Fase da confirmação | `manual_confirmations.fase` ∈ {`declaracao_cliente`, `confirmacao`, `segunda_aprovacao`, `rejeicao`, `reversao`, `comprovativo_cliente`} | — | §6.3, e a `comprovativo_cliente` é da emenda 1.258 (§3.134, *proposta*). Os seis. A `declaracao_cliente` é a única que o cliente escreve, e é a que **não** decide nada: cria a fase e põe a cobrança em `pendente_confirmacao`, e mais nada (critério 3) |
 | Decisão da fase | `manual_confirmations.decisao` ∈ {`confirma`, `exige_segunda`, `retem`, `rejeita`, `parcial`} | — | *Proposta* (o `parcial` é da emenda 1.237, §3.117), e **não está no §6.3**: entra porque a revisão adversarial mediu que sem ela a tabela não distingue **concluiu** de **aprovou mas não basta** de **retido**. A fase `confirmacao` é escrita por três decisões, as três com `valor_bate` verdadeiro, e quatro leitores liam-na como aprovação — o G8, a primeira assinatura do M-5, a `manual_janela` e a idempotência. É este o predicado que os quatro passam a ler. Anulável nas fases que não decidem nada (`declaracao_cliente`, `reversao`), com a equivalência nos dois sentidos imposta pelo `manual_confirmations_decisao_da_fase` |
 | Idempotência da confirmação | `manual_confirmations` `UNIQUE (charge_id, canal_msg_id)` | — | *Proposta* dos «Detalhes Técnicos» do bloco, registada no PR como ele manda. É o que faz a mesma mensagem processada duas vezes produzir **uma** confirmação (critério 9): a segunda chamada lê a linha que existe e devolve-a com `repetida = true`, sem escrever evento nenhum. A chave é `(charge_id, canal_msg_id)` e não o `canal_msg_id` só: o mesmo identificador de mensagem noutra cobrança é outro facto |
 | Montante declarado pelo dono | `manual_confirmations.valor_declarado_minor bigint` | — | Unidade menor inteira (§2). É o desafio do valor do M-4: o dono escreve o que vê **na app dele**, e não se mostra o montante antes de ele responder. Anulável: a `declaracao_cliente` não tem valor declarado |
@@ -6527,6 +6527,36 @@ da loja, ou as dessa pessoa. Os pagamentos abertos ficam como estão e não expi
 
 **Depois de levantada**, nenhuma cobrança manual expira nas primeiras 24 horas (*proposta*).
 
+### 3.134 O comprovativo de transferência e os dados bancários da loja (KAM-402)
+
+*Emenda 1.258, **proposta**.* Revisão `0143`. O cliente manda a imagem ou o PDF da transferência, e o ficheiro fica junto da cobrança como
+evidência que **não prova nada**: a `paga` só se chega pela confirmação da loja, com o valor que ela viu na app do banco (ADR-013, sem
+alteração). A conta para onde ele transfere passa a ter banco, titular e IBAN.
+
+| Conceito | Nome canónico | Substitui | Notas |
+|---|---|---|---|
+| Interruptor | `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA` | — | *proposta*. Só `ligada` o liga, no AGR, no `worker-canal-entrada`, no `onboarding-web` e no `onboarding-lote`, **sempre nos quatro**, e com a `KAMBA_IMAGEM_DO_CLIENTE`. Desligado por omissão |
+| Um comprovativo do cliente | `manual_confirmations` com `fase` = `comprovativo_cliente` | — | *proposta*. Uma linha por ficheiro, sem `decisao`. `evidencia_ref` = `nao_prova:{asset_id}` e `canal_msg_id` = `comprovativo:{asset_id}` |
+| Juntá-lo à cobrança | `platform.manual_anexar(p_charge_id, p_actor_contact_id, p_asset_id)` | — | *proposta*. `associado`, `repetido`, `cheio` (dez por cobrança), `fechada` ou `desconhecido`. Não mexe no estado da cobrança nem no ledger. O ficheiro pode ainda não estar guardado |
+| Dizer que se pagou, por toque | `paguei:{charge_id}` | — | *proposta*. «Já paguei», nas instruções de transferência. O mesmo que escrever «paguei», mas só para aquela cobrança |
+| Dizer que uma imagem é um comprovativo | `anexo:{asset_id}:{charge_id}` | — | *proposta*. «É um comprovativo», na pergunta do §3.127, só com uma cobrança por transferência aberta |
+| O mesmo, com mais do que uma aberta | `anexo:{asset_id}` | — | *proposta*. O toque pergunta de que encomenda é, com um botão por cada uma das três mais recentes |
+| Passo do pagamento | uma hora desde a última `declaracao_cliente` | — | *proposta*. Nele, uma imagem ou um PDF sem legenda é o comprovativo, sem perguntar |
+| Fila das descargas por repetir | `med-recuperar` | — | *proposta*. A do `worker-canal-entrada` para um ficheiro do cliente que não chegou a guardar-se: oito tentativas, com espera a dobrar a partir de 30 s |
+| Ficheiro do cliente que não é imagem | `media_documento` (§3.18), só PDF | — | *proposta*. Só se guarda com uma cobrança por transferência aberta. O prazo é o do §3.127 |
+| Dados bancários da loja | `payment_accounts.banco`, `titular` e `iban` | — | *proposta*. Os três ou nenhum. O IBAN sem espaços, `AO` e 23 algarismos, com o *mod 97* certo |
+| Validar um IBAN angolano | `platform.iban_angolano(p_iban)` | — | *proposta*. Diz só se a forma está certa, não se a conta existe |
+| Mudança à espera do código | `platform.payment_account_changes` | — | *proposta*. `id`, `tenant_id`, `banco`, `titular`, `iban`, `codigo_resumo`, `prazo`, `contact_id`, `criado_at`, `aplicado_at`. Uma por aplicar por loja; as aplicadas ficam |
+| Pedir a mudança | `platform.conta_bancaria_pedir(p_banco, p_titular, p_iban, p_codigo_resumo)` | — | *proposta*. Só a `kamba_identity`: `pedido`, `paradas` ou `sem_conta`. Vale uma hora e não mexe na conta |
+| Desistir | `platform.conta_bancaria_cancelar()` | — | *proposta*. Só a `kamba_identity` |
+| Aplicar | `platform.conta_bancaria_confirmar(p_codigo_resumo, p_contact_id)` | — | *proposta*. Só a `kamba_app`, para o contacto `dono`: `aplicado`, `repetido`, `paradas`, `dono_recente`, `sem_conta` ou `invalido` |
+| Mensagem que confirma a mudança | `CONTA XXXX-XXXX` | — | *proposta*. Escreve-a o dono, do WhatsApp dele. O alfabeto é o do §3.116 |
+| Página dos dados bancários | `/painel/conta-bancaria` e `/painel/conta-bancaria/cancelar` | — | *proposta* |
+| Ver um comprovativo | `/painel/encomendas/:id/comprovativos/:asset`, sobre a `/internal/lote/comprovativo` do `onboarding-lote` | — | *proposta*. O painel não lê o armazenamento: quem o lê é o lote, que confere a loja, a encomenda e o ficheiro |
+
+**O que esta emenda não decide.** A hora do passo do pagamento, os dez ficheiros por cobrança, a hora do código e as oito tentativas não
+estão calibrados. Os textos esperam pela aprovação do fundador.
+
 ## 4. Itens que continuam por decidir
 
 | Item | Estado | Ticket |
@@ -6804,3 +6834,4 @@ Qualquer alteração a um nome canónico é uma emenda a este documento (linha e
 | 1.255 | Dezembro 2026 | **Emenda (*proposta*), KAM-412: os indicadores de vendas por loja.** §3.130 nova: as tabelas `dat.agg_tenant_dia` e `dat.procura_dia` (migração `0140`), a rota interna `/internal/sales-indicators`, a rota `/painel/indicadores`, o *job* `indicadores` e a flag `KAMBA_INDICADORES`, desligada por omissão. §3.39: quarenta e nove rotas internas. §3.56: um valor de `rota`. | Equipa KAMBÁ (redigido por agente) |
 | 1.256 | Dezembro 2026 | **Emenda (*proposta*), KAM-492: a espera de um evento por outra mensagem.** §3.33: o cabeçalho `x-kamba-espera-desde`, entre a ponte da fila e o AGR. Sem DDL. | Equipa KAMBÁ (redigido por agente) |
 | 1.257 | Dezembro 2026 | **Emenda (*proposta*), KAM-495: as confirmações de pagamento paradas pela KAMBÁ.** §3.131 nova: a tabela `platform.payment_confirmation_suspensions` e as funções `platform.confirmacoes_suspensas`, `primeira_anulada`, `confirmacoes_suspender` e `confirmacoes_levantar`. §3.119: o desfecho `suspenso`. §3.126: a acção `confirmacoes_paradas`. DDL na revisão `0139`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |
+| 1.258 | Dezembro 2026 | **Emenda (*proposta*), KAM-402: o comprovativo de transferência e os dados bancários da loja.** §3.134 nova: a flag `KAMBA_COMPROVATIVO_DE_TRANSFERENCIA`, desligada por omissão, a função `platform.manual_anexar`, os toques `paguei:` e `anexo:`, a tabela `platform.payment_account_changes` e as funções `platform.conta_bancaria_*`. §3.45: a fase `comprovativo_cliente`. §3.4: as colunas `banco`, `titular` e `iban`. DDL na revisão `0143`. Número provisório: renumera-se na integração. | Equipa KAMBÁ (redigido por agente) |

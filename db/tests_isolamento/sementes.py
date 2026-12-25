@@ -1190,6 +1190,16 @@ def _pedido_da_segunda_pessoa(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _mudanca_de_conta(cursor, tenant_id: str, canario: str) -> None:
+    """Dados bancarios a espera do codigo do dono (KAM-402). O canario vai no `codigo_resumo`."""
+    cursor.execute(
+        "INSERT INTO platform.payment_account_changes (tenant_id, banco, titular, iban, codigo_resumo, prazo) "
+        "VALUES (%s, 'BAI', 'Loja de ensaio', 'AO29000000000000000123456', "
+        " encode(sha256(convert_to(%s, 'UTF8')), 'hex'), now() + interval '1 hour')",
+        (tenant_id, canario),
+    )
+
+
 def _confirmacoes_paradas(cursor, tenant_id: str, canario: str) -> None:
     """Uma suspensao **ja levantada** (KAM-495): com uma viva a descida da revisao recusa-se.
 
@@ -2246,6 +2256,12 @@ RECEITAS: dict[tuple[str, str], Receita] = {
         _pedido_da_segunda_pessoa, "codigo_resumo", None, None,
         papel="identity", semeador="admin", guardado=_resumo_hex, escrita_do_papel=False,
     ),
+    # KAM-402: os dados bancarios por confirmar. O painel ve so o IBAN e o prazo, e escreve por funcao; o
+    # `tests_pagamentos/test_transferencia.py` mede-as.
+    ("platform", "payment_account_changes"): Receita(
+        _mudanca_de_conta, "codigo_resumo", None, None,
+        semeador="admin", guardado=_resumo_hex, leitura_do_papel=False, escrita_do_papel=False,
+    ),
     # KAM-495: as confirmacoes paradas. O `kamba_app` nao as le nem escreve: pergunta por funcao, que o
     # `tests_pagamentos/test_suspensao_das_confirmacoes.py` mede entre lojas.
     ("platform", "payment_confirmation_suspensions"): Receita(
@@ -2922,6 +2938,8 @@ ORDEM = (
     ("dat", "procura_dia"),
     # KAM-433: o pedido aponta o contacto; ninguem o aponta.
     ("platform", "payment_confirmer_requests"),
+    # KAM-402: a mudanca de conta aponta o contacto; ninguem a aponta.
+    ("platform", "payment_account_changes"),
     # KAM-495: a suspensao aponta o contacto; ninguem a aponta.
     ("platform", "payment_confirmation_suspensions"),
     # KAM-223: a mensagem aponta o contacto e a conversa, e a troca o

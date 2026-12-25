@@ -549,6 +549,8 @@ class TestADescida(ComParadas):
         self.retomar()
         self.confirmar(self.cursor, self.tenant)
         self.addCleanup(alembic_ok, "upgrade", "head")
+        # A descida recusada ja tinha largado as revisoes acima desta.
+        alembic_ok("upgrade", "head")
         self.semente.execute(corpos)
         antes = self.semente.fetchone()[0]
         alembic_ok("downgrade", ANTES)

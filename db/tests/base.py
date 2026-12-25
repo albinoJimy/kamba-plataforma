@@ -921,6 +921,13 @@ TABELAS_SAIDA_E_ENTREGA = ("order_deliveries", "order_delivery_log")
 #: `tenants` e, pelo par, para `contacts`; so duas funcoes a escrevem, e **ninguem apaga**).
 TABELAS_CONFIRMACOES_PARADAS = ("payment_confirmation_suspensions",)
 
+#: O que a revisao do comprovativo de transferencia (KAM-402) acrescenta, pelo nome.
+#:
+#: Uma tabela: os dados bancarios a espera do codigo do dono e as mudancas feitas
+#: (`payment_account_changes`, de tenant, RLS `FORCE` pela `tenant_iso`, FK para `tenants` e, pelo
+#: par, para `contacts`; so tres funcoes a escrevem, e o `kamba_batch` apaga na purga).
+TABELAS_COMPROVATIVO_DE_TRANSFERENCIA = ("payment_account_changes",)
+
 TABELAS = tuple(
     sorted(
         TABELAS_0001 + TABELAS_0003 + TABELAS_0004 + TABELAS_0005
@@ -963,12 +970,16 @@ TABELAS = tuple(
         + TABELAS_CANCELAMENTO_DA_ENCOMENDA
         + TABELAS_SAIDA_E_ENTREGA
         + TABELAS_CONFIRMACOES_PARADAS
+        + TABELAS_COMPROVATIVO_DE_TRANSFERENCIA
     )
 )
 
 #: O que existe em `platform` antes da revisao das confirmacoes paradas (KAM-495), que e o topo
 #: da cadeia desde ela.
-TABELAS_ANTES_DAS_CONFIRMACOES_PARADAS = tuple(sorted(set(TABELAS) - set(TABELAS_CONFIRMACOES_PARADAS)))
+TABELAS_ANTES_DO_COMPROVATIVO = tuple(sorted(set(TABELAS) - set(TABELAS_COMPROVATIVO_DE_TRANSFERENCIA)))
+TABELAS_ANTES_DAS_CONFIRMACOES_PARADAS = tuple(
+    sorted(set(TABELAS_ANTES_DO_COMPROVATIVO) - set(TABELAS_CONFIRMACOES_PARADAS))
+)
 
 #: O que existe em `platform` antes da revisao da saida e da entrega (KAM-408).
 #: Deriva do de cima desde o KAM-495.
