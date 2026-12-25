@@ -128,6 +128,10 @@ class TestEntrega(ComBase):
     def test_por_pagar_so_sai_em_numerario_na_entrega(self) -> None:
         # Um levantamento por pagar nao se da por levantado.
         self.recusa(LEVANTAR, (self.tenant, self.nova(meio="numerario_loja", modo="levantamento")), "order_deliveries_encomenda_ck")
+        # Quem mudou de meio depois de pronta paga antes de ela sair.
+        mudou = self.nova()
+        self.admin.execute("UPDATE platform.orders_mirror SET meio_pagamento = 'transferencia' WHERE id = %s", (mudou,))
+        self.recusa(SAIR, (self.tenant, mudou), "order_deliveries_encomenda_ck")
         expirada = self.nova()
         self.admin.execute(
             "UPDATE platform.orders_mirror SET estado = 'expirada', version = version + 1 WHERE id = %s", (expirada,))
