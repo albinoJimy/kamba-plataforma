@@ -132,6 +132,10 @@ class ComConfirmacaoManual(ComLedger):
                 "payment_confirmer_requests",
                 "manual_confirmations",
             ):
+                # Um ensaio de descida recusada deixa a base abaixo da revisao que criou a tabela.
+                self.semente.execute("SELECT to_regclass(%s) IS NOT NULL", (f"platform.{tabela}",))
+                if not self.semente.fetchone()[0]:
+                    continue
                 self.semente.execute(
                     f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (tenant,)
                 )
