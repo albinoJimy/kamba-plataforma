@@ -2581,6 +2581,15 @@ SEM_RECEITA_COM_RAZAO = {
     # `UPDATE` sem linhas passava ate a revisao `0031` (KAM-176), e a assimetria
     # nesta nota era a ressalva tacita que esse ticket existiu para fechar.
     ("platform", "order_state_log"),
+    # KAM-406: a preparacao da encomenda, os passos dela e o artigo em falta. So se prepara
+    # uma encomenda que ja saiu de `criada`, e essa tem linhas no `order_state_log`, que nao
+    # se apaga: uma receita semeava e nao limpava. O isolamento prova-se em
+    # `db/tests/test_preparacao_schema.py::test_a_loja_do_lado_nao_le_nem_escreve`, nas tres:
+    # A nao se le do contexto de B nem sem contexto, com a sonda positiva ao lado, e a
+    # escrita em nome de B cai na politica.
+    ("platform", "order_preparations"),
+    ("platform", "order_preparation_log"),
+    ("platform", "order_missing_items"),
     # KAM-053: a cobranca, e aqui a razao **nao** e a do ledger — ela e mutavel,
     # o `kamba_app` tem `INSERT` e o `kamba_batch` apaga com `DELETE`. Uma
     # receita escrevia-se e limpava-se sem problema. O que a tira desta bateria

@@ -43,7 +43,8 @@ ate a purga, igual a que o ZIP ja leva.
   catalogo sem produtos. **O que a plataforma guarda do catalogo sai sempre**
   (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU), as
   `zonas_de_entrega` (KAM-396), os `pontos_de_levantamento` (KAM-397),
-  as `devolucoes` e as `entradas_do_banco` (KAM-404) e os `aceites` (a prova de aceite do KAM-090).
+  as `devolucoes` e as `entradas_do_banco` (KAM-404), as `preparacoes` e os
+  `artigos_em_falta` (KAM-406) e os `aceites` (a prova de aceite do KAM-090).
 * **O texto das conversas**: esta base guarda de cada conversa o canal, o
   modo e as janelas, e nao o texto — o CHR nao o guarda, e as mensagens vivem
   no Chatwoot (o espelho do KAM-019). A coleccao `conversas` sai com os
@@ -106,10 +107,11 @@ from .contrato import (
 #: 1.6.0 (KAM-404): as coleccoes `devolucoes` e `entradas_do_banco`.
 #: 1.7.0 (KAM-400): o meio de pagamento nas `encomendas`.
 #: 1.8.0 (KAM-474): os dias marcados nos `pontos_de_levantamento`.
+#: 1.9.0 (KAM-406): as coleccoes `preparacoes` e `artigos_em_falta`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.8.0"
+VERSAO_DO_MANIFESTO: Final = "1.9.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -223,6 +225,20 @@ COLECCOES: Final[Mapping[str, str]] = {
         FROM (SELECT * FROM platform.bank_entries WHERE tenant_id = %s::uuid) b
         LEFT JOIN platform.orders_mirror o ON o.tenant_id = b.tenant_id AND o.id = b.order_id
        ORDER BY b.data_movimento, b.criado_at, b.id
+    """,
+    # KAM-406: a preparacao de cada encomenda, passo a passo, e o que faltou.
+    "preparacoes": """
+      SELECT o.numero_publico, p.version, p.de, p.para, p.causa, p.criado_at
+        FROM (SELECT * FROM platform.order_preparation_log WHERE tenant_id = %s::uuid) p
+        LEFT JOIN platform.orders_mirror o ON o.tenant_id = p.tenant_id AND o.id = p.order_id
+       ORDER BY p.criado_at, p.order_id, p.version
+    """,
+    "artigos_em_falta": """
+      SELECT o.numero_publico, f.linhas, f.valor_minor, o.currency, f.resolucao, f.resolvida_at,
+             f.devolvida_at, f.criada_at
+        FROM (SELECT * FROM platform.order_missing_items WHERE tenant_id = %s::uuid) f
+        LEFT JOIN platform.orders_mirror o ON o.tenant_id = f.tenant_id AND o.id = f.order_id
+       ORDER BY f.criada_at, f.id
     """,
     # KAM-218: a prova de aceite do KAM-090 — cada documento aceite, a versao,
     # o `sha256` do texto e o `evidence_hash` que o `CHECK` da `0040` amarra ao

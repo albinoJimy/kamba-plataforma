@@ -42,7 +42,7 @@ from typing import Any, Final, NamedTuple
 
 from ...dono import accoes
 from ...tls import orcamento as orcamento_repo
-from ...tls import pagamento_manual
+from ...tls import pagamento_manual, segunda_pessoa
 from ...tls.erros import (
     ENTITLEMENT_DENIED,
     LIMIT_EXCEEDED,
@@ -709,7 +709,7 @@ def frase_do_pagamento(confirmacao: pagamento_manual.Confirmacao) -> str:
     if confirmacao.decisao == "confirma":
         modelo = MSG_PAGAMENTO_CONFIRMADO
     elif confirmacao.decisao == "exige_segunda":
-        modelo = pagamento_manual.SEGUNDA
+        modelo = segunda_pessoa.AO_DONO.get(confirmacao.segunda or "", pagamento_manual.SEGUNDA)
     elif confirmacao.decisao == "retem":
         modelo = (
             pagamento_manual.RETIDO_EM_NUMERARIO if confirmacao.numerario else pagamento_manual.RETIDO

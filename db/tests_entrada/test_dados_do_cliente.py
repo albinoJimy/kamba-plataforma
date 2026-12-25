@@ -195,6 +195,31 @@ class TestEncomenda(ComDados):
         self.assertIsNone(resposta["valor"]["telefoneMascarado"])
         # Quem nao e o dono nao os le, nem pelo mesmo caminho.
         self.assertNotEqual(self.chamar("order-contact", {"order_id": encomenda})[0], 200)
+        self.assertNotEqual(self.chamar("order-contact", {"order_id": encomenda, "ver_numero": "numero"})[0], 200)
+
+    def _vistos_por_inteiro(self) -> list[tuple]:
+        self.cursor.execute(
+            "SELECT actor_type, actor_id, entity_id, a::text ~ '99911' FROM platform.audit_log a "
+            " WHERE tenant_id = %s AND action = 'order.contact_number_view'", (self.tenant,))
+        return [tuple(linha) for linha in self.cursor.fetchall()]
+
+    def test_o_numero_inteiro_so_a_pedido_do_dono_e_fica_quem_o_viu(self) -> None:
+        self.assertTrue(self.guardar("nome", NOME))
+        self.assertTrue(self.guardar("numero", "999 111 222"))
+        encomenda = self.encomendar()
+        self.do_dono(encomenda)
+        self.assertEqual(self._vistos_por_inteiro(), [], "a mascara nao conta como numero visto")
+        pedir = lambda campo: self.chamar("order-contact", {"order_id": encomenda, "ver_numero": campo}, actor="dono")
+        codigo, resposta = pedir("numero")
+        self.assertEqual(codigo, 200, f"{resposta}{self.com.diagnostico()}")
+        self.assertEqual(resposta["valor"]["dados"]["numeroInteiro"], {"campo": "numero", "numero": "244999111222"})
+        vistos = self._vistos_por_inteiro()
+        self.assertEqual([(v[0], v[2], v[3]) for v in vistos], [("owner", encomenda, False)])
+        self.assertTrue(vistos[0][1])
+        # Um que o cliente nao deixou nao se inventa nem se regista, e um campo que nao e numero recusa-se.
+        self.assertNotIn("numeroInteiro", pedir("segundo_contacto")[1]["valor"]["dados"])
+        self.assertEqual(pedir("nif")[0], 400)
+        self.assertEqual(len(self._vistos_por_inteiro()), 1)
 
 
 class TestApagar(ComDados):

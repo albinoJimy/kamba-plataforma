@@ -76,8 +76,9 @@ import { operacoesDasDefinicoes } from "./definicoes/index.ts";
 import { operacoesDasDevolucoes } from "./devolucoes/index.ts";
 import { operacoesDasZonas } from "./entregas/index.ts";
 import { operacoesDosPontos } from "./levantamento/index.ts";
-import { meiosOferecidos } from "./meios/index.ts";
+import { BANDEIRA_DA_SEGUNDA_PESSOA, meiosOferecidos } from "./meios/index.ts";
 import { revisaoLigada } from "./meios/prazos.ts";
+import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -379,6 +380,7 @@ const operacoes = operacoesDoCom({
       : log.warn({ outcome: "levantamento_por_confirmar", error_code: desfecho }),
   meiosOferecidos: meios,
   prazoDaLoja: comRevisao,
+  segundaPessoa: process.env[BANDEIRA_DA_SEGUNDA_PESSOA]?.trim() === "1",
   avisoDoMeio: (desfecho) =>
     desfecho === "meio_aceite"
       ? log.info({ outcome: "encomenda_com_meio" })
@@ -413,12 +415,15 @@ const carrinhos = comCarrinhos ? operacoesDosCarrinhos(transaccaoDeTenant, proce
 /** O que o cliente diz de si (KAM-394), só com a flag. Sem o cofre, respondem `UPSTREAM_DOWN`. */
 const clientes = comIdentificacao ? operacoesDosClientes(transaccaoDeTenant, cofre) : undefined;
 
+/** A preparação das encomendas (KAM-406), só com a flag. */
+const preparacao = preparacaoLigada(process.env) ? operacoesDaPreparacao(transaccaoDeTenant) : undefined;
+
 const hostname = process.env.HOST?.trim() || "127.0.0.1";
 const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, log }).fetch,
     hostname,
     port: listenPort,
   },
