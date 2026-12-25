@@ -25,6 +25,10 @@ class TestGuiao(unittest.TestCase):
             with self.assertRaises(aplicar.Recusado):
                 expirados_juntos.guiao("staging", ["k"], base.CONFIGURACAO)
 
+    def test_so_se_deixam_sair_os_avisos_a_pedido(self) -> None:
+        self.assertIn("\nDEIXAR_SAIR = False\n", expirados_juntos.guiao("staging", ["k"], base.CONFIGURACAO))
+        self.assertIn("\nDEIXAR_SAIR = True\n", expirados_juntos.guiao("staging", ["k"], base.CONFIGURACAO, True))
+
     def test_so_staging(self) -> None:
         with self.assertRaises(aplicar.Recusado):
             expirados_juntos.comando(mock.Mock(), mock.Mock(ambiente="prod", ssh="x", chave="y"), transporte=["nada"])
