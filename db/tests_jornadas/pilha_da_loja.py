@@ -207,8 +207,16 @@ class PilhaDaLoja(Pilha):
         finally:
             migrador.close()
 
+    def _chamar_o_com(self) -> loja.Chamar:
+        return loja.chamar_com(self.ambiente["KAMBA_SECRET_COM_INTERNAL_TOKEN"], f"http://127.0.0.1:{self.porta_do_com}")
+
+    def repor_o_stock(self) -> None:
+        """O que o `loja_staging` faz a cada instalacao. As compras de todos os guioes nao cabem nas 20 unidades."""
+        with loja.ligacoes() as como:
+            loja.semear_catalogo(como, self._chamar_o_com())
+
     def _semear_o_catalogo(self) -> None:
-        chamar = loja.chamar_com(self.ambiente["KAMBA_SECRET_COM_INTERNAL_TOKEN"], f"http://127.0.0.1:{self.porta_do_com}")
+        chamar = self._chamar_o_com()
         with loja.ligacoes() as como:
             for sku, nome, preco in loja.OFERTAS:
                 loja._ok(chamar, "/internal/upsert-product-draft", {
