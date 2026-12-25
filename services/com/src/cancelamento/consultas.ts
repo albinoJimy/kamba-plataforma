@@ -1,6 +1,6 @@
 /** O SQL do cancelamento (KAM-399). O `$1` é sempre o tenant, e cada `$n` aparece uma só vez. */
 
-import { contactoVigente } from "../orders/consultas.ts";
+import { contactoVigente, entregaDaEncomenda } from "../orders/consultas.ts";
 
 /**
  * A encomenda e a última cobrança dela, com a encomenda trancada: o pagamento que chegue a meio
@@ -10,6 +10,7 @@ export const SQL_ENCOMENDA_A_CANCELAR = `
   SELECT o.id, o.numero_publico, o.estado, o.version, o.total_minor, o.currency,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = o.tenant_id AND p.order_id = o.id) AS preparacao,
+         ${entregaDaEncomenda("o")} AS entrega_estado,
          c.estado AS cobranca_estado,
          (SELECT s.recebido_minor > 0 FROM platform.cobranca_situacao(c.id) s) AS cobranca_com_recebido
     FROM platform.orders_mirror o

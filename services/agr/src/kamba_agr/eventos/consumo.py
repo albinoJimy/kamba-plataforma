@@ -807,6 +807,7 @@ class ConsumidorDeEventos:
         return (
             handlers.e_de_referencia(tipo)
             or handlers.e_da_preparacao(tipo)
+            or tipo == handlers.TIPO_DA_ENTREGA
             or (self._meios and tipo in handlers.TIPOS_DO_PAGAMENTO)
             or ((self._revisao or self._incompletos) and tipo in handlers.TIPOS_A_REFAZER)
             or (self._incompletos and tipo in handlers.TIPOS_POR_CONCLUIR)

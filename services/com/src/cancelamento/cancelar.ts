@@ -13,6 +13,9 @@
  * Quem já disse que pagou (`pendente_confirmacao`), ou de quem a loja já recebeu uma parte, não
  * cancela sozinho: há dinheiro a caminho, e o *ledger* não anula essa cobrança. Fala com a loja.
  *
+ * Uma que saiu para entrega, ou que já se entregou, também não, mesmo por pagar (KAM-408): o estado
+ * da encomenda não o diz em dinheiro na entrega, e o estafeta está a caminho.
+ *
  * A primeira tranca é a da cobrança, a mesma da emissão e da mudança de meio: sem ela, uma
  * cobrança que estivesse a nascer ficava por pagar numa encomenda cancelada.
  */
@@ -62,12 +65,20 @@ const RECUSA_POR_ESTADO: Readonly<Partial<Record<OrderState, RecusaDoCancelament
   expirada: "expirada",
 };
 
+/** A entrega prende a encomenda, qualquer que seja o estado dela (KAM-408). */
+const RECUSA_POR_ENTREGA: Readonly<Record<string, RecusaDoCancelamento>> = {
+  em_transito: "em_entrega",
+  entregue: "entregue",
+};
+
 /** O que a leitura diz antes de se pedir nada. Quem decide é o `cancelar`, com a encomenda trancada. */
 export function quemCancela(encomenda: {
   readonly estado: string;
   readonly cancelamentoPedido?: string | undefined;
+  readonly entregaEstado?: string | undefined;
   readonly pagamento?: { readonly situacao: string; readonly recebidoMinor: bigint } | undefined;
 }): QuemCancela | null {
+  if (RECUSA_POR_ENTREGA[encomenda.entregaEstado ?? ""] !== undefined) return null;
   if (encomenda.estado === "paga") return encomenda.cancelamentoPedido === undefined ? "loja" : "pedido";
   if (!POR_PAGAR.includes(encomenda.estado)) return null;
   const { pagamento } = encomenda;
@@ -99,6 +110,8 @@ export async function cancelar(e: Encomendas, orderId: string, contactId: string
   const recusar = (motivo: RecusaDoCancelamento): RespostaDoCancelamento => ({ feito: false, motivo, ...dela });
   const estado = String(linha["estado"]) as OrderState;
 
+  const presa = RECUSA_POR_ENTREGA[String(linha["entrega_estado"])];
+  if (presa !== undefined && (estado === "paga" || POR_PAGAR.includes(estado))) return recusar(presa);
   if (POR_PAGAR.includes(estado)) {
     if (linha["cobranca_estado"] === "pendente_confirmacao") return recusar("em_verificacao");
     if (linha["cobranca_com_recebido"] === true) return recusar("com_recebido");

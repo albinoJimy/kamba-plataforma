@@ -43,6 +43,7 @@ import {
   TIPO_CANCELLED,
   TIPO_CREATED,
   TIPO_DELIVERED,
+  TIPO_DELIVERY_CHANGED,
   TIPO_EXPIRED,
   TIPO_EXCEPTION,
   TIPO_PAID,
@@ -53,6 +54,7 @@ import {
   VERSAO_CANCELLED,
   VERSAO_CREATED,
   VERSAO_DELIVERED,
+  VERSAO_DELIVERY_CHANGED,
   VERSAO_EXCEPTION,
   VERSAO_EXCEPTION_DA_FALTA,
   VERSAO_EXCEPTION_DO_CANCELAMENTO,
@@ -264,6 +266,11 @@ export function payloadDePreparacao(orderId: string, preparacao: string, causa: 
   return { order_id: orderId, preparacao, causa };
 }
 
+/** O `payload` do `order.delivery_changed` (KAM-408). A versão diz a quem o consome se ainda é a última. */
+export function payloadDeEntrega(orderId: string, entrega: string, version: number): Record<string, unknown> {
+  return { order_id: orderId, entrega, entrega_version: version };
+}
+
 /**
  * O payload de `order.refund_resolved` (KAM-404): qual o caso e como acabou.
  *
@@ -325,5 +332,6 @@ export const EMISSOES = {
   artigoEmFalta: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DA_FALTA },
   cancelamento: { tipo: TIPO_EXCEPTION, versao: VERSAO_EXCEPTION_DO_CANCELAMENTO },
   preparacao: { tipo: TIPO_PREPARATION_CHANGED, versao: VERSAO_PREPARATION_CHANGED },
+  entrega: { tipo: TIPO_DELIVERY_CHANGED, versao: VERSAO_DELIVERY_CHANGED },
   meioMudado: { tipo: TIPO_PAYMENT_METHOD_CHANGED, versao: VERSAO_PAYMENT_METHOD_CHANGED },
 } as const;

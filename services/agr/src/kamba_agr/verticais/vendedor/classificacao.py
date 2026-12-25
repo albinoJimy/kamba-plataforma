@@ -18,6 +18,7 @@ from ...llm.erros import ErroDeLlm
 from ...orcamento.regras import referencia_do_aceito
 from ...saida import PREFIXO_DE_MAIS, PREFIXO_DE_REFAZER
 from ...tls.contexto import PREFIXO_DE_CONFIRMACAO
+from ...tls.saida_da_encomenda import escreveu_um_dia
 from ...tls.preparacao import escreveu_uma_saida
 from ...validador.render import PREFIXO_DE_QUANTIDADE, PREFIXO_DE_RESULTADO, sku_cabe_no_id
 from .apoio import (
@@ -337,7 +338,10 @@ def classify(deps: Dependencias):
         texto = texto_do_turno
         if aberta is not None and escreveu_um_meio(deps, estado, aberta, texto):
             return _repetir(estado, aberta.opcoes, "ambigua")
-        if aberta is not None and escreveu_uma_saida((o.id for o in aberta.opcoes), frase_limpa(texto)):
+        if aberta is not None and any(
+            escreveu([o.id for o in aberta.opcoes], frase_limpa(texto))
+            for escreveu in (escreveu_uma_saida, escreveu_um_dia)
+        ):
             return _repetir(estado, aberta.opcoes, "ambigua")
         achadas = opcoes_que_o_texto_escolhe(deps, estado, texto, aberta)
         if achadas:

@@ -274,6 +274,20 @@ class PayloadOrderDeliveredV2(TypedDict):
     entrega_confirmada_por: str
 
 
+class PayloadOrderDeliveryChanged(TypedDict):
+    """Payload de `order.delivery_changed` v1."""
+    order_id: str
+    entrega: str
+    entrega_version: int
+
+
+class PayloadOrderDeliveryChangedV2(TypedDict):
+    """Payload de `order.delivery_changed` v2."""
+    order_id: str
+    entrega: str
+    entrega_version: int
+
+
 class PayloadOrderException(TypedDict):
     """Payload de `order.exception` v1."""
     order_id: str
@@ -1020,6 +1034,19 @@ CATALOGO: dict[str, dict[str, object]] = {
             2: {
                 "obrigatorios": ['entrega_confirmada_por', 'order_id'],
                 "permitidos": ['entrega_confirmada_por', 'order_id'],
+            },
+        },
+    },
+    "order.delivery_changed": {
+        "versoes": [1, 2],
+        "formas": {
+            1: {
+                "obrigatorios": ['entrega', 'entrega_version', 'order_id'],
+                "permitidos": ['entrega', 'entrega_version', 'order_id'],
+            },
+            2: {
+                "obrigatorios": ['entrega', 'entrega_version', 'order_id'],
+                "permitidos": ['entrega', 'entrega_version', 'order_id'],
             },
         },
     },

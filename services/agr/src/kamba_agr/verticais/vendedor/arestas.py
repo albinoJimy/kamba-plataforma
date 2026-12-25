@@ -162,7 +162,11 @@ from ...esqueleto import TipoDeNo, derivar_arestas
 #: aviso `PEDIDO_POR_CANCELAR` e os toques `desistir:`, `desistir:sim:` e `desistir:nao:`, que tomam a
 #: saida `pay`, e o «sim» escrito que responde a pergunta (KAM-399). So saem com a
 #: `COM_CANCELAMENTO` do COM. Um *checkpoint* de antes le-se igual. Sem nos nem arestas novos.
-VERSAO_DO_GRAFO: Final = "1.21.0"
+#: **1.22.0:** a entrega que falhou acrescenta o toque `dia:{numero}:{dia}:{periodo}`, que toma a
+#: saida `pay`, e a consulta de uma encomenda diz a entrega dela, a parte do pagamento (KAM-408). So
+#: ha entrega com a `COM_SAIDA_E_ENTREGA` do COM. Um *checkpoint* de antes le-se igual. Sem nos nem
+#: arestas novos.
+VERSAO_DO_GRAFO: Final = "1.22.0"
 
 #: Os **vinte e seis** nos, pela ordem do §7.4 e depois pela dos dois tickets
 #: que a estenderam. O §7.4 fixa **vinte e um** e continua a fixa-los; os outros

@@ -19,6 +19,17 @@ import type { Actor, Resposta } from "./comercio.ts";
 import { FORMA_DA_CHAVE, type Deduplicacao, type Guardada } from "./idempotencia.ts";
 import { lerAte } from "./importacao.ts";
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
+import {
+  type AccaoDaEntrega,
+  blocoDaEntrega,
+  blocoDaSaida,
+  type EntregaDaEncomenda,
+  jaSaiu,
+  lembreteDasEntregas,
+  lerAccaoDaEntrega,
+  saidaLigada,
+  TEXTOS_DAS_RECUSAS_DA_ENTREGA,
+} from "./saida.ts";
 import { AVISO_POR_DAR, cabecalhos, diaEmLuanda, escapar, horaEmLuanda, kz, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 
 export interface LinhaAPreparar {
@@ -46,6 +57,8 @@ export interface EncomendaAPreparar {
     readonly prazoAt: string;
     readonly atrasada: boolean;
   } | null;
+  /** `null` enquanto não saiu nem se levantou (KAM-408). Ver o `./saida.ts`. */
+  readonly entrega?: EntregaDaEncomenda | null;
   /** `false` quando já não se prepara: há uma diferença por devolver, ou parou a meio. */
   readonly prepara: boolean;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
@@ -78,7 +91,11 @@ export type Accao =
   | { readonly tipo: "falta"; readonly orderId: string; readonly linhas: readonly { readonly sku: string; readonly qty: number }[] }
   | { readonly tipo: "resolvida"; readonly faltaId: string }
   | { readonly tipo: "devolvida"; readonly orderId: string; readonly valorMinor: bigint }
-  | { readonly tipo: "reembolso"; readonly orderId: string; readonly version: number };
+  | { readonly tipo: "reembolso"; readonly orderId: string; readonly version: number; readonly porque: PorqueDoReembolso }
+  | AccaoDaEntrega;
+
+/** A `causa` da transição, no registo da encomenda: de onde nasceu o reembolso. */
+export type PorqueDoReembolso = "artigo_em_falta" | "entrega_falhada";
 
 /** O que a página pede ao COM. O tenant é o da sessão, como no `Comercio`. */
 export interface PreparacaoDoPainel {
@@ -99,7 +116,7 @@ export const NOMES_DA_PREPARACAO: Readonly<Record<string, string>> = {
   pronta: "Pronta",
 };
 
-/** Porque uma acção não se fez. As chaves são as do COM, que o ensaio confronta. */
+/** Porque uma acção da preparação não se fez. As chaves são as do COM, que o ensaio confronta. */
 export const TEXTOS_DAS_RECUSAS: Readonly<Record<string, string>> = {
   encomenda_nao_prepara: "Esta encomenda já não se prepara. Recarregue a página para ver como ficou.",
   passo_errado: "A encomenda já não está nesse ponto. Recarregue a página.",
@@ -236,7 +253,7 @@ function blocoDaDiferenca(e: EncomendaAPreparar): string {
 
 /** O que a loja tem de saber quando uma encomenda que já preparava deixa de se preparar. */
 function blocoDaParada(e: EncomendaAPreparar): string {
-  if (e.prepara || e.preparacao === null || e.porDevolverMinor > 0n) return "";
+  if (e.prepara || jaSaiu(e) || e.preparacao === null || e.porDevolverMinor > 0n) return "";
   const razao = PARADAS[e.estado];
   return razao === undefined
     ? `<p class="aviso">Pare de preparar. ${MUDOU_DE_MEIO}</p>`
@@ -245,7 +262,9 @@ function blocoDaParada(e: EncomendaAPreparar): string {
 
 function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
   const { preparacao: p } = e;
-  const pagamento = !e.prepara ? "" : e.estado === "paga" ? "Paga" : "Por pagar, em dinheiro";
+  const saiu = jaSaiu(e);
+  const porPagar = e.estado === "aguarda_pagamento" || e.estado === "pendente_confirmacao";
+  const pagamento = !e.prepara && !saiu ? "" : porPagar ? "Por pagar, em dinheiro" : "Paga";
   const estado = p === null ? "Por começar" : (NOMES_DA_PREPARACAO[p.estado] ?? p.estado);
   const prazo =
     p === null || p.estado === "pronta" || !e.prepara
@@ -255,14 +274,17 @@ function cartao(e: EncomendaAPreparar, conferencia: boolean): string {
         : `<p>Preparar até ${quando(p.prazoAt)}.</p>`;
   const linhas = e.linhas.map((l) => `<li>${l.qty} × ${escapar(l.nome)}</li>`).join("");
   const semEle = e.semEle.length === 0 ? "" : `<p>Segue sem: ${escapar(linhasEmTexto(e.semEle))}.</p>`;
+  const passo = saiu ? "" : `Preparação: <strong>${escapar(estado)}</strong><br>`;
+  const daSaida = saidaLigada() ? blocoDaEntrega(e) + blocoDaSaida(e) : "";
   return `<div class="cartao"><h3>Encomenda <a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}">${escapar(e.numeroPublico)}</a></h3>
-<p>Preparação: <strong>${escapar(estado)}</strong>${pagamento === "" ? "" : `<br>Pagamento: <strong>${pagamento}</strong>`}<br>${e.entregaModo === "entrega" ? "Para entregar" : "Para levantar na loja"}, pedida a ${quando(e.criadoAt)}</p>
-${e.clientePorAvisar ? AVISO_POR_DAR : ""}${e.cancelamentoPedido === true ? CANCELAMENTO_POR_DECIDIR : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
+<p>${passo}${pagamento === "" ? "" : `Pagamento: <strong>${pagamento}</strong><br>`}${e.entregaModo === "entrega" ? "Para entregar" : "Para levantar na loja"}, pedida a ${quando(e.criadoAt)}</p>
+${e.clientePorAvisar ? AVISO_POR_DAR : ""}${e.cancelamentoPedido === true ? CANCELAMENTO_POR_DECIDIR : ""}<ul>${linhas}</ul>${semEle}${prazo}${blocoDaParada(e)}${blocoDaFalta(e)}${blocoDaDiferenca(e)}${daSaida}${passos(e, conferencia)}${formularioDaFalta(e)}</div>`;
 }
 
 export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string {
-  const prontas = l.encomendas.filter((e) => e.prepara && e.preparacao?.estado === "pronta" && e.porDevolverMinor <= 0n);
-  const abertas = l.encomendas.filter((e) => !prontas.includes(e));
+  const saidas = l.encomendas.filter(jaSaiu);
+  const prontas = l.encomendas.filter((e) => e.prepara && !saidas.includes(e) && e.preparacao?.estado === "pronta" && e.porDevolverMinor <= 0n);
+  const abertas = l.encomendas.filter((e) => !prontas.includes(e) && !saidas.includes(e));
   const atrasadas = abertas.filter((e) => e.preparacao?.atrasada === true).length;
   const lembrete =
     atrasadas === 0
@@ -272,8 +294,9 @@ export function paginaDaPreparacao(nonce: string, l: ListaDePreparacoes): string
   return moldura(
     nonce,
     "Preparação",
-    `${lembrete}<p>Uma encomenda paga entra aqui sozinha. Uma que se paga em dinheiro começa quando carregar em «Começar a preparar». Uma paga há mais de duas semanas e por começar não aparece.</p>
+    `${lembrete}${lembreteDasEntregas(saidas)}<p>Uma encomenda paga entra aqui sozinha. Uma que se paga em dinheiro começa quando carregar em «Começar a preparar». Uma paga há mais de duas semanas e por começar não aparece.</p>
 <h2>Por preparar</h2>${l.haMais ? `<p>Mostram-se ${l.encomendas.length} encomendas, das por preparar às prontas. As outras aparecem à medida que estas saem.</p>` : ""}${abertas.length === 0 ? "<p>Não há encomendas por preparar.</p>" : cartoes(abertas)}
+${saidas.length === 0 ? "" : `<h2>Entregas</h2>${cartoes(saidas)}`}
 ${prontas.length === 0 ? "" : `<h2>Prontas</h2>${cartoes(prontas)}`}`,
     `<script nonce="${escapar(nonce)}">${GUIAO_DA_PREPARACAO}</script>`,
   );
@@ -291,7 +314,11 @@ export function lerAccao(corpo: unknown): Accao | null {
     case "passo":
       return version === null || !(texto("para") in NOMES_DA_PREPARACAO) ? null : { tipo: "passo", orderId, para: texto("para"), version };
     case "reembolso":
-      return version === null ? null : { tipo: "reembolso", orderId, version };
+      return version === null
+        ? null
+        : { tipo: "reembolso", orderId, version, porque: texto("porque") === "entrega_falhada" ? "entrega_falhada" : "artigo_em_falta" };
+    case "entrega":
+      return lerAccaoDaEntrega(orderId, version, texto);
     case "resolvida":
       return { tipo: "resolvida", faltaId: texto("falta") };
     case "devolvida":
@@ -316,7 +343,7 @@ function guardada(r: Resposta<Feito>): Guardada {
   if (r.tipo === "ok") {
     return r.valor.feito
       ? { estado: 200, corpo: {} }
-      : recusar(409, "recusado", TEXTOS_DAS_RECUSAS[r.valor.motivo] ?? r.valor.motivo);
+      : recusar(409, "recusado", TEXTOS_DAS_RECUSAS[r.valor.motivo] ?? TEXTOS_DAS_RECUSAS_DA_ENTREGA[r.valor.motivo] ?? r.valor.motivo);
   }
   if (r.erro === "NOT_FOUND" || r.erro === "VALIDATION_ERROR") return recusar(409, "recusado", ERROS.mudou);
   return recusar(503, "indisponivel", ERROS.indisponivel);

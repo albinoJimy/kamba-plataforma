@@ -148,7 +148,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As quarenta e seis rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As quarenta e sete rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -190,6 +190,9 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * Sem a `COM_FICHA_DO_PRODUTO` respondem 501.
  * **E as duas do cancelamento** (KAM-399): o cliente que cancela, e a loja que responde ao pedido de
  * uma encomenda paga (`../cancelamento/index.ts`). Sem a `COM_CANCELAMENTO` respondem 501.
+ * **E a do novo dia de uma entrega** (KAM-408): o cliente que escolhe quando a loja volta a tentar
+ * (`../saida/index.ts`). Sem a `COM_SAIDA_E_ENTREGA` responde 501, e a `/internal/transition`
+ * também, quando o corpo traz `entrega`.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -244,6 +247,7 @@ export const ROTAS = [
   "/internal/save-product-details",
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
+  "/internal/reschedule-delivery",
 ] as const;
 
 /**
@@ -500,6 +504,7 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/save-product-details": catalogo.gravarFicha,
   "/internal/cancel-order": cancelamento.cancelar,
   "/internal/resolve-cancellation": cancelamento.decidir,
+  "/internal/reschedule-delivery": encomendas.reagendarEntrega,
 };
 
 /**

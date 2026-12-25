@@ -113,6 +113,7 @@ SQL_ABRIR_CRIACAO = exigir("SQL_ABRIR_CRIACAO")
 SQL_DESFAZER_CRIACAO = exigir("SQL_DESFAZER_CRIACAO")
 SQL_FECHAR_CRIACAO = exigir("SQL_FECHAR_CRIACAO")
 SQL_TRANCAR_ENCOMENDA = exigir("SQL_TRANCAR_ENCOMENDA")
+SQL_LIGAR_ENTREGA = exigir("SQL_LIGAR_ENTREGA")
 
 # As doze das reservas de stock (KAM-045), do modulo `reservations`. Corridas em
 # `test_reservas.py`, `test_expiracao.py` e `test_idempotencia_de_reservas.py`.
@@ -184,4 +185,5 @@ EXERCITADAS = (
     "SQL_DESFAZER_CRIACAO",
     "SQL_FECHAR_CRIACAO",
     "SQL_TRANCAR_ENCOMENDA",
+    "SQL_LIGAR_ENTREGA",
 )

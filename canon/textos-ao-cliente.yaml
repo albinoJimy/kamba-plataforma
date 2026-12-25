@@ -1599,6 +1599,116 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DA_DECISAO.cancelamento_recusado"
 
+  # KAM-408: a saída e a entrega. ***Proposta* ao fundador**, por aprovar antes de ligar a
+  # `COM_SAIDA_E_ENTREGA` em producao.
+  - id: entrega_a_caminho
+    texto: "O seu pedido está a caminho."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.a_caminho"
+
+  - id: entrega_paga_ao_receber
+    texto: "O pagamento faz-se em numerário, quando o receber."
+    accao_seguinte: "pagar em numerário ao receber"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.paga_ao_receber"
+
+  - id: entrega_entregue
+    texto: "O seu pedido foi entregue. Se alguma coisa não estiver certa, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.entregue"
+
+  - id: entrega_levantado
+    texto: "O seu pedido foi levantado na loja. Se alguma coisa não estiver certa, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.levantado"
+
+  - id: entrega_falhou
+    texto: "A loja não conseguiu entregar o seu pedido."
+    parte_de: entrega_que_dia
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.falhou"
+
+  - id: entrega_cliente_ausente
+    texto: "A loja foi entregar o seu pedido e não encontrou ninguém."
+    parte_de: entrega_que_dia
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.cliente_ausente"
+
+  - id: entrega_morada_nao_encontrada
+    texto: "A loja foi entregar o seu pedido e não encontrou a morada."
+    parte_de: entrega_que_dia
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.morada_nao_encontrada"
+
+  - id: entrega_cliente_recusou
+    texto: "A loja foi entregar o seu pedido e a entrega não foi aceite."
+    parte_de: entrega_que_dia
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.cliente_recusou"
+
+  - id: entrega_que_dia
+    texto: "Quando quer que a loja volte a tentar?"
+    accao_seguinte: "escolher um dia na lista da mesma mensagem, ou «Outra altura»"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.que_dia"
+
+  - id: entrega_passa_ao_colega
+    texto: "Vou passar a conversa a um colega da loja, que combina consigo o que fazer."
+    accao_seguinte: "esperar pelo colega, nesta conversa"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.passa_ao_colega"
+
+  - id: entrega_fale_com_o_colega
+    texto: "Para combinar o que fazer, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.fale_com_o_colega"
+
+  - id: entrega_combinado
+    texto: "Fica combinado. A loja volta a tentar a entrega neste dia:"
+    parte_de: entrega_para_mudar
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.combinado"
+
+  - id: entrega_ja_combinado
+    texto: "Já tinha escolhido outro dia, e é esse que vale:"
+    parte_de: entrega_para_mudar
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.ja_combinado"
+
+  - id: entrega_por_entregar_outra_vez
+    texto: "A loja volta a tentar a entrega neste dia:"
+    parte_de: entrega_para_mudar
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.por_entregar_outra_vez"
+
+  - id: entrega_para_mudar
+    texto: "Para o mudar, fale com um colega da loja."
+    accao_seguinte: "falar com um colega da loja"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.para_mudar"
+
+  - id: entrega_dia_indisponivel
+    texto: "Esse dia já não está disponível para a entrega. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.dia_indisponivel"
+
+  - id: entrega_ja_nao_se_muda
+    texto: "Já não consigo mudar o dia desta entrega por aqui. Prefere falar com um colega da loja?"
+    accao_seguinte: "falar com um colega, no botão da mesma mensagem"
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.ja_nao_se_muda"
+
+  - id: entrega_falta_confirmar
+    texto: "Falta a loja confirmar o pagamento."
+    accao_seguinte: null
+    copias:
+      - "services/agr/src/kamba_agr/tls/saida_da_encomenda.py#TEXTOS_DA_ENTREGA_FEITA.falta_confirmar"
+
 # Constantes MSG_* ou TEXTO_* que nao sao uma mensagem ao cliente.
 fora_do_registo:
   - copia: "libs/py-core/src/kamba_core/direitos/contrato.py#TEXTO_DA_OPOSICAO"

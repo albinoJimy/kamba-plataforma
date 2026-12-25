@@ -59,6 +59,7 @@ CONSUMIDORES = (
     "consumidor:agr_vendedor:order.cancelled@1",
     "consumidor:agr_vendedor:payment.reference_failed@3",
     "consumidor:agr_vendedor:order.preparation_changed@1",
+    "consumidor:agr_vendedor:order.delivery_changed@1",
     "consumidor:agr_vendedor:order.exception@4",
     "consumidor:agr_vendedor:conversation.mode_changed@3",
     "consumidor:agr_vendedor:conversation.notice_held@1",

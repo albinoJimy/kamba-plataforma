@@ -893,6 +893,12 @@ class TestConvencoes(ComBase):
                 # plataforma. A razao esta escrita na revisao `0030`.
                 # KAM-399: o pedido de cancelar uma encomenda paga.
                 ("order_cancel_requests", "id", "uuid", "gen_random_uuid()"),
+                # KAM-408: a entrega e o registo dela.
+                ("order_deliveries", "order_id", "uuid", None),
+                ("order_deliveries", "tenant_id", "uuid", None),
+                ("order_delivery_log", "order_id", "uuid", None),
+                ("order_delivery_log", "tenant_id", "uuid", None),
+                ("order_delivery_log", "version", "integer", None),
                 ("order_intents", "intent_key", "text", None),
                 ("order_intents", "tenant_id", "uuid", None),
                 # KAM-406: a preparacao, o registo dela e o artigo em falta.
@@ -1697,6 +1703,8 @@ class TestConvencoes(ComBase):
              # KAM-399 (revisao do cancelamento da encomenda). Pelo `order_cancel_requests_order_idx`.
              # **Com** FK.
              "order_cancel_requests",
+             # KAM-408 (revisao da saida e da entrega). Pela chave primaria das duas. **Com** FK.
+             "order_deliveries", "order_delivery_log",
              # KAM-395 (revisao das moradas de entrega). Pelo indice parcial
              # `delivery_addresses_por_usar_uq (tenant_id, contact_id)`. **Com** FK.
              "delivery_addresses",
@@ -2503,7 +2511,10 @@ class TestConvencoes(ComBase):
         #
         # **167** desde a revisao do cancelamento da encomenda (KAM-399): a
         # `order_cancel_requests_tenant_fk` e a composta `order_cancel_requests_order_fk`.
-        self.assertEqual(len(linhas), 167)
+        #
+        # **171** desde a revisao da saida e da entrega (KAM-408): a `order_deliveries_tenant_fk`, a
+        # `order_delivery_log_tenant_fk` e as duas compostas para a preparacao e para a encomenda.
+        self.assertEqual(len(linhas), 171)
         for nome, alvo in linhas:
             with self.subTest(fk=nome):
                 self.assertTrue(alvo.startswith("platform."), alvo)

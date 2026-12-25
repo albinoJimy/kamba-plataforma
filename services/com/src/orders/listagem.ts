@@ -255,6 +255,7 @@ export function comoVista(
     ...(linha["contacto_antes_de_paga"] === true ? { contactoAntesDePaga: true as const } : {}),
     ...(linha["cobranca_vencida"] === true ? { cobrancaVencida: true as const } : {}),
     ...((linha["preparacao"] ?? null) === null ? {} : { preparacao: String(linha["preparacao"]) }),
+    ...((linha["entrega_estado"] ?? null) === null ? {} : { entregaEstado: String(linha["entrega_estado"]) }),
     ...(linha["cliente_por_avisar"] === true ? { clientePorAvisar: true as const } : {}),
     ...((linha["cancelamento_pedido"] ?? null) === null ? {} : { cancelamentoPedido: String(linha["cancelamento_pedido"]) }),
     ...(BigInt(String(linha["devolvido_minor"] ?? 0)) === 0n ? {} : { devolvidoMinor: BigInt(String(linha["devolvido_minor"])) }),

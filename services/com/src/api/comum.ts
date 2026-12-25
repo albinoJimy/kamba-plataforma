@@ -22,6 +22,7 @@ import type { OperacoesDaFicha } from "../produtos/index.ts";
 import type { OperacoesDoCom } from "../adapters/registo_proprio/index.ts";
 import type { OperacoesDoCancelamento } from "../cancelamento/index.ts";
 import type { OperacoesDaPreparacao } from "../preparacao/index.ts";
+import type { OperacoesDaSaida } from "../saida/index.ts";
 import type { OperacoesDasMoradas, RecusaDaMorada } from "../moradas/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
 
@@ -51,6 +52,8 @@ export interface DependenciasDaApi {
   readonly clientes?: OperacoesDosClientes | undefined;
   /** KAM-406: a preparação das encomendas. Ausente com a flag desligada, e as três rotas dão 501. */
   readonly preparacao?: OperacoesDaPreparacao | undefined;
+  /** KAM-408: a saída e a entrega. Ausente com a flag desligada, e a rota do novo dia dá 501. */
+  readonly saida?: OperacoesDaSaida | undefined;
   /** O cancelamento de uma encomenda (KAM-399). Ausente, as duas rotas dele respondem 501. */
   readonly cancelamento?: OperacoesDoCancelamento | undefined;
   /** KAM-395: a morada de uma entrega. Ausente com a flag desligada, e a rota dá 501. */

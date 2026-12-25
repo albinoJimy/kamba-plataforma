@@ -92,6 +92,12 @@ import {
 } from "../reservations/reserve.ts";
 import { comecar, SQL_ABRIR_PREPARACAO, SQL_DESFAZER_PREPARACAO, SQL_FECHAR_PREPARACAO } from "../preparacao/index.ts";
 import { idsDoRegisto, repoBase } from "../repo-base/index.ts";
+import {
+  acompanharPagamento,
+  SQL_ABRIR_ACOMPANHAMENTO,
+  SQL_DESFAZER_ACOMPANHAMENTO,
+  SQL_FECHAR_ACOMPANHAMENTO,
+} from "../saida/index.ts";
 
 /**
  * O `motivo` do `payment.failed` quando o valor não bate (critério 6).
@@ -219,6 +225,10 @@ export interface DependenciasDoPagamento {
   readonly preparar?: boolean;
   /** A preparação não começou, e o pagamento seguiu sem ela. */
   readonly preparacaoFalhou?: () => void;
+  /** KAM-408: uma encomenda paga com a entrega já em curso passa a `em_entrega` ou a `entregue`. */
+  readonly acompanharEntrega?: boolean;
+  /** A encomenda ficou paga e não acompanhou a entrega: a loja fecha-a no painel. */
+  readonly acompanhamentoFalhou?: () => void;
 }
 
 /** `tipo` é um dos dois eventos que pagam? */
@@ -465,6 +475,18 @@ export function efeitoDePagamento(deps: DependenciasDoPagamento): Efeito {
       } catch {
         await bd.query(SQL_DESFAZER_PREPARACAO);
         deps.preparacaoFalhou?.();
+      }
+    }
+
+    // KAM-408: o dinheiro à porta. A mesma regra: uma avaria aqui deixa a encomenda paga.
+    if (deps.acompanharEntrega === true) {
+      await bd.query(SQL_ABRIR_ACOMPANHAMENTO);
+      try {
+        await acompanharPagamento(e, orderId, resultado.estado.version);
+        await bd.query(SQL_FECHAR_ACOMPANHAMENTO);
+      } catch {
+        await bd.query(SQL_DESFAZER_ACOMPANHAMENTO);
+        deps.acompanhamentoFalhou?.();
       }
     }
 

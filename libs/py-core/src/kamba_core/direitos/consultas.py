@@ -235,7 +235,7 @@ SQL_EXPORTAR_CONVERSAS = f"""
 #: A preparacao e os artigos em falta vao dentro da encomenda (KAM-406): o que
 #: faltou e o que o titular escolheu fazer sao dados dele, e as duas tabelas so
 #: chegam ao contacto pela encomenda. Quem da loja deu cada passo nao vai. O mesmo
-#: para os pedidos de cancelar uma encomenda paga (KAM-399).
+#: para os pedidos de cancelar uma encomenda paga (KAM-399) e para a entrega (KAM-408).
 SQL_EXPORTAR_ENCOMENDAS = f"""
   SELECT id, numero_publico, estado, total_minor, currency, lines_snapshot,
          entrega_modo, entrega_zona_nome, entrega_minor,
@@ -257,7 +257,14 @@ SQL_EXPORTAR_ENCOMENDAS = f"""
                    'decidido_at', r.decidido_at) ORDER BY r.pedido_at, r.id)
             FROM platform.order_cancel_requests r
            WHERE r.tenant_id = orders_mirror.tenant_id
-             AND r.order_id = orders_mirror.id) AS pedidos_de_cancelamento
+             AND r.order_id = orders_mirror.id) AS pedidos_de_cancelamento,
+         (SELECT jsonb_agg(jsonb_build_object(
+                   'estado', e.para, 'motivo_falha', e.motivo_falha,
+                   'recebido_por', e.recebido_por, 'nova_data', e.nova_data,
+                   'novo_periodo', e.novo_periodo, 'criado_at', e.criado_at) ORDER BY e.version)
+            FROM platform.order_delivery_log e
+           WHERE e.tenant_id = orders_mirror.tenant_id
+             AND e.order_id = orders_mirror.id) AS entregas
     FROM platform.orders_mirror
    WHERE {PREDICADO_DO_CONTACTO}
    ORDER BY criado_at, id

@@ -449,6 +449,10 @@ REV_PREPARACAO = _revisao_por_glob("*_preparacao_da_encomenda.py")
 #: KAM-399: o cancelamento de uma encomenda pelo cliente.
 REV_CANCELAMENTO = _revisao_por_glob("*_cancelamento_da_encomenda.py")
 CANCELAMENTO_NO_COM = "services/com/src/cancelamento"
+#: KAM-408: a saida e a entrega.
+REV_SAIDA = _revisao_por_glob("*_saida_e_entrega.py")
+SAIDA_NO_COM = "services/com/src/saida"
+SAIDA_NO_AGR = "services/agr/src/kamba_agr/tls/saida_da_encomenda.py"
 CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encomenda.py"
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 PREPARACAO = "services/com/src/preparacao"
@@ -6138,8 +6142,8 @@ MUTACOES = [
      'com_ele.search(_limpo(o.rotulo))',
      AGR_UNIT),
     ('KAM-409: a quem diz que pagou volta a oferecer-se pagar', AG_VEN_ENCOMENDAS,
-     'por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado and not na_loja\n',
-     'por_pagar = encomenda.estado == POR_PAGAR and not terminado and not na_loja\n',
+     'por_pagar = encomenda.estado == POR_PAGAR and not (pagou or terminado or na_loja or entregue)\n',
+     'por_pagar = encomenda.estado == POR_PAGAR and not (terminado or na_loja or entregue)\n',
      AGR_UNIT),
     # «O prazo ja passou» sobre um pedido em numerario que continua aberto.
     ('KAM-471: o numerario volta a ter prazo', AG_EVT_HANDLERS,
@@ -10177,6 +10181,73 @@ export const MOVER_MORADAS =""",
      "if conversa is not None and conversa.janela_fechada:",
      "if conversa is None:",
      AGR_UNIT),
+    # ------------------------------ KAM-408 (a saida e a entrega)
+    #
+    # `test_por_pagar_so_sai_em_numerario_na_entrega`.
+    ("saida: por pagar sai em qualquer meio", REV_SAIDA,
+     "AND coalesce(v_meio = 'numerario_entrega', false) AND v_modo = 'entrega';",
+     "AND v_modo = 'entrega';",
+     "tests"),
+    # `test_a_cobranca_nao_expira_enquanto_a_entrega_esta_em_curso`.
+    ("saida: a cobranca expira com o estafeta a caminho", REV_SAIDA,
+     "            IF platform.entrega_em_curso(NEW.tenant_id, NEW.order_id) THEN",
+     "            IF false THEN",
+     "tests"),
+    # `test_a_caminho_a_encomenda_nao_se_cancela_nao_expira_nem_muda_de_meio`.
+    ("saida: a encomenda expira com o estafeta a caminho", REV_SAIDA,
+     "NEW.estado IN ('cancelada', 'expirada') AND NEW.estado <> OLD.estado",
+     "NEW.estado IN ('cancelada') AND NEW.estado <> OLD.estado",
+     "tests"),
+    # `test_uma_falhada_espera_tres_dias_ou_pelo_dia_combinado`.
+    ("saida: o dia combinado nao segura a cobranca", REV_SAIDA,
+     "                    OR d.nova_data >= (now() AT TIME ZONE 'Africa/Luanda')::date))",
+     "                    ))",
+     "tests"),
+    # `test_concorrente_um_cancelamento_pedido_trava_a_saida`.
+    ("saida: sai com um cancelamento por decidir", f"{SAIDA_NO_COM}/marcar.ts",
+     '  if (sai && (o["cancelamento_pedido"] ?? null) !== null) return "cancelamento_pedido";\n',
+     "",
+     "tests_entrada"),
+    # `test_com_a_cobranca_fechada_nao_sai`.
+    ("saida: sai com a cobranca fechada", f"{SAIDA_NO_COM}/marcar.ts",
+     'return sai && !COBRANCA_VIVA.includes(o["cobranca_estado"]) ? "cobranca_fechada" : null;',
+     "return null;",
+     "tests_entrada"),
+    # `test_numerario_sai_por_pagar_e_o_dinheiro_a_porta_fecha_a_venda`.
+    ("saida: o dinheiro a porta nao fecha a encomenda", f"{SAIDA_NO_COM}/marcar.ts",
+     '  if (estado === "falhada") return;\n',
+     '  if (estado !== "em_transito") return;\n',
+     "tests_entrada"),
+    # `test_a_segunda_falha_vai_para_a_loja_que_pode_devolver`.
+    ("saida: a segunda falha volta a oferecer dias", f"{SAIDA_NO_COM}/reagendar.ts",
+     '  Number(entrega["falhas"]) < FALHAS_ATE_AO_COLEGA &&\n',
+     "",
+     "tests_entrada"),
+    # `test_falha_o_cliente_escolhe_o_dia_e_volta_a_sair`.
+    ("saida: um segundo toque diz que mudou o dia", f"{SAIDA_NO_COM}/reagendar.ts",
+     "    return ja.dia === dia && ja.periodo === periodo\n",
+     "    return ja.dia !== \"\"\n",
+     "tests_entrada"),
+    # `test_o_que_a_leitura_ja_nao_confirma_cala_se`.
+    ("saida: um aviso que ja nao vale sai", SAIDA_NO_AGR,
+     "if lida is None or lida.version != version or not",
+     "if lida is None or not",
+     AGR_UNIT),
+    # `test_uma_recusa_ou_uma_avaria_nunca_diz_que_ficou_combinado`.
+    ("saida: uma recusa diz que ficou combinado", SAIDA_NO_AGR,
+     'dizer["combinado" if resposta.motivo is None else "ja_combinado"]',
+     'dizer["combinado"]',
+     AGR_UNIT),
+    # `test_por_escrito_so_um_dia`.
+    ("saida: boa tarde passa a ser um dia", SAIDA_NO_AGR,
+     'r"(?:(?:ola|ok|',
+     'r"(?:(?:boa|ola|ok|',
+     AGR_UNIT),
+    # `test_diz_que_ja_saiu_ou_se_entregou_e_oferece_o_colega`.
+    ("saida: por pagar e a caminho nao se diz que ja saiu", CANCELAR_NO_AGR,
+     'saiu = encomenda.entrega == EM_TRANSITO or encomenda.estado == "em_entrega"',
+     'saiu = encomenda.estado == "em_entrega"',
+     AGR_UNIT),
     # ------------------------------ KAM-399 (cancelar uma encomenda)
     #
     # `test_um_por_decidir_de_cada_vez_e_outro_depois_da_recusa`.
@@ -12064,6 +12135,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_ponto_de_levantamento",
     # KAM-399: idem, para as mutacoes `cancelar a encomenda:` do AGR.
     "test_cancelar_a_encomenda",
+    # KAM-408, pela mesma razao.
+    "test_entrega_da_encomenda",
     "test_avisos_do_cancelamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",

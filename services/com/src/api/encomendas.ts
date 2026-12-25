@@ -11,6 +11,13 @@ import { quemCancela, type QuemCancela } from "../cancelamento/index.ts";
 import { semPonto } from "../levantamento/index.ts";
 import { eMeio } from "../meios/index.ts";
 import { eEstadoDaPreparacao } from "../preparacao/index.ts";
+import {
+  eEstadoDaEntrega,
+  eMotivoDaFalha,
+  ePeriodoDaEntrega,
+  eQuemRecebe,
+  type PassoDaEntrega,
+} from "../saida/index.ts";
 import { eNumeroDeixado } from "../clientes/index.ts";
 import { CORPO_INVALIDO, type DependenciasDaApi, emMinor, type Tratador } from "./comum.ts";
 
@@ -231,11 +238,12 @@ export const listarEncomendas: Tratador = async (ctx, corpo, deps) => {
 };
 
 /**
- * `POST /internal/transition`: muda a encomenda (`para`) **ou** a preparação dela
- * (`preparacao`, KAM-406), e nunca as duas no mesmo pedido. Cada uma tem a sua
- * `expected_version`; a da preparação é `0` enquanto ela não começou.
+ * `POST /internal/transition`: muda a encomenda (`para`), a preparação dela (`preparacao`,
+ * KAM-406) **ou** a entrega (`entrega`, KAM-408), e só uma por pedido. Cada uma tem a sua
+ * `expected_version`; a da preparação e a da entrega são `0` enquanto não começaram.
  */
 export const transitar: Tratador = async (ctx, corpo, deps) => {
+  if (corpo["entrega"] !== undefined) return await transitarEntrega(ctx, corpo, deps);
   if (corpo["preparacao"] !== undefined) return await transitarPreparacao(ctx, corpo, deps);
   const orderId = corpo["order_id"];
   const para = corpo["para"];
@@ -264,6 +272,41 @@ const transitarPreparacao: Tratador = async (ctx, corpo, deps) => {
     return CORPO_INVALIDO;
   }
   return await deps.preparacao.avancar(ctx, orderId, preparacao, version);
+};
+
+/** O motivo é de uma falhada, e quem recebeu é de uma entregue: fora do sítio, o corpo está errado. */
+function passoDaEntrega({ entrega, motivo, recebido_por: recebidoPor }: Record<string, unknown>): PassoDaEntrega | null {
+  if (!eEstadoDaEntrega(entrega)) return null;
+  if (entrega === "falhada") return eMotivoDaFalha(motivo) && recebidoPor === undefined ? { entrega, motivo } : null;
+  if (motivo !== undefined) return null;
+  if (entrega === "entregue") return eQuemRecebe(recebidoPor) ? { entrega, recebidoPor } : null;
+  return recebidoPor === undefined ? { entrega } : null;
+}
+
+const transitarEntrega: Tratador = async (ctx, corpo, deps) => {
+  if (deps.saida === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { order_id: orderId, expected_version: version, para, preparacao } = corpo;
+  const passo = passoDaEntrega(corpo);
+  if (
+    typeof orderId !== "string" ||
+    passo === null ||
+    typeof version !== "number" ||
+    para !== undefined ||
+    preparacao !== undefined
+  ) {
+    return CORPO_INVALIDO;
+  }
+  return await deps.saida.marcar(ctx, orderId, passo, version);
+};
+
+/** `POST /internal/reschedule-delivery`: o cliente escolhe outro dia para uma que falhou (KAM-408). */
+export const reagendarEntrega: Tratador = async (ctx, corpo, deps) => {
+  if (deps.saida === undefined) return { tipo: "erro", erro: "NOT_IMPLEMENTED" };
+  const { order_id: orderId, contact_id: contactId, dia, periodo } = corpo;
+  if (typeof orderId !== "string" || typeof contactId !== "string" || typeof dia !== "string" || !ePeriodoDaEntrega(periodo)) {
+    return CORPO_INVALIDO;
+  }
+  return await deps.saida.reagendar(ctx, orderId, contactId, { dia, periodo });
 };
 
 /** `POST /internal/request-owner-confirmation` */
@@ -300,7 +343,15 @@ export const referenciaDaEncomenda: Tratador = async (ctx, corpo, deps) => {
   // KAM-406: a preparação lê-se à parte. Sem ela começada, a resposta é a de sempre.
   const preparacao = await deps.preparacao.aoCliente(ctx, orderId);
   if (preparacao.tipo !== "ok") return preparacao;
-  return preparacao.valor === null ? referencia : ok({ ...referencia.valor, preparacao: preparacao.valor });
+  if (preparacao.valor === null) return referencia;
+  // KAM-408: e a entrega também. Só há uma com a preparação acabada.
+  const saida = await deps.saida?.aoCliente(ctx, orderId);
+  if (saida !== undefined && saida.tipo !== "ok") return saida;
+  return ok({
+    ...referencia.valor,
+    preparacao: preparacao.valor,
+    ...((saida?.valor ?? null) === null ? {} : { saida: saida?.valor }),
+  });
 };
 
 /** `POST /internal/change-payment-method`: sem `meio`, só lê (KAM-400). */

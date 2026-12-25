@@ -57,6 +57,7 @@ import type {
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
 import type { DecisaoFeita } from "./cancelamento.ts";
 import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
+import { pedidoDaEntrega } from "./saida.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
 /** Os três modos de preço (dicionário §3.3, `preco_tipo`). */
@@ -377,9 +378,6 @@ function comValor<T extends { readonly valorMinor: bigint }>(bruto: Record<strin
   return { ...bruto, valorMinor: minor(bruto["valorMinor"]) ?? 0n } as unknown as T;
 }
 
-/** A `causa` da transição, no registo da encomenda: o reembolso nasceu de um artigo em falta. */
-const CAUSA_DO_ARTIGO_EM_FALTA = "artigo_em_falta";
-
 function encomendaAPreparar(bruto: Record<string, unknown>): EncomendaAPreparar {
   const falta = bruto["falta"] as Record<string, unknown> | null;
   return {
@@ -395,6 +393,8 @@ function pedidoDaPreparacao(x: Exclude<Accao, { tipo: "reembolso" }>): readonly 
   switch (x.tipo) {
     case "passo":
       return ["/internal/transition", { order_id: x.orderId, preparacao: x.para, expected_version: x.version }];
+    case "entrega":
+      return ["/internal/transition", pedidoDaEntrega(x)];
     case "falta":
       return ["/internal/report-missing-item", { order_id: x.orderId, linhas: x.linhas }];
     case "resolvida":
@@ -634,7 +634,7 @@ export class ComercioPorHttp
         order_id: x.orderId,
         para: "reembolso_pendente",
         expected_version: x.version,
-        causa: CAUSA_DO_ARTIGO_EM_FALTA,
+        causa: x.porque,
       });
       return r.tipo === "ok" ? { tipo: "ok", valor: { feito: true } } : (r as Resposta<never>);
     }

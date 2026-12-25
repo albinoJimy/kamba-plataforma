@@ -82,6 +82,7 @@ import { cofrePelaIdentidade, operacoesDasMoradas } from "./moradas/index.ts";
 import { revisaoLigada } from "./meios/prazos.ts";
 import { cancelamentoLigado, operacoesDoCancelamento } from "./cancelamento/index.ts";
 import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
+import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, saidaLigada } from "./saida/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -139,19 +140,6 @@ const PRAZO_DA_INSTRUCAO_DE_IDENTIDADE_MS = 2_000;
 
 /** A variável que diz o ambiente. O domínio é o `AMBIENTES` do `secrets`. */
 export const VARIAVEL_DO_AMBIENTE = "KAMBA_ENV";
-
-/**
- * A bandeira da entrega, pelo nome que a revisão `0030` escreve na tabela.
- *
- * **O nome é o da base e não um inventado aqui**: o `order_state_graph` tem
- * `flag = 'COM_DELIVERY_ENABLED'` nas duas transições da entrega, e o
- * `transicaoPermitida` compara-o com esta lista. Um nome diferente dos dois
- * lados deixava a entrega desligada com a configuração ligada, em silêncio.
- *
- * E se as duas não concordarem, **ganha a base**: o `order_transicao_valida` lê
- * o `current_setting('app.com_delivery_enabled')` e é ele que recusa.
- */
-export const BANDEIRA_DA_ENTREGA = "COM_DELIVERY_ENABLED";
 
 /**
  * KAM-279: reservar o stock com a encomenda (2A e 3A do KAM-277). Só `"1"` liga,
@@ -456,6 +444,8 @@ const clientes = comIdentificacao ? operacoesDosClientes(transaccaoDeTenant, cof
 
 /** A preparação das encomendas (KAM-406), só com a flag. */
 const preparacao = preparacaoLigada(process.env) ? operacoesDaPreparacao(transaccaoDeTenant) : undefined;
+/** A saída e a entrega (KAM-408), só com a flag e com a da preparação. */
+const saida = saidaLigada(process.env) ? operacoesDaSaida(transaccaoDeTenant, bandeirasDoAmbiente()) : undefined;
 /** O cancelamento de uma encomenda (KAM-399), só com a flag. */
 const cancelamento = cancelamentoLigado(process.env)
   ? operacoesDoCancelamento(transaccaoDeTenant, bandeirasDoAmbiente())
@@ -476,7 +466,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, cancelamento, fichas, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, fichas, log }).fetch,
     hostname,
     port: listenPort,
   },

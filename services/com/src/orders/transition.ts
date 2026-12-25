@@ -80,7 +80,7 @@ import {
   type EstadoDaEncomenda,
   type OrderState,
 } from "./contrato.ts";
-import { SQL_LER, SQL_TRANSITAR } from "./consultas.ts";
+import { SQL_LER, SQL_LIGAR_ENTREGA, SQL_TRANSITAR } from "./consultas.ts";
 import {
   EMISSOES,
   emitir,
@@ -328,6 +328,10 @@ export async function transition(
   const grafo = await lerGrafo(e.emitir);
   if (!transicaoPermitida(grafo, de, pedido.para, e.bandeiras ?? [])) {
     return recusar("VALIDATION_ERROR");
+  }
+  // KAM-408: a base confirma a bandeira por si, e até aqui ninguém lha dizia.
+  if ((grafo.find((t) => t.de === de && t.para === pedido.para)?.flag ?? null) !== null) {
+    await e.emitir.query(SQL_LIGAR_ENTREGA);
   }
 
   const agora = (e.agora ?? (() => new Date()))();

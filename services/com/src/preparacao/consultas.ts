@@ -109,6 +109,9 @@ const CANCELADA_PELO_CLIENTE = `EXISTS (SELECT 1 FROM platform.order_cancel_requ
  * As que a loja tem em mãos. As abertas primeiro, da mais antiga para a mais nova, e as prontas sem
  * nada por devolver no fim, da mais nova para a mais antiga.
  *
+ * Com a entrega (KAM-408), ficam também as que saíram, as que falharam e as que se entregaram por
+ * pagar, até o dinheiro chegar; as atrasadas e as falhadas vão com as abertas.
+ *
  * Três coisas não se escondem: uma paga por começar com mais de `$3` dias sai da lista, para as que
  * já se venderam antes de a flag ligar não taparem as de hoje; uma que a loja já preparava e que
  * parou de se preparar (expirou, cancelou-se, mudou de meio) fica `$4` dias, para a loja parar; e a
@@ -121,9 +124,12 @@ export const SQL_LISTAR_PREPARACOES = `
          ${clientePorAvisar("o")} AS cliente_por_avisar,
          ${cancelamentoPedido("o")} AS cancelamento_pedido,
          f.id AS falta_id, f.resolucao, f.linhas AS linhas_em_falta,
-         coalesce(d.diferenca, 0) AS diferenca, coalesce(d.devolvido, 0) AS devolvido, d.sem_ele
+         coalesce(d.diferenca, 0) AS diferenca, coalesce(d.devolvido, 0) AS devolvido, d.sem_ele,
+         e.estado AS entrega_estado, e.version AS entrega_version, e.saiu_at, e.prazo_at AS entrega_prazo_at,
+         e.falhas, e.motivo_falha, e.nova_data::text AS nova_data, e.novo_periodo
     FROM platform.orders_mirror o
     LEFT JOIN platform.order_preparations p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
+    LEFT JOIN platform.order_deliveries e ON e.tenant_id = o.tenant_id AND e.order_id = o.id
     LEFT JOIN platform.order_missing_items f
            ON f.tenant_id = o.tenant_id AND f.order_id = o.id
           AND (f.resolucao IS NULL OR f.resolucao = 'pedir_reembolso')
@@ -136,12 +142,14 @@ export const SQL_LISTAR_PREPARACOES = `
             WHERE m.tenant_id = o.tenant_id AND m.order_id = o.id AND m.resolucao = 'seguir_sem_ele') d ON true
    WHERE o.tenant_id = $1 AND o.deleted_at IS NULL
      AND (d.diferenca > 0
+          OR (e.order_id IS NOT NULL AND o.estado IN ('em_entrega', 'entrega_falhada'))
           OR (${A_PREPARAR} AND (p.order_id IS NOT NULL OR o.criado_at > now() - make_interval(days => $3)))
           OR (p.order_id IS NOT NULL AND ${A_PREPARAR} IS NOT TRUE
               AND (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao', 'expirada', 'cancelada')
                    OR (o.estado = 'reembolso_pendente' AND ${CANCELADA_PELO_CLIENTE}))
               AND o.atualizado_at > now() - make_interval(days => $4)))
-   ORDER BY (p.estado IS NOT DISTINCT FROM 'pronta' AND coalesce(d.diferenca, 0) = 0),
+   ORDER BY (p.estado IS NOT DISTINCT FROM 'pronta' AND coalesce(d.diferenca, 0) = 0
+             AND (e.estado = 'falhada' OR (e.estado = 'em_transito' AND e.prazo_at < now())) IS NOT TRUE),
             CASE WHEN p.estado = 'pronta' THEN -extract(epoch FROM o.criado_at)
                  ELSE extract(epoch FROM o.criado_at) END, o.id
    LIMIT $2

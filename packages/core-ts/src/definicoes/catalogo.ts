@@ -221,6 +221,33 @@ export const ENCOMENDAS_CANCELAR_PAGA = {
   omissao: false,
 } as const satisfies Definicao;
 
+/** Quantas horas a loja dá a si própria para entregar uma encomenda que saiu (KAM-408). Passadas, o painel avisa. */
+export const ENTREGAS_PRAZO = {
+  chave: "entregas.transito_prazo_h",
+  tipo: "inteiro",
+  unidade: "horas",
+  omissao: 6,
+  minimo: 1,
+  maximo: 72,
+} as const satisfies Definicao;
+
+/** As partes do dia em que a loja volta a tentar uma entrega que falhou (KAM-408). */
+export const ENTREGAS_MANHA = {
+  chave: "entregas.periodo_manha",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+export const ENTREGAS_TARDE = {
+  chave: "entregas.periodo_tarde",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+export const ENTREGAS_NOITE = {
+  chave: "entregas.periodo_noite",
+  tipo: "booleano",
+  omissao: false,
+} as const satisfies Definicao;
+
 /** Todas, pela ordem da política. */
 export const CATALOGO: readonly Definicao[] = [
   SILENCIO_DO_DONO,
@@ -247,6 +274,10 @@ export const CATALOGO: readonly Definicao[] = [
   ENCOMENDAS_FALTA_SEGUIR,
   ENCOMENDAS_FALTA_REEMBOLSO,
   ENCOMENDAS_CANCELAR_PAGA,
+  ENTREGAS_PRAZO,
+  ENTREGAS_MANHA,
+  ENTREGAS_TARDE,
+  ENTREGAS_NOITE,
 ];
 
 /** A definição com esta chave, ou `undefined` se não está no catálogo. */

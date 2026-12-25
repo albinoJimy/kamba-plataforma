@@ -5041,6 +5041,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `COM_MORADA_DE_ENTREGA` | Interruptor do KAM-395, que `prod` não liga; pede a `COM_ZONAS_DE_ENTREGA` e a `KAMBA_COM_IDENTITY_DB_URL` | — |
 | `com` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, que `prod` não liga | — |
 | `com` | `COM_CANCELAMENTO` | Bandeira do KAM-399, que `prod` não liga | — |
+| `com` | `COM_SAIDA_E_ENTREGA` | Bandeira do KAM-408, que `prod` não liga; pede a `COM_PREPARACAO` | — |
 | `com` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, que `prod` não liga | — |
 | `com` | `KAMBA_LEMBRETES` | Interruptor do KAM-438, que o *job* `lembretes` lê, e não o serviço | — |
 | `com` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Obrigatória só com a `KAMBA_COM_IDENTITY_DB_URL`, que é opcional (KAM-206) | — |
@@ -5056,6 +5057,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `onboarding-web` | `KAMBA_IDENTIFICACAO_DO_CLIENTE` | Interruptor do KAM-394, o mesmo do `com` e do `agr`: liga-se nos três | — |
 | `onboarding-web` | `COM_FICHA_DO_PRODUTO` | Bandeira do KAM-388, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_CANCELAMENTO` | Bandeira do KAM-399, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `COM_SAIDA_E_ENTREGA` | Bandeira do KAM-408, a mesma do `com` e do `com-pagamentos`: liga-se nos três | — |
 | `onboarding-web` | `KAMBA_REVISAO_DA_ENCOMENDA` | Interruptor do KAM-398, o mesmo do `com`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_LEMBRETES` | Interruptor do KAM-438, que `prod` não liga; espera pela vertical de Serviços (KAM-435) | — |
 | `onboarding-web` | `PAINEL_PRECO_MAXIMO_KZ` | Tem omissão no código | — |

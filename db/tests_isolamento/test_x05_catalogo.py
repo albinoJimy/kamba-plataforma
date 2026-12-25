@@ -339,6 +339,9 @@ class TestCatalogoReal(ComBase):
                 # E tabela de referencia, como a `evt_subscricoes`.
                 # KAM-399: o pedido de cancelar uma encomenda paga.
                 ("platform", "order_cancel_requests", "tenant_id"),
+                # KAM-408: a entrega e o registo dela.
+                ("platform", "order_deliveries", "tenant_id"),
+                ("platform", "order_delivery_log", "tenant_id"),
                 ("platform", "order_intents", "tenant_id"),
                 # KAM-406: a preparacao, o registo dela e o artigo em falta.
                 ("platform", "order_missing_items", "tenant_id"),
@@ -740,6 +743,9 @@ class TestCatalogoReal(ComBase):
                 # `tenant_id`, e e tabela de referencia.
                 # KAM-399.
                 ("order_cancel_requests", "tenant_iso", "ALL", "{public}"),
+                # KAM-408.
+                ("order_deliveries", "tenant_iso", "ALL", "{public}"),
+                ("order_delivery_log", "tenant_iso", "ALL", "{public}"),
                 ("order_intents", "tenant_iso", "ALL", "{public}"),
                 # KAM-406.
                 ("order_missing_items", "tenant_iso", "ALL", "{public}"),
@@ -1091,6 +1097,8 @@ class TestCatalogoReal(ComBase):
              # tabela. Medido outra vez, com 31 erros e 2 falhas.
              # KAM-399: o pedido de cancelar uma encomenda paga.
              "order_cancel_requests",
+             # KAM-408: a entrega e o registo dela.
+             "order_deliveries", "order_delivery_log",
              "order_intents",
              # KAM-406: a preparacao, o registo dela e o artigo em falta.
              "order_missing_items", "order_preparation_log", "order_preparations",

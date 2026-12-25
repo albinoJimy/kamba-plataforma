@@ -37,6 +37,7 @@ from ..handoff.portas import HandoffIndisponivel
 from ..handoff.servico import TIMEOUT_DO_HND_S, Transporte, _transporte_httpx
 from ..pagamento_por_concluir import TEXTO_DE_QUEM_JA_PAGOU, PagamentoPorConcluir
 from ..saida import PREFIXO_DE_REFAZER, titulo_do_botao
+from ..tls.saida_da_encomenda import FALHADA, TEXTOS_DA_ENTREGA_FEITA, TIPO_DA_ENTREGA
 from ..tls.preparacao import COLEGA, PRONTA, TEXTOS_DA_PREPARACAO, TIPO_DA_FALTA, TIPO_DA_PREPARACAO
 from . import handlers
 from .encomenda import LeituraDaEncomenda
@@ -192,7 +193,7 @@ SQL_MENSAGEM_POR_RESPONDER: Final = f"""
 #: proprio texto (a referencia, a preparacao e a falta releem-se em `handlers`). Um tipo que nao
 #: esteja aqui sai como foi guardado.
 AINDA_E_VERDADE: Final[Mapping[str, tuple[str, ...]]] = {
-    "order.paid": ("paga", "em_entrega", "entrega_falhada"),
+    "order.paid": ("paga", "em_entrega", "entrega_falhada", "entregue"),
     "order.expired": ("expirada",),
     "order.cancelled": ("cancelada",),
     # A recusa da referencia: enquanto ninguem pagou, o cliente continua a precisar de o saber.
@@ -376,7 +377,10 @@ def _ficam_por_dar(tipo: str) -> list[str]:
     """
     if tipo in ("order.cancelled", "order.expired"):
         return [TIPO_DA_FALTA]
-    ficam = [TIPO_DA_FALTA]
+    if tipo == TIPO_DA_ENTREGA:
+        # KAM-408. Ja saiu: a preparacao e a falta acabaram. O que o pagamento diz continua por dizer.
+        return [*TIPOS_DE_PAGO, *handlers.TIPOS_DA_REFERENCIA, *handlers.TIPOS_POR_CONCLUIR]
+    ficam = [TIPO_DA_FALTA, TIPO_DA_ENTREGA]
     if tipo != TIPO_DA_PREPARACAO:
         ficam.append(TIPO_DA_PREPARACAO)
     if tipo not in TIPOS_DE_PAGO and not handlers.e_de_referencia(tipo):
@@ -445,6 +449,8 @@ def _e_do_cancelamento(aviso: Aviso) -> bool:
 
 def _peso(aviso: Aviso) -> int:
     """A pergunta que prende o pedido primeiro, depois o que o cliente tem de ir fazer."""
+    if aviso.tipo == TIPO_DA_ENTREGA:
+        return 2 if aviso.envelope is not None and aviso.envelope.payload.get("entrega") == FALHADA else 0
     if aviso.tipo == TIPO_DA_FALTA:
         return 0 if _e_do_cancelamento(aviso) else 2
     passo = None if aviso.envelope is None else aviso.envelope.payload.get("preparacao")
@@ -482,6 +488,8 @@ def _assunto(aviso: Aviso) -> str:
         return "cancelamento"  # nem cala o «pronto», nem se cala por ele
     if handlers.e_de_referencia(tipo):
         return "referencia"
+    if tipo == TIPO_DA_ENTREGA:
+        return "entrega"
     return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"
 
 
@@ -620,7 +628,10 @@ def _texto_da_nota(aviso: Aviso, accoes: handlers.AccoesDoEvento, encomenda: Lei
         # Os numeros so vao na mensagem ao cliente.
         linhas.append(NOTA_DA_REFERENCIA)
     elif accoes.passagem is not None:
-        linhas.append(accoes.passagem.mensagem.removesuffix(TEXTOS_DA_PREPARACAO["falta_colega"]).rstrip())
+        mensagem = accoes.passagem.mensagem
+        for fim_da_passagem in (TEXTOS_DA_PREPARACAO["falta_colega"], TEXTOS_DA_ENTREGA_FEITA["passa_ao_colega"]):
+            mensagem = mensagem.removesuffix(fim_da_passagem).rstrip()
+        linhas.append(mensagem)
         fim.append(NOTA_SEM_SAIDAS)
     elif accoes.cliente is not None:
         linhas.append(accoes.cliente.texto)
