@@ -55,6 +55,7 @@ import type {
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
+import type { DecisaoFeita } from "./cancelamento.ts";
 import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
@@ -181,6 +182,10 @@ export interface Encomenda {
   readonly contactoAntesDePaga?: true;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
   readonly clientePorAvisar?: true;
+  /** O pedido do cliente para a cancelar, à espera da loja (KAM-399). */
+  readonly cancelamentoPedido?: string;
+  /** O que a loja já devolveu dela, dos artigos que faltaram (KAM-406). Ausente a zero. */
+  readonly devolvidoMinor?: bigint;
 }
 
 /** Se o painel oferece o contacto e a morada. Como a lista, é cópia da regra do COM, e quem decide é ele. */
@@ -334,6 +339,8 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
       ? { entrega: { zona: String(entrega["zona"]), taxaMinor: minor(entrega["taxaMinor"]) ?? 0n } }
       : {}),
     ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
+    ...(typeof bruto["cancelamentoPedido"] === "string" ? { cancelamentoPedido: bruto["cancelamentoPedido"] } : {}),
+    ...((minor(bruto["devolvidoMinor"]) ?? 0n) > 0n ? { devolvidoMinor: minor(bruto["devolvidoMinor"]) ?? 0n } : {}),
   };
 }
 
@@ -602,6 +609,14 @@ export class ComercioPorHttp
         ? { conteudo_base64: Buffer.from(e.conteudo).toString("base64") }
         : { data: e.data, valor_kz: e.valorKz, referencia: e.referencia, outra: e.outra };
     return (await this.#chamar("/internal/import-bank-statement", tenantId, a, corpo)) as Resposta<ResultadoDoExtracto>;
+  }
+
+  /** A resposta da loja a um pedido de cancelamento (KAM-399). Ver o `./cancelamento.ts`. */
+  async decidirCancelamento(tenantId: string, a: Actor, pedidoId: string, aceite: boolean): Promise<Resposta<DecisaoFeita>> {
+    return (await this.#chamar("/internal/resolve-cancellation", tenantId, a, {
+      cancelamento_id: pedidoId,
+      aceite,
+    })) as Resposta<DecisaoFeita>;
   }
 
   /** A preparação das encomendas (KAM-406). Ver o `./preparacao.ts`. */

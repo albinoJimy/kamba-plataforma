@@ -296,6 +296,15 @@ class PayloadOrderExceptionV3(TypedDict):
     falta_id: NotRequired[str]
 
 
+class PayloadOrderExceptionV4(TypedDict):
+    """Payload de `order.exception` v4."""
+    order_id: str
+    excepcao: str
+    evento_pagamento_id: NotRequired[str]
+    falta_id: NotRequired[str]
+    cancelamento_id: NotRequired[str]
+
+
 class PayloadOrderExpired(TypedDict):
     """Payload de `order.expired` v1."""
     order_id: str
@@ -1015,7 +1024,7 @@ CATALOGO: dict[str, dict[str, object]] = {
         },
     },
     "order.exception": {
-        "versoes": [1, 2, 3],
+        "versoes": [1, 2, 3, 4],
         "formas": {
             1: {
                 "obrigatorios": ['evento_pagamento_id', 'excepcao', 'order_id'],
@@ -1028,6 +1037,10 @@ CATALOGO: dict[str, dict[str, object]] = {
             3: {
                 "obrigatorios": ['excepcao', 'order_id'],
                 "permitidos": ['evento_pagamento_id', 'excepcao', 'falta_id', 'order_id'],
+            },
+            4: {
+                "obrigatorios": ['excepcao', 'order_id'],
+                "permitidos": ['cancelamento_id', 'evento_pagamento_id', 'excepcao', 'falta_id', 'order_id'],
             },
         },
     },

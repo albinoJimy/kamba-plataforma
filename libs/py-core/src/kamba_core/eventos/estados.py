@@ -53,7 +53,7 @@ ESTADOS_DA_ENCOMENDA: tuple[str, ...] = (
 #: que o negocio aceita.
 TRANSICOES: Mapping[str, tuple[str, ...]] = {
     "criada": ("aguarda_pagamento",),
-    "aguarda_pagamento": ("paga", "pendente_confirmacao", "expirada"),
+    "aguarda_pagamento": ("paga", "pendente_confirmacao", "expirada", "cancelada"),
     "pendente_confirmacao": ("paga", "aguarda_pagamento"),
     "paga": ("em_entrega", "entregue", "reembolso_pendente"),
     "expirada": ("aguarda_pagamento", "cancelada", "paga"),

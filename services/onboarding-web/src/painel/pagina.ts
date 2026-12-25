@@ -405,6 +405,7 @@ export function paginaDaEncomenda(
   e: Encomenda,
   contacto: ContactoDaEncomenda | null = null,
   morada: MoradaDaEncomenda | null = null,
+  cancelamento = "",
 ): string {
   // A taxa já está no total: mostra-se em separado para o dono não a tomar por venda (KAM-395).
   const valores =
@@ -429,7 +430,7 @@ ${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar =
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }
-  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDaMorada(e, morada)}${parteDoContacto}`);
+  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${cancelamento}${parteDaMorada(e, morada)}${parteDoContacto}`);
 }
 
 /** A página das definições da loja (KAM-425). O corpo e o guião vêm do `./definicoes.ts`. */

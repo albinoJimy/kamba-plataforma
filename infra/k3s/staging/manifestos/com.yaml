@@ -63,6 +63,8 @@ items:
                 - "node"
                 - "services/com/src/server.ts"
               env:
+                - name: "COM_CANCELAMENTO"
+                  value: "1"
                 - name: "COM_DELIVERY_ENABLED"
                   value: "1"
                 - name: "COM_FICHA_DO_PRODUTO"

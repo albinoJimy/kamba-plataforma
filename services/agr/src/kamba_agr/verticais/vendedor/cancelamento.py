@@ -1,6 +1,6 @@
 """O «cancelar» do cliente: o que se largou, e o que continua registado (KAM-460).
 
-**Nada aqui cancela uma encomenda**: o cancelamento verdadeiro e do KAM-399. O «cancelar» so
+**Nada aqui cancela uma encomenda**: isso e do `cancelar_encomenda.py` (KAM-399), que pergunta. O «cancelar» so
 larga o carrinho, e quem ja confirmou tem uma encomenda no COM. Le-se la, em cada pedido, e
 diz-se ao cliente que ela continua. O modelo nao entra nisto: a leitura e uma porta
 (`Dependencias.encomendas_abertas`), e nao uma tool.
@@ -13,6 +13,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
+from ...encomendas_abertas import EncomendaAberta
 from .apoio import (
     REPETICOES_DE_UPSTREAM,
     Dependencias,
@@ -21,11 +22,22 @@ from .apoio import (
     _ultima_resposta,
     numero_do_pedido,
 )
-from .arestas import CANCELAMENTO_POR_CONFIRMAR, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO
+from .arestas import (
+    CANCELAMENTO_POR_CONFIRMAR,
+    CARRINHO_LARGADO,
+    PEDIDO_CONTINUA_REGISTADO,
+    PEDIDO_POR_CANCELAR,
+)
+from .cancelar_encomenda import JA_PEDIDO, pedido_da_pergunta, pergunta_ao_cancelar, resumo
 from .guardado import largar
 from .identificacao import largar_observacoes
 from .leitura import _texto_do_turno, largou_o_carrinho, quer_cancelar, sem_acento_minusculo
-from .textos import FRASE_DO_AVISO, MSG_CANCELADO, TEXTOS_DO_CANCELAMENTO
+from .textos import (
+    FRASE_DO_AVISO,
+    MSG_CANCELADO,
+    TEXTOS_DE_CANCELAR_A_ENCOMENDA,
+    TEXTOS_DO_CANCELAMENTO,
+)
 
 #: Os estados de uma encomenda que ainda se podia querer cancelar (dicionario, `order_state`). De
 #: fora ficam as concluidas, que um COM anterior ao filtro `nao_concluidas` devolve na mesma, e a
@@ -47,6 +59,10 @@ PRAZO_PARA_O_COLEGA_S: Final = 86_400
 _PEDEM_COLEGA: Final = tuple(
     TEXTOS_DO_CANCELAMENTO[chave].rpartition("}")[2]
     for chave in ("continua", "continuam", "continuam_e_mais", "por_confirmar", "por_achar", "nenhum")
+) + tuple(
+    # KAM-399. E as perguntas de que pedido se quer cancelar.
+    TEXTOS_DE_CANCELAR_A_ENCOMENDA[chave].rpartition("}")[2]
+    for chave in ("qual_cancelar", "qual_tambem", "continua_outro")
 )
 #: O que pode vir a volta da referencia sem mudar o assunto. «ja paguei o …» e «o estado do …» nao
 #: cabem aqui, e seguem para a consulta.
@@ -66,7 +82,8 @@ def diz_qual_cancelar(estado: Mapping[str, Any]) -> bool:
     # Uma palavra de oito letras so vale como referencia em maiusculas: «chegaram» nao e uma.
     if "?" in texto or numero_do_pedido(texto, perguntado=texto.isupper()) is None:
         return False
-    if not _ultima_resposta(estado).rstrip().endswith(_PEDEM_COLEGA):
+    ultima = _ultima_resposta(estado).rstrip()
+    if not ultima.endswith(_PEDEM_COLEGA) and pedido_da_pergunta(ultima) is None:
         return False
     resto = re.findall(r"[a-z0-9]+", sem_acento_minusculo(texto))
     return all(p in _A_VOLTA_DA_REFERENCIA or numero_do_pedido(p, perguntado=True) for p in resto)
@@ -89,6 +106,8 @@ async def ler_o_que_continua(
     # O cliente disse qual, ou quais. Se nao e nenhuma das abertas, diz-se isso, e nao «cancelada».
     responde = diz_qual_cancelar(estado)
     escritas = set(re.findall(r"[A-Z0-9]+", "\n".join(textos).upper()))
+    por_cancelar = () if abertas is None else tuple(resumo(e) for e in abertas if e.cancelamento)
+    abertas = None if abertas is None else tuple(e.numero_publico for e in abertas)
     indicadas = tuple(n for n in abertas or () if n in escritas)
     indicado = next((n for t in textos if (n := numero_do_pedido(t, perguntado=responde))), None)
     por_achar = indicado if abertas is not None and not indicadas else None
@@ -112,6 +131,7 @@ async def ler_o_que_continua(
         **({"identificacao": None} if larga and deps.dados_do_cliente is not None else {}),
         "cancelamento_pedido": {
             "pedidos": abertas or (),
+            "por_cancelar": tuple(e for e in por_cancelar if e["numero"] in (abertas or ())),
             "por_confirmar": abertas is None or (incerta and not abertas),
             "por_achar": por_achar if deps.encomendas_abertas is not None else None,
             "nenhum": quer and not largou and not abertas and deps.encomendas_abertas is not None,
@@ -140,8 +160,8 @@ def _por_confirmar(deps: Dependencias, carrinho: Mapping[str, Any]) -> bool:
 
 async def _encomendas_abertas(
     deps: Dependencias, estado: Mapping[str, Any]
-) -> tuple[str, ...] | None:
-    """As referencias das encomendas por concluir do contacto, da mais recente para tras, ou `None` se nao se conseguiu ler.
+) -> tuple[EncomendaAberta, ...] | None:
+    """As encomendas por concluir do contacto, da mais recente para tras, ou `None` se nao se conseguiu ler.
 
     Sem porta (o AGR sem COM) nao ha quem crie encomendas, e nao ha nenhuma a dizer.
     """
@@ -157,13 +177,22 @@ async def _encomendas_abertas(
             )
         except Exception:  # noqa: BLE001 — nao saber diz-se ao cliente; nunca passa por «nao ha»
             continue
-        return tuple(e.numero_publico for e in lidas if e.estado in POR_CONCLUIR)
+        return tuple(e for e in lidas if e.estado in POR_CONCLUIR)
     return None
 
 
 def _do_turno(estado: Mapping[str, Any]) -> Mapping[str, Any]:
     pedido = estado.get("cancelamento_pedido") or {}
     return pedido if pedido.get("turn_id") == estado.get("turn_id") else {}
+
+
+def pergunta_do_turno(estado: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A pergunta do KAM-399 com os botoes ou a lista dela, ou `None` se nada se cancela por aqui."""
+    pedido = _do_turno(estado)
+    # «não quero mais nada, obrigado» nao pede para cancelar: so com um carrinho largado se oferece.
+    if pedido.get("desistiu") or not (pedido.get("quer") or pedido.get("carrinho")):
+        return None
+    return pergunta_ao_cancelar(pedido)
 
 
 def resposta_ao_cancelar(estado: Mapping[str, Any]) -> str:
@@ -175,7 +204,12 @@ def resposta_ao_cancelar(estado: Mapping[str, Any]) -> str:
     pedido = _do_turno(estado)
     if pedido.get("desistiu"):
         return TEXTOS_DO_CANCELAMENTO["fica_como_esta"]
-    if pedido.get("pedidos"):
+    pergunta = pergunta_do_turno(estado)
+    if pergunta is not None:
+        return pergunta["texto"]
+    if any(e["quem"] != JA_PEDIDO for e in pedido.get("por_cancelar") or ()):
+        texto = TEXTOS_DE_CANCELAR_A_ENCOMENDA["aviso_por_cancelar"]
+    elif pedido.get("pedidos"):
         texto = _o_que_continua(pedido["pedidos"])
     elif pedido.get("por_confirmar"):
         texto = TEXTOS_DO_CANCELAMENTO["por_confirmar"]
@@ -204,7 +238,9 @@ def avisos_do_cancelar(estado: Mapping[str, Any], delta: Mapping[str, Any]) -> t
     """Os avisos do turno que cancelou **e** pediu outra coisa, sobre os que o `delta` ja leva."""
     pedido = delta["cancelamento_pedido"]
     codigos = (
-        (PEDIDO_CONTINUA_REGISTADO,)
+        (PEDIDO_POR_CANCELAR,)
+        if any(e["quem"] != JA_PEDIDO for e in pedido["por_cancelar"])
+        else (PEDIDO_CONTINUA_REGISTADO,)
         if pedido["pedidos"]
         else (CANCELAMENTO_POR_CONFIRMAR,)
         if pedido["por_confirmar"] or pedido["por_achar"]
@@ -217,7 +253,12 @@ def avisos_do_cancelar(estado: Mapping[str, Any], delta: Mapping[str, Any]) -> t
 
 def com_o_aviso_do_cancelar(estado: Mapping[str, Any], texto: str) -> str:
     """O `texto` com o aviso do cancelamento antes, nas respostas que nao passam no `compose`."""
-    do_cancelar = (CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR)
+    do_cancelar = (
+        CARRINHO_LARGADO,
+        PEDIDO_POR_CANCELAR,
+        PEDIDO_CONTINUA_REGISTADO,
+        CANCELAMENTO_POR_CONFIRMAR,
+    )
     ditos = [FRASE_DO_AVISO[a] for a in do_cancelar if a in (estado.get("avisos") or ())]
     return "\n".join([*ditos, texto])
 

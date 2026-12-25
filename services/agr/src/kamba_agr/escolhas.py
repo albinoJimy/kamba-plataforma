@@ -24,7 +24,7 @@ As saidas («Falar com um colega», «Ver mais») contam para os tectos.
 Um id que cria ou aceita dinheiro (`SO_POR_TOQUE`) nunca sai do `resolver`: «confirmar»
 escrito nao confirma, e nem o modelo nem as regras o podem escolher. O «Cancelar» tambem nao
 sai daqui: escrito, tem as regras dele, que sabem se ainda ha o que cancelar. E remover um
-artigo, ou dizer que pedido se pagou, nunca se da ao modelo.
+artigo, dizer que pedido se pagou, ou qual se cancela, nunca se da ao modelo.
 """
 
 from __future__ import annotations
@@ -44,10 +44,13 @@ from .saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DE_DETALHES,
     PREFIXO_DA_FORMA,
+    PREFIXO_DE_DESISTIR,
     PREFIXO_DE_MAIS,
+    PREFIXO_DE_MANTER_ENCOMENDA,
     PREFIXO_DE_PAGO,
     PREFIXO_DE_REFAZER,
     PREFIXO_DO_ACEITO,
+    PREFIXO_DO_SIM,
     PREFIXO_DO_MEIO,
     PREFIXO_DOS_DADOS,
     ZONA_MAIS,
@@ -66,7 +69,7 @@ AGRUPAR: Final = "agrupar"
 MAXIMO_DE_OPCOES: Final = 10
 
 #: Os ids que so um toque escolhe: criam a encomenda, aceitam um preco, trocam a cobranca ou
-#: decidem um artigo em falta (KAM-406). Os dos dados do cliente (KAM-394) tem a leitura escrita
+#: decidem um artigo em falta (KAM-406), ou cancelam uma encomenda (KAM-399). Os dos dados do cliente (KAM-394) tem a leitura escrita
 #: deles, que corre antes.
 SO_POR_TOQUE: Final = (
     PREFIXO_DE_CONFIRMACAO,
@@ -75,6 +78,8 @@ SO_POR_TOQUE: Final = (
     PREFIXO_DA_FORMA,
     PREFIXO_DOS_DADOS,
     PREFIXO_DA_FALTA,
+    PREFIXO_DO_SIM,
+    PREFIXO_DE_MANTER_ENCOMENDA,
 )
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"
@@ -185,7 +190,9 @@ class Aberta:
     def para_o_modelo(self) -> tuple[Opcao, ...]:
         """As que o modelo pode escolher. Com menos de duas nao ha o que desempatar."""
         opcoes = tuple(
-            o for o in self.por_escrito if not o.id.startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))
+            o
+            for o in self.por_escrito
+            if not o.id.startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))
         )
         return opcoes if len(opcoes) > 1 else ()
 
@@ -302,7 +309,7 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
         elegiveis = tuple(o for o in elegiveis if not o.id.startswith(PREFIXO_DE_RETIRAR))
     if not elegiveis or not frase:
         return ()
-    de_pedidos = elegiveis[0].id.startswith((PREFIXO_DE_ENCOMENDA, PREFIXO_DE_PAGO))
+    de_pedidos = elegiveis[0].id.startswith((PREFIXO_DE_ENCOMENDA, PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))
     if elegiveis[0].id.startswith(PREFIXO_DE_PAGO) and "?" not in texto:
         frase = _PAGUEI.sub("", frase)
     inteiros = [(o, _limpo(o.rotulo)) for o in elegiveis]

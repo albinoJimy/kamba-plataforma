@@ -138,6 +138,7 @@ import { PortaSemAdaptadorError, ProvasNaBase } from "@kamba/core-ts/offboarding
 import { IdempotenciaNaBase } from "./painel/idempotencia_sql.ts";
 import { AvisosAoDonoNaBase } from "./painel/avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./painel/avisos_sms.ts";
+import { CancelamentosNaBase } from "./painel/cancelamento.ts";
 import { RevogacoesNaBase } from "./painel/revogacoes_sql.ts";
 import { socialPeloAgr } from "./painel/social.ts";
 import { segundaPessoaPeloPool, type SegundaPessoaDoPainel } from "./painel/segunda_pessoa.ts";
@@ -766,6 +767,11 @@ async function montarPainel(guia: PassoGuiado | undefined): Promise<OpcoesDoPain
     devolucoes: process.env["COM_REEMBOLSOS_DO_DONO"]?.trim() === "1" ? comercio : undefined,
     // KAM-406: a mesma do COM. Só «1» a liga.
     preparacao: process.env["COM_PREPARACAO"]?.trim() === "1" ? comercio : undefined,
+    // KAM-399: a mesma do COM. Só «1» a liga.
+    cancelamentos:
+      process.env["COM_CANCELAMENTO"]?.trim() === "1" && poolDaInscricao !== null
+        ? new CancelamentosNaBase(poolDaInscricao, comercio)
+        : undefined,
     // KAM-388: a mesma do COM. Só «1» a liga.
     ficha: process.env["COM_FICHA_DO_PRODUTO"]?.trim() === "1" ? comercio : undefined,
     // KAM-434: a mesma do AGR. Só «ligada» a liga.

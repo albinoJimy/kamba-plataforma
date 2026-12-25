@@ -1927,7 +1927,8 @@ ESPERADO_POR_TABELA.update(
             "kamba_migrator": set(PRIVILEGIOS_DE_TABELA),
             "public": set(),
         }
-        for tabela in ("order_preparations", "order_preparation_log", "order_missing_items")
+        # KAM-399: os pedidos de cancelar uma encomenda paga seguem a mesma regra.
+        for tabela in ("order_preparations", "order_preparation_log", "order_missing_items", "order_cancel_requests")
     }
 )
 
@@ -2958,6 +2959,11 @@ COLUNAS_POR_PAPEL = {
         "resolucao", "resolvida_at", "resolvida_por", "escolha", "escolhida_at", "devolvida_at",
         "devolvida_por",
     },
+    # KAM-399 (revisao do cancelamento da encomenda).
+    ("kamba_app", "order_cancel_requests", "INSERT"): {
+        "tenant_id", "order_id", "decisao", "decidido_at", "decidido_por",
+    },
+    ("kamba_app", "order_cancel_requests", "UPDATE"): {"decisao", "decidido_at", "decidido_por"},
     # KAM-395 (revisao das moradas de entrega). O COM nao ve as cifras, e so liga a morada a
     # encomenda; quem a escreve e a identidade.
     ("kamba_app", "delivery_addresses", "SELECT"): {
@@ -3687,6 +3693,8 @@ TABELAS_COM_MATRIZ_DE_COLUNA = (
     "order_preparations",
     "order_preparation_log",
     "order_missing_items",
+    # KAM-399: um `GRANT UPDATE (order_id)` a mais dava o pedido de uma encomenda a outra.
+    "order_cancel_requests",
     # KAM-395: um `GRANT UPDATE (contact_id)` a mais dava a morada de um cliente a outro.
     "delivery_addresses",
     # KAM-475: um `GRANT UPDATE (contact_id)` a mais mandava o aviso de um cliente a outro.

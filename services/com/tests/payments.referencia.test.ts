@@ -24,6 +24,7 @@ import {
   SQL_EMITIR,
   SQL_GRAFO,
   SQL_LER,
+  SQL_TRANCAR_ENCOMENDA,
   SQL_TRANSITAR,
 } from "../src/orders/consultas.ts";
 import {
@@ -114,6 +115,7 @@ function baseFalsa(inicial: Inicial) {
       if (/^\s*SELECT estado AS estado FROM platform\.orders_mirror\b/.test(sql)) {
         return { rows: [{ estado }], rowCount: 1 };
       }
+      if (sql === SQL_TRANCAR_ENCOMENDA) return { rows: [{ id: ORDEM }], rowCount: 1 };
       if (sql === SQL_LER) {
         return {
           rows: [

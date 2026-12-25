@@ -6,7 +6,8 @@
  *
  * ```text
  * order.created                     emite a referência (KAM-278)
- * order.cancelled, order.expired    cancela a referência ainda pagável (KAM-297)
+ * order.cancelled                   anula a cobrança por pagar (KAM-399)
+ * order.expired                     cancela a referência ainda pagável (KAM-297)
  * order.payment_method_changed      anula a cobrança e emite a do meio novo (KAM-400)
  * ```
  *
@@ -68,8 +69,13 @@ export function criarEfeito(deps: DependenciasDoConsumo): Efeito {
     if ((EVENTOS_DO_CANCELAMENTO as readonly string[]).includes(envelope.tipo)) {
       // KAM-297: uma falha do facilitador levanta e o evento repete-se; a
       // encomenda já está cancelada ou expirada no COM, e nada aqui a bloqueia.
-      const cancelado = await consumirFechoDaEncomenda(bd as unknown as Sql, envelope, emissao);
-      deps.relatar(cancelado.tipo === "cancelada" ? "referencia_cancelada" : `cancelamento_${cancelado.motivo}`);
+      const cancelado = await consumirFechoDaEncomenda(bd as unknown as Sql, envelope, {
+        ...emissao,
+        reconciliar: deps.reconciliar,
+        alertar: deps.alertar,
+      });
+      const anulada = envelope.tipo === "order.cancelled" ? "cobranca_cancelada" : "referencia_cancelada";
+      deps.relatar(cancelado.tipo === "cancelada" ? anulada : `cancelamento_${cancelado.motivo}`);
       return;
     }
     const recusar = async (orderId: string, motivo: string): Promise<void> => {

@@ -596,6 +596,7 @@ stateDiagram-v2
     pendente_confirmacao --> paga: payment.manual_confirmed (dupla verificacao)
     pendente_confirmacao --> aguarda_pagamento: dono rejeita
     aguarda_pagamento --> expirada: TTL da reserva
+    aguarda_pagamento --> cancelada: cliente desiste antes de pagar (KAM-399)
     expirada --> aguarda_pagamento: nova referencia na mesma encomenda
     expirada --> cancelada: sem recuperacao
     expirada --> paga: pagamento tardio autenticado (6.6)
@@ -605,7 +606,7 @@ stateDiagram-v2
     em_entrega --> entrega_falhada: sem sucesso (Clusters)
     entrega_falhada --> em_entrega: nova tentativa (Clusters)
     entrega_falhada --> reembolso_pendente: devolucao (Clusters)
-    paga --> reembolso_pendente: disputa antes da entrega
+    paga --> reembolso_pendente: disputa antes da entrega, ou cancelamento aceite pela loja (KAM-399)
     entregue --> em_disputa: reclamacao
     em_disputa --> reembolso_pendente: decisao a favor do cliente
     em_disputa --> entregue: decisao a favor da PME
@@ -629,6 +630,7 @@ stateDiagram-v2
 | pendente_confirmacao | paga | `payment.manual_confirmed` | dupla verificação cumprida (04 §4) | idem `paga`, `paga_via='manual_auditado'` | `order.paid` |
 | pendente_confirmacao | aguarda_pagamento | dono rejeita / TTL da confirmação | — | cobrança volta a `emitida` | `order.manual_confirmation_rejected` |
 | aguarda_pagamento | expirada | `payment.expired` (PAY, KAM-289) | o PAY fez a **reconciliação final** da conta (volta limpa e por pagar) e escreveu `cobranca_expirada` 15 min depois do fim da validade; sem resposta do facilitador adia, e nunca expira por isso (§6.5) | reservas `libertada` (motivo `expirada`) e stock de volta, na mesma transacção que a transição | `order.expired` |
+| aguarda_pagamento | cancelada | o **cliente** desiste e confirma (KAM-399) | sem pagamento declarado nem parte recebida; em numerário também com a encomenda em preparação ou pronta | reservas `libertada` (motivo `cancelada`) na mesma transacção; o PAY anula a cobrança ao ler o evento | `order.cancelled` (`motivo` `cliente_desiste`) |
 | expirada | aguarda_pagamento | nova referência | stock ainda disponível (re-reserva) | nova reserva e nova cobrança (`tentativa+1`) | `order.reserved` |
 | expirada | cancelada | 2.ª expiração ou pedido do cliente | — | — | `order.cancelled` |
 | expirada | paga | pagamento tardio autenticado | ver §6.6 | tenta re-reservar; senão `excepcao` | `order.paid` (+ `order.exception`) |
@@ -987,8 +989,8 @@ Envelope único versionado do documento 11 §3 (`id`, `tipo`, `versao`, `tenant_
 | `payment.not_completed` | PAY e AGR, pelas funções da conta manual (KAM-403) | AGR (avisa o cliente); a encomenda não muda de estado | `order_id`, `desfecho` | P |
 | `order.paid` | COM | AGR (o aviso de paga ao cliente, uma vez por encomenda — o `payment.confirmed` sai também num pagamento em duplicado; KAM-284), EVT→Factura (C), Reputação, DAT | `order_id`, `paga_via` | P |
 | `order.expired` | COM (ao aplicar o `payment.expired`, KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR, Cobranças (C) | `order_id` | P |
-| `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297), AGR | `order_id`, `causa` | P |
-| `order.exception` | COM | HND/ops; o AGR no `artigo_em_falta` (`v3`, KAM-406) | `order_id`, `excepcao` | P |
+| `order.cancelled` | COM (também o cancelamento por prazo da encomenda sem cobrança, com o `motivo` `sem_referencia`: KAM-289) | PAY (cancela a referência ainda pagável, KAM-297, e anula a cobrança que o cliente cancelou, KAM-399), AGR (avisa a loja quando foi o cliente que cancelou, `cliente_desiste`: KAM-399) | `order_id`, `causa` | P |
+| `order.exception` | COM | HND/ops; o AGR no `artigo_em_falta` (`v3`, KAM-406) e nos quatro cancelamentos (`v4`, KAM-399) | `order_id`, `excepcao` | P |
 | `order.preparation_changed` | COM (a loja ou o pagamento deram um passo na preparação; KAM-406) | AGR (avisa o cliente) | `order_id`, `preparacao`, `causa` | P |
 | `order.delivered` | COM / GEO (C) | Reputação (review +2 h), Revendedores (D), DAT | `order_id`, `entrega_confirmada_por` | P |
 | `order.refund_requested` | COM | HND/ops, PAY (caso manual) | `order_id`, `motivo` | P |

@@ -46,8 +46,10 @@ VERSOES_POR_TIPO = 2
 #: artigo em falta (KAM-406). Escrito a mao pela
 #: razao do `ESPERADOS`.
 COM_V3 = frozenset({"conversation.mode_changed", "order.exception", "payment.reference_failed"})
+#: E o que tem uma `v4`: o `order.exception`, com o cancelamento da encomenda (KAM-399).
+COM_V4 = frozenset({"order.exception"})
 
-ESPERADOS_FICHEIROS = ESPERADOS * VERSOES_POR_TIPO + len(COM_V3)
+ESPERADOS_FICHEIROS = ESPERADOS * VERSOES_POR_TIPO + len(COM_V3) + len(COM_V4)
 
 #: Os nove que o `docs/tecnica/06` §5 **nao** tem, e porque e que estao no
 #: catalogo. Esta lista e o complemento exacto do §5: o que nao estiver aqui
@@ -154,7 +156,7 @@ class TestOCatalogoDoRepositorio(unittest.TestCase):
             por_tipo.setdefault(contrato.tipo, set()).add(contrato.versao)
         self.assertEqual(len(por_tipo), ESPERADOS)
         for tipo, versoes in sorted(por_tipo.items()):
-            esperadas = base | ({3} if tipo in COM_V3 else set())
+            esperadas = base | ({3} if tipo in COM_V3 else set()) | ({4} if tipo in COM_V4 else set())
             with self.subTest(tipo=tipo):
                 self.assertEqual(versoes, esperadas)
 

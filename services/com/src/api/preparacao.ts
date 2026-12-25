@@ -6,14 +6,19 @@
  * `preparacao` em vez do `para`.
  */
 
+import { ok } from "../port/index.ts";
 import { eSaidaDaFalta, type PedidoDeFalta } from "../preparacao/index.ts";
 import { CORPO_INVALIDO, emMinor, type Tratador } from "./comum.ts";
 
 const DESLIGADA = { tipo: "erro", erro: "NOT_IMPLEMENTED" } as const;
 
-/** `POST /internal/preparations` */
-export const listar: Tratador = async (ctx, _corpo, deps) =>
-  deps.preparacao === undefined ? DESLIGADA : await deps.preparacao.listar(ctx);
+/** `POST /internal/preparations`. Sem a `COM_CANCELAMENTO` não se diz o pedido de cancelar (KAM-399). */
+export const listar: Tratador = async (ctx, _corpo, deps) => {
+  if (deps.preparacao === undefined) return DESLIGADA;
+  const lista = await deps.preparacao.listar(ctx);
+  if (lista.tipo !== "ok" || deps.cancelamento !== undefined) return lista;
+  return ok({ ...lista.valor, encomendas: lista.valor.encomendas.map((e) => ({ ...e, cancelamentoPedido: false })) });
+};
 
 function comoPedido(valor: unknown): PedidoDeFalta | null {
   const { sku, qty } = (valor ?? {}) as Record<string, unknown>;

@@ -4,7 +4,7 @@
  * A forma é a do `/internal/turn` e `/internal/resume` do AGR (KAM-025):
  * credencial no cabeçalho, comparação em **tempo constante**, autenticação
  * **antes** de se ler o corpo, e o segredo no inventário. «Mínima» é o
- * adjectivo, e cumpre-se: quarenta e quatro rotas, nenhuma de administração, nenhuma que
+ * adjectivo, e cumpre-se: quarenta e seis rotas, nenhuma de administração, nenhuma que
  * exista «para depois». A `/healthz` fica onde estava e **não** leva credencial
  * — é a sonda do *rolling deploy*, e uma sonda que precisa de segredo é uma
  * sonda que falha no dia em que o segredo roda.
@@ -74,6 +74,7 @@ import { exposicao, TIPO_DE_CONTEUDO } from "../metricas.ts";
 import { BYTES_MAXIMOS_DO_EXTRACTO } from "../devolucoes/index.ts";
 import { BYTES_MAXIMOS_DA_FOLHA } from "../produtos/index.ts";
 import type { ErroDaCriacao } from "../orders/index.ts";
+import * as cancelamento from "./cancelamento.ts";
 import * as carrinhos from "./carrinhos.ts";
 import * as clientes from "./clientes.ts";
 import * as catalogo from "./catalogo.ts";
@@ -147,7 +148,7 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
 }
 
 /**
- * As quarenta e quatro rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
+ * As quarenta e seis rotas: as sete pela ordem em que a cadeia grafo → TLS → COM as
  * toca, as duas do painel do dono (KAM-099), as duas leituras que o KAM-190 lhe
  * acrescenta — uma oferta só, e o estado do canal —, o `screen` do KAM-088
  * para quem não é TypeScript (KAM-222, `../screening/index.ts`) e as duas do
@@ -187,6 +188,8 @@ export function corpoMaximo(rota: (typeof ROTAS)[number]): number {
  * claro e auditada (`../moradas/index.ts`). Sem a `COM_MORADA_DE_ENTREGA` a primeira responde 501.
  * **E as duas da ficha do produto** (KAM-388): lê-la e gravá-la (`../produtos/ficha.ts`).
  * Sem a `COM_FICHA_DO_PRODUTO` respondem 501.
+ * **E as duas do cancelamento** (KAM-399): o cliente que cancela, e a loja que responde ao pedido de
+ * uma encomenda paga (`../cancelamento/index.ts`). Sem a `COM_CANCELAMENTO` respondem 501.
  *
  * **As duas do painel não são administração**, e é a distinção que o «nenhuma
  * de administração» acima defende: servem um dono a ler e a corrigir o **seu**
@@ -239,6 +242,8 @@ export const ROTAS = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/cancel-order",
+  "/internal/resolve-cancellation",
 ] as const;
 
 /**
@@ -493,6 +498,8 @@ const TRATADORES: Readonly<Record<(typeof ROTAS)[number], Tratador>> = {
   "/internal/order-address": moradas.moradaDaEncomenda,
   "/internal/product-details": catalogo.lerFicha,
   "/internal/save-product-details": catalogo.gravarFicha,
+  "/internal/cancel-order": cancelamento.cancelar,
+  "/internal/resolve-cancellation": cancelamento.decidir,
 };
 
 /**

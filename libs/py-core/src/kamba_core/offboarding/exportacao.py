@@ -46,7 +46,8 @@ ate a purga, igual a que o ZIP ja leva.
   (KAM-218): as `ofertas` (a `offer_terms`, termos comerciais por SKU), as
   `zonas_de_entrega` (KAM-396), os `pontos_de_levantamento` (KAM-397),
   as `devolucoes` e as `entradas_do_banco` (KAM-404), as `preparacoes` e os
-  `artigos_em_falta` (KAM-406) e os `aceites` (a prova de aceite do KAM-090).
+  `artigos_em_falta` (KAM-406), os `pedidos_de_cancelamento` (KAM-399) e os
+  `aceites` (a prova de aceite do KAM-090).
 * **O texto das conversas**: esta base guarda de cada conversa o canal, o
   modo e as janelas, e nao o texto — o CHR nao o guarda, e as mensagens vivem
   no Chatwoot (o espelho do KAM-019). A coleccao `conversas` sai com os
@@ -111,10 +112,11 @@ from .contrato import (
 #: 1.8.0 (KAM-474): os dias marcados nos `pontos_de_levantamento`.
 #: 1.9.0 (KAM-406): as coleccoes `preparacoes` e `artigos_em_falta`.
 #: 1.10.0 (KAM-388): a ficha do produto nas `ofertas`.
+#: 1.11.0 (KAM-399): a coleccao `pedidos_de_cancelamento`.
 #: O KAM-304 nao sobe a versao: `indisponiveis` ganha valores (um
 #: `objectos/<chave>` por objecto com a chave fora da forma canonica), e nenhum
 #: campo entra nem muda de sentido.
-VERSAO_DO_MANIFESTO: Final = "1.10.0"
+VERSAO_DO_MANIFESTO: Final = "1.11.0"
 
 #: O tecto dos bytes dos objectos dentro do pacote. *Proposta*, sem medicao: o
 #: pacote monta-se em memoria no processo dos dados. Acima dele, os bytes ficam
@@ -242,6 +244,13 @@ COLECCOES: Final[Mapping[str, str]] = {
         FROM (SELECT * FROM platform.order_missing_items WHERE tenant_id = %s::uuid) f
         LEFT JOIN platform.orders_mirror o ON o.tenant_id = f.tenant_id AND o.id = f.order_id
        ORDER BY f.criada_at, f.id
+    """,
+    # KAM-399: os clientes que pediram para cancelar uma encomenda paga, e a decisao.
+    "pedidos_de_cancelamento": """
+      SELECT o.numero_publico, r.pedido_at, r.decisao, r.decidido_at
+        FROM (SELECT * FROM platform.order_cancel_requests WHERE tenant_id = %s::uuid) r
+        LEFT JOIN platform.orders_mirror o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
+       ORDER BY r.pedido_at, r.id
     """,
     # KAM-218: a prova de aceite do KAM-090 — cada documento aceite, a versao,
     # o `sha256` do texto e o `evidence_hash` que o `CHECK` da `0040` amarra ao

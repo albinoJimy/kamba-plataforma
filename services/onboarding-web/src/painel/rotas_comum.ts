@@ -32,6 +32,7 @@ import { cabecalhos } from "./pagina.ts";
 import type { PontosDoPainel } from "./pontos.ts";
 import type { LeitorDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import type { OpcoesDosAvisosPorSms } from "./avisos_sms.ts";
+import type { CancelamentosDoPainel } from "./cancelamento.ts";
 import type { PreparacaoDoPainel } from "./preparacao.ts";
 import type { EncerramentoDoPainel, OpcoesDaTroca, TesteDoPainel } from "./rotas_conta.ts";
 import type { OpcoesDaConversa, OpcoesDaFoto } from "./rotas_conversa.ts";
@@ -84,6 +85,8 @@ export interface OpcoesDoPainel {
   readonly devolucoes?: DevolucoesDoPainel | undefined;
   /** KAM-406: a preparação das encomendas. Ausente com a flag desligada, e as duas rotas dão 404. */
   readonly preparacao?: PreparacaoDoPainel | undefined;
+  /** KAM-399: os pedidos de cancelamento. Ausente com a flag desligada: a rota dá 404 e nada se mostra. */
+  readonly cancelamentos?: CancelamentosDoPainel | undefined;
   /** KAM-388: a ficha do produto. Ausente com a flag desligada, e a rota dá 404. */
   readonly ficha?: FichaDoPainel | undefined;
   /** KAM-434: os avisos ao dono por receber. Ausente com a flag desligada, e a página não os diz. */

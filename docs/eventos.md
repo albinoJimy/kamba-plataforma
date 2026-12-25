@@ -521,7 +521,7 @@ emite é especulação.
 | `order.expired` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `expira_at` |
 | `order.cancelled` | COM | COM/stock, AGR, DAT | order | P1 | P | `order_id`, `motivo` |
 | `order.delivered` | COM | REP, DAT | order | P1 | P | `order_id`, `entrega_confirmada_por` |
-| `order.exception` | COM | HND (dono e ops), DAT; o AGR na `v3`, só com o artigo em falta | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id`; na `v3`, `falta_id` em vez dele no `artigo_em_falta` |
+| `order.exception` | COM | HND (dono e ops), DAT; o AGR na `v3`, com o artigo em falta, e na `v4`, com um cancelamento pedido ou decidido | order | P1 | P | `order_id`, `excepcao`, `evento_pagamento_id`; na `v3`, `falta_id` em vez dele no `artigo_em_falta`; na `v4`, `cancelamento_id` nos quatro cancelamentos |
 | `order.preparation_changed` | COM | AGR (avisa o cliente), DAT | order | P1 | P | `order_id`, `preparacao`, `causa` |
 | `order.refund_requested` | COM | HND (dono e ops), DAT | order | P1 | P | `order_id`, `motivo`, `valor_minor`, `currency` |
 | `order.refund_resolved` | COM | PAY (fecha o caso), DAT | order | P1 | P | `order_id`, `refund_case_id`, `desfecho` |
@@ -611,3 +611,4 @@ fica o que o envelope não traz e mais nada.
 | 1.14 | Dezembro 2026 | **KAM-475.** §10: entra o `conversation.notice_held`, um aviso ao cliente que ficou guardado, que o AGR lê para dar a nota ao colega ou para o enviar se a conversa já voltou. | Equipa KAMBÁ (redigido por agente) |
 | 1.15 | Dezembro 2026 | **KAM-434.** §10: o AGR passa a ler o `order.created`, para avisar o dono da encomenda nova. O contrato não muda. | Equipa KAMBÁ (redigido por agente) |
 | 1.16 | Dezembro 2026 | **KAM-403.** §10: entra o `payment.not_completed`, o pagamento da conta manual que a loja recusou, recebeu em parte ou deixou sem resposta, que o AGR lê para avisar o cliente. | Equipa KAMBÁ (redigido por agente) |
+| 1.17 | Dezembro 2026 | **KAM-399.** §10: o `order.exception` ganha a `v4`, com o pedido do cliente para cancelar uma encomenda paga e a decisão da loja, que o AGR lê para avisar o dono e o cliente. | Equipa KAMBÁ (redigido por agente) |

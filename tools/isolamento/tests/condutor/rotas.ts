@@ -1613,7 +1613,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As quarenta e quatro rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As quarenta e seis rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1621,7 +1621,8 @@ async function lerPorContacto(
  * da importacao por CSV do KAM-390, as duas das zonas de entrega do KAM-396, as duas
  * dos pontos de levantamento do KAM-397, a dos dias marcados neles (KAM-474), as cinco das devolucoes e do extracto do banco do KAM-404
  * as tres do carrinho guardado do KAM-393, as tres dos dados do cliente do KAM-394, as tres da preparacao da encomenda do KAM-406,
- * as duas da morada de entrega do KAM-395 e as duas da ficha do produto do KAM-388.
+ * as duas da morada de entrega do KAM-395, as duas da ficha do produto do KAM-388 e as duas do
+ * cancelamento da encomenda do KAM-399.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1668,9 +1669,11 @@ const ROTAS_DO_COM = [
   "/internal/order-address",
   "/internal/product-details",
   "/internal/save-product-details",
+  "/internal/cancel-order",
+  "/internal/resolve-cancellation",
 ] as const;
 
-/** O `item` enumerado de uma das quarenta e quatro. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das quarenta e seis. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1753,7 +1756,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2054,6 +2057,16 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
+  // KAM-399: o cancelamento da encomenda, outra dependencia a parte.
+  const cancelamento: Record<string, unknown> = {
+    async cancelar(ctx: unknown) {
+      return servir("cancelarEncomenda", ctx, valorDeA({ feito: true, desfecho: "cancelada" }));
+    },
+    async decidir(ctx: unknown) {
+      return servir("decidirCancelamento", ctx, valorDeA({ feito: true, aceite: false }));
+    },
+  };
+
   // KAM-394: os dados do cliente, outra dependencia a parte.
   const clientes: Record<string, unknown> = {
     async falta(ctx: unknown) {
@@ -2085,7 +2098,7 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, moradas, fichas, registo };
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, cancelamento, moradas, fichas, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2313,6 +2326,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/change-payment-method") {
       return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A, meio: "transferencia" };
     }
+    if (rota === "/internal/cancel-order") return { order_id: ORDER_DE_A, contact_id: CONTACTO_DE_A };
+    if (rota === "/internal/resolve-cancellation") return { cancelamento_id: ORDER_DE_A, aceite: false };
     return { order_id: ORDER_DE_A };
   }
 
@@ -2401,6 +2416,8 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
     if (rota === "/internal/change-payment-method") {
       return { order_id: canario, contact_id: contactoDeB, meio: "transferencia" };
     }
+    if (rota === "/internal/cancel-order") return { order_id: canario, contact_id: contactoDeB };
+    if (rota === "/internal/resolve-cancellation") return { cancelamento_id: contactoDeB, aceite: true };
     return { order_id: canario };
   }
 
@@ -2455,6 +2472,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       carrinhos: recusa.carrinhos,
       clientes: recusa.clientes,
       preparacao: recusa.preparacao,
+      cancelamento: recusa.cancelamento,
       moradas: recusa.moradas,
       fichas: recusa.fichas,
       credencial: INTERNO_DE_ENSAIO,
@@ -2470,6 +2488,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       carrinhos: sonda.carrinhos,
       clientes: sonda.clientes,
       preparacao: sonda.preparacao,
+      cancelamento: sonda.cancelamento,
       moradas: sonda.moradas,
       fichas: sonda.fichas,
       credencial: INTERNO_DE_ENSAIO,
@@ -3517,6 +3536,8 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/confirmar",
   "rota:onboarding-web:painel/avisos_sms:rotasDosAvisosPorSms:POST:/painel/avisos/retirar",
+  // KAM-399: a resposta da loja a um pedido de cancelamento.
+  "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -3990,6 +4011,16 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-399: os pedidos de cancelamento. Decidir o de outro responde o que o COM responde: `NOT_FOUND`.
+    const tenantsDoCancelamento: string[] = [];
+    const cancelamentosDaLoja = {
+      porDecidir: async (_tenant: string) => [],
+      decidirCancelamento: async (tenant: string, _actor: unknown, pedido: string) => {
+        tenantsDoCancelamento.push(tenant);
+        return pedido === casoDo(tenant) ? { tipo: "ok", valor: { feito: true } } : { tipo: "erro", erro: "NOT_FOUND" };
+      },
+    };
+
     // KAM-433: a segunda pessoa. Cada tenant tem a sua, e a de outro nao existe.
     const PESSOA_DE_A = "0000000a-0000-4000-8000-000000000433";
     const PESSOA_DE_B = "0000000b-0000-4000-8000-000000000433";
@@ -4120,6 +4151,7 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       ficha,
       devolucoes,
       preparacao,
+      cancelamentos: cancelamentosDaLoja,
       segundaPessoa,
       encerramento,
       avisosPorSms: { contacto: contactoPorSms, anelDoPepper: [chave], contadores: { anotar: async () => 1 } },
@@ -4462,6 +4494,25 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
         passoDaPreparacao(headers, CASO_DE_B, `chave-x01-passo-${vez}-0000000`),
         () => `sonda=${aSuaEncomenda.status === 200 ? "viva" : "morta"} ${tenantDaPreparacao()}`,
       );
+    }
+
+    // ---- KAM-399: a decisao sobre o pedido de B com a sessao de A (409). A sonda (o de A) vai fora
+    // das entradas, porque da 200.
+    const daDecisao = (headers: Record<string, string>, pedido: string) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ pedido, aceite: true, tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    const oSeuPedido = await app.request(
+      `/painel/encomendas/${ORDEM_DE_A_NO_PAINEL}/cancelamento`, daDecisao({ cookie: cookieDeA }, CASO_DE_A));
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/cancelamento`, vez);
+      tenantsDoCancelamento.length = 0;
+      await empurrar(
+        ITENS_DO_PAINEL.find((item) => item.endsWith("POST:/painel/encomendas/:id/cancelamento")) as string,
+        "POST", c, daDecisao(headers, CASO_DE_B),
+        () => `sonda=${oSeuPedido.status === 200 ? "viva" : "morta"} tenant=${
+          tenantsDoCancelamento.length === 1 && tenantsDoCancelamento[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
     }
 
     // ---- KAM-433: a segunda pessoa, com o tenant de B no pedido, e a retirada da pessoa de B

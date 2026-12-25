@@ -121,6 +121,9 @@ ENCOMENDAS_PRAZO: Final = Inteiro(
 ENCOMENDAS_FALTA_SEGUIR: Final = Booleano(chave="encomendas.falta_seguir", omissao=False)
 ENCOMENDAS_FALTA_REEMBOLSO: Final = Booleano(chave="encomendas.falta_reembolso", omissao=False)
 
+#: Se o cliente cancela sozinho uma encomenda ja paga ate ela estar em preparacao (KAM-399).
+ENCOMENDAS_CANCELAR_PAGA: Final = Booleano(chave="encomendas.cancelar_paga", omissao=False)
+
 #: Todas, pela ordem da politica.
 CATALOGO: Final[tuple[Definicao, ...]] = (
     SILENCIO_DO_DONO,
@@ -146,4 +149,5 @@ CATALOGO: Final[tuple[Definicao, ...]] = (
     ENCOMENDAS_PRAZO,
     ENCOMENDAS_FALTA_SEGUIR,
     ENCOMENDAS_FALTA_REEMBOLSO,
+    ENCOMENDAS_CANCELAR_PAGA,
 )

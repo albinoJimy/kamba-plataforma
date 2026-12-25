@@ -81,6 +81,7 @@ import {
   transition,
   type Encomendas,
 } from "../orders/transition.ts";
+import { SQL_TRANCAR_ENCOMENDA } from "../orders/consultas.ts";
 import { fixarPrazo, prazoDoEvento } from "../reservations/consumers.ts";
 import { ATIVA, TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import {
@@ -538,6 +539,7 @@ async function aplicarReferencia(
     agora,
   };
 
+  await repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
   const reservas = { repo, agora };
@@ -675,8 +677,11 @@ async function aplicarExpiracao(
     agora,
   };
 
+  await repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
+  // O cliente cancelou (KAM-399), e a loja confirmou depois uma parte que já vinha a caminho.
+  if (String(antes["estado"]) === "cancelada") return await devolverPartes(bd, envelope.tenant_id, repo, orderId);
   if (String(antes["estado"]) !== "aguarda_pagamento") return;
 
   const libertadas = await releaseReservation({ repo, agora }, orderId, "expirada");
@@ -701,10 +706,19 @@ async function aplicarExpiracao(
   if (resultado.tipo === "erro") {
     throw new EfeitoRecusadoError("transition", resultado.erro);
   }
-  // O pedido fechou com uma parte do dinheiro na loja (KAM-403): abre-se um caso por cada uma.
+  await devolverPartes(bd, envelope.tenant_id, repo, orderId);
+}
+
+/** O pedido fechou com uma parte do dinheiro na loja (KAM-403): abre-se um caso por cada uma. */
+async function devolverPartes(
+  bd: ClienteSql,
+  tenantId: string,
+  repo: ReturnType<typeof repoBase>,
+  orderId: string,
+): Promise<void> {
   for (const parte of await repo.noTenant(SQL_PARTES_DA_EXPIRADA, [orderId])) {
     const recebido = BigInt(String(parte["recebido_minor"]));
-    await emitir(bd, envelope.tenant_id, {
+    await emitir(bd, tenantId, {
       ...EMISSOES.reembolso,
       orderId,
       payload: payloadDeReembolsoPedido(orderId, "pagamento_apos_cancelamento", recebido, String(parte["currency"])),

@@ -438,10 +438,15 @@ def mensagem_por_responder(cursor: Any, *, tenant_id: str, conversation_id: str)
     return linha is not None and bool(linha[0])
 
 
+def _e_do_cancelamento(aviso: Aviso) -> bool:
+    """A resposta da loja a um cancelamento (KAM-399) viaja no mesmo tipo da falta."""
+    return aviso.envelope is not None and aviso.envelope.payload.get("excepcao") in handlers.TEXTOS_DA_DECISAO
+
+
 def _peso(aviso: Aviso) -> int:
     """A pergunta que prende o pedido primeiro, depois o que o cliente tem de ir fazer."""
     if aviso.tipo == TIPO_DA_FALTA:
-        return 2
+        return 0 if _e_do_cancelamento(aviso) else 2
     passo = None if aviso.envelope is None else aviso.envelope.payload.get("preparacao")
     return 1 if aviso.tipo == TIPO_DA_PREPARACAO and passo == PRONTA else 0
 
@@ -471,7 +476,10 @@ def _reler(aviso: Aviso, encomenda: LeituraDaEncomenda | None, accoes_de: Accoes
     return accoes
 
 
-def _assunto(tipo: str) -> str:
+def _assunto(aviso: Aviso) -> str:
+    tipo = aviso.tipo
+    if _e_do_cancelamento(aviso):
+        return "cancelamento"  # nem cala o «pronto», nem se cala por ele
     if handlers.e_de_referencia(tipo):
         return "referencia"
     return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"
@@ -559,7 +567,7 @@ def _envio_do_pedido(
     #: outro aviso os leva.
     escolhidos: set[str] = set()
     for aviso in grupo:
-        assunto = _assunto(aviso.tipo)
+        assunto = _assunto(aviso)
         if assunto in escolhidos:
             calados.append((aviso, MOTIVO_SUBSTITUIDO))
             continue

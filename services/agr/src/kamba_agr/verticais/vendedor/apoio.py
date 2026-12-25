@@ -323,6 +323,12 @@ class Dependencias:
     #: e para a consulta do KAM-409.
     #: `None` e o AGR sem COM, que tambem nao cria encomendas. **Nao e uma tool**: nenhum modelo a ve.
     encomendas_abertas: Any | None = None
+    #: KAM-399. O cliente que cancela uma encomenda (`cancelamento_da_encomenda.CancelamentosPeloCom`).
+    #: So depois do «Sim, cancelar». **Nao e uma tool**: nenhum modelo a ve.
+    cancelamentos: Any | None = None
+    #: KAM-399. Os botoes da ultima resposta entregue (`opcoes_abertas.leitor_da_ultima_resposta`):
+    #: um «sim» escrito so cancela em resposta a pergunta. `None`, ou uma falha, e volta-se a perguntar.
+    ultima_resposta: Callable[[Mapping[str, Any]], tuple[str, ...]] | None = None
     #: KAM-393. O carrinho guardado no COM (`carrinhos_guardados.CarrinhosGuardados`): o carrinho
     #: sobrevive a conversa, e o cliente que volta encontra-o. `None` com a
     #: `KAMBA_CARRINHO_GUARDADO` desligada ou sem COM. So vale com as `varias_linhas`. **Nao e uma

@@ -298,6 +298,10 @@ class TestTitulosDosBotoes(unittest.TestCase):
             f"{saida.PREFIXO_DE_COMPRAR}arroz",
             f"{saida.PREFIXO_DE_DETALHES}arroz",
             saida.BOTAO_OUTRO_PRODUTO,
+            # KAM-399: cancelar uma encomenda.
+            f"{saida.PREFIXO_DE_DESISTIR}K7PX2QA9",
+            f"{saida.PREFIXO_DO_SIM}K7PX2QA9",
+            f"{saida.PREFIXO_DE_MANTER_ENCOMENDA}K7PX2QA9",
             # KAM-394: os dados do cliente.
             saida.BOTAO_ESTE_NUMERO,
             saida.BOTAO_OUTRO_NUMERO,
@@ -345,6 +349,10 @@ class TestTitulosDosBotoes(unittest.TestCase):
                 # KAM-388: o artigo escolhido.
                 saida.PREFIXO_DE_COMPRAR,
                 saida.PREFIXO_DE_DETALHES,
+                # KAM-399: cancelar uma encomenda.
+                saida.PREFIXO_DE_DESISTIR,
+                saida.PREFIXO_DO_SIM,
+                saida.PREFIXO_DE_MANTER_ENCOMENDA,
             },
         )
         # O prefixo sozinho nao e botao.

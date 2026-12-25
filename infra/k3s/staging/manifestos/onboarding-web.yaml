@@ -61,6 +61,8 @@ items:
                 - "node"
                 - "services/onboarding-web/src/server.ts"
               env:
+                - name: "COM_CANCELAMENTO"
+                  value: "1"
                 - name: "COM_FICHA_DO_PRODUTO"
                   value: "1"
                 - name: "COM_PONTOS_DE_LEVANTAMENTO"

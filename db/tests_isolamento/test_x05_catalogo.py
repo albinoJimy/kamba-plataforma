@@ -337,6 +337,8 @@ class TestCatalogoReal(ComBase):
                 # O `order_state_graph` **nao** esta aqui, e nao e falta: nao
                 # tem `tenant_id`, e a descoberta do X-05 pergunta pela coluna.
                 # E tabela de referencia, como a `evt_subscricoes`.
+                # KAM-399: o pedido de cancelar uma encomenda paga.
+                ("platform", "order_cancel_requests", "tenant_id"),
                 ("platform", "order_intents", "tenant_id"),
                 # KAM-406: a preparacao, o registo dela e o artigo em falta.
                 ("platform", "order_missing_items", "tenant_id"),
@@ -736,6 +738,8 @@ class TestCatalogoReal(ComBase):
                 # o `rls.enable_tenant_rls` e o unico sitio onde a politica se
                 # escreve. O `order_state_graph` nao aparece: nao tem
                 # `tenant_id`, e e tabela de referencia.
+                # KAM-399.
+                ("order_cancel_requests", "tenant_iso", "ALL", "{public}"),
                 ("order_intents", "tenant_iso", "ALL", "{public}"),
                 # KAM-406.
                 ("order_missing_items", "tenant_iso", "ALL", "{public}"),
@@ -1085,6 +1089,8 @@ class TestCatalogoReal(ComBase):
              # falhou. Quem acrescentar uma tabela isolada corre o *gate* 6
              # **inteiro**: as listas sao perguntas diferentes sobre a mesma
              # tabela. Medido outra vez, com 31 erros e 2 falhas.
+             # KAM-399: o pedido de cancelar uma encomenda paga.
+             "order_cancel_requests",
              "order_intents",
              # KAM-406: a preparacao, o registo dela e o artigo em falta.
              "order_missing_items", "order_preparation_log", "order_preparations",

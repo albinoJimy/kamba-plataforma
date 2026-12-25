@@ -299,6 +299,13 @@ TITULO_DA_SAIDA: Final = {
 }
 
 
+#: KAM-399. Cancelar uma encomenda, com o numero publico dela: `desistir:{numero}` abre a pergunta,
+#: e so o `desistir:sim:{numero}` a cancela. Nao comecam por `cancelar`, que e o id do carrinho.
+#: Titulos *proposta* ao fundador (os dois ultimos sao os do ticket).
+PREFIXO_DE_DESISTIR: Final = "desistir:"
+PREFIXO_DO_SIM: Final = "desistir:sim:"
+PREFIXO_DE_MANTER_ENCOMENDA: Final = "desistir:nao:"
+
 #: KAM-394. As respostas as perguntas sobre os dados do cliente. O id nunca leva o valor.
 #: Titulos *proposta* ao fundador.
 PREFIXO_DOS_DADOS: Final = "dados:"
@@ -321,6 +328,10 @@ def meio_e_referencia(prefixo: str, identificador: str) -> tuple[str, str] | Non
 #: no do preco), pela razao do `confirm:`; o titulo e um por prefixo. Os
 #: prefixos sao os de `catalogo/regras.py`, e um ensaio confronta-os.
 TITULOS_POR_PREFIXO: Final = {
+    # KAM-399, *proposta*. O mais comprido primeiro.
+    PREFIXO_DO_SIM: "Sim, cancelar",
+    PREFIXO_DE_MANTER_ENCOMENDA: "Manter encomenda",
+    PREFIXO_DE_DESISTIR: "Cancelar pedido",
     # KAM-388, *proposta*: o `PREFIXO_DE_COMPRAR` e o `PREFIXO_DE_DETALHES`.
     "art:comprar:": "Comprar",
     "art:detalhes:": "Ver detalhes",

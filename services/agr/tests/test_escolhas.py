@@ -869,6 +869,7 @@ def por_declarar(pedem: dict[str, str]) -> list[str]:
         **textos.TEXTOS_DO_CARRINHO,
         **textos.TEXTOS_DAS_ESCOLHAS,
         **textos.TEXTOS_DO_CANCELAMENTO,
+        **textos.TEXTOS_DE_CANCELAR_A_ENCOMENDA,
         **textos.TEXTOS_DA_CONSULTA,
         **textos.TEXTOS_DO_LEVANTAMENTO,
         **textos.TEXTOS_DOS_MEIOS,

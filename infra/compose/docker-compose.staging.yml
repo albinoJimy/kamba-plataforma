@@ -1059,6 +1059,9 @@ services:
       # KAM-406: a preparacao das encomendas. A mesma flag no `onboarding-web` (a pagina) e
       # no `com-pagamentos` (o pagamento que a comeca).
       COM_PREPARACAO: "1"
+      # KAM-399: o cliente cancela uma encomenda. A mesma flag no `onboarding-web`, onde a loja
+      # responde ao pedido de uma ja paga. O `agr` segue o que o `com` lhe diz.
+      COM_CANCELAMENTO: "1"
       # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       # KAM-398: o prazo para pagar por loja e por meio. A mesma flag no `agr` e no `onboarding-web`.
@@ -1292,6 +1295,8 @@ services:
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
       COM_PREPARACAO: "1"
+      # KAM-399: os pedidos de cancelamento por responder; a mesma flag do `com`.
+      COM_CANCELAMENTO: "1"
       # KAM-434: os avisos ao dono por receber, na pagina das encomendas; a mesma flag do `agr`.
       KAMBA_AVISOS_AO_DONO: ligada
       # KAM-433: a pagina da segunda pessoa; a mesma flag do `com`.

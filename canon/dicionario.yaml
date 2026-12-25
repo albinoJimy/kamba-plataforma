@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.244"
+versao_dicionario: "1.245"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -1544,7 +1544,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.5"
     conceito: "Campos de payload dos eventos"
-    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho, meio, preparacao, causa, excepcao, falta_id"
+    canonico: "order_id, review_id, numero_publico, sku, qty, linhas, currency, nota, motivo, entrega_modo, entrega_confirmada_por, paga_via, expira_at, autenticacao, authn_ok, provider_event_id, plano, evento_pagamento_id, subscription_id, periodo_inicio, periodo_fim, kyc_nivel, tecto_inicial_minor, intervencao_humana, quote_id, quantidade, validade_ate, reply_id, canal, content_item_id, modo, refund_case_id, desfecho, meio, preparacao, causa, excepcao, falta_id, cancelamento_id"
     literais:
       - "order_id"
       - "review_id"
@@ -1584,6 +1584,7 @@ entradas:
       - "causa"
       - "excepcao"
       - "falta_id"
+      - "cancelamento_id"
     nomes:
       - "order_id"
       - "review_id"
@@ -1623,6 +1624,7 @@ entradas:
       - "causa"
       - "excepcao"
       - "falta_id"
+      - "cancelamento_id"
     nomes_nota:
       - "meio"
       - "refund_case_id"
@@ -8287,7 +8289,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR, PEDIDO_POR_CANCELAR}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8366,6 +8368,7 @@ entradas:
       - "ENTREGA_POR_LER"
       - "ENTREGA_OUTRA_MENSAGEM"
       - "MORADA_POR_REPETIR"
+      - "PEDIDO_POR_CANCELAR"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8445,7 +8448,9 @@ entradas:
       - "ENTREGA_POR_LER"
       - "ENTREGA_OUTRA_MENSAGEM"
       - "MORADA_POR_REPETIR"
+      - "PEDIDO_POR_CANCELAR"
     nomes_nota:
+      - "PEDIDO_POR_CANCELAR"
       - "cart_build"
       - "confirm_gate"
       - "CARRINHO_GUARDADO"
@@ -9891,7 +9896,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:nome:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, tentar:{numero_publico}, resto:{numero_publico}, outro:{numero_publico}, art:comprar:{sku}, art:detalhes:{sku}, falta:{saida}:{falta_id}, desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9913,6 +9918,9 @@ entradas:
       - "art:comprar:{sku}"
       - "art:detalhes:{sku}"
       - "falta:{saida}:{falta_id}"
+      - "desistir:{numero_publico}"
+      - "desistir:sim:{numero_publico}"
+      - "desistir:nao:{numero_publico}"
       - "ponto:{id}"
       - "meio:{meio}:{cart_id}"
       - "forma:{numero_publico}"
@@ -9954,6 +9962,9 @@ entradas:
       - "falta"
       - "saida"
       - "falta_id"
+      - "desistir"
+      - "sim"
+      - "nao"
       - "id"
       - "meio"
       - "forma"
@@ -9991,6 +10002,8 @@ entradas:
       - "zona"
       - "bairro"
       - "resumo"
+      - "desistir"
+      - "sim"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -10037,11 +10050,15 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.20.2"
+    canonico: "1.21.0"
     literais:
-      - "1.20.2"
+      - "1.21.0"
     nomes: []
     nomes_nota:
+      - "desistir"
+      - "PEDIDO_POR_CANCELAR"
+      - "por_cancelar"
+      - "cancelamento_pedido"
       - "cart"
       - "nome"
       - "art"
@@ -10995,7 +11012,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Quarenta e quatro, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details"
+    canonico: "Quarenta e seis, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation"
     literais:
       - "ROTAS"
     nomes:
@@ -15992,6 +16009,7 @@ entradas:
       - "indisponivel"
       - "limite"
       - "activo"
+      - "cancelamento_decidir"
     variantes_literais: []
   - seccao: "3.56"
     conceito: "O estado do canal no painel"
@@ -21882,10 +21900,10 @@ entradas:
     variantes_literais: []
   - seccao: "3.77"
     conceito: "O pacote do titular"
-    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.9.0, num ZIP reproduzível na classe dsar do STO"
+    canonico: "manifesto com VERSAO_DO_MANIFESTO = 1.11.0, num ZIP reproduzível na classe dsar do STO"
     literais:
       - "VERSAO_DO_MANIFESTO"
-      - "1.9.0"
+      - "1.11.0"
       - "dsar"
     nomes:
       - "VERSAO_DO_MANIFESTO"
@@ -21910,6 +21928,7 @@ entradas:
       - "bank_entries"
       - "preparacoes"
       - "artigos_em_falta"
+      - "pedidos_de_cancelamento"
     variantes_literais: []
   - seccao: "3.77"
     conceito: "Os telefones para a exportação"
@@ -31020,6 +31039,282 @@ entradas:
     nomes: []
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Interruptor do cancelamento"
+    canonico: "COM_CANCELAMENTO"
+    literais:
+      - "COM_CANCELAMENTO"
+    nomes:
+      - "COM_CANCELAMENTO"
+    nomes_nota:
+      - "com"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Aresta nova"
+    canonico: "aguarda_pagamento→cancelada"
+    literais:
+      - "aguarda_pagamento"
+      - "cancelada"
+    nomes:
+      - "aguarda_pagamento"
+      - "cancelada"
+    nomes_nota:
+      - "criada"
+      - "cancelada"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Pedido de cancelar uma paga"
+    canonico: "platform.order_cancel_requests(id, tenant_id, order_id, pedido_at, decisao, decidido_at, decidido_por)"
+    literais:
+      - "platform.order_cancel_requests(id, tenant_id, order_id, pedido_at, decisao, decidido_at, decidido_por)"
+    nomes:
+      - "platform.order_cancel_requests"
+      - "id"
+      - "tenant_id"
+      - "order_id"
+      - "pedido_at"
+      - "decisao"
+      - "decidido_at"
+      - "decidido_por"
+    nomes_nota:
+      - "FORCE"
+      - "order_cancel_requests_aberto_uq"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Decisão do pedido"
+    canonico: "order_cancel_requests.decisao ∈ {aceite, recusado}"
+    literais:
+      - "order_cancel_requests.decisao"
+      - "aceite"
+      - "recusado"
+    nomes:
+      - "order_cancel_requests.decisao"
+      - "aceite"
+      - "recusado"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Quem decidiu"
+    canonico: "order_cancel_requests.decidido_por"
+    literais:
+      - "order_cancel_requests.decidido_por"
+    nomes:
+      - "order_cancel_requests.decidido_por"
+    nomes_nota:
+      - "dono"
+      - "id"
+      - "ops"
+      - "regra_da_loja"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Política da loja"
+    canonico: "encomendas.cancelar_paga"
+    literais:
+      - "encomendas.cancelar_paga"
+    nomes:
+      - "encomendas.cancelar_paga"
+    nomes_nota:
+      - "false"
+      - "em_preparacao"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Quem a pode cancelar"
+    canonico: "cancelamento ∈ {cliente, loja, pedido}, nas leituras do COM ao AGR"
+    literais:
+      - "cancelamento"
+      - "cliente"
+      - "loja"
+      - "pedido"
+    nomes:
+      - "cancelamento"
+      - "cliente"
+      - "loja"
+      - "pedido"
+    nomes_nota:
+      - "pedido"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Pedido à espera, na leitura"
+    canonico: "OrderView.cancelamentoPedido; no SQL_LISTAR, cancelamento_pedido"
+    literais:
+      - "OrderView.cancelamentoPedido"
+      - "SQL_LISTAR"
+      - "cancelamento_pedido"
+    nomes:
+      - "OrderView.cancelamentoPedido"
+      - "SQL_LISTAR"
+      - "cancelamento_pedido"
+    nomes_nota:
+      - "id"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Rotas do cancelamento"
+    canonico: "POST /internal/cancel-order, POST /internal/resolve-cancellation"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "order_id"
+      - "contact_id"
+      - "agente"
+      - "cancelamento_id"
+      - "aceite"
+      - "dono"
+      - "ops"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "O que o cancelamento fez"
+    canonico: "desfecho ∈ {cancelada, pedido, reembolso}"
+    literais:
+      - "desfecho"
+      - "cancelada"
+      - "pedido"
+      - "reembolso"
+    nomes:
+      - "desfecho"
+      - "cancelada"
+      - "pedido"
+      - "reembolso"
+    nomes_nota:
+      - "feito"
+      - "true"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Porque não se cancela"
+    canonico: "{em_verificacao, com_recebido, em_entrega, entregue, expirada, outra}"
+    literais:
+      - "em_verificacao"
+      - "com_recebido"
+      - "em_entrega"
+      - "entregue"
+      - "expirada"
+      - "outra"
+    nomes:
+      - "em_verificacao"
+      - "com_recebido"
+      - "em_entrega"
+      - "entregue"
+      - "expirada"
+      - "outra"
+    nomes_nota:
+      - "feito"
+      - "false"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Porque a loja não decidiu"
+    canonico: "{ja_decidido, ja_nao_se_cancela, ja_em_reembolso}"
+    literais:
+      - "ja_decidido"
+      - "ja_nao_se_cancela"
+      - "ja_em_reembolso"
+    nomes:
+      - "ja_decidido"
+      - "ja_nao_se_cancela"
+      - "ja_em_reembolso"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "O que a loja já devolveu"
+    canonico: "OrderView.devolvidoMinor"
+    literais:
+      - "OrderView.devolvidoMinor"
+    nomes:
+      - "OrderView.devolvidoMinor"
+    nomes_nota:
+      - "getOrder"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Última resposta entregue"
+    canonico: "ultima_resposta"
+    literais:
+      - "ultima_resposta"
+    nomes:
+      - "ultima_resposta"
+    nomes_nota:
+      - "agent_replies"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Causas do cancelamento"
+    canonico: "cliente_desiste, cancelamento_aceite, cancelamento_pela_regra"
+    literais:
+      - "cliente_desiste"
+      - "cancelamento_aceite"
+      - "cancelamento_pela_regra"
+    nomes:
+      - "cliente_desiste"
+      - "cancelamento_aceite"
+      - "cancelamento_pela_regra"
+    nomes_nota:
+      - "causa"
+      - "order_state_log"
+      - "motivo"
+      - "order.cancelled"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Excepções do cancelamento"
+    canonico: "order.exception com excepcao ∈ {cancelamento_pedido, cancelamento_pela_regra, cancelamento_aceite, cancelamento_recusado} e cancelamento_id"
+    literais:
+      - "order.exception"
+      - "excepcao"
+      - "cancelamento_pedido"
+      - "cancelamento_pela_regra"
+      - "cancelamento_aceite"
+      - "cancelamento_recusado"
+      - "cancelamento_id"
+    nomes:
+      - "order.exception"
+      - "excepcao"
+      - "cancelamento_pedido"
+      - "cancelamento_pela_regra"
+      - "cancelamento_aceite"
+      - "cancelamento_recusado"
+      - "cancelamento_id"
+    nomes_nota:
+      - "v4"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Rota da decisão no painel"
+    canonico: "POST /painel/encomendas/:id/cancelamento"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "id"
+      - "cancelamento_decidir"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Botões do cancelamento"
+    canonico: "desistir:{numero_publico}, desistir:sim:{numero_publico}, desistir:nao:{numero_publico}"
+    literais:
+      - "desistir:{numero_publico}"
+      - "desistir:sim:{numero_publico}"
+      - "desistir:nao:{numero_publico}"
+    nomes:
+      - "desistir"
+      - "numero_publico"
+      - "sim"
+      - "nao"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Aviso de que se pode cancelar"
+    canonico: "PEDIDO_POR_CANCELAR"
+    literais:
+      - "PEDIDO_POR_CANCELAR"
+    nomes:
+      - "PEDIDO_POR_CANCELAR"
+    nomes_nota:
+      - "state.avisos"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Encomendas que se podem cancelar"
+    canonico: "state.cancelamento_pedido.por_cancelar"
+    literais:
+      - "state.cancelamento_pedido.por_cancelar"
+    nomes:
+      - "state.cancelamento_pedido.por_cancelar"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -33408,6 +33703,20 @@ tabelas:
     assinatura: "platform.retido_decidir(p_confirmacao_id, p_decisao, p_motivo, p_operador)"
     seccao: "3.119"
     conceito: "Decidir"
+  - nome: "order_cancel_requests"
+    esquema: "platform"
+    colunas:
+      - "id"
+      - "tenant_id"
+      - "order_id"
+      - "pedido_at"
+      - "decisao"
+      - "decidido_at"
+      - "decidido_por"
+    aberta: false
+    assinatura: "platform.order_cancel_requests(id, tenant_id, order_id, pedido_at, decisao, decidido_at, decidido_por)"
+    seccao: "3.122"
+    conceito: "Pedido de cancelar uma paga"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -35766,6 +36075,38 @@ dominios:
       - "falhou"
     seccao: "3.120"
     conceito: "Métrica"
+    so_no_registo: false
+  - coluna: "order_cancel_requests.decisao"
+    valores:
+      - "aceite"
+      - "recusado"
+    seccao: "3.122"
+    conceito: "Decisão do pedido"
+    so_no_registo: false
+  - coluna: "cancelamento"
+    valores:
+      - "cliente"
+      - "loja"
+      - "pedido"
+    seccao: "3.122"
+    conceito: "Quem a pode cancelar"
+    so_no_registo: false
+  - coluna: "desfecho"
+    valores:
+      - "cancelada"
+      - "pedido"
+      - "reembolso"
+    seccao: "3.122"
+    conceito: "O que o cancelamento fez"
+    so_no_registo: false
+  - coluna: "excepcao"
+    valores:
+      - "cancelamento_pedido"
+      - "cancelamento_pela_regra"
+      - "cancelamento_aceite"
+      - "cancelamento_recusado"
+    seccao: "3.122"
+    conceito: "Excepções do cancelamento"
     so_no_registo: false
 
 variantes:

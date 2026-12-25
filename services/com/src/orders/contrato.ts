@@ -114,6 +114,8 @@ export const VERSAO_PAYMENT_METHOD_CHANGED = 1;
 export const VERSAO_PREPARATION_CHANGED = 1;
 /** O `order.exception` do artigo em falta: só a `v3` o tem, sem `evento_pagamento_id` (KAM-406). */
 export const VERSAO_EXCEPTION_DA_FALTA = 3;
+/** E o do cancelamento, só na `v4`, com o `cancelamento_id` (KAM-399). */
+export const VERSAO_EXCEPTION_DO_CANCELAMENTO = 4;
 
 /** O `agregado.tipo` dos oito contratos: `order` (é `const` em todos). */
 export const AGREGADO_ORDER = "order";

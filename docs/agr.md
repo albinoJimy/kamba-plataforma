@@ -1456,7 +1456,7 @@ sem dizer qual, ou o toque em «O meu pedido», mostra as encomendas por conclui
 - **As concluídas não aparecem**; perguntar por uma pela referência responde como antes.
 
 **Limites:** lêem-se vinte, e uma encomenda paga conta como por concluir até a loja a dar por entregue. O ponto de
-levantamento entra com o KAM-406, e o cancelamento com o KAM-399.
+levantamento entra com o KAM-406. Cancelar uma pede-se por «cancelar» (KAM-399, mais abaixo).
 
 **O ponto de levantamento (KAM-397, atrás de `KAMBA_PONTOS_DE_LEVANTAMENTO`, desligada).** Quem decide é o COM, na
 mesma ida do `propose-cart` e do `create-order`; o Vendedor pergunta e mostra:
@@ -1623,6 +1623,24 @@ leitura da encomenda traz então o campo `preparacao`, ao lado do pagamento (`tl
 
 **Um limite.** Se o Chatwoot estiver em baixo quando a passagem se abre, a que se recupera leva a mensagem genérica, sem dizer
 que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o aviso guarda-se: ver a seguir.
+
+**Cancelar uma encomenda (KAM-399).** Sem flag no AGR: a leitura das encomendas traz o campo `cancelamento` só com a
+`COM_CANCELAMENTO` ligada no COM, e sem ele ficam as respostas do KAM-460.
+
+- **«Cancelar» pergunta antes.** Com uma encomenda, a pergunta leva a referência, o total, «Sim, cancelar» e «Manter encomenda». Com
+  várias, escolhe-se numa lista e a pergunta vem a seguir. Uma já paga pergunta se quer pedir à loja.
+- **Só o «Sim, cancelar» cancela**, tocado ou respondido por escrito («sim», «quero», «confirmo»). O escrito só vale se a pergunta
+  ainda for a última mensagem que o cliente recebeu, lida da `agent_replies` (`opcoes_abertas.leitor_da_ultima_resposta`). Se
+  entretanto saiu um aviso, ou escreveu alguém da loja, o «sim» volta a abrir a pergunta. O modelo não recebe estes ids, e um
+  «cancelar» repetido volta a perguntar.
+- **Quem só diz «não quero mais nada» não é perguntado.** Ouve que o pedido continua, e que para o cancelar escreve «cancelar».
+- **Quem larga um carrinho não é logo perguntado pela encomenda antiga.** Ouve que ela continua registada, com «Cancelar pedido».
+- **Quem decide é o COM**, com a encomenda trancada (`cancelamento_da_encomenda.py`). Sem resposta, repete-se uma vez, e depois diz-se
+  que não se conseguiu confirmar, com o mesmo botão e o colega. Repetir não cancela duas vezes.
+- **A loja é avisada** (`eventos/ao_dono.py`) da encomenda cancelada e do ponto em que estava, ou do pedido de cancelar uma paga.
+  **Pelo WhatsApp só com a `KAMBA_AVISOS_AO_DONO` ligada.** O pedido vê-se sempre no painel, no topo das «Encomendas».
+- **O cliente ouve a decisão** (`eventos/handlers.py`), se ela ainda for verdade. Fora da janela de 24 horas não sai, por não haver
+  *template*: o pedido fica com «Cliente por avisar» no painel.
 
 **Os avisos guardados (KAM-475).** Fora do modo `bot`, ou com uma passagem à espera, o assistente não escreve ao cliente. O aviso
 de um evento fica na `platform.held_notices`, na transacção que marca o evento como consumido (`eventos/guardados.py`), e o
@@ -2845,3 +2863,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.59 | 2026-12-25 | KAM-482 | §7-F: um pedido continua a ser do cliente depois de a ficha dele se fundir com outra |
 | 1.60 | 2026-12-24 | KAM-477 | §7-F: os pedidos que expiram dão um só aviso, e nenhum sai de noite; um contacto sem conversa fica por avisar (KAM-478) |
 | 1.61 | 2026-12-25 | KAM-485 | §7-H: um tipo ou versão que o AGR ainda não conhece repete-se antes de ir para a DLQ |
+| 1.62 | 2026-12-25 | KAM-399 | §7-F: o cliente cancela uma encomenda, com pergunta antes, e a loja decide a que já está paga |

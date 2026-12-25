@@ -305,6 +305,15 @@ export interface PayloadOrderExceptionV3 {
   readonly falta_id?: string;
 }
 
+/** Payload de `order.exception` v4. */
+export interface PayloadOrderExceptionV4 {
+  readonly order_id: string;
+  readonly excepcao: "pagamento_tardio_sem_stock" | "pagamento_duplicado" | "valor_divergente" | "pagamento_apos_cancelamento" | "artigo_em_falta" | "cancelamento_pedido" | "cancelamento_pela_regra" | "cancelamento_aceite" | "cancelamento_recusado";
+  readonly evento_pagamento_id?: string;
+  readonly falta_id?: string;
+  readonly cancelamento_id?: string;
+}
+
 /** Payload de `order.expired` v1. */
 export interface PayloadOrderExpired {
   readonly order_id: string;
@@ -1052,7 +1061,7 @@ export const CATALOGO = {
     },
   },
   "order.exception": {
-    versoes: [1, 2, 3],
+    versoes: [1, 2, 3, 4],
     formas: {
       1: {
         obrigatorios: ["evento_pagamento_id", "excepcao", "order_id"],
@@ -1065,6 +1074,10 @@ export const CATALOGO = {
       3: {
         obrigatorios: ["excepcao", "order_id"],
         permitidos: ["evento_pagamento_id", "excepcao", "falta_id", "order_id"],
+      },
+      4: {
+        obrigatorios: ["excepcao", "order_id"],
+        permitidos: ["cancelamento_id", "evento_pagamento_id", "excepcao", "falta_id", "order_id"],
       },
     },
   },
