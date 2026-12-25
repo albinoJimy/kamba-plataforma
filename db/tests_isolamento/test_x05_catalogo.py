@@ -1782,7 +1782,8 @@ class TestFicheirosDePolitica(unittest.TestCase):
     PARADAS_NA_ALLOWLIST = (
         "platform.confirmacoes_suspensas(p_contact_id uuid)",
         "platform.confirmacoes_suspensas_trancar(p_contact_id uuid)",
-        "platform.confirmacao_parada(p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint)",
+        "platform.confirmacao_parada(p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint, p_canal_msg_id text)",
+        "platform.primeira_anulada(p_contact_id uuid, p_dada_at timestamp with time zone)",
         "platform.confirmacoes_suspender(p_contact_id uuid, p_motivo text, p_operador text)",
         "platform.confirmacoes_levantar(p_id uuid, p_motivo text, p_prova text, p_operador text)",
     )

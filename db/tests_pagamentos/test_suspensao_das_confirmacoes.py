@@ -150,6 +150,40 @@ class TestNinguemConfirma(ComParadas):
         self.assertEqual(self.pela("manual_confirmar", self.cobranca, self.segundo)[0], "confirma")
         self.assertEqual(self.estado(self.cobranca), "paga")
 
+    def test_a_primeira_de_quem_foi_parado_deixa_de_contar(self) -> None:
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR - 1)
+        outra = self.criar_contacto(self.tenant)
+        self.criar_confirmador(self.tenant, outra, papel="funcionario", segunda=True)
+        portas = (("manual_confirmar", self.cobranca), ("numerario_receber", self.numerario))
+        for porta, cobranca in portas:
+            self.assertEqual(self.pela(porta, cobranca, self.segundo)[0], "exige_segunda")
+        self.parar(self.segundo)
+        # Levantada, tambem nao volta a contar.
+        self.retomar()
+        for porta, cobranca in portas:
+            self.assertEqual(self.pela(porta, cobranca, self.dono)[0], "exige_segunda")
+            self.assertEqual(self.pela(porta, cobranca, outra)[0], "confirma")
+
+    def test_nem_com_os_pagamentos_incompletos(self) -> None:
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR - 1)
+        self.assertEqual(self.pela("pagamento_manual_receber", self.cobranca, self.segundo)[0], "exige_segunda")
+        self.parar(self.segundo)
+        self.assertEqual(self.pela("pagamento_manual_receber", self.cobranca, self.dono)[0], "exige_segunda")
+
+    def test_a_mensagem_recusada_nao_paga_depois(self) -> None:
+        self.parar()
+        for _ in range(2):
+            self.assertEqual(self.pela("manual_confirmar", self.cobranca, self.dono, "wamid.ladrao"), PARADA)
+        self.assertEqual(self.estado(self.cobranca), "pendente_confirmacao")
+        self.semente.execute(
+            "SELECT payload::text FROM platform.payment_events WHERE charge_id = %s AND motivo = 'confirmacoes_suspensas'",
+            (self.cobranca,))
+        [(guardado,)] = self.semente.fetchall()
+        self.assertNotIn("wamid", guardado, "o id do WhatsApp traz o telefone")
+        self.retomar()
+        self.assertEqual(self.pela("manual_confirmar", self.cobranca, self.dono, "wamid.ladrao"), PARADA)
+        self.assertEqual(self.pela("manual_confirmar", self.cobranca, self.dono, "wamid.nova")[0], "confirma")
+
     def test_a_mensagem_ja_decidida_ouve_o_que_ficou(self) -> None:
         self.assertEqual(self.pela("manual_confirmar", self.cobranca, self.dono, "m1")[0], "confirma")
         self.parar()
@@ -265,6 +299,20 @@ class TestNadaAContorna(ComParadas):
         self.semente.execute("SELECT ativo FROM platform.payment_confirmers WHERE contact_id = %s", (novo,))
         self.assertTrue(self.semente.fetchone()[0], "o lote escreve-o, e a leitura e que o para")
         self.assertEqual(self.pela("manual_confirmar", self.cobranca, novo), PARADA)
+
+    def test_a_pessoa_parada_que_passa_a_dono_para_a_loja(self) -> None:
+        self.parar(self.segundo)
+        self.assertFalse(self.suspensas())
+        self.semente.execute("UPDATE platform.contacts SET papel = 'cliente' WHERE contact_id = %s", (self.dono,))
+        self.semente.execute("UPDATE platform.contacts SET papel = 'dono' WHERE contact_id = %s", (self.segundo,))
+        self.assertTrue(self.suspensas(), "o painel, a venda e os prazos leem daqui")
+        self.envelhecer(self.cobranca, 30)
+        pay = self.cursor_papel("pay_encomendas", self.tenant)
+        pay.execute(
+            "SELECT platform.cobranca_manual_em_conversa(%s), platform.confirmacao_manual_por_responder(%s)",
+            (self.numerario, self.cobranca))
+        self.assertEqual(list(pay.fetchone()), [True, False])
+        self.confirmar(pay, self.tenant)
 
     def test_o_dono_sozinho_para_a_loja_toda(self) -> None:
         codigo, texto = self.parar(self.dono)
@@ -395,6 +443,30 @@ class TestOComando(ComParadas):
         self.assertEqual(self.correr("ver", self.tenant)[1].splitlines()[0], "nada parado.")
         self.assertIn(self.segundo, self.correr("ver", self.tenant)[1])
 
+    def test_ver_mostra_os_pagamentos_por_confirmar_sem_o_valor(self) -> None:
+        self.dar_limites(self.tenant, manual_dupla_acima_minor=VALOR - 1)
+        self.semente.execute(
+            "SELECT o.numero_publico FROM platform.orders_mirror o JOIN platform.payment_charges c ON c.order_id = o.id "
+            "WHERE c.id = %s", (self.cobranca,))
+        (numero,) = self.semente.fetchone()
+        self.assertNotIn("primeira confirmacao", self.correr("ver", self.tenant)[1])
+        self.pela("manual_confirmar", self.cobranca, self.dono)
+        dito = self.correr("ver", self.tenant)[1].split("por confirmar:")[1]
+        self.assertRegex(dito, rf"{numero}  ha .*  ja teve uma primeira confirmacao")
+        self.assertNotIn(str(VALOR // 100), dito)
+
+    def test_parar_outra_vez_anula_a_aprovacao_de_levantar(self) -> None:
+        self.parar()
+        self.assertEqual(self.levantar("Ana"), 1)
+        codigo, texto = self.parar(motivo="roubaram outra vez")
+        self.assertEqual((codigo, "deixou de contar" in texto), (0, True))
+        self.assertIn("nada mudou", self.parar()[1])
+        self.assertEqual(self.levantar("Eva"), 1, "uma so nao levanta")
+        self.assertTrue(self.suspensas())
+        self.semente.execute(
+            "SELECT count(*) FROM platform.audit_log WHERE tenant_id = %s AND entity_id LIKE '%%:aprovacao_anulada'", (self.tenant,))
+        self.assertEqual(self.semente.fetchone()[0], 1)
+
     def test_levantar_pede_duas_pessoas_e_a_prova_de_cada_uma(self) -> None:
         self.parar()
         suspensao = self.viva()
@@ -451,7 +523,7 @@ class TestOComando(ComParadas):
                 "SELECT platform.confirmacoes_suspender(NULL, 'motivo qualquer', 'ana')",
                 f"SELECT platform.confirmacoes_levantar('{self.viva()}', 'motivo qualquer', 'chamada', 'ana')",
                 "SELECT platform.confirmacoes_suspensas_trancar(NULL)",
-                f"SELECT platform.confirmacao_parada('{self.cobranca}', '{self.dono}', 1)",
+                f"SELECT platform.confirmacao_parada('{self.cobranca}', '{self.dono}', 1, 'm')",
             ):
                 cursor.execute("SAVEPOINT s")
                 with self.subTest(papel=papel, sql=sql[:60]), self.assertRaisesRegex(Exception, "42501"):

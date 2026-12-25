@@ -267,9 +267,10 @@ async function _escrever(
   vencida: Vencida,
 ): Promise<DesfechoDaExpiracao> {
   try {
-    const escrita = await deps.transaccao(tenantId, async (bd) => {
+    const escrita = await deps.transaccao(tenantId, async (bd): Promise<DesfechoDaExpiracao> => {
       const linha = (await bd.query(SQL_ESTADO_DA_COBRANCA, [vencida.chargeId])).rows[0];
-      if (linha === undefined || String(linha.estado) !== "emitida") return false;
+      if (linha === undefined || String(linha.estado) !== "emitida") return "paga";
+      if (linha.em_conversa === true) return "adiada";
       await bd.query(pagamentos.SQL_APPEND_PAYMENT_EVENT, [
         vencida.chargeId,
         "cobranca_expirada",
@@ -285,9 +286,9 @@ async function _escrever(
         "{}",
         null,
       ]);
-      return true;
+      return "expirada";
     });
-    return escrita ? "expirada" : "paga";
+    return escrita;
   } catch {
     // Um pagamento que entrou entre a releitura e a escrita faz a porta recusar
     // a aresta, e a transacção reverte: é a outra via a ganhar, e a volta

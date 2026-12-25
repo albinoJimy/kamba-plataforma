@@ -41,6 +41,10 @@ DESFECHOS = {
         "parada: esta pessoa deixa de confirmar. O dono continua, e pode registar outra segunda pessoa.",
     ),
     "ja_suspensa": (SAIDA_OK, "ja estava parada, e nada mudou. `ver` mostra quem a parou e porque."),
+    "aprovacao_anulada": (
+        SAIDA_OK,
+        "ja estava parada, e continua. A aprovacao de levantar que havia deixou de contar: voltam a ser precisas duas.",
+    ),
     "loja_desconhecida": (SAIDA_RECUSA, "nao ha nenhuma loja com este id. `lojas <parte do nome>` procura-a."),
     "pessoa_desconhecida": (SAIDA_RECUSA, "esta pessoa nao confirma pagamentos nesta loja. `ver <loja>` mostra quem confirma."),
     "levantada": (
@@ -68,6 +72,16 @@ SQL_PESSOAS = (
     "SELECT p.contact_id::text, p.papel, p.ativo, p.pode_segunda_aprovacao "
     "  FROM platform.payment_confirmers p WHERE p.tenant_id = %s ORDER BY p.papel, p.criado_at"
 )
+#: Sem o valor: quem confirma ve-o no banco, e o que se le ao telefone chega a quem o roubou.
+SQL_POR_CONFIRMAR = (
+    "SELECT o.numero_publico, EXTRACT(EPOCH FROM (now() - max(m.criado_at)))::bigint, "
+    "       coalesce(bool_or(m.decisao = 'exige_segunda'), false) "
+    "  FROM platform.payment_charges c "
+    "  JOIN platform.orders_mirror o ON o.tenant_id = c.tenant_id AND o.id = c.order_id "
+    "  JOIN platform.manual_confirmations m ON m.tenant_id = c.tenant_id AND m.charge_id = c.id "
+    " WHERE c.tenant_id = %s AND c.provider = 'manual' AND c.estado = 'pendente_confirmacao' "
+    " GROUP BY o.id, o.numero_publico ORDER BY max(m.criado_at)"
+)
 SQL_LOJAS = (
     "SELECT t.id::text, t.nome, t.estado FROM platform.tenants t "
     "WHERE strpos(lower(t.nome), lower(%s)) > 0 ORDER BY t.nome, t.id LIMIT 20"
@@ -92,6 +106,14 @@ def ver(cursor, loja: str | None) -> list[str]:
             f"    {contacto}  {papel}  {'activo' if ativo else 'inactivo'}{'  segunda pessoa' if segunda else ''}"
             for contacto, papel, ativo, segunda in cursor.fetchall()
         ]
+        cursor.execute(SQL_POR_CONFIRMAR, (loja,))
+        linhas += ["pagamentos por confirmar:"] + (
+            [
+                f"    {numero}  ha {formatar_idade(idade)}{'  ja teve uma primeira confirmacao' if primeira else ''}"
+                for numero, idade, primeira in cursor.fetchall()
+            ]
+            or ["    nenhum"]
+        )
     return linhas
 
 

@@ -10222,8 +10222,8 @@ export const MOVER_MORADAS =""",
      "tests_pagamentos"),
     # `test_uma_cobranca_vencida_nao_expira_enquanto_dura_nem_nas_24_horas_seguintes`.
     ("paradas: a cobranca expira enquanto dura", REV_PARADAS,
-     "               AND (s.levantado_at IS NULL OR s.levantado_at > now() - interval '24 hours'))\"\"\"\n",
-     "               AND s.levantado_at > now() - interval '24 hours')\"\"\"\n",
+     "              OR platform.confirmacoes_suspensas(NULL)\"\"\"\n",
+     "              OR false\"\"\"\n",
      "tests_pagamentos"),
     # `test_a_confirmacao_espera_pela_suspensao_a_meio_e_le_a`.
     ("paradas: a suspensao nao tranca", REV_PARADAS,
@@ -10234,6 +10234,26 @@ export const MOVER_MORADAS =""",
     ("paradas: uma so pessoa levanta", REV_PARADAS,
      "          ELSIF v_viva.aprovado_por = v_operador THEN\n",
      "          ELSIF false THEN\n",
+     "tests_pagamentos"),
+    # `test_a_primeira_de_quem_foi_parado_deixa_de_contar`.
+    ("paradas: a primeira de quem foi parado ainda conta", REV_PARADAS,
+     'NEM_ANULADA = " AND NOT platform.primeira_anulada(m.actor_contact_id, m.criado_at)"\n',
+     'NEM_ANULADA = " AND true"\n',
+     "tests_pagamentos"),
+    # `test_parar_outra_vez_anula_a_aprovacao_de_levantar`.
+    ("paradas: a aprovacao velha de levantar fica", REV_PARADAS,
+     "               AND s.aprovado_por IS NOT NULL\n",
+     "               AND false\n",
+     "tests_pagamentos"),
+    # `test_a_pessoa_parada_que_passa_a_dono_para_a_loja`.
+    ("paradas: a pessoa parada passa a dono e a loja nao para", REV_PARADAS,
+     "FROM platform.contacts k WHERE k.papel = 'dono'\n",
+     "FROM platform.contacts k WHERE false\n",
+     "tests_pagamentos"),
+    # `test_a_mensagem_recusada_nao_paga_depois`.
+    ("paradas: a mensagem recusada paga depois", REV_PARADAS,
+     "                        AND e.payload->>'mensagem' = v_mensagem) THEN\n",
+     "                        AND false) THEN\n",
      "tests_pagamentos"),
     # `test_o_dono_nao_recebe_o_pedido_e_recebe_o_depois_de_levantada`.
     ("paradas: o dono recebe o pedido de confirmar", "services/agr/src/kamba_agr/tls/pagamento_manual.py",

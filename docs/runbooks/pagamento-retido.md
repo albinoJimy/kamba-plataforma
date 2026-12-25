@@ -106,8 +106,12 @@ confirmar, e pode registar outra. Com o dono em `--pessoa`, pára a loja toda.
 **A suspensão não impede o resto.** Quem tem o WhatsApp do dono continua a poder decidir devoluções, mudar preços e ler
 conversas. Trata disso com a loja no mesmo telefonema.
 
-**Vê o que já foi confirmado.** A suspensão não desfaz pagamentos. Uma primeira confirmação dada antes dela continua a contar
-depois de levantada: pergunta ao dono pelos pagamentos das últimas horas antes de levantar.
+**Vê o que já foi confirmado.** A suspensão não desfaz pagamentos. **Uma primeira confirmação dada pelo WhatsApp do dono antes
+dela continua a contar** depois de levantada. O `ver <loja>` mostra os pagamentos por confirmar e quais já a tiveram: pergunta por
+esses ao dono antes de levantar. Os que não reconhecer, recusa-os ele depois de levantada, com «<número do pedido> não recebi»
+(com a `KAMBA_PAGAMENTOS_INCOMPLETOS` ligada). A primeira de uma pessoa parada com `--pessoa` deixa logo de contar.
+
+**Se também o painel pode estar em mãos erradas, pára a loja toda**, e não só a pessoa: quem lá entra pede o registo de outra.
 
 **O que cada um ouve.** Quem tentar confirmar lê que as confirmações estão paradas e que fale com a KAMBÁ, sem a razão, porque
 pode ser o ladrão a ler. No painel, a loja vê o mesmo. O cliente que diz que pagou ouve que a loja vai confirmar.
@@ -121,8 +125,15 @@ Só com o número outra vez na mão do dono, provado **por um caminho que não s
 python db/confirmacoes.py levantar <id> --operador <nome> --motivo "<texto>" --prova presencial
 ```
 
-**Duas vezes, por duas pessoas.** À primeira sai com 1 e continua parada. Depois, o dono escreve «olá» à loja, para receber os
+**Duas vezes, por duas pessoas.** À primeira sai com 1 e continua parada. Se houver notícia nova entre as duas, corre outra vez o
+`suspender`: a primeira aprovação deixa de contar. Depois, o dono escreve «olá» à loja, para receber os
 pagamentos que esperam por ele. Se a segunda pessoa tinha um registo a meio, foi cancelado: pede-se outro código no painel.
+
+**Se o dono mudou de número**, o «olá» do número novo não traz os pagamentos que estavam à espera do antigo. Lê-lhe os números de
+pedido que o `ver <loja>` mostra, **sem o valor**; ele escreve o número e o valor que viu no banco (numa transferência, só com a
+`KAMBA_PAGAMENTOS_INCOMPLETOS` ligada).
+
+**Uma mensagem recusada enquanto esteve parada não vale depois.** Quem quiser confirmar escreve outra.
 
 Trocar o dono, registar outra segunda pessoa ou o lote do onboarding não levantam nada.
 
@@ -131,6 +142,8 @@ Trocar o dono, registar outra segunda pessoa ou o lote do onboarding não levant
 - **Em produção o comando recusa** até ao KAM-484, que dá a cada pessoa uma credencial sua. Parar sem poder levantar deixava
   parada uma loja legítima.
 - **O nome e a prova são o que a pessoa escreve.** A base guarda-os no `audit_log` e não os confere.
+- **O cliente que já disse que pagou não tem outra saída** enquanto durar: ouve que a loja vai confirmar. Se passar de um dia, fala com
+  a loja sobre esses pedidos.
 - **O alerta é um para todas as lojas.** Com um já ligado, uma segunda suspensão esquecida não dá outro: corre o `ver`.
 
 ## 7. Controlo de versões

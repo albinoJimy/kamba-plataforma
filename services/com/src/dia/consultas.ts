@@ -24,6 +24,8 @@ export const SQL_CONTAGENS_DO_DIA = `
  * é a KAMBÁ. Nulo enquanto espera pelo dono. As confirmações de antes de uma declaração nova, de
  * uma parte recebida ou de uma recusa já não contam, como na `pagamento_manual_receber` (`0128`).
  *
+ * A de quem a KAMBÁ parou depois de a dar também não conta (KAM-495).
+ *
  * Em numerário, um limite não espera pela KAMBÁ: quem o encontrou volta a escrever (KAM-401), e fica
  * por confirmar por quem faltava antes dele.
  */
@@ -35,6 +37,7 @@ const FALTA_ALGUEM = `(
                      WHERE r.tenant_id = m.tenant_id AND r.charge_id = m.charge_id AND r.id <> m.id AND r.criado_at >= m.criado_at
                        AND (r.fase = 'declaracao_cliente' OR r.decisao = 'parcial'
                             OR r.motivo IN ('silencio_do_dono', 'nao_recebido', 'recusado_pela_kamba')))
+              AND NOT platform.primeira_anulada(m.actor_contact_id, m.criado_at)
             ORDER BY m.criado_at DESC, m.id DESC LIMIT 1)`;
 
 /**

@@ -644,7 +644,14 @@ funcoes:
       e o mesmo dono. Sem `EXECUTE` para papel nenhum. Mede-a o `TestAoMesmoTempo` do
       `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
 
-  - funcao: platform.confirmacao_parada(p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint)
+  - funcao: platform.primeira_anulada(p_contact_id uuid, p_dada_at timestamp with time zone)
+    adr: ADR-013
+    razao: >-
+      Se a primeira de duas aprovacoes deixou de contar por a KAMBA ter parado quem a deu (KAM-495). Como a
+      `confirmacoes_suspensas`: so sim ou nao, a quem nao le a tabela, e so no tenant do contexto.
+      `EXECUTE` do `kamba_app`. `db/tests_pagamentos/test_suspensao_das_confirmacoes.py`.
+
+  - funcao: platform.confirmacao_parada(p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint, p_canal_msg_id text)
     adr: ADR-013
     razao: >-
       A recusa comum das tres portas da confirmacao manual (KAM-495), com a linha da tentativa no

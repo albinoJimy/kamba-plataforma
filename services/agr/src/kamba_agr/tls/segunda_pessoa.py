@@ -164,6 +164,8 @@ _PRIMEIRA_DA_RONDA: Final = (
     "OR ((r.decisao = 'parcial' OR r.motivo IN ('silencio_do_dono', 'nao_recebido', "
     "'recusado_pela_kamba')) "
     "AND r.criado_at >= m.criado_at))) "
+    # KAM-495: a de quem a KAMBA parou depois de a dar.
+    "AND NOT platform.primeira_anulada(m.actor_contact_id, m.criado_at) "
     "ORDER BY m.criado_at DESC, m.id DESC LIMIT 1"
 )
 SQL_PRIMEIRA: Final = (

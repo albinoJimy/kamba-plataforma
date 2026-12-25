@@ -32105,6 +32105,17 @@ entradas:
       - "merged_into"
     variantes_literais: []
   - seccao: "3.131"
+    conceito: "A primeira aprovação deixou de contar?"
+    canonico: "platform.primeira_anulada(p_contact_id, p_dada_at)"
+    literais:
+      - "platform.primeira_anulada(p_contact_id, p_dada_at)"
+    nomes:
+      - "platform.primeira_anulada"
+      - "p_contact_id"
+      - "p_dada_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.131"
     conceito: "Parar"
     canonico: "platform.confirmacoes_suspender(p_contact_id, p_motivo, p_operador)"
     literais:
@@ -32119,6 +32130,7 @@ entradas:
       - "loja_suspensa"
       - "pessoa_suspensa"
       - "ja_suspensa"
+      - "aprovacao_anulada"
       - "loja_desconhecida"
       - "pessoa_desconhecida"
     variantes_literais: []
@@ -32151,6 +32163,7 @@ entradas:
     nomes_nota:
       - "rejeita"
       - "manual_confirmations"
+      - "mensagem"
     variantes_literais: []
   - seccao: "3.131"
     conceito: "Decidir um retido com a loja parada"
@@ -34646,6 +34659,15 @@ tabelas:
     assinatura: "platform.confirmacoes_suspensas(p_contact_id)"
     seccao: "3.131"
     conceito: "Estão paradas?"
+  - nome: "primeira_anulada"
+    esquema: "platform"
+    colunas:
+      - "p_contact_id"
+      - "p_dada_at"
+    aberta: false
+    assinatura: "platform.primeira_anulada(p_contact_id, p_dada_at)"
+    seccao: "3.131"
+    conceito: "A primeira aprovação deixou de contar?"
   - nome: "confirmacoes_suspender"
     esquema: "platform"
     colunas:

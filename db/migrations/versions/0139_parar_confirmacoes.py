@@ -27,6 +27,11 @@ manual_expirar_confirmacao                                       nada expira enq
 confirmacao entra inteira antes, ou le a suspensao. Quem a pede e tambem escreve em pedidos de registo
 pede-a primeiro, para nao se cruzarem.
 
+## A primeira de duas aprovacoes
+
+A que deu uma pessoa parada depois disso deixa de contar, e nao volta a contar quando se levanta. **A do
+dono conta**, depois de se levantar a loja: o guia manda perguntar-lhe por elas.
+
 ## Suspender o dono para a loja toda
 
 E ele quem da a primeira confirmacao. So com ele parado, um dono novo entrava activo, e a primeira
@@ -62,7 +67,8 @@ fase = "expand"
 SUSPENSOES = "platform.payment_confirmation_suspensions"
 SUSPENSAS = "platform.confirmacoes_suspensas(uuid)"
 TRANCAR = "platform.confirmacoes_suspensas_trancar(uuid)"
-PARADA = "platform.confirmacao_parada(uuid, uuid, bigint)"
+ANULADA = "platform.primeira_anulada(uuid, timestamptz)"
+PARADA = "platform.confirmacao_parada(uuid, uuid, bigint, text)"
 SUSPENDER = "platform.confirmacoes_suspender(uuid, text, text)"
 LEVANTAR = "platform.confirmacoes_levantar(uuid, text, text, text)"
 
@@ -93,6 +99,9 @@ ANTES_DA_0032 = "IF v_charge.estado <> 'pendente_confirmacao' THEN"
 ANTES_DA_0117 = "IF v_charge.estado NOT IN ('emitida', 'pendente_confirmacao') THEN"
 ANTES_DA_0128 = "SELECT coalesce(sum(m.valor_declarado_minor), 0), max(m.criado_at)"
 ANTES_DO_NAO_RECEBI = "SELECT o.contact_id INTO v_cliente FROM platform.orders_mirror o"
+#: A leitura da primeira aprovacao, nas quatro funcoes.
+DESTA_RONDA = "AND m.criado_at >= v_ronda"
+A_PRIMEIRA = "AND m.decisao = 'exige_segunda' AND m.valor_bate"
 ANTES_DE_LIBERTAR = "v_tecto := platform.ten_tecto(v_charge.tenant_id, 'manual_dupla_acima_minor');"
 ANTES_DE_PEDIR = "PERFORM 1 FROM platform.tenants t WHERE t.id = v_tenant FOR UPDATE;"
 ANTES_DE_REGISTAR = "SELECT r.tenant_id, r.contact_id INTO v_tenant, v_contacto FROM"
@@ -111,6 +120,7 @@ def upgrade() -> None:
     _suspender()
     _levantar()
     _nas_tres_portas()
+    _na_primeira()
     _na_recusa_e_nos_retidos()
     _no_registo()
     _nos_prazos()
@@ -193,11 +203,14 @@ def _ler() -> None:
         SET search_path = pg_catalog, platform AS $func$
           SELECT EXISTS (SELECT 1 FROM {SUSPENSOES} s
                           WHERE s.levantado_at IS NULL AND s.contact_id IS NULL)
-              OR (p_contact_id IS NOT NULL AND EXISTS (
+              OR (EXISTS (SELECT 1 FROM {SUSPENSOES} s WHERE s.levantado_at IS NULL) AND EXISTS (
                     -- A mesma pessoa com outra ficha: a cadeia de `merged_into`, ate oito passos (`0071`).
+                    -- **O dono conta sempre**: uma pessoa parada que passe a dono para a loja toda.
                     WITH RECURSIVE cadeia(suspensa, contacto, passos) AS (
                       SELECT b.suspensa, b.contacto, 0 FROM (
-                        SELECT false, p_contact_id
+                        SELECT false, p_contact_id WHERE p_contact_id IS NOT NULL
+                        UNION ALL
+                        SELECT false, k.contact_id FROM platform.contacts k WHERE k.papel = 'dono'
                         UNION ALL
                         SELECT true, s.contact_id FROM {SUSPENSOES} s
                          WHERE s.levantado_at IS NULL AND s.contact_id IS NOT NULL) b(suspensa, contacto)
@@ -213,10 +226,27 @@ def _ler() -> None:
     op.execute(
         f"COMMENT ON FUNCTION {SUSPENSAS} IS "
         "'Se as confirmacoes da loja do contexto, ou desta pessoa nela, estao paradas (KAM-495). Com NULL, "
-        "so a loja. SECURITY DEFINER para dizer so sim ou nao: quem a chama nao le a razao nem quem parou.'"
+        "so a loja, que tambem para com o dono dela parado. SECURITY DEFINER para dizer so sim ou nao: quem a chama nao le a razao nem quem parou.'"
     )
     op.execute(f"REVOKE ALL ON FUNCTION {SUSPENSAS} FROM PUBLIC")
     op.execute(f"GRANT EXECUTE ON FUNCTION {SUSPENSAS} TO kamba_app, kamba_identity")
+    op.execute(
+        f"""
+        CREATE FUNCTION platform.primeira_anulada(p_contact_id uuid, p_dada_at timestamptz) RETURNS boolean
+        LANGUAGE sql STABLE SECURITY DEFINER
+        SET search_path = pg_catalog, platform AS $func$
+          SELECT EXISTS (SELECT 1 FROM {SUSPENSOES} s
+                          WHERE s.contact_id = p_contact_id AND s.criado_at >= p_dada_at)
+        $func$
+        """
+    )
+    op.execute(
+        f"COMMENT ON FUNCTION {ANULADA} IS "
+        "'Se a primeira de duas aprovacoes deixou de contar, por a KAMBA ter parado quem a deu, depois de "
+        "a dar (KAM-495); nao volta a contar quando se levanta. SECURITY DEFINER para dizer so sim ou nao.'"
+    )
+    op.execute(f"REVOKE ALL ON FUNCTION {ANULADA} FROM PUBLIC")
+    op.execute(f"GRANT EXECUTE ON FUNCTION {ANULADA} TO kamba_app")
     # `VOLATILE` de proposito: a leitura e outra instrucao, e ve o que se gravou enquanto esperou.
     op.execute(
         """
@@ -239,10 +269,21 @@ def _ler() -> None:
     op.execute(
         """
         CREATE FUNCTION platform.confirmacao_parada(
-          p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint) RETURNS boolean
+          p_charge_id uuid, p_actor_contact_id uuid, p_valor_minor bigint, p_canal_msg_id text)
+        RETURNS boolean
         LANGUAGE plpgsql SECURITY DEFINER
         SET search_path = pg_catalog, platform AS $func$
+        DECLARE
+          -- O resumo, e nao o id: o do WhatsApp traz o telefone, e o ledger nao se apaga.
+          v_mensagem text := encode(sha256(convert_to(p_canal_msg_id, 'UTF8')), 'hex');
         BEGIN
+          -- A mesma mensagem, entregue outra vez depois de levantada, continua recusada: podia ser a de
+          -- quem roubou o telefone. Quem quer confirmar escreve outra.
+          IF EXISTS (SELECT 1 FROM platform.payment_events e
+                      WHERE e.charge_id = p_charge_id AND e.motivo = 'confirmacoes_suspensas'
+                        AND e.payload->>'mensagem' = v_mensagem) THEN
+            RETURN true;
+          END IF;
           IF NOT platform.confirmacoes_suspensas_trancar(p_actor_contact_id) THEN
             RETURN false;
           END IF;
@@ -258,7 +299,7 @@ def _ler() -> None:
             p_motivo => 'confirmacoes_suspensas',
             p_actor_kind => 'dono',
             p_actor_id => p_actor_contact_id,
-            p_payload => jsonb_build_object('fase', 'rejeicao'))
+            p_payload => jsonb_build_object('fase', 'rejeicao', 'mensagem', v_mensagem))
             FROM platform.payment_charges c WHERE c.id = p_charge_id;
           RETURN true;
         END $func$
@@ -302,12 +343,27 @@ def _suspender() -> None:
               v_contacto := NULL;
             END IF;
           END IF;
-          INSERT INTO {SUSPENSOES} (tenant_id, contact_id, motivo, operador)
-          VALUES (v_tenant, v_contacto, btrim(p_motivo), v_operador)
+          -- O relogio, e nao o `now()`: a transaccao pode ter comecado antes da confirmacao por que esperou.
+          INSERT INTO {SUSPENSOES} (tenant_id, contact_id, motivo, operador, criado_at)
+          VALUES (v_tenant, v_contacto, btrim(p_motivo), v_operador, clock_timestamp())
           ON CONFLICT (tenant_id, contact_id) WHERE levantado_at IS NULL DO NOTHING
           RETURNING id INTO v_id;
           IF v_id IS NULL THEN
-            RETURN 'ja_suspensa';
+            -- Quem para outra vez sabe de mais alguma coisa: a aprovacao de levantar que ja houvesse era
+            -- de antes disso, e com ela uma so pessoa levantava.
+            UPDATE {SUSPENSOES} s
+               SET aprovado_por = NULL, aprovado_motivo = NULL, aprovado_prova = NULL, aprovado_at = NULL
+             WHERE s.levantado_at IS NULL AND s.contact_id IS NOT DISTINCT FROM v_contacto
+               AND s.aprovado_por IS NOT NULL
+            RETURNING s.id INTO v_id;
+            IF v_id IS NULL THEN
+              RETURN 'ja_suspensa';
+            END IF;
+            PERFORM platform.audit_append(
+              v_tenant, 'staff', v_operador, 'settings.update', 'payment_confirmation_suspensions',
+              v_id::text || ':' || 'aprovacao_anulada', NULL,
+              sha256(convert_to(v_id::text || chr(31) || 'aprovacao_anulada' || chr(31) || btrim(p_motivo), 'UTF8')));
+            RETURN 'aprovacao_anulada';
           END IF;
           -- Um registo a meio nao espera pelo fim da suspensao: o aviso dele foi para o WhatsApp que pode
           -- estar roubado.
@@ -325,8 +381,8 @@ def _suspender() -> None:
     op.execute(
         f"COMMENT ON FUNCTION {SUSPENDER} IS "
         "'A KAMBA para as confirmacoes manuais de uma loja, ou de uma pessoa dela (KAM-495); o dono para a "
-        "loja toda. Devolve loja_suspensa, pessoa_suspensa, ja_suspensa, loja_desconhecida ou "
-        "pessoa_desconhecida. SECURITY DEFINER porque nenhum papel escreve na tabela; so a kamba_batch a executa.'"
+        "loja toda. Devolve loja_suspensa, pessoa_suspensa, ja_suspensa, aprovacao_anulada, "
+        "loja_desconhecida ou pessoa_desconhecida. SECURITY DEFINER porque nenhum papel escreve na tabela; so a kamba_batch a executa.'"
     )
     op.execute(f"REVOKE ALL ON FUNCTION {SUSPENDER} FROM PUBLIC")
     op.execute(f"GRANT EXECUTE ON FUNCTION {SUSPENDER} TO kamba_batch")
@@ -386,15 +442,18 @@ def _levantar() -> None:
 #: O que cada porta passa a ler. Uma constante por porta, para a mutacao de cada uma ser de uma so.
 NA_0032 = (
     "IF v_charge.estado = 'pendente_confirmacao'\n"
-    "             AND platform.confirmacao_parada(p_charge_id, p_actor_contact_id, p_valor_declarado_minor) "
+    "             AND platform.confirmacao_parada(p_charge_id, p_actor_contact_id, p_valor_declarado_minor, "
+    "p_canal_msg_id) "
 )
 NA_0117 = (
     "IF v_charge.estado IN ('emitida', 'pendente_confirmacao')\n"
-    "             AND platform.confirmacao_parada(p_charge_id, p_actor_contact_id, p_valor_declarado_minor) "
+    "             AND platform.confirmacao_parada(p_charge_id, p_actor_contact_id, p_valor_declarado_minor, "
+    "p_canal_msg_id) "
 )
 NA_0128 = (
     "IF v_charge.estado IN ('emitida', 'pendente_confirmacao', 'expirada')\n"
-    "             AND platform.confirmacao_parada(p_charge_id, p_actor_contact_id, p_valor_declarado_minor) "
+    "             AND platform.confirmacao_parada(p_charge_id, p_actor_contact_id, p_valor_declarado_minor, "
+    "p_canal_msg_id) "
 )
 NO_NAO_RECEBI = """IF platform.confirmacoes_suspensas_trancar(p_actor_contact_id) THEN
             RETURN QUERY SELECT false, false;
@@ -419,11 +478,11 @@ NEM_SUSPENSA = " AND NOT platform.confirmacoes_suspensas(p.contact_id)"
 ENQUANTO_PARADA = """
               OR EXISTS (
             SELECT 1 FROM platform.payment_confirmation_suspensions s
-             WHERE s.contact_id IS NULL
-               AND (s.levantado_at IS NULL OR s.levantado_at > now() - interval '24 hours'))"""
+             WHERE s.levantado_at > now() - interval '24 hours')
+              OR platform.confirmacoes_suspensas(NULL)"""
 DESDE_QUE_SE_LEVANTOU = """SELECT NOT platform.confirmacoes_suspensas(NULL)
-                   AND greatest(d.criado_at, (SELECT max(s.levantado_at) FROM platform.payment_confirmation_suspensions s
-                                               WHERE s.contact_id IS NULL)) <= now() - interval '23 hours'"""
+                   AND greatest(d.criado_at, (SELECT max(s.levantado_at) FROM platform.payment_confirmation_suspensions s)) <= now() - interval '23 hours'"""
+NEM_ANULADA = " AND NOT platform.primeira_anulada(m.actor_contact_id, m.criado_at)"
 NEM_PARADA = "IF v_charge.estado <> 'pendente_confirmacao' OR platform.confirmacoes_suspensas(NULL) THEN"
 
 
@@ -431,6 +490,12 @@ def _nas_tres_portas() -> None:
     _trocar(MANUAL_CONFIRMAR, ANTES_DA_0032, f"{NA_0032}{DEVOLVE_PARADA}{ANTES_DA_0032}")
     _trocar(NUMERARIO_RECEBER, ANTES_DA_0117, f"{NA_0117}{DEVOLVE_PARADA}{ANTES_DA_0117}")
     _trocar(PAGAMENTO_RECEBER, ANTES_DA_0128, f"{NA_0128}{DEVOLVE_PARADA}{ANTES_DA_0128}")
+
+
+def _na_primeira() -> None:
+    _trocar(MANUAL_CONFIRMAR, DESTA_RONDA, f"{DESTA_RONDA}{NEM_ANULADA}")
+    for funcao in (NUMERARIO_RECEBER, PAGAMENTO_RECEBER, RETIDO_DECIDIR):
+        _trocar(funcao, A_PRIMEIRA, f"{A_PRIMEIRA}{NEM_ANULADA}")
 
 
 def _na_recusa_e_nos_retidos() -> None:
@@ -492,10 +557,13 @@ def downgrade() -> None:
     _trocar(PEDIR, f"{AO_PEDIR}{ANTES_DE_PEDIR}", ANTES_DE_PEDIR)
     _trocar(RETIDO_DECIDIR, f"{AO_LIBERTAR}{ANTES_DE_LIBERTAR}", ANTES_DE_LIBERTAR)
     _trocar(PAGAMENTO_RECUSAR, f"{NO_NAO_RECEBI}{ANTES_DO_NAO_RECEBI}", ANTES_DO_NAO_RECEBI)
+    for funcao in (RETIDO_DECIDIR, PAGAMENTO_RECEBER, NUMERARIO_RECEBER):
+        _trocar(funcao, f"{A_PRIMEIRA}{NEM_ANULADA}", A_PRIMEIRA)
+    _trocar(MANUAL_CONFIRMAR, f"{DESTA_RONDA}{NEM_ANULADA}", DESTA_RONDA)
     _trocar(PAGAMENTO_RECEBER, f"{NA_0128}{DEVOLVE_PARADA}{ANTES_DA_0128}", ANTES_DA_0128)
     _trocar(NUMERARIO_RECEBER, f"{NA_0117}{DEVOLVE_PARADA}{ANTES_DA_0117}", ANTES_DA_0117)
     _trocar(MANUAL_CONFIRMAR, f"{NA_0032}{DEVOLVE_PARADA}{ANTES_DA_0032}", ANTES_DA_0032)
-    for funcao in (LEVANTAR, SUSPENDER, PARADA, TRANCAR, SUSPENSAS):
+    for funcao in (LEVANTAR, SUSPENDER, PARADA, TRANCAR, ANULADA, SUSPENSAS):
         op.execute(f"DROP FUNCTION {funcao}")
     rls.disable_tenant_rls("payment_confirmation_suspensions")
     op.execute(f"DROP TABLE {SUSPENSOES}")
