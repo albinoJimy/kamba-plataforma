@@ -58,7 +58,7 @@ from alembic import op
 import rls
 
 revision = "0139"
-down_revision = "0134"
+down_revision = "0138"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao le a tabela, e o motivo novo cai na frase de sempre.

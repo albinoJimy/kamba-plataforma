@@ -52,7 +52,7 @@
  */
 
 import { Logger } from "../logger/index.ts";
-import { novaChave, TTL_MAXIMO_S } from "../storage/index.ts";
+import { novaChave, type ObjectRef, TTL_MAXIMO_S } from "../storage/index.ts";
 import {
   LIMITES_POR_OMISSAO,
   RESPOSTAS,
@@ -80,6 +80,7 @@ import {
   METRICA_REJEICOES,
   MetricasDoMed,
 } from "./metricas.ts";
+import { limparMetadados } from "./metadados.ts";
 import {
   SQL_MARCAR_ARMAZENADO,
   SQL_MARCAR_DESFECHO,
@@ -124,6 +125,26 @@ export const FACTOR_DE_ESPERA = 3;
  */
 export const RETENCAO_DE_AUDIO_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * O que muda numa imagem que um **cliente** mandou (KAM-384): é dado pessoal, e sai sozinha.
+ *
+ * Fica noventa dias a contar da criação, o prazo da foto do dono (`RETENCAO_DA_FOTO` do catálogo)
+ * e da conversa (***proposta*, a confirmar por parecer**, KAM-104). O prazo e a chave do objecto
+ * escrevem-se logo na reserva: também a linha de uma imagem recusada sai, e um processo que caia
+ * depois do `put` não deixa um objecto que a purga não veja. Só JPEG e PNG, que são os que o
+ * `limparMetadados` sabe limpar, e só depois de limpos.
+ *
+ * **Uma tentativa e não três**: a fila de entrada trata uma mensagem de cada vez, de todas as
+ * lojas, e um cliente que manda imagens não pode pará-la. Sem a imagem, a conversa segue.
+ *
+ * shortcut: não há tecto de imagens por contacto; revê-se se a `media_bytes_total` ou o atraso da
+ * fila de entrada mostrarem abuso, e antes de ligar em produção.
+ */
+export const RETENCAO_DA_IMAGEM_DO_CLIENTE_MS = 90 * 24 * 60 * 60 * 1000;
+/** Quanto se espera pelo armazenamento (***proposta***): a fila da entrada pára com ele. */
+export const ESPERA_DO_PUT_DO_CLIENTE_MS = 5_000;
+export const TIPOS_DO_CLIENTE: readonly string[] = ["image/jpeg", "image/png"];
+
 /** O TTL de um URL interno. O máximo que a porta do KAM-011 permite. */
 export const TTL_DA_URL_INTERNA_S = TTL_MAXIMO_S;
 
@@ -145,6 +166,28 @@ export interface Dependencias {
   readonly agora?: () => Date;
   /** A espera entre tentativas. Porta pela mesma razão. */
   readonly dormir?: (ms: number) => Promise<void>;
+  /** A `ESPERA_DO_PUT_DO_CLIENTE_MS`, para um ensaio não esperar por ela. */
+  readonly esperaDoPutMs?: number;
+}
+
+/** O resultado da promessa, ou um erro ao fim do prazo. A promessa continua, e ninguém a espera. */
+async function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T> {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promessa,
+      new Promise<never>((_, recusar) => {
+        relogio = setTimeout(() => recusar(new Error("prazo do armazenamento")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
+/** Quantas idas à Meta este pedido pode fazer. */
+function tentativasDe(pedido: PedidoDeMidia): number {
+  return pedido.doCliente === true ? 1 : TENTATIVAS;
 }
 
 /** O MED: recebe mídia e emite URL interna. */
@@ -159,6 +202,7 @@ export class Med {
   readonly #metricas: MetricasDoMed;
   readonly #agora: () => Date;
   readonly #dormir: (ms: number) => Promise<void>;
+  readonly #esperaDoPut: number;
 
   constructor(dependencias: Dependencias) {
     this.#bd = dependencias.bd;
@@ -170,6 +214,7 @@ export class Med {
     this.#log = dependencias.log;
     this.#metricas = dependencias.metricas ?? new MetricasDoMed();
     this.#agora = dependencias.agora ?? (() => new Date());
+    this.#esperaDoPut = dependencias.esperaDoPutMs ?? ESPERA_DO_PUT_DO_CLIENTE_MS;
     this.#dormir =
       dependencias.dormir ??
       ((ms) => new Promise<void>((resolver) => setTimeout(resolver, ms)));
@@ -207,6 +252,20 @@ export class Med {
       };
     }
 
+    const doCliente = pedido.doCliente === true;
+    if (doCliente && classe !== "media_imagem") {
+      // A política do cliente só existe para imagens: outra classe ficava sem prazo.
+      throw new Error("o MED so guarda imagens de um cliente");
+    }
+    const agora = this.#agora();
+    const chave = novaChave(ctx, classe, agora);
+    const prazoDoCliente = doCliente
+      ? new Date(agora.getTime() + RETENCAO_DA_IMAGEM_DO_CLIENTE_MS)
+      : null;
+    const limites = doCliente
+      ? { ...this.#limites, media_imagem: { ...this.#limites.media_imagem, tipos: TIPOS_DO_CLIENTE } }
+      : this.#limites;
+
     // **Passo 2: a reserva, e é aqui que a idempotência acontece.**
     const reserva = await this.#bd.query<{ asset_id: string }>(SQL_RESERVAR, [
       pedido.tenantId,
@@ -215,6 +274,8 @@ export class Med {
       pedido.wamid,
       pedido.mediaId,
       classe,
+      doCliente ? chave : null,
+      prazoDoCliente,
     ]);
     const linha = reserva.rows[0];
     if (linha === undefined) {
@@ -226,7 +287,7 @@ export class Med {
     // O que o webhook **anuncia** serve só para recusar cedo e poupar a
     // descarga. O que vale é o tipo da resposta — ver o passo 5.
     if (pedido.contentTypeAnunciado !== undefined) {
-      const cedo = recusar(classe, pedido.contentTypeAnunciado, 0, this.#limites);
+      const cedo = recusar(classe, pedido.contentTypeAnunciado, 0, limites);
       if (cedo === "tipo_nao_permitido") {
         return await this.#rejeitar(pedido, assetId, cedo);
       }
@@ -250,7 +311,7 @@ export class Med {
     }
 
     // **Passo 5: a *allowlist* no tipo REAL e no tamanho REAL.**
-    const motivo = recusar(classe, contentType, bytes.byteLength, this.#limites);
+    const motivo = recusar(classe, contentType, bytes.byteLength, limites);
     if (motivo !== null) {
       // O `recusar` devolve tres motivos e aqui so dois podem chegar: a
       // `classe_desconhecida` ja saiu no primeiro passo, antes de haver linha.
@@ -265,16 +326,20 @@ export class Med {
       return await this.#rejeitar(pedido, assetId, motivo);
     }
 
+    if (doCliente) {
+      const limpa = limparMetadados(bytes);
+      if (limpa === null) return await this.#rejeitar(pedido, assetId, "tipo_nao_permitido");
+      ({ bytes, contentType } = limpa);
+    }
+
     // **Passo 6: o `put`.** A chave vem do `novaChave` da porta e leva o
     // *tenant* no primeiro segmento, que é o que torna o prefixo por tenant uma
     // propriedade do armazenamento e não do nosso código.
-    const agora = this.#agora();
-    const chave = novaChave(ctx, classe, agora);
     const retainUntil =
       classe === "media_audio"
         ? new Date(agora.getTime() + RETENCAO_DE_AUDIO_MS)
-        : null;
-    const ref = await this.#armazenamento.put(ctx, chave, bytes, {
+        : prazoDoCliente;
+    const escrita = this.#armazenamento.put(ctx, chave, bytes, {
       contentType,
       classe,
       // A porta exige o `retainUntil`. Para as classes sem prazo curto passa-se
@@ -283,6 +348,16 @@ export class Med {
       // catálogo viver», diz o bloco — era apagá-las sem ninguém decidir.
       retainUntil: retainUntil ?? new Date(agora.getTime() + 100 * 365 * 24 * 3600 * 1000),
     });
+    let ref: ObjectRef;
+    try {
+      ref = await (doCliente ? comPrazo(escrita, this.#esperaDoPut) : escrita);
+    } catch (erro) {
+      if (!doCliente) throw erro;
+      // A conversa segue sem a imagem. A linha fica `pendente`, com a chave e o prazo, e a purga
+      // leva o objecto mesmo que esta escrita ainda chegue ao fim.
+      this.#log?.warn({ outcome: "media_do_cliente_por_guardar", tenant_id: pedido.tenantId });
+      return { estado: "pendente", assetId };
+    }
 
     // **Passo 7.** O `sha256` vem do `put` e não se recalcula: o que importa é
     // o resumo do que **ficou** armazenado.
@@ -312,6 +387,15 @@ export class Med {
         outcome: "media_objecto_orfao",
         tenant_id: pedido.tenantId,
       });
+      if (doCliente) {
+        const linhas = await this.#bd.query<LinhaDeMidia>(SQL_POR_ASSET, [pedido.tenantId, assetId]);
+        if (linhas.rows.length === 0) {
+          // O cliente pediu para apagar durante a descarga, e a purga já levou a linha: sem ela,
+          // ninguém voltava a encontrar este objecto.
+          await this.#armazenamento.delete(ctx, ref);
+          return { estado: "falhou", assetId, tentativas: 1 };
+        }
+      }
       return await this.#comoEsta(pedido);
     }
 
@@ -343,7 +427,7 @@ export class Med {
     const ctx: Ctx = { tenantId };
     const linhas = await this.#bd.query<LinhaDeMidia>(SQL_POR_ASSET, [tenantId, assetId]);
     const linha = linhas.rows[0];
-    if (linha === undefined || linha.storage_ref === null) return null;
+    if (linha === undefined || linha.storage_ref === null || linha.estado !== "armazenado") return null;
     return await this.#armazenamento.signUrl(
       ctx,
       { key: linha.storage_ref, tamanho: 0, sha256: linha.sha256 },
@@ -377,9 +461,10 @@ export class Med {
   async #descarregarComTentativas(
     pedido: PedidoDeMidia,
   ): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const tentativas = tentativasDe(pedido);
     let espera = ESPERA_INICIAL_MS;
     let ultima: unknown;
-    for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa += 1) {
+    for (let tentativa = 1; tentativa <= tentativas; tentativa += 1) {
       let comeco = this.#agora().getTime();
       try {
         const resolvida = await this.#midia.resolver(pedido.tenantId, pedido.mediaId);
@@ -403,7 +488,7 @@ export class Med {
         // e medir só os sucessos fazia um painel verde num dia em que nada
         // chegou.
         this.#metricas.medir(METRICA_DESCARGA_MS, this.#agora().getTime() - comeco);
-        if (tentativa < TENTATIVAS) {
+        if (tentativa < tentativas) {
           await this.#dormir(espera);
           espera *= FACTOR_DE_ESPERA;
         }
@@ -456,7 +541,7 @@ export class Med {
       };
     }
     if (linha.estado === "falhou") {
-      return { estado: "falhou", assetId: linha.asset_id, tentativas: TENTATIVAS };
+      return { estado: "falhou", assetId: linha.asset_id, tentativas: tentativasDe(pedido) };
     }
     // `pendente`: **outro está a tratar**, ou ficou a meio. Não se refaz o
     // trabalho dele — repetir a descarga era o que a reserva existe para
@@ -539,6 +624,6 @@ export class Med {
       outcome: "media_descarga_falhou",
       tenant_id: pedido.tenantId,
     });
-    return { estado: "falhou", assetId, tentativas: TENTATIVAS };
+    return { estado: "falhou", assetId, tentativas: tentativasDe(pedido) };
   }
 }

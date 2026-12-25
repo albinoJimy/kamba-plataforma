@@ -42,6 +42,7 @@ import {
   apagarTenant,
   bsuidDeEnsaio,
   contar,
+  criarCanal,
   criarTenant,
   daquiAUmAno,
   emParalelo,
@@ -933,6 +934,52 @@ describe("KAM-394 — comSelo e comAbertura: os dados do cliente com a chave do 
     for (const pedido of [peloTelefone.contactId, peloBsuid.contactId]) {
       assert.deepEqual(await ler(tenant, pedido), { nome: "Nome Novo", email: "ensaio@exemplo.test" });
     }
+  });
+});
+
+describe("KAM-384 — as imagens que o contacto mandou", () => {
+  test("seguem o contacto que fica na fusão, e apagá-lo acaba-lhes o prazo; a foto do catálogo fica", async () => {
+    const tenant = await novoTenant("midia-apagar");
+    const canal = await criarCanal(admin, tenant);
+    const [bsuid, telefone] = [bsuidDeEnsaio(), telefoneDeEnsaio()];
+    const peloTelefone = await identidade.resolveContact(id, { tenantId: tenant, telefone });
+    const peloBsuid = await identidade.resolveContact(id, { tenantId: tenant, bsuid });
+    const outro = await identidade.resolveContact(id, { tenantId: tenant, bsuid: bsuidDeEnsaio() });
+    for (const [nome, dono, prazo] of [
+      ["a", peloTelefone.contactId, "90 days"],
+      ["b", peloBsuid.contactId, "90 days"],
+      ["catalogo", peloBsuid.contactId, null],
+      ["alheia", outro.contactId, "90 days"],
+    ]) {
+      const [conversa] = await linhas(
+        "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) VALUES ($1, $2, $3) " +
+          "ON CONFLICT DO NOTHING RETURNING id",
+        [tenant, dono, canal.id],
+      );
+      const [existente] = await linhas(
+        "SELECT id FROM platform.conversations WHERE tenant_id = $1 AND contact_id = $2",
+        [tenant, dono],
+      );
+      await admin.query(
+        "INSERT INTO platform.media_assets (tenant_id, contact_id, conversation_id, wamid, media_id, classe, estado, retain_until) " +
+          "VALUES ($1, $2, $3, $4, $4, 'media_imagem', 'pendente', now() + $5::interval)",
+        [tenant, dono, (conversa ?? existente)?.id, nome, prazo],
+      );
+    }
+    const fundido = await identidade.resolveContact(id, { tenantId: tenant, bsuid, telefone });
+    assert.equal(fundido.desfecho, "fundido");
+    await identidade.eraseContact(id, tenant, fundido.contactId);
+    const depois = await linhas(
+      "SELECT wamid, contact_id, coalesce(retain_until <= now(), false) AS acabou FROM platform.media_assets " +
+        "WHERE tenant_id = $1 ORDER BY wamid",
+      [tenant],
+    );
+    assert.deepEqual(depois, [
+      { wamid: "a", contact_id: fundido.contactId, acabou: true },
+      { wamid: "alheia", contact_id: outro.contactId, acabou: false },
+      { wamid: "b", contact_id: fundido.contactId, acabou: true },
+      { wamid: "catalogo", contact_id: fundido.contactId, acabou: false },
+    ]);
   });
 });
 

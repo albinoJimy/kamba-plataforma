@@ -237,9 +237,13 @@ def _corre_sozinho(pendente: Pendente) -> bool:
     como o `botao`, e dela. Dez fotos de um album chegam a menos de 1,5 s umas
     das outras: coalescidas, davam **um** rascunho e perdiam nove fotos sem
     erro, e uma foto atras de um texto perdia-se do mesmo modo. Achado da
-    revisao adversarial do KAM-231, medido no executor.
+    revisao adversarial do KAM-231, medido no executor. A imagem de um cliente (KAM-384)
+    junta-se ao texto que veio com ela, e o `turno.py` leva a referencia dela.
     """
-    return _e_toque(pendente) or getattr(pendente.invocacao, "asset_id", None) is not None
+    invocacao = pendente.invocacao
+    return _e_toque(pendente) or (
+        getattr(invocacao, "asset_id", None) is not None and invocacao.persona == PERSONA_DONO
+    )
 
 
 class Admissao:

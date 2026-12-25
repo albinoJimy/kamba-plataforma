@@ -422,7 +422,7 @@ class _Bd:
                 {"product_ref": ref, **self.oferta} for ref in parametros[0]
             ) if self.oferta else ())
         if sql is consumidor.SQL_DESACTUALIZADOS:
-            limite = parametros[1]
+            limite = parametros[2]
             lote, self.desactualizados = self.desactualizados[:limite], self.desactualizados[limite:]
             return Resultado(linhas=tuple({"product_ref": ref} for ref in lote))
         return Resultado(contagem=1)
@@ -449,7 +449,7 @@ class TestConsumidor(unittest.TestCase):
         )
         self.assertEqual(resultado.desfecho, "aplicado")
         self.assertIn(
-            (consumidor.SQL_ESCREVER_DOCUMENTO, (1, "g1", "frigorifico lg", None, True)),
+            (consumidor.SQL_ESCREVER_DOCUMENTO, (1, "g1", "frigorifico lg", None, None, "", None, True)),
             bd.chamadas,
         )
 
@@ -474,7 +474,7 @@ class TestConsumidor(unittest.TestCase):
             bd, _envelope("catalog.product_changed", {"sku": "g1", "estado": "publicado"})
         )
         self.assertIn(
-            (consumidor.SQL_ESCREVER_DOCUMENTO, (9, "g1", "iphone 13 128 gb", "iphone", True)),
+            (consumidor.SQL_ESCREVER_DOCUMENTO, (9, "g1", "iphone 13 128 gb", "iphone", None, "", None, True)),
             bd.chamadas,
         )
 
@@ -483,14 +483,45 @@ class TestConsumidor(unittest.TestCase):
                  desactualizados=["a", "b", "c"])
         self.assertEqual(consumidor.reindexar(bd, str(uuid.uuid4()), lote=2), 2)
         # A versao do indice (4), e nao a corrente (9), escolhe os marcados.
-        self.assertIn((consumidor.SQL_DESACTUALIZADOS, (4, 2)), bd.chamadas)
+        self.assertIn((consumidor.SQL_DESACTUALIZADOS, (4, False, 2)), bd.chamadas)
         # Uma escrita so para o lote, com a versao corrente (9) a cabeca.
         escritos = [p for sql, p in bd.chamadas if sql == consumidor.sql_escrever_documentos(2)]
         self.assertEqual(
-            escritos, [(9, "a", "geleira lg", None, True, "b", "geleira lg", None, True)]
+            escritos,
+            [(9, *("a", "geleira lg", None, None, "", None, True),
+              *("b", "geleira lg", None, None, "", None, True))],
         )
         self.assertEqual(consumidor.reindexar(bd, str(uuid.uuid4()), lote=2), 1)
         self.assertEqual(consumidor.reindexar(bd, str(uuid.uuid4()), lote=2), 0)
+
+    def test_com_a_ficha_o_documento_leva_categoria_marca_e_caracteristicas(self) -> None:
+        """KAM-386: a marca da ficha ganha a do nome, e a flag chega pelo evento e pela reindexacao."""
+        oferta = {
+            "nome": "Frigorífico 300 L", "publicado": True, "categoria": "electronica",
+            "descricao": "Para casa.", "caracteristicas": ["Marca: Samsung", "Cor: Azul escuro"],
+        }
+        documento = (
+            "g1", "frigorifico 300 l", "samsung", "electronica", "para casa azul escuro",
+            ["cor:azul escuro"], True,
+        )
+        bd = _Bd(oferta=oferta)
+        consumidor.consumir_evento(
+            bd, _envelope("catalog.product_changed", {"sku": "g1", "estado": "publicado"}),
+            com_ficha=True,
+        )
+        self.assertIn((consumidor.SQL_ESCREVER_DOCUMENTO, (1, *documento)), bd.chamadas)
+        bd = _Bd(oferta=oferta, desactualizados=["g1"])
+        self.assertEqual(consumidor.reindexar(bd, str(uuid.uuid4()), com_ficha=True), 1)
+        self.assertIn((consumidor.SQL_DESACTUALIZADOS, (1, True, consumidor.LOTE_DE_REINDEXACAO)), bd.chamadas)
+        self.assertIn((consumidor.sql_escrever_documentos(1), (1, *documento)), bd.chamadas)
+
+    def test_sem_caracteristicas_a_lista_vai_vazia_e_nao_nula(self) -> None:
+        """Nula, a reindexacao escrevia o mesmo documento em cada volta."""
+        bd = _Bd(oferta={"nome": "Arroz", "publicado": True, "categoria": None, "descricao": None, "caracteristicas": []})
+        consumidor.consumir_evento(
+            bd, _envelope("catalog.product_changed", {"sku": "g1", "estado": "publicado"}), com_ficha=True
+        )
+        self.assertIn((consumidor.SQL_ESCREVER_DOCUMENTO, (1, "g1", "arroz", None, None, "", [], True)), bd.chamadas)
 
     def test_os_quatro_eventos_do_tenant_releem_o_tenant(self) -> None:
         for tipo in consumidor.EVENTOS_DO_TENANT:

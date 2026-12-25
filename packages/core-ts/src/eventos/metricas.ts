@@ -13,6 +13,8 @@
  *     evt_dlq_open                 gauge    entradas abertas na DLQ, por tipo
  *     evt_dlq_age_seconds          gauge    idade da mais antiga por tratar, por tipo
  *     evt_dlq_read_timestamp_seconds gauge  quando a DLQ foi lida pela última vez
+ *     db_connections_used          gauge    ligações abertas na base, de todos os serviços
+ *     db_connections_max           gauge    as que a base dá aos serviços
  *
  * ## Nenhuma etiqueta leva identificadores
  *
@@ -110,6 +112,8 @@ export const METRICA_RETENTATIVAS = "evt_retry_total";
 export const METRICA_DLQ_ABERTAS = "evt_dlq_open";
 export const METRICA_DLQ_IDADE = "evt_dlq_age_seconds";
 export const METRICA_DLQ_LEITURA = "evt_dlq_read_timestamp_seconds";
+export const METRICA_LIGACOES_USADAS = "db_connections_used";
+export const METRICA_LIGACOES_MAXIMO = "db_connections_max";
 
 /** As métricas que levam a etiqueta `tipo`. */
 const METRICAS_POR_TIPO: readonly string[] = [METRICA_DLQ_ABERTAS, METRICA_DLQ_IDADE];
@@ -165,6 +169,14 @@ const AJUDA: Record<string, [string, string]> = {
   [METRICA_DLQ_LEITURA]: [
     "gauge",
     "Hora Unix da ultima leitura da DLQ. Sem ela, fila vazia e fila por ler confundem-se.",
+  ],
+  [METRICA_LIGACOES_USADAS]: [
+    "gauge",
+    "Ligacoes abertas na base, de todos os servicos e de todas as bases do servidor.",
+  ],
+  [METRICA_LIGACOES_MAXIMO]: [
+    "gauge",
+    "Ligacoes que a base da aos servicos: o max_connections menos as reservadas.",
   ],
 };
 

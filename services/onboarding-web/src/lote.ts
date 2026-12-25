@@ -300,7 +300,7 @@ async function principal(): Promise<void> {
     clearInterval(pararRetidos);
     clearInterval(pararModos);
     clearInterval(pararSms);
-    // Os *workers* e as ligações que cada fila abriu — **com tecto**: com a fila
+    // Os *workers* e as ligações deles — **com tecto**: com a fila
     // em baixo, fechar um *worker* espera por uma ligação que não vem, e um
     // `SIGTERM` que pendura é um contentor que o orquestrador mata à força.
     await Promise.race([

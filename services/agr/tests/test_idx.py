@@ -88,7 +88,11 @@ class TestExecutor(unittest.TestCase):
         self.assertEqual(argumentos[1:], (TENANT, "arroz"))
         # Sem `LigacaoVectorial`, o vector nao e pedido: modo lexical (KAM-063).
         self.assertEqual(
-            opcoes, {"max_preco_minor": None, "tecto_ms": 2_000, "vectorial": None, "esgotados_no_fim": False}
+            opcoes,
+            {
+                "max_preco_minor": None, "tecto_ms": 2_000, "vectorial": None,
+                "esgotados_no_fim": False, "com_filtros": False,
+            },
         )
         self.assertEqual(resposta.data, {"candidatos": ({**linha, "score": 0.4},)})
         self.assertEqual(resposta.facts, ())
@@ -306,6 +310,21 @@ class TestPaginacaoDoExecutor(unittest.TestCase):
             dados["proximo_cursor"],
             idx.pesquisa.codificar_cursor(self.ACIMA, 1002, "s2", no_fim=True),
         )
+
+    def test_o_que_casa_com_os_filtros_passa_o_limiar(self) -> None:
+        """KAM-386: a pagina e a resposta de tres levam o piso, e dizem o que se largou."""
+        linhas = tuple((self._linha(i), self.ABAIXO) for i in range(3))
+        procura = dataclasses.replace(_procura(linhas), casam=True, largados=("preco",))
+        executor = idx.executores_do_idx(com_filtros=True)["search_catalog"]
+        for paginacao in (None, {"cursor": None, "limite": 2}):
+            with self.subTest(paginacao=paginacao):
+                with mock.patch.object(idx.pesquisa, "procurar", return_value=procura) as procurar:
+                    dados = executor(_pedido(paginacao=paginacao)).data
+                self.assertTrue(procurar.call_args.kwargs["com_filtros"])
+                self.assertEqual({c["score"] for c in dados["candidatos"]}, {idx.LIMIAR_DO_RRF})
+                self.assertEqual(dados["filtros_largados"], ("preco",))
+                if paginacao:
+                    self.assertTrue(dados["ha_mais"])
 
     def test_a_pagina_exacta_sem_sonda_nao_tem_seguinte(self) -> None:
         dados = self._executar([self.ACIMA] * 5)  # cinco acima, sem sonda

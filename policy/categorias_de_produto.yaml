@@ -20,6 +20,12 @@
 # avalia** (`avalia_preco: false`), porque a mediana de produtos que nada tem
 # em comum nao e referencia de nada.
 #
+# OS NOMES SAO PROPOSTA (KAM-386). Sao as frases com que um cliente pede a
+# categoria **inteira** («que roupa tem?»), e so essas: um termo mais estreito do
+# que a categoria («bebidas», «calcado», «electrodomesticos») nao entra, porque
+# pedi-lo devolvia arroz, camisas ou telemoveis. Esse casa pelas palavras do
+# produto.
+#
 # OS TERMOS SAO PROPOSTA. Sao as palavras que levam o texto livre da categoria
 # (o que o dono diz, ou o que a visao le e o dono confirma no resumo) a um `id`
 # desta lista, comparadas palavra a palavra depois do `passo_1` da normalizacao
@@ -30,11 +36,16 @@
 # calibram-se com o catalogo do Piloto. Um texto que nenhuma apanha cai na
 # `outra`, e o dono ve-o no resumo antes de confirmar.
 
-versao: "1.0.0"
+versao: "1.1.0"
 
 categorias:
   - id: moda
     avalia_preco: true
+    nomes:
+      - moda
+      - roupa
+      - roupas
+      - vestuario
     termos:
       - moda
       - roupa
@@ -56,6 +67,11 @@ categorias:
 
   - id: mercearia
     avalia_preco: true
+    nomes:
+      - mercearia
+      - alimentacao
+      - alimento
+      - alimentos
     termos:
       - mercearia
       - alimentacao
@@ -74,6 +90,11 @@ categorias:
 
   - id: restauracao
     avalia_preco: true
+    nomes:
+      - restauracao
+      - comida
+      - refeicao
+      - refeicoes
     termos:
       - restaurante
       - restauracao
@@ -85,6 +106,11 @@ categorias:
 
   - id: beleza
     avalia_preco: true
+    nomes:
+      - beleza
+      - estetica
+      - cosmetica
+      - cosmeticos
     termos:
       - beleza
       - cabeleireiro
@@ -97,6 +123,11 @@ categorias:
 
   - id: electronica
     avalia_preco: true
+    nomes:
+      - electronica
+      - eletronica
+      - electronicos
+      - eletronicos
     termos:
       - electronica
       - eletronica
@@ -113,6 +144,9 @@ categorias:
 
   - id: servicos
     avalia_preco: true
+    nomes:
+      - servico
+      - servicos
     termos:
       - servico
       - servicos
@@ -123,6 +157,9 @@ categorias:
 
   - id: material_construcao
     avalia_preco: true
+    nomes:
+      - material de construcao
+      - materiais de construcao
     termos:
       - construcao
       - cimento
@@ -134,4 +171,5 @@ categorias:
 
   - id: outra
     avalia_preco: false
+    nomes: []
     termos: []

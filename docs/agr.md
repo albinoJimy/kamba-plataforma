@@ -1234,6 +1234,12 @@ nada que ler (`input_kind` `sem_texto`), e ele pede que se escreva. Com uma enco
 o texto diz para escrever «já paguei». Uma reacção ou um autocolante não têm resposta, e contam-se em
 `agr_turns_total{outcome="ignorado"}` (`tecnica/01` §5.4). Num lote com uma mensagem escrita, decide a escrita. Vale nas três verticais.
 Uma localização continua a servir de morada quando a entrega a espera (KAM-395); fora disso, o `ingest` dá-lhe o mesmo `sem_texto`.
+Uma imagem que o CHR guardou (KAM-384) traz o `asset_id`, que fica no estado só nesse turno: a resposta diz que a imagem chegou e que o
+assistente não a vê, com «Procurar produto» e «Falar com um colega». Com um pedido por pagar, diz que uma imagem não confirma o
+pagamento. Com legenda, o turno é de texto, e a legenda é a frase do cliente. Uma legenda que não pede nada («segue
+o comprovativo») tem a mesma resposta. Num lote só chega ao estado a referência da primeira imagem. As de um álbum chegam uma a uma,
+porque cada uma espera pela descarga: as que vêm até 10 s depois da resposta à anterior não têm outra (`INTERVALO_DO_ALBUM_S`,
+*proposta*), e contam-se como `ignorado`. A resposta à imagem não tapa a pergunta que estava no ecrã: «o segundo» ainda é da lista.
 A pergunta da entrega fica de pé mais um turno. Um «sim» a uma oferta anterior (falar com um colega, apagar os dados, cancelar) não:
 depois de uma imagem tem de se voltar a pedir.
 
@@ -1310,6 +1316,18 @@ stock e um botão de agora. O que já não se vende sai, com a razão dita. Se o
   não diz que largou, e com a encomenda por verificar diz isso.
 - **«Quer pedir?»** (KAM-471) responde-se com a mesma palavra: «pedir», «sim, quero pedir 2» ou «quero pedir a camisa azul», no
   princípio da mensagem, são uma compra. «Pedir ajuda», «a factura» e «10% de desconto» não são, nem «acabei de pedir 2».
+
+**Os filtros do pedido (KAM-386, atrás de `KAMBA_FILTROS_DA_PESQUISA`, desligada).** «Frigorífico Samsung até 500 mil» filtra pela marca
+e pelo preço, e não só por palavras. Os filtros saem da pergunta dentro do `search_catalog`, sem LLM e só com o que a loja escreveu nos
+seus produtos; o desenho está no `tecnica/05` §5.1 e §6.3.
+
+- **Quando nada cumpre tudo**, a resposta diz primeiro o que falhou (`NADA_NESSE_PRECO` ou `NADA_COM_TUDO`) e mostra os mais
+  parecidos. O «ver mais» continua a mesma lista sem repetir o aviso.
+- **Numa compra**, os parecidos mostram-se com o preço de agora e nenhum vai para o carrinho: quem pede o azul não escolheu o branco.
+  O mesmo quando o pedido só casa pela descrição: quem quer um iPhone não pediu a capa «para iPhone». A quantidade dita nesse
+  pedido não se guarda, e volta a perguntar-se depois da escolha.
+- **Se a loja não responder**, não se anuncia uma lista que não se mostra; se todos os parecidos estiverem esgotados, diz-se que não há.
+- **O que casa com um filtro passa o limiar da pesquisa**, mesmo atrás de muitos parecidos.
 
 **O artigo escolhido e a ficha dele (KAM-388, atrás de `KAMBA_FICHA_DO_PRODUTO`, desligada; só vale com a jornada e o tradutor de
 escolhas).** Mostrado um artigo só, a resposta acaba em «O que quer fazer?» com até três botões (`vendedor/ficha.py`), e a lista das
@@ -1671,7 +1689,7 @@ que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o av
 **Cancelar uma encomenda (KAM-399).** Sem flag no AGR: a leitura das encomendas traz o campo `cancelamento` só com a
 `COM_CANCELAMENTO` ligada no COM, e sem ele ficam as respostas do KAM-460.
 
-- **«Cancelar» pergunta antes.** Com uma encomenda, a pergunta leva a referência, o total, «Sim, cancelar» e «Manter encomenda». Com
+- **«Cancelar» pergunta antes.** Com uma encomenda, a pergunta leva a referência, o total, «Sim, cancelar» e «Manter pedido». Com
   várias, escolhe-se numa lista e a pergunta vem a seguir. Uma já paga pergunta se quer pedir à loja.
 - **Só o «Sim, cancelar» cancela**, tocado ou respondido por escrito («sim», «quero», «confirmo»). O escrito só vale se a pergunta
   ainda for a última mensagem que o cliente recebeu, lida da `agent_replies` (`opcoes_abertas.leitor_da_ultima_resposta`). Se
@@ -1763,6 +1781,8 @@ pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o ass
   encomendas do painel, e sai quando o dono escrever ao assistente.
 - **O texto faz-se ao sair, com o estado desse momento.** Uma encomenda cancelada entretanto diz que o foi; um artigo reposto
   cala-se. Não leva o nome nem o contacto do cliente.
+- **O aviso de um pedido novo não diz o valor.** Para confirmar um pagamento manual o dono escreve o valor que viu no banco; dito
+  no aviso, copiava-se do aviso. O pagamento já confirmado continua a dizê-lo.
 - **O dono não ouve falar de um pagamento que ele próprio confirmou.**
 - **Um envio de que não se sabe se chegou não se repete**: fica `por_avisar`, e o painel mostra-o durante sete dias.
 
@@ -2940,4 +2960,7 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.64 | 2026-12-25 | KAM-408 | §7-F: o cliente sabe que a encomenda saiu, chegou ou não se conseguiu entregar, e escolhe outro dia num toque |
 | 1.65 | 2026-12-25 | KAM-410 | §7-F: confirmar um pagamento no painel, com a regra do WhatsApp, atrás de flag desligada |
 | 1.66 | 2026-12-25 | KAM-383 | O menu de entrada e a retoma do pedido por pagar ou do carrinho, atrás de `KAMBA_MENU_DE_ENTRADA` |
-| 1.67 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |
+| 1.67 | 2026-12-25 | KAM-384 | §7-F: a imagem de um cliente que ficou guardada, a legenda como texto, e os dois botões |
+| 1.68 | 2026-12-25 | KAM-386 | §7-F: a marca, as características, a categoria e o preço do pedido filtram a pesquisa, e o cliente ouve quando nada cumpre tudo |
+| 1.69 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |
+| 1.70 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |

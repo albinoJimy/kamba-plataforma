@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 
 import pg8000.dbapi
 from tests.base import (
@@ -221,6 +222,26 @@ class TestNumeroPublico(ComEncomendas):
             "geracoes de oito caracteres (40 000 simbolos): um alfabeto "
             "efectivo menor era um gerador com menos entropia do que declara",
         )
+
+    def test_um_numero_novo_nao_tem_forma_de_cartao(self) -> None:
+        """KAM-491: letra na 4.a e na 5.a posicao, algum algarismo e nunca tres seguidos.
+
+        A forma e o que a base promete; que a guarda de cartoes a deixa passar mede-se no
+        `tests_agr/test_numero_do_pedido.py`. As 22 letras saem todas, e por igual: um modulo
+        sobre 32 dava o dobro a dez delas.
+        """
+        linhas = self.consultar("SELECT platform.order_numero_publico() FROM generate_series(1, 22000)")
+        numeros = [str(numero) for (numero,) in linhas]
+        self.assertEqual(len(numeros), 22_000)
+        maus = [n for n in numeros if not re.fullmatch(r"[0-9A-Z]{3}[A-Z]{2}[0-9A-Z]{3}", n)
+                or not re.search(r"[0-9]", n) or re.search(r"[0-9]{3}", n)]
+        self.assertEqual(maus, [])
+        for posicao in (3, 4):
+            quantas = Counter(n[posicao] for n in numeros)
+            with self.subTest(posicao=posicao + 1):
+                self.assertEqual(len(quantas), 22)
+                # Esperam-se 1000 de cada; 200 sao mais de seis desvios-padrao.
+                self.assertLess(max(abs(v - 1000) for v in quantas.values()), 200, quantas)
 
     def test_e_unico_por_tenant_e_nao_global(self) -> None:
         """Criterio 5: «unico por tenant». Dois tenants podem ter o mesmo."""

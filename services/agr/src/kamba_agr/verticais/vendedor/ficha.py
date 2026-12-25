@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ... import guardas
-from ...saida import BOTAO_OUTRO_PRODUTO, PREFIXO_DE_COMPRAR, PREFIXO_DE_DETALHES
+from ...saida import BOTAO_OUTRO_PRODUTO, BOTAO_PROCURAR, PREFIXO_DE_COMPRAR, PREFIXO_DE_DETALHES
 from ...tls.erros import Fact
 from ...validador.render import sku_cabe_no_id
 from .apoio import Dependencias, _botao_do_turno, _opcao_do_turno
@@ -97,4 +97,4 @@ def perguntar_pelo_artigo(
 
 
 def quer_outro_produto(estado: Mapping[str, Any]) -> bool:
-    return _botao_do_turno(estado) == BOTAO_OUTRO_PRODUTO
+    return _botao_do_turno(estado) in (BOTAO_OUTRO_PRODUTO, BOTAO_PROCURAR)

@@ -138,7 +138,7 @@ def guiao(ambiente: str, kubectl: list[str], configuracao: dict[str, str]) -> st
     texto = jornada.guiao(ambiente, kubectl, configuracao)
     if texto.count(conversa.LACO_DO_G2) != 1 or texto.count(conversa.ANCORA) != 1:
         raise aplicar.Recusado("ficha: o guiao do G2 mudou; reveja LACO_DO_G2 e ANCORA na `conversa`")
-    texto = texto.replace(conversa.LACO_DO_G2, "    medir_a_ficha()\n")
+    texto = texto.replace(conversa.LACO_DO_G2, "    with dono_desviado():\n        medir_a_ficha()\n")
     partes = stock.MEDICAO + carrinho.MEDICAO + consulta.MEDICAO + f"SKU = {SKU!r}\nDETALHES = {ascii(DETALHES)}\n" + MEDICAO
     return texto.replace(conversa.ANCORA, partes + "\n\n" + conversa.ANCORA)
 

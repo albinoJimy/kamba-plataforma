@@ -79,6 +79,8 @@ items:
                   value: "piloto"
                 - name: "KAMBA_HND_URL"
                   value: "http://worker-canal-hnd:3026"
+                - name: "KAMBA_IMAGEM_DO_CLIENTE"
+                  value: "ligada"
                 - name: "NODE_ENV"
                   value: "production"
                 - name: "NODE_USE_ENV_PROXY"

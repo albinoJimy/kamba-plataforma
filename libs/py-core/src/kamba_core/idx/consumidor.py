@@ -27,6 +27,13 @@ O `visivel` e a primeira de **duas** defesas (§4.3): a funcao `idx.candidatos`
 junta `platform.tenants` com `estado = 'ativo'` em cada chamada. Se este
 consumidor atrasar, a porta `tn` ja impede a fuga de um tenant suspenso.
 
+## A ficha do produto (KAM-386)
+
+Com `com_ficha`, o documento leva tambem a categoria (KAM-209), a descricao e as caracteristicas
+do KAM-388, e a marca que elas dizem ganha a do lexico. Um documento escrito com a ficha tem
+`caracteristicas_canon` nao nula, ainda que vazia: e por ela que o `reindexar` sabe quais faltam
+quando a flag se liga, e quais limpar quando se desliga.
+
 ## O que **nao** esta aqui
 
 * O **processo** que subscreve a fila e chama `consumir_evento` (a entrada em
@@ -36,8 +43,7 @@ consumidor atrasar, a porta `tn` ja impede a fuga de um tenant suspenso.
   o que falta e infraestrutura de eventos — a casca BullMQ -> HTTP, as linhas
   de `platform.evt_subscricoes` e uma forma do `registry/` para um consumidor
   que nao e vertical —, e serve tambem o `/internal/event` do AGR.
-* `categoria_canon` e `descr_norm`: o `platform.offer_terms` so tem `nome`.
-  Ficam nulo e vazio. A `marca_canon` sai do lexico (KAM-062).
+* A garantia: nao se procura por ela.
 * O embedding. O documento nasce sem ele, que e o modo lexical, e quem o
   escreve e o *worker* do `kamba_core.idx.embeddings` (KAM-063). Daqui so sai
   uma coisa sobre ele: reescrever o documento com **outro** texto anula o
@@ -47,6 +53,7 @@ consumidor atrasar, a porta `tn` ja impede a fuga de um tenant suspenso.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import partial
 from typing import Final
 
 from kamba_core.eventos.consumo import (
@@ -57,6 +64,7 @@ from kamba_core.eventos.consumo import (
     consumir,
 )
 
+from .filtros import normalizar_ficha
 from .lexico import consultar, ler_lexico, ler_versoes
 from .normalizacao import Lexico, normalizar_documento
 
@@ -84,33 +92,29 @@ EVENTOS_DO_TENANT: Final = (
 #: Os tipos que este consumidor aceita. Lista fechada.
 TIPOS: Final = (PRODUTO_ALTERADO, *EVENTOS_DO_TENANT)
 
-#: A oferta viva do produto: o nome e se e publicavel. Zero linhas = a oferta
-#: deixou de existir (purga da retencao, KAM-071).
-SQL_LER_OFERTA: Final = """
-  SELECT v.nome, v.publicado
+#: A ficha le-se da `offer_terms`, com a RLS de quem le: a vista e o contrato do preco e do stock.
+_LER_OFERTA: Final = """
+  SELECT v.product_ref, v.nome, v.publicado, o.categoria, o.descricao, o.caracteristicas
     FROM platform.v_oferta_viva v
+    JOIN platform.offer_terms o ON o.tenant_id = v.tenant_id AND o.sku = v.sku
    WHERE v.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
-     AND v.product_ref = %s
 """
 
+#: A oferta viva do produto: o nome e se e publicavel. Zero linhas = a oferta
+#: deixou de existir (purga da retencao, KAM-071).
+SQL_LER_OFERTA: Final = _LER_OFERTA + "     AND v.product_ref = %s\n"
+
 #: As ofertas vivas de um lote de documentos, numa so leitura (o *worker*).
-SQL_LER_OFERTAS: Final = """
-  SELECT v.product_ref, v.nome, v.publicado
-    FROM platform.v_oferta_viva v
-   WHERE v.tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
-     AND v.product_ref = ANY(%s::text[])
-"""
+SQL_LER_OFERTAS: Final = _LER_OFERTA + "     AND v.product_ref = ANY(%s::text[])\n"
 
 #: As colunas do texto de embedding que a instrucao de escrita **escreve**
 #: (KAM-063, criterio 5). Se o texto nao mudou, o vector fica; se mudou, fica
 #: nulo e o *worker* reembebe-o. **O preco nao esta aqui, nem pode estar**: o
 #: documento nao tem coluna de preco, e por isso mudar o preco reescreve o
-#: documento com o mesmo texto e o vector sobrevive. A `categoria_canon` e a
-#: `descr_norm` sao do texto de embedding mas **ninguem as escreve** (o
-#: `platform.offer_terms` so tem `nome`): no dia em que a instrucao as escrever,
-#: entram nesta tupla — e o `test_cada_coluna_do_texto_escrita_e_comparada`
-#: recusa a instrucao que escreva uma coluna do texto sem a comparar.
-COLUNAS_DO_TEXTO_ESCRITAS: Final = ("nome_norm", "marca_canon")
+#: documento com o mesmo texto e o vector sobrevive. O
+#: `test_cada_coluna_do_texto_escrita_e_comparada` recusa a instrucao que escreva
+#: uma coluna do texto sem a comparar.
+COLUNAS_DO_TEXTO_ESCRITAS: Final = ("nome_norm", "marca_canon", "categoria_canon", "descr_norm")
 
 #: O texto de embedding nao mudou: as colunas antigas igualam as novas.
 _TEXTO_IGUAL: Final = (
@@ -130,16 +134,22 @@ _TEXTO_IGUAL: Final = (
 #: seu modelo so sobrevivem se o texto for o mesmo (`COLUNAS_DO_TEXTO_ESCRITAS`).
 _SQL_ESCREVER_DOCUMENTOS: Final = """
   INSERT INTO idx.search_doc
-         (tenant_id, product_ref, norm_versao, nome_norm, marca_canon, visivel)
-  SELECT t.id, u.product_ref, %s, u.nome_norm, u.marca_canon,
+         (tenant_id, product_ref, norm_versao, nome_norm, marca_canon, categoria_canon,
+          descr_norm, caracteristicas_canon, visivel)
+  SELECT t.id, u.product_ref, %s, u.nome_norm, u.marca_canon, u.categoria_canon,
+         u.descr_norm, u.caracteristicas_canon,
          (u.publicado AND t.estado = 'ativo')
     FROM platform.tenants t
-   CROSS JOIN (VALUES {linhas}) AS u(product_ref, nome_norm, marca_canon, publicado)
+   CROSS JOIN (VALUES {linhas}) AS u(product_ref, nome_norm, marca_canon, categoria_canon,
+                                       descr_norm, caracteristicas_canon, publicado)
    WHERE t.id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
   ON CONFLICT (tenant_id, product_ref) DO UPDATE
      SET norm_versao   = EXCLUDED.norm_versao,
          nome_norm     = EXCLUDED.nome_norm,
          marca_canon   = EXCLUDED.marca_canon,
+         categoria_canon = EXCLUDED.categoria_canon,
+         descr_norm    = EXCLUDED.descr_norm,
+         caracteristicas_canon = EXCLUDED.caracteristicas_canon,
          visivel       = EXCLUDED.visivel,
          embedding     = CASE WHEN {texto_igual} THEN idx.search_doc.embedding END,
          embedding_modelo
@@ -149,11 +159,15 @@ _SQL_ESCREVER_DOCUMENTOS: Final = """
 
 #: Um documento no `VALUES`, com os tipos escritos: uma `marca_canon` nula em
 #: todas as linhas nao deixa o PostgreSQL adivinhar a coluna.
-_LINHA_A_ESCREVER: Final = "(%s::text, %s::text, %s::text, %s::boolean)"
+_LINHA_A_ESCREVER: Final = (
+    "(%s::text, %s::text, %s::text, %s::text, %s::text, %s::text[], %s::boolean)"
+)
+#: Quantos parametros leva cada linha.
+_POR_LINHA: Final = _LINHA_A_ESCREVER.count("%s")
 
 
 def sql_escrever_documentos(quantos: int) -> str:
-    """A instrucao que escreve `quantos` documentos (parametros: versao e 4 por linha)."""
+    """A instrucao que escreve `quantos` documentos (parametros: versao e sete por linha)."""
     if quantos < 1:
         raise ValueError("escrever zero documentos nao e uma instrucao")
     return _SQL_ESCREVER_DOCUMENTOS.replace(
@@ -210,6 +224,8 @@ def escrever_documento(
     sku: str,
     lexico: Lexico | None = None,
     oferta: object = _POR_LER,
+    *,
+    com_ficha: bool = False,
 ) -> None:
     """Escreve o documento do `sku` a partir da oferta viva e do lexico de agora.
 
@@ -230,31 +246,44 @@ def escrever_documento(
         lexico = ler_lexico(bd, tenant_id, ler_versoes(bd).versao)
     bd.executar(
         SQL_ESCREVER_DOCUMENTO,
-        (lexico.norm_versao, *_linha_do_documento(sku, oferta, lexico)),  # type: ignore[arg-type]
+        (lexico.norm_versao, *_linha_do_documento(sku, oferta, lexico, com_ficha)),  # type: ignore[arg-type]
     )
 
 
 def _linha_do_documento(
-    sku: str, linha: Mapping[str, object], lexico: Lexico
-) -> tuple[str, str, str | None, bool]:
-    """`(product_ref, nome_norm, marca_canon, publicado)` de uma oferta viva."""
+    sku: str, linha: Mapping[str, object], lexico: Lexico, com_ficha: bool
+) -> tuple[object, ...]:
+    """Os parametros de uma `_LINHA_A_ESCREVER`, de uma oferta viva."""
     documento = normalizar_documento(str(linha["nome"]), lexico)
-    return (sku, documento.nome_norm, documento.marca_canon, bool(linha["publicado"]))
+    marca, categoria, descr, caracteristicas = documento.marca_canon, None, "", None
+    if com_ficha:
+        ficha = normalizar_ficha(
+            linha["descricao"], linha["caracteristicas"] or (), lexico  # type: ignore[arg-type]
+        )
+        marca = ficha.marca or marca
+        categoria = linha["categoria"]
+        descr, caracteristicas = ficha.descr_norm, list(ficha.caracteristicas)
+    return (
+        sku, documento.nome_norm, marca, categoria, descr, caracteristicas, bool(linha["publicado"])
+    )
 
 
-def efeito_do_produto(bd: ClienteSql, envelope: Mapping[str, object]) -> None:
+def efeito_do_produto(
+    bd: ClienteSql, envelope: Mapping[str, object], *, com_ficha: bool = False
+) -> None:
     """`catalog.product_changed`: escreve o documento a partir da oferta viva."""
-    escrever_documento(bd, envelope.get("tenant_id"), _sku(envelope))
+    escrever_documento(bd, envelope.get("tenant_id"), _sku(envelope), com_ficha=com_ficha)
 
 
 #: Os documentos do tenant do contexto escritos antes da ultima alteracao do
-#: lexico que afecta o indice (marca ou unidade), pela ordem do `doc_id`.
+#: lexico que afecta o indice (marca ou unidade), ou com a flag da ficha ao contrario do que
+#: ela esta agora, pela ordem do `doc_id`.
 SQL_DESACTUALIZADOS: Final = """
   SELECT product_ref
     FROM idx.search_doc
    WHERE tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
      AND visivel
-     AND norm_versao < %s
+     AND (norm_versao < %s OR (caracteristicas_canon IS NOT NULL) <> %s)
    ORDER BY doc_id
    LIMIT %s
 """
@@ -264,7 +293,13 @@ SQL_DESACTUALIZADOS: Final = """
 LOTE_DE_REINDEXACAO: Final = 200
 
 
-def reindexar(bd: ClienteSql, tenant_id: object, lote: int = LOTE_DE_REINDEXACAO) -> int:
+def reindexar(
+    bd: ClienteSql,
+    tenant_id: object,
+    lote: int = LOTE_DE_REINDEXACAO,
+    *,
+    com_ficha: bool = False,
+) -> int:
     """Uma volta do *worker* (§4.4): reescreve ate `lote` documentos marcados.
 
     Marcado e o documento **visivel** com `norm_versao` abaixo da
@@ -279,7 +314,7 @@ def reindexar(bd: ClienteSql, tenant_id: object, lote: int = LOTE_DE_REINDEXACAO
     o processo de fundo.
     """
     versoes = ler_versoes(bd)
-    marcados = consultar(bd, SQL_DESACTUALIZADOS, (versoes.versao_do_indice, int(lote)))
+    marcados = consultar(bd, SQL_DESACTUALIZADOS, (versoes.versao_do_indice, com_ficha, int(lote)))
     if not marcados:
         return 0
     # Um lexico, uma leitura de ofertas e uma escrita por lote, na mesma
@@ -296,10 +331,10 @@ def reindexar(bd: ClienteSql, tenant_id: object, lote: int = LOTE_DE_REINDEXACAO
         if oferta is None:
             bd.executar(SQL_ESCONDER_DOCUMENTO, (ref,))
         else:
-            linhas.extend(_linha_do_documento(ref, oferta, lexico))
+            linhas.extend(_linha_do_documento(ref, oferta, lexico, com_ficha))
     if linhas:
         bd.executar(
-            sql_escrever_documentos(len(linhas) // 4), (lexico.norm_versao, *linhas)
+            sql_escrever_documentos(len(linhas) // _POR_LINHA), (lexico.norm_versao, *linhas)
         )
     return len(marcados)
 
@@ -310,11 +345,11 @@ def efeito_do_tenant(bd: ClienteSql, envelope: Mapping[str, object]) -> None:
     bd.executar(SQL_RELER_TENANT)
 
 
-def efeito(bd: ClienteSql, envelope: Mapping[str, object]) -> None:
+def efeito(bd: ClienteSql, envelope: Mapping[str, object], *, com_ficha: bool = False) -> None:
     """O efeito pelo tipo do evento. Um tipo fora da lista levanta."""
     tipo = envelope.get("tipo")
     if tipo == PRODUTO_ALTERADO:
-        efeito_do_produto(bd, envelope)
+        efeito_do_produto(bd, envelope, com_ficha=com_ficha)
     elif tipo in EVENTOS_DO_TENANT:
         efeito_do_tenant(bd, envelope)
     else:
@@ -325,6 +360,8 @@ def consumir_evento(
     bd: ClienteSql,
     envelope: Mapping[str, object],
     metricas: Metricas | None = None,
+    *,
+    com_ficha: bool = False,
 ) -> ResultadoDoConsumo:
     """Consome um evento uma so vez. Sem ordem exigida: ver a nota do modulo.
 
@@ -345,5 +382,5 @@ def consumir_evento(
             metricas=metricas,
             aplica_transicao=False,
         ),
-        efeito,
+        partial(efeito, com_ficha=com_ficha),
     )

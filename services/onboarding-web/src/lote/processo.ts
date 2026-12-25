@@ -103,7 +103,7 @@
  * (vêm antes), o efeito fica por reaplicar, e o ciclo di-lo em cada volta.
  */
 
-import { LIMITES_DO_CONSUMO, healthz } from "@kamba/core-ts";
+import { LIGACOES_DE_UM_CONSUMIDOR_LEVE, LIMITES_DO_CONSUMO, healthz } from "@kamba/core-ts";
 import {
   CicloDaActivacao,
   filaDoTeste,
@@ -1038,7 +1038,7 @@ function exigirRevisao(s: ServicoDeRevisao | undefined): ServicoDeRevisao {
 
 /**
  * **O consumidor de T&S** (KAM-200, critério 1): as dezasseis filas
- * `evt.trust.p<n>`, com o `efeitoDeTrust`, numa ligação `kamba_app` por fila —
+ * `evt.trust.p<n>`, com o `efeitoDeTrust`, numa ligação `kamba_app` por entrega —
  * a marca de consumo e os sinais confirmam juntos, sob a RLS do tenant do
  * envelope. `exigeOrdem`, porque dois dos sete tipos são `payment.*` (a
  * restrição `evt_subscricoes_payment_exige_ordem` da `0005`).
@@ -1066,10 +1066,15 @@ export function consumidorDoTrust(o: {
 }): Trabalhadores {
   return o.criar({
     ligar: async () => {
-      const cliente = new pg.Client({ connectionString: o.urlDaApp, application_name: "onboarding-lote:trust" });
+      const cliente = new pg.Client({
+        connectionString: o.urlDaApp,
+        ...LIMITES_DO_CONSUMO,
+        application_name: "onboarding-lote:trust",
+      });
       await cliente.connect();
       return cliente;
     },
+    maximoDeLigacoes: LIGACOES_DE_UM_CONSUMIDOR_LEVE,
     subscricao: SUBSCRICAO_DO_TRUST,
     filas: filasDe(SUBSCRICAO_DO_TRUST.consumer),
     efeito: efeitoDeTrust({ contadores: o.metricasDoTrust }),
@@ -1108,6 +1113,7 @@ export function consumidorDoPainel(o: {
       await cliente.connect();
       return cliente;
     },
+    maximoDeLigacoes: LIGACOES_DE_UM_CONSUMIDOR_LEVE,
     subscricao: SUBSCRICAO_DO_PAINEL,
     filas: filasDe(SUBSCRICAO_DO_PAINEL.consumer),
     efeito: efeitoDoPainel({ aoTratar: (desfecho) => o.log.info({ outcome: `painel_${desfecho}` }) }),

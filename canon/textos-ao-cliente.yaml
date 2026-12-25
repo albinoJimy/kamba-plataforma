@@ -76,6 +76,19 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_SO_TEXTO_POR_PAGAR"
 
+  # KAM-384: *proposta*, por aprovar. Vão com os botões «Procurar produto» e «Falar com um colega».
+  - id: vendedor_imagem_recebida
+    texto: "Recebi a imagem, mas não consigo ver o que ela mostra. Escreva o que procura, ou toque numa destas opções."
+    accao_seguinte: "escrever o que procura, ou tocar num botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_IMAGEM_RECEBIDA"
+
+  - id: vendedor_imagem_por_pagar
+    texto: "Recebi a imagem, mas uma imagem não confirma o pagamento. Se já pagou o pedido, escreva «já paguei». Se é outra coisa, escreva o que precisa, ou toque numa destas opções."
+    accao_seguinte: "escrever «já paguei» ou o que precisa, ou tocar num botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_IMAGEM_POR_PAGAR"
+
   - id: vendedor_cancelado
     texto: "Está bem, não avanço com esse pedido. Se quiser outra coisa, diga-me o que procura."
     accao_seguinte: "dizer o que procura"
@@ -196,6 +209,19 @@ textos:
     accao_seguinte: "dizer outra vez o que procura"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.pesquisa_expirou"
+
+  # KAM-386: a pesquisa largou um filtro do pedido. *Proposta*, por aprovar pelo fundador.
+  # Sai so com KAMBA_FILTROS_DA_PESQUISA ligada, antes da lista dos parecidos.
+  - id: vendedor_nada_nesse_preco
+    texto: "Não encontrei nada dentro desse preço. O mais parecido que a loja tem:"
+    accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.nada_nesse_preco"
+  - id: vendedor_nada_com_tudo
+    texto: "Não encontrei nada com tudo o que pediu. O mais parecido que a loja tem:"
+    accao_seguinte: "escolher um dos artigos que a mensagem mostra a seguir"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_JORNADA.nada_com_tudo"
 
   # KAM-426: os quatro textos da encomenda, aprovados pelo fundador a 2026-12-22.
   - id: vendedor_quantas_unidades
@@ -1641,13 +1667,13 @@ textos:
   # a `COM_CANCELAMENTO` em producao. Os avisos a loja (`TEXTOS_AO_DONO`) ficam fora, como os outros.
   - id: vendedor_cancelar_encomenda_confirmar
     texto: "Este pedido{valor} ainda não está pago. Se o cancelar, os artigos deixam de estar guardados para si. Quer cancelar o pedido {pedido}?"
-    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter encomenda», ou responder por escrito"
+    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter pedido», ou responder por escrito"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar"
 
   - id: vendedor_cancelar_encomenda_confirmar_paga
     texto: "Este pedido{valor} já está pago, e é a loja que decide se o cancela e lhe devolve o dinheiro. Quer pedir à loja que cancele o pedido {pedido}?"
-    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter encomenda», ou responder por escrito"
+    accao_seguinte: "tocar em «Sim, cancelar» ou em «Manter pedido», ou responder por escrito"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.confirmar_paga"
 
@@ -1682,8 +1708,8 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.pedido"
 
   - id: vendedor_cancelar_encomenda_reembolso
-    texto: "O pedido {pedido} ficou cancelado. A loja já sabe que lhe tem de devolver o dinheiro. Para saber quando, pode falar com um colega da loja."
-    accao_seguinte: "falar com um colega para saber quando recebe"
+    texto: "O pedido {pedido} ficou cancelado. Para tratar da devolução do dinheiro, fale com um colega da loja."
+    accao_seguinte: "falar com um colega para tratar da devolução"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.reembolso"
 
@@ -1761,9 +1787,9 @@ textos:
 
   - id: evento_cancelamento_aceite
     linhas:
-      - "A loja aceitou cancelar o seu pedido, e vai devolver-lhe o dinheiro."
+      - "A loja aceitou cancelar o seu pedido."
       - "Pedido: {pedido}"
-      - "Para saber quando, pode falar com um colega da loja."
+      - "Para tratar da devolução do dinheiro, fale com um colega da loja."
     accao_seguinte: "falar com um colega da loja"
     copias:
       - "services/agr/src/kamba_agr/eventos/handlers.py#TEXTOS_DA_DECISAO.cancelamento_aceite"

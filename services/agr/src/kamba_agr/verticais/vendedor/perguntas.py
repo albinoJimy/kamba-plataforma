@@ -37,6 +37,8 @@ _DECLARADAS: Final = (
     ),
     # KAM-388. O artigo escolhido. Com uma opcao so, seguir por ela era decidir pelo cliente.
     Pergunta("artigo", efeito=True, textos=("o_que_fazer", "sem_detalhes")),
+    # KAM-384. Uma imagem que nenhum passo usa.
+    Pergunta("imagem", textos=("MSG_IMAGEM_RECEBIDA", "MSG_IMAGEM_POR_PAGAR")),
     Pergunta(
         "carrinho_mudar", LISTA, "são quatro opções, e o ecrã está aprovado assim", textos=("mudar_o_que",)
     ),
@@ -275,6 +277,7 @@ _DO_ID: Final = {
     "var:": "resultados",
     "mais:": "ver_mais",
     "art:": "artigo",
+    "img:": "imagem",
     "qty:": "quantidades",
     "cart:qtd:": "quantidades",
     "cart:mais": "carrinho_mudar",

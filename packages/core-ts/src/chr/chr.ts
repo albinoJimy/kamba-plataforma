@@ -264,9 +264,9 @@ export interface ResultadoDoChr {
  * por aqui.
  */
 /**
- * A recepção de uma foto do dono (KAM-231): o `receber` do MED do KAM-020,
+ * A recepção de uma foto do dono (KAM-231), ou da imagem de um cliente (KAM-384): o `receber` do MED do KAM-020,
  * montado por quem compõe o processo. **Opcional**: sem ela, uma `image` vai ao
- * AGR sem `asset_id`, como até aqui, e o dono é encaminhado para o painel.
+ * AGR sem `asset_id`, como até aqui: o dono é encaminhado para o painel, e ao cliente pede-se texto.
  */
 export type RecepcaoDeMidia = (pedido: PedidoDeMidia) => Promise<ResultadoDeMidia>;
 
@@ -318,6 +318,7 @@ export class Chr {
   readonly #modos: ModosDoChr | undefined;
   readonly #consentimento: ConsentimentoDoChr | undefined;
   readonly #pin: PinDoCliente | undefined;
+  readonly #imagemDoCliente: boolean;
 
   constructor(opcoes: {
     readonly resolvedor: ResolvedorDeCanal;
@@ -335,6 +336,8 @@ export class Chr {
     readonly consentimento?: ConsentimentoDoChr;
     /** Sem ela, uma localização vai ao AGR sem se guardar, como antes do KAM-395. */
     readonly pin?: PinDoCliente;
+    /** `true` guarda a imagem do cliente e lê a legenda dela como texto (KAM-384). */
+    readonly imagemDoCliente?: boolean;
   }) {
     this.#resolvedor = opcoes.resolvedor;
     this.#contacto = opcoes.contacto;
@@ -348,6 +351,7 @@ export class Chr {
     this.#modos = opcoes.modos;
     this.#consentimento = opcoes.consentimento;
     this.#pin = opcoes.pin;
+    this.#imagemDoCliente = opcoes.imagemDoCliente ?? false;
   }
 
 
@@ -357,7 +361,8 @@ export class Chr {
    * @throws o que a base, a identidade ou a entrega lançarem. Nada do corpo
    *   lança: ver a nota do módulo.
    */
-  async tratar(evento: EventoDeEntrada): Promise<ResultadoDoChr> {
+  async tratar(recebido: EventoDeEntrada): Promise<ResultadoDoChr> {
+    let evento = recebido;
     // ------------------------------------------------- 1. resolver o canal
     //
     // Um evento sem `phone_number_id` não é um canal desconhecido por acidente:
@@ -490,6 +495,12 @@ export class Chr {
         return { conversa: aberta, persona: personaDe(linhas.rows[0]?.["papel"]) };
       },
     );
+
+    // KAM-384: a legenda da imagem de um cliente é o que ele escreveu, e daqui para a frente é
+    // o texto da mensagem: grava-se antes do aviso, e um «PARAR» nela vale. A do dono não.
+    if (this.#imagemDoCliente && persona === "cliente" && evento.legenda !== undefined) {
+      evento = { ...evento, texto: evento.legenda };
+    }
 
     // ------------------------------------------- 5b. o gatilho do cliente
     //
@@ -628,25 +639,27 @@ export class Chr {
       messageId = await this.#gravarTexto(evento, contexto.tenant_id, contactId, conversa.id);
     }
 
-    // ------------------------------------------ 6b. a foto do dono, pelo MED
+    // ------------------------------------------ 6b. a imagem, pelo MED
     //
     // KAM-231. Uma `image` **do dono** passa pelo MED do KAM-020: descarrega da
     // Meta, confere o tipo real, guarda no STO e devolve o `asset_id` da
     // `media_assets`. A invocação leva esse identificador, e nunca os bytes nem
-    // o `media_id` da Meta: os detalhes da Meta não saem do CHR. **Só o dono**:
-    // a foto de um cliente não é um rascunho de catálogo, e o MED de um cliente
-    // é de outro ticket (KAM-036, KAM-087). Também só aqui, com a conversa em
-    // `bot` e a matriz a deixar processar, pela razão do texto.
+    // o `media_id` da Meta: os detalhes da Meta não saem do CHR. Só aqui, com a
+    // conversa em `bot` e a matriz a deixar processar, pela razão do texto.
+    //
+    // KAM-384. A de um **cliente** também, com a flag, e com outra política no MED
+    // (`doCliente`): prazo, só JPEG e PNG, e sem metadados. Aqui o consentimento já foi dado
+    // (5c), e só no Vendedor: os Serviços não têm passo nenhum que use uma imagem.
     //
     // O MED é idempotente pela `(tenant_id, wamid, media_id)`: a reentrega do
     // mesmo `wamid` não descarrega outra vez, e devolve o mesmo `asset_id`. Um
     // `rejeitado`, um `falhou` ou um `pendente` vão ao AGR **sem** `asset_id`, e
-    // o dono recebe a resposta de uma foto que não chegou. Uma falha da base
+    // quem a mandou recebe a resposta de uma foto que não chegou. Uma falha da base
     // lança, e o *job* da `wa-inbound` repete.
     let assetId: string | null = null;
     if (
       this.#midia !== undefined &&
-      persona === "dono" &&
+      (persona === "dono" || (this.#imagemDoCliente && contexto.vertical === "vendedor")) &&
       evento.kind === "message" &&
       evento.waType === "image" &&
       typeof evento.mediaId === "string"
@@ -658,6 +671,7 @@ export class Chr {
         wamid: evento.eventKey,
         mediaId: evento.mediaId,
         waType: evento.waType,
+        ...(persona === "dono" ? {} : { doCliente: true as const }),
         ...(evento.mimeAnunciado === undefined
           ? {}
           : { contentTypeAnunciado: evento.mimeAnunciado }),
@@ -734,8 +748,8 @@ export class Chr {
   ): Promise<ResultadoDoChr> {
     // KAM-232: o texto do cliente não vai à quarentena, seja qual for o
     // adaptador. O de produção já só copia campos nomeados; este é o segundo.
-    // KAM-395: nem o sítio onde ele está.
-    const { texto: _texto, pin: _pin, ...semConteudo } = evento;
+    // KAM-395: nem o sítio onde ele está. KAM-384: nem a legenda de uma imagem.
+    const { texto: _texto, pin: _pin, legenda: _legenda, ...semConteudo } = evento;
     await this.#quarentena(semConteudo, motivo);
     this.#metricas.contar(METRICA_EM_QUARENTENA, motivo);
     this.#metricas.contar(METRICA_RESOLUCOES, "em_quarentena");

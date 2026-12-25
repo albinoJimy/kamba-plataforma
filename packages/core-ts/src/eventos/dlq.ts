@@ -26,6 +26,7 @@ import {
   SQL_DLQ_ABERTAS,
   SQL_DLQ_POR_ID,
   SQL_FECHAR_DLQ,
+  SQL_LIGACOES,
   SQL_PARA_DLQ,
 } from './consultas_consumo.ts';
 import type { Envelope } from './envelope.ts';
@@ -33,6 +34,8 @@ import {
   METRICA_DLQ_ABERTAS,
   METRICA_DLQ_IDADE,
   METRICA_DLQ_LEITURA,
+  METRICA_LIGACOES_MAXIMO,
+  METRICA_LIGACOES_USADAS,
   type Metricas,
 } from './metricas.ts';
 
@@ -295,6 +298,13 @@ export async function publicarAbertas(bd: ClienteSql, metricas: Metricas): Promi
     }
   }
   metricas.medir(METRICA_DLQ_LEITURA, Date.now() / 1_000);
+}
+
+/** Põe `db_connections_used` e `db_connections_max` iguais ao que o servidor diz (KAM-494). */
+export async function publicarLigacoes(bd: ClienteSql, metricas: Metricas): Promise<void> {
+  const { rows } = await bd.query(SQL_LIGACOES, []);
+  metricas.medir(METRICA_LIGACOES_USADAS, Number(rows[0]?.usadas));
+  metricas.medir(METRICA_LIGACOES_MAXIMO, Number(rows[0]?.maximo));
 }
 
 /** Uma entrada pelo seu `id`, ou `null`. */

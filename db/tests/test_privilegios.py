@@ -2757,6 +2757,10 @@ COLUNAS_POR_PAPEL = {
         "estado",
         "retain_until",
     },
+    # KAM-384 (revisao da midia na identidade): o apagamento acaba o prazo, e a fusao muda o
+    # contacto. Sem `storage_ref`, `wamid` nem `media_id`, que ela nao precisa de ler.
+    ("kamba_identity", "media_assets", "SELECT"): {"tenant_id", "contact_id", "retain_until"},
+    ("kamba_identity", "media_assets", "UPDATE"): {"contact_id", "retain_until"},
     # KAM-014, e e tudo o que o gancho de fusao do KAM-008 precisa: le para
     # encontrar a colisao (o contacto que fica ja tem conversa neste canal?) e
     # para dobrar os tempos, e escreve o `contact_id` e os tres tempos. **Sem
