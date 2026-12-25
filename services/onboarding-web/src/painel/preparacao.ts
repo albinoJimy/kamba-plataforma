@@ -19,7 +19,7 @@ import type { Actor, Resposta } from "./comercio.ts";
 import { FORMA_DA_CHAVE, type Deduplicacao, type Guardada } from "./idempotencia.ts";
 import { lerAte } from "./importacao.ts";
 import type { MotivoDeErro, RotaDoPainel } from "./metricas.ts";
-import { AVISO_POR_DAR, cabecalhos, diaEmLuanda, escapar, horaEmLuanda, kz, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { AVISO_POR_DAR, cabecalhos, diaEmLuanda, escapar, horaEmLuanda, kz, moldura, paginaNaoEncontrada, paginaSemSessao, valorPorVer } from "./pagina.ts";
 
 export interface LinhaAPreparar {
   readonly sku: string;
@@ -213,7 +213,8 @@ function blocoDaFalta(e: EncomendaAPreparar): string {
   if (falta === null) return "";
   const resolvida = `<form class="accao" data-accao="resolvida" data-falta="${escapar(falta.id)}">
 <button type="submit" data-confirmar="Já falou com o cliente, ou encontrou o artigo? A KAMBÁ não o avisa disto. A preparação continua com a encomenda inteira.">Já está resolvido</button>${SAIDA}</form>`;
-  const valor = falta.valorMinor > 0n ? ` (${escapar(kz(falta.valorMinor))})` : "";
+  // Por pagar, o valor não se diz: ver o `valorPorVer`.
+  const valor = falta.valorMinor > 0n && !valorPorVer(e.estado) ? ` (${escapar(kz(falta.valorMinor))})` : "";
   const artigos = `${escapar(linhasEmTexto(falta.linhas))}${valor}`;
   const descontar = e.devolvidoMinor > 0n ? ` Já devolveu ${kz(e.devolvidoMinor)} desta encomenda: desconte-os.` : "";
   if (!falta.pedeReembolso) {

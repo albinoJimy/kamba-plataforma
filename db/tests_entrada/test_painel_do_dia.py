@@ -182,7 +182,7 @@ class TestPainelDoDia(EncomendasDoCom):
         self.assertEqual(self.fila(), [(a_meio, "conferir")])
 
     def test_se_nao_cabem_todas_ficam_de_fora_as_prontas(self) -> None:
-        for i in range(100):
+        for i in range(101):
             self.encomenda(ha=100 + i, preparacao="pronta")
         nova = self.encomenda(ha=1)
         painel = self.painel()
@@ -226,6 +226,18 @@ class TestPainelDoDia(EncomendasDoCom):
         self.na_base("SELECT platform.pagamento_manual_recusar(c.id, %s::uuid, 'wamid.nao') FROM platform.payment_charges c "
                      "WHERE c.order_id = %s", self.dono, encomenda)
         self.assertIsNone(self.accao(encomenda))
+        self.paguei(encomenda)
+        self.assertEqual(self.accao(encomenda), "confirmar_pagamento")
+
+    def test_uma_declaracao_nova_do_cliente_pede_outra_vez_a_confirmacao(self) -> None:
+        self.limites(manual_dupla_acima_minor=TOTAL - 1)
+        encomenda = self.encomenda("aguarda_pagamento", cobranca="manual")
+        self.paguei(encomenda)
+        self.recebi(encomenda, self.dono)
+        self.assertEqual(self.accao(encomenda), "esperar_segunda_pessoa")
+        # Sem os pagamentos incompletos, um valor errado da segunda pessoa devolve a palavra ao cliente.
+        self.na_base("SELECT platform.manual_confirmar(c.id, %s::uuid, 'wamid.errado', %s) FROM platform.payment_charges c "
+                     "WHERE c.order_id = %s", self.segunda, TOTAL - 1, encomenda)
         self.paguei(encomenda)
         self.assertEqual(self.accao(encomenda), "confirmar_pagamento")
 

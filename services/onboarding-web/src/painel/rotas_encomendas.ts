@@ -14,7 +14,7 @@ import type { Context, Hono } from "hono";
 
 import { parteDosAvisosAoDono } from "./avisos_ao_dono.ts";
 import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Encomenda, type EstadoDaEncomenda } from "./comercio.ts";
-import { paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { type OpcoesDaEncomenda, paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 
 /** O fuso de apresentação (§2): `Africa/Luanda`, UTC+1 sem hora de Verão. */
@@ -33,6 +33,11 @@ export function inicioDoDiaEmLuanda(dia: string): Date | null {
   if (utc.getUTCFullYear() !== a || utc.getUTCMonth() !== me - 1 || utc.getUTCDate() !== d) return null;
   return new Date(utc.getTime() - DESVIO_DE_LUANDA_MS);
 }
+
+const opcoesDaEncomenda = ({ dia, pagamento }: ContextoDoPainel["opcoes"]): OpcoesDaEncomenda => ({
+  escondeOValor: dia !== undefined || pagamento !== undefined,
+  confirmaAqui: pagamento !== undefined,
+});
 
 /** O contacto ou a morada de uma encomenda, a pedido do dono. Ver a nota das duas rotas. */
 async function mostrarDaEncomenda(
@@ -63,14 +68,14 @@ async function mostrarDaEncomenda(
   const lida = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
     ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
     : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
-  const confirmaAqui = opcoes.pagamento !== undefined;
+  const doDia = opcoesDaEncomenda(opcoes);
   const mostrar = async (e: Encomenda) => {
     if (dado === "contacto") {
       const r = await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id, ver);
-      return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor, null, confirmaAqui) : r;
+      return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor, null, doDia) : r;
     }
     const r = await comercio.moradaDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
-    return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor, confirmaAqui) : r;
+    return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor, doDia) : r;
   };
   const r = lida.tipo === "ok" ? await mostrar(lida.valor) : lida;
   if (typeof r === "string") {
@@ -140,7 +145,7 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
               return null;
             }),
           );
-    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, avisos), 200, n, sessao.renovar);
+    return html(paginaDeEncomendas(n, { estado, desde, ate }, r.valor.itens, r.valor.proximo, avisos, opcoesDaEncomenda(opcoes).escondeOValor), 200, n, sessao.renovar);
   });
 
   app.get("/painel/encomendas/:id", async (c) => {
@@ -155,7 +160,7 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
     const r = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
       ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
       : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
-    if (r.tipo === "ok") return html(paginaDaEncomenda(n, r.valor, null, null, opcoes.pagamento !== undefined), 200, n, sessao.renovar);
+    if (r.tipo === "ok") return html(paginaDaEncomenda(n, r.valor, null, null, opcoesDaEncomenda(opcoes)), 200, n, sessao.renovar);
     const indisponivel = r.tipo === "erro" && r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR";
     falhou("encomenda", indisponivel ? "indisponivel" : "nao_encontrado");
     return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);

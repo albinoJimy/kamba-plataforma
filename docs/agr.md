@@ -1670,7 +1670,8 @@ sessão:
 - **O total nunca se diz**, nem na resposta nem na página do pagamento (KAM-403). A resposta leva códigos, e as frases são do painel.
 - **O mesmo pedido repetido não confirma duas vezes**: a chave é a mesma, e a resposta é o que ficou decidido.
 
-**Limites:** «não recebi» continua só no WhatsApp. O número do pedido e o valor dele vêem-se na fila e na página da encomenda.
+**Limites:** «não recebi» continua só no WhatsApp. Por pagar, o painel não mostra o valor, mas o
+aviso de encomenda nova no WhatsApp leva-o (KAM-434).
 
 **Os avisos ao dono (KAM-434, atrás de `KAMBA_AVISOS_AO_DONO`, desligada; a mesma no `onboarding-web`).** A encomenda nova, o
 pagamento confirmado e o stock baixo chegam ao dono pela conversa dele com o assistente (`eventos/ao_dono.py`):

@@ -6285,6 +6285,8 @@ passo seguinte de cada encomenda. Tudo desligado por omissão.
 | Desfecho da confirmação | `outcome` ∈ {`decidido`, `nao_encontrado`, `ja_pago`, `fechado`} | — | *proposta*. Com a flag desligada no AGR, `painel_por_ligar`. Com `decidido` vão a `decisao`, o `motivo` e o `estado` da base, sem valores |
 | Chave de uma confirmação no painel | `manual_confirmations.canal_msg_id` = `painel.pagamento.{uuid}` | — | *proposta*. Diz na auditoria que se confirmou no painel. O mesmo pedido repetido leva a mesma chave; uma resposta nova do dono leva outra, como uma mensagem nova no WhatsApp |
 
+**O valor de uma encomenda por pagar não se mostra** na fila, na lista, na página da encomenda nem na preparação: quem confirma vê-o no banco (§3.117).
+
 **O que esta emenda não decide.** O limite de 100 e os 14 dias não estão calibrados, e os textos do painel esperam pela aprovação do fundador. A
 fila diz que uma encomenda pronta se entrega, e ainda não há onde o marcar: esse passo é do KAM-408.
 

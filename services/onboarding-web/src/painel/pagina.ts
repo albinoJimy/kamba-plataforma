@@ -300,6 +300,23 @@ function campoDoStock(o: Oferta): string {
 <p>Não conte o que já está pago e por levantar.${reservadas} Se esgotou, escreva 0.</p>`;
 }
 
+/**
+ * O valor de uma encomenda por pagar não se mostra a quem confirma o pagamento (KAM-410): o que o dono
+ * escreve tem de vir do banco, ou do dinheiro que contou, e não daqui (KAM-403).
+ *
+ * shortcut: todos os meios de hoje são confirmados pela loja, e por isso basta o estado; rever quando
+ * houver pagamentos por referência, que não esperam por ela.
+ */
+export const valorPorVer = (estado: string): boolean => estado === "aguarda_pagamento" || estado === "pendente_confirmacao";
+export const VALOR_POR_VER = "Valor: veja-o na sua app do banco, ou conte o dinheiro. Aparece aqui depois de paga.";
+
+/** O que as páginas das encomendas fazem com o painel do dia ligado (KAM-410). */
+export interface OpcoesDaEncomenda {
+  readonly escondeOValor: boolean;
+  readonly confirmaAqui: boolean;
+}
+const SEM_O_DIA: OpcoesDaEncomenda = { escondeOValor: false, confirmaAqui: false };
+
 /** Os filtros da lista de encomendas, já validados. */
 export interface FiltroDasEncomendas {
   readonly estado: string;
@@ -314,6 +331,7 @@ export function paginaDeEncomendas(
   itens: readonly Encomenda[],
   proximo: string | null = null,
   avisos = "",
+  escondeOValor = false,
 ): string {
   const opcoes = ESTADOS_DA_ENCOMENDA.map(
     (e) => `<option value="${e}"${e === f.estado ? " selected" : ""}>${escapar(NOMES_DOS_ESTADOS[e] ?? e)}</option>`,
@@ -326,7 +344,7 @@ export function paginaDeEncomendas(
   const linhas = itens
     .map(
       (e) => `<tr><td><a href="/painel/encomendas/${encodeURIComponent(e.orderId)}">${escapar(e.numeroPublico)}</a></td>
-<td>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</td><td>${escapar(kz(e.totalMinor))}</td><td>${escapar(diaEmLuanda(e.criadoAt))}</td></tr>`,
+<td>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</td><td>${escapar(escondeOValor && valorPorVer(e.estado) ? "Depois de paga" : kz(e.totalMinor))}</td><td>${escapar(diaEmLuanda(e.criadoAt))}</td></tr>`,
     )
     .join("\n");
   const tabela =
@@ -398,10 +416,10 @@ function parteDaMorada(e: Encomenda, morada: MoradaDaEncomenda | null): string {
 export const AVISO_POR_DAR =
   '<p class="aviso"><strong>Cliente por avisar.</strong> O que mudou nesta encomenda ainda não lhe foi dito. Se for urgente, fale com ele.</p>';
 
-function parteDasLinhas(linhas: readonly LinhaDaEncomenda[]): string {
+function parteDasLinhas(linhas: readonly LinhaDaEncomenda[], comPreco: boolean): string {
   if (linhas.length === 0) return "";
   const preco = (l: LinhaDaEncomenda): string =>
-    l.precoMinor === null ? "" : l.cotada ? `, ${kz(l.precoMinor)} no total` : `, ${kz(l.precoMinor)} cada`;
+    !comPreco || l.precoMinor === null ? "" : l.cotada ? `, ${kz(l.precoMinor)} no total` : `, ${kz(l.precoMinor)} cada`;
   return `<h2>Artigos</h2><ul>${linhas.map((l) => `<li>${l.qty} × ${escapar(l.nome)}${escapar(preco(l))}</li>`).join("")}</ul>`;
 }
 
@@ -415,11 +433,13 @@ export function paginaDaEncomenda(
   e: Encomenda,
   contacto: ContactoDaEncomenda | null = null,
   morada: MoradaDaEncomenda | null = null,
-  confirmaAqui = false,
+  { escondeOValor, confirmaAqui }: OpcoesDaEncomenda = SEM_O_DIA,
 ): string {
+  const porVer = escondeOValor && valorPorVer(e.estado);
   // A taxa já está no total: mostra-se em separado para o dono não a tomar por venda (KAM-395).
-  const valores =
-    e.entrega === undefined
+  const valores = porVer
+    ? `<p>${VALOR_POR_VER}</p>${e.entrega === undefined ? "" : `<p>Entrega em ${escapar(e.entrega.zona)}</p>`}`
+    : e.entrega === undefined
       ? `<p>Valor: ${escapar(kz(e.totalMinor))}</p>`
       : `<p>Artigos: ${escapar(kz(e.totalMinor - e.entrega.taxaMinor))}</p>
 <p>Entrega em ${escapar(e.entrega.zona)}: ${escapar(kz(e.entrega.taxaMinor))}</p>
@@ -428,7 +448,7 @@ export function paginaDaEncomenda(
 ${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
   }${
-    confirmaAqui && (e.estado === "aguarda_pagamento" || e.estado === "pendente_confirmacao")
+    confirmaAqui && valorPorVer(e.estado)
       ? `<p><a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/pagamento">Confirmar o pagamento</a></p>`
       : ""
   }</div>`;
@@ -444,7 +464,7 @@ ${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar =
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }
-  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDasLinhas(e.linhas ?? [])}${parteDaMorada(e, morada)}${parteDoContacto}`);
+  return moldura(nonce, `Encomenda ${e.numeroPublico}`, `${dados}${parteDasLinhas(e.linhas ?? [], !porVer)}${parteDaMorada(e, morada)}${parteDoContacto}`);
 }
 
 /** A página das definições da loja (KAM-425). O corpo e o guião vêm do `./definicoes.ts`. */

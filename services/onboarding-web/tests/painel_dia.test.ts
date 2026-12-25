@@ -181,6 +181,22 @@ test("a encomenda por pagar leva à confirmação, e só com ela ligada", async 
   assert.doesNotMatch(await pagina("aguarda_pagamento"), ligacao);
 });
 
+test("por pagar, o valor não se lê na fila, na lista nem na encomenda; depois de paga, lê-se", async () => {
+  const VALOR_A_VISTA = /25 ?000|10 000|5 000|2500000|Kz/;
+  for (const [estado, porVer] of [["aguarda_pagamento", true], ["pendente_confirmacao", true], ["paga", false]] as const) {
+    const d = new Dia();
+    d.painel = { tipo: "ok", valor: { ...DIA, fila: [{ ...NA_FILA, estado, accao: "esperar_segunda_pessoa" }] } };
+    const { app } = montar(d, undefined, { ...ENCOMENDA, estado, entrega: { zona: "Maianga", taxaMinor: 500_000n } });
+    for (const caminho of ["/painel/dia", `/painel/encomendas?estado=${estado}`, `/painel/encomendas/${ORDEM}`]) {
+      const pagina = await (await app.fetch(get(caminho))).text();
+      assert.match(pagina, /7K3M9QXA/, caminho);
+      (porVer ? assert.doesNotMatch : assert.match)(pagina, VALOR_A_VISTA, `${caminho} ${estado}`);
+    }
+  }
+  const semODia = await (await montar(undefined, undefined).app.fetch(get(`/painel/encomendas/${ORDEM}`))).text();
+  assert.match(semODia, VALOR_A_VISTA);
+});
+
 test("a página do pagamento pede o valor e não diz o total", async () => {
   const pagina = await (await montar(undefined, new Pagamento()).app.fetch(get(DO_PAGAMENTO))).text();
   assert.match(pagina, /name="valor"/);

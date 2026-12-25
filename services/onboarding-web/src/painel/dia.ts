@@ -11,7 +11,7 @@
 import type { Hono } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
-import { escapar, kz, moldura, NOMES_DOS_ESTADOS, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { escapar, kz, moldura, NOMES_DOS_ESTADOS, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao, VALOR_POR_VER, valorPorVer } from "./pagina.ts";
 import { BOTAO_DA_PRONTA, botaoDoPasso, formularioDoPasso, GUIAO_DA_PREPARACAO, NOMES_DA_PREPARACAO, quando } from "./preparacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 
@@ -71,7 +71,7 @@ function cartao(e: EncomendaDoDia, confirmaAqui: boolean): string {
   const preparacao = p === null ? "" : `, ${(NOMES_DA_PREPARACAO[p.estado] ?? p.estado).toLowerCase()}`;
   const seguinte = PASSOS_DO_DIA[e.accao]?.(e, confirmaAqui) ?? ligacao(daEncomenda(e), "Ver a encomenda");
   return `<div class="cartao"><h3>Encomenda <a href="${escapar(daEncomenda(e))}">${escapar(e.numeroPublico)}</a></h3>
-<p><strong>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}${escapar(preparacao)}</strong><br>${escapar(kz(e.totalMinor))}<br>Pedida a ${quando(e.criadoAt)}</p>
+<p><strong>${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}${escapar(preparacao)}</strong><br>${valorPorVer(e.estado) ? VALOR_POR_VER : escapar(kz(e.totalMinor))}<br>Pedida a ${quando(e.criadoAt)}</p>
 ${p?.atrasada === true ? '<p class="aviso">Passou do prazo da loja e ainda não está pronta.</p>' : ""}${e.comUmColega ? "<p>Um colega está a falar com este cliente.</p>" : ""}${seguinte}</div>`;
 }
 
