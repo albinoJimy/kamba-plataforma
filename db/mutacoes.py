@@ -9754,6 +9754,21 @@ MUTACOES = [
      "  SELECT contacto::text FROM cadeia ORDER BY passos DESC LIMIT 1\n",
      "  SELECT contacto::text FROM cadeia ORDER BY passos LIMIT 1\n",
      "tests_encomendas"),
+    # `test_uma_fusao_enquanto_se_espera_pela_tranca_repete_e_nao_escreve_na_conversa_antiga`.
+    ("contacto fundido: a fusao a meio escreve na conversa antiga", CONSUMO_NO_AGR,
+     "            if await self._conversas.vigente(envelope.tenant_id, contact_id) != contact_id:\n",
+     "            if False:\n",
+     AGR_UNIT),
+    # `test_numa_fusao_o_colega_da_conversa_antiga_continua_a_saber`.
+    ("contacto fundido: o colega da conversa antiga deixa de saber", CONSUMO_NO_AGR,
+     "            if await self._conversas.ler(envelope.tenant_id, contact_id) is None:\n",
+     "            if True:\n",
+     AGR_UNIT),
+    # `test_quem_comprou_com_a_ficha_que_se_fundiu_na_dela_tambem_nao`.
+    ("contacto fundido: quem comprou confirma o seu pagamento", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
+     "    f\"AND p.actor_contact_id <> %s AND {contacto_vigente('o')} <> %s \"\n",
+     "    \"AND p.actor_contact_id <> %s AND o.contact_id <> %s \"\n",
+     "tests_agr"),
     # `test_um_pedido_do_contacto_que_se_fundiu_e_do_que_ficou`.
     ("contacto fundido: a lista do cliente larga os pedidos antigos", "services/com/src/orders/consultas.ts",
      "     AND COALESCE(${contactoVigente(\"orders_mirror\")} = $3::uuid, true)\n",
@@ -9777,7 +9792,7 @@ MUTACOES = [
      "tests_agr"),
     # `test_quem_comprou_em_numerario_sem_dizer_que_pagou_tambem_nao`: a base rejeitava e o cliente pagava a ronda.
     ("segunda pessoa: quem comprou ve o proprio pedido a espera", "services/agr/src/kamba_agr/tls/segunda_pessoa.py",
-     "AND p.actor_contact_id <> %s AND o.contact_id <> %s ",
+     "AND p.actor_contact_id <> %s AND {contacto_vigente('o')} <> %s ",
      "AND p.actor_contact_id <> %s AND %s::uuid IS NOT NULL ",
      "tests_agr"),
     # `test_o_dono_repete_e_a_ronda_nao_se_perde`.

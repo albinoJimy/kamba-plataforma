@@ -40,6 +40,7 @@
 
 import { eUuid, erro, exigirCtx, ok, type ResultadoFinal } from "../port/index.ts";
 import type { Leitura } from "../orders/cart.ts";
+import { contactoVigente } from "../orders/consultas.ts";
 
 /**
  * A encomenda, a cobrança emitida dela e a entidade da conta, num só `SELECT`
@@ -55,7 +56,7 @@ import type { Leitura } from "../orders/cart.ts";
  * conta **desta** cobrança.
  */
 export const SQL_REFERENCIA_DA_ENCOMENDA = `
-  SELECT o.id AS order_id, o.estado, o.contact_id,
+  SELECT o.id AS order_id, o.estado, ${contactoVigente("o")} AS contact_id,
          c.id AS charge_id, c.referencia, c.amount_minor, c.currency, c.valid_until,
          a.entidade, now() AS lido_em,
          c.provider, c.tentativa, c.metodo, o.meio_pagamento,

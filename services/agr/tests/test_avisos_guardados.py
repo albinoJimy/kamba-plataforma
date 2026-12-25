@@ -11,6 +11,7 @@ import asyncio
 import unittest
 import uuid
 from dataclasses import replace
+from dataclasses import replace
 from typing import Any
 from unittest import mock
 
@@ -168,6 +169,26 @@ class TestATabelaDoTicket(ComGuardados):
                         self.assertTrue(self.nota.textos[0].startswith(g.NOTA_ABERTURA))
                         self.assertTrue(self.nota.textos[0].endswith(g.NOTA_FECHO))
                         self.assertIn("K7Q2M9XA", self.nota.textos[0])
+
+    def test_numa_fusao_o_colega_da_conversa_antiga_continua_a_saber(self) -> None:
+        """KAM-482: os dois contactos ja tinham conversa, e a do antigo fica onde estava."""
+        self.comecar(modo="humano")
+        self.aviso(*AVISOS["pronto"])
+        ficou = str(uuid.uuid4())
+        [antiga] = self.servidor.conversas
+        self.servidor.conversas.append(replace(antiga, id=str(uuid.uuid4()), contact_id=ficou, modo="bot"))
+        self.servidor.fundidos = {CONTACTO: ficou}
+        self.assertEqual(self.ficou_por_dar(), "entregue_ao_hnd")
+        self.assertEqual(len(self.nota.textos), 1)
+
+    def test_numa_fusao_em_que_a_conversa_mudou_de_contacto_o_aviso_sai_na_volta(self) -> None:
+        self.comecar(modo="humano")
+        self.aviso(*AVISOS["pronto"])
+        ficou = str(uuid.uuid4())
+        self.servidor.conversas[0].contact_id = ficou
+        self.servidor.fundidos = {CONTACTO: ficou}
+        self.assertEqual(self.passa_a("bot"), "aplicado")
+        self.assertEqual([c["notificacao"].contact_id for c in self.outbound.chamadas], [ficou])
 
     def test_na_volta_sai_o_mesmo_que_saia_em_bot(self) -> None:
         for nome, (envelope, resposta) in AVISOS.items():

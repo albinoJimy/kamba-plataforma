@@ -2285,6 +2285,27 @@ class TestContactoFundido(unittest.TestCase):
         [envio] = [c["notificacao"] for c in outbound.chamadas]
         self.assertEqual((envio.contact_id, envio.conversation_id), (CONTACTO, CONVERSA))
 
+    def test_uma_fusao_enquanto_se_espera_pela_tranca_repete_e_nao_escreve_na_conversa_antiga(self) -> None:
+        servidor = com_conversa()
+        ficou = str(uuid.uuid4())
+        servidor.conversas.append(
+            LinhaDaConversa(id=str(uuid.uuid4()), tenant_id=TENANT, contact_id=ficou, last_inbound_at=11.0)
+        )
+
+        class FundeSeAMeio(TrancaFalsa):
+            def tomar(self, thread_id: str):
+                servidor.fundidos = {CONTACTO: ficou}
+                return super().tomar(thread_id)
+
+        outbound = OutboundEspiao()
+        with self.assertRaises(EntregaPorRepetir):
+            asyncio.run(monta(servidor, outbound=outbound, tranca=FundeSeAMeio()).entregar(corpo()))
+        self.assertEqual((outbound.chamadas, servidor.consumidos), ([], {}))
+        self.assertEqual(
+            asyncio.run(monta(servidor, outbound=outbound).entregar(corpo())).desfecho, "aplicado"
+        )
+        self.assertEqual([c["notificacao"].contact_id for c in outbound.chamadas], [ficou])
+
     def test_uma_leitura_que_falha_segue_a_escada_e_nao_rebenta(self) -> None:
         servidor = com_conversa()
         consumidor = monta(servidor)

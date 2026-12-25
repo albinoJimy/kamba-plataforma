@@ -439,6 +439,9 @@ class TestOCircuitoComOAgr(ComEncomendas):
             (self.tenant,),
         )
         self.assertEqual([tuple(l) for l in self.semente.fetchall()], [(ficou, conversa)])
+        # A conversa compara este contacto com o dela antes de repetir os dados para pagar.
+        lida = EncomendaPeloCom(self.com).ler(tenant_id=self.tenant, order_id=encomenda, event_id="ensaio")
+        self.assertEqual(lida.contact_id, ficou)
 
     def test_a_listagem_diz_o_prazo_terminado_e_nunca_em_numerario(self) -> None:
         """KAM-471: conta a ultima cobranca, e so com a encomenda por pagar."""

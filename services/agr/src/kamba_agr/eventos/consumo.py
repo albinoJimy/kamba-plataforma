@@ -739,6 +739,11 @@ class ConsumidorDeEventos:
             return await self._falhou(consumidor, envelope, entrega, erro)
         thread_id = thread_do_evento(envelope.tenant_id, contact_id)
         async with self._trancas.tomar(thread_id):
+            if await self._conversas.vigente(envelope.tenant_id, contact_id) != contact_id:
+                # Fundiu-se enquanto se esperava pela tranca, e a conversa antiga pode ter ficado.
+                return await self._adiar(
+                    consumidor, envelope, entrega, atraso_da_tentativa_do_consumidor(entrega.tentativas)
+                )
             conversa = await self._conversas.ler(envelope.tenant_id, contact_id)
             # KAM-361. **A referencia so sai depois de a resposta anterior ter
             # saido**: a do turno que criou a encomenda («o seu pedido ficou
@@ -784,7 +789,10 @@ class ConsumidorDeEventos:
         """
         contact_id = guardados.contacto_da_conversa(envelope)
         try:
-            contact_id = await self._conversas.vigente(envelope.tenant_id, contact_id)
+            # KAM-482. Os guardados sao da conversa: numa fusao ela costuma mudar de contacto, e quando
+            # os dois ja tinham uma, a antiga fica onde estava, com os avisos e com o colega dela.
+            if await self._conversas.ler(envelope.tenant_id, contact_id) is None:
+                contact_id = await self._conversas.vigente(envelope.tenant_id, contact_id)
         except Exception as erro:
             return await self._falhou(consumidor, envelope, entrega, erro)
         async with self._trancas.tomar(thread_do_evento(envelope.tenant_id, contact_id)):
