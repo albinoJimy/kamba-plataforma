@@ -231,6 +231,8 @@ class TestCatalogoReal(ComBase):
                 ("platform", "contract_acceptance", "tenant_id"),
                 # KAM-014: a conversa.
                 ("platform", "conversations", "tenant_id"),
+                # KAM-395: as moradas de entrega.
+                ("platform", "delivery_addresses", "tenant_id"),
                 # KAM-396: as zonas de entrega («del» < «dr»).
                 ("platform", "delivery_zones", "tenant_id"),
                 # KAM-114: as decisoes do modo concierge.
@@ -630,6 +632,8 @@ class TestCatalogoReal(ComBase):
                 # KAM-014: a primeira tabela do caminho do webhook com
                 # `tenant_id`, e por isso a primeira com politica.
                 ("conversations", "tenant_iso", "ALL", "{public}"),
+                # KAM-395: as moradas de entrega.
+                ("delivery_addresses", "tenant_iso", "ALL", "{public}"),
                 # KAM-396: as zonas de entrega, a do `db/rls.py`.
                 ("delivery_zones", "tenant_iso", "ALL", "{public}"),
                 # KAM-114.
@@ -1005,6 +1009,8 @@ class TestCatalogoReal(ComBase):
              # KAM-014: a conversa.
              # KAM-114: as decisoes do modo concierge.
              "conversations",
+             # KAM-395: as moradas de entrega.
+             "delivery_addresses",
              # KAM-396: as zonas de entrega.
              "delivery_zones", "draft_decisions",
              # KAM-070: as duas da `0038`, e entram as duas por **uma**

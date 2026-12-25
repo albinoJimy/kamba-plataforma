@@ -60,6 +60,7 @@ import type { BotaoDoAviso } from "../consentimento/contrato.ts";
 import type { Persona } from "../dono/contrato.ts";
 import { personaDe } from "../dono/persona.ts";
 import type { EventoDeEntrada, Interlocutor } from "../entrada/explosao.ts";
+import type { Pin } from "../identity/moradas.ts";
 import type { PedidoDeMidia, ResultadoDeMidia } from "../med/contrato.ts";
 import { type Accao, type DecisaoDoGate, tenantGate } from "../ten/estados.ts";
 import type { ResolvedorDeCanal } from "./canal.ts";
@@ -174,6 +175,14 @@ export interface ConsentimentoDoChr {
      */
     readonly retoma?: boolean;
   }>;
+}
+
+/**
+ * O pin do cliente (KAM-395): junta-o, cifrado, à morada de entrega que se está a recolher.
+ * Sem morada em recolha não guarda nada. É a `juntarPin` da identidade, já com a ligação.
+ */
+export interface PinDoCliente {
+  (pedido: { readonly tenantId: string; readonly contactId: string; readonly pin: Pin }): Promise<void>;
 }
 
 /** Quem põe uma linha na quarentena. É o `porEmQuarentena` do KAM-013. */
@@ -308,6 +317,7 @@ export class Chr {
   readonly #midia: RecepcaoDeMidia | undefined;
   readonly #modos: ModosDoChr | undefined;
   readonly #consentimento: ConsentimentoDoChr | undefined;
+  readonly #pin: PinDoCliente | undefined;
 
   constructor(opcoes: {
     readonly resolvedor: ResolvedorDeCanal;
@@ -323,6 +333,8 @@ export class Chr {
     readonly modos?: ModosDoChr;
     /** Sem ele, a mensagem do cliente vai ao AGR sem o aviso, como antes do KAM-329. */
     readonly consentimento?: ConsentimentoDoChr;
+    /** Sem ela, uma localização vai ao AGR sem se guardar, como antes do KAM-395. */
+    readonly pin?: PinDoCliente;
   }) {
     this.#resolvedor = opcoes.resolvedor;
     this.#contacto = opcoes.contacto;
@@ -335,6 +347,7 @@ export class Chr {
     this.#midia = opcoes.midia;
     this.#modos = opcoes.modos;
     this.#consentimento = opcoes.consentimento;
+    this.#pin = opcoes.pin;
   }
 
 
@@ -652,6 +665,21 @@ export class Chr {
       if (recebida.estado === "armazenado") assetId = recebida.assetId;
     }
 
+    // -------------------------------------- 6c. o pin do cliente (KAM-395)
+    //
+    // Só aqui, com o consentimento dado, a conversa em `bot` e a matriz a deixar processar.
+    // Guarda-se **antes** de entregar: o turno que o AGR abre pergunta ao COM se já há pin, e
+    // o `agent_invocation` leva só o tipo `location`. Uma falha lança, e o *job* repete.
+    if (
+      this.#pin !== undefined &&
+      persona === "cliente" &&
+      evento.kind === "message" &&
+      evento.waType === "location" &&
+      evento.pin !== undefined
+    ) {
+      await this.#pin({ tenantId: contexto.tenant_id, contactId, pin: evento.pin });
+    }
+
     const invocacao = montarInvocacao({
       contexto,
       contactId,
@@ -706,8 +734,9 @@ export class Chr {
   ): Promise<ResultadoDoChr> {
     // KAM-232: o texto do cliente não vai à quarentena, seja qual for o
     // adaptador. O de produção já só copia campos nomeados; este é o segundo.
-    const { texto: _texto, ...semTexto } = evento;
-    await this.#quarentena(semTexto, motivo);
+    // KAM-395: nem o sítio onde ele está.
+    const { texto: _texto, pin: _pin, ...semConteudo } = evento;
+    await this.#quarentena(semConteudo, motivo);
     this.#metricas.contar(METRICA_EM_QUARENTENA, motivo);
     this.#metricas.contar(METRICA_RESOLUCOES, "em_quarentena");
     // O que este módulo escreve é o `outcome` e um `error_code` da sua própria

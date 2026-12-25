@@ -1,17 +1,19 @@
 /**
- * As encomendas do painel, só leitura, e o contacto do cliente (KAM-430).
+ * As encomendas do painel, só leitura, e o contacto e a morada do cliente (KAM-430).
  *
  *     GET   /painel/encomendas      só leitura, por estado e data (critério 6)
  *     GET   /painel/encomendas/:id  uma encomenda
  *     POST  /painel/encomendas/:id/contacto
  *                                   o contacto do cliente, mascarado, pedido pelo
  *                                   botão da encomenda e auditado no COM (KAM-206)
+ *     POST  /painel/encomendas/:id/morada
+ *                                   a morada de uma entrega, pela mesma regra (KAM-395)
  */
 
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 
 import { parteDosAvisosAoDono } from "./avisos_ao_dono.ts";
-import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type EstadoDaEncomenda } from "./comercio.ts";
+import { ESTADOS_DA_ENCOMENDA, eNumeroDeixado, type Encomenda, type EstadoDaEncomenda } from "./comercio.ts";
 import { paginaDaEncomenda, paginaDeEncomendas, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 
@@ -32,7 +34,57 @@ export function inicioDoDiaEmLuanda(dia: string): Date | null {
   return new Date(utc.getTime() - DESVIO_DE_LUANDA_MS);
 }
 
-export function rotasDasEncomendas(app: Hono, { opcoes, comercio, log, metricas, falhou, sessaoDe }: ContextoDoPainel): void {
+/** O contacto ou a morada de uma encomenda, a pedido do dono. Ver a nota das duas rotas. */
+async function mostrarDaEncomenda(
+  { comercio, log, metricas, falhou, sessaoDe }: ContextoDoPainel,
+  c: Context,
+  dado: "contacto" | "morada",
+): Promise<Response> {
+  metricas.pedido(dado);
+  const n = nonce();
+  const sessao = await sessaoDe(c.req.header("cookie"));
+  if (sessao === null) {
+    falhou(dado, "sem_sessao");
+    return html(paginaSemSessao(n), 401, n);
+  }
+  const sitio = c.req.header("sec-fetch-site");
+  if (sitio !== undefined && sitio !== "same-origin") {
+    falhou(dado, "invalido");
+    return html(paginaNaoEncontrada(n), 403, n, sessao.renovar);
+  }
+  // Um dos números que o cliente deixou, por inteiro (KAM-394): o mesmo pedido, e outra linha
+  // no `audit_log`. Um valor desconhecido não chega ao COM.
+  const ver = dado === "contacto" ? (c.req.query("ver") ?? null) : null;
+  if (ver !== null && !eNumeroDeixado(ver)) {
+    falhou(dado, "invalido");
+    return html(paginaNaoEncontrada(n), 404, n, sessao.renovar);
+  }
+  const id = (c.req.param("id") ?? "").toLowerCase();
+  const lida = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
+    ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
+    : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
+  const mostrar = async (e: Encomenda) => {
+    if (dado === "contacto") {
+      const r = await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id, ver);
+      return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor) : r;
+    }
+    const r = await comercio.moradaDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
+    return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor) : r;
+  };
+  const r = lida.tipo === "ok" ? await mostrar(lida.valor) : lida;
+  if (typeof r === "string") {
+    // Sem identificadores, máscara nem morada: só o desfecho (`OBS-I`).
+    const outcome = ver === null ? "painel_contacto_mostrado" : "painel_numero_mostrado";
+    log?.info({ outcome: dado === "contacto" ? outcome : "painel_morada_mostrada" });
+    return html(r, 200, n, sessao.renovar);
+  }
+  const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
+  falhou(dado, indisponivel ? "indisponivel" : "nao_encontrado");
+  return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
+}
+
+export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void {
+  const { opcoes, comercio, log, metricas, falhou, sessaoDe } = contexto;
   app.get("/painel/encomendas", async (c) => {
     metricas.pedido("encomendas");
     const n = nonce();
@@ -118,38 +170,7 @@ export function rotasDasEncomendas(app: Hono, { opcoes, comercio, log, metricas,
   // `audit_log` em nome do dono. A encomenda lê-se primeiro (sem auditoria), e só
   // depois o contacto: uma encomenda que não existe não chega ao COM do
   // contacto. Fora da regra, ou de outro tenant, é o mesmo 404.
-  app.post("/painel/encomendas/:id/contacto", async (c) => {
-    metricas.pedido("contacto");
-    const n = nonce();
-    const sessao = await sessaoDe(c.req.header("cookie"));
-    if (sessao === null) {
-      falhou("contacto", "sem_sessao");
-      return html(paginaSemSessao(n), 401, n);
-    }
-    const sitio = c.req.header("sec-fetch-site");
-    if (sitio !== undefined && sitio !== "same-origin") {
-      falhou("contacto", "invalido");
-      return html(paginaNaoEncontrada(n), 403, n, sessao.renovar);
-    }
-    // Um dos números que o cliente deixou, por inteiro (KAM-394): o mesmo pedido, e outra linha
-    // no `audit_log`. Um valor desconhecido não chega ao COM.
-    const ver = c.req.query("ver") ?? null;
-    if (ver !== null && !eNumeroDeixado(ver)) {
-      falhou("contacto", "invalido");
-      return html(paginaNaoEncontrada(n), 404, n, sessao.renovar);
-    }
-    const id = c.req.param("id").toLowerCase();
-    const lida = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
-      ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
-      : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
-    const r = lida.tipo === "ok" ? await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id, ver) : lida;
-    if (lida.tipo === "ok" && r.tipo === "ok") {
-      // Sem identificadores nem máscara: só o desfecho (`OBS-I`).
-      log?.info({ outcome: ver === null ? "painel_contacto_mostrado" : "painel_numero_mostrado" });
-      return html(paginaDaEncomenda(n, lida.valor, r.valor), 200, n, sessao.renovar);
-    }
-    const indisponivel = r.tipo !== "erro" || (r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR");
-    falhou("contacto", indisponivel ? "indisponivel" : "nao_encontrado");
-    return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
-  });
+  // **A morada segue a mesma regra** (KAM-395), e só muda o que se pede ao COM.
+  app.post("/painel/encomendas/:id/contacto", (c) => mostrarDaEncomenda(contexto, c, "contacto"));
+  app.post("/painel/encomendas/:id/morada", (c) => mostrarDaEncomenda(contexto, c, "morada"));
 }

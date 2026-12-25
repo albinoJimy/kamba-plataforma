@@ -13,6 +13,7 @@ import unittest
 from kamba_core.offboarding.cofre import (
     SQL_APAGAR_DETALHES,
     SQL_APAGAR_ENDPOINTS,
+    SQL_APAGAR_MORADAS,
     SQL_DESTRUIR_DEKS,
     SQL_MARCAR_APAGADOS,
     apagar_contactos_pelo_cofre,
@@ -70,13 +71,14 @@ class Ligacao:
 class TestApagarContactosPeloCofre(unittest.TestCase):
     def test_as_instrucoes_do_erase_contact_pelo_tenant_numa_transaccao(self) -> None:
         ligacao = Ligacao({"DELETE platform.contact_endpoints": 4, "DELETE platform.contact_details": 5,
-                           "UPDATE platform.contact_deks": 2, "UPDATE platform.contacts": 3})
+                           "DELETE platform.delivery_addresses": 6, "UPDATE platform.contact_deks": 2, "UPDATE platform.contacts": 3})
         n = apagar_contactos_pelo_cofre(lambda: ligacao)(A)
         self.assertEqual(n, {"platform.contact_endpoints": 4, "platform.contact_details": 5,
-                             "platform.contact_deks": 2, "platform.contacts": 3},
+                             "platform.delivery_addresses": 6, "platform.contact_deks": 2, "platform.contacts": 3},
                          "as linhas de cada tabela, pela sua instrucao")
         sqls = [s for s, _ in ligacao.instrucoes if "set_config" not in s]
-        self.assertEqual(sqls, [SQL_APAGAR_ENDPOINTS, SQL_APAGAR_DETALHES, SQL_DESTRUIR_DEKS, SQL_MARCAR_APAGADOS])
+        self.assertEqual(sqls, [SQL_APAGAR_ENDPOINTS, SQL_APAGAR_DETALHES, SQL_APAGAR_MORADAS, SQL_DESTRUIR_DEKS,
+                                SQL_MARCAR_APAGADOS])
         self.assertTrue(all(p == (A,) for s, p in ligacao.instrucoes if "set_config" not in s))
         self.assertEqual((ligacao.commits, ligacao.fechada), (1, True))
 
@@ -143,10 +145,10 @@ class TestAPurgaRegistaAsTabelasDoCofre(unittest.TestCase):
 
         corrida = _Corrida(lambda: Lig(), A, datetime(2026, 11, 20, tzinfo=timezone.utc), None)
         corrida.contactos(lambda _t: {"platform.contact_endpoints": 4, "platform.contact_details": 5,
-                                       "platform.contact_deks": 2, "platform.contacts": 3})
+                                       "platform.delivery_addresses": 6, "platform.contact_deks": 2, "platform.contacts": 3})
         self.assertEqual([(r.tabela, r.resultado, r.linhas) for r in corrida.registos],
-                         [(t, "ok", n) for t, n in zip(TABELAS_DOS_CONTACTOS, (4, 5, 2, 3), strict=True)])
-        self.assertEqual(len(escritas), 4)
+                         [(t, "ok", n) for t, n in zip(TABELAS_DOS_CONTACTOS, (4, 5, 6, 2, 3), strict=True)])
+        self.assertEqual(len(escritas), 5)
 
 
 if __name__ == "__main__":

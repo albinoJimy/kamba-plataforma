@@ -31,6 +31,10 @@ import {
   RotacaoEmCursoError,
   SemChaveActualError,
   hmacDePesquisa,
+  iniciarMorada,
+  juntarAMorada,
+  juntarPin,
+  lerMorada,
 } from "../src/identity/index.ts";
 import {
   ChavesDeTeste,
@@ -1546,5 +1550,185 @@ describe("KAM-206 — o antes do lerEndpoints: a auditoria na transacção da de
     } finally {
       await limparAuditoria(tenant);
     }
+  });
+});
+
+describe("KAM-395 — a morada de entrega", () => {
+  const PIN = { latitude: -8.900123, longitude: 13.370456 };
+  const semAuditoria = async () => {};
+
+  async function zona(tenant: string, nome: string): Promise<string> {
+    const [linha] = await linhas(
+      "INSERT INTO platform.delivery_zones (tenant_id, nome, provincia, municipio, bairros, preco_minor, activa, " +
+        "actor_type, actor_id) VALUES ($1, $2, 'Luanda', 'Viana', '{}', 150000, true, 'owner', 'dono-1') RETURNING id::text",
+      [tenant, nome],
+    );
+    return String(linha?.id);
+  }
+
+  async function cenario(rotulo: string): Promise<{ tenantId: string; contactId: string; zonaId: string; bsuid: string }> {
+    const tenantId = await novoTenant(rotulo);
+    const bsuid = bsuidDeEnsaio();
+    const { contactId } = await identidade.resolveContact(id, { tenantId, bsuid });
+    return { tenantId, contactId, zonaId: await zona(tenantId, "Viana"), bsuid };
+  }
+
+  const moradas = (tenant: string) =>
+    linhas("SELECT * FROM platform.delivery_addresses WHERE tenant_id = $1 ORDER BY criado_at", [tenant]);
+
+  /** Prende a morada a uma encomenda, como o COM faz. */
+  async function encomendar(tenantId: string, contactId: string, moradaId: string): Promise<string> {
+    const [linha] = await linhas(
+      "INSERT INTO platform.orders_mirror (tenant_id, contact_id, intent_key, total_minor, lines_snapshot) " +
+        "VALUES ($1, $2, $3, 0, '[]'::jsonb) RETURNING id::text",
+      [tenantId, contactId, `ensaio-${moradaId}`],
+    );
+    await admin.query("UPDATE platform.delivery_addresses SET order_id = $1 WHERE address_id = $2", [linha?.id, moradaId]);
+    return String(linha?.id);
+  }
+
+  async function semEncomendas(tenantId: string): Promise<void> {
+    await admin.query("DELETE FROM platform.delivery_addresses WHERE tenant_id = $1", [tenantId]);
+    await admin.query("DELETE FROM platform.orders_mirror WHERE tenant_id = $1", [tenantId]);
+  }
+
+  test("o bairro, a referência e o pin juntam-se na mesma linha, cifrados, e só o dono os abre", async () => {
+    const { tenantId, contactId, zonaId } = await cenario("morada");
+    const { moradaId, ...vazia } = await iniciarMorada(identidade, id, { tenantId, contactId, zonaId });
+    assert.deepEqual(vazia, { temBairro: false, temReferencia: false, temPin: false });
+    const alvo = { tenantId, contactId, moradaId, zonaId };
+    await juntarAMorada(identidade, id, { ...alvo, bairro: "Zango 1" });
+    // O pin e o texto ao mesmo tempo, por ligações diferentes: nenhum apaga o outro.
+    const [guardado] = await Promise.all([
+      juntarPin(identidade, ligacoes[1] as pg.Client, { tenantId, contactId, pin: PIN }),
+      juntarAMorada(identidade, id, { ...alvo, referencia: "casa azul, ao lado do Kero" }),
+    ]);
+    assert.equal(guardado, true);
+    assert.deepEqual(await juntarAMorada(identidade, id, alvo), {
+      moradaId, temBairro: true, temReferencia: true, temPin: true,
+    });
+
+    const [linha, ...outras] = await moradas(tenantId);
+    assert.equal(outras.length, 0);
+    for (const claro of ["Zango", "casa azul", "13.370456"]) {
+      for (const coluna of ["bairro_enc", "referencia_enc", "pin_enc"]) {
+        assert.equal(linha?.[coluna].includes(Buffer.from(claro)), false, `${coluna} em claro`);
+      }
+    }
+
+    const orderId = await encomendar(tenantId, contactId, moradaId);
+    try {
+      const passos: string[] = [];
+      const lida = await lerMorada(identidade, id, { tenantId, contactId, orderId }, async () => {
+        passos.push("auditar");
+      });
+      assert.deepEqual(lida, { bairro: "Zango 1", referencia: "casa azul, ao lado do Kero", pin: PIN });
+      assert.deepEqual(passos, ["auditar"]);
+      // Já deu encomenda: nem o texto nem o pin lhe mexem, e o pin não abre outra.
+      assert.equal(await juntarAMorada(identidade, id, { ...alvo, referencia: "outra" }), null);
+      assert.equal(await juntarPin(identidade, id, { tenantId, contactId, pin: PIN }), false);
+      // Vencida, já não se mostra, mesmo antes de a purga a apagar.
+      await admin.query(
+        "UPDATE platform.delivery_addresses SET expira_at = now() - interval '1 minute' WHERE tenant_id = $1",
+        [tenantId],
+      );
+      assert.equal(await lerMorada(identidade, id, { tenantId, contactId, orderId }, semAuditoria), null);
+    } finally {
+      await semEncomendas(tenantId);
+    }
+  });
+
+  test("a referência escrita em bocados junta-se, sem repetir a mesma mensagem", async () => {
+    const { tenantId, contactId, zonaId } = await cenario("morada-em-bocados");
+    const { moradaId } = await iniciarMorada(identidade, id, { tenantId, contactId, zonaId, referencia: "rua 5" });
+    const alvo = { tenantId, contactId, moradaId, zonaId };
+    for (const referencia of ["portão azul", "portão azul", "afinal é na rua 6"]) {
+      await juntarAMorada(identidade, id, { ...alvo, referencia });
+    }
+    const orderId = await encomendar(tenantId, contactId, moradaId);
+    try {
+      const lida = await lerMorada(identidade, id, { tenantId, contactId, orderId }, semAuditoria);
+      assert.equal(lida?.referencia, "rua 5 / portão azul / afinal é na rua 6");
+    } finally {
+      await semEncomendas(tenantId);
+    }
+    // Acima do tecto cai o mais antigo: a última correcção é a que vale.
+    const outra = await iniciarMorada(identidade, id, { tenantId, contactId, zonaId, referencia: "a".repeat(300) });
+    for (const letra of ["b", "c"]) {
+      await juntarAMorada(identidade, id, { ...alvo, moradaId: outra.moradaId, referencia: letra.repeat(300) });
+    }
+    const segunda = await encomendar(tenantId, contactId, outra.moradaId);
+    try {
+      const lida = await lerMorada(identidade, id, { tenantId, contactId, orderId: segunda }, semAuditoria);
+      assert.deepEqual([lida?.referencia?.length, lida?.referencia?.endsWith("c".repeat(300))], [500, true]);
+    } finally {
+      await semEncomendas(tenantId);
+    }
+  });
+
+  test("um pin sem morada em recolha não se guarda, e uma vencida não se retoma", async () => {
+    const { tenantId, contactId, zonaId } = await cenario("morada-sem-recolha");
+    assert.equal(await juntarPin(identidade, id, { tenantId, contactId, pin: PIN }), false);
+    assert.equal((await moradas(tenantId)).length, 0);
+    const { moradaId } = await iniciarMorada(identidade, id, { tenantId, contactId, zonaId, bairro: "Zango 1" });
+    await admin.query(
+      "UPDATE platform.delivery_addresses SET expira_at = now() - interval '1 minute' WHERE tenant_id = $1",
+      [tenantId],
+    );
+    assert.equal(await juntarAMorada(identidade, id, { tenantId, contactId, moradaId, zonaId }), null);
+    assert.equal(await juntarPin(identidade, id, { tenantId, contactId, pin: PIN }), false);
+  });
+
+  test("outra zona começa outra morada: a que estava por usar larga-se", async () => {
+    const { tenantId, contactId, zonaId } = await cenario("morada-outra-zona");
+    const primeira = await iniciarMorada(identidade, id, { tenantId, contactId, zonaId, referencia: "casa azul" });
+    const outraZona = await zona(tenantId, "Talatona");
+    const segunda = await iniciarMorada(identidade, id, { tenantId, contactId, zonaId: outraZona });
+    assert.equal(segunda.temReferencia, false);
+    assert.deepEqual((await moradas(tenantId)).map((m) => m.address_id), [segunda.moradaId]);
+    assert.equal(
+      await juntarAMorada(identidade, id, { tenantId, contactId, moradaId: primeira.moradaId, zonaId }),
+      null,
+    );
+    // E a certa com a zona errada também não serve.
+    assert.equal(await juntarAMorada(identidade, id, { tenantId, contactId, moradaId: segunda.moradaId, zonaId }), null);
+  });
+
+  test("na fusão, a encomenda leva a morada consigo e a que estava por usar larga-se", async () => {
+    const { tenantId, contactId, zonaId, bsuid } = await cenario("morada-fusao");
+    const telefone = telefoneDeEnsaio();
+    const absorvido = await identidade.resolveContact(id, { tenantId, telefone });
+    await admin.query(
+      "UPDATE platform.contacts SET criado_at = criado_at - interval '1 hour' WHERE contact_id = $1",
+      [contactId],
+    );
+    const usada = await iniciarMorada(identidade, id, {
+      tenantId, contactId: absorvido.contactId, zonaId, referencia: "portão verde",
+    });
+    const orderId = await encomendar(tenantId, absorvido.contactId, usada.moradaId);
+    try {
+      await iniciarMorada(identidade, id, { tenantId, contactId: absorvido.contactId, zonaId, referencia: "por usar" });
+      await iniciarMorada(identidade, id, { tenantId, contactId, zonaId, referencia: "a de quem fica" });
+      const fundido = await identidade.resolveContact(id, { tenantId, bsuid, telefone });
+      assert.deepEqual([fundido.desfecho, fundido.contactId], ["fundido", contactId]);
+      assert.deepEqual(
+        (await moradas(tenantId)).map((m) => [m.contact_id, m.order_id !== null]).sort(),
+        [[contactId, false], [contactId, true]],
+      );
+      const lida = await lerMorada(identidade, id, { tenantId, contactId, orderId }, semAuditoria);
+      assert.equal(lida?.referencia, "portão verde");
+    } finally {
+      await semEncomendas(tenantId);
+    }
+  });
+
+  test("apagar o contacto apaga as moradas dele, e só as dele", async () => {
+    const { tenantId, contactId, zonaId } = await cenario("morada-apagar");
+    const outro = await identidade.resolveContact(id, { tenantId, bsuid: bsuidDeEnsaio() });
+    await iniciarMorada(identidade, id, { tenantId, contactId, zonaId, referencia: "casa azul" });
+    await iniciarMorada(identidade, id, { tenantId, contactId: outro.contactId, zonaId, referencia: "casa verde" });
+    await identidade.eraseContact(id, tenantId, contactId);
+    assert.deepEqual((await moradas(tenantId)).map((m) => m.contact_id), [outro.contactId]);
+    await assert.rejects(iniciarMorada(identidade, id, { tenantId, contactId, zonaId }), ContactoApagadoError);
   });
 });

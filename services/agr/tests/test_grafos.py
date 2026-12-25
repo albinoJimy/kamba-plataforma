@@ -287,6 +287,20 @@ class TestLigacaoDoArranque(unittest.TestCase):
     def test_o_arranque_passa(self) -> None:
         self.assertEqual(self.codigo, 0, self._arranque.saida.getvalue())
 
+    def test_o_estado_da_venda_so_se_guarda_com_a_flag_ligada(self) -> None:
+        """KAM-416: desligada por omissao, e com qualquer valor que nao seja `ligada`."""
+        self.assertIsNone(self.capturado["ExecutorDeTurnos"][1]["ao_acabar"])
+        base = dict(AMBIENTE_BASE, KAMBA_FASE="piloto", KAMBA_REGISTRY_DIR=str(PASTA))
+        for valor, ligado in (("1", False), ("ligada", True)):
+            with self.subTest(valor):
+                codigo, _ = self._arranque._correr({**base, "KAMBA_ESTADO_DA_VENDA": valor})
+                self.assertEqual(codigo, 0)
+                porta = self.capturado["ExecutorDeTurnos"][1]["ao_acabar"]
+                self.assertEqual(porta is not None, ligado)
+        guarda = porta.__self__
+        self.assertIs(guarda._abrir, arranque.ligar_para_o_estado_da_venda)
+        self.assertIs(guarda._passo, arranque.passo_do_turno)
+
     def test_a_tranca_renova_o_checkpointer_antes_de_se_tomar(self) -> None:
         """KAM-429: sem isto, um reinicio da base volta a custar um turno, calado."""
         _args, kwargs, _trancas = self.capturado["TrancaDeConversas"]

@@ -80,6 +80,7 @@ TESTES_OBRIGATORIOS = (
 #: mede-se em **cada um**.
 FICHEIROS_DO_MODULO = (
     "chaves.ts", "consultas.ts", "contactos.ts", "correlacao.ts", "cripto.ts", "index.ts",
+    "moradas.ts",
 )
 
 

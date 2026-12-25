@@ -24,15 +24,15 @@ nao cabem na lista da `0123`, a subscricao, pela chave primaria `(consumer, tipo
 `upgrade` nao usa `ON CONFLICT`** na subscricao, pela razao da `0052`: uma linha ja presente era de
 outra revisao. As marcas de consumo ficam.
 
-`0124` e provisorio, sobre a `0123` do KAM-475: renumera-se na integracao.
+Assenta na `0125` da ficha do produto (KAM-388) quando ela entrar no lote.
 """
 
 from __future__ import annotations
 
 from alembic import op
 
-revision = "0124"
-down_revision = "0123"
+revision = "0126"
+down_revision = "0124"
 branch_labels = None
 depends_on = None
 # So acrescenta: a versao anterior da aplicacao nao le o indice nem recebe a subscricao.

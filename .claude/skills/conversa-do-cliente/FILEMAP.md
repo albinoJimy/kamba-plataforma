@@ -171,13 +171,17 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/encaminhadores.py` | Os encaminhadores do §7.4 — e todos sao funcoes puras do estado. |
 | `services/agr/src/kamba_agr/verticais/vendedor/encomendas.py` | Consultar as encomendas por concluir e retomar o pagamento de uma (KAM-409). |
 | `services/agr/src/kamba_agr/verticais/vendedor/entrada.py` | Os nos que recebem o turno: `ingest`, `stt` e `guard_in`. |
+| `services/agr/src/kamba_agr/verticais/vendedor/entrega.py` | Etapa **entrega**: levantar ou receber, a zona, e a morada (KAM-395), atras de flag. |
 | `services/agr/src/kamba_agr/verticais/vendedor/envio.py` | Da resposta composta ao cliente: `validate`, `guard_out`, `send` e as respostas |
 | `services/agr/src/kamba_agr/verticais/vendedor/escolha.py` | Etapa **escolha**: que artigo da ultima oferta o cliente quer, e quantos. |
+| `services/agr/src/kamba_agr/verticais/vendedor/estado_da_venda.py` | Em que ponto da venda ficou a conversa, a partir do que o turno deixou (KAM-416). |
 | `services/agr/src/kamba_agr/verticais/vendedor/fakes.py` | Os backends de ensaio das cinco tools do Vendedor — *fakes* por contrato. |
 | `services/agr/src/kamba_agr/verticais/vendedor/frases_do_carrinho.py` | O que o cliente **escreve** sobre o carrinho que tem a espera (KAM-392), lido por regras. |
 | `services/agr/src/kamba_agr/verticais/vendedor/grafo.py` | O `build_graph` do §7.4 — o grafo do Vendedor, montado a partir da tabela. |
 | `services/agr/src/kamba_agr/verticais/vendedor/guardado.py` | O carrinho guardado no COM (KAM-393): guarda-lo, larga-lo e traze-lo de volta. |
+| `services/agr/src/kamba_agr/verticais/vendedor/identificacao.py` | O nome, o numero e os outros dados do cliente, pedidos antes da encomenda (KAM-394). |
 | `services/agr/src/kamba_agr/verticais/vendedor/leitura.py` | O que a mensagem do cliente quer dizer, por regras e sem modelo. |
+| `services/agr/src/kamba_agr/verticais/vendedor/leitura_da_entrega.py` | O que uma mensagem diz sobre a entrega, por regras e sem estado (KAM-395). |
 | `services/agr/src/kamba_agr/verticais/vendedor/linhas.py` | Etapa **linhas**: o carrinho de varias linhas (KAM-392), atras de flag. |
 | `services/agr/src/kamba_agr/verticais/vendedor/meios.py` | O meio de pagamento: escolhe-lo ao confirmar, e muda-lo enquanto nao se pagou (KAM-400). |
 | `services/agr/src/kamba_agr/verticais/vendedor/nos.py` | Os **vinte e quatro** nos do grafo do Vendedor (§7.3, §7.4) — e o §7.4 fixa |
@@ -188,6 +192,7 @@ Ensaios fora. A descrição é a primeira linha do comentário de topo de cada f
 | `services/agr/src/kamba_agr/verticais/vendedor/pesquisa.py` | Etapa **pesquisa**: procurar o artigo (`retrieve`, `tools_read`) e a loja |
 | `services/agr/src/kamba_agr/verticais/vendedor/pos_venda.py` | Etapa **pos-venda**: o estado de uma encomenda ja feita (`order_status`). |
 | `services/agr/src/kamba_agr/verticais/vendedor/quantidade.py` | Quantas unidades o cliente pediu (KAM-426). Puro: texto a entrada, leitura a saida. |
+| `services/agr/src/kamba_agr/verticais/vendedor/refazer.py` | «Refazer pedido»: a encomenda que expirou sem pagamento volta como carrinho (KAM-398). |
 | `services/agr/src/kamba_agr/verticais/vendedor/resposta.py` | O no `compose`: junta os *facts* do turno numa resposta. |
 | `services/agr/src/kamba_agr/verticais/vendedor/textos.py` | As frases fixas do Vendedor e os botoes partilhados. |
 

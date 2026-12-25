@@ -38,6 +38,7 @@ from .escolha import (
     respondeu_a_quantidade,
 )
 from .frases_do_carrinho import pedido_escrito
+from .entrega import ja_respondeu, toque_na_entrega
 from .guardado import botao_do_lembrete, retomar_no_classify
 from .identificacao import fechar_a_pergunta, no_classify as dados_no_classify
 from .leitura import (
@@ -119,6 +120,9 @@ def classify(deps: Dependencias):
     async def no(estado: dict[str, Any]) -> dict[str, Any]:
         aberta = None
         botao = _botao_do_turno(estado)
+        if deps.entrega and ja_respondeu(estado):
+            # KAM-395. O `guard_in` ja leu a resposta: e o `cart_build` que mostra o passo seguinte.
+            return fechar_a_pergunta(estado, {"intent": "comprar"})
         # KAM-394. Um dado do cliente, ou o pedido de os apagar, nunca chega ao modelo.
         dos_dados = await dados_no_classify(deps, estado)
         if dos_dados is not None:
@@ -243,6 +247,8 @@ def classify(deps: Dependencias):
         if deps.pontos and toque_no_ponto(botao) is not None:
             # KAM-397. Escolher onde se levanta e a etapa da compra, como as opcoes do carrinho.
             return {"intent": "comprar"}
+        if deps.entrega and toque_na_entrega(botao) is not None:
+            return {"intent": "comprar"}  # KAM-395, pela mesma razao
         if deps.carrinhos_guardados is not None and botao_do_lembrete(botao) is not None:
             return {"intent": "comprar"}  # KAM-393: o `cart_build` traz o carrinho, ou larga-o
         if deps.varias_linhas and toque_do_carrinho(botao) is not None:

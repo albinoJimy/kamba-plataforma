@@ -832,6 +832,19 @@ dominios_historicos:
       recusa-se se houver linhas da accao nova, porque o audit_log e append-only
       e nenhum papel tem DELETE. Renumerar a revisao e mudar tambem o caminho
       desta entrada.
+  - revisao: "db/migrations/versions/0122_moradas_de_entrega.py"
+    tabela: "audit_log"
+    coluna: "action"
+    ticket: "KAM-395"
+    data: "2026-12-24"
+    razao: >-
+      A 0122 (KAM-395) acrescenta ao dominio order.address_view, o dono viu a
+      morada de uma encomenda, em claro, e o dicionario §3.2 passa a declarar
+      vinte e oito (emenda deste ticket). O upgrade escreve as vinte e oito; o
+      downgrade repoe as vinte e sete da 0121, e e essa declaracao que esta
+      entrada cobre. O passo de descida recusa-se se houver linhas com ela,
+      porque o audit_log e append-only e nenhum papel tem DELETE. Renumerar a
+      revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0123_avisos_guardados.py"
     tabela: "held_notices"
     coluna: "motivo"
@@ -839,18 +852,18 @@ dominios_historicos:
     data: "2026-12-24"
     razao: >-
       A 0123 (KAM-475) criou o dominio com os doze motivos dos avisos ao
-      cliente. A 0124 (KAM-434) acrescenta-lhe os seis dos avisos ao dono, por
+      cliente. A 0126 (KAM-434) acrescenta-lhe os seis dos avisos ao dono, por
       DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo nome, e o dicionario
-      §3.112 passa a declarar dezoito (emenda 1.231). A declaracao da 0123 fica
+      §3.112 passa a declarar dezoito (emenda 1.235). A declaracao da 0123 fica
       a dizer doze, e e o que a base tinha naquela revisao. Renumerar a revisao
       e mudar tambem o caminho desta entrada.
-  - revisao: "db/migrations/versions/0124_avisos_ao_dono.py"
+  - revisao: "db/migrations/versions/0126_avisos_ao_dono.py"
     tabela: "held_notices"
     coluna: "motivo"
     ticket: "KAM-434"
     data: "2026-12-24"
     razao: >-
-      O upgrade da 0124 escreve os dezoito motivos; o downgrade repoe os doze da
+      O upgrade da 0126 escreve os dezoito motivos; o downgrade repoe os doze da
       0123, e e essa declaracao que esta entrada cobre. O passo de descida
       recusa-se com avisos por dar ao dono, e apaga as linhas dele. Renumerar a
       revisao e mudar tambem o caminho desta entrada.

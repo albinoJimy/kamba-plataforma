@@ -23,7 +23,7 @@
 export const SQL_RESPOSTA_DO_WHATSAPP = `
   SELECT r.reply_id, r.chave, r.contact_id, r.conversation_id, r.texto, r.botoes,
          r.template_nome, r.template_parametros, r.media_ref, r.lista, r.lista_titulo,
-         r.turno_iniciado_em, r.entregue_at, r.validade_ate, c.channel_id, tc.phone_number_id
+         r.pede_localizacao, r.turno_iniciado_em, r.entregue_at, r.validade_ate, c.channel_id, tc.phone_number_id
     FROM platform.agent_replies r
     JOIN platform.conversations c
       ON c.tenant_id = r.tenant_id AND c.id = r.conversation_id

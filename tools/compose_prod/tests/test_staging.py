@@ -79,6 +79,15 @@ class TestArranque(unittest.TestCase):
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_ZONAS_DE_ENTREGA") for n in ("com", "onboarding-web")}
         self.assertEqual(flags, {"com": "1", "onboarding-web": "1"})
 
+    def test_as_flags_da_entrega_ao_domicilio_ligam_se_juntas(self):
+        """KAM-395: o AGR sem o COM perguntava uma morada que ninguem guarda, e a entrada sem ela perdia o pin."""
+        ambientes = {n: arranque.ambiente_de(COMPOSE, n) for n in ("agr", "com", "worker-canal-entrada")}
+        self.assertEqual(ambientes["agr"].get("KAMBA_ENTREGA_AO_DOMICILIO"), "ligada")
+        for servico in ("com", "worker-canal-entrada"):
+            self.assertEqual(ambientes[servico].get("COM_MORADA_DE_ENTREGA"), "1", servico)
+        self.assertEqual(ambientes["com"].get("COM_DELIVERY_ENABLED"), "1")
+        self.assertEqual(ambientes["com"].get("COM_ZONAS_DE_ENTREGA"), "1")
+
     def test_a_flag_dos_pontos_de_levantamento_e_a_mesma_nos_dois_servicos(self):
         """KAM-397: o agr so a liga depois, com um ponto na loja: sem ponto nenhum, nao se compra."""
         flags = {n: arranque.ambiente_de(COMPOSE, n).get("COM_PONTOS_DE_LEVANTAMENTO") for n in ("com", "onboarding-web")}
@@ -213,7 +222,7 @@ class TestBorda(unittest.TestCase):
         )
         # A conta de hoje: um leitor que perca uma rota avermelha, e quem acrescentar
         # uma muda este numero a ver.
-        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 69)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao
+        self.assertEqual(len(borda.chamadas_de(borda.ONBOARDING)), 70)  # KAM-425: as duas das definicoes; KAM-390: as tres da importacao; KAM-396 e KAM-397: duas cada; KAM-404: as quatro das devolucoes; KAM-474: a dos dias marcados; KAM-406: as duas da preparacao; KAM-395: a da morada
 
     def test_uma_forma_de_rota_que_nao_se_le_levanta(self):
         cabeca = "const app = new Hono();\n"

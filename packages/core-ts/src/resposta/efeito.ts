@@ -111,7 +111,13 @@ import type { Envelope } from "../eventos/envelope.ts";
 import type { ClienteSql } from "../eventos/publicador.ts";
 import { CODIGO_SEM_CODIGO } from "../outbound/cliente.ts";
 import { eDefinitivo } from "../outbound/limites.ts";
-import { IDIOMA_BASE, type Corpo, type Pedido, type Resultado } from "../outbound/contrato.ts";
+import {
+  IDIOMA_BASE,
+  MAXIMO_DO_PEDIDO_DE_LOCALIZACAO,
+  type Corpo,
+  type Pedido,
+  type Resultado,
+} from "../outbound/contrato.ts";
 import { ObjectoInexistenteError } from "../storage/port.ts";
 import { ArteRecusadaError, chaveDaArte, type LerArte } from "./arte.ts";
 import { CanalSemCredencialError } from "./credencial.ts";
@@ -296,6 +302,7 @@ export async function respostaParaEnviar(
     template: templateDaLinha(l["template_nome"], l["template_parametros"]),
     mediaRef: mediaDaLinha(l["media_ref"]),
     lista: listaDaLinha(l["lista"], l["lista_titulo"]),
+    pedeLocalizacao: l["pede_localizacao"] === true,
     turnoIniciadoEm: data(l["turno_iniciado_em"]),
     entregueEm: data(l["entregue_at"]),
     validadeAte: data(l["validade_ate"]),
@@ -307,6 +314,17 @@ export async function respostaParaEnviar(
     (resposta.botoes.length > 0 || resposta.template !== null || resposta.mediaRef !== null)
   ) {
     throw new RespostaInvalidaError("lista com botoes, template ou imagem");
+  }
+  // KAM-395, e a base tambem (`agent_replies_localizacao_ck`).
+  if (
+    resposta.pedeLocalizacao &&
+    (resposta.lista !== null ||
+      resposta.botoes.length > 0 ||
+      resposta.template !== null ||
+      resposta.mediaRef !== null ||
+      Array.from(resposta.texto).length > MAXIMO_DO_PEDIDO_DE_LOCALIZACAO)
+  ) {
+    throw new RespostaInvalidaError("pedido de localizacao com outro corpo, ou comprido de mais");
   }
   return resposta;
 }
@@ -333,9 +351,11 @@ export function pedidoDaResposta(tenantId: string, r: RespostaParaEnviar): Pedid
         }
       : r.lista !== null
         ? { tipo: "lista", texto: r.texto, titulo: r.lista.titulo, linhas: r.lista.linhas }
-        : r.botoes.length === 0
-          ? { tipo: "texto", texto: r.texto }
-          : { tipo: "botoes", texto: r.texto, botoes: r.botoes };
+        : r.pedeLocalizacao
+          ? { tipo: "localizacao", texto: r.texto }
+          : r.botoes.length === 0
+            ? { tipo: "texto", texto: r.texto }
+            : { tipo: "botoes", texto: r.texto, botoes: r.botoes };
   return {
     tenantId,
     channelId: r.channelId,

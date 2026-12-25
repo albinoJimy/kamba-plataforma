@@ -1315,6 +1315,25 @@ def _carrinho_guardado(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _morada_de_entrega(cursor, tenant_id: str, canario: str) -> None:
+    """Uma morada por usar (KAM-395). O canario vai no `referencia_enc`, em octetos.
+
+    A zona so se procura com quem a pode ler. O `kamba_identity` nao le a `delivery_zones`, e
+    com o subselect a escrita cruzada morria por privilegio e nao pela politica.
+    """
+    cursor.execute("SELECT has_table_privilege('platform.delivery_zones', 'SELECT')")
+    zona = None
+    if cursor.fetchone()[0]:
+        cursor.execute("SELECT id FROM platform.delivery_zones WHERE tenant_id = %s LIMIT 1", (tenant_id,))
+        zona = (cursor.fetchone() or [None])[0]
+    cursor.execute(
+        "INSERT INTO platform.delivery_addresses "
+        "(tenant_id, contact_id, zona_id, referencia_enc, dek_id, expira_at) "
+        f"VALUES (%s, {_UM_CONTACTO}, COALESCE(%s::uuid, gen_random_uuid()), %s, {_UMA_DEK}, now() + interval '1 day')",
+        (tenant_id, tenant_id, zona, _octetos(canario), tenant_id),
+    )
+
+
 def _pedido_de_orcamento(cursor, tenant_id: str, canario: str) -> None:
     """Um pedido de orcamento do tenant (KAM-123). O canario vai no `sku`.
 
@@ -2183,6 +2202,10 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "saved_carts"): Receita(
         _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
+    # KAM-395: a morada de entrega. So a identidade ve a cifra.
+    ("platform", "delivery_addresses"): _identidade(
+        _morada_de_entrega, "referencia_enc", "expira_at", "2099-01-01T00:00:00+00:00", _octetos
+    ),
     # KAM-223: a mensagem que entra no AGR. O canario vai no `texto`; nenhuma
     # coluna se altera, e a escrita cruzada prova que o `UPDATE` nem existe.
     ("platform", "agent_messages"): Receita(
@@ -2855,6 +2878,8 @@ ORDEM = (
     ("platform", "tenant_settings"),
     # KAM-396: aponta `tenants`. A encomenda aponta-lhe, e a semente dela nao leva zona.
     ("platform", "delivery_zones"),
+    # KAM-395: a morada aponta a zona, o contacto e a chave dele; ninguem a aponta.
+    ("platform", "delivery_addresses"),
     # KAM-397: idem, com o ponto de levantamento.
     ("platform", "pickup_points"),
     # KAM-009: as duas so tem FK para `tenants`, e por isso ficam no fim.

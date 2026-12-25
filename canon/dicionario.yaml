@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.231"
+versao_dicionario: "1.235"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -732,7 +732,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.2"
     conceito: "Acções auditadas"
-    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view}"
+    canonico: "action ∈ {price.update, stock.adjust, payment.manual_confirm, access.conversation, batch.run, breakglass.open, audit.read, privacy.dsar_recusado, privacy.dsar_rectificado, retention.hold_aplicado, retention.hold_levantado, order.refund_record, review.acesso, review.recusa, llm.orcamento_zerado, llm.orcamento_reposto, trust.tecto, secret.rotate, secret.revoke, order.contact_view, privacy.telefones_exportados, breakglass.close, breakglass.action, settings.update, refund.decide, bank_entry.settle, order.contact_number_view, order.address_view}"
     literais:
       - "action"
       - "price.update"
@@ -762,6 +762,7 @@ entradas:
       - "refund.decide"
       - "bank_entry.settle"
       - "order.contact_number_view"
+      - "order.address_view"
     nomes:
       - "action"
       - "price.update"
@@ -791,6 +792,7 @@ entradas:
       - "refund.decide"
       - "bank_entry.settle"
       - "order.contact_number_view"
+      - "order.address_view"
     nomes_nota:
       - "kamba_identity"
       - "order_id"
@@ -8265,7 +8267,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.31"
     conceito: "Aviso de negócio para o compose"
-    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA}"
+    canonico: "state.avisos ⊆ {NOT_FOUND, OUT_OF_STOCK, PRICE_CHANGED, LIMIT_EXCEEDED, VALIDATION_ERROR, UPSTREAM_TIMEOUT, UPSTREAM_DOWN, STALE_CONFIRMATION, REFERENCIA_EM_FALTA, TERMO_AMBIGUO, MOEDA_ESTRANGEIRA, TERMO_DESCONHECIDO, ORCAMENTO_PEDIDO, ORCAMENTO_INDISPONIVEL, ORCAMENTO_EM_CURSO, ORCAMENTO_FECHADO, PAGAMENTO_DECLARADO, PAGAMENTO_QUAL_PEDIDO, PAGAMENTO_JA_PAGO, ARTIGO_EM_FALTA, PESQUISA_EXPIRADA, QUANTIDADE_EM_FALTA, PEDIDO_NAO_ENCONTRADO, COMPRA_POR_REPETIR, QUANTIDADE_ACIMA_DO_MAXIMO, MUDAR_O_QUE, CONTINUAR_A_COMPRAR, ALTERAR_QUAL, REMOVER_QUAL, CARRINHO_VAZIO, CARRINHO_CHEIO, CARRINHO_POR_ACTUALIZAR, ARTIGO_RETIRADO, ARTIGO_RETIRADO_SEM_STOCK, CARRINHO_VENCIDO, LISTA_ANTIGA, PEDIDO_POR_VERIFICAR, FALHA_DE_MOMENTO, QUAL_DAS_OPCOES, CARRINHO_LARGADO, PEDIDO_CONTINUA_REGISTADO, CANCELAMENTO_POR_CONFIRMAR, TIRAR_OU_MANTER, SEM_PEDIDOS_POR_CONCLUIR, PONTO_POR_ESCOLHER, PONTO_INDISPONIVEL, LOJA_SEM_PONTOS, PONTO_POR_LER, MEIO_POR_ESCOLHER, MEIO_INDISPONIVEL, CARRINHO_GUARDADO, CARRINHO_SUBSTITUIDO, ARTIGO_FORA_DA_LOJA, DADOS_EM_FALTA, DADOS_COMPLETOS, DADOS_INDISPONIVEIS, ALTERAR_O_PEDIDO, PONTO_UNICO, PEDIDO_REFEITO, ARTIGO_FORA_DO_PEDIDO, PEDIDO_JA_REFEITO, CARRINHO_POR_FECHAR, PEDIDO_POR_REFAZER, PEDIDO_AINDA_CONTA, SEM_ENTREGA, SEM_LEVANTAMENTO, ZONA_INDISPONIVEL, ZONA_POR_ESCOLHER, FORA_DAS_ZONAS, BAIRRO_DE_OUTRA_ZONA, MORADA_ANTES_DA_ZONA, PIN_ANTES_DA_ZONA, PIN_POR_LER, ENTREGA_POR_LER, ENTREGA_OUTRA_MENSAGEM, MORADA_POR_REPETIR}"
     literais:
       - "state.avisos"
       - "NOT_FOUND"
@@ -8332,6 +8334,18 @@ entradas:
       - "CARRINHO_POR_FECHAR"
       - "PEDIDO_POR_REFAZER"
       - "PEDIDO_AINDA_CONTA"
+      - "SEM_ENTREGA"
+      - "SEM_LEVANTAMENTO"
+      - "ZONA_INDISPONIVEL"
+      - "ZONA_POR_ESCOLHER"
+      - "FORA_DAS_ZONAS"
+      - "BAIRRO_DE_OUTRA_ZONA"
+      - "MORADA_ANTES_DA_ZONA"
+      - "PIN_ANTES_DA_ZONA"
+      - "PIN_POR_LER"
+      - "ENTREGA_POR_LER"
+      - "ENTREGA_OUTRA_MENSAGEM"
+      - "MORADA_POR_REPETIR"
     nomes:
       - "compose"
       - "state.avisos"
@@ -8399,6 +8413,18 @@ entradas:
       - "CARRINHO_POR_FECHAR"
       - "PEDIDO_POR_REFAZER"
       - "PEDIDO_AINDA_CONTA"
+      - "SEM_ENTREGA"
+      - "SEM_LEVANTAMENTO"
+      - "ZONA_INDISPONIVEL"
+      - "ZONA_POR_ESCOLHER"
+      - "FORA_DAS_ZONAS"
+      - "BAIRRO_DE_OUTRA_ZONA"
+      - "MORADA_ANTES_DA_ZONA"
+      - "PIN_ANTES_DA_ZONA"
+      - "PIN_POR_LER"
+      - "ENTREGA_POR_LER"
+      - "ENTREGA_OUTRA_MENSAGEM"
+      - "MORADA_POR_REPETIR"
     nomes_nota:
       - "cart_build"
       - "confirm_gate"
@@ -9845,7 +9871,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Identificador de opção de conjunto dinâmico (select-first)"
-    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, falta:{saida}:{falta_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}"
+    canonico: "opt:{sku}, var:{...}, qty:{n}, qty:{sku}:{n}, enc:{numero_publico}, pago:{numero_publico}, pagar:{numero_publico}, cart:retomar:{saved_cart_id}, cart:largar:{saved_cart_id}, cart:abrir:{cart_id}, cart:rever:{cart_id}, cart:ponto:{cart_id}, refazer:{numero_publico}, falta:{saida}:{falta_id}, ponto:{id}, meio:{meio}:{cart_id}, forma:{numero_publico}, forma:{meio}:{numero_publico}, modo:levantamento, modo:entrega, modo:mudar, zona:{id}, zona:mais, zona:outra, bairro:{resumo}, bairro:outro"
     literais:
       - "opt:{sku}"
       - "var:{...}"
@@ -9865,6 +9891,14 @@ entradas:
       - "meio:{meio}:{cart_id}"
       - "forma:{numero_publico}"
       - "forma:{meio}:{numero_publico}"
+      - "modo:levantamento"
+      - "modo:entrega"
+      - "modo:mudar"
+      - "zona:{id}"
+      - "zona:mais"
+      - "zona:outra"
+      - "bairro:{resumo}"
+      - "bairro:outro"
     nomes:
       - "opt"
       - "sku"
@@ -9890,6 +9924,16 @@ entradas:
       - "id"
       - "meio"
       - "forma"
+      - "modo"
+      - "levantamento"
+      - "entrega"
+      - "mudar"
+      - "zona"
+      - "mais"
+      - "outra"
+      - "bairro"
+      - "resumo"
+      - "outro"
     nomes_nota:
       - "lista"
       - "buttons"
@@ -9911,6 +9955,10 @@ entradas:
       - "meio"
       - "forma"
       - "falta"
+      - "modo"
+      - "zona"
+      - "bairro"
+      - "resumo"
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Rótulo de cada opção"
@@ -9957,11 +10005,12 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.18.0"
+    canonico: "1.19.0"
     literais:
-      - "1.18.0"
+      - "1.19.0"
     nomes: []
     nomes_nota:
+      - "cart.entrega"
       - "refeito_de"
       - "cart"
       - "state.identificacao"
@@ -10911,19 +10960,21 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Quarenta, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item"
+    canonico: "Quarenta e duas, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address"
     literais:
       - "ROTAS"
     nomes:
       - "ROTAS"
     nomes_nota:
+      - "save"
+      - "delivery"
+      - "address"
+      - "order"
       - "mark"
       - "pickup"
       - "days"
       - "points"
-      - "save"
       - "point"
-      - "delivery"
       - "zones"
       - "zone"
       - "import"
@@ -10933,7 +10984,6 @@ entradas:
       - "settings"
       - "update"
       - "setting"
-      - "order"
       - "contact"
       - "upsert"
       - "product"
@@ -23649,9 +23699,9 @@ entradas:
     variantes_literais: []
   - seccao: "3.80"
     conceito: "Resposta de um turno"
-    canonico: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate)"
+    canonico: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao)"
     literais:
-      - "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate)"
+      - "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao)"
     nomes:
       - "platform.agent_replies"
       - "reply_id"
@@ -23671,8 +23721,10 @@ entradas:
       - "lista"
       - "lista_titulo"
       - "validade_ate"
+      - "pede_localizacao"
     nomes_nota:
       - "validade_ate"
+      - "pede_localizacao"
       - "FORCE"
       - "kamba_app"
       - "media_ref"
@@ -29401,6 +29453,261 @@ entradas:
       - "pedir_reembolso"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Interruptor da morada, no COM e na entrada do canal"
+    canonico: "COM_MORADA_DE_ENTREGA"
+    literais:
+      - "COM_MORADA_DE_ENTREGA"
+    nomes:
+      - "COM_MORADA_DE_ENTREGA"
+    nomes_nota:
+      - "COM_ZONAS_DE_ENTREGA"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Interruptor da conversa, no AGR"
+    canonico: "KAMBA_ENTREGA_AO_DOMICILIO"
+    literais:
+      - "KAMBA_ENTREGA_AO_DOMICILIO"
+    nomes:
+      - "KAMBA_ENTREGA_AO_DOMICILIO"
+    nomes_nota:
+      - "ligada"
+      - "levantamento"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Morada de entrega"
+    canonico: "platform.delivery_addresses(address_id, tenant_id, contact_id, zona_id, bairro_enc, referencia_enc, pin_enc, dek_id, tem_bairro, tem_referencia, tem_pin, order_id, criado_at, mexido_at, expira_at)"
+    literais:
+      - "platform.delivery_addresses(address_id, tenant_id, contact_id, zona_id, bairro_enc, referencia_enc, pin_enc, dek_id, tem_bairro, tem_referencia, tem_pin, order_id, criado_at, mexido_at, expira_at)"
+    nomes:
+      - "platform.delivery_addresses"
+      - "address_id"
+      - "tenant_id"
+      - "contact_id"
+      - "zona_id"
+      - "bairro_enc"
+      - "referencia_enc"
+      - "pin_enc"
+      - "dek_id"
+      - "tem_bairro"
+      - "tem_referencia"
+      - "tem_pin"
+      - "order_id"
+      - "criado_at"
+      - "mexido_at"
+      - "expira_at"
+    nomes_nota:
+      - "delivery_addresses_por_usar_uq"
+      - "delivery_addresses_order_uq"
+      - "FORCE"
+      - "kamba_identity"
+      - "kamba_app"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Os campos no contexto da cifra"
+    canonico: "CampoCifrado com bairro_enc, referencia_enc, pin_enc"
+    literais:
+      - "CampoCifrado"
+      - "bairro_enc"
+      - "referencia_enc"
+      - "pin_enc"
+    nomes:
+      - "CampoCifrado"
+      - "bairro_enc"
+      - "referencia_enc"
+      - "pin_enc"
+    nomes_nota:
+      - "platform.agent_messages"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "O pin"
+    canonico: "{latitude, longitude}"
+    literais:
+      - "{latitude, longitude}"
+    nomes:
+      - "latitude"
+      - "longitude"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "A referência em bocados"
+    canonico: "MAXIMO_DA_REFERENCIA_JUNTA = 500"
+    literais:
+      - "MAXIMO_DA_REFERENCIA_JUNTA"
+    nomes:
+      - "MAXIMO_DA_REFERENCIA_JUNTA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Prazo da morada por usar"
+    canonico: "HORAS_DA_MORADA_POR_USAR = 24"
+    literais:
+      - "HORAS_DA_MORADA_POR_USAR"
+    nomes:
+      - "HORAS_DA_MORADA_POR_USAR"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Prazo da morada usada"
+    canonico: "DIAS_DA_MORADA_USADA = 90"
+    literais:
+      - "DIAS_DA_MORADA_USADA"
+    nomes:
+      - "DIAS_DA_MORADA_USADA"
+    nomes_nota:
+      - "moradas_de_entrega"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "A morada na criação da encomenda"
+    canonico: "morada_id, no corpo do create-order"
+    literais:
+      - "morada_id"
+      - "create-order"
+    nomes:
+      - "morada_id"
+      - "create"
+      - "order"
+    nomes_nota:
+      - "draft_hash"
+      - "entrega"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "O que o cliente pode escolher"
+    canonico: "com_opcoes_de_entrega, no corpo do propose-cart; opcoes_de_entrega = {modalidades, zonas, motivo}, na resposta"
+    literais:
+      - "com_opcoes_de_entrega"
+      - "propose-cart"
+      - "opcoes_de_entrega"
+      - "{modalidades, zonas, motivo}"
+    nomes:
+      - "com_opcoes_de_entrega"
+      - "propose"
+      - "cart"
+      - "opcoes_de_entrega"
+      - "modalidades"
+      - "zonas"
+      - "motivo"
+    nomes_nota:
+      - "entrega"
+      - "levantamento"
+      - "motivo"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Porque a morada não serve"
+    canonico: "{morada_em_falta, bairro_de_outra_zona, zona_indisponivel}"
+    literais:
+      - "morada_em_falta"
+      - "bairro_de_outra_zona"
+      - "zona_indisponivel"
+    nomes:
+      - "morada_em_falta"
+      - "bairro_de_outra_zona"
+      - "zona_indisponivel"
+    nomes_nota:
+      - "motivo"
+      - "erro"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "O que falta à morada"
+    canonico: "falta ∈ {bairro, referencia}"
+    literais:
+      - "falta"
+      - "bairro"
+      - "referencia"
+    nomes:
+      - "falta"
+      - "bairro"
+      - "referencia"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Rotas internas da morada"
+    canonico: "POST /internal/save-delivery-address, POST /internal/order-address"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "dono"
+      - "order.address_view"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Rota da morada no painel"
+    canonico: "POST /painel/encomendas/{id}/morada"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Resposta com pedido de localização"
+    canonico: "agent_replies.pede_localizacao"
+    literais:
+      - "agent_replies.pede_localizacao"
+    nomes:
+      - "agent_replies.pede_localizacao"
+    nomes_nota:
+      - "localizacao"
+      - "location_request_message"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "A escolha do cliente"
+    canonico: "cart.entrega = {modo, zona_id, bairros, zonas_da_loja, morada_id, falta, referencia, pin, recusou, pode_mudar, feito_em, turno, em, avisos}; cart.zona_cotada"
+    literais:
+      - "cart.entrega"
+      - "{modo, zona_id, bairros, zonas_da_loja, morada_id, falta, referencia, pin, recusou, pode_mudar, feito_em, turno, em, avisos}"
+      - "cart.zona_cotada"
+    nomes:
+      - "cart.entrega"
+      - "modo"
+      - "zona_id"
+      - "bairros"
+      - "zonas_da_loja"
+      - "morada_id"
+      - "falta"
+      - "referencia"
+      - "pin"
+      - "recusou"
+      - "pode_mudar"
+      - "feito_em"
+      - "turno"
+      - "em"
+      - "avisos"
+      - "cart.zona_cotada"
+    nomes_nota:
+      - "referencia"
+      - "pin"
+      - "zona_cotada"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "A marca na conversa"
+    canonico: "MARCA_DA_MORADA = [MORADA]"
+    literais:
+      - "MARCA_DA_MORADA"
+      - "[MORADA]"
+    nomes:
+      - "MARCA_DA_MORADA"
+      - "MORADA"
+    nomes_nota:
+      - "platform.agent_messages"
+    variantes_literais: []
+  - seccao: "3.111"
+    conceito: "Desfecho da morada no registo"
+    canonico: "morada_completa, morada_por_guardar, pin_guardado, pin_sem_morada, morada_de_entrega_sem_identidade, painel_morada_mostrada"
+    literais:
+      - "morada_completa"
+      - "morada_por_guardar"
+      - "pin_guardado"
+      - "pin_sem_morada"
+      - "morada_de_entrega_sem_identidade"
+      - "painel_morada_mostrada"
+    nomes:
+      - "morada_completa"
+      - "morada_por_guardar"
+      - "pin_guardado"
+      - "pin_sem_morada"
+      - "morada_de_entrega_sem_identidade"
+      - "painel_morada_mostrada"
+    nomes_nota:
+      - "outcome"
+    variantes_literais: []
   - seccao: "3.112"
     conceito: "Avisos que não saíram"
     canonico: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
@@ -29582,6 +29889,71 @@ entradas:
       - "DIAS_POR_AVISAR"
     variantes_literais: []
   - seccao: "3.113"
+    conceito: "Interruptor do estado da venda"
+    canonico: "KAMBA_ESTADO_DA_VENDA"
+    literais:
+      - "KAMBA_ESTADO_DA_VENDA"
+    nomes:
+      - "KAMBA_ESTADO_DA_VENDA"
+    nomes_nota:
+      - "ligada"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Passo que o turno guardou"
+    canonico: "conversations.estado_da_venda"
+    literais:
+      - "conversations.estado_da_venda"
+    nomes:
+      - "conversations.estado_da_venda"
+    nomes_nota:
+      - "atendimento_inicial"
+      - "identificacao_da_intencao"
+      - "pesquisa_de_produtos"
+      - "apresentacao_de_resultados"
+      - "seleccao_de_produto"
+      - "configuracao_de_produto"
+      - "carrinho"
+      - "identificacao_do_cliente"
+      - "escolha_da_entrega"
+      - "revisao_da_encomenda"
+      - "confirmacao_da_encomenda"
+      - "seleccao_do_pagamento"
+      - "pagamento_pendente"
+      - "pagamento_em_verificacao"
+      - "cancelamento"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Encomenda de que o passo fala"
+    canonico: "conversations.venda_order_id"
+    literais:
+      - "conversations.venda_order_id"
+    nomes:
+      - "conversations.venda_order_id"
+    nomes_nota:
+      - "orders_mirror"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Leitura única do estado"
+    canonico: "platform.estado_da_venda(conversation_id)"
+    literais:
+      - "platform.estado_da_venda(conversation_id)"
+    nomes:
+      - "platform.estado_da_venda"
+      - "conversation_id"
+    nomes_nota:
+      - "atendimento_humano"
+      - "pagamento_confirmado"
+      - "venda_concluida"
+    variantes_literais: []
+  - seccao: "3.113"
+    conceito: "Estados ainda sem nome"
+    canonico: "—"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "pagamento_confirmado"
+    variantes_literais: []
+  - seccao: "3.115"
     conceito: "Interruptor dos avisos ao dono"
     canonico: "KAMBA_AVISOS_AO_DONO"
     literais:
@@ -29593,7 +29965,7 @@ entradas:
       - "onboarding"
       - "web"
     variantes_literais: []
-  - seccao: "3.113"
+  - seccao: "3.115"
     conceito: "Aviso ao dono"
     canonico: "uma linha dono da held_notices por evento"
     literais:
@@ -29608,7 +29980,7 @@ entradas:
       - "payment.manual_confirmed"
       - "stock.low"
     variantes_literais: []
-  - seccao: "3.113"
+  - seccao: "3.115"
     conceito: "Aviso por dar"
     canonico: "held_notices.estado = guardado"
     literais:
@@ -29619,7 +29991,7 @@ entradas:
       - "guardado"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.113"
+  - seccao: "3.115"
     conceito: "Aviso que talvez não tenha chegado"
     canonico: "held_notices.estado = por_avisar"
     literais:
@@ -29630,7 +30002,7 @@ entradas:
       - "por_avisar"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.113"
+  - seccao: "3.115"
     conceito: "Porque um aviso ao dono está como está"
     canonico: "held_notices.motivo, com mais seis valores"
     literais:
@@ -29645,7 +30017,7 @@ entradas:
       - "dono_fora_do_assistente"
       - "dono_ja_sabe"
     variantes_literais: []
-  - seccao: "3.113"
+  - seccao: "3.115"
     conceito: "Juntar os avisos"
     canonico: "PERIODO_S = 300"
     literais:
@@ -29654,7 +30026,7 @@ entradas:
       - "PERIODO_S"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.113"
+  - seccao: "3.115"
     conceito: "Chave da mensagem ao dono"
     canonico: "{consumer}:{event_id}:notificar_dono, com :volta-{n}"
     literais:
@@ -29668,7 +30040,7 @@ entradas:
       - "n"
     nomes_nota: []
     variantes_literais: []
-  - seccao: "3.113"
+  - seccao: "3.115"
     conceito: "Aviso por dar, na métrica"
     canonico: "dono_pendente"
     literais:
@@ -29679,7 +30051,7 @@ entradas:
       - "agr_evt_notificacoes_total"
       - "dono"
     variantes_literais: []
-  - seccao: "3.113"
+  - seccao: "3.115"
     conceito: "Stock baixo por uma venda"
     canonico: "stock.low"
     literais:
@@ -31292,8 +31664,9 @@ tabelas:
       - "lista"
       - "lista_titulo"
       - "validade_ate"
+      - "pede_localizacao"
     aberta: false
-    assinatura: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate)"
+    assinatura: "platform.agent_replies(reply_id, tenant_id, chave, contact_id, conversation_id, canal, texto, botoes, turno_iniciado_em, criado_at, entregue_at, template_nome, template_parametros, media_ref, lista, lista_titulo, validade_ate, pede_localizacao)"
     seccao: "3.80"
     conceito: "Resposta de um turno"
   - nome: "agent_messages"
@@ -31887,6 +32260,28 @@ tabelas:
     assinatura: "platform.order_missing_items(id, tenant_id, order_id, linhas, valor_minor, resolucao, resolvida_at, resolvida_por, escolha, escolhida_at, devolvida_at, devolvida_por, actor_kind, actor_id, criada_at)"
     seccao: "3.110"
     conceito: "Artigo em falta"
+  - nome: "delivery_addresses"
+    esquema: "platform"
+    colunas:
+      - "address_id"
+      - "tenant_id"
+      - "contact_id"
+      - "zona_id"
+      - "bairro_enc"
+      - "referencia_enc"
+      - "pin_enc"
+      - "dek_id"
+      - "tem_bairro"
+      - "tem_referencia"
+      - "tem_pin"
+      - "order_id"
+      - "criado_at"
+      - "mexido_at"
+      - "expira_at"
+    aberta: false
+    assinatura: "platform.delivery_addresses(address_id, tenant_id, contact_id, zona_id, bairro_enc, referencia_enc, pin_enc, dek_id, tem_bairro, tem_referencia, tem_pin, order_id, criado_at, mexido_at, expira_at)"
+    seccao: "3.111"
+    conceito: "Morada de entrega"
   - nome: "held_notices"
     esquema: "platform"
     colunas:
@@ -31908,6 +32303,14 @@ tabelas:
     assinatura: "platform.held_notices(tenant_id, consumer, event_id, destinatario, tipo, order_id, contact_id, conversation_id, estado, motivo, supressoes, nota_at, criado_at, mudado_at)"
     seccao: "3.112"
     conceito: "Avisos que não saíram"
+  - nome: "estado_da_venda"
+    esquema: "platform"
+    colunas:
+      - "conversation_id"
+    aberta: false
+    assinatura: "platform.estado_da_venda(conversation_id)"
+    seccao: "3.113"
+    conceito: "Leitura única do estado"
 
 dominios:
   - coluna: "consent_event.purpose"
@@ -31999,6 +32402,7 @@ dominios:
       - "refund.decide"
       - "bank_entry.settle"
       - "order.contact_number_view"
+      - "order.address_view"
     seccao: "3.2"
     conceito: "Acções auditadas"
     so_no_registo: false
@@ -34151,6 +34555,13 @@ dominios:
       - "pedir_reembolso"
     seccao: "3.110"
     conceito: "Escolha do cliente numa falta"
+    so_no_registo: false
+  - coluna: "falta"
+    valores:
+      - "bairro"
+      - "referencia"
+    seccao: "3.111"
+    conceito: "O que falta à morada"
     so_no_registo: false
   - coluna: "held_notices.destinatario"
     valores:
