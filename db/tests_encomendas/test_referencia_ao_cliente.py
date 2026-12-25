@@ -163,9 +163,16 @@ class DonoContado:
 
     def __init__(self) -> None:
         self.avisos: list[str] = []
+        self._por_dar: dict[str, str] = {}
 
-    def avisar(self, *, tenant_id: str, motivo: str, chave: str) -> None:
-        self.avisos.append(motivo)
+    def guardar(self, *, consumidor: str, envelope: Any) -> None:
+        self._por_dar[envelope.id] = envelope.tipo
+
+    def avisar(self, *, bd: Any, tenant_id: str, tentativa: int) -> tuple[str, int]:
+        tipos = list(self._por_dar.values())
+        self._por_dar.clear()
+        self.avisos.extend(tipos)
+        return "dono", len(tipos)
 
 
 def _referencia_mostrada(numero: str) -> str:
