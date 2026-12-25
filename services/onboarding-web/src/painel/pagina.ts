@@ -37,7 +37,7 @@ import type { CanalDoDono } from "@kamba/core-ts/dono";
 import { cabecalhos } from "../pagina.ts";
 import type { VistaDoCanal } from "./canal.ts";
 import {
-  ESTADOS_COM_CONTACTO,
+  comContacto,
   ESTADOS_DA_ENCOMENDA,
   type ContactoDaEncomenda,
   type DadosDoCliente,
@@ -371,7 +371,7 @@ function parteDosDados(dados: DadosDoCliente | null | undefined, orderId: string
 
 /** A morada, ou o botão que a pede (KAM-395): como o contacto, nunca vem por omissão. */
 function parteDaMorada(e: Encomenda, morada: MoradaDaEncomenda | null): string {
-  if (e.entrega === undefined || !ESTADOS_COM_CONTACTO.includes(e.estado)) return "";
+  if (e.entrega === undefined || !comContacto(e)) return "";
   if (morada === null) {
     return `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/morada" class="cartao">
 <p>Vai preparar a entrega? A consulta da morada fica registada.</p><button type="submit">Ver a morada de entrega</button></form>`;
@@ -422,7 +422,7 @@ ${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar =
         : `<div class="cartao"><p>Telefone do cliente: <strong data-contacto>${escapar(contacto.telefoneMascarado)}</strong></p>
 <p>Mostramos só os últimos três algarismos. Responda ao cliente pela conversa da loja.</p></div>`;
     parteDoContacto += parteDosDados(contacto.dados, e.orderId);
-  } else if (ESTADOS_COM_CONTACTO.includes(e.estado)) {
+  } else if (comContacto(e)) {
     parteDoContacto = `<form method="post" action="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/contacto" class="cartao">
 <p>Precisa de reconhecer o cliente? O pedido fica registado.</p><button type="submit">Ver o contacto do cliente</button></form>`;
   }

@@ -573,6 +573,10 @@ export const clientePorAvisar = (o: string): string => `(NOT (${o}.estado IN ('e
                     SELECT 1 FROM platform.order_missing_items m
                      WHERE m.tenant_id = h.tenant_id AND m.order_id = h.order_id AND m.resolucao IS NULL))))`;
 
+/** Em dinheiro na entrega, por pagar e já em preparação: o dono vê o contacto e a morada (KAM-401). */
+export const contactoAntesDePaga = (o: string): string => `(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'
+           AND EXISTS (SELECT 1 FROM platform.order_preparations p WHERE p.tenant_id = ${o}.tenant_id AND p.order_id = ${o}.id))`;
+
 /**
  * A `OrderView` do §3.2, para o método `getOrder` da porta.
  *
@@ -587,6 +591,7 @@ export const SQL_VISTA = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          ${contactoVigente("orders_mirror")} AS contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
          entrega_zona_nome, entrega_minor,
+         ${contactoAntesDePaga("orders_mirror")} AS contacto_antes_de_paga,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar
@@ -603,6 +608,7 @@ export const SQL_VISTA_POR_NUMERO = `
   SELECT id, numero_publico, estado, version, total_minor, currency,
          ${contactoVigente("orders_mirror")} AS contact_id, lines_snapshot, criado_at, levantamento_ponto_nome,
          entrega_zona_nome, entrega_minor,
+         ${contactoAntesDePaga("orders_mirror")} AS contacto_antes_de_paga,
          (SELECT p.estado FROM platform.order_preparations p
            WHERE p.tenant_id = orders_mirror.tenant_id AND p.order_id = orders_mirror.id) AS preparacao,
          ${clientePorAvisar("orders_mirror")} AS cliente_por_avisar

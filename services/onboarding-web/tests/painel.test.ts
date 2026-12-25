@@ -1640,11 +1640,27 @@ test("KAM-395: a morada de outra loja, fora da regra ou sem sessão não sai, e 
   assert.equal(m.comercio.moradasPedidas.length, antes);
 });
 
+test("KAM-401: em dinheiro na entrega, o contacto e a morada vêem-se por pagar só depois de começar a preparar", async () => {
+  const m = montar();
+  m.comercio.moradas.set(ORDEM_A, MORADA_A);
+  const pagina = async (mais: object): Promise<string> => {
+    m.comercio.semear(TENANT_A, [], [encomenda(ORDEM_A, { estado: "aguarda_pagamento", ...PARA_ENTREGAR, ...mais })]);
+    return (await m.app.fetch(get(`/painel/encomendas/${ORDEM_A}`, cookieDe(sessaoA())))).text();
+  };
+  assert.doesNotMatch(await pagina({}), /\/morada"|\/contacto"/);
+  const aPreparar = await pagina({ contactoAntesDePaga: true });
+  assert.match(aPreparar, /\/morada"/);
+  assert.match(aPreparar, /\/contacto"/);
+  const r = await m.app.fetch(pedirContacto(`/painel/encomendas/${ORDEM_A}/morada`, cookieDe(sessaoA())));
+  assert.match(await r.text(), /Bairro: Cassenda/);
+});
+
 test("KAM-395: o adaptador lê a taxa como inteiro, e do pin só aceita números", async () => {
   const respostas: Record<string, unknown> = {
     "/internal/get-order": {
       orderId: ORDEM_A, numeroPublico: "A1", estado: "paga", totalMinor: "1400000", currency: "AOA",
       criadoAt: "2026-12-24T10:00:00Z", contactId: "c", entrega: { zona: "Maianga", taxaMinor: "150000" },
+      contactoAntesDePaga: true,
     },
     "/internal/order-address": {
       orderId: ORDEM_A, bairro: null, referencia: "casa azul", pin: { latitude: "1\"><script>", longitude: 13 },
@@ -1656,6 +1672,7 @@ test("KAM-395: o adaptador lê a taxa como inteiro, e do pin só aceita números
   const dono = { id: CASO_A, traceId: "t" };
   const lida = await com.obterEncomenda(TENANT_A, dono, ORDEM_A);
   assert.deepEqual(lida.tipo === "ok" && lida.valor.entrega, { zona: "Maianga", taxaMinor: 150_000n });
+  assert.equal(lida.tipo === "ok" && lida.valor.contactoAntesDePaga, true);
   assert.deepEqual(await com.moradaDaEncomenda(TENANT_A, dono, ORDEM_A), {
     tipo: "ok",
     valor: { bairro: null, referencia: "casa azul", pin: null },

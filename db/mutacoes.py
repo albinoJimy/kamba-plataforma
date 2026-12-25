@@ -10369,6 +10369,16 @@ export const MOVER_MORADAS =""",
      "CREATE UNIQUE INDEX delivery_addresses_por_usar_uq",
      "CREATE INDEX delivery_addresses_por_usar_uq",
      "tests"),
+    # KAM-401, `test_noutro_meio_preparar_nao_mostra_nada_antes_de_paga`.
+    ("morada: em qualquer meio ve-se antes de paga", "services/com/src/orders/consultas.ts",
+     "`(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'\n",
+     "`(${o}.estado = 'aguarda_pagamento'\n",
+     "tests_entrada"),
+    # KAM-401, `test_em_dinheiro_na_entrega_ve_se_ao_comecar_a_preparar_e_deixa_de_se_ver_ao_fechar`.
+    ("morada: em dinheiro ve-se depois de fechada", "services/com/src/orders/consultas.ts",
+     "`(${o}.estado = 'aguarda_pagamento' AND ${o}.meio_pagamento = 'numerario_entrega'\n",
+     "`(${o}.meio_pagamento = 'numerario_entrega'\n",
+     "tests_entrada"),
     # `test_validacao_sem_morada_que_sirva_nao_ha_encomenda`.
     ("morada: a encomenda nasce sem ela", "services/com/src/orders/create_order.ts",
      'if (moradaId === undefined) return !(exigida && entregaModo === "entrega");',

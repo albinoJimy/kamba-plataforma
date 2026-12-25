@@ -572,6 +572,14 @@ test("o getOrder le pelo SQL_VISTA e devolve a OrderView do §3.2", async () => 
   assert.equal(vistos[0]?.sql, SQL_VISTA);
 });
 
+test("KAM-401: o contacto antes de paga sai so quando a base o diz", async () => {
+  for (const [diz, sai] of [[true, true], [false, undefined], [null, undefined]] as const) {
+    const { cliente } = baseDeEnsaio([{ ...linha(1), contacto_antes_de_paga: diz }] as unknown as ReturnType<typeof linha>[]);
+    const r = await getOrder(leitura(cliente), linha(1).id);
+    assert.equal(r.tipo === "ok" ? r.valor.contactoAntesDePaga : "erro", sai);
+  }
+});
+
 test("KAM-426: o getOrder aceita o numero publico, em qualquer caixa, so no tenant do ctx", async () => {
   const minha = { ...linha(1), numero_publico: "K7H3Q1AB" };
   const { cliente, vistos } = baseDeEnsaio([minha]);
