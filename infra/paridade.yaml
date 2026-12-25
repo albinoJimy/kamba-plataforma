@@ -441,6 +441,18 @@ diferencas:
     credor: KAM-408
   - eixo: variavel
     nomes:
+      - "com:COM_PAINEL_DO_DIA"
+      - "onboarding-web:COM_PAINEL_DO_DIA"
+      - "agr:KAMBA_CONFIRMAR_NO_PAINEL"
+      - "onboarding-web:KAMBA_CONFIRMAR_NO_PAINEL"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-410: o painel do dia e a confirmação de um pagamento no painel. É dinheiro: falta aprovar os
+      textos e a ordem do fundador para produção.
+    credor: KAM-410
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_AVISOS_AO_DONO"
       - "onboarding-web:KAMBA_AVISOS_AO_DONO"
     difere: só em staging

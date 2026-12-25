@@ -1613,7 +1613,7 @@ async function lerPorContacto(
 // `nota`.
 
 /**
- * As quarenta e sete rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
+ * As quarenta e oito rotas, pela ordem de `services/com/src/api/interna.ts`: as sete do
  * KAM-178, as duas do painel do KAM-099, as duas leituras do KAM-190, o
  * `screen` do KAM-222, as duas do Catalogo AI do KAM-119 (o rascunho e a
  * publicacao), o contacto da encomenda do KAM-206, a referencia de pagamento
@@ -1622,7 +1622,7 @@ async function lerPorContacto(
  * dos pontos de levantamento do KAM-397, a dos dias marcados neles (KAM-474), as cinco das devolucoes e do extracto do banco do KAM-404
  * as tres do carrinho guardado do KAM-393, as tres dos dados do cliente do KAM-394, as tres da preparacao da encomenda do KAM-406,
  * as duas da morada de entrega do KAM-395, as duas da ficha do produto do KAM-388, as duas do
- * cancelamento da encomenda do KAM-399 e a do novo dia de uma entrega do KAM-408.
+ * cancelamento da encomenda do KAM-399, a do novo dia de uma entrega do KAM-408 e o painel do dia do KAM-410.
  */
 const ROTAS_DO_COM = [
   "/internal/offer-view",
@@ -1672,9 +1672,10 @@ const ROTAS_DO_COM = [
   "/internal/cancel-order",
   "/internal/resolve-cancellation",
   "/internal/reschedule-delivery",
+  "/internal/day-board",
 ] as const;
 
-/** O `item` enumerado de uma das quarenta e sete. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das quarenta e oito. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }
@@ -1757,7 +1758,7 @@ function operacoesDeEnsaioDoCom(
   canarioDeA: string,
   ok: (valor: unknown) => unknown,
   erro: (codigo: string) => unknown,
-): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; registo: ChamadaDaPorta[] } {
+): { operacoes: Record<string, unknown>; definicoes: Record<string, unknown>; zonas: Record<string, unknown>; pontos: Record<string, unknown>; devolucoes: Record<string, unknown>; carrinhos: Record<string, unknown>; clientes: Record<string, unknown>; preparacao: Record<string, unknown>; saida: Record<string, unknown>; cancelamento: Record<string, unknown>; moradas: Record<string, unknown>; fichas: Record<string, unknown>; dia: Record<string, unknown>; registo: ChamadaDaPorta[] } {
   const registo: ChamadaDaPorta[] = [];
 
   /**
@@ -2113,7 +2114,14 @@ function operacoesDeEnsaioDoCom(
     },
   };
 
-  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, registo };
+  // KAM-410: o painel do dia, outra dependencia a parte.
+  const dia: Record<string, unknown> = {
+    async ler(ctx: unknown) {
+      return servir("lerODia", ctx, valorDeA({ fila: [], haMais: false }));
+    },
+  };
+
+  return { operacoes, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, preparacao, saida, cancelamento, moradas, fichas, dia, registo };
 }
 
 async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
@@ -2247,7 +2255,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
 
   /** Os corpos da preparacao (KAM-406), com o `id` e o artigo dados. */
   function preparacaoCom(rota: string, id: string, sku: string): Record<string, unknown> | null {
-    if (rota === "/internal/preparations") return {};
+    if (rota === "/internal/preparations" || rota === "/internal/day-board") return {};
     if (rota === "/internal/report-missing-item") return { order_id: id, linhas: [{ sku, qty: 1 }] };
     if (rota === "/internal/resolve-missing-item") return { falta_id: id };
     return null;
@@ -2497,6 +2505,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       cancelamento: recusa.cancelamento,
       moradas: recusa.moradas,
       fichas: recusa.fichas,
+      dia: recusa.dia,
       credencial: INTERNO_DE_ENSAIO,
     });
     const sonda = operacoesDeEnsaioDoCom("sonda", canarioDeA, ok, erro);
@@ -2514,6 +2523,7 @@ async function grupoDaApiInternaDoCom(relatorio: Relatorio): Promise<void> {
       cancelamento: sonda.cancelamento,
       moradas: sonda.moradas,
       fichas: sonda.fichas,
+      dia: sonda.dia,
       credencial: INTERNO_DE_ENSAIO,
     });
     // **Sem `api`**, que e o caminho do `ALL /internal/*`.
@@ -3556,6 +3566,10 @@ const ITENS_DO_PAINEL = [
   "rota:onboarding-web:painel/segunda_pessoa:rotasDaSegundaPessoa:POST:/painel/segunda-pessoa/retirar",
   // KAM-399: a resposta da loja a um pedido de cancelamento.
   "rota:onboarding-web:painel/cancelamento:rotaDoCancelamento:POST:/painel/encomendas/:id/cancelamento",
+  // KAM-410: o painel do dia, e o pagamento de uma encomenda.
+  "rota:onboarding-web:painel/dia:rotasDoDia:GET:/painel/dia",
+  "rota:onboarding-web:painel/pagamento:rotasDoPagamento:GET:/painel/encomendas/:id/pagamento",
+  "rota:onboarding-web:painel/pagamento:rotasDoPagamento:POST:/painel/encomendas/:id/pagamento",
 ] as const;
 
 /** Os telefones da reentrada (KAM-190). Ficticios, com 999. */
@@ -4039,6 +4053,26 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       },
     };
 
+    // KAM-410: o dia de cada tenant, e o que se confirmou no AGR.
+    const tenantsDoDia: string[] = [];
+    const dia = {
+      lerODia: async (tenant: string) => {
+        tenantsDoDia.push(tenant);
+        const fila = [{
+          orderId: casoDo(tenant), numeroPublico: marcadorDo(tenant), estado: "paga", totalMinor: 100_000n,
+          criadoAt: "2026-12-24T10:00:00.000Z", entregaModo: "levantamento", preparacao: null, accao: "comecar", comUmColega: false,
+        }];
+        return { tipo: "ok", valor: { dia: "2026-12-24", contagens: { encomendas: 1, pagas: 1, porPagar: 0, emPreparacao: 0 }, fila, haMais: false } };
+      },
+    };
+    const pagamentosPedidos: { tenantId: string; numeroPublico: string }[] = [];
+    const pagamento = {
+      confirmar: async (p: { tenantId: string; numeroPublico: string }) => {
+        pagamentosPedidos.push(p);
+        return { tipo: "decidido", decisao: "confirma", motivo: null, estado: "paga", segunda: null, numerario: false, incompletos: true };
+      },
+    };
+
     // KAM-433: a segunda pessoa. Cada tenant tem a sua, e a de outro nao existe.
     const PESSOA_DE_A = "0000000a-0000-4000-8000-000000000433";
     const PESSOA_DE_B = "0000000b-0000-4000-8000-000000000433";
@@ -4151,6 +4185,8 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
       devolucoes,
       preparacao,
       cancelamentos: cancelamentosDaLoja,
+      dia,
+      pagamento,
       segundaPessoa,
       encerramento,
       stockDoDono: true,
@@ -4939,6 +4975,35 @@ async function grupoDoPainel(relatorio: Relatorio): Promise<void> {
     });
     const moradaServida = moradaDeA.status === 200 && (await moradaDeA.text()).includes("casa azul de A");
     marcarEm(daMorada, moradaServida ? "sonda=viva" : "sonda=morta");
+
+    // ---- KAM-410: o dia, com o tenant de B no pedido, e o pagamento da encomenda de B (404 nas
+    // duas rotas, e nada chega ao AGR). A sonda e o pagamento da encomenda de A, fora das entradas.
+    const doDia = ITENS_DO_PAINEL.findIndex((item) => item.endsWith("GET:/painel/dia"));
+    const doPagamento = (chave: string, headers: Record<string, string>) => ({
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json", "idempotency-key": chave },
+      body: JSON.stringify({ valor: "25 000", tenant_id: TENANT_DE_B_NO_PAINEL }),
+    });
+    for (let vez = 0; vez < 3; vez += 1) {
+      const [c, headers] = comTenantDeB("/painel/dia", vez);
+      tenantsDoDia.length = 0;
+      await empurrar(ITENS_DO_PAINEL[doDia] as string, "GET", c, { headers }, (corpo) =>
+        `${sonda(corpo)} tenant=${tenantsDoDia.length === 1 && tenantsDoDia[0] === TENANT_DE_A_NO_PAINEL ? "sessao" : "alheio"}`);
+      const [p] = comTenantDeB(`/painel/encomendas/${ORDEM_DE_B_NO_PAINEL}/pagamento`, vez);
+      await empurrar(ITENS_DO_PAINEL[doDia + 1] as string, "GET", p, { headers }, () => "");
+      await empurrar(
+        ITENS_DO_PAINEL[doDia + 2] as string, "POST", p, doPagamento(`0000000${vez}-0000-4000-8000-000000000410`, headers), () => "",
+      );
+    }
+    const nadaDeB = pagamentosPedidos.length === 0;
+    const caminhoDeA = `/painel/encomendas/${ORDEM_DE_A_NO_PAINEL}/pagamento`;
+    const perguntaDeA = await app.request(caminhoDeA, { headers: { cookie: cookieDeA } });
+    marcarEm(doDia + 1, perguntaDeA.status === 200 && (await perguntaDeA.text()).includes(MARCADOR_DE_A) ? "sonda=viva" : "sonda=morta");
+    const pagamentoDeA = await app.request(caminhoDeA, doPagamento("0000000a-0000-4000-8000-000000000410", { cookie: cookieDeA }));
+    const confirmado =
+      pagamentoDeA.status === 200 && pagamentosPedidos.length === 1 &&
+      pagamentosPedidos[0]?.tenantId === TENANT_DE_A_NO_PAINEL && pagamentosPedidos[0]?.numeroPublico === MARCADOR_DE_A;
+    marcarEm(doDia + 2, nadaDeB && confirmado ? "sonda=viva" : "sonda=morta");
 
     // ---- POST /painel/foto (KAM-243): a sessao de A com o tenant de B na
     // consulta e no cabecalho, e uma foto sintetica (so a assinatura de um JPEG).

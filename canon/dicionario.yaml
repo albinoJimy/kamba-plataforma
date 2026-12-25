@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.247"
+versao_dicionario: "1.249"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -11017,7 +11017,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Quarenta e sete, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery"
+    canonico: "Quarenta e oito, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board"
     literais:
       - "ROTAS"
     nomes:
@@ -16005,6 +16005,10 @@ entradas:
       - "segunda_pessoa_pedir"
       - "segunda_pessoa_cancelar"
       - "segunda_pessoa_retirar"
+      - "cancelamento_decidir"
+      - "dia"
+      - "pagamento"
+      - "pagamento_confirmar"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -16014,7 +16018,6 @@ entradas:
       - "indisponivel"
       - "limite"
       - "activo"
-      - "cancelamento_decidir"
     variantes_literais: []
   - seccao: "3.56"
     conceito: "O estado do canal no painel"
@@ -31436,6 +31439,174 @@ entradas:
       - "entrega_falhada"
     nomes_nota: []
     variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Interruptor do painel do dia"
+    canonico: "COM_PAINEL_DO_DIA"
+    literais:
+      - "COM_PAINEL_DO_DIA"
+    nomes:
+      - "COM_PAINEL_DO_DIA"
+    nomes_nota:
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Interruptor do pagamento no painel"
+    canonico: "KAMBA_CONFIRMAR_NO_PAINEL"
+    literais:
+      - "KAMBA_CONFIRMAR_NO_PAINEL"
+    nomes:
+      - "KAMBA_CONFIRMAR_NO_PAINEL"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+      - "KAMBA_NUMERARIO"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Ler o dia"
+    canonico: "POST /internal/day-board, corpo {}"
+    literais:
+      - "{}"
+    nomes: []
+    nomes_nota:
+      - "dia"
+      - "contagens"
+      - "fila"
+      - "haMais"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "O dia"
+    canonico: "dia"
+    literais:
+      - "dia"
+    nomes:
+      - "dia"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Contagens"
+    canonico: "contagens com encomendas, pagas, porPagar, emPreparacao"
+    literais:
+      - "contagens"
+      - "encomendas"
+      - "pagas"
+      - "porPagar"
+      - "emPreparacao"
+    nomes:
+      - "contagens"
+      - "encomendas"
+      - "pagas"
+      - "porPagar"
+      - "emPreparacao"
+    nomes_nota:
+      - "null"
+      - "COM_PREPARACAO"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Fila operacional"
+    canonico: "fila, da mais antiga para a mais nova, com haMais"
+    literais:
+      - "fila"
+      - "haMais"
+    nomes:
+      - "fila"
+      - "haMais"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Acção seguinte"
+    canonico: "accao ∈ {confirmar_pagamento, esperar_segunda_pessoa, esperar_verificacao, resolver_falta, comecar, conferir, dar_por_pronta, entregar}"
+    literais:
+      - "accao"
+      - "confirmar_pagamento"
+      - "esperar_segunda_pessoa"
+      - "esperar_verificacao"
+      - "resolver_falta"
+      - "comecar"
+      - "conferir"
+      - "dar_por_pronta"
+      - "entregar"
+    nomes:
+      - "accao"
+      - "confirmar_pagamento"
+      - "esperar_segunda_pessoa"
+      - "esperar_verificacao"
+      - "resolver_falta"
+      - "comecar"
+      - "conferir"
+      - "dar_por_pronta"
+      - "entregar"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Um colega tem a conversa"
+    canonico: "comUmColega"
+    literais:
+      - "comUmColega"
+    nomes:
+      - "comUmColega"
+    nomes_nota:
+      - "platform.estado_da_venda"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Página do dia"
+    canonico: "GET /painel/dia"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Página do pagamento"
+    canonico: "GET e POST /painel/encomendas/:id/pagamento"
+    literais:
+      - "GET"
+    nomes:
+      - "GET"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Confirmar no painel"
+    canonico: "POST /internal/painel/confirmar-pagamento, do AGR"
+    literais: []
+    nomes: []
+    nomes_nota:
+      - "agr_painel_token"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Desfecho da confirmação"
+    canonico: "outcome ∈ {decidido, nao_encontrado, ja_pago, fechado}"
+    literais:
+      - "outcome"
+      - "decidido"
+      - "nao_encontrado"
+      - "ja_pago"
+      - "fechado"
+    nomes:
+      - "outcome"
+      - "decidido"
+      - "nao_encontrado"
+      - "ja_pago"
+      - "fechado"
+    nomes_nota:
+      - "painel_por_ligar"
+      - "decidido"
+      - "decisao"
+      - "motivo"
+      - "estado"
+    variantes_literais: []
+  - seccao: "3.126"
+    conceito: "Chave de uma confirmação no painel"
+    canonico: "manual_confirmations.canal_msg_id = painel.pagamento.{uuid}"
+    literais:
+      - "manual_confirmations.canal_msg_id"
+      - "painel.pagamento.{uuid}"
+    nomes:
+      - "manual_confirmations.canal_msg_id"
+      - "painel.pagamento"
+      - "uuid"
+    nomes_nota: []
+    variantes_literais: []
 
 tabelas:
   - nome: "contacts"
@@ -36306,6 +36477,28 @@ dominios:
       - "noite"
     seccao: "3.124"
     conceito: "Novo dia escolhido"
+    so_no_registo: false
+  - coluna: "accao"
+    valores:
+      - "confirmar_pagamento"
+      - "esperar_segunda_pessoa"
+      - "esperar_verificacao"
+      - "resolver_falta"
+      - "comecar"
+      - "conferir"
+      - "dar_por_pronta"
+      - "entregar"
+    seccao: "3.126"
+    conceito: "Acção seguinte"
+    so_no_registo: false
+  - coluna: "outcome"
+    valores:
+      - "decidido"
+      - "nao_encontrado"
+      - "ja_pago"
+      - "fechado"
+    seccao: "3.126"
+    conceito: "Desfecho da confirmação"
     so_no_registo: false
 
 variantes:

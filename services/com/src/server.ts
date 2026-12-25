@@ -83,6 +83,7 @@ import { revisaoLigada } from "./meios/prazos.ts";
 import { cancelamentoLigado, operacoesDoCancelamento } from "./cancelamento/index.ts";
 import { operacoesDaPreparacao, preparacaoLigada } from "./preparacao/index.ts";
 import { BANDEIRA_DA_ENTREGA, operacoesDaSaida, saidaLigada } from "./saida/index.ts";
+import { BANDEIRA_DO_PAINEL_DO_DIA, operacoesDoDia } from "./dia/index.ts";
 import { REF_SEGREDO_DE_INTENTS, lerSegredo } from "./orders/index.ts";
 import { leitorPelaIdentidade, type PoolDaIdentidade } from "./orders/contacto_identidade.ts";
 import type { LeitorDeContactos } from "./orders/contacto.ts";
@@ -451,6 +452,12 @@ const cancelamento = cancelamentoLigado(process.env)
   ? operacoesDoCancelamento(transaccaoDeTenant, bandeirasDoAmbiente())
   : undefined;
 
+/** O painel do dia (KAM-410), só com a flag. */
+const dia =
+  process.env[BANDEIRA_DO_PAINEL_DO_DIA]?.trim() === "1"
+    ? operacoesDoDia(transaccaoDeTenant, preparacaoLigada(process.env))
+    : undefined;
+
 /** A ficha dos produtos (KAM-388), só com a flag. */
 const fichas =
   process.env[BANDEIRA_DA_FICHA_DO_PRODUTO]?.trim() === "1"
@@ -466,7 +473,7 @@ const listenPort = port(DEFAULT_PORT);
 
 const servidor = serve(
   {
-    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, fichas, log }).fetch,
+    fetch: createApp(log, { operacoes, credencial, definicoes, zonas, pontos, devolucoes, carrinhos, clientes, moradas, preparacao, saida, cancelamento, dia, fichas, log }).fetch,
     hostname,
     port: listenPort,
   },

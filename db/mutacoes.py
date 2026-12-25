@@ -457,6 +457,9 @@ CANCELAR_NO_AGR = "services/agr/src/kamba_agr/verticais/vendedor/cancelar_encome
 REV_RETIDOS = _revisao_por_glob("*_pagamentos_retidos.py")
 PREPARACAO = "services/com/src/preparacao"
 PREPARACAO_NO_AGR = "services/agr/src/kamba_agr/tls/preparacao.py"
+#: KAM-410: o painel do dia, e o pagamento confirmado no painel.
+DIA_NO_COM = "services/com/src/dia"
+PAGAMENTO_NO_PAINEL = "services/agr/src/kamba_agr/tls/pagamento_no_painel.py"
 #: KAM-475: os avisos ao cliente que ficam por dar.
 GUARDADOS_NO_AGR = "services/agr/src/kamba_agr/eventos/guardados.py"
 CONSUMO_NO_AGR = "services/agr/src/kamba_agr/eventos/consumo.py"
@@ -10391,6 +10394,43 @@ export const MOVER_MORADAS =""",
      "    if ha_pedido and decisao is None and encomenda.estado not in CAIDAS:\n",
      "    if ha_pedido and encomenda.estado not in CAIDAS:\n",
      "tests_agr"),
+    # ------------------------------ KAM-410 (painel do dia)
+    #
+    # `test_o_dia_comeca_a_meia_noite_de_luanda`.
+    ("painel do dia: o dia comeca a meia-noite de UTC", f"{DIA_NO_COM}/index.ts",
+     "const DESVIO_DE_LUANDA_MS = 3_600_000;",
+     "const DESVIO_DE_LUANDA_MS = 0;",
+     "tests_entrada"),
+    # `test_se_nao_cabem_todas_ficam_de_fora_as_prontas`.
+    ("painel do dia: a fila corta as que estao por fazer", f"{DIA_NO_COM}/consultas.ts",
+     "     ORDER BY por_ultimo, o.criado_at, o.id\n",
+     "     ORDER BY o.criado_at, o.id\n",
+     "tests_entrada"),
+    # `test_a_recusa_fecha_a_ronda_e_a_declaracao_nova_abre_outra`.
+    ("painel do dia: espera pela segunda pessoa de uma ronda fechada", f"{DIA_NO_COM}/consultas.ts",
+     "r.fase = 'declaracao_cliente' OR ",
+     "",
+     "tests_entrada"),
+    # `test_retido_por_um_limite_espera_pela_kamba_e_em_dinheiro_pelo_dono`.
+    ("painel do dia: em dinheiro o retido fica a espera da KAMBA", f"{DIA_NO_COM}/consultas.ts",
+     "OR (m.decisao = 'retem' AND c.metodo <> 'cod')",
+     "OR m.decisao = 'retem'",
+     "tests_entrada"),
+    # `test_a_mesma_chave_outra_vez_diz_o_mesmo_e_nao_confirma_duas_vezes`.
+    ("pagamento no painel: um pedido repetido nao encontra o que decidiu", PAGAMENTO_NO_PAINEL,
+     "        if feita is not None:\n",
+     "        if feita is None and dono is None:\n",
+     AGR),
+    # `test_so_confirma_o_pedido_do_numero`.
+    ("pagamento no painel: confirma-se outro pedido", PAGAMENTO_NO_PAINEL,
+     "next((p for p in pendentes if p.numero_publico == numero), None)",
+     "next(iter(pendentes), None)",
+     AGR_UNIT),
+    # `test_sem_credencial_ou_com_a_flag_desligada_nada_corre`.
+    ("pagamento no painel: responde sem credencial", PAGAMENTO_NO_PAINEL,
+     "        if not _autenticado_ou_fechado(pedido, credencial):\n            return _nao_autorizado()\n",
+     "",
+     AGR_UNIT),
     # ------------------------------ KAM-388 (ficha do produto)
     #
     # Um preco, um telefone ou um endereco no texto que o cliente le: `test_ficha_do_produto_schema`.
@@ -12161,6 +12201,8 @@ MODULOS_DO_AGR_UNIT = (
     "test_avisos_do_cancelamento",
     # KAM-406: idem, para as mutacoes `preparacao:` do AGR.
     "test_preparacao_da_encomenda",
+    # KAM-410: idem, para as mutacoes `pagamento no painel:` do AGR.
+    "test_pagamento_no_painel",
     # KAM-475: idem, para as mutacoes `avisos guardados:` do AGR.
     "test_avisos_ao_dono",
     "test_avisos_guardados",

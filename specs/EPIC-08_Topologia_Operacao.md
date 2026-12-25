@@ -5031,6 +5031,7 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `COM_RESERVA_NA_CRIACAO` | Bandeira do KAM-279, que `prod` não liga | — |
 | `com` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, que `prod` não liga | — |
 | `com` | `COM_PREPARACAO` | Bandeira do KAM-406, que `prod` não liga | — |
+| `com` | `COM_PAINEL_DO_DIA` | Bandeira do KAM-410, que `prod` não liga | — |
 | `com` | `COM_MEIOS_DE_PAGAMENTO` | Lista do KAM-400, vazia em `prod` | — |
 | `com` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, que `prod` não liga; a do `agr` é a `KAMBA_SEGUNDA_PESSOA`, e ligam-se as duas | — |
 | `com` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, que `prod` não liga | — |
@@ -5048,6 +5049,8 @@ O que os dezasseis serviços leem (eram treze até ao KAM-428, que trouxe o `wor
 | `com` | `KAMBA_SECRET_KEK_CONTACT_DEK` | Obrigatória só com a `KAMBA_COM_IDENTITY_DB_URL`, que é opcional (KAM-206) | — |
 | `onboarding-web` | `COM_REEMBOLSOS_DO_DONO` | Bandeira do KAM-404, a mesma do `com`: liga-se nos dois | — |
 | `onboarding-web` | `COM_PREPARACAO` | Bandeira do KAM-406, a mesma do `com` e do `com-pagamentos`: liga-se nos três | — |
+| `onboarding-web` | `COM_PAINEL_DO_DIA` | Bandeira do KAM-410, a mesma do `com`: liga-se nos dois | — |
+| `onboarding-web` | `KAMBA_CONFIRMAR_NO_PAINEL` | Interruptor do KAM-410, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `KAMBA_AVISOS_AO_DONO` | Interruptor do KAM-434, que `prod` não liga; o mesmo do `agr`: liga-se nos dois | — |
 | `onboarding-web` | `COM_SEGUNDA_PESSOA` | Bandeira do KAM-433, a mesma do `com`: a página que regista a segunda pessoa | — |
 | `onboarding-web` | `COM_STOCK_DO_DONO` | Bandeira do KAM-390, a mesma do `com`: liga-se nos dois | — |

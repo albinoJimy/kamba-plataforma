@@ -31,7 +31,7 @@ import {
   saidaLigada,
   TEXTOS_DAS_RECUSAS_DA_ENTREGA,
 } from "./saida.ts";
-import { AVISO_POR_DAR, cabecalhos, diaEmLuanda, escapar, horaEmLuanda, kz, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { AVISO_POR_DAR, cabecalhos, diaEmLuanda, escapar, horaEmLuanda, kz, moldura, paginaNaoEncontrada, paginaSemSessao, valorPorVer } from "./pagina.ts";
 
 export interface LinhaAPreparar {
   readonly sku: string;
@@ -188,29 +188,34 @@ export const GUIAO_DA_PREPARACAO = [
 const SAIDA = '<div class="saida" role="status"></div>';
 
 /** Um instante UTC como o dono o lê: `24/12/2026 às 15:30`. */
-function quando(iso: string): string {
+export function quando(iso: string): string {
   return `${diaEmLuanda(iso).split("-").reverse().join("/")} às ${horaEmLuanda(iso)}`;
 }
 
 const linhasEmTexto = (linhas: readonly LinhaAPreparar[]): string => linhas.map((l) => `${l.qty} × ${l.nome}`).join(", ");
 
-function botaoDoPasso(para: string, texto: string, confirmar = ""): string {
+export function botaoDoPasso(para: string, texto: string, confirmar = ""): string {
   const pergunta = confirmar === "" ? "" : ` data-confirmar="${escapar(confirmar)}"`;
   return `<button type="submit" name="para" value="${para}"${pergunta}>${escapar(texto)}</button>`;
 }
+
+export const BOTAO_DA_PRONTA = botaoDoPasso("pronta", "Está pronta", `A encomenda está mesmo pronta? Não se volta atrás. ${QUANDO_SE_AVISA}`);
+
+/** O formulário que o `GUIAO_DA_PREPARACAO` manda. A versão é a da preparação, e a de uma por começar é a zero. */
+export const formularioDoPasso = (orderId: string, version: number, botoes: readonly string[]): string =>
+  `<form class="accao" data-accao="passo" data-encomenda="${escapar(orderId)}" data-versao="${version}">${botoes.join(" ")}${SAIDA}</form>`;
 
 /** Os botões do passo seguinte. «Pronta» só se oferece quando o COM a aceita. */
 function passos(e: EncomendaAPreparar, conferencia: boolean): string {
   const estado = e.preparacao?.estado;
   if (!e.prepara || estado === "pronta" || e.falta !== null) return "";
-  const pronta = botaoDoPasso("pronta", "Está pronta", `A encomenda está mesmo pronta? Não se volta atrás. ${QUANDO_SE_AVISA}`);
   const botoes =
     estado === undefined
       ? [botaoDoPasso("em_preparacao", "Começar a preparar")]
       : estado === "em_preparacao"
-        ? [botaoDoPasso("em_conferencia", "Passar à conferência"), ...(conferencia ? [] : [pronta])]
-        : [pronta];
-  return `<form class="accao" data-accao="passo" data-encomenda="${escapar(e.orderId)}" data-versao="${e.preparacao?.version ?? 0}">${botoes.join(" ")}${SAIDA}</form>`;
+        ? [botaoDoPasso("em_conferencia", "Passar à conferência"), ...(conferencia ? [] : [BOTAO_DA_PRONTA])]
+        : [BOTAO_DA_PRONTA];
+  return formularioDoPasso(e.orderId, e.preparacao?.version ?? 0, botoes);
 }
 
 /** O formulário do artigo em falta, com uma linha por `sku`. */
@@ -234,7 +239,8 @@ function blocoDaFalta(e: EncomendaAPreparar): string {
   if (falta === null) return "";
   const resolvida = `<form class="accao" data-accao="resolvida" data-falta="${escapar(falta.id)}">
 <button type="submit" data-confirmar="Já falou com o cliente, ou encontrou o artigo? A KAMBÁ não o avisa disto. A preparação continua com a encomenda inteira.">Já está resolvido</button>${SAIDA}</form>`;
-  const valor = falta.valorMinor > 0n ? ` (${escapar(kz(falta.valorMinor))})` : "";
+  // Por pagar, o valor não se diz: ver o `valorPorVer`.
+  const valor = falta.valorMinor > 0n && !valorPorVer(e.estado) ? ` (${escapar(kz(falta.valorMinor))})` : "";
   const artigos = `${escapar(linhasEmTexto(falta.linhas))}${valor}`;
   const descontar = e.devolvidoMinor > 0n ? ` Já devolveu ${kz(e.devolvidoMinor)} desta encomenda: desconte-os.` : "";
   if (!falta.pedeReembolso) {

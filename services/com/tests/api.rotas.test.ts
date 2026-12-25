@@ -27,6 +27,7 @@ import type { OperacoesDasZonas } from "../src/entregas/index.ts";
 import type { OperacoesDasMoradas } from "../src/moradas/index.ts";
 import type { OperacoesDosPontos } from "../src/levantamento/index.ts";
 import type { OperacoesDoCancelamento } from "../src/cancelamento/index.ts";
+import type { OperacoesDoDia } from "../src/dia/index.ts";
 import type { OperacoesDaPreparacao } from "../src/preparacao/index.ts";
 import type { OperacoesDaSaida } from "../src/saida/index.ts";
 import { erro } from "../src/port/index.ts";
@@ -105,6 +106,7 @@ const ROTAS_ESPERADAS: readonly (readonly [string, string, Record<string, unknow
   ["/internal/preparations", "preparacao.listar", {}],
   ["/internal/report-missing-item", "preparacao.registarFalta", { order_id: UUID, linhas: [{ sku: "s", qty: 1 }] }],
   ["/internal/resolve-missing-item", "preparacao.fecharFalta", { falta_id: UUID }],
+  ["/internal/day-board", "dia.ler", {}],
   ["/internal/save-delivery-address", "moradas.guardar", { contact_id: UUID, zona_id: UUID }],
   ["/internal/order-address", "moradaDaEncomenda", { order_id: UUID }],
   ["/internal/product-details", "fichas.ler", { sku: "s" }],
@@ -145,6 +147,7 @@ function montar() {
     preparacao: duplo("preparacao.") as OperacoesDaPreparacao,
     saida: duplo("saida.") as OperacoesDaSaida,
     cancelamento: duplo("cancelamento.") as OperacoesDoCancelamento,
+    dia: duplo("dia.") as OperacoesDoDia,
     moradas: duplo("moradas.") as OperacoesDasMoradas,
     fichas: duplo("fichas.") as OperacoesDaFicha,
   };
