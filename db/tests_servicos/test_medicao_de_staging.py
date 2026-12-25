@@ -61,7 +61,7 @@ class TestMedicaoDeStaging(ComLembretes):
             self.volta()
         return condicao()
 
-    def medir(self, telefone: bool = False) -> None:
+    def medir(self, telefone: bool | str = False) -> None:
         cliente = types.SimpleNamespace(contacto=self.contacto, consentir=lambda _t: None)
         espaco = {
             "json": json, "base64": base64, "time": time, "ESPACO": "e", "ESPEC": {"lancador": []}, "TENANT": self.tenant,
@@ -117,6 +117,23 @@ class TestMedicaoDeStaging(ComLembretes):
         self._escreveu(factories.contacto(self.semente, self.tenant))
         with self.assertRaises(Falhou):
             self.medir(telefone=True)
+        self.assertReposta()
+
+    def test_no_telefone_com_o_contacto_dito_as_outras_pessoas_nao_contam(self) -> None:
+        self._escreveu(self.contacto)
+        self._escreveu(factories.contacto(self.semente, self.tenant))
+        self.medir(telefone=self.contacto)
+        self.assertTrue(self.passos["entregue no telefone, uma vez"])
+        self.assertReposta()
+
+    def test_o_contacto_dito_tem_de_ter_escrito_e_nao_pode_ser_o_dono(self) -> None:
+        self._escreveu(factories.contacto(self.semente, self.tenant))
+        with self.assertRaises(Falhou):
+            self.medir(telefone=self.contacto)
+        self._escreveu(self.contacto)
+        self.semente.execute("UPDATE platform.contacts SET papel = 'dono' WHERE contact_id = %s", (self.contacto,))
+        with self.assertRaises(Falhou):
+            self.medir(telefone=self.contacto)
         self.assertReposta()
 
     def test_se_falhar_a_meio_repoe_na_mesma(self) -> None:
