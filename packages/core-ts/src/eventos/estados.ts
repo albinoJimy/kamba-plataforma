@@ -46,7 +46,7 @@ export type EstadoDaEncomenda = (typeof ESTADOS_DA_ENCOMENDA)[number];
  */
 export const TRANSICOES: Readonly<Record<EstadoDaEncomenda, readonly EstadoDaEncomenda[]>> = {
   criada: ['aguarda_pagamento'],
-  aguarda_pagamento: ['paga', 'pendente_confirmacao', 'expirada'],
+  aguarda_pagamento: ['paga', 'pendente_confirmacao', 'expirada', 'cancelada'],
   pendente_confirmacao: ['paga', 'aguarda_pagamento'],
   paga: ['em_entrega', 'entregue', 'reembolso_pendente'],
   expirada: ['aguarda_pagamento', 'cancelada', 'paga'],

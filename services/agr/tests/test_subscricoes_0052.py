@@ -65,6 +65,10 @@ SUFIXO_DOS_GUARDADOS = "_avisos_guardados.py"
 SUFIXO_DOS_AVISOS_AO_DONO = "_avisos_ao_dono.py"
 #: E a do pagamento que nao se concluiu (KAM-403).
 SUFIXO_DOS_INCOMPLETOS = "_pagamentos_incompletos.py"
+#: E a do cancelamento, que sobe o `order.exception` a `v4` (KAM-399).
+SUFIXO_DO_CANCELAMENTO_DA_ENCOMENDA = "_cancelamento_da_encomenda.py"
+#: E a da saida e da entrega (KAM-408).
+SUFIXO_DA_ENTREGA = "_saida_e_entrega.py"
 
 
 def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
@@ -77,6 +81,8 @@ def linhas_da_referencia() -> list[tuple[str, str, str, str, str]]:
         SUFIXO_DOS_GUARDADOS,
         SUFIXO_DOS_AVISOS_AO_DONO,
         SUFIXO_DOS_INCOMPLETOS,
+        SUFIXO_DO_CANCELAMENTO_DA_ENCOMENDA,
+        SUFIXO_DA_ENTREGA,
     ):
         [ficheiro] = sorted((RAIZ / "db" / "migrations" / "versions").glob(f"*{sufixo}"))
         arvore = ast.parse(ficheiro.read_text(encoding="utf-8"))
@@ -182,7 +188,7 @@ def linhas_do_chr() -> list[tuple[str, str, str, str, str]]:
 
 
 class TestRevisaoDaReferencia(unittest.TestCase):
-    """As revisoes do KAM-284, do KAM-343, do KAM-406 e do KAM-403: sete linhas do `agr_vendedor`; as quatro do KAM-475 e a do KAM-434. Nenhuma da `0052`."""
+    """As revisoes do KAM-284, do KAM-343, do KAM-406 e do KAM-403: sete linhas do `agr_vendedor`; as quatro do KAM-475 e a do KAM-434; a do KAM-408. Nenhuma da `0052`."""
 
     def test_sao_as_duas_do_vendedor_e_a_de_pagamento_exige_ordem(self) -> None:
         self.assertEqual(
@@ -194,7 +200,8 @@ class TestRevisaoDaReferencia(unittest.TestCase):
                 ("agr_vendedor", "conversation.notice_held", "1", "transacao", "false"),
                 ("agr_vendedor", "order.cancelled", "1", "transacao", "false"),
                 ("agr_vendedor", "order.created", "1", "transacao", "false"),
-                ("agr_vendedor", "order.exception", "3", "transacao", "false"),
+                ("agr_vendedor", "order.delivery_changed", "1", "transacao", "false"),
+                ("agr_vendedor", "order.exception", "4", "transacao", "false"),
                 ("agr_vendedor", "order.paid", "1", "transacao", "false"),
                 ("agr_vendedor", "order.preparation_changed", "1", "transacao", "false"),
                 ("agr_vendedor", "payment.not_completed", "1", "transacao", "true"),

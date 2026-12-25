@@ -31,5 +31,8 @@ export const REF_RECIBO: SecretRef = "sms_recibo_segredo";
 /** A chave do HMAC do destino. Ver `destino.ts`. */
 export const REF_PEPPER: SecretRef = "pepper_sms_destino";
 
+/** Os únicos números a que se manda um SMS a sério fora de `prod` (KAM-483). Ver `escolha.ts`. */
+export const REF_DESTINOS: SecretRef = "sms_destinos_autorizados";
+
 /** Todas as referências deste módulo, para quem monta a lista de obrigatórios. */
-export const REFERENCIAS = [REF_CREDENCIAL, REF_RECIBO, REF_PEPPER] as const;
+export const REFERENCIAS = [REF_CREDENCIAL, REF_RECIBO, REF_PEPPER, REF_DESTINOS] as const;

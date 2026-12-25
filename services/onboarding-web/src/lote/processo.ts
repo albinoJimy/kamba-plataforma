@@ -97,6 +97,8 @@
  * (`kek_telefone_do_caso`) só a recebem o `onboarding-web` e o consumidor `dono`
  * (decisão do fundador de 2026-11-20), e o lote corre como `kamba_batch`. O duplo `FakeSmsProvider` não entra aqui — um
  * aviso «enviado» para lado nenhum resolvia o efeito e o dono nunca sabia.
+ * O SMS do KAM-483 também sai daqui e não muda isto: o número é o que o dono deu para esse fim, com
+ * a chave dele, e em produção não há envio.
  * O `AvisoSemVia` levanta `AvisoSemDestinoError`: a fase e o screening aplicam-se
  * (vêm antes), o efeito fica por reaplicar, e o ciclo di-lo em cada volta.
  */
@@ -204,7 +206,15 @@ import {
 } from "@kamba/core-ts/trust";
 import { ListaDeEspera, ListaSql, MetricasDaLista, type AvisoDaLista } from "@kamba/core-ts/capacidade";
 import { gatesDoGuiaNaBase } from "@kamba/core-ts/guia";
+import {
+  avisosPorSmsLigados,
+  cifraDoContacto,
+  MetricasDoSms,
+  voltaDoSmsAoDono,
+  type OpcoesDaVolta,
+} from "@kamba/core-ts/avisos";
 import { projectarRestricao, type ConjuntoDoLote } from "@kamba/core-ts/qualidade";
+import { anelDoPepper as anelDoPepperDoSms, fornecedorDeSms } from "@kamba/core-ts/sms";
 import { MaquinaDeModos, prazoDaPausaLigado, voltaDaInactividade, voltaDasPassagens } from "@kamba/core-ts/modos";
 import { filaDoGuia } from "@kamba/core-ts/revisao";
 import { Hono } from "hono";
@@ -1213,6 +1223,57 @@ export async function voltaDasPassagensDoLote(
   }
 }
 
+/**
+ * O que a volta do SMS ao dono precisa (KAM-483), ou `null` com ela desligada.
+ *
+ * **Em `prod` não há envio**: o fornecedor está contratado, e ligá-lo lá é ordem do fundador. Ligar a
+ * flag lá não manda nada, e o registo di-lo. O falso não entra em `prod`, porque um SMS «enviado» para
+ * lado nenhum dava o dono como avisado. O mesmo sem as chaves: o resto do lote corre.
+ */
+export async function smsAoDono(o: {
+  readonly lote: ConjuntoDoLote;
+  readonly app: ConjuntoDoLote;
+  readonly ambiente: "dev" | "staging" | "prod";
+  readonly env: Ambiente;
+  readonly metricas: MetricasDoSms;
+  readonly log: Pick<Logger, "error">;
+}): Promise<OpcoesDaVolta | null> {
+  if (!avisosPorSmsLigados(o.env)) return null;
+  const desligado = (motivo: string): null => {
+    o.log.error({ outcome: motivo, error_code: motivo });
+    return null;
+  };
+  if (o.ambiente === "prod") return desligado("sms_ao_dono_sem_fornecedor");
+  const cofre = new EnvSecretProvider({ ambiente: o.ambiente, env: o.env as NodeJS.ProcessEnv });
+  let chaves: Pick<OpcoesDaVolta, "cifra" | "pepper">;
+  try {
+    const cifra = cifraDoContacto(cofre);
+    await cifra.conferir();
+    const [pepper] = await anelDoPepperDoSms(cofre);
+    chaves = { cifra, pepper };
+  } catch {
+    return desligado("sms_ao_dono_sem_chave");
+  }
+  const alerta = (motivo: string): void => o.log.error({ outcome: motivo, error_code: motivo });
+  try {
+    const sms = await fornecedorDeSms({ ambiente: o.ambiente, env: o.env, cofre, pepper: chaves.pepper, alerta });
+    return { lote: o.lote, app: o.app, sms, ...chaves, metricas: o.metricas };
+  } catch {
+    return desligado("sms_ao_dono_sem_fornecedor");
+  }
+}
+
+/** Uma volta do SMS ao dono, e a sua linha de registo: em números, nunca pela loja. */
+export async function voltaDoSms(opcoes: OpcoesDaVolta, log: Pick<Logger, "info" | "error">): Promise<void> {
+  try {
+    const r = await voltaDoSmsAoDono(opcoes);
+    if (r.falhas > 0) log.error({ outcome: "sms_ao_dono_com_falhas", error_code: "sms_falhou" });
+    else if (r.enviados > 0) log.info({ outcome: "sms_ao_dono_enviado" });
+  } catch {
+    log.error({ outcome: "sms_ao_dono_falhou", error_code: "sms_ao_dono_falhou" });
+  }
+}
+
 /** A linha de registo de uma volta da activação (KAM-202): o que falhou, pelo passo. */
 /** Uma volta do guia: os abandonados contam-se, e cada passo que falhou diz-se pelo nome. */
 export function registarVoltaDoGuia(log: Pick<Logger, "info" | "warn" | "error">, r: ResultadoDoCicloDoGuia): void {
@@ -1258,6 +1319,7 @@ export function criarApp(
   metricasDoTrust: MetricasDoTrust = new MetricasDoTrust(),
   metricasDaConfianca: MetricasDaConfianca = new MetricasDaConfianca(),
   metricasDoOffboarding: MetricasDoOffboarding = new MetricasDoOffboarding(),
+  metricasDoSms: MetricasDoSms = new MetricasDoSms(),
 ): Hono {
   const app = new Hono();
   app.onError((_erro, c) => c.json({ error: "internal" }, 500));
@@ -1268,6 +1330,7 @@ export function criarApp(
         metricasDoTrust.exposicao() +
         metricasDaConfianca.exposicao() +
         metricasDoOffboarding.exposicao() +
+        metricasDoSms.exposicao() +
         METRICAS.exposicao() +
         // KAM-433: o pagamento retido mais antigo.
         RETIDOS.exposicao() +
@@ -1386,6 +1449,8 @@ export async function arrancar(o: {
   readonly guia?: { readonly origem: string; readonly credencial: string };
   /** O interruptor do KAM-208. Por omissão, `desligada`. */
   readonly correlacao?: EstadoDaCorrelacao;
+  /** Os SMS ao dono (KAM-483), que o `lote.ts` conta. */
+  readonly metricasDoSms?: MetricasDoSms;
 }): Promise<Arranque> {
   if (o.guia !== undefined && o.guia.credencial.trim() === "") throw new CredencialDoGuiaEmFaltaError();
   await verificarPapeis(o.lote, o.app);
@@ -1418,6 +1483,7 @@ export async function arrancar(o: {
       processo.metricasDoTrust,
       processo.metricasDaConfianca,
       processo.metricasDoOffboarding,
+      o.metricasDoSms,
     ),
   };
 }

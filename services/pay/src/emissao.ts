@@ -236,8 +236,8 @@ export async function emitirReferencia(
   }
   // Sem cobrança, só uma encomenda `criada` se cobra (KAM-289): uma cancelada
   // pelo COM por prazo, ou num estado a que já não chega referência, não. Com
-  // cobrança `iniciada` retoma-se sempre — a barreira garante que o COM não
-  // cancelou uma encomenda que já tinha cobrança.
+  // cobrança `iniciada` retoma-se sempre, mesmo que o cliente já a tenha cancelado
+  // (KAM-399): só uma `emitida` se anula, e o `order.cancelled` repete-se até lá.
   if (lido.cobranca === undefined && !_podeCobrar(String(lido.encomenda.estado), recomeco)) {
     return { tipo: "recusada", motivo: "encomenda_fechada" };
   }

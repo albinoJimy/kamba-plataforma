@@ -48,15 +48,6 @@ class TestMedicaoDoNumerario(MedicaoNaBase):
             "SELECT numero_publico FROM platform.orders_mirror WHERE tenant_id = %s ORDER BY criado_at DESC LIMIT 1", (self.tenant,))
         return self.cursor.fetchone()[0]
 
-    def passar(self, de: str, para: str, e_mais: str = "") -> None:
-        """O que o COM faz ao evento do PAY: a encomenda e o registo dela, na mesma transaccao."""
-        self.cursor.execute(
-            "DO $$ DECLARE v platform.orders_mirror; BEGIN "
-            f"UPDATE platform.orders_mirror SET estado = '{para}', version = version + 1 "
-            f" WHERE id = '{self.encomenda['orderId']}' RETURNING * INTO v; "
-            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind) "
-            f" VALUES (v.tenant_id, v.id, '{de}', '{para}', v.version, 'ensaio', 'sistema'); {e_mais} END $$")
-
     def sql(self, texto: str) -> list[list[str]]:
         if "q:passa-o-prazo" in texto:
             self.cursor.execute(texto)

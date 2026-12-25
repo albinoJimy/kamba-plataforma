@@ -304,5 +304,7 @@ subprocessadores:
       `packages/core-ts/src/sms/fornecedor.ts` (KAM-116) declaram cada um o seu
       fornecedor com `pendente` por omissao e recusam arrancar em `prod` sem
       `apd_ref` — a alternativa que o criterio 8 de cada um escreve, porque este
-      inventario nao existia. Agora existe, e continua `pendente`: o que falta e
-      a escolha e a autorizacao, nao a superficie.
+      inventario nao existia. Agora existe, e continua `pendente`: o fundador
+      contratou a Kassala, da SudoMakes, para SMS a 2026-12-25 (KAM-483), que so
+      corre em `staging` e para numeros autorizados. Falta saber onde guarda os
+      dados, a autorizacao, e a escolha para o correio.

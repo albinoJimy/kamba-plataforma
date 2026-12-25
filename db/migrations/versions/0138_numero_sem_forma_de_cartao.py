@@ -29,7 +29,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0138"
-down_revision = "0131"
+down_revision = "0134"
 branch_labels = None
 depends_on = None
 # So muda o corpo da omissao de uma coluna: a versao anterior aceita os numeros novos.

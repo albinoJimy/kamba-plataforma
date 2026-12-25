@@ -12,11 +12,12 @@ from pathlib import Path
 from kamba_yaml import YamlSubsetError
 
 from . import (
-    aplicar, atendimento, avisos_ao_dono, avisos_guardados, cancelar, carrinho, carrinho_guardado, consulta, conversa,
+    aplicar, atendimento, avisos_ao_dono, avisos_guardados, avisos_por_sms, cancelar,
+    cancelar_encomenda, carrinho, carrinho_guardado, consulta, conversa,
     dados_do_cliente, definicoes, dias_marcados, entrega_ao_domicilio, entregas, escolhas, estado_da_venda,
     expirados_juntos, ficha, fonte, gerar, incompletos, instalacao, jobs, jornada, lembretes, levantamento, lint,
-    lote, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
-    segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
+    lote, menu, numerario, pagamento, passagem_falhada, pontos_na_conversa, preparacao, reembolsos, reserva_cli, revisao,
+    saida_e_entrega, segunda_pessoa, stock, textos_da_compra, valores, yaml_estrito,
 )
 from .ambiente import AMBIENTES
 
@@ -59,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
     lembretes.argumentos(m)
     x = comandos.add_parser("cancelar", help="o cancelar e o tirar ou manter em staging, no no: medicao, nao gate (KAM-460)")
     jornada.argumentos(x)
+    c = comandos.add_parser("cancelar-encomenda", help="o cliente cancela uma encomenda e a loja decide a paga em staging, no no: medicao, nao gate (KAM-399)")
+    jornada.argumentos(c)
+    c = comandos.add_parser("saida-e-entrega", help="a encomenda que sai, falha e se entrega em staging, no no: medicao, nao gate (KAM-408)")
+    jornada.argumentos(c)
     p = comandos.add_parser("levantamento", help="os pontos de levantamento em staging, no no: medicao, nao gate (KAM-397)")
     jornada.argumentos(p)
     p = comandos.add_parser("pontos-na-conversa", help="o ponto na conversa do cliente em staging, no no: medicao, nao gate (KAM-397)")
@@ -67,6 +72,8 @@ def main(argv: list[str] | None = None) -> int:
     jornada.argumentos(d)
     f = comandos.add_parser("ficha", help="os botoes do artigo e a ficha dele em staging, no no: medicao, nao gate (KAM-388)")
     jornada.argumentos(f)
+    m = comandos.add_parser("menu", help="o menu de entrada e a retoma do que ficou a meio em staging, no no: medicao, nao gate (KAM-383)")
+    jornada.argumentos(m)
     r = comandos.add_parser("reembolsos", help="as devolucoes e o extracto em staging, no no: medicao, nao gate (KAM-404)")
     jornada.argumentos(r)
     m = comandos.add_parser("pagamento", help="escolher e mudar o meio de pagamento em staging, no no: medicao, nao gate (KAM-400)")
@@ -96,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     w = comandos.add_parser("estado-da-venda", help="em que ponto esta a venda depois de cada turno em staging, no no: medicao, nao gate (KAM-416)")
     jornada.argumentos(w)
     w = comandos.add_parser("avisos-ao-dono", help="a encomenda nova dita ao dono em staging, no no: medicao, nao gate (KAM-434)")
+    jornada.argumentos(w)
+    w = comandos.add_parser("avisos-por-sms", help="o SMS ao dono, com o fornecedor falso, em staging, no no: medicao, nao gate (KAM-483)")
     jornada.argumentos(w)
     v = comandos.add_parser("reserva", help="de quem e staging: ver, tomar, renovar, libertar, urgente (KAM-468)")
     reserva_cli.argumentos(v)
@@ -146,6 +155,10 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return instalacao.comando(raiz, opcoes)
         if opcoes.comando == "cancelar":
             return cancelar.comando(raiz, opcoes)
+        if opcoes.comando == "cancelar-encomenda":
+            return cancelar_encomenda.comando(raiz, opcoes)
+        if opcoes.comando == "saida-e-entrega":
+            return saida_e_entrega.comando(raiz, opcoes)
         if opcoes.comando == "passagem-falhada":
             return passagem_falhada.comando(raiz, opcoes)
         if opcoes.comando == "entregas":
@@ -156,6 +169,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return pontos_na_conversa.comando(raiz, opcoes)
         if opcoes.comando == "ficha":
             return ficha.comando(raiz, opcoes)
+        if opcoes.comando == "menu":
+            return menu.comando(raiz, opcoes)
         if opcoes.comando == "dias-marcados":
             return dias_marcados.comando(raiz, opcoes)
         if opcoes.comando == "reembolsos":
@@ -190,6 +205,8 @@ def _correr(raiz: Path, opcoes: argparse.Namespace) -> int:
             return estado_da_venda.comando(raiz, opcoes)
         if opcoes.comando == "avisos-ao-dono":
             return avisos_ao_dono.comando(raiz, opcoes)
+        if opcoes.comando == "avisos-por-sms":
+            return avisos_por_sms.comando(raiz, opcoes)
         if opcoes.comando == "gerar":
             mudados = [f for a in AMBIENTES for f in gerar.gerar(raiz, escrever=not opcoes.verificar, amb=a)]
             for ficheiro in mudados:

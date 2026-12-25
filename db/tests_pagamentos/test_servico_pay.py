@@ -245,6 +245,24 @@ class TestWorker(ComServicoPay):
                         None, "provider", None, "rps:1", "{}", None),
         )
 
+    def test_a_cobranca_diz_se_foi_a_encomenda_que_se_cancelou(self) -> None:
+        """KAM-399: so entao o pagamento de uma cobranca anulada segue para o COM, que o devolve."""
+        self.facto(self.cobranca, "cobranca_cancelada", "sistema", "informativo")
+        self.assertEqual(self.correr(POR_REFERENCIA, self.conta, "100000010")[0][5:], ["cancelada", False])
+        self.confirmar(self.app, self.tenant)
+        self.semente.execute(
+            "WITH e AS (UPDATE platform.orders_mirror SET estado = 'cancelada', version = version + 1 "
+            "            WHERE id = %s RETURNING tenant_id, id, version) "
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind, actor_id) "
+            "SELECT tenant_id, id, 'criada', 'cancelada', version, 'cliente_desiste', 'agente', 'a-1' FROM e",
+            (self.encomenda,),
+        )
+        self.assertEqual(self.correr(POR_REFERENCIA, self.conta, "100000010")[0][5:], ["cancelada", True])
+        self.facto(self.cobranca, "pagamento_recebido", "hmac", "informativo", "rps:77")
+        (feito,) = self.facto(self.cobranca, "pagamento_duplicado", "hmac", "informativo", "rps:77")
+        self.assertEqual(feito[3], "cancelada")
+        self.assertEqual(self.envelopes("payment.confirmed"), [[PRODUTOR]])
+
     def test_a_referencia_e_por_conta(self) -> None:
         outra = self.criar_conta(self.tenant, provider=PROVIDER)  # fica fora dos estados que cobram
         self.assertEqual(self.correr(POR_REFERENCIA, outra, "100000010"), [])
@@ -460,6 +478,48 @@ class TestExpiracaoDaContaManual(ComServicoPay):
             (declaracao,),
         )
         self.assertEqual(self.vencidas(), set(self.por_metodo.values()))
+
+    def test_com_o_estafeta_a_caminho_o_pay_nao_expira_e_depois_da_falha_sim(self) -> None:
+        """KAM-408: pelo papel do servico, que nao le a entrega. O gatilho dela corre na escrita dele."""
+        cobranca = self.por_metodo["cod"]
+        self.semente.execute("SELECT order_id FROM platform.payment_charges WHERE id = %s", (cobranca,))
+        (encomenda,) = self.semente.fetchone()
+        self.semente.execute("UPDATE platform.orders_mirror SET meio_pagamento = 'numerario_entrega', entrega_modo = 'entrega' "
+                             "WHERE id = %s", (encomenda,))
+        # Nada disto fica: o recuo da 0134 (entrega), da 0120 e da 0114 recusa-se com estas linhas, e ha ensaios que recuam.
+        self.addCleanup(self.semente.execute, "UPDATE platform.orders_mirror SET meio_pagamento = NULL WHERE id = %s", (encomenda,))
+        for tabela in ("order_preparations", "order_delivery_log", "order_deliveries"):
+            self.addCleanup(self.semente.execute, f"DELETE FROM platform.{tabela} WHERE order_id = %s", (encomenda,))
+        # Numa so instrucao: a base exige o registo da transicao na mesma transaccao.
+        self.semente.execute(
+            "WITH o AS (UPDATE platform.orders_mirror SET estado = 'aguarda_pagamento', version = version + 1, "
+            "  expira_at = now() + interval '1 day' WHERE id = %s RETURNING tenant_id, id, version) "
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, causa, actor_kind, actor_id, version) "
+            "SELECT tenant_id, id, 'criada', 'aguarda_pagamento', 'ensaio', 'ops', 'ops-1', version FROM o", (encomenda,))
+        self.semente.execute("INSERT INTO platform.order_preparations (tenant_id, order_id, prazo_at, causa, actor_kind, actor_id) "
+                             "VALUES (%s, %s, now(), 'loja', 'dono', 'dono-1')", (self.tenant, encomenda))
+        self.semente.execute("UPDATE platform.order_preparations SET estado = 'pronta', version = 2 WHERE order_id = %s", (encomenda,))
+        self.semente.execute("INSERT INTO platform.order_deliveries (tenant_id, order_id, estado, prazo_at, actor_kind, actor_id) "
+                             "VALUES (%s, %s, 'em_transito', now(), 'dono', 'dono-1')", (self.tenant, encomenda))
+        expirar = lambda: self.correr(  # noqa: E731
+            APPEND, cobranca, "cobranca_expirada", self.manual, VALOR, "sistema", True, "informativo", None, "sistema",
+            None, None, "{}", None)
+        self.assertEqual(self.vencidas(), {self.por_metodo["manual"]})
+        # A volta do servico leu-a antes de ela sair: a escrita recusa-se na mesma.
+        self.app.execute("SAVEPOINT a_caminho")
+        with self.assertRaisesRegex(Exception, "payment_charges_entrega_em_curso_ck"):
+            expirar()
+        self.app.execute("ROLLBACK TO SAVEPOINT a_caminho")
+        self.semente.execute("UPDATE platform.order_deliveries SET estado = 'falhada', motivo_falha = 'outro', version = 2 "
+                             "WHERE order_id = %s", (encomenda,))
+        self.assertNotIn(cobranca, self.vencidas(), "espera tres dias por um dia novo")
+        self.semente.execute("ALTER TABLE platform.order_deliveries DISABLE TRIGGER order_deliveries_guardada")
+        try:
+            self.semente.execute("UPDATE platform.order_deliveries SET mudada_at = now() - interval '4 days' WHERE order_id = %s", (encomenda,))
+        finally:
+            self.semente.execute("ALTER TABLE platform.order_deliveries ENABLE ALWAYS TRIGGER order_deliveries_guardada")
+        self.assertIn(cobranca, self.vencidas())
+        self.assertEqual(expirar()[0][3], "expirada")
 
     def test_a_declarada_sem_resposta_volta_e_ainda_tem_um_dia(self) -> None:
         """KAM-403: volta a por pagar uma vez, e a fase que isso grava adia a expiracao."""

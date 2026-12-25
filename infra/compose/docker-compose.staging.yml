@@ -747,15 +747,24 @@ services:
       # KAM-403: a loja recusa um pagamento ou recebe uma parte, e o cliente tenta outra vez. A
       # mesma flag no `pay`, e so com a do numerario. Ligada so em staging, para medir.
       KAMBA_PAGAMENTOS_INCOMPLETOS: ligada
+      # KAM-407: o aviso de pago leva o comprovativo, e a consulta volta a mostra-lo. So no `agr`: o
+      # `com` da-o sempre. Ligada so em staging, para medir; os textos sao proposta.
+      KAMBA_COMPROVATIVO_DA_VENDA: ligada
       # KAM-398: o resumo com as condicoes, o «Alterar» e o «Refazer pedido». Ligada so em staging,
       # para medir; os textos sao proposta. A mesma flag no `com`, que e quem da o prazo.
       KAMBA_REVISAO_DA_ENCOMENDA: ligada
       # KAM-433: a segunda pessoa confirma acima do limiar, e o aviso a ela. A do `com` e a
       # `COM_SEGUNDA_PESSOA`. Ligada so em staging, para medir; os textos sao proposta.
       KAMBA_SEGUNDA_PESSOA: ligada
+      # KAM-410: confirmar um pagamento no painel. A mesma flag no `onboarding-web`, que tem a pagina.
+      # Ligada so em staging; os textos sao proposta.
+      KAMBA_CONFIRMAR_NO_PAINEL: ligada
       # KAM-416: guardar em que ponto esta a venda no fim de cada turno. Ligada so em staging, para
       # medir. O cliente nao ve diferenca nenhuma: quem a le e o painel e a retoma, que ainda nao existem.
       KAMBA_ESTADO_DA_VENDA: ligada
+      # KAM-383: um «ola» oferece o pedido por pagar ou o carrinho, e senao o menu das cinco opcoes. Ligada
+      # so em staging, para medir; os textos sao proposta. Conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
+      KAMBA_MENU_DE_ENTRADA: ligada
       # KAM-388: «Comprar», «Ver detalhes» e «Outro produto», e a ficha que o Catalogo AI extrai.
       # Ligada so em staging, para medir; os textos sao proposta. Conta com a `COM_FICHA_DO_PRODUTO`.
       KAMBA_FICHA_DO_PRODUTO: ligada
@@ -1059,6 +1068,15 @@ services:
       # KAM-406: a preparacao das encomendas. A mesma flag no `onboarding-web` (a pagina) e
       # no `com-pagamentos` (o pagamento que a comeca).
       COM_PREPARACAO: "1"
+      # KAM-399: o cliente cancela uma encomenda. A mesma flag no `onboarding-web`, onde a loja
+      # responde ao pedido de uma ja paga. O `agr` segue o que o `com` lhe diz.
+      COM_CANCELAMENTO: "1"
+      # KAM-408: a loja diz o que saiu, o que chegou e o que falhou. A mesma flag no `onboarding-web`
+      # (a pagina) e no `com-pagamentos` (o dinheiro que se confirma depois). Pede a `COM_PREPARACAO`,
+      # e a `COM_DELIVERY_ENABLED` para o que sai para entrega.
+      COM_SAIDA_E_ENTREGA: "1"
+      # KAM-410: o painel do dia. A mesma flag no `onboarding-web`.
+      COM_PAINEL_DO_DIA: "1"
       # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       # KAM-398: o prazo para pagar por loja e por meio. A mesma flag no `agr` e no `onboarding-web`.
@@ -1190,6 +1208,8 @@ services:
       COM_PAGAMENTOS_MODO: pagamentos
       # KAM-406: o pagamento comeca a preparacao. A mesma flag do `com`.
       COM_PREPARACAO: "1"
+      # KAM-408: uma encomenda paga ja com a entrega em curso acompanha-a. A mesma flag do `com`.
+      COM_SAIDA_E_ENTREGA: "1"
       KAMBA_COM_PAGAMENTOS_CONSUMER: com_pagamentos
       KAMBA_QUEUE_URL: redis://:${KAMBA_SECRET_QUEUE_PASSWORD:?o cofre entrega a credencial da fila}@queue:6379
       KAMBA_COM_DB_URL: ${KAMBA_COM_DB_URL:?o deploy passa a cadeia de ligacao do kamba_app}
@@ -1292,10 +1312,21 @@ services:
       COM_REEMBOLSOS_DO_DONO: "1"
       # KAM-406: a pagina da preparacao das encomendas; a mesma flag do `com`.
       COM_PREPARACAO: "1"
+      # KAM-399: os pedidos de cancelamento por responder; a mesma flag do `com`.
+      COM_CANCELAMENTO: "1"
+      # KAM-408: a saida e a entrega, na pagina da preparacao; a mesma flag do `com`.
+      COM_SAIDA_E_ENTREGA: "1"
+      # KAM-410: a pagina do dia; a mesma flag do `com`. E a do pagamento; a mesma do `agr`.
+      COM_PAINEL_DO_DIA: "1"
+      KAMBA_CONFIRMAR_NO_PAINEL: ligada
       # KAM-434: os avisos ao dono por receber, na pagina das encomendas; a mesma flag do `agr`.
       KAMBA_AVISOS_AO_DONO: ligada
       # KAM-433: a pagina da segunda pessoa; a mesma flag do `com`.
       COM_SEGUNDA_PESSOA: "1"
+      # KAM-483: a pagina do numero para SMS; a mesma flag e a mesma chave do `onboarding-lote`.
+      KAMBA_AVISOS_POR_SMS: ligada
+      KAMBA_SECRET_KEK_CONTACTO_DONO: ${KAMBA_SECRET_KEK_CONTACTO_DONO:-}
+      KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR:-}
       # KAM-393: as definicoes do carrinho guardado e do lembrete; as mesmas flags do `com`.
       KAMBA_CARRINHO_GUARDADO: ligada
       KAMBA_LEMBRETE_DO_CARRINHO: ligada
@@ -1316,6 +1347,11 @@ services:
       KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR: ${KAMBA_SECRET_SEGREDO_ONBOARDING_ASSINATURA_ANTERIOR:-}
       KAMBA_SECRET_PEPPER_SMS_DESTINO: ${KAMBA_SECRET_PEPPER_SMS_DESTINO:?o cofre entrega o pepper do destino do SMS}
       KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR: ${KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR:-}
+      # KAM-483: a Kassala. So manda um SMS a serio aos numeros da lista; sem a chave ou sem a lista, o falso.
+      KAMBA_SMS_PROVIDER: kassala
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
+      KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
       # KAM-223: a conversa do dono com o Assistente. **Opcional**, como a troca:
       # so monta com o painel, com esta cadeia (`kamba_app`) e com o AGR, e entao
       # a credencial do painel passa a obrigatoria no arranque.
@@ -1414,6 +1450,18 @@ services:
       KAMBA_PAUSA_COM_PRAZO: ligada
       # KAM-433: o dono e a segunda pessoa passam a confirmar pagamentos; a mesma flag do painel.
       COM_SEGUNDA_PESSOA: "1"
+      # KAM-483: o SMS ao dono. Sem uma das duas chaves fica desligado, e o
+      # registo di-lo; o resto do lote corre.
+      KAMBA_AVISOS_POR_SMS: ligada
+      KAMBA_SECRET_KEK_CONTACTO_DONO: ${KAMBA_SECRET_KEK_CONTACTO_DONO:-}
+      KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR: ${KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR:-}
+      KAMBA_SECRET_PEPPER_SMS_DESTINO: ${KAMBA_SECRET_PEPPER_SMS_DESTINO:-}
+      KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR: ${KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR:-}
+      # KAM-483: a Kassala. So manda um SMS a serio aos numeros da lista; sem a chave ou sem a lista, o falso.
+      KAMBA_SMS_PROVIDER: kassala
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL:-}
+      KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR: ${KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR:-}
+      KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS: ${KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS:-}
       # `kamba_batch` (a fila atravessa tenants, e as varreduras de T&S) e
       # `kamba_app` (a decisao humana de screening, dentro do `comTenant` do
       # tenant do caso, e o consumidor de T&S, KAM-200).

@@ -354,6 +354,15 @@ diferencas:
     credor: KAM-403
   - eixo: variavel
     nomes:
+      - "agr:KAMBA_COMPROVATIVO_DA_VENDA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-407: o comprovativo da venda no aviso de pago e na consulta. Falta medir em `staging`, aprovar
+      os textos, o parecer sobre a ressalva e a ordem do fundador para produção.
+    credor: KAM-407
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_REVISAO_DA_ENCOMENDA"
       - "com:KAMBA_REVISAO_DA_ENCOMENDA"
       - "onboarding-web:KAMBA_REVISAO_DA_ENCOMENDA"
@@ -384,6 +393,15 @@ diferencas:
       KAM-416: cada turno guarda em que ponto está a venda. O cliente não vê diferença. Falta medir em
       `staging` e a ordem do fundador para produção.
     credor: KAM-416
+  - eixo: variavel
+    nomes:
+      - "agr:KAMBA_MENU_DE_ENTRADA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-383: o menu de entrada e a retoma do que ficou a meio. Falta medir em `staging`, aprovar os
+      textos e a ordem do fundador para produção. Conta com a `KAMBA_PAGAMENTOS_INCOMPLETOS`.
+    credor: KAM-383
   - eixo: variavel
     nomes:
       - "agr:KAMBA_FICHA_DO_PRODUTO"
@@ -418,6 +436,41 @@ diferencas:
     credor: KAM-406
   - eixo: variavel
     nomes:
+      - "com:COM_CANCELAMENTO"
+      - "onboarding-web:COM_CANCELAMENTO"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-399: o cliente cancela uma encomenda, e a loja responde ao pedido de uma já paga. Pede a
+      `KAMBA_AVISOS_AO_DONO`, que é como a loja sabe logo. Falta medir em `staging`, aprovar os textos e a
+      ordem do fundador para produção.
+    credor: KAM-399
+  - eixo: variavel
+    nomes:
+      - "com:COM_SAIDA_E_ENTREGA"
+      - "com-pagamentos:COM_SAIDA_E_ENTREGA"
+      - "onboarding-web:COM_SAIDA_E_ENTREGA"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-408: a loja diz o que saiu, o que chegou e o que falhou, e o cliente escolhe outro dia. Pede a
+      `COM_PREPARACAO`, e a `COM_DELIVERY_ENABLED` para o que sai para entrega. Falta medir em `staging`,
+      aprovar os textos ao cliente e a ordem do fundador para produção.
+    credor: KAM-408
+  - eixo: variavel
+    nomes:
+      - "com:COM_PAINEL_DO_DIA"
+      - "onboarding-web:COM_PAINEL_DO_DIA"
+      - "agr:KAMBA_CONFIRMAR_NO_PAINEL"
+      - "onboarding-web:KAMBA_CONFIRMAR_NO_PAINEL"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-410: o painel do dia e a confirmação de um pagamento no painel. É dinheiro: falta aprovar os
+      textos e a ordem do fundador para produção.
+    credor: KAM-410
+  - eixo: variavel
+    nomes:
       - "agr:KAMBA_AVISOS_AO_DONO"
       - "onboarding-web:KAMBA_AVISOS_AO_DONO"
     difere: só em staging
@@ -426,6 +479,30 @@ diferencas:
       KAM-434: a encomenda nova, o pagamento e o stock baixo ditos ao dono. Falta medir em `staging`,
       aprovar os textos e a ordem do fundador para produção.
     credor: KAM-434
+  - eixo: variavel
+    nomes:
+      - "onboarding-web:KAMBA_AVISOS_POR_SMS"
+      - "onboarding-web:KAMBA_SECRET_KEK_CONTACTO_DONO"
+      - "onboarding-web:KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR"
+      - "onboarding-lote:KAMBA_AVISOS_POR_SMS"
+      - "onboarding-lote:KAMBA_SECRET_KEK_CONTACTO_DONO"
+      - "onboarding-lote:KAMBA_SECRET_KEK_CONTACTO_DONO_ANTERIOR"
+      - "onboarding-lote:KAMBA_SECRET_PEPPER_SMS_DESTINO"
+      - "onboarding-lote:KAMBA_SECRET_PEPPER_SMS_DESTINO_ANTERIOR"
+      - "onboarding-web:KAMBA_SMS_PROVIDER"
+      - "onboarding-web:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
+      - "onboarding-web:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR"
+      - "onboarding-web:KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+      - "onboarding-lote:KAMBA_SMS_PROVIDER"
+      - "onboarding-lote:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL"
+      - "onboarding-lote:KAMBA_SECRET_SMS_AGREGADOR_CREDENCIAL_ANTERIOR"
+      - "onboarding-lote:KAMBA_SECRET_SMS_DESTINOS_AUTORIZADOS"
+    difere: só em staging
+    estado: em_falta
+    razao: >-
+      KAM-483: o SMS ao dono quando o WhatsApp não deixa entregar. Em `staging` a Kassala só manda aos
+      números autorizados. Falta medir, a autorização do subprocessador, aprovar o texto e a ordem para produção.
+    credor: KAM-483
   - eixo: variavel
     nomes:
       - "com:COM_PONTOS_DE_LEVANTAMENTO"

@@ -37,6 +37,7 @@ from ..handoff.portas import HandoffIndisponivel
 from ..handoff.servico import TIMEOUT_DO_HND_S, Transporte, _transporte_httpx
 from ..pagamento_por_concluir import TEXTO_DE_QUEM_JA_PAGOU, PagamentoPorConcluir
 from ..saida import PREFIXO_DE_REFAZER, titulo_do_botao
+from ..tls.saida_da_encomenda import FALHADA, TEXTOS_DA_ENTREGA_FEITA, TIPO_DA_ENTREGA
 from ..tls.preparacao import COLEGA, PRONTA, TEXTOS_DA_PREPARACAO, TIPO_DA_FALTA, TIPO_DA_PREPARACAO
 from . import handlers
 from .encomenda import LeituraDaEncomenda
@@ -192,7 +193,7 @@ SQL_MENSAGEM_POR_RESPONDER: Final = f"""
 #: proprio texto (a referencia, a preparacao e a falta releem-se em `handlers`). Um tipo que nao
 #: esteja aqui sai como foi guardado.
 AINDA_E_VERDADE: Final[Mapping[str, tuple[str, ...]]] = {
-    "order.paid": ("paga", "em_entrega", "entrega_falhada"),
+    "order.paid": ("paga", "em_entrega", "entrega_falhada", "entregue"),
     "order.expired": ("expirada",),
     "order.cancelled": ("cancelada",),
     # A recusa da referencia: enquanto ninguem pagou, o cliente continua a precisar de o saber.
@@ -367,6 +368,11 @@ def sem_conversa(bd: Any, *, consumidor: str, envelope: Envelope, contact_id: st
 TIPOS_DE_PAGO: Final = ("order.paid", "payment.confirmed", "payment.manual_confirmed")
 
 
+#: O aviso que leva o comprovativo da venda (KAM-407).
+TIPO_DO_COMPROVATIVO: Final = "order.paid"
+ASSUNTO_DO_COMPROVATIVO: Final = "comprovativo"
+
+
 def _ficam_por_dar(tipo: str) -> list[str]:
     """Os tipos que este aviso **nao** torna escusados, no mesmo pedido.
 
@@ -376,7 +382,11 @@ def _ficam_por_dar(tipo: str) -> list[str]:
     """
     if tipo in ("order.cancelled", "order.expired"):
         return [TIPO_DA_FALTA]
-    ficam = [TIPO_DA_FALTA]
+    if tipo == TIPO_DA_ENTREGA:
+        # KAM-408. Ja saiu: a preparacao acabou. O que o pagamento diz continua por dizer, e a resposta da
+        # loja a um cancelamento, que vem no tipo da falta, tambem. A falta ja resolvida cala-se ao reler.
+        return [TIPO_DA_FALTA, *TIPOS_DE_PAGO, *handlers.TIPOS_DA_REFERENCIA, *handlers.TIPOS_POR_CONCLUIR]
+    ficam = [TIPO_DA_FALTA, TIPO_DA_ENTREGA]
     if tipo != TIPO_DA_PREPARACAO:
         ficam.append(TIPO_DA_PREPARACAO)
     if tipo not in TIPOS_DE_PAGO and not handlers.e_de_referencia(tipo):
@@ -438,10 +448,17 @@ def mensagem_por_responder(cursor: Any, *, tenant_id: str, conversation_id: str)
     return linha is not None and bool(linha[0])
 
 
+def _e_do_cancelamento(aviso: Aviso) -> bool:
+    """A resposta da loja a um cancelamento (KAM-399) viaja no mesmo tipo da falta."""
+    return aviso.envelope is not None and aviso.envelope.payload.get("excepcao") in handlers.TEXTOS_DA_DECISAO
+
+
 def _peso(aviso: Aviso) -> int:
     """A pergunta que prende o pedido primeiro, depois o que o cliente tem de ir fazer."""
+    if aviso.tipo == TIPO_DA_ENTREGA:
+        return 2 if aviso.envelope is not None and aviso.envelope.payload.get("entrega") == FALHADA else 0
     if aviso.tipo == TIPO_DA_FALTA:
-        return 2
+        return 0 if _e_do_cancelamento(aviso) else 2
     passo = None if aviso.envelope is None else aviso.envelope.payload.get("preparacao")
     return 1 if aviso.tipo == TIPO_DA_PREPARACAO and passo == PRONTA else 0
 
@@ -463,6 +480,9 @@ def _reler(aviso: Aviso, encomenda: LeituraDaEncomenda | None, accoes_de: Accoes
     if aviso.envelope is None:
         return MOTIVO_SEM_ARQUIVO
     estados = AINDA_E_VERDADE.get(aviso.tipo)
+    if aviso.tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
+        # KAM-407: o COM so o da enquanto a venda vale, e entregue continua a valer.
+        estados = None
     if encomenda is not None and estados is not None and encomenda.estado not in estados:
         return MOTIVO_JA_NAO_E
     accoes = accoes_de(aviso.envelope, encomenda)
@@ -471,9 +491,17 @@ def _reler(aviso: Aviso, encomenda: LeituraDaEncomenda | None, accoes_de: Accoes
     return accoes
 
 
-def _assunto(tipo: str) -> str:
+def _assunto(aviso: Aviso, encomenda: LeituraDaEncomenda | None = None) -> str:
+    tipo = aviso.tipo
+    if _e_do_cancelamento(aviso):
+        return "cancelamento"  # nem cala o «pronto», nem se cala por ele
+    if tipo == TIPO_DO_COMPROVATIVO and encomenda is not None and encomenda.comprovativo is not None:
+        # KAM-407: um «pronto para levantar» diz que o pedido avancou, e nao o que se pagou.
+        return ASSUNTO_DO_COMPROVATIVO
     if handlers.e_de_referencia(tipo):
         return "referencia"
+    if tipo == TIPO_DA_ENTREGA:
+        return "entrega"
     return "por_concluir" if tipo in handlers.TIPOS_POR_CONCLUIR else "pedido"
 
 
@@ -559,7 +587,7 @@ def _envio_do_pedido(
     #: outro aviso os leva.
     escolhidos: set[str] = set()
     for aviso in grupo:
-        assunto = _assunto(aviso.tipo)
+        assunto = _assunto(aviso, encomenda)
         if assunto in escolhidos:
             calados.append((aviso, MOTIVO_SUBSTITUIDO))
             continue
@@ -571,7 +599,9 @@ def _envio_do_pedido(
             calados.append((aviso, MOTIVO_COM_O_COLEGA))
         else:
             numero, pagamento = (None, None) if encomenda is None else (encomenda.numero_publico, encomenda.pagamento)
-            envios.append(Envio(aviso, relido, numero_publico=numero, pagamento=pagamento))
+            # O comprovativo sai primeiro: depois do «pronto», lia-se fora de ordem, e o `saiu` dele calava-o.
+            onde = 0 if assunto == ASSUNTO_DO_COMPROVATIVO else len(envios)
+            envios.insert(onde, Envio(aviso, relido, numero_publico=numero, pagamento=pagamento))
             escolhidos.add(assunto)
     return envios, calados
 
@@ -612,7 +642,10 @@ def _texto_da_nota(aviso: Aviso, accoes: handlers.AccoesDoEvento, encomenda: Lei
         # Os numeros so vao na mensagem ao cliente.
         linhas.append(NOTA_DA_REFERENCIA)
     elif accoes.passagem is not None:
-        linhas.append(accoes.passagem.mensagem.removesuffix(TEXTOS_DA_PREPARACAO["falta_colega"]).rstrip())
+        mensagem = accoes.passagem.mensagem
+        for fim_da_passagem in (TEXTOS_DA_PREPARACAO["falta_colega"], TEXTOS_DA_ENTREGA_FEITA["passa_ao_colega"]):
+            mensagem = mensagem.removesuffix(fim_da_passagem).rstrip()
+        linhas.append(mensagem)
         fim.append(NOTA_SEM_SAIDAS)
     elif accoes.cliente is not None:
         linhas.append(accoes.cliente.texto)

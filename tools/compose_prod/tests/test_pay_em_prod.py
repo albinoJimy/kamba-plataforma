@@ -76,12 +76,16 @@ class TestPayEmProd(unittest.TestCase):
             lint._lista(self.dados.prod, chaves, "command"), ["node", "services/pay/src/server.ts"]
         )
 
-    def test_so_a_sandbox_do_pay_se_declara_so_de_staging(self) -> None:
+    def test_so_a_sandbox_do_pay_e_o_sms_se_declaram_so_de_staging(self) -> None:
         """O `so_em` tira um destino da conta de `prod`: um novo passa por aqui."""
         self.assertNotIn("pay", self.dados.declarados)
+        # KAM-483: o fornecedor de SMS, que em `prod` espera pela ordem do fundador.
+        self.assertNotIn("smsapi.sudomakes.com", self.dados.allowlist)
         ficheiros = [*(RAIZ / "infra/egress").glob("*.yaml"), *(RAIZ / "services").glob("*/egress.yaml")]
-        com = {f.parent.name for f in ficheiros if re.search(r"(?m)^\s+so_em:", f.read_text(encoding="utf-8"))}
-        self.assertEqual(com, {"pay"})
+        com = {f.relative_to(RAIZ).as_posix() for f in ficheiros if re.search(r"(?m)^\s+so_em:", f.read_text(encoding="utf-8"))}
+        self.assertEqual(
+            com, {"services/pay/egress.yaml", "services/onboarding-web/egress.yaml", "infra/egress/onboarding-lote.yaml"}
+        )
 
 
 if __name__ == "__main__":

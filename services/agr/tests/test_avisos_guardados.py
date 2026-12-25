@@ -323,6 +323,15 @@ class TestAVolta(ComGuardados):
             [("calado", "substituido"), ("calado", "substituido"), ("enviado", "conversa_voltou")],
         )
 
+    def test_a_recusa_de_cancelar_nao_apaga_o_pronto(self) -> None:
+        recusa = simples("order.exception", 4, excepcao="cancelamento_recusado", cancelamento_id=str(uuid.uuid4()))
+        self.aviso(recusa, lida())
+        self.aviso(*AVISOS["pronto"])
+        self.passa_a("bot")
+        self.assertEqual(len(self.textos), 2)
+        self.assertEqual({estado for estado, _ in self.linhas}, {"enviado"})
+        self.assertTrue(any(t.startswith(T["pronto_para_levantar"]) for t in self.textos))
+
     def test_dois_pedidos_dao_uma_mensagem_cada(self) -> None:
         outro = str(uuid.uuid4())
 
@@ -397,7 +406,7 @@ class TestAVolta(ComGuardados):
 
     def test_o_que_ja_nao_e_verdade_cala_se_com_o_motivo(self) -> None:
         depois = {
-            "pago": leitura("entregue"),
+            "pago": leitura("reembolsada"),
             "a ser preparado": lida(),
             "pronto": lida("entregue"),
             "artigo em falta": lida(estado="em_preparacao"),

@@ -1,8 +1,9 @@
 """Consultar as encomendas por concluir e retomar o pagamento de uma (KAM-409).
 
 O cliente ve os pedidos dele nesta loja, escolhe um numa lista e recebe os botoes que o estado
-permite. **So accoes que existem**: retomar o pagamento de um pedido por pagar, e escolher o que
-fazer com um artigo em falta (KAM-406). O cancelamento entra com o KAM-399.
+permite. **So accoes que existem**: retomar o pagamento de um pedido por pagar, escolher o que fazer
+com um artigo em falta (KAM-406), e ver o comprovativo de um pago (KAM-407). Cancelar pede-se por
+«cancelar» (`cancelar_encomenda.py`).
 
 Os ids levam o numero publico, e nao o `order_id`: e o que o cliente ja ve. Um numero que volta
 no toque procura-se sempre entre as encomendas **deste contacto nesta loja**; o de outra pessoa
@@ -22,12 +23,28 @@ from ...pagamento_por_concluir import EM_VERIFICACAO, ROTULOS_POR_CONCLUIR, TEXT
 from ...saida import (
     PREFIXO_DA_FALTA,
     PREFIXO_DA_FORMA,
+    PREFIXO_DE_DESISTIR,
     PREFIXO_DE_OUTRO_MEIO,
     PREFIXO_DE_REFAZER,
     PREFIXO_DE_RETOMAR,
+    PREFIXO_DO_COMPROVATIVO,
+    PREFIXO_DO_NOVO_DIA,
     meio_e_referencia,
 )
+from ...tls.comprovativo import ESTADOS_COM_COMPROVATIVO
 from ...tls.erros import NOT_FOUND, VALIDATION_ERROR, Fact
+from ...tls.saida_da_encomenda import (
+    EM_TRANSITO,
+    ENTREGUE,
+    FALHADA,
+    TEXTOS_DA_ENTREGA_FEITA,
+    LeituraDaEntrega,
+    frase_da_falha,
+    linha_do_dia,
+    novo_dia_do_toque,
+    opcoes_do_novo_dia,
+    texto_do_novo_dia,
+)
 from ...tls.levantamento import factos_das_linhas
 from ...tls.preparacao import (
     PRONTA,
@@ -69,6 +86,20 @@ MAXIMO_NA_LISTA: Final = 5
 POR_PAGAR: Final = "aguarda_pagamento"
 
 
+#: A entrega na lista, a frente do pagamento (KAM-408).
+_ROTULO_DA_ENTREGA: Final = {
+    EM_TRANSITO: "A caminho",
+    FALHADA: "Entrega por resolver",
+    ENTREGUE: "Entregue",
+}
+
+
+def frase_da_entrega(entrega: str) -> str | None:
+    """A mesma frase aprovada do estado, para uma encomenda que saiu por pagar."""
+    do_estado = {EM_TRANSITO: "em_entrega", FALHADA: "entrega_falhada", ENTREGUE: "entregue"}
+    return FRASE_DO_ESTADO.get(do_estado.get(entrega, ""))
+
+
 def toque_da_encomenda(estado: Mapping[str, Any]) -> tuple[str, str] | None:
     """`(prefixo, numero publico)` de um toque numa encomenda, ou `None`."""
     tocada = _opcao_do_turno(estado)
@@ -83,18 +114,42 @@ async def ler_abertas(
     if deps.encomendas_abertas is None:
         return None
     try:
+        return await ler_as_abertas(deps, estado)
+    except Exception:  # noqa: BLE001 — sem a leitura, segue a pergunta da referencia
+        return None
+
+
+async def ler_as_abertas(
+    deps: Dependencias, estado: Mapping[str, Any]
+) -> tuple[EncomendaAberta, ...]:
+    """O mesmo que a `ler_abertas`, a quem quer saber porque falhou: levanta."""
+    lidas = await asyncio.to_thread(
+        deps.encomendas_abertas.ler,
+        tenant_id=str(estado["tenant_id"]),
+        contact_id=str(estado["contact_id"]),
+        turn_id=str(estado["turn_id"]),
+    )
+    # Um COM anterior ao filtro ignora-o e devolve tambem as concluidas: um estado sem rotulo
+    # aqui e um que ja fechou.
+    abertas = [e for e in lidas if e.estado in ROTULO_DO_ESTADO]
+    return tuple(sorted(abertas, key=lambda e: (e.estado != POR_PAGAR, prazo_terminado(e))))
+
+
+async def ultima_com_comprovativo(
+    deps: Dependencias, estado: Mapping[str, Any]
+) -> EncomendaAberta | None:
+    """KAM-407: a encomenda paga mais recente do contacto, tambem ja entregue. `None` se nao se leu."""
+    try:
         lidas = await asyncio.to_thread(
             deps.encomendas_abertas.ler,
             tenant_id=str(estado["tenant_id"]),
             contact_id=str(estado["contact_id"]),
             turn_id=str(estado["turn_id"]),
+            com_concluidas=True,
         )
-    except Exception:  # noqa: BLE001 — sem a leitura, segue a pergunta da referencia
+    except Exception:  # noqa: BLE001 — sem a leitura, a conversa pede o numero do pedido
         return None
-    # Um COM anterior ao filtro ignora-o e devolve tambem as concluidas: um estado sem rotulo
-    # aqui e um que ja fechou.
-    abertas = [e for e in lidas if e.estado in ROTULO_DO_ESTADO]
-    return tuple(sorted(abertas, key=lambda e: (e.estado != POR_PAGAR, prazo_terminado(e))))
+    return next((e for e in lidas if e.estado in ESTADOS_COM_COMPROVATIVO), None)
 
 
 def prazo_terminado(encomenda: EncomendaAberta) -> bool:
@@ -109,7 +164,11 @@ def rotulo_da_encomenda(encomenda: EncomendaAberta) -> str:
     rotulo = ROTULO_DO_ESTADO[encomenda.estado]
     if encomenda.estado == POR_PAGAR and encomenda.pagamento is not None:
         rotulo = ROTULOS_POR_CONCLUIR.get(encomenda.pagamento.situacao, rotulo)
-    if encomenda.preparacao is None or not ainda_prepara(encomenda.estado):
+    if not ainda_prepara(encomenda.estado):
+        return rotulo
+    if encomenda.entrega in _ROTULO_DA_ENTREGA:  # KAM-408: saiu por pagar
+        return f"{_ROTULO_DA_ENTREGA[encomenda.entrega]}, {rotulo[0].lower()}{rotulo[1:]}"
+    if encomenda.preparacao is None:
         return rotulo
     passo = "Pronto" if encomenda.preparacao == PRONTA else "Em preparação"
     return f"{passo}, {rotulo[0].lower()}{rotulo[1:]}"
@@ -122,6 +181,11 @@ def frase_do_estado(estado_da_encomenda: str) -> str | None:
     return FRASE_DO_ESTADO.get(estado_da_encomenda)
 
 
+def tem_comprovativo(deps: Dependencias, estado_da_encomenda: str) -> bool:
+    """Se a consulta de um pedido neste estado oferece o comprovativo da venda (KAM-407)."""
+    return deps.comprovativo and estado_da_encomenda in ESTADOS_COM_COMPROVATIVO
+
+
 def _agora(deps: Dependencias) -> datetime.datetime:
     return datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC)
 
@@ -129,17 +193,14 @@ def _agora(deps: Dependencias) -> datetime.datetime:
 async def _preparacao(
     deps: Dependencias, estado: Mapping[str, Any], encomenda: EncomendaAberta
 ) -> tuple[dict[str, Any], tuple[Fact, ...]]:
-    """O que a consulta diz da preparacao, e os *facts* das linhas dela (KAM-406).
+    """O que a consulta diz da preparacao (KAM-406) ou da entrega (KAM-408), e os *facts* das linhas.
 
-    Vazio se nao comecou, se a encomenda ja nao se prepara, ou se a leitura falhou: a consulta
+    Vazio se nao comecou, se a encomenda ja nao se prepara nem saiu, ou se a leitura falhou: a consulta
     responde na mesma com o estado do pagamento.
     """
     nada: tuple[dict[str, Any], tuple[Fact, ...]] = {}, ()
-    if (
-        encomenda.preparacao is None
-        or not ainda_prepara(encomenda.estado)
-        or deps.encomenda_a_pagar is None
-    ):
+    prepara = encomenda.preparacao is not None and ainda_prepara(encomenda.estado)
+    if not (prepara or encomenda.entrega is not None) or deps.encomenda_a_pagar is None:
         return nada
     try:
         lida = await asyncio.to_thread(
@@ -150,8 +211,55 @@ async def _preparacao(
         )
     except Exception:  # noqa: BLE001 — o COM em baixo, ou uma resposta fora da forma
         return nada
-    if lida.preparacao is None or lida.contact_id.lower() != str(estado["contact_id"]).lower():
+    if lida.contact_id.lower() != str(estado["contact_id"]).lower():
         return nada
+    pergunta = "artigo_em_falta"
+    if lida.saida is not None:
+        pergunta = "nova_entrega"
+        frases, linhas, depois, ids = _da_entrega(encomenda, lida.estado, lida.saida)
+    elif lida.preparacao is None or not ainda_prepara(lida.estado):
+        return nada
+    else:
+        frases, linhas, depois, ids = _da_loja(lida)
+    numeros = iter(range(len(linhas)))
+    lido_em = datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC).isoformat()
+    facts = factos_das_linhas(linhas, lambda: f"{encomenda.order_id}:{next(numeros)}", lido_em)
+    return {
+        "frases": frases,
+        "linhas": tuple(f.fact_id for f in facts),
+        "depois": depois,
+        "ids": ids,
+        "pergunta": pergunta,
+    }, facts
+
+
+_Dito = tuple[tuple[str, ...], tuple[str, ...], str | None, tuple[str, ...]]
+
+
+def _da_entrega(encomenda: EncomendaAberta, estado: str, lida: LeituraDaEntrega) -> _Dito:
+    """`(frases, linhas, depois, ids)` da entrega (KAM-408).
+
+    A encomenda paga ja diz «a caminho» pelo estado dela; a que saiu por pagar di-lo aqui.
+    """
+    textos = TEXTOS_DA_ENTREGA_FEITA
+    por_pagar = estado in ("aguarda_pagamento", "pendente_confirmacao")
+    frase = frase_da_entrega(lida.estado) if por_pagar else None
+    if lida.estado == ENTREGUE:
+        # A frase do estado e a da entrega (`_blocos_da_consulta`): «a espera do pagamento» era falso.
+        return (textos["falta_confirmar"],) if estado == POR_PAGAR else (), (), None, ()
+    if lida.estado == EM_TRANSITO:
+        return (() if frase is None else (frase,)), (), None, ()
+    frases = (frase_da_falha(lida.motivo),)
+    if lida.escolha is not None:
+        return (*frases, textos["por_entregar_outra_vez"]), (linha_do_dia(lida.escolha),), textos["para_mudar"], ()
+    if not lida.opcoes:
+        return frases, (), textos["fale_com_o_colega"], ()
+    ids = tuple(o.id for o in opcoes_do_novo_dia(encomenda.numero_publico, lida.opcoes))
+    return frases, (), textos["que_dia"], ids
+
+
+def _da_loja(lida: Any) -> _Dito:
+    """`(frases, linhas, depois, ids)` da preparacao (KAM-406)."""
     falta = lida.preparacao.falta
     if falta is not None and falta.pede_reembolso:
         frases, linhas, depois, ids = (TEXTOS_DA_PREPARACAO["reembolso_pedido"],), (), None, ()
@@ -170,15 +278,7 @@ async def _preparacao(
         pronta = lida.preparacao.estado == PRONTA
         depois = nota_do_numerario(lida.estado, lida.meio_pagamento) if pronta else None
         ids = ()
-    numeros = iter(range(len(linhas)))
-    lido_em = datetime.datetime.fromtimestamp(deps.relogio(), datetime.UTC).isoformat()
-    facts = factos_das_linhas(linhas, lambda: f"{encomenda.order_id}:{next(numeros)}", lido_em)
-    return {
-        "frases": frases,
-        "linhas": tuple(f.fact_id for f in facts),
-        "depois": depois,
-        "ids": ids,
-    }, facts
+    return frases, linhas, depois, ids
 
 
 def _facts(deps: Dependencias, encomendas: Sequence[EncomendaAberta]) -> tuple[Fact, ...]:
@@ -208,14 +308,17 @@ async def uma(
     pagamento = None if terminado or pagou else encomenda.pagamento
     # A espera da loja nao ha como pagar: o texto diz que nao precisa de pagar outra vez.
     na_loja = pagamento is not None and pagamento.situacao == EM_VERIFICACAO
-    por_pagar = encomenda.estado == POR_PAGAR and not pagou and not terminado and not na_loja
-    outro_meio = por_pagar and await ha_outro_meio(deps, estado, encomenda.order_id)
+    # Entregue e por pagar: o dinheiro ja mudou de maos, e falta a loja confirma-lo (KAM-408).
+    entregue = encomenda.entrega == ENTREGUE
+    por_pagar = encomenda.estado == POR_PAGAR and not (pagou or terminado or na_loja or entregue)
+    outro_meio = por_pagar and encomenda.entrega != EM_TRANSITO and await ha_outro_meio(deps, estado, encomenda.order_id)
     por_concluir = por_pagar and pagamento is not None and pagamento.por_tentar(_agora(deps))
     consulta = {
         "encomenda": encomenda.order_id,
         "numero": encomenda.numero_publico,
         "com_total": encomenda.total_minor is not None,
         "por_pagar": por_pagar,
+        "entregue": entregue,
         "prazo_terminado": terminado,
         "muda_de_meio": outro_meio,
         # KAM-403. So com a flag: sem ela a leitura do COM nao traz o pagamento.
@@ -225,6 +328,8 @@ async def uma(
         if por_concluir
         else (),
     }
+    if tem_comprovativo(deps, encomenda.estado):
+        consulta["comprovativo"] = True
     preparacao, da_loja = await _preparacao(deps, estado, encomenda)
     if preparacao:
         consulta["preparacao"] = preparacao
@@ -274,6 +379,14 @@ def payment_resume(deps: Dependencias):
             return await _outro_meio(estado)
         if tocada[0] == PREFIXO_DA_FALTA:
             return await _falta(estado, tocada[1])
+        if tocada[0] == PREFIXO_DO_NOVO_DIA:
+            return await _novo_dia(estado, tocada[1])
+        if tocada[0] == PREFIXO_DE_DESISTIR:
+            from .cancelar_encomenda import desistir  # le a lista deste ficheiro
+
+            return await desistir(deps, estado, f"{tocada[0]}{tocada[1]}", lambda n: _fechada(estado, n))
+        if tocada[0] == PREFIXO_DO_COMPROVATIVO:
+            return await _comprovativo(estado, tocada[1])
         numero = tocada[1]
         abertas = await ler_abertas(deps, estado)
         if abertas is None:
@@ -323,6 +436,59 @@ def payment_resume(deps: Dependencias):
         # Uma falta de outra pessoa responde como uma que ja nao se oferece.
         recusa = "ja_resolvida" if motivo == "falta_ja_resolvida" else "saida_indisponivel"
         return _com_colega(texto_da_escolha(TEXTOS_DA_PREPARACAO[recusa], falta_id, numero))
+
+    async def _comprovativo(estado: dict[str, Any], numero: str) -> dict[str, Any]:
+        """KAM-407: o comprovativo outra vez, de um pedido aberto ou ja fechado deste contacto.
+
+        Procura-se pelo `get_order_status`, que so ve os pedidos do proprio contacto: o de outra
+        pessoa da a mesma frase que um que nao existe.
+        """
+        indisponivel = TEXTOS_DA_CONSULTA["comprovativo_indisponivel"]
+        lido = await _com_retry(
+            lambda: _invocar(deps, estado, "get_order_status", {"order_id": numero})
+        )
+        if not lido.ok:
+            inexistente = _aviso_do_erro(lido) in (NOT_FOUND, VALIDATION_ERROR)
+            return _com_colega(FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO] if inexistente else indisponivel)
+        try:
+            leitura = await asyncio.to_thread(
+                deps.encomenda_a_pagar.ler,
+                tenant_id=str(estado["tenant_id"]),
+                order_id=str(lido.data["order_id"]),
+                event_id=str(estado["turn_id"]),
+            )
+        except Exception:  # noqa: BLE001 — o COM em baixo, ou a porta por ligar
+            return _com_colega(indisponivel)
+        if leitura.contact_id.lower() != str(estado["contact_id"]).lower():
+            return _com_colega(FRASE_DO_AVISO[PEDIDO_NAO_ENCONTRADO])
+        if leitura.estado not in ESTADOS_COM_COMPROVATIVO:  # reembolsou-se depois de o botao sair
+            return _com_colega(frase_do_estado(leitura.estado) or indisponivel)
+        if leitura.comprovativo is None:
+            return _com_colega(indisponivel)
+        return _resposta_estatica(leitura.comprovativo)
+
+    async def _novo_dia(estado: dict[str, Any], valor: str) -> dict[str, Any]:
+        """KAM-408: o dia que o cliente escolheu. Repetir o toque nao muda nada, e so vale o primeiro."""
+        numero, dia, periodo = novo_dia_do_toque(valor)
+        abertas = await ler_abertas(deps, estado)
+        if abertas is None:
+            return _com_colega(TEXTOS_DA_PREPARACAO["por_registar"])
+        encomenda = next((e for e in abertas if e.numero_publico == numero), None)
+        if encomenda is None:
+            return await _fechada(estado, numero)
+        try:
+            resposta = await asyncio.to_thread(
+                deps.encomenda_a_pagar.escolher_dia,
+                tenant_id=str(estado["tenant_id"]),
+                contact_id=str(estado["contact_id"]),
+                order_id=encomenda.order_id,
+                dia=dia,
+                periodo=periodo,
+                turn_id=str(estado["turn_id"]),
+            )
+            return _com_colega(texto_do_novo_dia(resposta, _agora(deps).isoformat()))
+        except Exception:  # noqa: BLE001 — o COM em baixo ou a flag desligada, ou a porta por ligar
+            return _com_colega(TEXTOS_DA_PREPARACAO["por_registar"])
 
     async def _fechada(estado: dict[str, Any], numero: str) -> dict[str, Any]:
         """Um botao antigo de um pedido que ja fechou, ou o numero de outra pessoa."""
@@ -394,12 +560,16 @@ def _com_colega(texto: str) -> dict[str, Any]:
 __all__ = [
     "MAXIMO_NA_LISTA",
     "POR_PAGAR",
+    "frase_da_entrega",
     "frase_do_estado",
     "ler_abertas",
+    "ler_as_abertas",
     "lista",
     "payment_resume",
     "prazo_terminado",
     "rotulo_da_encomenda",
+    "tem_comprovativo",
     "toque_da_encomenda",
+    "ultima_com_comprovativo",
     "uma",
 ]

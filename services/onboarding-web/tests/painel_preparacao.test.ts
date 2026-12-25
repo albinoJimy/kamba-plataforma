@@ -198,7 +198,7 @@ test("cada acção leva ao COM só o que é dela, e o mesmo toque grava uma vez"
     { tipo: "falta", orderId: ORDEM, linhas: [{ sku: "vestido-m", qty: 2 }] },
     { tipo: "resolvida", faltaId: FALTA },
     { tipo: "devolvida", orderId: ORDEM, valorMinor: 250_000n },
-    { tipo: "reembolso", orderId: ORDEM, version: 5 },
+    { tipo: "reembolso", orderId: ORDEM, version: 5, porque: "artigo_em_falta" },
   ].map((x) => [TENANT, DONO, x]));
 });
 
@@ -280,7 +280,7 @@ test("o cliente do COM manda os nomes da API interna e lê o dinheiro como intei
   await com.preparar(TENANT, a, { tipo: "resolvida", faltaId: "f" });
   await com.preparar(TENANT, a, { tipo: "devolvida", orderId: "o", valorMinor: 9n });
   resposta = { tipo: "ok", valor: { orderId: "o", estado: "reembolso_pendente", version: 6 } };
-  assert.deepEqual(await com.preparar(TENANT, a, { tipo: "reembolso", orderId: "o", version: 5 }), { tipo: "ok", valor: { feito: true } });
+  assert.deepEqual(await com.preparar(TENANT, a, { tipo: "reembolso", orderId: "o", version: 5, porque: "artigo_em_falta" }), { tipo: "ok", valor: { feito: true } });
   assert.deepEqual(vistos, [
     ["/internal/preparations", {}],
     ["/internal/transition", { order_id: "o", preparacao: "pronta", expected_version: 2 }],
@@ -291,7 +291,7 @@ test("o cliente do COM manda os nomes da API interna e lê o dinheiro como intei
   ]);
   resposta = { tipo: "erro", erro: "UPSTREAM_DOWN" };
   assert.deepEqual(await com.listarPreparacoes(TENANT, a), resposta);
-  assert.deepEqual(await com.preparar(TENANT, a, { tipo: "reembolso", orderId: "o", version: 5 }), resposta);
+  assert.deepEqual(await com.preparar(TENANT, a, { tipo: "reembolso", orderId: "o", version: 5, porque: "artigo_em_falta" }), resposta);
 });
 
 test("há um texto para cada recusa e um nome para cada estado do COM", async () => {

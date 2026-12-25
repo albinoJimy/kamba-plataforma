@@ -24,7 +24,7 @@ As saidas («Falar com um colega», «Ver mais») contam para os tectos.
 Um id que cria ou aceita dinheiro (`SO_POR_TOQUE`) nunca sai do `resolver`: «confirmar»
 escrito nao confirma, e nem o modelo nem as regras o podem escolher. O «Cancelar» tambem nao
 sai daqui: escrito, tem as regras dele, que sabem se ainda ha o que cancelar. E remover um
-artigo, ou dizer que pedido se pagou, nunca se da ao modelo.
+artigo, dizer que pedido se pagou, ou qual se cancela, nunca se da ao modelo.
 """
 
 from __future__ import annotations
@@ -39,17 +39,24 @@ from .saida import (
     BOTAO_OUTRO_PRODUTO,
     MAXIMO_DE_BOTOES,
     MAXIMO_DO_TITULO,
+    OPCAO_COMPRAR,
+    OPCAO_PROCURAR,
+    OPCAO_VER_O_MENU,
     PREFIXO_DE_COMPRAR,
     PREFIXO_DE_CONFIRMACAO,
     PREFIXO_DA_FALTA,
     PREFIXO_DE_DETALHES,
     PREFIXO_DA_FORMA,
+    PREFIXO_DE_DESISTIR,
     PREFIXO_DE_MAIS,
+    PREFIXO_DE_MANTER_ENCOMENDA,
     PREFIXO_DE_PAGO,
     PREFIXO_DE_REFAZER,
     PREFIXO_DO_ACEITO,
+    PREFIXO_DO_SIM,
     PREFIXO_DO_MEIO,
     PREFIXO_DOS_DADOS,
+    PREFIXO_DO_NOVO_DIA,
     ZONA_MAIS,
     ZONA_OUTRA,
 )
@@ -66,7 +73,8 @@ AGRUPAR: Final = "agrupar"
 MAXIMO_DE_OPCOES: Final = 10
 
 #: Os ids que so um toque escolhe: criam a encomenda, aceitam um preco, trocam a cobranca ou
-#: decidem um artigo em falta (KAM-406). Os dos dados do cliente (KAM-394) tem a leitura escrita
+#: decidem um artigo em falta (KAM-406), cancelam uma encomenda (KAM-399)
+#: ou marcam o novo dia de uma entrega (KAM-408). Os dos dados do cliente (KAM-394) tem a leitura escrita
 #: deles, que corre antes.
 SO_POR_TOQUE: Final = (
     PREFIXO_DE_CONFIRMACAO,
@@ -75,6 +83,9 @@ SO_POR_TOQUE: Final = (
     PREFIXO_DA_FORMA,
     PREFIXO_DOS_DADOS,
     PREFIXO_DA_FALTA,
+    PREFIXO_DO_SIM,
+    PREFIXO_DE_MANTER_ENCOMENDA,
+    PREFIXO_DO_NOVO_DIA,
 )
 #: O «Cancelar», e as opcoes que tiram um artigo do carrinho.
 CANCELAR: Final = "cancelar"
@@ -162,6 +173,10 @@ def traduzir(
     return (linhas, ()) if forma == BOTOES else ((), linhas)
 
 
+#: KAM-383. As opcoes que so o menu de entrada e a retoma levam: dizem que o ecra e um dos dois.
+_DO_MENU: Final = (OPCAO_COMPRAR, OPCAO_VER_O_MENU)
+
+
 @dataclass(frozen=True, slots=True)
 class Aberta:
     """As opcoes da ultima pergunta que o cliente recebeu, como sairam."""
@@ -184,8 +199,12 @@ class Aberta:
     @property
     def para_o_modelo(self) -> tuple[Opcao, ...]:
         """As que o modelo pode escolher. Com menos de duas nao ha o que desempatar."""
+        if any(o.id in _DO_MENU for o in self.opcoes):
+            return ()  # KAM-383: um produto escrito a frente do menu e uma pesquisa, e nao uma opcao
         opcoes = tuple(
-            o for o in self.por_escrito if not o.id.startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO))
+            o
+            for o in self.por_escrito
+            if not o.id.startswith((PREFIXO_DE_RETIRAR, PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))
         )
         return opcoes if len(opcoes) > 1 else ()
 
@@ -225,7 +244,7 @@ _DEPOIS: Final = re.compile(
 _DETERMINANTE: Final = re.compile(
     r"^(?:o|a|os|as|esse|essa|este|esta|aquele|aquela)\s+(?=\S)"
 )
-#: KAM-388: como tambem se pedem os botoes de um artigo. So com o botao a vista.
+#: KAM-388: como tambem se pedem os botoes de um artigo, e as opcoes do menu. So com o botao a vista.
 _TAMBEM_SE_DIZ: Final = {
     PREFIXO_DE_DETALHES: frozenset(
         ("detalhes", "mais detalhes", "ver os detalhes", "ver mais detalhes", "saber mais")
@@ -233,6 +252,10 @@ _TAMBEM_SE_DIZ: Final = {
     BOTAO_OUTRO_PRODUTO: frozenset(
         ("outro", "outra", "outra coisa", "outro artigo", "ver outro", "ver outro produto", "ver outro artigo")
     ),
+    # KAM-383, com o menu a vista.
+    OPCAO_COMPRAR: frozenset(("comprar",)),
+    OPCAO_PROCURAR: frozenset(("procurar", "procurar produto", "procurar produtos")),
+    OPCAO_VER_O_MENU: frozenset(("menu", "o menu")),
 }
 _ORDINAIS: Final = {
     raiz + fim: n
@@ -302,7 +325,7 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
         elegiveis = tuple(o for o in elegiveis if not o.id.startswith(PREFIXO_DE_RETIRAR))
     if not elegiveis or not frase:
         return ()
-    de_pedidos = elegiveis[0].id.startswith((PREFIXO_DE_ENCOMENDA, PREFIXO_DE_PAGO))
+    de_pedidos = elegiveis[0].id.startswith((PREFIXO_DE_ENCOMENDA, PREFIXO_DE_PAGO, PREFIXO_DE_DESISTIR))
     if elegiveis[0].id.startswith(PREFIXO_DE_PAGO) and "?" not in texto:
         frase = _PAGUEI.sub("", frase)
     inteiros = [(o, _limpo(o.rotulo)) for o in elegiveis]
@@ -320,7 +343,7 @@ def resolver(texto: str, aberta: Aberta, *, numero_e_posicao: bool) -> tuple[Opc
             or (o.rotulo.endswith("…") and len(rotulo) >= 8 and dito.startswith(rotulo))
         )
         if iguais:
-            if iguais[0].id.startswith((PREFIXO_DE_COMPRAR, BOTAO_OUTRO_PRODUTO)):
+            if iguais[0].id.startswith((PREFIXO_DE_COMPRAR, BOTAO_OUTRO_PRODUTO, OPCAO_COMPRAR)):
                 return iguais  # KAM-388: «quero comprar», com o botao a vista
             return () if _COMPRAR.search(frase) else iguais
     if REFAZER.match(frase):

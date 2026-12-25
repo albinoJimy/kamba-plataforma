@@ -54,8 +54,11 @@ import type {
   Resolucao,
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
+import type { EncomendaDoDia, LeitorDoDia, PainelDoDia } from "./dia.ts";
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
+import type { DecisaoFeita } from "./cancelamento.ts";
 import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
+import { pedidoDaEntrega } from "./saida.ts";
 import type { GravacaoDeZona, Zona, ZonasDoPainel } from "./zonas.ts";
 
 /** Os três modos de preço (dicionário §3.3, `preco_tipo`). */
@@ -164,6 +167,15 @@ export interface Oferta {
   readonly versao: string;
 }
 
+/** Uma linha da encomenda, com o preço que o cliente aceitou. */
+export interface LinhaDaEncomenda {
+  readonly nome: string;
+  readonly qty: number;
+  readonly precoMinor: bigint | null;
+  /** O preço é o da linha inteira: o dono cotou-a (KAM-123). */
+  readonly cotada: boolean;
+}
+
 /** Uma encomenda, **sem telefone**: o contacto vai por `contactId`. */
 export interface Encomenda {
   readonly orderId: string;
@@ -173,6 +185,8 @@ export interface Encomenda {
   readonly currency: string;
   readonly criadoAt: string;
   readonly contactId: string;
+  /** As linhas (KAM-410). A lista não as mostra. */
+  readonly linhas?: readonly LinhaDaEncomenda[];
   /** O ponto onde o cliente levanta (KAM-397). Ausente sem ponto. */
   readonly levantamentoPonto?: string;
   /** A zona e a taxa da entrega, já dentro do `totalMinor` (KAM-395). Ausente sem entrega. */
@@ -181,6 +195,10 @@ export interface Encomenda {
   readonly contactoAntesDePaga?: true;
   /** Há um aviso desta encomenda que o cliente ainda não recebeu (KAM-475). */
   readonly clientePorAvisar?: true;
+  /** O pedido do cliente para a cancelar, à espera da loja (KAM-399). */
+  readonly cancelamentoPedido?: string;
+  /** O que a loja já devolveu dela, dos artigos que faltaram (KAM-406). Ausente a zero. */
+  readonly devolvidoMinor?: bigint;
 }
 
 /** Se o painel oferece o contacto e a morada. Como a lista, é cópia da regra do COM, e quem decide é ele. */
@@ -318,6 +336,15 @@ function oferta(bruto: Record<string, unknown>): Oferta {
   };
 }
 
+function linha(bruto: Record<string, unknown>): LinhaDaEncomenda {
+  return {
+    nome: String(bruto["nome"]),
+    qty: Number(bruto["qty"]),
+    precoMinor: minor(bruto["precoMinor"]),
+    cotada: bruto["origemPreco"] === "cotacao_dono",
+  };
+}
+
 function encomenda(bruto: Record<string, unknown>): Encomenda {
   const entrega = bruto["entrega"] as Record<string, unknown> | null | undefined;
   return {
@@ -328,12 +355,15 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
     currency: String(bruto["currency"]),
     criadoAt: String(bruto["criadoAt"]),
     contactId: String(bruto["contactId"]),
+    ...(Array.isArray(bruto["linhas"]) ? { linhas: (bruto["linhas"] as Record<string, unknown>[]).map(linha) } : {}),
     ...(bruto["contactoAntesDePaga"] === true ? { contactoAntesDePaga: true as const } : {}),
     ...(typeof bruto["levantamentoPonto"] === "string" ? { levantamentoPonto: bruto["levantamentoPonto"] } : {}),
     ...(typeof entrega === "object" && entrega !== null
       ? { entrega: { zona: String(entrega["zona"]), taxaMinor: minor(entrega["taxaMinor"]) ?? 0n } }
       : {}),
     ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
+    ...(typeof bruto["cancelamentoPedido"] === "string" ? { cancelamentoPedido: bruto["cancelamentoPedido"] } : {}),
+    ...((minor(bruto["devolvidoMinor"]) ?? 0n) > 0n ? { devolvidoMinor: minor(bruto["devolvidoMinor"]) ?? 0n } : {}),
   };
 }
 
@@ -370,9 +400,6 @@ function comValor<T extends { readonly valorMinor: bigint }>(bruto: Record<strin
   return { ...bruto, valorMinor: minor(bruto["valorMinor"]) ?? 0n } as unknown as T;
 }
 
-/** A `causa` da transição, no registo da encomenda: o reembolso nasceu de um artigo em falta. */
-const CAUSA_DO_ARTIGO_EM_FALTA = "artigo_em_falta";
-
 function encomendaAPreparar(bruto: Record<string, unknown>): EncomendaAPreparar {
   const falta = bruto["falta"] as Record<string, unknown> | null;
   return {
@@ -388,6 +415,8 @@ function pedidoDaPreparacao(x: Exclude<Accao, { tipo: "reembolso" }>): readonly 
   switch (x.tipo) {
     case "passo":
       return ["/internal/transition", { order_id: x.orderId, preparacao: x.para, expected_version: x.version }];
+    case "entrega":
+      return ["/internal/transition", pedidoDaEntrega(x)];
     case "falta":
       return ["/internal/report-missing-item", { order_id: x.orderId, linhas: x.linhas }];
     case "resolvida":
@@ -408,7 +437,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * era dizer-lhe que acertou num identificador alheio.
  */
 export class ComercioPorHttp
-  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia
 {
   readonly #base: string;
   readonly #credencial: string;
@@ -604,6 +633,23 @@ export class ComercioPorHttp
     return (await this.#chamar("/internal/import-bank-statement", tenantId, a, corpo)) as Resposta<ResultadoDoExtracto>;
   }
 
+  /** A resposta da loja a um pedido de cancelamento (KAM-399). Ver o `./cancelamento.ts`. */
+  async decidirCancelamento(tenantId: string, a: Actor, pedidoId: string, aceite: boolean): Promise<Resposta<DecisaoFeita>> {
+    return (await this.#chamar("/internal/resolve-cancellation", tenantId, a, {
+      cancelamento_id: pedidoId,
+      aceite,
+    })) as Resposta<DecisaoFeita>;
+  }
+
+  /** O painel do dia (KAM-410). Ver o `./dia.ts`. */
+  async lerODia(tenantId: string, a: Actor): Promise<Resposta<PainelDoDia>> {
+    const r = await this.#chamar("/internal/day-board", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Omit<PainelDoDia, "fila"> & { fila: Record<string, unknown>[] };
+    const fila = v.fila.map((e) => ({ ...e, totalMinor: minor(e["totalMinor"]) ?? 0n }) as unknown as EncomendaDoDia);
+    return { tipo: "ok", valor: { ...v, fila } };
+  }
+
   /** A preparação das encomendas (KAM-406). Ver o `./preparacao.ts`. */
   async listarPreparacoes(tenantId: string, a: Actor): Promise<Resposta<ListaDePreparacoes>> {
     const r = await this.#chamar("/internal/preparations", tenantId, a, {});
@@ -619,7 +665,7 @@ export class ComercioPorHttp
         order_id: x.orderId,
         para: "reembolso_pendente",
         expected_version: x.version,
-        causa: CAUSA_DO_ARTIGO_EM_FALTA,
+        causa: x.porque,
       });
       return r.tipo === "ok" ? { tipo: "ok", valor: { feito: true } } : (r as Resposta<never>);
     }

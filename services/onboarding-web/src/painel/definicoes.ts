@@ -36,7 +36,9 @@ type Flag =
   | "KAMBA_LEMBRETE_DO_CARRINHO"
   | "KAMBA_IDENTIFICACAO_DO_CLIENTE"
   | "KAMBA_REVISAO_DA_ENCOMENDA"
-  | "COM_PREPARACAO";
+  | "COM_PREPARACAO"
+  | "COM_CANCELAMENTO"
+  | "COM_SAIDA_E_ENTREGA";
 
 interface Textos {
   readonly titulo: string;
@@ -61,6 +63,13 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
     ajuda:
       "Quando há dinheiro de um cliente para devolver, a página «Devoluções» avisa se passar este prazo. " +
       "É só um aviso para si: nada se devolve nem se fecha sozinho.",
+  },
+  "encomendas.cancelar_paga": {
+    titulo: "Cancelar sozinho as encomendas pagas",
+    ajuda:
+      "Uma encomenda por pagar, o cliente cancela-a sempre. Numa já paga, com «Não» é a loja que aceita ou recusa cada pedido. " +
+      "Com «Sim», cancela-se logo se a preparação ainda não começou ou vai em «Em preparação», e a loja tem de devolver o dinheiro ao cliente.",
+    flags: ["COM_CANCELAMENTO"],
   },
   "lembretes.marcacao": {
     titulo: "Lembrar as marcações aos clientes",
@@ -146,6 +155,17 @@ export const TEXTOS: Readonly<Record<string, Textos>> = {
       "É só um pedido: é a loja que o aceita, e que devolve o dinheiro.",
     flags: ["COM_PREPARACAO"],
   },
+  // KAM-408: a saída para entrega.
+  "entregas.transito_prazo_h": {
+    titulo: "Prazo para uma entrega chegar",
+    ajuda:
+      "Conta desde que marca «Saiu para entrega». Se passar sem dizer se chegou, a página «Preparação» avisa. " +
+      "É só um aviso para si, e vale para as encomendas que saírem depois de gravar.",
+    flags: ["COM_PREPARACAO", "COM_SAIDA_E_ENTREGA"],
+  },
+  "entregas.periodo_manha": voltaATentar("de manhã"),
+  "entregas.periodo_tarde": voltaATentar("à tarde"),
+  "entregas.periodo_noite": voltaATentar("à noite"),
   // KAM-400: só aparecem os meios que a plataforma oferece.
   "pagamento.transferencia": {
     titulo: "Receber por transferência bancária",
@@ -195,6 +215,17 @@ function prazoParaPagar(titulo: string, ajuda: string): Textos {
       `${ajuda} Enquanto o prazo corre, os artigos ficam reservados para esse cliente. ` +
       "Vale para as encomendas feitas depois de gravar. Uma hora são 60 minutos, e um dia são 1440.",
     flags: ["KAMBA_REVISAO_DA_ENCOMENDA"],
+  };
+}
+
+/** KAM-408: uma parte do dia em que a loja volta a tentar uma entrega que falhou. */
+function voltaATentar(quando: string): Textos {
+  return {
+    titulo: `Voltar a tentar uma entrega ${quando}`,
+    ajuda:
+      `Com «Sim», quando não conseguir entregar uma encomenda, o Assistente deixa o cliente escolher que volte lá ${quando}, ` +
+      "num dos três dias seguintes em que a loja abre. Se responder «Não» às três partes do dia, a conversa passa para si.",
+    flags: ["COM_PREPARACAO", "COM_SAIDA_E_ENTREGA"],
   };
 }
 
@@ -248,6 +279,8 @@ export function corpoDasDefinicoes(
     KAMBA_REVISAO_DA_ENCOMENDA: ambiente["KAMBA_REVISAO_DA_ENCOMENDA"],
     // As flags do COM ligam-se com «1».
     COM_PREPARACAO: ambiente["COM_PREPARACAO"]?.trim() === "1" ? "ligada" : "",
+    COM_CANCELAMENTO: ambiente["COM_CANCELAMENTO"]?.trim() === "1" ? "ligada" : "",
+    COM_SAIDA_E_ENTREGA: ambiente["COM_SAIDA_E_ENTREGA"]?.trim() === "1" ? "ligada" : "",
   };
   const mostra = (d: Definicao): boolean =>
     (TEXTOS[d.chave]?.flags ?? []).every((flag) => valores[flag]?.trim() === "ligada");

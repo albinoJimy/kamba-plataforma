@@ -323,6 +323,12 @@ class Dependencias:
     #: e para a consulta do KAM-409.
     #: `None` e o AGR sem COM, que tambem nao cria encomendas. **Nao e uma tool**: nenhum modelo a ve.
     encomendas_abertas: Any | None = None
+    #: KAM-399. O cliente que cancela uma encomenda (`cancelamento_da_encomenda.CancelamentosPeloCom`).
+    #: So depois do «Sim, cancelar». **Nao e uma tool**: nenhum modelo a ve.
+    cancelamentos: Any | None = None
+    #: KAM-399. Os botoes da ultima resposta entregue (`opcoes_abertas.leitor_da_ultima_resposta`):
+    #: um «sim» escrito so cancela em resposta a pergunta. `None`, ou uma falha, e volta-se a perguntar.
+    ultima_resposta: Callable[[Mapping[str, Any]], tuple[str, ...]] | None = None
     #: KAM-393. O carrinho guardado no COM (`carrinhos_guardados.CarrinhosGuardados`): o carrinho
     #: sobrevive a conversa, e o cliente que volta encontra-o. `None` com a
     #: `KAMBA_CARRINHO_GUARDADO` desligada ou sem COM. So vale com as `varias_linhas`. **Nao e uma
@@ -345,8 +351,19 @@ class Dependencias:
     #: mostra os que estao por concluir, e o «paguei» com varios por pagar tambem. Desligada
     #: por omissao. Um botao que ja esteja no ecra trata-se com ela desligada.
     consulta_da_encomenda: bool = False
+    #: KAM-407. A flag `KAMBA_COMPROVATIVO_DA_VENDA`: um pedido pago oferece o comprovativo, e quem o
+    #: pede por escrito vai a consulta. Desligada por omissao.
+    comprovativo: bool = False
+    #: KAM-383. A flag `KAMBA_MENU_DE_ENTRADA`: uma saudacao recebe o que ficou a meio, ou o menu das
+    #: cinco opcoes. Conta com a `jornada` e o `tradutor`, que le a resposta escrita. Desligada por
+    #: omissao: os textos esperam pela aprovacao do fundador.
+    menu_de_entrada: bool = False
+    #: KAM-383. O registo por loja: `(tenant_id, acontecimento)`, um dos `ACONTECIMENTOS_DA_ENTRADA`.
+    registar_entrada: Callable[[str, str], None] | None = None
 
     def __post_init__(self) -> None:
+        if not (self.jornada and self.tradutor):
+            object.__setattr__(self, "menu_de_entrada", False)
         if not self.varias_linhas:
             object.__setattr__(self, "carrinhos_guardados", None)
         if self.moradas is None or not self.varias_linhas:
@@ -357,6 +374,23 @@ class Dependencias:
             import time
 
             object.__setattr__(self, "relogio", time.time)
+
+
+#: O que o registo diz da entrada (KAM-383). Lista **fechada**, sem texto do cliente.
+ACONTECIMENTOS_DA_ENTRADA: Final = (
+    "saudacao",
+    "opcao_expirada",
+    "linha_retirada",
+    *(f"{oque}_{como}" for oque in ("pedido", "carrinho") for como in ("por_prazo", "upstream")),
+)
+
+
+def registar_entrada(deps: Dependencias, estado: Mapping[str, Any], acontecimento: str) -> None:
+    """Um acontecimento da entrada no registo, so com a flag dela."""
+    if acontecimento not in ACONTECIMENTOS_DA_ENTRADA:
+        raise ValueError(f"{acontecimento!r} nao e um acontecimento da entrada")
+    if deps.menu_de_entrada and deps.registar_entrada is not None:
+        deps.registar_entrada(str(estado["tenant_id"]), acontecimento)
 
 
 def _texto_do_cliente(estado: Mapping[str, Any]) -> str:

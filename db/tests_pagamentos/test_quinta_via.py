@@ -197,6 +197,8 @@ class TestAQuintaVia(ComLedger):
                 ("payment_charges_ciclo_vivo", "A"),
                 # KAM-096: a cobranca de encomenda dentro do tecto de confianca.
                 ("payment_charges_dentro_do_tecto", "A"),
+                # KAM-408: a cobranca nao expira nem se cancela com a entrega em curso.
+                ("payment_charges_entrega_em_curso", "A"),
                 ("payment_charges_nasce_iniciada", "A"),
             ],
             "o do nascimento e ALWAYS; o do beneficiario e da 0027 e fica como "

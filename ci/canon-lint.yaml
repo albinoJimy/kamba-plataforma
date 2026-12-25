@@ -868,6 +868,63 @@ dominios_historicos:
       0130 (KAM-477), e o downgrade repoe os doze da 0123. O passo de descida
       recusa-se com avisos por dar ao dono, e apaga as linhas dele. Renumerar a
       revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0019_aviso_ao_dono.py"
+    tabela: "owner_contacts"
+    coluna: "canal"
+    ticket: "KAM-483"
+    data: "2026-12-25"
+    razao: >-
+      A 0019 (KAM-115) criou o dominio com so o email. A 0132 (KAM-483) acrescenta
+      sms, por DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo nome, e o
+      dicionario §3.120 declara-o (emenda 1.244). A declaracao da 0019 fica a
+      dizer o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0132_aviso_por_sms.py"
+    tabela: "owner_contacts"
+    coluna: "canal"
+    ticket: "KAM-483"
+    data: "2026-12-25"
+    razao: >-
+      O upgrade da 0132 acrescenta sms; o downgrade repoe a lista da 0019, e e
+      essa declaracao que esta entrada cobre. A descida recusa-se com numeros
+      gravados. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0019_aviso_ao_dono.py"
+    tabela: "owner_notices"
+    coluna: "canal"
+    ticket: "KAM-483"
+    data: "2026-12-25"
+    razao: >-
+      A 0019 (KAM-115) criou o dominio com email e painel. A 0132 (KAM-483) acrescenta
+      sms, por DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo nome, e o
+      dicionario §3.120 declara-o (emenda 1.244). A declaracao da 0019 fica a
+      dizer o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0132_aviso_por_sms.py"
+    tabela: "owner_notices"
+    coluna: "canal"
+    ticket: "KAM-483"
+    data: "2026-12-25"
+    razao: >-
+      O upgrade da 0132 acrescenta sms; o downgrade repoe a lista da 0019, e e
+      essa declaracao que esta entrada cobre. A descida recusa-se com numeros
+      gravados. Renumerar a revisao e mudar tambem o caminho desta entrada.
+  - revisao: "db/migrations/versions/0019_aviso_ao_dono.py"
+    tabela: "owner_notices"
+    coluna: "gatilho"
+    ticket: "KAM-483"
+    data: "2026-12-25"
+    razao: >-
+      A 0019 (KAM-115) criou o dominio com os cinco do KAM-115. A 0132 (KAM-483) acrescenta
+      avisos_por_dar, por DROP CONSTRAINT mais ADD CONSTRAINT com o mesmo nome, e o
+      dicionario §3.120 declara-o (emenda 1.244). A declaracao da 0019 fica a
+      dizer o que a base tinha naquela revisao.
+  - revisao: "db/migrations/versions/0132_aviso_por_sms.py"
+    tabela: "owner_notices"
+    coluna: "gatilho"
+    ticket: "KAM-483"
+    data: "2026-12-25"
+    razao: >-
+      O upgrade da 0132 acrescenta avisos_por_dar; o downgrade repoe a lista da 0019, e e
+      essa declaracao que esta entrada cobre. A descida recusa-se com numeros
+      gravados. Renumerar a revisao e mudar tambem o caminho desta entrada.
   - revisao: "db/migrations/versions/0070_canal_do_dono.py"
     tabela: "owner_actions"
     coluna: "tipo"

@@ -26,6 +26,7 @@ import {
   SQL_EMITIR,
   SQL_GRAFO,
   SQL_LER,
+  SQL_TRANCAR_ENCOMENDA,
   SQL_TRANSITAR,
 } from "../src/orders/consultas.ts";
 import { CAUSA_DA_EXPIRACAO } from "../src/orders/contrato.ts";
@@ -148,6 +149,7 @@ function baseFalsa(inicial: Inicial) {
         confirmacao_dono: "nao_aplicavel",
         lines_snapshot: [{ sku: "arroz-5kg", qty: 2 }],
       });
+      if (sql === SQL_TRANCAR_ENCOMENDA) return { rows: [{ id: ORDEM }], rowCount: 1 };
       if (sql === SQL_LER) return { rows: [linha()], rowCount: 1 };
       if (sql === SQL_LER_RESERVAS) return { rows: reservas.map((r) => ({ ...r })), rowCount: reservas.length };
       if (sql === SQL_LIBERTAR) {

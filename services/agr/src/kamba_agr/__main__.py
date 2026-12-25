@@ -115,9 +115,10 @@ from .dados_do_cliente import DadosDoCliente
 from .encomenda_expirada import EncomendasExpiradas
 from .encomendas_abertas import EncomendasAbertas
 from .ficha_do_produto import FichasDoProduto
+from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
-from .opcoes_abertas import leitor_de_opcoes
+from .opcoes_abertas import leitor_da_ultima_resposta, leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
 from .ligacao import (
@@ -148,6 +149,7 @@ from .tls.catalogo import catalogo_do_piloto
 from .tls import catalogo_tools
 from .tls import orcamento_tools
 from .tls import pagamento_manual
+from .tls import pagamento_no_painel
 from .tls.estado_da_venda import GuardaDoEstadoDaVenda
 from .tls.registo_da_segunda import PortaComRegisto
 from .tls.retidos import PortaComRetidos
@@ -482,6 +484,10 @@ VARIAVEL_DO_NUMERARIO = "KAMBA_NUMERARIO"
 #: tentar outra vez: so `ligada` o liga, **com a mesma flag no `pay`**, e so com a do numerario,
 #: que e quem fecha os pedidos no prazo. Desligada por omissao.
 VARIAVEL_DOS_INCOMPLETOS = "KAMBA_PAGAMENTOS_INCOMPLETOS"
+#: KAM-407. O aviso de pago leva o comprovativo da venda, e a consulta de um pedido pago volta a
+#: mostra-lo: so `ligada` o liga. Desligada por omissao: os textos esperam pela aprovacao do
+#: fundador, e a ressalva de que nao e factura, por parecer.
+VARIAVEL_DO_COMPROVATIVO = "KAMBA_COMPROVATIVO_DA_VENDA"
 #: KAM-398. O resumo final com as condicoes da loja, o «Alterar» e o «Refazer pedido»: so
 #: `ligada` o liga, com as mesmas flags do ponto. **O COM sobe antes com a mesma**: sem ela o
 #: prazo nao vem na proposta, e o resumo sai sem essa linha.
@@ -489,6 +495,11 @@ VARIAVEL_DA_REVISAO = "KAMBA_REVISAO_DA_ENCOMENDA"
 #: KAM-416. O AGR guarda em que ponto ficou a venda no fim de cada turno: so `ligada` o liga.
 #: Nao muda resposta nenhuma ao cliente. Desligada, a leitura fica com o que a conversa ja tinha.
 VARIAVEL_DO_ESTADO_DA_VENDA = "KAMBA_ESTADO_DA_VENDA"
+#: KAM-383. Uma saudacao recebe o pedido por pagar ou o carrinho que ficou a meio, e senao o menu das
+#: cinco opcoes: so `ligada` o liga, com a `VARIAVEL_DO_TRADUTOR`. Desligada por omissao: os textos
+#: esperam pela aprovacao do fundador. **Conta com a `VARIAVEL_DOS_INCOMPLETOS`**:
+#: sem ela nao se sabe quem ja disse que pagou, e a retoma so oferece o carrinho.
+VARIAVEL_DO_MENU_DE_ENTRADA = "KAMBA_MENU_DE_ENTRADA"
 
 #: KAM-433. Acima do limiar das duas pessoas, a segunda confirma pelo WhatsApp: so `ligada` o
 #: liga, **com a `COM_SEGUNDA_PESSOA` no `com`**, que recusa vender o que a loja nao consegue
@@ -593,6 +604,19 @@ def portas_do_tradutor(
             }
             if classificadores
             else {}
+        ),
+    }
+
+
+def portas_da_entrada(log: Any, *, ligada: bool) -> dict[str, Any]:
+    """As portas do menu de entrada e da retoma (KAM-383). Vazio com a flag desligada."""
+    if not ligada:
+        return {}
+
+    return {
+        "menu_de_entrada": True,
+        "registar_entrada": lambda tenant_id, oque: log.info(
+            tenant_id=tenant_id, outcome="entrada", error_code=oque
         ),
     }
 
@@ -788,6 +812,7 @@ def main() -> int:
     meios = carrinho_com_escolhas and os.environ.get(VARIAVEL_DOS_MEIOS, "") == "ligada"
     numerario = os.environ.get(VARIAVEL_DO_NUMERARIO, "") == "ligada"
     incompletos = numerario and os.environ.get(VARIAVEL_DOS_INCOMPLETOS, "") == "ligada"
+    comprovativo = os.environ.get(VARIAVEL_DO_COMPROVATIVO, "") == "ligada"
     revisao = carrinho_com_escolhas and os.environ.get(VARIAVEL_DA_REVISAO, "") == "ligada"
 
     def aviso_ao_dono(motivo: str) -> None:
@@ -1228,7 +1253,11 @@ def main() -> int:
         None
         if cliente_do_com is None
         else EncomendaPeloCom(
-            cliente_do_com, numerario_com_prazo=numerario, incompletos=incompletos
+            cliente_do_com,
+            numerario_com_prazo=numerario,
+            incompletos=incompletos,
+            comprovativo=comprovativo,
+            aviso=lambda motivo: log.warn(outcome="comprovativo", error_code=motivo),
         )
     )
     portas_do_grafo = {
@@ -1305,6 +1334,9 @@ def main() -> int:
         "encomendas_expiradas": None
         if cliente_do_com is None
         else EncomendasExpiradas(cliente_do_com),
+        # KAM-399. Sem flag deste lado: so se oferece cancelar o que o COM diz que se cancela.
+        "cancelamentos": None if cliente_do_com is None else CancelamentosPeloCom(cliente_do_com),
+        "ultima_resposta": leitor_da_ultima_resposta(ligar_para_leitura, prazo_s=TTL_DO_CARRINHO_S),
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         "carrinhos_guardados": CarrinhosGuardados(
@@ -1322,6 +1354,9 @@ def main() -> int:
             and os.environ.get(VARIAVEL_DA_JORNADA, "") == "ligada",
             classificadores=classificadores_ligados(valor_da_flag),
         ),
+        **portas_da_entrada(
+            log, ligada=os.environ.get(VARIAVEL_DO_MENU_DE_ENTRADA, "") == "ligada"
+        ),
         # KAM-361: o texto do pedido registado de uma cobranca manual, proposto
         # ao fundador. Desligada por omissao.
         "pagamento_depois_do_registo": pagamento_depois_do_registo,
@@ -1336,6 +1371,7 @@ def main() -> int:
         "fichas": FichasDoProduto(cliente_do_com)
         if cliente_do_com is not None and os.environ.get(VARIAVEL_DA_FICHA, "") == "ligada"
         else None,
+        "comprovativo": comprovativo,
         "consulta_da_encomenda": os.environ.get(VARIAVEL_DA_CONSULTA_DA_ENCOMENDA, "") == "ligada",
     }
     if com_segunda_pessoa:
@@ -1456,6 +1492,7 @@ def main() -> int:
         meios=meios,
         revisao=revisao,
         incompletos=incompletos,
+        comprovativo=comprovativo,
         ha_outro_meio=MeiosPeloCom(cliente_do_com).ha_outro
         if meios and cliente_do_com is not None
         else None,
@@ -1547,6 +1584,16 @@ def main() -> int:
             *painel_social.rotas(
                 credencial=lambda: segredos.get(SEGREDO_DO_PAINEL),  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
                 painel=painel_do_social,
+            ),
+            # A confirmacao de um pagamento no painel do dono (KAM-410), pela porta do turno dele.
+            *pagamento_no_painel.rotas(
+                credencial=lambda: segredos.get(SEGREDO_DO_PAINEL),  # kamba:secrets-inventory dinamico a constante SEGREDO_DO_PAINEL do api_interna.py e o dono do nome em codigo
+                painel=pagamento_no_painel.PagamentoNoPainel(
+                    portas_do_grafo["pagamentos_manuais"], ligar_para_accoes
+                )
+                if os.environ.get(pagamento_no_painel.VARIAVEL_DE_CONFIRMAR_NO_PAINEL, "") == "ligada"
+                else None,
+                aviso=lambda motivo: log.warn(outcome="pagamento_no_painel", error_code=motivo),
             ),
             # A quinta rota (KAM-195), com credencial propria: ver a nota do
             # `llm/screening.py`. Sem a credencial no cofre, responde 401.

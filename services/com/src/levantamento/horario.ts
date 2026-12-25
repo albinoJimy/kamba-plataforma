@@ -125,6 +125,17 @@ function horasDoDia(horario: readonly string[], marcados: readonly PeriodoMarcad
   return marcado === undefined ? (horario[(dia + 3) % 7] ?? "") : marcado.horas;
 }
 
+/** O dia a seguir a uma data. */
+export const diaSeguinte = (data: string): string => dataDoDia(diaDaData(data) + 1);
+
+/** O ponto está fechado nessa data, por um dia marcado ou pelo horário da semana? */
+export function fechadoEm(
+  ponto: { readonly horario: readonly string[]; readonly diasMarcados: readonly string[] },
+  data: string,
+): boolean {
+  return horasDoDia(ponto.horario, ponto.diasMarcados.map(lerPeriodo), diaDaData(data)) === "";
+}
+
 /** O primeiro instante em que a encomenda pode ser levantada, ou `null` se não se consegue prever. */
 export function prontoDesde(
   { horario, diasMarcados, preparacaoMin }: {
