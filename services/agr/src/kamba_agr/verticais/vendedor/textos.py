@@ -336,8 +336,8 @@ TEXTOS_DE_CANCELAR_A_ENCOMENDA: Final = {
         "falar com um colega da loja."
     ),
     "mantida": (
-        "Está bem, não cancelei nada. O pedido {pedido} continua registado. Se precisar de mais "
-        "alguma coisa, diga-me."
+        "Está bem, não cancelei nada. O pedido {pedido} continua registado. Estou aqui "
+        "se precisar de mais alguma coisa."
     ),
     "mantida_por_ler": (
         "Está bem. Não consegui ver agora como está o pedido {pedido}. Pode perguntar-me por ele "

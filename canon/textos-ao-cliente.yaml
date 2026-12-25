@@ -1516,7 +1516,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.ja_pedido"
 
   - id: vendedor_cancelar_encomenda_mantida
-    texto: "Está bem, não cancelei nada. O pedido {pedido} continua registado. Se precisar de mais alguma coisa, diga-me."
+    texto: "Está bem, não cancelei nada. O pedido {pedido} continua registado. Estou aqui se precisar de mais alguma coisa."
     accao_seguinte: "dizer de que mais precisa"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.mantida"
