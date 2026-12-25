@@ -10194,9 +10194,9 @@ export const MOVER_MORADAS =""",
      "",
      "tests_entrada"),
     # `test_retido_por_um_limite_espera_pela_kamba_e_em_dinheiro_pelo_dono`.
-    ("painel do dia: em dinheiro o retido fica a espera da KAMBA", f"{DIA_NO_COM}/index.ts",
-     'retido && l["numerario"] === true ? null',
-     'retido && l["numerario"] === "nunca" ? null',
+    ("painel do dia: em dinheiro o retido fica a espera da KAMBA", f"{DIA_NO_COM}/consultas.ts",
+     "OR (m.decisao = 'retem' AND c.metodo <> 'cod')",
+     "OR m.decisao = 'retem'",
      "tests_entrada"),
     # `test_a_mesma_chave_outra_vez_diz_o_mesmo_e_nao_confirma_duas_vezes`.
     ("pagamento no painel: um pedido repetido nao encontra o que decidiu", PAGAMENTO_NO_PAINEL,

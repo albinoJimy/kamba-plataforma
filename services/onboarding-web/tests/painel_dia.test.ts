@@ -65,10 +65,10 @@ class Pagamento implements PagamentoDoPainel {
   }
 }
 
-function montar(dia: LeitorDoDia | undefined, pagamento: PagamentoDoPainel | undefined) {
+function montar(dia: LeitorDoDia | undefined, pagamento: PagamentoDoPainel | undefined, encomenda: Encomenda = ENCOMENDA) {
   const revogacoes = new RevogacoesEmMemoria();
   const comercio = new ComercioEmMemoria();
-  comercio.semear(TENANT, [], [ENCOMENDA]);
+  comercio.semear(TENANT, [], [encomenda]);
   comercio.semear(VIZINHA, [], [{ ...ENCOMENDA, orderId: DA_VIZINHA, numeroPublico: "9ZZZZZZZ" }]);
   const app = rotasDoPainel({
     comercio, dia, pagamento, revogacoes,
@@ -133,8 +133,8 @@ test("cada passo do COM tem o seu botão ou a sua frase", async () => {
   assert.match(await com({}), passo(0, "em_preparacao"));
   assert.match(await com({ accao: "conferir", ...preparada("em_preparacao", 1) }), passo(1, "em_conferencia"));
   assert.match(await com({ accao: "dar_por_pronta", ...preparada("em_conferencia", 2) }), passo(2, "pronta"));
-  assert.match(await com({ accao: "entregar" }), /href="\/painel\/preparacao">Entregar quando o cliente vier/);
-  assert.match(await com({ accao: "entregar", entregaModo: "entrega" }), /href="\/painel\/preparacao">Entregar ao cliente/);
+  assert.match(await com({ accao: "entregar" }), /Entregue-a quando o cliente vier/);
+  assert.match(await com({ accao: "entregar", entregaModo: "entrega" }), /Entregue-a ao cliente/);
   assert.match(await com({ accao: "resolver_falta" }), /href="\/painel\/preparacao">Resolver o artigo/);
   assert.match(await com({ accao: "esperar_segunda_pessoa" }), /Falta a segunda pessoa/);
   assert.match(await com({ accao: "esperar_verificacao" }), /verificado pela KAMBÁ/);
@@ -159,7 +159,9 @@ test("o dia é o do tenant da sessão; desligado dá 404, e o COM em baixo 503",
   assert.equal((await app.fetch(get("/painel/dia", ""))).status, 401);
   assert.equal((await montar(undefined, undefined).app.fetch(get("/painel/dia"))).status, 404);
   d.painel = { tipo: "erro", erro: "UPSTREAM_DOWN" };
-  assert.equal((await app.fetch(get("/painel/dia"))).status, 503);
+  const em_baixo = await app.fetch(get("/painel/dia"));
+  assert.equal(em_baixo.status, 503);
+  assert.match(await em_baixo.text(), /Não conseguimos abrir esta página agora/);
 });
 
 test("o detalhe da encomenda mostra as linhas, com o preço que o cliente aceitou", async () => {
@@ -168,6 +170,15 @@ test("o detalhe da encomenda mostra as linhas, com o preço que o cliente aceito
     pagina,
     /<ul><li>2 × Vestido &lt;azul&gt;, 10 000 Kz cada<\/li><li>10 × Cinto, 5 000 Kz no total<\/li><li>1 × Embrulho<\/li><\/ul>/,
   );
+});
+
+test("a encomenda por pagar leva à confirmação, e só com ela ligada", async () => {
+  const pagina = async (estado: Encomenda["estado"], p?: PagamentoDoPainel) =>
+    (await montar(undefined, p, { ...ENCOMENDA, estado }).app.fetch(get(`/painel/encomendas/${ORDEM}`))).text();
+  const ligacao = new RegExp(`href="${DO_PAGAMENTO}">Confirmar o pagamento`);
+  assert.match(await pagina("aguarda_pagamento", new Pagamento()), ligacao);
+  assert.doesNotMatch(await pagina("paga", new Pagamento()), ligacao);
+  assert.doesNotMatch(await pagina("aguarda_pagamento"), ligacao);
 });
 
 test("a página do pagamento pede o valor e não diz o total", async () => {
@@ -202,6 +213,7 @@ test("o que não se decidiu não se guarda, e o mesmo pedido entra depois", asyn
   const { app } = montar(undefined, p);
   for (const [tipo, estado, texto] of [
     ["indisponivel", 503, /Tente outra vez/],
+    ["por_ligar", 503, /pelo WhatsApp/],
     ["valor_ilegivel", 400, /só o valor/],
     ["nao_encontrado", 409, /não tem um pagamento/],
     ["ja_pago", 409, /já está paga/],
@@ -289,7 +301,7 @@ test("o cliente do AGR manda a credencial do painel e lê os códigos", async ()
     [200, null, "indisponivel"],
     [400, { outcome: "corpo_invalido", error_code: "valor" }, "valor_ilegivel"],
     [400, { outcome: "corpo_invalido", error_code: "chave" }, "indisponivel"],
-    [503, { outcome: "painel_por_ligar" }, "indisponivel"],
+    [503, { outcome: "painel_por_ligar" }, "por_ligar"],
   ] as const) {
     resposta = () => Response.json(corpo, { status: estado });
     assert.deepEqual(await agr.confirmar(pedido), { tipo }, JSON.stringify(corpo));
@@ -327,6 +339,8 @@ test("o cliente do COM lê o dia e as linhas, com o dinheiro como inteiro", asyn
 test("o guião guarda a chave sem resposta e muda-a depois de uma", async () => {
   const chaves: string[] = [];
   const respostas = [() => { throw new Error("sem rede"); }, () => ({ status: 503, json: async () => ({}) }),
+    // Um 200 que não se lê: o dono não soube o que ficou decidido, e a chave não muda.
+    () => ({ status: 200, json: async () => { throw new Error("cortado"); } }),
     () => ({ status: 200, json: async () => ({ texto: "não bate", fim: false }) }), () => ({ status: 200, json: async () => ({ texto: "ok", fim: true }) })];
   let enviar: (ev: { preventDefault(): void }) => Promise<void> = async () => {};
   const campo = { value: "25 000", disabled: false };
@@ -338,17 +352,23 @@ test("o guião guarda a chave sem resposta e muda-a depois de uma", async () => 
     addEventListener: (_: string, f: typeof enviar) => { enviar = f; },
   };
   let n = 0;
+  const guardado = new Map<string, string>();
   vm.runInNewContext(GUIAO_DO_PAGAMENTO, {
     document: { querySelectorAll: () => [formulario] },
     window: { location: { pathname: DO_PAGAMENTO } },
+    sessionStorage: {
+      getItem: (k: string) => guardado.get(k) ?? null,
+      setItem: (k: string, v: string) => guardado.set(k, v),
+      removeItem: (k: string) => guardado.delete(k),
+    },
     crypto: { randomUUID: () => `chave-${(n += 1)}` },
     fetch: async (_url: string, init: { headers: Record<string, string> }) => {
       chaves.push(init.headers["idempotency-key"]!);
       return respostas.shift()!();
     },
   });
-  for (let i = 0; i < 4; i += 1) await enviar({ preventDefault() {} });
-  assert.deepEqual(chaves, ["chave-1", "chave-1", "chave-1", "chave-2"]);
+  for (let i = 0; i < 5; i += 1) await enviar({ preventDefault() {} });
+  assert.deepEqual(chaves, ["chave-1", "chave-1", "chave-1", "chave-1", "chave-2"]);
   assert.deepEqual([saida.textContent, campo.disabled, botao.disabled], ["ok", true, true]);
 });
 

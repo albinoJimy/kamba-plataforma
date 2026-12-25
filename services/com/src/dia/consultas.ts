@@ -23,10 +23,13 @@ export const SQL_CONTAGENS_DO_DIA = `
  * Quem falta a um pagamento que a loja já confirmou: `exige_segunda` é outra pessoa da loja, e `retem`
  * é a KAMBÁ. Nulo enquanto espera pelo dono. As confirmações de antes de uma declaração nova, de
  * uma parte recebida ou de uma recusa já não contam, como na `pagamento_manual_receber` (`0128`).
+ *
+ * Em numerário, um limite não espera pela KAMBÁ: quem o encontrou volta a escrever (KAM-401), e fica
+ * por confirmar por quem faltava antes dele.
  */
 const FALTA_ALGUEM = `(
            SELECT m.decisao FROM platform.manual_confirmations m
-            WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id AND m.decisao IN ('exige_segunda', 'retem')
+            WHERE m.tenant_id = c.tenant_id AND m.charge_id = c.id AND (m.decisao = 'exige_segunda' OR (m.decisao = 'retem' AND c.metodo <> 'cod'))
               AND NOT EXISTS (
                     SELECT 1 FROM platform.manual_confirmations r
                      WHERE r.tenant_id = m.tenant_id AND r.charge_id = m.charge_id AND r.id <> m.id AND r.criado_at >= m.criado_at
@@ -35,7 +38,7 @@ const FALTA_ALGUEM = `(
             ORDER BY m.criado_at DESC, m.id DESC LIMIT 1)`;
 
 /**
- * O que espera por um passo da loja. As prontas vêm no fim, para serem as primeiras a não caber: quem
+ * O que espera por um passo da loja, ou por quem falta a um pagamento que ela já confirmou. As prontas vêm no fim, para serem as primeiras a não caber: quem
  * põe a fila pela idade é o `index.ts`, depois do corte.
  *
  * Entram os pagamentos manuais que o cliente disse ter feito e, com a preparação ligada (`$2`), o que
@@ -49,7 +52,7 @@ export const SQL_FILA_DO_DIA = `
     SELECT o.id, o.tenant_id, o.contact_id, o.numero_publico, o.estado, o.total_minor, o.criado_at,
            o.entrega_modo, o.meio_pagamento, ${A_PREPARAR} AS prepara,
            p.estado AS preparacao, p.version AS preparacao_version, p.prazo_at,
-           c.a_confirmar, c.falta_alguem, c.numerario,
+           c.a_confirmar, c.falta_alguem,
            EXISTS (SELECT 1 FROM platform.order_missing_items f
                     WHERE f.tenant_id = o.tenant_id AND f.order_id = o.id
                       AND (f.resolucao IS NULL OR f.resolucao = 'pedir_reembolso')) AS com_falta,
@@ -58,7 +61,7 @@ export const SQL_FILA_DO_DIA = `
       LEFT JOIN platform.order_preparations p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
       LEFT JOIN LATERAL (
              SELECT u.*, CASE WHEN u.a_confirmar THEN u.falta END AS falta_alguem
-               FROM (SELECT c.metodo = 'cod' AS numerario, ${FALTA_ALGUEM} AS falta,
+               FROM (SELECT ${FALTA_ALGUEM} AS falta,
                             c.estado = 'pendente_confirmacao' OR (c.estado = 'emitida' AND
                               (SELECT s.situacao FROM platform.cobranca_situacao(c.id) s) = 'sem_resposta') AS a_confirmar
                        FROM platform.payment_charges c

@@ -36,7 +36,7 @@ export function inicioDoDiaEmLuanda(dia: string): Date | null {
 
 /** O contacto ou a morada de uma encomenda, a pedido do dono. Ver a nota das duas rotas. */
 async function mostrarDaEncomenda(
-  { comercio, log, metricas, falhou, sessaoDe }: ContextoDoPainel,
+  { opcoes, comercio, log, metricas, falhou, sessaoDe }: ContextoDoPainel,
   c: Context,
   dado: "contacto" | "morada",
 ): Promise<Response> {
@@ -63,13 +63,14 @@ async function mostrarDaEncomenda(
   const lida = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
     ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
     : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
+  const confirmaAqui = opcoes.pagamento !== undefined;
   const mostrar = async (e: Encomenda) => {
     if (dado === "contacto") {
       const r = await comercio.contactoDaEncomenda(sessao.s.tenantId, actor(sessao.s), id, ver);
-      return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor) : r;
+      return r.tipo === "ok" ? paginaDaEncomenda(n, e, r.valor, null, confirmaAqui) : r;
     }
     const r = await comercio.moradaDaEncomenda(sessao.s.tenantId, actor(sessao.s), id);
-    return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor) : r;
+    return r.tipo === "ok" ? paginaDaEncomenda(n, e, null, r.valor, confirmaAqui) : r;
   };
   const r = lida.tipo === "ok" ? await mostrar(lida.valor) : lida;
   if (typeof r === "string") {
@@ -154,7 +155,7 @@ export function rotasDasEncomendas(app: Hono, contexto: ContextoDoPainel): void 
     const r = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)
       ? await comercio.obterEncomenda(sessao.s.tenantId, actor(sessao.s), id)
       : ({ tipo: "erro", erro: "NOT_FOUND" } as const);
-    if (r.tipo === "ok") return html(paginaDaEncomenda(n, r.valor), 200, n, sessao.renovar);
+    if (r.tipo === "ok") return html(paginaDaEncomenda(n, r.valor, null, null, opcoes.pagamento !== undefined), 200, n, sessao.renovar);
     const indisponivel = r.tipo === "erro" && r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR";
     falhou("encomenda", indisponivel ? "indisponivel" : "nao_encontrado");
     return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);

@@ -76,9 +76,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, conferencia: boolea
   const estado = String(l["estado"]);
   const preparacao = comPreparacao ? ((l["preparacao"] ?? null) as EstadoDaPreparacao | null) : null;
   const meioPagamento = (l["meio_pagamento"] ?? null) as string | null;
-  const retido = l["falta_alguem"] === "retem";
-  // Em numerário, o limite que reteve não espera pela KAMBÁ: o dono volta a escrever (KAM-401).
-  const faltaAlguem = retido && l["numerario"] === true ? null : ((l["falta_alguem"] ?? null) as "exige_segunda" | "retem" | null);
+  const faltaAlguem = (l["falta_alguem"] ?? null) as "exige_segunda" | "retem" | null;
   const aConfirmar = l["a_confirmar"] === true;
   return {
     orderId: String(l["id"]),

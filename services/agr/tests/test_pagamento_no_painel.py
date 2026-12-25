@@ -141,7 +141,7 @@ class TestConfirmarNoPainel(unittest.TestCase):
     def test_a_base_em_baixo_diz_se_e_fica_no_registo(self) -> None:
         estado, corpo, avisos = pedir_a_rota(Porta([ALVO], erro=RuntimeError("em baixo")))
         self.assertEqual((estado, corpo), (503, {"outcome": "pagamento_indisponivel"}))
-        self.assertEqual(avisos, ["confirmacao_no_painel_falhou"])
+        self.assertEqual(avisos, ["RuntimeError"])
 
 
 if __name__ == "__main__":

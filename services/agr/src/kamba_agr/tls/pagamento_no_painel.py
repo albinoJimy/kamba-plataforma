@@ -166,8 +166,9 @@ def rotas(
             return JSONResponse({"outcome": "painel_por_ligar"}, status_code=503)
         try:
             return JSONResponse(await painel.confirmar(tenant_id, numero, valor_minor, canal_msg_id))
-        except Exception:  # noqa: BLE001 — a mesma chave repete-se sem confirmar duas vezes
-            aviso("confirmacao_no_painel_falhou")
+        except Exception as erro:  # noqa: BLE001 — a mesma chave repete-se sem confirmar duas vezes
+            # So a classe: a mensagem da base pode levar identificadores.
+            aviso(type(erro).__name__)
             return JSONResponse({"outcome": "pagamento_indisponivel"}, status_code=503)
 
     return [Route(ROTA, confirmar_pagamento, methods=["POST"])]

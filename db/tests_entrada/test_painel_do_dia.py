@@ -239,6 +239,17 @@ class TestPainelDoDia(EncomendasDoCom):
         self.assertEqual(self.accao(transferencia), "esperar_verificacao")
         self.assertEqual(self.accao(dinheiro), "confirmar_pagamento")
 
+    def test_em_dinheiro_o_limite_que_para_a_segunda_pessoa_nao_volta_ao_dono(self) -> None:
+        self.limites(manual_dupla_acima_minor=TOTAL - 1)
+        encomenda = self.encomenda("aguarda_pagamento", cobranca="cod", meio="numerario_loja", preparacao="pronta")
+        self.recebi(encomenda, self.dono)
+        self.limites(manual_dupla_acima_minor=TOTAL - 1, manual_daily_max_minor=TOTAL - 1)
+        self.recebi(encomenda, self.segunda)
+        self.cursor.execute("SELECT m.decisao FROM platform.manual_confirmations m JOIN platform.payment_charges c ON c.id = m.charge_id "
+                            "WHERE c.order_id = %s ORDER BY m.criado_at DESC LIMIT 1", (encomenda,))
+        self.assertEqual(self.cursor.fetchone()[0], "retem")
+        self.assertEqual(self.accao(encomenda), "esperar_segunda_pessoa")
+
     def test_o_silencio_da_loja_nao_tira_o_pagamento_da_fila(self) -> None:
         encomenda = self.encomenda("aguarda_pagamento", cobranca="manual")
         self.paguei(encomenda)

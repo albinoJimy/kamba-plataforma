@@ -1672,7 +1672,7 @@ const ROTAS_DO_COM = [
   "/internal/day-board",
 ] as const;
 
-/** O `item` enumerado de uma das quarenta e quatro. Copiado do caso, nao derivado dele. */
+/** O `item` enumerado de uma das quarenta e cinco. Copiado do caso, nao derivado dele. */
 function itemDoCom(rota: string): string {
   return `rota:com:api/interna:apiInterna:POST:${rota}`;
 }

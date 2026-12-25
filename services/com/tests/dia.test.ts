@@ -47,6 +47,7 @@ test("cada encomenda tem um passo, e so um", () => {
     [{ paga: false, meioPagamento: "numerario_loja" }, "comecar"],
     [{ paga: false, meioPagamento: "numerario_loja", preparacao: "pronta" }, "confirmar_pagamento"],
     [{ paga: false, meioPagamento: "numerario_entrega", preparacao: "pronta" }, "entregar"],
+    [{ paga: false, meioPagamento: "numerario_loja", preparacao: "pronta", aConfirmar: true, faltaAlguem: "exige_segunda" }, "esperar_segunda_pessoa"],
     // O dinheiro que o dono pode confirmar vai à frente da preparação.
     [{ paga: false, aConfirmar: true, preparacao: "em_preparacao" }, "confirmar_pagamento"],
     [{ paga: false, aConfirmar: true, prepara: false }, "confirmar_pagamento"],

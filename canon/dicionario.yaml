@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.249"
+versao_dicionario: "1.244"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -30843,6 +30843,7 @@ entradas:
       - "ligada"
       - "onboarding"
       - "web"
+      - "KAMBA_NUMERARIO"
     variantes_literais: []
   - seccao: "3.126"
     conceito: "Ler o dia"
@@ -30970,6 +30971,7 @@ entradas:
       - "ja_pago"
       - "fechado"
     nomes_nota:
+      - "painel_por_ligar"
       - "decidido"
       - "decisao"
       - "motivo"

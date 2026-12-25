@@ -108,7 +108,7 @@ LIDAS_PELO_AGR = {
     # KAM-433: a `KAMBA_SEGUNDA_PESSOA`, opcional (sem ela a flag fica desligada).
     "VARIAVEL_DA_SEGUNDA_PESSOA",
     # KAM-410: a `KAMBA_CONFIRMAR_NO_PAINEL`, opcional (sem ela a flag fica desligada).
-    "VARIAVEL_DE_CONFIRMAR_NO_PAINEL",
+    "pagamento_no_painel.VARIAVEL_DE_CONFIRMAR_NO_PAINEL",
     # KAM-416: o `KAMBA_ESTADO_DA_VENDA`, opcional (sem ele a flag fica desligada).
     "VARIAVEL_DO_ESTADO_DA_VENDA",
     # KAM-388: o `KAMBA_FICHA_DO_PRODUTO`, opcional (sem ele a flag fica desligada).

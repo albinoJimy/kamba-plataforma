@@ -10,7 +10,8 @@
  * **A página não diz o total nem o que falta** (KAM-403): o valor escrito é a prova de que o dono o viu.
  *
  * A chave faz de mensagem do WhatsApp. Escrever o mesmo valor outra vez depois de uma resposta é
- * insistir nele, e leva chave nova; repetir por falta de rede leva a mesma.
+ * insistir nele, e leva chave nova; repetir por falta de rede leva a mesma, também depois de recarregar a
+ * página.
  *
  * Sem a `KAMBA_CONFIRMAR_NO_PAINEL`, as rotas respondem 404 e a fila manda ao WhatsApp.
  */
@@ -20,7 +21,7 @@ import type { Hono } from "hono";
 import type { Encomenda, Resposta } from "./comercio.ts";
 import type { Guardada } from "./idempotencia.ts";
 import type { MotivoDeErro } from "./metricas.ts";
-import { escapar, moldura, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { escapar, moldura, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { actor, corpoDaReentrada, html, json, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 import { CABECALHO_DA_CREDENCIAL } from "./social.ts";
 
@@ -45,7 +46,7 @@ export interface Decisao {
 
 export type Desfecho =
   | ({ readonly tipo: "decidido" } & Decisao)
-  | { readonly tipo: "nao_encontrado" | "ja_pago" | "fechado" | "valor_ilegivel" | "indisponivel" };
+  | { readonly tipo: "nao_encontrado" | "ja_pago" | "fechado" | "valor_ilegivel" | "por_ligar" | "indisponivel" };
 
 export interface PedidoDeConfirmacao {
   readonly tenantId: string;
@@ -70,6 +71,7 @@ export interface OpcoesDoPagamento {
 function desfechoDe(estado: number, corpo: unknown): Desfecho {
   const c = (typeof corpo === "object" && corpo !== null ? corpo : {}) as Record<string, unknown>;
   if (estado === 400 && c["error_code"] === "valor") return { tipo: "valor_ilegivel" };
+  if (c["outcome"] === "painel_por_ligar") return { tipo: "por_ligar" };
   if (estado !== 200) return { tipo: "indisponivel" };
   const texto = (nome: string): string | null => (typeof c[nome] === "string" ? c[nome] : null);
   switch (c["outcome"]) {
@@ -112,9 +114,9 @@ export function pagamentoPeloAgr({ agr, credencial, buscar = fetch }: OpcoesDoPa
 //
 // *Proposta*, todos. Dizem o mesmo que os do WhatsApp, sem mandar escrever o número do pedido.
 
-const CONFIRMADO = "O pagamento ficou confirmado. A encomenda está paga.";
+const CONFIRMADO = "O pagamento ficou confirmado.";
 const PARTE =
-  "Registámos essa parte do pagamento, e a encomenda ainda não está paga. Quando receber o resto, volte aqui e escreva o valor do resto.";
+  "Registámos essa parte do pagamento, e a encomenda ainda não está paga. Quando receber o resto, abra a encomenda, carregue em «Confirmar o pagamento» e escreva o valor do resto.";
 const RETIDO = "O pagamento ficou retido para verificação da KAMBÁ. Não tem de fazer nada.";
 const RETIDO_EM_NUMERARIO =
   "O pagamento ainda não ficou confirmado: passou o limite de confirmações da loja. Guarde o dinheiro e confirme outra vez amanhã.";
@@ -178,6 +180,7 @@ const ERROS = {
   ja_pago: "Esta encomenda já está paga.",
   fechado: "Esta encomenda já não espera pagamento: o prazo passou, ou foi cancelada.",
   valor_ilegivel: "Escreva só o valor que recebeu, em kwanzas. Por exemplo: 25 000.",
+  por_ligar: "Ainda não é possível confirmar pagamentos aqui. Confirme pelo WhatsApp: escreva ao número da loja o número do pedido e o valor que recebeu.",
   indisponivel: "Não foi possível confirmar agora. Tente outra vez daqui a pouco.",
 } as const;
 
@@ -185,19 +188,20 @@ const ERROS = {
 export const GUIAO_DO_PAGAMENTO = [
   "document.querySelectorAll('form.pagamento').forEach(function (f) {",
   "  var saida = f.querySelector('.saida'), botao = f.querySelector('button');",
-  "  var ultimo = null, chave = '';",
+  "  var gaveta = 'pagamento:' + window.location.pathname;",
   "  f.addEventListener('submit', async function (ev) {",
   "    ev.preventDefault();",
   "    var valor = f.elements.valor.value.trim();",
-  "    if (valor !== ultimo) { ultimo = valor; chave = crypto.randomUUID(); }",
   "    botao.disabled = true;",
   "    saida.textContent = 'A confirmar...';",
   "    try {",
+  "      var ultimo = JSON.parse(sessionStorage.getItem(gaveta) || '{}');",
+  "      if (ultimo.valor !== valor) sessionStorage.setItem(gaveta, JSON.stringify(ultimo = { valor: valor, chave: crypto.randomUUID() }));",
   "      var r = await fetch(window.location.pathname, { method: 'POST', credentials: 'same-origin',",
-  "        headers: { 'content-type': 'application/json', 'idempotency-key': chave }, body: JSON.stringify({ valor: valor }) });",
+  "        headers: { 'content-type': 'application/json', 'idempotency-key': ultimo.chave }, body: JSON.stringify({ valor: valor }) });",
   "      var j = await r.json().catch(function () { return {}; });",
-  // Uma resposta com a decisão fecha a chave: o mesmo valor outra vez é outra resposta do dono.
-  "      if (r.status < 500) ultimo = null;",
+  // Só uma resposta que o dono leu fecha a chave: o mesmo valor outra vez é então outra resposta dele.
+  "      if (r.status < 500 && j.texto) sessionStorage.removeItem(gaveta);",
   "      saida.textContent = r.status === 401 ? 'A sessão terminou. Entre outra vez.' : (j.texto || 'Não foi possível confirmar agora. Tente outra vez.');",
   "      if (j.fim) { f.elements.valor.disabled = true; return; }",
   "    } catch (x) { saida.textContent = 'Sem ligação. Tente outra vez.'; }",
@@ -214,8 +218,7 @@ export function paginaDoPagamento(n: string, e: Encomenda): string {
 <form class="pagamento cartao"><p>Veja primeiro na sua app do banco se o dinheiro entrou. Um comprovativo enviado pelo cliente não é prova. Se recebeu em dinheiro, conte-o.</p>
 <label>Valor que recebeu, em kwanzas <input name="valor" inputmode="decimal" autocomplete="off" maxlength="40" required></label>
 <button type="submit">Confirmar</button><div class="saida" role="status"></div></form>
-<p>Se não recebeu nada, não confirme. Diga-o ao assistente pelo WhatsApp.</p>
-<p><a href="/painel/dia">Voltar ao dia</a></p>`,
+<p>Se não recebeu nada, não confirme. Diga-o ao assistente pelo WhatsApp.</p>`,
     `<script nonce="${escapar(n)}">${GUIAO_DO_PAGAMENTO}</script>`,
   );
 }
@@ -227,7 +230,7 @@ function guardada(d: Desfecho): Guardada {
     const fim = d.decisao === "confirma" || d.decisao === "exige_segunda" || d.decisao === "retem";
     return { estado: 200, corpo: { decisao: d.decisao, texto: textoDaDecisao(d), fim } };
   }
-  const estado = d.tipo === "indisponivel" ? 503 : d.tipo === "valor_ilegivel" ? 400 : 409;
+  const estado = d.tipo === "indisponivel" || d.tipo === "por_ligar" ? 503 : d.tipo === "valor_ilegivel" ? 400 : 409;
   return { estado, corpo: { erro: d.tipo, texto: ERROS[d.tipo] }, guardar: false };
 }
 
@@ -258,7 +261,7 @@ export function rotasDoPagamento(app: Hono, contexto: ContextoDoPainel): void {
     if (r.tipo === "ok") return html(paginaDoPagamento(n, r.valor), 200, n, sessao.renovar);
     const indisponivel = r.tipo === "erro" && r.erro !== "NOT_FOUND" && r.erro !== "VALIDATION_ERROR";
     falhou("pagamento", indisponivel ? "indisponivel" : "nao_encontrado");
-    return html(paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
+    return html(indisponivel ? paginaIndisponivel(n) : paginaNaoEncontrada(n), indisponivel ? 503 : 404, n, sessao.renovar);
   });
 
   // As mesmas barreiras do `POST /painel/preparacao`: só JSON, `Idempotency-Key`, corpo com tecto e a

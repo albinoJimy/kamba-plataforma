@@ -11,7 +11,7 @@
 import type { Hono } from "hono";
 
 import type { Actor, Resposta } from "./comercio.ts";
-import { escapar, kz, moldura, NOMES_DOS_ESTADOS, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
+import { escapar, kz, moldura, NOMES_DOS_ESTADOS, paginaIndisponivel, paginaNaoEncontrada, paginaSemSessao } from "./pagina.ts";
 import { BOTAO_DA_PRONTA, botaoDoPasso, formularioDoPasso, GUIAO_DA_PREPARACAO, NOMES_DA_PREPARACAO, quando } from "./preparacao.ts";
 import { actor, html, nonce, type ContextoDoPainel } from "./rotas_comum.ts";
 
@@ -62,7 +62,8 @@ export const PASSOS_DO_DIA: Readonly<Record<string, (e: EncomendaDoDia, confirma
   comecar: (e) => passo(e, botaoDoPasso("em_preparacao", "Começar a preparar")),
   conferir: (e) => passo(e, botaoDoPasso("em_conferencia", "Passar à conferência")),
   dar_por_pronta: (e) => passo(e, BOTAO_DA_PRONTA),
-  entregar: (e) => ligacao("/painel/preparacao", e.entregaModo === "entrega" ? "Entregar ao cliente" : "Entregar quando o cliente vier"),
+  // Marcar que saiu da loja chega com o KAM-408; até lá é só uma frase.
+  entregar: (e) => `<p>Está pronta. ${e.entregaModo === "entrega" ? "Entregue-a ao cliente." : "Entregue-a quando o cliente vier."}</p>`,
 };
 
 function cartao(e: EncomendaDoDia, confirmaAqui: boolean): string {
@@ -110,7 +111,7 @@ export function rotasDoDia(app: Hono, { opcoes, metricas, falhou, sessaoDe }: Co
     const r = await opcoes.dia.lerODia(sessao.s.tenantId, actor(sessao.s));
     if (r.tipo !== "ok") {
       falhou("dia", "indisponivel");
-      return html(paginaNaoEncontrada(n), 503, n, sessao.renovar);
+      return html(paginaIndisponivel(n), 503, n, sessao.renovar);
     }
     return html(paginaDoDia(n, r.valor, opcoes.pagamento !== undefined), 200, n, sessao.renovar);
   });

@@ -398,11 +398,6 @@ function parteDaMorada(e: Encomenda, morada: MoradaDaEncomenda | null): string {
 export const AVISO_POR_DAR =
   '<p class="aviso"><strong>Cliente por avisar.</strong> O que mudou nesta encomenda ainda não lhe foi dito. Se for urgente, fale com ele.</p>';
 
-/**
- * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
- * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
- * — auditada no COM — traz o telefone, mascarado. O `contactId` nunca aparece.
- */
 function parteDasLinhas(linhas: readonly LinhaDaEncomenda[]): string {
   if (linhas.length === 0) return "";
   const preco = (l: LinhaDaEncomenda): string =>
@@ -410,11 +405,17 @@ function parteDasLinhas(linhas: readonly LinhaDaEncomenda[]): string {
   return `<h2>Artigos</h2><ul>${linhas.map((l) => `<li>${l.qty} × ${escapar(l.nome)}${escapar(preco(l))}</li>`).join("")}</ul>`;
 }
 
+/**
+ * Uma encomenda. **O contacto não vem por omissão** (KAM-206): nos estados em
+ * que o dono age, a página tem o botão que o pede, e só a resposta a esse pedido
+ * — auditada no COM — traz o telefone, mascarado. O `contactId` nunca aparece.
+ */
 export function paginaDaEncomenda(
   nonce: string,
   e: Encomenda,
   contacto: ContactoDaEncomenda | null = null,
   morada: MoradaDaEncomenda | null = null,
+  confirmaAqui = false,
 ): string {
   // A taxa já está no total: mostra-se em separado para o dono não a tomar por venda (KAM-395).
   const valores =
@@ -426,6 +427,10 @@ export function paginaDaEncomenda(
   const dados = `<div class="cartao"><p>Estado: ${escapar(NOMES_DOS_ESTADOS[e.estado] ?? e.estado)}</p>
 ${valores}<p>Data: ${escapar(diaEmLuanda(e.criadoAt))}</p>${e.clientePorAvisar === true ? AVISO_POR_DAR : ""}${
     e.levantamentoPonto === undefined ? "" : `<p>Levantar em: ${escapar(e.levantamentoPonto)}</p>`
+  }${
+    confirmaAqui && (e.estado === "aguarda_pagamento" || e.estado === "pendente_confirmacao")
+      ? `<p><a href="/painel/encomendas/${escapar(encodeURIComponent(e.orderId))}/pagamento">Confirmar o pagamento</a></p>`
+      : ""
   }</div>`;
   let parteDoContacto = "";
   if (contacto !== null) {
@@ -600,6 +605,10 @@ export function paginaDaLigacaoFechada(nonce: string): string {
  */
 export function paginaDoSocial(nonce: string, corpo: string): string {
   return moldura(nonce, "Social", corpo);
+}
+
+export function paginaIndisponivel(nonce: string): string {
+  return moldura(nonce, "Sem resposta", "<p>Não conseguimos abrir esta página agora. Tente outra vez daqui a pouco.</p>");
 }
 
 export function paginaNaoEncontrada(nonce: string): string {
