@@ -162,7 +162,10 @@ class TestSondaHttp(unittest.TestCase):
             with self.subTest(nome):
                 arranque = gerar._sonda_de_arranque(servico)
                 self.assertEqual(gerar._sonda(servico)["periodSeconds"], 30)
-                if servico.sonda_http is None:
+                if nome == gerar.BORDA_SERVICO:
+                    # KAM-490: a excepcao, um `exec` so ate a primeira resposta.
+                    self.assertEqual((arranque["periodSeconds"], arranque["failureThreshold"]), (3, 300))
+                elif servico.sonda_http is None:
                     self.assertIsNone(arranque)
                 else:
                     self.assertEqual(arranque["periodSeconds"], 3)
@@ -201,8 +204,8 @@ class TestGerar(unittest.TestCase):
         self.assertIn(f"namespaces {gerar.ESPACO}\n", gerar.COREFILE)
         self.assertIn("rcode NXDOMAIN", gerar.COREFILE)
 
-    def test_so_o_com_se_sobrepoe_entre_os_de_uma_replica(self):
-        """KAM-459: nos dois ambientes o `com` nao para na troca; os outros de uma replica param."""
+    def test_so_o_com_e_a_entrada_se_sobrepoem_entre_os_de_uma_replica(self):
+        """KAM-459, KAM-490: nos dois ambientes o `com` e o `proxy-tls` nao param na troca; os outros de uma replica param."""
         for amb in (STAGING, PROD):
             trocas = {}
             for caminho in sorted((RAIZ / amb.manifestos).glob("*.yaml")):
@@ -210,11 +213,28 @@ class TestGerar(unittest.TestCase):
                     if o["kind"] == "Deployment" and o["metadata"]["name"] != gerar.DNS and o["spec"]["replicas"] == 1:
                         trocas[o["metadata"]["name"]] = o["spec"]["strategy"]
             with self.subTest(amb.nome):
-                self.assertEqual(
-                    trocas.pop("com"), {"rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0}, "type": "RollingUpdate"}
-                )
+                for nome in ("com", "proxy-tls"):
+                    self.assertEqual(
+                        trocas.pop(nome), {"rollingUpdate": {"maxSurge": 1, "maxUnavailable": 0}, "type": "RollingUpdate"}
+                    )
                 self.assertGreater(len(trocas), 5)
                 self.assertEqual({t["type"] for t in trocas.values()}, {"Recreate"})
+
+    def test_a_entrada_nova_espera_pela_rede_e_a_antiga_pelo_traefik(self):
+        """KAM-490: sem a primeira, o Pod novo fica pronto sem rede; sem a segunda, o antigo recusa o que o Traefik ainda manda."""
+        for amb in (STAGING, PROD):
+            objectos = yaml_estrito.ler((RAIZ / amb.manifestos / "proxy-tls.yaml").read_text(encoding="utf-8"))["items"]
+            pod = next(o for o in objectos if o["kind"] == "Deployment")["spec"]["template"]["spec"]
+            contentor = pod["containers"][0]
+            with self.subTest(amb.nome):
+                self.assertEqual(contentor["lifecycle"], {"preStop": {"sleep": {"seconds": 10}}})
+                # A espera sai dos 30 s do Pod: tem de sobrar tempo para acabar os pedidos a meio.
+                self.assertNotIn("terminationGracePeriodSeconds", pod)
+                # Por extenso, e a mao: um `;` no lugar de um `&&`, ou um `|| true`, anulava a sonda.
+                self.assertEqual(contentor["startupProbe"]["exec"]["command"], [
+                    "/bin/sh", "-c", "wget -q -O /dev/null http://127.0.0.1:2019/config/ && nc -z 127.0.0.1 8443"
+                    f" && nslookup proxy-tls.{amb.espaco}.svc.cluster.local >/dev/null",
+                ])
 
     def test_gerar_escreve_e_apaga_o_que_sobra(self):
         with tempfile.TemporaryDirectory() as pasta:

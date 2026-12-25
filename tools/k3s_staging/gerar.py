@@ -49,6 +49,7 @@ PRAZO = 1200
 
 PROXY = "proxy-saida"
 BORDA_SERVICO = "proxy-tls"
+PORTA_DA_ENTRADA = 8443
 DNS = "dns"
 #: Os que guardam estado: sobem antes do passo da base, e nao esperam por ele.
 ESTADO = ("postgres", "queue", "seaweedfs")
@@ -245,7 +246,39 @@ PERIODO_DO_ARRANQUE = 3
 TENTATIVAS_DO_ARRANQUE = 300
 
 
-def _sonda_de_arranque(servico: fonte.Servico) -> dict | None:
+#: KAM-490: quanto a entrada antiga continua a atender depois da ordem de parar, antes de o Caddy a receber. O Traefik
+#: junta as mudancas em voltas de 2 s, e ate la ainda lhe manda pedidos: sem a espera, davam 502 (medido,
+#: `docs/evidencia/KAM-490.md`). Os 30 s do Pod contam a partir daqui: ficam 20 para acabar os pedidos a meio.
+#: *Proposta*, igual aos 10 s do `com`.
+ESPERA_A_SAIDA_S = 10
+
+
+def saida_de(nome: str) -> dict | None:
+    """O que o Pod faz entre a ordem de parar e o `SIGTERM`. So a entrada: o `com` espera no proprio codigo."""
+    return {"preStop": {"sleep": {"seconds": ESPERA_A_SAIDA_S}}} if nome == BORDA_SERVICO else None
+
+
+def arranque_da_entrada(amb: Ambiente = STAGING) -> list[str]:
+    """KAM-490: o Caddy de pe e a escutar na porta da entrada, **e** a rede do Pod novo a funcionar.
+
+    A sonda de prontidao so pergunta ao proprio Caddy, que responde antes de as regras de rede chegarem ao Pod: ficava
+    pronto sem conseguir falar com ninguem. O nome e o do proprio servico, que existe sempre: um servico de tras em
+    baixo nao impede a entrada de abrir.
+    """
+    nome = f"{BORDA_SERVICO}.{amb.espaco}.svc.cluster.local"
+    return [
+        "/bin/sh", "-c",
+        f"wget -q -O /dev/null http://127.0.0.1:2019/config/ && nc -z 127.0.0.1 {PORTA_DA_ENTRADA} && nslookup {nome} >/dev/null",
+    ]
+
+
+def _sonda_de_arranque(servico: fonte.Servico, amb: Ambiente = STAGING) -> dict | None:
+    if servico.nome == BORDA_SERVICO:
+        # Um `exec`, mas so ate a primeira resposta: nao e a sonda repetida que pesou no no (KAM-421).
+        return {
+            "exec": {"command": arranque_da_entrada(amb)}, "failureThreshold": TENTATIVAS_DO_ARRANQUE,
+            "periodSeconds": PERIODO_DO_ARRANQUE, "timeoutSeconds": PRAZO_DA_SONDA,
+        }
     http = servico.sonda_http
     return http and {
         "failureThreshold": TENTATIVAS_DO_ARRANQUE,
@@ -370,9 +403,11 @@ def pod(
         "securityContext": endurecimento(servico.uid, servico.gid, servico.acrescenta),
         "volumeMounts": montagens,
     }
-    arranque = _sonda_de_arranque(servico)
+    arranque = _sonda_de_arranque(servico, amb)
     if arranque:
         contentor["startupProbe"] = arranque
+    if saida_de(servico.nome):
+        contentor["lifecycle"] = saida_de(servico.nome)
     if servico.volumes == () and not montagens:
         raise fonte.FormaDesconhecida(f"`{servico.nome}`: sem nenhuma montagem")
     especificacao: dict = {
@@ -396,8 +431,10 @@ def pod(
 #: Os servicos de uma replica que aguentam duas durante a troca (KAM-459): o novo fica pronto antes de o
 #: antigo parar. O `com` so serve pedidos: nao consome filas nem tem tarefas periodicas, cada escrita e uma
 #: transaccao na base, e a importacao em fundo tranca a linha e confirma a marca. A prova dos que ficam de
-#: fora esta no `docs/evidencia/KAM-459.md`. Um nome novo aqui pede a mesma prova.
-SOBREPOEM = frozenset({"com"})
+#: fora esta no `docs/evidencia/KAM-459.md`. O `proxy-tls` (KAM-490) so encaminha pedidos: nao consome filas, nao
+#: guarda nada em disco nem ocupa uma porta do no; a prova esta no `docs/evidencia/KAM-490.md`. Um nome novo aqui
+#: pede a mesma prova, e a de que acaba os pedidos a meio ao parar.
+SOBREPOEM = frozenset({"com", BORDA_SERVICO})
 
 
 def troca(servico: fonte.Servico) -> dict:
@@ -519,7 +556,7 @@ def politicas(redes: list[str], amb: Ambiente = STAGING) -> list[dict]:
                 "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}},
                 "podSelector": {"matchLabels": {NOME: "traefik"}},
             }],
-            "ports": _tcp(8443),
+            "ports": _tcp(PORTA_DA_ENTRADA),
         }]),
         _politica("nomes", {"matchExpressions": [{"key": NOME, "operator": "NotIn", "values": [DNS, PROXY]}]},
                   egress=[{"ports": resolver, "to": [{"podSelector": so_o_dns}]}]),
