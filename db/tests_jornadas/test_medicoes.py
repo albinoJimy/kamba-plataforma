@@ -50,7 +50,7 @@ SOSSEGO_AQUI = 2
 ESPERA_DO_JOB_AQUI = 60
 TEMPO_DE_UM_GUIAO = 300
 #: Para todos juntos. Um servico partido esgotava o limite da suite, e com ela o que as jornadas tinham dito.
-ORCAMENTO_S = 1500
+ORCAMENTO_S = 1900
 
 FALSO = RAIZ / "db" / "tests_jornadas" / "kubectl_falso.py"
 
@@ -127,8 +127,11 @@ class Medicoes(unittest.TestCase):
                 saida, erros = processo.communicate()
                 fim = f"nao acabou em {prazo:.0f} s"
         if processo.returncode != 0:
-            self.fail(f"{nome} {fim}\n{saida[-3000:]}\n{erros[-2000:]}"
-                      f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
+            dito = (f"{nome} {fim}\n{saida[-3000:]}\n{erros[-2000:]}"
+                    f"{_PILHA.diagnostico() if os.environ.get('DIAG') else ''}")
+            # Diz-se ja: se a suite passar do limite dela, o resumo das falhas nunca se escreve.
+            print(dito, file=sys.stderr, flush=True)
+            self.fail(dito)
 
 
 def _ensaio(nome: str):

@@ -8,6 +8,7 @@ Ferramenta de medicao, nao gate: reusa o guiao do G2 e as pecas da `numerario`.
    cobranca. Com um so meio activo, quem pergunta ja nao ve «Outro meio»;
 4. a loja diz duas vezes um valor abaixo do total: o cliente ouve o recebido e o em falta, e paga so o que falta;
 5. a loja nao responde: o cliente ouve o aviso, e depois o pedido expira com o «Refazer pedido», sem «Tentar outra vez».
+   Das 20h as 8h de Luanda esse ultimo aviso nao sai, e mede-se que ficou guardado para as oito (KAM-477).
 
 **Limites.** O que a loja responde e a funcao da base que o WhatsApp do dono chama, com o confirmador da loja de ensaio, e
 nao uma mensagem dele: isso prova-se no telefone. As 23 horas do silencio empurram-se na base, so nas linhas desta cobranca.
@@ -168,6 +169,17 @@ def o_que_a_loja_nao_responde(cliente):
         "WHERE tenant_id = '%s' AND id = '%s' AND estado = 'emitida';" % (TENANT, vista[3]))
     certa, ficou = esperar_pela_ultima(cliente, lambda v: (v[2], v[4], v[6]) == ("expirada", "expirada", "0"))
     exigir("expira e solta o stock", certa, "a cobranca, a encomenda ou a reserva ficaram de pe", encomenda=ficou)
+    if um("/*q:hora*/ SELECT extract(hour FROM now() AT TIME ZONE 'Africa/Luanda') NOT BETWEEN 8 AND 19;") == "t":
+        # Das 20h as 8h o aviso de expirado espera pela manha (KAM-477), e a medicao nao fica ate la.
+        guardado = esperar(lambda: sql(
+            "/*q:de-noite*/ SELECT motivo FROM platform.held_notices WHERE tipo = 'order.expired' "
+            "AND destinatario = 'cliente' AND estado = 'guardado' AND order_id = '%s';" % vista[0]
+        ) == [["horas_de_silencio"]], ESPERA_DO_EVENTO_S)
+        sql("/*q:calar*/ UPDATE platform.held_notices SET estado = 'calado', motivo = 'ja_nao_e_verdade' "
+            "WHERE estado = 'guardado' AND order_id = '%s';" % vista[0])
+        exigir("de noite o aviso fica para as oito", bool(guardado), "o aviso do expirado saiu, ou nao se guardou",
+               encomenda=vista[0])
+        return
     aviso = aviso_com(cliente, "O prazo para pagar", desde)
     exigir("refazer, e nao tentar", bool(aviso) and "refazer:" + vista[1] in aviso["opcoes"].values() and
            not ids_de(aviso, "tentar:"), "o aviso nao traz so o refazer",
