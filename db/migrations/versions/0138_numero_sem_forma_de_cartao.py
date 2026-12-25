@@ -8,12 +8,13 @@ por uma marca treze a dezanove algarismos seguidos que passam no Luhn. O `080652
 «24000» perdia-se assim, sempre. A guarda nao muda: muda a forma dos numeros novos.
 
 * **Letra na 4.a e na 5.a posicao.** Sobram no maximo tres algarismos de cada lado, que com um
-  telefone de nove somam doze.
+  telefone de nove somam doze. A da 4.a impede tambem que o numero comece um IBAN (duas letras e
+  dois algarismos), que a guarda procura a parte. A da 5.a, com a regra seguinte, e folga.
 * **Nunca tres algarismos seguidos.** Com o indicativo («244 923…») o telefone tem doze, e tres
   ja faziam um cartao: 3 em cada mil. A guarda so junta grupos de tres ou mais algarismos.
 * **Pelo menos um algarismo.** Um numero so de letras parece uma palavra, e o AGR nao o
   reconhece a meio de uma frase em minusculas (`numero_do_pedido`). Com duas posicoes presas a
-  letras passava de 5% para 10,5% dos pedidos; assim deixa de acontecer.
+  letras passava de 5% para 10,6% dos pedidos; assim deixa de acontecer.
 
 Sorteia-se o numero inteiro, como na `0030`, e repete-se ate ter a forma. Nao enviesa: todos os
 que tem a forma saem com a mesma probabilidade. Sao 22^2 x ((32^3 - 10^3)^2 - 22^6), cerca de 434
