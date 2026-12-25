@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.256"
+versao_dicionario: "1.258"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -9057,6 +9057,22 @@ entradas:
       - "duplicado"
     variantes_literais: []
   - seccao: "3.33"
+    conceito: "Espera de um evento por outra mensagem"
+    canonico: "cabeçalho x-kamba-espera-desde"
+    literais:
+      - "x-kamba-espera-desde"
+    nomes:
+      - "x"
+      - "kamba"
+      - "espera"
+      - "desde"
+    nomes_nota:
+      - "Retry"
+      - "After"
+      - "espera_desde"
+      - "TECTO_DA_ESPERA_S"
+    variantes_literais: []
+  - seccao: "3.33"
     conceito: "Variáveis da casca"
     canonico: "KAMBA_PONTE_CONSUMERS, KAMBA_PONTE_ALVO, KAMBA_PONTE_SEGREDO, PONTE_PORT"
     literais:
@@ -11049,7 +11065,7 @@ entradas:
     variantes_literais: []
   - seccao: "3.39"
     conceito: "As rotas da API interna do COM"
-    canonico: "Quarenta e oito, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board"
+    canonico: "Quarenta e nove, as do ROTAS de ../services/com/src/api/interna.ts: POST /internal/offer-view, /internal/propose-cart, /internal/create-order, /internal/get-order, /internal/list-orders, /internal/transition, /internal/request-owner-confirmation, /internal/list-offers, /internal/update-offer, /internal/get-offer, /internal/channel-view, /internal/screen, /internal/upsert-product-draft, /internal/publish-product, /internal/order-contact, /internal/order-payment-reference, /internal/store-settings, /internal/update-store-setting, /internal/import-catalog, /internal/get-import, /internal/delivery-zones, /internal/save-delivery-zone, /internal/pickup-points, /internal/save-pickup-point, /internal/mark-pickup-days, /internal/refund-cases, /internal/resolve-refund, /internal/bank-entries, /internal/import-bank-statement, /internal/settle-bank-entry, /internal/change-payment-method, /internal/save-cart, /internal/saved-cart, /internal/drop-cart, /internal/customer-details, /internal/save-customer-detail, /internal/delete-customer-details, /internal/preparations, /internal/report-missing-item, /internal/resolve-missing-item, /internal/save-delivery-address, /internal/order-address, /internal/product-details, /internal/save-product-details, /internal/cancel-order, /internal/resolve-cancellation, /internal/reschedule-delivery, /internal/day-board, /internal/sales-indicators"
     literais:
       - "ROTAS"
     nomes:
@@ -16042,6 +16058,7 @@ entradas:
       - "dia"
       - "pagamento"
       - "pagamento_confirmar"
+      - "indicadores"
       - "motivo"
       - "sem_sessao"
       - "nao_encontrado"
@@ -32209,6 +32226,188 @@ entradas:
       - "db_connections_max"
     nomes_nota:
       - "max_connections"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Interruptor dos indicadores"
+    canonico: "KAMBA_INDICADORES"
+    literais:
+      - "KAMBA_INDICADORES"
+    nomes:
+      - "KAMBA_INDICADORES"
+    nomes_nota:
+      - "ligada"
+      - "onboarding"
+      - "web"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Indicadores de uma loja numa janela"
+    canonico: "dat.agg_tenant_dia"
+    literais:
+      - "dat.agg_tenant_dia"
+    nomes:
+      - "dat.agg_tenant_dia"
+    nomes_nota:
+      - "tenant_id"
+      - "dia"
+      - "dias"
+      - "NULL"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Conversas"
+    canonico: "conversas, conversas_desde"
+    literais:
+      - "conversas"
+      - "conversas_desde"
+    nomes:
+      - "conversas"
+      - "conversas_desde"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Pesquisas"
+    canonico: "consultas, clientes_consulta, consultas_desde"
+    literais:
+      - "consultas"
+      - "clientes_consulta"
+      - "consultas_desde"
+    nomes:
+      - "consultas"
+      - "clientes_consulta"
+      - "consultas_desde"
+    nomes_nota:
+      - "tool_audit"
+      - "search_catalog"
+      - "ok"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Carrinhos"
+    canonico: "carrinhos, carrinhos_itens, carrinhos_encomendados, carrinhos_abandonados, clientes_carrinho, carrinhos_desde"
+    literais:
+      - "carrinhos"
+      - "carrinhos_itens"
+      - "carrinhos_encomendados"
+      - "carrinhos_abandonados"
+      - "clientes_carrinho"
+      - "carrinhos_desde"
+    nomes:
+      - "carrinhos"
+      - "carrinhos_itens"
+      - "carrinhos_encomendados"
+      - "carrinhos_abandonados"
+      - "clientes_carrinho"
+      - "carrinhos_desde"
+    nomes_nota:
+      - "saved_carts"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Encomendas"
+    canonico: "pedidos_criados, clientes_pedido, pedidos_pagos, clientes_pago, pedidos_cancelados, pedidos_expirados"
+    literais:
+      - "pedidos_criados"
+      - "clientes_pedido"
+      - "pedidos_pagos"
+      - "clientes_pago"
+      - "pedidos_cancelados"
+      - "pedidos_expirados"
+    nomes:
+      - "pedidos_criados"
+      - "clientes_pedido"
+      - "pedidos_pagos"
+      - "clientes_pago"
+      - "pedidos_cancelados"
+      - "pedidos_expirados"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Valor pago"
+    canonico: "gmv_pago_minor"
+    literais:
+      - "gmv_pago_minor"
+    nomes:
+      - "gmv_pago_minor"
+    nomes_nota:
+      - "total_minor"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Tempo até ao pagamento"
+    canonico: "pago_mediana_s"
+    literais:
+      - "pago_mediana_s"
+    nomes:
+      - "pago_mediana_s"
+    nomes_nota:
+      - "paga_at"
+      - "criado_at"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "O primeiro dia de uma fonte"
+    canonico: "sufixo _desde"
+    literais:
+      - "_desde"
+    nomes:
+      - "_desde"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Instante do cálculo"
+    canonico: "calculado_at"
+    literais:
+      - "calculado_at"
+    nomes:
+      - "calculado_at"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "O que se procurou"
+    canonico: "dat.procura_dia"
+    literais:
+      - "dat.procura_dia"
+    nomes:
+      - "dat.procura_dia"
+    nomes_nota:
+      - "tenant_id"
+      - "dia"
+      - "tipo"
+      - "chave"
+      - "vezes"
+      - "termo"
+      - "produto"
+      - "sku"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Ler os indicadores"
+    canonico: "POST /internal/sales-indicators, corpo {}"
+    literais:
+      - "{}"
+    nomes: []
+    nomes_nota:
+      - "ate"
+      - "calculadoAt"
+      - "atrasado"
+      - "janelas"
+      - "procuraDesde"
+      - "procura"
+      - "termos"
+      - "produtos"
+      - "encontrados"
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "Página dos indicadores"
+    canonico: "GET /painel/indicadores, «Vendas»"
+    literais: []
+    nomes: []
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.130"
+    conceito: "A volta diária"
+    canonico: "job indicadores"
+    literais:
+      - "indicadores"
+    nomes:
+      - "indicadores"
+    nomes_nota:
+      - "kamba_app"
+      - "kamba_batch"
     variantes_literais: []
   - seccao: "3.131"
     conceito: "Uma suspensão"

@@ -57,9 +57,10 @@ class TestOInventario(unittest.TestCase):
         por_estado = {e: [j.nome for j in INVENTARIO if j.estado == e] for e in jobs.ESTADOS}
         # KAM-289: o cancelamento das encomendas sem referencia, a seguir ao prazo do dono.
         # KAM-438: a volta dos lembretes.
+        # KAM-412: as contas dos indicadores de vendas.
         self.assertEqual(
             por_estado["agendado"],
-            [NOME, "encomendas-sem-referencia", "lembretes", "retencao-e-purga", "verificacao-da-auditoria"],
+            [NOME, "encomendas-sem-referencia", "lembretes", "indicadores", "retencao-e-purga", "verificacao-da-auditoria"],
         )
         self.assertEqual(por_estado["dentro_de"], ["particoes-dos-meses-seguintes"])
         self.assertEqual(

@@ -776,6 +776,8 @@ services:
       # KAM-390: os esgotados no fim da pesquisa, menos o que melhor casa com a
       # pergunta. Ligada so em staging, para medir; prod espera.
       KAMBA_ESGOTADOS_NO_FIM: ligada
+      # KAM-412: conta o que se procurou, sem o texto do cliente; a mesma flag do `com`.
+      KAMBA_INDICADORES: ligada
       # KAM-386: a marca, a categoria e as caracteristicas do pedido filtram a pesquisa. Ligada so em
       # staging, para medir; os textos sao proposta. O `idx` leva a mesma; a ordem nao importa.
       KAMBA_FILTROS_DA_PESQUISA: ligada
@@ -1084,6 +1086,8 @@ services:
       COM_SAIDA_E_ENTREGA: "1"
       # KAM-410: o painel do dia. A mesma flag no `onboarding-web`.
       COM_PAINEL_DO_DIA: "1"
+      # KAM-412: os indicadores de vendas. A mesma flag no `agr`, no `onboarding-web` e no *job* `indicadores`.
+      KAMBA_INDICADORES: ligada
       # KAM-400: os meios de pagamento que a loja pode ligar.
       COM_MEIOS_DE_PAGAMENTO: "transferencia,multicaixa_express,numerario_loja,numerario_entrega"
       # KAM-398: o prazo para pagar por loja e por meio. A mesma flag no `agr` e no `onboarding-web`.
@@ -1326,6 +1330,8 @@ services:
       # KAM-410: a pagina do dia; a mesma flag do `com`. E a do pagamento; a mesma do `agr`.
       COM_PAINEL_DO_DIA: "1"
       KAMBA_CONFIRMAR_NO_PAINEL: ligada
+      # KAM-412: a pagina dos indicadores de vendas; a mesma flag do `com`.
+      KAMBA_INDICADORES: ligada
       # KAM-434: os avisos ao dono por receber, na pagina das encomendas; a mesma flag do `agr`.
       KAMBA_AVISOS_AO_DONO: ligada
       # KAM-433: a pagina da segunda pessoa; a mesma flag do `com`.

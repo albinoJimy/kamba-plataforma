@@ -94,7 +94,7 @@ class ComGuardados(unittest.TestCase):
     def passam(self, segundos: float) -> None:
         self.agora = self.servidor.agora = self.agora + segundos
 
-    def entrega(self, envelope: dict[str, Any], *, tentativas: int = 1) -> str:
+    def entrega(self, envelope: dict[str, Any], *, tentativas: int = 1, espera_desde: str | None = None) -> str:
         """Uma entrega. O envelope fica no arquivo, como a relay o deixa."""
         self.servidor.arquivo[envelope["id"]] = envelope
         consumidor = monta(
@@ -109,7 +109,7 @@ class ComGuardados(unittest.TestCase):
         pedido = {
             "event_id": envelope["id"], "tenant_id": TENANT, "envelope": envelope, "tentativas": tentativas,
         }
-        return asyncio.run(consumidor.entregar(pedido)).desfecho
+        return asyncio.run(consumidor.entregar(pedido, espera_desde=espera_desde)).desfecho
 
     def aviso(self, envelope: dict[str, Any], leitura_: Any = None, **mais: Any) -> str:
         """Um evento novo, com um id seu."""

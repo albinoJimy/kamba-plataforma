@@ -1339,6 +1339,14 @@ def _carrinho_guardado(cursor, tenant_id: str, canario: str) -> None:
     )
 
 
+def _procura_do_dia(cursor, tenant_id: str, canario: str) -> None:
+    """Um produto procurado (KAM-412). O canario vai na `chave`, que num produto e o `sku`."""
+    cursor.execute(
+        "INSERT INTO dat.procura_dia (tenant_id, dia, tipo, chave) VALUES (%s, current_date, 'produto', %s)",
+        (tenant_id, canario),
+    )
+
+
 def _morada_de_entrega(cursor, tenant_id: str, canario: str) -> None:
     """Uma morada por usar (KAM-395). O canario vai no `referencia_enc`, em octetos.
 
@@ -2226,6 +2234,8 @@ RECEITAS: dict[tuple[str, str], Receita] = {
     ("platform", "saved_carts"): Receita(
         _carrinho_guardado, "draft_id", "expira_at", "2099-01-01T00:00:00+00:00", semeador="admin",
     ),
+    # KAM-412: o que se procurou na loja, com `UPDATE` so da contagem.
+    ("dat", "procura_dia"): Receita(_procura_do_dia, "chave", "vezes", 7, semeador="admin"),
     # KAM-395: a morada de entrega. So a identidade ve a cifra.
     ("platform", "delivery_addresses"): _identidade(
         _morada_de_entrega, "referencia_enc", "expira_at", "2099-01-01T00:00:00+00:00", _octetos
@@ -2787,6 +2797,9 @@ SEM_RECEITA_COM_RAZAO = {
     # que faz as perguntas do X-04 — ler e escrever no nome de outro tenant, e
     # sem contexto nenhum — sem precisar de apagar nada.
     ("dat", "llm_call_log"),
+    # KAM-412: so numeros e datas, sem coluna onde um canario caiba. O isolamento prova-se em
+    # `db/tests/test_indicadores_schema.py`: a loja ao lado le zero linhas, e a aplicacao nao escreve.
+    ("dat", "agg_tenant_dia"),
     # **A particao `llm_call_log_default` nao entra aqui**, e isso mediu-se: o
     # `tabelas_isoladas` do `catalogo.py` exclui particoes
     # (`NOT c.relispartition`) desde o KAM-005, porque elas tem verificacao
@@ -2906,6 +2919,7 @@ ORDEM = (
     ("platform", "held_notices"),
     # KAM-393: o carrinho aponta o contacto; ninguem o aponta.
     ("platform", "saved_carts"),
+    ("dat", "procura_dia"),
     # KAM-433: o pedido aponta o contacto; ninguem o aponta.
     ("platform", "payment_confirmer_requests"),
     # KAM-495: a suspensao aponta o contacto; ninguem a aponta.

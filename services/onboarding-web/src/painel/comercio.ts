@@ -55,6 +55,7 @@ import type {
   ResultadoDoExtracto,
 } from "./devolucoes.ts";
 import type { EncomendaDoDia, LeitorDoDia, PainelDoDia } from "./dia.ts";
+import type { Indicadores, LeitorDosIndicadores } from "./indicadores.ts";
 import type { DesfechoDaFicha, Ficha, FichaDoPainel, GravacaoDaFicha } from "./ficha.ts";
 import type { DecisaoFeita } from "./cancelamento.ts";
 import type { Accao, EncomendaAPreparar, Feito as PassoFeito, ListaDePreparacoes, PreparacaoDoPainel } from "./preparacao.ts";
@@ -437,7 +438,7 @@ const ERROS_CONHECIDOS = new Set(["NOT_FOUND", "VALIDATION_ERROR", "TENANT_MISMA
  * era dizer-lhe que acertou num identificador alheio.
  */
 export class ComercioPorHttp
-  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia
+  implements Comercio, DefinicoesDoPainel, ZonasDoPainel, PontosDoPainel, DevolucoesDoPainel, PreparacaoDoPainel, FichaDoPainel, LeitorDoDia, LeitorDosIndicadores
 {
   readonly #base: string;
   readonly #credencial: string;
@@ -648,6 +649,21 @@ export class ComercioPorHttp
     const v = r.valor as Omit<PainelDoDia, "fila"> & { fila: Record<string, unknown>[] };
     const fila = v.fila.map((e) => ({ ...e, totalMinor: minor(e["totalMinor"]) ?? 0n }) as unknown as EncomendaDoDia);
     return { tipo: "ok", valor: { ...v, fila } };
+  }
+
+  /** Os indicadores de vendas (KAM-412). Ver o `./indicadores.ts`. */
+  async lerIndicadores(tenantId: string, a: Actor): Promise<Resposta<Indicadores>> {
+    const r = await this.#chamar("/internal/sales-indicators", tenantId, a, {});
+    if (r.tipo !== "ok") return r as Resposta<never>;
+    const v = r.valor as Omit<Indicadores, "janelas"> & { janelas: Record<string, unknown>[] };
+    const janelas: Indicadores["janelas"][number][] = [];
+    for (const j of v.janelas) {
+      const gmvPagoMinor = minor(j["gmvPagoMinor"]);
+      // Um valor que não se lê não passa a zero.
+      if (gmvPagoMinor === null || gmvPagoMinor === undefined) return { tipo: "erro", erro: "UPSTREAM_DOWN" };
+      janelas.push({ ...j, gmvPagoMinor } as unknown as Indicadores["janelas"][number]);
+    }
+    return { tipo: "ok", valor: { ...v, janelas } };
   }
 
   /** A preparação das encomendas (KAM-406). Ver o `./preparacao.ts`. */

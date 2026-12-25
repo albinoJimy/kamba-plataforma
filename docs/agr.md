@@ -2179,6 +2179,16 @@ evt.<consumer>.p<0..15>  (BullMQ, casca em TypeScript — KAM-194)
 | 200 | tratado — **inclui** o que foi para a DLQ | completa o *job* |
 | 400 | o corpo não é uma entrega | não vale a pena repetir |
 | 503 + `Retry-After` | volta | re-enfileira com o atraso |
+| 503 + `Retry-After` + `x-kamba-espera-desde` | espera por outra mensagem, e não falhou (KAM-492) | re-enfileira com o atraso, **sem gastar uma tentativa** |
+
+**A espera por uma resposta por entregar acaba aos 120 s** (`TECTO_DA_ESPERA_S`, *proposta*), contados da primeira espera do
+evento e não da última resposta. As instruções de pagamento esperam pelo «pedido registado» (KAM-361), e os avisos guardados
+pela resposta ao cliente (KAM-475). Volta-se a ver ao fim de 1, 6, 36 e 120 segundos; passado o tecto a mensagem sai. O AGR tem
+duas réplicas, por isso a hora da primeira espera vai no cabeçalho e a ponte devolve-a; `0` é «ainda não esperou». Um valor que não
+seja uma hora recente é ignorado, e a conta começa ali. Uma ponte anterior a esta não manda o cabeçalho, e conta-se pela tentativa
+em curso. Até ao KAM-492 a
+espera gastava os degraus da escada, e uma mensagem recusada a meio levava a volta seguinte aos 600 s
+(`eventos/espera.py`).
 
 **Um evento que foi para a DLQ responde 200**, e isso enganaria quem o lesse ao
 contrário: um 500 ali punha o BullMQ a repetir o que já está registado e a
@@ -2963,5 +2973,6 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.67 | 2026-12-25 | KAM-384 | §7-F: a imagem de um cliente que ficou guardada, a legenda como texto, e os dois botões |
 | 1.68 | 2026-12-25 | KAM-386 | §7-F: a marca, as características, a categoria e o preço do pedido filtram a pesquisa, e o cliente ouve quando nada cumpre tudo |
 | 1.69 | 2026-12-25 | KAM-434 | §7-F: o aviso de um pedido novo ao dono deixa de dizer o valor, que ele tem de ler no banco |
-| 1.70 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |
-| 1.71 | 2026-12-25 | KAM-484 | §7-F: a operação decide pelo acesso de excepção, e já não por um comando com um nome escrito |
+| 1.70 | 2026-12-25 | KAM-492 | §7-H: a espera por uma resposta por entregar acaba em 120 s e não gasta tentativas |
+| 1.71 | 2026-12-25 | KAM-495 | §7-F: com as confirmações paradas pela KAMBÁ, quem tenta confirmar ouve-o, e ninguém é avisado de um pagamento por confirmar |
+| 1.72 | 2026-12-25 | KAM-484 | §7-F: a operação decide pelo acesso de excepção, e já não por um comando com um nome escrito |
