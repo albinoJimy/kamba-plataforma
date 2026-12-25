@@ -78,8 +78,8 @@ class No:
             self.opcoes[1] = ("Alterar", "rever")
 
     def receber(self, mensagem) -> None:
-        if mensagem["type"] == "text":
-            dito = mensagem["text"]["body"]
+        dito = mensagem.get("text", {}).get("body") or mensagem.get("image", {}).get("caption")
+        if dito:
             self.linhas.update({"stg-carregador": 1} if "carregador" in dito else {"stg-cabo": 2})
             self.versao += 1
             return self.resumo()

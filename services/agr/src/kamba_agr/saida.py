@@ -139,6 +139,8 @@ TITULOS: Final = {
     "menu:comprar": "Comprar produtos",
     "menu:procurar": "Procurar um produto",
     "menu:ver": "Ver o menu",
+    # KAM-384, *proposta*: o `BOTAO_PROCURAR`.
+    "img:procurar": "Procurar produto",
     "menu:pedido": "O meu pedido",
     "menu:loja": "Horário e morada",
     "menu:humano": "Falar com um colega",
@@ -243,6 +245,8 @@ BOTAO_OUTRO_PRODUTO: Final = "art:outro"
 OPCAO_COMPRAR: Final = "menu:comprar"
 OPCAO_PROCURAR: Final = "menu:procurar"
 OPCAO_VER_O_MENU: Final = "menu:ver"
+#: KAM-384, *proposta*. O que se oferece a quem mandou uma imagem que nenhum passo usa.
+BOTAO_PROCURAR: Final = "img:procurar"
 
 #: KAM-409. O botao que volta a mostrar como se paga um pedido por pagar, com o numero
 #: publico dele no `id`. Titulo aprovado a 2026-12-24.

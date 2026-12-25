@@ -234,6 +234,28 @@ class TestApagar(ComDados):
         self.assertIsNone(self.do_dono(encomenda)[1]["valor"]["dados"])
         self.assertIn("nome", self.falta())
 
+    def test_acaba_o_prazo_das_imagens_que_o_cliente_mandou(self) -> None:
+        """KAM-384. A purga da noite leva-as; largar so as observacoes nao lhes toca."""
+        canal = factories.canal(self.cursor, self.tenant)
+        self.cursor.execute(
+            "INSERT INTO platform.conversations (tenant_id, contact_id, channel_id) VALUES (%s, %s, %s)",
+            (self.tenant, self.contacto, canal))
+        self.cursor.execute(
+            "INSERT INTO platform.media_assets (tenant_id, contact_id, conversation_id, wamid, media_id, classe, "
+            " estado, retain_until) SELECT tenant_id, contact_id, id, 'wamid.' || id, 'm', 'media_imagem', 'pendente', "
+            " now() + interval '90 days' FROM platform.conversations WHERE tenant_id = %s AND contact_id = %s",
+            (self.tenant, self.contacto))
+        self.assertEqual(self.cursor.rowcount, 1)
+        por_acabar = (
+            "SELECT count(*) FROM platform.media_assets WHERE tenant_id = %s AND contact_id = %s "
+            " AND retain_until > now()", (self.tenant, self.contacto))
+        self.apagar(so_observacoes=True)
+        self.cursor.execute(*por_acabar)
+        self.assertEqual(self.cursor.fetchone()[0], 1)
+        self.apagar()
+        self.cursor.execute(*por_acabar)
+        self.assertEqual(self.cursor.fetchone()[0], 0)
+
     def test_largar_so_as_observacoes_deixa_o_resto(self) -> None:
         self.ligar_na_loja(OBSERVACOES)
         self.guardar("nome", NOME)

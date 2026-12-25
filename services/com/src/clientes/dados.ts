@@ -67,6 +67,15 @@ export const SQL_PRENDER_OBSERVACOES = `
   RETURNING campo
 `;
 
+/**
+ * KAM-384: as imagens que o cliente mandou perdem o prazo, e a purga da noite leva o objecto e a
+ * linha. O mesmo da `LARGAR_MIDIA` da identidade, para quem apaga os dados e continua cliente.
+ */
+export const SQL_LARGAR_MIDIA = `
+  UPDATE platform.media_assets SET retain_until = now()
+   WHERE tenant_id = $1 AND contact_id = $2::uuid AND retain_until > now()
+`;
+
 /** O cofre: o *pool* do `kamba_identity` e o módulo que cifra. */
 export interface CofreDosClientes {
   readonly pool: PoolDaIdentidade;
@@ -143,6 +152,7 @@ export function operacoesDosClientes(comTenant: ComTenant, cofre: CofreDosClient
         const apagados = await comLigacao(cofre, (ligacao) =>
           cofre.identidade.comSelo(ligacao, tenantId, contactId, async (s) => {
             const { rowCount } = await ligacao.query(SQL_APAGAR, [tenantId, s.contactId, soObservacoes]);
+            if (!soObservacoes) await ligacao.query(SQL_LARGAR_MIDIA, [tenantId, s.contactId]);
             return rowCount ?? 0;
           }),
         );

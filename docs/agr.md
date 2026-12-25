@@ -1234,6 +1234,12 @@ nada que ler (`input_kind` `sem_texto`), e ele pede que se escreva. Com uma enco
 o texto diz para escrever «já paguei». Uma reacção ou um autocolante não têm resposta, e contam-se em
 `agr_turns_total{outcome="ignorado"}` (`tecnica/01` §5.4). Num lote com uma mensagem escrita, decide a escrita. Vale nas três verticais.
 Uma localização continua a servir de morada quando a entrega a espera (KAM-395); fora disso, o `ingest` dá-lhe o mesmo `sem_texto`.
+Uma imagem que o CHR guardou (KAM-384) traz o `asset_id`, que fica no estado só nesse turno: a resposta diz que a imagem chegou e que o
+assistente não a vê, com «Procurar produto» e «Falar com um colega». Com um pedido por pagar, diz que uma imagem não confirma o
+pagamento. Com legenda, o turno é de texto, e a legenda é a frase do cliente. Uma legenda que não pede nada («segue
+o comprovativo») tem a mesma resposta. Num lote só chega ao estado a referência da primeira imagem. As de um álbum chegam uma a uma,
+porque cada uma espera pela descarga: as que vêm até 10 s depois da resposta à anterior não têm outra (`INTERVALO_DO_ALBUM_S`,
+*proposta*), e contam-se como `ignorado`. A resposta à imagem não tapa a pergunta que estava no ecrã: «o segundo» ainda é da lista.
 A pergunta da entrega fica de pé mais um turno. Um «sim» a uma oferta anterior (falar com um colega, apagar os dados, cancelar) não:
 depois de uma imagem tem de se voltar a pedir.
 
@@ -2935,3 +2941,4 @@ contexto de quem chama o `ainvoke`; medido pela bateria).
 | 1.64 | 2026-12-25 | KAM-408 | §7-F: o cliente sabe que a encomenda saiu, chegou ou não se conseguiu entregar, e escolhe outro dia num toque |
 | 1.65 | 2026-12-25 | KAM-410 | §7-F: confirmar um pagamento no painel, com a regra do WhatsApp, atrás de flag desligada |
 | 1.66 | 2026-12-25 | KAM-383 | O menu de entrada e a retoma do pedido por pagar ou do carrinho, atrás de `KAMBA_MENU_DE_ENTRADA` |
+| 1.67 | 2026-12-25 | KAM-384 | §7-F: a imagem de um cliente que ficou guardada, a legenda como texto, e os dois botões |

@@ -96,7 +96,7 @@
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     },
     "asset_id": {
-      "description": "A referencia da media de uma `image` do dono na `platform.media_assets` (KAM-231) — o `asset_id` que o MED do KAM-020 devolve, ou que o painel grava —, e nunca os bytes, a chave do objecto no STO ou o `media_id` da Meta: os detalhes da Meta nao saem do CHR. O AGR le a linha por este identificador, com o tenant da invocacao, e so se estiver `armazenado` e for da classe `media_imagem`; uma que nao se encontre nao vira rascunho. So com `type` `image` e `persona` `dono`. Campo ADITIVO da v1 e por isso opcional: sem ele, uma foto nao chega ao catalogo, como ate aqui.",
+      "description": "A referencia da media de uma `image` na `platform.media_assets` (KAM-231; a de um cliente desde o KAM-384) — o `asset_id` que o MED do KAM-020 devolve, ou que o painel grava —, e nunca os bytes, a chave do objecto no STO ou o `media_id` da Meta: os detalhes da Meta nao saem do CHR. O AGR le a linha por este identificador, com o tenant da invocacao, e so se estiver `armazenado` e for da classe `media_imagem`; uma que nao se encontre nao vira rascunho. A de um cliente so diz que a imagem ficou guardada, e nunca e prova de pagamento (ADR-013). So com `type` `image`. Campo ADITIVO da v1 e por isso opcional: sem ele, uma foto nao chega ao catalogo, como ate aqui.",
       "type": "string",
       "format": "uuid",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -109,10 +109,8 @@
       }
     },
     "asset_id": {
-      "required": ["persona"],
       "properties": {
-        "type": { "const": "image" },
-        "persona": { "const": "dono" }
+        "type": { "const": "image" }
       }
     }
   }

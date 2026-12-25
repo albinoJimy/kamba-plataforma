@@ -1,13 +1,15 @@
 """As opcoes da ultima pergunta que **chegou** ao cliente, lidas da `agent_replies` (KAM-458).
 
 A linha da resposta ja guarda os botoes e a lista que sairam, escrita na transaccao do envio.
-Le-se dela, e nao de um campo do *checkpoint*, por tres razoes:
+Le-se dela, e nao de um campo do *checkpoint*, por estas razoes:
 
 * uma mensagem que nasce **fora** de um turno (um evento, um *job*) escreve a mesma linha, e
   nao tem *checkpoint* para onde escrever;
 * so conta uma resposta com `entregue_at`: uma lista que nao saiu nao foi vista, e uma resposta
   escrita nao se pode ligar a ela. Se a ultima esta por entregar, nao ha nenhuma: a de antes
   tambem ja nao e «essa»;
+* a resposta a uma imagem (KAM-384) salta-se: quem manda uma foto a meio de uma lista e depois
+  escreve «o segundo» responde a lista, e nao aos dois botoes da imagem;
 * o turno que se repete nao le a resposta que ele proprio deu (a chave leva o `turn_id`).
 """
 
@@ -19,6 +21,7 @@ from typing import Any, Final
 from kamba_core import tenant_guard
 
 from .escolhas import Aberta, aberta_de
+from .saida import BOTAO_PROCURAR
 
 #: Vai pelo indice `agent_replies_conversa_idx (tenant_id, conversation_id, criado_at)`.
 SQL_OPCOES_ABERTAS: Final = (
@@ -27,6 +30,7 @@ SQL_OPCOES_ABERTAS: Final = (
     "AND criado_at > now() - make_interval(secs => %s) "
     "AND template_nome IS NULL "
     "AND (jsonb_array_length(botoes) > 0 OR lista IS NOT NULL) "
+    f"AND NOT botoes @> '[{{\"id\": \"{BOTAO_PROCURAR}\"}}]'::jsonb "
     "AND NOT starts_with(chave, %s) "
     "ORDER BY criado_at DESC LIMIT 1"
 )

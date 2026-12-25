@@ -76,6 +76,19 @@ textos:
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_SO_TEXTO_POR_PAGAR"
 
+  # KAM-384: *proposta*, por aprovar. Vão com os botões «Procurar produto» e «Falar com um colega».
+  - id: vendedor_imagem_recebida
+    texto: "Recebi a imagem, mas não consigo ver o que ela mostra. Escreva o que procura, ou toque numa destas opções."
+    accao_seguinte: "escrever o que procura, ou tocar num botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_IMAGEM_RECEBIDA"
+
+  - id: vendedor_imagem_por_pagar
+    texto: "Recebi a imagem, mas uma imagem não confirma o pagamento. Se já pagou o pedido, escreva «já paguei». Se é outra coisa, escreva o que precisa, ou toque numa destas opções."
+    accao_seguinte: "escrever «já paguei» ou o que precisa, ou tocar num botão"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#MSG_IMAGEM_POR_PAGAR"
+
   - id: vendedor_cancelado
     texto: "Está bem, não avanço com esse pedido. Se quiser outra coisa, diga-me o que procura."
     accao_seguinte: "dizer o que procura"

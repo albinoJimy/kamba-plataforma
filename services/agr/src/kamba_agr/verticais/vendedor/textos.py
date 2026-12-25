@@ -114,6 +114,15 @@ MSG_SO_TEXTO_POR_PAGAR: Final = (
     "Por aqui só consigo ler mensagens escritas. Se já pagou o pedido, escreva «já "
     "paguei». Se é outra coisa, escreva o que precisa."
 )
+#: KAM-384, *proposta*. A imagem do cliente ficou guardada e nenhum passo a usa. Nao se diz que um
+#: colega a ve: o Chatwoot ainda nao a mostra. A segunda e a de quem tem um pedido por pagar.
+MSG_IMAGEM_RECEBIDA: Final = (
+    "Recebi a imagem, mas não consigo ver o que ela mostra. Escreva o que procura, ou toque numa destas opções."
+)
+MSG_IMAGEM_POR_PAGAR: Final = (
+    "Recebi a imagem, mas uma imagem não confirma o pagamento. Se já pagou o pedido, escreva «já "
+    "paguei». Se é outra coisa, escreva o que precisa, ou toque numa destas opções."
+)
 
 #: KAM-341 (defeito 5): a resposta ao «Cancelar», que saia com o texto de fora
 #: de ambito. Nao diz «cancelei a encomenda»: o botao larga o carrinho. **So sai

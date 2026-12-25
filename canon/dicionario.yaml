@@ -12,7 +12,7 @@
 
 version: 1
 fonte: "specs/02_Dicionario_de_Dados_Canonico.md"
-versao_dicionario: "1.250"
+versao_dicionario: "1.251"
 entradas:
   - seccao: "3.1"
     conceito: "Contacto"
@@ -10073,14 +10073,16 @@ entradas:
     variantes_literais: []
   - seccao: "3.35"
     conceito: "Versão do grafo do Vendedor"
-    canonico: "1.23.0"
+    canonico: "1.23.1"
     literais:
-      - "1.23.0"
+      - "1.23.1"
     nomes: []
     nomes_nota:
+      - "asset_id"
+      - "img"
+      - "procurar"
       - "menu"
       - "comprar"
-      - "procurar"
       - "ver"
       - "dia"
       - "desistir"
@@ -24009,8 +24011,8 @@ entradas:
       - "message_id"
       - "platform.media_assets"
       - "image"
-      - "dono"
       - "dependentSchemas"
+      - "dono"
       - "armazenado"
       - "create_product_draft"
       - "media_id"
@@ -32005,6 +32007,104 @@ entradas:
       - "manual_confirmations.canal_msg_id"
       - "painel.pagamento"
       - "uuid"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Flag"
+    canonico: "KAMBA_IMAGEM_DO_CLIENTE"
+    literais:
+      - "KAMBA_IMAGEM_DO_CLIENTE"
+    nomes:
+      - "KAMBA_IMAGEM_DO_CLIENTE"
+    nomes_nota:
+      - "ligada"
+      - "worker"
+      - "canal"
+      - "entrada"
+      - "asset_id"
+      - "message_id"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Legenda"
+    canonico: "EventoDeEntrada.legenda"
+    literais:
+      - "EventoDeEntrada.legenda"
+    nomes:
+      - "EventoDeEntrada.legenda"
+    nomes_nota:
+      - "image.caption"
+      - "texto"
+      - "message_id"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Pedido de um cliente ao MED"
+    canonico: "PedidoDeMidia.doCliente"
+    literais:
+      - "PedidoDeMidia.doCliente"
+    nomes:
+      - "PedidoDeMidia.doCliente"
+    nomes_nota:
+      - "media_imagem"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Prazo"
+    canonico: "RETENCAO_DA_IMAGEM_DO_CLIENTE_MS = 90 dias"
+    literais:
+      - "RETENCAO_DA_IMAGEM_DO_CLIENTE_MS"
+    nomes:
+      - "RETENCAO_DA_IMAGEM_DO_CLIENTE_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Espera pela Meta"
+    canonico: "ESPERA_DA_IMAGEM_DO_CLIENTE_MS = 5 000"
+    literais:
+      - "ESPERA_DA_IMAGEM_DO_CLIENTE_MS"
+    nomes:
+      - "ESPERA_DA_IMAGEM_DO_CLIENTE_MS"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Espera pelo armazenamento"
+    canonico: "ESPERA_DO_PUT_DO_CLIENTE_MS = 5 000"
+    literais:
+      - "ESPERA_DO_PUT_DO_CLIENTE_MS"
+    nomes:
+      - "ESPERA_DO_PUT_DO_CLIENTE_MS"
+    nomes_nota:
+      - "pendente"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Um álbum"
+    canonico: "INTERVALO_DO_ALBUM_S = 10"
+    literais:
+      - "INTERVALO_DO_ALBUM_S"
+    nomes:
+      - "INTERVALO_DO_ALBUM_S"
+    nomes_nota:
+      - "ignorado"
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Apagar"
+    canonico: "LARGAR_MIDIA e MOVER_MIDIA da identidade, SQL_LARGAR_MIDIA do COM"
+    literais:
+      - "LARGAR_MIDIA"
+      - "MOVER_MIDIA"
+      - "SQL_LARGAR_MIDIA"
+    nomes:
+      - "LARGAR_MIDIA"
+      - "MOVER_MIDIA"
+      - "SQL_LARGAR_MIDIA"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.127"
+    conceito: "Botão «Procurar produto»"
+    canonico: "img:procurar"
+    literais:
+      - "img:procurar"
+    nomes:
+      - "img"
+      - "procurar"
     nomes_nota: []
     variantes_literais: []
 

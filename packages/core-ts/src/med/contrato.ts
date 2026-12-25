@@ -87,6 +87,8 @@ export interface PedidoDeMidia {
    * passa, e poupar uma descarga.
    */
   readonly contentTypeAnunciado?: string;
+  /** `true` quando quem mandou é um cliente (KAM-384): ver a `RETENCAO_DA_IMAGEM_DO_CLIENTE_MS`. */
+  readonly doCliente?: true;
 }
 
 /** O que o MED devolve, e é o que o chamador precisa de saber. */
