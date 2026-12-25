@@ -207,12 +207,16 @@ class TestGuardadosNaBase(ComAgr):
         leva, junto, espera = (self.evento(self.conversa, "order.expired") for _ in range(3))
         for envelope in (leva, junto, espera):
             self.guardar(envelope, modo="bot")
+        #: Um passo antigo do pedido que vai junto: a mensagem do fim torna-o escusado.
+        pronto = self.evento(self.conversa, "order.preparation_changed", junto.payload["order_id"])
+        self.guardar(pronto)
+        do_junto = next(a for a in self.ler() if a.event_id == junto.id)
         de_noite = datetime(2026, 12, 24, 21, 0, tzinfo=timezone.utc)
 
         def trabalho(_c) -> None:
             comum = {"consumidor": CONSUMIDOR, "tenant_id": self.conversa.tenant_id}
             bd = LigacaoDoConsumo(self.app)
-            g.juntar(bd, event_id=junto.id, junto_a=leva.id, **comum)
+            g.juntar(bd, aviso=do_junto, junto_a=leva.id, **comum)
             g.esperar_pela_manha(bd, event_ids=[espera.id], agora=de_noite, **comum)
 
         self.na_app(self.conversa.tenant_id, trabalho)
@@ -222,6 +226,7 @@ class TestGuardadosNaBase(ComAgr):
         )
         linhas = {l[0]: tuple(l[1:]) for l in self.semente.fetchall()}
         self.assertEqual(linhas[junto.id][:3], ("enviado", "conversa_voltou", leva.id))
+        self.assertEqual(linhas[pronto.id][:2], ("calado", "substituido"))
         self.assertEqual(
             linhas[espera.id],
             ("guardado", "horas_de_silencio", None, datetime(2026, 12, 25, 7, 0, tzinfo=timezone.utc)),
