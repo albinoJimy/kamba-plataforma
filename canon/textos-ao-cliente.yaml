@@ -1581,7 +1581,7 @@ textos:
     texto: "Sobre o pedido {numero}:"
     parte_de: vendedor_entrada_o_que_fazer_agora
     copias:
-      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.pedido"
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DA_ENTRADA.sobre_o_pedido"
 
   - id: vendedor_entrada_outros_por_pagar
     texto: "Tem mais pedidos por pagar. Para os ver, escreva «os meus pedidos»."
