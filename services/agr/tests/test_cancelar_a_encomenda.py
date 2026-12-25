@@ -84,10 +84,16 @@ class Cancelar(ComEncomenda):
     def setUp(self) -> None:
         super().setUp()
         self.com = ComQueCancela()
+        #: O que saiu entre dois turnos, e o *checkpoint* nao sabe: um evento, ou um colega.
+        self.fora_do_turno: tuple[str, ...] | None = None
         self.conversa = self.nova()
 
     def nova(self, **portas: Any) -> Conversa:
+        portas = {"ultima_resposta": self.no_ecra, **portas}
         return super().nova(cancelamentos=CancelamentosPeloCom(self.com.cliente()), **portas)
+
+    def no_ecra(self, _estado: Any) -> tuple[str, ...]:
+        return tuple(self.conversa.saida.enviadas[-1][2]) if self.fora_do_turno is None else self.fora_do_turno
 
     @property
     def lista(self) -> tuple[str, ...]:
@@ -138,13 +144,60 @@ class TestUma(Cancelar):
         self.assertNotIn("continua", self.ultima[0])
 
     def test_o_sim_escrito_vale_pelo_toque(self) -> None:
-        for texto in ("sim", "Sim, cancelar", "sim, por favor", "Confirmo", "pode cancelar", "quero", "claro"):
+        for texto in ("sim", "Sim, cancelar", "sim, por favor", "Confirmo", "pode cancelar", "quero", "claro",
+                      "sim, quero cancelar o pedido", "podem cancelar a encomenda", "sim, pode"):
             with self.subTest(texto):
                 self.setUp()
                 self.com.registar(A)
                 self.conversa.turno("cancelar")
                 self.conversa.turno(texto)
                 self.assertEqual((self.com.canceladas, self.modelo), ([A], []))
+
+    def test_querer_o_pedido_nao_o_cancela(self) -> None:
+        for texto in ("sim, quero o pedido", "confirmo a encomenda", "confirmo o pedido", "sim quero a encomenda",
+                      "sim o pedido", "quero o pedido"):
+            with self.subTest(texto):
+                self.setUp()
+                self.com.registar(A)
+                self.conversa.turno("cancelar")
+                self.conversa.turno(texto)
+                self.assertEqual(self.com.canceladas, [])
+
+    def test_o_sim_a_outra_mensagem_volta_a_perguntar(self) -> None:
+        """Entre a pergunta e o «sim» chegou um aviso, ou falou um colega: so um toque cancela."""
+        def em_baixo(_estado: Any) -> Any:
+            raise ConnectionError("sem base")
+
+        for depois in ((), ("falar_com_humano",), (f"desistir:sim:{B}",), em_baixo):
+            with self.subTest(depois):
+                self.setUp()
+                self.com.registar(A)
+                if callable(depois):
+                    self.conversa = self.nova(ultima_resposta=depois)
+                self.conversa.turno("cancelar")
+                self.fora_do_turno = depois if isinstance(depois, tuple) else None
+                self.conversa.turno("sim")
+                self.assertPergunta()
+                self.fora_do_turno = None
+                self.conversa.turno(botao=SIM)
+                self.assertEqual(self.com.canceladas, [A])
+
+    def test_o_nao_a_outra_mensagem_nao_fala_de_cancelar(self) -> None:
+        self.com.registar(A)
+        self.conversa.turno("cancelar")
+        self.fora_do_turno = ("falar_com_humano",)
+        self.conversa.turno("não")
+        self.assertNotEqual(self.ultima[0], TEXTOS["mantida"].format(pedido=A))
+
+    def test_nao_querer_mais_nada_nao_pergunta_se_cancela(self) -> None:
+        for texto in ("não quero mais nada, obrigado", "deixa estar"):
+            with self.subTest(texto):
+                self.setUp()
+                self.com.registar(A)
+                self.conversa.turno(texto)
+                self.assertEqual(self.ultima[0], TEXTOS["aviso_por_cancelar"])
+                self.conversa.turno("cancelar")
+                self.assertPergunta()
 
     def test_o_nao_escrito_mantem(self) -> None:
         for texto in ("não", "Manter encomenda", "deixe estar", "não quero cancelar", "não, obrigado", "quero manter"):
@@ -235,6 +288,16 @@ class TestVarias(Cancelar):
                 self.assertPergunta()
                 self.assertEqual(self.modelo, [])
 
+    def test_deixar_estar_com_a_lista_aberta_nao_volta_a_ela(self) -> None:
+        for texto in ("não quero", "deixa estar", "não", "não, obrigado"):
+            with self.subTest(texto):
+                self.setUp()
+                self.conversa = self.nova(classificador_de_guarda=lambda _t, _e: "out_of_domain")
+                self.conversa.turno("cancelar")
+                self.conversa.turno(texto)
+                self.assertEqual(self.ultima[0], TEXTOS_DO_CANCELAMENTO["fica_como_esta"])
+                self.assertEqual((self.com.canceladas, self.modelo), ([], []))
+
     def test_a_posicao_escrita_escolhe_e_nao_cancela(self) -> None:
         def no_ecra(_estado: Any) -> Any:
             (_, _, botoes), lista = self.conversa.saida.enviadas[-1], self.conversa.saida.listas[-1]
@@ -276,6 +339,17 @@ class TestPaga(Cancelar):
         self.com.registadas[0]["cancelamento"] = "pedido"
         self.conversa.turno("cancelar")
         self.assertEqual(self.ultima, (TEXTOS["ja_pedido"].format(pedido=A), COLEGA))
+
+    def test_manter_depois_de_pedir_nao_diz_que_nada_se_pediu(self) -> None:
+        self.com.registadas[0]["cancelamento"] = "pedido"
+        self.conversa.turno(botao=NAO)
+        self.assertEqual(self.ultima, (TEXTOS["ja_pedido"].format(pedido=A), COLEGA))
+
+    def test_manter_uma_que_ja_se_reembolsa_diz_o_estado_dela(self) -> None:
+        self.com.registadas[0].update(estado="reembolso_pendente", cancelamento=None)
+        self.conversa.turno(botao=NAO)
+        self.assertNotIn("não cancelei", self.ultima[0])
+        self.assertNotIn("continua registado", self.ultima[0])
 
     def test_a_regra_da_loja_reembolsa(self) -> None:
         self.com.desfechos[A] = {"feito": True, "desfecho": "reembolso"}
@@ -327,7 +401,8 @@ class TestQuandoNaoSePode(Cancelar):
                 self.conversa.turno(botao=botao)
                 self.assertEqual(self.ultima, (TEXTOS[texto].format(pedido=A), (botao, "falar_com_humano")))
         self.conversa.turno(botao=NAO)
-        self.assertEqual(self.ultima[0], TEXTOS["mantida"].format(pedido=A))
+        # Sem se ver a encomenda nao se diz que nada se cancelou.
+        self.assertEqual(self.ultima, (TEXTOS["mantida_por_ler"].format(pedido=A), COLEGA))
 
 
 class TestComCarrinho(Cancelar):

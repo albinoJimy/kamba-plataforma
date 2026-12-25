@@ -64,7 +64,10 @@ export type RespostaDoCancelamento =
   | (DaEncomenda & { readonly feito: true; readonly desfecho: "cancelada" | "pedido" | "reembolso" })
   | (DaEncomenda & { readonly feito: false; readonly motivo: RecusaDoCancelamento });
 
-/** O que a loja lê: `ja_decidido` se outro operador respondeu, `ja_nao_se_cancela` se já saiu. */
+/**
+ * O que a loja lê: `ja_decidido` se outro operador respondeu, `ja_nao_se_cancela` se aceita uma que
+ * já saiu, e `ja_em_reembolso` se recusa uma que já se cancelou.
+ */
 export type RespostaDaDecisao =
   | { readonly feito: true; readonly aceite: boolean }
-  | { readonly feito: false; readonly motivo: "ja_decidido" | "ja_nao_se_cancela" };
+  | { readonly feito: false; readonly motivo: "ja_decidido" | "ja_nao_se_cancela" | "ja_em_reembolso" };

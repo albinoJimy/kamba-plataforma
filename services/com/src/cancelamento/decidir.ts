@@ -21,6 +21,8 @@ export async function decidir(e: Encomendas, pedidoId: string, aceite: boolean):
   const estado = String(encomenda["estado"]);
   const emReembolso = JA_EM_REEMBOLSO.includes(estado);
   if (aceite && estado !== "paga" && !emReembolso) return { feito: false, motivo: "ja_nao_se_cancela" };
+  // Recusar deixava o cliente a ouvir que não, com o dinheiro já por devolver.
+  if (!aceite && emReembolso) return { feito: false, motivo: "ja_em_reembolso" };
   const [decidido] = await e.repo.noTenant(SQL_DECIDIR_CANCELAMENTO, [
     pedidoId,
     aceite ? "aceite" : "recusado",

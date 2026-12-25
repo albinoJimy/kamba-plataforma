@@ -25,6 +25,7 @@ import { transition, type Encomendas } from "../orders/transition.ts";
 import type { OrderState } from "../port/index.ts";
 import { releaseReservation } from "../reservations/reserve.ts";
 import {
+  SQL_ACEITAR_O_ABERTO,
   SQL_CAUSA_DO_ESTADO,
   SQL_ENCOMENDA_A_CANCELAR,
   SUFIXO_DO_PEDIDO,
@@ -112,7 +113,8 @@ export async function cancelar(e: Encomendas, orderId: string, contactId: string
   }
   if (estado === "paga") {
     if (await aRegraAceita(e, linha["preparacao"])) {
-      const [aceite] = await e.repo.inserirNoTenant({
+      const [aberto] = await e.repo.noTenant(SQL_ACEITAR_O_ABERTO, [orderId, DECIDIDO_PELA_REGRA]);
+      const [novo] = aberto !== undefined ? [aberto] : await e.repo.inserirNoTenant({
         tabela: TABELA_DOS_PEDIDOS,
         valores: {
           order_id: orderId,
@@ -123,7 +125,7 @@ export async function cancelar(e: Encomendas, orderId: string, contactId: string
         sufixo: "RETURNING id",
       });
       await transitar({ ...e, reembolsoPelaRegra: true }, linha, "reembolso_pendente", CAUSA_PELA_REGRA);
-      await avisar(e, orderId, "cancelamento_pela_regra", aceite);
+      await avisar(e, orderId, "cancelamento_pela_regra", novo);
       return { feito: true, desfecho: "reembolso", ...dela };
     }
     const [pedido] = await e.repo.inserirNoTenant({

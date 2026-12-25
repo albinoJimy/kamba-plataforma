@@ -1498,7 +1498,7 @@ textos:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.cancelada"
 
   - id: vendedor_cancelar_encomenda_pedido
-    texto: "Pedi à loja que cancele o pedido {pedido}. Como já está pago, é a loja que decide, e a resposta chega-lhe por aqui. Pode também falar com um colega da loja."
+    texto: "Pedi à loja que cancele o pedido {pedido}. Como já está pago, é a loja que decide. Se não tiver resposta, escreva-me ou fale com um colega da loja."
     accao_seguinte: "esperar pela resposta da loja, ou falar com um colega"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.pedido"
@@ -1520,6 +1520,12 @@ textos:
     accao_seguinte: "dizer de que mais precisa"
     copias:
       - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.mantida"
+
+  - id: vendedor_cancelar_encomenda_mantida_por_ler
+    texto: "Está bem. Não consegui ver agora como está o pedido {pedido}. Pode perguntar-me por ele daqui a pouco, ou falar com um colega da loja."
+    accao_seguinte: "perguntar daqui a pouco, ou falar com um colega"
+    copias:
+      - "services/agr/src/kamba_agr/verticais/vendedor/textos.py#TEXTOS_DE_CANCELAR_A_ENCOMENDA.mantida_por_ler"
 
   - id: vendedor_cancelar_encomenda_cancelar_por_confirmar
     texto: "Não consegui confirmar se o pedido ficou cancelado. Pode tentar outra vez, ou falar com um colega da loja. Quer cancelar o pedido {pedido}?"
@@ -1586,7 +1592,7 @@ textos:
 
   - id: evento_cancelamento_recusado
     linhas:
-      - "A loja não aceitou cancelar o seu pedido, e ele segue como estava."
+      - "A loja não aceitou cancelar o seu pedido."
       - "Pedido: {pedido}"
       - "Prefere falar com um colega da loja?"
     accao_seguinte: "falar com um colega da loja"

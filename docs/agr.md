@@ -1629,8 +1629,11 @@ que artigo falta (KAM-476). Com a conversa num colega, no dono ou em pausa, o av
 
 - **«Cancelar» pergunta antes.** Com uma encomenda, a pergunta leva a referência, o total, «Sim, cancelar» e «Manter encomenda». Com
   várias, escolhe-se numa lista e a pergunta vem a seguir. Uma já paga pergunta se quer pedir à loja.
-- **Só o «Sim, cancelar» cancela**, tocado ou respondido por escrito à pergunta que acabou de sair («sim», «quero», «confirmo»). O modelo não
-  recebe estes ids, e um «cancelar» repetido volta a perguntar.
+- **Só o «Sim, cancelar» cancela**, tocado ou respondido por escrito («sim», «quero», «confirmo»). O escrito só vale se a pergunta
+  ainda for a última mensagem que o cliente recebeu, lida da `agent_replies` (`opcoes_abertas.leitor_da_ultima_resposta`). Se
+  entretanto saiu um aviso, ou escreveu alguém da loja, o «sim» volta a abrir a pergunta. O modelo não recebe estes ids, e um
+  «cancelar» repetido volta a perguntar.
+- **Quem só diz «não quero mais nada» não é perguntado.** Ouve que o pedido continua, e que para o cancelar escreve «cancelar».
 - **Quem larga um carrinho não é logo perguntado pela encomenda antiga.** Ouve que ela continua registada, com «Cancelar pedido».
 - **Quem decide é o COM**, com a encomenda trancada (`cancelamento_da_encomenda.py`). Sem resposta, repete-se uma vez, e depois diz-se
   que não se conseguiu confirmar, com o mesmo botão e o colega. Repetir não cancela duas vezes.

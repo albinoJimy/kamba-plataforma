@@ -42,6 +42,9 @@ from .textos import TEXTOS_DE_CANCELAR_A_ENCOMENDA as TEXTOS
 #: Quem a cancela, na leitura do COM: o cliente sozinho, ou a loja a pedido dele.
 CLIENTE, LOJA, JA_PEDIDO = ("cliente", "loja", "pedido")
 
+#: O estado de uma paga que ja se cancelou, e que a leitura das abertas ainda traz.
+EM_REEMBOLSO: Final = "reembolso_pendente"
+
 #: Quantas cabem na lista, com o colega. As outras, pela referencia escrita.
 MAXIMO_NA_LISTA: Final = 9
 
@@ -54,9 +57,12 @@ _CONFIRMACAO: Final = re.compile(
 #: As respostas escritas, ja sem acentos nem pontuacao, e **inteiras**. «cancelar» sozinho nao
 #: confirma: quem o escreve duas vezes pode ainda nao ter lido a pergunta.
 _SIM: Final = re.compile(
-    r"(?:sim|claro|confirmo)(?: (?:sim|claro|quero|confirmo|pode|podem|cancelar|cancela|cancele|cancelem"
-    r"|isso|mesmo|o|a|pedido|encomenda))*"
-    r"|quero(?: sim| mesmo)*|pode ser|(?:pode|podem) (?:cancelar|pedir)(?: (?:o|a|pedido|encomenda))*"
+    # «sim, quero o pedido» e «confirmo a encomenda» querem o contrario: o pedido so se nomeia
+    # depois de «cancelar».
+    r"(?:(?:sim|claro|confirmo)(?: (?:sim|claro|quero|confirmo|isso|mesmo))*(?: (?:pode|podem|quero))?"
+    r"|pode|podem)(?: (?:cancelar|cancela|cancele|cancelem)(?: mesmo)?(?: (?:o|a|pedido|encomenda))*)"
+    r"|(?:sim|claro|confirmo)(?: (?:sim|claro|quero|confirmo|isso|mesmo|pode|podem))*"
+    r"|quero(?: sim| mesmo)*|pode ser|(?:pode|podem) pedir"
 )
 _NAO: Final = re.compile(
     # «nao quero o pedido» nao esta aqui: quem o diz quer cancelar.
@@ -69,10 +75,24 @@ _CORTESIA: Final = re.compile(
 )
 
 
+#: O fim das respostas que deixam escolher o que cancelar.
+_ESCOLHER: Final = tuple(
+    TEXTOS[chave].rpartition("}")[2] for chave in ("qual_cancelar", "qual_tambem", "continua_outro")
+)
+
+
 def pedido_da_pergunta(texto: str) -> str | None:
     """A encomenda da pergunta de confirmacao com que o `texto` acaba, ou `None`."""
     achado = _CONFIRMACAO.search(texto.rstrip())
     return achado[1] if achado else None
+
+
+def _ditas(estado: Mapping[str, Any]) -> list[str]:
+    """As mensagens do turno sem as cortesias, ou nenhuma se o cliente pergunta alguma coisa."""
+    textos = _mensagens_deste_turno(estado)
+    if any("?" in t for t in textos):
+        return []
+    return [d for t in textos if (d := " ".join(_CORTESIA.sub("", frase_limpa(t)).split()))]
 
 
 def resposta_escrita(estado: Mapping[str, Any]) -> str | None:
@@ -80,15 +100,40 @@ def resposta_escrita(estado: Mapping[str, Any]) -> str | None:
     perguntado = pedido_da_pergunta(_ultima_resposta(estado))
     if perguntado is None:
         return None
-    textos = _mensagens_deste_turno(estado)
-    if any("?" in t for t in textos):
-        return None
-    ditas = [d for t in textos if (d := " ".join(_CORTESIA.sub("", frase_limpa(t)).split()))]
+    ditas = _ditas(estado)
     # «sim» e «afinal nao» no mesmo lote nao decidem nada: a pergunta volta a sair.
     for forma, prefixo in ((_NAO, PREFIXO_DE_MANTER_ENCOMENDA), (_SIM, PREFIXO_DO_SIM)):
         if ditas and all(forma.fullmatch(d) for d in ditas):
             return f"{prefixo}{perguntado}"
     return None
+
+
+async def resposta_confirmada(deps: Dependencias, estado: Mapping[str, Any]) -> str | None:
+    """A `resposta_escrita`, se a pergunta ainda e a ultima mensagem que o cliente recebeu.
+
+    O *checkpoint* so sabe dos turnos. Entre a pergunta e o «sim» pode ter chegado um aviso de evento
+    ou a mensagem de um colega, e o «sim» e a esse. Nesse caso, ou sem se conseguir ler, o «sim» volta
+    a abrir a pergunta, e o «não» segue como outra mensagem qualquer.
+    """
+    escrito = resposta_escrita(estado)
+    if escrito is None:
+        return None
+    try:
+        botoes = await asyncio.to_thread(deps.ultima_resposta, dict(estado))
+    except Exception:  # noqa: BLE001 — sem saber, pergunta-se outra vez; manter nao muda nada
+        botoes = (escrito,) if escrito.startswith(PREFIXO_DE_MANTER_ENCOMENDA) else ()
+    numero = escrito.rpartition(":")[2]
+    if f"{PREFIXO_DO_SIM}{numero}" in botoes or escrito in botoes:
+        return escrito
+    return f"{PREFIXO_DE_DESISTIR}{numero}" if escrito.startswith(PREFIXO_DO_SIM) else None
+
+
+def larga_a_lista(estado: Mapping[str, Any]) -> bool:
+    """«não quero», «deixa estar» a «Qual quer cancelar?»: fica tudo como esta."""
+    if not _ultima_resposta(estado).rstrip().endswith(_ESCOLHER):
+        return False
+    ditas = _ditas(estado)
+    return bool(ditas) and all(_NAO.fullmatch(d) for d in ditas)
 
 
 def resumo(encomenda: EncomendaAberta) -> dict[str, Any]:
@@ -162,8 +207,12 @@ async def desistir(deps: Dependencias, estado: Mapping[str, Any], botao: str, fe
     numero = numero_do_toque(botao) or ""
     encomenda, leu = await _a_encomenda(deps, estado, numero)
     if botao.startswith(PREFIXO_DE_MANTER_ENCOMENDA):
-        if leu and encomenda is None:
+        if not leu:
+            return _com_colega(TEXTOS["mantida_por_ler"].format(pedido=numero))
+        if encomenda is None or encomenda.estado == EM_REEMBOLSO:
             return await fechada(numero)  # ja se cancelou: dizer «não cancelei nada» era falso
+        if encomenda.cancelamento == JA_PEDIDO:
+            return _com_colega(TEXTOS["ja_pedido"].format(pedido=numero))
         return {**_resposta_estatica(TEXTOS["mantida"].format(pedido=numero)), "cancelamento_pedido": None}
     if not leu:
         return _por_confirmar(estado, deps, numero, botao)
@@ -247,9 +296,11 @@ __all__ = [
     "MAXIMO_NA_LISTA",
     "confirmar",
     "desistir",
+    "larga_a_lista",
     "numero_do_toque",
     "pedido_da_pergunta",
     "pergunta_ao_cancelar",
+    "resposta_confirmada",
     "resposta_escrita",
     "resumo",
 ]

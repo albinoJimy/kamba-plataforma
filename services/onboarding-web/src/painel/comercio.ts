@@ -184,6 +184,8 @@ export interface Encomenda {
   readonly clientePorAvisar?: true;
   /** O pedido do cliente para a cancelar, à espera da loja (KAM-399). */
   readonly cancelamentoPedido?: string;
+  /** O que a loja já devolveu dela, dos artigos que faltaram (KAM-406). Ausente a zero. */
+  readonly devolvidoMinor?: bigint;
 }
 
 /** Se o painel oferece o contacto e a morada. Como a lista, é cópia da regra do COM, e quem decide é ele. */
@@ -338,6 +340,7 @@ function encomenda(bruto: Record<string, unknown>): Encomenda {
       : {}),
     ...(bruto["clientePorAvisar"] === true ? { clientePorAvisar: true as const } : {}),
     ...(typeof bruto["cancelamentoPedido"] === "string" ? { cancelamentoPedido: bruto["cancelamentoPedido"] } : {}),
+    ...((minor(bruto["devolvidoMinor"]) ?? 0n) > 0n ? { devolvidoMinor: minor(bruto["devolvidoMinor"]) ?? 0n } : {}),
   };
 }
 

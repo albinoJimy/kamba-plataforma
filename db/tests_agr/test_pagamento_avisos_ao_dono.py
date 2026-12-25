@@ -557,7 +557,7 @@ class TestOCancelamento(_ComLoja):
         self.valor = ad.kz_display(VALOR)
 
     def _limpar_cancelamento(self) -> None:
-        for tabela in ("order_cancel_requests", "order_preparations"):
+        for tabela in ("order_cancel_requests", "order_missing_items", "order_preparations"):
             self.semente.execute(f"DELETE FROM platform.{tabela} WHERE tenant_id = %s", (self.tenant,))
 
     def em(self, estado: str):
@@ -598,9 +598,9 @@ class TestOCancelamento(_ComLoja):
     def test_a_cancelada_diz_em_que_ponto_estava_e_o_que_fazer(self) -> None:
         for estado, ponto in (
             (None, "Ainda não estava em preparação."),
-            ("em_preparacao", "Estava em preparação: não continue, e reponha os artigos."),
-            ("em_conferencia", "Estava em preparação: não continue, e reponha os artigos."),
-            ("pronta", "Já estava pronta: reponha os artigos."),
+            ("em_preparacao", "Estava em preparação: não continue, e arrume os artigos."),
+            ("em_conferencia", "Estava em preparação: não continue, e arrume os artigos."),
+            ("pronta", "Já estava pronta: arrume os artigos."),
         ):
             with self.subTest(estado):
                 if estado:
@@ -631,7 +631,7 @@ class TestOCancelamento(_ComLoja):
         with self.em("cancelada"):
             self.assertEqual(self.avisar(), ("dono", 2))
         [texto] = self.mensagens()
-        self.assertIn("não continue, e reponha os artigos", texto)
+        self.assertIn("não continue, e arrume os artigos", texto)
         self.assertIn("Atenção: a encomenda foi cancelada.", texto)
 
     def test_o_pedido_de_uma_paga_leva_o_valor_e_diz_onde_se_decide(self) -> None:
@@ -669,8 +669,37 @@ class TestOCancelamento(_ComLoja):
             self.assertEqual(self.avisar(), ("dono", 1))
         [texto] = self.mensagens()
         self.assertIn("como definiu para a sua loja", texto)
-        self.assertIn("reponha os artigos", texto)
-        self.assertIn(f"Falta devolver {self.valor}", texto)
+        self.assertIn("arrume os artigos", texto)
+        # As unidades de uma paga ja sairam do stock, e nada as repoe sozinho.
+        self.assertIn("Reponha a quantidade dos artigos na página dos produtos", texto)
+        self.assertIn(f"Falta devolver {self.valor}.", texto)
+        self.assertNotIn("Já devolveu", texto)
+
+    def test_a_cancelada_pela_regra_desconta_o_que_ja_se_devolveu(self) -> None:
+        self.preparacao("em_preparacao")
+        self.pedido("aceite", ad.PELA_REGRA)
+        self.semente.execute(
+            "INSERT INTO platform.order_missing_items (id, tenant_id, order_id, linhas, valor_minor, resolucao, "
+            " resolvida_at, resolvida_por, devolvida_at, devolvida_por, actor_kind, actor_id, escolha, "
+            " escolhida_at) "
+            "VALUES (%s, %s, %s, '[{\"sku\": \"CINTO\", \"qty\": 1}]'::jsonb, 25000, 'seguir_sem_ele', now(), 'cliente', "
+            " now(), 'dono:1', 'dono', '1', 'seguir_sem_ele', now())",
+            (str(uuid.uuid4()), self.tenant, self.encomenda),
+        )
+        self.evento("order.exception", self.encomenda)
+        with self.em("reembolso_pendente"):
+            self.avisar()
+        [texto] = self.mensagens()
+        self.assertIn(f"Já devolveu {ad.kz_display(25000)} desta encomenda: desconte-os.", texto)
+
+    def test_o_pedido_de_uma_que_ja_saiu_nao_diz_aceite(self) -> None:
+        self.pedido()
+        self.evento("order.exception", self.encomenda)
+        with self.em("entregue"):
+            self.avisar()
+        [texto] = self.mensagens()
+        self.assertIn("já foi entregue", texto)
+        self.assertNotIn("Aceite", texto)
 
 
 class TestARevisao(_ComLoja):

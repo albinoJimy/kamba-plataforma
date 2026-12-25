@@ -43,6 +43,13 @@ class TestOCliente(ComEventos):
                 )
                 self.assertEqual([o.id for o in aviso.opcoes], [COLEGA])
 
+    def test_a_recusa_diz_se_mesmo_com_a_encomenda_ja_a_caminho(self) -> None:
+        for estado in ("em_entrega", "entrega_falhada", "entregue"):
+            with self.subTest(estado):
+                self.setUp()
+                self.entrega(excepcao("cancelamento_recusado"), leitura(estado))
+                self.assertEqual(len(self.enviadas), 1)
+
     def test_uma_decisao_que_a_encomenda_ja_nao_confirma_cala_se(self) -> None:
         for qual, estado in (("cancelamento_aceite", "paga"), ("cancelamento_recusado", "reembolso_pendente")):
             with self.subTest(qual):

@@ -65,6 +65,7 @@ from .arestas import (
     VEREDICTOS_DE_GUARDA,
 )
 from .cancelamento import diz_qual_cancelar
+from .cancelar_encomenda import larga_a_lista
 from .entrega import ja_respondeu
 from .degradado import intencoes
 from .leitura import _texto_do_turno, nao_quer_cancelar, pediu_cancelamento
@@ -212,7 +213,12 @@ def r_intent(estado: dict[str, Any]) -> str:
 
 def _fala_de_cancelar(estado: dict[str, Any]) -> bool:
     texto = _texto_do_turno(estado)
-    return pediu_cancelamento(texto) or nao_quer_cancelar(texto) or diz_qual_cancelar(estado)
+    return (
+        pediu_cancelamento(texto)
+        or nao_quer_cancelar(texto)
+        or diz_qual_cancelar(estado)
+        or larga_a_lista(estado)
+    )
 
 
 def _tocou_numa_opcao(estado: dict[str, Any], intencao: str) -> bool:

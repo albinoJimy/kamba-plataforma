@@ -108,7 +108,10 @@ export async function mudarMeioDaEncomenda(
     if (encomenda === undefined) throw new Error("a encomenda da mudanca de meio nao se ve no tenant do envelope");
     const meio = meioDaEncomenda(encomenda);
     if (meio === null) return { tipo: "nada", motivo: "sem_meio" };
-    if (!["criada", "aguarda_pagamento"].includes(String(encomenda.estado))) return { tipo: "nada", motivo: "encomenda_fechada" };
+    // Com a encomenda já cancelada, uma `iniciada` acaba-se na mesma: só esta mudança a retoma, e o
+    // `order.cancelled` espera que ela chegue a `emitida` para a anular (KAM-399).
+    const fechada = !["criada", "aguarda_pagamento"].includes(String(encomenda.estado));
+    if (fechada && String(cobranca?.estado) !== "iniciada") return { tipo: "nada", motivo: "encomenda_fechada" };
 
     if (cobranca === undefined || String(cobranca.estado) === "iniciada") {
       // Sem cobrança: o `order.created` ainda não passou, ou foi recusado no meio antigo.

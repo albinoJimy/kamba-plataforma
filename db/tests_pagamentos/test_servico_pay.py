@@ -245,6 +245,24 @@ class TestWorker(ComServicoPay):
                         None, "provider", None, "rps:1", "{}", None),
         )
 
+    def test_a_cobranca_diz_se_foi_a_encomenda_que_se_cancelou(self) -> None:
+        """KAM-399: so entao o pagamento de uma cobranca anulada segue para o COM, que o devolve."""
+        self.facto(self.cobranca, "cobranca_cancelada", "sistema", "informativo")
+        self.assertEqual(self.correr(POR_REFERENCIA, self.conta, "100000010")[0][5:], ["cancelada", False])
+        self.confirmar(self.app, self.tenant)
+        self.semente.execute(
+            "WITH e AS (UPDATE platform.orders_mirror SET estado = 'cancelada', version = version + 1 "
+            "            WHERE id = %s RETURNING tenant_id, id, version) "
+            "INSERT INTO platform.order_state_log (tenant_id, order_id, de, para, version, causa, actor_kind, actor_id) "
+            "SELECT tenant_id, id, 'criada', 'cancelada', version, 'cliente_desiste', 'agente', 'a-1' FROM e",
+            (self.encomenda,),
+        )
+        self.assertEqual(self.correr(POR_REFERENCIA, self.conta, "100000010")[0][5:], ["cancelada", True])
+        self.facto(self.cobranca, "pagamento_recebido", "hmac", "informativo", "rps:77")
+        (feito,) = self.facto(self.cobranca, "pagamento_duplicado", "hmac", "informativo", "rps:77")
+        self.assertEqual(feito[3], "cancelada")
+        self.assertEqual(self.envelopes("payment.confirmed"), [[PRODUTOR]])
+
     def test_a_referencia_e_por_conta(self) -> None:
         outra = self.criar_conta(self.tenant, provider=PROVIDER)  # fica fora dos estados que cobram
         self.assertEqual(self.correr(POR_REFERENCIA, outra, "100000010"), [])

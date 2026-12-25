@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
 import { VALIDADE_DA_REFERENCIA_MS, emitirReferencia } from "../src/emissao.ts";
+import { anularCobrancaDaEncomenda } from "../src/cancelamento.ts";
 import { type DependenciasDaMudanca, PRAZO_MINIMO_DEPOIS_DE_MUDAR_MS, mudarMeioDaEncomenda } from "../src/mudanca.ts";
 import { reconciliadorNaBase, reconciliarLimpa } from "../src/reconciliacao.ts";
 import { AGORA, CHAVE, CONTA_MANUAL, ENCOMENDA, TENANT, type Montagem, montar } from "./montagem.ts";
@@ -316,6 +317,23 @@ describe("mudanca: o que nao se anula", () => {
     escolher(m, "transferencia");
     assert.equal((await mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m))).tipo, "mudada");
     assert.deepEqual(cobrancas(m).map((c) => c.estado), ["cancelada", "emitida"]);
+    assert.equal(m.servidor.conta(CHAVE).referencias.size, 0);
+  });
+
+  it("cancelada com a cobranca nova a meio: acaba-se de emitir, e so entao se anula (KAM-399)", async () => {
+    m = await montar({ manual: {}, meio: "transferencia" });
+    await emitir(m);
+    escolher(m, "multicaixa_express");
+    m.servidor.programar("resposta_perdida");
+    await assert.rejects(mudarMeioDaEncomenda(TENANT, ENCOMENDA, deps(m)));
+    escolher(m, "multicaixa_express", "cancelada");
+    const d = deps(m);
+    const anular = () => anularCobrancaDaEncomenda(m!.base.ligacao(TENANT), TENANT, ENCOMENDA, d);
+    await assert.rejects(anular(), /a meio da emissao/);
+    // O evento da mudança repete-se.
+    assert.deepEqual(await mudarMeioDaEncomenda(TENANT, ENCOMENDA, d), { tipo: "nada", motivo: "encomenda_fechada" });
+    assert.equal((await anular()).tipo, "cancelada");
+    assert.deepEqual(cobrancas(m).map((c) => c.estado), ["cancelada", "cancelada"]);
     assert.equal(m.servidor.conta(CHAVE).referencias.size, 0);
   });
 

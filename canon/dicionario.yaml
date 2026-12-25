@@ -30999,15 +30999,36 @@ entradas:
     variantes_literais: []
   - seccao: "3.122"
     conceito: "Porque a loja não decidiu"
-    canonico: "{ja_decidido, ja_nao_se_cancela}"
+    canonico: "{ja_decidido, ja_nao_se_cancela, ja_em_reembolso}"
     literais:
       - "ja_decidido"
       - "ja_nao_se_cancela"
+      - "ja_em_reembolso"
     nomes:
       - "ja_decidido"
       - "ja_nao_se_cancela"
+      - "ja_em_reembolso"
+    nomes_nota: []
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "O que a loja já devolveu"
+    canonico: "OrderView.devolvidoMinor"
+    literais:
+      - "OrderView.devolvidoMinor"
+    nomes:
+      - "OrderView.devolvidoMinor"
     nomes_nota:
-      - "paga"
+      - "getOrder"
+    variantes_literais: []
+  - seccao: "3.122"
+    conceito: "Última resposta entregue"
+    canonico: "ultima_resposta"
+    literais:
+      - "ultima_resposta"
+    nomes:
+      - "ultima_resposta"
+    nomes_nota:
+      - "agent_replies"
     variantes_literais: []
   - seccao: "3.122"
     conceito: "Causas do cancelamento"

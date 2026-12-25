@@ -153,6 +153,28 @@ class TestCancelamento(ComConsumidorDePagamentos):
         self.passo(pronta, "em_conferencia", 1)
         self.assertEqual(self.cancelar(pronta)["desfecho"], "pedido")
 
+    def test_a_regra_ligada_com_um_pedido_por_decidir_fecha_o(self) -> None:
+        encomenda = self.paga()
+        self.assertEqual(self.cancelar(encomenda)["desfecho"], "pedido")
+        self.definir("cancelar_paga", True)
+        self.assertEqual(self.cancelar(encomenda)["desfecho"], "reembolso")
+        self.assertEqual(self.pedidos(encomenda), [("aceite", "regra_da_loja")])
+        # A loja continua a ve-la na preparacao, para a parar.
+        vista = self.da_loja(encomenda)
+        self.assertEqual((vista["estado"], vista["prepara"]), ("reembolso_pendente", False))
+
+    def test_recusar_uma_que_ja_se_reembolsa_nao_se_grava(self) -> None:
+        encomenda = self.paga()
+        self.cancelar(encomenda)
+        pedido = self.pedido(encomenda)
+        self.valor("transition", {
+            "order_id": encomenda, "para": "reembolso_pendente", "causa": "ensaio",
+            "expected_version": self.valor("get-order", {"order_id": encomenda})["version"]})
+        self.assertEqual(self.valor("resolve-cancellation", {"cancelamento_id": pedido, "aceite": False}),
+                         {"feito": False, "motivo": "ja_em_reembolso"})
+        self.assertTrue(self.decidir(encomenda, True)["feito"])
+        self.assertEqual(self.devolucoes(encomenda), 1)
+
     # ---------------------------------------------------- o pagamento a meio
 
     def test_o_pagamento_que_chega_depois_segue_o_caminho_do_tardio(self) -> None:

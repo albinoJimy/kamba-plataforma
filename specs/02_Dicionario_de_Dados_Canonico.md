@@ -6283,7 +6283,9 @@ liberta-a ou recusa-a. Os limites e a regra das duas pessoas da loja não mudam.
 | Rotas do cancelamento | `POST /internal/cancel-order`, `POST /internal/resolve-cancellation` | — | *proposta*. A primeira (`order_id`, `contact_id`) só do actor `agente`; a segunda (`cancelamento_id`, `aceite`) só de `dono` e `ops` |
 | O que o cancelamento fez | `desfecho` ∈ {`cancelada`, `pedido`, `reembolso`} | — | *proposta*. Com `feito: true`. Repetir responde o mesmo, sem cancelar duas vezes |
 | Porque não se cancela | {`em_verificacao`, `com_recebido`, `em_entrega`, `entregue`, `expirada`, `outra`} | — | *proposta*. Com `feito: false`. Lista **fechada**, **seis**, e a conversa tem um texto para cada um |
-| Porque a loja não decidiu | {`ja_decidido`, `ja_nao_se_cancela`} | — | *proposta*. Outro operador respondeu primeiro, ou a encomenda já saiu de `paga` |
+| Porque a loja não decidiu | {`ja_decidido`, `ja_nao_se_cancela`, `ja_em_reembolso`} | — | *proposta*. Outro operador respondeu primeiro, a loja aceita uma que já saiu para entrega, ou recusa uma que já vai a reembolso |
+| O que a loja já devolveu | `OrderView.devolvidoMinor` | — | *proposta*. Só no `getOrder`. O que se devolveu dos artigos que faltaram (KAM-406), para se descontar do reembolso. Ausente a zero |
+| Última resposta entregue | `ultima_resposta` | — | *proposta*. Porta do AGR: os botões da última `agent_replies` entregue da conversa. Um «sim» escrito só cancela se forem os da pergunta |
 | Causas do cancelamento | `cliente_desiste`, `cancelamento_aceite`, `cancelamento_pela_regra` | — | *proposta*, na `causa` do `order_state_log`. A primeira é também o `motivo` do `order.cancelled`, e é por ela que a loja é avisada |
 | Excepções do cancelamento | `order.exception` com `excepcao` ∈ {`cancelamento_pedido`, `cancelamento_pela_regra`, `cancelamento_aceite`, `cancelamento_recusado`} e `cancelamento_id` | — | *proposta*. Contrato `v4`. As duas primeiras são avisos ao dono, as outras duas ao cliente |
 | Rota da decisão no painel | `POST /painel/encomendas/:id/cancelamento` | — | *proposta*. O `:id` é o da encomenda. Na métrica, `cancelamento_decidir` |
@@ -6297,7 +6299,8 @@ repete-se.
 
 **Dinheiro a caminho.** Quem já disse que pagou, ou de quem a loja já recebeu uma parte, não cancela sozinho: fala com a loja. Um
 pagamento que chegue depois de cancelar segue a regra 3 do `../docs/tecnica/03` §6.6, com `pagamento_apos_cancelamento` e um pedido
-de reembolso.
+de reembolso, mesmo que a cobrança já esteja `cancelada`: o PAY escreve `pagamento_duplicado`, que sai como `payment.confirmed`. Só
+o faz se foi a encomenda que se cancelou. Numa cobrança anulada por uma mudança de meio continua só o `pagamento_recebido`.
 
 **O reembolso.** Aceite, a encomenda passa a `reembolso_pendente` com o motivo `disputa`, e abre-se o caso do §3.98. A plataforma não
 move dinheiro (ADR-004).

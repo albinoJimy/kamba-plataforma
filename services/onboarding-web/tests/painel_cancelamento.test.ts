@@ -104,6 +104,11 @@ test("a página da encomenda tem os dois botões só com um pedido por responder
   assert.match(html, new RegExp(`data-pedido="${PEDIDO}"`));
   assert.match(html, /Aceitar e cancelar<\/button>/);
   assert.match(html, /Recusar<\/button>/);
+  // As unidades de uma paga já saíram do stock, e nada as repõe sozinho.
+  assert.match(html, /reponha a quantidade deles na página dos produtos/);
+  assert.doesNotMatch(html, /Já devolveu/);
+  const parte = await montar(new Duplo(), { ...PAGA, devolvidoMinor: 25_000n }).ler(`/painel/encomendas/${ORDEM}`);
+  assert.equal(parte.match(/Já devolveu 250(,00)?\sKz desta encomenda: desconte-os/gu)?.length, 2);
   const { cancelamentoPedido: _, ...sem } = PAGA;
   assert.doesNotMatch(await montar(new Duplo(), sem).ler(`/painel/encomendas/${ORDEM}`), /cancelamento/);
 });

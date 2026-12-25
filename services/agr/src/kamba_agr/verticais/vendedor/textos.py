@@ -324,8 +324,8 @@ TEXTOS_DE_CANCELAR_A_ENCOMENDA: Final = {
         "diga-me o que procura."
     ),
     "pedido": (
-        "Pedi à loja que cancele o pedido {pedido}. Como já está pago, é a loja que decide, e a "
-        "resposta chega-lhe por aqui. Pode também falar com um colega da loja."
+        "Pedi à loja que cancele o pedido {pedido}. Como já está pago, é a loja que decide. Se "
+        "não tiver resposta, escreva-me ou fale com um colega da loja."
     ),
     "reembolso": (
         "O pedido {pedido} ficou cancelado. A loja já sabe que lhe tem de devolver o dinheiro. "
@@ -338,6 +338,10 @@ TEXTOS_DE_CANCELAR_A_ENCOMENDA: Final = {
     "mantida": (
         "Está bem, não cancelei nada. O pedido {pedido} continua registado. Se precisar de mais "
         "alguma coisa, diga-me."
+    ),
+    "mantida_por_ler": (
+        "Está bem. Não consegui ver agora como está o pedido {pedido}. Pode perguntar-me por ele "
+        "daqui a pouco, ou falar com um colega da loja."
     ),
     "cancelar_por_confirmar": (
         "Não consegui confirmar se o pedido ficou cancelado. Pode tentar outra vez, ou falar com "

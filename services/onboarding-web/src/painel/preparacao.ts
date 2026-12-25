@@ -118,7 +118,9 @@ export const TEXTOS_DAS_RECUSAS: Readonly<Record<string, string>> = {
 /** Porque uma encomenda que a loja já preparava parou. As outras chaves são de encomendas por pagar. */
 const PARADAS: Readonly<Record<string, string>> = {
   expirada: "O prazo para pagar acabou, e a encomenda expirou.",
-  cancelada: "A encomenda foi cancelada. Reponha os artigos que já tinha separado.",
+  cancelada: "A encomenda foi cancelada. Arrume os artigos que já tinha separado.",
+  reembolso_pendente:
+    "A encomenda foi cancelada, e a loja tem de devolver o dinheiro. Arrume os artigos que já tinha separado, e reponha a quantidade deles na página dos produtos.",
 };
 const MUDOU_DE_MEIO = "O cliente deixou de pagar em dinheiro, e o pagamento ainda não chegou. A preparação continua quando chegar.";
 

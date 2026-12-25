@@ -130,13 +130,20 @@ TEXTOS_AO_DONO: Final[Mapping[str, str]] = {
         "O cliente pediu para cancelar a encomenda {numero}, já paga: {valor}. {ponto} Aceite ou "
         "recuse no painel da loja."
     ),
+    # A loja aceita ou recusa na mesma, mas ja nao a consegue parar.
+    "pedido_de_cancelar_tarde": (
+        "O cliente pediu para cancelar a encomenda {numero}, já paga: {valor}. Mas ela já saiu, ou já "
+        "foi entregue. Fale com o cliente, e recuse o pedido no painel da loja."
+    ),
     "cancelada_pela_regra": (
         "A encomenda {numero}, já paga, foi cancelada a pedido do cliente, como definiu para a sua "
-        "loja. {ponto} Falta devolver {valor}: veja-a no painel da loja."
+        "loja. {ponto} Falta devolver {valor}.{devolvido} Reponha a quantidade dos artigos na página "
+        "dos produtos, e veja a encomenda no painel da loja."
     ),
+    "ja_devolvido": " Já devolveu {valor} desta encomenda: desconte-os.",
     "por_comecar": "Ainda não estava em preparação.",
-    "a_preparar": "Estava em preparação: não continue, e reponha os artigos.",
-    "ja_pronta": "Já estava pronta: reponha os artigos.",
+    "a_preparar": "Estava em preparação: não continue, e arrume os artigos.",
+    "ja_pronta": "Já estava pronta: arrume os artigos.",
     "ponto_do_pedido_por_comecar": "Ainda não está em preparação.",
     "ponto_do_pedido_a_preparar": "Está em preparação.",
     "ponto_do_pedido_ja_pronta": "Já está pronta.",
@@ -199,7 +206,10 @@ SQL_CONFIRMADAS_PELO_DONO: Final = """
 
 #: KAM-399. Em que ponto estava a preparacao de cada uma, e o ultimo pedido de cancelamento dela.
 SQL_CANCELAMENTOS: Final = """
-  SELECT o.id::text, p.estado, r.id IS NOT NULL, r.decisao, r.decidido_por
+  SELECT o.id::text, p.estado, r.id IS NOT NULL, r.decisao, r.decidido_por,
+         (SELECT coalesce(sum(m.valor_minor), 0) FROM platform.order_missing_items m
+           WHERE m.tenant_id = o.tenant_id AND m.order_id = o.id AND m.resolucao = 'seguir_sem_ele'
+             AND m.devolvida_at IS NOT NULL)
     FROM platform.orders_mirror o
     LEFT JOIN platform.order_preparations p ON p.tenant_id = o.tenant_id AND p.order_id = o.id
     LEFT JOIN LATERAL (SELECT c.id, c.decisao, c.decidido_por FROM platform.order_cancel_requests c
@@ -319,14 +329,17 @@ def _do_cancelamento(encomenda: _Encomenda, lido: tuple[Any, ...], *, por_pagar:
     `por_pagar` e a que o cliente cancelou antes de pagar, que nunca volta a seguir: a loja tem de
     parar de a preparar mesmo que entretanto chegue um pagamento.
     """
-    preparacao, ha_pedido, decisao, por = lido
+    preparacao, ha_pedido, decisao, por, devolvido = lido
     ponto = _PONTO[preparacao]
     t = TEXTOS_AO_DONO
     valores = {"numero": encomenda.numero, "valor": kz_display(encomenda.total_minor), "ponto": t[ponto]}
     if por_pagar:
         return t["cancelada"].format(**valores)
     if ha_pedido and por == PELA_REGRA:
-        return t["cancelada_pela_regra"].format(**valores)
+        ja = t["ja_devolvido"].format(valor=kz_display(int(devolvido))) if devolvido else ""
+        return t["cancelada_pela_regra"].format(**valores, devolvido=ja)
+    if ha_pedido and decisao is None and encomenda.estado not in (*CAIDAS, "paga"):
+        return t["pedido_de_cancelar_tarde"].format(**valores)
     if ha_pedido and decisao is None and encomenda.estado not in CAIDAS:
         return t["pedido_de_cancelar"].format(**{**valores, "ponto": t[f"ponto_do_pedido_{ponto}"]})
     return None

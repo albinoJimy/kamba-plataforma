@@ -118,7 +118,7 @@ from .ficha_do_produto import FichasDoProduto
 from .cancelamento_da_encomenda import CancelamentosPeloCom
 from .meios_da_encomenda import MeiosPeloCom
 from .moradas_de_entrega import MoradasPeloCom
-from .opcoes_abertas import leitor_de_opcoes
+from .opcoes_abertas import leitor_da_ultima_resposta, leitor_de_opcoes
 from .saida import SaidaPorEvento, canal_do_turno
 from .metricas import METRICAS
 from .ligacao import (
@@ -1308,6 +1308,7 @@ def main() -> int:
         else EncomendasExpiradas(cliente_do_com),
         # KAM-399. Sem flag deste lado: so se oferece cancelar o que o COM diz que se cancela.
         "cancelamentos": None if cliente_do_com is None else CancelamentosPeloCom(cliente_do_com),
+        "ultima_resposta": leitor_da_ultima_resposta(ligar_para_leitura, prazo_s=TTL_DO_CARRINHO_S),
         "meios_da_encomenda": None if cliente_do_com is None else MeiosPeloCom(cliente_do_com),
         "varias_linhas": os.environ.get(VARIAVEL_DAS_VARIAS_LINHAS, "") == "ligada",
         "carrinhos_guardados": CarrinhosGuardados(

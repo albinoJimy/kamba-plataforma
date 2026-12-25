@@ -398,14 +398,15 @@ TEXTOS_DA_DECISAO: Final[Mapping[str, str]] = {
         "Para saber quando, pode falar com um colega da loja."
     ),
     "cancelamento_recusado": (
-        "A loja não aceitou cancelar o seu pedido, e ele segue como estava.\nPedido: {pedido}\n"
+        "A loja não aceitou cancelar o seu pedido.\nPedido: {pedido}\n"
         "Prefere falar com um colega da loja?"
     ),
 }
 #: Em que estados da encomenda cada decisao ainda e verdade.
 _AINDA_DECIDIDO: Final[Mapping[str, tuple[str, ...]]] = {
     CANCELAMENTO_ACEITE: ("reembolso_pendente", "reembolsada"),
-    CANCELAMENTO_RECUSADO: ("paga",),
+    # A loja pode responder ja com a encomenda a caminho, ou entregue: a recusa continua a valer.
+    CANCELAMENTO_RECUSADO: ("paga", "em_entrega", "entrega_falhada", "entregue"),
 }
 
 #: Os pares em que a vertical **subscreve** o tipo e a accao dela **nao esta

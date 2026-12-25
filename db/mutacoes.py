@@ -6168,8 +6168,8 @@ MUTACOES = [
      AGR_UNIT),
     # KAM-460. O cliente lia «nao avanco com esse pedido», e a encomenda ficava registada.
     ('KAM-460: o cancelar volta a calar a encomenda registada', AG_VEN_CANCELAMENTO,
-     '    if pedido.get("pedidos"):\n        texto = _o_que_continua',
-     '    if False:\n        texto = _o_que_continua',
+     '    elif pedido.get("pedidos"):\n        texto = _o_que_continua',
+     '    elif False:\n        texto = _o_que_continua',
      AGR_UNIT),
     ('KAM-460: o COM em baixo passa por «nao ha encomendas»', AG_VEN_CANCELAMENTO,
      '    return None\n\n\ndef _do_turno',
@@ -10236,9 +10236,49 @@ export const MOVER_MORADAS =""",
      AGR_UNIT),
     # `test_cancelar_outra_vez_volta_a_perguntar`.
     ("cancelar a encomenda: cancelar escrito duas vezes confirma", CANCELAR_NO_AGR,
-     '    r"(?:sim|claro|confirmo)(?:',
-     '    r"cancelar|(?:sim|claro|confirmo)(?:',
+     '    r"|quero(?: sim| mesmo)*',
+     '    r"|cancelar|quero(?: sim| mesmo)*',
      AGR_UNIT),
+    # `test_querer_o_pedido_nao_o_cancela`.
+    ("cancelar a encomenda: sim, quero o pedido cancela-o", CANCELAR_NO_AGR,
+     "isso|mesmo|pode|podem))*\"",
+     "isso|mesmo|pode|podem|o|a|pedido|encomenda))*\"",
+     AGR_UNIT),
+    # `test_o_sim_a_outra_mensagem_volta_a_perguntar`.
+    ("cancelar a encomenda: o sim a outra mensagem cancela", CANCELAR_NO_AGR,
+     '    return f"{PREFIXO_DE_DESISTIR}{numero}" if escrito.startswith(PREFIXO_DO_SIM) else None\n',
+     "    return escrito\n",
+     AGR_UNIT),
+    # `test_a_recusa_de_cancelar_nao_apaga_o_pronto`.
+    ("cancelar a encomenda: a resposta da loja apaga o aviso de pronta", "services/agr/src/kamba_agr/eventos/guardados.py",
+     '        return "cancelamento"  #',
+     '        return "pedido"  #',
+     AGR_UNIT),
+    # `test_a_ultima_resposta_e_a_ultima_que_saiu_com_ou_sem_botoes`.
+    ("cancelar a encomenda: o sim a um colega conta como a pergunta", "services/agr/src/kamba_agr/opcoes_abertas.py",
+     '    "AND coalesce(c.last_human_activity_at < r.criado_at, true) "\n',
+     "",
+     "tests_agr"),
+    # `test_a_cancelada_pela_regra_desconta_o_que_ja_se_devolveu`.
+    ("cancelar a encomenda: a loja devolve duas vezes a mesma parte", "services/agr/src/kamba_agr/eventos/ao_dono.py",
+     "             AND m.devolvida_at IS NOT NULL)\n",
+     "             AND m.devolvida_at IS NULL)\n",
+     "tests_agr"),
+    # `test_a_cobranca_diz_se_foi_a_encomenda_que_se_cancelou`.
+    ("cancelar a encomenda: pagar depois de cancelar nao se devolve", "services/pay/src/sql.ts",
+     "o.estado = 'cancelada') AS encomenda_cancelada",
+     "o.estado = 'expirada') AS encomenda_cancelada",
+     "tests_pagamentos"),
+    # `test_a_regra_ligada_com_um_pedido_por_decidir_fecha_o`.
+    ("cancelar a encomenda: a regra deixa o pedido aberto", f"{CANCELAMENTO_NO_COM}/consultas.ts",
+     "   WHERE tenant_id = $1 AND order_id = $2 AND decisao IS NULL\n  RETURNING id\n",
+     "   WHERE tenant_id = $1 AND order_id = $2 AND decisao IS NOT NULL\n  RETURNING id\n",
+     "tests_entrada"),
+    # `test_recusar_uma_que_ja_se_reembolsa_nao_se_grava`.
+    ("cancelar a encomenda: recusa-se uma que ja se devolve", f"{CANCELAMENTO_NO_COM}/decidir.ts",
+     '  if (!aceite && emReembolso) return { feito: false, motivo: "ja_em_reembolso" };\n',
+     "",
+     "tests_entrada"),
     # `test_sem_resposta_do_com_nao_diz_que_cancelou`.
     ("cancelar a encomenda: sem resposta diz que nao leu, e nao que nao sabe", CANCELAR_NO_AGR,
      'TEXTOS["cancelar_por_confirmar" if sim else "cancelar_por_ler"]',

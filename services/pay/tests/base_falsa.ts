@@ -144,7 +144,7 @@ export class BaseFalsa {
       case "SQL_COBRANCA_POR_REFERENCIA":
         return [...e.cobrancas.values()]
           .filter((c) => doTenant(c) && c.account_id === v[0] && c.referencia === v[1])
-          .map((c) => ({ ...c, currency: "AOA" }));
+          .map((c) => ({ ...c, currency: "AOA", encomenda_cancelada: e.encomendas.get(c.order_id)?.estado === "cancelada" }));
       case "SQL_SEGREDOS_DA_CONTA":
         return e.contas.filter((c) => c.id === v[0] && c.tenant_id === tenant);
       case "SQL_INSERIR_COBRANCA": {

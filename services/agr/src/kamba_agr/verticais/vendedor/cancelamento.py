@@ -189,7 +189,10 @@ def _do_turno(estado: Mapping[str, Any]) -> Mapping[str, Any]:
 def pergunta_do_turno(estado: Mapping[str, Any]) -> dict[str, Any] | None:
     """A pergunta do KAM-399 com os botoes ou a lista dela, ou `None` se nada se cancela por aqui."""
     pedido = _do_turno(estado)
-    return None if pedido.get("desistiu") else pergunta_ao_cancelar(pedido)
+    # «não quero mais nada, obrigado» nao pede para cancelar: so com um carrinho largado se oferece.
+    if pedido.get("desistiu") or not (pedido.get("quer") or pedido.get("carrinho")):
+        return None
+    return pergunta_ao_cancelar(pedido)
 
 
 def resposta_ao_cancelar(estado: Mapping[str, Any]) -> str:
@@ -204,7 +207,9 @@ def resposta_ao_cancelar(estado: Mapping[str, Any]) -> str:
     pergunta = pergunta_do_turno(estado)
     if pergunta is not None:
         return pergunta["texto"]
-    if pedido.get("pedidos"):
+    if any(e["quem"] != JA_PEDIDO for e in pedido.get("por_cancelar") or ()):
+        texto = TEXTOS_DE_CANCELAR_A_ENCOMENDA["aviso_por_cancelar"]
+    elif pedido.get("pedidos"):
         texto = _o_que_continua(pedido["pedidos"])
     elif pedido.get("por_confirmar"):
         texto = TEXTOS_DO_CANCELAMENTO["por_confirmar"]

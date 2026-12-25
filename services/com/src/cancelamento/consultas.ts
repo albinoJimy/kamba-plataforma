@@ -38,6 +38,14 @@ export const TABELA_DOS_PEDIDOS = "platform.order_cancel_requests";
 /** Zero linhas: já há um pedido por decidir. */
 export const SUFIXO_DO_PEDIDO = "ON CONFLICT (tenant_id, order_id) WHERE decisao IS NULL DO NOTHING RETURNING id";
 
+/** A regra da loja passou a aceitar com um pedido por decidir: fecha-se esse, e não nasce outro. */
+export const SQL_ACEITAR_O_ABERTO = `
+  UPDATE platform.order_cancel_requests
+     SET decisao = 'aceite', decidido_at = now(), decidido_por = $3
+   WHERE tenant_id = $1 AND order_id = $2 AND decisao IS NULL
+  RETURNING id
+`;
+
 /** A encomenda de um pedido, para a trancar antes do pedido. */
 export const SQL_ENCOMENDA_DO_PEDIDO = `
   SELECT r.order_id, o.estado, o.version

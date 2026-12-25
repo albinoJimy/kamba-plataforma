@@ -22,6 +22,7 @@ import {
   decidir,
   operacoesDoCancelamento,
   quemCancela,
+  SQL_ACEITAR_O_ABERTO,
   SQL_CAUSA_DO_ESTADO,
   SQL_DECIDIR_CANCELAMENTO,
   SQL_ENCOMENDA_A_CANCELAR,
@@ -64,6 +65,7 @@ function montar(inicial: Inicial = {}) {
   const causas: unknown[] = [];
   const decisoes: (readonly unknown[])[] = [];
   let libertadas = 0;
+  let inseridos = 0;
   const linha = () => ({
     id: ORDEM,
     order_id: ORDEM,
@@ -91,6 +93,8 @@ function montar(inicial: Inicial = {}) {
           return uma(valores[2] === CONTACTO ? linha() : null);
         case SQL_ENCOMENDA_DO_PEDIDO:
           return uma(valores[1] === PEDIDO ? linha() : null);
+        case SQL_ACEITAR_O_ABERTO:
+          return uma(inicial.pedidoAberto ? { id: PEDIDO } : null);
         case SQL_LER:
           return uma(linha());
         case SQL_GRAFO:
@@ -125,6 +129,7 @@ function montar(inicial: Inicial = {}) {
         return uma(null);
       }
       if (sql.startsWith("INSERT INTO platform.order_cancel_requests ")) {
+        inseridos += 1;
         return uma(inicial.pedidoAberto && sql.includes("ON CONFLICT") ? null : { id: PEDIDO });
       }
       throw new Error(`o duplo nao conhece esta instrucao: ${sql.slice(0, 100)}`);
@@ -136,7 +141,7 @@ function montar(inicial: Inicial = {}) {
     emitir: cliente as never,
     agora: () => new Date("2026-12-25T10:00:00Z"),
   };
-  return { e, vistas, emitidos, causas, decisoes, estado: () => estado, libertadas: () => libertadas };
+  return { e, vistas, emitidos, causas, decisoes, estado: () => estado, libertadas: () => libertadas, inseridos: () => inseridos };
 }
 
 const DELA = { numeroPublico: "ABCD2345", totalMinor: 150_000n, currency: "AOA" };
@@ -224,6 +229,15 @@ test("paga, com a regra da loja: reembolsa ate estar em preparacao, e depois dec
   }
 });
 
+test("a regra que se liga com um pedido por decidir fecha esse, e nao deixa outro aberto", async () => {
+  for (const [pedidoAberto, inseridos] of [[true, 0], [false, 1]] as const) {
+    const b = montar({ estado: "paga", regra: true, pedidoAberto });
+    assert.deepEqual(await cancelar(b.e, ORDEM, CONTACTO), { feito: true, desfecho: "reembolso", ...DELA });
+    assert.equal(b.inseridos(), inseridos);
+    assert.deepEqual(b.emitidos.at(-1)?.payload, { order_id: ORDEM, excepcao: "cancelamento_pela_regra", cancelamento_id: PEDIDO });
+  }
+});
+
 test("sem a regra da loja, o agente continua sem poder abrir um reembolso", async () => {
   const b = montar({ estado: "paga" });
   const pedido = { orderId: ORDEM, para: "reembolso_pendente", expectedVersion: 3, causa: { causa: "cancelamento_pela_regra" } } as const;
@@ -256,6 +270,10 @@ test("a loja responde tarde", async () => {
   assert.deepEqual(await decidir(devolvida.e, PEDIDO, true), { feito: true, aceite: true });
   assert.deepEqual(devolvida.emitidos.map((x) => x.payload["excepcao"]), ["cancelamento_aceite"]);
   assert.equal(await decidir(outro.e, ORDEM, true), null);
+  // Recusar com o dinheiro ja por devolver dizia ao cliente o contrario do que aconteceu.
+  const tarde = montar({ estado: "reembolso_pendente", actor: "dono" });
+  assert.deepEqual(await decidir(tarde.e, PEDIDO, false), { feito: false, motivo: "ja_em_reembolso" });
+  assert.deepEqual([tarde.decisoes, tarde.emitidos], [[], []]);
 });
 
 test("quem cancela, na leitura", () => {

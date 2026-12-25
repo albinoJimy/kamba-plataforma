@@ -78,6 +78,7 @@ export class CancelamentosNaBase implements CancelamentosDoPainel {
 export const TEXTOS_DAS_RECUSAS_DA_DECISAO: Readonly<Record<string, string>> = {
   ja_decidido: "Este pedido já foi respondido. Recarregue a página.",
   ja_nao_se_cancela: "A encomenda já saiu para entrega ou já foi entregue, e não se cancela por aqui. Recuse o pedido e fale com o cliente.",
+  ja_em_reembolso: "A encomenda já está cancelada, com o dinheiro por devolver. Aceite o pedido, para o cliente ficar a saber.",
 };
 const MUDOU = "A encomenda mudou entretanto. Recarregue a página.";
 const INDISPONIVEL = "Não foi possível gravar. Tente outra vez daqui a pouco.";
@@ -123,10 +124,11 @@ export function parteDaDecisao(nonce: string, e: Encomenda): string {
   if (e.cancelamentoPedido === undefined) return "";
   const volta = `/painel/encomendas/${encodeURIComponent(e.orderId)}`;
   const valor = escapar(kz(e.totalMinor));
+  const ja = e.devolvidoMinor === undefined ? "" : ` Já devolveu ${escapar(kz(e.devolvidoMinor))} desta encomenda: desconte-os.`;
   return `<form class="cartao cancelamento" method="post" action="${escapar(volta)}/cancelamento" data-volta="${escapar(volta)}" data-pedido="${escapar(e.cancelamentoPedido)}">
 <p class="aviso">O cliente pediu para cancelar esta encomenda, já paga: ${valor}.</p>
-<p>Se aceitar, a encomenda cancela-se, os artigos voltam a ficar disponíveis e é a loja que devolve o dinheiro. Se recusar, a encomenda segue como está. O Assistente diz a resposta ao cliente se ele tiver escrito nas últimas 24 horas.</p>
-<button type="submit" value="sim" data-confirmar="Cancelar a encomenda? Não se volta atrás. A KAMBÁ não move o dinheiro: é a loja que devolve ${valor} ao cliente.">Aceitar e cancelar</button>
+<p>Se aceitar, a encomenda cancela-se e é a loja que devolve o dinheiro.${ja} Os artigos não voltam sozinhos: reponha a quantidade deles na página dos produtos. Se recusar, a encomenda segue como está. O Assistente diz a resposta ao cliente se ele tiver escrito nas últimas 24 horas.</p>
+<button type="submit" value="sim" data-confirmar="Cancelar a encomenda? Não se volta atrás. A KAMBÁ não move o dinheiro: é a loja que devolve ${valor} ao cliente.${ja}">Aceitar e cancelar</button>
 <button type="submit" value="nao" data-confirmar="Recusar o pedido? A encomenda segue como está.">Recusar</button><div class="saida" role="status"></div></form>
 <script nonce="${escapar(nonce)}">${GUIAO_DO_CANCELAMENTO}</script>`;
 }

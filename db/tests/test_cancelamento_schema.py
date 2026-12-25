@@ -131,9 +131,10 @@ class TestDowngrade(unittest.TestCase):
             self.assertIn("ha 1 pedido(s) de cancelamento", corrida.stdout + corrida.stderr)
             self.assertEqual(self.estado(), (True, 1, 4))
         finally:
-            # Uma encomenda deixada aqui parava as descidas dos outros ensaios da suite.
+            # Uma encomenda, ou um contacto, deixados aqui paravam as descidas dos outros ensaios da suite.
             self.c.execute(f"DELETE FROM {PEDIDOS} WHERE order_id = %s", (ident,))
             self.c.execute("DELETE FROM platform.orders_mirror WHERE id = %s", (ident,))
+            self.c.execute("DELETE FROM platform.contacts WHERE tenant_id = %s", (tenant,))
             self.conexao.commit()
 
 

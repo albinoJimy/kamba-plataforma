@@ -40,6 +40,7 @@ from .cancelamento import (
     pergunta_do_turno,
     resposta_ao_cancelar,
 )
+from .cancelar_encomenda import larga_a_lista
 from .identificacao import resposta_ao_apagar
 from .leitura import _texto_do_turno, e_saudacao, nao_quer_cancelar, oferece_um_colega, pediu_cancelamento
 from .perguntas import contar, pergunta_dos_ids
@@ -428,6 +429,7 @@ def _fora_de_ambito_do_turno(estado: Mapping[str, Any]) -> str:
             or pediu_cancelamento(_texto_do_turno(estado))
             or nao_quer_cancelar(_texto_do_turno(estado))
             or diz_qual_cancelar(estado)
+            or larga_a_lista(estado)
         ):
             return resposta_ao_cancelar(estado)
         # Um «Aceito» cuja proposta nao se leu e nosso e nao e desconhecido:

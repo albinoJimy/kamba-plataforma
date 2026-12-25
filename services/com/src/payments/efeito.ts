@@ -81,6 +81,7 @@ import {
   transition,
   type Encomendas,
 } from "../orders/transition.ts";
+import { SQL_TRANCAR_ENCOMENDA } from "../orders/consultas.ts";
 import { fixarPrazo, prazoDoEvento } from "../reservations/consumers.ts";
 import { ATIVA, TTL_OMISSAO_MS } from "../reservations/contrato.ts";
 import {
@@ -538,6 +539,7 @@ async function aplicarReferencia(
     agora,
   };
 
+  await repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
   const reservas = { repo, agora };
@@ -675,6 +677,7 @@ async function aplicarExpiracao(
     agora,
   };
 
+  await repo.noTenant(SQL_TRANCAR_ENCOMENDA, [orderId]);
   const antes = await lerEncomenda(e, orderId);
   if (antes === null) throw new EncomendaAusenteError(orderId);
   // O cliente cancelou (KAM-399), e a loja confirmou depois uma parte que já vinha a caminho.

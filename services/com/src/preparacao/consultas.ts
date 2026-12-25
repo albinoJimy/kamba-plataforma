@@ -101,6 +101,10 @@ export const SQL_DEVOLVER_DIFERENCA = `
   RETURNING id
 `;
 
+/** Uma paga que se cancelou a pedido do cliente (KAM-399): a loja tem de parar. */
+const CANCELADA_PELO_CLIENTE = `EXISTS (SELECT 1 FROM platform.order_cancel_requests r
+           WHERE r.tenant_id = o.tenant_id AND r.order_id = o.id AND r.decisao = 'aceite')`;
+
 /**
  * As que a loja tem em mãos. As abertas primeiro, da mais antiga para a mais nova, e as prontas sem
  * nada por devolver no fim, da mais nova para a mais antiga.
@@ -134,7 +138,8 @@ export const SQL_LISTAR_PREPARACOES = `
      AND (d.diferenca > 0
           OR (${A_PREPARAR} AND (p.order_id IS NOT NULL OR o.criado_at > now() - make_interval(days => $3)))
           OR (p.order_id IS NOT NULL AND ${A_PREPARAR} IS NOT TRUE
-              AND o.estado IN ('aguarda_pagamento', 'pendente_confirmacao', 'expirada', 'cancelada')
+              AND (o.estado IN ('aguarda_pagamento', 'pendente_confirmacao', 'expirada', 'cancelada')
+                   OR (o.estado = 'reembolso_pendente' AND ${CANCELADA_PELO_CLIENTE}))
               AND o.atualizado_at > now() - make_interval(days => $4)))
    ORDER BY (p.estado IS NOT DISTINCT FROM 'pronta' AND coalesce(d.diferenca, 0) = 0),
             CASE WHEN p.estado = 'pronta' THEN -extract(epoch FROM o.criado_at)
