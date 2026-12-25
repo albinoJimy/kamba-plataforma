@@ -16,6 +16,9 @@ no** e nunca passam por esta maquina. O comando manda ao no um guiao, pela entra
    criptograma, e um criptograma que ja abre para o mesmo valor fica como esta;
 6. escreve o Secret, e diz so nomes e contagens.
 
+`--so NOME,NOME` (KAM-483) muda so essas chaves de terceiros, e nada mais: nem gera, nem cifra, nem actualiza as
+outras, mesmo que o Doppler as tenha com outro valor. Recusa se uma delas nao vier, ou se o Secret ainda nao existir.
+
 Do lado do cluster, cada servico monta um **molde** (um ConfigMap versionado, sem valores) e, do Secret,
 so as chaves que o molde le. O lancador de `prod` carrega o molde; o molde le os valores dos ficheiros e
 monta as variaveis como o compose as monta. Um `:?` do compose fica `:?` no molde: sem o valor, o arranque
@@ -29,7 +32,7 @@ import json
 import re
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from compose_prod import segredos as segredos_de_prod
@@ -469,7 +472,20 @@ def cifrar(como, actual):
 
 valores, contas, por_preencher = {}, {"geradas": 0, "mantidas": 0}, []
 cifrados, por_cifrar = [], []
-for nome, (tipo, argumento) in sorted(ESPEC["nomes"].items()):
+so = ESPEC["so"]
+if so:
+    if not actuais:
+        sair(2, "com `--so`, o Secret tem de existir ja")
+    em_falta = [n for n in so if not os.environ.get(n, "").strip()]
+    if em_falta:
+        sair(2, "nao vieram do ambiente do no: " + ", ".join(em_falta))
+    valores = dict(actuais)
+    for nome in so:
+        valores[nome] = os.environ[nome]
+    contas["mantidas"] = len(set(actuais) - set(so))
+    por_preencher = sorted(n for n in valores if not valores[n])
+    print("segredos: mudam: " + (", ".join(n for n in so if actuais.get(n) != valores[n]) or "nenhuma"))
+for nome, (tipo, argumento) in ([] if so else sorted(ESPEC["nomes"].items())):
     if tipo == "gerado":
         if actuais.get(nome):
             valores[nome] = actuais[nome]
@@ -533,8 +549,12 @@ if por_cifrar:
 '''
 
 
-def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str], kubectl: list[str]) -> str:
-    from . import gerar
+def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str], kubectl: list[str],
+          so: Sequence[str] = ()) -> str:
+    from . import aplicar, gerar
+
+    if fora := sorted(n for n in so if classificacao.base.get(n, ("",))[0] != "terceiro"):
+        raise aplicar.Recusado("segredos: `--so` leva so chaves de terceiros, e estas nao o sao: " + ", ".join(fora))
 
     especificacao = {
         "ambiente": ambiente,
@@ -543,6 +563,7 @@ def guiao(classificacao: Classificacao, ambiente: str, dados: Mapping[str, str],
         "nomes_cm": NOMES,
         "espaco": gerar.espaco(),
         "dados": dict(dados),
+        "so": sorted(set(so)),
         "nomes": {n: list(t) for n, t in sorted(classificacao.base.items())},
         # KAM-296: os cifrados, o codigo que cifra no servico, e o lancador que lhe da o ambiente.
         "cifrados": {n: classificacao.configuracao.cifrados[n] for n, (t, _) in classificacao.base.items()
@@ -599,8 +620,13 @@ def comando(raiz: Path, opcoes, servicos: Mapping[str, fonte.Servico] | None = N
     dados = {"pais": opcoes.pais, "commit": opcoes.commit or _commit(raiz)}
     if transporte is None:
         transporte = transporte_ssh(opcoes.ssh, opcoes.chave, getattr(opcoes, "doppler", False))
+    # `--so` vazio (uma variavel por preencher) recusa: correr sem ele mudava o resto.
+    pedido = getattr(opcoes, "so", None)
+    so = [n for n in re.split(r"[\s,]+", pedido or "") if n]
+    if pedido is not None and not so:
+        raise aplicar.Recusado("segredos: `--so` sem nenhum nome")
     print(f"segredos: {len(classificacao.base)} chaves no Secret `{SEGREDO}`")
-    return correr_no_no(transporte, guiao(classificacao, opcoes.ambiente, dados, ["k3s", "kubectl"]))
+    return correr_no_no(transporte, guiao(classificacao, opcoes.ambiente, dados, ["k3s", "kubectl"], so))
 
 
 def _commit(raiz: Path) -> str:
@@ -617,6 +643,7 @@ def argumentos(analisador) -> None:
     analisador.add_argument("--commit", help="por omissao, o HEAD")
     analisador.add_argument("--configuracao", type=Path)
     analisador.add_argument("--doppler", action="store_true", help="corre o guiao no no com `doppler run --`")
+    analisador.add_argument("--so", metavar="NOMES", help="muda so estas chaves de terceiros, separadas por virgulas")
 
 
 __all__ = ["Classificacao", "Configuracao", "molde", "guiao", "comando", "segredos_de_prod"]

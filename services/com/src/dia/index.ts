@@ -111,6 +111,7 @@ function comoEncomenda(l: Readonly<Record<string, unknown>>, conferencia: boolea
     accao: accaoSeguinte({
       aConfirmar,
       faltaAlguem,
+      paradas: l["paradas"] === true,
       paga: estado !== "aguarda_pagamento" && estado !== "pendente_confirmacao",
       meioPagamento,
       prepara,

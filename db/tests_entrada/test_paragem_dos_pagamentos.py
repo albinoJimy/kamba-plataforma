@@ -164,16 +164,18 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         """Deixa gravar a cobranca (transaccao propria) e para no facto, que e a do consumo."""
         return self._prender("LOCK TABLE platform.payment_events IN SHARE MODE")
 
-    def _exigir_a_meio(self, aplicacao: str) -> None:
-        def presa() -> bool:
-            self.cursor.execute(
-                "SELECT count(*) FROM pg_stat_activity "
-                " WHERE application_name = %s AND wait_event_type = 'Lock'",
-                (aplicacao,),
-            )
-            return int(self.cursor.fetchone()[0]) > 0
+    def _exigir_a_meio(self, *aplicacoes: str) -> None:
+        """Todas presas **ao mesmo tempo**: cada uma desiste da tranca aos 5 s e volta a tentar (KAM-494)."""
 
-        self.assertTrue(esperar_por(presa, PUBLICACAO), f"o {aplicacao} nao ficou a meio{self._registos()}")
+        def presas() -> bool:
+            self.cursor.execute(
+                "SELECT count(DISTINCT application_name) FROM pg_stat_activity "
+                " WHERE application_name = ANY(%s) AND wait_event_type = 'Lock'",
+                (list(aplicacoes),),
+            )
+            return int(self.cursor.fetchone()[0]) == len(aplicacoes)
+
+        self.assertTrue(esperar_por(presas, PUBLICACAO), f"{aplicacoes} nao ficaram a meio{self._registos()}")
 
     # -------------------------------------------------------------- ensaios
 
@@ -264,7 +266,7 @@ class TestAParagemDosPagamentos(ComLojaEEncomenda):
         self._exigir_a_meio("pay")
         encomenda = self._prender_encomenda(a_pagar)
         self._confirmar(paga, a_pagar)
-        self._exigir_a_meio("com:pagamentos")
+        self._exigir_a_meio("pay", "com:pagamentos")
 
         # A fila deixa de aceitar escritas: os dois gravam, e nenhum consegue dize-lo a fila.
         self.fila.comando("CLIENT", "PAUSE", "60000", "WRITE")

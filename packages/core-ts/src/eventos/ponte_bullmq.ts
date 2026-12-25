@@ -25,7 +25,7 @@
  * de cada *worker*.
  */
 
-import { Worker } from "bullmq";
+import { DelayedError, Worker } from "bullmq";
 import { Redis } from "ioredis";
 
 import { LIGACAO_QUE_ESPERA, opcoesDaUrl } from "./filas_bullmq.ts";
@@ -34,10 +34,9 @@ import {
   CONCORRENCIA_DA_PONTE,
   type OpcoesDaChamada,
   TRANCA_DA_PONTE_MS,
-  chamarOConsumidor,
-  corpoDaEntrega,
   filasDaPonte,
   largarAoFalhar,
+  tratarOJob,
 } from "./ponte.ts";
 import type { DesfechoDaPonte } from "./metricas_ponte.ts";
 
@@ -51,7 +50,7 @@ export interface OpcoesDaPonte extends OpcoesDaChamada {
    * partição perde-se: só para um consumidor que não a exige.
    */
   readonly concorrencia?: number;
-  /** Chamado por cada *job* entregue, com o desfecho e o estado HTTP. */
+  /** Chamado por cada *job* entregue ou à espera, com o desfecho e o estado HTTP. */
   readonly aoTratar?: (outcome: DesfechoDaPonte, estado: number) => void;
   /**
    * Chamado quando um *job* falha, com o erro e o número de tentativas feitas.
@@ -81,9 +80,15 @@ export function criarPonte(opcoes: OpcoesDaPonte): Ponte {
   const trabalhadores = filas.map((fila) => {
     const trabalhador = new Worker(
       fila,
-      async (job) => {
-        const { outcome, estado } = await chamarOConsumidor(opcoes, corpoDaEntrega(job));
-        opcoes.aoTratar?.(outcome, estado);
+      async (job, token) => {
+        try {
+          const { outcome, estado } = await tratarOJob(opcoes, job, token);
+          opcoes.aoTratar?.(outcome, estado);
+        } catch (erro) {
+          // Uma espera não passa pelo `failed`, e sem isto não deixava linha nenhuma (KAM-492).
+          if (erro instanceof DelayedError) opcoes.aoTratar?.("repetir", 503);
+          throw erro;
+        }
       },
       {
         connection: ligacao,

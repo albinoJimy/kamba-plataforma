@@ -42,7 +42,7 @@ from typing import Any, Final, NamedTuple
 
 from ...dono import accoes
 from ...tls import orcamento as orcamento_repo
-from ...tls import pagamento_manual, pagamentos_incompletos, segunda_pessoa
+from ...tls import confirmacoes_paradas, pagamento_manual, pagamentos_incompletos, segunda_pessoa
 from ...tls.erros import (
     ENTITLEMENT_DENIED,
     LIMIT_EXCEEDED,
@@ -616,6 +616,15 @@ async def _e_recusa(deps: Dependencias, estado: Mapping[str, Any], texto: str) -
     return recusa.numero is not None or await _ha_pagamentos(deps, estado)
 
 
+async def _paradas(porta: Any, estado: Mapping[str, Any]) -> bool:
+    """A KAMBA parou as confirmacoes desta loja (KAM-495). Uma leitura que falha nao rebenta o turno:
+    quem recusa e a base."""
+    try:
+        return bool(await porta.paradas(estado["tenant_id"], estado["contact_id"]))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def _recusar_pagamento(
     porta: Any, estado: Mapping[str, Any], numero: str | None
 ) -> dict[str, Any]:
@@ -695,6 +704,9 @@ async def _confirmar_pagamento(deps: Dependencias, estado: Mapping[str, Any]) ->
     lida = pagamento_manual.ler_mensagem_do_dono(texto)
     if porta is None:
         return _resposta_estatica(MSG_PAGAMENTO_INDISPONIVEL)
+    # Com um valor escrito segue para a base, que recusa e deixa a tentativa no ledger.
+    if lida is None and await _paradas(porta, estado):
+        return _resposta_estatica(confirmacoes_paradas.PARADAS)
     if await _e_recusa(deps, estado, texto):
         recusa = pagamentos_incompletos.ler_recusa(texto)
         return await _recusar_pagamento(porta, estado, recusa.numero if recusa else None)
@@ -1007,6 +1019,7 @@ FRASE_DA_REJEICAO: Final = {
     "cliente_nao_confirma": MSG_PAGAMENTO_SEM_CONFIRMADOR,
     "mesmo_confirmador": MSG_PAGAMENTO_OUTRO_CONFIRMADOR,
     "sem_segunda_aprovacao": MSG_PAGAMENTO_OUTRO_CONFIRMADOR,
+    confirmacoes_paradas.MOTIVO: confirmacoes_paradas.PARADAS,
 }
 
 #: O desfecho do `confirmar` -> a frase. Os que um estranho nao deve distinguir

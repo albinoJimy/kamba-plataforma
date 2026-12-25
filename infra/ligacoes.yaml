@@ -71,6 +71,11 @@ servicos:
       maximo: 2
       ficheiro: services/com/src/lembretes/varrer.ts
       texto: "const app = new Client("
+  indicadores:
+    - nome: a do lote ou a da aplicacao
+      maximo: 1
+      ficheiro: services/com/src/indicadores/varrer.ts
+      texto: "const cliente = new Client("
   retencao-e-purga:
     - nome: o lote e o dono das tabelas
       maximo: 2
@@ -182,6 +187,8 @@ fora_dos_manifestos:
 
 # Quantos `new Pool(`, `new Client(` e, em Python, `pg8000.dbapi.connect(` ha em cada ficheiro. Um a mais e um maximo por contar em cima.
 aberturas:
+  - ficheiro: services/com/src/indicadores/varrer.ts
+    quantas: 1
   - ficheiro: services/com/src/lembretes/varrer.ts
     quantas: 2
   - ficheiro: services/com/src/orders/varrer_prazo_do_dono.ts

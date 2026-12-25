@@ -130,6 +130,7 @@ class ComConfirmacaoManual(ComLedger):
                 "refund_cases",
                 "payment_confirmers",
                 "payment_confirmer_requests",
+                "payment_confirmation_suspensions",
                 "retained_payment_reviews",
                 "manual_confirmations",
             ):

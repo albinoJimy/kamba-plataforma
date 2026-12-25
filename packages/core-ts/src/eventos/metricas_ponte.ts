@@ -21,7 +21,7 @@
  *
  * - `entregue` — o consumidor respondeu 2xx e o *job* completou;
  * - `repetir` — o *job* lançou e volta à fila (503, outro 5xx, 429, rede,
- *   *timeout*). Conta **cada** tentativa falhada, e não cada evento;
+ *   *timeout*). Conta **cada** volta, e não cada evento, e também a que é só uma espera (KAM-492);
  * - `recusado` — o *job* falhou sem repetição (400, 401, 3xx, outro 4xx).
  *   Qualquer valor aqui é configuração errada ou contrato divergente.
  *
