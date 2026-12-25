@@ -34,8 +34,9 @@ import {
   type ClienteSql,
   Handoff,
   type HandoffAberto,
+  METRICAS_DO_HND,
   METRICA_PERDIDAS,
-  MetricasDoHnd,
+  type MetricasDoHnd,
   SemPrivilegioError,
   type HumanEvent,
   type NotaDoOperador,
@@ -440,6 +441,17 @@ function porqueFalhou(erro: unknown): string {
     : codigoDoErro(erro);
 }
 
+/** As recusas que não são perda por vigiar: duas já têm alerta, e nas outras duas a regra é não enviar. */
+const RECUSAS_JA_VISTAS: readonly string[] = ["WINDOW_CLOSED", "SEND_FAILED", "STATE_REFUSED", "GUARD_REFUSED"];
+
+/** A linha já existia e a Meta não chegou a responder: não se sabe se saiu. */
+const semProva = (r: Awaited<ReturnType<EnviarResposta>> | null): boolean => r !== null && r.ok && r.repetido && r.wamid === null;
+
+/** Conta a mensagem que acabou sem sair (KAM-488). `null`: nem houve pedido, por falta do canal da conversa. */
+function contarSeNaoSaiu(r: Awaited<ReturnType<EnviarResposta>> | null): void {
+  if (r === null || (!r.ok && !RECUSAS_JA_VISTAS.includes(r.motivo))) METRICAS_DO_HND.contar(METRICA_PERDIDAS, "recusada");
+}
+
 /**
  * A primeira tentativa de uma mensagem que ninguém mais dá ao cliente (KAM-487). Em `humano` e em
  * `pausada` a resposta do assistente é calada pelo modo, e um erro aqui (um segundo à espera de
@@ -453,13 +465,21 @@ function porqueFalhou(erro: unknown): string {
 async function entregar(
   m: MensagemDevida,
   nome: string,
-  p: Pick<Portas, "fila" | "log">,
-  enviar: () => Promise<boolean>,
+  p: Pick<Portas, "fila" | "log"> & { readonly enviar: EnviarResposta },
+  mandar: (enviar: EnviarResposta) => Promise<boolean>,
 ): Promise<void> {
   const desde = new Date().toISOString();
-  const tentar = async (): Promise<boolean> => {
+  const tentar = async (segunda = false): Promise<boolean> => {
+    let r: Awaited<ReturnType<EnviarResposta>> | null = null;
     try {
-      if (!(await enviar())) p.log?.warn({ outcome: `${nome}_nao_saiu`, tenant_id: m.tenantId });
+      const saiu = await mandar(async (pedido) => (r = await p.enviar(pedido)));
+      if (!saiu) {
+        contarSeNaoSaiu(r);
+        p.log?.warn({ outcome: `${nome}_nao_saiu`, tenant_id: m.tenantId });
+      } else if (segunda && semProva(r)) {
+        METRICAS_DO_HND.contar(METRICA_PERDIDAS, "por_confirmar");
+        p.log?.warn({ outcome: "mensagem_repetida_por_confirmar", tenant_id: m.tenantId });
+      }
       return true;
     } catch (erro) {
       p.log?.warn({ outcome: `${nome}_falhou`, tenant_id: m.tenantId, error_code: porqueFalhou(erro) });
@@ -483,7 +503,8 @@ async function entregar(
     if (!nova) p.log?.warn({ outcome: "mensagem_ja_na_fila", tenant_id: m.tenantId });
   } catch (erro) {
     p.log?.warn({ outcome: "mensagem_sem_fila", tenant_id: m.tenantId, error_code: codigoDoErro(erro) });
-    if (await tentar()) return;
+    if (await tentar(true)) return;
+    // shortcut: se o Redis guardou o job e só a resposta se perdeu, esta conta uma mensagem que a fila ainda pode dar; rever se der falsos alertas.
     METRICAS_DO_HND.contar(METRICA_PERDIDAS, "esgotada");
     p.log?.error({ outcome: "mensagem_esgotada", tenant_id: m.tenantId });
   }
@@ -491,17 +512,19 @@ async function entregar(
 
 /** O que cada tentativa falhada da fila deixa no registo; a última de uma mensagem é um erro, e conta (KAM-488). */
 export function aoFalharNaFila(log: Pick<Logger, "warn" | "error">) {
-  return (jobId: string, tentativas: number, erro: Error): void => {
+  return (jobId: string, tentativas: number, erro: Error, tenantId?: string): void => {
     const tipo = jobId.split("/")[0] ?? "";
-    log.warn({ outcome: "espelho_tentativa_falhou", error_code: `${tipo}:${porqueFalhou(erro)}` });
-    if (tipo !== "mensagem" || tentativas < TENTATIVAS) return;
+    const deQuem = tenantId === undefined ? {} : { tenant_id: tenantId };
+    log.warn({ outcome: "espelho_tentativa_falhou", error_code: `${tipo}:${porqueFalhou(erro)}`, ...deQuem });
+    // O processo que morre duas vezes a meio do mesmo *job* esgota-o à primeira tentativa: o BullMQ dá-o por `UnrecoverableError`.
+    if (tipo !== "mensagem" || (tentativas < TENTATIVAS && erro.name !== "UnrecoverableError")) return;
     METRICAS_DO_HND.contar(METRICA_PERDIDAS, "esgotada");
-    log.error({ outcome: "mensagem_esgotada" });
+    log.error({ outcome: "mensagem_esgotada", ...deQuem });
   };
 }
 
-/** As métricas do HND deste processo: uma instância, como as dos modos. */
-export const METRICAS_DO_HND = new MetricasDoHnd();
+/** As métricas do HND deste processo: a instância do `core-ts`, para não haver uma segunda que ninguém serve. */
+export { METRICAS_DO_HND };
 
 /** A sonda e as métricas, sem argumentos (o condutor do gate 6 levanta-a assim). */
 export function criarApp(): Hono {
@@ -594,7 +617,7 @@ export function montar(ligacao: pg.ClientBase, tenantId: string, p: Portas) {
       : async (alvo: { readonly tenantId: string; readonly conversationId: string; readonly handoffId: string }) => {
           const { tenantId: t, conversationId } = alvo;
           const m = { tenantId: t, conversationId, texto: MSG_FIM_DO_ATENDIMENTO, chave: `hnd:${alvo.handoffId}:fim` };
-          await entregar(m, "aviso_do_fim", p, () => avisoAoCliente(alvo, m.texto, m.chave, bd, enviar));
+          await entregar(m, "aviso_do_fim", { ...p, enviar }, (mandar) => avisoAoCliente(alvo, m.texto, m.chave, bd, mandar));
         };
   return {
     passagem: passagemPelaMaquina({ bd: ligacao, handoff, maquina, ...(aoVoltarAoBot === undefined ? {} : { aoVoltarAoBot }) }),
@@ -693,7 +716,7 @@ export function montagem(
     const { tenantId, conversationId } = pedido;
     const { handoffId } = pedido;
     const devida = { tenantId, conversationId, handoffId, texto: pedido.mensagem ?? MSG_HUMANO_A_CAMINHO, chave: chaveDaPassagem(handoffId) };
-    await entregar(devida, "mensagem_da_passagem", p, () => com(tenantId, (m) => mensagemDaPassagem(pedido, m.bd, enviar)));
+    await entregar(devida, "mensagem_da_passagem", { ...p, enviar }, (mandar) => com(tenantId, (m) => mensagemDaPassagem(pedido, m.bd, mandar)));
   }
   return {
     acabar: async (tectoMs) => {
@@ -752,15 +775,15 @@ export function montagem(
       const agora = Date.now();
       if (alvo.motivo === "abuso") {
         const devida = { tenantId, conversationId, texto: textosDaPausa().abuso, chave: `hnd:abuso:${conversationId}:${agora}` };
-        await entregar(devida, "aviso_da_abuso", p, () =>
-          com(tenantId, (m) => avisoAoCliente(alvo, devida.texto, devida.chave, m.bd, enviar)),
+        await entregar(devida, "aviso_da_abuso", { ...p, enviar }, (mandar) =>
+          com(tenantId, (m) => avisoAoCliente(alvo, devida.texto, devida.chave, m.bd, mandar)),
         );
         return;
       }
       const chave = chaveDaDegradacao(conversationId, agora);
       const devida = { tenantId, conversationId, texto: MSG_DEGRADADO, chave, botoes: BOTOES_DA_DEGRADACAO };
-      await entregar(devida, "aviso_da_degradacao", p, () =>
-        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, enviar, () => agora)),
+      await entregar(devida, "aviso_da_degradacao", { ...p, enviar }, (mandar) =>
+        com(tenantId, (m) => avisoDaDegradacao(alvo, m.bd, mandar, () => agora)),
       );
     })()),
     ...(p.log === undefined ? {} : { log: p.log }),
@@ -936,6 +959,7 @@ async function repetirMensagem(
   const desde = texto(carga.desde);
   const enviar = p.enviar;
   if (conversationId === null || corpo === null || chave === null || desde === null || enviar === undefined) {
+    METRICAS_DO_HND.contar(METRICA_PERDIDAS, "recusada");
     p.log?.warn({ outcome: "mensagem_ilegivel", tenant_id: tenantId });
     return;
   }
@@ -956,14 +980,18 @@ async function repetirMensagem(
   let desfecho: string;
   if (typeof lido === "string") desfecho = `dispensada_${lido}`;
   else {
+    let semCredencial = false;
     const r = lido === null ? null : await enviar(lido).catch((erro: unknown) => {
       if (!(erro instanceof CanalSemCredencialError)) throw erro;
-      METRICAS_DO_HND.contar(METRICA_PERDIDAS, "sem_credencial");
+      semCredencial = true;
       return null;
     });
+    if (semCredencial) METRICAS_DO_HND.contar(METRICA_PERDIDAS, "sem_credencial");
+    else if (semProva(r)) METRICAS_DO_HND.contar(METRICA_PERDIDAS, "por_confirmar");
+    else contarSeNaoSaiu(r);
     // `por_confirmar`: a linha já existia e a Meta não chegou a responder. Não se reenvia, e não se diz que saiu.
     if (r === null || !r.ok) desfecho = "recusada";
-    else desfecho = r.repetido && r.wamid === null ? "por_confirmar" : "aceite";
+    else desfecho = semProva(r) ? "por_confirmar" : "aceite";
   }
   const nivel = desfecho === "recusada" || desfecho === "por_confirmar" ? "warn" : "info";
   p.log?.[nivel]({ outcome: `mensagem_repetida_${desfecho}`, tenant_id: tenantId });
@@ -1375,6 +1403,7 @@ async function principal(): Promise<void> {
   const paragem = new AbortController();
   for (const sinal of ["SIGTERM", "SIGINT"] as const) process.on(sinal, () => paragem.abort());
   await new Promise<void>((pronto) => paragem.signal.addEventListener("abort", () => pronto(), { once: true }));
+  // shortcut: o que se perde daqui em diante fica no registo e ninguém lê a métrica; rever se `mensagem_esgotada` aparecer em paragens.
   servidor.close();
   await montada.acabar(ESPERA_NA_PARAGEM_MS);
   await consumidor.fechar().catch(() => {});

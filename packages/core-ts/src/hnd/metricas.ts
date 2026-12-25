@@ -13,7 +13,7 @@
  * ## Eram três, e o critério nomeia uma
  *
  * A **`hnd_callback_rejeitado_total`** é a que o critério 5 pede por extenso
- * («devolve 401 e incrementa uma métrica»). As outras duas estão aqui por
+ * («devolve 401 e incrementa uma métrica»). As outras duas de origem estão aqui por
  * razões que o ticket implica sem nomear:
  *
  * A **`hnd_handoff_total{desfecho}`** é o que torna o SLA de retoma observável.
@@ -49,8 +49,12 @@ export const METRICA_RECUSAS = "hnd_callback_rejeitado_total";
 export const METRICA_PENDENTES = "hnd_mirror_pendentes";
 export const METRICA_PERDIDAS = "hnd_mensagem_perdida_total";
 
-/** `esgotada`: gastou as tentativas. `sem_credencial`: o canal não tem *token*, e não se repete. */
-export const MOTIVOS_DA_PERDA = ["esgotada", "sem_credencial"] as const;
+/**
+ * `esgotada`: gastou as tentativas, ou o processo morreu a meio vezes demais. `sem_credencial`: o canal não
+ * tem *token* que se use. `recusada`: não saiu por um motivo que nenhum outro alerta lê. `por_confirmar`: a
+ * linha ficou sem `wamid`; pode ter saído ou não, e não se reenvia.
+ */
+export const MOTIVOS_DA_PERDA = ["esgotada", "sem_credencial", "recusada", "por_confirmar"] as const;
 
 export const CONTADORES = [METRICA_HANDOFFS, METRICA_RECUSAS, METRICA_PERDIDAS] as const;
 export const GAUGES = [METRICA_PENDENTES] as const;
@@ -65,7 +69,7 @@ const NOMES_DE_GAUGE: readonly string[] = GAUGES;
  * As etiquetas, por métrica, com a lista fechada de valores.
  *
  * **Nenhuma cresce com o tráfego**: o `desfecho` tem cinco valores e o `motivo`
- * tem quatro numa e dois na outra. Nenhuma leva `tenant_id`, `contact_id`, `conversation_id`,
+ * tem quatro em cada uma das duas. Nenhuma leva `tenant_id`, `contact_id`, `conversation_id`,
  * `handoff_id` nem `external_id`.
  */
 const ETIQUETAS: Readonly<
@@ -87,7 +91,7 @@ const AJUDA: Readonly<Record<string, readonly [string, string]>> = {
   ],
   [METRICA_PERDIDAS]: [
     "counter",
-    "Mensagens do HND ao cliente que nao saem mais, por motivo: esgotada (gastou as tentativas) ou sem_credencial (o canal nao tem token). Devia ficar a zero.",
+    "Mensagens do HND ao cliente que nao saem mais, por motivo: esgotada, sem_credencial, recusada ou por_confirmar (esta pode ter saido). Devia ficar a zero.",
   ],
   [METRICA_PENDENTES]: [
     "gauge",

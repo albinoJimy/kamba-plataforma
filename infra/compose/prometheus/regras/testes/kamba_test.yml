@@ -499,8 +499,8 @@ tests:
               job: hnd
               instance: hnd-1:3026
             exp_annotations:
-              resumo: "Uma mensagem da passagem a uma pessoa nao saiu e nao se tenta mais; o cliente ficou sem ela."
-              qual_tenant: "Le-se do campo tenant_id do registo; um job esgotado na fila nao o leva, e o runbook diz como chegar a conversa (OBS-I)."
+              resumo: "Uma mensagem da passagem ou da pausa nao saiu, ou nao se sabe se saiu, e nao se tenta mais."
+              qual_tenant: "Le-se do campo tenant_id do registo; o runbook diz que linha procurar por motivo (OBS-I)."
               runbook_url: https://github.com/albinoJimy/kamba-plataforma/blob/main/docs/runbooks/resposta-que-nao-chegou.md
       - eval_time: 60m
         alertname: mensagem_ao_cliente_perdida

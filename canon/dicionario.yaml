@@ -3557,6 +3557,8 @@ entradas:
       - "motivo"
       - "esgotada"
       - "sem_credencial"
+      - "recusada"
+      - "por_confirmar"
       - "hnd_callback_rejeitado_total"
       - "sem_secret"
       - "secret_errado"

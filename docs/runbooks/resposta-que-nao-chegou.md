@@ -72,27 +72,46 @@ reenvies à mão**, mesmo que a linha diga `queued` sem `wamid`.
 
 ## 5. `mensagem_ao_cliente_perdida`
 
-Uma mensagem do HND não saiu e não se tenta mais (KAM-488): o «humano a caminho», o aviso da pausa ou o do fim do
-atendimento. O assistente está calado pelo modo, e o cliente pode não ter recebido nada.
+Uma mensagem do HND não saiu, ou não se sabe se saiu, e não se tenta mais (KAM-488). É o «humano a caminho», o aviso
+de uma pausa ou o do fim do atendimento. Nos dois primeiros o assistente está calado pelo modo, e o cliente pode não
+ter recebido nada. No do fim o assistente já responde.
 
-1. Vê o `motivo`. **`sem_credencial`**: o canal não tem *token* no cofre, e nenhuma mensagem dele sai. Corrige-se o
-   segredo antes de mais nada. **`esgotada`**: o envio falhou em todas as tentativas. A classe do erro está no registo
-   `espelho_tentativa_falhou`, em `error_code`; `sem_ligacao_a_base` aponta para a base ou para o nó.
-2. Chega à conversa. Quando a mensagem não passou pela fila, o registo `mensagem_esgotada` tem o `tenant_id`. Quando
-   passou, não o tem: procura as passagens abertas sem a mensagem delas.
+1. Vê o `motivo` e procura a linha dele no registo do HND. Todas levam o `tenant_id`.
+
+   | `motivo` | O que aconteceu | Linha no registo |
+   |---|---|---|
+   | `esgotada` | O envio falhou em todas as tentativas, ou o processo morreu a meio vezes demais | `mensagem_esgotada`. O erro está em `espelho_tentativa_falhou` (na fila) ou na linha acabada em `_falhou` (sem fila) |
+   | `sem_credencial` | O canal não tem ligação, não tem *token* no cofre, ou a chave que o abre está errada. **Nenhuma mensagem dele sai** | a linha acabada em `_falhou`, ou `mensagem_repetida_recusada` |
+   | `recusada` | O nosso limite por minuto, um contacto sem destinatário, ou a conversa sem canal | a linha acabada em `_nao_saiu`, ou `mensagem_repetida_recusada`, ou `mensagem_ilegivel` |
+   | `por_confirmar` | A linha ficou `queued` sem `wamid`: pode ter saído ou não | `mensagem_repetida_por_confirmar` |
+
+   O princípio do nome diz a mensagem: `mensagem_da_passagem`, `aviso_da_abuso`, `aviso_da_degradacao` ou `aviso_do_fim`.
+   A classe `sem_ligacao_a_base` aponta para a base ou para o nó.
+
+2. Chega à conversa. Para o «humano a caminho», corre isto como `kamba_batch`, com o *tenant* do registo. Com a
+   `kamba_app` sem *tenant* a RLS devolve zero linhas, e isso não quer dizer que não haja nada.
 
    ```sql
-   SELECT h.tenant_id, h.handoff_id, h.conversation_id, h.opened_at
+   SELECT h.handoff_id, h.conversation_id, h.status, h.opened_at
      FROM platform.handoffs h
-    WHERE h.opened_at > now() - interval '1 day'
+    WHERE h.tenant_id = :tenant
+      AND h.status = 'waiting'
+      AND h.opened_at > now() - interval '1 day'
       AND NOT EXISTS (SELECT 1 FROM platform.outbound_messages o
                        WHERE o.tenant_id = h.tenant_id
                          AND o.idempotency_key = 'hnd:' || h.handoff_id || ':msg'
                          AND o.wamid IS NOT NULL);
    ```
 
-3. Avisa a loja, para um colega responder no Chatwoot: a resposta dele chega ao cliente. **Não reenvies a mensagem à
-   mão**: uma linha `queued` sem `wamid` pode já ter saído (§4).
+   Traz também as que não saíram pela janela fechada. As mensagens de pausa e de fim não aparecem aqui: procura em
+   `platform.outbound_messages` a chave que começa por `hnd:abuso:`, por `hnd:degradado:`, ou que acaba em `:fim`. Se nem
+   a linha se gravou, só o registo o diz.
+
+3. Corrige a causa primeiro. Com `sem_credencial`, a resposta de um colega sai pelo mesmo canal e também falha.
+4. Avisa a loja, conforme a mensagem. No «humano a caminho», um colega responde no Chatwoot e o cliente recebe. Numa
+   pausa, ninguém foi chamado e a conversa pode não existir lá: a loja contacta o cliente. No fim do atendimento não há
+   nada a fazer.
+5. **Não reenvies a mensagem à mão**: uma linha `queued` sem `wamid` pode já ter saído (§4).
 
 ## 6. O que este runbook não cobre
 

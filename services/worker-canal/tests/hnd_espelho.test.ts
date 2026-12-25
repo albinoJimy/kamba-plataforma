@@ -698,10 +698,26 @@ for (const motivo of ["parou", "saiu", "passou"] as const) {
 }
 
 test("uma linha sem wamid nao se diz que saiu, e uma recusa nao volta a fila (KAM-487)", async () => {
+  METRICAS_DO_HND.repor();
   const semProva = await repetida({}, async () => ({ ok: true, id: "o", wamid: null, repetido: true }) as never);
   assert.deepEqual(semProva.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_por_confirmar" }]);
   const recusada = await repetida({}, async () => ({ ok: false, motivo: "WINDOW_CLOSED", codigo: null }) as never);
   assert.deepEqual(recusada.linhas, [{ nivel: "warn", outcome: "mensagem_repetida_recusada" }]);
+  // KAM-488: a janela fechada ja tem o seu alerta; o tecto de debito nao tinha nenhum.
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:por_confirmar": 1 });
+  await repetida({}, async () => ({ ok: false, motivo: "RATE_LIMITED", codigo: null }) as never);
+  assert.equal(METRICAS_DO_HND.ler()["hnd_mensagem_perdida_total:recusada"], 1);
+});
+
+test("um job que o processo deixou a meio vezes demais conta como perdido, com o tenant (KAM-488)", () => {
+  const linhas: unknown[] = [];
+  const anotar = (c: unknown) => linhas.push(c);
+  METRICAS_DO_HND.repor();
+  // O que o BullMQ 6 da: `attemptsMade` 1 e um erro sem volta.
+  const erro = Object.assign(new Error("job stalled more than allowable limit"), { name: "UnrecoverableError" });
+  aoFalharNaFila({ warn: anotar, error: anotar } as never)("mensagem/hnd/h-1/msg", 1, erro, T);
+  assert.deepEqual(METRICAS_DO_HND.ler(), { "hnd_mensagem_perdida_total:esgotada": 1 });
+  assert.deepEqual(linhas.at(-1), { outcome: "mensagem_esgotada", tenant_id: T });
 });
 
 test("uma repeticao que levanta volta a fila, e um canal sem credencial nao (KAM-487)", async () => {

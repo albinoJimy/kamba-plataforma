@@ -861,13 +861,15 @@ metricas:
     exposta_por:
       - worker-canal-hnd
     ajuda: >-
-      Mensagens do HND ao cliente que nao saem mais (KAM-488): o aviso de que um
+      Mensagens do HND ao cliente que nao saem mais, ou de que nao se sabe se sairam (KAM-488): o aviso de que um
       colega vai responder, o da pausa e o do fim do atendimento.
     etiquetas:
       - nome: motivo
         dominio:
           - esgotada
           - sem_credencial
+          - recusada
+          - por_confirmar
 
   # ------------------------------------------------- a fila de mortos (KAM-465)
   #
